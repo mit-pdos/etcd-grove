@@ -195,9 +195,10 @@ def authWRxB (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp
   iprop((aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb (RbA := RbA) (BL := BL)) ∗
     T ∗ flagAt st M b ∗ enabledVerdict M b ∗ cacheAt st M sc ∗ authSnap M sc)
 
-/-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **`authWRxB` with only the backend's `GetUser`**
-(`authGetUserOk`): what `Authenticate` reads of the write resource (`Authenticate.specTB`), so that its
-caller needs no write contract (the server's apply thread, whose write contract is under the admin gate). -/
+/-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **`authWRxB` with only the backend's read
+transactions** (`authGetUserOk`: `GetUser`, `GetRole`, `GetAllUsers`): what `Authenticate` (`Authenticate.specTB`) and the
+queries `UserGet`, `RoleGet` and `UserList` read of the write resource, so that their caller needs no write contract
+(the server's apply thread, whose write contract is under the admin gate). -/
 def authWRxU (st : Loc) (M : AuthMode) (T : IProp GF) (b : Bool) (sc : AuthState) (be : AuthBackend) : IProp GF :=
   iprop((aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authGetUserOk be M T) ∗
     T ∗ flagAt st M b ∗ enabledVerdict M b ∗ cacheAt st M sc ∗ authSnap M sc)

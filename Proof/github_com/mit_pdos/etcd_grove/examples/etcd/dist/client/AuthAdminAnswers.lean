@@ -128,7 +128,7 @@ theorem aaAns_roleGet (s : AASt) (st : AuthState) (user : GoString) (ps : List P
     s.role = true ∧ ps = if s.perm then [aaPerm] else [] := by
   obtain ⟨⟨-, -, -, -, h5⟩, -⟩ := hf
   obtain ⟨-, r, hr, hp⟩ := h
-  have hp : r = ps.map permOfWire := hp.resolve_left (by decide)
+  rw [ite_eq_right (by decide : (go!"rw" : GoString) ≠ rootRole)] at hp
   subst hp
   rw [h5] at hr
   cases hu : s.role <;> simp only [AASt.view, hu, Bool.false_eq_true, ite_false, ite_true, reduceCtorEq,

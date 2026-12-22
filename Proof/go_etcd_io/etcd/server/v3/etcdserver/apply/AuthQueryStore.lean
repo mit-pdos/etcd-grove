@@ -126,6 +126,46 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- **A read that takes no batch lock**, of the store's reads. -/
+theorem isAuthQueriesX_read {ai : GoInterfaceOk} {P : IProp GF} {f : GoFunc} {M : auth.AuthMode} {γa : auth.AuthNames}
+    {X : List auth.AuthState → IProp GF} {W Wb RD : IProp GF} {G : Prop} {BL : Loc → backend.RView → IProp GF}
+    (hM : M = .on γa) (rd : StoreRd) (hl : rd.locks = false) (hs : List auth.AuthState) :
+    isAuthQueriesX ai P f M X W Wb RD G BL ⊢
+      □ {{ rd.req ∗ RD ∗ auth.authOwn M hs ∗ X hs ∗ W }}
+        (rd.call #(methods ai.ty rd.method ai.v))
+      {{ (v : val), RET v; RD ∗ auth.authOwn M hs ∗ X hs ∗ W ∗
+          ∃ sta : auth.AuthState, ⌜hs.getLast? = some sta⌝ ∗ rd.out sta v }} := by
+  iunfold isAuthQueriesX
+  iintro #H
+  iintro !> %Φ !> ⟨Hr, HRD, Ho, HX, HW⟩ HΦ
+  iapply H $$ %rd %hs %(iprop(True)) %(iprop(True)) %(iprop(True))
+    %(And.intro (fun h => by rw [hl] at h; cases h) ⟨γa, hM⟩) [Hr HRD Ho HX HW]
+  · iframe Hr HRD Ho HX HW
+    simp only [hl, Bool.false_eq_true, ↓reduceIte]; itrivial
+  iintro !> %v ⟨-, HRD, Ho, HX, HW, Hout⟩
+  iapply HΦ
+  iframe
+
+/-- **A read under the batch lock**, of the store's reads: under the gate, with the critical section's contract and two
+write-back tokens. -/
+theorem isAuthQueriesX_locked {ai : GoInterfaceOk} {P : IProp GF} {f : GoFunc} {M : auth.AuthMode} {γa : auth.AuthNames}
+    {X : List auth.AuthState → IProp GF} {W Wb RD : IProp GF} {G : Prop} {BL : Loc → backend.RView → IProp GF}
+    (hM : M = .on γa) (hg : G) (rd : StoreRd) (hl : rd.locks = true) (hs : List auth.AuthState)
+    (Pre Q Post : IProp GF) :
+    isAuthQueriesX ai P f M X W Wb RD G BL ⊢
+      □ {{ rd.req ∗ RD ∗ auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post BL }}
+        (rd.call #(methods ai.ty rd.method ai.v))
+      {{ (v : val), RET v; Post ∗ RD ∗ auth.authOwn M hs ∗ X hs ∗ W ∗
+          ∃ sta : auth.AuthState, ⌜hs.getLast? = some sta⌝ ∗ rd.out sta v }} := by
+  iunfold isAuthQueriesX
+  iintro #H
+  iintro !> %Φ !> ⟨Hr, HRD, Ho, HX, HW, Hc⟩ HΦ
+  iapply H $$ %rd %hs %Pre %Q %Post %(And.intro (fun _ => hg) ⟨γa, hM⟩) [Hr HRD Ho HX HW Hc]
+  · iframe Hr HRD Ho HX HW
+    simp only [hl, ↓reduceIte]; iexact Hc
+  simp only [hl, ↓reduceIte]
+  iexact HΦ
+
 /-- **The reads at another write resource** `W'` that lends `W`, and a gate `G'` that implies `G`
 (`isAuthStepsX_frameW`, `_wIso`, `_gate`). -/
 theorem isAuthQueriesX_wIso (ai : GoInterfaceOk) (P : IProp GF) (f : GoFunc) (M : auth.AuthMode)

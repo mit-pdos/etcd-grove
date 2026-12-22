@@ -38,13 +38,12 @@ theorem applierV3backend.UserGet.wp_proofQuery (hHdr : applierV3backend.newHeade
   iunfold storeQueriesX at Hst
   icases Hst with ⟨%ai, %Hai, #HQ⟩
   ihave #HQ := HQ $$ %B
-  iunfold isAuthQueriesX at HQ
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HRd := HQ $$ %(.userGet r name) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) ⟨γa, hM⟩)
-  isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRd
-  wp_apply HRd $$ [$HRD $Ho $HX $HW] as %v ⟨-, HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
+  ihave #HRd := isAuthQueriesX_read hM (.userGet r name) rfl hs $$ HQ
+  isimp only [StoreRd.req, StoreRd.call, StoreRd.method, StoreRd.out] at HRd
+  wp_apply HRd $$ [$HRD $Ho $HX $HW] as %v ⟨HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
   · iexact Hr
   subst hv
   wp_auto
@@ -134,13 +133,12 @@ theorem applierV3backend.UserList.wp_proofQuery (hHdr : applierV3backend.newHead
   iunfold storeQueriesX at Hst
   icases Hst with ⟨%ai, %Hai, #HQ⟩
   ihave #HQ := HQ $$ %B
-  iunfold isAuthQueriesX at HQ
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HRd := HQ $$ %(.userList r) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) ⟨γa, hM⟩)
-  isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRd
-  wp_apply HRd $$ [$HRD $Ho $HX $HW] as %v ⟨-, HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
+  ihave #HRd := isAuthQueriesX_read hM (.userList r) rfl hs $$ HQ
+  isimp only [StoreRd.req, StoreRd.call, StoreRd.method, StoreRd.out] at HRd
+  wp_apply HRd $$ [$HRD $Ho $HX $HW] as %v ⟨HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
   subst hv
   wp_auto
   iunfold auth.userListOut at Hout
@@ -204,13 +202,12 @@ theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeade
   iunfold storeQueriesX at Hst
   icases Hst with ⟨%ai, %Hai, #HQ⟩
   ihave #HQ := HQ $$ %B
-  iunfold isAuthQueriesX at HQ
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HRd := HQ $$ %(.roleGet r role) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) ⟨γa, hM⟩)
-  isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRd
-  wp_apply HRd $$ [$HRD $Ho $HX $HW] as %v ⟨-, HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
+  ihave #HRd := isAuthQueriesX_read hM (.roleGet r role) rfl hs $$ HQ
+  isimp only [StoreRd.req, StoreRd.call, StoreRd.method, StoreRd.out] at HRd
+  wp_apply HRd $$ [$HRD $Ho $HX $HW] as %v ⟨HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
   · iexact Hr
   subst hv
   wp_auto
@@ -283,7 +280,11 @@ theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeade
   iright
   iexists sta, (ks.map (fun k => (⟨k.permType, k.key, k.rangeEnd⟩ : auth.PermW)))
   isplitr
-  · ipureintro; exact ⟨rfl, Hl, ⟨a0, hcs, Hpm.imp id (fun h => by rw [h, List.map_map]; rfl)⟩⟩
+  · ipureintro
+    refine ⟨rfl, Hl, a0, hcs, ?_⟩
+    by_cases h : role = auth.rootRole
+    · rw [ite_eq_left h] at Hpm ⊢; rw [Hpm]; rfl
+    · rw [ite_eq_right h] at Hpm ⊢; rw [Hpm, List.map_map]; rfl
   iunfold authQueryRespRo
   iexists ⟨some hc, ks, []⟩
   iframe Hro
@@ -300,12 +301,11 @@ theorem applierV3backend.RoleList.wp_proofQuery (hHdr : applierV3backend.newHead
   iunfold storeQueriesX at Hst
   icases Hst with ⟨%ai, %Hai, #HQ⟩
   ihave #HQ := HQ $$ %B
-  iunfold isAuthQueriesX at HQ
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HRd := HQ $$ %(.roleList r) %hs %Pre %Q %Post %(And.intro (fun _ => hg) ⟨γa, hM⟩)
-  isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRd
+  ihave #HRd := isAuthQueriesX_locked hM hg (.roleList r) rfl hs Pre Q Post $$ HQ
+  isimp only [StoreRd.req, StoreRd.call, StoreRd.method, StoreRd.out] at HRd
   wp_apply HRd $$ [$HRD $Ho $HX $HW $Hw1 $Hw2 $Hcs] as %v ⟨HPP, HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
   subst hv
   wp_auto
@@ -372,19 +372,18 @@ theorem applierV3backend.AuthStatus.wp_proofQuery (hHdr : applierV3backend.newHe
   iunfold storeQueriesX at Hst
   icases Hst with ⟨%ai, %Hai, #HQ⟩
   ihave #HQ := HQ $$ %B
-  iunfold isAuthQueriesX at HQ
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HEn := HQ $$ %(.isAuthEnabled) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) ⟨γa, hM⟩)
-  isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HEn
-  ihave #HRv := HQ $$ %(.revision) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) ⟨γa, hM⟩)
-  isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRv
-  wp_apply HEn $$ [$HRD $Ho $HX $HW] as %v ⟨-, HRD, Ho, HX, HW, %sta, %Hl, %en, %hv⟩
+  ihave #HEn := isAuthQueriesX_read hM (.isAuthEnabled) rfl hs $$ HQ
+  isimp only [StoreRd.req, StoreRd.call, StoreRd.method, StoreRd.out] at HEn
+  ihave #HRv := isAuthQueriesX_read hM (.revision) rfl hs $$ HQ
+  isimp only [StoreRd.req, StoreRd.call, StoreRd.method, StoreRd.out] at HRv
+  wp_apply HEn $$ [$HRD $Ho $HX $HW] as %v ⟨HRD, Ho, HX, HW, %sta, %Hl, %en, %hv⟩
   obtain ⟨hv, Hen⟩ := hv
   subst hv
   wp_auto
-  wp_apply HRv $$ [$HRD $Ho $HX $HW] as %v ⟨-, HRD, Ho, HX, HW, %sta', %Hl', %rev, %hv⟩
+  wp_apply HRv $$ [$HRD $Ho $HX $HW] as %v ⟨HRD, Ho, HX, HW, %sta', %Hl', %rev, %hv⟩
   obtain ⟨hv, Hrv⟩ := hv
   subst hv
   wp_auto

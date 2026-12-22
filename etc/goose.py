@@ -729,7 +729,12 @@ PROJECTS = [
         # `corruptionChecker.uncheckedRevisions` sorts its hashes with `slices.SortFunc` and `cmp.Compare` in place
         # of `sort.Slice` (which needs `reflectlite.Swapper`, not modelled), newest first as before; no behaviour
         # change (the order of equal revisions is unspecified in both).
-        rev="a6650bcb13a0e6ca1c9d52396336909935f638b6",
+        # Then (2026-12-22, #102 item 10, approved by Frans) 7231ab359, branch `goose-lean-downgrade/2026-12-22` (on
+        # a6650bcb1): etcd-io/etcd PR #22589 (aa0116420814, Yogesh Khatri), one comment corrected:
+        # `Manager.DowngradeValidate`, `downgradeEnable` and `downgradeCancel` return `ErrClusterVersionUnavailable`
+        # when the member has no cluster version yet, instead of dereferencing nil
+        # (issues/etcd-downgrade-nil-cluster-version-panic.md). Package `version` now imports `etcdserver/errors`.
+        rev="7231ab3594cdfc0e4a3e00f7a16b993a48cfbdc1",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
@@ -778,6 +783,9 @@ PROJECTS = [
         # (cluster-writers, 2026-12-08) `MustSaveDowngradeToBackend`'s `json.Marshal(downgrade)` of a
         # `*version.DowngradeInfo` (the server's), the `Versions` precedent
         + ["go.etcd.io/etcd/server/v3/etcdserver/version.DowngradeInfo"]
+        # (#102 item 7, 2026-12-22) the value of an endpoint's key (`endpointManager`'s `json.Marshal` of a
+        # `*Update` and `json.Unmarshal`s into one)
+        + ["go.etcd.io/etcd/client/v3/naming/endpoints/internal.Update"]
         + ["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("HashKVRequest", "HashKVResponse")],
         # go.etcd.io/raft/v3 (etcd's go.mod: v3.7.0) is the raft above (v3.7.0 plus the
         # read-index fix), translated by the raft project: not translated here.
@@ -837,6 +845,14 @@ PROJECTS = [
             # (#101 item 8, 2026-12-21) with bodies (client/v3/ordering.toml): the ordering KV etcd_safe's
             # kv workload wraps its clients' namespaced KV in
             "go.etcd.io/etcd/client/v3/ordering",
+            # (#102 item 7, 2026-12-22) with bodies: the endpoints of a service (naming/endpoints.toml),
+            # their JSON value (naming/endpoints/internal.toml), their gRPC resolver (naming/resolver.toml)
+            "go.etcd.io/etcd/client/v3/naming/endpoints",
+            "go.etcd.io/etcd/client/v3/naming/endpoints/internal",
+            "go.etcd.io/etcd/client/v3/naming/resolver",
+            # (#102 item 8, 2026-12-22) with bodies (client/v3/mirror.toml): the prefix copier etcd_robust's
+            # mirror workload runs
+            "go.etcd.io/etcd/client/v3/mirror",
             # #102 item 1. KV request conversions in the gRPC proxy.
             "go.etcd.io/etcd/server/v3/proxy/grpcproxy",
             # with bodies (client/v3/experimental/recipes.toml): barrier, double barrier, queue,

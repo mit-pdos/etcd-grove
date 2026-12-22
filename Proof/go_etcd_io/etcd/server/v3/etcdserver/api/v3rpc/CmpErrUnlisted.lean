@@ -48,7 +48,7 @@ theorem errMsgP_of_authErrVarIsP (P : GoString → Prop)
   obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 (authErrVarNames_sub Hg.1)
   ihave Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pa
-  icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
+  icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC, -⟩
   ihave #Hcell := EtcdGrove.errVarCells_mem hmem $$ HAC
   ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ Hcell
   have ht : m ∈ go_etcd_io.etcd.server.v3.auth.authErrTexts := by

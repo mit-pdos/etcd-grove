@@ -8,6 +8,19 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: the endpoint watch's read update learns the past after the read (#102 item 7; zeldovich-proving-3, branch `p3-naming-ep/2026-12-22`)
+
+- **Spec.** `epWatchAU` (`client/v3/naming/EpDefs.lean`), the premise of `endpointManager.NewWatchChannel.spec`, `endpointManager.watch.spec`
+  and `builder.Build.spec`.
+- **Defect.** No caller could supply it: the update's result was `kvPast γ σ`, which only the KV's invariant (`kvInv`) can
+  give, and that invariant is in use while the update runs (the mask excludes `kvN`).
+- **Evidence.** The naming workload's proof: a prefix's owner has the KV's state (`etcdKV`) in its own invariant and learns there
+  a lower bound of the shared history, not that a committed log has that state.
+- **Change.** The caller chooses what it learns of each state read (`Q σ`, persistent) and shows, outside the update, `Q σ ={⊤}=∗
+  kvPast γ σ`. `epWatch_elem` becomes a fancy update. New law `kvPast_between` (`client/v3/KVPast.lean`): a state between a past
+  one and the KV's state now is one of the past, since a committed entry adds at most one revision. Discharged for a prefix's owner
+  on the workload's branch (`epWatchAU_of_pfx`).
+- **Decision.** Ours (untrusted; no statement of a landed spec changes).
 ## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)
 
 - **Spec.** New: `New_user_dist.specF`, `newUserClient.specF`, `aaPwRefused.spec`. Changed: the workload's own session
@@ -66041,6 +66054,33 @@ The generic Get proof also discarded the context error witness supplied
 by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
 `kv.Get.wp_generic` by forgetting it. Both changes are internal proofs.
 
+### 2026-12-22, #102 item 7, a serializable range answers with a past state of the cluster's KV
+
+- **Spec.** `kv.Get.spec`, `kv.Do.spec`, `kvGetFuture.law` and the Range rows they rest on (`rangeReplyOk`,
+  `rangeStOk`, `rangeStOkV`, so `etcdRangeSpecV` and `etcdRangeSpecVOn`).
+- **Defect.** Of a serializable range they say only that the reply is that of some well-formed state (`kvLogOk σ`),
+  not tied to the cluster. etcd gives more: the log a member reads is the KV model of a committed raft prefix
+  (`E.Nx`, `kvNx`), so the state is one the cluster's KV has been in. `client/v3/naming` reads `WithSerializable`
+  in `List` and in `NewWatchChannel`, and its workload needs this.
+- **Change.** Where the reply's facts have `if serializable then True`, they get `client.kvPast γ σ`
+  (`kvPastLog γr.kv log` at the member): `σ` is the state, some lease table aside, of the KV model of a prefix of the
+  cluster's requested log (a lower bound of `γ.rlog`, as `kvRevLbZ`). `client.kvPast_leM`: with `kvInv`, it has the
+  committed state's base and compaction revision, and a prefix of its changes. The leases are not said: a range's
+  reply does not show them. The linearizable case is unchanged (its `□ Q σ` says more).
+- **Decision.** Proved from the server's existing witness, no axiom, no new ghost state. The naming lead's brief.
+### 2026-12-22, #101, `grpcResolverAt`'s and `connBuilderOk`'s `Build` returns no error
+
+- **Spec and defect.** Both contracts (`Proof/google_golang_org/grpc/InvDial.lean`) let `Build` return any error whose
+  `Error()` returns (the 2026-12-03 entry on their error arm, superseded here). grpc-go fails the RPC with that error's
+  text unprefixed, or with the error itself if it has a status, so `grpc.ClientConn.Invoke.wp_proof`, which says a
+  description of `handlerDescs` is the handler's, was false for a program with its own resolver.
+- **Evidence.** `examples/axiomcx/resolverbuild` panics; Lean proved it does not, on `f4bd5da9c21`
+  (`notes/axiom-review/resolver-build-error.md`).
+- **Change.** The `Build` post is `⌜err = nil⌝ ∗ grpcResolverBuilt res S` in both. `connBuilderOk_passthrough` takes a
+  non-empty endpoint. No spec's statement text changes; the third case of `exitIdleMode.specCore` (a failed `Build`)
+  is no longer reached and is kept.
+- **Decision.** Coordinator E, #101 7958663069 (`grpcResolverAt`) and 7958734360 (`connBuilderOk`).
+
 ### 2026-12-22, #102 item 1, gRPC proxy request conversion
 
 The proxy builds a fresh client operation from the wire request. The existing
@@ -66055,7 +66095,6 @@ Reuse the option-slice predicates from txnwork in client/v3/OptsOwn. Link
 both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
-### 2026-12-22, #101, `grpcResolverAt`'s and `connBuilderOk`'s `Build` returns no error
 
 - **Spec and defect.** Both contracts (`Proof/google_golang_org/grpc/InvDial.lean`) let `Build` return any error whose
   `Error()` returns (the 2026-12-03 entry on their error arm, superseded here). grpc-go fails the RPC with that error's
@@ -66067,3 +66106,51 @@ assumption that the proxy metrics register successfully.
   non-empty endpoint. No spec's statement text changes; the third case of `exitIdleMode.specCore` (a failed `Build`)
   is no longer reached and is kept.
 - **Decision.** Coordinator E, #101 7958663069 (`grpcResolverAt`) and 7958734360 (`connBuilderOk`).
+### 2026-12-22, #102 item 5: the auth queries' store reads and their entry contract (branch `d4-authq-p2/2026-12-22`)
+
+`UserGet`, `UserList`, `RoleGet`, `RoleList` and `AuthStatus` through the apply thread with auth on. No existing spec was
+false; each was too weak, or asked for more than its caller has. Go lines are `server/auth/store.go`'s unless named.
+
+- **`authStore.RoleGet.spec`, `roleGetOut`, `authQueryIs`.** The spec took the whole write contract (`authWR`), which the
+  apply thread has only under the admin gate, gave the write resource back at some other flag and cached state, and left open
+  what `root` answers and whether the permissions can be frozen. Go: `GetRole` is a read transaction
+  (`schema/auth_roles.go:29-34`); the reply for `root` is `&rootPerm`, else the stored permissions (661-674). Now over
+  `authWRxU` (the read transactions alone) at the caller's own values; each permission a frozen message (`EtcdPb.permRoC`);
+  for `root` exactly `rootPermC`. The role must exist for `root` too: `GetRole` comes first and an absent role is
+  `ErrRoleNotFound` (664-667). A cluster can have auth on with no role `root` (`AuthEnable`, 284-291, asks only that the user
+  `root` have it; `UserGrantRole`, 554-559, does not look `root` up), so `∃ r, st.roles !! role = some r` stays.
+- **`authInit`** gains `rootPermOk`: the package variable `rootPerm` (44) holds `rootPermC`, frozen. Without it nothing says
+  what `RoleGet` answers for `root`. Proved by the generated initializer.
+- **`authStore.RoleList.spec`, `authStore.HasRole.spec`.** The same loss of the caller's flag, cached state and backend, and
+  a write contract at the default `RbA`. Both take the batch lock (`GetAllRoles`, `schema/auth_roles.go:40-45`; `HasRole`'s
+  read of the user) and write nothing. Now over `authWRxB` at the caller's values and any `RbA`.
+- **`authBackend.GetRole.spec`** gives the decoded message whole (`roleOutDX`, for `roleOutD`), which `RoleGet` freezes into
+  its reply; `roleOutD` drops the messages' `state`.
+- **`authGetUserOk`** (`authWRxU`, `authGetUserAt`) held `GetUser` alone; now also `GetRole` and `GetAllUsers`, read
+  transactions too, so available at any installed backend predicate and with the admin gate closed. The name is unchanged.
+- **`authWAtHook`** gains a last clause: at any installed predicate, a batch transaction that only reads (`RbA` false). The
+  crash writer installs a predicate of its own, where the first clause (at `True`) does not apply, and `RoleList` and
+  `RoleGet`'s check (`apply/auth.go`, `HasRole`) run there. One projection law per clause (`authWAtHook_write`, ...).
+- **`queryEntryOn.spec`** (new): `adminEntryOn.spec`'s counterpart for the queries, giving `authQueryAr` at the auth state the
+  entry met. The gate and the read lent to the hook are asked only of the two queries that may take the batch lock.
+
+**Decision.** `rootPermOk` in `authInit`: approved by the coordinator. The rest: not yet reviewed by coordinator E.
+
+**Open improvements**, not done: a contract for reads under the batch lock in place of `RbA := False`; one general clause of
+`authWAtHook` for its first and last; one name for the read transactions' triples (`authReadTxReads`), shared by
+`authBackendReads` and `authGetUserOk`; an error arm of `authQueryAr` and `queryOut` that says why (a refused principal or an
+absent object).
+### 2026-12-22, #102 item 8, `client/v3/mirror`
+
+- **`client.kvIsK`** (a decoded key-value whose `Key` field the caller owns) gains the key slice's spare
+  capacity, `ownSliceCap w8 keySl (own 1)`. Evidence: `SyncBase` computes its next start key as
+  `append(resp.Kvs[n-1].Key, 0)`, which writes there. The decoder allocates each key for it alone
+  (`treeWp_bytes` already gave the capacity; `examples/axiomcx/respkvown` now writes it, under `-race`).
+  `rangeRespMsgO_freeze` splits a reply into its read-only message and the capacities.
+- **`WithSort.specRes`**: `WithSort` for every target and order. `WithSort.spec` excludes the ascending sort
+  by key, whose closure writes the `order` it captured; `SyncBase` passes exactly that.
+- **`syncer.SyncBase.spec`** describes the responses as pages of a copy: the error channel closed without an
+  error means that all pages together are the prefix's key-values at the syncer's revision (`mirrorBase`). The
+  pages may be answered by different members, so the caller's read must give states of one history
+  (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
+  request it makes, so it serves the single-process and the distributed watch.

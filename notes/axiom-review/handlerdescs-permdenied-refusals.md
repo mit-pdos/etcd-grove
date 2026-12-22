@@ -1,11 +1,14 @@
 # `handlerDescs` gains the auth store's denial and `refusalDescs` (#101 item 6, 2026-12-22)
 
-**Status.** coordinator-E approved the change in principle (#101 7957428359), with this note's client-side search owed
-before landing (its point 2) and the four `EtcdServer` rows to be looked at again on the final text (its point 4, not yet
-answered). This is the author's note. The independent review is `handlerdescs-permdenied-refusals-review.md` (2026-12-22, of
-commit `69f7acd68e4`, unedited): `Serve` survives; **`Invoke` has a hole**, already on `lean` and not caused by the new
-strings (below, "What the review found"). `handlerDescs` lands only after its fix. The client-side search was made by etcd-grove-d4 and repeated
-here by the author of the change, with the additions marked below.
+**Status.** Approved by coordinator-E: the change in principle (#101 7957428359), the rows on the final text (#101
+7963370450). This is the author's note. Two independent reviews of the text:
+
+- `handlerdescs-permdenied-refusals-review.md` (2026-12-22, of `69f7acd68e4`, unedited): `Serve` survives; `Invoke` had a
+  hole, already on `lean` and not caused by the new strings, since fixed (`resolver-build-error.md`).
+- A second pass on the final list with that fix (2026-12-22, of `12ed995827c`): no counterexample to `Invoke`. `Serve`'s
+  axiom is false for another reason, also older than this change: `grpcDecOk` lets a second `dec` after an error return
+  the client's request, where grpc-go parses the unread body (`rpc_util.go:797`). It is being fixed on its own branch,
+  `d4-deccx-fix/2026-12-22`. No etcd handler calls `dec` twice.
 
 ## What changed
 

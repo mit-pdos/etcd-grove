@@ -28,7 +28,7 @@ ties the slice `opts_sl` of their closures to them; `[]` for none) (options that
 enumerations, `sortNamesOk`), then `kv.Do`, with the caller's persistent atomic read of `γ`'s
 state (a read may be answered by any member, and again) or, `Q` trivial, none; the error through
 `ContextError`: `R` back, and `nil` and the reply's message `m` with a state `σ` (the read
-update's, `□ Q σ`, if linearizable) at whose current revision the reply's header is, the reply's
+update's, `□ Q σ`, if linearizable; one `γ` has been in, `kvPast`, if serializable) at whose current revision the reply's header is, the reply's
 key-values and count the selection of `σ`'s store at the revision the range reads (`readRev`: the
 one asked, at most the current, or the current), `σ` a well-formed small log's state (`kvLogOk`,
 D48); or a client error (`kvErr`) and no reply. The request fits a gRPC message (`opSizeOk`;
@@ -49,7 +49,7 @@ abbrev kv.Get.spec : Prop :=
     (App (App (App (Val (kv @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
         go!"Get")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #opts_sl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (R ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗
-          (if (rangeWireOf (opGetModel key opts)).base.serializable then iprop(True) else iprop(□ Q σ)) ∗
+          (if (rangeWireOf (opGetModel key opts)).base.serializable then iprop(kvPast γ σ) else iprop(□ Q σ)) ∗
           ⌜sint.Z (rangeWireOf (opGetModel key opts)).base.rev ≤ (σ.rev : Int) ∧
             txn.srvRangeOk (rangeWireOf (opGetModel key opts)) (σ.at (σ.readRev (rangeWireOf (opGetModel key opts)).base.rev)).kvs m.kvs m.more ∧
             m.count = txn.srvCount (rangeWireOf (opGetModel key opts)) (σ.at (σ.readRev (rangeWireOf (opGetModel key opts)).base.rev)).kvs true ∧

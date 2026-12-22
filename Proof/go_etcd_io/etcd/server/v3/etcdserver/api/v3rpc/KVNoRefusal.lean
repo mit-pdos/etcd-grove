@@ -89,7 +89,7 @@ theorem authKey_cell (X : GoString) (k : GoInterface)
   iintro #Pa #Hk
   ihave #Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pa
-  icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
+  icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC, -⟩
   have hmem : ∃ mX, (X, mX) ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs ∧ mX ∈ authRefusalMsgs := by
     simp only [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authRefusalKeys, List.mem_cons,
       List.not_mem_nil, or_false] at hX
@@ -390,7 +390,7 @@ theorem nrErr_authErrVarIs (e : GoInterface) (hne : e ≠ GoInterface.nil) :
   ileft
   ihave Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pa
-  icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
+  icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC, -⟩
   ihave #Hc := EtcdGrove.errVarCells_mem hmem $$ HAC
   have hm2 : m ∉ go_etcd_io.etcd.cache.v3.refusalDescs := by
     intro hr

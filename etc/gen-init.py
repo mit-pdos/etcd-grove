@@ -169,6 +169,13 @@ ROOTS.append('github_com.mit_pdos.etcd_grove.examples.mvccfull')
 # (#101 item 8, 2026-12-21) the ordering KV (`client/v3/ordering`), until a root's program imports it
 # (etcd_safe's kv workload, examples/etcd/dist/kvremote's `Ordered`)
 ROOTS.append('go_etcd_io.etcd.client.v3.ordering')
+# (#102 item 7, 2026-12-22) the naming packages (`client/v3/naming/endpoints`, `.../resolver`), until a
+# root's program imports them: no package variables, their facts `True` (`Base.lean`)
+ROOTS.append('go_etcd_io.etcd.client.v3.naming.endpoints')
+ROOTS.append('go_etcd_io.etcd.client.v3.naming.resolver')
+# (#102 item 8, 2026-12-22) the prefix syncer (`client/v3/mirror`), until a root's program imports it
+# (etcd_robust's mirror workload): no package variables, its fact `True` (`mirror/Base.lean`)
+ROOTS.append('go_etcd_io.etcd.client.v3.mirror')
 # (2026-11-19) Kubernetes' conditional authorization's driver (examples/k8s/authz), for its closed
 # theorem: it brings in `authorization/{authorizer,union}` (`SPECIAL` below), `authentication/user`
 # and `util/validation` (names only, facts `True`, `authorizer/Base.lean`)
@@ -3940,10 +3947,10 @@ errors by `EtcdGrove.ErrorStringLeaf`.""",
              ' go_etcd_io.etcd.server.v3.lease.ErrNotPrimary go!"etcdserver: no space" go!"not a primary lessor"'
              ' (by decide) $$ CNSP CLNP'] +
             # (the auth plan's E3i, 2026-10-27) `ErrNoSpace` apart from the auth package's error
-            # variables, from their message cells (`authInit`'s last conjunct)
+            # variables, from their message cells (`authInit`'s last conjunct but one)
             ['ihave Hau : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.auth}',
-             'icases Hau with ⟨' + '-, ' * 23 + '#AUC⟩',
+             'icases Hau with ⟨' + '-, ' * 23 + '#AUC, -⟩',
              'ihave #AAU := EtcdGrove.errVarApart_cells go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace'
              ' go!"etcdserver: no space" go_etcd_io.etcd.server.v3.auth.authErrMsgs'
              ' (go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _ (by decide)) $$ CNSP AUC'] +
@@ -4404,7 +4411,7 @@ _EMK_ONE = {f'{_MV}.ErrCompacted': (30, 'mvcc: required revision has been compac
             f'{_LE}.ErrLeaseExists': (8, 'lease already exists'),
             f'{_LE}.ErrLeaseTTLTooLarge': (9, 'too large lease TTL')}
 _EMK_FACT = {_MB: (f'{_MB}.membershipInit', 4, 1), _ER: (f'{_ER}.errorsInit', 3, 1),
-             _AU: (f'{_AU}.authInit', 24, 23), _MV: (f'{_MV}.mvccInit', 43, None),
+             _AU: (f'{_AU}.authInit', 25, 23), _MV: (f'{_MV}.mvccInit', 43, None),
              _LE: (f'{_LE}.leaseInit', 12, None)}
 def _mem_term(i):
     t = 'List.Mem.head _'

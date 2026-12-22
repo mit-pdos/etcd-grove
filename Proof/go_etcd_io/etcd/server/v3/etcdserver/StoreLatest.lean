@@ -211,6 +211,10 @@ def adminWC (stl bel : Loc) (γa : auth.AuthNames) (P : IProp GF) (f : GoFunc) (
     (Wb : IProp GF) : IProp GF :=
   iprop(adminW stl bel (.on γa) P f (auth.authWTok γc) Wb ∗ auth.authBkCur γa (1 : Qp).half γc)
 
+/-- `adminWC` ignores its hook predicate and its write-back token. -/
+theorem adminWC_params (stl bel : Loc) (γa : auth.AuthNames) (P : IProp GF) (f : GoFunc) (γc : auth.AuthBkNames)
+    (Wb : IProp GF) : adminWC stl bel γa P f γc Wb = adminWC stl bel γa iprop(True) f γc iprop(True) := rfl
+
 /-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **The store's admin steps at `adminW`**
 (`apply.isAuthStepsX_of_authInvTBU` at `beOn bel`): from the backend's `GetUser` on `bel`, and its write
 contract there under the gate. -/
@@ -687,8 +691,7 @@ theorem authApplyResB_noAdmin (M : auth.AuthMode) (stl : Loc) (st : auth.AuthSta
     iunfold authInstallPre at Hj
     icases Hj with ⟨-, #HwAt, #Hsteps, -⟩
     -- (I-A, I-L) the backend's `GetUser` at the real backend, whatever the gate (`authWAtHook`'s second clause)
-    iunfold authWAtHook at HwAt
-    icases HwAt with ⟨-, #Hgu, -⟩
+    ihave #Hgu := authWAtHook_getUser _ _ _ $$ HwAt
     ihave #Hgu := Hgu $$ %W' %Pk' %Pr' HB
     iunfold authStepsAny at Hsteps
     icases Hsteps with ⟨-, #Hsteps⟩

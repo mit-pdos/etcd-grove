@@ -75,7 +75,11 @@ instance apply.queryRespRo_persistent (resp : Loc) (err : GoInterface) (q : auth
 
 /-- **What an applier's method for the query `q` returns to `user`** (persistent) at the history `hs`: an error, one of
 the auth package's, or no error and the answer of the latest state, frozen. That `user` may ask it is not said of the list queries, whose check is `Apply`'s,
-before the dispatch (`adminPassL`). -/
+before the dispatch (`adminPassL`).
+
+The margin: at an error it does not say why. Go fails here only for a `user` who may not ask (`UserGet`, `RoleGet`) or an
+absent user or role; the lists and `AuthStatus` never fail. Kept weak, since no client can use the reason: at the client
+an error may also be a timeout. -/
 def apply.queryOut (hs : List auth.AuthState) (user : GoString) (q : auth.AuthQuery) (resp : Loc) (err : GoInterface) :
     IProp GF :=
   iprop((⌜err ≠ GoInterface.nil⌝ ∗ authErrVarAnyIs err) ∨ ∃ (sta : auth.AuthState) (a : q.Ans),
@@ -96,8 +100,10 @@ theorem apply.queryOut_errVar (hs : List auth.AuthState) (user : GoString) (q : 
   · iunfold authErrVarAnyIs; ileft; ipureintro; exact h.1
 
 /-- **An auth query's result `ar`, at the auth state `st` its entry met** (persistent): read-only; without an error, its
-response is frozen and holds an answer of `st` to the request's principal (`auth.authQueryAns`). With an error, nothing: the
-principal was refused (then the response is an empty one, `authApplierV3`), or the user or role is absent. Nothing for
+response is frozen and holds an answer of `st` to the request's principal (`auth.authQueryAns`). With an error, nothing,
+though once dispatched Go fails only for a principal who may not ask (then the response is an empty one, `authApplierV3`)
+or an absent user or role, and never for the lists or `AuthStatus`: a margin kept because no client can use the reason (at
+the client an error may also be a timeout). Nothing for
 another request, or an entry that was skipped or refused before the dispatch (`out`). -/
 def apply.authQueryAr (ar : Loc) (rq : apply.IRRModel) (st : auth.AuthState) (out : apply.ApplyOut) : IProp GF :=
   match apply.authQueryOf rq with
