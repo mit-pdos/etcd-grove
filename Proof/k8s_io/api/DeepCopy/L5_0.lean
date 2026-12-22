@@ -49,7 +49,7 @@ abbrev kd.core.VolumeSource.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.VolumeSource.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.VolumeSource), RET #(); i ↦{dq} v ∗ kd.core.VolumeSource.own v dq d ∗ o ↦ v' ∗ kd.core.VolumeSource.own v' (DFrac.own 1) d }}
 
-theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.VolumeSource.DeepCopyInto.wp_proof : kd.core.VolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -69,7 +69,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ HostPath with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.HostPathVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.HostPathVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -89,7 +89,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ EmptyDir with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.EmptyDirVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.EmptyDirVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -163,7 +163,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ Secret with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.SecretVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.SecretVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -201,7 +201,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ ISCSI with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.ISCSIVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.ISCSIVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -257,7 +257,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ RBD with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.RBDVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.RBDVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -277,7 +277,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ FlexVolume with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.FlexVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.FlexVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -297,7 +297,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ Cinder with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.CinderVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.CinderVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -317,7 +317,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ CephFS with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.CephFSVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.CephFSVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -355,7 +355,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ DownwardAPI with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.DownwardAPIVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.DownwardAPIVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -375,7 +375,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ FC with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.FCVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.FCVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -413,7 +413,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ ConfigMap with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.ConfigMapVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.ConfigMapVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -469,7 +469,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ AzureDisk with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.AzureDiskVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.AzureDiskVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -507,7 +507,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ Projected with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.ProjectedVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.ProjectedVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -545,7 +545,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ ScaleIO with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.ScaleIOVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.ScaleIOVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -565,7 +565,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ StorageOS with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.StorageOSVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.StorageOSVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -585,7 +585,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ CSI with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.CSIVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.CSIVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -605,7 +605,7 @@ theorem kd.core.VolumeSource.wp_DeepCopyInto : kd.core.VolumeSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ Ephemeral with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.EphemeralVolumeSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.EphemeralVolumeSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -650,7 +650,7 @@ abbrev kd.core.Affinity.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.Affinity.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.Affinity), RET #(); i ↦{dq} v ∗ kd.core.Affinity.own v dq d ∗ o ↦ v' ∗ kd.core.Affinity.own v' (DFrac.own 1) d }}
 
-theorem kd.core.Affinity.wp_DeepCopyInto : kd.core.Affinity.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.Affinity.DeepCopyInto.wp_proof : kd.core.Affinity.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -670,7 +670,7 @@ theorem kd.core.Affinity.wp_DeepCopyInto : kd.core.Affinity.DeepCopyInto.spec (G
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ NodeAffinity with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.NodeAffinity.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.NodeAffinity.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -690,7 +690,7 @@ theorem kd.core.Affinity.wp_DeepCopyInto : kd.core.Affinity.DeepCopyInto.spec (G
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ PodAffinity with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.PodAffinity.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.PodAffinity.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -710,7 +710,7 @@ theorem kd.core.Affinity.wp_DeepCopyInto : kd.core.Affinity.DeepCopyInto.spec (G
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ PodAntiAffinity with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.PodAntiAffinity.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.PodAntiAffinity.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]

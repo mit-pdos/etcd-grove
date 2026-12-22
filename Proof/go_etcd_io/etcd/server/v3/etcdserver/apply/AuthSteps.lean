@@ -735,7 +735,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
-theorem applierV3backend.UserAdd.wp_step
+theorem applierV3backend.UserAdd.wp_proofStep
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserAdd.stepSpec (GF := GF) (hG := hG) := by
   intro E Ch W p r log Pre Q Post info hs name nob hn hok
@@ -775,7 +775,7 @@ theorem applierV3backend.UserAdd.wp_step
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.UserDelete.wp_step
+theorem applierV3backend.UserDelete.wp_proofStep
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserDelete.stepSpec (GF := GF) (hG := hG) := by
   intro E Ch W p r log Pre Q Post info hs name hok
@@ -813,7 +813,7 @@ theorem applierV3backend.UserDelete.wp_step
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.UserChangePassword.wp_step
+theorem applierV3backend.UserChangePassword.wp_proofStep
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserChangePassword.stepSpec (GF := GF) (hG := hG) := by
   intro E Ch W p r log Pre Q Post info hs name pw hpw hn hok
@@ -853,7 +853,7 @@ theorem applierV3backend.UserChangePassword.wp_step
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.RoleAdd.wp_step
+theorem applierV3backend.RoleAdd.wp_proofStep
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleAdd.stepSpec (GF := GF) (hG := hG) := by
   intro E Ch W p r log Pre Q Post info hs name hn hok
@@ -893,7 +893,7 @@ theorem applierV3backend.RoleAdd.wp_step
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.AuthEnable.wp_step
+theorem applierV3backend.AuthEnable.wp_proofStep
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.AuthEnable.stepSpec (GF := GF) (hG := hG) := by
   intro E Ch W p log Pre Q Post info hs hon hok
@@ -935,7 +935,7 @@ theorem applierV3backend.AuthEnable.wp_step
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.AuthDisable.wp_step
+theorem applierV3backend.AuthDisable.wp_proofStep
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.AuthDisable.stepSpec (GF := GF) (hG := hG) := by
   intro E Ch W p log Pre Q Post info hs hok
@@ -966,7 +966,7 @@ theorem applierV3backend.AuthDisable.wp_step
   iframe
 
 
-theorem applierV3backend.UserGrantRole.wp_step
+theorem applierV3backend.UserGrantRole.wp_proofStep
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserGrantRole.stepSpec (GF := GF) (hG := hG) := by
   intro E Ch W p r log Pre Q Post info hs user role hn hb hok
@@ -1008,7 +1008,7 @@ theorem applierV3backend.UserGrantRole.wp_step
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.RoleGrantPermission.wp_step
+theorem applierV3backend.RoleGrantPermission.wp_proofStep
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleGrantPermission.stepSpec (GF := GF) (hG := hG) := by
   intro E Ch W p r log Pre Q Post info hs name w hn hok
@@ -1048,7 +1048,7 @@ theorem applierV3backend.RoleGrantPermission.wp_step
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.UserRevokeRole.wp_step
+theorem applierV3backend.UserRevokeRole.wp_proofStep
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserRevokeRole.stepSpec (GF := GF) (hG := hG) := by
   intro E Ch W p r log Pre Q Post info hs name role hn hok
@@ -1088,7 +1088,7 @@ theorem applierV3backend.UserRevokeRole.wp_step
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.RoleRevokePermission.wp_step
+theorem applierV3backend.RoleRevokePermission.wp_proofStep
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleRevokePermission.stepSpec (GF := GF) (hG := hG) := by
   intro E Ch W p r log Pre Q Post info hs role key rangeEnd hn hok
@@ -1128,7 +1128,7 @@ theorem applierV3backend.RoleRevokePermission.wp_step
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.RoleDelete.wp_step
+theorem applierV3backend.RoleDelete.wp_proofStep
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleDelete.stepSpec (GF := GF) (hG := hG) := by
   intro E Ch W p r log Pre Q Post info hs role hok hnm

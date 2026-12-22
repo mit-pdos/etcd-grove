@@ -47,7 +47,7 @@ structure CommitWf (i : Nat) (σ : RState) (m : Commit) : Prop where
 set_option maxHeartbeats 4000000 in
 set_option pp.deepTerms true in
 set_option pp.deepTerms.threshold 1000 in
-theorem wp_handleCommit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hP : dlog.Logger.Printf.spec (GF := GF)) (hS : CmdStringSpec (GF := GF)) (γ : EpNames) (i : Nat) (r : Loc) (σ : RState) (c : Loc) (m : Commit)
+theorem Replica.handleCommit.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hP : dlog.Logger.Printf.spec (GF := GF)) (hS : CmdStringSpec (GF := GF)) (γ : EpNames) (i : Nat) (r : Loc) (σ : RState) (c : Loc) (m : Commit)
     (rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF)
     (hw : CommitWf i σ m) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ isReplicaFw γ rr i L p Rext ∗
@@ -143,7 +143,7 @@ theorem wp_handleCommit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
       icases Hx with ⟨%y, Hy, -⟩
       ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hy
       exact (Hnn rfl).elim
-    wp_apply wp_newInstanceDefault as %p' ⟨%Hp'nn, %t, %idp, Hp', Hid⟩
+    wp_apply Replica.newInstanceDefault.wp_proof as %p' ⟨%Hp'nn, %t, %idp, Hp', Hid⟩
     ipersist Hid
     simp only [h1, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index iss _ rows _ row h1.1 $$ [$Hrows] as -
@@ -512,7 +512,7 @@ theorem wp_handleCommit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
   · unfold repRowArr; iexact HlS
   ihave HlP : repRowArr r go!"lastPut" σ.lastPut $$ [HlP]
   · unfold repRowArr; iexact HlP
-  wp_apply wp_updateConflicts r σ cs m.command DFrac.discard m.replica m.inst m.seq
+  wp_apply Replica.updateConflicts.wp_proof r σ cs m.command DFrac.discard m.replica m.inst m.seq
     ⟨hw.q0, hw.q1⟩ $$ [$Hcs $Hconf $Hmsk $HlS $HlP] as ⟨-, Hconf, Hmsk, HlS, HlP⟩
   -- updateCommitted
   have hib2 : instBounds (upd σ.inst ⟨toN m.replica, toN m.inst⟩ (some (commitInst σ m))) :=
@@ -521,7 +521,7 @@ theorem wp_handleCommit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
   · simp only [commitIns]; iexact Hins
   ihave Hcut : repRowArr r go!"CommittedUpTo" (commitIns σ m).committedUpTo $$ [Hcut]
   · simp only [commitIns, repRowArr]; iexact Hcut
-  wp_apply wp_updateCommitted γ i r rr L p Rext (commitIns σ m) m.replica ⟨hw.q0, hw.q1⟩ hib2 Hcb
+  wp_apply Replica.updateCommitted.wp_proof γ i r rr L p Rext (commitIns σ m) m.replica ⟨hw.q0, hw.q1⟩ hib2 Hcb
     $$ [$Hrr $Hfw $Hins $Hcut] as ⟨Hins, Hcut⟩
   -- recordInstanceMetadata(r.InstanceSpace[q][n]): the slot read again
   icases repInsts_acc γ i r _ ⟨toN m.replica, toN m.inst⟩ hq hn $$ Hins with
@@ -552,8 +552,8 @@ theorem wp_handleCommit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
   · rw [hset']; iexact Hptrs'
   rw [upd_self _ _ _ rfl]
   ihave #Hdur := isReplicaFw_durable _ _ _ _ _ _ $$ Hfw
-  wp_apply wp_recordInstanceMetadata $$ [$Hrr $Hdur]
-  wp_apply wp_recordCommands $$ [$Hrr $Hdur]
+  wp_apply Replica.recordInstanceMetadata.wp_proof $$ [$Hrr $Hdur]
+  wp_apply Replica.recordCommands.wp_proof $$ [$Hrr $Hdur]
   iapply HΦ
   rw [commitFinal_eq]
   simp only

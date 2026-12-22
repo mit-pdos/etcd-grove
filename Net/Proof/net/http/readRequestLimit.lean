@@ -133,7 +133,7 @@ variable [sem : go.Semantics]
 variable [package_sem' : net.http.Assumptions]
 
 /-- `r.isH2Upgrade()` on a request whose method is not `PRI`: `false`. -/
-theorem wp_isH2Upgrade (r : Loc) (rq : net.http.Request) (h : rq.Method' ≠ go!"PRI") :
+theorem Request.isH2Upgrade.wp_proofCore (r : Loc) (rq : net.http.Request) (h : rq.Method' ≠ go!"PRI") :
     {{ (r ↦ rq : IProp GF) }}
       (App (Val #(methods (go.GoType.PointerType net.http.Request.ty) go!"isH2Upgrade" #r)) (Val #()))
     {{ RET #false; r ↦ rq }} := by
@@ -420,7 +420,7 @@ theorem readRequestLimit.wp_proof
     · iexact Hm
     ipureintro; exact ⟨rfl, rfl, rfl⟩
   have hMeth : rqv'.Method' = go!"CONNECT" := by rw [Hrqv]; simp only [reqNoBody]
-  wp_apply wp_isH2Upgrade «$r0_ptr» rqv' (by rw [hMeth]; decide) $$ Hr0 as Hr0
+  wp_apply Request.isH2Upgrade.wp_proofCore «$r0_ptr» rqv' (by rw [hMeth]; decide) $$ Hr0 as Hr0
   iapply HΦ
   iright
   isplitr

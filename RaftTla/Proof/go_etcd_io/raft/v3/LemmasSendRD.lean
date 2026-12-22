@@ -173,7 +173,7 @@ theorem ownSnapM_of_rest (sp pm pc : Loc) (dq : DFrac) (sv : SnapshotM) :
 
 /-! ### The snapshot getters on the fields -/
 
-theorem wp_Snapshot_GetMetadata_field (sp pm : Loc) (dq : DFrac) (Hnn : sp ≠ null) :
+theorem raftpb.Snapshot.GetMetadata.wp_proofField (sp pm : Loc) (dq : DFrac) (Hnn : sp ≠ null) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗
         sp.[raftpb.Snapshot, go!"Metadata"] ↦{dq} pm }}
       (App (Val (sp @!! go.GoType.PointerType raftpb.Snapshot.ty @!! go!"GetMetadata")) (Val #()))
@@ -185,7 +185,7 @@ theorem wp_Snapshot_GetMetadata_field (sp pm : Loc) (dq : DFrac) (Hnn : sp ≠ n
   · iapply HΦ
     iframe HM
 
-theorem wp_SnapshotMetadata_GetConfState_field (pm pc : Loc) (dq : DFrac) (Hnn : pm ≠ null) :
+theorem raftpb.SnapshotMetadata.GetConfState.wp_proofField (pm pc : Loc) (dq : DFrac) (Hnn : pm ≠ null) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗
         pm.[raftpb.SnapshotMetadata, go!"ConfState"] ↦{dq} pc }}
       (App (Val (pm @!! go.GoType.PointerType raftpb.SnapshotMetadata.ty @!! go!"GetConfState"))
@@ -198,7 +198,7 @@ theorem wp_SnapshotMetadata_GetConfState_field (pm pc : Loc) (dq : DFrac) (Hnn :
   · iapply HΦ
     iframe HC
 
-theorem wp_SnapshotMetadata_GetIndex_field (pm pi : Loc) (v : w64) (dq : DFrac)
+theorem raftpb.SnapshotMetadata.GetIndex.wp_proofField (pm pi : Loc) (v : w64) (dq : DFrac)
     (Hnn : pm ≠ null) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗
         pm.[raftpb.SnapshotMetadata, go!"Index"] ↦{dq} pi ∗ cellRO pi v }}
@@ -220,7 +220,7 @@ theorem wp_SnapshotMetadata_GetIndex_field (pm pi : Loc) (v : w64) (dq : DFrac)
     · iapply HΦ
       iframe
 
-theorem wp_SnapshotMetadata_GetTerm_field (pm pt : Loc) (v : w64) (dq : DFrac)
+theorem raftpb.SnapshotMetadata.GetTerm.wp_proofField (pm pt : Loc) (v : w64) (dq : DFrac)
     (Hnn : pm ≠ null) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗
         pm.[raftpb.SnapshotMetadata, go!"Term"] ↦{dq} pt ∗ cellRO pt v }}

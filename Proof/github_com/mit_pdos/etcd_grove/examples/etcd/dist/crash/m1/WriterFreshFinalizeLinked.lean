@@ -27,7 +27,7 @@ set_option linter.unusedVariables false
 set_option maxHeartbeats 4000000
 set_option maxRecDepth 100000
 
-theorem bootstrappedCluster.Finalize.wp_freshWriter
+theorem bootstrappedCluster.Finalize.wp_proofFreshWriter
     (hID : membership.RaftCluster.ID.specO (GF := GF) (hG := hG))
     (hSetID : membership.RaftCluster.SetID.spec (GF := GF) (hG := hG))
     (hNMB : schema.NewMembershipBackend.spec (GF := GF) (hG := hG))

@@ -93,7 +93,7 @@ variable [QpBufioDeps GF]
 
 /-- The answer's frame, once encoded into `enc` (fit), sent on a healthy writer: the code
 byte, the length and the encoding, then the flush; the writer's slot is restored. -/
-theorem internalSendMessage_proof : internalSendMessage.spec (GF := GF) (hG := hG) := by
+theorem Proxy.internalSendMessage.wp_proof : internalSendMessage.spec (GF := GF) (hG := hG) := by
   intro γ c k pr peer rp l cl x r
   wp_start as ⟨#Hsh, %Hrp, %Hok, #Hrep, #Hans⟩
   obtain ⟨hcode, hobj⟩ := Hrp
@@ -236,7 +236,7 @@ theorem internalSendMessage_proof : internalSendMessage.spec (GF := GF) (hG := h
          iexact HLs')
       | wp_end
 
-theorem startOutgoingLinks_proof : startOutgoingLinks.spec (GF := GF) (hG := hG) := by
+theorem Proxy.startOutgoingLinks.wp_proof : startOutgoingLinks.spec (GF := GF) (hG := hG) := by
   intro γ c k pr
   wp_start as #Hsh
   ihave ⟨-, -, #Hch, -, -⟩ := proxyShared_net $$ Hsh
@@ -257,7 +257,7 @@ theorem startOutgoingLinks_proof : startOutgoingLinks.spec (GF := GF) (hG := hG)
       iunfold outP at Hv
       icases Hv with ⟨%rp, %l, %cl, %x, %r, #Hrp, %Hok, %Hok2, #Hrep, #Hans⟩
       wp_auto
-      wp_apply internalSendMessage_proof γ c k pr v.Peer' rp l cl x r $$ [$Hsh $Hrep $Hans]
+      wp_apply Proxy.internalSendMessage.wp_proof γ c k pr v.Peer' rp l cl x r $$ [$Hsh $Hrep $Hans]
       · isplitr
         · ipureintro; exact ⟨Hok.1, Hok.2.1⟩
         · ipureintro; exact Hok2

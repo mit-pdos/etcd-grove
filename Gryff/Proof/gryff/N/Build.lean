@@ -70,7 +70,7 @@ theorem lastReg_snoc (cregs : List (w8 × Loc)) (op op' : w8) (ch : Loc) :
 
 set_option goose.wp.extras true
 
-theorem RegisterRPC_wp (gR : Loc) (id : w64) (nodes : List GoString)
+theorem genericsmr.Replica.RegisterRPC.wp_proof (gR : Loc) (id : w64) (nodes : List GoString)
     (regs : List (w8 × GoInterface × Loc)) (cregs : List (w8 × Loc)) (obj : GoInterface)
     (ch : Loc) (hlen : regs.length < 248) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ genericBuiltB gR id nodes regs cregs }}
@@ -107,7 +107,7 @@ theorem RegisterRPC_wp (gR : Loc) (id : w64) (nodes : List GoString)
     ipureintro; exact GMap.lookup_insert _ _ _
   · ipureintro; exact hne
 
-theorem RegisterClientRPC_wp (gR : Loc) (id : w64) (nodes : List GoString)
+theorem genericsmr.Replica.RegisterClientRPC.wp_proof (gR : Loc) (id : w64) (nodes : List GoString)
     (regs : List (w8 × GoInterface × Loc)) (cregs : List (w8 × Loc)) (obj : GoInterface) (op : w8)
     (ch : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ genericBuiltB gR id nodes regs cregs }}

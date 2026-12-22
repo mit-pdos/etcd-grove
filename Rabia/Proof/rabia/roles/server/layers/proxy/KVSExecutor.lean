@@ -233,7 +233,7 @@ theorem Proxy.KVSExecutor.wp_proof
         wp_apply hUint32 $$ [$He] as He
         wp_apply hUint32 $$ [$He] as He
         wp_apply hMsg $$ [$He]
-        wp_apply Proxy.wp_singleExecuteAndReply hCSC γ cf k p t kv m cmds dec_ptr v st.decision
+        wp_apply Proxy.singleExecuteAndReply.wp_proof hCSC γ cf k p t kv m cmds dec_ptr v st.decision
           seq.toNat id rs st.decision.commands ⟨hcids, hcseqs, rfl⟩ hrs hlen $$ [$Hcd $dec $Hkv]
           as %m2 ⟨Hcd, Hdecp, Hkv, %Hrel2⟩
         · iframe Hconf HTCP HKV HExec Htcp Hrep

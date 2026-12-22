@@ -29,7 +29,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem bootstrapCluster.wp_run (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF)
+theorem bootstrapCluster.wp_proofRun (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF)
     (hWW : clusterWithRun cfg Q) : clusterRun cfg Q := by
     intro w prt dq bw dqm mt hw Hhw
     wp_start as ⟨#Hzlg, %Hcfg, Hpr, Hw, Hm⟩
@@ -107,7 +107,7 @@ theorem bootstrapCluster.wp_proof
   · -- a restart
     have Hhw := Hr hw
     simp only [hw, ↓reduceIte]
-    exact bootstrapCluster.wp_run cfg _ (hWW cfg) w prt dq bw dqm mt hw Hhw
+    exact bootstrapCluster.wp_proofRun cfg _ (hWW cfg) w prt dq bw dqm mt hw Hhw
 
 end proof
 

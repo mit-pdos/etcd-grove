@@ -31,7 +31,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.internal.freelist.Assumptions]
 
 set_option maxHeartbeats 800000 in
-theorem arrayImpl_allocate' (a : Loc) : (arrayImpl (GF := GF) a).AllocateSpec := by
+theorem array.Allocate.wp_proof' (a : Loc) : (arrayImpl (GF := GF) a).AllocateSpec := by
   intro s fl txid n Hn
   dsimp only [arrayImpl]
   wp_start as ⟨#Hhdl, Hsh, ⟨%ids, Hidsf, Hids, Hidscap⟩⟩

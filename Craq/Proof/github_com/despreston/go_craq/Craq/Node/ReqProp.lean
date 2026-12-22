@@ -42,7 +42,7 @@ instance respCommitted_persistent (γ : CraqNames) (resp : GMap GoString (List (
   unfold respCommitted; infer_instance
 
 /-- `propagateRequestFromItems(items)`: each key's request version is some item's. -/
-theorem wp_propagateRequestFromItems (sl : GoSlice) (ps : List Loc)
+theorem node.propagateRequestFromItems.wp_proof (sl : GoSlice) (ps : List Loc)
     (es : List (GoString × w64 × GoString × Bool)) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.node ∗ sl ↦* ps ∗
@@ -229,7 +229,7 @@ theorem resp_committed_at (γ : CraqNames) (resp : GMap GoString (List (GoString
     iapply BI.BigSepL.bigSepL_lookup (Φ := fun _ (e : GoString × w64) => cvLb (GF := GF) γ key e.2) hj $$ Hl
 
 /-- `n.writePropagated(reply)` under the lock: every item of the reply written. -/
-theorem wp_writePropagated (cfg : Cfg GF) (n : Loc) (a : GoString) (st : GoInterface)
+theorem node.Node.writePropagated.wp_proof (cfg : Cfg GF) (n : Loc) (a : GoString) (st : GoInterface)
     (γs : GName) (nbM latM : Loc) (h t : Bool) (nbrs : GMap w64 node.neighbor)
     (lat : GMap GoString w64) (S : StoreS) (rp : Loc)
     (resp : GMap GoString (List (GoString × w64))) :
@@ -332,7 +332,7 @@ theorem respBelow_mono (resp : GMap GoString (List (GoString × w64))) (S S' : S
   fun j x v hj hl => Int.le_trans (h j x v hj hl) (hm k)
 
 /-- `n.commitPropagated(reply)` under the lock: every item of the reply committed. -/
-theorem wp_commitPropagated (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
+theorem node.Node.commitPropagated.wp_proof (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
     (st : GoInterface) (γs : GName) (nbM latM : Loc) (h t : Bool) (nbrs : GMap w64 node.neighbor)
     (lat : GMap GoString w64) (S : StoreS) (rp : Loc)
     (resp : GMap GoString (List (GoString × w64))) :
@@ -416,7 +416,7 @@ theorem wp_commitPropagated (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a :
       ihave ⟨%x, #Hx, %Hx⟩ := resp_entry resp key vvs _ vv Hvv Hver $$ Hvals
       ihave #Hve := resp_items_at cfg.γ resp key _ x vv.Version' Hx $$ Hitems
       ihave #Hcv := resp_committed_at cfg.γ resp key _ x vv.Version' Hx $$ Hcomm
-      wp_apply (wp_commitM HL cfg n a (interface.ok e) γs nbM latM h t nbrs lat'' S'' key vv.Version')
+      wp_apply (node.Node.commit.wp_proofM HL cfg n a (interface.ok e) γs nbM latM h t nbrs lat'' S'' key vv.Version')
         $$ [Hls]
       · iframe; iframe #
       iintro %err Hres
@@ -436,7 +436,7 @@ theorem wp_commitPropagated (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a :
         ihave Hls := Hback $$ %(S''.write key x vv.Version') HS
           %(StoreS.maxCommitted_write S'' key x vv.Version')
         wp_auto
-        wp_apply (wp_commitM HL cfg n a (interface.ok e) γs nbM latM h t nbrs lat''
+        wp_apply (node.Node.commit.wp_proofM HL cfg n a (interface.ok e) γs nbM latM h t nbrs lat''
           (S''.write key x vv.Version') key vv.Version') $$ [Hls]
         · iframe; iframe #
         iintro %err2 Hres
@@ -515,7 +515,7 @@ theorem wp_commitPropagated (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a :
       exact Hdone idx k (by rw [← Hkeys.2.1] at *; omega) hidx j x v hjlt hl
     ileft; ipureintro; rfl
 
-theorem wp_requestFwdPropagation (HL : Laws (GF := GF)) :
+theorem node.Node.requestFwdPropagation.wp_proof (HL : Laws (GF := GF)) :
     requestFwdPropagation.spec (GF := GF) (hG := hG) := by
   intro cfg n a st γs nbM latM h t nbrs lat S c ca
   iintro %Φ ⟨#Hpkg, #Hctx, #Hf, Hls, #Hc⟩ HΦ
@@ -544,7 +544,7 @@ theorem wp_requestFwdPropagation (HL : Laws (GF := GF)) :
   unfold itemsIn
   icases Hsl with ⟨%ps, %es, Hsl, %Hes, #Hps⟩
   wp_auto
-  wp_apply (wp_propagateRequestFromItems sl ps es) $$ [$Hpkg $Hsl $Hps]
+  wp_apply (node.propagateRequestFromItems.wp_proof sl ps es) $$ [$Hpkg $Hsl $Hps]
   iintro %ptr %req Hreq Hsl %Hreq %Hreqd
   wp_auto
   icases Hcs with ⟨-, -, -, -, -, -, Hfwd, -, -⟩
@@ -553,7 +553,7 @@ theorem wp_requestFwdPropagation (HL : Laws (GF := GF)) :
   icases Hres with (⟨%Herr, Hreq, %resp, Hresp, #Hitems⟩ | #Herr)
   · subst Herr
     wp_auto
-    wp_apply (wp_writePropagated cfg n a (interface.ok e) γs nbM latM h t nbrs lat S rp resp)
+    wp_apply (node.Node.writePropagated.wp_proof cfg n a (interface.ok e) γs nbM latM h t nbrs lat S rp resp)
       $$ [Hls Hresp]
     · iframe; iframe #
     iintro %err2 Hls Herr2
@@ -568,7 +568,7 @@ theorem wp_requestFwdPropagation (HL : Laws (GF := GF)) :
     · iexists S; iexact Hls
     iright; iexact Herr
 
-theorem wp_requestBackPropagation (HL : Laws (GF := GF)) :
+theorem node.Node.requestBackPropagation.wp_proof (HL : Laws (GF := GF)) :
     requestBackPropagation.spec (GF := GF) (hG := hG) := by
   intro cfg n a st γs nbM latM h t nbrs lat S c ca L
   iintro %Φ ⟨#Hpkg, #Hctx, #Hf, Hls, #Hc, #Hcov⟩ HΦ
@@ -597,7 +597,7 @@ theorem wp_requestBackPropagation (HL : Laws (GF := GF)) :
   unfold itemsIn
   icases Hsl with ⟨%ps, %es, Hsl, %Hes, #Hps⟩
   wp_auto
-  wp_apply (wp_propagateRequestFromItems sl ps es) $$ [$Hpkg $Hsl $Hps]
+  wp_apply (node.propagateRequestFromItems.wp_proof sl ps es) $$ [$Hpkg $Hsl $Hps]
   iintro %ptr %req Hreq Hsl %Hreq %Hreqd
   wp_auto
   icases Hcs with ⟨-, -, -, -, -, -, -, Hbck, -⟩
@@ -606,7 +606,7 @@ theorem wp_requestBackPropagation (HL : Laws (GF := GF)) :
   icases Hres with (⟨%Herr, Hreq, %resp, Hresp, #Hitems, #Hcomm, %Hcovers⟩ | #Herr)
   · subst Herr
     wp_auto
-    wp_apply (wp_commitPropagated HL cfg n a (interface.ok e) γs nbM latM h t nbrs lat S rp resp)
+    wp_apply (node.Node.commitPropagated.wp_proof HL cfg n a (interface.ok e) γs nbM latM h t nbrs lat S rp resp)
       $$ [Hls Hresp]
     · iframe; iframe #
     iintro %err2 ⟨%lat', %S', Hls, %Hmono, %Hall⟩ Herr2

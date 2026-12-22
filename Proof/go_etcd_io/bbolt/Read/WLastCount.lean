@@ -46,7 +46,7 @@ theorem wp_count_ref
   · obtain ⟨hloc, hpg, hws, h16⟩ := hpage hnn
     ihave #Hsrc : srcLoc X.v e.page' Src.view pgc $$ []
     · rw [hloc]; iapply srcLoc_view_page X.v c pgc hpg
-    wp_apply WFirst.wp_count_page hCnt K tx r m q X ptr e Src.view pgc hnn h16 $$ [Hw He]
+    wp_apply WFirst.elemRef.count.wp_proofPage hCnt K tx r m q X ptr e Src.view pgc hnn h16 $$ [Hw He]
       as ⟨Hw, He⟩
     · iframe; iframe #
     have hl : ws.length = pageCount pgc := by rw [hws, pageWs_length]
@@ -58,7 +58,7 @@ theorem wp_count_ref
     omega
   · obtain ⟨rn, hrn, hlv, hrws⟩ := hnode hnn
     icases wtxWQ_node_len K tx r m q X bl B _ rn hB hrn hlv $$ Hw with ⟨Hw, %H63⟩
-    wp_apply WFirst.wp_count_node K tx r m q X bl B ptr e rn hB hnn hrn hlv $$ [Hw He] as ⟨Hw, He⟩
+    wp_apply WFirst.elemRef.count.wp_proofNode K tx r m q X bl B ptr e rn hB hnn hrn hlv $$ [Hw He] as ⟨Hw, He⟩
     · iframe
     rw [hrws]
     iapply HΦ

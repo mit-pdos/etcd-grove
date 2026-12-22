@@ -3,8 +3,8 @@ Go's `os.Mkdir` (translated since 2026-11-24, Go-model overlays S5) over `syscal
 (`models/syscall/model.go`): `fixLongPath`, then `ignoringEINTR` around a closure calling
 `syscall.Mkdir(longName, syscallMode(perm))`, whose model asks `PathKind` and, below a root, runs the
 stub `fsMkdir` (`CallBegin`, the extension's `Mkdir`); then `&PathError{"mkdir", name, e}` for an
-error. `os.Mkdir.wp_tree` below a root, for any per-attempt resource (`os.mkdirAttempt`: one
-`fsMkdir`); `os.Mkdir.wp_notTree` at a root or an ancestor of one (no step: some error);
+error. `os.Mkdir.wp_proofTree` below a root, for any per-attempt resource (`os.mkdirAttempt`: one
+`fsMkdir`); `os.Mkdir.wp_proofNotTree` at a root or an ancestor of one (no step: some error);
 `os.Mkdir.wp_takenS` of a taken name (an error, no effect). Untrusted.
 -/
 module
@@ -73,7 +73,7 @@ macro "wp_pathErrorAlloc_ok" he:term : tactic => `(tactic| (
 /-- **`os.Mkdir(p)` below a root** (`PathKind` is `1`): attempts (`os.mkdirAttempt`) until one does
 not return `EINTR`; its errno `e` gives the result: `nil` for 0, else a `*PathError` (one `fmt`
 formats, given `syscall`'s package fact `syscall.errnoOk`: `fmtErrorOkOrNil`). -/
-theorem os.Mkdir.wp_tree (R : Roots) (p : GoString) (perm : w32) (I : IProp GF) (Ψ : w64 → IProp GF)
+theorem os.Mkdir.wp_proofTree (R : Roots) (p : GoString) (perm : w32) (I : IProp GF) (Ψ : w64 → IProp GF)
     (hpin : PathIn R p) (htn : RootsTreeName R p) (hmo : perm &&& W32 0o700 = W32 0o700) :
     {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R ∗ I ∗ □ os.mkdirAttempt p I Ψ }}
       (App (App (Val (@! os.Mkdir)) (Val #p)) (Val #perm))
@@ -81,10 +81,10 @@ theorem os.Mkdir.wp_tree (R : Roots) (p : GoString) (perm : w32) (I : IProp GF) 
         ∃ e : w64, Ψ e ∗ ⌜e ≠ W64 4 ∧ (err = interface.nil ↔ e = 0)⌝ }} := by
   wp_start as ⟨#Hsys, #Hos, #Hsi, HI, #Hat⟩
   try wp_auto
-  wp_apply os.wp_fixLongPath
+  wp_apply os.fixLongPath.wp_proof
   try wp_auto
   rw [recv_eq_func_mk]
-  wp_apply (os.wp_ignoringEINTR _ iprop(I ∗ longName_ptr ↦ p ∗ perm_ptr ↦ perm)
+  wp_apply (os.ignoringEINTR.wp_proof _ iprop(I ∗ longName_ptr ↦ p ∗ perm_ptr ↦ perm)
     (fun e => iprop(⌜e ≠ W64 4⌝ ∗ Ψ e))) $$ [HI longName perm] as %e ⟨%he4, HΨ⟩
   · iframe
     iintro !>
@@ -93,7 +93,7 @@ theorem os.Mkdir.wp_tree (R : Roots) (p : GoString) (perm : w32) (I : IProp GF) 
     rw [← recv_eq_func_mk]
     wp_call
     try wp_auto
-    wp_apply os.wp_syscallMode as %m %hm
+    wp_apply os.syscallMode.wp_proof as %m %hm
     try wp_auto
     wp_func_call; wp_call
     try wp_auto
@@ -108,7 +108,7 @@ theorem os.Mkdir.wp_tree (R : Roots) (p : GoString) (perm : w32) (I : IProp GF) 
     iunfold os.mkdirAttempt at Hat
     wp_apply Hat $$ HI as %e' Hr
     try wp_auto
-    wp_apply wp_errnoErr
+    wp_apply errnoErr.wp_proof
     try wp_auto
     iapply HΦ'
     icases Hr with (⟨%he, HI⟩ | ⟨%he, HΨ⟩)
@@ -139,7 +139,7 @@ theorem os.Mkdir.wp_tree (R : Roots) (p : GoString) (perm : w32) (I : IProp GF) 
 
 /-- **`os.Mkdir(p)` at a root or an ancestor of one** (`PathKind` is not `1`): any errno but 0,
 no step of the extension (each `EINTR` retried): an error (one `fmt` formats). -/
-theorem os.Mkdir.wp_notTree (R : Roots) (p : GoString) (perm : w32)
+theorem os.Mkdir.wp_proofNotTree (R : Roots) (p : GoString) (perm : w32)
     (hk : ∀ Φ : val → IProp GF, osInv (GF := GF) ∗ osSharedInv R ∗ (∀ k : w64, ⌜k ≠ W64 1⌝ -∗ Φ #k) ⊢
       WP (App (Val (@! syscall.fsPathKind)) (Val #p)) {{ Φ }}) :
     {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R }}
@@ -147,10 +147,10 @@ theorem os.Mkdir.wp_notTree (R : Roots) (p : GoString) (perm : w32)
     {{ (err : GoInterface), RET #err; ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err }} := by
   wp_start as ⟨#Hsys, #Hos, #Hsi⟩
   try wp_auto
-  wp_apply os.wp_fixLongPath
+  wp_apply os.fixLongPath.wp_proof
   try wp_auto
   rw [recv_eq_func_mk]
-  wp_apply (os.wp_ignoringEINTR _ iprop(longName_ptr ↦ p ∗ perm_ptr ↦ perm)
+  wp_apply (os.ignoringEINTR.wp_proof _ iprop(longName_ptr ↦ p ∗ perm_ptr ↦ perm)
     (fun e => iprop(⌜e ≠ W64 0⌝))) $$ [longName perm] as %e %he0
   · iframe
     iintro !>
@@ -159,7 +159,7 @@ theorem os.Mkdir.wp_notTree (R : Roots) (p : GoString) (perm : w32)
     rw [← recv_eq_func_mk]
     wp_call
     try wp_auto
-    wp_apply os.wp_syscallMode as %m _
+    wp_apply os.syscallMode.wp_proof as %m _
     try wp_auto
     wp_func_call; wp_call
     try wp_auto
@@ -211,7 +211,7 @@ theorem os.Mkdir.wp_takenS (d b : GoString) (perm : w32) (R : Roots) (j : Ino) (
   have hpin : PathIn R (child d b) := pathIn_child hpd.2 hb
   have htn : RootsTreeName R (child d b) := os.treeName_child hpd.2 hb
   imod osLogLb_0 with #Hlb
-  wp_apply (os.Mkdir.wp_tree R (child d b) perm
+  wp_apply (os.Mkdir.wp_proofTree R (child d b) perm
     iprop(osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc)
     (fun e => iprop(⌜e ≠ 0⌝ ∗ osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc))
     hpin htn hmo) $$ [Hp Hn Hperm] as %err ⟨#Hok, %e, ⟨%he0, Hp, Hn, Hperm⟩, %he⟩

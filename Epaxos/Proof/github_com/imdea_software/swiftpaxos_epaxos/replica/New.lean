@@ -38,7 +38,7 @@ theorem defs_latencyConf :
 
 variable [EpReplicaDeps GF]
 
-theorem replica.New.spec_holds (hIS : state.InitState.spec (GF := GF)) : replica.New.spec (GF := GF) := by
+theorem replica.New.wp_proofHolds (hIS : state.InitState.spec (GF := GF)) : replica.New.spec (GF := GF) := by
   intro γ knode id L sl als cfg logger proxy c
   wp_start as ⟨%Hkn, #Hlf, #Hsl, #HCI, Hrs, #Hcfg, %Hpx, #Hproxy, #Hlog⟩
   ihave %Hok := listFinal_ok $$ Hlf

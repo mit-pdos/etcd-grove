@@ -85,7 +85,7 @@ theorem conf_of_prefix (c : QConf) (data ext : List w8) (h1 : data <+: ext)
 
 /-- **`awaitConf(a, ns, ch)`** at a configuration address `a`, `ns` the deployment's number of servers
 (it never returns: any postcondition). -/
-theorem wp_awaitConf_of
+theorem awaitConf.wp_proofOf
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
@@ -225,7 +225,7 @@ theorem wp_awaitConf_of
         rw [h0, go.arrayIndexRef_0, show W64 5 - W64 0 = W64 5 from rfl]
         have hn0 : (W64 nS : w64) = W64 c0.n := by rw [hc0.n_eq]
         rw [hn0]
-        wp_apply wp_decode c0 hc0.valid _ $$ [Hsl] as Hsl
+        wp_apply decode.wp_proof c0 hc0.valid _ $$ [Hsl] as Hsl
         · iexact Hsl
         ihave #Hack : □ (ackProto (GF := GF) cn ([] ++ [W8 107])) $$ []
         · iintro !>; unfold ackProto; ipureintro; exact List.prefix_refl _
@@ -296,7 +296,7 @@ theorem wp_awaitConf_of
     · exact absurd rfl Hne
 
 /-- `registerProto()`: nothing. -/
-theorem wp_registerProto :
+theorem registerProto.wp_proof :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! raxos.examples.quepaxanet.registerProto)) (Val #()))
     {{ RET #(); True }} := by

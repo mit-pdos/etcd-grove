@@ -23,7 +23,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.ioutil.Assumptions]
 
 /-- `Write` when `p` fits below the watermark: it is copied into the buffer (the first branch). -/
-theorem ioutil.wp_Write_fits (pw : Loc) (wi : GoInterfaceOk) (W : List w8 → IProp GF)
+theorem ioutil.PageWriter.Write.wp_proofFits (pw : Loc) (wi : GoInterfaceOk) (W : List w8 → IProp GF)
     (B : List w8 → List w8 → IProp GF) (ok : List w8 → Prop) (out pend : List w8) (p : GoSlice) (xs : List w8) (dq : DFrac)
     (hxs : xs.length < 2 ^ 62) (hfit : pend.length + xs.length ≤ 131072) :
     ⊢ io.writerStreamPNE wi ok W B -∗
@@ -103,7 +103,7 @@ theorem go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.Write.wp_proofNE
   intro pw wi W B ok out pend p xs dq hxs hpc hok
   by_cases hfit : pend.length + xs.length ≤ 131072
   · iintro #Hw
-    ihave #Hf := ioutil.wp_Write_fits pw wi W B ok out pend p xs dq hxs hfit $$ Hw
+    ihave #Hf := ioutil.PageWriter.Write.wp_proofFits pw wi W B ok out pend p xs dq hxs hfit $$ Hw
     iintro !> %Φ Hpre HΦ
     iapply Hf $$ Hpre
     iintro !> %n %err ⟨%Hr, Hout, Hpw, Hp⟩
@@ -446,7 +446,7 @@ theorem go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.Write.wp_proofNE
         exact ⟨rfl, rfl, Hok20, Hpend2⟩
       have hdP : ((xs.drop k).drop (sint.nat P)).length = xs.length - k - sint.nat P := by
         rw [List.length_drop, hdk]
-      wp_apply (ioutil.wp_Write_fits pw wi W B ok (out ++ ys ++ (List.take (sint.nat P) (List.drop k xs))) [] _ ((xs.drop k).drop (sint.nat P))
+      wp_apply (ioutil.PageWriter.Write.wp_proofFits pw wi W B ok (out ++ ys ++ (List.take (sint.nat P) (List.drop k xs))) [] _ ((xs.drop k).drop (sint.nat P))
           dq (by rw [hdP]; omega) (by rw [List.length_nil, hdP]; omega)) $$ [Hw] [Hpw Hout H2]
           as %c2 %werr2 ⟨%Hc2, Hout, Hpw, H2⟩
       · unfold io.writerStreamPNE; iexact Hw
@@ -494,7 +494,7 @@ theorem go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.Write.wp_proofNE
         iframe
         ipureintro
         exact ⟨rfl, rfl, Hok20, Hpend2⟩
-      wp_apply (ioutil.wp_Write_fits pw wi W B ok (out ++ ys) [] s' (xs.drop k) dq
+      wp_apply (ioutil.PageWriter.Write.wp_proofFits pw wi W B ok (out ++ ys) [] s' (xs.drop k) dq
           (by rw [hdk]; omega) hfit2) $$ [Hw] [Hpw Hout Hs'] as %c %werr ⟨%Hc, Hout, Hpw, Hs'⟩
       · iexact Hw
       · iframe

@@ -46,7 +46,7 @@ theorem wp_errors_New_ne (pfx msg : GoString) (h : pfx ≠ []) :
   · ipureintro; exact errorString_isError
   iexact He
 
-theorem wp_Write (Hassign : assign.spec (GF := GF)) (Hcollect : collect.spec (GF := GF))
+theorem coordinator.Coordinator.Write.wp_proof (Hassign : assign.spec (GF := GF)) (Hcollect : collect.spec (GF := GF))
     (cfg : Cfg GF) (c : Loc) (k : GoString) (vsl : GoSlice) (x : GoString)
     (Q : KvM.Output → IProp GF) (hkx : kvOk k x) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.coordinator ∗

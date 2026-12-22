@@ -1,7 +1,7 @@
 /-
 `(*WAL).sync` with no I/O error (`Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__syncNoErr.lean`):
 `WAL__sync.lean`'s `wp_core` over the tail's writer with no error (`wal.tailWriterWNE`, `TailWriterWNE.lean`)
-and the tail's fdatasync with no error (`fileutil.Fdatasync.wp_tailWNE`, `TailFdatasyncNE.lean`), the
+and the tail's fdatasync with no error (`fileutil.Fdatasync.wp_proofTailWNE`, `TailFdatasyncNE.lean`), the
 flush over a writer called only with bytes (`encoder.flush.specPNE`: nothing pending, no `Write`); the
 error arms gone. Lean-first.
 -/
@@ -36,7 +36,7 @@ variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)]
 
 /-- **The core of `w.sync()` with no I/O error** (`wp_core`'s success arm, always; steps that satisfy
 `NoFileMax Sio`). -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreNE
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCoreNE
     (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal)
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG))
     (wp_flush : go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.specPNE (GF := GF) (hG := hG))
@@ -129,7 +129,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreNE
     rw [List.length_append, Nat.add_assoc]) $$ Htw
   ihave Htw := walTailW_mono f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 _ _ TailMetaW TailMetaT
     (fun _ _ hm => hm.winT) $$ Htw
-  wp_apply (fileutil.Fdatasync.wp_tailWNE hS0 wp_Fd Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts
+  wp_apply (fileutil.Fdatasync.wp_proofTailWNE hS0 wp_Fd Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts
       h.o0 (max h.sz (h.o0 + h.out.length + h.pend.length)) (h.out ++ h.pend) hwr h.inc) $$ [Htw Hcf]
       as ⟨Hcf, Htw, #HS⟩
   · iframe Hil; iframe; iexact Harea
@@ -177,7 +177,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreNE
     iframe Hlg Hns He Henc Htw Hlocks Hls Hopen HS
     ipureintro; exact hbx'
 
-/-- `sync.specNoErr`: `wp_coreNE` over the handle. -/
+/-- `sync.specNoErr`: `wp_proofCoreNE` over the handle. -/
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofNoErr
     (P : WalPbIn GF) (Mr : WalMarshal)
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG))
@@ -196,7 +196,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofNoErr
     %rc, Hlg, #Hzap, Hdir, Hdf, Hdff, Hmd, #Hmds, Hsp, #Hst, Hdec, Hrc, Hns, #Hmu, Henti, Hsnapi,
     He, %Hen, Henc, Htw, Hdh, Hlocks, Hls, Hcap, %Hlt, Hlks, #Hltf, Hfp, Hpipe, #Henv, #Hcrc, #Hwpk, Hopen, %Hpure⟩
   obtain ⟨hsplit, hfd, hoff, hsz, hidx, hidx1⟩ := Hpure
-  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreNE hS0 Mr wp_tail wp_flush wp_Fd wp_Now
+  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCoreNE hS0 Mr wp_tail wp_flush wp_Fd wp_Now
       wp_Since wp_Seconds_ptr wp_Duration wp_Warn R jr r w dir h lg e lt f locks lfs fd name hrest
       hsplit hoff hsz Hen Hlt hsatM) $$ [Hlg Hns He Henc Htw Hlocks Hls Hopen] as %err Hr
   · iframe; iframe #
@@ -217,7 +217,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofNoErr
   refine ⟨Hen, Hlt, WalHS.split_flush hsplit, hfd, ?_, hbx, hidx, hidx1⟩
   simp only [List.length_append]; omega
 
-/-- `sync.specCNoErr`: `wp_coreNE` over the handle after `Close` closed the pipeline. -/
+/-- `sync.specCNoErr`: `wp_proofCoreNE` over the handle after `Close` closed the pipeline. -/
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCNoErr
     (P : WalPbIn GF) (Mr : WalMarshal)
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG))
@@ -236,7 +236,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCNoErr
     %rc, Hlg, #Hzap, Hdir, Hdf, Hdff, Hmd, #Hmds, Hsp, #Hst, Hdec, Hrc, Hns, #Hmu, Henti, Hsnapi,
     He, %Hen, Henc, Htw, Hdh, Hlocks, Hls, Hcap, %Hlt, Hlks, #Hltf, Hfp, #Henv, #Hcrc, #Hwpk, Hopen, %Hpure⟩
   obtain ⟨hsplit, hfd, hoff, hsz, hidx, hidx1⟩ := Hpure
-  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreNE hS0 Mr wp_tail wp_flush wp_Fd wp_Now
+  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCoreNE hS0 Mr wp_tail wp_flush wp_Fd wp_Now
       wp_Since wp_Seconds_ptr wp_Duration wp_Warn R jr r w dir h lg e lt f locks lfs fd name hrest
       hsplit hoff hsz Hen Hlt hsatM) $$ [Hlg Hns He Henc Htw Hlocks Hls Hopen] as %err Hr
   · iframe; iframe #

@@ -80,7 +80,7 @@ theorem Master.wp_proof [RpcHttpAddr GF] [RpcHttpHyp GF]
   · iframe #
   rw [decide_eq_true EpCfg.cfgWF]
   try wp_auto
-  wp_apply (wp_Register wp_SetCodec) $$ [$Hcf] as #Hcs
+  wp_apply (Register.wp_proof wp_SetCodec) $$ [$Hcf] as #Hcs
   rw [Hm]
   wp_apply (wp_port EpCfg.cfgD.master masterAddr_ok)
   rw [show (W64 (epaxos_dist.portNat EpCfg.cfgD.master : Int)) = masterPort from rfl]
@@ -159,7 +159,7 @@ theorem Replica.wp_proof [RpcHttpAddr GF] [RpcHttpHyp GF]
     rw [hlen, uintZ_nR, w64_small_uint i hi7]; omega
   rw [decide_eq_false hidx]
   try wp_auto
-  wp_apply (wp_Register wp_SetCodec) $$ [$Hcf] as #Hcs
+  wp_apply (Register.wp_proof wp_SetCodec) $$ [$Hcf] as #Hcs
   try wp_auto
   -- the replica's address
   have hpg := peerAddrOf_get hk

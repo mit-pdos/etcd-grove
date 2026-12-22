@@ -86,7 +86,7 @@ decided. -/
 set_option maxHeartbeats 2000000 in
 /-- `MsgVote` with `m.Term = r.Term` and `r.Vote ≠ None`: grant again if the vote was
 for this candidate (and its log is up to date), else decline. -/
-theorem wp_Step_MsgVote_eq_voted (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgVoteEqVoted (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) :

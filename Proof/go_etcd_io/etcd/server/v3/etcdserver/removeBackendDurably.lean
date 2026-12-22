@@ -3,8 +3,8 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/removeBackendDurably.lean` (
 backend path (`os.Remove.specAbsentS` when `db` names nothing, `specFileSncNFmt` when it names a file), its error
 against `os.ErrNotExist` (`errors.IsPathErrnoNotExist.spec`, on the errno both give), then the snapshot directory's
 `OpenDir`, `Fsync` and `Close`: with no error on the backend's paths (`FsNoErrOn`) the no-error specs
-(`OpenDir.specNE`, `Fsync.specDirS`'s error arm refuted, `Close.wp_dirSNE`) and the fsync's `osCommitLb` past the
-unlink's index; otherwise any outcome (`OpenDir.spec`, `Close.wp_dirS`). Lean-first.
+(`OpenDir.specNE`, `Fsync.specDirS`'s error arm refuted, `Close.wp_proofDirSNE`) and the fsync's `osCommitLb` past the
+unlink's index; otherwise any outcome (`OpenDir.spec`, `Close.wp_proofDirS`). Lean-first.
 -/
 module
 
@@ -228,7 +228,7 @@ theorem removeBackendDurably.wp_proof
         wp_apply wp_Info cfg.Logger' _ _ $$ []
         · iframe #
         try wp_auto
-        wp_apply os.File.Close.wp_dirSNE hino f fd (config.snapDirOf cfg.DataDir') J .idle $$ [Hf Hfd]
+        wp_apply os.File.Close.wp_proofDirSNE hino f fd (config.snapDirOf cfg.DataDir') J .idle $$ [Hf Hfd]
         · iframe; iframe #
         iintro -
         try wp_auto
@@ -262,7 +262,7 @@ theorem removeBackendDurably.wp_proof
             | nil => exact absurd rfl he.1
             | ok ie =>
               try wp_auto
-              wp_apply os.File.Close.wp_dirS f fd (config.snapDirOf cfg.DataDir') J .idle $$ [Hf Hfd] as %e' -
+              wp_apply os.File.Close.wp_proofDirS f fd (config.snapDirOf cfg.DataDir') J .idle $$ [Hf Hfd] as %e' -
               · iframe; iframe #
               try wp_auto
               iapply HΦ
@@ -289,7 +289,7 @@ theorem removeBackendDurably.wp_proof
             wp_apply wp_Info cfg.Logger' _ _ $$ []
             · iframe #
             try wp_auto
-            wp_apply os.File.Close.wp_dirS f fd (config.snapDirOf cfg.DataDir') J .idle $$ [Hf Hfd]
+            wp_apply os.File.Close.wp_proofDirS f fd (config.snapDirOf cfg.DataDir') J .idle $$ [Hf Hfd]
               as %e' ⟨#Hfe', -⟩
             · iframe; iframe #
             try wp_auto

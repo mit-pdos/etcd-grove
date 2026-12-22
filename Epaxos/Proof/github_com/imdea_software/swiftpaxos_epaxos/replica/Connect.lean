@@ -70,7 +70,7 @@ theorem lisRes_not_null (γ : EpNames) (id : Nat) (L : List GoString) (ew : GoSl
 
 variable [EpBufioDeps GF] [EpNetDeps GF] [EpReplicaDeps GF]
 
-theorem replica.Replica.ConnectToPeers.spec_holds
+theorem replica.Replica.ConnectToPeers.wp_proofHolds
     (hWP : replica.Replica.waitForPeerConnections.specX (GF := GF)) (hRL : replica.Replica.replicaListener.spec (GF := GF))
     (hPrintln : dlog.Logger.Println.spec (GF := GF)) (hPrintf : dlog.Logger.Printf.spec (GF := GF)) :
     replica.Replica.ConnectToPeers.spec (GF := GF) := by

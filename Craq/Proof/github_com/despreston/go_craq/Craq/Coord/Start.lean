@@ -27,7 +27,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [log.Assumptions] [examples.craqnet.Assumptions] [store.Assumptions] [store.kv.Assumptions] [transport.Assumptions] [transport.netrpc.Assumptions] [node.Assumptions] [coordinator.Assumptions] [LogSpecs GF]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 
-theorem wp_pingReplicas [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (cfg : Cfg GF) (c : Loc) :
+theorem coordinator.Coordinator.pingReplicas.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (cfg : Cfg GF) (c : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.coordinator ∗
         isCoord cfg c }}
       (App (Val (c @!! go.GoType.PointerType coordinator.Coordinator.ty @!! go!"pingReplicas"))
@@ -136,8 +136,8 @@ theorem wp_pingReplicas [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
         wp_auto
         cases v
         · wp_auto
-          wp_apply wp_node_Address' cfg r.loc r.addr $$ HnfR
-          wp_apply wp_RemoveNode cfg c r.addr $$ [] as %err -
+          wp_apply coordinator.node.Address.wp_proof' cfg r.loc r.addr $$ HnfR
+          wp_apply coordinator.Coordinator.RemoveNode.wp_proof cfg c r.addr $$ [] as %err -
           · unfold isCoord coordDef; iexact Hc
           itrivial
         · wp_auto
@@ -153,8 +153,8 @@ theorem wp_pingReplicas [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
       inext
       iintro %t -
       wp_auto
-      wp_apply wp_node_Address' cfg r.loc r.addr $$ HnfR
-      wp_apply wp_RemoveNode cfg c r.addr $$ [] as %err -
+      wp_apply coordinator.node.Address.wp_proof' cfg r.loc r.addr $$ HnfR
+      wp_apply coordinator.Coordinator.RemoveNode.wp_proof cfg c r.addr $$ [] as %err -
       · unfold isCoord coordDef; iexact Hc
       itrivial
     wp_for_post
@@ -166,11 +166,11 @@ theorem wp_pingReplicas [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
     wp_for_post
     iframe
 
-theorem coordinator.wp_Start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : coordinator.wp_Start.spec (GF := GF) (hG := hG) := by
+theorem coordinator.Coordinator.Start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : coordinator.wp_Start.spec (GF := GF) (hG := hG) := by
   intro cfg c
   wp_start as #Hc
   wp_auto
-  wp_apply wp_pingReplicas cfg c $$ [Hc]
+  wp_apply coordinator.Coordinator.pingReplicas.wp_proof cfg c $$ [Hc]
   · iframe Hc
   iapply HΦ; itrivial
 

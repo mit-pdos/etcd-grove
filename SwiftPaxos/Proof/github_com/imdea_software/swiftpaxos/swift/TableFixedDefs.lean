@@ -73,7 +73,7 @@ macro "rd_ld8" : tactic => `(tactic| (
 
 /-! ## The entries -/
 
-theorem wp_New_MNewLeader (o : Loc) :
+theorem MNewLeader.New.wp_proof (o : Loc) :
     {{ (True : IProp netDistGF) }}
       (App (Val (o @!! go.GoType.PointerType swift.MNewLeader.ty @!! go!"New")) (Val #()))
     {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType swift.MNewLeader.ty) #l);
@@ -84,7 +84,7 @@ theorem wp_New_MNewLeader (o : Loc) :
   wp_auto
   iapply HΦ; iframe
 
-theorem wp_New_MLightSlowAck (o : Loc) :
+theorem MLightSlowAck.New.wp_proof (o : Loc) :
     {{ (True : IProp netDistGF) }}
       (App (Val (o @!! go.GoType.PointerType swift.MLightSlowAck.ty @!! go!"New")) (Val #()))
     {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType swift.MLightSlowAck.ty) #l);
@@ -130,7 +130,7 @@ theorem code_ne_21 : ∀ m : sp.Msg, m.code ≠ W8 21 := by
 theorem code_ne_22 : ∀ m : sp.Msg, m.code ≠ W8 22 := by
   intro m; cases m <;> simp [sp.Msg.code, sp.rpcTable]
 
-theorem newOk_MSlowAck (o : Loc) :
+theorem MSlowAck.New.wp_proofOk (o : Loc) :
     ⊢ sp.newOk (W8 11) (swift.msgRep (W8 11))
       (interface.mkOk (go.GoType.PointerType swift.MSlowAck.ty) #o) := by
   apply newOk_unused _ code_ne_11 _ o
@@ -140,7 +140,7 @@ theorem newOk_MSlowAck (o : Loc) :
   wp_auto
   iapply HΦ; itrivial
 
-theorem newOk_MPing (o : Loc) :
+theorem MPing.New.wp_proofOk (o : Loc) :
     ⊢ sp.newOk (W8 19) (swift.msgRep (W8 19))
       (interface.mkOk (go.GoType.PointerType swift.MPing.ty) #o) := by
   apply newOk_unused _ code_ne_19 _ o
@@ -150,7 +150,7 @@ theorem newOk_MPing (o : Loc) :
   wp_auto
   iapply HΦ; itrivial
 
-theorem newOk_MPingRep (o : Loc) :
+theorem MPingRep.New.wp_proofOk (o : Loc) :
     ⊢ sp.newOk (W8 20) (swift.msgRep (W8 20))
       (interface.mkOk (go.GoType.PointerType swift.MPingRep.ty) #o) := by
   apply newOk_unused _ code_ne_20 _ o
@@ -160,7 +160,7 @@ theorem newOk_MPingRep (o : Loc) :
   wp_auto
   iapply HΦ; itrivial
 
-theorem newOk_MCollect (o : Loc) :
+theorem MCollect.New.wp_proofOk (o : Loc) :
     ⊢ sp.newOk (W8 21) (swift.msgRep (W8 21))
       (interface.mkOk (go.GoType.PointerType swift.MCollect.ty) #o) := by
   apply newOk_unused _ code_ne_21 _ o
@@ -170,7 +170,7 @@ theorem newOk_MCollect (o : Loc) :
   wp_auto
   iapply HΦ; itrivial
 
-theorem newOk_MAccept (o : Loc) :
+theorem MAccept.New.wp_proofOk (o : Loc) :
     ⊢ sp.newOk (W8 22) (swift.msgRep (W8 22))
       (interface.mkOk (go.GoType.PointerType swift.MAccept.ty) #o) := by
   apply newOk_unused _ code_ne_22 _ o

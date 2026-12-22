@@ -1,5 +1,5 @@
 /-
-The proof of `Spec/google_golang_org/protobuf/proto/growcap.lean`, `proto.growcap_wp`
+The proof of `Spec/google_golang_org/protobuf/proto/growcap.lean`, `proto.growcap.wp_proofCore`
 (`PbCodecOkWp.lean`, since #37 S3c-generic): each branch gives at least `wantcap`
 (the doubling only when `wantcap ≤ 2*oldcap`; the loop exits at `newcap ≥ wantcap` or `newcap ≤ 0`,
 the latter replaced by `wantcap`).
@@ -27,7 +27,7 @@ variable [google_golang_org.protobuf.proto.Assumptions]
 
 
 theorem proto.growcap.wp_proof : proto.growcap.spec (GF := GF) (hG := hG) :=
-  proto.growcap_wp
+  proto.growcap.wp_proofCore
 
 end proof
 

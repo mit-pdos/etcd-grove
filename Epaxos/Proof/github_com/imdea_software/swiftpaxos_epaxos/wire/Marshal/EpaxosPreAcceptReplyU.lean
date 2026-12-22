@@ -118,7 +118,7 @@ theorem epaxos.Unmarshal.spec_preAcceptReply : epaxos.Unmarshal.spec (GF := GF) 
     (fun m ext t hwf hp => by
       obtain ⟨p, rfl, hd, -⟩ := msg_preAcceptReply m hwf
       exact varint_next _ (by unfold depsWf at hd; omega) _ _ (hdr p t ext hp)) $$ Hnext
-  have hrv := epaxos.readVarint.spec_holds (GF := GF)
+  have hrv := epaxos.readVarint.wp_proofHolds (GF := GF)
   unfold epaxos.readVarint.spec at hrv
   wp_apply hrv br rd _ $$ [$Hpkg $Hpkg2 $Hown $Hn1] as %x %err1 H1
   icases H1 with (⟨%he1, Hown⟩ | ⟨%he1, %d1, Hown⟩)

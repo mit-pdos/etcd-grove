@@ -4,7 +4,7 @@ net/http's Go 1.22 registration (`ServeMux.registerErr`'s steps) on literal path
 
 * `routingIndexKey_safe`: the index's struct key compares by value (`go_eq_struct` over its two
   fields, `int` and `string`), so it is a safe map key.
-* `wp_mapping_add`: `mapping.add` of a key not yet among the children.
+* `mapping.add.wp_proof`: `mapping.add` of a key not yet among the children.
 -/
 module
 
@@ -446,7 +446,7 @@ theorem lookup_step (es : List (net.http.entry GoString Loc)) (i : Nat)
     cases map.lookupL k' (entPairs (es.take i)) <;> simp [Ne.symm hk]
 
 /-- `h.add(k, v)` of a key not among the children (the owner, at `1`). -/
-theorem wp_mapping_add (h : Loc) (st : MapSt) (kids : List (GoString × Loc)) (k : GoString)
+theorem mapping.add.wp_proof (h : Loc) (st : MapSt) (kids : List (GoString × Loc)) (k : GoString)
     (v : Loc) (ms : w64) (hk : map.lookupL k kids = none) :
     {{ globalAddr net.http.maxSlice ↦□ ms ∗ mapRep (GF := GF) (hG := hG) (DFrac.own 1) h st kids }}
       (App (App (Val (h @!! go.GoType.PointerType kidsTy @!! go!"add")) (Val #k)) (Val #v))
@@ -591,7 +591,7 @@ theorem freshNode_rep (c : Loc) :
   ipureintro; exact hcn
 
 /-- `n.addChild(key)` at the node `kc` (the owner, every node at `1`). -/
-theorem wp_addChild (root : Loc) (S : TreeSt) (kc : List Seg) (d : NodeSt) (key : List w8)
+theorem routingNode.addChild.wp_proof (root : Loc) (S : TreeSt) (kc : List Seg) (d : NodeSt) (key : List w8)
     (ms : w64) (hok : S.okP root kc) (hd : S.nodes !! kc = some d) :
     {{ globalAddr net.http.maxSlice ↦□ ms ∗
         [∗map] _k ↦ d ∈ S.nodes, nodeRep (GF := GF) (hG := hG) (DFrac.own 1) d }}
@@ -643,7 +643,7 @@ theorem wp_addChild (root : Loc) (S : TreeSt) (kc : List Seg) (d : NodeSt) (key 
       refine ⟨TreeSt.okP_mono root S kc _ hok (by rw [hd2]; rfl), hd2, by rw [hl2, n3]⟩
   · obtain ⟨b, bs, rfl⟩ := List.exists_cons_of_ne_nil hk
     wp_auto
-    wp_apply wp_findChild (DFrac.own 1) d (b :: bs) $$ Hd as Hd
+    wp_apply routingNode.findChild.wp_proof (DFrac.own 1) d (b :: bs) $$ Hd as Hd
     have hlk := n2 (b :: bs) hk
     cases hc : map.lookupL (b :: bs) d.kids with
     | some c =>
@@ -672,7 +672,7 @@ theorem wp_addChild (root : Loc) (S : TreeSt) (kc : List Seg) (d : NodeSt) (key 
       wp_auto
       iunfold nodeRep at Hd
       icases Hd with ⟨Hp, Hh, Hc, Hm, He⟩
-      wp_apply wp_mapping_add _ d.ms d.kids (b :: bs) «$r0_ptr» ms hc $$ [$Hms $Hc] as ⟨%st', Hc⟩
+      wp_apply mapping.add.wp_proof _ d.ms d.kids (b :: bs) «$r0_ptr» ms hc $$ [$Hms $Hc] as ⟨%st', Hc⟩
       try wp_auto
       icases freshNode_rep «$r0_ptr» $$ «$r0» with ⟨Hfr, %hcn⟩
       ihave Hd' : nodeRep (DFrac.own 1) (linkUpd d (.lit (b :: bs)) «$r0_ptr» st') $$ [Hp Hh Hc Hm He]
@@ -693,7 +693,7 @@ theorem wp_addChild (root : Loc) (S : TreeSt) (kc : List Seg) (d : NodeSt) (key 
       exact GMap.lookup_insert _ _ _
 
 /-- `n.set(pp, h)` on a node without a pattern. -/
-theorem wp_set (d : NodeSt) (l pp : Loc) (h : GoInterface) (hl : d.l = l)
+theorem routingNode.set.wp_proof (d : NodeSt) (l pp : Loc) (h : GoInterface) (hl : d.l = l)
     (hnil : d.pat = null ∧ d.h = interface.nil) :
     {{ nodeRep (GF := GF) (hG := hG) (DFrac.own 1) d }}
       (App (App (Val (l @!! go.GoType.PointerType net.http.routingNode.ty @!! go!"set")) (Val #pp)) (Val #h))
@@ -723,7 +723,7 @@ theorem wp_set (d : NodeSt) (l pp : Loc) (h : GoInterface) (hl : d.l = l)
     iframe; iframe #
 
 /-- `n.addSegments(segs, pp, h)` at the node `kc`, `segs` the rest of `p`'s keys. -/
-theorem wp_addSegments (root : Loc) (P : List (List w8 × Loc × GoInterface)) (p : List w8)
+theorem routingNode.addSegments.wp_proof (root : Loc) (P : List (List w8 × Loc × GoInterface)) (p : List w8)
     (pp : Loc) (h : GoInterface) (hp : litPat p) (hnew : p ∉ P.map Prod.fst) (ms : w64) :
     ∀ (rest : List Seg) (N : GMap (List Seg) NodeSt) (kc : List Seg) (d : NodeSt) (sl : GoSlice),
     kc ++ rest = patKeys p → TreeSt.okP root (TreeSt.mk N P) kc → N !! kc = some d →
@@ -748,7 +748,7 @@ theorem wp_addSegments (root : Loc) (P : List (List w8 × Loc × GoInterface)) (
     obtain ⟨hnil, hokF⟩ := TreeSt.okP_set root (TreeSt.mk N P) p pp h hok hp hnew d hd
     icases BigSepM.bigSepM_insert_acc (Φ := fun _ d => nodeRep (GF := GF) (hG := hG) (DFrac.own 1) d) hd $$ HN
       with ⟨Hd, HN⟩
-    wp_apply wp_set d d.l pp h rfl hnil $$ Hd as Hd
+    wp_apply routingNode.set.wp_proof d d.l pp h rfl hnil $$ Hd as Hd
     ispecialize HN $$ Hd
     try wp_auto
     iapply HΦ
@@ -775,7 +775,7 @@ theorem wp_addSegments (root : Loc) (P : List (List w8 × Loc × GoInterface)) (
         simp at Hlen; refine ⟨by word, by word, by word⟩
       rw [ite_cond_eq_true _ _ (eq_true hb)]
       wp_auto
-      wp_apply wp_addChild root (TreeSt.mk N P) kc d s ms hok hd $$ [$Hms $HN] as %c HN
+      wp_apply routingNode.addChild.wp_proof root (TreeSt.mk N P) kc d s ms hok hd $$ [$Hms $HN] as %c HN
       icases HN with ⟨%N1, %d1, HN, %H1⟩
       obtain ⟨hok1, hd1, hl1⟩ := H1
       subst hl1
@@ -824,7 +824,7 @@ theorem wp_addSegments (root : Loc) (P : List (List w8 × Loc × GoInterface)) (
       icases Hd with ⟨Hp, Hh, Hc, Hm, He⟩
       wp_auto
       icases freshNode_rep «$r0_ptr» $$ «$r0» with ⟨Hfr, %hcn⟩
-      wp_apply wp_set (freshNode «$r0_ptr») «$r0_ptr» pp h rfl ⟨rfl, rfl⟩ $$ Hfr as Hfr
+      wp_apply routingNode.set.wp_proof (freshNode «$r0_ptr») «$r0_ptr» pp h rfl ⟨rfl, rfl⟩ $$ Hfr as Hfr
       ihave Hd' : nodeRep (DFrac.own 1) (linkUpd d .multi «$r0_ptr» d.ms) $$ [Hp Hh Hc Hm He]
       · iunfold nodeRep; simp only [linkUpd]; iframe
       ispecialize HN $$ Hd'
@@ -864,17 +864,17 @@ theorem wp_tree_addPattern (root : Loc) (S : TreeSt) (p : List w8) (pp : Loc) (h
   icases Hpr with ⟨%sl, %loc, Hpp, #Hsl⟩
   iStructNamedPrefix Hpp "P"
   wp_auto
-  wp_apply wp_addChild d0.l S [] d0 [] ms hokP hd0 $$ [$Hms $HN] as %c HN
+  wp_apply routingNode.addChild.wp_proof d0.l S [] d0 [] ms hokP hd0 $$ [$Hms $HN] as %c HN
   icases HN with ⟨%N1, %d1, HN, %H1⟩
   obtain ⟨hok1, hd1, hl1⟩ := H1
   subst hl1
   try wp_auto
-  wp_apply wp_addChild d0.l (TreeSt.mk N1 S.pats) [.lit []] d1 [] ms hok1 hd1 $$ [$Hms $HN] as %c HN
+  wp_apply routingNode.addChild.wp_proof d0.l (TreeSt.mk N1 S.pats) [.lit []] d1 [] ms hok1 hd1 $$ [$Hms $HN] as %c HN
   icases HN with ⟨%N2, %d2, HN, %H2⟩
   obtain ⟨hok2, hd2, hl2⟩ := H2
   subst hl2
   try wp_auto
-  wp_apply wp_addSegments d0.l S.pats p pp h hp hnew ms (pathSegs p) N2 [.lit [], .lit []] d2 sl
+  wp_apply routingNode.addSegments.wp_proof d0.l S.pats p pp h hp hnew ms (pathSegs p) N2 [.lit [], .lit []] d2 sl
     rfl hok2 hd2 $$ [$Hms $HN $Hsl] as HN
   icases HN with ⟨%N3, HN, %H3⟩
   try wp_auto

@@ -910,7 +910,7 @@ returns), or (T5(b), 2026-12-05, ledger, coordinator-E #89 7441270222) a `*bytes
 (`bytes.readerAt`, what `bytes.NewReader(bs)` returns): Go's `NewRequest` gives both the same fixed-body
 treatment (go1.27.3 `net/http/request.go`: `ContentLength` the unread length, `GetBody` a snapshot reader;
 `notes/axiom-review/bytes-newreader.md`). (stdlib2, 2026-11-21: defined; until then opaque, with the
-axioms `NewBuffer_ok` and `readerHas_nil` producing it, now theorems.) -/
+axioms `bytes.NewBuffer.wp_proof` and `readerHas_nil` producing it, now theorems.) -/
 def readerHas (rd : GoInterface) (bs : List w8) : IProp GF :=
   iprop(⌜rd = GoInterface.nil ∧ bs = []⌝ ∨
     (∃ l : Loc, ⌜rd = interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) #l⌝ ∗
@@ -1541,7 +1541,7 @@ revision 2 not), `notes/axiom-review/http-bodyread-failed.md` (the wrapped reade
 first error). (etcd-grove#94 N2b, 2026-12-15) The returned reader is a `*maxBytesReader` (`request.go:1213`), so that
 its `Read` is the one `net.http.Assumptions` pin (`maxBytesReader.Read.impl`), not any instance's choice.
 (etcd-grove#94 pinB4, 2026-12-16) Proved over the translated `MaxBytesReader` and `maxBytesReader.Read`
-(`MaxBytesReader_implOk`, until then an axiom), with `io`'s package initialization: its `EOF`'s value, a
+(`MaxBytesReader.wp_proofImplOk`, until then an axiom), with `io`'s package initialization: its `EOF`'s value, a
 `*errors.errorString`, is not the fresh `*MaxBytesError` the reader returns past its limit (which the post's error
 predicate needs). -/
 def MaxBytesReader_spec : Prop :=

@@ -524,7 +524,7 @@ theorem lease.wp_addDurationSat :
 
 theorem lease.Lease.wp_refresh [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lease.Lease.refresh.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL lease.wp_ttlDuration lease.wp_addDurationSat _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
+  EtcdGrove.lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL lease.wp_ttlDuration lease.wp_addDurationSat _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.wp_proofInterimMono
 
 theorem lease.Lease.wp_forever :
     EtcdGrove.lease.Lease.forever.spec (GF := GF) (hG := hG) :=

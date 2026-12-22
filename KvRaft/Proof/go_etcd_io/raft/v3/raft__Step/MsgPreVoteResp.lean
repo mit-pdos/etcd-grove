@@ -70,11 +70,11 @@ theorem wp_Step_MsgPreVoteResp {nc : Bool} (_P : raft.Step.Postulates (GF := GF)
         "HG" ∷ stepOut R s'.outbox }} := by
   intro Hty Hto Hterm Hnw Hwf
   by_cases Hgt : uint.Z s.term < uint.Z m.Term'
-  · exact wp_Step_MsgPreVoteResp_gt _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hgt Hnw Hwf
+  · exact raft.Step.wp_proofMsgPreVoteRespGt _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hgt Hnw Hwf
   by_cases Hlt : uint.Z m.Term' < uint.Z s.term
-  · exact wp_Step_MsgPreVoteResp_lt _P PB c r id s ml m ents R sn ctx rs Hty Hterm Hlt Hwf
+  · exact raft.Step.wp_proofMsgPreVoteRespLt _P PB c r id s ml m ents R sn ctx rs Hty Hterm Hlt Hwf
   have Heq : m.Term' = s.term := by word
-  exact wp_Step_MsgPreVoteResp_eq _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Heq Hnw Hwf
+  exact raft.Step.wp_proofMsgPreVoteRespEq _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Heq Hnw Hwf
 
 end StepProof
 

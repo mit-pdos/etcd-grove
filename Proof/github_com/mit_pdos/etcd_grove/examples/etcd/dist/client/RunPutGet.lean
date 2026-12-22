@@ -61,7 +61,7 @@ abbrev RunPutGet.callsSpec : Prop :=
   {{ (r : client.Result), RET #r; levelTok 0 }}
 
 set_option maxHeartbeats 1600000 in
-theorem RunPutGet.wp_calls
+theorem RunPutGet.wp_proofCalls
     (wp_newClient : newClient.spec (GF := GF) (hG := hG))
     (wp_checked : checked.spec (GF := GF) (hG := hG))
     (wp_ended : ended.spec (GF := GF) (hG := hG))
@@ -287,7 +287,7 @@ theorem RunPutGet.wp_proof
   intro π eps addrs hV Htb hpl hAs
   iintro %Φ ⟨#Hp, Hlt, #Heps, Hsh⟩ HΦ
   ihave Hsh := kvCallsShare_of_share (hG := hG) putgetPfx addrs $$ Hsh
-  iapply (RunPutGet.wp_calls wp_newClient wp_checked wp_ended wp_Itoa
+  iapply (RunPutGet.wp_proofCalls wp_newClient wp_checked wp_ended wp_Itoa
     wp_Background hWT wp_ErrAny wp_Close wp_KV_Put wp_KV_Get
     eps addrs hV Htb hpl hAs) $$ [$Hp $Hlt $Heps $Hsh] HΦ
 

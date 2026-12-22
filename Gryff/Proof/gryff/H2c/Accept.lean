@@ -63,7 +63,7 @@ theorem msgAt_acceptReply (p : Loc) (mm : model.AcceptReplyM) :
   unfold msgAt; exact .rfl
 
 set_option maxHeartbeats 4000000 in
-theorem handleAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
+theorem EPaxosRMWHandler.handleAccept.wp_proof' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.EAcceptM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.accept m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -249,8 +249,8 @@ theorem handleAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.n
     wp_apply wp_load_slice_index (t := go.GoType.PointerType src.gryff.Instance.ty)
       sq _ ptrs2 _ p2 (by rw [hiw]; omega) $$ [$Hrow2] as Hrow2
     · ipureintro; rw [hiw]; exact hp2
-    wp_apply (wp_recordInstanceMetadata h r gR) $$ [$HR' $HgR $HDur]
-    wp_apply (wp_sync h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.recordInstanceMetadata.wp_proof h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.sync.wp_proof h r gR) $$ [$HR' $HgR $HDur]
     ihave Hep := Hback $$ Hrow2
     ihave Hm : msgAt «$a1_ptr» (.acceptReply ⟨g.Replica, g.Instance, model.TRUE, g.Ballot⟩) $$ [«$a1»]
     · iapply (msgAt_acceptReply ..).2
@@ -497,8 +497,8 @@ theorem handleAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.n
     wp_apply wp_load_slice_index (t := go.GoType.PointerType src.gryff.Instance.ty)
       sq _ ptrs2 _ p2 (by rw [hiw]; omega) $$ [$Hrow2] as Hrow2
     · ipureintro; rw [hiw]; exact hp2
-    wp_apply (wp_recordInstanceMetadata h r gR) $$ [$HR' $HgR $HDur]
-    wp_apply (wp_sync h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.recordInstanceMetadata.wp_proof h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.sync.wp_proof h r gR) $$ [$HR' $HgR $HDur]
     ihave Hep := Hback $$ Hrow2
     ihave Hm : msgAt «$a1_ptr» (.acceptReply ⟨g.Replica, g.Instance, model.TRUE, g.Ballot⟩) $$ [«$a1»]
     · iapply (msgAt_acceptReply ..).2
@@ -530,7 +530,7 @@ theorem handleAccept_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.
     (m : model.EAcceptM) : epHandlerSpec γ ρ k r h go!"handleAccept" (.accept m) := by
   intro p t s s' outs hstep
   iintro %Φ ⟨#Hpkg, #Hrep, Hown, Hpend, Hh, Hmsg⟩ HΦ
-  iapply (handleAccept_wp' γ ρ k r h p m t s s' outs hstep) $$ [Hown Hpend Hh Hmsg] HΦ
+  iapply (EPaxosRMWHandler.handleAccept.wp_proof' γ ρ k r h p m t s s' outs hstep) $$ [Hown Hpend Hh Hmsg] HΦ
   iframe # ∗
 
 end

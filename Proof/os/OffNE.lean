@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`f.Seek(0, io.SeekEnd)` with no error (`NoIoErr`, `notes/wal-units/noioerr.md`): `os.File.Seek.wp_end`
+`f.Seek(0, io.SeekEnd)` with no error (`NoIoErr`, `notes/wal-units/noioerr.md`): `os.File.Seek.wp_proofEnd`
 (`Off.lean`) over a semantics whose steps satisfy the premise **no I/O error on chosen files** (every
 inode covered): its `fstat` returns the size (`wp_osFstatNE`), so `Seek` returns the size and `nil`.
 -/
@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 variable [os.Assumptions] [go.BasicIntoValInj]
 
 /-- **`f.Seek(0, io.SeekEnd)`, no error** (see the file header): the size, the offset set to it. -/
-theorem os.File.Seek.wp_endNE {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, Sio.ino st i)
+theorem os.File.Seek.wp_proofEndNE {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, Sio.ino st i)
     (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (o : w64)
     (dq dqm : DFrac) (d : OsFd) (m : OsMeta) (hfd : 0 ≤ fd.toInt) (hsz : m.size ≤ 0xffffffff000) :
     {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗

@@ -1,8 +1,8 @@
 /-
 Shared lemmas of the proofs of `jsoncodec`'s decoding helpers: `SkipSpace` at a byte that is
 not whitespace (`wp_SkipSpace_ns`, from `SkipSpace`'s spec), `valD_take_succ`, and the internal
-`noEscape` (`wp_noEscape`). Ported from dsverify-lab's `GoDec.lean`
-(`examples/vr/proof/VsrProof/Proof/jsoncodec/`, lab master 915f964); `wp_noEscape` is new (the
+`noEscape` (`noEscape.wp_proof`). Ported from dsverify-lab's `GoDec.lean`
+(`examples/vr/proof/VsrProof/Proof/jsoncodec/`, lab master 915f964); `noEscape.wp_proof` is new (the
 lab's `QuotedUint` had no `noEscape`).
 -/
 module
@@ -87,7 +87,7 @@ theorem valD_take_succ (ds : List w8) (m : Nat) (c : w8) (h : ds[m]? = some c) :
   rw [List.take_succ, h]; simp [JsonScan.valD_append, JsonScan.valD_single]
 
 /-- `noEscape(b, i, j)` on bytes `b[i:j]` none of which is a backslash: returns. -/
-theorem wp_noEscape (b : GoSlice) (dq : DFrac) (bs : List w8) (i j : w64)
+theorem noEscape.wp_proof (b : GoSlice) (dq : DFrac) (bs : List w8) (i j : w64)
     (hj : uint.nat j ≤ bs.length)
     (hne : ∀ (k : Nat) (x : w8), uint.nat i ≤ k → k < uint.nat j → bs[k]? = some x → x ≠ W8 92) :
     {{ (b ↦*{dq} bs : IProp GF) }}

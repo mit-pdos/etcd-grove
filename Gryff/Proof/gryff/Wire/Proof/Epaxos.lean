@@ -28,7 +28,7 @@ variable [src.clientproto.Assumptions] [src.genericsmrproto.Assumptions]
 
 namespace epaxosproto
 
-theorem Prepare.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Prepare.Msg) (bw : Loc) (wr : WSt GF)
+theorem Prepare.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Prepare.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.epaxosproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -43,7 +43,7 @@ theorem Prepare.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Prepare.Msg) (bw : Lo
   u1_marshal_auto
   u1_marshal_finish
 
-theorem PreAcceptOK.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : PreAcceptOK.Msg) (bw : Loc) (wr : WSt GF)
+theorem PreAcceptOK.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : PreAcceptOK.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.epaxosproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -58,7 +58,7 @@ theorem PreAcceptOK.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : PreAcceptOK.Msg) 
   u1_marshal_auto
   u1_marshal_finish
 
-theorem AcceptReply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : AcceptReply.Msg) (bw : Loc) (wr : WSt GF)
+theorem AcceptReply.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : AcceptReply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.epaxosproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -118,7 +118,7 @@ theorem Prepare.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Prepare.Msg) (bw : 
           sent <+: sent' ∧ (err' = interface.nil → k = (Prepare.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Prepare.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Prepare.wp_Marshal_gen
+  u1_marshal_frozen Prepare.Marshal.wp_proofGen
 
 theorem PreAcceptOK.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : PreAcceptOK.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -133,7 +133,7 @@ theorem PreAcceptOK.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : PreAcceptOK.Msg
           sent <+: sent' ∧ (err' = interface.nil → k = (PreAcceptOK.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         PreAcceptOK.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen PreAcceptOK.wp_Marshal_gen
+  u1_marshal_frozen PreAcceptOK.Marshal.wp_proofGen
 
 theorem AcceptReply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : AcceptReply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -148,7 +148,7 @@ theorem AcceptReply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : AcceptReply.Msg
           sent <+: sent' ∧ (err' = interface.nil → k = (AcceptReply.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         AcceptReply.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen AcceptReply.wp_Marshal_gen
+  u1_marshal_frozen AcceptReply.Marshal.wp_proofGen
 
 theorem CommitShort.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : CommitShort.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -194,7 +194,7 @@ namespace epaxosproto
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem Prepare.wp_Unmarshal_proof (t : Loc) (v0 : src.epaxosproto.Prepare) (br : Loc) (rd : RSt GF)
+theorem Prepare.Unmarshal.wp_proof (t : Loc) (v0 : src.epaxosproto.Prepare) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.epaxosproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -233,7 +233,7 @@ theorem Prepare.wp_Unmarshal_proof (t : Loc) (v0 : src.epaxosproto.Prepare) (br 
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem PreAcceptOK.wp_Unmarshal_proof (t : Loc) (v0 : src.epaxosproto.PreAcceptOK) (br : Loc) (rd : RSt GF)
+theorem PreAcceptOK.Unmarshal.wp_proof (t : Loc) (v0 : src.epaxosproto.PreAcceptOK) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.epaxosproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -269,7 +269,7 @@ theorem PreAcceptOK.wp_Unmarshal_proof (t : Loc) (v0 : src.epaxosproto.PreAccept
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem AcceptReply.wp_Unmarshal_proof (t : Loc) (v0 : src.epaxosproto.AcceptReply) (br : Loc) (rd : RSt GF)
+theorem AcceptReply.Unmarshal.wp_proof (t : Loc) (v0 : src.epaxosproto.AcceptReply) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.epaxosproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗

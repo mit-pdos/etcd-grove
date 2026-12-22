@@ -4,7 +4,7 @@ The package fact of `client/pkg/v3/fileutil` (the part's translation, with bodie
 * `linuxLockFile`, `linuxTryLockFile` (lock_linux.go): `flockLockFile`/`flockTryLockFile` as declared,
   replaced by `ofdLockFile`/`ofdTryLockFile` by its `init` when the `F_OFD_GETLK` probe on fd 0
   succeeds. The probe's result is any errno in the model (`syscall.FcntlFlock`'s, F_OFD_GETLK:
-  `ArbitraryInt`; `syscall.FcntlFlock.wp_getlk`), so the fact allows **both** (`ofd`, a boolean, the
+  `ArbitraryInt`; `syscall.FcntlFlock.wp_proofGetlk`), so the fact allows **both** (`ofd`, a boolean, the
   same for the two variables);
 * `wrlck` (lock_linux.go): the write-lock description `{Type: F_WRLCK, Whence: SEEK_SET, Start: 0,
   Len: 0}` (the other fields zero: `Pid` 0, which `F_OFD_SETLK` needs);

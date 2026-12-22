@@ -31,7 +31,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof :
   intro p R j dq qc
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm⟩
   wp_auto
-  wp_apply os.Open.wp_dirSOk p R j dq qc $$ [Hinv Hsi Hp Hperm] as %f %err Hr
+  wp_apply os.Open.wp_proofDirSOk p R j dq qc $$ [Hinv Hsi Hp Hperm] as %f %err Hr
   · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
   iapply HΦ
   iexact Hr
@@ -41,7 +41,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE :
   intro p R j dq qc hne hfit
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm⟩
   wp_auto
-  wp_apply os.Open.wp_dirSNE p R j dq qc hne hfit $$ [Hinv Hsi Hp Hperm] as %f %err Hr
+  wp_apply os.Open.wp_proofDirSNE p R j dq qc hne hfit $$ [Hinv Hsi Hp Hperm] as %f %err Hr
   · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
   iapply HΦ
   iexact Hr
@@ -51,7 +51,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofAboveRoot :
   intro p R hp
   wp_start as ⟨#Hinv, #Hsi, #Hab⟩
   wp_auto
-  wp_apply os.Open.wp_aboveS p R (os.aboveRoot_rootsAbove hp) $$ []
+  wp_apply os.Open.wp_proofAboveS p R (os.aboveRoot_rootsAbove hp) $$ []
     as %f %err Hr
   · (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
   iapply HΦ

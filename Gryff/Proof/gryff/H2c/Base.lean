@@ -43,7 +43,7 @@ theorem gryff_dlog :
   iapply replica.dlog_init_access $$ Hd
 
 /-- `dlog.Printf(f, args)` (a no-op). -/
-theorem wp_dlog_Printf' (f : GoString) (v : GoSlice) :
+theorem dlog.Printf.wp_proof' (f : GoString) (v : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff }}
       (App (App (Val (@! gryff.src.dlog.Printf)) (Val #f)) (Val #v))
     {{ RET #(); True }} := by
@@ -64,7 +64,7 @@ macro "h2c_printf" : tactic => `(tactic| (
   · ipureintro; rfl
   iintro %_ ⟨-, -⟩
   wp_auto
-  wp_apply wp_dlog_Printf'))
+  wp_apply dlog.Printf.wp_proof'))
 
 namespace Perennial.gryff.replica2
 

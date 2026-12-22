@@ -311,7 +311,7 @@ variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgSt
 variable [swift.Assumptions]
 
 /-- **`MSync.Marshal`** with gob's package (proved over the real gob's specs:
-`swift.MSync.marshal_proofG`, MarshalSync.lean): an `MSync` as `recoveredSync` built it
+`swift.MSync.Marshal.wp_proofG`, MarshalSync.lean): an `MSync` as `recoveredSync` built it
 (`syncSent`) whose listing fits gob's limit marshals as a wire `MSync` listing `M`, chosen at
 the write (`marshalOkP`; Go's map order). -/
 abbrev swift.MSync.marshalHG : Prop :=

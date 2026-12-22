@@ -48,7 +48,7 @@ abbrev kd.meta.ObjectMeta.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.ObjectMeta.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.ObjectMeta), RET #(); i ↦{dq} v ∗ kd.meta.ObjectMeta.own v dq d ∗ o ↦ v' ∗ kd.meta.ObjectMeta.own v' (DFrac.own 1) d }}
 
-theorem kd.meta.ObjectMeta.wp_DeepCopyInto : kd.meta.ObjectMeta.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.meta.ObjectMeta.DeepCopyInto.wp_proof : kd.meta.ObjectMeta.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -59,7 +59,7 @@ theorem kd.meta.ObjectMeta.wp_DeepCopyInto : kd.meta.ObjectMeta.DeepCopyInto.spe
   iNamed Hown
   -- CreationTimestamp (time)
   try wp_auto
-  wp_apply metav1Time.wp_DeepCopyInto $$ [iCreationTimestamp oCreationTimestamp] as ⟨iCreationTimestamp, oCreationTimestamp⟩
+  wp_apply metav1Time.DeepCopyInto.wp_proof $$ [iCreationTimestamp oCreationTimestamp] as ⟨iCreationTimestamp, oCreationTimestamp⟩
   · iframe
   -- DeletionTimestamp (ptr_time)
   wp_join iprop("in" ∷ in_ptr ↦ i ∗ "out" ∷ out_ptr ↦ o ∗
@@ -72,7 +72,7 @@ theorem kd.meta.ObjectMeta.wp_DeepCopyInto : kd.meta.ObjectMeta.DeepCopyInto.spe
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ DeletionTimestamp with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply metav1Time.wp_DeepCopy $$ [Hp] as %t' ⟨Hp, Ht'⟩
+      wp_apply metav1Time.DeepCopy.wp_proof $$ [Hp] as %t' ⟨Hp, Ht'⟩
       · iframe
       try wp_auto
       icases deepFree_dup _ x dq (DFrac.own 1) e $$ Hx with ⟨Hx, Hx'⟩
@@ -205,7 +205,7 @@ theorem kd.meta.ObjectMeta.wp_DeepCopyInto : kd.meta.ObjectMeta.DeepCopyInto.spe
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.OwnerReference.ty kd.meta.OwnerReference.own kd.meta.OwnerReference.wp_DeepCopyInto v.OwnerReferences' s' vs d.OwnerReferences' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.OwnerReference.ty kd.meta.OwnerReference.own kd.meta.OwnerReference.DeepCopyInto.wp_proof v.OwnerReferences' s' vs d.OwnerReferences' dq
             (sint.nat v.OwnerReferences'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -278,7 +278,7 @@ theorem kd.meta.ObjectMeta.wp_DeepCopyInto : kd.meta.ObjectMeta.DeepCopyInto.spe
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.ManagedFieldsEntry.ty kd.meta.ManagedFieldsEntry.own kd.meta.ManagedFieldsEntry.wp_DeepCopyInto v.ManagedFields' s' vs d.ManagedFields' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.ManagedFieldsEntry.ty kd.meta.ManagedFieldsEntry.own kd.meta.ManagedFieldsEntry.DeepCopyInto.wp_proof v.ManagedFields' s' vs d.ManagedFields' dq
             (sint.nat v.ManagedFields'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -316,7 +316,7 @@ abbrev kd.core.SecretVolumeSource.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.SecretVolumeSource.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.SecretVolumeSource), RET #(); i ↦{dq} v ∗ kd.core.SecretVolumeSource.own v dq d ∗ o ↦ v' ∗ kd.core.SecretVolumeSource.own v' (DFrac.own 1) d }}
 
-theorem kd.core.SecretVolumeSource.wp_DeepCopyInto : kd.core.SecretVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.SecretVolumeSource.DeepCopyInto.wp_proof : kd.core.SecretVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -360,7 +360,7 @@ theorem kd.core.SecretVolumeSource.wp_DeepCopyInto : kd.core.SecretVolumeSource.
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.KeyToPath.ty kd.core.KeyToPath.own kd.core.KeyToPath.wp_DeepCopyInto v.Items' s' vs d.Items' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.KeyToPath.ty kd.core.KeyToPath.own kd.core.KeyToPath.DeepCopyInto.wp_proof v.Items' s' vs d.Items' dq
             (sint.nat v.Items'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -446,7 +446,7 @@ abbrev kd.core.DownwardAPIVolumeSource.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.DownwardAPIVolumeSource.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.DownwardAPIVolumeSource), RET #(); i ↦{dq} v ∗ kd.core.DownwardAPIVolumeSource.own v dq d ∗ o ↦ v' ∗ kd.core.DownwardAPIVolumeSource.own v' (DFrac.own 1) d }}
 
-theorem kd.core.DownwardAPIVolumeSource.wp_DeepCopyInto : kd.core.DownwardAPIVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.DownwardAPIVolumeSource.DeepCopyInto.wp_proof : kd.core.DownwardAPIVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -490,7 +490,7 @@ theorem kd.core.DownwardAPIVolumeSource.wp_DeepCopyInto : kd.core.DownwardAPIVol
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.DownwardAPIVolumeFile.ty kd.core.DownwardAPIVolumeFile.own kd.core.DownwardAPIVolumeFile.wp_DeepCopyInto v.Items' s' vs d.Items' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.DownwardAPIVolumeFile.ty kd.core.DownwardAPIVolumeFile.own kd.core.DownwardAPIVolumeFile.DeepCopyInto.wp_proof v.Items' s' vs d.Items' dq
             (sint.nat v.Items'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -557,7 +557,7 @@ abbrev kd.core.ConfigMapVolumeSource.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.ConfigMapVolumeSource.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.ConfigMapVolumeSource), RET #(); i ↦{dq} v ∗ kd.core.ConfigMapVolumeSource.own v dq d ∗ o ↦ v' ∗ kd.core.ConfigMapVolumeSource.own v' (DFrac.own 1) d }}
 
-theorem kd.core.ConfigMapVolumeSource.wp_DeepCopyInto : kd.core.ConfigMapVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.ConfigMapVolumeSource.DeepCopyInto.wp_proof : kd.core.ConfigMapVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -604,7 +604,7 @@ theorem kd.core.ConfigMapVolumeSource.wp_DeepCopyInto : kd.core.ConfigMapVolumeS
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.KeyToPath.ty kd.core.KeyToPath.own kd.core.KeyToPath.wp_DeepCopyInto v.Items' s' vs d.Items' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.KeyToPath.ty kd.core.KeyToPath.own kd.core.KeyToPath.DeepCopyInto.wp_proof v.Items' s' vs d.Items' dq
             (sint.nat v.Items'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -689,7 +689,7 @@ abbrev kd.core.SecretProjection.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.SecretProjection.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.SecretProjection), RET #(); i ↦{dq} v ∗ kd.core.SecretProjection.own v dq d ∗ o ↦ v' ∗ kd.core.SecretProjection.own v' (DFrac.own 1) d }}
 
-theorem kd.core.SecretProjection.wp_DeepCopyInto : kd.core.SecretProjection.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.SecretProjection.DeepCopyInto.wp_proof : kd.core.SecretProjection.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -736,7 +736,7 @@ theorem kd.core.SecretProjection.wp_DeepCopyInto : kd.core.SecretProjection.Deep
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.KeyToPath.ty kd.core.KeyToPath.own kd.core.KeyToPath.wp_DeepCopyInto v.Items' s' vs d.Items' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.KeyToPath.ty kd.core.KeyToPath.own kd.core.KeyToPath.DeepCopyInto.wp_proof v.Items' s' vs d.Items' dq
             (sint.nat v.Items'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -785,7 +785,7 @@ abbrev kd.core.DownwardAPIProjection.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.DownwardAPIProjection.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.DownwardAPIProjection), RET #(); i ↦{dq} v ∗ kd.core.DownwardAPIProjection.own v dq d ∗ o ↦ v' ∗ kd.core.DownwardAPIProjection.own v' (DFrac.own 1) d }}
 
-theorem kd.core.DownwardAPIProjection.wp_DeepCopyInto : kd.core.DownwardAPIProjection.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.DownwardAPIProjection.DeepCopyInto.wp_proof : kd.core.DownwardAPIProjection.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -829,7 +829,7 @@ theorem kd.core.DownwardAPIProjection.wp_DeepCopyInto : kd.core.DownwardAPIProje
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.DownwardAPIVolumeFile.ty kd.core.DownwardAPIVolumeFile.own kd.core.DownwardAPIVolumeFile.wp_DeepCopyInto v.Items' s' vs d.Items' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.DownwardAPIVolumeFile.ty kd.core.DownwardAPIVolumeFile.own kd.core.DownwardAPIVolumeFile.DeepCopyInto.wp_proof v.Items' s' vs d.Items' dq
             (sint.nat v.Items'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -860,7 +860,7 @@ abbrev kd.core.ConfigMapProjection.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.ConfigMapProjection.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.ConfigMapProjection), RET #(); i ↦{dq} v ∗ kd.core.ConfigMapProjection.own v dq d ∗ o ↦ v' ∗ kd.core.ConfigMapProjection.own v' (DFrac.own 1) d }}
 
-theorem kd.core.ConfigMapProjection.wp_DeepCopyInto : kd.core.ConfigMapProjection.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.ConfigMapProjection.DeepCopyInto.wp_proof : kd.core.ConfigMapProjection.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -907,7 +907,7 @@ theorem kd.core.ConfigMapProjection.wp_DeepCopyInto : kd.core.ConfigMapProjectio
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.KeyToPath.ty kd.core.KeyToPath.own kd.core.KeyToPath.wp_DeepCopyInto v.Items' s' vs d.Items' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.KeyToPath.ty kd.core.KeyToPath.own kd.core.KeyToPath.DeepCopyInto.wp_proof v.Items' s' vs d.Items' dq
             (sint.nat v.Items'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -956,7 +956,7 @@ abbrev kd.meta.LabelSelector.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.LabelSelector.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.LabelSelector), RET #(); i ↦{dq} v ∗ kd.meta.LabelSelector.own v dq d ∗ o ↦ v' ∗ kd.meta.LabelSelector.own v' (DFrac.own 1) d }}
 
-theorem kd.meta.LabelSelector.wp_DeepCopyInto : kd.meta.LabelSelector.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.meta.LabelSelector.DeepCopyInto.wp_proof : kd.meta.LabelSelector.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -1035,7 +1035,7 @@ theorem kd.meta.LabelSelector.wp_DeepCopyInto : kd.meta.LabelSelector.DeepCopyIn
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.LabelSelectorRequirement.ty kd.meta.LabelSelectorRequirement.own kd.meta.LabelSelectorRequirement.wp_DeepCopyInto v.MatchExpressions' s' vs d.MatchExpressions' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.LabelSelectorRequirement.ty kd.meta.LabelSelectorRequirement.own kd.meta.LabelSelectorRequirement.DeepCopyInto.wp_proof v.MatchExpressions' s' vs d.MatchExpressions' dq
             (sint.nat v.MatchExpressions'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -1066,7 +1066,7 @@ abbrev kd.core.EnvFromSource.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.EnvFromSource.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.EnvFromSource), RET #(); i ↦{dq} v ∗ kd.core.EnvFromSource.own v dq d ∗ o ↦ v' ∗ kd.core.EnvFromSource.own v' (DFrac.own 1) d }}
 
-theorem kd.core.EnvFromSource.wp_DeepCopyInto : kd.core.EnvFromSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.EnvFromSource.DeepCopyInto.wp_proof : kd.core.EnvFromSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -1086,7 +1086,7 @@ theorem kd.core.EnvFromSource.wp_DeepCopyInto : kd.core.EnvFromSource.DeepCopyIn
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ ConfigMapRef with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.ConfigMapEnvSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.ConfigMapEnvSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -1106,7 +1106,7 @@ theorem kd.core.EnvFromSource.wp_DeepCopyInto : kd.core.EnvFromSource.DeepCopyIn
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ SecretRef with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.SecretEnvSource.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.SecretEnvSource.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -1134,7 +1134,7 @@ abbrev kd.core.EnvVarSource.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.EnvVarSource.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.EnvVarSource), RET #(); i ↦{dq} v ∗ kd.core.EnvVarSource.own v dq d ∗ o ↦ v' ∗ kd.core.EnvVarSource.own v' (DFrac.own 1) d }}
 
-theorem kd.core.EnvVarSource.wp_DeepCopyInto : kd.core.EnvVarSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.EnvVarSource.DeepCopyInto.wp_proof : kd.core.EnvVarSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -1176,7 +1176,7 @@ theorem kd.core.EnvVarSource.wp_DeepCopyInto : kd.core.EnvVarSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ ConfigMapKeyRef with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.ConfigMapKeySelector.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.ConfigMapKeySelector.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -1196,7 +1196,7 @@ theorem kd.core.EnvVarSource.wp_DeepCopyInto : kd.core.EnvVarSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ SecretKeyRef with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.SecretKeySelector.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.SecretKeySelector.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -1216,7 +1216,7 @@ theorem kd.core.EnvVarSource.wp_DeepCopyInto : kd.core.EnvVarSource.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ FileKeyRef with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.FileKeySelector.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.FileKeySelector.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -1243,7 +1243,7 @@ abbrev kd.core.ContainerRestartRule.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.ContainerRestartRule.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.ContainerRestartRule), RET #(); i ↦{dq} v ∗ kd.core.ContainerRestartRule.own v dq d ∗ o ↦ v' ∗ kd.core.ContainerRestartRule.own v' (DFrac.own 1) d }}
 
-theorem kd.core.ContainerRestartRule.wp_DeepCopyInto : kd.core.ContainerRestartRule.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.ContainerRestartRule.DeepCopyInto.wp_proof : kd.core.ContainerRestartRule.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -1263,7 +1263,7 @@ theorem kd.core.ContainerRestartRule.wp_DeepCopyInto : kd.core.ContainerRestartR
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ ExitCodes with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.ContainerRestartRuleOnExitCodes.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.ContainerRestartRuleOnExitCodes.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -1291,7 +1291,7 @@ abbrev kd.core.SecurityContext.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.SecurityContext.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.SecurityContext), RET #(); i ↦{dq} v ∗ kd.core.SecurityContext.own v dq d ∗ o ↦ v' ∗ kd.core.SecurityContext.own v' (DFrac.own 1) d }}
 
-theorem kd.core.SecurityContext.wp_DeepCopyInto : kd.core.SecurityContext.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.SecurityContext.DeepCopyInto.wp_proof : kd.core.SecurityContext.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -1311,7 +1311,7 @@ theorem kd.core.SecurityContext.wp_DeepCopyInto : kd.core.SecurityContext.DeepCo
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ Capabilities with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.Capabilities.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.Capabilities.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -1367,7 +1367,7 @@ theorem kd.core.SecurityContext.wp_DeepCopyInto : kd.core.SecurityContext.DeepCo
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ WindowsOptions with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.WindowsSecurityContextOptions.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.WindowsSecurityContextOptions.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -1495,7 +1495,7 @@ theorem kd.core.SecurityContext.wp_DeepCopyInto : kd.core.SecurityContext.DeepCo
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ SeccompProfile with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.SeccompProfile.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.SeccompProfile.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -1515,7 +1515,7 @@ theorem kd.core.SecurityContext.wp_DeepCopyInto : kd.core.SecurityContext.DeepCo
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ AppArmorProfile with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.AppArmorProfile.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.AppArmorProfile.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]

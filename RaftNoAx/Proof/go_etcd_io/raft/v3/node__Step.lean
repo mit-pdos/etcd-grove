@@ -98,7 +98,7 @@ stage R5: `m` a pointer, not `nil` (`stepP`'s `msgIn`, so the `nil` check's erro
 unreachable); its type and sender read by `m.GetType()`/`m.GetFrom()`, new callees, over the
 message `stepP_split` opens. Stage R7a: any `nodeCtx`, the error `nodeErr`, `nil` for a dropped
 message. Raft-final, K5: `nodeErrRaw`, the stopped answer with `nodeStoppedRaw`.) -/
-private theorem node.Step.wp_raw
+private theorem node.Step.wp_proofRaw
     (wp_IsLocalMsg : IsLocalMsg.spec (GF := GF) (hG := hG))
     (wp_IsLocalMsgTarget : IsLocalMsgTarget.spec (GF := GF) (hG := hG))
     (wp_node_step : node.step.spec (GF := GF) (hG := hG))
@@ -200,7 +200,7 @@ theorem node.Step.wp_proof
     (wp_GetType : raftpb.Message.GetType.spec (GF := GF) (hG := hG))
     (wp_GetFrom : raftpb.Message.GetFrom.spec (GF := GF) (hG := hG)) :
     node.Step.spec (GF := GF) (hG := hG) :=
-  ApiImpl.node.wp_Step_impl (node.Step.wp_raw wp_IsLocalMsg wp_IsLocalMsgTarget wp_node_step wp_GetType wp_GetFrom)
+  ApiImpl.node.wp_Step_impl (node.Step.wp_proofRaw wp_IsLocalMsg wp_IsLocalMsgTarget wp_node_step wp_GetType wp_GetFrom)
 
 end proof
 

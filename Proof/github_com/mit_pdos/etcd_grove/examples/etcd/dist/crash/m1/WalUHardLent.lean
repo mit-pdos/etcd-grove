@@ -16,7 +16,7 @@ read them: `bootstrapBackend(cfg, true)`'s `ValidSnapshotEntries` and `bootstrap
   (`walFilesH a ∗ walAreaHeld a 1`), the witness and the lent rows, with the pin's witness (`walTornI ∨ walDecStopI`),
   and takes them back;
 - `walU_openHard`: `bootstrapWALFromSnapshot` at `walHardBU` does not return: the torn arm proved
-  (`bootstrapWALFromSnapshot.wp_tornLentG` over the lent rows), the hard-stop arm the open law `openHardStop.law`
+  (`bootstrapWALFromSnapshot.wp_proofTornLentG` over the lent rows), the hard-stop arm the open law `openHardStop.law`
   (`walHardStopBU`; its producer a lent `wp_hardLentG`, T1's).
 
 Defs tier: every callee spec is a hypothesis. -/
@@ -346,7 +346,7 @@ def walHardStopBU (ℓ : WalLoc) (γw : GName) (bkl : Loc) : IProp GF :=
 /-- (I-W, I-F) **OPEN LAW (a hypothesis, never an axiom; T1's): `bootstrapWALFromSnapshot` at a hard stop does not
 return** (`bootstrap.go:111`, `:861-869`): `ReadAll` fails at the hard stop and the call `Fatal`s, also after `Repair`
 (which returns `false` there, `wal.Repair.spec`'s `hard`). Its producer is a lent `bootstrapWALFromSnapshot.wp_hardLentG`
-(the twin of `wp_tornLentG` at `ReadAll`'s and `Repair`'s `hard := true`, over `hardLent`). Missing for it:
+(the twin of `wp_proofTornLentG` at `ReadAll`'s and `Repair`'s `hard := true`, over `hardLent`). Missing for it:
 `WAL.ReadAll.spec`'s update asks, also at `hard`, for the newest snapshot pair `s` or a torn record, and `walHardBU`'s
 snapshot `so` is unrelated to the WAL's (`walNoWriteD`'s newest pair is `(0, 0)`); either the record states
 `snapPairOf so = (0, 0)` (`walU.backendHard.spec`'s, Data/K1) or `ReadAll.spec` drops the premise at `hard`. -/
@@ -372,7 +372,7 @@ variable [raftpb_sem : go_etcd_io.raft.v3.raftpb.Assumptions]
 include walpb_sem raftpb_sem
 
 /-- (I-W, I-F) **`bootstrapWALFromSnapshot(cfg, bkl)` at a torn first `Save` does not return** (`walU.openHard.spec`'s
-core; `bootstrap.go:111`): at a torn record, `wp_tornLentG` over the store's lent rows (`hardLent`, the lens
+core; `bootstrap.go:111`): at a torn record, `wp_proofTornLentG` over the store's lent rows (`hardLent`, the lens
 `hardRows_unl` at `walNoWriteD`, monotone by `walCommitMono_of_noWrite`; the newest-pair premise from the torn
 record); at a hard stop, the open law `openHardStop.law`. -/
 theorem walU_openHard
@@ -424,7 +424,7 @@ theorem walU_openHard
       ipureintro; exact hp
     iexfalso
     iexact Hf
-  -- the torn record: `wp_tornLentG` over the lent rows
+  -- the torn record: `wp_proofTornLentG` over the lent rows
   have hd : a.dir = ℓ.dir := hp.1.1
   have hD : a.dir = cfg.DedicatedWALDir' := hd.trans hdir.symm
   icases Robust.walAreaFreshAK_split a _ $$ Hak with ⟨Hfh, Hheld, -⟩
@@ -442,7 +442,7 @@ theorem walU_openHard
   · iunfold hardWt
     iframe Hpin Hhd
   icases Hbk with ⟨%bdq, %bb, %sdq, %so, Hbp, Hsnap, -⟩
-  wp_apply (EtcdGrove.bootstrapWALFromSnapshot.wp_tornLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose
+  wp_apply (EtcdGrove.bootstrapWALFromSnapshot.wp_proofTornLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose
       hRepair hRepairH hDrop hUnm
       walStoreUN (hardWt (GF := GF) γw i m x) (hardRows a γw i m x) hardRowsP
       iprop(srvFilesLent walStoreUN (hardWt (GF := GF) γw i m x) (hardRows a γw i m x) hardRowsP ∗

@@ -36,7 +36,7 @@ local notation "kpkg" => pkg_id.github_com.xiang90.paxos.examples.paxosnet
 
 set_option goose.wp.extras true
 
-theorem wp_push (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length < 2 ^ 60) :
+theorem push.wp_proof (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length < 2 ^ 60) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! github_com.xiang90.paxos.examples.paxosnet.push)) (Val #p)) (Val #v))
     {{ (q : GoSlice), RET #q; q ↦* (P ++ [v]) }} := by
@@ -61,7 +61,7 @@ theorem wp_push (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length 
   iapply HΦ
   iexact Hq
 
-theorem wp_has (p : GoSlice) (P : List GoString) (v : GoString) :
+theorem has.wp_proof (p : GoSlice) (P : List GoString) (v : GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! github_com.xiang90.paxos.examples.paxosnet.has)) (Val #p)) (Val #v))
     {{ RET #(decide (v ∈ P)); True }} := by
@@ -125,7 +125,7 @@ theorem erase_take_succ (P : List GoString) (v x : GoString) (n : Nat) (hx : P[n
   · have hv := hf2 rfl
     simp [List.erase_append_left _ hv]
 
-theorem wp_erase (p : GoSlice) (P : List GoString) (v : GoString) :
+theorem erase.wp_proof (p : GoSlice) (P : List GoString) (v : GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! github_com.xiang90.paxos.examples.paxosnet.erase)) (Val #p)) (Val #v))
     {{ (q : GoSlice), RET #q; q ↦* P.erase v }} := by
@@ -233,7 +233,7 @@ theorem wp_erase (p : GoSlice) (P : List GoString) (v : GoString) :
     · simp only [↓reduceIte]
       iexact Hq
 
-theorem wp_equal (a b : State) (A B : List GoString) :
+theorem equal.wp_proof (a b : State) (A B : List GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ a.Pend' ↦*□ A ∗ b.Pend' ↦*□ B }}
       (App (App (Val (@! github_com.xiang90.paxos.examples.paxosnet.equal)) (Val #a)) (Val #b))
     {{ (r : Bool), RET #r; ⌜r = true → a.Known' = b.Known' ∧ a.Val' = b.Val' ∧ A = B⌝ }} := by
@@ -350,11 +350,11 @@ theorem wp_stepGo (kn : Bool) (val : GoString) (sl : GoSlice) (pend : List BStr)
       by_cases h1 : ¬ w.1 = i.1
       · simp only [h1, _root_.decide_false]
         wp_auto
-        wp_apply wp_has sl (pend.map Subtype.val) w.1 $$ [$Hsl]
+        wp_apply has.wp_proof sl (pend.map Subtype.val) w.1 $$ [$Hsl]
         by_cases h2 : w ∈ pend
         · rw [decide_eq_true ((mem_map_val pend w).2 h2)]
           wp_auto
-          wp_apply +noauto wp_erase sl (pend.map Subtype.val) w.1 $$ [$Hsl] as %q Hq
+          wp_apply +noauto erase.wp_proof sl (pend.map Subtype.val) w.1 $$ [$Hsl] as %q Hq
           iapply fupd_wp
           imod ownSlice_persist _ _ _ $$ Hq with #Hq
           imodintro
@@ -399,7 +399,7 @@ theorem wp_stepGo (kn : Bool) (val : GoString) (sl : GoSlice) (pend : List BStr)
         ipureintro; simp
   · simp only
     wp_auto
-    wp_apply +noauto wp_push sl (pend.map Subtype.val) i.1 hpm $$ [$Hsl] as %q Hq
+    wp_apply +noauto push.wp_proof sl (pend.map Subtype.val) i.1 hpm $$ [$Hsl] as %q Hq
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Hq with #Hq
     imodintro
@@ -486,7 +486,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
     obtain ⟨rfl, rfl, hlen, hv⟩ := Hr
     obtain ⟨rfl, rfl, hlen', hv'⟩ := Hr'
     wp_auto
-    wp_apply wp_equal ⟨kn, val, sl⟩ ⟨kn', val', sl'⟩ _ _ $$ [$Hsl $Hsl'] as %r %Hr
+    wp_apply equal.wp_proof ⟨kn, val, sl⟩ ⟨kn', val', sl'⟩ _ _ $$ [$Hsl $Hsl'] as %r %Hr
     iapply HΦ'
     isplitr
     · iexists kn, val, sl, pend

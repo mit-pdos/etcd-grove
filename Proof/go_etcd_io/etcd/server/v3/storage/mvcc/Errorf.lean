@@ -35,7 +35,7 @@ variable [errors_sem : _root_.Perennial.errors.Assumptions] [fmt_sem : _root_.Pe
 
 /-- `errors.New(msg)` with the exact type of what it returns (as Perennial's
 `context.wp_New_errorString`, without its section's method-set classes). -/
-theorem wp_New_errorString (msg : GoString) :
+theorem errors.New.wp_proofErrorString (msg : GoString) :
     {{ (True : IProp GF) }}
       (App (Val (@! _root_.Perennial.errors.New)) (Val #msg))
     {{ (x : Loc), RET #(interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x);

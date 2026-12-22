@@ -38,7 +38,7 @@ set_option maxHeartbeats 0 in
 `watcher.Watch.spec`'s triple over `isClientWatcherR` with `□ Q σ0` in place of the firing capability, its channel's
 element `outcElem d` (`d = false`: the in-process element; `d = true`: `Watch_dist`'s, `watchStateElemPD` with no
 row) at the watch's names, its second cursor as the cursor. `wp_proof` and `wp_proofD` are this. -/
-theorem watcher.Watch.wp_core
+theorem watcher.Watch.wp_proofCore
     (wp_OpWatch : OpWatch.spec (GF := GF) (hG := hG))
     (wp_key : streamKeyFromCtx.spec (GF := GF) (hG := hG))
     (wp_newStream : watcher.newWatcherGRPCStream.spec (GF := GF) (hG := hG)) (d : Bool)
@@ -566,7 +566,7 @@ theorem watcher.Watch.wp_proof
     icases Hw with ⟨#HwR, #Hfc⟩
     iunfold fireCap at Hfc
     imod Hfc $$ %γ %Q %Hkst.symm Hau with ⟨%σ0, #HQ0⟩
-    have wp_coreF := watcher.Watch.wp_core wp_OpWatch wp_key wp_newStream false (fun _ _ => iprop(True))
+    have wp_coreF := watcher.Watch.wp_proofCore wp_OpWatch wp_key wp_newStream false (fun _ _ => iprop(True))
       w V γ ctx cs om key sl gs rev Q n σ0
     simp only [Bool.false_eq_true, ↓reduceIte] at wp_coreF
     ihave #Hpre : iprop(wsPre false V om n (fun _ _ => iprop(True))) $$ []
@@ -586,7 +586,7 @@ theorem watcher.Watch.wp_proof
     iintro %Φ ⟨#P1, #P2, #P3, #Hw, %Hkst, #Hctx, #Hom, #Hopts, %Hreq, %Htbl, #Hup, #Hlaw, #Hau⟩ HΦ
     ihave #Hau' := kvAu_padQ γ _ Q $$ Hau
     ihave #HQ0 := padQ_σ0 (GF := GF) Q
-    have wp_coreT := watcher.Watch.wp_core wp_OpWatch wp_key wp_newStream true Rw w V γ ctx cs om key sl gs rev
+    have wp_coreT := watcher.Watch.wp_proofCore wp_OpWatch wp_key wp_newStream true Rw w V γ ctx cs om key sl gs rev
       (padQ Q) n padσ0
     simp only [↓reduceIte] at wp_coreT
     ihave #Hpre : iprop(wsPre true V om n Rw) $$ []

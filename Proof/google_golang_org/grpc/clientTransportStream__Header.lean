@@ -4,7 +4,7 @@ The proof of `grpc.clientTransportStream.Header`
 `s.mu` (as `TrailersOnly`'s proof) the caller's update at the state read: with a valid header, the
 header map's read access for `metadata.MD.Copy.spec` (the value receiver), given back after the copy;
 else the status's `Err()`, its body inline (`internal/status/status.go:122-127`: `Code()`, by
-`wp_Status_Code_nil` for a `nil` status, else by the caller's `convStatusIs`; `&Error{s: s}` unless
+`Status.Code.wp_proofNil` for a `nil` status, else by the caller's `convStatusIs`; `&Error{s: s}` unless
 `OK`).
 -/
 module
@@ -42,7 +42,7 @@ private theorem wp_Status_Err_nil [google_golang_org.grpc.internal.status.Assump
     {{ RET #(interface.nil : GoInterface); True }} := by
   wp_start
   (try wp_auto)
-  wp_apply wp_Status_Code_nil
+  wp_apply Status.Code.wp_proofNil
   (try wp_auto)
   iapply HΦ
   itrivial

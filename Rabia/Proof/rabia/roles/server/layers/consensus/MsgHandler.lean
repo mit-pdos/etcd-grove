@@ -31,7 +31,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantic
 variable {cf : RCfg}
 variable [package_sem : rabia.roles.server.layers.consensus.Assumptions] [π : NetProtoGS]
 
-/-- `binConMsgHandling`'s spec (proved in `Handler.lean`, `wp_binConMsgHandling`). -/
+/-- `binConMsgHandling`'s spec (proved in `Handler.lean`, `Consensus.binConMsgHandling.wp_proof`). -/
 abbrev binConMsgHandling.spec : Prop :=
   ∀ (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (γc : ConsNames)
     (ch : SrvChans) (c : Loc) (v : Msg) (m : MsgV) (X j : Nat) (l : List MsgV),
@@ -447,7 +447,7 @@ local macro "slice_index_if'" : tactic =>
   `(tactic| (rw [ite_eq_left_of_eq_true _ _ (eq_true (by constructor <;> word))]))
 
 /-- `genProposalReply(seq, dst)`: the first of slot `seq`'s sorted tallies is `o`. -/
-theorem wp_genProposalReply (hMajV : Slot.RecvProposalsMajV.spec (GF := GF)) (γ : Names) (k : Nat)
+theorem Consensus.genProposalReply.wp_proof (hMajV : Slot.RecvProposalsMajV.spec (GF := GF)) (γ : Names) (k : Nat)
     (γl : SrvNames) (γc : ConsNames) (ch : SrvChans) (c : Loc) (seq dst : w32) (e : SlotV)
     (hsl : seq.toNat < lenLedger) (he : γl.slots[seq.toNat]? = some e) (ents : List Ent)
     (o1 : ObjV) (hne : (tally ents 0).filterMap (fun e => e.2.2.2.obj) ≠ [])
@@ -478,7 +478,7 @@ theorem wp_genProposalReply (hMajV : Slot.RecvProposalsMajV.spec (GF := GF)) (γ
   · iPkgInit
   unfold lenLedger at hsl Hl
   wp_auto
-  wp_apply (wp_PanicTermNotMatched γ k γl γc ch c seq hsl) $$ [$Hconf $Hro]
+  wp_apply (Consensus.PanicTermNotMatched.wp_proof γ k γl γc ch c seq hsl) $$ [$Hconf $Hro]
   have hmod : seq % W32 10000 = seq := by word
   rw [hmod]
   slice_index_if'
@@ -658,7 +658,7 @@ theorem Consensus.MsgHandler.wp_proof_of (hBin : binConMsgHandling.spec (GF := G
       ihave ⟨%o, %ho, #Hoo⟩ := bmsgOk_cr γ X m hcr $$ Hok
       ihave ⟨%ov, #Hov, #Hor⟩ := cons_msgRep_obj v m o ho.1 $$ Hm
       wp_auto
-      wp_apply (wp_QPush hPush γ k γl γc ch c ov o) $$ [Hrc]
+      wp_apply (Consensus.QPush.wp_proof hPush γ k γl γc ch c ov o) $$ [Hrc]
       · iframe Hro Hor
         unfold pendOk
         iframe Hoo
@@ -690,7 +690,7 @@ theorem Consensus.MsgHandler.wp_proof_of (hBin : binConMsgHandling.spec (GF := G
       · close_none
       have hs : v.Value'.toNat < lenLedger := by unfold lenLedger; word
       have hs' : m.value.toNat < lenLedger := by rw [← hval]; exact hs
-      wp_apply (wp_IsTermMatched γ k γl γc ch c v.Value' hs) $$ [$Hconf $Hro]
+      wp_apply (Consensus.IsTermMatched.wp_proof γ k γl γc ch c v.Value' hs) $$ [$Hconf $Hro]
       ihave #HledRO' := HledRO
       iunfold ledgerRO at HledRO'
       icases HledRO' with ⟨#Hsl, %Hlen, #Hslots'⟩
@@ -779,7 +779,7 @@ theorem Consensus.MsgHandler.wp_proof_of (hBin : binConMsgHandling.spec (GF := G
             have h3 := Hif
             unfold RCfg.maj at h3 ⊢
             revert h3; word
-          wp_apply (wp_genProposalReply hMajV γ k γl γc ch c v.Value' v.Phase' e
+          wp_apply (Consensus.genProposalReply.wp_proof hMajV γ k γl γc ch c v.Value' v.Phase' e
             (by unfold lenLedger; exact hs) he ents o hne (by rw [hh0]; rfl)) $$ [$Hconf $Hro $He]
             as %rv Hrv
           iapply fupd_wp
@@ -845,7 +845,7 @@ theorem Consensus.MsgHandler.wp_proof_of (hBin : binConMsgHandling.spec (GF := G
   iapply BigAndL.bigAndL_nil.2
   itrivial
 
-/-- `Consensus.MsgHandler.spec`: the loop with the per-message proof (`wp_binConMsgHandling`). -/
+/-- `Consensus.MsgHandler.spec`: the loop with the per-message proof (`Consensus.binConMsgHandling.wp_proof`). -/
 theorem Consensus.MsgHandler.wp_proof (hGID : Slot.GetIsDone.spec (GF := GF))
     (hGRD : Slot.GetHasRecvDec.spec (GF := GF)) (hSRD : Slot.SetHasRecvDec.spec (GF := GF))
     (hHEM : Slot.HasEnoughMsg.spec (GF := GF)) (hPRP : Slot.PutRecvProposals.spec (GF := GF))
@@ -855,7 +855,7 @@ theorem Consensus.MsgHandler.wp_proof (hGID : Slot.GetIsDone.spec (GF := GF))
     Consensus.MsgHandler.spec (GF := GF) :=
   Consensus.MsgHandler.wp_proof_of
     (fun γ cf k γl γc ch c v m X j l hX hc hl hty =>
-      wp_binConMsgHandling (cf := cf) hGID hGRD hSRD hHEM hPRP hPBC γ k γl γc ch c v m X j l hX hc hl
+      Consensus.binConMsgHandling.wp_proof (cf := cf) hGID hGRD hSRD hHEM hPRP hPBC γ k γl γc ch c v m X j l hX hc hl
         hty)
     hPush hHEM hMajT hMajV
 

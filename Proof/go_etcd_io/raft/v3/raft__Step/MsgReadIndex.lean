@@ -68,7 +68,7 @@ theorem toPState_rd_leader' (s : NState) (Hr : s.role = .leader) : (toPState s).
 
 set_option maxHeartbeats 1000000 in
 /-- The read-index request `Step` receives. -/
-theorem wp_Step_MsgReadIndex {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgReadIndex {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (_Q : raft.Step.ReplPbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc)

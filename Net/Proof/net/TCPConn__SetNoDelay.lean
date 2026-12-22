@@ -42,7 +42,7 @@ theorem TCPConn.SetNoDelay.wp_proof : TCPConn.SetNoDelay.spec (GF := GF) (hG := 
   wp_apply wp_TCPConn_ok _ fd Hfdn $$ Ht
   iStructNamed conn
   wp_auto
-  wp_apply wp_setNoDelay fd cn s a _ _ _ b Q $$ Hfd Hat HAU as %res %e HQ #He
+  wp_apply setNoDelay.wp_proof fd cn s a _ _ _ b Q $$ Hfd Hat HAU as %res %e HQ #He
   rcases res with _ | k
   · unfold resKind; icases He with %he; subst he
     wp_auto

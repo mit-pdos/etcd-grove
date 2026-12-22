@@ -268,7 +268,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-theorem auth.authStore.IsAdminPermitted.wp_lbO
+theorem auth.authStore.IsAdminPermitted.wp_proofLbO
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.specLb (GF := GF))
     (h_lockedReadTx : auth.authStore.lockedReadTx.specLb (GF := GF) (hG := hG))
     (h_hasRootRole : auth.hasRootRole.spec (GF := GF) (hG := hG)) :
@@ -447,7 +447,7 @@ theorem auth.authStore.IsAdminPermitted.wp_lb
     auth.authStore.IsAdminPermitted.specLb (GF := GF) (hG := hG) := by
   intro st R M n a info dq
   iintro %Φ ⟨#Hpkg, #Hinv, Hrd, Ha, #Hlb⟩ HΦ
-  iapply (auth.authStore.IsAdminPermitted.wp_lbO h_IsAuthEnabled h_lockedReadTx h_hasRootRole
+  iapply (auth.authStore.IsAdminPermitted.wp_proofLbO h_IsAuthEnabled h_lockedReadTx h_hasRootRole
     st R M n a (some info) dq) $$ [Hrd Ha]
   · iunfold authInfoAt; iframe; iframe #
   iintro !> %err ⟨Hrd, Ha, #He, #Hv⟩

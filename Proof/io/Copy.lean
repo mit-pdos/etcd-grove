@@ -41,7 +41,7 @@ theorem io.newVar_val (x : Loc) :
 
 /-- `copyBuffer(dst, src, nil)` of the generic loop: a reader `src` that is neither an
 `io.WriterTo` nor a `*LimitedReader`, a writer `dst` that is not an `io.ReaderFrom`. -/
-theorem io.wp_copyBuffer_stream (td ts : go.GoType) (vd vs : val) (R W : List w8 → IProp GF)
+theorem io.copyBuffer.wp_proofStream (td ts : go.GoType) (vd vs : val) (R W : List w8 → IProp GF)
     (bs ws : List w8) (eof : GoInterface)
     (hwt : go.typeSetContains ts io.WriterTo.ty = false)
     (hlr : ts ≠ go.GoType.PointerType io.LimitedReader.ty)
@@ -269,12 +269,12 @@ theorem io.wp_copyBuffer_stream (td ts : go.GoType) (vd vs : val) (R W : List w8
       refine ⟨?_, hWk, hkb⟩
       simp only [List.take_zero, List.nil_append]; exact hbv
 
-/-- `Copy(dst, src)` is `copyBuffer(dst, src, nil)` (`io.wp_copyBuffer_stream`). -/
+/-- `Copy(dst, src)` is `copyBuffer(dst, src, nil)` (`io.copyBuffer.wp_proofStream`). -/
 theorem io.Copy.wp_proof : io.Copy.spec (GF := GF) (hG := hG) := by
   intro td ts vd vs R W bs ws eof hwt hlr hrf hbs
   wp_start as ⟨#Heof, HR, HW, #Hrd, #Hwr⟩
   wp_auto
-  wp_apply io.wp_copyBuffer_stream td ts vd vs R W bs ws eof hwt hlr hrf hbs
+  wp_apply io.copyBuffer.wp_proofStream td ts vd vs R W bs ws eof hwt hlr hrf hbs
     $$ [HR HW] as %wr %e ⟨%kr, %kw, %H, HR, HW⟩
   · iframe; iframe #
   try wp_auto
@@ -285,7 +285,7 @@ theorem io.Copy.wp_proof : io.Copy.spec (GF := GF) (hG := hG) := by
 
 /-- `discard{}.ReadFrom(src)`: reads `src` into a buffer of `blackHolePool` until an error;
 `(n, nil)` on `io.EOF`. -/
-theorem io.wp_discard_ReadFrom
+theorem io.discard.ReadFrom.wp_proof
     (wp_Get : sync.Pool.Get.spec (GF := GF) (hG := hG))
     (wp_Put : sync.Pool.Put.spec (GF := GF) (hG := hG))
     (ts : go.GoType) (vs : val) (R : List w8 → IProp GF) (bs : List w8) (eof : GoInterface)
@@ -400,7 +400,7 @@ theorem io.wp_discard_ReadFrom
 /-- `copyBuffer(io.Discard, src, nil)`, for a reader `src` that is not an `io.WriterTo`:
 `discard{}` is an `io.ReaderFrom`, so `discard.ReadFrom(src)`, which reads into a buffer of
 `blackHolePool` until an error. -/
-theorem io.wp_copyBuffer_discard
+theorem io.copyBuffer.wp_proofDiscard
     (wp_Get : sync.Pool.Get.spec (GF := GF) (hG := hG))
     (wp_Put : sync.Pool.Put.spec (GF := GF) (hG := hG))
     (ts : go.GoType) (vs : val) (R : List w8 → IProp GF) (bs : List w8) (eof : GoInterface)
@@ -429,7 +429,7 @@ theorem io.wp_copyBuffer_discard
   wp_auto
   simp only [hrf]
   wp_auto
-  wp_apply io.wp_discard_ReadFrom wp_Get wp_Put ts vs R bs _ hbs $$ [HR] as %n %e ⟨%k, %Hk, HR⟩
+  wp_apply io.discard.ReadFrom.wp_proof wp_Get wp_Put ts vs R bs _ hbs $$ [HR] as %n %e ⟨%k, %Hk, HR⟩
   · iframe; iframe #
   try wp_auto
   iapply HΦ
@@ -438,7 +438,7 @@ theorem io.wp_copyBuffer_discard
   ipureintro; exact Hk
 
 /-- `Copy(io.Discard, src)`: `Discard` holds `discard{}` (`io`'s fact), so `copyBuffer` reads
-`src` through `discard.ReadFrom` (`io.wp_copyBuffer_discard`). -/
+`src` through `discard.ReadFrom` (`io.copyBuffer.wp_proofDiscard`). -/
 theorem io.Copy_Discard.wp_proof
     (wp_Get : sync.Pool.Get.spec (GF := GF) (hG := hG))
     (wp_Put : sync.Pool.Put.spec (GF := GF) (hG := hG)) :
@@ -450,7 +450,7 @@ theorem io.Copy_Discard.wp_proof
   icombine Hd HDV gives %Hw
   subst Hw
   wp_auto
-  wp_apply io.wp_copyBuffer_discard wp_Get wp_Put ts vs R bs eof hwt hbs
+  wp_apply io.copyBuffer.wp_proofDiscard wp_Get wp_Put ts vs R bs eof hwt hbs
     $$ [HR] as %n %e ⟨%k, %Hk, HR⟩
   · iframe; iframe #
   try wp_auto

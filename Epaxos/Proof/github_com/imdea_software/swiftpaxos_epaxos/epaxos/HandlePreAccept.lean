@@ -58,7 +58,7 @@ theorem wp_handlePreAccept [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"handlePreAccept"))
         (Val #l))
     {{ RET #(); repDone γ i r }} := by
-  exact wp_handlePreAccept_core hS γ i r rr L p Rext ord σ l m hw.hrep hw.hq hw.hn hw.hlead
+  exact Replica.handlePreAccept.wp_proofCore hS γ i r rr L p Rext ord σ l m hw.hrep hw.hq hw.hn hw.hlead
     hw.hdeps hw.hcmd hw.hconf hw.houts
 
 theorem toN_W32 (k : Nat) (h : k < MAX_INSTANCE) : toN (W32 (k : Int)) = k := by
@@ -77,7 +77,7 @@ structure RecWf (i : Nat) (σ : RState) (ord : List w32) (x : InstId) : Prop whe
 
 set_option maxHeartbeats 8000000 in
 /-- **`startRecoveryForInstance(q, k)`** (fixes R-BAL, R-VBAL, B10's guard R-OVF). -/
-theorem wp_startRecoveryForInstance [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem Replica.startRecoveryForInstance.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hS : replica.Replica.SendMsg.spec (GF := GF))
     (hP : dlog.Logger.Printf.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString)
     (p : FwPtrs) (Rext : IProp GF) (ord : List w32) (σ : RState) (x : InstId)
@@ -203,7 +203,7 @@ theorem wp_startRecoveryForInstance [ExtSemantics clockExt] [ClockSemOk] [HasExt
       icases Hx with ⟨%y, Hy, -⟩
       ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hy
       exact (Hnn rfl).elim
-    wp_apply wp_newInstanceDefault as %p' ⟨%Hp'nn, %t, %idp, Hp', Hid⟩
+    wp_apply Replica.newInstanceDefault.wp_proof as %p' ⟨%Hp'nn, %t, %idp, Hp', Hid⟩
     ipersist Hid
     simp only [h1, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index iss _ rows _ row h1.1 $$ [$Hrows] as -
@@ -278,7 +278,7 @@ theorem wp_startRecoveryForInstance [ExtSemantics clockExt] [ClockSemOk] [HasExt
     instBounds_upd _ _ _ Hib hw.hq hw.hn
   wp_auto
   -- the nextBallot guard
-  wp_apply (wp_nextBallot γ i r rr L p σ hw.hrep.id p' y (DFrac.own 1) (W32 0))
+  wp_apply (Replica.nextBallot.wp_proof γ i r rr L p σ hw.hrep.id p' y (DFrac.own 1) (W32 0))
     $$ [$Hrr $Hfro $Hy $Hlead $Hmrb] as ⟨Hy, Hlead, Hmrb⟩
   rcases hnb : nextBallot σ y.bal' (W32 0) with _ | b
   · -- no ballot left
@@ -359,7 +359,7 @@ theorem wp_startRecoveryForInstance [ExtSemantics clockExt] [ClockSemOk] [HasExt
       · ipureintro; exact H1
       iexact H2
   -- the new bookkeeping
-  wp_apply (wp_newLeaderBookkeepingDefault r rr) $$ [$Hpe $Hrr $HN5] as
+  wp_apply (Replica.newLeaderBookkeepingDefault.wp_proof r rr) $$ [$Hpe $Hrr $HN5] as
     %lbp ⟨%Hlbpnn, %od, %cd, %d0, %pq, Hlbp⟩
   -- `makeBallot`
   have htq : toN (W32 (x.q : Int)) = x.q := toN_W32 _ (by unfold MAX_INSTANCE; omega)
@@ -378,7 +378,7 @@ theorem wp_startRecoveryForInstance [ExtSemantics clockExt] [ClockSemOk] [HasExt
   have hn0 : 0 ≤ sint.Z (W32 (x.i : Int)) := by
     have := h2.1; rwa [show sint.Z (W64 (sint.Z (W32 (x.i : Int)))) = sint.Z (W32 (x.i : Int))
       by word] at this
-  wp_apply (wp_makeBallot_slot γ i r rr L p σ hw.hrep.id (W32 (x.q : Int)) (W32 (x.i : Int)) iss
+  wp_apply (Replica.makeBallot.wp_proofSlot γ i r rr L p σ hw.hrep.id (W32 (x.q : Int)) (W32 (x.i : Int)) iss
     rows row (ptrs.set x.i p') p' hq0 hn0 (by rw [htq]; exact Hrow) hpt hb1 hb2 _ _)
     $$ [$Hpe $Hrr $Hfro $Hiss $Hrows $Hptrs $Hy $Hlbp $Hlead $Hmrb]
     as ⟨Hptrs, Hy, Hlbp, Hlead, Hmrb⟩
@@ -446,7 +446,7 @@ theorem wp_startRecoveryForInstance [ExtSemantics clockExt] [ClockSemOk] [HasExt
   have hnz : 0 ≤ zz (W32 (x.i : Int)) ∧ toN (W32 (x.i : Int)) + 1 < MAX_INSTANCE := by
     rw [hti]; refine ⟨?_, hw.hn⟩
     unfold zz; have := hn'; unfold MAX_INSTANCE at this; word
-  have spec := wp_bcastPrepare hS γ i r rr L p Rext ord (recSt σ x) (W32 (x.q : Int))
+  have spec := Replica.bcastPrepare.wp_proof hS γ i r rr L p Rext ord (recSt σ x) (W32 (x.q : Int))
     (W32 (x.i : Int)) (recInst σ x) (recLb σ x) hwf' hqz hnz hw' rfl
   rw [hX, show (recLb σ x).lastTriedBallot = recN σ x from rfl] at spec
   ihave Hrep : ownRep γ i r (recSt σ x) $$ [Hins Hcrt Hcut Heut Hconf Hmsk HlS HlP HmaxSeq Hlead Hmrb
