@@ -43,7 +43,7 @@ theorem localCheck.wp_proof
   iunfold healthHttpAt at Hh
   icases Hh with ⟨%hhost, %γt, -, #Hproto⟩
   have hhd : path.head? = some (W8 47) := by
-    simp only [etcdhttp.healthSurePaths, List.mem_cons, List.not_mem_nil, _root_.or_false] at hp
+    simp only [etcdhttp.healthSerPaths, etcdhttp.healthSurePaths, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, _root_.or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl <;> rfl
   imod (http.reqTicket_alloc (GF := GF)) with ⟨%t, Ht⟩
   (try wp_auto)

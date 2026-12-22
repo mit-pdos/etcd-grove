@@ -25,7 +25,14 @@ public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__OverrideDefa
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.NewServerFacade
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.HashKVMemberSrc
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.EtcdBootCOff
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartCC
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendKeep
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberFirstF0
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberFirstFT
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberBootHolds
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberFirstShare
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.Start
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AdequacyClient
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.StableAuthLinked
@@ -312,7 +319,7 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
       let chk := Robust.serveMemberAt c d.cfg.auth df.isSome
       have hServeC : ∀ γl : GName, True → server.MainLogger.serveAt (GF := etcdDistGF) (hG := hG) d.cfg.auth true γl lg m
           (memberIdD d i) lm (c.view d.cfg.auth) high
-          (startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high) dfL (server.needPub lm g) Addr chk := by
+          (startClaimed d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high) dfL (server.needPub lm g) Addr chk := by
         intro γl _ s ρ' E₀' γn' Hcg''
         have Hcg' := Hcg''.1
         have hc' := Robust.serveCongrAt.basic Hcg'
@@ -461,9 +468,14 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
           config.ServerConfig.wp_WALDir EtcdServer.CorruptionChecker.wp_proof
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
-          (server.holdForever.wp_proof time.Sleep.wp_proof) HLv Hmux true _ (fun _ => True) cv lg actual i m c.γ γn
+          (server.holdForever.wp_proof time.Sleep.wp_proof) etcdhttp.wp_HandleHealth HLv Hmux true _ (fun _ => True) cv lg actual i m c.γ γn
           (memberIdD d i) lm (c.view d.cfg.auth) high
-          (startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high) HγnN0 Hγndir Hwf hm Hdir dfL (server.needPub lm g) Addr chk hStB hServeC
+          iprop(startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high ∗
+            healthAddrAt d.cfg.auth m.health g (c.view d.cfg.auth).kv)
+          (startClaimed d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high) HγnN0 Hγndir Hwf hm Hdir dfL (server.needPub lm g) Addr chk hStB hServeC
+          -- (#102 item 9) the health endpoints, from the KV floor's claim
+          (fun s ρ E₀ γl hc _ => memberHealth_floor EtcdServer.wp_Alarms d.cfg.auth true s ρ E₀ lg γn (memberIdD d i) lm γl g
+            (c.view d.cfg.auth) high dfL m.health (Robust.serveCongrAt.basic hc.1).basic)
           -- (#99 boot9) the peer hashKV route's answer contract: the cluster's, its source at the law's `memberOf`
           -- (`serveMemberAt`'s second conjunct, `hkvAnsSrc_member`)
           (Hk := CorruptionCheck.hkvMemberAns ⟨c.γ, [], W64 0⟩ c.γk)
@@ -471,7 +483,9 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
           (hSrc := fun s E ρ ρ0 h he => hkvAnsSrc_member (mvcc.api.mvccApi_persistent_law_holds) _ _ s E ρ
             (by rw [he]; exact h.2)
             (by rw [show c.γk.ch0 = apply.alarmChain true false false from Hcok.2.2.2.2.2.1]; rfl))) $$ [Htok HNS Hstart]
-      · iframe; iframe #
+      · ihave #Hha : healthAddrAt d.cfg.auth m.health g (c.view d.cfg.auth).kv $$ []
+        · iapply hHA; iunfold memberDistFacts at Hdf2; icases Hdf2 with ⟨-, #HA, -⟩; iexact HA
+        iframe; iframe #
       iexact HΦ
     wp_apply (etcd_dist.server.MainDeployment.wp_runR zap.NewNop.wp_proof iprop(⌜actual.WellFormed⌝ -∗ Rg) v actual i
         (fun lg => etcd_dist.server.MainDeploymentLogger.wp_runR wp_WellFormed etcd_dist.server.ConfigOf.wp_proof Rg v actual i m lg hm Hfips

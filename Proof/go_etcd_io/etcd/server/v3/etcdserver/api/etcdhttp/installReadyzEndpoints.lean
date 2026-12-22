@@ -46,6 +46,8 @@ theorem etcdhttp.installReadyzEndpoints.wp_proof
   icases Hs with ⟨#Hrd, #Hal, -, ⟨%cl, #Hcl, #Hrc⟩⟩
   ihave #Perr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
   · iPkgInit
+  ihave #Pauth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+  · iPkgInit
   wp_auto
   wp_apply (wp_map_make1 (K := GoString) (V := GoFunc)) as %mp Hm
   (try wp_auto)
@@ -99,18 +101,18 @@ theorem etcdhttp.installReadyzEndpoints.wp_proof
     have h := (hk k).1 h
     simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at h
     rcases h with rfl | rfl | rfl | rfl <;> decide
-  wp_apply hInst H a (srvRdCall s E γr c) (etcdhttp.readyzFacts Fr) reg_ptr mux lg go!"readyz" _ regs
+  wp_apply hInst H a (srvRdCall s E γr c) (etcdhttp.readyzFacts ρ.kv.au Fr) reg_ptr mux lg go!"readyz" _ regs
       (hnot go!"/readyz" (by decide))
       (fun k h => hnot _ (hsub k h))
       (etcdhttp.healthProtoOk_mono _ _ _ _
-        (fun γk b => etcdhttp.healthAll_readyz Fr _ ((hk _).2 (by decide)) γk b) (hproto.lin go!"/readyz" (by decide)))
+        (fun γk b => etcdhttp.healthAll_readyz ρ.kv.au Fr _ ((hk _).2 (by decide)) γk b) (hproto.lin go!"/readyz" (by decide)))
       (by
         intro k h
         have h := (hk k).1 h
         simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at h
         rcases h with rfl | rfl | rfl | rfl
         · exact hproto.sure go!"/readyz/data_corruption" (by decide)
-        · exact hproto.sure go!"/readyz/serializable_read" (by decide)
+        · exact hproto.ser go!"/readyz/serializable_read" (by decide)
         · exact hproto.lin go!"/readyz/linearizable_read" (by decide)
         · exact hproto.sure go!"/readyz/non_learner" (by decide))
       $$ [$Hmux] as ⟨%hs, Hmux, %Hhs, #Hok⟩
@@ -124,9 +126,9 @@ theorem etcdhttp.installReadyzEndpoints.wp_proof
       have h := (hk k).1 h
       simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at h
       rcases h with rfl | rfl | rfl | rfl <;> decide
-    ihave #H0 := etcdhttp.healthChecksOk_empty (GF := GF) (srvRdCall s E γr c) (etcdhttp.readyzFacts Fr)
+    ihave #H0 := etcdhttp.healthChecksOk_empty (GF := GF) (srvRdCall s E γr c) (etcdhttp.readyzFacts ρ.kv.au Fr)
     ihave #H1 := etcdhttp.healthChecksOk_insert _ _ _ go!"data_corruption" f1 $$ [$H0]
-    · have e : (fun γk => etcdhttp.readyzFacts Fr γk go!"data_corruption") = etcdhttp.healthSure := rfl
+    · have e : (fun γk => etcdhttp.readyzFacts ρ.kv.au Fr γk go!"data_corruption") = etcdhttp.healthSure false := rfl
       rw [e]
       iapply etcdhttp.healthCheckOk_nil
       iintro !> %ctx %Φ' HΦ'
@@ -136,16 +138,17 @@ theorem etcdhttp.installReadyzEndpoints.wp_proof
       subst he
       iexact HΦ'
     ihave #H2 := etcdhttp.healthChecksOk_insert _ _ _ go!"serializable_read" f2 $$ [$H1]
-    · have e : (fun γk => etcdhttp.readyzFacts Fr γk go!"serializable_read") = etcdhttp.healthSure := rfl
+    · have e : (fun γk => etcdhttp.readyzFacts ρ.kv.au Fr γk go!"serializable_read") = etcdhttp.healthSure ρ.kv.au := rfl
       rw [e]
-      iapply etcdhttp.healthCheckOk_serializable s E γr c f2 $$ Hf2
+      iapply etcdhttp.healthCheckOk_serializable ρ.kv.au s E γr c f2
+      iframe Perr Pauth Hf2
     ihave #H3 := etcdhttp.healthChecksOk_insert _ _ _ go!"linearizable_read" f3 $$ [$H2]
-    · have e : (fun γk => etcdhttp.readyzFacts Fr γk go!"linearizable_read") = etcdhttp.healthLin Fr := rfl
+    · have e : (fun γk => etcdhttp.readyzFacts ρ.kv.au Fr γk go!"linearizable_read") = etcdhttp.healthLin Fr := rfl
       rw [e]
-      iapply etcdhttp.healthCheckOk_linearizable s E γr c Fr f3
-      iframe Perr Hfr Hf3
+      iapply etcdhttp.healthCheckOk_linearizable ρ.kv.au s E γr c Fr f3
+      iframe Perr Pauth Hfr Hf3
     ihave #H4 := etcdhttp.healthChecksOk_insert _ _ _ go!"non_learner" f4 $$ [$H3]
-    · have e : (fun γk => etcdhttp.readyzFacts Fr γk go!"non_learner") = etcdhttp.healthSure := rfl
+    · have e : (fun γk => etcdhttp.readyzFacts ρ.kv.au Fr γk go!"non_learner") = etcdhttp.healthSure false := rfl
       rw [e]
       iapply etcdhttp.healthCheckOk_nil
       iexact Hf4

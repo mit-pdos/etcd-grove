@@ -66187,3 +66187,25 @@ member turns `fl n` into a floor of its store before it runs the handler, holdin
   preconditions of the cache's and the recipes' linked results (`cache/v3/Results.lean`, `experimental/recipes/Results.lean`), whose
   text does not change: `kmInv_alloc` still gives it from `etcdKV` alone.
 - **Decision.** Taken (untrusted; the health lead).
+### 2026-12-22, #102 item 9, the health endpoints with auth on, and `WithRoot` on any context
+
+- **Spec.** `etcdhttp.readCheck`, `checkAPI`, `installLivezEndpoints`, `installReadyzEndpoints`, `HandleHealth` (over
+  `healthReadSrv`, `healthAddrOk`), and `auth.authStore.WithRoot.specOn`.
+- **Defect.** Premises too strong. The five health specs ask for `ρ.kv.au = false`, so a member that may enable auth has no contract
+  for its health endpoints. `WithRoot.specOn` asks that the context's values are Background's (`ctxValueFrom`); a request's context has
+  net/http's own keys, so the checks' call `srv.AuthStore().WithRoot(ctx)` cannot use it.
+- **Evidence.** `etcdhttp/health.go`: `checkAPI` and `readCheck` call `WithRoot(ctx)` in both modes. `auth/store.go`, `WithRoot`: it
+  reads nothing of `ctx` but through `context.WithValue` for the token provider, and its result is `ctx` or
+  `metadata.NewIncomingContext(ctx, ...)`, one value over `ctx`. With auth on the read runs as root with an internal token, and can be
+  refused: the token is looked up again by `AuthInfoFromCtx` and may be gone (auth disabled and enabled, the store restored, a
+  rejected prefix), and the auth revision may have moved.
+- **Change.** `WithRoot.specOn` takes only `isContext ctx cd`; it returns `ctx` itself or a context with the internal token that
+  answers every other non-pointer key as `ctx` does (`rootChild`). The expiry worker's fact (`rootCtx`) follows from it for a child of
+  Background (`rootCtx_of_child`). `healthReadSrv` asks nothing of the mode, and with auth on has `srvRootAuthAt`. A failed read's
+  error is the read index's, of a linearizable read only, or, with auth on, an auth error. `healthSure au` promises nothing of a
+  `503` when `au`; `healthAddrOk` takes `au` and separates the endpoints that read (`healthSerPaths`, no `503` with auth off) from
+  those that do not (`healthSurePaths`, no `503` in either mode). What a linearizable endpoint's `200` says is promised in both modes.
+- **Also.** `memberUpAt` (a proof's definition, in no top-level statement) gains `srvRootAuthAt s E.authMode` with auth on; both
+  starts already have it (`srvRootAuth`). A strengthening: it is what `healthReadSrv` needs of a member before it is ready.
+- **Trust.** Nothing trusted changes.
+- **Decision.** Item lead's brief (zeldovich-proving-3, health).

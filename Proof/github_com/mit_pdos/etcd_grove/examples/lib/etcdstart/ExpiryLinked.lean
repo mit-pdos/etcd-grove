@@ -3,10 +3,6 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryCap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryRoot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
-public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__WithRootOn
-public import Proof.google_golang_org.grpc.metadata.New
-public import Proof.google_golang_org.grpc.metadata.NewIncomingContext
-public import Proof.strings.ToLower
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -23,9 +19,7 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueE
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
 theorem srvWithRoot_linked : auth.authStore.WithRoot.specOn (GF := GF) (hG := hG) :=
-    auth.authStore.WithRoot.wp_proofOn auth.authStore.wp_Revision zap.wp_Error zap.Logger.wp_Error
-      (metadata.New.wp_proof strings.ToLower.wp_proof)
-      (metadata.NewIncomingContext.wp_proof _root_.Perennial.context.wp_WithValue) _root_.Perennial.context.wp_WithValue
+  auth.authStore.wp_WithRootOn
 
 theorem srvExpiryReady_linked (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γa : auth.AuthNames)
     (au : Bool) (ha : E.authMode = .on γa) (hau : ρ.kv.au = au) :

@@ -38,6 +38,10 @@ theorem etcdhttp.installLivezEndpoints.wp_proof
     etcdhttp.installLivezEndpoints.spec (GF := GF) (hG := hG) := by
   intro _ _ _ H a lg mux s E ρ γr c regs hnot hproto
   wp_start as ⟨#Hlg, #Hs, Hmux⟩
+  ihave #Perr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave #Pauth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+  · iPkgInit
   wp_auto
   wp_apply (wp_map_make1 (K := GoString) (V := GoFunc)) as %mp Hm
   (try wp_auto)
@@ -56,10 +60,10 @@ theorem etcdhttp.installLivezEndpoints.wp_proof
     by_cases e : go!"serializable_read" = k
     · exact e.symm
     · rw [GMap.lookup_insert_ne _ _ e] at h; simp at h
-  wp_apply hInst H a (srvRdCall s E γr c) (fun γk _ => etcdhttp.healthSure γk) reg_ptr mux lg go!"livez" _ regs
+  wp_apply hInst H a (srvRdCall s E γr c) (fun γk _ => etcdhttp.healthSure ρ.kv.au γk) reg_ptr mux lg go!"livez" _ regs
       (hnot go!"/livez" (by decide))
       (by intro k h; rw [hk k h]; exact hnot go!"/livez/serializable_read" (by decide))
-      (etcdhttp.healthProtoOk_mono _ _ _ _ (fun γk b => etcdhttp.healthAll_sure _ γk b) (hproto go!"/livez" (by decide)))
+      (etcdhttp.healthProtoOk_mono _ _ _ _ (fun γk b => etcdhttp.healthAll_sure ρ.kv.au _ γk b) (hproto go!"/livez" (by decide)))
       (by intro k h; rw [hk k h]; exact hproto go!"/livez/serializable_read" (by decide))
       $$ [$Hmux] as ⟨%hs, Hmux, %Hhs, #Hok⟩
   · iframe Hlg
@@ -69,9 +73,10 @@ theorem etcdhttp.installLivezEndpoints.wp_proof
     isplitr
     · ipureintro
       exact ⟨by decide, fun k h => by rw [hk k h]; decide⟩
-    ihave #H0 := etcdhttp.healthChecksOk_empty (GF := GF) (srvRdCall s E γr c) (fun γk _ => etcdhttp.healthSure γk)
+    ihave #H0 := etcdhttp.healthChecksOk_empty (GF := GF) (srvRdCall s E γr c) (fun γk _ => etcdhttp.healthSure ρ.kv.au γk)
     ihave #H1 := etcdhttp.healthChecksOk_insert _ _ _ go!"serializable_read" f $$ [$H0]
-    · iapply etcdhttp.healthCheckOk_serializable s E γr c f $$ Hf
+    · iapply etcdhttp.healthCheckOk_serializable ρ.kv.au s E γr c f
+      iframe Perr Pauth Hf
     iunfold etcdhttp.healthChecksOk at H1
     iexact H1
   (try wp_auto)

@@ -263,7 +263,8 @@ of the name `g` (#102 item 9). With auth on it is always given. -/
 abbrev needPub (lm : lease.Mode) (g : Option GName) : Bool := g.isSome || decide (lm ≠ .none)
 
 /-- A started member keeps its own auth store through peer startup and the
-wait for readiness. The store belongs to this incarnation. With auth on, and with auth off at `pub`
+wait for readiness. The store belongs to this incarnation, and issues the internal
+root tokens of its own reads (`srvRootAuthAt`, #102 item 9). With auth on, and with auth off at `pub`
 (`needPub`), a ready member has its publication (`Ready`); without `pub` and with auth off the
 resource reduces to `memberUpLK` definitionally. -/
 def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
@@ -277,7 +278,7 @@ def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AE
     srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗
     (bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗ memberRegistry E ρ.rd.raft ∗
-      (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high))) else
+      srvRootAuthAt s E.authMode ∗ (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high))) else
       bif pub then iprop(srvAuthLb s E ∗ (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high)))
       else srvAuthLb s E) ∗
     srvGoRes s ∗ srvLgReader s ∗
@@ -406,7 +407,8 @@ theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (
     Hright, Hcca⟩
   simp only [Bool.cond_false]
   ihave ⟨#Hready, Hnext⟩ : iprop(srvReadyRecvAt s (readyPublished E ρ high) ∗ (readyPublished E ρ high -∗
-      (bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗ memberRegistry E ρ.rd.raft ∗ readyPublished E ρ high)
+      (bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗ memberRegistry E ρ.rd.raft ∗
+        srvRootAuthAt s E.authMode ∗ readyPublished E ρ high)
        else bif pub then iprop(srvAuthLb s E ∗ readyPublished E ρ high) else srvAuthLb s E))) $$ [Hauth]
   · cases au
     · have hp : pub = true := by
@@ -419,10 +421,10 @@ theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (
       · iexact Hready
       iintro Hpub; iframe Hlb Hpub
     · simp only [Bool.cond_true]
-      icases Hauth with ⟨#Hlb, #Hstore, #Hreg, #Hready⟩
+      icases Hauth with ⟨#Hlb, #Hstore, #Hreg, #Hroot, #Hready⟩
       isplitr
       · iexact Hready
-      iintro Hpub; iframe Hlb Hstore Hreg Hpub
+      iintro Hpub; iframe Hlb Hstore Hreg Hroot Hpub
   wp_apply (EtcdServer.ReadyNotify.wp_at s (readyPublished E ρ high)) $$ [] as %rdc ⟨%γ, #Hc⟩
   · iexact Hready
   iapply HΦ
@@ -516,7 +518,7 @@ theorem MainLogger.wp_runB {au : Bool}
     -- (#102 item 9) before it is ready, the started member serves its health endpoints if it has an address for them,
     -- and the start's `R` becomes what the `Serve` step takes
     (hHealth : ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName), ReqOK ρ → Pl γl →
-      memberUpAt au K s ρ E₀ lg γn idm lm γl false high (df := df) (pub := pub) ∗ R ⊢ |NC={⊤}=>
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ memberUpAt au K s ρ E₀ lg γn idm lm γl false high (df := df) (pub := pub) ∗ R ⊢ |NC={⊤}=>
         memberUpAt au K s ρ E₀ lg γn idm lm γl false high (df := df) (pub := pub) ∗ R' E₀ ∗
           □ (⌜m.health ≠ []⌝ → etcdhttp.healthServeAt s m.health))
     -- (#99, helper "http", 2026-12-19) the peer hashKV route's answer contract `Hk` (default: none), its content
@@ -713,6 +715,8 @@ theorem MainLogger.wp_runB {au : Bool}
   (try wp_auto)
   -- the health endpoints, at an address of their own if the member has one
   ipersist c
+  ihave #Hcfl := c
+  iStructNamed Hcfl
   ipersist lg
   ipersist s
   iapply wp_ncfupd _ _ rfl
@@ -720,13 +724,14 @@ theorem MainLogger.wp_runB {au : Bool}
   isplitl [Hup HR]
   · iapply (hHealth srv ρ E₀ γl Hcg HPl)
     iframe Hup HR
+    solve_pkg_init
   iintro ⟨Hup, HR, #Hhv⟩
-  wp_join (Q := fun v => iprop(⌜v = executeVal ∨ v = returnVal #()⌝)) at (if: _ then _ else _)
+  wp_join (Q := fun v => iprop(⌜v = executeVal ∨ v = returnVal #()⌝)) at (if: _ then _ else _) as %hvh
   · by_cases hh : m.health = []
-    · simp only [hh, decide_true, Bool.not_true]
+    · simp only [hh, _root_.decide_true, Bool.not_true]
       wp_auto
       ipureintro; exact Or.inl rfl
-    simp only [hh, decide_false, Bool.not_false]
+    simp only [hh, _root_.decide_false, Bool.not_false]
     wp_auto
     ihave #Hsv := Hhv $$ []
     · ipureintro; exact hh
@@ -747,25 +752,24 @@ theorem MainLogger.wp_runB {au : Bool}
       ipureintro; exact Or.inr rfl
     subst Hle
     wp_auto
-    wp_apply http.NewServeMux_ok $$ [] as %mux Hmx
-    · itrivial
-    wp_auto
+    have hNSM := http.NewServeMux_ok (GF := GF)
+    unfold http.NewServeMux_spec at hNSM
+    wp_apply hNSM $$ [] as %mux Hmx
     wp_apply (etcdhttp.wp_HandleHealth_at wp_HandleHealth HLv Hmux lg mux srv m.health) $$ [Hmx] as Hmx
     · iframe Hmx; iframe #
-    wp_auto
+    (try wp_auto)
     wp_apply wp_fork $$ [Hlo Hmx]
     · (try wp_auto)
       wp_apply (etcdhttp.wp_ServeHealth_at hl mux m.health) $$ [Hlo Hmx] as %herr -
       · iframe Hlo Hmx
       ipureintro; exact isPanic_intoVal herr
-    wp_auto
+    (try wp_auto)
     ipureintro; exact Or.inl rfl
-  iintro %vh %hvh
   rcases hvh with rfl | rfl
   rotate_left
   · wp_auto
     iapply HΦ; itrivial
-  wp_auto
+  (try wp_auto)
   -- `<-s.ReadyNotify()`
   wp_apply (readyForServe wp_ReadyNotify au K srv ρ E₀ lg γn idm lm γl high df pub) $$ [Hup] as %rdc ⟨%γrd, %P, #Hbc, Hready⟩
   · iframe Hup Hrr

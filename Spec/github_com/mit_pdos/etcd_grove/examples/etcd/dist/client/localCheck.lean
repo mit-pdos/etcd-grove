@@ -34,7 +34,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- `localCheck` at a member's health address, `path` a check of its own state. -/
 abbrev localCheck.spec : Prop :=
   ∀ (hep path : GoString) (tr cnt : Loc) (γk : KVNames) (g : Option GName),
-  path ∈ etcdhttp.healthSurePaths →
+  path ∈ etcdhttp.healthSerPaths ++ etcdhttp.healthSurePaths →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       healthHttpAt (Gg := hG.goose_globalGS) γk g hep ∗ healthTransport tr ∗ isHealthCount cnt }}
     (App (App (App (App (Val (@! client.localCheck)) (Val #hep)) (Val #path)) (Val #tr)) (Val #cnt))
