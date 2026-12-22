@@ -2089,6 +2089,19 @@ PROJECTS = [
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "axiomcx", "bboltnan")],
     ),
     Project(
+        name="axiomcx-sendweak",
+        # A counterexample to grpc.Server.Serve's axiom at the five empty auth replies, whose `send` holds
+        # no cell of the reply (notes/axiom-review/send-weak.md): a handler that keeps writing the reply
+        # it returned. A package of the examples' Go module.
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "axiomcx", "sendweak"),
+        lean_roots=["github.com/mit-pdos/etcd-grove=", "go.etcd.io/etcd=", "go.etcd.io/raft/v3=",
+                    "go.uber.org=", "google.golang.org=", "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "mime/multipart=", "net=Net"],
+        packages=["."],
+        owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "axiomcx", "sendweak")],
+    ),
+    Project(
         name="putgetc",
         # putget with the auto-compactor on (notes/m2-plan.md, M2's first result): one member
         # started in-process with the compactor in revision mode (common.StartCompactingServer),
