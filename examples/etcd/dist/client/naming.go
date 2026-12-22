@@ -23,7 +23,6 @@ import (
 const (
 	namingTarget = "nm/svc"
 	namingRounds = 20
-	namingTries  = 10 // how often the last registration is tried
 )
 
 // A namingOp is an update the workload sent: the changes it makes, all at once, and whether it returned
@@ -66,8 +65,8 @@ func (c *namingConn) UpdateState(s gresolver.State) error {
 // RunNaming is the naming workload. With the watch channel and the resolver open before any
 // registration, each round registers a new endpoint (AddEndpoint), then replaces it by another in one
 // Update, then, every other round, removes that one (DeleteEndpoint), with a List after each update that
-// returned; a failed update ends its round. A last endpoint is then registered, and the watch channel read
-// until it reports it. The checks: the channel reported the updates as the service's history allows
+// returned; a failed update ends its round. A last endpoint is then registered (once: if that fails, the
+// run ends unchecked), and the watch channel read until it reports it. The checks: the channel reported the updates as the service's history allows
 // (namingHistory); every List returned the service's endpoints at some point of that history (List is a
 // serializable read: it may be stale); and so did every state the resolver reported before the last
 // endpoint, in the history's order.
@@ -103,7 +102,7 @@ func RunNaming(eps []string, ready func()) Result {
 	last := ops[len(ops)-1]
 	if !last.ok {
 		r.Close()
-		return ended("naming: the last registration never returned")
+		return ended("naming: the last registration failed")
 	}
 	t := time.AfterFunc(readTimeout, cancel)
 	got, ok := namingCollect(wch, last.ups[0].Key)
@@ -143,9 +142,8 @@ func RunNaming(eps []string, ready func()) Result {
 		", lists " + strconv.Itoa(len(lists)) + ", resolver states " + strconv.Itoa(seen)}
 }
 
-// namingWrites makes the workload's updates, in order, one at a time: every update sent (the last one a
-// registration, tried under a new address each time until one returns), and what the Lists between them
-// returned.
+// namingWrites makes the workload's updates, in order, one at a time: every update sent (the last one the
+// registration of "last"), and what the Lists between them returned.
 func namingWrites(cli *clientv3.Client, em endpoints.Manager) ([]namingOp, []endpoints.Key2EndpointMap) {
 	var ops []namingOp
 	var lists []endpoints.Key2EndpointMap
@@ -184,11 +182,7 @@ func namingWrites(cli *clientv3.Client, em endpoints.Manager) ([]namingOp, []end
 			list()
 		}
 	}
-	for i := 0; i < namingTries; i++ {
-		if do(namingAdd("last" + strconv.Itoa(i))) {
-			break
-		}
-	}
+	do(namingAdd("last"))
 	return ops, lists
 }
 
