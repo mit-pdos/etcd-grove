@@ -12,6 +12,8 @@ import (
 	"google.golang.org/grpc/resolver"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/wrapperspb"
+
+	"models.lab/internal/grpcdifftest/svc"
 )
 
 // errResolver is a resolver builder that runs report on the connection, then fails with err, if any.
@@ -52,7 +54,11 @@ func (o ownStatus) GRPCStatus() *status.Status { return status.New(o.c, o.d) }
 // it, then a fail-fast one (the first RPC has let the balancer settle).
 func TestResolverErrors(t *testing.T) {
 	zero := func(cc resolver.ClientConn) { cc.UpdateState(resolver.State{}) }
+	zeroNotNil := func(cc resolver.ClientConn) {
+		cc.UpdateState(resolver.State{Addresses: []resolver.Address{}, Endpoints: []resolver.Endpoint{}})
+	}
 	newAddress := func(cc resolver.ClientConn) { cc.NewAddress(nil) }
+	newAddressNotNil := func(cc resolver.ClientConn) { cc.NewAddress([]resolver.Address{}) }
 	zeroRR := func(cc resolver.ClientConn) {
 		cc.UpdateState(resolver.State{ServiceConfig: cc.ParseServiceConfig(`{"loadBalancingPolicy": "round_robin"}`)})
 	}
@@ -93,7 +99,11 @@ func TestResolverErrors(t *testing.T) {
 		{name: "ReportError", r: errResolver{report: report(plain)}, code: unavailable, desc: "evil"},
 		{name: "ReportError, status", r: errResolver{report: report(st)}, same: st},
 		{name: "zero addresses", r: errResolver{report: zero}, code: unavailable, desc: zeroDesc},
+		{name: "zero addresses, not nil", r: errResolver{report: zeroNotNil}, code: unavailable, desc: zeroDesc},
 		{name: "NewAddress of none", r: errResolver{report: newAddress}, code: unavailable, desc: zeroDesc},
+		{name: "NewAddress of none, not nil", r: errResolver{report: newAddressNotNil}, code: unavailable, desc: zeroDesc},
+		{name: "NewAddress of none, ReportError", r: errResolver{report: seq(newAddress, report(plain))},
+			code: unavailable, desc: "name resolver error: evil"},
 		{name: "zero, ReportError", r: errResolver{report: seq(zero, report(plain))},
 			code: unavailable, desc: "name resolver error: evil"},
 		{name: "zero, ReportError, status", r: errResolver{report: seq(zero, report(st))},
@@ -131,5 +141,78 @@ func TestResolverErrors(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestResolverErrorCodes: a failed Build's status error of every code, for a call that waits and one
+// that does not: the call's error is that error, but for the codes gRFC A54 forbids a picker, which
+// become Internal.
+func TestResolverErrorCodes(t *testing.T) {
+	restricted := map[codes.Code]bool{codes.InvalidArgument: true, codes.NotFound: true, codes.AlreadyExists: true,
+		codes.FailedPrecondition: true, codes.Aborted: true, codes.OutOfRange: true, codes.DataLoss: true}
+	for c := codes.Canceled; c <= codes.Unauthenticated; c++ {
+		t.Run(c.String(), func(t *testing.T) {
+			berr := status.Error(c, "evil")
+			cc, err := grpc.NewClient("errtest:///x", grpc.WithResolvers(errResolver{err: berr}),
+				grpc.WithTransportCredentials(insecure.NewCredentials()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer cc.Close()
+			for _, wait := range []bool{true, false} {
+				err := cc.Invoke(ctx5(t), "/s.S/M", wrapperspb.String("x"), new(wrapperspb.StringValue), grpc.WaitForReady(wait))
+				if !restricted[c] {
+					if err != berr {
+						t.Errorf("wait %v: %v, want %v itself", wait, err, berr)
+					}
+				} else if s := status.Convert(err); s.Code() != codes.Internal ||
+					s.Message() != "received picker error with illegal status: "+berr.Error() {
+					t.Errorf("wait %v: %v", wait, err)
+				}
+			}
+		})
+	}
+}
+
+// TestResolverErrorCanceled: a wait-for-ready call canceled while the resolver's error stands says so,
+// with code Canceled (TestResolverErrors has the deadline's).
+func TestResolverErrorCanceled(t *testing.T) {
+	cc, err := grpc.NewClient("errtest:///x", grpc.WithResolvers(errResolver{err: errors.New("evil")}),
+		grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cc.Close()
+	ctx, cancel := context.WithCancel(ctx5(t))
+	defer cancel()
+	time.AfterFunc(200*time.Millisecond, cancel)
+	err = cc.Invoke(ctx, "/s.S/M", wrapperspb.String("x"), new(wrapperspb.StringValue), grpc.WaitForReady(true))
+	if s := status.Convert(err); s.Code() != codes.Canceled || s.Message() != "latest balancer error: evil" {
+		t.Fatal(err)
+	}
+}
+
+// TestResolverErrorThenAddress: a wait-for-ready call that met the resolver's error succeeds once the
+// resolver reports an address.
+func TestResolverErrorThenAddress(t *testing.T) {
+	_, addr := serve(t)
+	ccs := make(chan resolver.ClientConn, 1)
+	r := errResolver{report: func(cc resolver.ClientConn) { cc.ReportError(errors.New("evil")); ccs <- cc }}
+	_, c := dialOpts(t, "errtest:///x", grpc.WithResolvers(r))
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.Unary(ctx5(t), svc.M(fresh()+" echo"), grpc.WaitForReady(true))
+		done <- err
+	}()
+	rcc := <-ccs
+	time.Sleep(100 * time.Millisecond)
+	select {
+	case err := <-done:
+		t.Fatalf("returned before the resolver's address: %v", err)
+	default:
+	}
+	rcc.UpdateState(resolver.State{Addresses: []resolver.Address{{Addr: addr}}})
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }
