@@ -126,8 +126,11 @@ premise now ties the two.
 ## What changed in exported theorems
 
 By a polarity walk of the 205 `Results`/`*Linked` theorems whose statement reaches a changed definition, at `5d57dfbc1cd`
-against `lean` `e574384a785` (the dump has only the `MainLinked` files among `*Linked`; the others were read in the source).
-No `TopLevelRobustness` statement changed: none of the 208 reaches a changed definition, and no such file is in the diff.
+against `lean` `e574384a785` (the dump has only the `MainLinked` files among `*Linked`). Redone on 2026-12-22 over every module named
+`Results`, `*Linked`, `TopLevel*`, `Main*` or `Adequacy*` that imports a changed file, by hashing each statement with everything it unfolds to on
+`lean` `0e53e738302` and on the branch with the `String` fix: the second list below is from that run and corrects the first.
+No `TopLevel*` statement changed through a spec or predicate (221 theorems). Several name the etcd program, whose code did change:
+`logUnaryRequestStats` was an opaque body and is now the translated one.
 
 **`v3rpc.client_port_mediated` is weaker, in more than one way (awaiting Upamanyu's sign-off).** It is
 `v3rpc.Server.spec ∧ (every registered method has a row of the table) ∧ (every proved row's specs hold)`. The second part's claim is the same.
@@ -147,13 +150,18 @@ may still write, or about the chain around a handler that returns a KV response 
 the retired axiom, which gave no ownership of what the function reads, so it was not provable of the Go code.
 
 **The other exported theorems.**
-- **Way 1** also reaches 27 other `Results` theorems (the examples' `*_Main` triples and `authkv_startServer`) and the linked
+- **Way 1** also reaches 57 other exported theorems, 30 of them linked: 27 `Results` theorems (the examples' `*_Main` triples and `authkv_startServer`) and the linked
   `Main`/`run`/`startCluster` triples under them. Each is weaker by that hypothesis.
-- **Ways 2 to 4** reach no other theorem's conclusion: `client_port_mediated` is the only one with `srvInterceptorOk`/`NR` at a positive
-  position. **`clientPortTable_ok` is not touched by them** (no row names an interceptor), nor by way 1; only way 5 reaches it.
+- **Ways 2 to 4** weaken the interceptors that some other linked theorems conclude, all in `examples/etcd/dist`: `CorruptionCheck.wp_Server_maintenance`,
+  `CorruptionCheck.wp_ServeAt_maintenance`, `Serve_dist.wp_Serve_maintenance`, `Serve_dist.spec{CanonOffNone,OffN,Off}_of_kvNR`. In `Results`,
+  `client_port_mediated` is the only one (this said "the only one" without the restriction until the run above). The
+  `Serve_dist.servesOff_{maintenance,law_holds,law_holdsP,registered,with}` and `CorruptionCheck.{alarm,defrag,hash,moveLeader}Run_of_handler` have them on both sides. **`clientPortTable_ok` is not touched by them** (no row names an interceptor), nor by way 1; only way 5 reaches it.
 - The handler's side of way 4 (`srvOutOk` in `grpcHandlerOk`, `OkMd`, `OwnOk`, `OwnOkMd`): the `*HandlerOk`/`*HandlerM` theorems conclude it and claim
   more. The 20 `etcd_*MethodOk`/`MethodMd`/`MethodOkMd` theorems and `wp__Maintenance_{MoveLeader,Status}_Handler` take the handler's contract as
-  a hypothesis, so they ask more of the handler, and in exchange ask less of the interceptors.
+  a hypothesis, so they ask more of the handler, and in exchange ask less of the interceptors. So do 25 more, most of them in `*Linked` files: the five
+  `client.etcd_*MethodNRMd`, the quota wrappers, `CorruptionCheck`'s maintenance handlers and `grpcHandlerOwnOkMd_{frame,spec_mono}`.
+- The four KV requests' `recv` now also has the frozen message, so the eight KV handler theorems (`client.etcd_{put,range,delete,txn}Handler{M,NR}`)
+  ask that of the request they are called with; grpc's registrations give it.
 - `putReq_learnerOk`, `rangeReq_learnerOk`, `deleteReq_learnerOk`, `txnReq_learnerOk` (`client/v3/Results.lean`) held for any pointer (the range one from
   `rangeRequestIs`); they now take the request's `recv`, and conclude the stronger `learnerReqOk`.
 - **Way 5** (`putRequestIs`) reaches most of the 205. It has no order: a theorem whose caller supplies the put request asks more of it (`put_handler`,
