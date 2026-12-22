@@ -17,7 +17,8 @@ model's, in `TrustedCode`) and whose name is not such a name. This script refuse
     uncredited  is reached by a root without passing any counted name, so that no script counts the
                 body (whatever its name)
 
-unless `etc/proof-names-baseline.txt` lists it: the theorems about several small functions at once (a
+unless `etc/proof-names-baseline.txt` lists it: the misnamed ones left when the check was added
+(2026-12-22, a list to shrink), and the exceptions, theorems about several small functions at once (a
 sorter's `Len`/`Less`/`Swap`), about a call that never happens, or about a fact of a value whose method
 is a one-line body. What is left is not refused: a caller's proof that steps into its callee's body
 in place, which is counted "inline" (GitHub issue #86).
@@ -113,7 +114,7 @@ def main():
         if thm in base:
             used.add(thm)
             continue
-        bad.append(f"  {'misnamed' if sug else 'uncredited'}  {thm} ({mod}, line {line}) steps into "
+        bad.append(f"  {'misnamed' if sug else 'uncredited'}{', uncredited' if sug and exposed else ''}  {thm} ({mod}, line {line}) steps into "
                    + ", ".join(i[:-5] for i, _ in names) + (f"; name it ...{sug}" if sug else ""))
     gone = sorted(set(base) - used)
     if bad:

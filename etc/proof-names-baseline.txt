@@ -1,0 +1,148 @@
+# Theorems that step into a Go function's body under a name the verified-code counters do not credit,
+# and are not named `<F>.wp_proof<Variant>` (etc/proof-names-check.py, CLAUDE.md "Proof names"), each with
+# its reason. First a theorem about several small functions at once, about a call that never happens, or about a
+# value. A theorem that is one function's proof does not belong here: rename it (the last section lists those left to do). `--update` drops the ones gone.
+
+Perennial.EtcdGrove.etcd_dist.clientBadWp  # the program is started with arguments its deployment never gives: its wp from False, the body only named
+Perennial.EtcdGrove.etcd_dist.nodeBadWp  # the program is started with arguments its deployment never gives: its wp from False, the body only named
+Perennial.EtcdGrove.etcd_dist.serverBadWp  # the program is started with arguments its deployment never gives: its wp from False, the body only named
+Perennial.EtcdGrove.etcd_dist.wp_NodeFalse  # the program is started with arguments its deployment never gives: its wp from False, the body only named
+Perennial.EtcdGrove.k8s_dist.nodeBadWp  # the program is started with arguments its deployment never gives: its wp from False, the body only named
+Perennial.EtcdGrove.k8s_dist.orchBadWp  # the program is started with arguments its deployment never gives: its wp from False, the body only named
+Perennial.github_com.hashicorp.raft.examples.antithesis.wp_clientProgA_bad  # the program is started with arguments its deployment never gives: its wp from False, the body only named
+Perennial.github_com.hashicorp.raft.examples.hraftnet.rserver.wp_rserverProg_bad_of  # the program is started with arguments its deployment never gives: its wp from False, the body only named
+Perennial.github_com.hashicorp.raft.examples.hraftnet.wp_clientProg_bad  # the program is started with arguments its deployment never gives: its wp from False, the body only named
+Perennial.github_com.hashicorp.raft.examples.hraftnet.wp_orchProg_bad  # the program is started with arguments its deployment never gives: its wp from False, the body only named
+Perennial.github_com.hashicorp.raft.examples.hraftnet.wp_serverProg_bad  # the program is started with arguments its deployment never gives: its wp from False, the body only named
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.wp_clientProg_bad  # the program is started with arguments its deployment never gives: its wp from False, the body only named
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.wp_orchProg_bad  # the program is started with arguments its deployment never gives: its wp from False, the body only named
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.wp_serverProg_bad  # the program is started with arguments its deployment never gives: its wp from False, the body only named
+
+Perennial.gryff.newArg_GetLeader  # one theorem for an RPC method's four generated constructors
+Perennial.gryff.newArg_GetReplicaList  # one theorem for an RPC method's four generated constructors
+
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.eventMarshalOk  # a function of a generated JSON model codec (models/json), not Go under verification
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.frameUnmarshalOk  # a function of a generated JSON model codec (models/json), not Go under verification
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.unmarshalOk_Commit  # a function of a generated JSON model codec (models/json), not Go under verification
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.unmarshalOk_DoViewChange  # a function of a generated JSON model codec (models/json), not Go under verification
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.unmarshalOk_GetState  # a function of a generated JSON model codec (models/json), not Go under verification
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.unmarshalOk_Heartbeat  # a function of a generated JSON model codec (models/json), not Go under verification
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.unmarshalOk_NewState  # a function of a generated JSON model codec (models/json), not Go under verification
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.unmarshalOk_Prepare  # a function of a generated JSON model codec (models/json), not Go under verification
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.unmarshalOk_PrepareOK  # a function of a generated JSON model codec (models/json), not Go under verification
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.unmarshalOk_Reply  # a function of a generated JSON model codec (models/json), not Go under verification
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.unmarshalOk_Request  # a function of a generated JSON model codec (models/json), not Go under verification
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.unmarshalOk_StartView  # a function of a generated JSON model codec (models/json), not Go under verification
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.unmarshalOk_StartViewChange  # a function of a generated JSON model codec (models/json), not Go under verification
+
+Perennial.gryff.replica2.Replica_icoordOk_proof  # one theorem for an interface's several one-line methods
+Perennial.gryff.replica2.Replica_ipartiOk_proof  # one theorem for an interface's several one-line methods
+
+Perennial.EtcdGrove.http.ReqBodyClose_typedOk  # a law of a body value; http.noBody.Close is the case of the empty one
+Perennial.EtcdGrove.http.RespCloseAny_typedOk  # a law of a body value; http.noBody.Close is the case of the empty one
+Perennial.EtcdGrove.http.RespClose_typedOk  # a law of a body value; http.noBody.Close is the case of the empty one
+
+Perennial.EtcdGrove.fileutil.lockFn_inj  # the two lock functions are different values; neither runs
+
+Perennial.EtcdGrove.client.ctxErrClient_todo  # a law of context.TODO(), from emptyCtx's one-line methods
+Perennial.EtcdGrove.client.ctxQuiet_todo  # a law of context.TODO(), from emptyCtx's one-line methods
+
+Perennial.EtcdGrove.ContextReadErrs.errs  # a law of an error value, from its one-line Error method
+Perennial.EtcdGrove.client.errorMsgIs_deadline  # a law of an error value, from its one-line Error method
+Perennial.EtcdGrove.client.errorMsgIs_errorString  # a law of an error value, from its one-line Error method
+Perennial.EtcdGrove.v3rpc.descIs_of_cell  # a law of an error value, from its one-line Error method
+Perennial.EtcdGrove.v3rpc.errMsgP_of_isCtxErr  # a law of an error value, from its one-line Error method
+Perennial.EtcdGrove.v3rpc.errorsNewVar_of_errVarCell  # a law of an error value, from its one-line Error method
+Perennial.errno_stringMethodSpecLe  # a law of an error value, from its one-line Error method
+Perennial.github_com.imdea_software.swiftpaxos.examples.swiftnet.boot_swift  # a law of an error value, from its one-line Error method
+Perennial.go_etcd_io.etcd.cache.v3.descIs_deadlineZero  # a law of an error value, from its one-line Error method
+Perennial.net.rpc.wp_errors_New'  # a law of an error value, from its one-line Error method
+
+Perennial.EtcdGrove.v3rpc.alarmActionOk_of_decoded  # a law of a decoded request, from its getter
+
+Perennial.github_com.tangledbytes.go_vsr.examples.vsrwire.init0.wp'  # an init function, by its number (`init.0`), which has no name in Go
+
+# Follow-up (2026-12-22): one function's proof under another name, left when the others were renamed.
+# Rename it `[T.]F.wp_proof<Variant>` and drop its line.
+Perennial.EtcdGrove.bbolt.cc_wp_Close  # misnamed
+Perennial.EtcdGrove.bbolt.cc_wp_NewChannel  # misnamed
+Perennial.EtcdGrove.bbolt.cc_wp_Receive  # misnamed
+Perennial.EtcdGrove.bbolt.cc_wp_TryReceive  # misnamed
+Perennial.EtcdGrove.bbolt.cc_wp_tryClose  # misnamed
+Perennial.EtcdGrove.bbolt.node_minKeys_wp  # misnamed
+Perennial.EtcdGrove.bootstrap.peerGetQ_lit  # uncredited
+Perennial.EtcdGrove.io.wp_limReader_Read  # misnamed
+Perennial.EtcdGrove.io.wp_limitedReader_Read  # misnamed
+Perennial.EtcdGrove.io.wp_secReader_Read  # misnamed
+Perennial.EtcdGrove.logutil_wp_ConvertToZapLevel_info  # misnamed
+Perennial.EtcdGrove.logutil_wp_NewAtomicLevelAt  # misnamed
+Perennial.EtcdGrove.mvcc.sw_wp_max_int64  # misnamed
+Perennial.EtcdGrove.mvcc.wp_context_TODO_body  # misnamed
+Perennial.EtcdGrove.mvcc.wp_todoCtx_Done  # misnamed
+Perennial.EtcdGrove.raft.applyConfChange.spec_proof  # misnamed
+Perennial.EtcdGrove.sets.String.wp_ptr_Has_of  # misnamed
+Perennial.EtcdGrove.sets.String.wp_ptr_Insert_of  # misnamed
+Perennial.EtcdGrove.status.wp_internal_New  # misnamed
+Perennial.EtcdGrove.wp_entRoC_GetData  # misnamed
+Perennial.EtcdGrove.wp_pathError_Unwrap  # misnamed
+Perennial.EtcdGrove.wp_todoCtx_Done'  # misnamed
+Perennial.EtcdGrove.zap_wp_AddSync_init  # misnamed
+Perennial.EtcdGrove.zap_wp_NewNop_init  # misnamed
+Perennial.EtcdGrove.zap_wp_Sugar_init  # misnamed
+Perennial.EtcdGrove.zap_wp_newSinkRegistry_init  # misnamed
+Perennial.EtcdGrove.zap_wp_normalizeScheme_file  # misnamed
+Perennial.github_com.hashicorp.raft.futProof.wp_ccf_init  # misnamed
+Perennial.github_com.hashicorp.raft.futProof.wp_cf_init  # misnamed
+Perennial.github_com.hashicorp.raft.futProof.wp_cf_respond  # misnamed
+Perennial.github_com.hashicorp.raft.futProof.wp_ltf_init  # misnamed
+Perennial.github_com.hashicorp.raft.futProof.wp_ltf_respond  # misnamed
+Perennial.github_com.hashicorp.raft.futProof.wp_vf_init  # misnamed
+Perennial.github_com.hashicorp.raft.futProof.wp_vf_respond  # misnamed
+Perennial.github_com.hashicorp.raft.snapFut.wp_cf_Error  # misnamed
+Perennial.github_com.hashicorp.raft.snapFut.wp_cf_init  # misnamed
+Perennial.github_com.hashicorp.raft.snapFut.wp_rf_Error  # misnamed
+Perennial.github_com.hashicorp.raft.snapFut.wp_rf_init  # misnamed
+Perennial.github_com.hashicorp.raft.snapFut.wp_rf_respond  # misnamed
+Perennial.github_com.hashicorp.raft.snapFut.wp_sf_Error  # misnamed
+Perennial.github_com.hashicorp.raft.snapFut.wp_sf_init  # misnamed
+Perennial.github_com.hashicorp.raft.snapFut.wp_sf_respond  # misnamed
+Perennial.github_com.hashicorp.raft.snapFut.wp_uf_init  # misnamed
+Perennial.github_com.hashicorp.raft.snapFut.wp_uf_respond  # misnamed
+Perennial.github_com.hashicorp.raft.wp_ltFuture_respond  # misnamed
+Perennial.github_com.hashicorp.raft.wp_verifyFuture_respond  # misnamed
+Perennial.gryff.unitB.replica_BeTheLeader_wp  # misnamed
+Perennial.gryff.unitB.replica_Ping_wp  # misnamed
+Perennial.gryff.wp_kit_Register  # misnamed
+Perennial.net.http.wp_cr_lock  # misnamed
+Perennial.net.http.wp_cr_unlock  # misnamed
+Perennial.net.http.wp_index_addPattern  # misnamed
+Perennial.net.http.wp_mux121_findHandler_connect  # misnamed
+Perennial.net.http.wp_mux121_handle  # misnamed
+Perennial.net.http.wp_mux121_handler  # misnamed
+Perennial.net.http.wp_mux121_match_found  # misnamed
+Perennial.net.http.wp_mux121_redirectToPathSlash  # misnamed
+Perennial.net.http.wp_tree_addPattern  # misnamed
+Perennial.net.http.wp_tree_match_found  # misnamed
+Perennial.net.wp_UDPConn_ok  # misnamed
+Perennial.net.wp_fd_Close  # misnamed
+Perennial.net.wp_fd_Read  # misnamed
+Perennial.net.wp_fd_SetDeadline  # misnamed
+Perennial.net.wp_fd_SetReadDeadline  # misnamed
+Perennial.net.wp_fd_SetWriteDeadline  # misnamed
+Perennial.net.wp_fd_Write  # misnamed
+Perennial.net.wp_fd_accept  # misnamed
+Perennial.net.wp_fd_closeWrite  # misnamed
+Perennial.rabia.internal.ledger.tallies_wp_Len  # misnamed
+Perennial.rabia.internal.ledger.tallies_wp_Less  # misnamed
+Perennial.rabia.internal.ledger.tallies_wp_Swap  # misnamed
+Perennial.rabia.internal.queue.wp_heap_down  # misnamed
+Perennial.rabia.internal.queue.wp_heap_up  # misnamed
+Perennial.rabia.internal.queue.wp_pq_Less  # misnamed
+Perennial.rabia.internal.queue.wp_pq_Pop  # misnamed
+Perennial.rabia.internal.queue.wp_pq_Push  # misnamed
+Perennial.rabia.internal.queue.wp_pq_Swap  # misnamed
+Perennial.raxos.hyp.wp_internal_Atoi_digits  # misnamed
+Perennial.raxos.rd_wp_decidedTheProposedValue  # misnamed
+Perennial.raxos.rd_wp_getHighestIndex  # misnamed
+Perennial.raxos.rd_wp_hasSameBatches  # misnamed
+Perennial.raxos.wp_CB_New  # misnamed

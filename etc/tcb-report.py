@@ -1032,7 +1032,7 @@ def main():
     # (a part's root, the plain `Proof.*`), never across parts. The baseline's
     # `axiom X` lines are by (short) name, so such an axiom is one line.
     roots, axioms, sorries, defs, opaques = {}, {}, {}, {}, {}
-    skip_types = ("dh", "def", "errorf") if (args.check and not args.collection and not args.roots) else ("dh", "errorf")
+    skip_types = ("dh", "def", "errorf", "body") if (args.check and not args.collection and not args.roots) else ("dh", "errorf", "body")
     tables = {"axiom": axioms, "sorry": sorries, "def": defs, "opaque": opaques}
     for o in proof_roots.load(args.json, "tcb", args.reuse, skip_types=skip_types):
         t = o["t"]

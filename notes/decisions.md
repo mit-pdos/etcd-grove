@@ -45814,10 +45814,10 @@ them and the root, and about as many again were counted only as "inline" in a ca
 proves them.
 
 **Decision.** A theorem that steps into a function's body as its proof is `[Pkg.][T.]F.wp_proof` or
-`[Pkg.][T.]F.wp_proof<Variant>`, wherever it is declared; 2,595 theorems were renamed, no statement changed. The rule is
+`[Pkg.][T.]F.wp_proof<Variant>`, wherever it is declared; 2,722 theorems were renamed (copies included), no statement changed (every constant's type and every definition's value, compared by hash with the base build). The rule is
 checked on the proof terms, not the text: `etc/tcb-report.lean` lists each theorem that uses a body and has no counted
 name, `etc/proof-names-check.py` (in `etc/gates.sh`) refuses those named after the function in another form, and those
-some root reaches without passing a counted name. The exceptions (`etc/proof-names-baseline.txt`) are theorems about
+some root reaches without passing a counted name. The exceptions (`etc/proof-names-baseline.txt`) are the misnamed ones left (its last section, to rename) and theorems about
 several one-line methods at once, about a program that never runs, or about a value.
 
 **What the rename needed.** The import tiers read a module with a `wp_proof` as one function's proof, which only a linking
