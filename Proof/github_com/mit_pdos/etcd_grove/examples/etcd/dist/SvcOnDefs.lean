@@ -21,6 +21,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LoginFresh
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DistViewDef
+public import Proof.go_etcd_io.etcd.server.v3.auth.PasswordOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TokLog
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TokCmt
@@ -406,17 +407,6 @@ def etcdLeaseRevokeSpecVOn (Γ : DistView) (mid : w64) :
         Φ m)
 
 /-! ### From `AuthOnAuthn` -/
-
-/-- **The store's password check succeeded, heap-free** (#84 part 2 (a3)): `auth.passwordChecked M u rev nil`'s content
-at `.on γa` (`authViewSnap`'s body written out: it is declared over the heap), auth enabled at some recorded state of
-`γa` and `rev` the revision of a recorded view in which the user `u` is present
-(`passwordOkV_iff`, `AuthOnAuthn.lean`). `passwordChecked`'s error disjunct, false at `nil`, names the auth package's error
-variables (`authErrOf`, a `↦□`), which a table entry may not (`etc/heapfree-check.py`). -/
-def passwordOkV (γa : auth.AuthNames) (u : GoString) (rev : w64) : IProp GF :=
-  iprop(auth.enabledVerdict (.on γa) true ∗ ∃ v : auth.BkView,
-    (∃ ja ju jr : Nat, auth.authStateAt γa ja v.atAuth ∗ auth.authStateAt γa ju v.atUsers ∗
-      auth.authStateAt γa jr v.atRoles ∗ ⌜0 ≤ ju ∧ 0 ≤ jr ∧ ju ≤ ja ∧ jr ≤ ja⌝) ∗
-    ⌜uint.nat rev = v.atAuth.revision ∧ (v.atUsers.users.lookup u).isSome⌝)
 
 /-- **`Authenticate` at member `mid`, auth on** (#84 part 2 (a3)): `client.etcdAuthenticateSpecWMd` at the member's
 names `Γ.au mid`, the token's issue replaced by its binding in the committed log at its physical index (`tokCmtV Γ.cl`,
