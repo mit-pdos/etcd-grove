@@ -3,6 +3,7 @@
 (Superseded for `Client.Close`, 2026-12-22, #102 item 12: `Client.Close` and `lessor.Close` are translated and proved over
 their bodies, over grpc's `ClientConn.Close`, itself proved over the model; the axiom `Client.Close.implOk`, its opaque body
 and its witness are gone. The rest of this file is as of 2026-12-15.)
+(Go test, etcd's and grpc's real code: `examples/axiomcx/clientclose`, 2026-12-22.)
 
 Same design as N1-N3 (coordinator-E 7742304004, 7742502006; option (a) 7742572960). The four
 `unpinned` rows of `go.etcd.io/etcd/client/v3` (`WithRequireLeader` and `withVersion` in a second commit,
