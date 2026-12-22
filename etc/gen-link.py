@@ -23,6 +23,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --leasing > Proof/go_etcd_io/etcd/client/v3/leasing/Link.lean
        etc/gen-link.py --namespace > Proof/go_etcd_io/etcd/client/v3/namespace/Link.lean
        etc/gen-link.py --ordering > Proof/go_etcd_io/etcd/client/v3/ordering/Link.lean
+       etc/gen-link.py --naming > Proof/go_etcd_io/etcd/client/v3/naming/Link.lean
        etc/gen-link.py --recipes > Proof/go_etcd_io/etcd/client/v3/experimental/recipes/Link.lean
        etc/gen-link.py --v3lock > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3lock/Link.lean
        etc/gen-link.py --v3election > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3election/Link.lean
@@ -108,6 +109,8 @@ their full names below `EtcdGrove`: the cache's Link links some of the same clie
 functions they call that clientv3's Link does not, from etc/link-lean-first-namespace.txt, under the namespace
 package's assumptions; its results are in the namespace `«namespace»`, a clientv3 function's with the prefix
 `v3.`; the clientv3 functions clientv3's Link links are `@` callees.
+`--naming` links the proofs of `client/v3/naming` (the endpoint manager, #102 item 7) from
+etc/link-lean-first-naming.txt, as `--namespace`; its results are in the namespace `naming`.
 `--ordering` links the proofs of `client/v3/ordering` (the revision-ordering wrapper, #101 item 8) from
 etc/link-lean-first-ordering.txt, as `--namespace`; its results are in the namespace `ordering`.
 
@@ -300,6 +303,12 @@ LEAN_FIRST = {
                    "go_etcd_io.etcd.client.v3.ordering.Assumptions",
                    "The `client/v3/ordering` package's proofs (the revision-ordering wrapper) and the clientv3 "
                    "functions they call", [""]),
+    # (#102 item 7, 2026-12-22) the endpoint manager (`client/v3/naming/endpoints`)
+    "--naming": ("link-lean-first-naming.txt",
+                 "go_etcd_io.etcd.client.v3.naming go_etcd_io.etcd.api.v3",
+                 "go_etcd_io.etcd.client.v3.naming.resolver.Assumptions",
+                 "The `client/v3/naming` packages' proofs (the endpoint manager and its JSON) and the clientv3 "
+                 "functions they call", [""]),
     # the mvcc KV core (etcd's server/v3/storage/mvcc)
     "--mvcc": ("link-lean-first-mvcc.txt", "go_etcd_io.etcd.server.v3.storage.mvcc",
                "go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions",
@@ -693,7 +702,7 @@ for _m in ["--backend", "--mvcc", "--mvccfull", "--txn", "--apply", "--server", 
            "--k8s", "--k8s-etcd3"]:
     EXTS[_m] = " ".join(x for x in ["[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]", EXTS.get(_m)] if x)
 # The mode whose results are put in a namespace of their own (see the docstring).
-NAMESPACED = {"--backend": "backend", "--client": "client", "--concurrency": "concurrency", "--leasing": "leasing", "--namespace": "«namespace»", "--ordering": "ordering", "--recipes": "recipes", "--v3lock": "v3lock", "--v3election": "v3election",
+NAMESPACED = {"--backend": "backend", "--client": "client", "--concurrency": "concurrency", "--leasing": "leasing", "--namespace": "«namespace»", "--ordering": "ordering", "--naming": "naming", "--recipes": "recipes", "--v3lock": "v3lock", "--v3election": "v3election",
               "--txn": "txn", "--porcupine": "porcupine", "--porcupine-dag": "porcupine", "--lintest": "lintest", "--perclient": "perclient",
               "--lintest-counter": "lintest", "--etcdapi": "bbolt_etcdapi", "--lintest-logkv": "lintest", "--lintest-logkvcompact": "lintest", "--lintest-logkvsnap": "lintest", "--lintest-logkvrw": "lintest", "--lintest-logkvappend": "lintest", "--linkv3p": "etcd_partition", "--linkvtxn": "etcd_txnlin", "--linkvtxn-main": "etcd_txnlin", "--watchkv": "etcd_watch", "--prophkv": "goose_prophkv", "--authkv": "etcd_auth", "--authkv-main": "etcd_auth", "--cachekv": "etcd_cache", "--common": "etcdstart", "--cluster3": "cluster3", "--k8s": "kubernetes", "--k8s-etcd3": "k8s", "--cacher": "cacher", "--k8setcd3": "k8s_etcd3", "--apply": "apply", "--v3rpc": "v3rpc", "--read": "read",
               "--workqueue": "workqueue", "--consistency": "consistency", "--k8scache": "k8scache", "--k8sinformers": "k8sinformers",
@@ -847,6 +856,8 @@ EXTRA_IMPORTS["--etcdapi"] = EXTRA_IMPORTS.get("--etcdapi", []) + ["Net.Proof.ne
 EXTS["--etcdapi"] = "[HasExt Net.netExt]"
 PKG_ASMS["--etcdapi"] = "[π : Net.NetProtoGS] [package_sem_net : net.Assumptions] [eg : EtcdGrove.bbolt_etcdapi.EtcdapiGS] [σ : Net.NetSlotGS]"
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
+# (#102 item 7, 2026-12-22) the encoding/json model's `Marshal`/`Unmarshal` (`=` callees)
+EXTRA_IMPORTS["--naming"] = ["Proof.encoding.json.Results"]
 # (m1-adv, 2026-12-11) `netutil.stringsToURLs`' `url.Parse` (`=_root_.Perennial.net.url.Parse.wp`)
 EXTRA_IMPORTS["--server"] += ["Proof.net.url.Results"]
 # The lessor reads time through the linked clock primitives.

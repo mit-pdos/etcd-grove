@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (122)
+## Not reported (124)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -92,6 +92,8 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [mvcc: when every key has been deleted, a follower that has not yet applied a compaction reports a different hash than the leader's compaction hash](etcd-mvcc-compact-hash-empty-keyspace.md) | no | etcd-io/etcd#22517 issue open; etcd-io/etcd#22515 pr open |
 | [mvcc: HashKV of a compacted revision during a snapshot restore reports current revision 1](etcd-mvcc-hashbyrev-restore-rev1.md) | no | etcd-io/etcd#22608 issue closed; etcd-io/etcd#22609 pr merged |
 | [watch: after a follower restores a snapshot, a watch told by a progress notification that it is current at revision P is cancelled as compacted at P](etcd-mvcc-watch-compacted-after-progress-restore.md) | no | etcd-io/etcd#20262 issue closed |
+| [client/v3/naming: the gRPC resolver silently stops updating after its revision is compacted](etcd-naming-resolver-stops-after-compaction.md) | no |  |
+| [client/v3/naming: canceling an endpoints watch channel can leak its goroutine](etcd-naming-watch-channel-leak.md) | no |  |
 | [rafthttp: closing a snapshot that is still being sent races with the HTTP transport reading it](etcd-rafthttp-snapshot-close-races-body-read.md) | no |  |
 | [etcdserver: a streamed range keeps sending keys after the user's read permission is revoked, then fails](etcd-rangestream-auth-revoked-midstream.md) | no |  |
 | [etcdserver: a new single-member cluster that crashes before its first WAL save never becomes ready again](etcd-restart-before-first-save-no-voters.md) | no |  |

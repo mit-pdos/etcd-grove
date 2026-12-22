@@ -169,6 +169,10 @@ ROOTS.append('github_com.mit_pdos.etcd_grove.examples.mvccfull')
 # (#101 item 8, 2026-12-21) the ordering KV (`client/v3/ordering`), until a root's program imports it
 # (etcd_safe's kv workload, examples/etcd/dist/kvremote's `Ordered`)
 ROOTS.append('go_etcd_io.etcd.client.v3.ordering')
+# (#102 item 7, 2026-12-22) the naming packages (`client/v3/naming/endpoints`, `.../resolver`), until a
+# root's program imports them: no package variables, their facts `True` (`Base.lean`)
+ROOTS.append('go_etcd_io.etcd.client.v3.naming.endpoints')
+ROOTS.append('go_etcd_io.etcd.client.v3.naming.resolver')
 # (2026-11-19) Kubernetes' conditional authorization's driver (examples/k8s/authz), for its closed
 # theorem: it brings in `authorization/{authorizer,union}` (`SPECIAL` below), `authentication/user`
 # and `util/validation` (names only, facts `True`, `authorizer/Base.lean`)
