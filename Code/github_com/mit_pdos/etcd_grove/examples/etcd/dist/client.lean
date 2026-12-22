@@ -96,6 +96,37 @@ attribute [instance] hashAnswer.TypeAssumptions.type_repr
   hashAnswer.TypeAssumptions.method_set
   hashAnswer.TypeAssumptions.ptr_method_set
 
+class mirrorKV.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying mirrorKV.underlying mirrorKV
+  underlying : go.UnderlyingDirectedEq mirrorKV.ty mirrorKV.underlying
+  get_val : ∀ (x : mirrorKV), go.IsGoStepPureDetTagged under (StructFieldGet mirrorKV.underlying go!"val") #x (Val #(x.val'))
+  set_val : ∀ (x : mirrorKV) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet mirrorKV.underlying go!"val") (PairV #x #y) (Val #(({ x with val' := y } : mirrorKV)))
+  get_create : ∀ (x : mirrorKV), go.IsGoStepPureDetTagged under (StructFieldGet mirrorKV.underlying go!"create") #x (Val #(x.create'))
+  set_create : ∀ (x : mirrorKV) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet mirrorKV.underlying go!"create") (PairV #x #y) (Val #(({ x with create' := y } : mirrorKV)))
+  get_mod : ∀ (x : mirrorKV), go.IsGoStepPureDetTagged under (StructFieldGet mirrorKV.underlying go!"mod") #x (Val #(x.mod'))
+  set_mod : ∀ (x : mirrorKV) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet mirrorKV.underlying go!"mod") (PairV #x #y) (Val #(({ x with mod' := y } : mirrorKV)))
+  get_ver : ∀ (x : mirrorKV), go.IsGoStepPureDetTagged under (StructFieldGet mirrorKV.underlying go!"ver") #x (Val #(x.ver'))
+  set_ver : ∀ (x : mirrorKV) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet mirrorKV.underlying go!"ver") (PairV #x #y) (Val #(({ x with ver' := y } : mirrorKV)))
+  get_lease : ∀ (x : mirrorKV), go.IsGoStepPureDetTagged under (StructFieldGet mirrorKV.underlying go!"lease") #x (Val #(x.lease'))
+  set_lease : ∀ (x : mirrorKV) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet mirrorKV.underlying go!"lease") (PairV #x #y) (Val #(({ x with lease' := y } : mirrorKV)))
+  method_set : go.MethodSetIs mirrorKV.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType mirrorKV.ty) []
+
+attribute [instance] mirrorKV.TypeAssumptions.type_repr
+  mirrorKV.TypeAssumptions.underlying
+  mirrorKV.TypeAssumptions.get_val
+  mirrorKV.TypeAssumptions.set_val
+  mirrorKV.TypeAssumptions.get_create
+  mirrorKV.TypeAssumptions.set_create
+  mirrorKV.TypeAssumptions.get_mod
+  mirrorKV.TypeAssumptions.set_mod
+  mirrorKV.TypeAssumptions.get_ver
+  mirrorKV.TypeAssumptions.set_ver
+  mirrorKV.TypeAssumptions.get_lease
+  mirrorKV.TypeAssumptions.set_lease
+  mirrorKV.TypeAssumptions.method_set
+  mirrorKV.TypeAssumptions.ptr_method_set
+
 class moveCount.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying moveCount.underlying moveCount
   underlying : go.UnderlyingDirectedEq moveCount.ty moveCount.underlying
@@ -150,6 +181,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Result_instance : Result.TypeAssumptions
   maintCount_instance : maintCount.TypeAssumptions
   hashAnswer_instance : hashAnswer.TypeAssumptions
+  mirrorKV_instance : mirrorKV.TypeAssumptions
   moveCount_instance : moveCount.TypeAssumptions
   statusAnswer_instance : statusAnswer.TypeAssumptions
   newUserClient_unfold : FuncUnfold newUserClient [] newUserClient.impl
@@ -214,6 +246,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   defragOne_unfold : FuncUnfold defragOne [] defragOne.impl
   hashCheck_unfold : FuncUnfold hashCheck [] hashCheck.impl
   alarmCheck_unfold : FuncUnfold alarmCheck [] alarmCheck.impl
+  mirrorOf_unfold : FuncUnfold mirrorOf [] mirrorOf.impl
+  RunMirror_unfold : FuncUnfold RunMirror [] RunMirror.impl
+  mirrorWrite_unfold : FuncUnfold mirrorWrite [] mirrorWrite.impl
+  mirrorRound_unfold : FuncUnfold mirrorRound [] mirrorRound.impl
+  mirrorUpdates_unfold : FuncUnfold mirrorUpdates [] mirrorUpdates.impl
+  mirrorCheck_unfold : FuncUnfold mirrorCheck [] mirrorCheck.impl
   RunMoveLeader_unfold : FuncUnfold RunMoveLeader [] RunMoveLeader.impl
   moveRound_unfold : FuncUnfold moveRound [] moveRound.impl
   writerAttempt_unfold : FuncUnfold writerAttempt [] writerAttempt.impl
@@ -262,10 +300,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_kvremote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions
   import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
   import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
+  import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
+  import_mirror_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.mirror.Assumptions
   import_enc_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Assumptions
   import_remote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
-  import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
   import_cache_Assumption : _root_.Perennial.go_etcd_io.etcd.cache.v3.Assumptions
   import_lintest_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions
   import_perclient_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Assumptions
@@ -274,6 +313,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
 attribute [instance] Assumptions.Result_instance
   Assumptions.maintCount_instance
   Assumptions.hashAnswer_instance
+  Assumptions.mirrorKV_instance
   Assumptions.moveCount_instance
   Assumptions.statusAnswer_instance
   Assumptions.newUserClient_unfold
@@ -338,6 +378,12 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.defragOne_unfold
   Assumptions.hashCheck_unfold
   Assumptions.alarmCheck_unfold
+  Assumptions.mirrorOf_unfold
+  Assumptions.RunMirror_unfold
+  Assumptions.mirrorWrite_unfold
+  Assumptions.mirrorRound_unfold
+  Assumptions.mirrorUpdates_unfold
+  Assumptions.mirrorCheck_unfold
   Assumptions.RunMoveLeader_unfold
   Assumptions.moveRound_unfold
   Assumptions.writerAttempt_unfold
@@ -386,10 +432,11 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.import_kvremote_Assumption
   Assumptions.import_primitive_Assumption
   Assumptions.import_etcdserverpb_Assumption
+  Assumptions.import_mvccpb_Assumption
+  Assumptions.import_mirror_Assumption
   Assumptions.import_enc_Assumption
   Assumptions.import_remote_Assumption
   Assumptions.import_fmt_Assumption
-  Assumptions.import_mvccpb_Assumption
   Assumptions.import_cache_Assumption
   Assumptions.import_lintest_Assumption
   Assumptions.import_perclient_Assumption
