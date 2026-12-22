@@ -151,7 +151,9 @@ private theorem storage.OpenSnapshotBackend.wp_proofAt
   wp_auto
   wp_apply wp_GetIndex $$ [$Hraftpb $Hsm] as Hsm
   rw [hmo]
-  wp_apply (wp_DBFilePath _ _ _ c1 js bn hn iN) $$ [$Hss $Hnm] as %p %err ⟨Hnm, Hp⟩
+  ihave #Hsnpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap $$ []
+  · iPkgInit
+  wp_apply (wp_DBFilePath _ _ _ c1 js bn hn iN) $$ [$Hsnpkg $Hss $Hnm] as %p %err ⟨Hnm, Hp⟩
   ihave Hf := Hback $$ Hnm
   icases Hp with (%Hp | ⟨%Herr, Hok⟩)
   · obtain ⟨rfl, rfl⟩ := Hp

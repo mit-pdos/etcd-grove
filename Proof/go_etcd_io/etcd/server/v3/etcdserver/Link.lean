@@ -859,6 +859,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.New
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__DBFilePath
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__SaveDBFrom
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__dbFilePath
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.fsyncSnapDir
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.MustParseMemberID
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.ReadMembers
 public import Proof.sort.Sort
@@ -1651,9 +1653,13 @@ theorem raftpb.SnapshotMetadata.wp_GetIndexCC :
     raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG) :=
   raftpb.SnapshotMetadata.GetIndex.wp_proofCC
 
-theorem snap.Snapshotter.wp_DBFilePath :
+theorem snap.Snapshotter.wp_dbFilePath [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    snap.Snapshotter.dbFilePath.spec (GF := GF) (hG := hG) :=
+  snap.Snapshotter.dbFilePath.wp_proof _root_.Perennial.EtcdGrove.walfs.filepath.wp_Join
+
+theorem snap.Snapshotter.wp_DBFilePath [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG) :=
-  snap.Snapshotter.DBFilePath.wp_proof
+  snap.Snapshotter.DBFilePath.wp_proof snap.Snapshotter.wp_dbFilePath _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDir _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
 
 theorem os.wp_Rename :
     os.Rename.spec (GF := GF) (hG := hG) :=
@@ -2734,6 +2740,10 @@ theorem schema.authReadTx.wp_UnsafeReadAuthEnabled :
 theorem schema.authReadTx.wp_UnsafeReadAuthRevision :
     schema.authReadTx.UnsafeReadAuthRevision.spec (GF := GF) (hG := hG) :=
   schema.authReadTx.UnsafeReadAuthRevision.wp_proof schema.wp_unsafeReadAuthRevision
+
+theorem snap.wp_fsyncSnapDir :
+    snap.fsyncSnapDir.spec (GF := GF) (hG := hG) :=
+  snap.fsyncSnapDir.wp_proof go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE (go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS os.File.Sync.wp_proofDirS)
 
 theorem storage.wp_NewBackendHooksG :
     storage.NewBackendHooks.specG (GF := GF) (hG := hG) :=

@@ -8,6 +8,15 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: `snap.Snapshotter.DBFilePath` needs its package initialized (#102 item 12; zeldovich-proving-2, branch `p2-as-snap/2026-12-22`)
+
+- **Spec.** `snap.Snapshotter.DBFilePath.spec`.
+- **Defect.** Too weak a premise for the body: it calls `fmt.Sprintf` and `fileutil.ReadDir`, whose specs take their packages'
+  `isPkgInit`; as a trust-boundary axiom it did not ask for it.
+- **Change.** The precondition takes `isPkgInit` of `api/snap`. The post is unchanged. Discharged by its only caller,
+  `OpenSnapshotBackend`, from `isPkgInit` of `storage`. New specs: `Snapshotter.dbFilePath.spec`, `fsyncSnapDir.spec`.
+- **Decision.** The proof's; the axiom `snap.Snapshotter.DBFilePath.implOk` is gone.
+
 ## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)
 
 - **Spec.** New: `New_user_dist.specF`, `newUserClient.specF`, `aaPwRefused.spec`. Changed: the workload's own session

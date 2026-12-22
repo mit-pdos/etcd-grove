@@ -35,3 +35,31 @@ binder only), which pins it.
 the post is what the precondition lent back, plus a pure fact or an error the post allows unconditionally.
 `NewMessage`'s witness produces the post's every resource (`msgIs`, the `TotalSize` cell, `msgCloseC`, the
 channel's bag) from the model's own allocations.
+
+## 2026-12-22 (#102 item 12): `DBFilePath`, `dbFilePath` and `fsyncSnapDir` proved; why the other three are not
+
+`Snapshotter.DBFilePath`, `Snapshotter.dbFilePath` and `fsyncSnapDir` are translated with their bodies and proved over
+`fileutil`'s, `os`'s, `filepath`'s and `fmt`'s specs: the axiom `snap.Snapshotter.DBFilePath.implOk` and the opaque bodies
+`Snapshotter.DBFilePath.impl` and `fsyncSnapDir.impl` are gone. `DBFilePath.spec` takes `isPkgInit` of the package (ledger).
+The remaining three, each with what stops its proof:
+
+1. **`ReleaseSnapDBs`: the directory's invariant drops the claim of a saved and gone name.** `snapDirBody`
+   (`rafthttp/Net.lean`) has the name's claim for an index with a file (`M`) or never saved (`F`); for an index saved and then
+   taken by `OpenSnapshotBackend` or released (`E` less `M`) it keeps only the persistent `Rm i`. Go lists the directory and
+   then unlinks each name it parsed below the index: at the unlink the name may be such an index, and nothing in the
+   invariant lets the proof step `os.Remove` of it. **Proposal:** both `Release`s run on the apply loop,
+   the thread that opens a snapshot (`server.go:1150`, `:2188` of the fork; `applySnapshot`), so an exclusive token
+   `snapTaker γd` of that loop separates them: for `i` in `E` less `M` the invariant has either the whole claim of the name, or
+   the token. A take puts the token in and `OpenSnapshotBackend`, its rename done, swaps it for the claim, the name absent;
+   `ReleaseSnapDBs` takes the token and gives it back, which excludes the second arm while it lists and unlinks. It changes `snapDir_take*`,
+   `snapHeld*`, `OpenSnapshotBackend` and their crash and restart users (`SnapDir*`, `InvRestart`, `crash/m1/Data*`).
+2. **`SaveDBFrom`: `os.Link`.** The file extension has no `link(2)` (its environment text says no file is a hard link of
+   another), and `os.Link` is not translated. It then also needs point 1 (a link onto the name of a saved and gone index).
+3. **`NewMessage`: `backend.readerStreams` is opaque**, so that the exact-size reader streams what the reader it wraps does
+   cannot be proved from its body. **Its axiom claims too much as well**: `TotalSize` not negative for every message the
+   caller may read (`msgOwn`), where `proto.Size` can wrap for a message with a large entry repeated
+   (`proto-size-wrap.md`). The caller, `createMergedSnapshotMessage`, holds the bound (`msgSzC`): the axiom should take it.
+
+`dirReadOk` is an opaque proposition, a conjunct of the premise `storage.diskOk`, that nothing relates to the file system.
+`DBFilePath`'s proof never uses its negation: at `backend.theFs` the calls do not fail. Once `ReleaseSnapDBs` is proved it can be
+defined as `True`, as `storage.renameOk` was; before that, defining it would change what the axiom says.
