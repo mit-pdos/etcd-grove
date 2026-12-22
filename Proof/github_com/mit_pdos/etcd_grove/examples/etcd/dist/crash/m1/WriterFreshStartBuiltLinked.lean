@@ -163,7 +163,7 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
     (crRestartMSt gBoot ρ.rd ρ.lw γil ρ.rd.raft.raft.boot.length (freshBootSeed gBoot ρ.lw)
       ρ.rd.raft.raft.cl γA γrn)
     crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be
-    (crFreshTMht ρ.lw IrB QB ρ.rd.raft.raft.cl none) $$ Hsb with ⟨Hsb, -, -, -, -, #Hkv, #Hcvo⟩
+    (crFreshTMht ρ.lw IrB QB ρ.rd.raft.raft.cl none) $$ Hsb with ⟨Hsb, -, -, -, -, #Hkv, #Hcvo, -⟩
   have h' := wp_StartFreshPinnedLive L cn dep bl i π a γw0 γd γf p γil gBoot γA srv γrn.commit0
     key slot ρ none true (some high) true (fun _ => hCHC)
     (applyAll_snapFreshPinnedLive L cn dep bl i π a γw0 γd γf p γil gBoot γA srv γrn.commit0 key

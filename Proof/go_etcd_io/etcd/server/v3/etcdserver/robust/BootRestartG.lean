@@ -1000,7 +1000,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     · iPkgInit
     ihave Hsi : (srvInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hpkg
-    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩⟩
+    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩, -⟩
     wp_apply hC.hUint as %f0 -
     wp_apply hC.hBytes as %hs -
     wp_apply hC.hStr as %f1 -
@@ -1648,7 +1648,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     · iPkgInit
     ihave Hsi : (srvInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hpkg
-    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩⟩
+    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩, -⟩
     wp_apply hC.hUint as %f0 -
     wp_apply hC.hBytes as %hs -
     wp_apply hC.hStr as %f1 -

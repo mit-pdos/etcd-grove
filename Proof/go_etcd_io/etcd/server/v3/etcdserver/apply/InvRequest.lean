@@ -81,10 +81,9 @@ member's, the local member being in `c.members`), which bounds the proposal by t
 major.minor. The applying member's bound is the proposer's because every member runs this binary
 (the model's deployment: one program, the verified one); a member restarted on an older binary
 between the proposal and its apply panics, by design (`MustDetectDowngrade`). The monitor's
-downgrade branch (`monitor.go:80-99`, which could propose above the bound: `allowedDowngradeVersion`
-wraps `Minor()-1` at minor `0`) is not reached: no `DowngradeInfoSet` is admitted (`rqOk`), and the
-boot and snapshot images carry no enabled downgrade record. Its axiom is
-`EtcdServer.monitorClusterVersions`'s, through `monitorReq`. (B7, 2026-12-04: until then an opaque,
+downgrade branch proposes an enabled downgrade's target, which is within the bound (`version.targetOk`, a fact of every
+enabled downgrade record). Proved of `EtcdServer.monitorClusterVersions`'s body, through `monitorReq` (#102 item 11,
+2026-12-22; until then its axiom's). (B7, 2026-12-04: until then an opaque,
 without the length bound, `notes/axiom-review/semver-parse.md`.) -/
 def semverAtMostServer [GooseExts] (s : GoString) : Prop :=
   ∃ x xs, semver.parse s = some x ∧ semver.parse serverVersionStr = some xs ∧

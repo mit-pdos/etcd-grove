@@ -141,7 +141,7 @@ theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2
     · iPkgInit
     ihave Hsi : (srvInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hpkg
-    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩⟩
+    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩, -⟩
     wp_apply hC.hUint as %f0 -
     wp_apply hC.hBytes as %hs -
     wp_apply hC.hStr as %f1 -

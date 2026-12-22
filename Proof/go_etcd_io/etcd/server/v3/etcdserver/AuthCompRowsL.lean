@@ -516,6 +516,28 @@ theorem isServerBuiltCL_lead (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) 
   iunfold srvBuiltRCL
   iframe % # ∗
 
+/-- What `NewServer` builds for the goroutines' reader slots (`srvRevokeBuilt`), at the mode (#102 item 11, 2026-12-22:
+`monitorClusterVersions`'s goroutines borrow from it). -/
+theorem isServerBuiltCL_revoke (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) {k0 : Nat} (Er : RNEnv GF)
+    (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s))
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (qo : Option Qp := none) :
+    isServerBuiltCL (GF := GF) lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo ⊢
+      isServerBuiltCL lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo ∗ srvRevokeBuilt s E := by
+  iintro H
+  iunfold isServerBuiltCL at H
+  icases H with ⟨H, Hskeep⟩
+  iunfold srvBuiltRCL at H
+  iNamed H
+  iframe Hrvkb
+  iunfold isServerBuiltCL
+  iframe Hskeep
+  iunfold srvBuiltRCL
+  iframe % # ∗
+
 /-- `srvBuiltRestartR_verApp` at the mode. -/
 theorem srvBuiltRestartRL_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
     (hE : srvEnvOk s γk γ ci E cl γr0 lw) (lent : Option (SrvLent GF)) (C : AuthC) (b : GoInterface)

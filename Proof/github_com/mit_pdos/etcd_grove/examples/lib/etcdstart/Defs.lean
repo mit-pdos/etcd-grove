@@ -543,7 +543,7 @@ raw share (`srvRunReadStock`) and the wait group's slots. -/
 theorem srvStartReaders_offM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvStartReaders (GF := GF) s E γr false ⊢
       srvReadSlots s γr memberReadN ∗ srvRunReadStock s γr ∗
-      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) := by
+      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 3 - srvRevokePoolN) := by
   unfold srvStartReaders memberReadN
   simp only [Bool.false_eq_true, ↓reduceIte]
   iintro H
@@ -556,7 +556,7 @@ theorem srvStartReaders_onM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvStartReaders (GF := GF) s E γr true ⊢
       srvReadSlots s γr memberReadN ∗
       (srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E) ∗
-      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) := by
+      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 3 - srvRevokePoolN) := by
   unfold srvStartReaders memberReadN
   simp only [↓reduceIte]
   iintro H

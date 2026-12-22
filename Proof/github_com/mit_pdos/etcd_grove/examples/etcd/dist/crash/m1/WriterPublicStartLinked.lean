@@ -120,7 +120,8 @@ theorem isServerBuiltCL_startFactsF (lent : Option (SrvLent GF)) (C : AuthC) (s 
     isServerBuiltCL lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo TMs HkS CIP MS Chan be TMh ⊢
       isServerBuiltCL lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo TMs HkS CIP MS Chan be TMh ∗
       srvMemberIDAddr s ↦□ γn.id ∗ ⌜γn.id ∈ ρ.raft.raft.cfg⌝ ∗ isRaftNode Er γn (srvRAddr s) ∗
-      leadCell (srvLeadAddr s) ρ.raft.raft.cl γn.id ∗ kvInv γr.raft γr.kv ∗ clusterVersionOk s := by
+      leadCell (srvLeadAddr s) ρ.raft.raft.cl γn.id ∗ kvInv γr.raft γr.kv ∗ clusterVersionOk s ∗
+      srvRevokeBuilt s E := by
   iintro H
   iunfold isServerBuiltCL at H
   icases H with ⟨H, Hskeep⟩
@@ -141,7 +142,7 @@ theorem isServerBuiltCL_startFactsF (lent : Option (SrvLent GF)) (C : AuthC) (s 
   icombine Hmid HmidF gives %HmidEq
   ihave #Hli : leadCell (srvLeadAddr s) ρ.raft.raft.cl γn.id $$ []
   · rw [ReqNames.raft, Hρrd, HmidEq]; iexact Hli
-  iframe Hmid Hrn Hli Hcv Hkv
+  iframe Hmid Hrn Hli Hcv Hkv Hrvkb
   ipureintro; exact hm
 
 set_option maxHeartbeats 0 in
@@ -183,12 +184,12 @@ theorem EtcdServer.Start.wp_proofLinkF {pool : Bool} {lent : Option (SrvLent GF)
   wp_start as ⟨%hC, #HexReady, Hb, Htok, Hlg, Hlgm, Hsv, Hoff, Hlgd, Hrc⟩
   -- (rdslot) `monitorDowngrade`'s `lgMu` slot; `adjustTicks`'s transport slot and switch
   iunfold srvMonitorRes at Hlgd
-  icases Hlgd with ⟨Hlgd, HtrA, #Hie⟩
+  icases Hlgd with ⟨Hlgd, HtrA, #Hie, HvmR⟩
   obtain ⟨hm, hRB, Hrb, Hai0⟩ := hC
   icases isServerBuiltCL_startFactsF lent (.on γa) s γ ci TM E ρ γr (k0 := k0) Er γn b ai₀ at₀ c₀ x₀ N
     (rnWalTokLM K γn (srvRAddr s)) (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) qo
     (TMt γr.raft.raft.cl tag0) HkSp (CIPc γr.raft.raft.cl) (MSt γr.raft.raft.cl γ γn) Chan be
-    (TMht γr.raft.raft.cl tag0) $$ Hb with ⟨Hb, #HmidS, %HmidcS, #HrnS, #HleadI, -⟩
+    (TMht γr.raft.raft.cl tag0) $$ Hb with ⟨Hb, #HmidS, %HmidcS, #HrnS, #HleadI, -, -, #HrvkS⟩
   wp_auto
   wp_apply hStart K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb]
     as ⟨%γw, #Hreq, #Hrd, #Hlb, Hst, %γp, %γg, #Hwp, #Hreg, Hgo, Hright⟩
@@ -295,22 +296,28 @@ theorem EtcdServer.Start.wp_proofLinkF {pool : Bool} {lent : Option (SrvLent GF)
     · iframe #
     iapply HΦ'
     try itrivial
-  -- `s.monitorClusterVersions`, `s.monitorStorageVersion` (each with the `lgMu` pool and
-  -- the goroutine's level 1)
-  wp_apply wp_GoAttach_tokT hGA s γg _ iprop(True) $$ [Hgr] as Hgr
-  · iframe Hgr
-    isplitr
-    · itrivial
-    iintro !> %Φ' ⟨-, Hrun, Htf⟩ HΦ'
+  -- `s.monitorClusterVersions` (#102 item 11, 2026-12-22: over its body): with the pools of the goroutines' reader
+  -- slots and its level 1, the peers' round tripper and a slot of the first-commit notifier (`srvVersionMonitorRes`), and
+  -- one of `wgMu`'s, for the proposals it attaches
+  icases replicate_take1 _ _ (by
+    unfold srvRevokePoolN backend.rdPoolN; rw [sync.rwmutex.actualMaxReaders_unseal]; decide) $$ Hwgs with ⟨HwgM, Hwgs⟩
+  wp_apply wp_GoAttach_tokT hGA s γg _ iprop(srvVersionMonitorRes s ∗ srvWgReader s) $$ [Hgr HvmR HwgM] as Hgr
+  · iframe Hgr HvmR HwgM
+    iintro !> %Φ' ⟨⟨HvmR, HwgM⟩, Hrun, Htf⟩ HΦ'
     icases (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).1 $$ Htf with ⟨G1, Gt2⟩
     (try wp_auto)
-    ihave #Hurls := isServerReqM_plainPeerUrls γr.kv.au s E _ $$ Hreq
-    wp_apply hMCV γr.kv.au s E { wait := γw, rd := ρ.rd, lw := ρ.lw } $$ [G1] as G1
-    · iframe #; iframe G1; iapply srvMonitorPermitM_of γr.kv.au s E { wait := γw, rd := ρ.rd, lw := ρ.lw } γn.id HmidcS; iframe Hreq HlgOk HmidS
+    iunfold srvWgReader at HwgM
+    icases HwgM with ⟨%γgM, HwgM⟩
+    wp_apply hMCV γr.kv.au s E { wait := γw, rd := ρ.rd, lw := ρ.lw } γr γgM $$ [G1 HvmR HwgM] as G1
+    · iframe #; iframe G1 HvmR HwgM
+      isplitr
+      · ipureintro; exact hau
+      iapply srvMonitorPermitM_of γr.kv.au s E { wait := γw, rd := ρ.rd, lw := ρ.lw } γn.id HmidcS; iframe Hreq HlgOk HmidS
     iapply HΦ'
     iframe Hrun
     iapply (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).2
     iframe
+  -- `s.monitorStorageVersion` (with the `lgMu` pool and the goroutine's level 1)
   -- (H2, 2026-11-05) with its receipt at `γg`, the budget's registered name
   wp_apply wp_GoAttach_tokT hGA s γg _ (srvSVRes s E) $$ [Hgr Hsv] as Hgr
   · iframe Hgr Hsv
@@ -562,6 +569,8 @@ theorem EtcdServer.Start.wp_proofLinkF {pool : Bool} {lent : Option (SrvLent GF)
   iapply HΦ
   iexists γw
   iunfold srvStartReaders
+  rw [show Int.toNat sync.rwmutex.actualMaxReaders - 3 - srvRevokePoolN =
+    Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN - 1 by omega]
   iframe Hreq Hrd Hgr Hlg Hrds Hpo Hwgs Hlcs Hright
   cases ready
   · simp only [Bool.cond_false]; iexact Hlb

@@ -238,7 +238,8 @@ abbrev srvWgSlots (s : Loc) (n : Nat) : IProp GF :=
 
 /-- **`Start`'s reader slots** (its post's; the auth component's stage 2, 2026-11-04, named once so
 that `Start`'s merged spec and its corollaries share one count of the stocks): the read loop's
-lock's `actualMaxReaders` slots and the wait group's lock's but two, less (revoke-open, 2026-11-06)
+lock's `actualMaxReaders` slots and the wait group's lock's but three (`start`'s two; #102 item 11, 2026-12-22:
+`monitorClusterVersions`'s, whose adapter's `s.GoAttach` read-locks it), less (revoke-open, 2026-11-06)
 the revocation's outer pool's `srvRevokePoolN` of each (`start` carves it; the read loop's count
 `srvStartReadN`, review round 1). (#99 boot4, 2026-12-19, lead-approved; until then in `InvStart.lean`,
 all `srvStartReadN` read-loop slots) The read loop's `srvRevokePoolN` slots of the gRPC run pool apart:
@@ -249,7 +250,7 @@ def srvStartReaders (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (pool : Bool
   iprop(srvReadSlots s γr (srvStartReadN - srvRevokePoolN) ∗
     (if pool then iprop(srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E)
      else srvRunReadStock s γr) ∗
-    srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN))
+    srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 3 - srvRevokePoolN))
 
 end defs
 

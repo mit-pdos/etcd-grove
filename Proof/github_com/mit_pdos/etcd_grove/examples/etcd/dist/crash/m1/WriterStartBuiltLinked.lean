@@ -166,7 +166,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     (crRestartMSt gBoot ρ.rd ρ.lw γil ρ.rd.raft.raft.boot.length (restartBootSeed gBoot)
       ρ.rd.raft.raft.cl γA γrn)
     crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be
-    (crRestartTMht ρ.lw IrB QB ρ.rd.raft.raft.cl tag) $$ Hsb with ⟨Hsb, -, -, -, -, #Hkv, #Hcvo⟩
+    (crRestartTMht ρ.lw IrB QB ρ.rd.raft.raft.cl tag) $$ Hsb with ⟨Hsb, -, -, -, -, #Hkv, #Hcvo, -⟩
   -- (#99 walx) `Start` with the pool (`srvMonitorsRun srv E ρ.rd true`, the row's): no `srvRunPool_init` after
   have h' := wp_StartRestartPinnedLive L cn dep bl i π a γw0 γd γf p γil gBoot ρw γA srv γrn.commit0
     key slot ρ tag true (some high) true (fun _ => hCHC)

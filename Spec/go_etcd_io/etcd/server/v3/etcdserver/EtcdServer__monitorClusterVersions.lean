@@ -26,11 +26,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **What the cluster version's monitor takes besides its permission** (`NewServer`'s, `srvMonitorRes`): the server's peer
-round tripper, with which it asks the members for their versions, and a reader slot of the first-commit-in-term notifier. -/
-def srvVersionMonitorRes (s : Loc) : IProp GF :=
-  iprop(srvPeerRt s ∗ ∃ n : Loc, srvFirstCommitAddr s ↦□ n ∗ notifyReader n)
-
 /-- `s.monitorClusterVersions()` returns once `stopping` is closed: the leader's cluster version monitor. Each round it asks
 the members for their versions over the raft network, whose `/version` answers are a member's (`raftProto_resp_version`),
 decides the cluster's version (`Major.Minor.0` of the members' minimum with the local member's among them, or `3.0.0`; or an

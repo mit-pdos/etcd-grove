@@ -2471,7 +2471,9 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   ihave #Hinfl : srvInflight s $$ []
   · iunfold srvInflight; iexact HinflI
   icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨Hlr5, Hlgrs⟩
-  icases replicate_take1 _ _ hM1 $$ Hfcnr with ⟨Hfcr, -⟩
+  icases replicate_take1 _ _ hM1 $$ Hfcnr with ⟨Hfcr, Hfcnr⟩
+  -- (#102 item 11) `monitorClusterVersions`'s slot of the notifier
+  icases replicate_take1 _ _ (by omega) $$ Hfcnr with ⟨HfcrM, -⟩
   -- (D19i part 2) the storage version monitor's `lgMu` reader slot
   icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgSV, Hlgrs⟩
   -- (audit B4a) `monitorDowngrade`'s `lgMu` reader slot, and the monitors' configuration fields
@@ -2492,7 +2494,13 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   ipersist DowngradeCheckTimeS
   ipersist MaxWALFilesS
   ipersist InitialElectionTickAdvanceS
-  ihave HMon : srvMonitorCfg s cfg $$ [HlgMon HtokA]
+  ipersist peerRt
+  ihave #HpeerRt : srvPeerRt s $$ []
+  · iunfold srvPeerRt
+    iexists _
+    iframe peerRt
+    iexact Hprt
+  ihave HMon : srvMonitorCfg s cfg $$ [HlgMon HtokA HfcrM]
   · iunfold srvMonitorCfg; rw [Hfgi]; iframe DowngradeCheckTimeS CorruptCheckTimeS ServerFeatureGateS MaxWALFilesS
     -- (rdslot) `monitorDowngrade`'s `lgMu` slot, `adjustTicks`'s transport slot and switch
     iunfold srvMonitorRes
@@ -2502,7 +2510,11 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
         (transportTok γn t c) $$ [HtokA]
       isplitr; · iExactEq Htrf; rfl
       iframe Htrr HtokA
-    iexists _; iexact InitialElectionTickAdvanceS
+    isplitr
+    · iexists _; iexact InitialElectionTickAdvanceS
+    iunfold srvVersionMonitorRes
+    iframe HpeerRt
+    iexists _; iframe firstCommitInTerm HfcrM
   ipersist LoggerS
   ipersist MaxTxnOpsS
   ipersist WarningUnaryRequestDurationS
@@ -2759,12 +2771,6 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     rw [← Hastl]
     iframe authStore Hc Hau
   -- (K7) the lease service's server facts: the peers' round tripper, the lessor's reader side
-  ipersist peerRt
-  ihave #HpeerRt : srvPeerRt s $$ []
-  · iunfold srvPeerRt
-    iexists _
-    iframe peerRt
-    iexact Hprt
   ihave #HlessRd : srvLessorRd s (mvcc.api.mvccLeases γm) $$ []
   · iunfold srvLessorRd
     iexists lp
