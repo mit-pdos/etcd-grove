@@ -13,6 +13,8 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
+-- `srvRevokeBuilt`'s body, sealed there (`srvRevokeBuilt_authStore`)
+import all Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadWhy
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthReqDerive
 
@@ -155,6 +157,15 @@ theorem readOff_txnWhy (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (n : Nat)
   · iapply readOff_reqSideWhy s E γr γa n tok err hγa $$ Hr Hq
   · iapply readOff_permWhy s E γr γa n tok err info _ _ _ hγa $$ Hr Hp
   · iapply readOff_oldRevWhy s E γr γa n tok err hγa $$ Hr Hc Ho
+
+/-- **A started member's auth store is the real one**: the `authStore` field `NewServer` wrote, which the
+revocation's built part records. -/
+theorem srvRevokeBuilt_authStore (s : Loc) (E : apply.AEnv GF) :
+    srvRevokeBuilt (GF := GF) s E ⊢ ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl := by
+  iintro #H
+  iunfold srvRevokeBuilt at H
+  icases H with ⟨-, -, #Ha, -⟩
+  iexact Ha
 
 /-- **`IsAuthEnabled` answers `false` at an auth-off member** (as `srvRevokeCtx_withRoot`, from the read view
 alone): the contract, at the reader resource `E.RD`, that `auth.authStore.WithRoot.spec` takes. -/

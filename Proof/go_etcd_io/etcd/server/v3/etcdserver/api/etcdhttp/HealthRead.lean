@@ -4,8 +4,10 @@
 `srv.Range(srv.AuthStore().WithRoot(ctx), &pb.RangeRequest{KeysOnly: true, Limit: 1, Serializable: serializable})`,
 in a deployment with auth off.
 
-* `healthReadSrv`: the server's facts, all persistent, so that a check runs any number of times.
-* `healthCtx`: the request's context.
+* `healthReadSrv`: the server's facts, all persistent, so that a check runs any number of times; what a started
+  member holds gives them (`healthReadSrv_of_member`).
+* `healthCtx`: the request's context; `r.Context()` of a request net/http's server handed the handler is one
+  (`healthCtx_of_srvReq`).
 * `healthReadOk`: what a successful check learned (persistent).
 * `healthReqIs_alloc`: the request, as `Range` reads it (`healthOp`); mvcc answers it from its index alone
   (`healthOp_fromIndex`), so a serializable one cannot fail (`healthRead_err`).
@@ -21,6 +23,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CompactEnv
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Proof.context.LibKeysChain
+public import Proof.net.http.ReqContextInterimCore
 
 @[expose] public section
 
@@ -134,6 +137,75 @@ theorem etcdhttp.healthCtx_from (parent child : GoInterfaceOk) (cd : context.Con
   iapply Hf
   · ipureintro; exact etcdhttp.traceKeyVal_notIntPtr
   iexact Ht
+
+/-- `healthReadSrv` from what a started member holds when it serves (`Serve_dist.servesOff.law`'s premises). -/
+theorem etcdhttp.healthReadSrv_of_member (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (hau : ρ.kv.au = false) :
+    isServerReqM (GF := GF) ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ srvRevokeBuilt s E ∗
+      srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ⊢ etcdhttp.healthReadSrv s E ρ γr := by
+  iintro ⟨#H1, #H2, #H3, #H4, #H5⟩
+  ihave #H6 := v3rpc.srvRevokeBuilt_authStore s E $$ H4
+  iunfold etcdhttp.healthReadSrv
+  iframe H1 H2 H3 H5 H6
+  ipureintro; exact hau
+
+/-- **`r.Context()` of a request the server handed a handler is a health check's context**: it answers `nil` at
+every key but net/http's own (`http.srvReqCtxVals`). -/
+theorem etcdhttp.healthCtx_of_srvReq (ctx : GoInterfaceOk) :
+    http.srvReqCtxOk (GF := GF) ctx ⊢ etcdhttp.healthCtx ctx := by
+  iintro #H
+  iunfold http.srvReqCtxOk at H
+  icases H with ⟨-, -, #Hc, #Hv⟩
+  iunfold http.srvReqCtxVals at Hv
+  iunfold etcdhttp.healthCtx
+  iframe Hc
+  isplitl []
+  · iunfold context.libCtxOkC
+    isplitl []
+    · unfold metadata.incomingCtxOk metadata.ctxInMD
+      iexists none, GoInterface.nil
+      isplitl []
+      · iapply Hv; ipureintro
+        refine ⟨context.libKeys_notIntPtr _ (by simp), by
+      intro ki h
+      simp only [GoInterface.ok.injEq] at h
+      subst h
+      unfold google_golang_org.grpc.metadata.mdIncomingKey.ty; simp⟩
+      iapply metadata.incomingHeld_nil
+    isplitl []
+    · unfold metadata.outgoingCtxOkC metadata.outMD
+      iexists none, GoInterface.nil
+      isplitl []
+      · iapply Hv; ipureintro
+        refine ⟨context.libKeys_notIntPtr _ (by simp), by
+      intro ki h
+      simp only [GoInterface.ok.injEq] at h
+      subst h
+      unfold google_golang_org.grpc.metadata.mdOutgoingKey.ty; simp⟩
+      iapply metadata.outgoingHeld_nil
+    isplitl []
+    · iexists GoInterface.nil
+      isplitl []
+      · iapply Hv; ipureintro
+        refine ⟨context.libKeys_notIntPtr _ (by simp), by
+      intro ki h
+      simp only [GoInterface.ok.injEq] at h
+      subst h
+      unfold google_golang_org.grpc.peer.peerKey.ty; simp⟩
+      iapply peer.peerHeld_nil
+    · iapply _root_.Perennial.context.ctxValue_mono _ _ (· = GoInterface.nil) trace.spanRes (fun v h => Or.inl h)
+      iapply Hv; ipureintro
+      refine ⟨context.libKeys_notIntPtr _ (by simp), by
+      intro ki h
+      simp only [GoInterface.ok.injEq] at h
+      subst h
+      unfold go_opentelemetry_io.otel.trace.traceContextKeyType.ty; simp⟩
+  · iapply Hv; ipureintro
+    refine ⟨etcdhttp.traceKeyVal_notIntPtr, by
+      intro ki h
+      simp only [GoInterface.ok.injEq] at h
+      subst h
+      unfold go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty; simp⟩
 
 /-- What `Range` takes of a health check's context. -/
 theorem etcdhttp.healthCtx_range (ctx : GoInterfaceOk) :
