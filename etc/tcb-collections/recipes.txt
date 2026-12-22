@@ -8,7 +8,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update (none yet: no Link.lean).
 roots ^Proof/go_etcd_io/etcd/client/v3/experimental/recipes/(Link|Results)\.lean$
 axiom fmt.Sscanf.implOk 11943292000790109661
-axiom grpc.ClientConn.Invoke.wp_proof 17786677294100146099
+axiom grpc.ClientConn.Invoke.wp_proof 2860736718521555440
 axiom pbDeleteRangeRequestT_reg 10836479560183946450
 axiom pbDeleteRangeResponseT_reg 8619083954558821747
 axiom pbPutRequestT_reg 3317330525982002370
