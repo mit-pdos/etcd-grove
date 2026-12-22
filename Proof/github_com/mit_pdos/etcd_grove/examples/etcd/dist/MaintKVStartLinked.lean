@@ -84,7 +84,7 @@ theorem maintKVStart (c : ClusterNames) (d : Deployment) (Hd : d.WellFormed)
   imodintro
   iexists ρ
   isplitl [Ho]
-  · rw [orchAt_eq hj hns, wlShare_kv hk]
+  · rw [orchAt_eq hj hns, wlShareH_ne (by rw [hk]; decide), wlShare_kv hk]
     iunfold kvOrchPreNs
     iexists c.view, γr
     isplitr

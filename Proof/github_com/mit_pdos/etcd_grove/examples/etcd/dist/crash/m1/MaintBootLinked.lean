@@ -3,6 +3,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DistCorruptLinksLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MaintClusterLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintCallerBridgeLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 
 @[expose] public section
 
@@ -35,17 +36,60 @@ theorem Deployment.authOff_of_maint {d : Deployment} (Hd : d.WellFormed)
     exfalso
     apply hm
     rintro ⟨w, hw, he⟩
-    rcases he with he | he
-    · have h : W64 11 ∈ d.workloads.map (·.kind) := List.mem_map.mpr ⟨w, hw, he⟩
-      rcases auth_class Hd ha with h5 | h6 | h12
-      · rw [h5] at h; exact absurd h (by decide)
-      · rw [h6] at h; exact absurd h (by decide)
-      · rw [h12] at h; exact absurd h (by decide)
-    · have h : W64 14 ∈ d.workloads.map (·.kind) := List.mem_map.mpr ⟨w, hw, he⟩
-      rcases auth_class Hd ha with h5 | h6 | h12
-      · rw [h5] at h; exact absurd h (by decide)
-      · rw [h6] at h; exact absurd h (by decide)
-      · rw [h12] at h; exact absurd h (by decide)
+    have h : w.kind ∈ d.workloads.map (·.kind) := List.mem_map.mpr ⟨w, hw, rfl⟩
+    rcases auth_class Hd ha with h5 | h6 | h12
+    · rw [h5] at h; rcases he with he | he | he <;> (rw [he] at h; exact absurd h (by decide))
+    · rw [h6] at h; rcases he with he | he | he <;> (rw [he] at h; exact absurd h (by decide))
+    · rw [h12] at h; rcases he with he | he | he <;> (rw [he] at h; exact absurd h (by decide))
+
+/-- **The start's address facts give the health workload its members** (`healthCalls`): with kind 17 every member
+serves its health endpoints (`health_served`), at the floor its `Range` is served at. -/
+theorem healthCalls_of_start [GoGlobalContext] [GoLocalContext] [go.Semantics]
+    [go_etcd_io.etcd.client.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] [go_etcd_io.raft.v3.Assumptions]
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (kf : w64 → Option GName)
+    (hkf : ∀ id ∈ d.ids, ∃ γ, kf id = some γ) (c : ClusterNames) :
+    ([∗list] n ∈ cmsD d, withHealth d kf (maintAddrAt (GF := etcdDistGF) kf) c n.client n.id) ⊢
+      healthCalls (Gg := G) d c.γk := by
+  rw [cmsD_eq, BigSepL.bigSepL_map]
+  iintro #H
+  iunfold healthCalls
+  iintro !> %hw
+  obtain ⟨w, hw, hk⟩ := hw
+  have hs := health_served Hd hw hk
+  iapply (bigSepL2_map_both (fun ep hep => healthPeer (Gg := G) c.γk ep hep) Member.client Member.health d.members)
+  iapply (BigSepL.bigSepL_impl (Ψ := fun (_ : Nat) (m : Member) => healthPeer (Gg := G) c.γk m.client m.health)) $$ H
+  imodintro
+  iintro %k %m %hk ⟨#Ha, #Hh⟩
+  have hm := List.mem_of_getElem? hk
+  obtain ⟨γ, hγ⟩ := hkf (memberId (go!"http://" ++ m.peer) d.token) (List.mem_map.2 ⟨m, hm, rfl⟩)
+  iunfold healthPeer
+  isplitr
+  · ipureintro
+    apply Hd.addrs.2
+    simp only [Deployment.addrs]
+    exact List.mem_append_left _ (List.mem_flatMap.2 ⟨m, hm, by simp⟩)
+  iexists some γ
+  isplitl []
+  · iunfold maintAddrAt at Ha
+    iunfold etcdAddrAtMaintW at Ha
+    icases Ha with ⟨%σ, #Ha⟩
+    iunfold healthRangeAt
+    iexists σ, _
+    isplitl []
+    · iexact Ha
+    ipureintro
+    rw [etcdSvcMaintW_range _ _ _ _ _ rfl, hγ]
+    rfl
+  · isimp only [healthOf_member d Hd.idsNodup.1 m hm, hγ, healthAddrAt, ha] at Hh
+    ihave ⟨%γt, #Ht, #Hp⟩ := Hh $$ %(hs m hm)
+    iunfold healthHttpAt
+    isplitl []
+    · ipureintro
+      exact addrOk_plainHostPort (health_addrOk Hd hm (hs m hm))
+    iexists γt
+    iframe Ht Hp
 
 theorem etcdBootC_maint :
     EtcdBootCAt (fun d => ¬ d.NoMaint) := by
@@ -58,18 +102,22 @@ theorem etcdBootC_maint :
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
-  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb noFloor (fun L => Skel.distCorruptLinks_law_holds L))
-    $$ Hreg [] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
-  · iapply kvFloorsFresh_none d.members (memberIdD d)
+  imod kvFloorsFresh_alloc (GF := etcdDistGF) d.ids Hd.idsNodup.1 with ⟨%kf, %hkf, Hkf⟩
+  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L))
+    $$ Hreg [Hkf] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
+  · iapply kvFloorsFresh_idx d.members d.ids (by simp [Deployment.ids]) kf
+    iexact Hkf
+  ihave #Hhc := healthCalls_of_start d Hd ha kf hkf c $$ Hcs
+  ihave #Hcs := withHealth_addrs d kf (maintAddrAt (GF := etcdDistGF) kf) c (cmsD d) $$ Hcs
   isimp only [ha] at Hcf
   isimp only [ha, Bool.false_eq_true, ↓reduceIte] at Hetcd
-  ihave #Hmem := maintClientsAt_callers noFloor c d $$ Hcs
+  ihave #Hmem := maintClientsAt_callers kf c d $$ Hcs
   ihave #Hmem : membersAt (Gg := G) (d.members.map Member.client) c.view $$ [Hmem]
   · iExactEq Hmem; rfl
-  ihave #Hlm := maintClientsAt_lease noFloor c d Hd $$ [$Hcs $Hsl]
-  ihave #Hma := maintClientsAt_calls noFloor c d Hd $$ Hcs
+  ihave #Hlm := maintClientsAt_lease kf c d Hd $$ [$Hcs $Hsl]
+  ihave #Hma := maintClientsAt_calls kf c d Hd $$ Hcs
   imod (etcd_start_stable (GF := etcdDistGF) d Hd ha boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget c Hc)
-    $$ Hreg Hcf Hetcd Hmem Hlm Hma Hn with ⟨%ρ, HO, HN⟩
+    $$ Hreg Hcf Hetcd Hmem Hlm Hma Hhc Hn with ⟨%ρ, HO, HN⟩
   ihave #Hcap : authExpiryCap d.cfg.auth c.γk $$ []
   · iunfold authExpiryCap
     iintro !> %hf
