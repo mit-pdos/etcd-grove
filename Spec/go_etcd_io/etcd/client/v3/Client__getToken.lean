@@ -46,7 +46,24 @@ abbrev Client.getToken.spec : Prop :=
       -- (item 5) with no user name (read-only), `nil`: a token is set without a call, and no
       -- token and no user name returns at once
       □ (structFieldRef go_etcd_io.etcd.client.v3.Client go!"Username" c ↦□ ([] : GoString) -∗
-        ⌜err = GoInterface.nil⌝)) }}
+        ⌜err = GoInterface.nil⌝) ∗
+      -- (#101 item 6, 2026-12-21) never `ErrAuthNotEnabled`, which it turns into `nil`
+      notAuthOffErr err) }}
+
+/-- `Client.getToken.spec`, for a caller that asks for the fact `Authenticate` gives (#101 item 6, 2026-12-21): on a client
+with a user name, a password and no token whose `Authenticate` gives `F` with a token and with `ErrAuthNotEnabled`
+(`tokFactPre`), `nil` comes with `F`. With `none` it asks nothing. -/
+abbrev Client.getToken.specF : Prop :=
+  ∀ (c conn : Loc) (eps : List GoString) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+    (P : GoString → IProp GF) (Fo : _root_.Option (IProp GF)),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryClientOk c ∗
+      clientReadyP c conn eps P ∗ ▷ isEtcdConn conn eps ∗ ctxOk ctx cd ∗ tokFactPre c eps P Fo) }}
+    (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!! go!"getToken"))
+      (Val #(GoInterface.ok ctx)))
+  {{ (err : GoInterface), RET #err; levelTok 0 ∗ (clientErrOk err ∗
+      □ (structFieldRef go_etcd_io.etcd.client.v3.Client go!"Username" c ↦□ ([] : GoString) -∗
+        ⌜err = GoInterface.nil⌝) ∗
+      notAuthOffErr err ∗ (⌜err = GoInterface.nil⌝ -∗ tokFact Fo)) }}
 
 end spec
 

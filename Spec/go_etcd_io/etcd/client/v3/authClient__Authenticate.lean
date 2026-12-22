@@ -24,22 +24,23 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `auth.Authenticate(ctx, name, password)` on the client's `*authClient` over a connection to
 `addr` (`authObjAt`): `auth.remote.Authenticate(ctx, &pb.AuthenticateRequest{Name: name, Password:
-password}, auth.callOpts...)`, the error through `ContextError`: the call's answer (`authnCallOut`:
-the reply's token `t` with `Q t`), for a spec `Spec` the server registered for the method and the
-caller's persistent `□ ▷ Spec (name, password) Q`. The strings it sends total at most `2 ^ 30`
+password}, auth.callOpts...)`, the error through `ContextError`: the call's answer (`authnApiOut`:
+the reply's token `t` with `Q t`, and since #101 item 6 the error's description, with `Ψe` at
+`ErrAuthNotEnabled`), for a spec `Spec` the server registered for the
+method and the caller's persistent `Spec md (name, password) Q Ψe` at every metadata. The strings it sends total at most `2 ^ 30`
 bytes (`strsSizeOk`; 2026-10-30: the request's encoding is below `grpcMsgMax`). -/
 abbrev authClient.Authenticate.spec : Prop :=
   ∀ (api : Loc) (addr : List GoString) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (name pw : GoString)
-    (Spec : GrpcSpec (GF := GF) pbAuthenticateRequest pbAuthenticateResponse)
-    (Q : GoString → IProp GF),
+    (Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse)
+    (Q Ψe : GoString → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (authObjAt api addr ∗
-      ctxOk ci cd ∗ ctxErrClient ci cd ∗ isGrpcRpcs addr authnMethod Spec ∗
-      □ ▷ Spec (name, pw) Q ∗
+      ctxOk ci cd ∗ ctxErrClient ci cd ∗ isGrpcRpcsMd addr authnMethod Spec ∗
+      □ ▷ (∀ md, Spec md (name, pw) Q Ψe) ∗
       ⌜strsSizeOk [name, pw]⌝) }}
     (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!!
       go!"Authenticate")) (Val #(GoInterface.ok ci))) (Val #name)) (Val #pw))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (authnCallOut Q resp err) }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (authnApiOut Q Ψe resp err) }}
 
 end spec
 

@@ -37,13 +37,15 @@ theorem Client.refreshToken.wp_proof
     wp_auto
     iapply HΦ
     iframe Hlt
-    iapply clientErrOk_nil
+    isplitl
+    · iapply clientErrOk_nil
+    · iapply notAuthOffErr_nil
   | ok a =>
     wp_auto
-    wp_apply wp_getToken c conn eps ctx cd $$ [$Hc $Hr $Hconn $Hctx $Hlt] as %err ⟨Hlt, #Herr, -⟩
+    wp_apply wp_getToken c conn eps ctx cd $$ [$Hc $Hr $Hconn $Hctx $Hlt] as %err ⟨Hlt, #Herr, -, #Hna⟩
     iapply HΦ
     iframe Hlt
-    iexact Herr
+    iframe Herr Hna
 
 end proof
 

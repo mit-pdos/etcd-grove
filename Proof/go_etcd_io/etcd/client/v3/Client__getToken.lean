@@ -30,27 +30,90 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem Client.getToken.wp_proof
+/-- `getToken`'s registration of `Authenticate`, whichever fact is asked for: the reply gives a token meeting `P`, and
+the fact, which `ErrAuthNotEnabled` gives too. -/
+theorem getToken_reg (c : Loc) (eps : List GoString) (P : GoString → IProp GF) (Fo : _root_.Option (IProp GF))
+    (u pw : GoString) :
+    authTokReg eps u pw P ∗ tokFactPre c eps P Fo ∗
+      structFieldRef go_etcd_io.etcd.client.v3.Client go!"Username" c ↦□ u ∗
+      structFieldRef go_etcd_io.etcd.client.v3.Client go!"Password" c ↦□ pw ⊢
+    ∃ (Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse) (Q Ψe : GoString → IProp GF),
+      isGrpcRpcsMd eps authnMethod Spec ∗ □ ▷ (∀ md, Spec md (u, pw) Q Ψe) ∗
+      □ (∀ t, Q t -∗ □ P t ∗ tokFact Fo) ∗
+      □ (Ψe go_etcd_io.etcd.cache.v3.authNotEnabledDesc -∗ tokFact Fo) := by
+  iintro ⟨#Hreg, #Hf, #Hu, #Hpw⟩
+  cases Fo with
+  | none =>
+    iunfold authTokReg at Hreg
+    icases Hreg with ⟨%Spec, #Hrpc, #Hspec⟩
+    iexists GrpcSpec.md Spec, (fun (t : (pbAuthenticateResponse (GF := GF)).M) => iprop(□ P t)), (fun _ => iprop(True))
+    unfold tokFact
+    isplitl []
+    · iapply (isGrpcRpcs_md eps authnMethod Spec).1 $$ Hrpc
+    isplitl []
+    · iintro !> !> %md
+      simp only [GrpcSpec.md]
+      isplitl []
+      · iapply Hspec
+      · iintro !> %_; itrivial
+    isplitl []
+    · iintro !> %t #H; iframe H
+    · iintro !> -; itrivial
+  | some F =>
+    iunfold tokFactPre at Hf
+    icases Hf with ⟨%u', %pw', #Hu', #Hpw', -, -, #Hreg'⟩
+    ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ Hu Hu'
+    ihave %h2 := typedPointsto_agree_wand _ _ _ _ _ $$ Hpw Hpw'
+    subst h1 h2
+    iunfold authTokRegF at Hreg'
+    icases Hreg' with ⟨%Spec, #Hrpc, #Hspec⟩
+    iexists Spec, (fun (t : (pbAuthenticateResponse (GF := GF)).M) => iprop(□ P t ∗ □ F)),
+      (fun d => iprop(⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ □ F))
+    unfold tokFact
+    iframe Hrpc Hspec
+    isplitl []
+    · iintro !> %t ⟨#H1, #H2⟩; iframe #
+    · iintro !> H; iapply H; ipureintro; rfl
+
+theorem Client.getToken.wp_proofF
     (wp_Authenticate : authClient.Authenticate.spec (GF := GF) (hG := hG))
     (wp_UpdateAuthToken : credentials.perRPCCredentialBundle.UpdateAuthToken.spec (GF := GF) (hG := hG))
     (wp_Is : errors.IsStatusErr.spec (GF := GF) (hG := hG)) :
-    Client.getToken.spec (GF := GF) (hG := hG) := by
-  intro c conn eps ctx cd
-  wp_start as ⟨Hlt, #Hrc, #Hready, Hconn, #Hctx⟩
+    Client.getToken.specF (GF := GF) (hG := hG) := by
+  intro c conn eps ctx cd P Fo
+  wp_start as ⟨Hlt, #Hrc, #Hready, Hconn, #Hctx, #Hfact⟩
   iunfold retryClientOk at Hrc
   icases Hrc with ⟨%Hcn, #Hlg, %tok, %atb, #Htok, #Hatb, %Htokatb, -⟩
-  iunfold clientReady at Hready
-  icases Hready with ⟨%api, %P, #Hauth, #HapiS, #Hca, -⟩
+  iunfold clientReadyP at Hready
+  icases Hready with ⟨%api, #Hauth, #HapiS, #Hca⟩
   iunfold clientAuthAt at Hca
   icases Hca with ⟨%u, %pw, %tok', %atb', #Hu, #Hpw, #Htok', #Hatb', #Hbun, #Htokp, #Hreg⟩
   ihave %Heq1 := typedPointsto_agree_wand _ _ _ _ _ $$ Htok Htok'
   ihave %Heq2 := typedPointsto_agree_wand _ _ _ _ _ $$ Hatb Hatb'
   subst Heq1 Heq2
+  -- the fact asked for: a client with a user name, a password and no token
+  ihave %Hcred : ⌜Fo.isSome = true → u ≠ [] ∧ pw ≠ [] ∧ tok = []⌝ $$ []
+  · cases Fo with
+    | none => ipureintro; intro h; simp at h
+    | some F =>
+      ihave #Hf' := Hfact
+      iunfold tokFactPre at Hf'
+      icases Hf' with ⟨%u', %pw', #Hu', #Hpw', #Ht', %hne, -⟩
+      ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ Hu Hu'
+      ihave %h2 := typedPointsto_agree_wand _ _ _ _ _ $$ Hpw Hpw'
+      ihave %h3 := typedPointsto_agree_wand _ _ _ _ _ $$ Htok Ht'
+      subst h1 h2 h3
+      ipureintro; intro _; exact ⟨hne.1, hne.2, rfl⟩
+  have Hnf : ∀ Q : Prop, (Fo.isSome = true → False) → (⊢ (⌜Q⌝ : IProp GF) -∗ tokFact Fo) := by
+    intro Q h
+    cases Fo with
+    | none => unfold tokFact; iintro -; itrivial
+    | some F => exact (h rfl).elim
   ihave #Hpe : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
   · iPkgInit
   ihave #Hpr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
   · iPkgInit
-  ihave ⟨%xan, #Han⟩ := errAuthNotEnabled_of_init $$ Hpr
+  ihave ⟨%xan, #Han, %hxan⟩ := errAuthNotEnabled_of_init $$ Hpr
   -- (#45) the target's description, which `errors.Is` takes
   ihave #Htdxan : (∃ m', go_etcd_io.etcd.cache.v3.descIs (GF := GF)
       (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #xan) m') $$ []
@@ -73,7 +136,11 @@ theorem Client.getToken.wp_proof
     iframe Hlt
     isplitl
     · iapply clientErrOk_nil
-    iintro !> -; ipureintro; rfl
+    isplitl
+    · iintro !> -; ipureintro; rfl
+    isplitl
+    · iapply notAuthOffErr_nil
+    iapply (Hnf _ (fun h => Hif (Hcred h).2.2))
   -- no token: a call with the user name and password, if there are both
   by_cases hu : u = []
   · rw [decide_eq_true hu]
@@ -82,7 +149,11 @@ theorem Client.getToken.wp_proof
     iframe Hlt
     isplitl
     · iapply clientErrOk_nil
-    iintro !> -; ipureintro; rfl
+    isplitl
+    · iintro !> -; ipureintro; rfl
+    isplitl
+    · iapply notAuthOffErr_nil
+    iapply (Hnf _ (fun h => (Hcred h).1 hu))
   rw [decide_eq_false hu]
   wp_auto
   by_cases hp : pw = []
@@ -92,7 +163,11 @@ theorem Client.getToken.wp_proof
     iframe Hlt
     isplitl
     · iapply clientErrOk_nil
-    iintro !> -; ipureintro; rfl
+    isplitl
+    · iintro !> -; ipureintro; rfl
+    isplitl
+    · iapply notAuthOffErr_nil
+    iapply (Hnf _ (fun h => (Hcred h).2.1 hp))
   rw [decide_eq_false hp]
   wp_auto
   icases Hreg with (%Hup | ⟨%Hatbn, #Hall, #Hreg, %Hsz⟩)
@@ -103,8 +178,8 @@ theorem Client.getToken.wp_proof
   · exact absurd Hn Hatbn
   ihave #Hapi := authObjAt_of api conn eps $$ [HapiS Hconn]
   · iframe #
-  iunfold authTokReg at Hreg
-  icases Hreg with ⟨%Spec, #Hrpc, #Hspec⟩
+  ihave ⟨%Spec, %Q, %Ψe, #Hrpc, #Hspec, #HQ, #HE⟩ := getToken_reg c eps P Fo u pw $$ []
+  · iframe #
   -- the context's `Err()` gives client errors (`Authenticate`'s `ContextError`): every context's
   -- does, and a quiet one's at a descriptor of its own
   ihave Hcd : iprop(|==> ∃ cd' : context.ContextDesc (IProp GF),
@@ -126,7 +201,7 @@ theorem Client.getToken.wp_proof
       rw [ctxErrClient_eq_errs]; iunfold ctxErrs at He; icases He with ⟨-, #He, -, -⟩; iexact He
   imod Hcd with ⟨%cd', #Hok', #Hce⟩
   wp_apply wp_Authenticate api eps ctx cd' u pw Spec
-      (fun (t : (pbAuthenticateResponse (GF := GF)).M) => iprop(□ P t)) $$ [Hlt]
+      Q Ψe $$ [Hlt]
     as %resp %err ⟨Hlt, Hres⟩
   · iframe #
     iframe Hlt
@@ -141,10 +216,11 @@ theorem Client.getToken.wp_proof
   · iintro !> Hu'
     ihave %Heq := typedPointsto_agree_wand _ _ _ _ _ $$ Hu Hu'
     exact absurd Heq hu
-  iunfold authnCallOut at Hres
-  icases Hres with (⟨%Herr, %t, Hrecv, #Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
+  iunfold authnApiOut at Hres
+  icases Hres with (⟨%Herr, %t, Hrecv, Hq⟩ | ⟨%Herr, #Hse, #Hcl, %d, #Hd, #Hlaw, Ho⟩)
   · -- a token: stored
     subst Herr
+    ihave ⟨#Hq, #Hft⟩ := HQ $$ %t Hq
     imod pbAuthenticateResponse_recv_view (GF := GF) resp t $$ Hrecv with ⟨%Hrn, Htk⟩
     ihave #Htk' : iprop(structFieldRef etcdserverpb.AuthenticateResponse go!"Token" resp ↦□
         (show GoString from t))
@@ -158,14 +234,20 @@ theorem Client.getToken.wp_proof
     iframe Hlt
     isplitl
     · iapply clientErrOk_nil
-    iintro !> -; ipureintro; rfl
+    isplitl
+    · iintro !> -; ipureintro; rfl
+    isplitl
+    · iapply notAuthOffErr_nil
+    iintro -; iexact Hft
   · obtain ⟨Hne, Hce', Hnull⟩ := Herr
     cases err with
     | nil => exact absurd rfl Hne
     | ok ei =>
       wp_auto
-      wp_apply (wp_Is (GoInterface.ok ei) _ none (Or.inl ⟨xan, rfl⟩)) $$ [$Hpe $Hse $Htdxan] as %bi %Hbi
-      · iapply go_etcd_io.etcd.cache.v3.isDescs_none
+      wp_apply (wp_Is (GoInterface.ok ei) _ (some (d, xan.desc')) (Or.inl ⟨xan, rfl⟩)) $$ [$Hpe $Hse $Htdxan]
+        as %bi ⟨%Hbi, %Hbf⟩
+      · iapply go_etcd_io.etcd.cache.v3.isDescs_some $$ Hd
+        iapply go_etcd_io.etcd.cache.v3.descIs_etcdError
       cases bi
       · -- another error: returned
         wp_auto
@@ -175,9 +257,28 @@ theorem Client.getToken.wp_proof
         · unfold clientErrOk
           iframe #
           ipureintro; intro _; exact Hce'
-        iintro !> Hu'
-        ihave %Hf := Hun $$ Hu'
-        exact Hf.elim
+        isplitl
+        · iintro !> Hu'
+          ihave %Hf := Hun $$ Hu'
+          exact Hf.elim
+        isplitl
+        · -- not `ErrAuthNotEnabled`: `errors.Is` compares its value first
+          unfold notAuthOffErr
+          iintro -
+          iexists d
+          iframe Hd
+          icases Hlaw with (%hd | #Hlaw)
+          · ipureintro; exact hd
+          by_cases hd : d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc
+          · subst hd
+            iunfold etcdErrorVarLaw at Hlaw
+            ihave #Hv := errAuthNotEnabledIs_of_init $$ Hpr
+            ihave #Hx := Hlaw $$ %_ Hv
+            ihave %He := typedPointsto_agree_wand _ _ _ _ _ $$ Hx Han
+            exact absurd He (Hbf rfl)
+          · ipureintro; exact hd
+        iintro %h
+        exact absurd h (by simp)
       · -- auth is off: no token
         wp_auto
         wp_apply wp_UpdateAuthToken b P [] $$ [Hb]
@@ -187,7 +288,45 @@ theorem Client.getToken.wp_proof
         iframe Hlt
         isplitl
         · iapply clientErrOk_nil
-        iintro !> -; ipureintro; rfl
+        isplitl []
+        · iintro !> -; ipureintro; rfl
+        isplitl []
+        · iapply notAuthOffErr_nil
+        iintro -
+        -- the description `errors.Is` found is `ErrAuthNotEnabled`'s
+        ihave %hdx : ⌜d = xan.desc'⌝ $$ []
+        · rcases (Hbi rfl).1 _ _ rfl with h | h
+          · rw [h]
+            iapply go_etcd_io.etcd.cache.v3.descIs_etcdError_eq $$ Hd
+          · ipureintro; exact h
+        have hd : d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc := hdx.trans hxan
+        subst hd
+        iapply HE
+        iapply Ho
+        ipureintro; rfl
+
+/-- `getToken`, no fact asked for (`Client.getToken.specF`). -/
+theorem Client.getToken.wp_proof
+    (wp_Authenticate : authClient.Authenticate.spec (GF := GF) (hG := hG))
+    (wp_UpdateAuthToken : credentials.perRPCCredentialBundle.UpdateAuthToken.spec (GF := GF) (hG := hG))
+    (wp_Is : errors.IsStatusErr.spec (GF := GF) (hG := hG)) :
+    Client.getToken.spec (GF := GF) (hG := hG) := by
+  intro c conn eps ctx cd
+  iintro %Φ ⟨#Hg, Hlt, #Hrc, #Hready, Hconn, #Hctx⟩ HΦ
+  iunfold clientReady at Hready
+  icases Hready with ⟨%api, %P, #Hauth, #HapiS, #Hca, -⟩
+  iapply (Client.getToken.wp_proofF wp_Authenticate wp_UpdateAuthToken wp_Is c conn eps ctx cd P none)
+    $$ [Hlt Hconn]
+  · iframe Hg Hlt Hrc Hconn Hctx
+    isplitl
+    · unfold clientReadyP
+      iexists api
+      iframe #
+    · unfold tokFactPre; itrivial
+  inext
+  iintro %err ⟨Hlt, #H1, #H2, #H3, -⟩
+  iapply HΦ
+  iframe Hlt H1 H2 H3
 
 end proof
 

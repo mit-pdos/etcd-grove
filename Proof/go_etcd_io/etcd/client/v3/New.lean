@@ -68,6 +68,47 @@ theorem clientv3.New.wp_proofO (wp_newClient : newClient.specO (GF := GF) (hG :=
   iapply HΦ
   iexact Hres
 
+/-- `New` with the fact `Authenticate` gave (#101 item 6). -/
+theorem clientv3.New.wp_proofF (wp_newClient : newClient.specF (GF := GF) (hG := hG)) :
+    clientv3.New.specF (GF := GF) (hG := hG) := by
+  intro _ cfg eps V P F
+  iintro %Φ Hpre HΦ
+  iapply wp_fupd
+  irevert HΦ
+  irevert Hpre
+  iintro ⟨#Hg, #Hg2, Hlt, #Hcfg, #Hauth, %Hne, #Hreg⟩ HΦ
+  ihave #Hcfg' := Hcfg
+  iunfold clientCfgOk at Hcfg'
+  icases Hcfg' with ⟨#Heps, -, %Hpure, -⟩
+  ihave %Hel := ownSlice_len _ _ _ $$ Heps
+  wp_func_call
+  wp_call
+  wp_auto
+  rw [decide_eq_false (show ¬ (cfg.Endpoints'.len = W64 0) by
+    intro h; rw [h] at Hel; have h0 := Hel.1
+    exact Hpure.1.1 (List.eq_nil_of_length_eq_zero (by rw [h0]; rfl)))]
+  wp_auto
+  ipersist cfg
+  wp_apply wp_newClient cfg_ptr cfg eps V P (some F) $$ [$Hlt $cfg $Hcfg $Hauth] as %cl %err ⟨Hlt, Hres⟩
+  · iframe #
+    simp only [newAuthFact]
+    iframe #
+    ipureintro; exact Hne
+  icases Hres with (⟨%He, H, #Hc, #HF⟩ | %He)
+  · imod (kvFieldO_persist cl eps _) $$ H with ⟨#Hnc, #Htok, HM⟩
+    imodintro
+    iapply HΦ
+    iframe Hlt
+    ileft
+    iunfold tokFact at HF
+    iframe Hnc Htok Hc HM HF
+    ipureintro; exact He
+  · imodintro
+    iapply HΦ
+    iframe Hlt
+    iright
+    ipureintro; exact He
+
 /-- Project the original interface for clients that do not use Maintenance. -/
 theorem clientv3.New.wp_proof (wp_newClient : newClient.spec (GF := GF) (hG := hG)) :
     clientv3.New.spec (GF := GF) (hG := hG) := by

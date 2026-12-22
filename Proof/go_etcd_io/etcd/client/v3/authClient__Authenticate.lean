@@ -28,7 +28,7 @@ theorem authClient.Authenticate.wp_proof
     (wp_retry : retryAuthClient.Authenticate.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     authClient.Authenticate.spec (GF := GF) (hG := hG) := by
-  intro api addr ci cd name pw Spec Q
+  intro api addr ci cd name pw Spec Q Ψe
   wp_start as ⟨Hlt, #Hapi, #Hctx, #Hce, #Hrpc, #Hpre, %Hsz⟩
   iunfold authObjAt at Hapi
   icases Hapi with ⟨%rac, %conn, %sl, #Hremote, #Hrac, #Hconn, #Hcopts, #Hsl⟩
@@ -38,13 +38,13 @@ theorem authClient.Authenticate.wp_proof
     ipureintro; exact ⟨rfl, rfl, rfl⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, -⟩
-  wp_apply wp_retry rac conn addr Spec Q ci cd «$a1_ptr» ⟨name, pw⟩ sl vs $$ [Hlt Hsend]
+  wp_apply wp_retry rac conn addr Spec Q Ψe ci cd «$a1_ptr» ⟨name, pw⟩ sl vs $$ [Hlt Hsend]
     as %resp %err ⟨Hlt, -, Hres⟩
   · iframe #
     iframe
     try (ipureintro; exact strsSizeOk.lt_2 Hsz)
-  iunfold authnCallOut at Hres
-  icases Hres with (⟨%Herr, Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
+  iunfold authnCallOutE at Hres
+  icases Hres with (⟨%Herr, Hq⟩ | ⟨%Herr, #Hse, #Hcl, Ho⟩)
   · subst Herr
     ihave #Hse0 := go_etcd_io.etcd.cache.v3.statusErrOk_nil (GF := GF)
     ihave ⟨%mC, #HmC⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hse0
@@ -54,22 +54,59 @@ theorem authClient.Authenticate.wp_proof
     rw [H1 rfl]
     iapply HΦ
     iframe Hlt
-    unfold authnCallOut
+    unfold authnApiOut
     ileft
     iframe
     ipureintro; rfl
   · obtain ⟨Hne, Hce', Hnull⟩ := Herr
-    ihave ⟨%mC, #HmC⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hse
-    wp_apply wp_ContextError ci cd err mC $$ [$Hse $HmC] as %err' ⟨%Herr', #Hse', #Hclw, -⟩
+    iunfold authOffOut at Ho
+    icases Ho with ⟨%mC, #HmC, Ho⟩
+    wp_apply wp_ContextError ci cd err mC $$ [$Hse $HmC] as %err' ⟨%Herr', #Hse', #Hclw, #Hk, -, #Hlaw⟩
     · iframe #; ipureintro; exact fun _ => Hce'
     ihave #Hcl' := Hclw $$ Hcl
+    obtain ⟨Hne', Hce1⟩ := Herr'.2 Hne
     iapply HΦ
     iframe Hlt
-    unfold authnCallOut
+    unfold authnApiOut
     iright
-    iframe #
-    ipureintro
-    exact ⟨(Herr'.2 Hne).1, (Herr'.2 Hne).2, Hnull⟩
+    iframe Hse' Hcl'
+    isplitr
+    · ipureintro
+      exact ⟨Hne', Hce1, Hnull⟩
+    -- a context's error is never `ErrAuthNotEnabled`
+    ihave #Hcx : iprop(go_etcd_io.etcd.cache.v3.ctxErrIs err' -∗ ∃ d : GoString,
+        go_etcd_io.etcd.cache.v3.descIs err' d ∗ ⌜d ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝) $$ []
+    · iintro #Hc
+      iunfold go_etcd_io.etcd.cache.v3.ctxErrIs at Hc
+      icases Hc with ⟨%e, %m, %H, #Hm⟩
+      obtain ⟨he, hm, hs⟩ := H
+      subst he
+      iexists m
+      isplitl []
+      · iapply (ctxErr_descIs e m Hce1 hs) $$ Hm
+      ipureintro
+      rcases hm with rfl | rfl <;> decide
+    icases Hlaw with (%Hn | #Hlaw | #Hc)
+    · exact absurd Hn Hne
+    · icases Hk with ((%Hn | #Hd') | #Hc)
+      · exact absurd Hn Hne
+      · iexists mC
+        iframe Hd' Ho
+        iright; iexact Hlaw
+      · ihave ⟨%d, #Hd', %hd⟩ := Hcx $$ Hc
+        iexists d
+        iframe Hd'
+        isplitr
+        · ileft; ipureintro; exact hd
+        iintro %h
+        exact absurd h hd
+    · ihave ⟨%d, #Hd', %hd⟩ := Hcx $$ Hc
+      iexists d
+      iframe Hd'
+      isplitr
+      · ileft; ipureintro; exact hd
+      iintro %h
+      exact absurd h hd
 
 end proof
 

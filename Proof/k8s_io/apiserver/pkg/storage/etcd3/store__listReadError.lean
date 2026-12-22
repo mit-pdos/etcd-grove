@@ -55,7 +55,7 @@ theorem store.listReadError.wp_proof
   ihave #Perr : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
   · iPkgInit
   wp_auto
-  wp_apply (wp_Is err (GoInterface.ok eFR) (some (d, _)) (Or.inl ⟨x, hx⟩)) $$ [$Hse] as %b %hb
+  wp_apply (wp_Is err (GoInterface.ok eFR) (some (d, _)) (Or.inl ⟨x, hx⟩)) $$ [$Hse] as %b ⟨%hb, -⟩
   · -- (#45) and the target's description
     isplitr
     · iapply go_etcd_io.etcd.cache.v3.isDescs_some $$ Hd HdFR

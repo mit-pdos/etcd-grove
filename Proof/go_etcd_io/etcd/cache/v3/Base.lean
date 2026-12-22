@@ -1698,6 +1698,19 @@ set_option synthInstance.maxSize 4096 in
 instance rpctypesMapVals_persistent : Persistent (rpctypesMapVals (GF := GF)) := by
   unfold rpctypesMapVals statusErrVar; infer_instance
 
+/-- **The variable `X` holds `Error` of the entry of `errStringToError` at the description `d`** (persistent): an
+`EtcdError` with description `d` and that entry's status code. True of `ErrX = Error(ErrGRPCX)` for each `ErrGRPCX` of the
+map (`api/v3/v3rpc/rpctypes/error.go`). -/
+def etcdErrorVarIs (X d : GoString) : IProp GF :=
+  iprop(∃ (x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError) (mref : Loc) (M : GMap GoString GoInterface)
+      (v : GoInterface),
+    globalAddr X ↦□ interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗ ⌜x.desc' = d⌝ ∗
+    globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.errStringToError ↦□ mref ∗ mref ↦$□ M ∗
+    ⌜M !! d = some v⌝ ∗ statusCodeIs v x.code')
+
+instance etcdErrorVarIs_persistent (X d : GoString) : Persistent (etcdErrorVarIs (GF := GF) X d) := by
+  unfold etcdErrorVarIs; infer_instance
+
 /-- `rpctypes`' package facts: the two errors the store returns (`EtcdError` values, k8s etcd3 7e-2's
 D1, `examples/k8s7e2attack`'s `TestRpctypesErrTypes`); `ErrCompacted.Error()`
 (the watcher's `Compact` puts it in the cancel response) returns some string, and so does
@@ -1815,9 +1828,8 @@ abbrev rpctypesInit : IProp GF :=
         interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x) ∗
     -- (the auth plan's C1, 2026-10-28) `ErrAuthNotEnabled`, an `EtcdError` (the client's
     -- `getToken` compares `Authenticate`'s error with it)
-    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
-      globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrAuthNotEnabled ↦□
-        interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x) ∗
+    -- (#101 item 6, 2026-12-21) `Error` of its entry of the map: its description and its code
+    etcdErrorVarIs go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrAuthNotEnabled authNotEnabledDesc ∗
     -- (k8s etcd3 7c) the server-side errors `togRPCError` maps mvcc's two read errors to, with
     -- their descriptions
     (∃ e : GoInterfaceOk,

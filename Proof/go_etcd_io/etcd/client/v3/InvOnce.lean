@@ -178,11 +178,19 @@ theorem etcdConn_InvokeMdOnceE (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := G
       iframe Hpre
       ipureintro; exact Hsc
     · inext
-      iintro %err ⟨Htok, Hpost⟩
+      iintro %err ⟨Htok, Hsend, Hr⟩
       iframe Htok
       iintro Htok
       iapply HΨ
-      iframe
+      iframe Htok Hsend
+      icases Hr with (H | ⟨%He, #Hse, #Hcl, Ho⟩)
+      · ileft; iexact H
+      · iright; iframe Hse Hcl
+        isplitr
+        · ipureintro; exact He
+        iunfold ifcErrOutA at Ho
+        icases Ho with ⟨Ho, -⟩
+        iexact Ho
   · iintro %v ⟨Htok, Hv⟩
     iapply Hv $$ Htok
 

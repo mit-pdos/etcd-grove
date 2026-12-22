@@ -45,11 +45,13 @@ theorem ContextError.wp_proof
     · iintro !> -; iapply go_etcd_io.etcd.cache.v3.errCellOk_nil
     isplitl
     · ileft; ileft; ipureintro; rfl
+    isplitl
     · ileft; ipureintro; rintro ⟨e, h, -⟩; cases h
+    · ileft; ipureintro; rfl
   | ok ei =>
     wp_auto
     wp_apply wp_rpctypes_Error (GoInterface.ok ei) m $$ [$Hse $Hm]
-      as %err1 ⟨%Hne1, #Hse1, %Hce1, #Hd1, #Hcl1, -, %Hrm⟩
+      as %err1 ⟨%Hne1, #Hse1, %Hce1, #Hd1, #Hcl1, -, %Hrm, #Hvl⟩
     · ipureintro; simp
     have Hci := Herr (by simp)
     have Hc1 := Hce1 Hci
@@ -81,7 +83,9 @@ theorem ContextError.wp_proof
           (⌜¬ ∃ e : GoInterfaceOk, GoInterface.ok ei = GoInterface.ok e ∧
               go_etcd_io.etcd.cache.v3.ctxErrMsg m ∧ go_etcd_io.etcd.cache.v3.ctxErrShape e⌝ ∨
             go_etcd_io.etcd.cache.v3.ctxErrIs (GoInterface.ok e1) ∨
-            go_etcd_io.etcd.cache.v3.descIs (GoInterface.ok e1) m)) $$ []
+            go_etcd_io.etcd.cache.v3.descIs (GoInterface.ok e1) m) ∗
+          (⌜GoInterface.ok ei = GoInterface.nil⌝ ∨ etcdErrorVarLaw (GoInterface.ok e1) m ∨
+            go_etcd_io.etcd.cache.v3.ctxErrIs (GoInterface.ok e1))) $$ []
     · isplitr
       · ipureintro; exact Hfin _ Hne1 Hc1
       isplitr
@@ -90,7 +94,9 @@ theorem ContextError.wp_proof
       · iexact Hcl1
       isplitr
       · ileft; iright; iexact Hd1
+      isplitr
       · iright; iright; iexact Hd1
+      · iright; ileft; iexact Hvl
     cases b
     · wp_auto
       ihave #Hst : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status $$ []
@@ -131,7 +137,9 @@ theorem ContextError.wp_proof
             · iintro !> -; iexact Hcl3
             isplitr
             · iright; iexact Hci3
+            isplitr
             · iright; ileft; iexact Hci3
+            · iright; iright; iexact Hci3
         · wp_if_destruct
           · wp_apply Hce $$ %Broadcast.Pending as %e2 He2 %Hc2 - -
             cases e2 with
@@ -160,7 +168,9 @@ theorem ContextError.wp_proof
               · iintro !> -; iexact Hcl3
               isplitr
               · iright; iexact Hci3
+              isplitr
               · iright; ileft; iexact Hci3
+              · iright; iright; iexact Hci3
           · iapply HΦ; iexact Hret
     · wp_auto
       iapply HΦ; iexact Hret

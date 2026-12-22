@@ -55,7 +55,10 @@ abbrev ContextError.spec : Prop :=
       -- context error, or with a context message as its description
       (⌜¬ ∃ e : GoInterfaceOk, err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrMsg m ∧
           go_etcd_io.etcd.cache.v3.ctxErrShape e⌝ ∨
-        go_etcd_io.etcd.cache.v3.ctxErrIs err' ∨ go_etcd_io.etcd.cache.v3.descIs err' m) }}
+        go_etcd_io.etcd.cache.v3.ctxErrIs err' ∨ go_etcd_io.etcd.cache.v3.descIs err' m) ∗
+      -- (#101 item 6, 2026-12-21) at the description of an `rpctypes` variable, that variable's value
+      -- (`rpctypes.Error`'s), unless it is the context's error
+      (⌜err = GoInterface.nil⌝ ∨ etcdErrorVarLaw err' m ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err') }}
 
 end spec
 

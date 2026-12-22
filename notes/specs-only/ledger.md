@@ -8,6 +8,27 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: `clientv3.New`'s success says what `Authenticate` answered (#101 item 6's old-password check, the client end; zeldovich-proving-2, branch `p2-oldpw-client/2026-12-22`)
+
+- **Spec.** `errors.IsStatusErr.spec`, `rpctypes.Error.spec`, `ContextError.spec`, the retry interceptor's contract
+  (`etcdInterceptorOk`, `etcdInterceptorOkM`), the three client `Authenticate` specs, `Client.getToken.spec`,
+  `Client.refreshToken.spec`; new forms `Client.getToken.specF`, `newClient.specF`, `clientv3.New.specF`.
+- **Defect.** Too weak: `getToken` turns `ErrAuthNotEnabled` into success, and the specs below it drop what the error said, so
+  a client built with a user name and a password says nothing of why it was built. No proof could tell that an old password
+  is refused.
+- **Evidence.** `client.go:285-307`: `nil` comes from a token or from `errors.Is(err, rpctypes.ErrAuthNotEnabled)`. That
+  description is a handler's (`handlerDescs`), and a nested token refresh never returns it (`getToken` maps it to `nil`).
+- **Change.** `IsStatusErr`: `false` only if `err` is not `target`. `rpctypes.Error`, `ContextError`: an error whose description is
+  that of an `rpctypes` variable `X` (`etcdErrorVarIs X d`) becomes the value of `X` (or, for the latter, the context's error).
+  The interceptor: the caller's error outcome also at `authNotEnabledDesc`, for every method (`ifcErrOutA`). `Authenticate`: over a
+  metadata-indexed spec, with the error outcome. `getToken`, `refreshToken`: a non-nil error is not `ErrAuthNotEnabled`'s
+  (`notAuthOffErr`). The new forms take `authTokRegF eps u pw P F` (`Authenticate` gives `F` with a token and at
+  `ErrAuthNotEnabled`) and give `F` on success. All strengthen; the old forms of `New` and `newClient` keep their statements.
+  `rpctypes`' package fact (`rpctypesInit`): `ErrAuthNotEnabled` is `Error` of its entry of the map (`etcdErrorVarIs`: its description
+  and code; until now some `EtcdError`), without which `errors.Is(err, ErrAuthNotEnabled)` says nothing. The initializer proves it;
+  axioms that reach the fact get new fingerprints, so this needs coordinator-E's review before landing.
+- **Decision.** zeldovich, 2026-12-21 ("prove it now"); split with d4 on #101 (7935938898).
+
 ## 2026-12-21: bcrypt's two specs say what the hash is and what is accepted (#101 item 6's old-password check; zeldovich-proving-2, branch `p2-bcrypt/2026-12-21`)
 
 - **Spec.** `bcrypt.GenerateFromPassword.spec` and `bcrypt.CompareHashAndPassword.spec`

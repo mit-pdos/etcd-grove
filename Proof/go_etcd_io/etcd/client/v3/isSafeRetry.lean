@@ -75,7 +75,7 @@ theorem isSafeRetry.wp_proof
   · wp_auto
     iapply HΦ; iframe Htok; ipureintro; intro h; cases h
   wp_auto
-  wp_apply (wp_Is err (GoInterface.ok eL) (some (m, _)) (Or.inr (Or.inl ⟨eL, rfl, HeLp⟩))) $$ [$Herrs $Hse] as %b2 %Hb2
+  wp_apply (wp_Is err (GoInterface.ok eL) (some (m, _)) (Or.inr (Or.inl ⟨eL, rfl, HeLp⟩))) $$ [$Herrs $Hse] as %b2 ⟨%Hb2, -⟩
   · -- (#45) and the target's description
     isplitr
     · iapply go_etcd_io.etcd.cache.v3.isDescs_some $$ Hm HdL
