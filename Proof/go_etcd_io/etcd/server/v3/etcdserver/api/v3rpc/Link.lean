@@ -60,15 +60,20 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Server
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SetProgressReportInterval
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_AuthDisable_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_AuthEnable_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_AuthStatus_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_Authenticate_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_RoleAdd_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_RoleDelete_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_RoleGet_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_RoleGrantPermission_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_RoleList_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_RoleRevokePermission_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_UserAdd_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_UserChangePassword_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_UserDelete_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_UserGet_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_UserGrantRole_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_UserList_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_UserRevokeRole_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._KV_Compact_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._KV_DeleteRange_Handler
@@ -877,6 +882,10 @@ theorem etcdserverpb.wp__Auth_AuthEnable_Handler :
     EtcdGrove.etcdserverpb._Auth_AuthEnable_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._Auth_AuthEnable_Handler.wp_proof
 
+theorem etcdserverpb.wp__Auth_AuthStatus_Handler :
+    EtcdGrove.etcdserverpb._Auth_AuthStatus_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Auth_AuthStatus_Handler.wp_proof
+
 theorem etcdserverpb.wp__Auth_Authenticate_Handler :
     EtcdGrove.etcdserverpb._Auth_Authenticate_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._Auth_Authenticate_Handler.wp_proof
@@ -889,9 +898,17 @@ theorem etcdserverpb.wp__Auth_RoleDelete_Handler :
     EtcdGrove.etcdserverpb._Auth_RoleDelete_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._Auth_RoleDelete_Handler.wp_proof
 
+theorem etcdserverpb.wp__Auth_RoleGet_Handler :
+    EtcdGrove.etcdserverpb._Auth_RoleGet_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Auth_RoleGet_Handler.wp_proof
+
 theorem etcdserverpb.wp__Auth_RoleGrantPermission_Handler :
     EtcdGrove.etcdserverpb._Auth_RoleGrantPermission_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._Auth_RoleGrantPermission_Handler.wp_proof
+
+theorem etcdserverpb.wp__Auth_RoleList_Handler :
+    EtcdGrove.etcdserverpb._Auth_RoleList_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Auth_RoleList_Handler.wp_proof
 
 theorem etcdserverpb.wp__Auth_RoleRevokePermission_Handler :
     EtcdGrove.etcdserverpb._Auth_RoleRevokePermission_Handler.spec (GF := GF) (hG := hG) :=
@@ -909,9 +926,17 @@ theorem etcdserverpb.wp__Auth_UserDelete_Handler :
     EtcdGrove.etcdserverpb._Auth_UserDelete_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._Auth_UserDelete_Handler.wp_proof
 
+theorem etcdserverpb.wp__Auth_UserGet_Handler :
+    EtcdGrove.etcdserverpb._Auth_UserGet_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Auth_UserGet_Handler.wp_proof
+
 theorem etcdserverpb.wp__Auth_UserGrantRole_Handler :
     EtcdGrove.etcdserverpb._Auth_UserGrantRole_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._Auth_UserGrantRole_Handler.wp_proof
+
+theorem etcdserverpb.wp__Auth_UserList_Handler :
+    EtcdGrove.etcdserverpb._Auth_UserList_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Auth_UserList_Handler.wp_proof
 
 theorem etcdserverpb.wp__Auth_UserRevokeRole_Handler :
     EtcdGrove.etcdserverpb._Auth_UserRevokeRole_Handler.spec (GF := GF) (hG := hG) :=
