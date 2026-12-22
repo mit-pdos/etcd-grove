@@ -66001,3 +66001,15 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `ServesLeaseAt`'s entries (`ServeOffLinked.lean`) exclude the keep-alive name; `servesOff_registered` serves it
   itself (`kaEnt_served`), from the member's lessor reader side and round tripper (`kaReadyAt`, a premise the
   member's lease part meets: `srvLeaseRdN`, or a restarted member's `memberLeaseReady`).
+
+### 2026-12-22, #101 item 5, writable slots in inner transaction replies
+
+- **Spec and evidence.** The receive side of `pbTxnResponseT_reg` uses `client.opRespMsgK`.
+  Its delete and nested transaction cases discarded permission to write the Header pointer.
+  Leasing writes the outer header into that slot in `kv.go:368` and `txn.go:216`.
+- **Change.** Retain full ownership of the fresh Header pointer slots for these two cases.
+  Header contents and the outer header remain read-only. The decoder proof
+  `pbTxnResponseT_repSat` obtains the slots from fresh response structs. Namespace
+  unprefixing preserves them and `opRespMsgK_persist` can still discard write permission.
+- **Decision.** Coordinator E [approved the receive change](https://github.com/mit-pdos/etcd-grove/issues/101#issuecomment-7956777626).
+  Keep the registry statement and the wire format unchanged.

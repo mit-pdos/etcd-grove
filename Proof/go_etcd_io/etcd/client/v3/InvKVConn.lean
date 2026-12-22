@@ -920,7 +920,8 @@ def delRespMsgK (l : Loc) (m : DelRespM) : IProp GF :=
     kvsIsK ps m.prevs)
 
 mutual
-/-- **A `*pb.ResponseOp` holding `m`, its key-values' `Key` fields owned** (`opRespMsg` but `kvsIsK`/
+/-- **A `*pb.ResponseOp` holding `m`, with owned key fields and, on a nested
+delete or transaction, the writable header pointer that leasing replaces** (`opRespMsg` but `kvsIsK`/
 `kvIsK`, recursively). -/
 def opRespMsgK (p : Loc) : OpRespM → IProp GF
   | .range rev kvs more count => iprop(⌜p ≠ null⌝ ∗ ∃ (w r h : Loc) (sl : GoSlice) (ps : List Loc),
@@ -950,7 +951,7 @@ def opRespMsgK (p : Loc) : OpRespM → IProp GF
           #w : GoInterface) ∗
       structFieldRef etcdserverpb.ResponseOp_ResponseDeleteRange go!"ResponseDeleteRange" w ↦□ r ∗
       ⌜r ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
-      structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" r ↦ h ∗ ⌜h ≠ null⌝ ∗
       structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
       structFieldRef etcdserverpb.DeleteRangeResponse go!"Deleted" r ↦□ n ∗
       structFieldRef etcdserverpb.DeleteRangeResponse go!"PrevKvs" r ↦□ sl ∗ sl ↦*□ ps ∗
@@ -960,7 +961,7 @@ def opRespMsgK (p : Loc) : OpRespM → IProp GF
         (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponseTxn.ty) #w :
           GoInterface) ∗
       structFieldRef etcdserverpb.ResponseOp_ResponseTxn go!"ResponseTxn" w ↦□ r ∗ ⌜r ≠ null⌝ ∗
-      structFieldRef etcdserverpb.TxnResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      structFieldRef etcdserverpb.TxnResponse go!"Header" r ↦ h ∗ ⌜h ≠ null⌝ ∗
       structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
       structFieldRef etcdserverpb.TxnResponse go!"Succeeded" r ↦□ ok ∗
       structFieldRef etcdserverpb.TxnResponse go!"Responses" r ↦□ sl ∗ sl ↦*□ ps ∗
@@ -1105,13 +1106,15 @@ theorem opRespMsgK_persist (p : Loc) : ∀ m : OpRespM,
       iframe #
   | .delete rev n prevs => by
     unfold opRespMsgK opRespMsg
-    iintro ⟨#Hnn, %w, %r, #HR, #HW, #Hr, %h, %sl, %ps, #HH, #Hh, #HV, #HD, #HP, #Hsl, Hkvs⟩
+    iintro ⟨#Hnn, %w, %r, #HR, #HW, #Hr, %h, %sl, %ps, HH, #Hh, #HV, #HD, #HP, #Hsl, Hkvs⟩
+    imod (typedPointsto_dfractional (GF := GF) _ h).dfractional_persist _ $$ HH with #HH
     imod kvsIsK_persist ps prevs $$ Hkvs with #Hkvs
     imodintro
     iframe #
   | .txn rev ok resps => by
     unfold opRespMsgK opRespMsg
-    iintro ⟨#Hnn, %w, %r, %h, %sl, %ps, #HR, #HW, #Hr, #HH, #Hh, #HV, #HS, #HP, #Hsl, Hrs⟩
+    iintro ⟨#Hnn, %w, %r, %h, %sl, %ps, #HR, #HW, #Hr, HH, #Hh, #HV, #HS, #HP, #Hsl, Hrs⟩
+    imod (typedPointsto_dfractional (GF := GF) _ h).dfractional_persist _ $$ HH with #HH
     imod opRespsMsgK_persist ps resps $$ Hrs with #Hrs
     imodintro
     iframe #

@@ -129,7 +129,7 @@ theorem unprefixTxnResponse_wp_size
       iframe
     | delete rev n prevs =>
       iunfold opRespMsgK at Hm
-      icases Hm with ⟨%Hpn, %w, %r, #HR, #HW, %Hrn, %h, %sl', %ps', #HH, %Hhn, #HV, #HD, #HP, #Hsl', Hkvs⟩
+      icases Hm with ⟨%Hpn, %w, %r, #HR, #HW, %Hrn, %h, %sl', %ps', HH, %Hhn, #HV, #HD, #HP, #Hsl', Hkvs⟩
       wp_auto
       simp only [Hrn, decide_false, Bool.not_false]
       wp_auto
@@ -138,7 +138,7 @@ theorem unprefixTxnResponse_wp_size
         iframe #
         ipureintro; exact hkm
       try wp_auto
-      ihave Hnew : opRespMsgK (GF := GF) p (OpRespM.unpfx q.length (.delete rev n prevs)) $$ [Hkvs]
+      ihave Hnew : opRespMsgK (GF := GF) p (OpRespM.unpfx q.length (.delete rev n prevs)) $$ [HH Hkvs]
       · simp only [OpRespM.unpfx]
         iunfold opRespMsgK
         isplitr
@@ -156,7 +156,7 @@ theorem unprefixTxnResponse_wp_size
       iframe
     | txn rev ok rs' =>
       iunfold opRespMsgK at Hm
-      icases Hm with ⟨%Hpn, %w, %r, %h, %sl', %ps', #HR, #HW, %Hrn, #HH, %Hhn, #HV, #HS, #HP, #Hsl', Hrs⟩
+      icases Hm with ⟨%Hpn, %w, %r, %h, %sl', %ps', #HR, #HW, %Hrn, HH, %Hhn, #HV, #HS, #HP, #Hsl', Hrs⟩
       wp_auto
       simp only [Hrn, decide_false, Bool.not_false]
       wp_auto
@@ -166,7 +166,7 @@ theorem unprefixTxnResponse_wp_size
         iframe #
         ipureintro; exact hkm
       try wp_auto
-      ihave Hnew : opRespMsgK (GF := GF) p (OpRespM.unpfx q.length (.txn rev ok rs')) $$ [Hrs]
+      ihave Hnew : opRespMsgK (GF := GF) p (OpRespM.unpfx q.length (.txn rev ok rs')) $$ [HH Hrs]
       · simp only [OpRespM.unpfx]
         iunfold opRespMsgK
         isplitr
