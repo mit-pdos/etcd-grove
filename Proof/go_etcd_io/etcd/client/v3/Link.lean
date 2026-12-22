@@ -151,6 +151,7 @@ public import Proof.go_etcd_io.etcd.client.v3.kv__Compact
 public import Proof.go_etcd_io.etcd.client.v3.kv__Delete
 public import Proof.go_etcd_io.etcd.client.v3.kv__Do
 public import Proof.go_etcd_io.etcd.client.v3.kv__Get
+public import Proof.go_etcd_io.etcd.client.v3.kv__GetStream
 public import Proof.go_etcd_io.etcd.client.v3.kv__Put
 public import Proof.go_etcd_io.etcd.client.v3.kv__Txn
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseGrant
@@ -1170,6 +1171,10 @@ theorem v3.kv.wp_Delete [HasExt reflectExt] :
 theorem v3.kv.wp_Get [HasExt reflectExt] :
     EtcdGrove.kv.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Get.wp_proof v3.wp_NewOp v3.kv.wp_Do v3.wp_ContextError
+
+theorem v3.kv.wp_GetStream [HasExt reflectExt] :
+    EtcdGrove.kv.GetStream.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.kv.GetStream.wp_proof v3.wp_NewOp v3.Op.wp_toRangeRequest v3.retryKVClient.wp_RangeStream kVClient.wp_RangeStream v3.wp_ContextError errors.wp_Is
 
 theorem v3.kv.wp_Put [HasExt reflectExt] :
     EtcdGrove.kv.Put.spec (GF := GF) (hG := hG) :=
