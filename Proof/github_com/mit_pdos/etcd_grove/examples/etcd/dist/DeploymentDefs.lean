@@ -105,13 +105,16 @@ inductive Workload where
   /-- (#101 item 10) Concurrent leader-transfer loops (`RunMoveLeader`), each running this many rounds:
   `Status` of every member, `MoveLeader` through the self-reported leader; no check of its own. -/
   | moveLeader (loops rounds : Nat)
+  /-- (#102 item 8) Rounds that copy the prefix `mi/` with client/v3/mirror's syncer (`RunMirror`), beside a writer
+  of it: the copy is the prefix's key-values at its exact revision. -/
+  | mirror
   deriving DecidableEq
 
 /-- The workload's kind (its constructor), for "at most one of each kind". -/
 def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
-  | .maint .. => 11 | .authAdmin => 12 | .moveLeader .. => 14
+  | .maint .. => 11 | .authAdmin => 12 | .moveLeader .. => 14 | .mirror => 16
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
@@ -301,6 +304,7 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .maint c o, w => w.kind = W64 11 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
   | .authAdmin, w => w.kind = W64 12
   | .moveLeader c o, w => w.kind = W64 14 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
+  | .mirror, w => w.kind = W64 16
 
 /-- **A typed deployment's Go value**: the same members, token and client machines' addresses, the
 server configuration and every workload encoded. -/
