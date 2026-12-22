@@ -37,7 +37,7 @@ def v3rpc.downgradeCallee (s : Loc) (ctx : GoInterfaceOk) (r : Loc) (ok : Prop) 
 
 /-- **`ms.Downgrade(ctx, r)`** (`maintenance.go:320-328`), with the handler's fields (`d` the server `s`, the header `hdr` with its
 revision resource `A.revR`) and the server's `Downgrade` as a callee under `P` (`v3rpc.downgradeCallee`): on success (`nil`, and
-`ok`), a frozen `DowngradeResponse` with a filled header and an ASCII version; else no response and an error grpc's server
+`ok`), a frozen `DowngradeResponse` with a filled header, an ASCII version and no unknown fields; else no response and an error grpc's server
 takes (`srvErrOk`), `togRPCError` of the server's. The contract on the request is the callee's
 (`EtcdServer.Downgrade.spec`). -/
 abbrev v3rpc.maintenanceServer.Downgrade.spec : Prop :=
@@ -51,7 +51,7 @@ abbrev v3rpc.maintenanceServer.Downgrade.spec : Prop :=
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         A.revR ∗ P ∗
-        ((⌜err = GoInterface.nil ∧ ok⌝ ∗ ∃ c : DowngradeRespC, downgradeRespRoC resp c ∗ ⌜asciiStr c.version⌝) ∨
+        ((⌜err = GoInterface.nil ∧ ok⌝ ∗ ∃ c : DowngradeRespC, downgradeRespRoC resp c ∗ ⌜asciiStr c.version ∧ c.uf = []⌝) ∨
          (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err)) }}
 
 end spec
