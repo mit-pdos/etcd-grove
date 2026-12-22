@@ -52,7 +52,7 @@ def healthProtoOf (au : Bool) (Fr : GName → IProp GF) [∀ t, Persistent (Fr t
   req _ _ := iprop(True)
   req_pers _ _ := inferInstance
   resp R t st _ := iprop(□ ((⌜R.path ∈ etcdhttp.healthLinPaths ∧ st = W64 200⌝ -∗ Fr t) ∧
-    ⌜au = false → R.path ∈ etcdhttp.healthSurePaths → st ≠ W64 503⌝))
+    ⌜au = false → R.path ∈ etcdhttp.healthSerPaths ++ etcdhttp.healthSurePaths → st ≠ W64 503⌝))
   resp_pers _ _ _ _ := inferInstance
   rhdr _ _ := True
   streamed _ := False
@@ -83,16 +83,16 @@ theorem healthProto_namesOnlyOk (au : Bool) (Fr : GName → IProp GF) [∀ t, Pe
   refine ⟨fun h => h, fun t => ?_⟩
   exact true_intro
 
-/-- **The protocol admits every health endpoint's answers.** -/
-theorem healthProto_addrOk (Fr : GName → IProp GF) [∀ t, Persistent (Fr t)] :
-    etcdhttp.healthAddrOk (healthProtoOf false Fr) (Fr) where
-  lin := by
-    intro p hp R hR
-    have hns : R.path ∉ etcdhttp.healthSurePaths := by
+/-- **The protocol admits every health endpoint's answers**, in the auth mode `au`. -/
+theorem healthProto_addrOk (au : Bool) (Fr : GName → IProp GF) [∀ t, Persistent (Fr t)] :
+    etcdhttp.healthAddrOk (healthProtoOf au Fr) au Fr := by
+  refine etcdhttp.healthAddrOk_of _ au Fr ?_ ?_
+  · intro p hp R hR
+    have hns : R.path ∉ etcdhttp.healthSerPaths ++ etcdhttp.healthSurePaths := by
       rw [hR]
       simp only [etcdhttp.healthLinPaths, List.mem_cons, List.not_mem_nil, _root_.or_false] at hp
       rcases hp with rfl | rfl | rfl <;> decide
-    refine ⟨fun t w => ⟨healthProto_resp_other false Fr R t _ w (by decide) (by decide), ?_, ?_⟩, fun _ _ => trivial⟩
+    refine ⟨fun t w => ⟨healthProto_resp_other au Fr R t _ w (by decide) (by decide), ?_, ?_⟩, fun _ _ => trivial⟩
     · simp only [healthProtoOf, etcdhttp.healthLin, ↓reduceIte]
       iintro #H !>
       isplit
@@ -103,21 +103,26 @@ theorem healthProto_addrOk (Fr : GName → IProp GF) [∀ t, Persistent (Fr t)] 
       isplit
       · iintro %h; exact absurd h.2 (by decide)
       · ipureintro; exact fun _ h => absurd h hns
-  sure := by
-    intro p hp R hR
+  · intro p hp R hR
     have hnl : R.path ∉ etcdhttp.healthLinPaths := by
       rw [hR]
-      simp only [etcdhttp.healthSurePaths, List.mem_cons, List.not_mem_nil, _root_.or_false] at hp
+      simp only [etcdhttp.healthSerPaths, etcdhttp.healthSurePaths, List.cons_append, List.nil_append, List.mem_cons,
+        List.not_mem_nil, _root_.or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl <;> decide
-    refine ⟨fun t w => ⟨healthProto_resp_other false Fr R t _ w (by decide) (by decide), ?_, ?_⟩, fun _ _ => trivial⟩
+    refine ⟨fun t w => ⟨healthProto_resp_other au Fr R t _ w (by decide) (by decide), ?_, ?_⟩, fun _ _ => trivial⟩
     · simp only [healthProtoOf]
       iintro - !>
       isplit
       · iintro %h; exact absurd h.1 hnl
       · ipureintro; exact fun _ _ => by decide
-    · simp only [etcdhttp.healthSure, Bool.false_eq_true, ↓reduceIte]
-      iintro #H
-      iexfalso; iexact H
+    · cases au <;> simp only [etcdhttp.healthSure, Bool.false_or, Bool.false_eq_true, ↓reduceIte]
+      · iintro #H
+        iexfalso; iexact H
+      · simp only [healthProtoOf]
+        iintro - !>
+        isplit
+        · iintro %h; exact absurd h.1 hnl
+        · ipureintro; exact fun h => absurd h (by decide)
 
 /-- What a client learns of a healthy answer to its own request. -/
 theorem healthProto_fresh (au : Bool) (γt : GName) (g : Option GName) (R : http.HReq) (t : GName) (w : List w8) (n : Nat)
@@ -131,7 +136,7 @@ theorem healthProto_fresh (au : Bool) (γt : GName) (g : Option GName) (R : http
   iapply Hf $$ %n Hn
 
 theorem healthProto_sure (γt : GName) (g : Option GName) (R : http.HReq) (t : GName) (st : w64) (w : List w8)
-    (h : R.path ∈ etcdhttp.healthSurePaths) :
+    (h : R.path ∈ etcdhttp.healthSerPaths ++ etcdhttp.healthSurePaths) :
     (healthProto (GF := GF) false γt g).resp R t st w ⊢ ⌜st ≠ W64 503⌝ := by
   simp only [healthProto, healthProtoOf]
   iintro #H
@@ -168,33 +173,41 @@ theorem healthProto_muxAnsOk (au : Bool) (Fr : GName → IProp GF) [∀ t, Persi
   ⟨fun R t => healthProto_resp_other au Fr R t _ _ (by decide) (by decide),
     fun R t w _ => healthProto_resp_other au Fr R t _ w (by decide) (by decide), fun _ => trivial, fun _ _ => trivial⟩
 
-/-- **A started member serves its health endpoints at an address of the plain protocol**, from its views. -/
-theorem healthServeAt_plain (hAlarms : EtcdServer.Alarms.spec (GF := GF) (hG := hG)) (s : Loc) (E : apply.AEnv GF)
-    (ρ : ReqNames) (γr : ReadNames) (a : GoString) (hau : ρ.kv.au = false) (ha : a ≠ []) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM ρ.kv.au s E ρ ∗
-      isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
-      srvRevokeBuilt s E ∗ srvRunPool s E γr ∗ healthAddrPlain ρ.kv.au a ⊢
-        |==> etcdhttp.healthServeAt s a := by
-  iintro ⟨#Hpkg, #Hq, #Hr, #Hlb, #Hcca, #Hrv, #Hrp, #Ha⟩
+/-- **A started member serves its health endpoints at an address of the protocol `healthProtoOf`**, from its views and
+what a completed linearizable read says there. -/
+theorem healthServeAt_of (hAlarms : EtcdServer.Alarms.spec (GF := GF) (hG := hG)) (s : Loc) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (a : GoString) (Fr : GName → IProp GF) [∀ t, Persistent (Fr t)] :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ etcdhttp.healthReadSrv s E ρ γr ∗
+      srvRevokeBuilt s E ∗ srvRunPool s E γr ∗ etcdhttp.healthFreshAt E γr (W64 0) Fr ∗
+      http.httpProtoAtG (Gg := hG.goose_globalGS) a (healthProtoOf ρ.kv.au Fr) ⊢ |==> etcdhttp.healthServeAt s a := by
+  iintro ⟨#Hpkg, #Hrd, #Hrv, #Hrp, #Hfr, #Ha⟩
   imod (monoNatLbOwn_0 (GF := GF) γr.committed) with #H0
   imodintro
-  ihave #Hrd := etcdhttp.healthReadSrv_of_member s E ρ γr hau $$ []
-  · iframe #
   ihave #Hsrv := etcdhttp.healthSrv_of_read hAlarms s E ρ γr $$ []
-  · iframe #
-  iunfold healthAddrPlain at Ha
-  rw [hau]
+  · ihave #Hrd' := Hrd
+    iunfold etcdhttp.healthReadSrv at Hrd'
+    icases Hrd' with ⟨#Hq, #Hr, -⟩
+    iframe #
   iunfold etcdhttp.healthServeAt
-  iexists (healthProtoOf false (fun _ => iprop(True))), E, ρ, γr, (W64 0), (fun _ => iprop(True))
+  iexists (healthProtoOf ρ.kv.au Fr), E, ρ, γr, (W64 0), Fr
   isplitr
-  · ipureintro; exact ⟨healthProto_addrOk _, healthProto_muxAnsOk _ _⟩
-  isplitr
-  · iapply Ha; ipureintro; exact ha
-  iframe Hsrv Hrv Hrp
-  isplitr
-  · iapply etcdhttp.healthFreshAt_true
+  · ipureintro; exact ⟨healthProto_addrOk _ _, healthProto_muxAnsOk _ _⟩
+  iframe Ha Hsrv Hfr Hrv Hrp
   iapply committedAtLeast_of_lb
   iExactEq H0; rfl
+
+/-- The same at an address of the plain protocol, whose `200` says nothing of the member's state. -/
+theorem healthServeAt_plain (hAlarms : EtcdServer.Alarms.spec (GF := GF) (hG := hG)) (s : Loc) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (a : GoString) (ha : a ≠ []) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ etcdhttp.healthReadSrv s E ρ γr ∗
+      srvRevokeBuilt s E ∗ srvRunPool s E γr ∗ healthAddrPlain ρ.kv.au a ⊢ |==> etcdhttp.healthServeAt s a := by
+  iintro ⟨#Hpkg, #Hrd, #Hrv, #Hrp, #Ha⟩
+  iapply healthServeAt_of hAlarms s E ρ γr a (fun _ => iprop(True))
+  iframe Hpkg Hrd Hrv Hrp
+  isplitr
+  · iapply etcdhttp.healthFreshAt_true
+  iunfold healthAddrPlain at Ha
+  iapply Ha; ipureintro; exact ha
 
 end mux
 

@@ -3,11 +3,15 @@
 generation has claimed its KV floor raises the floor to the revision the client named in the request table before it
 asked (`HealthProto.lean`), so the member's later answers, by this process or a restarted one, are at least that new.
 * `healthFreshAt_floor`: what `etcdhttp.HandleHealth` takes, at the member's protocol `healthFr γt (some γ)`.
+* `memberHealth_floor`: a started member claims its floors and serves its health endpoints (`MainLogger.wp_runB`'s
+  `hHealth`), whether or not it keeps a KV floor, in both auth modes.
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseBootFloor
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.HealthProto
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.HealthAddr
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberHealth
 
 @[expose] public section
 
@@ -105,5 +109,64 @@ theorem healthFreshAt_floor (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : 
     rw [hm]; rw [hL] at hn; have := hlog.2.1; omega) $$ Hseen
 
 end fresh
+
+section member
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [http_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
+variable [π : NetProtoGS]
+
+/-- **Before it is ready, the started member claims its floors and serves its health endpoints**, at its health address
+if it has one. -/
+theorem memberHealth_floor (hAlarms : EtcdServer.Alarms.spec (GF := GF) (hG := hG)) (au K : Bool) (s : Loc)
+    (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (mid : w64) (lm : lease.Mode) (γl : GName)
+    (g : Option GName) (Γ : DistView) (high : List EntryModel) (df : Option (Loc → apply.AEnv GF → IProp GF))
+    (a : GoString) (hcg : kvCongr ρ.rd.kv Γ.kv) {pub : Bool} :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      server.memberUpAt au K s ρ E₀ lg γn mid lm γl false high (df := df) (pub := pub) ∗
+      startBoth au g Γ mid high ∗ healthAddrAt (G := hG.goose_globalGS) au a g Γ.kv ⊢ |NC={⊤}=>
+        server.memberUpAt au K s ρ E₀ lg γn mid lm γl false high (df := df) (pub := pub) ∗
+          startClaimed au g Γ mid high E₀ ∗ □ (⌜a ≠ []⌝ → etcdhttp.healthServeAt s a) := by
+  iintro ⟨#Hpkg, Hup, Hst, #Ha⟩
+  ihave ⟨Hup, %E, %γw, %hE, #Hrd, #Hrv, #Hrp⟩ := server.memberUpAt_healthRead au K s ρ E₀ lg γn mid lm γl false high
+    _ df pub $$ Hup
+  iintro Hnc
+  imod startBoth_claim au g Γ mid high E₀ $$ [$Hst $Hnc] with ⟨Hnc, Hst, %H, #Hcl⟩
+  ihave Hs : iprop(|={⊤}=> □ (⌜a ≠ []⌝ → etcdhttp.healthServeAt (GF := GF) s a)) $$ []
+  · by_cases h : a = []
+    · imodintro; iintro !> %h'; exact absurd h h'
+    cases g with
+    | none =>
+      simp only [healthAddrAt]
+      imod healthServeAt_plain hAlarms s E { ρ with wait := γw } ρ.rd a h $$ [] with #Hs
+      · rw [show ({ ρ with wait := γw } : ReqNames).kv.au = au from hE.2]
+        iframe #
+      imodintro; iintro !> -; iexact Hs
+    | some γ =>
+      simp only [healthAddrAt, claimKvLink]
+      ihave ⟨%γt, #Ht, #Hp⟩ := Ha $$ %h
+      ihave #Hrm : isServerReadM ({ ρ with wait := γw } : ReqNames).kv.au s E ρ.rd $$ []
+      · iunfold etcdhttp.healthReadSrv at Hrd
+        icases Hrd with ⟨-, #Hr, -⟩
+        iexact Hr
+      ihave #Hfr := healthFreshAt_floor s E { ρ with wait := γw } Γ γ γt H (W64 0) hcg $$ []
+      · rw [show E.γs = E₀.γs from hE.1.1]
+        iframe Hrm Hcl Ht
+      imod healthServeAt_of hAlarms s E { ρ with wait := γw } ρ.rd a (healthFr γt (some γ)) $$ [] with #Hs
+      · rw [show ({ ρ with wait := γw } : ReqNames).kv.au = au from hE.2]
+        iframe #
+      imodintro; iintro !> -; iexact Hs
+  imod Hs with #Hs
+  imodintro
+  iframe Hnc Hup Hst Hs
+
+end member
 
 end Perennial.EtcdGrove.etcd_dist

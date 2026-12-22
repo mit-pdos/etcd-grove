@@ -516,7 +516,7 @@ theorem MainLogger.wp_runB {au : Bool}
     -- (#102 item 9) before it is ready, the started member serves its health endpoints if it has an address for them,
     -- and the start's `R` becomes what the `Serve` step takes
     (hHealth : ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName), ReqOK ρ → Pl γl →
-      memberUpAt au K s ρ E₀ lg γn idm lm γl false high (df := df) (pub := pub) ∗ R ⊢ |NC={⊤}=>
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ memberUpAt au K s ρ E₀ lg γn idm lm γl false high (df := df) (pub := pub) ∗ R ⊢ |NC={⊤}=>
         memberUpAt au K s ρ E₀ lg γn idm lm γl false high (df := df) (pub := pub) ∗ R' E₀ ∗
           □ (⌜m.health ≠ []⌝ → etcdhttp.healthServeAt s m.health))
     -- (#99, helper "http", 2026-12-19) the peer hashKV route's answer contract `Hk` (default: none), its content
@@ -722,6 +722,7 @@ theorem MainLogger.wp_runB {au : Bool}
   isplitl [Hup HR]
   · iapply (hHealth srv ρ E₀ γl Hcg HPl)
     iframe Hup HR
+    solve_pkg_init
   iintro ⟨Hup, HR, #Hhv⟩
   wp_join (Q := fun v => iprop(⌜v = executeVal ∨ v = returnVal #()⌝)) at (if: _ then _ else _) as %hvh
   · by_cases hh : m.health = []
@@ -752,22 +753,21 @@ theorem MainLogger.wp_runB {au : Bool}
     have hNSM := http.NewServeMux_ok (GF := GF)
     unfold http.NewServeMux_spec at hNSM
     wp_apply hNSM $$ [] as %mux Hmx
-    wp_auto
     wp_apply (etcdhttp.wp_HandleHealth_at wp_HandleHealth HLv Hmux lg mux srv m.health) $$ [Hmx] as Hmx
     · iframe Hmx; iframe #
-    wp_auto
+    (try wp_auto)
     wp_apply wp_fork $$ [Hlo Hmx]
     · (try wp_auto)
       wp_apply (etcdhttp.wp_ServeHealth_at hl mux m.health) $$ [Hlo Hmx] as %herr -
       · iframe Hlo Hmx
       ipureintro; exact isPanic_intoVal herr
-    wp_auto
+    (try wp_auto)
     ipureintro; exact Or.inl rfl
   rcases hvh with rfl | rfl
   rotate_left
   · wp_auto
     iapply HΦ; itrivial
-  wp_auto
+  (try wp_auto)
   -- `<-s.ReadyNotify()`
   wp_apply (readyForServe wp_ReadyNotify au K srv ρ E₀ lg γn idm lm γl high df pub) $$ [Hup] as %rdc ⟨%γrd, %P, #Hbc, Hready⟩
   · iframe Hup Hrr

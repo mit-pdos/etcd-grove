@@ -76,6 +76,60 @@ theorem kvFloorsFresh_none {α : Type} (xs : List α) (id : Nat → w64) :
   iintro -; itrivial
 
 omit hG in
+/-- **A KV floor for every member**, before the cluster's names exist. -/
+theorem kvFloorsFresh_alloc (ids : List w64) (hnd : ids.Nodup) :
+    ⊢ |==> ∃ kf : w64 → Option GName, ⌜∀ id ∈ ids, ∃ γ, kf id = some γ⌝ ∗
+        [∗list] id ∈ ids, kvFloorFresh (GF := GF) (kf id) := by
+  induction ids with
+  | nil =>
+    imodintro; iexists noFloor
+    isplitr
+    · ipureintro; exact fun _ h => absurd h List.not_mem_nil
+    iapply BigSepL.bigSepL_nil.2; iempintro
+  | cons x xs ih =>
+    rw [List.nodup_cons] at hnd
+    imod ih hnd.2 with ⟨%kf, %hkf, Hs⟩
+    imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γ, Ha, -⟩
+    imodintro
+    iexists fun id => if id = x then some γ else kf id
+    isplitr
+    · ipureintro
+      intro id hid
+      by_cases e : id = x
+      · exact ⟨γ, if_pos e⟩
+      · rw [if_neg e]; exact hkf id ((List.mem_cons.1 hid).resolve_left e)
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Ha]
+    · simp only [↓reduceIte, kvFloorFresh]; iexact Ha
+    iapply (BigSepL.bigSepL_mono (fun {i id} h => ?_)) $$ Hs
+    have hne : id ≠ x := fun e => hnd.1 (e ▸ List.mem_of_getElem? h)
+    simp only [if_neg hne]
+    iintro H; iexact H
+
+omit hG in
+/-- The same by the members' positions. -/
+theorem kvFloorsFresh_idx {α : Type} (xs : List α) (ids : List w64) (h : ids.length = xs.length)
+    (kf : w64 → Option GName) :
+    ([∗list] id ∈ ids, kvFloorFresh (GF := GF) (kf id)) ⊢
+      [∗list] i ↦ _x ∈ xs, kvFloorFresh (kf (ids.getD i (W64 0))) := by
+  induction ids generalizing xs with
+  | nil =>
+    cases xs with
+    | nil => exact .rfl
+    | cons => simp at h
+  | cons id ids ih =>
+    cases xs with
+    | nil => simp at h
+    | cons x xs =>
+      iintro H
+      ihave ⟨H0, H⟩ := BigSepL.bigSepL_cons.1 $$ H
+      iapply BigSepL.bigSepL_cons.2
+      isplitl [H0]
+      · iexact H0
+      ihave H := ih xs (by simpa using h) $$ H
+      iexact H
+
+omit hG in
 theorem memberKvRest_first (g : Option GName) (Γ : DistView) :
     kvFloorFresh (GF := GF) g ⊢ |==> memberKvRest g Γ := by
   cases g <;> simp only [kvFloorFresh, memberKvRest]

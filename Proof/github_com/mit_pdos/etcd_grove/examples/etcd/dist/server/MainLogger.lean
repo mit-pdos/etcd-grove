@@ -861,9 +861,10 @@ theorem MainLogger.wp_proof
     iStructNamed Hcfl
     ipersist lg
     ipersist s
-    icases memberUpOnL_healthRead wp_Alarms srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
-      (c.au idm) lm (c.ls idm) $$ [Hup] with ⟨Hup, %Eh, %ρh, %hρh, #Hhr, #Hhv, #Hhp⟩
-    · iframe Hup; iframe #
+    icases memberUpOnL_health srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
+      (c.au idm) lm (c.ls idm) hrau $$ [Hup] with ⟨Hup, %Eh, %ρh, %hρh, #Hhr, #Hhv, #Hhp⟩
+    · iframe Hup Hrt
+      iExactEq Hcca; rfl
     wp_join (Q := fun v => iprop(⌜v = executeVal ∨ v = returnVal #()⌝)) at (if: _ then _ else _) as %hvh
     · by_cases hh : m.health = []
       · simp only [hh, _root_.decide_true, Bool.not_true]
@@ -895,22 +896,21 @@ theorem MainLogger.wp_proof
       have hNSM := http.NewServeMux_ok (GF := GF)
       unfold http.NewServeMux_spec at hNSM
       wp_apply hNSM $$ [] as %mux Hmx
-      wp_auto
       wp_apply (etcdhttp.wp_HandleHealth_at wp_HandleHealth HLv Hmux lg mux srv m.health) $$ [Hmx] as Hmx
       · iframe Hmx; iframe #
-      wp_auto
+      (try wp_auto)
       wp_apply wp_fork $$ [Hlo Hmx]
       · (try wp_auto)
         wp_apply (etcdhttp.wp_ServeHealth_at hl mux m.health) $$ [Hlo Hmx] as %herr -
         · iframe Hlo Hmx
         ipureintro; exact isPanic_intoVal herr
-      wp_auto
+      (try wp_auto)
       ipureintro; exact Or.inl rfl
     rcases hvh with rfl | rfl
     rotate_left
     · wp_auto
       iapply HΦ; itrivial
-    wp_auto
+    (try wp_auto)
     -- `<-s.ReadyNotify()`
     wp_apply (wp_ReadyNotify srv) $$ [] as %rdc ⟨%γrd, #Hbc⟩
     · iexact Hrr
