@@ -109,7 +109,9 @@ theorem applierV3backend.UserGet.wp_proofQuery (hHdr : applierV3backend.newHeade
   isplitr
   · ipureintro; intro _; exact Hnn
   isplitr
-  · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, a0, []⟩; iexact Hro
+  · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, a0, []⟩
+    simp only [EtcdPb.pbAuthUserGetRespC_roC, EtcdPb.pbAuthUserListRespC_roC, EtcdPb.pbAuthRoleGetRespC_roC, EtcdPb.pbAuthRoleListRespC_roC, EtcdPb.pbAuthStatusRespC_roC]
+    iexact Hro
   iunfold queryAns
   iright
   iexists sta, a0
@@ -176,7 +178,9 @@ theorem applierV3backend.UserList.wp_proofQuery (hHdr : applierV3backend.newHead
   isplitr
   · ipureintro; intro _; exact Hnn
   isplitr
-  · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, names, []⟩; iexact Hro
+  · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, names, []⟩
+    simp only [EtcdPb.pbAuthUserGetRespC_roC, EtcdPb.pbAuthUserListRespC_roC, EtcdPb.pbAuthRoleGetRespC_roC, EtcdPb.pbAuthRoleListRespC_roC, EtcdPb.pbAuthStatusRespC_roC]
+    iexact Hro
   iunfold queryAns
   iright
   iexists sta, names
@@ -269,7 +273,9 @@ theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeade
   isplitr
   · ipureintro; intro _; exact Hnn
   isplitr
-  · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, ks, []⟩; iexact Hro
+  · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, ks, []⟩
+    simp only [EtcdPb.pbAuthUserGetRespC_roC, EtcdPb.pbAuthUserListRespC_roC, EtcdPb.pbAuthRoleGetRespC_roC, EtcdPb.pbAuthRoleListRespC_roC, EtcdPb.pbAuthStatusRespC_roC]
+    iexact Hro
   iunfold queryAns
   iright
   iexists sta, (ks.map (fun k => (⟨k.permType, k.key, k.rangeEnd⟩ : auth.PermW)))
@@ -338,7 +344,9 @@ theorem applierV3backend.RoleList.wp_proofQuery (hHdr : applierV3backend.newHead
   isplitr
   · ipureintro; intro _; exact Hnn
   isplitr
-  · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, names, []⟩; iexact Hro
+  · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, names, []⟩
+    simp only [EtcdPb.pbAuthUserGetRespC_roC, EtcdPb.pbAuthUserListRespC_roC, EtcdPb.pbAuthRoleGetRespC_roC, EtcdPb.pbAuthRoleListRespC_roC, EtcdPb.pbAuthStatusRespC_roC]
+    iexact Hro
   iunfold queryAns
   iright
   iexists sta, names
@@ -408,7 +416,9 @@ theorem applierV3backend.AuthStatus.wp_proofQuery (hHdr : applierV3backend.newHe
   isplitr
   · ipureintro; intro _; exact Hnn
   isplitr
-  · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, en, rev, []⟩; iexact Hro
+  · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, en, rev, []⟩
+    simp only [EtcdPb.pbAuthUserGetRespC_roC, EtcdPb.pbAuthUserListRespC_roC, EtcdPb.pbAuthRoleGetRespC_roC, EtcdPb.pbAuthRoleListRespC_roC, EtcdPb.pbAuthStatusRespC_roC]
+    iexact Hro
   iunfold queryAns
   iright
   iexists sta, (en, rev)
