@@ -440,11 +440,6 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         isplitl []
         · iexists mp; iframe Maintenance; ipureintro; exact Hmpn
         iexists _; iframe epMu; ipureintro; exact Hv5nn
-      -- (#101 item 6) one attempt per call, at the client's configuration
-      isplitl []
-      · iintro !> %cfg' #Hcfg' %h1
-        iapply (onceClient_of «$r0_ptr» conn eps cfg' h1)
-        iframe HkvS HconnG Hready Hcfg'
       -- (#101 item 6 D) its `Auth` over its `conn` field
       iexists conn, ap
       iunfold clientKVAtS at HkvS

@@ -25,7 +25,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `reuseOrNewWithCallOptions(opt, retryOptions)`: `opt` itself if there is no option, otherwise
 a copy the options' closures write (`optApplyOk`): read-only options either way
-(`retryOptsAt`). (#101 item 6, 2026-12-21) With `mxs`, one entry per option, each option setting the retry bound
+(`retryOptsAt`). (#101 item 7, 2026-12-21) With `mxs`, one entry per option, each option setting the retry bound
 or keeping it (`optApplyKeep`'s `mx`, at `mxs[i]?`), the bound after them (`mxAfter`); `mxs = []` says nothing
 (`optApplyKeeps_nil`). -/
 abbrev reuseOrNewWithCallOptions.spec : Prop :=
@@ -40,7 +40,7 @@ abbrev reuseOrNewWithCallOptions.spec : Prop :=
       ⌜ros = [] → o' = o⌝ ∗
       □ (⌜kp = true⌝ -∗ ∀ p : go_etcd_io.etcd.client.v3.retryPolicy,
           retryOptsPol o p -∗ retryOptsPol o' p) ∗
-      -- (#101 item 6) the retry bound, with one entry per option
+      -- (#101 item 7) the retry bound, with one entry per option
       □ (⌜mxs.length = ros.length⌝ -∗ ∀ n : w64, retryOptsMax o n -∗ retryOptsMax o' (mxAfter mxs n)) }}
 
 end spec

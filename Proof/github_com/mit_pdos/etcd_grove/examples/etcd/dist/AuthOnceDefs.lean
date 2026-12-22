@@ -6,7 +6,7 @@ committed prefix `L` extends `L₀`. Definitions only. Lean-first (no Rocq count
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthViewDist
-public import Proof.go_etcd_io.etcd.client.v3.InvOnce
+public import Proof.go_etcd_io.etcd.client.v3.InvRefund
 
 @[expose] public section
 

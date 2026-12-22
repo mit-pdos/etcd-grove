@@ -2596,16 +2596,13 @@ instance etcdInterceptorOk_persistent (ic : GoFunc) : Persistent (etcdIntercepto
 /-- **The attempt modes of the retry interceptor's contract**: any number of attempts (a
 persistent precondition), or a write that is never retried (D29: a refusal-free connection and
 no retry option, so the call's policy is the default `nonRepeatable`, which the interceptor
-retries only after a refusal), or (#101 item 6, 2026-12-21) any call with no retry option on an
-interceptor whose retry bound is at most one (`MaxUnaryRetries: 1`: one attempt; only such an
-interceptor meets the mode, `etcdInterceptorOk1`), or (`refund`, 2026-12-22) any call with no retry option,
+retries only after a refusal), or (`refund`, #101 item 6, 2026-12-22) any call with no retry option,
 whatever the retry bound, for a caller that gets its precondition back from a refusal: such a call is sent
 again only after a refusal (`refusalDescs`: `shouldRefreshToken`, the learner's and the old balancer's in
 `isSafeRetry`), a context error being returned (the fork's `8a24be2a3`). -/
 inductive AttemptMode where
   | any
   | write
-  | once
   | refund
   deriving DecidableEq
 
@@ -2646,7 +2643,6 @@ def modePre (md : AttemptMode) (method : GoString) (addr : List GoString) (vs : 
   match md with
   | .any => iprop(□ ▷ P)
   | .write => iprop(▷ P ∗ ⌜kvMethod method ∧ scalarOpts vs⌝ ∗ noRefusalFor method addr)
-  | .once => iprop(▷ P ∗ ⌜scalarOpts vs⌝)
   | .refund => iprop(▷ P ∗ ⌜scalarOpts vs⌝ ∗
       □ (∀ d : GoString, ⌜d ∈ go_etcd_io.etcd.cache.v3.refusalDescs⌝ -∗ Ψe d ={⊤}=∗ ▷ P))
 
@@ -2699,11 +2695,11 @@ instance etcdInterceptorOkR_persistent (ic : GoFunc) :
 
 /-- The modes of the contract an etcd client's connection has (D29; `.refund` since 2026-12-22). -/
 theorem etcdInterceptorOkM_split (ic : GoFunc) :
-    (□ ∀ md : AttemptMode, ⌜md ≠ .once⌝ → etcdInterceptorOkM (GF := GF) md ic) ⊢
+    (□ ∀ md : AttemptMode, etcdInterceptorOkM (GF := GF) md ic) ⊢
       etcdInterceptorOk ic ∗ etcdInterceptorOkW ic ∗ etcdInterceptorOkR ic := by
   iintro #H
   isplitl []
-  · ihave #H0 := H $$ %AttemptMode.any %(by decide)
+  · ihave #H0 := H $$ %AttemptMode.any
     unfold etcdInterceptorOkM etcdInterceptorOk
     iintro !> %conn %addr %ics %dopts %inv %method %Req %Rep %hreq %hrep %Spec %m %Φ %Ψe %ctx %cd %om
       %inp %out %opts %vs %Ψ !> ⟨Htok, #Hgc, #Hinv, #Hrpc, #Hpre, #Hctx, #Hom, Hsend, Hblank, #Hopts, #Hok, #Hsz⟩ HΨ
@@ -2713,10 +2709,10 @@ theorem etcdInterceptorOkM_split (ic : GoFunc) :
     iframe #
     iframe
   isplitl []
-  · ihave #H2 := H $$ %AttemptMode.write %(by decide)
+  · ihave #H2 := H $$ %AttemptMode.write
     unfold etcdInterceptorOkW
     iexact H2
-  · ihave #H2 := H $$ %AttemptMode.refund %(by decide)
+  · ihave #H2 := H $$ %AttemptMode.refund
     unfold etcdInterceptorOkR
     iexact H2
 

@@ -83,8 +83,8 @@ instance retryOptsAt_persistent (o : Loc) : Persistent (retryOptsAt (GF := GF) o
 
 /-- **A `retryOption`'s closure `f`, keeping the retry policy** (persistent; 2026-10-21, D29): as
 `optApplyOk`, and with `kp`, the retry policy kept (the dial's `withMax`, `withBackoff`; not a
-call's, which may set it). With `mx = some m` (#101 item 6, 2026-12-21: the retry bound tracked to the
-interceptor, `MaxUnaryRetries: 1`), the bound `max` set to `n` (`m = some n`: `withMax n`) or kept
+call's, which may set it). With `mx = some m` (#101 item 7, 2026-12-21: the retry bound tracked to the
+stream interceptor, `withMax(0)`), the bound `max` set to `n` (`m = some n`: `withMax n`) or kept
 (`m = none`: `withBackoff`); `mx = none` says nothing of it. -/
 def optApplyKeep (f : GoFunc) (kp : Bool := false) (mx : Option (Option w64) := none) : IProp GF :=
   iprop(□ ∀ (o : Loc) (ov : go_etcd_io.etcd.client.v3.options),
@@ -97,7 +97,7 @@ def optApplyKeep (f : GoFunc) (kp : Bool := false) (mx : Option (Option w64) := 
 /-- **The retry bound after options that set it (`some n`) or keep it (`none`)**, from `n`. -/
 def mxAfter (mxs : List (Option w64)) (n : w64) : w64 := mxs.foldl (fun acc mx => mx.getD acc) n
 
-/-- **The read-only options `o` with the retry bound `n`** (persistent; #101 item 6). -/
+/-- **The read-only options `o` with the retry bound `n`** (persistent; #101 item 7). -/
 def retryOptsMax (o : Loc) (n : w64) : IProp GF :=
   iprop(∃ ov : go_etcd_io.etcd.client.v3.options, o ↦□ ov ∗ ⌜ov.max' = n⌝)
 
@@ -134,6 +134,19 @@ theorem optApplyKeep_unkeep (f : GoFunc) (kp : Bool) (mx : Option (Option w64)) 
   iexists ov'
   iframe Ho Hok
   ipureintro; exact ⟨fun h => (by cases h), Hm.2⟩
+
+/-- An option is one with nothing said of the retry bound (the unary interceptor's options). -/
+theorem optApplyKeep_unmax (f : GoFunc) (kp : Bool) (mx : Option (Option w64)) :
+    optApplyKeep (GF := GF) f kp mx ⊢ optApplyKeep f kp := by
+  iintro #Hf
+  unfold optApplyKeep
+  iintro !> %o %ov %Φ !> Hpre HΦ
+  wp_apply Hf $$ Hpre as Hres
+  icases Hres with ⟨%ov', Ho, #Hok, %Hm⟩
+  iapply HΦ
+  iexists ov'
+  iframe Ho Hok
+  ipureintro; exact ⟨Hm.1, fun m h => (by cases h)⟩
 
 /-- **The read-only options `o` with the retry policy `p`** (persistent; D29). -/
 def retryOptsPol (o : Loc) (p : go_etcd_io.etcd.client.v3.retryPolicy) : IProp GF :=

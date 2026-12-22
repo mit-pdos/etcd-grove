@@ -2,9 +2,8 @@
 
 # The admin calls of the `authAdmin` workload, linked (#101 item 6, option 2, stage (D), 2026-12-21)
 
-The eleven `Auth_<M>_dist.specO` (an admin call whose history update is fired at most once, on any client since S12,
-2026-12-22) over the client's `authClient.<M>` proofs, and `New_user_dist.specO`/`New_anon_dist.specO` (the
-client and its retry bound) over `clientv3.New`'s: for `RunAuthAdmin`'s linking module.
+The eleven `Auth_<M>_dist.specO` (an admin call whose history update is fired at most once, on any client) over
+the client's `authClient.<M>` proofs: for `RunAuthAdmin`'s linking module.
 -/
 module
 
@@ -21,8 +20,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthUserRe
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthRoleRevokePermissionDistO
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthRoleDeleteDistO
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthUserChangePasswordDistO
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewUserDistO
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewAnonDistO
 
 @[expose] public section
 
@@ -79,14 +76,6 @@ theorem wp_Auth_RoleDelete_distO [HasExt reflectExt] : etcd_dist.authd.Auth_Role
 
 theorem wp_Auth_UserChangePassword_distO [HasExt reflectExt] : etcd_dist.authd.Auth_UserChangePassword_dist.specO (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_UserChangePassword_dist.wp_proofO Perennial.EtcdGrove.client.v3.authClient.wp_UserChangePassword
-
-theorem wp_New_user_distO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    etcd_dist.authd.New_user_dist.specO (GF := GF) (hG := hG) :=
-  etcd_dist.authd.New_user_dist.wp_proofO client.v3.clientv3.wp_New context.wp_ErrAny
-
-theorem wp_New_anon_distO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    etcd_dist.authd.New_anon_dist.specO (GF := GF) (hG := hG) :=
-  etcd_dist.authd.New_anon_dist.wp_proofO client.v3.clientv3.wp_New
 
 end links
 

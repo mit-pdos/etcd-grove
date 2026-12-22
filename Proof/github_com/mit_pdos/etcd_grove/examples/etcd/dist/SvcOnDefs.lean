@@ -80,7 +80,7 @@ instance hdrBindV_persistent (cl : Option Cluster) (tok : Option GoString) (hm :
 /-- **`histAu1` at the view** (`ProposeOn.lean`'s text, the requested log's name `γl` in place of a member's
 `ServerRaftNames`: `srvReqLogLb γ` is `monoListLbOwn γ.raft.log`, `histAu1_eq_V`; `histAu` is its `□`,
 `histAu_eq_V`). Fired at most once: an ordinary resource since #101 item 6 (2026-12-21; until then `histAu`'s
-`□ AU`), so a client whose admin calls make one attempt can offer it. -/
+`□ AU`), which a refused attempt gives back. -/
 def histAuV (γl : GName) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel)
     (Q : List auth.AuthState → IProp GF) : IProp GF :=
   iprop(AU <{ ∃∃ (hs : List auth.AuthState), authHistView γk hs }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
