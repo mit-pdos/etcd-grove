@@ -342,6 +342,9 @@ translate = [
   "retryMaintenanceClient.Defragment", "retryMaintenanceClient.HashKV", "retryMaintenanceClient.Status", "retryMaintenanceClient.Alarm",
   # #101 item 10 (the moveLeader workload): MoveLeader, through the same three layers
   "Client.MoveLeader", "maintenance.MoveLeader", "retryMaintenanceClient.MoveLeader",
+  # #102 item 10 (the downgrade workload): Downgrade, through the same three layers
+  "Client.Downgrade", "maintenance.Downgrade", "retryMaintenanceClient.Downgrade",
+  "DowngradeValidate", "DowngradeEnable", "DowngradeCancel",
   # (prove-ps2-rqb, 2026-11-22) the backoff functions: client.go's `roundRobinQuorumBackoff`,
   # retry_interceptor.go's `backoffLinearWithJitter` and the variable `defaultOptions` it initializes,
   # utils.go's `jitterUp` (float arithmetic over `math/rand.Float64`, the trust-boundary axiom
