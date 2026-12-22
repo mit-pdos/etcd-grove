@@ -71,6 +71,9 @@ now gives no token, so nothing is claimed.
 
 ## The trust-base rows
 
+These are the rows of the two fixes before the pin in `srvOptsIs` (`grpc-server-options.md`) and before the repair of the
+replies' `send`; they are to be recounted once, with all of them.
+
 Both fixes together, against `lean` `14234ac57ad`: three rows change, none is new or gone. Each is in the main baseline and
 in the collections listed.
 
@@ -80,8 +83,9 @@ in the collections listed.
 | `grpc.ClientConn.NewStream.wp_proof` | 13721529060228190949 -> 4791993692045096322 | `cliStreamIs` | + | less |
 | `grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk` | 8921077411718284990 -> 7197055948617682155 | `srvRawStreamIs` | + and - | mixed |
 
-Each changed definition is weaker than before (read, not proved in Lean): one use instead of any number, or an error case
-that gives less. The signs are from two polarity walks that agree, one walk per definition.
+Each changed definition is weaker than before, proved in Lean: the old text implies the new one for `grpcDecOk`,
+`srvRawStreamIs`, `srvRawStreamIsW`, `srvStreamIs`, `cliStreamIs` and `cliBidiStreamIs` (`grpc-dec-reuse/Weaker.lean`, kept
+as text; built 2026-12-22, `#print axioms`: Lean's three for each). The signs are from two polarity walks that agree, one walk per definition.
 
 The interceptor is given a stream and gives one to the handler. The one it gives promises less. The one it is given also
 promises less, so there the axiom claims more: that the interceptor works on a stream with no receive after an error. That
