@@ -577,7 +577,7 @@ theorem aa_good (k : Nat) (rq : apply.IRRModel) (hq : aaRq k rq) :
       simp_all [aaFits, aaV, bump, putUser]
   | 15, h =>
     obtain ⟨cm, rfl, -⟩ := h
-    exact ⟨_, ks_changePw cm, changePw_good _ _ _⟩
+    exact ⟨_, ks_changePw cm, changePw_good _ _ _ _⟩
   | 16, h =>
     subst h
     refine ⟨_, ks_userDelete _, userDelete_good _ _ _ ?_⟩

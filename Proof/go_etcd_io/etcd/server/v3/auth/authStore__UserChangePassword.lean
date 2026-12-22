@@ -220,6 +220,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
       let st1 : AuthState := changePw st0 name (selectPwBytes pw hpw)
       have hput : putUserRec st0 urN (selectPwBytes pw hpw) = st1 :=
         putUserRec_changePw st0 urN _ (by rw [Hur.1, ← Hur.2.1]) Hur.2.2.2.1
+      rw [hput]
       (try wp_auto)
       have hnp : st0.noPw name = false := by rw [← Hur.2.2.2.1]; simpa using Hif
       have hstep : userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw) st0 = .next (bump st1) := by
@@ -340,6 +341,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
     let st1 : AuthState := changePw st0 name (none : Option (List w8))
     have hput : putUserRec st0 urN (none : Option (List w8)) = st1 :=
       putUserRec_changePw st0 urN _ (by rw [Hur.1, ← Hur.2.1]) Hur.2.2.2.1
+    rw [hput]
     (try wp_auto)
     have hnp : st0.noPw name = true := by rw [← Hur.2.2.2.1]; simpa using Hif
     have hstep : userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw) st0 = .next (bump st1) := by
@@ -632,6 +634,7 @@ theorem auth.authStore.UserChangePassword.wp_batch
       let st1 : AuthState := changePw st0 name (selectPwBytes pw hpw)
       have hput : putUserRec st0 urN (selectPwBytes pw hpw) = st1 :=
         putUserRec_changePw st0 urN _ (by rw [Hur.1, ← Hur.2.1]) Hur.2.2.2.1
+      rw [hput]
       (try wp_auto)
       have hnp : st0.noPw name = false := by rw [← Hur.2.2.2.1]; simpa using Hif
       have hstep : userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw) st0 = .next (bump st1) := by
@@ -752,6 +755,7 @@ theorem auth.authStore.UserChangePassword.wp_batch
     let st1 : AuthState := changePw st0 name (none : Option (List w8))
     have hput : putUserRec st0 urN (none : Option (List w8)) = st1 :=
       putUserRec_changePw st0 urN _ (by rw [Hur.1, ← Hur.2.1]) Hur.2.2.2.1
+    rw [hput]
     (try wp_auto)
     have hnp : st0.noPw name = true := by rw [← Hur.2.2.2.1]; simpa using Hif
     have hstep : userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw) st0 = .next (bump st1) := by
