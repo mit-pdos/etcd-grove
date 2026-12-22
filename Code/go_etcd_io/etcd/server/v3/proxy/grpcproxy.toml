@@ -1,0 +1,11 @@
+# #102 item 1. The request conversions require only clientv3 and etcdserverpb.
+# Include the already translated imports used by the package's other struct types.
+translate = ["!*", "DelRequestToOp", "PutRequestToOp"]
+imports = [
+  "!*", "context", "sync", "go.uber.org/zap",
+  "go.etcd.io/etcd/client/v3", "go.etcd.io/etcd/api/v3/etcdserverpb",
+  "go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb",
+  "go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb",
+  "go.etcd.io/etcd/server/v3/storage/mvcc",
+]
+translate_types = true
