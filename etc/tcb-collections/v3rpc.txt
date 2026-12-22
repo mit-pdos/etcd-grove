@@ -30,7 +30,7 @@ axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc_prometheus.NewServerMetrics.implOk 15499200416194469411
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 11466008475105519613
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 13980503842211223768
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 8921077411718284990
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 3361729816273762145
 axiom http.NewRequest_implOk 7354627297161122378
 axiom http.RespClose_implOk 3555361435916232639
@@ -70,7 +70,9 @@ axiom txnRequestStringer.String.implOk 17748362842457758227
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 8391825171608197921
+axiom v3rpc.logUnaryRequestStats.implOk 6793874269892911099
+axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
+axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 12978850841817076773
 axiom v3rpc.wp_WithTimeout_weak 17067667311133941895
