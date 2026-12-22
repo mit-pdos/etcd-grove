@@ -671,6 +671,13 @@ EtcdServer__StoppingNotify:
 # The stop (the restart plan's R2b-2, 2026-11-02): `HardStop` over the stop right
 # (`srvStopRight`, `InvRestart.lean`).
 EtcdServer__HardStop:
+# (#102 item 6, 2026-12-22) the graceful stop: the leadership transfer tried first (server.go:1347-1377),
+# then `HardStop` at any escrow and request (`EtcdServer.HardStop.specG`)
+membership_RaftCluster__VotingMemberIDs: sort_Sort types_IDSlice__Len types_IDSlice__Less types_IDSlice__Swap
+EtcdServer__hasMultipleVotingMembers: membership_RaftCluster__VotingMemberIDs
+longestConnected: time_Time__IsZero
+EtcdServer__TryTransferLeadershipOnShutdown: EtcdServer__Logger EtcdServer__isLeader EtcdServer__MemberID types_ID__String zap_String EtcdServer__Lead zap_Logger__Info EtcdServer__hasMultipleVotingMembers membership_RaftCluster__VotingMemberIDs longestConnected config_ServerConfig__ReqTimeout EtcdServer__MoveLeader
+EtcdServer__Stop: EtcdServer__Logger EtcdServer__TryTransferLeadershipOnShutdown EtcdServer__MemberID types_ID__String zap_String zap_Error zap_Logger__Warn =EtcdServer.HardStop.wp_proofG
 EtcdServer__Cleanup: lease_lessor__Stop =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_shapes_law backend__Close
 EtcdServer__LeaderChanged: Notifier__Receive
 EtcdServer__FirstCommitInTermNotify: Notifier__Receive
