@@ -13,6 +13,7 @@ axiom strings.ToLower.implOk 14179716517871294689
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
+opaque Perennial.github_com.Masterminds.semver.v3.StrictNewVersion.impl
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl

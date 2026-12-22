@@ -11,6 +11,7 @@ axiom proto.EqualStatus.implOk 8659041911876047228
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
+opaque Perennial.github_com.Masterminds.semver.v3.StrictNewVersion.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl

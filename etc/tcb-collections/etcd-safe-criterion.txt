@@ -39,9 +39,6 @@ mention EtcdServer.leaseTimeToLive.implOk nodeBoot
 mention EtcdServer.leaseTimeToLive.implOk raftPropose
 mention EtcdServer.leaseTimeToLive.implOk srvRaftLogInv
 mention EtcdServer.leaseTimeToLive.implOk srvRaftNode
-mention EtcdServer.monitorClusterVersions.implOk raftPropose
-mention EtcdServer.monitorClusterVersions.implOk srvRaftLogInv
-mention EtcdServer.monitorClusterVersions.implOk srvRaftNode
 mention EtcdServer.monitorStorageVersion.implOk raftPropose
 mention EtcdServer.monitorStorageVersion.implOk srvRaftLogInv
 mention EtcdServer.monitorStorageVersion.implOk srvRaftNode
