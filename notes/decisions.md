@@ -45802,3 +45802,21 @@ request any more: unsound (#84 7554349777, the full sender table).
 `Proof/net/http/LeaseIntBody.lean`, which imports only `leasepb`'s wire format: the one etcd predicate the boundary
 names. **Phase B** (after the one-triple) can drop it: once `leaseTimeToLive` is proved over `leasehttp.ClientDo`, it
 takes the protocol's `req` itself, and the path can leave `namesOnlyReq` altogether.
+
+## The auth queries: one relation for the answer, five client specs (2026-12-22 · #102 item 5, branch `d4-authq/2026-12-22`)
+
+**What there was.** No spec above the auth store said what UserGet, UserList, RoleGet, RoleList or AuthStatus answer:
+the apply layer admitted none of the first four, and the client had no triple for any.
+
+**Decision.** `auth.authQueryAns st user q a` (`auth/AuthQuery.lean`): at the auth state `st`, `a` may be told to the
+principal `user` and is what `st` says. The apply thread (`apply.authQueryAr`), the proposer and the client
+(`authAnsweredD`) all use this relation. The queries have their own type `AuthQuery` with an answer type per query, and stay
+out of `adminNext`/`adminDispatchKind`: they are raft requests, but not requests that change the auth state.
+
+**The client specs** (`Auth_<M>_dist.spec`) state the answer at a prefix `L` of the requested log above the caller's lower
+bound `L₀`, as the admin requests' do, and not as an atomic update: a caller whose own admin requests are the only ones
+gets exact answers (`aaSess_fixed`), and passing one call's `L` as the next one's `L₀` gives monotone reads.
+
+**Left out, on purpose:** the response's `Header`; why a call failed; and the permissions of the role `root`, if somebody
+added it (etcd answers a fixed permission; the store's `roleGetOut` leaves it open too). `AuthStatus`'s revision is stated as
+the state's own, which costs nothing (`Revision.spec`); no workload compares it.
