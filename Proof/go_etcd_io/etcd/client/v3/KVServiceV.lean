@@ -422,7 +422,7 @@ theorem etcdRangeSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AE
   isplitl [HΨc]
   · iexact HΨc
   isplitr
-  · iintro !> %d %h1 %h2 -; iapply HΨo $$ %d %h1 %h2
+  · iintro !> %d %h1 %h2 %h3; iapply HΨo $$ %d %h1 %h2 %h3
   isplitl [Hf]
   · isplit
     · iintro #Hr
