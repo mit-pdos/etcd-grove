@@ -13,7 +13,7 @@ witness `sp.msgOk (.sync m bs)`) over `swift.runInv` (RunInvD.lean), from `handl
   (the Go maps as `↦$□` over `swift.gmapOfList` of their entries);
 * `sp.syncIs_facts`: a ballot's `MSync` is of a positive ballot and has distinct ids
   (`sync_ok`: `M = recoverSync N reps`, `sp.recoverSync_nodup`);
-* `swift.runArm_sync`: a later ballot than the run loop's: `specIR` (its row disjunct is
+* `swift.Replica.handleSync.wp_proofRunArmSync`: a later ballot than the run loop's: `specIR` (its row disjunct is
   `locAt b' = []`, `localOk`); an equal or older one: `handleSync`'s first `return`, proved here
   (its first lines: `r.ballot > msg.Ballot || (r.ballot == msg.Ballot && r.status == NORMAL)`).
 -/
@@ -390,7 +390,7 @@ theorem swift.runLoopCtx_send (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : 
 
 set_option maxRecDepth 4096 in
 /-- **The `sync` arm** (see the file header). -/
-theorem swift.runArm_sync (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swift.RunX)
+theorem swift.Replica.handleSync.wp_proofRunArmSync (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swift.RunX)
     (wp_hs : swift.Replica.handleSync.specIR (hG := hG) (fun _ => swift.descDS γ γc γm x rp)
       (swift.descEpS γ γc γm x rp) (fun b => swift.descDF (x.DR γ b)) (swift.stopPS x) γ γc γm x.γl x.γw x.γv x.γd x.γe x.γo
       x.syncN rp x.rr (swift.descPC γ γc γm x rp))

@@ -38,7 +38,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- A GetState from an `addrOk` source. -/
-theorem replica.wp_onGetState (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
+theorem replica.Replica.onGetState.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
     (src : ipv4port.IPv4Port) (ev : events.GetState) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp ∗ network.addrOk tcp src }}
@@ -93,7 +93,7 @@ theorem replica.wp_onGetState (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc
       simp only [replica.repOf] at this
       rw [Hopnum, Hid.1]; exact this)
     $$ Hsize Hsys Hrep Hnil with ⟨Hrep, #Hnsf⟩
-  wp_apply (replica.wp_sendNewState H rp v γ tcp C F src ev.OpNum' lg hk0 hkl) $$ [Hr Hsender]
+  wp_apply (replica.Replica.sendNewState.wp_proof H rp v γ tcp C F src ev.OpNum' lg hk0 hkl) $$ [Hr Hsender]
     as %err ⟨Hr, Hsender, #Herr⟩
   · iframe Hr Hsender Hsrc Hlog Hnsf
     unfold replica.sendCtx

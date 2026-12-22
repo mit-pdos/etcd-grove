@@ -46,7 +46,7 @@ set_option goose.wp.extras true
 /-! ## Encoding -/
 
 /-- `rpcPutU64(b, x)`: `b` with `x`'s 8 bytes (little-endian) appended. -/
-theorem wp_rpcPutU64 (b : GoSlice) (bs : List w8) (x : w64) :
+theorem rpcPutU64.wp_proof (b : GoSlice) (bs : List w8) (x : w64) :
     {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
       (App (App (Val (@! rpcPutU64)) (Val #b)) (Val #x))
     {{ (b' : GoSlice), RET #b'; b' ↦* (bs ++ u64Le x) ∗ ownSliceCap w8 b' (DFrac.own 1) }} := by
@@ -67,57 +67,57 @@ abbrev encFn (f : GoString) (v : val) (e : List w8) (R : IProp GF) : Prop :=
       (App (App (Val (@! f)) (Val #b)) (Val v))
     {{ (b' : GoSlice), RET #b'; b' ↦* (bs ++ e) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ R }}
 
-theorem wp_rpcEnc_t8 (x : w64) : encFn (GF := GF) rpcEnc_t8 #x (encU64 x) iprop(True) := by
+theorem rpcEnc_t8.wp_proof (x : w64) : encFn (GF := GF) rpcEnc_t8 #x (encU64 x) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   iapply HΦ
   iframe
 
-theorem wp_rpcEnc_t5 (x : w64) : encFn (GF := GF) rpcEnc_t5 #x (encU64 x) iprop(True) := by
+theorem rpcEnc_t5.wp_proof (x : w64) : encFn (GF := GF) rpcEnc_t5 #x (encU64 x) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   iapply HΦ
   iframe
 
-theorem wp_rpcEnc_t18 (x : w64) : encFn (GF := GF) rpcEnc_t18 #x (encU64 x) iprop(True) := by
+theorem rpcEnc_t18.wp_proof (x : w64) : encFn (GF := GF) rpcEnc_t18 #x (encU64 x) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   iapply HΦ
   iframe
 
-theorem wp_rpcEnc_t19 (x : w64) : encFn (GF := GF) rpcEnc_t19 #x (encU64 x) iprop(True) := by
+theorem rpcEnc_t19.wp_proof (x : w64) : encFn (GF := GF) rpcEnc_t19 #x (encU64 x) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   iapply HΦ
   iframe
 
-theorem wp_rpcEnc_t7 (x : w8) :
+theorem rpcEnc_t7.wp_proof (x : w8) :
     encFn (GF := GF) rpcEnc_t7 #x (encU64 (W64 (uint.Z x))) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   iapply HΦ
   iframe
 
-theorem wp_rpcEnc_t11 (x : w8) :
+theorem rpcEnc_t11.wp_proof (x : w8) :
     encFn (GF := GF) rpcEnc_t11 #x (encU64 (W64 (uint.Z x))) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   iapply HΦ
   iframe
 
-theorem wp_rpcEnc_t14 (x : Bool) : encFn (GF := GF) rpcEnc_t14 #x (encBool x) iprop(True) := by
+theorem rpcEnc_t14.wp_proof (x : Bool) : encFn (GF := GF) rpcEnc_t14 #x (encBool x) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
@@ -141,13 +141,13 @@ theorem wp_rpcEnc_t14 (x : Bool) : encFn (GF := GF) rpcEnc_t14 #x (encBool x) ip
     iapply HΦ
     iframe
 
-theorem wp_rpcEnc_t15 (s : GoString) :
+theorem rpcEnc_t15.wp_proof (s : GoString) :
     encFn (GF := GF) rpcEnc_t15 #s (rpctransport.encStr s) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
   wp_apply wp_string_len s as %Hlen
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   wp_apply wp_string_to_bytes s as %sl ⟨Hsl, -⟩
   wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl] as %b2 ⟨Hb, Hcap, -⟩
   iapply HΦ
@@ -164,27 +164,27 @@ macro "sent_u64_proof" : tactic => `(tactic| (
   iapply HΦ
   ipureintro; trivial))
 
-theorem wp_rpcSent_t8 (x : w64) :
+theorem rpcSent_t8.wp_proof (x : w64) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t8)) (Val #x))
     {{ RET #(decide (x ≠ W64 0)); True }} := by
   sent_u64_proof
 
-theorem wp_rpcSent_t5 (x : w64) :
+theorem rpcSent_t5.wp_proof (x : w64) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t5)) (Val #x))
     {{ RET #(decide (x ≠ W64 0)); True }} := by
   sent_u64_proof
 
-theorem wp_rpcSent_t18 (x : w64) :
+theorem rpcSent_t18.wp_proof (x : w64) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t18)) (Val #x))
     {{ RET #(decide (x ≠ W64 0)); True }} := by
   sent_u64_proof
 
-theorem wp_rpcSent_t19 (x : w64) :
+theorem rpcSent_t19.wp_proof (x : w64) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t19)) (Val #x))
     {{ RET #(decide (x ≠ W64 0)); True }} := by
   sent_u64_proof
 
-theorem wp_rpcSent_t11 (x : w8) :
+theorem rpcSent_t11.wp_proof (x : w8) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t11)) (Val #x))
     {{ RET #(decide (x ≠ W8 0)); True }} := by
   wp_start
@@ -193,7 +193,7 @@ theorem wp_rpcSent_t11 (x : w8) :
   iapply HΦ
   ipureintro; trivial
 
-theorem wp_rpcSent_t14 (x : Bool) :
+theorem rpcSent_t14.wp_proof (x : Bool) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t14)) (Val #x))
     {{ RET #x; True }} := by
   wp_start
@@ -201,7 +201,7 @@ theorem wp_rpcSent_t14 (x : Bool) :
   iapply HΦ
   ipureintro; trivial
 
-theorem wp_rpcSent_t15 (s : GoString) :
+theorem rpcSent_t15.wp_proof (s : GoString) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t15)) (Val #s))
     {{ RET #(decide (s ≠ [])); True }} := by
   wp_start
@@ -222,7 +222,7 @@ theorem sent_len {V : Type} (sl : GoSlice) (x : List V) (Hl : x.length = sint.na
       intro h0; rw [h0] at Hl; exact absurd (Hl.1.trans (by rfl)) this
     simp only [hx, this, decide_false, decide_true, Bool.not_false, ne_eq, not_false_eq_true]
 
-theorem wp_rpcSent_t6 (sl : GoSlice) (dq : DFrac) (x : List w8) :
+theorem rpcSent_t6.wp_proof (sl : GoSlice) (dq : DFrac) (x : List w8) :
     {{ (sl ↦*{dq} x : IProp GF) }} (App (Val (@! rpcSent_t6)) (Val #sl))
     {{ RET #(decide (x ≠ [])); sl ↦*{dq} x }} := by
   wp_start as Hsl
@@ -231,7 +231,7 @@ theorem wp_rpcSent_t6 (sl : GoSlice) (dq : DFrac) (x : List w8) :
   rw [sent_len sl x Hl]
   iapply HΦ $$ Hsl
 
-theorem wp_rpcSent_t9 (sl : GoSlice) (dq : DFrac) (x : List Entry) :
+theorem rpcSent_t9.wp_proof (sl : GoSlice) (dq : DFrac) (x : List Entry) :
     {{ (sl ↦*{dq} x : IProp GF) }} (App (Val (@! rpcSent_t9)) (Val #sl))
     {{ RET #(decide (x ≠ [])); sl ↦*{dq} x }} := by
   wp_start as Hsl
@@ -240,13 +240,13 @@ theorem wp_rpcSent_t9 (sl : GoSlice) (dq : DFrac) (x : List Entry) :
   rw [sent_len sl x Hl]
   iapply HΦ $$ Hsl
 
-theorem wp_rpcEnc_t6 (sl : GoSlice) (dq : DFrac) (x : List w8) :
+theorem rpcEnc_t6.wp_proof (sl : GoSlice) (dq : DFrac) (x : List w8) :
     encFn (GF := GF) rpcEnc_t6 #sl (encBytes x) iprop(sl ↦*{dq} x) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, Hsl⟩
   ihave %Hl := ownSlice_len _ _ _ $$ Hsl
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   have hlen : sl.len = W64 x.length := by rw [Hl.1]; word
   ihave HI : (∃ (i : w64) (bb : GoSlice) (y : w8),
       "i" ∷ i_ptr ↦ i ∗ "b" ∷ b_ptr ↦ bb ∗ "x" ∷ x_ptr ↦ y ∗
@@ -267,7 +267,7 @@ theorem wp_rpcEnc_t6 (sl : GoSlice) (dq : DFrac) (x : List w8) :
     rw [ite_eq_left ⟨Hi.1, hi⟩]
     wp_apply wp_load_slice_index sl (sint.Z i) x dq e Hi.1 $$ [Hsl] with Hsl
     · iframe; ipureintro; exact He_lookup
-    wp_apply wp_rpcEnc_t7 e _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩
+    wp_apply rpcEnc_t7.wp_proof e _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩
     wp_for_post
     iframe
     iexists i + W64 1, b2, e
@@ -289,7 +289,7 @@ theorem wp_rpcEnc_t6 (sl : GoSlice) (dq : DFrac) (x : List w8) :
     iexact Hb
 
 /-- `rpcPutTag(tag)`: a new slice, the string `tag`'s encoding. -/
-theorem wp_rpcPutTag (tag : GoString) :
+theorem rpcPutTag.wp_proof (tag : GoString) :
     {{ (True : IProp GF) }} (App (Val (@! rpcPutTag)) (Val #tag))
     {{ (b : GoSlice), RET #b; b ↦* rpctransport.encStr tag ∗ ownSliceCap w8 b (DFrac.own 1) }} := by
   wp_start
@@ -297,7 +297,7 @@ theorem wp_rpcPutTag (tag : GoString) :
   wp_apply wp_string_len tag as %Hlen
   ihave Hn := ownSlice_nil (V := w8) (DFrac.own 1)
   ihave Hnc := ownSliceCap_nil (V := w8)
-  wp_apply wp_rpcPutU64 $$ [$Hn $Hnc] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hn $Hnc] as %b1 ⟨Hb, Hcap⟩
   wp_apply wp_string_to_bytes tag as %sl ⟨Hsl, -⟩
   wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl] as %b2 ⟨Hb, Hcap, -⟩
   iapply HΦ
@@ -358,7 +358,7 @@ theorem wand_trans (P Q R : IProp GF) : (P -∗ Q) ⊢ (Q -∗ R) -∗ (P -∗ R
   iapply H2
   iapply H1 $$ H
 
-theorem wp_rpcGetU64 (b : GoSlice) (bs : List w8) (dq : DFrac) (Φ : val → IProp GF) :
+theorem rpcGetU64.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗
     ▷ (∀ (x : w64) (r : GoSlice) (ok : Bool),
         (match getU64 bs with
@@ -448,7 +448,7 @@ macro "tag_tail" : tactic => `(tactic| (
     · ipureintro; first | rfl | trivial
     iapply Hback $$ Hr))
 
-theorem wp_rpcGetTag (b : GoSlice) (bs : List w8) (dq : DFrac) (Φ : val → IProp GF) :
+theorem rpcGetTag.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗
     ▷ (∀ (t : GoString) (r : GoSlice) (ok : Bool),
         (match getTag bs with
@@ -460,7 +460,7 @@ theorem wp_rpcGetTag (b : GoSlice) (bs : List w8) (dq : DFrac) (Φ : val → IPr
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   unfold getTag
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
@@ -489,13 +489,13 @@ abbrev decFn {T α : Type} [TypedPointsto (GF := GF) T] (f : GoString) (D : List
         Φ (PairV #r #ok)) -∗
     WP (App (App (Val (@! f)) (Val #b)) (Val #p)) {{ Φ }}
 
-theorem wp_rpcDec_t15 : decFn (GF := GF) rpcDec_t15 getTag ([] : GoString) (fun p s => p ↦ s) := by
+theorem rpcDec_t15.wp_proof : decFn (GF := GF) rpcDec_t15 getTag ([] : GoString) (fun p s => p ↦ s) := by
   intro b bs dq p Φ
   iintro Hb Hp HΦ
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   unfold getTag
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
@@ -550,7 +550,7 @@ macro "dec_u64_proof" : tactic => `(tactic| (
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
   · simp only [hg]
@@ -567,16 +567,16 @@ macro "dec_u64_proof" : tactic => `(tactic| (
     iframe
     ipureintro; first | rfl | trivial))
 
-theorem wp_rpcDec_t8 : decFn (GF := GF) rpcDec_t8 getU64 (W64 0) (fun p x => p ↦ x) := by
+theorem rpcDec_t8.wp_proof : decFn (GF := GF) rpcDec_t8 getU64 (W64 0) (fun p x => p ↦ x) := by
   dec_u64_proof
 
-theorem wp_rpcDec_t5 : decFn (GF := GF) rpcDec_t5 getU64 (W64 0) (fun p x => p ↦ x) := by
+theorem rpcDec_t5.wp_proof : decFn (GF := GF) rpcDec_t5 getU64 (W64 0) (fun p x => p ↦ x) := by
   dec_u64_proof
 
-theorem wp_rpcDec_t18 : decFn (GF := GF) rpcDec_t18 getU64 (W64 0) (fun p x => p ↦ x) := by
+theorem rpcDec_t18.wp_proof : decFn (GF := GF) rpcDec_t18 getU64 (W64 0) (fun p x => p ↦ x) := by
   dec_u64_proof
 
-theorem wp_rpcDec_t19 : decFn (GF := GF) rpcDec_t19 getU64 (W64 0) (fun p x => p ↦ x) := by
+theorem rpcDec_t19.wp_proof : decFn (GF := GF) rpcDec_t19 getU64 (W64 0) (fun p x => p ↦ x) := by
   dec_u64_proof
 
 set_option hygiene false in
@@ -587,7 +587,7 @@ macro "dec_u8_proof" : tactic => `(tactic| (
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   unfold decU8
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
@@ -616,13 +616,13 @@ macro "dec_u8_proof" : tactic => `(tactic| (
       rw [if_neg hx]
       ipureintro; first | rfl | trivial))
 
-theorem wp_rpcDec_t7 : decFn (GF := GF) rpcDec_t7 decU8 (W8 0) (fun p x => p ↦ x) := by
+theorem rpcDec_t7.wp_proof : decFn (GF := GF) rpcDec_t7 decU8 (W8 0) (fun p x => p ↦ x) := by
   dec_u8_proof
 
-theorem wp_rpcDec_t11 : decFn (GF := GF) rpcDec_t11 decU8 (W8 0) (fun p x => p ↦ x) := by
+theorem rpcDec_t11.wp_proof : decFn (GF := GF) rpcDec_t11 decU8 (W8 0) (fun p x => p ↦ x) := by
   dec_u8_proof
 
-theorem wp_rpcDec_t14 : decFn (GF := GF) rpcDec_t14 decBool false (fun p x => p ↦ x) := by
+theorem rpcDec_t14.wp_proof : decFn (GF := GF) rpcDec_t14 decBool false (fun p x => p ↦ x) := by
   intro b bs dq p Φ
   iintro Hb Hp HΦ
   ihave %Hl := ownSlice_len _ _ _ $$ Hb
@@ -689,29 +689,29 @@ theorem wp_rpcErrDecode (Φ : val → IProp GF) :
 
 /-! ## The basic types the kit's codec does not have: `uint32` (`t55`), `int` (`t56`) -/
 
-theorem wp_rpcEnc_t56 (x : w64) : encFn (GF := GF) rpcEnc_t56 #x (encU64 x) iprop(True) := by
+theorem rpcEnc_t56.wp_proof (x : w64) : encFn (GF := GF) rpcEnc_t56 #x (encU64 x) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   iapply HΦ
   iframe
 
-theorem wp_rpcEnc_t55 (x : w32) :
+theorem rpcEnc_t55.wp_proof (x : w32) :
     encFn (GF := GF) rpcEnc_t55 #x (encU64 (W64 (uint.Z x))) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   iapply HΦ
   iframe
 
-theorem wp_rpcSent_t56 (x : w64) :
+theorem rpcSent_t56.wp_proof (x : w64) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t56)) (Val #x))
     {{ RET #(decide (x ≠ W64 0)); True }} := by
   sent_u64_proof
 
-theorem wp_rpcSent_t55 (x : w32) :
+theorem rpcSent_t55.wp_proof (x : w32) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t55)) (Val #x))
     {{ RET #(decide (x ≠ W32 0)); True }} := by
   wp_start
@@ -720,16 +720,16 @@ theorem wp_rpcSent_t55 (x : w32) :
   iapply HΦ
   ipureintro; trivial
 
-theorem wp_rpcDec_t56 : decFn (GF := GF) rpcDec_t56 getU64 (W64 0) (fun p x => p ↦ x) := by
+theorem rpcDec_t56.wp_proof : decFn (GF := GF) rpcDec_t56 getU64 (W64 0) (fun p x => p ↦ x) := by
   dec_u64_proof
 
-theorem wp_rpcDec_t55 : decFn (GF := GF) rpcDec_t55 decU32 (W32 0) (fun p x => p ↦ x) := by
+theorem rpcDec_t55.wp_proof : decFn (GF := GF) rpcDec_t55 decU32 (W32 0) (fun p x => p ↦ x) := by
   intro b bs dq p Φ
   iintro Hb Hp HΦ
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
   · simp only [hg]

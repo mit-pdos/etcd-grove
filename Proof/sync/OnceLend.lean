@@ -4,7 +4,7 @@
 Perennial's `sync.Once.Do.spec` gives the closure only the once's `P`. Go runs the closure on the
 caller's goroutine, and `Do` returns only after it has run (or at once, when the once is done), so
 the caller may lend it a resource `R` of its own, which comes back with `Q`
-(`wp_Once_Do_lend`: `{{ isOnce o P Q ∗ R ∗ {{ P ∗ R }} f() {{ Q ∗ R }} }} o.Do(f) {{ Q ∗ R }}`).
+(`Once.Do.wp_proofLend`: `{{ isOnce o P Q ∗ R ∗ {{ P ∗ R }} f() {{ Q ∗ R }} }} o.Do(f) {{ Q ∗ R }}`).
 Used by k8s' `compactor.Stop`, whose `onClose` closure calls `Client.Endpoints()` with the caller's
 `levelTok 0`. Proved over the real code (`sync.Once.Do`'s and `doSlow`'s translations), by the
 argument of Perennial's `Proof/sync/Once__Do.lean` and `Once__doSlow.lean`, with `R` threaded
@@ -36,7 +36,7 @@ variable [sem : go.Semantics]
 variable [package_sem : sync.Assumptions]
 
 /-- `o.doSlow(f)`, the closure lent `R`. -/
-theorem wp_Once_doSlow_lend (o : Loc) (P Q R : IProp GF) (f : GoFunc) :
+theorem Once.doSlow.wp_proofLend (o : Loc) (P Q R : IProp GF) (f : GoFunc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ isOnce o P Q ∗ R ∗
         iprop({{ P ∗ R }} (App (Val #f) (Val #())) {{ RET #(); Q ∗ R }}) }}
       (App (Val (o @!! go.GoType.PointerType Once.ty @!! go!"doSlow")) (Val #f))
@@ -109,7 +109,7 @@ theorem wp_Once_doSlow_lend (o : Loc) (P Q R : IProp GF) (f : GoFunc) :
     iexact HQ2
 
 /-- `o.Do(f)`, the closure lent `R` (see the file header). -/
-theorem wp_Once_Do_lend (o : Loc) (P Q R : IProp GF) (f : GoFunc) :
+theorem Once.Do.wp_proofLend (o : Loc) (P Q R : IProp GF) (f : GoFunc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ isOnce o P Q ∗ R ∗
         iprop({{ P ∗ R }} (App (Val #f) (Val #())) {{ RET #(); Q ∗ R }}) }}
       (App (Val (o @!! go.GoType.PointerType Once.ty @!! go!"Do")) (Val #f))
@@ -136,7 +136,7 @@ theorem wp_Once_Do_lend (o : Loc) (P Q R : IProp GF) (f : GoFunc) :
   wp_auto
   cases done
   · (try wp_auto)
-    wp_apply wp_Once_doSlow_lend o P Q R f $$ [$HR] with HQR
+    wp_apply Once.doSlow.wp_proofLend o P Q R f $$ [$HR] with HQR
     · rw [isOnce_unseal]; unfold isOnceDef; iframe #
     iapply HΦ $$ HQR
   · (try wp_auto)

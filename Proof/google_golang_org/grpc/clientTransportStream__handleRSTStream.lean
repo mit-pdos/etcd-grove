@@ -3,7 +3,7 @@ The proof of `grpc.clientTransportStream.handleRSTStream`
 (`Spec/google_golang_org/grpc/clientTransportStream__handleRSTStream.lean`): for a `REFUSED_STREAM`,
 `unprocessed` set under `s.mu` with the caller's update; the code from `http2ErrConvTab`'s slice (grpc's
 package fact) or `Unknown`; for `Canceled`, the context's `Deadline()` (`isContext`), `time.Now()` and
-`Time.After`; `errCodeString`'s name, `status.Newf`'s status, its `Err()` (`status.wp_Status_Err_ro`), then
+`Time.After`; `errCodeString`'s name, `status.Newf`'s status, its `Err()` (`status.Status.Err.wp_proofRo`), then
 `closeStream`'s spec at the nil metadata, without a cancel.
 -/
 module
@@ -170,7 +170,7 @@ theorem grpc.clientTransportStream.handleRSTStream.wp_proof
         ipureintro; rfl
       · iapply BigSepL2.bigSepL2_nil.2; itrivial
     (try wp_auto)
-    wp_apply status.wp_Status_Err_ro st c0 m hc0 $$ Hst as %e ⟨%ei, %he, #Hgs⟩
+    wp_apply status.Status.Err.wp_proofRo st c0 m hc0 $$ Hst as %e ⟨%ei, %he, #Hgs⟩
     subst he
     (try wp_auto)
     ihave #Hmd := cliMdOk_nil (GF := GF)

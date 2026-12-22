@@ -1,6 +1,6 @@
 /-
 The proof of `Net/Spec/net/UDPConn__WriteToUDP.lean`: Go's `WriteToUDP` (`ok()`, the `*OpError` of
-a failure), over the model's `UDPConn.writeTo` (`wp_writeTo`: the UDP extension's `Send` takes the
+a failure), over the model's `UDPConn.writeTo` (`UDPConn.writeTo.wp_proof`: the UDP extension's `Send` takes the
 caller's update).
 -/
 module
@@ -47,7 +47,7 @@ theorem UDPConn.WriteToUDP.wp_proof : UDPConn.WriteToUDP.spec (GF := GF) (hG := 
   wp_auto
   wp_apply wp_UDPConn_ok c fd Hfdn $$ Hcp
   (try wp_auto)
-  wp_apply wp_writeTo c s la b q bs p ip port a Q $$ Hc Hb Hp %Hv HAU
+  wp_apply UDPConn.writeTo.wp_proof c s la b q bs p ip port a Q $$ Hc Hb Hp %Hv HAU
   iintro %r %n %e Hb HQ Hres
   icases Hres with (⟨%hr, %hn, %he⟩ | ⟨⟨%hr, %hn⟩, #He⟩)
   · subst hn he
@@ -66,7 +66,7 @@ theorem UDPConn.WriteToUDP.wp_proof : UDPConn.WriteToUDP.spec (GF := GF) (hG := 
     obtain ⟨rfl, -, -⟩ := h
     iapply wp_fupd
     wp_auto
-    wp_apply wp_UDPAddr_opAddr p Hnn
+    wp_apply UDPAddr.opAddr.wp_proof p Hnn
     (try wp_auto)
     wp_alloc po as Hpo
     wp_auto

@@ -4,7 +4,7 @@ The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/Open.lean` (W3/W5 of
 `fileutil.OpenDir(w.dir)` (`OpenDir.wp_proofOk`) over a path to the WAL directory (`walInv_dirPath`,
 from the WAL's key and the lock's `walNamesFrag none` the handle holds, `walReadH_namesOut`; until
 2026-11-14 the hypothesis `WalDirPathLaw`); on its error, `w.Close()` (`WAL.Close.spec` at the state `opening`,
-proved: `WAL.Close.wp_opening`, `WAL__CloseOpening.lean`) and the error wrapped. Callee specs:
+proved: `WAL.Close.wp_proofOpening`, `WAL__CloseOpening.lean`) and the error wrapped. Callee specs:
 `openAtIndex.spec`, `WAL.Close.spec` at the state `opening`, `fmt.ErrorfErrs.spec`.
 -/
 module

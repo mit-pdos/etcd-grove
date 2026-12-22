@@ -703,7 +703,7 @@ def savedHookQ (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI
         rdHeld γ γ.ph.bn γ.ph.bP bl rtx nm rv }})
 
 /-- I-L. Real `EtcdServer.getTxPostLockInsideApplyHook` proof at `ciSaved`, `applyThreadQ γ q`, and `srvCITriple`. -/
-theorem wp_postlock_savedQ (g : GName) (q : Qp)
+theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSavedQ (g : GName) (q : Qp)
     [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions]
     (hA : consistentIndex.ConsistentApplyingIndex.spec (GF := GF) (hG := hG))
@@ -781,7 +781,7 @@ theorem savedServer_of_isServerCI (g : GName) (s : Loc) (γ : ApplyNames) (ci : 
   iunfold savedServer
   iexact H
 
-/-- I-L. `wp_postlock_savedQ` stated directly against `isServerCI ... (fun _ _ => ciSaved g cl γ)`. -/
+/-- I-L. `EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSavedQ` stated directly against `isServerCI ... (fun _ _ => ciSaved g cl γ)`. -/
 theorem wp_postlock_savedQ_ci (g : GName) (q : Qp)
     [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions]
@@ -800,7 +800,7 @@ theorem wp_postlock_savedQ_ci (g : GName) (q : Qp)
   iintro %Φ ⟨#Hpkg, #Hci⟩ HΦ
   ihave #Hsrv : savedServer g s γ ci cl TRow.triv Lk $$ []
   · iapply (savedServer_of_isServerCI g s γ ci cl TRow.triv Lk); iexact Hci
-  iapply (wp_postlock_savedQ g q hA hU hS s γ ci cl TM Lk γw hMove hHook) $$ [] HΦ
+  iapply (EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSavedQ g q hA hU hS s γ ci cl TM Lk γw hMove hHook) $$ [] HΦ
   iframe Hpkg Hsrv
 
 instance savedHookQ_persistent (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)

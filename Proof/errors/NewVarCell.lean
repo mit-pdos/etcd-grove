@@ -3,7 +3,7 @@
 
 `errors.New(msg)` allocates a fresh `errorString{s: msg}` and nothing writes its `s` field again,
 so the field holds `msg` for good (`errStrCell`; Perennial's `context.wp_New_errorString` persists
-the cell in its proof and drops it from its postcondition: `wp_New_errorString_cell` here is the
+the cell in its proof and drops it from its postcondition: `errors.New.wp_proofErrorStringCell` here is the
 same proof keeping it, a candidate Perennial change). Two variables whose cells hold different
 messages hold different pointers (`errVarApart_of`): two `↦□` at one cell agree. The packages'
 facts carry the cells of the variables a proof must tell apart (`errVarCell`): the server's
@@ -139,7 +139,7 @@ variable [errors_sem : _root_.Perennial.errors.Assumptions]
 
 /-- **`errors.New(msg)` with its cell**: Perennial's `context.wp_New_errorString` (the same
 proof), keeping the `s` field it persists (a candidate Perennial change, D19k). -/
-theorem wp_New_errorString_cell (msg : GoString) :
+theorem errors.New.wp_proofErrorStringCell (msg : GoString) :
     {{ (True : IProp GF) }}
       (App (Val (@! _root_.Perennial.errors.New)) (Val #msg))
     {{ (x : Loc), RET #(interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x);

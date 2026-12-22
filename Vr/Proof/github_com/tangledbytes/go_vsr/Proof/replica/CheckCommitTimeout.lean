@@ -37,7 +37,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- The timers' second check. -/
-theorem replica.wp_checkCommitTimeout (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc) :
+theorem replica.Replica.checkCommitTimeout.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp }}
       (App (Val (rp @!! go.GoType.PointerType replica.Replica.ty @!! go!"checkCommitTimeout")) (Val #()))
@@ -54,7 +54,7 @@ theorem replica.wp_checkCommitTimeout (H : replica.Hyps (GF := GF) (hG := hG)) (
   · wp_auto
     close_own
   try wp_auto
-  wp_apply (replica.wp_potentialPrimary rp v ms n (by omega)) $$ [Hr] as Hr
+  wp_apply (replica.Replica.potentialPrimary.wp_proof rp v ms n (by omega)) $$ [Hr] as Hr
   · iframe Hr Hms; ipureintro; exact Hmslen
   try wp_auto
   wp_if_destruct
@@ -108,7 +108,7 @@ theorem replica.wp_checkCommitTimeout (H : replica.Hyps (GF := GF) (hG := hG)) (
       iframe
       ipureintro; word
     ihave #Ham := BI.BigSepL.bigSepL_lookup Hm_lookup $$ Haddrs
-    wp_apply (replica.wp_sendCommitToBackup H rp v γ tcp C F m v.state'.CommitNumber') $$ [Hr Hsender]
+    wp_apply (replica.Replica.sendCommitToBackup.wp_proof H rp v γ tcp C F m v.state'.CommitNumber') $$ [Hr Hsender]
       as %err ⟨Hr, Hsender, -⟩
     · iframe Hr Hsender Ham Hcm
       unfold replica.sendCtx

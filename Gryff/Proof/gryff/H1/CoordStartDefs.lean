@@ -39,7 +39,7 @@ variable [binA : wire.BinaryVarintHyps GF]
 variable [strconvA : strconv.Assumptions] -- N-5
 
 
-theorem wp_newOngoingOp (rid cid : w32) (b : Bool) (key : w64) (sw : Bool) (rs : GoSlice) :
+theorem gryffcommon.newOngoingOp.wp_proof (rid cid : w32) (b : Bool) (key : w64) (sw : Bool) (rs : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon }}
       (App (App (App (App (App (App (Val (@! src.gryffcommon.newOngoingOp))
         (Val #rid)) (Val #cid)) (Val #b)) (Val #key)) (Val #sw)) (Val #rs))
@@ -111,7 +111,7 @@ theorem ongoingOpRep_close (p : Loc) (o : OngoingOp) : ongoingOpRepC (GF := GF) 
   iframe Hp Hsr Hcap Hsw
   ipureintro; exact Hg
 
-theorem wp_NewOp (rid cid : w32) (key : w64) (dp : Loc) :
+theorem gryffcommon.NewOp.wp_proof (rid cid : w32) (key : w64) (dp : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon }}
       (App (App (App (App (Val (@! src.gryffcommon.NewOp))
         (Val #rid)) (Val #cid)) (Val #key)) (Val #dp))
@@ -121,7 +121,7 @@ theorem wp_NewOp (rid cid : w32) (key : w64) (dp : Loc) :
   iapply HΦ
   iframe
 
-theorem wp_newRead (rid cid : w32) (key : w64) (dp : Loc) (n : w32) :
+theorem gryffcommon.newRead.wp_proof (rid cid : w32) (key : w64) (dp : Loc) (n : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon }}
       (App (App (App (App (App (Val (@! src.gryffcommon.newRead))
         (Val #rid)) (Val #cid)) (Val #key)) (Val #dp)) (Val #n))
@@ -133,7 +133,7 @@ theorem wp_newRead (rid cid : w32) (key : w64) (dp : Loc) (n : w32) :
           g.replicasWithMaxTag' = slice.nil⌝ }} := by
   wp_start
   wp_auto
-  wp_apply wp_NewOp as %o Ho
+  wp_apply gryffcommon.NewOp.wp_proof as %o Ho
   wp_apply wp_slice_make2 (V := src.gryffcommon.ReadValTag) as %sl1 -
   · ipureintro; decide
   iapply HΦ
@@ -141,7 +141,7 @@ theorem wp_newRead (rid cid : w32) (key : w64) (dp : Loc) (n : w32) :
   iframe
   ipureintro; simp
 
-theorem wp_ShiftInts (a b : w32) :
+theorem gryffcommon.ShiftInts.wp_proof (a b : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon }}
       (App (App (Val (@! src.gryffcommon.ShiftInts)) (Val #a)) (Val #b))
     {{ RET #(model.shiftInts a b); True }} := by

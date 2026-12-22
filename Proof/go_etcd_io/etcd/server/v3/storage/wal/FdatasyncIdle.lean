@@ -34,7 +34,7 @@ variable [syscall_sem : syscall.Assumptions]
 variable [fu_sem : go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 
 /-- **`syscall.Fdatasync` of an idle tail** (see the file header). -/
-theorem syscall.Fdatasync.wp_idle (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
+theorem syscall.Fdatasync.wp_proofIdle (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir : GoString) (i : Nat) (I : GMap GoString Nat) (hiI : incOf I dir = i)
     (j : Ino) (X : List GoString) (hj : NamesH) (b : GoString) (m : OsMeta)
     (bs : List ByteG) (fd : w64) (dq : DFrac) (d : OsFd)
@@ -58,7 +58,7 @@ theorem syscall.Fdatasync.wp_idle (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : 
   wp_apply wp_idleFsync Mr R jr r dir i I hiI j X hj b m bs fd dq d _ hb hi hlen
     $$ Harea Hfd Hk HI Hn Hf Hcf Hm Hb as %e Hfd Hk HI Hn Hf Hcf Hr
   try wp_auto
-  wp_apply wp_errnoErr
+  wp_apply errnoErr.wp_proof
   try wp_auto
   iapply HΦ
   iframe Hfd Hk HI Hn Hf Hcf
@@ -67,7 +67,7 @@ theorem syscall.Fdatasync.wp_idle (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : 
   · iright; iframe Hr; ipureintro; exact he.1
 
 /-- **`fileutil.Fdatasync` of an idle tail** (see the file header). -/
-theorem fileutil.Fdatasync.wp_idle (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
+theorem fileutil.Fdatasync.wp_proofIdle (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (f : Loc) (fd : w64)
     (name dir : GoString) (i : Nat) (I : GMap GoString Nat) (hiI : incOf I dir = i)
     (j : Ino) (X : List GoString) (hj : NamesH) (b : GoString) (m : OsMeta)
@@ -91,7 +91,7 @@ theorem fileutil.Fdatasync.wp_idle (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG
   wp_start as ⟨#Harea, Hf, Hfd, Hk, HI, Hn, Htf, Hcf, Hm, Hb⟩
   wp_auto
   wp_apply wp_Fd f fd name dqf $$ Hf as Hf
-  wp_apply syscall.Fdatasync.wp_idle Mr R jr r dir i I hiI j X hj b m bs fd dq d hb hi hlen
+  wp_apply syscall.Fdatasync.wp_proofIdle Mr R jr r dir i I hiI j X hj b m bs fd dq d hb hi hlen
     $$ [Harea Hfd Hk HI Hn Htf Hcf Hm Hb] as %e ⟨Hfd, Hk, HI, Hn, Htf, Hcf, Hr⟩
   · iframe; iexact Harea
   iapply HΦ

@@ -131,7 +131,7 @@ theorem bootSnap.qp_below2 (q qm : Qp) : ∃ c : Qp, c < q ∧ c < qm := by
 /-- (Data/K1 lead 33, ledger "store-held mode, (d)") **`bootstrapSnapshot(cfg)` over any handle of the existing
 snapshot directory satisfying the prefix's two triples** (`bootstrapSnapDirClean.specAt H`): the restart arm's body,
 generic in the handle; the `.held` mode, and the restart arm at its two handles. -/
-theorem bootSnap.heldArm
+theorem bootstrapSnapshot.wp_proofHeldArm
     (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
     (hNew : snap.New.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
@@ -354,7 +354,7 @@ theorem bootSnap.restartArm
     · exact hCleanO
     · exact hClean C
   iapply wp_fupd
-  wp_apply (bootSnap.heldArm hSnapDir hNew hFatal hError hInfo hStr hErr hLower hPre hSuf cfg _ hC γd img Rm Hlen0)
+  wp_apply (bootstrapSnapshot.wp_proofHeldArm hSnapDir hNew hFatal hError hInfo hStr hErr hLower hPre hSuf cfg _ hC γd img Rm Hlen0)
     $$ [Hsd Hab] as %ss ⟨#Hss, Hsd⟩
   · iframe Hsd Hab; iframe #
   -- (F1 option 2) the prefix's end (`snapDirPre_open`, row 6b-2: with its capability), or the open handle kept
@@ -832,7 +832,7 @@ theorem bootstrapSnapshot.wp_proof
     intro Hlen0 _Hfits
     try dsimp only
     iintro %Φ ⟨#Hpkg, #Hzlg, %hC, Hsd, Hab⟩ HΦ
-    wp_apply (bootSnap.heldArm hSnapDir hNew hFatal hError hInfo hStr hErr hLower hPre hSuf cfg H hC γd img Rm Hlen0)
+    wp_apply (bootstrapSnapshot.wp_proofHeldArm hSnapDir hNew hFatal hError hInfo hStr hErr hLower hPre hSuf cfg H hC γd img Rm Hlen0)
       $$ [Hsd Hab] as %ss ⟨#Hss, Hsd⟩
     · iframe Hsd Hab; iframe #
     iapply HΦ

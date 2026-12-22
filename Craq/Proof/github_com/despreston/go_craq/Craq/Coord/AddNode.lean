@@ -29,7 +29,7 @@ variable [sem : go.Semantics] [log.Assumptions] [examples.craqnet.Assumptions] [
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 
 /-- `n.Connect()`. -/
-theorem wp_node_Connect (cfg : Cfg GF) (n : Loc) (cl : GoInterface) (a : GoString) (b : Bool)
+theorem coordinator.node.Connect.wp_proof (cfg : Cfg GF) (n : Loc) (cl : GoInterface) (a : GoString) (b : Bool)
     (ha : a ∈ cfg.chain) :
     {{ structFieldRef coordinator.node go!"rpc" n ↦ cl ∗
         structFieldRef coordinator.node go!"address" n ↦ a ∗
@@ -103,7 +103,7 @@ theorem join_claim (cfg : Cfg GF) (rs : List Rep) (a : GoString) (ha : a ∈ cfg
       · exact Hn' h
   · ileft; iexact Ht
 
-theorem wp_addNode (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain) :
+theorem coordinator.Coordinator.addNode.wp_proof (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.coordinator ∗
         isCoord cfg c ∗ joinTicket cfg.γ a }}
       (App (Val (c @!! go.GoType.PointerType coordinator.Coordinator.ty @!! go!"addNode")) (Val #a))
@@ -133,7 +133,7 @@ theorem wp_addNode (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain
   wp_apply Hfac as %cl Hfresh
   generalize hnp : «$r0_ptr» = np
   iStructNamed «$r0»
-  wp_apply wp_node_Connect cfg np cl a false ha $$ [rpc address connected Hfresh]
+  wp_apply coordinator.node.Connect.wp_proof cfg np cl a false ha $$ [rpc address connected Hfresh]
     as %errC ⟨Hrpc, Haddr, Hconn, HresC⟩
   · iframe
   icases HresC with (⟨%HerrC, #Hcl⟩ | #HerrC)
@@ -178,7 +178,7 @@ theorem wp_addNode (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain
       have hN0 : [N][sint.nat (sl'.len - W64 1)]? = some N := by rw [hl1]; rfl
       have hm0 : metaOf [N] (sint.nat (sl'.len - W64 1)) = ⟨true, true, go!"", go!"", a⟩ := by
         rw [hl1]; rfl
-      wp_apply wp_updateNode cfg c sl' [N] (DFrac.own 1) (sl'.len - W64 1) N true ((false, go!"") : Role)
+      wp_apply coordinator.Coordinator.updateNode.wp_proof cfg c sl' [N] (DFrac.own 1) (sl'.len - W64 1) N true ((false, go!"") : Role)
         (by word) hN0 (by intro r hr; simp at hr; subst hr; exact ha)
         $$ [Hreplicas Hsl Hconn HroleA Htok] as %errN ⟨Hreplicas, Hsl, %bN, Hconn, HNpost⟩
       · iframe Hreplicas Hconn
@@ -205,7 +205,7 @@ theorem wp_addNode (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain
         icases HNpost with ⟨HNr, -⟩
         rw [hm0]
         wp_auto
-        wp_apply wp_updateAll cfg c sl' [N] (sl'.len - W64 1) ⟨by word, by rw [hl1]; rfl⟩ (by simp)
+        wp_apply coordinator.Coordinator.updateAll.wp_proof cfg c sl' [N] (sl'.len - W64 1) ⟨by word, by rw [hl1]; rfl⟩ (by simp)
           (by intro r hr; simp at hr; subst hr; exact ha) $$ [Hreplicas Hsl] as ⟨Hreplicas, Hsl, -⟩
         · iframe
           isplitr
@@ -310,7 +310,7 @@ theorem wp_addNode (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain
         · iframe Hsl; ipureintro
           rw [show (sint.Z (sl.len - W64 1 - W64 1)).toNat = pre.length - 1 by word]
           exact locs_at _ _ rp Hrp_lookup
-        wp_apply wp_node_Address' cfg rp.loc rp.addr $$ Hnfp
+        wp_apply coordinator.node.Address.wp_proof' cfg rp.loc rp.addr $$ Hnfp
         wp_join_done
         iexists _
         iframe
@@ -338,7 +338,7 @@ theorem wp_addNode (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain
         · simp
       ihave Hm : metaPtr meta_ptr (DFrac.own 1) ⟨decide (sl.len - W64 1 = W64 0), false, p, a, a⟩ $$ [«meta»]
       · unfold metaPtr; iexact «meta»
-      wp_apply wp_sendMeta cfg c rL.loc meta_ptr rL.addr rL.conn (DFrac.own 1)
+      wp_apply coordinator.Coordinator.sendMeta.wp_proof cfg c rL.loc meta_ptr rL.addr rL.conn (DFrac.own 1)
         ⟨decide (sl.len - W64 1 = W64 0), false, p, a, a⟩ ((true, go!"") : Role) $$ [HnfL HLc Hm HLr]
         as %errL ⟨%bL, HLc, HLpost⟩
       · iframe HnfL HLc Hm
@@ -379,7 +379,7 @@ theorem wp_addNode (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain
         · iframe Hsl; ipureintro
           rw [show (sint.Z (sl'.len - W64 2)).toNat = pre.length by word]
           simp
-        wp_apply wp_node_Address' cfg rL.loc rL.addr $$ HnfL
+        wp_apply coordinator.node.Address.wp_proof' cfg rL.loc rL.addr $$ HnfL
         -- the new node is activated from `rL`
         let N : Rep := ⟨np, a, true⟩
         have hN : (pre ++ [rL] ++ [N])[sint.nat (sl'.len - W64 1)]? = some N := by
@@ -396,7 +396,7 @@ theorem wp_addNode (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain
         have hLne : rL.addr ≠ go!"" := by intro h; apply Hctxp.2.2.2.1; rw [← h]; exact hrLa
         ihave #HnfsN : [∗list] r ∈ pre ++ [rL] ++ [N], nodeFacts cfg r.loc r.addr $$ []
         · iapply BigSepL.bigSepL_snoc.2; iframe Hnfs; iexact HnfN
-        wp_apply wp_updateNode cfg c sl' (pre ++ [rL] ++ [N]) (DFrac.own 1) (sl'.len - W64 1) N true
+        wp_apply coordinator.Coordinator.updateNode.wp_proof cfg c sl' (pre ++ [rL] ++ [N]) (DFrac.own 1) (sl'.len - W64 1) N true
           ((false, go!"") : Role) (by word) hN hch1
           $$ [Hreplicas Hsl Hconn HroleA Htok'] as %errN ⟨Hreplicas, Hsl, %bN, Hconn, HNpost⟩
         · iframe Hreplicas Hconn
@@ -449,7 +449,7 @@ theorem wp_addNode (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain
               simp only [↓reduceIte]
               iexists a; iexact HLr
           have hlenle := reps_length_le cfg _ (hwfF (pre ++ [rL]) rfl)
-          wp_apply wp_updateAll cfg c sl' (pre ++ [rL] ++ [N]) (sl'.len - W64 1)
+          wp_apply coordinator.Coordinator.updateAll.wp_proof cfg c sl' (pre ++ [rL] ++ [N]) (sl'.len - W64 1)
             ⟨by word, by rw [show sint.nat (sl'.len - W64 1) = pre.length + 1 by word]; simp⟩
             (by simp at hlenle ⊢; omega) hch1 $$ [Hreplicas Hsl Hin] as ⟨Hreplicas, Hsl, Hout⟩
           · iframe; iexact HnfsN

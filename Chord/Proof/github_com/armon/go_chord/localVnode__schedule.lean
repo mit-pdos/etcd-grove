@@ -35,7 +35,7 @@ variable [package_sem : github_com.armon.go_chord.Assumptions]
 variable [π : NetProtoGS]
 
 /-- `schedule`'s spec as a proposition, by Löb induction (see the file header). -/
-theorem localVnode.scheduleI_holds
+theorem localVnode.schedule.wp_proofI
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
     (wp_randStabilize : randStabilize.spec (GF := GF) (hG := hG))
@@ -103,7 +103,7 @@ theorem localVnode.schedule.wp_proof
     (wp_stabilizeL : localVnode.stabilize.specL (GF := GF) (hG := hG)) :
     localVnode.schedule.spec (GF := GF) (hG := hG) := by
   intro ok lv
-  have h := localVnode.scheduleI_holds wp_Lock wp_Unlock wp_randStabilize wp_AfterFunc wp_stabilizeL ok
+  have h := localVnode.schedule.wp_proofI wp_Lock wp_Unlock wp_randStabilize wp_AfterFunc wp_stabilizeL ok
   unfold localVnode.scheduleI at h
   iintro %Φ Hpre HΦ
   ihave #H := h

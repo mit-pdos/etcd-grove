@@ -97,7 +97,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_func_call
   wp_call
   try wp_auto
-  wp_apply (_root_.Perennial.EtcdGrove.syscall.FcntlFlock.wp_getlk _ _ _) $$ getlk as %e ⟨%v', Hv, %hv⟩
+  wp_apply (_root_.Perennial.EtcdGrove.syscall.FcntlFlock.wp_proofGetlk _ _ _) $$ getlk as %e ⟨%v', Hv, %hv⟩
   try wp_auto
   ipersist Hwrlck
   ipersist HErrLocked

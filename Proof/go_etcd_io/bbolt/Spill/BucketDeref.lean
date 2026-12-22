@@ -31,7 +31,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-theorem Bucket.dereference.wp_aux (hRoot : node.root.spec (GF := GF) (hG := hG))
+theorem Bucket.dereference.wp_proofAux (hRoot : node.root.spec (GF := GF) (hG := hG))
     (hND : node.dereference.spec (GF := GF) (hG := hG)) :
     ⊢ (∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (b : Loc) (B : BRec),
       ⌜X.t.bs !! b = some B ∧ b ∈ X.liveB ∧ derefPre X ∧ liveFresh X⌝ →

@@ -925,6 +925,8 @@ for _m in ["--apply", "--server"]:
         "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked")
 # (#81 nc2, 2026-12-03) grpc's `NewClient`, proved (`=EtcdGrove.grpc.wp_NewClient`)
 EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.NewClientLinked"]
+# (#102 item 12, 2026-12-22) `Client.Close` over grpc's `ClientConn.Close`, proved, and a context's `Err()`
+EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.CloseLinked", "Proof.context.Link"]
 # (net-swap, etcd-dist D2, 2026-11-22) `net.Listen`'s proof takes the part `Net/`'s `Listen` spec, its
 # proof over the net extension
 for _m in ["--common", "--cluster3"]:
@@ -1651,7 +1653,7 @@ variable [sem : go.Semantics]
             backend, quota, auth = callees[fn]
             new, *ops = (arg(quota, c) for c in callees[quota])
             args = (f"{arg(fn, backend)}\n"
-                    f"    ({specref(quota)}.wp_withQuota {new}\n"
+                    f"    ({specref(quota)}.wp_proofWithQuota {new}\n"
                     f"      {' '.join(ops)})\n"
                     f"    {arg(fn, auth)}")
         else:
@@ -1704,7 +1706,7 @@ variable [sem : go.Semantics]
             extra = (f"theorem wp_NewMaintenanceServer_hash {link_exts.BINDERS['clockExt']}\n"
                      f"    [ThreadBoundLe GF (2 ^ 30)] :\n"
                      f"    {specref(fn)}.hashSpec (GF := GF) :=\n"
-                     f"  {specref(fn)}.wp_hash {args}\n\n")
+                     f"  {specref(fn)}.wp_proofHash {args}\n\n")
         if sys.argv[1] == "--v3rpc" and fn == "Server":
             # Register the constructor's receiver with arbitrary extra evidence.
             args = " ".join("hNewM" if c == "NewMaintenanceServer" else arg(fn, c) for c in callees[fn])

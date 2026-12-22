@@ -65,7 +65,7 @@ theorem bitEv_of (γ : Names) (t p r : Nat) (T : List Ent) (hS : Senders cf (bit
   · exact decEv_states hp hS (fun x hx => by simpa using hf x hx) hge hd
   · exact decEv_votes hS (fun x hx => by simpa using hf x hx) hge hd
 
-theorem wp_phaseNRound1AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
+theorem Consensus.phaseNRound1AfterWait.wp_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
     (γl : SrvNames) (γc : ConsNames) (ch : SrvChans) (c : Loc) (hk : k < cf.n)
     (hRPW : rpwSpec (GF := GF) γ cf k γl γc ch c) (hGD : gdSpec (GF := GF) γ cf c)
     (σ : ExSt) (x : ExSlot)
@@ -109,7 +109,7 @@ theorem wp_phaseNRound1AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k :
   have hT := majT_le_length (valsOf (tally ents0 (exRound x.pv)))
   rw [hvl] at hT
   wp_auto
-  wp_apply wp_PanicTermNotMatched γ k γl γc ch c (W32 σ.t) hs $$ [$Hconf $Hro]
+  wp_apply Consensus.PanicTermNotMatched.wp_proof γ k γl γc ch c (W32 σ.t) hs $$ [$Hconf $Hro]
   try wp_auto
   have hmod : W32 σ.t % W32 10000 = W32 σ.t := by unfold lenLedger at ht; word
   rw [hmod]
@@ -143,7 +143,7 @@ theorem wp_phaseNRound1AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k :
     · iframe Hfr; iexact Hpriv
     ihave #Hev := bitEv_of γ σ.t x.pv.phase.toNat (W32 1).toNat _ hS
       (Or.inl ⟨rfl, hp1, hge⟩) $$ HF
-    wp_apply (wp_findReturnValue_strong D γ k γl γc ch c hRPW σ { x with pv := x.pv } x.pv.phase
+    wp_apply (Consensus.findReturnValue.wp_proofStrong D γ k γl γc ch c hRPW σ { x with pv := x.pv } x.pv.phase
       (W32 1) (Or.inl rfl) hpr (valsOf (tally ents0 (exRound x.pv))) hq) $$ [$Hrun]
       as %m ⟨%σ', %x', %d, %o, Hrun, %hst, #Hm, #Hdo, #Hj⟩
     · isplitr
@@ -363,7 +363,7 @@ theorem wp_phaseNRound1AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k :
 
 /-- `genDecMsgType1(s)` of a frozen round 0: the decision message of its first sorted tally's
 object. -/
-theorem wp_genDecMsgType1_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : SrvNames)
+theorem Consensus.genDecMsgType1.wp_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : SrvNames)
     (γc : ConsNames) (ch : SrvChans) (c : Loc) (s : Nat) (e : SlotV) (he : γl.slots[s]? = some e)
     (hs : s < lenLedger) (ents0 : List Ent) (h2 : (tally ents0 0).length = cf.q)
     (hne : objsOf (tally ents0 0) ≠ []) :
@@ -375,7 +375,7 @@ theorem wp_genDecMsgType1_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (
   wp_start as ⟨⟨#Hpkg, #Hconf, #Hsh, #Hcfg⟩, #Hro, #Hlb⟩
   wp_auto
   have hs' : (W32 (s : Int)).toNat < lenLedger := by unfold lenLedger at hs ⊢; word
-  wp_apply wp_PanicTermNotMatched γ k γl γc ch c _ hs' $$ [$Hpkg $Hconf $Hro]
+  wp_apply Consensus.PanicTermNotMatched.wp_proof γ k γl γc ch c _ hs' $$ [$Hpkg $Hconf $Hro]
   ihave ⟨%ps, #Hc⟩ := confRO_val $$ Hconf
   ihave Hc2 := Hc
   iStructNamed Hc2
@@ -408,7 +408,7 @@ theorem wp_genDecMsgType1_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (
   iframe obj
   iapply cons_objRep_svrSeq $$ Hv
 
-theorem wp_phase0Round1AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
+theorem Consensus.phase0Round1AfterWait.wp_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
     (γl : SrvNames) (γc : ConsNames) (ch : SrvChans) (c : Loc) (hk : k < cf.n)
     (σ : ExSt) (x : ExSlot)
     (hx : x.pv.phase = 0 ∧ x.pv.round = 1 ∧ x.ρs = 1) (hn : some 0 ∈ x.ql)
@@ -447,7 +447,7 @@ theorem wp_phase0Round1AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k :
   have hts : (W32 σ.t).toNat = σ.t := by unfold lenLedger at ht; word
   have hs : (W32 σ.t).toNat < lenLedger := by rw [hts]; exact ht
   wp_auto
-  wp_apply wp_PanicTermNotMatched γ k γl γc ch c (W32 σ.t) hs $$ [$Hconf $Hro]
+  wp_apply Consensus.PanicTermNotMatched.wp_proof γ k γl γc ch c (W32 σ.t) hs $$ [$Hconf $Hro]
   try wp_auto
   have hmod : W32 σ.t % W32 10000 = W32 σ.t := by unfold lenLedger at ht; word
   rw [hmod]
@@ -471,7 +471,7 @@ theorem wp_phase0Round1AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k :
     wp_auto
     ihave ⟨#Hoo, %hos⟩ := (BigSepL.bigSepL_mem
       (Φ := fun o : ObjV => iprop(objOk (GF := GF) γ cf o ∗ ⌜o.svrSeq.toNat = σ.t⌝)) hom) $$ Hos
-    wp_apply (lc := 1) (wp_genDecMsgType1_proof D γ k γl γc ch c σ.t e he ht ents0 h0 hne)
+    wp_apply (lc := 1) (Consensus.genDecMsgType1.wp_proof D γ k γl γc ch c σ.t e he ht ents0 h0 hne)
       $$ [$Hpre $Hro $Hlb] as %w #Hw
     rw [hhead]
     simp only [Option.map_some, Option.get!_some]
@@ -669,7 +669,7 @@ theorem wp_phase0Round1AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k :
       · ipureintro; exact ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl, Or.inl rfl⟩
       iexact Hjust
 
-theorem wp_phase0Round2AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
+theorem Consensus.phase0Round2AfterWait.wp_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
     (γl : SrvNames) (γc : ConsNames) (ch : SrvChans) (c : Loc) (hk : k < cf.n)
     (hRPW : rpwSpec (GF := GF) γ cf k γl γc ch c)
     (hGD : gdSpec (GF := GF) γ cf c)
@@ -709,7 +709,7 @@ theorem wp_phase0Round2AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k :
   have hT := majT_le_length (valsOf (tally ents0 (exRound x.pv)))
   rw [hvl] at hT
   wp_auto
-  wp_apply wp_PanicTermNotMatched γ k γl γc ch c (W32 σ.t) hs $$ [$Hconf $Hro]
+  wp_apply Consensus.PanicTermNotMatched.wp_proof γ k γl γc ch c (W32 σ.t) hs $$ [$Hconf $Hro]
   try wp_auto
   have hmod : W32 σ.t % W32 10000 = W32 σ.t := by unfold lenLedger at ht; word
   rw [hmod]
@@ -732,7 +732,7 @@ theorem wp_phase0Round2AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k :
     ihave Hrun := exRun_join γ k γl γc ch c σ x e x.pv he hmy $$ [Hfr Hpriv]
     · iframe Hfr; iexact Hpriv
     ihave #Hev := bitEv_of γ σ.t (W32 0 : w32).toNat (W32 2).toNat _ hS (Or.inr ⟨rfl, hge⟩) $$ HF
-    wp_apply (wp_findReturnValue_strong D γ k γl γc ch c hRPW σ { x with pv := x.pv } (W32 0)
+    wp_apply (Consensus.findReturnValue.wp_proofStrong D γ k γl γc ch c hRPW σ { x with pv := x.pv } (W32 0)
       (W32 2) (Or.inr rfl) (Or.inr rfl) (valsOf (tally ents0 (exRound x.pv))) hq) $$ [$Hrun]
       as %m ⟨%σ', %x', %d, %o, Hrun, %hst, #Hm, #Hdo, #Hj⟩
     · isplitr
@@ -970,7 +970,7 @@ theorem wp_phase0Round2AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k :
           by first | exact Or.inl rfl | exact Or.inr hwrapN | (right; bv_omega)⟩
       iexact Hjust
 
-theorem wp_phaseNRound2AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
+theorem Consensus.phaseNRound2AfterWait.wp_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
     (γl : SrvNames) (γc : ConsNames) (ch : SrvChans) (c : Loc) (hk : k < cf.n)
     (hRPW : rpwSpec (GF := GF) γ cf k γl γc ch c)
     (hGD : gdSpec (GF := GF) γ cf c)
@@ -1010,7 +1010,7 @@ theorem wp_phaseNRound2AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k :
   have hT := majT_le_length (valsOf (tally ents0 (exRound x.pv)))
   rw [hvl] at hT
   wp_auto
-  wp_apply wp_PanicTermNotMatched γ k γl γc ch c (W32 σ.t) hs $$ [$Hconf $Hro]
+  wp_apply Consensus.PanicTermNotMatched.wp_proof γ k γl γc ch c (W32 σ.t) hs $$ [$Hconf $Hro]
   try wp_auto
   have hmod : W32 σ.t % W32 10000 = W32 σ.t := by unfold lenLedger at ht; word
   rw [hmod]
@@ -1029,7 +1029,7 @@ theorem wp_phaseNRound2AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k :
   ihave Hpriv := Hcl0 $$ %x.pv.phase %x.pv.round %mv0 [HPh0 HRd0 HMp0 Hrest0]
   · iframe; iexact Hmr0
   ihave ⟨Hcoin, Hcoinb⟩ := frame_coin γ k γl γc ch c σ x $$ Hfr
-  wp_apply wp_CommonCoinFlip c $$ [$Hpk $Hcoin] as %rb ⟨Hcoin, %hrb⟩
+  wp_apply Consensus.CommonCoinFlip.wp_proof c $$ [$Hpk $Hcoin] as %rb ⟨Hcoin, %hrb⟩
   ihave Hfr := Hcoinb $$ Hcoin
   slice_index_if
   wp_apply wp_load_slice_index ledger (sint.Z (W64 (uint.Z (W32 σ.t)))) _ _ e.loc (by
@@ -1047,7 +1047,7 @@ theorem wp_phaseNRound2AfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k :
     ihave Hrun := exRun_join γ k γl γc ch c σ x e x.pv he hmy $$ [Hfr Hpriv]
     · iframe Hfr; iexact Hpriv
     ihave #Hev := bitEv_of γ σ.t x.pv.phase.toNat (W32 2).toNat _ hS (Or.inr ⟨rfl, hge⟩) $$ HF
-    wp_apply (wp_findReturnValue_strong D γ k γl γc ch c hRPW σ { x with pv := x.pv } x.pv.phase
+    wp_apply (Consensus.findReturnValue.wp_proofStrong D γ k γl γc ch c hRPW σ { x with pv := x.pv } x.pv.phase
       (W32 2) (Or.inr rfl) (Or.inr rfl) (valsOf (tally ents0 (exRound x.pv))) hq) $$ [$Hrun]
       as %m ⟨%σ', %x', %d, %o, Hrun, %hst, #Hm, #Hdo, #Hj⟩
     · isplitr
@@ -1294,8 +1294,8 @@ theorem wp_voteAfterWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
           ({ x.pv.setMy (x.pv.phase.toNat + 1) 1 bit with
               phase := x.pv.phase + 1, round := 1 }) v b }} := by
   rcases hfn with ⟨rfl, hph⟩ | ⟨rfl, hph⟩
-  · exact wp_phase0Round2AfterWait_proof D γ k γl γc ch c hk hRPW hGD σ x hph hx hn hq hmd
-  · exact wp_phaseNRound2AfterWait_proof D γ k γl γc ch c hk hRPW hGD σ x hph hx hn hq hmd
+  · exact Consensus.phase0Round2AfterWait.wp_proof D γ k γl γc ch c hk hRPW hGD σ x hph hx hn hq hmd
+  · exact Consensus.phaseNRound2AfterWait.wp_proof D γ k γl γc ch c hk hRPW hGD σ x hph hx hn hq hmd
 
 /-- `wp_voteAfterWait` with `requestProposalAndWait` discharged. -/
 theorem wp_voteAfterWait_proof' (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
@@ -1313,7 +1313,7 @@ theorem wp_voteAfterWait_proof' (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
           ({ x.pv.setMy (x.pv.phase.toNat + 1) 1 bit with
               phase := x.pv.phase + 1, round := 1 }) v b }} :=
   wp_voteAfterWait_proof D γ k γl γc ch c hk
-    (fun σ x hq => wp_requestProposalAndWait_strong D γ k γl γc ch c hk σ x hq) hGD
+    (fun σ x hq => Consensus.requestProposalAndWait.wp_proofStrong D γ k γl γc ch c hk σ x hq) hGD
     fn σ x hfn hx hn hq hmd
 
 /-- `phaseNRound1AfterWait` with `requestProposalAndWait` discharged. -/
@@ -1329,8 +1329,8 @@ theorem wp_phaseNRound1AfterWait_proof' (D : ExDeps (GF := GF)) (γ : Names) (k 
     {{ (v : ConsensusObj) (b : Bool), RET (PairV #v #b);
         ∃ bit : w32, afterPost γ cf k γl γc ch c σ x
           ({ x.pv.setMy x.pv.phase.toNat 2 bit with round := 2 }) v b }} :=
-  wp_phaseNRound1AfterWait_proof D γ k γl γc ch c hk
-    (fun σ x hq => wp_requestProposalAndWait_strong D γ k γl γc ch c hk σ x hq) hGD σ x hx hn hq hmd
+  Consensus.phaseNRound1AfterWait.wp_proof D γ k γl γc ch c hk
+    (fun σ x hq => Consensus.requestProposalAndWait.wp_proofStrong D γ k γl γc ch c hk σ x hq) hGD σ x hx hn hq hmd
 
 end after
 

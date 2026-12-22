@@ -148,7 +148,7 @@ variable [BinaryVarintHyps GF]
 namespace gryffproto
 
 set_option maxHeartbeats 4000000 in
-theorem PreAccept.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.PreAccept) (br : Loc) (rd : RSt GF)
+theorem PreAccept.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.PreAccept) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -246,7 +246,7 @@ theorem PreAccept.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.PreAccept) (
     icases ownSlice_elem_acc (sint.Z iv) (zero_val _) sl (DFrac.own 1) _ (by omega) hlook $$ Hsl
       with ⟨He, Hback⟩
     wp_auto
-    wp_apply state.Command.wp_Unmarshal_proof $$ [$Hrd $Hown $He] as %err
+    wp_apply state.Command.Unmarshal.wp_proof $$ [$Hrd $Hown $He] as %err
       (⟨%Hnil, %mc, -, Hm, Hown⟩ | ⟨%Hne, #Ha, %vv, %R1, He, Hown⟩)
     · iapply readNext_true; intro; trivial
     · subst Hnil
@@ -279,7 +279,7 @@ theorem PreAccept.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.PreAccept) (
   have hl2 : data2.length = 24 := by simpa [hl] using Hlen2
   wp_auto
   repeat (first | u1_wload | u1_wstore_deps)
-  wp_apply ValTag.wp_Unmarshal_proof $$ [$Hrd $Hown $Base] as %err
+  wp_apply ValTag.Unmarshal.wp_proof $$ [$Hrd $Hown $Base] as %err
     (⟨%Hnil, %mb, -, HBase, Hown⟩ | ⟨%Hne, #Ha, %vb, %R2, Base, Hown⟩)
   · iapply readNext_true; intro; trivial
   rotate_left
@@ -324,7 +324,7 @@ theorem PreAccept.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.PreAccept) (
   simp only [varintEnc_len _ hlen, List.append_assoc]
 
 set_option maxHeartbeats 4000000 in
-theorem EAccept.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.EAccept) (br : Loc) (rd : RSt GF)
+theorem EAccept.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.EAccept) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -421,7 +421,7 @@ theorem EAccept.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.EAccept) (br :
     icases ownSlice_elem_acc (sint.Z iv) (zero_val _) sl (DFrac.own 1) _ (by omega) hlook $$ Hsl
       with ⟨He, Hback⟩
     wp_auto
-    wp_apply state.Command.wp_Unmarshal_proof $$ [$Hrd $Hown $He] as %err
+    wp_apply state.Command.Unmarshal.wp_proof $$ [$Hrd $Hown $He] as %err
       (⟨%Hnil, %mc, -, Hm, Hown⟩ | ⟨%Hne, #Ha, %vv, %R1, He, Hown⟩)
     · iapply readNext_true; intro; trivial
     · subst Hnil
@@ -442,7 +442,7 @@ theorem EAccept.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.EAccept) (br :
   -- after the loop: all `len` commands read
   have hcs : cs.length = len := by rw [hlenZ, hiv] at Hif; omega
   rw [hcs, Nat.sub_self, List.replicate_zero, List.append_nil]
-  wp_apply ValTag.wp_Unmarshal_proof $$ [$Hrd $Hown $Base] as %err
+  wp_apply ValTag.Unmarshal.wp_proof $$ [$Hrd $Hown $Base] as %err
     (⟨%Hnil, %mb, -, HBase, Hown⟩ | ⟨%Hne, #Ha, %vb, %R2, Base, Hown⟩)
   · iapply readNext_true; intro; trivial
   rotate_left
@@ -484,7 +484,7 @@ theorem EAccept.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.EAccept) (br :
   simp only [varintEnc_len _ hlen, List.append_assoc]
 
 set_option maxHeartbeats 4000000 in
-theorem ECommit.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.ECommit) (br : Loc) (rd : RSt GF)
+theorem ECommit.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.ECommit) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -582,7 +582,7 @@ theorem ECommit.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.ECommit) (br :
     icases ownSlice_elem_acc (sint.Z iv) (zero_val _) sl (DFrac.own 1) _ (by omega) hlook $$ Hsl
       with ⟨He, Hback⟩
     wp_auto
-    wp_apply state.Command.wp_Unmarshal_proof $$ [$Hrd $Hown $He] as %err
+    wp_apply state.Command.Unmarshal.wp_proof $$ [$Hrd $Hown $He] as %err
       (⟨%Hnil, %mc, -, Hm, Hown⟩ | ⟨%Hne, #Ha, %vv, %R1, He, Hown⟩)
     · iapply readNext_true; intro; trivial
     · subst Hnil
@@ -615,7 +615,7 @@ theorem ECommit.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.ECommit) (br :
   have hl2 : data2.length = 24 := by simpa [hl] using Hlen2
   wp_auto
   repeat (first | u1_wload | u1_wstore_deps)
-  wp_apply ValTag.wp_Unmarshal_proof $$ [$Hrd $Hown $Base] as %err
+  wp_apply ValTag.Unmarshal.wp_proof $$ [$Hrd $Hown $Base] as %err
     (⟨%Hnil, %mb, -, HBase, Hown⟩ | ⟨%Hne, #Ha, %vb, %R2, Base, Hown⟩)
   · iapply readNext_true; intro; trivial
   rotate_left
@@ -757,7 +757,7 @@ theorem TryPreAccept.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.TryPreAcc
     icases ownSlice_elem_acc (sint.Z iv) (zero_val _) sl (DFrac.own 1) _ (by omega) hlook $$ Hsl
       with ⟨He, Hback⟩
     wp_auto
-    wp_apply state.Command.wp_Unmarshal_proof $$ [$Hrd $Hown $He] as %err
+    wp_apply state.Command.Unmarshal.wp_proof $$ [$Hrd $Hown $He] as %err
       (⟨%Hnil, %mc, -, Hm, Hown⟩ | ⟨%Hne, #Ha, %vv, %R1, He, Hown⟩)
     · iapply readNext_true; intro; trivial
     · subst Hnil
@@ -790,7 +790,7 @@ theorem TryPreAccept.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.TryPreAcc
   have hl2 : data2.length = 24 := by simpa [hl] using Hlen2
   wp_auto
   repeat (first | u1_wload | u1_wstore_deps)
-  wp_apply ValTag.wp_Unmarshal_proof $$ [$Hrd $Hown $Base] as %err
+  wp_apply ValTag.Unmarshal.wp_proof $$ [$Hrd $Hown $Base] as %err
     (⟨%Hnil, %mb, -, HBase, Hown⟩ | ⟨%Hne, #Ha, %vb, %R2, Base, Hown⟩)
   · iapply readNext_true; intro; trivial
   rotate_left
@@ -835,7 +835,7 @@ theorem TryPreAccept.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.TryPreAcc
   simp only [varintEnc_len _ hlen, List.append_assoc]
 
 set_option maxHeartbeats 4000000 in
-theorem PrepareReply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.PrepareReply) (br : Loc) (rd : RSt GF)
+theorem PrepareReply.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.PrepareReply) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -933,7 +933,7 @@ theorem PrepareReply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.PrepareRe
     icases ownSlice_elem_acc (sint.Z iv) (zero_val _) sl (DFrac.own 1) _ (by omega) hlook $$ Hsl
       with ⟨He, Hback⟩
     wp_auto
-    wp_apply state.Command.wp_Unmarshal_proof $$ [$Hrd $Hown $He] as %err
+    wp_apply state.Command.Unmarshal.wp_proof $$ [$Hrd $Hown $He] as %err
       (⟨%Hnil, %mc, -, Hm, Hown⟩ | ⟨%Hne, #Ha, %vv, %R1, He, Hown⟩)
     · iapply readNext_true; intro; trivial
     · subst Hnil
@@ -966,7 +966,7 @@ theorem PrepareReply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.PrepareRe
   have hl2 : data2.length = 24 := by simpa [hl] using Hlen2
   wp_auto
   repeat (first | u1_wload | u1_wstore_deps)
-  wp_apply ValTag.wp_Unmarshal_proof $$ [$Hrd $Hown $Base] as %err
+  wp_apply ValTag.Unmarshal.wp_proof $$ [$Hrd $Hown $Base] as %err
     (⟨%Hnil, %mb, -, HBase, Hown⟩ | ⟨%Hne, #Ha, %vb, %R2, Base, Hown⟩)
   · iapply readNext_true; intro; trivial
   rotate_left

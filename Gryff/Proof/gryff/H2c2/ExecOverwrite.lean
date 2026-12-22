@@ -54,7 +54,7 @@ theorem epaxosOwn_valTag (ρ : Repl2Names) (h r : Loc) (xs : XS) (s : RState) (v
 
 variable [pD : GryffPartiDeps (GF := GF)] in
 set_option maxHeartbeats 4000000 in
-theorem executeOverwrite_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
+theorem EPaxosRMWHandler.executeOverwrite.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.ExecuteOverwriteM) :
     epHandlerSpec γ ρ k r h go!"executeOverwrite" (.executeOverwrite m) := by
   intro p t s s' outs hstep
@@ -114,7 +114,7 @@ theorem executeOverwrite_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
     h2c_printf
     ihave HhO : handlerOf r h $$ []
     · unfold handlerOf; iexact Hh
-    wp_apply (handleExecuted_wp' γ ρ k r h _ _ t s1 s' outs hst ⟨eo.Leader', eo.Slot'⟩ rfl)
+    wp_apply (EPaxosRMWHandler.handleExecuted.wp_proof' γ ρ k r h _ _ t s1 s' outs hst ⟨eo.Leader', eo.Slot'⟩ rfl)
       $$ [$Hrep $Hown $Hpend $HhO $«$r0»] as Hfin
     iapply HΦ $$ Hfin
   · -- the leader is a peer: the notice
@@ -129,7 +129,7 @@ theorem executeOverwrite_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
     · unfold h2b.bcFixed; iframe #
     ihave Hm : msgAt «$r0_ptr» (.executed ⟨eo.Leader', eo.Slot'⟩) $$ [«$r0»]
     · iapply (msgAt_executed ..).2; iexists _; iframe «$r0»; ipureintro; rfl
-    wp_apply (h2b.replyExecuted_wp γ ρ k d r gR h t _ _ [] hdk _ hld) $$ [$Hbc $Hm $Hpend]
+    wp_apply (h2b.EPaxosRMWHandler.replyExecuted.wp_proof γ ρ k d r gR h t _ _ [] hdk _ hld) $$ [$Hbc $Hm $Hpend]
       as ⟨-, Hpend⟩
     iapply HΦ; iframe
 

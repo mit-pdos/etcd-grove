@@ -1,7 +1,7 @@
 /-
 **`fileutil.IsDirWriteable` of the snapshot directory under its pinned claim** (F1 option 2, phase B, 2026-12-04; for
 `bootstrapSnapDirClean.spec`'s `TouchDirAll`): the shape of `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/IsDirWriteable.lean`'s
-proof (until 2026-12-08 `IsDirWriteableFile.lean`'s, folded in, hNS H7 N2-os item 5), over `os.WriteFile.wp_snapTouch` (`SnapDirTouch.lean`) and `os.Remove.wp_snapPin` (`SnapDirRemove.lean`):
+proof (until 2026-12-08 `IsDirWriteableFile.lean`'s, folded in, hNS H7 N2-os item 5), over `os.WriteFile.wp_proofSnapTouch` (`SnapDirTouch.lean`) and `os.Remove.wp_proofSnapPin` (`SnapDirRemove.lean`):
 `sd`'s spine and call permission out of the pinned invariant (`snapPin_shares`, a later credit from the call's first
 steps), `.touch` written empty (created, or a leftover truncated), then, on success, removed. The prefix's ownership
 of a leftover `.touch` (`touchOwn`) holds after: nothing there, or the file held whole. Lean-first; defs tier.
@@ -35,7 +35,7 @@ variable [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 variable [os.Assumptions]
 
 /-- See the file header. -/
-theorem fileutil.IsDirWriteable.wp_snapPin
+theorem fileutil.IsDirWriteable.wp_proofSnapPin
     (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
     (wp_Abs : filepath.Abs.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
@@ -66,7 +66,7 @@ theorem fileutil.IsDirWriteable.wp_snapPin
   (try wp_auto)
   wp_apply wp_string_to_bytes ([] : GoString) as %sl ⟨Hsl, -⟩
   (try wp_auto)
-  wp_apply os.WriteFile.wp_snapTouch wp_Close sd sl (DFrac.own 1) (W32 384) N P hP J h R (DFrac.own q) qc
+  wp_apply os.WriteFile.wp_proofSnapTouch wp_Close sd sl (DFrac.own 1) (W32 384) N P hP J h R (DFrac.own q) qc
       (by decide)
     $$ [Hp Hperm Hpin Hto Hsl] as %err ⟨-, Hp, Hperm, %hc, Hpin, #Hlbc, Hto, %hok⟩
   · iframe; (repeat' isplitl []) <;> iassumption
@@ -79,7 +79,7 @@ theorem fileutil.IsDirWriteable.wp_snapPin
   | nil =>
     obtain ⟨i, hi⟩ := hok rfl
     wp_auto
-    wp_apply os.Remove.wp_snapPin sd go!".touch" N P hP J hc R (DFrac.own q) qc touch_nameOk' touch_Nsd
+    wp_apply os.Remove.wp_proofSnapPin sd go!".touch" N P hP J hc R (DFrac.own q) qc touch_nameOk' touch_Nsd
         (fun J' h' => by rw [hi] at h'; cases h') $$ [Hp Hperm Hpin]
       as %e ⟨Hp, Hperm, %hc2, Hpin, #Hlb2, %hrm⟩
     · iframe; (repeat' isplitl []) <;> iassumption

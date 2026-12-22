@@ -160,10 +160,10 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of ErrLeaseExists))
   -- translated initializer of ErrLeaseTTLTooLarge))
   -- translated initializer of leaseGranted))
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xNP ⟨#MNP, #CNP⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xNF ⟨#MNF, #CNF⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xEx ⟨#MEx, #CEx⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xTL ⟨#MTL, #CTL⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xNP ⟨#MNP, #CNP⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xNF ⟨#MNF, #CNF⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xEx ⟨#MEx, #CEx⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xTL ⟨#MTL, #CTL⟩
   wp_apply EtcdGrove.prometheus.NewCounter.wp_proof _ _ _ _ _ rfl (by decide) as %cleaseGranted ⟨#CleaseGranted, #NleaseGranted⟩
   try wp_auto
   ihave #EleaseGranted : (go_etcd_io.etcd.server.v3.lease.counterSpec cleaseGranted : IProp GF) $$ []

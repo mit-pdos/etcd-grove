@@ -81,6 +81,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions]
 variable [promreg_gs : EtcdGrove.prometheus.PromRegGS GF]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 namespace go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp
 
@@ -246,10 +247,10 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   try wp_auto
   -- translated initializer of errIncompatibleVersion))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xerrIncompatibleVersion ⟨#MerrIncompatibleVersion, #CerrIncompatibleVersion⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xerrIncompatibleVersion ⟨#MerrIncompatibleVersion, #CerrIncompatibleVersion⟩
   -- translated initializer of ErrClusterIDMismatch))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrClusterIDMismatch ⟨#MErrClusterIDMismatch, #CErrClusterIDMismatch⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrClusterIDMismatch ⟨#MErrClusterIDMismatch, #CErrClusterIDMismatch⟩
   -- translated initializer of activePeers))
   try wp_auto
   wp_apply (wp_slice_literal (l := [go!"Local", go!"Remote"])); isplitr; (· ipureintro; rfl); iintro %sactivePeers ⟨SactivePeers, -⟩
@@ -379,7 +380,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of readBytesLimit))
   -- translated initializer of ErrExceedSizeLimit))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrExceedSizeLimit ⟨#MErrExceedSizeLimit, #CErrExceedSizeLimit⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrExceedSizeLimit ⟨#MErrExceedSizeLimit, #CErrExceedSizeLimit⟩
   -- translated initializer of ConnReadTimeout))
   simp only [DefaultConnReadTimeout]
   try wp_auto
@@ -388,7 +389,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   try wp_auto
   -- translated initializer of errStopped))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xerrStopped ⟨#MerrStopped, #CerrStopped⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xerrStopped ⟨#MerrStopped, #CerrStopped⟩
   -- translated initializer of proberInterval))
   -- translated initializer of statusMonitoringInterval))
   -- translated initializer of statusErrorInterval))

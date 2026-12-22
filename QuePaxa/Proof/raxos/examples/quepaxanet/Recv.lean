@@ -205,7 +205,7 @@ macro "recv_end" : tactic => `(tactic| (
       iunfold repsOk at Hreps
       ihave #Hrep := BigSepL.bigSepL_lookup (Φ := fun i rl => iprop(isReplica γ c (i + 1) rl))
         Hrl_lookup $$ Hreps
-      wp_apply wp_reset wp_Close γ c ((sint.Z (frm - W64 1)).toNat + 1) rl $$ []
+      wp_apply replica.reset.wp_proof wp_Close γ c ((sint.Z (frm - W64 1)).toNat + 1) rl $$ []
       · iframe Hrep; (try iexact Hpkg)
       wp_end
     · wp_end
@@ -214,7 +214,7 @@ macro "recv_end" : tactic => `(tactic| (
 set_option maxHeartbeats 1600000 in
 /-- `s.receive(c)` on a connection accepted at client `c`'s address (it ends when the connection
 does). -/
-theorem wp_receive (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
+theorem Sys.receive.wp_proof (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (wp_NewReader : EtcdGrove.bufio.NewReader.specOk (GF := GF) (hG := hG))
     (γ : QNames) (c : Nat) (s : Loc) (t : Loc) (cn : Nat) (la ra : GoInterface) :
@@ -281,7 +281,7 @@ theorem wp_receive (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
       itrivial
     wp_end
   | nil =>
-  ihave %Hd4' : ⌜d1.length = (zero_val (GoArray w8 4)).arr.length⌝ $$ [Hres]
+  ihave %Hd4' : ⌜d1.length = (_root_.Perennial.zero_val (GoArray w8 4)).arr.length⌝ $$ [Hres]
   · iunfold _root_.Perennial.io.readFullRes at Hres
     icases Hres with (%h | ⟨%e, %h, -⟩)
     · ipureintro; exact h.1
@@ -291,7 +291,7 @@ theorem wp_receive (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
       · exact absurd (h1 hc) (by intro h; cases h)
       · exact hne (h2 hc).symm
   have Hd4 : d1.length = 4 := by rw [Hd4']; rfl
-  rw [show (zero_val (GoArray w8 4)).arr.drop d1.length = [] by rw [Hd4]; rfl, List.append_nil,
+  rw [show (_root_.Perennial.zero_val (GoArray w8 4)).arr.drop d1.length = [] by rw [Hd4]; rfl, List.append_nil,
     List.nil_append] at *
   ihave ⟨Hbr, #Hpp⟩ := net.connReader_proto br _ _ cn true (clientInProto γ c) _ _ $$ Hbr
   wp_auto
@@ -365,7 +365,7 @@ theorem wp_receive (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
       obtain rfl : b = b' := Huniq b' Hok.1 Heb
       ihave Hrep := Hrep $$ %(⟨b, Hok.1, Heb⟩ : ∃ b0, batchOk b0 ∧ encBatch b0 = bs)
       rw [Heq]
-      wp_apply wp_deliver γ c s frm _ b $$ [Hrep]
+      wp_apply Sys.deliver.wp_proof γ c s frm _ b $$ [Hrep]
       · iframe Hrep Hsys'
         unfold ansOk; iexists r; iframe Hans; ipureintro; exact ⟨Hr, Hok⟩
       wp_for_post
@@ -390,7 +390,7 @@ theorem wp_receive (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
       recv_end
 
 /-- `s.accept(l)` on a listener at client `c`'s address (it never returns). -/
-theorem wp_accept (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
+theorem Sys.accept.wp_proof (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (wp_NewReader : EtcdGrove.bufio.NewReader.specOk (GF := GF) (hG := hG))
@@ -431,7 +431,7 @@ theorem wp_accept (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     ihave Hr := recvTok_L cn true _ _ $$ Hr
     wp_auto
     wp_apply wp_fork $$ [Hr]
-    · wp_apply wp_receive wp_Read wp_Close wp_NewReader γ c s tc cn la ra $$ [Hr]
+    · wp_apply Sys.receive.wp_proof wp_Read wp_Close wp_NewReader γ c s tc cn la ra $$ [Hr]
       · iframe Hsys Hconn HcIs Hr
       itrivial
     wp_for_post

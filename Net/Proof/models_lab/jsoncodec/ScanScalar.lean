@@ -33,7 +33,7 @@ variable [package_sem' : models_lab.jsoncodec.Assumptions]
 set_option goose.wp.extras true
 
 /-- `scanLiteral(b, i, lit)`. -/
-theorem wp_scanLiteral (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (lit : GoString)
+theorem scanLiteral.wp_proof (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (lit : GoString)
     (hi : uint.nat i ≤ bs.length) (hl : lit.length ≤ 8) :
     {{ (b ↦*{dq} bs : IProp GF) }}
       (App (App (App (Val (@! models_lab.jsoncodec.scanLiteral)) (Val #b)) (Val #i))
@@ -98,7 +98,7 @@ theorem wp_scanLiteral (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (lit 
     fin_ret Hj.2.2
 
 /-- `scanScalar(b, i, eof)`. -/
-theorem wp_scanScalar (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (eof : Bool)
+theorem scanScalar.wp_proof (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (eof : Bool)
     (hi : uint.nat i < bs.length) :
     {{ (b ↦*{dq} bs : IProp GF) }}
       (App (App (App (Val (@! models_lab.jsoncodec.scanScalar)) (Val #b)) (Val #i))
@@ -118,7 +118,7 @@ theorem wp_scanScalar (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (eof :
   rw [hdc] at hN
   wp_if_destruct
   · simp only [JsonScan.scalarL] at hN
-    wp_apply wp_scanString b dq bs i hi $$ Hs as Hs
+    wp_apply scanString.wp_proof b dq bs i hi $$ Hs as Hs
     simp at hN
     fin_ret hN.symm
   have h34 : c ≠ 34#8 := by intro h; apply Hif; rw [h]; rfl
@@ -126,14 +126,14 @@ theorem wp_scanScalar (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (eof :
       N = JsonScan.numL (bs.drop (uint.nat i)) (uint.nat i) eof := by
     intro h; rw [← hN, hdc]; simp only [JsonScan.scalarL, h34, h, if_false, ite_false, if_true, ite_true]
   wp_if_destruct
-  · wp_apply wp_scanNumber b dq bs i eof hi $$ Hs as Hs
+  · wp_apply scanNumber.wp_proof b dq bs i eof hi $$ Hs as Hs
     fin_ret (hnum (Or.inl rfl))
   have h45 : c ≠ 45#8 := by intro h; apply Hif; rw [h]; rfl
-  wp_apply wp_isDigit c
+  wp_apply isDigit.wp_proof c
   by_cases hd : JsonScan.isDig c = true
   · simp only [hd]
     wp_auto
-    wp_apply wp_scanNumber b dq bs i eof hi $$ Hs as Hs
+    wp_apply scanNumber.wp_proof b dq bs i eof hi $$ Hs as Hs
     fin_ret (hnum (Or.inr hd))
   simp only [Bool.not_eq_true] at hd
   simp only [hd]
@@ -145,15 +145,15 @@ theorem wp_scanScalar (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (eof :
     rcases h with ⟨h1, rfl⟩ | ⟨h1, h2, rfl⟩ | ⟨h1, h2, h3, rfl⟩ <;>
       simp [JsonScan.scalarL, h34, h45, hd, h1] <;> simp_all
   wp_if_destruct
-  · wp_apply wp_scanLiteral b dq bs i _ (by omega) (by decide) $$ Hs as Hs
+  · wp_apply scanLiteral.wp_proof b dq bs i _ (by omega) (by decide) $$ Hs as Hs
     fin_ret (hlit _ (Or.inl ⟨rfl, rfl⟩))
   have h116 : c ≠ 116#8 := by intro h; apply Hif; rw [h]; rfl
   wp_if_destruct
-  · wp_apply wp_scanLiteral b dq bs i _ (by omega) (by decide) $$ Hs as Hs
+  · wp_apply scanLiteral.wp_proof b dq bs i _ (by omega) (by decide) $$ Hs as Hs
     fin_ret (hlit _ (Or.inr (Or.inl ⟨by decide, rfl, rfl⟩)))
   have h102 : c ≠ 102#8 := by intro h; apply Hif; rw [h]; rfl
   wp_if_destruct
-  · wp_apply wp_scanLiteral b dq bs i _ (by omega) (by decide) $$ Hs as Hs
+  · wp_apply scanLiteral.wp_proof b dq bs i _ (by omega) (by decide) $$ Hs as Hs
     fin_ret (hlit _ (Or.inr (Or.inr ⟨by decide, by decide, rfl, rfl⟩)))
   have h110 : c ≠ 110#8 := by intro h; apply Hif; rw [h]; rfl
   have e : N = (2, uint.nat i) := by

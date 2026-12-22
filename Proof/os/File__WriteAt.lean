@@ -38,7 +38,7 @@ theorem os.wp_wrapErrno_storage (op : GoString) (inner : Loc) (name : GoString) 
         Φ #(interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe)) -∗
       WP (App (App (App (Val (@! os.modelWrapErrno)) (Val #op)) (Val #inner)) (Val #e)) {{ Φ }} := by
   iintro #Hn #Hsys HΦ
-  iapply os.wp_wrapErrno_errno op inner name e Φ $$ Hn
+  iapply os.modelWrapErrno.wp_proofErrno op inner name e Φ $$ Hn
   iintro %err #Herr
   ihave #Hfmt := os.fmtErrorOk_of_errnoPathErr err e he $$ Hsys Herr
   ihave #Hst := storageErr_errnoPath err e he $$ [$Hfmt $Herr]

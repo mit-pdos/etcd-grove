@@ -86,7 +86,7 @@ set_option hygiene false in
 then return. Expects the lock state's pieces `Hh Ht Hnbm Hlatm Hnbrs2 HS` (at `nbrs2 lat S1`, IsTail
 false), `HlatS1`, the fence's result `Hfence`, the role halves `Hr Hrole`, the metadata's fields. -/
 macro "upd_succ_F" : tactic => `(tactic| (
-  wp_apply (wp_connectToSuccessor HL Hback cfg n a _ γs nbM latM mh false _ lat S1 mn Hmeta.2.1)
+  wp_apply (node.Node.connectToSuccessor.wp_proof HL Hback cfg n a _ γs nbM latM mh false _ lat S1 mn Hmeta.2.1)
     $$ [Hh Ht Hnbm Hlatm HS] as %err3 ⟨%nbrs3, %lat3, %S3, Hls, %Hnext3⟩ Herr3
   · iframe; iframe #
     unfold lockedState tailRes
@@ -126,7 +126,7 @@ set_option hygiene false in
 /-- From `if becomesTail` on (it is false, or done), with the lock state `Hls` folded at IsTail
 `tt`: connect to the successor, then return (`Hfence`: what updPost's second part needs). -/
 macro "upd_succ " tt:term : tactic => `(tactic| (
-  wp_apply (wp_connectToSuccessor HL Hback cfg n a _ γs nbM latM mh $tt _ _ _ mn Hmeta.2.1)
+  wp_apply (node.Node.connectToSuccessor.wp_proof HL Hback cfg n a _ γs nbM latM mh $tt _ _ _ mn Hmeta.2.1)
     $$ [Hls] as %err3 ⟨%nbrs3, %lat3, %S3, Hls, %Hnext3⟩ Herr3
   · iframe; iframe #
   icases Herr3 with (%Herr3 | #Herr3)
@@ -204,7 +204,7 @@ macro "act_rest " latX:term:max SX:term:max HX:term:max : tactic => `(tactic| (
     unfold itemPtr
     icases Hip' with ⟨#Hk, #Hv, -⟩
     wp_auto
-    wp_apply (wp_commitM HL cfg n a _ γs nbM latM mh true nbrs1 lat2 S2 ent.1 ent.2.1)
+    wp_apply (node.Node.commit.wp_proofM HL cfg n a _ γs nbM latM mh true nbrs1 lat2 S2 ent.1 ent.2.1)
       $$ [Hh Ht Hnbm Hlatm HS Htail Hlc1] as %err Hres
     · iframe; iframe #
       isplitr [Hlc1]
@@ -285,7 +285,7 @@ macro "act_back " c:term:max ca:term:max : tactic => `(tactic| (
     · iexists dq; iapply metaPtr_join ptr dq _ _ _ _ _ Hnn; iframe
     iright; iexact Herr2))
 
-theorem wp_update (HL : Laws (GF := GF)) (Hsend : sendCommitToPrev.spec (GF := GF) (hG := hG))
+theorem node.Node.update.wp_proof (HL : Laws (GF := GF)) (Hsend : sendCommitToPrev.spec (GF := GF) (hG := hG))
     (Hfwd : requestFwdPropagation.spec (GF := GF) (hG := hG))
     (Hback : requestBackPropagation.spec (GF := GF) (hG := hG))
     (cfg : Cfg GF) (n : Loc) (a : GoString) (ptr : Loc) (dq0 : DFrac) (m : MetaV) (r : Role) :
@@ -355,7 +355,7 @@ theorem wp_update (HL : Laws (GF := GF)) (Hsend : sendCommitToPrev.spec (GF := G
         iapply fence_shift HL cfg a γs lat S HlatS $$ Hinv HS Htail
     imod Hfn with ⟨HS, Hfence⟩
     imodintro
-    wp_apply (wp_connectToPredecessor Hfwd cfg n a _ γs nbM latM mh false nbrs lat S mp Hmeta.1)
+    wp_apply (node.Node.connectToPredecessor.wp_proof Hfwd cfg n a _ γs nbM latM mh false nbrs lat S mp Hmeta.1)
       $$ [Hh Ht Hnbm Hlatm HS] as %err1 ⟨%nbrs1, %S1, Hls, %Hnext1, %Hprev1⟩ Herr1
     · iframe; iframe #
       unfold lockedState tailRes
@@ -382,7 +382,7 @@ theorem wp_update (HL : Laws (GF := GF)) (Hsend : sendCommitToPrev.spec (GF := G
             rcases List.mem_cons.1 Hmeta.2.2 with h' | h'
             · exact absurd h' Hif
             · exact h'
-          wp_apply wp_connectToNode cfg n a _ γs nbM latM nbrs1 mtl (W64 2) (by simp)
+          wp_apply node.Node.connectToNode.wp_proof cfg n a _ γs nbM latM nbrs1 mtl (W64 2) (by simp)
             $$ [$Hpkg $Hf $Hnbm $Hnbrs1] as %err2 Hres2
           · ipureintro; exact hmtl
           icases Hres2 with (⟨%Herr2, %c2, Hnbm, #Hnbrs2, -⟩ | ⟨#Herr2, Hnbm, -⟩)
@@ -423,7 +423,7 @@ theorem wp_update (HL : Laws (GF := GF)) (Hsend : sendCommitToPrev.spec (GF := G
       unfold updDep
       simp only [_root_.true_and, ↓reduceIte]
       icases Hdep with ⟨%L, HtokL, Hsrc⟩
-      wp_apply (wp_connectToPredecessor Hfwd cfg n a _ γs nbM latM mh false nbrs lat S mp Hmeta.1)
+      wp_apply (node.Node.connectToPredecessor.wp_proof Hfwd cfg n a _ γs nbM latM mh false nbrs lat S mp Hmeta.1)
         $$ [Hh Ht Hnbm Hlatm HS Htail] as %err1 ⟨%nbrs1, %S1, Hls, %Hnext1, %Hprev1⟩ Herr1
       · iframe; iframe #
         unfold lockedState
@@ -515,7 +515,7 @@ theorem wp_update (HL : Laws (GF := GF)) (Hsend : sendCommitToPrev.spec (GF := G
       simp only [Bool.not_true]
       ihave Hfence : (True : IProp GF) $$ []
       · itrivial
-      wp_apply (wp_connectToPredecessor Hfwd cfg n a _ γs nbM latM mh true nbrs lat S mp Hmeta.1)
+      wp_apply (node.Node.connectToPredecessor.wp_proof Hfwd cfg n a _ γs nbM latM mh true nbrs lat S mp Hmeta.1)
         $$ [Hh Ht Hnbm Hlatm HS Htail] as %err1 ⟨%nbrs1, %S1, Hls, %Hnext1, %Hprev1⟩ Herr1
       · iframe; iframe #
         unfold lockedState

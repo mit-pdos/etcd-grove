@@ -127,7 +127,7 @@ theorem apply.applierKVL_cur (E : apply.AEnv GF) {Ch : apply.KChan GF} (p : Loc)
       apply.applierKVL E Ch (apply.baseChain E.authOn) ci a L :=
   apply.applierKVL_curAt false E p a ci L
 
-theorem apply.uberApplier.Apply.wp_kvLAt (tracked : Bool)
+theorem apply.uberApplier.Apply.wp_proofKvLAt (tracked : Bool)
     (hD : apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG) tracked) :
     apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG) tracked := by
   intro E Ch p opts x r rq skip v3 F Pre Q Post rs ci L hs T cl
@@ -282,7 +282,7 @@ theorem apply.uberApplier.Apply.wp_kvLAt (tracked : Bool)
 theorem apply.uberApplier.Apply.wp_kvL
     (hD : apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG)) :
     apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG) :=
-  apply.uberApplier.Apply.wp_kvLAt false hD
+  apply.uberApplier.Apply.wp_proofKvLAt false hD
 
 end proof
 

@@ -1,10 +1,10 @@
 /-
 `(*WAL).sync`: the encoder's `flush` (over the tail's guarded writer, `wal.tailWriter`) and the tail's
-`Fdatasync` (`fileutil.Fdatasync.wp_tail`, the crash-aware fdatasync), whose success raises the
+`Fdatasync` (`fileutil.Fdatasync.wp_proofTail`, the crash-aware fdatasync), whose success raises the
 invariant's synced mark (`walSyncedLb`). `wp_proofIn` proves `sync.specIn` (the pending bytes inside
 the tail's preallocated size); `wp_proof` (`sync.spec`) the same over the writer past the size
 (`wal.tailWriterW`, `walTailWS`; the pending bytes at most the page writer's buffer, `ownEncoder_pend_le`) and
-the window's fdatasync (`fileutil.Fdatasync.wp_tailW`) (W6 log, twenty-fifth session), from one core,
+the window's fdatasync (`fileutil.Fdatasync.wp_proofTailW`) (W6 log, twenty-fifth session), from one core,
 `wp_core` (what `sync` reads of the handle), which also proves `specC` (`wp_proofC`, the handle after `Close`
 closed the pipeline, the tail synced: `TailMetaS`). (`specCut`, after `cut`'s truncate, has its own route:
 `WAL__syncCut.lean`, W1-I.) The leaf calls: `time.Now`/`Since` (Perennial's), `Duration.Seconds` (part copy), zap's
@@ -115,7 +115,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIn
   icases Hopen2 with ⟨Hoc, Hpk, Hcf⟩
   icases walOpenWCI_incLb w dir h.inc $$ Hoc with ⟨Hoc, #Hil⟩
   have hwr := (WalHS.split_rest0 hsplit hrest).2
-  wp_apply (fileutil.Fdatasync.wp_tail wp_Fd Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts
+  wp_apply (fileutil.Fdatasync.wp_proofTail wp_Fd Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts
       h.o0 h.sz (h.out ++ h.pend) hwr h.inc) $$ [Htw Hcf] as %en ⟨Htw, Hcf, Hsy⟩
   · iframe Hil; iframe; iexact Harea
   wp_apply (wp_Since _) $$ [$Hmclk] as %dur -
@@ -184,9 +184,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIn
 /-- **The core of `w.sync()`** (`sync.spec`, `specC`, `specCut`): what `sync` reads of the handle (the
 logger, `unsafeNoSync`, the encoder, the tail's writer state, the locks, the ghost handle), the pending
 bytes flushed past the size if need be (`wal.tailWriterW`) and the window's fdatasync
-(`fileutil.Fdatasync.wp_tailW`): the tail synced and durable (`TailMetaS`), its size below ext4's
+(`fileutil.Fdatasync.wp_proofTailW`): the tail synced and durable (`TailMetaS`), its size below ext4's
 maximum offset. *Error*: everything lost. -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_core
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCore
     (Mr : WalMarshal)
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG))
     (wp_flush : go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.specP (GF := GF) (hG := hG))
@@ -291,7 +291,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_core
     rw [List.length_append, Nat.add_assoc]) $$ Htw
   ihave Htw := walTailW_mono f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 _ _ TailMetaW TailMetaT
     (fun _ _ hm => hm.winT) $$ Htw
-  wp_apply (fileutil.Fdatasync.wp_tailW wp_Fd Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts
+  wp_apply (fileutil.Fdatasync.wp_proofTailW wp_Fd Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts
       h.o0 (max h.sz (h.o0 + h.out.length + h.pend.length)) (h.out ++ h.pend) hwr h.inc) $$ [Htw Hcf]
       as %en ⟨Hcf, Hsy⟩
   · iframe Hil; iframe; iexact Harea
@@ -387,7 +387,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proof
     %rc, Hlg, #Hzap, Hdir, Hdf, Hdff, Hmd, #Hmds, Hsp, #Hst, Hdec, Hrc, Hns, #Hmu, Henti, Hsnapi,
     He, %Hen, Henc, Htw, Hdh, Hlocks, Hls, Hcap, %Hlt, Hlks, #Hltf, Hfp, Hpipe, #Henv, #Hcrc, #Hwpk, Hopen, %Hpure⟩
   obtain ⟨hsplit, hfd, hoff, hsz, hidx, hidx1⟩ := Hpure
-  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_core Mr wp_tail wp_flush wp_Fd wp_Now
+  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCore Mr wp_tail wp_flush wp_Fd wp_Now
       wp_Since wp_Seconds_ptr wp_Duration wp_Warn R jr r w dir h lg e lt f locks lfs fd name hrest
       hsplit hoff hsz Hen Hlt) $$ [Hlg Hns He Henc Htw Hlocks Hls Hopen] as %err Hr
   · iframe; iframe #
@@ -430,7 +430,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofC
     %rc, Hlg, #Hzap, Hdir, Hdf, Hdff, Hmd, #Hmds, Hsp, #Hst, Hdec, Hrc, Hns, #Hmu, Henti, Hsnapi,
     He, %Hen, Henc, Htw, Hdh, Hlocks, Hls, Hcap, %Hlt, Hlks, #Hltf, Hfp, #Henv, #Hcrc, #Hwpk, Hopen, %Hpure⟩
   obtain ⟨hsplit, hfd, hoff, hsz, hidx, hidx1⟩ := Hpure
-  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_core Mr wp_tail wp_flush wp_Fd wp_Now
+  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCore Mr wp_tail wp_flush wp_Fd wp_Now
       wp_Since wp_Seconds_ptr wp_Duration wp_Warn R jr r w dir h lg e lt f locks lfs fd name hrest
       hsplit hoff hsz Hen Hlt) $$ [Hlg Hns He Henc Htw Hlocks Hls Hopen] as %err Hr
   · iframe; iframe #

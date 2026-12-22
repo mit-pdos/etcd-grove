@@ -32,7 +32,7 @@ as the retry client's spec takes them; `txn.Commit.wp_proof` instantiates it wit
 spec, `kvTxnSpec`): `txnCallOut`. Since 2026-10-28 (the auth plan's E3zc) the spec is
 metadata-indexed (`GrpcSpecMd`; a plain one is `GrpcSpec.md`), its precondition at every metadata
 an attempt on the connection `conn` of the builder's `*kv` `api` may deliver (`attemptPre`). -/
-theorem txn.Commit.wp_generic (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (hG := hG))
+theorem txn.Commit.wp_proofGeneric (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     txn.Commit.specG (GF := GF) (hG := hG) := by
   intro tp api0 conn0 addr ci om cd b Spec Q Ψe
@@ -138,7 +138,7 @@ theorem txn.Commit.wp_generic (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) 
       ipureintro
       exact ⟨(Herr'.2 (by simp)).1, (Herr'.2 (by simp)).2, rfl⟩
 
-/-- `t.Commit()` over a `*kv` of the members (D44): `txn.Commit.wp_generic` at the members' spec,
+/-- `t.Commit()` over a `*kv` of the members (D44): `txn.Commit.wp_proofGeneric` at the members' spec,
 registered by their registrations (`kvRegs_rpcTxn`) and met by the caller's side (`txnSpec_of`). -/
 theorem txn.Commit.wp_members (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
@@ -148,7 +148,7 @@ theorem txn.Commit.wp_members (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) 
   icases txnObjAt_kv tp (ms.map SrvAt.addr) ci cd b $$ Hobj with ⟨%api, %conn, #Hkv, #Hkc, Hobj⟩
   icases txnObjAt_outMD tp (ms.map SrvAt.addr) ci cd b $$ Hobj with ⟨Hobj, %om, #Hom⟩
   -- the plain spec at every metadata (`GrpcSpec.md`)
-  iapply (txn.Commit.wp_generic wp_retry_Txn wp_ContextError tp api conn (ms.map SrvAt.addr) ci om cd b
+  iapply (txn.Commit.wp_proofGeneric wp_retry_Txn wp_ContextError tp api conn (ms.map SrvAt.addr) ci om cd b
     (GrpcSpec.md (kvTxnSpec ms)) (txnAns ms c F (txnWireOf b.model) Q) (fun _ => iprop(True)))
     $$ [Hlt Hobj Hu]
   · iframe #
@@ -175,7 +175,7 @@ theorem txn.Commit.wp_membersW (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF)
   iintro %Φ ⟨#Pc, Hlt, Hobj, #Hregs, %Hp, #Hk, Hu, %Hsz⟩ HΦ
   icases txnObjAt_kv tp (ms.map SrvAt.addr) ci cd b $$ Hobj with ⟨%api, %conn, #Hkv, #Hkc, Hobj⟩
   icases txnObjAt_outMD tp (ms.map SrvAt.addr) ci cd b $$ Hobj with ⟨Hobj, %om, #Hom⟩
-  iapply (txn.Commit.wp_generic wp_retry_Txn wp_ContextError tp api conn (ms.map SrvAt.addr) ci om cd b
+  iapply (txn.Commit.wp_proofGeneric wp_retry_Txn wp_ContextError tp api conn (ms.map SrvAt.addr) ci om cd b
     (GrpcSpec.md (kvTxnSpecWl ms wl)) (txnAns ms c F (txnWireOf b.model) Q) (fun _ => iprop(True)))
     $$ [Hlt Hobj Hu]
   · iframe #
@@ -194,7 +194,7 @@ theorem txn.Commit.wp_membersW (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF)
   iframe Hlt Hout
 
 /-- `t.Commit()` on a builder over a `*kv` of etcd's KV `γ` (D44; stage A, 2026-11-27):
-`txn.Commit.wp_generic` at the view spec the `*kv`'s endpoints register (`isKv`,
+`txn.Commit.wp_proofGeneric` at the view spec the `*kv`'s endpoints register (`isKv`,
 `kvRegsV_rpcTxn`; the builder's connection the `*kv`'s, `txnObjAt_conn`), met by the caller's update
 at `γ` (`txnPre_V`); the reply facts are the spec's (`txnStOk`). The one proof of `txn.Commit` (#100): the reply's key-values' `Key`
 fields owned (`txn.Commit.specO`); `txn.Commit.spec` is its corollary (`txn.Commit.wp_proof`, below). -/
@@ -212,7 +212,7 @@ theorem txn.Commit.wp_proofO (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (
     · iframe Hobj; iframe #
     icases txnObjAt_kv tp addrs ci cd b $$ Hobj with ⟨%api', %conn, #Hkv', #Hkc, Hobj⟩
     icases txnObjAt_outMD tp addrs ci cd b $$ Hobj with ⟨Hobj, %om, #Hom⟩
-    iapply (txn.Commit.wp_generic wp_retry_Txn wp_ContextError tp api' conn addrs ci om cd b
+    iapply (txn.Commit.wp_proofGeneric wp_retry_Txn wp_ContextError tp api' conn addrs ci om cd b
       (etcdTxnSpecVLW γ wl) (txnStOk γ (txnWireOf b.model) Q) (txnErrV (txnWireOf b.model) Q))
       $$ [Hlt Hobj Hu]
     · iframe #
@@ -290,7 +290,7 @@ theorem txn.Commit.wp_proofO (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (
   · iframe Hobj; iframe #
   icases txnObjAt_kv tp addrs ci cd b $$ Hobj with ⟨%api', %conn, #Hkv', #Hkc, Hobj⟩
   icases txnObjAt_outMD tp addrs ci cd b $$ Hobj with ⟨Hobj, %om, #Hom⟩
-  iapply (txn.Commit.wp_generic wp_retry_Txn wp_ContextError tp api' conn addrs ci om cd b
+  iapply (txn.Commit.wp_proofGeneric wp_retry_Txn wp_ContextError tp api' conn addrs ci om cd b
     (etcdTxnSpecVW γ wl) (txnStOk γ (txnWireOf b.model) Q) (txnErrV (txnWireOf b.model) Q))
     $$ [Hlt Hobj Hu]
   · iframe #

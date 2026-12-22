@@ -292,7 +292,7 @@ theorem walKeepR_open
     rw [hd]; simpa [slashB, List.append_assoc] using this
   icases WalFs.osCallPerm_halfSplit _ 1 $$ Hcp with ⟨Hcp1, Hcp2⟩
   ihave Hcp1 := Fs.osCallPerm_congr _ hkw.symm $$ Hcp1
-  wp_apply (openWALFromSnapshot.wp_storeR hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH
+  wp_apply (openWALFromSnapshot.wp_proofStoreR hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH
       hDrop hUnm hStep a γw cl nid sd i md Hs0 cfg sp dq so 1 hnf hdir hdne hia hca hpf bt)
     $$ [Hsnap Htok Hcp1 Hpin Hwc Hpath Hres Hcp2 Hbt]
     as %w %hp %esl %sp' %mp ⟨%hsp', %hbt1, Hsnap, %hpair, ⟨Hcp, Hpath, Hres⟩, %id, %cid, %hmd, Hmp, %σr, %esL, Hhs,

@@ -129,7 +129,7 @@ def propFields (pl : Loc) (dq : DFrac) (pv : ProposerMessage_Proposal) : IProp G
     pl.[ProposerMessage_Proposal, go!"ThreadId"] ↦{dq} pv.ThreadId' ∗
     pl.[ProposerMessage_Proposal, go!"Ids"] ↦{dq} pv.Ids')
 
-theorem wp_max (re pl : Loc) (dq : DFrac) (pv : ProposerMessage_Proposal) (old : Value) :
+theorem Recorder.max.wp_proof (re pl : Loc) (dq : DFrac) (pv : ProposerMessage_Proposal) (old : Value) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ propFields pl dq pv }}
       (App (App (Val (re @!! go.GoType.PointerType Recorder.ty @!! go!"max")) (Val #old)) (Val #pl))
     {{ (v : Value), RET #v; propFields pl dq pv ∗
@@ -162,7 +162,7 @@ set_option goose.wp.extras true
 local macro "idx_auto " h:ident : tactic =>
   `(tactic| repeat (first | wp_auto | simp only [$h:ident, _root_.and_self, ↓reduceIte]))
 
-theorem wp_espImpl (γ : QNames) (k : Nat) (re : Loc) (idx s : w64) (pl : Loc)
+theorem Recorder.espImpl.wp_proof (γ : QNames) (k : Nat) (re : Loc) (idx s : w64) (pl : Loc)
     (pv : ProposerMessage_Proposal) (v : pure.Val) (me : Int) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ isRecorder γ k re ∗
         fieldsProp pl .discard pv ∗ valRep (propValue pv) v ∗ evIn γ (.send (sint.Z idx) me (sint.Z s) v) ∗
@@ -252,7 +252,7 @@ theorem wp_espImpl (γ : QNames) (k : Nat) (re : Loc) (idx s : w64) (pl : Loc)
         "#Hsv'" ∷ slotRep sv' (espStep ((m !! sint.Z idx).getD RecSt.init) (sint.Z s) v))
       with [Helem re p s index Hslots] as ⟨%sv', Helem, re, p, s, index, Hslots, #Hsv'⟩
     · idx_auto Hb
-      wp_apply wp_max $$ [] as %vm ⟨-, %Hvm⟩
+      wp_apply Recorder.max.wp_proof $$ [] as %vm ⟨-, %Hvm⟩
       · unfold propFields; iframe #
       idx_auto Hb
       subst Hvm

@@ -60,7 +60,7 @@ theorem Slot.SetDecision.wp_proof : Slot.SetDecision.spec (GF := GF) := fun s γ
   imod HΦ with ⟨Hγ, HΦ⟩
   imodintro
   wp_auto
-  wp_apply Slot.wp_wakeWaiters s st.isDone $$ [$Hwk] as Hwk
+  wp_apply Slot.wakeWaiters.wp_proof s st.isDone $$ [$Hwk] as Hwk
   wp_apply sync.Mutex.wp_Unlock $$ [$Hm $Hlocked Hdone Hrecv Hdec Hps Hpsl Hpscap Hbs Hbsl
       Hbscap Hts Htsl Htscap Hγ Hwk]
   · inext

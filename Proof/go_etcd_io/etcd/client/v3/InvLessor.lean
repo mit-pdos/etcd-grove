@@ -280,6 +280,21 @@ instance lessorAt_persistent (l : Loc) (addr : List GoString) :
     Persistent (lessorAt (GF := GF) l addr) := by
   unfold lessorAt; infer_instance
 
+/-- **What closing the `*lessor` `l` needs** (persistent; #102 item 12, 2026-12-22: `lessor.Close`): its
+`stopCancel` (a cancel function, callable any number of times), and `donec` with the `Once` that owns the right
+to close it: whoever runs `firstKeepAliveOnce` first closes `donec` (`Close` itself) or hands the right to the
+receive loop it starts (`KeepAlive`), which closes it when it stops, so `donec` is closed once and `Close` may be
+called again, or beside the loops. `NewLeaseFromLeaseClient` gives it, with `lessorAtS`. -/
+def lessorCloseAt (l : Loc) : IProp GF :=
+  iprop(∃ (dc : GoChan) (γd : ChanNames) (sc : GoFunc),
+    lsF go!"stopCancel" l ↦□ sc ∗ cancelAny (GF := GF) sc ∗
+    lsF go!"donec" l ↦□ dc ∗ ownBroadcastChan dc γd (iprop(True) : IProp GF) .Unknown ∗
+    sync.isOnce (lsF go!"firstKeepAliveOnce" l) (ownBroadcastChan dc γd (iprop(True) : IProp GF) .Pending)
+      iprop(True))
+
+instance lessorCloseAt_persistent (l : Loc) : Persistent (lessorCloseAt (GF := GF) l) := by
+  unfold lessorCloseAt; infer_instance
+
 end defs
 
 /-! ## Lemmas -/

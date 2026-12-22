@@ -10,7 +10,7 @@
   nothing has not written.
 * `rpc_badReq`: Go's `400` answer is allowed (`hsErr connectAns`).
 * `srvAddrH_nil_rpcAddr`: `DefaultServeMux`'s `ServeHTTP` on the `CONNECT path` request
-  (`wp_ServeMux_ServeHTTP_connect`) runs the rpc handler (`rpcHjHandler`), at an address serving
+  (`ServeMux.ServeHTTP.wp_proofConnect`) runs the rpc handler (`rpcHjHandler`), at an address serving
   net/rpc (`rpcAddrP`; `http.ListenAndServe`'s); `srvAddrH_nil_rpc` at each address a listener takes
   (`rpcLisP`; `http.Serve`'s).
 -/
@@ -140,7 +140,7 @@ theorem srvAddrH_nil_rpcAddr (wp_PathUnescape : net.url.PathUnescape.spec (GF :=
     Hms, -⟩
   simp only [rrReqVal, connectReqVal]
   iunfold muxRoute at Hrt
-  iapply (wp_ServeMux_ServeHTTP_connect wp_PathUnescape wp_IndexByte wp_Count wp_EscapedPath
+  iapply (ServeMux.ServeHTTP.wp_proofConnect wp_PathUnescape wp_IndexByte wp_Count wp_EscapedPath
     (globalAddr net.http.defaultServeMux) path h e he hp _ req u _ _ _ Φ)
   iframe Hsync Hurl0 Hstr Hrt Htok Hmeth Hruri Hurl Hhost Hpat Hpp Hms Hu
   iintro Htok

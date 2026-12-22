@@ -46,7 +46,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-theorem Cursor.search_w.wp_aux
+theorem Cursor.search_w.wp_proofAux
     (hpn : Bucket.pageNode_w.specQ (GF := GF) (hG := hG))
     (hnp : Cursor.nsearch_p.spec (GF := GF) (hG := hG))
     (hnn : Cursor.nsearch_n.specQ (GF := GF) (hG := hG))
@@ -728,7 +728,7 @@ theorem Cursor.search_w.wp_proofQ
   have hP : X.t.bs !! bl = some B ∧ bktLocalOK X bl ∧ pmFresh X ∧ inlSrcOK X bl ∧
       posOK X bl B pid ∧ (B.ib.root' = W64 0 → pid = W64 0) ∧ kr.at r.n.loan :=
     ⟨hB, hloc, hpm, hinl, hpos, hpid0, hkat⟩
-  iapply (Cursor.search_w.wp_aux hpn hnp hnn hIL hIB hBE hCnt hBK hBP hIK hIP hS hC) $$ %K %tx %r %m %q
+  iapply (Cursor.search_w.wp_proofAux hpn hnp hnn hIL hIB hBE hCnt hBK hBP hIK hIP hS hC) $$ %K %tx %r %m %q
     %X %bl %B %c %stk %els %pid %key %kr %kb %hP Hpre
   inext
   iintro %stk' %path %pids H

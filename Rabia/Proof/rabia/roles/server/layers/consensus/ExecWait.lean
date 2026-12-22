@@ -473,7 +473,7 @@ theorem ex_GetHasRecvDec_t (hspec : Slot.GetHasRecvDec.spec (GF := GF)) (γ : Na
   repeat (first | iexact Hp | iexact Hs | iexact Hi | isplitr)
 
 set_option maxHeartbeats 3200000 in
-theorem wp_wait_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : SrvNames)
+theorem Consensus.wait.wp_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : SrvNames)
     (γc : ConsNames) (ch : SrvChans) (c : Loc)
     (hk : k < cf.n)
     (hEpi : ∀ (σ : ExSt) (x : ExSlot) (d : DVal) (o : ObjV) (v : ConsensusObj),
@@ -502,7 +502,7 @@ theorem wp_wait_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : SrvN
   icases Hsr with ⟨%e, %he, Hpriv, %hmy, Hpend, Hcons, #Hql, %hq, Hex⟩
   have hs : (W32 (σ.t : Int)).toNat < lenLedger := by unfold lenLedger at *; word
   wp_auto
-  wp_apply (wp_PanicTermNotMatched γ k γl γc ch c (W32 (σ.t : Int)) hs) $$ [$Hconf $Hro]
+  wp_apply (Consensus.PanicTermNotMatched.wp_proof γ k γl γc ch c (W32 (σ.t : Int)) hs) $$ [$Hconf $Hro]
   ihave ⟨%ps, #HConf⟩ := confRO_val $$ Hconf
   ihave Hro2 := Hro
   unfold consRO

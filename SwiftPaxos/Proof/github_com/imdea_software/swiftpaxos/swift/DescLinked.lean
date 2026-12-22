@@ -161,9 +161,9 @@ theorem swift.syncSpec_linked (γ0 : sp.Names) (γc γm : GName) (x : swift.RunX
   swift.Replica.handleMsg.wp_proofSync _ MP x.str (swift.deliver_linked x hstr MP hMP) c hc
     (by rw [h1, h2, h3])
 
-/-- **`depAll` under the bundle's hypothesis** (round 44, D53 (3); round O1: `wp_coreO`,
+/-- **`depAll` under the bundle's hypothesis** (round 44, D53 (3); round O1: `wp_proofCoreO`,
 GetDescOwner.lean): `getCmdDesc` from an owner record (`depSpecR`), whose creation forks
-`handleDesc` at the hypothesis `▷ handleDescR`. Round O1: takes `hstr`/`H` for `wp_coreO`'s callees
+`handleDesc` at the hypothesis `▷ handleDescR`. Round O1: takes `hstr`/`H` for `wp_proofCoreO`'s callees
 (`newDesc` at the replica's records, `newDesc.wp_linked`). -/
 theorem swift.depAll_of_linked (γ0 : sp.Names) (γc γm : GName) (x : swift.RunX)
     (hstr : x.str = swift.cmdStr) (H : swift.DescLinkH) :

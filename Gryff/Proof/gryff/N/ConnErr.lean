@@ -78,7 +78,7 @@ theorem newVar_errAny (X msg : GoString) (e : GoInterface) :
 
 /-- An `*OpError` whose `Err` has an `Error()` and whose addresses are net's (`net.opErrMsgOk`) is
 `errAny` once `syscall` is initialized (its `Error()`, Go's `OpError.Error`, returns a message of
-Go's form: `net.wp_OpError_Error`). -/
+Go's form: `net.OpError.Error.wp_proof`). -/
 theorem opErrPtr_errAny (pe : Loc) (v : Perennial.net.OpError) :
     (pe ↦□ v : IProp GF) ∗ Perennial.net.opErrMsgOk (GF := GF) v ∗ syscall.errnoOk (GF := GF) ⊢
       models_lab.errAny (GF := GF)
@@ -92,7 +92,7 @@ theorem opErrPtr_errAny (pe : Loc) (v : Perennial.net.OpError) :
   · ipureintro; exact opError_ptr_isError'
   imodintro
   iintro %Φ HΦ
-  iapply Perennial.net.wp_OpError_Error $$ Hpe Hok Hsys
+  iapply Perennial.net.OpError.Error.wp_proof $$ Hpe Hok Hsys
   inext
   iintro %msg -
   iapply HΦ

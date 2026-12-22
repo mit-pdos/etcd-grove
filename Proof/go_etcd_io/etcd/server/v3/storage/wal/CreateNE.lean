@@ -121,7 +121,7 @@ set_option hygiene false in
 /-- **The continuation after the committed `renameWAL`** (`create_named_cont` of `Create.lean`, its success
 path only), at the handle before naming `walOpenWFU P Mr w dir`, `walPurgeW w dir` and `createUH x`, in Go's
 order: `w.dir`, `filepath.Dir`, `OpenDir(r)` (`OpenDir.specNE`), `time.Now`, `Fsync` (its error refuted:
-`¬ FsNoErrIno`), the naming, `walFsyncSec.Observe`, `dirCloser()` (`os.File.Close.wp_dirSNE`), the deferred
+`¬ FsNoErrIno`), the naming, `walFsyncSec.Observe`, `dirCloser()` (`os.File.Close.wp_proofDirSNE`), the deferred
 `RemoveAll(nm.tmp)` of the absent name, the area back, the end update. Unhygienic: it names `Create`'s
 hypotheses. -/
 macro "create_contNE" w:term:max : tactic => `(tactic| (
@@ -176,7 +176,7 @@ macro "create_contNE" w:term:max : tactic => `(tactic| (
     iclear Hhspec Hhs
     try wp_auto
     -- `dirCloser()`
-    wp_apply os.File.Close.wp_dirSNE hSi pf pfd r jr .idle $$ [Hpf Hpfd] as -
+    wp_apply os.File.Close.wp_proofDirSNE hSi pf pfd r jr .idle $$ [Hpf Hpfd] as -
     · iframe; iframe #
     try wp_auto
     -- the deferred `RemoveAll(nm.tmp)` (absent)
@@ -449,7 +449,7 @@ theorem wal.Create.wp_proofNE (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn
     have hino : (⟨i, false, true, lo, lk⟩ : OsFd).ino = i := rfl
     ihave Hm : osMeta (⟨i, false, true, lo, lk⟩ : OsFd).ino (DFrac.own 1) Fs.newMeta $$ [Hm]
     · rw [hino]; iexact Hm
-    wp_apply (os.File.Seek.wp_endNE hSi f fd _ (DFrac.own 1) (W64 0) (DFrac.own 1) (DFrac.own 1)
+    wp_apply (os.File.Seek.wp_proofEndNE hSi f fd _ (DFrac.own 1) (W64 0) (DFrac.own 1) (DFrac.own 1)
       (⟨i, false, true, lo, lk⟩ : OsFd) Fs.newMeta hfi.1 hnsz) $$ [$Hf $Hoff $Hfd $Hm] as %n %err
       ⟨Hf, Hfd, Hm, %hn, Hoff⟩
     · iframe #

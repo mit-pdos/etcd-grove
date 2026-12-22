@@ -47,7 +47,7 @@ theorem time.time_init :
   iintro ⟨#H, -⟩
   iexact H
 
-theorem time.wp_Real_Now (r : Loc) :
+theorem time.Real.Now.wp_proof (r : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.time }}
       (App (Val #(methods (go.GoType.PointerType time.Real.ty) go!"Now" #r)) (Val #()))
     {{ (n : w64), RET #n; True }} := by
@@ -68,7 +68,7 @@ theorem time.wp_Now_resolve (t : GoInterface) (ht : time.isTime t) :
   obtain ⟨r, rfl⟩ := ht
   wp_start
   wp_auto
-  wp_apply time.wp_Real_Now
+  wp_apply time.Real.Now.wp_proof
   wp_end
 
 theorem time.NewTimer.wp_proof : time.NewTimer.spec (GF := GF) (hG := hG) := fun t ticks ht => by
@@ -76,7 +76,7 @@ theorem time.NewTimer.wp_proof : time.NewTimer.spec (GF := GF) (hG := hG) := fun
   obtain ⟨r, rfl⟩ := ht
   wp_start
   wp_auto
-  wp_apply time.wp_Real_Now as %n _
+  wp_apply time.Real.Now.wp_proof as %n _
   iapply HΦ
   unfold time.isTimer
   iexists _, _, _, _
@@ -90,7 +90,7 @@ theorem time.Timer.Reset.wp_proof : time.Timer.Reset.spec (GF := GF) (hG := hG) 
   have ht' := ht
   obtain ⟨r, rfl⟩ := ht
   wp_auto
-  wp_apply time.wp_Real_Now as %n _
+  wp_apply time.Real.Now.wp_proof as %n _
   iapply HΦ
   iexists _, _, _, _
   iframe
@@ -103,7 +103,7 @@ theorem time.Timer.Done.wp_proof : time.Timer.Done.spec (GF := GF) (hG := hG) :=
   have ht' := ht
   obtain ⟨r, rfl⟩ := ht
   wp_auto
-  wp_apply time.wp_Real_Now as %n _
+  wp_apply time.Real.Now.wp_proof as %n _
   iapply HΦ
   iexists _, _, _, _
   iframe

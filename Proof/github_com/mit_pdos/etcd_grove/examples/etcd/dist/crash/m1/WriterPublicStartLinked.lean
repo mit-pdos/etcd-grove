@@ -572,8 +572,8 @@ open _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3 _root_.Perennial.go_et
 private theorem wp_publishRequest [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.raftRequest.specFloor (GF := GF) (hG := hG) true :=
-  EtcdServer.raftRequest.wp_floor true
-    (EtcdServer.processInternalRaftRequestOnce.wp_floor true
+  EtcdServer.raftRequest.wp_proofFloor true
+    (EtcdServer.processInternalRaftRequestOnce.wp_proofFloor true
       EtcdServer.wp_getAppliedIndex EtcdServer.wp_getCommittedIndex EtcdServer.wp_FeatureEnabled
       wp_exceedsRequestLimit idutil.Generator.wp_Next EtcdServer.wp_AuthInfoFromCtx wp_getRequestType
       proto.wp_MarshalIRR config.ServerConfig.wp_ReqTimeout trace.wp_SpanFromContext
@@ -605,7 +605,7 @@ theorem EtcdServer.wp_StartL_of_startF [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [Has
   EtcdServer.Start.wp_proofLinkF (pool := pool) (lent := some L) (IL := srvStopLeft) links prs qo
     hStart EtcdServer.wp_GoAttach EtcdServer.wp_Logger
     EtcdServer.wp_adjustTicks
-    (EtcdServer.publishV3.wp_after true EtcdServer.wp_MemberID EtcdServer.wp_Logger wp_publishRequest
+    (EtcdServer.publishV3.wp_proofAfter true EtcdServer.wp_MemberID EtcdServer.wp_Logger wp_publishRequest
       types.ID.wp_String membership.RaftCluster.wp_ID zap.wp_String zap.wp_Duration zap.wp_Error
       zap.Logger.wp_Info zap.Logger.wp_Warn _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.strings.wp_Join)
     config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile

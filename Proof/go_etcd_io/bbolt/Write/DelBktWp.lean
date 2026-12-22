@@ -69,7 +69,7 @@ theorem dbkDelAt_len (ins : List Inode) (ws : List WEntry) (kb : List w8)
   split <;> omega
 
 /-- **The root bucket's `DeleteBucket`.** -/
-theorem Bucket.DeleteBucket.wp_root
+theorem Bucket.DeleteBucket.wp_proofRoot
     (hBw : Bucket.Bucket_w.spec (GF := GF) (hG := hG))
     (hCur : Bucket.Cursor_i.spec (GF := GF) (hG := hG))
     (hSeek : Cursor.seek_w.spec (GF := GF) (hG := hG))

@@ -365,7 +365,7 @@ theorem _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.wp_proof (hNS : node.spill
     · rw [decide_eq_false Hinl]
       try wp_auto
       obtain ⟨h, F, N, Hbk⟩ := rinv_bkPre HI Hknd Hkm Htodo Hc HC
-      wp_apply (Bucket.spill.wp_child hNS hRoot hPgid hSRP) K tx r m X1 w1 c C _ h F (Dc key) N P Hbk
+      wp_apply (Bucket.spill.wp_proofChild hNS hRoot hPgid hSRP) K tx r m X1 w1 c C _ h F (Dc key) N P Hbk
         $$ [Hw Hdb HR] as %err ⟨HR, Hpost⟩
       · iframe
       unfold bkPost

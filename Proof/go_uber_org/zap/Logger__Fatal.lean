@@ -35,7 +35,7 @@ theorem zap.Logger.Fatal.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt c
   intro l msg fields
   wp_start as #Hok
   wp_auto
-  wp_apply zap.wp_check_terminal wp_Get l (W8 5) (W8 3) msg (Or.inr ⟨rfl, rfl⟩) $$ [$Hok] as %ce Hce
+  wp_apply zap.Logger.check.wp_proofTerminal wp_Get l (W8 5) (W8 3) msg (Or.inr ⟨rfl, rfl⟩) $$ [$Hok] as %ce Hce
   unfold zap.terminalEntry
   icases Hce with ⟨%v, Hv, %hv⟩
   obtain ⟨Hnn, hdirty, hmsg, hafter, hb0, hc0⟩ := hv

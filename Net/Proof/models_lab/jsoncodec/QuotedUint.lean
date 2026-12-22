@@ -80,7 +80,7 @@ theorem QuotedUint.wp_proof (wp_At : At.spec (GF := GF) (hG := hG)) (wp_ValueEnd
       List.getElem?_append_left (by omega)] at h
     have hdg := JsonScan.decN_digits n x (List.mem_of_getElem? h.symm)
     intro hx92; subst hx92; exact absurd hdg (by decide)
-  wp_apply (wp_noEscape b dq bs (i + W64 1)
+  wp_apply (noEscape.wp_proof b dq bs (i + W64 1)
     (W64 ((uint.nat i + ((JsonScan.decN n).length + 2) : Nat) : Int) - W64 1) (by word) hne) $$ Hs as Hs
   wp_if_destruct
   · ldagain (i + W64 1), h1

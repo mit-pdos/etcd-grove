@@ -34,7 +34,7 @@ theorem slice_len_Z' (s : GoSlice) (dq : DFrac) (vs : List w8) :
   ipureintro
   rw [Hl.1]; exact Int.toNat_of_nonneg Hl.2
 
-theorem state.Operation.Unmarshal.spec_holds : state.Operation.Unmarshal.spec (GF := GF) := by
+theorem state.Operation.Unmarshal.wp_proofHolds : state.Operation.Unmarshal.spec (GF := GF) := by
   intro l op0 br rd R
   wp_start as ⟨Hown, #Hnext, Hl⟩
   wp_auto
@@ -73,7 +73,7 @@ theorem state.Operation.Unmarshal.spec_holds : state.Operation.Unmarshal.spec (G
   iexists c
   iframe Hown Hl
 
-theorem state.Key.Unmarshal.spec_holds : state.Key.Unmarshal.spec (GF := GF) := by
+theorem state.Key.Unmarshal.wp_proofHolds : state.Key.Unmarshal.spec (GF := GF) := by
   intro l k0 br rd R
   wp_start as ⟨Hown, #Hnext, Hl⟩
   wp_auto
@@ -109,7 +109,7 @@ theorem state.Key.Unmarshal.spec_holds : state.Key.Unmarshal.spec (GF := GF) := 
   simp only [List.append_nil]
   iframe Hown Hl
 
-theorem state.Value.Unmarshal.spec_holds : state.Value.Unmarshal.spec (GF := GF) := by
+theorem state.Value.Unmarshal.wp_proofHolds : state.Value.Unmarshal.spec (GF := GF) := by
   intro l sl0 br rd R
   wp_start as ⟨Hown, #Hnext, Hl⟩
   wp_auto
@@ -192,7 +192,7 @@ theorem cmd_rest (op : w8) (k : w64) (wc : WCmd) (ext t : List w8) (hwf : cmdWf 
     (by simp [u64Le_length]) (x := t ++ u) (y := encValue wc.val ++ ext) (by simpa using hu)
   exact this.2
 
-theorem state.Command.Unmarshal.spec_holds : state.Command.Unmarshal.spec (GF := GF) := by
+theorem state.Command.Unmarshal.wp_proofHolds : state.Command.Unmarshal.spec (GF := GF) := by
   intro l cv0 br rd R
   wp_start as ⟨Hown, #Hnext, Hl⟩
   ihave ⟨Hl, %Hnn⟩ := typedPointsto_not_null_dup $$ Hl
@@ -202,7 +202,7 @@ theorem state.Command.Unmarshal.spec_holds : state.Command.Unmarshal.spec (GF :=
   ihave #Hn1 := nextIs_total rd R (fun op : w8 => [op]) (fun _ => True)
     (total_of_fixed _ 1 (fun _ => rfl) (fun t ht => by
       match t, ht with | [c], _ => exact ⟨c, rfl⟩))
-  wp_apply state.Operation.Unmarshal.spec_holds _ cv0.Op' br rd R
+  wp_apply state.Operation.Unmarshal.wp_proofHolds _ cv0.Op' br rd R
     $$ [$Hpkg $Hpkg2 $Hown $Hn1 $Op] as %e1 H1
   icases H1 with (⟨%he1, %op, -, Hown, Op⟩ | ⟨%he1, %d, Hown, %op, Op⟩)
   rotate_left
@@ -225,7 +225,7 @@ theorem state.Command.Unmarshal.spec_holds : state.Command.Unmarshal.spec (GF :=
   -- the key
   ihave #Hn2 := nextIs_total rd (R ++ [op]) u64Le (fun _ => True)
     (total_of_fixed _ 8 u64Le_length (fun t ht => ⟨_, (leToU64_le t ht)⟩))
-  wp_apply state.Key.Unmarshal.spec_holds _ cv0.K' br rd (R ++ [op])
+  wp_apply state.Key.Unmarshal.wp_proofHolds _ cv0.K' br rd (R ++ [op])
     $$ [$Hpkg $Hpkg2 $Hown $Hn2 $K] as %e2 H2
   icases H2 with (⟨%he2, %k, -, Hown, K⟩ | ⟨%he2, %d, Hown, %k, K⟩)
   rotate_left
@@ -250,7 +250,7 @@ theorem state.Command.Unmarshal.spec_holds : state.Command.Unmarshal.spec (GF :=
   ihave #Hn3 := nextIs_shift rd R ([op] ++ u64Le k) encCommand cmdWf encValue
     (fun v => v.length < 2 ^ 16) (fun wc ext t hwf hp => cmd_rest op k wc ext t hwf hp) $$ Hnext
   rw [List.append_assoc]
-  wp_apply state.Value.Unmarshal.spec_holds _ cv0.V' br rd (R ++ ([op] ++ u64Le k))
+  wp_apply state.Value.Unmarshal.wp_proofHolds _ cv0.V' br rd (R ++ ([op] ++ u64Le k))
     $$ [$Hpkg $Hpkg2 $Hown $Hn3 $V] as %e3 H3
   icases H3 with (⟨%he3, %v, %hv, Hown, %sl, V, Hsl⟩ | ⟨%he3, %d, Hown, %sl, V⟩)
   rotate_left

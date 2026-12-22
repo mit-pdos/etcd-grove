@@ -7,7 +7,7 @@ raft v3.7 (2026-10-16, stage R5): the message is a pointer, its type and sender 
 rebuilds the node at the configuration the restore installs (static: the ghost state's voters, not
 joint, `GMode.SnapOk`), with the pending snapshot recorded in `RNState.psnap`.
 
-(#33 S4, P-raft-3) The proof is the strengthened triple's, `RawNode.Step.wp_absProof`
+(#33 S4, P-raft-3) The proof is the strengthened triple's, `RawNode.Step.wp_proofAbs`
 (`RawNode__StepAbs.lean`, where this file's proof moved, over `ownRawNodeAt`); the old spec is its
 corollary (`RawNode.Step.spec_of_abs`, `RawNodeSpecOfAbs.lean`). One proof.
 -/
@@ -39,7 +39,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [StorageModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
-/-- The two guards, then `raft.Step` (`RawNode.Step.wp_absProof` outside the scope). -/
+/-- The two guards, then `raft.Step` (`RawNode.Step.wp_proofAbs` outside the scope). -/
 theorem RawNode.Step.wp_proof
     (wp_IsResponseMsg : IsResponseMsg.spec (GF := GF) (hG := hG))
     (wp_IsLocalMsg : IsLocalMsg.spec (GF := GF) (hG := hG))
@@ -48,7 +48,7 @@ theorem RawNode.Step.wp_proof
     (wp_GetType : raftpb.Message.GetType.spec (GF := GF) (hG := hG))
     (wp_GetFrom : raftpb.Message.GetFrom.spec (GF := GF) (hG := hG)) :
     RawNode.Step.spec (GF := GF) (hG := hG) :=
-  RawNode.Step.spec_of_abs (RawNode.Step.wp_absProof wp_IsResponseMsg wp_IsLocalMsg
+  RawNode.Step.spec_of_abs (RawNode.Step.wp_proofAbs wp_IsResponseMsg wp_IsLocalMsg
     wp_IsLocalMsgTarget wp_raft_Step wp_GetType wp_GetFrom)
 
 end proof

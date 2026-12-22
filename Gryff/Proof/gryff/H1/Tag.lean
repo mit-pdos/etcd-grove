@@ -58,7 +58,7 @@ theorem cmp_pos (a b : model.Tag)
     a.cmp b = 1 := by
   rw [cmp_cases, if_neg h, if_neg h']
 
-theorem Tag.wp_Compare (a : Loc) (dq : DFrac) (ga gb : src.gryffproto.Tag) :
+theorem Tag.Compare.wp_proofCompare (a : Loc) (dq : DFrac) (ga gb : src.gryffproto.Tag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗ a ↦{dq} ga }}
       (App (Val (a @!! go.GoType.PointerType src.gryffproto.Tag.ty @!! go!"Compare")) (Val #gb))
     {{ RET #(W64 (model.Tag.cmp (tagOf ga) (tagOf gb))); a ↦{dq} ga }} := by
@@ -105,33 +105,33 @@ theorem eqT_val (a b : model.Tag) :
   · rfl
   · split <;> rfl
 
-theorem Tag.wp_LessThan (a : Loc) (dq : DFrac) (ga gb : src.gryffproto.Tag) :
+theorem Tag.LessThan.wp_proof (a : Loc) (dq : DFrac) (ga gb : src.gryffproto.Tag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗ a ↦{dq} ga }}
       (App (Val (a @!! go.GoType.PointerType src.gryffproto.Tag.ty @!! go!"LessThan")) (Val #gb))
     {{ RET #((tagOf ga).lt (tagOf gb)); a ↦{dq} ga }} := by
   wp_start as Ha
   wp_auto
-  wp_apply Tag.wp_Compare $$ [$Ha] as Ha
+  wp_apply Tag.Compare.wp_proofCompare $$ [$Ha] as Ha
   rw [lt_val]
   iapply HΦ $$ Ha
 
-theorem Tag.wp_GreaterThan (a : Loc) (dq : DFrac) (ga gb : src.gryffproto.Tag) :
+theorem Tag.GreaterThan.wp_proofGreaterThan (a : Loc) (dq : DFrac) (ga gb : src.gryffproto.Tag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗ a ↦{dq} ga }}
       (App (Val (a @!! go.GoType.PointerType src.gryffproto.Tag.ty @!! go!"GreaterThan")) (Val #gb))
     {{ RET #((tagOf ga).gt (tagOf gb)); a ↦{dq} ga }} := by
   wp_start as Ha
   wp_auto
-  wp_apply Tag.wp_Compare $$ [$Ha] as Ha
+  wp_apply Tag.Compare.wp_proofCompare $$ [$Ha] as Ha
   rw [gt_val]
   iapply HΦ $$ Ha
 
-theorem Tag.wp_Equals (a : Loc) (dq : DFrac) (ga gb : src.gryffproto.Tag) :
+theorem Tag.Equals.wp_proof (a : Loc) (dq : DFrac) (ga gb : src.gryffproto.Tag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗ a ↦{dq} ga }}
       (App (Val (a @!! go.GoType.PointerType src.gryffproto.Tag.ty @!! go!"Equals")) (Val #gb))
     {{ RET #((tagOf ga).eqT (tagOf gb)); a ↦{dq} ga }} := by
   wp_start as Ha
   wp_auto
-  wp_apply Tag.wp_Compare $$ [$Ha] as Ha
+  wp_apply Tag.Compare.wp_proofCompare $$ [$Ha] as Ha
   rw [eqT_val]
   iapply HΦ $$ Ha
 

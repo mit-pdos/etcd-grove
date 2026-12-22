@@ -47,7 +47,7 @@ theorem Conn.Read.wp_proofLc : Conn.Read.specLc (GF := GF) (hG := hG) := by
   iStructNamed Hv
   (try wp_method_call)
   wp_auto
-  wp_apply wp_conn_ok _ fd Hfdn $$ conn
+  wp_apply conn.ok.wp_proof _ fd Hfdn $$ conn
   iStructNamed conn
   wp_auto
   wp_apply wp_fd_Read fd cn s a _ _ _ b bs0 _ _ Q $$ Hfd Hat Hsl Heof Hed HAU
