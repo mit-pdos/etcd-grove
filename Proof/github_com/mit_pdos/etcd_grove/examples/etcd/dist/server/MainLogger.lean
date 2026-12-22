@@ -143,6 +143,7 @@ theorem MainLogger.wp_proof
   obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, hgps, hcau, hlt⟩ := Hcok
   -- (#99 boot8) the cluster's chain compacts (the peer hashKV contract's source, `hkvAnsSrc_member`)
   have hcc0 : apply.chainCompacts c.γk.ch0 = true := by rw [hch]; rfl
+  iunfold memberAddrD at Hat
   rw [members_getD d i m Hm]
   generalize hidm : d.ids.getD i (W64 0) = idm
   have hidm' : idm = memberId (go!"http://" ++ m.peer) d.token := by
