@@ -69,6 +69,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerLeaseGr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerLeaseRevoke
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.QuotaLeaseLemmas
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PerTypeLeaseKeepAlive
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.RangeStreamMethod
 
 @[expose] public section
 
@@ -3335,6 +3336,257 @@ theorem etcd_ka_served_chain [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   try itrivial
 
 end ka_wire
+
+/-! ## The range stream on the wire (#101 item 7, 2026-12-21)
+
+As the keep-alive stream's: `kvServer.RangeStream` (linked) on the wrapped server end is a
+server-streaming method (`v3rpc.rs_ssMethodOk`) at the slot `v3rpc.rsSlot` (a read call's resources and
+level 4), its specification `rangeStreamSpec` (one invariant over the chunks sent so far); the registered
+`*quotaKVServer` promotes it (`quotaKV_rsHandlerOk`), and the generated handler meets the registration's
+contract under the stream interceptors (`etcd_rsMethodOk`); with the server's pools it meets grpc's
+stream run contract at `rsMethod`, its specification holding at its content `rangeDn`
+(`etcd_rs_served`; `etcd_rs_served_chain` at etcd's chain). -/
+
+section rs_wire
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+open Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3
+
+/-- **The range stream's specification** at the stream's token `tok`: `rangeStreamSpec` at the
+deployment's auth setting `au`, the server `s` and its auth environment `E`. -/
+abbrev rsSpec (au : Bool) (s : Loc) (E : apply.AEnv GF) (tok : Option GoString) :
+    StreamSpec (GF := GF) v3rpc.pbRangeStreamResponse :=
+  fun γs Dn => rangeStreamSpec au s E γs tok Dn
+
+/-- The range stream's specification is satisfiable per stream: its content is `rangeDn`. -/
+theorem streamSpecOk_rsSpec (au : Bool) (s : Loc) (E : apply.AEnv GF) (tok : Option GoString) :
+    ⊢ streamSpecOk (rsSpec au s E tok) := by
+  unfold streamSpecOk
+  iintro !> %γs
+  iexists (rangeDn au s E γs tok)
+  simp only [rsSpec]; unfold rangeStreamSpec
+  iintro !> !> %j %r
+  isplit
+  · iintro H; iexact H
+  · iintro H; iexact H
+
+/-- **The generated handler meets the registration's contract** (`grpcStreamMethodOk`) for the
+`*quotaKVServer` `q` (the KV service value `v3rpc.Server` registers) over the `*kvServer` `p` (its type
+implements `KVServer`: a method-set fact), under the server's stream interceptors `ics`, transparent
+with their run resources `Rs`, and `icW`, at any slot `S` that holds the interceptors' resources and the
+range stream's slot `v3rpc.rsSlot` and gives them back (`h1`, `h2`). -/
+theorem etcd_rsMethodOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (q p s : Loc) (A : KVAns GF) (cid mid nt : w64) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (ics : List GoFunc) (Rs : List (IProp GF)) (icW : GoFunc) (RW : IProp GF)
+    (S F : IProp GF) (hany : E.authMode ≠ .any)
+    (h1 : S ⊢ iprop((v3rpc.rsSlot s E γr ∗ [∗list] R' ∈ Rs ++ [RW], R') ∗ F))
+    (h2 : iprop((v3rpc.rsSlot s E γr ∗ [∗list] R' ∈ Rs ++ [RW], R') ∗ F) ⊢ S)
+    (hset : go.typeSetContains
+      (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty)
+      etcdserverpb.KVServer.ty = true) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      quotaKVServerAt q
+        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
+      kvServerIs p s A cid mid nt ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
+      srvStreamInterceptorsOk ics Rs ∗ srvStreamInterceptorWOk icW RW ⊢
+    grpcStreamMethodOk (Req := pbRangeRequestS) (@! etcdserverpb._KV_RangeStream_Handler)
+      (interface.mkOk (go.GoType.PointerType
+        go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) (ics ++ [icW])
+      S (fun _ _ => iprop(True)) (fun md => rsSpec ρ.kv.au s E (auth.mdTokenOf md)) := by
+  iintro ⟨#Hpb, #Hinit, #Hpe, #Hq, #Hkv, #Hreq, #Hrd, #HaLb, #Hics, #HicW⟩
+  ihave #Hh0 := v3rpc.rs_ssMethodOk kvServer.wp_RangeStream p s A cid mid nt E ρ γr hany
+    $$ [Hinit Hkv Hpe Hreq Hrd HaLb]
+  · iframe #
+  ihave #Hh := v3rpc.quotaKV_rsHandlerOk (Req := pbRangeRequestS) q s
+    ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩
+    (v3rpc.rsSlot s E γr) (fun _ _ => iprop(True))
+    (fun md => rsSpec ρ.kv.au s E (auth.mdTokenOf md)) inferInstance $$ [Hq Hh0]
+  · iframe #
+  unfold grpcStreamMethodOk
+  isplitr
+  · iintro !> %md
+    iapply streamSpecOk_rsSpec ρ.kv.au s E
+  iintro !> %γs %Dn %ci %cd %st %info HSpec HS #Hraw HRt HSt HAux #Hinfo
+  icases h1 $$ HS with ⟨⟨Hsl, HRs⟩, HF⟩
+  iapply (srvStreamChainWP_of_okW iprop(True) ics Rs icW RW pbRangeRequestST
+    pbRangeStreamResponseT pbRangeRequestST_reg pbRangeStreamResponseT_reg (fun _ _ => iprop(True))
+    Dn γs ci cd
+    (interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) st info
+    (@! etcdserverpb._KV_RangeStream_Handler)
+    (fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ S)))
+  simp only [pbRangeRequestST, pbRangeStreamResponseT]
+  iframe #
+  iframe HRs
+  isplit
+  · iintro HRW %st' %ci' %cd' #Heq #Hraw'
+    ihave HSpec : grpcStreamSpecAt (fun md => rsSpec ρ.kv.au s E (auth.mdTokenOf md)) ci' γs Dn
+      $$ [HSpec]
+    · iunfold grpcStreamSpecAt at HSpec
+      icases HSpec with ⟨%md, #Hmd, HSpec⟩
+      iunfold grpcStreamSpecAt
+      iexists md
+      ihave #Hmd' := Heq $$ %md Hmd
+      iframe Hmd' HSpec
+    iapply (etcdserverpb.wp__KV_RangeStream_Handler pbRangeRequestS pbRangeStreamResponse
+      (fun _ _ => iprop(True)) (fun md => rsSpec ρ.kv.au s E (auth.mdTokenOf md))
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
+      (v3rpc.rsSlot s E γr) γs Dn ci' cd' st' rfl rfl hset)
+      $$ [HSpec Hsl HRt HSt HAux]
+    · iframe
+      iframe #
+      iintro !> %l Hl
+      simp only [pbRangeRequestS]
+      iexists _
+      iexact Hl
+    inext
+    iintro %err ⟨#Hse, Hsl⟩
+    iexists err
+    isplitr
+    · ipureintro; rfl
+    iframe Hse
+    iframe HRW
+    iintro HRs
+    iexists err
+    isplitr
+    · ipureintro; rfl
+    iframe Hse
+    iapply h2
+    iframe
+  · iintro HRs %err - #Hse
+    iexists err
+    isplitr
+    · ipureintro; rfl
+    iframe Hse
+    iapply h2
+    iframe
+
+/-- **The range stream method, as the single-process start takes it** (`GrpcStreamMethod`, as
+`kaMethod`): `KV_ServiceDesc`'s `RangeStream` stream registered with the `*quotaKVServer` `q`, at the
+registered models, the client's content `True`, the stream specification `rangeStreamSpec` at the token
+of the stream's metadata (`auth.mdTokenOf`), and its content `rangeDn` at that token. -/
+def rsMethod (q s : Loc) (au : Bool) (E : apply.AEnv GF) : GrpcStreamMethod GF :=
+  { name := go!"/etcdserverpb.KV/RangeStream", Req := pbRangeRequestST,
+    Rep := pbRangeStreamResponseT,
+    reqReg := pbRangeRequestST_reg, repReg := pbRangeStreamResponseT_reg,
+    Up := fun _ _ => iprop(True), spec := fun md => rsSpec au s E (auth.mdTokenOf md),
+    dn := fun md γs => rangeDn au s E γs (auth.mdTokenOf md),
+    handler := functions etcdserverpb._KV_RangeStream_Handler [],
+    srv := interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q }
+
+/-- **The range stream's run contract** (as `etcd_ka_served`): the generated handler on the
+`*quotaKVServer` `q` over the `*kvServer` `p` of the server `s`, under the stream interceptors `ics`
+(transparent, with the resources `Rs`) and `icW`, with the server's pools (each run borrows the stream
+bundle `srvStreamBundle`, which holds the interceptors' resources and the range stream's slot,
+`h1`/`h2`), meets grpc's stream run contract at `rsMethod q s ρ.kv.au E`, whose specification holds at
+its content `rangeDn`. -/
+theorem etcd_rs_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (q p s : Loc) (A : KVAns GF) (cid mid nt : w64) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (ics : List GoFunc) (Rs : List (IProp GF)) (icW : GoFunc)
+    (RW : IProp GF) (F : IProp GF) (hany : E.authMode ≠ .any)
+    (h1 : srvStreamBundle s E γr ⊢
+      iprop((v3rpc.rsSlot s E γr ∗ [∗list] R' ∈ Rs ++ [RW], R') ∗ F))
+    (h2 : iprop((v3rpc.rsSlot s E γr ∗ [∗list] R' ∈ Rs ++ [RW], R') ∗ F) ⊢
+      srvStreamBundle s E γr)
+    (HL : srvLevels (GF := GF))
+    (hset : go.typeSetContains
+      (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty)
+      etcdserverpb.KVServer.ty = true) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      quotaKVServerAt q
+        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
+      kvServerIs p s A cid mid nt ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
+      srvStreamInterceptorsOk ics Rs ∗ srvStreamInterceptorWOk icW RW ∗
+      srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
+    □ [∗list] m ∈ [rsMethod q s ρ.kv.au E], grpcStreamRunOk #m.handler m.srv (ics ++ [icW]) m.Up
+      m.spec ∗ □ ∀ md γs, m.spec md γs (m.dn md γs) := by
+  iintro ⟨#Hpb, #Hinit, #Hpe, #Hq, #Hkv, #Hreq, #Hrd, #HaLb, #Hics, #HicW, #Hb, #Hrp⟩
+  ihave #Hok := etcd_rsMethodOk q p s A cid mid nt E ρ γr ics Rs icW RW
+    (srvStreamBundle s E γr) F hany h1 h2 hset $$ [Hpb Hinit Hpe Hq Hkv Hreq Hrd HaLb Hics HicW]
+  · iframe #
+  ihave #Hrun := srvStreamRunOk_of_pools (Req := pbRangeRequestS)
+    (Rep := pbRangeStreamResponse) s E γr (@! etcdserverpb._KV_RangeStream_Handler)
+    (interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) (ics ++ [icW])
+    (fun _ _ => iprop(True)) (fun md => rsSpec ρ.kv.au s E (auth.mdTokenOf md)) HL $$ [Hok Hb Hrp]
+  · iframe #
+  iintro !>
+  iapply BigSepL.bigSepL_singleton.2
+  simp only [rsMethod, pbRangeRequestST, pbRangeStreamResponseT]
+  isplitr
+  · iexact Hrun
+  iintro !> %md %γs
+  simp only [rsSpec]; unfold rangeStreamSpec
+  iintro !> %j %x
+  isplit
+  · iintro H; iexact H
+  · iintro H; iexact H
+
+/-- **etcd's stream run bundle as the range stream's slot** under a chain of two interceptors, a
+resource-free one and one with the run's level-0 token (as `srvStreamBundle_kaSlot`): the range
+stream's slot, the interceptors' `True` and level 0, and the rest (the lead-time and `bemu` readers). -/
+theorem srvStreamBundle_rsSlot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    srvStreamBundle s E γr ⊣⊢
+      iprop((v3rpc.rsSlot s E γr ∗ [∗list] R' ∈ [iprop(True)] ++ [levelTok 0], R') ∗
+      iprop(srvLeadTimeReader s ∗ srvBemuReader s)) := by
+  unfold srvStreamBundle v3rpc.rsSlot
+  simp only [List.cons_append, List.nil_append]
+  constructor
+  · iintro ⟨H0, H4, Hlg, ⟨Hlt, HRD⟩, ⟨Hmv, Hrr, Hbe⟩⟩
+    isplitl [H4 H0 Hlg HRD Hmv Hrr]
+    · iframe
+    iframe
+  · iintro ⟨⟨⟨⟨Hmv, Hlg, Hrr, HRD⟩, H4⟩, HRs⟩, Hlt, Hbe⟩
+    icases BigSepL.bigSepL_cons.1 $$ HRs with ⟨-, HRs⟩
+    icases BigSepL.bigSepL_cons.1 $$ HRs with ⟨H0, -⟩
+    iframe
+
+/-- **The range stream is served by etcd's server** (`etcd_rs_served` at the stream chain
+`v3rpc.Server` installs, as `etcd_ka_served_chain`): grpc-prometheus's `im` (assumed transparent) and
+etcd's `newStreamInterceptor` `is` (its contract a premise), neither with a run resource. -/
+theorem etcd_rs_served_chain [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (q p s : Loc) (A : KVAns GF) (cid mid nt : w64) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (im is : GoFunc) (hany : E.authMode ≠ .any) (HL : srvLevels (GF := GF))
+    (hset : go.typeSetContains
+      (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty)
+      etcdserverpb.KVServer.ty = true) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      quotaKVServerAt q
+        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
+      kvServerIs p s A cid mid nt ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
+      srvStreamInterceptorOk im iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
+      srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
+    □ [∗list] m ∈ [rsMethod q s ρ.kv.au E], grpcStreamRunOk #m.handler m.srv [im, is] m.Up m.spec ∗
+      □ ∀ md γs, m.spec md γs (m.dn md γs) := by
+  have hb := srvStreamBundle_rsSlot (GF := GF) s E γr
+  have h := etcd_rs_served q p s A cid mid nt E ρ γr [im] [iprop(True)] is (levelTok 0) _ hany
+    hb.1 hb.2 HL hset
+  simp only [List.cons_append, List.nil_append] at h
+  iintro ⟨#Hpb, #Hinit, #Hpe, #Hq, #Hkv, #Hreq, #Hrd, #HaLb, #Him, #His, #Hb, #Hrp⟩
+  iapply h
+  iframe #
+  try iunfold srvStreamInterceptorsOk
+  try iframe #
+  try iunfold srvStreamInterceptorsOk
+  try simp only [List.cons_append, List.nil_append]
+  try itrivial
+
+end rs_wire
 
 section clientPort
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]

@@ -134,12 +134,12 @@ axiom goose_adequacy_start 15823962743124818454
 axiom grpc.ClientConn.Close.wp_proof 16880133887339251691
 axiom grpc.ClientConn.Invoke.wp_proof 17786677294100146099
 axiom grpc.ClientConn.NewStream.wp_proof 3118332868834822182
-axiom grpc.Server.Serve.wp_proof 18037011839070937256
+axiom grpc.Server.Serve.wp_proof 9493976061680487206
 axiom grpc.WithKeepaliveParams.wp_proof 2768395359859575688
 axiom grpcCliPI_preface 8398850085999165189
 axiom grpc_prometheus.NewServerMetrics.implOk 15499200416194469411
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 11466008475105519613
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 13980503842211223768
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 8921077411718284990
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 3361729816273762145
 axiom http.ClientGet_implOk 11927168223258729957
 axiom http.CloseIdleConnections_implOk 8726715961071560642
@@ -316,7 +316,7 @@ axiom types.NewURLs.implOk 1051303207176556324
 axiom utilruntime.HandleCrashWithLogger.implOk 12288886137990176242
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 8391825171608197921
+axiom v3rpc.logUnaryRequestStats.implOk 6793874269892911099
 axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418

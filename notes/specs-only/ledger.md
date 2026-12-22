@@ -28,6 +28,66 @@ One entry per defect, newest first, in this format:
   and code; until now some `EtcdError`), without which `errors.Is(err, ErrAuthNotEnabled)` says nothing. The initializer proves it;
   axioms that reach the fact get new fingerprints, so this needs coordinator-E's review before landing.
 - **Decision.** zeldovich, 2026-12-21 ("prove it now"); split with d4 on #101 (7935938898).
+## 2026-12-21: `kvServer.RangeStream`'s post drops `srvErrOk` of its returned error (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
+- **Spec.** `v3rpc.kvServer.RangeStream.spec`'s post (`Spec/.../v3rpc/kvServer__RangeStream.lean`).
+- **Defect.** The method contract (`grpcSsMethodOk`) returns an error grpc's server takes (`srvErrOk`) on every
+  path; the post gives it only for `¬ streamOk` (entry below), not for the `rangeCheck` error, nor for what
+  `togRPCError` returns (its spec's post has `srvErrOk e`, which the proof drops), nor for `nil`.
+- **Change.** The post adds `go_etcd_io.etcd.cache.v3.srvErrOk err` beside `levelTok` (`checkErr_srvErrOk`,
+  `togRPCError`'s post, `srvErrOk_nil`). A stronger post of a proved spec; nothing trusted.
+- **Decision.** Made (untrusted, LEAD-RULES "Approvals").
+
+## 2026-12-21: the range stream's per-chunk step is an update (`==∗`) (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
+- **Spec.** The caller's per-chunk step of `EtcdServer.rangeStream.spec`, `EtcdServer.RangeStream.spec` and
+  `v3rpc.kvServer.RangeStream.spec`: `C osv k false -∗ rangeChunkOk … -∗ [rangeStreamPassed … -∗]
+  Ψ resp ∗ (Ξ resp nil -∗ C (some sv) (k + |c.kvs|) c.fin.isSome)`.
+- **Defect.** The step is a plain wand, so the caller cannot link what `Send` returns (`Ξ resp nil`, a fixed
+  predicate of `resp`) to the chunk it handed over: `Ψ resp`'s witnesses (the chunks sent before, the chunk's
+  key-values) are not visible to the wand that rebuilds the cursor. The method contract (`rangeDn`, the entry above)
+  needs that link: the next cursor's prefix is the old prefix and this chunk's key-values. Persistent facts of
+  `resp` cannot give it; a ghost half set by the step to `(L, c.kvs)` can, and setting it is an update.
+- **Evidence.** The handler proof (`rs_streamHandlerOk`): `Ξ resp nil` yields `srvSendTok γ (L' ++ [m])` for some
+  `L'`, `m`, with nothing tying `L'` to the cursor's `L` or `m`'s key-values to `c.kvs`.
+- **Change.** The step's conclusion is `|==> (Ψ resp ∗ (Ξ resp nil -∗ C …))` in the three specs. `rangeStream`'s proof
+  `imod`s it at its four `Send`s (its goal there is a `WP`); `EtcdServer.RangeStream` and `kvServer.RangeStream` pass
+  the step on. Weaker premises for callers' steps (more steps qualify), the same posts; nothing trusted.
+- **Decision.** Made (untrusted, LEAD-RULES "Approvals").
+
+## 2026-12-21: the range stream's per-chunk promise: one invariant over the chunks sent so far (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
+- **Spec.** The stream specification of `/etcdserverpb.KV/RangeStream` (new: `rangeStreamSpec`, `rangeDn`,
+  `Proof/.../v3rpc/RangeStreamSpec.lean`), what `kvServer.RangeStream`'s method contract (`grpcSsMethodOk`) gives
+  each chunk sent down and what `GetStream`'s client learns. Before it the method had no stream spec (no `Dn`).
+- **Need.** `checkStream` (`examples/etcd/dist/client/compact.go` on `p3-scw7`): `GetStream` with `WithRev(r)`,
+  `WithLimit(l)`, merged by `GetStreamToGetResponse`, equals `Get` with the same options, in `Count`, `More` and every
+  key-value, when the stream ended with its last chunk (the only one with a header) and both reads succeeded.
+- **Chosen contract.** One invariant, no per-case arms: the chunk `m` at position `j` holds `rangeDn j m`: the
+  stream's request `o` (`upAt` at `0`), the chunks `L` sent before it (`downLb`, `L.length = j`), a read `sv` of
+  the store (`rangeStreamReadOk`: a `kvLogLb` of the store's log, `sv.rv` the revision a `Range` of `o` reads at
+  its header), `o`'s check passed (`rangeStreamPassed`), `m` a chunk `c` (`rangeChunkMsgOk`) whose keys are in `o`'s
+  range, and, when `o` is served exactly at `sv` (`rangeExact`: key order, no revision filter, revision `≥ 0`),
+  the key-values of `L ++ [m]` concatenated (`rsKvs`) are a prefix of the range's result at `sv`
+  (`rstream.streamKvs o sv.st`), `L`'s exactly its first `rsKvsLen L`, and `c` is `rangeChunkAt o sv (rsKvsLen L)`:
+  the last chunk (`fin`) ends at `streamLen` with the read's header revision, `Count` and `More`. One `sv` for all
+  the chunks up to `m`: with revision `0` the reads of two pages differ unless pinned, and the server pins the
+  first page's (`rstream.rpin`), which is what lets it prove the prefix. The client takes the last chunk's `Dn`:
+  the merged response is the result at `sv`, its header revision `sv.hdr`; `Get` at that revision reads the same
+  state (`rstream.stateAt_prefix`: two lower bounds of the one store log).
+- **Not covered.** A non-exact request (custom sort order or revision filter: refused by `checkRangeStreamRequest`;
+  a negative revision, `nonissues/etcd-rangestream-negative-revision-unpinned.md`) gets only the range and auth
+  facts; `checkStream` sends neither.
+- **Decision.** Made (untrusted, LEAD-RULES "Approvals"): a new stream spec over proved predicates; whatever trusted
+  statement the registration moves (`GrpcStreamMethod`, the KV registration list) goes to E on #101 as a diff first.
+
+## 2026-12-21: `checkRangeStreamRequest`'s and `kvServer.RangeStream`'s unsupported-request error says nothing grpc's server can take (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
+- **Spec.** `v3rpc.checkRangeStreamRequest.spec` (`Spec/.../v3rpc/checkRangeStreamRequest.lean`), its `none` arm, and
+  `v3rpc.kvServer.RangeStream.spec`'s first disjunct `⌜¬ v3rpc.streamOk o ∧ err ≠ nil⌝`.
+- **Defect.** The error returned for a custom sort order or a revision filter is only `≠ nil`: the stream method's
+  contract (`grpcSsMethodOk`) must return an error grpc's server takes (`srvErrOk`), which nothing then gives.
+- **Evidence.** `key.go:169-180` at `a6650bcb13a0`: both refusals are `status.Errorf(codes.Unimplemented, ...)`, whose
+  spec gives `statusErrOk` (`Spec/google_golang_org/grpc/status/Errorf.lean`).
+- **Change.** The `none` arm adds `go_etcd_io.etcd.cache.v3.srvErrOk err` (nil's is `srvErrOk_nil`), and
+  `kvServer.RangeStream`'s disjunct `∗ srvErrOk err`. Both are stronger posts of proved specs; nothing is trusted.
+- **Decision.** Made (untrusted, LEAD-RULES "Approvals"): stronger posts only.
 
 ## 2026-12-21: bcrypt's two specs say what the hash is and what is accepted (#101 item 6's old-password check; zeldovich-proving-2, branch `p2-bcrypt/2026-12-21`)
 

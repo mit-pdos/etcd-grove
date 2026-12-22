@@ -614,7 +614,8 @@ chain holds only grpc's, otel's and the transport's links (`TestRunCtxChain`). (
 T-k) `ci`'s causes are context errors (`v3rpc.ctxCauseOk ci`, a part of `grpcRunCtx ci`). (pinE
 grpcerr, 2026-12-16, #94) The error of a failed `RecvMsg` or `SendMsg` is of one of `srvStreamErrTy`'s
 dynamic types (a `*status.Error`, an `*errors.errorString`, the model's `connectionError`), stated
-first in the arm: grpc's `*serverStream`'s errors (`srvStreamErrTy` has the model's file:line);
+first in the arm: grpc's `*serverStream`'s errors (`srvStreamErrTy` has the model's file:line); a
+failed `SendMsg`'s is a `*status.Error` (`srvSendErrTy`, #101 item 7, 2026-12-21);
 `srvRawStreamIs_old` gives the arms without it. (#101 item 7, 2026-12-21, approved by coordinator-E,
 #101 7911565260) `ci` holds nothing at etcd's `traceutil.TraceKey{}`, in the chain form
 (`context.ctxValue ci traceutil.traceKeyVal (· = nil)`): what `grpcRunCtx ci` already says at `ci` of
@@ -645,7 +646,7 @@ def srvRawStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF
         (App (Val #(methods si.ty go!"SendMsg" si.v)) (Val #(msgAny Rep.ty l)))
       {{ (err : GoInterface), RET #err; Rep.send l m ∗
           ((⌜err = GoInterface.nil⌝ ∗ srvSendTok (Rep := Rep) γ (L ++ [m])) ∨
-          (⌜srvStreamErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
+          (⌜srvSendErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
             go_etcd_io.etcd.cache.v3.statusErrOk err ∗
             ∃ L' : List Rep.M, ⌜L' = L ∨ L' = L ++ [m]⌝ ∗ srvSendTok (Rep := Rep) γ L')) }}) ∗
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
@@ -779,7 +780,8 @@ def srvRawStreamIsW (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg G
         (App (Val #(methods si.ty go!"SendMsg" si.v)) (Val #(msgAny Rep.ty l)))
       {{ (err : GoInterface), RET #err; Rep.send l m ∗
           ((⌜err = GoInterface.nil⌝ ∗ srvSendTok (Rep := Rep) γ (L ++ [m])) ∨
-          (⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+          (⌜srvSendErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
+            go_etcd_io.etcd.cache.v3.statusErrOk err ∗
             ∃ L' : List Rep.M, ⌜L' = L ∨ L' = L ++ [m]⌝ ∗ srvSendTok (Rep := Rep) γ L')) }}) ∗
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
       {{ RET #(GoInterface.ok ci); True }}) ∗
@@ -800,8 +802,8 @@ theorem srvRawStreamIsW_of_raw (st : GoInterface) (γ : StreamNames) (Req Rep : 
     (cd : context.ContextDesc (IProp GF)) :
     srvRawStreamIs st γ Req Rep Up Dn ci cd ⊢ srvRawStreamIsW st γ Req Rep Up Dn ci cd := by
   iintro #H
-  ihave #H := srvRawStreamIs_old st γ Req Rep Up Dn ci cd $$ H
-  icases H with ⟨%si, %Hst, -, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, -, -, #Hnet⟩
+  iunfold srvRawStreamIs at H
+  icases H with ⟨%si, %Hst, -, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, -, -, #Hnet, -⟩
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
   ihave #Hw := srvCtxWeak_of_isContext ci cd $$ Hctx
   ihave #Hl := libCtxOk_of_runCtx ci $$ Hrc
@@ -809,8 +811,19 @@ theorem srvRawStreamIsW_of_raw (st : GoInterface) (γ : StreamNames) (Req Rep : 
   ihave #Hcause := ctxCauseOk_of_runCtx ci $$ Hrc
   iunfold srvRawStreamIsW
   iexists si
+  isplitr
+  · ipureintro; exact Hst
+  isplitr
+  · iintro !> %L %out !> %Φ Hpre HΦ
+    iapply HRecv $$ %L %out Hpre
+    inext
+    iintro %err Hout
+    iapply HΦ
+    icases Hout with (H1 | H2 | ⟨-, H3⟩)
+    · ileft; iexact H1
+    · iright; ileft; iexact H2
+    · iright; iright; iexact H3
   iframe #
-  ipureintro; exact Hst
 
 /-- **The server end of a stream, as the generated handler wraps it** (persistent; unit W-S's
 interface, `notes/grpc-stream-spec.md` §2a): the interface value `st` (the generated
@@ -847,7 +860,8 @@ def srvStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
         (App (Val #(methods si.ty go!"Send" si.v)) (Val #l))
       {{ (err : GoInterface), RET #err;
           (⌜err = GoInterface.nil⌝ ∗ srvSendTok (Rep := Rep) γ (L ++ [m])) ∨
-          (⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+          (⌜srvSendErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
+            go_etcd_io.etcd.cache.v3.statusErrOk err ∗
             ∃ L' : List Rep.M, ⌜L' = L ∨ L' = L ++ [m]⌝ ∗ srvSendTok (Rep := Rep) γ L') }}) ∗
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
       {{ RET #(GoInterface.ok ci); True }}) ∗
