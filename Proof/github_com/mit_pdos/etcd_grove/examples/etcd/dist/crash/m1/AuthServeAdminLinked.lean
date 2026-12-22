@@ -62,37 +62,50 @@ theorem password_live (γa γ : auth.AuthNames) (k : KVNames) (u : GoString) (re
   · iexists i, j, l; iframe Ha Hu Hr; ipureintro; exact h
   ipureintro; exact hr
 
-theorem authnRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
-    (mh : val) (srv : GoInterface) (ics : List GoFunc) :
-    (R1Upd γa Γ.cl ∗ readBridge γa (Γ.au mid) Γ.kv) ∗
-      grpcRunOkMd mh srv ics (client.etcdAuthenticateSpecPMd γa) ⊢
+theorem authnRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames) (s : Loc) (E : apply.AEnv GF)
+    (γr : ReadNames) (hM : E.authMode = .on γa) (hkr : kvCongr γr.kv Γ.kv) (hhr : γr.kv.hist = Γ.kv.hist)
+    (hrr : γr.raft.raft.log = Γ.kv.rlog) (mh : val) (srv : GoInterface) (ics : List GoFunc) :
+    (R1Upd γa Γ.cl ∗ readBridge γa (Γ.au mid) Γ.kv ∗ isServerReadM true s E γr) ∗
+      grpcRunOkMd mh srv ics (client.etcdAuthenticateSpecPMd γa γr) ⊢
       grpcRunOkMd (Req := pbAuthenticateRequest) (Rep := pbAuthenticateResponse)
         mh srv ics (etcdAuthenticateSpecV Γ mid) := by
   refine grpcRunOkMd_reply _ _ _ _ _ _ true ?_
   intro md m Φ Ψe
   simp only [↓reduceIte]
-  iintro ⟨⟨#HR, #Hb⟩, H⟩
+  iintro ⟨⟨#HR, #Hb, #Hrd⟩, H⟩
   imodintro
-  change Iris.ProofMode.Entails' _ (client.etcdAuthenticateSpecWPMd (GF := GF) γa md m (fun t => iprop(|={⊤}=> Φ t)) (fun d => iprop(|={⊤}=> Ψe d)))
+  change Iris.ProofMode.Entails' _ (client.etcdAuthenticateSpecWPMd (GF := GF) γa γr md m (fun t => iprop(|={⊤}=> Φ t)) (fun d => iprop(|={⊤}=> Ψe d)))
   iunfold client.etcdAuthenticateSpecWPMd
   iunfold etcdAuthenticateSpecV at H
-  icases H with ⟨#He, H⟩
+  icases H with ⟨%L₀, #HL0, #He, H⟩
+  -- the login's floor is at the member's own auth names; `loginFreshV` names only the requested log
+  have hF : isServerReadM (GF := GF) true s E γr ∗ monoListLbOwn Γ.kv.rlog L₀ ⊢
+      iprop(|={⊤}=> ∃ c : w64, committedAtLeast γr c ∗
+        □ (∀ (u : GoString) (pw : GoString), loginFloorAt (.on γa) γr c u pw ={⊤}=∗ loginFreshV Γ L₀ u pw)) :=
+    loginFresh_bound (memberView Γ γa) mid s E γr L₀ hM hkr hhr hrr
+  imod hF $$ [] with ⟨%c, #Hc, #Hfresh⟩
+  · iframe Hrd HL0
+  imodintro
+  iexists c
+  iframe Hc
   isplitr
   · iintro !> %d Hver
     by_cases h : d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc
-    · ihave Hv := Hver $$ %h
+    · ihave ⟨Hv, Hl⟩ := Hver $$ %h
+      imod Hfresh $$ Hl with Hl
       imod enabled_live γa (Γ.au mid) Γ.kv false $$ [Hv] with Hv
       · iframe Hb Hv
-      imodintro; iapply He; iintro -; iexact Hv
+      imodintro; iapply He; iintro -; iframe Hv Hl
     imodintro; iapply He; iintro %hd; contradiction
-  iintro %t Hi ⟨%rev, Hpw⟩ %hp
+  iintro %t Hi ⟨%rev, Hpw⟩ %hp Hl
+  imod Hfresh $$ Hl with Hl
   iunfold R1Upd at HR
   imod HR $$ %⊤ %t %m.1 %CoPset.subseteq_top Hi %hp with Htok
   ihave Hp := (passwordOkV_iff γa m.1 rev).1 $$ Hpw
   imod password_live γa (Γ.au mid) Γ.kv m.1 rev $$ [Hp] with Hp
   · iframe Hb Hp
   imodintro
-  iapply H $$ %t Htok [Hp]
+  iapply H $$ %t Htok [Hp] Hl
   iexists rev; iexact Hp
 
 /-- **The Auth runs, given the member's Authenticate conversion** (#98 srvd-on2, 2026-12-19): `authAdminRuns_of_server`'s
@@ -105,7 +118,7 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     (Γ : DistView) (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
     (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) (P : IProp GF) [Persistent P]
     (hN : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
-      P ∗ grpcRunOkMd mh srv ics (client.etcdAuthenticateSpecPMd γa) ⊢
+      P ∗ grpcRunOkMd mh srv ics (client.etcdAuthenticateSpecPMd γa γr) ⊢
         grpcRunOkMd (Req := pbAuthenticateRequest) (Rep := pbAuthenticateResponse)
           mh srv ics (etcdAuthenticateSpecV Γ mid)) :
     P ∗ memberAdmV (srvTLSId s) ρ (memberView Γ γa) mid ∗
@@ -336,7 +349,8 @@ theorem authAdminRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     (ast : GoInterfaceOk) (γa : auth.AuthNames) (hγa : E.authMode = .on γa)
     (HL : srvLevels (GF := GF))
     (Γ : DistView) (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
-    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
+    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0)
+    (hkr : kvCongr γr.kv Γ.kv) (hhr : γr.kv.hist = Γ.kv.hist) (hrr : γr.raft.raft.log = Γ.kv.rlog) :
     R1Upd γa Γ.cl ∗ readBridge γa (Γ.au mid) Γ.kv ∗ memberAdmV (srvTLSId s) ρ (memberView Γ γa) mid ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -352,9 +366,11 @@ theorem authAdminRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       □ authAdminRuns Γ mid pa [il, im, iu] := by
   iintro ⟨#HR, #Hbridge, #Hrest⟩
   iapply (authAdminRuns_of_conv pa s E ρ γr mid il im iu ast γa hγa HL Γ hk hh hr hc
-    iprop(R1Upd γa Γ.cl ∗ readBridge γa (Γ.au mid) Γ.kv) (fun mh srv ics => authnRun_live Γ mid γa mh srv ics))
+    iprop(R1Upd γa Γ.cl ∗ readBridge γa (Γ.au mid) Γ.kv ∗ isServerReadM true s E γr)
+    (fun mh srv ics => authnRun_live Γ mid γa s E γr hγa hkr hhr hrr mh srv ics))
   isplitr
-  · iframe HR Hbridge
+  · icases Hrest with ⟨-, -, -, -, #Hrd, -⟩
+    iframe HR Hbridge Hrd
   iexact Hrest
 
 end served

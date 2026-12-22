@@ -20,6 +20,10 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaG
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaGrantUser
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaUse
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaRevoked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaPwRefused
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.newUserClientF
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewUserDistF
+public import Proof.golang_org.x.crypto.bcrypt.NoCollision
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaOnceClient
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ended
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVGetOnDist
@@ -76,6 +80,9 @@ theorem wp_RunAuthAdmin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
     (aaRevoked.wp_proof wp_aaReqD WithRange.wp_proof
       (etcd_dist.authd.KV_PutOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_PutG)
       (etcd_dist.authd.KV_GetOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_GetG))
+    (aaPwRefused.wp_proof (newUserClient.wp_proofF zap.NewNop.wp_proof EtcdGrove.etcdstart.grpc.wp_WithNoProxy
+      (etcd_dist.authd.New_user_dist.wp_proofF client.v3.clientv3.wp_NewF context.wp_ErrAny)))
+    bcrypt.noCollision_aaPw
     wp_newClientA wp_newUserClient ended.wp_proof EtcdGrove.strconv.Itoa.wp_proof
     wp_Auth_UserAdd_distO wp_Auth_UserGrantRole_distO wp_Auth_AuthEnable_distO wp_Auth_AuthDisable_distO
     wp_Auth_RoleRevokePermission_distO wp_Auth_UserRevokeRole_distO wp_Auth_RoleDelete_distO

@@ -37,9 +37,9 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **`Authenticate` at the view's log binding** (a plain spec): a reply's token is bound by the requested log to the
-request's user. -/
+request's user. The caller holds a lower bound of the requested log. -/
 def authnLogSpec (Γ : DistView) : GrpcSpec (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
-  fun m Φ => iprop(∀ t, tokCmtV Γ.cl t m.1 -∗ Φ t)
+  fun m Φ => iprop(∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗ ∀ t, tokCmtV Γ.cl t m.1 -∗ Φ t)
 
 /-- `etcdSvcOn`'s `Authenticate` entry. -/
 theorem etcdSvcOn_authn (Γ : DistView) (mid : w64) :
@@ -59,11 +59,13 @@ theorem isGrpcRpc_authn_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView)
   iapply (isGrpcRpcMd_mono a EtcdGrove.authnMethod (etcdAuthenticateSpecV (GF := GF) Γ mid)
     (GrpcSpec.md (authnLogSpec Γ)) (fun md m Φ Ψe => by
       unfold etcdAuthenticateSpecV authnLogSpec
-      iintro ⟨H, #HΨ⟩
+      iintro ⟨⟨%L₀, #HL, H⟩, #HΨ⟩
+      iexists L₀
+      iframe HL
       isplitl []
       · iintro !> %d -
         iapply HΨ
-      · iintro %t Ht -
+      · iintro %t Ht - -
         iapply H $$ Ht))
   iapply (isGrpcRpcMd_on_of_addr (Req := pbAuthenticateRequest) (Rep := pbAuthenticateResponse) a EtcdGrove.authnMethod
     Γ mid hauth _ false (etcdSvcOn_authn Γ mid)) $$ Ha
@@ -72,8 +74,8 @@ theorem isGrpcRpc_authn_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView)
 `clientv3.New.spec`'s `clientAuthPre`), for any `Q` the log's binding of a token to `u` gives persistently. -/
 theorem authTokReg_of_members [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth = true) (eps : List GoString)
     (u pw : GoString) (Q : GoString → IProp GF) (hQ : ∀ t, tokCmtV (GF := GF) Γ.cl t u ⊢ □ Q t) :
-    membersAt (Gg := hG.goose_globalGS) eps Γ ⊢ EtcdGrove.authTokReg eps u pw Q := by
-  iintro #Hms
+    membersAt (Gg := hG.goose_globalGS) eps Γ ∗ monoListLbOwn Γ.kv.rlog ([] : List EntryModel) ⊢ EtcdGrove.authTokReg eps u pw Q := by
+  iintro ⟨#Hms, #HL⟩
   unfold EtcdGrove.authTokReg
   iexists authnLogSpec Γ
   isplitl []
@@ -87,7 +89,10 @@ theorem authTokReg_of_members [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth
         ihave #Ha := callerAddrAt_authOn _ Γ mid hauth $$ Ha
         iapply (isGrpcRpc_authn_of_addr _ Γ mid hauth) $$ Ha)) $$ Hms
   · unfold authnLogSpec
-    iintro !> !> %t Ht
+    iintro !> !>
+    iexists []
+    iframe HL
+    iintro %t Ht
     iapply (hQ t) $$ Ht
 
 end authnReg

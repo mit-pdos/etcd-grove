@@ -34,7 +34,9 @@ abbrev Client.refreshToken.spec : Prop :=
       clientReady c conn eps ∗ ▷ isEtcdConn conn eps ∗ ctxOk ctx cd) }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
       go!"refreshToken")) (Val #(GoInterface.ok ctx)))
-  {{ (err : GoInterface), RET #err; levelTok 0 ∗ (clientErrOk err) }}
+  {{ (err : GoInterface), RET #err; levelTok 0 ∗ (clientErrOk err ∗
+      -- (#101 item 6, 2026-12-21) as `getToken`'s
+      notAuthOffErr err) }}
 
 end spec
 

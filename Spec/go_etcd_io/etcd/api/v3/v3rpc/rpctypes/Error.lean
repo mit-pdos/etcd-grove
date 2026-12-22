@@ -9,6 +9,7 @@ Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
+public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdErrorVar
 public import Proof.go_etcd_io.etcd.client.v3.ClientErr
 
 @[expose] public section
@@ -62,7 +63,9 @@ abbrev rpctypes.Error.spec : Prop :=
       -- (incomingof Part B, (2), 2026-11-18; errdesc stage 2b, of every error) `err` itself, or an
       -- `EtcdError` value of description `m`
       ⌜err' = err ∨ ∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
-        err' = interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∧ x.desc' = m⌝ }}
+        err' = interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∧ x.desc' = m⌝ ∗
+      -- (#101 item 6, 2026-12-21) at the description of an `rpctypes` variable, that variable's value
+      etcdErrorVarLaw err' m }}
 
 end spec
 

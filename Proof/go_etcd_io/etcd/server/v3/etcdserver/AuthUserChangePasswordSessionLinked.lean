@@ -28,16 +28,16 @@ theorem userChangePassword_session
     (hs : List AuthState) (Pre Q Post : IProp GF) (r : Loc) (name pw hpw : GoString) (b0 : Bool) (sc0 : AuthState) (be : AuthBackend) (BL : Loc → backend.RView → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R (.on γa) ∗ userChangePasswordReqIs r name pw hpw ∗ ⌜userKeysOk (.on γa) hs⌝ ∗ authOwn (.on γa) hs ∗ authWRxU st (.on γa) T b0 sc0 be ∗ Wb ∗ Wb ∗ tpAdmin st (.on γa) ∗ batchSessionAt be (.on γa) P f T Wb Pr BL ∗
       Pre ∗ mvcc.api.hookRun P f Pre Q BL ∗ sessionClose P Q Post Pr final ∗
-      ⌜∀ x, hs.getLast? = some x → outState x (userChangePasswordF name (selectPwOk pw hpw) x) = final⌝ ∗
-      ⌜stepOk (.on γa) hs (stepOf (userChangePasswordF name (selectPwOk pw hpw)))⌝ ∗ capNextM (.on γa) hs (stepOf (userChangePasswordF name (selectPwOk pw hpw))) }}
+      ⌜∀ x, hs.getLast? = some x → outState x (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw) x) = final⌝ ∗
+      ⌜stepOk (.on γa) hs (stepOf (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw)))⌝ ∗ capNextM (.on γa) hs (stepOf (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw))) }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"UserChangePassword")) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); ∃ (b : Bool) (sc : AuthState), tpAdmin st (.on γa) ∗ (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ authWRxU st (.on γa) T b sc be ∗
-      respOk etcdserverpb.AuthUserChangePasswordResponse resp err ∗ adminOutP (.on γa) hs (stepOf (userChangePasswordF name (selectPwOk pw hpw))) noExtra err (tieStep (.on γa) hs b0 sc0 b sc) }} := by
+      respOk etcdserverpb.AuthUserChangePasswordResponse resp err ∗ adminOutP (.on γa) hs (stepOf (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw))) noExtra err (tieStep (.on γa) hs b0 sc0 b sc) }} := by
   intro st R γa Pr final P f T Wb hs Pre Q Post r name pw hpw b0 sc0 be BL
   iintro %Φ ⟨#Hpkg, #Hinv, #Hr, %Hlen, Hown, HWR, Hw1, Hw2, Htpa, Hbatch,
       Hpre, Hrun, Hclose, %Hfinal, %Hok, #Hcap⟩ HΦ
   ihave HB := adminBatchAt_session be (.on γa) P f T Wb Pre Q Post Pr BL $$ Hbatch
-  ihave Hfinish := session_finish γa hs (stepOf (userChangePasswordF name (selectPwOk pw hpw))) P Q Post Pr final
+  ihave Hfinish := session_finish γa hs (stepOf (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw))) P Q Post Pr final
     (fun x o hx ho => by rw [show o = _ from ho]; exact Hfinal x hx) $$ Hclose
   iapply (auth.authStore.UserChangePassword.wp_batch h_refresh h_selectPassword h_String h_Strings h_Info
     st R (.on γa) T Wb (mvcc.api.hookRun P f Pre Q BL) iprop(True) (sessionClose P Q Post Pr)

@@ -47,7 +47,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_TODO : context.TODO.spec (GF := GF) (hG := hG))
     (wp_WithCancelTodo : context.WithCancelTodo.spec (GF := GF) (hG := hG))
     (wp_resolverNew : resolver.New.spec (GF := GF) (hG := hG))
@@ -60,13 +60,13 @@ theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     (wp_NewWatcher : NewWatcher.spec (GF := GF) (hG := hG))
     (wp_NewAuth : NewAuth.spec (GF := GF) (hG := hG))
     (wp_NewMaintenance : NewMaintenance.spec (GF := GF) (hG := hG))
-    (wp_getToken : Client.getToken.spec (GF := GF) (hG := hG))
+    (wp_getToken : Client.getToken.specF (GF := GF) (hG := hG))
     (wp_autoSync : Client.autoSync.spec (GF := GF) (hG := hG))
     (wp_Close : Client.Close.spec (GF := GF) (hG := hG))
     (wp_NewBundle : credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG)) :
-    newClient.specO (GF := GF) (hG := hG) := by
-  intro _ p cfg eps V P
-  wp_start as ⟨Hlt, #Hp, #Hcfg, #Hauth⟩
+    newClient.specF (GF := GF) (hG := hG) := by
+  intro _ p cfg eps V P Fo
+  wp_start as ⟨Hlt, #Hp, #Hcfg, #Hauth, #Hfact⟩
   ihave #Hvars : (clientNewVars : IProp GF) $$ []
   · iapply clientNewVars_of_init; iPkgInit
   iunfold clientCfgOk at Hcfg
@@ -129,7 +129,7 @@ theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       clientF «$r0_ptr» go!"authTokenBundle" ↦ atb ∗
       -- (the auth plan's C1, 2026-10-28) no user name or password and no bundle, or the
       -- configuration's with a bundle whose tokens meet `P`
-      ((⌜un = go!"" ∨ pw = go!""⌝ ∗ ⌜atb = GoInterface.nil⌝) ∨
+      ((⌜(un = go!"" ∨ pw = go!"") ∧ (cfg.Username' = [] ∨ cfg.Password' = [])⌝ ∗ ⌜atb = GoInterface.nil⌝) ∨
         (⌜un = cfg.Username' ∧ pw = cfg.Password' ∧ cfg.Username' ≠ []⌝ ∗ tokenBundleInv atb P)))
     at next with [Hcfgp client Username Password authTokenBundle]
     as ⟨%un, %pw, %atb, Hcfgp, client, Username, Password, authTokenBundle, #Hcred⟩
@@ -141,7 +141,7 @@ theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iframe
       ileft
       isplitr
-      · ipureintro; left; rfl
+      · ipureintro; exact ⟨Or.inl rfl, Or.inl hu⟩
       · ipureintro; rfl
     rw [decide_eq_false hu]
     wp_auto
@@ -153,7 +153,7 @@ theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iframe
       ileft
       isplitr
-      · ipureintro; right; rfl
+      · ipureintro; exact ⟨Or.inr rfl, Or.inr hp⟩
       · ipureintro; rfl
     rw [decide_eq_false hp]
     wp_auto
@@ -280,7 +280,7 @@ theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       isplitr
       · ileft; ipureintro; rfl
       icases Hcred with (⟨%Hup, -⟩ | ⟨%Hupc, #Hb⟩)
-      · ileft; ipureintro; exact Hup
+      · ileft; ipureintro; exact Hup.1
       · obtain ⟨rfl, rfl, -⟩ := Hupc
         iunfold clientAuthPre at Hauth
         icases Hauth with (%Hup | ⟨-, #Hall, #Hreg, %Hsz⟩)
@@ -291,6 +291,26 @@ theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           · ipureintro; exact Hsz
           iapply tokenBundleInv_nn
           iexact Hb
+    -- (#101 item 6) what the token fetch takes to give the fact asked for
+    ihave #HreadyP : clientReadyP (GF := GF) «$r0_ptr» conn eps P $$ []
+    · unfold clientReadyP
+      iexists ap
+      iframe Auth HapS Hca
+    ihave #Hfp : tokFactPre (GF := GF) «$r0_ptr» eps P Fo $$ []
+    · cases Fo with
+      | none => unfold tokFactPre; itrivial
+      | some F =>
+        iunfold newAuthFact at Hfact
+        icases Hfact with ⟨%hne, #Hreg⟩
+        icases Hcred with (⟨%Hup, -⟩ | ⟨%Hupc, -⟩)
+        · exfalso; rcases Hup.2 with h | h
+          · exact hne.1 h
+          · exact hne.2 h
+        · obtain ⟨rfl, rfl, -⟩ := Hupc
+          unfold tokFactPre
+          iexists cfg.Username', cfg.Password'
+          iframe Username Password Token Hreg
+          ipureintro; exact hne
     -- (phase7-s3-interceptor) the client's readiness, by Löb induction (its stream interceptor's
     -- contract is gated on it)
     ihave #Hready : clientReady (GF := GF) «$r0_ptr» conn eps $$ []
@@ -334,7 +354,8 @@ theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iintro !> %Φ' HΦ'
       wp_auto
       iexact HΦ'
-    wp_apply wp_getToken «$r0_ptr» conn eps cx cd $$ [$Hlt $Hrc $Hready] as %terr ⟨Hlt, -, -⟩
+    wp_apply wp_getToken «$r0_ptr» conn eps cx cd P Fo $$ [$Hlt $Hrc $HreadyP $Hfp]
+      as %terr ⟨Hlt, -, -, -, Hft⟩
     · isplitr
       · inext; iexact Hconn
       iapply ctxOk_of_isContext; iframe Hcx HcxO
@@ -352,6 +373,7 @@ theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iright
       ipureintro; exact ⟨by simp, rfl⟩
     | nil =>
+    ihave #Hft' := Hft $$ %rfl
     wp_auto
     wp_bind (App (Val #cf) (Val #()))
     iapply Hcf
@@ -369,7 +391,7 @@ theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     isplitr
     · ipureintro; rfl
     -- (2026-11-24) its configuration, read-only (`clientNoProxy`)
-    iframe cfg
+    iframe cfg Hft'
     -- (#100) the `KV` field owned, until the caller makes it read-only
     iunfold kvFieldO
     iexists api
@@ -490,6 +512,39 @@ theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iright
       try (ipureintro; exact ⟨Hderr, rfl⟩)
 
+/-- `newClient.specO` from `newClient.specF`: no fact asked for. -/
+theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    (wp_TODO : context.TODO.spec (GF := GF) (hG := hG))
+    (wp_WithCancelTodo : context.WithCancelTodo.spec (GF := GF) (hG := hG))
+    (wp_resolverNew : resolver.New.spec (GF := GF) (hG := hG))
+    (wp_SetEndpoints : Client.SetEndpoints.spec (GF := GF) (hG := hG))
+    (wp_rClose : resolver.EtcdManualResolver.Close.spec (GF := GF) (hG := hG))
+    (wp_dialWithBalancer : Client.dialWithBalancer.spec (GF := GF) (hG := hG))
+    (wp_NewCluster : NewCluster.spec (GF := GF) (hG := hG))
+    (wp_NewKV : NewKV.spec (GF := GF) (hG := hG))
+    (wp_NewLease : NewLease.spec (GF := GF) (hG := hG))
+    (wp_NewWatcher : NewWatcher.spec (GF := GF) (hG := hG))
+    (wp_NewAuth : NewAuth.spec (GF := GF) (hG := hG))
+    (wp_NewMaintenance : NewMaintenance.spec (GF := GF) (hG := hG))
+    (wp_getToken : Client.getToken.specF (GF := GF) (hG := hG))
+    (wp_autoSync : Client.autoSync.spec (GF := GF) (hG := hG))
+    (wp_Close : Client.Close.spec (GF := GF) (hG := hG))
+    (wp_NewBundle : credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG)) :
+    newClient.specO (GF := GF) (hG := hG) := by
+  intro _ p cfg eps V P
+  iintro %Φ ⟨#Hg, #Hg2, Hlt, #Hp, #Hcfg, #Hauth⟩ HΦ
+  iapply (newClient.wp_proofF wp_TODO wp_WithCancelTodo wp_resolverNew wp_SetEndpoints wp_rClose wp_dialWithBalancer wp_NewCluster wp_NewKV wp_NewLease wp_NewWatcher wp_NewAuth wp_NewMaintenance wp_getToken wp_autoSync wp_Close wp_NewBundle p cfg eps V P none) $$ [Hlt]
+  · iframe #
+    iframe Hlt
+    unfold newAuthFact; itrivial
+  inext
+  iintro %cl %err ⟨Hlt, H⟩
+  iapply HΦ
+  iframe Hlt
+  icases H with (⟨%He, H, #Hcfg', -⟩ | %He)
+  · ileft; iframe H Hcfg'; ipureintro; exact He
+  · iright; ipureintro; exact He
+
 /-- `newClient.spec` from `newClient.specO` (`kvFieldO_persist`). -/
 theorem newClient.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_TODO : context.TODO.spec (GF := GF) (hG := hG))
@@ -504,7 +559,7 @@ theorem newClient.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     (wp_NewWatcher : NewWatcher.spec (GF := GF) (hG := hG))
     (wp_NewAuth : NewAuth.spec (GF := GF) (hG := hG))
     (wp_NewMaintenance : NewMaintenance.spec (GF := GF) (hG := hG))
-    (wp_getToken : Client.getToken.spec (GF := GF) (hG := hG))
+    (wp_getToken : Client.getToken.specF (GF := GF) (hG := hG))
     (wp_autoSync : Client.autoSync.spec (GF := GF) (hG := hG))
     (wp_Close : Client.Close.spec (GF := GF) (hG := hG))
     (wp_NewBundle : credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG)) :

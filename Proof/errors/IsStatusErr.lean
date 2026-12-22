@@ -105,6 +105,8 @@ theorem errors.IsStatusErr.wp_proof
       $$ [$Hinit $Htree] as %b ⟨%Hnil, -⟩
     · ipureintro; rfl
     iapply HΦ
+    isplitl; rotate_left
+    · ipureintro; exact fun _ h => htnil h.symm
     ipureintro
     intro hb
     have h := Hnil (Or.inl rfl)
@@ -182,6 +184,12 @@ theorem errors.IsStatusErr.wp_proof
       $$ [$Hinit $Htree] as %b ⟨-, %Hw⟩
     · ipureintro; rfl
     iapply HΦ
+    isplitl; rotate_left
+    · ipureintro
+      intro hb heq
+      subst hb
+      cases Hw (by simp) htnil with
+      | miss hne _ _ _ _ => exact hne rfl heq
     ipureintro
     intro hb
     subst hb

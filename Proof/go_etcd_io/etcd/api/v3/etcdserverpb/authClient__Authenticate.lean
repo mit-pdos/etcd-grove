@@ -32,7 +32,7 @@ theorem etcdserverpb.authClient.Authenticate.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
     (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
     etcdserverpb.authClient.Authenticate.spec (GF := GF) (hG := hG) := by
-  intro ac conn addr Spec Q ctx cd inp m opts vs
+  intro ac conn addr Spec Q Ψe ctx cd inp m opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hpre, #Hctx, Hsend, #Hopts, #Hok, %Hsz⟩
   wp_auto
   wp_apply wp_StaticMethod as %sm ⟨#Hsm, %Hsms⟩
@@ -49,27 +49,34 @@ theorem etcdserverpb.authClient.Authenticate.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthenticateResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_Invoke wp_Invoke conn addr go!"/etcdserverpb.Auth/Authenticate" pbAuthenticateRequestT pbAuthenticateResponseT pbAuthenticateRequestT_reg pbAuthenticateResponseT_reg Spec m Q ctx cd inp «$r0_ptr» copts
+  ihave #HctxO := ctxOk_outgoingC ctx cd $$ Hctx
+  iunfold metadata.outgoingCtxOkC at HctxO
+  icases HctxO with ⟨%om, #Hom⟩
+  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.Auth/Authenticate" pbAuthenticateRequestT pbAuthenticateResponseT pbAuthenticateRequestT_reg pbAuthenticateResponseT_reg Spec m Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthenticateRequestT, pbAuthenticateResponseT] at hI
   rw [show (pbAuthenticateRequest (GF := GF)).ty = etcdserverpb.AuthenticateRequest.ty from rfl,
     show (pbAuthenticateResponse (GF := GF)).ty = etcdserverpb.AuthenticateResponse.ty from rfl] at hI
-  ihave Hpre' : reqPre (GF := GF) conn go!"/etcdserverpb.Auth/Authenticate" addr ([sm] ++ vs) (Spec m Q) $$ []
-  · iapply reqPre_box; iexact Hpre
+  ihave Hpre' : reqPre (GF := GF) conn go!"/etcdserverpb.Auth/Authenticate" addr ([sm] ++ vs)
+      (attemptPre conn om Spec m Q Ψe) $$ []
+  · iapply reqPre_box
+    unfold attemptPre
+    iintro !> !> %md -
+    iapply Hpre
   iunfold authnMethod at Hrpc
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe
     ipureintro; exact Hsz
   iintro %err ⟨Hlt, Hin', Hres⟩
-  icases Hres with (⟨%Herr, %t, Hrecv, -, Hq⟩ | ⟨%Herr, #Hse⟩)
+  icases Hres with (⟨%Herr, %t, Hrecv, -, Hq⟩ | ⟨%Herr, #Hse, #Hcl, Ho⟩)
   · subst Herr
     wp_auto
     iapply HΦ
     iframe Hlt
     isplitl [Hin']
     · iexact Hin'
-    unfold authnCallOut
+    unfold authnCallOutE
     ileft
     isplitr
     · ipureintro; rfl
@@ -85,11 +92,15 @@ theorem etcdserverpb.authClient.Authenticate.wp_proof
       iframe Hlt
       isplitl [Hin']
       · iexact Hin'
-      unfold authnCallOut
+      unfold authnCallOutE
       iright
       iframe #
-      ipureintro
-      exact ⟨Hne, Hce, rfl⟩
+      isplitr
+      · ipureintro
+        exact ⟨Hne, Hce, rfl⟩
+      iunfold ifcErrOutA at Ho
+      icases Ho with ⟨-, Ho⟩
+      iexact Ho
 
 
 end proof

@@ -135,7 +135,7 @@ theorem auth.authStore.UserGrantRole.wp_batch
   have hunn : u ≠ null := Hif
   ihave Hu' := auth.userOutX_some_named _ st0 user Hif $$ Hu
   icases Hu' with ⟨%roles, %ur, %Hur, Hu⟩
-  obtain ⟨Hlook, Hurn, Hurr, Hsorted, Hunp⟩ := Hur
+  obtain ⟨Hlook, Hurn, Hurr, Hsorted, Hunp, Hukn⟩ := Hur
   (try wp_auto)
   obtain ⟨rn0, hrn0⟩ : ∃ x, x = rn := ⟨_, rfl⟩
   obtain ⟨rt, hrt⟩ : ∃ x : GoString, x = go!"root" := ⟨_, rfl⟩
@@ -333,14 +333,14 @@ theorem auth.authStore.UserGrantRole.wp_batch
         rw [if_neg hc, if_neg hnin']
         exact ⟨xs', by rw [← Hurr]; exact Hperm.symm, hxs, rfl⟩
       wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #u))
-      iapply HPutU $$ %st0 %X %u %urN %AuthSess.init [HL Hrc Hsw Hup]
+      iapply HPutU $$ %st0 %X %u %urN %AuthSess.init %(st0.pws !! user) [HL Hrc Hsw Hup]
       · iframe HL Hrc Hsw
         isplitl [Hup]
         · iunfold ownUser
           iexists ums, unm, upw, s2, uo, usc
           iframe Hup Hunm Hupw Hs2 Huo
         ipureintro
-        refine ⟨trivial, by decide, hxs, by
+        refine ⟨trivial, by decide, Hukn, hxs, by
             show 0 < ur.name.length; rw [Hurn]
             exact List.length_pos_iff.2 ((stepOk_at Hok st0 Hl0).2.2.2.1 user (by rw [Hlook]; rfl)),
           by show ur.name.length ≤ _; rw [Hurn]; exact Hnamelen st0 Hl0 user (by rw [Hlook]; rfl), ?_⟩
@@ -352,7 +352,8 @@ theorem auth.authStore.UserGrantRole.wp_batch
       ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown
       have Hstep := stepOk_at Hok st0 Hl0
       ihave HL : Lk (putUser st0 user xs') X $$ [HL]
-      · iExactEq HL; rw [putUserRec_same st0 urN (by show ur.noPassword = _; rw [Hunp, Hurn])]; rw [Hurn]
+      · iExactEq HL; rw [putUserRec_same st0 urN _ (by show ur.noPassword = _; rw [Hunp, Hurn])
+          (by show _ = st0.pws !! ur.name; rw [Hurn])]; rw [Hurn]
       obtain ⟨Hrevfit, Hfit, -⟩ := Hstep
       have Hfit' := (Hfit _ _ hstepR rfl).1
       ihave #Hcn := capNextM_use M hs _ st0 _ Hl0 hstepR $$ Hcap

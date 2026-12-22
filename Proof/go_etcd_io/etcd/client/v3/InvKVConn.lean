@@ -58,6 +58,7 @@ module
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxnOwn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
 public import Proof.go_etcd_io.etcd.client.v3.TxnReqModelBase
+public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdErrorVar
 public import Proof.go_etcd_io.etcd.client.v3.ClientErr
 public import Perennial.Proof.context
 public import Proof.google_golang_org.grpc.InvGrpc
@@ -2464,6 +2465,66 @@ theorem ifcErrOut_absurd (method : GoString) (addr : List GoString) (Ψe : GoStr
   ihave %hf := H $$ %hk Hn
   exact hf.elim
 
+/-- **The caller's error outcome at `ErrAuthNotEnabled`** (#101 item 6, 2026-12-21), for every method: the error has a
+description, and at `authNotEnabledDesc` the caller's `Ψe`. An attempt's error with that description is the handler's; the
+token refresh's never has it (`notAuthOffErr`). -/
+def authOffOut (Ψe : GoString → IProp GF) (err : GoInterface) : IProp GF :=
+  iprop(∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
+    (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ Ψe d))
+
+/-- **The retry interceptor's error outcome, with the auth-off one** (#101 item 6): either, from the one `Ψe`. -/
+def ifcErrOutA (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
+    (err : GoInterface) : IProp GF :=
+  iprop(ifcErrOut method addr Ψe err ∧ authOffOut Ψe err)
+
+theorem authNotEnabledDesc_handler : go_etcd_io.etcd.cache.v3.authNotEnabledDesc ∈ handlerDescs := by
+  simp [handlerDescs]
+
+theorem ifcErrOutA_of_attempt (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
+    (err : GoInterface) (d : GoString) :
+    go_etcd_io.etcd.cache.v3.descIs (GF := GF) err d ⊢
+      (⌜d ∈ handlerDescs⌝ -∗ Ψe d) -∗ ifcErrOutA method addr Ψe err := by
+  iintro #Hd H
+  unfold ifcErrOutA
+  isplit
+  · iapply ifcErrOut_of_attempt $$ Hd H
+  · unfold authOffOut
+    iexists d
+    iframe Hd
+    iintro %h
+    iapply H
+    ipureintro; rw [h]; exact authNotEnabledDesc_handler
+
+theorem ifcErrOutA_notin (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
+    (err : GoInterface) : notHandlerErr (GF := GF) err ⊢ ifcErrOutA method addr Ψe err := by
+  iintro #H
+  unfold ifcErrOutA
+  isplit
+  · iapply ifcErrOut_notin $$ H
+  · unfold notHandlerErr go_etcd_io.etcd.cache.v3.notDescIn authOffOut
+    icases H with ⟨-, %d, #Hd, %hd⟩
+    iexists d
+    iframe Hd
+    iintro %h
+    exact absurd (h ▸ authNotEnabledDesc_handler) hd
+
+/-- The token refresh's error: it follows a refusal, and is not `ErrAuthNotEnabled`. -/
+theorem ifcErrOutA_refresh (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
+    (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF) err ⊢ notAuthOffErr err -∗
+      (⌜kvMethod method⌝ -∗ noRefusalFor method addr -∗ ⌜False⌝) -∗ ifcErrOutA method addr Ψe err := by
+  iintro #Hs #Hn H
+  unfold ifcErrOutA
+  isplit
+  · iapply (ifcErrOut_absurd _ _ _ _) $$ Hs H
+  · unfold authOffOut
+    iunfold notAuthOffErr at Hn
+    ihave ⟨%d, #Hd, %hd⟩ := Hn $$ %hne
+    iexists d
+    iframe Hd
+    iintro %h
+    exact absurd h hd
+
 /-- **The client's retry interceptor's contract** (persistent; unit P3a: what
 `Client.unaryClientInterceptor` returns, `Client__unaryClientInterceptor.lean`): called on a
 connection to `addr` (`grpcConn`, any interceptors) with an invoker making one attempt
@@ -2480,7 +2541,8 @@ contract's premise, `grpcInvokerOk`), it returns
   have run the handler: an attempt that failed with a gRPC `Canceled` or `DeadlineExceeded` while
   `ctx` is not done is retried whatever the method (`nonissues/etcd-client-retry-put-ctx-error.md`);
 * an error: a client error (`clientErr`) that grpc's `status` accepts (`statusErrOk`), with the
-  caller's error outcome `Ψe` at a handler's description (`ifcErrOut`, k8s 7e-1); nothing else
+  caller's error outcome `Ψe` at a handler's description (`ifcErrOut`, k8s 7e-1; `ifcErrOutA` with the
+  auth-off one, #101 item 6); nothing else
   about whether, or how often, the handler ran, nor about `out`.
 
 The caller lends it a level-0 thread token (`levelTok 0`, given back; prove-ps2-clientrdlock,
@@ -2503,7 +2565,7 @@ def etcdInterceptorOk (ic : GoFunc) : IProp GF :=
     {{ (err : GoInterface), RET #err; levelTok 0 ∗ Req.send inp m ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ m' : Rep.M, Rep.recv out m' ∗ Rep.recvOwn out m' ∗ Φ m') ∨
           (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err ∗ errCellOk err ∗
-            ifcErrOut method addr Ψe err)) }})
+            ifcErrOutA method addr Ψe err)) }})
 
 instance etcdInterceptorOk_persistent (ic : GoFunc) : Persistent (etcdInterceptorOk (GF := GF) ic) := by
   unfold etcdInterceptorOk; infer_instance
@@ -2578,7 +2640,7 @@ def etcdInterceptorOkM (md : AttemptMode) (ic : GoFunc) : IProp GF :=
     {{ (err : GoInterface), RET #err; levelTok 0 ∗ Req.send inp m ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ m' : Rep.M, Rep.recv out m' ∗ Rep.recvOwn out m' ∗ Φ m') ∨
           (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err ∗ errCellOk err ∗
-            ifcErrOut method addr Ψe err)) }})
+            ifcErrOutA method addr Ψe err)) }})
 
 instance etcdInterceptorOkM_persistent (md : AttemptMode) (ic : GoFunc) :
     Persistent (etcdInterceptorOkM (GF := GF) md ic) := by

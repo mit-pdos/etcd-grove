@@ -8,6 +8,37 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)
+
+- **Spec.** New: `New_user_dist.specF`, `newUserClient.specF`, `aaPwRefused.spec`. Changed: the workload's own session
+  (`aaSess`, `aaPend`, `aaInv`: also `aaPwFits`) and `aaRq 15` (also that the stored hash is of the new password).
+- **Defect.** Too weak: the workload's Go code now panics if `w`'s old password still logs in (`aaPwRefused`, approved by
+  zeldovich 2026-12-21), and `newUserClient.spec` drops what a login says of the password.
+- **Change.** The `specF` forms take a lower bound `L₀` of the requested log and give `loginFreshV Γ L₀ name pw` on success; the
+  session follows `w`'s stored password, and refutes a login with one that does not collide with the new one
+  (`aaSess_oldpw_refused`). The existing specs keep their statements; `RunAuthAdmin.spec` and the top-level ones too.
+- **Trust.** `bcrypt.noCollision_aaPw` (approved, #101 7932979271), used only in `RunAuthAdminLinked`.
+- **Decision.** zeldovich, 2026-12-21 ("prove it now").
+## 2026-12-21: `clientv3.New`'s success says what `Authenticate` answered (#101 item 6's old-password check, the client end; zeldovich-proving-2, branch `p2-oldpw-client/2026-12-22`)
+
+- **Spec.** `errors.IsStatusErr.spec`, `rpctypes.Error.spec`, `ContextError.spec`, the retry interceptor's contract
+  (`etcdInterceptorOk`, `etcdInterceptorOkM`), the three client `Authenticate` specs, `Client.getToken.spec`,
+  `Client.refreshToken.spec`; new forms `Client.getToken.specF`, `newClient.specF`, `clientv3.New.specF`.
+- **Defect.** Too weak: `getToken` turns `ErrAuthNotEnabled` into success, and the specs below it drop what the error said, so
+  a client built with a user name and a password says nothing of why it was built. No proof could tell that an old password
+  is refused.
+- **Evidence.** `client.go:285-307`: `nil` comes from a token or from `errors.Is(err, rpctypes.ErrAuthNotEnabled)`. That
+  description is a handler's (`handlerDescs`), and a nested token refresh never returns it (`getToken` maps it to `nil`).
+- **Change.** `IsStatusErr`: `false` only if `err` is not `target`. `rpctypes.Error`, `ContextError`: an error whose description is
+  that of an `rpctypes` variable `X` (`etcdErrorVarIs X d`) becomes the value of `X` (or, for the latter, the context's error).
+  The interceptor: the caller's error outcome also at `authNotEnabledDesc`, for every method (`ifcErrOutA`). `Authenticate`: over a
+  metadata-indexed spec, with the error outcome. `getToken`, `refreshToken`: a non-nil error is not `ErrAuthNotEnabled`'s
+  (`notAuthOffErr`). The new forms take `authTokRegF eps u pw P F` (`Authenticate` gives `F` with a token and at
+  `ErrAuthNotEnabled`) and give `F` on success. All strengthen; the old forms of `New` and `newClient` keep their statements.
+  `rpctypes`' package fact (`rpctypesInit`): `ErrAuthNotEnabled` is `Error` of its entry of the map (`etcdErrorVarIs`: its description
+  and code; until now some `EtcdError`), without which `errors.Is(err, ErrAuthNotEnabled)` says nothing. The initializer proves it;
+  axioms that reach the fact get new fingerprints, so this needs coordinator-E's review before landing.
+- **Decision.** zeldovich, 2026-12-21 ("prove it now"); split with d4 on #101 (7935938898).
 ## 2026-12-21: the change-password request records whose hash it carries, and `selectPassword` the bytes it returns (#101 item 6's old-password check; etcd-grove-d4 old-password lead, branch `d4-oldpw-wp2/2026-12-22`)
 
 - **Spec.** `EtcdServer.UserChangePassword.spec`, through `changePwProposed` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`);
@@ -80,6 +111,47 @@ One entry per defect, newest first, in this format:
 - **Change.** The `none` arm adds `go_etcd_io.etcd.cache.v3.srvErrOk err` (nil's is `srvErrOk_nil`), and
   `kvServer.RangeStream`'s disjunct `∗ srvErrOk err`. Both are stronger posts of proved specs; nothing is trusted.
 - **Decision.** Made (untrusted, LEAD-RULES "Approvals"): stronger posts only.
+## 2026-12-21: `CheckPassword` and `EtcdServer.Authenticate` say of which auth state a login was good (#101 item 6's old-password check; etcd-grove-d4 old-password lead, branch `d4-oldpw-wp1/2026-12-22`)
+
+- **Spec.** `auth.authStore.CheckPassword.spec`, `authnStoreOk` (`etcdserver/AuthnStore.lean`), `EtcdServer.Authenticate.spec`, the
+  member's `client.etcdAuthenticateSpecWPMd` with `authon.etcdAuthenticateSpecWLMd` (the same text) and `Serve_dist.authnPos.law`.
+- **Defect.** Too weak. `CheckPassword`'s success says the user exists at some recorded state, however old, and nothing of bcrypt's
+  answer; `Authenticate`'s read index is taken at bound 0 and what it gives (the applied log through it) is dropped.
+- **Evidence.** `auth/store.go:336-368` (the stored hash is read under the backend's read lock and compared); `v3_server.go:510-540`
+  (`LinearizableReadNotify` first, then `CheckPassword` in the retry loop).
+- **Change.** `CheckPassword` takes a lower bound `i` of the published index and gives `auth.loginOkIf M i u pw err`: on success and on
+  `ErrAuthNotEnabled`, `auth.loginOk` at a state recorded no earlier than `i`. `Authenticate` takes a read-index bound `c`
+  (`committedAtLeast γr c`) and gives the same at a floor of `c` (`loginFloorAt`, as `Range`'s `authFloorAt`). The member's spec lets its
+  caller choose `c`, after an update (the caller of the older spec takes 0).
+- **Decision.** Lead's; strengthenings, the one new premise met at 0 by every older caller.
+
+## 2026-12-21: the auth state keeps a changed password's stored bytes, and `Authenticate`'s entry says when the login was good (#101 item 6's old-password check; etcd-grove-d4 old-password lead, branch `d4-oldpw-wp1/2026-12-22`)
+
+- **Spec.** `auth.AuthState` and the steps over it (`Steps.lean`: `userChangePasswordF`, `putUserRec`); the backend's
+  `UnsafePutUser` contract (`auth.authBatchTxLk`, `batchOps`) and what a user read gives (`auth.userOut`, `userOutX`);
+  the auth-on `Auth/Authenticate` entry (`authon.etcdAuthenticateSpecV`).
+- **Defect.** Too weak. The model says a password change bumps the revision and nothing else, so no fact about a login can
+  depend on which password is stored; the entry's success says only that the user exists at some recorded state, with no
+  relation to a prefix the caller knows.
+- **Evidence.** `auth/store.go:474-504` (the change stores the request's hash), `:336-368` (`CheckPassword` compares against the
+  stored one); `v3_server.go:510-540` (`Authenticate` reads after `linearizableReadNotify`).
+- **Change.** `AuthState.pws`: a user's stored bytes where the log fixes them (no entry says nothing). A put states what its
+  caller knows of the record's password (`pwKnown k ur`), and a read returns it. The entry takes a requested-log prefix `L₀` from
+  its caller and gives `loginFreshV Γ L₀ u pw` on success and at `authNotEnabledDesc` (`LoginFresh.lean`, `LoginFreshEntry.lean`).
+- **Decision.** Shape accepted with the sizing. `AuthState` is reached by six axioms: their polarity is checked before landing.
+
+## 2026-12-21: the change-password request records whose hash it carries, and `selectPassword` the bytes it returns (#101 item 6's old-password check; etcd-grove-d4 old-password lead, branch `d4-oldpw-wp2/2026-12-22`)
+
+- **Spec.** `EtcdServer.UserChangePassword.spec`, through `changePwProposed` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`);
+  `auth.authStore.selectPassword.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/`).
+- **Defect.** Both too weak. `changePwProposed` says the entry's `HashedPassword` encodes *some* bytes, and the proof drops
+  bcrypt's `isHashOf`. `selectPassword`'s post says when it succeeds and nothing of the hash it returns.
+- **Evidence.** `v3_server.go:916-925` (the entry's hash is `GenerateFromPassword` of the request's password);
+  `auth/store.go:420-426` (with a hash in the request, the result is its base64 decoding).
+- **Change.** `changePwProposed` gains `bcrypt.isHashOf hs pw`. `selectPassword`'s post gains: when the request fixes the bytes
+  (`auth.selectPwBytes`: every request but one with a password and no hash, which is hashed on the spot), the result is those bytes.
+  Both are strengthenings of facts already proved; no premise changes.
+- **Decision.** Lead's; no trusted text changes.
 
 ## 2026-12-21: bcrypt's two specs say what the hash is and what is accepted (#101 item 6's old-password check; zeldovich-proving-2, branch `p2-bcrypt/2026-12-21`)
 

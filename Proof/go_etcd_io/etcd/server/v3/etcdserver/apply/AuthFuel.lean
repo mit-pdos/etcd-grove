@@ -311,7 +311,7 @@ abbrev applierV3backend.UserChangePassword.fuelSpec : Prop :=
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         apply.backendIs E Ch p ∗ backendAuthSteps E p W ∗ auth.userChangePasswordReqIs r name pw hpw ∗
         auth.authOwnFu γa hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
-        auth.capNextM (.on γa) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) ∗
+        auth.capNextM (.on γa) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))) ∗
         apply.applyTok E ∗
         apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserChangePassword")) (Val #r))
@@ -319,7 +319,7 @@ abbrev applierV3backend.UserChangePassword.fuelSpec : Prop :=
       apply.applyTok E ∗
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
-      auth.adminOutFu γa hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw)))
+      auth.adminOutFu γa hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw)))
         auth.noExtra err }}
 
 /-- **`a.UserRevokeRole(r)` in the mode `on γa`, from the fuel**. -/
@@ -447,13 +447,13 @@ theorem applierV3backend.UserChangePassword.wp_fuel
     intro s hl n hn
     rw [hM] at hl
     exact (auth.fuelOk_last γa hs k s Hfk hl).2.names n hn
-  have hok : auth.stepOk E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) :=
-    hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userChangePassword name _) Hfk Hlt
+  have hok : auth.stepOk E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))) :=
+    hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userChangePassword name _ _) Hfk Hlt
   iapply (h E Ch W p r log Pre Q Post info hs name pw hpw hn hok) $$ [Hr Ho HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
   iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout⟩
   rw [hM]
-  ihave Hout := auth.adminOut_fu γa hs _ _ err (auth.stepSmall_userChangePassword name _) $$
+  ihave Hout := auth.adminOut_fu γa hs _ _ err (auth.stepSmall_userChangePassword name _ _) $$
     [Hf Hout]
   · iframe
   iapply HΦ

@@ -78,7 +78,9 @@ abbrev errors.IsStatusErr.spec : Prop :=
           target = interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x) →
         ∀ e : GoInterfaceOk, err = GoInterface.ok e →
           methodSet e.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool]) →
-          e.ty = go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)⌝ }}
+          e.ty = go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)⌝ ∗
+      -- (#101 item 6, 2026-12-21) `false` only of an error that is not `target` (Go's `==` shortcut)
+      ⌜b = false → err ≠ target⌝ }}
 
 end spec
 
