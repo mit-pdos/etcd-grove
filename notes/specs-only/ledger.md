@@ -23,9 +23,12 @@ One entry per defect, newest first, in this format:
   The slot holds `clusterStrOk (render x)` (the rendering parses to such a version), and the three posts give `clusterMMOk x`.
 - **Consequence.** `targetOk` excludes 3.7 too, the only target of a 3.8 cluster. A change that admits downgrades must widen
   `clusterMMOk` as well as the downgrade slot's condition.
-- **Trust.** No axiom's text changes. The four `bootstrap.wp_proof*` axioms return the cluster's lock, so they claim more
-  (`wp_proofRestart` also asks for more); `monitorStorageVersion.implOk`, `leaseTimeToLive.implOk`, `.implOk_peerProto` and
-  `RaftCluster.String.implOk` claim less. No top-level statement changes.
+- **Trust.** No axiom's text changes; eight rows move, by `rcVerSlot`, `mmAtMost` and (where reached) `semverAtMostServer`. By a
+  signed walk of the statements: the four `bootstrap.wp_proof*` axioms return the cluster's lock, so they claim more
+  (`wp_proofRestart` also asks for more); `monitorStorageVersion.implOk` and `RaftCluster.String.implOk` claim less. The two
+  `leaseTimeToLive` axioms claim less by the lock and the log's invariant, and more in one place: the server's applier contract in their
+  precondition (`apply.uberKVC`) now covers only requests with the bound. Go's `leaseTimeToLive` never calls the applier. No
+  top-level statement changes.
 - **`bootstrap.wp_proofRestart`'s stronger premise is proved on every restart arm.** `clusterVerLogOk` comes from the stopped
   incarnation's KV invariant (`restart_clusterVerLogOk`, over `kv_log_verOkOn`), and `clusterImageOk` from it and the raft log
   invariant (`restart_clusterImageOk`, over `restModel_clusterImageOk`), for any committed log: one that never set a version
