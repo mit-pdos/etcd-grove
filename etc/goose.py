@@ -729,7 +729,12 @@ PROJECTS = [
         # `corruptionChecker.uncheckedRevisions` sorts its hashes with `slices.SortFunc` and `cmp.Compare` in place
         # of `sort.Slice` (which needs `reflectlite.Swapper`, not modelled), newest first as before; no behaviour
         # change (the order of equal revisions is unspecified in both).
-        rev="a6650bcb13a0e6ca1c9d52396336909935f638b6",
+        # Then (2026-12-22, #102 item 10, approved by Frans) 7231ab359, branch `goose-lean-downgrade/2026-12-22` (on
+        # a6650bcb1): etcd-io/etcd PR #22589 (aa0116420814, Yogesh Khatri), one comment corrected:
+        # `Manager.DowngradeValidate`, `downgradeEnable` and `downgradeCancel` return `ErrClusterVersionUnavailable`
+        # when the member has no cluster version yet, instead of dereferencing nil
+        # (issues/etcd-downgrade-nil-cluster-version-panic.md). Package `version` now imports `etcdserver/errors`.
+        rev="7231ab3594cdfc0e4a3e00f7a16b993a48cfbdc1",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
