@@ -17,7 +17,9 @@ translate = ["!*", "ErrInvalidDowngradeTargetVersion", "ErrDowngradeInProcess",
   "*.JSONModelMarshal", "*.JSONModelMarshalPtr", "*.JSONModelUnmarshal", "jenc*", "jdec*",
   "jsonSetErr", "jsonDepthErr", "jsonUserErr", "jsonCycleDepth", "jencValue", "jencRaw", "jdecRaw"]
 imports = ["!*", "errors", "strings", "context", "github.com/Masterminds/semver/v3", "go.uber.org/zap",
-  "go.etcd.io/etcd/api/v3/version", "models.lab/jsoncodec"]
+  "go.etcd.io/etcd/api/v3/version", "models.lab/jsoncodec",
+  # (#102 item 10, 2026-12-22) `Manager.DowngradeValidate`'s `errors.ErrClusterVersionUnavailable`
+  "go.etcd.io/etcd/server/v3/etcdserver/errors"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
