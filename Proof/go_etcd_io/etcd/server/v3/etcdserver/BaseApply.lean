@@ -450,7 +450,10 @@ abbrev srvApplyLoopInit : IProp GF :=
     (∃ g : GoInterfaceOk, globalAddr fdLimit ↦□ GoInterface.ok g ∗ gaugeSetSpec g) ∗
     -- (claim #34, 2026-11-23) `recommendedMaxRequestBytesString` (`humanize.Bytes` of 10 MiB, written
     -- once by the initializer), which `bootstrap`'s request-size warning reads (`bootstrap.go:59`)
-    (∃ s : GoString, globalAddr recommendedMaxRequestBytesString ↦□ s))
+    (∃ s : GoString, globalAddr recommendedMaxRequestBytesString ↦□ s) ∗
+    -- (#102 item 11, 2026-12-22) `monitorVersionInterval`, which the version monitors read: some duration,
+    -- written once by the initializer
+    (∃ d : _root_.Perennial.time.Duration, globalAddr monitorVersionInterval ↦□ d))
 
 /-- **The server package's facts**: the raft wrapper's (`srvRaftInit`), the request path's
 (`srvReqInit`), merged 2026-10-12, and the apply loop's (`srvApplyLoopInit`, 2026-10-13). All are

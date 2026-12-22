@@ -69,6 +69,10 @@ def srvMonitorPermitM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) 
     □ ∀ (rq : apply.IRRModel) (Gb : apply.HeaderModel → IProp GF), ⌜monitorReq lid rq⌝ -∗
       reqPropOkM on ρ.raft ρ.kv Gb rq (fun _ _ => iprop(True)))
 
+instance srvMonitorPermitM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    Persistent (srvMonitorPermitM (GF := GF) on s E ρ) := by
+  unfold srvMonitorPermitM; infer_instance
+
 /-- The monitors' permission in either mode, from the server's request path, its id field and
 that the id is a voter of raft's configuration (`isServerBuilt`'s, at `Start`; 2026-11-02, the
 cluster-rows stage). -/

@@ -3997,6 +3997,8 @@ the counter `learnerPromoteSucceed` and the counter vector `learnerPromoteFailed
              'ipersist HfdUsed', 'ipersist HfdLimit'] +
             # (claim #34, 2026-11-23) `bootstrap`'s request-size warning reads the string
             ['ipersist HrecommendedMaxRequestBytesString'] +
+            # (#102 item 11, 2026-12-22) the version monitors read it
+            ['ipersist HmonitorVersionInterval'] +
             ['imod sync.init_Mutex (iprop(∃ f : GoFunc, globalAddr raftStatus ↦ f)) ⊤ (globalAddr raftStatusMu) $$ HraftStatusMu [HraftStatus] with #HRSM',
              '· inext', '  iexists _', '  iframe HraftStatus'] +
             sum([errLeafFrom('go_etcd_io.etcd.server.v3.etcdserver.errors', x, m,
