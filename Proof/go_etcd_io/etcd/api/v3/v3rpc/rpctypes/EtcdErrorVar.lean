@@ -34,16 +34,27 @@ instance etcdErrorVarLaw_persistent (err : GoInterface) (m : GoString) :
     Persistent (etcdErrorVarLaw (GF := GF) err m) := by
   unfold etcdErrorVarLaw; infer_instance
 
-/-- **`err` is not `ErrAuthNotEnabled`** (persistent): a non-nil `err` has a description that is not its. What the client's
-`getToken` returns, which maps `ErrAuthNotEnabled` to `nil`. -/
-def notAuthOffErr (err : GoInterface) : IProp GF :=
-  iprop(⌜err ≠ GoInterface.nil⌝ -∗ ∃ d : GoString, descIs err d ∗ ⌜d ≠ authNotEnabledDesc⌝)
+/-- **The descriptions no `Authenticate` answers** (#101 item 6, error reasons, 2026-12-22): `ErrGRPCPermissionDenied`'s and
+`ErrGRPCUserEmpty`'s, made only by the auth store's checks of a request's principal and by `UserAdd`
+(`auth/store.go:430,876,894,906,926,938` at the pin `a6650bcb13a`), none of which `EtcdServer.Authenticate` reaches (`v3_server.go`: the
+read index, `CheckPassword`, the prefix, the proposal, whose apply asks no permission). -/
+def authnNeverDescs : List GoString := [permissionDeniedDesc, userEmptyDesc]
 
-instance notAuthOffErr_persistent (err : GoInterface) : Persistent (notAuthOffErr (GF := GF) err) := by
-  unfold notAuthOffErr; infer_instance
+/-- **The descriptions with which a call's error is an attempt's, whatever the method** (#101 item 6, error reasons,
+2026-12-22): no token refresh returns one (`getToken` maps `ErrAuthNotEnabled` to `nil`, and `Authenticate` answers neither
+of the other two), so the caller's error outcome holds at them (`directOut`). -/
+def directDescs : List GoString := authNotEnabledDesc :: authnNeverDescs
 
-theorem notAuthOffErr_nil : ⊢ notAuthOffErr (GF := GF) GoInterface.nil := by
-  unfold notAuthOffErr
+/-- **`err` can be a token refresh's error** (persistent): a non-nil `err` has a description that is none of `directDescs`. What
+the client's `getToken` and `refreshToken` return. -/
+def notRefreshDesc (err : GoInterface) : IProp GF :=
+  iprop(⌜err ≠ GoInterface.nil⌝ -∗ ∃ d : GoString, descIs err d ∗ ⌜d ∉ directDescs⌝)
+
+instance notRefreshDesc_persistent (err : GoInterface) : Persistent (notRefreshDesc (GF := GF) err) := by
+  unfold notRefreshDesc; infer_instance
+
+theorem notRefreshDesc_nil : ⊢ notRefreshDesc (GF := GF) GoInterface.nil := by
+  unfold notRefreshDesc
   iintro %h
   exact absurd rfl h
 

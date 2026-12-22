@@ -52,7 +52,7 @@ theorem maintenanceCancel_close
   iunfold maintenanceCancel at Hcancel
   iapply Hcancel
   iunfold isEtcdConn at Hconn
-  icases Hconn with ⟨%ic, Hgc, -, -, -⟩
+  icases Hconn with ⟨%ic, Hgc, -, -, -, -⟩
   iapply (wp_Close conn [ep] [ic] [] clientRes) $$ Hgc
   inext
   iintro %err -
