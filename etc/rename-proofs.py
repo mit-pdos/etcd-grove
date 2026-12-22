@@ -75,15 +75,20 @@ def read_map(rev):
 
 def renames_in(old, new, suf):
     """The old names that every occurrence in `old` was renamed from, consistently, in `new`."""
-    a, b = [[t for t in TOK.findall(s) if not t.isspace()] for s in (old, new)]
+    x, y = old.split("\n"), new.split("\n")
     d = collections.defaultdict(collections.Counter)
-    for op, i, j, k, l in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
-        if op == "replace" and j - i == l - k:
-            for p, q in zip(a[i:j], b[k:l]):
-                p0, q0 = p.removeprefix("_root_."), q.removeprefix("_root_.")
-                # (a use may be qualified differently from the declaration: compare the last part)
-                if p != q and any(q0.split(".")[-1] == n.split(".")[-1] for _, n in suf.get(p0, ())):
-                    d[p][q] += 1
+    diff = lambda u, v: difflib.SequenceMatcher(None, u, v, autojunk=False).get_opcodes()
+    for op, i0, i1, k0, k1 in difflib.SequenceMatcher(None, x, y).get_opcodes():  # by line, then by word
+        if op != "replace":
+            continue
+        a, b = [[t for t in TOK.findall("\n".join(s)) if not t.isspace()] for s in (x[i0:i1], y[k0:k1])]
+        for op, i, j, k, l in diff(a, b):
+            if op == "replace" and j - i == l - k:
+                for p, q in zip(a[i:j], b[k:l]):
+                    p0, q0 = p.removeprefix("_root_."), q.removeprefix("_root_.")
+                    # (a use may be qualified differently from the declaration: compare the last part)
+                    if p != q and any(q0.split(".")[-1] == n.split(".")[-1] for _, n in suf.get(p0, ())):
+                        d[p][q] += 1
     return {p: next(iter(c)) for p, c in d.items() if len(c) == 1}
 
 
@@ -119,7 +124,8 @@ def main():
     new, old = (ours, up) if has[0] else (up, ours)  # the side with the renames, and the one without
     suf, skip = read_map(new)
     base = git("merge-base", ours, up).strip()
-    changed = [f for f in git("diff", "--name-only", "--diff-filter=AM", base, old).split("\n") if f.endswith(".lean") or re.match(r"etc/.*\.(txt|py)$", f)]
+    changed = [f for f in git("diff", "--name-only", "--diff-filter=AM", base, old).split("\n")
+               if f.endswith(".lean") or re.match(r"etc/.*\.(txt|py)$", f)]
     also = set(git("diff", "--name-only", base, new).split("\n"))
     subprocess.run(["git", "merge", "--no-commit", "--no-ff", up], capture_output=True)
     conflicts, regen, made, undecided = [], [], collections.Counter(), []
@@ -165,7 +171,7 @@ def main():
             if not c or re.search(rf"[({{⦃]\s*{re.escape(w)}\s*:|\b(have|intro|let|obtain)\s[^\n]*"
                                   rf"(?<![\w.]){re.escape(w)}(?![\w.'])", t):
                 return w
-            if len(c) == 1 and k.split(".")[-1] not in declared and ("." in k or re.search(r"wp|proof|holds", k)):
+            if len(c) == 1 and k.split(".")[-1] not in declared and ("." in k or "_" in k):
                 n = root + next(iter(c))
                 made[(f, w, n)] += 1
                 return n
