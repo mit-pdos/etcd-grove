@@ -22,7 +22,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.loggablePutRequest__Strin
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.NewLoggablePutRequest
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.NewLoggableTxnRequest
 public import Perennial.Spec.time.Since
-public import Net.Proof.net.TCPAddr__String
+public import Net.Proof.net.Errors
 
 @[expose] public section
 
