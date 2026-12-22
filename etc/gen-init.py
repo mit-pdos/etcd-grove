@@ -3058,6 +3058,8 @@ initializers (`error.go`, `metadatafields.go`) are untranslated: the trust-bound
             'ipersist HErrInvalidSortOption',
             # (#90 E3, ledger Session 56) `ErrLeaseNotFound`, an `EtcdError` (the client's `KeepAliveOnce`)
             'ipersist HErrLeaseNotFound',
+            # (#101 item 6, error reasons S13, 2026-12-22) `ErrPermissionDenied`, an `EtcdError` with its description
+            'ipersist HErrPermissionDenied',
             'ihave #HISO : iprop(∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,',
             '    globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrInvalidSortOption ↦□',
             '      interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗',
