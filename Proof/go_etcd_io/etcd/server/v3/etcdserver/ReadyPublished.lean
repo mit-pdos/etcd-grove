@@ -113,9 +113,9 @@ theorem readyPublished_lease (E : apply.AEnv GF) (ρ : ReqNames) (H : List Entry
       ⌜e.data ≠ []⌝ ∗ leasePublished E (kvLeases ρ.kv (L ++ [e])) (L ++ [e])) $$ []
   · iunfold pubAfterM at Hpub
     cases ρ.kv.au
-    · icases Hpub with ⟨%e, #HL, %he, #Hs⟩
+    · icases Hpub with ⟨%e, #HL, %he, #Hs, -⟩
       iexists e; iframe HL Hs; ipureintro; exact he.2.1
-    · icases Hpub with ⟨%e, #HL, %he, -, #Hs⟩
+    · icases Hpub with ⟨%e, #HL, %he, -, #Hs, -⟩
       iexists e; iframe HL Hs; ipureintro; exact he.2.1
   imod leaseRequested_eqv ρ (L ++ [e]) hc $$ [$Hrl $Hkv $HL] with ⟨%L', %heq, #HL'⟩
   iunfold srvReqLogLb at Hhigh HL'
@@ -128,6 +128,32 @@ theorem readyPublished_lease (E : apply.AEnv GF) (ρ : ReqNames) (H : List Entry
   iexists L ++ [e]; isplitr
   · ipureintro; exact heq.1
   rw [← heq.2.2.2]; iexact Hs
+
+/-- In either auth mode, ready means that this generation's store has reached the KV log of a requested
+log extending the bound carried through the restart: a read at the member is of a log no older. -/
+theorem readyPublished_kv (E : apply.AEnv GF) (ρ : ReqNames) (H : List EntryModel)
+    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
+    srvRaftLogInv ρ.raft ∗ readyPublished E ρ H ⊢ |={⊤}=>
+      ∃ L', ⌜H <+: L'⌝ ∗ srvReqLogLb ρ.raft L' ∗ srvApi.kvLogLb E.γs (kvModel ρ.kv L') := by
+  unfold readyPublished
+  iintro ⟨#Hrl, %rq, %L, -, #Hpub, #Hhigh, %h⟩
+  ihave ⟨%e, #HL, %hne, #Hs⟩ : iprop(∃ e : EntryModel, srvRLogLb ρ.raft (L ++ [e]) ∗
+      ⌜e.data ≠ []⌝ ∗ srvApi.kvLogLb E.γs (kvModel ρ.kv (L ++ [e]))) $$ []
+  · iunfold pubAfterM at Hpub
+    cases ρ.kv.au
+    · icases Hpub with ⟨%e, #HL, %he, -, #Hs⟩
+      iexists e; iframe HL Hs; ipureintro; exact he.2.1
+    · icases Hpub with ⟨%e, #HL, %he, -, -, #Hs⟩
+      iexists e; iframe HL Hs; ipureintro; exact he.2.1
+  imod srvReqLogLb_of_rlogLb ρ.raft ⊤ (fun _ _ => CoPset.mem_full) (L ++ [e]) $$ Hrl HL
+    with ⟨%L', #HL', %heq⟩
+  iunfold srvReqLogLb at Hhigh HL'
+  ihave %hcomp := mono_list_lb_valid ρ.raft.raft.log H L' $$ Hhigh HL'
+  imodintro; iexists L'
+  iunfold srvReqLogLb; iframe HL'
+  isplitr
+  · ipureintro; exact publishFloor_extend H L L' ρ.raft e h hne heq hcomp
+  rw [← (kvModel_eqv ρ.raft ρ.kv (L ++ [e]) L' heq hc).1]; iexact Hs
 
 def srvReadyRecvAt (s : Loc) (P : IProp GF) : IProp GF :=
   iprop(∃ (rdc : GoChan) (γ : ChanNames), structFieldRef EtcdServer go!"readych" s ↦□ rdc ∗

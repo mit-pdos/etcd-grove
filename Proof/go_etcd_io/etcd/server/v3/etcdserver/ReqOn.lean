@@ -217,7 +217,9 @@ theorem resultIsW_of_on (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRMod
 /-- **The committed entry a result is of, in the mode `on`** (`entryWit`'s, see the file header):
 the mode-`on` model of the raft prefix before it is `(st, lb, lt)`, the auth state, the log and
 (auth-lease S3b) the table the entry met; (the auth plan's E3t, 2026-10-27) and the auth state after it, the model's of the prefix
-through it, published (`authPubAt E.authMode`: a reader holding it is checked at states no older). -/
+through it, published (`authPubAt E.authMode`: a reader holding it is checked at states no older); (#102 item 9,
+2026-12-22) and this store's log has reached the model's through it (`kvLogLb`: a later read is of a log no
+older). -/
 def entryWitOn (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (lb : mvcc.Log)
     (st : auth.AuthState) (lt : LeaseTable) (cl : w64) : IProp GF :=
   iprop(∃ (L : List EntryModel) (m : Nat) (e : EntryModel) (id : w64) (γf : GName),
@@ -226,7 +228,8 @@ def entryWitOn (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (lb : m
       apply.irrId rq = some id ∧
       kvFold ρ.kv (L.take m) = (st, lb, lt) ∧ reqClaim ρ (L.take m) = cl⌝ ∗
     authPubAt E.authMode (kvFold ρ.kv (L.take (m + 1))).1 ∗
-    leasePublished E (kvLeases ρ.kv (L.take (m + 1))) (L.take (m + 1)))
+    leasePublished E (kvLeases ρ.kv (L.take (m + 1))) (L.take (m + 1)) ∗
+    srvApi.kvLogLb E.γs (kvModel ρ.kv (L.take (m + 1))))
 
 instance entryWitOn_persistent (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel)
     (lb : mvcc.Log) (st : auth.AuthState) (lt : LeaseTable) (cl : w64) :
@@ -323,17 +326,18 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 E3t, 2026-10-27; persistent): the entry `e` of `rq'` committed right after the
 prefix `L` (`L ++ [e]`), and with auth on the mode-`on` model's auth state after it published (`authPubAt`: a
 reader holding it is checked at states no older, `Range.spec` with auth on). What the apply thread hands the
-waiter (`entryWitOn`), as the proposer reports it. -/
+waiter (`entryWitOn`), as the proposer reports it. (#102 item 9, 2026-12-22) In both modes also that this store's
+log has reached the model's of `L ++ [e]` (`kvLogLb`). -/
 def pubAfterM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel)
     (L : List EntryModel) : IProp GF :=
   match on with
   | false => iprop(∃ e : EntryModel, srvRLogLb ρ.raft (L ++ [e]) ∗
       ⌜e.typ = W32 0 ∧ e.data ≠ [] ∧ apply.irrDecode e.data = some rq'⌝ ∗
-      leasePublished E (kvLeases ρ.kv (L ++ [e])) (L ++ [e]))
+      leasePublished E (kvLeases ρ.kv (L ++ [e])) (L ++ [e]) ∗ srvApi.kvLogLb E.γs (kvModel ρ.kv (L ++ [e])))
   | true => iprop(∃ e : EntryModel, srvRLogLb ρ.raft (L ++ [e]) ∗
       ⌜e.typ = W32 0 ∧ e.data ≠ [] ∧ apply.irrDecode e.data = some rq'⌝ ∗
       authPubAt E.authMode (kvRaftOfOn ρ.kv.c0 ρ.kv.ch0 (srvAuthSt0, ρ.kv.log0, []) (L ++ [e])).1 ∗
-      leasePublished E (kvLeases ρ.kv (L ++ [e])) (L ++ [e]))
+      leasePublished E (kvLeases ρ.kv (L ++ [e])) (L ++ [e]) ∗ srvApi.kvLogLb E.γs (kvModel ρ.kv (L ++ [e])))
 
 instance pubAfterM_persistent (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel)
     (L : List EntryModel) : Persistent (pubAfterM (GF := GF) on E ρ rq' L) := by

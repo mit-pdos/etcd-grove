@@ -710,8 +710,10 @@ theorem EtcdServer.applyEntryNormal.wp_grant [ExtSemantics clockExt] [ClockSemOk
           rw [List.take_left' rfl, ← Hxl]
         have htk : (A ++ [m]).take (A.length + 1) = A ++ [m] := List.take_of_length_le (by simp)
         rw [htk]; iframe HleasePub
-        rw [← Hafter]
-        iexact HpA
+        isplitl
+        · rw [← Hafter]
+          iexact HpA
+        unfold kvModel; rw [← Hafter]; iexact Hcert
       (try wp_auto)
       rw [Hwi]
       (try wp_auto)

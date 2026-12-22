@@ -375,7 +375,7 @@ local macro "piro_tail" : tactic => `(tactic| (
             subst Hx
             wp_auto_lc 3
             iunfold entryWitOn at HeW
-            icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA, #HleasePub⟩
+            icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA, #HleasePub, #HkvPub⟩
             obtain ⟨hlk, het, hdecw, hidw, hlbw, hclw⟩ := Hew
             have hidd : idw = id := by rw [Hidrq] at hidw; cases hidw; rfl
             subst hidd
@@ -415,7 +415,7 @@ local macro "piro_tail" : tactic => `(tactic| (
               · rw [htk]; iapply srvRLogLb_mono ρ.raft _ _ (List.take_prefix _ _) $$ HLw
               isplitr
               · ipureintro; exact ⟨het, by rw [Hdd]; exact Hbsne (by simp [apply.withHeader]), hdecw⟩
-              rw [htk]; iexact HleasePub
+              rw [htk]; iframe HleasePub; iexact HkvPub
             iunfold resultIsWOn at Hri
             icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, Hr7, #Hr8, %Hr9, Hg, Hv⟩
             iunfold resPostM
@@ -446,7 +446,7 @@ local macro "piro_tail" : tactic => `(tactic| (
             subst Hx
             wp_auto_lc 3
             iunfold entryWitOn at HeW
-            icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA, #HleasePub⟩
+            icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA, #HleasePub, #HkvPub⟩
             obtain ⟨hlk, het, hdecw, hidw, hlbw, hclw⟩ := Hew
             have hidd : idw = id := by rw [Hidrq] at hidw; cases hidw; rfl
             subst hidd
@@ -486,7 +486,7 @@ local macro "piro_tail" : tactic => `(tactic| (
               · rw [htk]; iapply srvRLogLb_mono ρ.raft _ _ (List.take_prefix _ _) $$ HLw
               isplitr
               · ipureintro; exact ⟨het, by rw [Hdd]; exact Hbsne (by simp [apply.withHeader]), hdecw⟩
-              rw [htk]; iframe HleasePub
+              rw [htk]; iframe HleasePub HkvPub
               rw [← kvAuth_unmasked]; unfold kvAuth; iexact HpA
             iunfold resultIsWOn at Hri
             icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, Hr7, #Hr8, %Hr9, Hg, Hv⟩
