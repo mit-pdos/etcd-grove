@@ -54,6 +54,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyCmpArmOn
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminEntryOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.QueryEntryOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.QueryInstalled
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NoSpaceDeadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyFnKVL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyRec
@@ -2755,7 +2756,8 @@ theorem srvRestM_query (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : Lis
 
 /-- `queryEntryOn.spec` at the apply thread's lessor window `wn`, as `adminEntryOn_win`. -/
 theorem queryEntryOn_win (h : queryEntryOn.spec (GF := GF) (hG := hG)) :
-    ∀ (AG : Prop) (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (wn : Option lease.LWin) (Ch : apply.KChan GF)
+    ∀ (AG : mvcc.KBReal → Prop) (BLq : mvcc.KBReal → Loc → backend.RView → IProp GF)
+    (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (wn : Option lease.LWin) (Ch : apply.KChan GF)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
     (K G : Option GName → w64 → IProp GF) (ot : Option GName) (γa : auth.AuthNames)
     (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (st : auth.AuthState) (rs : apply.RestM)
@@ -2763,14 +2765,14 @@ theorem queryEntryOn_win (h : queryEntryOn.spec (GF := GF) (hG := hG)) :
     E.authMode = .on γa → True →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         apply.uberQueryC ua { E with win := wn } Ch (auth.tieRes stl (.on γa)) (adminWC stl bel γa Pk E.f T Wb)
-          (auth.latestResC stl (.on γa) T) AG ∗
+          (auth.latestResC stl (.on γa) T) AG BLq ∗
         waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
         apply.bkToks v3 E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post cl BLf ∗ Pre ∗
         apply.applyKV { E with win := wn } Ch ua x ∗ apply.applyTok E ∗
         ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.authQueryOk rq ∧
           apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48 ∧
-          (v3 = true → ∀ q, apply.authQueryOf rq = some q → apply.authQueryLocks q → AG) ∧
-          (v3 = true → BLf = apply.noRd ∨ ∀ q, apply.authQueryOf rq = some q → ¬ apply.authQueryLocks q)⌝ ∗
+          (v3 = true → ∀ q, apply.authQueryOf rq = some q → apply.authQueryLocks q → ∀ B, E.BkTie B ⊢ ⌜AG B⌝) ∧
+          (v3 = true → BLf = BLq ∨ ∀ q, apply.authQueryOf rq = some q → ¬ apply.authQueryLocks q)⌝ ∗
         ⌜x.chain = apply.baseChain E.authOn⌝ ∗
         (auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗ ⌜hs.getLast? = some st⌝) ∗
         auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
@@ -2791,27 +2793,47 @@ theorem queryEntryOn_win (h : queryEntryOn.spec (GF := GF) (hG := hG)) :
           auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗
           apply.cPost v3 Pre Post True ∗
           (if v3 then iprop(apply.authQueryAr ar rq st out ∗ adminTieAr ar rq st st out) else iprop(True)) }} :=
-  fun AG lg e m ua w v3 E wn Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM _ =>
-    h AG lg e m ua w v3 { E with win := wn } Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM (fun _ _ => trivial)
+  fun AG BLq lg e m ua w v3 E wn Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM _ =>
+    h AG BLq lg e m ua w v3 { E with win := wn } Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM (fun _ _ => trivial)
+
+set_option hygiene false in
+/-- The auth row opened for a query, with the applier's contract, at the plain writer. -/
+local macro "query_open" ch:term:max : tactic => `(tactic| (
+  icases srvAuthApplyResB_open s E γa sa hM $$ HAR with ⟨%stl, %bel, %T, %Pk, %Wb, %hs, %HPk, #Hwbc, #Hasf, #Hlend,
+    #Hwba, #Hsteps, Hfu, Htie, %Hhl, HT, Htp, Hcl⟩
+  ihave #HUA := srvUberBase_query_win s ua E wn $ch γa stl bel T Pk Wb hM HPk (G := E.adminGate) $$ []
+  · iframe Hb Hasf Hwbc
+    iexact Hsteps))
+
+set_option hygiene false in
+/-- `query_open` at the installed writer (gate "the backend is the installed one", lent its real read): the row opened
+by `srvAuthApplyResB_installed`, the store's reads at the backend's own predicate (`srvUberBase_queryInstalled`). -/
+local macro "query_openG" ch:term:max : tactic => `(tactic| (
+  icases srvAuthApplyResB_installed s E γa sa hM $$ HAR with ⟨%stl, %d, %T, %hs, %Hda, #Hasf, #Hlend, #HinsQ, Hfu, Htie,
+    %Hhl, HT, Htp, Hcl⟩
+  ihave ⟨HKV, #HplQ⟩ := applyKV_hookRO { E with win := wn } ua x d Hda $$ HKV
+  ihave #HbhQ : srvBeHooked s γ ci γr.raft.raft.cl E (PrW := prs γr k0 γ.ph.ls) (TMs := TMsc γr.raft.raft.cl) (TMh := TMsch γr.raft.raft.cl) $$ []
+  · icases Halm with ⟨-, #Hbh, -⟩; iexact Hbh
+  ihave ⟨%Wm, #HbkQ⟩ := srvBeHooked_backend d Hda $$ HbhQ
+  ihave #HUA := srvUberBase_queryInstalled_win hQL s ua E wn $ch γa stl T d Wm _ (G := E.adminGate) hM Hda $$ []
+  · iframe Hb Hasf HinsQ HbkQ HplQ
+    iPkgInit))
 
 set_option hygiene false in
 /-- **An auth query's arm** (#102 item 5), above the start (`v3` true): `apply.Apply` through the auth layer, the KV and
 auth state kept (`kvEntryOn_query`), the answer handed to the waiter (`authQueryAr`). `hook` takes the hook's
-token (`hook_pre` or `hook_preG`) at the read `bl` it lends, `finish` is the arm's tail. -/
-local macro "query_arm" ch:term:max bl:term:max hgt:term:max hbl:term:max hook:tactic "=>" fin:tactic : tactic => `(tactic| (
+token (`hook_pre` or `hook_preG`) at the read `bl` it lends, `opn` opens the auth row and gives the applier's contract
+at the gate `ag` and the same read (`query_open` or `query_openG`), `finish` is the arm's tail. -/
+local macro "query_arm" ch:term:max ag:term:max bl:term:max bel:term:max pk:term:max wb:term:max hgt:term:max hook:tactic ";" opn:tactic "=>" fin:tactic : tactic => `(tactic| (
   icases HtokA with ⟨Htok, -⟩
   have hoth := authQueryOk_other rq hqr
   have hknd := authQueryOk_kinds rq hqr
   have hq3 := kvEntryOn_query γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq hdec hqr
   have hidA : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A := hidE (by rw [hq3])
   $hook
-  icases srvAuthApplyResB_open s E γa sa hM $$ HAR with ⟨%stl, %bel, %T, %Pk, %Wb, %hs, %HPk, #Hwbc, #Hasf, #Hlend,
-    #Hwba, #Hsteps, Hfu, Htie, %Hhl, HT, Htp, Hcl⟩
-  ihave #HUA := srvUberBase_query_win s ua E wn $ch γa stl bel T Pk Wb hM HPk (G := E.adminGate) $$ []
-  · iframe Hb Hasf Hwbc
-    iexact Hsteps
+  $opn
   (try wp_auto)
-  wp_apply queryEntryOn_win (hQ) E.adminGate fv.lg e m ua fv.w true E wn $ch
+  wp_apply queryEntryOn_win (hQ) $ag $bl fv.lg e m ua fv.w true E wn $ch
       iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗
         ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
           uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
@@ -2821,7 +2843,7 @@ local macro "query_arm" ch:term:max bl:term:max hgt:term:max hbl:term:max hook:t
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) x rq id0 RD
       (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ot γa stl
-      bel T Pk Wb sa _ hs (srvIds E (appliedTableM γr A).ids) $bl _ hM trivial $$ [Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD Hfu Htie HT Htp HRS Hlc Hawt Hhk]
+      $bel T $pk $wb sa _ hs (srvIds E (appliedTableM γr A).ids) $bl _ hM trivial $$ [Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD Hfu Htie HT Htp HRS Hlc Hawt Hhk]
       as %ar %id ⟨HRD, Htt, Hrt, #Har, HTr, %Hid, %x', %out, HKV, %Hstep0, HRes, #Hdel, -, HNS,
         HRS, HT, Htp, Hfu, Htie, Hout, HQT⟩
   · (try simp only [↓reduceIte])
@@ -2836,7 +2858,7 @@ local macro "query_arm" ch:term:max bl:term:max hgt:term:max hbl:term:max hook:t
     isplitr
     · ipureintro; exact hpre
     isplitr
-    · ipureintro; exact ⟨hdec, hid, hqr, HaOn ▸ hdk, Hrb, fun _ => $hgt, fun _ => $hbl⟩
+    · ipureintro; exact ⟨hdec, hid, hqr, HaOn ▸ hdk, Hrb, fun _ => $hgt, fun _ => Or.inl (by first | rfl | trivial)⟩
     isplitr
     · ipureintro; rw [Hch, hAuthOn]; rfl
     iframe Hfu Htie; ipureintro; exact Hhl
@@ -2882,7 +2904,7 @@ local macro "query_replay" ch:term:max : tactic => `(tactic| (
     iexact Hsteps
   iapply wp_fupd
   (try wp_auto)
-  wp_apply queryEntryOn_win (hQ) E.adminGate fv.lg e m ua fv.w false E wn $ch iprop(True) iprop(True) iprop(True) x rq id0 RD
+  wp_apply queryEntryOn_win (hQ) (fun _ => E.adminGate) apply.noRd fv.lg e m ua fv.w false E wn $ch iprop(True) iprop(True) iprop(True) x rq id0 RD
     (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) none γa stl
     bel T Pk Wb sa _ hs (srvIds E (appliedTableM γr A₀).ids) apply.bkRd _ hM trivial $$ [HKV Htk Htt HRD Hfu Htie HT Htp HRS Hlc Hawt]
     as %ar %id ⟨HRD, Htt, Hrt, #Har, -, %Hid, %x', %out, HKV, %Hstep0, -, -, -, -, HRS, HT,
@@ -4199,12 +4221,13 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           · have h := Hoff0 hau m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec
             rw [(authQueryOk_kinds rq hqr).2.2.2.2.1] at h; cases h
           · exact (hlegacy hau).2
-        query_arm (srvApi.srvChan γ ρ.lw) apply.noRd (fun _ _ _ => hgate) (Or.inl (by first | rfl | trivial))
+        query_arm (srvApi.srvChan γ ρ.lw) (fun _ => E.adminGate) apply.noRd bel Pk Wb (fun _ _ _ _ => pure_intro hgate)
           (hook_pre (fun _ : apply.Outcome => True) (fun _ => hidA) apply.noRd (fun hr => by
             have hau := (authQueryOk_kinds rq hqr).2.2.2.2.1
             cases hk : γr.kv.au
             · rw [Hoff0 hk m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec] at hau; cases hau
-            · exact absurd ((hlegacy hk).1.symm.trans hr) (by decide)) hoth.2.2.2.2.1) =>
+            · exact absurd ((hlegacy hk).1.symm.trans hr) (by decide)) hoth.2.2.2.2.1);
+          (query_open (srvApi.srvChan γ ρ.lw)) =>
           (tail_on sa (kvLeases γr.kv A) hidA)
       · -- (auth-lease S3a2 §4) a request of the auth-on log at the lease mode: plain, or a leased put or
         -- transaction (`plainReqL`); the arms read only `kvCover`'s facts
@@ -4760,6 +4783,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
     (hPers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG))
     (hQ : queryEntryOn.spec (GF := GF) (hG := hG))
+    (hQL : apply.authQueryLaws (GF := GF) (hG := hG))
     (links : ReadNames → Nat → GName → TLink GF)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     {qo : Option Qp} {loan : Bool} (nops : NormalLinkOps (GF := GF) links qo loan)
@@ -5717,13 +5741,11 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
         tail_onG sa (kvLeases γr.kv A) (hidE (by rw [hkeepM]))
           (skip_metadata γr.kv A m rq hdec (hcrStep.symm.trans (Hne.2.2.1.trans Hxcr)) Hne.1)
       · -- an auth query (#102 item 5)
-        by_cases hlk : ∃ q, apply.authQueryOf rq = some q ∧ apply.authQueryLocks q
-        · -- `RoleGet`, `RoleList` take the batch lock: through the installed writer's provider
-          sorry
         have HKr : keepsRestE m := keepsRestE_query Htyp hdata hdec hqr
-        query_arm ({ srvApi.srvChan γ ρ.lw with loan := loan }) apply.bkRd (fun q hq hl => absurd ⟨q, hq, hl⟩ hlk)
-          (Or.inr fun q hq hl => hlk ⟨q, hq, hl⟩)
-          (hook_preG (fun _ : apply.Outcome => True) (fun _ => hidA) apply.bkRd (fun _ => rfl) hoth.2.2.2.2.1 hoth.2.1) =>
+        query_arm ({ srvApi.srvChan γ ρ.lw with loan := loan }) (fun B => B = d) apply.bkRd d.be (E.Pk d) (apply.bkWT d)
+          (fun _ _ _ B => by rw [Hda]; exact .rfl)
+          (hook_preG (fun _ : apply.Outcome => True) (fun _ => hidA) apply.bkRd (fun _ => rfl) hoth.2.2.2.2.1 hoth.2.1);
+          (query_openG ({ srvApi.srvChan γ ρ.lw with loan := loan })) =>
           (tail_onG sa (kvLeases γr.kv A) hidA
             (skip_metadata γr.kv A m rq hdec (skip_crev_nonCmp γr.kv A m rq hdec hoth.2.1) hoth.2.2.2.2.1))
       · -- (auth-lease S3a2 §4) a request of the auth-on log at the lease mode: plain, or a leased put or

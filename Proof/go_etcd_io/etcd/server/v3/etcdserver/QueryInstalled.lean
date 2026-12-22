@@ -10,6 +10,9 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.QueryEntryOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminInstalled
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.FreezeLink
 
 @[expose] public section
 
@@ -38,7 +41,7 @@ theorem authQueriesX_of_installPre (hQ : apply.authQueryLaws (GF := GF) (hG := h
     (W : IProp GF) (Pk : mvcc.KBReal → IProp GF) (Pr : backend.Data → IProp GF) (f : GoFunc) (B : mvcc.KBReal) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInstallPre stl γa T d RD G ∗
       backend.isBackend d.γB d.P W (Pk d) d.be Pr ∗ backend.plHookRO d.γB f ⊢
-      apply.isAuthQueriesX (interface.mk (go.GoType.PointerType auth.authStore.ty) #stl) (Pk B) f (.on γa)
+      apply.isAuthQueriesX (interface.mk (go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty) #stl) (Pk B) f (.on γa)
         (auth.tieRes stl (.on γa)) (adminW stl d.be (.on γa) (Pk d) f (auth.authWTok T) (apply.bkWT d))
         (apply.bkWT d) RD (B = d) (BL := apply.bkRd B) := by
   iintro ⟨#Hpkg, #Hins, #Hb, #Hpl⟩
@@ -68,7 +71,7 @@ theorem authQueriesX_of_installPre (hQ : apply.authQueryLaws (GF := GF) (hG := h
     iunfold beOn at Hon
     icases Hon with ⟨%abl, %lg, ⟨%Hab, -⟩, #Habbe, #Hablg⟩
     subst Hab
-    iapply auth.authWBackendOk_of_R
+    iapply (auth.authWBackendOk_of_R _ _ _ _ _ _ (RbA := fun _ _ => iprop(False)) (BL := apply.bkRd B))
     iunfold apply.bkWT
     iapply Hrd $$ %abl %lg %W %(Pk B) %Pr %f [] Hb Hpl
     iunfold ablOn; iframe Habbe Hablg
@@ -81,13 +84,13 @@ theorem authQueriesX_of_installPre (hQ : apply.authQueryLaws (GF := GF) (hG := h
 /-- **The server's applier for the queries at the installed backend `d`**, lent `d`'s real read (`apply.bkRd`):
 what the guarded entry proof gives `queryEntryOn`. -/
 theorem srvUberBase_queryInstalled (hQ : apply.authQueryLaws (GF := GF) (hG := hG)) (s : Loc) (ua : GoInterface)
-    (E : apply.AEnv GF) (wn : Option lease.LWin) (Ch : apply.KChan GF) (γa : auth.AuthNames) (stl : Loc)
+    (E : apply.AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (stl : Loc)
     (T : auth.AuthBkNames) (d : mvcc.KBReal) (W : IProp GF) (Pr : backend.Data → IProp GF) {G : Prop}
     (hM : E.authMode = .on γa) (hd : E.BkTie = srvBkTie d) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
       srvUberBase s ua E Ch ∗ srvAuthStoreAddr s ↦□ auth.authIface stl ∗ authInstallPre stl γa T d E.RD G ∗
       backend.isBackend d.γB d.P W (E.Pk d) d.be Pr ∗ backend.plHookRO d.γB E.f ⊢
-      apply.uberQueryC ua { E with win := wn } Ch (auth.tieRes stl (.on γa))
+      apply.uberQueryC ua E Ch (auth.tieRes stl (.on γa))
         (adminWC stl d.be γa (E.Pk d) E.f T (apply.bkWT d)) (auth.latestResC stl (.on γa) T)
         (fun B => B = d) apply.bkRd := by
   iintro ⟨#Hpkg, #Hb, #Hf, #Hins, #Hbk, #Hpl⟩
@@ -109,14 +112,14 @@ theorem srvUberBase_queryInstalled (hQ : apply.authQueryLaws (GF := GF) (hG := h
   isplitr
   · iapply HL $$ %T
   iunfold apply.storeQueriesX
-  iexists (interface.mk (go.GoType.PointerType auth.authStore.ty) #stl)
+  iexists (interface.mk (go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty) #stl)
   isplitr
   · ipureintro; rfl
   iintro !> %B
   isimp only [hM]
   iapply (apply.isAuthQueriesX_wbMono _ _ _ _ _ _ (apply.bkWT d))
   isplitr
-  · iintro !> Hw; iapply (apply.bkWTFor_tie { E with win := wn } d hd) $$ Hw
+  · iintro !> Hw; iapply (apply.bkWTFor_tie E d hd) $$ Hw
   iapply (apply.isAuthQueriesX_wIso _ _ _ _ _
     (adminW stl d.be (.on γa) (E.Pk d) E.f (auth.authWTok T) (apply.bkWT d)) _ _ _ (fun h => h))
   isplitr
@@ -127,6 +130,34 @@ theorem srvUberBase_queryInstalled (hQ : apply.authQueryLaws (GF := GF) (hG := h
     iframe HW Hc
   iapply (authQueriesX_of_installPre hQ stl γa T d E.RD (G := G) W E.Pk Pr E.f B)
   iframe Hpkg Hins Hbk Hpl
+
+/-- `srvUberBase_queryInstalled` at the apply thread's lessor window `wn` (as `srvUberBase_query_win`). -/
+theorem srvUberBase_queryInstalled_win (hQ : apply.authQueryLaws (GF := GF) (hG := hG)) (s : Loc) (ua : GoInterface)
+    (E : apply.AEnv GF) (wn : Option lease.LWin) (Ch : apply.KChan GF) (γa : auth.AuthNames) (stl : Loc)
+    (T : auth.AuthBkNames) (d : mvcc.KBReal) (W : IProp GF) (Pr : backend.Data → IProp GF) {G : Prop}
+    (hM : E.authMode = .on γa) (hd : E.BkTie = srvBkTie d) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+      srvUberBase s ua E Ch ∗ srvAuthStoreAddr s ↦□ auth.authIface stl ∗ authInstallPre stl γa T d E.RD G ∗
+      backend.isBackend d.γB d.P W (E.Pk d) d.be Pr ∗ backend.plHookRO d.γB E.f ⊢
+      apply.uberQueryC ua { E with win := wn } Ch (auth.tieRes stl (.on γa))
+        (adminWC stl d.be γa (E.Pk d) E.f T (apply.bkWT d)) (auth.latestResC stl (.on γa) T)
+        (fun B => B = d) apply.bkRd :=
+  srvUberBase_queryInstalled hQ s ua { E with win := wn } Ch γa stl T d W Pr hM hd
+
+/-- **The server's backend at its installed predicate**, from its hooks (`srvBeHooked`). -/
+theorem srvBeHooked_backend {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} {E : apply.AEnv GF}
+    {Pf : backend.Data → IProp GF} {PrW : GMap GoString backend.BktData → IProp GF} {TMs : TMFam GF}
+    {TMh : ApplyNames → TMFam GF} (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d) :
+    srvBeHooked (GF := GF) s γ ci cl E Pf PrW TMs TMh ⊢
+      ∃ W : IProp GF, backend.isBackend d.γB d.P W (E.Pk d) d.be PrW := by
+  iunfold srvBeHooked
+  iintro ⟨%B, %bh, %lgh, %gx, %hp, -, -, -, #Hlock, -⟩
+  obtain ⟨hTie, -, -, hPk, -⟩ := hp
+  have hBd := srvBkTie_inj B d (hTie.symm.trans hd)
+  subst hBd
+  iexists (mvcc.api.mvccW gx)
+  rw [hPk]
+  iapply srvHookLock_backend γ _ _ _ _ _ _ _ $$ Hlock
 
 end
 
