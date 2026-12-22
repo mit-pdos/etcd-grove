@@ -1,0 +1,20 @@
+go version go1.27.3 linux/amd64
+=== RUN   TestBuildErrorCrash
+--- FAIL: TestBuildErrorCrash (0.00s)
+panic: rpc error: code = Unavailable desc = etcdserver: permission denied [recovered, repanicked]
+
+goroutine 8 [running]:
+testing.tRunner.func1.2({0xfc8fb0, 0x3061f2cfa378})
+	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/testing/testing.go:2125 +0x232
+testing.tRunner.func1()
+	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/testing/testing.go:2128 +0x329
+panic({0xfc8fb0?, 0x3061f2cfa378?})
+	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/runtime/panic.go:859 +0x125
+axrevperm.TestBuildErrorCrash(0x3061f2ee2b48?)
+	/shared/tmp/etcd-grove-d4/dec22/axiom-review/gotest/build_test.go:68 +0x3c8
+testing.tRunner(0x3061f2ee2b48, 0x10e53b0)
+	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/testing/testing.go:2195 +0xea
+created by testing.(*T).Run in goroutine 1
+	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/testing/testing.go:2260 +0x4d4
+FAIL	axrevperm	0.011s
+FAIL

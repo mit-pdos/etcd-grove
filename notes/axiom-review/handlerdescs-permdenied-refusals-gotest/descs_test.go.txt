@@ -1,0 +1,317 @@
+// Where can a client's Invoke error get one of handlerDescs' new strings without the handler returning it?
+package axrevperm
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/net/http2"
+	"golang.org/x/net/http2/h2c"
+	spb "google.golang.org/genproto/googleapis/rpc/status"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/balancer"
+	"google.golang.org/grpc/balancer/base"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/encoding"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/resolver"
+	"google.golang.org/grpc/resolver/manual"
+	"google.golang.org/grpc/status"
+	"google.golang.org/grpc/tap"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/wrapperspb"
+)
+
+var descs = []string{
+	"etcdserver: permission denied",
+	"etcdserver: invalid auth token",
+	"etcdserver: revision of auth store is old",
+	"etcdserver: user name is empty",
+	"etcdserver: rpc not supported for learner",
+	"there is no address available",
+	"there is no connection available",
+}
+
+type hfn func(ctx context.Context, dec func(any) error, ic grpc.UnaryServerInterceptor) (any, error)
+
+func okH(ctx context.Context, dec func(any) error, ic grpc.UnaryServerInterceptor) (any, error) {
+	m := new(wrapperspb.StringValue)
+	if err := dec(m); err != nil {
+		return nil, err
+	}
+	h := func(ctx context.Context, req any) (any, error) { return m, nil }
+	if ic == nil {
+		return h(ctx, m)
+	}
+	return ic(ctx, m, &grpc.UnaryServerInfo{FullMethod: "/s.S/M"}, h)
+}
+
+func serve(t *testing.T, h hfn, opts ...grpc.ServerOption) string {
+	t.Helper()
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return serveOn(t, lis, h, opts...)
+}
+
+func serveOn(t *testing.T, lis net.Listener, h hfn, opts ...grpc.ServerOption) string {
+	gs := grpc.NewServer(opts...)
+	gs.RegisterService(&grpc.ServiceDesc{ServiceName: "s.S", HandlerType: (*any)(nil),
+		Methods: []grpc.MethodDesc{{MethodName: "M", Handler: func(srv any, ctx context.Context, dec func(any) error, ic grpc.UnaryServerInterceptor) (any, error) {
+			return h(ctx, dec, ic)
+		}}}}, struct{}{})
+	go gs.Serve(lis)
+	t.Cleanup(gs.Stop)
+	return lis.Addr().String()
+}
+
+func call(t *testing.T, ctx context.Context, target, method, arg string, copts []grpc.CallOption, dopts ...grpc.DialOption) error {
+	t.Helper()
+	has := false
+	for _, o := range dopts {
+		if _, ok := o.(credOpt); ok {
+			has = true
+		}
+	}
+	var os []grpc.DialOption
+	if !has {
+		os = append(os, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	}
+	os = append(os, dopts...)
+	if !strings.Contains(target, "://") {
+		target = "passthrough:///" + target
+	}
+	cc, err := grpc.NewClient(target, os...)
+	if err != nil {
+		return err
+	}
+	defer cc.Close()
+	c, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	return cc.Invoke(c, method, wrapperspb.String(arg), new(wrapperspb.StringValue), copts...)
+}
+
+type credOpt struct{ grpc.DialOption }
+
+func listed(m string) bool {
+	for _, d := range descs {
+		if d == m {
+			return true
+		}
+	}
+	return false
+}
+
+func hitlog(t *testing.T, name, d string, err error) bool {
+	m := status.Convert(err).Message()
+	hit := listed(m)
+	if d == descs[0] || hit != (name[0] == '!') {
+		t.Logf("%-34s listed=%-5v %v", name, hit, err)
+	}
+	return hit
+}
+
+type evilCodec struct{ d, side string }
+
+func (c evilCodec) Name() string { return "evil" }
+func (c evilCodec) Marshal(v any) ([]byte, error) {
+	if c.side == "marshal" {
+		return nil, status.Error(codes.PermissionDenied, c.d)
+	}
+	return proto.Marshal(v.(proto.Message))
+}
+func (c evilCodec) Unmarshal(b []byte, v any) error {
+	if c.side == "unmarshal" {
+		return status.Error(codes.PermissionDenied, c.d)
+	}
+	return proto.Unmarshal(b, v.(proto.Message))
+}
+
+type evilCreds struct{ err error }
+
+func (c evilCreds) GetRequestMetadata(context.Context, ...string) (map[string]string, error) {
+	return nil, c.err
+}
+func (evilCreds) RequireTransportSecurity() bool { return false }
+
+type evilTC struct {
+	credentials.TransportCredentials
+	err error
+}
+
+func (c evilTC) ClientHandshake(context.Context, string, net.Conn) (net.Conn, credentials.AuthInfo, error) {
+	return nil, nil, c.err
+}
+func (c evilTC) Clone() credentials.TransportCredentials { return c }
+
+type evilPicker struct{ err error }
+
+func (p evilPicker) Pick(balancer.PickInfo) (balancer.PickResult, error) {
+	return balancer.PickResult{}, p.err
+}
+func (p evilPicker) Build(base.PickerBuildInfo) balancer.Picker { return p }
+
+type evilCtx struct {
+	context.Context
+	err  error
+	done chan struct{}
+}
+
+func (c evilCtx) Done() <-chan struct{} { return c.done }
+func (c evilCtx) Err() error            { return c.err }
+
+type evilLis struct {
+	net.Listener
+	d string
+}
+type evilConn struct {
+	net.Conn
+	d string
+	n int
+}
+
+func (l evilLis) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	return &evilConn{Conn: c, d: l.d}, nil
+}
+func (c *evilConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	c.n += n
+	if strings.Contains(string(b[:n]), "PAYLOAD") {
+		return 0, errors.New(c.d)
+	}
+	return n, err
+}
+
+// Names starting with "!" are expected to give a listed description (outside the axioms' premises, or the handler's own).
+func TestSources(t *testing.T) {
+	bg := context.Background()
+	for i, d := range descs {
+		check := func(name string, err error) {
+			t.Helper()
+			if err == nil && name != "+metadata" {
+				t.Errorf("%s: no error", name)
+			}
+			if err != nil && hitlog(t, name, d, err) != (name[0] == '!') {
+				t.Errorf("%s: unexpected for %q: %v", name, d, err)
+			}
+		}
+		a := serve(t, okH)
+
+		// controls: the handler's own
+		check("!handler status", call(t, bg, serve(t, func(context.Context, func(any) error, grpc.UnaryServerInterceptor) (any, error) {
+			return nil, status.Error(codes.PermissionDenied, d)
+		}), "/s.S/M", "", nil))
+		check("!handler errors.New", call(t, bg, serve(t, func(context.Context, func(any) error, grpc.UnaryServerInterceptor) (any, error) {
+			return nil, errors.New(d)
+		}), "/s.S/M", "", nil))
+		// 1. SetTrailer / SetHeader grpc-status-details-bin; the handler returns another description
+		bin, _ := proto.Marshal(&spb.Status{Code: int32(codes.PermissionDenied), Message: d})
+		check("!SetTrailer details-bin", call(t, bg, serve(t, func(ctx context.Context, dec func(any) error, _ grpc.UnaryServerInterceptor) (any, error) {
+			if err := grpc.SetTrailer(ctx, metadata.Pairs("grpc-status-details-bin", string(bin))); err != nil {
+				return nil, err
+			}
+			return nil, status.Error(codes.PermissionDenied, "something else")
+		}), "/s.S/M", "", nil))
+		check("SetHeader details-bin", call(t, bg, serve(t, func(ctx context.Context, dec func(any) error, _ grpc.UnaryServerInterceptor) (any, error) {
+			grpc.SetHeader(ctx, metadata.Pairs("grpc-status-details-bin", string(bin), "grpc-message", d))
+			return nil, status.Error(codes.PermissionDenied, "something else")
+		}), "/s.S/M", "", nil))
+		check("SetTrailer grpc-message", call(t, bg, serve(t, func(ctx context.Context, dec func(any) error, _ grpc.UnaryServerInterceptor) (any, error) {
+			grpc.SetTrailer(ctx, metadata.Pairs("grpc-message", d))
+			return nil, status.Error(codes.PermissionDenied, "something else")
+		}), "/s.S/M", "", nil))
+		// 2. names chosen by the caller
+		check("unknown service", call(t, bg, a, "/"+d+"/M", "", nil))
+		check("unknown method", call(t, bg, a, "/s.S/"+d, "", nil))
+		check("malformed method", call(t, bg, a, d, "", nil))
+		// 3. server options outside SrvOptKind
+		check("!InTapHandle", call(t, bg, serve(t, okH, grpc.InTapHandle(func(ctx context.Context, _ *tap.Info) (context.Context, error) {
+			return nil, errors.New(d)
+		})), "/s.S/M", "", nil))
+		check("!UnknownServiceHandler", call(t, bg, serve(t, okH, grpc.UnknownServiceHandler(func(any, grpc.ServerStream) error {
+			return errors.New(d)
+		})), "/x.X/M", "", nil))
+		check("!server interceptor", call(t, bg, serve(t, okH, grpc.UnaryInterceptor(func(context.Context, any, *grpc.UnaryServerInfo, grpc.UnaryHandler) (any, error) {
+			return nil, errors.New(d)
+		})), "/s.S/M", "", nil))
+		// 4. codecs
+		for _, side := range []string{"marshal", "unmarshal"} {
+			encoding.RegisterCodec(evilCodec{d, side})
+			check("codec "+side, call(t, bg, a, "/s.S/M", "x", []grpc.CallOption{grpc.CallContentSubtype("evil")}))
+			check("client codec "+side, call(t, bg, a, "/s.S/M", "x", []grpc.CallOption{grpc.ForceCodec(evilCodec{d, side})}))
+		}
+		encoding.RegisterCodec(evilCodec{d, ""})
+		// 5. sizes
+		check("request too large", call(t, bg, serve(t, okH, grpc.MaxRecvMsgSize(4)), "/s.S/M", d, nil))
+		check("reply too large", call(t, bg, serve(t, okH, grpc.MaxSendMsgSize(4)), "/s.S/M", d, nil))
+		// 6. metadata echo
+		check("+metadata", call(t, metadata.NewOutgoingContext(bg, metadata.Pairs("grpc-message", d, "grpc-status-details-bin", string(bin), "k", d)), a, "/s.S/M", "", nil))
+		// 7. contexts
+		cc, cancel := context.WithCancelCause(bg)
+		cancel(errors.New(d))
+		check("cancel cause", call(t, cc, a, "/s.S/M", "", nil))
+		dc := make(chan struct{})
+		close(dc)
+		ectx := evilCtx{bg, errors.New(d), dc}
+		conn, _ := grpc.NewClient("passthrough:///"+a, grpc.WithTransportCredentials(insecure.NewCredentials()))
+		check("!custom ctx.Err()", conn.Invoke(ectx, "/s.S/M", wrapperspb.String(""), new(wrapperspb.StringValue)))
+		conn.Close()
+		check("closed conn", conn.Invoke(bg, "/s.S/M", wrapperspb.String(""), new(wrapperspb.StringValue)))
+		// 8. credentials
+		check("perRPC plain err", call(t, bg, a, "/s.S/M", "", nil, grpc.WithPerRPCCredentials(evilCreds{errors.New(d)})))
+		check("!perRPC status err", call(t, bg, a, "/s.S/M", "", nil, grpc.WithPerRPCCredentials(evilCreds{status.Error(codes.PermissionDenied, d)})))
+		check("handshake", call(t, bg, a, "/s.S/M", "", nil, grpc.WithTransportCredentials(evilTC{insecure.NewCredentials(), status.Error(codes.PermissionDenied, d)})))
+		// 9. dial, resolver, balancer
+		check("dialer", call(t, bg, a, "/s.S/M", "", nil, grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) { return nil, status.Error(codes.PermissionDenied, d) })))
+		r := manual.NewBuilderWithScheme("ev")
+		r.BuildCallback = func(_ resolver.Target, c resolver.ClientConn, _ resolver.BuildOptions) { c.ReportError(status.Error(codes.PermissionDenied, d)) }
+		check("resolver ReportError", call(t, bg, "ev:///x", "/s.S/M", "", nil, grpc.WithResolvers(r)))
+		for j, e := range []error{errors.New(d), status.Error(codes.PermissionDenied, d)} {
+			n := fmt.Sprintf("evil%d_%d", i, j)
+			balancer.Register(base.NewBalancerBuilder(n, evilPicker{e}, base.Config{}))
+			check([]string{"!picker plain", "!picker status"}[j], call(t, bg, a, "/s.S/M", "", nil, grpc.WithDefaultServiceConfig(`{"loadBalancingConfig":[{"`+n+`":{}}]}`)))
+		}
+		// 10. the server's connection: Read fails with d while a request is in flight
+		lis, _ := net.Listen("tcp", "127.0.0.1:0")
+		decErr := make(chan error, 1)
+		check("server conn read error", call(t, bg, serveOn(t, evilLis{lis, d}, func(ctx context.Context, dec func(any) error, ic grpc.UnaryServerInterceptor) (any, error) {
+			err := dec(new(wrapperspb.StringValue))
+			decErr <- err
+			return nil, err
+		}), "/s.S/M", "PAYLOAD", nil))
+		select {
+		case e := <-decErr:
+			check("dec under conn read error", e)
+		case <-time.After(time.Second):
+			t.Log("dec never ran")
+		}
+		// 11. a peer that is not grpc
+		hs := func(h http.HandlerFunc) string {
+			l, _ := net.Listen("tcp", "127.0.0.1:0")
+			s := &http.Server{Handler: h2c.NewHandler(h, &http2.Server{})}
+			go s.Serve(l)
+			t.Cleanup(func() { s.Close() })
+			return l.Addr().String()
+		}
+		check("http 403 body", call(t, bg, hs(func(w http.ResponseWriter, _ *http.Request) { http.Error(w, d, 403) }), "/s.S/M", "", nil))
+		check("!raw h2 grpc-message", call(t, bg, hs(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/grpc")
+			w.Header().Set("Grpc-Status", "7")
+			w.Header().Set("Grpc-Message", d)
+			w.WriteHeader(200)
+		}), "/s.S/M", "", nil))
+	}
+}
