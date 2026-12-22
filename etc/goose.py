@@ -840,6 +840,8 @@ PROJECTS = [
             # (#102 item 8, 2026-12-22) with bodies (client/v3/mirror.toml): the prefix copier etcd_robust's
             # mirror workload runs
             "go.etcd.io/etcd/client/v3/mirror",
+            # #102 item 1. KV request conversions in the gRPC proxy.
+            "go.etcd.io/etcd/server/v3/proxy/grpcproxy",
             # with bodies (client/v3/experimental/recipes.toml): barrier, double barrier, queue,
             # priority queue, RWMutex
             "go.etcd.io/etcd/client/v3/experimental/recipes",
