@@ -17,6 +17,7 @@ public import SpecPlan.Spec.PkgInit.net
 public import Perennial.Proof.sync.Base
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
 public import SpecPlan.Spec.PkgInit.net.http
+public import SpecPlan.Spec.PkgInit.net.url
 public import SpecPlan.Spec.PkgInit.os
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.transport
 public import SpecPlan.Spec.PkgInit.github_com.anishathalye.porcupine

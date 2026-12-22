@@ -4608,7 +4608,7 @@ noncomputable def RunDurable.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- healthPath is the k-th endpoint asked.
 
-    go: health.go:45:6 -/
+    go: health.go:46:6 -/
 noncomputable def healthPath.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -4678,7 +4678,7 @@ noncomputable def healthPath.impl [GooseExts] [GoGlobalContext] : val :=
 /-- proxyEnvSet says whether the environment names an HTTP proxy (server.proxyEnvSet's code): net/http would
     send the requests to it.
 
-    go: health.go:75:6 -/
+    go: health.go:76:6 -/
 noncomputable def proxyEnvSet.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -4698,7 +4698,7 @@ noncomputable def proxyEnvSet.impl [GooseExts] [GoGlobalContext] : val :=
 /-- RunHealth is the health workload: loops concurrent loops of rounds rounds each against the members' client
     endpoints eps and health addresses heps (in the same order).
 
-    go: health.go:82:6 -/
+    go: health.go:83:6 -/
 noncomputable def RunHealth.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Lam "heps"
@@ -4720,8 +4720,8 @@ noncomputable def RunHealth.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo.ty))) (LiteralValue []))
   (Let "$a1" (Val #(W64 1000000000))
-  (Let "$a2" (Val #(W64 0))
-  (Let "$a3" (Val #(W64 0))
+  (Let "$a2" (Val #(W64 5000000000))
+  (Let "$a3" (Val #(W64 5000000000))
   (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -4731,24 +4731,6 @@ noncomputable def RunHealth.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "tr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.Client.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
-  (Let "$v1" (Val #(W64 5000000000))
-  (Let "$v2" (Lam "req"
-  (Lam "via"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "via" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.net.http.Request.ty))))) (Var "via"))
-  (Let "req" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "req"))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.net.http.ErrUseLastResponse))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
-  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.net.http.Client.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Transport")) (ElementExpression (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"Timeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"CheckRedirect")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.http.Request.ty), (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.net.http.Request.ty))] false [go.error])) (Var "$v2")))]))))))
-  (Let "hc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Client.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.net.http.Client.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoAlloc healthCount.ty))) (App (Val (GoInstruction (CompositeLiteral healthCount.ty))) (LiteralValue [])))
   (Let "cnt" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType healthCount.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType healthCount.ty)))) (Val #())))
@@ -4798,7 +4780,7 @@ noncomputable def RunHealth.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty))))) (Var "clis"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "heps"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Client.ty)))) (Var "hc"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
   (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt"))
   (App (App (App (App (App (Val (GoInstruction (FuncResolve healthRound []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")))))))))
   (Lam BAnon
@@ -4820,8 +4802,6 @@ noncomputable def RunHealth.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "l") (Var "$r0")))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType healthCount.ty)))) (Pair (Var "cnt") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.http.Client.ty)))) (Pair (Var "hc") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (Let "$r0" (Let "$a0" (Val #(go!"health: no HTTP transport"))
   (App (App (Val (GoInstruction (FuncResolve ended []))) (Val #())) (Var "$a0")))
@@ -4912,15 +4892,15 @@ noncomputable def RunHealth.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- healthRound is one round: a random endpoint of a random member.
 
-    go: health.go:128:6 -/
+    go: health.go:122:6 -/
 noncomputable def healthRound.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "clis"
   (Lam "heps"
-  (Lam "hc"
+  (Lam "tr"
   (Lam "cnt"
   (Seq (App (Val exceptionDo)
   (Let "cnt" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType healthCount.ty)))) (Var "cnt"))
-  (Let "hc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Client.ty)))) (Var "hc"))
+  (Let "tr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
   (Let "heps" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "heps"))
   (Let "clis" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty))))) (Var "clis"))
   (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty))))) (Var "clis"))
@@ -4941,14 +4921,14 @@ noncomputable def healthRound.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "heps")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
   (Let "$a3" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "k"))
   (App (App (Val (GoInstruction (FuncResolve healthPath []))) (Val #())) (Var "$a0")))
-  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Client.ty)))) (Var "hc"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
   (Let "$a5" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt"))
   (App (App (App (App (App (App (App (Val (GoInstruction (FuncResolve freshCheck []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "heps")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
   (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "k"))
   (App (App (Val (GoInstruction (FuncResolve healthPath []))) (Val #())) (Var "$a0")))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Client.ty)))) (Var "hc"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
   (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt"))
   (App (App (App (App (App (Val (GoInstruction (FuncResolve localCheck []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))
   (App (Val doExecute)
@@ -4961,17 +4941,17 @@ noncomputable def healthRound.impl [GooseExts] [GoGlobalContext] : val :=
     store's revision is read through reader, any member's client (linearizable), then the member is asked; if it is
     healthy, a serializable read through its own client is at least at that revision.
 
-    go: health.go:141:6 -/
+    go: health.go:135:6 -/
 noncomputable def freshCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "reader"
   (Lam "member"
   (Lam "hep"
   (Lam "path"
-  (Lam "hc"
+  (Lam "tr"
   (Lam "cnt"
   (Seq (App (Val exceptionDo)
   (Let "cnt" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType healthCount.ty)))) (Var "cnt"))
-  (Let "hc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Client.ty)))) (Var "hc"))
+  (Let "tr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
   (Let "path" (App (Val (GoInstruction (GoAlloc go.string))) (Var "path"))
   (Let "hep" (App (Val (GoInstruction (GoAlloc go.string))) (Var "hep"))
   (Let "member" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "member"))
@@ -4988,7 +4968,7 @@ noncomputable def freshCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Client.ty)))) (Var "hc"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "hep"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "path"))
   (App (App (App (App (Val (GoInstruction (FuncResolve healthGet []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
@@ -5058,18 +5038,18 @@ noncomputable def freshCheck.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- localCheck: a check of the member's own state (path at its health address hep) is never unhealthy.
 
-    go: health.go:163:6 -/
+    go: health.go:157:6 -/
 noncomputable def localCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "hep"
   (Lam "path"
-  (Lam "hc"
+  (Lam "tr"
   (Lam "cnt"
   (Seq (App (Val exceptionDo)
   (Let "cnt" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType healthCount.ty)))) (Var "cnt"))
-  (Let "hc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Client.ty)))) (Var "hc"))
+  (Let "tr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
   (Let "path" (App (Val (GoInstruction (GoAlloc go.string))) (Var "path"))
   (Let "hep" (App (Val (GoInstruction (GoAlloc go.string))) (Var "hep"))
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Client.ty)))) (Var "hc"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "hep"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "path"))
   (App (App (App (App (Val (GoInstruction (FuncResolve healthGet []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
@@ -5111,7 +5091,7 @@ noncomputable def localCheck.impl [GooseExts] [GoGlobalContext] : val :=
 /-- revision is the store's revision that a read of an unused key through cli with the options opts reports;
     ok is false if the read failed.
 
-    go: health.go:178:6 -/
+    go: health.go:172:6 -/
 noncomputable def revision.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "opts"
@@ -5182,29 +5162,60 @@ noncomputable def revision.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0")))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))))
 
-/-- healthGet asks the endpoint path at the address hep and returns the answer's status; ok is false if there
-    was no answer.
+/-- healthGet asks the endpoint path at the address hep, in one round trip (a redirect is not followed), and
+    returns the answer's status; ok is false if there was no answer.
 
-    go: health.go:190:6 -/
+    go: health.go:184:6 -/
 noncomputable def healthGet.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "hc"
+  (LamV "tr"
   (Lam "hep"
   (Lam "path"
   (Let "status" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (Let "$res0" (Var "status")
   (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Let "$res1" (Var "ok")
-  (Seq (App (Val exceptionDo)
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
   (Let "path" (App (Val (GoInstruction (GoAlloc go.string))) (Var "path"))
   (Let "hep" (App (Val (GoInstruction (GoAlloc go.string))) (Var "hep"))
-  (Let "hc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Client.ty)))) (Var "hc"))
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"http://")) (App (Val (GoInstruction (GoLoad go.string))) (Var "hep")))) (App (Val (GoInstruction (GoLoad go.string))) (Var "path"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.Client.ty) go!"Get"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Client.ty)))) (Var "hc"))) (Var "$a0")))
+  (Let "tr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))
+  (Let "$r0" (Let "$v0" (Val #(go!"http"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "hep"))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.string))) (Var "path"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.net.url.URL.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Scheme")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Host")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"Path")) (ElementExpression go.string (Var "$v2")))])))))
+  (Let "u" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.url.URL.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.url.URL.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (Val #(go!"GET"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.url.URL.ty) go!"String"))) (Var "u")) (Val #()))
+  (Let "$a2" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.io.Reader.ty))) (Val UntypedNil))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.net.http.NewRequest []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
   (Let "$r1" (Var "$ret1")
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "req" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.context.Background []))) (Val #())) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.context.WithCancel []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "cancel" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.CancelFunc.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.CancelFunc.ty))) (Val #())))
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.Context.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.Request.ty) go!"WithContext"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "req"))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) go!"RoundTrip"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty)))) (Var "tr"))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
   (Let "resp" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Response.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.net.http.Response.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5238,7 +5249,36 @@ noncomputable def healthGet.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.http.Response.ty)))) (Pair (Var "resp") (Var "$r0"))))))))))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.http.Response.ty)))) (Pair (Var "resp") (Var "$r0")))))))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.CancelFunc.ty))) (Var "cancel"))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.CancelFunc.ty))) (Pair (Var "cancel") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Pair (Var "req") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.url.URL.ty))) (Pair (Var "u") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))))))
 
 /-- RunKV runs the kv workload (see above) against the members' client endpoints eps with the client

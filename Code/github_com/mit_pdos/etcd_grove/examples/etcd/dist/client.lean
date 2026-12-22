@@ -291,6 +291,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_deployment_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Assumptions
   import_http_Assumption : _root_.Perennial.net.http.Assumptions
+  import_url_Assumption : _root_.Perennial.net.url.Assumptions
   import_os_Assumption : _root_.Perennial.os.Assumptions
   import_transport_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions
   import_porcupine_Assumption : _root_.Perennial.github_com.anishathalye.porcupine.Assumptions
@@ -427,6 +428,7 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.import_sync_Assumption
   Assumptions.import_deployment_Assumption
   Assumptions.import_http_Assumption
+  Assumptions.import_url_Assumption
   Assumptions.import_os_Assumption
   Assumptions.import_transport_Assumption
   Assumptions.import_porcupine_Assumption

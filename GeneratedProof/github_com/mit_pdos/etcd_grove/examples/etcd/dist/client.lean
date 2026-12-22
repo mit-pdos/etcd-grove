@@ -26,6 +26,7 @@ public import GeneratedProof.google_golang_org.grpc
 public import GeneratedProof.google_golang_org.grpc.metadata
 public import Net.GeneratedProof.net
 public import GeneratedProof.net.http
+public import GeneratedProof.net.url
 public import GeneratedProof.os
 public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.sync
