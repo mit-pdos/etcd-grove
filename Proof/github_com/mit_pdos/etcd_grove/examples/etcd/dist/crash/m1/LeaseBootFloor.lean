@@ -97,7 +97,7 @@ theorem kvFloorsFresh_alloc (ids : List w64) (hnd : ids.Nodup) :
       intro id hid
       by_cases e : id = x
       · exact ⟨γ, if_pos e⟩
-      · rw [if_neg e]; exact hkf id ((List.mem_cons.1 hid).resolve_left e)
+      · simp only [if_neg e]; exact hkf id ((List.mem_cons.1 hid).resolve_left e)
     iapply BigSepL.bigSepL_cons.2
     isplitl [Ha]
     · simp only [↓reduceIte, kvFloorFresh]; iexact Ha
@@ -124,6 +124,7 @@ theorem kvFloorsFresh_idx {α : Type} (xs : List α) (ids : List w64) (h : ids.l
       iintro H
       ihave ⟨H0, H⟩ := BigSepL.bigSepL_cons.1 $$ H
       iapply BigSepL.bigSepL_cons.2
+      simp only [List.getD_cons_zero, List.getD_cons_succ]
       isplitl [H0]
       · iexact H0
       ihave H := ih xs (by simpa using h) $$ H

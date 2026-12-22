@@ -62,7 +62,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **Member `i`'s generation `L`, before its boot, over the interface** (`memberPcD`'s shape): `memberPcR` at the
 start's names, with the start's address facts. -/
-def memberPcRD (I : MemberDiskI GF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+def memberPcRD [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] (I : MemberDiskI GF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (L : GooseLocalGS GF)
     (Addr : IProp GF := memberAddrD c d i) : IProp GF :=
   iprop(memberPcR I (memberClD c d boot) L ∗ memberDistFacts c d boot i Addr)

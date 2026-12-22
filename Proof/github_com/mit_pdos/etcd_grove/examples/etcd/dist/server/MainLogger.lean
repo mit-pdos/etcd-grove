@@ -874,7 +874,7 @@ theorem MainLogger.wp_proof
       simp only [hh, _root_.decide_false, Bool.not_false]
       wp_auto
       iapply fupd_wp
-      imod healthServeAt_plain srv Eh ρh ρ.rd m.health hh $$ [] with #Hsv
+      imod healthServeAt_plain wp_Alarms srv Eh ρh ρ.rd m.health hh $$ [] with #Hsv
       · rw [hρh]; iframe #
       imodintro
       ihave #Hsv' := Hsv
