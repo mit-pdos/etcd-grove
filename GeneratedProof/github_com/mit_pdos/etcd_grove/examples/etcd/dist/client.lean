@@ -17,6 +17,7 @@ public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.rem
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb
 public import GeneratedProof.go_etcd_io.etcd.api.v3.mvccpb
+public import GeneratedProof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
 public import GeneratedProof.go_etcd_io.etcd.cache.v3
 public import GeneratedProof.go_etcd_io.etcd.client.v3
 public import GeneratedProof.go_etcd_io.etcd.server.v3.lease

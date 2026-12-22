@@ -161,6 +161,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   aaReq_unfold : FuncUnfold aaReq [] aaReq.impl
   aaGrant_unfold : FuncUnfold aaGrant [] aaGrant.impl
   aaGrantUser_unfold : FuncUnfold aaGrantUser [] aaGrantUser.impl
+  aaPermitted_unfold : FuncUnfold aaPermitted [] aaPermitted.impl
   aaUse_unfold : FuncUnfold aaUse [] aaUse.impl
   aaRevoked_unfold : FuncUnfold aaRevoked [] aaRevoked.impl
   aaPwRefused_unfold : FuncUnfold aaPwRefused [] aaPwRefused.impl
@@ -253,6 +254,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_authwork_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Assumptions
   import_etcdstart_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
+  import_rpctypes_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
   import_lease_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions
   import_net_Assumption : _root_.Perennial.net.Assumptions
@@ -285,6 +287,7 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.aaReq_unfold
   Assumptions.aaGrant_unfold
   Assumptions.aaGrantUser_unfold
+  Assumptions.aaPermitted_unfold
   Assumptions.aaUse_unfold
   Assumptions.aaRevoked_unfold
   Assumptions.aaPwRefused_unfold
@@ -377,6 +380,7 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.import_authwork_Assumption
   Assumptions.import_etcdstart_Assumption
   Assumptions.import_strconv_Assumption
+  Assumptions.import_rpctypes_Assumption
   Assumptions.import_metadata_Assumption
   Assumptions.import_lease_Assumption
   Assumptions.import_net_Assumption
