@@ -1,8 +1,9 @@
 # Malformed unknown fields: `RangeRequest.String.implOk`, `txnRequestStringer.String.implOk`, and `proto.MarshalIRR.coreOk`
 
 2026-12-22, zeldovich-proving-2, branch `p2-as-strfix/2026-12-22`. Author's review, with Go tests on the real code: etcd fork
-`a6650bcb13a0` (`etc/goose.py`'s pin), protobuf-go v1.36.12, zap v1.28.0, go1.27.3, `-race`. Nothing is changed yet: the fix
-awaits Upamanyu's sign-off (it adds a premise to exported theorems; `notes/specs-only/ledger.md`, 2026-12-22).
+`a6650bcb13a0` (`etc/goose.py`'s pin), protobuf-go v1.36.12, zap v1.28.0, go1.27.3, `-race`. The verdicts are of the axioms as on `lean`.
+The fix of the first two is prepared on this branch and must not land before Upamanyu's sign-off (it adds a premise to exported theorems;
+`notes/specs-only/ledger.md`, 2026-12-22). `proto.MarshalIRR.coreOk` is not changed.
 
 Tests: `string-unknown-fields-gotest/`. `strfix_test.go.txt` goes to `server/strfixtest/strfix_test.go` of an etcd checkout at the
 pin, `trace_test.go.txt` with `trace-go.mod.txt` to a module beside it; output `out.txt`.
@@ -41,6 +42,12 @@ So the premise `ufWire` is what a decoded request meets.
 - `klog.Verbose.InfoS.implOk`: no gap. `klog.infoSArgOk` admits `string`, `int`, `time.Duration` and `schema.GroupResource` only.
 - `zap.Stringer`: no over-claim. `zapLoggerOk` is a `zap.NewNop()` logger only, which writes no entry, so the field's `String()` never runs; and with
   a real core zap recovers the panic and logs `PANIC=...` (`TestZapStringer`).
+
+## The fix of the two `String` axioms
+
+Both take one more premise, the frozen message: `∃ rc, EtcdPb.rangeReqRoC r rc`, `∃ rc, EtcdPb.txnReqRoC r rc`. It has `ufWire` of the unknown fields at every
+level, which is what the decoder leaves and what `marshalUnknown` needs. It asks a little more than the stringer reads: a transaction's own unknown
+fields and a put's are not formatted. Each axiom claims less than before.
 
 ## Which exported theorems the fix changes
 

@@ -23,5 +23,6 @@ Reproduction: `TestServer`, `TestWrite` and `TestWire` of
 
 ## Proof
 
-`EtcdServer.Range`, `Txn` and `Put`'s specs do not state the precondition yet: `notes/axiom-review/string-unknown-fields.md`,
+`EtcdServer.Range`'s and `Txn`'s specs state the precondition on branch `p2-as-strfix/2026-12-22` (`EtcdPb.rangeReqRoC`, `txnReqRoC`), which awaits
+a sign-off; `Put`'s does not: `notes/axiom-review/string-unknown-fields.md`,
 `notes/specs-only/ledger.md` (2026-12-22).
