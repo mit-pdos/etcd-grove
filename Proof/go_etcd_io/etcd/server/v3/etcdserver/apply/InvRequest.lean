@@ -147,11 +147,17 @@ def dispatchKind (rq : IRRModel) : ReqKind :=
 /-- A request dispatched to `ClusterVersionSet` carries one. -/
 theorem clusterVersionSet_of_kind {rq : IRRModel} (h : dispatchKind rq = .clusterVersionSet) :
     ∃ v, rq.clusterVersionSet = some v := by
-  unfold dispatchKind at h
-  split at h
-  · rename_i hs; exact Option.isSome_iff_exists.1 hs
-  · repeat (split at h; · cases h)
-    cases h
+  by_cases hs : rq.clusterVersionSet.isSome
+  · exact Option.isSome_iff_exists.1 hs
+  · refine absurd h ?_
+    unfold dispatchKind
+    rw [if_neg hs]
+    have hi : ∀ {c : Prop} [Decidable c] {a b k : ReqKind}, a ≠ k → b ≠ k → (if c then a else b) ≠ k := by
+      intro c _ a b k ha hb; by_cases hc : c
+      · rw [if_pos hc]; exact ha
+      · rw [if_neg hc]; exact hb
+    repeat (refine hi (by decide) ?_)
+    decide
 
 theorem ite_eq_iff' {α : Sort _} {c : Prop} [Decidable c] {a b k : α} :
     (if c then a else b) = k ↔ (c ∧ a = k) ∨ (¬c ∧ b = k) := by

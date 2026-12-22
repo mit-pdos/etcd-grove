@@ -2780,7 +2780,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         ihave %Hat := entryWaitOk_attr ρ E m Htyp $$ Hewo
         have Hrr : apply.restReqOk false rq r := by
           refine ⟨?_, fun _ hk => ?_⟩
-          swap
+          rotate_left
           · obtain ⟨v, hv⟩ := apply.clusterVersionSet_of_kind hk
             exact Hmem.2 hdata rq v hdec hv
           intro hk a ha'
@@ -4586,7 +4586,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
         ihave %Hat := entryWaitOk_attr ρ E m Htyp $$ Hewo
         have Hrr : apply.restReqOk false rq r := by
           refine ⟨?_, fun _ hk => ?_⟩
-          swap
+          rotate_left
           · obtain ⟨v, hv⟩ := apply.clusterVersionSet_of_kind hk
             exact Hmem.2 hdata rq v hdec hv
           intro hk a ha'

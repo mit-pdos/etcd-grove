@@ -85,9 +85,9 @@ theorem bootClusterDoneR_bk {c be : Loc} {cid : w64} {mem : GMap w64 apply.Membe
     bootClusterDoneR (GF := GF) c be cid mem U bk ⊢ bootClusterDoneR c be cid mem U bk' := by
   unfold bootClusterDoneR
   iintro ⟨#H1, #H2, #H3, #H4, #H5, H6, H7, ⟨H8, H9⟩, %H10⟩
+  ihave H9 := membership.clusterVerTie_mono c h $$ H9
+  icombine H8 H9 as H8
   iframe H1 H2 H3 H4 H5 H6 H7 H8
-  isplitl [H9]
-  · iapply membership.clusterVerTie_mono c h $$ H9
   ipureintro; exact H10
 
 /-- (bootstrap restart S5, 2026-12-03, sixth session) **The constructor's post with the tracked buckets idle**

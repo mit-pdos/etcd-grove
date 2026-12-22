@@ -339,6 +339,7 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))
   uint.Z st.p ≤ uint.Z g →
   (∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
     ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs) →
+  r0.bk = (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk →
   γr.raft = ⟨γr.raft.raft, [], W64 0⟩ → γr.kv.c0 = W64 0 →
   γr.kv.ch0 = apply.alarmChain E.authOn false false → γr.kv.log0 = [[], []] →
   γn.node = γr.raft.raft → uint.nat sv.Metadata'.Index' = n → γn.snap0 ≤ n →

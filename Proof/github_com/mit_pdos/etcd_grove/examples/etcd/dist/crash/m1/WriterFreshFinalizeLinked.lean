@@ -139,7 +139,8 @@ theorem bootstrappedCluster.Finalize.wp_freshWriter
   ipersist Hcid
   ipersist Hclg
   icases membership.memAt_halve bc.cl' ms _ $$ Hmem0 with ⟨HmemL, HmemA⟩
-  imod membership.rcDgSlot_fresh bc.cl' dp _ (fun h => absurd h (by decide)) $$ [Hdgf Hdgp] with Hdg
+  imod membership.rcDgSlot_fresh bc.cl' dp
+      (go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo.mk [] false) (fun h => nomatch h) $$ [Hdgf Hdgp] with Hdg
   · iframe Hdgf Hdgp
   imod membership.rcLockInv_boot bc.cl' ms _
       (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')) rp
