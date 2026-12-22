@@ -7,9 +7,9 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/Results\.lean$
 axiom AlarmMember.String.implOk 256238504251772490
 axiom Client.Close.implOk 8970612689009520984
-axiom EtcdServer.leaseTimeToLive.implOk 11428864594960285326
-axiom EtcdServer.monitorClusterVersions.implOk 1082636999402903811
-axiom EtcdServer.monitorStorageVersion.implOk 8934300790670568791
+axiom EtcdServer.leaseTimeToLive.implOk 4574091389878096157
+axiom EtcdServer.monitorClusterVersions.implOk 7093801696248194822
+axiom EtcdServer.monitorStorageVersion.implOk 10970731253554818537
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -174,17 +174,18 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom proto.UnmarshalRole.wp_proof 14751171816842666516
 axiom proto.UnmarshalUser.wp_proof 7841462715864514622
-axiom rafthttp.addPeerToProber.implOk 16209242044386392999
+axiom rafthttp.addPeerToProber.implOk 446548774974736230
 axiom rafthttp.netErrNotRemoved_okP 9964040272326881842
 axiom raftpb.ConfState.String.implOk 15674548523563661114
 axiom rand.Float64.implOk 7655886293047999035
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 6855003963500015959
-axiom snap.NewMessage.implOk 9109769613754025259
-axiom snap.Snapshotter.ReleaseSnapDBs.implOk 7515816131988535067
-axiom snap.Snapshotter.SaveDBFrom.implOk 2843780110358453859
-axiom storage.NewBackendQuota.wp_proof 13197942316328214553
+axiom snap.NewMessage.implOk 6811573617361277166
+axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
+axiom snap.Snapshotter.ReleaseSnapDBs.implOk 14616080777591363115
+axiom snap.Snapshotter.SaveDBFrom.implOk 17174819262189545294
+axiom storage.NewBackendQuota.wp_proof 11840371369780352864
 axiom streamKeyFromCtx.implOk 1138289167723538431
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
@@ -197,7 +198,7 @@ axiom txnRequestStringer.String.implOk 17748362842457758227
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 8070781475331405079
+axiom v3rpc.logUnaryRequestStats.implOk 7032988305525798780
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 12978850841817076773
 axiom v3rpc.wp_WithTimeout_weak 17067667311133941895
@@ -248,8 +249,10 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageV
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.DBFilePath.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ReleaseSnapDBs.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.SaveDBFrom.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.fsyncSnapDir.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.JoinCluster.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrapExistingClusterNoWAL.impl

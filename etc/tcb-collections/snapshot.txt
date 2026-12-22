@@ -53,11 +53,12 @@ axiom proto.SizeEntry.wp_proof 1330783073259916057
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom proto.UnmarshalConfChange.wp_proof 3303426015861648029
 axiom proto.UnmarshalConfChangeV2.wp_proof 2429144871181724255
-axiom rafthttp.addPeerToProber.implOk 16209242044386392999
+axiom rafthttp.addPeerToProber.implOk 446548774974736230
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 6855003963500015959
-axiom snap.NewMessage.implOk 9109769613754025259
-axiom storage.NewBackendQuota.wp_proof 13197942316328214553
+axiom snap.NewMessage.implOk 6811573617361277166
+axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
+axiom storage.NewBackendQuota.wp_proof 11840371369780352864
 axiom strings.ToLower.implOk 14179716517871294689
 axiom types.NewURLs.implOk 1051303207176556324
 axiom zap.Stack.implOk 16776291321163203101
@@ -103,8 +104,10 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageV
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.DBFilePath.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ReleaseSnapDBs.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.SaveDBFrom.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.fsyncSnapDir.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.JoinCluster.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrapExistingClusterNoWAL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL.NewConfigChangeEntries.impl
