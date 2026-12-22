@@ -147,6 +147,15 @@ def etcdhttp.healthMuxAnsOk (P : http.Proto GF) : Prop :=
   (∀ R : http.HReq, P.rhdr R []) ∧
   (∀ (R : http.HReq) (loc : GoString), P.rhdr R (http.hdrSet [] go!"Location" loc))
 
+theorem etcdhttp.healthRegs_bigSep (H : http.HttpNet GF) (a : GoString) (Rs X : IProp GF) (pats : List GoString)
+    (hs : List (GoString × GoInterface)) :
+    □ (etcdhttp.healthRegsOk H a X hs ∗ etcdhttp.healthLends Rs X) ⊢
+      [∗list] reg ∈ hs, http.handlerFor H a Rs pats reg.1 reg.2 :=
+  BigSepL.bigSepL_intro (fun _ reg h => by
+    iintro #⟨Hr, HL⟩
+    iunfold etcdhttp.healthRegsOk at Hr
+    iapply Hr $$ %reg %(List.mem_of_getElem? h) HL)
+
 /-- **The mux of the health endpoints handles every request of its address**, borrowing for each what lends a check's
 read its resources. -/
 theorem etcdhttp.healthMux_handlerOk (H : http.HttpNet GF) (hMux : http.mux_handlerOk_spec H)
@@ -157,11 +166,9 @@ theorem etcdhttp.healthMux_handlerOk (H : http.HttpNet GF) (hMux : http.mux_hand
         _root_.Perennial.net.http.ServeMux.ty) #m) := by
   iintro ⟨Hm, #Hr, #HL⟩
   iapply (hMux hgo m hs a Rs) $$ Hm
-  · iapply (BigSepL.bigSepL_forall_elim (PROP := IProp GF)
-      (Φ := fun _ (reg : GoString × GoInterface) => http.handlerFor H a Rs (hs.map Prod.fst) reg.1 reg.2))
-    iintro %i %reg %hreg
-    iunfold etcdhttp.healthRegsOk at Hr
-    iapply Hr $$ %reg %(List.mem_of_getElem? hreg) HL
+  · iapply (etcdhttp.healthRegs_bigSep H a Rs X (hs.map Prod.fst) hs)
+    iintro !>
+    iframe Hr HL
   · iintro !> %R %γk %w %_ -
     isplitr
     · iintro %hw

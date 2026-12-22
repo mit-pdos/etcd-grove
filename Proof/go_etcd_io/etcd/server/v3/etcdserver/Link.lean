@@ -4747,7 +4747,7 @@ theorem etcdhttp.wp_installLivezEndpoints [ExtSemantics clockExt] [ClockSemOk] [
 
 theorem etcdhttp.wp_activeAlarmCheck [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.activeAlarmCheck.spec (GF := GF) (hG := hG) :=
-  etcdhttp.activeAlarmCheck.wp_proof etcdserverpb.AlarmType.wp_String _root_.Perennial.fmt.wp_Errorf
+  etcdhttp.activeAlarmCheck.wp_proof etcdserverpb.AlarmType.wp_String fmt.wp_Errorf
 
 theorem etcdhttp.wp_learnerCheck [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.learnerCheck.spec (GF := GF) (hG := hG) :=
