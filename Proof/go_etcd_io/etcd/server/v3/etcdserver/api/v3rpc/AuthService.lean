@@ -335,14 +335,16 @@ variable [sem : go.Semantics]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **etcd's spec of `Auth.AuthDisable`** (#101 item 6; as `etcdRoleAddSpecW`, at the request's wire content `m`): the
-caller's error outcome at every description; its update of the auth history by the request; on success, any reply
-content `c`, told the reply (`adminReplied`). -/
+caller's update of the auth history by the request, as its own `U`; on success, any reply content `c`, told the reply
+(`adminReplied`); on an error, `U` back unspent if the description is a refusal (`adminErrBack`). -/
 def etcdAuthDisableSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
     GrpcMd → EtcdPb.AuthDisableReqC → (EtcdPb.AuthDisableRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (_m : EtcdPb.AuthDisableReqC) (Φ : EtcdPb.AuthDisableRespC → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
-      srvReqLogLb ρ.raft L₀ ∗ authHistAuT T E ρ (auth.mdTokenOf md) irrAuthDisable Q ∗
-      (∀ c : EtcdPb.AuthDisableRespC, adminReplied T E ρ (auth.mdTokenOf md) irrAuthDisable Q L₀ -∗ Φ c))
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (U : IProp GF),
+      srvReqLogLb ρ.raft L₀ ∗
+      U ∗ authHistAuR T E ρ (auth.mdTokenOf md) irrAuthDisable Q U ∗
+      ((∀ c : EtcdPb.AuthDisableRespC, adminReplied T E ρ (auth.mdTokenOf md) irrAuthDisable Q L₀ -∗ Φ c) ∧
+        adminErrBack U Ψe))
 
 end defsHF
 
@@ -367,14 +369,16 @@ variable [sem : go.Semantics]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **etcd's spec of `Auth.UserDelete`** (#101 item 6; as `etcdRoleAddSpecW`, at the request's wire content `m`): the
-caller's error outcome at every description; its update of the auth history by the request; on success, any reply
-content `c`, told the reply (`adminReplied`). -/
+caller's update of the auth history by the request, as its own `U`; on success, any reply content `c`, told the reply
+(`adminReplied`); on an error, `U` back unspent if the description is a refusal (`adminErrBack`). -/
 def etcdUserDeleteSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
     GrpcMd → EtcdPb.AuthUserDeleteReqC → (EtcdPb.AuthUserDeleteRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (m : EtcdPb.AuthUserDeleteReqC) (Φ : EtcdPb.AuthUserDeleteRespC → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
-      srvReqLogLb ρ.raft L₀ ∗ authHistAuT T E ρ (auth.mdTokenOf md) (irrUserDelete m.name) Q ∗
-      (∀ c : EtcdPb.AuthUserDeleteRespC, adminReplied T E ρ (auth.mdTokenOf md) (irrUserDelete m.name) Q L₀ -∗ Φ c))
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (U : IProp GF),
+      srvReqLogLb ρ.raft L₀ ∗
+      U ∗ authHistAuR T E ρ (auth.mdTokenOf md) (irrUserDelete m.name) Q U ∗
+      ((∀ c : EtcdPb.AuthUserDeleteRespC, adminReplied T E ρ (auth.mdTokenOf md) (irrUserDelete m.name) Q L₀ -∗ Φ c) ∧
+        adminErrBack U Ψe))
 
 end defsHF
 
@@ -399,14 +403,16 @@ variable [sem : go.Semantics]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **etcd's spec of `Auth.UserRevokeRole`** (#101 item 6; as `etcdRoleAddSpecW`, at the request's wire content `m`): the
-caller's error outcome at every description; its update of the auth history by the request; on success, any reply
-content `c`, told the reply (`adminReplied`). -/
+caller's update of the auth history by the request, as its own `U`; on success, any reply content `c`, told the reply
+(`adminReplied`); on an error, `U` back unspent if the description is a refusal (`adminErrBack`). -/
 def etcdUserRevokeRoleSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
     GrpcMd → EtcdPb.AuthUserRevokeRoleReqC → (EtcdPb.AuthUserRevokeRoleRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (m : EtcdPb.AuthUserRevokeRoleReqC) (Φ : EtcdPb.AuthUserRevokeRoleRespC → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
-      srvReqLogLb ρ.raft L₀ ∗ authHistAuT T E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Q ∗
-      (∀ c : EtcdPb.AuthUserRevokeRoleRespC, adminReplied T E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Q L₀ -∗ Φ c))
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (U : IProp GF),
+      srvReqLogLb ρ.raft L₀ ∗
+      U ∗ authHistAuR T E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Q U ∗
+      ((∀ c : EtcdPb.AuthUserRevokeRoleRespC, adminReplied T E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Q L₀ -∗ Φ c) ∧
+        adminErrBack U Ψe))
 
 end defsHF
 
@@ -431,14 +437,16 @@ variable [sem : go.Semantics]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **etcd's spec of `Auth.RoleRevokePermission`** (#101 item 6; as `etcdRoleAddSpecW`, at the request's wire content `m`): the
-caller's error outcome at every description; its update of the auth history by the request; on success, any reply
-content `c`, told the reply (`adminReplied`). -/
+caller's update of the auth history by the request, as its own `U`; on success, any reply content `c`, told the reply
+(`adminReplied`); on an error, `U` back unspent if the description is a refusal (`adminErrBack`). -/
 def etcdRoleRevokePermissionSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
     GrpcMd → EtcdPb.AuthRoleRevokePermissionReqC → (EtcdPb.AuthRoleRevokePermissionRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (m : EtcdPb.AuthRoleRevokePermissionReqC) (Φ : EtcdPb.AuthRoleRevokePermissionRespC → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
-      srvReqLogLb ρ.raft L₀ ∗ authHistAuT T E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Q ∗
-      (∀ c : EtcdPb.AuthRoleRevokePermissionRespC, adminReplied T E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Q L₀ -∗ Φ c))
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (U : IProp GF),
+      srvReqLogLb ρ.raft L₀ ∗
+      U ∗ authHistAuR T E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Q U ∗
+      ((∀ c : EtcdPb.AuthRoleRevokePermissionRespC, adminReplied T E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Q L₀ -∗ Φ c) ∧
+        adminErrBack U Ψe))
 
 end defsHF
 
@@ -463,14 +471,16 @@ variable [sem : go.Semantics]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **etcd's spec of `Auth.RoleDelete`** (#101 item 6; as `etcdRoleAddSpecW`, at the request's wire content `m`): the
-caller's error outcome at every description; its update of the auth history by the request; on success, any reply
-content `c`, told the reply (`adminReplied`). -/
+caller's update of the auth history by the request, as its own `U`; on success, any reply content `c`, told the reply
+(`adminReplied`); on an error, `U` back unspent if the description is a refusal (`adminErrBack`). -/
 def etcdRoleDeleteSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
     GrpcMd → EtcdPb.AuthRoleDeleteReqC → (EtcdPb.AuthRoleDeleteRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (m : EtcdPb.AuthRoleDeleteReqC) (Φ : EtcdPb.AuthRoleDeleteRespC → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
-      srvReqLogLb ρ.raft L₀ ∗ authHistAuT T E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) Q ∗
-      (∀ c : EtcdPb.AuthRoleDeleteRespC, adminReplied T E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) Q L₀ -∗ Φ c))
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (U : IProp GF),
+      srvReqLogLb ρ.raft L₀ ∗
+      U ∗ authHistAuR T E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) Q U ∗
+      ((∀ c : EtcdPb.AuthRoleDeleteRespC, adminReplied T E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) Q L₀ -∗ Φ c) ∧
+        adminErrBack U Ψe))
 
 end defsHF
 
@@ -946,6 +956,23 @@ theorem adminOutOn_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Optio
     have hI' : adminRespC (GF := GF) (apply.dispatchKind rq') = some I := by rw [Hw]; exact hI
     iapply (dispatchAnswer_admin_ro rq' x.log skip null o T I l hT' hI') $$ Hans
   · exact absurd rfl He
+
+/-- `adminOutOn_okR` for an admin request whose reply message is known, frozen (`adminOutOn_ro`). -/
+theorem adminOutOn_okRo (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
+    (F : mvcc.Log) (U : IProp GF) (T : go.GoType) (I : PbTypeC GF) (C : Type) (roC : Loc → C → IProp GF)
+    [∀ l c, Persistent (roC l c)] (l : Loc) (hT : adminRespTy (apply.dispatchKind rq) = some T)
+    (hI : adminRespC (GF := GF) (apply.dispatchKind rq) = some I)
+    (hro : ∀ l, iprop(∃ c : I.data.C, I.data.roC l c) ⊢ iprop(∃ c : C, roC l c)) :
+    adminOutOn s E ρ tok rq F (adminQhL ρ.raft.raft.log ρ.kv rq Q L₀) U T l GoInterface.nil ⊢
+      authSlot s E ∗ (∃ c : C, roC l c) ∗ adminReplied (srvTLSId s) E ρ tok rq Q L₀ := by
+  iintro H
+  ihave ⟨H, #Hro⟩ := BI.persistent_entails_left
+    ((adminOutOn_ro s E ρ tok rq F _ U T I l hT hI).trans (hro l)) $$ H
+  ihave ⟨Hs, Hr⟩ := adminOutOn_reply s E ρ tok rq Q L₀ F U T l GoInterface.nil $$ H
+  iframe Hs Hro
+  iapply Hr
+  ipureintro; rfl
 
 /-- **The `AuthServer`'s answer to such an admin request is, without an error, its reply message, frozen**
 (#101 item 6; the answer kept). -/

@@ -253,12 +253,12 @@ theorem etcdAuthDisableSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : Dist
         (fun (_ : (pbAuthDisableResponse (GF := GF)).M) => iprop(|={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗
           adminRepliedDL eps Γ γR P irrAuthDisable Q L₀)) Ψe := by
   unfold etcdAuthDisableSpecV
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
+  iintro ⟨#HΨe, H⟩
   iexists Q, L₀
-  iapply (adminSpecV_DattL_any (C := EtcdPb.AuthDisableRespC) eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  ihave ⟨HL, Hau, Hk⟩ := adminSpecV_DattL_any (C := EtcdPb.AuthDisableRespC) eps Γ γR hr P om ho conn md _ Q L₀ $$ H
+  iframe HL Hau
+  iapply adminErrBack_of_all
+  iframe Hk HΨe
 
 theorem etcdUserDeleteSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
@@ -271,12 +271,12 @@ theorem etcdUserDeleteSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistV
           adminRepliedDL eps Γ γR P (irrUserDelete name) Q L₀)) Ψe := by
   unfold etcdUserDeleteSpecV
   dsimp only
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
+  iintro ⟨#HΨe, H⟩
   iexists Q, L₀
-  iapply (adminSpecV_DattL_any (C := EtcdPb.AuthUserDeleteRespC) eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  ihave ⟨HL, Hau, Hk⟩ := adminSpecV_DattL_any (C := EtcdPb.AuthUserDeleteRespC) eps Γ γR hr P om ho conn md _ Q L₀ $$ H
+  iframe HL Hau
+  iapply adminErrBack_of_all
+  iframe Hk HΨe
 
 theorem etcdUserRevokeRoleSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
@@ -289,12 +289,12 @@ theorem etcdUserRevokeRoleSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : D
           adminRepliedDL eps Γ γR P (irrUserRevokeRole name role) Q L₀)) Ψe := by
   unfold etcdUserRevokeRoleSpecV
   dsimp only
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
+  iintro ⟨#HΨe, H⟩
   iexists Q, L₀
-  iapply (adminSpecV_DattL_any (C := EtcdPb.AuthUserRevokeRoleRespC) eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  ihave ⟨HL, Hau, Hk⟩ := adminSpecV_DattL_any (C := EtcdPb.AuthUserRevokeRoleRespC) eps Γ γR hr P om ho conn md _ Q L₀ $$ H
+  iframe HL Hau
+  iapply adminErrBack_of_all
+  iframe Hk HΨe
 
 theorem etcdRoleRevokePermissionSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView)
     (γR : ServerRaftNames) (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
@@ -307,12 +307,12 @@ theorem etcdRoleRevokePermissionSpecV_DattL [NetProtoGS] (eps : List GoString) (
           servedBy eps Γ mid -∗ adminRepliedDL eps Γ γR P (irrRoleRevokePermission role key rangeEnd) Q L₀)) Ψe := by
   unfold etcdRoleRevokePermissionSpecV
   dsimp only
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
+  iintro ⟨#HΨe, H⟩
   iexists Q, L₀
-  iapply (adminSpecV_DattL_any (C := EtcdPb.AuthRoleRevokePermissionRespC) eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  ihave ⟨HL, Hau, Hk⟩ := adminSpecV_DattL_any (C := EtcdPb.AuthRoleRevokePermissionRespC) eps Γ γR hr P om ho conn md _ Q L₀ $$ H
+  iframe HL Hau
+  iapply adminErrBack_of_all
+  iframe Hk HΨe
 
 theorem etcdRoleDeleteSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
@@ -325,12 +325,12 @@ theorem etcdRoleDeleteSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistV
           adminRepliedDL eps Γ γR P (irrRoleDelete role) Q L₀)) Ψe := by
   unfold etcdRoleDeleteSpecV
   dsimp only
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
+  iintro ⟨#HΨe, H⟩
   iexists Q, L₀
-  iapply (adminSpecV_DattL_any (C := EtcdPb.AuthRoleDeleteRespC) eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  ihave ⟨HL, Hau, Hk⟩ := adminSpecV_DattL_any (C := EtcdPb.AuthRoleDeleteRespC) eps Γ γR hr P om ho conn md _ Q L₀ $$ H
+  iframe HL Hau
+  iapply adminErrBack_of_all
+  iframe Hk HΨe
 
 theorem etcdUserChangePasswordSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
