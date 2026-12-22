@@ -66060,3 +66060,16 @@ assumption that the proxy metrics register successfully.
   (`readErrIs`). With auth off and no client-certificate auth the refusal is impossible (`v3rpc.readOff_rangeWhy`), so the
   serializable read does not fail. A strengthening of a proved spec; no premise changes, nothing trusted.
 - **Decision.** Item lead's brief (zeldovich-proving-3, health).
+
+### 2026-12-22, #102 item 9 T5, what `r.Context()` answers to `Value` (trusted; proposed to coordinator-E, not approved yet)
+
+- **Spec.** `http.srvReqCtxOk` and `srvReqCtxOkP` (`Proof/net/http/ReqContextInterimCore.lean`), the post of the axiom
+  `http.ReqContext_implOk`.
+- **Defect.** Too weak. It says that a server request's context is a `*cancelCtx` and a context, and nothing of its values. The health
+  checks pass `r.Context()` to `EtcdServer.Range`, which asks it for a trace, a span, a peer and grpc metadata.
+- **Evidence.** go1.27.3 `net/http/server.go`: `Serve` builds `&Server{Handler: handler}` (no `BaseContext`, no `ConnContext`), so the
+  context is `Background()` with `ServerContextKey` and `LocalAddrContextKey`, both `*contextKey`, under two `WithCancel`s.
+- **Change.** Both gain the conjunct `srvReqCtxVals ctx`: at any key that is neither a `*http.contextKey` nor a `*int`
+  (`notSrvCtxKey`), the context answers `nil` (`context.ctxValue`).
+- **Trust.** The axiom's post claims more. No `tcb` baseline is updated until it is approved.
+- **Decision.** Waiting for coordinator-E.
