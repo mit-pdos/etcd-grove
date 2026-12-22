@@ -1769,8 +1769,8 @@ etcdhttp_jenc_Health: =_root_.Perennial.models_lab.jsoncodec.AppendString.wp =_r
 etcdhttp_Health__JSONModelMarshal: etcdhttp_jenc_Health
 json_MarshalHealth: =_root_.Perennial.encoding.json.Marshal.wp etcdhttp_Health__JSONModelMarshal
 etcdhttp_CheckRegistry__runHealthChecks: etcdhttp_recordMetrics =_root_.Perennial.bytes.Buffer.wp_Write =_root_.Perennial.bytes.Buffer.wp_String =_root_.Perennial.fmt.wp_Fprintf
-etcdhttp_newHealthHandler: =http.RespHeader_ok =http.HeaderSet_ok =http.respWrite_ok =http.Error_ok url_URL__Query =_root_.Perennial.fmt.wp_Fprint zap_String zap_Int zap_Logger__Warn zap_Logger__Debug zap_Logger__Error
-etcdhttp_NewHealthHandler: =http.RespHeader_ok =http.HeaderSet_ok =http.respWrite_ok =http.respWriteHeader_ok =http.Error_ok =http.ReqContext_isContext_interim etcdhttp_getQuerySet etcdhttp_getSerializableFlag json_MarshalHealth zap_String zap_Int zap_Logger__Warn zap_Logger__Debug
+etcdhttp_newHealthHandler: =http.RespHeader_ok =http.Header.Set.wp_proof =http.respWrite_ok =http.Error_ok url_URL__Query =_root_.Perennial.fmt.wp_Fprint zap_String zap_Int zap_Logger__Warn zap_Logger__Debug zap_Logger__Error
+etcdhttp_NewHealthHandler: =http.RespHeader_ok =http.Header.Set.wp_proof =http.respWrite_ok =http.respWriteHeader_ok =http.Error_ok =http.ReqContext_isContext_interim etcdhttp_getQuerySet etcdhttp_getSerializableFlag json_MarshalHealth zap_String zap_Int zap_Logger__Warn zap_Logger__Debug
 etcdhttp_CheckRegistry__installRootHTTPEndpoint: =http.Handle_ok =http.ReqContext_isContext_interim etcdhttp_getQuerySet etcdhttp_listToStringSet etcdhttp_filterCheckList etcdhttp_CheckRegistry__RootPath etcdhttp_CheckRegistry__runHealthChecks etcdhttp_newHealthHandler
 etcdhttp_CheckRegistry__InstallHTTPEndpoints: =http.Handle_ok =http.ReqContext_isContext_interim etcdhttp_CheckRegistry__installRootHTTPEndpoint etcdhttp_CheckRegistry__RootPath etcdhttp_CheckRegistry__runHealthChecks etcdhttp_newHealthHandler path_Join
 etcdserverpb_AlarmType__String: strconv_Itoa
