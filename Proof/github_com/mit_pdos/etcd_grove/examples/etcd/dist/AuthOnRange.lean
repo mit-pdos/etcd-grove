@@ -173,7 +173,7 @@ theorem refusalWhyV_of_range (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (
   by_cases h1 : d = go_etcd_io.etcd.cache.v3.permissionDeniedDesc
   · ihave ⟨%m, %info, %je, %j, %ju, %jc, %se, %sr, %su, %sc, -, #Hf, #Hb, #Hje, #Hj, #Hju, #Hjc, %hp⟩ := Hd $$ %h1
     obtain ⟨-, ⟨he, hen⟩, h2, h3, h4, hden⟩ := hp
-    iunfold v3rpc.principalBound at Hb
+    iunfold principalBound at Hb
     imod principalBindV_of_T T (Γ.au mid) Γ.cl tok info.Username' $$ [$HW $Hb] with #Hbind
     imod HF $$ Hf with #Hfl
     imod authFloorV_state Γ mid L₀ m je se he $$ [$Hfl $Hje] with ⟨%Le, %hLe, #HLe⟩
@@ -185,11 +185,13 @@ theorem refusalWhyV_of_range (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (
     · iintro -
       unfold permDeniedV authOnV
       iexists info.Username', uint.nat info.Revision', Lr, Lu, Lc
-      iframe Hbind HLr HLu HLc
+      isplitl []
+      · iexact Hbind
       isplitl []
       · iexists Le
         iframe HLe
         ipureintro; exact ⟨hLe.1, hLe.2 ▸ hen⟩
+      iframe HLr HLu HLc
       ipureintro
       refine ⟨hLr.1, hLu.1, hLc.1, ?_⟩
       rw [← hLr.2, ← hLu.2, ← hLc.2]; exact hden
@@ -240,7 +242,7 @@ theorem etcdRangeSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (HF : authFloorV_M
       iintro -; iexact Hv
     · imodintro
       iapply HΨe
-      iintro %h; rw [hs] at h; cases h
+      iintro %h; cases h
   isplitl [Hau]
   · icases Hau with (%H | ⟨%H, #Ha⟩)
     · ileft; ipureintro; exact H

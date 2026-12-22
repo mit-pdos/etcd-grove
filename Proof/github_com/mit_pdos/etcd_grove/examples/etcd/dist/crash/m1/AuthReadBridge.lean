@@ -192,7 +192,9 @@ theorem etcdRangeSpecVOn_local (Γ : DistView) (mid : w64) (γa : auth.AuthNames
   iexists Q, L₀
   iframe HL0 Hau
   isplitr
-  · iexact HΨe
+  · iintro !> %d Hw
+    iapply HΨe
+    iExactEq Hw; rfl
   iintro %m Hs Ha Hnc
   imod readBridge_range Γ mid γa L₀ _ o $$ [Ha Hnc] with ⟨Hnc, Ha⟩
   · iframe Hb Hnc; iExactEq Ha; rfl

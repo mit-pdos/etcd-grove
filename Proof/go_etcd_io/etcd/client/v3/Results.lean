@@ -1090,6 +1090,11 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
   ihave #HtokC : iprop(□ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
+  -- (at `OpFull`: `o`'s type is the message's `M`, which the instance search does not unfold)
+  have hWp : ∀ (L₁ : List EntryModel) (m : GoString), Persistent (iprop(⌜ρ.kv.au = true ∧ o.leaseID = W64 0⌝ →
+      v3rpc.putRefusedD (GF := GF) (srvTLSId s) E.authMode ρ (auth.mdTokenOf md) o L₁ m)) :=
+    fun L₁ m => (fun o' : OpFull => inferInstance : ∀ o' : OpFull, Persistent (iprop(⌜ρ.kv.au = true ∧ o'.leaseID = W64 0⌝ →
+      v3rpc.putRefusedD (GF := GF) (srvTLSId s) E.authMode ρ (auth.mdTokenOf md) o' L₁ m))) o
   iunfold etcdPutSpecMWl, etcdPutSpecM, etcdPutSpecMW at Hspec
   icases Hspec with ⟨%Hwl, %L₁, #HL₁, #HΨe, %F, #HF, Hspec⟩
   ihave ⟨%d, Hdep, %Hdp, %Hl0, Hk⟩ : iprop(∃ d : v3rpc.KVDep GF,
@@ -1176,7 +1181,8 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       iintro -
       iapply HΨe $$ %_ %(Or.inr (v3rpc.putCheck_desc hc))
       iintro %ha
-      iapply v3rpc.putRefusedD_other _ _ _ _ _ _ _ (v3rpc.checkErr_descNever e)
+      iapply v3rpc.putRefusedD_other (GF := GF) (srvTLSId s) E.authMode ρ (auth.mdTokenOf md) o L₁ _
+        (v3rpc.checkErr_descNever e)
     iapply HΨ
     iframe Hed HSe
     isplitl [Hlt Hc0]
@@ -1310,6 +1316,11 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
   ihave #HtokC : iprop(□ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
+  -- (at `OpFull`: `o`'s type is the message's `M`, which the instance search does not unfold)
+  have hWp : ∀ (c : w64) (n : Nat) (m : GoString), Persistent
+      (v3rpc.rangeRefusedD (GF := GF) (srvTLSId s) E.authMode γr c n (auth.mdTokenOf md) o m) :=
+    fun c n m => (fun o' : OpFull => inferInstance : ∀ o' : OpFull, Persistent
+      (v3rpc.rangeRefusedD (GF := GF) (srvTLSId s) E.authMode γr c n (auth.mdTokenOf md) o' m)) o
   iunfold etcdRangeSpecM, etcdRangeSpecMW at Hspec
   icases Hspec with ⟨%c, %F, %Q, %na, #Hc0, #HF, #Hna, Hdq, HΨc, #HΨo, HΨr, Hk⟩
   ihave ⟨%d, Hdep, %Hdp, %Hdd⟩ : iprop(∃ d : v3rpc.KVDep GF, v3rpc.kvDepOwn ρ γr d ∗

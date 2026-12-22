@@ -223,18 +223,20 @@ theorem refusalWhyV_of_put (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ
   iintro ⟨#HW, #Hd, #Hu⟩
   by_cases h1 : d = go_etcd_io.etcd.cache.v3.permissionDeniedDesc
   · ihave ⟨%info, %L, #Hb, #HL, %hp⟩ := Hd $$ %h1
-    iunfold v3rpc.principalBound at Hb
+    iunfold principalBound at Hb
     imod principalBindV_of_T T (Γ.au mid) Γ.cl tok info.Username' $$ [$HW $Hb] with #Hbind
     imodintro
     isplitl []
     · iintro -
       unfold permDeniedV authOnV
       iexists info.Username', uint.nat info.Revision', L, L, L
-      iframe Hbind HL
+      isplitl []
+      · iexact Hbind
       isplitl []
       · iexists L
         iframe HL
         ipureintro; exact ⟨hp.1, hp.2.1⟩
+      iframe HL
       ipureintro; exact ⟨hp.1, hp.1, hp.1, hp.2.2⟩
     · iintro %h2
       exact absurd (h1.symm.trans h2) hne

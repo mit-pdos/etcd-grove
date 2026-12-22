@@ -566,7 +566,7 @@ def etcdRangeSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNa
     iprop(∃ (c : w64) (F : mvcc.Log) (Q : KVState → IProp GF) (n : Nat), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
       (⌜Q = fun _ => iprop(True)⌝ ∨ (⌜o.base.serializable = false⌝ ∗ kvReadAu γr.kv Q)) ∗
-      (⌜v3rpc.rangeCheck o ≠ none⌝ -∗ □ ∀ d, ⌜d ∉ go_etcd_io.etcd.api.v3.authnNeverDescs⌝ → Ψe d) ∗
+      (⌜v3rpc.rangeCheck o ≠ none⌝ -∗ □ ∀ d, ⌜d ∉ authnNeverDescs⌝ → Ψe d) ∗
       (□ ∀ d, ⌜d ≠ go_etcd_io.etcd.cache.v3.futureRevDesc⌝ → ⌜d ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ →
         ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ →
         (⌜on = true⌝ → v3rpc.rangeRefusedD T E.authMode γr c n (auth.mdTokenOf md) o d) -∗ Ψe d) ∗
@@ -766,7 +766,7 @@ theorem etcdPutSpecM_ofWhy (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ
     ipureintro; rfl
   · iintro -; iapply HΨe
     iintro -
-    iapply v3rpc.putRefusedD_other _ _ _ _ _ _ _ (by unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc; decide)
+    iapply v3rpc.putRefusedD_other (GF := GF) T E.authMode ρ (auth.mdTokenOf md) o L₁ _ (show go_etcd_io.etcd.cache.v3.keyNotFoundDesc ∉ authnNeverDescs by decide)
 
 theorem etcdPutSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) :
@@ -803,7 +803,7 @@ theorem etcdRangeSpecM_ofWhy (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   isplitr
   · iintro - !> %d %hd
     iapply HΨe
-    iapply v3rpc.rangeRefusedD_other _ _ _ _ _ _ _ _ hd
+    iapply v3rpc.rangeRefusedD_other (GF := GF) T E.authMode γr c n (auth.mdTokenOf md) o _ hd
   isplitr
   · iintro !> %d - - - Hw
     iapply HΨe
@@ -812,9 +812,9 @@ theorem etcdRangeSpecM_ofWhy (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   isplitr
   · isplit
     · iintro -; iapply HΨe
-      iapply v3rpc.rangeRefusedD_other _ _ _ _ _ _ _ _ (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide)
+      iapply v3rpc.rangeRefusedD_other (GF := GF) T E.authMode γr c n (auth.mdTokenOf md) o _ (show go_etcd_io.etcd.cache.v3.futureRevDesc ∉ authnNeverDescs by decide)
     · iintro -; iapply HΨe
-      iapply v3rpc.rangeRefusedD_other _ _ _ _ _ _ _ _ (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)
+      iapply v3rpc.rangeRefusedD_other (GF := GF) T E.authMode γr c n (auth.mdTokenOf md) o _ (show go_etcd_io.etcd.cache.v3.compactedDesc ∉ authnNeverDescs by decide)
   iintro %m Hm Hg
   iapply Hk $$ Hm
   iapply Hg
