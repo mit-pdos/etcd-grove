@@ -1,8 +1,6 @@
 /-
-`(*prometheus.CounterVec).With(labels)` (client_golang v1.23.2, `counter.go`: `GetMetricWith`, a panic on its error).
-Lean-first (#102 item 9, 2026-12-22): not proved yet. `CounterVec` is one of prometheus's trusted models and has no
-`With` (`Code/github_com/prometheus/client_golang/prometheus.toml`, `trusted`); a proof takes this spec as a
-hypothesis.
+`(*prometheus.CounterVec).With(labels)` (client_golang v1.24.1, `counter.go:295`: `GetMetricWith`, a panic on its
+error; `recordMetrics` of etcd's health handlers). Lean-first (#102 item 9, 2026-12-22).
 -/
 module
 

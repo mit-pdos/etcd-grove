@@ -27,6 +27,7 @@ module
 public import Spec.github_com.prometheus.client_golang.prometheus.NewCounter
 public import Spec.github_com.prometheus.client_golang.prometheus.NewCounterVec
 public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
+public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__With
 public import Spec.github_com.prometheus.client_golang.prometheus.NewGauge
 public import Spec.github_com.prometheus.client_golang.prometheus.NewGaugeVec
 public import Spec.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
@@ -123,6 +124,18 @@ abbrev prometheus.GaugeVec.With.implSpec (impl : val) (vl : Loc → List GoStrin
   {{ (g : GoInterface), RET #g; ∃ gi : GoInterfaceOk,
       ⌜g = GoInterface.ok gi ∧ gi.ty = go.GoType.PointerType gauge.ty⌝ ∗
       prometheus.metric.gaugeSetSpec gi ∗ labels ↦${dq} M }}
+
+/-- What `CounterVec.With`'s body does (`counter.go:295-301`): `GetMetricWith(labels)` (the map's keys
+exactly the labels, its values valid UTF-8: no error, so no panic) finds or makes the vector's `*counter`,
+whose `Inc` and `Add` (translated) return. -/
+abbrev prometheus.CounterVec.With.implSpec (impl : val) (vl : Loc → List GoString → Prop) : Prop :=
+  ∀ (cv : Loc) (labels : Loc) (ls : List GoString) (M : GMap GoString GoString) (dq : DFrac),
+  {{ isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
+      ⌜vl cv ls ∧ prometheus.labelMapOk ls M⌝ ∗ labels ↦${dq} M }}
+    (App (App (Val impl) (Val #cv)) (Val #labels))
+  {{ (c : GoInterface), RET #c; ∃ ci : GoInterfaceOk,
+      ⌜c = GoInterface.ok ci ∧ ci.ty = go.GoType.PointerType counter.ty⌝ ∗
+      prometheus.counterSpec ci ∗ labels ↦${dq} M }}
 
 /-- What `NewGaugeFunc`'s body does (`gauge.go:306-317`, `newValueFunc`): the descriptor of the name
 (recording an error if the name is invalid) and a `*valueFunc` (`value.go:76-88`) whose `Describe`
@@ -246,6 +259,9 @@ axiom prometheus.NewGaugeVec.implOk [_root_.Perennial.github_com.prometheus.clie
 /-- **Trust boundary: `GaugeVec.With`** (witness `prometheus.GaugeVec.With.implOk_witness`). -/
 axiom prometheus.GaugeVec.With.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.GaugeVec.With.implSpec (GF := GF) (hG := hG) GaugeVec.With.impl prometheus.vecLabels
+/-- **Trust boundary: `CounterVec.With`** (witness `prometheus.CounterVec.With.implOk_witness`). -/
+axiom prometheus.CounterVec.With.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
+  prometheus.CounterVec.With.implSpec (GF := GF) (hG := hG) CounterVec.With.impl prometheus.vecLabels
 /-- **Trust boundary: `NewGaugeFunc`** (witness `prometheus.NewGaugeFunc.implOk_witness`). -/
 axiom prometheus.NewGaugeFunc.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewGaugeFunc.implSpec (GF := GF) (hG := hG) NewGaugeFunc.impl
