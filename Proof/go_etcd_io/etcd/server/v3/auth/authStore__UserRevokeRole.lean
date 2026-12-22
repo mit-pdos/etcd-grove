@@ -195,7 +195,7 @@ theorem auth.authStore.UserRevokeRole.wp_batch
     iexists eUNF; iframe HeUNF; ipureintro; rfl
   ihave Hu' := auth.userOut_some_named _ st0 name Hif $$ Hu
   icases Hu' with ⟨%roles, %ur, %Hur, Hu⟩
-  obtain ⟨Hlook, Hurn, Hurr, Hsorted, Hunp⟩ := Hur
+  obtain ⟨Hlook, Hurn, Hurr, Hsorted, Hunp, Hukn⟩ := Hur
   iunfold ownUser at Hu
   icases Hu with ⟨%ums, %unm, %upw, %url, %uo, %usc, Hup, #Hunm, #Hupw, #Hurl, #Huo⟩
   ihave %Hrespnn := typedPointsto_not_null _ _ _ $$ Hup
@@ -335,7 +335,7 @@ theorem auth.authStore.UserRevokeRole.wp_batch
   have hsorted' : roles'.Pairwise go.GoStringLt := by rw [hroles']; exact (Hurr ▸ Hsorted).filter _
   wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #uu))
   iapply HPutU $$ %st0 %X %uu
-    %({ ur with roles := roles' } : UserRec) %AuthSess.init
+    %({ ur with roles := roles' } : UserRec) %AuthSess.init %(st0.pws !! name)
     [HL Hrc Hsw Huu]
   · iframe HL Hrc Hsw
     isplitl [Huu]
@@ -343,7 +343,7 @@ theorem auth.authStore.UserRevokeRole.wp_batch
       iexists zeroValDef, unm, upw, sl, uo, (0 : w32)
       iframe Huu Hunm Hupw Hsl' Huo
     ipureintro
-    refine ⟨trivial, by decide, hsorted', by
+    refine ⟨trivial, by decide, Hukn, hsorted', by
         rw [Hurn]; exact List.length_pos_iff.2 ((stepOk_at (Hok en) st0 Hl0).2.2.2.1 name (by rw [Hlook]; rfl)),
       by rw [Hurn]; exact Hnamelen st0 Hl0 name (by rw [Hlook]; rfl), fun x hx => ?_⟩
     rw [hroles'] at hx
@@ -358,7 +358,8 @@ theorem auth.authStore.UserRevokeRole.wp_batch
     simp only [userRevokeRoleF, hnr, Hlook, this, if_false, if_true, hroles', Hurr]
   ihave HL : Lk (putUser st0 name roles') X $$ [HL]
   · iExactEq HL
-    rw [putUserRec_same st0 ({ ur with roles := roles' } : UserRec) (by show ur.noPassword = st0.noPw ur.name; rw [Hunp, Hurn])]
+    rw [putUserRec_same st0 ({ ur with roles := roles' } : UserRec) _
+      (by show ur.noPassword = st0.noPw ur.name; rw [Hunp, Hurn]) (by show _ = st0.pws !! ur.name; rw [Hurn])]
     rw [Hurn]
   obtain ⟨Hrevfit, Hfit, -⟩ := Hstep
   have Hfit' := (Hfit _ _ rfl hstep).1

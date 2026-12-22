@@ -401,9 +401,15 @@ theorem ownRoleX_persist (E : CoPset) (p : Loc) (r : RoleRec) :
 
 /-! ## What the backend's reads return of a state -/
 
+/-- What is known of a record's password (`k`) is true of it. -/
+def pwKnown (k : Option (List w8)) (ur : UserRec) : Prop := ∀ h, k = some h → ur.password = h
+
+theorem pwKnown_none (ur : UserRec) : pwKnown none ur := fun _ h => by cases h
+
 /-- What `UnsafeGetUser(name)` returns of the state `st`: nil if `st` has no such user, else a
 message holding a record of that name whose roles are the state's, sorted, and whose `NoPassword` is
-the state's (`AuthState.noPw`; nomode D3 follow-up (a), 2026-11-28). -/
+the state's (`AuthState.noPw`; nomode D3 follow-up (a), 2026-11-28) and whose password is the one the state
+knows, if any (`AuthState.pws`). -/
 def userOut (u : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   match st.users.lookup name with
   | none => iprop(⌜u = null⌝)

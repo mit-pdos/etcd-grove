@@ -427,8 +427,8 @@ theorem userDelete_good (n : GoString) (v v' : AAV)
     · rename_i x hx
       exact Or.inr ⟨_, rfl, bump_ne' _ _ rfl, h st x hf hx⟩
 
-theorem changePw_good (n : GoString) (ok : Prop) (v : AAV) :
-    GoodStep (stepOf (userChangePasswordF n ok)) v v := by
+theorem changePw_good (n : GoString) (ok : Prop) (k : Option (List w8)) (v : AAV) :
+    GoodStep (stepOf (userChangePasswordF n ok k)) v v := by
   intro st o hf ho
   unfold stepOf at ho
   subst ho

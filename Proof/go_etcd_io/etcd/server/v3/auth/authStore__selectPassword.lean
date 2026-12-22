@@ -76,7 +76,7 @@ theorem auth.authStore.selectPassword.wp_proof
         · iapply ownSlice_nil
         ipureintro
         unfold selectPwOk selectPwBytes
-        have hc : password ≠ [] ∧ hashed = [] := by constructor <;> simp_all
+        have hc : password ≠ [] ∧ ([] : GoString) = [] := ⟨by simp_all, rfl⟩
         rw [if_pos hc, if_pos hc]
         refine ⟨⟨?_, ?_⟩, fun h hh' => by cases hh'⟩
         · intro h; rw [Hei.1] at h; cases h
@@ -86,7 +86,7 @@ theorem auth.authStore.selectPassword.wp_proof
         iapply HΦ
         iexists hs; iframe Hh; ipureintro
         unfold selectPwOk selectPwBytes
-        have hc : password ≠ [] ∧ hashed = [] := by constructor <;> simp_all
+        have hc : password ≠ [] ∧ ([] : GoString) = [] := ⟨by simp_all, rfl⟩
         rw [if_pos hc, if_pos hc]
         exact ⟨⟨fun _ => Hcond.1, fun _ => Hnil⟩, fun h hh' => by cases hh'⟩
     · -- decoded

@@ -154,13 +154,10 @@ def putUserRec (st : AuthState) (ur : UserRec) (k : Option (List w8)) : AuthStat
     noPwUsers := setNoPw st.noPwUsers ur.name ur.noPassword
     pws := setPw st.pws ur.name k }
 
-/-- What is known of a record's password (`k`) is true of it. -/
-def pwKnown (k : Option (List w8)) (ur : UserRec) : Prop := ∀ h, k = some h → ur.password = h
-
-theorem pwKnown_none (ur : UserRec) : pwKnown none ur := fun _ h => by cases h
-
-theorem putUserRec_same (st : AuthState) (ur : UserRec) (h : ur.noPassword = st.noPw ur.name) :
-    putUserRec st ur (st.pws !! ur.name) = putUser st ur.name ur.roles := by
+theorem putUserRec_same (st : AuthState) (ur : UserRec) (k : Option (List w8))
+    (h : ur.noPassword = st.noPw ur.name) (hk : k = st.pws !! ur.name) :
+    putUserRec st ur k = putUser st ur.name ur.roles := by
+  subst hk
   unfold putUserRec putUser; rw [setNoPw_same _ _ _ h, setPw_same]
 
 theorem putUserRec_noPw (st : AuthState) (ur : UserRec) (o : Option (List w8)) (k : GoString) :
@@ -174,6 +171,13 @@ theorem putUserRec_pws (st : AuthState) (ur : UserRec) (o : Option (List w8)) (k
 /-- `UserChangePassword`'s write: what is known of `name`'s password. -/
 def changePw (st : AuthState) (name : GoString) (k : Option (List w8)) : AuthState :=
   { st with pws := setPw st.pws name k }
+
+/-- A put of a user's record that changes only its password is `changePw`. -/
+theorem putUserRec_changePw (st : AuthState) (ur : UserRec) (k : Option (List w8))
+    (hr : st.users !! ur.name = some ur.roles) (hn : ur.noPassword = st.noPw ur.name) :
+    putUserRec st ur k = changePw st ur.name k := by
+  unfold putUserRec putUser changePw
+  rw [setNoPw_same _ _ _ hn, GMap.insert_id _ _ _ hr]
 
 /-- `UserAdd`'s write: the user `name` with no roles and the `NoPassword` option `nob`. The model says
 nothing of its password (`pws`), which no client needs. -/
@@ -351,8 +355,8 @@ theorem permKeysOk_enabled (st : AuthState) (b : Bool) (h : permKeysOk st) :
 theorem permKeysOk_putUser (st : AuthState) (name : GoString) (roles : User) (h : permKeysOk st) :
     permKeysOk (putUser st name roles) := h
 
-theorem permKeysOk_putUserRec (st : AuthState) (ur : UserRec) (h : permKeysOk st) :
-    permKeysOk (putUserRec st ur) := h
+theorem permKeysOk_putUserRec (st : AuthState) (ur : UserRec) (k : Option (List w8))
+    (h : permKeysOk st) : permKeysOk (putUserRec st ur k) := h
 
 theorem permKeysOk_addUser (st : AuthState) (name : GoString) (nob : Bool) (h : permKeysOk st) :
     permKeysOk (addUser st name nob) := h

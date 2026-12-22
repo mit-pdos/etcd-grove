@@ -228,7 +228,7 @@ theorem adminStateR_wf (rq : apply.IRRModel) (st st' : auth.AuthState) (h : hist
           · cases hn; exact auth.permKeysOk_bump _ (auth.permKeysOk_delUser _ _ hs)
       · subst hR; exact ⟨h, Nat.le_succ _⟩
     · split at hR <;> rename_i m hm
-      · refine authRelState_wf _ (auth.stepSmall_userChangePassword m.name _) ?_ st st' h hR
+      · refine authRelState_wf _ (auth.stepSmall_userChangePassword m.name _ _) ?_ st st' h hR
         intro s s' hs hn
         simp only [auth.stepOf, auth.userChangePasswordF] at hn
         split at hn

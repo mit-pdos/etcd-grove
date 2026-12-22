@@ -185,7 +185,8 @@ def authBucketsAre (st : auth.AuthState) (D : AuthData) : Prop :=
 
 /-- **The users bucket `m` holds the state `st`'s users with the records `dU`** (F-enc): a name
 is in `m` iff a user of `st`; its value is `dU n`'s encoding, a record of that name whose roles are
-the state's, sorted, each valid UTF-8 (`usersDec`), and whose `NoPassword` is the state's (`noPw`). -/
+the state's, sorted, each valid UTF-8 (`usersDec`), and whose `NoPassword` is the state's (`noPw`),
+and whose password the one the state knows, if any (`pws`). -/
 def usersAt (st : auth.AuthState) (m : backend.BktData) (dU : GoString → auth.UserRec) : Prop :=
   (∀ n, (m.lookup n).isSome ↔ (st.users.lookup n).isSome) ∧
   ∀ n v, m.lookup n = some v → v = auth.userEncode (dU n) ∧ (dU n).name = n ∧
@@ -250,12 +251,12 @@ theorem userOutD_are (st : auth.AuthState) (m : backend.BktData) (u : Loc) (name
       have := hu1 name; rw [hl] at this; simpa using this
     rw [this]
   | some v =>
-    obtain ⟨-, hn, hs, hsort, hnp, -⟩ := hu2 name v hl
+    obtain ⟨-, hn, hs, hsort, hnp, hkn, -⟩ := hu2 name v hl
     rw [hs]
     iintro H
     iexists dU name
     iframe H
-    ipureintro; exact ⟨hn, rfl, hsort, hnp⟩
+    ipureintro; exact ⟨hn, rfl, hsort, hnp, hkn⟩
 
 /-- As `userOutD_are`, the message as `proto.Unmarshal` returns it (`auth.userOutX`). -/
 theorem userOutDX_are (st : auth.AuthState) (m : backend.BktData) (u : Loc) (name : GoString)
@@ -269,12 +270,12 @@ theorem userOutDX_are (st : auth.AuthState) (m : backend.BktData) (u : Loc) (nam
       have := hu1 name; rw [hl] at this; simpa using this
     rw [this]
   | some v =>
-    obtain ⟨-, hn, hs, hsort, hnp, -⟩ := hu2 name v hl
+    obtain ⟨-, hn, hs, hsort, hnp, hkn, -⟩ := hu2 name v hl
     rw [hs]
     iintro H
     iexists dU name
     iframe H
-    ipureintro; exact ⟨hn, rfl, hsort, hnp⟩
+    ipureintro; exact ⟨hn, rfl, hsort, hnp, hkn⟩
 
 theorem roleOutD_are (st : auth.AuthState) (m : backend.BktData) (r : Loc) (name : GoString)
     (dR : GoString → auth.RoleRec) (h : rolesAt st m dR) :
