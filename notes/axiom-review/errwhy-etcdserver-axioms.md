@@ -1,0 +1,79 @@
+# The error reasons in the preconditions of four `EtcdServer` axioms (#101 item 6, 2026-12-22)
+
+The axioms: `EtcdServer.monitorClusterVersions.implOk`, `EtcdServer.monitorStorageVersion.implOk`,
+`EtcdServer.leaseTimeToLive.implOk` and `EtcdServer.leaseTimeToLive.implOk_peerProto`
+(`Proof/go_etcd_io/etcd/server/v3/etcdserver/ImplOk.lean`). Their triples are unchanged; definitions their
+preconditions reach say more about a refused put. The two grpc axioms the same work touches are in
+`handlerdescs-permdenied-refusals.md`.
+
+## `resultIsWOn` has a mixed sign: who triggers a request's waiter
+
+`resultIsWOn` (what the apply thread hands a waiting proposer; stronger by its new conjunct `putRejTie`, by `adminTieAr`'s
+clause that an admin request's error left the state as it was, and by `authnOut` below) is what
+`wait.Wait.Register` promises on its channel and what `Wait.Trigger` asks of a non-nil value (`waitTrig`). In the
+precondition of `Trigger`'s triple a stronger predicate asks more of the function, so there the axiom claims more than
+before. It stays true because none of the four functions triggers a waiter with a value. Every call of `s.w.Trigger`
+at the pin (`a6650bcb13a0`, paths below `server/etcdserver/`): `configure` (`server.go:1827, 1851`), the apply thread
+(`server.go:1996, 2044, 2063`), `processInternalRaftRequestOnce` (`v3_server.go:1120, 1132`, both with `nil`).
+
+| axiom | what the Go function reaches | `Trigger` |
+|---|---|---|
+| `monitorClusterVersions` | `UpdateClusterVersionIfNeeded` → `UpdateClusterVersion` (`adapters.go`, on a `GoAttach` goroutine) → `updateClusterVersionV3` (`server.go:2364`) → `raftRequest` (`:2383`) → `processInternalRaftRequestOnce` | only with `nil` |
+| `monitorStorageVersion` | `UpdateStorageVersionIfNeeded` (`version/monitor.go`): reads the versions and the downgrade info, `schema.UnsafeMigrate` under the backend's lock | never |
+| `leaseTimeToLive.implOk`, `implOk_peerProto` | `leaseTimeToLiveAsPrimary` (`lease_primary.go:294`: `waitAppliedIndex`, `lessor.Lookup`, `leaseFreshRead`, `waitLeaseAckWindow`), `waitLeader`, `TimeToLiveHTTP` to another member | never |
+
+A `nil` trigger does not owe `resultIsWOn`: `Trigger`'s precondition has a disjunct for it
+(`⌜x = GoInterface.nil⌝ ∗ handoffConsumer γh false ∗ waitRegd γw id γh.takenName`,
+`Proof/go_etcd_io/etcd/pkg/v3/wait/Defs.lean:147-149`), which both cleanup calls use.
+
+This is by reading the Go, not proved in Lean. coordinator-E accepted it (#101 7959523635). **Recheck it if any of
+these bodies changes.**
+
+## `authnOut`: `Authenticate`'s error is neither of the two
+
+Besides `putRejTie`, `resultIsWOn` (`ReqOn.lean`) says more without a change of its own text: it contains
+`apply.authnOut`, whose error now carries
+`⌜e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝`: the apply's `Authenticate` never refuses with those two. In the Go
+(paths below `server/`):
+
+- `authStore.Authenticate` returns `ErrAuthNotEnabled`, `ErrAuthFailed`, or what the token provider's `assign` returns
+  (`auth/store.go:337-363`); `CheckPassword` returns `ErrAuthNotEnabled`, `ErrNoPasswordUser` or `ErrAuthFailed`
+  (`:365-397`).
+- The two errors are made only at `auth/store.go:430, 876, 894, 906, 926, 938`, `etcdserver/v3_server.go:586, 618, 714,
+  767, 1291` and `etcdserver/api/v3rpc/auth.go:202`. None is on `Authenticate`'s path (`v3_server.go:840-892`), and the
+  apply asks no admin permission for it (`etcdserver/apply/auth.go:244-275`).
+- The providers' `assign`: `auth/simple_token.go:215-227`, `auth/jwt.go:93-125`, `auth/nop.go:31`.
+
+The same fact is in the token provider's contract (`auth/InvAuth.lean`). Its request-side form `tokenProviderOk` is on the
+premise side of the two `leaseTimeToLive` axioms and of `authStore.AuthInfoFromTLS.implOk`. Its apply-side form
+`tokenProviderOkA` is at both signs in the two `leaseTimeToLive` axioms, through `srvUberOn` (below). The contract is
+proved for the simple provider (`tokenSimple_okA_run`, `auth/TokenKeeperRun.lean`, linked for the server at
+`etcdserver/AuthSrvLinked.lean:154`) and for the nop provider (`auth.tokenNop_ok`, `auth/TokenNop.lean`, which no proof
+uses). **jwt with auth on is covered by no proof, before or after**: only `tokenProviderOff_jwt` (`auth/TokenOff.lean`) is
+proved, and `newTokenProviderJWT.implOk` has postcondition `True`.
+
+`grpcErrMapAuthOk` (`v3rpc/Base.lean`) ties the texts of the two errors to their two variables in `togRPCError`'s map
+(`etcdserver/api/v3rpc/util.go:78, 85`; `api/v3rpc/rpctypes/error.go:62, 69`). `logUnaryRequestStats.implOk` reaches it
+through its precondition `isPkgInit`, on the premise side, with postcondition `True`. The package's initializer proves it.
+
+## `srvUberOn`: what the two `leaseTimeToLive` axioms assume of the uber-applier
+
+`isServerReadM` holds `srvUberOn` (`ServerOnDefs.lean`, through `srvKVInvsU`): from the uber-applier's auth layer (`srvUberBase`), its KV and
+admin contracts. The contracts are on the premise side; what `srvUberOn` takes is on the claim side, so where a definition
+there got stronger, the axioms claim more. By the mechanical walk:
+
+| on the claim side | who gives it (proved) |
+|---|---|
+| `srvUberBase`, `authStoreLatestM`, `isAuthStoreL`, `permCheck2L`, `permCheck3L`, `permRefusalL` | the real store's invariant: `apply.isAuthStoreL_of_authInv` (`apply/AuthLatest.lean`), linked at `Results.lean:1237` with the proved `auth_put_permitted_latest` and its siblings |
+| `isAuthStepsX` (with `authnOut` at both signs) | the real store's invariant: `apply.isAuthStepsX_of_authInvTBU` (`apply/AuthStepsX.lean`), from the proved specs of the twelve admin methods; linked for the server through `StoreLatest.lean` |
+| `tokenProviderOkA` (at both signs; through `adminW`, `auth.tpAdmin`) | the server's construction: `tokenSimple_okA_run`, linked at `AuthSrvLinked.lean:154`, kept by the store as `auth.tpAdmin` (`auth/NewAuthStoreOn.lean`); each admin step gives it back |
+
+`srvUberOn` itself is proved: `srvUberOn_of_kit` (`UberKit.lean`) from `srv_uber_kit_on` (`Results.lean:2005`).
+
+Why the two functions cannot depend on it: only the apply thread uses `s.uberApply` (`server.go:2032`); it is set at
+start and when a snapshot is installed (`:406, :1218`). `leaseTimeToLive` calls none of these, proposes nothing, and has
+no put path. **Recheck it if `leaseTimeToLive` or the uses of `s.uberApply` change.**
+
+This rests on reading the Go. The new `leaseTimeToLive` axioms could not be derived from the old ones in Lean: `srvUberOn`
+old and new are equivalent only through proofs that need instances the axioms do not have (`HasExt` of `reflectExt`,
+`clockExt`, `Fs.fsExt` and `idIssueExt`), and those were not added.
