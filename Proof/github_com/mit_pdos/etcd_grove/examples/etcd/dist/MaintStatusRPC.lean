@@ -45,12 +45,13 @@ abbrev statusPin (s : Loc) (A : v3rpc.KVAns GF) (E : apply.AEnv GF) : IProp GF :
   iprop(A.revR ∗ defragCall s E)
 
 /-- The inner method's answer: always a frozen response, whose header holds the header's ids `cid`,
-`mid` and whose learner flag satisfies `L`. -/
+`mid`, whose learner flag satisfies `L`, and whose downgrade info is absent or not enabled. -/
 abbrev statusResult (s : Loc) (A : v3rpc.KVAns GF) (E : apply.AEnv GF) (cid mid : w64)
     (L : Bool → Prop) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop(A.revR ∗ defragCall s E ∗ ⌜err = GoInterface.nil⌝ ∗
     ∃ c : StatusRespC, statusRespRoC resp c ∗
-      ⌜(∃ h, c.header = some h ∧ h.clusterId = cid ∧ h.memberId = mid) ∧ L c.isLearner⌝)
+      ⌜(∃ h, c.header = some h ∧ h.clusterId = cid ∧ h.memberId = mid) ∧ L c.isLearner ∧
+        ∀ di, c.downgradeInfo = some di → di.enabled = false⌝)
 
 abbrev statusSlot (s : Loc) (A : v3rpc.KVAns GF) (E : apply.AEnv GF) : IProp GF :=
   iprop(statusPin s A E ∗ E.RD)

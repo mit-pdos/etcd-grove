@@ -43,13 +43,13 @@ instance membership.beSaveDgOk_persistent (bi : GoInterfaceOk) (d : Loc)
 of a record `d` the caller owns (holding `di`; `DowngradeInfoSet`'s fresh `&d`): the record becomes
 read-only (the cluster's downgrade slot keeps it, `rcDgSlot`: nothing writes it afterwards); with `v3` it
 calls the backend's save of the record (`c.be`, an interface `bi` read-only, the caller's triple from `Ps`
-to `Qs`), then sets `c.downgradeInfo = d`, under the lock. (#102 item 11, 2026-12-22) If the record is enabled, its target is
-one the version monitor may take (`version.targetOk`, the slot's). -/
+to `Qs`), then sets `c.downgradeInfo = d`, under the lock. (#102 item 10, 2026-12-22) Only for a record that is not
+enabled (`version.dgRecOk`, the slot's): the spec does not cover enabling a downgrade. -/
 abbrev membership.RaftCluster.SetDowngradeInfo.spec : Prop :=
   ∀ (c : Loc) (RM : membership.RcSide GF) (d : Loc)
     (di : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo) (v3 : Bool) (dqb : DFrac)
     (bi : GoInterfaceOk) (Ps Qs : IProp GF),
-  (di.Enabled' = true → version.targetOk di.TargetVersion') →
+  version.dgRecOk di.Enabled' di.TargetVersion' →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
       membership.isRaftClusterG c RM ∗ d ↦ di ∗ membership.rcBeAddr c ↦{dqb} GoInterface.ok bi ∗
       (if v3 then iprop(membership.beSaveDgOk bi d di Ps Qs ∗ Ps) else iprop(True)) }}

@@ -68,7 +68,7 @@ theorem membership.RaftCluster.DowngradeInfo.wp_proof :
     iapply HΦ
     iexists _, _
     iframe
-    ipureintro; intro h; cases h
+    ipureintro; exact rfl
   · -- a read-only record: a fresh copy of its fields
     icases Hcase with (%Hn | ⟨%d, #Hd, %Hdt⟩)
     · exact absurd Hn Hif

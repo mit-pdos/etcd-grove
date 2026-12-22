@@ -727,7 +727,7 @@ which sorts below the bound) is fatal in `unsafePut` (`batch_tx.go:183-188`); no
 `issues/etcd-backend-put-value-too-large-fatal.md`).) (#102 item 11, 2026-12-22) `SetVersion` that saves nothing
 (`b = false`: an entry the backend already has, replayed) is of a backend that holds a version
 (`clusterVerIn r.bk`), so a set version is always one the backend has (`membership.clusterVerTie`, in `RO`);
-`SetDowngradeInfo`'s enabled record has a target the version monitor may take (`version.targetOk`). -/
+`SetDowngradeInfo`'s record is not enabled (`version.dgRecOk`, #102 item 10). -/
 def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF)
     (RW : IProp GF)
     (Pr : mvcc.KBReal → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
@@ -764,7 +764,7 @@ def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.
           RO (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r) }}) ∗
     □ (∀ (d : Loc) (di : etcdserver.version.DowngradeInfo) (b : Bool) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
       {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗
-          ⌜di.Enabled' = true → version.targetOk di.TargetVersion'⌝ ∗ RW }}
+          ⌜version.dgRecOk di.Enabled' di.TargetVersion'⌝ ∗ RW }}
         (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty @!!
           go!"SetDowngradeInfo")) (Val #d)) (Val #b))
       {{ RET #(); cPost b Pre Post True ∗ bkRT B ∗ BT B ∗ RW }}))
@@ -807,7 +807,7 @@ def isClusterRest (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : m
           RO (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r) }}) ∗
     □ (∀ (d : Loc) (di : etcdserver.version.DowngradeInfo) (b : Bool) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
       {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗
-          ⌜di.Enabled' = true → version.targetOk di.TargetVersion'⌝ ∗ RW }}
+          ⌜version.dgRecOk di.Enabled' di.TargetVersion'⌝ ∗ RW }}
         (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty @!!
           go!"SetDowngradeInfo")) (Val #d)) (Val #b))
       {{ RET #(); cPost b Pre Post True ∗ bkRT B ∗ BT B ∗ RW }}))

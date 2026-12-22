@@ -45,9 +45,26 @@ def version.serverStrOk (s : GoString) : Prop :=
   ∀ x, semver.parseStrict (strings.trimPrefix s go!"v") = some x → version.mmAtMost x
 
 /-- What an enabled downgrade's target must be: it parses (`GetTargetVersion` is `semver.MustParse`), and it is
-`mmAtMost`. -/
+`mmAtMost`. So `3.7` is not one, though a `3.8` cluster could be downgraded to it (`apply.clusterMMOk`). -/
 def version.targetOk (s : GoString) : Prop :=
   ∃ x, semver.parse s = some x ∧ version.mmAtMost x
+
+/-- **What a downgrade record `{TargetVersion: tv, Enabled: en}` of the cluster may be** (#102 item 10, 2026-12-22): one
+that is not enabled. It holds because no downgrade is ever enabled in the deployment. A record comes from three places:
+`NewCluster`'s literal is `{Enabled: false}`; `Recover` loads nil (`membership.clusterImageOk`: the image holds no
+record); and `SetDowngradeInfo` runs only for a committed `DowngradeInfoSet`, which `apply.rqOk` admits no proposal of.
+Each proposer shows `rqOk` of its own request. `EtcdServer.downgradeEnable` proposes one only for the target `minor - 1` of the
+cluster's version, and no client asks for that target; its spec takes this as a premise, for its caller to discharge.
+
+To admit downgrades, change this definition to `en = true → ` the rule for the target, and also widen
+`apply.clusterMMOk`: the cluster's version becomes the target, which `clusterMMOk` excludes (`3.7` at `3.8`), and so does
+`version.targetOk`, through `mmAtMost`. Then drop `rqOk`'s clause. The proofs that use `en = false` break then. -/
+def version.dgRecOk (en : Bool) (_tv : GoString) : Prop := en = false
+
+/-- What the version monitor uses of a record: an enabled one's target would be `targetOk`. -/
+theorem version.dgRecOk.target {en : Bool} {tv : GoString} (h : version.dgRecOk en tv) :
+    en = true → version.targetOk tv := fun he => by
+  unfold version.dgRecOk at h; rw [h] at he; cases he
 
 /-- A `major.minor.0` this server accepts, printed, is a cluster version a member may propose. -/
 theorem version.render_mm0 {x : github_com.Masterminds.semver.v3.Version} (h : version.mmAtMost x) (o : GoString) :
@@ -94,7 +111,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.version.Assumptions
 `Tok` is what the monitor's goroutine holds for them.
 * `GetClusterVersion()`: `nil` or a version, read-only, whose `major.minor` is `3.0` or this server's
   (`apply.clusterMMOk`; #102 item 10).
-* `GetDowngradeInfo()`: `nil` or a downgrade record, whose target is `targetOk` when it is enabled.
+* `GetDowngradeInfo()`: `nil` or a downgrade record, which is not enabled (`dgRecOk`).
 * `GetMembersVersions()`: a map of the members' versions, `nil` for a member that did not answer, whose server
   versions are `serverStrOk`.
 * `UpdateClusterVersion(ver)`: of a version a member may propose. -/
@@ -107,7 +124,7 @@ def version.monitorServerOk (Tok : IProp GF) (sv : GoInterface) : IProp GF :=
       {{ (d : Loc), RET #d; Tok ∗
           (⌜d = null⌝ ∨ ∃ (tv : GoString) (en : Bool),
             d ↦□ go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo.mk tv en ∗
-            ⌜en = true → version.targetOk tv⌝) }}) ∗
+            ⌜version.dgRecOk en tv⌝) }}) ∗
     (□ {{ Tok }} (App (Val #(methods ty go!"GetMembersVersions" v)) (Val #()))
       {{ (m : Loc), RET #m; Tok ∗ ∃ M : GMap GoString Loc, m ↦$ M ∗
           [∗map] _k ↦ p ∈ M, ⌜p = null⌝ ∨
