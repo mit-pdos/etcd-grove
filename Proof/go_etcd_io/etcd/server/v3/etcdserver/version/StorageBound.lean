@@ -49,10 +49,12 @@ theorem storageVersionOk.svAccepts [GooseExts] {v : GoString}
       rw [hf] at hx; rw [hfs] at hs
       obtain rfl := Option.some.inj hx
       obtain rfl := Option.some.inj hs
+      have h1' : f.1 = fs.1 := h1
+      have h2' : f.2.1 = fs.2.1 := h2
       have h3 := h f fs hf hfs h1 h2
       intro o
       unfold semver.lessThan semver.compare semver.cmpSeg
-      simp only [h1, h2, h3, Int.lt_irrefl, ↓reduceIte, ne_eq, not_true_eq_false, true_and]
+      simp only [h1', h2', h3, Int.lt_irrefl, ↓reduceIte, ne_eq, not_true_eq_false, true_and]
       split
       · decide
       · decide

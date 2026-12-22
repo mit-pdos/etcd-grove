@@ -814,7 +814,7 @@ theorem batchLocked_hvWf (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (c :
   · iexists t, db
     iframe
     iframe #
-    ipureintro; exact ⟨Hfk, Hok, Hwf⟩
+    ipureintro; exact ⟨⟨Hfk, Hok⟩, Hwf⟩
   · ipureintro; exact (Hfk.1.2.2 rfl).2.1
 
 /-- **The deleted safe-range entries are a client's view's** (the user's decision, 2026-11-04,
