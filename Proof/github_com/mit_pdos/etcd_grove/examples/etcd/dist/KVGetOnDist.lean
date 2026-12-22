@@ -123,6 +123,8 @@ theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
       isplit
       · ipureintro; exact ⟨Herr.1, Herr.2.2⟩
       iintro -
+      rw [show (rangeWireOf (opGetModel key gs)).key = (opGetModel key gs).key from rfl,
+        show (rangeWireOf (opGetModel key gs)).base.rangeEnd = (opGetModel key gs).base.rangeEnd from rfl]
       iapply Hwhy; itrivial
     · imodintro
       iapply HΦ
