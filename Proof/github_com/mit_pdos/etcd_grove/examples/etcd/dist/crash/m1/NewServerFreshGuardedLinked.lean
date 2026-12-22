@@ -2896,9 +2896,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   · isplitl [HIt]
     · iexact HIt
     · iexact HRDI
-  imod threadPool.initL srvRevokeInnerN 2
-      iprop((sync.ownRWMutex (srvLeadTimeMuAddr s) (leadTimeP s) ∗ srvTrReader s) ∗ RD) _ srvRevokePoolN
-      (by unfold srvRevokePoolN backend.rdPoolN; omega) $$ HIp with ⟨%γI, #HIp⟩
+  imod srvRevokeInnerPools_alloc s RD _ (by unfold srvRevokePoolN backend.rdPoolN; omega) $$ HIp with #HIp
   -- (revoke-open, 2026-11-06) the revocation's built part: the inner pool from `leadTimeMu`'s rest
   -- and the auth store's stock of tickets (`authRdN`'s `2 ^ 28`), `raftPool`, the store's pointer
   -- (prove-ps2-srvgoroutines, 2026-11-24) `publishV3`'s resources: the channel, the attributes, and one
@@ -2922,7 +2920,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   ihave #Hrvkb : srvRevokeBuilt s (Eguard : apply.AEnv etcdDistGF) $$ []
   · iapply srvRevokeBuilt_intro s _ astl
     isplitr
-    · iapply srvRevokeInnerPool_intro s _ γI
+    · iapply srvRevokeInnerPool_intro s _
       iexact HIp
     iframe HrPool
     rw [← Hastl]

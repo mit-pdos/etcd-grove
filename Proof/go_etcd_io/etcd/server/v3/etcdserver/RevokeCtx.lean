@@ -116,12 +116,27 @@ instance srvRevokeOuterPool_persistent (s : Loc) (γr : ReadNames) (γg : GoName
   iprop(∃ γ : GName, threadPool.isThreadPoolL srvRevokeOuterN 2 γ
     iprop(srvWgReaderAt s γg ∗ srvReadReader s γr) ∗ threadPool.ownThreadLoan γ)
 
+/-- The namespace of the inner pool's copy at level 1. -/
+def srvRevokeInnerN1 : Namespace := nroot .@ "srvRevokeInner1"
+
+/-- **The inner pool's slots** `srvLeadTimeReader s ∗ RD`, as `NewServer` pools them before its environment is built
+(sealed; persistent): a level-2 pool, and (#102 item 11, 2026-12-22), where threads have no level 2 (`threadBound ≤ 2`), a
+level-1 pool too, for a goroutine which has only a level of its own and does not know the thread bound (`GoAttach`'s
+`updateClusterVersionV3`, `srvRevokeBuilt_tokBorrow`). -/
+@[no_expose] def srvRevokeInnerPools (s : Loc) (RD : IProp GF) : IProp GF :=
+  iprop((∃ γ : GName, threadPool.isThreadPoolL srvRevokeInnerN 2 γ iprop(srvLeadTimeReader s ∗ RD)) ∗
+    (⌜2 < threadBound GF⌝ ∨
+      ∃ γ : GName, threadPool.isThreadPoolL srvRevokeInnerN1 1 γ iprop(srvLeadTimeReader s ∗ RD)))
+
+instance srvRevokeInnerPools_persistent (s : Loc) (RD : IProp GF) :
+    Persistent (srvRevokeInnerPools (GF := GF) s RD) := by
+  unfold srvRevokeInnerPools; infer_instance
+
 /-- **The inner pool `I`** (revoke-open Q7; level 2, per-type stage B: until then 1; sealed): what an inner goroutine holds for its
 `WithRoot` and `LeaseRevoke`, a reader slot of `leadTimeMu` and the auth store's reader resource.
-Built by `NewServer` from `leadTimeMu`'s rest and `E.RD`'s supply (Q6; `srvRevokeInnerPool_intro`). -/
+Built by `NewServer` from `leadTimeMu`'s rest and `E.RD`'s supply (Q6; `srvRevokeInnerPools_alloc`). -/
 @[no_expose] def srvRevokeInnerPool (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  iprop(∃ γ : GName, threadPool.isThreadPoolL srvRevokeInnerN 2 γ
-    iprop(srvLeadTimeReader s ∗ E.RD))
+  srvRevokeInnerPools s E.RD
 
 instance srvRevokeInnerPool_persistent (s : Loc) (E : apply.AEnv GF) :
     Persistent (srvRevokeInnerPool (GF := GF) s E) := by
@@ -142,17 +157,40 @@ theorem srvRevokeOuterPool_intro (s : Loc) (γr : ReadNames) (γg : GoNames) (γ
   iexists γ
   iexact H
 
-/-- **The inner pool, from a pool of `leadTimeMu`'s slots** (`NewServer`, which pairs the slots
-in their own form: `srvLeadTimeReader` unfolded; rdslot, 2026-11-22: each with a reader slot of
-the transport, `srvTrReader`). (Moved from `NewServer.lean`, review round 1.) -/
-theorem srvRevokeInnerPool_intro (s : Loc) (E : apply.AEnv GF) (γ : GName) :
-    threadPool.isThreadPoolL srvRevokeInnerN 2 γ
-        iprop((sync.ownRWMutex (srvLeadTimeMuAddr s) (leadTimeP s) ∗ srvTrReader s) ∗ E.RD) ⊢
-      srvRevokeInnerPool s E := by
-  unfold srvRevokeInnerPool srvLeadTimeReader
-  iintro #H
-  iexists γ
-  iexact H
+/-- **The inner pool's slots, pooled** (`NewServer`, which pairs the slots in their own form: `srvLeadTimeReader`
+unfolded; rdslot, 2026-11-22: each with a reader slot of the transport, `srvTrReader`). (Moved from `NewServer.lean`,
+review round 1.) -/
+theorem srvRevokeInnerPools_alloc (s : Loc) (RD : IProp GF) (Em : CoPset)
+    (h : threadBound GF ≤ srvRevokePoolN + 1) :
+    ([∗list] _x ∈ List.replicate srvRevokePoolN (),
+        iprop((sync.ownRWMutex (srvLeadTimeMuAddr s) (leadTimeP s) ∗ srvTrReader s) ∗ RD)) ⊢
+      |={Em}=> srvRevokeInnerPools s RD := by
+  have hN : srvRevokePoolN = 1 + (srvRevokePoolN - 1) := by unfold srvRevokePoolN backend.rdPoolN; omega
+  have hN2 : 1 ≤ srvRevokePoolN - 1 := by unfold srvRevokePoolN backend.rdPoolN; omega
+  by_cases hT : 2 < threadBound GF
+  · iintro HL
+    imod threadPool.initL srvRevokeInnerN 2 _ Em srvRevokePoolN h $$ HL with ⟨%γ, #HI⟩
+    imodintro
+    unfold srvRevokeInnerPools srvLeadTimeReader
+    isplitl
+    · iexists γ; iexact HI
+    ileft; ipureintro; exact hT
+  · generalize hk : srvRevokePoolN - 1 = k at hN hN2
+    rw [hN, ← List.replicate_append_replicate]
+    iintro HL
+    ihave ⟨HL1, HL⟩ := (BigSepL.bigSepL_append).1 $$ HL
+    imod threadPool.initL srvRevokeInnerN1 1 _ Em 1 (by omega) $$ HL1 with ⟨%γ1, #HI1⟩
+    imod threadPool.initL srvRevokeInnerN 2 _ Em k (by omega) $$ HL with ⟨%γ, #HI⟩
+    imodintro
+    unfold srvRevokeInnerPools srvLeadTimeReader
+    isplitl
+    · iexists γ; iexact HI
+    iright; iexists γ1; iexact HI1
+
+/-- **The inner pool, from its pooled slots** (`NewServer`). -/
+theorem srvRevokeInnerPool_intro (s : Loc) (E : apply.AEnv GF) :
+    srvRevokeInnerPools (GF := GF) s E.RD ⊢ srvRevokeInnerPool s E := by
+  unfold srvRevokeInnerPool; exact .rfl
 
 /-- **What `NewServer` builds for the revocation** (sealed; persistent): the inner pool, the
 transport's pool of `lgMu` readers (`raftPool`, leveled at 1, Q3), the auth store's concrete
@@ -269,7 +307,8 @@ theorem srvRevokeCtx_innerBorrow (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (
   iunfold srvRevokeBuilt at Hb
   icases Hb with ⟨#HI, -, -, -⟩
   iunfold srvRevokeInnerPool at HI
-  icases HI with ⟨%γ, #HI⟩
+  iunfold srvRevokeInnerPools at HI
+  icases HI with ⟨⟨%γ, #HI⟩, -⟩
   imod threadPool.borrowL_lc srvRevokeInnerN 2 γ iprop(srvLeadTimeReader s ∗ E.RD) Em HN
     $$ [Hlc HI H1] with ⟨HR, Hl⟩
   · iframe Hlc H1; iexact HI
@@ -302,7 +341,8 @@ theorem srvRevokeBuilt_innerBorrow (s : Loc) (E : apply.AEnv GF) (Em : CoPset)
   iunfold srvRevokeBuilt at Hb
   icases Hb with ⟨#HI, -, -, -⟩
   iunfold srvRevokeInnerPool at HI
-  icases HI with ⟨%γ, #HI⟩
+  iunfold srvRevokeInnerPools at HI
+  icases HI with ⟨⟨%γ, #HI⟩, -⟩
   imod threadPool.borrowL_lc srvRevokeInnerN 2 γ iprop(srvLeadTimeReader s ∗ E.RD) Em HN
     $$ [Hlc HI H2] with ⟨HR, Hl⟩
   · iframe Hlc H2; iexact HI
@@ -312,6 +352,71 @@ theorem srvRevokeBuilt_innerBorrow (s : Loc) (E : apply.AEnv GF) (Em : CoPset)
   iexists γ
   iframe Hl
   iexact HI
+
+/-- **A loan of the inner pool to a goroutine's levels** (sealed; exclusive; `srvRevokeBuilt_tokBorrow`): at level 2, the
+other levels kept, or, where threads have none, at level 1. -/
+@[no_expose] def srvRevokeTokLoan (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+  iprop((⌜2 < threadBound GF⌝ ∗ levelTok 1 ∗ threadTokFrom 3 ∗ srvRevokeInnerLoan s E) ∨
+    (⌜1 < threadBound GF⌝ ∗ threadTokFrom 2 ∗ ∃ γ : GName,
+      threadPool.isThreadPoolL srvRevokeInnerN1 1 γ iprop(srvLeadTimeReader s ∗ E.RD) ∗ threadPool.ownThreadLoan γ))
+
+/-- **Borrow the inner pool's slots with a goroutine's levels from 1** (#102 item 11, 2026-12-22), whatever the thread
+bound above 1: what `GoAttach` gives the goroutine it runs. -/
+theorem srvRevokeBuilt_tokBorrow (s : Loc) (E : apply.AEnv GF) (h1 : 1 < threadBound GF) :
+    £ 1 ∗ srvRevokeBuilt (GF := GF) s E ∗ threadTokFrom 1 ⊢
+      |={⊤}=> (srvLeadTimeReader s ∗ E.RD) ∗ srvRevokeTokLoan s E := by
+  iintro ⟨Hlc, #Hb, HT⟩
+  by_cases h2 : 2 < threadBound GF
+  · ihave ⟨H1, HT⟩ := (threadTokFrom_succ 1 h1).1 $$ HT
+    ihave ⟨H2, HT⟩ := (threadTokFrom_succ 2 h2).1 $$ HT
+    imod srvRevokeBuilt_innerBorrow s E ⊤ (fun _ _ => CoPset.mem_full) $$ [Hlc H2] with ⟨HR, Hl⟩
+    · iframe Hlc H2; iexact Hb
+    imodintro
+    iframe HR
+    iunfold srvRevokeTokLoan
+    ileft
+    iframe H1 HT Hl
+    ipureintro; exact h2
+  · iunfold srvRevokeBuilt at Hb
+    icases Hb with ⟨#HI, -, -, -⟩
+    iunfold srvRevokeInnerPool at HI
+    iunfold srvRevokeInnerPools at HI
+    icases HI with ⟨-, (%h | ⟨%γ, #HI⟩)⟩
+    · exact absurd h h2
+    ihave ⟨H1, HT⟩ := (threadTokFrom_succ 1 h1).1 $$ HT
+    imod threadPool.borrowL_lc srvRevokeInnerN1 1 γ iprop(srvLeadTimeReader s ∗ E.RD) ⊤ (fun _ _ => CoPset.mem_full)
+      $$ [Hlc H1] with ⟨HR, Hl⟩
+    · iframe Hlc H1; iexact HI
+    imodintro
+    iframe HR
+    iunfold srvRevokeTokLoan
+    iright
+    isplitr
+    · ipureintro; exact h1
+    iframe HT
+    iexists γ
+    iframe Hl
+    iexact HI
+
+/-- **Give the slots back**, for the goroutine's levels. -/
+theorem srvRevokeTokLoan_giveBack (s : Loc) (E : apply.AEnv GF) :
+    srvRevokeTokLoan (GF := GF) s E ∗ srvLeadTimeReader s ∗ E.RD ⊢ |={⊤}=> threadTokFrom 1 := by
+  iintro ⟨Hl, Hlt, HRD⟩
+  iunfold srvRevokeTokLoan at Hl
+  icases Hl with (⟨%h2, H1, HT, Hl⟩ | ⟨%h1, HT, ⟨%γ, #HI, Hl⟩⟩)
+  · imod srvRevokeInnerLoan_giveBack s E ⊤ (fun _ _ => CoPset.mem_full) $$ [Hl Hlt HRD] with H2
+    · iframe
+    imodintro
+    iapply (threadTokFrom_succ 1 (by omega)).2
+    iframe H1
+    iapply (threadTokFrom_succ 2 h2).2
+    iframe
+  · imod threadPool.giveBackL srvRevokeInnerN1 1 γ iprop(srvLeadTimeReader s ∗ E.RD) ⊤ (fun _ _ => CoPset.mem_full)
+      $$ [Hl Hlt HRD] with H1
+    · iframe Hl Hlt HRD; iexact HI
+    imodintro
+    iapply (threadTokFrom_succ 1 h1).2
+    iframe
 
 /-- **The two pools a gRPC run borrows from the built part** (per-type stage B3, r5 §3.4): `raftPool`'s
 `lgMu` readers at level 1 and the inner pool `I` (`leadTimeMu` ∗ `E.RD`) at level 2, as the
@@ -324,7 +429,8 @@ theorem srvRevokeBuilt_runPools (s : Loc) (E : apply.AEnv GF) :
   iunfold srvRevokeBuilt at Hb
   icases Hb with ⟨#HI, #Hp, -, -⟩
   iunfold srvRevokeInnerPool at HI
-  icases HI with ⟨%γ₂, #HI⟩
+  iunfold srvRevokeInnerPools at HI
+  icases HI with ⟨⟨%γ₂, #HI⟩, -⟩
   iunfold raftPool at Hp
   icases Hp with ⟨%γ₁, #Hp⟩
   iexists γ₁, γ₂

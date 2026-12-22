@@ -109,7 +109,9 @@ theorem EtcdServer.updateClusterVersionV3.wp_proof [ExtSemantics clockExt] [Cloc
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     EtcdServer.updateClusterVersionV3.spec (GF := GF) (hG := hG) := by
   intro on s ver E ρ γr
-  wp_start as ⟨%Hon, %Hver, Hperm, #Hrd, #HrP, G1, Hlt, HRD, Hid⟩
+  wp_start as ⟨%Hon, %Hver, Hperm, #Hrd, #Hrvk, %HT1, HT, Hid⟩
+  ihave #HrP := srvRevokeBuilt_raftPool s E $$ Hrvk
+  ihave ⟨G1, HT⟩ := (threadTokFrom_succ 1 HT1).1 $$ HT
   subst Hon
   iunfold srvMonitorPermitM at Hperm
   icases Hperm with ⟨#Hreq, #HlgOk, ⟨%lid, -, #Hprop⟩⟩
@@ -151,7 +153,7 @@ theorem EtcdServer.updateClusterVersionV3.wp_proof [ExtSemantics clockExt] [Cloc
     (m := go!"etcdserver: server stopped")
     (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) $$ HNV
   ihave ⟨%eSt, #HeSt, %HptSt⟩ := errorsNewVar_ptr _ _ $$ HvSt
-  wp_auto_lc 1
+  wp_auto_lc 2
   -- `lg := s.Logger()`, with a slot of `lgMu`'s pool
   imod raftPool_borrowL (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hlc1 G1] with ⟨Hlr, Hloan⟩
   · iframe Hlc1 G1; iexact HrP
@@ -160,6 +162,10 @@ theorem EtcdServer.updateClusterVersionV3.wp_proof [ExtSemantics clockExt] [Cloc
   iapply fupd_wp
   imod raftLoanL_giveBack (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hloan Hlr] with G1
   · iframe
+  ihave HT := (threadTokFrom_succ 1 HT1).2 $$ [G1 HT]
+  · iframe
+  imod srvRevokeBuilt_tokBorrow s E HT1 $$ [Hlc2 HT] with ⟨⟨Hlt, HRD⟩, Hln⟩
+  · iframe Hlc2 HT; iexact Hrvk
   imodintro
   (try wp_auto)
   ipersist s
@@ -307,6 +313,10 @@ theorem EtcdServer.updateClusterVersionV3.wp_proof [ExtSemantics clockExt] [Cloc
     · iexact Hae
   (try wp_auto)
   wp_apply Hcancel
+  iapply fupd_wp
+  imod srvRevokeTokLoan_giveBack s E $$ [Hln Hlt HRD] with HT
+  · iframe
+  imodintro
   (try wp_auto)
   -- the outcome's log line
   wp_apply (wp_Is_any hIs err GoInterface.nil (by intro tii h; cases h)) $$ [] as %b1 -
@@ -325,7 +335,7 @@ theorem EtcdServer.updateClusterVersionV3.wp_proof [ExtSemantics clockExt] [Cloc
     · iframe #
     (try wp_auto)
     iapply HΦ
-    iframe
+    iframe HT
   | false =>
     (try wp_auto)
     wp_apply (wp_Is_any hIs err (GoInterface.ok eSt) HptSt) $$ [] as %b2 -
@@ -343,7 +353,7 @@ theorem EtcdServer.updateClusterVersionV3.wp_proof [ExtSemantics clockExt] [Cloc
       · iframe #
       (try wp_auto)
       iapply HΦ
-      iframe
+      iframe HT
     | false =>
       (try wp_auto)
       wp_apply hZE as %f0 -
@@ -356,7 +366,7 @@ theorem EtcdServer.updateClusterVersionV3.wp_proof [ExtSemantics clockExt] [Cloc
       · iframe #
       (try wp_auto)
       iapply HΦ
-      iframe
+      iframe HT
 
 end proof
 
