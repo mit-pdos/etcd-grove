@@ -76,10 +76,10 @@ def epOf (v : GoString) : endpoints.Endpoint := { Addr' := addrOf v, Metadata' :
 
 /-- **`List`'s map** of the key-values `kvs`: each key's endpoint. -/
 def epMap (kvs : List EtcdKv) : GMap GoString endpoints.Endpoint :=
-  kvs.foldl (fun m v => m.insert v.key (epOf v.value)) ∅
+  kvs.foldl (fun m v => <[v.key := epOf v.value]> m) ∅
 
 theorem epMap_snoc (kvs : List EtcdKv) (v : EtcdKv) :
-    epMap (kvs ++ [v]) = (epMap kvs).insert v.key (epOf v.value) := by
+    epMap (kvs ++ [v]) = <[v.key := epOf v.value]> (epMap kvs) := by
   simp [epMap]
 
 end maps
@@ -96,6 +96,13 @@ theorem epGet_ok (target : GoString) :
   constructor
   · simp [opGetPanics, opFold, withPrefixM, withSerializableM, OpFull.newOp, OpModel.zero]
   · simp [opGetModel, opFold, withPrefixM, withSerializableM, OpFull.getInit, OpFull.newOp]
+
+/-- The get is serializable, at the current revision, unsorted. -/
+theorem epGet_base (target : GoString) :
+    (opGetModel (epDir target) epGetOps).base.serializable = true ∧
+      (opGetModel (epDir target) epGetOps).base.rev = W64 0 ∧
+      (opGetModel (epDir target) epGetOps).base.sortSet = false := by
+  simp [opGetModel, opFold, withPrefixM, withSerializableM, OpFull.getInit, OpFull.newOp, OpModel.zero]
 
 theorem epGet_wire (target : GoString) :
     rangeWireOf (opGetModel (epDir target) epGetOps) =

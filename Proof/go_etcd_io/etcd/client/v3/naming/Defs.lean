@@ -93,6 +93,21 @@ def isUp (l : Loc) (u : UpM) : IProp GF :=
 instance isUp_persistent (l : Loc) (u : UpM) : Persistent (isUp (GF := GF) l u) := by
   unfold isUp; infer_instance
 
+/-- The options slice of two options (`f1, f2`). -/
+theorem optsAt_two (sl : GoSlice) (f1 f2 : GoFunc) (g1 g2 : OpFull → OpFull) :
+    sl ↦*□ [f1, f2] ∗ optSpec (GF := GF) f1 g1 ∗ optSpec f2 g2 ⊢ optsAt sl [g1, g2] := by
+  iintro ⟨#Hsl, #H1, #H2⟩
+  iunfold optsAt
+  iexists [f1, f2]
+  iframe Hsl
+  isplitr
+  · ipureintro; rfl
+  iintro !> %i %f %g %Hf %Hg
+  rcases i with _ | _ | i
+  · cases Hf; cases Hg; iexact H1
+  · cases Hf; cases Hg; iexact H2
+  · simp at Hf
+
 /-- `isUp`, from the value. -/
 theorem isUp_intro (l : Loc) (u : UpM) (osl : GoSlice) (v : endpoints.UpdateWithOpts) (h : v = u.val osl) :
     l ↦□ v ∗ optsAt osl u.gs ⊢ isUp (GF := GF) l u := by

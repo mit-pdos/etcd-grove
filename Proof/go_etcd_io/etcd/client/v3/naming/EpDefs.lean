@@ -1,0 +1,215 @@
+/-
+**The endpoint manager's reads, as reads of etcd's past** (#102 item 7, 2026-12-22): `List` and the watch channel tell the
+caller the service's endpoints at states etcd's KV `γ` has been in (`client.kvPast`), given that the service's keys
+hold registrations (`epLaw`).
+
+**The watch channel** (`isEpChan`): `σ₀` the state `NewWatchChannel` read. The `n`-th value received
+(`epConsumer γn n c`: `n` received so far, the last at revision `c`) is the endpoints at `σ₀` when the service had
+some (the first value only), or the service's events since `c` up to a later revision, in order, none left out
+(`epStep`). Any two states of the past agree on the events they both have (`epEvs_past`), so a consumer can put the
+values together. Lean-first (no Rocq counterpart).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.client.v3.naming.EpModel
+public import Proof.go_etcd_io.etcd.client.v3.KVWatcher
+public import Proof.go_etcd_io.etcd.client.v3.InvClient
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace naming
+
+open Iris Iris.BI Iris.ProofMode client go_etcd_io.etcd.client.v3.naming go_etcd_io.etcd.api.v3
+  go_etcd_io.etcd.server.v3.etcdserver
+
+/-- A watch channel's ghost names: its values, and the revision after each. -/
+structure EpChanNames where
+  spsc : SpscNames
+  cur : GName
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+variable [package_sem : go_etcd_io.etcd.client.v3.naming.endpoints.Assumptions]
+
+/-- **The caller's knowledge that the service's keys hold registrations** (persistent): at any state the KV
+`γ` has been in. -/
+def epLaw (γ : KVNames) (target : GoString) : IProp GF :=
+  iprop(□ ∀ σ : KVState, kvPast γ σ ={⊤}=∗ ⌜epPast target σ⌝)
+
+instance epLaw_persistent (γ : KVNames) (target : GoString) : Persistent (epLaw (GF := GF) γ target) := by
+  unfold epLaw; infer_instance
+
+/-- **Two states of the past agree on the service's events they both have.** -/
+theorem epEvs_past (γ : KVNames) (target : GoString) (σ1 σ2 : KVState) :
+    kvPast (GF := GF) γ σ1 ∗ kvPast γ σ2 ⊢ ⌜∀ lo hi, 0 < lo → hi ≤ σ1.rev + 1 → hi ≤ σ2.rev + 1 →
+      epEvs target σ1 lo hi = epEvs target σ2 lo hi⌝ := by
+  unfold kvPast kvPastLog
+  iintro ⟨⟨%l1, %lt1, ⟨%L1, H1, %h1⟩, %hs1⟩, ⟨%l2, %lt2, ⟨%L2, H2, %h2⟩, %hs2⟩⟩
+  ihave %hc := mono_list_lb_valid _ L1 L2 $$ H1 H2
+  ipureintro
+  intro lo hi h0 hh1 hh2
+  subst hs1 hs2 h1 h2
+  rw [kvStateOf_rev] at hh1 hh2
+  by_cases hlt : lo < hi
+  · refine epEvs_logs target lt1 lt2 ?_ h0 (by omega) (by omega)
+    rcases hc with hc | hc
+    · exact Or.inl (kvModel_prefix γ _ _ hc)
+    · exact Or.inr (kvModel_prefix γ _ _ hc)
+  · unfold epEvs
+    rw [show hi - lo = 0 by omega]; rfl
+
+/-- **The updates at `sl`** (a `[]*Update`, read-only; persistent) are `us`. -/
+def updsAt (sl : GoSlice) (us : List EpUp) : IProp GF :=
+  iprop(∃ ls : List Loc, sl ↦*□ ls ∗ [∗list] l;u ∈ ls;us, l ↦□ u.val)
+
+instance updsAt_persistent (sl : GoSlice) (us : List EpUp) : Persistent (updsAt (GF := GF) sl us) := by
+  unfold updsAt; infer_instance
+
+/-- **The `n`-th value `us` of the channel**, from the revision `c` to `c'` (persistent; see the file header). -/
+def epStep (γ : KVNames) (target : GoString) (σ₀ : KVState) (n c c' : Nat) (us : List EpUp) : IProp GF :=
+  iprop(⌜n = 0 ∧ epKvs target σ₀.kvs ≠ [] ∧ us = (epKvs target σ₀.kvs).map epUpKv ∧ c' = c⌝ ∨
+    (⌜n = 0 → epKvs target σ₀.kvs = []⌝ ∗ ∃ σ : KVState, kvPast γ σ ∗
+      ⌜kvLogOk σ ∧ epPast target σ ∧ c ≤ c' ∧ c' ≤ σ.rev ∧ us = (epEvs target σ (c + 1) (c' + 1)).map epUpOf⌝))
+
+instance epStep_persistent (γ : KVNames) (target : GoString) (σ₀ : KVState) (n c c' : Nat) (us : List EpUp) :
+    Persistent (epStep (GF := GF) γ target σ₀ n c c' us) := by
+  unfold epStep; infer_instance
+
+/-- The channel's `i`-th value. -/
+def epElem (γ : KVNames) (target : GoString) (γc : GName) (σ₀ : KVState) (i : Int) (sl : GoSlice) :
+    IProp GF :=
+  iprop(∃ (us : List EpUp) (c c' : Nat), updsAt sl us ∗ monoListIdxOwn γc i.toNat c ∗
+    monoListIdxOwn γc (i.toNat + 1) c' ∗ epStep γ target σ₀ i.toNat c c' us)
+
+instance epElem_persistent (γ : KVNames) (target : GoString) (γc : GName) (σ₀ : KVState) (i : Int)
+    (sl : GoSlice) : Persistent (epElem (GF := GF) γ target γc σ₀ i sl) := by
+  unfold epElem; infer_instance
+
+/-- **The manager's watch channel `ch`** of the service `target`, opened at the state `σ₀` (persistent; see the
+file header). -/
+def isEpChan (ch : Loc) (γ : KVNames) (target : GoString) (γn : EpChanNames) (σ₀ : KVState) : IProp GF :=
+  isSpsc γn.spsc ch (epElem γ target γn.cur σ₀) (fun _ => iprop(True))
+
+instance isEpChan_persistent (ch : Loc) (γ : KVNames) (target : GoString) (γn : EpChanNames) (σ₀ : KVState) :
+    Persistent (isEpChan (GF := GF) ch γ target γn σ₀) := by
+  unfold isEpChan; infer_instance
+
+/-- **The channel's reader**: `n` values received, the last at revision `c` (`σ₀`'s before the first). -/
+def epConsumer (γn : EpChanNames) (n c : Nat) : IProp GF :=
+  iprop(∃ sls : List GoSlice, spscConsumer γn.spsc sls ∗ ⌜sls.length = n⌝ ∗ monoListIdxOwn γn.cur n c)
+
+/-- The channel's writer: `n` values sent, the last at revision `c`. -/
+def epProducer (γn : EpChanNames) (n c : Nat) : IProp GF :=
+  iprop(∃ (sls : List GoSlice) (cs : List Nat), spscProducer γn.spsc sls ∗ ⌜sls.length = n⌝ ∗
+    monoListAuthOwn γn.cur 1 cs ∗ ⌜cs.length = n + 1 ∧ cs[n]? = some c⌝)
+
+/-- **Receiving from the channel**: with `ok`, the next value; without, the channel was closed. -/
+theorem wp_epChan_receive (ch : Loc) (γ : KVNames) (target : GoString) (γn : EpChanNames) (σ₀ : KVState) (n c : Nat) :
+    {{ isEpChan ch γ target γn σ₀ ∗ epConsumer γn n c }}
+      (App (Val (chan.receive (go.GoType.SliceType (go.GoType.PointerType endpoints.Update.ty)))) (Val #ch))
+    {{ (sl : GoSlice) (ok : Bool), RET (PairV #sl #ok);
+        (if ok then iprop(∃ (us : List EpUp) (c' : Nat), updsAt (GF := GF) sl us ∗
+            epStep γ target σ₀ n c c' us ∗ epConsumer γn (n + 1) c')
+         else iprop(⌜sl = slice.nil⌝)) }} := by
+  iintro %Φ ⟨#Hc, Hr⟩ HΦ
+  iunfold isEpChan at Hc
+  iunfold epConsumer at Hr
+  icases Hr with ⟨%sls, Hr, %Hn, #Hi⟩
+  wp_apply (wp_spsc_receive (t := go.GoType.SliceType (go.GoType.PointerType endpoints.Update.ty)) γn.spsc ch _ _ sls)
+    $$ [$Hc $Hr] as %sl %ok H
+  iapply HΦ
+  cases ok
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    icases H with ⟨-, %H⟩
+    ipureintro; exact H
+  simp only [↓reduceIte]
+  icases H with ⟨#He, Hr⟩
+  iunfold epElem at He
+  icases He with ⟨%us, %c0, %c', #Hu, #H0, #H1, #Hs⟩
+  rw [show ((sls.length : Nat) : Int).toNat = n by omega]
+  ihave %h := mono_list_idx_agree _ _ _ _ $$ Hi H0
+  subst h
+  iexists us, c'
+  iframe Hu Hs
+  iunfold epConsumer
+  iexists sls ++ [sl]
+  iframe Hr H1
+  ipureintro; simp [Hn]
+
+/-- **What the writer sends** at `(n, c)`, a step from `c` to `c'`: the value's facts, and the writer after it. -/
+theorem epProducer_step (γ : KVNames) (target : GoString) (γn : EpChanNames) (σ₀ : KVState) (n c c' : Nat)
+    (us : List EpUp) (sl : GoSlice) :
+    epProducer γn n c ∗ updsAt (GF := GF) sl us ∗ epStep γ target σ₀ n c c' us ⊢ |==> ∃ sls : List GoSlice,
+      spscProducer γn.spsc sls ∗ epElem γ target γn.cur σ₀ (sls.length : Int) sl ∗
+      (spscProducer γn.spsc (sls ++ [sl]) -∗ epProducer γn (n + 1) c') := by
+  iintro ⟨Hp, #Hu, #Hs⟩
+  iunfold epProducer at Hp
+  icases Hp with ⟨%sls, %cs, Hp, %Hn, Ha, %Hcs⟩
+  imod monoListAuthOwn_update_app [c'] $$ Ha with ⟨Ha, #Hlb⟩
+  imodintro
+  iexists sls
+  iframe Hp
+  isplitl []
+  · iunfold epElem
+    iexists us, c, c'
+    rw [show ((sls.length : Nat) : Int).toNat = n by omega]
+    iframe Hu Hs
+    isplit
+    · iapply monoListIdxOwn_get n c (by rw [List.getElem?_append_left (by omega)]; exact Hcs.2) $$ Hlb
+    · iapply monoListIdxOwn_get (n + 1) c' (by rw [List.getElem?_append_right (by omega)]; simp [Hcs.1]) $$ Hlb
+  iintro Hp
+  iunfold epProducer
+  iexists sls ++ [sl], cs ++ [c']
+  iframe Hp Ha
+  ipureintro
+  refine ⟨by simp [Hn], by simp [Hcs.1], ?_⟩
+  rw [List.getElem?_append_right (by omega)]; simp [Hcs.1]
+
+/-- A new channel is the manager's. -/
+theorem epChan_alloc (ch : Loc) (γch : ChanNames) (γ : KVNames) (target : GoString) (σ₀ : KVState) :
+    ⊢ isChan ch γch GoSlice -∗ ownChan (GF := GF) γch GoSlice (.Buffered []) ={⊤}=∗ ∃ γn : EpChanNames,
+      isEpChan ch γ target γn σ₀ ∗ epProducer γn 0 σ₀.rev ∗ epConsumer γn 0 σ₀.rev := by
+  iintro #Hch Ho
+  imod mono_list_own_alloc (GF := GF) [σ₀.rev] with ⟨%γc, Ha, #Hlb⟩
+  imod start_spsc (GF := GF) ch (epElem γ target γc σ₀) (fun _ => iprop(True)) γch
+    $$ Hch [Ho] with ⟨%γs, #Hs, Hp, Hc⟩
+  · iright; iexact Ho
+  imodintro
+  iexists ⟨γs, γc⟩
+  isplitl []
+  · iunfold isEpChan
+    iexact Hs
+  isplitl [Hp Ha]
+  · iunfold epProducer
+    iexists [], [σ₀.rev]
+    iframe Hp Ha
+    ipureintro; simp
+  iunfold epConsumer
+  iexists []
+  iframe Hc
+  isplitl
+  · ipureintro; rfl
+  iapply monoListIdxOwn_get 0 σ₀.rev (by rfl) $$ Hlb
+
+/-- **A client that watches `γ`**: its `Watcher` field the `*watcher` `w`, its logger. -/
+def epWatchCli (cl w : Loc) (γ : KVNames) : IProp GF :=
+  iprop(clientF cl go!"Watcher" ↦□ GoInterface.ok (watcherIfaceOf w) ∗ kvWatcherW w γ ∗ isClientLogger cl)
+
+instance epWatchCli_persistent (cl w : Loc) (γ : KVNames) : Persistent (epWatchCli (GF := GF) cl w γ) := by
+  unfold epWatchCli; infer_instance
+
+end defs
+
+end naming
+end EtcdGrove
+end Perennial
