@@ -74,7 +74,7 @@ abbrev bootstrap.specRestartContract : Prop := bootstrap.specRestart (GF := GF) 
 2026-12-16; ledger of that date, "bootstrap axioms over `Q`"; `bootstrap.specOneQ`'s docstring): at every `Q` with
 `bootstrap.rtQ Q`, the restart contract with the round tripper's `transport.peerRtOkP Q`. The interim axiom
 `bootstrap.wp_proofRestart`'s statement; at `Q := httpPredsLit` it is `bootstrap.specRestart`
-(`bootstrap.wp_proofRestart_lit`). True of Go for every such `Q`: a restart (a WAL present) bootstraps the cluster from
+(`bootstrap.wp_restartLit`). True of Go for every such `Q`: a restart (a WAL present) bootstraps the cluster from
 the WAL (`bootstrapClusterWithWAL`), sending nothing on its round tripper, which it only stores.
 (#94 pin32 G3, 2026-12-17) The `Prt` slot is marked `callerSupplied`, as in `bootstrap.specOneQ`: the hypothesis
 `bootstrap.rtQ Q`'s round-tripper fact, passed through unchanged. -/

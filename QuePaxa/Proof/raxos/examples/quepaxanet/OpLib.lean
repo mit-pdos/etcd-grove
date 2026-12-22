@@ -101,7 +101,7 @@ variable [sem : go.Semantics] [package_sem' : raxos.examples.quepaxanet.Assumpti
 
 local notation "kpkg" => pkg_id.raxos.examples.quepaxanet
 
-theorem wp_command (i : KIn) :
+theorem command.wp_proof (i : KIn) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! raxos.examples.quepaxanet.command)) (Val #(In.mk i.put i.k i.v)))
     {{ RET #(cmdOf i); True }} := by
@@ -112,7 +112,7 @@ theorem wp_command (i : KIn) :
 /-- The Go value of an output. -/
 abbrev outOf (o : KOut) : Out := Out.mk false o.found o.v
 
-theorem wp_result (i : KIn) (rep : Loc) (dq : DFrac) (b : Batch)
+theorem result.wp_proof (i : KIn) (rep : Loc) (dq : DFrac) (b : Batch)
     (r : GoString) (hb : b.cmds = [r]) (hr : 1 + keyLen ≤ r.length) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ repCB rep dq b }}
       (App (App (App (Val (@! raxos.examples.quepaxanet.result)) (Val #false))

@@ -168,7 +168,7 @@ set_option goose.wp.extras true
 def pendG (p : PendA) : pend := pend.mk (pendV p.1) (W64 p.2)
 
 /-- `pushLog(l, v)`: a new slice, `l`'s values with `v` appended. -/
-theorem wp_pushLog (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length < 2 ^ 62) :
+theorem pushLog.wp_proof (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length < 2 ^ 62) :
     {{ (p ↦*□ P : IProp GF) }}
       (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.pushLog)) (Val #p)) (Val #v))
     {{ (q : GoSlice), RET #q; q ↦* (P ++ [v]) }} := by
@@ -194,7 +194,7 @@ theorem wp_pushLog (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.leng
   iexact Hq
 
 /-- `pushPend(p, x)`: a new slice, `p`'s values with `x` appended. -/
-theorem wp_pushPend (p : GoSlice) (P : List pend) (v : pend) (hP : P.length < 2 ^ 62) :
+theorem pushPend.wp_proof (p : GoSlice) (P : List pend) (v : pend) (hP : P.length < 2 ^ 62) :
     {{ (p ↦*□ P : IProp GF) }}
       (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.pushPend)) (Val #p)) (Val #v))
     {{ (q : GoSlice), RET #q; q ↦* (P ++ [v]) }} := by
@@ -240,7 +240,7 @@ theorem eraseIdx_take_self {α : Type} (P : List α) (i : Nat) :
       List.eraseIdx_of_length_le (by omega)]
 
 /-- `erasePend(p, i)`: a fresh slice, `p` without its element `i`. -/
-theorem wp_erasePend (p : GoSlice) (P : List pend) (i : w64) (hi : 0 ≤ sint.Z i) :
+theorem erasePend.wp_proof (p : GoSlice) (P : List pend) (i : w64) (hi : 0 ≤ sint.Z i) :
     {{ (p ↦*□ P : IProp GF) }}
       (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.erasePend)) (Val #p))
         (Val #i))
@@ -306,7 +306,7 @@ theorem wp_erasePend (p : GoSlice) (P : List pend) (i : w64) (hi : 0 ≤ sint.Z 
 
 /-- `findPend(p, v, k)`: the first pending append of `v` with `At ≤ k` (the `At`s and `k` within
 `int`s). -/
-theorem wp_findPend (p : GoSlice) (P : List PendA) (v : GoString) (k : w64) (hk : 0 ≤ sint.Z k)
+theorem findPend.wp_proof (p : GoSlice) (P : List PendA) (v : GoString) (k : w64) (hk : 0 ≤ sint.Z k)
     (hA : ∀ x ∈ P, x.2 < 2 ^ 62) :
     {{ (p ↦*□ P.map pendG : IProp GF) }}
       (App (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.findPend)) (Val #p))
@@ -398,7 +398,7 @@ def chunks8 (v : GoString) (n : Nat) : List GoString :=
   (List.range n).map (fun j => (v.drop (elemLen * j)).take elemLen)
 
 /-- `split8(v)`: `split8P v` (`v` shorter than `2 ^ 63` bytes). -/
-theorem wp_split8 (v : GoString) (hv : v.length < 2 ^ 63) :
+theorem split8.wp_proof (v : GoString) (hv : v.length < 2 ^ 63) :
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.split8)) (Val #v))
     {{ (r : GoSlice) (ok : Bool), RET (PairV #r #ok); ⌜ok = (split8P v).isSome⌝ ∗
@@ -491,7 +491,7 @@ theorem wp_split8 (v : GoString) (hv : v.length < 2 ^ 63) :
     · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
 
 /-- `match(s, r)`: `goMatch` (the lengths and `At`s within `int`s). -/
-theorem wp_match (lsl psl rsl : GoSlice) (L : List GoString) (P : List PendA) (r : List GoString)
+theorem match.wp_proof (lsl psl rsl : GoSlice) (L : List GoString) (P : List PendA) (r : List GoString)
     (hL : L.length < 2 ^ 62) (hA : ∀ x ∈ P, x.2 < 2 ^ 62) (hr : r.length < 2 ^ 62) :
     {{ (lsl ↦*□ L ∗ psl ↦*□ P.map pendG ∗ rsl ↦*□ r : IProp GF) }}
       (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.match'))
@@ -564,7 +564,7 @@ theorem wp_match (lsl psl rsl : GoSlice) (L : List GoString) (P : List PendA) (r
         rw [ite_eq_left ⟨Hm.2.1, hj⟩]
         wp_apply wp_load_slice_index rsl (sint.Z j) r DFrac.discard x Hm.2.1 $$ [$Hr] with -
         · ipureintro; rw [hjn]; exact Hx_lookup
-        wp_apply wp_findPend ps1 P1 x k hk0 hA1 $$ [$Hp1] as %i %ok %Hf
+        wp_apply findPend.wp_proof ps1 P1 x k hk0 hA1 $$ [$Hp1] as %i %ok %Hf
         cases ok
         · have hfn : P1.findIdx? (pendOk x (sint.nat k)) = none :=
             findIdx_none P1 _ (by simpa using Hf.1)
@@ -585,7 +585,7 @@ theorem wp_match (lsl psl rsl : GoSlice) (L : List GoString) (P : List PendA) (r
           have hfs : P1.findIdx? (pendOk x (sint.nat k)) = some (sint.nat i) :=
             findIdx_of_first P1 _ _ y' (by simpa using Hf.1) hy' hok
           wp_auto
-          wp_apply +noauto wp_erasePend ps1 (P1.map pendG) i hi0 $$ [$Hp1] as %q Hq
+          wp_apply +noauto erasePend.wp_proof ps1 (P1.map pendG) i hi0 $$ [$Hp1] as %q Hq
           iapply fupd_wp
           imod ownSlice_persist _ _ _ $$ Hq with #Hq
           imodintro
@@ -609,7 +609,7 @@ theorem wp_match (lsl psl rsl : GoSlice) (L : List GoString) (P : List PendA) (r
       rw [ite_eq_left ⟨Hm.2.1, hj⟩]
       wp_apply wp_load_slice_index rsl (sint.Z j) r DFrac.discard x Hm.2.1 $$ [$Hr] with -
       · ipureintro; rw [hjn]; exact Hx_lookup
-      wp_apply wp_findPend ps1 P1 x k hk0 hA1 $$ [$Hp1] as %i %ok %Hf
+      wp_apply findPend.wp_proof ps1 P1 x k hk0 hA1 $$ [$Hp1] as %i %ok %Hf
       cases ok
       · have hfn : P1.findIdx? (pendOk x (sint.nat k)) = none :=
           findIdx_none P1 _ (by simpa using Hf.1)
@@ -630,7 +630,7 @@ theorem wp_match (lsl psl rsl : GoSlice) (L : List GoString) (P : List PendA) (r
         have hfs : P1.findIdx? (pendOk x (sint.nat k)) = some (sint.nat i) :=
           findIdx_of_first P1 _ _ y' (by simpa using Hf.1) hy' hok
         wp_auto
-        wp_apply +noauto wp_erasePend ps1 (P1.map pendG) i hi0 $$ [$Hp1] as %q Hq
+        wp_apply +noauto erasePend.wp_proof ps1 (P1.map pendG) i hi0 $$ [$Hp1] as %q Hq
         iapply fupd_wp
         imod ownSlice_persist _ _ _ $$ Hq with #Hq
         imodintro
@@ -745,7 +745,7 @@ theorem list_eq_of_prefix {α : Type} (a b : List α) (hl : a.length = b.length)
   · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
 
 /-- `equal(a, b)`: `true` only on states holding the same list and the same pending appends. -/
-theorem wp_equal (lsl psl lsl' psl' : GoSlice) (L L' : List GoString) (Q Q' : List pend) :
+theorem equal.wp_proof (lsl psl lsl' psl' : GoSlice) (L L' : List GoString) (Q Q' : List pend) :
     {{ (lsl ↦*□ L ∗ psl ↦*□ Q ∗ lsl' ↦*□ L' ∗ psl' ↦*□ Q' : IProp GF) }}
       (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.equal))
         (Val #(State.mk lsl psl))) (Val #(State.mk lsl' psl')))

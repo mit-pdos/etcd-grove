@@ -42,7 +42,7 @@ theorem roleGrantPermission_session
   ihave HB := adminBatchAt_session be (.on γa) P f T Wb Pre Q Post Pr BL $$ Hbatch
   ihave Hfinish := session_finish γa hs (roleGrantPermissionR name w) P Q Post Pr final
     Hfinal $$ Hclose
-  iapply (auth.authStore.RoleGrantPermission.wp_batch h_refresh h_valid h_String h_ByteString h_Info
+  iapply (auth.authStore.RoleGrantPermission.wp_proofBatch h_refresh h_valid h_String h_ByteString h_Info
     st R (.on γa) T Wb (mvcc.api.hookRun P f Pre Q BL) iprop(True) (sessionClose P Q Post Pr)
     hs Pre Post r name w b0 sc0 be)
     $$ %Φ [$Hpkg $Hinv $Hr $Hown $HWR $Hw1 $Hw2 $HB $Hpre $Hrun $Hfinish $Hcap] HΦ

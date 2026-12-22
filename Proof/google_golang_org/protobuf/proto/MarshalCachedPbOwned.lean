@@ -40,7 +40,7 @@ theorem proto.MarshalCachedPbOwned.wp_proof :
   wp_method_call
   wp_call
   wp_auto
-  wp_apply (wp_modelOf_pb I hty l)
+  wp_apply (modelOf.wp_proofPb I hty l)
   wp_method_call
   wp_call
   wp_auto

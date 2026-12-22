@@ -106,7 +106,7 @@ private theorem wp_EnsureConfState_A
     · ipureintro; intro _; rfl
 
 /-- The owned triple (`raftpb.EnsureSnapshotMetadata.spec`'s first). -/
-private theorem wp_EnsureSnapshotMetadata_own
+private theorem EnsureSnapshotMetadata.wp_proofOwn
     (wp_EnsureConfState : raftpb.EnsureConfState.spec (GF := GF) (hG := hG))
     (m : Loc) (md : SnapshotMetadataM) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ smOpt m (DFrac.own 1) md }}
@@ -181,7 +181,7 @@ private theorem wp_EnsureSnapshotMetadata_own
 
 /-- (D22 S-d4, 2026-10-21) `EnsureSnapshotMetadata` of a metadata with every pointer field set, at
 any fraction: it writes nothing and returns the metadata (`smPtsS`). -/
-private theorem wp_EnsureSnapshotMetadata_set
+private theorem EnsureSnapshotMetadata.wp_proofSet
     (wp_EnsureConfState : raftpb.EnsureConfState.spec (GF := GF) (hG := hG))
     (m : Loc) (dq : DFrac) (md : SnapshotMetadataM) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ smPtsS m dq md }}
@@ -225,8 +225,8 @@ private theorem wp_EnsureSnapshotMetadata_set
 theorem raftpb.EnsureSnapshotMetadata.wp_proof
     (wp_EnsureConfState : raftpb.EnsureConfState.spec (GF := GF) (hG := hG)) :
     raftpb.EnsureSnapshotMetadata.spec (GF := GF) (hG := hG) :=
-  ⟨wp_EnsureSnapshotMetadata_own wp_EnsureConfState,
-   wp_EnsureSnapshotMetadata_set wp_EnsureConfState⟩
+  ⟨EnsureSnapshotMetadata.wp_proofOwn wp_EnsureConfState,
+   EnsureSnapshotMetadata.wp_proofSet wp_EnsureConfState⟩
 
 
 end proof

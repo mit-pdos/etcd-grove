@@ -42,7 +42,7 @@ theorem Gen.wp_proof : Gen.spec (GF := GF) (hG := hG) := by
   wp_start as _
   wp_auto
   wp_apply github_com.goose_lang.primitive.RandomUint64.wp_proof as %r -
-  wp_apply wp_digit as %d %Hd
+  wp_apply digit.wp_proof as %d %Hd
   wp_if_destruct
   · wp_apply wp_digits as %d2 %Hd2
     wp_apply wp_digits as %ds %Hds

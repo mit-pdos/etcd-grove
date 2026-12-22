@@ -32,7 +32,7 @@ instance itemPtr_persistent_st' (p : Loc) (k : GoString) (v : w64) (x : GoString
     Persistent (itemPtr (hG := hG) p k v x) := by
   unfold itemPtr; infer_instance
 
-theorem wp_backfillLatest (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
+theorem node.Node.backfillLatest.wp_proof (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
     (st : GoInterface) (γs : GName) (nbM latM : Loc) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.node ∗
@@ -121,7 +121,7 @@ theorem wp_backfillLatest (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : G
       ipureintro; exact HlatS
     iexact HΦ
 
-theorem wp_connectToCoordinator (cfg : Cfg GF) (n : Loc) (a : GoString)
+theorem node.Node.connectToCoordinator.wp_proof (cfg : Cfg GF) (n : Loc) (a : GoString)
     (st : GoInterface) (γs : GName) (nbM latM : Loc) (cc : GoInterface) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.node ∗
@@ -187,7 +187,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [log.Assumptions] [examples.craqnet.Assumptions] [store.Assumptions] [store.kv.Assumptions] [transport.Assumptions] [transport.netrpc.Assumptions] [node.Assumptions] [coordinator.Assumptions] [LogSpecs GF]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 
-theorem node.wp_Start (HL : NodeP.Laws (GF := GF)) : node.wp_Start.spec (GF := GF) (hG := hG) := by
+theorem node.Node.Start.wp_proof (HL : NodeP.Laws (GF := GF)) : node.wp_Start.spec (GF := GF) (hG := hG) := by
   intro cfg n a
   wp_start_folded as ⟨#Hn, Hsr, Htok⟩
   unfold isNode NodeP.isNodeDef
@@ -197,8 +197,8 @@ theorem node.wp_Start (HL : NodeP.Laws (GF := GF)) : node.wp_Start.spec (GF := G
   wp_method_call
   wp_call
   wp_auto
-  wp_apply (NodeP.wp_backfillLatest HL cfg n a st γs nbM latM) $$ [$Hpkg $Hf]
-  wp_apply (NodeP.wp_connectToCoordinator cfg n a st γs nbM latM cc) $$ [$Hpkg $Hf $Hcdr $Hcc $Htok]
+  wp_apply (NodeP.node.Node.backfillLatest.wp_proof HL cfg n a st γs nbM latM) $$ [$Hpkg $Hf]
+  wp_apply (NodeP.node.Node.connectToCoordinator.wp_proof cfg n a st γs nbM latM cc) $$ [$Hpkg $Hf $Hcdr $Hcc $Htok]
   · ipureintro; exact Ha
   iintro %err Herr
   icases Herr with (%Herr | #Herr)

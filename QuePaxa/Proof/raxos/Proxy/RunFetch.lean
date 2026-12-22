@@ -34,7 +34,7 @@ instance rf_batchesP_persistent (γ : QNames) (vs : List raxos.proto.client.Clie
     (bs : List Batch) : Persistent (batchesP (GF := GF) γ vs bs) := by
   unfold batchesP; infer_instance
 
-theorem wp_handleFetchResponse [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : handleFetchResponse_spec (GF := GF) (hG := hG) := by
+theorem Proxy.handleFetchResponse.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : handleFetchResponse_spec (GF := GF) (hG := hG) := by
   intro γ cf k pr γq m
   wp_start as ⟨#Hsh, Hown, Hm⟩
   iunfold fetchRespP at Hm
@@ -71,7 +71,7 @@ theorem wp_handleFetchResponse [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     iframe
     ipureintro; exact ⟨by word, by word⟩
   · ihave #Hus := usmShared_of γ cf k pr γs cb bm ebm $$ Hsh Hcb Hst Hbm Hebm
-    wp_apply (wp_updateStateMachine γ γs cf pr cb bm ebm true rl slots L c D Bm) $$ [Hus Hrl Hsl Hlog Hsmr]
+    wp_apply (Proxy.updateStateMachine.wp_proof γ γs cf pr cb bm ebm true rl slots L c D Bm) $$ [Hus Hrl Hsl Hlog Hsmr]
       as ⟨%slots', %c', %D', %Bm', Hrl, Hsl, Hlog, Hsmr⟩
     · iframe Hus Hrl Hsl Hsmr
       iunfold logP; iframe Hlog; ipureintro; exact Hlen0

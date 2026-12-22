@@ -33,7 +33,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-theorem auth.authStore.UserChangePassword.wp_tie
+theorem auth.authStore.UserChangePassword.wp_proofTie
     (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_selectPassword : auth.authStore.selectPassword.spec (GF := GF) (hG := hG))
@@ -438,7 +438,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
 
 
 /-- UserChangePassword uses the same locked operations with either kind of close. -/
-theorem auth.authStore.UserChangePassword.wp_batch
+theorem auth.authStore.UserChangePassword.wp_proofBatch
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_selectPassword : auth.authStore.selectPassword.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
@@ -862,7 +862,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
   iintro %Φ ⟨#Hpkg, #Hinv, #Hr, %Hlen, Hown, HWR, Hw1, Hw2, Htpa, Hcs, %Hok, #Hcap⟩ HΦ
   icases ordinaryBatch true (fun _ => h_commitRevision) st be M P f T Wb Pre Q Post BL hs (stepOf (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw))) b0 sc0
     $$ [$HWR $Hcs] with ⟨HWR, HB, Hpre, Hstart, Hfinish, -, Hback⟩
-  iapply (auth.authStore.UserChangePassword.wp_batch h_refresh h_selectPassword h_String h_Strings h_Info
+  iapply (auth.authStore.UserChangePassword.wp_proofBatch h_refresh h_selectPassword h_String h_Strings h_Info
     st R M T Wb (ordinaryStart P f Pre Q Post BL) Post (fun _ => iprop(True))
     hs Pre Post r name pw hpw b0 sc0 be)
     $$ %Φ [$Hpkg $Hinv $Hr $Hown $HWR $Hw1 $Hw2 $Htpa $HB $Hpre $Hstart $Hfinish $Hcap]
@@ -881,7 +881,7 @@ theorem auth.authStore.UserChangePassword.wp_proof
     (h_Strings : zap.Strings.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     auth.authStore.UserChangePassword.spec (GF := GF) (hG := hG) :=
-  auth.authStore.UserChangePassword.spec_of_T (auth.authStore.UserChangePassword.wp_tie h_commitRevision h_refresh h_selectPassword h_String h_Strings h_Info)
+  auth.authStore.UserChangePassword.spec_of_T (auth.authStore.UserChangePassword.wp_proofTie h_commitRevision h_refresh h_selectPassword h_String h_Strings h_Info)
 
 end proof
 

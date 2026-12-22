@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__syncIdle.lean`: no encoder (no
 flush), `unsafeNoSync` false, then `time.Now`, `w.tail()`, `fileutil.Fdatasync` of its file over
-`fileutil.Fdatasync.wp_idle` (`FdatasyncIdle.lean`), `time.Since`, the slow-sync warning, the
+`fileutil.Fdatasync.wp_proofIdle` (`FdatasyncIdle.lean`), `time.Since`, the slow-sync warning, the
 histogram's `Observe`, as `WAL__sync.lean`'s `wp_proofIn`. Lean-first.
 -/
 module
@@ -69,7 +69,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIdle
   iunfold fileutil.lockedFile at Hlt0
   iStructNamed Hlt0
   wp_auto
-  wp_apply (fileutil.Fdatasync.wp_idle wp_Fd Mr R jr r f fd name dir i I hiI j X hj b m bs (DFrac.own 1)
+  wp_apply (fileutil.Fdatasync.wp_proofIdle wp_Fd Mr R jr r f fd name dir i I hiI j X hj b m bs (DFrac.own 1)
       (DFrac.own 1) fl hb hi hlen) $$ [Hf Hfd Hk HI Hn Htf Hcf Hm Hb]
       as %en ⟨Hf, Hfd, Hk, HI, Hn, Htf, Hcf, Hsy⟩
   · iframe; iexact Harea

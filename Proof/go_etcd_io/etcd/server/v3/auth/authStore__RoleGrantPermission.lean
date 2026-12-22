@@ -168,7 +168,7 @@ theorem auth.wp_permX_setTy (p : Loc) (w : PermW) (ty : w32) :
   iframe
 
 /-- RoleGrantPermission uses the same locked operations with either kind of close. -/
-theorem auth.authStore.RoleGrantPermission.wp_batch
+theorem auth.authStore.RoleGrantPermission.wp_proofBatch
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_valid : auth.isValidPermissionRange.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
@@ -666,7 +666,7 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
   iintro %Φ ⟨#Hpkg, #Hinv, #Hr, %Hnamelen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
   icases ordinaryBatch true (fun _ => h_commitRevision) st be M P f T Wb Pre Q Post BL hs (roleGrantPermissionR name w) b0 sc0
     $$ [$HWR $Hcs] with ⟨HWR, HB, Hpre, Hstart, Hfinish, -, Hback⟩
-  iapply (auth.authStore.RoleGrantPermission.wp_batch h_refresh h_valid h_String h_ByteString h_Info
+  iapply (auth.authStore.RoleGrantPermission.wp_proofBatch h_refresh h_valid h_String h_ByteString h_Info
     st R M T Wb (ordinaryStart P f Pre Q Post BL) Post (fun _ => iprop(True))
     hs Pre Post r name w b0 sc0 be)
     $$ %Φ [$Hpkg $Hinv $Hr $Hown $HWR $Hw1 $Hw2 $HB $Hpre $Hstart $Hfinish $Hcap]

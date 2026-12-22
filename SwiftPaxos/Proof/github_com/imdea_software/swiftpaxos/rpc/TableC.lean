@@ -58,7 +58,7 @@ theorem tblOwn_persist (t : Loc) (id : w8) (M : GMap w8 rpc.Pair') :
   iexists id, pm
   iframe #
 
-theorem wp_NewTableId (id : w8) :
+theorem NewTableId.wp_proofCore (id : w8) :
     {{ (True : IProp GF) }}
       (App (Val (@! rpc.NewTableId)) (Val #id))
     {{ (t : Loc), RET #t; tblOwn t id ∅ }} := by
@@ -70,7 +70,7 @@ theorem wp_NewTableId (id : w8) :
   iexists m
   iframe
 
-theorem wp_Register (t : Loc) (id : w8) (M : GMap w8 rpc.Pair') (obj : GoInterface) (ch : GoChan) :
+theorem Table.Register.wp_proofCore (t : Loc) (id : w8) (M : GMap w8 rpc.Pair') (obj : GoInterface) (ch : GoChan) :
     {{ tblOwn (GF := GF) t id M }}
       (App (App (Val (t @!! go.GoType.PointerType rpc.Table.ty @!! go!"Register")) (Val #obj)) (Val #ch))
     {{ RET #id; tblOwn t (id + W8 1) (<[id := rpc.Pair'.mk obj ch]> M) }} := by
@@ -85,10 +85,10 @@ theorem wp_Register (t : Loc) (id : w8) (M : GMap w8 rpc.Pair') (obj : GoInterfa
   iexists pm
   iframe
 
-theorem wp_Get (t : Loc) (M : GMap w8 rpc.Pair') (k : w8) :
+theorem Table.Get.wp_proofCore (t : Loc) (M : GMap w8 rpc.Pair') (k : w8) :
     {{ tblRO (GF := GF) t M }}
       (App (Val (t @!! go.GoType.PointerType rpc.Table.ty @!! go!"Get")) (Val #k))
-    {{ RET (PairV #((M !! k).getD (zero_val rpc.Pair')) #(decide ((M !! k).isSome))); True }} := by
+    {{ RET (PairV #((M !! k).getD (_root_.Perennial.zero_val rpc.Pair')) #(decide ((M !! k).isSome))); True }} := by
   wp_start as #Ht
   unfold tblRO
   icases Ht with ⟨%id, %pm, #Ht, #Hm⟩

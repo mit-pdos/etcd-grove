@@ -3,7 +3,7 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/storage/backend/syncParentDir.lean` (de
 `filepath.Dir(child d b)` is `d` (`d` a clean absolute path, as every path in the shared mode is), then
 `fileutil.syncDir`'s proof (`Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/syncDir.lean`), the code being the
 same: `fileutil.OpenDir`'s and `fileutil.Fsync`'s directory specs and the close of a directory fd
-(`os.File.Close.wp_dirS`). Lean-first (no Rocq counterpart).
+(`os.File.Close.wp_proofDirS`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -85,7 +85,7 @@ theorem backend.syncParentDir.wp_proof
       | nil => exact absurd rfl he.1
       | ok i =>
         try wp_auto
-        wp_apply os.File.Close.wp_dirS f fd d j .idle $$ [Hf Hfd] as %e' -
+        wp_apply os.File.Close.wp_proofDirS f fd d j .idle $$ [Hf Hfd] as %e' -
         · iframe; iframe #
         iapply HΦ
         isplitr
@@ -94,7 +94,7 @@ theorem backend.syncParentDir.wp_proof
         ileft; ipureintro; exact he.1
     · subst he
       try wp_auto
-      wp_apply os.File.Close.wp_dirS f fd d j .idle $$ [Hf Hfd] as %e' ⟨#Hfe', -⟩
+      wp_apply os.File.Close.wp_proofDirS f fd d j .idle $$ [Hf Hfd] as %e' ⟨#Hfe', -⟩
       · iframe; iframe #
       iapply HΦ
       isplitr

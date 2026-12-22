@@ -542,7 +542,7 @@ theorem swift.NewBatcher.wp_proof (wp_cc : swift.clientChecksum.specR (hG := hG)
               wp_auto
               obtain ⟨hj0, p0, hp0, hp0k⟩ := Hp.2.2 _ _ hk
               have hj : sint.nat j < aps.length := (List.getElem?_eq_some_iff.mp hp0).1
-              wp_apply swift.NilDepOfCmdId.wp sa2.CmdId' as %dsl Hdsl
+              wp_apply swift.NilDepOfCmdId.wp_proof sa2.CmdId' as %dsl Hdsl
               ipersist Hdsl
               ihave %Hal := ownSlice_len _ _ _ $$ Ha
               have ej := swift.snat_eq j hj0
@@ -623,7 +623,7 @@ theorem swift.NewBatcher.wp_proof (wp_cc : swift.clientChecksum.specR (hG := hG)
               ihave %Hal := ownSlice_len _ _ _ $$ Ha
               wp_apply (wp_mapInsert (K := swift.CommandId) (V := w64)) $$ [$Hm] as Hm
               try wp_auto
-              wp_apply swift.NilDepOfCmdId.wp sa2.CmdId' as %dsl Hdsl
+              wp_apply swift.NilDepOfCmdId.wp_proof sa2.CmdId' as %dsl Hdsl
               ipersist Hdsl
               try wp_auto
               wp_apply wp_slice_literal (V := swift.SHash) []
@@ -1061,7 +1061,7 @@ theorem swift.NewBatcher.wp_proof (wp_cc : swift.clientChecksum.specR (hG := hG)
       try wp_auto
       irename «$r0» => Hacks
       generalize hacksl : «$r0_ptr» = acksl at *
-      wp_apply swift.NilDepOfCmdId.wp sa0.CmdId' as %dsl0 Hdsl0
+      wp_apply swift.NilDepOfCmdId.wp_proof sa0.CmdId' as %dsl0 Hdsl0
       ipersist Hdsl0
       try wp_auto
       wp_apply wp_slice_literal (V := swift.SHash) []
@@ -1258,7 +1258,7 @@ theorem swift.NewBatcher.wp_proof (wp_cc : swift.clientChecksum.specR (hG := hG)
           ihave %Hal := ownSlice_len _ _ _ $$ Ha
           wp_apply (wp_mapInsert (K := swift.CommandId) (V := w64)) $$ [$Hm] as Hm
           try wp_auto
-          wp_apply swift.NilDepOfCmdId.wp sa2.CmdId' as %dsl Hdsl
+          wp_apply swift.NilDepOfCmdId.wp_proof sa2.CmdId' as %dsl Hdsl
           ipersist Hdsl
           try wp_auto
           wp_apply wp_slice_literal (V := swift.SHash) []

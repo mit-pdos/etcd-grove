@@ -41,7 +41,7 @@ theorem Slot.Reset.wp_proof_ok (cf : RCfg) (hc : cf.Ok) (s : Loc) :
   iStructNamed Hs
   wp_auto
   -- R1-wake: a fresh slot's wake channel is `nil`: `wakeWaiters` closes nothing
-  wp_apply Slot.wp_wakeWaiters s false $$ [wake] as Hwk
+  wp_apply Slot.wakeWaiters.wp_proof s false $$ [wake] as Hwk
   · unfold wakeRep
     iexists _
     iframe wake

@@ -34,7 +34,7 @@ theorem inBounds.wp_proof
   wp_apply wp_check
   · ipureintro; simp only [decide_eq_true_eq]; exact hlo
   try wp_auto
-  wp_apply_core wp_Int64_Load_ex hi $$ [] [-]
+  wp_apply_core atomic.Int64.Load.wp_proofEx hi $$ [] [-]
   · iPkgInit
   imod HΦ with Hacc
   imodintro

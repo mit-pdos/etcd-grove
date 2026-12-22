@@ -3,7 +3,7 @@
 of the `*LimitedReader` it returns, proved over Perennial's translation of Go's `io`
 (`io.LimitReader`, `(*LimitedReader).Read`). Lean-first.
 
-* `io.wp_LimitReader`: a fresh `*LimitedReader{R: r, N: n}` (here since 2026-12-05, from
+* `io.LimitReader.wp_proof`: a fresh `*LimitedReader{R: r, N: n}` (here since 2026-12-05, from
   `Proof/io/CopyN.lean`, which reads it over a `*SectionReader`).
 * `io.limReaderOk`: over a reader `ri` keeping a contract `S`, `E` (`io.readerOk`, no condition on its
   calls), from `S r0`, the limited reader keeps the contract `io.limS`, `io.limE`: it has delivered `r`
@@ -32,7 +32,7 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.io.Assumptions]
 
 /-- `LimitReader(src, n)`: a fresh `*LimitedReader`. -/
-theorem io.wp_LimitReader (src : GoInterface) (n : w64) :
+theorem io.LimitReader.wp_proof (src : GoInterface) (n : w64) :
     {{ (True : IProp GF) }}
       (App (App (Val (@! _root_.Perennial.io.LimitReader)) (Val #src)) (Val #n))
     {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty)

@@ -43,8 +43,8 @@ theorem MainDeployment.wp_proof
     MainDeployment.spec (GF := GF) (hG := hG) := by
   intro CS π TB RB v d i m ps ctxs boot lm Hm Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
   wp_start_folded as ⟨Htok, #Hrepr, #Hvoff, Hwa, Hshare⟩
-  -- `MainDeployment.wp_runR` at the start's resources
-  wp_apply (MainDeployment.wp_runR wp_NewNop
+  -- `MainDeployment.wp_proofRunR` at the start's resources
+  wp_apply (MainDeployment.wp_proofRunR wp_NewNop
       iprop(⌜EtcdVerifyOff⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
         (⌜d.WellFormed⌝ -∗ ∃ c : ClusterNames, authExpiryCap d.cfg.auth c.γk ∗ memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i))
       v d i

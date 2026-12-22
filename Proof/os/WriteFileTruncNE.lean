@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 The proof of `Spec/os/WriteFileTruncNE.lean`: `Proof/os/WriteFileTrunc.lean`'s proof where the file system cannot
-fail: the truncating open succeeds (`os.OpenFile.wp_truncS`'s error arm needs `¬ (FsNoErrOn … ∧ PathFits …)`), the
+fail: the truncating open succeeds (`os.OpenFile.wp_proofTruncS`'s error arm needs `¬ (FsNoErrOn … ∧ PathFits …)`), the
 empty `Write` answers `(0, nil)` (`os.File.Write.specEmptyNE`, a hypothesis, #92 7629824180), `Close` answers `nil`
 (`os.File.Close.spec`: an error only without `FsNoErr`).
 -/
@@ -35,7 +35,7 @@ theorem os.WriteFile.wp_proofTruncSNE (wp_Write : os.File.Write.specEmptyNE (GF 
   intro d b sl dqs perm R j i N dq dqn h qc hb hN hi hpm hNE hfit
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm, Hn, Htr, Hsl⟩
   wp_auto
-  wp_apply os.OpenFile.wp_truncS d b (W64 1 ||| W64 64 ||| W64 512) perm R j i N dq dqn h qc
+  wp_apply os.OpenFile.wp_proofTruncS d b (W64 1 ||| W64 64 ||| W64 512) perm R j i N dq dqn h qc
       (by simp only [OpenFlagsOk, O_CREAT, O_TRUNC, O_CLOEXEC]; decide) (by decide) (os.CreatePermOk_of_perm _ hpm) hb hN hi
       $$ [Hp Hn Hperm Htr] as %f %err ⟨Hp, Hn, Hperm, Htr, Hr⟩
   · iframe; (repeat' isplitl []) <;> iassumption

@@ -10,7 +10,7 @@ helper lemmas `commit_same`, `commit_same_nil`, `send_msgs_app2`, `become_probe_
 closed inline by `simp [sendMsgs]`, `rfl`, `replSends_prvals`/`replSends_send_prvals`);
 `list_set_self` (an element written back at itself) is new.
 
-Read-index (2026-10-13, Lean-first): `MsgReadIndex` (`wp_stepLeader_readindex`), the read
+Read-index (2026-10-13, Lean-first): `MsgReadIndex` (`stepLeader.wp_proofReadindex`), the read
 path of `MsgHeartbeatResp` (`recvAck`, `maybeAdvance` on the tracker's voter map, through
 `ownRaftPhysC_readOnly_trk`, and the range over the confirmed requests, each answered by
 `responseToReadIndexReq` and a `send`), and the release of the pending requests after a
@@ -210,7 +210,7 @@ private theorem readRespondAll_snoc (id : w64) (s : NState) (qs : List ReadReq) 
 set_option maxHeartbeats 1600000 in
 /-- **`MsgVoteResp`, `MsgApp`, `MsgHeartbeat`, `MsgPreVoteResp`**: both switches fall
 through, whether or not the sender has a `Progress`. -/
-theorem wp_stepLeader_noop
+theorem stepLeader.wp_proofNoop
     (wp_GetType : raftpb.Message.GetType.spec (GF := GF) (hG := hG))
     (wp_GetFrom : raftpb.Message.GetFrom.spec (GF := GF) (hG := hG))
     (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
@@ -292,7 +292,7 @@ private theorem rest_prvals (s : NState) (pvs : GMap w64 Progress) :
 set_option maxHeartbeats 1600000 in
 /-- **`MsgForgetLeader`** (the first switch's `return nil`) and **`MsgTimeoutNow`** (no arm,
 whether or not the sender has a `Progress`), 2026-10-13. -/
-theorem wp_stepLeader_rest0
+theorem stepLeader.wp_proofRest0
     (wp_GetType : raftpb.Message.GetType.spec (GF := GF) (hG := hG))
     (wp_GetFrom : raftpb.Message.GetFrom.spec (GF := GF) (hG := hG))
     (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
@@ -345,7 +345,7 @@ set_option maxHeartbeats 1600000 in
 /-- **`MsgUnreachable`** (a replicating peer back to probing) and **`MsgSnapStatus`** (a
 snapshotting peer back to probing, paused; on a failure its pending snapshot forgotten
 first), 2026-10-13: `Progress` states, never `Match`. -/
-theorem wp_stepLeader_report
+theorem stepLeader.wp_proofReport
     (wp_Progress_BecomeProbe : tracker.Progress.BecomeProbe.spec (GF := GF) (hG := hG))
         (wp_GetType : raftpb.Message.GetType.spec (GF := GF) (hG := hG))
     (wp_GetFrom : raftpb.Message.GetFrom.spec (GF := GF) (hG := hG))
@@ -514,7 +514,7 @@ set_option maxHeartbeats 1600000 in
 ignored (since 2026-10-13, stage L); a transfer to the same node in progress is kept, one to another is aborted first;
 to the leader itself, ignored; otherwise the transferee is recorded, and gets a
 `MsgTimeoutNow` (outside the model) if caught up, an append otherwise. -/
-theorem wp_stepLeader_transfer
+theorem stepLeader.wp_proofTransfer
     (wp_raft_sendAppend : raft.sendAppend.spec (GF := GF) (hG := hG))
     (wp_raft_sendTimeoutNow : raft.sendTimeoutNow.spec (GF := GF) (hG := hG))
     (wp_raftLog_lastIndex : raftLog.lastIndex.spec (GF := GF) (hG := hG))
@@ -716,7 +716,7 @@ theorem wp_stepLeader_transfer
 
 set_option maxHeartbeats 1600000 in
 /-- **`MsgBeat`**: `bcastHeartbeat`, return. -/
-theorem wp_stepLeader_beat
+theorem stepLeader.wp_proofBeat
     (wp_raft_bcastHeartbeat : raft.bcastHeartbeat.spec (GF := GF) (hG := hG))
         (wp_GetType : raftpb.Message.GetType.spec (GF := GF) (hG := hG))
     (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM) (ents : List EntryM)
@@ -741,7 +741,7 @@ theorem wp_stepLeader_beat
 
 set_option maxHeartbeats 1600000 in
 /-- **`MsgHeartbeatResp`** -/
-theorem wp_stepLeader_hbresp
+theorem stepLeader.wp_proofHbresp
     (wp_raft_sendAppend : raft.sendAppend.spec (GF := GF) (hG := hG))
     (wp_raftLog_lastIndex : raftLog.lastIndex.spec (GF := GF) (hG := hG))
     (wp_readOnly_recvAck : readOnly.recvAck.spec (GF := GF) (hG := hG))
@@ -1042,7 +1042,7 @@ set_option maxHeartbeats 1600000 in
 /-- **`MsgReadIndex`**: pending until an entry of the term is committed, then
 `sendMsgReadIndexResponse` (since 2026-10-14, the pinned raft having the single-voter fix,
 also at a single voter: the shortcut is in `sendMsgReadIndexResponse`). -/
-theorem wp_stepLeader_readindex
+theorem stepLeader.wp_proofReadindex
     (wp_raft_committedEntryInCurrentTerm :
       raft.committedEntryInCurrentTerm.spec (GF := GF) (hG := hG))
     (wp_sendMsgReadIndexResponse : sendMsgReadIndexResponse.spec (GF := GF) (hG := hG))
@@ -1111,7 +1111,7 @@ theorem wp_stepLeader_readindex
 
 set_option maxHeartbeats 1600000 in
 /-- **`MsgAppResp`** -/
-theorem wp_stepLeader_appresp
+theorem stepLeader.wp_proofAppresp
     (wp_raft_sendAppend : raft.sendAppend.spec (GF := GF) (hG := hG))
     (wp_raft_maybeSendAppend : raft.maybeSendAppend.spec (GF := GF) (hG := hG))
     (wp_raft_bcastAppend : raft.bcastAppend.spec (GF := GF) (hG := hG))

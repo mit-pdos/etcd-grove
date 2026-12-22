@@ -578,7 +578,7 @@ theorem swift.Replica.run.wp_proof (X : Type)
         try wp_auto
         wp_apply wp_new _ $$ [$Hpool] as %fl ⟨%fa0, Hfl⟩
         try wp_auto
-        wp_apply swift.IsNilDepOfCmdId.wp $$ [$Hadep]
+        wp_apply swift.IsNilDepOfCmdId.wp_proof $$ [$Hadep]
         try wp_auto
         isimp only at Hfl
         iintro -

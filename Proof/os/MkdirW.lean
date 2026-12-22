@@ -43,7 +43,7 @@ theorem os.Mkdir.wp_proofSncW : os.Mkdir.specSncW (GF := GF) (hG := hG) := by
   have hpin : PathIn R (child d b) := pathIn_child hpd.2 hb
   have htn : RootsTreeName R (child d b) := os.treeName_child hpd.2 hb
   imod osLogLb_0 with #Hlb
-  wp_apply (os.Mkdir.wp_tree R (child d b) perm
+  wp_apply (os.Mkdir.wp_proofTree R (child d b) perm
     iprop(osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
       ((osAUnc (osNames j N (DFrac.own r) h)
             (fun o => iprop(mkOutN j N b h (DFrac.own r) o ∗ mkNew o)) Q ∗

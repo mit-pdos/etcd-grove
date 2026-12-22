@@ -212,7 +212,7 @@ local macro "h3_pr_same" : tactic => `(tactic| (
 
 variable [pD : GryffPartiDeps (GF := GF)] in
 set_option maxHeartbeats 4000000 in
-theorem handlePrepareReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
+theorem EPaxosRMWHandler.handlePrepareReply.wp_proof' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.PrepareReplyM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.prepareReply m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -989,7 +989,7 @@ theorem handlePrepareReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin m
         have hst : model.startPhase1 (s.setInst g.Replica g.Instance c1) g.Replica g.Instance iv.ballot'
             LB.clientProposals ir.cmds = .ok (s', outs) := by
           rw [Hivf.1]; exact hch
-        wp_apply h2b.startPhase1_wp γ ρ k r gR h pa co xs t (s.setInst g.Replica g.Instance c1) s' outs []
+        wp_apply h2b.EPaxosRMWHandler.startPhase1.wp_proof γ ρ k r gR h pa co xs t (s.setInst g.Replica g.Instance c1) s' outs []
           g.Replica g.Instance iv.ballot' gl.clientProposals' LB.clientProposals gri.cmds' ir.cmds
           gri.cmds'.len hst (by rw [setInst_id]; exact Hid) Hgsf.2 hslot
           $$ [Hep Hpa Hval Hpend] as ⟨Hep, Hpa, Hval, Hpend⟩
@@ -1021,7 +1021,7 @@ variable [pD : GryffPartiDeps (GF := GF)] in
 theorem handlePrepareReply_wp_frozen (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.PrepareReplyM) :
     epHandlerSpec γ ρ k r h go!"handlePrepareReply" (.prepareReply m) :=
-  fun p t s s' outs hstep => handlePrepareReply_wp' γ ρ k r h p m t s s' outs hstep
+  fun p t s s' outs hstep => EPaxosRMWHandler.handlePrepareReply.wp_proof' γ ρ k r h p m t s s' outs hstep
 
 end
 

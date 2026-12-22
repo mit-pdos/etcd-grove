@@ -3,8 +3,8 @@
 What `os.MkdirAll`'s no-error spec (`Spec/os/MkdirAllNE.lean`) needs of its own model's code, a defs module:
 `modelMode(ty)` keeps the type bits `ty` (`os.wp_modelModeKeeps`); `os.Stat` of a directory, an error only
 where the file system can fail on the path, and on success a `fileStat` whose mode has `ModeDir`
-(`os.Stat.wp_dirSWm`, `StatNE.lean`'s `wp_dirSW` with the mode kept); and so `os.MkdirAll` of an existing
-directory returns `nil` where the file system cannot fail on it (`os.MkdirAll.wp_dirNE`: its first `Stat`
+(`os.Stat.wp_proofDirSWm`, `StatNE.lean`'s `wp_proofDirSW` with the mode kept); and so `os.MkdirAll` of an existing
+directory returns `nil` where the file system cannot fail on it (`os.MkdirAll.wp_proofDirNE`: its first `Stat`
 succeeds, `IsDir` holds).
 -/
 module
@@ -109,7 +109,7 @@ theorem os.model.wp_stat_dirSWm (op p : GoString) (R : Roots) (J : Ino) (dq : DF
     wp_apply wp_osDirCloseS fd J .idle CoPset.subseteq_top $$ Hos Hfd as %e2
     iStructNamed «$r0»
     try wp_auto
-    wp_apply filepathlite.Base.wp_lex as %nm _
+    wp_apply filepathlite.Base.wp_proofLex as %nm _
     try wp_auto
     wp_apply os.wp_modelModeKeeps as %x %hx
     ipersist name
@@ -135,9 +135,9 @@ theorem os.model.wp_stat_dirSWm (op p : GoString) (R : Roots) (J : Ino) (dq : DF
   · iclear Hfd
     rw [decide_eq_false he0]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
-    wp_apply os.wp_modelPathError
+    wp_apply os.modelPathError.wp_proof
     iintro %pe
     try wp_auto
     wp_for_post
@@ -152,7 +152,7 @@ theorem os.model.wp_stat_dirSWm (op p : GoString) (R : Roots) (J : Ino) (dq : DF
 
 /-- `os.Stat(p)` of the directory `J`, an error only when the file system can fail on `p`, and on
 success a mode with `ModeDir`. -/
-theorem os.Stat.wp_dirSWm (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
+theorem os.Stat.wp_proofDirSWm (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗ osCallPerm (callKey R p) qc }}
       (App (Val (@! os.Stat)) (Val #p))
     {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R p dq J ∗
@@ -170,7 +170,7 @@ theorem os.Stat.wp_dirSWm (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc 
 
 /-- **`os.MkdirAll(p)` of the existing directory `J`**, where the file system cannot fail on `p`:
 `nil`, nothing changed (its `Stat` succeeds with `ModeDir`, so it returns at once). -/
-theorem os.MkdirAll.wp_dirNE (p : GoString) (perm : w32) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp)
+theorem os.MkdirAll.wp_proofDirNE (p : GoString) (perm : w32) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp)
     (hne : FsNoErrAt p) :
     {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗
         osCallPerm (callKey R p) qc }}
@@ -178,7 +178,7 @@ theorem os.MkdirAll.wp_dirNE (p : GoString) (perm : w32) (R : Roots) (J : Ino) (
     {{ RET #interface.nil; osPathS R p dq J ∗ osCallPerm (callKey R p) qc }} := by
   wp_start as ⟨#Hsys, #Hos, #Hsi, Hp, Hperm⟩
   try wp_auto
-  wp_apply os.Stat.wp_dirSWm p R J dq qc $$ [Hp Hperm] as %fi %err ⟨Hp, Hperm, Hres⟩
+  wp_apply os.Stat.wp_proofDirSWm p R J dq qc $$ [Hp Hperm] as %fi %err ⟨Hp, Hperm, Hres⟩
   · iframe; iframe #
   icases Hres with (⟨%fs, %sz, %hfe, Hfs, Hd⟩ | %herr)
   · obtain ⟨rfl, rfl⟩ := hfe

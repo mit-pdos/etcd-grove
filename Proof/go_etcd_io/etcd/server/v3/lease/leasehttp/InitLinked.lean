@@ -109,7 +109,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of applyTimeout))
   -- translated initializer of ErrLeaseHTTPTimeout))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrLeaseHTTPTimeout ⟨#MErrLeaseHTTPTimeout, #CErrLeaseHTTPTimeout⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrLeaseHTTPTimeout ⟨#MErrLeaseHTTPTimeout, #CErrLeaseHTTPTimeout⟩
   ipersist HLeasePrefix
   ipersist HLeaseInternalPrefix
   ipersist HapplyTimeout

@@ -38,7 +38,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **A reader's `Seek`.** -/
-theorem Cursor.Seek.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+theorem Cursor.Seek.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hA : internal.common.Assert.spec (GF := GF) (hG := hG))
     (hseek : Cursor.seek_r.spec (GF := GF) (hG := hG))
     (hnx : Cursor.next_r.spec (GF := GF) (hG := hG))
@@ -218,7 +218,7 @@ theorem Cursor.Seek.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"Seek")) (Val #key))
   {{ (k v : GoSlice), RET (PairV #k #v); boltTx tx γ q T ∗ key ↦*{dk} kb ∗
       boltCur tx γ c T es (some (seekIdx es kb)) ∗ curAt tx γ es (seekIdx es kb) k v }} :=
-  Cursor.Seek.wp_writerW hA hseekw hnxw hCnt tx c γ q T es pos key kb dk hrw
+  Cursor.Seek.wp_proofWriterW hA hseekw hnxw hCnt tx c γ q T es pos key kb dk hrw
     (gensOK_handle_bktLoc T)
 
 theorem Cursor.Seek.wp_proof
@@ -232,7 +232,7 @@ theorem Cursor.Seek.wp_proof
   intro _ _ _ tx c γ q T es pos key kb dk
   by_cases hrw : T.rw = true
   · exact Cursor.Seek.wp_writer hA hseekw hnxw hCnt tx c γ q T es pos key kb dk hrw
-  · exact Cursor.Seek.wp_reader hA hseek hnx hCnt tx c γ q T es pos key kb dk
+  · exact Cursor.Seek.wp_proofReader hA hseek hnx hCnt tx c γ q T es pos key kb dk
       (Bool.eq_false_iff.2 hrw)
 
 end proof

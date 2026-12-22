@@ -138,14 +138,14 @@ theorem wp_mixedClients (c : ClusterNames) :
   · intro eps addrs hV Htb hpl hAs
     iintro %Φ ⟨#Hp, Hlt, #Heps, Hsh⟩ HΦ
     ihave Hsh := maintWriterShare_calls c putgetPfx addrs $$ Hsh
-    iapply (RunPutGet.wp_calls wp_newClientKVW checked.wp_proof ended.wp_proof EtcdGrove.strconv.Itoa.wp_proof
+    iapply (RunPutGet.wp_proofCalls wp_newClientKVW checked.wp_proof ended.wp_proof EtcdGrove.strconv.Itoa.wp_proof
       context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
       EtcdGrove.Client.Close.wp_proof client.v3.kv.wp_Put client.v3.kv.wp_Get
       eps addrs hV Htb hpl hAs) $$ [$Hp $Hlt $Heps $Hsh] HΦ
   · intro eps addrs n hn hV Htb hpl hAs
     iintro %Φ ⟨#Hp, Hlt, #Heps, Hsh⟩ HΦ
     ihave Hsh := maintWriterShare_calls c durablePfx addrs $$ Hsh
-    iapply (RunDurable.wp_calls wp_newClientKVW checked.wp_proof ended.wp_proof durableKey.wp_proof
+    iapply (RunDurable.wp_proofCalls wp_newClientKVW checked.wp_proof ended.wp_proof durableKey.wp_proof
       durableValue.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
       (EtcdGrove.WithPrefix.wp_proof EtcdGrove.getPrefix.wp_proof) EtcdGrove.Client.Close.wp_proof
       client.v3.kv.wp_Put client.v3.kv.wp_Get

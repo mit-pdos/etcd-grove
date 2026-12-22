@@ -30,13 +30,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : sync.Assumptions]
 
-/-- The closure's (one-shot) triple in `Once.wp_Do_frame`: from the `Once`'s `P` and the
+/-- The closure's (one-shot) triple in `Once.Do.wp_proofFrame`: from the `Once`'s `P` and the
 caller's `R`, `f()` returns with `Q` and `R'`. -/
 def onceFrameSpec (f : GoFunc) (P Q R R' : IProp GF) : IProp GF :=
   iprop(∀ Ψ : val → IProp GF, P ∗ R -∗ ▷ (Q ∗ R' -∗ Ψ #()) -∗
     WP (App (Val #f) (Val #())) {{ Ψ }})
 
-theorem Once.wp_doSlow_frame (o : Loc) (P Q R R' : IProp GF) (f : GoFunc) :
+theorem Once.doSlow.wp_proofFrame (o : Loc) (P Q R R' : IProp GF) (f : GoFunc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ isOnce o P Q ∗ R ∗ onceFrameSpec f P Q R R' }}
       (App (Val (o @!! go.GoType.PointerType Once.ty @!! go!"doSlow")) (Val #f))
     {{ RET #(); Q ∗ (R' ∨ R) }} := by
@@ -113,7 +113,7 @@ theorem Once.wp_doSlow_frame (o : Loc) (P Q R R' : IProp GF) (f : GoFunc) :
 /-- `o.Do(f)` with a frame (see the module docstring): `f` runs at most once over all calls;
 this call returns `Q` and either `R'` (its `f` ran, from `P ∗ R`) or `R` back (an earlier
 call's `f` had run). -/
-theorem Once.wp_Do_frame (o : Loc) (P Q R R' : IProp GF) (f : GoFunc) :
+theorem Once.Do.wp_proofFrame (o : Loc) (P Q R R' : IProp GF) (f : GoFunc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ isOnce o P Q ∗ R ∗ onceFrameSpec f P Q R R' }}
       (App (Val (o @!! go.GoType.PointerType Once.ty @!! go!"Do")) (Val #f))
     {{ RET #(); Q ∗ (R' ∨ R) }} := by
@@ -140,7 +140,7 @@ theorem Once.wp_Do_frame (o : Loc) (P Q R R' : IProp GF) (f : GoFunc) :
   wp_auto
   cases done
   · (try wp_auto)
-    wp_apply Once.wp_doSlow_frame o P Q R R' f $$ [$HR $Hf] with H
+    wp_apply Once.doSlow.wp_proofFrame o P Q R R' f $$ [$HR $Hf] with H
     · rw [isOnce_unseal]; unfold isOnceDef; iframe #
     iapply HΦ $$ H
   · (try wp_auto)

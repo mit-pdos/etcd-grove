@@ -386,7 +386,7 @@ SPECIAL = {}
 
 # (prove-errinits, 2026-11-19) translated `errors.New` / verb-less `fmt.Errorf` package variables:
 # the steps of the initializer of `x`, Perennial's `errors.wp_New_errorString` (`%x<x> #M<x>`) or, with
-# the message cell, `EtcdGrove.wp_New_errorString_cell` (`%x<x> ⟨#M<x>, #C<x>⟩`); a `fmt.Errorf`
+# the message cell, `EtcdGrove.errors.New.wp_proofErrorStringCell` (`%x<x> ⟨#M<x>, #C<x>⟩`); a `fmt.Errorf`
 # without `%` goes through `EtcdGrove.fmt.wp_Errorf_noPct` (Perennial's `fmt.wp_Errorf`: Go's `Errorf`
 # without verbs returns `errors.New(format)`; fmtmodel, 2026-11-20: until then it unfolded the model).
 NEWVAR_IMPORTS = ['Perennial.Proof.errors.NewVar']
@@ -407,7 +407,7 @@ def newvar_steps(x, cell=False, errorf=None):
                 '· iframe #; iapply ownSlice_nil']
     pre = ['try wp_auto']
     if cell:
-        return pre + [f'wp_apply EtcdGrove.wp_New_errorString_cell as %x{x} ⟨#M{x}, #C{x}⟩']
+        return pre + [f'wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %x{x} ⟨#M{x}, #C{x}⟩']
     return pre + [f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨#_, #M{x}⟩']
 
 def newvars_cfg(cfg, names, cell=False, errorf={}):
@@ -1258,14 +1258,14 @@ initializers of its protobuf descriptors and its `init` function, which the trus
         'iexists xC', 'iframe ECc', 'ipureintro', 'rfl'],
 )
 # (WAL package init, 2026-11-13) the part's `fileutil`: the lock functions, chosen by its `init`'s
-# `F_OFD_GETLK` probe (`syscall.FcntlFlock.wp_getlk`: any errno, so either), `wrlck`, `ErrLocked`
+# `F_OFD_GETLK` probe (`syscall.FcntlFlock.wp_proofGetlk`: any errno, so either), `wrlck`, `ErrLocked`
 LFS_SPECIAL['go_etcd_io.etcd.client.pkg.v3.fileutil'] = dict(
     doc='''Its fact (`fileutilInit`, `PkgInit.lean`): the lock functions `linuxLockFile`/`linuxTryLockFile`
 (both OFD's or both `flock`'s), the write-lock description `wrlck` and `ErrLocked` (an error whose
 `Error()` returns), read-only for good. Its initializer stores `ErrLocked` (a translated `errors.New`),
 `wrlck` (a struct literal) and the `flock` functions, initializes its imports and runs its translated
 `init` function (lock_linux.go), which probes OFD locks with `F_OFD_GETLK` on fd 0 and switches both
-functions to OFD's on success: the probe's errno is any (`syscall.FcntlFlock.wp_getlk`), so either
+functions to OFD's on success: the probe's errno is any (`syscall.FcntlFlock.wp_proofGetlk`), so either
 outcome.''',
     imports=['Perennial.Proof.errors.NewVar', 'Proof.syscall.FileOps', 'Proof.errors.ErrorStringOk'],
     vars=['[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]'],
@@ -1274,7 +1274,7 @@ outcome.''',
     before={'ErrLocked': ['try wp_auto', 'wp_apply _root_.Perennial.errors.wp_New_errorString as %xL ⟨#_, #EL⟩',
                           'try wp_auto']},
     after={'init.«0»': [
-        "wp_apply (_root_.Perennial.EtcdGrove.syscall.FcntlFlock.wp_getlk _ _ _) $$ getlk as %e ⟨%v', Hv, %hv⟩",
+        "wp_apply (_root_.Perennial.EtcdGrove.syscall.FcntlFlock.wp_proofGetlk _ _ _) $$ getlk as %e ⟨%v', Hv, %hv⟩",
         'try wp_auto', 'ipersist Hwrlck', 'ipersist HErrLocked',
         # (pinE walerr, 2026-12-16) `ErrLocked`'s error pinned an `*errorString` (lock.go:22, `errors.New`)
         'ihave #Hrest : (∃ e : GoInterfaceOk, ∃ x : Loc, ⌜e = ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩⌝ ∗',
@@ -2410,12 +2410,12 @@ SPECIAL['github_com.mit_pdos.etcd_grove.examples.k8s.etcd3'] = dict(
     doc='''Its fact (`drvInit`, `Base.lean`): its error variables (`k8setcd3.go`: `errNotObj`,
 `errBadData`, `errBadRV`, `errDeleteRejected`, `errUpdateRejected`, translated
 `errors.New` calls) each hold a fixed `*errorString` whose `Error()` returns and which holds
-its message, read-only (`wp_New_errorString_struct`). Its initializer allocates them, initializes
+its message, read-only (`errors.New.wp_proofErrorStringStruct`). Its initializer allocates them, initializes
 its imports and runs their translated initializers.''',
     imports=['Proof.errors.NewVarCell'],
     alloc_types={x: 'GoInterface' for x, _ in _K8E},
     before={'$end': ['try wp_auto'] + [l for _, t in _K8E for l in [
-        f'wp_apply github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.wp_New_errorString_struct as %x{t} ⟨#M{t}, #C{t}⟩',
+        f'wp_apply github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.errors.New.wp_proofErrorStringStruct as %x{t} ⟨#M{t}, #C{t}⟩',
         'try wp_auto']]},
     finish=[f'ipersist H{x}' for x, _ in _K8E] + FIN_PRE[:6] + ['imodintro', 'unfold drvInit'] +
            [l for x, t in _K8E[:-1] for l in ['isplitr'] + ['· ' + m if j == 0 else '  ' + m
@@ -2905,10 +2905,10 @@ other untranslated initializers run.''',
                  'ErrLeaseNotFound': 'GoInterface', 'forever': '_root_.Perennial.time.Time'},
     before={'leaseGranted': [
         # (lease timing S5 stage B, 2026-12-07) `ErrNotPrimary`'s cell, for `ErrNoSpace`'s apartness
-        'wp_apply EtcdGrove.wp_New_errorString_cell as %xNP ⟨#MNP, #CNP⟩',
-        'wp_apply EtcdGrove.wp_New_errorString_cell as %xNF ⟨#MNF, #CNF⟩',
-        'wp_apply EtcdGrove.wp_New_errorString_cell as %xEx ⟨#MEx, #CEx⟩',
-        'wp_apply EtcdGrove.wp_New_errorString_cell as %xTL ⟨#MTL, #CTL⟩'] +
+        'wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xNP ⟨#MNP, #CNP⟩',
+        'wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xNF ⟨#MNF, #CNF⟩',
+        'wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xEx ⟨#MEx, #CEx⟩',
+        'wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xTL ⟨#MTL, #CTL⟩'] +
         metric_steps_to('leaseGranted', 'counter', 'go_etcd_io.etcd.server.v3.lease.counterSpec'),
         'leaseRevoked': metric_steps_to('leaseRevoked', 'counter', 'go_etcd_io.etcd.server.v3.lease.counterSpec'),
         # (prove-ps2-renew, 2026-11-21) `Renew`'s `leaseRenewed.Inc()`
@@ -3176,7 +3176,7 @@ _AUTH_ERRS = ['ErrRootUserNotExist', 'ErrRootRoleNotExist', 'ErrUserAlreadyExist
 def _auth_news(names):
     # with the message cells (the auth plan's E3i, 2026-10-27: `authErrMsgs`, what tells them apart
     # from `etcdserver/errors.ErrNoSpace`)
-    return [f'wp_apply EtcdGrove.wp_New_errorString_cell as %x{n} ⟨#M{n}, #C{n}⟩' for n in names]
+    return [f'wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %x{n} ⟨#M{n}, #C{n}⟩' for n in names]
 SPECIAL['go_etcd_io.etcd.server.v3.auth'] = dict(
     doc='''Its fact (`authInit`, `Base.lean`): its error variables `ErrUserEmpty`, `ErrUserNotFound`,
 `ErrPermissionDenied`, `ErrAuthOldRevision`, `ErrInvalidAuthToken`, and the admin side's eleven
@@ -3249,7 +3249,7 @@ _E = SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.errors']
 _E['doc'] = """Its fact (`errorsInit`, `errors/Base.lean`): `ErrNoSpace` holds a pointer error, and every
 error variable its `errors.New` error (`errorsNewVars errorsMsgs`). Its initializer allocates its
 variables and runs their translated initializers, `errors.New` calls (`errors.go`; with their
-message cells, `EtcdGrove.wp_New_errorString_cell`; until 2026-11-19 the trust-boundary axiom
+message cells, `EtcdGrove.errors.New.wp_proofErrorStringCell`; until 2026-11-19 the trust-boundary axiom
 `errorsNewVarsInit`)."""
 _E['finish'] = ([f'ipersist H{x}' for x in _ETCD_ERRMSGS] + FIN_PRE[:6] +
     ['try (isplitl []; · (imodintro; itrivial))', 'imodintro',
@@ -3414,7 +3414,7 @@ _R['imports'].append('Proof.google_golang_org.grpc.status.ErrorLinked')
 # (prove-rpcmap, 2026-11-20) the whole package is translated: its other `ErrGRPC* = status.Error(...)`
 # errors (`status_steps`), the map literal `errStringToError` and the client-side errors
 # `Err* = Error(ErrGRPC*)`; until then the trust-boundary axioms `opaqueInitsOk`, `errStringToError_init`
-# and the seven `Err*_init`. The map's keys are `ErrorDesc(ErrGRPC*)` (`ErrorDesc.wp_init`: over grpc's
+# and the seven `Err*_init`. The map's keys are `ErrorDesc(ErrGRPC*)` (`ErrorDesc.wp_proofInit`: over grpc's
 # `status`, the package's own `isPkgInit` not holding yet), each its description
 # (`descIs`, errdesc stage 2b; `errDesc` until then), and its values the `ErrGRPC*` errors: built under `rpctypesErrMapInv` (each value one
 # grpc's `status` accepts, under its description), it gives the fact's map. `Error(ErrGRPC*)` is then
@@ -3459,7 +3459,7 @@ for x in ['ErrFutureRev', 'ErrCompacted', 'errStringToError', 'ErrUserEmpty', 'E
     del _R['custom'][x]
 _RPC_FE = '(EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)'
 _RPC_ARGS = (_RPC_FE + ' EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc')
-_RPC_ED = '(EtcdGrove.rpctypes.ErrorDesc.wp_init ' + _RPC_FE + ')'
+_RPC_ED = '(EtcdGrove.rpctypes.ErrorDesc.wp_proofInit ' + _RPC_FE + ')'
 # the map literal: its keys (`ErrorDesc(X)`, each its description), then the map made and its entries inserted
 _R['before']['errStringToError'] = (
     ['have HtyRpc : go_etcd_io.etcd.cache.v3.rpctypesEtcdErrorTy (GF := GF) (hG := hG) :=',
@@ -3787,11 +3787,11 @@ WatchableKV = (*watchableStore)(nil)`) are translated too (until then the trust-
                  'ErrFutureRev': 'GoInterface', 'ErrCompacted': 'GoInterface',
                  'ErrRevisionNotFound': 'GoInterface', 'restoreChunkKeys': 'w64'},
     before={'defaultCompactionBatchLimit': ['wp_apply _root_.Perennial.context.wp_New_errorString as %xRNF ⟨-, #MRNF⟩'] +
-                                [f'wp_apply EtcdGrove.wp_New_errorString_cell as %x{t} ⟨#M{t}, #C{t}⟩'
+                                [f'wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %x{t} ⟨#M{t}, #C{t}⟩'
                                  for t in ['CP', 'FR']],
             # (mvccfull's Freeze, 2026-11-10) `ErrWatcherNotExist`'s and `ErrEmptyWatcherRange`'s
             # message cells too, for `errVars.law`'s apartness (`mvccInit`'s last conjunct)
-            '$inits': [f'wp_apply EtcdGrove.wp_New_errorString_cell as %x{t} ⟨#M{t}, #C{t}⟩'
+            '$inits': [f'wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %x{t} ⟨#M{t}, #C{t}⟩'
                        for t in ['WNE', 'EWR']] +
                       [f'wp_apply _root_.Perennial.context.wp_New_errorString as %x{t} ⟨-, #M{t}⟩'
                        for t in ['WDI']],
@@ -6140,7 +6140,7 @@ _G['doc'] = _G['doc'].rstrip('.') + """. Since the grpc model's whole package is
 bodies (grpc-model, 2026-12-02, #81 G0), it also runs the translated initializers of its other
 variables: `errors.New` of constants (Perennial's `errors.wp_New_errorString`), `status.Error` of
 constant codes other than `OK` (`status.Error.wp_linked`; the messages of `context.Canceled` and
-`context.DeadlineExceeded` from `context`'s fact), `status.New(codes.OK, "")` (`status.wp_New_statusAt`),
+`context.DeadlineExceeded` from `context`'s fact), `status.New(codes.OK, "")` (`status.New.wp_proofStatusAt`),
 and literals."""
 newvars_cfg(_G, ['errConnDrain', 'errConnClosing', 'errConnIdling', 'errNoTransportSecurity',
                  'errTransportCredsAndBundle', 'errNoTransportCredsInBundle',
@@ -6168,7 +6168,7 @@ _G['before'].update({
     'errContextDeadline': ['try wp_auto', 'rw [method_unfold (t := _root_.Perennial.context.deadlineExceededError.ty)]',
                            'try wp_auto'] + status_error_steps('errContextDeadline'),
     'statusOK': ['try wp_auto',
-                 'wp_apply (EtcdGrove.status.wp_New_statusAt _ _) as %sOK #HsOK',
+                 'wp_apply (EtcdGrove.status.New.wp_proofStatusAt _ _) as %sOK #HsOK',
                  'try wp_auto'],
 })
 _G['imports'].append('Proof.google_golang_org.grpc.internal.status.Methods')
@@ -8896,7 +8896,7 @@ then names only, its `wp_initialize'` a trust-boundary axiom.)''',
             'ihave #ID : (∃ w : GoInterface, globalAddr _root_.Perennial.io.ioutil.Discard ↦□ w : IProp GF) $$ []',
             '· iapply isPkgInit_access $$ {Hd:io.ioutil}',
             'icases ID with ⟨%wdis, #HDis⟩',
-            'wp_apply (wp_Nop wdis) $$ HDis as %lnop -',
+            'wp_apply (Nop.wp_proof wdis) $$ HDis as %lnop -',
             'try wp_auto'] + ZL_FACT,
             'init.«1»': [
             f'ihave #Hfj : (_root_.Perennial.{ZJ}.jsonInit (hG := hG) : IProp GF) $$ []',
@@ -9149,12 +9149,12 @@ def hraft_raft_cfg(FIN_PRE):
     """raft's configuration: its fact is the lab's `pkgGlobals` (`Base.lean`): the error variables
     pairwise distinct (`errVals`), the keys' read-only bytes, `nextObserverID`'s invariant. The
     proof is the lab's `initialize.lean` (dsverify-lab examples/hraft/proof 241f27e), its lemmas in
-    `InitLemmas.lean`: each `errors.New` by `wp_New_excl`, which keeps three quarters of the new
+    `InitLemmas.lean`: each `errors.New` by `errors.New.wp_proofExcl`, which keeps three quarters of the new
     `errorString`'s field (`exclS`), whence the variables' values are pairwise distinct
     (`exclS_nodup`)."""
     errs = list(HRAFT_ERRS)
     assert sorted(errs) == sorted(HRAFT_ERR_CODES.values())
-    before = {x: ['try wp_auto', f'wp_apply wp_New_excl as %x{x} ⟨#S{x}, #E{x}, X{x}⟩'] for x in errs}
+    before = {x: ['try wp_auto', f'wp_apply errors.New.wp_proofExcl as %x{x} ⟨#S{x}, #E{x}, X{x}⟩'] for x in errs}
     # inmem_store.go's `var _ CommitTrackingLogStore = &InmemCommitTrackingStore{}` (an allocation)
     before['ErrTransportShutdown'] = ['try wp_auto', 'wp_alloc_anon'] + before['ErrTransportShutdown']
     # progress.go's `var _ ReadCloserWrapper = &countingReadCloser{}`, then raft.go's three keys

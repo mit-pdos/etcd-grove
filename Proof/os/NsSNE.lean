@@ -29,7 +29,7 @@ variable [sem : go.Semantics]
 variable [os.Assumptions] [go.BasicIntoValInj]
 
 /-- `os.OpenFile.wp_dirSNE` with the file's offset (`os.ownOff`) too. -/
-private theorem os.OpenFile.wp_dirSNEOff (p : GoString) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac)
+private theorem os.OpenFile.wp_proofDirSNEOff (p : GoString) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac)
     (qc : Qp) (hne : FsNoErrOn (· = p)) (hfit : PathFits p) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq j ∗ osCallPerm (callKey R p) qc }}
       (App (App (App (Val (@! os.OpenFile)) (Val #p)) (Val #(W64 0))) (Val #perm))
@@ -109,7 +109,7 @@ theorem os.OpenFile.wp_dirSNE (p : GoString) (perm : w32) (R : Roots) (j : Ino) 
     {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗
         ∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd p (DFrac.own 1) ∗ osDirFdS fd j .idle }} := by
   iintro %Φ Hpre HΦ
-  iapply (os.OpenFile.wp_dirSNEOff p perm R j dq qc hne hfit) $$ Hpre
+  iapply (os.OpenFile.wp_proofDirSNEOff p perm R j dq qc hne hfit) $$ Hpre
   inext
   iintro %f %err ⟨Hp, Hperm, %fd, %herr, Hf, -, Hfd⟩
   iapply HΦ
@@ -117,7 +117,7 @@ theorem os.OpenFile.wp_dirSNE (p : GoString) (perm : w32) (R : Roots) (j : Ino) 
   ipureintro; exact herr
 
 /-- **`os.Open(p)` of the directory `j`, with no error**: `OpenFile(p, O_RDONLY, 0)`. -/
-theorem os.Open.wp_dirSNE (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp)
+theorem os.Open.wp_proofDirSNE (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp)
     (hne : FsNoErrOn (· = p)) (hfit : PathFits p) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq j ∗ osCallPerm (callKey R p) qc }}
       (App (Val (@! os.Open)) (Val #p))
@@ -133,7 +133,7 @@ theorem os.Open.wp_dirSNE (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc 
 /-- `os.Open(p)` of the directory `j`, the error explicit: `OpenFile(p, O_RDONLY, 0)`; an error only
 where the file system may fail on `p` or `p` does not fit (`¬ (FsNoErrOn (· = p) ∧ PathFits p)`, by
 cases: otherwise `wp_dirSNE`'s; hNS H7, N1-b). -/
-theorem os.Open.wp_dirErrS (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) :
+theorem os.Open.wp_proofDirErrS (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq j ∗ osCallPerm (callKey R p) qc }}
       (App (Val (@! os.Open)) (Val #p))
     {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗
@@ -144,13 +144,13 @@ theorem os.Open.wp_dirErrS (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm⟩
   try wp_auto
   by_cases hne : FsNoErrOn (· = p) ∧ PathFits p
-  · wp_apply os.OpenFile.wp_dirSNEOff p (W32 0) R j dq qc hne.1 hne.2 $$ [Hinv Hsi Hp Hperm]
+  · wp_apply os.OpenFile.wp_proofDirSNEOff p (W32 0) R j dq qc hne.1 hne.2 $$ [Hinv Hsi Hp Hperm]
       as %f %err ⟨Hp, Hperm, Hr⟩
     · iframe; (repeat' isplitl []) <;> iassumption
     try wp_auto
     iapply HΦ
     iframe
-  · wp_apply os.OpenFile.wp_dirErrS p (W32 0) R j dq qc $$ [Hinv Hsi Hp Hperm]
+  · wp_apply os.OpenFile.wp_proofDirErrS p (W32 0) R j dq qc $$ [Hinv Hsi Hp Hperm]
       as %f %err ⟨Hp, Hperm, Hr⟩
     · iframe; (repeat' isplitl []) <;> iassumption
     try wp_auto

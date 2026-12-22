@@ -196,7 +196,7 @@ theorem wp_Call_BTL (γ : GryffNames GF) (c pa pr : Loc) :
 
 set_option maxHeartbeats 4000000 in
 include L wp_Call wp_DialHTTP in
-theorem wp_Master_Run' (γ : GryffNames GF) (m : Loc) :
+theorem masterlib.Master.Run.wp_proof' (γ : GryffNames GF) (m : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.masterlib ∗ runPre γ m }}
       (App (Val (m @!! go.GoType.PointerType gryff.src.masterlib.Master.ty @!! go!"Run"))
         (Val #()))

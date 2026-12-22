@@ -23,7 +23,7 @@ Lean notes:
 * The statement is the one `Proof/raft__Step.lean` had for this branch before the
   split (Rocq's, with the GUARD on the conflict/commit premise and the follower-votes
   premise); the proof dispatches on the term to the three sub-case lemmas
-  (`wp_Step_MsgApp_gt`, `_lt`, `_eq`).
+  (`raft.Step.wp_proofMsgAppGt`, `_lt`, `_eq`).
 -/
 module
 
@@ -101,13 +101,13 @@ theorem wp_Step_MsgApp {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := 
         "HG" ∷ stepOut R s'.outbox }} := by
   intro Hty Hto Hterm Hfnz Hfid Hwf Hpwf Hnw Hconf Hvotes
   by_cases Hgt : uint.Z s.term < uint.Z m.Term'
-  · exact wp_Step_MsgApp_gt _P _Q c r id s ml m sn ctx rs ents R Hty Hto Hterm Hfnz Hfid Hwf Hpwf Hnw
+  · exact raft.Step.wp_proofMsgAppGt _P _Q c r id s ml m sn ctx rs ents R Hty Hto Hterm Hfnz Hfid Hwf Hpwf Hnw
       (Hconf (by omega)) Hgt
   · by_cases Hlt : uint.Z m.Term' < uint.Z s.term
-    · exact wp_Step_MsgApp_lt _P _Q c r id s ml m sn ctx rs ents R Hty Hto Hterm Hfnz Hfid Hwf Hpwf Hnw
+    · exact raft.Step.wp_proofMsgAppLt _P _Q c r id s ml m sn ctx rs ents R Hty Hto Hterm Hfnz Hfid Hwf Hpwf Hnw
         Hlt
     · have Hteq : m.Term' = s.term := by word
-      exact wp_Step_MsgApp_eq _P _Q c r id s ml m sn ctx rs ents R Hty Hto Hterm Hfnz Hfid Hwf Hpwf Hnw
+      exact raft.Step.wp_proofMsgAppEq _P _Q c r id s ml m sn ctx rs ents R Hty Hto Hterm Hfnz Hfid Hwf Hpwf Hnw
         (Hconf (by omega)) Hteq Hvotes
 
 end StepProof

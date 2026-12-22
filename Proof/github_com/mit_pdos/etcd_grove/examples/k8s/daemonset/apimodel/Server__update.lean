@@ -427,7 +427,7 @@ theorem Server.update.wp_proof
             (try wp_auto)
             wp_apply (objAt_GetName wp_GetName y _) $$ Hy as Hy
             (try wp_auto)
-            wp_apply EtcdGrove.wp_New_errorString_cell as %ex ⟨#Hem, -⟩
+            wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %ex ⟨#Hem, -⟩
             (try wp_auto)
             wp_apply +noauto wp_NewConflict as %p ⟨%st, Hp, #Hd, %Hst⟩
             · iapply errorString_fmtErrorOkOrNil $$ Hem
@@ -829,7 +829,7 @@ theorem Server.update.wp_proof
               (try wp_auto)
               wp_apply (objAt_GetName wp_GetName y _) $$ Hy as Hy
               (try wp_auto)
-              wp_apply EtcdGrove.wp_New_errorString_cell as %ex ⟨#Hem, -⟩
+              wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %ex ⟨#Hem, -⟩
               (try wp_auto)
               wp_apply +noauto wp_NewConflict as %p ⟨%st, Hp, #Hd, %Hst⟩
               · iapply errorString_fmtErrorOkOrNil $$ Hem
@@ -1254,7 +1254,7 @@ theorem Server.update.wp_proof
                 (try wp_auto)
                 wp_apply (objAt_GetName wp_GetName y _) $$ Hy as Hy
                 (try wp_auto)
-                wp_apply EtcdGrove.wp_New_errorString_cell as %ex ⟨#Hem, -⟩
+                wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %ex ⟨#Hem, -⟩
                 (try wp_auto)
                 wp_apply +noauto wp_NewConflict as %p ⟨%st, Hp, #Hd, %Hst⟩
                 · iapply errorString_fmtErrorOkOrNil $$ Hem

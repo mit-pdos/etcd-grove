@@ -481,7 +481,7 @@ instance optsAtNoErrS_discard_persistent (l : Loc) (o : bbolt.OptsM) (sy : Bool)
 `b.nonBlockingDefrag` (`backend.go:271`), `b.bopts` and the options `newBackend` opened bbolt with (`backend.go:219-236`),
 which no one writes after `newBackend`. What `New`'s initialization (`backend_initGuardedInH`) takes; with
 `safeRangeDeleteMu`'s guard, `defragFldOk`. (#92 landing 2b-3 stage 3b) The options at the sync bit `sy` (the backend's
-mode's: crash mode's options sync, `newBackend.wp_core`'s `hsy`). -/
+mode's: crash mode's options sync, `newBackend.wp_proofCore`'s `hsy`). -/
 def defragFldPre (b : Loc) (sy : Bool) : IProp GF :=
   iprop(∃ (nb : Bool) (bo : Loc) (o : bbolt.OptsM),
     bF go!"nonBlockingDefrag" b ↦□ nb ∗ bF go!"bopts" b ↦□ bo ∗ bbolt.optsAtNoErrS bo DFrac.discard o sy ∗ ⌜o.ok⌝ ∗

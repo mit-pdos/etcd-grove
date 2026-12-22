@@ -26,7 +26,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem applyOpts_res (opp : Loc) (op : go_etcd_io.etcd.client.v3.Op) (o : OpFull) (sl : GoSlice)
+theorem Op.applyOpts.wp_proofRes (opp : Loc) (op : go_etcd_io.etcd.client.v3.Op) (o : OpFull) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ opp ↦ op ∗ opFullAt op o ∗
         optsAtRes sl gs R ∗ R }}
@@ -79,7 +79,7 @@ theorem applyOpts_res (opp : Loc) (op : go_etcd_io.etcd.client.v3.Op) (o : OpFul
     iexact Hat
 
 
-theorem isOptsWithPrefix_res (wp_NewOp : NewOp.spec (GF := GF) (hG := hG)) (sl : GoSlice)
+theorem IsOptsWithPrefix.wp_proofRes (wp_NewOp : NewOp.spec (GF := GF) (hG := hG)) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ optsAtRes sl gs R ∗ R }}
       (App (Val (@! go_etcd_io.etcd.client.v3.IsOptsWithPrefix)) (Val #sl))
@@ -134,7 +134,7 @@ theorem isOptsWithPrefix_res (wp_NewOp : NewOp.spec (GF := GF) (hG := hG)) (sl :
     iexact HR
 
 
-theorem isOptsWithFromKey_res (wp_NewOp : NewOp.spec (GF := GF) (hG := hG)) (sl : GoSlice)
+theorem IsOptsWithFromKey.wp_proofRes (wp_NewOp : NewOp.spec (GF := GF) (hG := hG)) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ optsAtRes sl gs R ∗ R }}
       (App (Val (@! go_etcd_io.etcd.client.v3.IsOptsWithFromKey)) (Val #sl))
@@ -192,7 +192,7 @@ theorem isOptsWithFromKey_res (wp_NewOp : NewOp.spec (GF := GF) (hG := hG)) (sl 
 /-- **`OpGet(key, opts...)` over options needing a resource `R`** (`optsAtRes`; `OpGet.spec`'s
 case `R = True`; the vertical slice's unit V2, for `isEtcdKVTodo`'s gets): the options are called
 one at a time (twice by the panic checks, once by `applyOpts`), `R` passed along. -/
-theorem opGet_res (wp_NewOp : NewOp.spec (GF := GF) (hG := hG)) (key : GoString) (sl : GoSlice)
+theorem OpGet.wp_proofRes (wp_NewOp : NewOp.spec (GF := GF) (hG := hG)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ optsAtRes sl gs R ∗ R ∗
         ⌜¬ opGetPanics gs⌝ }}
@@ -200,7 +200,7 @@ theorem opGet_res (wp_NewOp : NewOp.spec (GF := GF) (hG := hG)) (key : GoString)
     {{ (op : go_etcd_io.etcd.client.v3.Op), RET #op; opFullAt op (opGetModel key gs) ∗ R }} := by
   wp_start as ⟨#Hopts, HR, %Hnp⟩
   wp_auto
-  wp_apply (isOptsWithPrefix_res wp_NewOp sl gs R) $$ [$Hopts $HR] as HR
+  wp_apply (IsOptsWithPrefix.wp_proofRes wp_NewOp sl gs R) $$ [$Hopts $HR] as HR
   have Hrest : ∀ Φ' : val → IProp GF,
       (iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ opts_ptr ↦ sl ∗
         optsAtRes sl gs R ∗ R ∗ «$res0_ptr» ↦ zero_val go_etcd_io.etcd.client.v3.Op ∗ (∀ op, opFullAt op (opGetModel key gs) -∗ R -∗ Φ' #op)) ⊢
@@ -225,7 +225,7 @@ theorem opGet_res (wp_NewOp : NewOp.spec (GF := GF) (hG := hG)) (key : GoString)
     iapply wp_fupd
     wp_apply wp_string_to_bytes key as %ksl ⟨Hks, -⟩
     ipersist Hks
-    wp_apply (applyOpts_res ret_ptr _ (OpFull.getInit key) sl gs R) $$ [$ret $HR] as %op' ⟨Hret, #Hat, HR⟩
+    wp_apply (Op.applyOpts.wp_proofRes ret_ptr _ (OpFull.getInit key) sl gs R) $$ [$ret $HR] as %op' ⟨Hret, #Hat, HR⟩
     · iframe #
       unfold opFullAt opAt OpFields
       dsimp only [op_simps]
@@ -254,7 +254,7 @@ theorem opGet_res (wp_NewOp : NewOp.spec (GF := GF) (hG := hG)) (key : GoString)
     iframe
     iexact Hop
   · wp_auto
-    wp_apply (isOptsWithFromKey_res wp_NewOp sl gs R) $$ [$Hopts $HR] as HR
+    wp_apply (IsOptsWithFromKey.wp_proofRes wp_NewOp sl gs R) $$ [$Hopts $HR] as HR
     cases hk : (opFold gs OpFull.newOp).withFromKey
     · wp_auto
       iapply Hrest

@@ -50,7 +50,7 @@ structure ARWf (i : Nat) (σ : RState) (ord : List w32) (m : AcceptReply) (w : I
 
 set_option maxHeartbeats 4000000 in
 /-- **`handleAcceptReply(areply)`**. -/
-theorem wp_handleAcceptReply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF))
+theorem Replica.handleAcceptReply.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF))
     (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF)
     (ord : List w32) (σ : RState) (l : Loc) (m : AcceptReply) (w : InstRec) (lb : LbRec)
     (hw : ARWf i σ ord m w lb) :
@@ -299,15 +299,15 @@ theorem wp_handleAcceptReply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       simpa [RState.setInst] using instBounds_upd _ _ _ Hib hq' hw.hn.2
     have hcbc : cutBounds ((bumpRecvBallot σ m.ballot).setInst ⟨toN m.replica, toN m.inst⟩
         (arInst w lb)).committedUpTo := by simpa [RState.setInst] using Hcb
-    wp_apply (wp_updateCommittedP γ i r rr L p Rext
+    wp_apply (Replica.updateCommitted.wp_proofP γ i r rr L p Rext
       ((bumpRecvBallot σ m.ballot).setInst ⟨toN m.replica, toN m.inst⟩ (arInst w lb)) m.replica
       hw.hq hibc hcbc _ (ptrSlot_status γ i _ ⟨toN m.replica, toN m.inst⟩ ptr (arInst w lb) hxc))
       $$ [$Hrr $Hfw Hins Hcut] as ⟨Hins, Hcut⟩
     · simp only [RState.setInst, bumpRecvBallot_inst, bumpRecvBallot_cut]
       iframe Hins Hcut
     ihave #Hdur := isReplicaFw_durable _ _ _ _ _ _ $$ Hfw
-    wp_apply wp_recordInstanceMetadata $$ [$Hrr $Hdur]
-    wp_apply wp_sync_e $$ [$Hrr $Hdur]
+    wp_apply Replica.recordInstanceMetadata.wp_proof $$ [$Hrr $Hdur]
+    wp_apply Replica.sync.wp_proofE $$ [$Hrr $Hdur]
     -- `inst.lb.clientProposals != nil && !r.Dreply`: the slot read again
     icases repInstsP_acc r _ ⟨toN m.replica, toN m.inst⟩ hq' hn' $$ Hins with
       ⟨%iss2, %rows2, %row2, %ptrs2, %ptr2, #Hiss2, #Hrows2, %Hrow2, Hptrs2, %Hptr2, Hx2, Hclose2⟩
@@ -353,7 +353,7 @@ theorem wp_handleAcceptReply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
           ⟨toN m.replica, toN m.inst⟩ (arInst w lb)) (toN m.replica)) ord :=
         ⟨by simp [updateCommitted, RState.setInst, hw.hrep.id], hw.hrep.hi,
           by simp [updateCommitted, RState.setInst, hw.hrep.po]⟩
-      wp_apply (wp_bcastCommitKeep hS γ i r rr L p Rext ord _ m.replica m.inst (arInst w lb) (arLb lb)
+      wp_apply (Replica.bcastCommit.wp_proofKeep hS γ i r rr L p Rext ord _ m.replica m.inst (arInst w lb) (arLb lb)
         ptr2 hwf' hw.hq hw.hn (by simpa [updateCommitted] using hxc) rfl
         (by simp [lbDepsOwned, arLb, stCOMMITTED, stPREACCEPTED, stPREACCEPTED_EQ]) hm hw.hord)
         $$ [Hins Hcrt Heut Hconf Hmsk HmaxSeq Hlead Hmrb Hstore Hpeer Hcut Hf Hpd Hob]

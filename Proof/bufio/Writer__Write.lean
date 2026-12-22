@@ -115,7 +115,7 @@ theorem bufio.Writer.Write.wp_proof
     rw [Hl0.1]; exact Int.toNat_of_nonneg Hl0.2
   simp only [List.length_append, List.length_drop] at hl0 hpcl
   have hb63 : sint.Z buf0.len < 2 ^ 63 := by word
-  wp_apply bufio.wp_Writer_Available $$ Hb as Hb
+  wp_apply bufio.Writer.Available.wp_proofCore $$ Hb as Hb
   have hav : sint.Z (buf0.len - n0) = rest0.length := by word
   have hnnv : nnv = W64 j := by
     apply BitVec.eq_of_toInt_eq
@@ -133,7 +133,7 @@ theorem bufio.Writer.Write.wp_proof
     simp only [goose_wp_simp_extra, ↓reduceIte]
     wp_auto
     ihave %Hpwf := ownSlice_wf _ _ _ $$ Hpc
-    wp_apply bufio.wp_Writer_Buffered $$ Hb as Hb
+    wp_apply bufio.Writer.Buffered.wp_proofCore $$ Hb as Hb
     wp_if_destruct
     · -- nothing buffered: write `p` directly
       have hp0 : pend0 = [] := List.eq_nil_of_length_eq_zero (by

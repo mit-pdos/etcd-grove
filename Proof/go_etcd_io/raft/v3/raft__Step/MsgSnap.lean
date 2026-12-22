@@ -98,11 +98,11 @@ theorem wp_Step_MsgSnap {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG :=
         "HG" ∷ stepOut R s'.outbox }} := by
   intro Hty Hto Hterm Hfnz Hfid Hwf Hscope Hsn Hscl Hnl Hvotes Htr
   by_cases Hgt : uint.Z s.term < uint.Z m.Term'
-  · exact wp_Step_MsgSnap_gt _P _Q c r id s ml m sn ctx rs ents R scfg sv Hnsf Hty Hto Hterm Hfnz Hfid
+  · exact raft.Step.wp_proofMsgSnapGt _P _Q c r id s ml m sn ctx rs ents R scfg sv Hnsf Hty Hto Hterm Hfnz Hfid
       Hwf Hscope Hsn Hscl Hgt Htr
   · by_cases Hlt : uint.Z m.Term' < uint.Z s.term
     · wp_start_folded as ⟨Hphys, Hm, -, HG, Hgates⟩
-      iapply wp_Step_MsgSnap_lt _P _Q c r id s ml m sn ctx rs ents R sv scfg Hty Hto Hterm Hwf Hlt Htr $$ [$Hpkg $Hphys $Hm $HG $Hgates]
+      iapply raft.Step.wp_proofMsgSnapLt _P _Q c r id s ml m sn ctx rs ents R sv scfg Hty Hto Hterm Hwf Hlt Htr $$ [$Hpkg $Hphys $Hm $HG $Hgates]
       inext
       iintro %err %s' ⟨Hphys, %Hwf', %Href, %Herr, %Hng, %Hsf, HG⟩
       try phys_out
@@ -111,7 +111,7 @@ theorem wp_Step_MsgSnap {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG :=
       ipureintro
       exact ⟨rfl, Hwf', Href, Herr, Hng, Hsf⟩
     · have Hteq : m.Term' = s.term := by word
-      exact wp_Step_MsgSnap_eq _P _Q c r id s ml m sn ctx rs ents R scfg sv Hnsf Hty Hto Hterm Hfnz Hfid
+      exact raft.Step.wp_proofMsgSnapEq _P _Q c r id s ml m sn ctx rs ents R scfg sv Hnsf Hty Hto Hterm Hfnz Hfid
         Hwf Hscope Hsn Hscl Hteq (Hnl Hteq) Hvotes Htr
 
 end StepProof

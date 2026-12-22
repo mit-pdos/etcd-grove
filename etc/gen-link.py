@@ -1624,7 +1624,7 @@ variable [sem : go.Semantics]
             backend, quota, auth = callees[fn]
             new, *ops = (arg(quota, c) for c in callees[quota])
             args = (f"{arg(fn, backend)}\n"
-                    f"    ({specref(quota)}.wp_withQuota {new}\n"
+                    f"    ({specref(quota)}.wp_proofWithQuota {new}\n"
                     f"      {' '.join(ops)})\n"
                     f"    {arg(fn, auth)}")
         else:
@@ -1677,7 +1677,7 @@ variable [sem : go.Semantics]
             extra = (f"theorem wp_NewMaintenanceServer_hash {link_exts.BINDERS['clockExt']}\n"
                      f"    [ThreadBoundLe GF (2 ^ 30)] :\n"
                      f"    {specref(fn)}.hashSpec (GF := GF) :=\n"
-                     f"  {specref(fn)}.wp_hash {args}\n\n")
+                     f"  {specref(fn)}.wp_proofHash {args}\n\n")
         if sys.argv[1] == "--v3rpc" and fn == "Server":
             # Register the constructor's receiver with arbitrary extra evidence.
             args = " ".join("hNewM" if c == "NewMaintenanceServer" else arg(fn, c) for c in callees[fn])

@@ -44,7 +44,7 @@ theorem userGrantRole_session
   ihave HB := adminBatchAt_session be (.on γa) P f T Wb Pre Q Post Pr BL $$ Hbatch
   ihave Hfinish := session_finish γa hs (userGrantRoleR user rn) P Q Post Pr final
     Hfinal $$ Hclose
-  iapply (auth.authStore.UserGrantRole.wp_batch h_refresh h_String h_Strings h_Warn h_Info
+  iapply (auth.authStore.UserGrantRole.wp_proofBatch h_refresh h_String h_Strings h_Warn h_Info
     st R (.on γa) T Wb (mvcc.api.hookRun P f Pre Q BL) iprop(True) (sessionClose P Q Post Pr)
     hs Pre Post r user rn b0 sc0 be)
     $$ %Φ [$Hpkg $Hinv $Hr $Hown $HWR $Hw1 $Hw2 $HB $Hpre $Hrun $Hfinish $Hcap] HΦ

@@ -54,14 +54,14 @@ variable [EpBufioDeps GF]
 
 set_option goose.wp.extras true
 
-theorem epaxos.readVarint.spec_holds : epaxos.readVarint.spec (GF := GF) := by
+theorem epaxos.readVarint.wp_proofHolds : epaxos.readVarint.spec (GF := GF) := by
   intro br rd R
   wp_start as ⟨Hown, #Hnext⟩
   ihave #Hnext' := nextIs_shift rd R [] varintEnc (fun _ => True) uvarintEnc (fun n => n < 2 ^ 64)
     (fun v ext t _ h => ⟨zigzag v, ext, zigzag_lt v, by simpa [varintEnc] using h⟩) $$ Hnext
   rw [List.append_nil]
   wp_auto
-  wp_apply epaxos.readUvarint.spec_holds br rd R $$ [$Hpkg $Hpkg2 $Hown $Hnext']
+  wp_apply epaxos.readUvarint.wp_proofHolds br rd R $$ [$Hpkg $Hpkg2 $Hown $Hnext']
     as %u %err Hres
   wp_if_destruct
   · have hz : varintEnc (u >>> W64 1) = uvarintEnc u.toNat := by

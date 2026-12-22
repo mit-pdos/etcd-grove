@@ -52,7 +52,7 @@ theorem ErrorList.ToAggregate.wp_proof
     unfold utilerrors.errTreeOrNil; itrivial
   wp_apply wp_slice_make3 (V := GoInterface) (W64 0) s.len ⟨by word, by word⟩ as %o0 ⟨Ho, Hocap, -⟩
   rw [List.replicate_zero]
-  wp_apply (sets.wp_NewString_nil_of wp_New) as %m Hm
+  wp_apply (sets.NewString.wp_proofNilOf wp_New) as %m Hm
   have HmsE : methodSet (go.GoType.PointerType Error.ty) !! go!"Format" = none := by
     have h1 := (go.MethodSetIs.method_set_is (t := go.GoType.PointerType Error.ty) go!"Format")
     simp only [go.methodSetLookup] at h1

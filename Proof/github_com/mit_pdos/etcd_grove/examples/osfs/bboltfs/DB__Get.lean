@@ -40,7 +40,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.Assumptions]
 
-/-- `DB.Get.wp_reader`, the reader slot borrowed from `isDB`'s pool with the thread token and
+/-- `DB.Get.wp_proofReader`, the reader slot borrowed from `isDB`'s pool with the thread token and
 given back after. -/
 theorem DB.Get.wp_proof (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
     (wp_pageAt : pageAt.spec (GF := GF) (hG := hG)) :
@@ -52,7 +52,7 @@ theorem DB.Get.wp_proof (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
   imod dbReader_borrow γ db $$ [Htok] with ⟨Hrd, Hloan⟩
   · iframe; iframe #
   imodintro
-  wp_apply DB.Get.wp_reader wp_meta wp_pageAt γ db t o $$ [$Hdb $Hrd $Hlast $Hoo]
+  wp_apply DB.Get.wp_proofReader wp_meta wp_pageAt γ db t o $$ [$Hdb $Hrd $Hlast $Hoo]
     as %txid %v %has %err ⟨Hrd, Hoo, Hres⟩
   imod dbReader_giveBack γ db $$ [Hloan Hrd] with Htok
   · iframe

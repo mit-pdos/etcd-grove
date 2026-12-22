@@ -13,7 +13,7 @@ arbitrary times): any tick may delete any token, which the token binding tolerat
 is one `info` no longer answers). After each `Lock` the keeper finds its own map in
 the lock invariant through its element of the keepers' ghost set (`simpleLk`, S5d).
 
-`keeper_run` discharges S5d's hypothesis `RunSpec`; `tokenSimple_okA_run` is S5d's
+`simpleTokenTTLKeeper.run.wp_proof` discharges S5d's hypothesis `RunSpec`; `tokenSimple_okA_run` is S5d's
 `tokenSimple_okA` without it. `tokenSimple_new` is `newTokenProviderSimple` at a positive TTL and
 an index waiter with its contract (since the auth plan's E2g, 2026-10-25, derived from
 `newTokenProviderSimple.wp_proof`, which takes neither): it allocates the provider, its mutex with the lock invariant (no token, no keeper, the issued tokens' authority and
@@ -73,7 +73,7 @@ theorem time_wp_ptr_After (l : Loc) (t u : time.Time) :
   iapply HΦ $$ Hl
 
 /-- **The keeper's goroutine `run`** (see the file header): S5d's `RunSpec`. -/
-theorem keeper_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : RunSpec (GF := GF) (hG := hG) := by
+theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : RunSpec (GF := GF) (hG := hG) := by
   intro k p γt γf γk
   wp_start as Hr
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -212,7 +212,7 @@ theorem keeper_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : RunS
 
 /-- **The simple provider meets the token provider's contract** in the mode `on γa` with the admin
 side's resource (S5d's `tokenSimple_okA`, its keeper hypothesis `RunSpec` discharged by
-`keeper_run`). -/
+`simpleTokenTTLKeeper.run.wp_proof`). -/
 theorem tokenSimple_okA_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (h_Debug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
@@ -220,7 +220,7 @@ theorem tokenSimple_okA_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γa.tok γa.fresh ∗
         simpleWaitOk p γa.rdy ⊢
       tokenProviderOkA (interface.mkOk (go.GoType.PointerType tokenSimple.ty) #p) (.on γa) (simpleAdmin p) :=
-  tokenSimple_okA keeper_run h_Debug h_String h_GTP p γa
+  tokenSimple_okA simpleTokenTTLKeeper.run.wp_proof h_Debug h_String h_GTP p γa
 
 /-- **`newTokenProviderSimple(lg, indexWaiter, TokenTTL)`** (see the file header): for a logger nil
 or a zap logger (`zapLoggerOrNil`, premise fixes 6), a positive

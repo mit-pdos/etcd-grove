@@ -11,7 +11,7 @@ without a colon (a key's prefix, or the empty line's `"\r"`: the missing-colon `
 line quoted with `%q` as a string, `fmt.Sprintf_pure_of`) or the line's name, a colon and
 some bytes. A line `k:w` (`mh_after`): the `Peek(1)` sees no space or tab (the next line's name, the
 empty line, or nothing: an error), `trimLine` leaves `k:` and `w` without its trailing spaces
-(`wp_trimLine`, `mh_trim_line`), the name passes its checks (`ValidHeaderFieldName` over
+(`trimLine.wp_proof`, `mh_trim_line`), the name passes its checks (`ValidHeaderFieldName` over
 `tokenTable`, `canonQuick`), the value's check passes or gives a `ProtocolError`, and the value
 without its leading spaces (`mhVal`) is stored under the name, absent so far (distinct names,
 `mh_key_fresh`; `mh_ins`). `maxHeaders` never goes below `0` (the block's length is at most it).
@@ -533,7 +533,7 @@ local macro "tl_loop2" : tactic => `(tactic| (
       Or.inl (by have := Hn.2.1; word)
     tl_fin))
 
-theorem wp_trimLine (sl : GoSlice) (bs : List w8) :
+theorem trimLine.wp_proof (sl : GoSlice) (bs : List w8) :
     {{ (sl ↦*□ bs : IProp GF) }}
       (App (Val (@! net.http.trimLine)) (Val #sl))
     {{ (sl' : GoSlice), RET #sl'; sl' ↦*□ (mhTrim bs) }} := by
@@ -771,7 +771,7 @@ set_option hygiene false in
 /-- A line `k:w` after the `Peek(1)` check: `trimLine`, the name and value, their checks, the
 insertion (`mh_ins`), then `fin`. -/
 local macro "mh_after" fin:tacticSeq : tactic => `(tactic| (
-  wp_apply (wp_trimLine kv line) $$ [Hkv] as %kv2 #Hkv2
+  wp_apply (trimLine.wp_proof kv line) $$ [Hkv] as %kv2 #Hkv2
   · iexact Hkv
   rw [hw, mh_trim_line hlo.1 hlo.2.1]
   try wp_auto

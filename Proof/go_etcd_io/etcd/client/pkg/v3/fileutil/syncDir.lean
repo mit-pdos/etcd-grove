@@ -47,7 +47,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.wp_proof
       | nil => exact absurd rfl he.1
       | ok i =>
         wp_auto
-        wp_apply os.File.Close.wp_dirS f fd p j .idle $$ [Hf Hfd] as %e' -
+        wp_apply os.File.Close.wp_proofDirS f fd p j .idle $$ [Hf Hfd] as %e' -
         · iframe; iassumption
         iapply HΦ
         isplitr
@@ -56,7 +56,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.wp_proof
         ileft; ipureintro; exact he.1
     · subst he
       wp_auto
-      wp_apply os.File.Close.wp_dirS f fd p j .idle $$ [Hf Hfd] as %e' ⟨#Hfe', -⟩
+      wp_apply os.File.Close.wp_proofDirS f fd p j .idle $$ [Hf Hfd] as %e' ⟨#Hfe', -⟩
       · iframe; iassumption
       iapply HΦ
       isplitr
@@ -79,7 +79,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.wp_proof
       ileft; ipureintro; exact herr
 
 /-- `syncDir` of a strict ancestor of a root: `OpenDir`'s outside fd (`OpenDir.specAboveRoot`), its
-`Sync` (`fileutil.Fsync` is `f.Sync()`) and `Close` (`os.File.Sync.wp_outS`, `Close.wp_outS`). -/
+`Sync` (`fileutil.Fsync` is `f.Sync()`) and `Close` (`os.File.Sync.wp_proofOutS`, `Close.wp_proofOutS`). -/
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.wp_proofAboveRoot
     (wp_OpenDir : go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.specAboveRoot (GF := GF) (hG := hG))
     (wp_Fsync : go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specOutS (GF := GF) (hG := hG)) :
@@ -97,13 +97,13 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.wp_proofAboveRoot
     cases e with
     | ok i =>
       wp_auto
-      wp_apply os.File.Close.wp_outS f fd p $$ [Hf Hfd] as %e' -
+      wp_apply os.File.Close.wp_proofOutS f fd p $$ [Hf Hfd] as %e' -
       · iframe; iassumption
       iapply HΦ
       iexact Hfe
     | nil =>
       wp_auto
-      wp_apply os.File.Close.wp_outS f fd p $$ [Hf Hfd] as %e' #Hfe'
+      wp_apply os.File.Close.wp_proofOutS f fd p $$ [Hf Hfd] as %e' #Hfe'
       · iframe; iassumption
       iapply HΦ
       iexact Hfe'

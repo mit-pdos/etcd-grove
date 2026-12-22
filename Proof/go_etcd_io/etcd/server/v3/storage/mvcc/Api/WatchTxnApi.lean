@@ -179,7 +179,7 @@ theorem isTxnWriteT_cert (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Lo
 writer state keeps the revision tokens and the pin, the lock the whole notified log, so a writer
 needs nothing of a sole writer; the certificate map's free entry from the handle, the write-back
 supply from `mvccBackend`). -/
-theorem watchableStore.Write.wp_api (hW : mvcc.store.Write.spec (GF := GF) (hG := hG)) :
+theorem watchableStore.Write.wp_proofApi (hW : mvcc.store.Write.spec (GF := GF) (hG := hG)) :
     watchableStore.Write.spec (GF := GF) := by
   intro s (γ : mvcc.StoreNames) trace te q B P Pre Q f R
   wp_start as ⟨Hmv, Hrt, %Htrnn, Htrc, HB, #Hhk, Hpre, Hrun, Hau⟩

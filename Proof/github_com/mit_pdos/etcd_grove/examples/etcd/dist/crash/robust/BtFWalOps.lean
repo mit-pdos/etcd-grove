@@ -465,7 +465,7 @@ theorem walDiscardF_holds
 /-! ### The Torn steps (`walTornF.law`; H7-discard2 task 3, 2026-12-09)
 
 WT-1's `haveWAL` path at `walWh`: the backend step's WAL fact (`walWh_vse`, over `tornLawF`), the directory probe
-(`walHaveDirW`) and `bootstrapWALFromSnapshot` not returning (`walHaveTornW`, `wp_tornLentG` over the store's lent
+(`walHaveDirW`) and `bootstrapWALFromSnapshot` not returning (`walHaveTornW`, `wp_proofTornLentG` over the store's lent
 rows, `WalFreshTorn.lean`); `walTornF_holds` joins them with the data side's laws. -/
 
 variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.Assumptions]
@@ -561,7 +561,7 @@ theorem walHaveDirW
 
 open go_etcd_io.etcd.server.v3.etcdserver.cindex in
 /-- **On the WAL side after `(false, nil)` `bootstrapWALFromSnapshot` does not return** (`walTornF.law`'s third
-conjunct, given the backend part `walTornBk`): `wp_tornLentG` at the store's lent rows (`walStoreLentF`), the torn
+conjunct, given the backend part `walTornBk`): `wp_proofTornLentG` at the store's lent rows (`walStoreLentF`), the torn
 record giving `htorn`, the files' lens fact at a history that wrote nothing (`walTRows_unl`). -/
 theorem walHaveTornW
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
@@ -620,7 +620,7 @@ theorem walHaveTornW
     first
       | simp at h
       | (have := congrArg List.length h; simp at this)
-  wp_apply (EtcdGrove.bootstrapWALFromSnapshot.wp_tornLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose
+  wp_apply (EtcdGrove.bootstrapWALFromSnapshot.wp_proofTornLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose
       hRepair hRepairH hDrop hUnm
       walStoreN (walTWt γw γk γhw w i t ic) (walTRows a γnm γds w i t ic) walTRowsP
       iprop(srvFilesLent walStoreN (walTWt γw γk γhw w i t ic) (walTRows a γnm γds w i t ic) walTRowsP ∗
@@ -640,7 +640,7 @@ theorem walHaveTornW
 /-- **The data side's part of the Torn steps** (OPEN law: a hypothesis, never an axiom; the data side's, the dataRemoveF
 successor's; H7-discard2 task 3, ledger "H7-discard2 task 3"; SCAFFOLD's open-law table): (i) the data frame after
 `bootstrapBackend` (`Fxh`) is the one after the directory probe (`Fxh2`), the probe touching no data; (ii) after the
-probe it holds `wp_tornLentG`'s backend part at the record (`walTornBk`): the backend record `bootstrapBackend`
+probe it holds `wp_proofTornLentG`'s backend part at the record (`walTornBk`): the backend record `bootstrapBackend`
 returned, its metadata backend at the first start's empty contents, the consistent index. -/
 abbrev walTornDataBridge.law (S : BtFData GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)

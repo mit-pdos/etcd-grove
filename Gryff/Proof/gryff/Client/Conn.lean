@@ -10,7 +10,7 @@ master 915f964; notes/dsv-gryff.md), restated for the kit's client on remote and
   fresh Gryff client id bound to the new connection (`clientConnAt_intro`), the reader and the
   writer over the connection (`net.conn_readerOk`, `net.conn_streamWriterOk`), the handshake
   buffered (`connOk`).
-* `wp_drop` (`sys.drop()`): close the connection and forget it.
+* `gryffnet.Sys.drop.wp_proof` (`sys.drop()`): close the connection and forget it.
 -/
 module
 
@@ -145,7 +145,7 @@ theorem sint_mod_nR (c : Nat) (hc : c ≤ 2 ^ 18) :
   rcases model.nR_cases with h | h <;> rw [h] <;> word
 
 /-- `sys.connect()`: see the file header. -/
-theorem wp_connect (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (v : examples.gryffnet.client)
+theorem gryffnet.Sys.connect.wp_proof (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (v : examples.gryffnet.client)
     (hc : c < nClients) (hgen : uint.nat v.gen' < 4) (hconn : v.conn' = interface.nil)
     (hseq : 0 ≤ sint.Z v.seq') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet ∗ sysFixed c sp mu cl ∗
@@ -329,7 +329,7 @@ theorem writerRoom_connIs (bw : Loc) (wr : wire.WSt GF) (cn : Nat) (P : Proto GF
   ipureintro; exact Hr
 
 /-- `sys.drop()`: see the file header. -/
-theorem wp_drop (c : Nat) (sp mu cl : Loc) (v : examples.gryffnet.client) (tc : Loc) (cn : Nat)
+theorem gryffnet.Sys.drop.wp_proof (c : Nat) (sp mu cl : Loc) (v : examples.gryffnet.client) (tc : Loc) (cn : Nat)
     (a : GoString) (la ra : GoInterface)
     (hconn : v.conn' = interface.mkOk (go.GoType.PointerType Perennial.net.TCPConn.ty) #tc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet ∗ sysFixed c sp mu cl ∗

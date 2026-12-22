@@ -4,7 +4,7 @@ Port of `election_proof/proof_raft__restore.v`.
 raft v3.7 (stage R4): the snapshot is a pointer, owned (`ownSnapE sp 1 sv`). It is opened into
 its conf state and the rest (`snapRest`, `LemmasSendRD.lean`); the getters chains
 (`s.GetMetadata().GetIndex()`, `.GetConfState()`, `.GetTerm()`) are run on the fields, from the
-getters' bodies (`wp_Snapshot_GetMetadata_field`, ...), so that `cs` is the snapshot's own conf
+getters' bodies (`raftpb.Snapshot.GetMetadata.wp_proofField`, ...), so that `cs` is the snapshot's own conf
 state pointer `pc` (the getters' specs do not say which pointer they return). `cs` is set (it has
 `id`, so the `nil` case of `GetConfState` is dead), `pb.EnsureConfState` makes its `AutoLeave`
 non-`nil` in place. The `found` search reads `cs`'s three slices (owned, lent one at a time,
@@ -215,8 +215,8 @@ theorem raft.restore.wp_proof
   iNamed Hrest
   obtain ⟨Hspn, Hpmn⟩ := Hnn
   wp_auto
-  wp_apply wp_Snapshot_GetMetadata_field sp pm _ Hspn $$ [$HM] as HM
-  wp_apply wp_SnapshotMetadata_GetIndex_field pm pi _ _ Hpmn $$ [$HI $cI] as HI
+  wp_apply raftpb.Snapshot.GetMetadata.wp_proofField sp pm _ Hspn $$ [$HM] as HM
+  wp_apply raftpb.SnapshotMetadata.GetIndex.wp_proofField pm pi _ _ Hpmn $$ [$HI $cI] as HI
   -- `s.Metadata.Index <= r.raftLog.committed`
   wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
   icases ownRaftPhysC_log_same $$ Hphys with ⟨Hlog, Hlogback⟩
@@ -244,8 +244,8 @@ theorem raft.restore.wp_proof
   wp_auto
   -- `cs := pb.EnsureConfState(s.GetMetadata().GetConfState())`: the snapshot's conf state, which
   -- is set (it has `id`), its `AutoLeave` made non-`nil`
-  wp_apply wp_Snapshot_GetMetadata_field sp pm _ Hspn $$ [$HM] as HM
-  wp_apply wp_SnapshotMetadata_GetConfState_field pm pc _ Hpmn $$ [$HC] as HC
+  wp_apply raftpb.Snapshot.GetMetadata.wp_proofField sp pm _ Hspn $$ [$HM] as HM
+  wp_apply raftpb.SnapshotMetadata.GetConfState.wp_proofField pm pc _ Hpmn $$ [$HC] as HC
   -- the conf state is not `nil` (it has `id`); `EnsureConfState` leaves it frozen with its
   -- `AutoLeave` set (D7), as the snapshot keeps it (`csOptA`'s third case)
   icases csOptA_nn _ _ _ $$ Hcs with ⟨Hcs, %Hpcn⟩
@@ -362,10 +362,10 @@ theorem raft.restore.wp_proof
   wp_for_post
   iclear HcV Hcv HcL Hcl' HcO Hco HcN Hcn HcA
   -- `id := entryID{term: s.GetMetadata().GetTerm(), index: s.GetMetadata().GetIndex()}`
-  wp_apply wp_Snapshot_GetMetadata_field sp pm _ Hspn $$ [$HM] as HM
-  wp_apply wp_SnapshotMetadata_GetTerm_field pm pt _ _ Hpmn $$ [$HT $cT] as HT
-  wp_apply wp_Snapshot_GetMetadata_field sp pm _ Hspn $$ [$HM] as HM
-  wp_apply wp_SnapshotMetadata_GetIndex_field pm pi _ _ Hpmn $$ [$HI $cI] as HI
+  wp_apply raftpb.Snapshot.GetMetadata.wp_proofField sp pm _ Hspn $$ [$HM] as HM
+  wp_apply raftpb.SnapshotMetadata.GetTerm.wp_proofField pm pt _ _ Hpmn $$ [$HT $cT] as HT
+  wp_apply raftpb.Snapshot.GetMetadata.wp_proofField sp pm _ Hspn $$ [$HM] as HM
+  wp_apply raftpb.SnapshotMetadata.GetIndex.wp_proofField pm pi _ _ Hpmn $$ [$HI $cI] as HI
   try wp_auto
   -- `matchTerm(id)`
   wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
@@ -396,8 +396,8 @@ theorem raft.restore.wp_proof
     wp_raft_logC
     -- `commitTo(Index)`: in range, the log has a term at `Index`
     obtain ⟨-, Hle⟩ := plogTermAt_some_range _ _ _ _ Hm
-    wp_apply wp_Snapshot_GetMetadata_field sp pm _ Hspn $$ [$HM] as HM
-    wp_apply wp_SnapshotMetadata_GetIndex_field pm pi _ _ Hpmn $$ [$HI $cI] as HI
+    wp_apply raftpb.Snapshot.GetMetadata.wp_proofField sp pm _ Hspn $$ [$HM] as HM
+    wp_apply raftpb.SnapshotMetadata.GetIndex.wp_proofField pm pi _ _ Hpmn $$ [$HI $cI] as HI
     wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
     icases ownRaftPhysC_log_at $$ Hphys with ⟨Hlog, %Hgh0, Hlogback⟩
     wp_apply wp_raftLog_commitTo _ _ sv.Metadata'.Index' Hle $$ [$Hlog] as Hlog

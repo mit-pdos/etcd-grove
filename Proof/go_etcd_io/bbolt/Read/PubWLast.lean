@@ -99,7 +99,7 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **A writer's `Last`** at any fraction, over `pageNode_w`, `last_w`, `prev_w` and `keyValue_ws`
 (`hD1`: `gensOK`'s third clause). -/
-theorem Cursor.Last.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+theorem Cursor.Last.wp_proofWriterW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hA : internal.common.Assert.spec (GF := GF) (hG := hG))
     (hRP : internal.common.InBucket.RootPage.spec (GF := GF) (hG := hG))
     (hpn : Bucket.pageNode_w.specQ (GF := GF) (hG := hG))

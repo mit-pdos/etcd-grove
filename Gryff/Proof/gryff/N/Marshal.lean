@@ -33,7 +33,7 @@ theorem marSpec_Read1Proxied (pm : Loc) (g : wire.gryffproto.Read1Proxied.Msg) :
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ wire.gryffproto.Read1Proxied.own pm (DFrac.own 1) g) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho⟩ HΦ
-  wp_apply (wire.gryffproto.Read1Proxied.wp_Marshal_gen pm (DFrac.own 1) g w wr J Q s p er E0 D)
+  wp_apply (wire.gryffproto.Read1Proxied.Marshal.wp_proofGen pm (DFrac.own 1) g w wr J Q s p er E0 D)
     $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2] as ⟨Hw, Ho⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -44,7 +44,7 @@ theorem marSpec_Read2Proxied (pm : Loc) (g : wire.gryffproto.Read2Proxied.Msg) :
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ wire.gryffproto.Read2Proxied.own pm (DFrac.own 1) g) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho⟩ HΦ
-  wp_apply (wire.gryffproto.Read2Proxied.wp_Marshal_gen pm (DFrac.own 1) g w wr J Q s p er E0 D)
+  wp_apply (wire.gryffproto.Read2Proxied.Marshal.wp_proofGen pm (DFrac.own 1) g w wr J Q s p er E0 D)
     $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2] as ⟨Hw, Ho⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -55,7 +55,7 @@ theorem marSpec_Read1Reply (pm : Loc) (g : wire.gryffproto.Read1Reply.Msg) :
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ wire.gryffproto.Read1Reply.own pm (DFrac.own 1) g) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho⟩ HΦ
-  wp_apply (wire.gryffproto.Read1Reply.wp_Marshal_gen pm (DFrac.own 1) g w wr J Q s p er E0 D)
+  wp_apply (wire.gryffproto.Read1Reply.Marshal.wp_proofGen pm (DFrac.own 1) g w wr J Q s p er E0 D)
     $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2] as ⟨Hw, Ho⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -66,7 +66,7 @@ theorem marSpec_Read2Reply (pm : Loc) (g : wire.gryffproto.Read2Reply.Msg) :
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ wire.gryffproto.Read2Reply.own pm (DFrac.own 1) g) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho⟩ HΦ
-  wp_apply (wire.gryffproto.Read2Reply.wp_Marshal_gen pm (DFrac.own 1) g w wr J Q s p er E0 D)
+  wp_apply (wire.gryffproto.Read2Reply.Marshal.wp_proofGen pm (DFrac.own 1) g w wr J Q s p er E0 D)
     $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2] as ⟨Hw, Ho⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -77,7 +77,7 @@ theorem marSpec_Write1Proxied (pm : Loc) (g : wire.gryffproto.Write1Proxied.Msg)
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ wire.gryffproto.Write1Proxied.own pm (DFrac.own 1) g) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho⟩ HΦ
-  wp_apply (wire.gryffproto.Write1Proxied.wp_Marshal_gen pm (DFrac.own 1) g w wr J Q s p er E0 D)
+  wp_apply (wire.gryffproto.Write1Proxied.Marshal.wp_proofGen pm (DFrac.own 1) g w wr J Q s p er E0 D)
     $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2] as ⟨Hw, Ho⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -88,7 +88,7 @@ theorem marSpec_Write2Proxied (pm : Loc) (g : wire.gryffproto.Write2Proxied.Msg)
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ wire.gryffproto.Write2Proxied.own pm (DFrac.own 1) g) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho⟩ HΦ
-  wp_apply (wire.gryffproto.Write2Proxied.wp_Marshal_gen pm (DFrac.own 1) g w wr J Q s p er E0 D)
+  wp_apply (wire.gryffproto.Write2Proxied.Marshal.wp_proofGen pm (DFrac.own 1) g w wr J Q s p er E0 D)
     $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2] as ⟨Hw, Ho⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -99,7 +99,7 @@ theorem marSpec_Write1Reply (pm : Loc) (g : wire.gryffproto.Write1Reply.Msg) :
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ wire.gryffproto.Write1Reply.own pm (DFrac.own 1) g) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho⟩ HΦ
-  wp_apply (wire.gryffproto.Write1Reply.wp_Marshal_gen pm (DFrac.own 1) g w wr J Q s p er E0 D)
+  wp_apply (wire.gryffproto.Write1Reply.Marshal.wp_proofGen pm (DFrac.own 1) g w wr J Q s p er E0 D)
     $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2] as ⟨Hw, Ho⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -110,7 +110,7 @@ theorem marSpec_Write2Reply (pm : Loc) (g : wire.gryffproto.Write2Reply.Msg) :
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ wire.gryffproto.Write2Reply.own pm (DFrac.own 1) g) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho⟩ HΦ
-  wp_apply (wire.gryffproto.Write2Reply.wp_Marshal_gen pm (DFrac.own 1) g w wr J Q s p er E0 D)
+  wp_apply (wire.gryffproto.Write2Reply.Marshal.wp_proofGen pm (DFrac.own 1) g w wr J Q s p er E0 D)
     $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2] as ⟨Hw, Ho⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -122,7 +122,7 @@ theorem marSpec_PreAccept (pm : Loc) (g : wire.gryffproto.PreAccept.Msg) (sl : G
         sl ↦*□ g.Command) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho, #Hsl⟩ HΦ
-  wp_apply (wire.gryffproto.PreAccept.wp_Marshal_gen2 pm (DFrac.own 1) DFrac.discard g sl w wr J Q s p er
+  wp_apply (wire.gryffproto.PreAccept.Marshal.wp_proofGen2 pm (DFrac.own 1) DFrac.discard g sl w wr J Q s p er
     E0 D) $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2 $Hsl] as ⟨Hw, Ho, -⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -133,7 +133,7 @@ theorem marSpec_PreAcceptReply (pm : Loc) (g : wire.gryffproto.PreAcceptReply.Ms
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ wire.gryffproto.PreAcceptReply.own pm (DFrac.own 1) g) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho⟩ HΦ
-  wp_apply (wire.gryffproto.PreAcceptReply.wp_Marshal_gen pm (DFrac.own 1) g w wr J Q s p er E0 D)
+  wp_apply (wire.gryffproto.PreAcceptReply.Marshal.wp_proofGen pm (DFrac.own 1) g w wr J Q s p er E0 D)
     $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2] as ⟨Hw, Ho⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -145,7 +145,7 @@ theorem marSpec_EAccept (pm : Loc) (g : wire.gryffproto.EAccept.Msg) (sl : GoSli
         sl ↦*□ g.Command) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho, #Hsl⟩ HΦ
-  wp_apply (wire.gryffproto.EAccept.wp_Marshal_gen2 pm (DFrac.own 1) DFrac.discard g sl w wr J Q s p er
+  wp_apply (wire.gryffproto.EAccept.Marshal.wp_proofGen2 pm (DFrac.own 1) DFrac.discard g sl w wr J Q s p er
     E0 D) $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2 $Hsl] as ⟨Hw, Ho, -⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -157,7 +157,7 @@ theorem marSpec_ECommit (pm : Loc) (g : wire.gryffproto.ECommit.Msg) (sl : GoSli
         sl ↦*□ g.Command) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho, #Hsl⟩ HΦ
-  wp_apply (wire.gryffproto.ECommit.wp_Marshal_gen2 pm (DFrac.own 1) DFrac.discard g sl w wr J Q s p er
+  wp_apply (wire.gryffproto.ECommit.Marshal.wp_proofGen2 pm (DFrac.own 1) DFrac.discard g sl w wr J Q s p er
     E0 D) $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2 $Hsl] as ⟨Hw, Ho, -⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -169,7 +169,7 @@ theorem marSpec_PrepareReply (pm : Loc) (g : wire.gryffproto.PrepareReply.Msg) (
         sl ↦*□ g.Command) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho, #Hsl⟩ HΦ
-  wp_apply (wire.gryffproto.PrepareReply.wp_Marshal_gen2 pm (DFrac.own 1) DFrac.discard g sl w wr J Q s p er
+  wp_apply (wire.gryffproto.PrepareReply.Marshal.wp_proofGen2 pm (DFrac.own 1) DFrac.discard g sl w wr J Q s p er
     E0 D) $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2 $Hsl] as ⟨Hw, Ho, -⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -180,7 +180,7 @@ theorem marSpec_Executed (pm : Loc) (g : wire.gryffproto.Executed.Msg) :
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ wire.gryffproto.Executed.own pm (DFrac.own 1) g) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho⟩ HΦ
-  wp_apply (wire.gryffproto.Executed.wp_Marshal_gen pm (DFrac.own 1) g w wr J Q s p er E0 D)
+  wp_apply (wire.gryffproto.Executed.Marshal.wp_proofGen pm (DFrac.own 1) g w wr J Q s p er E0 D)
     $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2] as ⟨Hw, Ho⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -191,7 +191,7 @@ theorem marSpec_Prepare (pm : Loc) (g : wire.epaxosproto.Prepare.Msg) :
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ wire.epaxosproto.Prepare.own pm (DFrac.own 1) g) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho⟩ HΦ
-  wp_apply (wire.epaxosproto.Prepare.wp_Marshal_gen pm (DFrac.own 1) g w wr J Q s p er E0 D)
+  wp_apply (wire.epaxosproto.Prepare.Marshal.wp_proofGen pm (DFrac.own 1) g w wr J Q s p er E0 D)
     $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2] as ⟨Hw, Ho⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -202,7 +202,7 @@ theorem marSpec_PreAcceptOK (pm : Loc) (g : wire.epaxosproto.PreAcceptOK.Msg) :
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ wire.epaxosproto.PreAcceptOK.own pm (DFrac.own 1) g) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho⟩ HΦ
-  wp_apply (wire.epaxosproto.PreAcceptOK.wp_Marshal_gen pm (DFrac.own 1) g w wr J Q s p er E0 D)
+  wp_apply (wire.epaxosproto.PreAcceptOK.Marshal.wp_proofGen pm (DFrac.own 1) g w wr J Q s p er E0 D)
     $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2] as ⟨Hw, Ho⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #
@@ -213,7 +213,7 @@ theorem marSpec_AcceptReply (pm : Loc) (g : wire.epaxosproto.AcceptReply.Msg) :
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ wire.epaxosproto.AcceptReply.own pm (DFrac.own 1) g) := by
   intro w wr J Q s p er E0 D
   iintro %Φ ⟨#Hwr, #HQ, %Hp, Hw, #Hp1, #Hp2, Ho⟩ HΦ
-  wp_apply (wire.epaxosproto.AcceptReply.wp_Marshal_gen pm (DFrac.own 1) g w wr J Q s p er E0 D)
+  wp_apply (wire.epaxosproto.AcceptReply.Marshal.wp_proofGen pm (DFrac.own 1) g w wr J Q s p er E0 D)
     $$ [$Hwr $HQ $Hw $Ho $Hp1 $Hp2] as ⟨Hw, Ho⟩
   · ipureintro; exact Hp
   iapply HΦ; iframe; iframe #

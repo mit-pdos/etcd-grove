@@ -176,7 +176,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.wp_proof
       wp_method_call
       wp_call
       (try wp_auto)
-      wp_apply os.File.Name.wp_named f1 (child pd1 bn) $$ []
+      wp_apply os.File.Name.wp_proofNamed f1 (child pd1 bn) $$ []
       · iexact Hfn1
       (try wp_auto)
       wp_apply wp_Base as %bn' %hbn'

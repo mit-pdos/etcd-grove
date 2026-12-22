@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 variable [package_sem' : cmd.client0.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 
-theorem wp_main (wp_Client : counter.Client.spec (GF := GF) (hG := hG)) (γs : GName)
+theorem main.wp_proof (wp_Client : counter.Client.spec (GF := GF) (hG := hG)) (γs : GName)
     (hsa : ρ.bud go!"127.0.0.1:7301" = none) :
     {{ isPkgInit (PROP := IProp GF)
           pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.cmd.client0 ∗

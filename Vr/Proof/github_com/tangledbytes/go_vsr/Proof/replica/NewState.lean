@@ -38,7 +38,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- A valid NewState, its log read-only. -/
-theorem replica.wp_onNewState (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
+theorem replica.Replica.onNewState.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
     (src : ipv4port.IPv4Port) (ev : events.NewState) (logs : List Entry) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp ∗

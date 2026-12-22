@@ -31,7 +31,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : github_com.rs.zerolog.Assumptions]
 
-/-- `New(nil)`, from the translation (`wp_New_nil`, `NewNil.lean`): the logger is `newLogger w`, for
+/-- `New(nil)`, from the translation (`New.wp_proofNil`, `NewNil.lean`): the logger is `newLogger w`, for
 `ioutil.Discard`'s value `w`, which zerolog's fact holds. -/
 theorem github_com.rs.zerolog.New.wp_proof :
     github_com.rs.zerolog.New.spec (GF := GF) := by
@@ -39,7 +39,7 @@ theorem github_com.rs.zerolog.New.wp_proof :
   ihave #Hi := github_com.rs.zerolog.zerologInit_access $$ Hpkg
   unfold github_com.rs.zerolog.zerologInit
   icases Hi with ⟨-, -, -, -, -, %w, #HDis⟩
-  wp_apply (github_com.rs.zerolog.wp_New_nil w) $$ HDis
+  wp_apply (github_com.rs.zerolog.New.wp_proofNil w) $$ HDis
   iapply HΦ
   unfold github_com.rs.zerolog.loggerOk github_com.rs.zerolog.loggerMade
   imodintro

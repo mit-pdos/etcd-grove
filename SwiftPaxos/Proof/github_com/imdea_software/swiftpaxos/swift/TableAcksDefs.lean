@@ -196,7 +196,7 @@ theorem unmarshalOk_fastAck (wp_FA : MFastAck.Unmarshal.specS (hG := hG)) (l : L
     iright
     ipureintro; exact He
 
-theorem wp_New_MAcks (o : Loc) :
+theorem MAcks.New.wp_proof (o : Loc) :
     {{ (True : IProp netDistGF) }}
       (App (Val (o @!! go.GoType.PointerType swift.MAcks.ty @!! go!"New")) (Val #()))
     {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType swift.MAcks.ty) #l);
@@ -215,7 +215,7 @@ def ctxFA (v : Bool) : IProp netDistGF :=
 instance ctxFA_persistent (v : Bool) : Persistent (ctxFA (hG := hG) v) := by
   unfold ctxFA; infer_instance
 
-theorem wp_New_MFastAck (wp_newFA : newFastAck.specP' (hG := hG)) (v : Bool) (o : Loc) :
+theorem MFastAck.New.wp_proof (wp_newFA : newFastAck.specP' (hG := hG)) (v : Bool) (o : Loc) :
     {{ ctxFA v }}
       (App (Val (o @!! go.GoType.PointerType swift.MFastAck.ty @!! go!"New")) (Val #()))
     {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType swift.MFastAck.ty) #l);
@@ -233,7 +233,7 @@ theorem newOk_fastAck (wp_FA : MFastAck.Unmarshal.specS (hG := hG))
     ctxFA v ⊢ sp.newOk (W8 9) (swift.msgRep (W8 9))
       (interface.mkOk (go.GoType.PointerType swift.MFastAck.ty) #o) := by
   apply newOk_of _ _ _ o (ctxFA v) (fun l => iprop(∃ fa : swift.MFastAck, l ↦ fa))
-    (wp_New_MFastAck wp_newFA v o)
+    (MFastAck.New.wp_proof wp_newFA v o)
   intro l
   iintro ⟨#Hctx, %fa, Hl⟩
   iunfold ctxFA at Hctx

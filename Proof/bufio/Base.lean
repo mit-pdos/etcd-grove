@@ -4,7 +4,7 @@ methods the specified ones call (`(*Reader).{readErr,Buffered,reset}`, `(*Writer
 Buffered}`) and of the builtin `max` of two `int`s, which `NewReaderSize` calls. Ported from
 dsverify-lab's `Harness/Proof/bufio/{Reader,Writer}.lean` and `Harness/Proof/net/rpc/Wire.lean`
 (`ownSlice_drop_acc`, `ownSlice_sub_acc`), and moved here from `Proof/bufio/{Reader__Read,
-NewReader}.lean` (`wp_readErr`, `wp_Buffered`, `wp_max_int`). The slice lemmas are facts about
+NewReader}.lean` (`Reader.readErr.wp_proof`, `Reader.Buffered.wp_proof`, `max.wp_proofInt`). The slice lemmas are facts about
 Perennial's slices that belong to Perennial (`notes/perennial-changes.md`, 2026-11-23).
 -/
 module
@@ -176,7 +176,7 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.bufio.Assumptions]
 
 /-- `b.readErr()`: the pending error, cleared. -/
-theorem bufio.wp_readErr (b : Loc) (v : _root_.Perennial.bufio.Reader) :
+theorem bufio.Reader.readErr.wp_proof (b : Loc) (v : _root_.Perennial.bufio.Reader) :
     {{ (b ↦ v : IProp GF) }}
       (App (Val (b @!! go.GoType.PointerType _root_.Perennial.bufio.Reader.ty @!! go!"readErr"))
         (Val #()))
@@ -187,7 +187,7 @@ theorem bufio.wp_readErr (b : Loc) (v : _root_.Perennial.bufio.Reader) :
   iexact Hv
 
 /-- `b.Buffered()`: `w - r`. -/
-theorem bufio.wp_Buffered (b : Loc) (v : _root_.Perennial.bufio.Reader) :
+theorem bufio.Reader.Buffered.wp_proof (b : Loc) (v : _root_.Perennial.bufio.Reader) :
     {{ (b ↦ v : IProp GF) }}
       (App (Val (b @!! go.GoType.PointerType _root_.Perennial.bufio.Reader.ty @!! go!"Buffered"))
         (Val #()))
@@ -198,7 +198,7 @@ theorem bufio.wp_Buffered (b : Loc) (v : _root_.Perennial.bufio.Reader) :
   iexact Hv
 
 /-- `b.reset(buf, rd)`: a fresh reader over `rd` with the buffer `buf`. -/
-theorem bufio.wp_reset (b : Loc) (v : _root_.Perennial.bufio.Reader) (buf : GoSlice)
+theorem bufio.Reader.reset.wp_proof (b : Loc) (v : _root_.Perennial.bufio.Reader) (buf : GoSlice)
     (rd : GoInterface) :
     {{ (b ↦ v : IProp GF) }}
       (App (App (Val (b @!! go.GoType.PointerType _root_.Perennial.bufio.Reader.ty @!! go!"reset"))
@@ -210,7 +210,7 @@ theorem bufio.wp_reset (b : Loc) (v : _root_.Perennial.bufio.Reader) (buf : GoSl
   iapply HΦ $$ Hb
 
 /-- `b.Available()`: `len(buf) - n`. -/
-theorem bufio.wp_Writer_Available (bw : Loc) (v : _root_.Perennial.bufio.Writer) :
+theorem bufio.Writer.Available.wp_proofCore (bw : Loc) (v : _root_.Perennial.bufio.Writer) :
     {{ (bw ↦ v : IProp GF) }}
       (App (Val (bw @!! go.GoType.PointerType _root_.Perennial.bufio.Writer.ty @!! go!"Available"))
         (Val #()))
@@ -220,7 +220,7 @@ theorem bufio.wp_Writer_Available (bw : Loc) (v : _root_.Perennial.bufio.Writer)
   iapply HΦ $$ Hb
 
 /-- `b.Buffered()` of a writer: `n`. -/
-theorem bufio.wp_Writer_Buffered (bw : Loc) (v : _root_.Perennial.bufio.Writer) :
+theorem bufio.Writer.Buffered.wp_proofCore (bw : Loc) (v : _root_.Perennial.bufio.Writer) :
     {{ (bw ↦ v : IProp GF) }}
       (App (Val (bw @!! go.GoType.PointerType _root_.Perennial.bufio.Writer.ty @!! go!"Buffered"))
         (Val #()))
@@ -230,7 +230,7 @@ theorem bufio.wp_Writer_Buffered (bw : Loc) (v : _root_.Perennial.bufio.Writer) 
   iapply HΦ $$ Hb
 
 /-- The builtin `max` of two `int`s: the larger. -/
-theorem bufio.wp_max_int (x y : w64) :
+theorem bufio.max.wp_proofInt (x y : w64) :
     {{ (True : IProp GF) }}
       (App (App (Val #(functions go.max [go.int, go.int])) (Val #x)) (Val #y))
     {{ (m : w64), RET #m; ⌜(m = x ∨ m = y) ∧ sint.Z x ≤ sint.Z m ∧ sint.Z y ≤ sint.Z m⌝ }} := by

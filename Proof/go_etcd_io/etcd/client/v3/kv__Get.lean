@@ -51,7 +51,7 @@ abbrev kv.Get.specGC : Prop :=
 
 /-- `kv.Get` for any spec registered for `Range` (`kv.Get.specGC`): `OpGet`, then `kv.Do` at the
 spec, the other two methods' specs unused (`doRunGen`'s range case). -/
-theorem kv.Get.wp_genericCtx
+theorem kv.Get.wp_proofGenericCtx
     (wp_NewOp : NewOp.spec (GF := GF) (hG := hG))
     (wp_Do : kv.Do.specG (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
@@ -61,7 +61,7 @@ theorem kv.Get.wp_genericCtx
   wp_start as ⟨Hlt, #Hkv, #Hom, #Hctx, #Hce, #Hopts, HR, #Hsn, %Hnp, #Hrpc, #Hrun, %Hsz⟩
   obtain ⟨Hnp, Ht⟩ := Hnp
   wp_auto
-  wp_apply (opGet_res wp_NewOp key sl gs R) $$ [$HR] as %opv ⟨#Hat, HR⟩
+  wp_apply (OpGet.wp_proofRes wp_NewOp key sl gs R) $$ [$HR] as %opv ⟨#Hat, HR⟩
   · iframe #; ipureintro; exact Hnp
   wp_apply wp_Do api conn addr ci om cd opv (opGetModel key gs) (fun _ _ _ _ => iprop(False))
       (fun _ => iprop(True)) Sr Qr (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) Ψr
@@ -179,7 +179,7 @@ theorem kv.Get.wp_generic
     kv.Get.specG (GF := GF) (hG := hG) := by
   intro api conn addr ci om cd key sl gs R Sr Qr Ψr
   iintro %Φ H HΦ
-  iapply (kv.Get.wp_genericCtx wp_NewOp wp_Do wp_ContextError api conn addr ci om cd key sl gs
+  iapply (kv.Get.wp_proofGenericCtx wp_NewOp wp_Do wp_ContextError api conn addr ci om cd key sl gs
     R Sr Qr Ψr) $$ H
   inext
   iintro %resp %err ⟨Hlt, Heo, HR, Ho⟩
@@ -251,7 +251,7 @@ theorem kv.Get.wp_proofO
   wp_start as ⟨Hlt, #HkvW, #Hctx, #Hce, #Hopts, HR, #Hsn, %Hnp, #Hrun, %Hsz⟩
   obtain ⟨Hnp, Ht⟩ := Hnp
   wp_auto
-  wp_apply (opGet_res wp_NewOp key sl gs R) $$ [$HR] as %opv ⟨#Hat, HR⟩
+  wp_apply (OpGet.wp_proofRes wp_NewOp key sl gs R) $$ [$HR] as %opv ⟨#Hat, HR⟩
   · iframe #; ipureintro; exact Hnp
   wp_apply wp_Do api γ wl dup ci cd opv (opGetModel key gs) Q $$ [Hlt]
     as %r %err ⟨Hlt, -, Hout⟩

@@ -94,7 +94,7 @@ theorem epaxos.Unmarshal.spec_validateOK : epaxos.Unmarshal.spec (GF := GF) MsgK
     ← encoding.binary.leToU32_4 w8', ← encoding.binary.leToU32_4 w12]
   ihave Hb := Hback $$ %_ %(by simp) Hbs
   ihave Harr := arrBytes_intro b_ptr (W64 16) _ (by simp; rfl) $$ Hb
-  have hrv := epaxos.readVarint.spec_holds (GF := GF)
+  have hrv := epaxos.readVarint.wp_proofHolds (GF := GF)
   unfold epaxos.readVarint.spec at hrv
   -- the slice `iReplica`
   have hpre0 : ∀ (p : wmsg.ValidateOK) (t ext : List w8), (depsWf p.iReplica ∧ depsWf p.iInstance ∧ depsWf p.iStatus) →

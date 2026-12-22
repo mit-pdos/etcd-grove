@@ -101,7 +101,7 @@ theorem opErrMsg_read_ne (m : GoString) (h : net.opErrMsg go!"read" m) : m ≠ g
 
 /-- A read error of the connection is `io.EOF`'s `*errorString` or an `*OpError` of a read
 (`crErrId`), whose `Error()` returns a string other than `"message too large"` (`errMsgOk`): `"EOF"`
-(`errors.newVar`), or `net.wp_OpError_Error`'s `"read …"`. -/
+(`errors.newVar`), or `net.OpError.Error.wp_proof`'s `"read …"`. -/
 theorem readErr_msgOk (r : ReadRes) (la ra ed err : GoInterface) (xe : Loc) (msg : GoString)
     (hmsg : msg ≠ go!"message too large") (hed : net.edTyped (some ed)) :
     (□ ∀ Φ : val → IProp GF, ▷ Φ #msg -∗
@@ -149,7 +149,7 @@ theorem readErr_msgOk (r : ReadRes) (la ra ed err : GoInterface) (xe : Loc) (msg
       · ipureintro; rfl
       imodintro
       iintro %Φ HΦ
-      iapply net.wp_OpError_Error pe _ Φ $$ Hpe Hok Hsys
+      iapply net.OpError.Error.wp_proof pe _ Φ $$ Hpe Hok Hsys
       inext
       iintro %m %hm
       iapply HΦ
@@ -161,7 +161,7 @@ theorem readErr_msgOk (r : ReadRes) (la ra ed err : GoInterface) (xe : Loc) (msg
     iapply net.kindErr_netOwnErr _ _ _ _ hed $$ Hk
 
 /-- `cr.hitReadLimit()`. -/
-theorem wp_hitReadLimit (cr : Loc) (v : w64) :
+theorem connReader.hitReadLimit.wp_proofCore (cr : Loc) (v : w64) :
     {{ (structFieldRef net.http.connReader go!"remain" cr ↦ v : IProp GF) }}
       (App (Val #(methods (go.GoType.PointerType net.http.connReader.ty) go!"hitReadLimit" #cr))
         (Val #()))
@@ -192,7 +192,7 @@ theorem connReader.Read.wp_proof (wp_Read : net.Conn.Read.spec (GF := GF) (hG :=
   subst Hag
   simp only [Bool.false_eq_true, ite_false, Hc, decide_false]
   wp_auto
-  wp_apply wp_hitReadLimit cr _ $$ [$Hrem] as Hrem
+  wp_apply connReader.hitReadLimit.wp_proofCore cr _ $$ [$Hrem] as Hrem
   have hLr : sint.Z (W64 (L - r.length : Nat)) = ((L - r.length : Nat) : Int) := by
     have : ((L - r.length : Nat) : Int) < 2 ^ 63 := by omega
     word
@@ -438,7 +438,7 @@ theorem connReader.Read.wp_proof (wp_Read : net.Conn.Read.spec (GF := GF) (hG :=
     at next with [cr err Hcf] as ⟨cr, err, Hcf⟩
   · rcases err0 with i | _
     · wp_auto
-      wp_apply wp_handleReadErrorLocked cr c _ $$ [$Hcf $Hcok] as Hcf
+      wp_apply connReader.handleReadErrorLocked.wp_proof cr c _ $$ [$Hcf $Hcok] as Hcf
       wp_join_done
     · wp_auto
       wp_join_done

@@ -101,7 +101,7 @@ local macro "readat_tail" : tactic => `(tactic| (
         have he0' : ¬ e = W64 0 := he0
         simp only [decide_eq_false he0', Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno_ok _ inner name e he0' $$ Hn Hsys as %pe #Hok
+        wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he0' $$ Hn Hsys as %pe #Hok
         ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
         ihave Hsl := hcomb cur $$ [Hpre Hcur]
         · iframe
@@ -200,7 +200,7 @@ local macro "readat_tail" : tactic => `(tactic| (
         · have he0' : ¬ e = W64 0 := he0
           simp only [decide_eq_false he0', Bool.not_false]
           try wp_auto
-          wp_apply os.wp_wrapErrno_ok _ inner name e he0' $$ Hn Hsys as %pe #Hok
+          wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he0' $$ Hn Hsys as %pe #Hok
           ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
           ihave Hsl := hcomb _ $$ [Hpre Hcur]
           · iframe

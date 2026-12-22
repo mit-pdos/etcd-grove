@@ -620,7 +620,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
   wp_call
   (try wp_auto)
   obtain ⟨ho1, ho2, ho3⟩ := save_off_toInt hc2.o0 hc2.out.length hsk.2
-  wp_apply (os.File.Seek.wp_cur f fd name (DFrac.own 1) _ hsk.1 ho1 ho2) $$ [$Hf $Hoff] as ⟨Hf, Hoff⟩
+  wp_apply (os.File.Seek.wp_proofCur f fd name (DFrac.own 1) _ hsk.1 ho1 ho2) $$ [$Hf $Hoff] as ⟨Hf, Hoff⟩
   ihave Hh := Hback $$ Hlocks Hls Hf Hoff
   (try wp_auto)
   have hlenH : hc2.H.length = h.H.length + 1 := by rw [hf.H]; simp

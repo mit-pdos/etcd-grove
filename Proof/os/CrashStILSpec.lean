@@ -100,7 +100,7 @@ theorem syscall.Fdatasync.wp_proof_crashILR [syscall.Assumptions] :
   wp_apply wp_osFsync_L fd dq d N (csInvIR (GF := GF) N d.ino γ γa γc Ok R) (csTokI γ γa a) (Ok a)
     (csI_accR R N d.ino γ γa γc Ok a) m bs c hN hcov hok $$ Hos Hinv Hfd Hown Hb as %e Hr Hfd
   try wp_auto
-  wp_apply wp_errnoErr
+  wp_apply errnoErr.wp_proof
   try wp_auto
   iapply HΦ
   iframe Hfd
@@ -214,7 +214,7 @@ theorem os.File.Sync.wp_proof_crashILR : os.File.Sync.specCrashILR (GF := GF) (h
   · have he0' : ¬ e = W64 0 := he.1
     simp only [decide_eq_false he0', Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+    wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
     wp_for_post
     iapply HΦ
     iframe
@@ -426,7 +426,7 @@ theorem os.File.WriteAt.wp_proof_crashILR : os.File.WriteAt.specCrashILR (GF := 
         try wp_auto
         simp only [decide_eq_false he0, Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+        wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
         wp_for_post
         iapply HΦ
         iframe
@@ -451,7 +451,7 @@ theorem os.File.WriteAt.wp_proof_crashILR : os.File.WriteAt.specCrashILR (GF := 
       · rw [decide_eq_false he0]
         simp only [Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+        wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
         wp_for_post
         iapply HΦ
         iframe
@@ -548,7 +548,7 @@ theorem os.File.Truncate.wp_proof_crashILR : os.File.Truncate.specCrashILR (GF :
       · have he0' : ¬ e = W64 0 := he
         rw [decide_eq_false he0']
         try wp_auto
-        wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+        wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
         wp_for_post
         iapply HΦ
         iframe
@@ -664,7 +664,7 @@ theorem os.File.Truncate.wp_proof_crashILR : os.File.Truncate.specCrashILR (GF :
         iexists n0, m0; iframe; ipureintro; exact hm0
       · rw [decide_eq_false he0]
         try wp_auto
-        wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+        wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
         wp_for_post
         iapply HΦ
         iframe

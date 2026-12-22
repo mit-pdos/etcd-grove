@@ -69,9 +69,9 @@ theorem os.OpenFile.wp_proofCreateDirS : os.OpenFile.specCreateDirS (GF := GF) (
     iapply IH $$ Hperm Hp Hn HΦ [$] [$] [$] [$] [$]
   rw [decide_eq_false (show e ≠ W64 4 from he4)]
   try wp_auto
-  wp_apply os.wp_modelErrno
+  wp_apply os.modelErrno.wp_proof
   try wp_auto
-  wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+  wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
   try wp_auto
   wp_for_post
   iapply HΦ

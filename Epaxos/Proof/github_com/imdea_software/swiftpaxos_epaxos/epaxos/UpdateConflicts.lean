@@ -174,7 +174,7 @@ theorem conflictRow_absent (m : GoMap) (row : w64 → Option InstPair) (K : w64)
   have hk : k ≠ K := by intro e; subst e; rw [show g.lookup k = _ from hkv] at hK; simp at hK
   unfold upd; rw [if_neg hk]
 
-theorem wp_updateConflicts (r : Loc) (σ : RState) (cs : GoSlice) (cmds : List WCmd) (dq : DFrac)
+theorem Replica.updateConflicts.wp_proof (r : Loc) (σ : RState) (cs : GoSlice) (cmds : List WCmd) (dq : DFrac)
     (q n seq : w32) (hq : 0 ≤ zz q ∧ zz q < nR) :
     {{ pkgInit_epaxos (GF := GF) ∗ ownCmds cs cmds dq ∗ repConf r σ.conflicts ∗ repMsk r σ.maxSeqPerKey ∗
         repRowArr r go!"lastScan" σ.lastScan ∗ repRowArr r go!"lastPut" σ.lastPut }}

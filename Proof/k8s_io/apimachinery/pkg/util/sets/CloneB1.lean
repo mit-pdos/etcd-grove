@@ -71,7 +71,7 @@ variable [package_sem : k8s_io.apimachinery.pkg.util.sets.Assumptions]
 
 /-- `Set[T].Insert`: a copy of `Set.Insert.wp_proof` (`Set__Insert.lean`, a proof module, which a
 proof may not import), for `Set.Clone.wp_proof`, whose statement has no callee hypothesis. -/
-theorem Set.wp_Insert_b1 : Set.Insert.spec (GF := GF) (hG := hG) := by
+theorem Set.Insert.wp_proofB1 : Set.Insert.spec (GF := GF) (hG := hG) := by
   intro K _ _ _ _ T _ _ m s sl dq ks
   wp_start as ⟨Hm, Hsl⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsl

@@ -128,7 +128,7 @@ def acceptedConn (γ : GryffNames GF) (k : Fin model.nR) (conn : GoInterface) : 
 
 set_option goose.wp.extras true
 
-theorem clientListener_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
+theorem genericsmr.Replica.clientListener.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
     (conn : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ acceptedConn γ k conn }}
@@ -274,7 +274,7 @@ theorem clientListener_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.
   ihave #Hbridge := acc_client_writer γ a0 c hs hhs $$ Hlb
   ihave #Hpeek := acc_client_reader γ a0 c hs hhs br (connRSt t eof la ra ed)
   imodintro
-  wp_apply (serveClient_wp γ ρ k r gR _ br hs) $$ [Hown Hsend Hfresh]
+  wp_apply (genericsmr.Replica.serveClient.wp_proof γ ρ k r gR _ br hs) $$ [Hown Hsend Hfresh]
   · iframe #
     isplitl [Hown Hsend Hfresh]
     rotate_left
@@ -306,7 +306,7 @@ theorem isListener_open (li : GoInterface) (l : w64) :
       Perennial.net.lisAt t l x := by
   unfold Perennial.net.isListener; exact .rfl
 
-theorem WaitForClientConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
+theorem genericsmr.Replica.WaitForClientConnections.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     (r gR : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ listenerOwn γ ρ k gR }}
@@ -383,7 +383,7 @@ theorem WaitForClientConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : 
   · iexact Hcat
   subst Hrp
   wp_auto
-  wp_apply (lib.wp_TCPAddr_String rp) as %ras -
+  wp_apply (lib.net.TCPAddr.String.wp_proof rp) as %ras -
   wp_apply wp_slice_literal (V := GoInterface) _
   isplitr
   · ipureintro; rfl
@@ -396,7 +396,7 @@ theorem WaitForClientConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : 
   try wp_auto
   wp_apply wp_fork $$ [Hce Hfresh]
   · try wp_auto
-    wp_apply (clientListener_wp γ ρ k r gR _) $$ [Hce Hfresh]
+    wp_apply (genericsmr.Replica.clientListener.wp_proof γ ρ k r gR _) $$ [Hce Hfresh]
     · iframe #
       iunfold acceptedConn
       iexists tc, cn, a, a0, la, _

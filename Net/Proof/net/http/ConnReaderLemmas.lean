@@ -29,7 +29,7 @@ variable [π : NetProtoGS]
 /-- `sync.NewCond(m)` with its result not `nil` (Perennial's `NewCond.spec` does not say so:
 `notes/perennial-changes.md`, 2026-11-23): its proof, over the translated body, with the
 allocation's location kept. -/
-theorem wp_NewCond_nn (m : GoInterfaceOk) :
+theorem sync.NewCond.wp_proofNn (m : GoInterfaceOk) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync }}
       (App (Val (@! sync.NewCond)) (Val #(interface.ok m)))
     {{ (c : Loc), RET #c; ⌜c ≠ null⌝ ∗ sync.isCond c m }} := by
@@ -82,7 +82,7 @@ theorem wp_cr_lock (cr : Loc) (γ : CrNames) (cn : Nat) (P : Proto GF) (hs : Lis
   iunfold crInv at Hinv
   icases Hinv with ⟨(Hc | ⟨%cv, #Hc⟩), Hph⟩
   · wp_auto
-    wp_apply wp_NewCond_nn as %cv ⟨%Hcv, #Hcond⟩
+    wp_apply sync.NewCond.wp_proofNn as %cv ⟨%Hcv, #Hcond⟩
     ipersist Hc
     imodintro
     iapply HΦ
@@ -125,7 +125,7 @@ theorem wp_cr_unlock (cr : Loc) (γ : CrNames) (cn : Nat) (P : Proto GF) (hs : L
   iapply HΦ; itrivial
 
 /-- `w.closeNotify()` on a response whose close notification has no channel. -/
-theorem wp_closeNotify (w : Loc) :
+theorem response.closeNotify.wp_proof (w : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ respNotify w }}
       (App (Val (w @!! go.GoType.PointerType net.http.response.ty @!! go!"closeNotify")) (Val #()))
     {{ RET #(); True }} := by
@@ -146,7 +146,7 @@ theorem wp_closeNotify (w : Loc) :
 
 /-- `cr.handleReadErrorLocked(err)`: the connection's context canceled and its current response
 notified, if the reader still has its connection. -/
-theorem wp_handleReadErrorLocked (cr c : Loc) (err : GoInterface) :
+theorem connReader.handleReadErrorLocked.wp_proof (cr c : Loc) (err : GoInterface) :
     {{ structFieldRef net.http.connReader go!"conn" cr ↦ c ∗ crConnOk (GF := GF) c }}
       (App (Val (cr @!! go.GoType.PointerType net.http.connReader.ty @!! go!"handleReadErrorLocked"))
         (Val #err))
@@ -190,7 +190,7 @@ theorem wp_handleReadErrorLocked (cr c : Loc) (err : GoInterface) :
       iapply HΦ $$ Hc
     · simp only [Hvn, decide_false]
       wp_auto
-      wp_apply wp_closeNotify $$ [$Hr]
+      wp_apply response.closeNotify.wp_proof $$ [$Hr]
       iapply HΦ $$ Hc
 
 

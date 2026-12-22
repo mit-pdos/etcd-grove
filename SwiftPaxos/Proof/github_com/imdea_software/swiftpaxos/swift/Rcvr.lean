@@ -7,7 +7,7 @@ a deposit's argument bytes is `swiftSrvCodecLaws`' `decA_*` (Net's `argDec`); th
 obligation: `NewReply()`, then `Call`, the replica's method (`BeTheLeader`, through its spec, a
 premise; `Ping`, the embedded `*replica.Replica`'s, which does nothing), whose reply
 `swiftSrvCodecLaws`' `enc_*` encodes into the method spec's success answer. As dsv-epaxos's
-`NetRpc/Bindings.lean` (`replicaRcv_holds`). Replaces the lab's proof (lab master 915f964,
+`NetRpc/Bindings.lean` (`epaxosnet.rpcReceiver.wp_proofReplicaRcv`). Replaces the lab's proof (lab master 915f964,
 `Proof/swift/Rcvr.lean`) through kitgen's dispatch `rpcCall` and its codec functions' specs.
 -/
 module

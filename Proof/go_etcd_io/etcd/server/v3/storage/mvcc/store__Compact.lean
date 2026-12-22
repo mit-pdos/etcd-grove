@@ -30,7 +30,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-theorem mvcc.store.Compact.loanCore_proof
+theorem mvcc.store.Compact.wp_proofLoanCore
     (h0 : mvcc.store.checkPrevCompactionCompleted.spec (GF := GF) (hG := hG))
     (h1 : mvcc.store.updateCompactRev.loan (GF := GF) (hG := hG))
     (h2 : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
@@ -147,7 +147,7 @@ theorem mvcc.store.Compact.core_proof
     (h2 : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
     (h3 : mvcc.store.compact.spec (GF := GF) (hG := hG)) :
     mvcc.store.Compact.core (GF := GF) (hG := hG) := by
-  exact mvcc.store.Compact.core_of_loan (mvcc.store.Compact.loanCore_proof h0 h1.2 h2 h3)
+  exact mvcc.store.Compact.core_of_loan (mvcc.store.Compact.wp_proofLoanCore h0 h1.2 h2 h3)
 
 theorem mvcc.store.Compact.wp_proof
     (h0 : mvcc.store.checkPrevCompactionCompleted.spec (GF := GF) (hG := hG))

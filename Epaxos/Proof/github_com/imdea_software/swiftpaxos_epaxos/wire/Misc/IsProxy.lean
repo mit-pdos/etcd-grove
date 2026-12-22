@@ -17,7 +17,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [replica.Assumptions]
 
-theorem config.ProxyInfo.IsProxy.spec_holds : config.ProxyInfo.IsProxy.spec (GF := GF) := by
+theorem config.ProxyInfo.IsProxy.wp_proofHolds : config.ProxyInfo.IsProxy.spec (GF := GF) := by
   intro p als addr
   wp_start as #Hp
   iStructNamed Hp

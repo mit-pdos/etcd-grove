@@ -46,7 +46,7 @@ theorem msgAt_executed (p : Loc) (mm : model.ExecutedM) :
 set_option maxHeartbeats 4000000 in
 /-- `handleExecuted(ex)` with the handler's resources open (`executeOverwrite` calls it on its
 own `Executed`). -/
-theorem handleExecuted_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
+theorem EPaxosRMWHandler.handleExecuted.wp_proof' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.ExecutedM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.handleExecuted s m = .ok (s', outs)) (g : src.gryffproto.Executed)
     (hg : executedOf g = m) :
@@ -352,7 +352,7 @@ theorem handleExecuted_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mode
   intro p t s s' outs hstep
   iintro %Φ ⟨#Hpkg, #Hrep, Hown, Hpend, Hh, Hmsg⟩ HΦ
   icases (msgAt_executed ..).1 $$ Hmsg with ⟨%g, Hp, %Hg⟩
-  iapply (handleExecuted_wp' γ ρ k r h p m t s s' outs hstep g Hg) $$ [Hown Hpend Hh Hp] HΦ
+  iapply (EPaxosRMWHandler.handleExecuted.wp_proof' γ ρ k r h p m t s s' outs hstep g Hg) $$ [Hown Hpend Hh Hp] HΦ
   iframe # ∗
 
 end

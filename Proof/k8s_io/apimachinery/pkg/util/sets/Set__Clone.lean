@@ -59,7 +59,7 @@ theorem Set.Clone.wp_proof :
     iintro %l1 ⟨Hl1, -⟩
     simp only [go.arrayLiteralSize, List.foldl]
     (try wp_auto)
-    wp_apply (Set.wp_ptr_Insert_of Set.wp_Insert_b1) $$ [$result $Hr $Hl1] as ⟨result, Hr, -⟩
+    wp_apply (Set.wp_ptr_Insert_of Set.Insert.wp_proofB1) $$ [$result $Hr $Hl1] as ⟨result, Hr, -⟩
     (try wp_auto)
     unfold forMapPostcondition
     iright; ileft

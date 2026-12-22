@@ -271,7 +271,7 @@ half), then the `*ConfState` from `confstatec` (`confstateP`), or `nil` once `n.
 stage R5: `confc` carries `AsV2`'s pointer: a `ConfChange`'s fresh `ConfChangeV2`
 (`m.asV2`), frozen (`ownConfChangeV2_persist`), or a `ConfChangeV2` itself, read-only already; the
 answer a `*pb.ConfState` owned, `csPts csp 1 cs true`.) -/
-private theorem node.ApplyConfChange.wp_raw
+private theorem node.ApplyConfChange.wp_proofRaw
     (wp_ConfChange_AsV2 : raftpb.ConfChange.AsV2.spec (GF := GF) (hG := hG))
     (wp_ConfChangeV2_AsV2 : raftpb.ConfChangeV2.AsV2.spec (GF := GF) (hG := hG)) :
     node.ApplyConfChange.specRaw (GF := GF) (hG := hG) := by
@@ -569,7 +569,7 @@ theorem node.ApplyConfChange.wp_proof
     (wp_ConfChangeV2_AsV2 : raftpb.ConfChangeV2.AsV2.spec (GF := GF) (hG := hG)) :
     node.ApplyConfChange.spec (GF := GF) (hG := hG) :=
   ApiImpl.node.wp_ApplyConfChange_impl
-    (node.ApplyConfChange.wp_raw wp_ConfChange_AsV2 wp_ConfChangeV2_AsV2)
+    (node.ApplyConfChange.wp_proofRaw wp_ConfChange_AsV2 wp_ConfChangeV2_AsV2)
 
 end proof
 

@@ -78,7 +78,7 @@ variable [NaInvG GF]
 attribute [local instance] qpBufioDeps_holds qpNetDeps_holds qpFormatIntDeps_holds
   qpPrintfDeps_holds
 
-theorem wp_Codec : Codec.spec (GF := GF) (hG := hG) := codec_proof
+theorem wp_Codec : Codec.spec (GF := GF) (hG := hG) := Codec.wp_proof
 
 theorem wp_Orch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
   Orch.wp_proof wp_WellFormed Model.wp_proof EtcdGrove.remote.wp_Check net.Conn.Read.wp_proof

@@ -35,7 +35,7 @@ variable [ha : hyp.AtoiSpec GF]
 
 attribute [local instance] HeapGS.goose_globalGS
 
-theorem wp_handleRecorderResponse [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem Proxy.handleRecorderResponse.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_uet : updateEpochTime_spec (GF := GF) (hG := hG)) :
     handleRecorderResponse_spec (GF := GF) (hG := hG) := by
   intro γ cf k pr γq m
@@ -245,7 +245,7 @@ theorem wp_handleRecorderResponse [ExtSemantics clockExt] [ClockSemOk] [HasExt c
       iexists i + W64 1, slots2, L2
       iframe
       ipureintro; exact ⟨by word, by word, HM.2.2.1, HM.2.2.2⟩
-  · wp_apply (wp_updateStateMachine γ γs cf pr cb bm ebm false rl' slots2 L2 c D Bm)
+  · wp_apply (Proxy.updateStateMachine.wp_proof γ γs cf pr cb bm ebm false rl' slots2 L2 c D Bm)
       $$ [Hrl Hsl Hlog Hsmr] as ⟨%slots'', %c', %D', %Bm', Hrl, Hsl, Hlog, Hsmr⟩
     · iframe Husm Hrl Hsl Hlog Hsmr
     iunfold logP at Hlog

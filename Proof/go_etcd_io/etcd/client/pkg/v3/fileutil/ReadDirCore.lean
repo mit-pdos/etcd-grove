@@ -1,7 +1,7 @@
 /-
 `fileutil.ReadDir`'s body once (read_dir.go): the options loop (`applyOpts` over the option
 closures), `os.Open`, the deferred `Close`, `Readdirnames(-1)`, `sort.Strings` and the extension
-filter, over abstract triples of the three `os` calls (`ReadDir.wp_core`). `ReadDir.wp_proof`,
+filter, over abstract triples of the three `os` calls (`ReadDir.wp_proofCore`). `ReadDir.wp_proof`,
 `ReadDir.wp_specAbsentIs` and `ReadDir.wp_specChildIs` instantiate it with the shared-mode `os`
 specs (`NsS`, `NsChildS`). Lean-first.
 -/
@@ -45,7 +45,7 @@ variable [os.Assumptions] [go.BasicIntoValInj]
 with `Fd f fd` and `B`, or an error `ErrO` with `C`), `Readdirnames(n)`, `n ≤ 0` (from the fd and
 `B`: names `OkN`, at most `2^62` of them, or an error `ErrR`; `Fd' fd` and `C` back) and `Close`
 (of the fd with `Fd'`). -/
-theorem fileutil.ReadDir.wp_core
+theorem fileutil.ReadDir.wp_proofCore
     (wp_Strings : sort.Strings.spec (GF := GF) (hG := hG))
     (wp_Ext : filepath.Ext.spec (GF := GF) (hG := hG))
     (d : GoString) (sl : GoSlice) (gs : List GoFunc) (es : List GoString) (dqs : DFrac)

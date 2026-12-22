@@ -151,7 +151,7 @@ def swift.hdOwnRes (γ0 : sp.Names) (γc γm : GName) (x : swift.RunX) (rp : Loc
 
 /-- **`depSpecR` at every owner record of `x`** (round 44; the Löb bundle's first part, plan R8.2 (10),
 D53 (3)): what T8 (`hd_toOwn`) and T7s (`seq_open`) give the owner state. Proved in DescBundle.lean
-from the bundle (`wp_coreO`, TD). -/
+from the bundle (`wp_proofCoreO`, TD). -/
 def swift.depAll (γ0 : sp.Names) (γc γm : GName) (x : swift.RunX) : IProp netDistGF :=
   iprop(□ ∀ (rp : Loc) (g : swift.DescG) (k : swift.OwnK), swift.depSpecR (x.dcK γ0 γc γm rp g k))
 

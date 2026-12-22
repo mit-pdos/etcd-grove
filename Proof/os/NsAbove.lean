@@ -32,7 +32,7 @@ variable [sem : go.Semantics]
 variable [os.Assumptions] [go.BasicIntoValInj]
 
 /-- `os.OpenFile(p, O_RDONLY, perm)` of a strict ancestor of a root: an outside fd, or an error. -/
-theorem os.OpenFile.wp_aboveS (p : GoString) (perm : w32) (R : Roots) (hp : RootsAbove R p) :
+theorem os.OpenFile.wp_proofAboveS (p : GoString) (perm : w32) (R : Roots) (hp : RootsAbove R p) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osAboveInv }}
       (App (App (App (Val (@! os.OpenFile)) (Val #p)) (Val #(W64 0))) (Val #perm))
     {{ (f : Loc) (err : GoInterface), RET (PairV #f #err);
@@ -94,9 +94,9 @@ theorem os.OpenFile.wp_aboveS (p : GoString) (perm : w32) (R : Roots) (hp : Root
       iapply IH $$ HΦ [$] [$] [$] [$] [$]
     · rw [decide_eq_false he4]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+      wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
       try wp_auto
       wp_for_post
       iapply HΦ
@@ -106,7 +106,7 @@ theorem os.OpenFile.wp_aboveS (p : GoString) (perm : w32) (R : Roots) (hp : Root
       iexact Hok
 
 /-- `os.Open(p)` of a strict ancestor of a root: `OpenFile(p, O_RDONLY, 0)`. -/
-theorem os.Open.wp_aboveS (p : GoString) (R : Roots) (hp : RootsAbove R p) :
+theorem os.Open.wp_proofAboveS (p : GoString) (R : Roots) (hp : RootsAbove R p) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osAboveInv }}
       (App (Val (@! os.Open)) (Val #p))
     {{ (f : Loc) (err : GoInterface), RET (PairV #f #err);
@@ -117,14 +117,14 @@ theorem os.Open.wp_aboveS (p : GoString) (R : Roots) (hp : RootsAbove R p) :
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   try wp_auto
-  wp_apply os.OpenFile.wp_aboveS p (W32 0) R hp $$ [] as %f %err Hr
+  wp_apply os.OpenFile.wp_proofAboveS p (W32 0) R hp $$ [] as %f %err Hr
   · isplitl [] <;> try isplitl []
     all_goals iassumption
   iapply HΦ
   iexact Hr
 
 /-- `f.Sync()` of an outside fd: any error; the fd kept. -/
-theorem os.File.Sync.wp_outS (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) :
+theorem os.File.Sync.wp_proofOutS (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) :
     {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ osOutFd fd }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Sync")) (Val #()))
     {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ os.ownFile f fd name dqf ∗ osOutFd fd }} := by
@@ -164,7 +164,7 @@ theorem os.File.Sync.wp_outS (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac
     (repeat' isplitl []) <;> iassumption
   · simp only [decide_eq_false he, Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno_ok _ inner name e he $$ Hn Hsys as %pe #Hpe
+    wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he $$ Hn Hsys as %pe #Hpe
     wp_for_post
     iapply HΦ
     isplitr
@@ -173,7 +173,7 @@ theorem os.File.Sync.wp_outS (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac
     (repeat' isplitl []) <;> iassumption
 
 /-- `f.Close()` of an outside fd: any error; the fd gone. -/
-theorem os.File.Close.wp_outS (f : Loc) (fd : w64) (name : GoString) :
+theorem os.File.Close.wp_proofOutS (f : Loc) (fd : w64) (name : GoString) :
     {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name (DFrac.own 1) ∗ osOutFd fd }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #()))
     {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err }} := by
@@ -202,7 +202,7 @@ theorem os.File.Close.wp_outS (f : Loc) (fd : w64) (name : GoString) :
     iapply fmtErrorOkOrNil_nil
   · rw [decide_eq_false he]
     try wp_auto
-    wp_apply os.wp_wrapErrno_ok _ inner name e he $$ Hn Hsys as %pe #Hpe
+    wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he $$ Hn Hsys as %pe #Hpe
     try wp_auto
     iapply HΦ
     iapply fmtErrorOkOrNil_of $$ Hpe

@@ -67,7 +67,7 @@ macro "ghostAcc" : tactic => `(tactic| (
   · iPkgInit
   try wp_auto
   wp_bind (App (App (Val (@! swift.ghostAccept)) (Val _)) (Val _))
-  iapply (swift.wp_ghostAccept c.γ c.k fa.Ballot' fa.CmdId' _) $$ [Hacc]
+  iapply (swift.ghostAccept.wp_proof c.γ c.k fa.Ballot' fa.CmdId' _) $$ [Hacc]
   · iframe #
     isplitr
     · ipureintro; rw [← hbb]; exact Hbw.2
@@ -313,7 +313,7 @@ macro "leaderDefers" : tactic => `(tactic| (
     Classical.byContradiction fun h =>
       swift.rid_ne_leader me bw' c.N b hN Hbw'.1 Hbw'.2 Hids.2.1 (fun e => h e.symm)
         (by rw [Hids.1]; exact hLr hL)
-  wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw' _ c.N hN) $$ [Hbal] as Hbal
+  wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw' _ c.N hN) $$ [Hbal] as Hbal
   · iframe Hbal Hrr HN
   try wp_auto
   rw [decide_eq_true hL']
@@ -378,7 +378,7 @@ macro "follDefersGone" : tactic => `(tactic| (
   icases Hrd' with ⟨Hbal, HStf', Hrcf', Het', Hxe', %Hbw'⟩
   have hL' : ¬ (BitVec.srem bw' (W32 (sint.Z (W64 (c.N : Int)))) = me) := fun h =>
     hnL (by rw [← Hids.1, ← h]; exact swift.rid_leader bw' c.N b hN Hbw'.1 Hbw'.2)
-  wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw' _ c.N hN) $$ [Hbal] as Hbal
+  wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw' _ c.N hN) $$ [Hbal] as Hbal
   · iframe Hbal Hrr HN
   try wp_auto
   rw [decide_eq_false hL']
@@ -414,7 +414,7 @@ macro "follDefersOwnT" : tactic => `(tactic| (
   ihave ⟨%qe', %bw', Hbal, %Hbw', HrdR, Hpin, Hback⟩ := swift.descOwn_ballotR $$ Hown
   have hL' : ¬ (BitVec.srem bw' (W32 (sint.Z (W64 (c.N : Int)))) = me) := fun h =>
     hnL (by rw [← Hids.1, ← h]; exact swift.rid_leader bw' c.N b hN Hbw'.1 Hbw'.2)
-  wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw' _ c.N hN) $$ [Hbal] as Hbal
+  wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw' _ c.N hN) $$ [Hbal] as Hbal
   · iframe Hbal Hrr HN
   try wp_auto
   rw [decide_eq_false hL']
@@ -430,7 +430,7 @@ macro "follDefersOwnF" : tactic => `(tactic| (
   ihave ⟨%qe', %bw', Hbal, %Hbw', HrdR, Hpin, Hback⟩ := swift.descOwn_ballotR $$ Hown
   have hL' : ¬ (BitVec.srem bw' (W32 (sint.Z (W64 (c.N : Int)))) = me) := fun h =>
     hnL (by rw [← Hids.1, ← h]; exact swift.rid_leader bw' c.N b hN Hbw'.1 Hbw'.2)
-  wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw' _ c.N hN) $$ [Hbal] as Hbal
+  wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw' _ c.N hN) $$ [Hbal] as Hbal
   · iframe Hbal Hrr HN
   try wp_auto
   rw [decide_eq_false hL']
@@ -898,7 +898,7 @@ theorem swift.Replica.fastAckFromLeader.wp_proof (RC : Loc → w32 → IProp net
           iapply HΨ; iright; repackDone
         rw [decide_eq_true hbb]
         wp_auto
-        wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw _ c.N hN) $$ [$Hbal $Hrr $HN]
+        wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw _ c.N hN) $$ [$Hbal $Hrr $HN]
           as Hbal
         try wp_auto
         have hne : ¬ (BitVec.srem bw (W32 (sint.Z (W64 (c.N : Int)))) = me) := by
@@ -973,7 +973,7 @@ theorem swift.Replica.fastAckFromLeader.wp_proof (RC : Loc → w32 → IProp net
         iapply HΨ; ileft; packO0; iframe Hocf0; repackOwnF
       rw [decide_eq_true hbb]
       wp_auto
-      wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw _ c.N hN) $$ [$Hbal $Hrr $HN]
+      wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw _ c.N hN) $$ [$Hbal $Hrr $HN]
         as Hbal
       try wp_auto
       have hLr : BitVec.srem bw (W32 (sint.Z (W64 (c.N : Int)))) = me → c.r = sp.leaderOf c.N b := by
@@ -981,7 +981,7 @@ theorem swift.Replica.fastAckFromLeader.wp_proof (RC : Loc → w32 → IProp net
       by_cases hL : BitVec.srem bw (W32 (sint.Z (W64 (c.N : Int)))) = me
       · rw [decide_eq_true hL]
         wp_auto
-        wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw _ c.N hN) $$ [$Hbal $Hrr $HN]
+        wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw _ c.N hN) $$ [$Hbal $Hrr $HN]
           as Hbal
         try wp_auto
         rw [decide_eq_true hL]
@@ -1048,7 +1048,7 @@ theorem swift.Replica.fastAckFromLeader.wp_proof (RC : Loc → w32 → IProp net
         try wp_auto
         wp_apply (replica.mset.wp_qContains iS szS' memS' me) $$ [$HqS] as %slow -
         try wp_auto
-        wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw _ c.N hN) $$ [$Hbal $Hrr $HN]
+        wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw _ c.N hN) $$ [$Hbal $Hrr $HN]
           as Hbal
         try wp_auto
         rw [decide_eq_true hL]
@@ -1190,7 +1190,7 @@ theorem swift.Replica.fastAckFromLeader.wp_proof (RC : Loc → w32 → IProp net
       · wp_auto
         iapply HΨ; ileft; packO0; iframe Hocf0; repackOwnF
       wp_auto
-      wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw _ c.N hN) $$ [$Hbal $Hrr $HN]
+      wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw _ c.N hN) $$ [$Hbal $Hrr $HN]
         as Hbal
       try wp_auto
       rw [decide_eq_false hL]
@@ -1307,7 +1307,7 @@ theorem swift.Replica.fastAckFromLeader.wp_proof (RC : Loc → w32 → IProp net
       -- round 54 (D74 (3), 53-1): `SQ` has every replica, so `slow` (and `sendSlowAck`) holds
       wp_apply (swift.wp_qContains_all iS szS' memS' me HmS) $$ [$HqS]
       try wp_auto
-      wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw _ c.N hN) $$ [$Hbal $Hrr $HN]
+      wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw _ c.N hN) $$ [$Hbal $Hrr $HN]
         as Hbal
       try wp_auto
       rw [decide_eq_false hL]

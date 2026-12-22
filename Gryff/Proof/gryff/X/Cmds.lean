@@ -18,7 +18,7 @@ namespace Perennial.gryff.X
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 open Perennial.gryff.model (RState Copy Msg Ev Out committedCopy executedB inBox depR)
 open Perennial.gryff.replica (XS Node TInv Post TState XClosed stackOwn euOwn stackOwn_open
-  euOwn_open stackElems stackOwn_intro rowOwn rowOwn_open rows_acc wp_dlog_Printf)
+  euOwn_open stackElems stackOwn_intro rowOwn rowOwn_open rows_acc dlog.Printf.wp_proof)
 open Perennial.gryff.replica2 (Repl2Names rid32 scFacts2)
 open Perennial.gryff.pure (stOf)
 open github_com.goose_lang.primitive (ProphId)
@@ -40,7 +40,7 @@ variable {k : Fin model.nR} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 set_option goose.wp.extras true
 
 /-- `findSCC(root)`: a search from an empty stack; the root is executed after it. -/
-theorem wp_findSCC [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
+theorem Exec.findSCC.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
     (γm : internal.sync.LockNames) (t : List Ev) (xs : XS)
     (S : List Node) (vn : Node) (v : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex γm ∗
@@ -78,7 +78,7 @@ theorem wp_findSCC [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : E
       rfl (by simp only [slice.slice]; have := Hscapwf; have := Hsf.2; constructor <;> word)
     iframe
     unfold stackElems; iapply BigSepL.bigSepL_nil.2; itrivial
-  wp_apply wp_sc L gR mtx ex γm t xs [] 1 [] vn v index_ptr $$ [Hown HLA Hxs Hst Heu index]
+  wp_apply Exec.strongconnect.wp_proof L gR mtx ex γm t xs [] 1 [] vn v index_ptr $$ [Hown HLA Hxs Hst Heu index]
   · iframe #
     iframe
     isplitl
@@ -106,7 +106,7 @@ theorem wp_findSCC [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : E
     simp [XS.toT] at this
 
 /-- `executeCommand(q, i)`: `true` when instance `(q, i)` is executed after it. -/
-theorem wp_executeCommand [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
+theorem Exec.executeCommand.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
     (γm : internal.sync.LockNames) (t : List Ev)
     (xs : XS) (q i : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex γm ∗
@@ -240,14 +240,14 @@ theorem wp_executeCommand [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         · ipureintro; rfl
         iintro %_ ⟨-, -⟩
         wp_auto
-        wp_apply wp_dlog_Printf $$ [$Hdlog]
+        wp_apply dlog.Printf.wp_proof $$ [$Hdlog]
         ihave HLA : L.LA t xs $$ [HTH HPr HRs Hxs1 HPO HBt Hcu Hcrtv HM HMe Hrows Hinsts Hmono
             Hconfs Hconf Hpm Hrst]
         · iapply (L.LA_open ..).2; iframe
           iapply (epaxosOwnG_open ..).2
           iexists ispS, crtS, c1S, isp, msR, pvtR, cfs, M, cu, pm
           iframe; iframe #; ipureintro; exact Hep
-        wp_apply wp_findSCC L gR mtx ex γm t xs [] (sint.Z q, sint.Z i) pw $$ [Hown HLA Hpriv]
+        wp_apply Exec.findSCC.wp_proof L gR mtx ex γm t xs [] (sint.Z q, sint.Z i) pw $$ [Hown HLA Hpriv]
         · iframe; iframe #; ipureintro; exact ⟨hnX, by rw [hcc]; rfl, hinv⟩
         iintro ⟨%t', %xs', Hown, HLA, Hpriv, %Hp⟩
         wp_auto

@@ -2,14 +2,14 @@
 
 # `fileutil.Fdatasync` of the tail a failed `ZeroToEnd` left (unit `synclent`)
 
-`Fdatasync.wp_specWalLentE`: `Fdatasync.specWalLentE` (`Spec/…/wal/FdatasyncLentE.lean`) over `os.File.Fd`, as
-`Fdatasync.wp_specWalPend` (`FdatasyncPend.lean`) but from `walTailPE` (`TailMetaE`: the reader's stop at the write
+`Fdatasync.wp_proofSpecWalLentE`: `Fdatasync.specWalLentE` (`Spec/…/wal/FdatasyncLentE.lean`) over `os.File.Fd`, as
+`Fdatasync.wp_proofSpecWalPend` (`FdatasyncPend.lean`) but from `walTailPE` (`TailMetaE`: the reader's stop at the write
 position, `PendStop`) and over `walInvBody_syncPE` (`TailSyncPendE.lean`): on
 success the token kept (its `|old|` the synced layout's), the tail synced (`TailMetaR` of the synced `OsMeta`,
 every byte durable, the zeros known from the size on); on failure everything back.
 
 * `wp_tailFsyncPE`: the fdatasync's atomic step on the invariant;
-* `syscall.Fdatasync.wp_tailPE`, `fileutil.Fdatasync.wp_specWalLentE`.
+* `syscall.Fdatasync.wp_proofTailPE`, `fileutil.Fdatasync.wp_proofSpecWalLentE`.
 -/
 module
 
@@ -130,7 +130,7 @@ variable [syscall_sem : syscall.Assumptions]
 variable [fu_sem : go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 
 /-- **`syscall.Fdatasync` of the tail a failed `ZeroToEnd` left** (see the file header). -/
-theorem syscall.Fdatasync.wp_tailPE (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
+theorem syscall.Fdatasync.wp_proofTailPE (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir : GoString) (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat)
     (wr : Nat) (m : OsMeta) (bs : List ByteG) (fd : w64) (dq : DFrac) (d : OsFd) (t : List WalRec)
     (hm : TailMetaE Mr (tailCrc Mr H md cuts) wr t m bs)
@@ -152,7 +152,7 @@ theorem syscall.Fdatasync.wp_tailPE (Mr : WalMarshal) (R : Roots) (jr : Ino) (r 
   wp_apply wp_tailFsyncPE Mr R jr r dir γ k false H md cuts wr m bs fd dq d _ t hm hzf hwr (fun h => by cases h)
     $$ Harea Hfd Hk Hv Hcf Hm Hb as %e Hfd Hv Hcf Hr
   try wp_auto
-  wp_apply wp_errnoErr
+  wp_apply errnoErr.wp_proof
   try wp_auto
   iapply HΦ
   iframe Hfd Hv Hcf
@@ -178,7 +178,7 @@ variable [fu_sem : go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 
 /-- **`fileutil.Fdatasync` of the tail a failed `ZeroToEnd` left** (see the file header):
 `Fdatasync.specWalLentE`. -/
-theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_specWalLentE
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_proofSpecWalLentE
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG)) (Mr : WalMarshal) :
     go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.specWalLentE (hG := hG) (W := W) Mr := by
   intro R jr r f fd name dir γ i H md cuts o0 k hS
@@ -192,7 +192,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_specWalLentE
   wp_apply wp_Fd f fd name (DFrac.own 1) $$ Hf as Hf
   ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0, i, none) : TailG) $$ [Hv]
   · unfold tailVar; iexact Hv
-  wp_apply syscall.Fdatasync.wp_tailPE Mr R jr r dir γ k H md cuts o0 m bs fd
+  wp_apply syscall.Fdatasync.wp_proofTailPE Mr R jr r dir γ k H md cuts o0 m bs fd
     (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ t hmE hzf hS $$ [Harea Hfd Hk Hv Hcf Hm Hb]
     as %e ⟨Hfd, Hv, Hcf, Hr⟩
   · iframe; iexact Harea

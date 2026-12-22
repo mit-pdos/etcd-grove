@@ -24,7 +24,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : ipv4port.Assumptions]
 
-private theorem wp_GetIP_ptr (p : Loc) (dq : DFrac) (v : ipv4port.IPv4Port) :
+private theorem IPv4Port.GetIP.wp_proofPtr (p : Loc) (dq : DFrac) (v : ipv4port.IPv4Port) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port ∗
         p ↦{dq} v }}
       (App (Val (p @!! go.GoType.PointerType ipv4port.IPv4Port.ty @!! go!"GetIP")) (Val #()))
@@ -36,7 +36,7 @@ private theorem wp_GetIP_ptr (p : Loc) (dq : DFrac) (v : ipv4port.IPv4Port) :
   wp_auto
   iapply HΦ $$ Hp
 
-private theorem wp_GetPort_ptr (p : Loc) (dq : DFrac) (v : ipv4port.IPv4Port) :
+private theorem IPv4Port.GetPort.wp_proofPtr (p : Loc) (dq : DFrac) (v : ipv4port.IPv4Port) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port ∗
         p ↦{dq} v }}
       (App (Val (p @!! go.GoType.PointerType ipv4port.IPv4Port.ty @!! go!"GetPort")) (Val #()))
@@ -48,7 +48,7 @@ private theorem wp_GetPort_ptr (p : Loc) (dq : DFrac) (v : ipv4port.IPv4Port) :
   wp_auto
   iapply HΦ $$ Hp
 
-private theorem wp_ip4 (ip : GoSlice) (bs : List w8) (h : bs.length = 16) :
+private theorem ip4.wp_proof (ip : GoSlice) (bs : List w8) (h : bs.length = 16) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port ∗
         ip ↦*□ bs }}
       (App (Val (@! ipv4port.ip4)) (Val #ip))
@@ -106,10 +106,10 @@ theorem ipv4port.IPv4Port.Less.wp_proof : ipv4port.IPv4Port.Less.spec (GF := GF)
     simp [ipv4port.lessAddr, hfa, hfb]
   rw [hres]
   wp_auto
-  wp_apply wp_GetIP_ptr $$ [$ipPort] as ipPort
-  wp_apply wp_ip4 v.First' _ (by simp [ipv4port.ipBytes, hla]) $$ [$Hsa]
-  wp_apply wp_GetIP_ptr $$ [$other] as other
-  wp_apply wp_ip4 w.First' _ (by simp [ipv4port.ipBytes, hlb]) $$ [$Hsb]
+  wp_apply IPv4Port.GetIP.wp_proofPtr $$ [$ipPort] as ipPort
+  wp_apply ip4.wp_proof v.First' _ (by simp [ipv4port.ipBytes, hla]) $$ [$Hsa]
+  wp_apply IPv4Port.GetIP.wp_proofPtr $$ [$other] as other
+  wp_apply ip4.wp_proof w.First' _ (by simp [ipv4port.ipBytes, hlb]) $$ [$Hsb]
   ihave #Ha4 := ip_sub _ _ hla $$ Hsa
   ihave #Hb4 := ip_sub _ _ hlb $$ Hsb
   obtain ⟨x0, x1, x2, x3, rfl⟩ : ∃ x0 x1 x2 x3, o = [x0, x1, x2, x3] := by
@@ -127,8 +127,8 @@ theorem ipv4port.IPv4Port.Less.wp_proof : ipv4port.IPv4Port.Less.spec (GF := GF)
     | (wp_apply wp_load_idx _ (sint.Z (W64 1)) _ _ y1 $$ [$Hb4] as -; ipureintro; exact ⟨by word, by simp [sint.Z]⟩)
     | (wp_apply wp_load_idx _ (sint.Z (W64 2)) _ _ y2 $$ [$Hb4] as -; ipureintro; exact ⟨by word, by simp [sint.Z]⟩)
     | (wp_apply wp_load_idx _ (sint.Z (W64 3)) _ _ y3 $$ [$Hb4] as -; ipureintro; exact ⟨by word, by simp [sint.Z]⟩)
-    | (wp_apply wp_GetPort_ptr $$ [$ipPort] as ipPort)
-    | (wp_apply wp_GetPort_ptr $$ [$other] as other)
+    | (wp_apply IPv4Port.GetPort.wp_proofPtr $$ [$ipPort] as ipPort)
+    | (wp_apply IPv4Port.GetPort.wp_proofPtr $$ [$other] as other)
     | wp_auto
     | wp_if_destruct)
   all_goals

@@ -1704,7 +1704,7 @@ theorem dataRemoveF_holds_nf [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal G
 /-! ### The Torn steps' data frame (H7-data2, 2026-12-09; `walTornDataBridge.law`) -/
 
 /-- (H7-data2 2026-12-09) **The data side's frame on the `haveWAL` paths** (`S.Fxh` and `S.Fxh2`, one frame: the
-directory probe touches no data): `wp_tornLentG`'s backend part at the record `bkl` (`walTornBk`) and the leftovers
+directory probe touches no data): `wp_proofTornLentG`'s backend part at the record `bkl` (`walTornBk`) and the leftovers
 `L`. Both paths that use it (`walTornF.law`, `walHaveErrF.law`) end in `Fatal`, so nothing after the probe needs more
 than `walTornBk`; the leftovers are dropped there. -/
 def btfTornFx (L : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs →

@@ -40,7 +40,7 @@ theorem ownBroadcastChan_pending_unknown (ch : GoChan) (γ : ChanNames) (Q : IPr
 
 /-- `s.wakeWaiters()` (called with the slot's fields exclusively: holding the lock, or on a fresh
 slot): closes the wake channel if there is one; the field is `nil` after. -/
-theorem Slot.wp_wakeWaiters (s : Loc) (done : Bool) :
+theorem Slot.wakeWaiters.wp_proof (s : Loc) (done : Bool) :
     {{ wakeRep (GF := GF) s done }}
       (App (Val (s @!! go.GoType.PointerType Slot.ty @!! go!"wakeWaiters")) (Val #()))
     {{ RET #(); structFieldRef Slot go!"wake" s ↦ chan.nil }} := by

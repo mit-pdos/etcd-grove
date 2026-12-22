@@ -34,7 +34,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- AuthEnable uses the same locked operations with either kind of close. -/
-theorem auth.authStore.AuthEnable.wp_batch
+theorem auth.authStore.AuthEnable.wp_proofBatch
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_setRevision : auth.authStore.setRevision.spec (GF := GF) (hG := hG))
     (h_hasRootRole : auth.hasRootRole.spec (GF := GF) (hG := hG))
@@ -383,7 +383,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
   iintro %Φ ⟨#Hpkg, #Hinv, %HisOn, Hown, HWR, Hw1, Hw2, Hw3, Htpa, Hcs, %Hok, #Hcap⟩ HΦ
   icases ordinaryBatch false (by nofun) st be M P f T Wb Pre Q Post BL hs (stepOf (authEnableF en)) en sc0
     $$ [$HWR $Hcs] with ⟨HWR, HB, Hpre, Hstart, Hfinish, Hforce, Hback⟩
-  iapply (auth.authStore.AuthEnable.wp_batch h_refresh h_setRevision h_hasRootRole h_Info
+  iapply (auth.authStore.AuthEnable.wp_proofBatch h_refresh h_setRevision h_hasRootRole h_Info
     st R M T Wb (ordinaryStart P f Pre Q Post BL) Post (fun _ => iprop(True))
     hs Pre Post en sc0 be)
     $$ %Φ [$Hpkg $Hinv $Hown $HWR $Hw1 $Hw2 $Hw3 $Htpa $Hforce $HB $Hpre $Hstart $Hfinish $Hcap]

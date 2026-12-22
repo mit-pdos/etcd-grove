@@ -74,7 +74,7 @@ theorem h2Fixed_pok (k : Fin model.nR) (gR h : Loc) :
   · iexact HrcPAO
 
 /-- `replyPreAccept(lid, reply)`: the owed `PreAcceptReply` goes to the sender. -/
-theorem wp_replyPreAccept_a (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem EPaxosRMWHandler.replyPreAccept.wp_proofA (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (s : RState) (hid : s.id = rid32 k) (lid : w32)
     (g : wire.gryffproto.PreAcceptReply.Msg) (p : Loc) (o : Out) (outs : List Out)
     (hs : model.sendPeer s lid (.preAcceptReply (preAcceptReplyOf g)) = some o) :

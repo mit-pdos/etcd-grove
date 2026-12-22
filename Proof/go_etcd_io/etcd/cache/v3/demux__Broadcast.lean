@@ -450,7 +450,7 @@ theorem demux.Broadcast.wp_proof
   wp_auto
   wp_if_destruct
   · -- not initialized
-    wp_apply (lc := 1) wp_New_errStrOk as %e ⟨-, #HeNS⟩
+    wp_apply (lc := 1) errors.New.wp_proofErrStrOk as %e ⟨-, #HeNS⟩
     imod demux_lock_release d γd cap c0 regs views $$ [Hcore HminRev HmaxRev HactF HlagF Hact
       Hlag Hhist Hres Hregs Hviews Hlc1] with HP
     · isplitr

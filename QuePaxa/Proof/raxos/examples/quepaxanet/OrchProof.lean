@@ -3,8 +3,8 @@ The orchestrator (`quepaxanet.go`'s `Orch`, `Configure`, `sendConf`) on the well
 `WellFormed(d)` (true), then it chooses the configuration (`choose(ns)`, `confIs γ c` from
 `orchRes`'s `confTok γ`), sends it to every client and server machine under the configuration
 protocol (`confInProto γ`, `ackProto`), waits, and runs
-`remote.Check` against the driver's model (`Model.spec`) with its codec (`codec_proof`) and
-generator (`wp_Gens`): porcupine's model is the pending-writes model of the far side's store
+`remote.Check` against the driver's model (`Model.spec`) with its codec (`Codec.wp_proof`) and
+generator (`Gens.wp_proof`): porcupine's model is the pending-writes model of the far side's store
 (`qS_pendDec`), the masks are disjoint (`pendN_raxos`, `lintestN_raxos`), the codec is injective
 on outputs (`qR_encOut_inj`). The library specs are parameters (the kit's `Results` supplies the
 proofs).
@@ -82,7 +82,7 @@ theorem wp_closeConn (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
 
 /-- `sendConf(a, b)`, `b` the configuration's encoding, at a configuration address `a`: one
 attempt. -/
-theorem wp_sendConf_of
+theorem sendConf.wp_proofOf
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
@@ -209,7 +209,7 @@ it acknowledges. -/
 private theorem w64_succ (k : Nat) : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
   rw [show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega, W64, W64, W64, BitVec.ofInt_add]
 
-theorem wp_Configure_of [log.Assumptions]
+theorem Configure.wp_proofOf [log.Assumptions]
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
@@ -229,7 +229,7 @@ theorem wp_Configure_of [log.Assumptions]
   iunfold quepaxa_dist.deployRepr at Hd
   icases Hd with ⟨#Hsv, #Hcv⟩
   wp_auto
-  wp_apply wp_String conf_ptr c $$ [$conf] as %str conf
+  wp_apply Conf.String.wp_proof conf_ptr c $$ [$conf] as %str conf
   wp_bind (App (Val (GoInstruction (CompositeLiteral _))) (Val (LiteralValueV _)))
   iapply wp_slice_literal (V := GoInterface) (t := go.any)
     [interface.mkOk go.string #(go!"quepaxanet: configuration: " ++ str)]
@@ -264,8 +264,8 @@ theorem wp_Configure_of [log.Assumptions]
     wp_for
     try wp_auto
     rw [← hmmF]
-    wp_apply wp_encode conf_ptr c hc.valid $$ [$conf] as %b ⟨conf, Hb⟩
-    wp_apply wp_sendConf_of wp_Read wp_Write wp_Close wp_ReadFull wp_Dial γ _ c hc b
+    wp_apply Conf.encode.wp_proof conf_ptr c hc.valid $$ [$conf] as %b ⟨conf, Hb⟩
+    wp_apply sendConf.wp_proofOf wp_Read wp_Write wp_Close wp_ReadFull wp_Dial γ _ c hc b
       $$ [$Hpr $Hconf $Hb] as %ok -
     cases ok
     · rw [if_pos (by simp)]
@@ -309,8 +309,8 @@ theorem wp_Configure_of [log.Assumptions]
     wp_for
     try wp_auto
     rw [← hmmF]
-    wp_apply wp_encode conf_ptr c hc.valid $$ [$conf] as %b ⟨conf, Hb⟩
-    wp_apply wp_sendConf_of wp_Read wp_Write wp_Close wp_ReadFull wp_Dial γ _ c hc b
+    wp_apply Conf.encode.wp_proof conf_ptr c hc.valid $$ [$conf] as %b ⟨conf, Hb⟩
+    wp_apply sendConf.wp_proofOf wp_Read wp_Write wp_Close wp_ReadFull wp_Dial γ _ c hc b
       $$ [$Hpr $Hconf $Hb] as %ok -
     cases ok
     · rw [if_pos (by simp)]
@@ -459,31 +459,31 @@ theorem Orch.wp_proof
   rw [decide_eq_true QpCfg.cfgWF]
   wp_auto
   rw [hnsv, hncv]
-  wp_apply wp_choose nS hns1 hns as %c %hc
+  wp_apply choose.wp_proof nS hns1 hns as %c %hc
   unfold orchRes
   icases Hres with ⟨Hconf, #Hsh⟩
   iapply fupd_wp
   imod conf_choose γ c $$ Hconf with #Hconf
   imodintro
-  wp_apply wp_Configure_of wp_Read wp_Write wp_Close wp_ReadFull wp_Dial γ v c hc
+  wp_apply Configure.wp_proofOf wp_Read wp_Write wp_Close wp_ReadFull wp_Dial γ v c hc
     $$ [$Hd $Hsh $Hconf]
   wp_apply time.wp_Sleep
   ihave #Hcc : context.isClosedchanInit (GF := GF) $$ []
   · iapply context.isClosedchanInit_of_init
     iPkgInit
   wp_apply wp_Model as %m #Hm
-  wp_apply wp_serveAddrs v QpCfg.cfgD $$ [] as %addrs ⟨Haddrs, -⟩
+  wp_apply serveAddrs.wp_proof v QpCfg.cfgD $$ [] as %addrs ⟨Haddrs, -⟩
   · iframe #
   iapply fupd_wp
   imod ownSlice_persist _ _ _ $$ Haddrs with #Haddrs
   imodintro
-  wp_apply (codec_proof γ) as %cd #Hcd
+  wp_apply (Codec.wp_proof γ) as %cd #Hcd
   have hncz : 0 < sint.Z (W64 (nC : Int)) := by word
-  wp_apply wp_Gens (W64 (nC : Int)) hncz as %gen #Hgen
+  wp_apply Gens.wp_proof (W64 (nC : Int)) hncz as %gen #Hgen
   ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
   · iPkgInit
   wp_apply math.rand.wp_Intn_pos (W64 20) (by decide) as %x %Hx
-  wp_apply wp_attempt as %d -
+  wp_apply attempt.wp_proof as %d -
   ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
   have hlen' : sint.Z addrs.len = (nC : Int) := by
     obtain ⟨h1, h2⟩ := Hal

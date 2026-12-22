@@ -225,7 +225,7 @@ theorem MFastAckClient.Unmarshal.wp_proof : MFastAckClient.Unmarshal.specS (hG :
   wp_auto
   rd_ld16
   isimp only [← encoding.binary.leToU32_4] at Ht
-  wp_apply wp_readVarint br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x %err ⟨%vd1, Hown, %Hx⟩
+  wp_apply readVarint.wp_proof br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x %err ⟨%vd1, Hown, %Hx⟩
   · ipureintro; exact Hovn
   rcases err with e | _
   · -- an error: returned
@@ -424,7 +424,7 @@ theorem MReply.Unmarshal.wp_proof : MReply.Unmarshal.specS (hG := hG) := by
   wp_auto
   rd_ld16
   isimp only [← encoding.binary.leToU32_4] at Ht
-  wp_apply wp_readVarint br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x %err ⟨%vd1, Hown, %Hx⟩
+  wp_apply readVarint.wp_proof br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x %err ⟨%vd1, Hown, %Hx⟩
   · ipureintro; exact Hovn
   rcases err with e | _
   · -- an error: returned
@@ -565,7 +565,7 @@ theorem MReply.Unmarshal.wp_proof : MReply.Unmarshal.specS (hG := hG) := by
     rcases hbs with h0 | rfl
     · omega
     simp only [Nat.sub_self, List.replicate_zero, List.append_nil] at *
-    wp_apply wp_readVarint br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x2 %err ⟨%vd2, Hown, %Hx2⟩
+    wp_apply readVarint.wp_proof br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x2 %err ⟨%vd2, Hown, %Hx2⟩
     · ipureintro; exact Hovn
     rcases err with e | _
     · -- an error: returned
@@ -696,7 +696,7 @@ theorem MReply.Unmarshal.wp_proof : MReply.Unmarshal.specS (hG := hG) := by
 /-! ## The entries -/
 
 omit [io.Assumptions] [errors.Assumptions] [bufio.Assumptions] in
-theorem wp_New_MFastAckClient' (o : Loc) :
+theorem MFastAckClient.New.wp_proof' (o : Loc) :
     {{ (True : IProp netDistGF) }}
       (App (Val (o @!! go.GoType.PointerType swift.MFastAckClient.ty @!! go!"New")) (Val #()))
     {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType swift.MFastAckClient.ty) #l);
@@ -708,7 +708,7 @@ theorem wp_New_MFastAckClient' (o : Loc) :
   iapply HΦ; iframe
 
 omit [io.Assumptions] [errors.Assumptions] [bufio.Assumptions] in
-theorem wp_New_MReply' (o : Loc) :
+theorem MReply.New.wp_proof' (o : Loc) :
     {{ (True : IProp netDistGF) }}
       (App (Val (o @!! go.GoType.PointerType swift.MReply.ty @!! go!"New")) (Val #()))
     {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType swift.MReply.ty) #l);
@@ -779,7 +779,7 @@ theorem newOk_fastAckClient (o : Loc) :
       (interface.mkOk (go.GoType.PointerType swift.MFastAckClient.ty) #o) := by
   apply newOk_of _ _ _ o ctxV (fun l => iprop(l ↦ (zero_val swift.MFastAckClient)))
   · iintro %Φ - HΦ
-    iapply wp_New_MFastAckClient' o $$ [] HΦ
+    iapply MFastAckClient.New.wp_proof' o $$ [] HΦ
     itrivial
   · intro l; exact unmarshalOk_fastAckClient l _
 
@@ -788,7 +788,7 @@ theorem newOk_reply (o : Loc) :
       (interface.mkOk (go.GoType.PointerType swift.MReply.ty) #o) := by
   apply newOk_of _ _ _ o ctxV (fun l => iprop(l ↦ (zero_val swift.MReply)))
   · iintro %Φ - HΦ
-    iapply wp_New_MReply' o $$ [] HΦ
+    iapply MReply.New.wp_proof' o $$ [] HΦ
     itrivial
   · intro l; exact unmarshalOk_reply l _
 

@@ -18,7 +18,7 @@ namespace Perennial
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open github_com.mit_pdos.etcd_grove.examples.net.wire (G)
-open github_com.mit_pdos.etcd_grove.examples.net.halfclose (hcInvs srvAddr wp_Serve eof_init)
+open github_com.mit_pdos.etcd_grove.examples.net.halfclose (hcInvs srvAddr Serve.wp_proof eof_init)
 
 namespace github_com.mit_pdos.etcd_grove.examples.net.halfclose.cmd.server
 
@@ -31,7 +31,7 @@ variable [go.BasicIntoValInj]
 
 /-- The server command's `main`: `Serve`, under halfclose's protocol (`hcInvs`) and the plan's
 address `SrvAddr` at the node's host (the network's plan, `Listen`'s premise). -/
-theorem wp_main
+theorem main.wp_proof
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
@@ -49,7 +49,7 @@ theorem wp_main
   · iPkgInit
   icases eof_init $$ Hhc with ⟨%x, #Heof⟩
   (try wp_auto)
-  wp_apply wp_Serve wp_Listen wp_Accept wp_Read wp_Write wp_Close γm x $$ []
+  wp_apply Serve.wp_proof wp_Listen wp_Accept wp_Read wp_Write wp_Close γm x $$ []
   · iframe Hinvs Heof
     ipureintro; exact Hplan
   (try wp_auto)

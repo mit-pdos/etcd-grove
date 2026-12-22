@@ -1,6 +1,6 @@
 /-
 `node.spill` (U9e, `notes/bbolt-proof-plan.md`): the proof of its unit-internal spec
-(`Spill/NodeSpec`'s `node.spill.spec'`), by Löb induction over its recursive calls (`wp_aux`: the
+(`Spill/NodeSpec`'s `node.spill.spec'`), by Löb induction over its recursive calls (`wp_proofAux`: the
 children's spills, the new root's). The spilled case (a piece returns at once) and the unspilled
 case's assembly (U9m): the sort (`Spill/NodeSpillSort`), from the permuted state the children's
 loop (`Spill/NodeSpillLoopWp`) and the rest (`Spill/NodeSpillPieces.spillTail_wp`), back to the
@@ -50,7 +50,7 @@ theorem node_of_bs {X : WX} {bl n : Loc} {rn : NRec} (h : X.node bl n = some rn)
   | some B => rw [hb] at h; exact ⟨B, rfl, h⟩
 
 /-- **`node.spill`, by Löb.** -/
-theorem node.spill.wp_aux (hS : sort.«Sort».spec (GF := GF) (hG := hG))
+theorem node.spill.wp_proofAux (hS : sort.«Sort».spec (GF := GF) (hG := hG))
     (hK : internal.common.Inode.Key.spec (GF := GF) (hG := hG))
     (hC : bytes.Compare.spec (GF := GF) (hG := hG))
     (hAlloc : Tx.allocate.spec (GF := GF) (hG := hG))
@@ -274,7 +274,7 @@ theorem node.spill.wp_aux (hS : sort.«Sort».spec (GF := GF) (hG := hG))
         · ipureintro; exact spErr_st (spErr_trans (spErr_setNode X w bl n _) Hf) (List.nil_append _)
         iexact Hst
 
-/-- **`node.spill.spec'`**, from `wp_aux`. -/
+/-- **`node.spill.spec'`**, from `wp_proofAux`. -/
 theorem node.spill.wp_proof' (hS : sort.«Sort».spec (GF := GF) (hG := hG))
     (hK : internal.common.Inode.Key.spec (GF := GF) (hG := hG))
     (hC : bytes.Compare.spec (GF := GF) (hG := hG))
@@ -292,7 +292,7 @@ theorem node.spill.wp_proof' (hS : sort.«Sort».spec (GF := GF) (hG := hG))
     (hFree : internal.freelist.Interface.Free.spec (GF := GF) (hG := hG)) :
     node.spill.spec' (GF := GF) (hG := hG) := by
   intro K tx r m X w bl n rn O lo hi h F D N E cs P hpre
-  have H := node.spill.wp_aux hS hK hC hAlloc hPage hSplit hWrite hPut hSize hInc hTxid hPgid hId
+  have H := node.spill.wp_proofAux hS hK hC hAlloc hPage hSplit hWrite hPut hSize hInc hTxid hPgid hId
     hAssert hFree
   unfold spillIH at H
   iintro %Φ HP HΦ

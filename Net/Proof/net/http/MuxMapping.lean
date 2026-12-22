@@ -6,7 +6,7 @@ routing tree: a slice of entries while it has few (`maxSlice`), then a Go map.
 * `mapRep dq h st kids`: the mapping at `h` (its whole struct, so `h ≠ null`) holds the pairs `kids` (distinct keys), at fraction
   `dq`; the slice's entries are never written again once appended (`↦*□`), and the map is owned
   at `dq`. Fixed `st`, so it is fractional (`mapRep_fractional`), for the ServeMux's `RWMutex`.
-* `wp_mapping_find`, `wp_mapping_add`: `find` and `add` (a key not yet in `kids`).
+* `mapping.find.wp_proof`, `mapping.add.wp_proof`: `find` and `add` (a key not yet in `kids`).
 -/
 module
 
@@ -82,7 +82,7 @@ def mapRep (dq : DFrac) (h : Loc) (st : MapSt) (kids : List (GoString × Loc)) :
     else st.m ↦${dq} st.M ∗ ⌜∀ k, st.M !! k = map.lookupL k kids⌝))
 
 /-- `h.find(k)` (see the file header). -/
-theorem wp_mapping_find (h : Loc) (dq : DFrac) (st : MapSt) (kids : List (GoString × Loc))
+theorem mapping.find.wp_proof (h : Loc) (dq : DFrac) (st : MapSt) (kids : List (GoString × Loc))
     (k : GoString) :
     {{ mapRep (GF := GF) (hG := hG) dq h st kids }}
       (App (Val (h @!! go.GoType.PointerType kidsTy @!! go!"find")) (Val #k))
@@ -140,7 +140,7 @@ theorem wp_mapping_find (h : Loc) (dq : DFrac) (st : MapSt) (kids : List (GoStri
         exact Hi.2.2 j y (by word) hy
       rw [hnone]
       simp only [Option.getD_none, Option.isSome_none, Bool.false_eq_true, decide_false]
-      rw [show (null : Loc) = zero_val Loc from rfl]
+      rw [show (null : Loc) = _root_.Perennial.zero_val Loc from rfl]
       ihave Hh := typedPointsto_combine h ({ s' := st.s, m' := map.nil } : net.http.mapping GoString Loc) dq hnn $$ [Hs Hm]
       · simp only [TypedPointsto.typedPointstoDef]; iframe
       iapply HΦ
@@ -155,7 +155,7 @@ theorem wp_mapping_find (h : Loc) (dq : DFrac) (st : MapSt) (kids : List (GoStri
     rw [decide_eq_false hm]
     wp_auto
     wp_apply wp_map_lookup2 go.string (go.GoType.PointerType net.http.routingNode.ty) st.m st.M k dq $$ HM with HM
-    rw [HMk k, show (zero_val Loc) = null from rfl]
+    rw [HMk k, show (_root_.Perennial.zero_val Loc) = null from rfl]
     ihave Hh := typedPointsto_combine h ({ s' := st.s, m' := st.m } : net.http.mapping GoString Loc) dq hnn $$ [Hs Hm]
     · simp only [TypedPointsto.typedPointstoDef]; iframe
     iapply HΦ

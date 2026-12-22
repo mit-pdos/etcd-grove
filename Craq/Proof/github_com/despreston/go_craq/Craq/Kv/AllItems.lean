@@ -49,7 +49,7 @@ theorem itemsIn_of_list (l : List (Loc × (GoString × w64 × GoString × Bool))
       simp only [List.getElem?_cons_succ]
       exact .rfl
 
-theorem wp_AllCommitted (p : Loc) (γs : GName) :
+theorem kv.KV.AllCommitted.wp_proof (p : Loc) (γs : GName) :
     isKV (hG := hG) p γs ⊢
       <<{ ∀∀ (q : Qp) (S : StoreS), storeOwn γs q S }>>
         (App (Val #(methods (go.GoType.PointerType store.kv.KV.ty) go!"AllCommitted" #p))
@@ -210,7 +210,7 @@ theorem wp_AllCommitted (p : Loc) (γs : GName) :
     exact Hes e' he'
   · iapply itemsIn_of_list $$ Hes
 
-theorem wp_AllDirty (p : Loc) (γs : GName) :
+theorem kv.KV.AllDirty.wp_proof (p : Loc) (γs : GName) :
     isKV (hG := hG) p γs ⊢
       <<{ ∀∀ (q : Qp) (S : StoreS), storeOwn γs q S }>>
         (App (Val #(methods (go.GoType.PointerType store.kv.KV.ty) go!"AllDirty" #p))

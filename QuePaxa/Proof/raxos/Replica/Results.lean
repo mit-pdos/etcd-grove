@@ -65,23 +65,23 @@ attribute [local instance] qpBufioDeps_holds qpNetDeps_holds qpFormatIntDeps_hol
 theorem New.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [hyp.MapSpecs GF] [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] [hyp.UtcHyp GF] :
     New.spec (GF := GF) (hG := hG) :=
-  wp_New NewProxy.wp_proof
+  New.wp_proofCore NewProxy.wp_proof
 
 theorem Server.NetworkInit.wp_proof [ThreadBoundLe GF (2 ^ 30)] [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] [hyp.PrintlnHyp GF] [hyp.PbSpecs GF]
     [_root_.Perennial.bufio.Assumptions] [_root_.Perennial.io.Assumptions] [errors.Assumptions] :
     Server.NetworkInit.spec (GF := GF) (hG := hG) :=
-  wp_Server_NetworkInit Proxy.NetworkInit.wp_proof
+  Server.NetworkInit.wp_proofCore Proxy.NetworkInit.wp_proof
 
 theorem Server.StartProposers.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] :
     Server.StartProposers.spec (GF := GF) (hG := hG) :=
-  wp_Server_StartProposers
+  Server.StartProposers.wp_proofCore
 
 theorem Server.Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] [hyp.SortHyp GF] [time.Assumptions] :
     Server.Run.spec (GF := GF) (hG := hG) :=
-  wp_Server_Run Proxy.Run.wp_proof
+  Server.Run.wp_proofCore Proxy.Run.wp_proof
 
 /-- **The gRPC specs the replica's proofs take** (`hyp.GrpcSpecs`), from the main tree's linked proofs and
 trust-boundary axioms (quepaxa-plain plan §8 step 5): `Dial` over `DialContext`, `WithInsecure`,

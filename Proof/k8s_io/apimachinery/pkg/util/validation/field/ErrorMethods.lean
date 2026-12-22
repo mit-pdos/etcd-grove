@@ -89,7 +89,7 @@ theorem omitValue_pointsto (dq : DFrac) :
 
 /-- `e.ErrorBody()` of a read-only `*Error` of a known type with a string bad value returns some
 string. -/
-theorem Error.wp_ErrorBody
+theorem Error.ErrorBody.wp_proof
     (wp_SprintfArgs : EtcdGrove.fmt.SprintfArgs.spec (GF := GF) (hG := hG))
     (e : Loc) (v : Error)
     (hty : v.Type' ∈ knownErrorTypes) (hbad : ∃ str : GoString, v.BadValue' = interface.mkOk go.string #str) :
@@ -165,7 +165,7 @@ theorem Error.error_stringMethodSpec
   ihave #He' := He
   iStructNamed He'
   wp_auto
-  wp_apply (Error.wp_ErrorBody wp_SprintfArgs e v Hty Hbad) $$ [] as %b -
+  wp_apply (Error.ErrorBody.wp_proof wp_SprintfArgs e v Hty Hbad) $$ [] as %b -
   · iexact He
   wp_apply wp_slice_literal
   isplitr

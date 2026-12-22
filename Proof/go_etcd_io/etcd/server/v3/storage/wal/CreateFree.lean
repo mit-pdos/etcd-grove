@@ -4,7 +4,7 @@
 
 `walAreaResFree jr nm`: `walAreaRes jr` with `nm` in the program's area claim, nothing there, and `nm` not
 registered (no WAL's name). What `Exist(r/nm)` answering `false` leaves, the lock token held
-(`wal.Exist.wp_core`); what `Create` starts from, in place of reading the absence off its client's update
+(`wal.Exist.wp_proofCore`); what `Create` starts from, in place of reading the absence off its client's update
 (`walInv_absent`), so that its update may start from any view of `r/nm` (`wal.Create.spec`'s `Pv`).
 -/
 module

@@ -160,7 +160,7 @@ theorem naOwn_open (ρ : Repl2Names) (xs : XS) (s : RState) (M : GMap Node Loc) 
         ∃ p, ptrs[i]? = some p ∧ M.lookup n = some p) ∧
         ∀ n ∈ l, (committedCopy s n).isSome⌝ := .rfl
 
-theorem wp_nodeArray_Len (ρ : Repl2Names) (xs : XS) (s : RState) (M : GMap Node Loc)
+theorem nodeArray.Len.wp_proof (ρ : Repl2Names) (xs : XS) (s : RState) (M : GMap Node Loc)
     (sl : GoSlice) (l : List Node) :
     {{ naOwn (GF := GF) ρ xs s M sl l }}
       (App (Val #(methods src.gryff.nodeArray.ty go!"Len" #sl)) (Val #()))
@@ -176,7 +176,7 @@ theorem wp_nodeArray_Len (ρ : Repl2Names) (xs : XS) (s : RState) (M : GMap Node
   iapply (naOwn_open ..).2
   iexists ptrs; iframe; ipureintro; exact Hf
 
-theorem wp_nodeArray_Less (ρ : Repl2Names) (xs : XS) (s : RState) (M : GMap Node Loc)
+theorem nodeArray.Less.wp_proof (ρ : Repl2Names) (xs : XS) (s : RState) (M : GMap Node Loc)
     (sl : GoSlice) (l : List Node) (i j : w64) (a b : Node) (hi : 0 ≤ sint.Z i) (hj : 0 ≤ sint.Z j)
     (ha : l[sint.nat i]? = some a) (hb : l[sint.nat j]? = some b) :
     {{ naOwn (GF := GF) ρ xs s M sl l }}
@@ -328,7 +328,7 @@ theorem swap_mem {l : List Node} {i j : Nat} {a b : Node} (ha : l[i]? = some a)
     · exact List.mem_of_getElem? hb
   · exact List.mem_of_getElem? ha
 
-theorem wp_nodeArray_Swap (ρ : Repl2Names) (xs : XS) (s : RState) (M : GMap Node Loc)
+theorem nodeArray.Swap.wp_proof (ρ : Repl2Names) (xs : XS) (s : RState) (M : GMap Node Loc)
     (sl : GoSlice) (l : List Node) (i j : w64) (a b : Node) (hi : 0 ≤ sint.Z i) (hj : 0 ≤ sint.Z j)
     (ha : l[sint.nat i]? = some a) (hb : l[sint.nat j]? = some b) :
     {{ naOwn (GF := GF) ρ xs s M sl l }}
@@ -382,12 +382,12 @@ theorem naOwn_isSorter (ρ : Repl2Names) (xs : XS) (s : RState) (M : GMap Node L
   iapply sort.isSorter_intro
   isplitr
   · imodintro; iintro %l
-    iapply wp_nodeArray_Len
+    iapply nodeArray.Len.wp_proof
   isplitr
   · imodintro; iintro %l %i %j %a %b %h
-    iapply wp_nodeArray_Less ρ xs s M sl l i j a b h.1 h.2.1 h.2.2.1 h.2.2.2
+    iapply nodeArray.Less.wp_proof ρ xs s M sl l i j a b h.1 h.2.1 h.2.2.1 h.2.2.2
   · imodintro; iintro %l %i %j %a %b %h
-    iapply wp_nodeArray_Swap ρ xs s M sl l i j a b h.1 h.2.1 h.2.2.1 h.2.2.2
+    iapply nodeArray.Swap.wp_proof ρ xs s M sl l i j a b h.1 h.2.1 h.2.2.1 h.2.2.2
 
 /-- `sort.Sort(nodeArray(list))`. -/
 theorem wp_sort_nodeArray (ρ : Repl2Names) (xs : XS) (s : RState) (M : GMap Node Loc)

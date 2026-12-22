@@ -33,7 +33,7 @@ theorem slice_len_Z (s : GoSlice) (dq : DFrac) (vs : List w8) :
   ipureintro
   rw [Hl.1]; exact Int.toNat_of_nonneg Hl.2
 
-theorem state.Operation.Marshal.spec_holds : state.Operation.Marshal.spec (GF := GF) := by
+theorem state.Operation.Marshal.wp_proofHolds : state.Operation.Marshal.spec (GF := GF) := by
   intro l dq op bw wr sent pend err
   wp_start as ⟨Hown, HQ, Hl⟩
   ihave Hw := wprog_start bw wr sent pend err [op] $$ [$Hown $HQ]
@@ -54,7 +54,7 @@ theorem state.Operation.Marshal.spec_holds : state.Operation.Marshal.spec (GF :=
   iframe Hl
   iapply wprog_finish _ _ _ _ _ _ _ (by simp) $$ Hw
 
-theorem state.Key.Marshal.spec_holds : state.Key.Marshal.spec (GF := GF) := by
+theorem state.Key.Marshal.wp_proofHolds : state.Key.Marshal.spec (GF := GF) := by
   intro l dq k bw wr sent pend err
   wp_start as ⟨Hown, HQ, Hl⟩
   ihave Hw := wprog_start bw wr sent pend err (u64Le k) $$ [$Hown $HQ]
@@ -73,7 +73,7 @@ theorem state.Key.Marshal.spec_holds : state.Key.Marshal.spec (GF := GF) := by
   iframe Hl
   iapply wprog_finish _ _ _ _ _ _ _ (by simp) $$ Hw
 
-theorem state.Value.Marshal.spec_holds : state.Value.Marshal.spec (GF := GF) := by
+theorem state.Value.Marshal.wp_proofHolds : state.Value.Marshal.spec (GF := GF) := by
   intro l dq dq' sl v bw wr sent pend err
   wp_start as ⟨Hown, HQ, Hl, Hv⟩
   ihave Hw := wprog_start bw wr sent pend err (encValue v) $$ [$Hown $HQ]
@@ -101,7 +101,7 @@ theorem state.Value.Marshal.spec_holds : state.Value.Marshal.spec (GF := GF) := 
   iframe Hl Hv
   iapply wprog_finish _ _ _ _ _ _ _ (by simp [encValue]) $$ Hw
 
-theorem state.Command.Marshal.spec_holds : state.Command.Marshal.spec (GF := GF) := by
+theorem state.Command.Marshal.wp_proofHolds : state.Command.Marshal.spec (GF := GF) := by
   intro l dq cv wc bw wr sent pend err
   wp_start as ⟨Hown, HQ, Hl, #Hc⟩
   ihave Hw := wprog_start bw wr sent pend err (encCommand wc) $$ [$Hown $HQ]
@@ -111,14 +111,14 @@ theorem state.Command.Marshal.spec_holds : state.Command.Marshal.spec (GF := GF)
   obtain ⟨hop, hk⟩ := Hc
   iStructNamed Hl
   wp_auto
-  wp_apply wp_wprog_marshal _ _ _ _ (state.Operation.Marshal.spec_holds _ dq cv.Op') bw wr
+  wp_apply wp_wprog_marshal _ _ _ _ (state.Operation.Marshal.wp_proofHolds _ dq cv.Op') bw wr
     sent pend err [] _ (u64Le wc.key ++ encValue wc.val) (by simp [encCommand, hop])
     $$ [$Hpkg $Hpkg2 $Hw $Op] as ⟨Op, Hw⟩
   (try wp_auto)
-  wp_apply wp_wprog_marshal _ _ _ _ (state.Key.Marshal.spec_holds _ dq cv.K') bw wr
+  wp_apply wp_wprog_marshal _ _ _ _ (state.Key.Marshal.wp_proofHolds _ dq cv.K') bw wr
     sent pend err _ _ (encValue wc.val) (by simp [hk]) $$ [$Hpkg $Hpkg2 $Hw $K] as ⟨K, Hw⟩
   (try wp_auto)
-  wp_apply wp_wprog_marshal _ _ _ _ (state.Value.Marshal.spec_holds _ dq _ cv.V' wc.val) bw wr
+  wp_apply wp_wprog_marshal _ _ _ _ (state.Value.Marshal.wp_proofHolds _ dq _ cv.V' wc.val) bw wr
     sent pend err _ _ [] (by simp) $$ [$Hpkg $Hpkg2 $Hw $V $Hv] as ⟨⟨V, -⟩, Hw⟩
   iapply HΦ
   isplitl [Op K V]

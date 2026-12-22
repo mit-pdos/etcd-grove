@@ -87,7 +87,7 @@ variable [strconvA : strconv.Assumptions] -- N-5
 set_option goose.wp.extras true
 
 /-- `mergeAttributes(seq1, deps1, seq2, deps2)`. -/
-theorem wp_mergeAttributes (k : Fin model.nR) (r gR h : Loc) (s : RState) (hid : s.id = rid32 k)
+theorem EPaxosRMWHandler.mergeAttributes.wp_proof (k : Fin model.nR) (r gR h : Loc) (s : RState) (hid : s.id = rid32 k)
     (seq1 : w32) (d1 : GoArray w32 5) (seq2 : w32) (d2 : GoArray w32 5) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ attrEnv k r gR h }}
       (App (App (App (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!!
@@ -112,7 +112,7 @@ theorem wp_mergeAttributes (k : Fin model.nR) (r gR h : Loc) (s : RState) (hid :
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+    wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
     wp_if_destruct
     · have h1 : model.sgt seq2 seq1 = true := by simp [model.sgt, model.slt, Hif]
       simp only [ne_eq, ‹¬seq1 = seq2›, not_false_eq_true, ite_true, h1]
@@ -174,7 +174,7 @@ theorem wp_mergeAttributes (k : Fin model.nR) (r gR h : Loc) (s : RState) (hid :
         · ipureintro; rfl
         iintro %_ ⟨-, -⟩
         wp_auto
-        wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+        wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
         rw [ite_eq_left hq5]
         wp_apply wire.wp_load_arr32 $$ [$deps2] as deps2
         · ipureintro; word

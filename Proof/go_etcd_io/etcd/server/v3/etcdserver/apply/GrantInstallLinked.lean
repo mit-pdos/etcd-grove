@@ -48,7 +48,7 @@ theorem grantCall_alarm (E : AEnv GF) (ns cr : Bool) (base a : GoInterface) :
       subst h1
       iunfold cappedIs at Hc
       simp only [↓reduceIte]
-      iapply grantCall_capped E _ pc $$ Hpkg
+      iapply applierV3Capped.LeaseGrant.wp_proofGrantCallCapped E _ pc $$ Hpkg
   unfold alarmChain
   cases cr
   · iunfold corruptShape at H2
@@ -61,7 +61,7 @@ theorem grantCall_alarm (E : AEnv GF) (ns cr : Bool) (base a : GoInterface) :
     subst h2
     iunfold corruptIs at Hc
     simp only [↓reduceIte]
-    iapply grantCall_corrupt E _ pr $$ Hpkg
+    iapply applierV3Corrupt.LeaseGrant.wp_proofGrantCallCorrupt E _ pr $$ Hpkg
 
 
 /-- The base applier's shape retains the quota object, so the grant
@@ -94,7 +94,7 @@ theorem grantFor_of_base
     · ipureintro; exact Hopts.2.2
     iexact Hclose
   ihave #Hb := grantCall_backend hsh { E with win := wn } Ch pb $$ [$Hpkg $Hbk]
-  ihave #Hqc := grantCall_quota { E with win := wn } .backend pq _ $$ [$Hpkg $Hq $Hb]
+  ihave #Hqc := quotaApplierV3.LeaseGrant.wp_proofGrantCallQuota { E with win := wn } .backend pq _ $$ [$Hpkg $Hq $Hb]
   iunfold grantFor
   iexists p, opts, _
   iframe Hlog Hlg Hwarn Hfb

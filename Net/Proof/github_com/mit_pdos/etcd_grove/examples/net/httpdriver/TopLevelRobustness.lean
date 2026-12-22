@@ -103,7 +103,7 @@ theorem httpdriver_robust : httpdriver_robust.spec := by
       unfold boot_server boot
       wp_apply cmd.server.wp_boot HEnv $$ Hgs as ⟨Hown, #Hpkg, #Hres⟩
       try wp_auto
-      wp_apply (cmd.server.wp_main (hπ := hπ) wp_Server) $$ []
+      wp_apply (cmd.server.main.wp_proof (hπ := hπ) wp_Server) $$ []
       · iframe Hres Hpl
         ipureintro; exact hTb
       try wp_auto
@@ -121,7 +121,7 @@ theorem httpdriver_robust : httpdriver_robust.spec := by
         icases Hpl with ⟨#Hl, #Hr⟩
         iframe Hr
         iapply lisProto_addr addrS addrS _ _ (by decide) ((lisAccepts_addrOk (by decide)).2 rfl) $$ Hl
-      wp_apply (cmd.client.wp_main (hπ := hπ) wp_Client) $$ [Htok] as Htok
+      wp_apply (cmd.client.main.wp_proof (hπ := hπ) wp_Client) $$ [Htok] as Htok
       · iframe Hres Hda Htok
         ipureintro; exact hTb
       try wp_auto

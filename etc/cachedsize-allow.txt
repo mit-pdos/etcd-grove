@@ -36,8 +36,8 @@ spec Spec/google_golang_org/protobuf/proto/modelMarshalLease.lean proto.modelMar
 # (#37 S3c-generic) the generic default marshal's lemma: it requires `UseCachedSize` unset (the one
 # mention, `o.UseCachedSize' = false`): the size pass recomputes every level, then the append reads only
 # levels that pass refreshed (PbCodecOk's `fresh`), a default marshal; the RaftTla copy is the same text
-spec Proof/google_golang_org/protobuf/proto/PbCodecOkWp.lean wp_modelMarshal_pb 1
-spec RaftTla/Proof/google_golang_org/protobuf/proto/PbCodecOkWp.lean wp_modelMarshal_pb 1
+spec Proof/google_golang_org/protobuf/proto/PbCodecOkWp.lean MarshalOptions.modelMarshal.wp_proofPb 1
+spec RaftTla/Proof/google_golang_org/protobuf/proto/PbCodecOkWp.lean MarshalOptions.modelMarshal.wp_proofPb 1
 #
 # (#37 S3c-generic, review F3: /shared/tmp/zeldovich-proving-3/pb37/review-pbreg/review.md) the direct uses of the
 # generated PbModelSize/PbModelAppend, whose cached = true reads the caches: each one below is a generated body
@@ -1186,7 +1186,7 @@ spec Spec/google_golang_org/protobuf/proto/MarshalCachedPbOwnedFail.lean proto.M
 # flag's claim (pbCacheSt_store_lent: a set flag's frozen cells agree with the lent fields, so the stored size
 # is the recorded one; an unset flag stays unset). No witness is given (no cached read can follow on its say-so).
 spec Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnSizeOk.lean sizeOk_of_modelSize 1
-spec Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnSizeOk.lean wp_Size_of_modelSize 1
+spec Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnSizeOk.lean proto.Size.wp_proofOfModelSize 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/CompactionResponse__PbModelSize.lean CompactionResponse.PbModelSize.specHdrLent 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__PbModelSize.lean DeleteRangeResponse.PbModelSize.specHdrLent 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseGrantResponse__PbModelSize.lean LeaseGrantResponse.PbModelSize.specHdrLent 1
@@ -1213,7 +1213,7 @@ spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelAppend.le
 # walpb.Snapshot's `specOwnedAt` are its `specOwned` with the conf state pointer pinned (`snapOwnPin`): the cached
 # path takes both caches fresh (`snapCachesFresh`), both levels owned (levels of no frozen root, PbCacheFresh.lean)
 spec Proof/google_golang_org/protobuf/proto/PbOwned.lean PbOwnedMarshalOk 2
-spec Proof/google_golang_org/protobuf/proto/PbOwnedWp.lean wp_modelMarshal_ownedM 1
+spec Proof/google_golang_org/protobuf/proto/PbOwnedWp.lean MarshalOptions.modelMarshal.wp_proofOwnedM 1
 spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelSize.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwnedAt 1
 spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelAppend.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.specOwnedAt 1
 # (#101 item 7, 2026-12-21, branch p3-stream-models) RangeStreamResponse (one sub-message, RangeResponse): its

@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 
 /-- The constructor keeps the exact hasher obtained from the watchable
 store. Both logger branches produce the same receiver facts. -/
-theorem v3rpc.NewMaintenanceServer.wp_hash
+theorem v3rpc.NewMaintenanceServer.wp_proofHash
     (hKV : EtcdServer.KV.spec (GF := GF) (hG := hG))
     (hHS : mvcc.api.watchableStore.HashStorage.answer (GF := GF) (hG := hG))
     (hNH : v3rpc.newHeader.spec (GF := GF) (hG := hG))

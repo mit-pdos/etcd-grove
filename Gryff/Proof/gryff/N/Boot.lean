@@ -71,7 +71,7 @@ theorem clause_bagN {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] {t : go.
 set_option goose.wp.extras true
 
 /-- `monitorPings()`: blocks for good on `pingChan` (nothing is sent on it). -/
-theorem monitorPings_wp (gR pc : Loc) (γp : ChanNames) :
+theorem genericsmr.Replica.monitorPings.wp_proof (gR pc : Loc) (γp : ChanNames) :
     {{ gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗
         gR.[src.genericsmr.Replica, go!"pingChan"] ↦□ pc ∗
         isChanBag γp pc (fun _ : Loc => (iprop(False) : IProp GF)) }}
@@ -97,7 +97,7 @@ theorem monitorPings_wp (gR pc : Loc) (γp : ChanNames) :
   itrivial
 
 /-- `state.NewState()`: a store with no entries. -/
-theorem wp_NewState :
+theorem state.NewState.wp_proof :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.state }}
       (App (Val (@! src.state.NewState)) (Val #()))
     {{ (s : Loc), RET #s; ∃ smR : Loc, s.[src.state.State, go!"Store"] ↦ smR ∗
@@ -113,7 +113,7 @@ theorem wp_NewState :
   done
 
 /-- `stats.NewStatsMap()`: an empty stats map with its mutex (`statsOk`'s body). -/
-theorem wp_NewStatsMap :
+theorem stats.NewStatsMap.wp_proof :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.stats }}
       (App (Val (@! src.stats.NewStatsMap)) (Val #()))
     {{ (st : Loc), RET #st; netN.statsOkB st }} := by
@@ -137,7 +137,7 @@ theorem wp_NewStatsMap :
   iexists _
   iframe #
 
-theorem NewReplicaDurable_wp (id : w64) (sl : GoSlice) (nodes : List GoString) :
+theorem genericsmr.NewReplicaDurable.wp_proof (id : w64) (sl : GoSlice) (nodes : List GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ sl ↦* nodes }}
       (App (App (App (App (App (App (App (App (Val (@! src.genericsmr.NewReplicaDurable))
         (Val #id)) (Val #sl)) (Val #false)) (Val #true)) (Val #true)) (Val #false))
@@ -164,7 +164,7 @@ theorem NewReplicaDurable_wp (id : w64) (sl : GoSlice) (nodes : List GoString) :
   wp_apply (wp_slice_make2 (V := Bool) sl.len) as %aS ⟨HaS, -⟩
   · ipureintro; exact hl0
   try wp_auto
-  wp_apply wp_NewState $$ [Hstate] as %stl ⟨%smR, HstS, Hsm⟩
+  wp_apply state.NewState.wp_proof $$ [Hstate] as %stl ⟨%smR, HstS, Hsm⟩
   try wp_auto
   wp_apply (chan.wp_make2 (V := Loc) (W64 200000)) $$ [] as %propC %γprop ⟨#HpropC, -, HpropO⟩
   · ipureintro; decide
@@ -192,7 +192,7 @@ theorem NewReplicaDurable_wp (id : w64) (sl : GoSlice) (nodes : List GoString) :
   try wp_auto
   wp_apply (wp_map_make1 (K := w32) (V := Loc) _ _) as %cwm Hcwm
   try wp_auto
-  wp_apply wp_NewStatsMap $$ [Hstats] as %st Hsto
+  wp_apply stats.NewStatsMap.wp_proof $$ [Hstats] as %st Hsto
   try wp_auto
   wp_apply (chan.wp_make2 (V := Bool) (W64 1)) $$ [] as %dac %γda ⟨#HdaC, -, HdaO⟩
   · ipureintro; decide
@@ -362,11 +362,11 @@ theorem NewReplicaDurable_wp (id : w64) (sl : GoSlice) (nodes : List GoString) :
   try wp_auto
   wp_alloc ping as Hping
   try wp_auto
-  wp_apply (netN.RegisterClientRPC_wp «$r0_ptr» id nodes [] [] _ _ pc) $$ [Hgb] as Hgb
+  wp_apply (netN.genericsmr.Replica.RegisterClientRPC.wp_proof «$r0_ptr» id nodes [] [] _ _ pc) $$ [Hgb] as Hgb
   · iframe
   try wp_auto
   wp_apply wp_fork $$ []
-  · wp_apply (monitorPings_wp «$r0_ptr» pc γp) $$ []
+  · wp_apply (genericsmr.Replica.monitorPings.wp_proof «$r0_ptr» pc γp) $$ []
     · iframe #
     itrivial
   try wp_auto

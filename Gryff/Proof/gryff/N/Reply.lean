@@ -175,7 +175,7 @@ theorem writer_pre (γ : GryffNames GF) (cid : w32) (w : Loc) (c : w8) (e : List
 
 set_option goose.wp.extras true
 
-theorem wp_Replica_Printf (r : Loc) (f : GoString) (v : GoSlice) :
+theorem Replica.Printf.wp_proof (r : Loc) (f : GoString) (v : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.dlog ∗
         globalAddr gryff.src.dlog.DLOG ↦□ false }}
       (App (App (Val (r @!! go.GoType.PointerType src.gryff.Replica.ty @!! go!"Printf")) (Val #f))
@@ -185,7 +185,7 @@ theorem wp_Replica_Printf (r : Loc) (f : GoString) (v : GoSlice) :
   wp_auto
   wp_end
 
-theorem CompleteRead_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem Replica.CompleteRead.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List model.Ev) (cid rid : w32) (w : Loc) (v : w64) (outs : List Out) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ genericOk γ ρ k r gR h ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ writerIs ρ cid w ∗
@@ -206,10 +206,10 @@ theorem CompleteRead_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR
   · ipureintro; rfl
   iintro %_ ⟨-, -⟩
   wp_auto
-  wp_apply wp_Replica_Printf $$ [$Hdlog]
+  wp_apply Replica.Printf.wp_proof $$ [$Hdlog]
   wp_method_call
   wp_auto
-  wp_apply GetClientWriter_wp γ ρ k r gR h cid w $$ [$Hgen $Hw]
+  wp_apply genericsmr.Replica.GetClientWriter.wp_proof γ ρ k r gR h cid w $$ [$Hgen $Hw]
   ihave Hpo := (pendingOuts_unfold ..).1 $$ Hpo
   icases Hpo with ⟨Hnet, Hdone⟩
   iunfold netAt at Hnet
@@ -234,7 +234,7 @@ theorem CompleteRead_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR
     as %e1 ⟨%s1, %p1, Hown, %H1⟩
   ihave Hwst := netN.wst_of_own w wr J Q s1 p1 e1 ((X ++ [W8 25]).drop (s1 ++ p1).length)
     (fun he => by rw [H1.2 he]; simp) $$ Hown
-  wp_apply wire.gryffproto.ReadReply.wp_Marshal_gen «$r0_ptr» (DFrac.own 1) m0 w wr J Q s1 p1 e1
+  wp_apply wire.gryffproto.ReadReply.Marshal.wp_proofGen «$r0_ptr» (DFrac.own 1) m0 w wr J Q s1 p1 e1
     ((X ++ [W8 25]).drop (s1 ++ p1).length ++ wire.gryffproto.ReadReply.enc m0)
     ((X ++ [W8 25]).drop (s1 ++ p1).length) $$ [$Hwr $Hwst «$r0»] as ⟨Hwst, «$r0»⟩
   · isplitr
@@ -262,7 +262,7 @@ theorem CompleteRead_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR
   iframe
   iframe #
 
-theorem CompleteWrite_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem Replica.CompleteWrite.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List model.Ev) (cid rid : w32) (w : Loc) (outs : List Out) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ genericOk γ ρ k r gR h ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ writerIs ρ cid w ∗
@@ -283,10 +283,10 @@ theorem CompleteWrite_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.n
   · ipureintro; rfl
   iintro %_ ⟨-, -⟩
   wp_auto
-  wp_apply wp_Replica_Printf $$ [$Hdlog]
+  wp_apply Replica.Printf.wp_proof $$ [$Hdlog]
   wp_method_call
   wp_auto
-  wp_apply GetClientWriter_wp γ ρ k r gR h cid w $$ [$Hgen $Hw]
+  wp_apply genericsmr.Replica.GetClientWriter.wp_proof γ ρ k r gR h cid w $$ [$Hgen $Hw]
   ihave Hpo := (pendingOuts_unfold ..).1 $$ Hpo
   icases Hpo with ⟨Hnet, Hdone⟩
   iunfold netAt at Hnet
@@ -311,7 +311,7 @@ theorem CompleteWrite_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.n
     as %e1 ⟨%s1, %p1, Hown, %H1⟩
   ihave Hwst := netN.wst_of_own w wr J Q s1 p1 e1 ((X ++ [W8 27]).drop (s1 ++ p1).length)
     (fun he => by rw [H1.2 he]; simp) $$ Hown
-  wp_apply wire.gryffproto.WriteReply.wp_Marshal_gen «$r0_ptr» (DFrac.own 1) m0 w wr J Q s1 p1 e1
+  wp_apply wire.gryffproto.WriteReply.Marshal.wp_proofGen «$r0_ptr» (DFrac.own 1) m0 w wr J Q s1 p1 e1
     ((X ++ [W8 27]).drop (s1 ++ p1).length ++ wire.gryffproto.WriteReply.enc m0)
     ((X ++ [W8 27]).drop (s1 ++ p1).length) $$ [$Hwr $Hwst «$r0»] as ⟨Hwst, «$r0»⟩
   · isplitr
@@ -339,7 +339,7 @@ theorem CompleteWrite_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.n
   iframe
   iframe #
 
-theorem completeRMWWriter_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem Replica.completeRMWWriter.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List model.Ev) (cid rid : w32) (w : Loc) (v : w64) (outs : List Out) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ genericOk γ ρ k r gR h ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ writerIs ρ cid w ∗
@@ -361,7 +361,7 @@ theorem completeRMWWriter_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mod
   · ipureintro; rfl
   iintro %_ ⟨-, -⟩
   wp_auto
-  wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+  wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
   wp_method_call
   wp_auto
   ihave Hpo := (pendingOuts_unfold ..).1 $$ Hpo
@@ -388,7 +388,7 @@ theorem completeRMWWriter_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mod
     as %e1 ⟨%s1, %p1, Hown, %H1⟩
   ihave Hwst := netN.wst_of_own w wr J Q s1 p1 e1 ((X ++ [W8 23]).drop (s1 ++ p1).length)
     (fun he => by rw [H1.2 he]; simp) $$ Hown
-  wp_apply wire.gryffproto.RMWReply.wp_Marshal_gen «$r0_ptr» (DFrac.own 1) m0 w wr J Q s1 p1 e1
+  wp_apply wire.gryffproto.RMWReply.Marshal.wp_proofGen «$r0_ptr» (DFrac.own 1) m0 w wr J Q s1 p1 e1
     ((X ++ [W8 23]).drop (s1 ++ p1).length ++ wire.gryffproto.RMWReply.enc m0)
     ((X ++ [W8 23]).drop (s1 ++ p1).length) $$ [$Hwr $Hwst «$r0»] as ⟨Hwst, «$r0»⟩
   · isplitr

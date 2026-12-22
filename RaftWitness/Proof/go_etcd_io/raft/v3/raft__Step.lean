@@ -371,7 +371,7 @@ private theorem dispatch_Beat (P : raft.Step.Postulates (GF := GF) (hG := hG))
       WP (App (Val (r @!! go.GoType.PointerType raft.ty @!! go!"Step")) (Val #ml))
         {{ v, |={⊤}=> Φ v }} := by
   iintro #Hinit Hphys Hghost Hrest Hmsg HΦ
-  wp_apply (wp_Step_MsgBeat P Q c r id s ml m sn ctx rs ents Hty Hterm Hwf)
+  wp_apply (raft.Step.wp_proofMsgBeat P Q c r id s ml m sn ctx rs ents Hty Hterm Hwf)
     $$ [$Hphys $Hmsg] as %err %s' ⟨Hphys, %Hwf', %Hst, %Herr, %Hfr, %Htm⟩
   iapply finish_branch0 γ md c r id s s' m err Φ (Hdh s') Hwf' Hst (fun _ => Hfr) (fun _ => Htm)
       (by resp_other) Hfr.ns $$ Hghost Hrest Hphys [] HΦ
@@ -406,7 +406,7 @@ private theorem dispatch_CheckQuorum (P : raft.Step.Postulates (GF := GF) (hG :=
   icases ghostRest_psub γ md c id s $$ Hrest with ⟨%Hps, Hrest⟩
   ihave ⟨#Hlr, %HL⟩ := ownRaftGhost_lastRec γ id (toPState s) $$ Hghost
   imod lastRec_receipt γ _ $$ Hlr with #Hrc0
-  wp_apply (wp_Step_MsgCheckQuorum P Q c r id s ml m sn ctx rs ents _ Hty Hterm Hwf Hlnz Hps HL)
+  wp_apply (raft.Step.wp_proofMsgCheckQuorum P Q c r id s ml m sn ctx rs ents _ Hty Hterm Hwf Hlnz Hps HL)
     $$ [$Hphys $Hmsg $Hrc0] as %err %s' %B ⟨Hphys, %HBb, Hrcb, %Hwf', %Hst, %Herr, %Hfr, %Htm⟩
   ihave #HrcB : ⧖ (B.toNat - γ.reBoot.length) $$ [Hrcb]
   · have Hpl : plogLastIndexZ (toPState s).base (toPState s).log =
@@ -554,7 +554,7 @@ private theorem dispatch_ReadIndex (P : raft.Step.Postulates (GF := GF) (hG := h
       ipureintro; intro _; exact H1
     · ipureintro; exact fun h => absurd h hl
   ihave %Hlrd := Hlrd_lem $$ Hghost
-  wp_apply (wp_Step_MsgReadIndex P Q c r id s ml m sn ctx rs ents Hty Hterm Hne Hlok Hlrd Hwf)
+  wp_apply (raft.Step.wp_proofMsgReadIndex P Q c r id s ml m sn ctx rs ents Hty Hterm Hne Hlok Hlrd Hwf)
     $$ [$Hphys $Hmsg] as %err %s' ⟨Hphys, %Hwf', %Hst, %Herr, %Hfr, %Htm⟩
   obtain ⟨recv, Hrecv, Hlen, Hstep⟩ := Hst
   -- the request's credit goes with it, if it was received
@@ -609,7 +609,7 @@ private theorem dispatch_ReadIndexResp (P : raft.Step.Postulates (GF := GF) (hG 
     exact ⟨e, He⟩
   ihave %He := He_lem $$ Hm
   obtain ⟨e, rfl⟩ := He
-  wp_apply (wp_Step_MsgReadIndexResp P Q c r id s ml m sn ctx rs e Hty Hto Hterm Hfid Hwf)
+  wp_apply (raft.Step.wp_proofMsgReadIndexResp P Q c r id s ml m sn ctx rs e Hty Hto Hterm Hfid Hwf)
     $$ [$Hphys $Hmsg] as %err %s' ⟨Hphys, %Hwf', %Hst, %Herr, %Hfr, %Htm⟩
   obtain ⟨recv, Hrecv, Hstep⟩ := Hst
   iapply finish_branch γ md c r id s s' m _ recv err Φ (Hdh s') Hwf' Hrecv Hstep
@@ -714,7 +714,7 @@ theorem raft.Step.wp_proof
     -- (2026-10-18, D19b stage 5) the receipt of the log's last index (`lastRec`)
     ihave ⟨#Hlr, %HL⟩ := ownRaftGhost_lastRec γ id (toPState s) $$ Hghost
     imod lastRec_receipt γ _ $$ Hlr with #Hrc0
-    wp_apply (wp_Step_MsgProp P Q c r id s ml m sn ctx rs ents cs _ Hty Hterm Hfrom Hne Hlen Hlok
+    wp_apply (raft.Step.wp_proofMsgProp P Q c r id s ml m sn ctx rs ents cs _ Hty Hterm Hfrom Hne Hlen Hlok
       Hlnz Hwf HL)
       $$ [$Hphys $Hmi $Hcc $Hrc0] as %err %s' %B ⟨Hphys, %HBb, Hrcb, %Hwf', %Hfr, %Hst, Herr⟩
     obtain ⟨recv, Hrecv, Hrl, Hstep⟩ := Hst
@@ -775,7 +775,7 @@ theorem raft.Step.wp_proof
   by_cases HtyA : m.Type' = MsgStorageAppendResp
   · -- MsgStorageAppendResp: `stableTo`, invisible to the protocol.
     obtain ⟨Hsn, Hle, Hstok, Hghoff⟩ := Hsar HtyA
-    wp_apply (wp_Step_MsgStorageAppendResp P Q c r id s ml m sn ctx rs ents HtyA Hsn Hle Hstok Hghoff Hwf)
+    wp_apply (raft.Step.wp_proofMsgStorageAppendResp P Q c r id s ml m sn ctx rs ents HtyA Hsn Hle Hstok Hghoff Hwf)
       $$ [$Hphys $Hmi]
       as %err %s' ⟨Hphys, %Hwf', %Hfr, %Hst, %Herr⟩
     imod ghost_step_md0 γ md c id m s s' Hst
@@ -804,7 +804,7 @@ theorem raft.Step.wp_proof
   by_cases HtyB : m.Type' = MsgStorageApplyResp
   · -- MsgStorageApplyResp: `appliedTo`, invisible to the protocol.
     -- `Hents` is already read-only: the `MsgProp` case split reduced its `if`
-    wp_apply (wp_Step_MsgStorageApplyResp P Q c r id s ml m sn ctx rs ents HtyB (Hsapr HtyB) (Happly HtyB)
+    wp_apply (raft.Step.wp_proofMsgStorageApplyResp P Q c r id s ml m sn ctx rs ents HtyB (Hsapr HtyB) (Happly HtyB)
         Hwf (Hsal HtyB)) $$ [$Hphys $Hmi]
       as %err %s' ⟨Hphys, %Hwf', %Hfr, %Hst, %Happ', %Happ2, %Herr⟩
     imod ghost_step_md0 γ md c id m s s' Hst
@@ -869,7 +869,7 @@ theorem raft.Step.wp_proof
   by_cases Hty : m.Type' = MsgHup
   · -- MsgHup: a local message, handled by `hup`.
     obtain ⟨Hmterm, Hnowrap, Htc, Hfla⟩ := Hhup Hty
-    wp_apply (wp_Step_MsgHup P PB c r id s ml m ents sn ctx rs Hty Hmterm Hnowrap Htc Hwf Hfla) $$ [$Hphys $Hmi]
+    wp_apply (raft.Step.wp_proofMsgHup P PB c r id s ml m ents sn ctx rs Hty Hmterm Hnowrap Htc Hwf Hfla) $$ [$Hphys $Hmi]
       as %err %s' ⟨Hphys, %Hwf', %Hst, %Herr, %Hfr, %Htm⟩
     iapply finish_branch0 γ md c r id s s' m err Φ (Hdh s') Hwf' Hst (fun _ => Hfr) (fun _ => Htm)
       (by resp_other) Hfr.ns $$ Hghost Hrest Hphys [] HΦ
@@ -892,7 +892,7 @@ theorem raft.Step.wp_proof
     -- in the step for a win's entry
     ihave ⟨#Hlr, %HL⟩ := ownRaftGhost_lastRec γ id (toPState s) $$ Hghost
     imod lastRec_receipt γ _ $$ Hlr with #Hrc0
-    wp_apply (wp_Step_MsgVoteResp P PB c r id s ml m ents sn ctx rs _ Hty Hto Hterm Hwf HL)
+    wp_apply (raft.Step.wp_proofMsgVoteResp P PB c r id s ml m ents sn ctx rs _ Hty Hto Hterm Hwf HL)
       $$ [$Hphys $Hmi $Hrc0]
       as %err %s' %B ⟨Hphys, %HBb, #Hrcb, %Hwf', %Hst, %Herr, %Hresp, %Hfr, %Htm⟩
     obtain ⟨recv, Hrecv, Hstep⟩ := Hst
@@ -973,7 +973,7 @@ theorem raft.Step.wp_proof
   · -- the local reports and `ForgetLeader`
     ihave %Hfv0 := ownRaftGhost_follower_votes γ id (toPState s) $$ Hghost
     have Hfv : s.role = .follower → s.votes = ∅ := followerVotesOk_phys s Hfv0
-    wp_apply (wp_Step_MsgLocal P PB c r id s ml m ents sn ctx rs HtyL (Hloc HtyL) Hwf Hfv) $$ [$Hphys $Hmi]
+    wp_apply (raft.Step.wp_proofMsgLocal P PB c r id s ml m ents sn ctx rs HtyL (Hloc HtyL) Hwf Hfv) $$ [$Hphys $Hmi]
       as %err %s' ⟨Hphys, %Hwf', %Hst, %Herr, %Hfr, %Htm⟩
     obtain ⟨recv, Hrecv, Hstep⟩ := Hst
     have Hn : m.Type' ≠ MsgVoteResp ∧ m.Type' ≠ MsgAppResp ∧ m.Type' ≠ MsgPreVoteResp := by
@@ -991,7 +991,7 @@ theorem raft.Step.wp_proof
       rw [← toPState_lead_nonpre s (by rw [Hf]; decide)]
       apply Hlok0
       rw [toPState_role, Hf]; decide
-    wp_apply (wp_Step_MsgTransferLeader P PB c r id s ml m ents sn ctx rs Hty Hent Hctx0 Hxo Htr Hlok Hwf) $$ [$Hphys $Hmi]
+    wp_apply (raft.Step.wp_proofMsgTransferLeader P PB c r id s ml m ents sn ctx rs Hty Hent Hctx0 Hxo Htr Hlok Hwf) $$ [$Hphys $Hmi]
       as %err %s' ⟨Hphys, %Hwf', %Hst, %Herr, %Hfr, %Htm⟩
     obtain ⟨recv, Hrecv, Hstep⟩ := Hst
     iapply finish_branch γ md c r id s s' m _ recv err Φ (Hdh s') Hwf' Hrecv Hstep
@@ -1001,7 +1001,7 @@ theorem raft.Step.wp_proof
   by_cases Hty : m.Type' = MsgTimeoutNow
   · -- leader transfer: the transferee campaigns
     obtain ⟨Hnw, Hnwm, Hfla⟩ := Htn Hty
-    wp_apply (wp_Step_MsgTimeoutNow P PB c r id s ml m ents sn ctx rs Hty Hnw Hnwm Hwf Hfla) $$ [$Hphys $Hmi]
+    wp_apply (raft.Step.wp_proofMsgTimeoutNow P PB c r id s ml m ents sn ctx rs Hty Hnw Hnwm Hwf Hfla) $$ [$Hphys $Hmi]
       as %err %s' ⟨Hphys, %Hwf', %Hst, %Herr, %Hfr, %Htm⟩
     obtain ⟨recv, Hrecv, Hstep⟩ := Hst
     iapply finish_branch γ md c r id s s' m _ recv err Φ (Hdh s') Hwf' Hrecv Hstep

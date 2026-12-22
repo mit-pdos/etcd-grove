@@ -118,7 +118,7 @@ theorem epaxos.Unmarshal.spec_prepareReply : epaxos.Unmarshal.spec (GF := GF) Ms
   ihave #Hn1 := nextIs_shift rd R [w0, w1, w2, w3, w4, w5, w6, w7, w8', w9, w10, w11, w12, w13, w14, w15, w16, w17, w18, w19, w20] Msg.body _ varintEnc (fun _ => True) (fun m ext t hwf hp => by
       obtain ⟨p, rfl, hc, -, -⟩ := msg_prepareReply m hwf
       exact varint_next _ (by unfold cmdsWf at hc; omega) _ _ (hdr p t ext hp)) $$ Hnext
-  have hrv := epaxos.readVarint.spec_holds (GF := GF)
+  have hrv := epaxos.readVarint.wp_proofHolds (GF := GF)
   unfold epaxos.readVarint.spec at hrv
   wp_apply hrv br rd _ $$ [$Hpkg $Hpkg2 $Hown $Hn1] as %x %err1 H1
   icases H1 with (⟨%he1, Hown⟩ | ⟨%he1, %d1, Hown⟩)
@@ -210,7 +210,7 @@ theorem epaxos.Unmarshal.spec_prepareReply : epaxos.Unmarshal.spec (GF := GF) Ms
         exact cmds_next p.command rdc hc.2 hrw (by omega) t _ hu) $$ Hnext
     ihave #Hst : pkgInit_state $$ []
     · iPkgInit
-    wp_apply state.Command.Unmarshal.spec_holds _ _ br rd _
+    wp_apply state.Command.Unmarshal.wp_proofHolds _ _ br rd _
       $$ [$Hst $Hpkg2 $Hown $Hn2 $Hc] as %e2 H2
     icases H2 with (⟨%he2, %wc, %hwc, Hown, %cv, Hc, #Hcok⟩ | ⟨%he2, %d2, Hown, %cv, Hc⟩)
     rotate_left

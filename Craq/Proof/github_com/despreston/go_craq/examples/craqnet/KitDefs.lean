@@ -65,7 +65,7 @@ local notation "kpkg" => pkg_id.github_com.despreston.go_craq.examples.craqnet
 set_option goose.wp.extras true
 
 /-- `attempt()`: some duration. -/
-theorem wp_attempt :
+theorem attempt.wp_proof :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! github_com.despreston.go_craq.examples.craqnet.attempt)) (Val #()))
     {{ (d : w64), RET #d; True }} := by
@@ -76,7 +76,7 @@ theorem wp_attempt :
 
 /-- `digit(n)`: the one-byte string of `n`'s last decimal digit (no package state needed: `Gen`'s
 spec, `genSpec`, gives none). -/
-theorem wp_digit (n : w64) :
+theorem digit.wp_proof (n : w64) :
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.despreston.go_craq.examples.craqnet.digit)) (Val #n))
     {{ RET #([W8 (48 + uint.Z n % 10)] : GoString); True }} := by
@@ -92,7 +92,7 @@ theorem wp_digit (n : w64) :
   iapply HΦ
   itrivial
 
-theorem wp_digits_aux (k : Nat) : ∀ n : w64, uint.nat n < 10 ^ (k + 1) →
+theorem digits.wp_proofAux (k : Nat) : ∀ n : w64, uint.nat n < 10 ^ (k + 1) →
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.despreston.go_craq.examples.craqnet.digits)) (Val #n))
     {{ (s : GoString), RET #s; ⌜s.length ≤ k + 1⌝ }} := by
@@ -102,7 +102,7 @@ theorem wp_digits_aux (k : Nat) : ∀ n : w64, uint.nat n < 10 ^ (k + 1) →
     wp_start as -
     wp_auto
     wp_if_destruct
-    · wp_apply wp_digit
+    · wp_apply digit.wp_proof
       iapply HΦ
       ipureintro
       simp
@@ -112,12 +112,12 @@ theorem wp_digits_aux (k : Nat) : ∀ n : w64, uint.nat n < 10 ^ (k + 1) →
     wp_start as -
     wp_auto
     wp_if_destruct
-    · wp_apply wp_digit
+    · wp_apply digit.wp_proof
       iapply HΦ
       ipureintro
       simp
     · wp_apply ih (n / W64 10) (by rw [Nat.pow_succ] at hn; word) as %s1 %Hs1
-      wp_apply wp_digit
+      wp_apply digit.wp_proof
       iapply HΦ
       ipureintro
       simp only [List.length_append, List.length_cons, List.length_nil]
@@ -129,7 +129,7 @@ theorem wp_digits (n : w64) :
       (App (Val (@! github_com.despreston.go_craq.examples.craqnet.digits)) (Val #n))
     {{ (s : GoString), RET #s; ⌜s.length ≤ 20⌝ }} := by
   iintro %Φ - HΦ
-  iapply wp_digits_aux 19 n (by word) $$ []
+  iapply digits.wp_proofAux 19 n (by word) $$ []
   · itrivial
   iintro !> %s %Hs
   iapply HΦ
@@ -137,7 +137,7 @@ theorem wp_digits (n : w64) :
   omega
 
 /-- `flag(x)`: `flagB x`. -/
-theorem wp_flag (x : Bool) :
+theorem flag.wp_proof (x : Bool) :
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.despreston.go_craq.examples.craqnet.flag)) (Val #x))
     {{ RET #(flagB x); True }} := by
@@ -154,7 +154,7 @@ theorem wp_flag (x : Bool) :
     itrivial
 
 /-- `encStr(b, s)`: `b` with `encS s` appended. -/
-theorem wp_encStr (b : GoSlice) (l : List w8) (str : GoString) (hs : str.length < 256) :
+theorem encStr.wp_proof (b : GoSlice) (l : List w8) (str : GoString) (hs : str.length < 256) :
     {{ (b ↦* l ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
       (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.encStr)) (Val #b))
         (Val #str))
@@ -203,7 +203,7 @@ theorem sint_len_eq {b : GoSlice} {n : Nat} (h : n = sint.nat b.len ∧ 0 ≤ si
   rw [h.1]; exact (Int.toNat_of_nonneg h.2).symm
 
 /-- `decStr(b)` on `encS str ++ r`: `str` and the rest, `r`. -/
-theorem wp_decStr (b : GoSlice) (dq : DFrac) (str : GoString) (r : List w8)
+theorem decStr.wp_proof (b : GoSlice) (dq : DFrac) (str : GoString) (r : List w8)
     (hs : str.length < 256) :
     {{ (b ↦*{dq} (encS str ++ r) : IProp GF) }}
       (App (Val (@! github_com.despreston.go_craq.examples.craqnet.decStr)) (Val #b))

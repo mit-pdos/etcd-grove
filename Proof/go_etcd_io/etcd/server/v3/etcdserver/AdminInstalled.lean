@@ -84,7 +84,7 @@ theorem srvUberBase_call
         (auth.latestResC stl (.on γa) γc)) := by
     rw [hM]; rfl
   isplitr
-  · iapply apply.uberCallC_of_base (apply.uberApplier.Apply.wp_callL hD) hApplyL hApply ua E
+  · iapply apply.uberCallC_of_base (apply.uberApplier.Apply.wp_proofCallL hD) hApplyL hApply ua E
       (auth.authIface stl) le W _ _ (G := G)
     iframe Hpkg Hub
     isimp only [hL] at HL

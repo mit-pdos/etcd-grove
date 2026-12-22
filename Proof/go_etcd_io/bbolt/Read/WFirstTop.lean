@@ -113,7 +113,7 @@ theorem wp_top_count
         · ipureintro; intro h; cases h
         · iapply srcLoc_view_page X.v pid pg hpg
     icases Hsrc0 with ⟨%src, -, #Hsrc⟩
-    wp_apply wp_count_page hCnt K tx r m q X ptr e src pg hnn h16 $$ [Hw He] as ⟨Hw, He⟩
+    wp_apply elemRef.count.wp_proofPage hCnt K tx r m q X ptr e src pg hnn h16 $$ [Hw He] as ⟨Hw, He⟩
     · iframe; iframe #
     rw [hcnt']
     iapply HΦ
@@ -126,7 +126,7 @@ theorem wp_top_count
     rw [hB] at hB0; cases hB0
     have hlv := hnsl _ rn hrn
     icases wtxWQ_node_len K tx r m q X bl B _ rn hB hrn hlv $$ Hw with ⟨Hw, %H63⟩
-    wp_apply wp_count_node K tx r m q X bl B ptr e rn hB hnn hrn hlv $$ [Hw He] as ⟨Hw, He⟩
+    wp_apply elemRef.count.wp_proofNode K tx r m q X bl B ptr e rn hB hnn hrn hlv $$ [Hw He] as ⟨Hw, He⟩
     · iframe
     rw [hrws, hcnt]
     iapply HΦ

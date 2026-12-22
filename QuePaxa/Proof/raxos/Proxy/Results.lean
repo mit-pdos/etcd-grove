@@ -4,7 +4,7 @@ Package `proxy`'s results: its entry points' specs (`Replica.lean`), over the hy
 `strconv.FormatInt`, `updateEpochTime`'s `time`), `NewProxy.spec` (`newProxy_proof`) and
 `Proxy.NetworkInit.spec` (`networkInit_of` with the accept routine `waitForConnections_of` over
 `net`'s, `io.ReadFull`'s (`IoReadFull.lean`) and `bufio.NewReader`'s proofs, and the routines
-`connectionListener_proof`, `connectToClient_proof`, `startOutgoingLinks_proof`).
+`Proxy.connectionListener.wp_proof`, `Proxy.connectToClient.wp_proof`, `Proxy.startOutgoingLinks.wp_proof`).
 -/
 module
 
@@ -89,7 +89,7 @@ attribute [local instance] qpBufioDeps_holds qpNetDeps_holds qpFormatIntDeps_hol
 /-- `pr.Run()`, the proxy's main loop. -/
 theorem Proxy.Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [hyp.SortHyp GF] :
     Proxy.Run.spec (GF := GF) (hG := hG) :=
-  run_proof_of (wp_calculateSequence wp_getLeaderSequence) (wp_updateEpochTime wp_hasAllDecided)
+  run_proof_of (Proxy.calculateSequence.wp_proof Proxy.getLeaderSequence.wp_proof) (Proxy.updateEpochTime.wp_proof Proxy.hasAllDecided.wp_proof)
 
 /-- `NewProxy(...)`, the proxy's constructor. -/
 theorem NewProxy.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [hyp.UtcHyp GF] [hyp.RandHyp GF] :
@@ -106,8 +106,8 @@ theorem Proxy.NetworkInit.wp_proof [hyp.PrintlnHyp GF] [hyp.PbSpecs GF]
       net.Conn.Close.wp_proof (raxos.ioLt.ReadFull.wp_proof raxos.ioLt.ReadAtLeast.wp_proof)
       (EtcdGrove.bufio.NewReader.wp_proofOk
         (EtcdGrove.bufio.NewReader.wp_proofE EtcdGrove.bufio.NewReaderSize.wp_proofE))
-      connectionListener_proof connectToClient_proof)
-    startOutgoingLinks_proof
+      Proxy.connectionListener.wp_proof Proxy.connectToClient.wp_proof)
+    Proxy.startOutgoingLinks.wp_proof
 
 end results
 

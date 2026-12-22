@@ -153,7 +153,7 @@ theorem opAU_end (γ : MvccName) (I : GMap go_etcd_io.etcd.server.v3.lease.Lease
     iexact HΦ
 
 /-- **A write transaction's type has `Put`, `DeleteRange` and `End`'s contracts** (the hypothesis
-`writeView_Put_api`/`_DeleteRange_api` take; `wtxnHyp_holds`). -/
+`writeView.Put.wp_proofApi`/`_DeleteRange_api` take; `wtxnHyp_holds`). -/
 abbrev wtxnHyp : Prop :=
   ∀ (t : GoInterface) (γ : MvccName) (trace : Loc) (σ : MvccState) (pend : List Change),
     mvccTxn (GF := GF) t γ trace (.write σ pend) ⊢
@@ -195,7 +195,7 @@ theorem mvccTxn_write_pending (t : GoInterface) (γ : MvccName) (trace : Loc) (�
 
 /-- **A write view's `Put`, by the caller's update** (see the header), its `kv` the handle `kty kv`
 whose `Write` meets its contract. -/
-theorem writeView_Put_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
+theorem writeView.Put.wp_proofApi (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     (kty : go.GoType) (kv : val) (hW : KV.Write.contract (GF := GF) kty kv)
     (hTx : wtxnHyp (GF := GF))
     (wv : Loc) (γ : MvccName) (key value : GoSlice) (k vv : GoString) (leaseID : w64) (L : List w64)
@@ -260,8 +260,8 @@ theorem writeView_Put_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
   iframe HQ Hown
   ipureintro; rfl
 
-/-- **A write view's `DeleteRange`, by the caller's update** (as `writeView_Put_api`). -/
-theorem writeView_DeleteRange_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
+/-- **A write view's `DeleteRange`, by the caller's update** (as `writeView.Put.wp_proofApi`). -/
+theorem writeView.DeleteRange.wp_proofApi (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     (kty : go.GoType) (kv : val) (hW : KV.Write.contract (GF := GF) kty kv)
     (hTx : wtxnHyp (GF := GF))
     (wv : Loc) (γ : MvccName) (key endk : GoSlice) (k e : GoString) (L : List w64)
@@ -359,7 +359,7 @@ private theorem isMvcc_watchable (s : Loc) (γ : MvccName) :
   iframe Hws
   ipureintro; exact hγ
 
-/-- **`KV.Put.contract` at `*watchableStore`**, over its `KV.Write` (`watchableStore.Write.wp_api`). -/
+/-- **`KV.Put.contract` at `*watchableStore`**, over its `KV.Write` (`watchableStore.Write.wp_proofApi`). -/
 theorem watchableStore.Put.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     (hW : watchableStore.Write.spec (GF := GF))
     (hTx : wtxnHyp (GF := GF)) :
@@ -374,7 +374,7 @@ theorem watchableStore.Put.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG :=
   (try wp_auto)
   wp_method_call; wp_call
   (try wp_auto)
-  wp_apply (writeView_Put_api hTODO _ _ (hW s) hTx wv γ key value k vv leaseID L I q B P Pre Q' Post
+  wp_apply (writeView.Put.wp_proofApi hTODO _ _ (hW s) hTx wv γ key value k vv leaseID L I q B P Pre Q' Post
       f Q) $$ [Hrt Hown HB Hpre Hrun Hupd Hau] as %rev Hr
   · iframe Hwvkv Hmv Hrt Hkey Hval Hown HB Hhk Hpre Hrun Hupd Hau
     ipureintro; exact ⟨Hklen, Hkvb, Hlease⟩
@@ -395,7 +395,7 @@ theorem watchableStore.DeleteRange.wp_api (hTODO : traceutil.TODO.spec (GF := GF
   (try wp_auto)
   wp_method_call; wp_call
   (try wp_auto)
-  wp_apply (writeView_DeleteRange_api hTODO _ _ (hW s) hTx wv γ key endk k e L I q B P Pre Q' Post
+  wp_apply (writeView.DeleteRange.wp_proofApi hTODO _ _ (hW s) hTx wv γ key endk k e L I q B P Pre Q' Post
       f Q) $$ [Hrt Hown HB Hpre Hrun Hupd Hau] as %n %rev Hr
   · iframe Hwvkv Hmv Hrt Hkey Hend Hown HB Hhk Hpre Hrun Hupd Hau
   iapply HΦ; iexact Hr
@@ -435,7 +435,7 @@ theorem store.Put.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
   wp_start as ⟨#Hmv, Hrt, #Hkey, #Hval, %Hklen, %Hkvb, Hown, %Hlease, HB, #Hhk, Hpre, Hrun, Hupd, Hau⟩
   icases isMvcc_plainW s γ $$ Hmv with ⟨%wv, #HWV, #Hwvkv⟩
   (try wp_auto)
-  wp_apply (writeView_Put_api hTODO _ _ (hW s) hTx wv γ key value k vv leaseID L I q B P Pre Q' Post
+  wp_apply (writeView.Put.wp_proofApi hTODO _ _ (hW s) hTx wv γ key value k vv leaseID L I q B P Pre Q' Post
       f Q) $$ [Hrt Hown HB Hpre Hrun Hupd Hau] as %rev Hr
   · iframe Hwvkv Hmv Hrt Hkey Hval Hown HB Hhk Hpre Hrun Hupd Hau
     ipureintro; exact ⟨Hklen, Hkvb, Hlease⟩
@@ -450,7 +450,7 @@ theorem store.DeleteRange.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := 
   wp_start as ⟨#Hmv, Hrt, #Hkey, #Hend, Hown, HB, #Hhk, Hpre, Hrun, Hupd, Hau⟩
   icases isMvcc_plainW s γ $$ Hmv with ⟨%wv, #HWV, #Hwvkv⟩
   (try wp_auto)
-  wp_apply (writeView_DeleteRange_api hTODO _ _ (hW s) hTx wv γ key endk k e L I q B P Pre Q' Post
+  wp_apply (writeView.DeleteRange.wp_proofApi hTODO _ _ (hW s) hTx wv γ key endk k e L I q B P Pre Q' Post
       f Q) $$ [Hrt Hown HB Hpre Hrun Hupd Hau] as %n %rev Hr
   · iframe Hwvkv Hmv Hrt Hkey Hend Hown HB Hhk Hpre Hrun Hupd Hau
   iapply HΦ; iexact Hr

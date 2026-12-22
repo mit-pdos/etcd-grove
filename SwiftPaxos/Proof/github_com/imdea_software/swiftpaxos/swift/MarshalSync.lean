@@ -4,7 +4,7 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swift/MarshalSync.lean 
 /-
 `(*MSync).Marshal` (swift/defs.go: `gob.NewEncoder(w).Encode(m)`), the hypothesis
 `swift.MSync.marshalHG` (Proof/swift/SyncFits.lean) of `handleNewLeaderAckNs`: proved,
-`swift.MSync.marshal_proofG`, over the real `encoding/gob`'s specs (`NewEncoder.spec`,
+`swift.MSync.Marshal.wp_proofG`, over the real `encoding/gob`'s specs (`NewEncoder.spec`,
 `Encoder.EncodeW.spec`; format `sp.GobFmt`).
 
 The message is chosen at the write (`marshalOkP`): the encoder iterates Go's maps in the run
@@ -330,7 +330,7 @@ theorem swift.syncSent_syncOwn (ls : Loc) (me bl : w32) (M : sp.SyncMsg) :
 
 /-- **`swift.MSync.marshalHG`** (SyncFits.lean; `handleNewLeaderAckNs`'s hypothesis), over the
 real gob's `NewEncoder` and `Encode` (see the file header). -/
-theorem swift.MSync.marshal_proofG
+theorem swift.MSync.Marshal.wp_proofG
     (wp_NewEnc : encoding.gob.NewEncoder.spec (GF := netDistGF))
     (wp_EncW : encoding.gob.Encoder.EncodeW.spec (GF := netDistGF)) :
     swift.MSync.marshalHG (hG := hG) := by

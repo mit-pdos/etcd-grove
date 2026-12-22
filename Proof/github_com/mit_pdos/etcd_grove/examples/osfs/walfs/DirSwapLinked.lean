@@ -10,7 +10,7 @@ invariant of the mapped cells, the shared view's resources of the durable tree `
 starts from (`osShared R (m, [])`), `m` well formed and `SafeT` (`DSClaims.lean`) with some key `ko`,
 and that key's file as `L` starts with it (`startFile`), `DataGood`. Each generation splits the
 claims of `m` between its crash invariant (`dsInv`) and the program (`ds_start`) and runs `BootDir`
-(`wp_BootDir`). After a crash, the crash part opens the old generation's invariant (`ds_crash`): the
+(`BootDir.wp_proof`). After a crash, the crash part opens the old generation's invariant (`ds_crash`): the
 tree left is `SafeT` with the invariant's key, whose file in the new generation is a crash of the
 invariant's half, so `DataGood` (if the crash dropped it, the key `none` will do); the next
 generation's shared resources come from the old generation's `osSharedInv` (`crashRest_treeS'`).
@@ -128,7 +128,7 @@ theorem dirswap_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics
       ihave #Hospkg : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
       · iPkgInit
       wp_pures
-      wp_apply wp_BootDir os.OpenFile.wp_proofCreateS os.File.Sync.wp_proofDirS os.File.ReadAt.wp_proof
+      wp_apply BootDir.wp_proof os.OpenFile.wp_proofCreateS os.File.Sync.wp_proofDirS os.File.ReadAt.wp_proof
           os.File.Close.wp_proof os.File.WriteAt.wp_proof
           os.File.Sync.wp_proof R dir j Hdir γ m ko0 hs.2 $$ [Hperm Hh Ht HT HK Hs]
       · iframe; iframe #

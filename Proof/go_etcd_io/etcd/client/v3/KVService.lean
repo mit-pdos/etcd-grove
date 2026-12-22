@@ -2890,7 +2890,7 @@ theorem txnObjAt_conn (tp api : Loc) (addr addr' : List GoString) (ci : GoInterf
   iframe Hkvf Hk' Hrest
 
 /-- **A builder's `*kv` and its connection** (the auth plan's E3zc: what a metadata-indexed call's
-precondition speaks of, `txn.Commit.wp_generic`). -/
+precondition speaks of, `txn.Commit.wp_proofGeneric`). -/
 theorem txnObjAt_kv (tp : Loc) (addr : List GoString) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (b : TxnBuild) :
     txnObjAt tp addr ci cd b ⊢ ∃ api conn, txnKvIs tp api ∗ kvObjAtC api conn addr ∗
@@ -2961,7 +2961,7 @@ A member serving etcd's auth-off specs at its own names (`kvRegsAt`) registers t
 committed index `0` are free, `srvStart_free`, the update at `γ` is the member's at names of the
 same KV, `kvSame`, and the member's reply says what the client's reply facts say, `putAns_stV`,
 ..., with the store's receipts bounded, `receiptBound GF ≤ 2 ^ 62`). The specs' proofs are the
-generic ones (`kv.Do.wp_generic`, ...) at the view specs. -/
+generic ones (`kv.Do.wp_proofGeneric`, ...) at the view specs. -/
 
 section viewHF
 variable [GooseExts] [GooseSemantics] [GooseInterp]

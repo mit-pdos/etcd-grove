@@ -45,7 +45,7 @@ theorem grantPre_reject {CL : mvcc.KBReal → IProp GF} (E : AEnv GF) (c : Chain
 
 end apply
 
-theorem apply.grantCall_capped (E : AEnv GF) (c : apply.Chain) (p : Loc) :
+theorem apply.applierV3Capped.LeaseGrant.wp_proofGrantCallCapped (E : AEnv GF) (c : apply.Chain) (p : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ⊢
     apply.grantCall E (.capped c) (interface.mkOk (go.GoType.PointerType applierV3Capped.ty) #p) := by
   iintro #Hpkg
@@ -109,7 +109,7 @@ theorem apply.grantCall_capped (E : AEnv GF) (c : apply.Chain) (p : Loc) :
   iunfold apply.grantErrRespIs
   ileft; ipureintro; rfl
 
-theorem apply.grantCall_corrupt (E : AEnv GF) (c : apply.Chain) (p : Loc) :
+theorem apply.applierV3Corrupt.LeaseGrant.wp_proofGrantCallCorrupt (E : AEnv GF) (c : apply.Chain) (p : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ⊢
     apply.grantCall E (.corrupt c) (interface.mkOk (go.GoType.PointerType applierV3Corrupt.ty) #p) := by
   iintro #Hpkg
@@ -173,7 +173,7 @@ theorem apply.grantCall_corrupt (E : AEnv GF) (c : apply.Chain) (p : Loc) :
   iunfold apply.grantErrRespIs
   ileft; ipureintro; rfl
 
-theorem apply.grantCall_quota (E : AEnv GF) (c : apply.Chain) (p : Loc) (inner : GoInterface) :
+theorem apply.quotaApplierV3.LeaseGrant.wp_proofGrantCallQuota (E : AEnv GF) (c : apply.Chain) (p : Loc) (inner : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.quotaIs p inner ∗ apply.grantCall E c inner ⊢
     apply.grantCall E (.quota c) (interface.mkOk (go.GoType.PointerType quotaApplierV3.ty) #p) := by

@@ -13,7 +13,7 @@ callees' specs.
 * `lockToks_openFd`: a fresh descriptor holds no lock.
 * `streamOk_image`: a stream of writes from offset 0 of an empty file leaves exactly the bytes written.
 * `fileWriterOkLe`: `fileWriter{f}` is an `io.writerOkLe` (`Tx.WriteTo`'s contract) over the file's stream
-  state (`os.fileW`, `os.fileB`), from `fileWriter.Write.spec` and `os.File.Write.wp_longK`/`wp_emptyK`
+  state (`os.fileW`, `os.fileB`), from `fileWriter.Write.spec` and `os.File.Write.wp_proofLongK`/`wp_emptyK`
   (whose error counts and `osErrKnown` errors `io.writerStream` does not keep).
 * `viewAU_own`: `DB.View`'s update, from the caller's whole `boltState`.
 -/
@@ -249,7 +249,7 @@ theorem fileWriterOkLe
     have hxw : ((ys.drop out.length).take xs.length).length =
         min (o0 + out.length + xs.length) m.size - (o0 + out.length) := by
       simp only [List.length_take, List.length_drop]; omega
-    wp_apply (os.File.Write.wp_longK f fd name dqf p xs dqp (W64 ((o0 + out.length : Nat) : Int))
+    wp_apply (os.File.Write.wp_proofLongK f fd name dqf p xs dqp (W64 ((o0 + out.length : Nat) : Int))
         dq d m ((ys.drop out.length).take xs.length) hfd hwr (by rw [hoI]; omega) (by rw [hoN]; omega)
         hlo hn (by rw [hoN]; exact hxw) (by rw [hoI]; omega))
       $$ [Hinv Hf Ho Hp Hfd Hm Hb2 Hmc] as %n %err ⟨Hf, Hp, Hfd, -, Hres, #Hek, #Hk⟩

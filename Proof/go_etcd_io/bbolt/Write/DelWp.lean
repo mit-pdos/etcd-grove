@@ -141,7 +141,7 @@ theorem delAt_len (ins : List Inode) (ws : List WEntry) (kb : List w8) (hl : ins
   simp only [List.length_eraseIdx, List.length_append, List.length_take, List.length_drop]
   split <;> omega
 
-theorem Bucket.Delete.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+theorem Bucket.Delete.wp_proofWriter [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hcur : Bucket.Cursor_i.spec (GF := GF) (hG := hG))
     (hseek : Cursor.seek_w.spec (GF := GF) (hG := hG))
     (hnode : Cursor.node.spec (GF := GF) (hG := hG))

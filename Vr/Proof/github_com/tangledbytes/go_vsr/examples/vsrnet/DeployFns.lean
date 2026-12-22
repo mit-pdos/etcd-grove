@@ -30,7 +30,7 @@ variable [package_sem : Assumptions]
 local notation "kpkg" => pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
 
 /-- `replicas(d)`: a new slice of the members (every server's go-vsr address). -/
-theorem wp_replicas (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment) (D : vr_dist.Deployment) :
+theorem replicas.wp_proof (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment) (D : vr_dist.Deployment) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ vr_dist.deployRepr v D }}
       (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.replicas)) (Val #v))
     {{ (sl : GoSlice), RET #sl; sl ↦* D.members }} := by
@@ -89,7 +89,7 @@ theorem wp_replicas (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployme
     iexact Has
 
 /-- `serveAddrs(d)`: a new slice of the clients' serve addresses. -/
-theorem wp_serveAddrs (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment) (D : vr_dist.Deployment) :
+theorem serveAddrs.wp_proof (v : github_com.tangledbytes.go_vsr.examples.vsrnet.Deployment) (D : vr_dist.Deployment) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ vr_dist.deployRepr v D }}
       (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.serveAddrs)) (Val #v))
     {{ (sl : GoSlice), RET #sl; sl ↦* D.serveAddrs }} := by

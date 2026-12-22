@@ -40,7 +40,7 @@ local macro "ren_err" " => " post:tacticSeq : tactic => `(tactic| (
   try wp_auto
   (try rw [decide_eq_false (show ¬ e = W64 0 from he)])
   try wp_auto
-  wp_apply os.wp_modelErrno
+  wp_apply os.modelErrno.wp_proof
   (try wp_auto)
   wp_alloc le as Hle
   iclear Hle
@@ -51,7 +51,7 @@ local macro "ren_err" " => " post:tacticSeq : tactic => `(tactic| (
 
 /-- **`os.Rename(d/wal.tmp, d/wal)`**, `wal` absent, `wal.tmp` the directory `J` whose `seg` is the
 key's file `k`: any result. -/
-theorem wp_osRenameWal (R : Roots) (dir : GoString) (j J k : Ino) (hrj : (dir, j) ∈ R) (γ : GName)
+theorem os.Rename.wp_proofOsWal (R : Roots) (dir : GoString) (j J k : Ino) (hrj : (dir, j) ∈ R) (γ : GName)
     (hw hs : NamesH) (hT : hw.cur !! wtB = some (.dir J)) (hA : hw.cur !! walB = none)
     (hseg : hs.cur !! segB = some (.file k)) (hcoh : HistCoh hs J sN) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ dsInv (GF := GF) j γ ∗ osCallPerm (callKey R dir) 1 ∗

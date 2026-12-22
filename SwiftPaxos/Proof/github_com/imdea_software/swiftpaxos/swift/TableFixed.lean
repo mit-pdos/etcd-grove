@@ -154,7 +154,7 @@ theorem newOk_lightSlowAck (wp_LSA : swift.rd.MLightSlowAck.Unmarshal.specI (hG 
       (interface.mkOk (go.GoType.PointerType swift.MLightSlowAck.ty) #o) := by
   apply newOk_of _ _ _ o ctxIO (fun l => iprop(l ↦ (zero_val swift.MLightSlowAck)))
   · iintro %Φ - HΦ
-    iapply wp_New_MLightSlowAck o $$ [] HΦ
+    iapply MLightSlowAck.New.wp_proof o $$ [] HΦ
     itrivial
   · intro l; exact unmarshalOk_lightSlowAck wp_LSA l _
 
@@ -163,7 +163,7 @@ theorem newOk_newLeader (o : Loc) :
       (interface.mkOk (go.GoType.PointerType swift.MNewLeader.ty) #o) := by
   apply newOk_of _ _ _ o ctxIO (fun l => iprop(l ↦ (zero_val swift.MNewLeader)))
   · iintro %Φ - HΦ
-    iapply wp_New_MNewLeader o $$ [] HΦ
+    iapply MNewLeader.New.wp_proof o $$ [] HΦ
     itrivial
   · intro l; exact unmarshalOk_newLeader l _
 

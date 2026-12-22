@@ -8,7 +8,7 @@ Additive timer-handoff path for `NewStore` (Interval 2, #92 7705340581):
   `readRule`, retirement wand) directly from `writerInv s γ ∗ writerReg s γ` (still pending
   registration) + `shareTok γ.api quarter ∗ curAt γ (quarter.half.half.half) o`, without
   requiring `isMvcc` or `mvccBackend` yet.
-* `store.compactLockfree.specQ` / `wp_atShare`: additive fractional-`shareTok` version of
+* `store.compactLockfree.specQ` / `wp_proofAtShare`: additive fractional-`shareTok` version of
   `compactLockfree` (`q = TimerSlot.callerShare`), passing `ghostVar γ.wr 1 () ∗ shareTok γ.api q`
   as `updateCompactRev`'s excluder `S` so the remaining `quarter` stays in `TimerSlot` across
   the `u = true` resumed compaction (`hCLF`).

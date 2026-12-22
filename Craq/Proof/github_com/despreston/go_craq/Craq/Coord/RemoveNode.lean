@@ -29,7 +29,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [log.Assumptions] [examples.craqnet.Assumptions] [store.Assumptions] [store.kv.Assumptions] [transport.Assumptions] [transport.netrpc.Assumptions] [node.Assumptions] [coordinator.Assumptions] [LogSpecs GF]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 
-theorem wp_RemoveNode (cfg : Cfg GF) (c : Loc) (a : GoString) :
+theorem coordinator.Coordinator.RemoveNode.wp_proof (cfg : Cfg GF) (c : Loc) (a : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.coordinator ∗
         isCoord cfg c }}
       (App (Val (c @!! go.GoType.PointerType coordinator.Coordinator.ty @!! go!"RemoveNode"))
@@ -44,7 +44,7 @@ theorem wp_RemoveNode (cfg : Cfg GF) (c : Loc) (a : GoString) :
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hlk⟩
   iNamed Hlk
   wp_auto
-  wp_apply wp_findReplicaIndex cfg a sl rs (DFrac.own 1) $$ [Hsl] as %idx %found ⟨Hsl, %Hfound⟩
+  wp_apply coordinator.findReplicaIndex.wp_proof cfg a sl rs (DFrac.own 1) $$ [Hsl] as %idx %found ⟨Hsl, %Hfound⟩
   · iframe Hsl; iexact Hnfs
   cases found
   · -- not found
@@ -88,7 +88,7 @@ theorem wp_RemoveNode (cfg : Cfg GF) (c : Loc) (a : GoString) :
       exact locs_at rs _ rI hrI
     ihave Hm : metaPtr «$a1_ptr» (DFrac.own 1) ⟨false, false, go!"", go!"", go!""⟩ $$ [«$a1»]
     · unfold metaPtr; iexact «$a1»
-    wp_apply wp_sendMeta cfg c rI.loc «$a1_ptr» rI.addr rI.conn (DFrac.own 1)
+    wp_apply coordinator.Coordinator.sendMeta.wp_proof cfg c rI.loc «$a1_ptr» rI.addr rI.conn (DFrac.own 1)
       ⟨false, false, go!"", go!"", go!""⟩ ((true, go!"") : Role) $$ [HnfT HTc Hm HTr]
       as %err ⟨%bT, HTc, HTpost⟩
     · iframe HnfT HTc Hm
@@ -159,7 +159,7 @@ theorem wp_RemoveNode (cfg : Cfg GF) (c : Loc) (a : GoString) :
       have hch' : ∀ r ∈ rs.take (rs.length - 1), r.addr ∈ cfg.chain :=
         fun r hr => Hwf.2 r (List.mem_of_mem_take hr)
       ihave #Hnfs' := nodeFacts_take cfg rs (rs.length - 1) $$ Hnfs
-      wp_apply wp_updateNode cfg c sl' (rs.take (rs.length - 1)) (DFrac.own 1) (sl.len - W64 1 - W64 1) rP
+      wp_apply coordinator.Coordinator.updateNode.wp_proof cfg c sl' (rs.take (rs.length - 1)) (DFrac.own 1) (sl.len - W64 1 - W64 1) rP
         rP.conn ((false, rI.addr) : Role) (by word) (by rw [hpidx]; exact hP') hch'
         $$ [Hreplicas Hsl HPc HPr Htok] as %errP ⟨Hreplicas, Hsl, %bP, HPc, HPpost⟩
       · iframe Hreplicas Hsl HPc
@@ -252,7 +252,7 @@ theorem wp_RemoveNode (cfg : Cfg GF) (c : Loc) (a : GoString) :
         simp only [List.length_take] at hl
         exact connRole_updIn cfg rs j r (by omega)
       have hlenle := reps_length_le cfg rs Hwf
-      wp_apply wp_updateAll cfg c sl' (rs.take (rs.length - 2) ++ [{ rP with conn := bP }])
+      wp_apply coordinator.Coordinator.updateAll.wp_proof cfg c sl' (rs.take (rs.length - 2) ++ [{ rP with conn := bP }])
         (sl.len - W64 1 - W64 1) ⟨by word, by rw [hpidx]; simp⟩ (by simp; omega)
         (fun r hr => by
           have : r.addr ∈ (rs.take (rs.length - 1)).map Rep.addr := by
@@ -410,7 +410,7 @@ theorem wp_RemoveNode (cfg : Cfg GF) (c : Loc) (a : GoString) :
     ihave ⟨HSc, HSr⟩ := connRole_split cfg rs _ rS $$ HS
     ihave ⟨%xS, HSr⟩ := roleRes_sendPre cfg rs (sint.nat idx + 1) rS (metaOf (rs.eraseIdx (sint.nat idx)) (sint.nat idx))
       (by simp only [metaOf, hlen']; exact decide_eq_decide.mpr ⟨fun h => by omega, fun h => by omega⟩) $$ HSr
-    wp_apply wp_updateNode cfg c sl' (rs.eraseIdx (sint.nat idx)) (DFrac.own 1) idx rS rS.conn _ hidx0 hS' hch'
+    wp_apply coordinator.Coordinator.updateNode.wp_proof cfg c sl' (rs.eraseIdx (sint.nat idx)) (DFrac.own 1) idx rS rS.conn _ hidx0 hS' hch'
       $$ [Hreplicas Hsl HSc HSr] as %errS ⟨Hreplicas, Hsl, %bS, HSc, HSpost⟩
     · iframe
       iexact Hnfs'
@@ -442,7 +442,7 @@ theorem wp_RemoveNode (cfg : Cfg GF) (c : Loc) (a : GoString) :
           (metaOf (rs.eraseIdx (sint.nat idx)) (sint.nat (idx - W64 1)))
           (by simp only [metaOf, hlen']; rw [show sint.nat (idx - W64 1) = sint.nat idx - 1 by word]
               exact decide_eq_decide.mpr ⟨fun h => by omega, fun h => by omega⟩) $$ HPr
-        wp_apply wp_updateNode cfg c sl' (rs.eraseIdx (sint.nat idx)) (DFrac.own 1) (idx - W64 1) rPr rPr.conn _
+        wp_apply coordinator.Coordinator.updateNode.wp_proof cfg c sl' (rs.eraseIdx (sint.nat idx)) (DFrac.own 1) (idx - W64 1) rPr rPr.conn _
           (by word) (by rw [show sint.nat (idx - W64 1) = sint.nat idx - 1 by word]; exact hPr') hch'
           $$ [Hreplicas Hsl HPc HPr] as %errP ⟨Hreplicas, Hsl, %bP, HPc, HPpost⟩
         · iframe

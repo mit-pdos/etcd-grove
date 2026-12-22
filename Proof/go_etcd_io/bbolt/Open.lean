@@ -540,7 +540,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
       ipureintro; exact hpt
     · simp only [hlo] at hpt ⊢
       wp_auto
-      wp_apply getDiscardLogger.wp_spec as %lg ⟨#Hd, #Hb, %Ht⟩
+      wp_apply getDiscardLogger.wp_proofSpec as %lg ⟨#Hd, #Hb, %Ht⟩
       isplitr
       · ipureintro; rfl
       iframe Hx db
@@ -1426,7 +1426,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
       ipureintro; exact hpt
     · simp only [hlo] at hpt ⊢
       wp_auto
-      wp_apply getDiscardLogger.wp_spec as %lg ⟨#Hd, #Hb, %Ht⟩
+      wp_apply getDiscardLogger.wp_proofSpec as %lg ⟨#Hd, #Hb, %Ht⟩
       isplitr
       · ipureintro; rfl
       iframe Hx db

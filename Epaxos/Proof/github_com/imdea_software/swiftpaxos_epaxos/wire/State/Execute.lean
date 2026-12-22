@@ -90,7 +90,7 @@ theorem vals_es (M : GMap w64 GoSlice) (S : GMap w64 (List w8)) (es : List (w64 
 def inRangeB (K hi k : w64) : Bool := decide (sint.Z K ≤ sint.Z k) && decide (sint.Z k ≤ sint.Z hi)
 
 /-- `Execute`, for a `SCAN` whose result length fits in an `int` (`concat`'s `totalLen`). -/
-theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Command) (wc : WCmd)
+theorem state.Command.Execute.wp_proofBounded (c : Loc) (dq : DFrac) (cv : state.Command) (wc : WCmd)
     (st : Loc) (S : GMap w64 (List w8)) (hscan : wc.op = opSCAN → 8 ≤ wc.val.length)
     (hb : wc.op = opSCAN → (execCmd S wc).2.length < 2 ^ 63) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.state ∗
@@ -98,7 +98,7 @@ theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Comm
     (App (Val (c @!! go.GoType.PointerType state.Command.ty @!! go!"Execute")) (Val #st))
   {{ (ret : GoSlice), RET #ret; c ↦{dq} cv ∗ isState st (execCmd S wc).1 ∗
       ret ↦*□ (execCmd S wc).2 }} := by
-  have hnil := state.NIL.spec_holds (GF := GF)
+  have hnil := state.NIL.wp_proofHolds (GF := GF)
   unfold state.NIL.spec at hnil
   have hput := TH.Put_spec
   have hget := TH.Get_spec
@@ -335,7 +335,7 @@ theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Comm
             rw [← flatten_take_length, List.take_length, hsnd, hres]; exact hbd
           rw [← hfst]
           wp_auto
-          wp_apply state.wp_concat fs (DFrac.own 1) _ hsum $$ [$Hfs $Hvs] as %r ⟨Hfs, Hr⟩
+          wp_apply state.concat.wp_proof fs (DFrac.own 1) _ hsum $$ [$Hfs $Hvs] as %r ⟨Hfs, Hr⟩
           rw [hsnd, hres]
           ipersist Hr
           wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked]
@@ -406,7 +406,7 @@ theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Comm
       · iexact Hr
 
 theorem state.Command.Execute.spec_holds : state.Command.Execute.spec (GF := GF) :=
-  fun c dq cv wc st S hscan hb => state.Command.Execute.wp_bounded c dq cv wc st S hscan hb
+  fun c dq cv wc st S hscan hb => state.Command.Execute.wp_proofBounded c dq cv wc st S hscan hb
 
 end heap
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos

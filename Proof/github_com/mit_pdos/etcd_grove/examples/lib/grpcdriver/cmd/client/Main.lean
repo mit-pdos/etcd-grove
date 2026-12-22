@@ -29,7 +29,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : Assumptions]
 
-theorem wp_main
+theorem main.wp_proof
     (wp_Client : github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.Client.spec (GF := GF) (hG := hG))
     [hX : HasExt netExt] (π : NetProtoGS) (σ : NetSlotGS) (γid : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.cmd.client ∗

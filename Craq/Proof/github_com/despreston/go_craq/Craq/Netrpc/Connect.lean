@@ -31,7 +31,7 @@ variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [rcs : RpcClientSpecs GF]
 
 /-- `cl.Connect(a)` on an unconnected `*Client`: connected to `a`, or an error. -/
-theorem wp_Client_Connect (cfg : Cfg GF) (cl : Loc) (a : GoString) (ha : a ∈ cfg.cAddr :: cfg.chain) :
+theorem netrpc.Client.Connect.wp_proof (cfg : Cfg GF) (cl : Loc) (a : GoString) (ha : a ∈ cfg.cAddr :: cfg.chain) :
     env cfg ∗ cl ↦ transport.netrpc.Client.mk null ⊢
     ∀ Φ : val → IProp GF,
       ▷ (∀ err : GoInterface, ((⌜err = interface.nil⌝ ∗ connected cfg cl a) ∨

@@ -73,7 +73,7 @@ theorem errMsg_errAny' (err : GoInterface) (msg : GoString) :
 set_option goose.wp.extras true
 
 include L wp_Call wp_DialHTTP in
-theorem wp_RegisterWithMaster' (γ : GryffNames GF) (k : Nat) (hk : k < model.nR)
+theorem serverlib.RegisterWithMaster.wp_proof' (γ : GryffNames GF) (k : Nat) (hk : k < model.nR)
     (hW : γ.rpc.SS masterRpcAddr go!"Master" = some (masterSvc γ.deploy (regCarry γ.proto))) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.serverlib ∗
         net.rpc.codecSet gryffCodec ∗ dialEnv (GF := GF) ∗

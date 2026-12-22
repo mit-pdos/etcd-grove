@@ -35,7 +35,7 @@ theorem watcher.Stop.wp_proof : watcher.Stop.spec (GF := GF) (hG := hG) := by
   | opened =>
     simp only [watcherAt, WatcherPhase.cancelAfter]
     unfold watcherClosePub
-    wp_apply Once.wp_Do_frame (watcherStopOnceAddr w) (watcherOnceP (hG := hG) w γ)
+    wp_apply Once.Do.wp_proofFrame (watcherStopOnceAddr w) (watcherOnceP (hG := hG) w γ)
       iprop(∃ sc c, watcherClosed γ sc c) (watcherOpen γ sent) (watcherClosed γ sent none) _
       $$ [$Honce $Hph] as ⟨#HQ, HR⟩
     · unfold onceFrameSpec
@@ -60,7 +60,7 @@ theorem watcher.Stop.wp_proof : watcher.Stop.spec (GF := GF) (hG := hG) := by
   | closed c =>
     simp only [watcherAt, WatcherPhase.cancelAfter]
     ihave #Hcl := Hph
-    wp_apply Once.wp_Do_frame (watcherStopOnceAddr w) (watcherOnceP (hG := hG) w γ)
+    wp_apply Once.Do.wp_proofFrame (watcherStopOnceAddr w) (watcherOnceP (hG := hG) w γ)
       iprop(∃ sc c, watcherClosed γ sc c) emp emp _ $$ [$Honce] as -
     · -- the closure cannot run: the right to close is gone
       isplitr

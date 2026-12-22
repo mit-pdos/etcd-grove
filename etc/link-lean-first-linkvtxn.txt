@@ -108,7 +108,7 @@ putOpts: WithIgnoreValue WithIgnoreLease
 prevOpts: WithPrevKV
 delOpts: WithFromKey WithRange
 rangeOpts: WithFromKey WithRange WithSort WithLimit WithKeysOnly
-# opOf's range arm: OpGet over rangeOpts's resource, `opGet_res` (client/v3 OpGetRes.lean, over NewOp)
+# opOf's range arm: OpGet over rangeOpts's resource, `OpGet.wp_proofRes` (client/v3 OpGetRes.lean, over NewOp)
 opOf: putOpts delOpts rangeOpts nodeTx cmpsFor OpPut OpDelete NewOp OpTxn
 opsOf: opOf
 kvsFrom: vrOf

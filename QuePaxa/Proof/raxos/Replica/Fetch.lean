@@ -36,7 +36,7 @@ attribute [local instance] hyp.qpCodec
 
 set_option goose.wp.extras true
 
-theorem wp_convertToDecideResponseClientBatchMessages (re : Loc) (msl : GoSlice) (ps : List Loc)
+theorem Recorder.convertToDecideResponseClientBatchMessages.wp_proof (re : Loc) (msl : GoSlice) (ps : List Loc)
     (cmds : List GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ msl ↦*□ ps ∗
         repList repCSingle ps .discard cmds }}
@@ -110,7 +110,7 @@ theorem wp_convertToDecideResponseClientBatchMessages (re : Loc) (msl : GoSlice)
     rw [e3]
     iexact Hpre
 
-theorem wp_HandleFetch (γ : QNames) (k : Nat) (re req : Loc) (ids : List GoString) :
+theorem Recorder.HandleFetch.wp_proof (γ : QNames) (k : Nat) (re req : Loc) (ids : List GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ isRecorder γ k re ∗
         repDReqF req .discard ids }}
       (App (Val (re @!! go.GoType.PointerType Recorder.ty @!! go!"HandleFetch")) (Val #req))
@@ -165,7 +165,7 @@ theorem wp_HandleFetch (γ : QNames) (k : Nat) (re req : Loc) (ids : List GoStri
     · icases Hok with ⟨%b, ⟨%Hbid, %Hbok'⟩, #Hcb, #Hbr, -⟩
       iunfold repCBVal at Hcb
       icases Hcb with ⟨%mps, %Hvf, #Hmps, #Hmreps⟩
-      wp_apply wp_convertToDecideResponseClientBatchMessages re _ mps b.cmds $$ [$Hmps $Hmreps]
+      wp_apply Recorder.convertToDecideResponseClientBatchMessages.wp_proof re _ mps b.cmds $$ [$Hmps $Hmreps]
         as %rt ⟨%rqs, Hrt, #Hrqs⟩
       ipersist Hrt
       irename «$sl0» => Hnq
@@ -209,7 +209,7 @@ theorem wp_HandleFetch (γ : QNames) (k : Nat) (re req : Loc) (ids : List GoStri
     have : ¬ sint.Z i < sint.Z x.Ids'.len := by simpa [goose_wp_simp_extra] using Hif
     word
 
-theorem wp_GRPCConnection_FetchBatches (γ : QNames) (k : Nat) (gc re lin : Loc)
+theorem GRPCConnection.FetchBatches.wp_proof (γ : QNames) (k : Nat) (gc re lin : Loc)
     (ids : List GoString) (ctx : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         gc.[GRPCConnection, go!"Recorder"] ↦□ re ∗ isRecorder γ k re ∗ repDReqF lin .discard ids }}
@@ -221,7 +221,7 @@ theorem wp_GRPCConnection_FetchBatches (γ : QNames) (k : Nat) (gc re lin : Loc)
           ⌜bs.length ≤ ids.length⌝ ∗ [∗list] b ∈ bs, batchReg γ b.id b }} := by
   wp_start as ⟨#Hgc, #Hre, #Hreq⟩
   wp_auto
-  wp_apply +noauto wp_HandleFetch γ k re lin ids $$ [$Hre $Hreq]
+  wp_apply +noauto Recorder.HandleFetch.wp_proof γ k re lin ids $$ [$Hre $Hreq]
     as %resp ⟨%x, %qs, %bs, Hx, Hqs, #Hbs, %Hbok, %Hbl, #Hreg⟩
   ipersist Hqs
   wp_auto
@@ -237,7 +237,7 @@ theorem wp_GRPCConnection_FetchBatches (γ : QNames) (k : Nat) (gc re lin : Loc)
   · ipureintro; exact Hbok.1
   ipureintro; exact Hbl
 
-theorem wp_HandleDecisions (γ : QNames) (k : Nat) (re req : Loc) (ds : List DSlot) :
+theorem Recorder.HandleDecisions.wp_proof (γ : QNames) (k : Nat) (re req : Loc) (ds : List DSlot) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ isRecorder γ k re ∗
         repDecsF req .discard ds ∗ ⌜∀ d ∈ ds, dslotOk d⌝ ∗ ⌜ds.length ≤ tickets.length⌝ ∗
         [∗list] d ∈ ds, decided γ d.index d.ids }}
@@ -350,7 +350,7 @@ theorem wp_HandleDecisions (γ : QNames) (k : Nat) (re req : Loc) (ds : List DSl
       iapply HΦ; itrivial
   · iapply HΦ; itrivial
 
-theorem wp_GRPCConnection_InformDecision (γ : QNames) (k : Nat) (gc re lin : Loc)
+theorem GRPCConnection.InformDecision.wp_proof (γ : QNames) (k : Nat) (gc re lin : Loc)
     (ds : List DSlot) (ctx : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         gc.[GRPCConnection, go!"Recorder"] ↦□ re ∗ isRecorder γ k re ∗ repDecsF lin .discard ds ∗
@@ -367,7 +367,7 @@ theorem wp_GRPCConnection_InformDecision (γ : QNames) (k : Nat) (gc re lin : Lo
   · iPkgInit
   imod pbEmptyT_send_intro _ _ ?lit $$ [$Hpkg $He] with #He
   case lit => exact ⟨rfl, rfl⟩
-  wp_apply wp_HandleDecisions γ k re lin ds $$ [$Hre $Hreq $Hdec]
+  wp_apply Recorder.HandleDecisions.wp_proof γ k re lin ds $$ [$Hre $Hreq $Hdec]
   · ipureintro; exact ⟨Hok, Hdlen⟩
   iapply HΦ
   isplitr

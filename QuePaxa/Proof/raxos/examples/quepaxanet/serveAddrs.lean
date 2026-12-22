@@ -35,7 +35,7 @@ private theorem w64_succ (k : Nat) : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) 
 
 /-- Of a Go value `v` holding `D`, `serveAddrs(v)` returns a new slice of the clients' serve
 addresses. -/
-theorem wp_serveAddrs (v : raxos.examples.quepaxanet.Deployment) (D : quepaxa_dist.Deployment) :
+theorem serveAddrs.wp_proof (v : raxos.examples.quepaxanet.Deployment) (D : quepaxa_dist.Deployment) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.examples.quepaxanet ∗ deployRepr v D }}
       (App (Val (@! raxos.examples.quepaxanet.serveAddrs)) (Val #v))
     {{ (sl : GoSlice), RET #sl; sl ↦* D.serveAddrs ∗ ownSliceCap GoString sl (DFrac.own 1) }} := by

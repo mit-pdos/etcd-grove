@@ -32,7 +32,7 @@ theorem mvcc.api.store.HashStorage.wp_linked_answerH [ThreadBoundLe GF (2 ^ 30)]
 
 theorem mvcc.api.watchableStore.HashStorage.wp_linked_answerH [ThreadBoundLe GF (2 ^ 30)] :
     mvcc.api.watchableStore.HashStorage.answerH (GF := GF) :=
-  mvcc.api.watchableStore.HashStorage.wp_answerH mvcc.hashStorage.HashByRev.wp_linked_answer
+  mvcc.api.watchableStore.HashStorage.wp_proofAnswerH mvcc.hashStorage.HashByRev.wp_linked_answer
     mvcc.hashStorage.wp_Hashes
 
 end proof

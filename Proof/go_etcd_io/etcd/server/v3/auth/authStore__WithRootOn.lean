@@ -65,7 +65,7 @@ theorem auth.authStore.WithRoot.wp_proofOn [ExtSemantics clockExt] [ClockSemOk] 
     wp_apply hRev st R (.on γa) none $$ [] as %rev -
     · iframe Hinv; iunfold authOwnOpt; itrivial
     (try wp_auto)
-    wp_apply tokenSimple_assign_at p γa (rootCtxAt qp) go!"root" rev (W64 0) pre hpre
+    wp_apply tokenSimple.assign.wp_proofAt p γa (rootCtxAt qp) go!"root" rev (W64 0) pre hpre
       $$ [$Hsimple $Hval Hfresh] as -
     · iunfold tokFresh; iexact Hfresh
     ihave #Hauth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []

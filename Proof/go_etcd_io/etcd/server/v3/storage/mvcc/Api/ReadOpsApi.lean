@@ -86,7 +86,7 @@ abbrev readAU (γ : StoreNames) (Q : MvccState → IProp GF) : IProp GF :=
     <{ mvccStateI γ.api σ, COMM Q σ }>)
 
 /-- **A read view's `Rev()`, by the caller's update** (see the header). -/
-theorem readView_Rev_cb (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
+theorem readView.Rev.wp_proofCb (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     (hRead : mvcc.store.Read.spec (GF := GF) (hG := hG))
     (hRev : mvcc.metricsTxnWrite.Rev.spec (GF := GF) (hG := hG))
     (hEnd : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG))
@@ -149,7 +149,7 @@ theorem readView_Rev_cb (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
   ipureintro; exact reach_rev hre
 
 /-- **A read view's `FirstRev()`, by the caller's update** (see the header). -/
-theorem readView_FirstRev_cb (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
+theorem readView.FirstRev.wp_proofCb (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     (hRead : mvcc.store.Read.spec (GF := GF) (hG := hG))
     (hFR : mvcc.metricsTxnWrite.FirstRev.spec (GF := GF) (hG := hG))
     (hEnd : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG))
@@ -232,7 +232,7 @@ theorem kvOver_ReadBare (hRead : mvcc.store.Read.specBare (GF := GF) (hG := hG))
 
 /-- **A read view's `Rev()` with the `Rev` right, by the caller's update** (M6b-1, 2026-12-10): the
 read is lock-only (`kvOver_ReadBare`), the slots of the store's locks and the level-`0` token back. -/
-theorem readView_Rev_cbBare (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
+theorem readView.Rev.wp_proofCbBare (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     (hRead : mvcc.store.Read.specBare (GF := GF) (hG := hG))
     (hRev : mvcc.metricsTxnWrite.Rev.specBare (GF := GF) (hG := hG))
     (hEnd : mvcc.metricsTxnWrite.End.specBare (GF := GF) (hG := hG))
@@ -278,7 +278,7 @@ theorem readView_Rev_cbBare (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
   ipureintro; exact reach_rev hre
 
 /-- **A read view's `FirstRev()` with the `Rev` right, by the caller's update** (as `Rev`). -/
-theorem readView_FirstRev_cbBare (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
+theorem readView.FirstRev.wp_proofCbBare (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     (hRead : mvcc.store.Read.specBare (GF := GF) (hG := hG))
     (hFR : mvcc.metricsTxnWrite.FirstRev.specBare (GF := GF) (hG := hG))
     (hEnd : mvcc.metricsTxnWrite.End.specBare (GF := GF) (hG := hG))
@@ -366,7 +366,7 @@ private theorem revTok_borrow (γ : StoreNames) (s : Loc) :
   iframe Ht0 Hl1 Ht2
 
 /-- **A read view's `Range()`, by the caller's update** (see the header). -/
-theorem readView_Range_cb (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
+theorem readView.Range.wp_proofCb (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     (hRead : mvcc.store.Read.spec (GF := GF) (hG := hG))
     (hRange : mvcc.storeTxnCommon.Range.spec (GF := GF) (hG := hG))
     (hRangeW : mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG))
@@ -413,7 +413,7 @@ theorem readView_Range_cb (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
   ihave Htx : isTxnT mw st γ t (.read σ.log (W64 ((σ.log.length : Int) - 1))) σ.crev iprop(True)
       iprop(True) $$ [Htx]
   · simp only [isTxnT]; iexact Htx
-  wp_apply (metricsTxnWrite_RangeT hRange hRangeW t mw st γ _ κ ctx cd todo key endk kk e ro σ.crev true)
+  wp_apply (metricsTxnWrite.Range.wp_proofT hRange hRangeW t mw st γ _ κ ctx cd todo key endk kk e ro σ.crev true)
       $$ [$Htx $Htrc $Hctx $Hκ $Hkey $Hend] as %r %err ⟨%Htodo, Hκ, Htx, Htrc, Hout⟩
   (try wp_auto)
   simp only [isTxnT, TxnKind.readLog, TxnKind.readRev]
@@ -503,7 +503,7 @@ theorem watchableStore.Rev.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG :=
     iunfold mvccState at Hau
     wp_method_call; wp_call
     (try wp_auto)
-    wp_apply (readView_Rev_cb hTODO hRead hRev hEnd st rv γw.st Q) $$ [$HrvI $Hrd $Hback $Hau]
+    wp_apply (readView.Rev.wp_proofCb hTODO hRead hRev hEnd st rv γw.st Q) $$ [$HrvI $Hrd $Hback $Hau]
       as %r Hr
     iapply HΦ
     icases Hr with ⟨Hr1, Hr2⟩
@@ -538,7 +538,7 @@ theorem watchableStore.Rev.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG :=
     wp_method_call; wp_call
     (try wp_auto)
     iapply wp_fupd
-    wp_apply (readView_Rev_cbBare hTODO hReadB hRevB hEndB st rv γw.st Q) $$ [$HrvI $Hsl $Ht0 $Hau]
+    wp_apply (readView.Rev.wp_proofCbBare hTODO hReadB hRevB hEndB st rv γw.st Q) $$ [$HrvI $Hsl $Ht0 $Hau]
       as %r ⟨Hsl, Ht0, Hr⟩
     imod Hback $$ Hsl Ht0 with Hrt
     imodintro
@@ -586,7 +586,7 @@ theorem watchableStore.FirstRev.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (
     iunfold mvccState at Hau
     wp_method_call; wp_call
     (try wp_auto)
-    wp_apply (readView_FirstRev_cb hTODO hRead hFR hEnd st rv γw.st Q) $$ [$HrvI $Hrd $Hback $Hau]
+    wp_apply (readView.FirstRev.wp_proofCb hTODO hRead hFR hEnd st rv γw.st Q) $$ [$HrvI $Hrd $Hback $Hau]
       as %r Hr
     iapply HΦ
     icases Hr with ⟨Hr1, Hr2⟩
@@ -621,7 +621,7 @@ theorem watchableStore.FirstRev.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (
     wp_method_call; wp_call
     (try wp_auto)
     iapply wp_fupd
-    wp_apply (readView_FirstRev_cbBare hTODO hReadB hFRB hEndB st rv γw.st Q) $$ [$HrvI $Hsl $Ht0 $Hau]
+    wp_apply (readView.FirstRev.wp_proofCbBare hTODO hReadB hFRB hEndB st rv γw.st Q) $$ [$HrvI $Hsl $Ht0 $Hau]
       as %r ⟨Hsl, Ht0, Hr⟩
     imod Hback $$ Hsl Ht0 with Hrt
     imodintro
@@ -665,7 +665,7 @@ theorem watchableStore.Range.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG 
   iunfold mvccState at Hau
   wp_method_call; wp_call
   (try wp_auto)
-  wp_apply (readView_Range_cb hTODO hRead hRange hRangeW hEnd st rv γw.st κ ctx cd todo key endk kk e ro
+  wp_apply (readView.Range.wp_proofCb hTODO hRead hRange hRangeW hEnd st rv γw.st κ ctx cd todo key endk kk e ro
       Q) $$ [$HrvI $Hrd $Hback $Hau $Hctx $Hκ $Hkey $Hend]
     as %r %err Hr
   iapply HΦ; iunfold mvccReaders; iexact Hr
@@ -715,7 +715,7 @@ theorem store.Rev.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     imod mvcc.rdSupply_lend s γ $$ [$Hsup $Hlc1 $Hrt] with ⟨Hrd, Hback⟩
     imodintro
     iunfold mvccState at Hau
-    wp_apply (readView_Rev_cb hTODO hRead hRev hEnd s rv γ Q) $$ [$HrvI $Hrd $Hback $Hau] as %r Hr
+    wp_apply (readView.Rev.wp_proofCb hTODO hRead hRev hEnd s rv γ Q) $$ [$HrvI $Hrd $Hback $Hau] as %r Hr
     iapply HΦ
     icases Hr with ⟨Hr1, Hr2⟩
     iframe Hr2
@@ -730,7 +730,7 @@ theorem store.Rev.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     imodintro
     iunfold mvccState at Hau
     iapply wp_fupd
-    wp_apply (readView_Rev_cbBare hTODO hReadB hRevB hEndB s rv γ Q) $$ [$HrvI $Hsl $Ht0 $Hau]
+    wp_apply (readView.Rev.wp_proofCbBare hTODO hReadB hRevB hEndB s rv γ Q) $$ [$HrvI $Hsl $Ht0 $Hau]
       as %r ⟨Hsl, Ht0, Hr⟩
     imod Hback $$ Hsl Ht0 with Hrt
     imodintro
@@ -759,7 +759,7 @@ theorem store.FirstRev.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG)
     imod mvcc.rdSupply_lend s γ $$ [$Hsup $Hlc1 $Hrt] with ⟨Hrd, Hback⟩
     imodintro
     iunfold mvccState at Hau
-    wp_apply (readView_FirstRev_cb hTODO hRead hFR hEnd s rv γ Q) $$ [$HrvI $Hrd $Hback $Hau]
+    wp_apply (readView.FirstRev.wp_proofCb hTODO hRead hFR hEnd s rv γ Q) $$ [$HrvI $Hrd $Hback $Hau]
       as %r Hr
     iapply HΦ
     icases Hr with ⟨Hr1, Hr2⟩
@@ -775,7 +775,7 @@ theorem store.FirstRev.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG)
     imodintro
     iunfold mvccState at Hau
     iapply wp_fupd
-    wp_apply (readView_FirstRev_cbBare hTODO hReadB hFRB hEndB s rv γ Q) $$ [$HrvI $Hsl $Ht0 $Hau]
+    wp_apply (readView.FirstRev.wp_proofCbBare hTODO hReadB hFRB hEndB s rv γ Q) $$ [$HrvI $Hsl $Ht0 $Hau]
       as %r ⟨Hsl, Ht0, Hr⟩
     imod Hback $$ Hsl Ht0 with Hrt
     imodintro
@@ -800,7 +800,7 @@ theorem store.Range.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
   imod mvcc.rdSupply_lend s γ $$ [$Hsup $Hlc1 $Hrt] with ⟨Hrd, Hback⟩
   imodintro
   iunfold mvccState at Hau
-  wp_apply (readView_Range_cb hTODO hRead hRange hRangeW hEnd s rv γ κ ctx cd todo key endk kk e ro
+  wp_apply (readView.Range.wp_proofCb hTODO hRead hRange hRangeW hEnd s rv γ κ ctx cd todo key endk kk e ro
       Q) $$ [$HrvI $Hrd $Hback $Hau $Hctx $Hκ $Hkey $Hend]
     as %r %err Hr
   iapply HΦ; iunfold mvccReaders; iexact Hr

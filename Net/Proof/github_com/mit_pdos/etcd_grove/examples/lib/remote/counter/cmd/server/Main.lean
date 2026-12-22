@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 variable [package_sem' : cmd.server.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 
-theorem wp_main (wp_Server : counter.Server.spec (GF := GF) (hG := hG)) (γs : GName) :
+theorem main.wp_proof (wp_Server : counter.Server.spec (GF := GF) (hG := hG)) (γs : GName) :
     {{ isPkgInit (PROP := IProp GF)
           pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.cmd.server ∗
         remoteAddr (Gg := hG.goose_globalGS) (cR (GF := GF) γs) go!"127.0.0.1:7301" ∗

@@ -103,7 +103,7 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
             iright; iexists (x, s0, i); iframe
           rw [decide_eq_false (show e ≠ W64 4 from he4)]
           try wp_auto
-          wp_apply os.wp_modelErrno
+          wp_apply os.modelErrno.wp_proof
           try wp_auto
           wp_apply os.wp_pathError_errnoV _ _ e as %perr #Hok
           try wp_auto
@@ -179,7 +179,7 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
           try wp_auto
           rw [decide_eq_false (show e ≠ W64 4 from he4)]
           try wp_auto
-          wp_apply os.wp_modelErrno
+          wp_apply os.modelErrno.wp_proof
           try wp_auto
           wp_apply os.wp_pathError_errnoV _ _ e as %perr #Hok
           try wp_auto
@@ -226,7 +226,7 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
         try wp_auto
         rw [decide_eq_false (show e ≠ W64 4 from he4)]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
         wp_apply os.wp_pathError_errnoV _ _ e as %perr #Hok
         try wp_auto
@@ -271,7 +271,7 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
       iright; iexists (x, sx, i); iframe
     rw [decide_eq_false (show e ≠ W64 4 from he4)]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
     wp_apply os.wp_pathError_errnoV _ _ e as %perr #Hok
     try wp_auto

@@ -51,7 +51,7 @@ theorem de_dead_recv_clause {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] 
   iframe; iframe #
   inext; iintro %v Hf; iexfalso; iexact Hf
 
-theorem github_com.hashicorp.raft.deferError.Error.wp_lf (f : Loc) (Q : GoInterface → IProp GF) :
+theorem github_com.hashicorp.raft.deferError.Error.wp_proofLf (f : Loc) (Q : GoInterface → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ deferWait (f.[logFuture, go!"deferError"]) Q }}
     (App (Val (f @!! go.GoType.PointerType logFuture.ty @!! go!"Error")) (Val #()))
   {{ (err : GoInterface), RET #err; Q err }} := by
@@ -100,7 +100,7 @@ theorem github_com.hashicorp.raft.deferError.Error.wp_lf (f : Loc) (Q : GoInterf
   iapply BigAndL.bigAndL_nil.2
   itrivial
 
-theorem github_com.hashicorp.raft.deferError.Error.wp_vf (f : Loc) (Q : GoInterface → IProp GF) :
+theorem github_com.hashicorp.raft.deferError.Error.wp_proofVf (f : Loc) (Q : GoInterface → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ deferWait (f.[verifyFuture, go!"deferError"]) Q }}
     (App (Val (f @!! go.GoType.PointerType verifyFuture.ty @!! go!"Error")) (Val #()))
   {{ (err : GoInterface), RET #err; Q err }} := by
@@ -149,7 +149,7 @@ theorem github_com.hashicorp.raft.deferError.Error.wp_vf (f : Loc) (Q : GoInterf
   iapply BigAndL.bigAndL_nil.2
   itrivial
 
-theorem github_com.hashicorp.raft.deferError.Error.wp_ltf (f : Loc) (Q : GoInterface → IProp GF) :
+theorem github_com.hashicorp.raft.deferError.Error.wp_proofLtf (f : Loc) (Q : GoInterface → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ deferWait (f.[leadershipTransferFuture, go!"deferError"]) Q }}
     (App (Val (f @!! go.GoType.PointerType leadershipTransferFuture.ty @!! go!"Error")) (Val #()))
   {{ (err : GoInterface), RET #err; Q err }} := by
@@ -198,7 +198,7 @@ theorem github_com.hashicorp.raft.deferError.Error.wp_ltf (f : Loc) (Q : GoInter
   iapply BigAndL.bigAndL_nil.2
   itrivial
 
-theorem github_com.hashicorp.raft.deferError.Error.wp_usf (f : Loc) (Q : GoInterface → IProp GF) :
+theorem github_com.hashicorp.raft.deferError.Error.wp_proofUsf (f : Loc) (Q : GoInterface → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ deferWait (f.[userSnapshotFuture, go!"deferError"]) Q }}
     (App (Val (f @!! go.GoType.PointerType userSnapshotFuture.ty @!! go!"Error")) (Val #()))
   {{ (err : GoInterface), RET #err; Q err }} := by
@@ -247,7 +247,7 @@ theorem github_com.hashicorp.raft.deferError.Error.wp_usf (f : Loc) (Q : GoInter
   iapply BigAndL.bigAndL_nil.2
   itrivial
 
-theorem github_com.hashicorp.raft.deferError.Error.wp_d (f : Loc) (Q : GoInterface → IProp GF) :
+theorem github_com.hashicorp.raft.deferError.Error.wp_proofD (f : Loc) (Q : GoInterface → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ deferWait (f) Q }}
     (App (Val (f @!! go.GoType.PointerType deferError.ty @!! go!"Error")) (Val #()))
   {{ (err : GoInterface), RET #err; Q err }} := by
@@ -295,7 +295,7 @@ theorem github_com.hashicorp.raft.deferError.Error.wp_d (f : Loc) (Q : GoInterfa
   itrivial
 
 /-- (stage 4) Through `*configurationChangeFuture` (promoted through its embedded `logFuture`). -/
-theorem github_com.hashicorp.raft.deferError.Error.wp_ccf (f : Loc) (Q : GoInterface → IProp GF) :
+theorem github_com.hashicorp.raft.deferError.Error.wp_proofCcf (f : Loc) (Q : GoInterface → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
      deferWait ((f.[configurationChangeFuture, go!"logFuture"]).[logFuture, go!"deferError"]) Q }}
     (App (Val (f @!! go.GoType.PointerType configurationChangeFuture.ty @!! go!"Error")) (Val #()))
@@ -350,9 +350,9 @@ theorem github_com.hashicorp.raft.deferError.Error.wp_ccf (f : Loc) (Q : GoInter
 
 theorem github_com.hashicorp.raft.deferError.Error.wp_proof :
     github_com.hashicorp.raft.deferError.Error.spec (GF := GF) (hG := hG) :=
-  ⟨github_com.hashicorp.raft.deferError.Error.wp_lf, github_com.hashicorp.raft.deferError.Error.wp_vf,
-    github_com.hashicorp.raft.deferError.Error.wp_ltf, github_com.hashicorp.raft.deferError.Error.wp_usf,
-    github_com.hashicorp.raft.deferError.Error.wp_ccf, github_com.hashicorp.raft.deferError.Error.wp_d⟩
+  ⟨github_com.hashicorp.raft.deferError.Error.wp_proofLf, github_com.hashicorp.raft.deferError.Error.wp_proofVf,
+    github_com.hashicorp.raft.deferError.Error.wp_proofLtf, github_com.hashicorp.raft.deferError.Error.wp_proofUsf,
+    github_com.hashicorp.raft.deferError.Error.wp_proofCcf, github_com.hashicorp.raft.deferError.Error.wp_proofD⟩
 
 end proof
 

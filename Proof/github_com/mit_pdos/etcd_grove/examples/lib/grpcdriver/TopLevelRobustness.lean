@@ -94,7 +94,7 @@ theorem grpcdriver_robust : grpcdriver_robust.spec := by
       ihave #Haddr' : grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) drvAddr
           (drvSvc (GF := NetFs.kvraftGF) γid) $$ []
       · rw [drvSvc_eq_G]; iexact Haddr
-      wp_apply (cmd.server.wp_main grpcdriver.wp_Server π σ γid) $$ []
+      wp_apply (cmd.server.main.wp_proof grpcdriver.wp_Server π σ γid) $$ []
       · iframe #
       try wp_auto
       itrivial
@@ -114,7 +114,7 @@ theorem grpcdriver_robust : grpcdriver_robust.spec := by
       ihave #Haddr' : grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) drvAddr
           (drvSvc (GF := NetFs.kvraftGF) γid) $$ []
       · rw [drvSvc_eq_G]; iexact Haddr
-      wp_apply (cmd.client.wp_main grpcdriver.wp_Client π σ γid) $$ [Hth Hids] as -
+      wp_apply (cmd.client.main.wp_proof grpcdriver.wp_Client π σ γid) $$ [Hth Hids] as -
       · iframe #
         iframe
         ipureintro; exact Nat.le_trans hTb (by decide)

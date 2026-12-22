@@ -58,7 +58,7 @@ theorem wp_errorsNew_NE (msg : GoString) (h : msg ≠ []) :
   · ipureintro; exact errorString_isError
   iexact Hx
 
-theorem wp_sendCommitToPrev (cfg : Cfg GF) (n : Loc) (lg : Loc) (hlg : StdLogger lg)
+theorem node.Node.sendCommitToPrev.wp_proof (cfg : Cfg GF) (n : Loc) (lg : Loc) (hlg : StdLogger lg)
     (prev : node.neighbor) (k : GoString) (v : w64) (hk : keyOk k) :
     ⊢ ∀ Φ : val → IProp GF,
       isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.node -∗
@@ -109,7 +109,7 @@ theorem wp_sendCommitToPrev (cfg : Cfg GF) (n : Loc) (lg : Loc) (hlg : StdLogger
 theorem hasVer_write (S : StoreS) (k x : GoString) (v : w64) : (S.write k x v).hasVer k v = true :=
   (StoreS.hasVer_iff _ k v).2 ⟨x, false, (StoreS.mem_write S k x v _).2 (Or.inr rfl)⟩
 
-theorem wp_Write (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
+theorem node.Node.Write.wp_proof (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
     (k : GoString) (sl : GoSlice) (x : GoString) (v : w64) (Φ : val → IProp GF) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.node -∗
       isNode cfg n a -∗ sl ↦*□ x -∗ valsElem cfg.γ v k x -∗
@@ -200,7 +200,7 @@ theorem wp_Write (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
         iapply HΦ; iright; iexact Herr'
   · simp only [Bool.not_true]
     wp_auto
-    wp_apply (wp_commitM HL cfg n a (interface.ok e) γs nbM latM h true nbrs lat (S.write k x v) k v)
+    wp_apply (node.Node.commit.wp_proofM HL cfg n a (interface.ok e) γs nbM latM h true nbrs lat (S.write k x v) k v)
       $$ [Hh Ht Hnbm Hlatm HS Htail Hlc1]
     · iframe Hctx Hfields
       unfold lockedState
@@ -224,13 +224,13 @@ theorem wp_Write (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
       iexists h, true, nbrs, _, _
       iframe; iframe #
       ipureintro; exact HlatS'
-    wp_apply wp_sendCommitToPrev (hlg := Hch.2) (hk := Hko) $$ Hpkg Hlog Hprev Hcv
+    wp_apply node.Node.sendCommitToPrev.wp_proof (hlg := Hch.2) (hk := Hko) $$ Hpkg Hlog Hprev Hcv
     iintro %err -
     wp_auto
     iapply HΦ; ileft; iframe Hcv; ipureintro; rfl
 
 /-- `n.commitAndSend(k, v)` of a committed version. -/
-theorem wp_commitAndSend (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
+theorem node.Node.commitAndSend.wp_proof (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
     (k : GoString) (v : w64) (Φ : val → IProp GF) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.node -∗
       isNode cfg n a -∗ cvLb cfg.γ k v -∗
@@ -251,7 +251,7 @@ theorem wp_commitAndSend (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : Go
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] with ⟨Hlocked, Hlk⟩
   iunfold lockInv at Hlk
   icases Hlk with ⟨%h, %t, %nbrs, %lat, %S, Hls, Hrole⟩
-  wp_apply (wp_commitM HL cfg n a st γs nbM latM h t nbrs lat S k v) $$ [Hls]
+  wp_apply (node.Node.commit.wp_proofM HL cfg n a st γs nbM latM h t nbrs lat S k v) $$ [Hls]
   · iframe Hctx Hfields Hls
     ileft; iexact Hcv
   iintro %err Hres
@@ -290,12 +290,12 @@ theorem wp_commitAndSend (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : Go
       ipureintro; exact HlatS
     wp_if_destruct
     · iapply HΦ; ileft; ipureintro; rfl
-    · wp_apply wp_sendCommitToPrev (hlg := Hch.2) (hk := Hko) $$ Hpkg Hlog Hprev Hcv
+    · wp_apply node.Node.sendCommitToPrev.wp_proof (hlg := Hch.2) (hk := Hko) $$ Hpkg Hlog Hprev Hcv
       iintro %err Herr
       wp_auto
       iapply HΦ $$ Herr
 
-theorem wp_Commit (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
+theorem node.Node.Commit.wp_proof (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
     (k : GoString) (v : w64) (Φ : val → IProp GF) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.node -∗
       isNode cfg n a -∗ cvLb cfg.γ k v -∗
@@ -306,7 +306,7 @@ theorem wp_Commit (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
   wp_method_call
   wp_call
   wp_auto
-  wp_apply wp_commitAndSend HL cfg n a k v $$ Hpkg Hn Hcv
+  wp_apply node.Node.commitAndSend.wp_proof HL cfg n a k v $$ Hpkg Hn Hcv
   iintro %err Herr
   wp_auto
   iapply HΦ $$ Herr

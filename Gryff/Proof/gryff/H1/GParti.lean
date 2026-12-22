@@ -44,7 +44,7 @@ variable [strconvA : strconv.Assumptions] -- N-5
 set_option goose.wp.extras true
 
 /-- `replyRead1Replica(q, rp)`: the owed reply goes to `q` (itself: its channel). -/
-theorem wp_replyRead1Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem Replica.replyRead1Replica.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (rp : Loc) (g : src.gryffproto.Read1Reply) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.read1Reply (read1ReplyOf g)) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -101,7 +101,7 @@ theorem wp_replyRead1Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mod
     iapply HΦ; iexact Hpend
 
 /-- `replyRead2Replica(q, rp)`: the owed reply goes to `q` (itself: its channel). -/
-theorem wp_replyRead2Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem Replica.replyRead2Replica.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (rp : Loc) (g : src.gryffproto.Read2Reply) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.read2Reply (read2ReplyOf g)) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -158,7 +158,7 @@ theorem wp_replyRead2Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mod
     iapply HΦ; iexact Hpend
 
 /-- `replyWrite1Replica(q, rp)`: the owed reply goes to `q` (itself: its channel). -/
-theorem wp_replyWrite1Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem Replica.replyWrite1Replica.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (rp : Loc) (g : src.gryffproto.Write1Reply) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.write1Reply (write1ReplyOf g)) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -215,7 +215,7 @@ theorem wp_replyWrite1Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
     iapply HΦ; iexact Hpend
 
 /-- `replyWrite2Replica(q, rp)`: the owed reply goes to `q` (itself: its channel). -/
-theorem wp_replyWrite2Replica (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem Replica.replyWrite2Replica.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (rp : Loc) (g : src.gryffproto.Write2Reply) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.write2Reply (write2ReplyOf g)) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -321,7 +321,7 @@ theorem handleRead1Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : 
     g.D' g.Vt' rfl rfl Hid hst
   simp only [read1Of] at hspec
   wp_apply hspec $$ [$Hpc $Hpa $Hip $Hval $fD $fVt] as %rp ⟨Hpa, Hval, %g', Hrp, %Ho⟩
-  wp_apply (wp_replyRead1Replica γ ρ k r gR h t _ rp g' o1 [] Ho) $$
+  wp_apply (Replica.replyRead1Replica.wp_proof γ ρ k r gR h t _ rp g' o1 [] Ho) $$
     [$Hpkg $Hrep $HgR $HId $Hgen $Hfix $Hrp $Hpend] as Hpend
   iapply HΦ
   iframe Hpend
@@ -352,7 +352,7 @@ theorem handleRead2Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : 
     (read2Of g) g.Vt' g.UpdateId' rfl hst
   simp only [read2Of] at hspec
   wp_apply hspec $$ [$Hpc $Hpa $Hip $Hval] as %rp ⟨Hpa, Hval, %g', Hrp, %Ho⟩
-  wp_apply (wp_replyRead2Replica γ ρ k r gR h t _ rp g' o1 [] Ho) $$
+  wp_apply (Replica.replyRead2Replica.wp_proof γ ρ k r gR h t _ rp g' o1 [] Ho) $$
     [$Hpkg $Hrep $HgR $HId $Hgen $Hfix $Hrp $Hpend] as Hpend
   iapply HΦ
   iframe Hpend
@@ -383,7 +383,7 @@ theorem handleWrite2Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k :
     (write2Of g) g.Vt' rfl Hid hst
   simp only [write2Of] at hspec
   wp_apply hspec $$ [$Hpc $Hpa $Hip $Hval] as %rp ⟨Hpa, Hval, %g', Hrp, %Ho⟩
-  wp_apply (wp_replyWrite2Replica γ ρ k r gR h t _ rp g' o1 [] Ho) $$
+  wp_apply (Replica.replyWrite2Replica.wp_proof γ ρ k r gR h t _ rp g' o1 [] Ho) $$
     [$Hpkg $Hrep $HgR $HId $Hgen $Hfix $Hrp $Hpend] as Hpend
   iapply HΦ
   iframe Hpend
@@ -430,7 +430,7 @@ theorem handleWrite1Proxied.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k :
     try wp_auto
     wp_if_destruct
     · exact absurd rfl Hnn
-    · wp_apply (wp_replyWrite1Replica γ ρ k r gR h t _ rp g' o1 [] Ho) $$
+    · wp_apply (Replica.replyWrite1Replica.wp_proof γ ρ k r gR h t _ rp g' o1 [] Ho) $$
         [$Hpkg $Hrep $HgR $HId $Hgen $Hfix $Hrp $Hpend] as Hpend
       iapply HΦ
       iframe Hpend

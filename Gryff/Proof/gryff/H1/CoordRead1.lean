@@ -316,7 +316,7 @@ theorem GryffCoordinator.HandleRead1Reply.wp_proof (ρ : Repl2Names) (co : Loc) 
         have hmt : tagOf gm.T' = mx.t := by rw [← Hgmv]; rfl
         rw [decide_eq_false Hnn]
         wp_auto
-        wp_apply Tag.wp_GreaterThan $$ [$gvT] as -
+        wp_apply Tag.GreaterThan.wp_proofGreaterThan $$ [$gvT] as -
         rw [hvt, hmt]
         cases hgt : m.vt.t.gt mx.t
         · have hnew : r1New read m = false := by simp [r1New, hmx, hgt]

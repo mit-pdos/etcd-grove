@@ -89,7 +89,7 @@ theorem client_check' (γm : GName) (cn : Nat) (γ : FNames) (out resp : List w8
       sentAll γ.u out -∗ sentLb γ.d resp ={⊤}=∗ ⌜resp <+: out⌝ ∗ sentAll γ.u out :=
   client_check γm cn γ out resp
 
-theorem wp_serveConn
+theorem serveConn.wp_proof
     (wp_ReadFull : wire.ReadFull.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
@@ -248,7 +248,7 @@ theorem wp_serveConn
   iframe Hend Hr Hv Hlb2
 
 
-theorem wp_Serve
+theorem Serve.wp_proof
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_ReadFull : wire.ReadFull.spec (GF := GF) (hG := hG))
@@ -290,7 +290,7 @@ theorem wp_Serve
     · -- a connection: serve it
       subst Herr
       wp_auto
-      wp_apply wp_serveConn wp_ReadFull wp_Write wp_Close γm c cn eof ed $$ [Hproto]
+      wp_apply serveConn.wp_proof wp_ReadFull wp_Write wp_Close γm c cn eof ed $$ [Hproto]
       · iframe Hinvs Hc Hproto Heof Hed
       wp_for_post
       iframe
@@ -307,7 +307,7 @@ theorem wp_Serve
     iapply HΦ
     itrivial
 
-theorem wp_exchange
+theorem exchange.wp_proof
     (wp_ReadFull : wire.ReadFull.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (γm : GName) (c : GoInterface) (cn : Nat) (γ : FNames) (req : GoSlice) (reqbs : List w8)
@@ -479,7 +479,7 @@ theorem wp_exchange
   iframe Hend Hout Hr HlbB
 
 
-theorem wp_Call
+theorem Call.wp_proof
     (wp_RandomInt : wire.RandomInt.spec (GF := GF) (hG := hG))
     (wp_RandomBytes : wire.RandomBytes.spec (GF := GF) (hG := hG))
     (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
@@ -536,7 +536,7 @@ theorem wp_Call
       have hbs : bs.length < 256 := by
         have h255 : sint.Z (W64 255) = 255 := rfl
         rw [Hbs]; show (sint.Z m).toNat < 256; omega
-      wp_apply wp_exchange wp_ReadFull wp_Write γm _ cn γ sl bs NetEnd.fresh out eof ed hbs
+      wp_apply exchange.wp_proof wp_ReadFull wp_Write γm _ cn γ sl bs NetEnd.fresh out eof ed hbs
           $$ [Hsl Hend Hout Hr]
         as %ok ⟨%out', Hend, Hout, Hres⟩
       · iframe Hinvs Hname Hsl Hend Hout Hr Hlb Heof Hed
@@ -579,7 +579,7 @@ theorem wp_Call
     itrivial
 
 
-theorem wp_SendJunk
+theorem SendJunk.wp_proof
     (wp_RandomInt : wire.RandomInt.spec (GF := GF) (hG := hG))
     (wp_RandomBytes : wire.RandomBytes.spec (GF := GF) (hG := hG))
     (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))

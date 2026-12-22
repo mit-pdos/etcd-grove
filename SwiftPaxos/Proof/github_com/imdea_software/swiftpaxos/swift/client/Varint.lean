@@ -118,7 +118,7 @@ theorem uvDec_acc_lt (acc : List w8) (c : w8) (hl : acc.length ≤ 9)
     have : (128 : Nat) ^ 9 + 128 ^ 9 = 2 ^ 64 := by decide
     omega
 
-theorem wp_readUvarint (br : Loc) (rd : GoInterface) (I : List w8 → IProp GF) (R : List w8)
+theorem readUvarint.wp_proof (br : Loc) (rd : GoInterface) (I : List w8 → IProp GF) (R : List w8)
     (ov : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
         bufio.readerOk rd I ∗ bufio.ownReader br rd I R ∗
@@ -244,7 +244,7 @@ theorem wp_readUvarint (br : Loc) (rd : GoInterface) (I : List w8 → IProp GF) 
 /-- Zig-zag decoding (`readVarint`): `u >> 1`, complemented when `u` is odd. -/
 def unzigzag (u : w64) : w64 := if u &&& W64 1 = W64 0 then u >>> W64 1 else ~~~(u >>> W64 1)
 
-theorem wp_readVarint (br : Loc) (rd : GoInterface) (I : List w8 → IProp GF) (R : List w8)
+theorem readVarint.wp_proof (br : Loc) (rd : GoInterface) (I : List w8 → IProp GF) (R : List w8)
     (ov : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
         bufio.readerOk rd I ∗ bufio.ownReader br rd I R ∗
@@ -258,7 +258,7 @@ theorem wp_readVarint (br : Loc) (rd : GoInterface) (I : List w8 → IProp GF) (
           x = unzigzag (W64 (sp.uvDec data : Int))⌝ }} := by
   wp_start as ⟨#Hrd, Hown, #Hov, %Hovn⟩
   wp_auto
-  wp_apply wp_readUvarint br rd I R ov $$ [$Hrd $Hown $Hov] as %ux %err ⟨%data, Hown, %Hd⟩
+  wp_apply readUvarint.wp_proof br rd I R ov $$ [$Hrd $Hown $Hov] as %ux %err ⟨%data, Hown, %Hd⟩
   · ipureintro; exact Hovn
   by_cases h1 : ux &&& W64 1 = W64 0
   · rw [decide_eq_true h1]

@@ -76,7 +76,7 @@ theorem dataU.Finalize_freshWalk [HasExt reflectExt] (c : DataNU) (img : GooseLo
   ihave #HBG := backend.isBackendSG_isBackendG (openingGate 2 g.γb γA) d.γB d.P _ _ _ _ d.be Pr $$ HBS
   ihave #HB : backend.isBackend d.γB d.P (mvcc.api.mvccW d.gx) Pk d.be Pr $$ []
   · iapply backend.isBackendG_release (openingGate 2 g.γb γA) d.γB d.P _ Pk d.be Pr $$ HBG HGall
-  have h' := bootstrappedCluster.Finalize.wp_freshWriter membership.RaftCluster.wp_IDO
+  have h' := bootstrappedCluster.Finalize.wp_proofFreshWriter membership.RaftCluster.wp_IDO
       membership.RaftCluster.wp_SetID schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackendFresh
       membership.RaftCluster.wp_Members membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_IsIDRemoved
       wp_bootClusterRows cfg U c' s bc sto bk bw d (mvcc.api.mvccW d.gx) Pk D

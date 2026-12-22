@@ -32,7 +32,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-theorem auth.authStore.UserAdd.wp_tie
+theorem auth.authStore.UserAdd.wp_proofTie
     (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_selectPassword : auth.authStore.selectPassword.spec (GF := GF) (hG := hG))
@@ -439,7 +439,7 @@ theorem auth.authStore.UserAdd.wp_proof
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     auth.authStore.UserAdd.spec (GF := GF) (hG := hG) :=
-  auth.authStore.UserAdd.spec_of_T (auth.authStore.UserAdd.wp_tie h_commitRevision h_refresh h_selectPassword h_String h_Info)
+  auth.authStore.UserAdd.spec_of_T (auth.authStore.UserAdd.wp_proofTie h_commitRevision h_refresh h_selectPassword h_String h_Info)
 
 end proof
 

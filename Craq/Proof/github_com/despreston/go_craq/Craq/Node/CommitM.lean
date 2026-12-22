@@ -102,7 +102,7 @@ theorem commit_shift (HL : Laws (GF := GF)) (cfg : Cfg GF) (t : Bool) (lat : GMa
     intro k'
     rw [latOf_bumpLat, HL.cvOf_commit, HlatL k, HlatL k']
 
-theorem wp_commitM (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString) (st : GoInterface)
+theorem node.Node.commit.wp_proofM (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString) (st : GoInterface)
     (γs : GName) (nbM latM : Loc) (h t : Bool) (nbrs : GMap w64 node.neighbor)
     (lat : GMap GoString w64) (S : StoreS) (k : GoString) (v : w64) :
     ⊢ ∀ Φ : val → IProp GF,

@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/google_golang_org/protobuf/proto/MergePb.lean`: `Merge(dst, src)` is
 `modelOf(dst).PbModelMerge(modelOf(src).PbModelSelf())` (`models/protobuf-go/proto/merge.go`): both `modelOf`s
-succeed (`wp_modelOf_pb`), `PbModelSelf` gives the source back, `PbModelMerge` merges and returns `true`
+succeed (`modelOf.wp_proofPb`), `PbModelSelf` gives the source back, `PbModelMerge` merges and returns `true`
 (`PbMergeOk`), so `Merge` does not reach `stuck`.
 -/
 module
@@ -32,9 +32,9 @@ theorem proto.MergePb.wp_proof : proto.MergePb.spec (GF := GF) (hG := hG) := by
   obtain ⟨hty, wp_Self, wp_Merge⟩ := hM
   wp_start as ⟨Hd, #Hro⟩
   wp_auto
-  wp_apply (wp_modelOf_pb I hty src)
+  wp_apply (modelOf.wp_proofPb I hty src)
   wp_apply (wp_Self src)
-  wp_apply (wp_modelOf_pb I hty dst)
+  wp_apply (modelOf.wp_proofPb I hty dst)
   wp_apply (wp_Merge dst c src cs) $$ [$Hd $Hro] as Hd
   iapply HΦ
   iexact Hd

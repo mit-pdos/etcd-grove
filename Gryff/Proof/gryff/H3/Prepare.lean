@@ -3,7 +3,7 @@ Ported from dsverify-lab examples/gryff/proof/GryffProof/H3/Prepare.lean (run gr
 
 Unit H3: `handlePrepare` (an acceptor's answer to a Prepare).
 
-In a section with one `HeapGS` (hub request H2-R0 / H3-R0): `handlePrepare_wp'` is the frozen
+In a section with one `HeapGS` (hub request H2-R0 / H3-R0): `EPaxosRMWHandler.handlePrepare.wp_proof'` is the frozen
 `handlePrepare.wp`'s statement.
 -/
 module
@@ -38,7 +38,7 @@ variable [strconvA : strconv.Assumptions] -- N-5
 
 set_option goose.wp.extras true
 
-theorem handlePrepare_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
+theorem EPaxosRMWHandler.handlePrepare.wp_proof' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.PrepareM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.prepare m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -155,7 +155,7 @@ theorem handlePrepare_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.
     · ipureintro; exact ⟨trivial, HpInn⟩
     imod Hep
     have hLq : g.LeaderId' = rid32 q := by rw [hq]; rfl
-    wp_apply replyPrepare_wp γ ρ k q r gR h t pR _ [] hqk _ hLq $$ [Hrm Hpend] as ⟨Hrm, Hpend⟩
+    wp_apply EPaxosRMWHandler.replyPrepare.wp_proof γ ρ k q r gR h t pR _ [] hqk _ hLq $$ [Hrm Hpend] as ⟨Hrm, Hpend⟩
     · iframe Hrm Hpend
       ihave #Hcodes := genericOk_prepCodes γ ρ k r gR h $$ Hok
       unfold recFixed
@@ -237,7 +237,7 @@ theorem handlePrepare_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.
       exact hco
     imod Hep
     have hLq : g.LeaderId' = rid32 q := by rw [hq]; rfl
-    wp_apply replyPrepare_wp γ ρ k q r gR h t pR _ [] hqk _ hLq $$ [Hrm Hpend] as ⟨Hrm, Hpend⟩
+    wp_apply EPaxosRMWHandler.replyPrepare.wp_proof γ ρ k q r gR h t pR _ [] hqk _ hLq $$ [Hrm Hpend] as ⟨Hrm, Hpend⟩
     · iframe Hrm Hpend
       ihave #Hcodes := genericOk_prepCodes γ ρ k r gR h $$ Hok
       unfold recFixed
@@ -255,7 +255,7 @@ theorem handlePrepare_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.
 /-- The frozen `handlePrepare.wp`'s statement (`Replica2/Specs.lean`), proved. -/
 theorem handlePrepare_wp_frozen (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.PrepareM) : epHandlerSpec γ ρ k r h go!"handlePrepare" (.prepare m) :=
-  fun p t s s' outs hstep => handlePrepare_wp' γ ρ k r h p m t s s' outs hstep
+  fun p t s s' outs hstep => EPaxosRMWHandler.handlePrepare.wp_proof' γ ρ k r h p m t s s' outs hstep
 
 end
 

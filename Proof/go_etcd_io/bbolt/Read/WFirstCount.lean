@@ -37,7 +37,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **A page reference's count**: its page's header count. -/
-theorem wp_count_page
+theorem elemRef.count.wp_proofPage
     (hCnt : internal.common.Page.Count.spec (GF := GF) (hG := hG))
     (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (ptr : Loc) (e : elemRef)
     (src : Src) (pg : List w8) (hnn : e.node' = null)
@@ -74,7 +74,7 @@ theorem wp_count_page
   iframe
 
 /-- **A node reference's count**: its live node's entries. -/
-theorem wp_count_node
+theorem elemRef.count.wp_proofNode
     (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (bl : Loc) (B : BRec)
     (ptr : Loc) (e : elemRef) (rn : NRec) (hB : X.t.bs !! bl = some B) (hnn : e.node' ≠ null)
     (hrn : B.ns !! e.node' = some rn) (hlv : e.node' ∈ X.live) :

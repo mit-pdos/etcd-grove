@@ -150,7 +150,7 @@ theorem GryffCoordinator.HandleWrite2Reply.wp_proof (ρ : Repl2Names) (co : Loc)
       have hWT : g2.WriteTag' = g.WriteTag' := by rw [Hgs]
       rw [hWT]
       wp_auto
-      wp_apply Tag.wp_LessThan $$ [$Ha] as Ha
+      wp_apply Tag.LessThan.wp_proof $$ [$Ha] as Ha
       wp_join iprop(∃ mat' : src.gryffproto.Tag, write_ptr ↦ p ∗ c_ptr ↦ co ∗ p ↦ g2 ∗
           co.[src.gryffcommon.GryffCoordinator, go!"maxAppliedTag"] ↦ mat') at next
         with [Ha write c Hp] as ⟨%mat', write, c, Hp, Ha⟩
@@ -172,7 +172,7 @@ theorem GryffCoordinator.HandleWrite2Reply.wp_proof (ρ : Repl2Names) (co : Loc)
       simp only [Option.getD_some]
       icases mtCell_acc p0 _ mat' $$ [Hmtm Ha] with ⟨%dq0, %gt0, Hp0, Hp0back⟩
       · iframe Hmtm Ha
-      wp_apply Tag.wp_LessThan $$ [$Hp0] as Hp0
+      wp_apply Tag.LessThan.wp_proof $$ [$Hp0] as Hp0
       ihave Hp0b := Hp0back $$ Hp0
       icases Hp0b with ⟨Ha, Hmtm⟩
       wp_join iprop(∃ mt' : GMap w64 Loc, write_ptr ↦ p ∗ c_ptr ↦ co ∗ p ↦ g2 ∗ g.Op' ↦ op ∗

@@ -89,7 +89,7 @@ theorem os.osPathS_joinPath (R : Roots) (r : GoString) (j0 : Ino) (cs : List GoS
 
 -- `os.Mkdir.wp_takenS` is in `MkdirParts.lean` (over Go's `os.Mkdir`, 2026-11-24). Go's `MkdirAll`
 -- recurses through the strict ancestors of a root, each a `Stat` (`modelStatAbove`), a `Mkdir`
--- (`os.Mkdir.wp_notTree`) and an `Lstat`: `os.MkdirAll.wp_aboveS`, by strong induction on the
+-- (`os.Mkdir.wp_proofNotTree`) and an `Lstat`: `os.MkdirAll.wp_proofAboveS`, by strong induction on the
 -- path's length (`os.rootsAbove_parent`). Its errors are ones `fmt` formats (`fmtErrorOkOrNil`, from
 -- `syscall.errnoOk`): the `Mkdir`s' `*PathError`s and `&PathError{"mkdir", p, ENOTDIR}`
 -- (`wp_pathErrorAlloc_ok`, `MkdirParts.lean`).
@@ -118,7 +118,7 @@ theorem os.rootsAbove_ne_nil {R : Roots} {p : GoString} (h : RootsAbove R p) : p
   · simp
   · exact hne
 
-/-- `PathKind` of a strict ancestor of a root, as `os.Mkdir.wp_notTree` asks it. -/
+/-- `PathKind` of a strict ancestor of a root, as `os.Mkdir.wp_proofNotTree` asks it. -/
 theorem os.pathKind_above_notTree (R : Roots) (p : GoString) (hp : RootsAbove R p)
     (Φ : val → IProp GF) :
     osInv (GF := GF) ∗ osSharedInv R ∗ (∀ k : w64, ⌜k ≠ W64 1⌝ -∗ Φ #k) ⊢
@@ -129,7 +129,7 @@ theorem os.pathKind_above_notTree (R : Roots) (p : GoString) (hp : RootsAbove R 
   iapply HΦ
   ipureintro; decide
 
-/-- `PathKind` of a root, as `os.Mkdir.wp_notTree` asks it. -/
+/-- `PathKind` of a root, as `os.Mkdir.wp_proofNotTree` asks it. -/
 theorem os.pathKind_root_notTree (R : Roots) (r : GoString) (j0 : Ino) (hR : RootsOk R)
     (hm : (r, j0) ∈ R) (Φ : val → IProp GF) :
     osInv (GF := GF) ∗ osSharedInv R ∗ (∀ k : w64, ⌜k ≠ W64 1⌝ -∗ Φ #k) ⊢
@@ -145,15 +145,15 @@ theorem os.pathKind_root_notTree (R : Roots) (r : GoString) (j0 : Ino) (hR : Roo
 
 set_option hygiene false in
 /-- The end of `MkdirAll(p)` at a strict ancestor `p` of a root (`hp`), after its parent: `Mkdir`
-(`os.Mkdir.wp_notTree`: an error), `Lstat`, `IsDir`. -/
+(`os.Mkdir.wp_proofNotTree`: an error), `Lstat`, `IsDir`. -/
 local macro "mkdirall_above_tail" : tactic => `(tactic| (
-  wp_apply (os.Mkdir.wp_notTree R p perm (os.pathKind_above_notTree R p hp)) $$ [] as %e ⟨%he, #Hfe⟩
+  wp_apply (os.Mkdir.wp_proofNotTree R p perm (os.pathKind_above_notTree R p hp)) $$ [] as %e ⟨%he, #Hfe⟩
   · (repeat' isplitl []) <;> iassumption
   cases e with
   | nil => exact absurd rfl he
   | ok ie3 =>
   try wp_auto
-  wp_apply os.Lstat.wp_aboveS p R hp $$ [] as %fi2 %err2 Hres2
+  wp_apply os.Lstat.wp_proofAboveS p R hp $$ [] as %fi2 %err2 Hres2
   · isplitl [] <;> iassumption
   icases Hres2 with (⟨%fs2, %sz2, %hfe2, Hfs2⟩ | %herr2)
   · obtain ⟨rfl, rfl⟩ := hfe2
@@ -173,7 +173,7 @@ local macro "mkdirall_above_tail" : tactic => `(tactic| (
 
 /-- **`os.MkdirAll` of a strict ancestor of a root**: some error or `nil`, nothing changes (the
 `Stat`s and `Lstat`s take no step, the `Mkdir`s fail); the error one `fmt` formats. -/
-theorem os.MkdirAll.wp_aboveS (p : GoString) (perm : w32) (R : Roots) (hp : RootsAbove R p) :
+theorem os.MkdirAll.wp_proofAboveS (p : GoString) (perm : w32) (R : Roots) (hp : RootsAbove R p) :
     {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R }}
       (App (App (Val (@! os.MkdirAll)) (Val #p)) (Val #perm))
     {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err }} := by
@@ -191,7 +191,7 @@ theorem os.MkdirAll.wp_aboveS (p : GoString) (perm : w32) (R : Roots) (hp : Root
   have hpl := os.parentModel_length p (os.rootsAbove_ne_nil hp)
   wp_start as ⟨#Hsys, #Hos, #Hsi⟩
   try wp_auto
-  wp_apply os.Stat.wp_aboveS p R hp $$ [] as %fi %err Hres
+  wp_apply os.Stat.wp_proofAboveS p R hp $$ [] as %fi %err Hres
   · isplitl [] <;> iassumption
   icases Hres with (⟨%fs, %sz, %hfe, Hfs⟩ | %herr)
   · obtain ⟨rfl, rfl⟩ := hfe
@@ -212,7 +212,7 @@ theorem os.MkdirAll.wp_aboveS (p : GoString) (perm : w32) (R : Roots) (hp : Root
     try wp_auto
     wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
     try wp_auto
-    wp_apply filepathlite.VolumeName.wp_lex
+    wp_apply filepathlite.VolumeName.wp_proofLex
     try wp_auto
     wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
     try wp_auto
@@ -240,15 +240,15 @@ theorem os.MkdirAll.wp_aboveS (p : GoString) (perm : w32) (R : Roots) (hp : Root
 
 set_option hygiene false in
 /-- The end of `MkdirAll(r)` at the root `r` (a spine `Hp`, `hPS`), after its parent: `Mkdir`
-(`os.Mkdir.wp_notTree`: an error), `Lstat`, `IsDir`. -/
+(`os.Mkdir.wp_proofNotTree`: an error), `Lstat`, `IsDir`. -/
 local macro "mkdirall_root_tail" : tactic => `(tactic| (
-  wp_apply (os.Mkdir.wp_notTree R r perm (os.pathKind_root_notTree R r j0 hR hm)) $$ [] as %e ⟨%he, #Hfe⟩
+  wp_apply (os.Mkdir.wp_proofNotTree R r perm (os.pathKind_root_notTree R r j0 hR hm)) $$ [] as %e ⟨%he, #Hfe⟩
   · (repeat' isplitl []) <;> iassumption
   cases e with
   | nil => exact absurd rfl he
   | ok ie3 =>
   try wp_auto
-  wp_apply os.Lstat.wp_dirS r R J dq qc $$ [Hp Hperm] as %fi2 %err2 ⟨Hp, Hperm, Hres2⟩
+  wp_apply os.Lstat.wp_proofDirS r R J dq qc $$ [Hp Hperm] as %fi2 %err2 ⟨Hp, Hperm, Hres2⟩
   · iframe; iframe #
   ihave Hs := hPS.1 $$ Hp
   icases Hres2 with (⟨%fs2, %sz2, %hfe2, Hfs2⟩ | %herr2)
@@ -271,7 +271,7 @@ local macro "mkdirall_root_tail" : tactic => `(tactic| (
 
 /-- **`os.MkdirAll` of an existing directory** (a root and a spine of components to it), with a
 fraction of the call permission: `nil` or an error (one `fmt` formats), nothing changes. -/
-theorem os.MkdirAll.wp_spineS (r : GoString) (j0 : Ino) (perm : w32) (R : Roots) (dq : DFrac)
+theorem os.MkdirAll.wp_proofSpineS (r : GoString) (j0 : Ino) (perm : w32) (R : Roots) (dq : DFrac)
     (qc : Qp) (hR : RootsOk R) (hm : (r, j0) ∈ R) (cs : List GoString) (J : Ino)
     (hcs : ∀ c ∈ cs, NameOk c) (hmo : perm &&& W32 0o700 = W32 0o700) :
     {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osSpine j0 cs dq J ∗
@@ -295,7 +295,7 @@ theorem os.MkdirAll.wp_spineS (r : GoString) (j0 : Ino) (perm : w32) (R : Roots)
     wp_start as ⟨#Hsys, #Hos, #Hsi, Hs, Hperm⟩
     try wp_auto
     ihave Hp := hPS.2 $$ Hs
-    wp_apply os.Stat.wp_dirS r R J dq qc $$ [Hp Hperm] as %fi %err ⟨Hp, Hperm, Hres⟩
+    wp_apply os.Stat.wp_proofDirS r R J dq qc $$ [Hp Hperm] as %fi %err ⟨Hp, Hperm, Hres⟩
     · iframe; iframe #
     icases Hres with (⟨%fs, %sz, %hfe, Hfs⟩ | %herr)
     · obtain ⟨rfl, rfl⟩ := hfe
@@ -317,7 +317,7 @@ theorem os.MkdirAll.wp_spineS (r : GoString) (j0 : Ino) (perm : w32) (R : Roots)
       try wp_auto
       wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
       try wp_auto
-      wp_apply filepathlite.VolumeName.wp_lex
+      wp_apply filepathlite.VolumeName.wp_proofLex
       try wp_auto
       wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
       try wp_auto
@@ -331,7 +331,7 @@ theorem os.MkdirAll.wp_spineS (r : GoString) (j0 : Ino) (perm : w32) (R : Roots)
         rw [decide_eq_true (show sint.Z (W64 (([] : GoString).length : Int)) <
             sint.Z (W64 ((os.parentModel r).length : Int)) by simp only [List.length_nil]; word)]
         try wp_auto
-        wp_apply (os.MkdirAll.wp_aboveS (os.parentModel r) perm R
+        wp_apply (os.MkdirAll.wp_proofAboveS (os.parentModel r) perm R
           (os.rootsAbove_parent (.inr ⟨(r, j0), hm, rfl⟩) hpe)) $$ [] as %e #He
         · (repeat' isplitl []) <;> iassumption
         cases e with
@@ -367,7 +367,7 @@ theorem os.MkdirAll.wp_spineS (r : GoString) (j0 : Ino) (perm : w32) (R : Roots)
     try wp_auto
     ihave Hp := (os.osPathS_joinPath R r j0 _ dq J hR hm hcs).2 $$ Hs
     ihave Hperm := osCallPerm_congr _ (callKey_joinPath hR hm (rcs.reverse ++ [c])).symm $$ Hperm
-    wp_apply os.Stat.wp_dirS $$ [Hp Hperm] as %fi %err ⟨Hp, Hperm, Hres⟩
+    wp_apply os.Stat.wp_proofDirS $$ [Hp Hperm] as %fi %err ⟨Hp, Hperm, Hres⟩
     · iframe; iframe #
     ihave Hperm := osCallPerm_congr _ (callKey_joinPath hR hm (rcs.reverse ++ [c])) $$ Hperm
     icases Hres with (⟨%fs, %sz, %hfe, Hfs⟩ | %herr)
@@ -391,7 +391,7 @@ theorem os.MkdirAll.wp_spineS (r : GoString) (j0 : Ino) (perm : w32) (R : Roots)
       try wp_auto
       wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
       try wp_auto
-      wp_apply filepathlite.VolumeName.wp_lex
+      wp_apply filepathlite.VolumeName.wp_proofLex
       try wp_auto
       wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
       try wp_auto
@@ -428,7 +428,7 @@ theorem os.MkdirAll.wp_spineS (r : GoString) (j0 : Ino) (perm : w32) (R : Roots)
       have hkc : callKey R (child (joinPath r rcs.reverse) c) = callKey R (joinPath r rcs.reverse) := by
         rw [← joinPath_snoc, callKey_joinPath hR hm, callKey_joinPath hR hm]
       ihave Hperm := osCallPerm_congr _ hkc.symm $$ Hperm
-      wp_apply os.Lstat.wp_dirS $$ [Hpc Hperm] as %fi %err ⟨Hpc, Hperm, Hres⟩
+      wp_apply os.Lstat.wp_proofDirS $$ [Hpc Hperm] as %fi %err ⟨Hpc, Hperm, Hres⟩
       · iframe; iframe #
       ihave Hperm := osCallPerm_congr _ (hkc.trans (callKey_joinPath hR hm rcs.reverse)) $$ Hperm
       ihave Hs := hPS.1 $$ Hpc

@@ -57,7 +57,7 @@ theorem dec_ft : decide ((#false : val) = #true) = false :=
 
 theorem dec_tt : decide ((#true : val) = #true) = true := decide_eq_true rfl
 
-theorem replicaListener_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR)
+theorem genericsmr.Replica.replicaListener.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR)
     (r gR rd : Loc) (ms : List Msg) (hq : q ≠ k) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ netN.peerReaderB γ q k rd ms ∗
@@ -152,7 +152,7 @@ theorem replicaListener_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin mod
   iStructNamed Hpp
   wp_auto
   rw [kindTy_msgKind m1 hne]
-  wp_apply (wp_New_msg m1 obj) $$ [] as %l Hfresh
+  wp_apply (gryffproto.Read1Proxied.New.wp_proofMsg m1 obj) $$ [] as %l Hfresh
   · ipureintro; exact hne
   wp_apply (wp_Unmarshal_msg m1 c hc1 l rd rdi I (hdr ++ (V ++ [c]))) $$ [Hown Hfresh]
     as %err2 (⟨%Herr2, %m, %e, %Hm, Hmsg, Hown⟩ | ⟨%Herr2, %R', Hown⟩)
@@ -199,7 +199,7 @@ theorem replicaListener_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin mod
   isplitr
   · ipureintro; rfl
   iintro %_ ⟨-, -⟩
-  wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+  wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
   obtain ⟨hkd, hty⟩ := msgCode_same Hm.1 hc1
   wp_apply (wp_bag_send (ρ.chans (msgKind m1)) ch (interface.mkOk (msgTy m1) #l)
     (msgChanP γ ρ k (msgKind m1))) $$ [Hmsg Htok]
@@ -234,7 +234,7 @@ theorem replicaListener_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin mod
   have hkey : key ∉ netN.strIntKeys := by
     rw [Hkey]
     simp [_root_.Perennial.fmt.render, netN.strIntKeys]
-  wp_apply (netN.wp_Max st key len hkey) $$ [$Hsto] as %n -
+  wp_apply (netN.stats.StatsMap.Max.wp_proof st key len hkey) $$ [$Hsto] as %n -
   wp_for_post
   iframe
   iexists _, _

@@ -29,11 +29,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS]
 
 theorem NewProposer.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions] [raxos.examples.quepaxanet.Assumptions] [hyp.GrpcSpecs GF] [hyp.RandHyp GF] : NewProposer.spec (GF := GF) (hG := hG) := by
-  exact prop.wp_NewProposer
+  exact prop.NewProposer.wp_proof
 
 theorem Proposer.runProposer.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions] [raxos.examples.quepaxanet.Assumptions] [hyp.GrpcSpecs GF] [hyp.RandHyp GF] : Proposer.runProposer.spec (GF := GF) (hG := hG) := by
   intro γ c k p
-  exact prop.wp_runProposer γ c k p
+  exact prop.Proposer.runProposer.wp_proof γ c k p
 
 end results
 

@@ -17,7 +17,7 @@ composes their specs.
 Raft v3.7 (2026-10-16, stage R5): the same composition; the messages handed out at
 `readyDq` (D8) and the hard state (`hsOpt`) pass through.
 
-(#33 S4, P-raft-3) The proof is the strengthened triple's, `RawNode.Ready.wp_absProof`
+(#33 S4, P-raft-3) The proof is the strengthened triple's, `RawNode.Ready.wp_proofAbs`
 (`RawNode__ReadyAbs.lean`, where this file's composition moved, over `ownRawNodeAt`); the old spec is
 its corollary (`RawNode.Ready.spec_of_abs`, `RawNodeSpecOfAbs.lean`). One proof.
 -/
@@ -47,7 +47,7 @@ theorem RawNode.Ready.wp_proof
     (wp_RawNode_readyWithoutAccept : RawNode.readyWithoutAccept.spec (GF := GF) (hG := hG))
     (wp_RawNode_acceptReady : RawNode.acceptReady.spec (GF := GF) (hG := hG)) :
     RawNode.Ready.spec (GF := GF) (hG := hG) :=
-  RawNode.Ready.spec_of_abs (RawNode.Ready.wp_absProof wp_RawNode_readyWithoutAccept
+  RawNode.Ready.spec_of_abs (RawNode.Ready.wp_proofAbs wp_RawNode_readyWithoutAccept
     wp_RawNode_acceptReady)
 
 end proof

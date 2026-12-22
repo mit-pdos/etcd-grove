@@ -256,7 +256,7 @@ def chOf (prs : List Loc) (o : Option Nat) : Loc :=
   | some j => prs.getD j null
   | none => null
 
-theorem pr_wp_isInitialBallot (b q n : w32) :
+theorem isInitialBallot.wp_proofPrepareReply (b q n : w32) :
     {{ pkgInit_epaxos (GF := GF) }}
       (App (App (App (Val #(functions epaxos.isInitialBallot [])) (Val #b)) (Val #q)) (Val #n))
     {{ RET #(isInitialBallot b q); True }} := by
@@ -400,7 +400,7 @@ set_option pp.maxSteps 1000000 in
 /-- **`handlePrepareReply(preply)`**: from the instance lock's contents (`ownRep σ`), the message,
 and the ghost step's outputs (the fragment at the model's result, its pending broadcast), the
 handler ends in the lock's invariant shape (`repDone`). -/
-theorem wp_handlePrepareReply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF))
+theorem Replica.handlePrepareReply.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF))
     (hSQ : replica.Replica.SlowQuorumSize.spec (GF := GF)) (hNoop : state.NOOP.spec (GF := GF))
     (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF)
     (ord : List w32) (σ : RState) (l : Loc) (m : PrepareReply) (w : InstRec) (lb : LbRec)
@@ -1048,7 +1048,7 @@ theorem wp_handlePrepareReply [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       rw [decide_eq_true h0']
       unfold prYl
       wp_auto
-      wp_apply pr_wp_isInitialBallot
+      wp_apply isInitialBallot.wp_proofPrepareReply
       cases hI : isInitialBallot (prMax lb m) m.replica
       · wp_auto
         iframe
@@ -1255,7 +1255,7 @@ theorem wp_handlePrepareReply [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
                     rw [← hE]; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hkl]
                   have hlen : o.m.deps.length ≤ e.m.deps.length := by
                     rw [hw.hdeps hp o hoD hoS, hw.hdeps hp e heM heS]; exact Nat.le_refl _
-                  wp_apply (wp_equal ods kds o.m.deps e.m.deps DFrac.discard DFrac.discard hlen)
+                  wp_apply (equal.wp_proof ods kds o.m.deps e.m.deps DFrac.discard DFrac.discard hlen)
                     $$ [$Hod $Hkd] as -
                   rcases hde : depsEqual o.m.deps e.m.deps
                   · have hq : q3 (prMax lb m) e o = false := by unfold q3; simp [hde]
@@ -1523,7 +1523,7 @@ theorem wp_handlePrepareReply [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       confWf_upd σ ⟨toN m.replica, toN m.inst⟩ (prInstP w lb m) hw.hconf _
         (by simp [RState.setInst]) (by simp [RState.setInst]) (by simp [RState.setInst])
         (by simp [RState.setInst])
-    wp_apply (wp_startPhase1 hS γ i r rr L p Rext ord _ ncs noop m.replica m.inst lb.lastTriedBallot
+    wp_apply (Replica.startPhase1.wp_proof hS γ i r rr L p Rext ord _ ncs noop m.replica m.inst lb.lastTriedBallot
         yl.clientProposals' lb.clientProposals hwfP hw.hq hw.hn Hncsnn hconfP hw.hord hout)
       $$ [Hins Hrest Hcrt Hcut Hcp Hf Houts]
     · iframe Hf Houts
@@ -1627,7 +1627,7 @@ theorem wp_handlePrepareReply [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       have hcb2 : cutBounds ((bumpRecvBallot σ lb.lastTriedBallot).setInst
           ⟨toN m.replica, toN m.inst⟩ (prInstC w lb m)).committedUpTo := by
         simpa [RState.setInst] using Hcb
-      wp_apply (wp_updateCommitted γ i r rr L p Rext ((bumpRecvBallot σ lb.lastTriedBallot).setInst
+      wp_apply (Replica.updateCommitted.wp_proof γ i r rr L p Rext ((bumpRecvBallot σ lb.lastTriedBallot).setInst
           ⟨toN m.replica, toN m.inst⟩ (prInstC w lb m)) m.replica hw.hq hib2 hcb2)
         $$ [$Hrr $Hfw Hins Hcut] as ⟨Hins, Hcut⟩
       · simp only [RState.setInst, bumpRecvBallot_inst, bumpRecvBallot_cut]
@@ -1750,7 +1750,7 @@ theorem wp_handlePrepareReply [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
             ⟨toN m.replica, toN m.inst⟩ (prInstA w lb m)) ⟨toN m.replica, toN m.inst⟩
             (acceptOf ((bumpRecvBallot σ lb.lastTriedBallot).setInst
             ⟨toN m.replica, toN m.inst⟩ (prInstA w lb m)) m.replica m.inst (prLbA lb m)))) (by simp)
-        wp_apply (wp_bcastAccept hS γ i r rr L p Rext ord _ m.replica m.inst (prInstA w lb m)
+        wp_apply (Replica.bcastAccept.wp_proof hS γ i r rr L p Rext ord _ m.replica m.inst (prInstA w lb m)
             (prLbA lb m) hwfA hw.hq hw.hn hwA rfl hdoA hm hw.hord)
           $$ [Hrep Hf Hpend Hob] as ⟨Hrep, Hf, Hpend, Hob⟩
         · iframe Hrep Hf Hpend Hob
@@ -1813,7 +1813,7 @@ theorem wp_handlePrepareReply [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
           confWf_upd σ ⟨toN m.replica, toN m.inst⟩ (prInstP w lb m) hw.hconf _
             (by simp [RState.setInst]) (by simp [RState.setInst]) (by simp [RState.setInst])
             (by simp [RState.setInst])
-        wp_apply (wp_startPhase1 hS γ i r rr L p Rext ord _ ccs _ m.replica m.inst lb.lastTriedBallot
+        wp_apply (Replica.startPhase1.wp_proof hS γ i r rr L p Rext ord _ ccs _ m.replica m.inst lb.lastTriedBallot
             yl.clientProposals' lb.clientProposals hwfP hw.hq hw.hn Hccnn hconfP hw.hord hout)
           $$ [Hins Hrest Hcrt Hcut Hcp Hf Houts]
         · iframe Hf Houts Hcc

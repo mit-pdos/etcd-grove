@@ -50,7 +50,7 @@ theorem kvOrdering.Get.wp_proof
   wp_apply wp_getPrevRev kv R $$ [$Hlt] as %prev ⟨Hlt, #HRp⟩
   · iframe #
   try wp_auto
-  wp_apply (opGet_res wp_NewOp key sl opts Rs) $$ [$HRs] as %opv ⟨#Hat, HRs⟩
+  wp_apply (OpGet.wp_proofRes wp_NewOp key sl opts Rs) $$ [$HRs] as %opv ⟨#Hat, HRs⟩
   · iframe #; ipureintro; exact Hnp
   try wp_auto
   wp_for

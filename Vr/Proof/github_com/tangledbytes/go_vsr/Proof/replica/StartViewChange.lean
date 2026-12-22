@@ -38,7 +38,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- A StartViewChange (no validity needed). -/
-theorem replica.wp_onStartViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
+theorem replica.Replica.onStartViewChange.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
     (src : ipv4port.IPv4Port) (ev : events.StartViewChange) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp }}
@@ -90,7 +90,7 @@ theorem replica.wp_onStartViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (r
         v'.state'.ViewNumber' = ev.ViewNum' ∧ v'.state'.Status' = W64 1⌝)
       with [Hr Hinv r ev] as ⟨%v', Hr, Hinv, r, ev, #Hlogger', %Hv'⟩
   · wp_log
-    wp_apply (replica.wp_initiateViewChange H rp γ r tcp v ev.ViewNum') $$ [Hr Hinv]
+    wp_apply (replica.Replica.initiateViewChange.wp_proof H rp γ r tcp v ev.ViewNum') $$ [Hr Hinv]
       as ⟨%v', Hr, Hinv, %Hv'⟩
     · iframe Hr Hinv; ipureintro; word
     isplitr
@@ -176,7 +176,7 @@ theorem replica.wp_onStartViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (r
   -- a quorum of StartViewChanges: the DoViewChange to the view's primary
   have hr3 : r < n := Hid.2
   wp_log
-  wp_apply (replica.wp_potentialPrimary _ _ _ n (by omega)) $$ [Hr] as Hr
+  wp_apply (replica.Replica.potentialPrimary.wp_proof _ _ _ n (by omega)) $$ [Hr] as Hr
   · iframe Hr Hms; ipureintro; exact Hmslen
   have hn63 : n < 2 ^ 63 := by rw [← Hmslen]; exact (replica.len_of_slice _ _ Hmlen).2
   have hp3 : uint.nat (v'.state'.ViewNumber' % W64 n) < ms.length := by
@@ -214,7 +214,7 @@ theorem replica.wp_onStartViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (r
       simp only [replica.repOf] at this
       rw [Hid.1]; exact this)
     $$ Hsize Hsys Hrep Hcl with ⟨Hrep, #Hdvf⟩
-  wp_apply (replica.wp_sendDoViewChangeToPrimary H rp v' γ tcp C F pm lg Hopnum) $$ [Hr Hsender]
+  wp_apply (replica.Replica.sendDoViewChangeToPrimary.wp_proof H rp v' γ tcp C F pm lg Hopnum) $$ [Hr Hsender]
     as %err ⟨Hr, Hsender, #Herr⟩
   · iframe Hr Hsender Hapm Hlog Hdvf
     unfold replica.sendCtx

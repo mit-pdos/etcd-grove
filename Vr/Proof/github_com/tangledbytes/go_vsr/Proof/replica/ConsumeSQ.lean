@@ -39,7 +39,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- One round's event. -/
-theorem replica.wp_consumeSQ (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc) :
+theorem replica.Replica.consumeSQ.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp }}
       (App (Val (rp @!! go.GoType.PointerType replica.Replica.ty @!! go!"consumeSQ")) (Val #()))
@@ -77,7 +77,7 @@ theorem replica.wp_consumeSQ (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc)
     ipureintro
     exact ⟨Hid, Hmslen, Hnet, Htime, Hstatus, Hst, Hopnum, Hcommit, Hmine, Htmine, Htlog⟩
   wp_auto
-  wp_apply (replica.wp_processEvent H rp γ r tcp ne) $$ [Hown Hel] as Hown
+  wp_apply (replica.Replica.processEvent.wp_proof H rp γ r tcp ne) $$ [Hown Hel] as Hown
   · iframe Hown Hel
   clear Hid Hmslen Hnet Htime Hstatus Hst Hopnum Hcommit Hmine Htmine Htlog
   iclear Hms Haddrs HisTCP Hprotos Hlogger Hsrv Hcodec Hkit Hsys HregI Hsq Hlog Hcfact Hmlin Hmcom Htres
@@ -87,7 +87,7 @@ theorem replica.wp_consumeSQ (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc)
   unfold replica.repInv
   iNamed Hinv
   try wp_auto
-  wp_apply (replica.wp_isEventFromPrimary H rp v ms n (by omega) e_ptr ne) $$ [Hr e] as %b ⟨Hr, e⟩
+  wp_apply (replica.Replica.isEventFromPrimary.wp_proof H rp v ms n (by omega) e_ptr ne) $$ [Hr e] as %b ⟨Hr, e⟩
   · iframe Hr Hms e HE; ipureintro; exact Hmslen
   wp_if_destruct
   · try wp_auto

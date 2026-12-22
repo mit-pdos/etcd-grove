@@ -15,7 +15,7 @@ map (`γf`). The caller of `assign` holds an exclusive right to issue that token
 `Time.After`) and `stop` (the channel protocol between them) are assumed to return given the
 keeper's resources (`keeperOk`: its read-only fields, the provider's mutex with its invariant, the
 delete callback's spec, the two channels in invariants), which the proof of `enable` produces
-(`TokenKeeperRun.lean` discharges them). `isValidSimpleToken` is proved (`tokenSimple_isValid`):
+(`TokenKeeperRun.lean` discharges them). `isValidSimpleToken` is proved (`tokenSimple.isValidSimpleToken.wp_proof`):
 on a context whose `Done()` returns nil or a channel a receive may complete on
 (`auth.ctxDoneRecv`, the contract's `info` premise since auth-schema-fix S1, 2026-11-12). (Until
 then it was a hypothesis over every context, `ValidSpec`, which is false: a nil context panics at the `select`'s
@@ -165,7 +165,7 @@ theorem big_fresh_none (γt γf : GName) (m : GMap GoString GoString) (t user : 
     exact absurd rfl Hne
 
 /-- `tm.resetSimpleToken(token)`: the keeper's map, kept. -/
-theorem keeper_reset [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (k : Loc) (token : GoString) :
+theorem simpleTokenTTLKeeper.resetSimpleToken.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (k : Loc) (token : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.time ∗ keeperMap (GF := GF) k }}
       (App (Val #(methods (go.GoType.PointerType simpleTokenTTLKeeper.ty) go!"resetSimpleToken" #k))
         (Val #token))
@@ -191,7 +191,7 @@ theorem keeper_reset [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (k :
   iunfold keeperMap; iexists km, tm, ttl; iframe #; iexact Htm
 
 /-- `tm.addSimpleToken(token)`: the keeper's map, kept. -/
-theorem keeper_add [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (k : Loc) (token : GoString) :
+theorem simpleTokenTTLKeeper.addSimpleToken.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (k : Loc) (token : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.time ∗ keeperMap (GF := GF) k }}
       (App (Val #(methods (go.GoType.PointerType simpleTokenTTLKeeper.ty) go!"addSimpleToken" #k))
         (Val #token))
@@ -223,7 +223,7 @@ instance simpleWaitOk_persistent (p : Loc) (γy : GName) :
   unfold simpleWaitOk; infer_instance
 
 /-- **`info`**: a token the map holds was issued to the user it maps to. -/
-theorem tokenSimple_info_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (P : IProp GF) [Persistent P] (p : Loc) (γt γf : GName)
+theorem tokenSimple.info.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (P : IProp GF) [Persistent P] (p : Loc) (γt γf : GName)
     (γa : AuthNames) (hγt : γa.tok = γt) (ctx : GoInterface) (token : GoString) (rev : w64)
     (hValid : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ P }}
       (App (App (Val (p @!! go.GoType.PointerType tokenSimple.ty @!! go!"isValidSimpleToken"))
@@ -271,7 +271,7 @@ theorem tokenSimple_info_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     rcases Hkks with Hkn | Hkm
     · exact absurd Hkn Hif
     icases keepers_acc γk ks k Hkm $$ Hks with ⟨Hkp, Hback⟩
-    wp_apply (keeper_reset k token) $$ [Hkp] as Hkp
+    wp_apply (simpleTokenTTLKeeper.resetSimpleToken.wp_proof k token) $$ [Hkp] as Hkp
     · iframe Hkp
     (try wp_auto)
     ihave Hks := Hback $$ Hkp
@@ -313,7 +313,7 @@ theorem tokenSimple_info_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     ipureintro; rfl
 
 /-- **`assignSimpleTokenToUser`**, with the right to issue `tok`: `tok` issued to `user`. -/
-theorem tokenSimple_assignToUser [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
+theorem tokenSimple.assignSimpleTokenToUser.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
     (hγf : γa.fresh = γf) (user tok : GoString) (hsh : tokShape tok) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γt γf ∗
         tokFresh γa tok user }}
@@ -361,7 +361,7 @@ theorem tokenSimple_assignToUser [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   rcases Hkks with Hkn | Hkm
   · exact absurd Hkn Hif
   icases keepers_acc γk ks k Hkm $$ Hks with ⟨Hkp, Hback⟩
-  wp_apply (keeper_add k tok) $$ [$Hkp] as Hkp
+  wp_apply (simpleTokenTTLKeeper.addSimpleToken.wp_proof k tok) $$ [$Hkp] as Hkp
   ihave Hks := Hback $$ Hkp
   (try wp_auto)
   ihave Hbig : [∗map] t ↦ u ∈ (<[tok := user]> m),
@@ -396,7 +396,7 @@ def assignValues (ci : GoInterfaceOk) (idx : w64) (pre : GoString) : IProp GF :=
 
 /-- The simple provider uses the two supplied keys exactly. The authority for
 the resulting token must already have been issued to this caller. -/
-theorem tokenSimple_assign_at [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem tokenSimple.assign.wp_proofAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (p : Loc) (γa : AuthNames) (ci : GoInterfaceOk) (user : GoString) (rev idx : w64)
     (pre : GoString) (Hpre : tokPrefixOk pre) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
@@ -433,7 +433,7 @@ theorem tokenSimple_assign_at [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     simp (config := { decide := true }) [Htok, simpleTok, fmt.render, fmt.dirOutFn, fmt.decimalPad_zero]
   subst htok
   (try wp_auto)
-  wp_apply (tokenSimple_assignToUser p γa.tok γa.fresh γa rfl rfl user (simpleTok pre idx) ⟨pre, idx, rfl, Hpre⟩)
+  wp_apply (tokenSimple.assignSimpleTokenToUser.wp_proof p γa.tok γa.fresh γa rfl rfl user (simpleTok pre idx) ⟨pre, idx, rfl, Hpre⟩)
     $$ [Hfr] as #Hiss
   · iframe #; iexact Hfr
   (try wp_auto)
@@ -454,7 +454,7 @@ theorem tokenSimple_assign [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   iunfold authnCtx at Hctx
   icases Hctx with ⟨%ci, %idx, %pre, %Hci, #HVi, #HVp, Hfr, %Hpre, %Hidx⟩
   subst Hci
-  iapply tokenSimple_assign_at p γa ci user rev idx pre Hpre $$ [Hfr] [HΦ]
+  iapply tokenSimple.assign.wp_proofAt p γa ci user rev idx pre Hpre $$ [Hfr] [HΦ]
   · iframe Hpkg Hok
     isplitl []
     · iunfold assignValues; iframe HVi HVp
@@ -482,7 +482,7 @@ nil or a channel a receive may complete on (`auth.ctxDoneRecv`; auth-schema-fix 
 until then on Perennial's `context.isContext`) and with the provider's index waiter: it returns
 (`strings.Split`, `strconv.ParseUint`, then a `select` on the waiter's channel and the context's
 `Done`, a nil one never ready: `chan.wp_select_blocking_nil`). -/
-theorem tokenSimple_isValid (p : Loc) (γy : GName) (ci : GoInterfaceOk) (token : GoString) :
+theorem tokenSimple.isValidSimpleToken.wp_proof (p : Loc) (γy : GName) (ci : GoInterfaceOk) (token : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleWaitOk p γy ∗
         tpShot γy ∗ auth.ctxDoneRecv ci }}
       (App (App (Val (p @!! go.GoType.PointerType tokenSimple.ty @!! go!"isValidSimpleToken"))
@@ -569,7 +569,7 @@ theorem tokenSimple_isValid (p : Loc) (γy : GName) (ci : GoInterfaceOk) (token 
   · (try wp_auto); iapply HΦ; itrivial
 
 /-- **`info` on a context** (the auth plan's S5c; over `auth.ctxDoneRecv` since auth-schema-fix S1):
-a token the map holds was issued to the user it maps to (`tokenSimple_isValid`). -/
+a token the map holds was issued to the user it maps to (`tokenSimple.isValidSimpleToken.wp_proof`). -/
 theorem tokenSimple_info_ctx [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
     (ci : GoInterfaceOk) (token : GoString) (rev : w64)
     (Φ : val → IProp GF) :
@@ -580,11 +580,11 @@ theorem tokenSimple_info_ctx [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       WP (App (App (App (Val #(methods (go.GoType.PointerType tokenSimple.ty) go!"info" #p))
         (Val #(GoInterface.ok ci))) (Val #token)) (Val #rev)) {{ Φ }} := by
   iintro ⟨#Hpkg, #Hok, #Hw, #Hrdy, #Hctx, HΦ⟩
-  iapply tokenSimple_info_of iprop(simpleWaitOk p γa.rdy ∗ tpReady (.on γa) ∗ auth.ctxDoneRecv ci)
+  iapply tokenSimple.info.wp_proof iprop(simpleWaitOk p γa.rdy ∗ tpReady (.on γa) ∗ auth.ctxDoneRecv ci)
     p γt γf γa hγt (GoInterface.ok ci) token rev
   · iintro %Ψ ⟨#Hpkg', #Hw', #Hrdy', #Hctx'⟩ HΨ
     iunfold tpReady at Hrdy'
-    iapply (tokenSimple_isValid p γa.rdy ci token) $$ [] HΨ
+    iapply (tokenSimple.isValidSimpleToken.wp_proof p γa.rdy ci token) $$ [] HΨ
     iframe #
   iframe #; iexact HΦ
 

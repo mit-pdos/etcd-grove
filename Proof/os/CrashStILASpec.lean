@@ -46,7 +46,7 @@ theorem syscall.Fdatasync.wp_proof_crashILAR [syscall.Assumptions] :
       (csI_accR R N d.ino γ γa γc Ok a') m bs c hN hcov hok $$ Hos Hinv Hfd Hown Hb as %e Hr Hfd
     icases Hr with (⟨%he, H⟩ | ⟨%he, Hown, Hb⟩)
     · try wp_auto
-      wp_apply wp_errnoErr
+      wp_apply errnoErr.wp_proof
       try wp_auto
       iapply HΦ
       iframe Hfd
@@ -57,7 +57,7 @@ theorem syscall.Fdatasync.wp_proof_crashILAR [syscall.Assumptions] :
         · iapply hR.2 $$ HR
         · iempintro
       try wp_auto
-      wp_apply wp_errnoErr
+      wp_apply errnoErr.wp_proof
       try wp_auto
       iapply HΦ
       iframe Hfd
@@ -81,7 +81,7 @@ theorem syscall.Fdatasync.wp_proof_crashILAR [syscall.Assumptions] :
       (csI_accAR R N d.ino γ γa γc Ok av hRav) m bs c hN hcov (by show Ok (av _) _; rw [h1]; exact hok)
       $$ Hos Hinv Hfd Hown Hb as %e Hr Hfd
     try wp_auto
-    wp_apply wp_errnoErr
+    wp_apply errnoErr.wp_proof
     try wp_auto
     iapply HΦ
     iframe Hfd

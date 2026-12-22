@@ -87,7 +87,7 @@ instance sysOk_persistent (s : Loc) (dv : Deployment) (conf : Conf) :
     Persistent (sysOk (hG := hG) s dv conf) := by
   unfold sysOk; infer_instance
 
-theorem wp_Sys_end (s : Loc) (dv : Deployment) (conf : Conf) :
+theorem Sys.end.wp_proof (s : Loc) (dv : Deployment) (conf : Conf) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ sysOk s dv conf }}
       (App (Val (s @!! go.GoType.PointerType Sys.ty @!! go!"end")) (Val #()))
     {{ RET #(); True }} := by
@@ -105,7 +105,7 @@ theorem wp_Sys_end (s : Loc) (dv : Deployment) (conf : Conf) :
   iapply HΦ; itrivial
 
 /-- `s.readAt(c)`: a chain node's index, below `N`. -/
-theorem wp_Sys_readAt (s : Loc) (dv : Deployment) (conf : Conf) (c : w64) :
+theorem Sys.readAt.wp_proof (s : Loc) (dv : Deployment) (conf : Conf) (c : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ sysOk s dv conf }}
       (App (Val (s @!! go.GoType.PointerType Sys.ty @!! go!"readAt")) (Val #c))
     {{ (r : w64), RET #r; ⌜uint.Z r < uint.Z conf.N'⌝ }} := by
@@ -147,7 +147,7 @@ theorem node_at (cfg : Cfg GF) (hcfg : cfgOf cfg) (conf : Conf)
 /-- `op(s, c, x)`: through the coordinator's `Write` (a put) or chain machine `readAt(c)`'s
 `Read` (a get); linearized by `lin_opAU`. -/
 
-theorem wp_op
+theorem op.wp_proof
     (wp_NewNC : netrpc.wp_NewNodeClient.spec (GF := GF))
     (wp_NewCC : netrpc.wp_NewCoordinatorClient.spec (GF := GF))
     (cfg : Cfg GF) (hcfg : cfgOf cfg) (s : Loc) (dv : Deployment) (conf : Conf) (c : w64) (i : KIn)
@@ -186,7 +186,7 @@ theorem wp_op
     unfold freshNodeClient
     icases Hnc with ⟨%e, %He, Hconn⟩
     subst He
-    wp_apply wp_Sys_readAt s dv conf c $$ [] as %r %Hr
+    wp_apply Sys.readAt.wp_proof s dv conf c $$ [] as %r %Hr
     · iframe #
     obtain ⟨na, hna, hmem⟩ := node_at cfg hcfg conf Hok r Hr
     have hNn := Hok.1
@@ -352,7 +352,7 @@ theorem wp_op
       ipureintro; rfl
 
 /-- `s.remove(rs)`: each removal asked of the coordinator (`RemoveNode`, any address). -/
-theorem wp_Sys_remove [LogSpecs GF]
+theorem Sys.remove.wp_proof [LogSpecs GF]
     (wp_NewCC : netrpc.wp_NewCoordinatorClient.spec (GF := GF))
     (cfg : Cfg GF) (hcfg : cfgOf cfg) (s : Loc) (dv : Deployment) (conf : Conf) (rs : GoSlice)
     (rl : List removal) :
@@ -505,7 +505,7 @@ theorem wp_Sys_remove [LogSpecs GF]
 
 /-- `newSys(d, c)`: client machine `c`'s `Sys`, once its configuration arrived; the codec is
 registered (`rpcReady`); its removals run in a goroutine. -/
-theorem wp_newSys [LogSpecs GF]
+theorem newSys.wp_proof [LogSpecs GF]
     (wp_awaitConf : awaitConf.spec (GF := GF) (hG := hG))
     (wp_SetCodec : net.rpc.SetCodec.spec (GF := GF) (hG := hG))
     (wp_NewCC : netrpc.wp_NewCoordinatorClient.spec (GF := GF))
@@ -549,7 +549,7 @@ theorem wp_newSys [LogSpecs GF]
     exact hf.elim
   wp_apply wp_recv_msg _ γch ch $$ [] as %m Hm
   · iframe #
-  wp_apply wp_Register wp_SetCodec $$ [Hcf] as #Hcs'
+  wp_apply Register.wp_proof wp_SetCodec $$ [Hcf] as #Hcs'
   · iframe
   iStructNamed «$r0»
   iStructNamed conf
@@ -578,7 +578,7 @@ theorem wp_newSys [LogSpecs GF]
     · iPkgInit
     iframe Hcs' Hre
   wp_apply wp_fork $$ [Hrl]
-  · wp_apply wp_Sys_remove wp_NewCC cfg hcfg «$r0_ptr» v m.conf' m.rs' rl $$ [Hrl]
+  · wp_apply Sys.remove.wp_proof wp_NewCC cfg hcfg «$r0_ptr» v m.conf' m.rs' rl $$ [Hrl]
     · iframe #
       iframe
       ipureintro; exact Hrok
@@ -625,7 +625,7 @@ theorem Client.wp_proof [LogSpecs GF]
   wp_auto
   wp_if_destruct
   · exfalso; simp only [craq_dist.Deployment.nc] at hc; word
-  wp_apply wp_newSys wp_awaitConf wp_SetCodec wp_NewCC cfg hcfg v c ca hca $$ [Hcf]
+  wp_apply newSys.wp_proof wp_awaitConf wp_SetCodec wp_NewCC cfg hcfg v c ca hca $$ [Hcf]
     as %s ⟨%conf, #Hs, #Hrdy⟩
   · iframe; iframe #
   ipersist s
@@ -644,7 +644,7 @@ theorem Client.wp_proof [LogSpecs GF]
   wp_auto
   (try rw [show (craq_dist.ClientAddrs.val ca).Serve' = ca.serve from rfl])
   wp_apply (wp_Codec cfg.γ) as %cd #Hcd
-  wp_apply wp_attempt as %d -
+  wp_apply attempt.wp_proof as %d -
   wp_apply wp_ServeClient (RBase.svc (Gg := hG.goose_globalGS) (kvR cfg.γ)) _ _ _ _ cd d
     (fun sys => iprop(⌜sys = interface.mkOk (go.GoType.PointerType Sys.ty) #s⌝)) $$ [] as ⟨⟩
   iframe #
@@ -661,10 +661,10 @@ theorem Client.wp_proof [LogSpecs GF]
     wp_auto
     rw [ivK_inOf i]
     wp_auto
-    wp_apply wp_op wp_NewNC wp_NewCC cfg hcfg s v conf (W64 (c : Int)) i Ψ $$ [Hupd] as %o Ho
+    wp_apply op.wp_proof wp_NewNC wp_NewCC cfg hcfg s v conf (W64 (c : Int)) i Ψ $$ [Hupd] as %o Ho
     · iframe #
       iframe
-    wp_apply wp_Sys_end s v conf $$ []
+    wp_apply Sys.end.wp_proof s v conf $$ []
     · iframe #
     iapply HΦr
     isplitr
@@ -720,7 +720,7 @@ theorem pendLib_kvS (γp : PendNames) :
       pendLib (Gg := hG.goose_globalGS) (kvS (GF := GF)) γp (kvS (GF := GF)).M.init := rfl
 
 /-- `serveAddrs(d)`: a new slice of the clients' serve addresses. -/
-theorem wp_serveAddrs (v : Deployment) (D : craq_dist.Deployment) :
+theorem serveAddrs.wp_proof (v : Deployment) (D : craq_dist.Deployment) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ craq_dist.deployRepr v D }}
       (App (Val (@! github_com.despreston.go_craq.examples.craqnet.serveAddrs)) (Val #v))
     {{ (sl : GoSlice), RET #sl; sl ↦* D.serveAddrs }} := by
@@ -811,15 +811,15 @@ theorem Orch.wp_proof
   simp only [craq_dist.Deployment.nc, craq_dist.Deployment.nn] at hl1 hl3
   have hN1 : 1 ≤ uint.Z v.Nodes'.len := by word
   have hC1 : 1 ≤ uint.Z v.Clients'.len := by word
-  wp_apply wp_choose v.Nodes'.len hN1 as %conf %Hconf
-  wp_apply wp_plan _ conf Hconf v.Clients'.len hC1 as %rs ⟨%rl, Hrs, %Hpl⟩
+  wp_apply choose.wp_proof v.Nodes'.len hN1 as %conf %Hconf
+  wp_apply plan.wp_proof _ conf Hconf v.Clients'.len hC1 as %rs ⟨%rl, Hrs, %Hpl⟩
   wp_apply wp_configure v _ _ conf rs rl _ $$ [Hrs] as Hrs
   · iframe #
     iframe
     ipureintro; exact ⟨Hconf, planOk_len Hpl⟩
   wp_apply time.wp_Sleep
   wp_apply wp_Model as %m #Hm
-  wp_apply wp_serveAddrs v _ $$ [] as %addrs Haddrs
+  wp_apply serveAddrs.wp_proof v _ $$ [] as %addrs Haddrs
   · iframe #
   iapply fupd_wp
   imod ownSlice_persist _ _ _ $$ Haddrs with #Haddrs
@@ -829,7 +829,7 @@ theorem Orch.wp_proof
   ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
   · iPkgInit
   wp_apply math.rand.wp_Intn_pos (W64 6) (by decide) as %x %Hx
-  wp_apply wp_attempt as %d -
+  wp_apply attempt.wp_proof as %d -
   ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
   rw [craq_dist.Deployment.length_serveAddrs] at Hal
   obtain ⟨hal1, hal2⟩ := Hal

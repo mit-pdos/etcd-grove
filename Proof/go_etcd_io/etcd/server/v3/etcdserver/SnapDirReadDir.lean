@@ -1,12 +1,12 @@
 /-
 **`fileutil.ReadDir` of the snapshot directory under its pinned claim** (F1 option 2, phase B, 2026-12-04; for
-`bootstrapSnapDirClean.spec`'s `RemoveMatchFile`): `Proof/os/NsS.lean`'s `os.File.Readdirnames.wp_dirS`, with the claim
+`bootstrapSnapDirClean.spec`'s `RemoveMatchFile`): `Proof/os/NsS.lean`'s `os.File.Readdirnames.wp_proofDirS`, with the claim
 held whole in the snapshot directory's invariant and pinned by the caller (`snapPin`, `SnapDirSteps.lean`) instead of a
 fraction held by the caller: each `DirReadNext` step is taken with the invariant opened (`wp_pin_step`, a later
 credit from the iteration's pure steps), at the pinned history `h`, which the read does not change. So a name of the
 claim is returned iff `h.cur` has it, as in the unpinned spec; with `snapPin_cur`, every name returned is at most 255
 bytes (`ReadDir.wp_snapPin`): a claim's by the name-length fact, the others are `snap.snapDirNames`'. `ReadDir`'s body is
-`fileutil.ReadDir.wp_core` (`ReadDirCore.lean`). Lean-first; defs tier.
+`fileutil.ReadDir.wp_proofCore` (`ReadDirCore.lean`). Lean-first; defs tier.
 -/
 module
 
@@ -48,7 +48,7 @@ variable [os.Assumptions]
 
 /-- `f.Readdirnames(n)`, `n ≤ 0`, of a shared directory fd of the pinned directory `J`, not yet read: every name
 returned is valid; a name of the claim is returned iff the pinned history has it, at most once; or an error. -/
-theorem os.File.Readdirnames.wp_snapPin (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
+theorem os.File.Readdirnames.wp_proofSnapPin (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
     (R : Roots) (sd : GoString) (N : Namespace) (P : Ino → NamesH → IProp GF) (hP : PinOpenLaw N sd P)
     (J : Ino) (h : NamesH) (n : w64) (hn : sint.Z n ≤ 0) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ os.ownFile (GF := GF) f fd name dqf ∗
@@ -189,7 +189,7 @@ theorem os.File.Readdirnames.wp_snapPin (f : Loc) (fd : w64) (name : GoString) (
       try wp_auto
       rw [decide_eq_false (show ¬ e = W64 0 from he)]
       try wp_auto
-      wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn as %err #Herr
+      wp_apply os.modelWrapErrno.wp_proofErrno _ inner name e $$ Hn as %err #Herr
       wp_for_post
       iapply HΦ
       iframe
@@ -238,7 +238,7 @@ theorem fileutil.ReadDir.wp_snapPin
         WP (App (Val (@! os.Open)) (Val #sd)) {{ Φ }} := by
     intro Φ
     iintro ⟨#Hosp0, #Hinv, #Hsi, Hp, Hperm, Hpin⟩ HΦ
-    wp_apply os.Open.wp_dirS sd R J dq qc $$ [Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
+    wp_apply os.Open.wp_proofDirS sd R J dq qc $$ [Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
     · iframe; (repeat' isplitl []) <;> iassumption
     icases Hr with (⟨%fd, %herr, Hf, Hoff, Hfd⟩ | %herr)
     · iapply HΦ; ileft; iexists fd; iframe
@@ -259,7 +259,7 @@ theorem fileutil.ReadDir.wp_snapPin
         {{ Φ }} := by
     intro f fd n Φ
     iintro %hn Hf ⟨Hoff, Hfd, #Hinv⟩ ⟨#Hsi, Hpin, Hp, Hperm⟩ HΦ
-    wp_apply os.File.Readdirnames.wp_snapPin f fd sd (DFrac.own 1) R sd N P hP J h n hn
+    wp_apply os.File.Readdirnames.wp_proofSnapPin f fd sd (DFrac.own 1) R sd N P hP J h n hn
       $$ [Hf Hoff Hfd Hpin] as %r %err ⟨Hf, Hpin, Hr⟩
     · iframe; isplitl [] <;> iassumption
     icases Hr with (⟨%names, %hr, Hr, Hfd⟩ | ⟨⟨%e, %he, #Herr⟩, %r0, %rs, Hfd⟩)
@@ -286,12 +286,12 @@ theorem fileutil.ReadDir.wp_snapPin
         WP (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #())) {{ Φ }} := by
     intro f fd Φ
     iintro Hf ⟨#Hinv, %ph, Hfd⟩ HΦ
-    wp_apply os.File.Close.wp_dirS f fd sd J ph $$ [Hf Hfd] as %err -
+    wp_apply os.File.Close.wp_proofDirS f fd sd J ph $$ [Hf Hfd] as %err -
     · iframe; iassumption
     iapply HΦ
   ihave Hsl : slice.nil ↦*{DFrac.own 1} ([] : List GoFunc) $$ []
   · iapply ownSlice_nil
-  wp_apply (fileutil.ReadDir.wp_core wp_Strings wp_Ext sd slice.nil [] [] (DFrac.own 1) _ _ _ _ _ OkN
+  wp_apply (fileutil.ReadDir.wp_proofCore wp_Strings wp_Ext sd slice.nil [] [] (DFrac.own 1) _ _ _ _ _ OkN
     (fun _ => iprop(True)) (fun _ => iprop(True)) rfl hOk wpOpen wpRead wpClose)
     $$ [Hp Hperm Hpin Hsl] as %r %err ⟨-, ⟨Hp, Hperm, Hpin⟩, Hr⟩
   · iframe

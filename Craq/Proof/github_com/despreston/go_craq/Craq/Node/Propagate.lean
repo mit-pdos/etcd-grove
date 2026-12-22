@@ -152,7 +152,7 @@ theorem resp_step_acc (m : GMap GoString GoSlice) (r : GMap GoString (List (GoSt
     rw [hk] at hks
     exact absurd hks (by simp)
 
-theorem wp_makePropagateResponse (sl : GoSlice) (ps : List Loc) (es : List PEnt) :
+theorem node.makePropagateResponse.wp_proof (sl : GoSlice) (ps : List Loc) (es : List PEnt) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.node ∗ sl ↦* ps ∗
         ⌜ps.length = es.length⌝ ∗
         [∗list] i ↦ p ∈ ps, ∃ e : PEnt, ⌜es[i]? = some e⌝ ∗ itemPtr p e.1 e.2.1 e.2.2 }}
@@ -290,7 +290,7 @@ theorem resp_facts (es : List PEnt) (Ψ : GoString → w64 → GoString → IPro
   iapply H
   ipureintro; exact this
 
-theorem wp_FwdPropagate (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
+theorem node.Node.FwdPropagate.wp_proof (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
     (ptr : Loc) (dq : DFrac) (req : GMap GoString w64) (Φ : val → IProp GF) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.node -∗
       isNode cfg n a -∗ reqPtr ptr dq req -∗
@@ -317,7 +317,7 @@ theorem wp_FwdPropagate (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoS
   wp_auto
   unfold itemsIn
   icases Hsl with ⟨%ps, %es, Hsl, %Hes, #Hps⟩
-  wp_apply (wp_makePropagateResponse sl ps (es.map fun e => (e.1, e.2.1, e.2.2.1))) $$ [$Hsl]
+  wp_apply (node.makePropagateResponse.wp_proof sl ps (es.map fun e => (e.1, e.2.1, e.2.2.1))) $$ [$Hsl]
   · isplitr
     · ipureintro; simp [Hes.1]
     iapply BI.BigSepL.bigSepL_mono ?_ $$ Hps
@@ -348,7 +348,7 @@ theorem wp_FwdPropagate (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoS
   icases Hfe with ⟨#Hv, -⟩
   iexact Hv
 
-theorem wp_BackPropagate (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
+theorem node.Node.BackPropagate.wp_proof (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
     (ptr : Loc) (dq : DFrac) (req : GMap GoString w64) (L : CLog) (Φ : val → IProp GF) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.node -∗
       isNode cfg n a -∗ reqPtr ptr dq req -∗ covers cfg.γ a L -∗
@@ -376,7 +376,7 @@ theorem wp_BackPropagate (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : Go
   wp_auto
   unfold newestIn
   icases Hsl with ⟨%ps, %es, Hsl, %Hes, #Hps⟩
-  wp_apply (wp_makePropagateResponse sl ps es) $$ [$Hsl]
+  wp_apply (node.makePropagateResponse.wp_proof sl ps es) $$ [$Hsl]
   · isplitr
     · ipureintro; exact Hes.1
     iexact Hps

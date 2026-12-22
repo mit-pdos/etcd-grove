@@ -117,7 +117,7 @@ theorem Server.wp_proof
   ihave #Hpr := confProto_of_shared γ (k + 1) hk1 $$ Hsh
   wp_apply wp_fork $$ []
   · rw [← hmmF]
-    wp_apply wp_awaitConf_of wp_Listen wp_Accept wp_Read wp_Write wp_Close wp_ReadFull γ _ ch γc
+    wp_apply awaitConf.wp_proofOf wp_Listen wp_Accept wp_Read wp_Write wp_Close wp_ReadFull γ _ ch γc
       $$ [$Hpkg $Hpr $Hch]
     itrivial
   wp_apply (wp_bag_receive γc ch (confP γ)) $$ [$Hch] as %cv0 Hv
@@ -128,8 +128,8 @@ theorem Server.wp_proof
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_registerProto
-  wp_apply wp_config v QpCfg.cfgD (fun a ha => QpCfg.cfgWF.ok a ha) $$ [] as %cfg ⟨%cv, #Hcfg, #Hcv⟩
+  wp_apply registerProto.wp_proof
+  wp_apply config.wp_proof v QpCfg.cfgD (fun a ha => QpCfg.cfgWF.ok a ha) $$ [] as %cfg ⟨%cv, #Hcfg, #Hcv⟩
   · iframe #
   have hkw : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
     rw [show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega, W64, W64, W64, BitVec.ofInt_add]

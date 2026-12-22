@@ -25,9 +25,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions]
   [TH : StateTreemap GF]
 
-theorem state.ConflictBatch.spec_holds : state.ConflictBatch.spec (GF := GF) := by
+theorem state.ConflictBatch.wp_proofHolds : state.ConflictBatch.spec (GF := GF) := by
   intro s1 s2 dq1 dq2 b1 b2 hb1 hb2
-  have hconf := state.Conflict.spec_holds (GF := GF)
+  have hconf := state.Conflict.wp_proofHolds (GF := GF)
   wp_start as ⟨H1, H2⟩
   unfold ownCmds
   icases H1 with ⟨%vs1, Hs1, %Hl1, #Hc1⟩

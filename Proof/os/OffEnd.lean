@@ -26,7 +26,7 @@ variable [os.Assumptions]
 /-- `f.Seek(off, io.SeekEnd)`, `0 ≤ off`, the size and `off` at most ext4's maximum (`seekMax`):
 the offset becomes `size + off` if that is at most the maximum; else (or on an `fstat` error) an
 error, the offset unchanged. -/
-theorem os.File.Seek.wp_endOff (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (o off : w64)
+theorem os.File.Seek.wp_proofEndOff (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (o off : w64)
     (dq dqm : DFrac) (d : OsFd) (m : OsMeta) (hfd : 0 ≤ fd.toInt) (hsz : m.size ≤ 0xffffffff000)
     (h0 : 0 ≤ off.toInt) (hoff : off.toInt ≤ 0xffffffff000) :
     {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗
@@ -91,7 +91,7 @@ theorem os.File.Seek.wp_endOff (f : Loc) (fd : w64) (name : GoString) (dqf : DFr
       wp_stub os.fsFdKind.impl
       wp_apply wp_osFdKind fd dq d CoPset.subseteq_top $$ Hinv Hosfd as Hosfd
       try wp_auto
-      wp_apply os.wp_wrapErrno_errno _ inner name (W64 22) $$ Hn as %pe #Hpe
+      wp_apply os.modelWrapErrno.wp_proofErrno _ inner name (W64 22) $$ Hn as %pe #Hpe
       iapply HΦ
       iframe Hosfd Hm
       isplitl [Hfd]
@@ -120,7 +120,7 @@ theorem os.File.Seek.wp_endOff (f : Loc) (fd : w64) (name : GoString) (dqf : DFr
   · have he' : ¬ e = W64 0 := he
     simp only [decide_eq_false he', Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn as %pe #Hpe
+    wp_apply os.modelWrapErrno.wp_proofErrno _ inner name e $$ Hn as %pe #Hpe
     iapply HΦ
     iframe Hosfd Hm
     isplitl [Hfd]

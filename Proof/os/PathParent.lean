@@ -279,7 +279,7 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 /-- `os.IsPathSeparator(c)`: whether `c` is `'/'`. -/
-theorem os.wp_IsPathSeparator (c : w8) :
+theorem os.IsPathSeparator.wp_proof (c : w8) :
     {{ (True : IProp GF) }} (App (Val #(functions go!"os.IsPathSeparator" [])) (Val #c))
     {{ RET #(decide (c = slashB)); True }} := by
   rw [show (go!"os.IsPathSeparator" : GoString) = os.IsPathSeparator from rfl]
@@ -289,11 +289,11 @@ theorem os.wp_IsPathSeparator (c : w8) :
   iapply HΦ
   try itrivial
 
-/-- `os.wp_IsPathSeparator` at the callee as `wp_auto` leaves it (`functions os.IsPathSeparator`). -/
+/-- `os.IsPathSeparator.wp_proof` at the callee as `wp_auto` leaves it (`functions os.IsPathSeparator`). -/
 theorem os.wp_IsPathSeparatorF (c : w8) :
     {{ (True : IProp GF) }} (App (Val (@! os.IsPathSeparator)) (Val #c))
     {{ RET #(decide (c = slashB)); True }} :=
-  os.wp_IsPathSeparator c
+  os.IsPathSeparator.wp_proof c
 
 end proof
 

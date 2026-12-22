@@ -25,6 +25,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tier_defs import is_tier_defs  # noqa: E402
+
 sys.dont_write_bytecode = True
 _here = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("hraft_kit_link", os.path.join(_here, "hraftnet-link.py"))
@@ -70,6 +73,9 @@ def files():
 def generate():
     proofs = {}  # full name -> (module, hyps, variables, path)
     for path in files():
+        # (a lemma module's `wp_proof`s are its importers' to apply, not linked)
+        if is_tier_defs(path):
+            continue
         text = open(path, encoding="utf-8").read()
         for d in PROOF_DECL.finditer(text):
             ns, opens = kl.scopes(text, d.start())

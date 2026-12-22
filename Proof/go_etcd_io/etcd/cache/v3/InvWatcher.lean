@@ -27,7 +27,7 @@ its model, with a non-nil `Header`).
 
 **Closing.** `Stop` and `Compact` close the channel through `stopOnce.Do`. The `Once`'s
 one-shot resource is `cancelResp ↦ nil`, its persistent result "closed after some log"; the
-caller lends its `watcherOpen` to the closure (`Once.wp_Do_frame`, `OnceFrame.lean`), which
+caller lends its `watcherOpen` to the closure (`Once.Do.wp_proofFrame`, `OnceFrame.lean`), which
 closes the channel, records `watcherClosed γ sent c` and leaves `cancelResp` read-only for
 good. A caller that already holds `watcherClosed` gets it back unchanged.
 -/

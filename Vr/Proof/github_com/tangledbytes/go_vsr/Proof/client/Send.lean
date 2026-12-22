@@ -40,7 +40,7 @@ instance network.netAddrOk_persistent' (n : GoInterface) (a : ipv4port.IPv4Port)
     Persistent (network.netAddrOk (GF := GF) n a) := by
   unfold network.netAddrOk; infer_instance
 
-theorem client.Client.wp_sendRequest
+theorem client.Client.sendRequest.wp_proof
     (wp_TCP_Send : network.TCP.Send.spec (GF := GF) (hG := hG))
     (wp_ToWriter : ∀ _jc : models_lab.jsoncodec.JsonCodec GF,
       events.Event.ToWriter.spec (GF := GF) (hG := hG))

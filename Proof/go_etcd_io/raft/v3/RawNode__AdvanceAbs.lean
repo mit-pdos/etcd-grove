@@ -1,7 +1,7 @@
 /-
 #33 S4 (P-raft-3), `notes/antithesis-rawnode-design.md` §2.2, §2.6, §2.7. **`RawNode.Advance`, the
 strengthened triple**; the old spec is its corollary. Outside the harness's scope (`sc = false`) it is
-the old proof (`RawNode.Advance.tracedSpec_proof`) between `ownRawNodeAt_ownRawNode` and
+the old proof (`RawNode.Advance.wp_proofTraced`) between `ownRawNodeAt_ownRawNode` and
 `ownRawNode_at`. In the scope (no snapshot lent, untraced) it is the old proof's no-snapshot arm with
 each queued message through `raft.Step` at the no-snapshot flag (`wp_step_pending_ns`,
 `AdvanceAbsStep.lean`), the loop invariant gaining:
@@ -418,7 +418,7 @@ theorem RawNode.Advance.absProofOut (wp_raft_Step : raft.Step.spec (GF := GF) (h
   wp_start_folded as H
   iNamed H
   ihave Hrn := ownRawNodeAt_ownRawNode γ rn id rs ps qs ip none rfl $$ Hrn
-  wp_apply RawNode.Advance.tracedSpec_proof wp_raft_Step γ rn id rs rd H1 H2
+  wp_apply RawNode.Advance.wp_proofTraced wp_raft_Step γ rn id rs rd H1 H2
     (Hb (fun _ h => by cases h)) H3
     $$ [$Hrn $Hret $HA1 $Hbw] as %t %ca ⟨Hrn, %Ht1, %Ht2, %Hca, %Hca2⟩
   icases ownRawNode_at γ rn id (advRS rs t ca) $$ Hrn with ⟨%ps', %qs', %ip', Hrn⟩
@@ -435,7 +435,7 @@ set_option maxHeartbeats 2000000 in
 mode without snapshots, conf changes, forwarding or async writes: a queued pre-vote response (a
 pre-candidate's self answer) is stepped as any self-addressed response (`advStep_pure`); the scope's
 pre-candidate facts are kept by the storage acknowledgements (`AckEnd`'s leader and tally). -/
-theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
+theorem RawNode.Advance.wp_proofAbsIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (md : RnMode) (hmd : md.snapshots = false ∧ md.confChanges = false ∧
       md.async = false) :
     RawNode.Advance.form (GF := GF) (hG := hG)
@@ -1019,7 +1019,7 @@ theorem RawNode.Advance.wp_absProof (wp_raft_Step : raft.Step.spec (GF := GF) (h
   intro sc hsc
   cases sc with
   | none => exact RawNode.Advance.absProofOut wp_raft_Step
-  | some md => exact RawNode.Advance.absProofIn wp_raft_Step md (hsc md rfl)
+  | some md => exact RawNode.Advance.wp_proofAbsIn wp_raft_Step md (hsc md rfl)
 
 end proof
 

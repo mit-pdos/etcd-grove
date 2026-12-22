@@ -74,7 +74,7 @@ theorem deferError.respond_cfgFuture
   iapply h $$ [$Hpkg $Hpre] HΦ
 
 /-- `(*configurations).Clone()`: a copy whose configurations' servers are fresh copies. -/
-theorem configurations.wp_Clone
+theorem configurations.Clone.wp_proof
     (wp_Clone : github_com.hashicorp.raft.Configuration.Clone.spec (GF := GF) (hG := hG))
     (p : Loc) (cc lc : Configuration) (ci li : w64) (s1 s2 : List Server) (d1 d2 : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗

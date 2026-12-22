@@ -32,7 +32,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocFixed.wp_proof
   wp_start as ⟨#Hinv, #Herrs, Hf, Hfd⟩
   wp_auto
   wp_apply wp_Fd f fd name dqf $$ Hf as Hf
-  wp_apply syscall.Fallocate.wp_keep fd (W64 0) sz dq d hwr (by decide) hsz0
+  wp_apply syscall.Fallocate.wp_proofKeep fd (W64 0) sz dq d hwr (by decide) hsz0
     $$ [Hfd] as %e Hfd
   · iframe; iexact Hinv
   by_cases he : e = 0

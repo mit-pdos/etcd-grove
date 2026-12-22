@@ -2023,7 +2023,7 @@ instance authWBackendOk_persistent (be : GoInterface) (M : AuthMode) (P : IProp 
 
 /-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **The auth backend's `GetUser`** `be` in the mode `M` at the write
 token `T`: `authBackendReads`' first triple alone. A read transaction: what `Authenticate` reads of the backend
-(`Authenticate.wp_core`), kept unconditional where the rest of the contract (`authWBackendOk`) is under the admin
+(`Authenticate.wp_proofCore`), kept unconditional where the rest of the contract (`authWBackendOk`) is under the admin
 gate. -/
 def authGetUserOk (be : GoInterface) (M : AuthMode) (T : IProp GF) : IProp GF :=
   iprop(∃ bi : GoInterfaceOk, ⌜be = GoInterface.ok bi⌝ ∗

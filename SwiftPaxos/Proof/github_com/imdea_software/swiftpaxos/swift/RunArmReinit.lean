@@ -37,7 +37,7 @@ variable [swift.Assumptions] [replica.Assumptions] [replica.defs.Assumptions] [r
 set_option goose.wp.extras true
 
 /-- **The `reinit` arm** (see the file header). -/
-theorem swift.runArm_reinit (wp_NM : replica.NewMajorityOf.spec (hG := hG))
+theorem swift.Replica.reinitNewLeaderAckNs.wp_proofRunArmReinit (wp_NM : replica.NewMajorityOf.spec (hG := hG))
     (wp_Re : replica.mset.MsgSet.ReinitMsgSet.specD (hG := hG))
     (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swift.RunX) (b : w32) :
     {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗

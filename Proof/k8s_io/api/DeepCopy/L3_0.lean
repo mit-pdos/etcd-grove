@@ -51,7 +51,7 @@ abbrev kd.core.VolumeProjection.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.VolumeProjection.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.VolumeProjection), RET #(); i ↦{dq} v ∗ kd.core.VolumeProjection.own v dq d ∗ o ↦ v' ∗ kd.core.VolumeProjection.own v' (DFrac.own 1) d }}
 
-theorem kd.core.VolumeProjection.wp_DeepCopyInto : kd.core.VolumeProjection.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.VolumeProjection.DeepCopyInto.wp_proof : kd.core.VolumeProjection.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -71,7 +71,7 @@ theorem kd.core.VolumeProjection.wp_DeepCopyInto : kd.core.VolumeProjection.Deep
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ Secret with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.SecretProjection.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.SecretProjection.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -91,7 +91,7 @@ theorem kd.core.VolumeProjection.wp_DeepCopyInto : kd.core.VolumeProjection.Deep
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ DownwardAPI with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.DownwardAPIProjection.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.DownwardAPIProjection.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -111,7 +111,7 @@ theorem kd.core.VolumeProjection.wp_DeepCopyInto : kd.core.VolumeProjection.Deep
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ ConfigMap with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.ConfigMapProjection.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.ConfigMapProjection.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -131,7 +131,7 @@ theorem kd.core.VolumeProjection.wp_DeepCopyInto : kd.core.VolumeProjection.Deep
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ ServiceAccountToken with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.ServiceAccountTokenProjection.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.ServiceAccountTokenProjection.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -151,7 +151,7 @@ theorem kd.core.VolumeProjection.wp_DeepCopyInto : kd.core.VolumeProjection.Deep
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ ClusterTrustBundle with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.ClusterTrustBundleProjection.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.ClusterTrustBundleProjection.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -171,7 +171,7 @@ theorem kd.core.VolumeProjection.wp_DeepCopyInto : kd.core.VolumeProjection.Deep
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ PodCertificate with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.PodCertificateProjection.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.PodCertificateProjection.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -198,7 +198,7 @@ abbrev kd.core.PersistentVolumeClaimTemplate.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.PersistentVolumeClaimTemplate.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.PersistentVolumeClaimTemplate), RET #(); i ↦{dq} v ∗ kd.core.PersistentVolumeClaimTemplate.own v dq d ∗ o ↦ v' ∗ kd.core.PersistentVolumeClaimTemplate.own v' (DFrac.own 1) d }}
 
-theorem kd.core.PersistentVolumeClaimTemplate.wp_DeepCopyInto : kd.core.PersistentVolumeClaimTemplate.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.PersistentVolumeClaimTemplate.DeepCopyInto.wp_proof : kd.core.PersistentVolumeClaimTemplate.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -209,11 +209,11 @@ theorem kd.core.PersistentVolumeClaimTemplate.wp_DeepCopyInto : kd.core.Persiste
   iNamed Hown
   -- ObjectMeta (into)
   try wp_auto
-  wp_apply kd.meta.ObjectMeta.wp_DeepCopyInto $$ [iObjectMeta ObjectMeta oObjectMeta] as %xObjectMeta ⟨iObjectMeta, ObjectMeta, oObjectMeta, ObjectMeta'⟩
+  wp_apply kd.meta.ObjectMeta.DeepCopyInto.wp_proof $$ [iObjectMeta ObjectMeta oObjectMeta] as %xObjectMeta ⟨iObjectMeta, ObjectMeta, oObjectMeta, ObjectMeta'⟩
   · iframe
   -- Spec (into)
   try wp_auto
-  wp_apply kd.core.PersistentVolumeClaimSpec.wp_DeepCopyInto $$ [iSpec Spec oSpec] as %xSpec ⟨iSpec, Spec, oSpec, Spec'⟩
+  wp_apply kd.core.PersistentVolumeClaimSpec.DeepCopyInto.wp_proof $$ [iSpec Spec oSpec] as %xSpec ⟨iSpec, Spec, oSpec, Spec'⟩
   · iframe
   ihave Hi := typedPointsto_combine i v dq Hinn $$ [iObjectMeta iSpec i_]
   · simp only [TypedPointsto.typedPointstoDef]; iframe
@@ -233,7 +233,7 @@ abbrev kd.core.NodeAffinity.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.NodeAffinity.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.NodeAffinity), RET #(); i ↦{dq} v ∗ kd.core.NodeAffinity.own v dq d ∗ o ↦ v' ∗ kd.core.NodeAffinity.own v' (DFrac.own 1) d }}
 
-theorem kd.core.NodeAffinity.wp_DeepCopyInto : kd.core.NodeAffinity.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.NodeAffinity.DeepCopyInto.wp_proof : kd.core.NodeAffinity.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -253,7 +253,7 @@ theorem kd.core.NodeAffinity.wp_DeepCopyInto : kd.core.NodeAffinity.DeepCopyInto
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ RequiredDuringSchedulingIgnoredDuringExecution with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.NodeSelector.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.NodeSelector.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -297,7 +297,7 @@ theorem kd.core.NodeAffinity.wp_DeepCopyInto : kd.core.NodeAffinity.DeepCopyInto
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.PreferredSchedulingTerm.ty kd.core.PreferredSchedulingTerm.own kd.core.PreferredSchedulingTerm.wp_DeepCopyInto v.PreferredDuringSchedulingIgnoredDuringExecution' s' vs d.PreferredDuringSchedulingIgnoredDuringExecution' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.PreferredSchedulingTerm.ty kd.core.PreferredSchedulingTerm.own kd.core.PreferredSchedulingTerm.DeepCopyInto.wp_proof v.PreferredDuringSchedulingIgnoredDuringExecution' s' vs d.PreferredDuringSchedulingIgnoredDuringExecution' dq
             (sint.nat v.PreferredDuringSchedulingIgnoredDuringExecution'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -328,7 +328,7 @@ abbrev kd.core.WeightedPodAffinityTerm.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.WeightedPodAffinityTerm.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.WeightedPodAffinityTerm), RET #(); i ↦{dq} v ∗ kd.core.WeightedPodAffinityTerm.own v dq d ∗ o ↦ v' ∗ kd.core.WeightedPodAffinityTerm.own v' (DFrac.own 1) d }}
 
-theorem kd.core.WeightedPodAffinityTerm.wp_DeepCopyInto : kd.core.WeightedPodAffinityTerm.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.WeightedPodAffinityTerm.DeepCopyInto.wp_proof : kd.core.WeightedPodAffinityTerm.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -339,7 +339,7 @@ theorem kd.core.WeightedPodAffinityTerm.wp_DeepCopyInto : kd.core.WeightedPodAff
   iNamed Hown
   -- PodAffinityTerm (into)
   try wp_auto
-  wp_apply kd.core.PodAffinityTerm.wp_DeepCopyInto $$ [iPodAffinityTerm PodAffinityTerm oPodAffinityTerm] as %xPodAffinityTerm ⟨iPodAffinityTerm, PodAffinityTerm, oPodAffinityTerm, PodAffinityTerm'⟩
+  wp_apply kd.core.PodAffinityTerm.DeepCopyInto.wp_proof $$ [iPodAffinityTerm PodAffinityTerm oPodAffinityTerm] as %xPodAffinityTerm ⟨iPodAffinityTerm, PodAffinityTerm, oPodAffinityTerm, PodAffinityTerm'⟩
   · iframe
   icases Weight with %hWeight
   ihave Hi := typedPointsto_combine i v dq Hinn $$ [iWeight iPodAffinityTerm i_]
@@ -360,7 +360,7 @@ abbrev kd.core.PodStatus.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.PodStatus.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.PodStatus), RET #(); i ↦{dq} v ∗ kd.core.PodStatus.own v dq d ∗ o ↦ v' ∗ kd.core.PodStatus.own v' (DFrac.own 1) d }}
 
-theorem kd.core.PodStatus.wp_DeepCopyInto : kd.core.PodStatus.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.PodStatus.DeepCopyInto.wp_proof : kd.core.PodStatus.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -406,7 +406,7 @@ theorem kd.core.PodStatus.wp_DeepCopyInto : kd.core.PodStatus.DeepCopyInto.spec 
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.PodCondition.ty kd.core.PodCondition.own kd.core.PodCondition.wp_DeepCopyInto v.Conditions' s' vs d.Conditions' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.PodCondition.ty kd.core.PodCondition.own kd.core.PodCondition.DeepCopyInto.wp_proof v.Conditions' s' vs d.Conditions' dq
             (sint.nat v.Conditions'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -480,7 +480,7 @@ theorem kd.core.PodStatus.wp_DeepCopyInto : kd.core.PodStatus.DeepCopyInto.spec 
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ StartTime with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply metav1Time.wp_DeepCopy $$ [Hp] as %t' ⟨Hp, Ht'⟩
+      wp_apply metav1Time.DeepCopy.wp_proof $$ [Hp] as %t' ⟨Hp, Ht'⟩
       · iframe
       try wp_auto
       icases deepFree_dup _ x dq (DFrac.own 1) e $$ Hx with ⟨Hx, Hx'⟩
@@ -525,7 +525,7 @@ theorem kd.core.PodStatus.wp_DeepCopyInto : kd.core.PodStatus.DeepCopyInto.spec 
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.ContainerStatus.ty kd.core.ContainerStatus.own kd.core.ContainerStatus.wp_DeepCopyInto v.InitContainerStatuses' s' vs d.InitContainerStatuses' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.ContainerStatus.ty kd.core.ContainerStatus.own kd.core.ContainerStatus.DeepCopyInto.wp_proof v.InitContainerStatuses' s' vs d.InitContainerStatuses' dq
             (sint.nat v.InitContainerStatuses'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -573,7 +573,7 @@ theorem kd.core.PodStatus.wp_DeepCopyInto : kd.core.PodStatus.DeepCopyInto.spec 
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.ContainerStatus.ty kd.core.ContainerStatus.own kd.core.ContainerStatus.wp_DeepCopyInto v.ContainerStatuses' s' vs d.ContainerStatuses' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.ContainerStatus.ty kd.core.ContainerStatus.own kd.core.ContainerStatus.DeepCopyInto.wp_proof v.ContainerStatuses' s' vs d.ContainerStatuses' dq
             (sint.nat v.ContainerStatuses'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -621,7 +621,7 @@ theorem kd.core.PodStatus.wp_DeepCopyInto : kd.core.PodStatus.DeepCopyInto.spec 
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.ContainerStatus.ty kd.core.ContainerStatus.own kd.core.ContainerStatus.wp_DeepCopyInto v.EphemeralContainerStatuses' s' vs d.EphemeralContainerStatuses' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.ContainerStatus.ty kd.core.ContainerStatus.own kd.core.ContainerStatus.DeepCopyInto.wp_proof v.EphemeralContainerStatuses' s' vs d.EphemeralContainerStatuses' dq
             (sint.nat v.EphemeralContainerStatuses'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -669,7 +669,7 @@ theorem kd.core.PodStatus.wp_DeepCopyInto : kd.core.PodStatus.DeepCopyInto.spec 
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.PodResourceClaimStatus.ty kd.core.PodResourceClaimStatus.own kd.core.PodResourceClaimStatus.wp_DeepCopyInto v.ResourceClaimStatuses' s' vs d.ResourceClaimStatuses' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.PodResourceClaimStatus.ty kd.core.PodResourceClaimStatus.own kd.core.PodResourceClaimStatus.DeepCopyInto.wp_proof v.ResourceClaimStatuses' s' vs d.ResourceClaimStatuses' dq
             (sint.nat v.ResourceClaimStatuses'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -693,7 +693,7 @@ theorem kd.core.PodStatus.wp_DeepCopyInto : kd.core.PodStatus.DeepCopyInto.spec 
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ ExtendedResourceClaimStatus with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.PodExtendedResourceClaimStatus.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.PodExtendedResourceClaimStatus.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -715,7 +715,7 @@ theorem kd.core.PodStatus.wp_DeepCopyInto : kd.core.PodStatus.DeepCopyInto.spec 
       iframe
     · icases ownPtrD_nonnull _ _ _ _ Hif $$ Resources with ⟨%x, %e, %He, Hp, Hx⟩
       try wp_auto
-      wp_apply kd.core.ResourceRequirements.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
+      wp_apply kd.core.ResourceRequirements.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩
       · iframe
       try wp_auto
       rw [He]
@@ -759,7 +759,7 @@ theorem kd.core.PodStatus.wp_DeepCopyInto : kd.core.PodStatus.DeepCopyInto.spec 
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.NodeAllocatableResourceClaimStatus.ty kd.core.NodeAllocatableResourceClaimStatus.own kd.core.NodeAllocatableResourceClaimStatus.wp_DeepCopyInto v.NodeAllocatableResourceClaimStatuses' s' vs d.NodeAllocatableResourceClaimStatuses' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.NodeAllocatableResourceClaimStatus.ty kd.core.NodeAllocatableResourceClaimStatus.own kd.core.NodeAllocatableResourceClaimStatus.DeepCopyInto.wp_proof v.NodeAllocatableResourceClaimStatuses' s' vs d.NodeAllocatableResourceClaimStatuses' dq
             (sint.nat v.NodeAllocatableResourceClaimStatuses'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto
@@ -807,7 +807,7 @@ theorem kd.core.PodStatus.wp_DeepCopyInto : kd.core.PodStatus.DeepCopyInto.spec 
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.PodVolumeHealth.ty kd.core.PodVolumeHealth.own kd.core.PodVolumeHealth.wp_DeepCopyInto v.VolumeHealth' s' vs d.VolumeHealth' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.core.v1.PodVolumeHealth.ty kd.core.PodVolumeHealth.own kd.core.PodVolumeHealth.DeepCopyInto.wp_proof v.VolumeHealth' s' vs d.VolumeHealth' dq
             (sint.nat v.VolumeHealth'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto

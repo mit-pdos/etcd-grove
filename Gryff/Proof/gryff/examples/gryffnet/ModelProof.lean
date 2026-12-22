@@ -48,7 +48,7 @@ attribute [local goose_wp_simp_extra] OpRead OpWrite OpCAS
 /-- `Out{}`. -/
 @[local goose_wp_simp_extra] theorem zero_val_Out : (zero_val Out : Out) = outDone := rfl
 
-theorem wp_apply (v : w64) (i : In) :
+theorem apply.wp_proof (v : w64) (i : In) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (App (Val (@! gryff.examples.gryffnet.apply)) (Val #v)) (Val #i))
     {{ RET (PairV #(applyG v i).1 #(applyG v i).2); True }} := by
@@ -75,7 +75,7 @@ theorem wp_apply (v : w64) (i : In) :
       wp_auto
       iapply HΦ; itrivial
 
-theorem wp_sameCfg (a b : Cfg) (A B : List In) :
+theorem sameCfg.wp_proof (a b : Cfg) (A B : List In) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ a.Pend' ↦*□ A ∗ b.Pend' ↦*□ B }}
       (App (App (Val (@! gryff.examples.gryffnet.sameCfg)) (Val #a)) (Val #b))
     {{ RET #(decide (a.V' = b.V' ∧ A = B)); True }} := by
@@ -185,7 +185,7 @@ theorem eraseIdx_take_succ {α : Type} (P : List α) (n k : Nat) (x : α) (hx : 
     · rw [List.eraseIdx_append_of_lt_length (by omega)]
     · rw [List.eraseIdx_of_length_le (by simp; omega), List.eraseIdx_of_length_le (by omega)]
 
-theorem wp_without (p : GoSlice) (P : List In) (i : w64) (hi : 0 ≤ sint.Z i) :
+theorem without.wp_proof (p : GoSlice) (P : List In) (i : w64) (hi : 0 ≤ sint.Z i) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! gryff.examples.gryffnet.without)) (Val #p)) (Val #i))
     {{ (q : GoSlice), RET #q; q ↦* P.eraseIdx (sint.nat i) }} := by
@@ -249,7 +249,7 @@ theorem wp_without (p : GoSlice) (P : List In) (i : w64) (hi : 0 ≤ sint.Z i) :
     iapply HΦ
     iexact Hq
 
-theorem wp_with (p : GoSlice) (P : List In) (x : In) (hP : P.length < 2 ^ 62) :
+theorem with.wp_proof (p : GoSlice) (P : List In) (x : In) (hP : P.length < 2 ^ 62) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! gryff.examples.gryffnet.«with»)) (Val #p)) (Val #x))
     {{ (q : GoSlice), RET #q; q ↦* (P ++ [x]) }} := by
@@ -314,7 +314,7 @@ theorem cfgsOk_get (cs : List Cfg) (L : List GCfg) (j : Nat) (c : Cfg) (hc : cs[
   iapply H $$ %j %c %L[j] %hc %(by simp)
 
 
-theorem wp_hasCfg (sl : GoSlice) (dq : DFrac) (cs : List Cfg) (L : List GCfg) (c : Cfg) (g : GCfg) :
+theorem hasCfg.wp_proof (sl : GoSlice) (dq : DFrac) (cs : List Cfg) (L : List GCfg) (c : Cfg) (g : GCfg) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ sl ↦*{dq} cs ∗ cfgsOk cs L ∗ cfgOk c g }}
       (App (App (Val (@! gryff.examples.gryffnet.hasCfg)) (Val #sl)) (Val #c))
     {{ RET #(decide (g ∈ L)); sl ↦*{dq} cs }} := by
@@ -345,7 +345,7 @@ theorem wp_hasCfg (sl : GoSlice) (dq : DFrac) (cs : List Cfg) (L : List GCfg) (c
     unfold cfgOk
     icases Hx with ⟨%HxV, #HxP⟩
     icases Hc with ⟨%HcV, #HcP⟩
-    wp_apply wp_sameCfg x c g'.pend g.pend $$ [$HxP $HcP]
+    wp_apply sameCfg.wp_proof x c g'.pend g.pend $$ [$HxP $HcP]
     have hdec : decide (x.V' = c.V' ∧ g'.pend = g.pend) = decide (g' = g) := by
       rw [HxV, HcV]; exact decide_eq_decide.2 (gcfg_eq g' g).symm
     rw [hdec]
@@ -398,7 +398,7 @@ theorem areach_closed {R : List GCfg}
   | refl => exact hx
   | step k hk _ ih => exact ih (hc _ hx k hk)
 
-theorem wp_reach (c : Cfg) (g : GCfg) :
+theorem reach.wp_proof (c : Cfg) (g : GCfg) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ cfgOk c g }}
       (App (Val (@! gryff.examples.gryffnet.reach)) (Val #c))
     {{ (sl : GoSlice), RET #sl; ∃ (cs : List Cfg) (R : List GCfg),
@@ -467,8 +467,8 @@ theorem wp_reach (c : Cfg) (g : GCfg) :
       rw [ite_eq_left (show 0 ≤ sint.Z iv ∧ sint.Z iv < sint.Z xc.Pend'.len from ⟨Hi0, hlt⟩)]
       wp_apply wp_load_slice_index xc.Pend' (sint.Z iv) xg.pend _ _ Hi0 $$ [HxP] as -
       · iframe HxP; ipureintro; exact Hp
-      wp_apply wp_apply
-      wp_apply +noauto wp_without xc.Pend' xg.pend iv Hi0 $$ [$HxP] as %q Hq
+      wp_apply apply.wp_proof
+      wp_apply +noauto without.wp_proof xc.Pend' xg.pend iv Hi0 $$ [$HxP] as %q Hq
       iapply fupd_wp
       imod ownSlice_persist _ _ _ $$ Hq with #Hq
       imodintro
@@ -478,7 +478,7 @@ theorem wp_reach (c : Cfg) (g : GCfg) :
         isplitr
         · ipureintro; simp [HxV]
         iexact Hq
-      wp_apply wp_hasCfg sl' _ cs' R' _ (succG xg (sint.nat iv) hiv) $$ [$Hsl $Hcs $Hy] as Hsl
+      wp_apply hasCfg.wp_proof sl' _ cs' R' _ (succG xg (sint.nat iv) hiv) $$ [$Hsl $Hcs $Hy] as Hsl
       have hs : sint.nat (iv + W64 1) = sint.nat iv + 1 := by word
       by_cases hin : succG xg (sint.nat iv) hiv ∈ R'
       · simp only [hin, _root_.decide_true, Bool.not_true]
@@ -620,7 +620,7 @@ theorem wp_stepGo (sl : GoSlice) (cs : List Cfg) (L : List GCfg) (hne : L ≠ []
       rw [ite_eq_left (show 0 ≤ sint.Z iv ∧ sint.Z iv < sint.Z sl.len from ⟨Hi0, hlt⟩)]
       wp_apply wp_load_slice_index sl (sint.Z iv) cs _ xc Hi0 $$ [Hsl] as -
       · iframe Hsl; ipureintro; exact Hx_lookup
-      wp_apply +noauto wp_reach xc xg $$ [$Hx] as %rs ⟨%rcs, %R, Hrs, #HR, %HRm⟩
+      wp_apply +noauto reach.wp_proof xc xg $$ [$Hx] as %rs ⟨%rcs, %R, Hrs, #HR, %HRm⟩
       iapply fupd_wp
       imod ownSlice_persist _ _ _ $$ Hrs with #Hrs
       imodintro
@@ -658,7 +658,7 @@ theorem wp_stepGo (sl : GoSlice) (cs : List Cfg) (L : List GCfg) (hne : L ≠ []
         icases (Cfg.Cfg_access_load_Pend _ rc _).access_strict $$ Hel with ⟨#HelP, -⟩
         rw [ite_eq_left (show 0 ≤ sint.Z jv ∧ sint.Z jv < sint.Z rs.len from ⟨Hj0, hltj⟩)]
         wp_auto
-        wp_apply wp_apply
+        wp_apply apply.wp_proof
         rw [ite_eq_left (show 0 ≤ sint.Z jv ∧ sint.Z jv < sint.Z rs.len from ⟨Hj0, hltj⟩)]
         wp_auto
         unfold cfgOk
@@ -693,7 +693,7 @@ theorem wp_stepGo (sl : GoSlice) (cs : List Cfg) (L : List GCfg) (hne : L ≠ []
             iexact HrP
           have hky : knownCfgs L i o yg := ⟨xg, hxg, rg, hrg, by rw [← hwo], rfl⟩
           have hyb : yg.pend.length ≤ k := Nat.le_trans (areach_len (y := rg) hrg) (hL xg hxg)
-          wp_apply wp_hasCfg q _ cs2 L2 _ yg $$ [$Hq $Hcs2 $Hy] as Hq
+          wp_apply hasCfg.wp_proof q _ cs2 L2 _ yg $$ [$Hq $Hcs2 $Hy] as Hq
           by_cases hin : yg ∈ L2
           · simp only [hin, _root_.decide_true, Bool.not_true]
             wp_auto
@@ -805,7 +805,7 @@ theorem wp_stepGo (sl : GoSlice) (cs : List Cfg) (L : List GCfg) (hne : L ≠ []
         exact ⟨h, fun x hx => Nat.le_succ_of_le (HB x hx)⟩
   · have H := pseq_unknown L hne i
     wp_auto
-    wp_apply wp_isWrite
+    wp_apply isWrite.wp_proof
     cases hw : isWriteG i
     · simp only [Bool.not_false]
       wp_auto
@@ -855,7 +855,7 @@ theorem wp_stepGo (sl : GoSlice) (cs : List Cfg) (L : List GCfg) (hne : L ≠ []
         unfold cfgOk
         icases Hx with ⟨%HxV, #HxP⟩
         have hxg : xg ∈ L := List.mem_of_getElem? Hxg
-        wp_apply +noauto wp_with xc.Pend' xg.pend i (by have := hL xg hxg; omega) $$ [$HxP] as %qp Hqp
+        wp_apply +noauto with.wp_proof xc.Pend' xg.pend i (by have := hL xg hxg; omega) $$ [$HxP] as %qp Hqp
         iapply fupd_wp
         imod ownSlice_persist _ _ _ $$ Hqp with #Hqp
         imodintro
@@ -897,7 +897,7 @@ theorem wp_stepGo (sl : GoSlice) (cs : List Cfg) (L : List GCfg) (hne : L ≠ []
           have := hL y hy
           simp [f]; omega
 
-theorem wp_equal (a b : State) (A B : List Cfg) (LA LB : List GCfg) :
+theorem equal.wp_proof (a b : State) (A B : List Cfg) (LA LB : List GCfg) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ a.Cfgs' ↦*□ A ∗ cfgsOk A LA ∗ b.Cfgs' ↦*□ B ∗
         cfgsOk B LB }}
       (App (App (Val (@! gryff.examples.gryffnet.equal)) (Val #a)) (Val #b))
@@ -946,7 +946,7 @@ theorem wp_equal (a b : State) (A B : List Cfg) (LA LB : List GCfg) :
     unfold cfgOk
     icases Hx with ⟨%HxV, #HxP⟩
     icases Hy with ⟨%HyV, #HyP⟩
-    wp_apply wp_sameCfg x y xg.pend yg.pend $$ [$HxP $HyP]
+    wp_apply sameCfg.wp_proof x y xg.pend yg.pend $$ [$HxP $HyP]
     have hdec : decide (x.V' = y.V' ∧ xg.pend = yg.pend) = decide (xg = yg) := by
       rw [HxV, HyV]; exact decide_eq_decide.2 (gcfg_eq xg yg).symm
     rw [hdec]
@@ -1072,7 +1072,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
     obtain ⟨rfl, rfl, hne, hL⟩ := Hr
     obtain ⟨rfl, rfl, hne2, hL2⟩ := Hr2
     wp_auto
-    wp_apply wp_equal ⟨sl⟩ ⟨sl2⟩ cs cs2 L L2 $$ [$Hsl $Hcs $Hsl2 $Hcs2] as %r %Hr
+    wp_apply equal.wp_proof ⟨sl⟩ ⟨sl2⟩ cs cs2 L L2 $$ [$Hsl $Hcs $Hsl2 $Hcs2] as %r %Hr
     iapply HΦ'
     isplitr
     · iexists sl, cs, L

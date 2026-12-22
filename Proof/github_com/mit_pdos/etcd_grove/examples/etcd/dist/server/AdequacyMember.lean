@@ -158,7 +158,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           Serve_dist.wp_proof_lit (holdForever.wp_proof time.Sleep.wp_proof)
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
-          (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist_lit) hCd
+          (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_distLit) hCd
           mvcc.api.mvccApi_names_nonempty_law_holds config.ServerConfig.wp_WALDir
           EtcdServer.CorruptionChecker.wp_proof existBefore.fresh_law_holds (hCL hG.goose_localGS)))
       v d i m (distPs d) (distCtxs d) boot lm hm Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv

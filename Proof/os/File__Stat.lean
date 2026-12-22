@@ -56,7 +56,7 @@ private abbrev os.File.Stat.tripleNE : Prop :=
       ∃ fs : Loc, ⌜fi = interface.mkOk (go.GoType.PointerType os.fileStat.ty) #fs⌝ ∗
         os.ownFileStat fs (W64 m.size) }}
 
-private theorem os.File.Stat.wp_old : os.File.Stat.tripleOld (GF := GF) (hG := hG) := by
+private theorem os.File.Stat.wp_proofOld : os.File.Stat.tripleOld (GF := GF) (hG := hG) := by
   intro f fd name dqf dq dqm d m
   unfold os.ownFile
   wp_start as ⟨#Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hosfd, Hm⟩
@@ -85,9 +85,9 @@ private theorem os.File.Stat.wp_old : os.File.Stat.tripleOld (GF := GF) (hG := h
       try wp_auto
       iStructNamed «$r0»
       try wp_auto
-      wp_apply filepathlite.Base.wp_lex as %nm _
+      wp_apply filepathlite.Base.wp_proofLex as %nm _
       try wp_auto
-      wp_apply os.wp_modelMode as %x
+      wp_apply os.modelMode.wp_proof as %x
       ipersist name
       ipersist size
       ipersist mode
@@ -116,7 +116,7 @@ private theorem os.File.Stat.wp_old : os.File.Stat.tripleOld (GF := GF) (hG := h
     · have he0' : ¬ e = W64 0 := he0
       rw [decide_eq_false he0']
       try wp_auto
-      wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn as %perr #Hep
+      wp_apply os.modelWrapErrno.wp_proofErrno _ inner name e $$ Hn as %perr #Hep
       ihave #Hok := os.errnoPathErr_fmtErrorOk perr e he0' $$ Hsys Hep
       ihave %Hne := os.errnoPathErr_ne perr e $$ Hep
       ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
@@ -132,7 +132,7 @@ private theorem os.File.Stat.wp_old : os.File.Stat.tripleOld (GF := GF) (hG := h
       iright
       ipureintro; exact ⟨Hne, rfl⟩
 
-private theorem os.File.Stat.wp_NE : os.File.Stat.tripleNE (GF := GF) (hG := hG) := by
+private theorem os.File.Stat.wp_proofNE : os.File.Stat.tripleNE (GF := GF) (hG := hG) := by
   intro Sio _ hS f fd name dqf dq dqm d m
   unfold os.ownFile
   wp_start as ⟨#Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hosfd, Hm⟩
@@ -153,9 +153,9 @@ private theorem os.File.Stat.wp_NE : os.File.Stat.tripleNE (GF := GF) (hG := hG)
   iapply wp_fupd
   iStructNamed «$r0»
   try wp_auto
-  wp_apply filepathlite.Base.wp_lex as %nm _
+  wp_apply filepathlite.Base.wp_proofLex as %nm _
   try wp_auto
-  wp_apply os.wp_modelMode as %x
+  wp_apply os.modelMode.wp_proof as %x
   ipersist name
   ipersist size
   ipersist mode
@@ -179,8 +179,8 @@ private theorem os.File.Stat.wp_NE : os.File.Stat.tripleNE (GF := GF) (hG := hG)
 /-- **`os.File.Stat.spec`**: by cases on `FsNoErrIno`, the error-free triple (`FsNoErrIno`'s set of inodes, its
 step premises) or the triple without the witness, whose error arm then has `¬ FsNoErrIno`. -/
 theorem os.File.Stat.wp_proof : os.File.Stat.spec (GF := GF) (hG := hG) := by
-  have hS := os.File.Stat.wp_old (GF := GF) (hG := hG)
-  have hNE := os.File.Stat.wp_NE (GF := GF) (hG := hG)
+  have hS := os.File.Stat.wp_proofOld (GF := GF) (hG := hG)
+  have hNE := os.File.Stat.wp_proofNE (GF := GF) (hG := hG)
   intro f fd name dqf dq dqm d m
   iintro %Φ Hpre HΦ
   by_cases hne : FsNoErrIno

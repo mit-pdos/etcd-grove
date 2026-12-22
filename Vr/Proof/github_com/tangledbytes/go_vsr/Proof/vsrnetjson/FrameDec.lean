@@ -74,7 +74,7 @@ set_option goose.wp.extras true
 include wp_SkipSpace wp_ValueEnd in
 /-- `jdecRaw(b, i, p)` with `*p` nil, on a complete value `V` at `i` (not after whitespace):
 `*p` becomes a fresh copy of `V`. -/
-theorem vsrnet.wp_jdecRaw (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (mp : Loc)
+theorem vsrnet.vsrwire.jdecRaw.wp_proof (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (mp : Loc)
     (V R : List w8) (c : w8) (hb : bs.drop (uint.nat i) = V ++ R) (hc : bs[uint.nat i]? = some c)
     (hs : JsonScan.spB c = false)
     (hsc : JsonScan.scanL (bs.drop (uint.nat i)) true = (0, V.length)) :
@@ -125,7 +125,7 @@ theorem vsrnet.wp_jdecRaw (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (m
 
 include wp_Uint in
 /-- `jdecMember_Frame(b, i, "@type", p, e)` on the digits of `t` (≤ 255). -/
-theorem vsrnet.wp_jdecMember_Frame_type (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.vsrwire.jdecMember_Frame.wp_proofType (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (fr : vsrwire.Frame) (t : Nat) (c : w8) (rest : List w8)
     (hc : JsonScan.numEnd c) (hb : bs.drop (uint.nat i) = JsonScan.decN t ++ c :: rest)
     (ht : t ≤ 255) :
@@ -142,7 +142,7 @@ theorem vsrnet.wp_jdecMember_Frame_type (b : GoSlice) (dq : DFrac) (bs : List w8
 
 include wp_SkipSpace wp_ValueEnd in
 /-- `jdecMember_Frame(b, i, "data", p, e)` (`Data` nil) on a value `V` at `i`. -/
-theorem vsrnet.wp_jdecMember_Frame_data (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.vsrwire.jdecMember_Frame.wp_proofData (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (ty : w8) (V R : List w8) (c : w8) (hb : bs.drop (uint.nat i) = V ++ R)
     (hc : bs[uint.nat i]? = some c) (hs : JsonScan.spB c = false)
     (hsc : JsonScan.scanL (bs.drop (uint.nat i)) true = (0, V.length)) :
@@ -156,7 +156,7 @@ theorem vsrnet.wp_jdecMember_Frame_data (b : GoSlice) (dq : DFrac) (bs : List w8
   wp_auto
   ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hp
   iStructNamed Hp
-  wp_apply (vsrnet.wp_jdecRaw wp_SkipSpace wp_ValueEnd b dq bs i _ V R c hb hc hs hsc) $$ [Hs Data]
+  wp_apply (vsrnet.vsrwire.jdecRaw.wp_proof wp_SkipSpace wp_ValueEnd b dq bs i _ V R c hb hc hs hsc) $$ [Hs Data]
     as ⟨Hs, %m', Data, Hm, Hcap⟩
   · iframe
   ihave Hp : (p ↦ vsrwire.Frame.mk ty m' : IProp GF) $$ [Type' Data]
@@ -168,7 +168,7 @@ theorem vsrnet.wp_jdecMember_Frame_data (b : GoSlice) (dq : DFrac) (bs : List w8
 
 include wp_SkipSpace wp_ValueEnd wp_At wp_Empty wp_Member wp_Next wp_Uint in
 /-- `jdec_Frame(b, i, p, e)` on an event's encoding after whitespace at `i` (`Data` nil). -/
-theorem vsrnet.wp_jdec_Frame (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
+theorem vsrnet.vsrwire.jdec_Frame.wp_proof (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
     (ty : w8) (m : Msg) (ws rest : List w8) (hm : PlainMsg m)
     (hws : ∀ c ∈ ws, JsonScan.spB c = true)
     (hb0 : bs.drop (uint.nat i) = ws ++ (VsrJson.ser (VsrJson.evJV m) ++ rest)) :
@@ -247,7 +247,7 @@ theorem vsrnet.wp_jdec_Frame (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"@type").length + 3 : Nat) : Int))) =
         JsonScan.decN (VsrJson.typeN m) ++ 44#8 :: (M1 ++ (V1 ++ ([125#8] ++ rest))) := by
       rw [hvz, hb2, ← hV0]; simp
-    wp_apply (vsrnet.wp_jdecMember_Frame_type wp_Uint b dq bs _ p e _ (VsrJson.typeN m) 44#8 _
+    wp_apply (vsrnet.vsrwire.jdecMember_Frame.wp_proofType wp_Uint b dq bs _ p e _ (VsrJson.typeN m) 44#8 _
       JsonScan.numEnd_comma hv (by have := vsrnet.typeN_le m; omega)) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"@type").length + 3 : Nat) :
@@ -280,7 +280,7 @@ theorem vsrnet.wp_jdec_Frame (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
       have := VsrJson.top_v (VsrJson.payJV m) (VsrJson.payJV_ok m hm) ([125#8] ++ rest) 0 false
         true (VsrJson.payJV_maxd m) (by rw [hms]; trivial)
       simpa [JsonScan.scanL] using this
-    wp_apply (vsrnet.wp_jdecMember_Frame_data wp_SkipSpace wp_ValueEnd b dq bs _ p e _ V1 _ 123#8
+    wp_apply (vsrnet.vsrwire.jdecMember_Frame.wp_proofData wp_SkipSpace wp_ValueEnd b dq bs _ p e _ V1 _ 123#8
       hv hvc (by decide) hvsc) $$ [Hs Hp] as ⟨Hs, %data, Hp, Hd, Hcap⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"data").length + 3 : Nat) :
@@ -353,7 +353,7 @@ theorem vsrnet.frameUnmarshalOk (l : Loc) :
   have hb0 : (ws ++ VsrWire.encEvent m).drop (uint.nat (W64 0)) =
       ws ++ (VsrJson.ser (VsrJson.evJV m) ++ []) := by
     simp [VsrWire.encEvent, VsrJson.encEvent_plain m hm]
-  wp_apply (vsrnet.wp_jdec_Frame wp_SkipSpace wp_ValueEnd wp_At wp_Empty wp_Member wp_Next wp_Uint
+  wp_apply (vsrnet.vsrwire.jdec_Frame.wp_proof wp_SkipSpace wp_ValueEnd wp_At wp_Empty wp_Member wp_Next wp_Uint
     data dq _ (W64 0) p err_ptr ty m ws [] hm hsp hb0) $$ [Hd Hp] as ⟨Hd, %d', Hp, Hpay, Hcap⟩
   · iframe
   iapply HΦ $$ Hd

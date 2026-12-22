@@ -136,7 +136,7 @@ def rmAttempt (fn p : GoString) (I : IProp GF) (Ψ : w64 → IProp GF) : IProp G
 `ignoringEINTR` around `syscall.Rmdir(p)` and `&PathError{"remove", p, e}`), for any per-attempt
 resources (`rmAttempt`): the unlink's errno `e` gives `nil` (0) or the rmdir loop, whose errno `e1`
 gives `nil` (0) or an error. -/
-theorem wp_RemoveG (p : GoString) (I : IProp GF) (U : w64 → IProp GF) (Q : GoInterface → IProp GF) :
+theorem os.Remove.wp_proofG (p : GoString) (I : IProp GF) (U : w64 → IProp GF) (Q : GoInterface → IProp GF) :
     {{ I ∗ □ rmAttempt syscall.fsUnlink p I U ∗
         (∀ e : w64, ⌜e ≠ W64 4⌝ -∗ U e -∗
           ((⌜e = 0⌝ -∗ Q interface.nil) ∧
@@ -150,7 +150,7 @@ theorem wp_RemoveG (p : GoString) (I : IProp GF) (U : w64 → IProp GF) (Q : GoI
   try wp_auto
   rw [recv_eq_func_mk]
   -- the unlink loop
-  wp_apply (os.wp_ignoringEINTR _ iprop(name_ptr ↦ p ∗ I)
+  wp_apply (os.ignoringEINTR.wp_proof _ iprop(name_ptr ↦ p ∗ I)
     (fun e => iprop(⌜e ≠ W64 4⌝ ∗ name_ptr ↦ p ∗ U e))) $$ [name HI] as %e ⟨%he4, Hname, HU⟩
   · iframe
     iintro !>
@@ -164,7 +164,7 @@ theorem wp_RemoveG (p : GoString) (I : IProp GF) (U : w64 → IProp GF) (Q : GoI
     iunfold rmAttempt at Hu
     wp_apply Hu $$ HI as %e' Hr
     try wp_auto
-    wp_apply wp_errnoErr
+    wp_apply errnoErr.wp_proof
     try wp_auto
     iapply HΦ'
     icases Hr with (⟨%he, HI⟩ | ⟨%he, HU⟩)
@@ -188,7 +188,7 @@ theorem wp_RemoveG (p : GoString) (I : IProp GF) (U : w64 → IProp GF) (Q : GoI
   icases HK with ⟨%J, %Rm, HJ, #Hr, HK⟩
   rw [recv_eq_func_mk]
   -- the rmdir loop
-  wp_apply (os.wp_ignoringEINTR _ iprop(name_ptr ↦ p ∗ J)
+  wp_apply (os.ignoringEINTR.wp_proof _ iprop(name_ptr ↦ p ∗ J)
     (fun e1 => iprop(⌜e1 ≠ W64 4⌝ ∗ name_ptr ↦ p ∗ Rm e1))) $$ [Hname HJ] as %e1 ⟨%he14, Hname, HR⟩
   · iframe
     iintro !>
@@ -202,7 +202,7 @@ theorem wp_RemoveG (p : GoString) (I : IProp GF) (U : w64 → IProp GF) (Q : GoI
     iunfold rmAttempt at Hr
     wp_apply Hr $$ HJ as %e' Hr'
     try wp_auto
-    wp_apply wp_errnoErr
+    wp_apply errnoErr.wp_proof
     try wp_auto
     iapply HΦ'
     icases Hr' with (⟨%he, HJ⟩ | ⟨%he, HR⟩)
@@ -307,7 +307,7 @@ theorem wp_rmAny (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH
   cases hcb : h.cur !! b with
   | none =>
     iclear Hsub
-    wp_apply (wp_RemoveG (child d b)
+    wp_apply (os.Remove.wp_proofG (child d b)
       iprop(osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗ osNames j (.only [b]) (DFrac.own 1) h)
       (fun e => iprop(⌜e ≠ 0⌝ ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
         osNames j (.only [b]) (DFrac.own 1) h))
@@ -346,7 +346,7 @@ theorem wp_rmAny (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH
         (restrictN (.only [b]) (GMap.delete b h.cur))).cur !! b = none := by
       intro x s; simp only [NamesH.log]
       rw [restrictN_lookup _ _ _ hbN]; exact GMap.lookup_delete _ _
-    wp_apply (wp_RemoveG (child d b)
+    wp_apply (os.Remove.wp_proofG (child d b)
       iprop(osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
         (osNames (GF := GF) j (.only [b]) (DFrac.own 1) h ∨
           ∃ h1 : NamesH, osNames (GF := GF) j (.only [b]) (DFrac.own 1) h1 ∗ ⌜h1.cur !! b = none⌝))
@@ -443,7 +443,7 @@ theorem wp_rmAny (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH
         (restrictN (.only [b]) (GMap.delete b h.cur))).cur !! b = none := by
       intro x s; simp only [NamesH.log]
       rw [restrictN_lookup _ _ _ hbN]; exact GMap.lookup_delete _ _
-    wp_apply (wp_RemoveG (child d b)
+    wp_apply (os.Remove.wp_proofG (child d b)
       iprop(osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗ osNames j (.only [b]) (DFrac.own 1) h ∗
         osNames J (.except []) (DFrac.own 1) hJ)
       (fun e => iprop(⌜e ≠ 0⌝ ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
@@ -606,7 +606,7 @@ theorem wp_rmNoDir (R : Roots) (d b c : GoString) (j : Ino) (dq dqn : DFrac) (h 
         osNames j (.only [b]) dqn h }} := by
   wp_start_folded as ⟨#Hos, #Hsi, Hp, Hperm, Hn⟩
   imod osLogLb_0 with #Hlb
-  wp_apply (wp_RemoveG (child (child d b) c)
+  wp_apply (os.Remove.wp_proofG (child (child d b) c)
     iprop(osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) dqn h)
     (fun e => iprop(⌜e ≠ 0⌝ ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       osNames j (.only [b]) dqn h))
@@ -692,7 +692,7 @@ theorem wp_mkAny (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH
   icases osPathS_pathIn_keep R d dq j $$ Hp with ⟨%hpd, Hp⟩
   have hpin : PathIn R (child d b) := pathIn_child hpd.2 hb
   have htn : RootsTreeName R (child d b) := os.treeName_child hpd.2 hb
-  wp_apply (os.Mkdir.wp_tree R (child d b) perm
+  wp_apply (os.Mkdir.wp_proofTree R (child d b) perm
     iprop(osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
       (osNames (GF := GF) j (.only [b]) (DFrac.own 1) h ∨
         ∃ h1 J hJ, osNames (GF := GF) j (.only [b]) (DFrac.own 1) h1 ∗

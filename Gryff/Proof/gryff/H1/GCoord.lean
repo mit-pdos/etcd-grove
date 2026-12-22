@@ -96,7 +96,7 @@ theorem handleRead2Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
   wp_method_call
   wp_call
   wp_auto
-  wp_apply wp_ShiftInts $$ [$Hpc]
+  wp_apply gryffcommon.ShiftInts.wp_proof $$ [$Hpc]
   have hspec := (GryffCoordDeps.handleRead2Reply (GF := GF) (hG := hG)) ρ co (replicaIface r) k
     (coordCtx γ ρ k r pa t s.ongoing) s s' outs [] _ g.T' g.ReplicaId' hstep
   simp only [read2ReplyOf] at hspec
@@ -132,9 +132,9 @@ theorem handleRead1Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
   wp_auto
   wp_lit_drop
   try wp_auto
-  wp_apply wp_Replica_Printf $$ [$Hdlog]
+  wp_apply Replica.Printf.wp_proof $$ [$Hdlog]
   try wp_auto
-  wp_apply wp_ShiftInts $$ [$Hpc]
+  wp_apply gryffcommon.ShiftInts.wp_proof $$ [$Hpc]
   have hspec := (GryffCoordDeps.handleRead1Reply (GF := GF) (hG := hG)) ρ co (replicaIface r) k
     (coordCtx γ ρ k r pa t s.ongoing) s s' outs [] _ (p.[src.gryffproto.Read1Reply, go!"Vt"]) g.Vt' rfl Hid hstep
   simp only [read1ReplyOf] at hspec
@@ -165,7 +165,7 @@ theorem handleWrite1Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : F
   wp_method_call
   wp_call
   wp_auto
-  wp_apply wp_ShiftInts $$ [$Hpc]
+  wp_apply gryffcommon.ShiftInts.wp_proof $$ [$Hpc]
   have hspec := (GryffCoordDeps.handleWrite1Reply (GF := GF) (hG := hG)) ρ co (replicaIface r) k
     (coordCtx γ ρ k r pa t s.ongoing) s s' outs [] _ g.ReplicaId'
     (p.[src.gryffproto.Write1Reply, go!"Vt"]) g.Vt' rfl Hid hstep
@@ -195,7 +195,7 @@ theorem handleWrite2Reply.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : F
   wp_method_call
   wp_call
   wp_auto
-  wp_apply wp_ShiftInts $$ [$Hpc]
+  wp_apply gryffcommon.ShiftInts.wp_proof $$ [$Hpc]
   have hspec := (GryffCoordDeps.handleWrite2Reply (GF := GF) (hG := hG)) ρ co (replicaIface r) k
     (coordCtx γ ρ k r pa t s.ongoing) s s' outs [] _ g.ReplicaId'
     (p.[src.gryffproto.Write2Reply, go!"T"]) hstep
@@ -238,7 +238,7 @@ theorem handleRead.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mode
   wp_auto
   wp_lit_drop
   try wp_auto
-  wp_apply wp_Replica_Printf $$ [$Hdlog]
+  wp_apply Replica.Printf.wp_proof $$ [$Hdlog]
   try wp_auto
   rw [show g.K' = W64 0 by rw [hK]; rfl]
   have hspec := (GryffCoordDeps.startRead (GF := GF) (hG := hG)) ρ co (replicaIface r) k

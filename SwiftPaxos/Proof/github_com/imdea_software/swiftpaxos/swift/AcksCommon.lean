@@ -120,7 +120,7 @@ theorem swift.Replica.commonCaseFastAck.wp_proof (RC : Loc → w32 → IProp net
   wp_if_destruct
   · -- a slow ack: the slow set first
     ihave ⟨%qe', %bw', Hbal, HsF, HfF, %Hbw', HRb⟩ := swift.setR_open $$ HR
-    wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw' _ c.N hN) $$ [$Hbal $Hrr $HN] as Hbal
+    wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw' _ c.N hN) $$ [$Hbal $Hrr $HN] as Hbal
     ihave HR := HRb $$ Hbal HsF HfF
     ihave #HhSq := swift.descOwn_hdS c RC MP γd d x b Do iprop(Do ∗ swift.ocfRes d cf cond fs v) s f qS
       qF szS szF memS memF hd (swift.ocfDc_ok d cf cond fs v Do) $$ [HhS HhF]
@@ -283,7 +283,7 @@ theorem swift.Replica.handleFastAck.wp_proof (RC : Loc → w32 → IProp netDist
   icases Hown with ⟨Hown, Hocf⟩
   ihave ⟨%qe, %bw, Hbal, %Hbw, Hback⟩ := swift.descOwn_ballot $$ Hown
   wp_auto
-  wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw _ c.N hN) $$ [Hbal] as Hbal
+  wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw _ c.N hN) $$ [Hbal] as Hbal
   · iframe Hbal Hrr HN
   ihave Hown := Hback $$ Hbal
   have hrl := swift.rid_leader bw c.N b hN Hbw.1 Hbw.2

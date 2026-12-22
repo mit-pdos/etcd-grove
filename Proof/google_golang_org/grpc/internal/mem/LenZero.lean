@@ -28,7 +28,7 @@ variable [sem : go.Semantics]
 variable [package_sem : math.bits.Assumptions]
 
 /-- `bits.Len64(0)` is `0`. -/
-theorem grpc.internal.mem.wp_Len64_zero (x : w64) (hx : x = 0) :
+theorem grpc.internal.mem.bits.Len64.wp_proofZero (x : w64) (hx : x = 0) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.math.bits }}
       (App (Val (@! math.bits.Len64)) (Val #x))
     {{ RET #(W64 0); True }} := by
@@ -46,8 +46,8 @@ theorem grpc.internal.mem.wp_Len64_zero (x : w64) (hx : x = 0) :
   iapply HΦ
   itrivial
 
-/-- `bits.Len(x)`, with `Len(0) = 0`: Perennial's spec and, at `0`, `wp_Len64_zero`. -/
-theorem grpc.internal.mem.wp_Len_full (x : w64) :
+/-- `bits.Len(x)`, with `Len(0) = 0`: Perennial's spec and, at `0`, `bits.Len64.wp_proofZero`. -/
+theorem grpc.internal.mem.bits.Len.wp_proofFull (x : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.math.bits }}
       (App (Val (@! math.bits.Len)) (Val #x))
     {{ (l : w64), RET #l; ⌜uint.Z l ≤ 64 ∧ uint.Z x < 2 ^ uint.nat l ∧
@@ -56,7 +56,7 @@ theorem grpc.internal.mem.wp_Len_full (x : w64) :
   · subst hx
     wp_start
     wp_auto
-    wp_apply grpc.internal.mem.wp_Len64_zero _ rfl
+    wp_apply grpc.internal.mem.bits.Len64.wp_proofZero _ rfl
     wp_end
   · iintro %Φ #Hpkg HΦ
     wp_apply math.bits.wp_Len as %l %Hl

@@ -333,7 +333,7 @@ theorem grpc.ClientConn.exitIdleMode.wp_proof
 
 /-- `exitIdleMode` on any connection (`specCore`): the fresh proof's general arm (the builder's contract,
 `connBuilderOk`), and the closed connection's arm, which returns `errConnClosing` (grpc's package fact). The
-`Build` failure's error is built by Perennial's `errors.New` body (`wp_New_errorString`: its message field),
+`Build` failure's error is built by Perennial's `errors.New` body (`errors.New.wp_proofErrorString`: its message field),
 so that it is told apart from `errConnClosing`. -/
 theorem grpc.ClientConn.exitIdleMode.wp_proofCore
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))

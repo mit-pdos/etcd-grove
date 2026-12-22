@@ -204,7 +204,7 @@ theorem recover_guard (q i : w32) (s : RState) (qf : Fin nR) (hqf : qf.val = (si
   omega
 
 set_option maxHeartbeats 16000000 in
-theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc : Loc)
+theorem EPaxosRMWHandler.Loop.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc : Loc)
     (γsc : ChanNames)
     (h_read1 : ∀ m p, stepSpecB γ ρ k r (App (repMB r go!"handleRead1Proxied") (Val #p))
       (msgAt p (.read1 m)) (.msg (.read1 m)))
@@ -319,7 +319,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     icases Hlk with ⟨%t, %xs, Hlk⟩
     iunfold lockedAt at Hlk
     icases Hlk with ⟨Ht, Hp, Hown, Hpo, Hboot⟩
-    wp_apply resolveRead_proof γ k r p g pr t [] $$ [Hp Hg] as ⟨Hp, Hg⟩
+    wp_apply Replica.resolveRead.wp_proof γ k r p g pr t [] $$ [Hp Hg] as ⟨Hp, Hg⟩
     · iframe; iframe #
     iapply fupd_wp
     imod step_ok_req γ.proto k t (readEvOf g) (rfl) Hprod ⊤ (by simp) $$ [Ht Hev] with ⟨Ht, Hev, %Hok⟩
@@ -351,7 +351,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     icases Hlk with ⟨%t, %xs, Hlk⟩
     iunfold lockedAt at Hlk
     icases Hlk with ⟨Ht, Hp, Hown, Hpo, Hboot⟩
-    wp_apply resolveWrite_proof γ k r p g pr t [] $$ [Hp Hg] as ⟨Hp, Hg⟩
+    wp_apply Replica.resolveWrite.wp_proof γ k r p g pr t [] $$ [Hp Hg] as ⟨Hp, Hg⟩
     · iframe; iframe #
     iapply fupd_wp
     imod step_ok_req γ.proto k t (writeEvOf g) (rfl) Hprod ⊤ (by simp) $$ [Ht Hev] with ⟨Ht, Hev, %Hok⟩
@@ -383,7 +383,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     icases Hlk with ⟨%t, %xs, Hlk⟩
     iunfold lockedAt at Hlk
     icases Hlk with ⟨Ht, Hp, Hown, Hpo, Hboot⟩
-    wp_apply resolveRMW_proof γ k r p g pr t [] $$ [Hp Hg] as ⟨Hp, Hg⟩
+    wp_apply Replica.resolveRMW.wp_proof γ k r p g pr t [] $$ [Hp Hg] as ⟨Hp, Hg⟩
     · iframe; iframe #
     iapply fupd_wp
     imod step_ok_req γ.proto k t (rmwEvOf g) (rfl) Hprod ⊤ (by simp) $$ [Ht Hev] with ⟨Ht, Hev, %Hok⟩
@@ -732,7 +732,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     icases Hlk with ⟨%t, %xs, Hlk⟩
     iunfold lockedAt at Hlk
     icases Hlk with ⟨Ht, Hp, Hown, Hpo, Hboot⟩
-    wp_apply resolveForceWrite_proof γ k r pr t [] $$ [Hp] as ⟨Hp, -⟩
+    wp_apply Replica.resolveForceWrite.wp_proof γ k r pr t [] $$ [Hp] as ⟨Hp, -⟩
     · iframe; iframe #
     have Hok : ∃ s' o, model.stepR k (pure.stOf k t) .forceWrite = .ok (s', o) :=
       ⟨_, _, pure.stepR_forceWrite k _⟩
@@ -780,7 +780,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+    wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
     ihave Hmsg : msgAt p (.prepare mm) $$ [Hg]
     · unfold msgAt; iexists g; iframe; ipureintro; exact Hgm
     iapply fupd_wp
@@ -829,7 +829,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+    wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
     ihave Hmsg : msgAt p (.preAccept mm) $$ [Hg]
     · unfold msgAt; iexists g, sl; iframe; iframe #; ipureintro; exact Hgm
     iapply fupd_wp
@@ -878,7 +878,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+    wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
     ihave Hmsg : msgAt p (.accept mm) $$ [Hg]
     · unfold msgAt; iexists g, sl; iframe; iframe #; ipureintro; exact Hgm
     iapply fupd_wp
@@ -927,7 +927,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+    wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
     ihave Hmsg : msgAt p (.commit mm) $$ [Hg]
     · unfold msgAt; iexists g, sl; iframe; iframe #; ipureintro; exact Hgm
     iapply fupd_wp
@@ -983,7 +983,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+    wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
     ihave Hmsg : msgAt p (.prepareReply mm) $$ [Hg]
     · unfold msgAt; iexists g, sl; iframe; iframe #; ipureintro; exact Hgm
     iapply fupd_wp
@@ -1032,7 +1032,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+    wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
     ihave Hmsg : msgAt p (.preAcceptReply mm) $$ [Hg]
     · unfold msgAt; iexists g; iframe; ipureintro; exact Hgm
     iapply fupd_wp
@@ -1081,7 +1081,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+    wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
     ihave Hmsg : msgAt p (.preAcceptOK mm) $$ [Hg]
     · unfold msgAt; iexists g; iframe; ipureintro; exact Hgm
     iapply fupd_wp
@@ -1130,7 +1130,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+    wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
     ihave Hmsg : msgAt p (.acceptReply mm) $$ [Hg]
     · unfold msgAt; iexists g; iframe; ipureintro; exact Hgm
     iapply fupd_wp
@@ -1193,7 +1193,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+    wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
     ihave Hmsg : msgAt p (.executed mm) $$ [Hg]
     · unfold msgAt; iexists g; iframe; ipureintro; exact Hgm
     iapply fupd_wp
@@ -1243,7 +1243,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     icases Hlk with ⟨%t, %xs, Hlk⟩
     iunfold lockedAt at Hlk
     icases Hlk with ⟨Ht, Hp, Hown, Hpo, Hboot⟩
-    wp_apply resolveExecuteOverwrite_proof γ k r v mm pr t [] $$ [Hp Hmsg] as ⟨Hp, Hmsg⟩
+    wp_apply Replica.resolveExecuteOverwrite.wp_proof γ k r v mm pr t [] $$ [Hp Hmsg] as ⟨Hp, Hmsg⟩
     · iframe; iframe #
     iapply fupd_wp
     imod step_ok_msg γ.proto k k t n _ ⊤ (by simp) $$ [Ht Hrx] with ⟨Ht, Hrx, %Hok⟩
@@ -1285,7 +1285,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     icases Hlk with ⟨%t, %xs, Hlk⟩
     iunfold lockedAt at Hlk
     icases Hlk with ⟨Ht, Hp, Hown, Hpo, Hboot⟩
-    wp_apply resolveRecover_proof γ k r q i pr t [] $$ [Hp] as ⟨Hp, -⟩
+    wp_apply Replica.resolveRecover.wp_proof γ k r q i pr t [] $$ [Hp] as ⟨Hp, -⟩
     · iframe; iframe #
     icases replicaOwnX_crtLb_le ρ k r xs (pure.stOf k t) ⟨(sint.Z q).toNat, by have := model.nR_pos; have := model.nR_le_three; omega⟩
       ((sint.Z i).toNat + 1) $$ [Hown Hlb] with ⟨Hown, %Hle⟩

@@ -37,7 +37,7 @@ theorem os.RemoveAll.wp_proofAbsentSNE : os.RemoveAll.specAbsentSNE (GF := GF) (
   try wp_auto
   try rw [decide_eq_false (show child d b ≠ [] by simp [child])]
   try wp_auto
-  wp_apply os.wp_endsWithDot_child d b hb
+  wp_apply os.endsWithDot.wp_proofChild d b hb
   imod osLogLb_0 with #Hlb
   icases (os.osCallPerm_halves _ qc).2 $$ Hperm with ⟨Hg, Hperm⟩
   icases osCallPerm_child R d b _ _ _ $$ Hp Hg with ⟨Hp, Hg⟩

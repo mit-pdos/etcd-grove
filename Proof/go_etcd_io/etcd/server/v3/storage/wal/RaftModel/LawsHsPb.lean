@@ -7,10 +7,10 @@
   (`proto.ClonePb.spec`): the clone is the source's content `c` owned (`hsDecC`, `c' = c` since every hard
   state marshals), frozen (`hsOwnC_freeze`, the general-content form of `walRaftHsO_freeze`) into `walHsIn`
   with the source's facts. The law is of a non-nil source (ledger 2026-11-22).
-- `walRaftHsO_unmarshal`: `WalHsOwn.unmarshal` at `walRaftU`/`walRaftHsO`, over `MustUnmarshalState`'s
+- `MustUnmarshalState.wp_proofWalRaftHsOUnmarshal`: `WalHsOwn.unmarshal` at `walRaftU`/`walRaftHsO`, over `MustUnmarshalState`'s
   translated body (`var s raftpb.HardState; pbutil.MustUnmarshalMessage(&s, d); return &s`) and
   `proto.Unmarshal`'s trust-boundary spec at `pbHsC` (`proto.UnmarshalPb.spec`, as
-  `pbutil.MustUnmarshalMessagePb.wp_proof` and the entries' `wp_MustUnmarshalMessage_ent` do: the
+  `pbutil.MustUnmarshalMessagePb.wp_proof` and the entries' `pbutil.MustUnmarshalMessage.wp_proofEnt` do: the
   main tree's `pbutil.MustUnmarshalMessagePb.spec` module imports `etcdserver/apply`, ~390 modules more than
   this one's cone): the bytes `walDecHs` accepts are `hsEnc (walHsCanon h)`, which decode to that content.
 - `walRaftHsO_notNull`: `WalHsOwn.notNull`.
@@ -120,7 +120,7 @@ theorem walRaftP_cloneHs (hHs : PbCodecOk (pbHsC (GF := GF)))
 
 /-- **`pbutil.MustUnmarshalMessage(&s, d)` into a fresh `raftpb.HardState`, of a canonical hard state's
 bytes**: the hard state holds it, owned. -/
-theorem wp_MustUnmarshalMessage_hs (hHs : PbCodecOk (pbHsC (GF := GF)))
+theorem pbutil.MustUnmarshalMessage.wp_proofHs (hHs : PbCodecOk (pbHsC (GF := GF)))
     (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
     (l : Loc) (d : GoSlice) (dq : DFrac) (h : HardStateM) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.pbutil ∗
@@ -159,7 +159,7 @@ theorem wp_MustUnmarshalMessage_hs (hHs : PbCodecOk (pbHsC (GF := GF)))
 
 /-- **`WalHsOwn.unmarshal`** of `walRaftHsO`, over `proto.Unmarshal`'s trust-boundary spec at the
 registered `raftpb.HardState` and `MustUnmarshalState`'s body. -/
-theorem walRaftHsO_unmarshal (hHs : PbCodecOk (pbHsC (GF := GF)))
+theorem MustUnmarshalState.wp_proofWalRaftHsOUnmarshal (hHs : PbCodecOk (pbHsC (GF := GF)))
     (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG)) :
     ∀ (d : GoSlice) (dq : DFrac) (bs : List w8) (h : HardStateM), walRaftU.decState bs = some h →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ d ↦*{dq} bs }}
@@ -170,7 +170,7 @@ theorem walRaftHsO_unmarshal (hHs : PbCodecOk (pbHsC (GF := GF)))
   subst hbs
   wp_start as Hd
   wp_auto
-  wp_apply (wp_MustUnmarshalMessage_hs hHs wp_Unmarshal _ d dq h) $$ [Hd s] as ⟨Hd, Hs⟩
+  wp_apply (pbutil.MustUnmarshalMessage.wp_proofHs hHs wp_Unmarshal _ d dq h) $$ [Hd s] as ⟨Hd, Hs⟩
   · iframe
   iapply HΦ
   iframe
@@ -179,7 +179,7 @@ theorem walRaftHsO_unmarshal (hHs : PbCodecOk (pbHsC (GF := GF)))
 the fork's `fc5c79be4`), `bytes.HasPrefix`'s spec (Perennial's `bytes.wp_HasPrefix`, passed by the linking module) and
 `proto.Unmarshal`'s trust-boundary spec at the registered `raftpb.HardState`: the bytes `walDecDrop` accepts
 start with the magic, and the rest is a canonical hard state's encoding. -/
-theorem walRaftHsO_unmarshalDrop (hHs : PbCodecOk (pbHsC (GF := GF)))
+theorem UnmarshalSnapDrop.wp_proofWalRaftHsOUnmarshalDrop (hHs : PbCodecOk (pbHsC (GF := GF)))
     (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
     (wp_HasPrefix : bytes.HasPrefix.spec (GF := GF) (hG := hG)) :
     ∀ (d : GoSlice) (dq : DFrac) (bs : List w8) (h : HardStateM), walRaftU.decDrop bs = some h →

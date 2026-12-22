@@ -63,7 +63,7 @@ def paEarly (s : RState) (m : model.PreAcceptM) : Prop :=
 variable [pD : GryffPartiDeps (GF := GF)]
 
 set_option maxHeartbeats 4000000 in
-theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
+theorem EPaxosRMWHandler.handlePreAccept.wp_proof' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.PreAcceptM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.preAccept m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -170,8 +170,8 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mode
         rw [← hst] at hst'
         rcases hst' with h1 | h1 | h1 <;> simp_all [model.St.COMMITTED, model.St.ACCEPTED, model.St.EXECUTED]
       all_goals
-        wp_apply (wp_recordCommands h r gR) $$ [$HR' $HgR $HDur]
-        wp_apply (wp_sync h r gR) $$ [$HR' $HgR $HDur]
+        wp_apply (EPaxosRMWHandler.recordCommands.wp_proof h r gR) $$ [$HR' $HgR $HDur]
+        wp_apply (EPaxosRMWHandler.sync.wp_proof h r gR) $$ [$HR' $HgR $HDur]
         iframe; iright; ipureintro
         refine ⟨by trivial, c, by simpa [preAcceptOf] using hc, ?_⟩
         rw [← hst]
@@ -272,7 +272,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mode
   ihave #Hae : attrEnv k r gR h $$ []
   · unfold attrEnv; iframe #
   have hcmds : (preAcceptOf g).cmds = g.Command.map cmdOf := rfl
-  wp_apply (wp_updateAttributes_at ρ k r gR h xs (paS1 s (preAcceptOf g))
+  wp_apply (EPaxosRMWHandler.updateAttributes.wp_proofAt ρ k r gR h xs (paS1 s (preAcceptOf g))
     ⟨ispS, crtS, c1S, isp, msR, pvtR, cfs, M, cu, pm⟩ sl g.Command g.Seq g.Deps
     g.Replica g.Instance (seq, deps, ch0) (by rw [← hcmds]; exact hcmdsOk) ⟨hq0, hq3⟩
     (by simp [Hid]) (by rw [← hcmds]; exact hupd)) $$ [$Hae $Hep $Hsl] as %seq' %deps' %ch ⟨Hep, %Hres⟩
@@ -281,8 +281,8 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mode
   subst hdeps
   -- Not done (the next steps, as tried on commit `H2: handlePreAccept WIP (uncommittedDeps
   -- loop)`, before G41): `changed := seq != Seq || !equal(&deps, &Deps)` (G41, a spec of
-  -- `equal`), the store's tag (`wp_Replica_GetStoreMetadata`, `wp_Tag_GreaterThan`) and the base
-  -- (`wp_Replica_GetCurrentValue`, joined on `paBase`), the `uncommittedDeps` loop
+  -- `equal`), the store's tag (`Replica.GetStoreMetadata.wp_proof`, `wp_Tag_GreaterThan`) and the base
+  -- (`Replica.GetCurrentValue.wp_proof`, joined on `paBase`), the `uncommittedDeps` loop
   -- (`wp_load_arr32` on `deps` and `CommittedUpTo`, joined on `paUnc`), the status, the slot's
   -- update through `epaxosOwn_inst_open'` (closings (a) / (b) / (c)), `updateConflicts`,
   -- `recordInstanceMetadata` / `recordCommands` / `sync`, the reply (`SendMsg.wp` with
@@ -295,7 +295,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mode
     at (if: _ then _ else _)
     with [deps preAccept Deps] as ⟨%Hchv, deps, preAccept, Deps⟩
   · wp_if_destruct
-    · wp_apply (wp_equal deps_ptr _ deps' (wire.gryffproto.PreAccept.goVal g sl).Deps' _ _)
+    · wp_apply (equal.wp_proof deps_ptr _ deps' (wire.gryffproto.PreAccept.goVal g sl).Deps' _ _)
         $$ [$deps $Deps] as ⟨deps, Deps⟩
       iframe; ipureintro
       simp [paCh, preAcceptOf, wire.gryffproto.PreAccept.goVal]
@@ -329,11 +329,11 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mode
   rw [ite_eq_left hsl0]
   wp_apply (IntoValTyped.wp_load (t := src.state.Key.ty) _ _ _) $$ [$K] as -
   rw [hc0K]
-  wp_apply (wp_Replica_GetStoreMetadata r pa k (paS1 s (preAcceptOf g)).tag s.ongoing)
+  wp_apply (Replica.GetStoreMetadata.wp_proof r pa k (paS1 s (preAcceptOf g)).tag s.ongoing)
     $$ [$Hpa Hparti] as %md ⟨%tp, %gt, %Hgt, #Htp, Hmd, Hpclose⟩
   · rw [paS1_tag]; iframe
   ihave Hparti := Hpclose $$ Hmd
-  wp_apply wp_Tag_GreaterThan $$ [$tag] as tag
+  wp_apply gryffproto.Tag.GreaterThan.wp_proofTagGreaterThan $$ [$tag] as tag
   rw [paS1_tag] at Hgt
   have hgtS : (paS1 s (preAcceptOf g)).tag.gt (preAcceptOf g).base.t = (tagOf gt).gt (tagOf g.Base.T') := by
     rw [paS1_tag, ← Hgt]; rfl
@@ -355,7 +355,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mode
   · -- the store's tag is greater: the store's value-tag is the base
     rw [ite_eq_left hsl0]
     wp_apply (IntoValTyped.wp_load (t := src.state.Key.ty) _ _ _) $$ [$K] as -
-    wp_apply (wp_Replica_GetCurrentValue r gR s.val) $$ [$HgR $Hval] as Hval
+    wp_apply (Replica.GetCurrentValue.wp_proof r gR s.val) $$ [$HgR $Hval] as Hval
     wp_join_done
     simp only [paBase, hgtS, ite_true]
     iexists _
@@ -556,7 +556,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mode
               src.gryffproto.PreAcceptReply))) = some o := by
           rw [← ho]; congr 2
           simp only [preAcceptReplyOf, hcb, Hivf.2.2.1, Hivf.2.2.2.1, Hivf.2.2.2.2.1]; rfl
-        wp_apply (wp_replyPreAccept_a γ ρ k r gR h t (paS1 s (preAcceptOf g)) (by simp [Hid])
+        wp_apply (EPaxosRMWHandler.replyPreAccept.wp_proofA γ ρ k r gR h t (paS1 s (preAcceptOf g)) (by simp [Hid])
           g.LeaderId _ «$a1_ptr» o [] hs2) $$ [$HR' $HgR $Hgen $Hfix $«$a1» $Hpend] as Hpend
         ihave Hc := (copyRep_open ρ xs _ ip c).2 $$ [Hiv Hcmds Hlb]
         · iexists ivs; iframe; ipureintro; exact Hivf
@@ -687,12 +687,12 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mode
     wp_apply wp_load_slice_index (t := go.GoType.PointerType src.gryff.Instance.ty) sq _ ptrs3 _ pp
       (by rw [hiw]; omega) $$ [$Hrow] as Hrow
     · ipureintro; exact hpp
-    wp_apply (wp_recordInstanceMetadata h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.recordInstanceMetadata.wp_proof h r gR) $$ [$HR' $HgR $HDur]
     ihave Hrow := (replica.rowOwn_open M3 _ sq).2 $$ [Hrow]
     · iexists ptrs3; iframe; ipureintro; exact Hrowf3
     ihave Hrows := Hrows $$ %M3 %(fun _ _ _ => rfl) Hrow
-    wp_apply (wp_recordCommands h r gR) $$ [$HR' $HgR $HDur]
-    wp_apply (wp_sync h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.recordCommands.wp_proof h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.sync.wp_proof h r gR) $$ [$HR' $HgR $HDur]
     -- the reply's condition (`changed || uncommittedDeps || Replica != LeaderId || !isInitialBallot`)
     obtain ⟨o, hs'eq, rfl, hsend⟩ : ∃ o, s' = model.updateConflicts
         ((paS1 s (preAcceptOf g)).setInst g.Replica g.Instance
@@ -722,12 +722,12 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mode
     wp_if_destruct
     · wp_if_destruct
       · wp_if_destruct
-        · wp_apply wp_isInitialBallot
+        · wp_apply isInitialBallot.wp_proof
           cases hib : model.isInitialBallot g.Ballot
           · wp_auto
             rw [if_pos (by rw [hrc_eq]; simp_all)] at hsend
             try wp_auto
-            wp_apply (wp_replyPreAccept_a γ ρ k r gR h t s' hid' g.LeaderId _ «$a1_ptr» o [] ?_)
+            wp_apply (EPaxosRMWHandler.replyPreAccept.wp_proofA γ ρ k r gR h t s' hid' g.LeaderId _ «$a1_ptr» o [] ?_)
               $$ [$HR' $HgR $Hgen $Hfix $«$a1» $Hpend] as Hpend
             · rw [← hsend]; congr 2
               simp only [preAcceptReplyOf, Hbv]; rfl
@@ -777,7 +777,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mode
         ·
           rw [if_pos (by rw [hrc_eq]; simp_all)] at hsend
           try wp_auto
-          wp_apply (wp_replyPreAccept_a γ ρ k r gR h t s' hid' g.LeaderId _ «$a1_ptr» o [] ?_)
+          wp_apply (EPaxosRMWHandler.replyPreAccept.wp_proofA γ ρ k r gR h t s' hid' g.LeaderId _ «$a1_ptr» o [] ?_)
             $$ [$HR' $HgR $Hgen $Hfix $«$a1» $Hpend] as Hpend
           · rw [← hsend]; congr 2
             simp only [preAcceptReplyOf, Hbv]; rfl
@@ -798,7 +798,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mode
       ·
         rw [if_pos (by rw [hrc_eq]; simp_all)] at hsend
         try wp_auto
-        wp_apply (wp_replyPreAccept_a γ ρ k r gR h t s' hid' g.LeaderId _ «$a1_ptr» o [] ?_)
+        wp_apply (EPaxosRMWHandler.replyPreAccept.wp_proofA γ ρ k r gR h t s' hid' g.LeaderId _ «$a1_ptr» o [] ?_)
           $$ [$HR' $HgR $Hgen $Hfix $«$a1» $Hpend] as Hpend
         · rw [← hsend]; congr 2
           simp only [preAcceptReplyOf, Hbv]; rfl
@@ -819,7 +819,7 @@ theorem handlePreAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mode
     ·
       rw [if_pos (by rw [hrc_eq]; simp_all)] at hsend
       try wp_auto
-      wp_apply (wp_replyPreAccept_a γ ρ k r gR h t s' hid' g.LeaderId _ «$a1_ptr» o [] ?_)
+      wp_apply (EPaxosRMWHandler.replyPreAccept.wp_proofA γ ρ k r gR h t s' hid' g.LeaderId _ «$a1_ptr» o [] ?_)
         $$ [$HR' $HgR $Hgen $Hfix $«$a1» $Hpend] as Hpend
       · rw [← hsend]; congr 2
         simp only [preAcceptReplyOf, Hbv]; rfl

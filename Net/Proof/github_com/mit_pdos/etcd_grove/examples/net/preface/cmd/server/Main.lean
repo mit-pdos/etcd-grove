@@ -31,7 +31,7 @@ variable [go.BasicIntoValInj]
 
 /-- The server node: given preface's protocol and the plan's entry for `SrvAddr` at this node's
 host, it listens and serves (`wp_Serve`). -/
-theorem wp_main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_ReadFull : wire.ReadFull.spec (GF := GF) (hG := hG))
@@ -56,7 +56,7 @@ theorem wp_main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · iPkgInit
   icases wire.ed_init $$ Hwire with ⟨%ed, #Hed⟩
   (try wp_auto)
-  wp_apply preface.wp_Serve wp_Listen wp_Accept wp_ReadFull wp_Write wp_Close wp_SetDeadline wp_Now
+  wp_apply preface.Serve.wp_proof wp_Listen wp_Accept wp_ReadFull wp_Write wp_Close wp_SetDeadline wp_Now
     wp_Add γm eof ed $$ []
   · iframe Hinvs Heof Hed
     ipureintro; exact Hplan

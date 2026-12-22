@@ -112,7 +112,7 @@ variable [state.Assumptions] [encoding.binary.Assumptions] [replica.defs.Assumpt
 set_option goose.wp.extras true
 
 /-- `state.NIL()`: an empty value. -/
-theorem wp_NIL :
+theorem NIL.wp_proof :
     {{ (True : IProp GF) }}
       (App (Val (@! state.NIL)) (Val #()))
     {{ (sl : GoSlice), RET #sl; sl ↦* ([] : List w8) }} := by
@@ -127,7 +127,7 @@ theorem wp_NIL :
   iExactEq Hsl
   rfl
 
-theorem wp_Operation_Marshal (t : Loc) (dq : DFrac) (op : w8) (wr : GoInterface)
+theorem state.Operation.Marshal.wp_proof (t : Loc) (dq : DFrac) (op : w8) (wr : GoInterface)
     (S Q : List w8 → IProp GF) (W : List w8) :
     {{ sinkOk wr S Q ∗ S W ∗ □ Q (W ++ [op]) ∗ t ↦{dq} op }}
       (App (Val (t @!! go.GoType.PointerType state.Operation.ty @!! go!"Marshal")) (Val #wr))
@@ -153,7 +153,7 @@ theorem wp_Operation_Marshal (t : Loc) (dq : DFrac) (op : w8) (wr : GoInterface)
 
 /-- `binary.LittleEndian.PutUint16` (Perennial specifies only the 32- and 64-bit ones; proved
 here from `encoding/binary`'s code). -/
-theorem wp_LittleEndian_PutUint16 (b : GoSlice) (space rem : List w8) (v : w16)
+theorem binary.littleEndian.PutUint16.wp_proof (b : GoSlice) (space rem : List w8) (v : w16)
     (Hlen : space.length = 2) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ b ↦* (space ++ rem) }}
       (App (App (Val ((globalAddr encoding.binary.LittleEndian) @!!
@@ -196,7 +196,7 @@ theorem wp_LittleEndian_PutUint16 (b : GoSlice) (space rem : List w8) (v : w16)
   simp only [List.cons_append, List.set_cons_succ, List.set_cons_zero, List.nil_append]
   iexact Hb
 
-theorem wp_Key_Marshal (t : Loc) (dq : DFrac) (k : w64) (wr : GoInterface)
+theorem state.Key.Marshal.wp_proof (t : Loc) (dq : DFrac) (k : w64) (wr : GoInterface)
     (S Q : List w8 → IProp GF) (W : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ sinkOk wr S Q ∗ S W ∗
         □ Q (W ++ sp.le64 k) ∗ t ↦{dq} k }}
@@ -229,7 +229,7 @@ theorem encValue_head (v : List w8) (n : w64) (hn : sint.nat n = v.length) (hn0 
     rw [← hn]; word
   rw [h1, h2]; rfl
 
-theorem wp_Value_Marshal (t : Loc) (dq : DFrac) (vsl : GoSlice) (v : List w8) (wr : GoInterface)
+theorem state.Value.Marshal.wp_proof (t : Loc) (dq : DFrac) (vsl : GoSlice) (v : List w8) (wr : GoInterface)
     (S Q : List w8 → IProp GF) (W : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ sinkOk wr S Q ∗ S W ∗
         bufio.prefixClosed Q ∗ □ Q (W ++ sp.encValue v) ∗ t ↦{dq} vsl ∗ vsl ↦*□ v }}
@@ -246,7 +246,7 @@ theorem wp_Value_Marshal (t : Loc) (dq : DFrac) (vsl : GoSlice) (v : List w8) (w
   have h4 : List.replicate 4 (zero_val w8) =
       List.replicate 2 (zero_val w8) ++ List.replicate 2 (zero_val w8) := rfl
   rw [h4]
-  wp_apply wp_LittleEndian_PutUint16 sl (List.replicate 2 (zero_val w8)) (List.replicate 2 (zero_val w8)) _
+  wp_apply binary.littleEndian.PutUint16.wp_proof sl (List.replicate 2 (zero_val w8)) (List.replicate 2 (zero_val w8)) _
     (by simp) $$ [$Hsl] as Hsl
   iunfold sinkOk at Hsink
   icases Hsink with ⟨%e, %He, #HW⟩
@@ -262,7 +262,7 @@ theorem wp_Value_Marshal (t : Loc) (dq : DFrac) (vsl : GoSlice) (v : List w8) (w
   iapply HΦ
   iframe
 
-theorem wp_Command_Marshal (t : Loc) (dq : DFrac) (cv : state.Command) (c : sp.Cmd)
+theorem state.Command.Marshal.wp_proof (t : Loc) (dq : DFrac) (cv : state.Command) (c : sp.Cmd)
     (wr : GoInterface) (S Q : List w8 → IProp GF) (W : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ sinkOk wr S Q ∗ S W ∗
         bufio.prefixClosed Q ∗ □ Q (W ++ sp.encCmd c) ∗ t ↦{dq} cv ∗ cv.V' ↦*□ c.val ∗
@@ -282,16 +282,16 @@ theorem wp_Command_Marshal (t : Loc) (dq : DFrac) (cv : state.Command) (c : sp.C
   ihave #HQ2 := Hpc $$ %_ %(sp.encValue c.val) HQ
   ihave #HQ1 := Hpc $$ %_ %(sp.le64 c.key) HQ2
   rw [← hop, ← hk]
-  wp_apply wp_Operation_Marshal $$ [$Hsink $HS $HQ1 $Op] as ⟨HS, Op⟩
-  wp_apply wp_Key_Marshal $$ [$Hsink $HS $HQ2 $K] as ⟨HS, K⟩
-  wp_apply wp_Value_Marshal $$ [$Hsink $HS $Hpc0 $HQ $V $Hv] as ⟨HS, V⟩
+  wp_apply state.Operation.Marshal.wp_proof $$ [$Hsink $HS $HQ1 $Op] as ⟨HS, Op⟩
+  wp_apply state.Key.Marshal.wp_proof $$ [$Hsink $HS $HQ2 $K] as ⟨HS, K⟩
+  wp_apply state.Value.Marshal.wp_proof $$ [$Hsink $HS $Hpc0 $HQ $V $Hv] as ⟨HS, V⟩
   iapply HΦ
   iframe HS
   iapply typedPointsto_combine _ _ _ Htn
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem wp_Propose_Marshal (t : Loc) (dq : DFrac) (pv : replica.defs.Propose) (seq cl : w32)
+theorem defs.Propose.Marshal.wp_proof (t : Loc) (dq : DFrac) (pv : replica.defs.Propose) (seq cl : w32)
     (c : sp.Cmd) (ts : w64) (wr : GoInterface) (S Q : List w8 → IProp GF) (W : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ sinkOk wr S Q ∗ S W ∗
         bufio.prefixClosed Q ∗ □ Q (W ++ (sp.Msg.propose seq cl c ts).body) ∗ t ↦{dq} pv ∗
@@ -335,7 +335,7 @@ theorem wp_Propose_Marshal (t : Loc) (dq : DFrac) (pv : replica.defs.Propose) (s
   · iunfold sinkOk; iexists e; isplitr
     · ipureintro; rfl
     iexact HW
-  wp_apply wp_Command_Marshal _ _ _ c $$ [$Hsink $HS $Hpc0 $HQ2 $Command $Hv] as ⟨HS, Command⟩
+  wp_apply state.Command.Marshal.wp_proof _ _ _ c $$ [$Hsink $HS $Hpc0 $HQ2 $Command $Hv] as ⟨HS, Command⟩
   · ipureintro; exact ⟨hop, hk⟩
   store8
   store8

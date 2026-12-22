@@ -73,7 +73,7 @@ def ownMB (mb : Loc) (bs : List w8) : IProp GF :=
     ownSliceCap w8 s (DFrac.own 1))
 
 /-- `m.Write(p)`: appends `p`'s bytes, returns `len(p), nil`. -/
-theorem wp_msgBuffer_Write (mb : Loc) (bs : List w8) (p : GoSlice) (dq : DFrac) (ps : List w8) :
+theorem msgBuffer.Write.wp_proof (mb : Loc) (bs : List w8) (p : GoSlice) (dq : DFrac) (ps : List w8) :
     {{ ownMB (GF := GF) mb bs ∗ p ↦*{dq} ps }}
       (App (Val (mb @!! go.GoType.PointerType raxos.replica.src.msgBuffer.ty @!! go!"Write"))
         (Val #p))
@@ -132,10 +132,10 @@ theorem marshal_buf (t : Loc) (b : Batch) (mb : Loc) (bs : List w8)
   have HL : data.len = W64 (encBatch b).length := by word
   rw [HL, u64Le_le8, show uint.nat (W64 (encBatch b).length) = (encBatch b).length by word]
   simp only [List.append_nil]
-  wp_apply wp_msgBuffer_Write mb bs _ _ _ $$ [$Hmb $Hsl] as %nn %e1 ⟨%He1, Hmb, -⟩
+  wp_apply msgBuffer.Write.wp_proof mb bs _ _ _ $$ [$Hmb $Hsl] as %nn %e1 ⟨%He1, Hmb, -⟩
   obtain ⟨rfl, -⟩ := He1
   wp_auto
-  wp_apply wp_msgBuffer_Write mb _ _ _ _ $$ [$Hmb $Hbs] as %nn2 %e2 ⟨%He2, Hmb, -⟩
+  wp_apply msgBuffer.Write.wp_proof mb _ _ _ _ $$ [$Hmb $Hbs] as %nn2 %e2 ⟨%He2, Hmb, -⟩
   obtain ⟨rfl, -⟩ := He2
   wp_auto
   wp_end

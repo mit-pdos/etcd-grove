@@ -33,7 +33,7 @@ variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
   [raxos.examples.quepaxanet.Assumptions]
 
 /-- `convertToClientBtchMessages(messages)`. -/
-theorem wp_convertToClientBtchMessages (p : Loc) (sl : GoSlice) (ps : List Loc)
+theorem Proposer.convertToClientBtchMessages.wp_proof (p : Loc) (sl : GoSlice) (ps : List Loc)
     (ms : List GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sl ↦*□ ps ∗
         repList repCSingle ps .discard ms }}
@@ -110,7 +110,7 @@ theorem wp_convertToClientBtchMessages (p : Loc) (sl : GoSlice) (ps : List Loc)
     iexact Hq
 
 /-- `convertToClientBatchMessages(messages)`. -/
-theorem wp_convertToClientBatchMessages (p : Loc) (sl : GoSlice) (ps : List Loc)
+theorem Proposer.convertToClientBatchMessages.wp_proof (p : Loc) (sl : GoSlice) (ps : List Loc)
     (ms : List GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sl ↦*□ ps ∗
         repList repDRSingleF ps .discard ms }}
@@ -189,7 +189,7 @@ theorem wp_convertToClientBatchMessages (p : Loc) (sl : GoSlice) (ps : List Loc)
     iexact Hq
 
 /-- `getProposeClientBatches(btch)`: the batches as `*ProposerMessage_ClientBatch`es. -/
-theorem wp_getProposeClientBatches (γ : QNames) (p : Loc) (sl : GoSlice)
+theorem Proposer.getProposeClientBatches.wp_proof (γ : QNames) (p : Loc) (sl : GoSlice)
     (vs : List raxos.proto.client.ClientBatch) (bs : List Batch) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sl ↦*□ vs ∗ batchesP γ vs bs }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"getProposeClientBatches"))
@@ -230,7 +230,7 @@ theorem wp_getProposeClientBatches (γ : QNames) (p : Loc) (sl : GoSlice)
     icases ownSlice_elem_acc (sint.Z i) v sl _ _ Hi.1 Hv_lookup $$ Hsl with ⟨Hve, -⟩
     iStructNamed Hve
     repeat (first | rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] | wp_auto)
-    wp_apply wp_convertToClientBtchMessages p _ mps b.cmds $$ [] as %ms ⟨%qs2, #Hms, #Hms2⟩
+    wp_apply Proposer.convertToClientBtchMessages.wp_proof p _ mps b.cmds $$ [] as %ms ⟨%qs2, #Hms, #Hms2⟩
     · iframe #
     repeat (first | rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] | wp_auto)
     imod pmBatchS_intro _ _ qs2 b.cmds ?lit $$ [$«$sl0» $Hms $Hms2] with #Hq0
@@ -273,7 +273,7 @@ theorem i64Ok_sintC (w : w64) : i64Ok (sint.Z w) := by
   unfold i64Ok; constructor <;> word
 
 /-- `extractDecidedSlots(indexes, decisions, proposers)`: the decided slots. -/
-theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
+theorem Proposer.extractDecidedSlots.wp_proof (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ decidedSlotsP γ isl psl dsl }}
       (App (App (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"extractDecidedSlots"))
         (Val #isl)) (Val #dsl)) (Val #psl))
@@ -378,7 +378,7 @@ theorem wp_extractDecidedSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
     have := Hi.2.2.1; have := Hi.2.1; have := Hl1.1; have := Hlens.1; have := Hlens.2.2.2; word
 
 /-- `extractDecisionSlots(indexes, decisions, proposers)`: the decided slots. -/
-theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
+theorem Proposer.extractDecisionSlots.wp_proof (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ decidedSlotsP γ isl psl dsl }}
       (App (App (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"extractDecisionSlots"))
         (Val #isl)) (Val #dsl)) (Val #psl))
@@ -481,7 +481,7 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
     have := Hi.2.2.1; have := Hi.2.1; have := Hl1.1; have := Hlens.1; have := Hlens.2.2.2; word
 
 /-- `convertToClientBatches(batches)`: the batches as `client.ClientBatch` values. -/
-theorem wp_convertToClientBatches (p : Loc) (sl : GoSlice) (ps : List Loc) (bs : List Batch) :
+theorem Proposer.convertToClientBatches.wp_proof (p : Loc) (sl : GoSlice) (ps : List Loc) (bs : List Batch) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sl ↦*□ ps ∗
         repList repDRBatchF ps .discard bs }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"convertToClientBatches"))
@@ -522,7 +522,7 @@ theorem wp_convertToClientBatches (p : Loc) (sl : GoSlice) (ps : List Loc) (bs :
     repeat (first | rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] |
       (wp_apply wp_load_slice_index sl (sint.Z i) ps _ q Hi.1 $$ [Hsl] as -;
         · iframe #; ipureintro; exact Hq_lookup) | wp_auto)
-    wp_apply wp_convertToClientBatchMessages p _ mps b.cmds $$ [] as %ms ⟨%qs2, #Hms, #Hms2⟩
+    wp_apply Proposer.convertToClientBatchMessages.wp_proof p _ mps b.cmds $$ [] as %ms ⟨%qs2, #Hms, #Hms2⟩
     · iframe #
     repeat (first | rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] |
       (wp_apply wp_load_slice_index sl (sint.Z i) ps _ q Hi.1 $$ [Hsl] as -;

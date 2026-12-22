@@ -275,7 +275,7 @@ type switch's default arm runs `r.step(r, m)`:
 `recv` is the proposal itself when it is forwarded, and nothing otherwise. `LeadOk`
 (`Protocol/Model.lean`, from `ownRaftGhost`) is what makes the follower's forwarding
 `send` not self-addressed. -/
-theorem wp_Step_MsgProp {nc : Bool}
+theorem raft.Step.wp_proofMsgProp {nc : Bool}
     -- (2026-10-29, stage U5) the four callee specs this branch uses, not `raft.Step.Postulates`:
     -- `raft.appliedTo` steps its automatic leave through this branch, so its proof cannot take
     -- the specs of `Step`'s other callees (`appliedTo` among them)

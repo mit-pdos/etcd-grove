@@ -25,7 +25,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [log.Assumptions] [examples.craqnet.Assumptions] [store.Assumptions] [store.kv.Assumptions] [transport.Assumptions] [transport.netrpc.Assumptions] [node.Assumptions] [coordinator.Assumptions] [LogSpecs GF]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 
-theorem wp_findReplicaIndex (cfg : Cfg GF) (a : GoString) (sl : GoSlice) (rs : List Rep)
+theorem coordinator.findReplicaIndex.wp_proof (cfg : Cfg GF) (a : GoString) (sl : GoSlice) (rs : List Rep)
     (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.coordinator ∗
         sl ↦*{dq} rs.map Rep.loc ∗ [∗list] r ∈ rs, nodeFacts cfg r.loc r.addr }}
@@ -53,7 +53,7 @@ theorem wp_findReplicaIndex (cfg : Cfg GF) (a : GoString) (sl : GoSlice) (rs : L
       ↓reduceIte]
     wp_apply wp_load_slice_index sl (sint.Z n) (rs.map Rep.loc) dq r.loc Hn.1 $$ [Hsl] as Hsl
     · iframe Hsl; ipureintro; exact locs_at rs _ r Hr_lookup
-    wp_apply wp_node_Address' cfg r.loc r.addr $$ Hnf
+    wp_apply coordinator.node.Address.wp_proof' cfg r.loc r.addr $$ Hnf
     wp_if_destruct
     · wp_for_post
       iapply HΦ

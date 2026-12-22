@@ -97,7 +97,7 @@ theorem errAny_resErr' [net.Assumptions] [fmt.Assumptions] (k : NetErr) (op : Go
   · ipureintro; exact opError_ptr_isError'
   imodintro
   iintro %Φ HΦ
-  iapply net.wp_OpError_Error $$ Hpe Hok Hsys
+  iapply net.OpError.Error.wp_proof $$ Hpe Hok Hsys
   inext
   iintro %msg -
   iapply HΦ

@@ -19,9 +19,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions]
   [TH : StateTreemap GF]
 
-theorem state.NOOP.spec_holds : state.NOOP.spec (GF := GF) := by
+theorem state.NOOP.wp_proofHolds : state.NOOP.spec (GF := GF) := by
   unfold state.NOOP.spec
-  have hnil := state.NIL.spec_holds (GF := GF)
+  have hnil := state.NIL.wp_proofHolds (GF := GF)
   unfold state.NIL.spec at hnil
   wp_start
   wp_auto

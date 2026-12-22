@@ -114,7 +114,7 @@ private theorem publishResult_floor (floor : Bool) (H L : List EntryModel)
 
 /-- The publish goroutine releases the ready channel only on a successful
 raft request. The closer takes the request's committed prefix and publication. -/
-theorem EtcdServer.publishV3.wp_after (floor : Bool) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hRR : EtcdServer.raftRequest.specFloor (GF := GF) (hG := hG) floor)
@@ -484,7 +484,7 @@ theorem EtcdServer.publishV3.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasE
     (wp_Sprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
     (wp_Join : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG)) :
     EtcdServer.publishV3.spec (GF := GF) (hG := hG) := by
-  have hPub := EtcdServer.publishV3.wp_after false hMID hLg hRR hIDS hCID hZS hZD hZE hInfo hWarn wp_Sprintf wp_Join
+  have hPub := EtcdServer.publishV3.wp_proofAfter false hMID hLg hRR hIDS hCID hZS hZD hZE hInfo hWarn wp_Sprintf wp_Join
   intro on s d E ρ γr
   iintro %Φ ⟨#Hp, %Hon, Hperm, Hrc, #Hpool, G1, #Hrd, #HNR⟩ HΦ
   iapply fupd_wp

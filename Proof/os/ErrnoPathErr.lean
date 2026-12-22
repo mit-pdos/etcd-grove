@@ -71,7 +71,7 @@ theorem errnoPathErr_fmtErrorOkOrNil (err : GoInterface) (e : w64) (he : e ≠ 0
   iapply (errnoPathErr_fmtErrorOk err e he) $$ Hsys H
 
 /-- `modelPathError(op, path, err)`: a fresh `*PathError` with persistent fields `op`, `path`, `err`. -/
-theorem wp_modelPathError_fields (op path : GoString) (err : GoInterface) (Φ : val → IProp GF) :
+theorem modelPathError.wp_proofFields (op path : GoString) (err : GoInterface) (Φ : val → IProp GF) :
     (∀ pe : Loc, structFieldRef io.fs.PathError go!"Op" pe ↦□ op -∗
       structFieldRef io.fs.PathError go!"Path" pe ↦□ path -∗
       structFieldRef io.fs.PathError go!"Err" pe ↦□ err -∗
@@ -97,7 +97,7 @@ theorem wp_pathError_errnoV (op path : GoString) (e : w64) (Φ : val → IProp G
       WP (App (App (App (Val (@! os.modelPathError)) (Val #op)) (Val #path))
         (Val #(errnoErr e))) {{ Φ }} := by
   iintro HΦ
-  wp_apply wp_modelPathError_fields
+  wp_apply modelPathError.wp_proofFields
   iintro %pe #Op #Path #Err
   iapply HΦ
   unfold errnoPathErr
@@ -112,12 +112,12 @@ theorem wp_pathError_errno (op path : GoString) (e : w64) (Φ : val → IProp GF
       WP (App (App (App (Val (@! os.modelPathError)) (Val #op)) (Val #path))
         (App (Val (@! os.modelErrno)) (Val #e))) {{ Φ }} := by
   iintro HΦ
-  wp_apply wp_modelErrno
+  wp_apply modelErrno.wp_proof
   wp_apply wp_pathError_errnoV op path e
   iexact HΦ
 
 /-- `modelWrapErrno(op, inner, e)` (`f.wrapErr(op, Errno(e))`): `errnoPathErr`. -/
-theorem wp_wrapErrno_errno (op : GoString) (inner : Loc) (name : GoString) (e : w64)
+theorem modelWrapErrno.wp_proofErrno (op : GoString) (inner : Loc) (name : GoString) (e : w64)
     (Φ : val → IProp GF) :
     structFieldRef os.file go!"name" inner ↦□ name -∗
       (∀ err : GoInterface, errnoPathErr (GF := GF) err e -∗ Φ #err) -∗
@@ -125,7 +125,7 @@ theorem wp_wrapErrno_errno (op : GoString) (inner : Loc) (name : GoString) (e : 
   iintro #Hn HΦ
   wp_func_call; wp_call
   try wp_auto
-  wp_apply wp_modelErrno
+  wp_apply modelErrno.wp_proof
   try wp_auto
   wp_apply wp_pathError_errnoV op name e
   iintro %err #Herr
@@ -133,8 +133,8 @@ theorem wp_wrapErrno_errno (op : GoString) (inner : Loc) (name : GoString) (e : 
   iapply HΦ $$ Herr
 
 /-- **A `*PathError` of a nonzero errno is one `fmt` formats** (2026-12-02, `readall-errterm`): what
-`wp_modelPathError_ok` gives, from `errnoPathErr`'s fields, so that a proof can wrap with
-`wp_wrapErrno_errno` and keep both facts. -/
+`modelPathError.wp_proofOk` gives, from `errnoPathErr`'s fields, so that a proof can wrap with
+`modelWrapErrno.wp_proofErrno` and keep both facts. -/
 theorem fmtErrorOk_of_errnoPathErr (err : GoInterface) (e : w64) (he : e ≠ 0) :
     syscall.errnoOk (GF := GF) ⊢ errnoPathErr (GF := GF) err e -∗ EtcdGrove.fmtErrorOk (GF := GF) err := by
   unfold errnoPathErr

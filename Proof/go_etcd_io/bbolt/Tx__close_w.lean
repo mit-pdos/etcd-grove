@@ -267,7 +267,7 @@ theorem Tx.close_w.wp_proof
     icases typedPointsto_not_null_dup _ _ _ $$ Hs with ⟨Hs, %Hspn⟩
     iStructNamed Hs
     wp_auto
-    wp_apply wp_TxStats_add _ _ _ _ DFrac.discard $$ [TxStats Hsts] as ⟨⟨%ts, Hts⟩, -⟩
+    wp_apply TxStats.add.wp_proof _ _ _ _ DFrac.discard $$ [TxStats Hsts] as ⟨⟨%ts, Hts⟩, -⟩
     · iframe; iframe #
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hsync $Hsw Hts FreePageN PendingPageN FreeAlloc
       FreelistInuse TxN OpenTxN]

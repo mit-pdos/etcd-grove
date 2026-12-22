@@ -53,7 +53,7 @@ theorem Replica_icoordOk_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin m
   · iintro %rop %ro %sl %rs %vt %outs %o %Hs !> %Φ ⟨HC, Hrop, Hsl⟩ HΦ
     simp only [replicaIface]
     wp_auto
-    wp_apply wp_Replica_SendRead1 γ ρ k r pa t ong rop ro sl rs vt outs o Hs $$
+    wp_apply Replica.SendRead1.wp_proof γ ρ k r pa t ong rop ro sl rs vt outs o Hs $$
       [$Hpkg $Hrep $Hpa $HC $Hrop $Hsl] as ⟨HC, Hrop, Hsl⟩
     iapply HΦ
     iframe HC Hrop Hsl
@@ -62,7 +62,7 @@ theorem Replica_icoordOk_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin m
   · iintro %rop %ro %rv %sl %rs %vt %outs %o %Hs !> %Φ ⟨HC, Hrop, Hsl⟩ HΦ
     simp only [replicaIface]
     wp_auto
-    wp_apply wp_Replica_SendRead2 γ ρ k r pa t ong rop ro rv sl rs vt outs o Hs.1 Hs.2 $$
+    wp_apply Replica.SendRead2.wp_proof γ ρ k r pa t ong rop ro rv sl rs vt outs o Hs.1 Hs.2 $$
       [$Hpkg $Hrep $HC $Hrop $Hsl] as ⟨HC, Hrop, Hsl⟩
     iapply HΦ
     iframe HC Hrop Hsl
@@ -71,7 +71,7 @@ theorem Replica_icoordOk_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin m
   · iintro %co %wop %wo %mat %sl %rs %vt %outs %o %Hs !> %Φ ⟨HC, Hwop, Hco, #Hsl⟩ HΦ
     simp only [replicaIface]
     wp_auto
-    wp_apply wp_Replica_SendWrite1 γ ρ k r pa t ong co wop wo mat sl rs vt outs o Hs $$
+    wp_apply Replica.SendWrite1.wp_proof γ ρ k r pa t ong co wop wo mat sl rs vt outs o Hs $$
       [$Hpkg $Hrep $HC $Hwop $Hco $Hsl] as ⟨HC, Hwop, Hco⟩
     iapply HΦ
     iframe HC Hwop Hco
@@ -80,7 +80,7 @@ theorem Replica_icoordOk_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin m
   · iintro %co %wop %wo %wt %sl %rs %vt %outs %o %Hs !> %Φ ⟨HC, Hwop, #Hsl⟩ HΦ
     simp only [replicaIface]
     wp_auto
-    wp_apply wp_Replica_SendWrite2 γ ρ k r pa t ong co wop wo wt sl rs vt outs o Hs.1 Hs.2 $$
+    wp_apply Replica.SendWrite2.wp_proof γ ρ k r pa t ong co wop wo wt sl rs vt outs o Hs.1 Hs.2 $$
       [$Hpkg $Hrep $HC $Hwop $Hsl] as ⟨HC, Hwop⟩
     iapply HΦ
     iframe HC Hwop
@@ -94,7 +94,7 @@ theorem Replica_icoordOk_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin m
     simp only [replicaIface]
     wp_auto
     rw [show (1 : w8) = W8 1 from rfl]
-    wp_apply CompleteRead_wp γ ρ k r gR h t cid rid w v o $$ [$Hpkg $Hgen $HgR $Hw $Hpend] as Hpend
+    wp_apply Replica.CompleteRead.wp_proof γ ρ k r gR h t cid rid w v o $$ [$Hpkg $Hgen $HgR $Hw $Hpend] as Hpend
     iapply HΦ
     isplitl []
     · ipureintro; rfl
@@ -109,7 +109,7 @@ theorem Replica_icoordOk_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin m
     simp only [replicaIface]
     wp_auto
     rw [show (1 : w8) = W8 1 from rfl]
-    wp_apply CompleteWrite_wp γ ρ k r gR h t cid rid w o $$ [$Hpkg $Hgen $HgR $Hw $Hpend] as Hpend
+    wp_apply Replica.CompleteWrite.wp_proof γ ρ k r gR h t cid rid w o $$ [$Hpkg $Hgen $HgR $Hw $Hpend] as Hpend
     iapply HΦ
     isplitl []
     · ipureintro; rfl
@@ -143,7 +143,7 @@ theorem Replica_icoordOk_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin m
     ihave #Hdl : isPkgInit (PROP := IProp GF) pkg_id.gryff.src.dlog $$ []
     · iPkgInit
     ihave #Hdlog := replica.dlog_init_access $$ Hdl
-    wp_apply wp_Replica_Printf $$ [$Hdlog]
+    wp_apply Replica.Printf.wp_proof $$ [$Hdlog]
     iapply HΦ
     isplitl []
     · ipureintro; rfl

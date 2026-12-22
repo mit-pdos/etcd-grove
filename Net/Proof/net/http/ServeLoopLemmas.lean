@@ -2,15 +2,15 @@
 Lemmas for `Server.Serve`'s proof (`Net/Proof/net/http/Server__Serve.lean`), on the server
 `http.Serve` makes (`ServeLoopDefs.lean`):
 
-* `wp_setupHTTP2_Serve`: no TLS configuration, so HTTP/2 is "configured" by the model's no-op
+* `Server.setupHTTP2_Serve.wp_proof`: no TLS configuration, so HTTP/2 is "configured" by the model's no-op
   (`onceSetNextProtoDefaults`), once (`sync.Once`); it returns `nextProtoErr`, `nil`.
-* `wp_trackListener_add`/`_remove`: the listener tracked (`s.listeners`, under `s.mu`) and counted in
+* `Server.trackListener.wp_proofAdd`/`_remove`: the listener tracked (`s.listeners`, under `s.mu`) and counted in
   `s.listenerGroup` (Perennial's `sync.join` wait-group protocol: `ownAdder`/`ownDone`), then
   untracked; the server is never shut down.
 * `wp_newConn`: `&conn{server: s, rwc: rw}`, every other field zero (`connNew`'s).
 * `wp_oclClose`: `onceCloseListener.Close`: the listener closed once (`sync.Once`, the net
   extension's `Listener.Close` through `lisClose_au`), its error kept.
-* `wp_logf_argOk`: `s.logf` with no `ErrorLog`, i.e. `log.Printf`, on arguments Go's formatting calls
+* `Server.logf.wp_proofArgOk`: `s.logf` with no `ErrorLog`, i.e. `log.Printf`, on arguments Go's formatting calls
   only methods `fmt.stringMethodSpec` covers (`fmt.argOk`: Perennial's condition on `fmt`'s own,
   proved, formatting). Perennial's `log.Printf.spec` asks for `fmt.ArgsWf` (no method at all);
   `Accept`'s retry logs an `*OpError` and a `time.Duration` with `%v` (`notes/perennial-changes.md`):
@@ -50,7 +50,7 @@ variable [π : NetProtoGS]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- `s.setupHTTP2_Serve()` with no `TLSConfig`: `nil`. -/
-theorem wp_setupHTTP2_Serve (s : Loc) :
+theorem Server.setupHTTP2_Serve.wp_proof (s : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗
         structFieldRef net.http.Server go!"TLSConfig" s ↦□ (null : Loc) ∗
         structFieldRef net.http.Server go!"nextProtoOnce" s ↦
@@ -77,7 +77,7 @@ theorem wp_setupHTTP2_Serve (s : Loc) :
   iapply HΦ; iframe Herr
 
 /-- `s.trackListener(ln, true)` on a server never shut down: tracked, counted. -/
-theorem wp_trackListener_add (s ln : Loc) :
+theorem Server.trackListener.wp_proofAdd (s ln : Loc) :
     {{ srvConst (GF := GF) s ∗ srvServe s ∗
         sync.join.ownAdder (structFieldRef net.http.Server go!"listenerGroup" s) (W32 0)
           iprop(True) }}
@@ -103,7 +103,7 @@ theorem wp_trackListener_add (s ln : Loc) :
     simp only [decide_true]
     wp_apply (wp_map_make1 (K := Loc) (V := Unit) _ _) as %m' Hg
     try wp_auto
-    wp_apply wp_shuttingDown $$ [$Hss $Hatomic]
+    wp_apply Server.shuttingDown.wp_proof $$ [$Hss $Hatomic]
     try wp_auto
     wp_apply (wp_mapInsert (K := Loc) (V := Unit) _ _ _ ln ()) $$ [$Hg] as Hg
     wp_apply (sync.join.WaitGroup.wp_Add_of sync.WaitGroup.wp_Add iprop(True) _ iprop(True) (W32 0))
@@ -116,7 +116,7 @@ theorem wp_trackListener_add (s ln : Loc) :
   · ihave %Hnn := ownMap_not_nil _ _ _ $$ Hg
     simp only [Hnn, decide_false]
     try wp_auto
-    wp_apply wp_shuttingDown $$ [$Hss $Hatomic]
+    wp_apply Server.shuttingDown.wp_proof $$ [$Hss $Hatomic]
     try wp_auto
     wp_apply (wp_mapInsert (K := Loc) (V := Unit) _ _ _ ln ()) $$ [$Hg] as Hg
     wp_apply (sync.join.WaitGroup.wp_Add_of sync.WaitGroup.wp_Add iprop(True) _ iprop(True) (W32 0))
@@ -128,7 +128,7 @@ theorem wp_trackListener_add (s ln : Loc) :
     iapply HΦ; iexact Hdone
 
 /-- `s.trackListener(ln, false)`: untracked, the count given back. -/
-theorem wp_trackListener_remove (s ln : Loc) :
+theorem Server.trackListener.wp_proofRemove (s ln : Loc) :
     {{ srvConst (GF := GF) s ∗
         sync.join.ownDone (structFieldRef net.http.Server go!"listenerGroup" s) iprop(True) }}
       (App (App (Val (s @!! go.GoType.PointerType net.http.Server.ty @!! go!"trackListener"))
@@ -180,7 +180,7 @@ abbrev connNewVal (s t : Loc) : net.http.conn :=
     hijackedv' := false }
 
 /-- `s.newConn(rw)` of a `*TCPConn` `t`: a new connection (`connNewVal`). -/
-theorem wp_newConn (s t : Loc) :
+theorem Server.newConn.wp_proof (s t : Loc) :
     {{ (True : IProp GF) }}
       (App (Val (s @!! go.GoType.PointerType net.http.Server.ty @!! go!"newConn"))
         (Val #(interface.mkOk (go.GoType.PointerType net.TCPConn.ty) #t)))
@@ -215,7 +215,7 @@ theorem connNew_alloc (c s t : Loc) :
   iexact Hcs
 
 /-- An `*OpError` of net's own fields (`net.opErrOk`) is an argument `fmt` formats through its
-`Error()` once `syscall` is initialized (`net.wp_OpError_Error`, Go's code: it calls `Err.Error()`). -/
+`Error()` once `syscall` is initialized (`net.OpError.Error.wp_proof`, Go's code: it calls `Err.Error()`). -/
 theorem opError_argOk (pe : Loc) (v : net.OpError) :
     (pe ↦□ v : IProp GF) ∗ net.opErrOk v ∗ syscall.errnoOk (GF := GF) ⊢
       fmt.argOk (interface.mkOk (go.GoType.PointerType net.OpError.ty) #pe) := by
@@ -227,7 +227,7 @@ theorem opError_argOk (pe : Loc) (v : net.OpError) :
   · rw [fmt.stringMethodSpec_unfold]
     imodintro
     iintro %Φ HΦ
-    iapply net.wp_OpError_Error $$ Hpe Hok Hsys
+    iapply net.OpError.Error.wp_proof $$ Hpe Hok Hsys
     inext
     iintro %msg -
     iapply HΦ
@@ -265,7 +265,7 @@ theorem duration_argOk (d : time.Duration) :
 
 /-- `s.logf(f, args...)` with no `ErrorLog`: `log.Printf`, on `fmt.argOk` arguments (see the file
 header). -/
-theorem wp_logf_argOk [log.Assumptions] (s : Loc) (f : GoString) (sl : GoSlice)
+theorem Server.logf.wp_proofArgOk [log.Assumptions] (s : Loc) (f : GoString) (sl : GoSlice)
     (xs : List GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.log ∗
         structFieldRef net.http.Server go!"ErrorLog" s ↦□ (null : Loc) ∗ sl ↦* xs ∗
@@ -343,7 +343,7 @@ theorem wp_logf_accept [log.Assumptions] (s : Loc) (f : GoString) (sl : GoSlice)
     · iexact A2
     iapply (BigSepL.bigSepL_nil_intro (P := iprop(True)))
     itrivial
-  wp_apply (wp_logf_argOk s f sl [interface.mkOk (go.GoType.PointerType net.OpError.ty) #pe,
+  wp_apply (Server.logf.wp_proofArgOk s f sl [interface.mkOk (go.GoType.PointerType net.OpError.ty) #pe,
       interface.mkOk time.Duration.ty #d]) $$ [$Hel $Hsl $Hl] as -
   iapply HΦ; itrivial
 

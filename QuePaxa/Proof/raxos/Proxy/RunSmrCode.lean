@@ -179,7 +179,7 @@ theorem rd_wp_putBack (γ : QNames) (γs : GName) (cf : QConf) (k : Nat)
   iunfold sharedConsts at Hc2
   icases Hc2 with ⟨-, -, -, -, #Hlm, -, -, -⟩
   wp_auto
-  wp_apply (wp_isBeginningOfEpoch cf k pr i) $$ []
+  wp_apply (Proxy.isBeginningOfEpoch.wp_proof cf k pr i) $$ []
   · iframe #; ipureintro; exact ⟨hc.valid, hi.1, by omega⟩
   wp_if_destruct
   · iapply HΦ; iframe

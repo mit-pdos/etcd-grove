@@ -114,7 +114,7 @@ allocated by the slice literal (`wp_slice_literal_ex`, as `confChangeToMsg`), ho
 bytes `data_sl ↦*□ data` (D6: `propEntryM data`; `node_propose_ghost`), frozen
 (`entOwn_freeze`); the message owned (`msgIn ml 1`); `MsgProp.Enum()` is a new callee. Stage R7a:
 any `nodeCtx`, the error `propErr`.) -/
-private theorem node.Propose.wp_raw
+private theorem node.Propose.wp_proofRaw
     (wp_node_stepWait : node.stepWait.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     node.Propose.specRaw (GF := GF) (hG := hG) := by
@@ -244,7 +244,7 @@ theorem node.Propose.wp_proof
     (wp_node_stepWait : node.stepWait.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     node.Propose.spec (GF := GF) (hG := hG) :=
-  ApiImpl.node.wp_Propose_impl (node.Propose.wp_raw wp_node_stepWait wp_MessageType_Enum)
+  ApiImpl.node.wp_Propose_impl (node.Propose.wp_proofRaw wp_node_stepWait wp_MessageType_Enum)
 
 end proof
 

@@ -60,7 +60,7 @@ macro "wvarint" X:term:max REST:term:max TODO:term:max hr:term:max : tactic => `
   icases Harr with ⟨%L, %hL, Hb⟩
   ihave ⟨Hbs, Hback⟩ := array_slice_acc b_ptr L (W64 16) (W64 16) 16 rfl hL.symm (by omega)
     (by omega) $$ Hb
-  have hpv := epaxos.putVarint.spec_holds (GF := GF)
+  have hpv := epaxos.putVarint.wp_proofHolds (GF := GF)
   unfold epaxos.putVarint.spec at hpv
   ihave #Hep : pkgInit_epaxos $$ []
   · iexact Hpkg
@@ -104,7 +104,7 @@ macro "wvarintN" N:num X:term:max REST:term:max TODO:term:max hr:term:max : tact
   icases Harr with ⟨%L, %hL, Hb⟩
   ihave ⟨Hbs, Hback⟩ := array_slice_acc b_ptr L (W64 $N) (W64 $N) $N rfl hL.symm (by omega)
     (by omega) $$ Hb
-  have hpv := epaxos.putVarint.spec_holds (GF := GF)
+  have hpv := epaxos.putVarint.wp_proofHolds (GF := GF)
   unfold epaxos.putVarint.spec at hpv
   ihave #Hep : pkgInit_epaxos $$ []
   · iexact Hpkg

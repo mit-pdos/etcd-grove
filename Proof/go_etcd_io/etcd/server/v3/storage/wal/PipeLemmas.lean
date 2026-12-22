@@ -8,7 +8,7 @@
   path, so `filepath.Join(dir, b)` is `child dir b` (`join_child`).
 * `osAUnc_triv`: the trivial update of a caller holding a whole claim.
 * `wp_createTmp`: `createNewWALFile(dir/b, true)` of a pipeline name (`tmpClaim`): over
-  `os.OpenFile.specCreateTruncSnc` when the name is absent, `os.OpenFile.wp_truncS` when it holds a
+  `os.OpenFile.specCreateTruncSnc` when the name is absent, `os.OpenFile.wp_proofTruncS` when it holds a
   (leftover) file; on success the locked file, empty (`trFile i True`), the claim holding it; on an
   error the claim (`tmpClaim`).
 -/
@@ -487,7 +487,7 @@ theorem wp_createTmp
           (child dir b) (wal.walOpenFlag true) (W32 384) A (fun _ i' => i' = i) := by
         unfold fileutil.OpenTriple
         iintro %Ψ ⟨#Hosp, #Hos, #Hsi, Hp, Hn, Hperm, Htr⟩ HΨ
-        iapply os.OpenFile.wp_truncS dir b (wal.walOpenFlag true) (W32 384) R j i (.only [b]) dq
+        iapply os.OpenFile.wp_proofTruncS dir b (wal.walOpenFlag true) (W32 384) R j i (.only [b]) dq
           (DFrac.own qTmp) h (1 : Qp).half.half hfl htr (os.CreatePermOk_of_perm _ (by decide)) hb (by simp [NameSet.Mem]) hcur
           $$ [$Hosp $Hos $Hsi $Hp $Hn $Hperm $Htr]
         inext

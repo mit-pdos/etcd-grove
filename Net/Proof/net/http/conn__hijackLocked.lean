@@ -32,7 +32,7 @@ variable [sem : go.Semantics] [package_sem' : net.http.Assumptions]
 variable [π : NetProtoGS] [net.Assumptions]
 variable [bufio_sem : bufio.Assumptions]
 
-theorem wp_NewReadWriter (r w : Loc) :
+theorem bufio.NewReadWriter.wp_proof (r w : Loc) :
     {{ (True : IProp GF) }}
       (App (App (Val (@! bufio.NewReadWriter)) (Val #r)) (Val #w))
     {{ (b : Loc), RET #b; True }} := by
@@ -90,8 +90,8 @@ theorem conn.hijackLocked.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     simp only [net.TCPConn.ty, bufio.Writer.ty] at h
     injection h with h
     exact absurd h (by decide)
-  wp_apply wp_NewReadWriter as %buf -
-  wp_apply wp_setState c s _ (W64 3) (by decide) $$ [$Hsrv $Hs $Hst] as Hst
+  wp_apply bufio.NewReadWriter.wp_proof as %buf -
+  wp_apply conn.setState.wp_proof c s _ (W64 3) (by decide) $$ [$Hsrv $Hs $Hst] as Hst
   iapply HΦ
   iframe Hhj Hraw Hst Hrecv Hsend
   isplitr [Hrdl Hdis]

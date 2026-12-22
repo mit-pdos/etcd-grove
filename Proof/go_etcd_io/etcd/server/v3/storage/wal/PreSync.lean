@@ -213,7 +213,7 @@ theorem os.fileWI_preSeekOk (f : Loc) (fd : w64) (name : GoString) (dqf dq : DFr
   rw [e]
   have h1 : 0 ≤ (W64 (out.length : Int)).toInt := by word
   have h2 : (W64 (out.length : Int)).toInt ≤ 0xffffffff000 := by word
-  wp_apply (os.File.Seek.wp_cur f fd name dqf (W64 (out.length : Int)) hfd h1 h2) $$ [$Hf $Ho] as ⟨Hf, Ho⟩
+  wp_apply (os.File.Seek.wp_proofCur f fd name dqf (W64 (out.length : Int)) hfd h1 h2) $$ [$Hf $Ho] as ⟨Hf, Ho⟩
   iapply HΦ
   iunfold os.fileWI
   iframe Hinv

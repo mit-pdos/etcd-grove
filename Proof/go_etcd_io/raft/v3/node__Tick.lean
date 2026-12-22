@@ -68,7 +68,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- The credit goes into `tickc` with the tick (`tickInv`), or is dropped with it; the
 `default` branch's warning reads the raft struct's shared fields (`isNodeChan`). -/
-private theorem node.Tick.wp_raw : node.Tick.specRaw (GF := GF) (hG := hG) := by
+private theorem node.Tick.wp_proofRaw : node.Tick.specRaw (GF := GF) (hG := hG) := by
   intro γ id n
   wp_start as #Hnode
   ihave #Hnode' := Hnode
@@ -191,7 +191,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 theorem node.Tick.wp_proof :
     node.Tick.spec (GF := GF) (hG := hG) :=
-  ApiImpl.node.wp_Tick_impl (node.Tick.wp_raw)
+  ApiImpl.node.wp_Tick_impl (node.Tick.wp_proofRaw)
 
 end proof
 

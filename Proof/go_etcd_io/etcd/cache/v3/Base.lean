@@ -1331,7 +1331,7 @@ code translated here, where `*status.Error` is the only type with that method.
 (pinE isclause, 2026-12-16, #94) The target's description `m'` is given only for a `*status.Error`
 target (one conjunctive premise `target = ok tii ∧ tii.ty = *status.Error`), so a non-`*status.Error`
 target must get `false`: true of every error this is proved of, `*status.Error` (grpc v1.84.0
-`internal/status/status.go:222-228`: `target.(*Error)` fails, `return false`; `status.wp_Error_Is`) and
+`internal/status/status.go:222-228`: `target.(*Error)` fails, `return false`; `status.Error.Is.wp_proof`) and
 the errors without an `Is` method (`EtcdError`, `*errors.errorString`, the client and context errors:
 vacuous). Until then `descIs target m'` of any target, which put `methods target.ty "Error"` (through
 `descIs`'s `errorMsgIs`) of an untyped target in every statement reaching this.
@@ -1342,7 +1342,7 @@ only for a `*status.Error` target whose status's message is `m` (the target's st
 the caller and the target's as `descIs target m'`: through `descIs`'s `errorMsgIs`, `methods e.ty
 "Error"` of an untyped `e`. True of every error this is proved of: `*status.Error` (grpc v1.84.0
 `internal/status/status.go:216-228`: its methods `GRPCStatus` and `Is`; `Is` is `false` unless the target
-is a `*Error`, then `proto.Equal` of the two statuses; `status.wp_Error_Is`), and vacuous for the errors
+is a `*Error`, then `proto.Equal` of the two statuses; `status.Error.Is.wp_proof`), and vacuous for the errors
 without `Is` (etcd `api/v3rpc/rpctypes/error.go:248,252`; go1.27 `src/errors/errors.go:73`,
 `src/context/context.go:176-178`). -/
 def grpcErrMethodsOk (e : GoInterfaceOk) : IProp GF :=
@@ -2153,7 +2153,7 @@ theorem errStrOk_methods (e : GoInterfaceOk) :
 /-- **`errors.New(msg)`'s error is an `errStrOk`** (premise-fixes-4): Perennial's model allocates an
 `*errors.errorString` (as Go does), whose method set (goose's) has no `Format`; its `Error()`
 returns `msg`. -/
-theorem wp_New_errStrOk [_root_.Perennial.errors.Assumptions] (msg : GoString) :
+theorem errors.New.wp_proofErrStrOk [_root_.Perennial.errors.Assumptions] (msg : GoString) :
     {{ (True : IProp GF) }}
       (App (Val (@! _root_.Perennial.errors.New)) (Val #msg))
     {{ (err : GoInterfaceOk), RET #(interface.ok err);

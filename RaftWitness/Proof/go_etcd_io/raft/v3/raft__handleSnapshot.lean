@@ -3,7 +3,7 @@ Port of election_proof/proof_raft__handleSnapshot.v.
 
 raft v3.7 (stage R4): the message (`msgIn`, taken) lends its snapshot (`GetSnapshot`: owned,
 `sn = some sv`); `pb.EnsureSnapshot` hands back the same pointer with its metadata set
-(`ownSnapE`), read by `GetMetadata`/`GetIndex`/`GetTerm` (`wp_Snapshot_GetMetadata_E`,
+(`ownSnapE`), read by `GetMetadata`/`GetIndex`/`GetTerm` (`raftpb.Snapshot.GetMetadata.wp_proofE`,
 `LemmasSendRB.lean`: R1's `GetMetadata` spec is on `ownSnapM`) and handed to `restore`. The
 reply `&pb.Message{To: m.From, Type: MsgAppResp.Enum(), Index: new(...)}` shares the request's
 `From` cell.
@@ -72,13 +72,13 @@ theorem raft.handleSnapshot.wp_proof
   ihave Hsnap := ownSnapW_E $$ Hsnap
   obtain rfl := Hsp Hps
   simp only [Option.getD_some]
-  wp_apply wp_Snapshot_GetMetadata_E $$ [$Hsnap] as %pm ⟨Hmd, Hsback⟩
+  wp_apply raftpb.Snapshot.GetMetadata.wp_proofE $$ [$Hsnap] as %pm ⟨Hmd, Hsback⟩
   icases smPts_not_null $$ Hmd with ⟨%Hpm, Hmd⟩
   wp_apply wp_SnapshotMetadata_GetIndex pm _ _ $$ [Hmd] as Hmd
   · iunfold smOpt; iright; iexact Hmd
   ihave Hsnap := Hsback $$ [Hmd]
   · iapply smOpt_not_null _ _ _ Hpm $$ Hmd
-  wp_apply wp_Snapshot_GetMetadata_E $$ [$Hsnap] as %pm ⟨Hmd, Hsback⟩
+  wp_apply raftpb.Snapshot.GetMetadata.wp_proofE $$ [$Hsnap] as %pm ⟨Hmd, Hsback⟩
   icases smPts_not_null $$ Hmd with ⟨%Hpm, Hmd⟩
   wp_apply wp_SnapshotMetadata_GetTerm pm _ _ $$ [Hmd] as Hmd
   · iunfold smOpt; iright; iexact Hmd

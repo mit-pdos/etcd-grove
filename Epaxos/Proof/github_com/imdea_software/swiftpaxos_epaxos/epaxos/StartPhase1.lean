@@ -151,7 +151,7 @@ variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
 /-- `sync()`: nothing without a durable log (`Durable` is false). -/
-theorem wp_sync (r rr : Loc) :
+theorem Replica.sync.wp_proof (r rr : Loc) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"Durable" ↦□ false }}
       (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"sync")) (Val #()))
     {{ RET #(); True }} := by
@@ -163,7 +163,7 @@ theorem wp_sync (r rr : Loc) :
 
 /-- `newLeaderBookkeeping(p, originalDeps, committedDeps, deps, lastTriedBallot, cmds, status,
 seq)`: a fresh bookkeeping (`possibleQuorum` a fresh slice, not tracked). -/
-theorem wp_newLeaderBookkeeping (r rr : Loc) (N : w64) (hN : 0 ≤ sint.Z N) (ps od cd d : GoSlice)
+theorem Replica.newLeaderBookkeeping.wp_proof (r rr : Loc) (N : w64) (hN : 0 ≤ sint.Z N) (ps od cd d : GoSlice)
     (ltb : w32) (cmds : GoSlice) (st : w8) (seq : w32) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"N" ↦□ N }}
       (App (App (App (App (App (App (App (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty
@@ -279,7 +279,7 @@ set_option maxHeartbeats 4000000 in
 the state with slot `x` about to be overwritten, the proposals' ownership (`propsOwn`), and the
 ghost step's outputs (the replica's fragment already at the model's result, the pending
 `bcastPreAccept`), the handler ends in the lock's invariant shape. -/
-theorem wp_startPhase1 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
+theorem Replica.startPhase1.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
     (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32) (σ : RState)
     (cs : GoSlice) (cmds : List WCmd) (replica n ballot : w32) (prs : GoSlice)
     (props : Option (List Proposal)) (hwf : RepWf i σ ord)
@@ -351,7 +351,7 @@ theorem wp_startPhase1 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h
         List.replicate nR (W32 (-1)) by simp]
       iexact Hd
     -- `updateAttributes`
-    wp_apply (wp_updateAttributes γ i r rr L p σ _ (updP_seq γ i σ.inst ⟨toN replica, toN n⟩)
+    wp_apply (Replica.updateAttributes.wp_proof γ i r rr L p σ _ (updP_seq γ i σ.inst ⟨toN replica, toN n⟩)
       hconf Hib cs cmds DFrac.discard (W32 0) dsl _ depsOk_nil replica n)
       $$ [$Hpe $Hrr $Hfro $Hinsts $Hconf $Hmsk $HlS $HlP $Hcs $Hd]
       as ⟨Hinsts, Hconf, Hmsk, HlS, HlP, Hcs, Hd⟩
@@ -392,9 +392,9 @@ theorem wp_startPhase1 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h
     iclear Hd
     -- the new instance and bookkeeping
     unfold epaxos.PREACCEPTED
-    wp_apply (wp_newInstance r replica n cs ballot ballot (W8 1) _ dsl)
+    wp_apply (Replica.newInstance.wp_proof r replica n cs ballot ballot (W8 1) _ dsl)
       as %ip ⟨%Hipnn, %t, %idp, Hip, Hid⟩
-    wp_apply (wp_newLeaderBookkeeping r rr (W64 (nR : Int)) (by rw [sintZ_nR]; omega) prs dsl csl dsl ballot cs (W8 1)
+    wp_apply (Replica.newLeaderBookkeeping.wp_proof r rr (W64 (nR : Int)) (by rw [sintZ_nR]; omega) prs dsl csl dsl ballot cs (W8 1)
       (W32 (-1))) $$ [$Hpe $Hrr $HN] as %lbp ⟨%Hlbnn, %pq, Hlbp⟩
     -- `InstanceSpace[replica][instance] = inst`
     have hq' : toN replica < nR := by
@@ -452,7 +452,7 @@ theorem wp_startPhase1 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h
     ihave Hins := repInstsP_congr _ _ _ hP $$ Hins
     ihave Hins := (repInsts_P γ i r _).2 $$ Hins
     -- `updateConflicts`
-    wp_apply (wp_updateConflicts r σ cs cmds DFrac.discard replica n (spAttrs σ cmds).1 hq)
+    wp_apply (Replica.updateConflicts.wp_proof r σ cs cmds DFrac.discard replica n (spAttrs σ cmds).1 hq)
       $$ [$Hpe $Hcs $Hconf $Hmsk $HlS $HlP] as ⟨-, Hconf, Hmsk, HlS, HlP⟩
     -- `maxSeq`
     have hms : (spSt σ cmds ⟨toN replica, toN n⟩ n ballot props).maxSeq =
@@ -496,9 +496,9 @@ theorem wp_startPhase1 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h
     ihave Hins := Hclose' $$ %ptr' %_ [Hptrs'] Hx'
     · rw [hset']; iexact Hptrs'
     rw [upd_self _ _ _ rfl]
-    wp_apply wp_recordInstanceMetadata $$ [$Hrr $HDur]
-    wp_apply wp_recordCommands $$ [$Hrr $HDur]
-    wp_apply wp_sync $$ [$Hrr $HDur]
+    wp_apply Replica.recordInstanceMetadata.wp_proof $$ [$Hrr $HDur]
+    wp_apply Replica.recordCommands.wp_proof $$ [$Hrr $HDur]
+    wp_apply Replica.sync.wp_proof $$ [$Hrr $HDur]
     -- the state, closed, and `bcastPreAccept`
     have hib2 : instBounds (upd σ.inst ⟨toN replica, toN n⟩ (some (spInst σ cmds ⟨toN replica, toN n⟩ ballot props))) :=
       instBounds_upd _ _ _ Hib hq' hn.2
@@ -530,7 +530,7 @@ theorem wp_startPhase1 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h
         exact ⟨fun _ _ h => Out.noConfusion h, fun _ h => Out.noConfusion h⟩
     rw [startPhase1_snd, startPhase1_fst]
     icases outsOk_bcast γ i _ _ hns $$ Houts with ⟨Hob, Hp, Hcur⟩
-    wp_apply (wp_bcastPreAccept hS γ i r rr L p Rext ord (spSt σ cmds ⟨toN replica, toN n⟩ n ballot props) replica n
+    wp_apply (Replica.bcastPreAccept.wp_proof hS γ i r rr L p Rext ord (spSt σ cmds ⟨toN replica, toN n⟩ n ballot props) replica n
       (spInst σ cmds ⟨toN replica, toN n⟩ ballot props) (spLb σ cmds ballot props) hwf' hq hn hw' rfl hdo hm hord)
       $$ [Hrep Hf Hp Hob] as ⟨%σ', Hrep, Hf, Hp, Hob⟩
     · iframe Hrep Hf Hp Hob

@@ -18,7 +18,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
     [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
-private theorem roleAddBackend [HasExt reflectExt]
+private theorem apply.applierV3backend.RoleAdd.wp_proofBackend [HasExt reflectExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (R T Wb : IProp GF) (be : go_etcd_io.etcd.server.v3.auth.AuthBackend) (B : mvcc.KBReal)
@@ -156,7 +156,7 @@ theorem writerRoleAdd_adminCall [HasExt reflectExt]
   icases Hwb with ⟨Hw1, Hw2, -⟩
   ihave Hw1 := Hconv $$ Hw1
   ihave Hw2 := Hconv $$ Hw2
-  iapply (roleAddBackend E Ch p store opts hstore R T Wb be B γa hs name final hfinal log Pre Q Post r hb hn)
+  iapply (apply.applierV3backend.RoleAdd.wp_proofBackend E Ch p store opts hstore R T Wb be B γa hs name final hfinal log Pre Q Post r hb hn)
     $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hkv Hbatch Hpre Hrun Hclose]
   · iframe; iframe #
   inext

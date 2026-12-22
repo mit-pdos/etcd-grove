@@ -93,7 +93,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
     wp_auto
     have hP : ∀ g ∈ P.map Prod.snd, g.1.length < 2 ^ 61 ∧ g.2.length < 2 ^ 60 := by
       intro g hg; have := hlen g hg; omega
-    wp_apply +noauto wp_step sl P x u w.1 hP $$ [$Hsl $HP] as %ok %r Hr
+    wp_apply +noauto step.wp_proof sl P x u w.1 hP $$ [$Hsl $HP] as %ok %r Hr
     icases Hr with ⟨%R, ⟨%HR, %Hok⟩, Hr, #HRc⟩
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Hr with #Hr

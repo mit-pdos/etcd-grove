@@ -54,7 +54,7 @@ theorem wp_errno (e : w64) (Φ : val → IProp GF) :
     unfold errnoErr; rw [if_neg he]; iexact HΦ
 
 /-- Go's `errnoErr` (the model's, `models/syscall/model.go`): `errnoErr e`. -/
-theorem wp_errnoErr (e : w64) :
+theorem errnoErr.wp_proof (e : w64) :
     {{ (True : IProp GF) }}
       (App (Val (@! syscall.errnoErr)) (Val #e))
     {{ RET #(errnoErr e); True }} := by

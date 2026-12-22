@@ -4,7 +4,7 @@
 a content `c` with `¬ marshals`, returns a non-`nil` error, in its three forms: uncached on a frozen
 message (its own `PbModelSize(false)` gives the contract's witness), cached on a frozen message holding
 `pbFailFresh` (`PbFailFresh.lean`), and cached on a fresh owned message (`O.ownCFresh`, whose cached size
-`PbOwnedOk` gives). The size pass and the buffer's growth are `wp_modelMarshal_pb`'s
+`PbOwnedOk` gives). The size pass and the buffer's growth are `MarshalOptions.modelMarshal.wp_proofPb`'s
 (`PbCodecOkWp.lean`); the fresh append then returns `nil` only for an `appendOk` content, which marshals,
 so it returns an error and `modelMarshal` returns it (its `PbModelIsInit` check is never reached), with
 the buffer the append gives back, and `b`'s array: the append's (`sliceKeep_ptr`) when `b` was large
@@ -68,7 +68,7 @@ theorem wp_modelMarshalFail_pb (I : PbTypeC GF) (O : PbOwned I) (hfo : PbMarshal
   by_cases hg : sint.Z b.cap < sint.Z (b.len + n)
   · rw [decide_eq_true hg]
     wp_auto
-    wp_apply (proto.growcap_wp b.cap (b.len + n) (by omega) hg) as %nc %Hnc
+    wp_apply (proto.growcap.wp_proofCore b.cap (b.len + n) (by omega) hg) as %nc %Hnc
     wp_apply (wp_slice_make3 (V := w8) b.len nc ⟨Hwf.1, by omega⟩) as %nb ⟨Hnb, Hnbcap, %Hnbc⟩
     wp_apply wp_slice_copy nb _ b xs (DFrac.own 1) $$ [$Hnb $Hb] as %k ⟨-, Hnb, Hb⟩
     have hx : List.take (List.replicate (sint.nat b.len) (zero_val w8)).length xs ++
@@ -144,7 +144,7 @@ theorem wp_modelMarshalCachedFail_pb (I : PbTypeC GF)
   by_cases hg : sint.Z b.cap < sint.Z (b.len + n)
   · rw [decide_eq_true hg]
     wp_auto
-    wp_apply (proto.growcap_wp b.cap (b.len + n) (by omega) hg) as %nc %Hnc
+    wp_apply (proto.growcap.wp_proofCore b.cap (b.len + n) (by omega) hg) as %nc %Hnc
     wp_apply (wp_slice_make3 (V := w8) b.len nc ⟨Hwf.1, by omega⟩) as %nb ⟨Hnb, Hnbcap, %Hnbc⟩
     wp_apply wp_slice_copy nb _ b xs (DFrac.own 1) $$ [$Hnb $Hb] as %k ⟨-, Hnb, Hb⟩
     have hx : List.take (List.replicate (sint.nat b.len) (zero_val w8)).length xs ++
@@ -217,7 +217,7 @@ theorem wp_modelMarshalCachedFail_owned (I : PbTypeC GF) (O : PbOwned I) (hown :
   by_cases hg : sint.Z b.cap < sint.Z (b.len + n)
   · rw [decide_eq_true hg]
     wp_auto
-    wp_apply (proto.growcap_wp b.cap (b.len + n) (by omega) hg) as %nc %Hnc
+    wp_apply (proto.growcap.wp_proofCore b.cap (b.len + n) (by omega) hg) as %nc %Hnc
     wp_apply (wp_slice_make3 (V := w8) b.len nc ⟨Hwf.1, by omega⟩) as %nb ⟨Hnb, Hnbcap, %Hnbc⟩
     wp_apply wp_slice_copy nb _ b xs (DFrac.own 1) $$ [$Hnb $Hb] as %k ⟨-, Hnb, Hb⟩
     have hx : List.take (List.replicate (sint.nat b.len) (zero_val w8)).length xs ++

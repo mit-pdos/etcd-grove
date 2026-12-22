@@ -54,7 +54,7 @@ abbrev Tx.recursivelyCheckBucket_root.spec : Prop :=
       fm ↦$ (∅ : GMap w64 Bool) }}
 
 omit hos in
-theorem wp_HexKVStringer :
+theorem HexKVStringer.wp_proof :
     {{ (True : IProp GF) }}
       (App (Val #(functions HexKVStringer [])) (Val #()))
     {{ RET #hexKV; True }} := by

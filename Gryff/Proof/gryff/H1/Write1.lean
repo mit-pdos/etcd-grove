@@ -33,7 +33,7 @@ variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wi
 variable [binA : wire.BinaryVarintHyps GF]
 variable [strconvA : strconv.Assumptions] -- N-5
 
-theorem wp_newWriteOp (rid cid n fw : w32) (key val : w64) (d : src.gryffproto.Dep) (id : w32)
+theorem gryffcommon.newWriteOp.wp_proof (rid cid n fw : w32) (key val : w64) (d : src.gryffproto.Dep) (id : w32)
     (mat : src.gryffproto.Tag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon }}
       (App (App (App (App (App (App (App (App (App (Val (@! src.gryffcommon.newWriteOp))
@@ -56,7 +56,7 @@ set_option hygiene false in
 /-- `HandleWrite1`'s common tail: the reply, the `Max`, `SentWrite1Reply = true`, `Printf`
 (leaves the `forceWrite <= 0` branch, refuted by `hfw`, as a second goal). -/
 local macro "w1_prog" : tactic => `(tactic| (
-  wp_apply GryffParticipant.wp_GetStoreMetadata_int $$ [Hsm Hst]
+  wp_apply GryffParticipant.GetStoreMetadata.wp_proofInt $$ [Hsm Hst]
     as %md2 ⟨%tp2, %gt2, %Htag2, #Htp2, Hmd2, Hsm, Hback2, -, -⟩
   · iframe Hfix Hsm Hst
   wp_auto
@@ -74,7 +74,7 @@ local macro "w1_prog" : tactic => `(tactic| (
   wp_printf HPr))
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
-theorem GryffParticipant.wp_HandleWrite1_int (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
+theorem GryffParticipant.HandleWrite1.wp_proofInt (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (smR owR : Loc) (sm : GMap w64 Loc) (ow : GMap w32 Loc) (V : w64 → IProp GF)
     (vt : model.ValTag) (ong : AMap 32 w32) (val : w64) (n : w32) (dp mp : Loc)
     (gd : src.gryffproto.Dep) (gmt : src.gryffproto.Tag) (rid cid fw coord : w32)
@@ -127,7 +127,7 @@ theorem GryffParticipant.wp_HandleWrite1_int (pa : Loc) (ip : GoInterface) (k : 
         as ⟨%sm1, Hsm, Hst, HV, dep, r⟩
     · have hk0 := hd (by simpa using Hif)
       rw [hk0]
-      wp_apply GryffParticipant.wp_HandleOverwrite_int $$ [$Hfix $Hsm $Hst $Hip $HV $dvT]
+      wp_apply GryffParticipant.HandleOverwrite.wp_proofInt $$ [$Hfix $Hsm $Hst $Hip $HV $dvT]
         as ⟨%sm', Hsm, Hst, HV, -⟩
       isplitl []
       · ipureintro; rfl
@@ -150,7 +150,7 @@ theorem GryffParticipant.wp_HandleWrite1_int (pa : Loc) (ip : GoInterface) (k : 
     rw [hc]
     simp only [Option.getD_none]
     wp_auto
-    wp_apply wp_newWriteOp as %op1 ⟨%wp1, Hop1, Hwp1⟩
+    wp_apply gryffcommon.newWriteOp.wp_proof as %op1 ⟨%wp1, Hop1, Hwp1⟩
     wp_apply wp_mapInsert $$ How as How
     w1_prog
     have hput : ongPut ong cid rid = ong.put cid rid := by unfold ongPut; rw [hnone]
@@ -220,7 +220,7 @@ theorem GryffParticipant.wp_HandleWrite1_int (pa : Loc) (ip : GoInterface) (k : 
           as ⟨%sm1, Hsm, Hst, HV, dep, r⟩
       · have hk0 := hd (by simpa using Hif)
         rw [hk0]
-        wp_apply GryffParticipant.wp_HandleOverwrite_int $$ [$Hfix $Hsm $Hst $Hip $HV $dvT]
+        wp_apply GryffParticipant.HandleOverwrite.wp_proofInt $$ [$Hfix $Hsm $Hst $Hip $HV $dvT]
           as ⟨%sm', Hsm, Hst, HV, -⟩
         isplitl []
         · ipureintro; rfl
@@ -245,7 +245,7 @@ theorem GryffParticipant.wp_HandleWrite1_int (pa : Loc) (ip : GoInterface) (k : 
       wp_if_destruct
       · -- an older request of the client: a new entry
         have hlt := Hif
-        wp_apply wp_newWriteOp as %op1 ⟨%wp1, Hop1, Hwp1⟩
+        wp_apply gryffcommon.newWriteOp.wp_proof as %op1 ⟨%wp1, Hop1, Hwp1⟩
         wp_apply wp_mapInsert $$ How as How
         w1_prog
         have hput : ongPut ong cid rid = ong.put cid rid := by

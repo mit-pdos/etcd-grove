@@ -29,7 +29,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
 variable [sem : go.Semantics] [net.Assumptions]
 
 /-- `(*TCPAddr).String()`: some string, for any receiver. -/
-theorem wp_TCPAddr_String (x : Loc) :
+theorem net.TCPAddr.String.wp_proof (x : Loc) :
     {{ (True : IProp GF) }}
       (App (Val (x @!! go.GoType.PointerType net.TCPAddr.ty @!! go!"String")) (Val #()))
     {{ (s : GoString), RET #s; True }} := by

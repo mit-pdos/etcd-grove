@@ -394,7 +394,7 @@ theorem SDep.Unmarshal.wp_proof : SDep.Unmarshal.specS (hG := hG) := by
   try wp_auto
   rw [hts]
   wp_auto
-  wp_apply wp_readVarint br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x %err ⟨%vd1, Hown, %Hx⟩
+  wp_apply readVarint.wp_proof br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x %err ⟨%vd1, Hown, %Hx⟩
   · ipureintro; exact Hovn
   rcases err with e | _
   · wp_auto
@@ -659,7 +659,7 @@ theorem MNewLeaderAckN.Unmarshal.wp_proof (wp_SDep : SDep.Unmarshal.specS (hG :=
   generalize leToU32 [d8, d9, d10, d11] = c0
   clear hHdr hdl herr hn
   -- the ids' count
-  wp_apply wp_readVarint br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x %err ⟨%vd1, Hown, %Hx⟩
+  wp_apply readVarint.wp_proof br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x %err ⟨%vd1, Hown, %Hx⟩
   · ipureintro; exact Hovn
   rcases err with e | _
   · wp_auto
@@ -766,7 +766,7 @@ theorem MNewLeaderAckN.Unmarshal.wp_proof (wp_SDep : SDep.Unmarshal.specS (hG :=
   simp only [Nat.sub_self, List.replicate_zero, List.append_nil] at *
   ihave Hb := W4 $$ %([y0, y1, y2, y3] : List w8) %rfl Hb4
   -- the phases' count
-  wp_apply wp_readVarint br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x2 %err ⟨%vd2, Hown, %Hx2⟩
+  wp_apply readVarint.wp_proof br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x2 %err ⟨%vd2, Hown, %Hx2⟩
   · ipureintro; exact Hovn
   rcases err with e | _
   · wp_auto
@@ -895,7 +895,7 @@ theorem MNewLeaderAckN.Unmarshal.wp_proof (wp_SDep : SDep.Unmarshal.specS (hG :=
   subst hjn
   simp only [Nat.sub_self, List.replicate_zero, List.append_nil] at *
   -- the commands' count
-  wp_apply wp_readVarint br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x3 %err ⟨%vd3, Hown, %Hx3⟩
+  wp_apply readVarint.wp_proof br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x3 %err ⟨%vd3, Hown, %Hx3⟩
   · ipureintro; exact Hovn
   rcases err with e | _
   · wp_auto
@@ -959,7 +959,7 @@ theorem MNewLeaderAckN.Unmarshal.wp_proof (wp_SDep : SDep.Unmarshal.specS (hG :=
     rw [hk64]
     icases ownSlice_elem_acc ((cps.length : Nat) : Int) (zero_val state.Command) sl3 _ _
       (by omega) hlook $$ Hcm with ⟨He, Hcm⟩
-    wp_apply wp_Command_Unmarshal wp_Val _ _ _ (bufio.ownReader br rd I) _ $$
+    wp_apply state.Command.Unmarshal.wp_proof wp_Val _ _ _ (bufio.ownReader br rd I) _ $$
       [$Hio $Hbin $Hbr $Hown $He] as %err ⟨%data, Hown, Hres⟩
     icases Hres with (⟨%Hen, %op, %k, %l0, %l1, %x, %y, %vv, %vs, ⟨%Hd, %Hl⟩, He, Hvs⟩ |
       ⟨%Hen, %c', He⟩)
@@ -1013,7 +1013,7 @@ theorem MNewLeaderAckN.Unmarshal.wp_proof (wp_SDep : SDep.Unmarshal.specS (hG :=
   have hokc : ∀ c ∈ cps.map Prod.snd, c.ok := by
     intro c hc; obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hc; exact hok p hp
   -- the dependency lists' count
-  wp_apply wp_readVarint br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x4 %err ⟨%vd4, Hown, %Hx4⟩
+  wp_apply readVarint.wp_proof br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x4 %err ⟨%vd4, Hown, %Hx4⟩
   · ipureintro; exact Hovn
   rcases err with e | _
   · wp_auto
@@ -1213,7 +1213,7 @@ theorem unmarshalOk_newLeaderAckN (wp_SDep : SDep.Unmarshal.specS (hG := hG))
 
 omit [io.Assumptions] [errors.Assumptions] [bufio.Assumptions]
   [replica.defs.Assumptions] [state.Assumptions] in
-theorem wp_New_MNewLeaderAckN (o : Loc) :
+theorem MNewLeaderAckN.New.wp_proof (o : Loc) :
     {{ (True : IProp netDistGF) }}
       (App (Val (o @!! go.GoType.PointerType swift.MNewLeaderAckN.ty @!! go!"New")) (Val #()))
     {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType swift.MNewLeaderAckN.ty) #l);
@@ -1230,7 +1230,7 @@ theorem newOk_newLeaderAckN (wp_SDep : SDep.Unmarshal.specS (hG := hG))
       (interface.mkOk (go.GoType.PointerType swift.MNewLeaderAckN.ty) #o) := by
   apply newOk_of _ _ _ o ctxV (fun l => iprop(l ↦ (zero_val swift.MNewLeaderAckN)))
   · iintro %Φ - HΦ
-    iapply wp_New_MNewLeaderAckN o $$ [] HΦ
+    iapply MNewLeaderAckN.New.wp_proof o $$ [] HΦ
     itrivial
   · intro l; exact unmarshalOk_newLeaderAckN wp_SDep wp_Val l _
 

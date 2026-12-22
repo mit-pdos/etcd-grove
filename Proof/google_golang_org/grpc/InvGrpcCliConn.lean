@@ -473,7 +473,7 @@ theorem status.wp_Status_Err_ro [google_golang_org.grpc.internal.status.Assumpti
         status.grpcStatusIs ei st c m }} := by
   wp_start as #Hs
   (try wp_auto)
-  wp_apply wp_Status_Code_ro st c m $$ Hs
+  wp_apply Status.Code.wp_proofRo st c m $$ Hs
   (try wp_auto)
   rw [decide_eq_false hc]
   (try wp_auto)

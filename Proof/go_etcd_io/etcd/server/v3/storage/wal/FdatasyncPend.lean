@@ -2,8 +2,8 @@
 
 # `fileutil.Fdatasync` of the WAL's lent tail after `ZeroToEnd` (I3b, `wal-tc20`)
 
-`Fdatasync.wp_specWalPend`: `Fdatasync.specWalPend` (`ReadAllTailCallees.lean`) over `os.File.Fd`, as
-`fileutil.Fdatasync.wp_tail` (`TailFdatasync.lean`) but by the lent token of kind `false` (`walTailP`):
+`Fdatasync.wp_proofSpecWalPend`: `Fdatasync.specWalPend` (`ReadAllTailCallees.lean`) over `os.File.Fd`, as
+`fileutil.Fdatasync.wp_proofTail` (`TailFdatasync.lean`) but by the lent token of kind `false` (`walTailP`):
 
 * `Fs.wp_osMeta_zfGe` (`MetaZf.lean`): before any step, the zeros known past an `OsMeta` start at or past its size
   (`MetaOk.zf`, a fact of the state): what the invariant's sync step needs of the tail (`hzf`), which
@@ -11,7 +11,7 @@
 * `wp_tailFsyncP`: `wp_tailFsync` over `walInvBody_syncP` (`TailSyncPend.lean`): the handle's zeros from
   the write position on (`ZeroToEnd`'s post) give the window's `WinZero`; on success the key back
   (`walLentRes_unpend` at the commit), the tail synced; on failure the token back.
-* `syscall.Fdatasync.wp_tailP`, `fileutil.Fdatasync.wp_specWalPend`: the post's `TailMeta` of the synced
+* `syscall.Fdatasync.wp_proofTailP`, `fileutil.Fdatasync.wp_proofSpecWalPend`: the post's `TailMeta` of the synced
   `OsMeta` (`TailZ.synced_of` from `TailMetaZ`'s page cache fact, `PastZ.synced`, `LoWr.of_exact`).
 -/
 module
@@ -133,7 +133,7 @@ variable [syscall_sem : syscall.Assumptions]
 variable [fu_sem : go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 
 /-- **`syscall.Fdatasync` of the lent tail** (see the file header). -/
-theorem syscall.Fdatasync.wp_tailP (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
+theorem syscall.Fdatasync.wp_proofTailP (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir : GoString) (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat)
     (wr : Nat) (m : OsMeta) (bs : List ByteG) (fd : w64) (dq : DFrac) (d : OsFd)
     (hm : TailMetaZ m bs) (hzw : ∀ b x, wr ≤ b → bs[b]? = some x → x.1 = 0)
@@ -156,7 +156,7 @@ theorem syscall.Fdatasync.wp_tailP (Mr : WalMarshal) (R : Roots) (jr : Ino) (r :
   wp_apply wp_tailFsyncP Mr R jr r dir γ k H md cuts wr m bs fd dq d _ hm hzw hzf hwr ic
     $$ Harea Hil Hfd Hk Hv Hcf Hm Hb as %e Hfd Hv Hcf Hr
   try wp_auto
-  wp_apply wp_errnoErr
+  wp_apply errnoErr.wp_proof
   try wp_auto
   iapply HΦ
   iframe Hfd Hv Hcf
@@ -187,7 +187,7 @@ variable [syscall_sem : syscall.Assumptions]
 variable [fu_sem : go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 
 /-- **`fileutil.Fdatasync` of the zeroed lent tail** (see the file header): `Fdatasync.specWalPend`. -/
-theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_specWalPend
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_proofSpecWalPend
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG)) (Mr : WalMarshal) :
     go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.specWalPend (hG := hG) (W := W) Mr := by
   intro R jr r f fd name dir γ i H md cuts o0 sz k ic hS
@@ -201,7 +201,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_specWalPend
   wp_apply wp_Fd f fd name (DFrac.own 1) $$ Hf as Hf
   ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0 + ([] : List w8).length, i, none) : TailG) $$ [Hv]
   · unfold tailVar; iexact Hv
-  wp_apply syscall.Fdatasync.wp_tailP Mr R jr r dir γ k H md cuts (o0 + ([] : List w8).length) m bs fd
+  wp_apply syscall.Fdatasync.wp_proofTailP Mr R jr r dir γ k H md cuts (o0 + ([] : List w8).length) m bs fd
     (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ hmz (fun b x hb hx => hz b x (by simpa using hb) hx) hzf
     (by simpa using hS) ic $$ [Harea Hfd Hk Hv Hcf Hm Hb]
     as %e ⟨Hfd, Hv, Hcf, Hr⟩

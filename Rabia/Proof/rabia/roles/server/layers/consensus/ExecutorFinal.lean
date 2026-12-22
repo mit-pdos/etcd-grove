@@ -149,7 +149,7 @@ theorem Consensus.Executor.wp_proof_of (D : ExDeps (GF := GF)) (hDec : decideSlo
     iempintro
   iintro -
   wp_auto
-  wp_apply (wp_getRequest_proof D γ k γl γc ch c σ) $$ [Hidle]
+  wp_apply (Consensus.getRequest.wp_proof D γ k γl γc ch c σ) $$ [Hidle]
   · iframe Hidle; unfold exPre; iframe #
   iintro %b Hb
   cases b
@@ -176,10 +176,10 @@ theorem Consensus.Executor.wp_proof_of (D : ExDeps (GF := GF)) (hDec : decideSlo
     iexists σ'
     iexact Hidle
 
-/-- `Consensus.Executor.spec`: the main loop with `decideSlot`'s proof (`wp_decideSlot_proof`). -/
+/-- `Consensus.Executor.spec`: the main loop with `decideSlot`'s proof (`Consensus.decideSlot.wp_proof`). -/
 theorem Consensus.Executor.wp_proof (D : ExDeps (GF := GF)) : Consensus.Executor.spec (GF := GF) :=
   Consensus.Executor.wp_proof_of D
-    (fun γ cf k γl γc ch c σ x hk hx => wp_decideSlot_proof (cf := cf) D γ k γl γc ch c hk σ x hx)
+    (fun γ cf k γl γc ch c σ x hk hx => Consensus.decideSlot.wp_proof (cf := cf) D γ k γl γc ch c hk σ x hx)
 
 end proof
 

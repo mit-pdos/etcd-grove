@@ -157,7 +157,7 @@ private theorem keys_open (hK : lease.Lease.Keys.spec (GF := GF) (hG := hG)) (γ
 
 private def keysPerms (ks : List GoString) : List apply.Perm3 := ks.map (fun k => (k, [], .write))
 
-theorem apply.checkLeasePutsKeys.wp_latest (hK : lease.Lease.Keys.spec (GF := GF) (hG := hG)) :
+theorem apply.checkLeasePutsKeys.wp_proofLatest (hK : lease.Lease.Keys.spec (GF := GF) (hG := hG)) :
     apply.checkLeasePutsKeys.specL (GF := GF) (hG := hG) := by
   intro st RD on Lf hs ai info dq l id γl L I w
   wp_start as ⟨#Hst, Hai, Hv, Hrd, HLf⟩
@@ -322,7 +322,7 @@ theorem apply.checkLeasePutsKeys.wp_latest (hK : lease.Lease.Keys.spec (GF := GF
   | offN _ => trivial
   | any => trivial
 
-theorem apply.checkLeasePuts.wp_latest
+theorem apply.checkLeasePuts.wp_proofLatest
     (hKeys : apply.checkLeasePutsKeys.specL (GF := GF) (hG := hG)) :
     apply.checkLeasePuts.specL (GF := GF) (hG := hG) := by
   intro st le RD on Lf hs γl L I ai info dq id w
@@ -373,7 +373,7 @@ theorem apply.checkLeasePuts.wp_latest
       iframe Hrdl Hrv Ho
     ipureintro; exact ⟨Hoff, Hvd⟩
 
-theorem apply.checkPutAuth.wp_latest
+theorem apply.checkPutAuth.wp_proofLatest
     (hLP : apply.checkLeasePuts.specL (GF := GF) (hG := hG)) :
     apply.checkPutAuth.specL (GF := GF) (hG := hG) := by
   intro st le RD on Lf hs γl L I ai info dq r o w
@@ -485,7 +485,7 @@ theorem apply.checkPutAuth.wp_latest
     simp only [apply.putPerms, txn.putOpOf.proj_key, txn.putOpOf.proj_base, ↓reduceIte]
     exact apply.passedL_append _ _ _ [(k, [], .write)] [(k, [], .read)] (Hone1.1 rfl) (Hone3.1 rfl)
 
-theorem apply.authApplierV3.Put.wp_latest
+theorem apply.authApplierV3.Put.wp_proofLatest
     (hPut : apply.checkPutAuth.specL (GF := GF) (hG := hG)) :
     apply.authApplierV3.Put.specL (GF := GF) (hG := hG) := by
   intro E Ch c inner p r rq o log F Pre Q Post info L hs

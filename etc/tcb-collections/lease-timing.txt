@@ -33,7 +33,7 @@ axioms ^GooseLang/Ext/Clock/
 # linked in Proof/time/ClockAtomicLinked.lean); the drift law `Clock.interim_readingDrift_law` (a `sorry`
 # since 2026-12-07, §13) is gone too: `Remaining` proves the bound from S2's history of the boot's readings
 # (`Clock.readingDrift`, GooseLang/Ext/Clock/ReadingDrift.lean, §15). No interim assumption on the clock's readings is left.
-# (S5 stage B, 2026-12-06) `Lease.refresh`'s monotone expiry, `time.Time.Add.interim_mono_wp_proof`
+# (S5 stage B, 2026-12-06) `Lease.refresh`'s monotone expiry, `time.Time.Add.wp_proofInterimMono`
 # (Proof/time/AddMonoInterim.lean), matched here too: an axiom until 2026-12-08, proved since; kept so that a
 # return to an axiom shows.
 axioms ^Proof/time/.*Interim

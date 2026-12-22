@@ -60,7 +60,7 @@ attribute [-instance] Perennial.raxos.replica.src.ClientBatchStore.ClientBatchSt
 
 set_option goose.wp.extras true
 
-theorem wp_Server_Run (hRun : Proxy.Run.spec (GF := GF) (hG := hG)) :
+theorem Server.Run.wp_proofCore (hRun : Proxy.Run.spec (GF := GF) (hG := hG)) :
     Server.Run.spec (GF := GF) (hG := hG) := by
   intro γ c k s
   wp_start as Hs
@@ -91,7 +91,7 @@ theorem netProtos_recLis (γ : QNames) (k : Nat) (hk : 1 ≤ k ∧ k ≤ nS) :
   iapply (BigSepL.bigSepL_lookup (Φ := fun _ (r : Nat) => recLisG (G := hG.goose_globalGS) γ r)
     (i := k - 1) (x := k) (range'_get hk)) $$ Hg
 
-theorem wp_Server_NetworkInit [ThreadBoundLe GF (2 ^ 30)] (hNI : Proxy.NetworkInit.spec (GF := GF) (hG := hG)) :
+theorem Server.NetworkInit.wp_proofCore [ThreadBoundLe GF (2 ^ 30)] (hNI : Proxy.NetworkInit.spec (GF := GF) (hG := hG)) :
     Server.NetworkInit.spec (GF := GF) (hG := hG) := by
   intro γ c k s
   wp_start as Hs
@@ -123,7 +123,7 @@ def peersAcc (γ : QNames) (ps : List peer) : IProp GF :=
 instance peersAcc_persistent (γ : QNames) (ps : List peer) :
     Persistent (peersAcc (GF := GF) γ ps) := by unfold peersAcc; infer_instance
 
-theorem wp_setupgRPC (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
+theorem Server.setupgRPC.wp_proof (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ srvConsts γ c k s }}
       (App (Val (s @!! go.GoType.PointerType Server.ty @!! go!"setupgRPC")) (Val #()))
     {{ (peers : GoSlice), RET #peers; ∃ ps, peers ↦* ps ∗ ⌜ps.length = c.n⌝ ∗ peersAcc γ ps }} := by
@@ -244,7 +244,7 @@ theorem wp_setupgRPC (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
     iexists ps; iframe; iframe #
     ipureintro; rw [Hi.2.2]; word
 
-theorem wp_createProposers [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem Server.createProposers.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ srvProposers γ c k s }}
       (App (Val (s @!! go.GoType.PointerType Server.ty @!! go!"createProposers")) (Val #()))
@@ -253,7 +253,7 @@ theorem wp_createProposers [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   unfold srvProposers
   icases Hs with ⟨#Hc, Hpi⟩
   wp_auto
-  wp_apply wp_setupgRPC γ c k s $$ [$Hc] as %peers ⟨%pls, Hpl, %Hpll, #Hacc⟩
+  wp_apply Server.setupgRPC.wp_proof γ c k s $$ [$Hc] as %peers ⟨%pls, Hpl, %Hpll, #Hacc⟩
   ipersist Hpl
   ihave #Hpeers : peersP γ c.n peers $$ []
   · unfold peersP; iexists pls; iframe #
@@ -275,7 +275,7 @@ theorem wp_createProposers [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   · iexists _, _, _; iframe; ipureintro; simp; word
   wp_for HI
   wp_if_destruct
-  · have hNP := prop.wp_NewProposer (GF := GF) (hG := hG) γ c k i peers toProp fromProp toFetch
+  · have hNP := prop.NewProposer.wp_proof (GF := GF) (hG := hG) γ c k i peers toProp fromProp toFetch
       fromFetch toDec γ1 γ2 γ4 γ5 γ6
     simp only [callV, List.foldl_cons, List.foldl_nil] at hNP
     wp_apply hNP $$ [$HbtoP $HbfromP $HbtoF $HbfromF $HbtoD $Hcons $Hsmr $Hpeers $Hconf]
@@ -298,7 +298,7 @@ theorem wp_createProposers [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       simp only [List.length_append, List.length_singleton] at Hlen
       have : (sint.Z (psl'.len - W64 1)).toNat = ps.length := by word
       rw [this]; simp
-    wp_apply prop.wp_runProposer γ c k p $$ [$Hp]
+    wp_apply prop.Proposer.runProposer.wp_proof γ c k p $$ [$Hp]
     wp_for_post
     iframe
     iexists _, psl', _
@@ -306,18 +306,18 @@ theorem wp_createProposers [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     ipureintro; simp only [List.length_append, List.length_singleton]; word
   · iapply HΦ; itrivial
 
-theorem wp_Server_StartProposers [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem Server.StartProposers.wp_proofCore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     Server.StartProposers.spec (GF := GF) (hG := hG) := by
   intro γ c k s
   wp_start as Hs
   unfold serverNet
   icases Hs with ⟨Hpx, Hps⟩
   wp_auto
-  wp_apply wp_createProposers γ c k s $$ [$Hps]
+  wp_apply Server.createProposers.wp_proof γ c k s $$ [$Hps]
   iapply HΦ
   unfold serverProp; iframe
 
-theorem wp_NewRecorder (γ : QNames) (c : QConf) (k : Nat)
+theorem NewRecorder.wp_proof (γ : QNames) (c : QConf) (k : Nat)
     (cv : raxos.configuration.InstanceConfig) (cb : Loc) (γs : GName) (ch : Loc) (γc : ChanNames)
     (hk : c.ok ∧ 1 ≤ k ∧ k ≤ c.n) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ cfgVal cv ∗ isStore γ γs cb ∗
@@ -417,7 +417,7 @@ theorem wp_make_bag {V : Type} [Pos.Countable V] [ZeroVal V] [TypedPointsto (GF 
   iapply HΦ
   iexists γc; iexact Hbag
 
-theorem wp_New [hMV : hyp.MapSpecs GF] (hNP : NewProxy.spec (GF := GF) (hG := hG)) :
+theorem New.wp_proofCore [hMV : hyp.MapSpecs GF] (hNP : NewProxy.spec (GF := GF) (hG := hG)) :
     New.spec (GF := GF) (hG := hG) := by
   intro γ c k cfg cv logPath
   simp only [callV, List.foldl_cons, List.foldl_nil]
@@ -447,7 +447,7 @@ theorem wp_New [hMV : hyp.MapSpecs GF] (hNP : NewProxy.spec (GF := GF) (hG := hG
   wp_apply hNP' $$ [$Hcv' $Hb1 $Hb2 $Hb3 $Hb4 $Hb5 $Hb6 $Hst $Hfront $Hcons $Hsmr $Hnet
     $Hnil $Hspent $Hconf] as %pr ⟨Hown, #Hsh⟩
   · ipureintro; exact Hk
-  have hNR := wp_NewRecorder (GF := GF) (hG := hG) γ c k cv cb γs fromRec γ3 Hk
+  have hNR := NewRecorder.wp_proof (GF := GF) (hG := hG) γ c k cv cb γs fromRec γ3 Hk
   simp only [callV, List.foldl_cons, List.foldl_nil] at hNR
   wp_apply hNR $$ [$Hcv' $Hst $Hb3 $Hhalf $Hcons] as %re ⟨Hconn, #Haddr, #Hrec⟩
   iapply wp_fupd

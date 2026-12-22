@@ -4,11 +4,11 @@ The traced deployment's generated codec on the report service's structs (`rpc_ge
 `rpcEnc_t61` `check.Resp`, `rpcEnc_t54` `check.Event`, `rpcEnc_t53` `tracer.Report`, `rpcEnc_t63`
 `tracer.Ack`, and their decoders), over `ReportWire.lean`'s records and ownership:
 
-* each encoder appends the encoding of the record its struct holds (`wp_rpcEnc_tN'`, from
-  `wp_rpcEnc_tN_go`, over the struct's Go values; a field is joined after its `if`, so a proof is linear
+* each encoder appends the encoding of the record its struct holds (`rpcEnc_tN.wp_proof'`, from
+  `rpcEnc_tN.wp_proofGo`, over the struct's Go values; a field is joined after its `if`, so a proof is linear
   in its fields);
-* each decoder decodes a record's encoding into the zero struct (`wp_rpcDec_tN_enc`, over the fields'
-  Go values; `wp_rpcDec_tN_encR`, of a record fitting its Go types): only encodings are decoded (the
+* each decoder decodes a record's encoding into the zero struct (`rpcDec_tN.wp_proofEnc`, over the fields'
+  Go values; `rpcDec_tN.wp_proofEncR`, of a record fitting its Go types): only encodings are decoded (the
   receiver's deposits and the sender's answers are), so no pure decoder is needed;
 * the laws: a `*tracer.Report` encodes to its record's encoding and an `Ack`'s encoding decodes into a
   fresh `Ack` (the sender's: `enc_Report`, `dec_Ack`), and the reverse (the collector's: `dec_Report`,
@@ -85,7 +85,7 @@ abbrev decLawW {T V : Type} [TypedPointsto (GF := GF) T] [ZeroVal T] (C : net.rp
 
 /-! ## `[]check.Entry` (`t58`) -/
 
-theorem wp_rpcSent_t58 (sl : GoSlice) (dq : DFrac) (x : List check.Entry) :
+theorem rpcSent_t58.wp_proof (sl : GoSlice) (dq : DFrac) (x : List check.Entry) :
     {{ (sl ↦*{dq} x : IProp GF) }} (App (Val (@! rpcSent_t58)) (Val #sl))
     {{ RET #(decide (x ≠ [])); sl ↦*{dq} x }} := by
   wp_start as Hsl
@@ -94,14 +94,14 @@ theorem wp_rpcSent_t58 (sl : GoSlice) (dq : DFrac) (x : List check.Entry) :
   rw [sent_len sl x Hl]
   iapply HΦ $$ Hsl
 
-theorem wp_rpcSent_t58' (sl : GoSlice) (dq : DFrac) (xes : List EtcdGrove.HraftCheck.Entry) :
+theorem rpcSent_t58.wp_proof' (sl : GoSlice) (dq : DFrac) (xes : List EtcdGrove.HraftCheck.Entry) :
     {{ (logOwn sl dq xes : IProp GF) }} (App (Val (@! rpcSent_t58)) (Val #sl))
     {{ RET #(decide (xes ≠ [])); logOwn sl dq xes }} := by
   iintro %Φ Hes HΦ
   unfold logOwn
   icases Hes with ⟨%egs, Hsl, HE⟩
   ihave %HlE := BigSepL2.bigSepL2_length $$ HE
-  wp_apply wp_rpcSent_t58 sl dq egs $$ [$Hsl] as Hsl
+  wp_apply rpcSent_t58.wp_proof sl dq egs $$ [$Hsl] as Hsl
   have e : (egs = []) ↔ (xes = []) := by
     rw [← List.length_eq_zero_iff, HlE, List.length_eq_zero_iff]
   have e2 : decide (egs ≠ []) = decide (xes ≠ []) := by simp only [ne_eq, e]
@@ -113,14 +113,14 @@ theorem wp_rpcSent_t58' (sl : GoSlice) (dq : DFrac) (xes : List EtcdGrove.HraftC
 /-! ## `check.Scalar` (`t57`) -/
 
 /-- `rpcSent_t57`: a struct is always sent. -/
-theorem wp_rpcSent_t57 (g : check.Scalar) :
+theorem rpcSent_t57.wp_proof (g : check.Scalar) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t57)) (Val #g)) {{ RET #true; True }} := by
   wp_start
   wp_auto
   iapply HΦ
   ipureintro; trivial
 
-theorem wp_rpcEnc_t57_go (a0 : Bool) (a1 : GoString) (a2 : w64) (dq : DFrac) :
+theorem rpcEnc_t57.wp_proofGo (a0 : Bool) (a1 : GoString) (a2 : w64) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t57 #(check.Scalar.mk a0 a1 a2)
       (strct [fBool a0, fStr a1, fU64 a2])
       iprop(True) := by
@@ -136,7 +136,7 @@ theorem wp_rpcEnc_t57_go (a0 : Bool) (a1 : GoString) (a2 : w64) (dq : DFrac) :
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Scalar.mk a0 a1 a2) ∗ bb ↦* (bs ++ [W8 1] ++ fBool a0) ∗
       ownSliceCap w8 bb (DFrac.own 1)) at (if: _ then _ else _)
       with [b v Hb Hcap] as ⟨%bb, b, v, Hb, Hcap⟩
-  · wp_apply wp_rpcSent_t14 a0
+  · wp_apply rpcSent_t14.wp_proof a0
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -145,7 +145,7 @@ theorem wp_rpcEnc_t57_go (a0 : Bool) (a1 : GoString) (a2 : w64) (dq : DFrac) :
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t14 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t14.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -155,7 +155,7 @@ theorem wp_rpcEnc_t57_go (a0 : Bool) (a1 : GoString) (a2 : w64) (dq : DFrac) :
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Scalar.mk a0 a1 a2) ∗ bb ↦* (bs ++ [W8 1] ++ fBool a0 ++ fStr a1) ∗
       ownSliceCap w8 bb (DFrac.own 1)) at (if: _ then _ else _)
       with [b v Hb Hcap] as ⟨%bb, b, v, Hb, Hcap⟩
-  · wp_apply wp_rpcSent_t15 a1
+  · wp_apply rpcSent_t15.wp_proof a1
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -164,7 +164,7 @@ theorem wp_rpcEnc_t57_go (a0 : Bool) (a1 : GoString) (a2 : w64) (dq : DFrac) :
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t15 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t15.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -174,7 +174,7 @@ theorem wp_rpcEnc_t57_go (a0 : Bool) (a1 : GoString) (a2 : w64) (dq : DFrac) :
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Scalar.mk a0 a1 a2) ∗ bb ↦* (bs ++ [W8 1] ++ fBool a0 ++ fStr a1 ++ fU64 a2) ∗
       ownSliceCap w8 bb (DFrac.own 1)) at (if: _ then _ else _)
       with [b v Hb Hcap] as ⟨%bb, b, v, Hb, Hcap⟩
-  · wp_apply wp_rpcSent_t56 a2
+  · wp_apply rpcSent_t56.wp_proof a2
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -183,7 +183,7 @@ theorem wp_rpcEnc_t57_go (a0 : Bool) (a1 : GoString) (a2 : w64) (dq : DFrac) :
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -197,7 +197,7 @@ theorem wp_rpcEnc_t57_go (a0 : Bool) (a1 : GoString) (a2 : w64) (dq : DFrac) :
     List.cons_append, List.singleton_append, List.nil_append]
   iframe
 
-theorem wp_rpcEnc_t57' (g : check.Scalar) (v : EtcdGrove.HraftCheck.Scalar) (dq : DFrac) :
+theorem rpcEnc_t57.wp_proof' (g : check.Scalar) (v : EtcdGrove.HraftCheck.Scalar) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t57 #g (encScalar v) (scalarOwn g dq v) := by
   intro b bs
   rcases g with ⟨a0, a1, a2⟩
@@ -207,7 +207,7 @@ theorem wp_rpcEnc_t57' (g : check.Scalar) (v : EtcdGrove.HraftCheck.Scalar) (dq 
   unfold scalarRel at Hrel
   (try simp only at Hrel)
   obtain ⟨h0, h1, h2⟩ := Hrel
-  wp_apply (wp_rpcEnc_t57_go a0 a1 a2 dq) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply (rpcEnc_t57.wp_proofGo a0 a1 a2 dq) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   iapply HΦ
   have e : encScalar v = strct [fBool a0, fStr a1, fU64 a2] := by
     simp only [encScalar, ← h0, ← h1, ← h2, fInt_sint, fN32_uint]
@@ -232,7 +232,7 @@ theorem asm_Scalar (p : Loc) (Hnn : p ≠ null) {a0 : Bool} {a1 : GoString} {a2 
 
 theorem zero_Scalar : (zero_val check.Scalar : check.Scalar) = (check.Scalar.mk false ([] : GoString) (W64 0)) := rfl
 
-theorem wp_rpcDec_t57_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 : GoString) (a2 : w64) (rest : List w8)
+theorem rpcDec_t57.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 : GoString) (a2 : w64) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fBool a0 ++ (fStr a1 ++ (fU64 a2 ++ rest)))) -∗ p ↦ (check.Scalar.mk false ([] : GoString) (W64 0)) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fBool a0 ++ (fStr a1 ++ (fU64 a2 ++ rest))))) -∗
@@ -303,7 +303,7 @@ theorem wp_rpcDec_t57_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr IsStr
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr IsStr
       rw [decBool_enc _ _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, IsStr, Hr, Hback2⟩
@@ -356,7 +356,7 @@ theorem wp_rpcDec_t57_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Str
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr Str
       rw [getTag_encStr a1 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Str, Hr, Hback2⟩
@@ -409,7 +409,7 @@ theorem wp_rpcDec_t57_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Int
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr Int
       rw [getU64_enc a2 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Int, Hr, Hback2⟩
@@ -425,7 +425,7 @@ theorem wp_rpcDec_t57_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
   iapply (asm_Scalar _ Hnn)
   iframe
 
-theorem wp_rpcDec_t57_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.HraftCheck.Scalar) (hw : wireScalar v)
+theorem rpcDec_t57.wp_proofEncR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.HraftCheck.Scalar) (hw : wireScalar v)
     (rest : List w8) (Φ : val → IProp GF) :
     b ↦*{dq} (encScalar v ++ rest) -∗ p ↦ (check.Scalar.mk false ([] : GoString) (W64 0)) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (encScalar v ++ rest)) -∗
@@ -443,21 +443,21 @@ theorem wp_rpcDec_t57_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.H
     rw [sint_W64 _ w2]
   rw [e]
   iintro Hb Hp HΦ
-  iapply (wp_rpcDec_t57_enc b dq p v.isStr v.str (W64 v.int) rest Φ) $$ Hb Hp
+  iapply (rpcDec_t57.wp_proofEnc b dq p v.isStr v.str (W64 v.int) rest Φ) $$ Hb Hp
   rw [ev]
   iexact HΦ
 
 /-! ## `check.Entry` (`t59`) -/
 
 /-- `rpcSent_t59`: a struct is always sent. -/
-theorem wp_rpcSent_t59 (g : check.Entry) :
+theorem rpcSent_t59.wp_proof (g : check.Entry) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t59)) (Val #g)) {{ RET #true; True }} := by
   wp_start
   wp_auto
   iapply HΦ
   ipureintro; trivial
 
-theorem wp_rpcEnc_t59_go (a0 : w64) (a1 : GoString) (a2 : GoString) (dq : DFrac) :
+theorem rpcEnc_t59.wp_proofGo (a0 : w64) (a1 : GoString) (a2 : GoString) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t59 #(check.Entry.mk a0 a1 a2)
       (strct [fU64 a0, fStr a1, fStr a2])
       iprop(True) := by
@@ -473,7 +473,7 @@ theorem wp_rpcEnc_t59_go (a0 : w64) (a1 : GoString) (a2 : GoString) (dq : DFrac)
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Entry.mk a0 a1 a2) ∗ bb ↦* (bs ++ [W8 1] ++ fU64 a0) ∗
       ownSliceCap w8 bb (DFrac.own 1)) at (if: _ then _ else _)
       with [b v Hb Hcap] as ⟨%bb, b, v, Hb, Hcap⟩
-  · wp_apply wp_rpcSent_t56 a0
+  · wp_apply rpcSent_t56.wp_proof a0
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -482,7 +482,7 @@ theorem wp_rpcEnc_t59_go (a0 : w64) (a1 : GoString) (a2 : GoString) (dq : DFrac)
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -492,7 +492,7 @@ theorem wp_rpcEnc_t59_go (a0 : w64) (a1 : GoString) (a2 : GoString) (dq : DFrac)
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Entry.mk a0 a1 a2) ∗ bb ↦* (bs ++ [W8 1] ++ fU64 a0 ++ fStr a1) ∗
       ownSliceCap w8 bb (DFrac.own 1)) at (if: _ then _ else _)
       with [b v Hb Hcap] as ⟨%bb, b, v, Hb, Hcap⟩
-  · wp_apply wp_rpcSent_t15 a1
+  · wp_apply rpcSent_t15.wp_proof a1
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -501,7 +501,7 @@ theorem wp_rpcEnc_t59_go (a0 : w64) (a1 : GoString) (a2 : GoString) (dq : DFrac)
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t15 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t15.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -511,7 +511,7 @@ theorem wp_rpcEnc_t59_go (a0 : w64) (a1 : GoString) (a2 : GoString) (dq : DFrac)
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Entry.mk a0 a1 a2) ∗ bb ↦* (bs ++ [W8 1] ++ fU64 a0 ++ fStr a1 ++ fStr a2) ∗
       ownSliceCap w8 bb (DFrac.own 1)) at (if: _ then _ else _)
       with [b v Hb Hcap] as ⟨%bb, b, v, Hb, Hcap⟩
-  · wp_apply wp_rpcSent_t15 a2
+  · wp_apply rpcSent_t15.wp_proof a2
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -520,7 +520,7 @@ theorem wp_rpcEnc_t59_go (a0 : w64) (a1 : GoString) (a2 : GoString) (dq : DFrac)
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t15 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t15.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -534,7 +534,7 @@ theorem wp_rpcEnc_t59_go (a0 : w64) (a1 : GoString) (a2 : GoString) (dq : DFrac)
     List.cons_append, List.singleton_append, List.nil_append]
   iframe
 
-theorem wp_rpcEnc_t59' (g : check.Entry) (v : EtcdGrove.HraftCheck.Entry) (dq : DFrac) :
+theorem rpcEnc_t59.wp_proof' (g : check.Entry) (v : EtcdGrove.HraftCheck.Entry) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t59 #g (encCEntry v) (cEntryOwn g dq v) := by
   intro b bs
   rcases g with ⟨a0, a1, a2⟩
@@ -544,7 +544,7 @@ theorem wp_rpcEnc_t59' (g : check.Entry) (v : EtcdGrove.HraftCheck.Entry) (dq : 
   unfold entryRel at Hrel
   (try simp only at Hrel)
   obtain ⟨h0, h1, h2⟩ := Hrel
-  wp_apply (wp_rpcEnc_t59_go a0 a1 a2 dq) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply (rpcEnc_t59.wp_proofGo a0 a1 a2 dq) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   iapply HΦ
   have e : encCEntry v = strct [fU64 a0, fStr a1, fStr a2] := by
     simp only [encCEntry, ← h0, ← h1, ← h2, fInt_sint, fN32_uint]
@@ -569,7 +569,7 @@ theorem asm_CEntry (p : Loc) (Hnn : p ≠ null) {a0 : w64} {a1 : GoString} {a2 :
 
 theorem zero_CEntry : (zero_val check.Entry : check.Entry) = (check.Entry.mk (W64 0) ([] : GoString) ([] : GoString)) := rfl
 
-theorem wp_rpcDec_t59_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : GoString) (a2 : GoString) (rest : List w8)
+theorem rpcDec_t59.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : GoString) (a2 : GoString) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fU64 a0 ++ (fStr a1 ++ (fStr a2 ++ rest)))) -∗ p ↦ (check.Entry.mk (W64 0) ([] : GoString) ([] : GoString)) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fU64 a0 ++ (fStr a1 ++ (fStr a2 ++ rest))))) -∗
@@ -641,7 +641,7 @@ theorem wp_rpcDec_t59_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Term
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr Term
       rw [getU64_enc a0 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
@@ -694,7 +694,7 @@ theorem wp_rpcDec_t59_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr FType
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr FType
       rw [getTag_encStr a1 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, FType, Hr, Hback2⟩
@@ -747,7 +747,7 @@ theorem wp_rpcDec_t59_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Value
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr Value
       rw [getTag_encStr a2 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Value, Hr, Hback2⟩
@@ -763,7 +763,7 @@ theorem wp_rpcDec_t59_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
   iapply (asm_CEntry _ Hnn)
   iframe
 
-theorem wp_rpcDec_t59_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.HraftCheck.Entry) (hw : wireCEntry v)
+theorem rpcDec_t59.wp_proofEncR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.HraftCheck.Entry) (hw : wireCEntry v)
     (rest : List w8) (Φ : val → IProp GF) :
     b ↦*{dq} (encCEntry v ++ rest) -∗ p ↦ (check.Entry.mk (W64 0) ([] : GoString) ([] : GoString)) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (encCEntry v ++ rest)) -∗
@@ -781,11 +781,11 @@ theorem wp_rpcDec_t59_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.H
     rw [sint_W64 _ w0]
   rw [e]
   iintro Hb Hp HΦ
-  iapply (wp_rpcDec_t59_enc b dq p (W64 v.term) v.type v.value rest Φ) $$ Hb Hp
+  iapply (rpcDec_t59.wp_proofEnc b dq p (W64 v.term) v.type v.value rest Φ) $$ Hb Hp
   rw [ev]
   iexact HΦ
 
-theorem wp_rpcEnc_t58 (sl : GoSlice) (dq : DFrac) (xes : List EtcdGrove.HraftCheck.Entry) :
+theorem rpcEnc_t58.wp_proof (sl : GoSlice) (dq : DFrac) (xes : List EtcdGrove.HraftCheck.Entry) :
     encFn (GF := GF) rpcEnc_t58 #sl (encU64 (W64 xes.length) ++ (xes.map encCEntry).flatten)
       (logOwn sl dq xes) := by
   intro b bs
@@ -795,7 +795,7 @@ theorem wp_rpcEnc_t58 (sl : GoSlice) (dq : DFrac) (xes : List EtcdGrove.HraftChe
   ihave %HlE := BigSepL2.bigSepL2_length $$ HE
   ihave %Hl := ownSlice_len _ _ _ $$ Hsl
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   have hlen : sl.len = W64 xes.length := by rw [← HlE, Hl.1]; word
   ihave HI : (∃ (i : w64) (bb : GoSlice) (y : check.Entry),
       "i" ∷ i_ptr ↦ i ∗ "b" ∷ b_ptr ↦ bb ∗ "x" ∷ x_ptr ↦ y ∗
@@ -819,7 +819,7 @@ theorem wp_rpcEnc_t58 (sl : GoSlice) (dq : DFrac) (xes : List EtcdGrove.HraftChe
     wp_apply wp_load_slice_index sl (sint.Z i) egs dq e Hi.1 $$ [Hsl] with Hsl
     · iframe; ipureintro; exact He
     icases BigSepL2.bigSepL2_lookup_acc He Hxe $$ HE with ⟨Hent, HEback⟩
-    wp_apply wp_rpcEnc_t59' e xe dq _ _ $$ [$Hb $Hcap $Hent] as %b2 ⟨Hb, Hcap, Hent⟩
+    wp_apply rpcEnc_t59.wp_proof' e xe dq _ _ $$ [$Hb $Hcap $Hent] as %b2 ⟨Hb, Hcap, Hent⟩
     ihave HE := HEback $$ Hent
     wp_for_post
     iframe
@@ -862,8 +862,8 @@ theorem logO_zero (p : Loc) : (p ↦ slice.nil : IProp GF) ⊢ logO p [] := by
 abbrev zCEntry : check.Entry := check.Entry.mk (W64 0) ([] : GoString) ([] : GoString)
 
 /-- The decoder of a `[]check.Entry`'s encoding (its entries fitting their Go types), as the kit's
-`wp_rpcDec_t9`. -/
-theorem wp_rpcDec_t58_encR (b : GoSlice) (dq : DFrac) (p : Loc) (l : List EtcdGrove.HraftCheck.Entry)
+`rpcDec_t9.wp_proof`. -/
+theorem rpcDec_t58.wp_proofEncR (b : GoSlice) (dq : DFrac) (p : Loc) (l : List EtcdGrove.HraftCheck.Entry)
     (hw : wireLog l) (rest : List w8) (Φ : val → IProp GF) :
     b ↦*{dq} (encU64 (W64 l.length) ++ (l.map encCEntry).flatten ++ rest) -∗ p ↦ slice.nil -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗
@@ -883,7 +883,7 @@ theorem wp_rpcDec_t58_encR (b : GoSlice) (dq : DFrac) (p : Loc) (l : List EtcdGr
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b BS dq $$ Hb
+  wp_apply rpcGetU64.wp_proof b BS dq $$ Hb
   iintro %x %r %ok H
   rw [hg]
   icases H with ⟨%Hok, Hr, Hback⟩
@@ -969,7 +969,7 @@ theorem wp_rpcDec_t58_encR (b : GoSlice) (dq : DFrac) (p : Loc) (l : List EtcdGr
         rw [show (sint.Z i).toNat = es.length by word, hkk]
         simp
       icases ownSlice_elem_acc (sint.Z i) zCEntry sl _ _ (by word) hlk $$ Hs with ⟨He, Hs⟩
-      wp_apply (wp_rpcDec_t59_encR R dq _ xe hwe _) $$ Hr He
+      wp_apply (rpcDec_t59.wp_proofEncR R dq _ xe hwe _) $$ Hr He
       iintro %R2 Hr Hback2 ⟨%w, He, Hw⟩
       ihave Hs := Hs $$ He
       wp_auto
@@ -1010,7 +1010,7 @@ theorem wp_rpcDec_t58_encR (b : GoSlice) (dq : DFrac) (p : Loc) (l : List EtcdGr
 
 set_option maxHeartbeats 2000000 in
 /-- `rpcSent_t60`: a struct is always sent. -/
-theorem wp_rpcSent_t60 (g : check.Req) :
+theorem rpcSent_t60.wp_proof (g : check.Req) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t60)) (Val #g)) {{ RET #true; True }} := by
   wp_start
   wp_auto
@@ -1018,7 +1018,7 @@ theorem wp_rpcSent_t60 (g : check.Req) :
   ipureintro; trivial
 
 set_option maxHeartbeats 2000000 in
-theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) (a5 : w64) (a6 : w64) (a7 : GoSlice) (v7 : List EtcdGrove.HraftCheck.Entry) (a8 : w64) (a9 : w64) (a10 : w64) (dq : DFrac) :
+theorem rpcEnc_t60.wp_proofGo (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) (a5 : w64) (a6 : w64) (a7 : GoSlice) (v7 : List EtcdGrove.HraftCheck.Entry) (a8 : w64) (a9 : w64) (a10 : w64) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t60 #(check.Req.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10)
       (strct [fU32 a0, fU32 a1, fU64 a2, fU64 a3, fU64 a4, fU64 a5, fU64 a6, fLog v7, fU64 a8, fU64 a9, fU64 a10])
       iprop(logOwn a7 dq v7) := by
@@ -1034,7 +1034,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Req.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ logOwn a7 dq v7) at (if: _ then _ else _)
       with [b v Hb Hcap H7] as ⟨%bb, b, v, Hb, Hcap, H7⟩
-  · wp_apply wp_rpcSent_t55 a0
+  · wp_apply rpcSent_t55.wp_proof a0
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -1043,7 +1043,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t55 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t55.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -1053,7 +1053,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Req.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ logOwn a7 dq v7) at (if: _ then _ else _)
       with [b v Hb Hcap H7] as ⟨%bb, b, v, Hb, Hcap, H7⟩
-  · wp_apply wp_rpcSent_t55 a1
+  · wp_apply rpcSent_t55.wp_proof a1
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -1062,7 +1062,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t55 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t55.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -1072,7 +1072,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Req.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fU64 a2) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ logOwn a7 dq v7) at (if: _ then _ else _)
       with [b v Hb Hcap H7] as ⟨%bb, b, v, Hb, Hcap, H7⟩
-  · wp_apply wp_rpcSent_t56 a2
+  · wp_apply rpcSent_t56.wp_proof a2
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -1081,7 +1081,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -1091,7 +1091,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Req.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fU64 a2 ++ fU64 a3) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ logOwn a7 dq v7) at (if: _ then _ else _)
       with [b v Hb Hcap H7] as ⟨%bb, b, v, Hb, Hcap, H7⟩
-  · wp_apply wp_rpcSent_t56 a3
+  · wp_apply rpcSent_t56.wp_proof a3
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -1100,7 +1100,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -1110,7 +1110,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Req.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fU64 a2 ++ fU64 a3 ++ fU64 a4) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ logOwn a7 dq v7) at (if: _ then _ else _)
       with [b v Hb Hcap H7] as ⟨%bb, b, v, Hb, Hcap, H7⟩
-  · wp_apply wp_rpcSent_t56 a4
+  · wp_apply rpcSent_t56.wp_proof a4
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -1119,7 +1119,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -1129,7 +1129,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Req.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fU64 a2 ++ fU64 a3 ++ fU64 a4 ++ fU64 a5) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ logOwn a7 dq v7) at (if: _ then _ else _)
       with [b v Hb Hcap H7] as ⟨%bb, b, v, Hb, Hcap, H7⟩
-  · wp_apply wp_rpcSent_t56 a5
+  · wp_apply rpcSent_t56.wp_proof a5
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -1138,7 +1138,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -1148,7 +1148,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Req.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fU64 a2 ++ fU64 a3 ++ fU64 a4 ++ fU64 a5 ++ fU64 a6) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ logOwn a7 dq v7) at (if: _ then _ else _)
       with [b v Hb Hcap H7] as ⟨%bb, b, v, Hb, Hcap, H7⟩
-  · wp_apply wp_rpcSent_t56 a6
+  · wp_apply rpcSent_t56.wp_proof a6
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -1157,7 +1157,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -1167,7 +1167,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Req.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fU64 a2 ++ fU64 a3 ++ fU64 a4 ++ fU64 a5 ++ fU64 a6 ++ fLog v7) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ logOwn a7 dq v7) at (if: _ then _ else _)
       with [b v Hb Hcap H7] as ⟨%bb, b, v, Hb, Hcap, H7⟩
-  · wp_apply wp_rpcSent_t58' a7 dq v7 $$ [$H7] as H7
+  · wp_apply rpcSent_t58.wp_proof' a7 dq v7 $$ [$H7] as H7
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -1176,7 +1176,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t58 _ _ _ _ _ $$ [$Hb $Hcap $H7] as %b3 ⟨Hb, Hcap, H7⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t58.wp_proof _ _ _ _ _ $$ [$Hb $Hcap $H7] as %b3 ⟨Hb, Hcap, H7⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -1186,7 +1186,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Req.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fU64 a2 ++ fU64 a3 ++ fU64 a4 ++ fU64 a5 ++ fU64 a6 ++ fLog v7 ++ fU64 a8) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ logOwn a7 dq v7) at (if: _ then _ else _)
       with [b v Hb Hcap H7] as ⟨%bb, b, v, Hb, Hcap, H7⟩
-  · wp_apply wp_rpcSent_t56 a8
+  · wp_apply rpcSent_t56.wp_proof a8
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -1195,7 +1195,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -1205,7 +1205,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Req.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fU64 a2 ++ fU64 a3 ++ fU64 a4 ++ fU64 a5 ++ fU64 a6 ++ fLog v7 ++ fU64 a8 ++ fU64 a9) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ logOwn a7 dq v7) at (if: _ then _ else _)
       with [b v Hb Hcap H7] as ⟨%bb, b, v, Hb, Hcap, H7⟩
-  · wp_apply wp_rpcSent_t56 a9
+  · wp_apply rpcSent_t56.wp_proof a9
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -1214,7 +1214,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -1224,7 +1224,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Req.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fU64 a2 ++ fU64 a3 ++ fU64 a4 ++ fU64 a5 ++ fU64 a6 ++ fLog v7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ logOwn a7 dq v7) at (if: _ then _ else _)
       with [b v Hb Hcap H7] as ⟨%bb, b, v, Hb, Hcap, H7⟩
-  · wp_apply wp_rpcSent_t56 a10
+  · wp_apply rpcSent_t56.wp_proof a10
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -1233,7 +1233,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -1248,7 +1248,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
   iframe
 
 set_option maxHeartbeats 2000000 in
-theorem wp_rpcEnc_t60' (g : check.Req) (v : EtcdGrove.HraftCheck.Req) (dq : DFrac) :
+theorem rpcEnc_t60.wp_proof' (g : check.Req) (v : EtcdGrove.HraftCheck.Req) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t60 #g (encReq v) (reqOwn g dq v) := by
   intro b bs
   rcases g with ⟨a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩
@@ -1258,7 +1258,7 @@ theorem wp_rpcEnc_t60' (g : check.Req) (v : EtcdGrove.HraftCheck.Req) (dq : DFra
   unfold reqRel at Hrel
   (try simp only at Hrel)
   obtain ⟨h0, h1, h2, h3, h4, h5, h6, h8, h9, h10⟩ := Hrel
-  wp_apply (wp_rpcEnc_t60_go a0 a1 a2 a3 a4 a5 a6 a7 v.entries a8 a9 a10 dq) $$ [$Hb $Hcap $H7] as %b' ⟨Hb, Hcap, H7⟩
+  wp_apply (rpcEnc_t60.wp_proofGo a0 a1 a2 a3 a4 a5 a6 a7 v.entries a8 a9 a10 dq) $$ [$Hb $Hcap $H7] as %b' ⟨Hb, Hcap, H7⟩
   iapply HΦ
   have e : encReq v = strct [fU32 a0, fU32 a1, fU64 a2, fU64 a3, fU64 a4, fU64 a5, fU64 a6, fLog v.entries, fU64 a8, fU64 a9, fU64 a10] := by
     simp only [encReq, ← h0, ← h1, ← h2, ← h3, ← h4, ← h5, ← h6, ← h8, ← h9, ← h10, fInt_sint, fN32_uint]
@@ -1286,7 +1286,7 @@ set_option maxHeartbeats 2000000 in
 theorem zero_Req : (zero_val check.Req : check.Req) = (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) := rfl
 
 set_option maxHeartbeats 2000000 in
-theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) (a5 : w64) (a6 : w64) (a7 : List EtcdGrove.HraftCheck.Entry) (hw7 : wireLog a7) (a8 : w64) (a9 : w64) (a10 : w64) (rest : List w8)
+theorem rpcDec_t60.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) (a5 : w64) (a6 : w64) (a7 : List EtcdGrove.HraftCheck.Entry) (hw7 : wireLog a7) (a8 : w64) (a9 : w64) (a10 : w64) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fU32 a0 ++ (fU32 a1 ++ (fU64 a2 ++ (fU64 a3 ++ (fU64 a4 ++ (fU64 a5 ++ (fU64 a6 ++ (fLog a7 ++ (fU64 a8 ++ (fU64 a9 ++ (fU64 a10 ++ rest)))))))))))) -∗ p ↦ (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fU32 a0 ++ (fU32 a1 ++ (fU64 a2 ++ (fU64 a3 ++ (fU64 a4 ++ (fU64 a5 ++ (fU64 a6 ++ (fLog a7 ++ (fU64 a8 ++ (fU64 a9 ++ (fU64 a10 ++ rest))))))))))))) -∗
@@ -1357,7 +1357,7 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t55 R1 _ dq _) $$ Hr Has
+      wp_apply (rpcDec_t55.wp_proof R1 _ dq _) $$ Hr Has
       rw [decU32_enc a0 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Has, Hr, Hback2⟩
@@ -1410,7 +1410,7 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t55 R1 _ dq _) $$ Hr Bad
+      wp_apply (rpcDec_t55.wp_proof R1 _ dq _) $$ Hr Bad
       rw [decU32_enc a1 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Bad, Hr, Hback2⟩
@@ -1463,7 +1463,7 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Term
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr Term
       rw [getU64_enc a2 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
@@ -1516,7 +1516,7 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr LastLogIndex
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr LastLogIndex
       rw [getU64_enc a3 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, LastLogIndex, Hr, Hback2⟩
@@ -1569,7 +1569,7 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr LastLogTerm
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr LastLogTerm
       rw [getU64_enc a4 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, LastLogTerm, Hr, Hback2⟩
@@ -1622,7 +1622,7 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr PrevLogIndex
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr PrevLogIndex
       rw [getU64_enc a5 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, PrevLogIndex, Hr, Hback2⟩
@@ -1675,7 +1675,7 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr PrevLogTerm
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr PrevLogTerm
       rw [getU64_enc a6 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, PrevLogTerm, Hr, Hback2⟩
@@ -1729,7 +1729,7 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t58_encR R1 dq _ a7 hw7 _) $$ Hr Entries
+      wp_apply (rpcDec_t58.wp_proofEncR R1 dq _ a7 hw7 _) $$ Hr Entries
       iintro %R2 Hr Hback2 Entries
       wp_auto
       ihave HbackT := wand_trans _ _ _ $$ Hback2 HbackT
@@ -1779,7 +1779,7 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Commit
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr Commit
       rw [getU64_enc a8 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Commit, Hr, Hback2⟩
@@ -1832,7 +1832,7 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Index
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr Index
       rw [getU64_enc a9 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Index, Hr, Hback2⟩
@@ -1885,7 +1885,7 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr LastTerm
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr LastTerm
       rw [getU64_enc a10 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, LastTerm, Hr, Hback2⟩
@@ -1902,7 +1902,7 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
   iframe
 
 set_option maxHeartbeats 2000000 in
-theorem wp_rpcDec_t60_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.HraftCheck.Req) (hw : wireReq v)
+theorem rpcDec_t60.wp_proofEncR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.HraftCheck.Req) (hw : wireReq v)
     (rest : List w8) (Φ : val → IProp GF) :
     b ↦*{dq} (encReq v ++ rest) -∗ p ↦ (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (encReq v ++ rest)) -∗
@@ -1920,21 +1920,21 @@ theorem wp_rpcDec_t60_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.H
     rw [uint_W32 _ w0, uint_W32 _ w1, sint_W64 _ w2, sint_W64 _ w3, sint_W64 _ w4, sint_W64 _ w5, sint_W64 _ w6, sint_W64 _ w8, sint_W64 _ w9, sint_W64 _ w10]
   rw [e]
   iintro Hb Hp HΦ
-  iapply (wp_rpcDec_t60_enc b dq p (W32 (v.has : Int)) (W32 (v.bad : Int)) (W64 v.term) (W64 v.lastLogIndex) (W64 v.lastLogTerm) (W64 v.prevLogIndex) (W64 v.prevLogTerm) v.entries w7 (W64 v.commit) (W64 v.index) (W64 v.lastTerm) rest Φ) $$ Hb Hp
+  iapply (rpcDec_t60.wp_proofEnc b dq p (W32 (v.has : Int)) (W32 (v.bad : Int)) (W64 v.term) (W64 v.lastLogIndex) (W64 v.lastLogTerm) (W64 v.prevLogIndex) (W64 v.prevLogTerm) v.entries w7 (W64 v.commit) (W64 v.index) (W64 v.lastTerm) rest Φ) $$ Hb Hp
   rw [ev]
   iexact HΦ
 
 /-! ## `check.Resp` (`t61`) -/
 
 /-- `rpcSent_t61`: a struct is always sent. -/
-theorem wp_rpcSent_t61 (g : check.Resp) :
+theorem rpcSent_t61.wp_proof (g : check.Resp) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t61)) (Val #g)) {{ RET #true; True }} := by
   wp_start
   wp_auto
   iapply HΦ
   ipureintro; trivial
 
-theorem wp_rpcEnc_t61_go (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64) (dq : DFrac) :
+theorem rpcEnc_t61.wp_proofGo (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t61 #(check.Resp.mk a0 a1 a2 a3 a4)
       (strct [fU32 a0, fU32 a1, fBool a2, fBool a3, fU64 a4])
       iprop(True) := by
@@ -1950,7 +1950,7 @@ theorem wp_rpcEnc_t61_go (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Resp.mk a0 a1 a2 a3 a4) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0) ∗
       ownSliceCap w8 bb (DFrac.own 1)) at (if: _ then _ else _)
       with [b v Hb Hcap] as ⟨%bb, b, v, Hb, Hcap⟩
-  · wp_apply wp_rpcSent_t55 a0
+  · wp_apply rpcSent_t55.wp_proof a0
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -1959,7 +1959,7 @@ theorem wp_rpcEnc_t61_go (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t55 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t55.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -1969,7 +1969,7 @@ theorem wp_rpcEnc_t61_go (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Resp.mk a0 a1 a2 a3 a4) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1) ∗
       ownSliceCap w8 bb (DFrac.own 1)) at (if: _ then _ else _)
       with [b v Hb Hcap] as ⟨%bb, b, v, Hb, Hcap⟩
-  · wp_apply wp_rpcSent_t55 a1
+  · wp_apply rpcSent_t55.wp_proof a1
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -1978,7 +1978,7 @@ theorem wp_rpcEnc_t61_go (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t55 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t55.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -1988,7 +1988,7 @@ theorem wp_rpcEnc_t61_go (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Resp.mk a0 a1 a2 a3 a4) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fBool a2) ∗
       ownSliceCap w8 bb (DFrac.own 1)) at (if: _ then _ else _)
       with [b v Hb Hcap] as ⟨%bb, b, v, Hb, Hcap⟩
-  · wp_apply wp_rpcSent_t14 a2
+  · wp_apply rpcSent_t14.wp_proof a2
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -1997,7 +1997,7 @@ theorem wp_rpcEnc_t61_go (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t14 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t14.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2007,7 +2007,7 @@ theorem wp_rpcEnc_t61_go (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Resp.mk a0 a1 a2 a3 a4) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fBool a2 ++ fBool a3) ∗
       ownSliceCap w8 bb (DFrac.own 1)) at (if: _ then _ else _)
       with [b v Hb Hcap] as ⟨%bb, b, v, Hb, Hcap⟩
-  · wp_apply wp_rpcSent_t14 a3
+  · wp_apply rpcSent_t14.wp_proof a3
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2016,7 +2016,7 @@ theorem wp_rpcEnc_t61_go (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t14 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t14.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2026,7 +2026,7 @@ theorem wp_rpcEnc_t61_go (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Resp.mk a0 a1 a2 a3 a4) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fBool a2 ++ fBool a3 ++ fU64 a4) ∗
       ownSliceCap w8 bb (DFrac.own 1)) at (if: _ then _ else _)
       with [b v Hb Hcap] as ⟨%bb, b, v, Hb, Hcap⟩
-  · wp_apply wp_rpcSent_t56 a4
+  · wp_apply rpcSent_t56.wp_proof a4
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2035,7 +2035,7 @@ theorem wp_rpcEnc_t61_go (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2049,7 +2049,7 @@ theorem wp_rpcEnc_t61_go (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64
     List.cons_append, List.singleton_append, List.nil_append]
   iframe
 
-theorem wp_rpcEnc_t61' (g : check.Resp) (v : EtcdGrove.HraftCheck.Resp) (dq : DFrac) :
+theorem rpcEnc_t61.wp_proof' (g : check.Resp) (v : EtcdGrove.HraftCheck.Resp) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t61 #g (encResp v) (respOwn g dq v) := by
   intro b bs
   rcases g with ⟨a0, a1, a2, a3, a4⟩
@@ -2059,7 +2059,7 @@ theorem wp_rpcEnc_t61' (g : check.Resp) (v : EtcdGrove.HraftCheck.Resp) (dq : DF
   unfold respRel at Hrel
   (try simp only at Hrel)
   obtain ⟨h0, h1, h2, h3, h4⟩ := Hrel
-  wp_apply (wp_rpcEnc_t61_go a0 a1 a2 a3 a4 dq) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply (rpcEnc_t61.wp_proofGo a0 a1 a2 a3 a4 dq) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   iapply HΦ
   have e : encResp v = strct [fU32 a0, fU32 a1, fBool a2, fBool a3, fU64 a4] := by
     simp only [encResp, ← h0, ← h1, ← h2, ← h3, ← h4, fInt_sint, fN32_uint]
@@ -2084,7 +2084,7 @@ theorem asm_Resp (p : Loc) (Hnn : p ≠ null) {a0 : w32} {a1 : w32} {a2 : Bool} 
 
 theorem zero_Resp : (zero_val check.Resp : check.Resp) = (check.Resp.mk (W32 0) (W32 0) false false (W64 0)) := rfl
 
-theorem wp_rpcDec_t61_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64) (rest : List w8)
+theorem rpcDec_t61.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : w32) (a2 : Bool) (a3 : Bool) (a4 : w64) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fU32 a0 ++ (fU32 a1 ++ (fBool a2 ++ (fBool a3 ++ (fU64 a4 ++ rest)))))) -∗ p ↦ (check.Resp.mk (W32 0) (W32 0) false false (W64 0)) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fU32 a0 ++ (fU32 a1 ++ (fBool a2 ++ (fBool a3 ++ (fU64 a4 ++ rest))))))) -∗
@@ -2155,7 +2155,7 @@ theorem wp_rpcDec_t61_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t55 R1 _ dq _) $$ Hr Has
+      wp_apply (rpcDec_t55.wp_proof R1 _ dq _) $$ Hr Has
       rw [decU32_enc a0 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Has, Hr, Hback2⟩
@@ -2208,7 +2208,7 @@ theorem wp_rpcDec_t61_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t55 R1 _ dq _) $$ Hr Bad
+      wp_apply (rpcDec_t55.wp_proof R1 _ dq _) $$ Hr Bad
       rw [decU32_enc a1 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Bad, Hr, Hback2⟩
@@ -2261,7 +2261,7 @@ theorem wp_rpcDec_t61_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Granted
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr Granted
       rw [decBool_enc _ _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Granted, Hr, Hback2⟩
@@ -2314,7 +2314,7 @@ theorem wp_rpcDec_t61_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Success
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr Success
       rw [decBool_enc _ _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Success, Hr, Hback2⟩
@@ -2367,7 +2367,7 @@ theorem wp_rpcDec_t61_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Term
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr Term
       rw [getU64_enc a4 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
@@ -2383,7 +2383,7 @@ theorem wp_rpcDec_t61_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
   iapply (asm_Resp _ Hnn)
   iframe
 
-theorem wp_rpcDec_t61_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.HraftCheck.Resp) (hw : wireResp v)
+theorem rpcDec_t61.wp_proofEncR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.HraftCheck.Resp) (hw : wireResp v)
     (rest : List w8) (Φ : val → IProp GF) :
     b ↦*{dq} (encResp v ++ rest) -∗ p ↦ (check.Resp.mk (W32 0) (W32 0) false false (W64 0)) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (encResp v ++ rest)) -∗
@@ -2401,7 +2401,7 @@ theorem wp_rpcDec_t61_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.H
     rw [uint_W32 _ w0, uint_W32 _ w1, sint_W64 _ w4]
   rw [e]
   iintro Hb Hp HΦ
-  iapply (wp_rpcDec_t61_enc b dq p (W32 (v.has : Int)) (W32 (v.bad : Int)) v.granted v.success (W64 v.term) rest Φ) $$ Hb Hp
+  iapply (rpcDec_t61.wp_proofEnc b dq p (W32 (v.has : Int)) (W32 (v.bad : Int)) v.granted v.success (W64 v.term) rest Φ) $$ Hb Hp
   rw [ev]
   iexact HΦ
 
@@ -2409,7 +2409,7 @@ theorem wp_rpcDec_t61_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.H
 
 set_option maxHeartbeats 50000000 in
 /-- `rpcSent_t54`: a struct is always sent. -/
-theorem wp_rpcSent_t54 (g : check.Event) :
+theorem rpcSent_t54.wp_proof (g : check.Event) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t54)) (Val #g)) {{ RET #true; True }} := by
   wp_start
   wp_auto
@@ -2417,7 +2417,7 @@ theorem wp_rpcSent_t54 (g : check.Event) :
   ipureintro; trivial
 
 set_option maxHeartbeats 50000000 in
-theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (a4 : w64) (a5 : w64) (a6 : GoString) (a7 : w64) (a8 : w64) (a9 : w64) (a10 : w64) (a11 : w64) (a12 : GoString) (a13 : check.Scalar) (v13 : EtcdGrove.HraftCheck.Scalar) (a14 : w64) (a15 : GoSlice) (v15 : List EtcdGrove.HraftCheck.Entry) (a16 : w64) (a17 : w64) (a18 : GoString) (a19 : GoString) (a20 : GoString) (a21 : GoString) (a22 : check.Req) (v22 : EtcdGrove.HraftCheck.Req) (a23 : check.Resp) (v23 : EtcdGrove.HraftCheck.Resp) (a24 : w64) (a25 : w64) (a26 : check.Entry) (v26 : EtcdGrove.HraftCheck.Entry) (dq : DFrac) :
+theorem rpcEnc_t54.wp_proofGo (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (a4 : w64) (a5 : w64) (a6 : GoString) (a7 : w64) (a8 : w64) (a9 : w64) (a10 : w64) (a11 : w64) (a12 : GoString) (a13 : check.Scalar) (v13 : EtcdGrove.HraftCheck.Scalar) (a14 : w64) (a15 : GoSlice) (v15 : List EtcdGrove.HraftCheck.Entry) (a16 : w64) (a17 : w64) (a18 : GoString) (a19 : GoString) (a20 : GoString) (a21 : GoString) (a22 : check.Req) (v22 : EtcdGrove.HraftCheck.Req) (a23 : check.Resp) (v23 : EtcdGrove.HraftCheck.Resp) (a24 : w64) (a25 : w64) (a26 : check.Entry) (v26 : EtcdGrove.HraftCheck.Entry) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t54 #(check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26)
       (strct [fU32 a0, fU32 a1, fStr a2, fStr a3, fU64 a4, fU64 a5, fStr a6, fU64 a7, fU64 a8, fU64 a9, fU64 a10, fU64 a11, fStr a12, fStruct (encScalar v13), fU64 a14, fLog v15, fU64 a16, fU64 a17, fStr a18, fStr a19, fStr a20, fStr a21, fStruct (encReq v22), fStruct (encResp v23), fU64 a24, fU64 a25, fStruct (encCEntry v26)])
       iprop(scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) := by
@@ -2433,7 +2433,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t55 a0
+  · wp_apply rpcSent_t55.wp_proof a0
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2442,7 +2442,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t55 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t55.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2452,7 +2452,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t55 a1
+  · wp_apply rpcSent_t55.wp_proof a1
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2461,7 +2461,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t55 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t55.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2471,7 +2471,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t15 a2
+  · wp_apply rpcSent_t15.wp_proof a2
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2480,7 +2480,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t15 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t15.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2490,7 +2490,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t15 a3
+  · wp_apply rpcSent_t15.wp_proof a3
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2499,7 +2499,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t15 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t15.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2509,7 +2509,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t56 a4
+  · wp_apply rpcSent_t56.wp_proof a4
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2518,7 +2518,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2528,7 +2528,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t56 a5
+  · wp_apply rpcSent_t56.wp_proof a5
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2537,7 +2537,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2547,7 +2547,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t15 a6
+  · wp_apply rpcSent_t15.wp_proof a6
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2556,7 +2556,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t15 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t15.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2566,7 +2566,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t56 a7
+  · wp_apply rpcSent_t56.wp_proof a7
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2575,7 +2575,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2585,7 +2585,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t56 a8
+  · wp_apply rpcSent_t56.wp_proof a8
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2594,7 +2594,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2604,7 +2604,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t56 a9
+  · wp_apply rpcSent_t56.wp_proof a9
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2613,7 +2613,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2623,7 +2623,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t56 a10
+  · wp_apply rpcSent_t56.wp_proof a10
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2632,7 +2632,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2642,7 +2642,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t56 a11
+  · wp_apply rpcSent_t56.wp_proof a11
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2651,7 +2651,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2661,7 +2661,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t15 a12
+  · wp_apply rpcSent_t15.wp_proof a12
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2670,7 +2670,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t15 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t15.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2680,7 +2680,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12 ++ fStruct (encScalar v13)) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t57 a13
+  · wp_apply rpcSent_t57.wp_proof a13
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2689,7 +2689,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t57' a13 v13 dq _ _ $$ [$Hb $Hcap $H13] as %b3 ⟨Hb, Hcap, H13⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t57.wp_proof' a13 v13 dq _ _ $$ [$Hb $Hcap $H13] as %b3 ⟨Hb, Hcap, H13⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2699,7 +2699,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12 ++ fStruct (encScalar v13) ++ fU64 a14) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t56 a14
+  · wp_apply rpcSent_t56.wp_proof a14
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2708,7 +2708,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2718,7 +2718,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12 ++ fStruct (encScalar v13) ++ fU64 a14 ++ fLog v15) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t58' a15 dq v15 $$ [$H15] as H15
+  · wp_apply rpcSent_t58.wp_proof' a15 dq v15 $$ [$H15] as H15
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2727,7 +2727,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t58 _ _ _ _ _ $$ [$Hb $Hcap $H15] as %b3 ⟨Hb, Hcap, H15⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t58.wp_proof _ _ _ _ _ $$ [$Hb $Hcap $H15] as %b3 ⟨Hb, Hcap, H15⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2737,7 +2737,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12 ++ fStruct (encScalar v13) ++ fU64 a14 ++ fLog v15 ++ fU64 a16) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t56 a16
+  · wp_apply rpcSent_t56.wp_proof a16
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2746,7 +2746,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2756,7 +2756,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12 ++ fStruct (encScalar v13) ++ fU64 a14 ++ fLog v15 ++ fU64 a16 ++ fU64 a17) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t56 a17
+  · wp_apply rpcSent_t56.wp_proof a17
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2765,7 +2765,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2775,7 +2775,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12 ++ fStruct (encScalar v13) ++ fU64 a14 ++ fLog v15 ++ fU64 a16 ++ fU64 a17 ++ fStr a18) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t15 a18
+  · wp_apply rpcSent_t15.wp_proof a18
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2784,7 +2784,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t15 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t15.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2794,7 +2794,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12 ++ fStruct (encScalar v13) ++ fU64 a14 ++ fLog v15 ++ fU64 a16 ++ fU64 a17 ++ fStr a18 ++ fStr a19) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t15 a19
+  · wp_apply rpcSent_t15.wp_proof a19
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2803,7 +2803,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t15 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t15.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2813,7 +2813,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12 ++ fStruct (encScalar v13) ++ fU64 a14 ++ fLog v15 ++ fU64 a16 ++ fU64 a17 ++ fStr a18 ++ fStr a19 ++ fStr a20) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t15 a20
+  · wp_apply rpcSent_t15.wp_proof a20
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2822,7 +2822,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t15 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t15.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2832,7 +2832,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12 ++ fStruct (encScalar v13) ++ fU64 a14 ++ fLog v15 ++ fU64 a16 ++ fU64 a17 ++ fStr a18 ++ fStr a19 ++ fStr a20 ++ fStr a21) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t15 a21
+  · wp_apply rpcSent_t15.wp_proof a21
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2841,7 +2841,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t15 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t15.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2851,7 +2851,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12 ++ fStruct (encScalar v13) ++ fU64 a14 ++ fLog v15 ++ fU64 a16 ++ fU64 a17 ++ fStr a18 ++ fStr a19 ++ fStr a20 ++ fStr a21 ++ fStruct (encReq v22)) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t60 a22
+  · wp_apply rpcSent_t60.wp_proof a22
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2860,7 +2860,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t60' a22 v22 dq _ _ $$ [$Hb $Hcap $H22] as %b3 ⟨Hb, Hcap, H22⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t60.wp_proof' a22 v22 dq _ _ $$ [$Hb $Hcap $H22] as %b3 ⟨Hb, Hcap, H22⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2870,7 +2870,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12 ++ fStruct (encScalar v13) ++ fU64 a14 ++ fLog v15 ++ fU64 a16 ++ fU64 a17 ++ fStr a18 ++ fStr a19 ++ fStr a20 ++ fStr a21 ++ fStruct (encReq v22) ++ fStruct (encResp v23)) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t61 a23
+  · wp_apply rpcSent_t61.wp_proof a23
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2879,7 +2879,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t61' a23 v23 dq _ _ $$ [$Hb $Hcap $H23] as %b3 ⟨Hb, Hcap, H23⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t61.wp_proof' a23 v23 dq _ _ $$ [$Hb $Hcap $H23] as %b3 ⟨Hb, Hcap, H23⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2889,7 +2889,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12 ++ fStruct (encScalar v13) ++ fU64 a14 ++ fLog v15 ++ fU64 a16 ++ fU64 a17 ++ fStr a18 ++ fStr a19 ++ fStr a20 ++ fStr a21 ++ fStruct (encReq v22) ++ fStruct (encResp v23) ++ fU64 a24) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t56 a24
+  · wp_apply rpcSent_t56.wp_proof a24
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2898,7 +2898,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2908,7 +2908,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12 ++ fStruct (encScalar v13) ++ fU64 a14 ++ fLog v15 ++ fU64 a16 ++ fU64 a17 ++ fStr a18 ++ fStr a19 ++ fStr a20 ++ fStr a21 ++ fStruct (encReq v22) ++ fStruct (encResp v23) ++ fU64 a24 ++ fU64 a25) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t56 a25
+  · wp_apply rpcSent_t56.wp_proof a25
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2917,7 +2917,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t56 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t56.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2927,7 +2927,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26) ∗ bb ↦* (bs ++ [W8 1] ++ fU32 a0 ++ fU32 a1 ++ fStr a2 ++ fStr a3 ++ fU64 a4 ++ fU64 a5 ++ fStr a6 ++ fU64 a7 ++ fU64 a8 ++ fU64 a9 ++ fU64 a10 ++ fU64 a11 ++ fStr a12 ++ fStruct (encScalar v13) ++ fU64 a14 ++ fLog v15 ++ fU64 a16 ++ fU64 a17 ++ fStr a18 ++ fStr a19 ++ fStr a20 ++ fStr a21 ++ fStruct (encReq v22) ++ fStruct (encResp v23) ++ fU64 a24 ++ fU64 a25 ++ fStruct (encCEntry v26)) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ scalarOwn a13 dq v13 ∗ logOwn a15 dq v15 ∗ reqOwn a22 dq v22 ∗ respOwn a23 dq v23 ∗ cEntryOwn a26 dq v26) at (if: _ then _ else _)
       with [b v Hb Hcap H13 H15 H22 H23 H26] as ⟨%bb, b, v, Hb, Hcap, H13, H15, H22, H23, H26⟩
-  · wp_apply wp_rpcSent_t59 a26
+  · wp_apply rpcSent_t59.wp_proof a26
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -2936,7 +2936,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t59' a26 v26 dq _ _ $$ [$Hb $Hcap $H26] as %b3 ⟨Hb, Hcap, H26⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t59.wp_proof' a26 v26 dq _ _ $$ [$Hb $Hcap $H26] as %b3 ⟨Hb, Hcap, H26⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -2951,7 +2951,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
   iframe
 
 set_option maxHeartbeats 50000000 in
-theorem wp_rpcEnc_t54' (g : check.Event) (v : EtcdGrove.HraftCheck.Event) (dq : DFrac) :
+theorem rpcEnc_t54.wp_proof' (g : check.Event) (v : EtcdGrove.HraftCheck.Event) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t54 #g (encEvent v) (eventOwn g dq v) := by
   intro b bs
   rcases g with ⟨a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, a20, a21, a22, a23, a24, a25, a26⟩
@@ -2967,7 +2967,7 @@ theorem wp_rpcEnc_t54' (g : check.Event) (v : EtcdGrove.HraftCheck.Event) (dq : 
   · unfold respOwn; ipureintro; exact h23
   ihave H26 : (cEntryOwn a26 dq v.entry : IProp GF) $$ []
   · unfold cEntryOwn; ipureintro; exact h26
-  wp_apply (wp_rpcEnc_t54_go a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 v.value a14 a15 v.entries a16 a17 a18 a19 a20 a21 a22 v.req a23 v.resp a24 a25 a26 v.entry dq) $$ [$Hb $Hcap $H13 $H15 $H22 $H23 $H26] as %b' ⟨Hb, Hcap, H13, H15, H22, H23, H26⟩
+  wp_apply (rpcEnc_t54.wp_proofGo a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 v.value a14 a15 v.entries a16 a17 a18 a19 a20 a21 a22 v.req a23 v.resp a24 a25 a26 v.entry dq) $$ [$Hb $Hcap $H13 $H15 $H22 $H23 $H26] as %b' ⟨Hb, Hcap, H13, H15, H22, H23, H26⟩
   iapply HΦ
   have e : encEvent v = strct [fU32 a0, fU32 a1, fStr a2, fStr a3, fU64 a4, fU64 a5, fStr a6, fU64 a7, fU64 a8, fU64 a9, fU64 a10, fU64 a11, fStr a12, fStruct (encScalar v.value), fU64 a14, fLog v.entries, fU64 a16, fU64 a17, fStr a18, fStr a19, fStr a20, fStr a21, fStruct (encReq v.req), fStruct (encResp v.resp), fU64 a24, fU64 a25, fStruct (encCEntry v.entry)] := by
     simp only [encEvent, ← h0, ← h1, ← h2, ← h3, ← h4, ← h5, ← h6, ← h7, ← h8, ← h9, ← h10, ← h11, ← h12, ← h14, ← h16, ← h17, ← h18, ← h19, ← h20, ← h21, ← h24, ← h25, fInt_sint, fN32_uint]
@@ -2997,7 +2997,7 @@ theorem zero_Event : (zero_val check.Event : check.Event) = (check.Event.mk (W32
   rw [show (zero_val check.Event : check.Event) = check.Event.mk (W32 0) (W32 0) ([] : GoString) ([] : GoString) (W64 0) (W64 0) ([] : GoString) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) ([] : GoString) (zero_val check.Scalar : check.Scalar) (W64 0) slice.nil (W64 0) (W64 0) ([] : GoString) ([] : GoString) ([] : GoString) ([] : GoString) (zero_val check.Req : check.Req) (zero_val check.Resp : check.Resp) (W64 0) (W64 0) (zero_val check.Entry : check.Entry) from rfl, zero_Scalar, zero_Req, zero_Resp, zero_CEntry]
 
 set_option maxHeartbeats 50000000 in
-theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (a4 : w64) (a5 : w64) (a6 : GoString) (a7 : w64) (a8 : w64) (a9 : w64) (a10 : w64) (a11 : w64) (a12 : GoString) (a13 : EtcdGrove.HraftCheck.Scalar) (hw13 : wireScalar a13) (a14 : w64) (a15 : List EtcdGrove.HraftCheck.Entry) (hw15 : wireLog a15) (a16 : w64) (a17 : w64) (a18 : GoString) (a19 : GoString) (a20 : GoString) (a21 : GoString) (a22 : EtcdGrove.HraftCheck.Req) (hw22 : wireReq a22) (a23 : EtcdGrove.HraftCheck.Resp) (hw23 : wireResp a23) (a24 : w64) (a25 : w64) (a26 : EtcdGrove.HraftCheck.Entry) (hw26 : wireCEntry a26) (rest : List w8)
+theorem rpcDec_t54.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (a4 : w64) (a5 : w64) (a6 : GoString) (a7 : w64) (a8 : w64) (a9 : w64) (a10 : w64) (a11 : w64) (a12 : GoString) (a13 : EtcdGrove.HraftCheck.Scalar) (hw13 : wireScalar a13) (a14 : w64) (a15 : List EtcdGrove.HraftCheck.Entry) (hw15 : wireLog a15) (a16 : w64) (a17 : w64) (a18 : GoString) (a19 : GoString) (a20 : GoString) (a21 : GoString) (a22 : EtcdGrove.HraftCheck.Req) (hw22 : wireReq a22) (a23 : EtcdGrove.HraftCheck.Resp) (hw23 : wireResp a23) (a24 : w64) (a25 : w64) (a26 : EtcdGrove.HraftCheck.Entry) (hw26 : wireCEntry a26) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fU32 a0 ++ (fU32 a1 ++ (fStr a2 ++ (fStr a3 ++ (fU64 a4 ++ (fU64 a5 ++ (fStr a6 ++ (fU64 a7 ++ (fU64 a8 ++ (fU64 a9 ++ (fU64 a10 ++ (fU64 a11 ++ (fStr a12 ++ (fStruct (encScalar a13) ++ (fU64 a14 ++ (fLog a15 ++ (fU64 a16 ++ (fU64 a17 ++ (fStr a18 ++ (fStr a19 ++ (fStr a20 ++ (fStr a21 ++ (fStruct (encReq a22) ++ (fStruct (encResp a23) ++ (fU64 a24 ++ (fU64 a25 ++ (fStruct (encCEntry a26) ++ rest)))))))))))))))))))))))))))) -∗ p ↦ (check.Event.mk (W32 0) (W32 0) ([] : GoString) ([] : GoString) (W64 0) (W64 0) ([] : GoString) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) ([] : GoString) (check.Scalar.mk false ([] : GoString) (W64 0)) (W64 0) slice.nil (W64 0) (W64 0) ([] : GoString) ([] : GoString) ([] : GoString) ([] : GoString) (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) (check.Resp.mk (W32 0) (W32 0) false false (W64 0)) (W64 0) (W64 0) (check.Entry.mk (W64 0) ([] : GoString) ([] : GoString))) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fU32 a0 ++ (fU32 a1 ++ (fStr a2 ++ (fStr a3 ++ (fU64 a4 ++ (fU64 a5 ++ (fStr a6 ++ (fU64 a7 ++ (fU64 a8 ++ (fU64 a9 ++ (fU64 a10 ++ (fU64 a11 ++ (fStr a12 ++ (fStruct (encScalar a13) ++ (fU64 a14 ++ (fLog a15 ++ (fU64 a16 ++ (fU64 a17 ++ (fStr a18 ++ (fStr a19 ++ (fStr a20 ++ (fStr a21 ++ (fStruct (encReq a22) ++ (fStruct (encResp a23) ++ (fU64 a24 ++ (fU64 a25 ++ (fStruct (encCEntry a26) ++ rest))))))))))))))))))))))))))))) -∗
@@ -3068,7 +3068,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t55 R1 _ dq _) $$ Hr Has
+      wp_apply (rpcDec_t55.wp_proof R1 _ dq _) $$ Hr Has
       rw [decU32_enc a0 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Has, Hr, Hback2⟩
@@ -3121,7 +3121,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t55 R1 _ dq _) $$ Hr Bad
+      wp_apply (rpcDec_t55.wp_proof R1 _ dq _) $$ Hr Bad
       rw [decU32_enc a1 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Bad, Hr, Hback2⟩
@@ -3174,7 +3174,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr E
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr E
       rw [getTag_encStr a2 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, E, Hr, Hback2⟩
@@ -3227,7 +3227,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Node
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr Node
       rw [getTag_encStr a3 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Node, Hr, Hback2⟩
@@ -3280,7 +3280,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Term
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr Term
       rw [getU64_enc a4 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
@@ -3333,7 +3333,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr VoteTerm
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr VoteTerm
       rw [getU64_enc a5 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, VoteTerm, Hr, Hback2⟩
@@ -3386,7 +3386,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr VoteFor
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr VoteFor
       rw [getTag_encStr a6 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, VoteFor, Hr, Hback2⟩
@@ -3439,7 +3439,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr LastIndex
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr LastIndex
       rw [getU64_enc a7 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, LastIndex, Hr, Hback2⟩
@@ -3492,7 +3492,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr LastTerm
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr LastTerm
       rw [getU64_enc a8 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, LastTerm, Hr, Hback2⟩
@@ -3545,7 +3545,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr SnapIndex
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr SnapIndex
       rw [getU64_enc a9 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, SnapIndex, Hr, Hback2⟩
@@ -3598,7 +3598,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr SnapTerm
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr SnapTerm
       rw [getU64_enc a10 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, SnapTerm, Hr, Hback2⟩
@@ -3651,7 +3651,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr FirstIndex
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr FirstIndex
       rw [getU64_enc a11 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, FirstIndex, Hr, Hback2⟩
@@ -3704,7 +3704,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Key
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr Key
       rw [getTag_encStr a12 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Key, Hr, Hback2⟩
@@ -3739,7 +3739,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t57_encR R1 dq _ a13 hw13 _) $$ Hr Value
+    wp_apply (rpcDec_t57.wp_proofEncR R1 dq _ a13 hw13 _) $$ Hr Value
     iintro %R2 Hr Hback2 Value
     wp_auto
     ihave HbackT := wand_trans _ _ _ $$ Hback2 HbackT
@@ -3789,7 +3789,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr First
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr First
       rw [getU64_enc a14 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, First, Hr, Hback2⟩
@@ -3843,7 +3843,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t58_encR R1 dq _ a15 hw15 _) $$ Hr Entries
+      wp_apply (rpcDec_t58.wp_proofEncR R1 dq _ a15 hw15 _) $$ Hr Entries
       iintro %R2 Hr Hback2 Entries
       wp_auto
       ihave HbackT := wand_trans _ _ _ $$ Hback2 HbackT
@@ -3893,7 +3893,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr From
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr From
       rw [getU64_enc a16 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, From, Hr, Hback2⟩
@@ -3946,7 +3946,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr To
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr To
       rw [getU64_enc a17 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, To, Hr, Hback2⟩
@@ -3999,7 +3999,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Role
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr Role
       rw [getTag_encStr a18 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Role, Hr, Hback2⟩
@@ -4052,7 +4052,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Kind
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr Kind
       rw [getTag_encStr a19 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Kind, Hr, Hback2⟩
@@ -4105,7 +4105,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Peer
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr Peer
       rw [getTag_encStr a20 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Peer, Hr, Hback2⟩
@@ -4158,7 +4158,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Src
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr Src
       rw [getTag_encStr a21 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Src, Hr, Hback2⟩
@@ -4193,7 +4193,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t60_encR R1 dq _ a22 hw22 _) $$ Hr Req
+    wp_apply (rpcDec_t60.wp_proofEncR R1 dq _ a22 hw22 _) $$ Hr Req
     iintro %R2 Hr Hback2 Req
     wp_auto
     ihave HbackT := wand_trans _ _ _ $$ Hback2 HbackT
@@ -4225,7 +4225,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t61_encR R1 dq _ a23 hw23 _) $$ Hr Resp
+    wp_apply (rpcDec_t61.wp_proofEncR R1 dq _ a23 hw23 _) $$ Hr Resp
     iintro %R2 Hr Hback2 Resp
     wp_auto
     ihave HbackT := wand_trans _ _ _ $$ Hback2 HbackT
@@ -4275,7 +4275,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Commit
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr Commit
       rw [getU64_enc a24 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Commit, Hr, Hback2⟩
@@ -4328,7 +4328,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Index
+      wp_apply (rpcDec_t56.wp_proof R1 _ dq _) $$ Hr Index
       rw [getU64_enc a25 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Index, Hr, Hback2⟩
@@ -4363,7 +4363,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t59_encR R1 dq _ a26 hw26 _) $$ Hr Entry
+    wp_apply (rpcDec_t59.wp_proofEncR R1 dq _ a26 hw26 _) $$ Hr Entry
     iintro %R2 Hr Hback2 Entry
     wp_auto
     ihave HbackT := wand_trans _ _ _ $$ Hback2 HbackT
@@ -4377,7 +4377,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
   iframe
 
 set_option maxHeartbeats 50000000 in
-theorem wp_rpcDec_t54_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.HraftCheck.Event) (hw : wireEvent v)
+theorem rpcDec_t54.wp_proofEncR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.HraftCheck.Event) (hw : wireEvent v)
     (rest : List w8) (Φ : val → IProp GF) :
     b ↦*{dq} (encEvent v ++ rest) -∗ p ↦ (check.Event.mk (W32 0) (W32 0) ([] : GoString) ([] : GoString) (W64 0) (W64 0) ([] : GoString) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) ([] : GoString) (check.Scalar.mk false ([] : GoString) (W64 0)) (W64 0) slice.nil (W64 0) (W64 0) ([] : GoString) ([] : GoString) ([] : GoString) ([] : GoString) (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) (check.Resp.mk (W32 0) (W32 0) false false (W64 0)) (W64 0) (W64 0) (check.Entry.mk (W64 0) ([] : GoString) ([] : GoString))) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (encEvent v ++ rest)) -∗
@@ -4395,14 +4395,14 @@ theorem wp_rpcDec_t54_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.H
     rw [uint_W32 _ w0, uint_W32 _ w1, sint_W64 _ w4, sint_W64 _ w5, sint_W64 _ w7, sint_W64 _ w8, sint_W64 _ w9, sint_W64 _ w10, sint_W64 _ w11, sint_W64 _ w14, sint_W64 _ w16, sint_W64 _ w17, sint_W64 _ w24, sint_W64 _ w25]
   rw [e]
   iintro Hb Hp HΦ
-  iapply (wp_rpcDec_t54_enc b dq p (W32 (v.has : Int)) (W32 (v.bad : Int)) v.e v.node (W64 v.term) (W64 v.voteTerm) v.voteFor (W64 v.lastIndex) (W64 v.lastTerm) (W64 v.snapIndex) (W64 v.snapTerm) (W64 v.firstIndex) v.key v.value w13 (W64 v.first) v.entries w15 (W64 v.frm) (W64 v.to) v.role v.kind v.peer v.src v.req w22 v.resp w23 (W64 v.commit) (W64 v.index) v.entry w26 rest Φ) $$ Hb Hp
+  iapply (rpcDec_t54.wp_proofEnc b dq p (W32 (v.has : Int)) (W32 (v.bad : Int)) v.e v.node (W64 v.term) (W64 v.voteTerm) v.voteFor (W64 v.lastIndex) (W64 v.lastTerm) (W64 v.snapIndex) (W64 v.snapTerm) (W64 v.firstIndex) v.key v.value w13 (W64 v.first) v.entries w15 (W64 v.frm) (W64 v.to) v.role v.kind v.peer v.src v.req w22 v.resp w23 (W64 v.commit) (W64 v.index) v.entry w26 rest Φ) $$ Hb Hp
   rw [ev]
   iexact HΦ
 
 /-! ## `tracer.Report` (`t53`) -/
 
 set_option maxHeartbeats 50000000 in
-theorem wp_rpcEnc_t53_go (a0 : w64) (a1 : w64) (a2 : w64) (a3 : check.Event) (v3 : EtcdGrove.HraftCheck.Event) (dq : DFrac) :
+theorem rpcEnc_t53.wp_proofGo (a0 : w64) (a1 : w64) (a2 : w64) (a3 : check.Event) (v3 : EtcdGrove.HraftCheck.Event) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t53 #(tracer.Report.mk a0 a1 a2 a3)
       (strct [fU64 a0, fU64 a1, fU64 a2, fStruct (encEvent v3)])
       iprop(eventOwn a3 dq v3) := by
@@ -4418,7 +4418,7 @@ theorem wp_rpcEnc_t53_go (a0 : w64) (a1 : w64) (a2 : w64) (a3 : check.Event) (v3
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (tracer.Report.mk a0 a1 a2 a3) ∗ bb ↦* (bs ++ [W8 1] ++ fU64 a0) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ eventOwn a3 dq v3) at (if: _ then _ else _)
       with [b v Hb Hcap H3] as ⟨%bb, b, v, Hb, Hcap, H3⟩
-  · wp_apply wp_rpcSent_t8 a0
+  · wp_apply rpcSent_t8.wp_proof a0
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -4427,7 +4427,7 @@ theorem wp_rpcEnc_t53_go (a0 : w64) (a1 : w64) (a2 : w64) (a3 : check.Event) (v3
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t8 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t8.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -4437,7 +4437,7 @@ theorem wp_rpcEnc_t53_go (a0 : w64) (a1 : w64) (a2 : w64) (a3 : check.Event) (v3
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (tracer.Report.mk a0 a1 a2 a3) ∗ bb ↦* (bs ++ [W8 1] ++ fU64 a0 ++ fU64 a1) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ eventOwn a3 dq v3) at (if: _ then _ else _)
       with [b v Hb Hcap H3] as ⟨%bb, b, v, Hb, Hcap, H3⟩
-  · wp_apply wp_rpcSent_t8 a1
+  · wp_apply rpcSent_t8.wp_proof a1
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -4446,7 +4446,7 @@ theorem wp_rpcEnc_t53_go (a0 : w64) (a1 : w64) (a2 : w64) (a3 : check.Event) (v3
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t8 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t8.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -4456,7 +4456,7 @@ theorem wp_rpcEnc_t53_go (a0 : w64) (a1 : w64) (a2 : w64) (a3 : check.Event) (v3
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (tracer.Report.mk a0 a1 a2 a3) ∗ bb ↦* (bs ++ [W8 1] ++ fU64 a0 ++ fU64 a1 ++ fU64 a2) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ eventOwn a3 dq v3) at (if: _ then _ else _)
       with [b v Hb Hcap H3] as ⟨%bb, b, v, Hb, Hcap, H3⟩
-  · wp_apply wp_rpcSent_t8 a2
+  · wp_apply rpcSent_t8.wp_proof a2
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -4465,7 +4465,7 @@ theorem wp_rpcEnc_t53_go (a0 : w64) (a1 : w64) (a2 : w64) (a3 : check.Event) (v3
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t8 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t8.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -4475,7 +4475,7 @@ theorem wp_rpcEnc_t53_go (a0 : w64) (a1 : w64) (a2 : w64) (a3 : check.Event) (v3
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (tracer.Report.mk a0 a1 a2 a3) ∗ bb ↦* (bs ++ [W8 1] ++ fU64 a0 ++ fU64 a1 ++ fU64 a2 ++ fStruct (encEvent v3)) ∗
       ownSliceCap w8 bb (DFrac.own 1) ∗ eventOwn a3 dq v3) at (if: _ then _ else _)
       with [b v Hb Hcap H3] as ⟨%bb, b, v, Hb, Hcap, H3⟩
-  · wp_apply wp_rpcSent_t54 a3
+  · wp_apply rpcSent_t54.wp_proof a3
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -4484,7 +4484,7 @@ theorem wp_rpcEnc_t53_go (a0 : w64) (a1 : w64) (a2 : w64) (a3 : check.Event) (v3
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t54' a3 v3 dq _ _ $$ [$Hb $Hcap $H3] as %b3 ⟨Hb, Hcap, H3⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t54.wp_proof' a3 v3 dq _ _ $$ [$Hb $Hcap $H3] as %b3 ⟨Hb, Hcap, H3⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -4517,7 +4517,7 @@ theorem zero_Report : (zero_val tracer.Report : tracer.Report) = (tracer.Report.
   rw [show (zero_val tracer.Report : tracer.Report) = tracer.Report.mk (W64 0) (W64 0) (W64 0) (zero_val check.Event : check.Event) from rfl, zero_Event]
 
 set_option maxHeartbeats 50000000 in
-theorem wp_rpcDec_t53_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : w64) (a2 : w64) (a3 : EtcdGrove.HraftCheck.Event) (hw3 : wireEvent a3) (rest : List w8)
+theorem rpcDec_t53.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : w64) (a2 : w64) (a3 : EtcdGrove.HraftCheck.Event) (hw3 : wireEvent a3) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fU64 a0 ++ (fU64 a1 ++ (fU64 a2 ++ (fStruct (encEvent a3) ++ rest))))) -∗ p ↦ (tracer.Report.mk (W64 0) (W64 0) (W64 0) (check.Event.mk (W32 0) (W32 0) ([] : GoString) ([] : GoString) (W64 0) (W64 0) ([] : GoString) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) ([] : GoString) (check.Scalar.mk false ([] : GoString) (W64 0)) (W64 0) slice.nil (W64 0) (W64 0) ([] : GoString) ([] : GoString) ([] : GoString) ([] : GoString) (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) (check.Resp.mk (W32 0) (W32 0) false false (W64 0)) (W64 0) (W64 0) (check.Entry.mk (W64 0) ([] : GoString) ([] : GoString)))) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fU64 a0 ++ (fU64 a1 ++ (fU64 a2 ++ (fStruct (encEvent a3) ++ rest)))))) -∗
@@ -4588,7 +4588,7 @@ theorem wp_rpcDec_t53_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr Node
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr Node
       rw [getU64_enc a0 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Node, Hr, Hback2⟩
@@ -4641,7 +4641,7 @@ theorem wp_rpcDec_t53_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr Gen
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr Gen
       rw [getU64_enc a1 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Gen, Hr, Hback2⟩
@@ -4694,7 +4694,7 @@ theorem wp_rpcDec_t53_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr Seq
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr Seq
       rw [getU64_enc a2 _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Seq, Hr, Hback2⟩
@@ -4729,7 +4729,7 @@ theorem wp_rpcDec_t53_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t54_encR R1 dq _ a3 hw3 _) $$ Hr Ev
+    wp_apply (rpcDec_t54.wp_proofEncR R1 dq _ a3 hw3 _) $$ Hr Ev
     iintro %R2 Hr Hback2 Ev
     wp_auto
     ihave HbackT := wand_trans _ _ _ $$ Hback2 HbackT
@@ -4759,9 +4759,9 @@ theorem enc_Report : encLaw (antCodec (GF := GF)) tracer.Report.ty reportOwn enc
   wp_call
   wp_auto
   (try (rw [decide_eq_false Hnn]; wp_auto))
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply (wp_rpcEnc_t53_go (dq := dq)) $$ [$Hb $Hcap $H3] as %b' ⟨Hb, Hcap, H3⟩
+  wp_apply (rpcEnc_t53.wp_proofGo (dq := dq)) $$ [$Hb $Hcap $H3] as %b' ⟨Hb, Hcap, H3⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   unfold encReport tagged
@@ -4784,7 +4784,7 @@ theorem dec_Report : decLawW (antCodec (GF := GF)) tracer.Report.ty reportOwn en
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   unfold encReport at hl ⊢
   simp only [getTag_tagged _ _ hl]
@@ -4795,7 +4795,7 @@ theorem dec_Report : decLawW (antCodec (GF := GF)) tracer.Report.ty reportOwn en
   rw [zero_Report]
   have e : strct [fU64 v.node, fU64 v.gen, fU64 v.seq, fStruct (encEvent v.ev)] = W8 1 :: (fU64 v.node ++ (fU64 v.gen ++ (fU64 v.seq ++ (fStruct (encEvent v.ev) ++ [])))) := rfl
   rw [e]
-  wp_apply (wp_rpcDec_t53_enc r dq p v.node v.gen v.seq v.ev hw []) $$ Hr Hp
+  wp_apply (rpcDec_t53.wp_proofEnc r dq p v.node v.gen v.seq v.ev hw []) $$ Hr Hp
   iintro %r2 Hr2 Hback2 Hown
   ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
   wp_auto
@@ -4811,7 +4811,7 @@ theorem dec_Report : decLawW (antCodec (GF := GF)) tracer.Report.ty reportOwn en
 
 /-! ## `tracer.Ack` (`t63`) -/
 
-theorem wp_rpcEnc_t63_go (a0 : Bool) (dq : DFrac) :
+theorem rpcEnc_t63.wp_proofGo (a0 : Bool) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t63 #(tracer.Ack.mk a0)
       (strct [fBool a0])
       iprop(True) := by
@@ -4827,7 +4827,7 @@ theorem wp_rpcEnc_t63_go (a0 : Bool) (dq : DFrac) :
   wp_join iprop(∃ bb : GoSlice, b_ptr ↦ bb ∗ v_ptr ↦ (tracer.Ack.mk a0) ∗ bb ↦* (bs ++ [W8 1] ++ fBool a0) ∗
       ownSliceCap w8 bb (DFrac.own 1)) at (if: _ then _ else _)
       with [b v Hb Hcap] as ⟨%bb, b, v, Hb, Hcap⟩
-  · wp_apply wp_rpcSent_t14 a0
+  · wp_apply rpcSent_t14.wp_proof a0
     (try wp_if_destruct)
     all_goals (
       wp_apply wp_slice_literal (V := w8) _
@@ -4836,7 +4836,7 @@ theorem wp_rpcEnc_t63_go (a0 : Bool) (dq : DFrac) :
       iintro %sl1 ⟨Hsl1, -⟩
       wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b2 ⟨Hb, Hcap, -⟩
       (try wp_auto)
-      (try (wp_apply wp_rpcEnc_t14 _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
+      (try (wp_apply rpcEnc_t14.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩; (try wp_auto)))
       wp_join_done
       iexists _
       iframe
@@ -4865,7 +4865,7 @@ theorem asm_Ack (p : Loc) (Hnn : p ≠ null) {a0 : Bool} :
 
 theorem zero_Ack : (zero_val tracer.Ack : tracer.Ack) = (tracer.Ack.mk false) := rfl
 
-theorem wp_rpcDec_t63_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (rest : List w8)
+theorem rpcDec_t63.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fBool a0 ++ rest)) -∗ p ↦ (tracer.Ack.mk false) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fBool a0 ++ rest))) -∗
@@ -4936,7 +4936,7 @@ theorem wp_rpcDec_t63_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (rest
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Accepted
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr Accepted
       rw [decBool_enc _ _]
       iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Accepted, Hr, Hback2⟩
@@ -4968,9 +4968,9 @@ theorem enc_Ack : encLaw (antCodec (GF := GF)) tracer.Ack.ty ackOwn encAck := by
   wp_call
   wp_auto
   (try (rw [decide_eq_false Hnn]; wp_auto))
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply (wp_rpcEnc_t63_go (dq := dq)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply (rpcEnc_t63.wp_proofGo (dq := dq)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   unfold encAck tagged
@@ -4992,7 +4992,7 @@ theorem dec_Ack : decLaw (antCodec (GF := GF)) tracer.Ack.ty ackOwn encAck := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   unfold encAck at hl ⊢
   simp only [getTag_tagged _ _ hl]
@@ -5003,7 +5003,7 @@ theorem dec_Ack : decLaw (antCodec (GF := GF)) tracer.Ack.ty ackOwn encAck := by
   rw [zero_Ack]
   have e : strct [fBool v.accepted] = W8 1 :: (fBool v.accepted ++ []) := rfl
   rw [e]
-  wp_apply (wp_rpcDec_t63_enc r dq p v.accepted []) $$ Hr Hp
+  wp_apply (rpcDec_t63.wp_proofEnc r dq p v.accepted []) $$ Hr Hp
   iintro %r2 Hr2 Hback2 Hown
   ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
   wp_auto

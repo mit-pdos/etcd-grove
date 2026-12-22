@@ -3,7 +3,7 @@
 the start's resources an abstract `R`, available once the deployment is well formed, and the `MainLogger` call a
 hypothesis at every configuration `cv`. `MainDeploymentLogger.wp_proof` and `MainDeployment.wp_proof` are their
 instances at the start's share; the member's crash boot (P4, `crash/MemberCrashBoot.lean`) their instances at a
-generation's resources, the call by `MainLogger.wp_runC` at `K = true`. A defs module (no `wp_proof`), so that the
+generation's resources, the call by `MainLogger.wp_proofRunC` at `K = true`. A defs module (no `wp_proof`), so that the
 defs-tier crash boot can use them.
 -/
 module
@@ -44,7 +44,7 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 /-- **`MainDeploymentLogger(d, i, lg)`, generic in the `MainLogger` call** (P4-12): as
 `MainDeploymentLogger.wp_proof`, the start's resources `R` (given once `d` is well formed) handed to the call
 `hML`. -/
-theorem MainDeploymentLogger.wp_runR
+theorem MainDeploymentLogger.wp_proofRunR
     (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     (wp_ConfigOf : ConfigOf.spec (GF := GF) (hG := hG))
     (R : IProp GF) (v : deployment.Deployment) (d : Deployment) (i : Nat) (m : Member) (lg : Loc)
@@ -110,7 +110,7 @@ theorem MainDeploymentLogger.wp_runR
 
 /-- **`MainDeployment(d, i)`, generic in the `MainDeploymentLogger` call** (P4-12): as `MainDeployment.wp_proof`,
 the resources `R` handed to the call `hMDL` at `zap.NewNop()`'s logger. -/
-theorem MainDeployment.wp_runR
+theorem MainDeployment.wp_proofRunR
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (R : IProp GF) (v : deployment.Deployment) (d : Deployment) (i : Nat)
     (hMDL : ∀ lg : Loc,

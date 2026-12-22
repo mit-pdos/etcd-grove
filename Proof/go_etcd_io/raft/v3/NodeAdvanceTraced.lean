@@ -121,7 +121,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- The `dlv` halves move on past the `Ready` (`run` will recognize its record), one goes
 with the receipt on `advancec`; (2026-10-29, stage U9a) or `n.done` fires: the node stopped. -/
-private theorem node.Advance.wp_raw : node.Advance.specRaw (GF := GF) (hG := hG) := by
+private theorem node.Advance.wp_proofRaw : node.Advance.specRaw (GF := GF) (hG := hG) := by
   intro γ id n ds es ca cfg p' L ms Hbv
   wp_start as ⟨Hcl, Hbusy, Hrcpt, Hcfg, #HA1, Hback0⟩
   unfold nodeDriverBusy
@@ -547,7 +547,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 /-- **`node.Advance.tracedSpec`, proved** (for every cluster): the one proof of `node.Advance`. -/
 theorem node.Advance.tracedSpec_proof :
     node.Advance.tracedSpec (GF := GF) (hG := hG) :=
-  ApiImpl.node.wp_Advance_impl (node.Advance.wp_raw)
+  ApiImpl.node.wp_Advance_impl (node.Advance.wp_proofRaw)
 
 end proof
 

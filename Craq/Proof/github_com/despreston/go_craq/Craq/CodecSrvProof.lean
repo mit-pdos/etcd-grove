@@ -121,7 +121,7 @@ macro "hdr_step_with " _D:ident " (" cl:tacticSeq ")" : tactic => `(tactic| (
 
 /-! ## Decoding the arguments -/
 
-theorem wp_rpcDec_t22 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
+theorem craqnet.rpcDec_t22.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -185,7 +185,7 @@ theorem decA_EmptyArgs : decA_EmptyArgs.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply craqnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   simp (disch := decide) only [encEmptyArgs, getTag_tagged]
   icases H with ⟨%Hok, Hr, Hback⟩
@@ -193,7 +193,7 @@ theorem decA_EmptyArgs : decA_EmptyArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t22 r _ dq p $$ Hr
+  wp_apply craqnet.rpcDec_t22.wp_proof r _ dq p $$ Hr
   iintro %r2 %ok2 H2
   simp only [show decHdr (strct []) = some [] from rfl]
   icases H2 with ⟨%Hok, Hr2, Hback2⟩
@@ -231,7 +231,7 @@ theorem decA_string : decA_string.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply craqnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   simp (disch := decide) only [encString, getTag_tagged]
   icases H with ⟨%Hok, Hr, Hback⟩
@@ -239,7 +239,7 @@ theorem decA_string : decA_string.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t5 r _ dq p _ $$ Hr Hp
+  wp_apply craqnet.rpcDec_t5.wp_proof r _ dq p _ $$ Hr Hp
   iintro %r2 %ok2 H2
   simp only [hd]
   icases H2 with ⟨%Hok, Hp, Hr2, Hback2⟩
@@ -250,7 +250,7 @@ theorem decA_string : decA_string.spec (GF := GF) := by
   simp only [ite_true]
   ipureintro; trivial
 
-theorem wp_rpcDec_t18 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (k0 : GoString) (v0 : w64)
+theorem craqnet.rpcDec_t18.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (k0 : GoString) (v0 : w64)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ transport.netrpc.CommitArgs.mk k0 v0 -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -265,8 +265,8 @@ theorem wp_rpcDec_t18 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (k0 : 
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
   iStructNamed Hp
   hdr_step decVR
-  all_goals fld_step wp_rpcDec_t5 getTag Key fail struct_close decVR
-  all_goals fld_step wp_rpcDec_t6 getU64 Version fail struct_close decVR
+  all_goals fld_step craqnet.rpcDec_t5.wp_proof getTag Key fail struct_close decVR
+  all_goals fld_step craqnet.rpcDec_t6.wp_proof getU64 Version fail struct_close decVR
   all_goals ((try wp_auto); struct_close decVR)
 
 theorem decA_CommitArgs : decA_CommitArgs.spec (GF := GF) := by
@@ -287,7 +287,7 @@ theorem decA_CommitArgs : decA_CommitArgs.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply craqnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   simp (disch := decide) only [encCommitArgs, getTag_tagged]
   icases H with ⟨%Hok, Hr, Hback⟩
@@ -295,7 +295,7 @@ theorem decA_CommitArgs : decA_CommitArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t18 r _ dq p _ _ $$ Hr Hp
+  wp_apply craqnet.rpcDec_t18.wp_proof r _ dq p _ _ $$ Hr Hp
   iintro %r2 %ok2 H2
   simp only [hd]
   icases H2 with ⟨%Hok, Hp, Hr2, Hback2⟩
@@ -306,7 +306,7 @@ theorem decA_CommitArgs : decA_CommitArgs.spec (GF := GF) := by
   simp only [ite_true]
   ipureintro; trivial
 
-theorem wp_rpcDec_t14 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (k0 : GoString)
+theorem craqnet.rpcDec_t14.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (k0 : GoString)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ transport.netrpc.ClientWriteArgs.mk k0 slice.nil -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -322,8 +322,8 @@ theorem wp_rpcDec_t14 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (k0 : 
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
   iStructNamed Hp
   hdr_step decItem
-  all_goals fld_step wp_rpcDec_t5 getTag Key fail item_close decItem
-  all_goals fld_step wp_rpcDec_t11 decBytes Value fail item_close decItem
+  all_goals fld_step craqnet.rpcDec_t5.wp_proof getTag Key fail item_close decItem
+  all_goals fld_step craqnet.rpcDec_t11.wp_proof decBytes Value fail item_close decItem
   all_goals ((try wp_auto); item_close decItem)
 
 theorem decA_ClientWriteArgs : decA_ClientWriteArgs.spec (GF := GF) := by
@@ -349,7 +349,7 @@ theorem decA_ClientWriteArgs : decA_ClientWriteArgs.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply craqnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   simp (disch := decide) only [encClientWriteArgs, getTag_tagged]
   icases H with ⟨%Hok, Hr, Hback⟩
@@ -357,7 +357,7 @@ theorem decA_ClientWriteArgs : decA_ClientWriteArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t14 r _ dq p _ $$ Hr Hp
+  wp_apply craqnet.rpcDec_t14.wp_proof r _ dq p _ $$ Hr Hp
   iintro %r2 %ok2 H2
   simp only [hd]
   icases H2 with ⟨%Hok, Hp, Hr2, Hback2⟩
@@ -383,7 +383,7 @@ def decWA (k0 : GoString) (v0 : w64) (bs : List w8) : Option ((GoString × List 
         | none => none
         | some (v, r) => some ((k, x, v), r)
 
-theorem wp_rpcDec_t31 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (k0 : GoString) (v0 : w64)
+theorem craqnet.rpcDec_t31.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (k0 : GoString) (v0 : w64)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ transport.netrpc.WriteArgs.mk k0 slice.nil v0 -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -399,9 +399,9 @@ theorem wp_rpcDec_t31 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (k0 : 
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
   iStructNamed Hp
   hdr_step_with decWA (wa_close decWA)
-  all_goals fld_step wp_rpcDec_t5 getTag Key fail wa_close decWA
-  all_goals fld_step wp_rpcDec_t11 decBytes Value fail wa_close decWA
-  all_goals fld_step wp_rpcDec_t6 getU64 Version fail wa_close decWA
+  all_goals fld_step craqnet.rpcDec_t5.wp_proof getTag Key fail wa_close decWA
+  all_goals fld_step craqnet.rpcDec_t11.wp_proof decBytes Value fail wa_close decWA
+  all_goals fld_step craqnet.rpcDec_t6.wp_proof getU64 Version fail wa_close decWA
   all_goals ((try wp_auto); wa_close decWA)
 
 theorem decWA_enc (k x : GoString) (v : w64) (hk : k.length < 2 ^ 64) (hx : x.length < 2 ^ 64) :
@@ -434,7 +434,7 @@ theorem decA_WriteArgs : decA_WriteArgs.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply craqnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   simp (disch := decide) only [encWriteArgs, getTag_tagged]
   icases H with ⟨%Hok, Hr, Hback⟩
@@ -442,7 +442,7 @@ theorem decA_WriteArgs : decA_WriteArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t31 r _ dq p _ _ $$ Hr Hp
+  wp_apply craqnet.rpcDec_t31.wp_proof r _ dq p _ _ $$ Hr Hp
   iintro %r2 %ok2 H2
   simp only [hd]
   icases H2 with ⟨%Hok, Hp, Hr2, Hback2⟩
@@ -491,11 +491,11 @@ theorem wp_rpcDec_t28V (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (m0 :
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
   iStructNamed Hp
   hdr_step decMetaV
-  all_goals fld_step wp_rpcDec_t29 decBool IsHead fail struct_close decMetaV
-  all_goals fld_step wp_rpcDec_t29 decBool IsTail fail struct_close decMetaV
-  all_goals fld_step wp_rpcDec_t5 getTag Prev fail struct_close decMetaV
-  all_goals fld_step wp_rpcDec_t5 getTag Next fail struct_close decMetaV
-  all_goals fld_step wp_rpcDec_t5 getTag Tail fail struct_close decMetaV
+  all_goals fld_step craqnet.rpcDec_t29.wp_proof decBool IsHead fail struct_close decMetaV
+  all_goals fld_step craqnet.rpcDec_t29.wp_proof decBool IsTail fail struct_close decMetaV
+  all_goals fld_step craqnet.rpcDec_t5.wp_proof getTag Prev fail struct_close decMetaV
+  all_goals fld_step craqnet.rpcDec_t5.wp_proof getTag Next fail struct_close decMetaV
+  all_goals fld_step craqnet.rpcDec_t5.wp_proof getTag Tail fail struct_close decMetaV
   all_goals ((try wp_auto); struct_close decMetaV)
 
 theorem decFld_fBool (x : Bool) (rest : List w8) :
@@ -539,7 +539,7 @@ theorem decA_NodeMeta : decA_NodeMeta.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply craqnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   simp (disch := decide) only [encMeta, getTag_tagged]
   icases H with ⟨%Hok, Hr, Hback⟩
@@ -581,7 +581,7 @@ def decRQ (bs : List w8) : Option (List (GoString × w64) × List w8) :=
 def reqL (es : List (GoString × w64)) : GMap GoString w64 :=
   es.foldl (fun m e => <[e.1 := e.2]> m) ∅
 
-theorem wp_rpcDec_t4 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
+theorem craqnet.rpcDec_t4.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ (null : Loc) -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -596,7 +596,7 @@ theorem wp_rpcDec_t4 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply craqnet.rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   unfold decRQ
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
@@ -645,7 +645,7 @@ theorem wp_rpcDec_t4 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     · have hi : uint.Z i < uint.Z x := by
         first | exact Hif | exact of_decide_eq_true (go.intoVal_inj Hif)
       have hk : uint.nat x - uint.nat i = (uint.nat x - uint.nat i - 1) + 1 := by word
-      wp_apply wp_rpcDec_t5 R cur dq x_ptr _ _ $$ Hr x
+      wp_apply craqnet.rpcDec_t5.wp_proof R cur dq x_ptr _ _ $$ Hr x
       iintro %R1 %ok1 Hd1
       rcases hd1 : getTag cur with _ | ⟨key, cur1⟩
       · simp only [hd1]
@@ -670,7 +670,7 @@ theorem wp_rpcDec_t4 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
       icases Hd1 with ⟨%Hok, Hx, Hr1, Hback1⟩
       subst Hok
       wp_auto
-      wp_apply wp_rpcDec_t6 R1 cur1 dq y_ptr _ _ $$ Hr1 y
+      wp_apply craqnet.rpcDec_t6.wp_proof R1 cur1 dq y_ptr _ _ $$ Hr1 y
       iintro %R2 %ok2 Hd2
       rcases hd2 : getU64 cur1 with _ | ⟨v, cur2⟩
       · simp only [hd2]
@@ -814,7 +814,7 @@ theorem decA_PropagateRequest : decA_PropagateRequest.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply craqnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   simp (disch := decide) only [encPropReqL, getTag_tagged]
   icases H with ⟨%Hok, Hr, Hback⟩
@@ -822,7 +822,7 @@ theorem decA_PropagateRequest : decA_PropagateRequest.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t4 r _ dq p $$ Hr Hp
+  wp_apply craqnet.rpcDec_t4.wp_proof r _ dq p $$ Hr Hp
   iintro %r2 %ok2 H2
   simp only [hd]
   icases H2 with ⟨%Hok, ⟨%mp, Hp, Hm⟩, Hr2, Hback2⟩
@@ -840,7 +840,7 @@ theorem decA_PropagateRequest : decA_PropagateRequest.spec (GF := GF) := by
 
 /-! ## Encoding the replies -/
 
-theorem wp_rpcEnc_t16 :
+theorem craqnet.rpcEnc_t16.wp_proof :
     encFn (GF := GF) examples.craqnet.rpcEnc_t16 #transport.netrpc.EmptyReply.mk
       (strct []) iprop(True) := by
   intro b bs
@@ -855,7 +855,7 @@ theorem wp_rpcEnc_t16 :
     (try wp_auto)
     enc_close)
 
-theorem wp_rpcEnc_t20 (k : GoString) (v : w64) :
+theorem craqnet.rpcEnc_t20.wp_proof (k : GoString) (v : w64) :
     encFn (GF := GF) examples.craqnet.rpcEnc_t20 #(transport.netrpc.VersionResponse.mk k v)
       (strct [fStr k, fU64 v]) iprop(True) := by
   intro b bs
@@ -868,7 +868,7 @@ theorem wp_rpcEnc_t20 (k : GoString) (v : w64) :
   wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t5 k
+    wp_apply craqnet.rpcSent_t5.wp_proof k
     by_cases h1 : k = [] <;> simp only [h1, ne_eq, not_true_eq_false, not_false_eq_true, decide_false, decide_true]
     )
   all_goals (
@@ -879,11 +879,11 @@ theorem wp_rpcEnc_t20 (k : GoString) (v : w64) :
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t5 k _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
+    (try (wp_apply craqnet.rpcEnc_t5.wp_proof k _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
     )
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t6 v
+    wp_apply craqnet.rpcSent_t6.wp_proof v
     by_cases h2 : v = W64 0 <;> simp only [h2, ne_eq, not_true_eq_false, not_false_eq_true, decide_false, decide_true]
     )
   all_goals (
@@ -894,13 +894,13 @@ theorem wp_rpcEnc_t20 (k : GoString) (v : w64) :
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t6 v _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
+    (try (wp_apply craqnet.rpcEnc_t6.wp_proof v _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
     )
   all_goals (
     (try wp_auto)
     enc_close)
 
-theorem wp_rpcEnc_t24 (k : GoString) (sl : GoSlice) (dq : DFrac) (x : List w8) :
+theorem craqnet.rpcEnc_t24.wp_proof (k : GoString) (sl : GoSlice) (dq : DFrac) (x : List w8) :
     encFn (GF := GF) examples.craqnet.rpcEnc_t24 #(transport.Item.mk k sl)
       (strct [fStr k, fBytes x]) iprop(sl ↦*{dq} x) := by
   intro b bs
@@ -913,7 +913,7 @@ theorem wp_rpcEnc_t24 (k : GoString) (sl : GoSlice) (dq : DFrac) (x : List w8) :
   wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t5 k
+    wp_apply craqnet.rpcSent_t5.wp_proof k
     by_cases h1 : k = [] <;> simp only [h1, ne_eq, not_true_eq_false, not_false_eq_true, decide_false, decide_true]
     )
   all_goals (
@@ -924,11 +924,11 @@ theorem wp_rpcEnc_t24 (k : GoString) (sl : GoSlice) (dq : DFrac) (x : List w8) :
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t5 k _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
+    (try (wp_apply craqnet.rpcEnc_t5.wp_proof k _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
     )
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t11 sl dq x $$ [$Hsl] as Hsl
+    wp_apply craqnet.rpcSent_t11.wp_proof sl dq x $$ [$Hsl] as Hsl
     by_cases h2 : x = [] <;> simp only [h2, ne_eq, not_true_eq_false, not_false_eq_true, decide_false, decide_true]
     )
   all_goals (
@@ -939,13 +939,13 @@ theorem wp_rpcEnc_t24 (k : GoString) (sl : GoSlice) (dq : DFrac) (x : List w8) :
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t11 sl dq x _ _ $$ [$Hb $Hcap $Hsl] as %b2 ⟨Hb, Hcap, Hsl⟩))
+    (try (wp_apply craqnet.rpcEnc_t11.wp_proof sl dq x _ _ $$ [$Hb $Hcap $Hsl] as %b2 ⟨Hb, Hcap, Hsl⟩))
     )
   all_goals (
     (try wp_auto)
     enc_close)
 
-theorem wp_rpcEnc_t10 (sl : GoSlice) (dq : DFrac) (x : List w8) (v : w64) :
+theorem craqnet.rpcEnc_t10.wp_proof (sl : GoSlice) (dq : DFrac) (x : List w8) (v : w64) :
     encFn (GF := GF) examples.craqnet.rpcEnc_t10 #(transport.ValueVersion.mk sl v)
       (strct [fBytes x, fU64 v]) iprop(sl ↦*{dq} x) := by
   intro b bs
@@ -958,7 +958,7 @@ theorem wp_rpcEnc_t10 (sl : GoSlice) (dq : DFrac) (x : List w8) (v : w64) :
   wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t11 sl dq x $$ [$Hsl] as Hsl
+    wp_apply craqnet.rpcSent_t11.wp_proof sl dq x $$ [$Hsl] as Hsl
     by_cases h2 : x = [] <;> simp only [h2, ne_eq, not_true_eq_false, not_false_eq_true, decide_false, decide_true]
     )
   all_goals (
@@ -969,11 +969,11 @@ theorem wp_rpcEnc_t10 (sl : GoSlice) (dq : DFrac) (x : List w8) (v : w64) :
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t11 sl dq x _ _ $$ [$Hb $Hcap $Hsl] as %b2 ⟨Hb, Hcap, Hsl⟩))
+    (try (wp_apply craqnet.rpcEnc_t11.wp_proof sl dq x _ _ $$ [$Hb $Hcap $Hsl] as %b2 ⟨Hb, Hcap, Hsl⟩))
     )
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t6 v
+    wp_apply craqnet.rpcSent_t6.wp_proof v
     by_cases h3 : v = W64 0 <;> simp only [h3, ne_eq, not_true_eq_false, not_false_eq_true, decide_false, decide_true]
     )
   all_goals (
@@ -984,13 +984,13 @@ theorem wp_rpcEnc_t10 (sl : GoSlice) (dq : DFrac) (x : List w8) (v : w64) :
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t6 v _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
+    (try (wp_apply craqnet.rpcEnc_t6.wp_proof v _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
     )
   all_goals (
     (try wp_auto)
     enc_close)
 
-theorem wp_rpcEnc_t9 (sl : GoSlice) (xs : List (GoString × w64)) :
+theorem craqnet.rpcEnc_t9.wp_proof (sl : GoSlice) (xs : List (GoString × w64)) :
     encFn (GF := GF) examples.craqnet.rpcEnc_t9 #sl (encVVs xs) (vvsOwn sl xs) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, Hv⟩
@@ -999,7 +999,7 @@ theorem wp_rpcEnc_t9 (sl : GoSlice) (xs : List (GoString × w64)) :
   ihave %Hlen := ownSlice_len _ _ _ $$ Hs
   have hl : vvs.length = xs.length := by simpa using congrArg List.length Hver
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply craqnet.rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   (try wp_auto)
   have hsl : sl.len = W64 xs.length := by rw [← hl, Hlen.1]; word
   ihave HI : (∃ (j : Nat) (bb : GoSlice) (y : transport.ValueVersion),
@@ -1028,7 +1028,7 @@ theorem wp_rpcEnc_t9 (sl : GoSlice) (xs : List (GoString × w64)) :
     icases He with ⟨%xv, %Hxv, #Hxs⟩
     rcases vv with ⟨vsl, vver⟩
     (try wp_auto)
-    wp_apply wp_rpcEnc_t10 vsl _ xv vver _ _ $$ [$Hb $Hcap $Hxs] as %b2 ⟨Hb, Hcap, -⟩
+    wp_apply craqnet.rpcEnc_t10.wp_proof vsl _ xv vver _ _ $$ [$Hb $Hcap $Hxs] as %b2 ⟨Hb, Hcap, -⟩
     wp_for_post
     ihave HV := HVback $$ [Hxs]
     · iexists xv
@@ -1075,7 +1075,7 @@ theorem wp_rpcEnc_t9 (sl : GoSlice) (xs : List (GoString × w64)) :
 abbrev respAt (resp : GMap GoString (List (GoString × w64))) (k : GoString) : List (GoString × w64) :=
   (resp.lookup k).getD []
 
-theorem wp_rpcEnc_t8 (mp : Loc) (m : GMap GoString GoSlice)
+theorem craqnet.rpcEnc_t8.wp_proof (mp : Loc) (m : GMap GoString GoSlice)
     (resp : GMap GoString (List (GoString × w64))) (b : GoSlice) (bs : List w8) :
     {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) ∗ ownMap mp (DFrac.own 1) m ∗
         ([∗map] k ↦ sl ∈ m, vvsOwn sl (respAt resp k)) : IProp GF) }}
@@ -1089,7 +1089,7 @@ theorem wp_rpcEnc_t8 (mp : Loc) (m : GMap GoString GoSlice)
   wp_start as ⟨Hb, Hcap, Hm, HM⟩
   wp_auto
   wp_apply wp_map_len_lt mp m (DFrac.own 1) $$ [$Hm] as ⟨Hm, %Hsz⟩
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply craqnet.rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   wp_func_lits
   wp_bind (App (App (Val (map.forRange _ _)) _) _)
   iapply (wp_map_for_range (K := GoString) (V := GoSlice) (fun keys (i : Int) => iprop(
@@ -1111,8 +1111,8 @@ theorem wp_rpcEnc_t8 (mp : Loc) (m : GMap GoString GoSlice)
     icases (BigSepM.bigSepM_lookup_acc (Φ := fun k sl => vvsOwn (GF := GF) sl (respAt resp k))
       (m := m) (i := key) (x := v) hk2).1 $$ HM with ⟨Hv, HMback⟩
     wp_auto
-    wp_apply wp_rpcEnc_t5 key _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩
-    wp_apply wp_rpcEnc_t9 v (respAt resp key) _ _ $$ [$Hb $Hcap $Hv] as %b3 ⟨Hb, Hcap, Hv⟩
+    wp_apply craqnet.rpcEnc_t5.wp_proof key _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩
+    wp_apply craqnet.rpcEnc_t9.wp_proof v (respAt resp key) _ _ $$ [$Hb $Hcap $Hv] as %b3 ⟨Hb, Hcap, Hv⟩
     unfold forMapPostcondition
     iright; ileft
     isplitr
@@ -1147,9 +1147,9 @@ theorem enc_EmptyReply : enc_EmptyReply.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply craqnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t16 _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply craqnet.rpcEnc_t16.wp_proof _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encEmptyReply, tagged] at HΨ
@@ -1166,9 +1166,9 @@ theorem enc_VersionResponse : enc_VersionResponse.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply craqnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t20 k v _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply craqnet.rpcEnc_t20.wp_proof k v _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encVersionResp, tagged] at HΨ
@@ -1185,9 +1185,9 @@ theorem enc_Item : enc_Item.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply craqnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t24 k sl dqs x _ _ $$ [$Hb $Hcap $Hsl] as %b' ⟨Hb, Hcap, Hsl⟩
+  wp_apply craqnet.rpcEnc_t24.wp_proof k sl dqs x _ _ $$ [$Hb $Hcap $Hsl] as %b' ⟨Hb, Hcap, Hsl⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encItem, tagged] at HΨ
@@ -1205,11 +1205,11 @@ theorem enc_PropagateResponse : enc_PropagateResponse.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply craqnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
   ihave HM : ([∗map] k ↦ sl ∈ m, vvsOwn sl (respAt resp k)) $$ [HM]
   · unfold vvsOwn vvElem respAt; iexact HM
-  wp_apply wp_rpcEnc_t8 mp m resp $$ [$Hb $Hcap $Hm $HM] as %b' ⟨%keys, %Hkeys, Hb, Hcap, Hm, HM⟩
+  wp_apply craqnet.rpcEnc_t8.wp_proof mp m resp $$ [$Hb $Hcap $Hm $HM] as %b' ⟨%keys, %Hkeys, Hb, Hcap, Hm, HM⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   iapply HΨ $$ [Hp Hm HM]
@@ -1250,7 +1250,7 @@ theorem craqSrvCodecLaws : SrvCodecLaws (GF := GF) where
   enc_EmptyReply := enc_EmptyReply
   enc_VersionResponse := enc_VersionResponse
   enc_Item := enc_Item
-  enc_NodeMeta := enc_NodeMeta
+  enc_NodeMeta := craqnet.rpcEncode.wp_proofNodeMeta
   enc_PropagateResponse := enc_PropagateResponse
 
 /-! ## Injectivity of the argument encodings, and the length bound from a decoding -/

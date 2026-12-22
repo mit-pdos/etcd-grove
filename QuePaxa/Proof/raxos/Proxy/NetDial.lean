@@ -50,7 +50,7 @@ theorem hs_bytes (k : Nat) (hk : k < 2 ^ 16) (x0 x1 : w8) :
   · word
   · word
 
-theorem connectToClient_proof : connectToClient.spec (GF := GF) (hG := hG) := by
+theorem Proxy.connectToClient.wp_proof : connectToClient.spec (GF := GF) (hG := hG) := by
   intro γ c k pr cl
   wp_start as ⟨#Hsh, %hcl⟩
   ihave ⟨#Hf, #Hc, -, -, #Hn⟩ := proxyShared_net $$ Hsh

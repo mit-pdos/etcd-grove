@@ -477,7 +477,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
-theorem apply.authApplierV3.Range.wp_latest :
+theorem apply.authApplierV3.Range.wp_proofLatest :
     apply.authApplierV3.Range.specL (GF := GF) (hG := hG) := by
   intro E Ch c inner p r rq o log info L hs
   wp_start as ⟨#Hauth, #HauthL, #Hinner, Hpre, HL, Htt⟩
@@ -577,7 +577,7 @@ theorem apply.authApplierV3.Range.wp_latest :
   · iapply apply.chainRes_auth_in c p (.ok bi) info $$ Happ Hinfo Hres
   iapply apply.chainClass_auth_pass $$ Hrc
 
-theorem apply.authApplierV3.DeleteRange.wp_latest :
+theorem apply.authApplierV3.DeleteRange.wp_proofLatest :
     apply.authApplierV3.DeleteRange.specL (GF := GF) (hG := hG) := by
   intro E Ch c inner p r rq o log F Pre Q Post info L hs
   wp_start as ⟨#Hauth, #HauthL, #Hinner, Hpre, #HF, HL, Htt⟩

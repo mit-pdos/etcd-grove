@@ -50,7 +50,7 @@ theorem zap.ownSlice_cap_nonneg {V : Type} [ZeroVal V] [TypedPointsto (GF := GF)
   · ipureintro; obtain ⟨rfl, -⟩ := H; decide
   · ipureintro; omega
 
-theorem zap.wp_check_terminal
+theorem zap.Logger.check.wp_proofTerminal
     (wp_Get : zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG))
     (l : Loc) (lvl act : w8) (msg : GoString) (hlvl : (lvl = W8 4 ∧ act = W8 2) ∨ (lvl = W8 5 ∧ act = W8 3)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zapLoggerOk l }}

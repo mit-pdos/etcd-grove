@@ -5,7 +5,7 @@ The registered codec's `Marshal` (`examples/vsrnet/json_gen.go`'s `jsonMarshal`,
 never sends it to the codec), which `jencAny` hands to `jenc_S_log_Log` (`LogEnc.lean`). Over the
 specs of `jsoncodec`'s `AppendRaw`, `AppendQuotedUint`, `AppendString` (section hypotheses).
 Ported from dsverify-lab's `examples/vr/proof/VsrProof/Proof/vsrnetjson/{MarshalTop,CodecOk}.lean`
-(`wp_jsonMarshal_logs`, `vsrnet.marshalOk_proof`'s `[]Log` case; lab master 915f964).
+(`jsonMarshal.wp_proofLogs`, `vsrnet.marshalOk_proof`'s `[]Log` case; lab master 915f964).
 -/
 module
 
@@ -43,7 +43,7 @@ set_option goose.wp.extras true
 
 include wp_AppendRaw wp_AppendQuotedUint wp_AppendString in
 /-- `jsonMarshal(v)`, `v` a `[]log.Log` of entries with plain operations. -/
-theorem vsrnet.wp_jsonMarshal_logs (sl : GoSlice) (dq : DFrac) (es : List Entry)
+theorem vsrnet.jsonMarshal.wp_proofLogs (sl : GoSlice) (dq : DFrac) (es : List Entry)
     (hes : ∀ e ∈ es, PlainStr e.op) :
     {{ (pkg.log.ownLogs sl dq es : IProp GF) }}
       (App (Val (@! vsrnet.jsonMarshal))
@@ -60,7 +60,7 @@ theorem vsrnet.wp_jsonMarshal_logs (sl : GoSlice) (dq : DFrac) (es : List Entry)
   wp_func_call
   wp_call
   wp_auto
-  wp_apply (vsrnet.wp_jenc_S_log_Log wp_AppendRaw wp_AppendQuotedUint wp_AppendString
+  wp_apply (vsrnet.jenc_S_log_Log.wp_proof wp_AppendRaw wp_AppendQuotedUint wp_AppendString
     _ _ sl dq es (W64 0) (by decide) hes) $$ [$Hl $Hb $Hcap] as %b' ⟨Hb, Hcap, Hl⟩
   try wp_auto
   iapply HΦ
@@ -89,7 +89,7 @@ theorem vsrnet.registeredMarshalOk :
     simp only [encoding.json.marshalsByCodec, interface.mkOk, vsrnet.event_marshalerPtr] at hby
     exact absurd hby.1 (by decide)
   · subst hv
-    iapply (vsrnet.wp_jsonMarshal_logs wp_AppendRaw wp_AppendQuotedUint wp_AppendString
+    iapply (vsrnet.jsonMarshal.wp_proofLogs wp_AppendRaw wp_AppendQuotedUint wp_AppendString
       sl dq es hes) $$ [Hl]
     · iexact Hl
     inext

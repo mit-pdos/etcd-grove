@@ -35,7 +35,7 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.context.Assumptions]
 
 /-- `WithDeadlineCause(TODO(), d, cause)` (see the file header). -/
-theorem wp_WithDeadlineCause_Todo_of
+theorem WithDeadlineCause.wp_proofTodoOf
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
     (wp_VLoad : sync.atomic.Value.Load.spec (GF := GF) (hG := hG))
@@ -177,7 +177,7 @@ theorem wp_WithDeadlineCause_Todo_of
           imodintro; iintro -; itrivial
 
 /-- `WithDeadline(TODO(), d)`: `WithDeadlineCause(TODO(), d, nil)`. -/
-theorem wp_WithDeadline_Todo_of
+theorem WithDeadline.wp_proofTodoOf
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
     (wp_VLoad : sync.atomic.Value.Load.spec (GF := GF) (hG := hG))
@@ -197,7 +197,7 @@ theorem wp_WithDeadline_Todo_of
           WP (App (Val #cancel) (Val #())) {{ Φ }}) ∗
         isContext ctx' (bgDeadlineDesc d γ') ∗ ctxValueFrom todoCtxVal ctx' ∗
           innerCancelCtx ctx' (bgDeadlineDesc d γ') }} := by
-  have wp_WDC := wp_WithDeadlineCause_Todo_of wp_Lock wp_Unlock wp_VLoad wp_Until
+  have wp_WDC := WithDeadlineCause.wp_proofTodoOf wp_Lock wp_Unlock wp_VLoad wp_Until
     wp_AfterFunc wp_cancelCtx_Done wp_cancelCtx_Err wp_cancelCtx_Value wp_propagateCancel
     wp_timerCtx_cancel
   wp_start
@@ -208,7 +208,7 @@ theorem wp_WithDeadline_Todo_of
 
 /-- `WithTimeout(TODO(), timeout)`: `WithDeadline(TODO(), time.Now().Add(timeout))`,
 some deadline `d`. -/
-theorem wp_WithTimeout_Todo_of
+theorem WithTimeout.wp_proofTodoOf
     (wp_TAdd : time.Time.Add.spec (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
@@ -231,7 +231,7 @@ theorem wp_WithTimeout_Todo_of
           WP (App (Val #cancel) (Val #())) {{ Φ }}) ∗
         isContext ctx' (bgDeadlineDesc d γ') ∗ ctxValueFrom todoCtxVal ctx' ∗
           innerCancelCtx ctx' (bgDeadlineDesc d γ') }} := by
-  have wp_WD := wp_WithDeadline_Todo_of wp_Lock wp_Unlock wp_VLoad wp_Until
+  have wp_WD := WithDeadline.wp_proofTodoOf wp_Lock wp_Unlock wp_VLoad wp_Until
     wp_AfterFunc wp_cancelCtx_Done wp_cancelCtx_Err wp_cancelCtx_Value wp_propagateCancel
     wp_timerCtx_cancel
   wp_start
@@ -254,12 +254,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.context.Assumptions]
 
-/-- `wp_WithTimeout_Todo_of` with Perennial's linked results (as `wp_WithTimeout_Background`). -/
+/-- `WithTimeout.wp_proofTodoOf` with Perennial's linked results (as `wp_WithTimeout_Background`). -/
 theorem context.WithTimeoutTodo.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     context.WithTimeoutTodo.spec (GF := GF) (hG := hG) := by
   intro d
   iintro %Φ #Hpkg HΦ
-  wp_apply (context.wp_WithTimeout_Todo_of _root_.Perennial.time.Time.wp_Add _root_.Perennial.time.wp_Now
+  wp_apply (context.WithTimeout.wp_proofTodoOf _root_.Perennial.time.Time.wp_Add _root_.Perennial.time.wp_Now
       _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
       _root_.Perennial.sync.atomic.Value.wp_Load _root_.Perennial.time.wp_Until _root_.Perennial.time.wp_AfterFunc
       cancelCtx.wp_Done cancelCtx.wp_Err cancelCtx.wp_Value cancelCtx.wp_propagateCancel

@@ -21,7 +21,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open github_com.mit_pdos.etcd_grove.examples.net.wire (G)
 open github_com.mit_pdos.etcd_grove.examples.net.acceptloop (srvAddr echoInvs eof_init
-  wp_Call)
+  Call.wp_proof)
 
 namespace github_com.mit_pdos.etcd_grove.examples.net.acceptloop.cmd.client
 
@@ -36,7 +36,7 @@ variable [go.BasicIntoValInj]
 
 /-- The client node's program: two concurrent calls to the server at `SrvAddr` (the plan's `h`),
 from any host. -/
-theorem wp_main
+theorem main.wp_proof
     (wp_RandomInt : wire.RandomInt.spec (GF := GF) (hG := hG))
     (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_ReadFull : wire.ReadFull.spec (GF := GF) (hG := hG))
@@ -59,7 +59,7 @@ theorem wp_main
   · iPkgInit
   icases wire.ed_init $$ Hwire with ⟨%ed, #Hed⟩
   (try wp_auto)
-  wp_apply wp_Call wp_RandomInt wp_Dial wp_ReadFull wp_Write wp_Close wp_Add wp_Done wp_Wait γm eof ed $$ []
+  wp_apply Call.wp_proof wp_RandomInt wp_Dial wp_ReadFull wp_Write wp_Close wp_Add wp_Done wp_Wait γm eof ed $$ []
   · iframe Hinvs Hplan Heof Hed
   (try wp_auto)
   iapply HΦ

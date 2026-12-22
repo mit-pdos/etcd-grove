@@ -37,7 +37,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- `r.sendNewState(a, k)`. -/
-theorem replica.wp_sendNewState (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica) (γ : VsrGhost.Names) (tcp : Loc)
+theorem replica.Replica.sendNewState.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica) (γ : VsrGhost.Names) (tcp : Loc)
     (C : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool → w64 × w64)
     (a : ipv4port.IPv4Port) (k : w64) (lg : List Entry) (hk : 0 ≤ sint.Z k)
     (hkl : sint.nat k ≤ lg.length) :

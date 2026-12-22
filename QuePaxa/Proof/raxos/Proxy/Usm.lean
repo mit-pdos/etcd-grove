@@ -54,7 +54,7 @@ theorem usm_slotDec_short (γ : QNames) (i : Nat) (ids : List GoString) :
   iintro #Hinv H
   iapply (slotDec_short γ ⊤ CoPset.subseteq_top i ids) $$ Hinv H
 
-theorem wp_updateStateMachine [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : QNames) (γs : GName) (cf : QConf) (pr cb bm ebm : Loc) (sendResponse : Bool)
+theorem Proxy.updateStateMachine.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : QNames) (γs : GName) (cf : QConf) (pr cb bm ebm : Loc) (sendResponse : Bool)
     (rl : GoSlice) (slots : List Slot) (L : List (Option (List GoString))) (c : w64)
     (D : List (List GoString)) (Bm : GMap GoString Batch) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ usmShared γ γs pr cb bm ebm ∗
@@ -242,7 +242,7 @@ theorem wp_updateStateMachine [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         rw [Hcongr] at HE
         rw [Hcongr]
         repeat' (first | wp_auto | simp only [Hb, _root_.and_self, ↓reduceIte])
-        wp_apply wp_executeClientBatches γ γs pr cb bm ebm s.decidedBatch' ids Bn _ E HE HBn.2.2.2
+        wp_apply Proxy.executeClientBatches.wp_proof γ γs pr cb bm ebm s.decidedBatch' ids Bn _ E HE HBn.2.2.2
           HBn.2.1 HBn.2.2.1 $$ [Hm Hkv] as %rs %outs ⟨%E', Hm, %HE', Hkv, Hrs, Houts, %Hsto⟩
         · iframe Hcb Hst Hbm Hebm Hm Hkv Hids Hhas HknownN
         imod machineClockLb_min with #Hmclk6
@@ -360,7 +360,7 @@ theorem wp_updateStateMachine [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
             · obtain ⟨c0, hc0⟩ := Option.isSome_iff_exists.1 (Hp2.2.2 x (List.mem_flatten.2 ⟨l, hl, hxl⟩))
               rw [HBn.1 x c0 hc0]; rfl
             · simp at hl; subst hl; exact HBn.2.2.2 x hxl
-        · wp_apply wp_sendClientResponse γ pr och γo rs outs $$ [Hans]
+        · wp_apply Proxy.sendClientResponse.wp_proof γ pr och γo rs outs $$ [Hans]
           · iframe Hoch Hobag Hcode Hrs Hans
             ipureintro; exact Hrslen
           wp_for_post

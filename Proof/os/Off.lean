@@ -38,7 +38,7 @@ def os.ownOff (f : Loc) (o : w64) : IProp GF :=
 
 /-- `f.Seek(off, io.SeekStart)` on an open fd, `0 ≤ off`, at most ext4's maximum (`seekMax`): the
 offset becomes `off`. -/
-theorem os.File.Seek.wp_start (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (o off : w64)
+theorem os.File.Seek.wp_proofStart (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (o off : w64)
     (hfd : 0 ≤ fd.toInt) (h0 : 0 ≤ off.toInt) (hmax : off.toInt ≤ 0xffffffff000) :
     {{ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o }}
       (App (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Seek")) (Val #off))
@@ -79,7 +79,7 @@ theorem os.File.Seek.wp_start (f : Loc) (fd : w64) (name : GoString) (dqf : DFra
 
 /-- `f.Seek(0, io.SeekCurrent)` on an open fd, the offset `0 ≤ o`, at most ext4's maximum: `o`,
 unchanged. -/
-theorem os.File.Seek.wp_cur (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (o : w64)
+theorem os.File.Seek.wp_proofCur (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (o : w64)
     (hfd : 0 ≤ fd.toInt) (h0 : 0 ≤ o.toInt) (hmax : o.toInt ≤ 0xffffffff000) :
     {{ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o }}
       (App (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Seek")) (Val #(W64 0)))
@@ -122,7 +122,7 @@ theorem os.File.Seek.wp_cur (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
 
 /-- `f.Seek(0, io.SeekEnd)` on an open fd of a file of size at most ext4's maximum, with a fraction
 of its `OsMeta`: the size, the offset set to it; or an error, the offset unchanged. -/
-theorem os.File.Seek.wp_end (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (o : w64)
+theorem os.File.Seek.wp_proofEnd (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (o : w64)
     (dq dqm : DFrac) (d : OsFd) (m : OsMeta) (hfd : 0 ≤ fd.toInt) (hsz : m.size ≤ 0xffffffff000) :
     {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗
         osFd (GF := GF) fd dq d ∗ osMeta (GF := GF) d.ino dqm m }}
@@ -187,7 +187,7 @@ theorem os.File.Seek.wp_end (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
   · have he' : ¬ e = W64 0 := he
     simp only [decide_eq_false he', Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn as %pe #Hpe
+    wp_apply os.modelWrapErrno.wp_proofErrno _ inner name e $$ Hn as %pe #Hpe
     iapply HΦ
     iframe Hosfd Hm
     isplitl [Hfd]
@@ -206,7 +206,7 @@ first `j` bytes of `b` left it (`PwOut`, `pwPost`); on success `j = len(b)`, the
 the offset past `b`; on an error the count `n` is the bytes the attempts before the failing one
 wrote (`n ≤ j`, `n < len(b)`: the failing attempt may have landed more, which Go does not count),
 and the offset is `o + n`. -/
-theorem os.File.Write.wp_spec
+theorem os.File.Write.wp_proofSpec
     (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice) (data : List w8)
     (dqs : DFrac) (o : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List ByteG)
     (hfd : 0 ≤ fd.toInt) (hwr : d.writable = true) (h0 : 0 ≤ o.toInt) (hle : o.toNat ≤ m.size)
@@ -404,7 +404,7 @@ theorem os.File.Write.wp_spec
   · -- the attempt failed: `nn` written before it, the offset past them
     simp only [decide_eq_false he0, Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno_ok _ inner name e he0 $$ Hn Hsys as %pe #Hok
+    wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he0 $$ Hn Hsys as %pe #Hok
     try wp_auto
     wp_for_post
     iapply HΦ
@@ -480,7 +480,7 @@ theorem os.File.Write.wp_spec
 (`o + len(b) ≤ size`, `< 2^62`), the bytes held at any fractions: a non-empty prefix of `b` (one
 `read(2)`, which may be short) filled with the first of them and the offset moved past it; or an
 error, the offset unchanged. -/
-theorem os.File.Read.wp_spec (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
+theorem os.File.Read.wp_proofSpec (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
     (vs : List w8) (o : w64) (dq dqm dqb : DFrac) (d : OsFd) (m : OsMeta) (xs : List ByteG)
     (hfd : 0 ≤ fd.toInt) (hrd : d.readable = true) (h0 : 0 ≤ o.toInt) (hn : 0 < vs.length) (hn2 : vs.length ≤ 0x40000000)
     (hin : o.toNat + vs.length ≤ m.size) (hxl : xs.length = vs.length)
@@ -550,7 +550,7 @@ theorem os.File.Read.wp_spec (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac
   rotate_left
   · simp only [decide_eq_false he0, Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+    wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
     wp_for_post
     iapply HΦ
     iframe Hosfd Hm Hbs

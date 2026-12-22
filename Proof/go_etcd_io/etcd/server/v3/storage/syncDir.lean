@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/server/v3/storage/syncDir.lean`, over `fileutil.OpenDir`'s no-error
 spec and `fileutil.Fsync`'s directory spec, at any instances of the file extension, and the close of a
-directory fd with no error (`os.File.Close.wp_dirSNE`): `fileutil.syncDir`'s proof
+directory fd with no error (`os.File.Close.wp_proofDirSNE`): `fileutil.syncDir`'s proof
 (`Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/syncDir.lean`), the code being the same, with every
 error refuted by `FsNoErrOn (· = dir)`.
 -/
@@ -53,7 +53,7 @@ theorem storage.syncDir.wp_proof
   · exact (he.2 hino').elim
   subst he
   wp_auto
-  wp_apply os.File.Close.wp_dirSNE hino f fd p j .idle $$ [Hf Hfd]
+  wp_apply os.File.Close.wp_proofDirSNE hino f fd p j .idle $$ [Hf Hfd]
   · iframe; iassumption
   iintro -
   wp_auto

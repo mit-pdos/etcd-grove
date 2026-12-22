@@ -33,7 +33,7 @@ theorem TxStats.IncRebalanceTime.wp_proof : TxStats.IncRebalanceTime.spec (GF :=
   · unfold BC.core isBoltCoreP
     icases Hc with ⟨-, -, -, $, -⟩
   wp_auto
-  wp_apply_core wp_atomicAddDuration $$ [] [Ht HΦ «$res0»]
+  wp_apply_core atomicAddDuration.wp_proof $$ [] [Ht HΦ «$res0»]
   · iexact Hpkg
   imod stats_open K tx r m q ⊤ CoPset.subseteq_top $$ [Ht] with ⟨%s, Hs, Hcl⟩
   · iframe Hc Hreg Ht

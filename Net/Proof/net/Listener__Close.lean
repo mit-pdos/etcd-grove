@@ -39,9 +39,9 @@ theorem Listener.Close.wp_proof : Listener.Close.spec (GF := GF) (hG := hG) := b
   iStructNamed Ht2
   (try wp_method_call)
   wp_auto
-  wp_apply wp_TCPListener_ok t fd lc Hfdn $$ Ht
+  wp_apply TCPListener.ok.wp_proof t fd lc Hfdn $$ Ht
   (try wp_auto)
-  wp_apply wp_TCPListener_close t l v.laddr' a Q $$ Hl Hon HAU as %res %e HQ #He
+  wp_apply TCPListener.close.wp_proof t l v.laddr' a Q $$ Hl Hon HAU as %res %e HQ #He
   rcases res with _ | k
   · unfold resKind; icases He with %he; subst he
     wp_auto

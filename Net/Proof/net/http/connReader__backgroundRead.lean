@@ -172,7 +172,7 @@ theorem connReader.backgroundRead.wp_proof (wp_Read : net.Conn.Read.spec (GF := 
     wp_auto
     simp only [errorString_not_netError, Bool.false_eq_true, ↓reduceIte]
     wp_auto
-    wp_apply wp_handleReadErrorLocked cr c _ $$ [$Hc $Hcok] as Hc
+    wp_apply connReader.handleReadErrorLocked.wp_proof cr c _ $$ [$Hc $Hcok] as Hc
     ihave HrT := recvTokL_later (Gg := hG.goose_globalGS) cn true _ _ $$ HrL
     icases slice1_array _ _ $$ Hs with ⟨%arr', Hs⟩
     wp_apply wp_cr_unlock cr γ cn P hs Z cv
@@ -216,7 +216,7 @@ theorem connReader.backgroundRead.wp_proof (wp_Read : net.Conn.Read.spec (GF := 
     wp_auto
     cases ab
     · wp_auto
-      wp_apply wp_handleReadErrorLocked cr c _ $$ [$Hc $Hcok] as Hc
+      wp_apply connReader.handleReadErrorLocked.wp_proof cr c _ $$ [$Hc $Hcok] as Hc
       ihave HrT := recvTokL_later (Gg := hG.goose_globalGS) cn true _ _ $$ HrL
       icases slice1_array _ _ $$ Hs with ⟨%arr', Hs⟩
       wp_apply wp_cr_unlock cr γ cn P hs Z cv
@@ -246,7 +246,7 @@ theorem connReader.backgroundRead.wp_proof (wp_Read : net.Conn.Read.spec (GF := 
       wp_apply wp_Timeout $$ [$Hpe $Hok] as %b -
       cases b
       · wp_auto
-        wp_apply wp_handleReadErrorLocked cr c _ $$ [$Hc $Hcok] as Hc
+        wp_apply connReader.handleReadErrorLocked.wp_proof cr c _ $$ [$Hc $Hcok] as Hc
         ihave HrT := recvTokL_later (Gg := hG.goose_globalGS) cn true _ _ $$ HrL
         icases slice1_array _ _ $$ Hs with ⟨%arr', Hs⟩
         wp_apply wp_cr_unlock cr γ cn P hs Z cv

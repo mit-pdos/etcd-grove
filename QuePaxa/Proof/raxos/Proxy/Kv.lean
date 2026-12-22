@@ -60,7 +60,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions]
 
-theorem wp_residentExecute (bm : Loc) (st : pure.Store) (cs : GoSlice)
+theorem Benchmark.residentExecute.wp_proof (bm : Loc) (st : pure.Store) (cs : GoSlice)
     (cbs : List raxos.proto.client.ClientBatch) (bs : List Batch)
     (hok : ∀ b ∈ bs, ∀ c ∈ b.cmds, cmdOk c) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ kvOwn bm st ∗ cs ↦*□ cbs ∗
@@ -432,7 +432,7 @@ theorem wp_residentExecute (bm : Loc) (st : pure.Store) (cs : GoSlice)
       ipureintro; exact HM'
     · ipureintro; exact Hi.2.2.2
 
-theorem wp_Execute (bm : Loc) (st : pure.Store) (cs : GoSlice)
+theorem Benchmark.Execute.wp_proof (bm : Loc) (st : pure.Store) (cs : GoSlice)
     (cbs : List raxos.proto.client.ClientBatch) (bs : List Batch)
     (hok : ∀ b ∈ bs, ∀ c ∈ b.cmds, cmdOk c) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ kvOwn bm st ∗ cs ↦*□ cbs ∗
@@ -449,7 +449,7 @@ theorem wp_Execute (bm : Loc) (st : pure.Store) (cs : GoSlice)
     icases Hkv with ⟨%kvm, %M, #Hmode, -⟩
     iexact Hmode
   wp_auto
-  wp_apply wp_residentExecute bm st cs cbs bs hok $$ [Hkv Hrep] as %rs %outs H
+  wp_apply Benchmark.residentExecute.wp_proof bm st cs cbs bs hok $$ [Hkv Hrep] as %rs %outs H
   · iframe Hkv Hrep Hcs
   wp_end
 

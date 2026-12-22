@@ -30,7 +30,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.newFileEncoder.wp_proof
   intro f fd name dqf o prev hfd h0 hmax
   wp_start as ⟨#Htab, Hf, Ho⟩
   try wp_auto
-  wp_apply (os.File.Seek.wp_cur f fd name dqf o hfd h0 hmax) $$ [Hf Ho] as ⟨Hf, Ho⟩
+  wp_apply (os.File.Seek.wp_proofCur f fd name dqf o hfd h0 hmax) $$ [Hf Ho] as ⟨Hf, Ho⟩
   · iframe
   try wp_auto
   wp_apply (wp_newEncoder (wal.fileWi f) prev o (by exact h0)

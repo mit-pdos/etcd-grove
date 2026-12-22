@@ -52,7 +52,7 @@ caller gives the slice back (with or without the capacity).
 (out_size C3, 2026-11-12) At the message's content (`msgPtsCC`, a received `MsgApp`'s form, its
 entries' slice read-only): the entry objects are lent at their contents (`entRoC`), so that
 `handleAppendEntries` appends them to the log with their sizes (`msgInC`). The `Entries` field is
-read through `GetEntries`'s body (`wp_Message_GetEntries_field`): the getter's spec, over today's
+read through `GetEntries`'s body (`raftpb.Message.GetEntries.wp_proofField`): the getter's spec, over today's
 form, does not say that the slice it returns is the field's. The message is given back without the
 capacity (`maybeAppend` may adopt it). -/
 abbrev logSliceFromMsgApp.spec : Prop :=

@@ -210,7 +210,7 @@ theorem wp_root_count
     obtain ⟨rfl, rfl⟩ := hw'
     icases wtxWQ_page_srcLoc K tx r m q X bl B B.ib.root' p pg hB hlive hw hsrc hpa $$ Hw
       with ⟨Hw, #Hsrc⟩
-    wp_apply WFirst.wp_count_page hCnt K tx r m q X ptr ⟨p, nd, i⟩ (pgSrc B) pg hnn h16
+    wp_apply WFirst.elemRef.count.wp_proofPage hCnt K tx r m q X ptr ⟨p, nd, i⟩ (pgSrc B) pg hnn h16
       $$ [Hw He] as ⟨Hw, He⟩
     · iframe; iframe #
     have hl : ws.length = pageCount pg := by rw [hws, pageWs_length]
@@ -222,7 +222,7 @@ theorem wp_root_count
     omega
   · obtain ⟨rn, hrn, hlv, hrws⟩ := hnode hnn
     icases wtxWQ_node_len K tx r m q X bl B _ rn hB hrn hlv $$ Hw with ⟨Hw, %H63⟩
-    wp_apply WFirst.wp_count_node K tx r m q X bl B ptr ⟨p, nd, i⟩ rn hB hnn hrn hlv $$ [Hw He]
+    wp_apply WFirst.elemRef.count.wp_proofNode K tx r m q X bl B ptr ⟨p, nd, i⟩ rn hB hnn hrn hlv $$ [Hw He]
       as ⟨Hw, He⟩
     · iframe
     rw [hrws]

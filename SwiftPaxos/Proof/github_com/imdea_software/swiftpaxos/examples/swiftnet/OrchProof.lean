@@ -133,7 +133,7 @@ theorem examples.swiftnet.Orch.wp_proof
   · iPkgInit
   wp_apply (_root_.Perennial.math.rand.wp_Intn_pos (GF := netDistGF)) (W64 8) (by decide)
     as %x %Hx
-  wp_apply wp_callTime as %d -
+  wp_apply callTime.wp_proof as %d -
   ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
   have hlen' : sint.Z addrs.len = (nClients : Int) := by
     have h1 := Hal.1; have h2 := Hal.2

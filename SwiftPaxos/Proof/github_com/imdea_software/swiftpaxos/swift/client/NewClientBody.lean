@@ -65,7 +65,7 @@ theorem NewClient.wp_proofI (facts : ClientPkgFacts)
   wp_apply (wp_map_make1 (K := swift.CommandId) (V := Loc)) as %mfast Hmfast
   wp_apply (wp_map_make1 (K := swift.CommandId) (V := Unit)) as %malready Hmalready
   iStructNamed «$r0»
-  wp_apply rpc.wp_NewTableId (W8 9) as %t Ht
+  wp_apply rpc.NewTableId.wp_proofCore (W8 9) as %t Ht
   wp_apply wp_initCs _ t _ $$ [$cs $Ht] as ⟨%vcs, %M, %idn, Hcs, Ht, HfR, HfFAC, HfLSA, HfA, HfFA,
     HfAk, HfOA, %HM⟩
   obtain ⟨hcl, hseqb, hcid, hseqn, hfast, hll, hdt, hsl, hrl, hwl⟩ := Hpure

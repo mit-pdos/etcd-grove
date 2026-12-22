@@ -10,9 +10,12 @@ import specs:
              not under a `Spec`/`Proof` root (`Spec/`, `Proof/`, a part's `<Part>/Spec/`, ...)
     spec     a module under a `Spec` root
     defs     a module under a `Proof` root that is neither a proof file nor a linking module:
-             shared definitions, invariants, lemmas (`Defs`, `Inv*`, `Base`, `SpecResults`, ...)
+             shared definitions, invariants, lemmas (`Defs`, `Inv*`, `Base`, `SpecResults`, ...),
+             or a module listed in `etc/tier-defs.txt`
     proof    a `Proof` module declaring `theorem`/`axiom <F>.wp_proof` or a variant of it
-             (`<F>.wp_proofSnapM`, `<F>.wp_proof_crash`: one function's proof)
+             (`<F>.wp_proofSnapM`, `<F>.wp_proof_crash`: one function's proof), unless listed in
+             `etc/tier-defs.txt` (a lemma module other proofs share: it proves small functions, or
+             variants of a spec, as `<F>.wp_proof<Variant>` beside its definitions; it stays defs)
     linking  a `Proof` module named `Link`, `Results`, `TopLevelRobustness`, `*Linked` (`Linked`, `MainLinked`,
              `TracedLinked`, ...) or `Adequacy*`, or listed in `etc/tier-linking.txt` (a module
              that composes linked results under another name)
@@ -48,6 +51,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "etc"))
 from proof_roots import PART_ROOTS  # noqa: E402
+from tier_defs import tier_defs  # noqa: E402
 
 BASELINE = os.path.join(ROOT, "etc", "tier-baseline.txt")
 LINKING_LIST = os.path.join(ROOT, "etc", "tier-linking.txt")
@@ -98,7 +102,7 @@ def tier(m, text, extra_linking):
     base = m.rsplit(".", 1)[-1]
     if base in LINKING_NAMES or base.endswith("Linked") or base.startswith("Adequacy") or m in extra_linking:
         return "linking"
-    if WP_PROOF.search(COMMENT.sub("", text)):
+    if m not in tier_defs() and WP_PROOF.search(COMMENT.sub("", text)):
         return "proof"
     return "defs"
 
@@ -118,6 +122,10 @@ def classify():
     for m in sorted(extra):
         if m not in mods:
             sys.exit(f"tier: {LINKING_LIST}: {m} is not a module of this repository")
+    for m in sorted(tier_defs()):
+        if m not in mods or not WP_PROOF.search(COMMENT.sub("", mods[m])):
+            sys.exit(f"tier: etc/tier-defs.txt: {m} is not a module of this repository declaring a "
+                     "`<F>.wp_proof` (remove the line)")
     tiers = {m: tier(m, t, extra) for m, t in mods.items()}
     edges = []
     for m, t in mods.items():

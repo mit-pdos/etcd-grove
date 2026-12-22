@@ -221,7 +221,7 @@ theorem srvReadyCh_after (s : Loc) (P : IProp GF) [Persistent P] [Timeless P] :
     iexact HP
   itrivial
 
-theorem EtcdServer.ReadyNotify.wp_at (s : Loc) (P : IProp GF) :
+theorem EtcdServer.ReadyNotify.wp_proofAt (s : Loc) (P : IProp GF) :
   {{ srvReadyRecvAt s P }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ReadyNotify")) (Val #()))
   {{ (rdc : GoChan), RET #rdc; ∃ γ : ChanNames, ownBroadcastChan rdc γ iprop(|={⊤}=> P) .Unknown }} := by

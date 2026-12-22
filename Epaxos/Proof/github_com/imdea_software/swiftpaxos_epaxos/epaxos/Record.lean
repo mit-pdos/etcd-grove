@@ -29,7 +29,7 @@ variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
-theorem wp_recordInstanceMetadata (r rr inst : Loc) :
+theorem Replica.recordInstanceMetadata.wp_proof (r rr inst : Loc) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"Durable" ↦□ false }}
       (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"recordInstanceMetadata"))
         (Val #inst))
@@ -38,7 +38,7 @@ theorem wp_recordInstanceMetadata (r rr inst : Loc) :
   wp_auto
   wp_end
 
-theorem wp_recordCommands (r rr : Loc) (cs : GoSlice) :
+theorem Replica.recordCommands.wp_proof (r rr : Loc) (cs : GoSlice) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"Durable" ↦□ false }}
       (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"recordCommands"))
         (Val #cs))

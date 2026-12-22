@@ -104,7 +104,7 @@ theorem np_repCB_nil (v : raxos.proto.client.ClientBatch) (h1 : v.Sender' = W64 
 variable [raxos.replica.src.Assumptions]
 
 /-- `Init(0, name, 8, 8)`: the resident store, empty. -/
-theorem wp_Init_0 (name : w32) :
+theorem Init.wp_proof0 (name : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src }}
       (App (App (App (App (Val (@! raxos.replica.src.Init)) (Val #(W64 0))) (Val #name))
         (Val #(W64 8))) (Val #(W64 8)))
@@ -126,7 +126,7 @@ theorem wp_Init_0 (name : w32) :
   iframe #
 
 /-- `pr.RegisterRPC(obj, code)`: a new pair in the table. -/
-theorem wp_RegisterRPC (pr rt : Loc) (RT : GMap w8 Loc) (obj : GoInterface) (code : w8) :
+theorem Proxy.RegisterRPC.wp_proof (pr rt : Loc) (RT : GMap w8 Loc) (obj : GoInterface) (code : w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         pr.[Proxy, go!"rpcTable"] ↦□ rt ∗ rt ↦$ RT }}
       (App (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"RegisterRPC")) (Val #obj))

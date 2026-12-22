@@ -49,7 +49,7 @@ theorem msgAt_preAcceptOK (p : Loc) (mm : model.PreAcceptOKM) :
   unfold msgAt; exact .rfl
 
 set_option maxHeartbeats 8000000 in
-theorem handlePreAcceptOK_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
+theorem EPaxosRMWHandler.handlePreAcceptOK.wp_proof' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.PreAcceptOKM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.preAcceptOK m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -132,7 +132,7 @@ theorem handlePreAcceptOK_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
     iframe Hparti Hval Hxs Hprop Hscr Hep Hcoord
     ipureintro; exact Hid
   have hst : c.status = model.St.PREACCEPTED := by rw [← Hivf.2.1, Hif]; rfl
-  wp_apply wp_isInitialBallot
+  wp_apply isInitialBallot.wp_proof
   rw [Hivf.1]
   generalize hb0 : model.isInitialBallot c.ballot = b0
   cases b0
@@ -178,7 +178,7 @@ theorem handlePreAcceptOK_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
     icases Hfix with ⟨%pS, %alS, %addrs, %st, %cPA, %cA, %cC, %cCS, %cPAR, %cPAO, %cAR, %cEx,
       #H, -⟩
     iexact H
-  wp_apply (h2b.fastPathQuorum_wp r gR h) $$ [$HR' $HgR $HN $HThr]
+  wp_apply (h2b.EPaxosRMWHandler.fastPathQuorum.wp_proof r gR h) $$ [$HR' $HgR $HN $HThr]
   rw [f4]
   have hd1 : decide (sint.Z (model.FPQ - W64 1) ≤ sint.Z (lb.preAcceptOKs + W64 1)) =
       model.sge (paokLB lb).preAcceptOKs (model.FPQ - 1) := rfl
@@ -201,7 +201,7 @@ theorem handlePreAcceptOK_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
     obtain ⟨s2, hs2, hs', hbc⟩ := leaderCommit_cases s s' outs _ _ c _ hlc
     clear hlc
     wp_auto
-    wp_apply wp_isInitialBallot
+    wp_apply isInitialBallot.wp_proof
     rw [Hivf.1, hb0]
     icases epaxosRest_ctrs h $$ Hrest with ⟨%v1, %v2, %v3, %v4, Hcf, Hhp, Hsl, Hwd, Hrestc⟩
     wp_auto
@@ -446,8 +446,8 @@ theorem handlePreAcceptOK_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
           · iexists pps; iframe # ∗; ipureintro; exact ⟨Hppl, Hpnil⟩
           · ipureintro; exact Hgbf3
     -- the tail: records, stats, the commit's broadcast
-    wp_apply (wp_recordInstanceMetadata h r gR) $$ [$HR' $HgR $HDur]
-    wp_apply (wp_sync h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.recordInstanceMetadata.wp_proof h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.sync.wp_proof h r gR) $$ [$HR' $HgR $HDur]
     icases h2Fixed_stats k gR h $$ Hfix with ⟨%st, #HSt, #Hstats⟩
     wp_auto
     wp_apply StatsMap.Increment.wp' $$ [Hstats] as %_ -
@@ -558,8 +558,8 @@ theorem handlePreAcceptOK_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
       obtain ⟨hss, hbc⟩ := hcases
       icases epaxosRest_ctrs h $$ Hrest with ⟨%v1, %v2, %v3, %v4, Hcf, Hhp, Hsl, Hwd, Hrestc⟩
       wp_auto
-      wp_apply wp_isInitialBallot
-      wp_apply (h2b.fastPathQuorum_wp r gR h) $$ [$HR' $HgR $HN $HThr]
+      wp_apply isInitialBallot.wp_proof
+      wp_apply (h2b.EPaxosRMWHandler.fastPathQuorum.wp_proof r gR h) $$ [$HR' $HgR $HN $HThr]
       h2c_printf
       ihave Hrest := Hrestc $$ Hcf Hhp Hsl Hwd
       dsimp only
@@ -632,7 +632,7 @@ theorem handlePreAcceptOK_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin m
     (m : model.PreAcceptOKM) : epHandlerSpec γ ρ k r h go!"handlePreAcceptOK" (.preAcceptOK m) := by
   intro p t s s' outs hstep
   iintro %Φ ⟨#Hpkg, #Hrep, Hown, Hpend, Hh, Hmsg⟩ HΦ
-  iapply (handlePreAcceptOK_wp' γ ρ k r h p m t s s' outs hstep) $$ [Hown Hpend Hh Hmsg] HΦ
+  iapply (EPaxosRMWHandler.handlePreAcceptOK.wp_proof' γ ρ k r h p m t s s' outs hstep) $$ [Hown Hpend Hh Hmsg] HΦ
   iframe # ∗
 
 end

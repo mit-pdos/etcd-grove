@@ -65,7 +65,7 @@ theorem hex_get_and (y : w8) :
     word)
 
 /-- `appendStringComplex(dst, s, i)`, for `0 ≤ i ≤ len(s)`: appends to `dst`. -/
-theorem wp_appendStringComplex
+theorem appendStringComplex.wp_proof
     (wp_DecodeRuneInString : unicode.utf8.DecodeRuneInString.spec (GF := GF) (hG := hG))
     (dst : GoSlice) (bs : List w8) (s : GoString) (i : w64)
     (hi : 0 ≤ sint.Z i ∧ sint.Z i ≤ s.length) :
@@ -183,7 +183,7 @@ theorem wp_appendStringComplex
       iframe)
 
 /-- `Encoder.AppendString(dst, s)`: appends a non-empty encoding of `s` to `dst`. -/
-theorem wp_AppendString
+theorem Encoder.AppendString.wp_proof
     (wp_DecodeRuneInString : unicode.utf8.DecodeRuneInString.spec (GF := GF) (hG := hG))
     (e : Encoder) (dst : GoSlice) (bs : List w8) (s : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.rs.zerolog.internal.json ∗
@@ -229,7 +229,7 @@ theorem wp_AppendString
     rw [ite_eq_left ⟨by word, by word⟩]
     try wp_auto
     cases x <;> simp only [Bool.not_false, Bool.not_true] <;> wp_auto
-    · wp_apply (wp_appendStringComplex wp_DecodeRuneInString _ _ _ _ ⟨by word, by word⟩)
+    · wp_apply (appendStringComplex.wp_proof wp_DecodeRuneInString _ _ _ _ ⟨by word, by word⟩)
         $$ [$Hb $Hcap] as %d' ⟨%q', Hb, Hcap⟩
       try wp_auto
       wp_apply wp_slice_literal
@@ -277,7 +277,7 @@ theorem wp_AppendString
     simp
 
 /-- `Encoder.AppendKey(dst, key)`, for a non-empty `dst`: appends to it. -/
-theorem wp_AppendKey
+theorem Encoder.AppendKey.wp_proof
     (wp_DecodeRuneInString : unicode.utf8.DecodeRuneInString.spec (GF := GF) (hG := hG))
     (e : Encoder) (dst : GoSlice) (bs : List w8) (s : GoString) (hne : bs ≠ []) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.rs.zerolog.internal.json ∗
@@ -306,7 +306,7 @@ theorem wp_AppendKey
   · try wp_auto
     wp_method_call
     try wp_auto
-    wp_apply (wp_AppendString wp_DecodeRuneInString) $$ [$Hb $Hcap] as %d'' ⟨%q', Hb, Hcap, -⟩
+    wp_apply (Encoder.AppendString.wp_proof wp_DecodeRuneInString) $$ [$Hb $Hcap] as %d'' ⟨%q', Hb, Hcap, -⟩
     try wp_auto
     wp_apply wp_slice_literal
     isplitr
@@ -330,7 +330,7 @@ theorem wp_AppendKey
     try wp_auto
     wp_method_call
     try wp_auto
-    wp_apply (wp_AppendString wp_DecodeRuneInString) $$ [$Hb $Hcap] as %d'' ⟨%q', Hb, Hcap, -⟩
+    wp_apply (Encoder.AppendString.wp_proof wp_DecodeRuneInString) $$ [$Hb $Hcap] as %d'' ⟨%q', Hb, Hcap, -⟩
     try wp_auto
     wp_apply wp_slice_literal
     isplitr

@@ -3,8 +3,8 @@
 Lean-first (no Rocq counterpart). Over the sealed definitions of `Api.lean` (imported with `import
 all`).
 
-`metricsTxnWrite_PutT`: `metricsTxnWrite.Put`'s proof with the trace lent at its emptiness `te` (as
-`RangeApi`'s `metricsTxnWrite_RangeT`). `DeleteRange` is `metricsTxnWrite.DeleteRange.spec` at the
+`metricsTxnWrite.Put.wp_proofT`: `metricsTxnWrite.Put`'s proof with the trace lent at its emptiness `te` (as
+`RangeApi`'s `metricsTxnWrite.Range.wp_proofT`). `DeleteRange` is `metricsTxnWrite.DeleteRange.spec` at the
 API's trace part (`True`); its log facts are the write transaction's after the deletes
 (`RangeApi.isTxnWriteT_small`: the index writer's `IdxWf`).
 -/
@@ -40,7 +40,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc
 
 /-- **`metricsTxnWrite.Put` with the trace lent at its emptiness** (see the header). -/
-theorem metricsTxnWrite_PutT (hPut : mvcc.storeTxnWrite.Put.spec (GF := GF) (hG := hG)) :
+theorem metricsTxnWrite.Put.wp_proofT (hPut : mvcc.storeTxnWrite.Put.spec (GF := GF) (hG := hG)) :
     ∀ (trace : Loc) (mw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
       (puts deletes putSize : w64) (key value : GoSlice) (k v : GoString) (leaseID : w64)
       (L : List w64) (crev : Int) (te : Bool) (w : Option lease.LWin),
@@ -84,7 +84,7 @@ theorem metricsTxnWrite.Put.wp_api (hPut : mvcc.storeTxnWrite.Put.spec (GF := GF
   subst hm
   have hl : mvccLeases γ = (γ.withPhys p).leases := rfl
   rw [hl]
-  iapply (metricsTxnWrite_PutT hPut trace t0 s (γ.withPhys p) σ.log pend puts deletes putSize key value
+  iapply (metricsTxnWrite.Put.wp_proofT hPut trace t0 s (γ.withPhys p) σ.log pend puts deletes putSize key value
       k vv leaseID L σ.crev te w) $$ [Htx Hte Hown] [HΦ Hback]
   · iframe Hpkg Htx Hte Hkey Hval Hown
     ipureintro; exact ⟨Hklen, Hkvb, Hlease, Hwm⟩

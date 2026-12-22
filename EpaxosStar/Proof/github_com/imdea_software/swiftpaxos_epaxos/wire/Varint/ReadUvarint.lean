@@ -37,7 +37,7 @@ set_option goose.wp.extras true
 
 variable [EpBufioDeps GF]
 
-theorem epaxos.readUvarint.spec_holds (br : Loc) (rd : BufRd GF) (R : List w8) :
+theorem epaxos.readUvarint.wp_proofHolds (br : Loc) (rd : BufRd GF) (R : List w8) :
   {{ pkgInit_epaxos ∗ isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ rdOwn br rd R ∗ nextIs rd R uvarintEnc (fun n => n < 2 ^ 64) }}
     (App (Val (@! epaxos.readUvarint)) (Val #(brIface br)))
   {{ (u : w64) (err : GoInterface), RET (PairV #u #err);

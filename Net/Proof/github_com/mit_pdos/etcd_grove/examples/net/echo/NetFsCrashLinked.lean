@@ -11,7 +11,7 @@ commands `cmd/server` and `cmd/client`, `TopLevelDefs.lean`), the address `[SrvA
 unset, echo's protocol (`echoInvs`, `Defs.lean`), which is global ghost state and so survives the
 server's crashes; the server's precondition in a generation is the protocol and its empty package
 state, which every crash gives back (the file system's crash rest is not needed: the server keeps
-nothing on disk); each program is safe by the same `wp_main` lemmas. The programs are proved over any
+nothing on disk); each program is safe by the same `main.wp_proof` lemmas. The programs are proved over any
 extensions with the net extension (`[HasExt netExt]`), so nothing of echo's proof changes.
 
 The theorem is weaker than `echo_crash_robust` (every machine may crash, over `[netExt]` alone), and
@@ -134,7 +134,7 @@ theorem echo_netfs_mixed_robust [GoGlobalContext] [lctx : GoLocalContext] [sem :
       · rw [show boot_serverNF = bootNF cmd.server.initialize' cmd.server.main from rfl]
         iapply wp_bootNF cmd.server.initialize' cmd.server.main _ cmd.server.getIsPkgInit
             (cmd.server.wp_initialize' _ cmd.server.getIsPkgInit_wf) _
-            (cmd.server.wp_main net.Listen.wp_proof net.Listener.Accept.wp_proof
+            (cmd.server.main.wp_proof net.Listen.wp_proof net.Listener.Accept.wp_proof
               (wire.ReadFull.wp_proof net.Conn.Read.wp_proof) net.Conn.Write.wp_proof
               net.Conn.Close.wp_proof γm) $$ [] Hgs
         iframe Hinvs Hplan
@@ -157,7 +157,7 @@ theorem echo_netfs_mixed_robust [GoGlobalContext] [lctx : GoLocalContext] [sem :
       rw [show boot_clientNF = bootNF cmd.client.initialize' cmd.client.main from rfl]
       iapply wp_bootNF cmd.client.initialize' cmd.client.main _ cmd.client.getIsPkgInit
           (cmd.client.wp_initialize' _ cmd.client.getIsPkgInit_wf) _
-          (cmd.client.wp_main wire.wp_RandomBytes net.Dial.wp_proof (wire.ReadFull.wp_proof net.Conn.Read.wp_proof)
+          (cmd.client.main.wp_proof wire.wp_RandomBytes net.Dial.wp_proof (wire.ReadFull.wp_proof net.Conn.Read.wp_proof)
             net.Conn.Write.wp_proof net.Conn.Close.wp_proof γm) $$ [] Hgs
       iframe Hinvs Hplan
   isplitl []

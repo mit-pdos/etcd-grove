@@ -222,7 +222,7 @@ theorem MainLogger.wp_proof
     ihave #Hcci : context.isClosedchanInit (GF := GF) $$ []
     · iapply context.isClosedchanInit_of_init
       iPkgInit
-    -- (P4-11) the run through `MainLogger.wp_runC` at `K = false` and the view's lessor `c.ls idm`: the `Serve` step
+    -- (P4-11) the run through `MainLogger.wp_proofRunC` at `K = false` and the view's lessor `c.ls idm`: the `Serve` step
     -- from `Serve_dist` (`memberUpLK_false`), the `NewServer` step from `NewServer_dist` (below)
     have hServe : ∀ γl, γl = c.ls idm → MainLogger.serveStepC (GF := GF) (hG := hG) false γl lg m idm lm c.view := by
       rintro γl rfl s ρ' E₀' γn' Hcg'
@@ -241,7 +241,7 @@ theorem MainLogger.wp_proof
         · iapply kvWlIsM_none; iexact Hpin
         rw [← etcdAddrAt_eq_W]; iexact Ha
       iapply HΦ; itrivial
-    iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_WALDir wp_CorruptionChecker wp_Start wp_ListenProto
+    iapply (MainLogger.wp_proofRunC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_WALDir wp_CorruptionChecker wp_Start wp_ListenProto
         wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv Hmux false (· = c.ls idm)
         (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe
         -- (#99 boot8, design (b)) the peer hashKV route's answer contract: the cluster's (`hkvMemberAns`), which the

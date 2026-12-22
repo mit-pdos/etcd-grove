@@ -34,7 +34,7 @@ variable [encoding.json.Assumptions] [C : models_lab.jsoncodec.JsonCodec GF]
 theorem vsrwire.decodeFrame.wp
     (wp_Decode_frame : pkg.events.Decoder.Decode_frame.spec (GF := GF) (hG := hG)) :
     vsrwire.decodeFrame.spec (GF := GF) (hG := hG) :=
-  examples.vsrwire.decodeFrame.wp' wp_Decode_frame
+  examples.vsrwire.decodeFrame.wp_proof' wp_Decode_frame
 
 theorem vsrwire.init0.wp : vsrwire.init0.spec (GF := GF) (hG := hG) :=
   examples.vsrwire.init0.wp'

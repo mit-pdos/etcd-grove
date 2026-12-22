@@ -307,7 +307,7 @@ abbrev applyAllPinnedLaw (fresh : Bool) (key : Option GName) [mvccSem : go_etcd_
             lastTermIs A' sv.Metadata'.Term'⌝ }}
 
 set_option maxHeartbeats 12000000 in
-theorem applyAll_snapPinned_of_snapshot [HasExt reflectExt] (fresh : Bool) (key : Option GName) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot [HasExt reflectExt] (fresh : Bool) (key : Option GName) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     (hSnapshot : snapPinnedLaw L fresh key) : applyAllPinnedLaw L fresh key := by
   letI : GooseLocalGS etcdDistGF := atCtx L

@@ -29,7 +29,7 @@ variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
 
 attribute [local instance] HeapGS.goose_globalGS
 
-theorem wp_NewTimerWithCancel : NewTimerWithCancel_spec (GF := GF) (hG := hG) := by
+theorem common.NewTimerWithCancel.wp_proof : NewTimerWithCancel_spec (GF := GF) (hG := hG) := by
   intro d
   wp_start
   wp_auto
@@ -47,7 +47,7 @@ theorem wp_NewTimerWithCancel : NewTimerWithCancel_spec (GF := GF) (hG := hG) :=
   iframe
   isplitl [] <;> iassumption
 
-theorem wp_SetTimeoutFuntion : SetTimeoutFuntion_spec (GF := GF) (hG := hG) := by
+theorem common.TimerWithCancel.SetTimeoutFuntion.wp_proof : SetTimeoutFuntion_spec (GF := GF) (hG := hG) := by
   intro t d f0 f
   wp_start as Ht
   iunfold timerOwn at Ht
@@ -59,7 +59,7 @@ theorem wp_SetTimeoutFuntion : SetTimeoutFuntion_spec (GF := GF) (hG := hG) := b
   iframe
   isplitl [] <;> iassumption
 
-theorem wp_Start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Start_spec (GF := GF) (hG := hG) := by
+theorem common.TimerWithCancel.Start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Start_spec (GF := GF) (hG := hG) := by
   intro t d f
   wp_start as ⟨Ht, Hwp⟩
   iunfold timerOwn at Ht

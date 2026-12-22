@@ -98,7 +98,7 @@ variable [os.Assumptions] [go.BasicIntoValInj]
 /-- `readNames(d)`, `d` the directory `j` (a spine to it), with a fraction of the call permission
 and of a claim on names `N` of `j`: every name returned is valid, a name of `N` is returned iff it is
 there, at most once; or `ok = false`. -/
-theorem wp_readNamesS (d : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) (N : NameSet)
+theorem readNames.wp_proofS (d : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) (N : NameSet)
     (dqn : DFrac) (h : NamesH) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
         osNames j N dqn h }}
@@ -110,7 +110,7 @@ theorem wp_readNamesS (d : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp
           (∀ b, N.Mem b → names.count b ≤ 1)⌝ ∗ sl ↦* names) }} := by
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm, Hn⟩
   (try wp_auto)
-  wp_apply os.Open.wp_dirS d R j dq qc $$ [Hinv Hsi Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
+  wp_apply os.Open.wp_proofDirS d R j dq qc $$ [Hinv Hsi Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
   · iframe; isplitl [] <;> iassumption
   icases Hr with (⟨%fd, %herr, Hf, Hoff, Hfd⟩ | %herr)
   rotate_left
@@ -124,13 +124,13 @@ theorem wp_readNamesS (d : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp
     ileft; ipureintro; rfl
   subst herr
   (try wp_auto)
-  wp_apply os.File.Readdirnames.wp_dirS f fd d (DFrac.own 1) R dq j N dqn h _ (by decide)
+  wp_apply os.File.Readdirnames.wp_proofDirS f fd d (DFrac.own 1) R dq j N dqn h _ (by decide)
     $$ [Hinv Hsi Hf Hoff Hfd Hn Hp] as %sl %err ⟨Hf, Hn, Hp, Hr⟩
   · iframe; isplitl [] <;> iassumption
   icases Hr with (⟨%names, %hn, Hsl, Hfd⟩ | ⟨⟨%e, %he, Hpe, -⟩, %r0, %rs, Hfd⟩)
   · obtain ⟨rfl, hok, hmem, hcnt, -⟩ := hn
     (try wp_auto)
-    wp_apply os.File.Close.wp_dirS f fd d j _ $$ [Hinv Hf Hfd] as %e -
+    wp_apply os.File.Close.wp_proofDirS f fd d j _ $$ [Hinv Hf Hfd] as %e -
     · iframe; iexact Hinv
     (try wp_auto)
     iapply HΦ
@@ -141,7 +141,7 @@ theorem wp_readNamesS (d : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp
     ipureintro
     exact ⟨rfl, hok, hmem, hcnt⟩
   · (try wp_auto)
-    wp_apply os.File.Close.wp_dirS f fd d j _ $$ [Hinv Hf Hfd] as %e' -
+    wp_apply os.File.Close.wp_proofDirS f fd d j _ $$ [Hinv Hf Hfd] as %e' -
     · iframe; iexact Hinv
     icases os.errnoPathErr_ne err e $$ Hpe with %herr
     cases err with
@@ -152,7 +152,7 @@ theorem wp_readNamesS (d : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp
     iframe
     ileft; ipureintro; rfl
 
-theorem wp_newData :
+theorem newData.wp_proof :
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.mit_pdos.etcd_grove.examples.osfs.walfs.newData)) (Val #()))
     {{ (sl : GoSlice), RET #sl; sl ↦* dataC }} := by

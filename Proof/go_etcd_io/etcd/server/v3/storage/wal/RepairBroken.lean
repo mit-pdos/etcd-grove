@@ -11,7 +11,7 @@ whose program half `Repair` holds (`walLastOpen`):
   commit the name logged in the claim's history and lent (`walBrokenQ`), the new file whole and empty
   (`crTr`).
 * `repBroken_tripleOld`: a leftover file `i` at `bt` (a previous `Repair`'s), already lent by
-  `walInv_lendOther` (its `trFile i False`): `os.OpenFile.wp_truncS`, nothing logged, the file truncated.
+  `walInv_lendOther` (its `trFile i False`): `os.OpenFile.wp_proofTruncS`, nothing logged, the file truncated.
 -/
 module
 
@@ -112,7 +112,7 @@ theorem repBroken_tripleOld (R : Roots) (dir : GoString) (dq dqn : DFrac) (j : I
   obtain ⟨hfl, -, htr⟩ := walOpenFlag_ok
   unfold fileutil.OpenTriple
   iintro %Ψ ⟨#Hospkg, #Hos, #Hsi, Hp, Hn, Hperm, Htr⟩ HΨ
-  iapply os.OpenFile.wp_truncS dir bt (wal.walOpenFlag true) (W32 384) R j i (.except X) dq dqn hj qc
+  iapply os.OpenFile.wp_proofTruncS dir bt (wal.walOpenFlag true) (W32 384) R j i (.except X) dq dqn hj qc
     hfl htr (os.CreatePermOk_of_perm _ (by decide)) hb hN hcur $$ [$Hospkg $Hos $Hsi $Hp $Hn $Hperm $Htr]
   inext
   iintro %f %err ⟨Hp, Hn, Hperm, Htr, Hr⟩

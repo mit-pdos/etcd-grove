@@ -42,7 +42,7 @@ private abbrev os.File.Close.tripleNE : Prop :=
     (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #()))
   {{ RET #(interface.nil : GoInterface); os.ownFile f (-1 : w64) name (DFrac.own 1) }}
 
-private theorem os.File.Close.wp_old : os.File.Close.tripleOld (GF := GF) (hG := hG) := by
+private theorem os.File.Close.wp_proofOld : os.File.Close.tripleOld (GF := GF) (hG := hG) := by
   intro f fd name d
   unfold os.ownFile
   wp_start as ⟨#Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hosfd, Hlt⟩
@@ -73,7 +73,7 @@ private theorem os.File.Close.wp_old : os.File.Close.tripleOld (GF := GF) (hG :=
     (repeat' isplitl []) <;> iassumption
   · rw [decide_eq_false he]
     try wp_auto
-    wp_apply os.wp_wrapErrno_ok _ inner name e he $$ Hn Hsys as %pe #Hok
+    wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he $$ Hn Hsys as %pe #Hok
     ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
     iapply HΦ
     iframe Hokn
@@ -81,7 +81,7 @@ private theorem os.File.Close.wp_old : os.File.Close.tripleOld (GF := GF) (hG :=
     iframe
     (repeat' isplitl []) <;> iassumption
 
-private theorem os.File.Close.wp_NE : os.File.Close.tripleNE (GF := GF) (hG := hG) := by
+private theorem os.File.Close.wp_proofNE : os.File.Close.tripleNE (GF := GF) (hG := hG) := by
   intro Sio _ hS f fd name d
   unfold os.ownFile
   wp_start as ⟨#Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hosfd, Hlt⟩
@@ -114,7 +114,7 @@ theorem os.File.Close.wp_proof : os.File.Close.spec (GF := GF) (hG := hG) := by
   by_cases hne : FsNoErr
   · obtain ⟨Sio, hSio, hs1, hs2, hsp⟩ := hne
     haveI := hs1
-    iapply os.File.Close.wp_NE Sio hSio f fd name d $$ Hpre
+    iapply os.File.Close.wp_proofNE Sio hSio f fd name d $$ Hpre
     inext
     iintro Hfo
     iapply HΦ
@@ -122,7 +122,7 @@ theorem os.File.Close.wp_proof : os.File.Close.spec (GF := GF) (hG := hG) := by
     isplitl []
     · ipureintro; left; rfl
     iapply EtcdGrove.fmtErrorOkOrNil_nil
-  · iapply os.File.Close.wp_old f fd name d $$ Hpre
+  · iapply os.File.Close.wp_proofOld f fd name d $$ Hpre
     inext
     iintro %err ⟨Hfo, #Hok⟩
     iapply HΦ

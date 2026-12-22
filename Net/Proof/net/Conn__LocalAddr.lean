@@ -36,7 +36,7 @@ theorem Conn.LocalAddr.wp_proof : Conn.LocalAddr.spec (GF := GF) (hG := hG) := b
   iStructNamed Hv
   (try wp_method_call)
   wp_auto
-  wp_apply wp_conn_ok _ fd Hfdn $$ conn
+  wp_apply conn.ok.wp_proof _ fd Hfdn $$ conn
   iStructNamed conn
   wp_auto
   iapply HΦ

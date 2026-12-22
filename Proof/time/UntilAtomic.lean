@@ -62,7 +62,7 @@ theorem time.Until.now_secOf_lt (now : _root_.Perennial.time.Time) (sec : w64)
   rw [e]
   omega
 
-theorem time.Until.atomic_wp_proof
+theorem time.Until.wp_proofAtomic
     (wp_runtimeIsBubbled : _root_.Perennial.time.runtimeIsBubbled.spec (GF := GF) (hG := hG))
     (wp_runtimeNano : time.runtimeNano.atomicSpec (GF := GF) (hG := hG))
     (wp_subMono : _root_.Perennial.time.subMono.spec (GF := GF) (hG := hG))

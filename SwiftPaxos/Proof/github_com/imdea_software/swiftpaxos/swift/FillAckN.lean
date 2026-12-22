@@ -2037,7 +2037,7 @@ theorem swift.Replica.fillNewLeaderAckN.wp_proofN (rp : Loc) (γ : sp.Names) (γ
               · rw [hlenD, hlenR]
             imodintro
             wp_bind (App (Val (@! swift.ghostReport)) (Val _))
-            iapply (swift.wp_ghostReport γ x.k p bl (x.r, (⟨(sint.Z cb).toNat, xs'.filterMap (fun a => E4[(sint.Z a).toNat]?)⟩ : sp.Report))
+            iapply (swift.ghostReport.wp_proof γ x.k p bl (x.r, (⟨(sint.Z cb).toNat, xs'.filterMap (fun a => E4[(sint.Z a).toNat]?)⟩ : sp.Report))
               iprop(ghostVar x.γv (1 : Iris.Qp).half w ∗ R1.Fz (sint.Z cb).toNat X ∗
                 (▷ ∃ g : swift.DescG, swift.incInv g Mc ∗ ⌜g.ev.b = (sint.Z cb).toNat⌝ ∗ swift.cgG x g) ∗
                 swift.freeP x.γcg (sint.Z cb).toNat ∗

@@ -380,7 +380,7 @@ private theorem preGuardF_fol {fp : List EntryM} {s : NState} (h : s.role = .fol
   fun _ hr => absurd (h.symm.trans hr) (by decide)
 
 /-- See the header. -/
-private theorem wp_RestartNode_impl
+private theorem RestartNode.wp_proofImpl
     (wp_NewRawNode : NewRawNode.spec (GF := GF) (hG := hG))
     (wp_newNode : newNode.spec (GF := GF) (hG := hG))
     (wp_node_run : node.run.spec (GF := GF) (hG := hG)) :
@@ -1277,7 +1277,7 @@ theorem RestartNode.wp_proof
     (wp_newNode : newNode.spec (GF := GF) (hG := hG))
     (wp_node_run : node.run.spec (GF := GF) (hG := hG)) :
     RestartNode.spec (GF := GF) (hG := hG) :=
-  ApiImpl.wp_RestartNode_impl wp_NewRawNode wp_newNode wp_node_run
+  ApiImpl.RestartNode.wp_proofImpl wp_NewRawNode wp_newNode wp_node_run
 
 end proof
 

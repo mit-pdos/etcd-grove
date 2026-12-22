@@ -512,7 +512,7 @@ theorem EtcdServer.wp_applyEntryNormalCrBootOpt [HasExt reflectExt] (γil : GNam
     true (fun _ => writerAdminOpsCrBootOpt γil qo W Tripc)
     true (fun _ => EtcdServer.wp_applyEntryGrantCrBootOpt γil qo W CIPc Tripc TMsc
       (TMsch := TMsch) (writerNormalOpsCrBootOpt γil qo) hci)
-    true (fun _ => EtcdServer.wp_applyEntryRevokeCrBootOpt γil qo W CIPc Tripc TMsc
+    true (fun _ => EtcdServer.applyEntryNormal.wp_proofApplyEntryRevokeCrBootOpt γil qo W CIPc Tripc TMsc
       (TMsch := TMsch) (writerNormalOpsCrBootOpt γil qo) hci)
     (fun _ => writerMaskedOpsCrBootOpt γil qo) tk (fun _ => hpri)
 
@@ -573,7 +573,7 @@ theorem EtcdServer.wp_compactionPostLockFresh (g : GName) (q : Qp)
         (Val #()))
     {{ (fn : GoFunc), RET #fn; ⌜fn ≠ func.nil⌝ ∗ crHookAt (freshCITriple lw) q γ ci cl TM lw #fn }} := by
   iintro %Φ ⟨#Hpkg,#Hci⟩ HΦ
-  iapply (wp_postlock_savedQ_fresh g lw q consistentIndex.wp_ConsistentApplyingIndex
+  iapply (etcdserver.EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSavedQFresh g lw q consistentIndex.wp_ConsistentApplyingIndex
     consistentIndex.wp_UnsafeConsistentIndex consistentIndex.wp_SetConsistentIndex
     s γ ci cl TM (crLink γr lw k0 γil)
     (crMoveK γ lw γr k0 γil) (crStepHook γ γr lw k0 γil)) $$ [$Hpkg $Hci]

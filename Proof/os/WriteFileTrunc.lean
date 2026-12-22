@@ -1,5 +1,5 @@
 /-
-The proof of `Spec/os/WriteFileTrunc.lean`, over `os.OpenFile.wp_truncS` (the truncating open of
+The proof of `Spec/os/WriteFileTrunc.lean`, over `os.OpenFile.wp_proofTruncS` (the truncating open of
 an existing file), the empty `Write` (`os.File.Write.wp_empty`) and `Close`, as
 `os.WriteFile.wp_proofEmptyS`. Lean-first.
 -/
@@ -36,7 +36,7 @@ theorem os.WriteFile.wp_proofTruncS (wp_Close : os.File.Close.spec (GF := GF) (h
   intro d b sl dqs perm R j i N dq dqn h qc hb hN hi hpm
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm, Hn, Htr, Hsl⟩
   wp_auto
-  wp_apply os.OpenFile.wp_truncS d b (W64 1 ||| W64 64 ||| W64 512) perm R j i N dq dqn h qc
+  wp_apply os.OpenFile.wp_proofTruncS d b (W64 1 ||| W64 64 ||| W64 512) perm R j i N dq dqn h qc
       (by simp only [OpenFlagsOk, O_CREAT, O_TRUNC, O_CLOEXEC]; decide) (by decide) (os.CreatePermOk_of_perm _ hpm) hb hN hi
       $$ [Hp Hn Hperm Htr] as %f %err ⟨Hp, Hn, Hperm, Htr, Hr⟩
   · iframe; (repeat' isplitl []) <;> iassumption

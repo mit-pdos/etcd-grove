@@ -61,7 +61,7 @@ theorem colon_rpcPort (k : Nat) (hk : k < model.nR) (port : w64)
 set_option goose.wp.extras true
 
 include wp_HandleHTTP wp_Serve in
-theorem wp_Serve' (γ : GryffNames GF) (k : Nat) (hk : k < model.nR) (port : w64)
+theorem serverlib.Serve.wp_proof' (γ : GryffNames GF) (k : Nat) (hk : k < model.nR) (port : w64)
     (hport : sint.Z port = gryff_dist.portNat (portAddr k) + 1000) (γs : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.serverlib ∗
         net.rpc.codecSet gryffCodec ∗ net.rpc.srvEnv ∗

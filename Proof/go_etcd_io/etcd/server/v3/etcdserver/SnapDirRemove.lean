@@ -62,7 +62,7 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 /-- See the file header. -/
-theorem os.Remove.wp_snapPin (sd b : GoString) (N : Namespace) (P : Ino → NamesH → IProp GF)
+theorem os.Remove.wp_proofSnapPin (sd b : GoString) (N : Namespace) (P : Ino → NamesH → IProp GF)
     (hP : PinOpenLaw N sd P) (J : Ino) (h : NamesH) (R : Roots) (dq : DFrac) (qc : Qp)
     (hb : NameOk b) (hbN : Nsd.Mem b) (hnd : ∀ J', h.cur !! b ≠ some (.dir J')) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
@@ -74,7 +74,7 @@ theorem os.Remove.wp_snapPin (sd b : GoString) (N : Namespace) (P : Ino → Name
   try wp_auto
   rw [recv_eq_func_mk]
   -- the unlink loop
-  wp_apply (os.wp_ignoringEINTR _
+  wp_apply (os.ignoringEINTR.wp_proof _
     iprop(name_ptr ↦ child sd b ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
       ∃ hc, P J hc ∗ osLogLb hc.next ∗ ⌜rmOk h b hc⌝)
     (fun _ => iprop(name_ptr ↦ child sd b ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
@@ -122,7 +122,7 @@ theorem os.Remove.wp_snapPin (sd b : GoString) (N : Namespace) (P : Ino → Name
       · ipureintro; exact hnd0
       iintro Hpin #Hlb'
       try wp_auto
-      wp_apply wp_errnoErr
+      wp_apply errnoErr.wp_proof
       try wp_auto
       iapply HΦ'
       try dsimp only
@@ -152,7 +152,7 @@ theorem os.Remove.wp_snapPin (sd b : GoString) (N : Namespace) (P : Ino → Name
       · ipureintro; exact hnd0
       iintro Hpin #Hlb'
       try wp_auto
-      wp_apply wp_errnoErr
+      wp_apply errnoErr.wp_proof
       try wp_auto
       iapply HΦ'
       try dsimp only
@@ -177,7 +177,7 @@ theorem os.Remove.wp_snapPin (sd b : GoString) (N : Namespace) (P : Ino → Name
       iintro Hpin #Hlb'
       have hok' := rmOk_log h b hc x ⟨.remove J b (.file i), s0⟩ hbN hok
       try wp_auto
-      wp_apply wp_errnoErr
+      wp_apply errnoErr.wp_proof
       try wp_auto
       iapply HΦ'
       try dsimp only
@@ -204,7 +204,7 @@ theorem os.Remove.wp_snapPin (sd b : GoString) (N : Namespace) (P : Ino → Name
   try wp_auto
   rw [recv_eq_func_mk]
   -- the rmdir loop: every attempt fails, `b` holding no directory
-  wp_apply (os.wp_ignoringEINTR _
+  wp_apply (os.ignoringEINTR.wp_proof _
     iprop(name_ptr ↦ child sd b ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
       P J hc ∗ osLogLb hc.next)
     (fun e1 => iprop(⌜e1 ≠ W64 0⌝ ∗ name_ptr ↦ child sd b ∗ osPathS R sd dq J ∗
@@ -240,7 +240,7 @@ theorem os.Remove.wp_snapPin (sd b : GoString) (N : Namespace) (P : Ino → Name
     · ipureintro; exact hnd0
     iintro Hpin #Hlb'
     try wp_auto
-    wp_apply wp_errnoErr
+    wp_apply errnoErr.wp_proof
     try wp_auto
     iapply HΦ'
     try dsimp only

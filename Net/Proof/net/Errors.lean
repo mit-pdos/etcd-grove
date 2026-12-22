@@ -324,7 +324,7 @@ theorem wp_kindErr (k : NetErr) (ed : Option GoInterface) (name : GoString)
     iexact Hp
 
 /-- `codeErr(c, name)`: `nil` for success, else the kind's error. -/
-theorem wp_codeErr (res : Option NetErr) (ed : Option GoInterface) (name : GoString)
+theorem codeErr.wp_proof (res : Option NetErr) (ed : Option GoInterface) (name : GoString)
     (nm : GoString → Prop) (hnm : nm name) {c : w64} (hc : c = errCode res)
     (Φ : val → IProp GF) :
     (match res with | some k => edAt (GF := GF) k ed | none => iprop(True)) -∗
@@ -352,7 +352,7 @@ theorem wp_codeErr (res : Option NetErr) (ed : Option GoInterface) (name : GoStr
 
 /-! ### Addresses (D18) and networks (D23) -/
 
-theorem wp_anyTCPAddr (Φ : val → IProp GF) :
+theorem anyTCPAddr.wp_proof (Φ : val → IProp GF) :
     (∀ x, netAddr (GF := GF) x -∗ Φ #x) -∗
     WP (App (Val (@! net.anyTCPAddr)) (Val #())) {{ Φ }} := by
   iintro HΦ
@@ -373,7 +373,7 @@ theorem wp_anyTCPAddr (Φ : val → IProp GF) :
   iexact Hp
 
 /-- `anyListenAddr()`: `anyTCPAddr()`, or a new `*TCPAddr` with a nil IP (Go's for `":p"`). -/
-theorem wp_anyListenAddr (Φ : val → IProp GF) :
+theorem anyListenAddr.wp_proof (Φ : val → IProp GF) :
     (∀ x, netAddr (GF := GF) x -∗ Φ #x) -∗
     WP (App (Val (@! net.anyListenAddr)) (Val #())) {{ Φ }} := by
   iintro HΦ
@@ -382,7 +382,7 @@ theorem wp_anyListenAddr (Φ : val → IProp GF) :
   wp_apply wp_extAnyBool as %b
   cases b
   · wp_auto
-    wp_apply wp_anyTCPAddr as %x #Hx
+    wp_apply anyTCPAddr.wp_proof as %x #Hx
     (try wp_auto)
     iapply HΦ
     iexact Hx
@@ -399,7 +399,7 @@ theorem wp_anyListenAddr (Φ : val → IProp GF) :
     iexact Hp
 
 /-- D23. The networks the model accepts (`netOk`): `true` for `"tcp"` and `"tcp4"`. -/
-theorem wp_netOk (nw : GoString) (hnw : tcpNet nw) (Φ : val → IProp GF) :
+theorem netOk.wp_proof (nw : GoString) (hnw : tcpNet nw) (Φ : val → IProp GF) :
     Φ #true -∗ WP (App (Val (@! net.netOk)) (Val #nw)) {{ Φ }} := by
   iintro HΦ
   wp_func_call; wp_call
@@ -410,7 +410,7 @@ theorem wp_netOk (nw : GoString) (hnw : tcpNet nw) (Φ : val → IProp GF) :
 /-! ### The `netFD`s the model makes -/
 
 /-- `modelFD(id, nw, la, ra)`: a new `netFD`, read-only for good. -/
-theorem wp_modelFD (id : w64) (nw : GoString) (la ra : GoInterface) (Φ : val → IProp GF) :
+theorem modelFD.wp_proof (id : w64) (nw : GoString) (la ra : GoInterface) (Φ : val → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.net -∗
     (∀ fd : Loc, fdAt (GF := GF) fd id nw la ra -∗ Φ #fd) -∗
     WP (App (App (App (App (Val (@! net.modelFD)) (Val #id)) (Val #nw)) (Val #la)) (Val #ra))
@@ -432,7 +432,7 @@ theorem wp_modelFD (id : w64) (nw : GoString) (la ra : GoInterface) (Φ : val �
   exact (by decide : (0 : w64) ≠ W64 2)
 
 /-- A new `*TCPConn` for the end `s` of `cn` on the network `nw`, with new addresses. -/
-theorem wp_newConn (cn : Nat) (s : Bool) (a nw : GoString) (Φ : val → IProp GF) :
+theorem newConn.wp_proof (cn : Nat) (s : Bool) (a nw : GoString) (Φ : val → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.net -∗
     ⌜tcpNet nw⌝ -∗ netConnAt (extGlobalGS netExt (G := hG.goose_globalGS)) cn a -∗
     (∀ (t : Loc) (la ra : GoInterface), connAt (GF := GF) t cn s a la ra -∗ Φ #t) -∗
@@ -441,11 +441,11 @@ theorem wp_newConn (cn : Nat) (s : Bool) (a nw : GoString) (Φ : val → IProp G
   iapply wp_fupd
   wp_func_call; wp_call
   wp_auto
-  wp_apply wp_anyTCPAddr as %la #Hla
+  wp_apply anyTCPAddr.wp_proof as %la #Hla
   (try wp_auto)
-  wp_apply wp_anyTCPAddr as %ra #Hra
+  wp_apply anyTCPAddr.wp_proof as %ra #Hra
   (try wp_auto)
-  wp_apply wp_modelFD $$ Hnet as %fd #Hfd
+  wp_apply modelFD.wp_proof $$ Hnet as %fd #Hfd
   (try wp_auto)
   ipersist «$r0»
   imodintro
@@ -461,7 +461,7 @@ theorem wp_newConn (cn : Nat) (s : Bool) (a nw : GoString) (Φ : val → IProp G
 /-! ### `ok()`: Go's `c != nil && c.fd != nil` -/
 
 /-- `(*conn).ok()` on a `conn` holding a non-nil `fd`: `true`. -/
-theorem wp_conn_ok (c fd : Loc) (hfd : fd ≠ null) (Φ : val → IProp GF) :
+theorem conn.ok.wp_proof (c fd : Loc) (hfd : fd ≠ null) (Φ : val → IProp GF) :
     (c ↦□ (conn.mk fd) : IProp GF) -∗ Φ #true -∗
     WP (App (Val #(methods (go.GoType.PointerType conn.ty) go!"ok" #c)) (Val #())) {{ Φ }} := by
   iintro #Hc HΦ
@@ -484,12 +484,12 @@ theorem wp_TCPConn_ok (t fd : Loc) (hfd : fd ≠ null) (Φ : val → IProp GF) :
   iStructNamed Ht
   wp_method_call
   (try wp_auto)
-  wp_apply wp_conn_ok _ fd hfd $$ conn
+  wp_apply conn.ok.wp_proof _ fd hfd $$ conn
   (try wp_auto)
   iexact HΦ
 
 /-- `(*TCPListener).ok()` on a listener holding a non-nil `fd`: `true`. -/
-theorem wp_TCPListener_ok (t fd : Loc) (lc : ListenConfig) (hfd : fd ≠ null) (Φ : val → IProp GF) :
+theorem TCPListener.ok.wp_proof (t fd : Loc) (lc : ListenConfig) (hfd : fd ≠ null) (Φ : val → IProp GF) :
     (t ↦□ (TCPListener.mk fd lc) : IProp GF) -∗ Φ #true -∗
     WP (App (Val #(methods (go.GoType.PointerType TCPListener.ty) go!"ok" #t)) (Val #())) {{ Φ }} := by
   iintro #Ht HΦ
@@ -512,7 +512,7 @@ theorem wp_codeErr_nt (res : Option NetErr) (hres : res ≠ some .timeout) (name
     (∀ e, resKind (GF := GF) res none nm e -∗ Φ #e) -∗
     WP (App (App (Val (@! net.codeErr)) (Val #c)) (Val #name)) {{ Φ }} := by
   iintro HΦ
-  iapply wp_codeErr res none name nm hnm hc Φ $$ [] HΦ
+  iapply codeErr.wp_proof res none name nm hnm hc Φ $$ [] HΦ
   rcases res with _ | k
   · dsimp only; itrivial
   · cases k
@@ -644,7 +644,7 @@ theorem wp_fd_SetWriteDeadline (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString
   iapply HΦ $$ HQ He
 
 /-- D24. `setReadBuffer(fd, …)`: the extension's `SetSockopt` (SO_RCVBUF, always valid). -/
-theorem wp_setReadBuffer (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra : GoInterface)
+theorem setReadBuffer.wp_proof (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra : GoInterface)
     (bytes : w64) (Q : Option NetErr → IProp GF) (Φ : val → IProp GF) :
     fdAt (GF := GF) fd (endId cn s) nw la ra -∗ netConnAt NG cn a -∗
     (|={⊤,∅}=> ∃ st, netEnd NG cn s st ∗
@@ -669,7 +669,7 @@ theorem wp_setReadBuffer (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la 
   iapply HΦ $$ HQ He
 
 /-- D24. `setWriteBuffer(fd, …)`: the extension's `SetSockopt` (SO_SNDBUF, always valid). -/
-theorem wp_setWriteBuffer (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra : GoInterface)
+theorem setWriteBuffer.wp_proof (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra : GoInterface)
     (bytes : w64) (Q : Option NetErr → IProp GF) (Φ : val → IProp GF) :
     fdAt (GF := GF) fd (endId cn s) nw la ra -∗ netConnAt NG cn a -∗
     (|={⊤,∅}=> ∃ st, netEnd NG cn s st ∗
@@ -694,7 +694,7 @@ theorem wp_setWriteBuffer (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la
   iapply HΦ $$ HQ He
 
 /-- D24. `setKeepAlive(fd, …)`: the extension's `SetSockopt` (SO_KEEPALIVE, always valid). -/
-theorem wp_setKeepAlive (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra : GoInterface)
+theorem setKeepAlive.wp_proof (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra : GoInterface)
     (ka : Bool) (Q : Option NetErr → IProp GF) (Φ : val → IProp GF) :
     fdAt (GF := GF) fd (endId cn s) nw la ra -∗ netConnAt NG cn a -∗
     (|={⊤,∅}=> ∃ st, netEnd NG cn s st ∗
@@ -740,7 +740,7 @@ theorem wp_setLinger (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra :
   iapply HΦ $$ HQ He
 
 /-- D24. `setNoDelay(fd, …)`: the extension's `SetSockopt` (TCP_NODELAY, always valid). -/
-theorem wp_setNoDelay (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra : GoInterface)
+theorem setNoDelay.wp_proof (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra : GoInterface)
     (nd : Bool) (Q : Option NetErr → IProp GF) (Φ : val → IProp GF) :
     fdAt (GF := GF) fd (endId cn s) nw la ra -∗ netConnAt NG cn a -∗
     (|={⊤,∅}=> ∃ st, netEnd NG cn s st ∗
@@ -763,7 +763,7 @@ theorem wp_setNoDelay (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra 
   iapply HΦ $$ HQ He
 
 /-- D24. `setKeepAliveIdle(fd, …)`: the extension's `SetSockopt` of `TCP_KEEPIDLE` (`keepIdleValid`). -/
-theorem wp_setKeepAliveIdle (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra : GoInterface)
+theorem setKeepAliveIdle.wp_proof (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra : GoInterface)
     (d : w64) (Q : Option NetErr → IProp GF) (Φ : val → IProp GF) :
     fdAt (GF := GF) fd (endId cn s) nw la ra -∗ netConnAt NG cn a -∗
     (|={⊤,∅}=> ∃ st, netEnd NG cn s st ∗
@@ -786,7 +786,7 @@ theorem wp_setKeepAliveIdle (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (
   iapply HΦ $$ HQ He
 
 /-- D9. `ln.close()` (`TCPListener`'s model): the extension's `LisClose`. -/
-theorem wp_TCPListener_close (t : Loc) (l : w64) (x : GoInterface) (a : GoString)
+theorem TCPListener.close.wp_proof (t : Loc) (l : w64) (x : GoInterface) (a : GoString)
     (Q : Option NetErr → IProp GF) (Φ : val → IProp GF) :
     lisAt (GF := GF) t l x -∗ netLisOn NL l a -∗
     (|={⊤,∅}=> ∃ o, netLis NL l a o ∗
@@ -939,10 +939,10 @@ theorem wp_fd_accept (fd : Loc) (l : w64) (nw : GoString) (x ra : GoInterface) (
     imod Hk $$ %ho %c %hc Hl Hp Hat with HΦ
     imodintro
     wp_auto
-    wp_apply wp_anyTCPAddr as %la' #Hla'
-    wp_apply wp_anyTCPAddr as %ra' #Hra'
+    wp_apply anyTCPAddr.wp_proof as %la' #Hla'
+    wp_apply anyTCPAddr.wp_proof as %ra' #Hra'
     rw [hnw]
-    wp_apply wp_modelFD $$ Hnet as %nfd #Hnfd
+    wp_apply modelFD.wp_proof $$ Hnet as %nfd #Hnfd
     (try wp_auto)
     iapply HΦ $$ [Hnfd] Hla' Hra'
     unfold fdAt; iexact Hnfd
@@ -1096,7 +1096,7 @@ theorem wp_fd_Write (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra : 
 
 /-- D7. `ln.accept()` (`TCPListener`'s model): `fd.accept()`, then a new `*TCPConn` for the end
 `(c, true)` on the listener's network, or the failure's error. -/
-theorem wp_TCPListener_accept (t : Loc) (l : w64) (x : GoInterface) (la : GoString)
+theorem TCPListener.accept.wp_proof (t : Loc) (l : w64) (x : GoInterface) (la : GoString)
     (Φ : val → IProp GF) :
     lisAt (GF := GF) t l x -∗ netLisOn NL l la -∗
     ((|={⊤,∅}=> ∃ o, netLis NL l la o ∗

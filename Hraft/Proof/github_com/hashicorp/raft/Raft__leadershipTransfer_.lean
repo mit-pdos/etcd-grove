@@ -88,7 +88,7 @@ theorem github_com.hashicorp.raft.Raft.leadershipTransfer.wp_proof
   wp_apply (wp_getLastIndex.2 r γ rc i) $$ [$Hr] as %li -
   wp_if_destruct
   · iStructNamed «$r0»
-    wp_apply (wp_deferError_init «$r0_ptr» (fun _ => iprop(True)) _) $$ [$errCh]
+    wp_apply (deferError.init.wp_proof «$r0_ptr» (fun _ => iprop(True)) _) $$ [$errCh]
       as ⟨%ch, %γe, %Hne, HerrCh, #Hspsc, Hprod, Hcons⟩
     ipersist HerrCh
     wp_apply (lc := 2) (wp_bag_send γt tde «$r0_ptr» (fun d => deferResp d (fun _ => iprop(True))))

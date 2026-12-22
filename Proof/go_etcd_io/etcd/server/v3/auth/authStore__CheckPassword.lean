@@ -37,8 +37,8 @@ theorem auth.authStore.CheckPassword.wp_proof
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     auth.authStore.CheckPassword.spec (GF := GF) (hG := hG) := by
-  have h_IsAuthEnabled := auth.authStore.IsAuthEnabled.wp_lb (GF := GF) (hG := hG)
-  have h_lockedReadTx := auth.authStore.lockedReadTx.wp_lb (GF := GF) (hG := hG)
+  have h_IsAuthEnabled := auth.authStore.IsAuthEnabled.wp_proofLb (GF := GF) (hG := hG)
+  have h_lockedReadTx := auth.authStore.lockedReadTx.wp_proofLb (GF := GF) (hG := hG)
   intro st R M username password i
   wp_start as ⟨#Hinv, Hen, Hbr, HR, #Hlb⟩
   icases authErrVar_of_init .authNotEnabled $$ Hpkg with ⟨%eNE, #HeNE⟩

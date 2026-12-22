@@ -848,7 +848,7 @@ theorem authStoreKitH_on
     exact ⟨x, rfl, h0, by omega⟩
   have hR : backend.authRdN - 1 ≤ Int.toNat sync.rwmutex.actualMaxReaders := by
     rw [sync.rwmutex.actualMaxReaders_unseal]; unfold backend.authRdN; decide
-  wp_apply (auth.newAuthStore_onT h_Warn h_Int h_Revision h_commit h_metrics h_refresh lg
+  wp_apply (auth.NewAuthStore.wp_proofOnT h_Warn h_Int h_Revision h_commit h_metrics h_refresh lg
       (authBkIface abl) tp cost
       (interface.mk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.authBackend.ty)
         #abl) γa γc R P f (iprop(auth.authWTok γc ∗ backend.plHook d.γB func.nil)) (backend.wbTok d.γB) A Pre Q Post hs0 st0 Hst0.1

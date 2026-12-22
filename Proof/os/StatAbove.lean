@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/os/StatAbove.lean` (`os.Stat.specAboveRoot`): `modelStat` at a strict
 ancestor of a root answers with no extension step but the query `PathKind`
-(`os.model.wp_stat_aboveS`, `Proof/os/StatAboveS.lean`).
+(`os.model.modelStat.wp_proofStatAboveS`, `Proof/os/StatAboveS.lean`).
 -/
 module
 
@@ -28,7 +28,7 @@ variable [os.Assumptions]
 theorem os.Stat.wp_proofAboveRoot : os.Stat.specAboveRoot (GF := GF) (hG := hG) := by
   intro p R hp
   iintro %Φ Hpre HΦ
-  wp_apply os.Stat.wp_aboveS p R (os.aboveRoot_rootsAbove hp) $$ Hpre as %fi %err -
+  wp_apply os.Stat.wp_proofAboveS p R (os.aboveRoot_rootsAbove hp) $$ Hpre as %fi %err -
   iapply HΦ
   itrivial
 

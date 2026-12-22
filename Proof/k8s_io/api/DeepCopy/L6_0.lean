@@ -45,7 +45,7 @@ abbrev kd.core.Volume.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.Volume.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.Volume), RET #(); i ↦{dq} v ∗ kd.core.Volume.own v dq d ∗ o ↦ v' ∗ kd.core.Volume.own v' (DFrac.own 1) d }}
 
-theorem kd.core.Volume.wp_DeepCopyInto : kd.core.Volume.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.Volume.DeepCopyInto.wp_proof : kd.core.Volume.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -56,7 +56,7 @@ theorem kd.core.Volume.wp_DeepCopyInto : kd.core.Volume.DeepCopyInto.spec (GF :=
   iNamed Hown
   -- VolumeSource (into)
   try wp_auto
-  wp_apply kd.core.VolumeSource.wp_DeepCopyInto $$ [iVolumeSource VolumeSource oVolumeSource] as %xVolumeSource ⟨iVolumeSource, VolumeSource, oVolumeSource, VolumeSource'⟩
+  wp_apply kd.core.VolumeSource.DeepCopyInto.wp_proof $$ [iVolumeSource VolumeSource oVolumeSource] as %xVolumeSource ⟨iVolumeSource, VolumeSource, oVolumeSource, VolumeSource'⟩
   · iframe
   icases Name with %hName
   ihave Hi := typedPointsto_combine i v dq Hinn $$ [iName iVolumeSource i_]

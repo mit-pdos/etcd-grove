@@ -1,7 +1,7 @@
 -- The copy for the part `KvRaft/` of `RaftNoAx/Proof/go_etcd_io/raft/v3/RawNode__Propose.lean` (etc/copy-part.py; rerun it, do not edit).
 /- Port of election_proof/proof_RawNode__Propose.v.
 
-(#33 S4, P-raft-3) The proof is the strengthened triple's, `RawNode.Propose.wp_absProof`
+(#33 S4, P-raft-3) The proof is the strengthened triple's, `RawNode.Propose.wp_proofAbs`
 (`RawNode__ProposeAbs.lean`, where this file's proof moved, over `ownRawNodeAt`); the old spec is its
 corollary (`RawNode.Propose.spec_of_abs`, `RawNodeSpecOfAbs.lean`). One proof.
 
@@ -35,12 +35,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [StorageModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
-/-- `Step` on the literal message (`RawNode.Propose.wp_absProof` outside the scope). -/
+/-- `Step` on the literal message (`RawNode.Propose.wp_proofAbs` outside the scope). -/
 theorem RawNode.Propose.wp_proof
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     RawNode.Propose.spec (GF := GF) (hG := hG) :=
-  RawNode.Propose.spec_of_abs (RawNode.Propose.wp_absProof wp_raft_Step wp_MessageType_Enum)
+  RawNode.Propose.spec_of_abs (RawNode.Propose.wp_proofAbs wp_raft_Step wp_MessageType_Enum)
 
 end proof
 

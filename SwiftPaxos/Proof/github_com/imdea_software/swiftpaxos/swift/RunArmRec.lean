@@ -96,7 +96,7 @@ set_option goose.wp.extras true
 open replica.quorum
 
 /-- **The `recBal` arm** (see the file header). -/
-theorem swift.runArm_recBal (wp_Max : replica.MaxBallot.spec (hG := hG))
+theorem swift.Replica.recoveryBallot.wp_proofRunArmRecBal (wp_Max : replica.MaxBallot.spec (hG := hG))
     (wp_SH : replica.QuorumSystem.SameHigherOk.spec (hG := hG))
     (wp_NB : replica.NextBallotOfOk.spec (hG := hG))
     (wp_alive : swift.Replica.aliveQuorumBallot.spec (hG := hG))

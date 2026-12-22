@@ -136,7 +136,7 @@ set_option goose.wp.extras true
 
 local notation "pkg" => pkg_id.github_com.xiang90.paxos
 
-theorem wp_marshalMessage (m : message) (hwf : msgWf m) :
+theorem marshalMessage.wp_proof (m : message) (hwf : msgWf m) :
   {{ isPkgInit (PROP := IProp GF) pkg }}
     (App (Val (@! marshalMessage)) (Val #m))
   {{ (s : GoSlice), RET #s; s ↦* encMsg m ∗ ownSliceCap w8 s (DFrac.own 1) }} := by
@@ -168,7 +168,7 @@ theorem encMsg_drop40 (m : message) :
       (u64Le (W64 m.value'.length) ++ m.value') := by simp [encMsg]
   rw [this, List.drop_left' (by simp [u64Le_length])]
 
-theorem wp_unmarshalMessage (b : GoSlice) (dq : DFrac) (m : message) (hwf : msgWf m) :
+theorem unmarshalMessage.wp_proof (b : GoSlice) (dq : DFrac) (m : message) (hwf : msgWf m) :
   {{ isPkgInit (PROP := IProp GF) pkg ∗ b ↦*{dq} encMsg m }}
     (App (Val (@! unmarshalMessage)) (Val #b))
   {{ RET #m; True }} := by
@@ -185,13 +185,13 @@ theorem wp_unmarshalMessage (b : GoSlice) (dq : DFrac) (m : message) (hwf : msgW
   wp_apply wp_bytes_to_string $$ [$Hv] as Hv
   wp_end
 
-theorem wp_encodeFrame (m : message) (hwf : msgWf m) :
+theorem encodeFrame.wp_proof (m : message) (hwf : msgWf m) :
   {{ isPkgInit (PROP := IProp GF) pkg }}
     (App (Val (@! encodeFrame)) (Val #m))
   {{ (s : GoSlice), RET #s; s ↦* frame m }} := by
   wp_start
   wp_auto
-  wp_apply wp_marshalMessage m hwf as %body ⟨Hbody, Hbodycap⟩
+  wp_apply marshalMessage.wp_proof m hwf as %body ⟨Hbody, Hbodycap⟩
   ihave %Hl := ownSlice_len _ _ _ $$ Hbody
   have he := encMsg_length m
   unfold msgWf at hwf
@@ -204,7 +204,7 @@ theorem wp_encodeFrame (m : message) (hwf : msgWf m) :
 
 /-- `writeFrame(c, f)`: sets the write deadline and writes `f`; `true` only if all of it was
 written. The writer's token grows by what was written, a prefix of `f`'s bytes. -/
-theorem wp_writeFrame [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_SetWriteDeadline : net.Conn.SetWriteDeadline.spec (GF := GF) (hG := hG))
+theorem writeFrame.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_SetWriteDeadline : net.Conn.SetWriteDeadline.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (cv : GoInterface) (cn : Nat) (a : GoString) (f : GoSlice) (bs : List w8) (dq : DFrac)
     (P : Proto GF) (W : List w8) :
@@ -272,7 +272,7 @@ theorem buf_rejoin (buf : GoSlice) (k : w64) (xs ys : List w8) (hx : xs.length =
 
 /-- `readFull(c, buf)`: reads until `buf` is full; `false` on the first error. What it read
 extends the reader's token, a prefix of `buf`'s new contents; all of them if `true`. -/
-theorem wp_readFull (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
+theorem readFull.wp_proof (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (c : GoInterface) (cn : Nat) (s : Bool) (a : GoString) (P : Proto GF) (R : List w8)
     (buf : GoSlice) (bs0 : List w8) :
   {{ isPkgInit (PROP := IProp GF) pkg ∗ net.isConn c cn s a ∗ buf ↦* bs0 ∗
@@ -451,7 +451,7 @@ theorem recv_frame (Φ : message → IProp GF) (cn : Nat) (done : List message)
   imodintro
   iapply BigSepL.bigSepL_lookup hi $$ Hall
 
-theorem wp_readFrame (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
+theorem readFrame.wp_proof (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (c : GoInterface) (cn : Nat) (a : GoString) (Ψ : message → IProp GF) (done : List message)
     (hdwf : ∀ m ∈ done, msgWf m) :
   {{ isPkgInit (PROP := IProp GF) pkg ∗ net.isConn c cn true a ∗
@@ -466,7 +466,7 @@ theorem wp_readFrame (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
   ihave Hr := recvTok_L $$ Hr
   wp_apply wp_slice_make2 (V := w8) $$ [] as %hdr ⟨Hh, -⟩
   · ipureintro; decide
-  wp_apply wp_readFull wp_Read c cn true a _ _ hdr _ $$ [Hc Hr Hh] as %ok ⟨%hd, %hb, Hr, Hh, %Hok⟩
+  wp_apply readFull.wp_proof wp_Read c cn true a _ _ hdr _ $$ [Hc Hr Hh] as %ok ⟨%hd, %hb, Hr, Hh, %Hok⟩
   · iframe Hc Hr Hh
   cases ok
   · wp_auto
@@ -493,7 +493,7 @@ theorem wp_readFrame (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
   have hnZ : sint.Z n = uint.Z n := by word
   wp_apply wp_slice_make2 (V := w8) $$ [] as %b ⟨Hb, -⟩
   · ipureintro; word
-  wp_apply wp_readFull wp_Read c cn true a _ _ b _ $$ [Hc Hr Hb] as %ok ⟨%body, %bb, Hr, Hb, %Hok⟩
+  wp_apply readFull.wp_proof wp_Read c cn true a _ _ b _ $$ [Hc Hr Hb] as %ok ⟨%body, %bb, Hr, Hb, %Hok⟩
   · iframe Hc Hr Hb
   cases ok
   · wp_auto
@@ -541,7 +541,7 @@ theorem wp_readFrame (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     simp only [Bool.false_eq_true, ↓reduceIte]
     itrivial
 
-theorem wp_deliver [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (nd : Loc) (Ψ : message → IProp GF) (amap : GMap w64 GoString)
+theorem tcpNode.deliver.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (nd : Loc) (Ψ : message → IProp GF) (amap : GMap w64 GoString)
     (ids : List w64) (m : message) :
   {{ isPkgInit (PROP := IProp GF) pkg ∗ is_node nd Ψ amap ids ∗ Ψ m ∗ ⌜msgWf m⌝ }}
     (App (Val (nd @!! go.GoType.PointerType tcpNode.ty @!! go!"deliver")) (Val #m))
@@ -582,7 +582,7 @@ theorem wp_deliver [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (nd : 
     wp_end
 
 
-theorem wp_readLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_SetReadDeadline : net.Conn.SetReadDeadline.spec (GF := GF) (hG := hG))
+theorem tcpNode.readLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_SetReadDeadline : net.Conn.SetReadDeadline.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (nd : Loc) (Ψ : message → IProp GF) (amap : GMap w64 GoString)
@@ -627,7 +627,7 @@ theorem wp_readLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_S
     imodintro
     iexists st'.rdl
     iexact Hrdl
-  wp_apply wp_readFrame wp_Read _ cn a Ψ done Hd $$ [$Hc $Hr] as %b %ok Hb
+  wp_apply readFrame.wp_proof wp_Read _ cn a Ψ done Hd $$ [$Hc $Hr] as %b %ok Hb
   cases ok
   · wp_auto
     wp_for_post
@@ -645,8 +645,8 @@ theorem wp_readLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_S
   simp only [↓reduceIte]
   icases Hb with ⟨%m, #Hb, #HΨ, %hwf, Hr⟩
   wp_auto
-  wp_apply wp_unmarshalMessage b DFrac.discard m hwf $$ [$Hb]
-  wp_apply wp_deliver nd Ψ amap ids m $$ [$Hnd $HΨ]
+  wp_apply unmarshalMessage.wp_proof b DFrac.discard m hwf $$ [$Hb]
+  wp_apply tcpNode.deliver.wp_proof nd Ψ amap ids m $$ [$Hnd $HΨ]
   · ipureintro; exact hwf
   wp_for_post
   iframe
@@ -659,7 +659,7 @@ theorem wp_readLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_S
   · exact Hd x hx
   · exact hwf
 
-theorem wp_acceptLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
+theorem tcpNode.acceptLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_SetReadDeadline : net.Conn.SetReadDeadline.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
@@ -697,7 +697,7 @@ theorem wp_acceptLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp
     icases Hend with ⟨-, Hr⟩
     wp_auto
     wp_apply wp_fork $$ [Hr Hrdl]
-    · wp_apply wp_readLoop wp_SetReadDeadline wp_Read wp_Close nd Ψ amap ids c cn a $$ [$Hnd $Hc $Hr $Hrdl]
+    · wp_apply tcpNode.readLoop.wp_proof wp_SetReadDeadline wp_Read wp_Close nd Ψ amap ids c cn a $$ [$Hnd $Hc $Hr $Hrdl]
       itrivial
     wp_for_post
     iframe
@@ -800,7 +800,7 @@ theorem tcpNode.serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     · subst He
       wp_auto
       wp_apply wp_fork $$ [Hlis]
-      · wp_apply wp_acceptLoop wp_Accept wp_SetReadDeadline wp_Read wp_Close nd Ψ amap ids lv l a
+      · wp_apply tcpNode.acceptLoop.wp_proof wp_Accept wp_SetReadDeadline wp_Read wp_Close nd Ψ amap ids lv l a
           $$ [$Hnd $Hl $Hlis $Hla $Hp]
         itrivial
       wp_for_post
@@ -831,7 +831,7 @@ theorem tcpNetwork.send.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   unfold own_net
   icases Hnet with ⟨%cm, %conns, #Hnode, #Hme, #Hconns, Hcm, Hall⟩
   wp_auto
-  wp_apply wp_encodeFrame m hwf as %f Hf
+  wp_apply encodeFrame.wp_proof m hwf as %f Hf
   wp_apply wp_map_lookup2 $$ [$Hcm] as Hcm
   wp_if_destruct
   · obtain ⟨cv, hcv⟩ := Option.isSome_iff_exists.1 Hif
@@ -840,7 +840,7 @@ theorem tcpNetwork.send.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     icases (BigSepM.bigSepM_delete hcv).1 $$ Hall with ⟨Hok, Hall⟩
     icases connOK_open Ψ cv $$ Hok with ⟨%cn, %a, %W, #Hc, Hs, #HW⟩
     ihave #HW' := wireProto_snoc Ψ cn W m hwf $$ [$HW $HΨ]
-    wp_apply wp_writeFrame wp_SetWriteDeadline wp_Write cv cn a f (frame m) _ _ W $$ [$Hc $Hs $HW' $Hf]
+    wp_apply writeFrame.wp_proof wp_SetWriteDeadline wp_Write cv cn a f (frame m) _ _ W $$ [$Hc $Hs $HW' $Hf]
       as %ok ⟨Hf, %w, %hw, Hs⟩
     cases ok
     · ihave #Hconn := sendTok_connIs cn false _ _ $$ Hs
@@ -895,7 +895,7 @@ theorem tcpNetwork.send.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
           wp_auto
           ihave #HW0 := wireProto_nil Ψ cn2
           ihave #HW1 := wireProto_snoc Ψ cn2 [] m hwf $$ [$HW0 $HΨ]
-          wp_apply wp_writeFrame wp_SetWriteDeadline wp_Write c2 cn2 a2 f (frame m) _ _ [] $$ [$Hc2 $Hs2 $HW1 $Hf]
+          wp_apply writeFrame.wp_proof wp_SetWriteDeadline wp_Write c2 cn2 a2 f (frame m) _ _ [] $$ [$Hc2 $Hs2 $HW1 $Hf]
             as %ok ⟨Hf, %w2, %hw2, Hs2⟩
           cases ok
           · ihave #Hconn2 := sendTok_connIs cn2 false _ _ $$ Hs2
@@ -984,7 +984,7 @@ theorem tcpNetwork.send.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
         wp_auto
         ihave #HW0 := wireProto_nil Ψ cn2
         ihave #HW1 := wireProto_snoc Ψ cn2 [] m hwf $$ [$HW0 $HΨ]
-        wp_apply wp_writeFrame wp_SetWriteDeadline wp_Write c2 cn2 a2 f (frame m) _ _ [] $$ [$Hc2 $Hs2 $HW1 $Hf]
+        wp_apply writeFrame.wp_proof wp_SetWriteDeadline wp_Write c2 cn2 a2 f (frame m) _ _ [] $$ [$Hc2 $Hs2 $HW1 $Hf]
           as %ok ⟨Hf, %w2, %hw2, Hs2⟩
         cases ok
         · ihave #Hconn2 := sendTok_connIs cn2 false _ _ $$ Hs2

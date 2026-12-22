@@ -1,7 +1,7 @@
 /-
 **The members' lemmas of the `*kv`'s calls, linked** (D44, 2026-10-25): `kv.Do.wp_members`,
 `kv.Put.wp_members`, ... (`KVMembers.lean`'s statements; since 2026-10-28, the auth plan's E3zc, with
-the generic `kv.Do.wp_generic`, `kv.Put.wp_generic`, ... their callees, proved in the functions' `Proof` files)
+the generic `kv.Do.wp_proofGeneric`, `kv.Put.wp_proofGeneric`, ... their callees, proved in the functions' `Proof` files)
 instantiated with their callees' results (`Link.lean`'s), as `etc/gen-link.py` does for the
 functions' specs. What the results about the server's own model use (`ServerKV*.lean`,
 `Results.lean`'s `client_*_any`): a member's reply, with what it says of its server. Lean-first
@@ -30,13 +30,13 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem v3.kv.wp_DoG [HasExt reflectExt] :
     EtcdGrove.kv.Do.specG (GF := GF) (hG := hG) :=
-  EtcdGrove.kv.Do.wp_generic v3.Op.wp_IsSortOptionValid v3.Op.wp_toRangeRequest
+  EtcdGrove.kv.Do.wp_proofGeneric v3.Op.wp_IsSortOptionValid v3.Op.wp_toRangeRequest
     v3.retryKVClient.wp_Range v3.retryKVClient.wp_Put v3.retryKVClient.wp_DeleteRange
     v3.wp_ContextError v3.Op.wp_toTxnRequestO v3.retryKVClient.wp_Txn
 
 theorem v3.kv.wp_DeleteG [HasExt reflectExt] :
     EtcdGrove.kv.Delete.specG (GF := GF) (hG := hG) :=
-  EtcdGrove.kv.Delete.wp_generic v3.wp_OpDelete v3.kv.wp_DoG v3.wp_ContextError
+  EtcdGrove.kv.Delete.wp_proofGeneric v3.wp_OpDelete v3.kv.wp_DoG v3.wp_ContextError
 
 theorem v3.kv.wp_GetG [HasExt reflectExt] :
     EtcdGrove.kv.Get.specG (GF := GF) (hG := hG) :=
@@ -44,15 +44,15 @@ theorem v3.kv.wp_GetG [HasExt reflectExt] :
 
 theorem v3.kv.wp_PutG [HasExt reflectExt] :
     EtcdGrove.kv.Put.specG (GF := GF) (hG := hG) :=
-  EtcdGrove.kv.Put.wp_generic v3.wp_OpPut v3.kv.wp_DoG v3.wp_ContextError
+  EtcdGrove.kv.Put.wp_proofGeneric v3.wp_OpPut v3.kv.wp_DoG v3.wp_ContextError
 
 theorem v3.txn.wp_CommitG [HasExt reflectExt] :
     EtcdGrove.txn.Commit.specG (GF := GF) (hG := hG) :=
-  EtcdGrove.txn.Commit.wp_generic v3.retryKVClient.wp_Txn v3.wp_ContextError
+  EtcdGrove.txn.Commit.wp_proofGeneric v3.retryKVClient.wp_Txn v3.wp_ContextError
 
 theorem v3.kv.wp_CompactG [HasExt reflectExt] :
     EtcdGrove.kv.Compact.specG (GF := GF) (hG := hG) :=
-  EtcdGrove.kv.Compact.wp_generic v3.wp_OpCompact v3.CompactOp.wp_toRequest
+  EtcdGrove.kv.Compact.wp_proofGeneric v3.wp_OpCompact v3.CompactOp.wp_toRequest
     v3.retryKVClient.wp_Compact v3.wp_ContextError
 
 theorem v3.kv.wp_DoM [HasExt reflectExt] :

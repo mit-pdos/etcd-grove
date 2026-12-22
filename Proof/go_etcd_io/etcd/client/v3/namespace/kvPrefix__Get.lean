@@ -53,7 +53,7 @@ theorem kvPrefix.Get.wp_proof
     apply decide_eq_false; intro h; word
   simp only [hk0]
   wp_auto
-  wp_apply (opGet_res wp_NewOp key sl opts R) $$ [$HR] as %opv ⟨#Hat, HR⟩
+  wp_apply (OpGet.wp_proofRes wp_NewOp key sl opts R) $$ [$HR] as %opv ⟨#Hat, HR⟩
   · iframe #; ipureintro; exact Hnp
   try wp_auto
   wp_method_call

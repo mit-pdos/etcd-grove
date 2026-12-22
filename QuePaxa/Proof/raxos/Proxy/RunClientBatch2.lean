@@ -51,7 +51,7 @@ local macro "rc_close_noissue" : tactic => `(tactic| (
   · iexists _hs2; itrivial
   ipureintro; exact ⟨HPm, Hts⟩))
 
-theorem wp_handleClientBatch
+theorem Proxy.handleClientBatch.wp_proof
     (wp_NTWC : NewTimerWithCancel_spec (GF := GF) (hG := hG))
     (wp_STF : SetTimeoutFuntion_spec (GF := GF) (hG := hG))
     (wp_Start : Start_spec (GF := GF) (hG := hG))

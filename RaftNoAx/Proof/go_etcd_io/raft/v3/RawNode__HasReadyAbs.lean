@@ -203,7 +203,7 @@ local macro "rest" : tactic => `(tactic| (
     finish))
 
 /-- **`RawNode.HasReady`, strengthened** (`RawNode.HasReady.absSpec`). -/
-theorem RawNode.HasReady.wp_absProof
+theorem RawNode.HasReady.wp_proofAbs
     (wp_SoftState_equal : SoftState.equal.spec (GF := GF) (hG := hG))
     (wp_IsEmptyHardState : IsEmptyHardState.spec (GF := GF) (hG := hG))
     (wp_isHardStateEqual : isHardStateEqual.spec (GF := GF) (hG := hG))

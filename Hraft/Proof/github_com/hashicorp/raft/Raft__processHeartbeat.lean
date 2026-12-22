@@ -49,7 +49,7 @@ open github_com.hashicorp.raft proto gprot
 /-- **A term read with a snapshot witness** (any goroutine): `getCurrentTerm` returns `t`, an
 existing term, and a snapshot later than `s0` in which `i`'s term is `t` (`termCouple_now` at the
 atomic load). -/
-theorem github_com.hashicorp.raft.wp_getCurrentTerm_wit (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID)
+theorem github_com.hashicorp.raft.raftState.getCurrentTerm.wp_proofWit (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID)
     (s0 : Snap) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ Inv γ ∗ termCell r γ rc i ∗
         srvDurInv γ rc i ∗ isSrv γ i ∗ histLb γ s0 }}
@@ -182,7 +182,7 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
   rw [Hc]
   wp_auto
   wp_apply wp_getRPCHeader r γ rc i $$ [$Hr] as %h0 #Hh0
-  wp_apply wp_getCurrentTerm_wit r γ rc i ss $$ [$HI $Htc $Hdur $Hvi $Hss] as %t ⟨#Htok_t, %s', #Hs', %Hs'⟩
+  wp_apply raftState.getCurrentTerm.wp_proofWit r γ rc i ss $$ [$HI $Htc $Hdur $Hvi $Hss] as %t ⟨#Htok_t, %s', #Hs', %Hs'⟩
   wp_apply wp_getLastIndex.2 r γ rc i $$ [$Hr] as %li -
   ipersist cmd
   ipersist r

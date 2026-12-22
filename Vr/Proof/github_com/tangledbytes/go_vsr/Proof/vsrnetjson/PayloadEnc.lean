@@ -134,7 +134,7 @@ set_option goose.wp.extras true
 
 /-- `jencValue(b, x, d)` on a value the codec wrote (valid, kept as it is by `AppendCompact`, not
 nested too deep): `x` appended, no error. -/
-theorem vsrnet.wp_jencValue (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice)
+theorem vsrnet.events.jencValue.wp_proof (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice)
     (bs : List w8) (x : GoSlice) (dq : DFrac) (rs : List w8) (d : w64)
     (hsc : JsonScan.scanL rs true = (0, rs.length))
     (hc : models_lab.jsoncodec.cmpRun false rs = some false) (hl : rs.getLast? ≠ some 92#8)
@@ -200,14 +200,14 @@ theorem vsrnet.wp_jenc_logs (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoS
     simp only [pkg.log.encLogs, VsrJson.encLogs, VsrJson.ser, VsrJson.logsJV]
     rw [List.getLast?_concat]
     decide
-  wp_apply (vsrnet.wp_jencValue H b bs raw (DFrac.own 1) (pkg.log.encLogs es) d hsc hc hl
+  wp_apply (vsrnet.events.jencValue.wp_proof H b bs raw (DFrac.own 1) (pkg.log.encLogs es) d hsc hc hl
     (by simp only [pkg.log.encLogs, VsrJson.encLogs] at *; omega)) $$ [$Hb $Hcap $Hraw]
     as %b' ⟨Hb, Hcap, Hraw⟩
   try wp_auto
   iapply HΦ
   iframe
 
-theorem vsrnet.wp_jenc_Request (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.Request) (d : w64) (hd : uint.nat d < 9500)
+theorem vsrnet.events.jenc_Request.wp_proof (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.Request) (d : w64) (hd : uint.nat d < 9500)
     (hop : PlainStr x.Op') :
     {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
       (App (App (App (Val (@! pkg.events.jenc_Request)) (Val #b)) (Val #x)) (Val #d))
@@ -251,7 +251,7 @@ theorem vsrnet.wp_jenc_Request (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : 
   iframe
 
 
-theorem vsrnet.wp_jenc_Reply (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.Reply) (d : w64) (hd : uint.nat d < 9000) (hres : PlainStr x.Result') :
+theorem vsrnet.events.jenc_Reply.wp_proof (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.Reply) (d : w64) (hd : uint.nat d < 9000) (hres : PlainStr x.Result') :
     {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
       (App (App (App (Val (@! pkg.events.jenc_Reply)) (Val #b)) (Val #x)) (Val #d))
     {{ (b' : GoSlice), RET (PairV #b' #(interface.nil : GoInterface));
@@ -274,7 +274,7 @@ theorem vsrnet.wp_jenc_Reply (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : Go
   repeat (first
     | wp_apply (H.AppendRaw _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | wp_apply (H.AppendQuotedUint _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
-    | wp_apply (vsrnet.wp_jenc_Request H _ _ _ _ (by word) (by assumption)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    | wp_apply (vsrnet.events.jenc_Request.wp_proof H _ _ _ _ (by word) (by assumption)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | (wp_apply (H.AppendString _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
        rw [models_lab.jsoncodec.jsonQuote_plain _ (by assumption)])
     ; try wp_auto)
@@ -295,7 +295,7 @@ theorem vsrnet.wp_jenc_Reply (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : Go
   iframe
 
 
-theorem vsrnet.wp_jenc_Prepare (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.Prepare) (d : w64) (hd : uint.nat d < 9000) (hop : PlainStr x.Request'.Op') :
+theorem vsrnet.events.jenc_Prepare.wp_proof (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.Prepare) (d : w64) (hd : uint.nat d < 9000) (hop : PlainStr x.Request'.Op') :
     {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
       (App (App (App (Val (@! pkg.events.jenc_Prepare)) (Val #b)) (Val #x)) (Val #d))
     {{ (b' : GoSlice), RET (PairV #b' #(interface.nil : GoInterface));
@@ -318,7 +318,7 @@ theorem vsrnet.wp_jenc_Prepare (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : 
   repeat (first
     | wp_apply (H.AppendRaw _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | wp_apply (H.AppendQuotedUint _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
-    | wp_apply (vsrnet.wp_jenc_Request H _ _ _ _ (by word) (by assumption)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    | wp_apply (vsrnet.events.jenc_Request.wp_proof H _ _ _ _ (by word) (by assumption)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | (wp_apply (H.AppendString _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
        rw [models_lab.jsoncodec.jsonQuote_plain _ (by assumption)])
     ; try wp_auto)
@@ -339,7 +339,7 @@ theorem vsrnet.wp_jenc_Prepare (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : 
   iframe
 
 
-theorem vsrnet.wp_jenc_PrepareOK (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.PrepareOK) (d : w64) (hd : uint.nat d < 9000)  :
+theorem vsrnet.events.jenc_PrepareOK.wp_proof (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.PrepareOK) (d : w64) (hd : uint.nat d < 9000)  :
     {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
       (App (App (App (Val (@! pkg.events.jenc_PrepareOK)) (Val #b)) (Val #x)) (Val #d))
     {{ (b' : GoSlice), RET (PairV #b' #(interface.nil : GoInterface));
@@ -362,7 +362,7 @@ theorem vsrnet.wp_jenc_PrepareOK (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b 
   repeat (first
     | wp_apply (H.AppendRaw _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | wp_apply (H.AppendQuotedUint _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
-    | wp_apply (vsrnet.wp_jenc_Request H _ _ _ _ (by word) (by assumption)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    | wp_apply (vsrnet.events.jenc_Request.wp_proof H _ _ _ _ (by word) (by assumption)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | (wp_apply (H.AppendString _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
        rw [models_lab.jsoncodec.jsonQuote_plain _ (by assumption)])
     ; try wp_auto)
@@ -383,7 +383,7 @@ theorem vsrnet.wp_jenc_PrepareOK (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b 
   iframe
 
 
-theorem vsrnet.wp_jenc_Commit (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.Commit) (d : w64) (hd : uint.nat d < 9000)  :
+theorem vsrnet.events.jenc_Commit.wp_proof (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.Commit) (d : w64) (hd : uint.nat d < 9000)  :
     {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
       (App (App (App (Val (@! pkg.events.jenc_Commit)) (Val #b)) (Val #x)) (Val #d))
     {{ (b' : GoSlice), RET (PairV #b' #(interface.nil : GoInterface));
@@ -406,7 +406,7 @@ theorem vsrnet.wp_jenc_Commit (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : G
   repeat (first
     | wp_apply (H.AppendRaw _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | wp_apply (H.AppendQuotedUint _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
-    | wp_apply (vsrnet.wp_jenc_Request H _ _ _ _ (by word) (by assumption)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    | wp_apply (vsrnet.events.jenc_Request.wp_proof H _ _ _ _ (by word) (by assumption)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | (wp_apply (H.AppendString _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
        rw [models_lab.jsoncodec.jsonQuote_plain _ (by assumption)])
     ; try wp_auto)
@@ -427,7 +427,7 @@ theorem vsrnet.wp_jenc_Commit (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : G
   iframe
 
 
-theorem vsrnet.wp_jenc_StartViewChange (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.StartViewChange) (d : w64) (hd : uint.nat d < 9000)  :
+theorem vsrnet.events.jenc_StartViewChange.wp_proof (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.StartViewChange) (d : w64) (hd : uint.nat d < 9000)  :
     {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
       (App (App (App (Val (@! pkg.events.jenc_StartViewChange)) (Val #b)) (Val #x)) (Val #d))
     {{ (b' : GoSlice), RET (PairV #b' #(interface.nil : GoInterface));
@@ -450,7 +450,7 @@ theorem vsrnet.wp_jenc_StartViewChange (H : vsrnet.EncSpecs (GF := GF) (hG := hG
   repeat (first
     | wp_apply (H.AppendRaw _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | wp_apply (H.AppendQuotedUint _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
-    | wp_apply (vsrnet.wp_jenc_Request H _ _ _ _ (by word) (by assumption)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    | wp_apply (vsrnet.events.jenc_Request.wp_proof H _ _ _ _ (by word) (by assumption)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | (wp_apply (H.AppendString _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
        rw [models_lab.jsoncodec.jsonQuote_plain _ (by assumption)])
     ; try wp_auto)
@@ -471,7 +471,7 @@ theorem vsrnet.wp_jenc_StartViewChange (H : vsrnet.EncSpecs (GF := GF) (hG := hG
   iframe
 
 
-theorem vsrnet.wp_jenc_GetState (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.GetState) (d : w64) (hd : uint.nat d < 9000)  :
+theorem vsrnet.events.jenc_GetState.wp_proof (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.GetState) (d : w64) (hd : uint.nat d < 9000)  :
     {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
       (App (App (App (Val (@! pkg.events.jenc_GetState)) (Val #b)) (Val #x)) (Val #d))
     {{ (b' : GoSlice), RET (PairV #b' #(interface.nil : GoInterface));
@@ -494,7 +494,7 @@ theorem vsrnet.wp_jenc_GetState (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b :
   repeat (first
     | wp_apply (H.AppendRaw _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | wp_apply (H.AppendQuotedUint _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
-    | wp_apply (vsrnet.wp_jenc_Request H _ _ _ _ (by word) (by assumption)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    | wp_apply (vsrnet.events.jenc_Request.wp_proof H _ _ _ _ (by word) (by assumption)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | (wp_apply (H.AppendString _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
        rw [models_lab.jsoncodec.jsonQuote_plain _ (by assumption)])
     ; try wp_auto)
@@ -515,7 +515,7 @@ theorem vsrnet.wp_jenc_GetState (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b :
   iframe
 
 
-theorem vsrnet.wp_jenc_Heartbeat (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.Heartbeat) (d : w64) (hd : uint.nat d < 9000)  :
+theorem vsrnet.events.jenc_Heartbeat.wp_proof (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.Heartbeat) (d : w64) (hd : uint.nat d < 9000)  :
     {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
       (App (App (App (Val (@! pkg.events.jenc_Heartbeat)) (Val #b)) (Val #x)) (Val #d))
     {{ (b' : GoSlice), RET (PairV #b' #(interface.nil : GoInterface));
@@ -538,7 +538,7 @@ theorem vsrnet.wp_jenc_Heartbeat (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b 
   repeat (first
     | wp_apply (H.AppendRaw _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | wp_apply (H.AppendQuotedUint _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
-    | wp_apply (vsrnet.wp_jenc_Request H _ _ _ _ (by word) (by assumption)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    | wp_apply (vsrnet.events.jenc_Request.wp_proof H _ _ _ _ (by word) (by assumption)) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | (wp_apply (H.AppendString _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
        rw [models_lab.jsoncodec.jsonQuote_plain _ (by assumption)])
     ; try wp_auto)
@@ -559,7 +559,7 @@ theorem vsrnet.wp_jenc_Heartbeat (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b 
   iframe
 
 
-theorem vsrnet.wp_jenc_DoViewChange (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.DoViewChange) (d : w64) (hd : uint.nat d < 9000) (dq : DFrac)
+theorem vsrnet.events.jenc_DoViewChange.wp_proof (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.DoViewChange) (d : w64) (hd : uint.nat d < 9000) (dq : DFrac)
     (es : List Entry) (hes : ∀ e ∈ es, PlainStr e.op) (hon : uint.nat x.OpNum' = es.length) :
     {{ (isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.log ∗
         vsrnet.logsRoute (GF := GF) ∗
@@ -605,7 +605,7 @@ theorem vsrnet.wp_jenc_DoViewChange (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) 
     show (W8 123 : w8) = 123#8 from rfl, show (W8 125 : w8) = 125#8 from rfl]
   iframe
 
-theorem vsrnet.wp_jenc_StartView (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.StartView) (d : w64) (hd : uint.nat d < 9000) (dq : DFrac)
+theorem vsrnet.events.jenc_StartView.wp_proof (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.StartView) (d : w64) (hd : uint.nat d < 9000) (dq : DFrac)
     (es : List Entry) (hes : ∀ e ∈ es, PlainStr e.op)  :
     {{ (isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.log ∗
         vsrnet.logsRoute (GF := GF) ∗
@@ -651,7 +651,7 @@ theorem vsrnet.wp_jenc_StartView (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b 
     show (W8 123 : w8) = 123#8 from rfl, show (W8 125 : w8) = 125#8 from rfl]
   iframe
 
-theorem vsrnet.wp_jenc_NewState (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.NewState) (d : w64) (hd : uint.nat d < 9000) (dq : DFrac)
+theorem vsrnet.events.jenc_NewState.wp_proof (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (x : pkg.events.NewState) (d : w64) (hd : uint.nat d < 9000) (dq : DFrac)
     (es : List Entry) (hes : ∀ e ∈ es, PlainStr e.op)  :
     {{ (isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.log ∗
         vsrnet.logsRoute (GF := GF) ∗
@@ -698,7 +698,7 @@ theorem vsrnet.wp_jenc_NewState (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b :
   iframe
 
 set_option maxHeartbeats 10000000 in
-theorem vsrnet.wp_jencAny_payload (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (d : GoInterface) (m : Msg)
+theorem vsrnet.events.jencAny.wp_proofPayload (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (d : GoInterface) (m : Msg)
     (dp : w64) (hdp : uint.nat dp < 9000) (hm : PlainMsg m) :
     {{ (isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.log ∗
         vsrnet.logsRoute (GF := GF) ∗
@@ -715,7 +715,7 @@ theorem vsrnet.wp_jencAny_payload (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b
     obtain ⟨rfl, h1, h2, h3⟩ := hx
     subst h1 h2 h3
     wp_auto
-    wp_apply (vsrnet.wp_jenc_Request H _ _ x dp (by omega) hm) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    wp_apply (vsrnet.events.jenc_Request.wp_proof H _ _ x dp (by omega) hm) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     try wp_auto
     iapply HΦ
     iframe
@@ -726,7 +726,7 @@ theorem vsrnet.wp_jencAny_payload (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b
     obtain ⟨rfl, h1, h2, h3, h4⟩ := hx
     subst h1 h2 h3 h4
     wp_auto
-    wp_apply (vsrnet.wp_jenc_Reply H _ _ x dp hdp hm) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    wp_apply (vsrnet.events.jenc_Reply.wp_proof H _ _ x dp hdp hm) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     try wp_auto
     iapply HΦ
     iframe
@@ -738,7 +738,7 @@ theorem vsrnet.wp_jencAny_payload (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b
     obtain ⟨rfl, h1, h2, h3, ⟨h4, h5, h6⟩, h7⟩ := hx
     subst h1 h2 h3 h4 h5 h6 h7
     wp_auto
-    wp_apply (vsrnet.wp_jenc_Prepare H _ _ x dp hdp hm) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    wp_apply (vsrnet.events.jenc_Prepare.wp_proof H _ _ x dp hdp hm) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     try wp_auto
     iapply HΦ
     iframe
@@ -749,7 +749,7 @@ theorem vsrnet.wp_jencAny_payload (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b
     obtain ⟨rfl, h1, h2, h3⟩ := hx
     subst h1 h2 h3
     wp_auto
-    wp_apply (vsrnet.wp_jenc_PrepareOK H _ _ x dp hdp) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    wp_apply (vsrnet.events.jenc_PrepareOK.wp_proof H _ _ x dp hdp) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     try wp_auto
     iapply HΦ
     iframe
@@ -760,7 +760,7 @@ theorem vsrnet.wp_jencAny_payload (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b
     obtain ⟨rfl, h1, h2, h3⟩ := hx
     subst h1 h2 h3
     wp_auto
-    wp_apply (vsrnet.wp_jenc_Commit H _ _ x dp hdp) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    wp_apply (vsrnet.events.jenc_Commit.wp_proof H _ _ x dp hdp) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     try wp_auto
     iapply HΦ
     iframe
@@ -771,7 +771,7 @@ theorem vsrnet.wp_jencAny_payload (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b
     obtain ⟨rfl, h1, h2⟩ := hx
     subst h1 h2
     wp_auto
-    wp_apply (vsrnet.wp_jenc_StartViewChange H _ _ x dp hdp) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    wp_apply (vsrnet.events.jenc_StartViewChange.wp_proof H _ _ x dp hdp) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     try wp_auto
     iapply HΦ
     iframe
@@ -782,7 +782,7 @@ theorem vsrnet.wp_jencAny_payload (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b
     obtain ⟨rfl, h1, h2, h3⟩ := hx
     subst h1 h2 h3
     wp_auto
-    wp_apply (vsrnet.wp_jenc_GetState H _ _ x dp hdp) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    wp_apply (vsrnet.events.jenc_GetState.wp_proof H _ _ x dp hdp) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     try wp_auto
     iapply HΦ
     iframe
@@ -792,7 +792,7 @@ theorem vsrnet.wp_jencAny_payload (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b
     icases Hpay with ⟨%x, %hx⟩
     subst hx
     wp_auto
-    wp_apply (vsrnet.wp_jenc_Heartbeat H _ _ x dp hdp) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+    wp_apply (vsrnet.events.jenc_Heartbeat.wp_proof H _ _ x dp hdp) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     try wp_auto
     iapply HΦ
     iframe
@@ -805,7 +805,7 @@ theorem vsrnet.wp_jencAny_payload (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b
     simp only at h1 h2 h3 h4 h5 hm
     subst h1 h2 h4 h5
     wp_auto
-    wp_apply (vsrnet.wp_jenc_DoViewChange H _ _ x dp hdp DFrac.discard dl hm h3) $$ [$Hset $Hl $Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+    wp_apply (vsrnet.events.jenc_DoViewChange.wp_proof H _ _ x dp hdp DFrac.discard dl hm h3) $$ [$Hset $Hl $Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
     try wp_auto
     iapply HΦ
     iframe
@@ -816,7 +816,7 @@ theorem vsrnet.wp_jencAny_payload (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b
     obtain ⟨rfl, h1, h2, h3, h4⟩ := hx
     subst h1 h2 h3 h4
     wp_auto
-    wp_apply (vsrnet.wp_jenc_StartView H _ _ x dp hdp DFrac.discard logs hm) $$ [$Hset $Hl $Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+    wp_apply (vsrnet.events.jenc_StartView.wp_proof H _ _ x dp hdp DFrac.discard logs hm) $$ [$Hset $Hl $Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
     try wp_auto
     iapply HΦ
     iframe
@@ -827,12 +827,12 @@ theorem vsrnet.wp_jencAny_payload (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b
     obtain ⟨rfl, h1, h2, h3, h4⟩ := hx
     subst h1 h2 h3 h4
     wp_auto
-    wp_apply (vsrnet.wp_jenc_NewState H _ _ x dp hdp DFrac.discard logs hm) $$ [$Hset $Hl $Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+    wp_apply (vsrnet.events.jenc_NewState.wp_proof H _ _ x dp hdp DFrac.discard logs hm) $$ [$Hset $Hl $Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
     try wp_auto
     iapply HΦ
     iframe
 
-theorem vsrnet.wp_jenc_Event (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (d : GoInterface) (m : Msg)
+theorem vsrnet.events.jenc_Event.wp_proof (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoSlice) (bs : List w8) (d : GoInterface) (m : Msg)
     (hm : PlainMsg m) :
     {{ (isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.log ∗
         vsrnet.logsRoute (GF := GF) ∗
@@ -859,7 +859,7 @@ theorem vsrnet.wp_jenc_Event (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : Go
   try wp_auto
   wp_apply (H.AppendRaw _ _ _) $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
   try wp_auto
-  wp_apply (vsrnet.wp_jencAny_payload H _ _ d m _ (by word) hm) $$ [$Hset $Hpay $Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+  wp_apply (vsrnet.events.jencAny.wp_proofPayload H _ _ d m _ (by word) hm) $$ [$Hset $Hpay $Hb $Hcap] as %b' ⟨Hb, Hcap⟩
   try wp_auto
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.byte))))
     (Val (LiteralValueV _)))
@@ -913,7 +913,7 @@ theorem vsrnet.eventMarshalOk (H : vsrnet.EncSpecs (GF := GF) (hG := hG))
   · ipureintro; decide
   simp only [show sint.nat (W64 0) = 0 from rfl, List.replicate_zero]
   try wp_auto
-  wp_apply (vsrnet.wp_jenc_Event H _ [] d m hm) $$ [$Hroute $Hpay $Hb $Hcap] as %b' ⟨Hb, Hcap⟩
+  wp_apply (vsrnet.events.jenc_Event.wp_proof H _ [] d m hm) $$ [$Hroute $Hpay $Hb $Hcap] as %b' ⟨Hb, Hcap⟩
   try wp_auto
   icases HΦ with ⟨HΦ, -⟩
   simp only [List.nil_append]

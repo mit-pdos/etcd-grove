@@ -22,7 +22,7 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.bufio.Assumptions]
 
 /-- `b.reset(buf, rd)`: the reader's struct replaced by a fresh one over `buf` and `rd`. -/
-theorem bufio.wp_reset_rr (b : Loc) (v : _root_.Perennial.bufio.Reader) (buf : GoSlice)
+theorem bufio.Reader.reset.wp_proofRr (b : Loc) (v : _root_.Perennial.bufio.Reader) (buf : GoSlice)
     (rd : GoInterface) :
     {{ (b ↦ v : IProp GF) }}
       (App (App (Val (b @!! go.GoType.PointerType _root_.Perennial.bufio.Reader.ty @!! go!"reset"))
@@ -56,7 +56,7 @@ theorem bufio.Reader.Reset.wp_proof : bufio.Reader.Reset.spec (GF := GF) (hG := 
   all_goals try simp only [hnn, decide_false]
   all_goals try wp_auto
   all_goals
-    wp_apply bufio.wp_reset_rr $$ [$Hb] as ⟨%v', Hb, %Hv'⟩
+    wp_apply bufio.Reader.reset.wp_proofRr $$ [$Hb] as ⟨%v', Hb, %Hv'⟩
     iapply HΦ
     iunfold bufio.freshReader
     iexists v', bs
