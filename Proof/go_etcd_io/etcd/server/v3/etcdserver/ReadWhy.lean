@@ -147,7 +147,7 @@ theorem rangeWhy_mono (s : Loc) (M : auth.AuthMode) (n n' : Nat) (h : n ≤ n') 
 2026-12-22; the refused read's `rangeAuthed`): if the error is `ErrUserEmpty`'s or `ErrPermissionDenied`'s
 (`permErrIs`), the check refused it (`rangeWhy`) at states recorded at an index `m` at least the caller's bound `n`,
 the store published through `m`, and, for a linearizable read, no older than the auth state the committed log through
-the read index `c` left (`authFloorAt`): `Range` waits for the read index before it checks (`v3_server.go:135-150`), so
+the read index `c` left (`authFloorAt`): `Range` waits for the read index before it checks (`v3_server.go:139-151`), so
 a permission granted at a prefix the caller held before the call is not missing from the state the check read. The
 errors of the read itself, and the read index's, are neither of the two. -/
 def rangeRefuseWhy (s : Loc) (M : auth.AuthMode) (γr : ReadNames) (c : w64) (n : Nat) (tok : Option GoString)
