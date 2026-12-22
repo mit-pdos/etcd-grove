@@ -27,21 +27,21 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 theorem schema.UnsafeReadStorageVersion.wp_proof
     (hNV : semver.NewVersion.spec (GF := GF) (hG := hG)) :
     schema.UnsafeReadStorageVersion.spec (GF := GF) (hG := hG) := by
-  intro r Tok
+  intro r SV Tok
   wp_start as ⟨#Hsv, HT⟩
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨⟨%mb, #Hmb, -⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%svk, #Hsvk, #Hsvkb⟩, -⟩
   ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
   · iPkgInit
-  unfold svRangeSpec
+  unfold schema.svRangeSpecIn
   wp_auto
   wp_bind (App (App (App (App (Val #(methods r.ty go!"UnsafeRange" r.v)) (Val #mb)) (Val #svk))
     (Val #(slice.nil))) (Val #(W64 1)))
   iapply Hsv $$ %mb %svk %_ Hmb Hsvkb HT
   iintro %ks %vs ⟨#Hvs, HT⟩
   (try wp_auto)
-  unfold svValsA
+  unfold schema.svValsIn
   icases Hvs with ⟨%ss, #Hss, (%h | ⟨%s, %rest, %h, #Hacc⟩)⟩
   · subst h
     ihave %Hlen := ownSlice_len _ _ _ $$ Hss
@@ -60,15 +60,15 @@ theorem schema.UnsafeReadStorageVersion.wp_proof
     (try simp only [h0, hlt, and_self, ↓reduceIte, decide_true])
     wp_apply wp_load_slice_index vs (sint.Z (W64 0)) (s :: rest) DFrac.discard s h0 $$ [Hss] as _
     · iframe Hss; ipureintro; rfl
-    icases Hacc $$ HT with ⟨%dq, %bs, Hs, Hback⟩
+    icases Hacc $$ HT with ⟨%dq, %bs, %hbs, Hs, Hback⟩
     wp_apply wp_bytes_to_string s bs dq $$ [$Hs] as Hs
     ihave HT : Tok $$ [Hback Hs]
     · iapply Hback $$ Hs
     wp_apply hNV as %v %err Hr
-    icases Hr with (⟨%Hok, %x, #Hx, -⟩ | %Hbad)
+    icases Hr with (⟨%Hok, %x, #Hx, %hx⟩ | %Hbad)
     · obtain ⟨-, -, rfl⟩ := Hok
       (try wp_auto)
-      iapply HΦ; iframe HT; iright; iexists x; iexact Hx
+      iapply HΦ; iframe HT; iright; iexists x; iframe Hx; ipureintro; exact ⟨bs, hbs, hx⟩
     · obtain ⟨-, Herr⟩ := Hbad
       cases err with
       | nil => exact absurd rfl Herr

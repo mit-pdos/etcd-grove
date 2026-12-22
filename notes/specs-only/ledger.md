@@ -66152,3 +66152,16 @@ assumption that the proxy metrics register successfully.
   pages may be answered by different members, so the caller's read must give states of one history
   (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
   request it makes, so it serves the single-process and the distributed watch.
+
+### 2026-12-22, #102 item 11 stage 2, the storage schema's migration
+
+- **Strengthened posts** (`Spec/.../storage/schema/`; no premise added): `trimToMinor`, `schemaChangesForVersion`,
+  `newMigrationStep` and `newPlan` said only that they return. `newPlan` now gives the plan's steps (`migStepOk`) and, without
+  an error, `planAccepts current target`; `UnsafeReadStorageVersion` and `UnsafeDetectSchemaVersion` say which version is
+  read (`svDetects SV`, over a read whose value is in `SV`, `svRangeSpecIn`). `UnsafeMigrate` needs all of it.
+- **Package facts**: `version`'s `V3_5` to `V3_8` are the versions `3.5.0` to `3.8.0` (`verOf`), not some versions; `schema`'s
+  `schemaChanges` has keys `3.6` to `3.8` and the actions of `MetaStorageVersionName` only (`svAct`, `scKey`). Both are proved
+  by the packages' initializers.
+- **`UnsafeMigrate.spec`** has a pure premise: a version detected and accepted by `newPlan` is not above the target. The code
+  does not check it: below the stored version it calls `wal.Version`'s `MinimalEtcdVersion`, which panics on some WALs
+  (`issues/etcd-wal-minversion-unknown-enum-panic.md`). A caller that can downgrade cannot use this spec.

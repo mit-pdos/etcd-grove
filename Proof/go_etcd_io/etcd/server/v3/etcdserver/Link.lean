@@ -762,6 +762,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.replayTerms__covers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.replayTerms__termAt
 public import Proof.go_etcd_io.etcd.pkg.v3.runtime.FDLimit
 public import Proof.go_etcd_io.etcd.pkg.v3.runtime.FDUsage
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ActionList__unsafeExecute
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ActionList__unsafeExecuteInReversedOrder
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.BackendMemberKey
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.CreateMetaBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.DetectSchemaVersion
@@ -777,11 +779,13 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadLeasePrimaryCla
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeCreateLeaseBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDeleteLease
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDetectSchemaVersion
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeMigrate
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndexRaftTerm
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadLeasePrimaryClaim
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadMembers
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadStorageVersion
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeSetStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndexForce
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndexRaftTerm
@@ -824,6 +828,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authReadTx__UnsafeG
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authReadTx__UnsafeGetUser
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authReadTx__UnsafeReadAuthEnabled
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.authReadTx__UnsafeReadAuthRevision
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.deleteKeyAction__unsafeDo
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.leaseIDToBytes
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.localBinaryVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__ClusterVersionFromBackend
@@ -837,10 +842,14 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustSaveMemberToBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__readMembersFromBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__readMembersFromBackendTok
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.migrationPlan__unsafeExecute
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.migrationStep__unsafeExecute
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.mustParseMemberIDFromBytes
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.newMigrationStep
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.newPlan
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.restoreFieldValueAction
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.schemaChangesForVersion
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.setKeyAction__unsafeDo
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.simpleSchemaChange__downgradeAction
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.simpleSchemaChange__upgradeAction
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.trimToMinor
@@ -5065,9 +5074,45 @@ theorem rafthttp.wp_reportCriticalError :
     rafthttp.reportCriticalError.spec (GF := GF) (hG := hG) :=
   rafthttp.reportCriticalError.wp_proof
 
+theorem schema.ActionList.wp_unsafeExecuteInReversedOrder :
+    schema.ActionList.unsafeExecuteInReversedOrder.spec (GF := GF) (hG := hG) :=
+  schema.ActionList.unsafeExecuteInReversedOrder.wp_proof
+
+theorem schema.ActionList.wp_unsafeExecute :
+    schema.ActionList.unsafeExecute.spec (GF := GF) (hG := hG) :=
+  schema.ActionList.unsafeExecute.wp_proof schema.ActionList.wp_unsafeExecuteInReversedOrder
+
 theorem schema.wp_ReadLeasePrimaryClaim :
     schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
   schema.ReadLeasePrimaryClaim.wp_proof schema.wp_UnsafeReadLeasePrimaryClaim
+
+theorem schema.wp_restoreFieldValueAction :
+    schema.restoreFieldValueAction.spec (GF := GF) (hG := hG) :=
+  schema.restoreFieldValueAction.wp_proof
+
+theorem schema.setKeyAction.wp_unsafeDo :
+    schema.setKeyAction.unsafeDo.spec (GF := GF) (hG := hG) :=
+  schema.setKeyAction.unsafeDo.wp_proof schema.wp_restoreFieldValueAction
+
+theorem schema.deleteKeyAction.wp_unsafeDo :
+    schema.deleteKeyAction.unsafeDo.spec (GF := GF) (hG := hG) :=
+  schema.deleteKeyAction.unsafeDo.wp_proof schema.wp_restoreFieldValueAction
+
+theorem schema.wp_UnsafeSetStorageVersion :
+    schema.UnsafeSetStorageVersion.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeSetStorageVersion.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String
+
+theorem schema.migrationStep.wp_unsafeExecute :
+    schema.migrationStep.unsafeExecute.spec (GF := GF) (hG := hG) :=
+  schema.migrationStep.unsafeExecute.wp_proof schema.ActionList.wp_unsafeExecute schema.setKeyAction.wp_unsafeDo schema.deleteKeyAction.wp_unsafeDo schema.wp_UnsafeSetStorageVersion semver.Version.wp_LessThan
+
+theorem schema.migrationPlan.wp_unsafeExecute [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    schema.migrationPlan.unsafeExecute.spec (GF := GF) (hG := hG) :=
+  schema.migrationPlan.unsafeExecute.wp_proof schema.migrationStep.wp_unsafeExecute semver.Version.wp_String zap.wp_String zap.Logger.wp_Info
+
+theorem schema.wp_UnsafeMigrate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    schema.UnsafeMigrate.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeMigrate.wp_proof schema.wp_UnsafeDetectSchemaVersion schema.wp_newPlan semver.Version.wp_LessThan schema.migrationPlan.wp_unsafeExecute fmt.wp_Errorf
 
 theorem serverVersionAdapter.wp_GetStorageVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     serverVersionAdapter.GetStorageVersion.spec (GF := GF) (hG := hG) :=

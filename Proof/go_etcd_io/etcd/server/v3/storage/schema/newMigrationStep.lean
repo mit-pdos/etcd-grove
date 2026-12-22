@@ -92,23 +92,33 @@ theorem schema.newMigrationStep.wp_proof
   ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
   · iPkgInit
   unfold scSlice
-  icases Hsc with ⟨%cs, #Hcs, %Hcs⟩
+  icases Hsc with ⟨%cs, #Hcs, #Hacts⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hcs
   wp_auto
   wp_apply (wp_slice_make2 (V := GoInterface) changes.len) as %asl ⟨Hasl, -⟩
   · ipureintro; exact Hlen.2
   (try wp_auto)
   wp_apply (wp_slice_for_range_ro (V := GoInterface) _ changes cs DFrac.discard _
-    (fun _ => iprop(∃ (acts : List GoInterface) (c : GoInterface) (ii : w64),
+    (fun n => iprop(∃ (acts : List GoInterface) (c : GoInterface) (ii : w64),
       asl ↦* acts ∗ ⌜acts.length = cs.length⌝ ∗
+      -- the positions written so far: from the front when upgrading, else from the back
+      □ (∀ (j : Nat) (a : GoInterface), ⌜acts[j]? = some a⌝ -∗
+          ⌜if isUpgrade then j < n else cs.length ≤ j + n⌝ -∗ svAct a) ∗
       step_ptr ↦ ({ target' := (zero_val migrationStep).target', actions' := asl } : migrationStep) ∗
       change_ptr ↦ c ∗ i_ptr ↦ ii ∗ isUpgrade_ptr ↦ isUpgrade ∗ changes_ptr ↦ changes))) $$ [Hcs] [Hasl step change i isUpgrade changes]
   · iexact Hcs
   · iexists _, _, _; iframe
-    ipureintro; simp only [List.length_replicate]; exact Hlen.1.symm
+    isplitr
+    · ipureintro; simp only [List.length_replicate]; exact Hlen.1.symm
+    · iintro !> %j %a %hj %hn
+      exfalso
+      have hjl := (List.getElem?_eq_some_iff.1 hj).1
+      simp only [List.length_replicate, ← Hlen.1] at hjl
+      cases isUpgrade <;> simp at hn <;> omega
   · imodintro
-    iintro %k %x %hx ⟨%acts, %c, %ii, Hasl, %Hacts, step, change, i, isUpgrade, changes⟩ Hcs'
-    obtain ⟨y, rfl⟩ := Hcs x (List.mem_of_getElem? hx)
+    iintro %k %x %hx ⟨%acts, %c, %ii, Hasl, %Hacts, #Hdone, step, change, i, isUpgrade, changes⟩ Hcs'
+    icases Hacts $$ %x %(List.mem_of_getElem? hx) with ⟨%y, %hy, #Hyu, #Hyd⟩
+    subst hy
     have hk : k < cs.length := (List.getElem?_eq_some_iff.1 hx).1
     wp_auto
     cases isUpgrade
@@ -125,7 +135,21 @@ theorem schema.newMigrationStep.wp_proof
       isplitr
       · ipureintro; rfl
       iframe
-      ipureintro; simp only [List.length_set]; exact Hacts
+      isplitr
+      · ipureintro; simp only [List.length_set]; exact Hacts
+      · iintro !> %j %a %hj %hn
+        rw [List.getElem?_set] at hj
+        split at hj
+        · split at hj
+          · cases hj; iexact Hyd
+          · cases hj
+        · rename_i hne
+          iapply Hdone $$ %j %a %hj
+          ipureintro
+          (try simp only [Bool.false_eq_true, ↓reduceIte] at hn)
+          (try simp only [Bool.false_eq_true, ↓reduceIte])
+          have hjl := (List.getElem?_eq_some_iff.1 hj).1
+          word
     · wp_auto
       wp_apply hUp
       (try wp_auto)
@@ -139,8 +163,23 @@ theorem schema.newMigrationStep.wp_proof
       isplitr
       · ipureintro; rfl
       iframe
-      ipureintro; simp only [List.length_set]; exact Hacts
-  iintro ⟨%acts, %c, %ii, Hasl, %Hacts, step, change, i, isUpgrade, changes⟩ -
+      isplitr
+      · ipureintro; simp only [List.length_set]; exact Hacts
+      · iintro !> %j %a %hj %hn
+        rw [List.getElem?_set] at hj
+        split at hj
+        · split at hj
+          · cases hj; iexact Hyu
+          · cases hj
+        · rename_i hne
+          iapply Hdone $$ %j %a %hj
+          ipureintro
+          (try simp only [Bool.false_eq_true, ↓reduceIte] at hn)
+          (try simp only [Bool.false_eq_true, ↓reduceIte])
+          have hjl := (List.getElem?_eq_some_iff.1 hj).1
+          word
+  iintro ⟨%acts, %c, %ii, Hasl, %Hacts, #Hdone, step, change, i, isUpgrade, changes⟩ -
+  ipersist Hasl
   (try wp_auto)
   cases isUpgrade
   all_goals (try wp_auto)
@@ -148,7 +187,18 @@ theorem schema.newMigrationStep.wp_proof
   all_goals wp_apply hMin $$ [$v] as v
   all_goals wp_apply hNew as %nv ⟨%Hnv, %o, #Hnx⟩
   all_goals (try wp_auto)
-  all_goals (iapply HΦ; itrivial)
+  all_goals iapply HΦ
+  all_goals (isplitl []; rotate_left; · (ipureintro; exact ⟨o, rfl⟩))
+  all_goals unfold schema.migStepOk
+  all_goals (isplitr; · (ipureintro; exact ⟨_, _, o, rfl⟩))
+  all_goals iexists acts
+  all_goals iframe Hasl
+  all_goals iintro !> %a %ha
+  all_goals obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 ha
+  all_goals iapply Hdone $$ %j %a %hj
+  all_goals ipureintro
+  all_goals have hjl := (List.getElem?_eq_some_iff.1 hj).1
+  all_goals (simp only [Bool.false_eq_true, ↓reduceIte]; omega)
 
 
 end proof

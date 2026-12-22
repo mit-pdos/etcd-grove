@@ -33,6 +33,43 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
+/-- Two owned `uint64` cells are at different addresses. -/
+private theorem schema.w64_ne (l : Loc) (v w : w64) :
+    (l ↦ v ∗ l ↦ w : IProp GF) ⊢ False := by
+  iintro ⟨H1, H2⟩
+  ihave H1 := typedPointsto_split $$ H1
+  ihave H2 := typedPointsto_split $$ H2
+  simp only [TypedPointsto.typedPointstoDef] at *
+  have h8 : ∀ n : Nat, ∃ b bs, natBytes 8 n = b :: bs := fun n => ⟨_, _, rfl⟩
+  obtain ⟨b1, bs1, e1⟩ := h8 (BitVec.toNat v)
+  obtain ⟨b2, bs2, e2⟩ := h8 (BitVec.toNat w)
+  rw [e1, e2]
+  iunfold bytesPointsto at H1 H2
+  icases H1 with ⟨H1, -⟩
+  icases H2 with ⟨H2, -⟩
+  iunfold heapPointsto at H1 H2
+  icases H1 with ⟨-, H1⟩
+  icases H2 with ⟨-, H2⟩
+  icombine H1 H2 gives %Hv
+  obtain ⟨Hv, -⟩ := Hv
+  have h1 := DFrac.valid_own_op Hv
+  exact absurd h1 (by simp)
+
+/-- Two owned versions are at different addresses. -/
+private theorem schema.ptr_ne (p q : Loc) (x y : github_com.Masterminds.semver.v3.Version) :
+    (p ↦ x ∗ q ↦ y : IProp GF) ⊢ ⌜p ≠ q⌝ := by
+  by_cases h : p = q
+  · subst h
+    iintro ⟨H1, H2⟩
+    iexfalso
+    iStructNamed H1
+    iStructNamedSuffix H2 "'"
+    iapply schema.w64_ne _ x.major' y.major'
+    isplitl [major]
+    · iexact major
+    · iexact major'
+  · iintro -; ipureintro; exact h
+
 theorem schema.newPlan.wp_proof
     (hTrim : schema.trimToMinor.spec (GF := GF) (hG := hG))
     (hMaj : semver.Version.Major.spec (GF := GF) (hG := hG))
@@ -54,27 +91,39 @@ theorem schema.newPlan.wp_proof
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
   wp_auto
-  wp_apply hTrim as %c1 -
+  wp_apply hTrim as %c1 ⟨%oc, %hc1⟩
   (try wp_auto)
-  wp_apply hTrim as %t1 -
+  wp_apply hTrim as %t1 ⟨%ot, %ht1⟩
   (try wp_auto)
   wp_apply hMaj $$ [$current] as current
   wp_apply hMaj $$ [$target] as target
   (try wp_auto)
   wp_if_destruct
   · -- the same major: the loop
+    have hmaj : current.major' = target.major' := by first | assumption | (simp_all; done)
     ihave Hinv : (∃ (cur : github_com.Masterminds.semver.v3.Version) (pl : GoSlice) (l : List migrationStep)
         (e : GoInterface),
         "current" ∷ current_ptr ↦ cur ∗ "target" ∷ target_ptr ↦ t1 ∗ "plan" ∷ plan_ptr ↦ pl ∗
+        "%Hcur" ∷ ⌜cur.major' = target.major' ∧ (cur.minor' = current.minor' ∨ schema.planAccepts current target)⌝ ∗
+        "#Hsts" ∷ (□ ∀ st, ⌜st ∈ l⌝ -∗ schema.migStepOk st) ∗
         "Hpl" ∷ pl ↦* l ∗ "Hcap" ∷ ownSliceCap migrationStep pl (DFrac.own 1) ∗ "err" ∷ err_ptr ↦ e ∗
-        "HΦ" ∷ (∀ (p : GoSlice) (err : GoInterface), True -∗ Φ (PairV #p #err)) : IProp GF) $$ [current target plan err HΦ]
+        "HΦ" ∷ (∀ (p : GoSlice) (err : GoInterface), ((∃ sts : List migrationStep, p ↦*□ sts ∗
+          □ ∀ st, ⌜st ∈ sts⌝ -∗ schema.migStepOk st) ∗
+          fmtErrorOkOrNil err ∗ ⌜err = GoInterface.nil → schema.planAccepts current target⌝) -∗ Φ (PairV #p #err)) : IProp GF) $$ [current target plan err HΦ]
     · iexists c1, slice.nil, [], GoInterface.nil
       iframe
       isplitr
+      · ipureintro; subst hc1; exact ⟨hmaj, Or.inl rfl⟩
+      isplitl []
+      · iintro !> %st %h; exfalso; simp at h
+      isplitl []
       · iapply ownSlice_nil
       · iapply ownSliceCap_nil
     wp_for Hinv
-    wp_apply hEq $$ [$current $target] as %b ⟨-, current, target⟩
+    ihave %hne : ⌜current_ptr ≠ target_ptr⌝ $$ [current target]
+    · iapply schema.ptr_ne $$ [$current $target]
+    wp_apply hEq $$ [$current $target] as %b ⟨%hb, current, target⟩
+    have hb := hb hne
     (try wp_auto)
     cases b
     · simp only [Bool.not_false, _root_.decide_true, ↓reduceIte]
@@ -82,17 +131,22 @@ theorem schema.newPlan.wp_proof
       wp_apply hMin $$ [$current] as current
       wp_apply hMin $$ [$target] as target
       (try wp_auto)
-      wp_apply hSCV as %chs %e2 Hchs
+      wp_apply hSCV as %chs %e2 ⟨Hchs, #He2, %hkey⟩
       (try wp_auto)
       cases e2 with
       | ok e2 =>
+        ipersist Hpl
         (try wp_auto)
         iapply wp_for_post_return
         (try wp_auto)
-        iapply HΦ; itrivial
+        iapply HΦ
+        iframe He2
+        isplitl []
+        · iexists l; iframe Hpl Hsts
+        · ipureintro; intro h; cases h
       | nil =>
         (try wp_auto)
-        wp_apply hNMS $$ [$Hchs] as %st -
+        wp_apply hNMS $$ [$Hchs] as %st ⟨#Hst, %ost, %htgt⟩
         (try wp_auto)
         wp_apply wp_slice_literal (V := migrationStep)
         isplitr
@@ -104,11 +158,43 @@ theorem schema.newPlan.wp_proof
         (try wp_auto)
         iexists st.target', pl', l ++ [st], e
         iframe
+        isplitr
+        · ipureintro
+          rw [htgt]
+          refine ⟨Hcur.1, Or.inr ?_⟩
+          rcases Hcur.2 with hm | hp
+          · refine ⟨hmaj, fun hlt => ?_⟩
+            have hnu : decide (uint.Z cur.minor' < uint.Z t1.minor') = false := by
+              rw [hm, ht1]; simp only [_root_.decide_eq_false_iff_not]; omega
+            have hk := hkey rfl
+            simp only [hnu, Bool.false_eq_true, ↓reduceIte] at hk
+            unfold scKey at hk ⊢
+            simp only at hk
+            rw [hmaj, ← Hcur.1, ← hm]
+            exact hk
+          · exact hp
+        · iintro !> %st' %h
+          rcases List.mem_append.1 h with h | h
+          · iapply Hsts $$ %st' %h
+          · obtain rfl := List.mem_singleton.1 h
+            iexact Hst
     · simp only [Bool.not_true]
       simp
       rw [if_neg false_neq_true]
+      ipersist Hpl
       (try wp_auto)
-      iapply HΦ; itrivial
+      have hm : cur.minor' = target.minor' := by
+        have := semver.minor_of_compare (of_decide_eq_true hb.symm)
+        rw [this, ht1]
+      iapply HΦ
+      isplitl []
+      · iexists l; iframe Hpl Hsts
+      isplitl []
+      · unfold fmtErrorOkOrNil; itrivial
+      · ipureintro; intro _
+        rcases Hcur.2 with h | h
+        · exact ⟨hmaj, fun hlt => by rw [← h, hm] at hlt; omega⟩
+        · exact h
   · -- different majors: logged, and an error
     wp_apply hStr $$ [$current] as current
     wp_apply hZStr as %f1 -
@@ -122,14 +208,21 @@ theorem schema.newPlan.wp_proof
     wp_apply hZErr $$ []
     · iframe #
     (try wp_auto)
-    wp_apply hErrorf _ _ _ DFrac.discard $$ [] as %e -
+    wp_apply hErrorf _ _ _ DFrac.discard $$ [] as %e ⟨-, #Hes, %hem, -⟩
     · iframe #
       isplitl
       · iapply ownSlice_nil
       fmt_args_ok
     (try wp_auto)
-    iapply HΦ; itrivial
-
+    iapply HΦ
+    isplitl []
+    · iexists []
+      isplitl []
+      · iapply ownSlice_nil
+      · iintro !> %st %h; exfalso; simp at h
+    isplitl []
+    · iapply fmtErrorOkOrNil_of; iapply fmtErrorOk_of_errorf _ hem $$ Hes
+    · ipureintro; intro h; cases h
 
 end proof
 

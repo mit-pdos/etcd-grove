@@ -101,7 +101,13 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # (cluster-writers, 2026-12-08) the cluster version's and the downgrade record's saves (membership.go),
   # with their bodies, for `RaftCluster.SetVersion`/`SetDowngradeInfo`: proved over the backend's batch-tx
   # specs and (the downgrade record) the encoding/json model's `Marshal` of a `*version.DowngradeInfo`
-  "membershipBackend.MustSaveClusterVersionToBackend", "membershipBackend.MustSaveDowngradeToBackend"]
+  "membershipBackend.MustSaveClusterVersionToBackend", "membershipBackend.MustSaveDowngradeToBackend",
+  # (#102 item 11 stage 2, 2026-12-22) the storage version's migration (schema.go, migration.go, actions.go,
+  # version.go), with bodies, for `EtcdServer.monitorStorageVersion`: proved over its caller's triples of the
+  # batch transaction's `UnsafeRange`, `UnsafePut` and `UnsafeDelete`
+  "UnsafeMigrate", "migrationPlan.unsafeExecute", "migrationStep.unsafeExecute",
+  "ActionList.unsafeExecute", "ActionList.unsafeExecuteInReversedOrder",
+  "setKeyAction.unsafeDo", "deleteKeyAction.unsafeDo", "restoreFieldValueAction", "UnsafeSetStorageVersion"]
 imports = ["!*", "github.com/Masterminds/semver/v3", "go.etcd.io/etcd/api/v3/version", "bytes", "encoding/binary", "google.golang.org/protobuf/proto", "go.etcd.io/etcd/api/v3/authpb", "go.etcd.io/etcd/server/v3/storage/backend", "go.etcd.io/etcd/client/pkg/v3/verify",
   "go.uber.org/zap", "go.etcd.io/etcd/server/v3/auth", "go.etcd.io/etcd/api/v3/etcdserverpb",
   "go.etcd.io/etcd/server/v3/lease/leasepb", "go.etcd.io/etcd/client/pkg/v3/types",
@@ -114,7 +120,10 @@ imports = ["!*", "github.com/Masterminds/semver/v3", "go.etcd.io/etcd/api/v3/ver
   # (msm-noax) `MustSaveMemberToBackend`'s argument
   "go.etcd.io/etcd/server/v3/etcdserver/api/membership",
   # (mrm-noax) `UnsafeReadMembers`'s callee
-  "go.etcd.io/etcd/server/v3/storage/schema/snapshotmeta"]
+  "go.etcd.io/etcd/server/v3/storage/schema/snapshotmeta",
+  # (#102 item 11 stage 2) `UnsafeMigrate`'s argument, a `wal.Version` (its `MinimalEtcdVersion` is not called
+  # under `UnsafeMigrate`'s spec)
+  "go.etcd.io/etcd/server/v3/storage/wal"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

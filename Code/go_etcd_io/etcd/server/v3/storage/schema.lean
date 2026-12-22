@@ -20,6 +20,7 @@ public import Code.github_com.Masterminds.semver.v3
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api.membership
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.version
 public import Code.go_etcd_io.etcd.api.v3.version
+public import Code.go_etcd_io.etcd.server.v3.storage.wal
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -402,6 +403,246 @@ noncomputable def UnsafeSetStorageVersion [GooseExts] [GoGlobalContext] : GoStri
 
 noncomputable def UnsafeClearStorageVersion [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/storage/schema.UnsafeClearStorageVersion"
+
+/-- go: actions.go:35:23 -/
+noncomputable def setKeyAction.unsafeDo.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "a"
+  (Lam "tx"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc action.ty))) (App (Val (GoInstruction (GoZeroVal action.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "a" (App (Val (GoInstruction (GoAlloc setKeyAction.ty))) (Var "a"))
+  (Let "tx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReader.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Bucket.ty))) (App (Val (GoInstruction (StructFieldRef setKeyAction.ty go!"Bucket"))) (Var "a")))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef setKeyAction.ty go!"FieldName"))) (Var "a")))
+  (App (App (App (App (Val (GoInstruction (FuncResolve restoreFieldValueAction []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "revert" (App (Val (GoInstruction (GoAlloc action.ty))) (App (Val (GoInstruction (GoZeroVal action.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad action.ty))) (Var "revert"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore action.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Bucket.ty))) (App (Val (GoInstruction (StructFieldRef setKeyAction.ty go!"Bucket"))) (Var "a")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef setKeyAction.ty go!"FieldName"))) (Var "a")))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef setKeyAction.ty go!"FieldValue"))) (Var "a")))
+  (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty go!"UnsafePut"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore action.ty))) (Pair (Var "revert") (Var "$r0"))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad action.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- go: actions.go:46:26 -/
+noncomputable def deleteKeyAction.unsafeDo.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "a"
+  (Lam "tx"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc action.ty))) (App (Val (GoInstruction (GoZeroVal action.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "a" (App (Val (GoInstruction (GoAlloc deleteKeyAction.ty))) (Var "a"))
+  (Let "tx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReader.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Bucket.ty))) (App (Val (GoInstruction (StructFieldRef deleteKeyAction.ty go!"Bucket"))) (Var "a")))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef deleteKeyAction.ty go!"FieldName"))) (Var "a")))
+  (App (App (App (App (Val (GoInstruction (FuncResolve restoreFieldValueAction []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "revert" (App (Val (GoInstruction (GoAlloc action.ty))) (App (Val (GoInstruction (GoZeroVal action.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad action.ty))) (Var "revert"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore action.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Bucket.ty))) (App (Val (GoInstruction (StructFieldRef deleteKeyAction.ty go!"Bucket"))) (Var "a")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef deleteKeyAction.ty go!"FieldName"))) (Var "a")))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty go!"UnsafeDelete"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore action.ty))) (Pair (Var "revert") (Var "$r0"))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad action.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- go: actions.go:52:6 -/
+noncomputable def restoreFieldValueAction.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "tx"
+  (Lam "bucket"
+  (Lam "fieldName"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc action.ty))) (App (Val (GoInstruction (GoZeroVal action.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "fieldName" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "fieldName"))
+  (Let "bucket" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Bucket.ty))) (Var "bucket"))
+  (Let "tx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReader.ty))) (Var "tx"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Bucket.ty))) (Var "bucket"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "fieldName"))
+  (Let "$a2" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (Let "$a3" (Val #(W64 1))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReader.ty go!"UnsafeRange"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReader.ty))) (Var "tx"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "vs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType deleteKeyAction.ty) action.ty))) (App (Val (GoInstruction (GoAlloc deleteKeyAction.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Bucket.ty))) (Var "bucket"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "fieldName"))
+  (App (Val (GoInstruction (CompositeLiteral deleteKeyAction.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Bucket")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Bucket.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"FieldName")) (ElementExpression (go.GoType.SliceType go.byte) (Var "$v1")))]))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore action.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "vs"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.SliceType go.byte))]))) (Val #())) (Var "$a0"))) (Val #(W64 1)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType setKeyAction.ty) action.ty))) (App (Val (GoInstruction (GoAlloc setKeyAction.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Bucket.ty))) (Var "bucket"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "fieldName"))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "vs")) (Val #(W64 0)))))
+  (App (Val (GoInstruction (CompositeLiteral setKeyAction.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Bucket")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Bucket.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"FieldName")) (ElementExpression (go.GoType.SliceType go.byte) (Var "$v1"))), (KeyedElement (some (KeyField go!"FieldValue")) (ElementExpression (go.GoType.SliceType go.byte) (Var "$v2")))])))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore action.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Pair (Var "vs") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoLoad action.ty))) (Var "$res0")))))))
+
+/-- unsafeExecute executes actions one by one. If one of actions returns error,
+    it will revert them.
+
+    go: actions.go:71:22 -/
+noncomputable def ActionList.unsafeExecute.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "as"
+  (Lam "lg"
+  (Lam "tx"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "as" (App (Val (GoInstruction (GoAlloc ActionList.ty))) (Var "as"))
+  (Let "tx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [ActionList.ty]))) (Val #())) (Val #(W64 0))) (Let "$a0" (App (Val (GoInstruction (GoLoad ActionList.ty))) (Var "as"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [ActionList.ty]))) (Val #())) (Var "$a0"))))
+  (Let "revertActions" (App (Val (GoInstruction (GoAlloc ActionList.ty))) (App (Val (GoInstruction (GoZeroVal ActionList.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad ActionList.ty))) (Var "as"))
+  (Let "a" (App (Val (GoInstruction (GoAlloc action.ty))) (App (Val (GoInstruction (GoZeroVal action.ty))) (Val #())))
+  (App (App (Val (slice.forRange action.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))
+  (App (App (Val (GoInstruction (MethodResolve action.ty go!"unsafeDo"))) (App (Val (GoInstruction (GoLoad action.ty))) (Var "a"))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "revert" (App (Val (GoInstruction (GoAlloc action.ty))) (App (Val (GoInstruction (GoZeroVal action.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad ActionList.ty))) (Var "revertActions"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad action.ty))) (Var "revert"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType action.ty)))) (LiteralValue [(KeyedElement none (ElementExpression action.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [ActionList.ty]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore ActionList.ty))) (Pair (Var "revertActions") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ActionList.ty) go!"unsafeExecuteInReversedOrder"))) (Var "revertActions")) (Var "$a0")) (Var "$a1"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore action.ty))) (Pair (Var "revert") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore action.ty))) (Pair (Var "a") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore ActionList.ty))) (Pair (Var "revertActions") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
+
+/-- unsafeExecuteInReversedOrder executes actions in reversed order. Will panic on
+    action error. Should be used when reverting.
+
+    go: actions.go:86:22 -/
+noncomputable def ActionList.unsafeExecuteInReversedOrder.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "as"
+  (Lam "lg"
+  (Lam "tx"
+  (Seq (App (Val exceptionDo)
+  (Let "as" (App (Val (GoInstruction (GoAlloc ActionList.ty))) (Var "as"))
+  (Let "tx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad ActionList.ty))) (Var "as"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [ActionList.ty]))) (Val #())) (Var "$a0"))) (Val #(W64 1))))
+  (Let "j" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Val #(W64 0)))))) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))
+  (App (App (Val (GoInstruction (MethodResolve action.ty go!"unsafeDo"))) (App (Val (GoInstruction (GoLoad action.ty))) (App (Val (GoInstruction (IndexRef ActionList.ty))) (Pair (App (Val (GoInstruction (GoLoad ActionList.ty))) (Var "as")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"Cannot recover from revert error"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Error []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Panic"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (Var "$r0")))))))))))
+  (Val #())))))
 
 /-- go: alarm.go:38:6 -/
 noncomputable def NewAlarmBackend.impl [GooseExts] [GoGlobalContext] : val :=
@@ -3554,6 +3795,60 @@ noncomputable def newPlan.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Pair (Var "current") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad migrationPlan.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))))
 
+/-- go: migration.go:59:24 -/
+noncomputable def migrationPlan.unsafeExecute.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "p"
+  (Lam "lg"
+  (Lam "tx"
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "$res0" (Var "err")
+  (Seq (App (Val exceptionDo)
+  (Let "p" (App (Val (GoInstruction (GoAlloc migrationPlan.ty))) (Var "p"))
+  (Let "tx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad migrationPlan.ty))) (Var "p"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc migrationStep.ty))) (App (Val (GoInstruction (GoZeroVal migrationStep.ty))) (Val #())))
+  (App (App (Val (slice.forRange migrationStep.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType migrationStep.ty) go!"unsafeExecute"))) (Var "s")) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"updated storage version"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"new-storage-version"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty) go!"String"))) (App (Val (GoInstruction (StructFieldRef migrationStep.ty go!"target"))) (Var "s"))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore migrationStep.ty))) (Pair (Var "s") (Var "$value")))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))))
+
 /-- go: migration.go:76:6 -/
 noncomputable def newMigrationStep.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
@@ -3616,6 +3911,52 @@ noncomputable def newMigrationStep.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore ActionList.ty))) (Pair (App (Val (GoInstruction (StructFieldRef migrationStep.ty go!"actions"))) (Var "step")) (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad migrationStep.ty))) (Var "$res0"))))))))
+
+/-- unsafeExecute is non thread-safe version of execute.
+
+    go: migration.go:94:24 -/
+noncomputable def migrationStep.unsafeExecute.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "lg"
+  (Lam "tx"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc migrationStep.ty))) (Var "s"))
+  (Let "tx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ActionList.ty) go!"unsafeExecute"))) (App (Val (GoInstruction (StructFieldRef migrationStep.ty go!"actions"))) (Var "s"))) (Var "$a0")) (Var "$a1"))))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.go_etcd_io.etcd.api.v3.version.V3_6))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty) go!"LessThan"))) (App (Val (GoInstruction (StructFieldRef migrationStep.ty go!"target"))) (Var "s"))) (Var "$a0"))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeWriter.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx")))
+  (Let "$a1" (App (Val (GoInstruction (StructFieldRef migrationStep.ty go!"target"))) (Var "s"))
+  (App (App (App (Val (GoInstruction (FuncResolve UnsafeSetStorageVersion []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
 /-- go: migration.go:106:6 -/
 noncomputable def trimToMinor.impl [GooseExts] [GoGlobalContext] : val :=
@@ -3750,6 +4091,110 @@ noncomputable def localBinaryVersion.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Pair (Var "v") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Var "$res0")))))
+
+/-- UnsafeMigrate is non thread-safe version of Migrate.
+
+    go: schema.go:60:6 -/
+noncomputable def UnsafeMigrate.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lg"
+  (Lam "tx"
+  (Lam "w"
+  (Lam "target"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "target" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Var "target"))
+  (Let "w" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.Version.ty))) (Var "w"))
+  (Let "tx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$a1" (App (Val (GoInstruction (Convert _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReader.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx")))
+  (App (App (App (Val (GoInstruction (FuncResolve UnsafeDetectSchemaVersion []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "current" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Var "current"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Var "target"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve newPlan []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "plan" (App (Val (GoInstruction (GoAlloc migrationPlan.ty))) (App (Val (GoInstruction (GoZeroVal migrationPlan.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (Var "tx"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType migrationPlan.ty) go!"unsafeExecute"))) (Var "plan")) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (Let "$a0" (Var "current")
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty) go!"LessThan"))) (Var "target")) (Var "$a0")))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.Version.ty go!"MinimalEtcdVersion"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.Version.ty))) (Var "w"))) (Val #()))
+  (Let "minVersion" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Var "minVersion")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Val UntypedNil))))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Var "minVersion"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty) go!"LessThan"))) (Var "target")) (Var "$a0"))) (Val #false))
+  (Let "$r0" (Let "$a0" (Val #(go!"cannot downgrade storage, WAL contains newer entries, as the target version (%s) is lower than the version (%s) detected from WAL logs"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty) go!"String"))) (Var "target")) (Val #())))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Var "minVersion"))) (Val #())))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Pair (Var "minVersion") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"cannot create migration plan: %w"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore migrationPlan.ty))) (Pair (Var "plan") (Var "$r0")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"cannot detect storage schema version: %w"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Pair (Var "current") (Var "$r0")))))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))))
 
 /-- DetectSchemaVersion returns version of storage schema. Returned value depends on etcd version that created the backend. For
     * v3.6 and newer will return storage version.
@@ -4022,13 +4467,41 @@ noncomputable def UnsafeReadStorageVersion.impl [GooseExts] [GoGlobalContext] : 
   (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Var "$res0")))))
 
+/-- UnsafeSetStorageVersion updates etcd storage version in backend.
+    Populated since v3.6
+
+    go: version.go:59:6 -/
+noncomputable def UnsafeSetStorageVersion.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "tx"
+  (Lam "v"
+  (Seq (App (Val exceptionDo)
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Var "v"))
+  (Let "tx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeWriter.ty))) (Var "tx"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty) go!"Major"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Var "v"))) (Val #()))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty) go!"Minor"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Var "v"))) (Val #()))
+  (Let "$a2" (Val #(W64 0))
+  (Let "$a3" (Val #(go!""))
+  (Let "$a4" (Val #(go!""))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.Masterminds.semver.v3.New []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4"))))))))
+  (Let "sv" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Bucket.ty))) (App (Val (GoInstruction (GlobalVarAddr Meta))) (Val #())))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GlobalVarAddr MetaStorageVersionName))) (Val #())))
+  (Let "$a2" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty) go!"String"))) (Var "sv")) (Val #())))
+  (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeWriter.ty go!"UnsafePut"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeWriter.ty))) (Var "tx"))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty))) (Pair (Var "sv") (Var "$r0"))))))))))
+  (Val #()))))
+
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.storage.schema where
-  pkgImportedPkgs := [pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.server.v3.storage.backend, pkg_id.google_golang_org.protobuf.proto, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.bytes, pkg_id.encoding.binary, pkg_id.go_etcd_io.etcd.server.v3.auth, pkg_id.go_etcd_io.etcd.api.v3.authpb, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.client.pkg.v3.verify, pkg_id.encoding.json, pkg_id.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta, pkg_id.go_etcd_io.raft.v3.raftpb, pkg_id.fmt, pkg_id.go_etcd_io.etcd.server.v3.lease.leasepb, pkg_id.github_com.Masterminds.semver.v3, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.version, pkg_id.go_etcd_io.etcd.api.v3.version]
+  pkgImportedPkgs := [pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.server.v3.storage.backend, pkg_id.google_golang_org.protobuf.proto, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.bytes, pkg_id.encoding.binary, pkg_id.go_etcd_io.etcd.server.v3.auth, pkg_id.go_etcd_io.etcd.api.v3.authpb, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.client.pkg.v3.verify, pkg_id.encoding.json, pkg_id.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta, pkg_id.go_etcd_io.raft.v3.raftpb, pkg_id.fmt, pkg_id.go_etcd_io.etcd.server.v3.lease.leasepb, pkg_id.github_com.Masterminds.semver.v3, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.version, pkg_id.go_etcd_io.etcd.api.v3.version, pkg_id.go_etcd_io.etcd.server.v3.storage.wal]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.server.v3.storage.schema)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4339,6 +4812,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.api.v3.version.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val (go.GlobalAlloc authEnabled (go.GoType.SliceType go.byte))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc authDisabled (go.GoType.SliceType go.byte))) (Val #()))))))
@@ -4466,6 +4941,9 @@ class setKeyAction.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   set_FieldValue : ∀ (x : setKeyAction) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet setKeyAction.underlying go!"FieldValue") (PairV #x #y) (Val #(({ x with FieldValue' := y } : setKeyAction)))
   method_set : go.MethodSetIs setKeyAction.ty [(go!"go.etcd.io/etcd/server/v3/storage/schema.unsafeDo", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty] false [action.ty, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType setKeyAction.ty) [(go!"go.etcd.io/etcd/server/v3/storage/schema.unsafeDo", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty] false [action.ty, go.error])))]
+  unsafeDo_unfold : MethodUnfold setKeyAction.ty go!"unsafeDo" setKeyAction.unsafeDo.impl
+  ptr_unsafeDo_unfold : MethodUnfold (go.GoType.PointerType setKeyAction.ty) go!"unsafeDo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve setKeyAction.ty go!"unsafeDo"))) (App (Val (GoInstruction (GoLoad setKeyAction.ty))) (Var "$r"))))
 
 attribute [instance] setKeyAction.TypeAssumptions.type_repr
   setKeyAction.TypeAssumptions.underlying
@@ -4477,6 +4955,8 @@ attribute [instance] setKeyAction.TypeAssumptions.type_repr
   setKeyAction.TypeAssumptions.set_FieldValue
   setKeyAction.TypeAssumptions.method_set
   setKeyAction.TypeAssumptions.ptr_method_set
+  setKeyAction.TypeAssumptions.unsafeDo_unfold
+  setKeyAction.TypeAssumptions.ptr_unsafeDo_unfold
 
 structure deleteKeyAction [GooseExts] where
   mk ::
@@ -4509,6 +4989,9 @@ class deleteKeyAction.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   set_FieldName : ∀ (x : deleteKeyAction) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet deleteKeyAction.underlying go!"FieldName") (PairV #x #y) (Val #(({ x with FieldName' := y } : deleteKeyAction)))
   method_set : go.MethodSetIs deleteKeyAction.ty [(go!"go.etcd.io/etcd/server/v3/storage/schema.unsafeDo", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty] false [action.ty, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType deleteKeyAction.ty) [(go!"go.etcd.io/etcd/server/v3/storage/schema.unsafeDo", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty] false [action.ty, go.error])))]
+  unsafeDo_unfold : MethodUnfold deleteKeyAction.ty go!"unsafeDo" deleteKeyAction.unsafeDo.impl
+  ptr_unsafeDo_unfold : MethodUnfold (go.GoType.PointerType deleteKeyAction.ty) go!"unsafeDo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve deleteKeyAction.ty go!"unsafeDo"))) (App (Val (GoInstruction (GoLoad deleteKeyAction.ty))) (Var "$r"))))
 
 attribute [instance] deleteKeyAction.TypeAssumptions.type_repr
   deleteKeyAction.TypeAssumptions.underlying
@@ -4518,6 +5001,8 @@ attribute [instance] deleteKeyAction.TypeAssumptions.type_repr
   deleteKeyAction.TypeAssumptions.set_FieldName
   deleteKeyAction.TypeAssumptions.method_set
   deleteKeyAction.TypeAssumptions.ptr_method_set
+  deleteKeyAction.TypeAssumptions.unsafeDo_unfold
+  deleteKeyAction.TypeAssumptions.ptr_unsafeDo_unfold
 
 abbrev ActionList [GooseExts] : Type := GoSlice
 
@@ -4528,10 +5013,20 @@ class ActionList.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   underlying : go.UnderlyingDirectedEq ActionList.ty ActionList.underlying
   method_set : go.MethodSetIs ActionList.ty [(go!"go.etcd.io/etcd/server/v3/storage/schema.unsafeExecute", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/schema.unsafeExecuteInReversedOrder", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ActionList.ty) [(go!"go.etcd.io/etcd/server/v3/storage/schema.unsafeExecute", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/schema.unsafeExecuteInReversedOrder", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty] false [])))]
+  unsafeExecute_unfold : MethodUnfold ActionList.ty go!"unsafeExecute" ActionList.unsafeExecute.impl
+  unsafeExecuteInReversedOrder_unfold : MethodUnfold ActionList.ty go!"unsafeExecuteInReversedOrder" ActionList.unsafeExecuteInReversedOrder.impl
+  ptr_unsafeExecute_unfold : MethodUnfold (go.GoType.PointerType ActionList.ty) go!"unsafeExecute" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ActionList.ty go!"unsafeExecute"))) (App (Val (GoInstruction (GoLoad ActionList.ty))) (Var "$r"))))
+  ptr_unsafeExecuteInReversedOrder_unfold : MethodUnfold (go.GoType.PointerType ActionList.ty) go!"unsafeExecuteInReversedOrder" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve ActionList.ty go!"unsafeExecuteInReversedOrder"))) (App (Val (GoInstruction (GoLoad ActionList.ty))) (Var "$r"))))
 
 attribute [instance] ActionList.TypeAssumptions.underlying
   ActionList.TypeAssumptions.method_set
   ActionList.TypeAssumptions.ptr_method_set
+  ActionList.TypeAssumptions.unsafeExecute_unfold
+  ActionList.TypeAssumptions.unsafeExecuteInReversedOrder_unfold
+  ActionList.TypeAssumptions.ptr_unsafeExecute_unfold
+  ActionList.TypeAssumptions.ptr_unsafeExecuteInReversedOrder_unfold
 
 abbrev AlarmBackend [GooseExts] : Type := GoInterface
 
@@ -4990,10 +5485,15 @@ class migrationPlan.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   underlying : go.UnderlyingDirectedEq migrationPlan.ty migrationPlan.underlying
   method_set : go.MethodSetIs migrationPlan.ty [(go!"Execute", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/schema.unsafeExecute", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType migrationPlan.ty) [(go!"Execute", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/schema.unsafeExecute", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty] false [go.error])))]
+  unsafeExecute_unfold : MethodUnfold migrationPlan.ty go!"unsafeExecute" migrationPlan.unsafeExecute.impl
+  ptr_unsafeExecute_unfold : MethodUnfold (go.GoType.PointerType migrationPlan.ty) go!"unsafeExecute" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve migrationPlan.ty go!"unsafeExecute"))) (App (Val (GoInstruction (GoLoad migrationPlan.ty))) (Var "$r"))))
 
 attribute [instance] migrationPlan.TypeAssumptions.underlying
   migrationPlan.TypeAssumptions.method_set
   migrationPlan.TypeAssumptions.ptr_method_set
+  migrationPlan.TypeAssumptions.unsafeExecute_unfold
+  migrationPlan.TypeAssumptions.ptr_unsafeExecute_unfold
 
 structure migrationStep [GooseExts] where
   mk ::
@@ -5026,6 +5526,9 @@ class migrationStep.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_actions : ∀ (x : migrationStep) (y : ActionList), go.IsGoStepPureDetTagged under (StructFieldSet migrationStep.underlying go!"actions") (PairV #x #y) (Val #(({ x with actions' := y } : migrationStep)))
   method_set : go.MethodSetIs migrationStep.ty [(go!"go.etcd.io/etcd/server/v3/storage/schema.unsafeExecute", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType migrationStep.ty) [(go!"go.etcd.io/etcd/server/v3/storage/schema.unsafeExecute", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty] false [go.error])))]
+  unsafeExecute_unfold : MethodUnfold migrationStep.ty go!"unsafeExecute" migrationStep.unsafeExecute.impl
+  ptr_unsafeExecute_unfold : MethodUnfold (go.GoType.PointerType migrationStep.ty) go!"unsafeExecute" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve migrationStep.ty go!"unsafeExecute"))) (App (Val (GoInstruction (GoLoad migrationStep.ty))) (Var "$r"))))
 
 attribute [instance] migrationStep.TypeAssumptions.type_repr
   migrationStep.TypeAssumptions.underlying
@@ -5035,6 +5538,8 @@ attribute [instance] migrationStep.TypeAssumptions.type_repr
   migrationStep.TypeAssumptions.set_actions
   migrationStep.TypeAssumptions.method_set
   migrationStep.TypeAssumptions.ptr_method_set
+  migrationStep.TypeAssumptions.unsafeExecute_unfold
+  migrationStep.TypeAssumptions.ptr_unsafeExecute_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   action_instance : action.TypeAssumptions
@@ -5052,6 +5557,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   membershipBackend_instance : membershipBackend.TypeAssumptions
   migrationPlan_instance : migrationPlan.TypeAssumptions
   migrationStep_instance : migrationStep.TypeAssumptions
+  restoreFieldValueAction_unfold : FuncUnfold restoreFieldValueAction [] restoreFieldValueAction.impl
   NewAlarmBackend_unfold : FuncUnfold NewAlarmBackend [] NewAlarmBackend.impl
   NewAuthBackend_unfold : FuncUnfold NewAuthBackend [] NewAuthBackend.impl
   unsafeReadAuthEnabled_unfold : FuncUnfold unsafeReadAuthEnabled [] unsafeReadAuthEnabled.impl
@@ -5093,10 +5599,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Validate_unfold : FuncUnfold Validate [] Validate.impl
   unsafeValidate_unfold : FuncUnfold unsafeValidate [] unsafeValidate.impl
   localBinaryVersion_unfold : FuncUnfold localBinaryVersion [] localBinaryVersion.impl
+  UnsafeMigrate_unfold : FuncUnfold UnsafeMigrate [] UnsafeMigrate.impl
   DetectSchemaVersion_unfold : FuncUnfold DetectSchemaVersion [] DetectSchemaVersion.impl
   UnsafeDetectSchemaVersion_unfold : FuncUnfold UnsafeDetectSchemaVersion [] UnsafeDetectSchemaVersion.impl
   schemaChangesForVersion_unfold : FuncUnfold schemaChangesForVersion [] schemaChangesForVersion.impl
   UnsafeReadStorageVersion_unfold : FuncUnfold UnsafeReadStorageVersion [] UnsafeReadStorageVersion.impl
+  UnsafeSetStorageVersion_unfold : FuncUnfold UnsafeSetStorageVersion [] UnsafeSetStorageVersion.impl
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
   import_backend_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Assumptions
   import_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
@@ -5116,6 +5624,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_membership_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions
   import_etcdserver_version_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.version.Assumptions
   import_v3_version_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.version.Assumptions
+  import_wal_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.Assumptions
 
 attribute [instance] Assumptions.action_instance
   Assumptions.setKeyAction_instance
@@ -5132,6 +5641,7 @@ attribute [instance] Assumptions.action_instance
   Assumptions.membershipBackend_instance
   Assumptions.migrationPlan_instance
   Assumptions.migrationStep_instance
+  Assumptions.restoreFieldValueAction_unfold
   Assumptions.NewAlarmBackend_unfold
   Assumptions.NewAuthBackend_unfold
   Assumptions.unsafeReadAuthEnabled_unfold
@@ -5173,10 +5683,12 @@ attribute [instance] Assumptions.action_instance
   Assumptions.Validate_unfold
   Assumptions.unsafeValidate_unfold
   Assumptions.localBinaryVersion_unfold
+  Assumptions.UnsafeMigrate_unfold
   Assumptions.DetectSchemaVersion_unfold
   Assumptions.UnsafeDetectSchemaVersion_unfold
   Assumptions.schemaChangesForVersion_unfold
   Assumptions.UnsafeReadStorageVersion_unfold
+  Assumptions.UnsafeSetStorageVersion_unfold
   Assumptions.import_zap_Assumption
   Assumptions.import_backend_Assumption
   Assumptions.import_proto_Assumption
@@ -5196,6 +5708,7 @@ attribute [instance] Assumptions.action_instance
   Assumptions.import_membership_Assumption
   Assumptions.import_etcdserver_version_Assumption
   Assumptions.import_v3_version_Assumption
+  Assumptions.import_wal_Assumption
 
 end go_etcd_io.etcd.server.v3.storage.schema
 
