@@ -175,7 +175,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     (applyAll_snapRestartPinnedLive L cn dep bl i π a γw0 γd γf p γil gBoot ρw γA srv γrn.commit0 key
       backend.backend.wp_Snapshot ρ.lw IrB QB (fun _ => rfl) (fun _ => rfl))
     true srv γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
-  simp only [readyCloserFrom, readyPrefix] at h'
+  simp only [readyCloserFrom, readyPrefix, Option.isNone_some, Bool.false_and] at h'
   iapply wp_fupd
   imod etcd_dist.server.kvInv_startLog ρ.raft ρ.kv $$ Hkv with %hrl
   ihave #HreqHigh : srvReqLogLb ρ.raft high $$ []
@@ -228,7 +228,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
       iframe Hnm Htr
     isplitl [Hright]
     · iexists dd, γrn.wal.stop
-      simp only [Bool.cond_true]
+      simp only [Bool.cond_true, Bool.false_and]
       iexists _
       iexact Hright
     cases enabled

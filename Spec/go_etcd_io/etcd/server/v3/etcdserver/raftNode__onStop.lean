@@ -31,7 +31,7 @@ abbrev raftNode.onStop.spec : Prop :=
   ∀ (E : RNEnv GF) (γ : RNNames GF) (r : Loc),
   -- (wal-link L3, 2026-11-19: until then the premise `storage.walCloseOk`, `Close` not failing, which the
   -- run's no-I/O-error semantics now gives: `isWalStorage`'s `Close` law)
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isRaftNode E γ r ∗ rnDoneTok E.keep γ r ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isRaftNode E γ r ∗ rnDoneTok E γ r ∗
       E.ST ∗
       -- (2026-10-30, the repair) the node's whole running token (the loop's half and the apply
       -- side's, `stopped`'s), which `node.Stop` takes

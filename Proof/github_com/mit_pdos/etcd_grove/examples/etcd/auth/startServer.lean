@@ -184,7 +184,7 @@ theorem startServer.wp_proof
     (W64 0) x₀ N (hC := hγa)
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
-    iapply (srvStop.slot_intro (γk := γk) (Er := Er) (h := by rw [hEr]; rfl)) $$ Hkeep
+    iapply (srvStop.slot_intro (γk := γk) (Er := Er) (h := by rw [hEr]; rfl) (hk := by rw [hEr]; rfl)) $$ Hkeep
   ihave #HexReady := srvExpiryReady_off srv E ρ (fun hm => by
     have h : lease.Mode.none = .revocable := (lease.runCfg_lm hslg).symm.trans hm
     exact nomatch h)

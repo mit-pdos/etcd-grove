@@ -383,7 +383,7 @@ abbrev NodeStartSpecRK (γr : SrvRaft) (id : w64) (sdK : w64 → IProp GF)
             isRNTransport E tr -∗ rv.tickMu' ↦ (zero_val sync.RWMutex) -∗
             -- (srvloops2, 2026-11-21) the bound `tickMu`'s pool of reader slots needs
             ⌜threadBound GF ≤ 2 ^ 29⌝ ={⊤}=∗
-            isRaftNode E γw a ∗ rnWorkerStartTok E.keep γw a ∗
+            isRaftNode E γw a ∗ rnWorkerStartTok E γw a ∗
             rnNodeAddr a ↦□ rnNodeIface γw ∗ raftPropose E.γr.raft (rnNodeIface γw) ∗
             rnTransportAddr a ↦□ tr) ∗
           b ↦{dq} bv ∗ bv.peers' ↦*{dq} pv ∗

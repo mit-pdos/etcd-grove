@@ -103,6 +103,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
   have h' := wp_Start γA srv γrn.commit0 true srv γA ci TM γa E ρ ρ.rd k0
     (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk) true)
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
+  simp only [Option.isNone_some, Bool.false_and] at h'
   iapply wp_fupd
   -- (#99 walx, 2026-12-19) the row's run configuration with the pool (`srvMonitorsRun … true`: the serving stock and
   -- the checks' resources), `Start`'s as is
@@ -140,7 +141,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
       iexists τ
       iframe Hnm Htr
     iexists dd, γrn.wal.stop
-    simp only [Bool.cond_true]
+    simp only [Bool.cond_true, Bool.false_and]
     iexists _
     iexact Hright
   isplitr

@@ -199,7 +199,7 @@ theorem StartMemberAuth.wp_proof
     (W64 0) x₀ N (hC := hγa)
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
-    iapply (srvStop.slot_intro (γk := γk) (Er := Er) (h := by rw [hEr]; rfl)) $$ Hkeep
+    iapply (srvStop.slot_intro (γk := γk) (Er := Er) (h := by rw [hEr]; rfl) (hk := by rw [hEr]; rfl)) $$ Hkeep
   iunfold srvRootAuthAt at Hroot
   ihave #Hrt := Hroot $$ %γa %hγa
   ihave #HexReady := srvExpiryReady_of_root hWR srv E ρ γa hγa $$ []

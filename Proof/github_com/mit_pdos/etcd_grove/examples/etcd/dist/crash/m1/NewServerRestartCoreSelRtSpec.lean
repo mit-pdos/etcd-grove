@@ -116,7 +116,7 @@ def srvBuiltRCLRt (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     "#HmetaSnap" ∷ MS ∗
     "HBr" ∷ srvBuiltRestartRLRt lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ ρ.lw qo TMs Chan be TMh ∗
     "Hsend" ∷ Er.S ∗
-    "Hrdone" ∷ rnWorkerStartTok Er.keep γn (srvRAddr s) ∗
+    "Hrdone" ∷ rnWorkerStartTok Er γn (srvRAddr s) ∗
     "#HNR" ∷ □ (|==> idCred ρ.ids 1) ∗
     "#Hcv" ∷ clusterVersionOk s ∗
     "#Hcci" ∷ context.isClosedchanInit ∗

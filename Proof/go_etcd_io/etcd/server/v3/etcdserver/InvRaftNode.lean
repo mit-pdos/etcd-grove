@@ -2758,13 +2758,13 @@ instance isRaftNode_persistent (E : RNEnv GF) (γ : RNNames GF) (r : Loc) :
     ipureintro; exact Hnif
 
 /-- The right to close `done` (the loop's: its deferred `onStop`). -/
-def rnDoneTok (keep : Bool) (γ : RNNames GF) (r : Loc) : IProp GF :=
+def rnDoneTok (E : RNEnv GF) (γ : RNNames GF) (r : Loc) : IProp GF :=
   iprop(∃ (dnc : GoChan) (st : GoInterface), rnDoneAddr r ↦□ dnc ∗ rnStorageAddr r ↦□ st ∗
-    ownBroadcastChan dnc γ.done (rnDoneEsc keep γ) .Pending)
+    ownBroadcastChan dnc γ.done (rnDoneEsc E.keep γ) .Pending)
 
 /-- The worker takes the bootstrapped replay terms out of the config before its first Ready. -/
-def rnWorkerStartTok (keep : Bool) (γ : RNNames GF) (r : Loc) : IProp GF :=
-  iprop(rnDoneTok keep γ r ∗ ∃ terms : GoSlice, rnReplayTermsAddr r ↦ terms ∗ rnReplayState γ terms γ.snap0)
+def rnWorkerStartTok (E : RNEnv GF) (γ : RNNames GF) (r : Loc) : IProp GF :=
+  iprop(rnDoneTok E γ r ∗ ∃ terms : GoSlice, rnReplayTermsAddr r ↦ terms ∗ rnReplayState γ terms γ.snap0)
 
 
 /-- (2026-11-03, R2b-3b; review M2) **The stop's caller takes the image out of `done`'s escrow**: with

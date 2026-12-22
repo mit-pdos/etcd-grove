@@ -86,7 +86,7 @@ abbrev law : Prop :=
             rnReplayTermsAddr a ↦ rv.raftNodeConfig'.initialReplayTerms' -∗
             isRNTransport E tr -∗ rv.tickMu' ↦ (zero_val sync.RWMutex) -∗
             ⌜threadBound GF ≤ 2 ^ 29⌝ ={⊤}=∗
-            isRaftNode E γw a ∗ rnWorkerStartTok E.keep γw a ∗
+            isRaftNode E γw a ∗ rnWorkerStartTok E γw a ∗
             rnNodeAddr a ↦□ rnNodeIface γw ∗ raftPropose E.γr.raft (rnNodeIface γw) ∗
             rnTransportAddr a ↦□ tr) ∗
           b ↦{dq} bv ∗ bv.peers' ↦*{dq} pv ∗
