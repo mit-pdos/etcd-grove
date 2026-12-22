@@ -49,14 +49,14 @@ theorem wp_NodeClient_Connect (cfg : Cfg GF) (c cl : Loc) (a : GoString)
   wp_method_call
   wp_call
   wp_auto
-  ihave Hw := wp_Client_Connect cfg cl a ha $$ [Hcl]
+  ihave Hw := netrpc.Client.Connect.wp_proof cfg cl a ha $$ [Hcl]
   · isplitr
     · iexact Henv
     · iexact Hcl
   iapply Hw
   inext; iexact HΦ
 
-theorem wp_NewNodeClient (HencE : enc_EmptyArgs.spec (GF := GF)) (HencW : enc_WriteArgs.spec (GF := GF))
+theorem netrpc.NewNodeClient.wp_proof (HencE : enc_EmptyArgs.spec (GF := GF)) (HencW : enc_WriteArgs.spec (GF := GF))
     (HencC : enc_CommitArgs.spec (GF := GF)) (HencS : enc_string.spec (GF := GF))
     (HencM : enc_NodeMeta.spec (GF := GF)) (HencP : enc_PropagateRequest.spec (GF := GF))
     (HdecE : dec_EmptyReply.spec (GF := GF)) (HdecV : dec_VersionResponse.spec (GF := GF))
@@ -118,7 +118,7 @@ theorem factory (HencE : enc_EmptyArgs.spec (GF := GF)) (HencW : enc_WriteArgs.s
   unfold isFactory
   imodintro
   iintro %Φ HΦ
-  wp_apply (wp_NewNodeClient HencE HencW HencC HencS HencM HencP HdecE HdecV HdecI HdecP cfg)
+  wp_apply (netrpc.NewNodeClient.wp_proof HencE HencW HencC HencS HencM HencP HdecE HdecV HdecI HdecP cfg)
     as %c Hc
   · isplitr
     · iexact Hready
@@ -142,14 +142,14 @@ theorem wp_CoordClient_Connect (cfg : Cfg GF) (c cl : Loc) (a : GoString)
   wp_method_call
   wp_call
   wp_auto
-  ihave Hw := wp_Client_Connect cfg cl a ha $$ [Hcl]
+  ihave Hw := netrpc.Client.Connect.wp_proof cfg cl a ha $$ [Hcl]
   · isplitr
     · iexact Henv
     · iexact Hcl
   iapply Hw
   inext; iexact HΦ
 
-theorem wp_NewCoordinatorClient (HencS : enc_string.spec (GF := GF))
+theorem netrpc.NewCoordinatorClient.wp_proof (HencS : enc_string.spec (GF := GF))
     (HencCW : enc_ClientWriteArgs.spec (GF := GF)) (HdecM : dec_NodeMeta.spec (GF := GF))
     (HdecE : dec_EmptyReply.spec (GF := GF)) :
     netrpc.wp_NewCoordinatorClient.spec (GF := GF) := by

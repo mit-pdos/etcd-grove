@@ -63,7 +63,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- `sizeVarint(v)`: the length of `v`'s varint. -/
-theorem wp_sizeVarint (v : w64) :
+theorem sizeVarint.wp_proof (v : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb }}
       (App (Val #(functions raftpb.sizeVarint [])) (Val #v))
     {{ (n : w64), RET #n; ⌜sint.Z n = varintSize (uint.Z v).toNat⌝ }} := by

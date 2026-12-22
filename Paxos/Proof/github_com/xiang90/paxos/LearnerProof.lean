@@ -125,7 +125,7 @@ theorem lrnEntry_unfold (Γ : Names) (a : w64) (x : GoInterface) :
 
 /-- `l.receiveAccepted(accepted)`: the learner's view of `accepted.from` moves to `accepted` if
 its number is higher. -/
-theorem wp_receiveAccepted (Γ : Names) (lp : Loc) (id : w64) (am : Loc)
+theorem learner.receiveAccepted.wp_proof (Γ : Names) (lp : Loc) (id : w64) (am : Loc)
     (M : GMap w64 GoInterface) (accepted : message)
     (hdom : ∀ a, (M !! a).isSome ↔ a ∈ accIds) (hfrom : accepted.from' ∈ accIds)
     (htyp : accepted.typ' = W64 4) (hwf : msgWf accepted) :
@@ -147,7 +147,7 @@ theorem wp_receiveAccepted (Γ : Names) (lp : Loc) (id : w64) (am : Loc)
   obtain ⟨rfl, Hmt, Hmwf⟩ := Hmv
   rw [hiv]
   wp_auto
-  wp_apply AccLrn.wp_proposalNumber m Hmt
+  wp_apply AccLrn.message.proposalNumber.wp_proof m Hmt
   wp_if_destruct
   · wp_apply AccLrn.wp_ints2
     iintro %sl Hargs
@@ -186,7 +186,7 @@ theorem accIds_size (M : GMap w64 GoInterface) (hdom : ∀ a, (M !! a).isSome �
   rw [GMap.size_eq_length M accIds accIds_nodup (fun k => (hdom k).symm), accIds_length]
 
 /-- `l.majority()`: `nA / 2 + 1`, for the `nA` acceptors. -/
-theorem wp_majority (lp am : Loc) (M : GMap w64 GoInterface)
+theorem learner.majority.wp_proof (lp am : Loc) (M : GMap w64 GoInterface)
     (hdom : ∀ a, (M !! a).isSome ↔ a ∈ accIds) :
   {{ isPkgInit (PROP := IProp GF) pkg ∗ lp.[learner, go!"acceptors"] ↦ am ∗ am ↦$ M }}
     (App (Val (lp @!! go.GoType.PointerType learner.ty @!! go!"majority")) (Val #()))
@@ -326,7 +326,7 @@ def chosenRes (Γ : Names) (r : GoInterface) (ok : Bool) : IProp GF :=
 
 /-- `l.chosen()`: a proposal accepted by a majority of the acceptors (as the learner's view says),
 whose value is therefore chosen. -/
-theorem wp_chosen (Γ : Names) (lp am : Loc) (M : GMap w64 GoInterface)
+theorem learner.chosen.wp_proof (Γ : Names) (lp am : Loc) (M : GMap w64 GoInterface)
     (hdom : ∀ a, (M !! a).isSome ↔ a ∈ accIds) :
   {{ isPkgInit (PROP := IProp GF) pkg ∗ isPaxos Γ ∗ lp.[learner, go!"acceptors"] ↦ am ∗
       am ↦$ M ∗ ([∗map] a ↦ x ∈ M, lrnEntry Γ a x) }}
@@ -362,7 +362,7 @@ theorem wp_chosen (Γ : Names) (lp am : Loc) (M : GMap w64 GoInterface)
     icases (lrnEntry_unfold Γ _ iv).1 $$ He with ⟨%m, %Hmv, #Hor⟩
     obtain ⟨rfl, Hmt, Hmwf⟩ := Hmv
     wp_auto
-    wp_apply AccLrn.wp_proposalNumber m Hmt
+    wp_apply AccLrn.message.proposalNumber.wp_proof m Hmt
     have hkey : key ∈ accIds := (hdom key).1 ((Hkmem key).1 (List.mem_of_getElem? Hkey))
     have hdone : ∀ x, x ∈ keys.take i.toNat → x ∈ keys.take (i + 1).toNat :=
       fun x hx => mem_take_mono (by omega) hx
@@ -375,11 +375,11 @@ theorem wp_chosen (Γ : Names) (lp am : Loc) (M : GMap w64 GoInterface)
       · ipureintro; omega
     · icases Hor with (%Hn0 | ⟨%Hfrom, #Hw⟩)
       · exact absurd Hn0 Hif
-      wp_apply AccLrn.wp_proposalNumber m Hmt
+      wp_apply AccLrn.message.proposalNumber.wp_proof m Hmt
       wp_apply (wp_map_lookup1 go.int go.int cm C m.n') $$ [$Hcm] as Hcm
-      wp_apply AccLrn.wp_proposalNumber m Hmt
+      wp_apply AccLrn.message.proposalNumber.wp_proof m Hmt
       wp_apply (wp_mapInsert go.int cm C m.n' _) $$ [$Hcm] as Hcm
-      wp_apply AccLrn.wp_proposalNumber m Hmt
+      wp_apply AccLrn.message.proposalNumber.wp_proof m Hmt
       wp_apply (wp_mapInsert go.int amp A m.n' _) $$ [$Hamp] as Hamp
       iapply forMap_exec
       iexists _, _, _
@@ -398,7 +398,7 @@ theorem wp_chosen (Γ : Names) (lp am : Loc) (M : GMap w64 GoInterface)
       "count" ∷ count_ptr ↦ cv ∗ "n" ∷ n_ptr ↦ nv ∗ "l" ∷ l_ptr ↦ lp ∗
       "Hacc" ∷ lp.[learner, go!"acceptors"] ↦ am ∗ "Hm" ∷ am ↦$ M ∗
       "accepteds" ∷ accepteds_ptr ↦ amp ∗ "Hamp" ∷ amp ↦$ A ∗
-      "«$res0»" ∷ «$res0_ptr» ↦ GoInterface.nil ∗ "«$res1»" ∷ «$res1_ptr» ↦ zero_val Bool ∗
+      "«$res0»" ∷ «$res0_ptr» ↦ GoInterface.nil ∗ "«$res1»" ∷ «$res1_ptr» ↦ _root_.Perennial.zero_val Bool ∗
       "HΦ" ∷ (∀ (r : GoInterface) (ok : Bool), lp.[learner, go!"acceptors"] ↦ am ∗ am ↦$ M ∗
         chosenRes Γ r ok -∗ Φ (PairV #r #ok))))
     _ go.int go.int cm C (DFrac.own 1)) $$ [$Hcm]
@@ -411,7 +411,7 @@ theorem wp_chosen (Γ : Names) (lp am : Loc) (M : GMap w64 GoInterface)
     iintro %j %nk %c ⟨%Hnk, %Hc⟩ Hp
     iNamed Hp
     wp_auto
-    wp_apply (wp_majority lp am M hdom) $$ [$Hacc $Hm] as ⟨Hacc, Hm⟩
+    wp_apply (learner.majority.wp_proof lp am M hdom) $$ [$Hacc $Hm] as ⟨Hacc, Hm⟩
     wp_if_destruct
     · unfold chInv
       icases HC $$ %nk %c %Hc with ⟨%x, %Q, %Hx, #Hw1, #HQ⟩
@@ -481,9 +481,9 @@ theorem learner.learn.wp_proof (wp_recv : tcpNetwork.recv.spec (GF := GF) (hG :=
   icases Hok with ⟨%Htf, #Hw⟩
   wp_auto
   wp_if_destruct
-  · wp_apply (wp_receiveAccepted Γ lp id am M m hdom Htf.2 Htf.1 Hwf) $$ [$Hid $Hacc $Hm $HM $Hw]
+  · wp_apply (learner.receiveAccepted.wp_proof Γ lp id am M m hdom Htf.2 Htf.1 Hwf) $$ [$Hid $Hacc $Hm $HM $Hw]
       as ⟨%M', Hid, Hacc, Hm, %hdom', #HM'⟩
-    wp_apply (wp_chosen Γ lp am M' hdom') $$ [$Hinv $Hacc $Hm $HM'] as %r %cok ⟨Hacc, Hm, Hres⟩
+    wp_apply (learner.chosen.wp_proof Γ lp am M' hdom') $$ [$Hinv $Hacc $Hm $HM'] as %r %cok ⟨Hacc, Hm, Hres⟩
     cases cok
     · wp_auto
       wp_for_post
@@ -498,12 +498,12 @@ theorem learner.learn.wp_proof (wp_recv : tcpNetwork.recv.spec (GF := GF) (hG :=
     icases Hres with ⟨%x, %Hx, #Hch⟩
     obtain ⟨rfl, Hxt, Hxwf⟩ := Hx
     wp_auto
-    wp_apply AccLrn.wp_proposalNumber x Hxt
+    wp_apply AccLrn.message.proposalNumber.wp_proof x Hxt
     wp_apply AccLrn.wp_ints2
     iintro %sl Hargs
     wp_auto
     wp_apply log.wp_Printf _ _ _ _ (AccLrn.intArgs_wf _) $$ [$Hargs] as -
-    wp_apply AccLrn.wp_proposalValue x Hxt
+    wp_apply AccLrn.message.proposalValue.wp_proof x Hxt
     wp_for_post
     iapply HΦ
     isplitl [Hnt Hnet Hid Hacc Hm]

@@ -180,7 +180,7 @@ theorem client_nextIs (γ : EpNames) (a : GoString) (pr t : Loc) (cid : Nat) (eo
   simp only [List.cons_append, List.nil_append, List.singleton_append, List.cons.injEq] at ht
   exact ⟨t, ht.2⟩
 
-theorem replica.Replica.clientListener.spec_holds (hPrintln : dlog.Logger.Println.spec (GF := GF))
+theorem replica.Replica.clientListener.wp_proofHolds (hPrintln : dlog.Logger.Println.spec (GF := GF))
     (hIsProxy : config.ProxyInfo.IsProxy.spec (GF := GF)) (hPU : replica.defs.Propose.Unmarshal.spec (GF := GF)) :
     replica.Replica.clientListener.spec (GF := GF) := by
   intro γ r id L p Rext conn cid c i fsl first t la ra ed eof
@@ -283,8 +283,8 @@ theorem replica.Replica.clientListener.spec_holds (hPrintln : dlog.Logger.Printl
   wp_auto
   wp_apply (hIsProxy p.proxy p.aliasStr a0) $$ [$Hproxy]
   -- `mutex := new(sync.Mutex)` (fork workaround MUTEX-LIT): allocated by `wp_auto`
-  wp_apply (wp_WaitDuration_nil a0)
-  wp_apply (wp_NewDelayProposeChan_zero p.pchan) as %dc ⟨%lc, Hdc⟩
+  wp_apply (defs.LatencyTable.WaitDuration.wp_proofNil a0)
+  wp_apply (defs.NewDelayProposeChan.wp_proofZero p.pchan) as %dc ⟨%lc, Hdc⟩
   ipersist Hdc
   iclear Hssl
   ipersist r
@@ -483,7 +483,7 @@ theorem replica.Replica.clientListener.spec_holds (hPrintln : dlog.Logger.Printl
   iStructNamedPrefix Hpc' "cmd_"
   wp_auto
   ipersist «$a0»
-  wp_apply (wp_DelayProposeChan_Write_zero dc p.pchan lc _ γp (proposal γ id))
+  wp_apply (defs.DelayProposeChan.Write.wp_proofZero dc p.pchan lc _ γp (proposal γ id))
     $$ [Hop Hrte]
   · iframe #
     unfold proposal

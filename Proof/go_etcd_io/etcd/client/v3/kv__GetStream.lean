@@ -1,5 +1,5 @@
 /-
-Proof of `Spec/go_etcd_io/etcd/client/v3/kv__GetStream.lean` (#101 item 7). `OpGet` (`opGet_res`), the
+Proof of `Spec/go_etcd_io/etcd/client/v3/kv__GetStream.lean` (#101 item 7). `OpGet` (`OpGet.wp_proofRes`), the
 stub's call through `retryKVClient.RangeStream` (its triple: `kVClient.RangeStream`'s), then on success
 the channel (`chan.wp_make2`, `start_spsc`) and the goroutine (`wp_fork_level0`, `wp_with_defer`, `wp_for`
 with the producer's history as long as the receiver's): a chunk is sent with its index on the down queue
@@ -77,7 +77,7 @@ theorem kv.GetStream.wp_proof
   icases Hv with ⟨%x, #Heofp, -⟩
   have hleaf := errorString_errLeaf x
   wp_auto
-  wp_apply (opGet_res wp_NewOp key opts_sl opts R) $$ [$HR] as %opv ⟨#Hat, HR⟩
+  wp_apply (OpGet.wp_proofRes wp_NewOp key opts_sl opts R) $$ [$HR] as %opv ⟨#Hat, HR⟩
   · iframe #; ipureintro; exact Hnp
   try wp_auto
   try wp_method_call

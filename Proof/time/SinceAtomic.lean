@@ -1,7 +1,7 @@
 /-
 The proof of `time.Since.atomicSpec` (`Spec/time/SinceAtomic.lean`; etcd-grove#90, S8b, ledger 2026-12-11
 pg50 (S8b)): Perennial's proof of `time.Since` (`Proof/time/Since.lean`), the caller's update passed to the one
-clock read of each path, as `time.Until.atomic_wp_proof`: `runtimeNano()` for a `t` with a monotonic reading
+clock read of each path, as `time.Until.wp_proofAtomic`: `runtimeNano()` for a `t` with a monotonic reading
 (the model has no `synctest` bubble: `runtimeIsBubbled()` is `false`), `Now()` otherwise. Lean-first.
 -/
 module
@@ -31,7 +31,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : time.Assumptions]
 
-theorem time.Since.atomic_wp_proof
+theorem time.Since.wp_proofAtomic
     (wp_runtimeIsBubbled : _root_.Perennial.time.runtimeIsBubbled.spec (GF := GF) (hG := hG))
     (wp_runtimeNano : time.runtimeNano.atomicSpec (GF := GF) (hG := hG))
     (wp_subMono : _root_.Perennial.time.subMono.spec (GF := GF) (hG := hG))

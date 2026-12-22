@@ -113,7 +113,7 @@ set_option goose.wp.extras true
 omit [SwiftNetPkgState netDistGF] [SwCfg] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [replica.Assumptions] [client.Assumptions]
   [time.Assumptions] [dlog.Assumptions] [bytes.Assumptions] [io.Assumptions]
   [errors.Assumptions] [bufio.Assumptions] [rpc.Assumptions] [replica.defs.Assumptions] in
-theorem wp_New_MFastAckClient (o : Loc) :
+theorem MFastAckClient.New.wp_proof (o : Loc) :
     {{ (True : IProp netDistGF) }}
       (App (Val (o @!! go.GoType.PointerType swift.MFastAckClient.ty @!! go!"New")) (Val #()))
     {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType swift.MFastAckClient.ty) #l);
@@ -127,7 +127,7 @@ theorem wp_New_MFastAckClient (o : Loc) :
 omit [SwiftNetPkgState netDistGF] [SwCfg] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [replica.Assumptions] [client.Assumptions]
   [time.Assumptions] [dlog.Assumptions] [bytes.Assumptions] [io.Assumptions]
   [errors.Assumptions] [bufio.Assumptions] [rpc.Assumptions] [replica.defs.Assumptions] in
-theorem wp_New_MLightSlowAck (o : Loc) :
+theorem MLightSlowAck.New.wp_proof (o : Loc) :
     {{ (True : IProp netDistGF) }}
       (App (Val (o @!! go.GoType.PointerType swift.MLightSlowAck.ty @!! go!"New")) (Val #()))
     {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType swift.MLightSlowAck.ty) #l);
@@ -141,7 +141,7 @@ theorem wp_New_MLightSlowAck (o : Loc) :
 omit [SwiftNetPkgState netDistGF] [SwCfg] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [replica.Assumptions] [client.Assumptions]
   [time.Assumptions] [dlog.Assumptions] [bytes.Assumptions] [io.Assumptions]
   [errors.Assumptions] [bufio.Assumptions] [rpc.Assumptions] [replica.defs.Assumptions] in
-theorem wp_New_MReply (o : Loc) :
+theorem MReply.New.wp_proof (o : Loc) :
     {{ (True : IProp netDistGF) }}
       (App (Val (o @!! go.GoType.PointerType swift.MReply.ty @!! go!"New")) (Val #()))
     {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType swift.MReply.ty) #l);

@@ -56,7 +56,7 @@ def freshMsg (m : Msg) (l : Loc) : IProp GF :=
 set_option goose.wp.extras true
 
 /-- `obj.New()` for a registered object of the kind of `m`. -/
-theorem wp_New_msg (m : Msg) (obj : Loc) :
+theorem gryffproto.Read1Proxied.New.wp_proofMsg (m : Msg) (obj : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.gryff.src.epaxosproto ∗ ⌜netN.msgCode m ≠ none⌝ }}
       (App (Val (obj @!! msgTy m @!! go!"New")) (Val #()))

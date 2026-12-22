@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
 `isPkgInit` of grpc's `status` in place of `rpctypes`' own, which is all the proof uses: for
 `rpctypes`' initializer, whose map literal `errStringToError` calls it before the package's
 `isPkgInit` holds (`InitLinked.lean`). -/
-theorem rpctypes.ErrorDesc.wp_init
+theorem rpctypes.ErrorDesc.wp_proofInit
     (wp_FromError : EtcdGrove.status.FromError.spec (GF := GF) (hG := hG)) :
     ∀ (err : GoError) (m : GoString),
     {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status ∗ statusErrOk err ∗
@@ -64,7 +64,7 @@ theorem rpctypes.ErrorDesc.wp_proof
   wp_start_folded as ⟨#Hok, #Hm⟩
   ihave #Hst : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status $$ []
   · iPkgInit
-  wp_apply rpctypes.ErrorDesc.wp_init wp_FromError err m $$ [$Hst $Hok $Hm]
+  wp_apply rpctypes.ErrorDesc.wp_proofInit wp_FromError err m $$ [$Hst $Hok $Hm]
   iapply HΦ
   itrivial
 

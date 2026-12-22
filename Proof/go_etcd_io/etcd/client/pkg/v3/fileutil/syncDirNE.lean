@@ -2,7 +2,7 @@
 
 The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/syncDirNE.lean`: `syncDir.lean`'s proof where the
 file system cannot fail: `OpenDir.specNE`, `Fsync.specDirS` (its error arm carries `¬ FsNoErrIno`) and
-`os.File.Close.wp_dirSNE`.
+`os.File.Close.wp_proofDirSNE`.
 -/
 module
 
@@ -49,7 +49,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.wp_proofNE
   · exact absurd (FsNoErr.on hNE) he.2
   subst he
   wp_auto
-  wp_apply os.File.Close.wp_dirSNE hino f fd p j .idle $$ [Hf Hfd]
+  wp_apply os.File.Close.wp_proofDirSNE hino f fd p j .idle $$ [Hf Hfd]
   · iframe; iassumption
   iintro -
   wp_auto

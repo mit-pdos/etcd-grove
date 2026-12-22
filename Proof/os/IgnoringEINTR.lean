@@ -2,7 +2,7 @@
 Go's own `os.ignoringEINTR(fn)` (`file_posix.go`, translated since 2026-11-24, Go-model overlays S5:
 `Mkdir` and `Remove` are Go's, over `syscall`'s models) and `os.fixLongPath` (the identity off
 Windows). `ignoringEINTR` calls `fn` until it returns something other than `syscall.EINTR`.
-`os.wp_ignoringEINTR`: for an `fn` that returns `errnoErr e` (what `syscall`'s models of
+`os.ignoringEINTR.wp_proof`: for an `fn` that returns `errnoErr e` (what `syscall`'s models of
 `Mkdir`, `Unlink` and `Rmdir` return), from a resource `I` it keeps on `EINTR`. Untrusted.
 -/
 module
@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 /-- `fixLongPath(p)`: `p` (`file_unix.go`'s, off Windows). -/
-theorem os.wp_fixLongPath (p : GoString) :
+theorem os.fixLongPath.wp_proof (p : GoString) :
     {{ (True : IProp GF) }} (App (Val (@! os.fixLongPath)) (Val #p)) {{ RET #p; True }} := by
   wp_start as -
   try wp_auto
@@ -43,7 +43,7 @@ def os.eintrCall (fn : GoFunc) (I : IProp GF) (Ψ : w64 → IProp GF) : IProp GF
 
 /-- `ignoringEINTR(fn)` for an `fn` that returns `errnoErr e` (`os.eintrCall`): `I` before each
 call, kept by a call returning `EINTR`; the first other result `e` ends it, with `Ψ e`. -/
-theorem os.wp_ignoringEINTR (fn : GoFunc) (I : IProp GF) (Ψ : w64 → IProp GF) :
+theorem os.ignoringEINTR.wp_proof (fn : GoFunc) (I : IProp GF) (Ψ : w64 → IProp GF) :
     {{ I ∗ □ os.eintrCall fn I Ψ }}
       (App (Val (@! os.ignoringEINTR)) (Val #fn))
     {{ (e : w64), RET #(errnoErr e); Ψ e }} := by
@@ -84,7 +84,7 @@ theorem os.wp_ignoringEINTR (fn : GoFunc) (I : IProp GF) (Ψ : w64 → IProp GF)
 
 
 /-- `syscallMode(m)`: a mode with `m`'s owner permission bits (the `Mkdir` model's check reads them). -/
-theorem os.wp_syscallMode (m : w32) :
+theorem os.syscallMode.wp_proof (m : w32) :
     {{ (True : IProp GF) }} (App (Val (@! os.syscallMode)) (Val #m))
       {{ (o : w32), RET #o; ⌜o &&& W32 0o700 = m &&& W32 0o700⌝ }} := by
   haveI : io.fs.Assumptions := (inferInstance : os.Assumptions).import_fs_Assumption
@@ -115,7 +115,7 @@ end proof
 /-- `wp_open_stub`: the call of `os.fsOpen` at the head of the goal, after `syscallMode(perm)` when
 the call computes its mode argument so (any mode: the extension does not model permissions). -/
 macro "wp_open_stub" : tactic => `(tactic| (
-  (try (wp_apply os.wp_syscallMode as %_ -; try wp_auto))
+  (try (wp_apply os.syscallMode.wp_proof as %_ -; try wp_auto))
   wp_stub os.fsOpen.impl))
 
 set_option hygiene false in

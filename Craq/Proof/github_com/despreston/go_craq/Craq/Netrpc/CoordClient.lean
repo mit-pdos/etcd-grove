@@ -1,6 +1,6 @@
 /-
 transport/netrpc: the methods of a connected `*CoordinatorClient`. `Write` is proved in the
-corrected form of hub request H2 (`notes/hub-requests.md`): `wp_CWrite_fixed`.
+corrected form of hub request H2 (`notes/hub-requests.md`): `netrpc.CoordinatorClient.Write.wp_proofCFixed`.
 -/
 module
 
@@ -30,7 +30,7 @@ variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [rcs : RpcClientSpecs GF]
 
 
-theorem wp_AddNode (Henc : enc_string.spec (GF := GF)) (Hdec : dec_NodeMeta.spec (GF := GF))
+theorem netrpc.CoordinatorClient.AddNode.wp_proof (Henc : enc_string.spec (GF := GF)) (Hdec : dec_NodeMeta.spec (GF := GF))
     (cfg : Cfg GF) (c cl : Loc) :
     env cfg ∗ c ↦□ transport.netrpc.CoordinatorClient.mk cl ∗ connected cfg cl cfg.cAddr ⊢
     ∀ (a : GoString) (Φ : val → IProp GF), ⌜a ∈ cfg.chain⌝ -∗ joinTicket cfg.γ a -∗
@@ -90,7 +90,7 @@ theorem wp_AddNode (Henc : enc_string.spec (GF := GF)) (Hdec : dec_NodeMeta.spec
     iapply HΦ; iright; iexact Hany
 
 /-- The coordinator client's `Write`, H2's form. -/
-theorem wp_CWrite_fixed (Henc : enc_ClientWriteArgs.spec (GF := GF))
+theorem netrpc.CoordinatorClient.Write.wp_proofCFixed (Henc : enc_ClientWriteArgs.spec (GF := GF))
     (Hdec : dec_EmptyReply.spec (GF := GF)) (cfg : Cfg GF) (c cl : Loc) :
     env cfg ∗ c ↦□ transport.netrpc.CoordinatorClient.mk cl ∗ connected cfg cl cfg.cAddr ⊢
     ∀ (k : GoString) (sl : GoSlice) (dq : DFrac) (x : GoString)
@@ -167,7 +167,7 @@ theorem wp_CWrite_fixed (Henc : enc_ClientWriteArgs.spec (GF := GF))
     iapply HΦ; iright; iexact Hany
 
 /-- The coordinator client's `RemoveNode` (any address; the caller learns nothing). -/
-theorem wp_CRemoveNode (Henc : enc_string.spec (GF := GF)) (Hdec : dec_EmptyReply.spec (GF := GF))
+theorem netrpc.CoordinatorClient.RemoveNode.wp_proofC (Henc : enc_string.spec (GF := GF)) (Hdec : dec_EmptyReply.spec (GF := GF))
     (cfg : Cfg GF) (c cl : Loc) :
     env cfg ∗ c ↦□ transport.netrpc.CoordinatorClient.mk cl ∗ connected cfg cl cfg.cAddr ⊢
     ∀ (a : GoString) (Φ : val → IProp GF), ⌜a.length < 256⌝ -∗
@@ -226,7 +226,7 @@ theorem wp_CRemoveNode (Henc : enc_string.spec (GF := GF)) (Hdec : dec_EmptyRepl
     iapply HΦ; iright; iexact Hany
 
 /-- The coordinator client's `Close`. -/
-theorem wp_CClose (cfg : Cfg GF) (c cl : Loc) :
+theorem netrpc.Client.Close.wp_proofC (cfg : Cfg GF) (c cl : Loc) :
     env cfg ∗ c ↦□ transport.netrpc.CoordinatorClient.mk cl ∗ connected cfg cl cfg.cAddr ⊢
     ∀ Φ : val → IProp GF, ▷ (∀ err : GoInterface, Φ #err) -∗
       WP (App (Val #(methods (go.GoType.PointerType transport.netrpc.CoordinatorClient.ty) go!"Close" #c)) (Val #())) {{ Φ }} := by
@@ -259,12 +259,12 @@ theorem isCoordClient_of (HencS : enc_string.spec (GF := GF))
   · ipureintro; rfl
   imodintro
   isplit
-  · iapply wp_AddNode HencS HdecM cfg c cl $$ H
+  · iapply netrpc.CoordinatorClient.AddNode.wp_proof HencS HdecM cfg c cl $$ H
   isplit
-  · iapply wp_CWrite_fixed HencCW HdecE cfg c cl $$ H
+  · iapply netrpc.CoordinatorClient.Write.wp_proofCFixed HencCW HdecE cfg c cl $$ H
   isplit
-  · iapply wp_CClose cfg c cl $$ H
-  · iapply wp_CRemoveNode HencS HdecE cfg c cl $$ H
+  · iapply netrpc.Client.Close.wp_proofC cfg c cl $$ H
+  · iapply netrpc.CoordinatorClient.RemoveNode.wp_proofC HencS HdecE cfg c cl $$ H
 
 end proofs
 end netrpcP

@@ -280,7 +280,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   -- translated initializer of statusOK))
   try wp_auto
-  wp_apply (EtcdGrove.status.wp_New_statusAt _ _) as %sOK #HsOK
+  wp_apply (EtcdGrove.status.New.wp_proofStatusAt _ _) as %sOK #HsOK
   try wp_auto
   -- translated initializer of logger))
   try wp_auto

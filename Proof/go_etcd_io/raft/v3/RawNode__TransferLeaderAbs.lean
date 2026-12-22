@@ -232,7 +232,7 @@ local macro "msg_ne" : tactic => `(tactic| (intro Hc; simp [MsgHup, MsgVote, Msg
 
 set_option maxHeartbeats 2000000 in
 /-- **`RawNode.TransferLeader`, strengthened** (`RawNode.TransferLeader.absSpec`). -/
-theorem RawNode.TransferLeader.wp_absProof
+theorem RawNode.TransferLeader.wp_proofAbs
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     RawNode.TransferLeader.absSpec (GF := GF) (hG := hG) := by

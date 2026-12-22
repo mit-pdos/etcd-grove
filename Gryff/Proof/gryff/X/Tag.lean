@@ -37,7 +37,7 @@ variable [sem : go.Semantics] [gp_sem : src.gryffproto.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem wp_Tag_Compare (a : Loc) (ta tb : src.gryffproto.Tag) :
+theorem gryffproto.Tag.Compare.wp_proof (a : Loc) (ta tb : src.gryffproto.Tag) :
     {{ (a ↦ ta : IProp GF) }}
       (App (Val (a @!! go.GoType.PointerType src.gryffproto.Tag.ty @!! go!"Compare")) (Val #tb))
     {{ (r : w64), RET #r; a ↦ ta ∗ ⌜sint.Z r = (tagOf ta).cmp (tagOf tb)⌝ }} := by
@@ -49,14 +49,14 @@ theorem wp_Tag_Compare (a : Loc) (ta tb : src.gryffproto.Tag) :
   all_goals (split <;> (try split) <;>
     first | decide | (exfalso; omega))
 
-theorem wp_Tag_GreaterThan (a : Loc) (ta tb : src.gryffproto.Tag) :
+theorem gryffproto.Tag.GreaterThan.wp_proof (a : Loc) (ta tb : src.gryffproto.Tag) :
     {{ (a ↦ ta : IProp GF) }}
       (App (Val (a @!! go.GoType.PointerType src.gryffproto.Tag.ty @!! go!"GreaterThan"))
         (Val #tb))
     {{ RET #((tagOf ta).gt (tagOf tb)); a ↦ ta }} := by
   wp_start as Ha
   wp_auto
-  wp_apply wp_Tag_Compare a ta tb $$ [$Ha] as %r ⟨Ha, %Hr⟩
+  wp_apply gryffproto.Tag.Compare.wp_proof a ta tb $$ [$Ha] as %r ⟨Ha, %Hr⟩
   have : (tagOf ta).gt (tagOf tb) = decide (sint.Z (W64 0) < sint.Z r) := by
     unfold model.Tag.gt; rw [← Hr]; simp
   rw [← this]

@@ -224,7 +224,7 @@ theorem Scan.wp_proof (wp_SkipSpace : SkipSpace.spec (GF := GF) (hG := hG)) :
         have hi1 : i1 < bs.length := by word
         have hPb := JsonScan.scalarL_bd (bs.drop i1) i1 (eof && stk.isEmpty)
         simp only [List.length_drop] at hPb
-        wp_apply wp_scanScalar b dq bs (W64 (i1 : Int)) _ (by rw [hz]; exact hi1) $$ Hs as Hs
+        wp_apply scanScalar.wp_proof b dq bs (W64 (i1 : Int)) _ (by rw [hz]; exact hi1) $$ Hs as Hs
         rw [hz]
         have hPs := JsonScan.scalarL_st (bs.drop i1) i1 (eof && stk.isEmpty)
         generalize JsonScan.scalarL (bs.drop i1) i1 (eof && stk.isEmpty) = P at hNi' hPb hPs ⊢
@@ -378,7 +378,7 @@ theorem Scan.wp_proof (wp_SkipSpace : SkipSpace.spec (GF := GF) (hG := hG)) :
         have hQb := JsonScan.strL_bd (bs.drop (i1 + 1)) (i1 + 1)
         have hQs := JsonScan.strL_st (bs.drop (i1 + 1)) (i1 + 1)
         simp only [List.length_drop] at hQb
-        wp_apply wp_scanString b dq bs (W64 (i1 : Int)) (by rw [hz]; exact hi1) $$ Hs as Hs
+        wp_apply scanString.wp_proof b dq bs (W64 (i1 : Int)) (by rw [hz]; exact hi1) $$ Hs as Hs
         rw [hz]
         simp only at hNi
         generalize JsonScan.strL (bs.drop (i1 + 1)) (i1 + 1) = Q at hNi hQb hQs ⊢

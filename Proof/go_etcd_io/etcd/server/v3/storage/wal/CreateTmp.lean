@@ -6,7 +6,7 @@ session; over any leftover since 2026-11-22, ledger 2026-11-22)
 `tmpAny j b h` (`CreateCallees.lean`): the whole claim on `b`, holding anything, and the whole claims of
 the directories under it. What `Create` does to `nm.tmp` before it publishes it, over it:
 * `wp_existTmpNE`: `fileutil.Exist(d/b)` (over `os.Stat`'s shared-mode triples: `wp_absentS`,
-  `wp_fileAnySW`, or `wp_dirSW` through the spine extended by the claim), nothing changed; `false` only
+  `wp_proofFileAnySW`, or `wp_proofDirSW` through the spine extended by the claim), nothing changed; `false` only
   with `b` absent, when the file system does not fail on `d/b` (`FsNoErrAt`);
 * `wp_removeAllTmp`: `os.RemoveAll(d/b)` (`specSubS`), leaving a `tmpAny`; `nil` only with `b` gone,
   when the file system does not fail on `d/b` and `d`.
@@ -45,7 +45,7 @@ theorem wp_statDirW_err (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : 
     {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R p dq J ∗
         osCallPerm (callKey R p) qc ∗ ⌜err = interface.nil ∨ ¬ FsNoErrAt p⌝ }} := by
   iintro %Φ Hpre HΦ
-  wp_apply os.Stat.wp_dirSW p R J dq qc $$ Hpre as %fi %err ⟨Hp, Hperm, Hor⟩
+  wp_apply os.Stat.wp_proofDirSW p R J dq qc $$ Hpre as %fi %err ⟨Hp, Hperm, Hor⟩
   iapply HΦ
   iframe
   icases Hor with (⟨%fs, %sz, %he, -⟩ | %he)
@@ -62,7 +62,7 @@ theorem wp_statFileW_err (d b : GoString) (R : Roots) (j i : Ino) (N : NameSet)
     {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R d dq j ∗
         osNames j N dqn h ∗ osCallPerm (callKey R d) qc ∗ ⌜err = interface.nil ∨ ¬ FsNoErrAt (child d b)⌝ }} := by
   iintro %Φ Hpre HΦ
-  wp_apply os.Stat.wp_fileAnySW d b R j i N dq dqn h qc hb hN hi $$ Hpre as %fi %err ⟨Hp, Hn, Hperm, Hor⟩
+  wp_apply os.Stat.wp_proofFileAnySW d b R j i N dq dqn h qc hb hN hi $$ Hpre as %fi %err ⟨Hp, Hn, Hperm, Hor⟩
   iapply HΦ
   iframe
   icases Hor with (⟨%fs, %sz, %he, -⟩ | %he)
@@ -84,7 +84,7 @@ theorem wp_existTmpNE (wp_Exist : go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.s
   rcases hcur : h.cur !! b with _ | ⟨i | J⟩
   · have hnone := hcur
     wp_apply wp_Exist (child d b) _ _
-      (os.Stat.wp_absentS d b R j (.only [b]) (DFrac.own qd) (DFrac.own 1) h qc hb
+      (os.Stat.wp_proofAbsentS d b R j (.only [b]) (DFrac.own qd) (DFrac.own 1) h qc hb
         (by simp [NameSet.Mem]) hnone) $$ [Hp Hn Hperm] as %x ⟨%err, %-, Hp, Hn, Hperm, %-⟩
     · iframe; isplitl [] <;> iassumption
     iapply HΦ

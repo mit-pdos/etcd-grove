@@ -125,7 +125,7 @@ theorem wp_append_prefix (dsl buf : GoSlice) (data bs : List w8) (k : w64)
   iapply (ownSlice_split_all k buf _ bs hk).2
   iframe Hb1 Hb2
 
-theorem wp_readAll
+theorem readAll.wp_proof
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (c : GoInterface) (cn : Nat) (s : Bool) (a : GoString) (x : Loc) (ed : GoInterface)
     (P : List w8 → IProp GF) :
@@ -239,7 +239,7 @@ theorem wp_readAll
     rw [List.take_zero, List.append_nil]
     iframe Hd HP
 
-theorem wp_prefixOf (a b : GoSlice) (xs ys : List w8) (dqa dqb : DFrac) :
+theorem prefixOf.wp_proof (a b : GoSlice) (xs ys : List w8) (dqa dqb : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ a ↦*{dqa} xs ∗ b ↦*{dqb} ys }}
       (App (App (Val (@! prefixOf)) (Val #a)) (Val #b))
     {{ (r : Bool), RET #r; a ↦*{dqa} xs ∗ b ↦*{dqb} ys ∗ ⌜r = true ↔ xs <+: ys⌝ }} := by
@@ -318,7 +318,7 @@ theorem client_check' (γm : GName) (cn : Nat) (ns : HcNames) (W R : List w8) :
       ⌜R <+: W⌝ ∗ sentAll ns.u W ∗ rcvdAll ns.d R :=
   client_check γm cn ns W R
 
-theorem wp_serveConn
+theorem serveConn.wp_proof
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
@@ -338,7 +338,7 @@ theorem wp_serveConn
   ihave #Hacc := server_read_acc γm cn ns NetEnd.fresh $$ [HhcInv Hname]
   · iframe HhcInv Hname
   wp_auto
-  wp_apply wp_readAll wp_Read (interface.mkOk (go.GoType.PointerType net.TCPConn.ty) #t) cn true
+  wp_apply readAll.wp_proof wp_Read (interface.mkOk (go.GoType.PointerType net.TCPConn.ty) #t) cn true
       srvAddr x ed (srvP ns cn NetEnd.fresh) $$ [Hend Hr]
     as %sl %ok ⟨%data, Hd, HP⟩
   · iframe Heof Hed
@@ -385,7 +385,7 @@ theorem wp_serveConn
     iapply HΦ
     itrivial
 
-theorem wp_Serve
+theorem Serve.wp_proof
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
@@ -427,7 +427,7 @@ theorem wp_Serve
     · -- a connection: serve it
       subst Herr
       wp_auto
-      wp_apply wp_serveConn wp_Read wp_Write wp_Close γm c cn x $$ [Hproto]
+      wp_apply serveConn.wp_proof wp_Read wp_Write wp_Close γm c cn x $$ [Hproto]
       · iframe Hinvs Hc Hproto Heof
       wp_for_post
       iframe
@@ -444,7 +444,7 @@ theorem wp_Serve
     iapply HΦ
     itrivial
 
-theorem wp_Call
+theorem Call.wp_proof
     (wp_RandomInt : wire.RandomInt.spec (GF := GF) (hG := hG))
     (wp_RandomBytes : wire.RandomBytes.spec (GF := GF) (hG := hG))
     (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
@@ -541,7 +541,7 @@ theorem wp_Call
     -- read the response until EOF or an error
     ihave #Hacc := client_read_acc γm cn ns NetEnd.fresh $$ [HhcInv Hname]
     · iframe HhcInv Hname
-    wp_apply wp_readAll wp_Read (interface.mkOk (go.GoType.PointerType net.TCPConn.ty) #t) cn false
+    wp_apply readAll.wp_proof wp_Read (interface.mkOk (go.GoType.PointerType net.TCPConn.ty) #t) cn false
         srvAddr x ed (cliP ns cn NetEnd.fresh) $$ [Hend Hr]
       as %rsl %ok ⟨%data, Hd, HP⟩
     · iframe Heof Hed
@@ -572,7 +572,7 @@ theorem wp_Call
       itrivial
     · -- EOF: `prefixOf` holds, no panic
       wp_auto
-      wp_apply wp_prefixOf rsl req data rq (DFrac.own 1) (DFrac.own 1) $$ [Hd Hsl]
+      wp_apply prefixOf.wp_proof rsl req data rq (DFrac.own 1) (DFrac.own 1) $$ [Hd Hsl]
         as %b ⟨Hd, Hsl, %Hb⟩
       · iframe Hd Hsl
       rw [Hb.2 Hpre]

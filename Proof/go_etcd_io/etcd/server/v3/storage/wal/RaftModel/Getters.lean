@@ -28,7 +28,7 @@ variable [raftpb_sem : go_etcd_io.raft.v3.raftpb.Assumptions]
 
 /-! ## `HardState`, at a field -/
 
-theorem wp_hsGetTerm_raw (p pt : Loc) (dq : DFrac) (o : Option w64) :
+theorem raftpb.HardState.GetTerm.wp_proofHsRaw (p pt : Loc) (dq : DFrac) (o : Option w64) :
     {{ ⌜p ≠ null⌝ ∗ p.[raftpb.HardState, go!"Term"] ↦{dq} pt ∗ optCell (GF := GF) pt o }}
       (App (Val (p @!! go.GoType.PointerType raftpb.HardState.ty @!! go!"GetTerm")) (Val #()))
     {{ RET #(o.getD (W64 0)); p.[raftpb.HardState, go!"Term"] ↦{dq} pt }} := by
@@ -50,7 +50,7 @@ theorem wp_hsGetTerm_raw (p pt : Loc) (dq : DFrac) (o : Option w64) :
     simp only [Option.getD]
     iapply HΦ; iframe
 
-theorem wp_hsGetVote_raw (p pv : Loc) (dq : DFrac) (o : Option w64) :
+theorem raftpb.HardState.GetVote.wp_proofHsRaw (p pv : Loc) (dq : DFrac) (o : Option w64) :
     {{ ⌜p ≠ null⌝ ∗ p.[raftpb.HardState, go!"Vote"] ↦{dq} pv ∗ optCell (GF := GF) pv o }}
       (App (Val (p @!! go.GoType.PointerType raftpb.HardState.ty @!! go!"GetVote")) (Val #()))
     {{ RET #(o.getD (W64 0)); p.[raftpb.HardState, go!"Vote"] ↦{dq} pv }} := by
@@ -72,7 +72,7 @@ theorem wp_hsGetVote_raw (p pv : Loc) (dq : DFrac) (o : Option w64) :
     simp only [Option.getD]
     iapply HΦ; iframe
 
-theorem wp_hsGetCommit_raw (p pc : Loc) (dq : DFrac) (o : Option w64) :
+theorem raftpb.HardState.GetCommit.wp_proofHsRaw (p pc : Loc) (dq : DFrac) (o : Option w64) :
     {{ ⌜p ≠ null⌝ ∗ p.[raftpb.HardState, go!"Commit"] ↦{dq} pc ∗ optCell (GF := GF) pc o }}
       (App (Val (p @!! go.GoType.PointerType raftpb.HardState.ty @!! go!"GetCommit")) (Val #()))
     {{ RET #(o.getD (W64 0)); p.[raftpb.HardState, go!"Commit"] ↦{dq} pc }} := by
@@ -94,7 +94,7 @@ theorem wp_hsGetCommit_raw (p pc : Loc) (dq : DFrac) (o : Option w64) :
     simp only [Option.getD]
     iapply HΦ; iframe
 
-theorem wp_hsGetTerm_nil :
+theorem raftpb.HardState.GetTerm.wp_proofHsNil :
     {{ (True : IProp GF) }}
       (App (Val ((null : Loc) @!! go.GoType.PointerType raftpb.HardState.ty @!! go!"GetTerm")) (Val #()))
     {{ RET #(W64 0); True }} := by
@@ -102,7 +102,7 @@ theorem wp_hsGetTerm_nil :
   wp_auto
   iapply HΦ; ipureintro; trivial
 
-theorem wp_hsGetVote_nil :
+theorem raftpb.HardState.GetVote.wp_proofHsNil :
     {{ (True : IProp GF) }}
       (App (Val ((null : Loc) @!! go.GoType.PointerType raftpb.HardState.ty @!! go!"GetVote")) (Val #()))
     {{ RET #(W64 0); True }} := by
@@ -110,7 +110,7 @@ theorem wp_hsGetVote_nil :
   wp_auto
   iapply HΦ; ipureintro; trivial
 
-theorem wp_hsGetCommit_nil :
+theorem raftpb.HardState.GetCommit.wp_proofHsNil :
     {{ (True : IProp GF) }}
       (App (Val ((null : Loc) @!! go.GoType.PointerType raftpb.HardState.ty @!! go!"GetCommit")) (Val #()))
     {{ RET #(W64 0); True }} := by
@@ -128,11 +128,11 @@ theorem wp_hsGetTerm (p : Loc) (h : HardStateM) :
   iunfold hsGet at Hh
   icases Hh with (%Hz | ⟨%c, #Hc, %Hm⟩)
   · obtain ⟨rfl, rfl⟩ := Hz
-    wp_apply wp_hsGetTerm_nil
+    wp_apply raftpb.HardState.GetTerm.wp_proofHsNil
     iapply HΦ; ipureintro; trivial
   · iunfold hsCells at Hc
     icases Hc with ⟨%pt, %pv, %pc, %Hn, #HT, #cT, -⟩
-    wp_apply (wp_hsGetTerm_raw p pt DFrac.discard c.term) $$ [] as -
+    wp_apply (raftpb.HardState.GetTerm.wp_proofHsRaw p pt DFrac.discard c.term) $$ [] as -
     · iframe HT cT; ipureintro; exact Hn
     subst Hm
     simp only [WalHsC.model]
@@ -146,11 +146,11 @@ theorem wp_hsGetVote (p : Loc) (h : HardStateM) :
   iunfold hsGet at Hh
   icases Hh with (%Hz | ⟨%c, #Hc, %Hm⟩)
   · obtain ⟨rfl, rfl⟩ := Hz
-    wp_apply wp_hsGetVote_nil
+    wp_apply raftpb.HardState.GetVote.wp_proofHsNil
     iapply HΦ; ipureintro; trivial
   · iunfold hsCells at Hc
     icases Hc with ⟨%pt, %pv, %pc, %Hn, -, -, #HV, #cV, -⟩
-    wp_apply (wp_hsGetVote_raw p pv DFrac.discard c.vote) $$ [] as -
+    wp_apply (raftpb.HardState.GetVote.wp_proofHsRaw p pv DFrac.discard c.vote) $$ [] as -
     · iframe HV cV; ipureintro; exact Hn
     subst Hm
     simp only [WalHsC.model]
@@ -164,11 +164,11 @@ theorem wp_hsGetCommit (p : Loc) (h : HardStateM) :
   iunfold hsGet at Hh
   icases Hh with (%Hz | ⟨%c, #Hc, %Hm⟩)
   · obtain ⟨rfl, rfl⟩ := Hz
-    wp_apply wp_hsGetCommit_nil
+    wp_apply raftpb.HardState.GetCommit.wp_proofHsNil
     iapply HΦ; ipureintro; trivial
   · iunfold hsCells at Hc
     icases Hc with ⟨%pt, %pv, %pc, %Hn, -, -, -, -, #HC, #cC⟩
-    wp_apply (wp_hsGetCommit_raw p pc DFrac.discard c.commit) $$ [] as -
+    wp_apply (raftpb.HardState.GetCommit.wp_proofHsRaw p pc DFrac.discard c.commit) $$ [] as -
     · iframe HC cC; ipureintro; exact Hn
     subst Hm
     simp only [WalHsC.model]
@@ -176,7 +176,7 @@ theorem wp_hsGetCommit (p : Loc) (h : HardStateM) :
 
 /-! ## `Entry`, over `entRoC` -/
 
-theorem wp_entRoC_GetIndex (l : Loc) (c : EntryC) :
+theorem raftpb.Entry.GetIndex.wp_proofEntRoC (l : Loc) (c : EntryC) :
     {{ entRoC (GF := GF) l c }}
       (App (Val (l @!! go.GoType.PointerType raftpb.Entry.ty @!! go!"GetIndex")) (Val #()))
     {{ RET #(c.index.getD (W64 0)); True }} := by
@@ -200,7 +200,7 @@ theorem wp_entRoC_GetIndex (l : Loc) (c : EntryC) :
     simp only [Option.getD]
     iapply HΦ; ipureintro; trivial
 
-theorem wp_entRoC_GetTerm (l : Loc) (c : EntryC) :
+theorem raftpb.Entry.GetTerm.wp_proofEntRoC (l : Loc) (c : EntryC) :
     {{ entRoC (GF := GF) l c }}
       (App (Val (l @!! go.GoType.PointerType raftpb.Entry.ty @!! go!"GetTerm")) (Val #()))
     {{ RET #(c.term.getD (W64 0)); True }} := by

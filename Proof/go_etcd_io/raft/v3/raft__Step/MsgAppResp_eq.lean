@@ -40,7 +40,7 @@ set_option maxHeartbeats 1000000 in
 default arm runs `r.step(m)`. `stepFollower` and `stepCandidate` have no arm for it
 (`StepC.refl`); `stepLeader` is the replication path, whose `LeaderStepResult` becomes
 `StepC.appResp`/`StepC.commit`/`StepC.sendApps` (`leader_appresp_step`). -/
-theorem wp_Step_MsgAppResp_eq {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgAppRespEq {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (_Q : raft.Step.ReplPbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc)

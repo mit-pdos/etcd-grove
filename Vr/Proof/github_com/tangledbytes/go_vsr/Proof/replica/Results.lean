@@ -48,10 +48,10 @@ theorem replica.New.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : 
 /-- `SubmitRun.lean`: `Assert(!running)` (`running = false` in `replica.own`), `sq.Push` with
 `sqElem` (the event's first disjunct, from the precondition). -/
 theorem replica.Replica.Submit.wp : replica.Replica.Submit.spec (GF := GF) (hG := hG) :=
-  replica.Replica.Submit.wp_proof assert.Assert.wp queue.Queue.Push.wp
+  replica.Replica.Submit.wp_proof assert.Assert.wp_proof queue.Queue.Push.wp
 
 /-- `SubmitRun.lean`: `Assert(!running)`, `setIsRunning(true)`, the deferred
-`setIsRunning(false)`, `replica.wp_consumeSQ` and `replica.wp_checkTimers` (over `replica.ownR`;
+`setIsRunning(false)`, `replica.Replica.consumeSQ.wp_proof` and `replica.Replica.checkTimers.wp_proof` (over `replica.ownR`;
 `repInv` does not read `running`). Hypotheses: the logger methods (`LibHyps.lean`), `TCP.Send`,
 `Event.ToWriter` (at every codec). -/
 theorem replica.Replica.Run.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
@@ -65,7 +65,7 @@ theorem replica.Replica.Run.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
       events.Event.ToWriter.spec (GF := GF) (hG := hG)) :
     replica.Replica.Run.spec (GF := GF) (hG := hG) :=
   replica.Replica.Run.wp_proof ⟨wp_Debug, wp_Info, wp_Warn, wp_Error, wp_TCP_Send, wp_ToWriter,
-    assert.Assert.wp, ipv4port.IPv4Port.String.wp, ipv4port.IPv4Port.String_ptr.wp,
+    assert.Assert.wp_proof, ipv4port.IPv4Port.String.wp, ipv4port.IPv4Port.String_ptr.wp,
     queue.Queue.Push.wp, queue.Queue.Pop.wp, time.NewTimer.wp, time.Timer.Reset.wp,
     time.Timer.Done.wp, time.Timer.SetState.wp, time.Timer.State.wp, log.Logs.Len.wp_proof,
     log.Logs.OpAt.wp_proof, log.Logs.ClientIDAt.wp_proof, log.Logs.RequestIDAt.wp_proof,

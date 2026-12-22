@@ -163,7 +163,7 @@ def swift.descDS (γ : sp.Names) (γc γm : GName) (x : swift.RunX) (rp : Loc) :
 
 /-- **The descriptors' contexts at the run loop's names** (round 47, 45-b, D61 (1) option (b);
 `descDSN`'s persistent part): the kind-free record's context, `proposeCtxB` and the history pair,
-and the run loop's string function (`runLoopCtx_str`, for the linked core `wp_coreD`).
+and the run loop's string function (`runLoopCtx_str`, for the linked core `wp_proofCoreD`).
 `handleSync.specIR`'s `PC` at the descriptor instance (`swift.Replica.wp_handleSyncD`); the run
 loop has them (`runInv`'s `descCtxE`, `runLoopCtx_ownB`). -/
 def swift.descPC (γ : sp.Names) (γc γm : GName) (x : swift.RunX) (rp : Loc) : IProp netDistGF :=

@@ -68,7 +68,7 @@ theorem Uint.wp_proof (wp_At : At.spec (GF := GF) (hG := hG)) (wp_ValueEnd : Val
     iapply HΦ; iexact Hs
   · simp only [hn, _root_.decide_false]
     wp_auto
-    wp_apply wp_isDigit c
+    wp_apply isDigit.wp_proof c
     by_cases hd : JsonScan.isDig c = true
     · simp only [hd]
       wp_auto

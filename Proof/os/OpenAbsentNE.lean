@@ -4,7 +4,7 @@ system does not fail on `d/b` (`FsNoErrAt`, `NoErrRemoveSteps.lean`), through `w
 2026-11-23): `ENOENT` from a state with a free fd (`NoIoErr`'s `PathErrno`, its `open` case, the user's
 approval of 2026-11-23), `EINTR` from one with none (`NoMapLockErr`), which every model of `open`
 retries (`openAbsent_noErrAt`, `wp_osOpenAbsentSW`); so `os.OpenFile`/`os.Open` of it return a
-`*PathError` of `ENOENT` (`os.OpenFile.wp_absentErrSW`, `os.Open.wp_absentErrSW`). What `wal.Exist`'s
+`*PathError` of `ENOENT` (`os.OpenFile.wp_proofAbsentErrSW`, `os.Open.wp_proofAbsentErrSW`). What `wal.Exist`'s
 `ReadDir` of an absent WAL directory needs to answer `false`. Untrusted.
 -/
 module
@@ -134,8 +134,8 @@ variable [os.Assumptions] [go.BasicIntoValInj]
 
 /-- `os.OpenFile(d/b, flag, perm)`, `flag` without `O_CREAT` and `O_TRUNC`, of a name holding
 nothing: a `*PathError` of a nonzero errno, `ENOENT` when the file system does not fail on `d/b`
-(`OpenFile.wp_absentErrS` with the errno witnessed; the model retries `EINTR`). -/
-theorem os.OpenFile.wp_absentErrSW (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino)
+(`OpenFile.wp_proofAbsentErrS` with the errno witnessed; the model retries `EINTR`). -/
+theorem os.OpenFile.wp_proofAbsentErrSW (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino)
     (N : NameSet) (dq dqn : DFrac) (h : NamesH) (qc : Qp)
     (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat)
     (hcr : (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 0)
@@ -180,7 +180,7 @@ theorem os.OpenFile.wp_absentErrSW (d b : GoString) (flag : w64) (perm : w32) (R
     iapply IH $$ Hperm Hp Hn HΦ [$] [$] [$] [$] [$]
   rw [decide_eq_false (show e ≠ W64 4 from he4)]
   try wp_auto
-  wp_apply os.wp_modelErrno
+  wp_apply os.modelErrno.wp_proof
   try wp_auto
   wp_apply os.wp_pathError_errnoV as %err #Herr
   wp_for_post
@@ -193,7 +193,7 @@ theorem os.OpenFile.wp_absentErrSW (d b : GoString) (flag : w64) (perm : w32) (R
 
 /-- `os.Open(d/b)` of a name holding nothing: a `*PathError` of a nonzero errno, `ENOENT` when the
 file system does not fail on `d/b`. -/
-theorem os.Open.wp_absentErrSW (d b : GoString) (R : Roots) (j : Ino) (N : NameSet)
+theorem os.Open.wp_proofAbsentErrSW (d b : GoString) (R : Roots) (j : Ino) (N : NameSet)
     (dq dqn : DFrac) (h : NamesH) (qc : Qp) (hb : NameOk b) (hN : N.Mem b)
     (hi : h.cur !! b = none) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc }}
@@ -205,7 +205,7 @@ theorem os.Open.wp_absentErrSW (d b : GoString) (R : Roots) (j : Ino) (N : NameS
   wp_start as ⟨#Hinv, #Hsi, Hp, Hn, Hperm⟩
   try wp_auto
   have e : W64 0 ||| W64 0x80000 = flRO := by decide
-  wp_apply os.OpenFile.wp_absentErrSW d b (W64 0) (W32 0) R j N dq dqn h qc
+  wp_apply os.OpenFile.wp_proofAbsentErrSW d b (W64 0) (W32 0) R j N dq dqn h qc
     (by rw [e]; exact flRO_ok) (by rw [e]; decide) (by rw [e]; decide) hb hN hi
     $$ [Hinv Hsi Hp Hn Hperm] as %f %err Hr
   · iframe; (repeat' isplitl []) <;> iassumption

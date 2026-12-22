@@ -45,7 +45,7 @@ abbrev DB.Get.readerSpec : Prop :=
        ⌜err ≠ interface.nil⌝) }}
 
 set_option maxHeartbeats 1600000 in
-theorem DB.Get.wp_reader (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
+theorem DB.Get.wp_proofReader (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
     (wp_pageAt : pageAt.spec (GF := GF) (hG := hG)) :
     DB.Get.readerSpec (GF := GF) (hG := hG) := by
   intro γ db t o

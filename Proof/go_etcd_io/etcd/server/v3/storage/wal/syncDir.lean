@@ -47,7 +47,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.syncDir.wp_proof
       | nil => exact absurd rfl he.1
       | ok i =>
         wp_auto
-        wp_apply os.File.Close.wp_dirS f fd p j .idle $$ [Hf Hfd] as %e' -
+        wp_apply os.File.Close.wp_proofDirS f fd p j .idle $$ [Hf Hfd] as %e' -
         · iframe; iassumption
         iapply HΦ
         iframe
@@ -56,7 +56,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.syncDir.wp_proof
         iexact Hk
     · subst he
       wp_auto
-      wp_apply os.File.Close.wp_dirS f fd p j .idle $$ [Hf Hfd] as %e' ⟨-, #Hk⟩
+      wp_apply os.File.Close.wp_proofDirS f fd p j .idle $$ [Hf Hfd] as %e' ⟨-, #Hk⟩
       · iframe; iassumption
       iapply HΦ
       iframe

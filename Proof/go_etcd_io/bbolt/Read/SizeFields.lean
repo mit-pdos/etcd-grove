@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **`tx.Size()` over the fields it reads** (session S4, for `Tx.WriteTo`, which needs the size's
 value: the meta's high-water mark's pages). Internal (not a spec of `Spec/`). -/
-theorem Tx.Size.wp_fields (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF) (hG := hG))
+theorem Tx.Size.wp_proofFields (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF) (hG := hG))
     (tx m db : Loc) (mv : internal.common.Meta) (dq dq' : DFrac) :
     {{ tx.[Tx, go!"meta"] ↦{dq} m ∗ m ↦{dq} mv ∗ tx.[Tx, go!"db"] ↦{dq'} db ∗
         db.[DB, go!"pageSize"] ↦□ W64 4096 ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt }}

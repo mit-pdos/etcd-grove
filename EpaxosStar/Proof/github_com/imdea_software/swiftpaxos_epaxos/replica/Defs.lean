@@ -29,7 +29,7 @@ variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 
 /-- `dt.WaitDurationID(i)` on a nil table: 0. -/
-theorem wp_WaitDurationID_nil (i : w64) :
+theorem defs.LatencyTable.WaitDurationID.wp_proofNil (i : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.replica.defs }}
       (App (Val ((null : Loc) @!! go.GoType.PointerType replica.defs.LatencyTable.ty @!!
         go!"WaitDurationID")) (Val #i))
@@ -39,7 +39,7 @@ theorem wp_WaitDurationID_nil (i : w64) :
   wp_end
 
 /-- `dt.WaitDuration(a)` on a nil table: 0. -/
-theorem wp_WaitDuration_nil (a : GoString) :
+theorem defs.LatencyTable.WaitDuration.wp_proofNil (a : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.replica.defs }}
       (App (Val ((null : Loc) @!! go.GoType.PointerType replica.defs.LatencyTable.ty @!!
         go!"WaitDuration")) (Val #a))

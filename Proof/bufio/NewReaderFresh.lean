@@ -29,7 +29,7 @@ theorem bufio.NewReaderSize.wp_proofFresh : bufio.NewReaderSize.specFresh (GF :=
   try wp_auto
   simp only [ite_eq_right_of_eq_false _ _ (eq_false hty), decide_eq_false hty]
   try wp_auto
-  wp_apply bufio.wp_max_int as %m %Hm
+  wp_apply bufio.max.wp_proofInt as %m %Hm
   have hm16 : sint.Z (W64 16) = 16 := rfl
   have hmZ : sint.Z m = max (sint.Z size) 16 := by
     rcases Hm with ⟨rfl | rfl, h1, h2⟩
@@ -37,7 +37,7 @@ theorem bufio.NewReaderSize.wp_proofFresh : bufio.NewReaderSize.specFresh (GF :=
     · rw [hm16] at h1 ⊢; omega
   wp_apply (wp_slice_make2 (V := w8) m) as %sl ⟨Hsl, -⟩
   · ipureintro; omega
-  wp_apply bufio.wp_reset $$ [$«$r0»] as Hr
+  wp_apply bufio.Reader.reset.wp_proof $$ [$«$r0»] as Hr
   try wp_auto
   iapply HΦ
   unfold bufio.freshReader

@@ -188,7 +188,7 @@ theorem updateConflicts_eq (s : RState) (cmds : List Cmd) (replica islot seq : w
   · intro a b; rfl
 
 /-- `state.AllOpTypes()`. -/
-theorem wp_AllOpTypes :
+theorem state.AllOpTypes.wp_proof :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.state }}
       (App (Val (@! src.state.AllOpTypes)) (Val #()))
     {{ (sl : GoSlice), RET #sl; sl ↦* opsAll }} := by
@@ -203,7 +203,7 @@ theorem wp_AllOpTypes :
   iapply HΦ $$ Hsl
 
 /-- `state.OpTypesConflict(CAS, op)`: a CAS conflicts with every operation. -/
-theorem wp_OpTypesConflict_CAS (o2 : w8) :
+theorem state.OpTypesConflict.wp_proofCAS (o2 : w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.state }}
       (App (App (Val (@! src.state.OpTypesConflict)) (Val #(W8 6))) (Val #o2))
     {{ RET #true; True }} := by
@@ -213,7 +213,7 @@ theorem wp_OpTypesConflict_CAS (o2 : w8) :
 
 /-- `updateConflicts`'s effect on the two entries it writes (row `replica` of `conflicts1`, and
 `maxSeqPerKey1`), key 0. -/
-theorem wp_updateConflicts_core (h r gR st : Loc) (c1S : GoSlice) (cfs : List Loc) (cr msR : Loc)
+theorem EPaxosRMWHandler.updateConflicts.wp_proofCore (h r gR st : Loc) (c1S : GoSlice) (cfs : List Loc) (cr msR : Loc)
     (sl : GoSlice) (gs : List src.state.Command) (replica inst seq : w32) (o1 o2 : Option w32)
     (hcs : model.cmdsOk (gs.map cmdOf) = true) (hrep : 0 ≤ sint.Z replica ∧ sint.Z replica < model.nR)
     (hcr : cfs[(sint.Z replica).toNat]? = some cr) :
@@ -310,7 +310,7 @@ theorem wp_updateConflicts_core (h r gR st : Loc) (c1S : GoSlice) (cfs : List Lo
       | some v =>
         icases Hm with ⟨%ir, %im, %Hir, Him, %Him⟩
         rw [show (W64 0 : w64) = 0#64 from rfl] at Hir; simp [Hir] at Hif
-    wp_apply wp_AllOpTypes as %ops Hops
+    wp_apply state.AllOpTypes.wp_proof as %ops Hops
     ihave %Hopslen := ownSlice_len _ _ _ $$ Hops
     ihave IJ : iprop(∃ (jv : w64) (ima imb : GMap w8 w32), j_ptr ↦ jv ∗ ir1 ↦$ ima ∗ ir2 ↦$ imb ∗
         ⌜0 ≤ sint.Z jv ∧ sint.Z jv ≤ 3 ∧ (∀ op, ima.lookup op = imAt cur1 inst (sint.Z jv).toNat op) ∧
@@ -335,7 +335,7 @@ theorem wp_updateConflicts_core (h r gR st : Loc) (c1S : GoSlice) (cfs : List Lo
       wp_apply (wp_load_slice_index (t := src.state.Operation.ty) ops (sint.Z jv) opsAll _ opj
         hjb.1) $$ [$Hops] as Hops
       · ipureintro; exact hopj
-      wp_apply wp_OpTypesConflict_CAS
+      wp_apply state.OpTypesConflict.wp_proofCAS
       rw [ite_eq_left hjb]
       wp_apply (wp_load_slice_index (t := src.state.Operation.ty) ops (sint.Z jv) opsAll _ opj
         hjb.1) $$ [$Hops] as Hops
@@ -517,7 +517,7 @@ theorem wp_updateConflicts' (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) 
   icases (BigSepL.bigSepL_lookup_acc_impl (Φ := fun k cr => confRep cr (s.confAt k)) hcr) $$ Hconfs with ⟨Hc, Hcclose⟩
   icases (confRep_S ..).1 $$ Hc with Hc
   icases (confRep_S ..).1 $$ Hms with Hms
-  wp_apply (wp_updateConflicts_core h r gR st c1S cfs cr msR sl gs replica inst seq
+  wp_apply (EPaxosRMWHandler.updateConflicts.wp_proofCore h r gR st c1S cfs cr msR sl gs replica inst seq
     (s.confAt (sint.Z replica).toNat) s.maxSeqK0 hcs hrep hcr) $$ [$Hc $Hms] as ⟨Hc, Hms⟩
   · iframe #
   iapply HΦ

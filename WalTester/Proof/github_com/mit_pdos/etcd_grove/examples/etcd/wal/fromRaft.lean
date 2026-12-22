@@ -90,9 +90,9 @@ theorem fromRaft.wp_proof (wp_entData : entData.spec (GF := GF) (hG := hG)) :
         omega
       rw [hin]
       try wp_auto
-      wp_apply (wp_entRoC_GetIndex re (walEntCanon m)) $$ []
+      wp_apply (raftpb.Entry.GetIndex.wp_proofEntRoC re (walEntCanon m)) $$ []
       · iexact Hc
-      wp_apply (wp_entRoC_GetTerm re (walEntCanon m)) $$ []
+      wp_apply (raftpb.Entry.GetTerm.wp_proofEntRoC re (walEntCanon m)) $$ []
       · iexact Hc
       have hdsl : ds.len = W64 (m.Data'.length : Int) := by word
       have hE : (⟨m.Index', m.Term', ds.len,
@@ -184,9 +184,9 @@ theorem fromRaft.wp_proof (wp_entData : entData.spec (GF := GF) (hG := hG)) :
       omega
     rw [hin]
     try wp_auto
-    wp_apply (wp_entRoC_GetIndex re (walEntCanon m)) $$ []
+    wp_apply (raftpb.Entry.GetIndex.wp_proofEntRoC re (walEntCanon m)) $$ []
     · iexact Hc
-    wp_apply (wp_entRoC_GetTerm re (walEntCanon m)) $$ []
+    wp_apply (raftpb.Entry.GetTerm.wp_proofEntRoC re (walEntCanon m)) $$ []
     · iexact Hc
     have hdsl : ds.len = W64 (m.Data'.length : Int) := by word
     have hE : (⟨m.Index', m.Term', ds.len,

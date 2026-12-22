@@ -428,7 +428,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
       wp_method_call
       wp_call
       try wp_auto
-      wp_apply os.File.Name.wp_named fL (child dir gL.name) $$ []
+      wp_apply os.File.Name.wp_proofNamed fL (child dir gL.name) $$ []
       · iexact HfL
       try wp_auto
       wp_apply wp_Base as %bn %hbn

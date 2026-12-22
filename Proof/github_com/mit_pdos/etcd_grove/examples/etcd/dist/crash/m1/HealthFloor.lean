@@ -3,7 +3,7 @@
 generation has claimed its KV floor raises the floor to the revision the client named in the request table before it
 asked (`HealthProto.lean`), so the member's later answers, by this process or a restarted one, are at least that new.
 * `healthFreshAt_floor`: what `etcdhttp.HandleHealth` takes, at the member's protocol `healthFr γt (some γ)`.
-* `memberHealth_floor`: a started member claims its floors and serves its health endpoints (`MainLogger.wp_runB`'s
+* `memberHealth_floor`: a started member claims its floors and serves its health endpoints (`MainLogger.wp_proofRunB`'s
   `hHealth`), whether or not it keeps a KV floor, in both auth modes.
 -/
 module

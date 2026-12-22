@@ -945,7 +945,7 @@ theorem auth_apply_steps [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       EtcdGrove.apply.isAuthSteps (auth.authIface st) P f M
         iprop(auth.authWR st M P f T Wb ∗ auth.tpAdmin st M) Wb :=
   EtcdGrove.apply.isAuthSteps_of_authInv auth.authStore.wp_AuthEnable auth.authStore.wp_AuthDisable
-    (auth.authStore.UserAdd.wp_sure auth.authStore.wp_commitRevision
+    (auth.authStore.UserAdd.wp_proofSure auth.authStore.wp_commitRevision
       auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword zap.wp_String
       zap.Logger.wp_Info)
     auth.authStore.wp_UserDelete auth.authStore.wp_UserChangePassword
@@ -958,49 +958,49 @@ theorem auth_apply_steps [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
 the store's write resource. -/
 theorem apply_AuthEnable_step [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.AuthEnable.stepSpec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.applierV3backend.AuthEnable.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
+  EtcdGrove.apply.applierV3backend.AuthEnable.wp_proofStep EtcdGrove.apply.applierV3backend.wp_newHeader
 
 theorem apply_AuthDisable_step [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.AuthDisable.stepSpec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.applierV3backend.AuthDisable.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
+  EtcdGrove.apply.applierV3backend.AuthDisable.wp_proofStep EtcdGrove.apply.applierV3backend.wp_newHeader
 
 theorem apply_UserAdd_step [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserAdd.stepSpec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.applierV3backend.UserAdd.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
+  EtcdGrove.apply.applierV3backend.UserAdd.wp_proofStep EtcdGrove.apply.applierV3backend.wp_newHeader
 
 theorem apply_UserDelete_step [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserDelete.stepSpec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.applierV3backend.UserDelete.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
+  EtcdGrove.apply.applierV3backend.UserDelete.wp_proofStep EtcdGrove.apply.applierV3backend.wp_newHeader
 
 theorem apply_UserChangePassword_step [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserChangePassword.stepSpec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.applierV3backend.UserChangePassword.wp_step
+  EtcdGrove.apply.applierV3backend.UserChangePassword.wp_proofStep
     EtcdGrove.apply.applierV3backend.wp_newHeader
 
 theorem apply_RoleAdd_step [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleAdd.stepSpec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.applierV3backend.RoleAdd.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
+  EtcdGrove.apply.applierV3backend.RoleAdd.wp_proofStep EtcdGrove.apply.applierV3backend.wp_newHeader
 
 theorem apply_UserGrantRole_step [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserGrantRole.stepSpec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.applierV3backend.UserGrantRole.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
+  EtcdGrove.apply.applierV3backend.UserGrantRole.wp_proofStep EtcdGrove.apply.applierV3backend.wp_newHeader
 
 theorem apply_RoleGrantPermission_step [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleGrantPermission.stepSpec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.applierV3backend.RoleGrantPermission.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
+  EtcdGrove.apply.applierV3backend.RoleGrantPermission.wp_proofStep EtcdGrove.apply.applierV3backend.wp_newHeader
 
 theorem apply_UserRevokeRole_step [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserRevokeRole.stepSpec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.applierV3backend.UserRevokeRole.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
+  EtcdGrove.apply.applierV3backend.UserRevokeRole.wp_proofStep EtcdGrove.apply.applierV3backend.wp_newHeader
 
 theorem apply_RoleRevokePermission_step [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleRevokePermission.stepSpec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.applierV3backend.RoleRevokePermission.wp_step
+  EtcdGrove.apply.applierV3backend.RoleRevokePermission.wp_proofStep
     EtcdGrove.apply.applierV3backend.wp_newHeader
 
 theorem apply_RoleDelete_step [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleDelete.stepSpec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.applierV3backend.RoleDelete.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
+  EtcdGrove.apply.applierV3backend.RoleDelete.wp_proofStep EtcdGrove.apply.applierV3backend.wp_newHeader
 
 /-- **The admin requests in the mode `on γa`, from the receipts' budget**
 (the auth plan's E2l, `apply/AuthFuel.lean`): the step's premises from the admin side's fuel and
@@ -1095,10 +1095,10 @@ cache tied to the latest state (`latestTie`), `isOpPermitted`'s verdict is the l
 (`permVerdictL`), every callee linked. -/
 theorem auth_op_permitted_latest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.isOpPermitted.specL (GF := GF) (hG := hG) :=
-  auth.authStore.isOpPermitted.wp_latest auth.authStore.IsAuthEnabled.wp_latest
+  auth.authStore.isOpPermitted.wp_proofLatest auth.authStore.IsAuthEnabled.wp_proofLatest
     auth.authStore.wp_Revision zap.wp_Uint64 zap.wp_ByteString zap.wp_Error zap.Logger.wp_Warn
-    zap.wp_String zap.Logger.wp_Error auth.wp_hasRootRole auth.authStore.lockedReadTx.wp_latest
-    (auth.authStore.isRangeOpPermitted.wp_latest zap.wp_String zap.Logger.wp_Error
+    zap.wp_String zap.Logger.wp_Error auth.wp_hasRootRole auth.authStore.lockedReadTx.wp_proofLatest
+    (auth.authStore.isRangeOpPermitted.wp_proofLatest zap.wp_String zap.Logger.wp_Error
       auth.wp_checkKeyInterval auth.wp_checkKeyPoint)
 
 /-- **`IsPutPermitted`, `IsRangePermitted`, `IsDeleteRangePermitted` on the apply thread at the
@@ -1106,15 +1106,15 @@ latest state** (the auth plan's E2r): the verdict of their one permission at the
 (`permVerdictL`; in `kvGranted`'s form for every request, `auth.permVerdictL_granted`). -/
 theorem auth_put_permitted_latest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.IsPutPermitted.specL (GF := GF) (hG := hG) :=
-  auth.authStore.IsPutPermitted.wp_latest auth_op_permitted_latest
+  auth.authStore.IsPutPermitted.wp_proofLatest auth_op_permitted_latest
 
 theorem auth_range_permitted_latest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.IsRangePermitted.specL (GF := GF) (hG := hG) :=
-  auth.authStore.IsRangePermitted.wp_latest auth_op_permitted_latest
+  auth.authStore.IsRangePermitted.wp_proofLatest auth_op_permitted_latest
 
 theorem auth_delete_range_permitted_latest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.IsDeleteRangePermitted.specL (GF := GF) (hG := hG) :=
-  auth.authStore.IsDeleteRangePermitted.wp_latest auth_op_permitted_latest
+  auth.authStore.IsDeleteRangePermitted.wp_proofLatest auth_op_permitted_latest
 
 end latest
 
@@ -1137,38 +1137,38 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 backend's read contract's lower-bound clause. -/
 theorem auth_locked_read_tx_lb :
     auth.authStore.lockedReadTx.specLb (GF := GF) (hG := hG) :=
-  auth.authStore.lockedReadTx.wp_lb
+  auth.authStore.lockedReadTx.wp_proofLb
 
 /-- **The store's fields read no older than a published index** (the auth plan's E3h,
 `auth/Fresh.lean`, `auth/FreshCheck.lean`): with a reader's lower bound `n`, the revision and the
 flag are a state's no older than `n` (the store's freshness, `revFresh`), and the permission checks'
 verdicts are at states no older than `n` (`permVerdictFrom`). -/
 theorem auth_revision_lb : auth.authStore.Revision.specLb (GF := GF) :=
-  auth.authStore.Revision.wp_lb
+  auth.authStore.Revision.wp_proofLb
 
 theorem auth_enabled_lb : auth.authStore.IsAuthEnabled.specLb (GF := GF) :=
-  auth.authStore.IsAuthEnabled.wp_lb
+  auth.authStore.IsAuthEnabled.wp_proofLb
 
 theorem auth_range_op_permitted_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : auth.authStore.isRangeOpPermitted.specLb (GF := GF) :=
-  auth.authStore.isRangeOpPermitted.wp_lb zap.wp_String zap.Logger.wp_Error
+  auth.authStore.isRangeOpPermitted.wp_proofLb zap.wp_String zap.Logger.wp_Error
     auth.wp_checkKeyInterval auth.wp_checkKeyPoint
 
 theorem auth_op_permitted_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : auth.authStore.isOpPermitted.specLb (GF := GF) :=
   auth.authStore.isOpPermitted.wp_lb auth_enabled_lb auth_revision_lb zap.wp_Uint64
     zap.wp_ByteString zap.wp_Error zap.Logger.wp_Warn zap.wp_String zap.Logger.wp_Error
-    auth.wp_hasRootRole auth.authStore.lockedReadTx.wp_lb auth_range_op_permitted_lb
+    auth.wp_hasRootRole auth.authStore.lockedReadTx.wp_proofLb auth_range_op_permitted_lb
 
 /-- **The read wrappers no older than a reader's lower bound** (the auth plan's E3j,
 `auth/FreshWrap.lean`): `IsRangePermitted` (the read path's check), `IsPutPermitted`,
 `IsDeleteRangePermitted` over `isOpPermitted.specLb`, every callee linked. -/
 theorem auth_range_permitted_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : auth.authStore.IsRangePermitted.specLb (GF := GF) :=
-  auth.authStore.IsRangePermitted.wp_lb auth_op_permitted_lb
+  auth.authStore.IsRangePermitted.wp_proofLb auth_op_permitted_lb
 
 theorem auth_put_permitted_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : auth.authStore.IsPutPermitted.specLb (GF := GF) :=
-  auth.authStore.IsPutPermitted.wp_lb auth_op_permitted_lb
+  auth.authStore.IsPutPermitted.wp_proofLb auth_op_permitted_lb
 
 theorem auth_delete_range_permitted_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : auth.authStore.IsDeleteRangePermitted.specLb (GF := GF) :=
-  auth.authStore.IsDeleteRangePermitted.wp_lb auth_op_permitted_lb
+  auth.authStore.IsDeleteRangePermitted.wp_proofLb auth_op_permitted_lb
 
 /-- **`IsAdminPermitted` no older than a reader's lower bound** (the lease-src plan,
 `auth/FreshAdmin.lean`): the lease checks' admin check, every callee linked. -/
@@ -1184,16 +1184,16 @@ theorem auth_ctx_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : aut
   auth.authStore.wp_AuthInfoFromCtx
 
 theorem auth_op_permitted_lbR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : auth.authStore.isOpPermitted.specLbR (GF := GF) :=
-  auth.authStore.isOpPermitted.wp_lbR auth_enabled_lb auth_revision_lb zap.wp_Uint64
+  auth.authStore.isOpPermitted.wp_proofLbR auth_enabled_lb auth_revision_lb zap.wp_Uint64
     zap.wp_ByteString zap.wp_Error zap.Logger.wp_Warn zap.wp_String zap.Logger.wp_Error
-    auth.wp_hasRootRole auth.authStore.lockedReadTx.wp_lb auth_range_op_permitted_lb
+    auth.wp_hasRootRole auth.authStore.lockedReadTx.wp_proofLb auth_range_op_permitted_lb
 
 theorem auth_range_permitted_lbR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : auth.authStore.IsRangePermitted.specLbR (GF := GF) :=
-  auth.authStore.IsRangePermitted.wp_lbR auth_op_permitted_lbR
+  auth.authStore.IsRangePermitted.wp_proofLbR auth_op_permitted_lbR
 
 theorem auth_admin_permitted_lbO :
     auth.authStore.IsAdminPermitted.specLbO (GF := GF) (hG := hG) :=
-  auth.authStore.IsAdminPermitted.wp_lbO auth_enabled_lb auth_locked_read_tx_lb auth.wp_hasRootRole
+  auth.authStore.IsAdminPermitted.wp_proofLbO auth_enabled_lb auth_locked_read_tx_lb auth.wp_hasRootRole
 
 end readLb
 
@@ -1223,8 +1223,8 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 `auth/LatestAdmin.lean`): exact both ways (`adminVerdictL`), every callee linked. -/
 theorem auth_admin_permitted_latest :
     auth.authStore.IsAdminPermitted.specL (GF := GF) (hG := hG) :=
-  auth.authStore.IsAdminPermitted.wp_latest auth.authStore.IsAuthEnabled.wp_latest
-    auth.authStore.lockedReadTx.wp_latest auth.wp_hasRootRole
+  auth.authStore.IsAdminPermitted.wp_proofLatest auth.authStore.IsAuthEnabled.wp_proofLatest
+    auth.authStore.lockedReadTx.wp_proofLatest auth.wp_hasRootRole
 
 /-- **The real store's checks at the latest state, as the apply package states them** (the auth
 plan's E2s, `apply/AuthLatest.lean`): `isAuthStoreL` of the store's interface, with the reader
@@ -1243,30 +1243,30 @@ permission refused there or the inner chain's outcome with every checked permiss
 (`authOutL`; for `Put` and `Txn` with the lessor finding no lease). -/
 theorem apply_range_latest :
     EtcdGrove.apply.authApplierV3.Range.specL (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.authApplierV3.Range.wp_latest
+  EtcdGrove.apply.authApplierV3.Range.wp_proofLatest
 
 theorem apply_delete_range_latest :
     EtcdGrove.apply.authApplierV3.DeleteRange.specL (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.authApplierV3.DeleteRange.wp_latest
+  EtcdGrove.apply.authApplierV3.DeleteRange.wp_proofLatest
 
 theorem apply_check_lease_puts_latest :
     EtcdGrove.apply.checkLeasePuts.specL (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.checkLeasePuts.wp_latest
-    (EtcdGrove.apply.checkLeasePutsKeys.wp_latest EtcdGrove.lease.Lease.Keys.wp_proof)
+  EtcdGrove.apply.checkLeasePuts.wp_proofLatest
+    (EtcdGrove.apply.checkLeasePutsKeys.wp_proofLatest EtcdGrove.lease.Lease.Keys.wp_proof)
 
 theorem apply_check_put_latest :
     EtcdGrove.apply.checkPutAuth.specL (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.checkPutAuth.wp_latest apply_check_lease_puts_latest
+  EtcdGrove.apply.checkPutAuth.wp_proofLatest apply_check_lease_puts_latest
 
 theorem apply_put_latest :
     EtcdGrove.apply.authApplierV3.Put.specL (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.authApplierV3.Put.wp_latest apply_check_put_latest
+  EtcdGrove.apply.authApplierV3.Put.wp_proofLatest apply_check_put_latest
 
 theorem apply_txn_latest :
     EtcdGrove.apply.authApplierV3.Txn.specL (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.authApplierV3.Txn.wp_latest
-    (EtcdGrove.apply.CheckTxnAuth.wp_latest
-      (EtcdGrove.apply.checkTxnPermission.wp_latest apply_check_put_latest))
+  EtcdGrove.apply.authApplierV3.Txn.wp_proofLatest
+    (EtcdGrove.apply.CheckTxnAuth.wp_proofLatest
+      (EtcdGrove.apply.checkTxnPermission.wp_proofLatest apply_check_put_latest))
 
 /-- **The auth applier's `LeaseRevoke` on the apply thread** (auth-lease S2,
 `apply/AuthApplyLatestRevoke.lean`): the outcome decided at the latest state for the lease. -/
@@ -1288,7 +1288,7 @@ theorem auth_auth_disable_tie [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
 
 theorem auth_user_add_tie [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.UserAdd.specT (GF := GF) (hG := hG) :=
-  auth.authStore.UserAdd.wp_tie auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword zap.wp_String zap.Logger.wp_Info
+  auth.authStore.UserAdd.wp_proofTie auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword zap.wp_String zap.Logger.wp_Info
 
 theorem auth_user_delete_tie [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.UserDelete.specT (GF := GF) (hG := hG) :=
@@ -1296,7 +1296,7 @@ theorem auth_user_delete_tie [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
 
 theorem auth_user_change_password_tie [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.UserChangePassword.specT (GF := GF) (hG := hG) :=
-  auth.authStore.UserChangePassword.wp_tie auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword zap.wp_String zap.wp_Strings zap.Logger.wp_Info
+  auth.authStore.UserChangePassword.wp_proofTie auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword zap.wp_String zap.wp_Strings zap.Logger.wp_Info
 
 theorem auth_user_grant_role_tie [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.UserGrantRole.specT (GF := GF) (hG := hG) :=
@@ -1366,62 +1366,62 @@ theorem apply_auth_steps_tie [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
 theorem apply_UserAdd_fuelX [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserAdd.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserAdd.wp_fuelX
-    (EtcdGrove.apply.applierV3backend.UserAdd.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
+    (EtcdGrove.apply.applierV3backend.UserAdd.wp_proofStepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
 theorem apply_RoleAdd_fuelX [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleAdd.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleAdd.wp_fuelX
-    (EtcdGrove.apply.applierV3backend.RoleAdd.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
+    (EtcdGrove.apply.applierV3backend.RoleAdd.wp_proofStepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
 theorem apply_UserGrantRole_fuelX [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserGrantRole.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserGrantRole.wp_fuelX
-    (EtcdGrove.apply.applierV3backend.UserGrantRole.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
+    (EtcdGrove.apply.applierV3backend.UserGrantRole.wp_proofStepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
 theorem apply_RoleGrantPermission_fuelX [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleGrantPermission.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleGrantPermission.wp_fuelX
-    (EtcdGrove.apply.applierV3backend.RoleGrantPermission.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
+    (EtcdGrove.apply.applierV3backend.RoleGrantPermission.wp_proofStepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
 theorem apply_AuthEnable_fuelX [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.AuthEnable.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.AuthEnable.wp_fuelX
-    (EtcdGrove.apply.applierV3backend.AuthEnable.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
+    (EtcdGrove.apply.applierV3backend.AuthEnable.wp_proofStepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
 theorem apply_AuthDisable_fuelX [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.AuthDisable.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.AuthDisable.wp_fuelX
-    (EtcdGrove.apply.applierV3backend.AuthDisable.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
+    (EtcdGrove.apply.applierV3backend.AuthDisable.wp_proofStepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
 theorem apply_UserDelete_fuelX [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserDelete.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserDelete.wp_fuelX
-    (EtcdGrove.apply.applierV3backend.UserDelete.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
+    (EtcdGrove.apply.applierV3backend.UserDelete.wp_proofStepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
 theorem apply_UserChangePassword_fuelX [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserChangePassword.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserChangePassword.wp_fuelX
-    (EtcdGrove.apply.applierV3backend.UserChangePassword.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
+    (EtcdGrove.apply.applierV3backend.UserChangePassword.wp_proofStepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
 theorem apply_UserRevokeRole_fuelX [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserRevokeRole.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserRevokeRole.wp_fuelX
-    (EtcdGrove.apply.applierV3backend.UserRevokeRole.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
+    (EtcdGrove.apply.applierV3backend.UserRevokeRole.wp_proofStepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
 theorem apply_RoleDelete_fuelX [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleDelete.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleDelete.wp_fuelX
-    (EtcdGrove.apply.applierV3backend.RoleDelete.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
+    (EtcdGrove.apply.applierV3backend.RoleDelete.wp_proofStepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
 theorem apply_RoleRevokePermission_fuelX [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleRevokePermission.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleRevokePermission.wp_fuelX
-    (EtcdGrove.apply.applierV3backend.RoleRevokePermission.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
+    (EtcdGrove.apply.applierV3backend.RoleRevokePermission.wp_proofStepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
 /-- **The backend applier's `Authenticate` with auth on** (C1's A2, `apply/AuthStepsX.lean`). -/
 theorem apply_Authenticate_specX [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.Authenticate.specX (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.applierV3backend.Authenticate.wp_specX context.wp_WithValue
+  EtcdGrove.apply.applierV3backend.Authenticate.wp_proofSpecX context.wp_WithValue
     EtcdGrove.apply.applierV3backend.wp_newHeader
 
 /-- **The backend applier's admin triples carrying the history's resource `X`** (the auth plan's
@@ -1474,7 +1474,7 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 callee linked (`selectPassword`'s boundary says a base64 encoding decodes without an error). -/
 theorem auth_user_add_sure [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.UserAdd.specSure (GF := GF) (hG := hG) :=
-  auth.authStore.UserAdd.wp_sure auth.authStore.wp_commitRevision
+  auth.authStore.UserAdd.wp_proofSure auth.authStore.wp_commitRevision
     auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword zap.wp_String
     zap.Logger.wp_Info
 
@@ -1553,7 +1553,7 @@ theorem server_uber_auth_steps_on [HasExt reflectExt] [ExtSemantics clockExt] [C
   srv_uberAuthStepsL_on apply_UserAdd_fuelX apply_RoleAdd_fuelX apply_UserGrantRole_fuelX
     apply_RoleGrantPermission_fuelX apply_AuthEnable_fuelX apply_AuthDisable_fuelX apply_UserDelete_fuelX apply_UserChangePassword_fuelX apply_UserRevokeRole_fuelX apply_RoleDelete_fuelX apply_RoleRevokePermission_fuelX
     apply_Authenticate_specX
-    (EtcdGrove.apply.authApplierV3.Apply.wp_latest Perennial.EtcdGrove.apply.wp_needAdminPermission)
+    (EtcdGrove.apply.authApplierV3.Apply.wp_proofLatest Perennial.EtcdGrove.apply.wp_needAdminPermission)
     Perennial.EtcdGrove.apply.applierV3backend.wp_Apply s ua E γa st hM
 
 /-- **`dispatch` on a KV request, the verdict at the latest state** (the auth plan's E2y,
@@ -1619,7 +1619,7 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 `apply/ApplyAdminL.lean`), every callee linked. -/
 theorem apply_auth_apply_latest :
     EtcdGrove.apply.authApplierV3.Apply.specL (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.authApplierV3.Apply.wp_latest Perennial.EtcdGrove.apply.wp_needAdminPermission
+  EtcdGrove.apply.authApplierV3.Apply.wp_proofLatest Perennial.EtcdGrove.apply.wp_needAdminPermission
 
 /-- **The base chain's inner applier does not reject** (the auth plan's E3c): the quota applier
 over the backend. -/
@@ -1654,7 +1654,7 @@ theorem apply_dispatch_admin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
 the latest state** (the auth plan's E3c, `apply/ApplyAdminL.lean`). -/
 theorem apply_uber_apply_admin_latest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.uberApplier.Apply.adminSpecL (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.uberApplier.Apply.wp_adminL apply_dispatch_admin
+  EtcdGrove.apply.uberApplier.Apply.wp_proofAdminL apply_dispatch_admin
 
 /-- **`apply.Apply` on an admitted admin entry with no alarm set, the admin check at the latest
 state** (the auth plan's E3c, `apply/ApplyFnAdminL.lean`): a rejected entry's check refused at the
@@ -1756,7 +1756,7 @@ theorem token_simple_new (lg : Loc) (iw : GoFunc) (ttl : time.Duration) (hpos : 
 /-- **The simple token provider meets the token contract** (`auth.tokenProviderOkA`, whose `info`
 takes a context with `auth.ctxDoneAny` since auth-schema-fix S1; until then the context-premised
 form `tokenProviderOkCtx`, S5e), in the mode `on γa`, with the admin side's share, and no
-hypothesis on the provider (the keeper's goroutine proved, `keeper_run`). -/
+hypothesis on the provider (the keeper's goroutine proved, `simpleTokenTTLKeeper.run.wp_proof`). -/
 theorem token_simple_ok [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γa : auth.AuthNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ auth.simpleOk p γa.tok γa.fresh ∗
         auth.simpleWaitOk p γa.rdy ⊢
@@ -2009,7 +2009,7 @@ theorem srv_uber_kit_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk]
       apply_RoleAdd_fuelX, apply_UserGrantRole_fuelX, apply_RoleGrantPermission_fuelX,
       apply_AuthEnable_fuelX, apply_AuthDisable_fuelX, apply_UserDelete_fuelX, apply_UserChangePassword_fuelX, apply_UserRevokeRole_fuelX, apply_RoleDelete_fuelX, apply_RoleRevokePermission_fuelX,
       apply_Authenticate_specX,
-      EtcdGrove.apply.authApplierV3.Apply.wp_latest
+      EtcdGrove.apply.authApplierV3.Apply.wp_proofLatest
       Perennial.EtcdGrove.apply.wp_needAdminPermission,
       Perennial.EtcdGrove.apply.applierV3backend.wp_Apply⟩
 
@@ -2138,7 +2138,7 @@ theorem wp_NewServerGAtA [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     apply_RoleAdd_fuelX, apply_UserGrantRole_fuelX, apply_RoleGrantPermission_fuelX,
     apply_AuthEnable_fuelX, apply_AuthDisable_fuelX, apply_UserDelete_fuelX, apply_UserChangePassword_fuelX, apply_UserRevokeRole_fuelX, apply_RoleDelete_fuelX, apply_RoleRevokePermission_fuelX,
     apply_Authenticate_specX,
-    EtcdGrove.apply.authApplierV3.Apply.wp_latest
+    EtcdGrove.apply.authApplierV3.Apply.wp_proofLatest
     Perennial.EtcdGrove.apply.wp_needAdminPermission,
     Perennial.EtcdGrove.apply.applierV3backend.wp_Apply⟩ mvcc.api.mvccApi_New_wp_proof
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds

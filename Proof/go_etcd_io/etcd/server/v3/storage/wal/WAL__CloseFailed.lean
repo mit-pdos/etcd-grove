@@ -7,7 +7,7 @@ The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__CloseFailed.lean` 
 put-back at the next step (`walInv_unpin`: the segments' halves, the directory claim's half and the pipeline
 names back to the parked state, the lock token from the ghost handle, `walReadFailed_lockedTok`) and, on
 success, the loop closing every lock's file (a failed close logged) and the directory's `Close`
-(`os.File.Close.wp_dirS`). On a lent tail's failed sync `Close` returns before any lock: what the handle held
+(`os.File.Close.wp_proofDirS`). On a lent tail's failed sync `Close` returns before any lock: what the handle held
 of the directory goes back to the caller (`walCloseLeft`: a path to `dir`, `walInv_dirPath`; the claim's half
 with the layout facts `ReadAll` read; the tail's lock, `fdLocksW_held`; the call permission's half).
 Lean-first.
@@ -51,7 +51,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [os_sem : os.Assumptions] [bufio_sem : _root_.Perennial.bufio.Assumptions]
 
 /-- See the file header. -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_failed
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofFailed
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] (Mr : WalMarshal)
     (wp_syncIdleF : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specIdleF (W := W) Mr)
     (wp_syncLent : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specLent (W := W) Mr)
@@ -320,7 +320,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_failed
       iintro ⟨w, Hlg⟩
       (try wp_auto)
       -- the directory's `Close`
-      wp_apply os.File.Close.wp_dirS df dfd dir j ph $$ [Hdf Hdfs] as %err3 -
+      wp_apply os.File.Close.wp_proofDirS df dfd dir j ph $$ [Hdf Hdfs] as %err3 -
       · iframe Hdf Hdfs; iexact Hosinv
       (try wp_auto)
       wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
@@ -535,7 +535,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_failed
         iintro ⟨w, Hlg⟩
         (try wp_auto)
         -- the directory's `Close`
-        wp_apply os.File.Close.wp_dirS df dfd dir j ph $$ [Hdf Hdfs] as %err3 -
+        wp_apply os.File.Close.wp_proofDirS df dfd dir j ph $$ [Hdf Hdfs] as %err3 -
         · iframe Hdf Hdfs; iexact Hosinv
         (try wp_auto)
         wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
@@ -745,7 +745,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_failed
         iintro ⟨w, Hlg⟩
         (try wp_auto)
         -- the directory's `Close`
-        wp_apply os.File.Close.wp_dirS df dfd dir j ph $$ [Hdf Hdfs] as %err3 -
+        wp_apply os.File.Close.wp_proofDirS df dfd dir j ph $$ [Hdf Hdfs] as %err3 -
         · iframe Hdf Hdfs; iexact Hosinv
         (try wp_auto)
         wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]

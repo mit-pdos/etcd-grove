@@ -84,7 +84,7 @@ over `Q`"; coordinator-E #94 7786436695): stated for every reading `Q` of the HT
 (`bootstrap.specOneQ`), with net/http's and transport's `Assumptions` (which pin the bodies the premises speak of to the
 table), the returned round tripper's fact `transport.peerRtOkP Q` (the `Prt` slot of `bootOk`) from the premise
 `bootstrap.rtQ Q` (`transport.NewTimeoutTransport.implOk`'s statement at `Q`; `rafthttp.NewRoundTripper`,
-`bootstrap.go:71`). Until then `bootstrap.specOne` itself, now the theorem `bootstrap.wp_proofOne_lit`
+`bootstrap.go:71`). Until then `bootstrap.specOne` itself, now the theorem `bootstrap.wp_oneLit`
 (`BootstrapLitLinked.lean`, the axiom at `Q := httpPredsLit`). Go lines at the etcd pin `319645612`.
 
 **`bootstrap` never sends on `prt` here.** The round tripper is made (`bootstrap.go:71`) and passed to
