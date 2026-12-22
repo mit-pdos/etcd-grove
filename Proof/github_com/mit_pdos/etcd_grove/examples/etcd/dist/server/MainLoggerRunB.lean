@@ -141,7 +141,7 @@ abbrev MainLogger.startB (Bt : Loc → ReqNames → apply.AEnv GF → GName → 
   ∀ (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ Bt srv ρ E₀ γl ∗ threadTok }}
       (App (Val (srv @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
-    {{ RET #(); memberUpLK K srv ρ E₀ lg γn idm lm γl ∗ srvReadyRecv srv ∗
+    {{ RET #(); memberUpLK K srv ρ E₀ lg γn idm lm γl ∗ (srvReadyRecv srv ∗ srvReadyBoot srv ρ) ∗
         ∃ τ : SrvTr GF, srvNetMember γn srv idm τ ∗
           srvServeSlots γn τ }}
 
@@ -155,7 +155,7 @@ theorem MainLogger.startB_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
   icases memberBuiltLK_split K srv ρ E₀ lg γn idm (2 ^ 48 - 1) lm γl $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
   wp_apply (wp_Start_builtLK wp_Start K srv ρ E₀ lg γn idm (2 ^ 48 - 1) true HrbN lm γl Hrb48) $$ [Hmb Htok]
-    as Hup
+    as ⟨Hup, #Hrboot⟩
   · isplitl [Hmb]
     · iexact Hmb
     iexact Htok
@@ -163,7 +163,7 @@ theorem MainLogger.startB_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (
   isplitl [Hup]
   · iexact Hup
   isplitr
-  · iexact Hrr
+  · iframe Hrr Hrboot
   iexists τ'
   isplitr
   · iexact Hnm'
@@ -373,24 +373,29 @@ theorem memberUpAt_reqRd (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ 
   iexact Hcvo
 
 /-- A receive on the readiness channel gives the publication from the
-same server whose request and read handles will be handed to Serve. -/
-theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
+same server whose request and read handles will be handed to Serve, and (#102 item 6, 2026-12-22) that this
+server applied the cluster's bootstrap log, which a stop request needs. -/
+theorem readyForServe
     (au K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (lm : lease.Mode) (γl : GName) (high : List EntryModel)
     (df : Option (Loc → apply.AEnv GF → IProp GF) := none) :
-    {{ memberUpAt au K s ρ E₀ lg γn id lm γl false high (df := df) ∗ srvReadyRecv s }}
+    {{ memberUpAt au K s ρ E₀ lg γn id lm γl false high (df := df) ∗ srvReadyBoot s ρ }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ReadyNotify")) (Val #()))
     {{ (rdc : GoChan), RET #rdc; ∃ (γ : ChanNames) (P : IProp GF),
-        ownBroadcastChan rdc γ P .Unknown ∗ (P ={⊤}=∗ memberUpAt au K s ρ E₀ lg γn id lm γl true high (df := df)) }} := by
+        ownBroadcastChan rdc γ P .Unknown ∗ (P ={⊤}=∗ memberUpAt au K s ρ E₀ lg γn id lm γl true high (df := df) ∗
+          srvBootApplied ρ) }} := by
   iintro %Φ ⟨Hup, #Hr⟩ HΦ
   by_cases hold : au = false ∧ lm = .none
   · obtain ⟨rfl, rfl⟩ := hold
-    wp_apply (wp_ReadyNotify s) $$ [] as %rdc ⟨%γ, #Hc⟩
+    wp_apply (EtcdServer.ReadyNotify.wp_boot s ρ) $$ [] as %rdc ⟨%γ, %P, #Hc, #HP⟩
     · iexact Hr
     iapply HΦ
-    iexists γ, iprop(True)
+    iexists γ, P
     iframe Hc
-    iintro -; imodintro
+    iintro Hp
+    imod HP $$ Hp with #Hboot
+    imodintro
+    iframe Hboot
     simp only [memberUpAt, Bool.cond_false, Bool.cond_true, ↓reduceIte]
     iexact Hup
   iunfold memberUpAt at Hup
@@ -418,7 +423,9 @@ theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (
   iexists γ, iprop(|={⊤}=> readyPublished E ρ high)
   iframe Hc
   iintro Hpub; imod Hpub with #Hpub; imodintro
+  ihave #Hboot := readyPublished_boot E ρ high $$ Hpub
   ihave Hauth := Hnext $$ Hpub
+  iframe Hboot
   iunfold memberUpAt
   iexists E, cfg, γw
   isplitr
@@ -432,7 +439,7 @@ abbrev MainLogger.startBAt (au : Bool) (Bt : Loc → ReqNames → apply.AEnv GF 
   ∀ (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ Bt srv ρ E₀ γl ∗ threadTok }}
       (App (Val (srv @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
-    {{ RET #(); memberUpAt au K srv ρ E₀ lg γn idm lm γl false high (df := df) ∗ srvReadyRecv srv ∗
+    {{ RET #(); memberUpAt au K srv ρ E₀ lg γn idm lm γl false high (df := df) ∗ (srvReadyRecv srv ∗ srvReadyBoot srv ρ) ∗
         ∃ τ : SrvTr GF, srvNetMember γn srv idm τ ∗
           srvServeSlots γn τ }}
 
@@ -488,7 +495,6 @@ theorem MainLogger.wp_runB {au : Bool}
     (wp_ListenProto : net.Listen.specProto (GF := GF) (hG := hG))
     (wp_NewPeerHandler_dist : NewPeerHandler_dist.spec (GF := GF) (hG := hG))
     (wp_PeerServe_dist : PeerServe_dist.specG (GF := GF) (hG := hG))
-    (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
     (wp_holdForever : holdForever.spec (GF := GF) (hG := hG))
     [π : NetProtoGS] [ThreadBoundLe GF (2 ^ 28)] (HLv : srvLevels (GF := GF))
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (K : Bool) (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF)
@@ -638,7 +644,7 @@ theorem MainLogger.wp_runB {au : Bool}
   -- `s.Start()`: the start law `hStart` (at the built row `Bt`), which also gives what `memberBuiltLK_split` gives
   -- before `Start` at the plain row: the ready channel's receiver share, the peer handler's server's resources
   (try wp_auto)
-  wp_apply (hStart srv ρ E₀ γl) $$ [Hmb Htok] as ⟨Hup, #Hrr, %τ', #Hnm', Hsr⟩
+  wp_apply (hStart srv ρ E₀ γl) $$ [Hmb Htok] as ⟨Hup, ⟨-, #Hrboot⟩, %τ', #Hnm', Hsr⟩
   · isplitl [Hmb]
     · iexact Hmb
     iexact Htok
@@ -694,15 +700,15 @@ theorem MainLogger.wp_runB {au : Bool}
     ipureintro; exact isPanic_intoVal perr
   (try wp_auto)
   -- `<-s.ReadyNotify()`
-  wp_apply (readyForServe wp_ReadyNotify au K srv ρ E₀ lg γn idm lm γl high df) $$ [Hup] as %rdc ⟨%γrd, %P, #Hbc, Hready⟩
-  · iframe Hup Hrr
+  wp_apply (readyForServe au K srv ρ E₀ lg γn idm lm γl high df) $$ [Hup] as %rdc ⟨%γrd, %P, #Hbc, Hready⟩
+  · iframe Hup Hrboot
   ihave #Hich := ownBroadcastChan_is_chan _ _ _ _ $$ Hbc
   wp_apply_core chan.wp_receive (V := Unit) rdc γrd $$ Hich
   iintro ⟨-, -, -, -⟩
   iapply broadcast_chan_receive _ _ _ _ _ $$ Hbc
   iintro ⟨Hpub, -⟩
   iapply fupd_wp
-  imod Hready $$ Hpub with Hup
+  imod Hready $$ Hpub with ⟨Hup, -⟩
   imodintro
   (try wp_auto)
   -- `etcdstart.Serve(s, c.Client)`: the `Serve` step

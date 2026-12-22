@@ -100,7 +100,9 @@ local macro "trig_on" : tactic => `(tactic| (
   iunfold appliedWit
   iexists m.index
   rw [Hrd]
-  iframe Hcm HLpre Hmono))
+  iframe Hcm HLpre Hmono
+  iapply boot_lt_index_inv γr.raft A m Htyp hiA
+  iframe HrIg HAm))
 
 
 set_option hygiene false in

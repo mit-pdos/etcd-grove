@@ -107,7 +107,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
   -- (#99 walx, 2026-12-19) the row's run configuration with the pool (`srvMonitorsRun … true`: the serving stock and
   -- the checks' resources), `Start`'s as is
   wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hmres Hrch Hrc]
-    as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
+    as ⟨%γw, #Hreq, #Hrd, ⟨#Hlb, #Hrboot⟩, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · try iframe Psrv
     isplitr
     · ipureintro; exact ⟨hγa, Hrb48, by omega, rfl⟩
@@ -144,7 +144,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
     iexists _
     iexact Hright
   isplitr
-  · iexact Hrr
+  · iframe Hrr Hrboot
   iexists τ
   iframe Hnm Hslots
 

@@ -406,6 +406,37 @@ theorem appliedMono_of_invM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
   ipureintro
   exact HMk.2.2 i j L1 L2 Hm1 Hm2 hij
 
+/-- **A write's witness gives the server's boot evidence** (#102 item 6, 2026-12-22): the applied index is at least the
+bootstrap log's length. The witness's log is one of the applied index's invariant's, whose keys are at most the
+applied index, or one past it while an entry's result is out and `setAppliedIndex` has not run yet
+(`server.go`'s `apply`: `applyEntryNormal`, then `setAppliedIndex`), and the witness's index is past the bootstrap log. -/
+theorem appliedWit_boot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (log : mvcc.Log) :
+    srvAppliedInvM (GF := GF) s E γr ∗ appliedWit γr log ⊢ |={⊤}=>
+      ∃ v : w64, appliedAtLeast γr v ∗ ⌜γr.raft.raft.boot.length ≤ uint.nat v⌝ := by
+  iintro ⟨#Hinv, #Hwit⟩
+  iunfold appliedWit at Hwit
+  icases Hwit with ⟨%i, -, #H1, -, %hi⟩
+  iunfold srvAppliedInvM at Hinv
+  iinv Hinv with Hi Hclose
+  iunfold srvAppliedBodyM at Hi
+  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl, >Hfl⟩
+  ihave %Hm1 : iprop(⌜M.lookup i = some log⌝) $$ [HM]
+  · iunfold appliedLogAt at H1
+    iapply ghost_map_lookup $$ HM H1
+  ihave #Hlb := monoNatLbOwn_get γr.applied _ _ $$ Hauth
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
+  · inext
+    iunfold srvAppliedBodyM
+    iexists vat, v, L, M, p
+    iframe Hat Hauth HM Hp HL Hc Hkl Hfl
+    ipureintro; exact HMk
+  imodintro
+  iexists v
+  iunfold appliedAtLeast
+  iframe Hlb
+  ipureintro
+  rcases HMk.2.1 i log Hm1 with h | ⟨-, h⟩ <;> word
+
 open Iris.ProofMode in
 /-- **An admin entry leaves the rest buckets** (`restAfter_other`: it sets no cluster field). -/
 theorem srvRest_admin (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (m : EntryModel)
