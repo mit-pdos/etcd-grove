@@ -51,9 +51,6 @@ theorem auth.roleOutX_some (r : Loc) (st : AuthState) (name : GoString) (hnn : r
     iframe Hr
     ipureintro; exact ⟨rfl, Hrr⟩
 
-/-- A wire permission as a message's content, with no unknown fields. -/
-def auth.permCOf (w : PermW) : EtcdPb.PermC := ⟨w.ty, w.key, w.rangeEnd, []⟩
-
 /-- A decoded permission, frozen as a protobuf message. -/
 theorem auth.ownPermX_roC (E : CoPset) (p : Loc) (w : PermW) :
     ownPermX (GF := GF) p w ⊢ |={E}=> EtcdPb.permRoC p (auth.permCOf w) := by

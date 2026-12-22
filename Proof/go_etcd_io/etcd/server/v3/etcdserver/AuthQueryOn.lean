@@ -56,7 +56,7 @@ def queryOutOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoStr
     (L₀ : List EntryModel) (l : Loc) (err : GoInterface) : IProp GF :=
   iprop(srvLeadTimeReader s ∗ E.RD ∗
     ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (L : List EntryModel) (a : q.Ans),
-        hdrBoundM true s E tok hm ∗ reqLbRes ρ.raft.raft.log ρ.kv L₀ L ∗
+        hdrBoundM ρ.kv.au s E tok hm ∗ reqLbRes ρ.raft.raft.log ρ.kv L₀ L ∗
         ⌜auth.authQueryAns (kvAuth ρ.kv L) hm.username q a⌝ ∗ apply.authQueryRespRo l q a) ∨
      ⌜err ≠ GoInterface.nil⌝))
 
@@ -68,34 +68,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- **An auth query's proposal in the mode `on`**, at any header: nothing but the caller's lower bound. -/
-theorem reqPropOkM_true_query (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    (rq : apply.IRRModel) (L₀ : List EntryModel) (hq : apply.authQueryOk rq) :
-    srvReqLogLb (GF := GF) γ L₀ ⊢ reqPropOkM true γ γk Gb rq (fun _ => reqLbRes γ.raft.log γk L₀) := by
-  have hoth := authQueryOk_other rq hq
-  iintro #HL₀
-  iunfold reqPropOkM
-  isplitr
-  · iapply primaryStamp_other _ _ hoth.2.2.2.2.1
-  isplitl
-  rotate_left
-  · ipureintro
-    apply attrIdOk_of_kind
-    intro he
-    have h := hq.1
-    unfold apply.authQueryOf at h; rw [he] at h; simp at h
-  iintro %hm
-  iunfold reqPropOkOn
-  iright
-  iright
-  iright
-  iright
-  iright
-  iexists L₀
-  iframe HL₀
-  ipureintro
-  exact ⟨authQueryOk_withHeader rq hm hq, rfl⟩
 
 /-- **`raftRequest` on an auth query, auth on**: the contract its entry point takes. -/
 theorem authRaftOk_query (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
@@ -123,7 +95,28 @@ theorem authRaftOk_query (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG
     isplit
     · itrivial
     iapply reqPropOkMC_intro
-    iapply reqPropOkM_true_query ρ.raft ρ.kv _ rq L₀ hq $$ HL₀
+    -- nothing but the caller's lower bound, at any header
+    iunfold reqPropOkM
+    isplitr
+    · iapply primaryStamp_other _ _ (authQueryOk_other rq hq).2.2.2.2.1
+    isplitl
+    rotate_left
+    · ipureintro
+      apply attrIdOk_of_kind
+      intro he
+      have h := hq.1
+      unfold apply.authQueryOf at h; rw [he] at h; simp at h
+    iintro %hm
+    iunfold reqPropOkOn
+    iright
+    iright
+    iright
+    iright
+    iright
+    iexists L₀
+    iframe HL₀
+    ipureintro
+    exact ⟨authQueryOk_withHeader rq hm hq, rfl⟩
   iapply HΦ
   icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, -, Hok, -, #HQh, #Hhb⟩ | ⟨%Hre, #HaE, -⟩)
   · subst Herr
@@ -147,6 +140,7 @@ theorem authRaftOk_query (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG
     isplitr
     · ipureintro; rfl
     iexists hm, L, a
+    rw [hau]
     iframe Hhb HQh Hro
     ipureintro; exact h.2
   · iframe HaE

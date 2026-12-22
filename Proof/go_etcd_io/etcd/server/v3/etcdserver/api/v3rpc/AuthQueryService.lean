@@ -160,6 +160,10 @@ theorem authQueryHandlerOk {Req Rep : ProtoMsg GF} (m : GoString) (R : AuthQuery
     iframe HL
     isplitr
     · ipureintro; rw [hc]; exact ha
+    ihave %hau := isServerReqM_au true s E ρ $$ Hsrv
+    irevert Hhb
+    rw [hau]
+    iintro #Hhb
     iapply hdrBoundM_tok s E (auth.mdTokenOf md) hm $$ Hhb
   · exact absurd rfl Hne
   · iframe Hlt Hrd

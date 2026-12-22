@@ -2760,19 +2760,19 @@ theorem queryEntryOn_win (h : queryEntryOn.spec (GF := GF) (hG := hG)) :
     (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (wn : Option lease.LWin) (Ch : apply.KChan GF)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
     (K G : Option GName → w64 → IProp GF) (ot : Option GName) (γa : auth.AuthNames)
-    (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (st : auth.AuthState) (rs : apply.RestM)
+    (stl bel : Loc) (T : auth.AuthBkNames) (st : auth.AuthState) (rs : apply.RestM)
     (hs : List auth.AuthState) (TL : List w64) (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF) (cl : w64),
     E.authMode = .on γa →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.uberQueryC ua { E with win := wn } Ch (auth.tieRes stl (.on γa)) (adminWC stl bel γa Pk E.f T Wb)
+        apply.uberQueryC ua { E with win := wn } Ch (auth.tieRes stl (.on γa)) (adminWC stl bel γa iprop(True) E.f T iprop(True))
           (auth.latestResC stl (.on γa) T) AG BLq ∗
         waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
         apply.bkToks v3 E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post cl BLf ∗ Pre ∗
         apply.applyKV { E with win := wn } Ch ua x ∗ apply.applyTok E ∗
         ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.authQueryOk rq ∧
           apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48 ∧
-          (v3 = true → ∀ q, apply.authQueryOf rq = some q → apply.authQueryLocks q → ∀ B, E.BkTie B ⊢ ⌜AG B⌝) ∧
-          (v3 = true → BLf = BLq ∨ ∀ q, apply.authQueryOf rq = some q → ¬ apply.authQueryLocks q)⌝ ∗
+          (v3 = true → ∀ q, apply.authQueryOf rq = some q → apply.authQueryLocks q →
+            BLf = BLq ∧ ∀ B, E.BkTie B ⊢ ⌜AG B⌝)⌝ ∗
         ⌜x.chain = apply.baseChain E.authOn⌝ ∗
         (auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗ ⌜hs.getLast? = some st⌝) ∗
         auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
@@ -2793,8 +2793,8 @@ theorem queryEntryOn_win (h : queryEntryOn.spec (GF := GF) (hG := hG)) :
           auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗
           apply.cPost v3 Pre Post True ∗
           (if v3 then iprop(apply.authQueryAr ar rq st out ∗ adminTieAr ar rq st st out) else iprop(True)) }} :=
-  fun AG BLq lg e m ua w v3 E wn Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM =>
-    h AG BLq lg e m ua w v3 { E with win := wn } Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM
+  fun AG BLq lg e m ua w v3 E wn Ch Pre Q Post x rq id RD K G ot γa stl bel T st rs hs TL BLf cl hM =>
+    h AG BLq lg e m ua w v3 { E with win := wn } Ch Pre Q Post x rq id RD K G ot γa stl bel T st rs hs TL BLf cl hM
 
 set_option hygiene false in
 /-- The auth row opened for a query, with the applier's contract, at the plain writer. -/
@@ -2824,7 +2824,7 @@ set_option hygiene false in
 auth state kept (`kvEntryOn_query`), the answer handed to the waiter (`authQueryAr`). `hook` takes the hook's
 token (`hook_pre` or `hook_preG`) at the read `bl` it lends, `opn` opens the auth row and gives the applier's contract
 at the gate `ag` and the same read (`query_open` or `query_openG`), `finish` is the arm's tail. -/
-local macro "query_arm" ch:term:max ag:term:max bl:term:max bel:term:max pk:term:max wb:term:max hgt:term:max hook:tactic ";" opn:tactic "=>" fin:tactic : tactic => `(tactic| (
+local macro "query_arm" ch:term:max ag:term:max bl:term:max bel:term:max hgt:term:max hook:tactic ";" opn:tactic "=>" fin:tactic : tactic => `(tactic| (
   icases HtokA with ⟨Htok, -⟩
   have hoth := authQueryOk_other rq hqr
   have hknd := authQueryOk_kinds rq hqr
@@ -2843,7 +2843,7 @@ local macro "query_arm" ch:term:max ag:term:max bl:term:max bel:term:max pk:term
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) x rq id0 RD
       (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ot γa stl
-      $bel T $pk $wb sa _ hs (srvIds E (appliedTableM γr A).ids) $bl _ hM $$ [Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD Hfu Htie HT Htp HRS Hlc Hawt Hhk]
+      $bel T sa _ hs (srvIds E (appliedTableM γr A).ids) $bl _ hM $$ [Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD Hfu Htie HT Htp HRS Hlc Hawt Hhk]
       as %ar %id ⟨HRD, Htt, Hrt, #Har, HTr, %Hid, %x', %out, HKV, %Hstep0, HRes, #Hdel, -, HNS,
         HRS, HT, Htp, Hfu, Htie, Hout, HQT⟩
   · (try simp only [↓reduceIte])
@@ -2858,7 +2858,7 @@ local macro "query_arm" ch:term:max ag:term:max bl:term:max bel:term:max pk:term
     isplitr
     · ipureintro; exact hpre
     isplitr
-    · ipureintro; exact ⟨hdec, hid, hqr, HaOn ▸ hdk, Hrb, fun _ => $hgt, fun _ => Or.inl (by first | rfl | trivial)⟩
+    · ipureintro; exact ⟨hdec, hid, hqr, HaOn ▸ hdk, Hrb, fun _ q hq hl => ⟨by first | rfl | trivial, ($hgt : ∀ q, apply.authQueryOf rq = some q → apply.authQueryLocks q → _) q hq hl⟩⟩
     isplitr
     · ipureintro; rw [Hch, hAuthOn]; rfl
     iframe Hfu Htie; ipureintro; exact Hhl
@@ -2884,8 +2884,7 @@ local macro "query_arm" ch:term:max ag:term:max bl:term:max bel:term:max pk:term
       structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
       notNoSpaceErr err) $$ [HNS]
   · iexact HNS
-  ihave HAu : authnArM true E ar rq out $$ []
-  · iapply (authnArM_of_ne true E ar rq out hknd.2.2.1)
+  ihave HAu := authnArM_of_ne true E ar rq out hknd.2.2.1
   ihave HGA0 := grantArM_not_grantW E ar rq out hoth.2.2.1
   ihave HVA0 := revokeArM_not_revokeW E (kvLeases γr.kv A).ids ar rq out hoth.2.2.2.1
   ihave Hclh : apply.claimHalf E (apply.claimNext (kvClaim γr.kv A) rq true) $$ [Hclh]
@@ -2906,7 +2905,7 @@ local macro "query_replay" ch:term:max : tactic => `(tactic| (
   (try wp_auto)
   wp_apply queryEntryOn_win (hQ) (fun _ => E.adminGate) apply.noRd fv.lg e m ua fv.w false E wn $ch iprop(True) iprop(True) iprop(True) x rq id0 RD
     (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) none γa stl
-    bel T Pk Wb sa _ hs (srvIds E (appliedTableM γr A₀).ids) apply.bkRd _ hM $$ [HKV Htk Htt HRD Hfu Htie HT Htp HRS Hlc Hawt]
+    bel T sa _ hs (srvIds E (appliedTableM γr A₀).ids) apply.bkRd _ hM $$ [HKV Htk Htt HRD Hfu Htie HT Htp HRS Hlc Hawt]
     as %ar %id ⟨HRD, Htt, Hrt, #Har, -, %Hid, %x', %out, HKV, %Hstep0, -, -, -, -, HRS, HT,
       Htp, Hfu, Htie, -, -⟩
   · simp only [↓reduceIte, Bool.false_eq_true]
@@ -2916,7 +2915,7 @@ local macro "query_replay" ch:term:max : tactic => `(tactic| (
     isplitr
     · iexact Hlgnn
     isplitr
-    · ipureintro; exact ⟨hdec, hid, hqr, HaOn ▸ hdk, Hrb, (fun h => nomatch h), (fun h => nomatch h)⟩
+    · ipureintro; exact ⟨hdec, hid, hqr, HaOn ▸ hdk, Hrb, (fun h => nomatch h)⟩
     isplitr
     · ipureintro; rw [Hch, hAuthOn]; rfl
     iframe Hfu Htie; ipureintro; exact Hhl
@@ -4221,7 +4220,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           · have h := Hoff0 hau m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec
             rw [(authQueryOk_kinds rq hqr).2.2.2.2.1] at h; cases h
           · exact (hlegacy hau).2
-        query_arm (srvApi.srvChan γ ρ.lw) (fun _ => E.adminGate) apply.noRd bel Pk Wb (fun _ _ _ _ => pure_intro hgate)
+        query_arm (srvApi.srvChan γ ρ.lw) (fun _ => E.adminGate) apply.noRd bel (fun _ _ _ _ => pure_intro hgate)
           (hook_pre (fun _ : apply.Outcome => True) (fun _ => hidA) apply.noRd (fun hr => by
             have hau := (authQueryOk_kinds rq hqr).2.2.2.2.1
             cases hk : γr.kv.au
@@ -5742,7 +5741,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           (skip_metadata γr.kv A m rq hdec (hcrStep.symm.trans (Hne.2.2.1.trans Hxcr)) Hne.1)
       · -- an auth query (#102 item 5)
         have HKr : keepsRestE m := keepsRestE_query Htyp hdata hdec hqr
-        query_arm ({ srvApi.srvChan γ ρ.lw with loan := loan }) (fun B => B = d) apply.bkRd d.be (E.Pk d) (apply.bkWT d)
+        query_arm ({ srvApi.srvChan γ ρ.lw with loan := loan }) (fun B => B = d) apply.bkRd d.be
           (fun _ _ _ B => by rw [Hda]; exact .rfl)
           (hook_preG (fun _ : apply.Outcome => True) (fun _ => hidA) apply.bkRd (fun _ => rfl) hoth.2.2.2.2.1 hoth.2.1);
           (query_openG ({ srvApi.srvChan γ ρ.lw with loan := loan })) =>

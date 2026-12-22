@@ -34,11 +34,7 @@ theorem auth.authStore.RoleGet.wp_proof :
   wp_start as ⟨#Hinv, Hreq, Hown, HWR⟩
   iunfold roleGetReqIs at Hreq
   icases Hreq with ⟨%Hr, #Hname⟩
-  ihave #Hroot : rootPermOk $$ []
-  · ihave Hai : (authInit : IProp GF) $$ []
-    · iapply isPkgInit_access $$ Hpkg
-    icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, #H⟩, -⟩
-    iexact H
+  ihave #Hroot := rootPermOk_of_init $$ Hpkg
   icases authErrVar_of_init .roleNotFound $$ Hpkg with ⟨%eNF, #HeNF⟩
   simp only [AuthErr.var]
   iunfold authWRxU at HWR
@@ -110,15 +106,18 @@ theorem auth.authStore.RoleGet.wp_proof :
     simp only [show sta.roles.lookup name = some ps from Hlook]
     isplitr
     · ipureintro; trivial
-    iexists _, [globalAddr rootPerm], [⟨W32 2, [], [W8 0], []⟩]
+    iexists _, [globalAddr rootPerm], [permCOf rootPermC]
     simp only [List.nil_append] at *
     iframe
     isplitr
     · ipureintro; trivial
     isplitr
-    · ipureintro; left
-      rw [← Hrrn]
-      first | exact hrt | (unfold rootRole; exact hrt) | (subst Hif; exact hrt)
+    · ipureintro
+      have hroot : name = rootRole := by
+        rw [← Hrrn]
+        first | exact hrt | (unfold rootRole; exact hrt) | (subst Hif; exact hrt)
+      rw [ite_eq_left hroot]
+      trivial
     iapply BigSepL2.bigSepL2_singleton.2
     iunfold rootPermOk at Hroot
     iexact Hroot
@@ -144,8 +143,8 @@ theorem auth.authStore.RoleGet.wp_proof :
   iexists _, pl, rr.perms.map auth.permCOf
   simp only [List.nil_append]
   iframe
-  ipureintro; refine ⟨rfl, Or.inr ?_⟩
-  rw [← Hrrp]
+  ipureintro; refine ⟨rfl, ?_⟩
+  rw [ite_eq_right (fun h : name = rootRole => Hif (hrt.trans (h.symm.trans Hrrn.symm))), ← Hrrp]
   unfold RoleRec.toRole
   rw [List.map_map]
   rfl

@@ -239,7 +239,7 @@ theorem adminOut_query (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
 theorem queryEntryOn.finish (ua : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
     (Pre Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
     (G : Option GName → w64 → IProp GF) (ot : Option GName) (γa : auth.AuthNames)
-    (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (st : auth.AuthState) (rs : apply.RestM)
+    (stl bel : Loc) (T : auth.AuthBkNames) (st : auth.AuthState) (rs : apply.RestM)
     (hs : List auth.AuthState) (ar : Loc) (id' : w64)
     (hM : E.authMode = .on γa) (Hq : apply.authQueryOk rq) (Hl : hs.getLast? = some st) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ⊢
@@ -253,7 +253,7 @@ theorem queryEntryOn.finish (ua : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (
           ⌜(out = .rejected → apply.needAdminPermission rq = true ∧ apply.adminRejL E.authMode hs rq) ∧
             (∀ o s, out = .dispatched o s → apply.adminPassL E.authMode hs rq)⌝ ∗
           apply.applyResultIs rq v3 x.log ar out ∗
-          (⌜out.waived = false⌝ ∨ G ot id) ∗ adminWC stl bel γa Pk E.f T Wb ∗
+          (⌜out.waived = false⌝ ∨ G ot id) ∗ adminWC stl bel γa iprop(True) E.f T iprop(True) ∗
           apply.adminOut (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
             γa E.authMode hs rq v3 ar k out ∗
           apply.adminRejErr ar out) -∗
@@ -334,18 +334,18 @@ abbrev queryEntryCall.spec : Prop :=
   ∀ (AG : Prop) (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
     (Pre Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
     (K G : Option GName → w64 → IProp GF) (ot : Option GName) (γa : auth.AuthNames)
-    (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (st : auth.AuthState) (rs : apply.RestM)
+    (stl bel : Loc) (T : auth.AuthBkNames) (st : auth.AuthState) (rs : apply.RestM)
     (hs : List auth.AuthState),
     E.authMode = .on γa →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        Perennial.EtcdGrove.apply.uberCallC ua E Ch (adminWC stl bel γa Pk E.f T Wb)
+        Perennial.EtcdGrove.apply.uberCallC ua E Ch (adminWC stl bel γa iprop(True) E.f T iprop(True))
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
           (auth.latestResC stl (.on γa) T) AG ∗
         waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
         (∃ p : Loc, ⌜ua = interface.mkOk
             (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier.ty) #p⌝ ∗
           apply.uberOwn E Ch p x.chain ∗
-          apply.adminReady E p rq v3 x.log Pre Post (adminWC stl bel γa Pk E.f T Wb) γa hs
+          apply.adminReady E p rq v3 x.log Pre Post (adminWC stl bel γa iprop(True) E.f T iprop(True)) γa hs
             (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h)) AG ∗
           apply.cmpOwn E x.crev Ch.loan) ∗ apply.applyTok E ∗
         ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.authQueryOk rq ∧
@@ -372,18 +372,18 @@ theorem adminExtraG_query (E : apply.AEnv GF) (γa : auth.AuthNames) (rq : apply
 theorem apply_query_entry_call
     (hAL : Perennial.EtcdGrove.apply.Apply.callSpecL (GF := GF) (hG := hG)) :
     queryEntryCall.spec (GF := GF) (hG := hG) := by
-  intro AG lg e m ua w v3 E Ch Pre Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs hM
+  intro AG lg e m ua w v3 E Ch Pre Post x rq id RD K G ot γa stl bel T st rs hs hM
   iintro %Φ ⟨#Hpkg, #Hsteps, #Hwok, HRD, HK, #Hlg, #He, Hkv, Htt, %Hprem, %Hch,
     ⟨Hfu, Htie, %Hl⟩, HT, Htp, #Hro, HRO, Hrc, Hwb⟩ HΦ
   obtain ⟨Hdec, Hid, Hq, Hdk, Hrb, Hag⟩ := Hprem
-  ihave ⟨HW, Hback⟩ := adminEntryOn.borrow E rs γa stl bel T Pk Wb $$ Hro HRO HT Htp
+  ihave ⟨HW, Hback⟩ := adminEntryOn.borrow E rs γa stl bel T iprop(True) iprop(True) $$ Hro HRO HT Htp
   ihave Hx : (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True)) $$ []
   · cases v3
     · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
     · simp only [↓reduceIte]; iapply adminExtraG_query E γa rq hs Pre Hq
-  iapply (hAL AG lg e m ua w v3 E Ch Pre Post x rq id RD K G ot (adminWC stl bel γa Pk E.f T Wb) γa
+  iapply (hAL AG lg e m ua w v3 E Ch Pre Post x rq id RD K G ot (adminWC stl bel γa iprop(True) E.f T iprop(True)) γa
       hs (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
-      (auth.latestResC stl (.on γa) T) (fun h => ownFuT_lendC stl bel γa Pk E.f T Wb h))
+      (auth.latestResC stl (.on γa) T) (fun h => ownFuT_lendC stl bel γa iprop(True) E.f T iprop(True) h))
     $$ [HRD HK Hkv Htt Hfu Htie Hrc Hwb HW Hx]
   · iframe Hpkg Hsteps Hwok HRD HK He Hkv Htt Hrc Hwb HW Hx
     isplitr
@@ -395,7 +395,7 @@ theorem apply_query_entry_call
     iframe Hfu Htie
   iintro !> %ar %id' HQ
   iapply HΦ
-  iapply queryEntryOn.finish ua v3 E Ch Pre Post x rq id RD G ot γa stl bel T Pk Wb st rs hs ar id'
+  iapply queryEntryOn.finish ua v3 E Ch Pre Post x rq id RD G ot γa stl bel T st rs hs ar id'
     hM Hq Hl $$ Hpkg Hback HQ
 
 /-- **An auth query's application with auth on** (`queryEntryOn.spec`). -/
@@ -410,14 +410,14 @@ theorem apply_query_entry_on
     (hRL : Perennial.EtcdGrove.apply.authApplierV3.RoleList.querySpec (GF := GF) (hG := hG))
     (hAS : Perennial.EtcdGrove.apply.authApplierV3.AuthStatus.querySpec (GF := GF) (hG := hG)) :
     queryEntryOn.spec (GF := GF) (hG := hG) := by
-  intro AG BLq lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM
+  intro AG BLq lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot γa stl bel T st rs hs TL BLf cl hM
   iintro %Φ ⟨#Hpkg, #Hub, #Hwok, HRD, HK, #Hlg, #He, Htoks, HPre, Hkv, Htt, %Hprem, %Hch,
     Hau, HT, Htp, #Hro, HRO, Hrc, Hwb⟩ HΦ
-  obtain ⟨Hdec, Hid, Hq, Hdk, Hrb, Hag, Hbl⟩ := Hprem
+  obtain ⟨Hdec, Hid, Hq, Hdk, Hrb, Hlk⟩ := Hprem
   obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp Hq.1
   iunfold apply.uberQueryC at Hub
   icases Hub with ⟨%au, %le, #Hba, #HsL, #Hst⟩
-  ihave #Hcall := apply.uberCallC_of_base hUA hApplyL hApply ua E (Ch := Ch) au le (adminWC stl bel γa Pk E.f T Wb)
+  ihave #Hcall := apply.uberCallC_of_base hUA hApplyL hApply ua E (Ch := Ch) au le (adminWC stl bel γa iprop(True) E.f T iprop(True))
     (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h)) (auth.latestResC stl (.on γa) T)
     (G := True) $$ [Hpkg Hba HsL]
   · iframe #
@@ -433,11 +433,11 @@ theorem apply_query_entry_on
   have := apply.mkOk_ptr_inj _ _ _ Hua
   subst this
   ihave Hrdy := apply.adminReady_queryPre hUG hUL hRG hRL hAS AG True BLq v3 E Ch x.chain opts p rq q γa
-    (auth.tieRes stl (.on γa)) (adminWC stl bel γa Pk E.f T Wb) (auth.latestResC stl (.on γa) T) hs x.log TL
-    Pre Q Post hq (fun hv => Hag hv q hq) (fun hv => (Hbl hv).imp (fun h => h) (fun h => h q hq))
-    (fun h => ownFuT_lendC stl bel γa Pk E.f T Wb h) $$ [Hkp]
+    (auth.tieRes stl (.on γa)) (adminWC stl bel γa iprop(True) E.f T iprop(True)) (auth.latestResC stl (.on γa) T) hs x.log TL
+    Pre Q Post hq (fun hv hl => (Hlk hv q hq hl).2) (fun hv => (Classical.em _).imp_left (fun hl => (Hlk hv q hq hl).1))
+    (fun h => ownFuT_lendC stl bel γa iprop(True) E.f T iprop(True) h) $$ [Hkp]
   · iframe Hkp; iframe #
-  iapply (apply_query_entry_call hAL True lg e m ua w v3 E Ch Pre Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs hM)
+  iapply (apply_query_entry_call hAL True lg e m ua w v3 E Ch Pre Post x rq id RD K G ot γa stl bel T st rs hs hM)
     $$ [HRD HK Hown Hrdy Hco Htt Hau HT Htp HRO Hrc Hwb]
   · iframe Hpkg Hcall Hwok HRD HK He Htt Hau HT Htp Hro HRO Hrc Hwb
     isplitr

@@ -22,8 +22,8 @@ theorem sessionAt_of_hook (γa : auth.AuthNames) (T : auth.AuthBkNames) (d : mvc
       □ ∀ be : GoInterface, beOn d.be be -∗
         batchSessionAt be (.on γa) Pk f (auth.authWTok T) (apply.bkWT d) Pr (apply.bkRd d) := by
   iintro ⟨#Hw, #Hb, #Hpl⟩
-  iunfold authWAtHook at Hw
-  icases Hw with ⟨-, #Hget, #Hsess, -⟩
+  ihave #Hget := authWAtHook_getUser γa d T $$ Hw
+  ihave #Hsess := authWAtHook_session γa d T $$ Hw
   isplitr
   · iapply Hget $$ %W %Pk %Pr Hb
   iintro !> %be #Hon
@@ -59,8 +59,7 @@ theorem forceCommitAt_of_installPre (stl : Loc) (γa : auth.AuthNames) (T : auth
   iintro ⟨#Hins, #Hb⟩ !> %be #Hon
   iunfold authInstallPre at Hins
   icases Hins with ⟨-, #Hw, -⟩
-  iunfold authWAtHook at Hw
-  icases Hw with ⟨-, -, -, #Hfc, -⟩
+  ihave #Hfc := authWAtHook_forceCommit γa d T $$ Hw
   iunfold beOn at Hon
   icases Hon with ⟨%abl, %lg, ⟨%Hab, -⟩, #Hbe, #Hlg⟩
   subst Hab

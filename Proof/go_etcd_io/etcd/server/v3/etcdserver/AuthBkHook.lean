@@ -49,7 +49,7 @@ def ablOn (abl : Loc) (be lg : Loc) : IProp GF :=
 instance ablOn_persistent (abl be lg : Loc) : Persistent (ablOn (GF := GF) abl be lg) := by
   unfold ablOn; infer_instance
 
-/-- I-A. Any schema auth backend on this database can read the latest user, or all of them,
+/-- I-A. Any schema auth backend on this database can read the latest user, a role, or all the users,
 with the apply thread's token, regardless of the admin gate. -/
 def authGetUserAt (bel : Loc) (M : auth.AuthMode) (T : IProp GF) : IProp GF :=
   iprop(□ ∀ (abl lg : Loc), ablOn abl bel lg -∗ auth.authGetUserOk (authBkIface abl) M T)
@@ -61,8 +61,8 @@ instance authGetUserAt_persistent (bel : Loc) (M : auth.AuthMode) (T : IProp GF)
 /-- **The write contract at every schema auth backend on `d`'s backend, at its frozen hook**
 (`authSchemaSrv`'s E3l/E3n clause), at the backend `γc`'s write token. (I-A, I-B; D67 step 3b, ledger
 4ca16693ab7/5b4bcc60623) The contract lends its hook `d`'s batch-lock read (`backend.rtHeldBL`), which
-`LockInsideApply` gives the hook and takes back. I-A, I-L. The separate GetUser clause works at any
-installed batch-lock predicate. Its read transaction never invokes the write hook.
+`LockInsideApply` gives the hook and takes back. I-A, I-L. The separate clause of the read transactions
+(`authGetUserAt`) works at any installed batch-lock predicate: they never invoke the write hook.
 The next two clauses give the batch session and ForceCommit at the installed backend predicate. The last (#102 item 5):
 a batch transaction that only reads (its writes ask `False`), at any backend predicate `Pr` and under the plain
 contract of the critical section: what `RoleList` (`GetAllRoles`) and `HasRole` run on. -/
@@ -88,6 +88,63 @@ def authWAtHook (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames
 instance authWAtHook_persistent (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames) :
     Persistent (authWAtHook (GF := GF) γa d γc) := by
   unfold authWAtHook; infer_instance
+
+omit raftAsm in
+/-- Of `authWAtHook`: the write contract at the frozen hook. -/
+theorem authWAtHook_write (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames) :
+    authWAtHook (GF := GF) γa d γc ⊢
+      □ ∀ (abl' lg' : Loc) (W' Pk' : IProp GF) (f' : GoFunc),
+      ablOn abl' d.be lg' -∗ backend.isBackend d.γB d.P W' Pk' d.be -∗ backend.plHookRO d.γB f' -∗
+      ⌜f' ≠ func.nil⌝ -∗ auth.authWBackendOkR (authBkIface abl') (.on γa) Pk' f' (auth.authWTok γc)
+        (backend.wbTok d.γB) (BL := backend.rtHeldBL d.γB d.P d.be) := by
+  unfold authWAtHook
+  iintro ⟨#H, -⟩
+  iexact H
+
+omit raftAsm in
+/-- Of `authWAtHook`: the backend's read transactions, whatever its installed predicate. -/
+theorem authWAtHook_getUser (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames) :
+    authWAtHook (GF := GF) γa d γc ⊢
+      □ ∀ (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+        backend.isBackend d.γB d.P W Pk d.be Pr -∗ authGetUserAt d.be (.on γa) (auth.authWTok γc) := by
+  unfold authWAtHook
+  iintro ⟨-, #H, -⟩
+  iexact H
+
+omit raftAsm in
+/-- Of `authWAtHook`: the batch session at the installed predicate. -/
+theorem authWAtHook_session (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames) :
+    authWAtHook (GF := GF) γa d γc ⊢
+      □ ∀ (abl lg : Loc) (W Pk : IProp GF) (Pr : backend.Data → IProp GF) (f : GoFunc),
+        ablOn abl d.be lg -∗ backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
+        authReal.batchSessionAt (authBkIface abl) (.on γa) Pk f (auth.authWTok γc)
+          (backend.wbTok d.γB) Pr (backend.rtHeldBL d.γB d.P d.be) := by
+  unfold authWAtHook
+  iintro ⟨-, -, #H, -⟩
+  iexact H
+
+omit raftAsm in
+/-- Of `authWAtHook`: `ForceCommit` at the installed predicate. -/
+theorem authWAtHook_forceCommit (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames) :
+    authWAtHook (GF := GF) γa d γc ⊢
+      □ ∀ (abl lg : Loc) (W Pk : IProp GF) (Pr : backend.Data → IProp GF),
+        ablOn abl d.be lg -∗ backend.isBackend d.γB d.P W Pk d.be Pr -∗
+        auth.forceCommitAt (authBkIface abl) (auth.authWTok γc) (backend.wbTok d.γB) := by
+  unfold authWAtHook
+  iintro ⟨-, -, -, #H, -⟩
+  iexact H
+
+omit raftAsm in
+/-- Of `authWAtHook`: a batch transaction that only reads, at any installed predicate. -/
+theorem authWAtHook_readBatch (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames) :
+    authWAtHook (GF := GF) γa d γc ⊢
+      □ ∀ (abl lg : Loc) (W Pk : IProp GF) (Pr : backend.Data → IProp GF) (f : GoFunc),
+        ablOn abl d.be lg -∗ backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
+        auth.authWBackendOkR (authBkIface abl) (.on γa) Pk f (auth.authWTok γc) (backend.wbTok d.γB)
+          (RbA := fun _ _ => iprop(False)) (BL := backend.rtHeldBL d.γB d.P d.be) := by
+  unfold authWAtHook
+  iintro ⟨-, -, -, -, #H⟩
+  iexact H
 
 /-- **The realization lets the writer observe the auth buckets** (trusted, `authSchemaSrv`'s and
 `authSchemaSnap`'s; persistent; #7-on, the user's approval of 2026-11-03; read-only since

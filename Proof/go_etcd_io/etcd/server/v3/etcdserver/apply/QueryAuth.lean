@@ -221,9 +221,8 @@ theorem authApplierV3.RoleGet.wp_proofQuery (hB : applierV3backend.RoleGet.query
     icases Hst with ⟨%ai, %Hai, #HQ⟩
     ihave #HQ := HQ $$ %B
     obtain rfl : sti = ai := by first | (rw [Hsti] at Hai; cases Hai; rfl) | (cases Hai; rfl)
-    iunfold isAuthQueriesX at HQ
-    ihave #HRd := HQ $$ %(.hasRole info.Username' role) %hs %Pre %Q %Post %(And.intro (fun _ => hg) ⟨γa, hM⟩)
-    isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, ↓reduceIte] at HRd
+    ihave #HRd := isAuthQueriesX_locked hM hg (.hasRole info.Username' role) rfl hs Pre Q Post $$ HQ
+    isimp only [StoreRd.req, StoreRd.call, StoreRd.method, StoreRd.out] at HRd
     icases Ho with ⟨Hfu, HX⟩
     icases (authOwnFu_mode _ hs hM).1 $$ Hfu with ⟨Ho, Hfuel⟩
     (try rw [Hsti])

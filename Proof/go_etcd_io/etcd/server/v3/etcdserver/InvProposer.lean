@@ -747,7 +747,7 @@ theorem authNotEnabled_cell (err : GoInterface) :
   iintro #Hpkg #Ha
   ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC⟩
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC, -⟩
   ihave #Hc := EtcdGrove.errVarCells_mem
     (X := auth.AuthErr.authNotEnabled.var) (m := go!"auth: authentication is not enabled")
     (by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs]) $$ HVC

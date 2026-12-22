@@ -3940,10 +3940,10 @@ errors by `EtcdGrove.ErrorStringLeaf`.""",
              ' go_etcd_io.etcd.server.v3.lease.ErrNotPrimary go!"etcdserver: no space" go!"not a primary lessor"'
              ' (by decide) $$ CNSP CLNP'] +
             # (the auth plan's E3i, 2026-10-27) `ErrNoSpace` apart from the auth package's error
-            # variables, from their message cells (`authInit`'s last conjunct)
+            # variables, from their message cells (`authInit`'s last conjunct but one)
             ['ihave Hau : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.auth}',
-             'icases Hau with ⟨' + '-, ' * 23 + '#AUC⟩',
+             'icases Hau with ⟨' + '-, ' * 23 + '#AUC, -⟩',
              'ihave #AAU := EtcdGrove.errVarApart_cells go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace'
              ' go!"etcdserver: no space" go_etcd_io.etcd.server.v3.auth.authErrMsgs'
              ' (go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _ (by decide)) $$ CNSP AUC'] +
@@ -4404,7 +4404,7 @@ _EMK_ONE = {f'{_MV}.ErrCompacted': (30, 'mvcc: required revision has been compac
             f'{_LE}.ErrLeaseExists': (8, 'lease already exists'),
             f'{_LE}.ErrLeaseTTLTooLarge': (9, 'too large lease TTL')}
 _EMK_FACT = {_MB: (f'{_MB}.membershipInit', 4, 1), _ER: (f'{_ER}.errorsInit', 3, 1),
-             _AU: (f'{_AU}.authInit', 24, 23), _MV: (f'{_MV}.mvccInit', 43, None),
+             _AU: (f'{_AU}.authInit', 25, 23), _MV: (f'{_MV}.mvccInit', 43, None),
              _LE: (f'{_LE}.leaseInit', 12, None)}
 def _mem_term(i):
     t = 'List.Mem.head _'

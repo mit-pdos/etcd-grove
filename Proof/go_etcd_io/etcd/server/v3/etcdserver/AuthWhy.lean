@@ -531,7 +531,7 @@ theorem authErrVarAnyIs_cell (err : GoInterface) (hne : err ≠ GoInterface.nil)
   obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 Hg.1
   ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC⟩
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC, -⟩
   ihave #Hc := EtcdGrove.errVarCells_mem hmem $$ HVC
   iunfold EtcdGrove.errVarCell at Hc
   icases Hc with ⟨%x, #Hx, #Hcell⟩

@@ -50,8 +50,8 @@ theorem authQueriesX_of_installPre (hQ : apply.authQueryLaws (GF := GF) (hG := h
   iunfold authStepsAny at Hany
   icases Hany with ⟨⟨%R, %HRD, #Hinv⟩, -⟩
   subst HRD
-  iunfold authWAtHook at Hw
-  icases Hw with ⟨-, #Hget, -, -, #Hrd⟩
+  ihave #Hget := authWAtHook_getUser γa d T $$ Hw
+  ihave #Hrd := authWAtHook_readBatch γa d T $$ Hw
   ihave #Hgu : authGetUserAt d.be (.on γa) (auth.authWTok T) $$ []
   · iapply Hget $$ %W %(Pk d) %Pr Hb
   iapply (apply.isAuthQueriesX_of_authInv hQ stl R (.on γa) (Pk B) f (auth.authWTok T) _ (apply.bkWT d) (G := B = d)
@@ -91,8 +91,9 @@ theorem srvUberBase_queryInstalled (hQ : apply.authQueryLaws (GF := GF) (hG := h
       srvUberBase s ua E Ch ∗ srvAuthStoreAddr s ↦□ auth.authIface stl ∗ authInstallPre stl γa T d E.RD G ∗
       backend.isBackend d.γB d.P W (E.Pk d) d.be Pr ∗ backend.plHookRO d.γB E.f ⊢
       apply.uberQueryC ua E Ch (auth.tieRes stl (.on γa))
-        (adminWC stl d.be γa (E.Pk d) E.f T (apply.bkWT d)) (auth.latestResC stl (.on γa) T)
+        (adminWC stl d.be γa iprop(True) E.f T iprop(True)) (auth.latestResC stl (.on γa) T)
         (fun B => B = d) apply.bkRd := by
+  rw [← adminWC_params stl d.be γa (E.Pk d) E.f T (apply.bkWT d)]
   iintro ⟨#Hpkg, #Hb, #Hf, #Hins, #Hbk, #Hpl⟩
   iunfold srvUberBase at Hb
   icases Hb with ⟨%au, %le, #Hauf, #Hlef, #Hub, -, %stl', %Hau, -, #HL, -⟩
@@ -140,7 +141,7 @@ theorem srvUberBase_queryInstalled_win (hQ : apply.authQueryLaws (GF := GF) (hG 
       srvUberBase s ua E Ch ∗ srvAuthStoreAddr s ↦□ auth.authIface stl ∗ authInstallPre stl γa T d E.RD G ∗
       backend.isBackend d.γB d.P W (E.Pk d) d.be Pr ∗ backend.plHookRO d.γB E.f ⊢
       apply.uberQueryC ua { E with win := wn } Ch (auth.tieRes stl (.on γa))
-        (adminWC stl d.be γa (E.Pk d) E.f T (apply.bkWT d)) (auth.latestResC stl (.on γa) T)
+        (adminWC stl d.be γa iprop(True) E.f T iprop(True)) (auth.latestResC stl (.on γa) T)
         (fun B => B = d) apply.bkRd :=
   srvUberBase_queryInstalled hQ s ua { E with win := wn } Ch γa stl T d W Pr hM hd
 
