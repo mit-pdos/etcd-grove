@@ -17,6 +17,7 @@ public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.rem
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb
 public import GeneratedProof.go_etcd_io.etcd.api.v3.mvccpb
+public import GeneratedProof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
 public import GeneratedProof.go_etcd_io.etcd.cache.v3
 public import GeneratedProof.go_etcd_io.etcd.client.v3
 public import GeneratedProof.go_etcd_io.etcd.server.v3.lease
@@ -40,6 +41,114 @@ namespace Perennial
 open Iris Iris.BI
 noncomputable section
 namespace github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
+
+namespace aaState
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+
+noncomputable instance aaState_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState where
+  typedPointstoDef l v dq := iprop(
+    "user" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"user" l) v.user' dq ∗
+    "held" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"held" l) v.held' dq ∗
+    "role" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"role" l) v.role' dq ∗
+    "perm" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"perm" l) v.perm' dq ∗
+    "on" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"on" l) v.on' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance aaState_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance aaState_access_load_user (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"user" l) v.user' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"user" l) v.user' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance aaState_access_store_user (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (user' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"user" l) v.user' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"user" l) user' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with user' := user' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance aaState_access_load_held (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"held" l) v.held' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"held" l) v.held' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance aaState_access_store_held (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (held' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"held" l) v.held' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"held" l) held' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with held' := held' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance aaState_access_load_role (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"role" l) v.role' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"role" l) v.role' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance aaState_access_store_role (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (role' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"role" l) v.role' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"role" l) role' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with role' := role' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance aaState_access_load_perm (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"perm" l) v.perm' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"perm" l) v.perm' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance aaState_access_store_perm (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (perm' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"perm" l) v.perm' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"perm" l) perm' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with perm' := perm' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance aaState_access_load_on (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"on" l) v.on' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"on" l) v.on' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance aaState_access_store_on (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (on' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"on" l) v.on' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState go!"on" l) on' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with on' := on' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaState) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end aaState
 
 namespace Result
 section def_
