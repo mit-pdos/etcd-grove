@@ -221,7 +221,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     imodintro
     ihave HΨa := HΨc $$ %(by simp)
     ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨa HSe
-    iapply HΨ $$ %(Or.inr Hrnil)
+    iapply HΨ $$ %_ %_ %(Or.inr Hrnil)
     iframe Hed HSe Hnr
     isplitl [Hlt Hcr]
     · iapply etcdRunSlot_back s E γr c
@@ -258,7 +258,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       ipersist Hl
       imodintro
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
-      iapply HΨ $$ %(Or.inl rfl)
+      iapply HΨ $$ %_ %_ %(Or.inl rfl)
       iframe Hed HSe Hnr
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
@@ -315,7 +315,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           rw [hm]
           iapply HΨp
           iexact Hcp
-      iapply HΨ $$ %(Or.inr Herr.1)
+      iapply HΨ $$ %_ %_ %(Or.inr Herr.1)
       iframe Hed HSe Hnr
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c

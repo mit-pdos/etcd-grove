@@ -1175,7 +1175,7 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       iintro -
       iapply HΨe
       ipureintro; exact Or.inr (v3rpc.putCheck_desc hc)
-    iapply HΨ $$ %(Or.inr Hrnil)
+    iapply HΨ $$ %_ %_ %(Or.inr Hrnil)
     iframe Hed HSe
     isplitl [Hlt Hc0]
     · iapply etcdRunSlot_back s E γr (W64 0)
@@ -1230,7 +1230,7 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       imod Hrv with #Hrv
       imodintro
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
-      iapply HΨ $$ %(Or.inl rfl)
+      iapply HΨ $$ %_ %_ %(Or.inl rfl)
       iframe Hed HSe
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
@@ -1273,7 +1273,7 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
             icases Hk with ⟨-, Hk⟩
             rw [Hm]
             iapply Hk $$ Hr
-      iapply HΨ $$ %(Or.inr Herr.1)
+      iapply HΨ $$ %_ %_ %(Or.inr Herr.1)
       iframe Hed HSe
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
@@ -1365,7 +1365,7 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     imodintro
     ihave HΨa := HΨc $$ %(by simp)
     ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨa HSe
-    iapply HΨ $$ %(Or.inr Hrnil)
+    iapply HΨ $$ %_ %_ %(Or.inr Hrnil)
     iframe Hed HSe
     isplitl [Hlt Hcr]
     · iapply etcdRunSlot_back s E γr c
@@ -1402,7 +1402,7 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       ipersist Hl
       imodintro
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
-      iapply HΨ $$ %(Or.inl rfl)
+      iapply HΨ $$ %_ %_ %(Or.inl rfl)
       iframe Hed HSe
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
@@ -1459,7 +1459,7 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
           rw [hm]
           iapply HΨp
           iexact Hcp
-      iapply HΨ $$ %(Or.inr Herr.1)
+      iapply HΨ $$ %_ %_ %(Or.inr Herr.1)
       iframe Hed HSe
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
@@ -1546,7 +1546,7 @@ theorem etcd_deleteHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     icases Hev with ⟨%e', -, %He'⟩
     imodintro
     ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
-    iapply HΨ $$ %(Or.inr Hrnil)
+    iapply HΨ $$ %_ %_ %(Or.inr Hrnil)
     iframe Hed HSe
     isplitl [Hlt Hc0]
     · iapply etcdRunSlot_back s E γr (W64 0)
@@ -1580,7 +1580,7 @@ theorem etcd_deleteHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       ipersist Hl
       imodintro
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
-      iapply HΨ $$ %(Or.inl rfl)
+      iapply HΨ $$ %_ %_ %(Or.inl rfl)
       iframe Hed HSe
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
@@ -1609,7 +1609,7 @@ theorem etcd_deleteHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       icases Hep with ⟨Hlt, -⟩
       imodintro
       ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
-      iapply HΨ $$ %(Or.inr Herr.1)
+      iapply HΨ $$ %_ %_ %(Or.inr Herr.1)
       iframe Hed HSe
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
@@ -1930,7 +1930,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         rcases checkRel_desc Hrel with h | h
         · simp only [Option.some.injEq] at h; subst h; iexact HΨ0
         · iapply HΨe; ipureintro; exact Or.inr h
-      iapply HΨ $$ %(Or.inr Hrnil)
+      iapply HΨ $$ %_ %_ %(Or.inr Hrnil)
       iframe Hed HSe
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr (W64 0)
@@ -2045,7 +2045,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         rcases checkRel_desc Hrel with h | h
         · cases h
         · iapply HΨe; ipureintro; exact Or.inr h
-    iapply HΨ $$ %(Or.inr Hrnil)
+    iapply HΨ $$ %_ %_ %(Or.inr Hrnil)
     iframe Hed HSe
     isplitl [Hlt Hcr]
     · iapply etcdRunSlot_back s E γr c
@@ -2089,7 +2089,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
           with ⟨%m, #Hm, %Hmm⟩
         imodintro
         ihave Hed := handlerErrOut_nil (GF := GF) Ψe
-        iapply HΨ $$ %(Or.inl rfl)
+        iapply HΨ $$ %_ %_ %(Or.inl rfl)
         iframe Hed HSe
         isplitl [Hlt Hcr]
         · iapply etcdRunSlot_back s E γr c
@@ -2186,7 +2186,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
           with ⟨%m, #Hm, %Hmm⟩
         imodintro
         ihave Hed := handlerErrOut_nil (GF := GF) Ψe
-        iapply HΨ $$ %(Or.inl rfl)
+        iapply HΨ $$ %_ %_ %(Or.inl rfl)
         iframe Hed HSe
         isplitl [Hlt Hcr]
         · iapply etcdRunSlot_back s E γr c
@@ -2216,7 +2216,8 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         refine ⟨⟨s0, s1, s2, s3, s4, ?_, h2, h3, s6, s7, s8, h4, ?_, s9⟩, Hkeys⟩
         · rw [h1]
         · rw [h4]; exact h5
-    · obtain ⟨-, Hne⟩ := Herr
+    · have Hrnil := Herr.1
+      obtain ⟨-, Hne⟩ := Herr
       rw [Hmod] at Ht'
       cases Ht'
       -- (kvscw P4, #84) key-not-found only for a refused transaction (`txnErrDesc`)
@@ -2260,7 +2261,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
               rw [Hm]
               iapply Hspec $$ Hr
       imodintro
-      iapply HΨ $$ %(Or.inr Herr.1)
+      iapply HΨ $$ %_ %_ %(Or.inr Hrnil)
       iframe Hed HSe
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
@@ -2289,8 +2290,11 @@ theorem rangeReq_learnerOk (l : Loc) (m : (pbRangeRequest (GF := GF)).M) :
     (pbRangeRequest (GF := GF)).recv l m ⊢ v3rpc.learnerReqOk
       (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l) := by
   simp only [pbRangeRequest]
-  iintro ⟨#Hr, %c, #Hc⟩
-  iapply v3rpc.learnerReqOk_range $$ [$Hr $Hc]
+  iintro ⟨Hr, %c, Hc⟩
+  iapply (v3rpc.learnerReqOk_range l m c)
+  isplitl [Hr]
+  · iexact Hr
+  · iexact Hc
 
 /-- **etcd's `Compact`, as grpc runs it** (as `etcd_rangeMethodMd`, the handler owning its request;
 the client's `kv.Compact`, 2026-11-01). -/
@@ -2333,8 +2337,12 @@ theorem txnReq_learnerOk (l : Loc) (m : (pbTxnRequest (GF := GF)).M) :
     (pbTxnRequest (GF := GF)).recv l m ⊢ v3rpc.learnerReqOk
       (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l) := by
   simp only [pbTxnRequest]
-  iintro ⟨⟨#Hr, -⟩, -, %c, #Hc⟩
-  iapply v3rpc.learnerReqOk_txn $$ [$Hr $Hc]
+  unfold txn.txnRequestIs0U
+  iintro ⟨⟨Hr, -⟩, -, %c, Hc⟩
+  iapply (v3rpc.learnerReqOk_txn l m c)
+  isplitl [Hr]
+  · iexact Hr
+  · iexact Hc
 
 /-- **A `*quotaKVServer`'s `Put`, as grpc runs it, at a metadata-indexed spec** (`etcd_putMethodMd`'s). -/
 theorem etcd_putMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))
@@ -2669,7 +2677,7 @@ theorem etcd_kvRunOksM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   ihave #Hqt := v3rpc.quotaKV_txnHandlerOkMd_of v3rpc.quotaKVServer.wp_Txn (etcdTxnSpecMWl ρ.kv.au (srvTLSId s) E ρ γr wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
-        change iprop(txn.txnRequestIs0U (GF := GF) r m ∗ txnWireOk r m) ⊢ _
+        change iprop(txn.txnRequestIs0U (GF := GF) r m ∗ txnWireOk r m ∗ ∃ c : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r c) ⊢ _
         iintro ⟨Hr, -⟩
         iunfold apply.quotaReqOk
         iright; ileft
@@ -2682,8 +2690,8 @@ theorem etcd_kvRunOksM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   ihave #Hqp := v3rpc.quotaKV_putHandlerOkMd_of v3rpc.quotaKVServer.wp_Put (etcdPutSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
-        change txn.putRequestIsU (GF := GF) r m ⊢ _
-        iintro HrU
+        change iprop(txn.putRequestIsU (GF := GF) r m ∗ ∃ c : EtcdPb.PutReqC, EtcdPb.putReqRoC r c) ⊢ _
+        iintro ⟨HrU, -⟩
         ihave Hr := txn.putRequestIsU_base r m $$ HrU
         iunfold apply.quotaReqOk
         ileft

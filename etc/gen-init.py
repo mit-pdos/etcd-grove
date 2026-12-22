@@ -4266,7 +4266,7 @@ specs; until 2026-11-19 the trust-boundary axioms `<X>_init`),
     },
     finish=(['ipersist HtoGRPCErrorMap', 'ipersist HclientRequests',
              'ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []',
-             '· iapply isPkgInit_access $$ Hd22',
+             '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.v3rpc.rpctypes}',
              'icases Hri with ⟨-, ⟨%eRCP, #RCPa, #RCPs, -⟩, -, -, -, -, -, -, ⟨%eNSL, #HNSL, -, -, #SNSL⟩, -, -, ' +
              # (#101 item 7, "stream context (4)") `ErrGRPCNoLeader`'s conjunct ends with its type fact
              ', '.join(f'⟨%eV{i}, #V{i}a, #V{i}b, -⟩' if i == _V_ERRS.index('ErrGRPCNoLeader') else f'#V{i}'

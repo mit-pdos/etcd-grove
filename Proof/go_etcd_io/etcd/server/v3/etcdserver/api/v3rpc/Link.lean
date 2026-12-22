@@ -848,7 +848,7 @@ theorem wp_logExpensiveRequestStats :
 
 theorem wp_logUnaryRequestStats [HasExt Net.netExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.v3rpc.logUnaryRequestStats.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.logUnaryRequestStats.wp_proof _root_.Perennial.time.wp_Since peer.wp_FromContext proto.wp_SizePb pbRangeReqC_codecOk_linked pbPutReqC_codecOk_linked pbDelRangeReqC_codecOk_linked pbReqOpC_codecOk_linked pbRangeRespC_codecOk_linked pbPutRespC_codecOk_linked pbDelRangeRespC_codecOk_linked pbTxnRespC_codecOk_linked RangeResponse.wp_GetCount DeleteRangeResponse.wp_GetDeleted TxnResponse.wp_GetSucceeded TxnRequest.wp_GetSuccess TxnRequest.wp_GetFailure RangeRequest.wp_String DeleteRangeRequest.wp_String loggablePutRequest.wp_String wp_NewLoggablePutRequest wp_NewLoggableTxnRequest wp_logGenericRequestStats wp_logExpensiveRequestStats
+  EtcdGrove.v3rpc.logUnaryRequestStats.wp_proof _root_.Perennial.time.wp_Since peer.wp_FromContext proto.wp_SizePb pbRangeReqC_codecOk_linked pbPutReqC_codecOk_linked pbDelRangeReqC_codecOk_linked pbReqOpC_codecOk_linked pbRangeRespC_codecOk_linked pbPutRespC_codecOk_linked pbDelRangeRespC_codecOk_linked pbTxnRespC_codecOk_linked RangeResponse.wp_GetCount DeleteRangeResponse.wp_GetDeleted TxnResponse.wp_GetSucceeded TxnRequest.wp_GetSuccess TxnRequest.wp_GetFailure RangeRequest.wp_String DeleteRangeRequest.wp_String loggablePutRequest.wp_String wp_NewLoggablePutRequest _root_.Perennial.EtcdGrove.txn.wp_NewLoggableTxnRequest wp_logGenericRequestStats wp_logExpensiveRequestStats
 
 theorem wp_newLogUnaryInterceptor [HasExt Net.netExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.v3rpc.newLogUnaryInterceptor.spec (GF := GF) (hG := hG) :=

@@ -1028,11 +1028,7 @@ theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [Ha
       iunfold idCred
       ipureintro; exact Hrb48
     isplitr
-    · iexact Hil
-    isplitr
     · iexact Him
-    isplitr
-    · iexact HilNR
     iexact HimNR
   -- the Lease entries
   imod leaseEntries C.A [ims, is] regs sregs il im iu (by rw [hA]; rfl) Hrb48 HT hnd $$ [] with #Hlse

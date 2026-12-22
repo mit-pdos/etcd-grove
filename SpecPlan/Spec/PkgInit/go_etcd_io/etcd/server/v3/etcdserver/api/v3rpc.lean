@@ -23,6 +23,7 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.features
 public import Perennial.Proof.time.Base
 public import Perennial.Proof.unicode.utf8.Base
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.metadata
+public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.peer
 public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.proto
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.types

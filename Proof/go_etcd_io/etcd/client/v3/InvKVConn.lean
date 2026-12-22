@@ -1973,7 +1973,7 @@ def pbPutResponse : ProtoMsg GF where
 
 instance pbPutResponse_send_persistent (l : Loc) (m : (pbPutResponse (GF := GF)).M) :
     Persistent ((pbPutResponse (GF := GF)).send l m) := by
-  simp only [pbPutResponse]; infer_instance
+  simp only [pbPutResponse]; unfold putRespSend; infer_instance
 
 open Iris.ProofMode in
 /-- The sender's frozen response is one an interceptor may read. -/
@@ -2008,7 +2008,7 @@ def pbRangeResponse : ProtoMsg GF where
 
 instance pbRangeResponse_send_persistent (l : Loc) (m : (pbRangeResponse (GF := GF)).M) :
     Persistent ((pbRangeResponse (GF := GF)).send l m) := by
-  simp only [pbRangeResponse]; infer_instance
+  simp only [pbRangeResponse]; unfold rangeRespSend; infer_instance
 
 open Iris.ProofMode in
 /-- The sender's frozen response is one an interceptor may read. -/
@@ -2057,7 +2057,7 @@ def pbDeleteRangeResponse : ProtoMsg GF where
 
 instance pbDeleteRangeResponse_send_persistent (l : Loc) (m : (pbDeleteRangeResponse (GF := GF)).M) :
     Persistent ((pbDeleteRangeResponse (GF := GF)).send l m) := by
-  simp only [pbDeleteRangeResponse]; infer_instance
+  simp only [pbDeleteRangeResponse]; unfold delRespSend; infer_instance
 
 open Iris.ProofMode in
 /-- The sender's frozen response is one an interceptor may read. -/
@@ -2132,7 +2132,7 @@ def pbTxnResponse : ProtoMsg GF where
 
 instance pbTxnResponse_send_persistent (l : Loc) (m : (pbTxnResponse (GF := GF)).M) :
     Persistent ((pbTxnResponse (GF := GF)).send l m) := by
-  simp only [pbTxnResponse]; infer_instance
+  simp only [pbTxnResponse]; unfold txnRespSend; infer_instance
 
 open Iris.ProofMode in
 /-- The sender's frozen response is one an interceptor may read. -/

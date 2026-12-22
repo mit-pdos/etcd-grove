@@ -10,6 +10,7 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.membershippb
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.mvccpb
 public import SpecPlan.Spec.PkgInit.models_lab.pbcodec
 public import Perennial.Proof.sync.atomic.Base
+public import SpecPlan.Spec.PkgInit.github_com.golang.protobuf.proto
 public import Perennial.Proof.context.Base
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc
 

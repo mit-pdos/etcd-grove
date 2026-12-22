@@ -29,8 +29,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`newLogUnaryInterceptor(s)`** returns a transparent interceptor (`srvInterceptorOk`, for any
-requests), whose run holds a reader slot of `s.lgMu` (`s.Logger()`, after the handler): it calls
+/-- **`newLogUnaryInterceptor(s)`** returns a transparent interceptor (`srvInterceptorOk`, for
+requests the interceptors may read, `v3rpc.learnerReqOk`; until 2026-12-22 for any), whose run holds a reader slot of `s.lgMu` (`s.Logger()`, after the handler): it calls
 the handler and, the logger a zap logger (premise fixes 6), logs the call in a deferred `logUnaryRequestStats`
 with `s.Cfg.WarningUnaryRequestDuration`. (kvnr G1c, 2026-12-10) It refuses nothing
 (`srvInterceptorNR`): it has no error of its own (`interceptor.go:79-89`, `resp, err := handler(ctx,

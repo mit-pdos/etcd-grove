@@ -31,7 +31,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 
-theorem wp_Server_maintenance [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem wp_Server_maintenance [HasExt netExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [ThreadBoundLe GF (2 ^ 30)] :
     v3rpc.Server.withMaintenance (GF := GF) (fun _ _ => iprop(True)) maintenanceAt :=
   v3rpc.wp_Server_withMaintenance _ _ (constructMaintenance_of_hash v3rpc.wp_NewMaintenanceServer_hash)

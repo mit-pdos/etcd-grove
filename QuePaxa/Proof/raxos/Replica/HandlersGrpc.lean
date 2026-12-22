@@ -46,6 +46,23 @@ theorem rrIn_of_rrOk (rr : RR) (h : rrOk rr) : rrIn rr :=
   ⟨h.1, fun p hp => ⟨(h.2.1 p hp).1, (h.2.1 p hp).2.1, (h.2.1 p hp).2.2.1⟩,
     fun p hp => ⟨(h.2.2 p hp).1, (h.2.2 p hp).2.1, (h.2.2 p hp).2.2.1⟩⟩
 
+/-! None of the three replies is a KV response (`srvOutOk_other`). -/
+
+theorem pbRecorderResponseT_notKv : ¬ kvRespTy (pbRecorderResponseT (GF := GF)).ty := by
+  simp [kvRespTy, pbRecorderResponseT, RecorderResponse.ty, go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty, go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty]
+
+theorem pbDecideResponseT_notKv : ¬ kvRespTy (pbDecideResponseT (GF := GF)).ty := by
+  simp [kvRespTy, pbDecideResponseT, DecideResponse.ty, go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty, go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty]
+
+theorem pbEmptyT_notKv : ¬ kvRespTy (pbEmptyT (GF := GF)).ty := by
+  simp [kvRespTy, pbEmptyT, Empty.ty, go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty, go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty]
+
 /-- **`GRPCConnection.ESP` meets `/Consensus/ESP`'s spec at recorder `k`** (any resource `S`). -/
 theorem esp_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
@@ -88,7 +105,8 @@ theorem esp_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
     iexact Hcase
   isplitr
   · iapply handlerErrOut_nil
-  · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+  · iapply (srvOutOk_other (pbRecorderResponseT (GF := GF)).ty _ _ pbRecorderResponseT_notKv)
+    iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
 
 /-- **`GRPCConnection.FetchBatches` meets `/Consensus/FetchBatches`' spec** (any resource `S`). -/
 theorem fetch_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
@@ -126,7 +144,8 @@ theorem fetch_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
     ipureintro; exact Hfit
   isplitr
   · iapply handlerErrOut_nil
-  · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+  · iapply (srvOutOk_other (pbDecideResponseT (GF := GF)).ty _ _ pbDecideResponseT_notKv)
+    iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
 
 /-- **`GRPCConnection.InformDecision` meets `/Consensus/InformDecision`'s spec** (any resource
 `S`). -/
@@ -160,7 +179,8 @@ theorem inform_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
     iexact HΦ
   isplitr
   · iapply handlerErrOut_nil
-  · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+  · iapply (srvOutOk_other (pbEmptyT (GF := GF)).ty _ _ pbEmptyT_notKv)
+    iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
 
 /-- **Every reply `Consensus`' table lets a handler send fits** (`grpcRepliesBounded`, what `Serve`'s
 token asks: plan §8 F8): the registered reply models' `send` carry the size (the interface laws

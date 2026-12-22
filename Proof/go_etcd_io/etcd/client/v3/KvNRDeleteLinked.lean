@@ -208,7 +208,7 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     icases Hev with ⟨%e', -, %He'⟩
     imodintro
     ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
-    iapply HΨ $$ %(Or.inr Hrnil)
+    iapply HΨ $$ %_ %_ %(Or.inr Hrnil)
     iframe Hed HSe Hnr
     isplitl [Hlt Hc0]
     · iapply etcdRunSlot_back s E γr (W64 0)
@@ -242,7 +242,7 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       ipersist Hl
       imodintro
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
-      iapply HΨ $$ %(Or.inl rfl)
+      iapply HΨ $$ %_ %_ %(Or.inl rfl)
       iframe Hed HSe Hnr
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
@@ -271,7 +271,7 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       icases Hep with ⟨Hlt, -⟩
       imodintro
       ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
-      iapply HΨ $$ %(Or.inr Herr.1)
+      iapply HΨ $$ %_ %_ %(Or.inr Herr.1)
       iframe Hed HSe Hnr
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)

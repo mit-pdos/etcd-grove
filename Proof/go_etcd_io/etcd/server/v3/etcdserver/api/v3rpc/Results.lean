@@ -3724,7 +3724,7 @@ handler acts only after the row's check, for the request's principal) is in the 
 reviewed per row; that a client reaches only these handlers on the client port (its HTTP side is
 untranslated), and anything of the peer port, are outside the statement (§2.2, "What it does not
 prove"). -/
-theorem client_port_mediated [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem client_port_mediated [HasExt Net.netExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     v3rpc.Server.spec (GF := GF) (hG := hG) ∧
     (∀ (q pw ql pc pa pm : Loc) (regs sregs : List (GoString × GoFunc × GoInterface)),
       v3rpc.serverRegsOk q pw ql pc pa pm regs sregs →

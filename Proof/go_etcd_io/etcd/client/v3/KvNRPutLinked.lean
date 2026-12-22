@@ -247,7 +247,7 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       iintro -
       iapply HΨe
       ipureintro; exact Or.inr (v3rpc.putCheck_desc hc)
-    iapply HΨ $$ %(Or.inr Hrnil)
+    iapply HΨ $$ %_ %_ %(Or.inr Hrnil)
     iframe Hed HSe Hnr
     isplitl [Hlt Hc0]
     · iapply etcdRunSlot_back s E γr (W64 0)
@@ -302,7 +302,7 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       imod Hrv with #Hrv
       imodintro
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
-      iapply HΨ $$ %(Or.inl rfl)
+      iapply HΨ $$ %_ %_ %(Or.inl rfl)
       iframe Hed HSe Hnr
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
@@ -345,7 +345,7 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
             icases Hk with ⟨-, Hk⟩
             rw [Hm]
             iapply Hk $$ Hr
-      iapply HΨ $$ %(Or.inr Herr.1)
+      iapply HΨ $$ %_ %_ %(Or.inr Herr.1)
       iframe Hed HSe Hnr
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
@@ -483,8 +483,8 @@ theorem etcd_putRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   ihave #Hqp := quotaKV_putHandlerNRMd (etcdPutSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
-        change txn.putRequestIsU (GF := GF) r m ⊢ _
-        iintro HrU
+        change iprop(txn.putRequestIsU (GF := GF) r m ∗ ∃ c : EtcdPb.PutReqC, EtcdPb.putReqRoC r c) ⊢ _
+        iintro ⟨HrU, -⟩
         ihave Hr := txn.putRequestIsU_base r m $$ HrU
         iunfold apply.quotaReqOk
         ileft
