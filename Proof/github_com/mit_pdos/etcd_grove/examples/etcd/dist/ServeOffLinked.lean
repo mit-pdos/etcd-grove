@@ -242,7 +242,7 @@ theorem serverRegsOk_kvSReg {q pw ql pc pa pm : Loc} {regs sregs : List (GoStrin
 `etcdRangeStreamDnUV` at KV names `γk` agreeing with the member's: the read's raft witness (`E.Nx`, `kvNxOn`) is
 the model of a committed raft log `A`, read on the cluster's requested-entry log (`srvReqLogLb_of_rlogLb`) as a
 lower bound `L₀` of `γk.rlog` (`kvInv`'s tie) at the same model (`kvModel_eqv`, `kvModel_congr`). -/
-theorem rangeDn_V (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γk : KVNames)
+theorem rangeDn_V (hrb : receiptBound GF ≤ 2 ^ 62) (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γk : KVNames)
     (hk : kvCongr γr.kv γk) (tok : Option GoString) (γs : StreamNames) (j : Nat) (m : EtcdPb.RangeStreamRespC) :
     srvKVInvsU (GF := GF) s E γr ⊢ rangeDn au s E γs tok j m -∗ etcdRangeStreamDnUV γk γs j m := by
   iintro #H Hd
@@ -252,7 +252,8 @@ theorem rangeDn_V (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (�
   iunfold rangeDn at Hd
   icases Hd with ⟨%o, %L, %F, %sv, %c, %n, %cid, %mid, Hup, Hdn, Hrd, -, %Hp⟩
   iunfold rangeStreamReadOk at Hrd
-  icases Hrd with ⟨-, Hnx, -, %Hw⟩
+  icases Hrd with ⟨-, Hnx, Hrc, %Hw⟩
+  ihave %Hch := preceipt_lt _ $$ Hrc
   rw [HNx]
   iunfold kvNxOn at Hnx
   icases Hnx with ⟨%A, #HA, %hA⟩
@@ -291,7 +292,7 @@ theorem rangeDn_V (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (�
   ipureintro
   obtain ⟨hj, hmsg, hin, hex⟩ := Hp
   obtain ⟨hwf, h2, h63, -, hrev, hrv⟩ := Hw
-  refine ⟨hj, hmsg, hin, ?_, hwf, h2, h63, hrev, hrv, hex⟩
+  refine ⟨hj, hmsg, hin, ?_, hwf, h2, h63, by omega, hrev, hrv, hex⟩
   rw [hc, ← hm]
   exact hA.1.symm
 
@@ -303,7 +304,8 @@ theorem rsEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     (γk : KVNames) (hk : kvCongr ρ.rd.kv γk) (ics : List GoFunc) (ims is : GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (Hsreg : v3rpc.kvSReg q ∈ sregs) (Hnd : ((regs ++ sregs).map Prod.fst).Nodup)
-    (hany : E.authMode ≠ .any) (HL : srvLevels (GF := GF)) (Hms : v3rpc.ServerMethodSets) :
+    (hany : E.authMode ≠ .any) (HL : srvLevels (GF := GF)) (Hms : v3rpc.ServerMethodSets)
+    (hrb : receiptBound GF ≤ 2 ^ 62) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.quotaKVServerAt q
@@ -353,7 +355,7 @@ theorem rsEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   · iexact Hspec
   isplitr
   · iintro !> %md %γ %j %r Hd
-    iapply (rangeDn_V ρ.kv.au s E ρ.rd γk hk (auth.mdTokenOf md) γ j r) $$ Hkvi Hd
+    iapply (rangeDn_V hrb ρ.kv.au s E ρ.rd γk hk (auth.mdTokenOf md) γ j r) $$ Hkvi Hd
   iexact Hrun
 
 /-- **A registered unary method that never refuses serves its entry** (flagged `nr`): its name is no stream's
@@ -1223,7 +1225,7 @@ theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [Ha
       cases hkv
       have hany : E.authMode ≠ .any := by obtain ⟨γa, h⟩ := hM; rw [h]; intro h'; cases h'
       iapply (rsEnt_served q p s C.A cid mid' C.n E ρ Γ.kv hk [il, im, iu] ims is regs sregs
-        (serverRegsOk_kvSReg Hregs) hnd hany HL Hms)
+        (serverRegsOk_kvSReg Hregs) hnd hany HL Hms Hrb62)
       iframe #
     iapply (kvEnts_served Γ.kv wl q il im iu [ims, is] regs sregs Hkv hnd name e hkv hrs)
     iexact Hkvr

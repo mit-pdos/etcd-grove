@@ -475,7 +475,8 @@ abbrev rangeStreamRespWire : ProtoWire :=
 /-- **The `j`th message `m` of a range stream `γs` at the view** (persistent; #101 item 7, 2026-12-22): for the
 stream's request `o` and the `j` messages `L` before `m`, `m` carries a chunk `c` (`rangeChunkMsgOk`, the header at
 some cluster and member ids), its keys in `o`'s range, served from a read `sv` whose log is the KV model of a
-lower bound `A` of the cluster's requested-entry log (`γk.rlog`, as `kvRevLbZ`), well formed and small, `o`'s
+lower bound `A` of the cluster's requested-entry log (`γk.rlog`, as `kvRevLbZ`), well formed and small (fewer than
+`2 ^ 62` changes: the member's receipt), `o`'s
 revision not after its header's and `sv.rv` the revision a `Range` of `o` reads there; and when `o` is served
 exactly at `sv` (`rangeExact`), the key-values sent before `m` are a prefix of the range's result at `sv` and `c`
 its slice at their count (`rangeChunkAt`). The member's `v3rpc.rangeDn` with its store's facts read on the
@@ -487,6 +488,7 @@ def etcdRangeStreamDnV (γk : KVNames) (γs : StreamNames) (j : Nat) (m : RangeS
     ⌜L.length = j ∧ rangeChunkMsgOk c cid mid m ∧
       (∀ kv ∈ c.kvs, auth.inRange o.key o.base.rangeEnd kv.key) ∧
       sv.log = kvModel γk A ∧ mvcc.LogWf' sv.log ∧ 2 ≤ sv.log.length ∧ sv.log.length + 3 ≤ 2 ^ 63 ∧
+      mvcc.logCh sv.log < 2 ^ 62 ∧
       sint.Z o.base.rev ≤ sint.Z sv.hdr ∧ sv.rv = sint.nat (mvcc.rangeRev sv.hdr o.base.rev) ∧
       (rangeExact o sv → rsKvs L = (rstream.streamKvs o sv.st).take (rsKvsLen L) ∧
         rangeChunkAt o sv (rsKvsLen L) c)⌝)
