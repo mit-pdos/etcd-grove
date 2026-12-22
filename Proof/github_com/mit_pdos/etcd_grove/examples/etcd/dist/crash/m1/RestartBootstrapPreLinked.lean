@@ -482,6 +482,10 @@ theorem bootstrap.wp_restartWalkPreH [HasExt reflectExt]
     · iframe Hopen; iframe Hbk HB HSCclose; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   subst Heq
+  -- (2026-12-22) the version field's tie at the rest model's buckets, as the image's
+  ihave Hdone := bootClusterDoneR_bk (bk' := (restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).bk) (fun hv => by
+    have h := walkR.on_clusterVerIn d.P HI (schema.kb_RB d _ (by decide)) (min (uint.nat (metaIdx Dn)) γ.boot.length) hv
+    rw [Hk0] at h; exact h) $$ Hdone
   try wp_auto
   -- (22-25) conf state from backend members at `(TMs r, PrR, Hk)`
   icases snapCC_meta_open v.snapshot' _ $$ Hsnap with ⟨%pm, %Hsnn, Hsmeta, Hsm, Hsclose⟩

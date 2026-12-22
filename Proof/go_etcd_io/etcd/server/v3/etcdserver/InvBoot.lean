@@ -532,7 +532,8 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- `bootstrap` made them: the boot log's (`memBoot`, the members whose JSON the bootstrap
     -- entries' contexts are, each with its entry's node as its id: `ccMemberAt`, 2026-11-02, the
     -- backend-auth-split stage)
-    "Hmem" ∷ membership.clusterMem bc.cl' (memBoot γ.boot) ∗
+    -- (2026-12-22) with the apply thread's half of the version field
+    "Hmem" ∷ (membership.clusterMem bc.cl' (memBoot γ.boot) ∗ membership.clusterVerTie bc.cl' restBootBk) ∗
     -- the consistent index and the apply protocol
     -- (2026-11-01, the user's decision, "bootOk's boot metadata": until then also `γA.m0 = (0, 0)`,
     -- a literal; now the data's facts `Hm0` and `HmEmpty`)

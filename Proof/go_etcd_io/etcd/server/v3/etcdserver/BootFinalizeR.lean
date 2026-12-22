@@ -61,9 +61,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The cluster `c` after a restart's `Finalize`, as `bootOkR` names it** (see the file header): its
 rows `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem Hclnn`, at the cluster id `cid`, on the backend at `be`, its in-memory
-members `mem`. -/
+members `mem`; (2026-12-22) with the apply thread's half of the version field, tied to the buckets `bk` (the image's:
+`Recover` loads a version only from its `cluster` bucket). -/
 def bootClusterDoneR (c be : Loc) (cid : w64) (mem : GMap w64 apply.MemberM)
-    (U : w64 → Option (List GoString)) : IProp GF :=
+    (U : w64 → Option (List GoString)) (bk : GMap GoString backend.BktData) : IProp GF :=
   iprop("#Hcl" ∷ rnClusterOk c ∗ "#Hrc" ∷ membership.isRaftCluster c ∗
     -- (lease 7(b), 2026-12-09) at the members' peer URLs (the lock invariant's `U`); (F12 F-1, 2026-12-10,
     -- ledger) at the restart's URL map `U` (`Finalize`'s `Ur`; until then `membership.memUrls mem`)
@@ -72,10 +73,22 @@ def bootClusterDoneR (c be : Loc) (cid : w64) (mem : GMap w64 apply.MemberM)
     "#Hclg" ∷ (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
     "Hvcn" ∷ (∃ v : Loc, membership.rcVersionChangedAddr c ↦ v) ∗
     "HclBe" ∷ clusterBeOnU c be U ∗
-    "Hmem" ∷ membership.clusterMem c mem ∗
+    "Hmem" ∷ (membership.clusterMem c mem ∗ membership.clusterVerTie c bk) ∗
     -- (2026-12-11, ledger "`bootClusterRows.spec` …": until then from the law `bootClusterRowsR.spec`) the cluster
     -- not nil (`clusterBuiltR`'s, `NewCluster`'s allocation)
     "%Hclnn" ∷ ⌜c ≠ null⌝)
+
+/-- `bootClusterDoneR` at other buckets that hold a cluster version when `bk` does (the rest model's, the image's). -/
+theorem bootClusterDoneR_bk {c be : Loc} {cid : w64} {mem : GMap w64 apply.MemberM}
+    {U : w64 → Option (List GoString)} {bk bk' : GMap GoString backend.BktData}
+    (h : apply.clusterVerIn bk → apply.clusterVerIn bk') :
+    bootClusterDoneR (GF := GF) c be cid mem U bk ⊢ bootClusterDoneR c be cid mem U bk' := by
+  unfold bootClusterDoneR
+  iintro ⟨#H1, #H2, #H3, #H4, #H5, H6, H7, ⟨H8, H9⟩, %H10⟩
+  iframe H1 H2 H3 H4 H5 H6 H7 H8
+  isplitl [H9]
+  · iapply membership.clusterVerTie_mono c h $$ H9
+  ipureintro; exact H10
 
 /-- (bootstrap restart S5, 2026-12-03, sixth session) **The constructor's post with the tracked buckets idle**
 (`backend.newPostK` with `rbOwnIn` of every bucket in place of `rbOwn`): what `Finalize` leaves (its `SetBackend`
@@ -139,25 +152,26 @@ theorem newPostKMIn_to_bootNewPostIn (γ : backend.BNames) (P : backend.BParams)
 
 /-- **The version slot of a loaded version**: `c.version` nil (the ghost variable at `false`) or a
 read-only version whose rendering parses (at `true`), at a fresh ghost variable; (AR-8) with the apply
-thread's half of it at the same value. -/
+thread's share of it at the same value and (2026-12-22) its half of the field. -/
 theorem membership.rcVerSlot_recovered (c vp : Loc) :
     membership.rcVersionAddr c ↦ vp ∗
       (⌜vp = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version,
         vp ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝) ⊢
     |==> ∃ (γcv : GName) (b : Bool),
-      membership.rcVerSlot (GF := GF) c γcv ∗ ghostVar γcv (1 : Qp).half b := by
+      membership.rcVerSlot (GF := GF) c γcv ∗ membership.rcVerSh γcv b ∗
+      membership.rcVersionAddr c ↦{DFrac.own (1 : Qp).half} vp := by
   iintro ⟨Hv, Hor⟩
   icases Hor with (%Hn | Hx)
   · subst Hn
-    imod membership.rcVerSlot_boot c $$ Hv with ⟨%γcv, Hslot, Ha⟩
+    imod membership.rcVerSlot_boot c $$ Hv with ⟨%γcv, Hslot, Ha, Hv⟩
     imodintro
     iexists γcv, false
-    iframe Hslot Ha
-  · imod ghostVar_alloc (GF := GF) true with ⟨%γcv, Ha⟩
-    ihave ⟨Ha, Ha'⟩ := (ghostVar_split_half γcv 1 true).1 $$ Ha
+    iframe Hslot Ha Hv
+  · imod membership.rcVerSh_alloc (GF := GF) true with ⟨%γcv, Ha, Ha'⟩
+    icases membership.rcVersion_halve c vp $$ Hv with ⟨Hv, Hv'⟩
     imodintro
     iexists γcv, true
-    iframe Ha'
+    iframe Ha' Hv'
     unfold membership.rcVerSlot
     iexists vp, true
     iframe Hv Ha

@@ -139,12 +139,12 @@ theorem bootstrappedCluster.Finalize.wp_freshWriter
   ipersist Hcid
   ipersist Hclg
   icases membership.memAt_halve bc.cl' ms _ $$ Hmem0 with ⟨HmemL, HmemA⟩
-  imod membership.rcDgSlot_fresh bc.cl' dp _ $$ [Hdgf Hdgp] with Hdg
+  imod membership.rcDgSlot_fresh bc.cl' dp _ (fun h => absurd h (by decide)) $$ [Hdgf Hdgp] with Hdg
   · iframe Hdgf Hdgp
   imod membership.rcLockInv_boot bc.cl' ms _
       (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')) rp
       ⟨hsz, membership.memUrlsOk_self _⟩ (bootGo.memMap_voters _ _)
-      $$ [HmemL Hrm Hrmm Hver Hdg] with ⟨%γcv, Hinv, Hhalf⟩
+      $$ [HmemL Hrm Hrmm Hver Hdg] with ⟨%γcv, Hinv, Hhalf, Hvf⟩
   · isplitl [HmemL]
     · iexact HmemL
     isplitr
@@ -266,7 +266,12 @@ theorem bootstrappedCluster.Finalize.wp_freshWriter
     · ipureintro; exact Hclnn
     isplitl [HclBe]
     · iexact HclBe
-    iexact HcM
+    isplitl [HcM]
+    · iexact HcM
+    iunfold membership.clusterVerTie
+    iexists null
+    iframe Hvf
+    ipureintro; exact fun h => absurd rfl h
   · ileft
     ipureintro; exact herr
 

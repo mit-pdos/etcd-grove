@@ -144,6 +144,15 @@ def dispatchKind (rq : IRRModel) : ReqKind :=
   else if rq.authRoleList then .authRoleList
   else .none
 
+/-- A request dispatched to `ClusterVersionSet` carries one. -/
+theorem clusterVersionSet_of_kind {rq : IRRModel} (h : dispatchKind rq = .clusterVersionSet) :
+    ∃ v, rq.clusterVersionSet = some v := by
+  unfold dispatchKind at h
+  split at h
+  · rename_i hs; exact Option.isSome_iff_exists.1 hs
+  · repeat (split at h; · cases h)
+    cases h
+
 theorem ite_eq_iff' {α : Sort _} {c : Prop} [Decidable c] {a b k : α} :
     (if c then a else b) = k ↔ (c ∧ a = k) ∨ (¬c ∧ b = k) := by
   by_cases h : c <;> simp [h]

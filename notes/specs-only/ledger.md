@@ -8,6 +8,29 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: a set cluster version is never nil again, and an enabled downgrade's target is one the monitor may take (#102 item 11; zeldovich-proving-2, branch `p2-vermon-ver/2026-12-22`)
+
+- **Spec.** `RaftCluster.Version.spec`, `RaftCluster.SetVersion.spec`, `RaftCluster.Recover.spec`, `Recover.specFolded`;
+  `RaftCluster.DowngradeInfo.spec`, `serverVersionAdapter.GetDowngradeInfo.spec`, `EtcdServer.DowngradeInfo.spec`,
+  `RaftCluster.SetDowngradeInfo.spec`. Their vocabulary: `rcVerSlot`, `rcVerAppAt`, `rcDgSlot`, `clusterBeOnU`, `srvRestOwn`.
+  On the way to `Recover`: `EtcdServer.applySnapshot.spec`, `applyAll.spec`, `applyEntryNormal.spec`; for the boot,
+  `bootClusterDone`, `bootClusterDoneR`, `bootOkK`, `bootOkRK` (their `Hmem` row).
+- **Defect.** Too weak. `Version` said nothing of a second call, and since AR-8 `Recover` could load nil over a set version. But
+  `getMembersVersions` (`cluster_util.go`) and `updateClusterVersionV3` (`server.go`) read `cl.Version()` twice: `if
+  cl.Version() != nil { cv = cl.Version().String() }`. `DowngradeInfo` said nothing of an enabled record's target, which
+  the monitor parses with `semver.Must`.
+- **Evidence.** `c.version` is written by `NewCluster` (nil), `SetVersion` (not nil) and `UnsafeLoad` (the image's
+  `clusterVersion` key). A snapshot applied to a running server is of a committed log that extends the applied one, and no
+  request deletes that key: `clusterVerIn_restModelAt`.
+- **Change.** The version slot's ghost shares are `rcVerSh`: persistent once the version is set, so `Version` gives `verKept`.
+  The apply thread owns half of the field `c.version`, with the fact that a set version has its key in the tracked buckets
+  (`clusterVerTie c bk`), next to `clusterMem` in `srvRestOwn`. `SetVersion` borrows the half; `Recover` takes the tie at the
+  image's buckets and returns it. `applySnapshot` takes `clusterVerIn r0.bk → clusterVerIn (image)`, which `applyAll`'s caller
+  proves from the two logs. `applyEntryNormal` takes `clusterVerReplay`: an entry the backend already holds has its version
+  key there. `rcDgSlot`'s record satisfies `Enabled → version.targetOk TargetVersion`; `DowngradeInfo` returns that and
+  `SetDowngradeInfo` requires it (`DowngradeInfoSet`'s caller has it: no committed request sets a downgrade today).
+- **Trust.** No axiom, trusted code or top-level statement changes.
+- **Decision.** Design by the session's lead, 2026-12-22. AR-8's false claim is not back: `Recover` now has the premise it lacked.
 ## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)
 
 - **Spec.** New: `New_user_dist.specF`, `newUserClient.specF`, `aaPwRefused.spec`. Changed: the workload's own session

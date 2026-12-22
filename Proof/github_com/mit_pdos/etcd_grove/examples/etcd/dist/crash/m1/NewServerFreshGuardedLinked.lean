@@ -2021,9 +2021,11 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   · iexact Hmembers
   ihave #Hmbpkg : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
+  icases Hmem with ⟨Hmem, Hvt⟩
   wp_apply (members_wp_dir hMem bc.cl' (memBoot γ.boot) ps dir HmdB) $$ [Hmem]
     as %msl ⟨%mps, %Hmps, Hmsl, Hmso, Hmem⟩
   · iframe #; iframe Hmem
+  icombine Hmem Hvt as Hmem
   ihave %Hmsll := ownSlice_len _ _ _ $$ Hmsl
   simp only [List.length_map] at Hmsll
   have Hpsl : mps.length ≤ 2 ^ 20 := by

@@ -908,7 +908,9 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- [R2c] the cluster's in-memory members, recovered from the backend's buckets (`Finalize`'s `cl.Recover`), the image's
     -- members at its committed log `L` (`bkRestAt`), in place of the boot log's
     -- (F12 (A3)) at the applied prefix's members (`restModelAt`; `restModel`'s at `bootLen ≤ i`, `restModelAt_full`)
-    "Hmem" ∷ membership.clusterMem bc.cl' (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem ∗
+    -- (2026-12-22) with the apply thread's half of the version field
+    "Hmem" ∷ (membership.clusterMem bc.cl' (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem ∗
+      membership.clusterVerTie bc.cl' (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).bk) ∗
     -- the consistent index and the apply protocol
     "%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
     -- (keepfix (c), step 1) the certificate-free triple predicate (step 2: `srvCITriple`); (bootstrap restart

@@ -290,9 +290,11 @@ theorem bootstrap.wp_proof
   · iexact Hzlg
   iunfold bootClusterDone at Hdone
   iNamed Hdone
+  icases Hmem with ⟨Hmem, Hvt⟩
   wp_apply (hRaft cfg U c sto.wal' bc bw (DFrac.own 1) (DFrac.own 1) Hfresh.1 Hcok Hbc.2.2 Hidr Hune hhw hst
       hents hsnap) $$ [Hc Hbw Hrauth Hmem] as %rl ⟨%bv, Hr, Hraft, Hc, Hbw, Hmem⟩
   · iframe Hc Hbw Hrauth Hmem; iframe #
+  icombine Hmem Hvt as Hmem
   -- the record, and `bootOk` from its parts
   iapply HΦ
   iright
