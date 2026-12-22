@@ -44,60 +44,56 @@ theorem memberUpAt_healthRead (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (
       memberUpAt au K s ρ E₀ lg γn id m γl ready high Ready df ∗
       ∃ (E : apply.AEnv GF) (γw : GName), ⌜envAgree E E₀ ∧ ρ.kv.au = au⌝ ∗
         etcdhttp.healthReadSrv s E { ρ with wait := γw } ρ.rd ∗ srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd := by
-  iintro H
-  iunfold memberUpAt at H
-  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc,
-    #Hlrd, Hright, Hcca⟩
-  ihave ⟨Hauth, #Hlb, #Hroot⟩ : iprop((bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗
-        memberRegistry E ρ.rd.raft ∗ srvRootAuthAt s E.authMode ∗
-        (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high))) else
-      if m = .none then srvAuthLb s E else
-        iprop(srvAuthLb s E ∗ (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high)))) ∗
-      srvAuthLb s E ∗ □ (⌜ρ.kv.au = true⌝ → srvRootAuthAt s E.authMode)) $$ [Hauth]
-  · cases au
-    · simp only [Bool.cond_false]
-      ihave ⟨Hauth, #Hlb⟩ : iprop((if m = .none then srvAuthLb s E else
+  cases df
+  all_goals
+    iintro H
+    iunfold memberUpAt at H
+    icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc,
+      #Hlrd, Hright, Hcca⟩
+    ihave ⟨Hauth, #Hlb, #Hroot⟩ : iprop((bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗
+          memberRegistry E ρ.rd.raft ∗ srvRootAuthAt s E.authMode ∗
+          (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high))) else
+        if m = .none then srvAuthLb s E else
           iprop(srvAuthLb s E ∗ (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high)))) ∗
-          srvAuthLb s E) $$ [Hauth]
-      · split
-        · icases Hauth with #Hlb
-          iframe Hlb
-        · icases Hauth with ⟨#Hlb, Hr⟩
-          iframe Hlb Hr
-      iframe Hauth Hlb
-      iintro !> %h
-      rw [HE.2.1] at h; cases h
-    · simp only [Bool.cond_true]
-      icases Hauth with ⟨#Hlb, #Hstore, #Hreg, #Hroot, Hr⟩
-      iframe Hlb Hstore Hreg Hr
+        srvAuthLb s E ∗ □ (⌜ρ.kv.au = true⌝ → srvRootAuthAt s E.authMode)) $$ [Hauth]
+    · cases au
+      · simp only [Bool.cond_false]
+        ihave ⟨Hauth, #Hlb⟩ : iprop((if m = .none then srvAuthLb s E else
+            iprop(srvAuthLb s E ∗ (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high)))) ∗
+            srvAuthLb s E) $$ [Hauth]
+        · split
+          · icases Hauth with #Hlb
+            iframe Hlb
+          · icases Hauth with ⟨#Hlb, Hr⟩
+            iframe Hlb Hr
+        iframe Hauth Hlb
+        iintro !> %h
+        rw [HE.2.1] at h; cases h
+      · simp only [Bool.cond_true]
+        icases Hauth with ⟨#Hlb, #Hstore, #Hreg, #Hroot, Hr⟩
+        iframe Hlb Hstore Hreg Hr
+        isplitr
+        · iexact Hroot
+        iintro !> -; iexact Hroot
+    first
+      | icases Hcca with ⟨HD, #Hcf⟩
+      | icases Hcca with #Hcf
+    isplitr []
+    · iunfold memberUpAt
+      try dsimp only
+      iexists E, cfg, γw
       isplitr
-      · iexact Hroot
-      iintro !> -; iexact Hroot
-  ihave ⟨Hcca, #Hcf⟩ : iprop((match df with
-      | none => iprop(srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
-      | some D => iprop(D s E ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)) ∗
-      srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false) $$ [Hcca]
-  · cases df with
-    | none => icases Hcca with #Hc; iframe Hc
-    | some D =>
-      icases Hcca with ⟨HD, #Hc⟩
-      isplitl [HD]
-      · show _ ⊢ iprop(D s E ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
-        iframe HD Hc
-      iexact Hc
-  isplitr []
-  · iunfold memberUpAt
-    iexists E, cfg, γw
+      · ipureintro; exact HE
+      iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hauth Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright
+      first
+        | iframe HD Hcf
+        | iframe Hcf
+    iexists E, γw
     isplitr
-    · ipureintro; exact HE
-    iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hauth Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright
-    iexact Hcca
-  iexists E, γw
-  isplitr
-  · ipureintro; exact ⟨HE.1, HE.2.1⟩
-  iframe Hrs Hpool
-  iapply etcdhttp.healthReadSrv_of_member s E { ρ with wait := γw } ρ.rd
-  iframe Hreq Hrd Hlb Hrs Hcf Hroot
+    · ipureintro; exact ⟨HE.1, HE.2.1⟩
+    iframe Hrs Hpool
+    iapply etcdhttp.healthReadSrv_of_member s E { ρ with wait := γw } ρ.rd
+    iframe Hreq Hrd Hlb Hrs Hcf Hroot
 
 end proof
 

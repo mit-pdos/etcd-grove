@@ -140,7 +140,6 @@ theorem etcdhttp.checkAPI.wp_proof
       cases err with
       | nil => exact absurd rfl he
       | ok ei => exact ⟨ei, rfl⟩
-    ihave #Harg := etcdhttp.healthReadErr_isArg _ _ ei $$ [$Perr $Pauth $He]
     (try wp_auto)
     wp_apply wp_slice_literal
     isplitr; · ipureintro; rfl
@@ -150,7 +149,8 @@ theorem etcdhttp.checkAPI.wp_proof
         [.method fun _ => True] _ (by fmt_encode) (by fmt_fits)) $$ [$Hsl] as %msg ⟨-, -, %hout⟩
     · iapply BigSepL2.bigSepL2_cons.2
       isplitl
-      · iexact Harg
+      · iapply etcdhttp.healthReadErr_isArg ρ.kv.au serializable ei
+        iframe Perr Pauth He
       · iapply BigSepL2.bigSepL2_nil.2; itrivial
     (try wp_auto)
     wp_apply hError (GoInterface.ok ei) as %fld -
