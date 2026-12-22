@@ -100,3 +100,7 @@ it. Reading during or after mvcc's own `Close` is allowed (it touches no backend
   variant needs auth on. The proof's stop is proved only for a deployment that never enables auth
   (`srvStop.scope`, `ρ.rd.kv.au = false`; `auth.authRd_abandon_off`): an auth-on stop would need the
   same gate.
+- A physical compaction reaches the crash too (2026-12-22, 3 of 3 runs at upstream `f85a0b355` and at the
+  goosed fork's `7231ab3594c`): the stop interrupts the running compaction, which wakes the `Compact`
+  handler, whose `ForceCommit` then runs on the closed backend (`UnsafeReadConsistentIndex` in the
+  pre-commit hook, on a nil transaction).
