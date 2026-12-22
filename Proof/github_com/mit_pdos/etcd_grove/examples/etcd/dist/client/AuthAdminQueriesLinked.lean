@@ -15,6 +15,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaP
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaWrong
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaAnswers
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaNotAdmin
+public import Proof.context.Link
 public import Proof.context.WithTimeoutBackgroundMd
 public import Perennial.Proof.context.Link
 

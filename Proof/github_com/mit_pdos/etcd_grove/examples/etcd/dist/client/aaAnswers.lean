@@ -45,7 +45,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `b && ok`, `ok` the variable at `p`. -/
-theorem wp_aaAnd (p : Loc) (b o : Bool) :
+private theorem wp_aaAnd (p : Loc) (b o : Bool) :
     {{ (p ↦ o : IProp GF) }}
       (If (Val #b) (App (Val (GoInstruction (GoLoad go.bool))) (Val #p)) (Val #false))
     {{ RET #(b && o); p ↦ o }} := by
@@ -55,7 +55,7 @@ theorem wp_aaAnd (p : Loc) (b o : Bool) :
   · wp_auto; iapply HΦ; iexact Hp
 
 /-- `got || !s.user`, `s` the variable at `p`. -/
-theorem wp_aaOr_user (p : Loc) (b u : Bool) :
+private theorem wp_aaOr_user (p : Loc) (b u : Bool) :
     {{ (structFieldRef client.aaState go!"user" p ↦□ u : IProp GF) }}
       (If (Val #b) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool)))
         (App (Val (GoInstruction (GoLoad go.bool)))
@@ -67,7 +67,7 @@ theorem wp_aaOr_user (p : Loc) (b u : Bool) :
   · wp_auto; iapply HΦ; itrivial
 
 /-- `got || !s.role`, `s` the variable at `p`. -/
-theorem wp_aaOr_role (p : Loc) (b u : Bool) :
+private theorem wp_aaOr_role (p : Loc) (b u : Bool) :
     {{ (structFieldRef client.aaState go!"role" p ↦□ u : IProp GF) }}
       (If (Val #b) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool)))
         (App (Val (GoInstruction (GoLoad go.bool)))

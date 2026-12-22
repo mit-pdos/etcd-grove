@@ -74,7 +74,7 @@ theorem aaPerm.wp_proof : aaPerm.spec (GF := GF) (hG := hG) := by
         (try wp_auto)
         iapply HΦ
         ipureintro
-        simp [etcd_dist_client.aaPerm, h1, h2]
+        simp [etcd_dist_client.aaPerm]
       · simp only [h2, _root_.decide_false]
         (try wp_auto)
         iapply HΦ
