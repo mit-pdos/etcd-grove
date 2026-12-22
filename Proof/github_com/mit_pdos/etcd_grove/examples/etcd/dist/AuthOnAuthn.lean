@@ -15,7 +15,7 @@ is `authNotEnabledDesc` only under `enabledVerdict … false`.
   index there), never `WithRoot`'s. `Serve_dist.authnPos.law` (`AuthOnKVLaws.lean`) takes the handler at this spec;
   proved, `Serve_dist.authnPos_law_holds` (`AuthOnKVLawsLinked.lean`, #84 part 2 authnPos, 2026-12-08), from the
   member's handler at the same text (`client.etcd_authenticateHandlerOkMdP`).
-- `etcdAuthenticateSpecV_M` (server): under `memberWV` (`R1Upd`), a caller of the entry meets the strengthened spec.
+- `etcdAuthenticateSpecV_M` (server): under `R1Upd` and the member's read facts, a caller of the entry meets the strengthened spec.
 - `etcdAuthenticateSpecV_D` (client): the entry holds at `New_user_dist`'s continuations: the log binding with the
   store's check, and `enabledVerdict … false` at `ErrAuthNotEnabled`'s description.
 -/
@@ -23,6 +23,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnKVW
 public import Proof.go_etcd_io.etcd.client.v3.AuthnSpec
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnFloor
 
 @[expose] public section
 
@@ -65,68 +66,116 @@ theorem passwordOkV_iff (γa : auth.AuthNames) (u : GoString) (rev : w64) :
 /-- **etcd's `Authenticate` with auth on at `γa`, at the call's metadata, strengthened**
 (`client.etcdAuthenticateSpecWMd`, the continuation also told that the reply's token has a positive index; see the
 file header; #84 part 2 (a3): until then the plain `etcdAuthenticateSpecWL`). -/
-def etcdAuthenticateSpecWLMd (γa : auth.AuthNames) :
+def etcdAuthenticateSpecWLMd (γa : auth.AuthNames) (γr : ReadNames) :
     GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _md m Φ Ψe => iprop(
-    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict (.on γa) false) -∗ Ψe d) ∗
+    |={⊤}=> ∃ c : w64, committedAtLeast γr c ∗
+    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗
+        auth.enabledVerdict (.on γa) false ∗ loginFloorAt (.on γa) γr c m.1 m.2) -∗ Ψe d) ∗
     ∀ t, auth.tokIssued γa t m.1 -∗ (∃ rev : w64, auth.passwordChecked (.on γa) m.1 rev GoInterface.nil) -∗
-      ⌜auth.tokIdxPos t⌝ -∗ Φ t)
+      ⌜auth.tokIdxPos t⌝ -∗ loginFloorAt (.on γa) γr c m.1 m.2 -∗ Φ t)
 
 /-- `etcdAuthenticateSpecWLMd` at the messages' models. -/
-def etcdAuthenticateSpecLMd (γa : auth.AuthNames) :
+def etcdAuthenticateSpecLMd (γa : auth.AuthNames) (γr : ReadNames) :
     GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
-  etcdAuthenticateSpecWLMd γa
-
-/-- The strengthened spec is the member's, at a continuation that ignores the index. -/
-theorem etcdAuthenticateSpecWLMd_W (γa : auth.AuthNames) (md : GrpcMd) (m : GoString × GoString)
-    (Φ : GoString → IProp GF) (Ψe : GoString → IProp GF) :
-    client.etcdAuthenticateSpecWMd γa md m Φ Ψe ⊢ etcdAuthenticateSpecWLMd γa md m Φ Ψe := by
-  unfold client.etcdAuthenticateSpecWMd etcdAuthenticateSpecWLMd
-  iintro ⟨#HΨ, H⟩
-  isplitr
-  · iexact HΨ
-  iintro %t Hi Hp %-
-  iapply H $$ %t Hi Hp
+  etcdAuthenticateSpecWLMd γa γr
 
 -- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
-/-- **Server side of `Authenticate`**: under R1 at member `mid` (`memberWV`), a caller of the entry meets the
-member's strengthened spec at its auth slot `Γ.au mid`; the error clause passes through, the store's check is the
-entry's `passwordOkV` (`passwordOkV_iff`). -/
-theorem etcdAuthenticateSpecV_M (T : IProp GF) (Γ : DistView) (mid : w64) :
-    ∀ md m Φ Ψe, memberWV T Γ mid ∗ etcdAuthenticateSpecV Γ mid md m Φ Ψe ⊢
-      etcdAuthenticateSpecWLMd (Γ.au mid) md m (fun t => iprop(|={⊤}=> Φ t)) Ψe := by
+/-- **The login's state at a committed prefix**: a state recorded at or after the floor's index is `kvAuth` of a
+requested log extending `L₀` (the floor's `□` conjunct). -/
+theorem loginFreshV_of_floor (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (m : Nat) (u pw : GoString) :
+    authFloorV Γ mid L₀ m ∗ auth.loginOkFrom (.on (Γ.au mid)) m u pw ⊢
+      |={⊤}=> loginFreshV (GF := GF) Γ L₀ u pw := by
+  unfold authFloorV auth.loginOkFrom loginFreshV
+  iintro ⟨⟨%L, %i0, %Hi0, -, -, #Hw⟩, %j, %st, #Hst, %Hp⟩
+  have hE : authTieReadMask ⊆ (⊤ : CoPset) ∧ i0 ≤ j := ⟨fun _ _ => CoPset.mem_full, by omega⟩
+  ihave Hw' := Hw $$ %⊤ %j %st %hE Hst
+  imod Hw' with ⟨%L', %HL', #HL'⟩
+  imodintro
+  iexists L'
+  iframe HL'
+  ipureintro
+  exact ⟨HL'.1, HL'.2 ▸ Hp.2⟩
+
+/-- **A read-index bound for a login fresh above `L₀`**: from the member's read facts and a lower bound `L₀` of the
+requested log, a bound `c` the member has committed through, at which a login good at a floor of `c` is good at a
+requested log extending `L₀` (`authFloorV_M.law`, `loginFreshV_of_floor`). -/
+theorem loginFresh_bound (Γ : DistView) (mid : w64) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (L₀ : List EntryModel) (hM : E.authMode = .on (Γ.au mid)) (hkr : kvCongr γr.kv Γ.kv)
+    (hhr : γr.kv.hist = Γ.kv.hist) (hrr : γr.raft.raft.log = Γ.kv.rlog) :
+    isServerReadM (GF := GF) true s E γr ∗ monoListLbOwn Γ.kv.rlog L₀ ⊢
+      iprop(|={⊤}=> ∃ c : w64, committedAtLeast γr c ∗
+        □ (∀ (u : GoString) (pw : GoString), loginFloorAt (.on (Γ.au mid)) γr c u pw ={⊤}=∗ loginFreshV Γ L₀ u pw)) := by
+  iintro H
+  imod (authFloorV_M_law_holds s E γr Γ mid L₀ hM hkr hhr hrr) $$ H with ⟨%c, #Hc, #HFl⟩
+  imodintro
+  iexists c
+  iframe Hc
+  iintro !> %u %pw Hl
+  iunfold loginFloorAt at Hl
+  icases Hl with ⟨%n, Hf, Hl⟩
+  imod HFl $$ %n Hf with Hf
+  iapply (loginFreshV_of_floor Γ mid L₀ n u pw)
+  iframe Hf Hl
+
+/-- **Server side of `Authenticate`**: under R1 at member `mid` and the member's read facts, a caller of the entry
+meets the member's strengthened spec at its auth slot `Γ.au mid`, its read-index bound taken from the caller's `L₀`
+(`loginFresh_bound`); the store's check is the entry's `passwordOkV` (`passwordOkV_iff`), the login's floor
+`loginFreshV`. -/
+theorem etcdAuthenticateSpecV_M (Γ : DistView) (mid : w64) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (hM : E.authMode = .on (Γ.au mid)) (hkr : kvCongr γr.kv Γ.kv) (hhr : γr.kv.hist = Γ.kv.hist)
+    (hrr : γr.raft.raft.log = Γ.kv.rlog) :
+    ∀ md m Φ Ψe, (R1Upd (Γ.au mid) Γ.cl ∗ isServerReadM true s E γr) ∗ etcdAuthenticateSpecV Γ mid md m Φ Ψe ⊢
+      etcdAuthenticateSpecWLMd (Γ.au mid) γr md m (fun t => iprop(|={⊤}=> Φ t))
+        (fun d => iprop(|={⊤}=> Ψe d)) := by
   intro md m Φ Ψe
-  unfold etcdAuthenticateSpecV etcdAuthenticateSpecWLMd memberWV R1Upd
-  iintro ⟨⟨-, #HR⟩, #HΨ, H⟩
+  unfold etcdAuthenticateSpecV etcdAuthenticateSpecWLMd R1Upd
+  iintro ⟨⟨#HR, #Hrd⟩, %L₀, #HL0, #HΨ, H⟩
+  imod (loginFresh_bound Γ mid s E γr L₀ hM hkr hhr hrr) $$ [] with ⟨%c, #Hc, #HFr⟩
+  · iframe Hrd HL0
+  imodintro
+  iexists c
+  iframe Hc
   isplitr
-  · iexact HΨ
-  iintro %t Hi ⟨%rev, Hp⟩ %hp
+  · iintro !> %d Hver
+    by_cases h : d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc
+    · ihave ⟨Hv, Hl⟩ := Hver $$ %h
+      imod HFr $$ Hl with Hl
+      imodintro; iapply HΨ; iintro -; iframe Hv Hl
+    imodintro; iapply HΨ; iintro %hd; contradiction
+  iintro %t Hi ⟨%rev, Hp⟩ %hp Hl
+  imod HFr $$ Hl with Hl
   imod HR $$ %⊤ %t %m.1 %CoPset.subseteq_top Hi %hp with Htok
   imodintro
-  iapply H $$ %t Htok [Hp]
+  iapply H $$ %t Htok [Hp] Hl
   iexists rev
   iapply (passwordOkV_iff _ _ _).1 $$ Hp
 
-/-- **Client side of `Authenticate`**: the entry holds at `New_user_dist`'s continuations, a reply's token at the log
-binding of the request's user with the store's check (`userTokAt`'s, the post's left disjunct), and an error's
-description `authNotEnabledDesc` with `enabledVerdict … false` (what `getToken` turns into a success, the post's
-right disjunct). -/
-theorem etcdAuthenticateSpecV_D (Γ : DistView) (mid : w64) (md : GrpcMd) (u pw : GoString) :
-    ⊢ etcdAuthenticateSpecV (GF := GF) Γ mid md (u, pw)
+/-- **Client side of `Authenticate`**: at any requested-log prefix `L₀` the caller holds, the entry holds, as often as
+wanted (a client's refreshes included), at the continuations: a reply's token at the log binding of the request's
+user with the store's check and the login's freshness (`loginFreshV`); an error's description `authNotEnabledDesc`
+(what `getToken` turns into a success) with `enabledVerdict … false` and the login's freshness. -/
+theorem etcdAuthenticateSpecV_D (Γ : DistView) (mid : w64) (md : GrpcMd) (L₀ : List EntryModel) (u pw : GoString) :
+    monoListLbOwn Γ.kv.rlog L₀ ⊢ □ etcdAuthenticateSpecV (GF := GF) Γ mid md (u, pw)
       (fun t => iprop(tokCmtV Γ.cl t u ∗
-        ∃ rev : w64, auth.passwordChecked (.on (Γ.au mid)) u rev GoInterface.nil))
+        (∃ rev : w64, auth.passwordChecked (.on (Γ.au mid)) u rev GoInterface.nil) ∗ loginFreshV Γ L₀ u pw))
       (fun d => iprop(⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗
-        auth.enabledVerdict (.on (Γ.au mid)) false)) := by
+        auth.enabledVerdict (.on (Γ.au mid)) false ∗ loginFreshV Γ L₀ u pw)) := by
   unfold etcdAuthenticateSpecV
+  iintro #HL !>
+  iexists L₀
+  iframe HL
   isplitr
   · iintro !> %d H
     iexact H
-  · iintro %t H ⟨%rev, Hp⟩
+  · iintro %t H ⟨%rev, Hp⟩ HF
     isplitl [H]
     · iexact H
+    isplitl [Hp]
     · iexists rev
       iapply (passwordOkV_iff _ _ _).2 $$ Hp
+    · iexact HF
 
 end authn
 

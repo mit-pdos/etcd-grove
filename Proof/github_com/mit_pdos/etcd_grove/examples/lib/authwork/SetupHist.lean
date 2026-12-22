@@ -54,7 +54,7 @@ def setupLike (st : AuthState) : Prop :=
   (∀ k, k ≠ go!"root" → k ≠ go!"u" → k ≠ go!"v" → st.users !! k = none) ∧
   (st.roles !! go!"r" = none ∨ st.roles !! go!"r" = some [] ∨ st.roles !! go!"r" = some [permR]) ∧
   (∀ k, k ≠ go!"r" → st.roles !! k = none) ∧
-  st.noPwUsers = ∅
+  st.noPwUsers = ∅ ∧ st.pws = ∅
 
 /-- **The set-up's effects**, one per request but `AuthEnable` (`0` to `6`, in `SetUp`'s order). -/
 def setupEff (j : Nat) (st : AuthState) : Prop :=
@@ -253,15 +253,17 @@ theorem setupLike_putUser (st : AuthState) (n : GoString) (x : User) (hl : setup
 theorem setupLike_addUser (st : AuthState) (n : GoString) (hl : setupLike st)
     (hx : n = go!"root" ∨ n = go!"u" ∨ n = go!"v") :
     setupLike (bump (addUser st n false)) := by
-  have hnp : st.noPwUsers = ∅ := hl.2.2.2.2.2.2.2
+  obtain ⟨hnp, hpw⟩ : st.noPwUsers = ∅ ∧ st.pws = ∅ := hl.2.2.2.2.2.2.2
   obtain ⟨a, b, c, d, e, f, g, -⟩ := setupLike_putUser st n [] hl (by
     rcases hx with h | h | h
     · exact Or.inl ⟨h, Or.inl rfl⟩
     · exact Or.inr (Or.inl ⟨h, Or.inl rfl⟩)
     · exact Or.inr (Or.inr ⟨h, rfl⟩))
-  refine ⟨a, b, c, d, e, f, g, ?_⟩
-  show setNoPw st.noPwUsers n false = ∅
-  rw [hnp]; apply GMap.ext; intro k; simp [setNoPw]
+  refine ⟨a, b, c, d, e, f, g, ?_, ?_⟩
+  · show setNoPw st.noPwUsers n false = ∅
+    rw [hnp]; apply GMap.ext; intro k; simp [setNoPw]
+  · show setPw st.pws n none = ∅
+    rw [hpw]; apply GMap.ext; intro k; simp [setPw]
 
 theorem setupLike_putRole (st : AuthState) (x : auth.Role) (hl : setupLike st)
     (hx : x = [] ∨ x = [permR]) :
@@ -449,7 +451,7 @@ theorem setup_enable (st : AuthState) (hl : setupLike st) (he : ∀ i, i < 7 →
     rcases hrr with h | h | h <;> rw [hx] at h <;> cases h
     · simp at hm
     · exact hx
-  obtain ⟨en, rev, us, rs, np⟩ := st
+  obtain ⟨en, rev, us, rs, np, pk⟩ := st
   simp only [setupSt, AuthState.mk.injEq, true_and]
   simp only at hr' hu' hv' hrr' ho hro hnp
   refine ⟨?_, ?_, hnp⟩

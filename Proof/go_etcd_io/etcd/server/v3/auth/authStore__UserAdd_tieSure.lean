@@ -251,7 +251,7 @@ theorem auth.authStore.UserAdd.wp_batch
   · -- the password selected
     (try wp_auto)
     ihave #Hbc := auth.authInv_bcryptCost _ _ _ $$ Hinv
-    wp_apply (h_selectPassword st pw hpw) as %pwsl %e ⟨%pwb, #Hpwsl, %Hsel⟩
+    wp_apply (h_selectPassword st pw hpw) as %pwsl %e ⟨%pwb, #Hpwsl, %Hsel, -⟩
     · isplitr
       · ipureintro; exact Hst
       iexact Hbc
@@ -290,29 +290,29 @@ theorem auth.authStore.UserAdd.wp_batch
         · iapply ownSlice_nil
         · iexact Hopts'
       wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #«$r0_ptr»))
-      iapply HPutU $$ %st0 %X %«$r0_ptr» %urN %AuthSess.init [$HL $Hrc $Hsw $Hnu]
-      · ipureintro; exact ⟨trivial, by decide, List.Pairwise.nil, (List.length_pos_iff.2 hname), Hlen, by simp [urN]⟩
+      iapply HPutU $$ %st0 %X %«$r0_ptr» %urN %AuthSess.init %none [$HL $Hrc $Hsw $Hnu]
+      · ipureintro; exact ⟨trivial, by decide, pwKnown_none _, List.Pairwise.nil, (List.length_pos_iff.2 hname), Hlen, by simp [urN]⟩
       inext
       iintro ⟨HL, Hsw, -⟩
       (try wp_auto)
       subst Hbnob
-      have hstep : userAddF name false st0 = .next (bump (putUserRec st0 urN)) := by
-        rw [show putUserRec st0 urN = addUser st0 name false from rfl]; simp [userAddF, hname, Hnone]
+      have hstep : userAddF name false st0 = .next (bump (putUserRec st0 urN none)) := by
+        rw [show putUserRec st0 urN none = addUser st0 name false from rfl]; simp [userAddF, hname, Hnone]
       obtain ⟨Hrevfit, Hfit, -⟩ := Hstep
       have Hfit' := (Hfit _ _ rfl hstep).1
-      ihave #Hcn := capNextM_step M hs (userAddF name false) st0 (bump (putUserRec st0 urN)) Hl0
+      ihave #Hcn := capNextM_step M hs (userAddF name false) st0 (bump (putUserRec st0 urN none)) Hl0
         (by rw [hstep]; try simp_all) $$ Hcap
-      wp_apply Hcommit $$ %st %R %(putUserRec st0 urN) %hs %st0 [$Hpkg $Hinv $HL $Hown $Hcn]
+      wp_apply Hcommit $$ %st %R %(putUserRec st0 urN none) %hs %st0 [$Hpkg $Hinv $HL $Hown $Hcn]
         as ⟨%rev, %Hrev, HL, Hown⟩
       · ipureintro
-        refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putUserRec _ _ (Hpk st0 Hl0 h1 h2), ?_⟩
+        refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putUserRec _ _ _ (Hpk st0 Hl0 h1 h2), ?_⟩
         intro hM; exact absurd hM (by simp [HMon])
-      have Hl1 := histLast_after M hs (putUserRec st0 urN) rev (fun h => absurd h (by simp [HMon])) Hrev
+      have Hl1 := histLast_after M hs (putUserRec st0 urN none) rev (fun h => absurd h (by simp [HMon])) Hrev
       imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩
       wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
         (Val #(GoInterface.ok ti)))
       icases (authOwnF_split _ _).1 $$ Hown with ⟨Hown, HshR⟩
-      iapply (h_refresh st R M ti (fun x => Lk x X) ({ putUserRec st0 urN with revision := rev } : AuthState) (hs ++ [bump (putUserRec st0 urN)]))
+      iapply (h_refresh st R M ti (fun x => Lk x X) ({ putUserRec st0 urN none with revision := rev } : AuthState) (hs ++ [bump (putUserRec st0 urN none)]))
         $$ [HL Hca Hown]
       · iframe Hpkg Hinv
         isplitl [Hca]
@@ -345,16 +345,16 @@ theorem auth.authStore.UserAdd.wp_batch
       simp only [TypedPointsto.typedPointstoDef]
       iNamed Hresp
       (try wp_auto)
-      ihave Hclose := Hfinish $$ %st0 %(.next (bump (putUserRec st0 urN)))
-        %({ putUserRec st0 urN with revision := rev } : AuthState) %(⟨Hl0, hstep.symm, Hl1⟩)
-      wp_apply HUnlock $$ %_ %(hs ++ [bump (putUserRec st0 urN)]) [HL $Hclose $Hsw $Hown $Hw1 $Hw2]
+      ihave Hclose := Hfinish $$ %st0 %(.next (bump (putUserRec st0 urN none)))
+        %({ putUserRec st0 urN none with revision := rev } : AuthState) %(⟨Hl0, hstep.symm, Hl1⟩)
+      wp_apply HUnlock $$ %_ %(hs ++ [bump (putUserRec st0 urN none)]) [HL $Hclose $Hsw $Hown $Hw1 $Hw2]
         as ⟨HPost, HT, Hown⟩
       · isplitl [HL]
         · iExactEq HL; rfl
         ipureintro; exact Hl1
       (try wp_auto)
       iapply HΦ
-      iexists b0, ({ putUserRec st0 urN with revision := rev } : AuthState)
+      iexists b0, ({ putUserRec st0 urN none with revision := rev } : AuthState)
       isplitl [HPost]
       · ileft; iexact HPost
       isplitl [Hbe HT Hfl Hca]
@@ -365,7 +365,7 @@ theorem auth.authStore.UserAdd.wp_batch
         · iright; iexists _, _, _; iframe Header state sizeCache unknownFields
       iunfold adminOutP
       iright
-      iexists st0, (.next (bump (putUserRec st0 urN)))
+      iexists st0, (.next (bump (putUserRec st0 urN none)))
       isplitr
       · ipureintro; exact tieStep_refresh M hs _ b0 sc0 _ st0 Hl0 Hl1 rfl
       isplitr
@@ -392,29 +392,29 @@ theorem auth.authStore.UserAdd.wp_batch
       · iapply ownSlice_nil
       · iexact Hopts'
     wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #«$r0_ptr»))
-    iapply HPutU $$ %st0 %X %«$r0_ptr» %urN %AuthSess.init [$HL $Hrc $Hsw $Hnu]
-    · ipureintro; exact ⟨trivial, by decide, List.Pairwise.nil, (List.length_pos_iff.2 hname), Hlen, by simp [urN]⟩
+    iapply HPutU $$ %st0 %X %«$r0_ptr» %urN %AuthSess.init %none [$HL $Hrc $Hsw $Hnu]
+    · ipureintro; exact ⟨trivial, by decide, pwKnown_none _, List.Pairwise.nil, (List.length_pos_iff.2 hname), Hlen, by simp [urN]⟩
     inext
     iintro ⟨HL, Hsw, -⟩
     (try wp_auto)
     subst Hbnob
-    have hstep : userAddF name true st0 = .next (bump (putUserRec st0 urN)) := by
-      rw [show putUserRec st0 urN = addUser st0 name true from rfl]; simp [userAddF, hname, Hnone]
+    have hstep : userAddF name true st0 = .next (bump (putUserRec st0 urN none)) := by
+      rw [show putUserRec st0 urN none = addUser st0 name true from rfl]; simp [userAddF, hname, Hnone]
     obtain ⟨Hrevfit, Hfit, -⟩ := Hstep
     have Hfit' := (Hfit _ _ rfl hstep).1
-    ihave #Hcn := capNextM_step M hs (userAddF name true) st0 (bump (putUserRec st0 urN)) Hl0
+    ihave #Hcn := capNextM_step M hs (userAddF name true) st0 (bump (putUserRec st0 urN none)) Hl0
       (by rw [hstep]; try simp_all) $$ Hcap
-    wp_apply Hcommit $$ %st %R %(putUserRec st0 urN) %hs %st0 [$Hpkg $Hinv $HL $Hown $Hcn]
+    wp_apply Hcommit $$ %st %R %(putUserRec st0 urN none) %hs %st0 [$Hpkg $Hinv $HL $Hown $Hcn]
       as ⟨%rev, %Hrev, HL, Hown⟩
     · ipureintro
-      refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putUserRec _ _ (Hpk st0 Hl0 h1 h2), ?_⟩
+      refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putUserRec _ _ _ (Hpk st0 Hl0 h1 h2), ?_⟩
       intro hM; exact absurd hM (by simp [HMon])
-    have Hl1 := histLast_after M hs (putUserRec st0 urN) rev (fun h => absurd h (by simp [HMon])) Hrev
+    have Hl1 := histLast_after M hs (putUserRec st0 urN none) rev (fun h => absurd h (by simp [HMon])) Hrev
     imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩
     wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
       (Val #(GoInterface.ok ti)))
     icases (authOwnF_split _ _).1 $$ Hown with ⟨Hown, HshR⟩
-    iapply (h_refresh st R M ti (fun x => Lk x X) ({ putUserRec st0 urN with revision := rev } : AuthState) (hs ++ [bump (putUserRec st0 urN)]))
+    iapply (h_refresh st R M ti (fun x => Lk x X) ({ putUserRec st0 urN none with revision := rev } : AuthState) (hs ++ [bump (putUserRec st0 urN none)]))
       $$ [HL Hca Hown]
     · iframe Hpkg Hinv
       isplitl [Hca]
@@ -447,16 +447,16 @@ theorem auth.authStore.UserAdd.wp_batch
     simp only [TypedPointsto.typedPointstoDef]
     iNamed Hresp
     (try wp_auto)
-    ihave Hclose := Hfinish $$ %st0 %(.next (bump (putUserRec st0 urN)))
-      %({ putUserRec st0 urN with revision := rev } : AuthState) %(⟨Hl0, hstep.symm, Hl1⟩)
-    wp_apply HUnlock $$ %_ %(hs ++ [bump (putUserRec st0 urN)]) [HL $Hclose $Hsw $Hown $Hw1 $Hw2]
+    ihave Hclose := Hfinish $$ %st0 %(.next (bump (putUserRec st0 urN none)))
+      %({ putUserRec st0 urN none with revision := rev } : AuthState) %(⟨Hl0, hstep.symm, Hl1⟩)
+    wp_apply HUnlock $$ %_ %(hs ++ [bump (putUserRec st0 urN none)]) [HL $Hclose $Hsw $Hown $Hw1 $Hw2]
       as ⟨HPost, HT, Hown⟩
     · isplitl [HL]
       · iExactEq HL; rfl
       ipureintro; exact Hl1
     (try wp_auto)
     iapply HΦ
-    iexists b0, ({ putUserRec st0 urN with revision := rev } : AuthState)
+    iexists b0, ({ putUserRec st0 urN none with revision := rev } : AuthState)
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]
@@ -467,7 +467,7 @@ theorem auth.authStore.UserAdd.wp_batch
       · iright; iexists _, _, _; iframe Header state sizeCache unknownFields
     iunfold adminOutP
     iright
-    iexists st0, (.next (bump (putUserRec st0 urN)))
+    iexists st0, (.next (bump (putUserRec st0 urN none)))
     isplitr
     · ipureintro; exact tieStep_refresh M hs _ b0 sc0 _ st0 Hl0 Hl1 rfl
     isplitr

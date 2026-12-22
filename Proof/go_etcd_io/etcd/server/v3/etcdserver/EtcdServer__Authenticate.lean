@@ -2,8 +2,8 @@
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Authenticate.lean` (C1's A4,
 2026-10-31). Lean-first (no Rocq counterpart).
 
-The read index (`isReadNotify`, from the server's read view, at the committed index `0` and no
-deposit); then the retry loop, its invariant the run's slots, the password field and the last
+The read index (`isReadNotify`, from the server's read view, at the caller's bound `c` and no
+deposit), which gives the index the password checks read from (`authFloor_of_pubFrom`); then the retry loop, its invariant the run's slots, the password field and the last
 round's answer. Each round calls `CheckPassword` and, on success, `GenTokenPrefix` (`authnStoreOk`).
 Only a successful prefix leads to a proposal (`authnRaft_on`, its id from `□ |==> idCred`) and
 `Revision`. The `defer` clears the password even when prefix generation fails.
@@ -51,13 +51,13 @@ theorem EtcdServer.Authenticate.wp_proof
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hIs : errors.Is.spec (GF := GF) (hG := hG)) :
     EtcdServer.Authenticate.spec (GF := GF) (hG := hG) := by
-  intro s E ρ γr γa ctx cd ast r name pw F hγa
-  wp_start as ⟨#Hsrv, #Hrdv, #Hast, #Hauthn, #HNR, #HF, #Hctx, #Hlib, #Hspc, #Hst, %Hrn, #HN, Hpw, Hlt, Hlg, Hrr, Hrd⟩
+  intro s E ρ γr γa ctx cd ast r name pw F c hγa
+  wp_start as ⟨#Hsrv, #Hrdv, #Hast, #Hauthn, #HNR, #Hc0, #HF, #Hctx, #Hlib, #Hspc, #Hst, %Hrn, #HN, Hpw, Hlt, Hlg, Hrr, Hrd⟩
   ihave #Hrd' := Hrdv
   iunfold isServerReadM at Hrd'
   icases Hrd' with ⟨%w, #Hw⟩
   iunfold srvReadFieldsAtM at Hw
-  icases Hw with ⟨#Hread, #HisRead, -, -, -, -, -, -, -, #Hlgf, #Hlgn, -⟩
+  icases Hw with ⟨#Hread, #HisRead, -, -, -, -, -, -, -, #Hlgf, #Hlgn, -, -, #Hlogs, #Hainv, -⟩
   ihave #Hauthn' := Hauthn
   iunfold authnStoreOk at Hauthn'
   icases Hauthn' with ⟨%ai, %Hai, #HCP, #HGT, #HRev⟩
@@ -70,19 +70,14 @@ theorem EtcdServer.Authenticate.wp_proof
   icases Hrr with ⟨%rd, #Hrd0, Hrr⟩
   icombine Hread Hrd0 gives %Hrdeq
   subst Hrdeq
-  imod (monoNatLbOwn_0 (GF := GF) γr.committed) with #H0
-  ihave #Hc0 : committedAtLeast γr (W64 0) $$ []
-  · unfold committedAtLeast; ileft
-    rw [show uint.nat (W64 0) = 0 from rfl]
-    iexact H0
   imod saved_pred_alloc (fun (_ : List EntryModel) => iprop(True)) DFrac.discard trivial with ⟨%g, #Hg⟩
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   ihave #Hdep : kvDep (GF := GF) γr.kv (fun (_ : List EntryModel) => iprop(True)) (kvStM true γr.kv) $$ []
   · iunfold kvDep; iright; ipureintro; rfl
-  wp_apply HisRead' $$ %ctx %cd %(W64 0) %g %(fun (_ : List EntryModel) => iprop(True)) [Hrr]
-    as %rerr ⟨Hrr, #HrE, #HrI, -⟩
+  wp_apply HisRead' $$ %ctx %cd %c %g %(fun (_ : List EntryModel) => iprop(True)) [Hrr]
+    as %rerr ⟨Hrr, #HrE, #HrI, Hri⟩
   · iframe Hdep Hg Hc0; iframe Hrr; iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave Hrr : srvReadReader s γr $$ [Hrr]
   · iunfold srvReadReader; iexists _; iframe Hread Hrr
@@ -98,6 +93,14 @@ theorem EtcdServer.Authenticate.wp_proof
     iframe Hlt Hlg Hrr Hrd HrE
     isplitl [Hpw]
     · iexists pw; iframe Hpw; ipureintro; intro h; cases h
+    isplitr
+    · unfold loginFloorIf
+      iintro !> (%Hn | #Ha)
+      · cases Hn
+      ihave #Hv := apply.authErrOf_authErrVarAnyIs _ (GoInterface.ok rei) $$ Pa0 Ha
+      ihave %Hn := readErrIs_authErrVarAnyIs (GoInterface.ok rei) $$ [Pa0 Pe0] HrI Hv
+      · iframe #
+      cases Hn
     iright
     isplitr
     · ipureintro; exact ⟨rfl, nofun⟩
@@ -106,6 +109,13 @@ theorem EtcdServer.Authenticate.wp_proof
     unfold authnErrIs
     ileft; iexact HrI
   | nil =>
+    -- the auth state at the applied log through the read index: the floor `mf` of every round's check
+    ihave #Hri' := Hri $$ %rfl
+    icases Hri' with ⟨-, #Hsv⟩
+    icases Hlogs with ⟨%log₀, #Hlog₀, -⟩
+    imod readServed_logRM s E γr c g _ log₀ $$ Hainv Hsv Hg Hlog₀ with ⟨%logR, -, -, -, -, #HpF⟩
+    imod (authPubLbM_zero (GF := GF) (.on γa)) with #Hn0
+    ihave ⟨%mf, -, #HmLb, #Hfl⟩ := authFloor_of_pubFrom E γr γa c 0 hγa $$ Hn0 HpF
     (try wp_auto)
     wp_apply hLg s w.lg $$ [Hlg] as ⟨-, Hlg⟩
     · iframe #; iframe Hlg
@@ -126,8 +136,8 @@ theorem EtcdServer.Authenticate.wp_proof
     wp_apply hAS s (GoInterface.ok ast) $$ []
     · iframe #
     (try wp_auto)
-    wp_apply HCP $$ %name %pw [Hrd] as %rev %cerr ⟨Hrd, #HcE, Hpc, #HnEc⟩
-    · iexact Hrd
+    wp_apply HCP $$ %name %pw %mf [Hrd] as %rev %cerr ⟨Hrd, #HcE, Hpc, #HnEc, #HlE⟩
+    · iframe Hrd; rw [hγa]; iexact HmLb
     (try wp_auto)
     cases cerr with
     | ok cei =>
@@ -163,8 +173,10 @@ theorem EtcdServer.Authenticate.wp_proof
         wp_for_post
         rw [decide_eq_false Hrn]
         wp_auto
+        ihave #HL := (loginFloorIf_of (.on γa) γr c mf name pw (GoInterface.ok cei) (GoInterface.ok cei) (Or.inr rfl)) $$ [Hfl HlE]
+        · iframe Hfl; rw [← hγa]; iexact HlE
         iapply HΦ
-        iframe Hlt Hlg Hrr Hrd HcE
+        iframe Hlt Hlg Hrr Hrd HcE HL
         isplitl [Hpw]
         · iexists _; iframe Hpw; ipureintro; intro h; cases h
         iright
@@ -176,8 +188,10 @@ theorem EtcdServer.Authenticate.wp_proof
         wp_for_post
         rw [decide_eq_false Hrn]
         wp_auto
+        ihave #HL := (loginFloorIf_of (.on γa) γr c mf name pw (GoInterface.ok cei) (GoInterface.ok cei) (Or.inr rfl)) $$ [Hfl HlE]
+        · iframe Hfl; rw [← hγa]; iexact HlE
         iapply HΦ
-        iframe Hlt Hlg Hrr Hrd HcE
+        iframe Hlt Hlg Hrr Hrd HcE HL
         isplitl [Hpw]
         · iexists _; iframe Hpw; ipureintro; intro h; cases h
         iright
@@ -204,8 +218,10 @@ theorem EtcdServer.Authenticate.wp_proof
         wp_for_post
         rw [decide_eq_false Hrn]
         wp_auto
+        ihave #HL := (loginFloorIf_of (.on γa) γr c mf name pw GoInterface.nil (GoInterface.ok ei) (Or.inl rfl)) $$ [Hfl HlE]
+        · iframe Hfl; rw [← hγa]; iexact HlE
         iapply HΦ
-        iframe Hlt Hlg Hrr Hrd Happ
+        iframe Hlt Hlg Hrr Hrd Happ HL
         isplitl [Hpw]
         · iexists _; iframe Hpw; ipureintro; intro h; cases h
         iright
@@ -305,8 +321,10 @@ theorem EtcdServer.Authenticate.wp_proof
           wp_auto
           rw [decide_eq_false Hrn]
           wp_auto
+          ihave #HL := (loginFloorIf_of (.on γa) γr c mf name pw GoInterface.nil GoInterface.nil (Or.inl rfl)) $$ [Hfl HlE]
+          · iframe Hfl; rw [← hγa]; iexact HlE
           iapply HΦ
-          iframe Hlt Hlg Hrr Hrd
+          iframe Hlt Hlg Hrr Hrd HL
           isplitl [Hpw]
           · iexists _; iframe Hpw; ipureintro; intro _; rfl
           isplitr
@@ -334,8 +352,10 @@ theorem EtcdServer.Authenticate.wp_proof
           wp_for_post
           rw [decide_eq_false Hrn]
           wp_auto
+          ihave #HL := (loginFloorIf_of (.on γa) γr c mf name pw GoInterface.nil (GoInterface.ok rei) (Or.inl rfl)) $$ [Hfl HlE]
+          · iframe Hfl; rw [← hγa]; iexact HlE
           iapply HΦ
-          iframe Hlt Hlg Hrr Hrd HrE
+          iframe Hlt Hlg Hrr Hrd HrE HL
           isplitl [Hpw]
           · iexists _; iframe Hpw; ipureintro; intro h; cases h
           iright

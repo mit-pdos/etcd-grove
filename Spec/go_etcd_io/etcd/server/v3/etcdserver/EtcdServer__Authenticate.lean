@@ -13,6 +13,7 @@ public import Proof.context.ReqKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthnStore
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LoginFloor
 public import Proof.context.LibKeys
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateResponse
 
@@ -53,17 +54,20 @@ needs (with auth off `CheckPassword` returns `ErrAuthNotEnabled`): the store's c
 On success, the password was checked by the store with auth on (`auth.passwordChecked … nil`, the last
 round's `CheckPassword`); on an error, `ErrAuthNotEnabled` only with auth off at some recorded state
 (`auth.notEnabled`: `CheckPassword`'s, the apply's; the read index's and the proposal's are never it);
-(S2) and which error (`authnErrIs`: the read index's, an auth error variable's, the proposal's). -/
+(S2) and which error (`authnErrIs`: the read index's, an auth error variable's, the proposal's).
+(#101 item 6, 2026-12-21) For a caller's read-index bound `c`, on success and on `ErrAuthNotEnabled` the login was
+good (`auth.loginOk`) at a state no older than the committed log through `c` left (`loginFloorIf`): the read
+index comes before the check. -/
 abbrev EtcdServer.Authenticate.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γa : auth.AuthNames)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ast : GoInterfaceOk)
-    (r : Loc) (name pw : GoString) (F : mvcc.Log),
+    (r : Loc) (name pw : GoString) (F : mvcc.Log) (c : w64),
   E.authMode = .on γa →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM true s E ρ ∗ isServerReadM true s E γr ∗
       structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
       authnStoreOk E.authMode (GoInterface.ok ast) E.RD ∗
-      □ (|==> idCred ρ.ids 1) ∗ srvApi.kvLogLb E.γs F ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗
+      □ (|==> idCred ρ.ids 1) ∗ committedAtLeast γr c ∗ srvApi.kvLogLb E.γs F ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗
       context.startTimeOk ctx ∗
       ⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthenticateRequest go!"Name" r ↦□ name ∗
       structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ pw ∗
@@ -74,7 +78,7 @@ abbrev EtcdServer.Authenticate.spec : Prop :=
       srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD ∗
       (∃ pw' : GoString, structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ pw' ∗
         ⌜err = GoInterface.nil → pw' = []⌝) ∗
-      applyErrIs err ∗
+      applyErrIs err ∗ loginFloorIf (.on γa) γr c name pw err ∗
       ((⌜err = GoInterface.nil⌝ ∗ (∃ c : EtcdPb.AuthenticateRespC,
           EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name ∗
           ⌜auth.tokIdxPos c.token⌝) ∗

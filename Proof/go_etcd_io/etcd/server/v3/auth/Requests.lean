@@ -18,6 +18,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.auth.Buckets
 public import Proof.encoding.base64.Base
 public import Proof.encoding.base64.DecodeDefs
+public import Proof.encoding.base64.RoundTrip
 
 @[expose] public section
 
@@ -56,11 +57,23 @@ is at most `bcrypt.MaxCost` (`authInv`): with a `password` and no hash, bcrypt's
 def selectPwOk (pw hpw : GoString) : Prop :=
   if pw ≠ [] ∧ hpw = [] then pw.length ≤ 72 else _root_.Perennial.encoding.base64.stdDecOk hpw
 
+/-- **The bytes `selectPassword(password, hashedPassword)` returns, when the request fixes them**: the
+base64 decoding of `hashedPassword` (`none` if it is not base64 text). With a `password` and no hash (a log
+entry of an etcd older than 3.5, `store.go:420-424`) the function hashes the password on the spot with a fresh
+salt, so the request fixes no bytes: `none`. -/
+def selectPwBytes (pw hpw : GoString) : Option (List w8) :=
+  if pw ≠ [] ∧ hpw = [] then none else _root_.Perennial.encoding.base64.stdDec hpw
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
+
+/-- The server's own form (since 3.5): no password, the encoding of `hs`; the bytes are `hs`. -/
+theorem selectPwBytes_enc (hs : List w8) : selectPwBytes [] (stdB64Enc hs) = some hs := by
+  unfold selectPwBytes; rw [if_neg (by simp)]
+  exact EtcdGrove.base64.stdDec_stdEnc hs
 
 /-- A password choice that cannot fail is one `selectPassword` accepts, or asks for none. -/
 theorem pwSureP_ok {pw hpw : GoString} {nob : Bool} (h : pwSureP pw hpw nob) :

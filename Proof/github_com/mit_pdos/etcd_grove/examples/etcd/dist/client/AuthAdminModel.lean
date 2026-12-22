@@ -291,7 +291,7 @@ theorem ks_roleDelete (r : GoString) :
 
 theorem ks_changePw (cm : apply.ChangePasswordModel) :
     KindStep (irrUserChangePassword cm)
-      (stepOf (userChangePasswordF cm.name (selectPwOk cm.password cm.hashed))) := by
+      (stepOf (userChangePasswordF cm.name (selectPwOk cm.password cm.hashed) (selectPwBytes cm.password cm.hashed))) := by
   have hk : apply.dispatchKind (irrUserChangePassword cm) = .authUserChangePassword := by
     simp [apply.dispatchKind, irrUserChangePassword, apply.irrEmpty]
   refine ⟨fun hm st s h => ?_, fun hm st o h => ?_⟩
@@ -427,8 +427,8 @@ theorem userDelete_good (n : GoString) (v v' : AAV)
     · rename_i x hx
       exact Or.inr ⟨_, rfl, bump_ne' _ _ rfl, h st x hf hx⟩
 
-theorem changePw_good (n : GoString) (ok : Prop) (v : AAV) :
-    GoodStep (stepOf (userChangePasswordF n ok)) v v := by
+theorem changePw_good (n : GoString) (ok : Prop) (k : Option (List w8)) (v : AAV) :
+    GoodStep (stepOf (userChangePasswordF n ok k)) v v := by
   intro st o hf ho
   unfold stepOf at ho
   subst ho
@@ -577,7 +577,7 @@ theorem aa_good (k : Nat) (rq : apply.IRRModel) (hq : aaRq k rq) :
       simp_all [aaFits, aaV, bump, putUser]
   | 15, h =>
     obtain ⟨cm, rfl, -⟩ := h
-    exact ⟨_, ks_changePw cm, changePw_good _ _ _⟩
+    exact ⟨_, ks_changePw cm, changePw_good _ _ _ _⟩
   | 16, h =>
     subst h
     refine ⟨_, ks_userDelete _, userDelete_good _ _ _ ?_⟩

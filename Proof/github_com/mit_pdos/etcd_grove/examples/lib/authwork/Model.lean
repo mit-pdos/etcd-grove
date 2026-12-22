@@ -63,6 +63,7 @@ def setupSt (rev : Nat) : AuthState where
     (GMap.insert go!"v" [] ∅))
   roles := GMap.insert go!"r" [permR] ∅
   noPwUsers := ∅
+  pws := ∅
 
 /-! ## The verdicts at that state -/
 

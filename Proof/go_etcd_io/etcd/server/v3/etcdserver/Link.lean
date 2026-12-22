@@ -2267,21 +2267,21 @@ theorem auth.authStore.wp_BcryptCost :
     auth.authStore.BcryptCost.spec (GF := GF) (hG := hG) :=
   auth.authStore.BcryptCost.wp_proof
 
-theorem auth.authStore.wp_lockedReadTx :
-    auth.authStore.lockedReadTx.spec (GF := GF) (hG := hG) :=
-  auth.authStore.lockedReadTx.wp_proof
-
 theorem bcrypt.wp_CompareHashAndPassword :
     bcrypt.CompareHashAndPassword.spec (GF := GF) (hG := hG) :=
   bcrypt.CompareHashAndPassword.wp_proof
 
 theorem auth.authStore.wp_CheckPassword [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.CheckPassword.spec (GF := GF) (hG := hG) :=
-  auth.authStore.CheckPassword.wp_proof auth.authStore.wp_IsAuthEnabled auth.authStore.wp_lockedReadTx bcrypt.wp_CompareHashAndPassword zap.wp_String zap.Logger.wp_Info
+  auth.authStore.CheckPassword.wp_proof bcrypt.wp_CompareHashAndPassword zap.wp_String zap.Logger.wp_Info
 
 theorem auth.authStore.wp_GenTokenPrefix :
     auth.authStore.GenTokenPrefix.spec (GF := GF) (hG := hG) :=
   auth.authStore.GenTokenPrefix.wp_proof
+
+theorem auth.authStore.wp_lockedReadTx :
+    auth.authStore.lockedReadTx.spec (GF := GF) (hG := hG) :=
+  auth.authStore.lockedReadTx.wp_proof
 
 theorem auth.authStore.wp_IsAdminPermitted :
     auth.authStore.IsAdminPermitted.spec (GF := GF) (hG := hG) :=

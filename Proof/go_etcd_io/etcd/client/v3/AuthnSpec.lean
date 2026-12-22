@@ -8,6 +8,7 @@ module
 
 public import Proof.context.ReqKeys
 public import Proof.go_etcd_io.etcd.client.v3.ClientUser
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LoginFloor
 
 @[expose] public section
 
@@ -101,28 +102,45 @@ def etcdAuthenticateSpecMd (γa : auth.AuthNames) :
 
 /-- **`etcdAuthenticateSpecWMd`, the continuation also told that the reply's token has a positive index**
 (`auth.tokIdxPos t`: `<prefix>.<index>`, index ≥ 1; #84 part 2 authnPos A′, 2026-12-08): what the member's handler
-gives (`etcd_authenticateHandlerOkMdP`), a token `Authenticate` assigns being at its entry's consistent index. -/
-def etcdAuthenticateSpecWPMd (γa : auth.AuthNames) :
+gives (`etcd_authenticateHandlerOkMdP`), a token `Authenticate` assigns being at its entry's consistent index.
+(#101 item 6, 2026-12-21) The caller chooses, after an update, a read-index bound `c`; a reply, and the description
+`authNotEnabledDesc`, each also say that the login was good at a state no older than the committed log through `c`
+left (`loginFloorAt`). -/
+def etcdAuthenticateSpecWPMd (γa : auth.AuthNames) (γr : ReadNames) :
     GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _md m Φ Ψe => iprop(
-    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict (.on γa) false) -∗ Ψe d) ∗
+    |={⊤}=> ∃ c : w64, committedAtLeast γr c ∗
+    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗
+        auth.enabledVerdict (.on γa) false ∗ loginFloorAt (.on γa) γr c m.1 m.2) -∗ Ψe d) ∗
     ∀ t, auth.tokIssued γa t m.1 -∗ (∃ rev : w64, auth.passwordChecked (.on γa) m.1 rev GoInterface.nil) -∗
-      ⌜auth.tokIdxPos t⌝ -∗ Φ t)
+      ⌜auth.tokIdxPos t⌝ -∗ loginFloorAt (.on γa) γr c m.1 m.2 -∗ Φ t)
 
 /-- `etcdAuthenticateSpecWPMd` at the messages' models. -/
-def etcdAuthenticateSpecPMd (γa : auth.AuthNames) :
+def etcdAuthenticateSpecPMd (γa : auth.AuthNames) (γr : ReadNames) :
     GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
-  etcdAuthenticateSpecWPMd γa
+  etcdAuthenticateSpecWPMd γa γr
 
-/-- The positive-index spec is the plain one's, at a continuation that ignores the index. -/
-theorem etcdAuthenticateSpecWMd_P (γa : auth.AuthNames) (md : GrpcMd) (m : GoString × GoString)
+/-- The positive-index spec is the plain one's, at the bound 0 and a continuation that ignores the index and the
+login. -/
+theorem etcdAuthenticateSpecWMd_P (γa : auth.AuthNames) (γr : ReadNames) (md : GrpcMd) (m : GoString × GoString)
     (Φ : GoString → IProp GF) (Ψe : GoString → IProp GF) :
-    etcdAuthenticateSpecWMd γa md m Φ Ψe ⊢ etcdAuthenticateSpecWPMd γa md m Φ Ψe := by
+    etcdAuthenticateSpecWMd γa md m Φ Ψe ⊢ etcdAuthenticateSpecWPMd γa γr md m Φ Ψe := by
   unfold etcdAuthenticateSpecWMd etcdAuthenticateSpecWPMd
   iintro ⟨#HΨ, H⟩
+  imod (monoNatLbOwn_0 (GF := GF) γr.committed) with #H0
+  imodintro
+  iexists W64 0
   isplitr
-  · iexact HΨ
-  iintro %t Hi Hp %-
+  · unfold committedAtLeast; ileft
+    rw [show uint.nat (W64 0) = 0 from rfl]
+    iexact H0
+  isplitr
+  · iintro !> %d Hd
+    iapply HΨ
+    iintro %h
+    ihave ⟨Hv, -⟩ := Hd $$ %h
+    iexact Hv
+  iintro %t Hi Hp %- -
   iapply H $$ %t Hi Hp
 
 end proofs

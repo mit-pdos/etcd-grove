@@ -142,6 +142,13 @@ theorem authSmall_noPwUsers (st : AuthState) (m : GMap GoString Unit) (h : authS
   exact ⟨h.nodup, h.roles, h.names, h.utf8, h.nonempty, h.roleNames, L, hL, hdom,
     by simp only [permsOn] at hle ⊢; omega⟩
 
+/-- A state is small whatever it knows of the passwords. -/
+theorem authSmall_pws (st : AuthState) (m : GMap GoString (List w8)) (h : authSmall st) :
+    authSmall { st with pws := m } := by
+  obtain ⟨L, hL, hdom, hle⟩ := h.perms
+  exact ⟨h.nodup, h.roles, h.names, h.utf8, h.nonempty, h.roleNames, L, hL, hdom,
+    by simp only [permsOn] at hle ⊢; omega⟩
+
 /-- A user's record written (its roles without duplicates, at most the bumped revision in number,
 its name a bbolt key), with the revision bumped. -/
 theorem authSmall_bump_putUser (st : AuthState) (name : GoString) (us : User) (hus : us.Nodup)
@@ -350,7 +357,8 @@ theorem stepSmall_userAdd (name : GoString) (nob : Bool) (hn : name.length ≤ b
     · cases hR
     · cases hR
       exact ⟨by simp [bump, addUser, putUser],
-        authSmall_noPwUsers _ _ (authSmall_bump_putUser st name [] List.nodup_nil (by simp) hn (by simp) hne h)⟩
+        authSmall_pws _ _ (authSmall_noPwUsers _ _
+          (authSmall_bump_putUser st name [] List.nodup_nil (by simp) hn (by simp) hne h))⟩
 
 theorem stepSmall_userDelete (en : Bool) (name : GoString) :
     StepSmall (stepOf (userDeleteF en name)) := by
@@ -362,14 +370,14 @@ theorem stepSmall_userDelete (en : Bool) (name : GoString) :
     · cases hR
     · cases hR; exact ⟨by simp [bump, delUser], authSmall_bump_delUser st name h⟩
 
-theorem stepSmall_userChangePassword (name : GoString) (ok : Prop) :
-    StepSmall (stepOf (userChangePasswordF name ok)) := by
+theorem stepSmall_userChangePassword (name : GoString) (ok : Prop) (k : Option (List w8)) :
+    StepSmall (stepOf (userChangePasswordF name ok k)) := by
   intro st st' h hR
   simp only [stepOf, userChangePasswordF] at hR
   split at hR
   · cases hR
   · split at hR
-    · cases hR; exact ⟨by simp [bump], authSmall_bump _ h⟩
+    · cases hR; exact ⟨by simp [bump, changePw], authSmall_bump _ (authSmall_pws _ _ h)⟩
     · cases hR
 
 /-- `UserGrantRole` of a valid UTF-8 role (the decoded request's, `apply.irrDecode_utf8`). -/

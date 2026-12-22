@@ -2898,16 +2898,16 @@ auth was off at some recorded state of the mode `M` (`enabledVerdict M false`). 
 (`grpcErrOut`): passed through, a context error's description (`passedDesc`; a marshal error is not passed
 through, the hint `proto.marshalErrIs`); mapped, `authNotEnabledDesc` only at the key `ErrAuthNotEnabled`
 (`grpcErrMapAuthOk`), which says it (`auth.notEnabled`); the fallback's message is not it. -/
-theorem authNotEnabled_of_grpcErrOut (M : auth.AuthMode) (e0 e : GoInterface) (hne : e0 ≠ GoInterface.nil) :
+theorem authNotEnabled_of_grpcErrOut (X : IProp GF) (e0 e : GoInterface) (hne : e0 ≠ GoInterface.nil) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ⊢
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 -∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth -∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
       authnErrIs e0 -∗
       grpcErrOut (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) e0 e (proto.marshalErrIs e0) -∗
-      auth.notEnabled M e0 -∗
+      □ (auth.authErrOf .authNotEnabled e0 -∗ X) -∗
       ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs e m ∗
-        □ (⌜m = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict M false) := by
+        □ (⌜m = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ X) := by
   iintro #Pv #Pr #Pa #Pe #Ha #G #HnE
   ihave #Hv : (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.v3rpcInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pv
@@ -2931,7 +2931,6 @@ theorem authNotEnabled_of_grpcErrOut (M : auth.AuthMode) (e0 e : GoInterface) (h
       cases e0 with
       | nil => exact absurd rfl hne
       | ok ei => exact ⟨ei, rfl⟩
-    iunfold auth.notEnabled at HnE
     iapply HnE
     iunfold auth.authErrOf
     iexists ei
