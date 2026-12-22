@@ -85,7 +85,8 @@ theorem endpointManager.watch.wp_proof (wp_Prefix : EtcdGrove.WithPrefix.spec (G
   wp_auto
   iunfold kvWatcherW at Hw
   iunfold epWatchAU at HAU
-  ihave #HW := Hw $$ %ci %cd %om %(epDir target) %_ %(epWatchOps rev) %rev %(kvPast γ)
+  icases HAU with ⟨%Q, #HAU, #HQp⟩
+  ihave #HW := Hw $$ %ci %cd %om %(epDir target) %_ %(epWatchOps rev) %rev %Q
   wp_apply HW $$ [] as %wch %γw ⟨#Hsp, Hcons, #Hcur⟩
   · iframe #
     ipureintro
@@ -184,8 +185,8 @@ theorem endpointManager.watch.wp_proof (wp_Prefix : EtcdGrove.WithPrefix.spec (G
       have h := Herr.1 rfl
       unfold watchErr
       rintro (h' | h' | h') <;> simp_all
-    ihave ⟨%r, %cw', %evs, #Hr, #Hcw', #Hes, #Hev⟩ := epWatch_elem γ target rev γw _ rs.length c cw v hnw
-      $$ [$He $Hcw $Hskip]
+    imod epWatch_elem γ target rev γw _ rs.length c cw v hnw Q $$ [$HQp $He $Hcw $Hskip]
+      with ⟨%r, %cw', %evs, #Hr, #Hcw', #Hes, #Hev⟩
     -- every put decodes: the state read is one of the past
     ihave Hdec : (|={⊤}=> ⌜∀ ev ∈ evs, ev.del = false → epDec ev.kv.value⌝ ∗
         □ (⌜evs ≠ [] ∧ (k = 0 → epKvs target σ₀.kvs = [])⌝ → epStep γ target σ₀ k c (sint.nat cw') (evs.map epUpOf)) :

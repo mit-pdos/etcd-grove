@@ -269,10 +269,12 @@ def epWatchCli (cl w : Loc) (γ : KVNames) : IProp GF :=
 instance epWatchCli_persistent (cl w : Loc) (γ : KVNames) : Persistent (epWatchCli (GF := GF) cl w γ) := by
   unfold epWatchCli; infer_instance
 
-/-- **The caller's read update of the watch** (persistent): each state read is one of the past. -/
+/-- **The caller's read update of the watch** (persistent): what it learns of each state read (`Q`) says, after
+the read, that the state is one of the past (the KV's own invariant, which knows the past, is in use during the
+read). -/
 def epWatchAU (γ : KVNames) : IProp GF :=
-  iprop(□ (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-    <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ kvPast γ σ }>))
+  iprop(∃ Q : KVState → IProp GF, □ (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+    <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∗ □ ∀ σ : KVState, Q σ ={⊤}=∗ kvPast γ σ)
 
 instance epWatchAU_persistent (γ : KVNames) : Persistent (epWatchAU (GF := GF) γ) := by
   unfold epWatchAU; infer_instance
@@ -309,15 +311,16 @@ theorem epSkip_step (γ : KVNames) (target : GoString) (c cw cw' : Nat) (σ : KV
 /-- **A response of the manager's watch, not an error**: its events are the service's since the channel's revision,
 at a state of the past, or it has none. -/
 theorem epWatch_elem (γ : KVNames) (target : GoString) (rev : w64) (γw : EtcdWatchNames) (R : IProp GF) (i c : Nat)
-    (cw : w64) (v : go_etcd_io.etcd.client.v3.WatchResponse) (hv : ¬ watchErr v) :
-    watchStateElemPD γ γw (opWatchModel (epDir target) (epWatchOps rev)).watchNorm (kvPast γ) R (i : Int) v ∗
-      monoListIdxOwn γw.cur i cw ∗ epSkip γ target c (sint.nat cw) ⊢
+    (cw : w64) (v : go_etcd_io.etcd.client.v3.WatchResponse) (hv : ¬ watchErr v) (Q : KVState → IProp GF) :
+    (□ ∀ σ : KVState, Q σ ={⊤}=∗ kvPast γ σ) ∗
+      watchStateElemPD γ γw (opWatchModel (epDir target) (epWatchOps rev)).watchNorm Q R (i : Int) v ∗
+      monoListIdxOwn γw.cur i cw ∗ epSkip γ target c (sint.nat cw) ={⊤}=∗
     ∃ (r : RespModel) (cw' : w64) (evs : List mvcc.EvM), respAt v r ∗ monoListIdxOwn γw.cur (i + 1) cw' ∗
       eventsIs r.events evs ∗
       ((⌜evs = []⌝ ∗ epSkip γ target c (sint.nat cw')) ∨
         (⌜evs ≠ []⌝ ∗ ∃ σ : KVState, kvPast γ σ ∗ ⌜c ≤ sint.nat cw' ∧ sint.nat cw' ≤ σ.rev ∧
           evs = epEvs target σ (c + 1) (sint.nat cw' + 1)⌝)) := by
-  iintro ⟨He, #Hi, #Hs⟩
+  iintro ⟨#HQp, He, #Hi, #Hs⟩
   unfold watchStateElemPD respAtP watchStateRespOkP
   icases He with ⟨%r, %σ, %c0, %c1, ⟨#Hr, -⟩, #HQ, #H0, #H1, ⟨#Hok, -⟩, -, -⟩
   rw [show ((i : Nat) : Int).toNat = i by omega]
@@ -328,6 +331,7 @@ theorem epWatch_elem (γ : KVNames) (target : GoString) (rev : w64) (γw : EtcdW
   · exact absurd H.1 hv
   · obtain ⟨-, hr, -, hc⟩ := H
     subst hc
+    imodintro
     iexists r, c1, []
     iframe Hr H1
     isplitl []
@@ -339,11 +343,13 @@ theorem epWatch_elem (γ : KVNames) (target : GoString) (rev : w64) (γw : EtcdW
     iframe Hs
     ipureintro; rfl
   · obtain ⟨-, hp, h0, h1, hc, hrv, hev, -⟩ := H
-    ihave #Hp : □ kvPast γ σ $$ []
+    ihave #Hq : □ Q σ $$ []
     · iapply HQ; ipureintro; exact ⟨hv, Or.inr hp⟩
+    imod HQp $$ %σ Hq with #Hp
     subst hc
     rw [epWatch_events] at hev
     ihave %hs := epSkip_step γ target c (sint.nat cw) (sint.nat r.hdrRev) σ (by word) (by word) $$ [$Hs $Hp]
+    imodintro
     iexists r, r.hdrRev
     iexists []
     iframe Hr H1
@@ -361,12 +367,14 @@ theorem epWatch_elem (γ : KVNames) (target : GoString) (rev : w64) (γw : EtcdW
     iframe Hp
     ipureintro; exact ⟨hs.1, by word, by rw [hs.2, hev]⟩
   · obtain ⟨-, hre, h0, h1, hrv, -, -⟩ := H
-    ihave #Hp : □ kvPast γ σ $$ []
+    ihave #Hq : □ Q σ $$ []
     · iapply HQ; ipureintro; exact ⟨hv, Or.inl hre⟩
+    imod HQp $$ %σ Hq with #Hp
     ihave %hs := epSkip_step γ target c (sint.nat cw) (sint.nat c1) σ (by word) (by word) $$ [$Hs $Hp]
     ihave %hl : ⌜r.events.length = (σ.rangeEvents (opWatchModel (epDir target) (epWatchOps rev)).watchNorm
         (sint.nat cw + 1) (sint.nat c1 + 1)).length⌝ $$ []
     · iunfold eventsIs at Hes; icases Hes with ⟨%h, -⟩; ipureintro; exact h
+    imodintro
     iexists r, c1, _
     iframe Hr H1 Hes
     iright
