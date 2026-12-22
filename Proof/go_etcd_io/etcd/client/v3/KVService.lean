@@ -257,6 +257,32 @@ variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+/-- **The log `log` is the KV model of a prefix of the cluster's requested log** (persistent, timeless): what a
+member's certified log (`srvLogCert`, its witness `E.Nx`) is in the cluster's names (`kvPastLog_of_nx`). As
+`kvRevLbZ`: `kvSame` names agree on it (`kvPastLog_same`), so a client holds it at the view's names. -/
+def kvPastLog (γk : KVNames) (log : mvcc.Log) : IProp GF :=
+  iprop(∃ L₀ : List EntryModel, monoListLbOwn γk.rlog L₀ ∗ ⌜kvModel γk L₀ = log⌝)
+
+instance kvPastLog_persistent (γk : KVNames) (log : mvcc.Log) :
+    Persistent (kvPastLog (GF := GF) γk log) := by
+  unfold kvPastLog; infer_instance
+
+instance kvPastLog_timeless (γk : KVNames) (log : mvcc.Log) :
+    Timeless (kvPastLog (GF := GF) γk log) := by
+  unfold kvPastLog; infer_instance
+
+/-- **`σ` is a state etcd's KV `γk` has been in, its leases aside** (persistent; #102 item 7, 2026-12-22): the state
+of a log the cluster committed, at some lease table (a range's reply does not show the leases). What a serializable
+range answers with. Clients use its law `kvPast_leM`: the KV's state now extends `σ`. -/
+def kvPast (γk : KVNames) (σ : KVState) : IProp GF :=
+  iprop(∃ (log : mvcc.Log) (lt : LeaseTable), kvPastLog γk log ∗ ⌜σ = kvStateOf log lt⌝)
+
+instance kvPast_persistent (γk : KVNames) (σ : KVState) : Persistent (kvPast (GF := GF) γk σ) := by
+  unfold kvPast; infer_instance
+
+instance kvPast_timeless (γk : KVNames) (σ : KVState) : Timeless (kvPast (GF := GF) γk σ) := by
+  unfold kvPast; infer_instance
+
 /-- **A log the server certified to the client** (persistent; strict M1, 2026-11-06: in place of
 mvcc's `idxCert ∗ certOk`): a floor of the server's committed log (`srvApi.kvLogLb`), the apply
 chain's witness of it (`E.Nx`: the KV model of a committed raft prefix, at the server's
@@ -487,7 +513,8 @@ instance putReplyOk_persistent (E : apply.AEnv GF) (γr : ReadNames) (F : mvcc.L
 /-- **What a successful `Get` of `o` tells the client** about the reply's message `m`
 (persistent; see the file header); 2026-10-14 (unit T1): a linearizable get's result `□ Q` at the
 log read (its update, deposited with the read index, fired there; 2026-10-15, unit T2: at the
-whole state of the log read, `kvStateOf`); the log read extends the caller's floor `F` (the
+whole state of the log read, `kvStateOf`); a serializable one's log one of the cluster's
+past (`kvPastLog`; #102 item 7, 2026-12-22); the log read extends the caller's floor `F` (the
 vertical slice's unit V2); unit W-M3: the caller's certificate of the log read (`certOk`). -/
 def rangeReplyOk (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (o : OpFull)
     (cid mid : w64) (Q : KVState → IProp GF) (m : RangeRespM) : IProp GF :=
@@ -499,7 +526,7 @@ def rangeReplyOk (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) 
         (mvcc.stateAt log (sint.nat (mvcc.rangeRev m.hdr.revision o.base.rev))) true ∧
       txn.srvRangeOk o (mvcc.stateAt log (sint.nat (mvcc.rangeRev m.hdr.revision o.base.rev)))
         m.kvs m.more ∧ F <+: log⌝ ∗
-    (if o.base.serializable then iprop(True) else readLogOk γr c log) ∗
+    (if o.base.serializable then kvPastLog γr.kv log else readLogOk γr c log) ∗
     (if o.base.serializable then iprop(True) else (∃ lt, ⌜γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt))))
 
 instance rangeReplyOk_persistent (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
@@ -2405,12 +2432,12 @@ def putStOk (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) (m : PutRespM
     kvRevLb γ m.hdr.revision)
 
 /-- **What a range's reply says**: a state `σ` (the one the read update fired at, `□ Q σ`, if
-linearizable) at whose current revision the reply's header is, of whose store at the revision the
+linearizable, else one the KV has been in, `kvPast`) at whose current revision the reply's header is, of whose store at the revision the
 range reads (`readRev`: the one asked, at most the current, or the current) the reply's key-values
 are the selection (`srvRangeOk`: the server's selection, sorted and limited as asked) and the
 reply's count the count. -/
-def rangeStOk (o : OpFull) (Q : KVState → IProp GF) (m : RangeRespM) : IProp GF :=
-  iprop(∃ σ : KVState, (if o.base.serializable then iprop(True) else iprop(□ Q σ)) ∗
+def rangeStOk (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) (m : RangeRespM) : IProp GF :=
+  iprop(∃ σ : KVState, (if o.base.serializable then iprop(kvPast γ σ) else iprop(□ Q σ)) ∗
     ⌜sint.Z o.base.rev ≤ (σ.rev : Int) ∧
       txn.srvRangeOk o (σ.at (σ.readRev o.base.rev)).kvs m.kvs m.more ∧
       m.count = txn.srvCount o (σ.at (σ.readRev o.base.rev)).kvs true ∧
@@ -2587,21 +2614,44 @@ theorem kvLogOk_of_step {rq : apply.IRRModel} {v3 : Bool} {x x' : apply.ApplyKV}
   kvLogOk_of_prefix (applyStep_prefix rq v3 x x' out h) hc.1 hc.2.2.1 hc.2.1
     (by intro he; rw [he] at hl; simp at hl) hc.2.2.2
 
+/-- The same cluster's KV names agree on its past logs. -/
+theorem kvPastLog_same (γk γk' : KVNames) (h : kvSame γk γk') (log : mvcc.Log) :
+    kvPastLog (GF := GF) γk log ⊢ kvPastLog γk' log := by
+  obtain ⟨-, h2, h3, h4, h5, -⟩ := h
+  unfold kvPastLog kvModel kvFold
+  rw [h2, h3, h4, h5]
+
+/-- **The state of a range's reply**: linearizable, the one its update fired at; serializable, one of the cluster's
+past. -/
+theorem rangeReplyOk_state (γr : ReadNames) (γk : KVNames) (hk : kvSame γr.kv γk) (c : w64) (ser : Bool)
+    (log : mvcc.Log) (Q : KVState → IProp GF) :
+    (if ser then kvPastLog γr.kv log else readLogOk γr c log) ∗
+      (if ser then iprop(True) else (∃ lt, ⌜γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt))) ⊢
+    ∃ lt : LeaseTable, if ser then kvPast γk (kvStateOf log lt) else iprop(□ Q (kvStateOf log lt)) := by
+  cases ser
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro ⟨-, %lt, -, #HQ⟩
+    iexists lt; iexact HQ
+  · simp only [↓reduceIte]
+    iintro ⟨#H, -⟩
+    iexists []
+    unfold kvPast
+    iexists log, []
+    isplitl []
+    · iapply (kvPastLog_same γr.kv γk hk log) $$ H
+    ipureintro; rfl
+
 /-- Some member's range reply says what `rangeStOk` says. -/
-theorem rangeAns_st (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (c : w64)
+theorem rangeAns_st (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (γ : KVNames)
+    (hn : ∀ x ∈ ms, kvSame x.γr.kv γ) (c : w64)
     (F : mvcc.Log) (o : OpFull)
     (Q : KVState → IProp GF) (m : RangeRespM) :
-    rangeAns ms c F o Q m ⊢ rangeStOk o Q m := by
+    rangeAns ms c F o Q m ⊢ rangeStOk γ o Q m := by
   unfold rangeAns rangeStOk
-  iintro ⟨%x, -, H⟩
+  iintro ⟨%x, %hx, H⟩
   iunfold rangeReplyOk at H
-  icases H with ⟨%l, #Hc, %Hk, %Hl, -, HQ⟩
-  ihave ⟨%lt, HQ⟩ : iprop(∃ lt : LeaseTable,
-      if o.base.serializable then iprop(True) else □ Q (kvStateOf l lt)) $$ [HQ]
-  · cases hser : o.base.serializable
-    · simp only [hser, Bool.false_eq_true, ↓reduceIte]
-      icases HQ with ⟨%lt, -, #HQ⟩; iexists lt; iexact HQ
-    · iexists []; simp only [↓reduceIte]; itrivial
+  icases H with ⟨%l, #Hc, %Hk, %Hl, HQ⟩
+  ihave ⟨%lt, HQ⟩ := rangeReplyOk_state x.γr γ (hn x hx) c o.base.serializable l Q $$ HQ
   ihave %Hlk := srvLogCert_logOk _ _ hrb $$ Hc
   obtain ⟨hlen, hlen', hrev, -, -, hle, hcount, hsel, -⟩ := Hl
   have h2 : sint.Z (W64 ((l.length : Int) - 1)) = (l.length : Int) - 1 := by word
@@ -2740,10 +2790,10 @@ theorem putCallOut_st (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) (re
     iframe #
     ipureintro; exact He.2.1
 
-theorem rangeCallOut_st (o : OpFull) (Q : KVState → IProp GF) (resp : Loc) (err : GoInterface) :
-    rangeCallOutP (rangeStOk o Q) resp err ⊢
+theorem rangeCallOut_st (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) (resp : Loc) (err : GoInterface) :
+    rangeCallOutP (rangeStOk γ o Q) resp err ⊢
       (⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗
-        (if o.base.serializable then iprop(True) else iprop(□ Q σ)) ∗
+        (if o.base.serializable then iprop(kvPast γ σ) else iprop(□ Q σ)) ∗
         ⌜sint.Z o.base.rev ≤ (σ.rev : Int) ∧
           txn.srvRangeOk o (σ.at (σ.readRev o.base.rev)).kvs m.kvs m.more ∧
           m.count = txn.srvCount o (σ.at (σ.readRev o.base.rev)).kvs true ∧
@@ -2980,8 +3030,8 @@ def putStOkV (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) (m : PutResp
     kvRevLb γ m.hdr.revision)
 
 /-- `rangeStOk` over the global ghost state (`rangeStOk_V`, `rangeStOkV_K`). -/
-def rangeStOkV (o : OpFull) (Q : KVState → IProp GF) (m : RangeRespM) : IProp GF :=
-  iprop(∃ σ : KVState, (if o.base.serializable then iprop(True) else iprop(□ Q σ)) ∗
+def rangeStOkV (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) (m : RangeRespM) : IProp GF :=
+  iprop(∃ σ : KVState, (if o.base.serializable then iprop(kvPast γ σ) else iprop(□ Q σ)) ∗
     ⌜sint.Z o.base.rev ≤ (σ.rev : Int) ∧
       txn.srvRangeOk o (σ.at (σ.readRev o.base.rev)).kvs m.kvs m.more ∧
       m.count = txn.srvCount o (σ.at (σ.readRev o.base.rev)).kvs true ∧
@@ -3088,7 +3138,7 @@ def etcdRangeSpecV (γk : KVNames) :
               ⌜crev ≤ (σ.rev : Int) ∧ sint.Z o.base.rev ≤ (σ.rev : Int) ∧
                 sint.Z (mvcc.rangeRev (W64 (σ.rev : Int)) o.base.rev) < crev⌝) -∗
             Ψe go_etcd_io.etcd.cache.v3.compactedDesc)) ∗
-        ∀ m : RangeRespM, rangeStOkV o Q m -∗ Φ m)
+        ∀ m : RangeRespM, rangeStOkV γk o Q m -∗ Φ m)
 
 /-- **etcd's `DeleteRange` at the view**: a caller asking a delete, with its update at `γk` fired at most once, gets a reply `m` with `delStOkV`; the error outcome at
 every description. -/
@@ -3168,8 +3218,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem rangeStOk_V (o : OpFull) (Q : KVState → IProp GF) (m : RangeRespM) :
-    rangeStOk o Q m ⊢ rangeStOkV o Q m := .rfl
+theorem rangeStOk_V (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) (m : RangeRespM) :
+    rangeStOk γ o Q m ⊢ rangeStOkV γ o Q m := .rfl
 
 theorem delStOk_V (o : OpFull) (Q : KVState → IProp GF) (m : DelRespM) :
     delStOk o Q m ⊢ delStOkV o Q m := .rfl
@@ -3227,8 +3277,8 @@ theorem putAns_stV (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (γ
     rw [h2] at h3
     simp at h3
 
-theorem rangeStOkV_K (o : OpFull) (Q : KVState → IProp GF) (m : RangeRespM) :
-    rangeStOkV o Q m ⊢ rangeStOk o Q m := .rfl
+theorem rangeStOkV_K (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) (m : RangeRespM) :
+    rangeStOkV γ o Q m ⊢ rangeStOk γ o Q m := .rfl
 
 theorem delStOkV_K (o : OpFull) (Q : KVState → IProp GF) (m : DelRespM) :
     delStOkV o Q m ⊢ delStOk o Q m := .rfl
@@ -3594,7 +3644,7 @@ theorem delPre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : KVS
 /-- A range's update at `γ` is the view's `Range` precondition at every attempt. -/
 theorem rangePre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) :
     rangeUpdK γ o Q ⊢ attemptPre (Req := pbRangeRequest) (Rep := pbRangeResponse) conn om
-      (etcdRangeSpecV γ) o (rangeStOk o Q) := by
+      (etcdRangeSpecV γ) o (rangeStOk γ o Q) := by
   iintro Hu
   unfold attemptPre etcdRangeSpecV
   iintro %md -
@@ -3610,7 +3660,7 @@ theorem rangePre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : K
     · iintro -; itrivial
     · iintro -; itrivial
   iintro %m Hm
-  iapply (rangeStOkV_K o Q m) $$ Hm
+  iapply (rangeStOkV_K γ o Q m) $$ Hm
 
 /-- A transaction's update at `γ`, or none for a transaction the handler's check refuses, is the
 view's `Txn` precondition at every attempt, with the error outcome `txnErrV` (kvscw, #84); the reply
@@ -3859,8 +3909,8 @@ theorem etcdRangeSpecV_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (
       iapply (rangeErrReply_compactedV E γr (W64 0) [] o Q hq) $$ Hr
   iintro %m #Hm
   iapply Hk
-  iapply (rangeStOk_V o Q m)
-  iapply (rangeAns_st hrb [srvV E γr cid mid] (W64 0) [] o Q m)
+  iapply (rangeStOk_V γk o Q m)
+  iapply (rangeAns_st hrb [srvV E γr cid mid] γk (srvV_same hk E cid mid) (W64 0) [] o Q m)
   iunfold rangeAns
   iexists srvV E γr cid mid
   simp only [srvV]
