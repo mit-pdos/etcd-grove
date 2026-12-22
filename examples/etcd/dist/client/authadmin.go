@@ -6,8 +6,6 @@ import (
 
 	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
 	clientv3 "go.etcd.io/etcd/client/v3"
-	"go.uber.org/zap"
-	"google.golang.org/grpc"
 
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 )
@@ -45,9 +43,10 @@ import (
 // request that left the principal permitted, and is a panic if one is refused for lack of permission
 // (aaPermitted); any other error is allowed (a timeout, a token the member does not know, a member
 // that is behind), and the successes are counted for the note. Every administration request's error
-// ends the workload (an unknown outcome: the step may or may not take effect, now or later), as does
-// every client that fails to connect. No watch is checked (a watch's permission is checked once, at
-// its creation, against the serving member's state, with no read index: v3rpc/watch.go's
+// ends the workload (an unknown outcome: the step may or may not take effect, now or later, but at
+// most once: the client sends it again only after a refusal, which has no effect), as does every
+// client that fails to connect. No watch is checked (a watch's permission is checked once, at its
+// creation, against the serving member's state, with no read index: v3rpc/watch.go's
 // isWatchPermitted), nor any serializable read (served from the member's state as it is), nor a
 // write's absence from the history (an error is an unknown outcome: a refused-looking Put sent before
 // a later grant may be applied after it).
@@ -146,32 +145,11 @@ func aaPwRefused(addr string, name string, pw string, step string) {
 	}
 }
 
-// aaOnceClient is a client of addr for the administration requests (the set-up's anonymous one, name
-// ""; root's otherwise) that makes one attempt per call (MaxUnaryRetries: 1, as k8s/etcd3's client):
-// an administration request is sent at most once, so one that returned an error is never applied
-// later, after a request the workload sent afterwards (a stale grant re-applied after a revocation).
-// The proof's admin updates then fire at most once (#101 7906350240, option 2; that a retried attempt
-// was refused, never applied, is true of etcd but not yet stated by the proof: a follow-up). The
-// principals' clients (w, w2, anon) keep the default retrying client.
-func aaOnceClient(addr string, name string, pw string) (*clientv3.Client, error) {
-	return clientv3.New(clientv3.Config{
-		Endpoints:            []string{addr},
-		DialTimeout:          etcdstart.DialTimeout,
-		DialKeepAliveTime:    etcdstart.KeepAliveTime,
-		DialKeepAliveTimeout: etcdstart.KeepAliveTimeout,
-		Username:             name,
-		Password:             pw,
-		Logger:               zap.NewNop(),
-		DialOptions:          []grpc.DialOption{grpc.WithNoProxy()},
-		MaxUnaryRetries:      1,
-	})
-}
-
 // RunAuthAdmin is the authAdmin workload (above), against the members' client endpoints eps.
 func RunAuthAdmin(eps []string, ready func()) Result {
 	k := len(eps)
 	a0, a1, a2 := eps[0], eps[1%k], eps[2%k]
-	cli, err := aaOnceClient(a0, "", "")
+	cli, err := newClient([]string{a0})
 	if err != nil {
 		return ended("authAdmin: a client failed to connect")
 	}
@@ -180,7 +158,7 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 		!aaReq(func(ctx context.Context) error { _, err := cli.Auth.AuthEnable(ctx); return err }) {
 		return ended("authAdmin: the set-up failed")
 	}
-	root, err := aaOnceClient(a0, "root", rootPw)
+	root, err := newUserClient(a0, "root", rootPw)
 	if err != nil {
 		return ended("authAdmin: root's client failed to connect")
 	}
