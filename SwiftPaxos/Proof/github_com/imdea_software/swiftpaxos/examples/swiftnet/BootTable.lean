@@ -393,7 +393,7 @@ theorem wf_net_http_internal_ascii {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_internal_godebug {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.godebug G :=
-  And.intro h.e_internal_godebug True.intro
+  And.intro h.e_internal_godebug ⟨wf_internal_gomodel h, wf_syscall h, True.intro⟩
 
 theorem wf_net_netip {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net.netip G :=
@@ -401,7 +401,7 @@ theorem wf_net_netip {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_net_url {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net.url G :=
-  And.intro h.e_net_url ⟨wf_errors h, wf_fmt h, wf_internal_godebug h, wf_net_netip h, wf_strings h, True.intro⟩
+  And.intro h.e_net_url ⟨wf_errors h, wf_fmt h, wf_internal_godebug h, wf_net_netip h, wf_strconv h, wf_strings h, True.intro⟩
 
 theorem wf_vendor_golang_org_x_net_http_httpguts {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.vendor.golang_org.x.net.http.httpguts G :=
@@ -849,7 +849,7 @@ theorem wfO_net_http_internal_ascii {G : GoString → IProp GF} (h : BootG G) (S
 theorem wfO_internal_godebug {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.godebug (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.godebug ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_godebug) True.intro
+    h.e_internal_godebug) ⟨wfO_internal_gomodel h S hS, wfO_syscall h S hS, True.intro⟩
 
 theorem wfO_net_netip {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.netip (gOff S G) :=
@@ -859,7 +859,7 @@ theorem wfO_net_netip {G : GoString → IProp GF} (h : BootG G) (S : List GoStri
 theorem wfO_net_url {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.url (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.url ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net_url) ⟨wfO_errors h S hS, wfO_fmt h S hS, wfO_internal_godebug h S hS, wfO_net_netip h S hS, wfO_strings h S hS, True.intro⟩
+    h.e_net_url) ⟨wfO_errors h S hS, wfO_fmt h S hS, wfO_internal_godebug h S hS, wfO_net_netip h S hS, wfO_strconv h S hS, wfO_strings h S hS, True.intro⟩
 
 theorem wfO_vendor_golang_org_x_net_http_httpguts {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.vendor.golang_org.x.net.http.httpguts (gOff S G) :=

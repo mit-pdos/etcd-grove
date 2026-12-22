@@ -44,7 +44,7 @@ theorem v3alarm.AlarmStore.Activate.wp_proof
     (hAdd : v3alarm.AlarmStore.addToMap.spec (GF := GF) (hG := hG))
     (hPut : schema.alarmBackend.MustPutAlarm.spec (GF := GF) (hG := hG)) :
     v3alarm.AlarmStore.Activate.spec (GF := GF) (hG := hG) := by
-  intro a id at' d W Pk f Pre Q Post S bk hat hbk hhas
+  intro a id at' d W Pk f Pre Q Post S bk PA hat hbk hhas hPA
   wp_start as ⟨#Ha, Hon, #HB, #Hhk, %Hf, Hcs, Hwt, Hrt, Hrb⟩
   iunfold isAlarmStore at Ha
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -57,7 +57,7 @@ theorem v3alarm.AlarmStore.Activate.wp_proof
   icases Ha with ⟨%γHa, #Ha⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Ha] as ⟨Hlocked, HR⟩
   iunfold alarmLockInv at HR
-  icases HR with ⟨%tm, %S1, %ab, Htypes, Hm, Hbe⟩
+  icases HR with ⟨%tm, %S1, %ab, Htypes, Hm, Hbe, -⟩
   iunfold alarmSt at Hon
   icases Hon with ⟨%abl, %lg, %tm0, %Hlg, Hbe', #Hb0, #Hl0, Htypes', Hm'⟩
   icombine Hbe Hbe' gives %Hab
@@ -100,6 +100,8 @@ theorem v3alarm.AlarmStore.Activate.wp_proof
       iunfold alarmLockInv
       iexists tm, _, alarmBkIface abl
       iframe
+      ipureintro
+      exact hPA
     (try wp_auto)
     iapply HΦ
     iframe Hrt Hmi Hat'
@@ -125,6 +127,8 @@ theorem v3alarm.AlarmStore.Activate.wp_proof
       iunfold alarmLockInv
       iexists tm, _, alarmBkIface abl
       iframe
+      ipureintro
+      exact hPA
     (try wp_auto)
     iunfold srvApi.csContractA at Hcs
     icases Hcs with ⟨Hpre, -, -⟩

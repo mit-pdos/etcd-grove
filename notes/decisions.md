@@ -45802,3 +45802,24 @@ request any more: unsound (#84 7554349777, the full sender table).
 `Proof/net/http/LeaseIntBody.lean`, which imports only `leasepb`'s wire format: the one etcd predicate the boundary
 names. **Phase B** (after the one-triple) can drop it: once `leaseTimeToLive` is proved over `leasehttp.ClientDo`, it
 takes the protocol's `req` itself, and the path can leave `namesOnlyReq` altogether.
+
+## No alarm is ever raised on a server of ours: who proves it (2026-12-22 · #102 item 9, coordinator-E 7962705033 · branch `p3-health-int/2026-12-22`)
+
+**Decision.** The alarm store's lock invariant keeps a predicate `PA` of its set (`apply.isAlarmStore a PA`), and the
+server's (`srvStatusRO`, `srvObjsOn`) is `(· = [])`. The health checks rest on it (`etcdhttp.srvAlarmsP_none_of_read`):
+`/readyz/data_corruption` never answers `503`, and `/health` never `ALARM ...`.
+
+**What discharges it**, by the source of an alarm. A workload or configuration that can raise one starts here:
+- *Boot, restart, a snapshot's install* (`restoreAlarms`, `AlarmStore.Recover`): the restored bucket is empty
+  (`alarmEmpty`; `EtcdServer__restoreAlarms`, `SnapApplyPost`, `crash/m1/DataBornAlarmLinked`).
+- *A committed `ACTIVATE`* (whoever proposed it): the requests the apply thread admits have `GET` as their only alarm
+  action (`apply.rqOk`'s alarm arm, `alarmGetKindOk`), so each source below owes that it proposes none, and
+  `AlarmStore.Activate` (whose spec takes `PA` of the new set) is not reached.
+- *Quota `NOSPACE`* (`quotaAlarmer.check`): the backend is under its quota, **a premise about the environment**
+  (`apply.backendUnderQuota`, `EtcdEnv.underQuota`), not something proved. A full backend is outside the theorem.
+- *The corruption checker's `CORRUPT`* (`TriggerCorruptAlarm`): two members' hashes at one revision agree
+  (`CorruptionCheckerDefs`' `hasherHashOk`, `CorruptionCheck.corruptLinks_law_holds`).
+- *A client's `Maintenance.Alarm`*: the workload only lists the alarms (`alarmListProposable`, `v3rpc.alarmListModel`).
+
+**To allow an alarm:** change `PA` at the server to what then holds of the set, `rqOk`'s alarm arm, and the outcome facts
+of the endpoints that check alarms (`healthSurePaths`, `healthSrv`).

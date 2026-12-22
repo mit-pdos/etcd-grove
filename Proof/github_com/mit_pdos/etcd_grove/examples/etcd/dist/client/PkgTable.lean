@@ -483,7 +483,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h47 : GetIsPkgInitProp pkg_id.internal.godebug (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact True.intro
+    exact ⟨h2, h32, True.intro⟩
   have h48 : GetIsPkgInitProp pkg_id.net.netip (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -491,7 +491,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h49 : GetIsPkgInitProp pkg_id.net.url (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h5, h22, h47, h48, h45, True.intro⟩
+    exact ⟨h5, h22, h47, h48, h18, h45, True.intro⟩
   have h50 : GetIsPkgInitProp pkg_id.go_uber_org.zap (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -1303,7 +1303,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h252 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h11, h50, h107, h125, h236, h235, h18, h73, h212, h69, h10, h237, h238, h246, h234, h112, h111, h247, h49, h249, h250, h77, h241, h244, h22, h251, h242, h243, h245, True.intro⟩
+    exact ⟨h12, h11, h50, h107, h125, h236, h235, h18, h73, h212, h69, h10, h237, h234, h238, h246, h112, h111, h247, h49, h249, h250, h77, h241, h244, h22, h251, h242, h243, h245, True.intro⟩
   exact h252
 
 end table

@@ -43,8 +43,8 @@ imports = ["!*", "time", "sync", "fmt", "math", "sync/atomic", "errors", "github
 # `opaque X.impl` in TrustedCode, to which the `Assumptions` pin the table entry; their trust-boundary
 # axioms `prometheus.X.implOk` and witnesses: Proof/github_com/prometheus/client_golang/prometheus/ImplOk.lean.
 trusted = ["init.0", "NewCounter", "NewCounterVec", "NewGauge", "NewGaugeVec", "NewGaugeFunc",
-  "NewHistogram", "NewHistogramVec", "CounterVec.WithLabelValues", "GaugeVec.WithLabelValues", "GaugeVec.With",
-  "HistogramVec.WithLabelValues", "histogram.Observe"]
+  "NewHistogram", "NewHistogramVec", "CounterVec.WithLabelValues", "CounterVec.With", "GaugeVec.WithLabelValues",
+  "GaugeVec.With", "HistogramVec.WithLabelValues", "histogram.Observe"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

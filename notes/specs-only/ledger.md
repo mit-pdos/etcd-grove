@@ -8,6 +8,25 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: the alarm store's lock keeps a predicate of its set (#102 item 9, `/health` and `/readyz`; zeldovich-proving-3, branch `p3-health-alarms/2026-12-22`)
+
+- **Spec.** `alarmLockInv`, `isAlarmStore`, `alarmApplyOk`, `srvStatusRO`; `v3alarm`'s `NewAlarmStore` (`spec`, `specObs`), `Get`,
+  `Activate`, `Deactivate`, `Recover` (`spec`, `specPr`); `EtcdServer.Alarms`, `EtcdServer.restoreAlarms` (`spec`, `specObs`).
+- **Defect.** Too weak: a goroutine other than the apply thread holds only the store's lock, whose invariant says "some set", so
+  `Get`/`Alarms` give it "alarms of some kind". The health checks answer 503 for a raised alarm, and in our deployments none is
+  ever raised; the fact exists where the store is made and recovered (`alarmEmpty`) and is dropped at the lock.
+- **Change.** `isAlarmStore a PA`: `PA : AlarmSet -> Prop` holds of the store's set whenever the lock is free, in every phase.
+  - Stronger premises: whoever makes or changes the set shows `PA` of the new one (`NewAlarmStore`, `Recover`:
+    `PA Sb`; `Activate`: `PA (alarmRaise S (id, at))`; `Deactivate`: `PA (alarmClear S (id, at))`), and `alarmApplyOk a PA`
+    promises the apply contract only for a `PA` that admits every such write. `PA` always true gives the old specs.
+  - Stronger posts: `Get`, `Alarms` with the lock only return exactly the alarms (of the type asked) of a set satisfying `PA`,
+    until now frozen alarms of some pairs. `restoreAlarms` (an empty bucket) gives the store at `(· = [])`.
+  - Every server predicate has its store at `(· = [])`: no server of ours admits a write (`srvEnvOk`'s write right is `False`).
+    So `alarmApplyOk` there says only that the store is not nil, which is all its users take from it.
+- **Trust.** `EtcdServer.leaseTimeToLive.implOk` and `implOk_peerProto` take `isServerReadM`, hence `srvStatusRO`, as a premise,
+  which gets stronger: they claim less. Needs coordinator-E's approval of the definitions' text before it lands.
+- **Decision.** The item's lead, 2026-12-22, to prove on the branch; landing waits for the approval above.
+
 ## 2026-12-22: the endpoint watch's read update learns the past after the read (#102 item 7; zeldovich-proving-3, branch `p3-naming-ep/2026-12-22`)
 
 - **Spec.** `epWatchAU` (`client/v3/naming/EpDefs.lean`), the premise of `endpointManager.NewWatchChannel.spec`, `endpointManager.watch.spec`
@@ -66015,6 +66034,24 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   itself (`kaEnt_served`), from the member's lessor reader side and round tripper (`kaReadyAt`, a premise the
   member's lease part meets: `srvLeaseRdN`, or a restarted member's `memberLeaseReady`).
 
+### 2026-12-22, #101 item 7: a `KV/RangeStream` stream entry in the dist view's auth-off KV table (zeldovich-proving-3, branch `p3-scw7-land/2026-12-22`, RECORD before the edit)
+- **Spec.** `etcdKvSvcW` (`dist/S2Interim.lean`), hence `etcdKvSvc`/`etcdSvc`/`etcdSvcW` at auth off.
+- **Defect.** The approved SCW change (Frans, #101 7910832138, Go text `fa0b3dbaa2f`) has `compact.go`'s `checkStream`
+  call `cli.GetStream` and compare it with `cli.Get` at the same revision. The view's table has no
+  `/etcdserverpb.KV/RangeStream` entry, so a client can learn nothing of the stream's replies, although the
+  member serves it (`kvSReg`, `v3rpc.etcd_rs_served_chain`, landed `20b93ff238d`).
+- **Proposed change (trusted; posted to coordinator-E #101 7955968081).** Add `rangeStreamRespWire`,
+  `etcdRangeStreamDnV γk γs j m`, which is the member's `rangeDn` with the read's log tied to the cluster as
+  `sv.log = kvModel γk A` for a lower bound `A` of `γk.rlog` (in place of the member's `kvLogLb`/`E.Nx`/receipt and
+  `rangeStreamPassed`), `etcdRangeStreamDnUV := □ |={⊤}=> DnV` (moving the member's committed bound onto `γk.rlog`
+  takes an update under the member's invariants), `etcdRangeStreamSpecV γk γs Dn := □ ∀ j m, Dn j m -∗ DnUV`, and
+  the entry `.stream ⟨client.rangeReqWire, rangeStreamRespWire, True, DnUV, SpecV⟩` after `Compact`. The auth-on
+  table is unchanged.
+- **Decision.** Approved by coordinator-E (#101 7956014120) as posted; Frans to see the text before landing (via etcd-grove-03).
+- **Amendment (2026-12-22, RECORD before the edit; posted to E and etcd-grove-03 #101 7956488004; approved by E #101 7956556851).** `etcdRangeStreamDnV`
+  gains `mvcc.logCh sv.log < 2 ^ 62` in its pure conjunct. The stream's promise is conditional on `rangeExact o sv`, whose
+  `(rangeIn sv.st o).length < 2 ^ 62` no client can derive (`kvLogOk`'s `txn.LogSmall` is `≤ 2 ^ 62`); the member has it
+  from its receipt `⧖ (mvcc.logCh sv.log)` and `receiptBound GF ≤ 2 ^ 62`.
 ### 2026-12-22, #101 item 5, writable slots in inner transaction replies
 
 - **Spec and evidence.** The receive side of `pbTxnResponseT_reg` uses `client.opRespMsgK`.
@@ -66027,6 +66064,17 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Decision.** Coordinator E [approved the receive change](https://github.com/mit-pdos/etcd-grove/issues/101#issuecomment-7956777626).
   Keep the registry statement and the wire format unchanged.
 
+### 2026-12-22, #101 item 6 (error reasons), the `Range` entries' error outcome at the other handler descriptions
+
+- **Spec.** `client.etcdRangeSpecEW` and `etcdRangeSpecMW` (`KVService.lean`, `KVServiceOn.lean`).
+- **Defect.** `handlerDescs` gains the auth store's denial and the refusals (`permissionDeniedDesc`, `refusalDescs`;
+  `notes/axiom-review/handlerdescs-permdenied-refusals.md`), so a `Range` handler that fails with one of them owes the
+  caller's outcome `Ψe` there. The two entries gave `Ψe` only at mvcc's two read errors and for a request the check refuses.
+- **Change.** Both also ask `Ψe d` of the caller at every description other than mvcc's two and the three KV refusals'
+  (`kvRefusalDescs`, which a read's handler never makes). It is a premise of the caller, with no information.
+  `etcdRangeSpecV` gets the same condition from codex-1's `f4bd5da9c21`.
+- **Decision.** The coordinator accepted it; whether any axiom reaches these entries is to be confirmed by the
+  fingerprint walk at the merged head.
 ### 2026-12-22, #101 item 5, errors of a preliminary read
 
 A valid leasing guard read can fail before the user's transaction starts.
@@ -66085,6 +66133,35 @@ both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
 
+### 2026-12-22, #102 item 9, how a `Range` answered from mvcc's index can fail
+
+- **Spec.** `EtcdServer.Range.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Range.lean`), its failure case.
+- **Defect.** Too weak. It allows a failed serializable read the read index's errors, mvcc's `ErrFutureRev` and `ErrCompacted`
+  and a cancelled context's error, whatever the request. So the health checks' serializable read (`etcdhttp/health.go`,
+  `readCheck`, `checkAPI`: keys only, limit 1, revision 0) cannot be shown to succeed.
+- **Evidence.** The read index runs only `if !r.Serializable`. At revision 0 mvcc reads at the transaction's own revision, which is
+  not below the compaction revision: `store.Compact` takes `s.mu`, which the read transaction holds shared (`kvstore.go`).
+  `rangeKeys` selects on `ctx.Done()` only in its loop over the bucket; a `CountOnly` or `FastKeysOnly` read answers from the index
+  before it (`kvstore_txn.go`). `doSerialize` reads no cancellation. What is left is an auth refusal.
+- **Change.** The failure case gains `rangeIndexWhy`: if the request is at revision 0 (or below) and answered from the index
+  (`rangeFromIndex`), the error is an auth refusal with its reason (`rangeWhy`) or, of a linearizable request only, the read index's
+  (`readErrIs`). With auth off and no client-certificate auth the refusal is impossible (`v3rpc.readOff_rangeWhy`), so the
+  serializable read does not fail. A strengthening of a proved spec; no premise changes, nothing trusted.
+- **Decision.** Item lead's brief (zeldovich-proving-3, health).
+
+### 2026-12-22, #102 item 9 T5, what `r.Context()` answers to `Value` (trusted; approved, coordinator-E, #102 7961746006)
+
+- **Spec.** `http.srvReqCtxOk` and `srvReqCtxOkP` (`Proof/net/http/ReqContextInterimCore.lean`), the post of the axiom
+  `http.ReqContext_implOk`.
+- **Defect.** Too weak. It says that a server request's context is a `*cancelCtx` and a context, and nothing of its values. The health
+  checks pass `r.Context()` to `EtcdServer.Range`, which asks it for a trace, a span, a peer and grpc metadata.
+- **Evidence.** go1.27.3 `net/http/server.go`: `Serve` builds `&Server{Handler: handler}` (no `BaseContext`, no `ConnContext`), so the
+  context is `Background()` with `ServerContextKey` and `LocalAddrContextKey`, both `*contextKey`, under two `WithCancel`s.
+- **Change.** Both gain the conjunct `srvReqCtxVals ctx`: at any key that is neither a `*http.contextKey` nor a `*int`
+  (`notSrvCtxKey`), the context answers `nil` (`context.ctxValue`).
+- **Trust.** The axiom's post claims more. Expected row: only `ReqContext_implOk` CHANGED, in the baseline and its nine collections.
+- **Decision.** Approved, coordinator-E, #102 7961746006, with a Go test: `examples/axiomcx/reqctx` `TestValuesHTTP1`,
+  `TestValuesHTTP2`, control `TestValuesServerKeys`.
 ### 2026-12-22, #102 item 8, `client/v3/mirror`
 
 - **`client.kvIsK`** (a decoded key-value whose `Key` field the caller owns) gains the key slice's spare

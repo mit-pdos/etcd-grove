@@ -11,8 +11,6 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Hraft/Proof/github_com/hashicorp/raft/examples/antithesis/Link\.lean$
-opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
-opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl

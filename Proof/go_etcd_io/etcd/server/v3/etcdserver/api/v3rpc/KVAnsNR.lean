@@ -418,7 +418,7 @@ theorem nrU_propFailIs_off [_root_.Perennial.context.Assumptions] (s : Loc) (E :
         □ (⌜proto.marshalErrIs err⌝ -∗ notCtxTree err) := by
   iintro #Pr #Pa #Pe #Pc #Hsrv #Hsrd #H
   iunfold propFailIs at H
-  icases H with (#H | ⟨#Hau, #Hwhy⟩ | #H | #H | #H | #H | #H)
+  icases H with (#H | ⟨#Hau, #Hwhy, -⟩ | #H | #H | #H | #H | #H)
   · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _ go!"etcdserver: too many requests" err
       (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
       (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
@@ -648,7 +648,7 @@ theorem kvRangeOk_of_serverNR [_root_.Perennial.context.Assumptions] (hRange : E
     · simp only [traceutil.ownTraceOpt]; itrivial
     ipureintro; exact validSortTarget_of_rangeCheck o Hok.1
   ihave #Hcore := srvKVCoreM_of_readM ρ.kv.au s E γr $$ Hsrd
-  icases Hres with (⟨%Herr, #Hcls, Hok'⟩ | ⟨%Hre, #HaE, #HrO, #HwO⟩)
+  icases Hres with (⟨%Herr, #Hcls, Hok'⟩ | ⟨%Hre, #HaE, #HrO, #HwO, -, #HrR⟩)
   · obtain ⟨rfl, Hrn⟩ := Herr
     iunfold rangeReadOkM at Hok'
     icases Hok' with ⟨%log, #Hcert, Hcok, #Hrcp, %Hlen, Hlin, HQl, #Hres, Hown, #Hrtc⟩
@@ -714,7 +714,7 @@ theorem kvRangeOk_of_serverNR [_root_.Perennial.context.Assumptions] (hRange : E
       iapply errMsgUnlisted_of_errMsgP
       iapply errMsgP_of_rangeErrOutNR _ _ _ _ _ _ _ Hne $$ Pm Pa Pe HrO
     simp only
-    iframe Hrc Hcred Hlt HrO HNR
+    iframe Hrc Hcred Hlt HrO HNR HrR
 
 
 /-- **`raftKV`'s `Txn` conjunct in the server's auth mode, from `EtcdServer.Txn.spec`** (as the
@@ -734,7 +734,7 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
   simp only [srvKVAnsNR, srvKVAnsM] at Hin ⊢
   simp only [kvDepPreML, kvDepPreL, kvLeaseOkML] at Hro
   obtain ⟨Hro, Hrw⟩ := Hro
-  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK, #Hpin⟩
+  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK, #Hpin, -⟩
   iunfold srvCall at Hcall
   icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hstc, #Hct, Hcred, Hlt⟩
   subst Hci
@@ -982,13 +982,14 @@ theorem kvPutOk_of_serverNR [_root_.Perennial.context.Assumptions]
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
   have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o) := Hok.2.2
   simp only [srvKVAnsNR, srvKVAnsM]
-  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin⟩
+  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, -⟩
   iunfold srvCall at Hcall
   icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, -, -, Hcred, Hrd⟩
   subst Hci
   ihave ⟨Hard, Hrc⟩ := srvRdCall_rd s E γr c $$ Hrc
   iapply wp_fupd
-  wp_apply hPut s E ρ wl ci cd tok r o (opDepQ d) F $$ [Hrd Hard Hcred Hdep] as %resp %err ⟨Hrd, Hard, Hres⟩
+  imod srvReqLogLb_nil (GF := GF) ρ.raft with #HL₁
+  wp_apply hPut s E ρ wl ci cd tok r o (opDepQ d) F [] $$ [Hrd Hard Hcred Hdep] as %resp %err ⟨Hrd, Hard, Hres⟩
   · iframe #; iframe Hrd Hard Hcred
     isplitr
     · ipureintro; exact hd.2
@@ -996,7 +997,7 @@ theorem kvPutOk_of_serverNR [_root_.Perennial.context.Assumptions]
     case hGb => intro h hm; exact hdrBoundM_tok s E _ hm
   ihave Hrc := Hrc $$ Hard
   icases Hres with (⟨%Herr, %hm, %x, %x', %oc, %skip, %Hst, Hpo, Hhdr, #Hrtc, #Hcert, HMint, #Hwit, Hcok,
-    Hrcpt, %Hwf, ⟨%ltq, %Hltq, HQv⟩, #Hhb, #Hgate⟩ | ⟨%Hre, #HaE, Hfail⟩)
+    Hrcpt, %Hwf, ⟨%ltq, %Hltq, HQv⟩, #Hhb, #Hgate⟩ | ⟨%Hre, #HaE, #HpW, Hfail⟩)
   · imodintro
     iapply HΦ
     iunfold kvAnswer
@@ -1067,7 +1068,7 @@ theorem kvPutOk_of_serverNR [_root_.Perennial.context.Assumptions]
       isplitr
       · iapply srvErrIs_of_applyErrIs _ Hne $$ HaE
       simp only
-      iframe Hrc HmU2 HnrL
+      iframe Hrc HmU2 HnrL HpW
       iunfold putErrOk
       iframe Hrd
       iunfold putErr
@@ -1109,7 +1110,7 @@ theorem kvPutOk_of_serverNR [_root_.Perennial.context.Assumptions]
       isplitr
       · iapply srvErrIs_of_applyErrIs _ Hne $$ HaE
       simp only
-      iframe Hrc HmU2 HnrL
+      iframe Hrc HmU2 HnrL HpW
       iunfold putErrOk
       iframe Hrd
       iunfold putErr
@@ -1137,7 +1138,7 @@ theorem kvDeleteOk_of_serverNR [_root_.Perennial.context.Assumptions]
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
   have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.deleteRange o) := Hok.2.2
   simp only [srvKVAnsNR, srvKVAnsM]
-  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin⟩
+  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, -⟩
   iunfold srvCall at Hcall
   icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hst, -, Hcred, Hrd⟩
   subst Hci

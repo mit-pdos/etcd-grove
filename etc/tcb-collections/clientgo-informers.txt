@@ -18,8 +18,6 @@ axiom labels.LabelSelectorAsSelector.implOk 5632883824795583616
 axiom labels.reqsValid 9108706694665027454
 axiom trace.Trace.LogIfLong.implOk 10954538350914976877
 axiom utilruntime.HandleCrashWithLogger.implOk 12288886137990176242
-opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
-opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl

@@ -35,13 +35,16 @@ pair cleared (`alarmClear S (id, at)`), and the bucket's part at some contents, 
 if it was the set's image (`alarmBk S`), the new set's: what `apply.isAlarmStore`'s `Deactivate` clause needs
 (`alarmApplyOk`) and what the bucket's image follows. (#89 step 4, 2026-12-10: until then the user's half at
 some map after the call, and nothing of the bucket's contents.) (I-B; D67 step 3b, ledger 4ca16693ab7/5b4bcc60623) The contract's hook
-is lent `d`'s batch-lock read (`rtHeldBL`), which `LockInsideApply` gives it and takes back. -/
+is lent `d`'s batch-lock read (`rtHeldBL`), which `LockInsideApply` gives it and takes back.
+(#102 item 9, 2026-12-22) The new set satisfies what the store keeps of its set (`isAlarmStore a PA`). -/
 abbrev v3alarm.AlarmStore.Deactivate.spec : Prop :=
   ∀ (a : Loc) (id : w64) (at' : w32) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
-    (Pre Q Post : IProp GF) (S : AlarmSet) (bk : GMap GoString backend.BktData),
+    (Pre Q Post : IProp GF) (S : AlarmSet) (bk : GMap GoString backend.BktData)
+    (PA : AlarmSet → Prop),
   (bk.lookup go!"alarm").isSome → d.P.has mvcc.alarmBI →
+  PA (alarmClear S (id, at')) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
-      isAlarmStore a ∗ alarmSt a d.be S ∗
+      isAlarmStore a PA ∗ alarmSt a d.be S ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗
       srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) ∗ apply.bkWT d ∗ apply.bkRT d ∗
       backend.rbPart d.γB (· = go!"alarm") bk }}

@@ -61,8 +61,8 @@ abbrev kv.Do.specGP : Prop :=
         (Val #(GoInterface.ok ci))) (Val #opv))
     {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err); levelTok 0 ∗ ((go_etcd_io.etcd.cache.v3.ctxErrIs err ∨
           ((⌜o.t = W64 1 ∧ err ≠ GoInterface.nil ∧ sortValid o = true⌝ -∗
-            ifcErrOut go!"/etcdserverpb.KV/Range" addr Ψr err) ∗
-          (⌜o.t = W64 2 ∧ err ≠ GoInterface.nil⌝ -∗ ifcErrOut go!"/etcdserverpb.KV/Put" addr Ψp err))) ∗
+            ifcErrOutA go!"/etcdserverpb.KV/Range" addr Ψr err) ∗
+          (⌜o.t = W64 2 ∧ err ≠ GoInterface.nil⌝ -∗ ifcErrOutA go!"/etcdserverpb.KV/Put" addr Ψp err))) ∗
         doOut o Qp Qr Qd r err) }}
 
 /-- `kv.Do.spec` gives `kv.Do.specP`: `doRunOk`'s `Op` is no transaction. -/

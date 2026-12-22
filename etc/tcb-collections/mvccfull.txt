@@ -32,14 +32,14 @@ axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom os.Getpagesize.implOk 7272034589610022841
-axiom prometheus.GaugeVec.With.implOk 8142850569664958627
-axiom prometheus.GaugeVec.WithLabelValues.implOk 2501878894917833813
-axiom prometheus.NewCounter.implOk 5136524437488083559
-axiom prometheus.NewGauge.implOk 254835783266427343
-axiom prometheus.NewGaugeFunc.implOk 11230738497605685534
-axiom prometheus.NewGaugeVec.implOk 15876568089228235921
-axiom prometheus.NewHistogram.implOk 3373839627032689476
-axiom prometheus.histogram.Observe.implOk 4316732424193412503
+axiom prometheus.GaugeVec.With.implOk 14083388386727698045
+axiom prometheus.GaugeVec.WithLabelValues.implOk 5465725833408397411
+axiom prometheus.NewCounter.implOk 13890729956725741405
+axiom prometheus.NewGauge.implOk 10410343613945378721
+axiom prometheus.NewGaugeFunc.implOk 1331047620684355816
+axiom prometheus.NewGaugeVec.implOk 10115046027342692927
+axiom prometheus.NewHistogram.implOk 6740106311528998850
+axiom prometheus.histogram.Observe.implOk 11053790657033001837
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom proto.Marshal.wp_proof 12795628452534587706
 axiom proto.Unmarshal.wp_proof 2647376851841538971
@@ -47,11 +47,12 @@ axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 6855003963500015959
 axiom strings.ToLower.implOk 14179716517871294689
-axiom zap.Stack.implOk 16776291321163203101
+axiom zap.Stack.implOk 12942013485480513307
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
@@ -124,8 +125,6 @@ opaque Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegex
 opaque Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp.init
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
-opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
-opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl

@@ -9,13 +9,13 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/(Link|Results)\.lean$
-axiom Client.Close.implOk 8970612689009520984
-axiom RangeRequest.String.implOk 17144563519916173032
+axiom Client.Close.implOk 1636107084447365049
+axiom RangeRequest.String.implOk 10285789160562047425
 axiom addrClaim 2856782305012976628
-axiom context.WithCancelValCtx.wp_core 699893387977745037
+axiom context.WithCancelValCtx.wp_core 2841655763203476660
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 2860736718521555440
+axiom grpc.ClientConn.Invoke.wp_proof 7610253276956001521
 axiom grpc.ClientConn.NewStream.wp_proof 13721529060228190949
 axiom grpc.WithKeepaliveParams.wp_proof 2768395359859575688
 axiom pbAuthDisableRequestT_reg 17696303951207386573
@@ -71,12 +71,12 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 11840371369780352864
+axiom storage.NewBackendQuota.wp_proof 1567220709848607701
 axiom streamKeyFromCtx.implOk 1138289167723538431
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
-axiom txnRequestStringer.String.implOk 17748362842457758227
+axiom txnRequestStringer.String.implOk 7325275443092366430
 axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418

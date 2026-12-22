@@ -89,6 +89,9 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchStream
 # watch model
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchModel
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchPos
+# (#101 item 7, 2026-12-22) a state's size against the log's changes (`stateAfter_length_le`), which the
+# compact workload's `checkStream` bounds a streamed range with (`dist/client/StreamCmp.lean`)
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.StateOk
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RdCalls
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.StreamSteps
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.StreamLog

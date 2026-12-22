@@ -77,11 +77,14 @@ caller gets the other (`alarmBeOn a d.be`: `ab` wraps `d.be`); `Activate`/`Deact
 under the lock, so they write to the backend the caller's half names: the contract
 (`alarmApplyOk`) is for whichever backend that is, at its batch lock and frozen hook, given a write
 right lending that half; `Recover` (proved, `AlarmStore__Recover.lean`) moves both halves to a new
-backend under the lock. Until S7c the contract was for `d` only, which `Recover` falsifies. -/
+backend under the lock. Until S7c the contract was for `d` only, which `Recover` falsifies.
+(#102 item 9, 2026-12-22) The store's set satisfies `PA` from then on, for any `PA` true of `Sb` (`isAlarmStore a PA`); the
+apply contract is for a `PA` that admits every write (`alarmApplyOk a PA`). -/
 abbrev v3alarm.NewAlarmStore.spec : Prop :=
   ∀ (lg : Loc) (ab : GoInterface) (abl : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
-    (S : GoString → Prop) (r : GMap GoString backend.BktData) (Sb : AlarmSet),
-  S go!"alarm" → d.P.has mvcc.alarmBI →
+    (S : GoString → Prop) (r : GMap GoString backend.BktData) (Sb : AlarmSet)
+    (PA : AlarmSet → Prop),
+  S go!"alarm" → d.P.has mvcc.alarmBI → PA Sb →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
       ⌜lg ≠ null⌝ ∗
       ⌜ab = interface.mkOk
@@ -101,7 +104,7 @@ abbrev v3alarm.NewAlarmStore.spec : Prop :=
       backend.bOpen d.γB qo ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbOwnIn d.γB S (r.insert go!"alarm" (alarmBk Sb)) ∗
       backend.rbClaimToks d.γB d.P (· = go!"alarm") ∗
-      isAlarmStore a ∗ alarmSt a d.be Sb ∗ alarmApplyOk a }}
+      isAlarmStore a PA ∗ alarmSt a d.be Sb ∗ alarmApplyOk a PA }}
 
 end spec
 

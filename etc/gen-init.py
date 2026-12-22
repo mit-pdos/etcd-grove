@@ -651,11 +651,17 @@ SPECIAL['net.url'] = dict(
     doc='''Its fact (`urlInit`, `url/PkgInit.lean`): `table` holds `encTableList`, the entries
 `gen_encoding_table.go` computes, read-only for good. Its initializer allocates `table`, initializes
 `strings` and stores the table's literal (phase 7 S5, 2026-11-24: translated, with `shouldEscape`,
-`unescape`, `escape`, `EscapedPath`).''',
-    alloc_types={'table': 'GoArray w8 256'},
-    before={'table': ['try wp_auto']},
-    finish=['ipersist Htable'] + FIN_PRE + ['unfold urlInit', 'iexists _; iframe Htable',
-            'ipureintro', 'set_option maxRecDepth 100000 in decide'],
+`unescape`, `escape`, `EscapedPath`) and the two settings `godebug.New` makes (#102 item 9, 2026-12-22).''',
+    alloc_types={'table': 'GoArray w8 256', 'urlmaxqueryparams': 'Loc', 'urlstrictcolons': 'Loc'},
+    before={'table': ['try wp_auto'],
+            'urlstrictcolons': ['wp_func_call', 'wp_call', 'wp_auto', 'irename «$r0» => HcolonsSetting'],
+            'urlmaxqueryparams': ['wp_func_call', 'wp_call', 'wp_auto', 'irename «$r0» => HmaxSetting']},
+    finish=['ipersist Htable', 'ipersist Hurlmaxqueryparams', 'ipersist Hurlstrictcolons', 'ipersist HmaxSetting',
+            'ipersist HcolonsSetting'] + FIN_PRE + ['unfold urlInit urlSetting', 'isplitl []',
+            '· iexists _; iframe Htable', '  ipureintro', '  set_option maxRecDepth 100000 in decide',
+            'isplitl []',
+            '· iexists _; iframe Hurlmaxqueryparams; iStructNamed HmaxSetting; iexact name',
+            '· iexists _; iframe Hurlstrictcolons; iStructNamed HcolonsSetting; iexact name'],
 )
 
 
@@ -4529,9 +4535,16 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
                'simp only [List.mem_cons, List.not_mem_nil, or_false, true_or, or_true]))')
     else:
         _hr = '(Or.inl (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide))'
+    # (error reasons, 2026-12-22) a denial's and an empty user's text only at their auth variables (`util.go:78,85`)
+    _hau = ''
+    for _d, _x in (('permissionDeniedDesc', 'ErrPermissionDenied'), ('userEmptyDesc', 'ErrUserEmpty')):
+        if _g == f'{_AU}.{_x}':
+            _hau += '(fun _ => rfl) '
+        else:
+            _hau += f'(fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.{_d}; decide)) '
     _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} k{_ian} {_i} {_xg} k{_i} v{_j}',
             f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv}',
-            f'    ⟨by {_UNFD}, by {_UNFT}⟩ ⟨by {_UNFD}, by {_UNFT}⟩ ({_hkk}) ({_hkv}) (by {_UNFA}) ({_hmvA}) {_hr})',
+            f'    ⟨by {_UNFD}, by {_UNFT}⟩ ⟨by {_UNFD}, by {_UNFT}⟩ ({_hkk}) ({_hkv}) {_hau}(by {_UNFA}) ({_hmvA}) {_hr})',
             f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j}] as HmE',
             'try wp_auto']
 _st += ['-- the map built: the fact\'s pieces',
@@ -6578,8 +6591,9 @@ register(SPECIAL[_MV], _MV, [
 # then `opaqueInitsOk` and `initFuncsOk`.
 _EH = 'go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp'
 SPECIAL[_EH] = _more_metrics(dict(
-    doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
-their translated initializers (`health.go`, 2026-11-26; until then untranslated, `opaqueInitsOk`): the
+    doc='''Its fact (`etcdhttpInit`, `Base.lean`; `True` until 2026-12-22, #102 item 9): its four health metrics,
+read-only, which the health handlers count and set. Its initializer initializes its imports, allocates its variables and
+runs their translated initializers (`health.go`, 2026-11-26; until then untranslated, `opaqueInitsOk`): the
 counters `healthSuccess` and `healthFailed` (over prometheus's `NewCounter` spec) and the vectors
 `healthCheckGauge` and `healthCheckCounter` (`NewGaugeVec`, `NewCounterVec`); then its translated `init`
 function (until then the trust-boundary axiom `initFuncsOk`), which registers the four with prometheus's
@@ -6592,6 +6606,10 @@ register(SPECIAL[_EH], _EH, [
     reg_scalar('healthFailed', _E, _S, 'health_failures'),
     reg_vec('healthCheckGauge', 'Gauge', _E, _S, 'healthcheck'),
     reg_vec('healthCheckCounter', 'Counter', _E, _S, 'healthchecks_total')])
+# (#102 item 9, 2026-12-22) the four metrics are the package's fact (`etcdhttpInit`)
+SPECIAL[_EH]['finish'] = ([f'ipersist H{x}' for x in ['healthSuccess', 'healthFailed', 'healthCheckGauge',
+                                                      'healthCheckCounter']] +
+                          FIN_PRE[:6] + ['imodintro', 'unfold etcdhttpInit', 'iframe #'])
 
 
 # (prom-registry, route (b), 2026-11-22: notes/prom-registry.md) prometheus's default registry is the real

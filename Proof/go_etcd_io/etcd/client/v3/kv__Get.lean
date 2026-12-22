@@ -45,7 +45,7 @@ abbrev kv.Get.specGC : Prop :=
     (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
         go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err ≠ GoInterface.nil ∧ sortValid (opGetModel key gs) = true⌝ -∗
-        (ifcErrOut go!"/etcdserverpb.KV/Range" addr Ψr err ∨
+        (ifcErrOutA go!"/etcdserverpb.KV/Range" addr Ψr err ∨
           go_etcd_io.etcd.cache.v3.ctxErrIs err)) ∗
       R ∗ rangeCallOut Qr resp err) }}
 
@@ -116,7 +116,7 @@ theorem kv.Get.wp_genericCtx
         · exact absurd ⟨e0, H0.1, H0.2.1, H0.2.2⟩ hn
         · iright; iexact hctx
         · ileft
-          iapply ifcErrOut_notin
+          iapply ifcErrOutA_notin
           unfold notHandlerErr go_etcd_io.etcd.cache.v3.notDescIn
           isplitr
           · ipureintro; exact h.1
@@ -130,7 +130,7 @@ theorem kv.Get.wp_genericCtx
       ipureintro
       exact ⟨(Herr'.2 Hne).1, (Herr'.2 Hne).2, Hnull⟩
     · -- (errdesc stage 2b) the description `ContextError` keeps is fixed at its call: the attempt's
-      -- (`ifcErrOut`'s), for a valid sort option; any other, for an invalid one
+      -- (`ifcErrOutA`'s), for a valid sort option; any other, for an invalid one
       cases hsv : sortValid (opGetModel key gs)
       · ihave ⟨%mC, #HmC⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hse
         wp_apply wp_ContextError ci cd err mC $$ [$Hse $HmC] as %err' ⟨%Herr', #Hse', #Hclw, -, -⟩
@@ -147,7 +147,7 @@ theorem kv.Get.wp_genericCtx
         ipureintro
         exact ⟨(Herr'.2 Hne).1, (Herr'.2 Hne).2, Hnull⟩
       ihave Heo1 := Heo $$ %(⟨Ht, Hne, rfl⟩)
-      iunfold ifcErrOut at Heo1
+      iunfold ifcErrOutA at Heo1
       icases Heo1 with ⟨%d, #Hd, Heo1⟩
       wp_apply wp_ContextError ci cd err d $$ [$Hse $Hd] as %err' ⟨%Herr', #Hse', #Hclw, #Hd', -⟩
       · iframe #; ipureintro; exact fun _ => Hce'
@@ -160,7 +160,7 @@ theorem kv.Get.wp_genericCtx
         · icases Hd' with (%hd | #Hd2)
           · exact absurd hd Hne
           ileft
-          iapply (ifcErrOut_intro _ _ _ _ d) $$ Hd2 Heo1
+          iapply (ifcErrOutA_intro _ _ _ _ d) $$ Hd2 Heo1
         · iright; iexact hctx
       iframe HR
       unfold rangeCallOut
@@ -235,6 +235,7 @@ theorem kv.Get.wp_members
   ihave Heo' := Heo $$ %(And.intro h hs)
   icases Heo' with (Heo' | %hctx)
   · ileft
+    ihave Heo' := ifcErrOutA_out $$ Heo'
     iapply (rangeErrΨ_of_ifc ms c F _ Q err) $$ Hnr
     iexact Heo'
   · iright; ipureintro; exact hctx
