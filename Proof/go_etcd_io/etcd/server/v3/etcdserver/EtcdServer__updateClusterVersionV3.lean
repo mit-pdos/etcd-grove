@@ -109,7 +109,8 @@ theorem EtcdServer.updateClusterVersionV3.wp_proof [ExtSemantics clockExt] [Cloc
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     EtcdServer.updateClusterVersionV3.spec (GF := GF) (hG := hG) := by
   intro on s ver E ρ γr
-  wp_start as ⟨%Hon, %Hver, Hperm, #Hrd, #Hrvk, %HT1, HT, Hid⟩
+  wp_start as ⟨%Hon, %Hver, Hperm, #Hrd, #Hrvk, HT, Hid⟩
+  have HT1 : 1 < threadBound GF := threadBound_gt (GF := GF)
   ihave #HrP := srvRevokeBuilt_raftPool s E $$ Hrvk
   ihave ⟨G1, HT⟩ := (threadTokFrom_succ 1 HT1).1 $$ HT
   subst Hon

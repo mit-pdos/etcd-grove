@@ -36,7 +36,7 @@ abbrev EtcdServer.updateClusterVersionV3.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜ρ.kv.au = on⌝ ∗
       ⌜apply.semverValid ver ∧ apply.semverAtMostServer ver⌝ ∗
       srvMonitorPermitM on s E ρ ∗ isServerReadM on s E γr ∗ srvRevokeBuilt s E ∗
-      ⌜1 < threadBound GF⌝ ∗ threadTokFrom 1 ∗ idCred ρ.ids 1 }}
+      threadTokFrom 1 ∗ idCred ρ.ids 1 }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"updateClusterVersionV3")) (Val #ver))
   {{ RET #(); threadTokFrom 1 }}
 

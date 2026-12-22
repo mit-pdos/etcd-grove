@@ -31,9 +31,6 @@ theorem serverVersionAdapter.UpdateClusterVersion.wp_proof
     serverVersionAdapter.UpdateClusterVersion.spec (GF := GF) (hG := hG) := by
   intro on va s ver E ρ γr γg
   wp_start as ⟨%Hon, %Hver, #Hva, #Hperm, #Hrd, #Hrvk, #HNR, Hwg, G1⟩
-  ihave ⟨G1, %HT1⟩ : levelTok (GF := GF) 1 ∗ ⌜1 < threadBound GF⌝ $$ [G1]
-  · ihave %h := levelToks_lt (GF := GF) 1 1 $$ G1
-    iframe G1; ipureintro; exact h
   wp_auto
   ipersist s
   ipersist version
@@ -54,7 +51,7 @@ theorem serverVersionAdapter.UpdateClusterVersion.wp_proof
     imodintro
     wp_apply hU on s ver E ρ γr $$ [HT Hid] as HT
     · iframe #; iframe HT Hid
-      ipureintro; exact ⟨Hon, Hver, HT1⟩
+      ipureintro; exact ⟨Hon, Hver⟩
     (try wp_auto)
     iapply HΦ'
     iframe
