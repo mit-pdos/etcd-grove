@@ -3,6 +3,8 @@ method with the original refusal flag. Project the endpoint facts and
 lease slots needed by clients on different machines. -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.HealthAddr
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMixedLinked
 
 @[expose] public section
@@ -121,6 +123,55 @@ theorem maintClientsAt_calls [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions
   · iintro %L
     iapply (maintHashAgree_holds (hG := ⟨G, { L with goose_go_local_context := (inferInstance : GoLocalContext) }⟩) _ _)
   · iapply maintClientsAt_eps kf c d $$ Hreg
+
+/-- **The start's address facts give the health workload its members** (`healthCalls`): with kind 17 every member
+serves its health endpoints (`health_served`), at the floor its `Range` is served at. -/
+theorem healthCalls_of_start [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions]
+    [github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
+    (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (kf : w64 → Option GName)
+    (hkf : ∀ id ∈ d.ids, ∃ γ, kf id = some γ) (c : ClusterNames) :
+    ([∗list] n ∈ cmsD d, withHealth d kf (maintAddrAt (GF := GF) kf) c n.client n.id) ⊢
+      healthCalls (Gg := G) d c.γk := by
+  rw [cmsD_eq, BigSepL.bigSepL_map]
+  iintro #H
+  iunfold healthCalls
+  iintro !> %hw
+  obtain ⟨w, hw, hk⟩ := hw
+  have hs := health_served Hd hw hk
+  iapply (bigSepL2_map_both (fun ep hep => healthPeer (Gg := G) c.γk ep hep) Member.client Member.health d.members)
+  iapply (BigSepL.bigSepL_impl (Ψ := fun (_ : Nat) (m : Member) => healthPeer (Gg := G) c.γk m.client m.health)) $$ H
+  imodintro
+  iintro %k %m %hk #Hw
+  iunfold withHealth at Hw
+  icases Hw with ⟨#Ha, #Hh⟩
+  have hm := List.mem_of_getElem? hk
+  obtain ⟨γ, hγ⟩ := hkf (memberId (go!"http://" ++ m.peer) d.token) (List.mem_map.2 ⟨m, hm, rfl⟩)
+  iunfold healthPeer
+  isplitr
+  · ipureintro
+    apply Hd.addrs.2
+    simp only [Deployment.addrs]
+    exact List.mem_append_left _ (List.mem_flatMap.2 ⟨m, hm, by simp⟩)
+  iexists some γ
+  isplitl []
+  · iunfold maintAddrAt at Ha
+    iunfold etcdAddrAtMaintW at Ha
+    icases Ha with ⟨%σ, #Ha⟩
+    iunfold healthRangeAt
+    iexists σ, _
+    isplitl []
+    · iexact Ha
+    ipureintro
+    rw [etcdSvcMaintW_range _ _ _ _ _ rfl, hγ]
+    rfl
+  · isimp only [healthOf_member d Hd.idsNodup.1 m hm, hγ, healthAddrAt, ha] at Hh
+    ihave ⟨%γt, #Ht, #Hp⟩ := Hh $$ %(hs m hm)
+    iunfold healthHttpAt
+    isplitl []
+    · ipureintro
+      exact addrOk_plainHostPort (health_addrOk Hd hm (hs m hm))
+    iexists γt
+    iframe Ht Hp
 
 theorem callerLeaseMember_addr (Γ : DistView) (eps : List GoString) :
     ([∗list] a ∈ eps, leaseMember (Gg := G) Γ a) ⊢ callerMembersAt eps Γ := by
