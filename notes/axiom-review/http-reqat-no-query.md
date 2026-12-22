@@ -60,7 +60,8 @@ peer URL is `types.plainPeerURL` (`http://` and a `host:port` of the grammar abo
   does not admit its URL. The URL has no `?` (a peer URL, `/members/promote/`, a decimal id), and its client answers
   `ErrUseLastResponse` (`:298`).
 - `server/etcdmain/grpc_proxy.go:630`: the one `http.Client` of etcd's server with no `CheckRedirect`. No verified
-  program runs the gRPC proxy.
+  program runs the gRPC proxy (some of its request conversions are proved, #102); one that does must first answer this
+  client's redirects or record the query.
 
 ## Evidence
 
