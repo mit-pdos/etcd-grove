@@ -57,18 +57,14 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `rangeReplyOk` gives `rangeStOkV` (`rangeAns_st`'s argument, at one member's reply). -/
 theorem rangeReplyOk_stV (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
-    (F : mvcc.Log) (o : OpFull) (cid mid : w64) (Q : KVState → IProp GF) (m : RangeRespM) :
-    rangeReplyOk E γr c F o cid mid Q m ⊢ rangeStOkV o Q m := by
+    (F : mvcc.Log) (o : OpFull) (cid mid : w64) (Q : KVState → IProp GF) (m : RangeRespM)
+    (γk : KVNames) (hk : kvSame γr.kv γk) :
+    rangeReplyOk E γr c F o cid mid Q m ⊢ rangeStOkV γk o Q m := by
   unfold rangeStOkV
   iintro H
   iunfold rangeReplyOk at H
-  icases H with ⟨%l, #Hc, %Hk, %Hl, -, HQ⟩
-  ihave ⟨%lt, HQ⟩ : iprop(∃ lt : LeaseTable,
-      if o.base.serializable then iprop(True) else □ Q (kvStateOf l lt)) $$ [HQ]
-  · cases hser : o.base.serializable
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      icases HQ with ⟨%lt, -, #HQ⟩; iexists lt; iexact HQ
-    · iexists []; simp only [↓reduceIte]; itrivial
+  icases H with ⟨%l, #Hc, %Hk, %Hl, HQ⟩
+  ihave ⟨%lt, HQ⟩ := rangeReplyOk_state γr γk hk c o.base.serializable l Q $$ HQ
   ihave %Hlk := srvLogCert_logOk _ _ hrb $$ Hc
   obtain ⟨hlen, hlen', hrev, -, -, hle, hcount, hsel, -⟩ := Hl
   have h2 : sint.Z (W64 ((l.length : Int) - 1)) = (l.length : Int) - 1 := by word
@@ -251,7 +247,7 @@ theorem etcdRangeSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (HF : authFloorV_M
       · ipureintro; exact H
       rw [kvReadAu_names γr.kv Γ.kv hkr.1]; iexact Ha
   iintro %m Hm Ha
-  ihave Hs := rangeReplyOk_stV hrb _ _ _ _ _ _ _ _ _ $$ Hm
+  ihave Hs := rangeReplyOk_stV hrb _ _ _ _ _ _ _ _ _ Γ.kv (kvSame_of_kvCongr hkr) $$ Hm
   imod (rangeAuthedV_M T E γr Γ mid hM c 0 L₀ _ o) $$ [HM HFl Ha] with Ha'
   · iframe HM HFl Ha
   imodintro

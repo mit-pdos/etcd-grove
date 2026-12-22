@@ -8,6 +8,19 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: the endpoint watch's read update learns the past after the read (#102 item 7; zeldovich-proving-3, branch `p3-naming-ep/2026-12-22`)
+
+- **Spec.** `epWatchAU` (`client/v3/naming/EpDefs.lean`), the premise of `endpointManager.NewWatchChannel.spec`, `endpointManager.watch.spec`
+  and `builder.Build.spec`.
+- **Defect.** No caller could supply it: the update's result was `kvPast γ σ`, which only the KV's invariant (`kvInv`) can
+  give, and that invariant is in use while the update runs (the mask excludes `kvN`).
+- **Evidence.** The naming workload's proof: a prefix's owner has the KV's state (`etcdKV`) in its own invariant and learns there
+  a lower bound of the shared history, not that a committed log has that state.
+- **Change.** The caller chooses what it learns of each state read (`Q σ`, persistent) and shows, outside the update, `Q σ ={⊤}=∗
+  kvPast γ σ`. `epWatch_elem` becomes a fancy update. New law `kvPast_between` (`client/v3/KVPast.lean`): a state between a past
+  one and the KV's state now is one of the past, since a committed entry adds at most one revision. Discharged for a prefix's owner
+  on the workload's branch (`epWatchAU_of_pfx`).
+- **Decision.** Ours (untrusted; no statement of a landed spec changes).
 ## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)
 
 - **Spec.** New: `New_user_dist.specF`, `newUserClient.specF`, `aaPwRefused.spec`. Changed: the workload's own session
@@ -66041,6 +66054,20 @@ The generic Get proof also discarded the context error witness supplied
 by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
 `kv.Get.wp_generic` by forgetting it. Both changes are internal proofs.
 
+### 2026-12-22, #102 item 7, a serializable range answers with a past state of the cluster's KV
+
+- **Spec.** `kv.Get.spec`, `kv.Do.spec`, `kvGetFuture.law` and the Range rows they rest on (`rangeReplyOk`,
+  `rangeStOk`, `rangeStOkV`, so `etcdRangeSpecV` and `etcdRangeSpecVOn`).
+- **Defect.** Of a serializable range they say only that the reply is that of some well-formed state (`kvLogOk σ`),
+  not tied to the cluster. etcd gives more: the log a member reads is the KV model of a committed raft prefix
+  (`E.Nx`, `kvNx`), so the state is one the cluster's KV has been in. `client/v3/naming` reads `WithSerializable`
+  in `List` and in `NewWatchChannel`, and its workload needs this.
+- **Change.** Where the reply's facts have `if serializable then True`, they get `client.kvPast γ σ`
+  (`kvPastLog γr.kv log` at the member): `σ` is the state, some lease table aside, of the KV model of a prefix of the
+  cluster's requested log (a lower bound of `γ.rlog`, as `kvRevLbZ`). `client.kvPast_leM`: with `kvInv`, it has the
+  committed state's base and compaction revision, and a prefix of its changes. The leases are not said: a range's
+  reply does not show them. The linearizable case is unchanged (its `□ Q σ` says more).
+- **Decision.** Proved from the server's existing witness, no axiom, no new ghost state. The naming lead's brief.
 ### 2026-12-22, #101, `grpcResolverAt`'s and `connBuilderOk`'s `Build` returns no error
 
 - **Spec and defect.** Both contracts (`Proof/google_golang_org/grpc/InvDial.lean`) let `Build` return any error whose

@@ -75,7 +75,7 @@ abbrev kv.Do.spec : Prop :=
             ⌜d ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ d ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
             (⌜d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ -∗
               ∃ σ : KVState, Q σ ∗ ⌜putRefusedAt (putWireOf op_m) σ⌝))) ∗
-      doOut op_m (putStOk γ (putWireOf op_m) Q) (rangeStOk (rangeWireOf op_m) Q)
+      doOut op_m (putStOk γ (putWireOf op_m) Q) (rangeStOk γ (rangeWireOf op_m) Q)
         (delStOk (deleteWireOf op_m) Q) r err)) }}
 
 end spec
