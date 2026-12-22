@@ -500,6 +500,7 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
   ptr_UpdateClusterVersion_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"UpdateClusterVersion" serverVersionAdapter.UpdateClusterVersion.impl
   ptr_UpdateMember_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"UpdateMember" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"UpdateMember"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_UpdateStorageVersion_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"UpdateStorageVersion" serverVersionAdapter.UpdateStorageVersion.impl
   ptr_UserAdd_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"UserAdd" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"UserAdd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_UserChangePassword_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"UserChangePassword" (LamV "$r"
@@ -901,6 +902,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_Txn_unfold
   serverVersionAdapter.TypeAssumptions.ptr_UpdateClusterVersion_unfold
   serverVersionAdapter.TypeAssumptions.ptr_UpdateMember_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_UpdateStorageVersion_unfold
   serverVersionAdapter.TypeAssumptions.ptr_UserAdd_unfold
   serverVersionAdapter.TypeAssumptions.ptr_UserChangePassword_unfold
   serverVersionAdapter.TypeAssumptions.ptr_UserDelete_unfold

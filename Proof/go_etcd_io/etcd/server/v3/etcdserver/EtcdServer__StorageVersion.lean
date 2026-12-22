@@ -131,6 +131,100 @@ theorem EtcdServer.StorageVersion.wp_proof
     · ipureintro; exact Hvnn
     iexists ver; iexact Hv
 
+theorem EtcdServer.StorageVersion.wp_proofLend
+    (hReadTx : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
+    (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
+    (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
+    (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (hDSV : schema.DetectSchemaVersion.spec (GF := GF) (hG := hG))
+    (hZErr : zap.Error.spec (GF := GF) (hG := hG))
+    (hZWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
+    EtcdServer.StorageVersion.specLend (GF := GF) (hG := hG) := by
+  intro s lg γbe γlv Tok
+  wp_start as ⟨#Hlga, #Hlgz, #Hlend, Hbr, HT⟩
+  ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
+  · iPkgInit
+  ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
+  · iPkgInit
+  ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
+  · iPkgInit
+  ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
+  · iPkgInit
+  iunfold srvBemuReaderAt at Hbr
+  iunfold srvBkLend at Hlend
+  wp_auto_lc 1
+  wp_apply wp_with_defer as %defer defer
+  (try wp_auto)
+  wp_apply sync.RWMutex.wp_RLock $$ [$Hbr] as ⟨Hlk, Hbm⟩
+  iunfold bemuP at Hbm
+  icases Hbm with ⟨%d, Hb, Hg, #Hro, Hop⟩
+  iapply fupd_wp
+  ihave Hld := Hlend $$ %d HT Hlc1 Hg
+  imod Hld with ⟨%d', %he, #Hro', Hrt, Hback⟩
+  imodintro
+  have hbe : d.be = d'.be := congrArg Prod.snd he
+  isimp only [hbe] at Hb
+  iunfold srvBeRO at Hro'
+  icases Hro' with ⟨%gx, %Pk, %Pr, #HisB, #Hhv, -, -, -, %Hci⟩
+  iunfold apply.bkRT at Hrt
+  icases Hrt with ⟨Hrdt, Ho⟩
+  (try wp_auto)
+  wp_apply (hReadTx d'.γB d'.P (mvcc.api.mvccW gx) Pk Pr d'.be) $$ [] as %rt #Hrtf
+  · iframe #
+  ihave #Hmeta := bk_metaReadTxAny hrRL hrRU hUR hID hName hSafe d' Hci (mvcc.api.mvccW gx) Pk
+    d'.be rt backend.rdOpen Pr $$ [Hbpkg Hspkg HisB Hrtf Hhv]
+  · iframe #
+  ihave HbkRT : mvcc.bkRT d'.γB d'.P d'.be backend.rdOpen $$ [Hrdt Ho]
+  · iunfold mvcc.bkRT; iframe Hrdt Ho
+  wp_apply (hDSV lg ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
+      (mvcc.bkRT d'.γB d'.P d'.be backend.rdOpen)) $$ [$HbkRT] as %ver %err HbkRT
+  · iframe #
+  iunfold mvcc.bkRT at HbkRT
+  icases HbkRT with ⟨Hrdt, Ho⟩
+  iapply fupd_wp
+  ihave Hbk := Hback $$ [Hrdt Ho]
+  · iunfold apply.bkRT; iframe Hrdt Ho
+  imod Hbk with ⟨HT, Hg⟩
+  imodintro
+  cases err with
+  | ok ei =>
+    -- `err != nil`: warn and return `nil`
+    wp_auto
+    wp_apply (hZErr (GoInterface.ok ei)) as %zf -
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %fsl -
+    wp_auto
+    wp_apply (hZWarn lg _ _) $$ []
+    · iframe #
+    (try wp_auto)
+    wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hb Hg Hop] as Hbr
+    · inext; iunfold bemuP; iexists d; isimp only [hbe]; iframe Hb Hg Hro Hop
+    iapply HΦ
+    iunfold srvBemuReaderAt
+    iframe Hbr HT
+    ileft; ipureintro; rfl
+  | nil =>
+    -- `err == nil`: return `&v`
+    ihave %Hvnn := typedPointsto_not_null (GF := GF) v_ptr ver (DFrac.own 1) $$ v
+    iapply fupd_wp
+    imod (typedPointsto_dfractional _ _).dfractional_persist (DFrac.own 1) $$ v with #Hv
+    imodintro
+    (try wp_auto)
+    wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hb Hg Hop] as Hbr
+    · inext; iunfold bemuP; iexists d; isimp only [hbe]; iframe Hb Hg Hro Hop
+    iapply HΦ
+    iunfold srvBemuReaderAt
+    iframe Hbr HT
+    iright
+    isplitr
+    · ipureintro; exact Hvnn
+    iexists ver; iexact Hv
+
 end proof
 
 end EtcdGrove

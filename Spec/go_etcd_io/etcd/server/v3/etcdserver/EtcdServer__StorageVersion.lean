@@ -9,6 +9,7 @@ back. Lean-first.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplyAll
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SvLend
 public import Spec.go_uber_org.zap.Defs
 
 @[expose] public section
@@ -36,6 +37,16 @@ abbrev EtcdServer.StorageVersion.spec : Prop :=
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"StorageVersion")) (Val #()))
   {{ (v : Loc), RET #v;
       srvBemuReaderAt s γbe γlv ∗ dghostVar γlv (DFrac.own r) false ∗ levelTok 0 ∗
+      (⌜v = null⌝ ∨ ⌜v ≠ null⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x) }}
+
+/-- (#102 item 11 stage 2, 2026-12-22) **The same for a caller that lends its reader's token** (`srvBkLend`: the storage version's
+monitor, which holds no share of the live flag). -/
+abbrev EtcdServer.StorageVersion.specLend : Prop :=
+  ∀ (s lg : Loc) (γbe γlv : GName) (Tok : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗ srvBkLend γbe Tok ∗ srvBemuReaderAt s γbe γlv ∗ Tok }}
+    (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"StorageVersion")) (Val #()))
+  {{ (v : Loc), RET #v; srvBemuReaderAt s γbe γlv ∗ Tok ∗
       (⌜v = null⌝ ∨ ⌜v ≠ null⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x) }}
 
 end spec

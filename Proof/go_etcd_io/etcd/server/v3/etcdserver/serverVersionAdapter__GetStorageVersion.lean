@@ -40,6 +40,21 @@ theorem serverVersionAdapter.GetStorageVersion.wp_proof
   iapply HΦ
   iexact Hpost
 
+theorem serverVersionAdapter.GetStorageVersion.wp_proofLend
+    (hSV : EtcdServer.StorageVersion.specLend (GF := GF) (hG := hG)) :
+    serverVersionAdapter.GetStorageVersion.specLend (GF := GF) (hG := hG) := by
+  intro va s lg γbe γlv Tok
+  wp_start as ⟨#Hva, #Hlg, #Hz, #Hl, Hrd, HT⟩
+  wp_auto
+  wp_method_call
+  wp_call
+  (try wp_auto)
+  wp_apply hSV s lg γbe γlv Tok $$ [$Hrd $HT] as %v Hpost
+  · iframe #
+  (try wp_auto)
+  iapply HΦ
+  iexact Hpost
+
 end proof
 
 end EtcdGrove
