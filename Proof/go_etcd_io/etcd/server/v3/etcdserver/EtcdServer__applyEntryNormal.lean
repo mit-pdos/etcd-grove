@@ -306,13 +306,13 @@ local macro "trig" : tactic => `(tactic| (
       | exact ⟨apply.applyStepCl_of (by assumption) Hstep0.1, Hstep0.2, rfl, Hwvf hpx⟩
   isplitr
   · ipureintro; exact HaOn
-  isplitl [Hcm HLpre Hmono HrIg HAm]
+  isplitl [Hcm HLpre Hmono]
   · iunfold appliedWit
- iexists m.index
- rw [Hrd]
- iframe Hcm HLpre Hmono
- iapply boot_lt_index_inv γr.raft A m Htyp hiA
- iframe HrIg HAm
+    iexists m.index
+    rw [Hrd]
+    iframe Hcm HLpre Hmono
+    iapply boot_lt_index_inv γr.raft A m Htyp hiA
+    iframe HrIg HAm
   isplitr
   · ipureintro; exact Hwfl
   iexists _; iexact HVA))

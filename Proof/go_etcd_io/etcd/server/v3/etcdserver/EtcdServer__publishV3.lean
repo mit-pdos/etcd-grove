@@ -33,6 +33,7 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Perennial.Proof.fmt.Link
 public import Proof.fmt.SprintfPure
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadyPublished
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyNormalOn
 
 @[expose] public section
 
