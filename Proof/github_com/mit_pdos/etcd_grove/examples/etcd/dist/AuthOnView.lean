@@ -243,7 +243,7 @@ theorem authHistAuT_of_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ :
   iexact H
 
 /-- **A member's admin reply gives the view's** (after an update), under the hypotheses of `authHistAuT_of_V`:
-at the reply's prefix of the requested log above the caller's `L₀` (`adminLbRes`, #101 item 6 S2, 2026-12-21;
+at the reply's prefix of the requested log above the caller's `L₀` (`reqLbRes`, #101 item 6 S2, 2026-12-21;
 until then the member's committed prefix converted to the requested one, `srvReqLogLb_of_rlogLb`, at the member's
 `srvRaftLogInv` and the start's index bound `hc`, which the statement keeps). -/
 theorem adminReplied_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
@@ -259,7 +259,7 @@ theorem adminReplied_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : R
   obtain ⟨rfl, hd⟩ := Hp
   iunfold adminQhL at Hq
   icases Hq with ⟨#Hq, #Hlb⟩
-  iunfold adminLbRes at Hlb
+  iunfold reqLbRes at Hlb
   icases Hlb with ⟨%Lr, #HLr, %Hlr⟩
   obtain ⟨hpre, hfr, hsr⟩ := Hlr
   imod hdrBindV_of_R1Upd T γa cl tok hm ⊤ CoPset.subseteq_top $$ [Hb] with #HbV

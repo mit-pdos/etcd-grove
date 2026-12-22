@@ -530,8 +530,8 @@ success: `appliedOkM true`'s `adminDoneM`, the log's bound, the publication, the
 determinacy and the history update's result, the header's bound). -/
 theorem adminOutOn_reply (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
-    (F : mvcc.Log) (T : go.GoType) (l : Loc) (err : GoInterface) :
-    adminOutOn s E ρ tok rq F (adminQhL ρ.raft.raft.log ρ.kv rq Q L₀) T l err ⊢
+    (F : mvcc.Log) (U : IProp GF) (T : go.GoType) (l : Loc) (err : GoInterface) :
+    adminOutOn s E ρ tok rq F (adminQhL ρ.raft.raft.log ρ.kv rq Q L₀) U T l err ⊢
       authSlot s E ∗
         (⌜err = GoInterface.nil⌝ -∗ adminReplied (srvTLSId s) E ρ tok rq Q L₀) := by
   iintro H
@@ -556,16 +556,16 @@ theorem adminOutOn_reply (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Op
 back and, on `nil`, the reply. -/
 theorem authWrapOut_admin (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
-    (F : mvcc.Log) (T : go.GoType) (resp : Loc) (err : GoInterface) :
-    authWrapOut (adminOutOn s E ρ tok rq F (adminQhL ρ.raft.raft.log ρ.kv rq Q L₀) T) resp err ⊢
+    (F : mvcc.Log) (U : IProp GF) (T : go.GoType) (resp : Loc) (err : GoInterface) :
+    authWrapOut (adminOutOn s E ρ tok rq F (adminQhL ρ.raft.raft.log ρ.kv rq Q L₀) U T) resp err ⊢
       authSlot s E ∗
         (⌜err = GoInterface.nil⌝ -∗ adminReplied (srvTLSId s) E ρ tok rq Q L₀) := by
   iintro H
   iunfold authWrapOut at H
   icases H with (⟨%He, H⟩ | ⟨%Hr, -, %e0, %He0, H⟩)
   · subst He
-    iapply (adminOutOn_reply s E ρ tok rq Q L₀ F T resp GoInterface.nil) $$ H
-  · ihave ⟨Hs, -⟩ := adminOutOn_reply s E ρ tok rq Q L₀ F T null e0 $$ H
+    iapply (adminOutOn_reply s E ρ tok rq Q L₀ F U T resp GoInterface.nil) $$ H
+  · ihave ⟨Hs, -⟩ := adminOutOn_reply s E ρ tok rq Q L₀ F U T null e0 $$ H
     iframe Hs
     iintro %He
     exact absurd He Hr.2
@@ -574,9 +574,9 @@ theorem authWrapOut_admin (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : O
 `appliedOkM`, `dispatchAnswer_admin_nn`). -/
 theorem adminOutOn_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (F : mvcc.Log)
-    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (T : go.GoType) (l : Loc)
+    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (U : IProp GF) (T : go.GoType) (l : Loc)
     (hT : adminRespTy (apply.dispatchKind rq) = some T) :
-    adminOutOn s E ρ tok rq F Qh T l GoInterface.nil ⊢ ⌜l ≠ null⌝ := by
+    adminOutOn s E ρ tok rq F Qh U T l GoInterface.nil ⊢ ⌜l ≠ null⌝ := by
   iintro H
   iunfold adminOutOn at H
   icases H with ⟨-, -, H⟩
@@ -590,15 +590,15 @@ theorem adminOutOn_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Optio
 /-- **The `AuthServer`'s answer to an admin request is not `nil` without an error.** -/
 theorem authWrapOut_admin_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF)
-    (F : mvcc.Log) (T : go.GoType) (resp : Loc) (err : GoInterface)
+    (F : mvcc.Log) (U : IProp GF) (T : go.GoType) (resp : Loc) (err : GoInterface)
     (hT : adminRespTy (apply.dispatchKind rq) = some T) :
-    authWrapOut (adminOutOn s E ρ tok rq F Qh T) resp err ⊢
+    authWrapOut (adminOutOn s E ρ tok rq F Qh U T) resp err ⊢
       ⌜err = GoInterface.nil → resp ≠ null⌝ := by
   iintro H
   iunfold authWrapOut at H
   icases H with (⟨%He, H⟩ | ⟨%Hr, -⟩)
   · subst He
-    ihave %Hn := adminOutOn_nn s E ρ tok rq F Qh T resp hT $$ H
+    ihave %Hn := adminOutOn_nn s E ρ tok rq F Qh U T resp hT $$ H
     ipureintro; intro _; exact Hn
   · ipureintro; intro He; exact absurd He Hr.2
 
@@ -606,10 +606,10 @@ theorem authWrapOut_admin_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok 
 `appliedOkM`, `dispatchAnswer_admin_ro`). -/
 theorem adminOutOn_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (F : mvcc.Log)
-    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (T : go.GoType) (I : PbTypeC GF) (l : Loc)
+    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (U : IProp GF) (T : go.GoType) (I : PbTypeC GF) (l : Loc)
     (hT : adminRespTy (apply.dispatchKind rq) = some T)
     (hI : adminRespC (GF := GF) (apply.dispatchKind rq) = some I) :
-    adminOutOn s E ρ tok rq F Qh T l GoInterface.nil ⊢ ∃ c : I.data.C, I.data.roC l c := by
+    adminOutOn s E ρ tok rq F Qh U T l GoInterface.nil ⊢ ∃ c : I.data.C, I.data.roC l c := by
   iintro H
   iunfold adminOutOn at H
   icases H with ⟨-, -, H⟩
@@ -625,20 +625,20 @@ theorem adminOutOn_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Optio
 (#101 item 6; the answer kept). -/
 theorem authWrapOut_admin_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF)
-    (F : mvcc.Log) (T : go.GoType) (I : PbTypeC GF) (C : Type) (roC : Loc → C → IProp GF)
+    (F : mvcc.Log) (U : IProp GF) (T : go.GoType) (I : PbTypeC GF) (C : Type) (roC : Loc → C → IProp GF)
     [∀ l c, Persistent (roC l c)] (resp : Loc) (err : GoInterface)
     (hT : adminRespTy (apply.dispatchKind rq) = some T)
     (hI : adminRespC (GF := GF) (apply.dispatchKind rq) = some I)
     (hro : ∀ l, iprop(∃ c : I.data.C, I.data.roC l c) ⊢ iprop(∃ c : C, roC l c)) :
-    authWrapOut (adminOutOn s E ρ tok rq F Qh T) resp err ⊢
-      authWrapOut (adminOutOn s E ρ tok rq F Qh T) resp err ∗
+    authWrapOut (adminOutOn s E ρ tok rq F Qh U T) resp err ⊢
+      authWrapOut (adminOutOn s E ρ tok rq F Qh U T) resp err ∗
         iprop(∀ _ : err = GoInterface.nil, ∃ c : C, roC resp c) := by
   apply BI.persistent_entails_left
   iintro H
   iunfold authWrapOut at H
   icases H with (⟨%He, H⟩ | ⟨%Hr, -⟩)
   · subst He
-    ihave #Hro := adminOutOn_ro s E ρ tok rq F Qh T I resp hT hI $$ H
+    ihave #Hro := adminOutOn_ro s E ρ tok rq F Qh U T I resp hT hI $$ H
     ihave #Hro' := hro resp $$ Hro
     iintro %_
     iexact Hro'

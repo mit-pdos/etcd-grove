@@ -208,11 +208,13 @@ theorem EtcdServer.Put.wp_proof
     have hRR := hRR s E ρ
     rw [hon] at hRR
     wp_apply hRR ctx2 _ tok «$a1_ptr» (irrPut op)
-        (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) F rfl (apply.irrDepthOk_of_txnW_none rfl)
+        (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hperm]
-      · iapply reqPropOkMC_intro
+      · isplit
+        · itrivial
+        iapply reqPropOkMC_intro
         iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrPut op) _
           (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrPut, apply.irrEmpty]))
           (by simp [apply.dispatchKind, irrPut, apply.irrEmpty])
@@ -315,12 +317,15 @@ theorem EtcdServer.Put.wp_proof
     · iintro !> -; iapply Htok2; ipureintro; first | rfl | exact hon
     have hRR := hRR s E ρ
     rw [hon] at hRR
+    ihave ⟨%L₀, Hperm⟩ := putPermitM_reqPropOk_on _ rfl ρ.raft ρ.kv _ op Q γc $$ Hperm
     wp_apply hRR ctx2 _ tok «$a1_ptr» (irrPut op)
-        (putQhOn ρ.kv op γc Q) F rfl (apply.irrDepthOk_of_txnW_none rfl)
+        (putQhOn ρ.raft.raft.log ρ.kv op γc Q L₀) iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hperm]
-      · iapply putPermitM_reqPropOk_on _ rfl ρ.raft ρ.kv _ op Q γc $$ Hperm
+      · isplit
+        · itrivial
+        iexact Hperm
       iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, Hfail⟩)
@@ -345,7 +350,7 @@ theorem EtcdServer.Put.wp_proof
       icases Hpo with ⟨Hpo, Hhdr, #Hrt⟩
       wp_auto_lc 1
       -- the put's result, with its token
-      icases putQhOn_res ρ.kv op γc Q hm Lq x.log log' skip Hmo $$ HQq with ⟨%Hlt, #HQr⟩
+      icases putQhOn_res ρ.raft.raft.log ρ.kv op γc Q L₀ hm Lq x.log log' skip Hmo $$ HQq with ⟨%Hlt, #HQr⟩
       -- (auth-lease S3b D3) the put applied: its lease live at the model's table (`authTie`)
       have Hlive := leaseLive_of_tie _ x.log _ op hm x.chain log' skip
         (modelOutM_true_table ρ.kv _ Lq x.log _ Hmo) Hstep.2.1
@@ -385,7 +390,7 @@ theorem EtcdServer.Put.wp_proof
           imod appliedErrM_kvApplyErrAt _ s E ρ (irrPut op) hm F _ _ (Or.inl ⟨op, rfl⟩)
               (fun h => by cases h) $$ Hsrv Herr with ⟨Herr, #HkA⟩
           imod putRefusedRes_intro true E ρ op hm F _ _ γc Q
-              (fun L lb skip hmo => ⟨_, putQhOn_disp ρ.kv op γc Q hm L lb (.rejected .backend) skip (fun h => by cases h) hmo⟩)
+              (fun L lb skip hmo => ⟨_, putQhOn_disp ρ.raft.raft.log ρ.kv op γc Q L₀ hm L lb (.rejected .backend) skip (fun h => by cases h) hmo⟩)
               $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
           wp_apply HEnd
           (try wp_auto)

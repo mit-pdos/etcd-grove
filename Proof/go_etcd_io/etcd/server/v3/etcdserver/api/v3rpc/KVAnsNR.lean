@@ -418,7 +418,7 @@ theorem nrU_propFailIs_off [_root_.Perennial.context.Assumptions] (s : Loc) (E :
         □ (⌜proto.marshalErrIs err⌝ -∗ notCtxTree err) := by
   iintro #Pr #Pa #Pe #Pc #Hsrv #Hsrd #H
   iunfold propFailIs at H
-  icases H with (#H | ⟨#Hau, #Hwhy⟩ | #H | #H | #H | #H | #H)
+  icases H with (#H | ⟨#Hau, #Hwhy, -⟩ | #H | #H | #H | #H | #H)
   · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _ go!"etcdserver: too many requests" err
       (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
       (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
