@@ -29,6 +29,11 @@ Fields work in perennial#748. Account for `len(s)+1` at MaxInt in the unbounded
 string model, as well as the empty separator's UTF-8 path and negative limits.
 Prove the owned-slice post and bound, then retire the local axiom.
 
+Status (2026-12-22): done as perennial#760 (`SplitN`, `genSplit`, `explode`, `IndexFunc`, `indexFunc` translated
+and proved). `strings.SplitN.implOk` is gone here (`authority` takes Perennial's spec, `plainEndpoint` its length
+bound), and so is `semver.StrictNewVersion.implOk`: branch `p2-semverstrict-proof/2026-12-22`, which lands with the
+pin move. Left for Perennial: a spec of `strings.ContainsRune` (`Spec/strings/ContainsRune.lean` here).
+
 ### A `sync.Mutex` at names chosen before it is initialized; a frame through a named existential (2026-12-15, the `sync.Mutex` port)
 
 - **Gap.** Since Perennial `b2c4e69a6` (`sync.Mutex` verified, ghost-name-indexed `isMutex γ m R`/`ownMutex γ m`),

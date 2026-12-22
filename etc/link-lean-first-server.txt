@@ -810,13 +810,17 @@ read_NewRead: @
 read_Read__LinearizableReadLoop: @
 # (#102 item 11, 2026-12-22) the cluster version monitor over its body: json.Unmarshal into a *version.Versions,
 # total (jsongen's decoder, as HashKVRequest's), the peers' /version requests, server/etcdserver/version's Monitor and
-# etcdserver's adapter. The trust boundary: semver's StrictNewVersion.
+# etcdserver's adapter. semver's StrictNewVersion with its helpers, over its body (until 2026-12-22 the trust boundary).
 version_jsonSetErr:
 version_jdecMember_Versions: =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp =_root_.Perennial.models_lab.jsoncodec.SkipSpace.wp =_root_.Perennial.models_lab.jsoncodec.FoldEq.wp version_jsonSetErr
 version_jdec_Versions: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp version_jsonSetErr version_jdecMember_Versions
 Versions__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp version_jdec_Versions
 json_UnmarshalVersionsPtr: =_root_.Perennial.encoding.json.Unmarshal.wp Versions__JSONModelUnmarshal =_root_.Perennial.models_lab.jsoncodec.scanOk_scanF
-v3_StrictNewVersion:
+strings_ContainsRune: =_root_.Perennial.strings.wp_IndexRune
+v3_containsOnly: =_root_.Perennial.strings.wp_IndexFunc strings_ContainsRune
+v3_validateMetadata: =_root_.Perennial.strings.wp_Split v3_containsOnly
+v3_validatePrerelease: =_root_.Perennial.strings.wp_Split v3_containsOnly
+v3_StrictNewVersion: =_root_.Perennial.strings.wp_SplitN =_root_.Perennial.strings.wp_Contains =_root_.Perennial.strconv.wp_ParseUint v3_containsOnly v3_validateMetadata v3_validatePrerelease
 version_parseServerVersion: =_root_.Perennial.strings.wp_TrimPrefix v3_StrictNewVersion
 version_NewMonitor:
 version_Monitor__membersMinimalServerVersion: version_parseServerVersion v3_MustParse v3_Version__LessThan Version__String zap_String zap_Error zap_Logger__Warn

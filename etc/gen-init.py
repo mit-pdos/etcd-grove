@@ -1695,6 +1695,31 @@ translated initializers (`errors.New` calls, `mutex.go`, `election.go`; Perennia
            [f'iexists _; iexact H{_CCF[-1]}'],
 )
 
+# (2026-12-22) semver's error variables, translated: `StrictNewVersion` and its helpers return them
+_SV = ['ErrInvalidSemVer', 'ErrEmptyString', 'ErrInvalidCharacters', 'ErrSegmentStartsZero', 'ErrInvalidMetadata',
+       'ErrInvalidPrerelease', 'ErrVersionTooLong']
+SPECIAL['github_com.Masterminds.semver.v3'] = newvars_cfg(dict(
+    doc='''Its fact (`semverInit`, `PkgInit.lean`): the seven error variables that `StrictNewVersion` and its
+helpers return each hold a fixed non-nil error. Its initializer allocates them, initializes its imports, runs
+their translated initializers (`errors.New` calls and, for `ErrVersionTooLong`, `fmt.Errorf` with the constant
+`MaxVersionLen`, `version.go`) and its two trusted `init` functions, whose models do nothing.''',
+    imports=['Perennial.Proof.fmt.Results'],
+    alloc_types={'ErrVersionTooLong': 'GoInterface'},
+    before={'ErrVersionTooLong': [
+        'try wp_auto',
+        '-- `fmt.Errorf("... (max %d bytes)", MaxVersionLen)`: the arguments\' slice, then a non-nil error',
+        'wp_apply wp_slice_literal',
+        'isplitr',
+        '· ipureintro; rfl',
+        'iintro %svl ⟨Hsvl, -⟩',
+        'try wp_auto',
+        'wp_apply _root_.Perennial.fmt.wp_Errorf_argsWf _ _ _ ?wfvl $$ [$Hsvl] as %evl -',
+        'case wfvl => exact _root_.Perennial.fmt.ArgsWf.cons_int _ _ _ (.int _) _root_.Perennial.fmt.ArgsWf.nil']},
+    finish=[f'ipersist H{x}' for x in _SV] + FIN_PRE[:6] + ['imodintro', 'unfold semverInit'] +
+           [l for x in _SV[:-1] for l in ['isplitr', f'· iexists _; iexact H{x}']] +
+           [f'iexists _; iexact H{_SV[-1]}'],
+), _SV[:-1])
+
 SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3election'] = dict(
     doc='''Its fact (`v3electionInit`, `etcdserver/api/v3election/Base.lean`; the auth plan's A3c,
 2026-10-24): `ErrMissingLeaderKey` holds a fixed non-nil error. Its initializer allocates it,

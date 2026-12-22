@@ -8,6 +8,26 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: a plain endpoint is shorter than 2^63-1 bytes (#102 item 11, `StrictNewVersion`; zeldovich-proving-2, branch `p2-semverstrict-proof/2026-12-22`)
+
+- **Spec.** `plainEndpoint` (`Proof/go_etcd_io/etcd/client/v3/InvClientNew.lean`), the premise on an endpoint of `authority.spec`,
+  `RequiresCredentials.spec`, `Interpret.spec`, the manual resolver's `Build` and `state`, `Client.dial`, `dialWithBalancer`, `Dial`
+  and, for each endpoint (`plainEndpoints`), of `clientv3.New` and the client programs' specs.
+- **Defect.** Too weak a premise once `strings.SplitN` is proved: `authority` calls `strings.SplitN(ep, "://", 2)`, whose `genSplit`
+  computes `len(s) + 1`. That `int` overflows at `len(s) = 2^63 - 1`, the longest string the semantics has, and `make` then panics.
+  The axiom `strings.SplitN.implOk` had no such premise: it claimed more than the code does at that one length.
+- **Evidence.** `strings.go` (go1.26.11), `genSplit`: `if n > len(s)+1 { n = len(s) + 1 }; a := make([]string, n)`. gc cannot allocate
+  such a string, so no Go test reaches it.
+- **Change.** `plainEndpoint ep` also says `ep.length < 2 ^ 63 - 1`. Every endpoint proves it: a valid address has at most 21 bytes
+  (`addrOk_length_le`), a loopback `127.0.0.1:<port>` at most 75 (`decStr_length_le`), and a literal by `decide`. No caller assumes it.
+- **Trust.** `strings.SplitN.implOk` is retired (Perennial proves `SplitN`, perennial#760). No axiom's text mentions `plainEndpoint`,
+  directly or through a definition, and no top-level robustness statement does.
+  Apart from `plainEndpoint`, translating `StrictNewVersion` gives semver's `isPkgInit` its seven error variables (it was `True`) and
+  its `Assumptions` more code. The fingerprints of 20 axioms move with them, none by a change to its own text. In each, the two are
+  premises. `isPkgInit` is also inside what the four `bootstrap` axioms return (the WAL handle) and in the premises of the cluster's
+  method contracts that the two `leaseTimeToLive` axioms take; both kinds have `isPkgInit` of `etcdserver`, which includes it, as a premise.
+- **Decision.** Pending coordinator-E.
+
 ## 2026-12-22: a set cluster version is 3.0 or this server's (#102 item 10, piece VER; zeldovich-proving-2, branch `p2-dgver/2026-12-22`)
 
 - **Spec.** `RaftCluster.Version.spec`, `EtcdServer.ClusterVersion.spec`, `serverVersionAdapter.GetClusterVersion.spec`,
