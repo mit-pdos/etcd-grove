@@ -8,14 +8,21 @@
 # (#85, 2026-12-04) The peer mux (`NewPeerHandler`, `newPeerHandler`), the `/members` and `/version`
 # handlers and their helpers, with bodies: `NewPeerHandler_dist` proved over them (the promote handler
 # and `writeError` follow with #85's promote step).
+# (#102 item 9, 2026-12-22) health.go's checks and helpers, with bodies: what /health, /livez and /readyz run
+# (the handlers and `HandleHealth` follow: they read the request's query and register `HandlerFunc`s).
 translate = ["!*", "healthSuccess", "healthFailed", "healthCheckGauge", "healthCheckCounter", "init.0",
   "peerMembersPath", "peerMemberPromotePrefix", "versionPath", "NewPeerHandler", "newPeerHandler",
   "newPeerMembersHandler", "peerMembersHandler.ServeHTTP", "newPeerMemberPromoteHandler",
-  "allowMethod", "versionHandler", "serveVersion"]
+  "allowMethod", "versionHandler", "serveVersion",
+  "checkAlarms", "checkLeader", "checkAPI", "CheckRegistry.Register", "CheckRegistry.RootPath",
+  "CheckRegistry.runHealthChecks", "filterCheckList", "formatQuoted", "StringSet.List", "listToStringSet",
+  "recordMetrics", "activeAlarmCheck", "readCheck", "learnerCheck"]
 imports = ["!*", "github.com/prometheus/client_golang/prometheus", "net/http", "encoding/json", "fmt",
   "go.uber.org/zap", "go.etcd.io/etcd/api/v3/version", "go.etcd.io/etcd/client/pkg/v3/types",
   "go.etcd.io/etcd/server/v3/etcdserver", "go.etcd.io/etcd/server/v3/etcdserver/api",
-  "go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp", "go.etcd.io/etcd/server/v3/lease/leasehttp"]
+  "go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp", "go.etcd.io/etcd/server/v3/lease/leasehttp",
+  "bytes", "context", "path", "strings", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/server/v3/auth",
+  "go.etcd.io/etcd/server/v3/config", "go.etcd.io/raft/v3"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

@@ -3,10 +3,18 @@ module
 
 public import Perennial.Code.fmt
 public import Code.net.http
+public import Perennial.Code.bytes
+public import Perennial.Code.context
 public import Code.encoding.json
+public import Code.path
+public import Perennial.Code.strings
 public import Code.github_com.prometheus.client_golang.prometheus
 public import Code.go_uber_org.zap
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb
 public import Code.go_etcd_io.etcd.client.pkg.v3.types
+public import Code.go_etcd_io.etcd.server.v3.auth
+public import Code.go_etcd_io.etcd.server.v3.config
+public import Code.go_etcd_io.raft.v3
 public import Code.go_etcd_io.etcd.server.v3.etcdserver
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp
@@ -70,10 +78,6 @@ noncomputable def peerMemberPromoteHandler.ty [GooseExts] [GoGlobalContext] : go
   (go.GoType.Named go!"go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp.peerMemberPromoteHandler" [])
 
 attribute [irreducible] peerMemberPromoteHandler.ty
-
-opaque ServerHealth.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque HealthCheck.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque varsPath [GooseExts] [GoGlobalContext] : val
 
@@ -230,6 +234,747 @@ noncomputable def init.«0».impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.github_com.prometheus.client_golang.prometheus.Collector.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.github_com.prometheus.client_golang.prometheus.Collector.ty (Var "$sl0")))])))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.MustRegister []))) (Val #())) (Var "$a0"))))))
   (Val #())))
+
+/-- go: health.go:183:6 -/
+noncomputable def checkAlarms.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lg"
+  (Lam "srv"
+  (Lam "excludedAlarms"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Health.ty))) (App (Val (GoInstruction (GoZeroVal Health.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "excludedAlarms" (App (Val (GoInstruction (GoAlloc StringSet.ty))) (Var "excludedAlarms"))
+  (Let "srv" (App (Val (GoInstruction (GoAlloc ServerHealth.ty))) (Var "srv"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$r0" (Let "$v0" (Val #(go!"true"))
+  (App (Val (GoInstruction (CompositeLiteral Health.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Health")) (ElementExpression go.string (Var "$v0")))])))
+  (Let "h" (App (Val (GoInstruction (GoAlloc Health.ty))) (App (Val (GoInstruction (GoZeroVal Health.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Health.ty))) (Var "h"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Health.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (App (Val (GoInstruction (MethodResolve ServerHealth.ty go!"Alarms"))) (App (Val (GoInstruction (GoLoad ServerHealth.ty))) (Var "srv"))) (Val #()))
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty) go!"String"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty go!"Alarm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty)))) (Var "v")))) (Val #()))
+  (Let "alarmName" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(go!"false"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Health.ty))) (Var "h"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Health.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"serving /health false due to an alarm"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"alarm"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty)))) (Var "v"))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1"))))))))
+  (Let "$sw" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty go!"Alarm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty)))) (Var "v"))))
+  (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty))) (Pair (Var "$sw") (Val #(W32 1))))
+  (Let "$r0" (Val #(go!"ALARM NOSPACE"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Health.ty go!"Reason"))) (Var "h")) (Var "$r0")))))
+  (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty))) (Pair (Var "$sw") (Val #(W32 2))))
+  (Let "$r0" (Val #(go!"ALARM CORRUPT"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Health.ty go!"Reason"))) (Var "h")) (Var "$r0")))))
+  (Let "$r0" (Val #(go!"ALARM UNKNOWN"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Health.ty go!"Reason"))) (Var "h")) (Var "$r0")))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Health.ty go!"Health"))) (Var "h")) (Var "$r0"))))))))
+  (Let "__p" (App (App (Val (map.lookup2 go.string (go.GoType.StructType []))) (App (Val (GoInstruction (GoLoad StringSet.ty))) (Var "excludedAlarms"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "alarmName")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "found" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "found"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doContinue) (Val #()))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"/health excluded alarm"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"alarm"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty)))) (Var "v"))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Debug"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "found") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "alarmName") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty)))) (Pair (Var "v") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Health.ty))) (Pair (Var "h") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad Health.ty))) (Var "$res0")))))))
+
+/-- go: health.go:209:6 -/
+noncomputable def checkLeader.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lg"
+  (Lam "srv"
+  (Lam "serializable"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Health.ty))) (App (Val (GoInstruction (GoZeroVal Health.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "serializable" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "serializable"))
+  (Let "srv" (App (Val (GoInstruction (GoAlloc ServerHealth.ty))) (Var "srv"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$r0" (Let "$v0" (Val #(go!"true"))
+  (App (Val (GoInstruction (CompositeLiteral Health.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Health")) (ElementExpression go.string (Var "$v0")))])))
+  (Let "h" (App (Val (GoInstruction (GoAlloc Health.ty))) (App (Val (GoInstruction (GoZeroVal Health.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Health.ty))) (Var "h"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Health.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "serializable"))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve ServerHealth.ty go!"Leader"))) (App (Val (GoInstruction (GoLoad ServerHealth.ty))) (Var "srv"))) (Val #())) (Val #(W64 0)))) (Val #false))
+  (Let "$r0" (Val #(go!"false"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(go!"RAFT NO LEADER"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"serving /health false; no leader"))
+  (Let "$a1" (Val #slice.nil)
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Health.ty go!"Reason"))) (Var "h")) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Health.ty go!"Health"))) (Var "h")) (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Health.ty))) (Pair (Var "h") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad Health.ty))) (Var "$res0")))))))
+
+/-- go: health.go:219:6 -/
+noncomputable def checkAPI.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ctx"
+  (Lam "lg"
+  (Lam "srv"
+  (Lam "serializable"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Health.ty))) (App (Val (GoInstruction (GoZeroVal Health.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "serializable" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "serializable"))
+  (Let "srv" (App (Val (GoInstruction (GoAlloc ServerHealth.ty))) (Var "srv"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$r0" (Let "$v0" (Val #(go!"true"))
+  (App (Val (GoInstruction (CompositeLiteral Health.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Health")) (ElementExpression go.string (Var "$v0")))])))
+  (Let "h" (App (Val (GoInstruction (GoAlloc Health.ty))) (App (Val (GoInstruction (GoZeroVal Health.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve ServerHealth.ty go!"Config"))) (App (Val (GoInstruction (GoLoad ServerHealth.ty))) (Var "srv"))) (Val #()))
+  (Let "cfg" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.auth.AuthStore.ty go!"WithRoot"))) (App (App (Val (GoInstruction (MethodResolve ServerHealth.ty go!"AuthStore"))) (App (Val (GoInstruction (GoLoad ServerHealth.ty))) (Var "srv"))) (Val #()))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty) go!"ReqTimeout"))) (Var "cfg")) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.context.WithTimeout []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "cancel" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.CancelFunc.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.CancelFunc.ty))) (Val #())))
+  (Let "cctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.Context.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "cctx"))
+  (Let "$a1" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty))) (Let "$v0" (Val #true)
+  (Let "$v1" (Val #(W64 1))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.bool))) (Var "serializable"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"KeysOnly")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"Limit")) (ElementExpression go.int64 (Var "$v1"))), (KeyedElement (some (KeyField go!"Serializable")) (ElementExpression go.bool (Var "$v2")))]))))))
+  (App (App (App (Val (GoInstruction (MethodResolve ServerHealth.ty go!"Range"))) (App (Val (GoInstruction (GoLoad ServerHealth.ty))) (Var "srv"))) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Health.ty))) (Var "h"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Health.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"serving /health true"))
+  (Let "$a1" (Val #slice.nil)
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Debug"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #(go!"false"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"RANGE ERROR:%s"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Health.ty))) (Var "h"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Health.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"serving /health false; Range fails"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Error []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Health.ty go!"Reason"))) (Var "h")) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Health.ty go!"Health"))) (Var "h")) (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (GoLoad _root_.Perennial.context.CancelFunc.ty))) (Var "cancel")) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.CancelFunc.ty))) (Pair (Var "cancel") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "cctx") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (Pair (Var "cfg") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Health.ty))) (Pair (Var "h") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad Health.ty))) (Var "$res0"))))))))
+
+/-- go: health.go:263:27 -/
+noncomputable def CheckRegistry.Register.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "reg"
+  (Lam "name"
+  (Lam "check"
+  (Seq (App (Val exceptionDo)
+  (Let "reg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType CheckRegistry.ty)))) (Var "reg"))
+  (Let "check" (App (Val (GoInstruction (GoAlloc HealthCheck.ty))) (Var "check"))
+  (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (Var "name"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad HealthCheck.ty))) (Var "check"))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string HealthCheck.ty)))) (App (Val (GoInstruction (StructFieldRef CheckRegistry.ty go!"checks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckRegistry.ty)))) (Var "reg"))))) (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))) (Var "$r0"))))))))
+  (Val #())))))
+
+/-- go: health.go:267:27 -/
+noncomputable def CheckRegistry.RootPath.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "reg"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "reg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType CheckRegistry.ty)))) (Var "reg"))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"/")) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef CheckRegistry.ty go!"checkType"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckRegistry.ty)))) (Var "reg"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
+/-- go: health.go:298:27 -/
+noncomputable def CheckRegistry.runHealthChecks.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "reg"
+  (Lam "ctx"
+  (Lam "checkNames"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc HealthStatus.ty))) (App (Val (GoInstruction (GoZeroVal HealthStatus.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "reg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType CheckRegistry.ty)))) (Var "reg"))
+  (Let "checkNames" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "checkNames"))
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$r0" (Let "$v0" (Val HealthStatusSuccess)
+  (App (Val (GoInstruction (CompositeLiteral HealthStatus.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Status")) (ElementExpression go.string (Var "$v0")))])))
+  (Let "h" (App (Val (GoInstruction (GoAlloc HealthStatus.ty))) (App (Val (GoInstruction (GoZeroVal HealthStatus.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "individualCheckOutput" (App (Val (GoInstruction (GoAlloc _root_.Perennial.bytes.Buffer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.bytes.Buffer.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) go!"String"))) (Var "individualCheckOutput")) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad HealthStatus.ty))) (Var "h"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore HealthStatus.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef HealthStatus.ty go!"Reason"))) (Var "h")) (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "checkNames"))
+  (Let "checkName" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (slice.forRange go.string)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (App (Val (map.lookup2 go.string HealthCheck.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string HealthCheck.ty)))) (App (Val (GoInstruction (StructFieldRef CheckRegistry.ty go!"checks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckRegistry.ty)))) (Var "reg"))))) (App (Val (GoInstruction (GoLoad go.string))) (Var "checkName")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "found" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "check" (App (Val (GoInstruction (GoAlloc HealthCheck.ty))) (App (Val (GoInstruction (GoZeroVal HealthCheck.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val (GoInstruction (GoLoad HealthCheck.ty))) (Var "check")) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val HealthStatusError)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef CheckRegistry.ty go!"checkType"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckRegistry.ty)))) (Var "reg"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "checkName"))
+  (Let "$a2" (Val HealthStatusError)
+  (App (App (App (App (Val (GoInstruction (FuncResolve recordMetrics []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef HealthStatus.ty go!"Status"))) (Var "h")) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) _root_.Perennial.io.Writer.ty))) (Var "individualCheckOutput"))
+  (Let "$a1" (Val #(go!"[-]%s failed: %v\n"))
+  (Let "$a2" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "checkName")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Fprintf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef CheckRegistry.ty go!"checkType"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckRegistry.ty)))) (Var "reg"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "checkName"))
+  (Let "$a2" (Val HealthStatusSuccess)
+  (App (App (App (App (Val (GoInstruction (FuncResolve recordMetrics []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) _root_.Perennial.io.Writer.ty))) (Var "individualCheckOutput"))
+  (Let "$a1" (Val #(go!"[+]%s ok\n"))
+  (Let "$a2" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "checkName")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Fprintf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "found")))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.error (go.GoType.InterfaceType [])))) (Let "$a0" (Val #(go!"Health check: %s not registered"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "checkName")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "found") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore HealthCheck.ty))) (Pair (Var "check") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "checkName") (Var "$value"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore HealthStatus.ty))) (Pair (Var "h") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad HealthStatus.ty))) (Var "$res0")))))))
+
+/-- go: health.go:359:6 -/
+noncomputable def filterCheckList.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lg"
+  (Lam "checks"
+  (Lam "excluded"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "excluded" (App (Val (GoInstruction (GoAlloc StringSet.ty))) (Var "excluded"))
+  (Let "checks" (App (Val (GoInstruction (GoAlloc StringSet.ty))) (Var "checks"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue []))
+  (Let "filteredList" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "filteredList"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad StringSet.ty))) (Var "excluded"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [StringSet.ty]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"some health checks cannot be excluded"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"missing-health-checks"))
+  (Let "$a1" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType StringSet.ty) go!"List"))) (Var "excluded")) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve formatQuoted []))) (Val #())) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad StringSet.ty))) (Var "checks"))
+  (Let "chk" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (map.forRange go.string (go.GoType.StructType []))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "filteredList"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "chk"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "filteredList") (Var "$r0")))))))
+  (Let "__p" (App (App (Val (map.lookup2 go.string (go.GoType.StructType []))) (App (Val (GoInstruction (GoLoad StringSet.ty))) (Var "excluded"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "chk")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "found" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "found"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doContinue) (Val #()))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad StringSet.ty))) (Var "excluded"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "chk"))
+  (App (App (App (Val (GoInstruction (FuncResolve go.delete [StringSet.ty]))) (Val #())) (Var "$a0")) (Var "$a1"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "found") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "chk") (Var "$key")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "filteredList") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0")))))))
+
+/-- formatQuoted returns a formatted string of the health check names,
+    preserving the order passed in.
+
+    go: health.go:377:6 -/
+noncomputable def formatQuoted.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "names"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "names" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "names"))
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType go.string)]))) (Val #())) (Val #(W64 0))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "names"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))))
+  (Let "quoted" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "quoted"))
+  (Let "$a1" (Val #(go!","))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.Join []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "names"))
+  (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (slice.forRange go.string)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "quoted"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"%q"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "name")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "quoted") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "name") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "quoted") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
+
+/-- go: health.go:387:20 -/
+noncomputable def StringSet.List.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc StringSet.ty))) (Var "s"))
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType go.string)]))) (Val #())) (Val #(W64 0))) (Let "$a0" (App (Val (GoInstruction (GoLoad StringSet.ty))) (Var "s"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [StringSet.ty]))) (Val #())) (Var "$a0"))))
+  (Let "keys" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "keys"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad StringSet.ty))) (Var "s"))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (map.forRange go.string (go.GoType.StructType []))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "keys"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "keys") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$key")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "keys") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0"))))))
+
+/-- go: health.go:395:6 -/
+noncomputable def listToStringSet.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "list"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc StringSet.ty))) (App (Val (GoInstruction (GoZeroVal StringSet.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "list" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "list"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string (go.GoType.StructType []))]))) (Val #())) (Val #()))
+  (Let "set" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string (go.GoType.StructType []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType go.string (go.GoType.StructType []))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.StructType []))))) (Var "set"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore StringSet.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "list"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (slice.forRange go.string)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.StructType [])))) (LiteralValue []))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.StructType []))))) (Var "set"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "s"))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string (go.GoType.StructType []))))) (Pair (Var "set") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad StringSet.ty))) (Var "$res0")))))
+
+/-- go: health.go:403:6 -/
+noncomputable def recordMetrics.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "checkType"
+  (Lam "name"
+  (Lam "status"
+  (Seq (App (Val exceptionDo)
+  (Let "status" (App (Val (GoInstruction (GoAlloc go.string))) (Var "status"))
+  (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (Var "name"))
+  (Let "checkType" (App (Val (GoInstruction (GoAlloc go.string))) (Var "checkType"))
+  (Let "$r0" (Val #(W64 0))
+  (Let "val" (App (Val (GoInstruction (GoAlloc go.float64))) (App (Val (GoInstruction (GoZeroVal go.float64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.Counter.ty go!"Inc"))) (Let "$a0" (Let "$k0" (Val #(go!"type"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "checkType"))
+  (Let "$k2" (Val #(go!"name"))
+  (Let "$v3" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
+  (Let "$k4" (Val #(go!"status"))
+  (Let "$v5" (App (Val (GoInstruction (GoLoad go.string))) (Var "status"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.prometheus.client_golang.prometheus.Labels.ty))) (LiteralValue [(KeyedElement (some (KeyExpression go.string (Var "$k0"))) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyExpression go.string (Var "$k2"))) (ElementExpression go.string (Var "$v3"))), (KeyedElement (some (KeyExpression go.string (Var "$k4"))) (ElementExpression go.string (Var "$v5")))]))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty) go!"With"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty)))) (App (Val (GoInstruction (GlobalVarAddr healthCheckCounter))) (Val #())))) (Var "$a0")))) (Val #())))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "val"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.Gauge.ty go!"Set"))) (Let "$a0" (Let "$k0" (Val #(go!"type"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "checkType"))
+  (Let "$k2" (Val #(go!"name"))
+  (Let "$v3" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.prometheus.client_golang.prometheus.Labels.ty))) (LiteralValue [(KeyedElement (some (KeyExpression go.string (Var "$k0"))) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyExpression go.string (Var "$k2"))) (ElementExpression go.string (Var "$v3")))]))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.ty) go!"With"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.ty)))) (App (Val (GoInstruction (GlobalVarAddr healthCheckGauge))) (Val #())))) (Var "$a0")))) (Var "$a0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "status")) (Val HealthStatusSuccess))))
+  (Let "$r0" (Val #(W64 4607182418800017408))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "val") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "val") (Var "$r0")))))))))))
+  (Val #())))))
+
+/-- activeAlarmCheck checks if a specific alarm type is active in the server.
+
+    go: health.go:420:6 -/
+noncomputable def activeAlarmCheck.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "srv"
+  (Lam "at"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "at" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty))) (Var "at"))
+  (Let "srv" (App (Val (GoInstruction (GoAlloc ServerHealth.ty))) (Var "srv"))
+  (Let "$r0" (Lam "ctx"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve ServerHealth.ty go!"Alarms"))) (App (Val (GoInstruction (GoLoad ServerHealth.ty))) (Var "srv"))) (Val #()))
+  (Let "as" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty))))) (Var "as"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty go!"Alarm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty)))) (Var "v")))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty))) (Var "at")))))
+  (Let "$r0" (Let "$a0" (Val #(go!"alarm activated: %s"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty) go!"String"))) (Var "at")) (Val #())))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty)))) (Pair (Var "v") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty))))) (Pair (Var "as") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))))) (Var "$res0"))))))
+
+/-- go: health.go:432:6 -/
+noncomputable def readCheck.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "srv"
+  (Lam "serializable"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "serializable" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "serializable"))
+  (Let "srv" (App (Val (GoInstruction (GoAlloc ServerHealth.ty))) (Var "srv"))
+  (Let "$r0" (Lam "ctx"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.auth.AuthStore.ty go!"WithRoot"))) (App (App (Val (GoInstruction (MethodResolve ServerHealth.ty go!"AuthStore"))) (App (Val (GoInstruction (GoLoad ServerHealth.ty))) (Var "srv"))) (Val #()))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$a1" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty))) (Let "$v0" (Val #true)
+  (Let "$v1" (Val #(W64 1))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.bool))) (Var "serializable"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"KeysOnly")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"Limit")) (ElementExpression go.int64 (Var "$v1"))), (KeyedElement (some (KeyField go!"Serializable")) (ElementExpression go.bool (Var "$v2")))]))))))
+  (App (App (App (Val (GoInstruction (MethodResolve ServerHealth.ty go!"Range"))) (App (Val (GoInstruction (GoLoad ServerHealth.ty))) (Var "srv"))) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))))) (Var "$res0"))))))
+
+/-- go: health.go:440:6 -/
+noncomputable def learnerCheck.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "srv"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "srv" (App (Val (GoInstruction (GoAlloc ServerHealth.ty))) (Var "srv"))
+  (Let "$r0" (Lam "ctx"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (App (Val (GoInstruction (MethodResolve ServerHealth.ty go!"IsLearner"))) (App (Val (GoInstruction (GoLoad ServerHealth.ty))) (Var "srv"))) (Val #()))
+  (Let "$r0" (Let "$a0" (Val #(go!"not supported for learner"))
+  (Let "$a1" (Val #slice.nil)
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))))) (Var "$res0")))))
 
 /-- NewPeerHandler generates an http.Handler to handle etcd peer requests.
 
@@ -629,7 +1374,7 @@ noncomputable def serveVersion.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp where
-  pkgImportedPkgs := [pkg_id.fmt, pkg_id.net.http, pkg_id.encoding.json, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.server.v3.etcdserver, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp, pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp, pkg_id.go_etcd_io.etcd.api.v3.version]
+  pkgImportedPkgs := [pkg_id.fmt, pkg_id.net.http, pkg_id.bytes, pkg_id.context, pkg_id.encoding.json, pkg_id.path, pkg_id.strings, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.server.v3.auth, pkg_id.go_etcd_io.etcd.server.v3.config, pkg_id.go_etcd_io.raft.v3, pkg_id.go_etcd_io.etcd.server.v3.etcdserver, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp, pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp, pkg_id.go_etcd_io.etcd.api.v3.version]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -637,6 +1382,14 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -702,13 +1455,29 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.net.http.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.bytes.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.context.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.encoding.json.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.path.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.prometheus.client_golang.prometheus.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_uber_org.zap.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.auth.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.config.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.raft.v3.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -728,22 +1497,17 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc healthCheckCounter (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty))) (Val #()))))))))
 
-opaque ServerHealth.nonempty_type : NonemptyType.{0}
-def ServerHealth : Type := ServerHealth.nonempty_type.type
-instance ServerHealth.nonempty : Nonempty ServerHealth := ServerHealth.nonempty_type.property
-opaque ServerHealth.zero_val : ZeroVal ServerHealth := ⟨Classical.ofNonempty⟩
-attribute [instance] ServerHealth.zero_val
+abbrev ServerHealth [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def ServerHealth.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Alarms" (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty))])), (go.InterfaceElem.MethodElem go!"AuthStore" (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.etcd.server.v3.auth.AuthStore.ty])), (go.InterfaceElem.MethodElem go!"Config" (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty])), (go.InterfaceElem.MethodElem go!"IsLearner" (go.signature.Signature [] false [go.bool])), (go.InterfaceElem.MethodElem go!"Leader" (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty])), (go.InterfaceElem.MethodElem go!"Range" (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty), go.error]))])
 
 class ServerHealth.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying ServerHealth.underlying ServerHealth
   underlying : go.UnderlyingDirectedEq ServerHealth.ty ServerHealth.underlying
-  isUnderlying : go.IsUnderlying ServerHealth.underlying ServerHealth.underlying
-  method_set : go.MethodSetIs ServerHealth.ty [(go!"Alarms", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/etcd/api/v3/etcdserverpb.AlarmMember" [])))]))), (go!"AuthStore", (some (go.signature.Signature [] false [(go.GoType.Named go!"go.etcd.io/etcd/server/v3/auth.AuthStore" [])]))), (go!"Config", (some (go.signature.Signature [] false [(go.GoType.Named go!"go.etcd.io/etcd/server/v3/config.ServerConfig" [])]))), (go!"IsLearner", (some (go.signature.Signature [] false [go.bool]))), (go!"Leader", (some (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty]))), (go!"Range", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/etcd/api/v3/etcdserverpb.RangeRequest" []))] false [(go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/etcd/api/v3/etcdserverpb.RangeResponse" [])), go.error])))]
+  method_set : go.MethodSetIs ServerHealth.ty [(go!"Alarms", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmMember.ty))]))), (go!"AuthStore", (some (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.etcd.server.v3.auth.AuthStore.ty]))), (go!"Config", (some (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty]))), (go!"IsLearner", (some (go.signature.Signature [] false [go.bool]))), (go!"Leader", (some (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty]))), (go!"Range", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty), go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ServerHealth.ty) []
 
-attribute [instance] ServerHealth.TypeAssumptions.type_repr
-  ServerHealth.TypeAssumptions.underlying
-  ServerHealth.TypeAssumptions.isUnderlying
+attribute [instance] ServerHealth.TypeAssumptions.underlying
   ServerHealth.TypeAssumptions.method_set
   ServerHealth.TypeAssumptions.ptr_method_set
 
@@ -829,22 +1593,17 @@ attribute [instance] HealthStatus.TypeAssumptions.type_repr
   HealthStatus.TypeAssumptions.method_set
   HealthStatus.TypeAssumptions.ptr_method_set
 
-opaque HealthCheck.nonempty_type : NonemptyType.{0}
-def HealthCheck : Type := HealthCheck.nonempty_type.type
-instance HealthCheck.nonempty : Nonempty HealthCheck := HealthCheck.nonempty_type.property
-opaque HealthCheck.zero_val : ZeroVal HealthCheck := ⟨Classical.ofNonempty⟩
-attribute [instance] HealthCheck.zero_val
+abbrev HealthCheck [GooseExts] : Type := GoFunc
+
+@[reducible] noncomputable def HealthCheck.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))
 
 class HealthCheck.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying HealthCheck.underlying HealthCheck
   underlying : go.UnderlyingDirectedEq HealthCheck.ty HealthCheck.underlying
-  isUnderlying : go.IsUnderlying HealthCheck.underlying HealthCheck.underlying
   method_set : go.MethodSetIs HealthCheck.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType HealthCheck.ty) []
 
-attribute [instance] HealthCheck.TypeAssumptions.type_repr
-  HealthCheck.TypeAssumptions.underlying
-  HealthCheck.TypeAssumptions.isUnderlying
+attribute [instance] HealthCheck.TypeAssumptions.underlying
   HealthCheck.TypeAssumptions.method_set
   HealthCheck.TypeAssumptions.ptr_method_set
 
@@ -878,7 +1637,10 @@ class CheckRegistry.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   get_checks : ∀ (x : CheckRegistry), go.IsGoStepPureDetTagged under (StructFieldGet CheckRegistry.underlying go!"checks") #x (Val #(x.checks'))
   set_checks : ∀ (x : CheckRegistry) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet CheckRegistry.underlying go!"checks") (PairV #x #y) (Val #(({ x with checks' := y } : CheckRegistry)))
   method_set : go.MethodSetIs CheckRegistry.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType CheckRegistry.ty) [(go!"InstallHTTPEndpoints", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty)] false []))), (go!"InstallHttpEndpoints", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty)] false []))), (go!"Register", (some (go.signature.Signature [go.string, HealthCheck.ty] false []))), (go!"RootPath", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp.installRootHTTPEndpoint", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty), (go.GoType.SliceType go.string)] true []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp.runHealthChecks", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.SliceType go.string)] true [HealthStatus.ty])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType CheckRegistry.ty) [(go!"InstallHTTPEndpoints", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty)] false []))), (go!"InstallHttpEndpoints", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty)] false []))), (go!"Register", (some (go.signature.Signature [go.string, HealthCheck.ty] false []))), (go!"RootPath", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp.installRootHTTPEndpoint", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty), (go.GoType.SliceType go.string)] true []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp.runHealthChecks", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType go.string)] true [HealthStatus.ty])))]
+  ptr_Register_unfold : MethodUnfold (go.GoType.PointerType CheckRegistry.ty) go!"Register" CheckRegistry.Register.impl
+  ptr_RootPath_unfold : MethodUnfold (go.GoType.PointerType CheckRegistry.ty) go!"RootPath" CheckRegistry.RootPath.impl
+  ptr_runHealthChecks_unfold : MethodUnfold (go.GoType.PointerType CheckRegistry.ty) go!"runHealthChecks" CheckRegistry.runHealthChecks.impl
 
 attribute [instance] CheckRegistry.TypeAssumptions.type_repr
   CheckRegistry.TypeAssumptions.underlying
@@ -888,6 +1650,9 @@ attribute [instance] CheckRegistry.TypeAssumptions.type_repr
   CheckRegistry.TypeAssumptions.set_checks
   CheckRegistry.TypeAssumptions.method_set
   CheckRegistry.TypeAssumptions.ptr_method_set
+  CheckRegistry.TypeAssumptions.ptr_Register_unfold
+  CheckRegistry.TypeAssumptions.ptr_RootPath_unfold
+  CheckRegistry.TypeAssumptions.ptr_runHealthChecks_unfold
 
 abbrev StringSet [GooseExts] : Type := GoMap
 
@@ -898,10 +1663,15 @@ class StringSet.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   underlying : go.UnderlyingDirectedEq StringSet.ty StringSet.underlying
   method_set : go.MethodSetIs StringSet.ty [(go!"List", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType StringSet.ty) [(go!"List", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)])))]
+  List_unfold : MethodUnfold StringSet.ty go!"List" StringSet.List.impl
+  ptr_List_unfold : MethodUnfold (go.GoType.PointerType StringSet.ty) go!"List" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve StringSet.ty go!"List"))) (App (Val (GoInstruction (GoLoad StringSet.ty))) (Var "$r"))))
 
 attribute [instance] StringSet.TypeAssumptions.underlying
   StringSet.TypeAssumptions.method_set
   StringSet.TypeAssumptions.ptr_method_set
+  StringSet.TypeAssumptions.List_unfold
+  StringSet.TypeAssumptions.ptr_List_unfold
 
 structure peerMembersHandler [GooseExts] where
   mk ::
@@ -1003,6 +1773,16 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   peerMembersHandler_instance : peerMembersHandler.TypeAssumptions
   peerMemberPromoteHandler_instance : peerMemberPromoteHandler.TypeAssumptions
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  checkAlarms_unfold : FuncUnfold checkAlarms [] checkAlarms.impl
+  checkLeader_unfold : FuncUnfold checkLeader [] checkLeader.impl
+  checkAPI_unfold : FuncUnfold checkAPI [] checkAPI.impl
+  filterCheckList_unfold : FuncUnfold filterCheckList [] filterCheckList.impl
+  formatQuoted_unfold : FuncUnfold formatQuoted [] formatQuoted.impl
+  listToStringSet_unfold : FuncUnfold listToStringSet [] listToStringSet.impl
+  recordMetrics_unfold : FuncUnfold recordMetrics [] recordMetrics.impl
+  activeAlarmCheck_unfold : FuncUnfold activeAlarmCheck [] activeAlarmCheck.impl
+  readCheck_unfold : FuncUnfold readCheck [] readCheck.impl
+  learnerCheck_unfold : FuncUnfold learnerCheck [] learnerCheck.impl
   NewPeerHandler_unfold : FuncUnfold NewPeerHandler [] NewPeerHandler.impl
   newPeerHandler_unfold : FuncUnfold newPeerHandler [] newPeerHandler.impl
   newPeerMembersHandler_unfold : FuncUnfold newPeerMembersHandler [] newPeerMembersHandler.impl
@@ -1012,10 +1792,18 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   serveVersion_unfold : FuncUnfold serveVersion [] serveVersion.impl
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_http_Assumption : _root_.Perennial.net.http.Assumptions
+  import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
+  import_context_Assumption : _root_.Perennial.context.Assumptions
   import_json_Assumption : _root_.Perennial.encoding.json.Assumptions
+  import_path_Assumption : _root_.Perennial.path.Assumptions
+  import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_prometheus_Assumption : _root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
+  import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
   import_types_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.Assumptions
+  import_auth_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.auth.Assumptions
+  import_config_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.config.Assumptions
+  import_raft_Assumption : _root_.Perennial.go_etcd_io.raft.v3.Assumptions
   import_etcdserver_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions
   import_api_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.Assumptions
   import_rafthttp_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions
@@ -1031,6 +1819,16 @@ attribute [instance] Assumptions.ServerHealth_instance
   Assumptions.peerMembersHandler_instance
   Assumptions.peerMemberPromoteHandler_instance
   Assumptions.«init.0_unfold»
+  Assumptions.checkAlarms_unfold
+  Assumptions.checkLeader_unfold
+  Assumptions.checkAPI_unfold
+  Assumptions.filterCheckList_unfold
+  Assumptions.formatQuoted_unfold
+  Assumptions.listToStringSet_unfold
+  Assumptions.recordMetrics_unfold
+  Assumptions.activeAlarmCheck_unfold
+  Assumptions.readCheck_unfold
+  Assumptions.learnerCheck_unfold
   Assumptions.NewPeerHandler_unfold
   Assumptions.newPeerHandler_unfold
   Assumptions.newPeerMembersHandler_unfold
@@ -1040,10 +1838,18 @@ attribute [instance] Assumptions.ServerHealth_instance
   Assumptions.serveVersion_unfold
   Assumptions.import_fmt_Assumption
   Assumptions.import_http_Assumption
+  Assumptions.import_bytes_Assumption
+  Assumptions.import_context_Assumption
   Assumptions.import_json_Assumption
+  Assumptions.import_path_Assumption
+  Assumptions.import_strings_Assumption
   Assumptions.import_prometheus_Assumption
   Assumptions.import_zap_Assumption
+  Assumptions.import_etcdserverpb_Assumption
   Assumptions.import_types_Assumption
+  Assumptions.import_auth_Assumption
+  Assumptions.import_config_Assumption
+  Assumptions.import_raft_Assumption
   Assumptions.import_etcdserver_Assumption
   Assumptions.import_api_Assumption
   Assumptions.import_rafthttp_Assumption

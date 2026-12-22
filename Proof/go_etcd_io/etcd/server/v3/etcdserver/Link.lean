@@ -357,6 +357,8 @@ public import Proof.errors.Is
 public import Proof.errors.IsCtxErr
 public import Proof.errors.IsStatusErr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.allowMethod
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.checkAPI
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.readCheck
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootClusterRows
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootClusterRowsR
@@ -4578,6 +4580,14 @@ theorem corruptionChecker.wp_InitialCheck [ExtSemantics clockExt] [ClockSemOk] [
 theorem etcdhttp.wp_allowMethod [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.allowMethod.spec (GF := GF) (hG := hG) :=
   etcdhttp.allowMethod.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok
+
+theorem etcdhttp.wp_checkAPI [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
+    etcdhttp.checkAPI.spec (GF := GF) (hG := hG) :=
+  etcdhttp.checkAPI.wp_proof EtcdServer.wp_Range EtcdServer.wp_AuthStore auth.authStore.wp_WithRoot EtcdServer.wp_Config config.ServerConfig.wp_ReqTimeout _root_.Perennial.context.wp_WithTimeout _root_.Perennial.fmt.wp_Sprintf zap.wp_Error zap.Logger.wp_Warn zap.Logger.wp_Debug
+
+theorem etcdhttp.wp_readCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
+    etcdhttp.readCheck.spec (GF := GF) (hG := hG) :=
+  etcdhttp.readCheck.wp_proof EtcdServer.wp_Range EtcdServer.wp_AuthStore auth.authStore.wp_WithRoot
 
 theorem encoding.json.wp_MarshalVersionsPtr [HasExt reflectExt] :
     encoding.json.MarshalVersionsPtr.spec (GF := GF) (hG := hG) :=
