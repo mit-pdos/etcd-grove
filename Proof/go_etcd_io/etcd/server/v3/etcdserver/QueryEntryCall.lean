@@ -410,7 +410,7 @@ theorem apply_query_entry_on
     (hRL : Perennial.EtcdGrove.apply.authApplierV3.RoleList.querySpec (GF := GF) (hG := hG))
     (hAS : Perennial.EtcdGrove.apply.authApplierV3.AuthStatus.querySpec (GF := GF) (hG := hG)) :
     queryEntryOn.specOf (GF := GF) (hG := hG) (fun q => q.served) := by
-  intro AG lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM hS
+  intro AG BLq lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM hS
   iintro %Φ ⟨#Hpkg, #Hub, #Hwok, HRD, HK, #Hlg, #He, Htoks, HPre, Hkv, Htt, %Hprem, %Hch,
     Hau, HT, Htp, #Hro, HRO, Hrc, Hwb⟩ HΦ
   obtain ⟨Hdec, Hid, Hq, Hdk, Hrb, Hag, Hbl⟩ := Hprem
@@ -432,7 +432,7 @@ theorem apply_query_entry_on
   rw [Hp] at Hua
   have := apply.mkOk_ptr_inj _ _ _ Hua
   subst this
-  ihave Hrdy := apply.adminReady_queryPre hUG hUL hRG hRL hAS AG True v3 E Ch x.chain opts p rq q γa
+  ihave Hrdy := apply.adminReady_queryPre hUG hUL hRG hRL hAS AG True BLq v3 E Ch x.chain opts p rq q γa
     (auth.tieRes stl (.on γa)) (adminWC stl bel γa Pk E.f T Wb) (auth.latestResC stl (.on γa) T) hs x.log TL
     Pre Q Post hq (hS q hq) (fun hv => Hag hv q hq) (fun hv => (Hbl hv).imp (fun h => h) (fun h => h q hq))
     (fun h => ownFuT_lendC stl bel γa Pk E.f T Wb h) $$ [Hkp]

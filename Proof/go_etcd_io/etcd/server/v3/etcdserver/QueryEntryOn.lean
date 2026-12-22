@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVAuthModel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NoSpaceDead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.UberOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.QuerySpecs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.QueryLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyRec
 
 @[expose] public section
@@ -58,10 +59,10 @@ KV log and the chain as they were, and with `v3` the answer at the auth state `s
       (if v3 then iprop(apply.authQueryAr ar rq st out ∗ adminTieAr ar rq st st out) else iprop(True)))
 
 /-- **An auth query's application with auth on, of the queries `S`** (see the file header). With `v3`, a query that
-may take the batch lock (`apply.authQueryLocks`) needs the gate `AG`, and no read lent to the hook's run (`noRd`: the
-auth store's own contract of the lock); the others run no hook. -/
+may take the batch lock (`apply.authQueryLocks`) needs the gate `AG` at the applier's backend, and the read lent to the
+hook's run is the one the store's reads are given at (`BLq`); the others run no hook. -/
 abbrev queryEntryOn.specOf (S : auth.AuthQuery → Prop) : Prop :=
-  ∀ (AG : Prop) (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
+  ∀ (AG : mvcc.KBReal → Prop) (BLq : mvcc.KBReal → Loc → backend.RView → IProp GF) (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
     (K G : Option GName → w64 → IProp GF) (ot : Option GName) (γa : auth.AuthNames)
     (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (st : auth.AuthState) (rs : apply.RestM)
@@ -69,14 +70,14 @@ abbrev queryEntryOn.specOf (S : auth.AuthQuery → Prop) : Prop :=
     E.authMode = .on γa → (∀ q, apply.authQueryOf rq = some q → S q) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         apply.uberQueryC ua E Ch (auth.tieRes stl (.on γa)) (adminWC stl bel γa Pk E.f T Wb)
-          (auth.latestResC stl (.on γa) T) AG ∗
+          (auth.latestResC stl (.on γa) T) AG BLq ∗
         waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
         apply.bkToks v3 E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post cl BLf ∗ Pre ∗
         apply.applyKV E Ch ua x ∗ apply.applyTok E ∗
         ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.authQueryOk rq ∧
           apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48 ∧
-          (v3 = true → ∀ q, apply.authQueryOf rq = some q → apply.authQueryLocks q → AG) ∧
-          (v3 = true → BLf = apply.noRd ∨ ∀ q, apply.authQueryOf rq = some q → ¬ apply.authQueryLocks q)⌝ ∗
+          (v3 = true → ∀ q, apply.authQueryOf rq = some q → apply.authQueryLocks q → ∀ B, E.BkTie B ⊢ ⌜AG B⌝) ∧
+          (v3 = true → BLf = BLq ∨ ∀ q, apply.authQueryOf rq = some q → ¬ apply.authQueryLocks q)⌝ ∗
         ⌜x.chain = apply.baseChain E.authOn⌝ ∗
         (auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗ ⌜hs.getLast? = some st⌝) ∗
         auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
@@ -107,7 +108,7 @@ theorem srvUberBase_query (s : Loc) (ua : GoInterface) (E : apply.AEnv GF)
       apply.isAuthStepsX (auth.authIface stl) Pk E.f (.on γa) (auth.tieRes stl (.on γa))
         (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD G ⊢
       apply.uberQueryC ua E Ch (auth.tieRes stl (.on γa)) (adminWC stl bel γa Pk E.f T Wb)
-        (auth.latestResC stl (.on γa) T) G := by
+        (auth.latestResC stl (.on γa) T) (fun _ => G) := by
   iintro ⟨#Hb, #Hf, #Hwb, #Hst⟩
   iunfold srvUberBase at Hb
   icases Hb with ⟨%au, %le, #Hauf, #Hlef, #Hub, -, %stl', %Hau, -, #HL, -⟩
@@ -126,6 +127,7 @@ theorem srvUberBase_query (s : Loc) (ua : GoInterface) (E : apply.AEnv GF)
   · iexact Hub
   isplitr
   · iapply HL $$ %T
+  iapply apply.storeQueriesX_of_steps
   iintro !> %B
   have he : apply.isAuthStepsX (auth.authIface stl) (E.Pk B) E.f E.authMode (auth.tieRes stl (.on γa))
       (adminWC stl bel γa Pk E.f T Wb) (apply.bkWTFor E) E.RD G =
@@ -147,7 +149,7 @@ theorem srvUberBase_query_win (s : Loc) (ua : GoInterface) (E : apply.AEnv GF) (
       apply.isAuthStepsX (auth.authIface stl) Pk E.f (.on γa) (auth.tieRes stl (.on γa))
         (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD G ⊢
       apply.uberQueryC ua { E with win := wn } Ch (auth.tieRes stl (.on γa)) (adminWC stl bel γa Pk E.f T Wb)
-        (auth.latestResC stl (.on γa) T) G :=
+        (auth.latestResC stl (.on γa) T) (fun _ => G) :=
   srvUberBase_query s ua { E with win := wn } Ch γa stl bel T Pk Wb hM hPk
 
 end proof

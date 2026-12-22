@@ -117,20 +117,21 @@ def roleGetOutFz (sta : auth.AuthState) (role : GoString) (resp : Loc) (err : Go
 
 /-- **The auth store `ai`'s reads at the latest state** (persistent; see the file header), in the mode `on`. A read that takes
 the batch lock is under the gate `G` (as the admin steps: the backend's write contract is), is given the critical
-section's contract and two write-back tokens `Wb`, and gives back `Post`; the others need neither. -/
+section's contract (its hook lent `BL`) and two write-back tokens `Wb`, and gives back `Post`; the others need neither. -/
 def isAuthQueriesX (ai : GoInterfaceOk) (P : IProp GF) (f : GoFunc) (M : auth.AuthMode)
-    (X : List auth.AuthState → IProp GF) (W Wb RD : IProp GF) (G : Prop) : IProp GF :=
+    (X : List auth.AuthState → IProp GF) (W Wb RD : IProp GF) (G : Prop)
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(□ ∀ (rd : StoreRd) (hs : List auth.AuthState) (Pre Q Post : IProp GF),
     ⌜(rd.locks = true → G) ∧ (∃ γa, M = .on γa) ∧ rd.runs⌝ -∗
     {{ rd.req ∗ RD ∗ auth.authOwn M hs ∗ X hs ∗ W ∗
-        (if rd.locks then iprop(Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post) else iprop(True)) }}
+        (if rd.locks then iprop(Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post BL) else iprop(True)) }}
       (rd.call #(methods ai.ty rd.method ai.v))
     {{ (v : val), RET v; (if rd.locks then Post else iprop(True)) ∗ RD ∗ auth.authOwn M hs ∗ X hs ∗ W ∗
         ∃ sta : auth.AuthState, ⌜hs.getLast? = some sta⌝ ∗ rd.out sta v }})
 
 instance isAuthQueriesX_persistent (ai : GoInterfaceOk) (P : IProp GF) (f : GoFunc) (M : auth.AuthMode)
-    (X : List auth.AuthState → IProp GF) (W Wb RD : IProp GF) (G : Prop) :
-    Persistent (isAuthQueriesX ai P f M X W Wb RD G) := by
+    (X : List auth.AuthState → IProp GF) (W Wb RD : IProp GF) (G : Prop)
+    (BL : Loc → backend.RView → IProp GF) : Persistent (isAuthQueriesX ai P f M X W Wb RD G BL) := by
   unfold isAuthQueriesX; infer_instance
 
 end defs
@@ -144,9 +145,10 @@ variable [sem : go.Semantics]
 /-- **The reads at another write resource** `W'` that lends `W`, and a gate `G'` that implies `G`
 (`isAuthStepsX_frameW`, `_wIso`, `_gate`). -/
 theorem isAuthQueriesX_wIso (ai : GoInterfaceOk) (P : IProp GF) (f : GoFunc) (M : auth.AuthMode)
-    (X : List auth.AuthState → IProp GF) (W W' Wb RD : IProp GF) {G G' : Prop} (hg : G' → G) :
-    □ (W' -∗ W ∗ (W -∗ W')) ∗ isAuthQueriesX ai P f M X W Wb RD G ⊢
-      isAuthQueriesX ai P f M X W' Wb RD G' := by
+    (X : List auth.AuthState → IProp GF) (W W' Wb RD : IProp GF) {G G' : Prop} (hg : G' → G)
+    {BL : Loc → backend.RView → IProp GF} :
+    □ (W' -∗ W ∗ (W -∗ W')) ∗ isAuthQueriesX ai P f M X W Wb RD G BL ⊢
+      isAuthQueriesX ai P f M X W' Wb RD G' BL := by
   iunfold isAuthQueriesX
   iintro ⟨#Hl, #H⟩
   iintro !> %rd %hs %Pre %Q %Post %h %Φ !> ⟨Hr, HRD, Ho, HX, HW, Hc⟩ HΦ
@@ -160,8 +162,10 @@ theorem isAuthQueriesX_wIso (ai : GoInterfaceOk) (P : IProp GF) (f : GoFunc) (M 
 
 /-- **The reads at other write-back tokens** (`isAuthStepsX_wbMono`). -/
 theorem isAuthQueriesX_wbMono (ai : GoInterfaceOk) (P : IProp GF) (f : GoFunc) (M : auth.AuthMode)
-    (X : List auth.AuthState → IProp GF) (W Wb Wb' RD : IProp GF) {G : Prop} :
-    □ (Wb' -∗ Wb) ∗ isAuthQueriesX (GF := GF) ai P f M X W Wb RD G ⊢ isAuthQueriesX ai P f M X W Wb' RD G := by
+    (X : List auth.AuthState → IProp GF) (W Wb Wb' RD : IProp GF) {G : Prop}
+    {BL : Loc → backend.RView → IProp GF} :
+    □ (Wb' -∗ Wb) ∗ isAuthQueriesX (GF := GF) ai P f M X W Wb RD G BL ⊢
+      isAuthQueriesX ai P f M X W Wb' RD G BL := by
   iunfold isAuthQueriesX
   iintro ⟨#Hl, #H⟩
   iintro !> %rd %hs %Pre %Q %Post %h %Φ !> ⟨Hr, HRD, Ho, HX, HW, Hc⟩ HΦ
@@ -185,16 +189,19 @@ def authQueryLaws : Prop :=
 
 /-- **The real store's reads** at `st`, with `X = auth.tieRes st M` (the admin side's halves of the flag and of the cache
 tied to the latest state) and a write resource `W` that lends the store's half of `be`, its write token `T` and the
-backend's read transactions, and the write contract under the gate `G`. -/
+backend's read transactions, and the write contract under the gate `G`, at the caller's tie `RbA` of a write
+and read `BL` lent to the hook. -/
 theorem isAuthQueriesX_of_authInv (hQ : authQueryLaws (GF := GF) (hG := hG))
-    (st : Loc) (R : IProp GF) (M : auth.AuthMode) (P : IProp GF) (f : GoFunc) (T W Wb : IProp GF) {G : Prop} :
+    (st : Loc) (R : IProp GF) (M : auth.AuthMode) (P : IProp GF) (f : GoFunc) (T W Wb : IProp GF) {G : Prop}
+    (RbA : auth.AuthState → auth.AuthWr → IProp GF := fun _ _ => iprop(True))
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ auth.authInv st R M ∗
       □ (W -∗ ∃ be : go_etcd_io.etcd.server.v3.auth.AuthBackend,
         auth.aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ T ∗ □ auth.authGetUserOk be M T ∗
-        □ (⌜G⌝ -∗ auth.authWBackendOk be M P f T Wb) ∗
+        □ (⌜G⌝ -∗ auth.authWBackendOk be M P f T Wb (RbA := RbA) (BL := BL)) ∗
         (auth.aF go!"be" st ↦{DFrac.own (1 : Qp).half} be -∗ T -∗ W)) ⊢
       isAuthQueriesX (interface.mk (go.GoType.PointerType auth.authStore.ty) #st) P f M (auth.tieRes st M) W Wb
-        (auth.authRd st R M) G := by
+        (auth.authRd st R M) G BL := by
   obtain ⟨hUG, hUL, hRL, hHR, hIA, hRev⟩ := hQ
   iintro ⟨#Hpkg, #Hinv, #Hlend⟩
   iunfold isAuthQueriesX
@@ -213,7 +220,7 @@ theorem isAuthQueriesX_of_authInv (hQ : authQueryLaws (GF := GF) (hG := hG))
     isplitl [Hfl Hca]
     · iunfold auth.tieRes; iexists b0, sc0; iframe; iframe #; ipureintro; exact Ht
     iapply HA $$ Hbe HT
-  have hbackB : auth.authWRxB (GF := GF) st (.on γa) P f T Wb b0 sc0 be (fun _ _ => iprop(True)) ⊢
+  have hbackB : auth.authWRxB (GF := GF) st (.on γa) P f T Wb b0 sc0 be BL RbA ⊢
       auth.authGetUserOk be (.on γa) T -∗ auth.authWRxU st (.on γa) T b0 sc0 be := by
     iintro HWR #Hgu
     iunfold auth.authWRxB at HWR
@@ -258,9 +265,9 @@ theorem isAuthQueriesX_of_authInv (hQ : authQueryLaws (GF := GF) (hG := hG))
     simp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, ↓reduceIte]
     icases Hc with ⟨Hw1, Hw2, Hcs⟩
     ihave #Hok := Hwr $$ %(hgate rfl)
-    ihave HWR : auth.authWRxB st (.on γa) P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
+    ihave HWR : auth.authWRxB st (.on γa) P f T Wb b0 sc0 be BL RbA $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hRL st R (.on γa) P f T Wb hs Pre Q Post r (fun _ _ => iprop(True)) b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hRL st R (.on γa) P f T Wb hs Pre Q Post r BL b0 sc0 be RbA) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #
     iintro !> %resp %err ⟨HPost, Ho, HWR, %sta, %Hl, Hout⟩
     ihave HWR := hbackB $$ HWR Hgu
@@ -276,9 +283,9 @@ theorem isAuthQueriesX_of_authInv (hQ : authQueryLaws (GF := GF) (hG := hG))
     simp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, ↓reduceIte]
     icases Hc with ⟨Hw1, Hw2, Hcs⟩
     ihave #Hok := Hwr $$ %(hgate rfl)
-    ihave HWR : auth.authWRxB st (.on γa) P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
+    ihave HWR : auth.authWRxB st (.on γa) P f T Wb b0 sc0 be BL RbA $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hHR st R (.on γa) P f T Wb hs Pre Q Post user role (fun _ _ => iprop(True)) b0 sc0 be)
+    iapply (hHR st R (.on γa) P f T Wb hs Pre Q Post user role BL b0 sc0 be RbA)
       $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #
     iintro !> %b ⟨HPost, Ho, HWR, %Hb⟩
