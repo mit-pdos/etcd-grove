@@ -105,7 +105,7 @@ theorem range_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     iapply HΦ
     iframe HSe Hnr
     simp only [kvOut, srvKVAnsNR, srvKVAnsM]
-    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨⟨Hcr, Hid, Hlt, #HrO⟩, -⟩, #Hgo⟩)
+    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨⟨Hcr, Hid, Hlt, #HrO, -⟩, -⟩, #Hgo⟩)
     · ileft; iexact Hok
     iright
     isplitr
