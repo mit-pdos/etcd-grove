@@ -78,6 +78,7 @@ const (
 	compactPrefix = "cw/"
 	putgetPrefix  = "pg/"
 	durablePrefix = "du/"
+	mirrorPrefix  = "mi/"
 )
 
 // newClient connects a client of the endpoints eps (etcdstart.NewClients: the examples' timeouts
@@ -179,6 +180,8 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, ready func()
 		return RunAuthAdmin(eps, ready)
 	case deployment.MoveLeader:
 		return RunMoveLeader(eps, w.Clients, w.Ops)
+	case deployment.Mirror:
+		return RunMirror(eps)
 	}
 	return ended("unknown workload")
 }
