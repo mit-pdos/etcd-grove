@@ -227,6 +227,7 @@ theorem authStepsX_adminW [go_etcd_io.etcd.server.v3.auth.Assumptions] [go_etcd_
     (hUserRevokeRole : auth.authStore.UserRevokeRole.specTB (GF := GF) (hG := hG))
     (hRoleDelete : auth.authStore.RoleDelete.specTB (GF := GF) (hG := hG))
     (hRoleRevokePermission : auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG))
+    (hQueries : apply.authQueryLaws (GF := GF) (hG := hG))
     (stl : Loc) (R : IProp GF) (M : auth.AuthMode) (bel : Loc) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
     {G : Prop} :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ auth.authInv stl R M ∗
@@ -236,7 +237,7 @@ theorem authStepsX_adminW [go_etcd_io.etcd.server.v3.auth.Assumptions] [go_etcd_
   iintro ⟨#Hpkg, #Hinv, #Hgu, #Hwr⟩
   unfold adminW
   iapply (apply.isAuthStepsX_of_authInvTBU hEnable hUserAdd hRoleAdd hUserGrantRole hRoleGrantPermission hAuthn
-    hDisable hUserDelete hChangePassword hUserRevokeRole hRoleDelete hRoleRevokePermission stl R M P f T Wb
+    hDisable hUserDelete hChangePassword hUserRevokeRole hRoleDelete hRoleRevokePermission hQueries stl R M P f T Wb
     (beOn bel) (G := G))
   iframe Hpkg Hinv
   isplitr

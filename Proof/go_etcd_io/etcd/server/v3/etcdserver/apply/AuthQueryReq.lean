@@ -1,14 +1,12 @@
 /-
-**The auth queries as raft requests, and their results** (#102 item 5, 2026-12-22): the query a request asks
-(`authQueryOf`), the requests admitted (`authQueryOk`), and what the apply thread hands the waiter of one
-(`authQueryAr`): the reply, frozen, the answer (`auth.authQueryAns`) of the auth state the entry met. The boundary
+**The auth queries' results** (#102 item 5, 2026-12-22): what the apply thread hands the waiter of a query
+(`authQueryAr`; the query a request asks is `authQueryOf`, `AuthQueryKind.lean`): the reply, frozen, the answer (`auth.authQueryAns`) of the auth state the entry met. The boundary
 between the apply layer, which makes it, and the proposer, which reads it. Definitions only.
 Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.auth.AuthQuery
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthQueryKind
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvUber
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserGetResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserListResponse
@@ -26,24 +24,6 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3
-
-/-- **The auth query `rq` asks**, if it is one: by what `dispatch` does with it. -/
-def apply.authQueryOf (rq : apply.IRRModel) : Option auth.AuthQuery :=
-  match apply.dispatchKind rq with
-  | .authUserGet => rq.authUserGet.map .userGet
-  | .authUserList => some .userList
-  | .authRoleGet => rq.authRoleGet.map .roleGet
-  | .authRoleList => some .roleList
-  | .authStatus => some .authStatus
-  | _ => none
-
-/-- **An admitted auth query**: one of the five, needing the admin permission only if it is a list (`needAdminPermission`
-reads every field, `dispatch` the first set: the server proposes the query's field alone). It changes no KV state, no
-lease and no auth state. -/
-def apply.authQueryOk (rq : apply.IRRModel) : Prop :=
-  (apply.authQueryOf rq).isSome = true ∧
-    (apply.needAdminPermission rq = true →
-      apply.dispatchKind rq = .authUserList ∨ apply.dispatchKind rq = .authRoleList)
 
 /-- The type of a query's response (`Result.Resp` points to one). -/
 @[reducible] def apply.authQueryRespTy [GooseExts] [GoGlobalContext] : auth.AuthQuery → go.GoType
@@ -73,6 +53,32 @@ def apply.authQueryRespRo (resp : Loc) : (q : auth.AuthQuery) → q.Ans → IPro
 instance apply.authQueryRespRo_persistent (resp : Loc) (q : auth.AuthQuery) (a : q.Ans) :
     Persistent (apply.authQueryRespRo (GF := GF) resp q a) := by
   cases q <;> unfold apply.authQueryRespRo <;> infer_instance
+
+/-- **A query's reply for the deferred warnings of `dispatch`** (persistent; `adminRespRo` at the query's response type):
+frozen, or, of a request that failed, nil. (A refused principal's is an empty reply, frozen.) -/
+def apply.queryRespRo (resp : Loc) (err : GoInterface) : auth.AuthQuery → IProp GF
+  | .userGet _ => apply.adminRespRo (EtcdPb.pbAuthUserGetRespC (GF := GF)) resp err
+  | .userList => apply.adminRespRo (EtcdPb.pbAuthUserListRespC (GF := GF)) resp err
+  | .roleGet _ => apply.adminRespRo (EtcdPb.pbAuthRoleGetRespC (GF := GF)) resp err
+  | .roleList => apply.adminRespRo (EtcdPb.pbAuthRoleListRespC (GF := GF)) resp err
+  | .authStatus => apply.adminRespRo (EtcdPb.pbAuthStatusRespC (GF := GF)) resp err
+
+instance apply.queryRespRo_persistent (resp : Loc) (err : GoInterface) (q : auth.AuthQuery) :
+    Persistent (apply.queryRespRo (GF := GF) resp err q) := by
+  cases q <;> unfold apply.queryRespRo <;> infer_instance
+
+/-- **What an applier's method for the query `q` returns to `user`** (persistent) at the history `hs`: an error, or the
+answer of the latest state, frozen. That `user` may ask it is not said of the list queries, whose check is `Apply`'s,
+before the dispatch (`adminPassL`). -/
+def apply.queryOut (hs : List auth.AuthState) (user : GoString) (q : auth.AuthQuery) (resp : Loc) (err : GoInterface) :
+    IProp GF :=
+  iprop(⌜err ≠ GoInterface.nil⌝ ∨ ∃ (sta : auth.AuthState) (a : q.Ans),
+    ⌜hs.getLast? = some sta ∧ (¬ q.isList → auth.authQueryMay sta user q) ∧ auth.authQueryIs sta q a⌝ ∗
+    apply.authQueryRespRo resp q a)
+
+instance apply.queryOut_persistent (hs : List auth.AuthState) (user : GoString) (q : auth.AuthQuery) (resp : Loc)
+    (err : GoInterface) : Persistent (apply.queryOut (GF := GF) hs user q resp err) := by
+  unfold apply.queryOut; infer_instance
 
 /-- **An auth query's result `ar`, at the auth state `st` its entry met** (persistent): read-only; without an error, its
 response is frozen and holds an answer of `st` to the request's principal (`auth.authQueryAns`). With an error, nothing: the

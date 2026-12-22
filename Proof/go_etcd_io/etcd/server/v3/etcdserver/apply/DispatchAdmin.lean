@@ -45,8 +45,9 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.apply go_etcd_io.etcd.api.v3
 
 /-- **The admin request a request model `rq` carries**, by the field `dispatch` takes
-(`dispatchKind`): one of `SetUp`'s five, an `Authenticate` (C1's A2), or none. -/
-def apply.adminReqOf (rq : apply.IRRModel) : Option apply.AdminReq :=
+(`dispatchKind`): one of `SetUp`'s five, an `Authenticate` (C1's A2), an auth query (#102 item 5; asked by the
+request's principal), or none. -/
+def apply.adminReqOf [GooseExts] (rq : apply.IRRModel) : Option apply.AdminReq :=
   match apply.dispatchKind rq with
   | .authUserAdd => rq.authUserAdd.map (fun m => .userAdd m.name m.noPassword)
   | .authRoleAdd => rq.authRoleAdd.map .roleAdd
@@ -61,7 +62,31 @@ def apply.adminReqOf (rq : apply.IRRModel) : Option apply.AdminReq :=
   | .authRoleDelete => rq.authRoleDelete.map .roleDelete
   | .authRoleRevokePermission =>
       rq.authRoleRevokePermission.map (fun rke => .roleRevokePermission rke.1 rke.2.1 rke.2.2)
+  | .authUserGet => rq.authUserGet.map (.userGet (apply.principalOf rq).Username')
+  | .authUserList => some .userList
+  | .authRoleGet => rq.authRoleGet.map (.roleGet (apply.principalOf rq).Username')
+  | .authRoleList => some .roleList
+  | .authStatus => some .authStatus
   | _ => none
+
+/-- The admin request of an admitted admin kind is no auth query. -/
+theorem apply.adminReqOf_isStep [GooseExts] (rq : apply.IRRModel) (h : apply.adminKindOk rq) (ar : apply.AdminReq)
+    (har : apply.adminReqOf rq = some ar) : ar.isStep := by
+  unfold apply.adminReqOf at har
+  unfold apply.adminKindOk at h
+  split at har <;> rename_i hk <;> (try rw [hk] at h) <;> (try exact absurd h id) <;>
+    first
+      | (obtain ⟨x, -, rfl⟩ := Option.map_eq_some_iff.mp har; exact trivial)
+      | (cases har <;> first | exact trivial | exact absurd h id)
+
+/-- An auth query is of no admitted admin kind. -/
+theorem apply.not_adminKindOk_of_query [GooseExts] (rq : apply.IRRModel) (h : apply.authQueryOk rq) :
+    ¬ apply.adminKindOk rq := by
+  intro ha
+  obtain ⟨h, -⟩ := h
+  unfold apply.adminKindOk at ha
+  unfold apply.authQueryOf at h
+  split at h <;> rename_i hk <;> first | (simp only [hk] at ha; done) | simp at h
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -151,7 +176,8 @@ abbrev apply.uberApplier.dispatch.adminSpec : Prop :=
         apply.dispatchResult rq v3 log skip ar o ∗ W ∗ apply.adminDone Own γa E.authMode hs rq v3 ar k }}
 
 /-- Dispatch needs only the selected method's one-use contract when applying
-v3. Skipping v3 keeps the KV and precondition resources unchanged. -/
+v3. Skipping v3 keeps the KV and precondition resources unchanged. (#102 item 5) Of an admitted admin request or auth
+query, whose principal the auth layer holds (`info`). -/
 abbrev apply.uberApplier.dispatch.callSpec : Prop :=
   ∀ (AG : Prop) (E : apply.AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions) (c : apply.Chain) (a : GoInterface)
     (r : Loc) (rq : apply.IRRModel) (skip v3 : Bool) (log : mvcc.Log) (Pre Post : IProp GF)
@@ -163,8 +189,9 @@ abbrev apply.uberApplier.dispatch.callSpec : Prop :=
       apply.bkRTOf E ∗
       (if v3 then apply.adminCall E c a W Own AG (apply.adminReqOf rq) (apply.needAdminPermission rq)
           γa hs log Pre Post else iprop(apply.kvOwn E log ∗ Pre)) ∗ apply.applyTok E ∗
-      ⌜E.authMode = .on γa ∧ apply.adminKindOk rq ∧ apply.dispatchOk E.authOn rq ∧
-        receiptBound GF ≤ 2 ^ 48 ∧ (apply.needAdminPermission rq = true → AG)⌝ ∗ ⌜c.authOn = E.authOn⌝ ∗
+      ⌜E.authMode = .on γa ∧ (apply.adminKindOk rq ∨ apply.authQueryOk rq) ∧ apply.dispatchOk E.authOn rq ∧
+        receiptBound GF ≤ 2 ^ 48 ∧ (apply.needAdminPermission rq = true → AG) ∧
+        (apply.authQueryOk rq → info.Username' = (apply.principalOf rq).Username')⌝ ∗ ⌜c.authOn = E.authOn⌝ ∗
       Own γa hs ∗ ⧗ 1 ∗ apply.adminWTs E ∗ W ∗ (if v3 then apply.adminExtra E γa rq hs Pre else iprop(True)) }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.applyTok E ∗ apply.bkRTOf E ∗
@@ -339,12 +366,12 @@ local macro "join_ar" : tactic => `(tactic| (
 open Iris.ProofMode in
 /-- **`dispatch`'s result on an admitted admin request, lent to its deferred warnings** (#81 F1): an
 admin kind's reply in `dispatchAnswer` (`apply.warnLend_ans`), an `Authenticate`'s in `adminDone`
-(`authnOut`, `apply.warnRespOk_authnOut`). -/
+(`authnOut`, `apply.warnRespOk_authnOut`), an auth query's there too (`queryRespRo`). -/
 theorem apply.warnLend_admin (hW : apply.warnLend.law (GF := GF) (hG := hG)) (E : apply.AEnv GF)
     (Own : auth.AuthNames → List auth.AuthState → IProp GF) (γa : auth.AuthNames) (M : auth.AuthMode)
     (hs : List auth.AuthState) (rq : apply.IRRModel) (log : mvcc.Log) (skip : Bool) (ar : Loc)
     (o : apply.Outcome) (k : Prop) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result)
-    (hadm : apply.adminKindOk rq) :
+    (hadm : apply.adminKindOk rq ∨ apply.authQueryOk rq) :
     ar ↦□ v ∗ apply.dispatchResult rq true log skip ar o ∗ apply.adminDone Own γa M hs rq true ar k ⊢
       apply.warnLent v.Resp' iprop(apply.dispatchResult rq true log skip ar o ∗
         apply.adminDone Own γa M hs rq true ar k) := by
@@ -374,7 +401,51 @@ theorem apply.warnLend_admin (hW : apply.warnLend.law (GF := GF) (hG := hG)) (E 
     · ipureintro; exact ⟨hreq, hresp⟩
     simp only [apply.AdminReq.result]
     iframe HO Hout
-  · have hnr : apply.dispatchKind rq ≠ .leaseRevoke := by
+  · rcases hadm with hadm | hq
+    rotate_left
+    · -- (#102 item 5) an auth query: its reply in `adminDone`
+      simp only [apply.adminDone, ↓reduceIte]
+      iintro ⟨#Har, Hdr, %v', %ad, %resp', %had, #Hv', Hres⟩
+      ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ Har Hv'
+      subst e
+      obtain ⟨hreq, hresp⟩ := had
+      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hUGt, hULs, hRGt, hRLs⟩ := id hW
+      have hq1 := hq.1
+      have hcase : ∃ (q : auth.AuthQuery) (u : GoString), ad.respTy = apply.authQueryRespTy q ∧
+          ad.result (GF := GF) Own γa M hs resp' v.Err' k =
+            iprop(Own γa hs ∗ ⌜v.Err' = GoInterface.nil → resp' ≠ null⌝ ∗ apply.queryRespRo resp' v.Err' q ∗
+              apply.queryOut hs u q resp' v.Err') := by
+        unfold apply.authQueryOf at hq1
+        unfold apply.adminReqOf at hreq
+        split at hq1 <;> rename_i hk <;> (try simp only [hk] at hreq) <;>
+          first
+            | (obtain ⟨x, -, rfl⟩ := Option.map_eq_some_iff.mp hreq; exact ⟨_, _, rfl, rfl⟩)
+            | (cases hreq; exact ⟨_, _, rfl, rfl⟩)
+            | simp at hq1
+      obtain ⟨q, u, hty, hres⟩ := hcase
+      irevert Hres
+      rw [hres]
+      iintro ⟨HO, Hnn, #Hro, #Hqo⟩
+      iexists iprop(True)
+      isplitl []
+      · itrivial
+      isplitl []
+      · rw [hresp, hty]
+        cases q <;> simp only [apply.queryRespRo]
+        · iapply apply.warnRespOk_queryRo hW.1 _ hUGt go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty rfl $$ Hro
+        · iapply apply.warnRespOk_queryRo hW.1 _ hULs go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty rfl $$ Hro
+        · iapply apply.warnRespOk_queryRo hW.1 _ hRGt go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetResponse.ty rfl $$ Hro
+        · iapply apply.warnRespOk_queryRo hW.1 _ hRLs go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListResponse.ty rfl $$ Hro
+        · iapply apply.warnRespOk_queryRo hW.1 _ hW.2.2.2.2.2.2.2.2.2.2.1 go_etcd_io.etcd.api.v3.etcdserverpb.AuthStatusResponse.ty rfl $$ Hro
+      iintro -
+      iframe Hdr
+      iexists v, ad, resp'
+      iframe Har
+      isplitr
+      · ipureintro; exact ⟨hreq, hresp⟩
+      rw [hres]
+      iframe HO Hnn Hro Hqo
+    have hnr : apply.dispatchKind rq ≠ .leaseRevoke := by
       intro h; simp [apply.adminKindOk, h] at hadm
     iintro ⟨#Har, Hdr, Had⟩
     ihave Hrv := apply.revokeAnsR_not_revoke E rq [] ar hnr
@@ -399,7 +470,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
   intro AG E Ch p opts c a r rq skip v3 log Pre Post info W γa hh Own
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hrt, Hkv, Htt, %Hok, %HcE, Hown, Hrc, Hwb, HW, Hx⟩
   imod machineClockLb_min with #Hmclk
-  obtain ⟨Hmode, Hadmk, Hdok, Hrb, Hag⟩ := Hok
+  obtain ⟨Hmode, Hadmk, Hdok, Hrb, Hag, Hinf⟩ := Hok
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
   icases Hu' with ⟨%Hpn, #Hopts, #Hlg, #Has, #Hwad, %base, #Hbase, #Hbs, -⟩
@@ -482,7 +553,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nCV.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HCV
     have hk : dispatchKind rq = .clusterVersionSet := by simp [dispatchKind, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    exact absurd Hadmk (by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, hk])
   have zClusterVersionSet : rq.clusterVersionSet = none := nCV.1 (by simpa using Hif)
   wp_if_destruct
   · -- ClusterMemberAttrSet
@@ -490,15 +561,15 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nCM.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HCM
     have hk : dispatchKind rq = .clusterMemberAttrSet := by simp [dispatchKind, zClusterVersionSet, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    exact absurd Hadmk (by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, hk])
   have zClusterMemberAttrSet : rq.clusterMemberAttrSet = none := nCM.1 (by simpa using Hif)
   wp_if_destruct
-  · -- DowngradeInfoSet (D22, 2026-10-23: not admitted, `rqOk`)
+  · -- DowngradeInfoSet (#102 item 5, 2026-12-22: admitted in the mode `on`)
     have hl : lDI ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nDI.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HDI
     have hk : dispatchKind rq = .downgradeInfoSet := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    exact absurd Hadmk (by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, hk])
   have zDowngradeInfoSet : rq.downgradeInfoSet = none := nDI.1 (by simpa using Hif)
   wp_if_destruct
   · -- DowngradeVersionTest: nothing
@@ -508,7 +579,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
       · exact absurd (nDT.2 h) hl
       · rfl
     have hk : dispatchKind rq = .downgradeVersionTest := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    exact absurd Hadmk (by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, hk])
   have zDowngradeVersionTest : rq.downgradeVersionTest = false := nDT.1 (by simpa using Hif)
   have hpre : apply.preV3Kind (dispatchKind rq) = false :=
     apply.preV3Kind_dispatchKind rq zClusterVersionSet zClusterMemberAttrSet zDowngradeInfoSet zDowngradeVersionTest
@@ -562,7 +633,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRa.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HRa
     have hk : dispatchKind rq = .range := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    exact absurd Hadmk (by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, hk])
   have zRange : rq.range = none := nRa.1 (by simpa using Hif)
   wp_if_destruct
   · -- Put
@@ -570,7 +641,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nPu.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HPu
     have hk : dispatchKind rq = .put := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    exact absurd Hadmk (by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, hk])
   have zPut : rq.put = none := nPu.1 (by simpa using Hif)
   wp_if_destruct
   · -- DeleteRange
@@ -578,21 +649,21 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nDe.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HDe
     have hk : dispatchKind rq = .deleteRange := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    exact absurd Hadmk (by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, hk])
   have zDeleteRange : rq.deleteRange = none := nDe.1 (by simpa using Hif)
   wp_if_destruct
   · -- Txn
     have hl : lTx ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nTx.2 h))
     have hk : dispatchKind rq = .txn := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    exact absurd Hadmk (by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, hk])
   have zTxn : rq.txn = none := nTx.1 (by simpa using Hif)
   wp_if_destruct
   · -- Compaction: not an admin request (`adminKindOk`)
     have hl : lCo ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nCo.2 h))
     have hk : dispatchKind rq = .compaction := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    exact absurd Hadmk (by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, hk])
   have zCompaction : rq.compaction = none := nCo.1 (by simpa using Hif)
   wp_if_destruct
   · -- LeaseGrant
@@ -600,7 +671,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nLG.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HLG
     have hk : dispatchKind rq = .leaseGrant := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    exact absurd Hadmk (by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, hk])
   have zLeaseGrant : rq.leaseGrant = none := nLG.1 (by simpa using Hif)
   wp_if_destruct
   · -- LeaseRevoke
@@ -608,14 +679,14 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nLR.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HLR
     have hk : dispatchKind rq = .leaseRevoke := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    exact absurd Hadmk (by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, hk])
   have zLeaseRevoke : rq.leaseRevoke = none := nLR.1 (by simpa using Hif)
   wp_if_destruct
   · -- LeasePrimary (lease timing S5: not admitted, `rqOk`)
     have hl : lLP ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nLP.2 h))
     have hk : dispatchKind rq = .leasePrimary := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    exact absurd Hadmk (by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, hk])
   have zLeasePrimary : rq.leasePrimary = none := nLP.1 (by simpa using Hif)
   wp_if_destruct
   · -- LeaseCheckpoint
@@ -623,7 +694,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nLC.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HLC
     have hk : dispatchKind rq = .leaseCheckpoint := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    exact absurd Hadmk (by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, hk])
   have zLeaseCheckpoint : rq.leaseCheckpoint = none := nLC.1 (by simpa using Hif)
   wp_if_destruct
   · -- Alarm: not admitted (`rqOk`; D22, 2026-10-23: its writer takes `AEnv.RW`)
@@ -631,7 +702,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nAl.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HAl
     have hk : dispatchKind rq = .alarm := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    exact absurd Hadmk (by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, hk])
   have zAlarm : rq.alarm = none := nAl.1 (by simpa using Hif)
   wp_if_destruct
   · -- Authenticate (C1's A2: admitted in the mode `on`, at the right to its token)
@@ -640,13 +711,13 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HAu
     have hk : dispatchKind rq = .authenticate := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, hs]
     have hnm : (apply.AdminReq.authenticate x.name x.simpleToken).nameOk := by
-      have h := Hadmk; unfold apply.adminKindOk at h; rw [hk] at h; exact h.2 x hs
+      have h := Hadmk.resolve_right (by simp [apply.authQueryOk, apply.authQueryOf, hk]); unfold apply.adminKindOk at h; rw [hk] at h; exact h.2 x hs
     ihave Hx : (apply.AdminReq.authenticate x.name x.simpleToken).extraPre E γa hh Pre $$ [Hx]
     · iunfold apply.adminExtra at Hx
       simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.authenticate x.name x.simpleToken) %lAu %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
-    · ipureintro; exact ⟨Hmode, Hrb, hnm, trivial, trivial, by simp [apply.adminReqOf, hk, hs]⟩
+    · ipureintro; exact ⟨Hmode, Hrb, hnm, trivial, trivial, by simp [apply.adminReqOf, hk, hs], trivial⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       iexists x
@@ -697,7 +768,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
       iexact Hx
     wp_apply Hat $$ %apply.AdminReq.authEnable %(null : Loc) %info [] [Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
     · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs]),
-        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk]⟩
+        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk], trivial⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -757,7 +828,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.authDisable) %(null : Loc) %info [] [Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
     · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs]),
-        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk]⟩
+        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk], trivial⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -802,14 +873,58 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     ipureintro; exact ⟨Hrn, Hk⟩
   have zAuthDisable : rq.authDisable = false := nAD.1 (by simpa using Hif)
   wp_if_destruct
-  · -- AuthStatus
+  · -- AuthStatus (#102 item 5: admitted in the mode `on`)
     have hl : lAS ≠ null := by simpa using Hif
     have hs : rq.authStatus = true := by
       cases h : rq.authStatus
       · exact absurd (nAS.2 h) hl
       · rfl
     have hk : dispatchKind rq = .authStatus := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    have hqk : apply.authQueryOk rq := Hadmk.resolve_left (by simp [apply.adminKindOk, hk])
+    ihave Hx : apply.AdminReq.authStatus.extraPre E γa hh Pre $$ [Hx]
+    · iunfold apply.adminExtra at Hx
+      simp only [apply.adminReqOf, hk] at *
+      iexact Hx
+    wp_apply Hat $$ %apply.AdminReq.authStatus %lAS %info [] [Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
+    · ipureintro; exact ⟨Hmode, Hrb, trivial, trivial, trivial, by simp [apply.adminReqOf, hk], trivial⟩
+    · iunfold apply.AdminReq.reqIs
+      iframe
+      (try dsimp only)
+      (try iunfold auth.roleGetReqIs)
+      (try itrivial)
+    iunfold apply.mPostF at Hpost
+    icases Hpost with ⟨Hkv, Hres, HPP⟩
+    iunfold apply.AdminReq.result at Hdone
+    icases Hdone with ⟨Hdone, %Hrn, #Hqr, #Hqo⟩
+    join_ar
+    iframe Hres Ha HW
+    iexists (Outcome.applied log false), k
+    simp only [apply.Outcome.logAfter]
+    iframe Hkv
+    isplitl [HPP]
+    · simp only [apply.cPost, ↓reduceIte]; iexact HPP
+    isplitr
+    · ipureintro; simp [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind, apply.Outcome.logAfter]
+    isplitl []
+    · iapply apply.resTrace_of $$ H0
+      iapply apply.traceRes_null
+    isplitl []
+    · simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
+      iframe %hn
+      iexists _
+      iframe H0
+      isplitl; rotate_left
+      · iexact HeI
+      simp only [apply.dispatchAnswer, hk]
+      first | itrivial | (iexists _; iframe Hro; ipureintro; exact ⟨rfl, Hrn⟩)
+    simp only [apply.adminDone, ↓reduceIte]
+    iexists _, apply.AdminReq.authStatus, resp
+    iframe H0
+    isplitr
+    · ipureintro; exact ⟨by simp [apply.adminReqOf, hk], rfl⟩
+    simp only [apply.AdminReq.result]
+    iframe Hdone Hqr Hqo
+    ipureintro; exact Hrn
   have zAuthStatus : rq.authStatus = false := nAS.1 (by simpa using Hif)
   wp_if_destruct
   · -- AuthUserAdd (the auth plan's E2n: admitted in the mode `on`)
@@ -818,7 +933,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HUA
     have hk : dispatchKind rq = .authUserAdd := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, hs]
     have hns : (apply.AdminReq.userAdd x.name x.noPassword).nameOk ∧ x.pwSure := by
-      have h := Hadmk; simp only [apply.adminKindOk, hk] at h
+      have h := Hadmk.resolve_right (by simp [apply.authQueryOk, apply.authQueryOf, hk]); simp only [apply.adminKindOk, hk] at h
       exact h x hs
     have hnm := hns.1
     ihave #HS := apply.authUserAddIs_sure _ _ hns.2 $$ HR
@@ -829,7 +944,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.userAdd x.name x.noPassword) %lUA %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
     · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs]),
-        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs]⟩
+        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs], trivial⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -887,7 +1002,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.userDelete x) %lUD %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
     · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs]),
-        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs]⟩
+        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs], trivial⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -945,7 +1060,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.userChangePassword x.name x.password x.hashed) %lUC %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
     · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs]),
-        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs]⟩
+        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs], trivial⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -1001,7 +1116,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.userGrantRole x.1 x.2) %lUGR %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
     · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs]),
-        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs]⟩
+        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs], trivial⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -1044,12 +1159,58 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     ipureintro; exact ⟨Hrn, Hk⟩
   have zAuthUserGrantRole : rq.authUserGrantRole = none := nUGR.1 (by simpa using Hif)
   wp_if_destruct
-  · -- AuthUserGet (D22, 2026-10-23: not admitted, `rqOk`)
+  · -- AuthUserGet (#102 item 5, 2026-12-22: admitted in the mode `on`)
     have hl : lUG ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nUG.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HUG
     have hk : dispatchKind rq = .authUserGet := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    have hqk : apply.authQueryOk rq := Hadmk.resolve_left (by simp [apply.adminKindOk, hk])
+    iunfold apply.authUserGetIs at HR
+    ihave Hx : (apply.AdminReq.userGet (apply.principalOf rq).Username' x).extraPre E γa hh Pre $$ [Hx]
+    · iunfold apply.adminExtra at Hx
+      simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
+      iexact Hx
+    wp_apply Hat $$ %(apply.AdminReq.userGet (apply.principalOf rq).Username' x) %lUG %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
+    · ipureintro; exact ⟨Hmode, Hrb, trivial, trivial, trivial, by simp [apply.adminReqOf, hk, hs], Hinf hqk⟩
+    · iunfold apply.AdminReq.reqIs
+      iframe
+      (try dsimp only)
+      (try iunfold auth.userGetReqIs)
+      (try iexact HR)
+      (try itrivial)
+    iunfold apply.mPostF at Hpost
+    icases Hpost with ⟨Hkv, Hres, HPP⟩
+    iunfold apply.AdminReq.result at Hdone
+    icases Hdone with ⟨Hdone, %Hrn, #Hqr, #Hqo⟩
+    join_ar
+    iframe Hres Ha HW
+    iexists (Outcome.applied log false), k
+    simp only [apply.Outcome.logAfter]
+    iframe Hkv
+    isplitl [HPP]
+    · simp only [apply.cPost, ↓reduceIte]; iexact HPP
+    isplitr
+    · ipureintro; simp [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind, apply.Outcome.logAfter]
+    isplitl []
+    · iapply apply.resTrace_of $$ H0
+      iapply apply.traceRes_null
+    isplitl []
+    · simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
+      iframe %hn
+      iexists _
+      iframe H0
+      isplitl; rotate_left
+      · iexact HeI
+      simp only [apply.dispatchAnswer, hk]
+      first | itrivial | (iexists _; iframe Hro; ipureintro; exact ⟨rfl, Hrn⟩)
+    simp only [apply.adminDone, ↓reduceIte]
+    iexists _, (apply.AdminReq.userGet (apply.principalOf rq).Username' x), resp
+    iframe H0
+    isplitr
+    · ipureintro; exact ⟨by simp [apply.adminReqOf, hk, hs], rfl⟩
+    simp only [apply.AdminReq.result]
+    iframe Hdone Hqr Hqo
+    ipureintro; exact Hrn
   have zAuthUserGet : rq.authUserGet = none := nUG.1 (by simpa using Hif)
   wp_if_destruct
   · -- AuthUserRevokeRole (nomode D3, 2026-11-28: admitted in the mode `on`)
@@ -1065,7 +1226,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.userRevokeRole x.1 x.2) %lURR %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
     · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs]),
-        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs]⟩
+        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs], trivial⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -1116,7 +1277,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HRA
     have hk : dispatchKind rq = .authRoleAdd := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, hs]
     have hnm : (apply.AdminReq.roleAdd x).nameOk := by
-      have h := Hadmk; simp only [apply.adminKindOk, hk] at h
+      have h := Hadmk.resolve_right (by simp [apply.authQueryOk, apply.authQueryOf, hk]); simp only [apply.adminKindOk, hk] at h
       first | exact h x hs | exact h x.1 x.2 hs
     iunfold apply.authRoleAddIs at HR
     ihave Hx : (apply.AdminReq.roleAdd x).extraPre E γa hh Pre $$ [Hx]
@@ -1125,7 +1286,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.roleAdd x) %lRA %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
     · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs]),
-        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs]⟩
+        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs], trivial⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -1181,7 +1342,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.roleGrantPermission x.1 x.2) %lRGP %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
     · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs]),
-        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs]⟩
+        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs], trivial⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -1224,12 +1385,58 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     ipureintro; exact ⟨Hrn, Hk⟩
   have zAuthRoleGrantPermission : rq.authRoleGrantPermission = none := nRGP.1 (by simpa using Hif)
   wp_if_destruct
-  · -- AuthRoleGet (D22, 2026-10-23: not admitted, `rqOk`)
+  · -- AuthRoleGet (#102 item 5, 2026-12-22: admitted in the mode `on`)
     have hl : lRG ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRG.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HRG
     have hk : dispatchKind rq = .authRoleGet := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    have hqk : apply.authQueryOk rq := Hadmk.resolve_left (by simp [apply.adminKindOk, hk])
+    iunfold apply.authRoleGetIs at HR
+    ihave Hx : (apply.AdminReq.roleGet (apply.principalOf rq).Username' x).extraPre E γa hh Pre $$ [Hx]
+    · iunfold apply.adminExtra at Hx
+      simp only [apply.adminReqOf, hk, hs, Option.map_some] at *
+      iexact Hx
+    wp_apply Hat $$ %(apply.AdminReq.roleGet (apply.principalOf rq).Username' x) %lRG %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
+    · ipureintro; exact ⟨Hmode, Hrb, trivial, trivial, trivial, by simp [apply.adminReqOf, hk, hs], Hinf hqk⟩
+    · iunfold apply.AdminReq.reqIs
+      iframe
+      (try dsimp only)
+      (try iunfold auth.roleGetReqIs)
+      (try iexact HR)
+      (try itrivial)
+    iunfold apply.mPostF at Hpost
+    icases Hpost with ⟨Hkv, Hres, HPP⟩
+    iunfold apply.AdminReq.result at Hdone
+    icases Hdone with ⟨Hdone, %Hrn, #Hqr, #Hqo⟩
+    join_ar
+    iframe Hres Ha HW
+    iexists (Outcome.applied log false), k
+    simp only [apply.Outcome.logAfter]
+    iframe Hkv
+    isplitl [HPP]
+    · simp only [apply.cPost, ↓reduceIte]; iexact HPP
+    isplitr
+    · ipureintro; simp [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind, apply.Outcome.logAfter]
+    isplitl []
+    · iapply apply.resTrace_of $$ H0
+      iapply apply.traceRes_null
+    isplitl []
+    · simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
+      iframe %hn
+      iexists _
+      iframe H0
+      isplitl; rotate_left
+      · iexact HeI
+      simp only [apply.dispatchAnswer, hk]
+      first | itrivial | (iexists _; iframe Hro; ipureintro; exact ⟨rfl, Hrn⟩)
+    simp only [apply.adminDone, ↓reduceIte]
+    iexists _, (apply.AdminReq.roleGet (apply.principalOf rq).Username' x), resp
+    iframe H0
+    isplitr
+    · ipureintro; exact ⟨by simp [apply.adminReqOf, hk, hs], rfl⟩
+    simp only [apply.AdminReq.result]
+    iframe Hdone Hqr Hqo
+    ipureintro; exact Hrn
   have zAuthRoleGet : rq.authRoleGet = none := nRG.1 (by simpa using Hif)
   wp_if_destruct
   · -- AuthRoleRevokePermission (nomode D3, 2026-11-28: admitted in the mode `on`)
@@ -1245,7 +1452,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.roleRevokePermission x.1 x.2.1 x.2.2) %lRRP %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
     · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs]),
-        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs]⟩
+        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs], trivial⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -1302,7 +1509,7 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
       iexact Hx
     wp_apply Hat $$ %(apply.AdminReq.roleDelete x) %lRD %info [] [HR Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
     · ipureintro; exact ⟨Hmode, Hrb, hnm, Hag (by simp [apply.needAdminPermission, hs]),
-        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs]⟩
+        by simp [apply.AdminReq.gate, apply.needAdminPermission, hs], by simp [apply.adminReqOf, hk, hs], trivial⟩
     · iunfold apply.AdminReq.reqIs
       iframe
       (try dsimp only)
@@ -1347,24 +1554,112 @@ theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk
     ipureintro; exact ⟨Hrn, Hk⟩
   have zAuthRoleDelete : rq.authRoleDelete = none := nRD.1 (by simpa using Hif)
   wp_if_destruct
-  · -- AuthUserList (D22, 2026-10-23: not admitted, `rqOk`)
+  · -- AuthUserList (#102 item 5, 2026-12-22: admitted in the mode `on`)
     have hl : lUL ≠ null := by simpa using Hif
     have hs : rq.authUserList = true := by
       cases h : rq.authUserList
       · exact absurd (nUL.2 h) hl
       · rfl
     have hk : dispatchKind rq = .authUserList := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, zAuthRoleGet, zAuthRoleRevokePermission, zAuthRoleDelete, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    have hqk : apply.authQueryOk rq := Hadmk.resolve_left (by simp [apply.adminKindOk, hk])
+    ihave Hx : apply.AdminReq.userList.extraPre E γa hh Pre $$ [Hx]
+    · iunfold apply.adminExtra at Hx
+      simp only [apply.adminReqOf, hk] at *
+      iexact Hx
+    wp_apply Hat $$ %apply.AdminReq.userList %lUL %info [] [Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
+    · ipureintro; exact ⟨Hmode, Hrb, trivial, trivial, trivial, by simp [apply.adminReqOf, hk], trivial⟩
+    · iunfold apply.AdminReq.reqIs
+      iframe
+      (try dsimp only)
+      (try iunfold auth.roleGetReqIs)
+      (try itrivial)
+    iunfold apply.mPostF at Hpost
+    icases Hpost with ⟨Hkv, Hres, HPP⟩
+    iunfold apply.AdminReq.result at Hdone
+    icases Hdone with ⟨Hdone, %Hrn, #Hqr, #Hqo⟩
+    join_ar
+    iframe Hres Ha HW
+    iexists (Outcome.applied log false), k
+    simp only [apply.Outcome.logAfter]
+    iframe Hkv
+    isplitl [HPP]
+    · simp only [apply.cPost, ↓reduceIte]; iexact HPP
+    isplitr
+    · ipureintro; simp [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind, apply.Outcome.logAfter]
+    isplitl []
+    · iapply apply.resTrace_of $$ H0
+      iapply apply.traceRes_null
+    isplitl []
+    · simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
+      iframe %hn
+      iexists _
+      iframe H0
+      isplitl; rotate_left
+      · iexact HeI
+      simp only [apply.dispatchAnswer, hk]
+      first | itrivial | (iexists _; iframe Hro; ipureintro; exact ⟨rfl, Hrn⟩)
+    simp only [apply.adminDone, ↓reduceIte]
+    iexists _, apply.AdminReq.userList, resp
+    iframe H0
+    isplitr
+    · ipureintro; exact ⟨by simp [apply.adminReqOf, hk], rfl⟩
+    simp only [apply.AdminReq.result]
+    iframe Hdone Hqr Hqo
+    ipureintro; exact Hrn
   have zAuthUserList : rq.authUserList = false := nUL.1 (by simpa using Hif)
   wp_if_destruct
-  · -- AuthRoleList (D22, 2026-10-23: not admitted, `rqOk`)
+  · -- AuthRoleList (#102 item 5, 2026-12-22: admitted in the mode `on`)
     have hl : lRL ≠ null := by simpa using Hif
     have hs : rq.authRoleList = true := by
       cases h : rq.authRoleList
       · exact absurd (nRL.2 h) hl
       · rfl
     have hk : dispatchKind rq = .authRoleList := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, zAuthRoleGet, zAuthRoleRevokePermission, zAuthRoleDelete, zAuthUserList, hs]
-    exact absurd Hadmk (by simp [apply.adminKindOk, hk])
+    have hqk : apply.authQueryOk rq := Hadmk.resolve_left (by simp [apply.adminKindOk, hk])
+    ihave Hx : apply.AdminReq.roleList.extraPre E γa hh Pre $$ [Hx]
+    · iunfold apply.adminExtra at Hx
+      simp only [apply.adminReqOf, hk] at *
+      iexact Hx
+    wp_apply Hat $$ %apply.AdminReq.roleList %lRL %info [] [Hown Hrc Hwb HW Htt Hm Hx] as %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, Hdone⟩
+    · ipureintro; exact ⟨Hmode, Hrb, trivial, trivial, trivial, by simp [apply.adminReqOf, hk], trivial⟩
+    · iunfold apply.AdminReq.reqIs
+      iframe
+      (try dsimp only)
+      (try iunfold auth.roleGetReqIs)
+      (try itrivial)
+    iunfold apply.mPostF at Hpost
+    icases Hpost with ⟨Hkv, Hres, HPP⟩
+    iunfold apply.AdminReq.result at Hdone
+    icases Hdone with ⟨Hdone, %Hrn, #Hqr, #Hqo⟩
+    join_ar
+    iframe Hres Ha HW
+    iexists (Outcome.applied log false), k
+    simp only [apply.Outcome.logAfter]
+    iframe Hkv
+    isplitl [HPP]
+    · simp only [apply.cPost, ↓reduceIte]; iexact HPP
+    isplitr
+    · ipureintro; simp [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind, apply.Outcome.logAfter]
+    isplitl []
+    · iapply apply.resTrace_of $$ H0
+      iapply apply.traceRes_null
+    isplitl []
+    · simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
+      iframe %hn
+      iexists _
+      iframe H0
+      isplitl; rotate_left
+      · iexact HeI
+      simp only [apply.dispatchAnswer, hk]
+      first | itrivial | (iexists _; iframe Hro; ipureintro; exact ⟨rfl, Hrn⟩)
+    simp only [apply.adminDone, ↓reduceIte]
+    iexists _, apply.AdminReq.roleList, resp
+    iframe H0
+    isplitr
+    · ipureintro; exact ⟨by simp [apply.adminReqOf, hk], rfl⟩
+    simp only [apply.AdminReq.result]
+    iframe Hdone Hqr Hqo
+    ipureintro; exact Hrn
   have zAuthRoleList : rq.authRoleList = false := nRL.1 (by simpa using Hif)
   -- `default`: `lg.Panic`: no field set, ruled out by the premise `dispatchOk`
   exfalso
@@ -1401,7 +1696,8 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
   iapply (apply.uberApplier.dispatch.wp_callAt hIs hASO hWER hWFR hWL
     AG E Ch p opts c a r rq skip v3 log Pre Post info W γa hh Own) $$ %Φ
     [$Hpkg $Hu $Hw $Ha $Hs $Htt $HcE $Hown $Hrc $Hwb $HW $Hx Hres Hkv Hadm] HΦ
-  have hpure := And.intro Hmode (And.intro Hadmk (And.intro Hdok (And.intro Hrb Hag)))
+  have hpure := And.intro Hmode (And.intro (Or.inl Hadmk : apply.adminKindOk rq ∨ apply.authQueryOk rq) (And.intro Hdok (And.intro Hrb (And.intro Hag
+    (fun h : apply.authQueryOk rq => absurd Hadmk (apply.not_adminKindOk_of_query rq h) : apply.authQueryOk rq → info.Username' = (apply.principalOf rq).Username')))))
   iframe %hpure
   cases v3
   · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -1423,12 +1719,13 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
     isplitr
     · ipureintro; exact Hai
     iintro %ar %r' %info' %h
-    obtain ⟨hm, hb, hn, hg, hneed, -⟩ := h
+    obtain ⟨hm, hb, hn, hg, hneed, hsel, -⟩ := h
+    have hst := apply.adminReqOf_isStep rq Hadmk ar hsel
     have hbok : ar.blOk BLf := by
-      cases ar <;> first | exact trivial | exact apply.AdminReq.blOk_of_noRd _ (Hbl hneed)
+      cases ar <;> first | exact absurd hst id | exact trivial | exact apply.AdminReq.blOk_of_noRd _ (Hbl hneed)
     iunfold apply.adminTriples at Hat
     iintro %Ψ ⟨Hr, Ho, Hrc, Hwb, HW, Htt, Hchain, Hx⟩ HΨ
-    iapply Hat $$ %ar %r' %γa %hh %log %Pre %Q %Post %info' %BLf %(And.intro hm (And.intro hb (And.intro hn (And.intro hg hbok))))
+    iapply Hat $$ %ar %r' %γa %hh %log %Pre %Q %Post %info' %BLf %(And.intro hm (And.intro hb (And.intro hn (And.intro hg (And.intro hbok hst)))))
       %Ψ [$Hr $Ho $Hrc $Hwb $HW $Htt $Hx Hchain Hm] HΨ
     iapply apply.mPre_of_rest
     iframe

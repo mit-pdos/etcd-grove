@@ -14,6 +14,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvUber
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ReplyLentBridge
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthStepsX
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthQueryReq
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnSizeOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ReplyRt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnReplyRt
@@ -85,7 +86,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 /-- **The size triples `dispatch`'s deferred warnings need of its replies** (one law; discharged by
 `warnLend_law_holds`, `WarnLendLinked.lean`, from proofs over the model): `proto.Size` of a frozen
 reply of a `PbCodecOk` type, the seven replies whose header the gRPC layer fills later (their header
-lent), and the thirteen frozen reply types `dispatch` answers. -/
+lent), and the seventeen frozen reply types `dispatch` answers. -/
 abbrev warnLend.law : Prop :=
   proto.SizePb.spec (GF := GF) (hG := hG) ∧
   PutResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG) ∧
@@ -102,7 +103,9 @@ abbrev warnLend.law : Prop :=
   PbCodecOk (pbAuthRoleAddRespC (GF := GF)) ∧ PbCodecOk (pbAuthRoleGrantPermissionRespC (GF := GF)) ∧
   PbCodecOk (pbAuthRoleRevokePermissionRespC (GF := GF)) ∧ PbCodecOk (pbAuthRoleDeleteRespC (GF := GF)) ∧
   PbCodecOk (pbAuthenticateRespC (GF := GF)) ∧
-  AlarmResponse.PbModelSize.specOwned (GF := GF) (hG := hG)
+  AlarmResponse.PbModelSize.specOwned (GF := GF) (hG := hG) ∧
+  PbCodecOk (pbAuthUserGetRespC (GF := GF)) ∧ PbCodecOk (pbAuthUserListRespC (GF := GF)) ∧
+  PbCodecOk (pbAuthRoleGetRespC (GF := GF)) ∧ PbCodecOk (pbAuthRoleListRespC (GF := GF))
 
 /-- **What the warnings take of the reply `resp`, lending `P`** (the Warn specs' premise): the nil
 interface, or a `*T` holding `l`, nil or with a `Size` triple lending `P`. -/
@@ -193,6 +196,16 @@ theorem warnRespOk_admin (hSz : proto.SizePb.spec (GF := GF) (hG := hG)) (I : Pb
   · iapply warnRespOk_null T r _ h.2
   · iapply warnRespOk_roC hSz I hI T hT r c $$ Hc
 
+/-- A reply frozen, or nil (`adminRespRo`). -/
+theorem warnRespOk_queryRo (hSz : proto.SizePb.spec (GF := GF) (hG := hG)) (I : PbTypeC GF)
+    (hI : PbCodecOk I) (T : go.GoType) (hT : I.data.ty = T) {r : Loc} {err : GoInterface} :
+    adminRespRo I r err ⊢ □ warnRespOk (interface.mkOk (go.GoType.PointerType T) #r) iprop(True) := by
+  iintro Hro
+  iunfold adminRespRo at Hro
+  icases Hro with (%h | ⟨%c, #Hc⟩)
+  · iapply warnRespOk_null T r _ h.2
+  · iapply warnRespOk_roC hSz I hI T hT r c $$ Hc
+
 set_option hygiene false in
 /-- The persistent arms: the answer read off `dispatchResult`'s `ar` (the same `v`). -/
 local macro "pers_arm" t:term : tactic => `(tactic| (
@@ -210,7 +223,7 @@ theorem warnLend_ans {T : List w64} (hW : warnLend.law (GF := GF) (hG := hG)) (E
     ar ↦□ v ∗ revokeAnsR E rq T ar ∗ dispatchResult rq true log skip ar o ⊢
       warnLent v.Resp' iprop(revokeAnsR E rq T ar ∗ dispatchResult rq true log skip ar o) := by
   obtain ⟨hSz, hPut, hDel, hRange, hTxn, hCmp, -, hRev, hAE, hAD, hAS, hUA, hUD, hUC, hUG, hUR, hRA,
-    hRG, hRR, hRD, -, hAl⟩ := hW
+    hRG, hRR, hRD, -, hAl, -⟩ := hW
   by_cases hn : ar = null
   · subst hn
     simp only [dispatchResult, _root_.or_true, eq_self_iff_true, ↓reduceIte]

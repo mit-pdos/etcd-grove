@@ -1,7 +1,7 @@
 /-
 **`apply.warnLend.law`, discharged** (#81, F1's fix, the Warn commit): the size triples `dispatch`'s deferred
 warnings need of its replies (`WarnLend.lean`), from their proofs over the model: `proto.SizePb.wp_proof`, the
-seven `PbModelSize.specHdrLent` closed in `ReplyLentLinked.lean`, and the thirteen reply types' `PbCodecOk`.
+seven `PbModelSize.specHdrLent` closed in `ReplyLentLinked.lean`, and the seventeen reply types' `PbCodecOk`.
 None rests on an axiom of this repository. A linking module (`dispatch`'s three proofs take the law; their
 linking modules pass this).
 -/
@@ -24,6 +24,10 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleRevokePermissi
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleDeleteResponseCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateResponseCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserGetResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserListResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleGetResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleListResponseCodecOkLinked
 
 @[expose] public section
 
@@ -52,7 +56,8 @@ theorem apply.warnLend_law_holds : apply.warnLend.law (GF := GF) (hG := hG) :=
     pbAuthUserRevokeRoleRespC_codecOk_linked, pbAuthRoleAddRespC_codecOk_linked,
     pbAuthRoleGrantPermissionRespC_codecOk_linked, pbAuthRoleRevokePermissionRespC_codecOk_linked,
     pbAuthRoleDeleteRespC_codecOk_linked, pbAuthenticateRespC_codecOk_linked,
-    AlarmResponse.wp_PbModelSizeOwned⟩
+    AlarmResponse.wp_PbModelSizeOwned, pbAuthUserGetRespC_codecOk_linked, pbAuthUserListRespC_codecOk_linked,
+    pbAuthRoleGetRespC_codecOk_linked, pbAuthRoleListRespC_codecOk_linked⟩
 
 end linked
 
