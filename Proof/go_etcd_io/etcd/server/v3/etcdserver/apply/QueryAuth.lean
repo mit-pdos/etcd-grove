@@ -31,19 +31,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem authApplierV3.UserList.wp_proofQuery (hB : applierV3backend.UserList.querySpec (GF := GF) (hG := hG)) :
     authApplierV3.UserList.querySpec (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W L p r log hs info hM hsplit
+  intro G BLq E Ch γa X W L p r log hs info hM hsplit
   iintro %Φ ⟨#Hpkg, #Hq, Htt, Hkv, Hi, Ho, HW⟩ HΦ
   iunfold queryBase at Hq
   icases Hq with ⟨%opts, %pq, %pb, #Hap, #Has, #Hqb, #Hbo, #Hb, #HsL, #Hst⟩
-  ihave #Hbs : backendAuthStepsX E pb X W G $$ []
-  · iunfold backendAuthStepsX; iexists opts; iframe Hbo Hst
+  ihave #Hbs : backendQueriesX E pb X W G BLq $$ []
+  · iunfold backendQueriesX; iexists opts; iframe Hbo Hst
   rw [method_unfold (t := go.GoType.PointerType authApplierV3.ty)]
   wp_call
   wp_auto
   rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty)]
   wp_call
   wp_auto
-  iapply (hB G E Ch γa X W pb r log hs hM) $$ [Htt Hkv Ho HW]
+  iapply (hB G BLq E Ch γa X W pb r log hs hM) $$ [Htt Hkv Ho HW]
   · iframe Hpkg Hb Hbs Htt Hkv Ho HW
   iintro !> %resp %err ⟨Htt, Hkv, Ho, HW, #Hret⟩
   iapply HΦ
@@ -54,19 +54,19 @@ theorem authApplierV3.UserList.wp_proofQuery (hB : applierV3backend.UserList.que
 
 theorem authApplierV3.RoleList.wp_proofQuery (hB : applierV3backend.RoleList.querySpec (GF := GF) (hG := hG)) :
     authApplierV3.RoleList.querySpec (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W L p r log hs Pre Q Post info hM hG hsplit
+  intro G BLq E Ch γa X W L p r log hs Pre Q Post info hM hG hsplit
   iintro %Φ ⟨#Hpkg, #Hq, Htt, Hkv, Hw1, Hw2, Hi, Ho, HW⟩ HΦ
   iunfold queryBase at Hq
   icases Hq with ⟨%opts, %pq, %pb, #Hap, #Has, #Hqb, #Hbo, #Hb, #HsL, #Hst⟩
-  ihave #Hbs : backendAuthStepsX E pb X W G $$ []
-  · iunfold backendAuthStepsX; iexists opts; iframe Hbo Hst
+  ihave #Hbs : backendQueriesX E pb X W G BLq $$ []
+  · iunfold backendQueriesX; iexists opts; iframe Hbo Hst
   rw [method_unfold (t := go.GoType.PointerType authApplierV3.ty)]
   wp_call
   wp_auto
   rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty)]
   wp_call
   wp_auto
-  iapply (hB G E Ch γa X W pb r log hs Pre Q Post hM hG) $$ [Htt Hkv Hw1 Hw2 Ho HW]
+  iapply (hB G BLq E Ch γa X W pb r log hs Pre Q Post hM hG) $$ [Htt Hkv Hw1 Hw2 Ho HW]
   · iframe Hpkg Hb Hbs Htt Hkv Hw1 Hw2 Ho HW
   iintro !> %resp %err ⟨Htt, Hkv, HPP, Ho, HW, #Hret⟩
   iapply HΦ
@@ -77,19 +77,19 @@ theorem authApplierV3.RoleList.wp_proofQuery (hB : applierV3backend.RoleList.que
 
 theorem authApplierV3.AuthStatus.wp_proofQuery (hB : applierV3backend.AuthStatus.querySpec (GF := GF) (hG := hG)) :
     authApplierV3.AuthStatus.querySpec (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W L p log hs info hM hsplit
+  intro G BLq E Ch γa X W L p log hs info hM hsplit
   iintro %Φ ⟨#Hpkg, #Hq, Htt, Hkv, Hi, Ho, HW⟩ HΦ
   iunfold queryBase at Hq
   icases Hq with ⟨%opts, %pq, %pb, #Hap, #Has, #Hqb, #Hbo, #Hb, #HsL, #Hst⟩
-  ihave #Hbs : backendAuthStepsX E pb X W G $$ []
-  · iunfold backendAuthStepsX; iexists opts; iframe Hbo Hst
+  ihave #Hbs : backendQueriesX E pb X W G BLq $$ []
+  · iunfold backendQueriesX; iexists opts; iframe Hbo Hst
   rw [method_unfold (t := go.GoType.PointerType authApplierV3.ty)]
   wp_call
   wp_auto
   rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty)]
   wp_call
   wp_auto
-  iapply (hB G E Ch γa X W pb log hs hM) $$ [Htt Hkv Ho HW]
+  iapply (hB G BLq E Ch γa X W pb log hs hM) $$ [Htt Hkv Ho HW]
   · iframe Hpkg Hb Hbs Htt Hkv Ho HW
   iintro !> %resp %err ⟨Htt, Hkv, Ho, HW, #Hret⟩
   iapply HΦ
@@ -100,12 +100,12 @@ theorem authApplierV3.AuthStatus.wp_proofQuery (hB : applierV3backend.AuthStatus
 
 theorem authApplierV3.UserGet.wp_proofQuery (hB : applierV3backend.UserGet.querySpec (GF := GF) (hG := hG)) :
     authApplierV3.UserGet.querySpec (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W L p r name log hs info hM hsplit
+  intro G BLq E Ch γa X W L p r name log hs info hM hsplit
   wp_start as ⟨#Hq, #Hr, Htt, Hkv, Hi, Ho, HW⟩
   iunfold queryBase at Hq
   icases Hq with ⟨%opts, %pq, %pb, #Hap, #Has, #Hqb, #Hbo, #Hb, #HsL, #Hst⟩
-  ihave #Hbs : backendAuthStepsX E pb X W G $$ []
-  · iunfold backendAuthStepsX; iexists opts; iframe Hbo Hst
+  ihave #Hbs : backendQueriesX E pb X W G BLq $$ []
+  · iunfold backendQueriesX; iexists opts; iframe Hbo Hst
   ihave #Hr' := Hr
   iunfold auth.userGetReqIs at Hr'
   icases Hr' with ⟨%Hrn, #HN⟩
@@ -127,9 +127,8 @@ theorem authApplierV3.UserGet.wp_proofQuery (hB : applierV3backend.UserGet.query
     rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty)]
     wp_call
     wp_auto
-    wp_apply (hB G E Ch γa X W pb r name log hs hM) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
-    · iframe Hpkg Hb Hbs Hr Htt Hkv Ho HW
-    wp_auto
+    wp_apply (hB G BLq E Ch γa X W pb r name log hs hM) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
+    · iframe Hb Hbs Hr Htt Hkv Ho HW
     iapply HΦ
     iframe Htt Hkv Ho HW
     isplitl [Hi]
@@ -138,19 +137,19 @@ theorem authApplierV3.UserGet.wp_proofQuery (hB : applierV3backend.UserGet.query
   | ok e' =>
     wp_auto
     by_cases hn : name = info.Username'
-    · simp only [hn, _root_.decide_true, Bool.not_true]
+    · subst hn
+      simp only [_root_.decide_true, Bool.not_true]
       wp_auto
       rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty)]
       wp_call
       wp_auto
-      wp_apply (hB G E Ch γa X W pb r name log hs hM) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
-      · iframe Hpkg Hb Hbs Hr Htt Hkv Ho HW
-      wp_auto
+      wp_apply (hB G BLq E Ch γa X W pb r _ log hs hM) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
+      · iframe Hb Hbs Hr Htt Hkv Ho HW
       iapply HΦ
       iframe Htt Hkv Ho HW
       isplitl [Hi]
       · iexists info; iexact Hi
-      iapply queryRet_out hs info.Username' (.userGet name) resp err' (fun sta hsta _ => Or.inr hn.symm) $$ Hret
+      iapply queryRet_out hs info.Username' (.userGet _) resp err' (fun sta hsta _ => Or.inr rfl) $$ Hret
     simp only [hn, decide_false, Bool.not_false]
     iapply wp_fupd
     wp_auto
@@ -178,12 +177,12 @@ theorem authApplierV3.UserGet.wp_proofQuery (hB : applierV3backend.UserGet.query
 
 theorem authApplierV3.RoleGet.wp_proofQuery (hB : applierV3backend.RoleGet.querySpec (GF := GF) (hG := hG)) :
     authApplierV3.RoleGet.querySpec (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W L p r role log hs Pre Q Post info hM hG hsv hsplit
+  intro G BLq E Ch γa X W L p r role log hs Pre Q Post info hM hG hsv hsplit
   wp_start as ⟨#Hq, #Hr, Htt, Hkv, Hw1, Hw2, Hi, Ho, HW⟩
   iunfold queryBase at Hq
   icases Hq with ⟨%opts, %pq, %pb, #Hap, #Has, #Hqb, #Hbo, #Hb, #HsL, #Hst⟩
-  ihave #Hbs : backendAuthStepsX E pb X W G $$ []
-  · iunfold backendAuthStepsX; iexists opts; iframe Hbo Hst
+  ihave #Hbs : backendQueriesX E pb X W G BLq $$ []
+  · iunfold backendQueriesX; iexists opts; iframe Hbo Hst
   ihave #Hr' := Hr
   iunfold auth.roleGetReqIs at Hr'
   icases Hr' with ⟨%Hrn, #HN⟩
@@ -208,9 +207,8 @@ theorem authApplierV3.RoleGet.wp_proofQuery (hB : applierV3backend.RoleGet.query
     rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty)]
     wp_call
     wp_auto
-    wp_apply (hB G E Ch γa X W pb r role log hs hM hsv) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
-    · iframe Hpkg Hb Hbs Hr Htt Hkv Ho HW
-    wp_auto
+    wp_apply (hB G BLq E Ch γa X W pb r role log hs hM hsv) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
+    · iframe Hb Hbs Hr Htt Hkv Ho HW
     iapply HΦ
     iframe Htt Hkv HPP Ho HW
     isplitl [Hi]
@@ -218,12 +216,13 @@ theorem authApplierV3.RoleGet.wp_proofQuery (hB : applierV3backend.RoleGet.query
     iapply queryRet_out hs info.Username' (.roleGet role) resp err' (fun sta hsta _ => Or.inl ((auth.adminOk_rev _ _ _ _).1 ((Hv sta hsta).1 rfl))) $$ Hret
   | ok e' =>
     wp_auto
-    icases mPreRest_split E log Pre Q Post $$ Hkv with ⟨%cr, %B, HRD, Hsw, Hcs, Hkv⟩
-    ihave #HstB := Hst $$ %B
-    icases isAuthStepsX_queries _ _ _ _ _ _ _ _ _ $$ HstB with ⟨%ai, %Hai, #HQ⟩
+    icases mPreRest_split E log Pre Q Post hG $$ Hkv with ⟨%cr, %B, HRD, Hsw, %hg, Hcs, Hkv⟩
+    iunfold storeQueriesX at Hst
+    icases Hst with ⟨%ai, %Hai, #HQ⟩
+    ihave #HQ := HQ $$ %B
     obtain rfl : sti = ai := by first | (rw [Hsti] at Hai; cases Hai; rfl) | (cases Hai; rfl)
     iunfold isAuthQueriesX at HQ
-    ihave #HRd := HQ $$ %(.hasRole info.Username' role) %hs %Pre %Q %Post %(And.intro (fun _ => hG) (And.intro ⟨γa, hM⟩ trivial))
+    ihave #HRd := HQ $$ %(.hasRole info.Username' role) %hs %Pre %Q %Post %(And.intro (fun _ => hg) (And.intro ⟨γa, hM⟩ trivial))
     isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, ↓reduceIte] at HRd
     icases Ho with ⟨Hfu, HX⟩
     icases (authOwnFu_mode _ hs hM).1 $$ Hfu with ⟨Ho, Hfuel⟩
@@ -268,9 +267,8 @@ theorem authApplierV3.RoleGet.wp_proofQuery (hB : applierV3backend.RoleGet.query
       rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty)]
       wp_call
       wp_auto
-      wp_apply (hB G E Ch γa X W pb r role log hs hM hsv) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
-      · iframe Hpkg Hb Hbs Hr Htt Hkv Ho HW
-      wp_auto
+      wp_apply (hB G BLq E Ch γa X W pb r role log hs hM hsv) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
+      · iframe Hb Hbs Hr Htt Hkv Ho HW
       iapply HΦ
       iframe Htt Hkv HPP Ho HW
       isplitl [Hi]

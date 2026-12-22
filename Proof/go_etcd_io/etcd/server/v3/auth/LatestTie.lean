@@ -187,10 +187,12 @@ def authWRx (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp 
 /-- **`authWRx` at the backend `be`** (the auth plan's E3l, 2026-10-27): the store's half of its
 `be` field at `be`, with the backend's write contract there. The admin operations that do not
 replace the store's backend (all but `Recover`) keep it (`X.specTB`), so a caller that lent the
-field's half (the server's rest, `authBeOn`) gets the same value back. -/
+field's half (the server's rest, `authBeOn`) gets the same value back. (#102 item 5) `RbA`: what a write of the batch
+transaction asks (`authWBackendOk`'s); an operation that only reads under the lock takes any. -/
 def authWRxB (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF) (b : Bool)
-    (sc : AuthState) (be : AuthBackend) (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
-  iprop((aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb (BL := BL)) ∗
+    (sc : AuthState) (be : AuthBackend) (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True))
+    (RbA : AuthState → AuthWr → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop((aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb (RbA := RbA) (BL := BL)) ∗
     T ∗ flagAt st M b ∗ enabledVerdict M b ∗ cacheAt st M sc ∗ authSnap M sc)
 
 /-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **`authWRxB` with only the backend's `GetUser`**

@@ -63,7 +63,9 @@ instance authGetUserAt_persistent (bel : Loc) (M : auth.AuthMode) (T : IProp GF)
 4ca16693ab7/5b4bcc60623) The contract lends its hook `d`'s batch-lock read (`backend.rtHeldBL`), which
 `LockInsideApply` gives the hook and takes back. I-A, I-L. The separate GetUser clause works at any
 installed batch-lock predicate. Its read transaction never invokes the write hook.
-The last two clauses give the batch session and ForceCommit at the installed backend predicate. -/
+The next two clauses give the batch session and ForceCommit at the installed backend predicate. The last (#102 item 5):
+a batch transaction that only reads (its writes ask `False`), at any backend predicate `Pr` and under the plain
+contract of the critical section: what `RoleList` (`GetAllRoles`) and `HasRole` run on. -/
 def authWAtHook (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames) : IProp GF :=
   iprop((□ ∀ (abl' lg' : Loc) (W' Pk' : IProp GF) (f' : GoFunc),
     ablOn abl' d.be lg' -∗ backend.isBackend d.γB d.P W' Pk' d.be -∗ backend.plHookRO d.γB f' -∗
@@ -75,9 +77,13 @@ def authWAtHook (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames
       ablOn abl d.be lg -∗ backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
       authReal.batchSessionAt (authBkIface abl) (.on γa) Pk f (auth.authWTok γc)
         (backend.wbTok d.γB) Pr (backend.rtHeldBL d.γB d.P d.be)) ∗
-    □ ∀ (abl lg : Loc) (W Pk : IProp GF) (Pr : backend.Data → IProp GF),
+    (□ ∀ (abl lg : Loc) (W Pk : IProp GF) (Pr : backend.Data → IProp GF),
       ablOn abl d.be lg -∗ backend.isBackend d.γB d.P W Pk d.be Pr -∗
-      auth.forceCommitAt (authBkIface abl) (auth.authWTok γc) (backend.wbTok d.γB))
+      auth.forceCommitAt (authBkIface abl) (auth.authWTok γc) (backend.wbTok d.γB)) ∗
+    □ ∀ (abl lg : Loc) (W Pk : IProp GF) (Pr : backend.Data → IProp GF) (f : GoFunc),
+      ablOn abl d.be lg -∗ backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
+      auth.authWBackendOkR (authBkIface abl) (.on γa) Pk f (auth.authWTok γc) (backend.wbTok d.γB)
+        (RbA := fun _ _ => iprop(False)) (BL := backend.rtHeldBL d.γB d.P d.be))
 
 instance authWAtHook_persistent (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames) :
     Persistent (authWAtHook (GF := GF) γa d γc) := by

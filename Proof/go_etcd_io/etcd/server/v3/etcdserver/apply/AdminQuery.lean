@@ -35,7 +35,7 @@ theorem adminReqOf_query [GooseExts] (rq : IRRModel) (q : auth.AuthQuery) (h : a
     adminReqOf rq = some (adminReqOfQuery (principalOf rq).Username' q) := by
   unfold authQueryOf at h
   unfold adminReqOf
-  split at h <;> rename_i hk <;> rw [hk]
+  cases hk : dispatchKind rq <;> rw [hk] at h
   all_goals first
     | (obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp h; simp [hx, adminReqOfQuery]; done)
     | (cases h; rfl)
@@ -58,13 +58,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 /-- **What the query `q` runs on of the entry's resources**: the KV resources and the critical section's precondition;
 of a query that may take the batch lock (`authQueryLocks`), its critical section. -/
-def queryRes (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF) : auth.AuthQuery → IProp GF
-  | .roleGet _ | .roleList => mPreRest E log Pre Q Post
+def queryRes (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF)
+    (BLq : mvcc.KBReal → Loc → backend.RView → IProp GF) : auth.AuthQuery → IProp GF
+  | .roleGet _ | .roleList => mPreRest E log Pre Q Post BLq
   | _ => iprop(kvOwn E log ∗ Pre)
 
 /-- The critical section of an entry that is neither a lease-primary write nor a compaction, and its reader token
 (`kvOwnPre_mPre` without the chain's resources). -/
-theorem kvOwnPre_rest {cl : w64} {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (E : AEnv GF) (Ch : KChan GF)
+theorem kvOwnPre_noLP {cl : w64} {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (E : AEnv GF) (Ch : KChan GF)
     (c : Chain) (rq : IRRModel) (log : mvcc.Log) (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF)
     (hkeep : closeOk c rq log E.lg T X log)
     (hnl : dispatchKind rq ≠ .leasePrimary) (hnc : dispatchKind rq ≠ .compaction) :
@@ -104,16 +105,17 @@ theorem adminCall_query
     (hRG : authApplierV3.RoleGet.querySpec (GF := GF) (hG := hG))
     (hRL : authApplierV3.RoleList.querySpec (GF := GF) (hG := hG))
     (hAS : authApplierV3.AuthStatus.querySpec (GF := GF) (hG := hG))
-    (G AG : Prop) (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) (a : GoInterface) (rq : IRRModel)
+    (G : mvcc.KBReal → Prop) (AG : Prop) (BLq : mvcc.KBReal → Loc → backend.RView → IProp GF)
+    (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) (a : GoInterface) (rq : IRRModel)
     (q : auth.AuthQuery) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (log : mvcc.Log) (Pre Q Post : IProp GF)
-    (need : Bool) (hq : authQueryOf rq = some q) (hsv : q.served) (hAG : authQueryLocks q → G)
+    (need : Bool) (hq : authQueryOf rq = some q) (hsv : q.served) (hAG : authQueryLocks q → ∀ B, E.BkTie B ⊢ ⌜G B⌝)
     (hsplit : ∀ h, (auth.authOwnFu γa h ∗ X h) ∗ W ⊢ L h ∗ (L h -∗ (auth.authOwnFu γa h ∗ X h) ∗ W)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       baseShape opts a ∗ baseAuth E Ch opts a ∗ backendOptsOk E Ch opts ∗
       isAuthStoreL opts.AuthStore' E.RD E.authMode L ∗
-      □ (∀ B : mvcc.KBReal, isAuthStepsX opts.AuthStore' (E.Pk B) E.f E.authMode X W (bkWTFor E) E.RD G) ∗
-      queryRes E log Pre Q Post q ⊢
+      storeQueriesX E opts.AuthStore' X W G BLq ∗
+      queryRes E log Pre Q Post BLq q ⊢
       adminCall E (baseChain E.authOn) a W (fun γa' h => iprop(auth.authOwnFu γa' h ∗ X h)) AG (adminReqOf rq) need
         γa hs log Pre Post := by
   iintro ⟨#Hpkg, #Hsh, #Hba, #Hopts, #HsL, #Hsx, Hq⟩
@@ -126,7 +128,7 @@ theorem adminCall_query
   subst this
   ihave #Hbk : backendIs E Ch pb $$ []
   · iunfold backendIs; iexists opts; iframe Hpb Hopts
-  ihave #HB : queryBase E Ch pa X W L G $$ []
+  ihave #HB : queryBase E Ch pa X W L G BLq $$ []
   · iunfold queryBase; iexists opts, pq, pb; iframe #
   iunfold adminCall
   iexists ⟨go.GoType.PointerType authApplierV3.ty, #pa⟩
@@ -144,7 +146,7 @@ theorem adminCall_query
     simp only [queryRes]
     icases Hq with ⟨Hkv, HPre⟩
     ihave ⟨Hi, Hres⟩ := chainRes_auth_out (.quota .backend) pa _ info $$ Hpa Hres
-    iapply (hUG G E Ch γa X W L pa r n log hs info hM hsplit) $$ [Hr Htt Hkv Hi Ho HX HW]
+    iapply (hUG G BLq E Ch γa X W L pa r n log hs info hM hsplit) $$ [Hr Htt Hkv Hi Ho HX HW]
     · iframe Hr Htt Hkv Hi Ho HX HW
       iframe #
     inext
@@ -157,13 +159,15 @@ theorem adminCall_query
     · iunfold queryRespRo at Hro; iexact Hro
     iexists True
     iunfold mPostF
-    iframe Hkv Hown Hro
+    iframe Hkv Hown
     ihave Hres := chainResAny_auth_in (.quota .backend) pa _ info' $$ Hpa Hi Hres
     iframe Hres
     isplitl [HPre]
-    · iright; iframe HPre; ipureintro; trivial
+    · iright; iframe HPre
     isplitr
     · ipureintro; exact Hrn
+    isplitr
+    · iexact Hro
     rw [← hi]
     iexact Hout
   | userList  =>
@@ -172,7 +176,7 @@ theorem adminCall_query
     simp only [queryRes]
     icases Hq with ⟨Hkv, HPre⟩
     ihave ⟨Hi, Hres⟩ := chainRes_auth_out (.quota .backend) pa _ info $$ Hpa Hres
-    iapply (hUL G E Ch γa X W L pa r log hs info hM hsplit) $$ [Htt Hkv Hi Ho HX HW]
+    iapply (hUL G BLq E Ch γa X W L pa r log hs info hM hsplit) $$ [Htt Hkv Hi Ho HX HW]
     · iframe Htt Hkv Hi Ho HX HW
       iframe #
     inext
@@ -185,13 +189,15 @@ theorem adminCall_query
     · iunfold queryRespRo at Hro; iexact Hro
     iexists True
     iunfold mPostF
-    iframe Hkv Hown Hro
+    iframe Hkv Hown
     ihave Hres := chainResAny_auth_in (.quota .backend) pa _ info' $$ Hpa Hi Hres
     iframe Hres
     isplitl [HPre]
-    · iright; iframe HPre; ipureintro; trivial
+    · iright; iframe HPre
     isplitr
     · ipureintro; exact Hrn
+    isplitr
+    · iexact Hro
     iexact Hout
   | roleGet n =>
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo, adminReqOfQuery]
@@ -201,7 +207,7 @@ theorem adminCall_query
     icases Hwb with ⟨Hw1, Hw2, Hw3⟩
     ihave Hm := Hq
     ihave ⟨Hi, Hres⟩ := chainRes_auth_out (.quota .backend) pa _ info $$ Hpa Hres
-    iapply (hRG G E Ch γa X W L pa r n log hs Pre Q Post info hM (hAG trivial) hsv hsplit) $$ [Hr Htt Hm Hw1 Hw2 Hi Ho HX HW]
+    iapply (hRG G BLq E Ch γa X W L pa r n log hs Pre Q Post info hM (hAG trivial) hsv hsplit) $$ [Hr Htt Hm Hw1 Hw2 Hi Ho HX HW]
     · iframe Hr Htt Hm Hw1 Hw2 Hi Ho HX HW
       iframe #
     inext
@@ -214,15 +220,17 @@ theorem adminCall_query
     · iunfold queryRespRo at Hro; iexact Hro
     iexists True
     iunfold mPostF
-    iframe Hkv Hown Hro
+    iframe Hkv Hown
     ihave Hres := chainResAny_auth_in (.quota .backend) pa _ info' $$ Hpa Hi Hres
     iframe Hres
     isplitl [HPP]
     · icases HPP with (HPP | HPP)
       · ileft; iexact HPP
-      · iright; iframe HPP; ipureintro; trivial
+      · iright; iframe HPP
     isplitr
     · ipureintro; exact Hrn
+    isplitr
+    · iexact Hro
     rw [← hi]
     iexact Hout
   | roleList  =>
@@ -233,7 +241,7 @@ theorem adminCall_query
     icases Hwb with ⟨Hw1, Hw2, Hw3⟩
     ihave Hm := Hq
     ihave ⟨Hi, Hres⟩ := chainRes_auth_out (.quota .backend) pa _ info $$ Hpa Hres
-    iapply (hRL G E Ch γa X W L pa r log hs Pre Q Post info hM (hAG trivial) hsplit) $$ [Htt Hm Hw1 Hw2 Hi Ho HX HW]
+    iapply (hRL G BLq E Ch γa X W L pa r log hs Pre Q Post info hM (hAG trivial) hsplit) $$ [Htt Hm Hw1 Hw2 Hi Ho HX HW]
     · iframe Htt Hm Hw1 Hw2 Hi Ho HX HW
       iframe #
     inext
@@ -246,15 +254,17 @@ theorem adminCall_query
     · iunfold queryRespRo at Hro; iexact Hro
     iexists True
     iunfold mPostF
-    iframe Hkv Hown Hro
+    iframe Hkv Hown
     ihave Hres := chainResAny_auth_in (.quota .backend) pa _ info' $$ Hpa Hi Hres
     iframe Hres
     isplitl [HPP]
     · icases HPP with (HPP | HPP)
       · ileft; iexact HPP
-      · iright; iframe HPP; ipureintro; trivial
+      · iright; iframe HPP
     isplitr
     · ipureintro; exact Hrn
+    isplitr
+    · iexact Hro
     iexact Hout
   | authStatus  =>
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo, adminReqOfQuery]
@@ -262,7 +272,7 @@ theorem adminCall_query
     simp only [queryRes]
     icases Hq with ⟨Hkv, HPre⟩
     ihave ⟨Hi, Hres⟩ := chainRes_auth_out (.quota .backend) pa _ info $$ Hpa Hres
-    iapply (hAS G E Ch γa X W L pa log hs info hM hsplit) $$ [Htt Hkv Hi Ho HX HW]
+    iapply (hAS G BLq E Ch γa X W L pa log hs info hM hsplit) $$ [Htt Hkv Hi Ho HX HW]
     · iframe Htt Hkv Hi Ho HX HW
       iframe #
     inext
@@ -275,13 +285,15 @@ theorem adminCall_query
     · iunfold queryRespRo at Hro; iexact Hro
     iexists True
     iunfold mPostF
-    iframe Hkv Hown Hro
+    iframe Hkv Hown
     ihave Hres := chainResAny_auth_in (.quota .backend) pa _ info' $$ Hpa Hi Hres
     iframe Hres
     isplitl [HPre]
-    · iright; iframe HPre; ipureintro; trivial
+    · iright; iframe HPre
     isplitr
     · ipureintro; exact Hrn
+    isplitr
+    · iexact Hro
     iexact Hout
 
 /-- **A query entry's provider** (`adminReady`), from the uber-applier's store and the entry's resources `R`, which lend
@@ -292,15 +304,16 @@ theorem adminReady_query
     (hRG : authApplierV3.RoleGet.querySpec (GF := GF) (hG := hG))
     (hRL : authApplierV3.RoleList.querySpec (GF := GF) (hG := hG))
     (hAS : authApplierV3.AuthStatus.querySpec (GF := GF) (hG := hG))
-    (G AG : Prop) (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) (p : Loc) (rq : IRRModel)
+    (G : mvcc.KBReal → Prop) (AG : Prop) (BLq : mvcc.KBReal → Loc → backend.RView → IProp GF)
+    (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) (p : Loc) (rq : IRRModel)
     (q : auth.AuthQuery) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (log : mvcc.Log) (Pre Q Post R : IProp GF)
-    (hq : authQueryOf rq = some q) (hsv : q.served) (hAG : authQueryLocks q → G)
+    (hq : authQueryOf rq = some q) (hsv : q.served) (hAG : authQueryLocks q → ∀ B, E.BkTie B ⊢ ⌜G B⌝)
     (hsplit : ∀ h, (auth.authOwnFu γa h ∗ X h) ∗ W ⊢ L h ∗ (L h -∗ (auth.authOwnFu γa h ∗ X h) ∗ W))
-    (hskip : R ⊢ kvOwn E log ∗ bkRTOf E ∗ Pre) (hrun : R ⊢ bkRTOf E ∗ queryRes E log Pre Q Post q) :
+    (hskip : R ⊢ kvOwn E log ∗ bkRTOf E ∗ Pre) (hrun : R ⊢ bkRTOf E ∗ queryRes E log Pre Q Post BLq q) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       uberIs E Ch p opts ∗ isAuthStoreL opts.AuthStore' E.RD E.authMode L ∗
-      □ (∀ B : mvcc.KBReal, isAuthStepsX opts.AuthStore' (E.Pk B) E.f E.authMode X W (bkWTFor E) E.RD G) ∗
+      storeQueriesX E opts.AuthStore' X W G BLq ∗
       rdLend E R ∗ R ⊢
       adminReady E p rq true log Pre Post W γa hs (fun γa' h => iprop(auth.authOwnFu γa' h ∗ X h)) AG := by
   iintro ⟨#Hpkg, #Hu, #HsL, #Hsx, Hl, HR⟩
@@ -317,7 +330,7 @@ theorem adminReady_query
   icases Hu with ⟨-, #Hopts, -, -, -, %base, #Hbf, -, #Hsh, #Hba, -⟩
   iexists base
   iframe Hbf
-  iapply (adminCall_query hUG hUL hRG hRL hAS G AG E Ch opts base rq q γa X W L hs log Pre Q Post _ hq hsv hAG hsplit)
+  iapply (adminCall_query hUG hUL hRG hRL hAS G AG BLq E Ch opts base rq q γa X W L hs log Pre Q Post _ hq hsv hAG hsplit)
     $$ [Hq]
   iframe Hq
   iframe #
@@ -329,15 +342,17 @@ theorem adminReady_queryPre {cl : w64} {BLf : mvcc.KBReal → Loc → backend.RV
     (hRG : authApplierV3.RoleGet.querySpec (GF := GF) (hG := hG))
     (hRL : authApplierV3.RoleList.querySpec (GF := GF) (hG := hG))
     (hAS : authApplierV3.AuthStatus.querySpec (GF := GF) (hG := hG))
-    (G AG : Prop) (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (opts : ApplierOptions) (p : Loc) (rq : IRRModel)
+    (G : mvcc.KBReal → Prop) (AG : Prop) (BLq : mvcc.KBReal → Loc → backend.RView → IProp GF)
+    (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (opts : ApplierOptions) (p : Loc) (rq : IRRModel)
     (q : auth.AuthQuery) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (log : mvcc.Log) (T : List w64)
     (Pre Q Post : IProp GF) (hq : authQueryOf rq = some q) (hsv : q.served)
-    (hAG : v3 = true → authQueryLocks q → G) (hbl : v3 = true → BLf = noRd ∨ ¬ authQueryLocks q)
+    (hAG : v3 = true → authQueryLocks q → ∀ B, E.BkTie B ⊢ ⌜G B⌝)
+    (hbl : v3 = true → BLf = BLq ∨ ¬ authQueryLocks q)
     (hsplit : ∀ h, (auth.authOwnFu γa h ∗ X h) ∗ W ⊢ L h ∗ (L h -∗ (auth.authOwnFu γa h ∗ X h) ∗ W)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       uberIs E Ch p opts ∗ isAuthStoreL opts.AuthStore' E.RD E.authMode L ∗
-      □ (∀ B : mvcc.KBReal, isAuthStepsX opts.AuthStore' (E.Pk B) E.f E.authMode X W (bkWTFor E) E.RD G) ∗
+      storeQueriesX E opts.AuthStore' X W G BLq ∗
       kvOwnPre v3 E Ch c rq log T (fun _ => True) Pre Q Post cl BLf ⊢
       adminReady E p rq v3 log Pre Post W γa hs (fun γa' h => iprop(auth.authOwnFu γa' h ∗ X h)) AG := by
   cases v3 with
@@ -353,13 +368,13 @@ theorem adminReady_queryPre {cl : w64} {BLf : mvcc.KBReal → Loc → backend.RV
     have hskip : kvOwnPre true E Ch c rq log T (fun _ => True) Pre Q Post cl BLf ⊢ kvOwn E log ∗ bkRTOf E ∗ Pre :=
       kvOwnPre_kvOwn true E Ch c rq log T Pre Q Post
     have hrun : kvOwnPre true E Ch c rq log T (fun _ => True) Pre Q Post cl BLf ⊢
-        bkRTOf E ∗ queryRes E log Pre Q Post q := by
-      have hlk : BLf = noRd → kvOwnPre true E Ch c rq log T (fun _ => True) Pre Q Post cl BLf ⊢
-          bkRTOf E ∗ mPreRest E log Pre Q Post := by
+        bkRTOf E ∗ queryRes E log Pre Q Post BLq q := by
+      have hlk : BLf = BLq → kvOwnPre true E Ch c rq log T (fun _ => True) Pre Q Post cl BLf ⊢
+          bkRTOf E ∗ mPreRest E log Pre Q Post BLq := by
         intro h
         subst h
         iintro H
-        icases kvOwnPre_rest E Ch c rq log T Pre Q Post (closeOk_keep c rq log E.lg T hbs h1 h2) h3 h4 $$ H
+        icases kvOwnPre_noLP E Ch c rq log T Pre Q Post (closeOk_keep c rq log E.lg T hbs h1 h2) h3 h4 $$ H
           with ⟨H, Hrt⟩
         iframe
       have hnl : kvOwnPre true E Ch c rq log T (fun _ => True) Pre Q Post cl BLf ⊢
@@ -374,7 +389,7 @@ theorem adminReady_queryPre {cl : w64} {BLf : mvcc.KBReal → Loc → backend.RV
       | userList => exact hnl
       | authStatus => exact hnl
     iintro ⟨#Hpkg, #Hu, #HsL, #Hsx, H⟩
-    iapply (adminReady_query hUG hUL hRG hRL hAS G AG E Ch opts p rq q γa X W L hs log Pre Q Post
+    iapply (adminReady_query hUG hUL hRG hRL hAS G AG BLq E Ch opts p rq q γa X W L hs log Pre Q Post
       (kvOwnPre true E Ch c rq log T (fun _ => True) Pre Q Post cl BLf) hq hsv hAG hsplit hskip hrun) $$ [H]
     iframe H
     iframe #
