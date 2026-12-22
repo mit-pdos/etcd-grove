@@ -80,6 +80,13 @@ the cluster may move to. -/
 def verAnswer (p : Loc) : IProp GF :=
   iprop(⌜p = null⌝ ∨ ∃ v : go_etcd_io.etcd.api.v3.version.Versions, p ↦ v ∗ ⌜version.serverStrOk v.Server'⌝)
 
+/-- **The members' versions, as `getMembersVersions` returns them**: a map to `nil`, of a member that did not answer, or
+to read-only versions whose server version is one the cluster may move to. -/
+def verMembers (m : Loc) : IProp GF :=
+  iprop(∃ M : GMap GoString Loc, m ↦$ M ∗
+    [∗map] _k ↦ p ∈ M, ⌜p = null⌝ ∨
+      ∃ ver : go_etcd_io.etcd.api.v3.version.Versions, p ↦□ ver ∗ ⌜version.serverStrOk ver.Server'⌝)
+
 end defs
 
 end EtcdGrove

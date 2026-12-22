@@ -28,14 +28,15 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- `getVersion(lg, m, rt, timeout)`: at a member `m` whose every peer URL answers `/version` (`verPeerOk`), through the
-server's peer round tripper, the versions it answered, or `nil` (`verAnswer`). -/
+server's peer round tripper, the versions it answered, or `nil` (`verAnswer`); the member's id, which the callers log
+and index by, stays readable. -/
 abbrev getVersion.spec : Prop :=
   ∀ (lg m : Loc) (M : apply.MemberM) (rt : GoInterface) (tmo : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk lg ∗
       membership.memberOwnV m M ∗ transport.peerRtOk rt ∗ (□ ∀ u, ⌜u ∈ M.peerURLs⌝ -∗ verPeerOk u) }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.getVersion)) (Val #lg)) (Val #m)) (Val #rt))
       (Val #tmo))
-  {{ (vp : Loc) (err : GoInterface), RET (PairV #vp #err); verAnswer vp }}
+  {{ (vp : Loc) (err : GoInterface), RET (PairV #vp #err); verAnswer vp ∗ membership.mIDAddr m ↦□ M.id }}
 
 end spec
 

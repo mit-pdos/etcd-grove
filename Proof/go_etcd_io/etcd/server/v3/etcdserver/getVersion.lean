@@ -140,6 +140,11 @@ theorem getVersion.wp_proof
   ipersist lg
   ipersist m
   ipersist Hid
+  ihave HΦ : iprop(∀ vp err, verAnswer vp -∗ Φ (PairV #vp #err)) $$ [HΦ]
+  · iintro %vp %err Ha
+    iapply HΦ
+    iframe Ha
+    iexact Hid
   ihave #Hcl : (∃ cr, http.clientAt «$r0_ptr» (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #tr) tmo cr ∗ http.redirLastOk cr : IProp GF) $$ []
   · iexists _
     isplitl
