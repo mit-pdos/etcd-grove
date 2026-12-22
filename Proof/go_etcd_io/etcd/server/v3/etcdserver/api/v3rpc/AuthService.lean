@@ -184,13 +184,16 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalCon
 variable [sem : go.Semantics]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- **etcd's spec of `Auth.UserGrantRole`** (see the file header). (DRAFT, k8s etcd3 7c-1b, HS-4: the caller's error outcome at every description, `□ ∀ d, Ψe d`: no information on an error) -/
+/-- **etcd's spec of `Auth.UserGrantRole`** (see the file header). As `etcdRoleAddSpecW`: the caller's update as its
+own `U`, back unspent after a refusal (`adminErrBack`; #101 item 6, 2026-12-22). -/
 def etcdUserGrantRoleSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
     GrpcMd → GoString × GoString → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (ur : GoString × GoString) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜ur.1.length ≤ backend.maxKeySize⌝ ∗
-      srvReqLogLb ρ.raft L₀ ∗ authHistAuT T E ρ (auth.mdTokenOf md) (irrUserGrantRole ur.1 ur.2) Q ∗
-      (adminReplied T E ρ (auth.mdTokenOf md) (irrUserGrantRole ur.1 ur.2) Q L₀ -∗ Φ ()))
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (U : IProp GF),
+      ⌜ur.1.length ≤ backend.maxKeySize⌝ ∗ srvReqLogLb ρ.raft L₀ ∗
+      U ∗ authHistAuR T E ρ (auth.mdTokenOf md) (irrUserGrantRole ur.1 ur.2) Q U ∗
+      ((adminReplied T E ρ (auth.mdTokenOf md) (irrUserGrantRole ur.1 ur.2) Q L₀ -∗ Φ ()) ∧
+        adminErrBack U Ψe))
 
 end defsHF
 
@@ -253,14 +256,16 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalCon
 variable [sem : go.Semantics]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- **etcd's spec of `Auth.RoleGrantPermission`** (see the file header). (DRAFT, k8s etcd3 7c-1b, HS-4: the caller's error outcome at every description, `□ ∀ d, Ψe d`: no information on an error) -/
+/-- **etcd's spec of `Auth.RoleGrantPermission`** (see the file header). As `etcdRoleAddSpecW`: the caller's update as its
+own `U`, back unspent after a refusal (`adminErrBack`; #101 item 6, 2026-12-22). -/
 def etcdRoleGrantPermissionSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
     GrpcMd → GoString × auth.PermW → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (nw : GoString × auth.PermW) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜nw.1.length ≤ backend.maxKeySize⌝ ∗
-      srvReqLogLb ρ.raft L₀ ∗ authHistAuT T E ρ (auth.mdTokenOf md) (irrRoleGrantPermission nw.1 (some nw.2)) Q ∗
-      (adminReplied T E ρ (auth.mdTokenOf md) (irrRoleGrantPermission nw.1 (some nw.2)) Q L₀ -∗
-        Φ ()))
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (U : IProp GF),
+      ⌜nw.1.length ≤ backend.maxKeySize⌝ ∗ srvReqLogLb ρ.raft L₀ ∗
+      U ∗ authHistAuR T E ρ (auth.mdTokenOf md) (irrRoleGrantPermission nw.1 (some nw.2)) Q U ∗
+      ((adminReplied T E ρ (auth.mdTokenOf md) (irrRoleGrantPermission nw.1 (some nw.2)) Q L₀ -∗ Φ ()) ∧
+        adminErrBack U Ψe))
 
 end defsHF
 
@@ -287,13 +292,16 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalCon
 variable [sem : go.Semantics]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- **etcd's spec of `Auth.AuthEnable`** (see the file header). (DRAFT, k8s etcd3 7c-1b, HS-4: the caller's error outcome at every description, `□ ∀ d, Ψe d`: no information on an error) -/
+/-- **etcd's spec of `Auth.AuthEnable`** (see the file header). As `etcdRoleAddSpecW`: the caller's update as its
+own `U`, back unspent after a refusal (`adminErrBack`; #101 item 6, 2026-12-22). -/
 def etcdAuthEnableSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
     GrpcMd → Unit → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (_ : Unit) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
-      srvReqLogLb ρ.raft L₀ ∗ authHistAuT T E ρ (auth.mdTokenOf md) irrAuthEnable Q ∗
-      (adminReplied T E ρ (auth.mdTokenOf md) irrAuthEnable Q L₀ -∗ Φ ()))
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (U : IProp GF),
+      srvReqLogLb ρ.raft L₀ ∗
+      U ∗ authHistAuR T E ρ (auth.mdTokenOf md) irrAuthEnable Q U ∗
+      ((adminReplied T E ρ (auth.mdTokenOf md) irrAuthEnable Q L₀ -∗ Φ ()) ∧
+        adminErrBack U Ψe))
 
 end defsHF
 
@@ -1077,19 +1085,22 @@ theorem etcdUserGrantRoleSpecW_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ :
     iprop(□ (T1 -∗ T2)) ∗ etcdUserGrantRoleSpecW T2 E ρ md ur Φ Ψe ⊢
       etcdUserGrantRoleSpecW T1 E ρ md ur Φ Ψe := by
   unfold etcdUserGrantRoleSpecW
-  iintro ⟨#HT, He, %Q, %L₀, %hl, #HL₀, Ha, Hk⟩
-  iframe He
-  iexists Q, L₀
+  iintro ⟨#HT, %Q, %L₀, %U, %hl, #HL₀, HU, #Ha, Hk⟩
+  iexists Q, L₀, U
   isplitr
   · ipureintro; exact hl
-  iframe HL₀
-  isplitl [Ha]
-  · iapply authHistAuT_mono T1 T2
+  iframe HL₀ HU
+  isplitr
+  · iapply authHistAuR_mono T1 T2
     iframe HT Ha
-  iintro Hr
-  iapply Hk
-  iapply adminReplied_mono T1 T2
-  iframe HT Hr
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro Hr
+    iapply Hk
+    iapply adminReplied_mono T1 T2
+    iframe HT Hr
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 open Iris.ProofMode in
 theorem etcdRoleAddSpecW_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (md : GrpcMd)
@@ -1119,36 +1130,42 @@ theorem etcdRoleGrantPermissionSpecW_mono (T1 T2 : IProp GF) (E : apply.AEnv GF)
     iprop(□ (T1 -∗ T2)) ∗ etcdRoleGrantPermissionSpecW T2 E ρ md nw Φ Ψe ⊢
       etcdRoleGrantPermissionSpecW T1 E ρ md nw Φ Ψe := by
   unfold etcdRoleGrantPermissionSpecW
-  iintro ⟨#HT, He, %Q, %L₀, %hl, #HL₀, Ha, Hk⟩
-  iframe He
-  iexists Q, L₀
+  iintro ⟨#HT, %Q, %L₀, %U, %hl, #HL₀, HU, #Ha, Hk⟩
+  iexists Q, L₀, U
   isplitr
   · ipureintro; exact hl
-  iframe HL₀
-  isplitl [Ha]
-  · iapply authHistAuT_mono T1 T2
+  iframe HL₀ HU
+  isplitr
+  · iapply authHistAuR_mono T1 T2
     iframe HT Ha
-  iintro Hr
-  iapply Hk
-  iapply adminReplied_mono T1 T2
-  iframe HT Hr
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro Hr
+    iapply Hk
+    iapply adminReplied_mono T1 T2
+    iframe HT Hr
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 open Iris.ProofMode in
 theorem etcdAuthEnableSpecW_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (md : GrpcMd)
     (u : Unit) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) :
     iprop(□ (T1 -∗ T2)) ∗ etcdAuthEnableSpecW T2 E ρ md u Φ Ψe ⊢ etcdAuthEnableSpecW T1 E ρ md u Φ Ψe := by
   unfold etcdAuthEnableSpecW
-  iintro ⟨#HT, He, %Q, %L₀, #HL₀, Ha, Hk⟩
-  iframe He
-  iexists Q, L₀
-  iframe HL₀
-  isplitl [Ha]
-  · iapply authHistAuT_mono T1 T2
+  iintro ⟨#HT, %Q, %L₀, %U, #HL₀, HU, #Ha, Hk⟩
+  iexists Q, L₀, U
+  iframe HL₀ HU
+  isplitr
+  · iapply authHistAuR_mono T1 T2
     iframe HT Ha
-  iintro Hr
-  iapply Hk
-  iapply adminReplied_mono T1 T2
-  iframe HT Hr
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro Hr
+    iapply Hk
+    iapply adminReplied_mono T1 T2
+    iframe HT Hr
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 end monoT
 

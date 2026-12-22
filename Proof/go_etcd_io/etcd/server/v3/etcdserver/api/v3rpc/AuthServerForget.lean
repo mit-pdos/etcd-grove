@@ -6,6 +6,9 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer__UserGrantRole
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer__RoleGrantPermission
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer__AuthEnable
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer__RoleAdd
 
 @[expose] public section
@@ -26,6 +29,18 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 
 theorem v3rpc.AuthServer.RoleAdd.spec_forget (h : v3rpc.AuthServer.RoleAdd.spec (GF := GF) (hG := hG)) :
     v3rpc.authWrapSpec (GF := GF) (hG := hG) go!"RoleAdd" :=
+  v3rpc.authWrapSpec_of_W _ h
+
+theorem v3rpc.AuthServer.UserGrantRole.spec_forget (h : v3rpc.AuthServer.UserGrantRole.spec (GF := GF) (hG := hG)) :
+    v3rpc.authWrapSpec (GF := GF) (hG := hG) go!"UserGrantRole" :=
+  v3rpc.authWrapSpec_of_W _ h
+
+theorem v3rpc.AuthServer.RoleGrantPermission.spec_forget (h : v3rpc.AuthServer.RoleGrantPermission.spec (GF := GF) (hG := hG)) :
+    v3rpc.authWrapSpec (GF := GF) (hG := hG) go!"RoleGrantPermission" :=
+  v3rpc.authWrapSpec_of_W _ h
+
+theorem v3rpc.AuthServer.AuthEnable.spec_forget (h : v3rpc.AuthServer.AuthEnable.spec (GF := GF) (hG := hG)) :
+    v3rpc.authWrapSpec (GF := GF) (hG := hG) go!"AuthEnable" :=
   v3rpc.authWrapSpec_of_W _ h
 
 end forget

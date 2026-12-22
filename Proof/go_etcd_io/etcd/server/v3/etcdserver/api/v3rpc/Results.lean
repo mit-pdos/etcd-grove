@@ -568,35 +568,46 @@ theorem deleteRange_end_to_end_model (op op' : OpFull) (hm : apply.HeaderModel)
 contract discharged by the server's `AuthEnable` with auth on (`server_auth_enable_on`): the handler's `(resp, nil)` is
 the request applied at the committed prefix before its entry, its admin step succeeding there
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
-or the proposal's (`authWrapOut`). -/
+or the proposal's (`authWrapOutW`), and with it the client's update back, held as `U`, unless the error is no
+refusal (`authErrUQ`; #101 item 6, 2026-12-22). -/
 theorem authEnable_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (F : mvcc.Log) :
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (F : mvcc.Log)
+    (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok irrAuthEnable Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ ⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
-        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa L₀) }}
+        adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"AuthEnable"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        v3rpc.authWrapOut (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀)
-        (adminHistAu s E ρ tok irrAuthEnable Qa L₀)
-          etcdserverpb.AuthEnableResponse.ty) resp err }} := by
+        v3rpc.authWrapOutW (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀) Hh etcdserverpb.AuthEnableResponse.ty)
+          (authErrUQ (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀) Hh etcdserverpb.AuthEnableResponse.ty)
+            (authSlot s E) U) resp err }} := by
   iintro %Φ ⟨#Pv, #Ps, #Has, %Hr, #Huf, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"AuthEnable" (GoInterface.ok ctx) r
       iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
-        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa L₀))
+        adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀)
-        (adminHistAu s E ρ tok irrAuthEnable Qa L₀) etcdserverpb.AuthEnableResponse.ty) $$ []
+        Hh etcdserverpb.AuthEnableResponse.ty) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ ⟨%Hr', #Huf', HP'⟩ HΨ
-    iapply (server_auth_enable_on s E ρ ctx tok cd Qa L₀ r F) $$ [HP'] HΨ
+    iapply (server_auth_enable_on s E ρ ctx tok cd Qa L₀ r F Hh hh) $$ [HP'] HΨ
     iframe # HP'
     try (ipureintro; assumption)
+  ihave #Hg := authErrGives_admin s E ρ tok irrAuthEnable F
+    (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀) Hh U hU etcdserverpb.AuthEnableResponse.ty $$ []
+  · isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    iPkgInit
   iapply (AuthServer.wp_AuthEnable p s ctx r iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
-        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa L₀))
+        adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀)
-        (adminHistAu s E ρ tok irrAuthEnable Qa L₀) etcdserverpb.AuthEnableResponse.ty)) $$ [HP] HΦ
+        Hh etcdserverpb.AuthEnableResponse.ty) _) $$ [HP] HΦ
   iframe # HP
   try (ipureintro; assumption)
 
@@ -650,32 +661,43 @@ theorem roleAdd_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
 contract discharged by the server's `UserGrantRole` with auth on (`server_user_grant_role_on`): the handler's `(resp, nil)` is
 the request applied at the committed prefix before its entry, its admin step succeeding there
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
-or the proposal's (`authWrapOut`). -/
+or the proposal's (`authWrapOutW`), and with it the client's update back, held as `U`, unless the error is no
+refusal (`authErrUQ`; #101 item 6, 2026-12-22). -/
 theorem userGrantRole_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (user role : GoString) (F : mvcc.Log) :
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (user role : GoString) (F : mvcc.Log)
+    (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrUserGrantRole user role) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ apply.authUserGrantRoleIs r (user, role) ∗ apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrUserGrantRole user role) Qa L₀) }}
+        v3rpc.authServerIs p s ∗ apply.authUserGrantRoleIs r (user, role) ∗ apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserGrantRole"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        v3rpc.authWrapOut (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀)
-        (adminHistAu s E ρ tok (irrUserGrantRole user role) Qa L₀)
-          etcdserverpb.AuthUserGrantRoleResponse.ty) resp err }} := by
+        v3rpc.authWrapOutW (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀) Hh etcdserverpb.AuthUserGrantRoleResponse.ty)
+          (authErrUQ (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀) Hh etcdserverpb.AuthUserGrantRoleResponse.ty)
+            (authSlot s E) U) resp err }} := by
   iintro %Φ ⟨#Pv, #Ps, #Has, #Hreq, #Hruf, %Hn, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"UserGrantRole" (GoInterface.ok ctx) r
-      iprop(apply.authUserGrantRoleIs r (user, role) ∗ apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrUserGrantRole user role) Qa L₀))
+      iprop(apply.authUserGrantRoleIs r (user, role) ∗ apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀)
-        (adminHistAu s E ρ tok (irrUserGrantRole user role) Qa L₀) etcdserverpb.AuthUserGrantRoleResponse.ty) $$ []
+        Hh etcdserverpb.AuthUserGrantRoleResponse.ty) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ ⟨#Hreq', #Hruf', %Hn', HP'⟩ HΨ
-    iapply (server_user_grant_role_on s E ρ ctx tok cd Qa L₀ r user role F) $$ [HP'] HΨ
+    iapply (server_user_grant_role_on s E ρ ctx tok cd Qa L₀ r user role F Hh hh) $$ [HP'] HΨ
     iframe # HP'
     try (ipureintro; assumption)
-  iapply (AuthServer.wp_UserGrantRole p s ctx r iprop(apply.authUserGrantRoleIs r (user, role) ∗ apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrUserGrantRole user role) Qa L₀))
+  ihave #Hg := authErrGives_admin s E ρ tok (irrUserGrantRole user role) F
+    (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀) Hh U hU etcdserverpb.AuthUserGrantRoleResponse.ty $$ []
+  · isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    iPkgInit
+  iapply (AuthServer.wp_UserGrantRole p s ctx r iprop(apply.authUserGrantRoleIs r (user, role) ∗ apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀)
-        (adminHistAu s E ρ tok (irrUserGrantRole user role) Qa L₀) etcdserverpb.AuthUserGrantRoleResponse.ty)) $$ [HP] HΦ
+        Hh etcdserverpb.AuthUserGrantRoleResponse.ty) _) $$ [HP] HΦ
   iframe # HP
   try (ipureintro; assumption)
 
@@ -683,32 +705,43 @@ theorem userGrantRole_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt
 contract discharged by the server's `RoleGrantPermission` with auth on (`server_role_grant_permission_on`): the handler's `(resp, nil)` is
 the request applied at the committed prefix before its entry, its admin step succeeding there
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
-or the proposal's (`authWrapOut`). -/
+or the proposal's (`authWrapOutW`), and with it the client's update back, held as `U`, unless the error is no
+refusal (`authErrUQ`; #101 item 6, 2026-12-22). -/
 theorem roleGrantPermission_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name : GoString) (w : Option auth.PermW) (F : mvcc.Log) :
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name : GoString) (w : Option auth.PermW) (F : mvcc.Log)
+    (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrRoleGrantPermission name w) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ apply.authRoleGrantPermissionIs r (name, w) ∗ apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Qa L₀) }}
+        v3rpc.authServerIs p s ∗ apply.authRoleGrantPermissionIs r (name, w) ∗ apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleGrantPermission"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        v3rpc.authWrapOut (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Qa L₀)
-          etcdserverpb.AuthRoleGrantPermissionResponse.ty) resp err }} := by
+        v3rpc.authWrapOutW (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀) Hh etcdserverpb.AuthRoleGrantPermissionResponse.ty)
+          (authErrUQ (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀) Hh etcdserverpb.AuthRoleGrantPermissionResponse.ty)
+            (authSlot s E) U) resp err }} := by
   iintro %Φ ⟨#Pv, #Ps, #Has, #Hreq, #Hruf, %Hn, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"RoleGrantPermission" (GoInterface.ok ctx) r
-      iprop(apply.authRoleGrantPermissionIs r (name, w) ∗ apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Qa L₀))
+      iprop(apply.authRoleGrantPermissionIs r (name, w) ∗ apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Qa L₀) etcdserverpb.AuthRoleGrantPermissionResponse.ty) $$ []
+        Hh etcdserverpb.AuthRoleGrantPermissionResponse.ty) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ ⟨#Hreq', #Hruf', %Hn', HP'⟩ HΨ
-    iapply (server_role_grant_permission_on s E ρ ctx tok cd Qa L₀ r name w F) $$ [HP'] HΨ
+    iapply (server_role_grant_permission_on s E ρ ctx tok cd Qa L₀ r name w F Hh hh) $$ [HP'] HΨ
     iframe # HP'
     try (ipureintro; assumption)
-  iapply (AuthServer.wp_RoleGrantPermission p s ctx r iprop(apply.authRoleGrantPermissionIs r (name, w) ∗ apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Qa L₀))
+  ihave #Hg := authErrGives_admin s E ρ tok (irrRoleGrantPermission name w) F
+    (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀) Hh U hU etcdserverpb.AuthRoleGrantPermissionResponse.ty $$ []
+  · isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    iPkgInit
+  iapply (AuthServer.wp_RoleGrantPermission p s ctx r iprop(apply.authRoleGrantPermissionIs r (name, w) ∗ apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Qa L₀) etcdserverpb.AuthRoleGrantPermissionResponse.ty)) $$ [HP] HΦ
+        Hh etcdserverpb.AuthRoleGrantPermissionResponse.ty) _) $$ [HP] HΦ
   iframe # HP
   try (ipureintro; assumption)
 
@@ -1299,37 +1332,42 @@ theorem etcd_userGrantRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdUserGrantRoleSpec, etcdUserGrantRoleSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %L₀, %Hn, #HL₀, Hha, Hk⟩
-  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa L₀ $$ [Hha]
-  · iframe HL₀ Hha
+  icases Hspec with ⟨%Qa, %L₀, %U, %Hn, #HL₀, HU, #HR, Hk⟩
+  ihave Hha' : iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗
+      authHistAuR (srvTLSId s) E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa U) $$ [HU]
+  · iframe HL₀ HU HR
   ihave Hu := HNR
   imod Hu with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (userGrantRole_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.1 m.2 []) $$ [Hlt Hrd Hid Hha']
+  iapply (userGrantRole_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.1 m.2 [] _ U
+    (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa L₀ U)
+    (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     simp only [apply.authUserGrantRoleIs, pbAuthUserGrantRoleRequest]
     iframe; iframe #
     ipureintro; exact Hn
   inext
   iintro %resp %err Hout
-  ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) _ [] _ _ resp err rfl $$ Hout
-  ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa L₀ [] _ _ resp err $$ Hout
-  ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave ⟨#HSe, Hs, Hed, Hok⟩ := authWrapOutW_close _ _ (authSlot s E) U
+    iprop(⌜resp ≠ null⌝ ∗ adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa L₀)
+    iprop(adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa L₀ -∗ Φ ()) Ψe resp err
+    (adminOutOn_okR s E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa L₀ [] _ _ resp rfl) (authErrU_of_UQ _ _ _)
+    $$ [Hout Hk]
+  · iframe Hout Hk
   iapply HΨ
   iframe Hed
   iframe Hs
   iframe HSe
   iintro %He
+  ihave ⟨⟨%Hrn, Hrep⟩, Hk⟩ := Hok $$ %He
   iexists ()
   isplitr
-  · simp only [pbAuthUserGrantRoleResponse]; ipureintro; exact Hrn He
+  · simp only [pbAuthUserGrantRoleResponse]; ipureintro; exact Hrn
   iapply Hk
-  iapply Hrep
-  ipureintro; exact He
+  iexact Hrep
 
 /-- **etcd's `RoleGrantPermission`, as the service runs it** (as `etcd_userAddHandlerOk`; it does not write its
 request). -/
@@ -1354,37 +1392,42 @@ theorem etcd_roleGrantPermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] [
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdRoleGrantPermissionSpec, etcdRoleGrantPermissionSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %L₀, %Hn, #HL₀, Hha, Hk⟩
-  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa L₀ $$ [Hha]
-  · iframe HL₀ Hha
+  icases Hspec with ⟨%Qa, %L₀, %U, %Hn, #HL₀, HU, #HR, Hk⟩
+  ihave Hha' : iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗
+      authHistAuR (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa U) $$ [HU]
+  · iframe HL₀ HU HR
   ihave Hu := HNR
   imod Hu with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (roleGrantPermission_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.1 (some m.2) []) $$ [Hlt Hrd Hid Hha']
+  iapply (roleGrantPermission_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.1 (some m.2) [] _ U
+    (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa L₀ U)
+    (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     simp only [apply.authRoleGrantPermissionIs, pbAuthRoleGrantPermissionRequest]
     iframe; iframe #
     ipureintro; exact Hn
   inext
   iintro %resp %err Hout
-  ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) _ [] _ _ resp err rfl $$ Hout
-  ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa L₀ [] _ _ resp err $$ Hout
-  ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave ⟨#HSe, Hs, Hed, Hok⟩ := authWrapOutW_close _ _ (authSlot s E) U
+    iprop(⌜resp ≠ null⌝ ∗ adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa L₀)
+    iprop(adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa L₀ -∗ Φ ()) Ψe resp err
+    (adminOutOn_okR s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa L₀ [] _ _ resp rfl) (authErrU_of_UQ _ _ _)
+    $$ [Hout Hk]
+  · iframe Hout Hk
   iapply HΨ
   iframe Hed
   iframe Hs
   iframe HSe
   iintro %He
+  ihave ⟨⟨%Hrn, Hrep⟩, Hk⟩ := Hok $$ %He
   iexists ()
   isplitr
-  · simp only [pbAuthRoleGrantPermissionResponse]; ipureintro; exact Hrn He
+  · simp only [pbAuthRoleGrantPermissionResponse]; ipureintro; exact Hrn
   iapply Hk
-  iapply Hrep
-  ipureintro; exact He
+  iexact Hrep
 
 /-- **etcd's `AuthEnable`, as the service runs it** (as `etcd_userAddHandlerOk`; it does not write its
 request). -/
@@ -1406,9 +1449,10 @@ theorem etcd_authEnableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdAuthEnableSpec, etcdAuthEnableSpecW at Hk
-  icases Hk with ⟨#HΨe, %Qa, %L₀, #HL₀, Hha, Hk⟩
-  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa L₀ $$ [Hha]
-  · iframe HL₀ Hha
+  icases Hk with ⟨%Qa, %L₀, %U, #HL₀, HU, #HR, Hk⟩
+  ihave Hha' : iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗
+      authHistAuR (srvTLSId s) E ρ (auth.mdTokenOf md) irrAuthEnable Qa U) $$ [HU]
+  · iframe HL₀ HU HR
   ihave Hu := HNR
   imod Hu with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
@@ -1419,26 +1463,30 @@ theorem etcd_authEnableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   icases Hr with ⟨#Hrn, %u, %us, #Hu1, #Hu2⟩
   ihave #Huf : apply.ufRoIs etcdserverpb.AuthEnableRequest r $$ []
   · unfold apply.ufRoIs EtcdPb.pbUfRo; iexists u, us; iframe Hu1 Hu2
-  iapply (authEnable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r []) $$ [Hlt Hrd Hid Hha']
+  iapply (authEnable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r [] _ U
+    (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) irrAuthEnable Qa L₀ U)
+    (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     iframe; iframe #
   inext
   iintro %resp %err Hout
-  ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) irrAuthEnable _ [] _ _ resp err rfl $$ Hout
-  ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) irrAuthEnable Qa L₀ [] _ _ resp err $$ Hout
-  ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave ⟨#HSe, Hs, Hed, Hok⟩ := authWrapOutW_close _ _ (authSlot s E) U
+    iprop(⌜resp ≠ null⌝ ∗ adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) irrAuthEnable Qa L₀)
+    iprop(adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) irrAuthEnable Qa L₀ -∗ Φ ()) Ψe resp err
+    (adminOutOn_okR s E ρ (auth.mdTokenOf md) irrAuthEnable Qa L₀ [] _ _ resp rfl) (authErrU_of_UQ _ _ _)
+    $$ [Hout Hk]
+  · iframe Hout Hk
   iapply HΨ
   iframe Hed
   iframe Hs
   iframe HSe
   iintro %He
+  ihave ⟨⟨%Hrn, Hrep⟩, Hk⟩ := Hok $$ %He
   iexists ()
   isplitr
-  · simp only [pbAuthEnableResponse]; ipureintro; exact Hrn He
+  · simp only [pbAuthEnableResponse]; ipureintro; exact Hrn
   iapply Hk
-  iapply Hrep
-  ipureintro; exact He
+  iexact Hrep
 
 /-- **etcd's `UserAdd`, as grpc runs it** (`grpcMethodOk`; as `etcd_putMethodMd`): the generated
 `_Auth_UserAdd_Handler` on the `*AuthServer` `p` whose `UserAdd` meets etcd's spec, under a chain of

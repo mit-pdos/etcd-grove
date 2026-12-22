@@ -179,14 +179,14 @@ theorem etcdUserGrantRoleSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : Di
         (fun _ => iprop(|={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗
           adminRepliedDL eps Γ γR P (irrUserGrantRole ur.1 ur.2) Q L₀)) Ψe := by
   unfold etcdUserGrantRoleSpecV
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
+  iintro ⟨#HΨe, H⟩
   iexists Q, L₀
   isplitr
   · ipureintro; exact hl
-  iapply (adminSpecV_DattL eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  ihave ⟨HL, Hau, Hk⟩ := adminSpecV_DattL eps Γ γR hr P om ho conn md _ Q L₀ $$ H
+  iframe HL Hau
+  iapply adminErrBack_of_all
+  iframe Hk HΨe
 
 theorem etcdRoleAddSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
@@ -219,14 +219,14 @@ theorem etcdRoleGrantPermissionSpecV_DattL [NetProtoGS] (eps : List GoString) (�
         (fun _ => iprop(|={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗
           adminRepliedDL eps Γ γR P (irrRoleGrantPermission nw.1 (some nw.2)) Q L₀)) Ψe := by
   unfold etcdRoleGrantPermissionSpecV
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
+  iintro ⟨#HΨe, H⟩
   iexists Q, L₀
   isplitr
   · ipureintro; exact hl
-  iapply (adminSpecV_DattL eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  ihave ⟨HL, Hau, Hk⟩ := adminSpecV_DattL eps Γ γR hr P om ho conn md _ Q L₀ $$ H
+  iframe HL Hau
+  iapply adminErrBack_of_all
+  iframe Hk HΨe
 
 theorem etcdAuthEnableSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
@@ -237,12 +237,12 @@ theorem etcdAuthEnableSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistV
         (fun _ => iprop(|={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗
           adminRepliedDL eps Γ γR P irrAuthEnable Q L₀)) Ψe := by
   unfold etcdAuthEnableSpecV
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
+  iintro ⟨#HΨe, H⟩
   iexists Q, L₀
-  iapply (adminSpecV_DattL eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  ihave ⟨HL, Hau, Hk⟩ := adminSpecV_DattL eps Γ γR hr P om ho conn md _ Q L₀ $$ H
+  iframe HL Hau
+  iapply adminErrBack_of_all
+  iframe Hk HΨe
 
 theorem etcdAuthDisableSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)

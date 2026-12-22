@@ -55,15 +55,17 @@ theorem etcdUserGrantRoleSpecV_mono (Γ : DistView) :
       (etcdUserGrantRoleSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdUserGrantRoleSpecV
-  iintro ⟨⟨#HΨ, %Q, %L₀, Hl, #HL₀, Hau, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
+  iintro ⟨⟨%Q, %L₀, Hl, #HL₀, Hau, Hk⟩, #Hw⟩
   iexists Q, L₀
   iframe Hl HL₀ Hau
-  iintro Hr
-  ihave Hr := Hk $$ Hr
-  ispecialize Hw $$ %(() : Unit) Hr
-  iexact Hw
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro Hr
+    ihave Hr := Hk $$ Hr
+    ispecialize Hw $$ %(() : Unit) Hr
+    iexact Hw
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 theorem etcdRoleAddSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthRoleAddRequest) (Rep := pbAuthRoleAddResponse) (etcdRoleAddSpecV (GF := GF) Γ) := by
@@ -86,29 +88,33 @@ theorem etcdRoleGrantPermissionSpecV_mono (Γ : DistView) :
       (etcdRoleGrantPermissionSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdRoleGrantPermissionSpecV
-  iintro ⟨⟨#HΨ, %Q, %L₀, Hl, #HL₀, Hau, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
+  iintro ⟨⟨%Q, %L₀, Hl, #HL₀, Hau, Hk⟩, #Hw⟩
   iexists Q, L₀
   iframe Hl HL₀ Hau
-  iintro Hr
-  ihave Hr := Hk $$ Hr
-  ispecialize Hw $$ %(() : Unit) Hr
-  iexact Hw
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro Hr
+    ihave Hr := Hk $$ Hr
+    ispecialize Hw $$ %(() : Unit) Hr
+    iexact Hw
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 theorem etcdAuthEnableSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthEnableRequest) (Rep := pbAuthEnableResponse) (etcdAuthEnableSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdAuthEnableSpecV
-  iintro ⟨⟨#HΨ, %Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
+  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
   iexists Q, L₀
   iframe HL₀ Hau
-  iintro Hr
-  ihave Hr := Hk $$ Hr
-  ispecialize Hw $$ %(() : Unit) Hr
-  iexact Hw
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro Hr
+    ihave Hr := Hk $$ Hr
+    ispecialize Hw $$ %(() : Unit) Hr
+    iexact Hw
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 end client
 
