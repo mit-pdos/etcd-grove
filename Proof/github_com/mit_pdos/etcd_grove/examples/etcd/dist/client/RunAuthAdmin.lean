@@ -6,7 +6,9 @@ and its KV share into the KV state's invariant (`aaKV_alloc`); each administrati
 (`aaPend_done`), every error ends the workload; the probes (`aaUse`, from the session after each grant,
 `aaOpen_of_fits_w`, `aaOpen_of_fits_anon`; `aaRevoked`, from the session after
 each revocation, `aaShut_of_fits_w`, `aaShut_of_fits_anon`; `aaPwRefused`, from the session after the password
-change, the two passwords not colliding under bcrypt, `hnc`). Lean-first (no Rocq counterpart).
+change, the two passwords not colliding under bcrypt, `hnc`); and the auth queries (#102 item 5): `aaAnswers` through
+`q`, root's second client, at the sessions 7, 8, 10, 12, 16, 17, 18, 19 (the expected states' views, `aaV_k`), and
+`aaNotAdmin` for `w` at 10 and for the client with no credentials at 19 (`aaUntold_of_fits`). Lean-first (no Rocq counterpart).
 -/
 module
 

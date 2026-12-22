@@ -5,7 +5,7 @@
 `RunAuthAdmin.spec` from `RunAuthAdmin.wp_proof`, over its helpers' proofs (`aaReq` over `aaErr`; `aaGrant`,
 `aaGrantUser`, `aaRevoked` over `aaReq`, `aaUse` over `aaErr` and `aaPermitted`, the admin calls' `.specO` and the auth-on KV interim contracts),
 `PrincipalsLinked`'s `wp_newClientA`/`wp_newUserClient`, `ended`, `strconv.Itoa`, and `AuthAdminDistLinked`'s
-`wp_Auth_<M>_distO`. `MainReady`'s authAdmin arm takes it (`DispatchLinked`).
+`wp_Auth_<M>_distO`, and `AuthAdminQueriesLinked`'s `wp_aaAnswers` and `wp_aaNotAdmin`. `MainReady`'s authAdmin arm takes it (`DispatchLinked`).
 -/
 module
 
