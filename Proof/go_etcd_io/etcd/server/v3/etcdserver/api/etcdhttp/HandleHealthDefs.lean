@@ -73,9 +73,9 @@ def etcdhttp.readyzFacts (Fr : GName → IProp GF) (γk : GName) (k : GoString) 
 /-- **What the member may say of a request once a linearizable read served during it completed** (persistent). For any
 ticket `γk`, before the read: a client read update `Q` for it to run at its linearization point, and a log `F` its
 store is known to have reached; after it, from what it learned (`healthReadOk`), `Fr γk`. Both steps may use the
-generation's crash token (`|NC`), so `Fr` may be a fact that outlives a crash of this member. -/
+generation's crash token (`|NC`), the first a later credit, so `Fr` may be a fact that outlives a crash of this member. -/
 def etcdhttp.healthFreshAt (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (Fr : GName → IProp GF) : IProp GF :=
-  iprop(□ ∀ γk : GName, |NC={⊤}=> ∃ (Q : List EntryModel → IProp GF) (F : mvcc.Log),
+  iprop(□ ∀ γk : GName, £ 1 -∗ |NC={⊤}=> ∃ (Q : List EntryModel → IProp GF) (F : mvcc.Log),
     kvDep γr.kv Q ∗ srvApi.kvLogLb E.γs F ∗
     □ (etcdhttp.healthReadOk E γr c F Q false -∗ |NC={⊤}=> □ Fr γk))
 
@@ -137,7 +137,7 @@ theorem etcdhttp.healthCheckOk_serializable (s : Loc) (E : apply.AEnv GF) (γr :
       etcdhttp.healthCheckOk (srvRdCall s E γr c0) etcdhttp.healthSure f := by
   iintro #Hf
   unfold etcdhttp.healthCheckOk
-  iintro !> %γk %ctx %Φ #Hctx Hcall HΦ
+  iintro !> %γk %ctx %Φ Hlc #Hctx Hcall HΦ
   iapply fupd_wp
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   imodintro
@@ -169,10 +169,10 @@ theorem etcdhttp.healthCheckOk_linearizable (s : Loc) (E : apply.AEnv GF) (γr :
       etcdhttp.healthCheckOk (srvRdCall s E γr c0) (etcdhttp.healthLin Fr) f := by
   iintro ⟨#Perr, #Hfr, #Hf⟩
   unfold etcdhttp.healthCheckOk
-  iintro !> %γk %ctx %Φ #Hctx Hcall HΦ
+  iintro !> %γk %ctx %Φ Hlc #Hctx Hcall HΦ
   ihave #Hc := etcdhttp.healthCtx_of_srvReq ctx $$ Hctx
   iunfold etcdhttp.healthFreshAt at Hfr
-  ihave Hx := Hfr $$ %γk
+  ihave Hx := Hfr $$ %γk Hlc
   iapply wp_ncfupd _ _ rfl
   iapply ncfupd_wand
   isplitl [Hx]; · iexact Hx
@@ -211,7 +211,7 @@ theorem etcdhttp.healthCheckOk_nil (Rs : IProp GF) (f : GoFunc) :
       etcdhttp.healthCheckOk Rs etcdhttp.healthSure f := by
   iintro #Hf
   unfold etcdhttp.healthCheckOk
-  iintro !> %γk %ctx %Φ - HRs HΦ
+  iintro !> %γk %ctx %Φ - - HRs HΦ
   iapply Hf $$ %(GoInterface.ok ctx) %Φ
   iapply HΦ $$ %interface.nil HRs
   ileft; isplitr
