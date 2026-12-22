@@ -31,26 +31,6 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assump
 
 attribute [-instance] pure_wp_slice_for_range
 
-/-- One registered `HandlerFunc`. -/
-private theorem regsOk_one (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (pat : GoString) (f : GoFunc) :
-    (□ ∀ pats : List GoString, http.handlerFnFor H a Rs pats pat f) ⊢
-      etcdhttp.healthRegsOk H a Rs [(pat, interface.mkOk _root_.Perennial.net.http.HandlerFunc.ty #f)] := by
-  unfold etcdhttp.healthRegsOk
-  iintro #Hf !> %reg %hreg %pats
-  rw [List.mem_singleton] at hreg
-  subst hreg
-  iapply http.handlerFor_HandlerFunc
-  iapply Hf
-
-private theorem regsOk_append (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF)
-    (hs hs' : List (GoString × GoInterface)) :
-    etcdhttp.healthRegsOk H a Rs hs ∗ etcdhttp.healthRegsOk H a Rs hs' ⊢ etcdhttp.healthRegsOk H a Rs (hs ++ hs') := by
-  unfold etcdhttp.healthRegsOk
-  iintro ⟨#H1, #H2⟩ !> %reg %hreg
-  rcases List.mem_append.1 hreg with h | h
-  · iapply H1; ipureintro; exact h
-  · iapply H2; ipureintro; exact h
-
 set_option maxHeartbeats 4000000 in
 theorem etcdhttp.CheckRegistry.InstallHTTPEndpoints.wp_proof
     (hHdl : http.Handle_spec (GF := GF))
@@ -223,9 +203,9 @@ theorem etcdhttp.CheckRegistry.InstallHTTPEndpoints.wp_proof
         · exact Or.inl (Or.inl h)
         · exact Or.inl (Or.inr ⟨k', hk', h⟩)
         · subst hk'; exact Or.inr h
-    iapply regsOk_append
+    iapply etcdhttp.healthRegsOk_append
     iframe Hok
-    iapply regsOk_one $$ Hh
+    iapply etcdhttp.healthRegsOk_one $$ Hh
   iintro ⟨%x0, %hs, Hcn, Hmux, %Hhs, #Hok⟩ -
   rw [List.take_length] at Hhs
   (try wp_auto)

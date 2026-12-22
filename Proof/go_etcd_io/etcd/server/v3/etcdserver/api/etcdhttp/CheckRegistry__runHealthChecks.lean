@@ -61,7 +61,7 @@ private theorem healthAll_mono (V : GoString → Bool → IProp GF) (S S' : GoSt
 
 /-- `fmt`'s arguments of the failure line: the name, and an error whose `Error()` returns. -/
 private theorem failArgs (name : GoString) (err : GoInterface) :
-    http.errStrOk (GF := GF) err ⊢ _root_.Perennial.fmt.argsOk _root_.Perennial.fmt.methodVerbs
+    fmtErrorOk (GF := GF) err ⊢ _root_.Perennial.fmt.argsOk _root_.Perennial.fmt.methodVerbs
       go!"[-]%s failed: %v\n" [interface.mkOk go.string #name, err] := by
   iintro #He
   iapply (_root_.Perennial.fmt.argsOk_intro (ds := [⟨W8 115, false⟩, ⟨W8 118, false⟩]) (by rfl))
@@ -72,10 +72,11 @@ private theorem failArgs (name : GoString) (err : GoInterface) :
     ipureintro
     exact (_root_.Perennial.fmt.ArgsWf.cons_string name _ .nil) _ (List.mem_singleton.2 rfl)
   isplitl
-  · iunfold http.errStrOk at He
-    icases He with (%h | ⟨%ei, %h, #HE, -, %hm⟩)
-    · subst h; unfold _root_.Perennial.fmt.argOkAt; itrivial
-    subst h
+  · cases err with
+    | nil => unfold _root_.Perennial.fmt.argOkAt; itrivial
+    | ok ei =>
+    iunfold fmtErrorOk at He
+    icases He with ⟨%hm, #HE⟩
     unfold _root_.Perennial.fmt.argOkAt
     iright; iright; ileft
     isplitr
@@ -83,7 +84,7 @@ private theorem failArgs (name : GoString) (err : GoInterface) :
     unfold _root_.Perennial.fmt.argOk
     iright; ileft
     isplitr
-    · rw [_root_.Perennial.fmt.stringMethodSpec_unfold]; iexact HE
+    · iexact HE
     · ipureintro; exact hm
   · itrivial
 

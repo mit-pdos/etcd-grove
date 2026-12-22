@@ -139,16 +139,17 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [_root_.Perennial.net.http.Assumptions]
 
 /-- **A registered check `f`** (persistent): called on a request's context (`http.srvReqCtxOk`), any number of times,
-borrowing `Rs` each time, it returns `nil` with the persistent fact `V true`, or an error whose `Error()` returns
+borrowing `Rs` each time, it returns `nil` with the persistent fact `V true`, or an error `fmt` prints by its `Error()`
 with `V false`. The facts are about the request being answered, of the ticket `γk` (`http.Proto.resp`'s), which the code
 does not see: the check is proved for any. `Rs` is all a check has of the server: a check that reads the store relies on the backend never
 being closed while requests are served, and the resource that says so must be in its `Rs` (or in `f`'s contract). -/
 def etcdhttp.healthCheckOk (Rs : IProp GF) (V : GName → Bool → IProp GF) (f : GoFunc) : IProp GF :=
   iprop(□ ∀ (γk : GName) (ctx : GoInterfaceOk) (Φ : val → IProp GF), http.srvReqCtxOk ctx -∗ Rs -∗
     (∀ err : GoInterface, Rs -∗ ((⌜err = GoInterface.nil⌝ ∗ □ V γk true) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err ∗ □ V γk false)) -∗ Φ #err) -∗
+      (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ □ V γk false)) -∗ Φ #err) -∗
     WP (App (Val #f) (Val #(GoInterface.ok ctx))) {{ Φ }})
 
 instance etcdhttp.healthCheckOk_persistent (Rs : IProp GF) (V : GName → Bool → IProp GF) (f : GoFunc) :
@@ -231,6 +232,25 @@ def etcdhttp.healthRegsOk (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF)
 instance etcdhttp.healthRegsOk_persistent (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF)
     (hs : List (GoString × GoInterface)) : Persistent (etcdhttp.healthRegsOk H a Rs hs) := by
   unfold etcdhttp.healthRegsOk; infer_instance
+
+theorem etcdhttp.healthRegsOk_one (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (pat : GoString) (f : GoFunc) :
+    (□ ∀ pats : List GoString, http.handlerFnFor H a Rs pats pat f) ⊢
+      etcdhttp.healthRegsOk H a Rs [(pat, interface.mkOk _root_.Perennial.net.http.HandlerFunc.ty #f)] := by
+  unfold etcdhttp.healthRegsOk
+  iintro #Hf !> %reg %hreg %pats
+  rw [List.mem_singleton] at hreg
+  subst hreg
+  iapply http.handlerFor_HandlerFunc
+  iapply Hf
+
+theorem etcdhttp.healthRegsOk_append (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF)
+    (hs hs' : List (GoString × GoInterface)) :
+    etcdhttp.healthRegsOk H a Rs hs ∗ etcdhttp.healthRegsOk H a Rs hs' ⊢ etcdhttp.healthRegsOk H a Rs (hs ++ hs') := by
+  unfold etcdhttp.healthRegsOk
+  iintro ⟨#H1, #H2⟩ !> %reg %hreg
+  rcases List.mem_append.1 hreg with h | h
+  · iapply H1; ipureintro; exact h
+  · iapply H2; ipureintro; exact h
 
 /-- The verdict on one check, of `healthAll` of it alone. -/
 theorem etcdhttp.healthVerdict_one (V : GoString → Bool → IProp GF) (k st : GoString) :
