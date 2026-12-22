@@ -225,7 +225,8 @@ theorem v3rpc.kvDesc_nodup (mds : List google_golang_org.grpc.MethodDesc)
 the `*AuthServer` `p` (the auth plan's E3zb): `UserAdd`, `UserGrantRole`, `RoleAdd`,
 `RoleGrantPermission`, `AuthEnable`, and (C1's A5, 2026-10-31) `Authenticate`, which a client's `New`
 calls; and (#101 item 6, 2026-12-21, the `authAdmin` workload) `AuthDisable`, `UserDelete`, `UserRevokeRole`,
-`RoleRevokePermission`, `RoleDelete` and `UserChangePassword`. -/
+`RoleRevokePermission`, `RoleDelete` and `UserChangePassword`; and (#102 item 5) the queries `UserGet`,
+`UserList`, `RoleGet`, `RoleList` and `AuthStatus`. -/
 def v3rpc.authRegs (p : Loc) : List (GoString × GoFunc × GoInterface) :=
   [(go!"/etcdserverpb.Auth/UserAdd", (functions etcdserverpb._Auth_UserAdd_Handler []),
      interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
@@ -250,6 +251,16 @@ def v3rpc.authRegs (p : Loc) : List (GoString × GoFunc × GoInterface) :=
    (go!"/etcdserverpb.Auth/RoleDelete", (functions etcdserverpb._Auth_RoleDelete_Handler []),
      interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
    (go!"/etcdserverpb.Auth/UserChangePassword", (functions etcdserverpb._Auth_UserChangePassword_Handler []),
+     interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
+   (go!"/etcdserverpb.Auth/UserGet", (functions etcdserverpb._Auth_UserGet_Handler []),
+     interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
+   (go!"/etcdserverpb.Auth/UserList", (functions etcdserverpb._Auth_UserList_Handler []),
+     interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
+   (go!"/etcdserverpb.Auth/RoleGet", (functions etcdserverpb._Auth_RoleGet_Handler []),
+     interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
+   (go!"/etcdserverpb.Auth/RoleList", (functions etcdserverpb._Auth_RoleList_Handler []),
+     interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
+   (go!"/etcdserverpb.Auth/AuthStatus", (functions etcdserverpb._Auth_AuthStatus_Handler []),
      interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p)]
 
 /-- **The Auth service's registration contains `authRegs`** (from the descriptor's methods). -/
@@ -265,8 +276,8 @@ theorem v3rpc.authRegs_sub [go.CoreSemantics] (p : Loc) (mds : List google_golan
   simp only [v3rpc.authDescFuncs, List.map_cons, List.map_nil]
   -- the positions of UserAdd, UserGrantRole, RoleAdd, RoleGrantPermission, AuthEnable,
   -- Authenticate, AuthDisable, UserDelete, UserRevokeRole, RoleRevokePermission, RoleDelete,
-  -- UserChangePassword
-  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  -- UserChangePassword, UserGet, UserList, RoleGet, RoleList, AuthStatus
+  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · iterate 4 apply List.mem_cons_of_mem
     exact List.mem_cons_self ..
   · iterate 9 apply List.mem_cons_of_mem
@@ -289,6 +300,16 @@ theorem v3rpc.authRegs_sub [go.CoreSemantics] (p : Loc) (mds : List google_golan
   · iterate 14 apply List.mem_cons_of_mem
     exact List.mem_cons_self ..
   · iterate 8 apply List.mem_cons_of_mem
+    exact List.mem_cons_self ..
+  · iterate 5 apply List.mem_cons_of_mem
+    exact List.mem_cons_self ..
+  · iterate 6 apply List.mem_cons_of_mem
+    exact List.mem_cons_self ..
+  · iterate 12 apply List.mem_cons_of_mem
+    exact List.mem_cons_self ..
+  · iterate 13 apply List.mem_cons_of_mem
+    exact List.mem_cons_self ..
+  · iterate 2 apply List.mem_cons_of_mem
     exact List.mem_cons_self ..
 
 /-- The Auth descriptor's names are distinct. -/
