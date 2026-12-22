@@ -1,0 +1,3 @@
+# go.etcd.io/etcd/client/v3/mirror (#102 item 8, 2026-12-22): translated in full (syncer.go: `NewSyncer`,
+# `syncer.SyncBase`, `syncer.SyncUpdates`), the prefix copier etcd_robust's mirror workload runs.
+imports = ["!*", "context", "go.etcd.io/etcd/client/v3"]
