@@ -80,7 +80,7 @@ theorem tableOk_alloc_h (wp_FA : MFastAck.Unmarshal.specS (hG := hG))
   apply tableOk_alloc_of (ctxTbl v) γ γc γm csv M
   · intro o; exact (ctxTbl_FA v).trans (newOk_fastAck wp_FA wp_newFA v o)
   · intro o; exact (ctxTbl_V v).trans (newOk_fastAckClient o)
-  · intro o; iintro -; iapply newOk_MSlowAck o
+  · intro o; iintro -; iapply MSlowAck.New.wp_proofOk o
   · intro o; exact (ctxTbl_IO v).trans (newOk_lightSlowAck swift.rd.MLightSlowAck.Unmarshal.wp_proof o)
   · intro o; exact (ctxTbl_V v).trans (newOk_acks wp_FA o)
   · intro o; exact (ctxTbl_V v).trans (newOk_optAcks wp_Ack o)
@@ -88,10 +88,10 @@ theorem tableOk_alloc_h (wp_FA : MFastAck.Unmarshal.specS (hG := hG))
   · intro o; exact (ctxTbl_IO v).trans (newOk_newLeader o)
   · intro o; exact (ctxTbl_V v).trans (newOk_newLeaderAckN wp_SDep wp_Val o)
   · intro o; exact (ctxTbl_S v).trans (newOk_sync wp_ND wp_Dec o)
-  · intro o; iintro -; iapply newOk_MPing o
-  · intro o; iintro -; iapply newOk_MPingRep o
-  · intro o; iintro -; iapply newOk_MCollect o
-  · intro o; iintro -; iapply newOk_MAccept o
+  · intro o; iintro -; iapply MPing.New.wp_proofOk o
+  · intro o; iintro -; iapply MPingRep.New.wp_proofOk o
+  · intro o; iintro -; iapply MCollect.New.wp_proofOk o
+  · intro o; iintro -; iapply MAccept.New.wp_proofOk o
 
 /-- **The table's allocation**, the element decoders linked. -/
 theorem _root_.Perennial.github_com.imdea_software.swiftpaxos.swift.tableOk_alloc

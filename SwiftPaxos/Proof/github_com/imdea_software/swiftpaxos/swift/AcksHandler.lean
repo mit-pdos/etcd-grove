@@ -230,7 +230,7 @@ theorem swift.getFastAndSlowAcksHandler.wp_proofS (RC : Loc → w32 → IProp ne
     · exfalso; exact (show dv.propose ≠ null by first | exact Hif | simpa using Hif) Hpn
     try wp_auto
     wp_bind (App (App (Val (@! swift.ghostCommit)) (Val _)) (Val _))
-    iapply (swift.wp_ghostCommit c.γ c.k fa.Ballot' fa.CmdId' _) $$ [Hc]
+    iapply (swift.ghostCommit.wp_proof c.γ c.k fa.Ballot' fa.CmdId' _) $$ [Hc]
     · iframe #
       isplitr
       · ipureintro; exact Hfb0

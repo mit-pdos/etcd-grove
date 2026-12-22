@@ -166,7 +166,7 @@ set_option pp.deepTerms.threshold 1000 in
 /-- `bcastAccept(replica, instance)`: the Accept built from the instance's bookkeeping `lb`, sent
 to the first `N / 2` alive peers of `PreferredPeerOrder[0..N-2]` (the pending broadcast run to its
 end; `bcastRep` leaves the state unchanged: no `preAcceptsSent`). -/
-theorem wp_bcastAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
+theorem Replica.bcastAccept.wp_proof (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
     (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32) (σ : RState)
     (replica n : w32) (w : InstRec) (lb : LbRec) (hwf : RepWf i σ ord)
     (hq : 0 ≤ zz replica ∧ zz replica < nR) (hn : 0 ≤ zz n ∧ toN n + 1 < MAX_INSTANCE)
@@ -301,7 +301,7 @@ theorem wp_bcastAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
     simp only [hb, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index po _ ord _ (W32 t) hb.1 $$ [$Hpos] as -
     · ipureintro; rw [show (sint.Z (W64 (k : Int))).toNat = k by word]; exact hot
-    wp_apply (lc := 1) (wp_alive γ i r rr L p Rext (W32 t) ⟨by word, by rw [hL5]; ep_n; unfold nR at *; word⟩)
+    wp_apply (lc := 1) (Replica.alive.wp_proof γ i r rr L p Rext (W32 t) ⟨by word, by rw [hL5]; ep_n; unfold nR at *; word⟩)
       $$ [$Hrr $Hfw] as %a -
     -- the broadcast's ghost step for this read
     have hdrop : ((ord.map (fun x => sint.nat x)).take (nR - 1)).drop k =

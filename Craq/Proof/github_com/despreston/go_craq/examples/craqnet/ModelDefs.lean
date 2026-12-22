@@ -39,7 +39,7 @@ local notation "kpkg" => pkg_id.github_com.despreston.go_craq.examples.craqnet
 set_option goose.wp.extras true
 
 /-- `pushPend(p, k, v)`: a new slice, `p`'s puts with `(k, v)` appended. -/
-theorem wp_pushPend (p : GoSlice) (P : List pend) (k v : GoString) (hP : P.length < 2 ^ 60) :
+theorem pushPend.wp_proof (p : GoSlice) (P : List pend) (k v : GoString) (hP : P.length < 2 ^ 60) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.pushPend)) (Val #p))
         (Val #k)) (Val #v))
@@ -66,7 +66,7 @@ theorem wp_pushPend (p : GoSlice) (P : List pend) (k v : GoString) (hP : P.lengt
   iexact Hq
 
 /-- `copyMap(m)`: a fresh map with `m`'s contents. -/
-theorem wp_copyMap (mp : Loc) (m : GMap GoString GoString) (dq : DFrac) :
+theorem copyMap.wp_proof (mp : Loc) (m : GMap GoString GoString) (dq : DFrac) :
     {{ (mp ↦${dq} m : IProp GF) }}
       (App (Val (@! github_com.despreston.go_craq.examples.craqnet.copyMap)) (Val #mp))
     {{ (c : Loc), RET #c; c ↦$ m ∗ mp ↦${dq} m }} := by
@@ -126,14 +126,14 @@ theorem wp_copyMap (mp : Loc) (m : GMap GoString GoString) (dq : DFrac) :
     rw [hcm]
     iframe
 /-- `set(m, k, v)`: a fresh map, `m` with `k` mapped to `v`. -/
-theorem wp_set (mp : Loc) (m : GMap GoString GoString) (dq : DFrac) (k v : GoString) :
+theorem set.wp_proof (mp : Loc) (m : GMap GoString GoString) (dq : DFrac) (k v : GoString) :
     {{ (mp ↦${dq} m : IProp GF) }}
       (App (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.set)) (Val #mp))
         (Val #k)) (Val #v))
     {{ (c : Loc), RET #c; c ↦$ (<[k := v]> m) ∗ mp ↦${dq} m }} := by
   wp_start as Hm
   wp_auto
-  wp_apply wp_copyMap mp m dq $$ [$Hm] as %c ⟨Hc, Hm⟩
+  wp_apply copyMap.wp_proof mp m dq $$ [$Hm] as %c ⟨Hc, Hm⟩
   (try wp_auto)
   wp_apply (wp_mapInsert go.string c m k v) $$ [$Hc] as Hc
   (try wp_auto)
@@ -141,7 +141,7 @@ theorem wp_set (mp : Loc) (m : GMap GoString GoString) (dq : DFrac) (k v : GoStr
   iframe
 
 /-- `findPend(p, k, v)`: the first index of a put of `v` at `k` in `p`, if any. -/
-theorem wp_findPend (p : GoSlice) (P : List pend) (k v : GoString) :
+theorem findPend.wp_proof (p : GoSlice) (P : List pend) (k v : GoString) :
     {{ (p ↦*□ P : IProp GF) }}
       (App (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.findPend)) (Val #p))
         (Val #k)) (Val #v))
@@ -242,7 +242,7 @@ theorem eraseIdx_take_self {α : Type} (P : List α) (i : Nat) :
       List.eraseIdx_of_length_le (by omega)]
 
 /-- `erasePend(p, i)`: a fresh slice, `p` without its element `i`. -/
-theorem wp_erasePend (p : GoSlice) (P : List pend) (i : w64) (hi : 0 ≤ sint.Z i) :
+theorem erasePend.wp_proof (p : GoSlice) (P : List pend) (i : w64) (hi : 0 ≤ sint.Z i) :
     {{ (p ↦*□ P : IProp GF) }}
       (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.erasePend)) (Val #p))
         (Val #i))
@@ -386,7 +386,7 @@ def stepPost (a : St) (P : List KIn) (i : KIn) (u f : Bool) (w : Str8) (ok : Boo
       ownMap mp' DFrac.discard m' ∗ sl' ↦*□ P'.map pendOf
     else True)
 
-theorem wp_step (mp : Loc) (sl : GoSlice) (m : GMap GoString GoString) (a : St) (P : List KIn)
+theorem step.wp_proof (mp : Loc) (sl : GoSlice) (m : GMap GoString GoString) (a : St) (P : List KIn)
     (hm : mrep m a) (hP : ∀ x ∈ P, isPut x = true) (hlen : P.length < 2 ^ 60)
     (i : KIn) (u f : Bool) (w : Str8) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ ownMap mp DFrac.discard m ∗ sl ↦*□ P.map pendOf }}
@@ -432,7 +432,7 @@ theorem wp_step (mp : Loc) (sl : GoSlice) (m : GMap GoString GoString) (a : St) 
           itrivial
       · simp only [Bool.not_true]
         wp_auto
-        wp_apply wp_findPend sl (P.map pendOf) k w.1 $$ [$Hsl] as %idx %ok %Hf
+        wp_apply findPend.wp_proof sl (P.map pendOf) k w.1 $$ [$Hsl] as %idx %ok %Hf
         cases ok
         · have hnm := find_none P k w hi (by simpa using Hf.1)
           wp_auto
@@ -445,12 +445,12 @@ theorem wp_step (mp : Loc) (sl : GoSlice) (m : GMap GoString GoString) (a : St) 
         · obtain ⟨hidx0, hidx⟩ := Hf.2 rfl
           obtain ⟨hmem, herase⟩ := find_some P hP k w hi (sint.nat idx) (by simpa using Hf.1) hidx
           wp_auto
-          wp_apply +noauto wp_set mp m DFrac.discard k w.1 $$ [$Hm] as %c ⟨Hc, -⟩
+          wp_apply +noauto set.wp_proof mp m DFrac.discard k w.1 $$ [$Hm] as %c ⟨Hc, -⟩
           iapply fupd_wp
           imod ownMap_persist c _ _ $$ Hc with #Hc
           imodintro
           wp_auto
-          wp_apply +noauto wp_erasePend sl (P.map pendOf) idx hidx0 $$ [$Hsl] as %q Hq
+          wp_apply +noauto erasePend.wp_proof sl (P.map pendOf) idx hidx0 $$ [$Hsl] as %q Hq
           iapply fupd_wp
           imod ownSlice_persist _ _ _ $$ Hq with #Hq
           imodintro
@@ -516,7 +516,7 @@ theorem wp_step (mp : Loc) (sl : GoSlice) (m : GMap GoString GoString) (a : St) 
         · have hyw' : y.1 ≠ w.1 := fun h => hyw (Subtype.ext h)
           simp only [hyw', _root_.decide_false]
           wp_auto
-          wp_apply wp_findPend sl (P.map pendOf) k w.1 $$ [$Hsl] as %idx %ok %Hf
+          wp_apply findPend.wp_proof sl (P.map pendOf) k w.1 $$ [$Hsl] as %idx %ok %Hf
           cases ok
           · have hnm := find_none P k w hi (by simpa using Hf.1)
             wp_auto
@@ -529,12 +529,12 @@ theorem wp_step (mp : Loc) (sl : GoSlice) (m : GMap GoString GoString) (a : St) 
           · obtain ⟨hidx0, hidx⟩ := Hf.2 rfl
             obtain ⟨hmem, herase⟩ := find_some P hP k w hi (sint.nat idx) (by simpa using Hf.1) hidx
             wp_auto
-            wp_apply +noauto wp_set mp m DFrac.discard k w.1 $$ [$Hm] as %c ⟨Hc, -⟩
+            wp_apply +noauto set.wp_proof mp m DFrac.discard k w.1 $$ [$Hm] as %c ⟨Hc, -⟩
             iapply fupd_wp
             imod ownMap_persist c _ _ $$ Hc with #Hc
             imodintro
             wp_auto
-            wp_apply +noauto wp_erasePend sl (P.map pendOf) idx hidx0 $$ [$Hsl] as %q Hq
+            wp_apply +noauto erasePend.wp_proof sl (P.map pendOf) idx hidx0 $$ [$Hsl] as %q Hq
             iapply fupd_wp
             imod ownSlice_persist _ _ _ $$ Hq with #Hq
             imodintro
@@ -576,7 +576,7 @@ theorem wp_step (mp : Loc) (sl : GoSlice) (m : GMap GoString GoString) (a : St) 
       by_cases hw : w.1 = []
       · simp only [hw, decide_true, Bool.not_true]
         wp_auto
-        wp_apply +noauto wp_set mp m DFrac.discard k x $$ [$Hm] as %c ⟨Hc, -⟩
+        wp_apply +noauto set.wp_proof mp m DFrac.discard k x $$ [$Hm] as %c ⟨Hc, -⟩
         iapply fupd_wp
         imod ownMap_persist c _ _ $$ Hc with #Hc
         imodintro
@@ -613,7 +613,7 @@ theorem wp_step (mp : Loc) (sl : GoSlice) (m : GMap GoString GoString) (a : St) 
       · ipureintro; first | rfl | trivial | simp_all
       itrivial
   · -- a put, unknown
-    wp_apply +noauto wp_pushPend sl (P.map pendOf) k x hpm $$ [$Hsl] as %q Hq
+    wp_apply +noauto pushPend.wp_proof sl (P.map pendOf) k x hpm $$ [$Hsl] as %q Hq
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Hq with #Hq
     imodintro

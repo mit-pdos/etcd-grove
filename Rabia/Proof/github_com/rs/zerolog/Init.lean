@@ -205,7 +205,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ihave #ID : (∃ w : GoInterface, globalAddr _root_.Perennial.io.ioutil.Discard ↦□ w : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hd13
   icases ID with ⟨%wdis, #HDis⟩
-  wp_apply (wp_Nop wdis) $$ HDis as %lnop -
+  wp_apply (Nop.wp_proof wdis) $$ HDis as %lnop -
   try wp_auto
   -- the fact (`zerologInit`, `Base.lean`)
   imod inv_alloc _root_.Perennial.github_com.rs.zerolog.gLevelN ⊤ (iprop(∃ v : w32, pgl ↦ v)) $$ [HgCell] with #IgCell

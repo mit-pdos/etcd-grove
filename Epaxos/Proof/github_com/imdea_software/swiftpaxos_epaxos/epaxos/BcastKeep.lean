@@ -37,7 +37,7 @@ def ptrQ (γ : EpNames) (i : Nat) (x : InstId) (ptr : Loc) (w : InstRec) :
 
 set_option maxHeartbeats 4000000 in
 /-- `wp_bcastCommit` with slot `x`'s pointer kept (`repInstsP` with `ptrQ` at `x`). -/
-theorem wp_bcastCommitKeep (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat)
+theorem Replica.bcastCommit.wp_proofKeep (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat)
     (r rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32)
     (σ : RState) (replica n : w32) (w : InstRec) (lb : LbRec) (ptr : Loc) (hwf : RepWf i σ ord)
     (hq : 0 ≤ zz replica ∧ zz replica < nR) (hn : 0 ≤ zz n ∧ toN n + 1 < MAX_INSTANCE)
@@ -178,7 +178,7 @@ theorem wp_bcastCommitKeep (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : 
     simp only [hb, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index po _ ord _ (W32 t) hb.1 $$ [$Hpos] as -
     · ipureintro; rw [show (sint.Z (W64 (k : Int))).toNat = k by word]; exact hot
-    wp_apply (lc := 1) (wp_alive γ i r rr L p Rext (W32 t) ⟨by word, by rw [hL5]; ep_n; unfold nR at *; word⟩)
+    wp_apply (lc := 1) (Replica.alive.wp_proof γ i r rr L p Rext (W32 t) ⟨by word, by rw [hL5]; ep_n; unfold nR at *; word⟩)
       $$ [$Hrr $Hfw] as %a -
     -- the broadcast's ghost step for this read
     have hdrop' : (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop k = t :: (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop (k + 1) := by

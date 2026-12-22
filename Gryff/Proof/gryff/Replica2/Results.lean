@@ -6,10 +6,10 @@ Ported from dsverify-lab examples/gryff/proof/GryffProof/Replica2/Results.lean (
 The frozen theorems of `Replica2/State.lean` and `Replica2/Specs.lean` whose proofs live in unit
 files that import those modules, moved here (statement text unchanged) and proved by the unit
 proofs: H1's participant, coordinator and handler `*.wp_proof`, H2's `epaxosOwn_inst_open'`, H2a's
-`handlePreAccept_wp_link`, H2b's `HandleRMW_wp'`, H2c's and H2c2's `handle*_spec` (H2c2 also
-`executeOverwrite_spec`), H3's `*_wp_frozen`, N1's
-`ConnectToPeers_wp`, B's `lock_boot_proof`; and their consumers in `Specs.lean`, `Loop.wp` and
-`run.wp` (unit B's `Loop_proof`, `run_proof` over the handlers' specs). `Server/Boot.lean` imports
+`handlePreAccept_wp_link`, H2b's `EPaxosRMWHandler.HandleRMW.wp_proof'`, H2c's and H2c2's `handle*_spec` (H2c2 also
+`EPaxosRMWHandler.executeOverwrite.wp_proof`), H3's `*_wp_frozen`, N1's
+`genericsmr.Replica.ConnectToPeers.wp_proof`, B's `lock_boot_proof`; and their consumers in `Specs.lean`, `Loop.wp` and
+`run.wp` (unit B's `EPaxosRMWHandler.Loop.wp_proof`, `Replica.run.wp_proof` over the handlers' specs). `Server/Boot.lean` imports
 this module.
 -/
 module
@@ -143,7 +143,7 @@ theorem gryffPartiDeps_holds : GryffPartiDeps (GF := GF) where
   handleWrite1 := GryffParticipant.HandleWrite1.wp_proof
 
 theorem gryffSCDeps_holds : GryffSCDeps (GF := GF) where
-  shortCircuit := GryffCoordinator.ShortCircuit.wp_int EtcdGrove.cmp.Less.wp_proofInt32
+  shortCircuit := GryffCoordinator.ShortCircuit.wp_proofInt EtcdGrove.cmp.Less.wp_proofInt32
 
 attribute [local instance] gryffSCDeps_holds in
 theorem gryffCoordDeps_holds : GryffCoordDeps (GF := GF) where
@@ -370,7 +370,7 @@ theorem Replica.ConnectToPeers.wp (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (h
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ connectRes γ ρ k r gR }} -- N1-2
       (App (genM gR go!"ConnectToPeers") (Val #()))
     {{ RET #(); loopTok γ ρ k r ∗ listenerOwn γ ρ k gR }} := by
-  exact netN.ConnectToPeers_wp γ ρ k r gR (fun conn rd hs => Replica.serveClient.wp γ ρ k r gR conn rd hs)
+  exact netN.genericsmr.Replica.ConnectToPeers.wp_proof γ ρ k r gR (fun conn rd hs => Replica.serveClient.wp γ ρ k r gR conn rd hs)
     wp_rfl -- unit N1 (N1-2, N1-4)
 
 /-- `HandleRMW(rmw)` (`IRMWHandler`'s method; the proposal's writer is the client id's). -/
@@ -378,7 +378,7 @@ theorem HandleRMW.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (
     (g : src.gryffproto.RMW) :
     stepSpec γ ρ k r (App (epM h go!"HandleRMW") (Val #p))
       iprop(handlerOf r h ∗ p ↦ g ∗ writerIs ρ g.ClientId' w) (rmwEvOf g) := by
-  exact h2b.HandleRMW_wp' γ ρ k r h p w g -- unit H2b
+  exact h2b.EPaxosRMWHandler.HandleRMW.wp_proof' γ ρ k r h p w g -- unit H2b
 
 /-- `startRecoveryForInstance(q, i)` (the recovery trigger: `instancesToRecover`). -/
 theorem startRecoveryForInstance.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
@@ -431,7 +431,7 @@ theorem handleExecuted.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.
 theorem executeOverwrite.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (m : model.ExecuteOverwriteM) :
     epHandlerSpec γ ρ k r h go!"executeOverwrite" (.executeOverwrite m) := by
-  exact executeOverwrite_spec γ ρ k r h m -- unit H2c2
+  exact EPaxosRMWHandler.executeOverwrite.wp_proof γ ρ k r h m -- unit H2c2
 
 /-! ### The handlers (unit H1: `H1/GCoord.lean`, `H1/GParti.lean`; C-H1) -/
 
@@ -497,7 +497,7 @@ theorem Loop.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : Gry
         isChanBag γsc sc (fun _ : Bool => iprop(False)) ∗ loopTok γ ρ k r }}
       (App (epM h go!"Loop") (Val #sc))
     {{ RET #(); loopTok γ ρ k r }} := by
-  exact unitB.Loop_proof γ ρ k r h sc γsc
+  exact unitB.EPaxosRMWHandler.Loop.wp_proof γ ρ k r h sc γsc
     (fun m p => handleRead1Proxied.wp γ ρ k r m p) (fun m p => handleRead2Proxied.wp γ ρ k r m p)
     (fun m p => handleWrite1Proxied.wp γ ρ k r m p) (fun m p => handleWrite2Proxied.wp γ ρ k r m p)
     (fun m p => handleRead1Reply.wp γ ρ k r m p) (fun m p => handleRead2Reply.wp γ ρ k r m p)
@@ -519,7 +519,7 @@ theorem run.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_rfl : 
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ connectRes γ ρ k r gR }}
       (App (repM r go!"run") (Val #()))
     {{ RET #(); True }} := by
-  exact unitB.run_proof γ ρ k r gR (connectRes γ ρ k r gR) (listenerOwn γ ρ k gR)
+  exact unitB.Replica.run.wp_proof γ ρ k r gR (connectRes γ ρ k r gR) (listenerOwn γ ρ k gR)
     (Replica.ConnectToPeers.wp wp_rfl γ ρ k r gR) (Replica.WaitForClientConnections.wp γ ρ k r gR)
     (fun h sc γsc => Loop.wp γ ρ k r h sc γsc)
 
@@ -539,7 +539,7 @@ theorem executeCommands.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     {{ RET #(); True }} := by
   exact X.executeCommands_wp γ ρ k r h xs -- unit X
 
-/-- **`strongconnect(v, index)`** (stage 1's `wp_strongconnect`, over the model state): with the
+/-- **`strongconnect(v, index)`** (stage 1's `Exec.strongconnect.wp_proof`, over the model state): with the
 lock held at trace `t` (search state `xs`, stack `S`), on a committed instance `vn` not yet
 visited, Tarjan's invariant `TInv` over the dependencies of `stOf k t`: it returns with the lock
 held at a later trace `t'` (it releases the lock while it waits for a missing or uncommitted

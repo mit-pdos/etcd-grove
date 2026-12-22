@@ -270,7 +270,7 @@ theorem swift.Replica.handlePropose.wp_proof (RC : Loc → w32 → IProp netDist
     · iPkgInit
     try wp_auto
     wp_bind (App (App (Val (@! swift.ghostCommit)) (Val _)) (Val _))
-    iapply (swift.wp_ghostCommit c.γ c.k _ x iprop(swift.epochTok c.γe qe (b, b) ∗
+    iapply (swift.ghostCommit.wp_proof c.γ c.k _ x iprop(swift.epochTok c.γe qe (b, b) ∗
       swift.rowTok c.γo b (toCmdId x) (swift.rowEmpty.1, swift.rowEmpty.2.1, swift.rowEmpty.2.2.1, true) ∗
       sp.committed c.γ c.r b (toCmdId x))) $$ [Het Htok]
     · iframe #
@@ -469,7 +469,7 @@ theorem swift.Replica.handlePropose.wp_proof (RC : Loc → w32 → IProp netDist
     pkg_id.github_com.imdea_software.swiftpaxos.client $$ []
   · iPkgInit
   wp_bind (App (App (App (Val (@! swift.ghostPreaccept)) (Val _)) (Val _)) (Val _))
-  iapply (swift.wp_ghostPreaccept c.γ c.k _ x _ (D0.map ofCmdId) DFrac.discard
+  iapply (swift.ghostPreaccept.wp_proof c.γ c.k _ x _ (D0.map ofCmdId) DFrac.discard
     iprop(swift.epochTok c.γe qe (b, b) ∗
       swift.rowTok c.γo b (toCmdId x) (some D0, some P0, rv.2.2) ∗
       sp.preacc c.γ c.r b (toCmdId x) D0 ∗ sp.pathIs c.γ c.r b (toCmdId x) P0)) $$ [Het Htok]
@@ -641,7 +641,7 @@ theorem swift.Replica.handlePropose.wp_proof (RC : Loc → w32 → IProp netDist
     · wp_auto; iframe; ipureintro; exact ⟨false, rfl⟩
     · ihave ⟨%qe1, %bw1, Hbal1, %Hbw1, Hbalb1⟩ := swift.descOwn_ballot c RC MP γd d x b _ $$ Hown
       wp_auto
-      wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw1 _ c.N hN0) $$ [$Hbal1 $Hrr $HN]
+      wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw1 _ c.N hN0) $$ [$Hbal1 $Hrr $HN]
         as Hbal1
       ihave Hown := Hbalb1 $$ Hbal1
       iframe; ipureintro; exact ⟨_, rfl⟩
@@ -664,7 +664,7 @@ theorem swift.Replica.handlePropose.wp_proof (RC : Loc → w32 → IProp netDist
   ihave ⟨%qe2, %bw2, Hbal2, %Hbw2, Hbalb⟩ := swift.descOwn_ballot c RC MP γd d x b _ $$ Hown
   have hN : 1 ≤ c.N ∧ c.N ≤ 34 := ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩
   wp_auto
-  wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw2 _ c.N hN) $$ [$Hbal2 $Hrr $HN] as Hbal2
+  wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw2 _ c.N hN) $$ [$Hbal2 $Hrr $HN] as Hbal2
   wp_join iprop(∃ sqv : w64, la ↦ swift.MFastAck.mk me bw2 x pd' hs' sqv ∗ fastAck_ptr ↦ la ∗
       ackSeq_ptr ↦ sq' ∗
       ⌜me = BitVec.srem bw2 (W32 (sint.Z (W64 (c.N : Int)))) → sqv = sq'⌝)
@@ -792,7 +792,7 @@ theorem swift.Replica.handlePropose.wp_proof (RC : Loc → w32 → IProp netDist
       ileft; iframe Hown Hocr; ipureintro; rfl
     · ihave ⟨%qe3, %bw3, Hbal3, %Hbw3, Hbalb3⟩ := swift.descOwn_ballot c RC MP γd d x b _ $$ Hown
       wp_auto
-      wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw3 _ c.N hN) $$ [$Hbal3 $Hrr $HN]
+      wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw3 _ c.N hN) $$ [$Hbal3 $Hrr $HN]
         as Hbal3
       ihave Hown := Hbalb3 $$ Hbal3
       iunfold swift.ocfRes at Hocr

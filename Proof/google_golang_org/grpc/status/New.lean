@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/google_golang_org/grpc/status/New.lean`, over grpc's translated `status` and
-`internal/status` (`status.wp_New_statusAt`).
+`internal/status` (`status.New.wp_proofStatusAt`).
 -/
 module
 
@@ -25,7 +25,7 @@ variable [status_sem : google_golang_org.grpc.status.Assumptions]
 
 /-- `status.New(c, msg)` is `internal/status.New(c, msg)`. -/
 theorem status.New.wp_proof : status.New.spec (GF := GF) (hG := hG) :=
-  fun c msg => status.wp_New_statusAt c msg
+  fun c msg => status.New.wp_proofStatusAt c msg
 
 end proof
 

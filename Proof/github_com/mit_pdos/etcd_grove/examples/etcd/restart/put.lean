@@ -53,7 +53,7 @@ theorem threadTok_lend2 (HT : 3 ≤ threadBound GF) :
   iframe
 
 /-- `key(i)`: `"k"` followed by the byte `i`. -/
-theorem wp_key (i : Nat) (hi : i < 256) :
+theorem key.wp_proof (i : Nat) (hi : i < 256) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart }}
       (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart.key))
         (Val #(W64 (i : Int))))
@@ -74,7 +74,7 @@ theorem wp_key (i : Nat) (hi : i < 256) :
   rfl
 
 /-- `value(i)`: `"v"` followed by the byte `i`. -/
-theorem wp_value (i : Nat) (hi : i < 256) :
+theorem value.wp_proof (i : Nat) (hi : i < 256) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart }}
       (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart.value))
         (Val #(W64 (i : Int))))
@@ -121,8 +121,8 @@ theorem put.wp_proof
   · iframe #
   (try wp_auto)
   -- `key(i)`, `value(i)`
-  wp_apply (wp_key i hi256) as %ks Hks
-  wp_apply (lc := 1) (wp_value i hi256) as %vs Hvs
+  wp_apply (key.wp_proof i hi256) as %ks Hks
+  wp_apply (lc := 1) (value.wp_proof i hi256) as %vs Hvs
   imod ownSlice_persist _ _ _ $$ Hks with #Hks
   imod ownSlice_persist _ _ _ $$ Hvs with #Hvs
   ihave %Hkl := ownSlice_len _ _ _ $$ Hks

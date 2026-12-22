@@ -6,7 +6,7 @@ The swift messages' writers, part 5 (round N3, sv-swc): `(*SDep).Marshal` and
 `(*MNewLeaderAckN).Marshal` (`swift.MNewLeaderAckN.marshalH`, Proof/swift/NewLeaderSpecs.lean),
 over the `PutVarint` hypothesis (Proof/swift/MarshalSpecs.lean; proved, Proof/swift/PutVarint.lean).
 The ack's four lists: the ids and the phases inline, the commands through `state.Command`'s
-`Marshal` (`wp_Command_Marshal`), the dependencies through `(*SDep).Marshal`.
+`Marshal` (`state.Command.Marshal.wp_proof`), the dependencies through `(*SDep).Marshal`.
 -/
 module
 
@@ -52,7 +52,7 @@ set_option goose.wp.extras true
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 /-- `(*SDep).Marshal(wire)`: `encDep` of its dependencies. -/
-theorem swift.SDep.Marshal.wp (wp_pv : swift.PutVarint.specH (hG := hG))
+theorem swift.SDep.Marshal.wp_proof (wp_pv : swift.PutVarint.specH (hG := hG))
     (t : Loc) (dq : DFrac) (sd : swift.SDep) (D : List sp.CmdId) (hwf : D.length < 2 ^ 62)
     (wr : GoInterface) (S Q : List w8 → IProp netDistGF) (W : List w8) :
     {{ sinkOk wr S Q ∗ S W ∗ bufio.prefixClosed Q ∗ □ Q (W ++ sp.encDep D) ∗ t ↦{dq} sd ∗
@@ -221,7 +221,7 @@ set_option maxRecDepth 20000 in
 set_option maxHeartbeats 8000000 in
 /-- `(*MNewLeaderAckN).Marshal(wire)`: `.newLeaderAckN`'s body. The ack is read-only (`ackObj`):
 its ids, phases, commands (`state.Command`'s `Marshal`) and dependencies (`(*SDep).Marshal`). -/
-theorem swift.MNewLeaderAckN.Marshal.wp (wp_pv : swift.PutVarint.specH (hG := hG))
+theorem swift.MNewLeaderAckN.Marshal.wp_proof (wp_pv : swift.PutVarint.specH (hG := hG))
     (t : Loc) (rep bl cb : w32) (ids ph cm dp : GoSlice) (es : List sp.RepEntry)
     (cmL : List state.Command) (dpL : List swift.SDep)
     (hwf : sp.Msg.wf (.newLeaderAckN rep bl cb es))
@@ -643,7 +643,7 @@ theorem swift.MNewLeaderAckN.Marshal.wp (wp_pv : swift.PutVarint.specH (hG := hG
     try rw [ite_eq_left_of_eq_true _ _ (eq_true hbnd)]
     try wp_auto
     icases ownSlice_elem_acc (sint.Z (W64 (k : Int))) _ cm _ _ hk0 hc' $$ HC with ⟨#He, -⟩
-    wp_apply wp_Command_Marshal _ _ _ en.cmd _ S Q _ $$ [HS] as ⟨HS, -⟩
+    wp_apply state.Command.Marshal.wp_proof _ _ _ en.cmd _ S Q _ $$ [HS] as ⟨HS, -⟩
     · isplitl []
       · iexact Hsink0
       isplitl [HS]
@@ -771,7 +771,7 @@ theorem swift.MNewLeaderAckN.Marshal.wp (wp_pv : swift.PutVarint.specH (hG := hG
     try rw [ite_eq_left_of_eq_true _ _ (eq_true hbnd)]
     try wp_auto
     icases ownSlice_elem_acc (sint.Z (W64 (k : Int))) _ dp _ _ hk0 hsd' $$ HDp with ⟨#He, -⟩
-    wp_apply swift.SDep.Marshal.wp wp_pv _ _ sd en.dep hdw _ S Q _ $$ [HS] as ⟨HS, -⟩
+    wp_apply swift.SDep.Marshal.wp_proof wp_pv _ _ sd en.dep hdw _ S Q _ $$ [HS] as ⟨HS, -⟩
     · iframe Hsink0 HS Hpc He Hdep
       iapply Qp $$ Hpc HQ
       ipureintro
@@ -831,7 +831,7 @@ theorem swift.MNewLeaderAckN.marshal_proofP (wp_pv : swift.PutVarint.specH (hG :
   have e2 : cb' = cb := BitVec.eq_of_toInt_eq (by
     show sint.Z cb' = sint.Z cb; rw [hc, hcb])
   subst e1 e2
-  have hspec := swift.MNewLeaderAckN.Marshal.wp wp_pv p rep' bl' cb' ids ph cm dp a.2.entries cmL dpL hwf
+  have hspec := swift.MNewLeaderAckN.Marshal.wp_proof wp_pv p rep' bl' cb' ids ph cm dp a.2.entries cmL dpL hwf
     hcl hdl wr S Q W
   iapply hspec $$ [HS] [HΦ]
   · iframe Hbin Hsink HS Hpc HQ Hp HI HP HC HD

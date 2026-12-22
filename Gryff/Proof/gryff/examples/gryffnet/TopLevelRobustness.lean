@@ -84,7 +84,7 @@ theorem gryff_robust : gryff_robust.spec := by
       subst hGG hctx
       letI hG : HeapGS .hasLC remoteGF := ⟨G', ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
       letI : wire.BinaryVarintHyps remoteGF := EtcdGrove.gryff.binaryVarintHyps
-      letI : netN.StringsIndexHyp remoteGF := instances.stringsIndexHyp_holds
+      letI : netN.StringsIndexHyp remoteGF := instances.strings.Index.wp_proofHyp
       letI : lib.MathPowHyp remoteGF := ⟨EtcdGrove.math.Pow.wp_proof⟩
       letI : lib.RandSeedHyp remoteGF := ⟨math.rand.Seed.wp_proof⟩
       have hrb' : receiptBound remoteGF ≤ 2 ^ 63 := hrb

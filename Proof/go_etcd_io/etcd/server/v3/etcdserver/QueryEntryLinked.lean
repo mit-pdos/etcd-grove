@@ -56,8 +56,8 @@ theorem server_query_entry_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     Perennial.EtcdGrove.apply.txn.wp_WarnOfFailedRequest EtcdGrove.apply.warnLend_law_holds
   have hQ := server_query_methods (GF := GF) (hG := hG)
   apply_query_entry_on (apply.Apply.wp_callL Perennial.EtcdGrove.apply.wp_Apply)
-    (apply.uberApplier.Apply.wp_callL hD)
-    (apply.authApplierV3.Apply.wp_latest Perennial.EtcdGrove.apply.wp_needAdminPermission)
+    (apply.uberApplier.Apply.wp_proofCallL hD)
+    (apply.authApplierV3.Apply.wp_proofLatest Perennial.EtcdGrove.apply.wp_needAdminPermission)
     Perennial.EtcdGrove.apply.applierV3backend.wp_Apply hQ.1 hQ.2.1 hQ.2.2.1 hQ.2.2.2.1 hQ.2.2.2.2
 
 end proof

@@ -31,7 +31,7 @@ abbrev idAt (h : Loc) (k : Fin model.nR) : IProp GF :=
   iprop(∃ r gR : Loc, h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗
     r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k)
 
-theorem makeUniqueBallot.wp (h : Loc) (k : Fin model.nR) (b : w32) :
+theorem makeUniqueBallot.wp_proof (h : Loc) (k : Fin model.nR) (b : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ idAt h k }}
       (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!! go!"makeUniqueBallot")) (Val #b))
     {{ RET #(model.makeUniqueBallot (rid32 k) b); True }} := by
@@ -41,14 +41,14 @@ theorem makeUniqueBallot.wp (h : Loc) (k : Fin model.nR) (b : w32) :
     simp only [model.makeUniqueBallot]; rfl
   rw [e]; iapply HΦ; itrivial
 
-theorem makeBallotLargerThan.wp (h : Loc) (k : Fin model.nR) (b : w32) :
+theorem makeBallotLargerThan.wp_proof (h : Loc) (k : Fin model.nR) (b : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ idAt h k }}
       (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!! go!"makeBallotLargerThan"))
         (Val #b))
     {{ RET #(model.makeBallotLargerThan (rid32 k) b); True }} := by
   wp_start as Hid
   wp_auto
-  wp_apply makeUniqueBallot.wp h k $$ [Hid]
+  wp_apply makeUniqueBallot.wp_proof h k $$ [Hid]
   · iexact Hid
   have e : model.makeUniqueBallot (rid32 k) (b.sshiftRight' (W64 4) + W32 1) =
       model.makeBallotLargerThan (rid32 k) b := by

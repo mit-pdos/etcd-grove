@@ -37,7 +37,7 @@ attribute [local instance] hyp.qpCodec
 
 variable [gsp : hyp.GrpcSpecs GF] [rh : hyp.RandHyp GF]
 
-theorem wp_runProposer (γ : QNames) (c : QConf) (k : Nat) (p : Loc) :
+theorem Proposer.runProposer.wp_proof (γ : QNames) (c : QConf) (k : Nat) (p : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ proposerP γ c k p }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"runProposer")) (Val #()))
     {{ RET #(); True }} := by
@@ -69,7 +69,7 @@ theorem wp_runProposer (γ : QNames) (c : QConf) (k : Nat) (p : Loc) :
       inext
       iintro %v Hv
       wp_auto
-      wp_apply wp_handleFetchRequest γ c k p v $$ [$Hv] as %r Hr
+      wp_apply Proposer.handleFetchRequest.wp_proof γ c k p v $$ [$Hv] as %r Hr
       · iframe #
       wp_apply wp_bag_send γ5 _ r (fetchRespP γ) $$ [$Hr]
       · iframe #
@@ -90,7 +90,7 @@ theorem wp_runProposer (γ : QNames) (c : QConf) (k : Nat) (p : Loc) :
       iunfold proposeReqP at Hv
       icases Hv with ⟨Hv, Htok⟩
       wp_auto
-      wp_apply wp_handleProposeRequest γ c k p v $$ [$Hv] as %r ⟨%Hri, Hr⟩
+      wp_apply Proposer.handleProposeRequest.wp_proof γ c k p v $$ [$Hv] as %r ⟨%Hri, Hr⟩
       · iframe #
       wp_if_destruct <;>
       first
@@ -115,7 +115,7 @@ theorem wp_runProposer (γ : QNames) (c : QConf) (k : Nat) (p : Loc) :
       inext
       iintro %v Hv
       wp_auto
-      wp_apply wp_handleDecisionRequest γ c k p v $$ [$Hv]
+      wp_apply Proposer.handleDecisionRequest.wp_proof γ c k p v $$ [$Hv]
       · iframe #
       wp_for_post
       itrivial
@@ -124,7 +124,7 @@ theorem wp_runProposer (γ : QNames) (c : QConf) (k : Nat) (p : Loc) :
     done
   wp_end
 
-theorem wp_NewProposer : NewProposer.spec (GF := GF) (hG := hG) := by
+theorem NewProposer.wp_proof : NewProposer.spec (GF := GF) (hG := hG) := by
   intro γ c k i peers toProp fromProp toFetch fromFetch toDec γ1 γ2 γ4 γ5 γ6
   wp_start as ⟨%Hk, #Hconf, #Hpeers, #Hc1, #Hc2, #Hc4, #Hc5, #Hc6, #Hinv, -⟩
   imod machineClockLb_min with #Hmclk

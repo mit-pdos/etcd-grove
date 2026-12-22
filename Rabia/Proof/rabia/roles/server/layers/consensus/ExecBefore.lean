@@ -501,7 +501,7 @@ include D
 variable (γ : Names) (k : Nat) (γl : SrvNames) (γc : ConsNames)
   (ch : SrvChans) (c : Loc)
 
-theorem wp_genProposalMsg_proof (s : Nat) (e : SlotV) (pv : PrivSt) (hs : s < lenLedger) :
+theorem Consensus.genProposalMsg.wp_proof (s : Nat) (e : SlotV) (pv : PrivSt) (hs : s < lenLedger) :
     {{ exPre (GF := GF) γ cf ∗ consRO γ cf k γl γc ch c ∗ ⌜γl.slots[s]? = some e⌝ ∗ slotPriv e.loc pv }}
       (App (Val (c @!! go.GoType.PointerType Consensus.ty @!! go!"genProposalMsg"))
         (Val #(W32 s)))
@@ -510,7 +510,7 @@ theorem wp_genProposalMsg_proof (s : Nat) (e : SlotV) (pv : PrivSt) (hs : s < le
   wp_start as ⟨⟨#Hpkg, #Hconf, #Hsh, #Hcfg⟩, #Hro, %he, Hpv⟩
   wp_auto
   have hs' : (W32 (s : Int)).toNat < lenLedger := by unfold lenLedger at hs ⊢; word
-  wp_apply wp_PanicTermNotMatched γ k γl γc ch c _ hs' $$ [$Hpkg $Hconf $Hro]
+  wp_apply Consensus.PanicTermNotMatched.wp_proof γ k γl γc ch c _ hs' $$ [$Hpkg $Hconf $Hro]
   ihave ⟨%ps, #Hc⟩ := confRO_val $$ Hconf
   ihave Hc2 := Hc
   iStructNamed Hc2
@@ -547,7 +547,7 @@ theorem wp_genProposalMsg_proof (s : Nat) (e : SlotV) (pv : PrivSt) (hs : s < le
   iframe obj
   iapply cons_objRep_svrSeq $$ Hv
 
-theorem wp_genDecMsgType2_proof (s : Nat) (v : ConsensusObj) (o : ObjV) :
+theorem Consensus.genDecMsgType2.wp_proof (s : Nat) (v : ConsensusObj) (o : ObjV) :
     {{ exPre (GF := GF) γ cf ∗ objRep v o }}
       (App (App (Val (c @!! go.GoType.PointerType Consensus.ty @!! go!"genDecMsgType2"))
         (Val #(W32 s))) (Val #v))
@@ -565,7 +565,7 @@ theorem wp_genDecMsgType2_proof (s : Nat) (v : ConsensusObj) (o : ObjV) :
   iframe obj
   iapply cons_objRep_svrSeq $$ Hv
 
-theorem wp_genBinConMsg_proof (s : Nat) (e : SlotV) (pv : PrivSt) (pse rod : w32) (hs : s < lenLedger)
+theorem Consensus.genBinConMsg.wp_proof (s : Nat) (e : SlotV) (pv : PrivSt) (pse rod : w32) (hs : s < lenLedger)
     (hr : rod = 1 ∨ rod = 2) (hp : pse.toNat < pv.myBC.length) :
     {{ exPre (GF := GF) γ cf ∗ consRO γ cf k γl γc ch c ∗ ⌜γl.slots[s]? = some e⌝ ∗ slotPriv e.loc pv }}
       (App (App (App (Val (c @!! go.GoType.PointerType Consensus.ty @!! go!"genBinConMsg"))
@@ -575,7 +575,7 @@ theorem wp_genBinConMsg_proof (s : Nat) (e : SlotV) (pv : PrivSt) (pse rod : w32
   wp_start as ⟨⟨#Hpkg, #Hconf, #Hsh, #Hcfg⟩, #Hro, %he, Hpv⟩
   wp_auto
   have hs' : (W32 (s : Int)).toNat < lenLedger := by unfold lenLedger at hs ⊢; word
-  wp_apply wp_PanicTermNotMatched γ k γl γc ch c _ hs' $$ [$Hpkg $Hconf $Hro]
+  wp_apply Consensus.PanicTermNotMatched.wp_proof γ k γl γc ch c _ hs' $$ [$Hpkg $Hconf $Hro]
   ihave ⟨%ps, #Hc⟩ := confRO_val $$ Hconf
   ihave Hc2 := Hc
   iStructNamed Hc2
@@ -633,7 +633,7 @@ theorem wp_genBinConMsg_proof (s : Nat) (e : SlotV) (pv : PrivSt) (pse rod : w32
     · exfalso; rcases hr with h | h <;> simp_all
 
 omit D in
-theorem wp_idSeqKey (l : Loc) (v : ConsensusObj) :
+theorem idSeqKey.wp_proof (l : Loc) (v : ConsensusObj) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.roles.server.layers.consensus ∗ l ↦ v }}
       (App (Val #(functions idSeqKey [])) (Val #l))
     {{ (key : w64), RET #key; l ↦ v }} := by
@@ -642,7 +642,7 @@ theorem wp_idSeqKey (l : Loc) (v : ConsensusObj) :
   iapply HΦ $$ Hl
 
 set_option maxHeartbeats 2000000 in
-theorem wp_getRequest_proof (σ : ExSt) :
+theorem Consensus.getRequest.wp_proof (σ : ExSt) :
     {{ exPre (GF := GF) γ cf ∗ exIdle γ cf k γl γc ch c σ }}
       (App (Val (c @!! go.GoType.PointerType Consensus.ty @!! go!"getRequest")) (Val #()))
     {{ (b : Bool), RET #b;
@@ -671,7 +671,7 @@ theorem wp_getRequest_proof (σ : ExSt) :
     iframe Hro Hhist Hpf
     ipureintro
     exact ⟨⟨HHl, HKe, Hlog⟩, by unfold lenLedger; omega⟩
-  wp_apply wp_QPop D.pop D.len γ k γl γc ch c $$ [$Hpkg $Hro] as %v %ok Hv
+  wp_apply Consensus.QPop.wp_proof D.pop D.len γ k γl γc ch c $$ [$Hpkg $Hro] as %v %ok Hv
   wp_if_destruct
   · iapply HΦ
     simp only [Bool.false_eq_true, ↓reduceIte]
@@ -683,14 +683,14 @@ theorem wp_getRequest_proof (σ : ExSt) :
   · icases Hv with ⟨%o, #Hov, Hok⟩
     unfold exFields
     icases Hfields with ⟨⟨%mp, %dm, HD, Hmap⟩, Hnulls, Htr, Hdist⟩
-    wp_apply wp_idSeqKey obj_ptr v $$ [$Hpkg $obj] as %key obj
+    wp_apply idSeqKey.wp_proof obj_ptr v $$ [$Hpkg $obj] as %key obj
     wp_apply wp_map_lookup1 go.uint64 go.bool mp dm key (DFrac.own 1) $$ [$Hmap] as Hmap
-    generalize (dm !! key).getD (zero_val Bool) = bd
+    generalize (dm !! key).getD (_root_.Perennial.zero_val Bool) = bd
     wp_if_destruct
     · have htl : σ.t < 10000 := by word
       rw [hseq]
       have hs' : (W32 (sint.Z (W64 (σ.t : Int)))).toNat < lenLedger := by unfold lenLedger; word
-      wp_apply wp_UpdateTermIfNecessary γ k γl γc ch c _ true hs' $$ [$Hpkg $Hconf $Hro]
+      wp_apply Consensus.UpdateTermIfNecessary.wp_proof γ k γl γc ch c _ true hs' $$ [$Hpkg $Hconf $Hro]
       ihave #Hro2 := Hro
       unfold consRO
       icases Hro2 with ⟨%ledger, %ql, %wg, #HId, #HWg, #HDone, #Hn2h, #Hh2n, #Hn2e, #He2n, #HQL, #HL,
@@ -727,7 +727,7 @@ theorem wp_getRequest_proof (σ : ExSt) :
       wp_auto
       ihave Hpv := Hclose $$ %_ %(W32 1) %mv [$Hph $Hrd $Hmpv $Hmo $Hrest]
       iapply wp_fupd
-      wp_apply wp_ResetCommonCoin c $$ [$Hpkg $Hcoin] as Hcoin
+      wp_apply Consensus.ResetCommonCoin.wp_proof c $$ [$Hpkg $Hcoin] as Hcoin
       imod (monoListLbOwn_nil (γc.qlog σ.t) (A := Option Nat)) with #Hqlb
       imodintro
       iapply HΦ
@@ -743,7 +743,7 @@ theorem wp_getRequest_proof (σ : ExSt) :
         exact ⟨⟨HHl, HKe, Hlog⟩, by unfold lenLedger; omega, he, by simp⟩
       ipureintro
       simp
-    · wp_apply wp_idSeqKey obj_ptr v $$ [$Hpkg $obj] as %key' obj
+    · wp_apply idSeqKey.wp_proof obj_ptr v $$ [$Hpkg $obj] as %key' obj
       wp_apply wp_mapDelete mp dm key' go.uint64 go.bool $$ [$Hmap] as Hmap
       iapply HΦ
       simp only [Bool.false_eq_true, ↓reduceIte]
@@ -793,7 +793,7 @@ theorem consRO_ledger : consRO (GF := GF) γ cf k γl γc ch c ⊢ ∃ ledger : 
   iframe HL HLro
 
 /-- `phase0Round1BeforeWait(seq)` (needs `k < cf.n`: `Justified` of a proposal). -/
-theorem wp_phase0Round1BeforeWait_proof (hk : k < cf.n) (σ : ExSt) (x : ExSlot)
+theorem Consensus.phase0Round1BeforeWait.wp_proof (hk : k < cf.n) (σ : ExSt) (x : ExSlot)
     (hx : x.pv.phase = 0 ∧ x.pv.round = 1 ∧ x.ρs = 0 ∧ x.cur = []) :
     {{ exPre (GF := GF) γ cf ∗ exRun γ cf k γl γc ch c σ x }}
       (App (Val (c @!! go.GoType.PointerType Consensus.ty @!! go!"phase0Round1BeforeWait"))
@@ -807,7 +807,7 @@ theorem wp_phase0Round1BeforeWait_proof (hk : k < cf.n) (σ : ExSt) (x : ExSlot)
     Hcoin, Hseq, %ht, %e, %he, Hpv, %hmy, Hpo, Hcons, #Hql, %hq, Hexn⟩
   obtain ⟨hph, hrd, hρ, hcur⟩ := hx
   wp_auto
-  wp_apply wp_genProposalMsg_proof D γ k γl γc ch c σ.t e x.pv ht $$ [Hpv]
+  wp_apply Consensus.genProposalMsg.wp_proof D γ k γl γc ch c σ.t e x.pv ht $$ [Hpv]
     as %v ⟨Hpv, #Hv⟩
   · iframe Hpv Hro
     isplitl []
@@ -825,7 +825,7 @@ theorem wp_phase0Round1BeforeWait_proof (hk : k < cf.n) (σ : ExSt) (x : ExSlot)
     (by simp [model.FKey.writer]) (by intro r id X s; simp) HKe
     ⟨Hlog.2.1, Hlog.2.2⟩ hm (by simp [propMsg]; decide) (by rw [hmy]; exact bm_prop γ k x.o σ.t (by unfold lenLedger at ht; omega))
     $$ [$Hsh $HK $Hkp $Hj $Hex $Hoo] with ⟨Hkp, %hKe', Hex, #Hlb, #Hbm, %hlog', #Hfct⟩
-  wp_apply wp_toNet γ k γl γc ch c v σ.sent $$ [Hprod]
+  wp_apply Consensus.toNet.wp_proof γ k γl γc ch c v σ.sent $$ [Hprod]
     as Hprod
   · iframe Hro Hprod
     unfold e2nP
@@ -851,7 +851,7 @@ theorem wp_phase0Round1BeforeWait_proof (hk : k < cf.n) (σ : ExSt) (x : ExSlot)
   · rw [hmy]; iexact Hfct
 
 /-- `phase0Round2BeforeWait(seq)` (with `hnew`: this round's key not written yet). -/
-theorem wp_phase0Round2BeforeWait_proof (σ : ExSt) (x : ExSlot)
+theorem Consensus.phase0Round2BeforeWait.wp_proof (σ : ExSt) (x : ExSlot)
     (hph : x.pv.phase = 0) (hrd : x.pv.round = 2)
     (hρ : x.ρs = exRound x.pv) (hp : x.pv.phase.toNat < x.pv.myBC.length)
     (hnew : binKey k σ.t x.pv ∉ x.cur) :
@@ -867,7 +867,7 @@ theorem wp_phase0Round2BeforeWait_proof (σ : ExSt) (x : ExSlot)
   icases Hrun with ⟨⟨#Hro, Hfields, #Hhist, Hmt, %HHl, #Hpf, Hkp, %HKe, Hex, Hprod, %Hlog, Hfresh⟩,
     Hcoin, Hseq, %ht, %e, %he, Hpv, %hmy, Hpo, Hcons, #Hql, %hq, Hexn⟩
   wp_auto
-  have hgen := wp_genBinConMsg_proof (cf := cf) D γ k γl γc ch c σ.t e x.pv (W32 0) (W32 2) ht
+  have hgen := Consensus.genBinConMsg.wp_proof (cf := cf) D γ k γl γc ch c σ.t e x.pv (W32 0) (W32 2) ht
     (Or.inr rfl) (by rw [show (W32 0 : w32) = x.pv.phase by rw [hph]; rfl]; exact hp)
   have hv' : bcMsg σ.t (W32 0) (W32 2) (x.pv.my (W32 0 : w32).toNat (W32 2 : w32).toNat) =
       bcMsg σ.t x.pv.phase x.pv.round (x.pv.my x.pv.phase.toNat x.pv.round.toNat) := by
@@ -894,7 +894,7 @@ theorem wp_phase0Round2BeforeWait_proof (σ : ExSt) (x : ExSlot)
     ⟨Hlog.2.1, Hlog.2.2⟩ hm (by unfold bcMsg; split <;> (simp only; decide))
     (by iintro ⟨H, -⟩; iapply bm_bc γ k σ.t x.pv (by unfold lenLedger at ht; omega) hr12 $$ H)
     $$ [$Hsh $HK $Hkp $Hj2 $Hex] with ⟨Hkp, %hKe', Hex, #Hlb, #Hbm, %hlog', #Hfct⟩
-  wp_apply wp_toNet γ k γl γc ch c v σ.sent $$ [Hprod]
+  wp_apply Consensus.toNet.wp_proof γ k γl γc ch c v σ.sent $$ [Hprod]
     as Hprod
   · iframe Hro Hprod
     unfold e2nP
@@ -917,7 +917,7 @@ theorem wp_phase0Round2BeforeWait_proof (σ : ExSt) (x : ExSlot)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, trivial, trivial, trivial⟩
 
 /-- `phaseNRound1BeforeWait(seq)` (with `hnew`: this round's key not written yet). -/
-theorem wp_phaseNRound1BeforeWait_proof (σ : ExSt) (x : ExSlot)
+theorem Consensus.phaseNRound1BeforeWait.wp_proof (σ : ExSt) (x : ExSlot)
     (hph : x.pv.phase ≠ 0) (hrd : x.pv.round = 1)
     (hρ : x.ρs = exRound x.pv) (hp : x.pv.phase.toNat < x.pv.myBC.length)
     (hnew : binKey k σ.t x.pv ∉ x.cur) :
@@ -934,7 +934,7 @@ theorem wp_phaseNRound1BeforeWait_proof (σ : ExSt) (x : ExSlot)
     Hcoin, Hseq, %ht, %e, %he, Hpv, %hmy, Hpo, Hcons, #Hql, %hq, Hexn⟩
   wp_auto
   have hs' : (W32 (σ.t : Int)).toNat < lenLedger := by unfold lenLedger at ht ⊢; word
-  wp_apply wp_PanicTermNotMatched γ k γl γc ch c _ hs' $$ [$Hpkg $Hconf $Hro]
+  wp_apply Consensus.PanicTermNotMatched.wp_proof γ k γl γc ch c _ hs' $$ [$Hpkg $Hconf $Hro]
   ihave ⟨%ps, #Hc⟩ := confRO_val $$ Hconf
   ihave Hc2 := Hc
   iStructNamed Hc2
@@ -956,7 +956,7 @@ theorem wp_phaseNRound1BeforeWait_proof (σ : ExSt) (x : ExSlot)
   ihave ⟨Hph, Hrd, ⟨%mv, Hmpv, #Hmo⟩, %rest, Hrest, Hclose⟩ := (slotPriv_fields e.loc _).1 $$ Hpv
   wp_auto
   ihave Hpv := Hclose $$ %x.pv.phase %x.pv.round %mv [$Hph $Hrd $Hmpv $Hmo $Hrest]
-  have hgen := wp_genBinConMsg_proof (cf := cf) D γ k γl γc ch c σ.t e x.pv x.pv.phase (W32 1) ht
+  have hgen := Consensus.genBinConMsg.wp_proof (cf := cf) D γ k γl γc ch c σ.t e x.pv x.pv.phase (W32 1) ht
     (Or.inl rfl) hp
   have hv' : bcMsg σ.t x.pv.phase (W32 1) (x.pv.my x.pv.phase.toNat (W32 1 : w32).toNat) =
       bcMsg σ.t x.pv.phase x.pv.round (x.pv.my x.pv.phase.toNat x.pv.round.toNat) := by
@@ -983,7 +983,7 @@ theorem wp_phaseNRound1BeforeWait_proof (σ : ExSt) (x : ExSlot)
     ⟨Hlog.2.1, Hlog.2.2⟩ hm (by unfold bcMsg; split <;> (simp only; decide))
     (by iintro ⟨H, -⟩; iapply bm_bc γ k σ.t x.pv (by unfold lenLedger at ht; omega) hr12 $$ H)
     $$ [$Hsh $HK $Hkp $Hj2 $Hex] with ⟨Hkp, %hKe', Hex, #Hlb, #Hbm, %hlog', #Hfct⟩
-  wp_apply wp_toNet γ k γl γc ch c v σ.sent $$ [Hprod]
+  wp_apply Consensus.toNet.wp_proof γ k γl γc ch c v σ.sent $$ [Hprod]
     as Hprod
   · iframe Hro Hprod
     unfold e2nP
@@ -1006,7 +1006,7 @@ theorem wp_phaseNRound1BeforeWait_proof (σ : ExSt) (x : ExSlot)
     ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, trivial, trivial, trivial⟩
 
 /-- `phaseNRound2BeforeWait(seq)` (with `hnew`: this round's key not written yet). -/
-theorem wp_phaseNRound2BeforeWait_proof (σ : ExSt) (x : ExSlot)
+theorem Consensus.phaseNRound2BeforeWait.wp_proof (σ : ExSt) (x : ExSlot)
     (hrd : x.pv.round = 2)
     (hρ : x.ρs = exRound x.pv) (hp : x.pv.phase.toNat < x.pv.myBC.length)
     (hnew : binKey k σ.t x.pv ∉ x.cur) :
@@ -1023,7 +1023,7 @@ theorem wp_phaseNRound2BeforeWait_proof (σ : ExSt) (x : ExSlot)
     Hcoin, Hseq, %ht, %e, %he, Hpv, %hmy, Hpo, Hcons, #Hql, %hq, Hexn⟩
   wp_auto
   have hs' : (W32 (σ.t : Int)).toNat < lenLedger := by unfold lenLedger at ht ⊢; word
-  wp_apply wp_PanicTermNotMatched γ k γl γc ch c _ hs' $$ [$Hpkg $Hconf $Hro]
+  wp_apply Consensus.PanicTermNotMatched.wp_proof γ k γl γc ch c _ hs' $$ [$Hpkg $Hconf $Hro]
   ihave ⟨%ps, #Hc⟩ := confRO_val $$ Hconf
   ihave Hc2 := Hc
   iStructNamed Hc2
@@ -1045,7 +1045,7 @@ theorem wp_phaseNRound2BeforeWait_proof (σ : ExSt) (x : ExSlot)
   ihave ⟨Hph, Hrd, ⟨%mv, Hmpv, #Hmo⟩, %rest, Hrest, Hclose⟩ := (slotPriv_fields e.loc _).1 $$ Hpv
   wp_auto
   ihave Hpv := Hclose $$ %x.pv.phase %x.pv.round %mv [$Hph $Hrd $Hmpv $Hmo $Hrest]
-  have hgen := wp_genBinConMsg_proof (cf := cf) D γ k γl γc ch c σ.t e x.pv x.pv.phase (W32 2) ht
+  have hgen := Consensus.genBinConMsg.wp_proof (cf := cf) D γ k γl γc ch c σ.t e x.pv x.pv.phase (W32 2) ht
     (Or.inr rfl) hp
   have hv' : bcMsg σ.t x.pv.phase (W32 2) (x.pv.my x.pv.phase.toNat (W32 2 : w32).toNat) =
       bcMsg σ.t x.pv.phase x.pv.round (x.pv.my x.pv.phase.toNat x.pv.round.toNat) := by
@@ -1072,7 +1072,7 @@ theorem wp_phaseNRound2BeforeWait_proof (σ : ExSt) (x : ExSlot)
     ⟨Hlog.2.1, Hlog.2.2⟩ hm (by unfold bcMsg; split <;> (simp only; decide))
     (by iintro ⟨H, -⟩; iapply bm_bc γ k σ.t x.pv (by unfold lenLedger at ht; omega) hr12 $$ H)
     $$ [$Hsh $HK $Hkp $Hj2 $Hex] with ⟨Hkp, %hKe', Hex, #Hlb, #Hbm, %hlog', #Hfct⟩
-  wp_apply wp_toNet γ k γl γc ch c v σ.sent $$ [Hprod]
+  wp_apply Consensus.toNet.wp_proof γ k γl γc ch c v σ.sent $$ [Hprod]
     as Hprod
   · iframe Hro Hprod
     unfold e2nP

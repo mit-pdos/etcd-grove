@@ -2,7 +2,7 @@
 `fileutil.preallocExtend(f, sizeInBytes)` on a file whose resources are **split between the caller
 and atomic updates** (I3b of `notes/wal-fsext-plan.md`; `preallocExtend.lean` for the whole-resource
 spec and the premises): the caller's half of the `OsMeta`, its tie `K`, the supplies of the growth's
-updates (`fallocSup`, `syscall.Fallocate.wp_growAuW`) and of the fallback's truncate's
+updates (`fallocSup`, `syscall.Fallocate.wp_proofGrowAuW`) and of the fallback's truncate's
 (`os.truncSup`). Post: the offset unchanged, the file grown to some `w` between its size and
 `sizeInBytes`, all of it on success, at half (`preGrownH`), and `K`. Proved in
 `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/preallocExtendAu.lean`. Lean-first.

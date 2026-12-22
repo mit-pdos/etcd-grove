@@ -38,11 +38,11 @@ theorem arrayImpl_contract
     (hVerify : _root_.Perennial.EtcdGrove.bbolt.internal.common.Verify.spec (GF := GF) (hG := hG))
     (hMerge : _root_.Perennial.EtcdGrove.bbolt.internal.common.Pgids.Merge.spec (GF := GF) (hG := hG))
     (a : Loc) : (arrayImpl (GF := GF) a).Contract :=
-  ⟨arrayImpl_freeCount a, arrayImpl_freePageIds a, arrayImpl_init a,
-    arrayImpl_mergeSpans hVerify hMerge a⟩
+  ⟨array.FreeCount.wp_proof a, array.freePageIds.wp_proof a, array.Init.wp_proof a,
+    array.mergeSpans.wp_proof hVerify hMerge a⟩
 
 theorem arrayImpl_allocate (a : Loc) : (arrayImpl (GF := GF) a).AllocateSpec :=
-  arrayImpl_allocate' a
+  array.Allocate.wp_proof' a
 
 end proof
 

@@ -44,7 +44,7 @@ theorem smPts_not_null (p : Loc) (dq : DFrac) (md : SnapshotMetadataM) :
 returns), the metadata lent as set (R1's spec is on `ownSnapM`, whose metadata may be `nil`, and
 its wand does not say the field is unchanged): `GetMetadata`'s body, `if x != nil { return
 x.Metadata }`, proved again. -/
-theorem wp_Snapshot_GetMetadata_E (p : Loc) (dq : DFrac) (s : SnapshotM) :
+theorem raftpb.Snapshot.GetMetadata.wp_proofE (p : Loc) (dq : DFrac) (s : SnapshotM) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ ownSnapE p dq s }}
       (App (Val (p @!! go.GoType.PointerType raftpb.Snapshot.ty @!! go!"GetMetadata"))
         (Val #()))

@@ -11,7 +11,7 @@ most `maxMapSize` (`wdbSz`, session S3g: `fileHoldsM`); a leaked mapping (the ju
 
 W5: `Close` syncs the file first (the fork's `1710e5c`: `fdatasync.wp_R`, in crash mode the size's
 crash bounds collapsed), and `DB.Close.spec`'s cases `caller` and `inv` (crash mode) are proved from
-one core (`DB.Close.wp_core`), generic in what its commit point (`closeCommit`, where the file leaves
+one core (`DB.Close.wp_proofCore`), generic in what its commit point (`closeCommit`, where the file leaves
 its mode: `bfile_out_dur`) is given: the other half of the committed data, and either nothing
 (`caller`: the file given back as `fileHoldsM`) or, from the crash record that `inv`'s atomic update
 opens, the crash names' registration, which puts the file in crash mode, so that it comes out every
@@ -281,7 +281,7 @@ theorem closeCommit_au (nc : Bool) (γ : BoltName) (i : Ino) (D : Data) (Q : IPr
 /-- **`DB.Close`, generic in its commit point** (W5): by the owner of half of the committed data `D`
 and of the closer token, with the commit point `closeCommit` (the other half, and what the file
 becomes): `nil` and the commit point's `Q`, or `¬ FsNoErr`. -/
-private theorem DB.Close.wp_core
+private theorem DB.Close.wp_proofCore
     (hOwned : DB.close.spec_owned (GF := GF) (hG := hG))
     (hOwnedM : DB.close.spec_ownedNoErrM (GF := GF) (hG := hG))
     (hSyncR : fdatasync.spec (GF := GF) (hG := hG))
@@ -755,7 +755,7 @@ private theorem DB.Close.wp_core
   iexact HQ
 
 omit [ExtSemantics fsExt] [FsSemOk] hos in
-/-- **`DB.Close.spec`**, by cases on the holder: `caller` and `inv` over `DB.Close.wp_core` (their
+/-- **`DB.Close.spec`**, by cases on the holder: `caller` and `inv` over `DB.Close.wp_proofCore` (their
 commit points, `closeCommit_plain` and `closeCommit_au`), `tok` over `DB.Close.wp_tok`. -/
 theorem DB.Close.wp_proof
     (hOwned : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
@@ -782,7 +782,7 @@ theorem DB.Close.wp_proof
     · cases sd
       · ileft; ipureintro; rfl
       · iright; simp only [↓reduceIte]; unfold boltWr; iexact Hwr
-    iapply DB.Close.wp_core hOwned hOwnedM hSyncR db γ i D (closeOut i D sd) sd
+    iapply DB.Close.wp_proofCore hOwned hOwnedM hSyncR db γ i D (closeOut i D sd) sd
       $$ [Hdb Hino Hst Hclo Hcc Hwr]
     · iframe; iframe #
     inext
@@ -793,7 +793,7 @@ theorem DB.Close.wp_proof
     simp only [closeTok, closeHold, closeGot, closeErr]
     iintro %Φ ⟨#Hdb, #Hino, Hclo, Hst, Hau⟩ HΦ
     ihave Hcc := closeCommit_au nc γ i D Q $$ Hau
-    iapply DB.Close.wp_core hOwned hOwnedM hSyncR db γ i D Q false $$ [Hdb Hino Hst Hclo Hcc]
+    iapply DB.Close.wp_proofCore hOwned hOwnedM hSyncR db γ i D Q false $$ [Hdb Hino Hst Hclo Hcc]
     · iframe; iframe #; ileft; ipureintro; rfl
     inext
     iintro %err Hpost
@@ -813,7 +813,7 @@ theorem DB.Close.wp_proof
   | closed =>
     simp only [closeTok, closeHold, closeGot, closeErr]
     iintro %Φ ⟨#Hdb, -, Hdc, -⟩ HΦ
-    iapply DB.Close.wp_closed hClosed db γ $$ [Hdc]
+    iapply DB.Close.wp_proofClosed hClosed db γ $$ [Hdc]
     · iframe; iframe #
     inext
     iintro %err ⟨%he, Hdc⟩

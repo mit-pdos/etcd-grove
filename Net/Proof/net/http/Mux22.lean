@@ -260,7 +260,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics] [package_sem' : net.http.Assumptions]
 
 set_option hygiene false in
-/-- `wp_registerErr_lit`'s end: the lock given back with the new tree, `nil` returned. -/
+/-- `ServeMux.registerErr.wp_proofLit`'s end: the lock given back with the new tree, `nil` returned. -/
 local macro "reg_close" : tactic => `(tactic| (
   have hRp := routesOk_none Rt S p HS.2.1 hnew
   imod ghostVar_update_halves S' γ.st S S $$ Hv Hv0 with ⟨Hv, Hv0⟩
@@ -286,7 +286,7 @@ local macro "reg_close" : tactic => `(tactic| (
   ipureintro; rfl))
 
 set_option hygiene false in
-/-- `wp_registerErr_lit` from the lock on (the pattern's `loc` set). -/
+/-- `ServeMux.registerErr.wp_proofLit` from the lock on (the pattern's `loc` set). -/
 local macro "reg_lock" : tactic => `(tactic| (
   try wp_auto
   wp_apply sync.RWMutex.wp_Lock_guard $$ [] as ⟨Hlocked, HP⟩
@@ -303,7 +303,7 @@ local macro "reg_lock" : tactic => `(tactic| (
   · iunfold patRep; iexists sl, _; iframe #
   rw [show ∀ x b, (RecV BAnon x b : val) = #(func.mk BAnon x b) from
     fun x b => by rw [go.intoVal_unfold GoFunc]]
-  wp_apply (wp_possiblyConflictingPatterns_lit (structFieldRef net.http.ServeMux go!"index" mux) pp _
+  wp_apply (routingIndex.possiblyConflictingPatterns.wp_proofLit (structFieldRef net.http.ServeMux go!"index" mux) pp _
     (S.pats.map Prod.fst) p hp) $$ [Hidx] as Hidx
   · iframe; iframe #
     iunfold noConflictFn
@@ -316,7 +316,7 @@ local macro "reg_lock" : tactic => `(tactic| (
     simp only [go.intoVal_unfold GoFunc]
     wp_call
     try wp_auto
-    wp_apply (wp_conflictsWith_lit pp pp2 p q2 hp hq2.1 (fun he => hnew (he ▸ hq2.2))) $$ []
+    wp_apply (pattern.conflictsWith.wp_proofLit pp pp2 p q2 hp hq2.1 (fun he => hnew (he ▸ hq2.2))) $$ []
     · iframe #
     try wp_auto
     iapply HΦ'
@@ -332,9 +332,9 @@ local macro "reg_lock" : tactic => `(tactic| (
   reg_close))
 
 set_option hygiene false in
-/-- `wp_registerErr_lit` from `parsePattern` on. -/
+/-- `ServeMux.registerErr.wp_proofLit` from `parsePattern` on. -/
 local macro "reg_main" : tactic => `(tactic| (
-  wp_apply wp_parsePattern_lit wp_IndexAny wp_IndexByte wp_PathUnescape p hp $$ []
+  wp_apply parsePattern.wp_proofLit wp_IndexAny wp_IndexByte wp_PathUnescape p hp $$ []
     as %pp %sl ⟨Hpp, Hsl, Hcap⟩
   · iframe #
   try wp_auto
@@ -359,7 +359,7 @@ local macro "reg_main" : tactic => `(tactic| (
 set_option maxRecDepth 20000 in
 /-- `mux.registerErr(p, h)` by the owner (the other half of the tree's state, the index) of a
 literal pattern not yet registered and a non-nil handler: `nil`, `p` registered for `h`. -/
-theorem wp_registerErr_lit (wp_IndexAny : strings.IndexAny.spec (GF := GF) (hG := hG))
+theorem ServeMux.registerErr.wp_proofLit (wp_IndexAny : strings.IndexAny.spec (GF := GF) (hG := hG))
     (wp_IndexByte : strings.IndexByte.spec (GF := GF) (hG := hG))
     (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
     (wp_Caller : runtime.Caller.spec (GF := GF) (hG := hG))
@@ -402,7 +402,7 @@ theorem wp_registerErr_lit (wp_IndexAny : strings.IndexAny.spec (GF := GF) (hG :
 
 /-- `mux.register(p, h)` by the owner: `p` registered for `h` (`registerErr` returns `nil`, so it
 does not panic). -/
-theorem wp_register_lit (wp_IndexAny : strings.IndexAny.spec (GF := GF) (hG := hG))
+theorem ServeMux.register.wp_proofLit (wp_IndexAny : strings.IndexAny.spec (GF := GF) (hG := hG))
     (wp_IndexByte : strings.IndexByte.spec (GF := GF) (hG := hG))
     (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
     (wp_Caller : runtime.Caller.spec (GF := GF) (hG := hG))
@@ -423,7 +423,7 @@ theorem wp_register_lit (wp_IndexAny : strings.IndexAny.spec (GF := GF) (hG := h
         p ↪[γ.r]□ h ∗ ⌜S'.pats = (p, pp, h) :: S.pats⌝ }} := by
   wp_start as ⟨#Hguard, Hv, Hidx, #Hms⟩
   try wp_auto
-  wp_apply (wp_registerErr_lit wp_IndexAny wp_IndexByte wp_PathUnescape wp_Caller wp_Sprintf mux γ S ms
+  wp_apply (ServeMux.registerErr.wp_proofLit wp_IndexAny wp_IndexByte wp_PathUnescape wp_Caller wp_Sprintf mux γ S ms
     p h hp hnew hh hfn) $$ [Hv Hidx] as ⟨%S', %pp, Hv, Hidx, #Hel, %HS'⟩
   · iframe; iframe #
   try wp_auto

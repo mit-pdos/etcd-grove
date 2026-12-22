@@ -42,7 +42,7 @@ theorem wp_LoadInt64_ex (addr : Loc) :
   iapply HΦ $$ Haddr
 
 /-- `Int64.Load`, the fraction chosen inside the update. -/
-theorem wp_Int64_Load_ex (u : Loc) :
+theorem atomic.Int64.Load.wp_proofEx (u : Loc) :
     ⊢ ∀ Φ : val → IProp GF, isPkgInit (PROP := IProp GF) pkg_id.sync.atomic -∗
       (|={⊤,∅}=> ▷ ∃ (dq : DFrac) (v : w64), sync.atomic.ownInt64 u dq v ∗
         (sync.atomic.ownInt64 u dq v ={∅,⊤}=∗ Φ #v)) -∗

@@ -71,7 +71,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 /-- `recvc <- m` (a local message, `netP_local`); (2026-10-29, stage U9a) If `n.done` fires, nothing is done. (Raft v3.7, stage R5:
 the message is `&pb.Message{Type: pb.MsgSnapStatus.Enum(), From: new(id), Reject: new(rej)}`,
 built into `msgIn` by `msgIn_of_scalar_struct`; `MsgSnapStatus.Enum()` is a new callee.) -/
-private theorem node.ReportSnapshot.wp_raw
+private theorem node.ReportSnapshot.wp_proofRaw
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     node.ReportSnapshot.specRaw (GF := GF) (hG := hG) := by
   intro γ id n to st Htr
@@ -173,7 +173,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 theorem node.ReportSnapshot.wp_proof
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     node.ReportSnapshot.spec (GF := GF) (hG := hG) :=
-  ApiImpl.node.wp_ReportSnapshot_impl (node.ReportSnapshot.wp_raw wp_MessageType_Enum)
+  ApiImpl.node.wp_ReportSnapshot_impl (node.ReportSnapshot.wp_proofRaw wp_MessageType_Enum)
 
 end proof
 

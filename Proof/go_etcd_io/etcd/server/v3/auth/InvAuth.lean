@@ -2027,7 +2027,7 @@ instance authWBackendOk_persistent (be : GoInterface) (M : AuthMode) (P : IProp 
 write token `T`: `GetUser`, `GetRole` and `GetAllUsers`, `authBackendReads`' first three triples (its fourth,
 `GetAllRoles`, is a batch transaction). Each is a read transaction (`schema/auth_users.go`, `auth_roles.go`), so it runs
 no hook, and is kept unconditional where the rest of the contract (`authWBackendOk`) is under the admin gate. What
-`Authenticate` (`Authenticate.wp_core`: `GetUser`) and `UserGet`, `RoleGet` and `UserList` read (the last two reads:
+`Authenticate` (`Authenticate.wp_proofCore`: `GetUser`) and `UserGet`, `RoleGet` and `UserList` read (the last two reads:
 #102 item 5, 2026-12-22; the name is from when it held `GetUser` alone). -/
 def authGetUserOk (be : GoInterface) (M : AuthMode) (T : IProp GF) : IProp GF :=
   iprop(∃ bi : GoInterfaceOk, ⌜be = GoInterface.ok bi⌝ ∗

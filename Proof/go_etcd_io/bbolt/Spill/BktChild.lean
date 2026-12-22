@@ -210,7 +210,7 @@ theorem wdbW_okB (K : BC) (tx : Loc) (v : View) (w : WDb) :
     · ipureintro; exact Hp
   · ipureintro; exact Hp.1
 
-theorem Bucket.spill.wp_child (hNS : node.spill.spec' (GF := GF) (hG := hG))
+theorem Bucket.spill.wp_proofChild (hNS : node.spill.spec' (GF := GF) (hG := hG))
     (hRoot : node.root.spec (GF := GF) (hG := hG))
     (hPgid : internal.common.Meta.Pgid.spec (GF := GF) (hG := hG))
     (hSRP : internal.common.InBucket.SetRootPage.spec (GF := GF) (hG := hG)) :

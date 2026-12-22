@@ -174,7 +174,7 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   unfold replicaReady
   icases Hready with ⟨%p, %hid, #Htp, Hproph, Hslot, #Hpreds⟩
   wp_auto
-  wp_apply (NewReplicaDurable_wp id sl nodes) $$ [Hsl] as %gR Hgb
+  wp_apply (genericsmr.NewReplicaDurable.wp_proof id sl nodes) $$ [Hsl] as %gR Hgb
   · iframe
   try wp_auto
   wp_apply (chan.wp_make2 (V := Loc) (W64 200000)) $$ [] as %cc1 %γc1 ⟨#Hcc1, -, Hoc1⟩
@@ -291,7 +291,7 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   imod crt_alloc with ⟨%gcf, Hgc⟩
   unfold gryffGlobals
   icases Hglob with ⟨Hstack, Hpa, Hea, Hec, Hecs, Hcon, Hhap, Hslow, Hweird, Hcpc, Hcpm, -, -, -, -, Hbf⟩
-  wp_apply (NewEPaxosRMWHandler_wp ⟨uint.nat id, hid⟩ «$r0_ptr» gR id nodes [] gp
+  wp_apply (NewEPaxosRMWHandler.wp_proof ⟨uint.nat id, hid⟩ «$r0_ptr» gR id nodes [] gp
     (gcf)) $$ [Hgb Hgp Hgc Hpa Hea Hec Hecs Hcon Hhap Hslow Hweird Hcpc Hcpm Hbf]
     as %h ⟨%ex, %euS, %es, %γs, %γr, %γeo, #HhR, #Hhex, #Hexr, #Hhbo, %Hesl, Hgb, Hregs, Hrec, Heo,
       #Heu, Heuo, Hbf, Hepw⟩
@@ -430,13 +430,13 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   ihave #Hdlog : globalAddr gryff.src.dlog.DLOG ↦□ false $$ []
   · iapply replica.dlog_init_access; iexact Hdlp
   rw [← hrid]
-  wp_apply (NewGryffParticipant_wp kr _) as %pa Hpa
+  wp_apply (gryffcommon.NewGryffParticipant.wp_proof kr _) as %pa Hpa
   try wp_auto
   ipersist fparti
-  wp_apply (wp_Replica_Printf «$r0_ptr»)
+  wp_apply (Replica.Printf.wp_proof «$r0_ptr»)
   · iframe #
   try wp_auto
-  wp_apply (NewGryffCoordinator_wp ρ kr _) as %co Hco
+  wp_apply (gryffcommon.NewGryffCoordinator.wp_proof ρ kr _) as %co Hco
   try wp_auto
   ipersist fcoord
   -- the registrations: two client kinds, the eight proxied kinds, `rmw`

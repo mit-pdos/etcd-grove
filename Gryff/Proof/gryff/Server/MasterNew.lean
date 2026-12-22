@@ -8,7 +8,7 @@ owned registry, Net's `NewServer.spec_owned`; the master registered on it, `Serv
 with `master_rcv`; `Server.HandleHTTP` at `defaultRPCPath`, on the machine's `DefaultServeMux` with
 nothing registered), its listener at
 `masterRpcLis = ":7501"` (retried; `Listen.spec` with `rpcLisP_lis`'s update), and its `Run`
-goroutine (`wp_Master_Run'`). It returns a master with `masterOkDef` (what `Serve` asks).
+goroutine (`masterlib.Master.Run.wp_proof'`). It returns a master with `masterOkDef` (what `Serve` asks).
 -/
 module
 
@@ -104,7 +104,7 @@ theorem resErr_errAny_m [net.Assumptions] (k : NetErr) (op : GoString) (src addr
 set_option goose.wp.extras true
 
 include L RL wp_Call wp_DialHTTP wp_NewServer wp_SRegister wp_SHandleHTTP in
-theorem wp_NewMaster' (γ : GryffNames GF) :
+theorem masterlib.NewMaster.wp_proof' (γ : GryffNames GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.masterlib ∗
         net.rpc.codecSet gryffCodec ∗ net.rpc.srvEnv ∗
         net.http.muxOwn (GF := GF) (hG := hG) (globalAddr net.http.defaultServeMux) [] ∗
@@ -289,7 +289,7 @@ theorem wp_NewMaster' (γ : GryffNames GF) :
   imodintro
   ipersist Hlf
   wp_apply wp_fork $$ [Hnodes Hleader Halive Hnsl Hlsl Hasl]
-  · wp_apply (wp_Master_Run' L wp_Call wp_DialHTTP γ «$r0_ptr») $$ [Hnodes Hleader Halive Hnsl Hlsl Hasl]
+  · wp_apply (masterlib.Master.Run.wp_proof' L wp_Call wp_DialHTTP γ «$r0_ptr») $$ [Hnodes Hleader Halive Hnsl Hlsl Hasl]
     · unfold runPre
       have hu : uint.nat (W64 (model.nR : Int)) = model.nR := by have := model.nR_le_three; word
       have hs : sint.nat (W64 (model.nR : Int)) = model.nR := by have := model.nR_le_three; word

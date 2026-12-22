@@ -97,7 +97,7 @@ theorem bboltErrVar_get (a : Loc) :
   iframe He Hs
   ipureintro; intro h; cases h
 
-theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+theorem Bucket.Put.wp_proofWriter [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hclone : cloneBytes.spec (GF := GF) (hG := hG))
     (hcur : Bucket.Cursor_i.spec (GF := GF) (hG := hG))
     (hseek : Cursor.seek_w.spec (GF := GF) (hG := hG))

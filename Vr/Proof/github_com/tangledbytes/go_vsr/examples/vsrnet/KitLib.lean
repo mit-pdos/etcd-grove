@@ -51,7 +51,7 @@ abbrev RegisterJSON.spec : Prop :=
     (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.RegisterJSON)) (Val #()))
   {{ RET #(); encoding.json.codecSet (GF := GF) }}
 
-theorem wp_RegisterJSON (wp_SetCodec : encoding.json.SetCodec.spec (GF := GF) (hG := hG)) :
+theorem RegisterJSON.wp_proof (wp_SetCodec : encoding.json.SetCodec.spec (GF := GF) (hG := hG)) :
     RegisterJSON.spec (GF := GF) (hG := hG) := by
   wp_start as Hfr
   iunfold encoding.json.codecFresh at Hfr
@@ -96,7 +96,7 @@ theorem kit_frameDecoderSet :
   iapply isPkgInit_access $$ Hw
 
 /-- `logger()` = `slog.New(slog.DiscardHandler)`: a logger. -/
-theorem wp_logger (wp_New : log.slog.New.spec (GF := GF) (hG := hG))
+theorem logger.wp_proof (wp_New : log.slog.New.spec (GF := GF) (hG := hG))
     (wp_Discard : log.slog.DiscardHandler.load_spec (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.logger)) (Val #()))

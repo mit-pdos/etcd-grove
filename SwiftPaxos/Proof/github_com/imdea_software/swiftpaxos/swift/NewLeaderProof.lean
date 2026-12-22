@@ -31,7 +31,7 @@ public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.pkg.TimeInit
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.Hyps
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.NewLeaderReqs
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.SyncTail
--- round N3: gob's encoder proofs, for `MSync.marshal_proofG` at the link (the set's handler)
+-- round N3: gob's encoder proofs, for `MSync.Marshal.wp_proofG` at the link (the set's handler)
 -- round N3: the ack's `Marshal`
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.MarshalAckN
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.PutVarintDefs
@@ -347,7 +347,7 @@ theorem swift.recArm_ackN (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swif
   iexact HP
 
 set_option maxRecDepth 4096 in
-/-- **The recovery loop's `syncChan` arm**: as `swift.runArm_sync` (RunArmSync.lean), from the
+/-- **The recovery loop's `syncChan` arm**: as `swift.Replica.handleSync.wp_proofRunArmSync` (RunArmSync.lean), from the
 recovering state: a ballot past `cballot` by `handleSync.specIR`'s recovering case (its row
 disjunct `locAt b' = []`), an older one by `handleSync`'s first `return`. -/
 theorem swift.recArm_sync (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swift.RunX)
@@ -749,7 +749,7 @@ theorem swift.Replica.handleNewLeader.wp_proofN (rp : Loc) (γ : sp.Names) (γc 
     $$ []
   · iPkgInit
   wp_bind (App (Val (@! swift.ghostNewBallot)) (Val _))
-  iapply (swift.wp_ghostNewBallot γ x.k b
+  iapply (swift.ghostNewBallot.wp_proof γ x.k b
     iprop(ghostVar x.γv (1 : Iris.Qp).half (w.newBal (sp.bal b)) ∗
       swift.epochTok x.γe (1 : Iris.Qp).half (sp.bal b, w.2.1) ∗ swift.repTok x.sn.γrp (sp.bal b)))
     $$ [Hw He]

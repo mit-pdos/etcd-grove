@@ -103,7 +103,7 @@ says it is `stepFuncOf s.role` -- without that there is nothing to apply at
   `stepLeader` only read, so again `StepC.refl`; `stepCandidate` records the vote and
   may win or lose in the same call, which is `StepC.recordVote` followed by `StepC.win` /
   `StepC.lose`, on its `won`/`lost` flags. -/
-theorem wp_Step_MsgVoteResp {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgVoteResp {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (R : StepG GF) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) (k0 : Nat) :

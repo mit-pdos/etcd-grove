@@ -34,7 +34,7 @@ variable [sem : go.Semantics] [package_sem' : net.http.Assumptions]
 variable [π : NetProtoGS]
 
 /-- `s.trackConn(c, add)`. -/
-theorem wp_trackConn (s c : Loc) (add : Bool) :
+theorem Server.trackConn.wp_proof (s c : Loc) (add : Bool) :
     {{ srvConst (GF := GF) s }}
       (App (App (Val (s @!! go.GoType.PointerType net.http.Server.ty @!! go!"trackConn")) (Val #c))
         (Val #add))
@@ -83,7 +83,7 @@ theorem wp_trackConn (s c : Loc) (add : Bool) :
 
 /-- `c.setState(nc, st, runHooks)`, with no `ConnState` hook: the connection tracked or
 untracked, its packed state stored. -/
-theorem wp_setState (c s : Loc) (nc : GoInterface) (st : w64)
+theorem conn.setState.wp_proof (c s : Loc) (nc : GoInterface) (st : w64)
     (hst : 0 ≤ sint.Z st ∧ sint.Z st ≤ 255) :
     {{ structFieldRef net.http.conn go!"server" c ↦□ s ∗ srvConst (GF := GF) s ∗
         (∃ v : w64, sync.atomic.ownUint64 (structFieldRef net.http.conn go!"curState" c)
@@ -104,13 +104,13 @@ theorem wp_setState (c s : Loc) (nc : GoInterface) (st : w64)
   iunfold srvConst at Hs'
   icases Hs' with ⟨#Htime, #Hsync, #Hatomic, #Hmu, #Hcs⟩
   wp_auto
-  all_goals repeat (first | wp_if_destruct | (wp_apply wp_trackConn $$ [$Hs]) |
+  all_goals repeat (first | wp_if_destruct | (wp_apply Server.trackConn.wp_proof $$ [$Hs]) |
     (wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn -) | (wp_apply time.Time.wp_Unix as %x -) | wp_auto)
   all_goals try (by_cases h4 : st = W64 4 <;> simp only [h4, decide_true, decide_false])
-  all_goals repeat (first | wp_if_destruct | (wp_apply wp_trackConn $$ [$Hs]) |
+  all_goals repeat (first | wp_if_destruct | (wp_apply Server.trackConn.wp_proof $$ [$Hs]) |
     (wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn -) | (wp_apply time.Time.wp_Unix as %x -) | wp_auto)
   all_goals try simp only [h1, decide_false]
-  all_goals repeat (first | wp_if_destruct | (wp_apply wp_trackConn $$ [$Hs]) |
+  all_goals repeat (first | wp_if_destruct | (wp_apply Server.trackConn.wp_proof $$ [$Hs]) |
     (wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn' -) | (wp_apply time.Time.wp_Unix as %x' -) | wp_auto)
   all_goals try (exfalso; omega)
   all_goals try (wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn'' -)
@@ -155,7 +155,7 @@ theorem wp_rawAvailable [bufio.Assumptions] (bw : Loc) (sz : Nat) :
   ipureintro; exact Hv
 
 /-- `bufioWriterPool(size)` of 2048 and 4096. -/
-theorem wp_bufioWriterPool (n : w64) :
+theorem bufioWriterPool.wp_proof (n : w64) :
     {{ (True : IProp GF) }}
       (App (Val (@! net.http.bufioWriterPool)) (Val #n))
     {{ (p : Loc), RET #p; ⌜(n = W64 2048 → p = globalAddr net.http.bufioWriter2kPool) ∧
@@ -169,7 +169,7 @@ theorem wp_bufioWriterPool (n : w64) :
 
 /-- `putBufioWriter(bw)` of a writer holding nothing with a buffer of 2048 or 4096 bytes: reset and
 put back in its pool. -/
-theorem wp_putBufioWriter [bufio.Assumptions]
+theorem putBufioWriter.wp_proof [bufio.Assumptions]
     (wp_Reset : EtcdGrove.bufio.Writer.Reset.spec (GF := GF) (hG := hG)) (bw : Loc) (sz : Nat)
     (hsz : sz = 2048 ∨ sz = 4096) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ wPools ∗ EtcdGrove.bufio.rawWriter (GF := GF) bw sz }}
@@ -180,7 +180,7 @@ theorem wp_putBufioWriter [bufio.Assumptions]
   wp_apply wp_Reset bw sz _ $$ [$Hraw] as Hraw
   · ipureintro; left; rfl
   wp_apply wp_rawAvailable bw sz $$ [$Hraw] as %n ⟨%Hn, Hraw⟩
-  wp_apply wp_bufioWriterPool n as %p %Hp
+  wp_apply bufioWriterPool.wp_proof n as %p %Hp
   iunfold wPools at Hpools
   icases Hpools with ⟨#H2, #H4⟩
   wp_if_destruct
@@ -230,7 +230,7 @@ theorem wp_newBufioReader [bufio.Assumptions]
 
 /-- `newBufioReader(r)` of a reader `ri` (not a `*bufio.Reader`): a pooled reader reset to `ri`, or a
 new one; either way fresh (`bufio.freshReader`), as `conn.readRequest` takes it. -/
-theorem wp_newBufioReader_fresh [bufio.Assumptions]
+theorem newBufioReader.wp_proofFresh [bufio.Assumptions]
     (wp_Reset : EtcdGrove.bufio.Reader.Reset.spec (GF := GF) (hG := hG))
     (wp_NewReader : EtcdGrove.bufio.NewReader.specFresh (GF := GF) (hG := hG))
     (ri : GoInterfaceOk) (hty : ri.ty ≠ go.GoType.PointerType bufio.Reader.ty) :
@@ -258,7 +258,7 @@ theorem wp_newBufioReader_fresh [bufio.Assumptions]
 a pooled writer reset to `wi`, or a fresh one; either way a writer holding nothing with a buffer of
 `sz` bytes (its destination not recorded: the server writes nothing through it before a hijack,
 which resets it). -/
-theorem wp_newBufioWriterSize [bufio.Assumptions]
+theorem newBufioWriterSize.wp_proof [bufio.Assumptions]
     (wp_Reset : EtcdGrove.bufio.Writer.Reset.spec (GF := GF) (hG := hG))
     (wp_NewWriterSize : EtcdGrove.bufio.NewWriterSize.specRep (GF := GF) (hG := hG))
     (wi : GoInterfaceOk) (sz : Nat) (hsz : sz = 2048 ∨ sz = 4096)
@@ -271,7 +271,7 @@ theorem wp_newBufioWriterSize [bufio.Assumptions]
   wp_auto
   iunfold wPools at Hpools
   icases Hpools with ⟨#H2, #H4⟩
-  wp_apply wp_bufioWriterPool (W64 sz) as %p %Hp
+  wp_apply bufioWriterPool.wp_proof (W64 sz) as %p %Hp
   rcases hsz with rfl | rfl
   · rw [Hp.1 rfl]
     wp_if_destruct

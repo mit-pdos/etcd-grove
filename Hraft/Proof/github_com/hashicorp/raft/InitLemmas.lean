@@ -91,7 +91,7 @@ theorem bigSepL_all (F : RaftErr → IProp GF) :
 
 /-- `errors.New(msg)` (as `errors.wp_New_errorString`), also keeping `exclS` of the new
 `errorString`. -/
-theorem wp_New_excl [errors_sem : errors.Assumptions] (msg : GoString) :
+theorem errors.New.wp_proofExcl [errors_sem : errors.Assumptions] (msg : GoString) :
     {{ (True : IProp GF) }}
       (App (Val (@! errors.New)) (Val #msg))
     {{ (x : Loc), RET #(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x);

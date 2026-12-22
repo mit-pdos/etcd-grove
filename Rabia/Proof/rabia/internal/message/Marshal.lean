@@ -2,7 +2,7 @@
 (Ported from dsverify-lab `examples/rabia/proof/Proof/rabia/internal/message/Marshal.lean`, run `rabia-r1wake-1`.)
 
 The frozen `Marshal` specs at the run's package instances (prover C1): the generic proofs
-(`*.Marshal.wp_gen`, which take `isPkgInit math/bits`) with `isPkgInit math/bits` from
+(`*.Marshal.wp_proofGen`, which take `isPkgInit math/bits`) with `isPkgInit math/bits` from
 `isPkgInit message` (the run's instance includes its imports').
 -/
 module
@@ -31,7 +31,7 @@ theorem Command.Marshal.wp_proof : Command.Marshal.spec (GF := GF) := by
   iintro %Φ ⟨#Hpkg, Hl, #Hrep, %hb⟩ HΦ
   ihave #Hbits : isPkgInit (PROP := IProp GF) pkg_id.math.bits $$ []
   · iPkgInit
-  iapply (Command.Marshal.wp_gen l v c dq hb) $$ [Hl] HΦ
+  iapply (Command.Marshal.wp_proofGen l v c dq hb) $$ [Hl] HΦ
   iframe
   isplitl []; · iexact Hpkg
   isplitl []; · iexact Hbits
@@ -42,7 +42,7 @@ theorem Msg.Marshal.wp_proof : Msg.Marshal.spec (GF := GF) := by
   iintro %Φ ⟨#Hpkg, Hl, #Hrep, %hb⟩ HΦ
   ihave #Hbits : isPkgInit (PROP := IProp GF) pkg_id.math.bits $$ []
   · iPkgInit
-  iapply (Msg.Marshal.wp_gen l v m dq hb) $$ [Hl] HΦ
+  iapply (Msg.Marshal.wp_proofGen l v m dq hb) $$ [Hl] HΦ
   iframe
   isplitl []; · iexact Hpkg
   isplitl []; · iexact Hbits

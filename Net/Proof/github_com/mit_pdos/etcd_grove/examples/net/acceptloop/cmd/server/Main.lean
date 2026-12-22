@@ -20,7 +20,7 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open github_com.mit_pdos.etcd_grove.examples.net.wire (G)
 open github_com.mit_pdos.etcd_grove.examples.net.acceptloop (srvAddr echoInvs eof_init
-  wp_Serve)
+  Serve.wp_proof)
 
 namespace github_com.mit_pdos.etcd_grove.examples.net.acceptloop.cmd.server
 
@@ -35,7 +35,7 @@ variable [go.BasicIntoValInj]
 
 /-- The server node's program: the accept loop at `SrvAddr`, on the host the plan puts it at (a
 `Listen` of `SrvAddr` listens at it, `ListenAt`). -/
-theorem wp_main
+theorem main.wp_proof
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_ReadFull : wire.ReadFull.spec (GF := GF) (hG := hG))
@@ -56,7 +56,7 @@ theorem wp_main
   · iPkgInit
   icases wire.ed_init $$ Hwire with ⟨%ed, #Hed⟩
   (try wp_auto)
-  wp_apply wp_Serve wp_Listen wp_Accept wp_ReadFull wp_Write wp_Close γm eof ed $$ []
+  wp_apply Serve.wp_proof wp_Listen wp_Accept wp_ReadFull wp_Write wp_Close γm eof ed $$ []
   · iframe Hinvs Heof Hed
     ipureintro; exact Hla
   (try wp_auto)

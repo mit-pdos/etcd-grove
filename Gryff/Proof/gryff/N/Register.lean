@@ -45,7 +45,7 @@ theorem genericOk_clients (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.
 
 set_option goose.wp.extras true
 
-theorem GetClientWriter_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
+theorem genericsmr.Replica.GetClientWriter.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     (r gR h : Loc) (cid : w32) (w : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ genericOk γ ρ k r gR h ∗
         writerIs ρ cid w }}

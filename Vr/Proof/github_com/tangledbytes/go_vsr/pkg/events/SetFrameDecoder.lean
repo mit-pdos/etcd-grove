@@ -42,7 +42,7 @@ theorem kitFrameDecoder_ne_nil [examples.vsrwire.Assumptions] : kitFrameDecoder 
   rw [h, go.intoVal_unfold GoFunc] at e
   simp [func.nil, examples.vsrwire.decodeFrame.impl] at e
 
-theorem wp_SetFrameDecoder [examples.vsrwire.Assumptions] :
+theorem SetFrameDecoder.wp_proof [examples.vsrwire.Assumptions] :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.events }}
       (App (Val (@! SetFrameDecoder)) (Val #kitFrameDecoder))
     {{ RET #(); frameDecoderSet }} := by
@@ -100,7 +100,7 @@ theorem wp_SetFrameDecoder [examples.vsrwire.Assumptions] :
 /-- The hypothesis of `vsrwire`'s generated initializers, from the proof. -/
 instance setFrameDecoderHyp_inst [examples.vsrwire.Assumptions] :
     examples.vsrwire.SetFrameDecoderHyp (GF := GF) :=
-  ⟨wp_SetFrameDecoder⟩
+  ⟨SetFrameDecoder.wp_proof⟩
 
 end proof
 

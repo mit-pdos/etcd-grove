@@ -9,8 +9,8 @@ Lean-first (no Rocq counterpart).
 - `invalidErrMsg err key msg`: `NewInvalidObjError(key, msg)`'s error, with its inner
   `errors.New(msg)` (an `*errorString` holding `msg`, read-only); `invalidErrMsg_is` forgets the
   message (`invalidErrIs`).
-- `wp_New_errorString_ro`: `errors.New(msg)` with its `errorString` read-only (as
-  `wp_New_errorString_cell`, keeping the whole struct).
+- `errors.New.wp_proofErrorStringRo`: `errors.New(msg)` with its `errorString` read-only (as
+  `errors.New.wp_proofErrorStringCell`, keeping the whole struct).
 - `sprintfOut_lit`, `sprintfOut_v2`: the output of `Sprintf` on a literal without `%`, and on
   `pre%vmid%v` with two string arguments (local; candidates for Perennial's `fmt`,
   `notes/perennial-changes.md`).
@@ -113,9 +113,9 @@ variable [sem : go.Semantics]
 variable [errors_sem : _root_.Perennial.errors.Assumptions]
 
 open Iris.ProgramLogic Iris.Std Iris.ProofMode in
-/-- **`errors.New(msg)`, its `errorString` read-only** (`wp_New_errorString_cell`'s proof, keeping
+/-- **`errors.New(msg)`, its `errorString` read-only** (`errors.New.wp_proofErrorStringCell`'s proof, keeping
 the whole struct). -/
-theorem wp_New_errorString_ro (msg : GoString) :
+theorem errors.New.wp_proofErrorStringRo (msg : GoString) :
     {{ (True : IProp GF) }}
       (App (Val (@! _root_.Perennial.errors.New)) (Val #msg))
     {{ (x : Loc), RET #(interface.mkOk

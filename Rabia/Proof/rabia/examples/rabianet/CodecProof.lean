@@ -158,7 +158,7 @@ local notation "kpkg" => pkg_id.rabia.examples.rabianet
 
 set_option goose.wp.extras true
 
-theorem wp_putU64 (b : GoSlice) (L : List w8) (hL : L.length = 8) (x : w64) :
+theorem putU64.wp_proof (b : GoSlice) (L : List w8) (hL : L.length = 8) (x : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ b ↦* L }}
       (App (App (Val (@! rabia.examples.rabianet.putU64)) (Val #b)) (Val #x))
     {{ RET #(); b ↦* u64Le x }} := by
@@ -199,7 +199,7 @@ theorem wp_putU64 (b : GoSlice) (L : List w8) (hL : L.length = 8) (x : w64) :
     iapply HΦ
     iexact Hb
 
-theorem wp_getU64 (b : GoSlice) (bs : List w8) (dq : DFrac) (h : 8 ≤ bs.length) :
+theorem getU64.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (h : 8 ≤ bs.length) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ b ↦*{dq} bs }}
       (App (Val (@! rabia.examples.rabianet.getU64)) (Val #b))
     {{ RET #(leToU64 (bs.take 8)); b ↦*{dq} bs }} := by
@@ -281,7 +281,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
         Option.toList_some, List.tail_cons]
       wp_auto
       wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
-      wp_apply wp_putU64 (slice.slice b w8 (W64 1) b.len) (List.replicate 8 (W8 0)) (by simp)
+      wp_apply putU64.wp_proof (slice.slice b w8 (W64 1) b.len) (List.replicate 8 (W8 0)) (by simp)
         (W64 k.length) $$ [$Hb2] as Hb2
       ihave Hb := (ownSlice_split_all (W64 1) b (DFrac.own 1) (W8 1 :: u64Le (W64 k.length)) h1).2
         $$ [Hb1 Hb2]
@@ -316,7 +316,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
         Option.toList_some, List.tail_cons]
       wp_auto
       wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
-      wp_apply wp_putU64 (slice.slice b w8 (W64 1) b.len) (List.replicate 8 (W8 0)) (by simp)
+      wp_apply putU64.wp_proof (slice.slice b w8 (W64 1) b.len) (List.replicate 8 (W8 0)) (by simp)
         (W64 k.length) $$ [$Hb2] as Hb2
       ihave Hb := (ownSlice_split_all (W64 1) b (DFrac.own 1) (W8 0 :: u64Le (W64 k.length)) h1).2
         $$ [Hb1 Hb2]
@@ -366,7 +366,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
     icases (ownSlice_split_all (W64 1) b _ _ h1).1 $$ Hb with ⟨Hb1, Hb2⟩
     rw [show sint.nat (W64 1) = 1 from rfl, List.take_one, List.drop_one, List.head?_cons,
       Option.toList_some, List.tail_cons]
-    wp_apply wp_getU64 _ _ dq (by simp [u64Le_length]) $$ [$Hb2] as Hb2
+    wp_apply getU64.wp_proof _ _ dq (by simp [u64Le_length]) $$ [$Hb2] as Hb2
     ihave Hb := (ownSlice_split_all (W64 1) b dq
       ((if p then W8 1 else W8 0) :: (u64Le (W64 k.length) ++ k ++ v)) h1).2 $$ [Hb1 Hb2]
     · rw [show sint.nat (W64 1) = 1 from rfl, List.take_one, List.drop_one, List.head?_cons,
@@ -560,7 +560,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
 
 /-! ## The generator -/
 
-theorem wp_mix (c r : w64) :
+theorem mix.wp_proof (c r : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (App (Val (@! rabia.examples.rabianet.mix)) (Val #c)) (Val #r))
     {{ (x : w64), RET #x; True }} := by
@@ -569,14 +569,14 @@ theorem wp_mix (c r : w64) :
   iapply HΦ
   itrivial
 
-theorem wp_Gen (c j : w64) :
+theorem Gen.wp_proof (c j : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (App (Val (@! rabia.examples.rabianet.Gen)) (Val #c)) (Val #j))
     {{ (x : In), RET #x; ⌜∃ i : KIn, x = inVal i.1⌝ }} := by
   wp_start
   wp_auto
-  wp_apply wp_mix as %m -
-  wp_apply wp_digit $$ [] as %d %hd
+  wp_apply mix.wp_proof as %m -
+  wp_apply digit.wp_proof $$ [] as %d %hd
   have hk : ([107#8, 101#8, 121#8, 48#8, 48#8, 48#8, 48#8] ++ d : GoString).length = 8 := by
     simp [hd]
   wp_if_destruct
@@ -625,7 +625,7 @@ theorem gens.wp_proof : gens.spec (GF := GF) (hG := hG) := by
     rw [show sint.Z (W64 0) = 0 from rfl]; omega)]
   wp_auto
   wp_if_destruct
-  · wp_apply wp_Gen as %x %hx
+  · wp_apply Gen.wp_proof as %x %hx
     iapply HΦ'
     imodintro
     ipureintro
@@ -658,7 +658,7 @@ theorem gens.wp_proof : gens.spec (GF := GF) (hG := hG) := by
       · ipureintro; simp [Hvl]
     imodintro
     wp_auto
-    wp_apply wp_Gen as %x %hx
+    wp_apply Gen.wp_proof as %x %hx
     iapply HΦ'
     imodintro
     ipureintro

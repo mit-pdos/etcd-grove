@@ -38,7 +38,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- From a view before `nv`: in view change to `nv`. -/
-theorem replica.wp_initiateViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
+theorem replica.Replica.initiateViewChange.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
     (v : replica.Replica)
     (nv : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
@@ -136,7 +136,7 @@ theorem replica.wp_initiateViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (
     · iexact member
     wp_log
     ihave #Ham := BI.BigSepL.bigSepL_lookup Hm_lookup $$ Haddrs
-    wp_apply (replica.wp_sendStartViewChange H rp vf γ tcp C F m nv) $$ [Hr Hsender]
+    wp_apply (replica.Replica.sendStartViewChange.wp_proof H rp vf γ tcp C F m nv) $$ [Hr Hsender]
       as %err ⟨Hr, Hsender, #Herr⟩
     · iframe Hr Hsender Ham
       isplitl []

@@ -18,7 +18,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [replica.Assumptions]
 
-theorem dlog.Logger.Println.spec_holds : dlog.Logger.Println.spec (GF := GF) := by
+theorem dlog.Logger.Println.wp_proofHolds : dlog.Logger.Println.spec (GF := GF) := by
   intro l lg v
   wp_start as #Hl
   ihave %Hln := typedPointsto_not_null _ _ _ $$ Hl
@@ -28,7 +28,7 @@ theorem dlog.Logger.Println.spec_holds : dlog.Logger.Println.spec (GF := GF) := 
   wp_auto
   wp_end
 
-theorem dlog.Logger.Printf.spec_holds : dlog.Logger.Printf.spec (GF := GF) := by
+theorem dlog.Logger.Printf.wp_proofHolds : dlog.Logger.Printf.spec (GF := GF) := by
   intro l lg format v
   wp_start as #Hl
   ihave %Hln := typedPointsto_not_null _ _ _ $$ Hl
@@ -38,7 +38,7 @@ theorem dlog.Logger.Printf.spec_holds : dlog.Logger.Printf.spec (GF := GF) := by
   wp_auto
   wp_end
 
-theorem dlog.Logger.Fatal.spec_holds : dlog.Logger.Fatal.spec (GF := GF) := by
+theorem dlog.Logger.Fatal.wp_proofHolds : dlog.Logger.Fatal.spec (GF := GF) := by
   intro l lg v
   wp_start as #Hl
   ihave %Hln := typedPointsto_not_null _ _ _ $$ Hl

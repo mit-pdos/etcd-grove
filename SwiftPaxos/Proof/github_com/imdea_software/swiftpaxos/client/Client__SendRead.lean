@@ -31,7 +31,7 @@ theorem client.Client.SendRead.wp_proof
   iunfold client.sendSt at Hsend
   icases Hsend with ⟨%lg, %ld, %ssl, %wsl, %wrs, #Hcid, Hrest⟩
   wp_auto
-  wp_apply wp_NIL as %vsl Hv
+  wp_apply NIL.wp_proof as %vsl Hv
   ipersist Hv
   have hs1 : W32 ((s : Int) - 1) + W32 1 = W32 (s : Int) := by word
   rw [hs1]

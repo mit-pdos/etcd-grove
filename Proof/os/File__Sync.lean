@@ -61,7 +61,7 @@ theorem os.File.Sync.wp_proof : os.File.Sync.spec (GF := GF) (hG := hG) := by
   · have he0' : ¬ e = W64 0 := he.1
     simp only [decide_eq_false he0', Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno_ok _ inner name e he0' $$ Hn Hsys as %pe #Hok
+    wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he0' $$ Hn Hsys as %pe #Hok
     try wp_auto
     wp_for_post
     ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
@@ -95,7 +95,7 @@ private abbrev os.File.Sync.tripleNEB : Prop :=
   {{ RET #(interface.nil : GoInterface); os.ownFile f fd name dqf ∗ osFd fd dq d ∗
       ∃ c, osMeta d.ino (DFrac.own 1) (m.bsynced c) }}
 
-private theorem os.File.Sync.wp_oldB : os.File.Sync.tripleOldB (GF := GF) (hG := hG) := by
+private theorem os.File.Sync.wp_proofOldB : os.File.Sync.tripleOldB (GF := GF) (hG := hG) := by
   intro f fd name dqf dq d m
   unfold os.ownFile
   wp_start as ⟨#Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hosfd, Hm⟩
@@ -131,7 +131,7 @@ private theorem os.File.Sync.wp_oldB : os.File.Sync.tripleOldB (GF := GF) (hG :=
   · have he0' : ¬ e = W64 0 := he.1
     simp only [decide_eq_false he0', Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno_ok _ inner name e he0' $$ Hn Hsys as %pe #Hok
+    wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he0' $$ Hn Hsys as %pe #Hok
     try wp_auto
     wp_for_post
     ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
@@ -144,7 +144,7 @@ private theorem os.File.Sync.wp_oldB : os.File.Sync.tripleOldB (GF := GF) (hG :=
     iframe
     ipureintro; intro h; cases h
 
-private theorem os.File.Sync.wp_NEB : os.File.Sync.tripleNEB (GF := GF) (hG := hG) := by
+private theorem os.File.Sync.wp_proofNEB : os.File.Sync.tripleNEB (GF := GF) (hG := hG) := by
   intro Sio _ hS f fd name dqf dq d m
   unfold os.ownFile
   wp_start as ⟨#Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hosfd, Hm⟩
@@ -170,7 +170,7 @@ theorem os.File.Sync.wp_proofB : os.File.Sync.specB (GF := GF) (hG := hG) := by
   by_cases hne : FsNoErr
   · obtain ⟨Sio, hSio, hs1, hs2, hsp⟩ := hne
     haveI := hs1
-    iapply os.File.Sync.wp_NEB Sio hSio f fd name dqf dq d m $$ Hpre
+    iapply os.File.Sync.wp_proofNEB Sio hSio f fd name dqf dq d m $$ Hpre
     inext
     iintro ⟨Hfo, Hfd, %c, Hm⟩
     iapply HΦ
@@ -180,7 +180,7 @@ theorem os.File.Sync.wp_proofB : os.File.Sync.specB (GF := GF) (hG := hG) := by
       · ipureintro; rfl
       iexists c; iexact Hm
     · simp only [fmtErrorOkOrNil]; itrivial
-  · iapply os.File.Sync.wp_oldB f fd name dqf dq d m $$ Hpre
+  · iapply os.File.Sync.wp_proofOldB f fd name dqf dq d m $$ Hpre
     inext
     iintro %err ⟨Hfo, Hfd, Hr, #Hok⟩
     iapply HΦ

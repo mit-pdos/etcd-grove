@@ -39,7 +39,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem bootstrapClusterWithWAL.wp_run (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF)
+theorem bootstrapClusterWithWAL.wp_proofRun (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF)
     (hMD : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG))
     (hIDW : runProbe cfg Q)
     (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG))
@@ -196,7 +196,7 @@ theorem bootstrapClusterWithWAL.wp_proof
     (hSetID : membership.RaftCluster.SetID.spec (GF := GF) (hG := hG)) :
     bootstrapClusterWithWAL.spec (GF := GF) (hG := hG) := by
   intro cfg
-  refine bootstrapClusterWithWAL.wp_run cfg _ hMD ?_ hErrorf hSD hWALDir hStr hWarn hWML hNC hMembers hVMLC hSetID
+  refine bootstrapClusterWithWAL.wp_proofRun cfg _ hMD ?_ hErrorf hSD hWALDir hStr hWarn hWML hNC hMembers hVMLC hSetID
   unfold runProbe
   rcases hfs : backend.theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [bootFs.memberProbe, backend.onFs_none hfs]

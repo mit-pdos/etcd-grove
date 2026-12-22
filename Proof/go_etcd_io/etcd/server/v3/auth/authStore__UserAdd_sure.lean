@@ -52,7 +52,7 @@ theorem userOptsAt_agree (o : Loc) (b1 b2 : Bool) :
       ipureintro
       first | exact h | exact h.2 | simpa using h
 
-theorem auth.authStore.UserAdd.wp_sure
+theorem auth.authStore.UserAdd.wp_proofSure
     (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_selectPassword : auth.authStore.selectPassword.spec (GF := GF) (hG := hG))

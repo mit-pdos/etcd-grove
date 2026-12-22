@@ -50,7 +50,7 @@ abbrev apply.uberApplier.Apply.callSpecL : Prop :=
       apply.resTrace ar ∗ apply.applyResultIs rq v3 x.log ar out ∗ W ∗
       apply.adminOut Own γa E.authMode hs rq v3 ar k out ∗ apply.adminRejErr ar out }}
 
-theorem apply.uberApplier.Apply.wp_callL
+theorem apply.uberApplier.Apply.wp_proofCallL
     (hD : apply.uberApplier.dispatch.callSpec (GF := GF) (hG := hG)) :
     apply.uberApplier.Apply.callSpecL (GF := GF) (hG := hG) := by
   intro AG E Ch p opts x r rq skip v3 Pre Post W γa hs Own L hsplit

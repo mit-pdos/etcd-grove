@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/google_golang_org/protobuf/proto/MarshalPb.lean` (#37 S3c-generic, 2026-12-03; until then
 the trust-boundary axiom): `Marshal(m)` of a non-nil interface is `MarshalOptions{}.modelMarshal(nil,
-modelOf(m))` (`models/protobuf-go/proto/encode.go`, `model.go`: `wp_modelMarshal_pb`, over the premise
+modelOf(m))` (`models/protobuf-go/proto/encode.go`, `model.go`: `MarshalOptions.modelMarshal.wp_proofPb`, over the premise
 `PbCodecOk I`), then, for an empty result, `modelEmptyBytes`: `nil` for a nil `*T` (`PbModelIsNil`), else
 `emptyBuf[:]`, non-nil since `emptyBuf`'s address is not (`proto`'s package fact).
 -/
@@ -37,8 +37,8 @@ theorem proto.MarshalPb.wp_proof : proto.MarshalPb.spec (GF := GF) (hG := hG) :=
   ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
   ihave Hnilc := ownSliceCap_nil (V := w8) (GF := GF)
   wp_auto
-  wp_apply (wp_modelOf_pb I hty l)
-  wp_apply (wp_modelMarshal_pb I hok _ rfl rfl l c slice.nil [] hm (by simpa using hs))
+  wp_apply (modelOf.wp_proofPb I hty l)
+  wp_apply (MarshalOptions.modelMarshal.wp_proofPb I hok _ rfl rfl l c slice.nil [] hm (by simpa using hs))
     $$ [$Hro $Hnil $Hnilc] as %out ⟨Hout, Hcap, -⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hout
   simp only [List.nil_append] at Hlen ⊢

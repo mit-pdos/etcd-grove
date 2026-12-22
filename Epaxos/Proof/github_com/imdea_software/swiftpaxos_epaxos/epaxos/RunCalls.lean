@@ -80,7 +80,7 @@ theorem wp_deliverCall (k : MsgKind) (meth : GoString) (hs : HandlerSpec (GF := 
   unfold lockSt
   iexact Hpost
 
-/-- The commit's critical section (`wp_handleCommit`). -/
+/-- The commit's critical section (`Replica.handleCommit.wp_proof`). -/
 theorem wp_commitCall [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hP : dlog.Logger.Printf.spec (GF := GF)) (hS : CmdStringSpec (GF := GF)) (γ : EpNames)
     (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF)
     (ord : List w32) (l : Loc) (m : Msg) (fr n : Nat)
@@ -104,7 +104,7 @@ theorem wp_commitCall [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hP
   rw [hm]
   icases outsOk_noSend γ i _ (hCommit_noSend _ c) $$ Houts with ⟨Hidle, Houts⟩
   unfold ownMsg
-  wp_apply (wp_handleCommit hP hS γ i r _ l c rr L p Rext hw) $$ [$Hpk $Hrr $Hfw $Hrep $Hm $Houts]
+  wp_apply (Replica.handleCommit.wp_proof hP hS γ i r _ l c rr L p Rext hw) $$ [$Hpk $Hrr $Hfw $Hrep $Hm $Houts]
     as Hrep
   iapply HΦ
   unfold lockSt

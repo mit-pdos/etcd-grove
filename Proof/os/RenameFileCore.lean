@@ -33,7 +33,7 @@ set_option hygiene false in
 /-- `wp_linkError`: the model's inline `&LinkError{"rename", old, new, modelErrno(e)}` (as an `error`):
 `modelErrno`, then the allocation of a fresh `*LinkError` at `le` (its points-to `Hle` dropped). -/
 macro "wp_linkError" : tactic => `(tactic| (
-  wp_apply os.wp_modelErrno
+  wp_apply os.modelErrno.wp_proof
   (try wp_auto)
   wp_alloc le as Hle
   iclear Hle
@@ -46,7 +46,7 @@ in context (unhygienic). Needs a `wp_fupd`
 goal's update: run it where the goal is a `WP` (it applies `wp_fupd` itself). -/
 macro "wp_linkError_ok" he:term : tactic => `(tactic| (
   iapply wp_fupd
-  wp_apply os.wp_modelErrno
+  wp_apply os.modelErrno.wp_proof
   (try wp_auto)
   wp_alloc le as Hle
   iStructNamed Hle

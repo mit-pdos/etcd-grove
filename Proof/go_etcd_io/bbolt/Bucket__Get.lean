@@ -37,7 +37,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-theorem Bucket.Get.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hagree : ViewOfRdAgree (GF := GF))
+theorem Bucket.Get.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hagree : ViewOfRdAgree (GF := GF))
     (hcur : Bucket.Cursor_i.spec (GF := GF) (hG := hG))
     (hseek : Cursor.seek_r.spec (GF := GF) (hG := hG))
     (hEq : bytes.Equal.spec (GF := GF) (hG := hG))
@@ -196,7 +196,7 @@ handle's bucket (its registry entry, `wtxWQ_handle`, and `hD1`: the bucket `n` i
 `Bucket.Cursor_i`, `seek_w.specQ` on it, the flags, `bytes.Equal`; the key's lookup is decided by
 the entry `seek` returns (`PubW.wget_lookup`). `hD1` is `gensOK`'s third clause (maintainer 14),
 worded as it will be; once it lands it is discharged by `gensOK`. -/
-theorem Bucket.Get.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+theorem Bucket.Get.wp_proofWriter [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hcur : Bucket.Cursor_i.spec (GF := GF) (hG := hG))
     (hseek : Cursor.seek_w.specQ (GF := GF) (hG := hG))
     (hEq : bytes.Equal.spec (GF := GF) (hG := hG))
@@ -358,9 +358,9 @@ theorem Bucket.Get.wp_proof (hcur : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt f
     Bucket.Get.spec (GF := GF) (hG := hG) := by
   intro _ _ _ tx γ q T b n m key kb dk
   by_cases hrw : T.rw = true
-  · exact Bucket.Get.wp_writer hcur hseekw hEq tx γ q T b n m key kb dk hrw
+  · exact Bucket.Get.wp_proofWriter hcur hseekw hEq tx γ q T b n m key kb dk hrw
       (fun X h => gensOK_handle_bktLoc T X h)
-  · exact Bucket.Get.wp_reader viewOfRdAgree_holds hcur hseek hEq tx γ q T b n m key kb dk
+  · exact Bucket.Get.wp_proofReader viewOfRdAgree_holds hcur hseek hEq tx γ q T b n m key kb dk
       (Bool.eq_false_iff.2 hrw)
 
 end proof

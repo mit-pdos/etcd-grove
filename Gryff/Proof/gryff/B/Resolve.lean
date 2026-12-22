@@ -69,7 +69,7 @@ theorem replicaProph_congr {γ : ProtoNames} {k : Fin nR} {p : ProphId} {tr : Li
     replicaProph (GF := GF) γ k p tr ws ⊢ replicaProph (GF := GF) γ k p tr ws' := by
   rw [h]
 
-theorem wp_resolveTag (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveTag.wp_proof (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Tag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -92,7 +92,7 @@ theorem wp_resolveTag (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr
   iframe
 
 
-theorem wp_resolveValTag (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveValTag.wp_proof (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.ValTag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -104,7 +104,7 @@ theorem wp_resolveValTag (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) 
   iStructNamed Hg
   wp_auto
   rp_step
-  wp_apply wp_resolveTag $$ [Hp T] as ⟨Hp, T⟩
+  wp_apply Replica.resolveTag.wp_proof $$ [Hp T] as ⟨Hp, T⟩
   · iframe; iframe #
   iapply HΦ
   isplitr [V T]
@@ -114,7 +114,7 @@ theorem wp_resolveValTag (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) 
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem wp_resolveDep (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveDep.wp_proof (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Dep) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -126,7 +126,7 @@ theorem wp_resolveDep (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr
   iStructNamed Hg
   wp_auto
   rp_step
-  wp_apply wp_resolveValTag $$ [Hp Vt] as ⟨Hp, Vt⟩
+  wp_apply Replica.resolveValTag.wp_proof $$ [Hp Vt] as ⟨Hp, Vt⟩
   · iframe; iframe #
   iapply HΦ
   isplitr [Key Vt]
@@ -136,7 +136,7 @@ theorem wp_resolveDep (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem wp_resolveRead1_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveRead1.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Read1Proxied) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -151,10 +151,10 @@ theorem wp_resolveRead1_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId)
   rp_step
   rp_step
   rp_step
-  wp_apply wp_resolveDep $$ [Hp D] as ⟨Hp, D⟩
+  wp_apply Replica.resolveDep.wp_proof $$ [Hp D] as ⟨Hp, D⟩
   · iframe; iframe #
   rp_step
-  wp_apply wp_resolveValTag $$ [Hp Vt] as ⟨Hp, Vt⟩
+  wp_apply Replica.resolveValTag.wp_proof $$ [Hp Vt] as ⟨Hp, Vt⟩
   · iframe; iframe #
   iapply HΦ
   isplitl [Hp]
@@ -182,7 +182,7 @@ theorem resolveRead1_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, Hg, %Hgm⟩
-  wp_apply wp_resolveRead1_g $$ [Hp Hg] as ⟨Hp, Hg⟩
+  wp_apply Replica.resolveRead1.wp_proofG $$ [Hp Hg] as ⟨Hp, Hg⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -192,7 +192,7 @@ theorem resolveRead1_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   ipureintro; rfl
 
 
-theorem wp_resolveRead2_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveRead2.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Read2Proxied) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -207,7 +207,7 @@ theorem wp_resolveRead2_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId)
   rp_step
   rp_step
   rp_step
-  wp_apply wp_resolveValTag $$ [Hp Vt] as ⟨Hp, Vt⟩
+  wp_apply Replica.resolveValTag.wp_proof $$ [Hp Vt] as ⟨Hp, Vt⟩
   · iframe; iframe #
   rp_step
   iapply HΦ
@@ -226,7 +226,7 @@ theorem resolveRead2_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, Hg, %Hgm⟩
-  wp_apply wp_resolveRead2_g $$ [Hp Hg] as ⟨Hp, Hg⟩
+  wp_apply Replica.resolveRead2.wp_proofG $$ [Hp Hg] as ⟨Hp, Hg⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -235,7 +235,7 @@ theorem resolveRead2_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveRead1Reply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveRead1Reply.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Read1Reply) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -250,7 +250,7 @@ theorem wp_resolveRead1Reply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : Pro
   rp_step
   rp_step
   rp_step
-  wp_apply wp_resolveValTag $$ [Hp Vt] as ⟨Hp, Vt⟩
+  wp_apply Replica.resolveValTag.wp_proof $$ [Hp Vt] as ⟨Hp, Vt⟩
   · iframe; iframe #
   iapply HΦ
   isplitl [Hp]
@@ -268,7 +268,7 @@ theorem resolveRead1Reply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, Hg, %Hgm⟩
-  wp_apply wp_resolveRead1Reply_g $$ [Hp Hg] as ⟨Hp, Hg⟩
+  wp_apply Replica.resolveRead1Reply.wp_proofG $$ [Hp Hg] as ⟨Hp, Hg⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -277,7 +277,7 @@ theorem resolveRead1Reply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveRead2Reply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveRead2Reply.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Read2Reply) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -307,7 +307,7 @@ theorem resolveRead2Reply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, Hg, %Hgm⟩
-  wp_apply wp_resolveRead2Reply_g $$ [Hp Hg] as ⟨Hp, Hg⟩
+  wp_apply Replica.resolveRead2Reply.wp_proofG $$ [Hp Hg] as ⟨Hp, Hg⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -316,7 +316,7 @@ theorem resolveRead2Reply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveWrite1_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveWrite1.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Write1Proxied) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -332,7 +332,7 @@ theorem wp_resolveWrite1_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId
   rp_step
   rp_step
   rp_step
-  wp_apply wp_resolveDep $$ [Hp D] as ⟨Hp, D⟩
+  wp_apply Replica.resolveDep.wp_proof $$ [Hp D] as ⟨Hp, D⟩
   · iframe; iframe #
   rp_step
   iapply HΦ
@@ -351,7 +351,7 @@ theorem resolveWrite1_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, Hg, %Hgm⟩
-  wp_apply wp_resolveWrite1_g $$ [Hp Hg] as ⟨Hp, Hg⟩
+  wp_apply Replica.resolveWrite1.wp_proofG $$ [Hp Hg] as ⟨Hp, Hg⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -360,7 +360,7 @@ theorem resolveWrite1_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveWrite2_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveWrite2.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Write2Proxied) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -375,7 +375,7 @@ theorem wp_resolveWrite2_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId
   rp_step
   rp_step
   rp_step
-  wp_apply wp_resolveValTag $$ [Hp Vt] as ⟨Hp, Vt⟩
+  wp_apply Replica.resolveValTag.wp_proof $$ [Hp Vt] as ⟨Hp, Vt⟩
   · iframe; iframe #
   rp_step
   iapply HΦ
@@ -394,7 +394,7 @@ theorem resolveWrite2_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, Hg, %Hgm⟩
-  wp_apply wp_resolveWrite2_g $$ [Hp Hg] as ⟨Hp, Hg⟩
+  wp_apply Replica.resolveWrite2.wp_proofG $$ [Hp Hg] as ⟨Hp, Hg⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -403,7 +403,7 @@ theorem resolveWrite2_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveWrite1Reply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveWrite1Reply.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Write1Reply) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -417,7 +417,7 @@ theorem wp_resolveWrite1Reply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : Pr
   rp_step
   rp_step
   rp_step
-  wp_apply wp_resolveValTag $$ [Hp Vt] as ⟨Hp, Vt⟩
+  wp_apply Replica.resolveValTag.wp_proof $$ [Hp Vt] as ⟨Hp, Vt⟩
   · iframe; iframe #
   iapply HΦ
   isplitl [Hp]
@@ -435,7 +435,7 @@ theorem resolveWrite1Reply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, Hg, %Hgm⟩
-  wp_apply wp_resolveWrite1Reply_g $$ [Hp Hg] as ⟨Hp, Hg⟩
+  wp_apply Replica.resolveWrite1Reply.wp_proofG $$ [Hp Hg] as ⟨Hp, Hg⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -444,7 +444,7 @@ theorem resolveWrite1Reply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveWrite2Reply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveWrite2Reply.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Write2Reply) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -475,7 +475,7 @@ theorem resolveWrite2Reply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, Hg, %Hgm⟩
-  wp_apply wp_resolveWrite2Reply_g $$ [Hp Hg] as ⟨Hp, Hg⟩
+  wp_apply Replica.resolveWrite2Reply.wp_proofG $$ [Hp Hg] as ⟨Hp, Hg⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -484,7 +484,7 @@ theorem resolveWrite2Reply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolvePreAcceptOK_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolvePreAcceptOK.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.epaxosproto.PreAcceptOK) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -513,7 +513,7 @@ theorem resolvePreAcceptOK_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, Hg, %Hgm⟩
-  wp_apply wp_resolvePreAcceptOK_g $$ [Hp Hg] as ⟨Hp, Hg⟩
+  wp_apply Replica.resolvePreAcceptOK.wp_proofG $$ [Hp Hg] as ⟨Hp, Hg⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -522,7 +522,7 @@ theorem resolvePreAcceptOK_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveAcceptReply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveAcceptReply.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.epaxosproto.AcceptReply) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -554,7 +554,7 @@ theorem resolveAcceptReply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, Hg, %Hgm⟩
-  wp_apply wp_resolveAcceptReply_g $$ [Hp Hg] as ⟨Hp, Hg⟩
+  wp_apply Replica.resolveAcceptReply.wp_proofG $$ [Hp Hg] as ⟨Hp, Hg⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -563,7 +563,7 @@ theorem resolveAcceptReply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolvePrepare_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolvePrepare.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.epaxosproto.Prepare) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -595,7 +595,7 @@ theorem resolvePrepare_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, Hg, %Hgm⟩
-  wp_apply wp_resolvePrepare_g $$ [Hp Hg] as ⟨Hp, Hg⟩
+  wp_apply Replica.resolvePrepare.wp_proofG $$ [Hp Hg] as ⟨Hp, Hg⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -604,7 +604,7 @@ theorem resolvePrepare_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iframe
   ipureintro; rfl
 
-theorem wp_resolveExecuted_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveExecuted.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.Executed) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -634,7 +634,7 @@ theorem resolveExecuted_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, Hg, %Hgm⟩
-  wp_apply wp_resolveExecuted_g $$ [Hp Hg] as ⟨Hp, Hg⟩
+  wp_apply Replica.resolveExecuted.wp_proofG $$ [Hp Hg] as ⟨Hp, Hg⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -645,7 +645,7 @@ theorem resolveExecuted_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc)
 
 
 
-theorem resolveRead_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : src.gryffproto.Read) :
+theorem Replica.resolveRead.wp_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : src.gryffproto.Read) :
     resolveSpecB γ k r (App (repMB r go!"resolveRead") (Val #l)) iprop(l ↦ g) (readEvOf g) := by
   intro p tr ws
   unfold repMB
@@ -658,7 +658,7 @@ theorem resolveRead_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : src
   rp_step
   rp_step
   try wp_auto
-  wp_apply +noauto wp_resolveDep $$ [Hp D] as ⟨Hp, D⟩
+  wp_apply +noauto Replica.resolveDep.wp_proof $$ [Hp D] as ⟨Hp, D⟩
   · iframe; iframe #
   try wp_auto
   iapply HΦ
@@ -669,7 +669,7 @@ theorem resolveRead_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : src
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveWrite_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : src.gryffproto.Write) :
+theorem Replica.resolveWrite.wp_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : src.gryffproto.Write) :
     resolveSpecB γ k r (App (repMB r go!"resolveWrite") (Val #l)) iprop(l ↦ g) (writeEvOf g) := by
   intro p tr ws
   unfold repMB
@@ -683,7 +683,7 @@ theorem resolveWrite_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : sr
   rp_step
   rp_step
   try wp_auto
-  wp_apply +noauto wp_resolveDep $$ [Hp D] as ⟨Hp, D⟩
+  wp_apply +noauto Replica.resolveDep.wp_proof $$ [Hp D] as ⟨Hp, D⟩
   · iframe; iframe #
   try wp_auto
   iapply HΦ
@@ -694,7 +694,7 @@ theorem resolveWrite_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : sr
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveRMW_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : src.gryffproto.RMW) :
+theorem Replica.resolveRMW.wp_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : src.gryffproto.RMW) :
     resolveSpecB γ k r (App (repMB r go!"resolveRMW") (Val #l)) iprop(l ↦ g) (rmwEvOf g) := by
   intro p tr ws
   unfold repMB
@@ -707,7 +707,7 @@ theorem resolveRMW_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : src.
   rp_step
   rp_step
   try wp_auto
-  wp_apply +noauto wp_resolveDep $$ [Hp D] as ⟨Hp, D⟩
+  wp_apply +noauto Replica.resolveDep.wp_proof $$ [Hp D] as ⟨Hp, D⟩
   · iframe; iframe #
   rp_step
   rp_step
@@ -720,7 +720,7 @@ theorem resolveRMW_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc) (g : src.
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem resolveForceWrite_proof (γ : GryffNames GF) (k : Fin nR) (r : Loc) :
+theorem Replica.resolveForceWrite.wp_proof (γ : GryffNames GF) (k : Fin nR) (r : Loc) :
     resolveSpecB γ k r (App (repMB r go!"resolveForceWrite") (Val #())) iprop(True) .forceWrite := by
   intro p tr ws
   unfold repMB
@@ -734,7 +734,7 @@ theorem resolveForceWrite_proof (γ : GryffNames GF) (k : Fin nR) (r : Loc) :
     simp [evCodec, encEv]
   itrivial
 
-theorem resolveRecover_proof (γ : GryffNames GF) (k : Fin nR) (r : Loc) (q i : w32) :
+theorem Replica.resolveRecover.wp_proof (γ : GryffNames GF) (k : Fin nR) (r : Loc) (q i : w32) :
     resolveSpecB γ k r (App (App (repMB r go!"resolveRecover") (Val #q)) (Val #i)) iprop(True)
       (.recover q i) := by
   intro p tr ws
@@ -751,7 +751,7 @@ theorem resolveRecover_proof (γ : GryffNames GF) (k : Fin nR) (r : Loc) (q i : 
     simp [evCodec, encEv, ofI32]
   itrivial
 
-theorem resolveExec_proof (γ : GryffNames GF) (k : Fin nR) (r : Loc) (q i : w32) :
+theorem Replica.resolveExec.wp_proof (γ : GryffNames GF) (k : Fin nR) (r : Loc) (q i : w32) :
     resolveSpecB γ k r (App (App (repMB r go!"resolveExec") (Val #q)) (Val #i)) iprop(True)
       (.exec q i) := by
   intro p tr ws
@@ -768,7 +768,7 @@ theorem resolveExec_proof (γ : GryffNames GF) (k : Fin nR) (r : Loc) (q i : w32
     simp [evCodec, encEv, ofI32]
   itrivial
 
-theorem resolveExecuteOverwrite_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc)
+theorem Replica.resolveExecuteOverwrite.wp_proof (γ : GryffNames GF) (k : Fin nR) (r l : Loc)
     (m : model.ExecuteOverwriteM) :
     resolveSpecB γ k r (App (repMB r go!"resolveExecuteOverwrite") (Val #l))
       (msgAt l (.executeOverwrite m)) (.msg (.executeOverwrite m)) := by
@@ -782,7 +782,7 @@ theorem resolveExecuteOverwrite_proof (γ : GryffNames GF) (k : Fin nR) (r l : L
   rp_step
   rp_step
   try wp_auto
-  wp_apply +noauto wp_resolveTag $$ [Hp] as ⟨Hp, -⟩
+  wp_apply +noauto Replica.resolveTag.wp_proof $$ [Hp] as ⟨Hp, -⟩
   · iframe; iframe #
   rp_step
   rp_step
@@ -822,7 +822,7 @@ theorem take_succ_of_get {α : Type} (l : List α) (i : Nat) (x : α) (h : l[i]?
     l.take (i + 1) = l.take i ++ [x] := by
   rw [List.take_add_one, h]; rfl
 
-theorem wp_resolveDeps (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveDeps.wp_proof (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (a : GoArray w32 5) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws }}
@@ -876,7 +876,7 @@ theorem wp_resolveDeps (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (t
     simp
 
 
-theorem wp_resolveCmds (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveCmds.wp_proof (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (sl : GoSlice) (dq : DFrac) (cs : List src.state.Command) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ sl ↦*{dq} cs }}
@@ -941,7 +941,7 @@ theorem wp_resolveCmds (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (t
     simp
 
 
-theorem wp_resolvePreAccept_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolvePreAccept.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq dqs : DFrac) (g : wire.gryffproto.PreAccept.Msg) (s : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗
@@ -961,14 +961,14 @@ theorem wp_resolvePreAccept_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : Prop
   rp_step
   rp_step
   try wp_auto
-  wp_apply +noauto wp_resolveCmds $$ [Hp Hcs] as ⟨Hp, Hcs⟩
+  wp_apply +noauto Replica.resolveCmds.wp_proof $$ [Hp Hcs] as ⟨Hp, Hcs⟩
   · iframe; iframe #
   rp_step
   try wp_auto
-  wp_apply +noauto wp_resolveDeps $$ [Hp] as Hp
+  wp_apply +noauto Replica.resolveDeps.wp_proof $$ [Hp] as Hp
   · iframe; iframe #
   try wp_auto
-  wp_apply +noauto wp_resolveValTag $$ [Hp Base] as ⟨Hp, Base⟩
+  wp_apply +noauto Replica.resolveValTag.wp_proof $$ [Hp Base] as ⟨Hp, Base⟩
   · iframe; iframe #
   try wp_auto
   iapply HΦ
@@ -987,7 +987,7 @@ theorem resolvePreAccept_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc) (m 
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, %s, Hg, #Hcs, %Hgm⟩
-  wp_apply wp_resolvePreAccept_g $$ [Hp Hg Hcs] as ⟨Hp, Hg, Hcs⟩
+  wp_apply Replica.resolvePreAccept.wp_proofG $$ [Hp Hg Hcs] as ⟨Hp, Hg, Hcs⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -996,7 +996,7 @@ theorem resolvePreAccept_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc) (m 
   iframe
   ipureintro; rfl
 
-theorem wp_resolveAccept_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveAccept.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq dqs : DFrac) (g : wire.gryffproto.EAccept.Msg) (s : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗
@@ -1017,13 +1017,13 @@ theorem wp_resolveAccept_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId
   rp_step
   rp_step
   try wp_auto
-  wp_apply +noauto wp_resolveDeps $$ [Hp] as Hp
+  wp_apply +noauto Replica.resolveDeps.wp_proof $$ [Hp] as Hp
   · iframe; iframe #
   try wp_auto
-  wp_apply +noauto wp_resolveCmds $$ [Hp Hcs] as ⟨Hp, Hcs⟩
+  wp_apply +noauto Replica.resolveCmds.wp_proof $$ [Hp Hcs] as ⟨Hp, Hcs⟩
   · iframe; iframe #
   try wp_auto
-  wp_apply +noauto wp_resolveValTag $$ [Hp Base] as ⟨Hp, Base⟩
+  wp_apply +noauto Replica.resolveValTag.wp_proof $$ [Hp Base] as ⟨Hp, Base⟩
   · iframe; iframe #
   try wp_auto
   iapply HΦ
@@ -1042,7 +1042,7 @@ theorem resolveAccept_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc) (m : m
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, %s, Hg, #Hcs, %Hgm⟩
-  wp_apply wp_resolveAccept_g $$ [Hp Hg Hcs] as ⟨Hp, Hg, Hcs⟩
+  wp_apply Replica.resolveAccept.wp_proofG $$ [Hp Hg Hcs] as ⟨Hp, Hg, Hcs⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -1051,7 +1051,7 @@ theorem resolveAccept_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc) (m : m
   iframe
   ipureintro; rfl
 
-theorem wp_resolveCommit_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolveCommit.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq dqs : DFrac) (g : wire.gryffproto.ECommit.Msg) (s : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗
@@ -1069,14 +1069,14 @@ theorem wp_resolveCommit_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId
   rp_step
   rp_step
   try wp_auto
-  wp_apply +noauto wp_resolveCmds $$ [Hp Hcs] as ⟨Hp, Hcs⟩
+  wp_apply +noauto Replica.resolveCmds.wp_proof $$ [Hp Hcs] as ⟨Hp, Hcs⟩
   · iframe; iframe #
   rp_step
   try wp_auto
-  wp_apply +noauto wp_resolveDeps $$ [Hp] as Hp
+  wp_apply +noauto Replica.resolveDeps.wp_proof $$ [Hp] as Hp
   · iframe; iframe #
   try wp_auto
-  wp_apply +noauto wp_resolveValTag $$ [Hp Base] as ⟨Hp, Base⟩
+  wp_apply +noauto Replica.resolveValTag.wp_proof $$ [Hp Base] as ⟨Hp, Base⟩
   · iframe; iframe #
   try wp_auto
   iapply HΦ
@@ -1095,7 +1095,7 @@ theorem resolveCommit_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc) (m : m
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, %s, Hg, #Hcs, %Hgm⟩
-  wp_apply wp_resolveCommit_g $$ [Hp Hg Hcs] as ⟨Hp, Hg, Hcs⟩
+  wp_apply Replica.resolveCommit.wp_proofG $$ [Hp Hg Hcs] as ⟨Hp, Hg, Hcs⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -1104,7 +1104,7 @@ theorem resolveCommit_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc) (m : m
   iframe
   ipureintro; rfl
 
-theorem wp_resolvePrepareReply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolvePrepareReply.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq dqs : DFrac) (g : wire.gryffproto.PrepareReply.Msg) (s : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗
@@ -1127,14 +1127,14 @@ theorem wp_resolvePrepareReply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : P
   rp_step
   rp_step
   try wp_auto
-  wp_apply +noauto wp_resolveCmds $$ [Hp Hcs] as ⟨Hp, Hcs⟩
+  wp_apply +noauto Replica.resolveCmds.wp_proof $$ [Hp Hcs] as ⟨Hp, Hcs⟩
   · iframe; iframe #
   rp_step
   try wp_auto
-  wp_apply +noauto wp_resolveDeps $$ [Hp] as Hp
+  wp_apply +noauto Replica.resolveDeps.wp_proof $$ [Hp] as Hp
   · iframe; iframe #
   try wp_auto
-  wp_apply +noauto wp_resolveValTag $$ [Hp Base] as ⟨Hp, Base⟩
+  wp_apply +noauto Replica.resolveValTag.wp_proof $$ [Hp Base] as ⟨Hp, Base⟩
   · iframe; iframe #
   try wp_auto
   iapply HΦ
@@ -1153,7 +1153,7 @@ theorem resolvePrepareReply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc) 
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, %s, Hg, #Hcs, %Hgm⟩
-  wp_apply wp_resolvePrepareReply_g $$ [Hp Hg Hcs] as ⟨Hp, Hg, Hcs⟩
+  wp_apply Replica.resolvePrepareReply.wp_proofG $$ [Hp Hg Hcs] as ⟨Hp, Hg, Hcs⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm
@@ -1162,7 +1162,7 @@ theorem resolvePrepareReply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc) 
   iframe
   ipureintro; rfl
 
-theorem wp_resolvePreAcceptReply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
+theorem Replica.resolvePreAcceptReply.wp_proofG (γ : ProtoNames) (k : Fin nR) (r : Loc) (p : ProphId) (tr : List Ev)
     (ws : List w64) (l : Loc) (dq : DFrac) (g : src.gryffproto.PreAcceptReply) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p tr ws ∗ l ↦{dq} g }}
@@ -1181,10 +1181,10 @@ theorem wp_resolvePreAcceptReply_g (γ : ProtoNames) (k : Fin nR) (r : Loc) (p :
   rp_step
   rp_step
   try wp_auto
-  wp_apply +noauto wp_resolveDeps $$ [Hp] as Hp
+  wp_apply +noauto Replica.resolveDeps.wp_proof $$ [Hp] as Hp
   · iframe; iframe #
   try wp_auto
-  wp_apply +noauto wp_resolveValTag $$ [Hp Base] as ⟨Hp, Base⟩
+  wp_apply +noauto Replica.resolveValTag.wp_proof $$ [Hp Base] as ⟨Hp, Base⟩
   · iframe; iframe #
   try wp_auto
   iapply HΦ
@@ -1203,7 +1203,7 @@ theorem resolvePreAcceptReply_proof (γ : GryffNames GF) (k : Fin nR) (r p : Loc
   iintro %Φ ⟨#Hpkg, #Hl, Hp, Hm⟩ HΦ
   unfold msgAt
   icases Hm with ⟨%g, Hg, %Hgm⟩
-  wp_apply wp_resolvePreAcceptReply_g $$ [Hp Hg] as ⟨Hp, Hg⟩
+  wp_apply Replica.resolvePreAcceptReply.wp_proofG $$ [Hp Hg] as ⟨Hp, Hg⟩
   · iframe; iframe #
   iapply HΦ
   subst Hgm

@@ -57,7 +57,7 @@ theorem events.payload_via (F : List w8 → Bool → w64 × w64) (m : Msg) (p : 
       (by go_type_set)
 
 /-- `getFrameDecoder()` with the hook set: `decodeFrame`. -/
-theorem events.wp_getFrameDecoder :
+theorem events.getFrameDecoder.wp_proof :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.events ∗
       events.frameDecoderSet }}
     (App (Val (@! events.getFrameDecoder)) (Val #()))
@@ -87,7 +87,7 @@ theorem events.wp_getFrameDecoder :
 
 /-- `events.Event.FromDecoder.spec`, over `Unmarshal.spec` (the main tree's), `vsrnet.codecOk` and
 `Decoder.Decode_frame.spec` (what the hook's `decodeFrame` calls). -/
-theorem events.Event.FromDecoder.wp'
+theorem events.Event.FromDecoder.wp_proof'
     (wp_Decode_frame : events.Decoder.Decode_frame.spec (GF := GF) (hG := hG))
     (wp_Unmarshal : encoding.json.Unmarshal.spec (GF := GF) (hG := hG))
     (codec_ok : examples.vsrnet.codecOk (GF := GF) (hG := hG)) :
@@ -97,10 +97,10 @@ theorem events.Event.FromDecoder.wp'
   unfold examples.vsrnet.codecOk at codec_ok
   ihave #Hok := codec_ok
   wp_auto
-  wp_apply events.wp_getFrameDecoder $$ [Hfs] as %f %Hfk
+  wp_apply events.getFrameDecoder.wp_proof $$ [Hfs] as %f %Hfk
   · iexact Hfs
   subst Hfk
-  ihave #Hf := examples.vsrwire.decodeFrame.wp' wp_Decode_frame $$ []
+  ihave #Hf := examples.vsrwire.decodeFrame.wp_proof' wp_Decode_frame $$ []
   · iPkgInit
   rw [decide_eq_false events.kitFrameDecoder_ne_nil]
   wp_auto

@@ -107,7 +107,7 @@ theorem leToU64_take_succ (bs : List w8) (i : w64) (v : w8) (hi : uint.nat i < 8
   rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
 
 open encoding.binary in
-theorem wp_putU64 (b : GoSlice) (vs : List w8) (x : w64) (Hvs : vs.length = 8) :
+theorem putU64.wp_proof (b : GoSlice) (vs : List w8) (x : w64) (Hvs : vs.length = 8) :
     {{ (b ↦* vs : IProp GF) }}
       (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.putU64)) (Val #b)) (Val #x))
     {{ RET #(); b ↦* (u64Le x ++ vs.drop 8) }} := by
@@ -142,7 +142,7 @@ theorem wp_putU64 (b : GoSlice) (vs : List w8) (x : w64) (Hvs : vs.length = 8) :
 
 
 open encoding.binary in
-theorem wp_getU64 (b : GoSlice) (dq : DFrac) (bs rem : List w8) (Hbs : bs.length = 8) :
+theorem getU64.wp_proof (b : GoSlice) (dq : DFrac) (bs rem : List w8) (Hbs : bs.length = 8) :
     {{ (b ↦*{dq} (bs ++ rem) : IProp GF) }}
       (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.getU64)) (Val #b))
     {{ RET #(leToU64 bs); b ↦*{dq} (bs ++ rem) }} := by
@@ -176,7 +176,7 @@ theorem wp_getU64 (b : GoSlice) (dq : DFrac) (bs rem : List w8) (Hbs : bs.length
     wp_end
 
 
-theorem wp_digit (n : w64) :
+theorem digit.wp_proofCore (n : w64) :
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.digit)) (Val #n))
     {{ (s : GoString), RET #s; ⌜s.length = 1⌝ }} := by
@@ -204,8 +204,8 @@ theorem Gen.wp_proof
   wp_apply wp_RandomUint64 as %n -
   have hk : uint.nat (n / W64 2 % W64 2) < 2 := by word
   wp_if_destruct
-  · wp_apply wp_digit as %d1 %hd1
-    wp_apply wp_digit as %d2 %hd2
+  · wp_apply digit.wp_proofCore as %d1 %hd1
+    wp_apply digit.wp_proofCore as %d2 %hd2
     iapply HΦ
     imodintro
     ipureintro
@@ -274,12 +274,12 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
     rw [ite_eq_left (show 0 ≤ sint.Z (W64 1) ∧ sint.Z (W64 1) ≤ sint.Z (W64 9) ∧
       sint.Z (W64 9) ≤ sint.Z b.cap from ⟨by word, by word, by word⟩)]
     wp_auto
-    wp_apply wp_putU64 (slice.slice b w8 (W64 1) (W64 9)) (List.replicate 8 (W8 0)) (inE i).K'
+    wp_apply putU64.wp_proof (slice.slice b w8 (W64 1) (W64 9)) (List.replicate 8 (W8 0)) (inE i).K'
       (by simp) $$ [$H1] as H1
     rw [ite_eq_left (show 0 ≤ sint.Z (W64 9) ∧ sint.Z (W64 9) ≤ sint.Z (W64 17) ∧
       sint.Z (W64 17) ≤ sint.Z b.cap from ⟨by word, by word, by word⟩)]
     wp_auto
-    wp_apply wp_putU64 (slice.slice b w8 (W64 9) (W64 17)) (List.replicate 8 (W8 0)) (inE i).N'
+    wp_apply putU64.wp_proof (slice.slice b w8 (W64 9) (W64 17)) (List.replicate 8 (W8 0)) (inE i).N'
       (by simp) $$ [$H2] as H2
     simp only [List.drop_replicate, Nat.sub_self, List.replicate_zero, List.append_nil]
     ihave H12 := ownSlice_combine (V := w8) (W64 9) b (DFrac.own 1) (u64Le (inE i).K')
@@ -350,12 +350,12 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
     icases e3.1 $$ H2 with ⟨H2, H3⟩
     rw [ite_eq_left (show 0 ≤ sint.Z (W64 1) ∧ sint.Z (W64 1) ≤ sint.Z (W64 9) ∧
       sint.Z (W64 9) ≤ sint.Z b.cap from ⟨by word, by word, by rw [hbl] at Hwf; word⟩)]
-    wp_apply wp_getU64 (slice.slice b w8 (W64 1) (W64 9)) dq (u64Le (inE i).K') []
+    wp_apply getU64.wp_proof (slice.slice b w8 (W64 1) (W64 9)) dq (u64Le (inE i).K') []
       (by simp [u64Le_length]) $$ [H1] as H1
     · rw [List.append_nil]; iexact H1
     rw [ite_eq_left (show 0 ≤ sint.Z (W64 9) ∧ sint.Z (W64 9) ≤ sint.Z (W64 17) ∧
       sint.Z (W64 17) ≤ sint.Z b.cap from ⟨by word, by word, by rw [hbl] at Hwf; word⟩)]
-    wp_apply wp_getU64 (slice.slice b w8 (W64 9) (W64 17)) dq (u64Le (inE i).N') []
+    wp_apply getU64.wp_proof (slice.slice b w8 (W64 9) (W64 17)) dq (u64Le (inE i).N') []
       (by simp [u64Le_length]) $$ [H2] as H2
     · rw [List.append_nil]; iexact H2
     rw [ite_eq_left (show 0 ≤ sint.Z (W64 17) ∧ sint.Z (W64 17) ≤ sint.Z b.len ∧

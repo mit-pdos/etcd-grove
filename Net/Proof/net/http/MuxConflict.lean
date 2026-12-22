@@ -4,13 +4,13 @@ net/http's Go 1.22 conflict check (`pattern.conflictsWith`, the closure `registe
 literal patterns never conflict.
 
 * `Rel`: the five `relationship`s, `Rel.s` their strings; `cmpSeg`/`comb` model `compareSegments`
-  and `combineRelationships` (`wp_compareSegments` on `segVal`s, `wp_combineRelationships`).
-* `wp_comparePaths`: two distinct literal patterns are neither `equivalent` nor `overlaps`. The
+  and `combineRelationships` (`compareSegments.wp_proof` on `segVal`s, `combineRelationships.wp_proof`).
+* `pattern.comparePaths.wp_proof`: two distinct literal patterns are neither `equivalent` nor `overlaps`. The
   loop's invariant (`cpInv`): the segments compared so far are equal (`equivalent`), or the first
   pattern's are used up after its trailing multi (`moreGeneral`), or the second's (`moreSpecific`);
   a multi is only last (`pathSegs_multi_last`), and equal segment lists are equal patterns
   (`segsStr_pathSegs`).
-* `wp_conflictsWith_lit`: so `conflictsWith` is `false` (same empty host and method).
+* `pattern.conflictsWith.wp_proofLit`: so `conflictsWith` is `false` (same empty host and method).
 -/
 module
 
@@ -151,7 +151,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics] [package_sem' : net.http.Assumptions]
 
-theorem wp_compareSegments (a b : Seg) :
+theorem compareSegments.wp_proof (a b : Seg) :
     {{ (True : IProp GF) }}
       (App (App (Val (@! net.http.compareSegments)) (Val #(segVal a))) (Val #(segVal b)))
     {{ RET #(cmpSeg a b).s; True }} := by
@@ -165,7 +165,7 @@ theorem wp_compareSegments (a b : Seg) :
   all_goals try simp only [*, ↓reduceIte]
   all_goals first | (iapply HΦ; done) | (iapply HΦ; ipureintro; trivial)
 
-theorem wp_inverseRelationship (r : Rel) :
+theorem inverseRelationship.wp_proof (r : Rel) :
     {{ (True : IProp GF) }}
       (App (Val (@! net.http.inverseRelationship)) (Val #r.s))
     {{ RET #(match r with | .mg => Rel.ms | .ms => Rel.mg | r => r).s; True }} := by
@@ -182,14 +182,14 @@ theorem wp_inverseRelationship (r : Rel) :
 theorem wp_inverseRelationship_mg :
     {{ (True : IProp GF) }}
       (App (Val (@! net.http.inverseRelationship)) (Val #(go!"moreGeneral")))
-    {{ RET #(go!"moreSpecific"); True }} := wp_inverseRelationship .mg
+    {{ RET #(go!"moreSpecific"); True }} := inverseRelationship.wp_proof .mg
 
 theorem wp_inverseRelationship_ms :
     {{ (True : IProp GF) }}
       (App (Val (@! net.http.inverseRelationship)) (Val #(go!"moreSpecific")))
-    {{ RET #(go!"moreGeneral"); True }} := wp_inverseRelationship .ms
+    {{ RET #(go!"moreGeneral"); True }} := inverseRelationship.wp_proof .ms
 
-theorem wp_combineRelationships (r1 r2 : Rel) :
+theorem combineRelationships.wp_proof (r1 r2 : Rel) :
     {{ (True : IProp GF) }}
       (App (App (Val (@! net.http.combineRelationships)) (Val #r1.s)) (Val #r2.s))
     {{ RET #(comb r1 r2).s; True }} := by
@@ -205,15 +205,15 @@ theorem wp_combineRelationships (r1 r2 : Rel) :
 theorem wp_combineRelationships_mg (r : Rel) :
     {{ (True : IProp GF) }}
       (App (App (Val (@! net.http.combineRelationships)) (Val #r.s)) (Val #(go!"moreGeneral")))
-    {{ RET #(comb r .mg).s; True }} := wp_combineRelationships r .mg
+    {{ RET #(comb r .mg).s; True }} := combineRelationships.wp_proof r .mg
 
 theorem wp_combineRelationships_ms (r : Rel) :
     {{ (True : IProp GF) }}
       (App (App (Val (@! net.http.combineRelationships)) (Val #r.s)) (Val #(go!"moreSpecific")))
-    {{ RET #(comb r .ms).s; True }} := wp_combineRelationships r .ms
+    {{ RET #(comb r .ms).s; True }} := combineRelationships.wp_proof r .ms
 
 set_option hygiene false in
-/-- `comparePaths` after its first check: the loop and the end (see `wp_comparePaths`). -/
+/-- `comparePaths` after its first check: the loop and the end (see `pattern.comparePaths.wp_proof`). -/
 local macro "cp_rest" : tactic => `(tactic| (
     simp only [net.http.equivalent, net.http.disjoint, net.http.moreGeneral, net.http.moreSpecific]
     wp_auto
@@ -250,8 +250,8 @@ local macro "cp_rest" : tactic => `(tactic| (
       · iframe #; ipureintro
         rw [show (sint.Z (W64 0)).toNat = 0 by rfl]
         simp [List.getElem?_drop, hc2]
-      wp_apply wp_compareSegments
-      wp_apply wp_combineRelationships
+      wp_apply compareSegments.wp_proof
+      wp_apply combineRelationships.wp_proof
       have hr : r = .eq := by
         rcases hinv with h | h | h
         · exact h.1
@@ -321,7 +321,7 @@ local macro "cp_rest" : tactic => `(tactic| (
           wp_auto
           rw [decide_eq_true (show sint.Z s1.len < sint.Z s2.len by word)]
           wp_auto
-          wp_apply (wp_lastSegment pp1 p1 _ hx1)
+          wp_apply (pattern.lastSegment.wp_proof pp1 p1 _ hx1)
           · iunfold patRep; iexists sl1, loc1; iframe #
           cases hm1 : (pathSegs p1).getLast hne1 with
           | multi =>
@@ -352,7 +352,7 @@ local macro "cp_rest" : tactic => `(tactic| (
         wp_auto
         rw [decide_eq_true (show sint.Z s2.len < sint.Z s1.len by word)]
         wp_auto
-        wp_apply (wp_lastSegment pp2 p2 _ hx2)
+        wp_apply (pattern.lastSegment.wp_proof pp2 p2 _ hx2)
         · iunfold patRep; iexists sl2, loc2; iframe #
         cases hm2 : (pathSegs p2).getLast hne2 with
         | multi =>
@@ -371,7 +371,7 @@ local macro "cp_rest" : tactic => `(tactic| (
           iapply HΦ; ipureintro; decide
   ))
 
-theorem wp_comparePaths (pp1 pp2 : Loc) (p1 p2 : List w8) (hp1 : litPat p1) (hp2 : litPat p2)
+theorem pattern.comparePaths.wp_proof (pp1 pp2 : Loc) (p1 p2 : List w8) (hp1 : litPat p1) (hp2 : litPat p2)
     (hne : p1 ≠ p2) :
     {{ patRep (GF := GF) (hG := hG) pp1 p1 ∗ patRep (GF := GF) (hG := hG) pp2 p2 }}
       (App (Val (pp1 @!! go.GoType.PointerType net.http.pattern.ty @!! go!"comparePaths")) (Val #pp2))
@@ -395,7 +395,7 @@ theorem wp_comparePaths (pp1 pp2 : Loc) (p1 p2 : List w8) (hp1 : litPat p1) (hp2
     cp_rest
   · simp only [hl, _root_.decide_false, Bool.not_false]
     wp_auto
-    wp_apply (wp_lastSegment pp1 p1 _ hx1)
+    wp_apply (pattern.lastSegment.wp_proof pp1 p1 _ hx1)
     · iunfold patRep; iexists sl1, loc1; iframe #
     cases hm1 : (pathSegs p1).getLast hne1 with
     | multi =>
@@ -405,7 +405,7 @@ theorem wp_comparePaths (pp1 pp2 : Loc) (p1 p2 : List w8) (hp1 : litPat p1) (hp2
     | lit s =>
       simp only [segVal]
       wp_auto
-      wp_apply (wp_lastSegment pp2 p2 _ hx2)
+      wp_apply (pattern.lastSegment.wp_proof pp2 p2 _ hx2)
       · iunfold patRep; iexists sl2, loc2; iframe #
       cases hm2 : (pathSegs p2).getLast hne2 with
       | multi =>
@@ -420,7 +420,7 @@ theorem wp_comparePaths (pp1 pp2 : Loc) (p1 p2 : List w8) (hp1 : litPat p1) (hp2
         rw [show (#(go!"disjoint") : val) = #Rel.dis.s from rfl]
         iapply HΦ; ipureintro; decide
 
-theorem wp_compareMethods (pp1 pp2 : Loc) (p1 p2 : List w8) :
+theorem pattern.compareMethods.wp_proof (pp1 pp2 : Loc) (p1 p2 : List w8) :
     {{ patRep (GF := GF) (hG := hG) pp1 p1 ∗ patRep (GF := GF) (hG := hG) pp2 p2 }}
       (App (Val (pp1 @!! go.GoType.PointerType net.http.pattern.ty @!! go!"compareMethods")) (Val #pp2))
     {{ RET #Rel.eq.s; True }} := by
@@ -436,19 +436,19 @@ theorem wp_compareMethods (pp1 pp2 : Loc) (p1 p2 : List w8) :
   rw [show (#(go!"equivalent") : val) = #Rel.eq.s from rfl]
   iapply HΦ; ipureintro; trivial
 
-theorem wp_comparePathsAndMethods (pp1 pp2 : Loc) (p1 p2 : List w8) (hp1 : litPat p1) (hp2 : litPat p2) (hne : p1 ≠ p2) :
+theorem pattern.comparePathsAndMethods.wp_proof (pp1 pp2 : Loc) (p1 p2 : List w8) (hp1 : litPat p1) (hp2 : litPat p2) (hne : p1 ≠ p2) :
     {{ patRep (GF := GF) (hG := hG) pp1 p1 ∗ patRep (GF := GF) (hG := hG) pp2 p2 }}
       (App (Val (pp1 @!! go.GoType.PointerType net.http.pattern.ty @!! go!"comparePathsAndMethods")) (Val #pp2))
     {{ (r : Rel), RET #r.s; ⌜r ≠ .eq ∧ r ≠ .ov⌝ }} := by
   wp_start as ⟨#H1, #H2⟩
   wp_auto
-  wp_apply (wp_compareMethods pp1 pp2 p1 p2) $$ [$H1 $H2]
-  wp_apply (wp_comparePaths pp1 pp2 p1 p2 hp1 hp2 hne) $$ [$H1 $H2] as %r %hr
-  wp_apply wp_combineRelationships
+  wp_apply (pattern.compareMethods.wp_proof pp1 pp2 p1 p2) $$ [$H1 $H2]
+  wp_apply (pattern.comparePaths.wp_proof pp1 pp2 p1 p2 hp1 hp2 hne) $$ [$H1 $H2] as %r %hr
+  wp_apply combineRelationships.wp_proof
   iapply HΦ; ipureintro; exact hr
 
 /-- Two distinct literal patterns do not conflict. -/
-theorem wp_conflictsWith_lit (pp1 pp2 : Loc) (p1 p2 : List w8) (hp1 : litPat p1) (hp2 : litPat p2)
+theorem pattern.conflictsWith.wp_proofLit (pp1 pp2 : Loc) (p1 p2 : List w8) (hp1 : litPat p1) (hp2 : litPat p2)
     (hne : p1 ≠ p2) :
     {{ patRep (GF := GF) (hG := hG) pp1 p1 ∗ patRep (GF := GF) (hG := hG) pp2 p2 }}
       (App (Val (pp1 @!! go.GoType.PointerType net.http.pattern.ty @!! go!"conflictsWith")) (Val #pp2))
@@ -462,7 +462,7 @@ theorem wp_conflictsWith_lit (pp1 pp2 : Loc) (p1 p2 : List w8) (hp1 : litPat p1)
   iStructNamedPrefix Hp1 "P1"
   iStructNamedPrefix Hp2 "P2"
   wp_auto
-  wp_apply (wp_comparePathsAndMethods pp1 pp2 p1 p2 hp1 hp2 hne) $$ [$H1 $H2] as %r %hr
+  wp_apply (pattern.comparePathsAndMethods.wp_proof pp1 pp2 p1 p2 hp1 hp2 hne) $$ [$H1 $H2] as %r %hr
   rw [decide_eq_false (show r.s ≠ go!"equivalent" from fun h => hr.1 ((Rel.s_inj r .eq).1 h))]
   simp only [net.http.overlaps]
   wp_auto

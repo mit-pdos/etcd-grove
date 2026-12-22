@@ -37,7 +37,7 @@ theorem handlePreAccept_wp_link (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 
     (m : model.PreAcceptM) : epHandlerSpec γ ρ k r h go!"handlePreAccept" (.preAccept m) := by
   intro p t s s' outs hstep
   iintro %Φ ⟨#Hpkg, #Hrep, Hown, Hpend, Hh, Hmsg⟩ HΦ
-  iapply (handlePreAccept_wp' γ ρ k r h p m t s s' outs hstep) $$ [Hown Hpend Hh Hmsg] HΦ
+  iapply (EPaxosRMWHandler.handlePreAccept.wp_proof' γ ρ k r h p m t s s' outs hstep) $$ [Hown Hpend Hh Hmsg] HΦ
   iframe # ∗
 
 end
