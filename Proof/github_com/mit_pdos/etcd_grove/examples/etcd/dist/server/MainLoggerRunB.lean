@@ -387,7 +387,7 @@ theorem readyForServe
   iintro %Φ ⟨Hup, #Hr⟩ HΦ
   by_cases hold : au = false ∧ lm = .none
   · obtain ⟨rfl, rfl⟩ := hold
-    wp_apply (EtcdServer.ReadyNotify.wp_proofBoot s ρ) $$ [] as %rdc ⟨%γ, %P, #Hc, #HP⟩
+    wp_apply (EtcdServer.ReadyNotify.wp_boot s ρ) $$ [] as %rdc ⟨%γ, %P, #Hc, #HP⟩
     · iexact Hr
     iapply HΦ
     iexists γ, P

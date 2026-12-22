@@ -151,7 +151,7 @@ theorem EtcdServer.ReadyNotify.wp_at (s : Loc) (P : IProp GF) :
 
 /-- **A receive on `ReadyNotify()`'s channel gives the boot evidence** (#102 item 6, 2026-12-22): the closed channel's
 payload `P` gives that the server applied the cluster's bootstrap log. -/
-theorem EtcdServer.ReadyNotify.wp_proofBoot (s : Loc) (ρ : ReqNames) :
+theorem EtcdServer.ReadyNotify.wp_boot (s : Loc) (ρ : ReqNames) :
   {{ srvReadyBoot s ρ }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ReadyNotify")) (Val #()))
   {{ (rdc : GoChan), RET #rdc; ∃ (γ : ChanNames) (P : IProp GF), ownBroadcastChan rdc γ P .Unknown ∗
