@@ -1131,7 +1131,7 @@ instance fkV_persistent (γ : BNames) (w : Bool) : Persistent (fkV (GF := GF) γ
 
 /-- **The hook values' well-formedness bit** (persistent; the backend-model predicate stage,
 2026-12-05): at `true`, every state of the backend holds only well-formed values (`P.HV`) at the
-hook's own keys. The constructor gives it (`hvWInit`); it never changes. A bit of its own, beside
+value-checked keys (`P.hvk`: the hook's own keys and, when `P.VK`, the storage version's). The constructor gives it (`hvWInit`); it never changes. A bit of its own, beside
 `fkV`'s: mvcc proves `fkV` from its image, which says nothing of the hook's keys; the server proves
 `hvV` from the consistent index's keys at the open (`metaIs`). -/
 def hvV (γ : BNames) (h : Bool) : IProp GF :=

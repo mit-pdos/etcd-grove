@@ -342,7 +342,7 @@ theorem fkEnt_of {P : BParams} {n k v : GoString} (hk : ¬ fkKey n k)
 
 theorem fkOk_put {P : BParams} {st : BSess} {bi : BucketInfo} {k v : GoString} (seq : Bool)
     (hP : P.Wf) (hbi : P.has bi) (hk : ¬ fkKey bi.name k)
-    (hkv : P.SB bi.name = true → P.KV k) (hhv : P.hk bi.name k = true → P.HV k v)
+    (hkv : P.SB bi.name = true → P.KV k) (hhv : P.hvk bi.name k = true → P.HV k v)
     (f : Nat) (w : Bool × Bool) (h : fkOk P f w st) : fkOk P f w (st.put bi k v seq) :=
   ⟨fun h0 => fkAbsSt_put seq hP hbi hk (h.1 h0),
    fun hw => entWfSt_put seq hP hbi (fkEnt_of hk hkv) (h.2.1 hw),
@@ -351,7 +351,7 @@ theorem fkOk_put {P : BParams} {st : BSess} {bi : BucketInfo} {k v : GoString} (
 /-- A put of a compaction key, of a well-formed value: the flag raised to at least `1`. -/
 theorem fkOk_putFk {P : BParams} {st : BSess} {bi : BucketInfo} {k v : GoString} (seq : Bool)
     (hP : P.Wf) (hbi : P.has bi) (hv : P.FV v)
-    (hkv : P.SB bi.name = true → P.KV k) (hhv : P.hk bi.name k = true → P.HV k v)
+    (hkv : P.SB bi.name = true → P.KV k) (hhv : P.hvk bi.name k = true → P.HV k v)
     (f : Nat) (w : Bool × Bool) (h : fkOk P f w st) :
     fkOk P (max f 1) w (st.put bi k v seq) :=
   ⟨fun h0 => absurd h0 (by have := Nat.le_max_right f 1; omega),
@@ -476,6 +476,19 @@ theorem fkWfRv_vOf {P : BParams} {rv : RView} {bi : BucketInfo} {kb v : GoString
 (2026-12-05). -/
 theorem hvWfRv_vOf {P : BParams} {rv : RView} {bi : BucketInfo} {kb v : GoString}
     (h : hvWfRv P rv) (hbi : P.has bi) (hk : P.hk bi.name kb = true)
+    (hv : vOf P rv bi.name kb = some v) : P.HV kb v :=
+  entWfRv_vOf h hbi hv (BParams.hvk_of_hk hk)
+
+/-- Well-formed data's value at a value-checked key is well formed (#102 item 11, 2026-12-22). -/
+theorem hvWfD_dget {P : BParams} {D : Data} {n k v : GoString} (h : hvWfD P D) (hk : P.hvk n k = true)
+    (hv : dget D n k = some v) : P.HV k v := h n k v hv hk
+
+/-- A readers' state over the data `D` with an empty buffer (a snapshot's): `D` is well formed. -/
+theorem hvWfRv_data {P : BParams} {rv : RView} (h : hvWfRv P rv) : hvWfD P rv.1 := h.1
+
+/-- The same at any value-checked key (`P.hvk`; #102 item 11, 2026-12-22). -/
+theorem hvWfRv_vOf_hvk {P : BParams} {rv : RView} {bi : BucketInfo} {kb v : GoString}
+    (h : hvWfRv P rv) (hbi : P.has bi) (hk : P.hvk bi.name kb = true)
     (hv : vOf P rv bi.name kb = some v) : P.HV kb v :=
   entWfRv_vOf h hbi hv hk
 
@@ -629,7 +642,7 @@ theorem fkValSt_commit {P : BParams} {st : BSess} {C' : Data} {tx' : Loc} {cnt' 
 
 theorem fkOkG_put {P : BParams} {st : BSess} {bi : BucketInfo} {k v : GoString} (seq : Bool)
     (hP : P.Wf) (hbi : P.has bi) (hk : ¬ fkKey bi.name k)
-    (hkv : P.SB bi.name = true → P.KV k) (hhv : P.hk bi.name k = true → P.HV k v) (f : Nat)
+    (hkv : P.SB bi.name = true → P.KV k) (hhv : P.hvk bi.name k = true → P.HV k v) (f : Nat)
     (g : FkG) (h : fkOkG P f g st) : fkOkG P f g (st.put bi k v seq) :=
   ⟨fkOk_put seq hP hbi hk hkv hhv f g.1 h.1, h.2.1,
    fun he => fkValSt_put seq hP hbi hk (h.2.2 he)⟩
@@ -638,7 +651,7 @@ theorem fkOkG_put {P : BParams} {st : BSess} {bi : BucketInfo} {k v : GoString} 
 value, so the records clause no longer applies. -/
 theorem fkOkG_putFk {P : BParams} {st : BSess} {bi : BucketInfo} {k v : GoString} (seq : Bool)
     (hP : P.Wf) (hbi : P.has bi) (hv : P.FV v)
-    (hkv : P.SB bi.name = true → P.KV k) (hhv : P.hk bi.name k = true → P.HV k v) (f : Nat)
+    (hkv : P.SB bi.name = true → P.KV k) (hhv : P.hvk bi.name k = true → P.HV k v) (f : Nat)
     (g : FkG) (h : fkOkG P f g st) :
     fkOkG P (f + 1) g (st.put bi k v seq) := by
   have h1 := fkOk_putFk seq hP hbi hv hkv hhv f g.1 h.1

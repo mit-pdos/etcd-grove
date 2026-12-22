@@ -1,0 +1,63 @@
+/-
+**The bound on the stored storage version** (#102 item 11 stage 2, ledger 2026-12-22 "the stored storage version's
+bound"): the server's version string, moved here (text unchanged) from `apply/InvRequest.lean` so that the backend's
+parameters (`mvcc.KBReal.P`) can name it, and `storageVersionOk`. Lean-first.
+-/
+module
+
+public import Proof.github_com.Masterminds.semver.v3.Parse
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Accepts
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+/-- `version.Version` at the fork pin (`api/version/version.go`): this server's version, the string
+`Recover` and `SetVersion` parse (`MustParse(version.Version)`; `api/v3/version`'s package fact). When
+etcd's version moves at a pin bump, this moves with it (B7, 2026-12-04,
+`notes/axiom-review/semver-parse.md`), and `clusterMMOk` (`apply/InvRequest.lean`), which bounds the cluster's version by it, is reviewed again. -/
+def apply.serverVersionStr : GoString := go!"3.8.0-alpha.0"
+
+/-- **A value of `meta/storageVersion` a server of this version can migrate from without `MinimalEtcdVersion`**: if it
+parses to a version with this server's `major.minor`, its patch number is `0`, so it is not above the server's
+`major.minor.0` (`storageVersionOk.svAccepts`). Bytes that do not parse, and versions of another `major.minor`, are not
+bounded: `schema.UnsafeDetectSchemaVersion` reads the first as no version, and `schema.newPlan` handles or refuses the
+second before `UnsafeMigrate` compares anything. etcd writes only `major.minor.0` versions and the empty string there. -/
+def storageVersionOk (v : GoString) : Prop :=
+  ∀ f fs, semver.parseFields v = some f → semver.parseFields apply.serverVersionStr = some fs →
+    f.1 = fs.1 → f.2.1 = fs.2.1 → f.2.2.1 = W64 0
+
+theorem storageVersionOk_nil : storageVersionOk [] := by
+  intro f fs h
+  exact absurd h (by rw [show semver.parseFields [] = none by decide]; simp)
+
+/-- **A stored version of this server's `major.minor` is not above its `major.minor.0`**. -/
+theorem storageVersionOk.svAccepts [GooseExts] {v : GoString}
+    {x xs : github_com.Masterminds.semver.v3.Version} (h : storageVersionOk v) (hx : semver.parse v = some x)
+    (hs : semver.parse apply.serverVersionStr = some xs) (h1 : x.major' = xs.major') (h2 : x.minor' = xs.minor') :
+    version.svAccepts xs x := by
+  unfold semver.parse at hx hs
+  cases hf : semver.parseFields v with
+  | none => rw [hf] at hx; cases hx
+  | some f =>
+    cases hfs : semver.parseFields apply.serverVersionStr with
+    | none => rw [hfs] at hs; cases hs
+    | some fs =>
+      rw [hf] at hx; rw [hfs] at hs
+      obtain rfl := Option.some.inj hx
+      obtain rfl := Option.some.inj hs
+      have h1' : f.1 = fs.1 := h1
+      have h2' : f.2.1 = fs.2.1 := h2
+      have h3 := h f fs hf hfs h1 h2
+      intro o
+      unfold semver.lessThan semver.compare semver.cmpSeg
+      simp only [h1', h2', h3, Int.lt_irrefl, ↓reduceIte, ne_eq, not_true_eq_false, true_and]
+      split
+      · decide
+      · decide
+
+end EtcdGrove
+end Perennial

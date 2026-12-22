@@ -66165,3 +66165,18 @@ assumption that the proxy metrics register successfully.
 - **`UnsafeMigrate.spec`** has a pure premise: a version detected and accepted by `newPlan` is not above the target. The code
   does not check it: below the stored version it calls `wal.Version`'s `MinimalEtcdVersion`, which panics on some WALs
   (`issues/etcd-wal-minversion-unknown-enum-panic.md`). A caller that can downgrade cannot use this spec.
+### 2026-12-22, #102 item 11 stage 2, the stored storage version's bound (backend part)
+
+- **Spec and defect.** Nothing bounds the value stored at `meta/storageVersion`: `batchTxBuffered.UnsafePut.spec` lets any
+  writer put any bytes there, and no image certificate mentions it. With a stored `3.8.1` `schema.UnsafeMigrate` calls
+  `MinimalEtcdVersion`, which can panic (`issues/etcd-wal-minversion-unknown-enum-panic.md`), so `monitorStorageVersion` cannot
+  be proved over its body.
+- **Evidence.** `notes/axiom-review/monitorstorageversion.md`, "What remains after it" (read, not run).
+- **Change.** `backend.BParams` gains `VK : Bool` (default false): whether puts at `svKey` (`meta/storageVersion`, one fixed
+  key, as `fkKey` and `okKey`) are value-checked; `BParams.hvk` is `hk` or, when `VK`, `svKey`, in a hook's bucket. `hvEnt`, so the persistent bit `hvV`, and the value premise of
+  `batchTxBuffered.UnsafePut.spec` (and `specCell`) range over `hvk` in place of `hk`; `batchTxBuffered.UnsafeSeqPut.spec`'s premise "not a
+  hook's own key" becomes "not a value-checked key" (`hvk` false), its caller writing the `Key` bucket only. With `VK` false nothing changes. Next, a
+  separate step: `mvcc.KBReal.P` sets `VK`, and its `HV` the bound at that key (tied to `apply.serverVersionStr`), and the
+  image certificates get its row beside `claimNum`. `batchTx.UnsafePut.spec` (the unbuffered writer's) has no value premise and
+  does not change.
+- **Decision.** Placement approved by the coordinator; no objection from coordinator E (#102 7965047814).

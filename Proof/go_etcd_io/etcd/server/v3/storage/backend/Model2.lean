@@ -76,6 +76,11 @@ structure BParams where
   instance tracks the one open-value key, `okKey` (fixed, as `fkKey`: so that a client proof generic
   in `P` knows any other key is not one) -/
   OK : Bool := false
+  /-- (#102 item 11, ledger 2026-12-22) Whether the instance checks the values put at the stored storage version's key,
+  `svKey`: not the hook's own (any writer may put or delete it), but a put needs a well-formed value (`HV`), so the bit
+  `hvV` covers it (`BParams.hvk`). One fixed key, as `fkKey` and `okKey`, so that a client proof generic in `P` knows any
+  other key is not it -/
+  VK : Bool := false
 
 /-- **The open-value key** (G1(a), 2026-12-08): the lease-primary claim's (`schema.
 leasePrimaryClaimKeyBytes` in `Meta`), whose value the backend tracks from the open when `P.OK`. -/
@@ -90,6 +95,26 @@ def BParams.Wf (P : BParams) : Prop :=
 
 /-- A hook's own key: in a hook's bucket, and one of `HK`. -/
 def BParams.hk (P : BParams) (n k : GoString) : Bool := P.HB n && P.HK n k
+
+/-- **The storage version's key** (#102 item 11, 2026-12-22): `schema.MetaStorageVersionName` in `Meta`. -/
+def svKey (n k : GoString) : Bool := decide (n = go!"meta" ∧ k = go!"storageVersion")
+
+/-- **A value-checked key** (#102 item 11, 2026-12-22): a hook's own key, or `svKey` when `P.VK`, in a hook's bucket. Every
+put of one needs a well-formed value (`P.HV`). -/
+def BParams.hvk (P : BParams) (n k : GoString) : Bool := P.HB n && (P.HK n k || (P.VK && svKey n k))
+
+theorem BParams.hvk_of_hk {P : BParams} {n k : GoString} (h : P.hk n k = true) : P.hvk n k = true := by
+  simp only [BParams.hk, BParams.hvk, Bool.and_eq_true, Bool.or_eq_true] at h ⊢
+  exact ⟨h.1, Or.inl h.2⟩
+
+/-- Off the storage version's key, a value-checked key is a hook's own. -/
+theorem BParams.hvk_eq_hk {P : BParams} {n k : GoString} (h : svKey n k = false) : P.hvk n k = P.hk n k := by
+  simp [BParams.hvk, BParams.hk, h]
+
+theorem BParams.hk_false_of_hvk {P : BParams} {n k : GoString} (h : P.hvk n k = false) : P.hk n k = false := by
+  cases hk : P.hk n k
+  · rfl
+  · rw [BParams.hvk_of_hk hk] at h; cases h
 
 /-- An open-value key (G1(a), 2026-12-08): a hook's own key of `OK`. -/
 def BParams.ok (P : BParams) (n k : GoString) : Bool := P.hk n k && (P.OK && okKey n k)
@@ -729,9 +754,9 @@ in a safe-range bucket, a well-formed key (`P.KV`, 2026-12-05). -/
 def fkEnt (P : BParams) (n k v : GoString) : Prop :=
   (fkKey n k → P.FV v) ∧ (P.SB n = true → P.KV k)
 
-/-- **A well-formed entry under the bit `hvV`** (2026-12-05): at a hook's own key, a well-formed
-value (`P.HV`). -/
-def hvEnt (P : BParams) (n k v : GoString) : Prop := P.hk n k = true → P.HV k v
+/-- **A well-formed entry under the bit `hvV`** (2026-12-05): at a value-checked key (`P.hvk`: a
+hook's own key or, 2026-12-22, the storage version's when `P.VK`), a well-formed value (`P.HV`). -/
+def hvEnt (P : BParams) (n k v : GoString) : Prop := P.hvk n k = true → P.HV k v
 
 /-- bbolt's data holds only well-formed entries (`fkEnt`). -/
 def fkWfD (P : BParams) (D : Data) : Prop := entWfD (fkEnt P) D

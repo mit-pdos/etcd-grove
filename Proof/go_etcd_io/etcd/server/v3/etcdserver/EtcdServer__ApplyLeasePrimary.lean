@@ -217,7 +217,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proofAt
   have hlen0 : 0 < go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes.length := by decide
   have hlen1 : go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes.length ≤ backend.maxKeySize := by
     unfold backend.maxKeySize; decide
-  have hhv : ∀ v, d.P.hk mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true →
+  have hhv : ∀ v, d.P.hvk mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true →
       d.P.HV go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes v := by
     intro v _
     show mvcc.kbHV _ v
