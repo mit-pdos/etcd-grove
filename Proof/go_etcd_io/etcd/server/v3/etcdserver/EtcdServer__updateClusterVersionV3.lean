@@ -302,9 +302,11 @@ theorem EtcdServer.updateClusterVersionV3.wp_proof [ExtSemantics clockExt] [Cloc
     iexists _; iframe #; try (ipureintro; simp)
   -- `s.raftRequest(ctx, …)`, with the monitors' permission for the request
   wp_apply hRR s E ρ cctx { cd with Deadline := some dl, PDone := iprop(True), Done_gn := γc } tok «$a1_ptr» (irrClusterVersion ver)
-      (fun _ _ => iprop(True)) log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Header]
+      (fun _ _ => iprop(True)) iprop(True) log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Header]
     as %resp %err ⟨Hlt, HRD, Hout⟩
   · iframe; iframe #
+    isplit
+    · itrivial
     iapply reqPropOkMC_intro
     iapply Hprop
     ipureintro; exact monitorReq_irrClusterVersion lid ver Hver.1 Hver.2
