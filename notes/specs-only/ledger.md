@@ -8,6 +8,34 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: `logUnaryRequestStats` reads the request and the response (its axiom retired; zeldovich-proving-2, branch `p2-as-stats/2026-12-22`)
+
+- **Spec.** `v3rpc.logUnaryRequestStats.spec` (an axiom's until now, `v3rpc.logUnaryRequestStats.implOk`): two premises
+  more, `v3rpc.learnerReqOk req` and `srvRespShow resp`. New: `v3rpc.logGenericRequestStats.spec`,
+  `v3rpc.logExpensiveRequestStats.spec`, `peer.FromContext.spec`, `NewLoggablePutRequest.spec`, `DeleteRangeRequest.String.spec`,
+  `loggablePutRequest.String.spec`, `RangeResponse.GetCount.spec`, `DeleteRangeResponse.GetDeleted.spec`, `TxnResponse.GetSucceeded.spec`.
+- **Defect.** The axiom's claim is not provable of the body: with the debug level on or a slow call, `interceptor.go:91-182`
+  switches on the response's type and reads the request and the response of the KV service's four methods (`proto.Size`, the
+  stringers, the counts, a loop over a transaction's operations). The spec gave ownership of neither (a request or response
+  that another goroutine writes would race). Not a bug of etcd: a decoded request is only read after grpc hands it over,
+  and a KV handler's response is not written after it returns.
+- **Change, the request.** `v3rpc.learnerReqOk` (what the server's interceptors read of a request) also gives `kvReqLogOk`
+  (`InvLog.lean`): a `Range`/`Put`/`DeleteRange`/`Txn` request is frozen. Discharged by the wire models: the `recv` of
+  `pb{Range,Put,DeleteRange,Txn}Request` (`InvKVConn.lean`) also gives `EtcdPb.*ReqRoC`, the frozen message at its content, which the
+  decoder's proofs already had (`PerType*.lean`). `txn.putRequestIs`'s size cache is now protobuf's own invariant
+  (`pbMsg`), so that `proto.Size` and the request's readers share it. `newLogUnaryInterceptor` and the four chain members' statements
+  say `srvInterceptorOk … learnerReqOk`, as the other etcd interceptors, instead of "any request predicate".
+- **Change, the response.** A unary handler's contract (`srvInterceptorOk`, `srvInterceptorNR`, `grpcHandlerOk` and its variants, the
+  quota wrappers) returns `srvOutOk resp err` = `srvErrOk err ∗ srvRespShow resp` in place of `srvErrOk err`: a KV response is nil
+  or frozen (`RespShow.lean`). Discharged by the KV handlers from their response models' `send`, and by every other handler because
+  its type is not one of the four.
+- **Change, the stringer.** `NewLoggableTxnRequest.spec` and its axiom `txnRequestStringer.String.implOk` take `txn.txnRequestIs0` instead of
+  `txnRequestIs`: the decoded request has no wire fact (a put with `IgnoreLease` and a lease is refused later), which formatting it
+  does not read. `WarnOfExpensiveReadOnlyTxnRequest` has the stronger one.
+- **Premise `[HasExt Net.netExt]`** on `logUnaryRequestStats`, `newLogUnaryInterceptor`, `v3rpc.Server` and what is linked over them (the
+  in-process examples' `Main` triples): `peerInfo.Addr.String()` is `net.TCPAddr.String`. No closed theorem changes.
+- **Trust.** Out: `v3rpc.logUnaryRequestStats.implOk`. In: `DeleteRangeRequest.String.implOk`, `loggablePutRequest.String.implOk` (they
+  return some string). Awaiting coordinator-E's approval.
 ## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)
 
 - **Spec.** New: `New_user_dist.specF`, `newUserClient.specF`, `aaPwRefused.spec`. Changed: the workload's own session

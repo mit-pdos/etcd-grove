@@ -61,7 +61,7 @@ theorem etcd_leasecatchup.wp_listed : etcd_leasecatchup.listed.spec (GF := GF) (
 
 /-- **`run` does not panic** (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/leasecatchup/run.lean`),
 over its callees' linked results. -/
-theorem etcd_leasecatchup.wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem etcd_leasecatchup.wp_run [HasExt Net.netExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_leasecatchup.run.spec (GF := GF) (hG := hG) :=
   etcd_leasecatchup.run.wp_proof etcd_leasecatchup.wp_config cluster3.wp_StartCluster
     etcdstart.wp_NewClients etcd_leasecatchup.wp_grant etcd_leasecatchup.wp_leases
@@ -73,7 +73,7 @@ theorem etcd_leasecatchup.wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
 /-- **The multi-member lease example's `Main` does not panic** (see the file header;
 `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/leasecatchup/Main.lean`), under `run`'s
 semantic premises. -/
-theorem etcd_leasecatchup.wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem etcd_leasecatchup.wp_Main [HasExt Net.netExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_leasecatchup.Main.spec (GF := GF) (hG := hG) :=
   etcd_leasecatchup.Main.wp_proof zap.NewNop.wp_proof etcd_leasecatchup.wp_run
 
