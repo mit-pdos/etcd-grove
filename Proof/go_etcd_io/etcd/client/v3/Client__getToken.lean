@@ -286,7 +286,7 @@ theorem Client.getToken.wp_proofF
           ileft; ipureintro; rfl
         iapply HΦ
         iframe Hlt
-        isplitl
+        isplitl []
         · iapply clientErrOk_nil
         isplitl []
         · iintro !> -; ipureintro; rfl

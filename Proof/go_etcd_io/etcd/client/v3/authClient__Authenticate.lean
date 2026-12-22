@@ -74,9 +74,9 @@ theorem authClient.Authenticate.wp_proof
     · ipureintro
       exact ⟨Hne', Hce1, Hnull⟩
     -- a context's error is never `ErrAuthNotEnabled`
-    ihave #Hcx : iprop(go_etcd_io.etcd.cache.v3.ctxErrIs err' -∗ ∃ d : GoString,
-        go_etcd_io.etcd.cache.v3.descIs err' d ∗ ⌜d ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝) $$ []
-    · iintro #Hc
+    ihave #Hcx : iprop(□ (go_etcd_io.etcd.cache.v3.ctxErrIs err' -∗ ∃ d : GoString,
+        go_etcd_io.etcd.cache.v3.descIs err' d ∗ ⌜d ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝)) $$ []
+    · iintro !> #Hc
       iunfold go_etcd_io.etcd.cache.v3.ctxErrIs at Hc
       icases Hc with ⟨%e, %m, %H, #Hm⟩
       obtain ⟨he, hm, hs⟩ := H
