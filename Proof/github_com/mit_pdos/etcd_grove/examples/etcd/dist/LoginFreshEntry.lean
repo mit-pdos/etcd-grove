@@ -50,7 +50,9 @@ theorem etcdAuthenticateSpecVF_client (Γ : DistView) (mid : w64) (md : GrpcMd) 
     ihave ⟨-, HF⟩ := H $$ %hd
     iexact HF
   · iintro %t Ht - HF
-    iframe Ht HF
+    isplitl [Ht]
+    · iexact Ht
+    · iexact HF
 
 end defs
 
