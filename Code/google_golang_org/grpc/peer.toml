@@ -4,7 +4,8 @@
 # with its body (a `strings.Builder` written by `fmt.Fprintf`; until then an axiom), hence the imports
 # of `fmt` and `strings`. (grpc-s1, 2026-12-02, #81 S1) `NewContext` with its body (the server's
 # `serveStreams` calls it): `context.WithValue` at `peerKey{}`, hence the import of `context`.
-translate = ["!*", "Peer.String", "NewContext"]
+# (as-stats, 2026-12-22) `FromContext` with its body: v3rpc's `logUnaryRequestStats` calls it.
+translate = ["!*", "Peer.String", "NewContext", "FromContext"]
 imports = ["!*", "net", "context", "google.golang.org/grpc/credentials", "fmt", "strings"]
 
 # translate the definitions of all type declarations goose supports

@@ -1,6 +1,5 @@
 /-
-`v3rpc.logUnaryRequestStats` (`v3rpc/interceptor.go`, names-only: the trust boundary of unit
-P3b). Lean-first (no Rocq counterpart); the vocabulary is
+`v3rpc.logUnaryRequestStats` (`v3rpc/interceptor.go`; until 2026-12-22 the trust boundary of unit P3b). Lean-first (no Rocq counterpart); the vocabulary is
 `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvQuota.lean`.
 -/
 module
@@ -29,23 +28,24 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`logUnaryRequestStats(ctx, lg, warn, info, start, req, resp)` returns** (the log
-interceptor's deferred call): with a non-nil logger (`lg.Core().Enabled`, `lg.Debug`/`Warn`) and
-the call's `info` (`FullMethod`, read-only), it measures the call's duration, and if the logger
-is at debug level or the call was slow, logs the peer (`peer.FromContext`), the method and the
-request's and response's sizes and contents (`proto.Size`, the messages' stringers). It reads
-`req` and `resp` (a decoded request, the response the handler returned, as `any`), which the
-messages' predicates do not cover field by field (the protobuf runtime's reflection, the size
-cache): after the handler both are read-only, which the wire models trust (as the runtime's own
-marshaling of the response, `notes/decisions.md`, "A generic gRPC specification").
-(premise-fixes-7) `peer.FromContext(ctx)` reads `ctx.Value(peerKey{})`, and the log calls
-`peerInfo.Addr.String()`: the context is not nil and its peer is the transport's
-(`peer.peerCtxOk`: a typed nil `*Peer`, or one with a nil `Addr`, would panic). -/
+/-- **`logUnaryRequestStats(ctx, lg, warn, info, start, req, resp)` returns** (the log interceptor's
+deferred call): it measures the call's duration and, if the logger is at debug level or the call was slower
+than `warn`, logs the peer, the method and the request's and response's counts, sizes and contents. What it
+reads:
+- the logger, a zap logger; the call's `info` (`FullMethod`, read-only);
+- `ctx.Value(peerKey{})`, whose `Addr.String()` it calls: the transport's peer (`peer.peerCtxOk`: a typed nil
+  `*Peer`, or one with a nil `Addr`, would panic);
+- `resp`, if a response of the KV service's `Range`, `Put`, `DeleteRange` or `Txn`: nil or frozen
+  (`srvRespShow`), as the handler returns it to grpc, which marshals it after;
+- `req`, for such a response: frozen since it was decoded (`learnerReqOk`'s `kvReqLogOk`). It reads both after the
+  handler, while the applied request may still be read elsewhere, so a handler that wrote one would race with it.
+
+(2026-12-22) Until then an axiom without the last two premises, which the body needs. -/
 abbrev v3rpc.logUnaryRequestStats.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (lg : Loc) (warn : w64) (info : Loc) (start : time.Time)
     (req resp : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      zapLoggerOk lg ∗ srvInfoIs info ∗ peer.peerCtxOk ctx }}
+      zapLoggerOk lg ∗ srvInfoIs info ∗ peer.peerCtxOk ctx ∗ v3rpc.learnerReqOk req ∗ srvRespShow resp }}
     (App (App (App (App (App (App (App (Val (@! v3rpc.logUnaryRequestStats))
       (Val #(GoInterface.ok ctx)))
       (Val #lg)) (Val #warn)) (Val #info)) (Val #start)) (Val #req)) (Val #resp))

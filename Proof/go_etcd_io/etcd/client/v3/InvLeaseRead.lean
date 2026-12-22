@@ -215,6 +215,11 @@ def pbLeaseTimeToLiveResponse : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.LeaseTimeToLiveResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
+/-- `pbLeaseTimeToLiveResponse`: a type etcd's log interceptor does not read. -/
+theorem pbLeaseTimeToLiveResponse_notKv : ¬ kvRespTy (pbLeaseTimeToLiveResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbLeaseTimeToLiveResponse, etcdserverpb.LeaseTimeToLiveResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
+
 /-- **A `*pb.LeaseLeasesRequest`** on the wire: nothing the server reads. -/
 def pbLeaseLeasesRequest : ProtoMsg GF where
   ty := etcdserverpb.LeaseLeasesRequest.ty
@@ -260,6 +265,11 @@ def pbLeaseLeasesResponse : ProtoMsg GF where
   blank l := iprop(l ↦ (zero_val etcdserverpb.LeaseLeasesResponse))
   own l := iprop(∃ v : etcdserverpb.LeaseLeasesResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
+
+/-- `pbLeaseLeasesResponse`: a type etcd's log interceptor does not read. -/
+theorem pbLeaseLeasesResponse_notKv : ¬ kvRespTy (pbLeaseLeasesResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbLeaseLeasesResponse, etcdserverpb.LeaseLeasesResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
 
 /-- **What a unary `LeaseTimeToLive` call returns** to the client (as `leaseGrantCallOut`). -/
 def leaseTTLCallOut (Q : LeaseTTLRespM → IProp GF) (resp : Loc) (err : GoInterface) :

@@ -185,7 +185,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     -- (#92) the interceptors refusing nothing on their own, at the learner condition
     iunfold etcdstart.srvUnaryNR at Hunr
     icases Hunr with ⟨#HiuN, #HilN, #HimN⟩
-    ihave #HilN' := HilN $$ %v3rpc.learnerReqOk
+    ihave #HilN' := HilN
     ihave #HimN' := HimN $$ %v3rpc.learnerReqOk
     subst hRE
     -- (per-type stage B3) the gRPC run pools, from the serving stocks

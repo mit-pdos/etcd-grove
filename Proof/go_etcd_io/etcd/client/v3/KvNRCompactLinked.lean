@@ -49,6 +49,7 @@ theorem etcd_compactHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR⟩
   unfold grpcHandlerOwnNRMd
   iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, -, Hown, Hspec⟩ HΨ
+  ihave HΨ := srvOut_otherNR _ (pbCompactionResponse_notKv (GF := GF)) $$ HΨ
   ihave ⟨Hspec, #HΨe⟩ := grpcSpecAt_md_elim _ _ _ _ _ $$ Hspec
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
   rw [show (pbCompactionRequest (GF := GF)).recvOwn r o =
@@ -303,7 +304,8 @@ theorem etcd_compactMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs 
   ihave #HQr : iprop(□ ∀ l : Loc, (pbCompactionRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.CompactionRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.CompactionRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.CompactionRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (wp_unaryHandlerOwnNRMd (V := etcdserverpb.CompactionRequest)
     (pkg := pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb) etcdserverpb._KV_Compact_Handler
     etcdserverpb.KVServer.ty etcdserverpb.CompactionRequest.ty etcdserverpb.CompactionResponse.ty

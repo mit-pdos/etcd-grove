@@ -202,14 +202,20 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   # (#94 batch S, helper ctx, 2026-12-16) the txn request's redacting stringer's constructor, with its body
   # (`raft_internal_stringer.go:81-83`, `return &txnRequestStringer{request}`); until then names-only,
   # the axiom `NewLoggableTxnRequest.wp_proof`
-  "NewLoggableTxnRequest"]
+  "NewLoggableTxnRequest",
+  # (as-stats, 2026-12-22) what v3rpc's `logUnaryRequestStats` reads of a KV reply, and the put's
+  # redacting message (`raft_internal_stringer.go`, `NewLoggablePutRequest`)
+  "RangeResponse.GetCount", "DeleteRangeResponse.GetDeleted", "TxnResponse.GetSucceeded",
+  "NewLoggablePutRequest", "loggablePutRequest"]
 imports = ["!*", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/membershippb",
   "go.etcd.io/etcd/api/v3/authpb",
   "google.golang.org/protobuf/runtime/protoimpl", "google.golang.org/grpc", "context",
   # (#37 stage S3b) what the PbModel* methods call
   "models.lab/pbcodec", "sync/atomic",
   # (#85) what the JSONModel* methods call
-  "models.lab/jsoncodec"]
+  "models.lab/jsoncodec",
+  # (as-stats) `NewLoggablePutRequest` returns a `proto.Message` (the v1 module's)
+  "github.com/golang/protobuf/proto"]
 
 # translate the definitions of all type declarations goose supports
 # (etcd-grove#32, 2026-11-22) the `init` functions (the file descriptors' registration) trusted:
@@ -229,8 +235,13 @@ imports = ["!*", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/member
 # the claim `AlarmMember.String.implOk` with a model witness,
 # Proof/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmMember__String.lean): v3rpc's `maintenanceServer.Status` formats
 # each alarm with it (`maintenance.go:301-303`). Until then names-only.
+# (as-stats, 2026-12-22) `DeleteRangeRequest.String` and `loggablePutRequest.String` trusted the same way
+# (`opaque` bodies, the claims `DeleteRangeRequest.String.implOk` and `loggablePutRequest.String.implOk` with model
+# witnesses, Proof/go_etcd_io/etcd/api/v3/etcdserverpb/{DeleteRangeRequest,loggablePutRequest}__String.lean):
+# v3rpc's `logUnaryRequestStats` formats a delete and a put request with them. Until then names-only.
 trusted = ["init.0", "init.1", "init.2", "AlarmType.String",
-  "RangeRequest.String", "txnRequestStringer.String", "AlarmMember.String"]
+  "RangeRequest.String", "txnRequestStringer.String", "AlarmMember.String",
+  "DeleteRangeRequest.String", "loggablePutRequest.String"]
 translate_types = true
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---

@@ -332,7 +332,7 @@ theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
     iintro ⟨%req, %k, %e, Hp, -⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
-  intro ls l o
+  intro ls l (o : OpFull)
   simp only [pbRangeRequestT, pbRangeRequest]
   iintro ⟨⟨%req, %k, %e, Hp, #Hk, #He, %Hm⟩, %Hw, Hl⟩
   obtain ⟨Ho, Hu⟩ := Hm
@@ -368,7 +368,9 @@ theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HK, HE, HL, HR, HSO, HST, HS, HKO, HCO, H1, H2, H3, H4, -, -, -⟩
+  icases Hl with ⟨HMS, HK, HE, HL, HR, HSO, HST, HS, HKO, HCO, H1, H2, H3, H4, HU, HSC, -⟩
+  imod pbMsg_alloc_nil etcdserverpb.RangeRequest l _ _ ⊤ $$ [HMS HSC HU] with #Hm
+  · iframe HMS HSC HU
   imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
   imod (typedPointsto_dfractional (GF := GF) _ esl).dfractional_persist _ $$ HE with #HE
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HL with #HL
@@ -384,8 +386,7 @@ theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H4 with #H4
   imod bytes_freeze ksl o.key Hks.2 $$ Hks with ⟨#Hks, %Hk'⟩
   imod bytes_freeze esl o.base.rangeEnd Hes.2 $$ Hes with ⟨#Hes, %He'⟩
-  imodintro
-  isplitl
+  ihave #His : txn.rangeRequestIs (GF := GF) l o $$ []
   · unfold txn.rangeRequestIs
     isplitr
     · ipureintro; exact Hnn
@@ -396,6 +397,11 @@ theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
     isplitr
     · ipureintro; rw [He'.1]; refine (getOk_eq hg).trans ?_; simp
     · ipureintro; exact ⟨len_bound ksl o.key hk Hk'.2.2.1, endOk_of_nil esl o.base.rangeEnd Hes.2⟩
+  imodintro
+  isplitl
+  · iframe His
+    iapply (rangeReqRoC_of_is l o)
+    iframe His Hm
   · ipureintro; trivial
 
 /-- **`pbDeleteRangeRequest` with its store.** -/
@@ -422,7 +428,7 @@ theorem pbDeleteRangeRequestT_reqSat : (pbDeleteRangeRequestT (GF := GF)).ReqSat
     iintro ⟨%req, %k, %e, Hp, -⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
-  intro ls l o
+  intro ls l (o : OpFull)
   simp only [pbDeleteRangeRequestT, pbDeleteRangeRequest]
   iintro ⟨⟨%req, %k, %e, Hp, #Hk, #He, %Hm⟩, %Hw, Hl⟩
   obtain ⟨Ho, Hu⟩ := Hm
@@ -456,28 +462,33 @@ theorem pbDeleteRangeRequestT_reqSat : (pbDeleteRangeRequestT (GF := GF)).ReqSat
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HK, HE, HP, HU, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.DeleteRangeRequest l $$ HU
+  icases Hl with ⟨HMS, HK, HE, HP, HU, HSC, -⟩
+  imod pbMsg_alloc_nil etcdserverpb.DeleteRangeRequest l _ _ ⊤ $$ [HMS HSC HU] with #Hm
+  · iframe HMS HSC HU
+  ihave #Hpu := pbMsg_ufRo etcdserverpb.DeleteRangeRequest l [] $$ Hm
   imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
   imod (typedPointsto_dfractional (GF := GF) _ esl).dfractional_persist _ $$ HE with #HE
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HP with #HP
   imod bytes_freeze ksl o.key Hks.2 $$ Hks with ⟨#Hks, %Hk'⟩
   imod bytes_freeze esl o.base.rangeEnd Hes.2 $$ Hes with ⟨#Hes, %He'⟩
+  ihave #His : txn.deleteRangeRequestIs (GF := GF) l o $$ []
+  · unfold txn.deleteRangeRequestIs
+    isplitr
+    · ipureintro; exact Hnn
+    iexists ksl, esl, o.key, o.base.rangeEnd, _
+    iframe HK Hks HE Hes HP
+    isplitr
+    · ipureintro; rw [He'.1]; refine (delOk_eq hd).trans ?_; simp
+    · ipureintro; exact ⟨len_bound ksl o.key hk Hk'.2.2.1, endOk_of_nil esl o.base.rangeEnd Hes.2⟩
   imodintro
   isplitl
-  · unfold txn.deleteRangeRequestIsU
-    isplitr
-    · unfold txn.deleteRangeRequestIs
-      isplitr
-      · ipureintro; exact Hnn
-      iexists ksl, esl, o.key, o.base.rangeEnd, _
-      iframe HK Hks HE Hes HP
-      isplitr
-      · ipureintro; rw [He'.1]; refine (delOk_eq hd).trans ?_; simp
-      · ipureintro; exact ⟨len_bound ksl o.key hk Hk'.2.2.1, endOk_of_nil esl o.base.rangeEnd Hes.2⟩
-    iexists []
-    iexact Hpu
+  · isplitr
+    · unfold txn.deleteRangeRequestIsU
+      iframe His
+      iexists []
+      iexact Hpu
+    · iapply (delRangeReqRoC_of_is l o)
+      iframe His Hm
   · ipureintro; trivial
 
 /-! ## Transaction responses -/

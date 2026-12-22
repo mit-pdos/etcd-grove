@@ -105,6 +105,7 @@ theorem statusHandler_of_registered [ErrorStringLeaf]
   ihave #Hcallee := Hcall $$ %va Hva
   unfold statusHandler grpcHandlerOkMd
   iintro %q %Φ %Ψ %ci %cd %r !> %R ⟨⟨Hpin, HD⟩, #Hctx, #Hrc, #Hq, Hpre⟩ HR
+  ihave HR := srvOut_other4 _ (pbStatusResponse_notKv (GF := GF)) $$ HR
   iunfold grpcSpecAt at Hpre
   icases Hpre with ⟨%md, #Hmd, Hspec⟩
   iunfold statusWireSpec, maintSpecMd, etcd_dist_client.etcdStatusSpecV at Hspec

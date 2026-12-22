@@ -91,6 +91,7 @@ theorem alarmHandler_of_registered [ErrorStringLeaf]
   icases Hfields with ⟨%lg, -, -, -, #Halarmer, -⟩
   unfold alarmHandler grpcHandlerOkMd
   iintro %q %Φ %Ψ %ci %cd %r !> %R ⟨⟨Hpin, HD⟩, #Hctx, #Hrc, #Hq, Hpre⟩ HR
+  ihave HR := srvOut_other4 _ (pbAlarmResponse_notKv (GF := GF)) $$ HR
   iunfold grpcSpecAt at Hpre
   icases Hpre with ⟨%md, #Hmd, Hspec⟩
   iunfold alarmWireSpec, maintSpecMd, etcdAlarmSpecV at Hspec

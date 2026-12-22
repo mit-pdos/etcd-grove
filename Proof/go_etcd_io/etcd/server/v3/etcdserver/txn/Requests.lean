@@ -72,6 +72,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Base
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxn
 public import Proof.go_etcd_io.raft.v3.ProjSimps
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbIrrUf
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbPutRequest
 
 @[expose] public section
 
@@ -243,9 +244,11 @@ instance rangeRequestIs_persistent (r : Loc) (o : OpFull) :
     Persistent (rangeRequestIs (GF := GF) r o) := by
   unfold rangeRequestIs; infer_instance
 
-/-- The `*pb.PutRequest` `p` (not nil) denotes the put `o`: its fields, read-only. Its size
-cache (`sizeCache`, which `proto.Size` stores atomically) is in an invariant
-(`putSizeCacheInv`), so that `proto.Size(p)` keeps the request persistent. -/
+/-- The `*pb.PutRequest` `p` (not nil) denotes the put `o`: its fields, read-only. Its hidden cells
+(`state`, and `sizeCache`, which `proto.Size` stores atomically) are in protobuf's own invariant
+(`pbCacheInv`, as a frozen message's: `EtcdPb.putReqRoC`), so that `proto.Size(p)` keeps the request
+persistent. (Until 2026-12-22 the size cache alone was in an invariant of this predicate, which no frozen
+message could share; `notes/specs-only/ledger.md`.) -/
 def putRequestIs (p : Loc) (o : OpFull) : IProp GF :=
   iprop(⌜p ≠ null⌝ ∗ ∃ (ksl vsl : GoSlice) (k v : GoString) (lease : w64) (pk iv il : Bool),
     structFieldRef etcdserverpb.PutRequest go!"Key" p ↦□ ksl ∗ ksl ↦*□ k ∗
@@ -254,8 +257,7 @@ def putRequestIs (p : Loc) (o : OpFull) : IProp GF :=
     structFieldRef etcdserverpb.PutRequest go!"PrevKv" p ↦□ pk ∗
     structFieldRef etcdserverpb.PutRequest go!"IgnoreValue" p ↦□ iv ∗
     structFieldRef etcdserverpb.PutRequest go!"IgnoreLease" p ↦□ il ∗
-    inv (nroot .@ "txn.putSizeCache")
-      (∃ sc : w32, structFieldRef etcdserverpb.PutRequest go!"sizeCache" p ↦ sc) ∗
+    (∃ (uf : List w8) (γ : GName), pbCacheInv etcdserverpb.PutRequest p uf γ) ∗
     ⌜o = putOpOf k v lease pk iv il⌝ ∗ ⌜sint.Z ksl.len < 2 ^ 63 - 1⌝)
 
 instance putRequestIs_persistent (p : Loc) (o : OpFull) :

@@ -86,7 +86,7 @@ theorem ak_served_kv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
         v3rpc.quotaKVServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
         v3rpc.authServerIs pa s ∗ srvAuthStoreOn s E.authMode E.RD ∗
-        (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
         grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr ∗ netAddrLeft addr ∗
@@ -107,7 +107,7 @@ theorem ak_served_kv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   iunfold srvAuthStoreOn at HBF
   icases HBF with ⟨%stl, %c, #Hfld, #Hc, #Hau⟩
   ihave #Hbc := bcryptCostOk_of_field wpBC stl c $$ Hc
-  ihave #Hil' := Hil $$ %v3rpc.learnerReqOk
+  ihave #Hil' := Hil
   ihave #Him' := Him $$ %v3rpc.learnerReqOk
   imod (client.etcd_kv_auth_served_on addr p q pa s E ρ ρ.rd cid mid n il im iu
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty, #stl⟩ regs sms γa hγa

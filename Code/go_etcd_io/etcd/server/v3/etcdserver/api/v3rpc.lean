@@ -934,6 +934,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   newUnaryInterceptor_unfold : FuncUnfold newUnaryInterceptor [] newUnaryInterceptor.impl
   newLogUnaryInterceptor_unfold : FuncUnfold newLogUnaryInterceptor [] newLogUnaryInterceptor.impl
   logUnaryRequestStats_unfold : FuncUnfold logUnaryRequestStats [] logUnaryRequestStats.impl
+  logGenericRequestStats_unfold : FuncUnfold logGenericRequestStats [] logGenericRequestStats.impl
+  logExpensiveRequestStats_unfold : FuncUnfold logExpensiveRequestStats [] logExpensiveRequestStats.impl
   newStreamInterceptor_unfold : FuncUnfold newStreamInterceptor [] newStreamInterceptor.impl
   newCancellableContext_unfold : FuncUnfold newCancellableContext [] newCancellableContext.impl
   monitorLeader_unfold : FuncUnfold monitorLeader [] monitorLeader.impl
@@ -984,6 +986,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_utf8_Assumption : _root_.Perennial.unicode.utf8.Assumptions
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
+  import_peer_Assumption : _root_.Perennial.google_golang_org.grpc.peer.Assumptions
   import_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
   import_rpctypes_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions
   import_types_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.Assumptions
@@ -1050,6 +1053,8 @@ attribute [instance] Assumptions.AuthServer_instance
   Assumptions.newUnaryInterceptor_unfold
   Assumptions.newLogUnaryInterceptor_unfold
   Assumptions.logUnaryRequestStats_unfold
+  Assumptions.logGenericRequestStats_unfold
+  Assumptions.logExpensiveRequestStats_unfold
   Assumptions.newStreamInterceptor_unfold
   Assumptions.newCancellableContext_unfold
   Assumptions.monitorLeader_unfold
@@ -1100,6 +1105,7 @@ attribute [instance] Assumptions.AuthServer_instance
   Assumptions.import_time_Assumption
   Assumptions.import_utf8_Assumption
   Assumptions.import_metadata_Assumption
+  Assumptions.import_peer_Assumption
   Assumptions.import_proto_Assumption
   Assumptions.import_rpctypes_Assumption
   Assumptions.import_types_Assumption

@@ -148,8 +148,11 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hpin, #Hcca⟩
   unfold grpcHandlerNRMd
   iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
+  ihave HΨ := srvOut_kvNR pbDeleteRangeResponse pbDeleteRangeResponse_show (srvRespShow_null _) $$ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbDeleteRangeRequest (GF := GF)).recv r o = txn.deleteRangeRequestIsU r o from rfl]
+  rw [show (pbDeleteRangeRequest (GF := GF)).recv r o = iprop(txn.deleteRangeRequestIsU r o ∗
+    ∃ c : EtcdPb.DelRangeReqC, EtcdPb.delRangeReqRoC r c) from rfl]
+  icases Hr with ⟨#Hr, -⟩
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -200,12 +203,12 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     unfold v3rpc.srvCall
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
-    icases Hco with ⟨-, #Hev⟩
+    icases Hco with ⟨%Hrnil, #Hev⟩
     iunfold txn.errVarIs at Hev
     icases Hev with ⟨%e', -, %He'⟩
     imodintro
     ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
-    iapply HΨ
+    iapply HΨ $$ %(Or.inr Hrnil)
     iframe Hed HSe Hnr
     isplitl [Hlt Hc0]
     · iapply etcdRunSlot_back s E γr (W64 0)
@@ -239,7 +242,7 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       ipersist Hl
       imodintro
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
-      iapply HΨ
+      iapply HΨ $$ %(Or.inl rfl)
       iframe Hed HSe Hnr
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
@@ -268,7 +271,7 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       icases Hep with ⟨Hlt, -⟩
       imodintro
       ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
-      iapply HΨ
+      iapply HΨ $$ %(Or.inr Herr.1)
       iframe Hed HSe Hnr
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
@@ -294,8 +297,8 @@ theorem etcd_deleteMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs :
   · iintro !> %l Hl; simp only [pbDeleteRangeRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbDeleteRangeRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l)) $$ []
-  · iintro !> %l -
-    iapply deleteReq_learnerOk
+  · iintro !> %l #Hr
+    iapply deleteReq_learnerOk $$ Hr
   iapply (wp_unaryHandlerNRMd (V := etcdserverpb.DeleteRangeRequest)
     (pkg := pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb) etcdserverpb._KV_DeleteRange_Handler
     etcdserverpb.KVServer.ty etcdserverpb.DeleteRangeRequest.ty etcdserverpb.DeleteRangeResponse.ty

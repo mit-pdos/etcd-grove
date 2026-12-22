@@ -31,14 +31,15 @@ slots `quotaRd` carries.
   the model leaves uninterpreted: `methodSet`; Go's type checker establishes it,
   `NewQuotaKVServer` converts a `*quotaKVServer` to `pb.KVServer`), as context's
   `ErrorStringIsError`: an assumption about the semantics.
-* `learnerReqOk req` (persistent): what the unary interceptor's learner check
-  (`isRPCSupportedForLearner`) reads of a request: an interface holding a pointer (or `nil`),
-  and, for a `*RangeRequest`, its `Serializable` read-only.
+* `learnerReqOk req` (persistent): what the server's unary interceptors read of a request: the learner check
+  (`isRPCSupportedForLearner`) an interface holding a pointer (or `nil`) and, for a `*RangeRequest`, its
+  `Serializable` read-only; the log interceptor (2026-12-22) a KV request's content (`kvReqLogOk`, `InvLog.lean`).
 -/
 module
 
 public import Perennial.Golang.Theory.TypeSet
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvKV
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvLog
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplyAll
@@ -101,11 +102,11 @@ instance v3rpc.quotaKVServerAt_persistent (q : Loc) (kv : GoInterfaceOk) (s : Lo
     Persistent (v3rpc.quotaKVServerAt (GF := GF) q kv s) := by
   unfold v3rpc.quotaKVServerAt; infer_instance
 
-/-- **What the learner check reads of a request** (persistent; see the file header). -/
+/-- **What the server's interceptors read of a request** (persistent; see the file header). -/
 def v3rpc.learnerReqOk (req : GoInterface) : IProp GF :=
   iprop(⌜req = GoInterface.nil ∨ ∃ (t : go.GoType) (l : Loc), req = interface.mkOk t #l⌝ ∗
-    ∀ r : Loc, ⌜req = interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #r⌝ →
-      ∃ b : Bool, structFieldRef etcdserverpb.RangeRequest go!"Serializable" r ↦□ b)
+    (∀ r : Loc, ⌜req = interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #r⌝ →
+      ∃ b : Bool, structFieldRef etcdserverpb.RangeRequest go!"Serializable" r ↦□ b) ∗ kvReqLogOk req)
 
 end defs
 

@@ -92,7 +92,7 @@ theorem Serve_dist.servesOnAt [HasExt reflectExt]
   imod readBridge_of_live s E ρ.rd γa (Γ.au mid) Γ.kv hM hk hr hau $$ [$Hhist $Hlive $HrdM] with #Hbridge
   ihave #HNR : iprop(□ (|==> idCred ρ.ids 1)) $$ []
   · iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb48
-  ihave #Hleft := Hil $$ %v3rpc.learnerReqOk
+  ihave #Hleft := Hil
   ihave #Hmiddle := Him $$ %v3rpc.learnerReqOk
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid' C.n $$ Hkvs
   ihave #HkvRuns := authKVRuns_of_server p q s E ρ ρ.rd none cid mid C.n mid' il im iu

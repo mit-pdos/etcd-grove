@@ -55,10 +55,7 @@ theorem putRequestIs_alloc (r : Loc) (v : etcdserverpb.PutRequest) (k val : GoSt
   ipersist PrevKv
   ipersist IgnoreValue
   ipersist IgnoreLease
-  imod inv_alloc (nroot .@ "txn.putSizeCache") ⊤
-    iprop(∃ sc : w32, structFieldRef etcdserverpb.PutRequest go!"sizeCache" r ↦ sc)
-    $$ [sizeCache] with #Hinv
-  · inext; iexists v.sizeCache'; iexact sizeCache
+  imod pbCacheInv_alloc etcdserverpb.PutRequest r [] _ _ ⊤ $$ state sizeCache with ⟨%γ, #Hinv⟩
   imodintro
   iunfold txn.putRequestIsU
   isplitr

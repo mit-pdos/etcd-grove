@@ -45,7 +45,7 @@ def grpcHandlerNRMd {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : Grp
       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ errNR err }})
+        handlerErrOut Ψe err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err ∗ errNR err }})
 
 instance grpcHandlerNRMd_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
     (Spec : GrpcSpecMd Req Rep) : Persistent (grpcHandlerNRMd h S Spec) := by
@@ -94,7 +94,7 @@ def grpcHandlerOwnNRMd {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : 
       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ errNR err }})
+        handlerErrOut Ψe err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err ∗ errNR err }})
 
 instance grpcHandlerOwnNRMd_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
     (Spec : GrpcSpecMd Req Rep) : Persistent (grpcHandlerOwnNRMd h S Spec) := by
@@ -188,7 +188,7 @@ theorem srvChainWP_of_nr (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
     srvInterceptorsNR Q ics Rs ∗ ([∗list] R ∈ Rs, R) ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗
       srvInfoIs info ∗ srvInfoUtf8 info ∗ □ Q req ∗
       ((([∗list] R ∈ Rs, R) -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
-          {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+          {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗ srvOutOk resp err ∗
             ([∗list] R ∈ Rs, R) ∗ (([∗list] R ∈ Rs, R) -∗ Ψ v) }}) ∧
         (([∗list] R ∈ Rs, R) -∗ ∀ err : GoInterface,
           notHandlerErr err -∗
@@ -234,9 +234,9 @@ theorem srvChainWP_of_nr (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
         iapply wp_wand_r
         isplitl [H HRs HR0' HR]
         · iapply Hh' $$ %_ %_ %(fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R0 ∗ (R0 -∗ Ψ v))) [H HRs HR0'] HR
+            srvOutOk resp err ∗ R0 ∗ (R0 -∗ Ψ v))) [H HRs HR0'] HR
           iapply (ih Rs (fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R0 ∗ (R0 -∗ Ψ v))))
+            srvOutOk resp err ∗ R0 ∗ (R0 -∗ Ψ v))))
           iframe #
           iframe HRs
           isplit
@@ -247,7 +247,7 @@ theorem srvChainWP_of_nr (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
             · iframe
             ispecialize H $$ HRR
             iapply (wp_mono (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-              go_etcd_io.etcd.cache.v3.srvErrOk err ∗ ([∗list] R ∈ R0 :: Rs, R) ∗
+              srvOutOk resp err ∗ ([∗list] R ∈ R0 :: Rs, R) ∗
               (([∗list] R ∈ R0 :: Rs, R) -∗ Ψ v)))) $$ H
             iintro %v ⟨%resp, %err, %Hv, #Hse, HRR, HΨ⟩
             ihave ⟨HR2, HRs2⟩ := (BigSepL.bigSepL_cons (PROP := IProp GF) (Φ := fun _ R => R) (x := R0)
@@ -272,7 +272,8 @@ theorem srvChainWP_of_nr (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
             iexists GoInterface.nil, err
             isplitr
             · ipureintro; rfl
-            iframe Hse
+            isplitr
+            · iapply srvOutOk_nil $$ Hse
             iframe HR0'
             iintro HR3
             iapply H $$ [HR3 HRs'] %err Herr Hse Hnr
@@ -406,7 +407,8 @@ theorem wp_unaryHandlerOwnNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (m
       iapply Hh $$ %m %Φ' %Ψe %ci %cd %«$r0_ptr» [HS HRs HSpec Ho]
       · iframe; iframe #
       inext
-      iintro %resp %err' ⟨⟨HS, HRs⟩, Hres, Herrd, #Hse, #Hnr⟩
+      iintro %resp %err' ⟨⟨HS, HRs⟩, Hres, Herrd, #Hou, #Hnr⟩
+      ihave #Hse := srvOutOk_err _ _ $$ Hou
       wp_auto
       iapply HΦ
       iframe
@@ -460,12 +462,14 @@ theorem wp_unaryHandlerOwnNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (m
           iapply Hh $$ %m %Φ' %Ψe %ci %cd %_ [HS HRs HSpec Ho]
           · iframe; iframe #
           inext
-          iintro %resp %err' ⟨⟨HS, HRs⟩, Hres, Herrd, #Hse, #Hnr⟩
+          iintro %resp %err' ⟨⟨HS, HRs⟩, Hres, Herrd, #Hou, #Hnr⟩
+          ihave #Hse := srvOutOk_err _ _ $$ Hou
           wp_auto
           iexists _, _
           isplitr
           · ipureintro; rfl
-          iframe Hse
+          isplitr
+          · rw [← hRep]; iexact Hou
           isplitl [HRs]
           · iexact HRs
           iintro HRs

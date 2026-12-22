@@ -182,6 +182,11 @@ def pbLeaseGrantResponse : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.LeaseGrantResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
+/-- `pbLeaseGrantResponse`: a type etcd's log interceptor does not read. -/
+theorem pbLeaseGrantResponse_notKv : ¬ kvRespTy (pbLeaseGrantResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbLeaseGrantResponse, etcdserverpb.LeaseGrantResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
+
 /-- **A `*pb.LeaseRevokeRequest`** on the wire: its `ID`. Received, not `null` (the lease-expiry
 plan's X6, 2026-11-04, the user's approval, as amendment (H) for the grant: the generated handler
 decodes into its own fresh allocation). -/
@@ -229,6 +234,11 @@ def pbLeaseRevokeResponse : ProtoMsg GF where
   blank l := iprop(l ↦ (zero_val etcdserverpb.LeaseRevokeResponse))
   own l := iprop(∃ v : etcdserverpb.LeaseRevokeResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
+
+/-- `pbLeaseRevokeResponse`: a type etcd's log interceptor does not read. -/
+theorem pbLeaseRevokeResponse_notKv : ¬ kvRespTy (pbLeaseRevokeResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbLeaseRevokeResponse, etcdserverpb.LeaseRevokeResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
 
 /-- **What a unary `LeaseGrant` call returns** to the client (as `putCallOut`). -/
 def leaseGrantCallOut (Q : LeaseGrantRespM → IProp GF) (resp : Loc) (err : GoInterface) :

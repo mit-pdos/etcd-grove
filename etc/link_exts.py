@@ -22,6 +22,10 @@ import re
 
 PROPAGATED = ("reflectExt", "clockExt")
 
+# Carried too in the Links of etcd's server and of what is linked over it (`gen-link.py`; 2026-12-22): the gRPC
+# server's log interceptor calls `TCPAddr.String` on the peer's address (`v3rpc.logUnaryRequestStats`).
+NET = "Net.netExt"
+
 # The binders a result needing an extension takes, where more than its `[HasExt X]`: the clock's
 # proofs are generic in its semantics (`etc/clock-generic-sweep.py`, #90), as the file extension's
 # are (`[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]`).
@@ -110,13 +114,13 @@ def imported_needing(text, root, perennial, ext):
     return out
 
 
-def add_ext_binders(text, root, perennial, force=()):
-    """`text` (a generated Link or initializer proof) with `[HasExt X]` (X in `PROPAGATED`; the binders
+def add_ext_binders(text, root, perennial, force=(), exts=PROPAGATED):
+    """`text` (a generated Link or initializer proof) with `[HasExt X]` (X in `exts`; the binders
     `BINDERS[X]` where given) on each
     theorem that names a result taking it (Perennial's modules read from `$PERENNIAL_DIR` if set,
     else `perennial`). `force` is accepted for compatibility and ignored."""
     perennial = os.environ.get("PERENNIAL_DIR") or perennial
-    for ext in PROPAGATED:
+    for ext in exts:
         need = imported_needing(text, root, perennial, ext)
         if not need:
             continue

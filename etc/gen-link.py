@@ -1104,6 +1104,12 @@ EXTRA_VARS["--mvccfull"] = ("variable [mvcc_sem : go_etcd_io.etcd.server.v3.stor
 # `(*Registry).Register` (`=` callee of v3rpc's `prometheus_Register`)
 EXTRA_IMPORTS.setdefault("--v3rpc", []).append(
     "Proof.github_com.prometheus.client_golang.prometheus.Registry__Register")
+# (2026-12-22) `logUnaryRequestStats` takes `proto.Size` of the KV service's requests and responses: their
+# codec facts (`=` callees)
+EXTRA_IMPORTS["--v3rpc"] += [
+    f"Proof.go_etcd_io.etcd.api.v3.etcdserverpb.Pb{t}CodecOkLinked"
+    for t in ("RangeRequest", "PutRequest", "DeleteRangeRequest", "TxnRequest",
+              "RangeResponse", "PutResponse", "DeleteRangeResponse", "TxnResponse")]
 # The section variables a mode's specs take at `HasLC.hasLC` only (the sections after the first,
 # whose heap is at `HasLC.hasLC`). (k8s etcd3's, the premise `ContextReadErrs`, are gone: a theorem
 # since ctx-leaf-fix, 2026-11-25.)
@@ -1896,5 +1902,7 @@ variable [sem : go.Semantics]
                     if per_fn else "") + emit_cache(fn) for fn in later)
         out.append("end links_pending\n")
     out.append((f"end {nsd}\n" if nsd else "") + "end EtcdGrove\nend Perennial")
-    print(link_exts.add_ext_binders("\n".join(out), root, proof_roots.PERENNIAL))
+    print(link_exts.add_ext_binders(
+        "\n".join(out), root, proof_roots.PERENNIAL,
+        exts=link_exts.PROPAGATED + (() if sys.argv[1].startswith("--hraft") else (link_exts.NET,))))
     sys.exit(0)

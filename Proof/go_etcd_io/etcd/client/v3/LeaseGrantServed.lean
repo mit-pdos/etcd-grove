@@ -136,6 +136,7 @@ theorem etcd_leaseGrantHandlerOkGR (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   iintro ⟨#Pv, #Hat, #HL⟩
   unfold grpcHandlerOwnOk
   iintro %m %Φ %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, Hid, HspecR⟩ HΨ
+  ihave HΨ := srvOut_other3 _ (pbLeaseGrantResponse_notKv (GF := GF)) $$ HΨ
   iunfold leaseRightPre at HspecR
   icases HspecR with ⟨#HKR, HspecR⟩
   iunfold etcdLeaseGrantSpecGR, etcdLeaseGrantSpecGRW at HspecR
@@ -214,6 +215,7 @@ theorem etcdLeaseGrantHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   iintro ⟨#Pv, #Hat, #HL⟩
   unfold grpcHandlerOwnOkMd grpcSpecAt etcdLeaseGrantSpecOn etcdLeaseGrantSpecOnW
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, Hid, %md, #Hmd, ⟨#HΨe, %Hm0, %n, #Hn, %Q, Hperm, Hk⟩⟩ HΨ
+  ihave HΨ := srvOut_other4 _ (pbLeaseGrantResponse_notKv (GF := GF)) $$ HΨ
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
@@ -289,6 +291,7 @@ theorem etcdLeaseRevokeHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   iintro ⟨#Pv, #Hat, #HL⟩
   unfold grpcHandlerOkMd grpcSpecAt etcdLeaseRevokeSpecOn etcdLeaseRevokeSpecOnW
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, %md, #Hmd, ⟨#HΨe, %n, #Hn, %Q, Hperm, Hk⟩⟩ HΨ
+  ihave HΨ := srvOut_other4 _ (pbLeaseRevokeResponse_notKv (GF := GF)) $$ HΨ
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
@@ -394,6 +397,7 @@ theorem etcd_leaseLeasesHandlerOkL (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   iintro ⟨#Pv, #Hat, #HL, #Hn, #H0, #Hinv⟩
   unfold grpcHandlerOk
   iintro %req %Φ %ci %cd %r !> %Ψ ⟨⟨HS, Hrev⟩, #Hctx, #Hrc, -, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other3 _ (pbLeaseLeasesResponse_notKv (GF := GF)) $$ HΨ
   iunfold etcdLeaseLeasesSpec, etcdLeaseLeasesSpecW at Hspec
   icases Hspec with ⟨%G, HG, Hk⟩
   ihave ⟨%m, -, #Hm, HG⟩ := grants_lb γl G 0 $$ [HG]
@@ -665,6 +669,7 @@ theorem etcd_leaseTTLHandlerOkLive (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   iintro ⟨#Pv, #Hat, #HL, #Hn⟩
   unfold grpcHandlerOk
   iintro %req %Φ %ci %cd %r !> %Ψ ⟨⟨HS, Hrev⟩, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other3 _ (pbLeaseTimeToLiveResponse_notKv (GF := GF)) $$ HΨ
   iunfold etcdLeaseTTLSpecLive, etcdLeaseTTLSpecLiveW at Hspec
   icases Hspec with ⟨%m, #Hm, Hk⟩
   rw [show (pbLeaseTimeToLiveRequest (GF := GF)).recv r req =
@@ -730,6 +735,7 @@ theorem etcd_leaseLeasesHandlerOkLive (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid
   iintro ⟨#Pv, #Hat, #HL, #Hn⟩
   unfold grpcHandlerOk
   iintro %req %Φ %ci %cd %r !> %Ψ ⟨⟨HS, Hrev⟩, #Hctx, #Hrc, -, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other3 _ (pbLeaseLeasesResponse_notKv (GF := GF)) $$ HΨ
   iunfold etcdLeaseLeasesSpecLive, etcdLeaseLeasesSpecLiveW at Hspec
   icases Hspec with ⟨%m, #Hm, Hk⟩
   iapply wp_fupd

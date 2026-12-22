@@ -72,7 +72,8 @@ kvServer__RangeStream: checkRangeStreamRequest togRPCError headerFillingRangeStr
 # cluster's). Trust boundary (axioms): the apply package's
 # `storage.NewBackendQuota` (under `apply.backendUnderQuota`; since audit B3 no `EtcdServer.Alarm`),
 # prometheus's `CounterVec.WithLabelValues`, and
-# `logUnaryRequestStats` (zap, peer, proto.Size). `utf8.ValidString` is proved (2026-10-26; until
+# the text formats `logUnaryRequestStats` logs (proved since 2026-12-22, until then an axiom: the four
+# messages' `String`). `utf8.ValidString` is proved (2026-10-26; until
 # then an axiom), over `utf8.word`; `metadata.MD.Get` (2026-11-18; until then an axiom), over
 # `strings.ToLower`'s (an axiom); `metadata.FromIncomingContext` (2026-12-02, until then an axiom), likewise. otel's `trace.WithAttributes` and `attribute.{String,Int64,Bool}`
 # below are proved over their real bodies (2026-11-18); `api.IsCapabilityEnabled` (2026-11-23, until then
@@ -124,7 +125,24 @@ strings_ToLower:
 utf8_word:
 utf8_ValidString: utf8_word
 prometheus_CounterVec__WithLabelValues:
-logUnaryRequestStats:
+zap_Time:
+zap_Int:
+zap_Int64:
+peer_FromContext:
+proto_SizePb: @
+RangeResponse__GetCount:
+DeleteRangeResponse__GetDeleted:
+TxnResponse__GetSucceeded:
+TxnRequest__GetSuccess: @
+TxnRequest__GetFailure: @
+etcdserverpb_RangeRequest__String: @
+DeleteRangeRequest__String:
+loggablePutRequest__String:
+NewLoggablePutRequest:
+etcdserverpb_NewLoggableTxnRequest: @
+logGenericRequestStats: zap_Logger__Debug zap_Time zap_Duration zap_String zap_Int64 zap_Int
+logExpensiveRequestStats: zap_Logger__Warn zap_Time zap_Duration zap_String zap_Int64 zap_Int
+logUnaryRequestStats: =_root_.Perennial.time.wp_Since peer_FromContext proto_SizePb =pbRangeReqC_codecOk_linked =pbPutReqC_codecOk_linked =pbDelRangeReqC_codecOk_linked =pbReqOpC_codecOk_linked =pbRangeRespC_codecOk_linked =pbPutRespC_codecOk_linked =pbDelRangeRespC_codecOk_linked =pbTxnRespC_codecOk_linked RangeResponse__GetCount DeleteRangeResponse__GetDeleted TxnResponse__GetSucceeded TxnRequest__GetSuccess TxnRequest__GetFailure etcdserverpb_RangeRequest__String DeleteRangeRequest__String loggablePutRequest__String NewLoggablePutRequest etcdserverpb_NewLoggableTxnRequest logGenericRequestStats logExpensiveRequestStats
 isRPCSupportedForLearner:
 newBackendQuota: EtcdServer__Logger EtcdServer__Backend storage_NewBackendQuota
 NewQuotaKVServer: NewKVServer

@@ -72,7 +72,18 @@ theorem srvInterceptorPass_ok (ic : GoFunc) (R : IProp GF) (Q : GoInterface → 
   iintro #H !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #Hu #HQ Hk
   iapply H $$ HR Hctx Hrc Hinfo Hu HQ
   icases Hk with ⟨Hk, -⟩
-  iexact Hk
+  iintro HR
+  ispecialize Hk $$ HR
+  iapply (wp_wand_r (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+    srvOutOk resp err ∗ R ∗ (R -∗ Ψ v))))
+  isplitl [Hk]
+  · iexact Hk
+  iintro %v ⟨%resp, %err, %Hv, #Hse, HR, HΨ⟩
+  iexists resp, err
+  iframe HR HΨ
+  isplitr
+  · ipureintro; exact Hv
+  · iapply srvOutOk_err $$ Hse
 
 /-- A pass-through interceptor refuses nothing (it answers no error of its own). -/
 theorem srvInterceptorPass_nr (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF) :
@@ -81,7 +92,18 @@ theorem srvInterceptorPass_nr (ic : GoFunc) (R : IProp GF) (Q : GoInterface → 
   iintro #H !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #Hu #HQ Hk
   iapply H $$ HR Hctx Hrc Hinfo Hu HQ
   icases Hk with ⟨Hk, -⟩
-  iexact Hk
+  iintro HR
+  ispecialize Hk $$ HR
+  iapply (wp_wand_r (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+    srvOutOk resp err ∗ R ∗ (R -∗ Ψ v))))
+  isplitl [Hk]
+  · iexact Hk
+  iintro %v ⟨%resp, %err, %Hv, #Hse, HR, HΨ⟩
+  iexists resp, err
+  iframe HR HΨ
+  isplitr
+  · ipureintro; exact Hv
+  · iapply srvOutOk_err $$ Hse
 
 end pass
 

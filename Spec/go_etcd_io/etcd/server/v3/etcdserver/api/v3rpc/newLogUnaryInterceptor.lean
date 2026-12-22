@@ -44,9 +44,8 @@ abbrev v3rpc.newLogUnaryInterceptor.spec : Prop :=
       srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗
       srvCfgFieldAddr s go!"WarningUnaryRequestDuration" ↦□ wd }}
     (App (Val (@! v3rpc.newLogUnaryInterceptor)) (Val #s))
-  {{ (ic : GoFunc), RET #ic; (□ ∀ Q : GoInterface → IProp GF,
-      srvInterceptorOk ic (srvLgReader s) Q) ∗
-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR ic (srvLgReader s) Q) ∗
+  {{ (ic : GoFunc), RET #ic; srvInterceptorOk ic (srvLgReader s) v3rpc.learnerReqOk ∗
+      srvInterceptorNR ic (srvLgReader s) v3rpc.learnerReqOk ∗
       v3rpc.isLogUnaryIc ic s }}
 
 end spec

@@ -77,6 +77,7 @@ public import GooseLang.Ext.Net.Ghost
 public import Proof.google_golang_org.protobuf.proto.Store
 public import Proof.google_golang_org.grpc.ThreadTokTop
 public import Proof.unicode.utf8.Valid
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RespShow
 
 @[expose] public section
 
@@ -451,6 +452,180 @@ theorem grpcSrvCtxTy_of_runCtx (ci : GoInterfaceOk) :
   ipureintro
   exact h
 
+/-- **What a handler's call returns, whatever it answers** (persistent; 2026-12-22): an error grpc's server handles
+(`srvErrOk`) and a response an interceptor may still read (`srvRespShow`: a KV response is nil or frozen; etcd's log
+interceptor reads it after the handler, on an error too). -/
+def srvOutOk (resp err : GoInterface) : IProp GF :=
+  iprop(go_etcd_io.etcd.cache.v3.srvErrOk err ∗ srvRespShow resp)
+
+instance srvOutOk_persistent (resp err : GoInterface) : Persistent (srvOutOk (GF := GF) resp err) := by
+  unfold srvOutOk; infer_instance
+
+theorem srvOutOk_err (resp err : GoInterface) :
+    srvOutOk (GF := GF) resp err ⊢ go_etcd_io.etcd.cache.v3.srvErrOk err := by
+  unfold srvOutOk; iintro ⟨H, -⟩; iexact H
+
+theorem srvOutOk_show (resp err : GoInterface) : srvOutOk (GF := GF) resp err ⊢ srvRespShow resp := by
+  unfold srvOutOk; iintro ⟨-, H⟩; iexact H
+
+/-- An early refusal's `(nil, err)`. -/
+theorem srvOutOk_nil (err : GoInterface) :
+    go_etcd_io.etcd.cache.v3.srvErrOk err ⊢ srvOutOk (GF := GF) GoInterface.nil err := by
+  unfold srvOutOk
+  iintro H
+  iframe H
+  iapply srvRespShow_nil
+
+/-- A response of a type no interceptor reads. -/
+theorem srvOutOk_other (T : go.GoType) (l : Loc) (err : GoInterface) (h : ¬ kvRespTy T) :
+    go_etcd_io.etcd.cache.v3.srvErrOk err ⊢
+      srvOutOk (GF := GF) (interface.mkOk (go.GoType.PointerType T) #l) err := by
+  unfold srvOutOk
+  iintro H
+  iframe H
+  iapply (srvRespShow_other T l h)
+
+/-- A handler's continuation, for a response type no interceptor reads. -/
+theorem srvOut_other3 (T : go.GoType) (hT : ¬ kvRespTy T) {A B : Loc → GoInterface → IProp GF}
+    {Ψ : Loc → GoInterface → IProp GF} :
+    ▷ (∀ (resp : Loc) (err : GoInterface),
+        (A resp err ∗ B resp err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType T) #resp) err) -∗
+          Ψ resp err) ⊢
+      ▷ (∀ (resp : Loc) (err : GoInterface), 
+        (A resp err ∗ B resp err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err) -∗ Ψ resp err) := by
+  iintro H
+  inext
+  iintro %resp %err ⟨HA, HB, #HE⟩
+  iapply H
+  iframe HB HA
+  iapply (srvOutOk_other T resp err hT) $$ HE
+
+/-- A handler's continuation, for a response type no interceptor reads. -/
+theorem srvOut_other4 (T : go.GoType) (hT : ¬ kvRespTy T) {A B C : Loc → GoInterface → IProp GF}
+    {Ψ : Loc → GoInterface → IProp GF} :
+    ▷ (∀ (resp : Loc) (err : GoInterface),
+        (A resp err ∗ B resp err ∗ C resp err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType T) #resp) err) -∗
+          Ψ resp err) ⊢
+      ▷ (∀ (resp : Loc) (err : GoInterface), 
+        (A resp err ∗ B resp err ∗ C resp err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err) -∗ Ψ resp err) := by
+  iintro H
+  inext
+  iintro %resp %err ⟨HA, HB, HC, #HE⟩
+  iapply H
+  iframe HB HA HC
+  iapply (srvOutOk_other T resp err hT) $$ HE
+
+/-- A handler's continuation, for a response type no interceptor reads. -/
+theorem srvOut_otherNR (T : go.GoType) (hT : ¬ kvRespTy T) {A B C N : Loc → GoInterface → IProp GF}
+    {Ψ : Loc → GoInterface → IProp GF} :
+    ▷ (∀ (resp : Loc) (err : GoInterface),
+        (A resp err ∗ B resp err ∗ C resp err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType T) #resp) err ∗ N resp err) -∗
+          Ψ resp err) ⊢
+      ▷ (∀ (resp : Loc) (err : GoInterface), 
+        (A resp err ∗ B resp err ∗ C resp err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ N resp err) -∗ Ψ resp err) := by
+  iintro H
+  inext
+  iintro %resp %err ⟨HA, HB, HC, #HE, HN⟩
+  iapply H
+  iframe HB HA HC HN
+  iapply (srvOutOk_other T resp err hT) $$ HE
+
+/-- A KV handler's continuation: the method answers `null` with an error, and a frozen message without one
+(`send`), so the response is as `srvRespShow` says. -/
+theorem srvOut_kv3 (Rep : ProtoMsg GF) [∀ l m, Persistent (Rep.send l m)]
+    (hs : ∀ l m, Rep.send l m ⊢ srvRespShow (interface.mkOk (go.GoType.PointerType Rep.ty) #l))
+    (hn : ⊢ srvRespShow (GF := GF) (interface.mkOk (go.GoType.PointerType Rep.ty) #null))
+    {A : Loc → GoInterface → IProp GF} {Φ : Rep.M → IProp GF} {Ψ : Loc → GoInterface → IProp GF} :
+    ▷ (∀ (resp : Loc) (err : GoInterface),
+        (A resp err ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m : Rep.M, Rep.send resp m ∗ Φ m) ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err) -∗
+          Ψ resp err) ⊢
+      ▷ (∀ (resp : Loc) (err : GoInterface), ⌜err = GoInterface.nil ∨ resp = null⌝ -∗ 
+        (A resp err ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m : Rep.M, Rep.send resp m ∗ Φ m) ∗ go_etcd_io.etcd.cache.v3.srvErrOk err) -∗ Ψ resp err) := by
+  iintro H
+  inext
+  iintro %resp %err %Hn ⟨HA, HB, #HE⟩
+  rcases Hn with rfl | rfl
+  · ihave ⟨%m, #Hm, HB⟩ := HB $$ %rfl
+    ihave #Hsh := hs resp m $$ Hm
+    iapply H
+    iframe HA
+    isplitl [HB]
+    · iintro -
+      iexists m
+      iframe Hm HB
+    unfold srvOutOk
+    iframe HE Hsh
+  · ihave #Hsh := hn
+    iapply H
+    iframe HA
+    iframe HB
+    unfold srvOutOk
+    iframe HE Hsh
+
+/-- A KV handler's continuation: the method answers `null` with an error, and a frozen message without one
+(`send`), so the response is as `srvRespShow` says. -/
+theorem srvOut_kv4 (Rep : ProtoMsg GF) [∀ l m, Persistent (Rep.send l m)]
+    (hs : ∀ l m, Rep.send l m ⊢ srvRespShow (interface.mkOk (go.GoType.PointerType Rep.ty) #l))
+    (hn : ⊢ srvRespShow (GF := GF) (interface.mkOk (go.GoType.PointerType Rep.ty) #null))
+    {A C : Loc → GoInterface → IProp GF} {Φ : Rep.M → IProp GF} {Ψ : Loc → GoInterface → IProp GF} :
+    ▷ (∀ (resp : Loc) (err : GoInterface),
+        (A resp err ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m : Rep.M, Rep.send resp m ∗ Φ m) ∗ C resp err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err) -∗
+          Ψ resp err) ⊢
+      ▷ (∀ (resp : Loc) (err : GoInterface), ⌜err = GoInterface.nil ∨ resp = null⌝ -∗ 
+        (A resp err ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m : Rep.M, Rep.send resp m ∗ Φ m) ∗ C resp err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err) -∗ Ψ resp err) := by
+  iintro H
+  inext
+  iintro %resp %err %Hn ⟨HA, HB, HC, #HE⟩
+  rcases Hn with rfl | rfl
+  · ihave ⟨%m, #Hm, HB⟩ := HB $$ %rfl
+    ihave #Hsh := hs resp m $$ Hm
+    iapply H
+    iframe HA HC
+    isplitl [HB]
+    · iintro -
+      iexists m
+      iframe Hm HB
+    unfold srvOutOk
+    iframe HE Hsh
+  · ihave #Hsh := hn
+    iapply H
+    iframe HA HC
+    iframe HB
+    unfold srvOutOk
+    iframe HE Hsh
+
+/-- A KV handler's continuation: the method answers `null` with an error, and a frozen message without one
+(`send`), so the response is as `srvRespShow` says. -/
+theorem srvOut_kvNR (Rep : ProtoMsg GF) [∀ l m, Persistent (Rep.send l m)]
+    (hs : ∀ l m, Rep.send l m ⊢ srvRespShow (interface.mkOk (go.GoType.PointerType Rep.ty) #l))
+    (hn : ⊢ srvRespShow (GF := GF) (interface.mkOk (go.GoType.PointerType Rep.ty) #null))
+    {A C N : Loc → GoInterface → IProp GF} {Φ : Rep.M → IProp GF} {Ψ : Loc → GoInterface → IProp GF} :
+    ▷ (∀ (resp : Loc) (err : GoInterface),
+        (A resp err ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m : Rep.M, Rep.send resp m ∗ Φ m) ∗ C resp err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err ∗ N resp err) -∗
+          Ψ resp err) ⊢
+      ▷ (∀ (resp : Loc) (err : GoInterface), ⌜err = GoInterface.nil ∨ resp = null⌝ -∗ 
+        (A resp err ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m : Rep.M, Rep.send resp m ∗ Φ m) ∗ C resp err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ N resp err) -∗ Ψ resp err) := by
+  iintro H
+  inext
+  iintro %resp %err %Hn ⟨HA, HB, HC, #HE, HN⟩
+  rcases Hn with rfl | rfl
+  · ihave ⟨%m, #Hm, HB⟩ := HB $$ %rfl
+    ihave #Hsh := hs resp m $$ Hm
+    iapply H
+    iframe HA HC HN
+    isplitl [HB]
+    · iintro -
+      iexists m
+      iframe Hm HB
+    unfold srvOutOk
+    iframe HE Hsh
+  · ihave #Hsh := hn
+    iapply H
+    iframe HA HC HN
+    iframe HB
+    unfold srvOutOk
+    iframe HE Hsh
+
 /-- **A service method `h` meets `Spec` with the per-run resource `S`** (persistent; see the file
 header; unit P3b: the registered service's method, which the generated handler calls below the
 interceptors, `grpcMethodOk`; until P3b it was what grpc ran): a call, given `S`, the context the
@@ -466,7 +641,7 @@ def grpcHandlerOk {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : GrpcS
       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
-        go_etcd_io.etcd.cache.v3.srvErrOk err }})
+        srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err }})
 
 instance grpcHandlerOk_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
     (Spec : GrpcSpec Req Rep) : Persistent (grpcHandlerOk h S Spec) := by
@@ -484,7 +659,7 @@ def grpcHandlerOkMd {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : Grp
       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }})
+        handlerErrOut Ψe err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err }})
 
 instance grpcHandlerOkMd_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
     (Spec : GrpcSpecMd Req Rep) : Persistent (grpcHandlerOkMd h S Spec) := by
@@ -505,7 +680,8 @@ theorem grpcHandlerOk_md [EtcdGrove.ErrorStringLeaf] {Req Rep : ProtoMsg GF} (h 
     iapply HΨ
     iframe
     isplitl
-    · iapply (handlerErrOut_allSrv _ err) $$ Hall Hse
+    · ihave #Hse' := srvOutOk_err _ _ $$ Hse
+      iapply (handlerErrOut_allSrv _ err) $$ Hall Hse'
     · iexact Hse
   · iintro #Hh
     unfold grpcHandlerOk
@@ -537,7 +713,7 @@ def grpcHandlerOwnOk {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : Gr
       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
-        go_etcd_io.etcd.cache.v3.srvErrOk err }})
+        srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err }})
 
 instance grpcHandlerOwnOk_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
     (Spec : GrpcSpec Req Rep) : Persistent (grpcHandlerOwnOk h S Spec) := by
@@ -554,7 +730,7 @@ def grpcHandlerOwnOkMd {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }})
+        handlerErrOut Ψe err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err }})
 
 instance grpcHandlerOwnOkMd_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
     (Spec : GrpcSpecMd Req Rep) : Persistent (grpcHandlerOwnOkMd h S Spec) := by
@@ -600,7 +776,8 @@ theorem grpcHandlerOwnOk_md [EtcdGrove.ErrorStringLeaf] {Req Rep : ProtoMsg GF} 
     iapply HΨ
     iframe
     isplitl
-    · iapply (handlerErrOut_allSrv _ err) $$ Hall Hse
+    · ihave #Hse' := srvOutOk_err _ _ $$ Hse
+      iapply (handlerErrOut_allSrv _ err) $$ Hall Hse'
     · iexact Hse
   · iintro #Hh
     unfold grpcHandlerOwnOk
@@ -961,7 +1138,7 @@ def srvInterceptorOk (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF)
     R -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ srvInfoIs info -∗ srvInfoUtf8 info -∗ □ Q req -∗
     ((R -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
         {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-          go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R ∗ (R -∗ Ψ v) }}) ∧
+          srvOutOk resp err ∗ R ∗ (R -∗ Ψ v) }}) ∧
       (R -∗ ∀ err : GoInterface,
         notHandlerErr err -∗
         go_etcd_io.etcd.cache.v3.srvErrOk err -∗ Ψ (PairV #GoInterface.nil #err))) -∗
@@ -981,7 +1158,7 @@ def srvInterceptorNR (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF)
     R -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ srvInfoIs info -∗ srvInfoUtf8 info -∗ □ Q req -∗
     ((R -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
         {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-          go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R ∗ (R -∗ Ψ v) }}) ∧
+          srvOutOk resp err ∗ R ∗ (R -∗ Ψ v) }}) ∧
       (R -∗ ∀ err : GoInterface,
         notHandlerErr err -∗
         go_etcd_io.etcd.cache.v3.srvErrOk err -∗
@@ -1045,7 +1222,7 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
     srvInterceptorsOk Q ics Rs ∗ ([∗list] R ∈ Rs, R) ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗
       srvInfoIs info ∗ srvInfoUtf8 info ∗ □ Q req ∗
       ((([∗list] R ∈ Rs, R) -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
-          {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+          {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗ srvOutOk resp err ∗
             ([∗list] R ∈ Rs, R) ∗ (([∗list] R ∈ Rs, R) -∗ Ψ v) }}) ∧
         (([∗list] R ∈ Rs, R) -∗ ∀ err : GoInterface,
           notHandlerErr err -∗
@@ -1089,9 +1266,9 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
         iapply wp_wand_r
         isplitl [H HRs HR0' HR]
         · iapply Hh' $$ %_ %_ %(fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R0 ∗ (R0 -∗ Ψ v))) [H HRs HR0'] HR
+            srvOutOk resp err ∗ R0 ∗ (R0 -∗ Ψ v))) [H HRs HR0'] HR
           iapply (ih Rs (fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R0 ∗ (R0 -∗ Ψ v))))
+            srvOutOk resp err ∗ R0 ∗ (R0 -∗ Ψ v))))
           iframe #
           iframe HRs
           isplit
@@ -1102,7 +1279,7 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
             · iframe
             ispecialize H $$ HRR
             iapply (wp_mono (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-              go_etcd_io.etcd.cache.v3.srvErrOk err ∗ ([∗list] R ∈ R0 :: Rs, R) ∗
+              srvOutOk resp err ∗ ([∗list] R ∈ R0 :: Rs, R) ∗
               (([∗list] R ∈ R0 :: Rs, R) -∗ Ψ v)))) $$ H
             iintro %v ⟨%resp, %err, %Hv, #Hse, HRR, HΨ⟩
             ihave ⟨HR2, HRs2⟩ := (BigSepL.bigSepL_cons (PROP := IProp GF) (Φ := fun _ R => R) (x := R0)
@@ -1127,7 +1304,8 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
             iexists GoInterface.nil, err
             isplitr
             · ipureintro; rfl
-            iframe Hse
+            isplitr
+            · iapply srvOutOk_nil $$ Hse
             iframe HR0'
             iintro HR3
             iapply H $$ [HR3 HRs'] %err Herr Hse

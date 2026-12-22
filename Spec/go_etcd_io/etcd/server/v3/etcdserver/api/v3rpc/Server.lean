@@ -77,13 +77,13 @@ abbrev v3rpc.Server.specCore
       v3rpc.quotaKVServerAt q ⟨go.GoType.PointerType v3rpc.kvServer.ty, #p⟩ s ∗
       v3rpc.kvServerIs p s C.A cid mid C.n ∗
       v3rpc.isWatchServer pw R ∗ ⌜R.s = s ∧ R.E = C.E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧ R.mid = C.mid⌝ ∗
-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+      srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       -- (#84 (ii) S9, 2026-12-05) its own errors are no refusals (`newUnaryInterceptor.spec`)
       srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
       -- (kvnr G1b, 2026-12-10) nor are the log interceptor's: it has none (`newLogUnaryInterceptor.spec`)
-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR il (srvLgReader s) Q) ∗
+      srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk ∗
       -- (G1d) nor are grpc-prometheus's: it has none (`ServerMetrics.UnaryServerInterceptor.spec`)
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR im iprop(True) Q) ∗
       srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗

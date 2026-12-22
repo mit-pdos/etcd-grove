@@ -196,36 +196,81 @@ theorem v3rpc.quotaKV_promotedHandlerOkMd {Req Rep : ProtoMsg GF} (Spec : GrpcSp
   inext
   iexact HΨ
 
-/-- The learner check reads nothing of a non-range request held at a pointer. -/
-theorem v3rpc.learnerReqOk_ptr (T : go.GoType) (l : Loc)
-    (hT : T ≠ etcdserverpb.RangeRequest.ty) :
+/-- **A request the interceptors read nothing of**: a pointer to none of the KV service's four. -/
+theorem v3rpc.learnerReqOk_ptr (T : go.GoType) (l : Loc) (hT : ¬ kvReqTy T) :
     ⊢ v3rpc.learnerReqOk (GF := GF) (interface.mkOk (go.GoType.PointerType T) #l) := by
   unfold v3rpc.learnerReqOk
   isplitr
   · ipureintro; right; exact ⟨_, l, rfl⟩
-  iintro %r %Hr
-  exfalso
-  simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq,
-    go.GoType.PointerType.injEq] at Hr
-  exact hT Hr.1
+  isplitr
+  · iintro %r %Hr
+    exact absurd Hr (mkOk_ptr_ne (sem := sem) (fun e => hT (.inl e)) l r)
+  · iapply (kvReqLogOk_other T l hT)
 
-/-- What the learner check reads of a decoded range request: its `Serializable`. -/
-theorem v3rpc.learnerReqOk_range (l : Loc) (o : OpFull) :
-    txn.rangeRequestIs (GF := GF) l o ⊢
-      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l) := by
-  iintro #Hr
+/-- A KV request other than a range: its loggable content. -/
+theorem v3rpc.learnerReqOk_kv (T : go.GoType) (l : Loc) (hT : T ≠ etcdserverpb.RangeRequest.ty) :
+    kvReqLogOk (GF := GF) (interface.mkOk (go.GoType.PointerType T) #l) ⊢
+      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType T) #l) := by
+  iintro #H
   unfold v3rpc.learnerReqOk
   isplitr
   · ipureintro; right; exact ⟨_, l, rfl⟩
-  iintro %r %Heq
-  simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq, true_and] at Heq
-  have hl : l = r := Perennial.go.IntoValInj.intoVal_inj Heq
-  subst hl
-  iunfold txn.rangeRequestIs at Hr
-  icases Hr with ⟨-, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM,
-    %maxM, %minC, %maxC, -, -, -, -, -, -, -, -, #Hser, -⟩
-  iexists ser
-  iexact Hser
+  isplitr
+  · iintro %r %Hr
+    exact absurd Hr (mkOk_ptr_ne (sem := sem) hT l r)
+  · iexact H
+
+/-- What the interceptors read of a decoded put request. -/
+theorem v3rpc.learnerReqOk_put (l : Loc) (c : EtcdPb.PutReqC) :
+    EtcdPb.putReqRoC (GF := GF) l c ⊢
+      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) #l) := by
+  iintro #H
+  iapply (v3rpc.learnerReqOk_kv _ l (by simp [etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty]))
+  iapply kvReqLogOk_put
+  iexists c; iexact H
+
+/-- What the interceptors read of a decoded delete request. -/
+theorem v3rpc.learnerReqOk_delRange (l : Loc) (c : EtcdPb.DelRangeReqC) :
+    EtcdPb.delRangeReqRoC (GF := GF) l c ⊢
+      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l) := by
+  iintro #H
+  iapply (v3rpc.learnerReqOk_kv _ l (by simp [etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.RangeRequest.ty]))
+  iapply kvReqLogOk_delRange
+  iexists c; iexact H
+
+/-- What the interceptors read of a decoded transaction request. -/
+theorem v3rpc.learnerReqOk_txn (l : Loc) (t : TxnModel) (c : EtcdPb.TxnReqC) :
+    txn.txnRequestIs0 (GF := GF) l t ∗ EtcdPb.txnReqRoC l c ⊢
+      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l) := by
+  iintro ⟨#H, #Hc⟩
+  iapply (v3rpc.learnerReqOk_kv _ l (by simp [etcdserverpb.TxnRequest.ty, etcdserverpb.RangeRequest.ty]))
+  iapply kvReqLogOk_txn
+  isplitr
+  · iexists t; iexact H
+  · iexists c; iexact Hc
+
+/-- What the interceptors read of a decoded range request: its `Serializable` and its content. -/
+theorem v3rpc.learnerReqOk_range (l : Loc) (o : OpFull) (c : EtcdPb.RangeReqC) :
+    txn.rangeRequestIs (GF := GF) l o ∗ EtcdPb.rangeReqRoC l c ⊢
+      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l) := by
+  iintro ⟨#Hr, #Hc⟩
+  unfold v3rpc.learnerReqOk
+  isplitr
+  · ipureintro; right; exact ⟨_, l, rfl⟩
+  isplitr
+  · iintro %r %Heq
+    simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq, true_and] at Heq
+    have hl : l = r := Perennial.go.IntoValInj.intoVal_inj Heq
+    subst hl
+    iunfold txn.rangeRequestIs at Hr
+    icases Hr with ⟨-, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM,
+      %maxM, %minC, %maxC, -, -, -, -, -, -, -, -, #Hser, -⟩
+    iexists ser
+    iexact Hser
+  · iapply kvReqLogOk_range
+    isplitr
+    · iexists o; iexact Hr
+    · iexists c; iexact Hc
 
 end lemmas
 

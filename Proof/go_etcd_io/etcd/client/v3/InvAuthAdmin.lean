@@ -233,6 +233,11 @@ def pbAuthDisableResponse : ProtoMsg GF where
   own p := iprop(∃ v : etcdserverpb.AuthDisableResponse, p ↦ v)
   blank_own p := by iintro H; iexists _; iexact H
 
+/-- `pbAuthDisableResponse`: a type etcd's log interceptor does not read. -/
+theorem pbAuthDisableResponse_notKv : ¬ kvRespTy (pbAuthDisableResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbAuthDisableResponse, etcdserverpb.AuthDisableResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
+
 /-- **A `*pb.AuthUserDeleteResponse`** on the wire: sent frozen; the client reads only that it is not `nil`. -/
 def pbAuthUserDeleteResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserDeleteResponse.ty
@@ -244,6 +249,11 @@ def pbAuthUserDeleteResponse : ProtoMsg GF where
   blank p := iprop(p ↦ (zero_val etcdserverpb.AuthUserDeleteResponse))
   own p := iprop(∃ v : etcdserverpb.AuthUserDeleteResponse, p ↦ v)
   blank_own p := by iintro H; iexists _; iexact H
+
+/-- `pbAuthUserDeleteResponse`: a type etcd's log interceptor does not read. -/
+theorem pbAuthUserDeleteResponse_notKv : ¬ kvRespTy (pbAuthUserDeleteResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbAuthUserDeleteResponse, etcdserverpb.AuthUserDeleteResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
 
 /-- **A `*pb.AuthUserChangePasswordResponse`** on the wire: sent frozen; the client reads only that it is not `nil`. -/
 def pbAuthUserChangePasswordResponse : ProtoMsg GF where
@@ -257,6 +267,11 @@ def pbAuthUserChangePasswordResponse : ProtoMsg GF where
   own p := iprop(∃ v : etcdserverpb.AuthUserChangePasswordResponse, p ↦ v)
   blank_own p := by iintro H; iexists _; iexact H
 
+/-- `pbAuthUserChangePasswordResponse`: a type etcd's log interceptor does not read. -/
+theorem pbAuthUserChangePasswordResponse_notKv : ¬ kvRespTy (pbAuthUserChangePasswordResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbAuthUserChangePasswordResponse, etcdserverpb.AuthUserChangePasswordResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
+
 /-- **A `*pb.AuthUserRevokeRoleResponse`** on the wire: sent frozen; the client reads only that it is not `nil`. -/
 def pbAuthUserRevokeRoleResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserRevokeRoleResponse.ty
@@ -268,6 +283,11 @@ def pbAuthUserRevokeRoleResponse : ProtoMsg GF where
   blank p := iprop(p ↦ (zero_val etcdserverpb.AuthUserRevokeRoleResponse))
   own p := iprop(∃ v : etcdserverpb.AuthUserRevokeRoleResponse, p ↦ v)
   blank_own p := by iintro H; iexists _; iexact H
+
+/-- `pbAuthUserRevokeRoleResponse`: a type etcd's log interceptor does not read. -/
+theorem pbAuthUserRevokeRoleResponse_notKv : ¬ kvRespTy (pbAuthUserRevokeRoleResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbAuthUserRevokeRoleResponse, etcdserverpb.AuthUserRevokeRoleResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
 
 /-- **A `*pb.AuthRoleRevokePermissionResponse`** on the wire: sent frozen; the client reads only that it is not `nil`. -/
 def pbAuthRoleRevokePermissionResponse : ProtoMsg GF where
@@ -281,6 +301,11 @@ def pbAuthRoleRevokePermissionResponse : ProtoMsg GF where
   own p := iprop(∃ v : etcdserverpb.AuthRoleRevokePermissionResponse, p ↦ v)
   blank_own p := by iintro H; iexists _; iexact H
 
+/-- `pbAuthRoleRevokePermissionResponse`: a type etcd's log interceptor does not read. -/
+theorem pbAuthRoleRevokePermissionResponse_notKv : ¬ kvRespTy (pbAuthRoleRevokePermissionResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbAuthRoleRevokePermissionResponse, etcdserverpb.AuthRoleRevokePermissionResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
+
 /-- **A `*pb.AuthRoleDeleteResponse`** on the wire: sent frozen; the client reads only that it is not `nil`. -/
 def pbAuthRoleDeleteResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthRoleDeleteResponse.ty
@@ -292,6 +317,11 @@ def pbAuthRoleDeleteResponse : ProtoMsg GF where
   blank p := iprop(p ↦ (zero_val etcdserverpb.AuthRoleDeleteResponse))
   own p := iprop(∃ v : etcdserverpb.AuthRoleDeleteResponse, p ↦ v)
   blank_own p := by iintro H; iexists _; iexact H
+
+/-- `pbAuthRoleDeleteResponse`: a type etcd's log interceptor does not read. -/
+theorem pbAuthRoleDeleteResponse_notKv : ¬ kvRespTy (pbAuthRoleDeleteResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbAuthRoleDeleteResponse, etcdserverpb.AuthRoleDeleteResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
 
 end defs
 

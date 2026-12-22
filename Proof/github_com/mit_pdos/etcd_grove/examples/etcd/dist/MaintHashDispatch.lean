@@ -76,7 +76,8 @@ theorem hashRun_of_handler
   ihave #HQ : iprop(□ ∀ l : Loc, (pbHashKVRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.HashKVRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.HashKVRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.HashKVRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (hun pbHashKVRequest pbHashKVResponse (hashWireSpec γ γk)
     ⟨go.GoType.PointerType v3rpc.authMaintenanceServer.ty, #p⟩ S [il, im, iu] Rs
     v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.ServerMethodSets.maint_impl) $$

@@ -9,6 +9,7 @@ module
 
 public import Proof.google_golang_org.grpc.InvGrpcStream
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.client.v3.ReqFrozen
 
 @[expose] public section
 
@@ -86,9 +87,11 @@ theorem pbPutRequestT_reqSat : (pbPutRequestT (GF := GF)).ReqSat := by
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HK, HV, HL, HP, HIV, HIL, HU, HSC, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.PutRequest l $$ HU
+  icases Hl with ⟨HMS, HK, HV, HL, HP, HIV, HIL, HU, HSC, -⟩
+  imod pbMsg_alloc_nil etcdserverpb.PutRequest l _ _ ⊤ $$ [HMS HSC HU] with #Hm
+  · iframe HMS HSC HU
+  ihave #Hpu := pbMsg_ufRo etcdserverpb.PutRequest l [] $$ Hm
+  icases pbMsg_cacheInv etcdserverpb.PutRequest l [] $$ Hm with ⟨%γ, #Hinv⟩
   imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
   imod (typedPointsto_dfractional (GF := GF) _ vsl).dfractional_persist _ $$ HV with #HV
   imod (typedPointsto_dfractional (GF := GF) _ req.Lease').dfractional_persist _ $$ HL with #HL
@@ -97,36 +100,35 @@ theorem pbPutRequestT_reqSat : (pbPutRequestT (GF := GF)).ReqSat := by
   imod (typedPointsto_dfractional (GF := GF) _ req.IgnoreLease').dfractional_persist _ $$ HIL with #HIL
   imod ownSlice_persist _ _ _ $$ Hks with #Hks
   imod ownSlice_persist _ _ _ $$ Hvs with #Hvs
-  ihave Hinv : |={⊤}=> inv (nroot .@ "txn.putSizeCache")
-      (∃ sc : w32, structFieldRef etcdserverpb.PutRequest go!"sizeCache" l ↦ sc) $$ [HSC]
-  · iapply inv_alloc
-    inext
-    iexists _
-    iexact HSC
-  imod Hinv with #Hinv
+  ihave #His : txn.putRequestIs (GF := GF) l (putReqOp req k v) $$ []
+  · unfold txn.putRequestIs
+    isplitr
+    · ipureintro; exact Hnn
+    iexists ksl, vsl, (putReqOp req k v).key, (putReqOp req k v).val, req.Lease', req.PrevKv',
+      req.IgnoreValue', req.IgnoreLease'
+    iframe HK Hks HV Hvs HL HP HIV HIL
+    isplitr
+    · iexists [], γ; iexact Hinv
+    ipureintro
+    refine ⟨by simp [putReqOp, txn.putOpOf], ?_⟩
+    have : (putReqOp req k v).key.length < 2 ^ 32 := by
+      have := Hw; simp only [opWireLen, grpcMsgMax] at this; omega
+    have hfin : sint.Z ksl.len < 2 ^ 63 - 1 := by
+      obtain ⟨h1, h2⟩ := Hkl
+      have e : sint.nat ksl.len = (sint.Z ksl.len).toNat := rfl
+      rw [e] at h1
+      generalize sint.Z ksl.len = n at h1 h2 ⊢
+      omega
+    exact hfin
   imodintro
   isplitl
-  · unfold txn.putRequestIsU
-    isplitr
-    · unfold txn.putRequestIs
-      isplitr
-      · ipureintro; exact Hnn
-      iexists ksl, vsl, (putReqOp req k v).key, (putReqOp req k v).val, req.Lease', req.PrevKv',
-        req.IgnoreValue', req.IgnoreLease'
-      iframe HK Hks HV Hvs HL HP HIV HIL Hinv
-      ipureintro
-      refine ⟨by simp [putReqOp, txn.putOpOf], ?_⟩
-      have : (putReqOp req k v).key.length < 2 ^ 32 := by
-        have := Hw; simp only [opWireLen, grpcMsgMax] at this; omega
-      have hfin : sint.Z ksl.len < 2 ^ 63 - 1 := by
-        obtain ⟨h1, h2⟩ := Hkl
-        have e : sint.nat ksl.len = (sint.Z ksl.len).toNat := rfl
-        rw [e] at h1
-        generalize sint.Z ksl.len = n at h1 h2 ⊢
-        omega
-      exact hfin
-    iexists []
-    iexact Hpu
+  · isplitr
+    · unfold txn.putRequestIsU
+      iframe His
+      iexists []
+      iexact Hpu
+    · iapply (putReqRoC_of_is l (putReqOp req k v))
+      iframe His Hm
   · ipureintro; trivial
 
 /-- **`pbRangeResponse` with its store.** -/

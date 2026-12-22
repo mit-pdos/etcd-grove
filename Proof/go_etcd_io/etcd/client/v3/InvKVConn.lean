@@ -1892,7 +1892,11 @@ def txnRespTree (m : TxnRespM) : VTree :=
   txnRespStrct m.hdr m.succeeded
     (sliceTree (go.GoType.PointerType etcdserverpb.ResponseOp.ty) (respOpsTree m.resps))
 
-/-- **A `*pb.PutRequest`** on the wire (see the file header). -/
+/-- **A `*pb.PutRequest`** on the wire (see the file header). Its `recv` (as the three other KV requests') also gives
+the decoded message frozen as protobuf's own (`EtcdPb.putReqRoC` at some wire content: every field read-only, the
+hidden cells in `pbMsg`), since 2026-12-22: grpc decodes into a fresh message (`blank`) that nothing writes after but
+protobuf's runtime (its size cache and `state`, atomically), so the server may size and print it at any time
+(`v3rpc.logUnaryRequestStats`, after the handler). -/
 def pbPutRequest : ProtoMsg GF where
   ty := etcdserverpb.PutRequest.ty
   M := OpFull
@@ -1900,7 +1904,7 @@ def pbPutRequest : ProtoMsg GF where
   send inp o := iprop(∃ (req : etcdserverpb.PutRequest) (k v : GoString), inp ↦ req ∗
     req.Key' ↦*□ k ∗ req.Value' ↦*□ v ∗ ⌜o = putReqOp req k v ∧ req.unknownFields' = slice.nil⌝)
   wireLen := opWireLen
-  recv r o := txn.putRequestIsU r o
+  recv r o := iprop(txn.putRequestIsU r o ∗ ∃ c : EtcdPb.PutReqC, EtcdPb.putReqRoC r c)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.PutRequest))
   own l := iprop(∃ v : etcdserverpb.PutRequest, l ↦ v)
@@ -1914,7 +1918,7 @@ def pbRangeRequest : ProtoMsg GF where
   send inp o := iprop(∃ (req : etcdserverpb.RangeRequest) (k e : GoString), inp ↦ req ∗
     req.Key' ↦*□ k ∗ req.RangeEnd' ↦*□ e ∗ ⌜o = rangeReqOp req k e ∧ req.unknownFields' = slice.nil⌝)
   wireLen := opWireLen
-  recv r o := txn.rangeRequestIs r o
+  recv r o := iprop(txn.rangeRequestIs r o ∗ ∃ c : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC r c)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.RangeRequest))
   own l := iprop(∃ v : etcdserverpb.RangeRequest, l ↦ v)
@@ -1967,6 +1971,23 @@ def pbPutResponse : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.PutResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
+instance pbPutResponse_send_persistent (l : Loc) (m : (pbPutResponse (GF := GF)).M) :
+    Persistent ((pbPutResponse (GF := GF)).send l m) := by
+  simp only [pbPutResponse]; infer_instance
+
+open Iris.ProofMode in
+/-- The sender's frozen response is one an interceptor may read. -/
+theorem pbPutResponse_show (l : Loc) (m : (pbPutResponse (GF := GF)).M) :
+    (pbPutResponse (GF := GF)).send l m ⊢
+      srvRespShow (interface.mkOk (go.GoType.PointerType (pbPutResponse (GF := GF)).ty) #l) := by
+  simp only [pbPutResponse]
+  unfold putRespSend
+  iintro ⟨%c, #Hc, -⟩
+  iapply srvRespShow_put
+  iright
+  iexists c
+  iexact Hc
+
 /-- **A `*pb.RangeResponse`** on the wire (see the file header): the sender's frozen (`rangeRespSend`), the
 receiver's decoded copy (`rangeRespRecv`, its owned `Kvs` `rangeRespKvsOwn`: the slice's cells and, since #100,
 2026-12-19, each element's `Key` field; protobuf-go decodes every `KeyValue` and its bytes fresh,
@@ -1985,6 +2006,23 @@ def pbRangeResponse : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.RangeResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
+instance pbRangeResponse_send_persistent (l : Loc) (m : (pbRangeResponse (GF := GF)).M) :
+    Persistent ((pbRangeResponse (GF := GF)).send l m) := by
+  simp only [pbRangeResponse]; infer_instance
+
+open Iris.ProofMode in
+/-- The sender's frozen response is one an interceptor may read. -/
+theorem pbRangeResponse_show (l : Loc) (m : (pbRangeResponse (GF := GF)).M) :
+    (pbRangeResponse (GF := GF)).send l m ⊢
+      srvRespShow (interface.mkOk (go.GoType.PointerType (pbRangeResponse (GF := GF)).ty) #l) := by
+  simp only [pbRangeResponse]
+  unfold rangeRespSend
+  iintro ⟨%c, #Hc, -⟩
+  iapply srvRespShow_range
+  iright
+  iexists c
+  iexact Hc
+
 /-- **A `*pb.DeleteRangeRequest`** on the wire (see the file header; the server's side only: the
 client's `kv.Do` does not send one in this development). -/
 def pbDeleteRangeRequest : ProtoMsg GF where
@@ -1995,7 +2033,7 @@ def pbDeleteRangeRequest : ProtoMsg GF where
     req.Key' ↦*□ k ∗ req.RangeEnd' ↦*□ e ∗
     ⌜o = deleteReqOp req k e ∧ req.unknownFields' = slice.nil⌝)
   wireLen := opWireLen
-  recv r o := txn.deleteRangeRequestIsU r o
+  recv r o := iprop(txn.deleteRangeRequestIsU r o ∗ ∃ c : EtcdPb.DelRangeReqC, EtcdPb.delRangeReqRoC r c)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.DeleteRangeRequest))
   own l := iprop(∃ v : etcdserverpb.DeleteRangeRequest, l ↦ v)
@@ -2016,6 +2054,23 @@ def pbDeleteRangeResponse : ProtoMsg GF where
   blank l := iprop(l ↦ (zero_val etcdserverpb.DeleteRangeResponse))
   own l := iprop(∃ v : etcdserverpb.DeleteRangeResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
+
+instance pbDeleteRangeResponse_send_persistent (l : Loc) (m : (pbDeleteRangeResponse (GF := GF)).M) :
+    Persistent ((pbDeleteRangeResponse (GF := GF)).send l m) := by
+  simp only [pbDeleteRangeResponse]; infer_instance
+
+open Iris.ProofMode in
+/-- The sender's frozen response is one an interceptor may read. -/
+theorem pbDeleteRangeResponse_show (l : Loc) (m : (pbDeleteRangeResponse (GF := GF)).M) :
+    (pbDeleteRangeResponse (GF := GF)).send l m ⊢
+      srvRespShow (interface.mkOk (go.GoType.PointerType (pbDeleteRangeResponse (GF := GF)).ty) #l) := by
+  simp only [pbDeleteRangeResponse]
+  unfold delRespSend
+  iintro ⟨%c, #Hc, -⟩
+  iapply srvRespShow_delRange
+  iright
+  iexists c
+  iexact Hc
 
 /-- **A `*pb.TxnRequest`** on the wire (the vertical slice's unit V2; a trusted wire model, as
 `pbPutRequest`'s): a request's model is the transaction model `t` the server reads; the sender's
@@ -2039,7 +2094,7 @@ def pbTxnRequest : ProtoMsg GF where
   send inp t := iprop(∃ req : etcdserverpb.TxnRequest, inp ↦ req ∗ txnReqFrozenAt req t ∗
     ⌜req.unknownFields' = slice.nil ∧ txnModelDepth t ≤ EtcdPb.pbRecursionLimit⌝)
   wireLen := txnWireLen
-  recv r t := iprop(txn.txnRequestIs0U r t ∗ txnWireOk r t)
+  recv r t := iprop(txn.txnRequestIs0U r t ∗ txnWireOk r t ∗ ∃ c : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r c)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnRequest))
   own l := iprop(∃ v : etcdserverpb.TxnRequest, l ↦ v)
@@ -2074,6 +2129,23 @@ def pbTxnResponse : ProtoMsg GF where
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnResponse))
   own l := iprop(∃ v : etcdserverpb.TxnResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
+
+instance pbTxnResponse_send_persistent (l : Loc) (m : (pbTxnResponse (GF := GF)).M) :
+    Persistent ((pbTxnResponse (GF := GF)).send l m) := by
+  simp only [pbTxnResponse]; infer_instance
+
+open Iris.ProofMode in
+/-- The sender's frozen response is one an interceptor may read. -/
+theorem pbTxnResponse_show (l : Loc) (m : (pbTxnResponse (GF := GF)).M) :
+    (pbTxnResponse (GF := GF)).send l m ⊢
+      srvRespShow (interface.mkOk (go.GoType.PointerType (pbTxnResponse (GF := GF)).ty) #l) := by
+  simp only [pbTxnResponse]
+  unfold txnRespSend
+  iintro ⟨%c, #Hc, -⟩
+  iapply srvRespShow_txn
+  iright
+  iexists c
+  iexact Hc
 
 /-! ## The KV service's `Compact` (the client's `kv.Compact`, 2026-11-01) -/
 
@@ -2166,6 +2238,11 @@ def pbCompactionResponse : ProtoMsg GF where
   blank l := iprop(l ↦ (zero_val etcdserverpb.CompactionResponse))
   own l := iprop(∃ v : etcdserverpb.CompactionResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
+
+/-- `pbCompactionResponse`: a type etcd's log interceptor does not read. -/
+theorem pbCompactionResponse_notKv : ¬ kvRespTy (pbCompactionResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbCompactionResponse, etcdserverpb.CompactionResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
 
 /-- **What a unary `Compact` call returns** to the client (as `putCallOut`). -/
 def compactCallOut (Q : CompactRespM → IProp GF) (resp : Loc) (err : GoInterface) : IProp GF :=

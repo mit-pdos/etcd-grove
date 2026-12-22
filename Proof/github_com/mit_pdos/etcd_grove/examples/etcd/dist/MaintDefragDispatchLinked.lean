@@ -69,7 +69,8 @@ theorem defragRun_of_handler
   ihave #HQ : iprop(□ ∀ l : Loc, (pbDefragmentRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.DefragmentRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.DefragmentRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.DefragmentRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (hun pbDefragmentRequest pbDefragmentResponse defragWireSpec
     ⟨go.GoType.PointerType v3rpc.authMaintenanceServer.ty, #p⟩ S [il, im, iu] Rs
     v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.ServerMethodSets.maint_impl) $$
@@ -133,7 +134,7 @@ theorem defrag_served_at [ErrorStringLeaf]
     (hregs : v3rpc.serverRegsOk q pw ql pc pa pm regs sregs) (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ □ v3rpc.defragCallee s (defragCall s E) ∗ maintenanceAt s C pm ∗
-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+      srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ∗ srvVerPool s E ⊢
@@ -147,7 +148,6 @@ theorem defrag_served_at [ErrorStringLeaf]
   ihave #Hh := defragHandler_of_registered v3rpc.maintenanceServer.wp_Defragment
     v3rpc.authMaintenanceServer.wp_Defragment s pm C ρ $$
     [$Hp $Hreq $Hread $Hcall $Hm]
-  ispecialize Hil $$ %v3rpc.learnerReqOk
   ispecialize Him $$ %v3rpc.learnerReqOk
   iapply defragServed_of_run pm _ sics regs sregs q pw ql pc pa hregs
     pbDefragmentRequestT_reg pbDefragmentResponseT_reg

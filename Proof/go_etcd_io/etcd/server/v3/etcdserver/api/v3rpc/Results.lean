@@ -1128,6 +1128,7 @@ theorem etcd_userAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR, #Hast, #Hcost⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Ho, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ (pbAuthUserAddResponse_notKv (GF := GF)) $$ HΨ
   simp only [pbAuthUserAddRequest]
   icases Hr with ⟨%Hrn, #HN, #Hru, %o, #Ho', #Hopts⟩
   ihave #Hruf : apply.ufRoIs etcdserverpb.AuthUserAddRequest r $$ []
@@ -1190,6 +1191,7 @@ theorem etcd_roleAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ (pbAuthRoleAddResponse_notKv (GF := GF)) $$ HΨ
   simp only [pbAuthRoleAddRequest] at *
   icases Hr with ⟨#Hr, #Hru⟩
   ihave #Hruf : apply.ufRoIs etcdserverpb.AuthRoleAddRequest r $$ []
@@ -1245,6 +1247,7 @@ theorem etcd_userGrantRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ (pbAuthUserGrantRoleResponse_notKv (GF := GF)) $$ HΨ
   simp only [pbAuthUserGrantRoleRequest] at *
   icases Hr with ⟨#Hr, #Hru⟩
   ihave #Hruf : apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r $$ []
@@ -1300,6 +1303,7 @@ theorem etcd_roleGrantPermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] [
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ (pbAuthRoleGrantPermissionResponse_notKv (GF := GF)) $$ HΨ
   simp only [pbAuthRoleGrantPermissionRequest] at *
   icases Hr with ⟨#Hr, #Hru⟩
   ihave #Hruf : apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r $$ []
@@ -1355,6 +1359,7 @@ theorem etcd_authEnableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hk⟩ HΨ
+  ihave HΨ := srvOut_other4 _ (pbAuthEnableResponse_notKv (GF := GF)) $$ HΨ
   simp only [pbAuthEnableRequest] at *
   iunfold authSlot at Hslot
   icases Hslot with ⟨Hlt, Hrd⟩
@@ -1419,7 +1424,8 @@ theorem etcd_userAddMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUserA
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthUserAddRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserAddRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthUserAddRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.AuthUserAddRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_UserAdd_Handler pbAuthUserAddRequest pbAuthUserAddResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
@@ -1451,7 +1457,8 @@ theorem etcd_roleAddMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRoleA
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthRoleAddRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleAddRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthRoleAddRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.AuthRoleAddRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_RoleAdd_Handler pbAuthRoleAddRequest pbAuthRoleAddResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
@@ -1483,7 +1490,8 @@ theorem etcd_userGrantRoleMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAut
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthUserGrantRoleRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserGrantRoleRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthUserGrantRoleRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.AuthUserGrantRoleRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_UserGrantRole_Handler pbAuthUserGrantRoleRequest pbAuthUserGrantRoleResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
@@ -1515,7 +1523,8 @@ theorem etcd_roleGrantPermissionMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF)
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthRoleGrantPermissionRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleGrantPermissionRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthRoleGrantPermissionRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.AuthRoleGrantPermissionRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_RoleGrantPermission_Handler pbAuthRoleGrantPermissionRequest pbAuthRoleGrantPermissionResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
@@ -1547,7 +1556,8 @@ theorem etcd_authEnableMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthEn
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthEnableRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthEnableRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthEnableRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.AuthEnableRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_AuthEnable_Handler pbAuthEnableRequest pbAuthEnableResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
@@ -1569,6 +1579,7 @@ theorem etcd_authDisableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt c
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ (pbAuthDisableResponse_notKv (GF := GF)) $$ HΨ
   simp only [pbAuthDisableRequest]
   ihave ⟨%Hrn, #Hruf⟩ := v3rpc.authDisableReq_recv r m $$ Hr
   iunfold authSlot at Hslot
@@ -1623,6 +1634,7 @@ theorem etcd_userDeleteHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ (pbAuthUserDeleteResponse_notKv (GF := GF)) $$ HΨ
   simp only [pbAuthUserDeleteRequest]
   ihave ⟨#Hreq, #Hruf⟩ := v3rpc.userDeleteReq_recv r m $$ Hr
   iunfold authSlot at Hslot
@@ -1676,6 +1688,7 @@ theorem etcd_userRevokeRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasEx
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ (pbAuthUserRevokeRoleResponse_notKv (GF := GF)) $$ HΨ
   simp only [pbAuthUserRevokeRoleRequest]
   ihave ⟨#Hreq, #Hruf⟩ := v3rpc.userRevokeRoleReq_recv r m $$ Hr
   iunfold authSlot at Hslot
@@ -1729,6 +1742,7 @@ theorem etcd_roleRevokePermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] 
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ (pbAuthRoleRevokePermissionResponse_notKv (GF := GF)) $$ HΨ
   simp only [pbAuthRoleRevokePermissionRequest]
   ihave ⟨#Hreq, #Hruf⟩ := v3rpc.roleRevokePermissionReq_recv r m $$ Hr
   iunfold authSlot at Hslot
@@ -1782,6 +1796,7 @@ theorem etcd_roleDeleteHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ (pbAuthRoleDeleteResponse_notKv (GF := GF)) $$ HΨ
   simp only [pbAuthRoleDeleteRequest]
   ihave ⟨#Hreq, #Hruf⟩ := v3rpc.roleDeleteReq_recv r m $$ Hr
   iunfold authSlot at Hslot
@@ -1837,6 +1852,7 @@ theorem etcd_userChangePasswordHandlerOk [ExtSemantics clockExt] [ClockSemOk] [H
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR, #Hast, #Hcost⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Ho, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ (pbAuthUserChangePasswordResponse_notKv (GF := GF)) $$ HΨ
   simp only [pbAuthUserChangePasswordRequest]
   icases Hr with %Hrn
   imod (v3rpc.userChangePasswordReq_recvOwn r m) $$ Ho with ⟨#HN, #Hruf, Hpw, Hhpw⟩
@@ -1906,7 +1922,8 @@ theorem etcd_authDisableMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthD
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthDisableRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthDisableRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthDisableRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.AuthDisableRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_AuthDisable_Handler pbAuthDisableRequest pbAuthDisableResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
@@ -1936,7 +1953,8 @@ theorem etcd_userDeleteMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUs
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthUserDeleteRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserDeleteRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthUserDeleteRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.AuthUserDeleteRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_UserDelete_Handler pbAuthUserDeleteRequest pbAuthUserDeleteResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
@@ -1966,7 +1984,8 @@ theorem etcd_userRevokeRoleMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAu
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthUserRevokeRoleRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserRevokeRoleRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthUserRevokeRoleRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.AuthUserRevokeRoleRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_UserRevokeRole_Handler pbAuthUserRevokeRoleRequest pbAuthUserRevokeRoleResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
@@ -1996,7 +2015,8 @@ theorem etcd_roleRevokePermissionMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthRoleRevokePermissionRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleRevokePermissionRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthRoleRevokePermissionRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.AuthRoleRevokePermissionRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_RoleRevokePermission_Handler pbAuthRoleRevokePermissionRequest pbAuthRoleRevokePermissionResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
@@ -2026,7 +2046,8 @@ theorem etcd_roleDeleteMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRo
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthRoleDeleteRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleDeleteRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthRoleDeleteRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.AuthRoleDeleteRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_RoleDelete_Handler pbAuthRoleDeleteRequest pbAuthRoleDeleteResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
@@ -2056,7 +2077,8 @@ theorem etcd_userChangePasswordMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) 
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthUserChangePasswordRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserChangePasswordRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthUserChangePasswordRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.AuthUserChangePasswordRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (v3rpc.etcdserverpb.wp__Auth_UserChangePassword_Handler pbAuthUserChangePasswordRequest pbAuthUserChangePasswordResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)

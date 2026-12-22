@@ -8,6 +8,7 @@ public import Code.go_etcd_io.etcd.api.v3.membershippb
 public import Code.go_etcd_io.etcd.api.v3.mvccpb
 public import Net.Code.models_lab.pbcodec
 public import Perennial.Code.sync.atomic
+public import Code.github_com.golang.protobuf.proto
 public import Perennial.Code.context
 public import Code.google_golang_org.grpc
 public import Perennial.Golang.Defn
@@ -1584,7 +1585,7 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"go.etcd.io/etcd/api/v3/etcdserverpb.file_rpc_proto_depIdxs", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var file_rpc_proto_depIdxs = []int32{ 1, 2, 8, 106, 8, 106, 8, 106, 9, 11, 13, 18, 10, 12, 14, 19, 3, 4, 17, 15, 15, 8,  … [sha256:b2f52007cf418297]"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb where
-  pkgImportedPkgs := [pkg_id.google_golang_org.protobuf.runtime.protoimpl, pkg_id.models_lab.jsoncodec, pkg_id.go_etcd_io.etcd.api.v3.authpb, pkg_id.go_etcd_io.etcd.api.v3.membershippb, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.models_lab.pbcodec, pkg_id.sync.atomic, pkg_id.context, pkg_id.google_golang_org.grpc]
+  pkgImportedPkgs := [pkg_id.google_golang_org.protobuf.runtime.protoimpl, pkg_id.models_lab.jsoncodec, pkg_id.go_etcd_io.etcd.api.v3.authpb, pkg_id.go_etcd_io.etcd.api.v3.membershippb, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.models_lab.pbcodec, pkg_id.sync.atomic, pkg_id.github_com.golang.protobuf.proto, pkg_id.context, pkg_id.google_golang_org.grpc]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -1592,6 +1593,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1810,6 +1812,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.models_lab.pbcodec.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.sync.atomic.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.github_com.golang.protobuf.proto.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.context.initialize') (Val #()))))))
   (App (Val doExecute)

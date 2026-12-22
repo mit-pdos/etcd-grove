@@ -69,6 +69,11 @@ def pbDefragmentResponse : ProtoMsg GF where
   own p := iprop(∃ v : etcdserverpb.DefragmentResponse, p ↦ v)
   blank_own p := by iintro H; iexists _; iexact H
 
+/-- `pbDefragmentResponse`: a type etcd's log interceptor does not read. -/
+theorem pbDefragmentResponse_notKv : ¬ kvRespTy (pbDefragmentResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbDefragmentResponse, etcdserverpb.DefragmentResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
+
 def pbDefragmentResponseT : ProtoMsgT GF := { pbDefragmentResponse with }
 
 @[simp] theorem pbDefragmentResponse_wire :
@@ -103,6 +108,11 @@ def pbHashKVResponse : ProtoMsg GF where
   own p := iprop(∃ v : etcdserverpb.HashKVResponse, p ↦ v)
   blank_own p := by iintro H; iexists _; iexact H
 
+/-- `pbHashKVResponse`: a type etcd's log interceptor does not read. -/
+theorem pbHashKVResponse_notKv : ¬ kvRespTy (pbHashKVResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbHashKVResponse, etcdserverpb.HashKVResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
+
 def pbHashKVResponseT : ProtoMsgT GF := { pbHashKVResponse with }
 
 @[simp] theorem pbHashKVResponse_wire :
@@ -136,6 +146,11 @@ def pbAlarmResponse : ProtoMsg GF where
   blank p := iprop(p ↦ (zero_val etcdserverpb.AlarmResponse))
   own p := iprop(∃ v : etcdserverpb.AlarmResponse, p ↦ v)
   blank_own p := by iintro H; iexists _; iexact H
+
+/-- `pbAlarmResponse`: a type etcd's log interceptor does not read. -/
+theorem pbAlarmResponse_notKv : ¬ kvRespTy (pbAlarmResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbAlarmResponse, etcdserverpb.AlarmResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
 
 def pbAlarmResponseT : ProtoMsgT GF := { pbAlarmResponse with }
 
@@ -173,6 +188,11 @@ def pbMoveLeaderResponse : ProtoMsg GF where
   blank p := iprop(p ↦ (zero_val etcdserverpb.MoveLeaderResponse))
   own p := iprop(∃ v : etcdserverpb.MoveLeaderResponse, p ↦ v)
   blank_own p := by iintro H; iexists _; iexact H
+
+/-- `pbMoveLeaderResponse`: a type etcd's log interceptor does not read. -/
+theorem pbMoveLeaderResponse_notKv : ¬ kvRespTy (pbMoveLeaderResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbMoveLeaderResponse, etcdserverpb.MoveLeaderResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
 
 def pbMoveLeaderResponseT : ProtoMsgT GF := { pbMoveLeaderResponse with }
 

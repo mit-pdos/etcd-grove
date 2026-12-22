@@ -319,7 +319,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     iframe #
   -- (D29, #92) the member never refuses: etcd's KV methods flagged never refusing in its table
   -- (authentication off, the TLS fallback off: `memberUp_cca`)
-  ihave #HilNR' := HilNR $$ %v3rpc.learnerReqOk
+  ihave #HilNR' := HilNR
   ihave #HimNR' := HimNR $$ %v3rpc.learnerReqOk
   imod (EtcdGrove.client.etcd_kv_started_withNR client gs q p srv clis E { ρ with wait := γw } ρ.rd none
       cid mid C.n il im iu ims is svcs regs sregs []

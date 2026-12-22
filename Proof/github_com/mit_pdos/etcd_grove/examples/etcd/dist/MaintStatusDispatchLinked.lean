@@ -51,7 +51,8 @@ theorem statusMethod_of_handler (p : Loc) (ics : List GoFunc) (S : IProp GF)
   ihave #HQ : iprop(□ ∀ l : Loc, (pbStatusRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.StatusRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.StatusRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.StatusRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (etcdserverpb._Maintenance_Status_Handler.wp_proof pbStatusRequest pbStatusResponse spec
     ⟨go.GoType.PointerType v3rpc.authMaintenanceServer.ty, #p⟩ S ics Rs
     v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.ServerMethodSets.maint_impl) $$
@@ -158,7 +159,7 @@ theorem status_served_at [ErrorStringLeaf]
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ □ statusCalleeAt s E L ∗
       maintenanceAt s C pm ∗
-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+      srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ∗ srvVerPool s E ⊢
@@ -171,7 +172,6 @@ theorem status_served_at [ErrorStringLeaf]
   · iPkgInit
   ihave #Hh := statusHandler_of_registered v3rpc.maintenanceServer.wp_Status
     v3rpc.authMaintenanceServer.wp_Status s pm C ρ L $$ [$Hp $Hreq $Hread $Hcall $Hm]
-  ispecialize Hil $$ %v3rpc.learnerReqOk
   ispecialize Him $$ %v3rpc.learnerReqOk
   iapply statusServed_of_run statusWireSpec pm _ sics regs sregs q pw ql pc pa hregs
     pbStatusRequestT_reg pbStatusResponseT_reg

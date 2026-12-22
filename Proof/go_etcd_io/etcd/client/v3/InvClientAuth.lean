@@ -110,6 +110,11 @@ def pbAuthenticateResponse : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.AuthenticateResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
+/-- `pbAuthenticateResponse`: a type etcd's log interceptor does not read. -/
+theorem pbAuthenticateResponse_notKv : ¬ kvRespTy (pbAuthenticateResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbAuthenticateResponse, etcdserverpb.AuthenticateResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
+
 /-- `Authenticate`'s method name. -/
 def authnMethod : GoString := go!"/etcdserverpb.Auth/Authenticate"
 

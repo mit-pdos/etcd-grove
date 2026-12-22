@@ -130,7 +130,7 @@ private theorem kv_started_nrIf [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         □ (|==> idCred ρ.ids 1) ∗
         v3rpc.quotaKVServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
-        (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
         srvUnaryNR s il im iu ∗
@@ -171,7 +171,7 @@ private theorem kv_started_nrIf [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       #Hxs, #Hsms, #Hpin, #Hcca⟩
     iunfold srvUnaryNR at Hunr
     icases Hunr with ⟨#Hiu', #Hil', #Him'⟩
-    ihave #Hil'' := Hil' $$ %v3rpc.learnerReqOk
+    ihave #Hil'' := Hil'
     ihave #Him'' := Him' $$ %v3rpc.learnerReqOk
     imod (client.etcd_kv_started_withNR addr gs q p s lis E ρ γr wl cid mid n il im iu ims is svcs regs
         sregs ms sms hregs hms hmt hmnr hsms hsnd Hrf hnd hρ HL hn hau) $$ [Hgs Hleft]
@@ -301,7 +301,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
   iunfold grpcLeaseUp at Hlu
   icases Hlu with ⟨%ql, %pl, %lcid, %lmid, %HLr, #Hql, #Hlat⟩
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid C.n $$ Hkvs
-  ihave #Hil' := Hil $$ %v3rpc.learnerReqOk
+  ihave #Hil' := Hil
   ihave #Him' := Him $$ %v3rpc.learnerReqOk
   cases m with
   | none =>

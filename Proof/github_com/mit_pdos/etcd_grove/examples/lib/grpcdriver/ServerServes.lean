@@ -67,6 +67,12 @@ theorem drvSvc_meta (γid : GName) :
   unfold drvSvc
   rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
 
+/-- A `*wrapperspb.StringValue`: no KV response. -/
+theorem stringValueRT_notKv : ¬ kvRespTy (pbStringValueRT (GF := GF)).toProtoMsg.ty := by
+  simp [kvRespTy, pbStringValueRT, pbStringValueR, google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty, go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty, go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty]
+
 /-- **`Echo` meets `echoSpec`** as a service method (at any resource `S`, which it does not touch). -/
 theorem echo_handlerOk (wp_Echo : server.Echo.spec (GF := GF) (hG := hG)) (γid : GName) (s : Loc)
     (S : IProp GF) :
@@ -77,6 +83,7 @@ theorem echo_handlerOk (wp_Echo : server.Echo.spec (GF := GF) (hG := hG)) (γid 
   iintro #Hs
   unfold grpcHandlerOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, HSpec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ stringValueRT_notKv $$ HΨ
   iunfold grpcSpecAt at HSpec
   icases HSpec with ⟨%md, -, HSpec⟩
   iapply wp_Echo γid s ci r m md Φ Ψe $$ [HSpec]
@@ -106,6 +113,7 @@ theorem fail_handlerOk (wp_Fail : server.Fail.spec (GF := GF) (hG := hG)) (s : L
   iintro #Hpkg
   unfold grpcHandlerOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, HSpec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ stringValueRT_notKv $$ HΨ
   iunfold grpcSpecAt at HSpec
   icases HSpec with ⟨%md, -, HSpec⟩
   iapply wp_Fail s ci r m md Φ Ψe $$ [HSpec]
@@ -127,6 +135,7 @@ theorem meta_handlerOk (wp_Meta : server.Meta.spec (GF := GF) (hG := hG)) (s : L
   iintro #Hpkg
   unfold grpcHandlerOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, HSpec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ stringValueRT_notKv $$ HΨ
   iunfold grpcSpecAt at HSpec
   icases HSpec with ⟨%md, #Hmd, HSpec⟩
   iapply wp_Meta s ci r m md Φ Ψe $$ [HSpec]

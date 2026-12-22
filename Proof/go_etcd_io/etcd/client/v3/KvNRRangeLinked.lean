@@ -155,8 +155,11 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   unfold grpcHandlerNRMd
   iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
+  ihave HΨ := srvOut_kvNR pbRangeResponse pbRangeResponse_show (srvRespShow_null _) $$ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbRangeRequest (GF := GF)).recv r o = txn.rangeRequestIs r o from rfl]
+  rw [show (pbRangeRequest (GF := GF)).recv r o = iprop(txn.rangeRequestIs r o ∗
+    ∃ c : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC r c) from rfl]
+  icases Hr with ⟨#Hr, -⟩
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -212,13 +215,13 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     unfold v3rpc.srvCall
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
-    icases Hco with ⟨-, #Hev⟩
+    icases Hco with ⟨%Hrnil, #Hev⟩
     iunfold txn.errVarIs at Hev
     icases Hev with ⟨%e', -, %He'⟩
     imodintro
     ihave HΨa := HΨc $$ %(by simp)
     ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨa HSe
-    iapply HΨ
+    iapply HΨ $$ %(Or.inr Hrnil)
     iframe Hed HSe Hnr
     isplitl [Hlt Hcr]
     · iapply etcdRunSlot_back s E γr c
@@ -255,7 +258,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       ipersist Hl
       imodintro
       ihave Hed := handlerErrOut_nil (GF := GF) Ψe
-      iapply HΨ
+      iapply HΨ $$ %(Or.inl rfl)
       iframe Hed HSe Hnr
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
@@ -312,7 +315,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           rw [hm]
           iapply HΨp
           iexact Hcp
-      iapply HΨ
+      iapply HΨ $$ %(Or.inr Herr.1)
       iframe Hed HSe Hnr
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
@@ -374,9 +377,7 @@ theorem etcd_rangeMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : 
   ihave #HQr : iprop(□ ∀ l : Loc, (pbRangeRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l)) $$ []
   · iintro !> %l #Hr
-    rw [show (pbRangeRequest (GF := GF)).recv l m = txn.rangeRequestIs l m from rfl]
-    iapply (v3rpc.learnerReqOk_range l m)
-    iexact Hr
+    iapply rangeReq_learnerOk $$ Hr
   iapply (wp_unaryHandlerNRMd (V := etcdserverpb.RangeRequest)
     (pkg := pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb) etcdserverpb._KV_Range_Handler
     etcdserverpb.KVServer.ty etcdserverpb.RangeRequest.ty etcdserverpb.RangeResponse.ty go!"Range"

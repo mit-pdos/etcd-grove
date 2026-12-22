@@ -208,7 +208,8 @@ theorem wp_unaryHandlerOwnMd (h : GoString) (srvTy reqTy repTy : go.GoType) (met
       iapply Hh $$ %m %Φ' %Ψe %ci %cd %«$r0_ptr» [HS HRs HSpec Ho]
       · iframe; iframe #
       inext
-      iintro %resp %err' ⟨⟨HS, HRs⟩, Hres, Herrd, #Hse⟩
+      iintro %resp %err' ⟨⟨HS, HRs⟩, Hres, Herrd, #Hou⟩
+      ihave #Hse := srvOutOk_err _ _ $$ Hou
       wp_auto
       iapply HΦ
       iframe
@@ -262,12 +263,14 @@ theorem wp_unaryHandlerOwnMd (h : GoString) (srvTy reqTy repTy : go.GoType) (met
           iapply Hh $$ %m %Φ' %Ψe %ci %cd %_ [HS HRs HSpec Ho]
           · iframe; iframe #
           inext
-          iintro %resp %err' ⟨⟨HS, HRs⟩, Hres, Herrd, #Hse⟩
+          iintro %resp %err' ⟨⟨HS, HRs⟩, Hres, Herrd, #Hou⟩
+          ihave #Hse := srvOutOk_err _ _ $$ Hou
           wp_auto
           iexists _, _
           isplitr
           · ipureintro; rfl
-          iframe Hse
+          isplitr
+          · rw [← hRep]; iexact Hou
           isplitl [HRs]
           · iexact HRs
           iintro HRs

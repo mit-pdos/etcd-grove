@@ -586,6 +586,7 @@ class loggablePutRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalC
   set_IgnoreLease : ∀ (x : loggablePutRequest) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet loggablePutRequest.underlying go!"IgnoreLease") (PairV #x #y) (Val #(({ x with IgnoreLease' := y } : loggablePutRequest)))
   method_set : go.MethodSetIs loggablePutRequest.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType loggablePutRequest.ty) [(go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType loggablePutRequest.ty) go!"String" loggablePutRequest.String.impl
 
 attribute [instance] loggablePutRequest.TypeAssumptions.type_repr
   loggablePutRequest.TypeAssumptions.underlying
@@ -603,6 +604,7 @@ attribute [instance] loggablePutRequest.TypeAssumptions.type_repr
   loggablePutRequest.TypeAssumptions.set_IgnoreLease
   loggablePutRequest.TypeAssumptions.method_set
   loggablePutRequest.TypeAssumptions.ptr_method_set
+  loggablePutRequest.TypeAssumptions.ptr_String_unfold
 
 class AlarmType.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq AlarmType.ty AlarmType.underlying
@@ -872,6 +874,7 @@ class RangeResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_sizeCache : ∀ (x : RangeResponse) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet RangeResponse.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : RangeResponse)))
   method_set : go.MethodSetIs RangeResponse.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType RangeResponse.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCount", (some (go.signature.Signature [] false [go.int64]))), (go!"GetHeader", (some (go.signature.Signature [] false [(go.GoType.PointerType ResponseHeader.ty)]))), (go!"GetKvs", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))]))), (go!"GetMore", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType RangeResponse.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_GetCount_unfold : MethodUnfold (go.GoType.PointerType RangeResponse.ty) go!"GetCount" RangeResponse.GetCount.impl
   ptr_GetKvs_unfold : MethodUnfold (go.GoType.PointerType RangeResponse.ty) go!"GetKvs" RangeResponse.GetKvs.impl
   ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType RangeResponse.ty) go!"PbModelAppend" RangeResponse.PbModelAppend.impl
   ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType RangeResponse.ty) go!"PbModelClone" RangeResponse.PbModelClone.impl
@@ -904,6 +907,7 @@ attribute [instance] RangeResponse.TypeAssumptions.type_repr
   RangeResponse.TypeAssumptions.set_sizeCache
   RangeResponse.TypeAssumptions.method_set
   RangeResponse.TypeAssumptions.ptr_method_set
+  RangeResponse.TypeAssumptions.ptr_GetCount_unfold
   RangeResponse.TypeAssumptions.ptr_GetKvs_unfold
   RangeResponse.TypeAssumptions.ptr_PbModelAppend_unfold
   RangeResponse.TypeAssumptions.ptr_PbModelClone_unfold
@@ -1079,6 +1083,7 @@ class DeleteRangeRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalC
   ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType DeleteRangeRequest.ty) go!"PbModelSelf" DeleteRangeRequest.PbModelSelf.impl
   ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType DeleteRangeRequest.ty) go!"PbModelSize" DeleteRangeRequest.PbModelSize.impl
   ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType DeleteRangeRequest.ty) go!"PbModelUnmarshal" DeleteRangeRequest.PbModelUnmarshal.impl
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType DeleteRangeRequest.ty) go!"String" DeleteRangeRequest.String.impl
 
 attribute [instance] DeleteRangeRequest.TypeAssumptions.type_repr
   DeleteRangeRequest.TypeAssumptions.underlying
@@ -1110,6 +1115,7 @@ attribute [instance] DeleteRangeRequest.TypeAssumptions.type_repr
   DeleteRangeRequest.TypeAssumptions.ptr_PbModelSelf_unfold
   DeleteRangeRequest.TypeAssumptions.ptr_PbModelSize_unfold
   DeleteRangeRequest.TypeAssumptions.ptr_PbModelUnmarshal_unfold
+  DeleteRangeRequest.TypeAssumptions.ptr_String_unfold
 
 end go_etcd_io.etcd.api.v3.etcdserverpb
 

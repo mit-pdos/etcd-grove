@@ -225,6 +225,11 @@ def pbAuthUserAddResponse : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.AuthUserAddResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
+/-- `pbAuthUserAddResponse`: a type etcd's log interceptor does not read. -/
+theorem pbAuthUserAddResponse_notKv : ¬ kvRespTy (pbAuthUserAddResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbAuthUserAddResponse, etcdserverpb.AuthUserAddResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
+
 /-- **A `*pb.AuthUserGrantRoleResponse`** on the wire: nothing the client reads. -/
 def pbAuthUserGrantRoleResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserGrantRoleResponse.ty
@@ -236,6 +241,11 @@ def pbAuthUserGrantRoleResponse : ProtoMsg GF where
   blank l := iprop(l ↦ (zero_val etcdserverpb.AuthUserGrantRoleResponse))
   own l := iprop(∃ v : etcdserverpb.AuthUserGrantRoleResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
+
+/-- `pbAuthUserGrantRoleResponse`: a type etcd's log interceptor does not read. -/
+theorem pbAuthUserGrantRoleResponse_notKv : ¬ kvRespTy (pbAuthUserGrantRoleResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbAuthUserGrantRoleResponse, etcdserverpb.AuthUserGrantRoleResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
 
 /-- **A `*pb.AuthRoleAddResponse`** on the wire: nothing the client reads. -/
 def pbAuthRoleAddResponse : ProtoMsg GF where
@@ -249,6 +259,11 @@ def pbAuthRoleAddResponse : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.AuthRoleAddResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
+/-- `pbAuthRoleAddResponse`: a type etcd's log interceptor does not read. -/
+theorem pbAuthRoleAddResponse_notKv : ¬ kvRespTy (pbAuthRoleAddResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbAuthRoleAddResponse, etcdserverpb.AuthRoleAddResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
+
 /-- **A `*pb.AuthRoleGrantPermissionResponse`** on the wire: nothing the client reads. -/
 def pbAuthRoleGrantPermissionResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthRoleGrantPermissionResponse.ty
@@ -261,6 +276,11 @@ def pbAuthRoleGrantPermissionResponse : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.AuthRoleGrantPermissionResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
+/-- `pbAuthRoleGrantPermissionResponse`: a type etcd's log interceptor does not read. -/
+theorem pbAuthRoleGrantPermissionResponse_notKv : ¬ kvRespTy (pbAuthRoleGrantPermissionResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbAuthRoleGrantPermissionResponse, etcdserverpb.AuthRoleGrantPermissionResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
+
 /-- **A `*pb.AuthEnableResponse`** on the wire: nothing the client reads. -/
 def pbAuthEnableResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthEnableResponse.ty
@@ -272,6 +292,11 @@ def pbAuthEnableResponse : ProtoMsg GF where
   blank l := iprop(l ↦ (zero_val etcdserverpb.AuthEnableResponse))
   own l := iprop(∃ v : etcdserverpb.AuthEnableResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
+
+/-- `pbAuthEnableResponse`: a type etcd's log interceptor does not read. -/
+theorem pbAuthEnableResponse_notKv : ¬ kvRespTy (pbAuthEnableResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbAuthEnableResponse, etcdserverpb.AuthEnableResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
 
 /-! ## What an admin call returns -/
 

@@ -60,7 +60,8 @@ theorem alarmRun_of_handler
   ihave #HQ : iprop(□ ∀ l : Loc, (pbAlarmRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AlarmRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AlarmRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.AlarmRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (hun pbAlarmRequest pbAlarmResponse (alarmWireSpec)
     ⟨go.GoType.PointerType v3rpc.authMaintenanceServer.ty, #p⟩ S [il, im, iu] Rs
     v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.ServerMethodSets.maint_impl) $$
@@ -125,7 +126,7 @@ theorem alarm_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSemOk] [
     (hregs : v3rpc.serverRegsOk q pw ql pc pa pm regs sregs) (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ □ (|==> idCred ρ.ids 1) ∗ maintenanceAt s C pm ∗
-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+      srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ⊢
@@ -139,7 +140,6 @@ theorem alarm_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSemOk] [
   ihave #Hh := alarmHandler_of_registered v3rpc.maintenanceServer.wp_Alarm
     v3rpc.authMaintenanceServer.wp_Alarm EtcdServer.wp_raftRequest s pm C ρ hprop happly $$
     [$Hp $Hreq $Hread $Hid $Hm]
-  ispecialize Hil $$ %v3rpc.learnerReqOk
   ispecialize Him $$ %v3rpc.learnerReqOk
   iapply alarmServed_of_run pm _ sics regs sregs q pw ql pc pa hregs
     pbAlarmRequestT_reg pbAlarmResponseT_reg

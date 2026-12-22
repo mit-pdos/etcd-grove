@@ -29,11 +29,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
 /-- `txnRequestStringer.String()` of a body `impl` in place of the method: on a stringer `p` holding the
-transaction request `r` (`txnRequestIs`, read-only), it returns a string. -/
+transaction request `r` (`txnRequestIs0`, read-only; until 2026-12-22 `txnRequestIs`, which adds only that a put of it setting
+`IgnoreLease` has no lease, which nothing here reads), it returns a string. -/
 abbrev txnRequestStringer.String.implSpec (impl : val) : Prop :=
   ∀ (p r : Loc) (t : TxnModel),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      p ↦□ etcdserverpb.txnRequestStringer.mk r ∗ txn.txnRequestIs r t }}
+      p ↦□ etcdserverpb.txnRequestStringer.mk r ∗ txn.txnRequestIs0 r t }}
     (App (App (Val impl) (Val #p)) (Val #()))
   {{ (s : GoString), RET #s; True }}
 
@@ -41,7 +42,7 @@ include sem in
 /-- (TRUSTED) **`txnRequestStringer.String()`** (#94 batch S, helper ctx, 2026-12-16): the claim made about the
 `opaque` body `etcdserverpb.txnRequestStringer.String.impl` (`TrustedCode/`, goose `trusted`), to which the
 package's `Assumptions` pin the method of `*txnRequestStringer`. Go (`raft_internal_stringer.go:85-121`, etcd
-`8b012706e`): it reads `as.Request` (a non-nil `*TxnRequest` here, `txnRequestIs`; `NewLoggableTxnRequest(nil)`
+`8b012706e`): it reads `as.Request` (a non-nil `*TxnRequest` here, `txnRequestIs0`; `NewLoggableTxnRequest(nil)`
 would panic in `String`, which no caller does) and its comparisons and operations, formats them through
 protobuf's `String()` and the redacting stringers, and returns the `loggableTxnRequest`'s `String()`; it writes
 nothing. Until then the axiom `NewLoggableTxnRequest.wp_proof`, which made the same claim through `stringerOk`. -/

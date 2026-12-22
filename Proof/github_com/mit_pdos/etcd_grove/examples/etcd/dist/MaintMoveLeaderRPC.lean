@@ -140,6 +140,7 @@ theorem moveLeaderHandler_of_registered [ErrorStringLeaf]
   icases Hfields with ⟨%lg, -, -, -, -, -, #Hrg, #Hlt⟩
   unfold moveLeaderHandler grpcHandlerOkMd
   iintro %q %Φ %Ψ %ci %cd %r !> %R ⟨⟨Hpin, HD⟩, #Hctx, #Hrc, #Hq, Hpre⟩ HR
+  ihave HR := srvOut_other4 _ (pbMoveLeaderResponse_notKv (GF := GF)) $$ HR
   iunfold grpcSpecAt at Hpre
   icases Hpre with ⟨%md, #Hmd, Hspec⟩
   iunfold moveLeaderWireSpec, maintSpecMd, etcdMoveLeaderSpecV at Hspec

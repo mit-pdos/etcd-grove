@@ -71,7 +71,8 @@ theorem moveLeaderRun_of_handler
   ihave #HQ : iprop(□ ∀ l : Loc, (pbMoveLeaderRequest (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.MoveLeaderRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.MoveLeaderRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [kvReqTy, etcdserverpb.MoveLeaderRequest.ty, etcdserverpb.RangeRequest.ty,
+        etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]))
   iapply (hun pbMoveLeaderRequest pbMoveLeaderResponse moveLeaderWireSpec
     ⟨go.GoType.PointerType v3rpc.authMaintenanceServer.ty, #p⟩ S [il, im, iu] Rs
     v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.ServerMethodSets.maint_impl) $$
@@ -138,7 +139,7 @@ theorem moveLeader_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSem
     (hregs : v3rpc.serverRegsOk q pw ql pc pa pm regs sregs) (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ maintenanceAt s C pm ∗
-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+      srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ⊢
@@ -152,7 +153,6 @@ theorem moveLeader_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSem
   ihave #Hh := moveLeaderHandler_of_registered v3rpc.maintenanceServer.wp_MoveLeader
     v3rpc.authMaintenanceServer.wp_MoveLeader EtcdServer.wp_MoveLeader s pm C ρ $$
     [$Hp $Hreq $Hread $Hm]
-  ispecialize Hil $$ %v3rpc.learnerReqOk
   ispecialize Him $$ %v3rpc.learnerReqOk
   iapply moveLeaderServed_of_run pm _ sics regs sregs q pw ql pc pa hregs
     pbMoveLeaderRequestT_reg pbMoveLeaderResponseT_reg

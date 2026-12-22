@@ -104,6 +104,7 @@ theorem hashHandler_of_method [ErrorStringLeaf]
   iintro ⟨#Hp, #Hams, #Haa, #Hhs, #Hhdr, #Hm⟩
   unfold hashHandler grpcHandlerOkMd
   iintro %q %Φ %Ψ %ci %cd %r !> %R ⟨⟨Ht, Hr, HD⟩, #Hctx, #Hrc, #Hq, Hpre⟩ HR
+  ihave HR := srvOut_other4 _ (pbHashKVResponse_notKv (GF := GF)) $$ HR
   iunfold grpcSpecAt at Hpre
   icases Hpre with ⟨%md, #Hmd, Hspec⟩
   iunfold hashWireSpec, maintSpecMd at Hspec

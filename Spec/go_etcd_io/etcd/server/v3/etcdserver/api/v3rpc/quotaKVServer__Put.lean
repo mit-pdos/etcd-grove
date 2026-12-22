@@ -47,7 +47,8 @@ abbrev v3rpc.quotaKVServer.Put.spec : Prop :=
       (Val #(GoInterface.ok ci))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); S ∗ v3rpc.quotaRd s ∗
       (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
-      handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }}
+      handlerErrOut Ψe err ∗
+        srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err }}
 
 end spec
 

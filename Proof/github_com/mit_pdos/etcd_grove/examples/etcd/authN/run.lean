@@ -277,7 +277,7 @@ theorem serve_member [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
       $$ [] with ⟨#HWF, #Htag⟩
     · iframe; iframe #
     -- what serving the Lease service in lease mode `m` takes (`leaseReady`)
-    ihave #Hil' := Hil $$ %v3rpc.learnerReqOk
+    ihave #Hil' := Hil
     ihave #Him' := Him $$ %v3rpc.learnerReqOk
     ihave #Hreq' : isServerReqM true s E { ρ with wait := γw } $$ []
     · rw [← hon]; iexact Hreq

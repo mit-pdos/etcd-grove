@@ -59,7 +59,7 @@ theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof
     iexact HP
   (try wp_auto)
   wp_apply (hLog r t) $$ [] as %rs #Hrs
-  · iframe #
+  · iframe #; iapply txn.txnRequestIs_weak $$ Hr
   (try wp_auto)
   wp_apply hNil
   wp_join iprop(∃ rs : GoString, resp_ptr ↦ rs ∗ txnResponse_ptr ↦ resp ∗ P)

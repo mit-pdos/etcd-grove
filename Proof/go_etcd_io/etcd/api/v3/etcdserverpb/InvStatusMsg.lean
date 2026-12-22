@@ -68,6 +68,11 @@ def pbStatusResponse : ProtoMsg GF where
   own p := iprop(∃ v : etcdserverpb.StatusResponse, p ↦ v)
   blank_own p := by iintro H; iexists _; iexact H
 
+/-- `pbStatusResponse`: a type etcd's log interceptor does not read. -/
+theorem pbStatusResponse_notKv : ¬ kvRespTy (pbStatusResponse (GF := GF)).ty := by
+  simp [kvRespTy, pbStatusResponse, etcdserverpb.StatusResponse.ty, etcdserverpb.RangeResponse.ty,
+    etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]
+
 def pbStatusResponseT : ProtoMsgT GF := { pbStatusResponse with }
 
 @[simp] theorem pbStatusResponse_wire :

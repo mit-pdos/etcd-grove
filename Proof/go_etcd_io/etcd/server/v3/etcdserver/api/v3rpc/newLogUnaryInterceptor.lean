@@ -54,8 +54,7 @@ theorem v3rpc.newLogUnaryInterceptor.wp_proof
       iexists s_ptr
       iframe Hs
       ipureintro; rfl
-    · iintro !> %Q
-      unfold srvInterceptorNR
+    · unfold srvInterceptorNR
       iintro !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #- #HQ Hk
       iunfold srvInterceptorCall
       wp_auto
@@ -66,8 +65,9 @@ theorem v3rpc.newLogUnaryInterceptor.wp_proof
       wp_bind (App (App (Val #h) _) _)
       ispecialize Hk $$ HR
       iapply (wp_wand (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-        go_etcd_io.etcd.cache.v3.srvErrOk err ∗ srvLgReader s ∗ (srvLgReader s -∗ Ψ v)))) $$ Hk
-      iintro %v ⟨%resp, %err, %Hv, -, HR, HΨ⟩
+        srvOutOk resp err ∗ srvLgReader s ∗ (srvLgReader s -∗ Ψ v)))) $$ Hk
+      iintro %v ⟨%resp, %err, %Hv, #Hout, HR, HΨ⟩
+      ihave #Hshow := srvOutOk_show _ _ $$ Hout
       subst Hv
       wp_auto
       wp_apply wp_Logger s lg $$ [HR] as ⟨-, HR⟩
@@ -81,8 +81,7 @@ theorem v3rpc.newLogUnaryInterceptor.wp_proof
       · iframe #
       iapply HΨ
       iexact HR
-  · iintro !> %Q
-    unfold srvInterceptorOk
+  · unfold srvInterceptorOk
     iintro !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #- #HQ Hk
     iunfold srvInterceptorCall
     wp_auto
@@ -93,8 +92,9 @@ theorem v3rpc.newLogUnaryInterceptor.wp_proof
     wp_bind (App (App (Val #h) _) _)
     ispecialize Hk $$ HR
     iapply (wp_wand (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-      go_etcd_io.etcd.cache.v3.srvErrOk err ∗ srvLgReader s ∗ (srvLgReader s -∗ Ψ v)))) $$ Hk
-    iintro %v ⟨%resp, %err, %Hv, -, HR, HΨ⟩
+      srvOutOk resp err ∗ srvLgReader s ∗ (srvLgReader s -∗ Ψ v)))) $$ Hk
+    iintro %v ⟨%resp, %err, %Hv, #Hout, HR, HΨ⟩
+    ihave #Hshow := srvOutOk_show _ _ $$ Hout
     subst Hv
     wp_auto
     wp_apply wp_Logger s lg $$ [HR] as ⟨-, HR⟩

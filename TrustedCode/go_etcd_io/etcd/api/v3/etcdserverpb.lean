@@ -196,6 +196,27 @@ trust-boundary axiom `txnRequestStringer.String.implOk`, which has a model witne
 `Proof/go_etcd_io/etcd/api/v3/etcdserverpb/NewLoggableTxnRequest.lean`). -/
 opaque txnRequestStringer.String.impl [GooseExts] [GoGlobalContext] : val
 
+/-- `api/etcdserverpb/rpc.pb.go:937` (the fork's pin) `func (x *DeleteRangeRequest) String() string`:
+`protoimpl.X.MessageStringOf(x)`, protobuf-go's reflection-driven prototext formatting (v1.36.12
+`internal/impl/api_export.go:175-177`, `encoding/prototext/encode.go:92-101`, as `AlarmMember.String`'s).
+(as-stats, 2026-12-22: v3rpc's `logUnaryRequestStats`.)
+
+**An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
+trust-boundary axiom `DeleteRangeRequest.String.implOk`, which has a model witness
+`DeleteRangeRequest.String.implOk_witness` (in the axiom's file). -/
+opaque DeleteRangeRequest.String.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `api/etcdserverpb/raft_internal_stringer.go:182` (the fork's pin) `func (m *loggablePutRequest) String() string`:
+`proto.CompactTextString(m)`, the v1 module's text format (github.com/golang/protobuf v1.5.4
+`proto/text_encode.go:43-46,106`: `Text` drops `marshal`'s error) of the redacting put message, through
+protobuf-go's reflection over the struct's `protobuf` tags. (as-stats, 2026-12-22: v3rpc's
+`logUnaryRequestStats`; `txnRequestStringer.String` formats a transaction's puts with it.)
+
+**An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
+trust-boundary axiom `loggablePutRequest.String.implOk`, which has a model witness
+`loggablePutRequest.String.implOk_witness` (in the axiom's file). -/
+opaque loggablePutRequest.String.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 
