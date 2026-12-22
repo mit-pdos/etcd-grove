@@ -101,7 +101,7 @@ local notation "kpkg" => pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
 
 set_option goose.wp.extras true
 
-theorem wp_digit (n : w64) :
+theorem digit.wp_proof (n : w64) :
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.digit)) (Val #n))
     {{ (s : GoString), RET #s; ⌜DigitsB s ∧ s.length = 1⌝ }} := by
@@ -124,7 +124,7 @@ theorem wp_digit (n : w64) :
   subst hb
   exact digitB_of n
 
-theorem wp_digits_aux (k : Nat) : ∀ n : w64, uint.nat n < 10 ^ (k + 1) →
+theorem digits.wp_proofAux (k : Nat) : ∀ n : w64, uint.nat n < 10 ^ (k + 1) →
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.digits)) (Val #n))
     {{ (s : GoString), RET #s; ⌜s ≠ [] ∧ s.length ≤ k + 1 ∧ ∀ b ∈ s, DigitB b⌝ }} := by
@@ -134,7 +134,7 @@ theorem wp_digits_aux (k : Nat) : ∀ n : w64, uint.nat n < 10 ^ (k + 1) →
     wp_start as -
     wp_auto
     wp_if_destruct
-    · wp_apply wp_digit as %s %Hs
+    · wp_apply digit.wp_proof as %s %Hs
       iapply HΦ
       ipureintro
       exact ⟨Hs.1.1, by omega, Hs.1.2.2⟩
@@ -144,12 +144,12 @@ theorem wp_digits_aux (k : Nat) : ∀ n : w64, uint.nat n < 10 ^ (k + 1) →
     wp_start as -
     wp_auto
     wp_if_destruct
-    · wp_apply wp_digit as %s %Hs
+    · wp_apply digit.wp_proof as %s %Hs
       iapply HΦ
       ipureintro
       exact ⟨Hs.1.1, by omega, Hs.1.2.2⟩
     · wp_apply ih (n / W64 10) (by rw [Nat.pow_succ] at hn; word) as %s1 %Hs1
-      wp_apply wp_digit as %s2 %Hs2
+      wp_apply digit.wp_proof as %s2 %Hs2
       iapply HΦ
       ipureintro
       refine ⟨by simp [Hs1.1], by simp; omega, ?_⟩
@@ -163,7 +163,7 @@ theorem wp_digits (n : w64) :
       (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.digits)) (Val #n))
     {{ (s : GoString), RET #s; ⌜DigitsB s⌝ }} := by
   iintro %Φ - HΦ
-  iapply wp_digits_aux 19 n (by word) $$ []
+  iapply digits.wp_proofAux 19 n (by word) $$ []
   · itrivial
   iintro !> %s %Hs
   iapply HΦ

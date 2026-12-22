@@ -2,8 +2,8 @@
 The proof of `Spec/os/Mkdir.lean`. `os.Mkdir` is Go's (since 2026-11-24, Go-model overlays S5):
 `ignoringEINTR` around a closure calling `syscall.Mkdir`, whose model (`models/syscall/model.go`) asks
 `PathKind` and, below a root, runs the stub `fsMkdir` (`CallBegin`, then the extension's `Mkdir`).
-`os.Mkdir.wp_tree` is that code for a path below a root, for any per-attempt resource (`os.mkdirAttempt`:
-one `fsMkdir`); `os.Mkdir.wp_notTree` for a root or an ancestor of one (no step). Each attempt is a
+`os.Mkdir.wp_proofTree` is that code for a path below a root, for any per-attempt resource (`os.mkdirAttempt`:
+one `fsMkdir`); `os.Mkdir.wp_proofNotTree` for a root or an ancestor of one (no step). Each attempt is a
 `CallBegin` with the whole call permission. Before the `mkdir` took effect, an attempt opens the
 atomic update around the step (`wp_au_step`; the claim whole, `wp_osMkdirS`): an `EINTR` with no
 effect aborts, any other result commits. After it took effect, the name holds the new directory in
@@ -46,7 +46,7 @@ theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
   have hpin : PathIn R (child d b) := pathIn_child hpd.2 hb
   have htn : RootsTreeName R (child d b) := os.treeName_child hpd.2 hb
   imod osLogLb_0 with #Hlb
-  wp_apply (os.Mkdir.wp_tree R (child d b) perm
+  wp_apply (os.Mkdir.wp_proofTree R (child d b) perm
     iprop(osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
       ((osAUnc (osNames j N (DFrac.own r) h)
             (fun o => iprop(mkOutN j N b h (DFrac.own r) o ∗ mkNew o)) Q ∗

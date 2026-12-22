@@ -41,7 +41,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- `(*TCPAddr).String()`: some string (the Go model's `extAnyString`). -/
-theorem network.wp_TCPAddr_String (p : Loc) :
+theorem network.net.TCPAddr.String.wp_proof (p : Loc) :
     {{ (True : IProp GF) }}
       (App (Val #(methods (go.GoType.PointerType net.TCPAddr.ty) go!"String" #p)) (Val #()))
     {{ (s : GoString), RET #s; True }} := by
@@ -114,7 +114,7 @@ theorem network.TCP.serve.wp_proof
     wp_apply wp_RemoteAddr c cid true me la ra $$ [$Hca]
     subst hra
     wp_auto
-    wp_apply network.wp_TCPAddr_String rp as %key -
+    wp_apply network.net.TCPAddr.String.wp_proof rp as %key -
     wp_apply wp_slice_literal (V := GoInterface)
       [interface.mkOk go.string #(go!"remote-addr"), interface.mkOk go.string #key]
     isplitr

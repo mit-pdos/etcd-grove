@@ -402,7 +402,7 @@ instance apply.txnPermTL_persistent (st le : GoInterface) (RD : IProp GF) (on : 
   unfold apply.txnPermTL; infer_instance
 
 /-- **`checkTxnReqsPermission` on the apply thread**, over `checkTxnPermission`'s latest triple. -/
-theorem apply.checkTxnReqs_latest
+theorem apply.checkTxnReqsPermission.wp_proofCheckTxnReqsLatest
     (hPut : apply.checkPutAuth.specL (GF := GF) (hG := hG)) :
   ∀ (st le : GoInterface) (RD : IProp GF) (on : auth.AuthMode)
     (Lr : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (γl : GName) (Lw : List w64)
@@ -840,7 +840,7 @@ theorem apply.checkTxnReqs_latest
   ipureintro
   exact ⟨fun _ => ⟨Hpass, Hlpass⟩, fun h => absurd rfl h⟩
 
-theorem apply.checkTxnPermission.wp_latest
+theorem apply.checkTxnPermission.wp_proofLatest
     (hPut : apply.checkPutAuth.specL (GF := GF) (hG := hG)) :
     apply.checkTxnPermission.specL (GF := GF) (hG := hG) := by
   intro st le RD on Lr hs γl Lw I ai info dq rt t wn
@@ -938,7 +938,7 @@ theorem apply.checkTxnPermission.wp_latest
         Or.inl (apply.refusedMay_of_one _ _ _ _ _ hmay (Hone.2 (fun h => by cases h)))⟩
   have hle : t.cmps.length ≤ sint.nat n := by unfold sint.nat at *; word
   rw [List.take_of_length_le hle] at Hpass
-  wp_apply (apply.checkTxnReqs_latest hPut _ le RD on Lr hs γl Lw I ai info dq ssl sps t.thenOps wn)
+  wp_apply (apply.checkTxnReqsPermission.wp_proofCheckTxnReqsLatest hPut _ le RD on Lr hs γl Lw I ai info dq ssl sps t.thenOps wn)
     $$ [$Hst $Htl $Hu $Hai $Hrd $HL $Hssl $Hss $IHT] as %err ⟨Hu, Hai, Hrd, HL, #HeI8, %Hof8, #Hcls8, %Hvd8⟩
   cases err with
   | ok e' =>
@@ -955,7 +955,7 @@ theorem apply.checkTxnPermission.wp_latest
     · exact Or.inr ⟨o, List.mem_append_left _ ho, h⟩
   | nil =>
   wp_auto
-  wp_apply (apply.checkTxnReqs_latest hPut _ le RD on Lr hs γl Lw I ai info dq fsl fps t.elseOps wn)
+  wp_apply (apply.checkTxnReqsPermission.wp_proofCheckTxnReqsLatest hPut _ le RD on Lr hs γl Lw I ai info dq fsl fps t.elseOps wn)
     $$ [$Hst $Htl $Hu $Hai $Hrd $HL $Hfsl $Hfs $IHT] as %err ⟨Hu, Hai, Hrd, HL, #HeI9, %Hof9, #Hcls9, %Hvd9⟩
   iapply HΦ; iframe Hu Hai Hrd HL HeI9
   isplitl []
@@ -991,7 +991,7 @@ theorem apply.checkTxnPermission.wp_latest
     · exact Or.inl (apply.refusedMay_mono _ _ _ _ _ (fun x hx => Or.inr (Or.inr hx)) h)
     · exact Or.inr ⟨o, List.mem_append_right _ ho, h⟩
 
-theorem apply.CheckTxnAuth.wp_latest
+theorem apply.CheckTxnAuth.wp_proofLatest
     (hTxn : apply.checkTxnPermission.specL (GF := GF) (hG := hG)) :
     apply.CheckTxnAuth.specL (GF := GF) (hG := hG) := by
   intro st le RD on Lr hs γl Lw I ai info dq rt t wn
@@ -1000,7 +1000,7 @@ theorem apply.CheckTxnAuth.wp_latest
   wp_apply (hTxn st le RD on Lr hs γl Lw I ai info dq rt t wn) $$ [$Hst $Htl $Hu $Hai $Hrd $HL $Hrt] as %err Hai
   iapply HΦ; iexact Hai
 
-theorem apply.authApplierV3.Txn.wp_latest
+theorem apply.authApplierV3.Txn.wp_proofLatest
     (hTxn : apply.CheckTxnAuth.specL (GF := GF) (hG := hG)) :
     apply.authApplierV3.Txn.specL (GF := GF) (hG := hG) := by
   intro E Ch c inner p r skip rq t tw log F Pre Q Post info Lr hs

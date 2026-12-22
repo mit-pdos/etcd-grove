@@ -1,6 +1,6 @@
 /-
 `stepLeader`'s `MsgProp` branch (split out of `stepLeader.lean` on 2026-10-13, with the
-conf-change loop of reconfiguration stage D): `wp_stepLeader_prop`.
+conf-change loop of reconfiguration stage D): `stepLeader.wp_proofProp`.
 -/
 module
 
@@ -131,7 +131,7 @@ local macro "cc_refuse_tail" : tactic => `(tactic| (
     wp_apply wp_EntryType_Enum (W32 0) as %pty Hpty
     imod entRZ_normal_of_struct s.gh.sn.sz _ pty (normalEntryV pty) ⊤ rfl rfl rfl rfl rfl $$ [«$r0» Hpty] with #Hnew
     · iframe
-    wp_apply wp_Message_GetEntries_field ml _ es0 Hmnn $$ [$(frameH `HEs)] as HEs
+    wp_apply raftpb.Message.GetEntries.wp_proofField ml _ es0 Hmnn $$ [$(frameH `HEs)] as HEs
     rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨Hn.1, Hes0len⟩)]
     wp_apply wp_store_slice_index es0 (sint.Z n) els _ $$ [$(frameH `Hes)] as Hes
     · ipureintro; refine ⟨Hn.1, ?_⟩; rw [Hlen', Hcurlen]; word
@@ -299,7 +299,7 @@ stamps the loop's batch and, if it accepts it, `bcastAppend`.
 
 raft v3.7 (2026-10-15, stage R4): the message is `Step`'s `msgIn` with the entry pointers owned;
 its `Entries` field is held apart (`msgPtsC_acc_entries`) and every `m.GetEntries()` is read
-through the getter's body (`wp_Message_GetEntries_field`), so the range loop's slice and the
+through the getter's body (`raftpb.Message.GetEntries.wp_proofField`), so the range loop's slice and the
 body's calls are one slice `es0`; an entry is read by `Entry.GetType`/`GetData` (its bytes
 decoded by the `proto.UnmarshalConfChange(V2)` axioms over `ccEntOk`), a refused change's slot
 gets a fresh `&pb.Entry{Type: EntryNormal.Enum()}`, frozen (`entRO_normal_of_struct`); the
@@ -310,7 +310,7 @@ refusal's log line formats the change by `DescribeConfChange` (a trust-boundary 
 (`G` to `Gp1`: the `Replicate` lines of the loop's batch, at `s`, since no event field reads
 `pendingConfIndex`; `Gp1` to `Gp2`: the self-acknowledgement at `propAppended`) and `bcastAppend`'s
 per-peer gate there, `Gp2` to `Gp2`; `Gp2` back when the batch is appended, `G` when dropped. -/
-theorem wp_stepLeader_prop
+theorem stepLeader.wp_proofProp
     (wp_raft_bcastAppend : raft.bcastAppend.spec (GF := GF) (hG := hG))
     (wp_raft_appendEntry : raft.appendEntry.spec (GF := GF) (hG := hG))
     (wp_raftLog_lastIndex : raftLog.lastIndex.spec (GF := GF) (hG := hG))
@@ -396,7 +396,7 @@ theorem wp_stepLeader_prop
     iexact HentsC
   ihave %Hl := ownSlice_len _ _ _ $$ Hes
   ihave %Hl2 := BigSepL2.bigSepL2_length $$ Hents
-  wp_apply wp_Message_GetEntries_field ml _ es0 Hmnn $$ [$HEs] as HEs
+  wp_apply raftpb.Message.GetEntries.wp_proofField ml _ es0 Hmnn $$ [$HEs] as HEs
   wp_if_destruct
   · exfalso
     apply Hne
@@ -460,7 +460,7 @@ theorem wp_stepLeader_prop
     iexact ErrPropDropped
   rw [decide_eq_true Hlt]
   wp_auto
-  wp_apply wp_Message_GetEntries_field ml _ es0 Hmnn $$ [$HEs] as HEs
+  wp_apply raftpb.Message.GetEntries.wp_proofField ml _ es0 Hmnn $$ [$HEs] as HEs
   rename_i gi_ptr
   irename : (gi_ptr ↦ zero_val w64 : IProp GF) => Hgi
   -- the loop's state after `n` entries
@@ -513,7 +513,7 @@ theorem wp_stepLeader_prop
     rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨Hn.1, Hes0len⟩)]
     wp_apply wp_load_slice_index es0 (sint.Z n) els (DFrac.own 1) l0 Hn.1 $$ [Hes] as Hes
     · iframe; ipureintro; exact Hl0'
-    wp_apply wp_Message_GetEntries_field ml _ es0 Hmnn $$ [$HEs] as HEs
+    wp_apply raftpb.Message.GetEntries.wp_proofField ml _ es0 Hmnn $$ [$HEs] as HEs
     ihave #Heo := BigSepL2.bigSepL2_lookup (Φ := fun _ e o => ccEntOk (GF := GF) e o)
       He_lookup Ho_lookup $$ Hcc
     have Hstep := propConf_take_succ c.joint s.logst.applied (logLast s.logst) s.pci ents cs
@@ -702,7 +702,7 @@ theorem wp_stepLeader_prop
       simp only [lpc, leaderPropConf, Htake ents rfl, Htake cs Hcslen]
     rw [Hnend] at Hfin
     rw [Hnend, List.drop_length, List.append_nil, Hfin]
-    wp_apply wp_Message_GetEntries_field ml _ es0 Hmnn $$ [$HEs] as HEs
+    wp_apply raftpb.Message.GetEntries.wp_proofField ml _ es0 Hmnn $$ [$HEs] as HEs
     have Hlen' : ((leaderPropConf s ents cs c.joint).1.length : Int) < 2^61 := by
       simp only [leaderPropConf]
       rw [propConf_length, Hcslen, Nat.min_self]; exact Hsmall

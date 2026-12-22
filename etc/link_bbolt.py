@@ -51,6 +51,9 @@ import re
 import sys
 import textwrap
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tier_defs import is_tier_defs  # noqa: E402
+
 NS = "Perennial.EtcdGrove.bbolt"
 PKG = "go_etcd_io/bbolt"
 
@@ -200,6 +203,9 @@ def scan_file(path, mod, out, want_all):
             is_spec = kind in ("abbrev", "def") and re.search(r"\.spec[\w']*$", full)
             if not (is_spec or (kind in ("theorem", "axiom") and (want_all or re.search(
                     r"\.wp_proof[\w']*$", full)))):
+                continue
+            # a lemma module's `wp_proof`s are its importers' to apply, not linked
+            if not is_spec and not want_all and is_tier_defs(mod) and re.search(r"\.wp_proof[\w']*$", full):
                 continue
             parts, concl = split_decl(s, m.end())
             out.append(dict(mod=mod, kind=kind, name=full, ns=ns, hyps=parts, concl=concl))

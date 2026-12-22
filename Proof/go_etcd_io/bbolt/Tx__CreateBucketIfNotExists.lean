@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/bbolt/Tx__CreateBucketIfNotExists.lean` (U7l,
 `notes/bbolt-proof-plan.md`): over `wtxW` (`boltTxDef_wtxW`), `tx.root.CreateBucketIfNotExists(name)`
-by `Write.Bucket.CreateBucketIfNotExists.wp_root` (`Write/CreateBktIfWp`); an empty name leaves the
+by `Write.Bucket.CreateBucketIfNotExists.wp_proofRoot` (`Write/CreateBktIfWp`); an empty name leaves the
 records as they are, a new bucket closes the new records back with the view `T.setBkt n ∅`
 (`createOK`), an existing one with `T` (`openOK`), both by `boltTxDef_wclose`.
 -/
@@ -54,7 +54,7 @@ theorem Tx.CreateBucketIfNotExists.wp_proof
   wp_auto
   rw [show tx.[Tx, go!"root"] = txRoot (GF := GF) tx from rfl, ← hrl]
   iapply wp_fupd
-  wp_apply Write.Bucket.CreateBucketIfNotExists.wp_root hBw hCur hSeek hNode hPut hWrite hClone hEq
+  wp_apply Write.Bucket.CreateBucketIfNotExists.wp_proofRoot hBw hCur hSeek hNode hPut hWrite hClone hEq
     hopen K tx r X T name n dq hok hcur' hgens hwr hwc hkm $$ [Hw Hname] as %b %err ⟨Hname, Hres⟩
   · iframe
   by_cases hn0 : n.length = 0

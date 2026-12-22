@@ -40,18 +40,18 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- The timers. -/
-theorem replica.wp_checkTimers (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc) :
+theorem replica.Replica.checkTimers.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp }}
       (App (Val (rp @!! go.GoType.PointerType replica.Replica.ty @!! go!"checkTimers")) (Val #()))
     {{ RET #(); replica.ownR rp γ r tcp }} := by
   wp_start as Hown
   wp_auto
-  wp_apply replica.wp_checkGetStateTimeout H rp γ r tcp $$ [Hown] as Hown
+  wp_apply replica.Replica.checkGetStateTimeout.wp_proof H rp γ r tcp $$ [Hown] as Hown
   · iexact Hown
-  wp_apply replica.wp_checkCommitTimeout H rp γ r tcp $$ [Hown] as Hown
+  wp_apply replica.Replica.checkCommitTimeout.wp_proof H rp γ r tcp $$ [Hown] as Hown
   · iexact Hown
-  wp_apply replica.wp_checkViewChangeTimer H rp γ r tcp $$ [Hown] as Hown
+  wp_apply replica.Replica.checkViewChangeTimer.wp_proof H rp γ r tcp $$ [Hown] as Hown
   · iexact Hown
   try wp_auto
   iapply HΦ; iexact Hown

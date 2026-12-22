@@ -46,7 +46,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [StorageModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
-private theorem node.Status.wp_raw : node.Status.specRaw (GF := GF) (hG := hG) := by
+private theorem node.Status.wp_proofRaw : node.Status.specRaw (GF := GF) (hG := hG) := by
   intro γ id n
   wp_start as #Hnode
   ihave #Hnode' := Hnode
@@ -143,7 +143,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 theorem node.Status.wp_proof : node.Status.spec (GF := GF) (hG := hG) :=
-  ApiImpl.node.wp_Status_impl node.Status.wp_raw
+  ApiImpl.node.wp_Status_impl node.Status.wp_proofRaw
 
 end proof
 

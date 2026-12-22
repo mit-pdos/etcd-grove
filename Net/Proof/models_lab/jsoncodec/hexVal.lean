@@ -33,7 +33,7 @@ theorem hexVal.wp_proof : hexVal.spec (GF := GF) (hG := hG) := by
   intro c
   wp_start
   try wp_auto
-  wp_apply wp_isDigit c
+  wp_apply isDigit.wp_proof c
   unfold hexW
   by_cases hd : JsonScan.isDig c = true
   · simp only [hd, ↓reduceIte]

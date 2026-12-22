@@ -99,7 +99,7 @@ theorem opErr_errOk (op : GoString) (src addr e err : GoInterface) :
   · rw [fmt.stringMethodSpec_unfold]
     imodintro
     iintro %Φ HΦ
-    iapply net.wp_OpError_Error $$ Hpe Hmsg Hsys
+    iapply net.OpError.Error.wp_proof $$ Hpe Hmsg Hsys
     inext
     iintro %msg -
     iapply HΦ

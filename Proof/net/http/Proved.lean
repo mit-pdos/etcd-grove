@@ -29,15 +29,15 @@ variable [package_sem : _root_.Perennial.net.http.Assumptions]
 
 /-- `http.StatusText(code)` (`status.go:81`, go1.27.3): a `switch` on the code whose every case
 returns a string literal, `""` by default. -/
-theorem StatusText_ok : StatusText_spec (GF := GF) := by
+theorem StatusText.wp_proof : StatusText_spec (GF := GF) := by
   intro code
   wp_start
   wp_auto
   repeat' wp_if_destruct
   all_goals (iapply HΦ; itrivial)
 
-/-! ### `Header.Set` and `Get` (prove-http3, 2026-11-21; until then the axioms `HeaderSet_ok`,
-`HeaderSetPtr_ok`, `HeaderGetPtr_ok` and `HeaderGetOwnPtr_ok`), over net/textproto's code -/
+/-! ### `Header.Set` and `Get` (prove-http3, 2026-11-21; until then the axioms `Header.Set.wp_proof`,
+`Header.Set.wp_proofPtr`, `Header.Get.wp_proofPtr` and `Header.Get.wp_proofOwnPtr`), over net/textproto's code -/
 
 theorem hdrVals_hdrSet (hs : List (GoString × GoString)) (k v k' : GoString) :
     hdrVals (hdrSet hs k v) k' = if k' = canonKey k then [v] else hdrVals hs k' := by
@@ -72,7 +72,7 @@ theorem hdrGet_eq (hs : List (GoString × GoString)) (k : GoString) :
   rw [List.head?_map, List.head?_filter]
 
 /-- `textproto.MIMEHeader(hm).Get(k)` of a header map at any fraction. -/
-theorem wp_MIMEHeaderGet (hm : Loc) (dq : DFrac) (hs : List (GoString × GoString)) (k : GoString) :
+theorem textproto.MIMEHeader.Get.wp_proof (hm : Loc) (dq : DFrac) (hs : List (GoString × GoString)) (k : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.net.textproto ∗ hdrMap hm dq hs }}
       (App (Val (hm @!! _root_.Perennial.net.textproto.MIMEHeader.ty @!! go!"Get")) (Val #k))
     {{ RET #(hdrGet hs k); hdrMap hm dq hs }} := by
@@ -83,7 +83,7 @@ theorem wp_MIMEHeaderGet (hm : Loc) (dq : DFrac) (hs : List (GoString × GoStrin
   try wp_auto
   rw [decide_eq_false Hnn]
   try wp_auto
-  wp_apply EtcdGrove.textproto.wp_CanonicalMIMEHeaderKey
+  wp_apply EtcdGrove.textproto.CanonicalMIMEHeaderKey.wp_proof
   wp_apply (wp_map_lookup1 go.string (go.GoType.SliceType go.string) hm M (canonKey k) dq) $$ Hm as Hm
   try wp_auto
   rw [hdrGet_eq]
@@ -121,7 +121,7 @@ theorem wp_MIMEHeaderGet (hm : Loc) (dq : DFrac) (hs : List (GoString × GoStrin
         iexists M; iframe Hm Hv; ipureintro; exact Hn
 
 /-- `textproto.MIMEHeader(hm).Set(k, v)` of a header map being built. -/
-theorem wp_MIMEHeaderSet (hm : Loc) (hs : List (GoString × GoString)) (k v : GoString) :
+theorem textproto.MIMEHeader.Set.wp_proof (hm : Loc) (hs : List (GoString × GoString)) (k v : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.net.textproto ∗ hdrOwn hm hs }}
       (App (App (Val (hm @!! _root_.Perennial.net.textproto.MIMEHeader.ty @!! go!"Set")) (Val #k))
         (Val #v))
@@ -133,7 +133,7 @@ theorem wp_MIMEHeaderSet (hm : Loc) (hs : List (GoString × GoString)) (k v : Go
   wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %sl ⟨Hsl, -⟩
   ipersist Hsl
   try wp_auto
-  wp_apply EtcdGrove.textproto.wp_CanonicalMIMEHeaderKey
+  wp_apply EtcdGrove.textproto.CanonicalMIMEHeaderKey.wp_proof
   wp_apply (wp_mapInsert go.string hm M (canonKey k) _) $$ Hm as Hm
   try wp_auto
   iapply HΦ
@@ -152,7 +152,7 @@ theorem wp_MIMEHeaderSet (hm : Loc) (hs : List (GoString × GoString)) (k v : Go
     exact Hn _ hk'
 
 /-- (Until 2026-11-21 an axiom.) -/
-theorem HeaderSet_ok : HeaderSet_spec (GF := GF) := by
+theorem Header.Set.wp_proof : HeaderSet_spec (GF := GF) := by
   intro hm hs k v
   wp_start as Hh
   ihave #Htp : isPkgInit (PROP := IProp GF) pkg_id.net.textproto $$ []
@@ -160,12 +160,12 @@ theorem HeaderSet_ok : HeaderSet_spec (GF := GF) := by
   try wp_auto
   try rw [method_unfold (t := _root_.Perennial.net.http.Header.ty) (m := go!"Set")]
   try wp_auto
-  wp_apply wp_MIMEHeaderSet hm hs k v $$ [$Hh] as Hh
+  wp_apply textproto.MIMEHeader.Set.wp_proof hm hs k v $$ [$Hh] as Hh
   try wp_auto
   iapply HΦ $$ Hh
 
 /-- (Until 2026-11-21 an axiom.) -/
-theorem HeaderSetPtr_ok : HeaderSetPtr_spec (GF := GF) := by
+theorem Header.Set.wp_proofPtr : HeaderSetPtr_spec (GF := GF) := by
   intro p hm hs k v
   wp_start as ⟨#Hp, Hh⟩
   ihave #Htp : isPkgInit (PROP := IProp GF) pkg_id.net.textproto $$ []
@@ -173,7 +173,7 @@ theorem HeaderSetPtr_ok : HeaderSetPtr_spec (GF := GF) := by
   try wp_auto
   try rw [method_unfold (t := _root_.Perennial.net.http.Header.ty) (m := go!"Set")]
   try wp_auto
-  wp_apply wp_MIMEHeaderSet hm hs k v $$ [$Hh] as Hh
+  wp_apply textproto.MIMEHeader.Set.wp_proof hm hs k v $$ [$Hh] as Hh
   try wp_auto
   iapply HΦ $$ Hh
 
@@ -187,13 +187,13 @@ theorem HeaderGet_ok : HeaderGet_spec (GF := GF) := by
   try wp_auto
   try rw [method_unfold (t := _root_.Perennial.net.http.Header.ty) (m := go!"Get")]
   try wp_auto
-  wp_apply wp_MIMEHeaderGet hm DFrac.discard hs k $$ [] as -
+  wp_apply textproto.MIMEHeader.Get.wp_proof hm DFrac.discard hs k $$ [] as -
   · iexact Hh
   try wp_auto
   iapply HΦ; itrivial
 
 /-- (Until 2026-11-21 an axiom.) -/
-theorem HeaderGetPtr_ok : HeaderGetPtr_spec (GF := GF) := by
+theorem Header.Get.wp_proofPtr : HeaderGetPtr_spec (GF := GF) := by
   intro p hm hs k
   wp_start as ⟨#Hp, #Hh⟩
   ihave #Htp : isPkgInit (PROP := IProp GF) pkg_id.net.textproto $$ []
@@ -202,13 +202,13 @@ theorem HeaderGetPtr_ok : HeaderGetPtr_spec (GF := GF) := by
   try wp_auto
   try rw [method_unfold (t := _root_.Perennial.net.http.Header.ty) (m := go!"Get")]
   try wp_auto
-  wp_apply wp_MIMEHeaderGet hm DFrac.discard hs k $$ [] as -
+  wp_apply textproto.MIMEHeader.Get.wp_proof hm DFrac.discard hs k $$ [] as -
   · iexact Hh
   try wp_auto
   iapply HΦ; itrivial
 
 /-- (Until 2026-11-21 an axiom.) -/
-theorem HeaderGetOwnPtr_ok : HeaderGetOwnPtr_spec (GF := GF) := by
+theorem Header.Get.wp_proofOwnPtr : HeaderGetOwnPtr_spec (GF := GF) := by
   intro p hm hs k
   wp_start as ⟨#Hp, Hh⟩
   ihave #Htp : isPkgInit (PROP := IProp GF) pkg_id.net.textproto $$ []
@@ -217,7 +217,7 @@ theorem HeaderGetOwnPtr_ok : HeaderGetOwnPtr_spec (GF := GF) := by
   try wp_auto
   try rw [method_unfold (t := _root_.Perennial.net.http.Header.ty) (m := go!"Get")]
   try wp_auto
-  wp_apply wp_MIMEHeaderGet hm (DFrac.own 1) hs k $$ [$Hh] as Hh
+  wp_apply textproto.MIMEHeader.Get.wp_proof hm (DFrac.own 1) hs k $$ [$Hh] as Hh
   try wp_auto
   iapply HΦ $$ Hh
 
@@ -233,7 +233,7 @@ variable [package_sem : _root_.Perennial.bytes.Assumptions]
 /-- `bytes.NewBuffer(b)` (`NewBuffer_spec`), over its code: `&Buffer{buf: b}`. (stdlib2,
 2026-11-21, until then an axiom; Perennial's `bytes.NewBuffer.spec` also takes `b`'s spare
 capacity since mit-pdos/perennial#670, which `bufferHas` does not hold.) -/
-theorem NewBuffer_ok : NewBuffer_spec (GF := GF) := by
+theorem bytes.NewBuffer.wp_proof : NewBuffer_spec (GF := GF) := by
   intro b bs
   iintro %Φ !> Hb HΦ
   wp_func_call

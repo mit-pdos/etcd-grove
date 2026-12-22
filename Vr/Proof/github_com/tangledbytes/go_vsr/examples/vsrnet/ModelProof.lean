@@ -147,7 +147,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
       by_cases h2 : pend'.len = W64 0
       · rw [decide_eq_true h2]
         wp_auto
-        wp_apply wp_equalPairs cur cur' (pairsOf Cur) (pairsOf Cur') $$ [$Hc $Hc'] as %r %Hr
+        wp_apply equalPairs.wp_proof cur cur' (pairsOf Cur) (pairsOf Cur') $$ [$Hc $Hc'] as %r %Hr
         iapply HΦ'
         iapply (back r ?_) $$ Hc Hp Hc' Hp'
         intro hr

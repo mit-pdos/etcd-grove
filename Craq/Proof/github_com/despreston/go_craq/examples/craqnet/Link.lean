@@ -84,7 +84,7 @@ theorem nodeLaws : NodeP.Laws (GF := GF) :=
 
 theorem wp_NewNodeClient : netrpc.wp_NewNodeClient.spec (GF := GF) (hG := hG) :=
   let L := craqCodecLaws (GF := GF) (hG := hG)
-  netrpcP.wp_NewNodeClient L.enc_EmptyArgs L.enc_WriteArgs L.enc_CommitArgs L.enc_string
+  netrpcP.netrpc.NewNodeClient.wp_proof L.enc_EmptyArgs L.enc_WriteArgs L.enc_CommitArgs L.enc_string
     L.enc_NodeMeta L.enc_PropagateRequest L.dec_EmptyReply L.dec_VersionResponse L.dec_Item
     L.dec_PropagateResponse
 
@@ -96,15 +96,15 @@ theorem factory : netrpc.factory.spec (GF := GF) (hG := hG) :=
 
 theorem wp_NewCoordinatorClient : netrpc.wp_NewCoordinatorClient.spec (GF := GF) (hG := hG) :=
   let L := craqCodecLaws (GF := GF) (hG := hG)
-  netrpcP.wp_NewCoordinatorClient L.enc_string L.enc_ClientWriteArgs L.dec_NodeMeta
+  netrpcP.netrpc.NewCoordinatorClient.wp_proof L.enc_string L.enc_ClientWriteArgs L.dec_NodeMeta
     L.dec_EmptyReply
 
 theorem wp_awaitConf : awaitConf.spec (GF := GF) (hG := hG) :=
-  examples.craqnet.wp_awaitConf net.Listen.wp_proof net.Listener.Accept.wp_proof
+  examples.craqnet.awaitConf.wp_proof net.Listen.wp_proof net.Listener.Accept.wp_proof
     net.Conn.Read.wp_proof net.Conn.Write.wp_proof net.Conn.Close.wp_proof
 
 theorem wp_configure [LogSpecs GF] : configure.spec (GF := GF) (hG := hG) :=
-  examples.craqnet.wp_configure net.Dial.wp_proof net.Conn.Write.wp_proof net.Conn.Read.wp_proof
+  examples.craqnet.configure.wp_proof net.Dial.wp_proof net.Conn.Write.wp_proof net.Conn.Read.wp_proof
     net.Conn.Close.wp_proof
 
 theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
@@ -115,7 +115,7 @@ theorem wp_Coordinator [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [L
   Coordinator.wp_proof wp_WellFormed net.rpc.RegisterName.wp_fresh
     (net.rpc.HandleHTTP.wp_proof
       (net.rpc.Server.HandleHTTP.wp_proof net.http.Handle.wp net.rpc.Server.ServeHTTP.wp))
-    net.rpc.SetCodec.wp coordinator.wp_New coordinator.wp_Start
+    net.rpc.SetCodec.wp coordinator.New.wp_proof coordinator.Coordinator.Start.wp_proof
     (coordinator.coord_svc assign.holds collect.holds) factory net.http.ListenAndServe.wp_rpc
 
 /-- Every chain machine (F1 discharged, `cnewArg_RemoveNode`; F3 discharged, `nodeSpec_errOk`). -/
@@ -123,8 +123,8 @@ theorem wp_Node [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [LogSpecs
   Node.wp_proof wp_WellFormed net.rpc.RegisterName.wp_fresh
     (net.rpc.HandleHTTP.wp_proof
       (net.rpc.Server.HandleHTTP.wp_proof net.http.Handle.wp net.rpc.Server.ServeHTTP.wp))
-    net.rpc.SetCodec.wp kvp.wp_New node.wp_New
-    (node.wp_Start nodeLaws) (node.node_svc nodeLaws) factory wp_NewCoordinatorClient
+    net.rpc.SetCodec.wp kvp.wp_New node.New.wp_proof
+    (node.Node.Start.wp_proof nodeLaws) (node.node_svc nodeLaws) factory wp_NewCoordinatorClient
     net.http.ListenAndServe.wp_rpc wp_awaitConf
     (fun cfg a => nodeSpec_errOk cfg.γ cfg.chain a)
 

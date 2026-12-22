@@ -240,7 +240,7 @@ theorem ofNat_toNat_sint' (qv : w64) (h : 0 ≤ sint.Z qv ∧ sint.Z qv < 5) :
   simp only [W32, BitVec.ofInt_natCast]
 
 /-- `updateAttributes` at fixed witnesses of `epaxosOwn` (it only reads the EPaxos state). -/
-theorem wp_updateAttributes_at (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) (xs : XS) (s : RState)
+theorem EPaxosRMWHandler.updateAttributes.wp_proofAt (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) (xs : XS) (s : RState)
     (W : EpW) (sl : GoSlice) (gs : List src.state.Command) (seq : w32) (deps : GoArray w32 5)
     (replica inst : w32) (res : w32 × Deps × Bool)
     (hcs : model.cmdsOk (gs.map cmdOf) = true) (hrep : 0 ≤ sint.Z replica ∧ sint.Z replica < model.nR)
@@ -687,7 +687,7 @@ theorem wp_updateAttributes' (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
         epaxosOwn ρ h r xs s ∗ ⌜res = (seq', depsOf deps', ch)⌝ }} := by
   iintro %Φ ⟨#Hpkg, #Hae, Hep, #Hsl⟩ HΦ
   icases (epaxosOwn_at ..).1 $$ Hep with ⟨%W, Hep⟩
-  wp_apply (wp_updateAttributes_at ρ k r gR h xs s W sl gs seq deps replica inst res hcs hrep hid hres)
+  wp_apply (EPaxosRMWHandler.updateAttributes.wp_proofAt ρ k r gR h xs s W sl gs seq deps replica inst res hcs hrep hid hres)
     $$ [$Hep] as %seq' %deps' %ch ⟨Hep, %Hr⟩
   · iframe #
   iapply HΦ

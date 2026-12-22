@@ -98,7 +98,7 @@ theorem walRaftP_zero : WalPbIn.ZeroLaw (walRaftP (GF := GF)) := by
 /-- **`isHardStateEqual(a, b)`** (`node.go:117`): the three getters agree. (wal-link, 2026-11-19:
 renamed from `wp_isHardStateEqual`, which raft's `Link` declares in the same namespace; the server's
 `Link` imports both.) -/
-theorem walRaft_isHardStateEqual (a b : Loc) (ha hb : HardStateM) :
+theorem raft.isHardStateEqual.wp_proofWal (a b : Loc) (ha hb : HardStateM) :
     {{ hsGet (GF := GF) a ha ∗ hsGet b hb }}
       (App (App (Val (@! go_etcd_io.raft.v3.isHardStateEqual)) (Val #a)) (Val #b))
     {{ (r : Bool), RET #r; ⌜r = true ↔ (ha.Term' = hb.Term' ∧ ha.Vote' = hb.Vote' ∧ ha.Commit' = hb.Commit')⌝ }} := by
@@ -129,7 +129,7 @@ theorem walRaft_isHardStateEqual (a b : Loc) (ha hb : HardStateM) :
     simp_all
 
 /-- **`IsEmptyLaw`** (raft's package fact gives `emptyState`). -/
-theorem walRaftP_isEmpty : WalPbIn.IsEmptyLaw (walRaftP (GF := GF)) := by
+theorem raft.IsEmptyHardState.wp_proofWalPIsEmpty : WalPbIn.IsEmptyLaw (walRaftP (GF := GF)) := by
   intro hp hs
   simp only [walRaftP]
   wp_start as #Hh
@@ -144,7 +144,7 @@ theorem walRaftP_isEmpty : WalPbIn.IsEmptyLaw (walRaftP (GF := GF)) := by
     iapply HΦ
     ipureintro
     exact ⟨fun _ => ⟨rfl, rfl, rfl⟩, fun _ => rfl⟩
-  · wp_apply (walRaft_isHardStateEqual hp es hs hsZero) $$ [] as %r %hr
+  · wp_apply (raft.isHardStateEqual.wp_proofWal hp es hs hsZero) $$ [] as %r %hr
     · iframe G Ges
     iapply HΦ
     ipureintro
@@ -152,7 +152,7 @@ theorem walRaftP_isEmpty : WalPbIn.IsEmptyLaw (walRaftP (GF := GF)) := by
     exact hr
 
 /-- **`MustSyncLaw`.** -/
-theorem walRaftP_mustSync : WalPbIn.MustSyncLaw (walRaftP (GF := GF)) := by
+theorem raft.MustSync.wp_proofWalP : WalPbIn.MustSyncLaw (walRaftP (GF := GF)) := by
   intro p1 p2 h1 h2 n
   simp only [walRaftP]
   wp_start as ⟨#H1, #H2⟩
@@ -211,7 +211,7 @@ theorem walRaftHsO_getCommit (p : Loc) (h : HardStateM) :
   wp_start_folded as Hh
   unfold walRaftHsO hsOwnC
   icases Hh with ⟨%pt, %pv, %pc, %st, %sc, %us, %Hn, HT, #cT, HV, #cV, HC, #cC, Hst, Hsc, Hus, Huf⟩
-  wp_apply (wp_hsGetCommit_raw p pc (DFrac.own 1) (walHsCanon h).commit) $$ [HC] as HC
+  wp_apply (raftpb.HardState.GetCommit.wp_proofHsRaw p pc (DFrac.own 1) (walHsCanon h).commit) $$ [HC] as HC
   · iframe HC cC; ipureintro; exact Hn
   rw [walHsCanon_commit]
   iapply HΦ

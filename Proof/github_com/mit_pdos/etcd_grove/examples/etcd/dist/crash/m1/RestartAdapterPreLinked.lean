@@ -96,7 +96,7 @@ theorem restartWalk_adapterPreH [HasExt reflectExt] [inj : go.BasicIntoValInj]
     obtain ⟨-, h2, h3, h4, -⟩ := HrN.2.1
     exact ⟨h2.symm.trans hPin.1, h3.symm.trans hPin.2.1, h4.symm.trans hPin.2.2.1, hmt⟩
   iapply wp_fupd
-  iapply (bootstrap.wp_restartWalkPreH R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id
+  iapply (bootstrap.wp_proofRestartWalkPreH R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id
     QdAt hC hFinPr H hCU ρ N dir ps γw γd γf γil γs Ir Hraft hPinNew Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
     Hdir Hcok Hfnc Hns Hwd Hlen HdbOk Hbnd HN) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL Hgate HI]
   · iframe Hpkg Hw Hd Hsd Hrcpt Hm Htok Hlg Hfg Hoff Hro Ha Htp HL Hgate HI Hinv HkvNew

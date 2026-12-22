@@ -1739,7 +1739,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
-theorem applierV3backend.UserAdd.wp_stepX
+theorem applierV3backend.UserAdd.wp_proofStepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserAdd.stepSpecX (GF := GF) (hG := hG) := by
   intro G E Ch X W p r log Pre Q Post info hs name nob hn hok hG
@@ -1794,7 +1794,7 @@ theorem applierV3backend.UserAdd.wp_stepX
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.RoleAdd.wp_stepX
+theorem applierV3backend.RoleAdd.wp_proofStepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleAdd.stepSpecX (GF := GF) (hG := hG) := by
   intro G E Ch X W p r log Pre Q Post info hs name hn hok hG
@@ -1849,7 +1849,7 @@ theorem applierV3backend.RoleAdd.wp_stepX
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.UserGrantRole.wp_stepX
+theorem applierV3backend.UserGrantRole.wp_proofStepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserGrantRole.stepSpecX (GF := GF) (hG := hG) := by
   intro G E Ch X W p r log Pre Q Post info hs user role hn hb hok hG
@@ -1906,7 +1906,7 @@ theorem applierV3backend.UserGrantRole.wp_stepX
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.RoleGrantPermission.wp_stepX
+theorem applierV3backend.RoleGrantPermission.wp_proofStepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleGrantPermission.stepSpecX (GF := GF) (hG := hG) := by
   intro G E Ch X W p r log Pre Q Post info hs name w hn hok hG
@@ -1961,7 +1961,7 @@ theorem applierV3backend.RoleGrantPermission.wp_stepX
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.AuthEnable.wp_stepX
+theorem applierV3backend.AuthEnable.wp_proofStepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.AuthEnable.stepSpecX (GF := GF) (hG := hG) := by
   intro G E Ch X W p log Pre Q Post info hs hon hok hG
@@ -2155,7 +2155,7 @@ theorem applierV3backend.AuthEnable.wp_fuelX
 `Value` (the index at the inner one, the prefix at the outer one, whose key is of another type),
 the store's `Authenticate` at the reader resource `kvOwn` lends; the header written into a
 response. -/
-theorem applierV3backend.Authenticate.wp_specX
+theorem applierV3backend.Authenticate.wp_proofSpecX
     (hWV : context.WithValue.spec (GF := GF) (hG := hG))
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.Authenticate.specX (GF := GF) (hG := hG) := by
@@ -2322,7 +2322,7 @@ theorem applierV3backend.Authenticate.wp_specX
 
 /-! ### The six other admin requests (nomode D3, 2026-11-28) -/
 
-theorem applierV3backend.AuthDisable.wp_stepX
+theorem applierV3backend.AuthDisable.wp_proofStepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.AuthDisable.stepSpecX (GF := GF) (hG := hG) := by
   intro G E Ch X W p log Pre Q Post info hs hok hG
@@ -2368,7 +2368,7 @@ theorem applierV3backend.AuthDisable.wp_stepX
   iapply apply.mPostF_backend
   iframe
 
-theorem applierV3backend.UserDelete.wp_stepX
+theorem applierV3backend.UserDelete.wp_proofStepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserDelete.stepSpecX (GF := GF) (hG := hG) := by
   intro G E Ch X W p r log Pre Q Post info hs name hok hG
@@ -2421,7 +2421,7 @@ theorem applierV3backend.UserDelete.wp_stepX
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.UserChangePassword.wp_stepX
+theorem applierV3backend.UserChangePassword.wp_proofStepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserChangePassword.stepSpecX (GF := GF) (hG := hG) := by
   intro G E Ch X W p r log Pre Q Post info hs name pw hpw hn hok hG
@@ -2476,7 +2476,7 @@ theorem applierV3backend.UserChangePassword.wp_stepX
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.UserRevokeRole.wp_stepX
+theorem applierV3backend.UserRevokeRole.wp_proofStepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserRevokeRole.stepSpecX (GF := GF) (hG := hG) := by
   intro G E Ch X W p r log Pre Q Post info hs name role hn hok hG
@@ -2531,7 +2531,7 @@ theorem applierV3backend.UserRevokeRole.wp_stepX
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.RoleDelete.wp_stepX
+theorem applierV3backend.RoleDelete.wp_proofStepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleDelete.stepSpecX (GF := GF) (hG := hG) := by
   intro G E Ch X W p r log Pre Q Post info hs role hok hnm hG
@@ -2586,7 +2586,7 @@ theorem applierV3backend.RoleDelete.wp_stepX
     iapply apply.mPostF_backend
     iframe
 
-theorem applierV3backend.RoleRevokePermission.wp_stepX
+theorem applierV3backend.RoleRevokePermission.wp_proofStepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleRevokePermission.stepSpecX (GF := GF) (hG := hG) := by
   intro G E Ch X W p r log Pre Q Post info hs role key rangeEnd hn hok hG

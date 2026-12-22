@@ -250,7 +250,7 @@ local macro "rm_tailS" pe:term:max : tactic => `(tactic| (
   by_cases hpn : $pe = null
   · simp only [decide_eq_true hpn, Bool.not_true]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
     wp_apply os.model.wp_pathErrorPtr_errnoNV _ _ e4 he40 $$ Hsys as %pe' %hpn' Hpe'
     iapply HΦ' $$ %pe' %True %(fun h0 => absurd h0 hpn')
@@ -352,7 +352,7 @@ theorem os.model.wp_removeAllFrom_subDir (n : Nat) (ih : os.rmSubSpec (GF := GF)
     try wp_auto
     simp only [decide_eq_false h13, Bool.not_false]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
     wp_apply os.model.wp_pathErrorPtr_errnoNV _ _ e he0 $$ Hsys as %pe %hpn Hpe
     ihave Hst := os.rmAllOutP_true _ _ _ _ _ _ $$ Hst
@@ -393,7 +393,7 @@ theorem os.model.wp_removeAllFrom_subDir (n : Nat) (ih : os.rmSubSpec (GF := GF)
       by_cases heo20 : eo = W64 20
       · rw [decide_eq_true heo20]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
         wp_apply os.model.wp_pathErrorPtr_errnoNV _ _ _ (by decide) $$ Hsys as %pe %hpn Hpe
         try wp_auto
@@ -403,7 +403,7 @@ theorem os.model.wp_removeAllFrom_subDir (n : Nat) (ih : os.rmSubSpec (GF := GF)
         iframe
       rw [decide_eq_false heo20]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
       wp_apply os.model.wp_pathErrorPtr_errnoV _ _ _ heo $$ Hsys as %pe Hpe
       try wp_auto
@@ -550,9 +550,9 @@ theorem os.model.wp_removeAllFrom_subDir (n : Nat) (ih : os.rmSubSpec (GF := GF)
           try wp_auto
           rw [decide_eq_false (hx.1 hrv)]
           try wp_auto
-          wp_apply os.wp_modelErrno
+          wp_apply os.modelErrno.wp_proof
           try wp_auto
-          wp_apply os.wp_modelPathError_ok _ _ rv hrv $$ Hsys as %pe0 #Hok
+          wp_apply os.modelPathError.wp_proofOk _ _ rv hrv $$ Hsys as %pe0 #Hok
           try wp_auto
           wp_apply os.model.wp_pathErrorPtrN _ _ _ $$ Hok as %pe ⟨%hpn, Hpe⟩
           try wp_auto

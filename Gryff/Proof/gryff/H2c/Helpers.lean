@@ -5,7 +5,7 @@ Ported from dsverify-lab examples/gryff/proof/GryffProof/H2c/Helpers.lean (run g
 
 No statement of these existed when H2c started (H2a: `updateCommitted`, `mergeAttributes`; H2b:
 `bcastAccept`, `bcastCommit`, `replyAccept`). H2c states them here; the H2b ones are proved by
-H2b's (`h2b.bcastCommit_wp`, `h2b.bcastAccept_wp`, `h2b.replyAccept_wp`, integration), the H2a
+H2b's (`h2b.EPaxosRMWHandler.bcastCommit.wp_proof`, `h2b.EPaxosRMWHandler.bcastAccept.wp_proof`, `h2b.EPaxosRMWHandler.replyAccept.wp_proof`, integration), the H2a
 ones are H2a's own (integration).
 -/
 module
@@ -59,7 +59,7 @@ theorem wp_bcastCommit (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     (gs : List src.state.Command) (seq : w32) (deps : GoArray w32 5)
     (base : src.gryffproto.ValTag) (os outs : List Out)
     (hb : model.bcastCommit s q i (gs.map cmdOf) seq (depsOf deps) (vtOf base) = some os)
-    (hok : model.cmdsOk (gs.map cmdOf) = true) : -- H2c-R1 (`h2b.bcastCommit_wp` takes `cmdsRep`)
+    (hok : model.cmdsOk (gs.map cmdOf) = true) : -- H2c-R1 (`h2b.EPaxosRMWHandler.bcastCommit.wp_proof` takes `cmdsRep`)
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ epEnv γ ρ k r gR h pa co ∗
         epaxosRest h ∗ sl ↦*□ gs ∗ pendingOuts γ ρ k r t (os ++ outs) }}
       (App (App (App (App (App (App (hM h go!"bcastCommit") (Val #q)) (Val #i)) (Val #sl))
@@ -72,7 +72,7 @@ theorem wp_bcastCommit (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
   · unfold h2b.bcFixed; iframe #
   ihave #Hc : cmdsRep sl (gs.map cmdOf) $$ []
   · iapply (h2b.cmdsRep_open ..).2; iexists gs; iframe Hsl; ipureintro; exact ⟨rfl, hok⟩
-  wp_apply h2b.bcastCommit_wp γ ρ k r gR h t s q i seq sl (gs.map cmdOf) deps base os outs hid hb
+  wp_apply h2b.EPaxosRMWHandler.bcastCommit.wp_proof γ ρ k r gR h t s q i seq sl (gs.map cmdOf) deps base os outs hid hb
     $$ [$Hbc $Hrest $Hc $Hpend] as ⟨Hrest, Hpend⟩
   iapply HΦ; iframe
 
@@ -82,7 +82,7 @@ theorem wp_bcastAccept (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     (gs : List src.state.Command) (seq : w32) (deps : GoArray w32 5)
     (base : src.gryffproto.ValTag) (os outs : List Out)
     (hb : model.bcastAccept s q i b (gs.map cmdOf) seq (depsOf deps) (vtOf base) = some os)
-    (hok : model.cmdsOk (gs.map cmdOf) = true) : -- H2c-R1 (`h2b.bcastAccept_wp` takes `cmdsRep`)
+    (hok : model.cmdsOk (gs.map cmdOf) = true) : -- H2c-R1 (`h2b.EPaxosRMWHandler.bcastAccept.wp_proof` takes `cmdsRep`)
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ epEnv γ ρ k r gR h pa co ∗
         epaxosRest h ∗ sl ↦*□ gs ∗ pendingOuts γ ρ k r t (os ++ outs) }}
       (App (App (App (App (App (App (App (hM h go!"bcastAccept") (Val #q)) (Val #i)) (Val #b))
@@ -95,7 +95,7 @@ theorem wp_bcastAccept (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
   · unfold h2b.bcFixed; iframe #
   ihave #Hc : cmdsRep sl (gs.map cmdOf) $$ []
   · iapply (h2b.cmdsRep_open ..).2; iexists gs; iframe Hsl; ipureintro; exact ⟨rfl, hok⟩
-  wp_apply h2b.bcastAccept_wp γ ρ k r gR h t s q i b seq sl (gs.map cmdOf) deps base os outs hid hb
+  wp_apply h2b.EPaxosRMWHandler.bcastAccept.wp_proof γ ρ k r gR h t s q i b seq sl (gs.map cmdOf) deps base os outs hid hb
     $$ [$Hbc $Hrest $Hc $Hpend] as ⟨Hrest, Hpend⟩
   iapply HΦ; iframe
 
@@ -114,7 +114,7 @@ theorem wp_replyAccept (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
   icases Henv with ⟨#HgR, -, -, -, #HR, #Hid, #HN, -, #Hgen, #Hfix⟩
   ihave #Hbc : h2b.bcFixed γ ρ k r gR h $$ []
   · unfold h2b.bcFixed; iframe #
-  wp_apply h2b.replyAccept_wp γ ρ k d r gR h t p m outs hne q hx $$ [$Hbc $Hm $Hpend]
+  wp_apply h2b.EPaxosRMWHandler.replyAccept.wp_proof γ ρ k d r gR h t p m outs hne q hx $$ [$Hbc $Hm $Hpend]
     as ⟨Hm, Hpend⟩
   iapply HΦ; iframe
 

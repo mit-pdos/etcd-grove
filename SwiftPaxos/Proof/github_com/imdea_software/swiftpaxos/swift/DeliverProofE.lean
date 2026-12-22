@@ -260,7 +260,7 @@ theorem swift.Replica.deliver.wp_proofE (str : swift.CommandId → GoString)
       · wp_auto
         iframe; ipureintro; rw [h3]; rfl
       · wp_auto
-        wp_apply (swift.Replica.wp_leader wp_Leader rp rr bw _ N ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩)
+        wp_apply (swift.Replica.leader.wp_proof wp_Leader rp rr bw _ N ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩)
           $$ [$Hbal $Hrr $HN] as Hbal
         iframe; ipureintro; rw [h3]; rfl
   generalize hc : (!decide (dv.phase = swift.phCOMMIT) &&

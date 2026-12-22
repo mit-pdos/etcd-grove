@@ -229,7 +229,7 @@ theorem MFastAck.Unmarshal.wp_proof : MFastAck.Unmarshal.specS (hG := hG) := by
   wp_auto
   rd_ld16
   isimp only [← encoding.binary.leToU32_4] at Ht
-  wp_apply wp_readVarint br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x %err ⟨%vd1, Hown, %Hx⟩
+  wp_apply readVarint.wp_proof br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x %err ⟨%vd1, Hown, %Hx⟩
   · ipureintro; exact Hovn
   rcases err with e | _
   · -- an error: returned
@@ -392,7 +392,7 @@ theorem MFastAck.Unmarshal.wp_proof : MFastAck.Unmarshal.specS (hG := hG) := by
     subst hkn
     rw [Nat.sub_self, List.replicate_zero, List.append_nil]
     try wp_auto
-    wp_apply wp_readVarint br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x2 %err ⟨%vd2, Hown, %Hx2⟩
+    wp_apply readVarint.wp_proof br rd _ _ ov $$ [$Hrd $Hown $Hov] as %x2 %err ⟨%vd2, Hown, %Hx2⟩
     · ipureintro; exact Hovn
     rcases err with eo2 | _
     · wp_auto

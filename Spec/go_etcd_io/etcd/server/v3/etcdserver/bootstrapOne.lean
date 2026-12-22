@@ -94,7 +94,7 @@ abbrev bootstrap.specOne (Prt : GoInterface → IProp GF := transport.peerRtOk) 
 `transport.NewTimeoutTransport.implOk`'s statement at `Q`), `bootstrap.specOne` with the bootstrapped round tripper's
 `transport.peerRtOkP Q` in place of `transport.peerRtOk`. The interim axiom `bootstrap.wp_proofOne`'s statement: it names
 none of the sealed opaques and reaches none through its definitions (pin gate G-6), and at `Q := httpPredsLit` with
-`implOk` it is `bootstrap.specOne` (`bootstrap.wp_proofOne_lit`, `BootstrapLitLinked.lean`). True of Go for every such
+`implOk` it is `bootstrap.specOne` (`bootstrap.wp_oneLit`, `BootstrapLitLinked.lean`). True of Go for every such
 `Q`: at one member `bootstrap` sends nothing on its round tripper (`getRemotePeerURLs` returns no URL), so all it knows
 of `prt` is what `NewTimeoutTransport` returned, and it only stores it (`bootstrappedServer.prt`).
 (#94 pin32 G3, 2026-12-17, ledger) The `Prt` slot is marked `callerSupplied` (`callerSupplied P := P`, meaning unchanged):

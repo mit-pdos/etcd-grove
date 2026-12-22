@@ -1,6 +1,6 @@
 /-
 The `Replica` composite literal of `epaxos.New` (unkeyed, 41 fields), stepped in a declaration of
-its own (stepping it inside `wp_New_of` made the kernel's check of that declaration recurse too
+its own (stepping it inside `New.wp_proofOf` made the kernel's check of that declaration recurse too
 deeply).
 -/
 module

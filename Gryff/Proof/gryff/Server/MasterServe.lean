@@ -38,7 +38,7 @@ variable (wp_Serve : net.http.Serve.spec_rpc (GF := GF) (hG := hG))
 set_option goose.wp.extras true
 
 include wp_Serve in
-theorem wp_Master_Serve' (γ : GryffNames GF) (m : Loc) :
+theorem masterlib.Master.Serve.wp_proof' (γ : GryffNames GF) (m : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.masterlib ∗ masterOkDef γ m ∗ threadTok }}
       (App (Val (m @!! go.GoType.PointerType gryff.src.masterlib.Master.ty @!! go!"Serve"))
         (Val #()))

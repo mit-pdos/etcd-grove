@@ -123,7 +123,7 @@ abbrev RunDurable.callsSpec : Prop :=
   {{ (r : client.Result), RET #r; levelTok 0 }}
 
 set_option maxHeartbeats 3200000 in
-theorem RunDurable.wp_calls
+theorem RunDurable.wp_proofCalls
     (wp_newClient : newClient.spec (GF := GF) (hG := hG))
     (wp_checked : checked.spec (GF := GF) (hG := hG))
     (wp_ended : ended.spec (GF := GF) (hG := hG))
@@ -591,7 +591,7 @@ theorem RunDurable.wp_proof
   intro π eps addrs n hn hV Htb hpl hAs
   iintro %Φ ⟨#Hp, Hlt, #Heps, Hsh⟩ HΦ
   ihave Hsh := kvCallsShare_of_share (hG := hG) durablePfx addrs $$ Hsh
-  iapply (RunDurable.wp_calls wp_newClient wp_checked wp_ended wp_durableKey wp_durableValue
+  iapply (RunDurable.wp_proofCalls wp_newClient wp_checked wp_ended wp_durableKey wp_durableValue
     wp_Background hWT wp_ErrAny wp_WithPrefix wp_Close wp_KV_Put wp_KV_Get
     eps addrs n hn hV Htb hpl hAs) $$ [$Hp $Hlt $Heps $Hsh] HΦ
 

@@ -34,7 +34,7 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.internal.filepathlite.Assumptions]
 
 /-- `IsPathSeparator(c)`, with no precondition. -/
-theorem filepathlite.IsPathSeparator.wp_lex (x : w8) :
+theorem filepathlite.IsPathSeparator.wp_proofLex (x : w8) :
     {{ (True : IProp GF) }}
       (App (Val (@! _root_.Perennial.internal.filepathlite.IsPathSeparator)) (Val #x))
     {{ RET #(decide (x = W8 47)); True }} := by
@@ -45,7 +45,7 @@ theorem filepathlite.IsPathSeparator.wp_lex (x : w8) :
   try itrivial
 
 /-- `volumeNameLen(p)`, with no precondition. -/
-theorem filepathlite.volumeNameLen.wp_lex (x : GoString) :
+theorem filepathlite.volumeNameLen.wp_proofLex (x : GoString) :
     {{ (True : IProp GF) }}
       (App (Val (@! _root_.Perennial.internal.filepathlite.volumeNameLen)) (Val #x))
     {{ RET #(W64 0); True }} := by
@@ -55,7 +55,7 @@ theorem filepathlite.volumeNameLen.wp_lex (x : GoString) :
   try itrivial
 
 /-- `FromSlash(p)`, with no precondition. -/
-theorem filepathlite.FromSlash.wp_lex (x : GoString) :
+theorem filepathlite.FromSlash.wp_proofLex (x : GoString) :
     {{ (True : IProp GF) }}
       (App (Val (@! _root_.Perennial.internal.filepathlite.FromSlash)) (Val #x))
     {{ RET #x; True }} := by
@@ -66,15 +66,15 @@ theorem filepathlite.FromSlash.wp_lex (x : GoString) :
   try itrivial
 
 /-- `VolumeName(p)`, with no precondition. -/
-theorem filepathlite.VolumeName.wp_lex (x : GoString) :
+theorem filepathlite.VolumeName.wp_proofLex (x : GoString) :
     {{ (True : IProp GF) }}
       (App (Val (@! _root_.Perennial.internal.filepathlite.VolumeName)) (Val #x))
     {{ RET #([] : GoString); True }} := by
   wp_start as -
   try wp_auto
-  wp_apply filepathlite.volumeNameLen.wp_lex
+  wp_apply filepathlite.volumeNameLen.wp_proofLex
   try wp_auto
-  wp_apply filepathlite.FromSlash.wp_lex
+  wp_apply filepathlite.FromSlash.wp_proofLex
   try wp_auto
   simp only [Nat.sub_zero, List.take_zero]
   iapply HΦ
@@ -193,12 +193,12 @@ local macro "base_after_strip" : tactic => `(tactic| (
       rw [← Hli, path.lastIdxFrom, if_neg (hgc ▸ hs)]))
 
 /-- `Base(p)`, with no precondition. -/
-theorem filepathlite.Base.wp_lex (p : GoString) :
+theorem filepathlite.Base.wp_proofLex (p : GoString) :
     {{ (True : IProp GF) }}
       (App (Val (@! _root_.Perennial.internal.filepathlite.Base)) (Val #p))
     {{ (r : GoString), RET #r; ⌜r = path.baseModel p⌝ }} := by
-  have hSep := filepathlite.IsPathSeparator.wp_lex (GF := GF) (hG := hG)
-  have hVol := filepathlite.VolumeName.wp_lex (GF := GF) (hG := hG)
+  have hSep := filepathlite.IsPathSeparator.wp_proofLex (GF := GF) (hG := hG)
+  have hVol := filepathlite.VolumeName.wp_proofLex (GF := GF) (hG := hG)
   wp_start as -
   try wp_auto
   wp_if_destruct

@@ -5,7 +5,7 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swift/DescBundle.lean (
 **The Löb bundle** (round 44, sv-swb; D53 (3); plan R8.2 (10), F8): `handleDesc`'s spec as an
 `IProp` (`handleDescR`), proved by Löb induction from the top-down proof (`handleDesc.wp_proofT`,
 whose pre carries `depAll`) and `depAll` under the induction hypothesis (`dep_of`: a creation from an
-owner forks `handleDesc`, `wp_coreO`). Then `handleDesc.specD` (`specD_of`) and `depAll` itself
+owner forks `handleDesc`, `wp_proofCoreO`). Then `handleDesc.specD` (`specD_of`) and `depAll` itself
 (`depAll_of_bundle`), which `seqSpecD.wp_proofT` takes.
 -/
 module

@@ -4,7 +4,7 @@
 
 `os.errnoPathErr err e` (`&PathError{Op, Path, Errno(e)}`, what the part's `os` models return on a failed system
 call) is a two-error tree for `errors.Is`: the `*PathError` (no `Is` method; `Unwrap` returns its `Err` field, the
-`Errno`) and the `Errno` (its `Is`, `wp_Errno_Is`; no `Unwrap`). `pathErrno_walkTree` states it with exact
+`Errno`) and the `Errno` (its `Is`, `Errno.Is.wp_proof`; no `Unwrap`). `pathErrno_walkTree` states it with exact
 relations, the `Errno`'s `Is` answer any relation `Ie` that `ErrnoIsPost` implies; the four `errors.Is` specs of
 `Spec/errors/` (`IsErrno`, `IsPathErrnoEof`, `IsPathErrnoTerm`) and `IsPathErrnoNotExist` are proved over it.
 -/
@@ -162,7 +162,7 @@ theorem pathErrno_walkTree [syscall.Assumptions] [os.Assumptions] (err : GoInter
     simp only [hEIs, hEU, reduceCtorEq, ↓reduceIte]
     isplitr
     · iintro !> %Φ - HΦ
-      wp_apply (wp_Errno_Is e t xPe xEx xNE xUn ht) $$ [Hv] as %b %hb
+      wp_apply (Errno.Is.wp_proof e t xPe xEx xNE xUn ht) $$ [Hv] as %b %hb
       · iexact Hv
       iapply HΦ
       ipureintro
@@ -186,7 +186,7 @@ theorem errno_walkTree [syscall.Assumptions] (e : w64) (he : e ≠ 0) (t : GoInt
   simp only [hEIs, hEU, reduceCtorEq, ↓reduceIte]
   isplitr
   · iintro !> %Φ - HΦ
-    wp_apply (wp_Errno_Is e t xPe xEx xNE xUn ht) $$ [Hv] as %b -
+    wp_apply (Errno.Is.wp_proof e t xPe xEx xNE xUn ht) $$ [Hv] as %b -
     · iexact Hv
     iapply HΦ
     itrivial

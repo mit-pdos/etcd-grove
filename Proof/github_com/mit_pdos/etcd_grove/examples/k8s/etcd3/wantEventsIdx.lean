@@ -43,11 +43,11 @@ theorem wantEventsIdx.wp_proof
   icases Hc with ⟨⟨#Hst, %Hstrv⟩, #Hh, #Hp, %Hhl⟩
   wp_auto
   irename : (in_ptr ↦ x : IProp GF) => Hin
-  wp_apply wp_max_u64 as %m1 %Hm1
+  wp_apply max.wp_proofU64 as %m1 %Hm1
   (try wp_auto)
   wp_apply wp_viewFrom _ _ _ Hhl63 $$ [$Hh] as %v #Hv
   (try wp_auto)
-  wp_apply wp_max_u64 as %r0 %hr0
+  wp_apply max.wp_proofU64 as %r0 %hr0
   (try wp_auto)
   have h2 : uint.nat (W64 2) = 2 := rfl
   rw [h2] at hr0 Hm1

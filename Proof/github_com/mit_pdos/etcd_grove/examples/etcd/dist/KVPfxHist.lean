@@ -758,6 +758,44 @@ theorem kvPfxP_seen [go_etcd_io.raft.v3.Assumptions] (γk : KVNames) (p : GoStri
   ipureintro
   rw [← Hσok.1.rev_eq]; exact Hn
 
+/-- **What the shared KV's owners know of a past state** (#102 item 7, 2026-12-22): of a state `σ` the cluster's KV has
+been in (`kvPast`: what a serializable get answers with), its changes a lower bound of the shared history, those under
+the prefix `p` within its discipline `okp`. `σ` extends the start's `σ₀`, or, read before the share was allocated, `σ₀`
+extends it. -/
+theorem kvPfxP_past [go_etcd_io.raft.v3.Assumptions] (γk : KVNames) (p : GoString) (γ : GName)
+    (okp : mvcc.Change → Prop) (γh : GName) (σ₀ : KVState) (γr : ServerRaftNames) (σ : KVState) :
+    ⊢ kvPfxHP (GF := GF) (Gg := hG.goose_globalGS) γk p γ okp γh σ₀ -∗ kvInv γr γk -∗ client.kvPast γk σ ={⊤}=∗
+      monoListLbOwn γh σ.changes ∗ ⌜PfxChOk p okp σ.changes ∧ (KVExt σ₀ σ ∨ KVExt σ σ₀)⌝ := by
+  iintro #Hpfx #Hkv #Hpast
+  iunfold kvPfxHP at Hpfx
+  icases Hpfx with ⟨%ps, %i, %ok, %Hps, #Hsh⟩
+  obtain ⟨-, Hi, Hok⟩ := Hps
+  iunfold kvPfxInvP at Hsh
+  iinv Hsh with >Hs Hcloses
+  icases Hs with ⟨%σ', Hσ, Hviews, Hh, Hrc, %Hσok⟩
+  have hE : (↑kvN : CoPset) ⊆ ⊤ \ ↑kvShareN := by
+    intro x hx
+    rw [Std.LawfulSet.mem_diff]
+    refine ⟨CoPset.mem_full, fun h => ?_⟩
+    have h2 := client.kvClientN_mask x (nclose_subseteq client.kvClientN "share" x h)
+    rw [Std.LawfulSet.mem_diff] at h2
+    exact h2.2 hx
+  imod (client.kvPast_leM γr γk (⊤ \ ↑kvShareN) hE σ σ') $$ Hkv Hpast Hσ with ⟨Hσ, %Hle⟩
+  ihave #Hl := monoListLbOwn_get γh 1 σ'.changes $$ Hh
+  imod Hcloses $$ [Hσ Hviews Hh Hrc] with -
+  · inext; iexists σ'; iframe Hσ Hviews Hh Hrc; ipureintro; exact Hσok
+  imodintro
+  obtain ⟨hc, hb, hp⟩ := Hle
+  isplitl []
+  · iapply (monoListLbOwn_le σ.changes hp) $$ Hl
+  ipureintro
+  refine ⟨pfxChOk_prefix hp fun cs hcs c hcc hk =>
+    (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi) cs hcs c hcc hk), ?_⟩
+  have h0 := Hσok.1
+  rcases List.prefix_or_prefix_of_prefix h0.2.2 hp with h | h
+  · exact Or.inl ⟨hc.trans h0.1, hb.trans h0.2.1, h⟩
+  · exact Or.inr ⟨(hc.trans h0.1).symm, (hb.trans h0.2.1).symm, h⟩
+
 end seen
 end etcd_dist
 end EtcdGrove

@@ -157,7 +157,7 @@ set_option goose.wp.extras true
 
 /-- `finalizeViewChange(w)`: the replica starts view `w` as its primary, normal, with the best
 log of the collected DoViewChanges; it holds the StartView of `w` its fields make. -/
-theorem replica.wp_finalizeViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
+theorem replica.Replica.finalizeViewChange.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
     (v : replica.Replica) (w : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         rp ↦ v ∗ replica.finPre γ r tcp v w }}
@@ -514,7 +514,7 @@ theorem replica.wp_finalizeViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (
       (uint.nat le + 1) ex (by rw [hlen_m]) hml (by simpa [hlen_m] using hex') 0 (uint.nat w)
       $$ Hlc1 Hsys HregI HcF Hlin with ⟨#Hlin', #Hrep'⟩
     rw [hout, htk]
-    wp_apply (replica.wp_recordResult rp _ tbl' (W64 ex.cid) (W64 ex.req)
+    wp_apply (replica.Replica.recordResult.wp_proof rp _ tbl' (W64 ex.cid) (W64 ex.req)
       (handle (storeOf (blog.take (uint.nat le))) ex.op).2) $$ [Hr Htbl] as ⟨Hr, Htbl⟩
     · iframe Hr; iExactEq Htbl; rfl
     have hexb : ex ∈ blog := List.mem_of_getElem? Hex_lookup
@@ -599,7 +599,7 @@ theorem replica.wp_finalizeViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (
     · iexact Hblog
     iintro -
     wp_auto
-    wp_apply (replica.wp_recordRequest rp vF tbl2 (W64 ej.cid) (W64 ej.req)) $$ [Hr Htbl]
+    wp_apply (replica.Replica.recordRequest.wp_proof rp vF tbl2 (W64 ej.cid) (W64 ej.req)) $$ [Hr Htbl]
       as ⟨Hr, Htbl⟩
     · iframe
     imod VsrReplica.ghost_fact' γ n r _ [] (.msg (.prepareOK (uint.nat w) (uint.nat j) r))
@@ -616,7 +616,7 @@ theorem replica.wp_finalizeViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (
     obtain ⟨hcb, hqb⟩ := Hlb ej hejb
     ihave #Htres2 := replica.tblOk_recReq γ tbl2 (W64 ej.cid) (W64 ej.req) $$ Htres
     ihave Hpe : replica.pokOk γ n tcp vF r j
-        ⟨zero_val ipv4port.IPv4Port, zero_val events.Request, rm⟩ $$ [Hrm]
+        ⟨_root_.Perennial.zero_val ipv4port.IPv4Port, _root_.Perennial.zero_val events.Request, rm⟩ $$ [Hrm]
     · unfold replica.pokOk
       simp only [hnp, _root_.decide_true, ↓reduceIte]
       iexists _
@@ -733,7 +733,7 @@ theorem replica.wp_finalizeViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (
   rw [hvFL, hvFV, hvFO, hvFC, hvFI, Hbol, Hid.1]
   iframe Hblog HsvF
 
-theorem replica.wp_onDoViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
+theorem replica.Replica.onDoViewChange.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
     (src : ipv4port.IPv4Port) (x : events.DoViewChange) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp ∗ replica.dvcOk γ x.ViewNum' x.ReplicaID' x }}
@@ -751,7 +751,7 @@ theorem replica.wp_onDoViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (rp :
   wp_log
   wp_apply H.wp_Reset $$ [Hvct] as Hvct
   · iexact Hvct
-  wp_apply (replica.wp_primaryForView rp v ms n (by omega)) $$ [Hr] as Hr
+  wp_apply (replica.Replica.primaryForView.wp_proof rp v ms n (by omega)) $$ [Hr] as Hr
   · iframe Hr Hms; ipureintro; exact Hmslen
   try wp_auto
   wp_if_destruct
@@ -840,7 +840,7 @@ theorem replica.wp_onDoViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (rp :
   have hsz2 : n < 2 * GMap.size (<[x.ReplicaID' := x]> rsp) :=
     replica.maj_of_sdiv n _ hn63 (by word) Hif
   wp_log
-  wp_apply (replica.wp_finalizeViewChange H rp γ r tcp v x.ViewNum') $$
+  wp_apply (replica.Replica.finalizeViewChange.wp_proof H rp γ r tcp v x.ViewNum') $$
       [-HΦ r ev] as ⟨%v', %lg', Hr, Hinv, %Hsame, #Hlog', #HsvF⟩
   · iframe Hr
     unfold replica.finPre
@@ -884,7 +884,7 @@ theorem replica.wp_onDoViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (rp :
     · iexact member
     wp_log
     ihave #Ham := BI.BigSepL.bigSepL_lookup Hm_lookup $$ Haddrs
-    wp_apply (replica.wp_sendStartViewToBackup H rp v' γ tcp C F m lg') $$ [Hr Hsender]
+    wp_apply (replica.Replica.sendStartViewToBackup.wp_proof H rp v' γ tcp C F m lg') $$ [Hr Hsender]
       as %err ⟨Hr, Hsender, #Herr⟩
     · iframe Hr Hsender Ham Hlog' HsvF
       unfold replica.sendCtx

@@ -16,7 +16,7 @@ keeps (`KeepB`/`KeepBc`), the first start's leftovers (`memberFirstL`) and the r
 `hCrashC` (`bootstrap.specCrashContract`) and `wp_MarshalBoot` are gone from these statements: they were used only to
 build `NewServer`'s precondition (the restart's `bootContract`, the boot log's `bootMarshal` for the boot law), which (2)
 and (4)'s realization now does. Listed in `etc/tier-linking.txt` (it applies the linking module `clusterStartDC`'s
-start and `MainLogger.wp_runC` with linked callees, as `MemberCrashBoot`).
+start and `MainLogger.wp_proofRunC` with linked callees, as `MemberCrashBoot`).
 -/
 module
 
@@ -213,7 +213,7 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
   · -- the run: the generation slot holds `memberGenR`; the `NewServer` step opens it, runs (2) and closes it at
     -- the booted arm
     -- (P4-17) the package's registration rights, its initialization, the deployment's literal, then
-    -- `MainDeployment.wp_runR` → `MainDeploymentLogger.wp_runR`, then `MainLogger`'s call `hML`
+    -- `MainDeployment.wp_proofRunR` → `MainDeploymentLogger.wp_proofRunR`, then `MainLogger`'s call `hML`
     imod (prometheus.regKeys_alloc (GF := etcdDistGF) server.regQs server_regQsOk) with ⟨%γreg, Hregs⟩
     letI : prometheus.PromRegGS etcdDistGF := ⟨γreg⟩
     ihave Hns := prometheus.idToks_regsFree (GF := etcdDistGF) server.regQs $$ Hregs
@@ -439,7 +439,7 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
           (by intro _ _ _ _; exact EtcdServer.wp_StartL true (fun _ => (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2)) Hrb48 high
         subst hγn
         exact h6
-      iapply (server.MainLogger.wp_runB (au := d.cfg.auth) (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)
+      iapply (server.MainLogger.wp_proofRunB (au := d.cfg.auth) (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)
           server.inCluster.wp_proof (server.serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.OverrideDefault.wp_proof))
           config.ServerConfig.wp_WALDir EtcdServer.CorruptionChecker.wp_proof
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
@@ -456,8 +456,8 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
             (by rw [show c.γk.ch0 = apply.alarmChain true false false from Hcok.2.2.2.2.2.1]; rfl))) $$ [Htok HNS Hstart]
       · iframe; iframe #
       iexact HΦ
-    wp_apply (etcd_dist.server.MainDeployment.wp_runR zap.NewNop.wp_proof iprop(⌜actual.WellFormed⌝ -∗ Rg) v actual i
-        (fun lg => etcd_dist.server.MainDeploymentLogger.wp_runR wp_WellFormed etcd_dist.server.ConfigOf.wp_proof Rg v actual i m lg hm Hfips
+    wp_apply (etcd_dist.server.MainDeployment.wp_proofRunR zap.NewNop.wp_proof iprop(⌜actual.WellFormed⌝ -∗ Rg) v actual i
+        (fun lg => etcd_dist.server.MainDeploymentLogger.wp_proofRunR wp_WellFormed etcd_dist.server.ConfigOf.wp_proof Rg v actual i m lg hm Hfips
           (hML lg))) $$ [Htok Htkb Hlc4 Hstart HrunS]
     · iframe; iframe #
       iintro -

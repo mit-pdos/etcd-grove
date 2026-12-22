@@ -86,7 +86,7 @@ theorem ownSlice_bytes_len_le (s : GoSlice) (dq : DFrac) (bs : List w8) :
       have : (sint.nat s.len : Int) = sint.Z s.len := Int.toNat_of_nonneg Hl.2
       ipureintro; omega
 
-theorem state.hexEncodeToString.spec_holds (src : GoSlice) (dq : DFrac) (bs : List w8) :
+theorem state.hexEncodeToString.wp_proofHolds (src : GoSlice) (dq : DFrac) (bs : List w8) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.state ∗
       src ↦*{dq} bs }}
     (App (Val (@! state.hexEncodeToString)) (Val #src))
@@ -159,7 +159,7 @@ theorem wp_store_byte_array (p : Loc) (vs : List w8) (i : Int) (v' : w8) (hi : 0
   iapply HΦ
   iapply Ha $$ Hv
 
-theorem state.formatInt16.spec_holds (x : w64) :
+theorem state.formatInt16.wp_proofHolds (x : w64) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.state }}
     (App (Val (@! state.formatInt16)) (Val #x))
   {{ (s : GoString), RET #s; True }} := by
@@ -242,17 +242,17 @@ theorem state.formatInt16.spec_holds (x : w64) :
   iapply HΦ $$ %_ []
   itrivial
 
-theorem state.Key.String.spec_holds (l : Loc) (dq : DFrac) (k : w64) :
+theorem state.Key.String.wp_proofHolds (l : Loc) (dq : DFrac) (k : w64) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.state ∗
       l ↦{dq} k }}
     (App (Val (l @!! go.GoType.PointerType state.Key.ty @!! go!"String")) (Val #()))
   {{ (s : GoString), RET #s; l ↦{dq} k }} := by
   wp_start as Hl
   wp_auto
-  wp_apply state.formatInt16.spec_holds as %s -
+  wp_apply state.formatInt16.wp_proofHolds as %s -
   iapply HΦ $$ Hl
 
-theorem state.Value.String.spec_holds (l : Loc) (dq : DFrac) (sl : GoSlice) (v : List w8) :
+theorem state.Value.String.wp_proofHolds (l : Loc) (dq : DFrac) (sl : GoSlice) (v : List w8) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.state ∗
       l ↦{dq} sl ∗ sl ↦*□ v }}
     (App (Val (l @!! go.GoType.PointerType state.Value.ty @!! go!"String")) (Val #()))
@@ -264,10 +264,10 @@ theorem state.Value.String.spec_holds (l : Loc) (dq : DFrac) (sl : GoSlice) (v :
   wp_auto
   wp_if_destruct
   · iapply HΦ $$ Hl
-  wp_apply state.hexEncodeToString.spec_holds sl DFrac.discard v $$ [$Hv] as %s -
+  wp_apply state.hexEncodeToString.wp_proofHolds sl DFrac.discard v $$ [$Hv] as %s -
   iapply HΦ $$ Hl
 
-theorem state.Command.String.spec_holds : state.Command.String.spec (GF := GF) := by
+theorem state.Command.String.wp_proofHolds : state.Command.String.spec (GF := GF) := by
   intro c dq cv wc hscan
   wp_start as ⟨Hc, #Hok⟩
   unfold cmdOk
@@ -276,14 +276,14 @@ theorem state.Command.String.spec_holds : state.Command.String.spec (GF := GF) :
   iStructNamed Hc
   wp_auto
   wp_if_destruct
-  · wp_apply state.Key.String.spec_holds $$ [$K] as %s1 K
-    wp_apply state.Value.String.spec_holds _ _ _ wc.val $$ [$V $Hv] as %s2 V
+  · wp_apply state.Key.String.wp_proofHolds $$ [$K] as %s1 K
+    wp_apply state.Value.String.wp_proofHolds _ _ _ wc.val $$ [$V $Hv] as %s2 V
     iapply HΦ
     iapply typedPointsto_combine _ _ _ Hnn
     simp only [TypedPointsto.typedPointstoDef]
     iframe Op K V
   wp_if_destruct
-  · wp_apply state.Key.String.spec_holds $$ [$K] as %s1 K
+  · wp_apply state.Key.String.wp_proofHolds $$ [$K] as %s1 K
     iapply HΦ
     iapply typedPointsto_combine _ _ _ Hnn
     simp only [TypedPointsto.typedPointstoDef]
@@ -297,14 +297,14 @@ theorem state.Command.String.spec_holds : state.Command.String.spec (GF := GF) :
     · rw [List.take_append_drop]; iexact Hv
     wp_apply encoding.binary.wp_LittleEndian_Uint64 cv.V' (wc.val.take 8) _ (wc.val.drop 8)
       (by simp; omega) $$ [$Hv8] as -
-    wp_apply state.Key.String.spec_holds $$ [$K] as %s1 K
-    wp_apply state.formatUint10.spec_holds as %s2 -
+    wp_apply state.Key.String.wp_proofHolds $$ [$K] as %s1 K
+    wp_apply state.formatUint10.wp_proofHolds as %s2 -
     iapply HΦ
     iapply typedPointsto_combine _ _ _ Hnn
     simp only [TypedPointsto.typedPointstoDef]
     iframe Op K V
-  wp_apply state.Value.String.spec_holds _ _ _ wc.val $$ [$V $Hv] as %s2 V
-  wp_apply state.Key.String.spec_holds $$ [$K] as %s1 K
+  wp_apply state.Value.String.wp_proofHolds _ _ _ wc.val $$ [$V $Hv] as %s2 V
+  wp_apply state.Key.String.wp_proofHolds $$ [$K] as %s1 K
   iapply HΦ
   iapply typedPointsto_combine _ _ _ Hnn
   simp only [TypedPointsto.typedPointstoDef]

@@ -1,10 +1,10 @@
 -- The copy for the part `KvRaft/` of `WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/lib/durable/tryRead.lean` (etc/copy-part.py; rerun it, do not edit).
 /-
 The proof of `Spec/.../examples/lib/durable/tryRead.lean`: by what the name holds under the
-handle's physical state. Nothing: `os.Open` fails (`Open.wp_absentErrS`), and `errors.Is(err,
+handle's physical state. Nothing: `os.Open` fails (`Open.wp_proofAbsentErrS`), and `errors.Is(err,
 os.ErrNotExist)` answers whether the errno is `ENOENT` (`errors.IsPathErrnoNotExist.spec`, a callee
 spec: proved, and passed by the Link). A candidate's file: `os.Open` opens it or fails with an errno other than `ENOENT`
-(`Open.wp_fileSN`), so `done` is false; `Stat` gives its size (the candidate's half of its `OsMeta`, in
+(`Open.wp_proofFileSN`), so `done` is false; `Stat` gives its size (the candidate's half of its `OsMeta`, in
 the handle), one `ReadAt` its contents (the candidate's half of its bytes), and the deferred `Close`
 closes it. Lean-first (no Rocq counterpart).
 -/
@@ -67,7 +67,7 @@ theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.tryRead.wp_proof
   have hcurIs := hok.curIs
   cases hx : p.hb.cur !! f.b with
   | none =>
-    wp_apply os.Open.wp_absentErrS f.d f.b R f.J (.only [f.b]) (DFrac.own qd) (DFrac.own (1 : Qp).half)
+    wp_apply os.Open.wp_proofAbsentErrS f.d f.b R f.J (.only [f.b]) (DFrac.own qd) (DFrac.own (1 : Qp).half)
       p.hb qc hbn hNb hx $$ [Hinv Hsi Hpath Hnb Hperm] as %fl %err ⟨Hpath, Hnb, Hperm, %e, %he, #Herr⟩
     · iframe; iframe #
     obtain ⟨he0, rfl⟩ := he
@@ -101,7 +101,7 @@ theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.tryRead.wp_proof
       obtain ⟨hsz, hlo, hhi, hbd⟩ := hok.cands c hc
       iunfold candRes at Hcand
       icases Hcand with ⟨Hm, Hby⟩
-      wp_apply os.Open.wp_fileSN f.d f.b R f.J c.i (.only [f.b]) (DFrac.own qd) (DFrac.own (1 : Qp).half)
+      wp_apply os.Open.wp_proofFileSN f.d f.b R f.J c.i (.only [f.b]) (DFrac.own qd) (DFrac.own (1 : Qp).half)
         p.hb qc hbn hNb hx $$ [Hinv Hsi Hpath Hnb Hperm] as %fl %err ⟨Hpath, Hnb, Hperm, Hres⟩
       · iframe; iframe #
       icases Hres with (⟨%fd, %hfd, Hf, Hoff, Hfd⟩ | ⟨%e, %he, #Herr⟩)

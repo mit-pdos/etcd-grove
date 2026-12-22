@@ -239,7 +239,7 @@ private theorem ownStorage_catchUp (sn : StorNames) (st : Storage) (σ : StorSta
   ipureintro; exact Hw
 
 /-- `raftLog.lastIndex` in the window: nothing unstable, so the storage's `LastIndex`. -/
-private theorem wp_lastIndex_w (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (sn : StorNames)
+private theorem raftLog.lastIndex.wp_proofW (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (sn : StorNames)
     (σ : StorState) (Hst : lv.storage' = interface.ok si) (Hsn : lv.unstable'.snapshot' = null)
     (Hen : lv.unstable'.entries'.len = W64 0) (Hpend : σ.pend = []) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ l ↦ lv ∗
@@ -272,7 +272,7 @@ private theorem wp_lastIndex_w (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (sn
   ipureintro; exact Hli
 
 /-- `raftLog.firstIndex` in the window: no snapshot pending, so the storage's `FirstIndex`. -/
-private theorem wp_firstIndex_w (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (sn : StorNames)
+private theorem raftLog.firstIndex.wp_proofW (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (sn : StorNames)
     (σ : StorState) (Hst : lv.storage' = interface.ok si) (Hsn : lv.unstable'.snapshot' = null) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ l ↦ lv ∗
         isStorageD sn (interface.ok si) ∗ ownStorage sn (interface.ok si) σ }}
@@ -323,7 +323,7 @@ private theorem plogLast_of_termAt (b : entryID) (es : List EntryM) (t li : w64)
 /-- `raftLog.lastEntryID` in the window: the storage's last index, and its term there, which the
 storage holds (the client compacts at most to the floor, at most the last index): the log's last id
 (2026-11-29: until then unspecified; the step-1 term raise reads its term). -/
-private theorem wp_lastEntryID_w (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (sn : StorNames)
+private theorem raftLog.lastEntryID.wp_proofW (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (sn : StorNames)
     (σ : StorState) (Hst : lv.storage' = interface.ok si) (Hsn : lv.unstable'.snapshot' = null)
     (Hen : lv.unstable'.entries'.len = W64 0) (Hpend : σ.pend = [])
     (Hoff : uint.Z lv.unstable'.offset' = uint.Z σ.prev.index' + (σ.ents.length : Int) + 1)
@@ -339,7 +339,7 @@ private theorem wp_lastEntryID_w (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (
   ihave #Hinit := isInitialized_access $$ Hpkg
   iNamed Hinit
   wp_auto
-  wp_apply wp_lastIndex_w l lv si sn σ Hst Hsn Hen Hpend $$ [$Hl $HisSto $HSto]
+  wp_apply raftLog.lastIndex.wp_proofW l lv si sn σ Hst Hsn Hen Hpend $$ [$Hl $HisSto $HSto]
     as %li ⟨Hl, HSto, %Hli⟩
   wp_method_call
   wp_call
@@ -358,12 +358,12 @@ private theorem wp_lastEntryID_w (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (
   icases Hsto with ⟨%isv, #Hsto⟩
   iNamed Hsto
   cases Hstok
-  wp_apply wp_firstIndex_w l lv si sn σ Hst Hsn $$ [$Hl $HisSto $HSto] as %fi ⟨Hl, HSto, %Hfi⟩
+  wp_apply raftLog.firstIndex.wp_proofW l lv si sn σ Hst Hsn $$ [$Hl $HisSto $HSto] as %fi ⟨Hl, HSto, %Hfi⟩
   rw [decide_eq_false (show ¬ uint.Z (li + W64 1) < uint.Z fi by
     have : uint.Z (li + W64 1) = uint.Z li + 1 := by word
     omega)]
   wp_auto
-  wp_apply wp_lastIndex_w l lv si sn σ Hst Hsn Hen Hpend $$ [$Hl $HisSto $HSto]
+  wp_apply raftLog.lastIndex.wp_proofW l lv si sn σ Hst Hsn Hen Hpend $$ [$Hl $HisSto $HSto]
     as %li2 ⟨Hl, HSto, %Hli2⟩
   rw [decide_eq_false (show ¬ uint.Z li2 < uint.Z li by omega)]
   wp_auto
@@ -388,7 +388,7 @@ private theorem wp_lastEntryID_w (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (
 
 /-- `raftLog.appliedTo(i, 0)` in the window, from `applying ≤ i` with nothing applying: `applied`
 and `applying` move to `i`, the rest as it was. -/
-private theorem wp_appliedTo_w (l : Loc) (lv : raftLog) (i : w64)
+private theorem raftLog.appliedTo.wp_proofW (l : Loc) (lv : raftLog) (i : w64)
     (Hi : uint.Z lv.applied' ≤ uint.Z i ∧ uint.Z i ≤ uint.Z lv.committed')
     (Hapg : uint.Z lv.applying' ≤ uint.Z i) (Hasz : lv.applyingEntsSize' = W64 0)
     (Hamx : 0 < uint.Z lv.maxApplyingEntsSize') (Hpz : lv.applyingEntsPaused' = false) :
@@ -416,7 +416,7 @@ private theorem wp_appliedTo_w (l : Loc) (lv : raftLog) (i : w64)
 
 /-- `raft.loadState(hs)` in the window, on the raft struct's fields it touches: the commit index
 within `[committed, lastIndex]` (the storage's last index), so no `Panicf`. -/
-private theorem wp_loadState_w
+private theorem raft.loadState.wp_proofW
     (wp_HardState_GetCommit : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
     (wp_HardState_GetTerm : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))
     (wp_HardState_GetVote : raftpb.HardState.GetVote.spec (GF := GF) (hG := hG))
@@ -440,7 +440,7 @@ private theorem wp_loadState_w
   rw [decide_eq_false (show ¬ uint.Z hs.Commit' < uint.Z lv.committed' by omega)]
   try wp_auto
   wp_apply wp_HardState_GetCommit.1 hp hs $$ [$Hhs]
-  wp_apply wp_lastIndex_w l lv si sn σ Hst Hsn Hen Hpend $$ [$Hl $HisSto $HSto]
+  wp_apply raftLog.lastIndex.wp_proofW l lv si sn σ Hst Hsn Hen Hpend $$ [$Hl $HisSto $HSto]
     as %li ⟨Hl, HSto, %Hli⟩
   rw [decide_eq_false (show ¬ uint.Z li < uint.Z hs.Commit' by omega)]
   try wp_auto
@@ -456,7 +456,7 @@ private theorem wp_loadState_w
 /-- `raft.switchToConfig(cfg, trk)` in the window, at a follower, on the raft struct's fields it
 touches: the configuration installed, the conf state of it returned (the follower's arm: no
 `becomeFollower`, no broadcast). -/
-private theorem wp_switchToConfig_w
+private theorem raft.switchToConfig.wp_proofW
     (wp_traceConfChangeEvent : traceConfChangeEvent.spec (GF := GF) (hG := hG))
     (wp_ProgressTracker_ConfState : tracker.ProgressTracker.ConfState.spec (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (lok : GoInterfaceOk) (b0 : Bool)
@@ -558,11 +558,11 @@ private theorem raftReadLend_alias (c : CfgM) (r : Loc) (id : w64) (s : NState) 
   ipureintro; exact ⟨Hinv, Hdom, Hflags, Hsize⟩
 
 /-- (2026-11-12, trace-check step 5) **The window's `switchToConfig`, traced**: as
-`wp_switchToConfig_w`, at a traced fresh node whose new configuration is the tracker's own
+`raft.switchToConfig.wp_proofW`, at a traced fresh node whose new configuration is the tracker's own
 (`Restore` of the empty conf state, `tv0.Config' = cfgv`): the hook's `ApplyConfChange` line fired, raft's
 state lent read-only (its core, the `trk` field) with the configuration it installs, whose maps are the
 old one's (`raftReadLend_alias`). -/
-private theorem wp_switchToConfig_wT
+private theorem raft.switchToConfig.wp_proofWT
     (wp_traceConfChangeEvent : traceConfChangeEvent.spec (GF := GF) (hG := hG))
     (wp_ProgressTracker_ConfState : tracker.ProgressTracker.ConfState.spec (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (lok : GoInterfaceOk) (b0 : Bool)
@@ -882,7 +882,7 @@ theorem newRaft.wp_proof
     iNamed «$r0»
     wp_auto
     -- `lastID := r.raftLog.lastEntryID()`
-    wp_apply wp_lastEntryID_w l lv0 si sn σ1 Hlst Hlsn Hlen0 Hpend
+    wp_apply raftLog.lastEntryID.wp_proofW l lv0 si sn σ1 Hlst Hlsn Hlen0 Hpend
         (by rw [Hloff, Hip0]; push_cast; show _ = uint.Z σ.prev.index' + (σ.ents.length : Int) + 1; omega)
         HfE (by show uint.Z σ.prev.index' + (σ.ents.length : Int) + 1 < 2 ^ 64; omega) Hidx
       $$ [$Hl $HisSto $HSto] as %lastID ⟨Hl, HSto, %HlID⟩
@@ -902,7 +902,7 @@ theorem newRaft.wp_proof
     · rw [← Hlok, ← HpLg]; iexact H_logger
     ihave H_state : «$r0_ptr».[raft, go!"state"] ↦ StateFollower $$ [H_state]
     · iExactEq H_state; rfl
-    wp_apply wp_switchToConfig_w wp_traceConfChangeEvent wp_ProgressTracker_ConfState cs'.cfg
+    wp_apply raft.switchToConfig.wp_proofW wp_traceConfChangeEvent wp_ProgressTracker_ConfState cs'.cfg
         «$r0_ptr» cv'.ID' lok false tv0 ∅ cfgv prsm prs pvs Hmi _ Htlk'
       $$ [$H_trk $Htlf $H_id $Hlgf $Hlg0 $H_isLearner $H_state $Hvotes $Hcfg]
       as %cs2 %xs2 %os2 %ls2 %lns2 %bl ⟨H_trk, Htrk, H_isLearner, H_state, Hcs2, %Hcs2p⟩
@@ -973,7 +973,7 @@ theorem newRaft.wp_proof
           · iframe Hp2 «$v0» «$v1»
             iExactEq «$v2»; rw [Hlcm, HbW]
           ihave #Hhro2 := hsROC_hsRO _ _ $$ Hhs2
-          wp_apply wp_loadState_w wp_HardState_GetCommit wp_HardState_GetTerm wp_HardState_GetVote
+          wp_apply raft.loadState.wp_proofW wp_HardState_GetCommit wp_HardState_GetTerm wp_HardState_GetVote
               _ l lv0 _ _ si sn σ1 _ (HardStateM.mk hs.Term' hs.Vote' σ.prev.index') Hlst Hlsn Hlen0
               Hpend (by simp only; rw [Hlcm, HbW]; exact ⟨Int.le_refl _,
                 show uint.Z σ.prev.index' ≤ uint.Z σ.prev.index' + (σ.ents.length : Int) by omega⟩)
@@ -994,7 +994,7 @@ theorem newRaft.wp_proof
             unfold committedAfter; rw [if_neg Hemp, if_neg Hlt]
           rw [decide_eq_false Hlt]
           wp_auto
-          wp_apply wp_loadState_w wp_HardState_GetCommit wp_HardState_GetTerm wp_HardState_GetVote
+          wp_apply raft.loadState.wp_proofW wp_HardState_GetCommit wp_HardState_GetTerm wp_HardState_GetVote
               _ l lv0 _ _ si sn σ1 hp hs Hlst Hlsn Hlen0 Hpend
               (by rw [Hlcm, HbW]; exact ⟨by omega, Hcr⟩)
             $$ [$H_raftLog $H_Term $H_Vote $Hl $HisSto $HSto $Hhro]
@@ -1033,7 +1033,7 @@ theorem newRaft.wp_proof
       with [Hl c Hc raftlog] as ⟨Hl, c, Hc, raftlog⟩
     · have Ha0 : cv.Applied' ≠ W64 0 := by intro h; rw [h] at Hif; exact absurd Hif (by decide)
       have Har := Happ.resolve_left Ha0
-      wp_apply wp_appliedTo_w l { lv0 with committed' := committedAfter σ.prev hs } cv'.Applied'
+      wp_apply raftLog.appliedTo.wp_proofW l { lv0 with committed' := committedAfter σ.prev hs } cv'.Applied'
           (by simp only; rw [Hlap, HbW, HpAp]; exact Har)
           (by simp only; rw [Hlapg, HbW, HpAp]; exact Har.1)
           Hlasz (by rw [Hlamx]; exact Hmcs') Hlpz $$ [$Hl] as Hl
@@ -1485,7 +1485,7 @@ theorem newRaft.wp_proof
     imod Hgate $$ Hnc with ⟨Hnc, %tl1, #Htl1, Hfire⟩
     imodintro
     iframe Hnc
-    wp_apply wp_switchToConfig_wT wp_traceConfChangeEvent wp_ProgressTracker_ConfState (cfgState ∅ ∅).cfg
+    wp_apply raft.switchToConfig.wp_proofWT wp_traceConfChangeEvent wp_ProgressTracker_ConfState (cfgState ∅ ∅).cfg
         «$r0_ptr» cv.ID' s0 lok false tv0 ∅ tv0.Config' tv0.Progress' ∅ pvs Hmi tl1 γd _ rfl rfl
       $$ [$H_trk $Htl1 $Hlgf $Hlg0 $H_isLearner $Hcore $Hvotes $Hnew $Hfire]
       as %cs2 %xs2 %os2 %ls2' %lns2 %bl ⟨H_trk, Htrk, H_isLearner, Hcore, Hcs2, %Hcs2p, Hcap⟩

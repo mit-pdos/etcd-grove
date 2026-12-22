@@ -364,7 +364,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 
-theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString)
+theorem Replica.UpdatePreferredPeerOrder.wp_proof (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString)
     (p : FwPtrs) (Rext : IProp GF) (qsl po : GoSlice) (q ord : List w32)
     (hq : q.Perm R5) (ho : ord.Perm R5) :
     {{ pkgInit_replica ∗ fwRO γ r id L p ∗ (∃ γm, sync.isMutex γm (fld r go!"M") (fwLockInv γ id L p Rext)) ∗
@@ -576,7 +576,7 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
   iframe
 
 set_option maxHeartbeats 4000000 in
-theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.SendBeacon.spec (GF := GF))
+theorem replica.Replica.ComputeClosestPeers.wp_proofHolds (hSB : replica.Replica.SendBeacon.spec (GF := GF))
     (hPrintln : dlog.Logger.Println.spec (GF := GF)) : replica.Replica.ComputeClosestPeers.spec (GF := GF) := by
   intro γ r id L p Rext
   wp_start as ⟨#Hfw, Hpref⟩
@@ -842,7 +842,7 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
     ipureintro; exact Hlen
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hcore HRext]
   · unfold fwLockInv; iframe
-  wp_apply (wp_UpdatePreferredPeerOrder γ r id L p Rext qsl po (quorumOf ls) ord
+  wp_apply (Replica.UpdatePreferredPeerOrder.wp_proof γ r id L p Rext qsl po (quorumOf ls) ord
     (quorumOf_perm ls) ho) $$ [Hqs Hpf Hpo] as ⟨Hqs, %aux, Hpf, Haux⟩
   · iframe #; unfold quorumOf; iframe
   obtain ⟨hU, hU4⟩ := updOrder_perm (quorumOf ls) ord id hid5 (quorumOf_perm ls) ho

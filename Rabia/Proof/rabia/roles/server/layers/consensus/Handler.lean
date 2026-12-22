@@ -382,7 +382,7 @@ theorem wp_PutRecvBCMsgs_t (hspec : Slot.PutRecvBCMsgs.spec (GF := GF)) (γ : Na
   iframe
   iframe Hpre; repeat (first | iexact Hp | iexact Hs | iexact Hi | isplitr)
 
-theorem wp_binConMsgHandling
+theorem Consensus.binConMsgHandling.wp_proof
     (hGID : Slot.GetIsDone.spec (GF := GF)) (hGRD : Slot.GetHasRecvDec.spec (GF := GF))
     (hSRD : Slot.SetHasRecvDec.spec (GF := GF)) (hHEM : Slot.HasEnoughMsg.spec (GF := GF))
     (hPRP : Slot.PutRecvProposals.spec (GF := GF)) (hPBC : Slot.PutRecvBCMsgs.spec (GF := GF))
@@ -415,7 +415,7 @@ theorem wp_binConMsgHandling
     iframe
     iapply msgWit_big γl γc X m o ho (by rw [← hof.2.2.1]; unfold lenLedger; word)
   have hs : o.svrSeq.toNat < lenLedger := by rw [← hof.2.2.1]; unfold lenLedger; word
-  wp_apply wp_UpdateTermIfNecessary γ k γl γc ch c ov.SvrSeq' false (by rw [hof.2.2.1]; exact hs)
+  wp_apply Consensus.UpdateTermIfNecessary.wp_proof γ k γl γc ch c ov.SvrSeq' false (by rw [hof.2.2.1]; exact hs)
     $$ [$Hconf $Hro]
   unfold consRO
   icases Hro with ⟨%ledger, %qlk, %wg, #HId, #HWg, #HDone, #Hn2h, #Hh2n, #Hn2e, #He2n, #HQL, #HL,

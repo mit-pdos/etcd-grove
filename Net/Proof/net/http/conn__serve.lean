@@ -3,7 +3,7 @@ Proof of `Net/Spec/net/http/conn__serve.lean`, over the callees' specs taken as 
 `Net/Proof/net/http/Results.lean`). The connection's reader and its mutexes are made here (`crIs`,
 `connMuInv`, the `curReq` invariant); `readRequest`'s error (`reqErr`: never `errTooLarge`, an
 `*unsupportedTEError` or a `statusError`, `ServeLemmas.lean`) gets Go's `400` or no answer, then the
-connection is closed (`wp_conn_close`); its request goes to the handler with `hijackOk` (`hjPre`), which
+connection is closed (`conn.close.wp_proof`); its request goes to the handler with `hijackOk` (`hjPre`), which
 hijacks; either way the deferred calls (the context's cancel, the recover closure) end it.
 -/
 module
@@ -159,19 +159,19 @@ theorem conn.serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   ihave #Henv' := Henv
   iunfold httpEnv at Henv'
   icases Henv' with ⟨#Hbufio, #Hio, #Hfmt, -⟩
-  wp_apply wp_newBufioReader_fresh wp_RReset wp_NewReader
+  wp_apply newBufioReader.wp_proofFresh wp_RReset wp_NewReader
       ⟨go.GoType.PointerType net.http.connReader.ty, #«$r0_ptr»⟩
       (by unfold net.http.connReader.ty bufio.Reader.ty; intro h; cases h)
       $$ [$Hsync $Hbufio $Hrpool] as %br Hfr
   try wp_auto
-  wp_apply wp_newBufioWriterSize wp_WReset wp_NewWriterSize
+  wp_apply newBufioWriterSize.wp_proof wp_WReset wp_NewWriterSize
       ⟨net.http.checkConnErrorWriter.ty, #(net.http.checkConnErrorWriter.mk c)⟩ 4096 (.inr rfl)
       (by unfold net.http.checkConnErrorWriter.ty bufio.Writer.ty; intro h; cases h)
       $$ [$Hsync $Hbufio $Hpools] as %bw Hbw
   try wp_auto
-  wp_apply wp_readHeaderTimeout s $$ [$Hss $Hsd]
+  wp_apply Server.readHeaderTimeout.wp_proof s $$ [$Hss $Hsd]
   try wp_auto
-  wp_apply wp_protocols s $$ [$Hss]
+  wp_apply Server.protocols.wp_proof s $$ [$Hss]
   try wp_auto
   rw [method_unfold (t := go.GoType.PointerType net.http.Protocols.ty) (m := go!"UnencryptedHTTP2")]
   try wp_auto
@@ -224,9 +224,9 @@ theorem conn.serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     try wp_auto
     iclear «$res0»
     wp_if_destruct
-    all_goals try (wp_apply wp_setState c s _ (W64 1) (by decide) $$ [$Hsrv $Hsc $Hst] as Hst)
+    all_goals try (wp_apply conn.setState.wp_proof c s _ (W64 1) (by decide) $$ [$Hsrv $Hsc $Hst] as Hst)
     all_goals try wp_auto
-    all_goals wp_apply wp_shuttingDown s $$ [$Hss $Hatomic]
+    all_goals wp_apply Server.shuttingDown.wp_proof s $$ [$Hss $Hatomic]
     all_goals try wp_auto
     all_goals ihave ⟨%xt, #Hvtl, %Hne⟩ := reqErr_not_tooLarge γe err $$ [$Henv $Hrenv $Hrerr]
     all_goals ihave %Hsh := reqErr_shape γe err $$ Hrerr
@@ -238,15 +238,15 @@ theorem conn.serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       have hxt : x ≠ xt := fun h => Hne (by rw [h])
       simp only [decide_eq_false hxt, decide_false, Bool.true_eq_false]
       try wp_auto)
-    all_goals wp_apply wp_isUnsupportedTEError γe _ $$ [$Hrerr]
+    all_goals wp_apply isUnsupportedTEError.wp_proof γe _ $$ [$Hrerr]
     all_goals try wp_auto
-    all_goals wp_apply wp_isCommonNetReadError wp_Timeout γe _ $$ [$Hrerr $Hrenv] as %bnr -
+    all_goals wp_apply isCommonNetReadError.wp_proof wp_Timeout γe _ $$ [$Hrerr $Hrenv] as %bnr -
     all_goals try wp_auto
     all_goals cases bnr
     all_goals try simp only [decide_true, decide_false, Bool.true_eq_false]
     all_goals wp_auto
     all_goals try (
-      wp_apply wp_Fprintf_noVerb wp_newPrinter wp_writeString wp_free wp_Choose wp_ChooseUint64 ⟨go.GoType.PointerType net.TCPConn.ty, #t⟩ _ rfl (sendTok (Gg := hG.goose_globalGS) cn true Q [])
+      wp_apply fmt.Fprintf.wp_proofNoVerb wp_newPrinter wp_writeString wp_free wp_Choose wp_ChooseUint64 ⟨go.GoType.PointerType net.TCPConn.ty, #t⟩ _ rfl (sendTok (Gg := hG.goose_globalGS) cn true Q [])
           (fun _ _ => iprop(True)) $$ [$Hsend] as %n0 %e0 -
       · iintro %sl %Ψ Hs Hsl HΨ
         simp only [net.connIface]
@@ -273,10 +273,10 @@ theorem conn.serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       try wp_auto
       wp_apply wp_hijacked c γh false $$ [$Hsync $Hcmu $Hγh2] as Hγh2
       try wp_auto
-      wp_apply wp_conn_close wp_Close wp_RReset wp_WReset c br bw t cn a _ _
+      wp_apply conn.close.wp_proof wp_Close wp_RReset wp_WReset c br bw t cn a _ _
         $$ [$Hsync $Hrpool $Hpools $Hbufr $Hbr $Hbufw $Hbw $Hrwc $Hca $Hci] as ⟨Hbufr, Hbufw⟩
       try wp_auto
-      wp_apply wp_setState c s _ (W64 4) (by decide) $$ [$Hsrv $Hsc $Hst] as Hst
+      wp_apply conn.setState.wp_proof c s _ (W64 4) (by decide) $$ [$Hsrv $Hsc $Hst] as Hst
       try wp_auto
       iapply HΦ
       iexact Htok)
@@ -292,9 +292,9 @@ theorem conn.serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     try wp_auto
     iclear «$res0»
     try wp_if_destruct
-    all_goals try (wp_apply wp_setState c s _ (W64 1) (by decide) $$ [$Hsrv $Hsc $Hst] as Hst)
+    all_goals try (wp_apply conn.setState.wp_proof c s _ (W64 1) (by decide) $$ [$Hsrv $Hsc $Hst] as Hst)
     all_goals try wp_auto
-    wp_apply wp_shuttingDown s $$ [$Hss $Hatomic]
+    wp_apply Server.shuttingDown.wp_proof s $$ [$Hss $Hatomic]
     try wp_auto
     iunfold respNew at Hresp
     icases Hresp with ⟨#Hwc, #Hwreq, #Hwrb, ⟨%fw, %γw, #Hwcf, #Hwcancel⟩, Hhd, Hec, Hwh, ⟨%ww, Hww, Hwraw⟩,

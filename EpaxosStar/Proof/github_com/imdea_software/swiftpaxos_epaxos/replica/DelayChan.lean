@@ -29,7 +29,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 
-theorem wp_NewDelayProposeChan_zero (c : GoChan) :
+theorem defs.NewDelayProposeChan.wp_proofZero (c : GoChan) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.replica.defs }}
       (App (App (Val (@! replica.defs.NewDelayProposeChan)) (Val #(W64 0))) (Val #c))
     {{ (dc : Loc), RET #dc; ∃ lc : GoChan,
@@ -41,7 +41,7 @@ theorem wp_NewDelayProposeChan_zero (c : GoChan) :
   iexact «$r0»
 
 /-- `dc.Write(g)` with no delay: `g` (with `P g`) is sent on the wrapped channel. -/
-theorem wp_DelayProposeChan_Write_zero (dc : Loc) (c lc : GoChan) (g : Loc) (γc : ChanNames)
+theorem defs.DelayProposeChan.Write.wp_proofZero (dc : Loc) (c lc : GoChan) (g : Loc) (γc : ChanNames)
     (P : Loc → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.replica.defs ∗
         dc ↦□ replica.defs.DelayProposeChan.mk (W64 0) c lc ∗ isChanBag γc c P ∗ P g }}

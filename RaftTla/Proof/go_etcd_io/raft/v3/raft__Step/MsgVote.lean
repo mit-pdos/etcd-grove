@@ -40,7 +40,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 namespace StepProof
 
 /-- `MsgVote`: step down if the term is higher, then grant or decline. The two term cases
-are `wp_Step_MsgVote_gt` and `wp_Step_MsgVote_le`, each in its own module so they
+are `raft.Step.wp_proofMsgVoteGt` and `wp_Step_MsgVote_le`, each in its own module so they
 check in parallel; this lemma only picks one. -/
 theorem wp_Step_MsgVote {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
@@ -76,7 +76,7 @@ theorem wp_Step_MsgVote {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG :=
         "HG" ∷ stepOut R s'.outbox }} := by
   intro Hty Hto Hterm Hfnz Hwf
   by_cases Hgt : uint.Z s.term < uint.Z m.Term'
-  · exact wp_Step_MsgVote_gt _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Hgt Hwf
+  · exact raft.Step.wp_proofMsgVoteGt _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Hgt Hwf
   · exact wp_Step_MsgVote_le _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Hgt Hwf
 
 end StepProof

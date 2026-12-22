@@ -42,7 +42,7 @@ variable [epaxos.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem epaxos.putVarint.spec_holds : epaxos.putVarint.spec (GF := GF) := by
+theorem epaxos.putVarint.wp_proofHolds : epaxos.putVarint.spec (GF := GF) := by
   intro buf bs x
   wp_start as ⟨%Hl, Hb⟩
   wp_auto
@@ -51,14 +51,14 @@ theorem epaxos.putVarint.spec_holds : epaxos.putVarint.spec (GF := GF) := by
     have hz : varintEnc x = uvarintEnc (~~~(x <<< W64 1)).toNat := by
       rw [zigzag_neg x Hif]; rfl
     rw [hz] at Hl ⊢
-    wp_apply epaxos.putUvarint.spec_holds buf bs _ $$ [$Hpkg $Hb] as Hb
+    wp_apply epaxos.putUvarint.wp_proofHolds buf bs _ $$ [$Hpkg $Hb] as Hb
     · ipureintro; exact Hl
     iapply HΦ $$ Hb
   · rw [show sint.Z (W64 0) = 0 from rfl] at Hif
     have hz : varintEnc x = uvarintEnc (x <<< W64 1).toNat := by
       rw [zigzag_nonneg x (by omega)]; rfl
     rw [hz] at Hl ⊢
-    wp_apply epaxos.putUvarint.spec_holds buf bs _ $$ [$Hpkg $Hb] as Hb
+    wp_apply epaxos.putUvarint.wp_proofHolds buf bs _ $$ [$Hpkg $Hb] as Hb
     · ipureintro; exact Hl
     iapply HΦ $$ Hb
 
