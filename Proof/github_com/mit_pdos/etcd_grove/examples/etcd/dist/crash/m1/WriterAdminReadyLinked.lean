@@ -86,12 +86,12 @@ theorem adminCall_borrow (E : apply.AEnv GF) (pb store bel : Loc) (γa : auth.Au
   iunfold adminW at HW
   icases HW with ⟨⟨%be, ⟨Hbe, HT⟩, #Hon⟩, Htp⟩
   ihave #Hgu := getUser_of_beOn bel (.on γa) (auth.authWTok T) be $$ [$Hget $Hon]
-  ihave Hcall := Hcall $$ %be Hon %ar %hok.2.2.2.2.2
+  ihave Hcall := Hcall $$ %be Hon %ar %hok.2.2.2.2.2.1
   iunfold apply.adminCall at Hcall
   icases Hcall with ⟨%ai, %hai, Hcall⟩
   change GoInterface.ok _ = GoInterface.ok ai at hai
   cases hai
-  iapply Hcall $$ %ar %r %info %(⟨hok.1, hok.2.1, hok.2.2.1, hok.2.2.2.1, hok.2.2.2.2.1, rfl⟩) %Φ [$Hr $Ho $Hrc $Hw $Hbe $Hgu $HT $Htp $Htt $Hchain $Hex]
+  iapply Hcall $$ %ar %r %info %(⟨hok.1, hok.2.1, hok.2.2.1, hok.2.2.2.1, hok.2.2.2.2.1, rfl, hok.2.2.2.2.2.2⟩) %Φ [$Hr $Ho $Hrc $Hw $Hbe $Hgu $HT $Htp $Htt $Hchain $Hex]
   inext
   iintro %resp %err ⟨Htt, He, ⟨⟨⟨Hbe, -⟩, HT⟩, Htp⟩, Hro, Hres⟩
   iapply HΦ

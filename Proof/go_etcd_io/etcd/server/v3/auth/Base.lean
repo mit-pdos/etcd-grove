@@ -177,8 +177,17 @@ theorem authErrMsgs_ne_of (m : GoString) (h : m ∉ authErrTexts) :
   rw [← authErrMsgs_snd, ← heq]
   exact List.mem_map_of_mem hp
 
-/-- **`rootPerm`** (`store.go`: the permission `RoleGet` answers for the role `root`, a `READWRITE` on `["", "\x00")`): a
-frozen protobuf message, which nothing writes after the package's initializer. -/
+/-- **`rootPerm`** (`store.go:44`: the permission `RoleGet` answers for the role `root`, a `READWRITE` on `["", "\x00")`): a
+frozen protobuf message with the declared fields its initializer writes and no unknown fields.
+
+What the fact leaves out: the message's hidden `state` and `sizeCache`, which may change when gRPC marshals a reply that
+points to it (`RoleGet` appends `&rootPerm`, `store.go:669`); `permRoC` keeps those cells in protobuf's invariant (`pbMsg`)
+and says nothing of their values.
+
+In Go, a holder of the reply in the same process could write the declared fields through the pointer. The in-process route
+is `v3client.New`, whose `Auth` client calls the server's `AuthServer` directly (`adapter.AuthServerToAuthClient`); a call
+of its `RoleGet` for `root` gets `&rootPerm` itself. No verified code writes it (the reply is handed out read-only), and
+etcd's own code has no other use of `rootPerm`. -/
 def rootPermOk : IProp GF :=
   EtcdGrove.EtcdPb.permRoC (globalAddr rootPerm) ⟨W32 2, [], [W8 0], []⟩
 
