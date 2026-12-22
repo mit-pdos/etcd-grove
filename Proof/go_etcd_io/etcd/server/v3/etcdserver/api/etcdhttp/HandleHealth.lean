@@ -124,7 +124,7 @@ theorem etcdhttp.HandleHealth.wp_proof
         · exact hnot p (List.mem_cons_of_mem _ (List.mem_append_left _ hp)) hm
         · simp only [List.map_cons, List.map_nil, List.mem_singleton] at hm
           subst hm; exact absurd hp (by decide))
-      (fun p hp => hproto.sure p (by
+      (fun p hp => hproto.ser p (by
         simp only [etcdhttp.livezPaths, List.mem_cons, List.not_mem_nil, _root_.or_false] at hp
         rcases hp with rfl | rfl <;> decide)) $$ [$Hmux] as ⟨%hs1, Hmux, %Hhs1, #Hok1⟩
   · iframe #

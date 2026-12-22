@@ -302,7 +302,7 @@ theorem memberUpAt_ready [HasExt idIssueExt]
     Hright, Hcca⟩
   simp only [Bool.cond_true]
   icases Hstart with ⟨#Hstable, Hstart⟩
-  icases Hauth with ⟨#Hlb, #Hstore, #Hreg, #Hpub⟩
+  icases Hauth with ⟨#Hlb, #Hstore, #Hreg, #Hroot, #Hpub⟩
   have hau := HE.2.1
   obtain ⟨γa, hM⟩ := HE.2.2.1
   ihave #Hpa := readyPublished_weaken E ρ hp.1 $$ Hpub
@@ -320,4 +320,4 @@ theorem memberUpAt_ready [HasExt idIssueExt]
   isplitr
   · ipureintro; exact HE
   simp only [Bool.cond_true]
-  iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hlb Hstore Hreg Hlink Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+  iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hlb Hstore Hreg Hroot Hlink Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca

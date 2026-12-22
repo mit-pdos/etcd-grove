@@ -206,7 +206,8 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
     isplitr
     · ipureintro; exact ⟨hagree, hau, ⟨γa, hγa⟩, hcl, hct, hcw, hγl, hmto⟩
     ihave #HrToken := etcd_dist.server.memberRegistry_intro E ρ.rd.raft γa hγa $$ HtokReg
-    ihave Hlogin : (bif dep.cfg.auth then iprop(srvAuthLb srv E ∗ srvAuthStoreOn srv E.authMode E.RD ∗ etcd_dist.server.memberRegistry E ρ.rd.raft ∗ srvReadyRecvAt srv (readyPublished E ρ high)) else
+    ihave #HrootAt := srvRootAuthAt_intro srv E.authMode γa hγa $$ Hroot
+    ihave Hlogin : (bif dep.cfg.auth then iprop(srvAuthLb srv E ∗ srvAuthStoreOn srv E.authMode E.RD ∗ etcd_dist.server.memberRegistry E ρ.rd.raft ∗ srvRootAuthAt srv E.authMode ∗ srvReadyRecvAt srv (readyPublished E ρ high)) else
         if lm = .none then srvAuthLb srv E else
           iprop(srvAuthLb srv E ∗ srvReadyRecvAt srv (readyPublished E ρ high))) $$ []
     · cases dep.cfg.auth
@@ -214,7 +215,7 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
         split
         · iexact Hlb
         · iframe Hlb Hready
-      · simp only [Bool.cond_true]; iframe Hlb Hauth HrToken Hready
+      · simp only [Bool.cond_true]; iframe Hlb Hauth HrToken HrootAt Hready
     simp only [Bool.cond_false]
     iframe Hrp Hvp Hrvb Hcvo Hreq Hrd Hlogin Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr
     isplitl [Htr]

@@ -178,7 +178,7 @@ protocol `P`, which admits every answer they give and the mux's own; the server 
 linearizable read lets the member say of a request (`healthFreshAt`); and the pools its requests borrow from. -/
 def etcdhttp.healthServeAt (s : Loc) (a : GoString) : IProp GF :=
   iprop(∃ (P : http.Proto GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (Fr : GName → IProp GF),
-    ⌜etcdhttp.healthAddrOk P Fr ∧ etcdhttp.healthMuxAnsOk P⌝ ∗
+    ⌜etcdhttp.healthAddrOk P ρ.kv.au Fr ∧ etcdhttp.healthMuxAnsOk P⌝ ∗
     http.httpProtoAtG (Gg := hG.goose_globalGS) a P ∗
     etcdhttp.healthSrv s E ρ γr ∗ etcdhttp.healthFreshAt E γr c Fr ∗
     srvRevokeBuilt s E ∗ srvRunPool s E γr ∗ committedAtLeast γr c)
