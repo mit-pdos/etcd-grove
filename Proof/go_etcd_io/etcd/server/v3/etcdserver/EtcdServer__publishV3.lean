@@ -361,7 +361,7 @@ theorem EtcdServer.publishV3.wp_after (floor : Bool) [ExtSemantics clockExt] [Cl
   · -- published: `close(s.readych)`, a log line, return
     subst he
     (try wp_auto)
-    icases Hpub with (⟨-, %hm, %rq, %L, -, #HL, #Hokw, #Hafter, #Hmark, -⟩ | ⟨%hbad, -⟩)
+    icases Hpub with (⟨-, %hm, %rq, %L, -, #HL, Hokw, #Hafter, #Hmark, -⟩ | ⟨%hbad, -⟩)
     rotate_left
     · exact absurd rfl hbad.2
     iunfold appliedOkM at Hokw
