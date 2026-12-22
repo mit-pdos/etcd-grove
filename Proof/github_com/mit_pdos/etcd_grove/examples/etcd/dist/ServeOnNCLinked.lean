@@ -165,34 +165,18 @@ theorem leaseTTLRun_NC (T R : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl 
       iframe Hw Hj H).trans
     (Iris.fupd_mono (Iris.BI.exists_elim fun j => etcdLeaseTTLSpecVOn_M T R E γl Γ mid hM j md req Φ Ψe))
 
-/-- Authenticate: `authnRun_live` at a member whose auth names are the view's (no bridge). -/
-theorem authnRun_NC (Γ : DistView) (mid : w64) (mh : val) (srv : GoInterface) (ics : List GoFunc) :
-    R1Upd (Γ.au mid) Γ.cl ∗ grpcRunOkMd mh srv ics (client.etcdAuthenticateSpecPMd (Γ.au mid)) ⊢
+/-- Authenticate: `etcdAuthenticateSpecV_M`, at a member whose auth names are the view's (no bridge). -/
+theorem authnRun_NC (Γ : DistView) (mid : w64) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (hM : E.authMode = .on (Γ.au mid)) (hkr : kvCongr γr.kv Γ.kv) (hhr : γr.kv.hist = Γ.kv.hist)
+    (hrr : γr.raft.raft.log = Γ.kv.rlog) (mh : val) (srv : GoInterface) (ics : List GoFunc) :
+    (R1Upd (Γ.au mid) Γ.cl ∗ isServerReadM true s E γr) ∗
+        grpcRunOkMd mh srv ics (client.etcdAuthenticateSpecPMd (Γ.au mid) γr) ⊢
       grpcRunOkMd (Req := pbAuthenticateRequest) (Rep := pbAuthenticateResponse)
         mh srv ics (etcdAuthenticateSpecV Γ mid) := by
   refine grpcRunOkMd_reply _ _ _ _ _ _ true ?_
   intro md m Φ Ψe
   simp only [↓reduceIte]
-  iintro ⟨#HR, H⟩
-  imodintro
-  change Iris.ProofMode.Entails' _ (client.etcdAuthenticateSpecWPMd (GF := GF) (Γ.au mid) md m
-    (fun t => iprop(|={⊤}=> Φ t)) (fun d => iprop(|={⊤}=> Ψe d)))
-  iunfold client.etcdAuthenticateSpecWPMd
-  iunfold etcdAuthenticateSpecV at H
-  icases H with ⟨#He, H⟩
-  isplitr
-  · iintro !> %d Hver
-    by_cases h : d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc
-    · ihave Hv := Hver $$ %h
-      imodintro; iapply He; iintro -; iexact Hv
-    imodintro; iapply He; iintro %hd; contradiction
-  iintro %t Hi ⟨%rev, Hpw⟩ %hp
-  iunfold R1Upd at HR
-  imod HR $$ %⊤ %t %m.1 %CoPset.subseteq_top Hi %hp with Htok
-  ihave Hp := (passwordOkV_iff (Γ.au mid) m.1 rev).1 $$ Hpw
-  imodintro
-  iapply H $$ %t Htok [Hp]
-  iexists rev; iexact Hp
+  exact (etcdAuthenticateSpecV_M Γ mid s E γr hM hkr hhr hrr md m Φ Ψe).trans fupd_intro
 
 /-! ## The table -/
 
@@ -304,7 +288,8 @@ theorem Serve_dist.servesOnNC [HasExt reflectExt]
   · iunfold memberAdmV; simp only [memberView]; iframe Htls Hupd Hraft
   ihave #HadminRuns := authAdminRuns_of_conv pa s E ρ ρ.rd mid il im iu
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty, #stl⟩ (Γ.au mid) hM HL Γ hk hh hr hc
-      (R1Upd (Γ.au mid) Γ.cl) (fun mh srv ics => authnRun_NC Γ mid mh srv ics) $$ []
+      iprop(R1Upd (Γ.au mid) Γ.cl ∗ isServerReadM true s E ρ.rd)
+      (fun mh srv ics => authnRun_NC Γ mid s E ρ.rd hM hk hh hr mh srv ics) $$ []
   · iframe #
   ihave %hws := etcdstart.kv_wsIface_of_cfg s E cfg C $$ [$Hsf $Hcfg]
   imodintro

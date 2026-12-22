@@ -5,7 +5,8 @@ and its KV share into the KV state's invariant (`aaKV_alloc`); each administrati
 `aaGrant`, `aaGrantUser`) over its `Auth_<M>_dist.specO` with the session's once-fired update, root's and the
 set-up's clients making one attempt per call (`aaOnceClient`); every request's success advances the session
 (`aaPend_done`), every error ends the workload; the probes (`aaUse`, unchecked; `aaRevoked`, from the session after
-each revocation, `aaShut_of_fits_w`, `aaShut_of_fits_anon`). Lean-first (no Rocq counterpart).
+each revocation, `aaShut_of_fits_w`, `aaShut_of_fits_anon`; `aaPwRefused`, from the session after the password
+change, the two passwords not colliding under bcrypt, `hnc`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -15,6 +16,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaGr
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaGrantUser
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaUse
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaRevoked
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaPwRefused
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaOnceClient
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.newClient
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.newUserClient
@@ -72,6 +74,8 @@ theorem RunAuthAdmin.wp_proof
     (wp_aaGrantUser : aaGrantUser.spec (GF := GF) (hG := hG))
     (wp_aaUse : aaUse.spec (GF := GF) (hG := hG))
     (wp_aaRevoked : aaRevoked.spec (GF := GF) (hG := hG))
+    (wp_aaPwRefused : aaPwRefused.spec (GF := GF) (hG := hG))
+    (hnc : bcrypt.NoCollision go!"w-pw1" go!"w-pw2")
     (wp_newClient : newClient.spec (GF := GF) (hG := hG))
     (wp_newUserClient : newUserClient.spec (GF := GF) (hG := hG))
     (wp_ended : ended.spec (GF := GF) (hG := hG))
@@ -625,7 +629,8 @@ theorem RunAuthAdmin.wp_proof
       · ipureintro; decide
       iright
       iintro %cm %hcm
-      iapply (aaUpd_at Γ γR 15 _ (irrUserChangePassword cm) ⟨cm, rfl, hcm.1⟩) $$ Hau
+      iapply (aaUpd_at Γ γR 15 _ (irrUserChangePassword cm)
+        ⟨cm, rfl, hcm.1, hcm.2.1, hcm.2.2.2 (by decide)⟩) $$ Hau
     (try wp_auto)
     iapply HΦ
     iframe Hlt
@@ -651,7 +656,12 @@ theorem RunAuthAdmin.wp_proof
   subst hok
   icases Hr with ⟨%cm, %hcm, Hr⟩
   imod (aaPend_done [a0] Γ γR γp γf 15 L15 (principalOf cfgR) (irrUserChangePassword cm)
-    ⟨cm, rfl, hcm.1⟩) $$ Hpd Hr with ⟨%L16, Hs⟩
+    ⟨cm, rfl, hcm.1, hcm.2.1, hcm.2.2.2 (by decide)⟩) $$ Hpd Hr with ⟨%L16, Hs⟩
+  (try wp_auto)
+  wp_apply (wp_aaPwRefused a1 go!"w-pw1" go!"UserChangePassword" V Γ γR γp γf L16 Htb (hpe a1 hx1m) (by decide)
+      (by decide) hau hauth hγR hnc) $$ [$Hlt Hs] as ⟨Hlt, Hs⟩
+  · iframe #
+    iexact Hs
   (try wp_auto)
   wp_apply (wp_newUserClient a2 go!"w" go!"w-pw2" V Γ Htb (hpe a2 hx2m) (by decide) (by decide)
       (by decide) hau hauth) $$ [$Hlt] as %w2cl %w2cle ⟨Hlt, Hcl⟩

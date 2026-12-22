@@ -1005,56 +1005,56 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ipersist HerrStringToError
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCEmptyKey _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCEmptyKey $DRErrGRPCEmptyKey] as %xErrEmptyKey ⟨%XErrEmptyKey, #SErrEmptyKey⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCEmptyKey $DRErrGRPCEmptyKey] as %xErrEmptyKey ⟨%XErrEmptyKey, #SErrEmptyKey, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrKeyNotFound))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCKeyNotFound _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCKeyNotFound $DRErrGRPCKeyNotFound] as %xErrKeyNotFound ⟨%XErrKeyNotFound, #SErrKeyNotFound⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCKeyNotFound $DRErrGRPCKeyNotFound] as %xErrKeyNotFound ⟨%XErrKeyNotFound, #SErrKeyNotFound, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrValueProvided))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCValueProvided _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCValueProvided $DRErrGRPCValueProvided] as %xErrValueProvided ⟨%XErrValueProvided, #SErrValueProvided⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCValueProvided $DRErrGRPCValueProvided] as %xErrValueProvided ⟨%XErrValueProvided, #SErrValueProvided, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrLeaseProvided))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCLeaseProvided _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCLeaseProvided $DRErrGRPCLeaseProvided] as %xErrLeaseProvided ⟨%XErrLeaseProvided, #SErrLeaseProvided⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCLeaseProvided $DRErrGRPCLeaseProvided] as %xErrLeaseProvided ⟨%XErrLeaseProvided, #SErrLeaseProvided, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrTooManyOps))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCTooManyOps _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCTooManyOps $DRErrGRPCTooManyOps] as %xErrTooManyOps ⟨%XErrTooManyOps, #SErrTooManyOps⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCTooManyOps $DRErrGRPCTooManyOps] as %xErrTooManyOps ⟨%XErrTooManyOps, #SErrTooManyOps, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrDuplicateKey))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCDuplicateKey _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCDuplicateKey $DRErrGRPCDuplicateKey] as %xErrDuplicateKey ⟨%XErrDuplicateKey, #SErrDuplicateKey⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCDuplicateKey $DRErrGRPCDuplicateKey] as %xErrDuplicateKey ⟨%XErrDuplicateKey, #SErrDuplicateKey, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrInvalidSortOption))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCInvalidSortOption _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCInvalidSortOption $DRErrGRPCInvalidSortOption] as %xErrInvalidSortOption ⟨%XErrInvalidSortOption, #SErrInvalidSortOption⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCInvalidSortOption $DRErrGRPCInvalidSortOption] as %xErrInvalidSortOption ⟨%XErrInvalidSortOption, #SErrInvalidSortOption, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrCompacted))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCCompacted _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCCompacted $DRErrGRPCCompacted] as %xErrCompacted ⟨%XErrCompacted, #SErrCompacted⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCCompacted $DRErrGRPCCompacted] as %xErrCompacted ⟨%XErrCompacted, #SErrCompacted, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   ihave #DErrCompacted : (go_etcd_io.etcd.cache.v3.descIs (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #xErrCompacted)
@@ -1067,7 +1067,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- translated initializer of ErrFutureRev))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCFutureRev _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCFutureRev $DRErrGRPCFutureRev] as %xErrFutureRev ⟨%XErrFutureRev, #SErrFutureRev⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCFutureRev $DRErrGRPCFutureRev] as %xErrFutureRev ⟨%XErrFutureRev, #SErrFutureRev, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   ihave #DErrFutureRev : (go_etcd_io.etcd.cache.v3.descIs (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #xErrFutureRev)
@@ -1080,217 +1080,217 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- translated initializer of ErrNoSpace))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCNoSpace _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCNoSpace $DRErrGRPCNoSpace] as %xErrNoSpace ⟨%XErrNoSpace, #SErrNoSpace⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCNoSpace $DRErrGRPCNoSpace] as %xErrNoSpace ⟨%XErrNoSpace, #SErrNoSpace, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrLeaseNotFound))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCLeaseNotFound _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCLeaseNotFound $DRErrGRPCLeaseNotFound] as %xErrLeaseNotFound ⟨%XErrLeaseNotFound, #SErrLeaseNotFound⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCLeaseNotFound $DRErrGRPCLeaseNotFound] as %xErrLeaseNotFound ⟨%XErrLeaseNotFound, #SErrLeaseNotFound, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrLeaseExist))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCLeaseExist _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCLeaseExist $DRErrGRPCLeaseExist] as %xErrLeaseExist ⟨%XErrLeaseExist, #SErrLeaseExist⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCLeaseExist $DRErrGRPCLeaseExist] as %xErrLeaseExist ⟨%XErrLeaseExist, #SErrLeaseExist, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrLeaseTTLTooLarge))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCLeaseTTLTooLarge _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCLeaseTTLTooLarge $DRErrGRPCLeaseTTLTooLarge] as %xErrLeaseTTLTooLarge ⟨%XErrLeaseTTLTooLarge, #SErrLeaseTTLTooLarge⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCLeaseTTLTooLarge $DRErrGRPCLeaseTTLTooLarge] as %xErrLeaseTTLTooLarge ⟨%XErrLeaseTTLTooLarge, #SErrLeaseTTLTooLarge, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrMemberExist))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCMemberExist _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCMemberExist $DRErrGRPCMemberExist] as %xErrMemberExist ⟨%XErrMemberExist, #SErrMemberExist⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCMemberExist $DRErrGRPCMemberExist] as %xErrMemberExist ⟨%XErrMemberExist, #SErrMemberExist, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrPeerURLExist))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCPeerURLExist _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCPeerURLExist $DRErrGRPCPeerURLExist] as %xErrPeerURLExist ⟨%XErrPeerURLExist, #SErrPeerURLExist⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCPeerURLExist $DRErrGRPCPeerURLExist] as %xErrPeerURLExist ⟨%XErrPeerURLExist, #SErrPeerURLExist, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrMemberNotEnoughStarted))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCMemberNotEnoughStarted _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCMemberNotEnoughStarted $DRErrGRPCMemberNotEnoughStarted] as %xErrMemberNotEnoughStarted ⟨%XErrMemberNotEnoughStarted, #SErrMemberNotEnoughStarted⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCMemberNotEnoughStarted $DRErrGRPCMemberNotEnoughStarted] as %xErrMemberNotEnoughStarted ⟨%XErrMemberNotEnoughStarted, #SErrMemberNotEnoughStarted, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrMemberBadURLs))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCMemberBadURLs _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCMemberBadURLs $DRErrGRPCMemberBadURLs] as %xErrMemberBadURLs ⟨%XErrMemberBadURLs, #SErrMemberBadURLs⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCMemberBadURLs $DRErrGRPCMemberBadURLs] as %xErrMemberBadURLs ⟨%XErrMemberBadURLs, #SErrMemberBadURLs, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrMemberNotFound))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCMemberNotFound _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCMemberNotFound $DRErrGRPCMemberNotFound] as %xErrMemberNotFound ⟨%XErrMemberNotFound, #SErrMemberNotFound⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCMemberNotFound $DRErrGRPCMemberNotFound] as %xErrMemberNotFound ⟨%XErrMemberNotFound, #SErrMemberNotFound, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrMemberNotLearner))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCMemberNotLearner _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCMemberNotLearner $DRErrGRPCMemberNotLearner] as %xErrMemberNotLearner ⟨%XErrMemberNotLearner, #SErrMemberNotLearner⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCMemberNotLearner $DRErrGRPCMemberNotLearner] as %xErrMemberNotLearner ⟨%XErrMemberNotLearner, #SErrMemberNotLearner, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrMemberLearnerNotReady))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCLearnerNotReady _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCLearnerNotReady $DRErrGRPCLearnerNotReady] as %xErrMemberLearnerNotReady ⟨%XErrMemberLearnerNotReady, #SErrMemberLearnerNotReady⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCLearnerNotReady $DRErrGRPCLearnerNotReady] as %xErrMemberLearnerNotReady ⟨%XErrMemberLearnerNotReady, #SErrMemberLearnerNotReady, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrTooManyLearners))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCTooManyLearners _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCTooManyLearners $DRErrGRPCTooManyLearners] as %xErrTooManyLearners ⟨%XErrTooManyLearners, #SErrTooManyLearners⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCTooManyLearners $DRErrGRPCTooManyLearners] as %xErrTooManyLearners ⟨%XErrTooManyLearners, #SErrTooManyLearners, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrRequestTooLarge))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCRequestTooLarge _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRequestTooLarge $DRErrGRPCRequestTooLarge] as %xErrRequestTooLarge ⟨%XErrRequestTooLarge, #SErrRequestTooLarge⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRequestTooLarge $DRErrGRPCRequestTooLarge] as %xErrRequestTooLarge ⟨%XErrRequestTooLarge, #SErrRequestTooLarge, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrTooManyRequests))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCRequestTooManyRequests _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRequestTooManyRequests $DRErrGRPCRequestTooManyRequests] as %xErrTooManyRequests ⟨%XErrTooManyRequests, #SErrTooManyRequests⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRequestTooManyRequests $DRErrGRPCRequestTooManyRequests] as %xErrTooManyRequests ⟨%XErrTooManyRequests, #SErrTooManyRequests, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrRootUserNotExist))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCRootUserNotExist _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRootUserNotExist $DRErrGRPCRootUserNotExist] as %xErrRootUserNotExist ⟨%XErrRootUserNotExist, #SErrRootUserNotExist⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRootUserNotExist $DRErrGRPCRootUserNotExist] as %xErrRootUserNotExist ⟨%XErrRootUserNotExist, #SErrRootUserNotExist, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrRootRoleNotExist))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCRootRoleNotExist _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRootRoleNotExist $DRErrGRPCRootRoleNotExist] as %xErrRootRoleNotExist ⟨%XErrRootRoleNotExist, #SErrRootRoleNotExist⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRootRoleNotExist $DRErrGRPCRootRoleNotExist] as %xErrRootRoleNotExist ⟨%XErrRootRoleNotExist, #SErrRootRoleNotExist, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrUserAlreadyExist))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCUserAlreadyExist _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCUserAlreadyExist $DRErrGRPCUserAlreadyExist] as %xErrUserAlreadyExist ⟨%XErrUserAlreadyExist, #SErrUserAlreadyExist⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCUserAlreadyExist $DRErrGRPCUserAlreadyExist] as %xErrUserAlreadyExist ⟨%XErrUserAlreadyExist, #SErrUserAlreadyExist, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrUserEmpty))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCUserEmpty _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCUserEmpty $DRErrGRPCUserEmpty] as %xErrUserEmpty ⟨%XErrUserEmpty, #SErrUserEmpty⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCUserEmpty $DRErrGRPCUserEmpty] as %xErrUserEmpty ⟨%XErrUserEmpty, #SErrUserEmpty, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrUserNotFound))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCUserNotFound _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCUserNotFound $DRErrGRPCUserNotFound] as %xErrUserNotFound ⟨%XErrUserNotFound, #SErrUserNotFound⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCUserNotFound $DRErrGRPCUserNotFound] as %xErrUserNotFound ⟨%XErrUserNotFound, #SErrUserNotFound, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrRoleAlreadyExist))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCRoleAlreadyExist _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRoleAlreadyExist $DRErrGRPCRoleAlreadyExist] as %xErrRoleAlreadyExist ⟨%XErrRoleAlreadyExist, #SErrRoleAlreadyExist⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRoleAlreadyExist $DRErrGRPCRoleAlreadyExist] as %xErrRoleAlreadyExist ⟨%XErrRoleAlreadyExist, #SErrRoleAlreadyExist, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrRoleNotFound))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCRoleNotFound _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRoleNotFound $DRErrGRPCRoleNotFound] as %xErrRoleNotFound ⟨%XErrRoleNotFound, #SErrRoleNotFound⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRoleNotFound $DRErrGRPCRoleNotFound] as %xErrRoleNotFound ⟨%XErrRoleNotFound, #SErrRoleNotFound, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrRoleEmpty))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCRoleEmpty _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRoleEmpty $DRErrGRPCRoleEmpty] as %xErrRoleEmpty ⟨%XErrRoleEmpty, #SErrRoleEmpty⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRoleEmpty $DRErrGRPCRoleEmpty] as %xErrRoleEmpty ⟨%XErrRoleEmpty, #SErrRoleEmpty, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrAuthFailed))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCAuthFailed _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCAuthFailed $DRErrGRPCAuthFailed] as %xErrAuthFailed ⟨%XErrAuthFailed, #SErrAuthFailed⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCAuthFailed $DRErrGRPCAuthFailed] as %xErrAuthFailed ⟨%XErrAuthFailed, #SErrAuthFailed, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrPermissionDenied))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCPermissionDenied _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCPermissionDenied $DRErrGRPCPermissionDenied] as %xErrPermissionDenied ⟨%XErrPermissionDenied, #SErrPermissionDenied⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCPermissionDenied $DRErrGRPCPermissionDenied] as %xErrPermissionDenied ⟨%XErrPermissionDenied, #SErrPermissionDenied, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrRoleNotGranted))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCRoleNotGranted _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRoleNotGranted $DRErrGRPCRoleNotGranted] as %xErrRoleNotGranted ⟨%XErrRoleNotGranted, #SErrRoleNotGranted⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCRoleNotGranted $DRErrGRPCRoleNotGranted] as %xErrRoleNotGranted ⟨%XErrRoleNotGranted, #SErrRoleNotGranted, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrPermissionNotGranted))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCPermissionNotGranted _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCPermissionNotGranted $DRErrGRPCPermissionNotGranted] as %xErrPermissionNotGranted ⟨%XErrPermissionNotGranted, #SErrPermissionNotGranted⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCPermissionNotGranted $DRErrGRPCPermissionNotGranted] as %xErrPermissionNotGranted ⟨%XErrPermissionNotGranted, #SErrPermissionNotGranted, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrAuthNotEnabled))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCAuthNotEnabled _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCAuthNotEnabled $DRErrGRPCAuthNotEnabled] as %xErrAuthNotEnabled ⟨%XErrAuthNotEnabled, #SErrAuthNotEnabled⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCAuthNotEnabled $DRErrGRPCAuthNotEnabled] as %xErrAuthNotEnabled ⟨%XErrAuthNotEnabled, #SErrAuthNotEnabled, #IErrAuthNotEnabled⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrInvalidAuthToken))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCInvalidAuthToken _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCInvalidAuthToken $DRErrGRPCInvalidAuthToken] as %xErrInvalidAuthToken ⟨%XErrInvalidAuthToken, #SErrInvalidAuthToken⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCInvalidAuthToken $DRErrGRPCInvalidAuthToken] as %xErrInvalidAuthToken ⟨%XErrInvalidAuthToken, #SErrInvalidAuthToken, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrAuthOldRevision))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCAuthOldRevision _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCAuthOldRevision $DRErrGRPCAuthOldRevision] as %xErrAuthOldRevision ⟨%XErrAuthOldRevision, #SErrAuthOldRevision⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCAuthOldRevision $DRErrGRPCAuthOldRevision] as %xErrAuthOldRevision ⟨%XErrAuthOldRevision, #SErrAuthOldRevision, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrInvalidAuthMgmt))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCInvalidAuthMgmt _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCInvalidAuthMgmt $DRErrGRPCInvalidAuthMgmt] as %xErrInvalidAuthMgmt ⟨%XErrInvalidAuthMgmt, #SErrInvalidAuthMgmt⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCInvalidAuthMgmt $DRErrGRPCInvalidAuthMgmt] as %xErrInvalidAuthMgmt ⟨%XErrInvalidAuthMgmt, #SErrInvalidAuthMgmt, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrClusterIDMismatch))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCClusterIDMismatch _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCClusterIDMismatch $DRErrGRPCClusterIDMismatch] as %xErrClusterIDMismatch ⟨%XErrClusterIDMismatch, #SErrClusterIDMismatch⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCClusterIDMismatch $DRErrGRPCClusterIDMismatch] as %xErrClusterIDMismatch ⟨%XErrClusterIDMismatch, #SErrClusterIDMismatch, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
@@ -1298,56 +1298,56 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- translated initializer of ErrNoLeader))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCNoLeader _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCNoLeader $DRErrGRPCNoLeader] as %xErrNoLeader ⟨%XErrNoLeader, #SErrNoLeader⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCNoLeader $DRErrGRPCNoLeader] as %xErrNoLeader ⟨%XErrNoLeader, #SErrNoLeader, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrNotLeader))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCNotLeader _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCNotLeader $DRErrGRPCNotLeader] as %xErrNotLeader ⟨%XErrNotLeader, #SErrNotLeader⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCNotLeader $DRErrGRPCNotLeader] as %xErrNotLeader ⟨%XErrNotLeader, #SErrNotLeader, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrLeaderChanged))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCLeaderChanged _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCLeaderChanged $DRErrGRPCLeaderChanged] as %xErrLeaderChanged ⟨%XErrLeaderChanged, #SErrLeaderChanged⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCLeaderChanged $DRErrGRPCLeaderChanged] as %xErrLeaderChanged ⟨%XErrLeaderChanged, #SErrLeaderChanged, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrNotCapable))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCNotCapable _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCNotCapable $DRErrGRPCNotCapable] as %xErrNotCapable ⟨%XErrNotCapable, #SErrNotCapable⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCNotCapable $DRErrGRPCNotCapable] as %xErrNotCapable ⟨%XErrNotCapable, #SErrNotCapable, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrStopped))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCStopped _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCStopped $DRErrGRPCStopped] as %xErrStopped ⟨%XErrStopped, #SErrStopped⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCStopped $DRErrGRPCStopped] as %xErrStopped ⟨%XErrStopped, #SErrStopped, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrTimeout))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCTimeout _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCTimeout $DRErrGRPCTimeout] as %xErrTimeout ⟨%XErrTimeout, #SErrTimeout⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCTimeout $DRErrGRPCTimeout] as %xErrTimeout ⟨%XErrTimeout, #SErrTimeout, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrTimeoutDueToLeaderFail))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCTimeoutDueToLeaderFail _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCTimeoutDueToLeaderFail $DRErrGRPCTimeoutDueToLeaderFail] as %xErrTimeoutDueToLeaderFail ⟨%XErrTimeoutDueToLeaderFail, #SErrTimeoutDueToLeaderFail⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCTimeoutDueToLeaderFail $DRErrGRPCTimeoutDueToLeaderFail] as %xErrTimeoutDueToLeaderFail ⟨%XErrTimeoutDueToLeaderFail, #SErrTimeoutDueToLeaderFail, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrTimeoutDueToConnectionLost))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCTimeoutDueToConnectionLost _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCTimeoutDueToConnectionLost $DRErrGRPCTimeoutDueToConnectionLost] as %xErrTimeoutDueToConnectionLost ⟨%XErrTimeoutDueToConnectionLost, #SErrTimeoutDueToConnectionLost⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCTimeoutDueToConnectionLost $DRErrGRPCTimeoutDueToConnectionLost] as %xErrTimeoutDueToConnectionLost ⟨%XErrTimeoutDueToConnectionLost, #SErrTimeoutDueToConnectionLost, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
@@ -1359,56 +1359,56 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- translated initializer of ErrUnhealthy))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCUnhealthy _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCUnhealthy $DRErrGRPCUnhealthy] as %xErrUnhealthy ⟨%XErrUnhealthy, #SErrUnhealthy⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCUnhealthy $DRErrGRPCUnhealthy] as %xErrUnhealthy ⟨%XErrUnhealthy, #SErrUnhealthy, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrCorrupt))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCCorrupt _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCCorrupt $DRErrGRPCCorrupt] as %xErrCorrupt ⟨%XErrCorrupt, #SErrCorrupt⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCCorrupt $DRErrGRPCCorrupt] as %xErrCorrupt ⟨%XErrCorrupt, #SErrCorrupt, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrBadLeaderTransferee))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCBadLeaderTransferee _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCBadLeaderTransferee $DRErrGRPCBadLeaderTransferee] as %xErrBadLeaderTransferee ⟨%XErrBadLeaderTransferee, #SErrBadLeaderTransferee⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCBadLeaderTransferee $DRErrGRPCBadLeaderTransferee] as %xErrBadLeaderTransferee ⟨%XErrBadLeaderTransferee, #SErrBadLeaderTransferee, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrClusterVersionUnavailable))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCClusterVersionUnavailable _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCClusterVersionUnavailable $DRErrGRPCClusterVersionUnavailable] as %xErrClusterVersionUnavailable ⟨%XErrClusterVersionUnavailable, #SErrClusterVersionUnavailable⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCClusterVersionUnavailable $DRErrGRPCClusterVersionUnavailable] as %xErrClusterVersionUnavailable ⟨%XErrClusterVersionUnavailable, #SErrClusterVersionUnavailable, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrWrongDowngradeVersionFormat))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCWrongDowngradeVersionFormat _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCWrongDowngradeVersionFormat $DRErrGRPCWrongDowngradeVersionFormat] as %xErrWrongDowngradeVersionFormat ⟨%XErrWrongDowngradeVersionFormat, #SErrWrongDowngradeVersionFormat⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCWrongDowngradeVersionFormat $DRErrGRPCWrongDowngradeVersionFormat] as %xErrWrongDowngradeVersionFormat ⟨%XErrWrongDowngradeVersionFormat, #SErrWrongDowngradeVersionFormat, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrInvalidDowngradeTargetVersion))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCInvalidDowngradeTargetVersion _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCInvalidDowngradeTargetVersion $DRErrGRPCInvalidDowngradeTargetVersion] as %xErrInvalidDowngradeTargetVersion ⟨%XErrInvalidDowngradeTargetVersion, #SErrInvalidDowngradeTargetVersion⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCInvalidDowngradeTargetVersion $DRErrGRPCInvalidDowngradeTargetVersion] as %xErrInvalidDowngradeTargetVersion ⟨%XErrInvalidDowngradeTargetVersion, #SErrInvalidDowngradeTargetVersion, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrDowngradeInProcess))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCDowngradeInProcess _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCDowngradeInProcess $DRErrGRPCDowngradeInProcess] as %xErrDowngradeInProcess ⟨%XErrDowngradeInProcess, #SErrDowngradeInProcess⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCDowngradeInProcess $DRErrGRPCDowngradeInProcess] as %xErrDowngradeInProcess ⟨%XErrDowngradeInProcess, #SErrDowngradeInProcess, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrNoInflightDowngrade))
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCNoInflightDowngrade _)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCNoInflightDowngrade $DRErrGRPCNoInflightDowngrade] as %xErrNoInflightDowngrade ⟨%XErrNoInflightDowngrade, #SErrNoInflightDowngrade⟩
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCNoInflightDowngrade $DRErrGRPCNoInflightDowngrade] as %xErrNoInflightDowngrade ⟨%XErrNoInflightDowngrade, #SErrNoInflightDowngrade, -⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
@@ -1621,6 +1621,10 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ipersist HErrGRPCNotSupportedForLearner
   ipersist HErrNoLeader
   ipersist HErrAuthNotEnabled
+  ihave #HANE : (go_etcd_io.etcd.cache.v3.etcdErrorVarIs ErrAuthNotEnabled
+      go_etcd_io.etcd.cache.v3.authNotEnabledDesc : IProp GF) $$ []
+  · unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc
+    iapply IErrAuthNotEnabled $$ HErrAuthNotEnabled
   ipersist HErrClusterIDMismatch
   ipersist HErrKeyNotFound
   ipersist HErrDuplicateKey

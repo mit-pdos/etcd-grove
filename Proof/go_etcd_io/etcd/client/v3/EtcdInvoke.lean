@@ -120,6 +120,29 @@ abbrev etcdConn.InvokeMdE.spec : Prop :=
         (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err ∗ errCellOk err ∗
           ifcErrOut method addr Ψe err)) }}
 
+/-- `etcdConn.InvokeMdE.spec` with the auth-off outcome too (`ifcErrOutA`, #101 item 6). -/
+abbrev etcdConn.InvokeMdO.spec : Prop :=
+  ∀ (conn : Loc) (addr : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF),
+    grpcReqModelOf GF Req.ty = some Req → grpcRepModelOf GF Rep.ty = some Rep →
+  ∀ (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ctx : GoInterfaceOk)
+    (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (inp out : Loc) (opts : GoSlice)
+    (vs : List GoInterface),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ levelTok 0 ∗ isEtcdConn conn addr ∗
+      isGrpcRpcsMd addr method Spec ∗ metadata.outMD ctx om ∗
+      reqPre conn method addr vs (attemptPre conn om Spec m Φ Ψe) ∗ ctxOk ctx cd ∗
+      Req.send inp m ∗ Rep.blank out ∗ opts ↦*□ vs ∗ callOptsOk vs ∗ ⌜Req.wireLen m < grpcMsgMax⌝ }}
+    (App (App (App (App (App
+      (Val (conn @!! go.GoType.PointerType google_golang_org.grpc.ClientConn.ty @!! go!"Invoke"))
+      (Val #(GoInterface.ok ctx))) (Val #method))
+      (Val #(interface.mkOk (go.GoType.PointerType Req.ty) #inp : GoInterface)))
+      (Val #(interface.mkOk (go.GoType.PointerType Rep.ty) #out : GoInterface)))
+      (Val #opts))
+  {{ (err : GoInterface), RET #err;
+      levelTok 0 ∗ Req.send inp m ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ m' : Rep.M, Rep.recv out m' ∗ Rep.recvOwn out m' ∗ Φ m') ∨
+        (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err ∗ errCellOk err ∗
+          ifcErrOutA method addr Ψe err)) }}
+
 /-- **An invoker that behaves as one meeting the attempt contract, through a chain's invoker at the
 client connection's resource** (`chainWP (levelTok 0)`'s `inv'`; prove-ps2-clientrdlock,
 2026-11-24), meets it: the family `clientRes` has the one resource `levelTok 0`. -/
@@ -177,12 +200,12 @@ theorem grpcInvokerOk_of_chainRes (conn : Loc) (addr : List GoString) (inv inv' 
     · iintro %v ⟨Htok, Hv⟩
       iapply Hv $$ Htok
 
-/-- **`Invoke` on an etcd client's connection, for a metadata-indexed spec** (`etcdConn.InvokeMdE.spec`), from grpc's contract:
+/-- **`Invoke` on an etcd client's connection, for a metadata-indexed spec** (`etcdConn.InvokeMdO.spec`), from grpc's contract:
 the chain is the one interceptor, called with an invoker that behaves as grpc's `invoke`, which
 meets the attempt contract (`grpcInvokerOk_of_chainRes`); the interceptor's contract does the rest,
 lent the caller's `levelTok 0` (the connection's resource, `clientRes`). -/
-theorem etcdConn_InvokeMdE (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
-    etcdConn.InvokeMdE.spec (GF := GF) (hG := hG) := by
+theorem etcdConn_InvokeMdO (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    etcdConn.InvokeMdO.spec (GF := GF) (hG := hG) := by
   intro conn addr method Req Rep hreq hrep Spec m Φ Ψe ctx om cd inp out opts vs
   iintro %Ψ ⟨#Hg, Htok, #Hconn0, #Hrpc, #Hom, Hpre, #Hctx, Hsend, Hblank, #Hopts, #Hok, #Hsz⟩ HΨ
   iunfold isEtcdConn at Hconn0
@@ -237,6 +260,25 @@ theorem etcdConn_InvokeMdE (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (
         iframe
   · iintro %v ⟨Htok, Hv⟩
     iapply Hv $$ Htok
+
+/-- `etcdConn.InvokeMdE.spec`: `etcdConn_InvokeMdO` without the auth-off outcome. -/
+theorem etcdConn_InvokeMdE (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    etcdConn.InvokeMdE.spec (GF := GF) (hG := hG) := by
+  intro conn addr method Req Rep hreq hrep Spec m Φ Ψe ctx om cd inp out opts vs
+  iintro %Ψ Hpre HΨ
+  iapply (etcdConn_InvokeMdO wp_Invoke conn addr method Req Rep hreq hrep Spec m Φ Ψe
+    ctx om cd inp out opts vs) $$ Hpre
+  iintro %err !> ⟨Htok, Hsend, Hr⟩
+  iapply HΨ
+  iframe Htok Hsend
+  icases Hr with (H | ⟨%He, #Hse, #Hcl, Ho⟩)
+  · ileft; iexact H
+  · iright; iframe Hse Hcl
+    isplitr
+    · ipureintro; exact He
+    iunfold ifcErrOutA at Ho
+    icases Ho with ⟨Ho, -⟩
+    iexact Ho
 
 /-- `etcdConn.InvokeMd.spec`: `etcdConn_InvokeMdE` at no error outcome. -/
 theorem etcdConn_InvokeMd (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :

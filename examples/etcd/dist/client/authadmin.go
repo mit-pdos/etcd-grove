@@ -29,11 +29,12 @@ import (
 //     RoleRevokePermission rw [au/, au0): w refused;
 //  3. RoleGrantPermission rw again; w uses the range; UserRevokeRole w rw: w refused;
 //  4. UserGrantRole w rw; w uses the range; RoleDelete rw: w refused;
-//  5. RoleAdd rw, RoleGrantPermission, UserGrantRole w rw; w uses the range; UserChangePassword w
-//     (unchecked: that the old password no longer authenticates rests on bcrypt rejecting it, which
-//     the proof's trust base does not state, #101 7906350240; nor is w's old token checked: a member
-//     that installs the change by snapshot keeps it valid,
-//     nonissues/etcd-auth-snapshot-keeps-invalidated-token.md);
+//  5. RoleAdd rw, RoleGrantPermission, UserGrantRole w rw; w uses the range; UserChangePassword w: a
+//     new client of w with the old password, at eps[1 mod k], fails to connect (aaPwRefused; the
+//     member reads linearizably before it checks a password, v3_server.go's Authenticate, and the two
+//     passwords share no bcrypt hash: Lean's bcrypt.noCollision_aaPw). w's old token is not checked: a
+//     member that installs the change by snapshot keeps it valid,
+//     nonissues/etcd-auth-snapshot-keeps-invalidated-token.md;
 //  6. w2, a new client of w with the new password, uses the range; UserDelete w: w2 refused;
 //  7. AuthDisable; anon, a client with no credentials, uses the range; AuthEnable: anon refused.
 //
@@ -116,6 +117,16 @@ func aaRevoked(cli *clientv3.Client, who string, step string, key string) {
 		return err
 	}) {
 		panic("dist authAdmin: " + who + "'s Get after " + step + " was not refused")
+	}
+}
+
+// aaPwRefused panics if a new client of name with password pw connects to addr: after step's
+// administration request returned, pw is not name's password. Auth must be on (clientv3.New succeeds
+// with any password while it is off).
+func aaPwRefused(addr string, name string, pw string, step string) {
+	_, err := newUserClient(addr, name, pw)
+	if err == nil {
+		panic("dist authAdmin: " + name + "'s old password after " + step + " was not refused")
 	}
 }
 
@@ -210,6 +221,7 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 	}) {
 		return ended("authAdmin: UserChangePassword failed")
 	}
+	aaPwRefused(a1, aaUser, aaPw1, "UserChangePassword")
 
 	// 6. the user deleted
 	w2, err := newUserClient(a2, aaUser, aaPw2)

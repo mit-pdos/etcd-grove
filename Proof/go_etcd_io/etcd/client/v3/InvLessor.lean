@@ -347,13 +347,15 @@ theorem errAuthNotEnabled_of_init :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ⊢
       ∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
         globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrAuthNotEnabled ↦□
-          interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x := by
+          interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
+        ⌜x.desc' = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ := by
   iintro #Hp
-  ihave Hi : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
-  · iapply isPkgInit_access $$ Hp
-  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%x, #Hx⟩, -⟩
+  ihave Hi := errAuthNotEnabledIs_of_init $$ Hp
+  iunfold go_etcd_io.etcd.cache.v3.etcdErrorVarIs at Hi
+  icases Hi with ⟨%x, %_, %_, %_, #Hx, %hx, -⟩
   iexists x
-  iexact Hx
+  iframe Hx
+  ipureintro; exact hx
 
 /-- **`etcdserverpb`'s fact gives the Lease service's stream descriptor** (`leaseDescOk`,
 `etcdserverpbDescs`). -/

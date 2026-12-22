@@ -63,7 +63,8 @@ theorem userOut_some (u : Loc) (st : AuthState) (name : GoString) (hnn : u ≠ n
 theorem userOut_someP (u : Loc) (st : AuthState) (name : GoString) (hnn : u ≠ null) :
     userOut (GF := GF) u st name ⊢ ∃ (roles : User) (ur : UserRec),
       ⌜st.users !! name = some roles ∧ ur.roles = roles ∧ roles.Pairwise go.GoStringLt ∧
-        ur.noPassword = st.noPw name⌝ ∗ ownUser u ur := by
+        ur.noPassword = st.noPw name ∧
+        pwKnown (st.pws !! name) ur⌝ ∗ ownUser u ur := by
   unfold userOut
   cases h : st.users !! name with
   | none => iintro %Hn; exact absurd Hn hnn

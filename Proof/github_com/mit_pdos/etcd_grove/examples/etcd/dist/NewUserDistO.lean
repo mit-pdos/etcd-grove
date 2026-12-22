@@ -46,6 +46,7 @@ theorem New_user_dist.wp_proofO (wp_New : clientv3.New.spec (GF := GF) (hG := hG
   · iPkgInit
   ihave #Hall := client.ctxErrClientAllW_of wp_ErrAny hAs $$ Pctx
   iunfold client.ctxErrClientAllW at Hall
+  imod monoListLbOwn_nil (GF := GF) Γ.kv.rlog with #HL0
   ihave #Hreg := authTokReg_of_members Γ hauth eps cfg.Username' cfg.Password'
     (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokCmtV Γ.cl t u))
     (fun t => by
@@ -53,7 +54,8 @@ theorem New_user_dist.wp_proofO (wp_New : clientv3.New.spec (GF := GF) (hG := hG
       imodintro
       iexists cfg.Username'
       iframe Ht
-      ipureintro; exact hprin) $$ Hms
+      ipureintro; exact hprin) $$ []
+  · iframe Hms HL0
   wp_apply (wp_New cfg eps V (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokCmtV Γ.cl t u)))
     $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #

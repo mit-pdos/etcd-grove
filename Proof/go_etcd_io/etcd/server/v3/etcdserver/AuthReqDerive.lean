@@ -389,16 +389,16 @@ theorem authnStoreOk_of_authInv
   isplitr
   · ipureintro; rfl
   isplitr
-  · iintro !> %name %pw %Φ !> Hrd HΦ
+  · iintro !> %name %pw %n %Φ !> ⟨Hrd, #Hlb⟩ HΦ
     iunfold auth.authRd at Hrd
     icases Hrd with ⟨Hen, Hca, Hbe, HR⟩
-    iapply (hCP st R M name pw) $$ [Hen Hbe HR]
+    iapply (hCP st R M name pw n) $$ [Hen Hbe HR]
     · iframe; iframe #
-    iintro !> %rev %err ⟨Hen, Hbe, HR, Hck, #HnE⟩
+    iintro !> %rev %err ⟨Hen, Hbe, HR, Hck, #HnE, #HlE⟩
     iapply HΦ
     isplitl [Hen Hca Hbe HR]
     · iunfold auth.authRd; iframe
-    iframe HnE
+    iframe HnE HlE
     iunfold auth.passwordChecked at Hck
     icases Hck with (⟨%Hne, %e, #He⟩ | ⟨%He, Hrest⟩)
     · isplitl []

@@ -287,7 +287,7 @@ theorem auth.authStore.RoleDelete.wp_batch
       "Hs" ∷ s ↦* us ∗
       "Husers" ∷ ([∗list] x ∈ (us.zip names).drop (sint.nat k), userOut x.1 st1 x.2) ∗
       "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.nat k ≤ us.length ∧ sk.enabled = st1.enabled ∧
-        sk.revision = st1.revision ∧ (sk.roles = st1.roles ∧ sk.noPwUsers = st1.noPwUsers) ∧
+        sk.revision = st1.revision ∧ (sk.roles = st1.roles ∧ sk.noPwUsers = st1.noPwUsers ∧ sk.pws = st1.pws) ∧
         auth.usersAfter st1.users names (sint.nat k) role sk.users⌝)
     $$ [i user HL Hsw Hs Husers]
   · iexists W64 0, _, st1, _
@@ -295,7 +295,7 @@ theorem auth.authStore.RoleDelete.wp_batch
     isplitr
     · ipureintro; decide
     ipureintro
-    exact ⟨by word, by word, rfl, rfl, ⟨rfl, rfl⟩, auth.usersAfter_zero _ _ _⟩
+    exact ⟨by word, by word, rfl, rfl, ⟨rfl, rfl, rfl⟩, auth.usersAfter_zero _ _ _⟩
   wp_for IHo
   wp_if_destruct
   · -- another user
@@ -330,7 +330,7 @@ theorem auth.authStore.RoleDelete.wp_batch
     iunfold userOut at Hu
     simp only [hlook']
     icases Hu with ⟨%ur, %Hur, Hu⟩
-    obtain ⟨Hurn, Hurr, Hsorted, Hunp⟩ := Hur
+    obtain ⟨Hurn, Hurr, Hsorted, Hunp, Hukn⟩ := Hur
     iunfold ownUser at Hu
     icases Hu with ⟨%ums, %unm, %upw, %url, %uo, %usc, Hup, #Hunm, #Hupw, #Hurl, #Huo⟩
     ihave %Hrespnn := typedPointsto_not_null _ _ _ $$ Hup
@@ -454,7 +454,7 @@ theorem auth.authStore.RoleDelete.wp_batch
     have hnmlen : nm.length ≤ backend.maxKeySize := Hnames st0 Hl0 nm (by simp [hlook0])
     wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #uu))
     iapply HPutU $$ %sk %X %uu
-      %({ ur with roles := roles' } : UserRec) %ws
+      %({ ur with roles := roles' } : UserRec) %ws %(sk.pws !! nm)
       [HL Hrc Hsw Huu]
     · iframe HL Hrc Hsw
       isplitl [Huu]
@@ -462,7 +462,7 @@ theorem auth.authStore.RoleDelete.wp_batch
         iexists zeroValDef, unm, upw, sl, uo, (0 : w32)
         iframe Huu Hunm Hupw Hsl' Huo
       ipureintro
-      refine ⟨trivial, Hws, hsorted', by
+      refine ⟨trivial, Hws, by rw [Hk.2.2.2.2.1.2.2]; exact Hukn, hsorted', by
           rw [Hurn]; exact List.length_pos_iff.2 ((stepOk_at (Hok true) st0 Hl0).2.2.2.1 nm (by simp [hlook0])),
         by rw [Hurn]; exact hnmlen, fun x hx => ?_⟩
       rw [hroles'] at hx
@@ -476,8 +476,9 @@ theorem auth.authStore.RoleDelete.wp_batch
     iframe
     isplitl [HL]
     · iExactEq HL
-      rw [putUserRec_same sk ({ ur with roles := roles' } : UserRec)
-        (by show ur.noPassword = sk.noPw ur.name; unfold AuthState.noPw at Hunp ⊢; rw [Hurn, Hk.2.2.2.2.1.2]; exact Hunp)]
+      rw [putUserRec_same sk ({ ur with roles := roles' } : UserRec) _
+        (by show ur.noPassword = sk.noPw ur.name; unfold AuthState.noPw at Hunp ⊢; rw [Hurn, Hk.2.2.2.2.1.2.1]; exact Hunp)
+        (by show _ = sk.pws !! ur.name; rw [Hurn])]
       rw [Hurn]
     isplitr
     · ipureintro; simp
@@ -494,14 +495,14 @@ theorem auth.authStore.RoleDelete.wp_batch
     have : ¬ sint.Z k < sint.Z s.len := by
       first | exact Hif | (intro h; apply Hif; simp [h])
     rw [← Huslen, Hsl.1]; word
-  obtain ⟨Hk0, -, Hken, Hkrev, ⟨Hkroles, Hknp⟩, Hkusers⟩ := Hk
+  obtain ⟨Hk0, -, Hken, Hkrev, ⟨Hkroles, Hknp, Hkpw⟩, Hkusers⟩ := Hk
   rw [hkall] at Hkusers
   have hsk : sk = delRole st0 role := by
     have hu := auth.usersAfter_all st1.users sk.users names role Hmem Hkusers
     cases sk
-    simp only at Hken Hkrev Hkroles hu Hknp
-    rw [hst1] at Hken Hkrev Hkroles hu Hknp
-    simp only [delRole, Hken, Hkrev, Hkroles, hu, Hknp]
+    simp only at Hken Hkrev Hkroles hu Hknp Hkpw
+    rw [hst1] at Hken Hkrev Hkroles hu Hknp Hkpw
+    simp only [delRole, Hken, Hkrev, Hkroles, hu, Hknp, Hkpw]
   subst hsk
   (try wp_auto)
   ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown

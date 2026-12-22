@@ -19,6 +19,7 @@ their member direction `_M` in `AuthOnAdminV.lean`). Every section below names t
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LoginFresh
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DistViewDef
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TokLog
@@ -383,13 +384,16 @@ names `Γ.au mid`, the token's issue replaced by its binding in the committed lo
 by its heap-free content (`passwordOkV`). In `etcdSvcOn`.
 AO2's entry (a reply's binding, every error allowed with no content) was refuted as a table entry
 (`notes/axiom-review/p2-AO3.md`); this one adds the store's check on success (`passwordOkV`, `passwordChecked … nil`'s content) and the error
-clause at `ErrAuthNotEnabled`'s description (`authNotEnabledDesc` only under `enabledVerdict … false`). -/
+clause at `ErrAuthNotEnabled`'s description (`authNotEnabledDesc` only under `enabledVerdict … false`).
+(#101 item 6, 2026-12-21) The caller holds a lower bound `L₀` of the requested log; a reply, and the description
+`authNotEnabledDesc`, each also say that the login was good at a requested log extending it (`loginFreshV`). -/
 def etcdAuthenticateSpecV (Γ : DistView) (mid : w64) :
     GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun _md m Φ Ψe => iprop(
-    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict (.on (Γ.au mid)) false) -∗ Ψe d) ∗
-    ∀ t, tokCmtV Γ.cl t m.1 -∗
-      (∃ rev : w64, passwordOkV (Γ.au mid) m.1 rev) -∗ Φ t)
+  fun _md m Φ Ψe => iprop(∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
+    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗
+        auth.enabledVerdict (.on (Γ.au mid)) false ∗ loginFreshV Γ L₀ m.1 m.2) -∗ Ψe d) ∗
+    ∀ t, tokCmtV Γ.cl t m.1 -∗ (∃ rev : w64, passwordOkV (Γ.au mid) m.1 rev) -∗
+      loginFreshV Γ L₀ m.1 m.2 -∗ Φ t)
 
 /-! ### From `AuthOnAdminV` -/
 

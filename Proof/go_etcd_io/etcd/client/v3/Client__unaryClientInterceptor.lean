@@ -242,7 +242,7 @@ theorem Client.unaryClientInterceptor.wp_proof
       iright; iframe Hcl Hse
       isplitl []
       · ipureintro; exact He
-      · iapply ifcErrOut_of_attempt $$ Hd Heo
+      · iapply ifcErrOutA_of_attempt $$ Hd Heo
   have Hmax0 := Hif
   ihave IHL : iprop(∃ (a : w64) (le : GoInterface),
       -- (D29) a write is never retried: its first attempt is its only one
@@ -252,7 +252,7 @@ theorem Client.unaryClientInterceptor.wp_proof
       "Hout" ∷ Rep.own out ∗ "Hpb" ∷ grpcPeerBuf p_ptr ∗
       "#Hle" ∷ (⌜a = W64 0⌝ ∨ (⌜le ≠ GoInterface.nil ∧ clientErr le⌝ ∗ statusErrOk le ∗ errCellOk le)) ∗
       -- (k8s 7e-1) the last attempt's error outcome
-      "Heo" ∷ (⌜a = W64 0⌝ ∨ ifcErrOut method addr Ψe le) ∗
+      "Heo" ∷ (⌜a = W64 0⌝ ∨ ifcErrOutA method addr Ψe le) ∗
       -- (D21 M6) the request's precondition: the first attempt's if ordinary
       "Hp" ∷ (if once then iprop(⌜a = W64 0⌝ -∗ ▷ attemptPre conn om Spec m Φ' Ψe) else iprop(□ laterHid (attemptPre conn om Spec m Φ' Ψe))))
     $$ [attempt lastErr Hsend Hout Hpb Hpre Htok]
@@ -293,7 +293,7 @@ theorem Client.unaryClientInterceptor.wp_proof
       · ipureintro; exact ⟨by simp, Hce (by simp)⟩
       · icases Hwd with (%Hn | #Hwd)
         · exact absurd Hn (by simp)
-        · iapply ifcErrOut_notin $$ Hwd
+        · iapply ifcErrOutA_notin $$ Hwd
     | nil =>
       (try wp_auto)
       -- the debug log
@@ -421,7 +421,7 @@ theorem Client.unaryClientInterceptor.wp_proof
             iframe Hcl Hse
             isplitl []
             · ipureintro; exact ⟨Hne, Hce⟩
-            · iapply ifcErrOut_of_attempt $$ Hd Heo'
+            · iapply ifcErrOutA_of_attempt $$ Hd Heo'
           (try wp_auto)
           wp_for_post
           iframe
@@ -435,7 +435,7 @@ theorem Client.unaryClientInterceptor.wp_proof
           iframe
           isplitl []
           · iright; iframe Hcl Hse; ipureintro; exact ⟨Hne, Hce⟩
-          · iright; iapply ifcErrOut_of_attempt $$ Hd Heo'
+          · iright; iapply ifcErrOutA_of_attempt $$ Hd Heo'
         · -- (2026-11-04) a context whose `Err()` follows Go's contract (`ctxErrs`: k8s's
           -- `wait.ContextForChannel`), as an `isContext`'s
           (try wp_auto)
@@ -453,7 +453,7 @@ theorem Client.unaryClientInterceptor.wp_proof
             iframe Hcl Hse
             isplitl []
             · ipureintro; exact ⟨Hne, Hce⟩
-            · iapply ifcErrOut_of_attempt $$ Hd Heo'
+            · iapply ifcErrOutA_of_attempt $$ Hd Heo'
           | nil =>
             (try wp_auto)
             wp_if_destruct
@@ -465,7 +465,7 @@ theorem Client.unaryClientInterceptor.wp_proof
               iframe Hcl Hse
               isplitl []
               · ipureintro; exact ⟨Hne, Hce⟩
-              · iapply ifcErrOut_of_attempt $$ Hd Heo'
+              · iapply ifcErrOutA_of_attempt $$ Hd Heo'
             (try wp_auto)
             wp_for_post
             iframe
@@ -479,7 +479,7 @@ theorem Client.unaryClientInterceptor.wp_proof
             iframe
             isplitl []
             · iright; iframe Hcl Hse; ipureintro; exact ⟨Hne, Hce⟩
-            · iright; iapply ifcErrOut_of_attempt $$ Hd Heo'
+            · iright; iapply ifcErrOutA_of_attempt $$ Hd Heo'
         iunfold _root_.Perennial.context.isContext at HC
         iunfold _root_.Perennial.context.isContextDef at HC
         iNamed HC
@@ -495,7 +495,7 @@ theorem Client.unaryClientInterceptor.wp_proof
           iframe Hcl Hse
           isplitl []
           · ipureintro; exact ⟨Hne, Hce⟩
-          · iapply ifcErrOut_of_attempt $$ Hd Heo'
+          · iapply ifcErrOutA_of_attempt $$ Hd Heo'
         | nil =>
           (try wp_auto)
           wp_if_destruct
@@ -507,7 +507,7 @@ theorem Client.unaryClientInterceptor.wp_proof
             iframe Hcl Hse
             isplitl []
             · ipureintro; exact ⟨Hne, Hce⟩
-            · iapply ifcErrOut_of_attempt $$ Hd Heo'
+            · iapply ifcErrOutA_of_attempt $$ Hd Heo'
           (try wp_auto)
           wp_for_post
           iframe
@@ -521,7 +521,7 @@ theorem Client.unaryClientInterceptor.wp_proof
           iframe
           isplitl []
           · iright; iframe Hcl Hse; ipureintro; exact ⟨Hne, Hce⟩
-          · iright; iapply ifcErrOut_of_attempt $$ Hd Heo'
+          · iright; iapply ifcErrOutA_of_attempt $$ Hd Heo'
       (try wp_auto)
       wp_apply wp_shouldRefresh c (GoInterface.ok ei) co d $$ [$Hc $Hco $Hse $Hd] as %b2 %Hb2
       · ipureintro; exact ⟨Hne, Hce⟩
@@ -532,7 +532,7 @@ theorem Client.unaryClientInterceptor.wp_proof
         ihave #Hcc : iprop(▷ isEtcdConn cconn ceps) $$ []
         · inext; iexact Hcg
         wp_apply wp_refresh c cconn ceps ci { cd with Values := vsv } $$ [$Hc $Hready $Hcc $Hctx' $Htok]
-          as %gt ⟨Htok, #Hgt⟩
+          as %gt ⟨Htok, #Hgt, #Hgna⟩
         cases gt with
         | ok gti =>
           (try wp_auto)
@@ -557,7 +557,7 @@ theorem Client.unaryClientInterceptor.wp_proof
           isplitl []
           · ipureintro; exact ⟨by simp, Hgce (by simp)⟩
           · -- (k8s 7e-1) a refresh follows an auth refusal, which no endpoint sends (`noRefusalFor`)
-            iapply (ifcErrOut_absurd _ _ _ _) $$ Hgse
+            iapply (ifcErrOutA_refresh _ _ _ _ (by simp)) $$ Hgse Hgna
             iintro %hk #Hn
             ihave %hx := HnrF $$ %hk Hn
             ipureintro; exact hx (Hb2 rfl)
@@ -574,7 +574,7 @@ theorem Client.unaryClientInterceptor.wp_proof
           iframe
           isplitl []
           · iright; iframe Hcl Hse; ipureintro; exact ⟨Hne, Hce⟩
-          · iright; iapply ifcErrOut_of_attempt $$ Hd Heo'
+          · iright; iapply ifcErrOutA_of_attempt $$ Hd Heo'
       (try wp_auto)
       wp_apply wp_isSafeRetry c (GoInterface.ok ei) co cov.retryPolicy' d $$ [$Hc $Hco $Hse $Hcop $Hd $Hnl $Htok] as %b3 ⟨Htok, %Hb3⟩
       · ipureintro; exact ⟨Hne, Hce⟩
@@ -587,7 +587,7 @@ theorem Client.unaryClientInterceptor.wp_proof
         iframe Hcl Hse
         isplitl []
         · ipureintro; exact ⟨Hne, Hce⟩
-        · iapply ifcErrOut_of_attempt $$ Hd Heo'
+        · iapply ifcErrOutA_of_attempt $$ Hd Heo'
       · (try wp_auto)
         wp_for_post
         iframe
@@ -602,7 +602,7 @@ theorem Client.unaryClientInterceptor.wp_proof
         iframe
         isplitl []
         · iright; iframe Hcl Hse; ipureintro; exact ⟨Hne, Hce⟩
-        · iright; iapply ifcErrOut_of_attempt $$ Hd Heo'
+        · iright; iapply ifcErrOutA_of_attempt $$ Hd Heo'
   · iapply HΨ
     iframe
     iright

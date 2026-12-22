@@ -568,7 +568,7 @@ noncomputable def RunAuth.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- aaErr runs one request through f with the request timeout and returns its error.
 
-    go: authadmin.go:61:6 -/
+    go: authadmin.go:62:6 -/
 noncomputable def aaErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -609,7 +609,7 @@ noncomputable def aaErr.impl [GooseExts] [GoGlobalContext] : val :=
 /-- aaReq runs one request through f with the request timeout, and reports whether it returned with no
     error.
 
-    go: authadmin.go:70:6 -/
+    go: authadmin.go:71:6 -/
 noncomputable def aaReq.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -627,7 +627,7 @@ noncomputable def aaReq.impl [GooseExts] [GoGlobalContext] : val :=
 /-- aaGrant makes role rw with READWRITE on [aaPrefix, aaEnd) (newRole: RoleAdd first) and grants it to
     w, through root; it reports whether every request returned.
 
-    go: authadmin.go:76:6 -/
+    go: authadmin.go:77:6 -/
 noncomputable def aaGrant.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "root"
   (Lam "newRole"
@@ -708,7 +708,7 @@ noncomputable def aaGrant.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- aaGrantUser grants role rw to w through root.
 
-    go: authadmin.go:87:6 -/
+    go: authadmin.go:88:6 -/
 noncomputable def aaGrantUser.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "root"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -752,7 +752,7 @@ noncomputable def aaGrantUser.impl [GooseExts] [GoGlobalContext] : val :=
     administration request that left the principal permitted; it checks nothing and reports how many
     returned with no error.
 
-    go: authadmin.go:94:6 -/
+    go: authadmin.go:95:6 -/
 noncomputable def aaUse.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "key"
@@ -843,7 +843,7 @@ noncomputable def aaUse.impl [GooseExts] [GoGlobalContext] : val :=
 /-- aaRevoked panics unless a Put of aaPrefix+key and a linearizable Get of the range, through cli,
     both fail: after step's administration request returned, who may neither write nor read the range.
 
-    go: authadmin.go:110:6 -/
+    go: authadmin.go:111:6 -/
 noncomputable def aaRevoked.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "who"
@@ -924,6 +924,44 @@ noncomputable def aaRevoked.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))))
   (Val #()))))))
 
+/-- aaPwRefused panics if a new client of name with password pw connects to addr: after step's
+    administration request returned, pw is not name's password. Auth must be on (clientv3.New succeeds
+    with any password while it is off).
+
+    go: authadmin.go:126:6 -/
+noncomputable def aaPwRefused.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "addr"
+  (Lam "name"
+  (Lam "pw"
+  (Lam "step"
+  (Seq (App (Val exceptionDo)
+  (Let "step" (App (Val (GoInstruction (GoAlloc go.string))) (Var "step"))
+  (Let "pw" (App (Val (GoInstruction (GoAlloc go.string))) (Var "pw"))
+  (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (Var "name"))
+  (Let "addr" (App (Val (GoInstruction (GoAlloc go.string))) (Var "addr"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "pw"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve newUserClient []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"dist authAdmin: ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "name")))) (Val #(go!"'s old password after ")))) (App (Val (GoInstruction (GoLoad go.string))) (Var "step")))) (Val #(go!" was not refused")))))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))))
+  (Val #()))))))
+
 /-- aaOnceClient is a client of addr for the administration requests (the set-up's anonymous one, name
     ""; root's otherwise) that makes one attempt per call (MaxUnaryRetries: 1, as k8s/etcd3's client):
     an administration request is sent at most once, so one that returned an error is never applied
@@ -932,7 +970,7 @@ noncomputable def aaRevoked.impl [GooseExts] [GoGlobalContext] : val :=
     was refused, never applied, is true of etcd but not yet stated by the proof: a follow-up). The
     principals' clients (w, w2, anon) keep the default retrying client.
 
-    go: authadmin.go:129:6 -/
+    go: authadmin.go:140:6 -/
 noncomputable def aaOnceClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Lam "name"
@@ -972,7 +1010,7 @@ noncomputable def aaOnceClient.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- RunAuthAdmin is the authAdmin workload (above), against the members' client endpoints eps.
 
-    go: authadmin.go:144:6 -/
+    go: authadmin.go:155:6 -/
 noncomputable def RunAuthAdmin.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Lam "ready"
@@ -1033,6 +1071,7 @@ noncomputable def RunAuthAdmin.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Var "$ret0")
   (Let "$r1" (Var "$ret1")
   (Let "w" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1240,6 +1279,12 @@ noncomputable def RunAuthAdmin.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Pair (Var "w2") (Var "$r0")))))))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "a1"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val aaUser))
+  (Let "$a2" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val aaPw1))
+  (Let "$a3" (Val #(go!"UserChangePassword"))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve aaPwRefused []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (Lam "ctx"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)

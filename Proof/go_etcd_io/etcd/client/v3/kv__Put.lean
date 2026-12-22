@@ -81,7 +81,7 @@ theorem kv.Put.wp_generic
       ihave #HmC : go_etcd_io.etcd.cache.v3.descIs (GF := GF) err m0 $$ []
       · rw [H0.1]
         iapply (ctxErr_descIs e0 m0 (H0.1 ▸ Hce') H0.2.2) $$ Hm0
-      wp_apply wp_ContextError ci cd err m0 $$ [$Hse $HmC] as %err' ⟨%Herr', #Hse', #Hclw, -, #Hback⟩
+      wp_apply wp_ContextError ci cd err m0 $$ [$Hse $HmC] as %err' ⟨%Herr', #Hse', #Hclw, -, #Hback, -⟩
       · iframe #; ipureintro; exact fun _ => Hce'
       ihave #Hcl' := Hclw $$ Hcl
       iapply HΦ

@@ -100,7 +100,7 @@ abbrev StepRel := AuthState → Outcome → Prop
 def bump (st : AuthState) : AuthState := { st with revision := st.revision + 1 }
 
 /-- **The auth state of freshly created buckets**: disabled, revision `0`, no user, no role. -/
-def bootState : AuthState := ⟨false, 0, ∅, ∅, ∅⟩
+def bootState : AuthState := ⟨false, 0, ∅, ∅, ∅, ∅⟩
 
 /-- `UnsafePutUser` of a record of the name with the roles (the user's other fields are not
 in the model). -/
@@ -129,27 +129,67 @@ theorem setNoPw_same (m : GMap GoString Unit) (n : GoString) (b : Bool) (h : b =
     · subst hk; cases hm : m !! n <;> simp_all
     · simp [hk]
 
+/-- The known passwords `m` with what is known of `n`'s stored password set to `k` (`none`: nothing). -/
+def setPw (m : GMap GoString (List w8)) (n : GoString) (k : Option (List w8)) : GMap GoString (List w8) :=
+  match k with
+  | some h => GMap.insert n h m
+  | none => GMap.delete n m
+
+theorem setPw_lookup (m : GMap GoString (List w8)) (n k : GoString) (o : Option (List w8)) :
+    (setPw m n o) !! k = if n = k then o else m !! k := by
+  unfold setPw; cases o <;> by_cases h : n = k <;> simp [h]
+
+theorem setPw_same (m : GMap GoString (List w8)) (n : GoString) : setPw m n (m !! n) = m := by
+  apply GMap.ext; intro k
+  rw [setPw_lookup]; split
+  · next h => rw [h]
+  · rfl
+
 /-- `UnsafePutUser` of the record `ur`: its roles and its `NoPassword` (the store's view of a put,
-`authBatchTxLk`). Every put but `UserAdd`'s rewrites a user with the `Options` it read
-(`putUserRec_same`). -/
-def putUserRec (st : AuthState) (ur : UserRec) : AuthState :=
-  { putUser st ur.name ur.roles with noPwUsers := setNoPw st.noPwUsers ur.name ur.noPassword }
+`authBatchTxLk`), and what the caller says it knows of the record's password bytes (`k`: `pwKnown k ur`).
+Every put but `UserAdd`'s and `UserChangePassword`'s rewrites a user with the `Options` and the password it
+read (`putUserRec_same`). -/
+def putUserRec (st : AuthState) (ur : UserRec) (k : Option (List w8)) : AuthState :=
+  { putUser st ur.name ur.roles with
+    noPwUsers := setNoPw st.noPwUsers ur.name ur.noPassword
+    pws := setPw st.pws ur.name k }
 
-theorem putUserRec_same (st : AuthState) (ur : UserRec) (h : ur.noPassword = st.noPw ur.name) :
-    putUserRec st ur = putUser st ur.name ur.roles := by
-  unfold putUserRec putUser; rw [setNoPw_same _ _ _ h]
+theorem putUserRec_same (st : AuthState) (ur : UserRec) (k : Option (List w8))
+    (h : ur.noPassword = st.noPw ur.name) (hk : k = st.pws !! ur.name) :
+    putUserRec st ur k = putUser st ur.name ur.roles := by
+  subst hk
+  unfold putUserRec putUser; rw [setNoPw_same _ _ _ h, setPw_same]
 
-theorem putUserRec_noPw (st : AuthState) (ur : UserRec) (k : GoString) :
-    (putUserRec st ur).noPw k = if ur.name = k then ur.noPassword else st.noPw k :=
+theorem putUserRec_noPw (st : AuthState) (ur : UserRec) (o : Option (List w8)) (k : GoString) :
+    (putUserRec st ur o).noPw k = if ur.name = k then ur.noPassword else st.noPw k :=
   setNoPw_lookup _ _ _ _
 
-/-- `UserAdd`'s write: the user `name` with no roles and the `NoPassword` option `nob`. -/
+theorem putUserRec_pws (st : AuthState) (ur : UserRec) (o : Option (List w8)) (k : GoString) :
+    (putUserRec st ur o).pws !! k = if ur.name = k then o else st.pws !! k :=
+  setPw_lookup _ _ _ _
+
+/-- `UserChangePassword`'s write: what is known of `name`'s password. -/
+def changePw (st : AuthState) (name : GoString) (k : Option (List w8)) : AuthState :=
+  { st with pws := setPw st.pws name k }
+
+/-- A put of a user's record that changes only its password is `changePw`. -/
+theorem putUserRec_changePw (st : AuthState) (ur : UserRec) (k : Option (List w8))
+    (hr : st.users !! ur.name = some ur.roles) (hn : ur.noPassword = st.noPw ur.name) :
+    putUserRec st ur k = changePw st ur.name k := by
+  unfold putUserRec putUser changePw
+  rw [setNoPw_same _ _ _ hn, GMap.insert_id _ _ _ hr]
+
+/-- `UserAdd`'s write: the user `name` with no roles and the `NoPassword` option `nob`. The model says
+nothing of its password (`pws`), which no client needs. -/
 def addUser (st : AuthState) (name : GoString) (nob : Bool) : AuthState :=
-  { putUser st name [] with noPwUsers := setNoPw st.noPwUsers name nob }
+  { putUser st name [] with
+    noPwUsers := setNoPw st.noPwUsers name nob
+    pws := setPw st.pws name none }
 
 /-- `UnsafeDeleteUser`: the user record goes, and with it its `NoPassword` option (ledger 2026-12-11). -/
 def delUser (st : AuthState) (name : GoString) : AuthState :=
-  { st with users := GMap.delete name st.users, noPwUsers := GMap.delete name st.noPwUsers }
+  { st with users := GMap.delete name st.users, noPwUsers := GMap.delete name st.noPwUsers
+            pws := GMap.delete name st.pws }
 
 /-- `UnsafePutRole` of a record of the name with the permissions. -/
 def putRole (st : AuthState) (name : GoString) (ps : Role) : AuthState :=
@@ -198,12 +238,13 @@ open Classical in
 /-- `UserChangePassword(name)`, the request's password choice succeeding or not (`ok`:
 `selectPwOk` of its passwords): no such user (`ErrUserNotFound`); a user with a password
 (`NoPassword` false) whose choice fails (`ErrNoPasswordUser`); else the record rewritten with the same
-roles and options, the revision bumped. (nomode D3 follow-up (a), 2026-11-28: until then
+roles and options and the new password, the revision bumped; `k` is what the request fixes of the new password's
+stored bytes (`selectPwBytes`), a user with `NoPassword` storing none. (nomode D3 follow-up (a), 2026-11-28: until then
 `ErrNoPasswordUser` was a refusal outside the model.) -/
-def userChangePasswordF (name : GoString) (ok : Prop) (st : AuthState) : Outcome :=
+def userChangePasswordF (name : GoString) (ok : Prop) (k : Option (List w8)) (st : AuthState) : Outcome :=
   match st.users !! name with
   | none => .err .userNotFound
-  | some _ => if st.noPw name = true ∨ ok then .next (bump st) else .err .noPasswordUser
+  | some _ => if st.noPw name = true ∨ ok then .next (bump (changePw st name (if st.noPw name then none else k))) else .err .noPasswordUser
 
 /-- `UserGrantRole(user, role)`: no such user (`ErrUserNotFound`); a role other than `root` that
 does not exist (`ErrRoleNotFound`); a role the user has (nothing: "ignored"); else the user's
@@ -314,8 +355,8 @@ theorem permKeysOk_enabled (st : AuthState) (b : Bool) (h : permKeysOk st) :
 theorem permKeysOk_putUser (st : AuthState) (name : GoString) (roles : User) (h : permKeysOk st) :
     permKeysOk (putUser st name roles) := h
 
-theorem permKeysOk_putUserRec (st : AuthState) (ur : UserRec) (h : permKeysOk st) :
-    permKeysOk (putUserRec st ur) := h
+theorem permKeysOk_putUserRec (st : AuthState) (ur : UserRec) (k : Option (List w8))
+    (h : permKeysOk st) : permKeysOk (putUserRec st ur k) := h
 
 theorem permKeysOk_addUser (st : AuthState) (name : GoString) (nob : Bool) (h : permKeysOk st) :
     permKeysOk (addUser st name nob) := h

@@ -20,7 +20,7 @@ Passwords of at most 72 bytes without a NUL have one key only if they are equal 
 | `bcrypt.keyOf`, `record`, `paramsOk`, `isHashByOf`, `verdictBy`, `noCollisionBy` | the vocabulary |
 | `bcrypt.GenerateFromPassword.implOk` (CHANGED) | on success the bytes are `record cost salt (rawHash cost salt (keyOf p))` for some cost in 4..31 and 16-byte salt |
 | `bcrypt.CompareHashAndPassword.implOk` (CHANGED) | on `record cost salt (rawHash cost salt k)`: `nil` iff `rawHash cost salt (keyOf p)` is the same bytes; on other bytes, nothing |
-| `bcrypt.noCollision_aaPw` (NOT ON `lean`: lands with its first use, #101 7932979271; branch `p2-bcrypt-nocollision/2026-12-21`) | no cost and salt give `"w-pw1"` and `"w-pw2"` one hash |
+| `bcrypt.noCollision_aaPw` (NEW; first used by `RunAuthAdminLinked`, the old-password check, #101 item 6) | no cost and salt give `"w-pw1"` and `"w-pw2"` one hash |
 
 The two specs assume no absence of collisions. Only the new axiom does, of one fixed pair.
 

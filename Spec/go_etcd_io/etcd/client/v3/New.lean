@@ -74,6 +74,21 @@ abbrev clientv3.New.specO : Prop :=
         clientF cl go!"cfg" ↦□ cfg) ∨
       ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
 
+/-- **`clientv3.New(cfg)` of a user name and a password says what `Authenticate` answered** (#101 item 6, the old-password
+check, 2026-12-21): `New.maintSpec`, and on success the fact `F` that `Authenticate` gives for these credentials
+(`authTokRegF`: with a token, and with `ErrAuthNotEnabled`, the only error `getToken` turns into success). So a client is
+never built on credentials every member refuses. -/
+abbrev clientv3.New.specF : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 30)] (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) (V : WEnv GF)
+    (P : GoString → IProp GF) (F : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗ (clientCfgOk cfg eps ∗
+      clientAuthPre cfg eps P ∗ ⌜cfg.Username' ≠ [] ∧ cfg.Password' ≠ []⌝ ∗
+      authTokRegF eps cfg.Username' cfg.Password' P F) }}
+    (App (Val (@! go_etcd_io.etcd.client.v3.New)) (Val #cfg))
+  {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ isNewClient cl eps V ∗ clientTokAt cl eps P ∗
+        clientF cl go!"cfg" ↦□ cfg ∗ clientMaintenance cl eps cfg ∗ □ F) ∨
+      ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
+
 end spec
 
 end EtcdGrove

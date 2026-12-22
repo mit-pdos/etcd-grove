@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.auth.Reads
+public import Proof.go_etcd_io.etcd.server.v3.auth.PwChecked
 
 @[expose] public section
 
@@ -30,16 +31,18 @@ without spaces (`auth.tokPrefixOk`, required for an `Authenticate` entry) or `Er
 `Revision()` returns. In the store's mode `M` (#84 part 2, (a1)/(a2), 2026-12-06), `CheckPassword`'s
 answer (`auth.passwordChecked`: on success auth enabled, the user present at the revision) and
 `auth.notEnabled` (its `ErrAuthNotEnabled` only with auth off at a recorded state); until then nothing of
-its success. Nothing of `Revision`'s verdict (the token's issue is the apply thread's). Of the kind of `isReqAuth` (`InvRequest.lean`; a module of its own so that the
+its success. For a caller with a lower bound `n` of the published index, `auth.loginOkIf` (the login good at a
+state no older than `n`; #101 item 6). Nothing of `Revision`'s verdict (the token's issue is the apply thread's). Of the kind of `isReqAuth` (`InvRequest.lean`; a module of its own so that the
 request path's modules do not rebuild); of the real store, `authnStoreOk_of_authInv`
 (`AuthReqDerive.lean`), exported with auth on only (with auth off the store is `NewAuthStore`'s
 axiom, which states no such clause). -/
 def authnStoreOk (M : auth.AuthMode) (st : GoInterface) (RD : IProp GF) : IProp GF :=
   iprop(∃ ai : GoInterfaceOk, ⌜st = GoInterface.ok ai⌝ ∗
-    □ (∀ (name pw : GoString),
-      {{ RD }} (App (App (Val #(methods ai.ty go!"CheckPassword" ai.v)) (Val #name)) (Val #pw))
+    □ (∀ (name pw : GoString) (n : Nat),
+      {{ RD ∗ auth.authPubLbM M n }} (App (App (Val #(methods ai.ty go!"CheckPassword" ai.v)) (Val #name)) (Val #pw))
       {{ (rev : w64) (err : GoInterface), RET (PairV #rev #err); RD ∗ applyErrIs err ∗
-        auth.passwordChecked M name rev err ∗ auth.notEnabled M err }}) ∗
+        auth.passwordChecked M name rev err ∗ auth.notEnabled M err ∗
+        auth.loginOkIf M n name pw err }}) ∗
     □ ({{ True }} (App (Val #(methods ai.ty go!"GenTokenPrefix" ai.v)) (Val #()))
       {{ (pre : GoString) (err : GoInterface), RET (PairV #pre #err);
           ⌜err = GoInterface.nil ∧ auth.tokPrefixOk pre⌝ ∨ auth.authErrOf .authFailed err }}) ∗

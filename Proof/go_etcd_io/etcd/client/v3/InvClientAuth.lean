@@ -131,6 +131,36 @@ instance authTokReg_persistent (eps : List GoString) (u pw : GoString) (P : GoSt
     Persistent (authTokReg eps u pw P) := by
   unfold authTokReg; infer_instance
 
+/-- `authnCallOut` with the call's error outcome at `ErrAuthNotEnabled` (`authOffOut`; #101 item 6, 2026-12-21). -/
+def authnCallOutE (Q : GoString → IProp GF) (Ψe : GoString → IProp GF) (resp : Loc) (err : GoInterface) : IProp GF :=
+  iprop((⌜err = GoInterface.nil⌝ ∗ ∃ t, pbAuthenticateResponse.recv resp t ∗ Q t) ∨
+    (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err ∗ errCellOk err ∗ authOffOut Ψe err))
+
+/-- **The outcome of the `*authClient`'s `Authenticate`** (#101 item 6), whose error went through `ContextError`: it has a
+description `d`, at `ErrAuthNotEnabled`'s it is that variable's value (what `errors.Is` finds), and there the
+caller's outcome `Ψe d`. -/
+def authnApiOut (Q : GoString → IProp GF) (Ψe : GoString → IProp GF) (resp : Loc)
+    (err : GoInterface) : IProp GF :=
+  iprop((⌜err = GoInterface.nil⌝ ∗ ∃ t, pbAuthenticateResponse.recv resp t ∗ Q t) ∨
+    (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err ∗ errCellOk err ∗
+      ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
+        (⌜d ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ ∨ etcdErrorVarLaw err d) ∗
+        (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ Ψe d)))
+
+/-- **`Authenticate` gives `F`** at the endpoints `eps` (persistent; #101 item 6): the method is registered there with a spec
+whose reply to `(u, pw)`, at any attempt, is a token meeting `P`, with `F`, and whose `ErrAuthNotEnabled` comes with `F` too:
+the fact a client built with these credentials rests on. (`F` for the old-password check: at a log extending the caller's
+prefix, auth is off or `pw` matches `u`'s stored hash.) -/
+def authTokRegF (eps : List GoString) (u pw : GoString) (P : GoString → IProp GF) (F : IProp GF) : IProp GF :=
+  iprop(∃ Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse,
+    isGrpcRpcsMd eps authnMethod Spec ∗
+    □ ▷ ∀ md, Spec md (u, pw) (fun t => iprop(□ P t ∗ □ F))
+      (fun d => iprop(⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ □ F)))
+
+instance authTokRegF_persistent (eps : List GoString) (u pw : GoString) (P : GoString → IProp GF) (F : IProp GF) :
+    Persistent (authTokRegF eps u pw P F) := by
+  unfold authTokRegF; infer_instance
+
 /-! ## What the token fetch needs -/
 
 /-- **What `getToken` reads of the `*Client` `c` and relies on** (persistent; see the file
@@ -301,6 +331,52 @@ def clientReady (c conn : Loc) (eps : List GoString) : IProp GF :=
 instance clientReady_persistent (c conn : Loc) (eps : List GoString) :
     Persistent (clientReady (GF := GF) c conn eps) := by
   unfold clientReady; infer_instance
+
+/-- `clientReady` at the tokens' predicate `P` (persistent; #101 item 6). -/
+def clientReadyP (c conn : Loc) (eps : List GoString) (P : GoString → IProp GF) : IProp GF :=
+  iprop(∃ api : Loc,
+    structFieldRef go_etcd_io.etcd.client.v3.Client go!"Auth" c ↦□
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty) #api :
+        GoInterface) ∗
+    authObjS api conn ∗ clientAuthAt c eps P)
+
+instance clientReadyP_persistent (c conn : Loc) (eps : List GoString) (P : GoString → IProp GF) :
+    Persistent (clientReadyP (GF := GF) c conn eps P) := by
+  unfold clientReadyP; infer_instance
+
+/-- **What a token fetch that must give `F` takes** (persistent; #101 item 6): the client `c` has no token, a user name and a
+password, and `Authenticate` gives `F` for them (`authTokRegF`). `none`: nothing. -/
+def tokFactPre (c : Loc) (eps : List GoString) (P : GoString → IProp GF) : _root_.Option (IProp GF) → IProp GF
+  | none => iprop(True)
+  | some F => iprop(∃ u pw : GoString,
+      structFieldRef go_etcd_io.etcd.client.v3.Client go!"Username" c ↦□ u ∗
+      structFieldRef go_etcd_io.etcd.client.v3.Client go!"Password" c ↦□ pw ∗
+      structFieldRef go_etcd_io.etcd.client.v3.Client go!"Token" c ↦□ ([] : GoString) ∗
+      ⌜u ≠ [] ∧ pw ≠ []⌝ ∗ authTokRegF eps u pw P F)
+
+instance tokFactPre_persistent (c : Loc) (eps : List GoString) (P : GoString → IProp GF)
+    (Fo : _root_.Option (IProp GF)) : Persistent (tokFactPre c eps P Fo) := by
+  cases Fo <;> unfold tokFactPre <;> infer_instance
+
+/-- The fact asked for, if any. -/
+def tokFact : _root_.Option (IProp GF) → IProp GF
+  | none => iprop(True)
+  | some F => iprop(□ F)
+
+instance tokFact_persistent (Fo : _root_.Option (IProp GF)) : Persistent (tokFact Fo) := by
+  cases Fo <;> unfold tokFact <;> infer_instance
+
+/-- **What a configuration's client that must give `F` takes** (persistent; #101 item 6): `tokFactPre`'s, of `cfg`'s user name
+and password. -/
+def newAuthFact (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) (P : GoString → IProp GF) :
+    _root_.Option (IProp GF) → IProp GF
+  | none => iprop(True)
+  | some F => iprop(⌜cfg.Username' ≠ [] ∧ cfg.Password' ≠ []⌝ ∗
+      authTokRegF eps cfg.Username' cfg.Password' P F)
+
+instance newAuthFact_persistent (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString)
+    (P : GoString → IProp GF) (Fo : _root_.Option (IProp GF)) : Persistent (newAuthFact cfg eps P Fo) := by
+  cases Fo <;> unfold newAuthFact <;> infer_instance
 
 /-! ## The gate -/
 

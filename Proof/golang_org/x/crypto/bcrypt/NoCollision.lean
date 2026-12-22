@@ -1,8 +1,6 @@
 /-
-What bcrypt's specs give of a stored hash: its own password is accepted, and another one is refused when the
-two do not collide (`bcrypt.NoCollision`, a hypothesis here). The axiom that the `authAdmin` workload's two
-passwords do not collide, `bcrypt.noCollision_aaPw`, is kept off `lean` until a proof uses it (coordinator-E, #101
-7932979271; branch `p2-bcrypt-nocollision/2026-12-21`). (#101: zeldovich, and
+**The no-collision axiom of `etcd/dist`'s `authAdmin` workload**: bcrypt's hashes of the two passwords it
+gives the user `w` never collide, and what follows from it with bcrypt's specs. (#101: zeldovich, and
 coordinator-E 7931752491 for the form; `notes/axiom-review/bcrypt-nocollision.md`, 2026-12-21.) Lean-first.
 -/
 module
@@ -17,8 +15,17 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-/-- `authAdmin`'s two passwords do not collide at the model's hash function: the witness of
-`bcrypt.noCollision_aaPw`. -/
+/-- **Trust boundary (a cryptographic assumption)**: no cost and 16-byte salt give the passwords `"w-pw1"` and
+`"w-pw2"` (`examples/etcd/dist/client/authadmin.go`'s `aaPw1`, `aaPw2`) one bcrypt hash.
+
+**Why assume it.** It is a statement of two fixed passwords with different keys, not "different passwords never
+match", which is false. Nobody can check it, but it is very probably true: for a random function with 184-bit
+values, some salt (2^128 of them) and cost (28) breaks it with probability about 2^-51.
+**Consistent**: `bcrypt.noCollision_aaPw_witness`, at the hash function of the witnesses of bcrypt's two other
+axioms. **Never state it of two passwords with one key**: `bcrypt.not_noCollisionBy_of_keyOf_eq`. -/
+axiom bcrypt.noCollision_aaPw : bcrypt.NoCollision go!"w-pw1" go!"w-pw2"
+
+/-- `bcrypt.noCollision_aaPw` at the model's hash function. -/
 theorem bcrypt.noCollision_aaPw_witness : bcrypt.noCollisionBy bcrypt.modelHash go!"w-pw1" go!"w-pw2" := by
   intro cost salt _
   unfold bcrypt.modelHash

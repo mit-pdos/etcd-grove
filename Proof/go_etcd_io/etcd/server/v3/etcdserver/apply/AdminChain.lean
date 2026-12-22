@@ -161,7 +161,7 @@ five that may append to the history `hs`, the cap's permission for their step (`
       auth.tokFresh γa (auth.simpleTok pre x) n ∗ ⌜1 ≤ uint.Z x⌝)
   | .authDisable => auth.capNextM (.on γa) hs (auth.ownFlagR auth.authDisableF)
   | .userDelete n => auth.capNextM (.on γa) hs (auth.ownFlagR (fun en => auth.userDeleteF en n))
-  | .userChangePassword n pw hpw => auth.capNextM (.on γa) hs (auth.stepOf (auth.userChangePasswordF n (auth.selectPwOk pw hpw)))
+  | .userChangePassword n pw hpw => auth.capNextM (.on γa) hs (auth.stepOf (auth.userChangePasswordF n (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw)))
   | .userRevokeRole n ro =>
       auth.capNextM (.on γa) hs (auth.ownFlagR (fun en => auth.userRevokeRoleF en n ro))
   | .roleDelete ro => auth.capNextM (.on γa) hs (auth.ownFlagR (fun en => auth.roleDeleteF en ro))
@@ -198,7 +198,7 @@ kept the authority (`AdminReq.result_keep`): an error, or `AuthEnable` already e
         auth.noExtra err ∗
       ⌜err = GoInterface.nil → resp ≠ null⌝ ∗ ⌜k → err ≠ GoInterface.nil⌝)
   | .userChangePassword n pw hpw =>
-      iprop(auth.adminOutX (.on γa) (Own γa) hs (auth.stepOf (auth.userChangePasswordF n (auth.selectPwOk pw hpw))) auth.noExtra err ∗
+      iprop(auth.adminOutX (.on γa) (Own γa) hs (auth.stepOf (auth.userChangePasswordF n (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ ∗ ⌜k → err ≠ GoInterface.nil⌝)
   | .userRevokeRole n ro => iprop(∃ en : Bool, auth.enabledVerdict M en ∗
       auth.adminOutX (.on γa) (Own γa) hs (flagR M en (auth.stepOf (auth.userRevokeRoleF en n ro)))

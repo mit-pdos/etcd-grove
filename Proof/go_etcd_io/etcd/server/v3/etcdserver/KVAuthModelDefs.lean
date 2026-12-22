@@ -84,7 +84,7 @@ def adminStateR (rq : apply.IRRModel) (st st' : auth.AuthState) : Prop :=
     | .authUserChangePassword =>
         match rq.authUserChangePassword with
         | some m =>
-            authRelState (auth.stepOf (auth.userChangePasswordF m.name (auth.selectPwOk m.password m.hashed))) st st'
+            authRelState (auth.stepOf (auth.userChangePasswordF m.name (auth.selectPwOk m.password m.hashed) (auth.selectPwBytes m.password m.hashed))) st st'
         | none => st' = st
     | .authUserRevokeRole =>
         match rq.authUserRevokeRole with
@@ -117,7 +117,7 @@ def adminStepO (rq : apply.IRRModel) (st : auth.AuthState) (o : auth.Outcome) : 
   | .authUserDelete => ∃ n, rq.authUserDelete = some n ∧ auth.stepOf (auth.userDeleteF st.enabled n) st o
   | .authUserChangePassword =>
       ∃ m, rq.authUserChangePassword = some m ∧
-        auth.stepOf (auth.userChangePasswordF m.name (auth.selectPwOk m.password m.hashed)) st o
+        auth.stepOf (auth.userChangePasswordF m.name (auth.selectPwOk m.password m.hashed) (auth.selectPwBytes m.password m.hashed)) st o
   | .authUserRevokeRole =>
       ∃ n ro, rq.authUserRevokeRole = some (n, ro) ∧
         auth.stepOf (auth.userRevokeRoleF st.enabled n ro) st o

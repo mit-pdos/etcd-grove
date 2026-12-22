@@ -24,19 +24,19 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `rac.Authenticate(ctx, in, opts...)` on a `*retryAuthClient` over a stub on a connection to
 `addr`: `rac.ac.Authenticate(ctx, in, opts...)` (no retry option added): the call's answer
-(`authnCallOut`). -/
+(`authnCallOutE`). -/
 abbrev retryAuthClient.Authenticate.spec : Prop :=
   ∀ (rac conn : Loc) (addr : List GoString)
-    (Spec : GrpcSpec (GF := GF) pbAuthenticateRequest pbAuthenticateResponse)
-    (Φ : GoString → IProp GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+    (Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse)
+    (Φ Ψe : GoString → IProp GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (inp : Loc) (m : (pbAuthenticateRequest (GF := GF)).M) (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryAuthAt rac conn ∗
-      isEtcdConn conn addr ∗ isGrpcRpcs addr authnMethod Spec ∗ □ ▷ Spec m Φ ∗ ctxOk ctx cd ∗
+      isEtcdConn conn addr ∗ isGrpcRpcsMd addr authnMethod Spec ∗ □ ▷ (∀ md, Spec md m Φ Ψe) ∗ ctxOk ctx cd ∗
       (pbAuthenticateRequest (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
       ⌜(pbAuthenticateRequest (GF := GF)).wireLen m < grpcMsgMax⌝) }}
     (App (App (App (Val (rac @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryAuthClient.ty @!!
         go!"Authenticate")) (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((pbAuthenticateRequest (GF := GF)).send inp m ∗ authnCallOut Φ resp err) }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((pbAuthenticateRequest (GF := GF)).send inp m ∗ authnCallOutE Φ Ψe resp err) }}
 
 end spec
 

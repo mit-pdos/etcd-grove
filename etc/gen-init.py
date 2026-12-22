@@ -3045,6 +3045,11 @@ initializers (`error.go`, `metadatafields.go`) are untranslated: the trust-bound
             'ipersist HErrGRPCCompacted', 'ipersist HerrStringToError',
             'ipersist HErrUserEmpty', 'ipersist HErrInvalidAuthToken', 'ipersist HErrAuthOldRevision',
             'ipersist HErrGRPCNotSupportedForLearner', 'ipersist HErrNoLeader', 'ipersist HErrAuthNotEnabled',
+            # (#101 item 6, 2026-12-21) `ErrAuthNotEnabled` is `Error` of its entry: its description and code
+            'ihave #HANE : (go_etcd_io.etcd.cache.v3.etcdErrorVarIs ErrAuthNotEnabled',
+            '    go_etcd_io.etcd.cache.v3.authNotEnabledDesc : IProp GF) $$ []',
+            '· unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc',
+            '  iapply IErrAuthNotEnabled $$ HErrAuthNotEnabled',
             'ipersist HErrClusterIDMismatch',
             # (kvscw, #84, 2026-12-05) the client-side KV refusals
             'ipersist HErrKeyNotFound', 'ipersist HErrDuplicateKey', 'ipersist HErrTooManyOps',
@@ -3478,7 +3483,7 @@ for x, g in _RPC_ERRS.items():
     st += ['try wp_auto']
     if g in _RPC_KEYS:
         st += [f'wp_apply (EtcdGrove.rpctypes.Error.wp_initErr {_RPC_ED} {_RPC_ARGS} e{g} _)',
-               f'    $$ [${_RPCST} $HerrStringToError $Hesm $MS $MD $O{g} $DR{g}] as %x{x} ⟨%X{x}, #S{x}⟩',
+               f'    $$ [${_RPCST} $HerrStringToError $Hesm $MS $MD $O{g} $DR{g}] as %x{x} ⟨%X{x}, #S{x}, ' + ('#I' + x if x == 'ErrAuthNotEnabled' else '-') + '⟩',
                '· ipureintro',
                '  repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))']
         if x in ('ErrFutureRev', 'ErrCompacted'):

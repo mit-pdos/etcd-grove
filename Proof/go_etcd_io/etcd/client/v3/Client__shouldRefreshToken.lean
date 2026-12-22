@@ -53,7 +53,7 @@ theorem Client.shouldRefreshToken.wp_proof
   · iapply HΦ; ipureintro; intro h; cases h
   wp_apply wp_rpctypes_Error err m $$ [$Hse $Hm] as %e1 ⟨%Hne1, #Hse1, -, #Hd1, -⟩
   · ipureintro; exact Hne
-  wp_apply (wp_Is e1 _ (some (m, xUE.desc')) (Or.inl ⟨xUE, rfl⟩)) $$ [$Herrs $Hse1] as %b1 %Hb1
+  wp_apply (wp_Is e1 _ (some (m, xUE.desc')) (Or.inl ⟨xUE, rfl⟩)) $$ [$Herrs $Hse1] as %b1 ⟨%Hb1, -⟩
   · -- (#45) and the target's description
     isplitr
     · iapply go_etcd_io.etcd.cache.v3.isDescs_some $$ Hd1 DUE
@@ -64,7 +64,7 @@ theorem Client.shouldRefreshToken.wp_proof
     rotate_left
     · wp_apply wp_rpctypes_Error err m $$ [$Hse $Hm] as %e2 ⟨%Hne2, #Hse2, -, #Hd2, -⟩
       · ipureintro; exact Hne
-      wp_apply (wp_Is e2 _ (some (m, xIA.desc')) (Or.inl ⟨xIA, rfl⟩)) $$ [$Herrs $Hse2] as %b2 %Hb2
+      wp_apply (wp_Is e2 _ (some (m, xIA.desc')) (Or.inl ⟨xIA, rfl⟩)) $$ [$Herrs $Hse2] as %b2 ⟨%Hb2, -⟩
       · -- (#45) and the target's description
         isplitr
         · iapply go_etcd_io.etcd.cache.v3.isDescs_some $$ Hd2 DIA
@@ -73,7 +73,7 @@ theorem Client.shouldRefreshToken.wp_proof
       · wp_auto
         wp_apply wp_rpctypes_Error err m $$ [$Hse $Hm] as %e3 ⟨%Hne3, #Hse3, -, #Hd3, -⟩
         · ipureintro; exact Hne
-        wp_apply (wp_Is e3 _ (some (m, xAO.desc')) (Or.inl ⟨xAO, rfl⟩)) $$ [$Herrs $Hse3] as %b3 %Hb3
+        wp_apply (wp_Is e3 _ (some (m, xAO.desc')) (Or.inl ⟨xAO, rfl⟩)) $$ [$Herrs $Hse3] as %b3 ⟨%Hb3, -⟩
         · -- (#45) and the target's description
           isplitr
           · iapply go_etcd_io.etcd.cache.v3.isDescs_some $$ Hd3 DAO

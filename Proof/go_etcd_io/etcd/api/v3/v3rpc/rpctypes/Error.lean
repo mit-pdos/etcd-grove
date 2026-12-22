@@ -97,7 +97,10 @@ theorem rpctypes.Error.wp_gen (P : IProp GF) [Persistent P]
             err' = interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∧ x.desc' = m) ∧
           ((M !! m).isSome →
           ∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
-            err' = interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∧ x.desc' = m)⌝ }} := by
+            err' = interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∧ x.desc' = m)⌝ ∗
+        etcdErrorVarLaw err' m ∗
+        -- (#101 item 6) a variable set to the result is `Error` of the entry
+        ((⌜M !! m = none⌝) ∨ □ ∀ X : GoString, globalAddr X ↦□ err' -∗ etcdErrorVarIs X m) }} := by
   intro err m
   wp_start as ⟨#HP, #Hmg, #HM, #Hmv, #Hmd, %Hne, #Hok, #Hm⟩
   ihave #Hst := hP $$ HP
@@ -122,8 +125,13 @@ theorem rpctypes.Error.wp_gen (P : IProp GF) [Persistent P]
     · iintro !> #H; iexact H
     isplitl
     · ipureintro; exact id
-    ipureintro
-    exact ⟨Or.inl rfl, fun h => by simp at h⟩
+    isplitl
+    · ipureintro
+      exact ⟨Or.inl rfl, fun h => by simp at h⟩
+    isplitl
+    · iapply (etcdErrorVarLaw_none _ m mref M hk)
+      iframe Hmg HM
+    · ileft; ipureintro; first | exact hk | trivial
   | some v =>
     simp only [Option.getD_some, Option.isSome_some]
     wp_auto
@@ -158,8 +166,18 @@ theorem rpctypes.Error.wp_gen (P : IProp GF) [Persistent P]
       isplitl
       · ipureintro; intro _
         exact errPtrOk_of_ty _ (by simp [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty])
-      ipureintro
-      exact ⟨Or.inr ⟨_, rfl, rfl⟩, fun _ => ⟨_, rfl, rfl⟩⟩
+      isplitl
+      · ipureintro
+        exact ⟨Or.inr ⟨_, rfl, rfl⟩, fun _ => ⟨_, rfl, rfl⟩⟩
+      isplitl
+      · iapply (etcdErrorVarLaw_of _ mref M _ hk)
+        iframe Hmg HM HcFE
+      · iright
+        unfold etcdErrorVarIs
+        iintro !> %X #HX
+        iexists _, mref, M, _
+        iframe HX Hmg HM HcFE
+        ipureintro; exact ⟨rfl, hk⟩
     · wp_auto
       wp_apply HMsg
       wp_apply HCode
@@ -179,8 +197,18 @@ theorem rpctypes.Error.wp_gen (P : IProp GF) [Persistent P]
       isplitl
       · ipureintro; intro _
         exact errPtrOk_of_ty _ (by simp [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty])
-      ipureintro
-      exact ⟨Or.inr ⟨_, rfl, rfl⟩, fun _ => ⟨_, rfl, rfl⟩⟩
+      isplitl
+      · ipureintro
+        exact ⟨Or.inr ⟨_, rfl, rfl⟩, fun _ => ⟨_, rfl, rfl⟩⟩
+      isplitl
+      · iapply (etcdErrorVarLaw_of _ mref M _ hk)
+        iframe Hmg HM HcFE
+      · iright
+        unfold etcdErrorVarIs
+        iintro !> %X #HX
+        iexists _, mref, M, _
+        iframe HX Hmg HM HcFE
+        ipureintro; exact ⟨rfl, hk⟩
 
 theorem rpctypes.Error.wp_proof
     (wp_ErrorDesc : rpctypes.ErrorDesc.spec (GF := GF) (hG := hG))
@@ -199,7 +227,7 @@ theorem rpctypes.Error.wp_proof
     iintro #Hrpc
     iPkgInit
   wp_apply (rpctypes.Error.wp_gen _ hP wp_ErrorDesc wp_FromError wp_EErr mref M Hty err m)
-    $$ [$Hrpc $Hmg $HM $Hmv $Hmd $Hok $Hm] as %err' ⟨%H1, #H2, %H3, #H4, #H5, %H6, %H7⟩
+    $$ [$Hrpc $Hmg $HM $Hmv $Hmd $Hok $Hm] as %err' ⟨%H1, #H2, %H3, #H4, #H5, %H6, %H7, #H8, -⟩
   · ipureintro; exact Hne
   iapply HΦ
   iframe #
@@ -229,18 +257,25 @@ theorem rpctypes.Error.wp_initErr
     {{ (x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError),
         RET #(interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x);
         ⌜x.desc' = d⌝ ∗
-        errorStringSpec ⟨go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty, #x⟩ }} := by
+        errorStringSpec ⟨go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty, #x⟩ ∗
+        -- (#101 item 6) a variable set to it is `Error` of the entry
+        (□ ∀ X : GoString, globalAddr X ↦□
+          interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x -∗ etcdErrorVarIs X d) }} := by
   wp_start_folded as ⟨#Hmg, #HM, #Hmv, #Hmd, #Hok, #Hd, %hk⟩
   ihave #Hst : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status $$ []
   · iPkgInit
   wp_apply (rpctypes.Error.wp_gen _ (by iintro #H; iexact H) wp_ED wp_FromError wp_EErr mref M Hty
       (GoInterface.ok e) d) $$ [$Hst $Hmg $HM $Hmv $Hmd $Hok $Hd]
-    as %err' ⟨-, #Hs', -, -, -, -, %Hx⟩
+    as %err' ⟨-, #Hs', -, -, -, -, %Hx, -, #Hvar⟩
   · ipureintro; simp
   obtain ⟨x, rfl, hx⟩ := Hx.2 hk
   iapply HΦ
   isplitr
   · ipureintro; exact hx
+  isplitr; rotate_left
+  · icases Hvar with (%hn | #Hvar)
+    · rw [hn] at hk; exact absurd hk (by simp)
+    · iexact Hvar
   · ihave ⟨%m', #Hm'⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_msg _ $$ Hs'
     iapply go_etcd_io.etcd.cache.v3.errorMsgIs_errorStringSpec
     iapply Hm'

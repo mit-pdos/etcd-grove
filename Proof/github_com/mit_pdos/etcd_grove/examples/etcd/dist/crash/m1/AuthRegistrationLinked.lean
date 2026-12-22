@@ -108,7 +108,7 @@ theorem Serve_dist.servesOnAt [HasExt reflectExt]
   ihave #Hadmin : memberAdmV (srvTLSId s) ρ (memberView Γ γa) mid $$ []
   · iunfold memberAdmV; simp only [memberView]; iframe Htls Hupd Hraft
   ihave #HadminRuns := authAdminRuns_of_server pa s E ρ ρ.rd mid il im iu
-      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty, #stl⟩ γa hM HL Γ hk hh hr hc $$ []
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty, #stl⟩ γa hM HL Γ hk hh hr hc hk hh hr $$ []
   · iframe #
   ihave %hws := etcdstart.kv_wsIface_of_cfg s E cfg C $$ [$Hsf $Hcfg]
   imodintro
