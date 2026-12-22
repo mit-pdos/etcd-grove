@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.StateOk
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchPos
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPfxDist
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.RangeStreamSpec
+public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 
 @[expose] public section
 
@@ -189,6 +190,18 @@ theorem chunksInv_nil (SK : List EtcdKv) (len : Nat) (N : w64) (MO : Bool) :
     chunksInv SK len N MO [] rangeRespEmpty := by
   unfold chunksInv
   refine ⟨rfl, rfl, Or.inl ⟨rfl, rfl, rfl, by simp [rsKvsLen, rsKvs]⟩⟩
+
+/-- `checkStream`'s request (`GetStream`/`Get` of compact's prefix, a non-empty key, with `WithPrefix()`, `WithRev(rev)`,
+`WithLimit(n)`): its sort is the key order, it has no revision filter and is not count-only, at `rev`. -/
+abbrev csOpts (rev n : w64) : List (OpFull → OpFull) := [withPrefixM, withRevM rev, withLimitM n]
+
+theorem csOp_facts (key : GoString) (hk : key ≠ []) (rev n : w64) :
+    rstream.exactOrd (rangeWireOf (opGetModel key (csOpts rev n))) ∧
+      (rangeWireOf (opGetModel key (csOpts rev n))).base.countOnly = false ∧
+      (rangeWireOf (opGetModel key (csOpts rev n))).base.rev = rev := by
+  unfold rstream.exactOrd txn.hasRevFilters
+  simp [rangeWireOf, opGetModel, opFold, withPrefixM, withRevM, withLimitM, OpFull.getInit, txn.rangeOpOf,
+    hk, sortOrderWire, sortTargetWire, OpFull.newOp, OpModel.zero]
 
 end pure
 
