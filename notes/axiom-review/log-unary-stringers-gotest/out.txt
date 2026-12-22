@@ -55,5 +55,26 @@
     stringers_test.go:43: txn, a Compare: panics as expected: runtime error: slice bounds out of range [-1:]
     stringers_test.go:43: txn, a range op: panics as expected: runtime error: slice bounds out of range [-1:]
 --- PASS: TestOpenUnknown
+=== RUN   TestNilFieldsAllowed
+    stringers_test.go:239: DeleteRange: nil Key, RangeEnd, unknown fields: "prev_kv:true"
+    stringers_test.go:240: DeleteRange: Key set, RangeEnd nil: "key:\"k\""
+    stringers_test.go:243: DeleteRange: unknown fields set to nil: "key:\"k\""
+    stringers_test.go:244: loggablePut: nil Key and nil Value: "lease:1 "
+    stringers_test.go:245: loggablePut: Key set, nil Value: "key:\"k\" "
+    stringers_test.go:246: loggablePut: nil Key, Value set: "value_size:1 "
+    stringers_test.go:247: txn: nil Compare, Success, Failure slices: "compare:<> success:<> failure:<>"
+    stringers_test.go:248: txn: nil bytes in every compare, put, range, delete: "compare:< target:VALUE > success:<request_put:<> request_range:{} request_delete_range:{} request_tx... (148 bytes)"
+--- PASS: TestNilFieldsAllowed
+=== RUN   TestExcludedTxnNilMembers
+    stringers_test.go:270: RequestRange holding nil: "compare:<> success:<> failure:<request_range:{}>"
+    stringers_test.go:271: RequestDeleteRange holding nil: "compare:<> success:<> failure:<request_delete_range:{}>"
+    stringers_test.go:261: typed nil *RequestOp_RequestPut: PANICS: runtime error: invalid memory address or nil pointer dereference
+    stringers_test.go:261: typed nil *RequestOp_RequestTxn: PANICS: runtime error: invalid memory address or nil pointer dereference
+    stringers_test.go:274: typed nil *RequestOp_RequestRange: "compare:<> success:<> failure:<>"
+    stringers_test.go:261: typed nil *Compare_Value: PANICS: runtime error: invalid memory address or nil pointer dereference
+    stringers_test.go:276: typed nil *Compare_ModRevision: "compare:<> success:<> failure:<>"
+    stringers_test.go:261: nil RequestOp, nested: PANICS: runtime error: invalid memory address or nil pointer dereference
+    stringers_test.go:278: RequestOp with no request: "compare:<> success:<> failure:<>"
+--- PASS: TestExcludedTxnNilMembers
 PASS
-ok  	stringerstest	40.387s
+ok  	stringerstest	39.586s

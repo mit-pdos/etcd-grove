@@ -99,20 +99,21 @@ which copies `Lease` and `IgnoreLease` into two independent fields that are prin
 in the stringers looks at either. A nested transaction goes through the same `String` recursively. Tested: such a put at
 the top, and in both branches 50 transactions deep.
 
-Nil entries do panic: a nil request, a nil `Compare`, a nil `RequestOp`, a nil `RequestPut` and a nil nested transaction
-each dereference nil (tested). Both predicates exclude all five at every depth, so nothing was dropped there. A
+Nil slices and nil byte fields are fine, and the premise allows them (`TestNilFieldsAllowed`). Nil entries do panic: a nil request, a nil `Compare`, a nil `RequestOp`, a nil `RequestPut` and a nil nested transaction
+each dereference nil (tested), as do typed-nil put, transaction and value-compare wrappers
+(`TestExcludedTxnNilMembers`). Both predicates exclude all five at every depth, so nothing was dropped there. A
 `RequestOp` whose oneof is unset is fine in Go (tested) and also outside both predicates.
 
 ## The fingerprints that only moved
 
-43 axioms besides the one above. Compared constant by constant (`tcb-report.py`'s `dh` lines), `lean` `14234ac57ad` against
-`9be81392f63`, whose `putRequestIs` lacked the unknown fields (below). "Less" means the axiom asks more of its user. The four
-KV *response* registrations also differ in that comparison: that is `client.kvIsK`, `lean`'s own approved change.
+43 axioms besides the one above. Compared constant by constant (`tcb-report.py`'s `dh` lines), `lean` `e574384a785` against
+this branch merged with it (`5d57dfbc1cd`); the positions computed by a polarity walk of all 44. "Less" means the axiom asks more
+of its user.
 
 | changed definition | axioms | claims |
 |---|---|---|
-| `pbPutRequest`, `pbRangeRequest`, `pbDeleteRangeRequest`, `pbTxnRequest`: `recv` gains `∃ c, xReqRoC r c` | `pbPutRequestT_reg`, `pbRangeRequestT_reg`, `v3rpc.pbRangeRequestST_reg`, `pbDeleteRangeRequestT_reg`, `pbTxnRequestT_reg` (5) | **MORE**: a decoded request comes frozen, with its hidden cells in protobuf's invariant and `ufWire` unknown fields. True: grpc decodes into a fresh message that only protobuf's runtime writes afterwards, atomically; the `*_reqSat` theorems build each `recv` from the fresh message's cells |
-| `txn.putRequestIs`: the invariant on `sizeCache` alone becomes protobuf's `pbCacheInv` (`state`, `sizeCache`, the size flag) at the message's unknown fields, now `↦□` | in the premise: `proto.Size.wp_proof`, `proto.MarshalIRR.coreOk`, `txn.WarnOfExpensiveRequest.implOk`, `txn.WarnOfFailedRequest.implOk`, `EtcdServer.leaseTimeToLive.implOk`, `.implOk_peerProto` (through the server's invariant). In the premise of a method the result carries: `storage.NewBackendQuota.wp_proof` (`isQuota`, `quotaReqOk`) (7) | **Neither implies the other** formally (another invariant name); in substance less, since it asks for `state` and the unknown fields too, which `Size` and `Marshal` touch and the old premise did not give. New duty of the callee: keep the flag, that is store the true size. It does, the fields being frozen. The two `pb{Put,Txn}RequestT_reg` above have it in their conclusion |
+| `pbPutRequest`, `pbRangeRequest`, `pbDeleteRangeRequest`, `pbTxnRequest`: `recv` gains `∃ c, xReqRoC r c` | `pbPutRequestT_reg`, `pbRangeRequestT_reg`, `v3rpc.pbRangeRequestST_reg`, `pbDeleteRangeRequestT_reg`, `pbTxnRequestT_reg` (5) | **MORE** through grpc's handler contract (each is itself an equation): a decoded request comes frozen, with its hidden cells in protobuf's invariant and `ufWire` unknown fields. True: grpc decodes into a fresh message that only protobuf's runtime writes afterwards, atomically; the `*_reqSat` theorems build each `recv` from the fresh message's cells |
+| `txn.putRequestIs`: the invariant on `sizeCache` alone becomes protobuf's `pbCacheInv` (`state`, `sizeCache`, the size flag) at the message's unknown fields, now `↦□` | in the premise: `proto.Size.wp_proof`, `proto.MarshalIRR.coreOk`, `txn.WarnOfExpensiveRequest.implOk`, `txn.WarnOfFailedRequest.implOk`, `EtcdServer.leaseTimeToLive.implOk`, `.implOk_peerProto` (at both signs, inside the premise `isServerReadM`). In the premise of a method the result carries: `storage.NewBackendQuota.wp_proof` (`isQuota`, `quotaReqOk`) (7) | **Neither implies the other** formally (another invariant name); in substance less, since it asks for `state` and the unknown fields too, which `Size` and `Marshal` touch and the old premise did not give. New duty of the callee: keep the flag, that is store the true size. It does, the fields being frozen. The two `pb{Put,Txn}RequestT_reg` above have it in their conclusion |
 | `etcdserverpb.Assumptions` (six more translated functions, two of them the opaque bodies above) and its `isPkgInit` (`golang/protobuf/proto` is now imported) | `AlarmMember.String`, `RangeRequest.String`, `Client.Close`, `EtcdServer.monitorClusterVersions`, `EtcdServer.monitorStorageVersion`, `auth.authStore.AuthInfoFromTLS`, `auth.newTokenProviderJWT`, `auth.redactToken`, `auth.tokenSimple.genTokenPrefix`, `storagefeature...CheckClient`, `streamKeyFromCtx` (`.implOk`), `bootstrap.wp_proof{One,Restart,Unserved,_dist}`, `context.WithCancelValCtx.wp_core` (16) | **The same** about Go. Formally less: both are hypotheses, and each grew. Proved, no new initializer axiom |
 | `grpc/peer.Assumptions` (`FromContext` translated) | `grpc.ClientConn.{Close,Invoke,NewStream}`, `grpc.Server.Serve`, `grpc.WithKeepaliveParams` (`.wp_proof`), `grpc_prometheus.{NewServerMetrics, ServerMetrics.InitializeMetrics, .StreamServerInterceptor, .UnaryServerInterceptor}.implOk`, the six `raxos.msg.pb*_{reqReg,repReg}` (15) | **The same**; formally less, one more hypothesis |
 

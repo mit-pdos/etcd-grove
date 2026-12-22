@@ -233,3 +233,47 @@ func TestOpenUnknown(t *testing.T) {
 	mustPanic(t, "txn, a range op", txnStr(&pb.TxnRequest{Success: []*pb.RequestOp{
 		{Request: &pb.RequestOp_RequestRange{RequestRange: r}}}}))
 }
+
+// Every nil field a proof can hand these functions under their premises.
+func TestNilFieldsAllowed(t *testing.T) {
+	noPanic(t, "DeleteRange: nil Key, RangeEnd, unknown fields", (&pb.DeleteRangeRequest{Key: nil, RangeEnd: nil, PrevKv: true}).String)
+	noPanic(t, "DeleteRange: Key set, RangeEnd nil", (&pb.DeleteRangeRequest{Key: []byte("k")}).String)
+	d := &pb.DeleteRangeRequest{Key: []byte("k")}
+	d.ProtoReflect().SetUnknown(nil)
+	noPanic(t, "DeleteRange: unknown fields set to nil", d.String)
+	noPanic(t, "loggablePut: nil Key and nil Value", pb.NewLoggablePutRequest(&pb.PutRequest{Lease: 1}).String)
+	noPanic(t, "loggablePut: Key set, nil Value", pb.NewLoggablePutRequest(&pb.PutRequest{Key: []byte("k")}).String)
+	noPanic(t, "loggablePut: nil Key, Value set", pb.NewLoggablePutRequest(&pb.PutRequest{Value: []byte("v")}).String)
+	noPanic(t, "txn: nil Compare, Success, Failure slices", txnStr(&pb.TxnRequest{}))
+	noPanic(t, "txn: nil bytes in every compare, put, range, delete", txnStr(&pb.TxnRequest{
+		Compare: []*pb.Compare{{TargetUnion: nil}, {TargetUnion: &pb.Compare_Value{Value: nil}, Target: pb.Compare_VALUE}},
+		Success: []*pb.RequestOp{putOp(&pb.PutRequest{}),
+			{Request: &pb.RequestOp_RequestRange{RequestRange: &pb.RangeRequest{}}},
+			{Request: &pb.RequestOp_RequestDeleteRange{RequestDeleteRange: &pb.DeleteRangeRequest{}}},
+			{Request: &pb.RequestOp_RequestTxn{RequestTxn: &pb.TxnRequest{}}}},
+	}))
+}
+
+func outcome(t *testing.T, name string, f func() string) {
+	t.Helper()
+	defer func() {
+		if r := recover(); r != nil {
+			t.Logf("%s: PANICS: %v", name, r)
+		}
+	}()
+	t.Logf("%s: %q", name, f())
+}
+
+// Nil members inside a txn that both txnRequestIs and txnRequestIs0 exclude: what Go does (recorded, not asserted).
+func TestExcludedTxnNilMembers(t *testing.T) {
+	op := func(o *pb.RequestOp) func() string { return txnStr(&pb.TxnRequest{Failure: []*pb.RequestOp{o}}) }
+	outcome(t, "RequestRange holding nil", op(&pb.RequestOp{Request: &pb.RequestOp_RequestRange{}}))
+	outcome(t, "RequestDeleteRange holding nil", op(&pb.RequestOp{Request: &pb.RequestOp_RequestDeleteRange{}}))
+	outcome(t, "typed nil *RequestOp_RequestPut", op(&pb.RequestOp{Request: (*pb.RequestOp_RequestPut)(nil)}))
+	outcome(t, "typed nil *RequestOp_RequestTxn", op(&pb.RequestOp{Request: (*pb.RequestOp_RequestTxn)(nil)}))
+	outcome(t, "typed nil *RequestOp_RequestRange", op(&pb.RequestOp{Request: (*pb.RequestOp_RequestRange)(nil)}))
+	outcome(t, "typed nil *Compare_Value", txnStr(&pb.TxnRequest{Compare: []*pb.Compare{{TargetUnion: (*pb.Compare_Value)(nil)}}}))
+	outcome(t, "typed nil *Compare_ModRevision", txnStr(&pb.TxnRequest{Compare: []*pb.Compare{{TargetUnion: (*pb.Compare_ModRevision)(nil)}}}))
+	outcome(t, "nil RequestOp, nested", op(&pb.RequestOp{Request: &pb.RequestOp_RequestTxn{RequestTxn: &pb.TxnRequest{Success: []*pb.RequestOp{nil}}}}))
+	outcome(t, "RequestOp with no request", op(&pb.RequestOp{}))
+}
