@@ -42,7 +42,7 @@ theorem wp_ServeAt_maintenance [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions] :
     etcdstart.Serve.specAtWith (GF := GF) maintenanceAt :=
   etcdstart.Serve.wp_proofAtWith _ etcdstart.grpc.wp_KeepaliveEnforcementPolicy
-    (fun [_] => wp_Server_maintenance)
+    (fun [_] [_] => wp_Server_maintenance)
     (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof) etcdstart.grpc.Server.wp_Serve
     client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds
 

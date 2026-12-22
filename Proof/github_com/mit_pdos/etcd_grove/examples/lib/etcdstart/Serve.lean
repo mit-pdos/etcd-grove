@@ -39,7 +39,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.As
 
 theorem Serve.wp_proof
     (wp_KEP : grpc.KeepaliveEnforcementPolicy.spec (GF := GF) (hG := hG))
-    (wp_Server : v3rpc.Server.spec (GF := GF) (hG := hG))
+    (wp_Server : ∀ [HasExt Net.netExt], v3rpc.Server.spec (GF := GF) (hG := hG))
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Serve : grpc.Server.Serve.spec (GF := GF) (hG := hG))
     (h_grpcCfgOk_of_startedM : client.grpcCfgOk_of_startedM.law (GF := GF) (hG := hG))
@@ -75,6 +75,12 @@ theorem Serve.wp_proof
     isplitr
     · iapply BigSepL.bigSepL_nil.2; itrivial
     · ileft; ipureintro; exact Htos.2
+  -- the net extension (`v3rpc.Server` takes it, for the peer's address), from the right to listen at `addr`
+  iunfold netAddrFree at Haddr
+  icases Haddr with ⟨Hacl, %hXn, Hau⟩
+  haveI : HasExt Net.netExt := hXn
+  ihave Haddr : netAddrFree (GF := GF) addr $$ [Hacl Hau]
+  · iunfold netAddrFree; iframe Hacl; iexists hXn; iexact Hau
   -- the server option: the keepalive policy, neutral (D28; D-T5)
   wp_apply wp_KEP as %kv #Hkv
   wp_apply wp_slice_literal (V := GoInterface) [kv]

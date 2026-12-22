@@ -82,7 +82,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_KEP : grpc.KeepaliveEnforcementPolicy.spec (GF := GF) (hG := hG))
-    (wp_Server : v3rpc.Server.spec (GF := GF) (hG := hG))
+    (wp_Server : ∀ [HasExt Net.netExt], v3rpc.Server.spec (GF := GF) (hG := hG))
     (wp_GServe : grpc.Server.Serve.spec (GF := GF) (hG := hG))
     (wp_holdToken : holdToken.spec (GF := GF) (hG := hG))
     (hP : mvcc.api.persistent.law (GF := GF)) (hR : mvcc.api.mvccState_reachable.law (GF := GF))
@@ -161,6 +161,12 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     iapply HΦ; ileft; iframe Htok; ipureintro; simp
   subst Hcerr
   wp_auto
+  -- the net extension (`v3rpc.Server` takes it, for the peer's address), from the address `Listen` left
+  iunfold netAddrLeft at Hcleft
+  icases Hcleft with ⟨%hXn, Hcleft⟩
+  haveI : HasExt Net.netExt := hXn
+  ihave Hcleft : netAddrLeft (GF := GF) client $$ [Hcleft]
+  · iunfold netAddrLeft; iexists hXn; iexact Hcleft
   -- `s.Start()`
   wp_apply (etcdstart.wp_Start_built wp_Start srv ρ E₀ lg γn id N _ HrbN lm Hrb48) $$ [Hmb Htok] as Hup
   · iframe
