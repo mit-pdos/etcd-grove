@@ -393,7 +393,7 @@ theorem usersAt_del {st : auth.AuthState} {m : BktData} {dU : GoString → auth.
     · simp [hn] at hl
     · simp only [hn, ↓reduceIte] at hl ⊢
       obtain ⟨a, b, c, d, e, p, f⟩ := h2 n v hl
-      refine ⟨a, b, c, d, ?_, by rw [GMap.lookup_delete_ne _ hn]; exact p, f⟩
+      refine ⟨a, b, c, d, ?_, p, f⟩
       rw [e]
       unfold auth.AuthState.noPw
       first

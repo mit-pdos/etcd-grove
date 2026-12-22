@@ -448,12 +448,12 @@ theorem applierV3backend.UserChangePassword.wp_fuel
     rw [hM] at hl
     exact (auth.fuelOk_last γa hs k s Hfk hl).2.names n hn
   have hok : auth.stepOk E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))) :=
-    hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userChangePassword name _) Hfk Hlt
+    hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userChangePassword name _ _) Hfk Hlt
   iapply (h E Ch W p r log Pre Q Post info hs name pw hpw hn hok) $$ [Hr Ho HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
   iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout⟩
   rw [hM]
-  ihave Hout := auth.adminOut_fu γa hs _ _ err (auth.stepSmall_userChangePassword name _) $$
+  ihave Hout := auth.adminOut_fu γa hs _ _ err (auth.stepSmall_userChangePassword name _ _) $$
     [Hf Hout]
   · iframe
   iapply HΦ

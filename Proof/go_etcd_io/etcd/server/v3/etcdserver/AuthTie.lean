@@ -135,7 +135,7 @@ theorem adminStateR_ord (rq : apply.IRRModel) (st st' : auth.AuthState)
         split
         · simp_all [outState]
         · split
-          · exact authOrd_bump st _ (by simp)
+          · exact authOrd_bump st _ (by simp [auth.changePw])
           · simp_all [outState]
       · exact absurd h hne
     · split at h
@@ -402,7 +402,7 @@ theorem capRel_ord (ad : apply.AdminReq) (sa st' : auth.AuthState)
     split at hR
     · cases hR
     · split at hR
-      · injection hR with hR; subst hR; exact authOrd_bump _ _ (by simp)
+      · injection hR with hR; subst hR; exact authOrd_bump _ _ (by simp [auth.changePw])
       · cases hR
   | userRevokeRole n ro =>
     simp only [apply.AdminReq.capRel, auth.ownFlagR, auth.userRevokeRoleF] at hR

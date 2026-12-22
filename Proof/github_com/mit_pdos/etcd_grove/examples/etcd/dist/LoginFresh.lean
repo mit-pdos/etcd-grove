@@ -46,20 +46,21 @@ theorem loginFreshV_mono (Γ : DistView) {L₁ L₀ : List EntryModel} (h : L₁
   ipureintro
   exact ⟨h.trans hp, hok⟩
 
-/-- **An old password is refused**: a client that knows the auth state of every requested log extending
-`L₀` to have auth on and `u`'s password a hash of `q` (the workload's session, `aaSess_fixed`) has no login
-with a `p` that does not collide with `q`. -/
-theorem loginFreshV_refused (Γ : DistView) (L₀ : List EntryModel) (u p q : GoString) (E : CoPset)
-    (S : IProp GF) (hn : bcrypt.NoCollision p q) :
-    S ∗ loginFreshV (GF := GF) Γ L₀ u p ∗
-      (∀ L' : List EntryModel, ⌜L₀ <+: L'⌝ -∗ monoListLbOwn Γ.kv.rlog L' -∗ S ={E}=∗
-        ⌜(kvAuth Γ.kv L').enabled = true ∧
-          ∃ h, (kvAuth Γ.kv L').pws !! u = some h ∧ bcrypt.isHashOf h q⌝) ⊢ |={E}=> False := by
+/-- **An old password is refused**: the login with `p`, which does not collide with `q`, was good at a
+requested log extending `L₀` whose auth state does not have auth on and `u`'s password stored as a hash of
+`q`. A client that knows every such log's state to have both (the workload's session, `aaSess_fixed`)
+concludes `False`. -/
+theorem loginFreshV_refused (Γ : DistView) (L₀ : List EntryModel) (u p q : GoString)
+    (hn : bcrypt.NoCollision p q) :
+    loginFreshV (GF := GF) Γ L₀ u p ⊢ ∃ L' : List EntryModel, ⌜L₀ <+: L'⌝ ∗ monoListLbOwn Γ.kv.rlog L' ∗
+      ⌜¬ ((kvAuth Γ.kv L').enabled = true ∧
+        ∃ h, (kvAuth Γ.kv L').pws !! u = some h ∧ bcrypt.isHashOf h q)⌝ := by
   unfold loginFreshV
-  iintro ⟨HS, ⟨%L', %hp, #HL, %hok⟩, HK⟩
-  imod HK $$ %L' %hp HL HS with %hk
-  obtain ⟨hen, h, hpw, hh⟩ := hk
-  exact absurd hok (auth.loginOk_refused hen hpw hh hn)
+  iintro ⟨%L', %hp, #HL, %hok⟩
+  iexists L'
+  iframe HL
+  ipureintro
+  exact ⟨hp, fun ⟨hen, h, hpw, hh⟩ => auth.loginOk_refused hen hpw hh hn hok⟩
 
 end defs
 

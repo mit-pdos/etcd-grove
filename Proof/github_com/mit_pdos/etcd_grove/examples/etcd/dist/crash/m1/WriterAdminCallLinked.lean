@@ -279,7 +279,7 @@ theorem writerUserChangePassword_adminCall [HasExt reflectExt]
     intro s hl n hn
     exact (auth.fuelOk_last γa hs k s Hfk hl).2.names n hn
   have hok : auth.stepOk (.on γa) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))) :=
-    auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userChangePassword name (auth.selectPwOk pw hpw)) Hfk Hlt
+    auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userChangePassword name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw)) Hfk Hlt
   writer_store
   wp_apply (authReal.userChangePassword_session auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword
     zap.wp_String zap.wp_Strings zap.Logger.wp_Info
@@ -287,7 +287,7 @@ theorem writerUserChangePassword_adminCall [HasExt reflectExt]
     $$ [$HauthPkg $Hinv $Hr $Ho $HWR $Hw1 $Hw2 $Htp $Hbatch $Hpre $Hrun $Hclose $Hcap]
     as %resp %err ⟨%b, %sc, Htp, HPP, HWR, Hresp, Hout⟩
   · ipureintro; exact ⟨hkeys, (fun x hx => hfinal x _ hx rfl), hok⟩
-  writer_close (auth.stepSmall_userChangePassword name (auth.selectPwOk pw hpw))
+  writer_close (auth.stepSmall_userChangePassword name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))
   writer_reply EtcdPb.pbAuthUserChangePasswordRespC etcdserverpb.AuthUserChangePasswordResponse apply.authUserChangePasswordResp_roC
 
 theorem writerUserGrantRole_adminCall [HasExt reflectExt]
