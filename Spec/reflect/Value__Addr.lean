@@ -1,8 +1,8 @@
 /-
 `v.Addr()` of the addressable `Value` of the `T` at `p`: the `Value` of the pointer `p`.
 
-The trust boundary: an axiom, `Proof/reflect/Value__Addr.lean` (`reflect` is names-only; the reasoning
-principles of `Proof/reflect/Values.lean`). Lean-first (no Rocq counterpart).
+Proved over Perennial's translated body (`Proof/reflect/Value__Addr.lean`), in the predicates of
+`Proof/reflect/Values.lean`. Lean-first (no Rocq counterpart).
 -/
 module
 

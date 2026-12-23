@@ -16,9 +16,10 @@ Its `Value` is `{typ_ any; ptr any; flag}`, `typ_` the token of the value's type
   `z` is the zero `Value` of `T`, `w` the (non-addressable) `Value` of the slice `s : []T`. The
   specs say what they give, nothing else.
 
-The specs of `ValueOf`, `Value.{Kind, IsNil, Type, Interface, Len, Cap}` and `Type.Elem` are proved over
-Perennial's bodies; those of `New`, `Zero`, `Value.{Set, Addr}`, `MakeSlice`, `Append`, `Copy`,
-`DeepEqual` and `rtype.String` are trust-boundary axioms, about functions Perennial now translates.
+The specs of `ValueOf`, `Value.{Kind, IsNil, Type, Interface, Len, Cap, Addr}` and `Type.Elem` are proved over
+Perennial's bodies; those of `New`, `Zero`, `Value.Set`, `MakeSlice`, `Append`, `Copy`,
+`DeepEqual` and `rtype.String` are trust-boundary axioms, about functions Perennial translates, but for
+`DeepEqual`'s and `rtype.String`'s, `opaque` there.
 -/
 module
 
