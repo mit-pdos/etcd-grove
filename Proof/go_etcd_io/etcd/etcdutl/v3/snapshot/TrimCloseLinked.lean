@@ -16,14 +16,15 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- Once every bucket is tracked, the stop commit must leave the exact data
 in the caller's claim. The claim on the path rejoins the closed inode. -/
-theorem wp_trimClose (γ : BNames) (b : Loc) (path : GoString) (D : Data)
-    (P : BParams) (hall : ∀ n, P.RB n = true) :
+theorem wp_trimCloseWith (γ : BNames) (b : Loc) (D : Data)
+    (P : BParams) (hall : ∀ n, P.RB n = true)
+    (X Y : IProp GF) (join : X ∗ bClosed γ.db D ⊢ Y) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
        isBackendS γ P iprop(True) iprop(True) iprop(True) iprop(True) b ∗
-       isStopChans γ P iprop(True) iprop(True) b ∗ bOpen γ 1 ∗ rbOwn γ D ∗ bPath γ.db path }}
+       isStopChans γ P iprop(True) iprop(True) b ∗ bOpen γ 1 ∗ rbOwn γ D ∗ X }}
       (App (Val (b @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty
         @!! go!"Close")) (Val #()))
-    {{ RET #GoInterface.nil; fileHolds path D }} := by
+    {{ RET #GoInterface.nil; Y }} := by
   iintro %Φ ⟨#Hpkg, #Hb, #Hsc, Ho, Hr, Hp⟩ HΦ
   wp_apply (backend.backend.wp_Close γ P iprop(True) iprop(True) iprop(True) iprop(True)
     (fun _ => iprop(True)) (fun _ => iprop(True)) b iprop(True) iprop(True) none)
@@ -45,6 +46,16 @@ theorem wp_trimClose (γ : BNames) (b : Loc) (path : GoString) (D : Data)
   subst C
   iunfold bClosedM at Hclosed
   iapply HΦ
-  iapply bPath_join γ.db path D $$ [$Hp $Hclosed]
+  iapply join $$ [$Hp $Hclosed]
+
+theorem wp_trimClose (γ : BNames) (b : Loc) (path : GoString) (D : Data)
+    (P : BParams) (hall : ∀ n, P.RB n = true) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+       isBackendS γ P iprop(True) iprop(True) iprop(True) iprop(True) b ∗
+       isStopChans γ P iprop(True) iprop(True) b ∗ bOpen γ 1 ∗ rbOwn γ D ∗ bPath γ.db path }}
+      (App (Val (b @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty
+        @!! go!"Close")) (Val #()))
+    {{ RET #GoInterface.nil; fileHolds path D }} := by
+  exact wp_trimCloseWith γ b D P hall _ _ (bPath_join γ.db path D)
 
 end Perennial.EtcdGrove.restore
