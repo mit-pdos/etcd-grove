@@ -380,11 +380,11 @@ theorem reflect.Value.wp_Interface [HasExt reflectExt] :
     EtcdGrove.reflect.Value.Interface.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Interface.wp_proof
 
-theorem reflect.Value.wp_Cap :
+theorem reflect.Value.wp_Cap [HasExt reflectExt] :
     EtcdGrove.reflect.Value.Cap.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Cap.wp_proof
 
-theorem reflect.Value.wp_Len :
+theorem reflect.Value.wp_Len [HasExt reflectExt] :
     EtcdGrove.reflect.Value.Len.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Len.wp_proof
 
@@ -952,7 +952,7 @@ theorem wp_getTypeName [HasExt reflectExt] :
     EtcdGrove.k8s.getTypeName.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.getTypeName.wp_proof reflect.wp_TypeOf
 
-theorem wp_growSlice :
+theorem wp_growSlice [HasExt reflectExt] :
     EtcdGrove.k8s.growSlice.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.growSlice.wp_proof reflect.Value.wp_Cap reflect.Value.wp_Len reflect.Value.wp_Type reflect.Value.wp_Set
 

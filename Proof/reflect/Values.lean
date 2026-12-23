@@ -4,24 +4,21 @@ Lean-first (no Rocq counterpart).
 # `reflect.Value`: the predicates of its specs (2026-10-22, `notes/k8s-etcd3-plan.md`; reflect S0
 2026-11-24)
 
-Perennial models `reflect` (`goose/model/overlay/reflect`, reflect S0): `TypeOf`, `ValueOf` and
-`Value.{Kind, Type, IsNil, Elem, Interface}`, `Type.{Kind, Elem}` are translated with their bodies; the
-rest of the package is names only. Its `Value` is `{typ_ any; ptr any; flag}`, `typ_` the token of the
-value's type. The predicates the specs here are stated in:
+Perennial models `reflect` (`goose/model/overlay/reflect`) and translates it with bodies.
+Its `Value` is `{typ_ any; ptr any; flag}`, `typ_` the token of the value's type. The predicates the specs here are stated in:
 
 - `reflElem v T p`, `reflPtr w T p`, `reflType rt T`, `reflNew T p` (abbreviations of Perennial's
   `Perennial/Proof/reflect/Values.lean`, over the model's `Value`): `v` is the addressable `reflect.Value` of the `T` at `p`
   (what `Elem()` of a non-nil `*T` gives), `w` the `Value` of the pointer `p : *T`, `rt` the
   `reflect.Type` of `T`, and `reflNew T p` the zeroed `T` at `p` (`reflNew_pointsto` turns it into
   `p ↦ zero_val V` for a Lean type `V` that represents `T`);
-- `reflZero z T`, `reflSliceV w T s` (opaque, for the names-only `Zero`, `MakeSlice` and `Append`):
+- `reflZero z T`, `reflSliceV w T s` (opaque, for `Zero`, `MakeSlice` and `Append`):
   `z` is the zero `Value` of `T`, `w` the (non-addressable) `Value` of the slice `s : []T`. The
   specs say what they give, nothing else.
 
-The specs of the translated functions (`Spec/reflect/{ValueOf,Value__Kind,Value__IsNil,Value__Type,
-Value__Interface,Type__Elem}.lean`) are proved; those of the names-only ones (`New`, `Zero`,
-`Value.{Set, Addr, Len, Cap}`, `MakeSlice`, `Append`, `Copy`, `DeepEqual`, and `TypeOf`'s `String`) are
-trust-boundary axioms.
+The specs of `ValueOf`, `Value.{Kind, IsNil, Type, Interface, Len, Cap}` and `Type.Elem` are proved over
+Perennial's bodies; those of `New`, `Zero`, `Value.{Set, Addr}`, `MakeSlice`, `Append`, `Copy`,
+`DeepEqual` and `rtype.String` are trust-boundary axioms, about functions Perennial now translates.
 -/
 module
 

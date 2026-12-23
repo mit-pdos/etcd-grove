@@ -3,7 +3,7 @@
 
 Faithful: `Len` of a slice reads its header (`reflect/value.go`).
 
-The trust boundary: an axiom, `Proof/reflect/Value__Len.lean` (Perennial translates `reflect` with bodies, but this statement is still assumed, not proved; the reasoning principles of `Proof/reflect/Values.lean`; stage 7e-2, `notes/k8s-7e-2-draft.md` §5.2, attacked in `notes/k8s-7e-2-attack.md`). Lean-first (no Rocq counterpart).
+Proved (`Proof/reflect/Value__Len.lean`) over Perennial's model of `reflect`; an axiom until 2026-12-23. Lean-first (no Rocq counterpart).
 -/
 module
 
