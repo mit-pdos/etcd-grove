@@ -67142,3 +67142,12 @@ the actual stream interceptors for use by additional handlers on the
 same address. wp_Serve_maintenance_with requires a proof of every
 entry on the requested table at that registration. The existing Serve
 proof specializes it to the original table with the same Range floor.
+
+### 2026-12-23, #102 item 2, one-member restore input
+
+SingleVoterLinked derives the two enumerations used by restore from
+either a covered one-voter log or a one-member recovery image for the
+same projected database. This proof needs coverage after bootstrap.
+A fixed voter set alone does not imply that the member is on disk.
+The Snapshot RPC still needs evidence about those projected buckets
+at its own commit point to use these lemmas unconditionally.
