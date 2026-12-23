@@ -30,7 +30,6 @@ axiom Perennial.github_com.gogo.protobuf.proto.init_0_implOk 1636548803202419430
 axiom Perennial.github_com.gogo.protobuf.proto.init_1_implOk 9177885442547303200
 axiom Perennial.github_com.gogo.protobuf.proto.init_2_implOk 672776906832058990
 axiom Perennial.github_com.gogo.protobuf.proto.opaqueInitsOk 4580581003674777832
-axiom Perennial.github_com.rs.zerolog.Event.Bool.wp_proof 13008120385960747153
 axiom Perennial.github_com.rs.zerolog.Event.Float64.wp_proof 10898794541789298131
 axiom Perennial.github_com.rs.zerolog.Event.Int.wp_proof 6151235147563094545
 axiom Perennial.github_com.rs.zerolog.Event.Msg.wp_proof 8694345507291156898
@@ -93,7 +92,6 @@ axiom auth.tokenSimple.genTokenPrefix.implOk 5136025868003666351
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom bcrypt.noCollision_aaPw 2036927048460340664
-axiom binary.WriteUint8.wp_proof 11372365715591859142
 axiom bootstrap.wp_proofOne 17819579187007295807
 axiom bootstrap.wp_proofRestart 16148673398861207891
 axiom bootstrap.wp_proofUnserved 3364822161204847657
@@ -127,7 +125,6 @@ axiom etcd_dist.pbMoveLeaderRequestT_reg 10280007807267853310
 axiom etcd_dist.pbMoveLeaderResponseT_reg 15094090414567808162
 axiom etcd_dist.pbStatusRequestT_reg 7151537894457367441
 axiom etcd_dist.pbStatusResponseT_reg 14973329985025830484
-axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.Sscanf.implOk 11943292000790109661
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
@@ -283,7 +280,6 @@ axiom rafthttp.addPeerToProber.implOk 6117284055198214099
 axiom rafthttp.netErrNotRemoved_okP 9964040272326881842
 axiom raftpb.ConfState.String.implOk 2227550398544993634
 axiom rand.Float64.implOk 7655886293047999035
-axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.Append.wp_proof 968146192396691782
 axiom reflect.Copy.implOk 15604390308130032166
 axiom reflect.DeepEqual.implOk_k8s 16135113115603229125

@@ -53,12 +53,10 @@ axiom auth.redactToken.implOk 13953799763608321140
 axiom auth.tokenSimple.genTokenPrefix.implOk 5136025868003666351
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
-axiom binary.WriteUint8.wp_proof 11372365715591859142
 axiom context.WithCancelValCtx.wp_core 8547304752827444716
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom conversion.EnforcePtr.implOk 1219099963937768149
-axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 17869572215704190961
@@ -195,7 +193,6 @@ axiom rafthttp.addPeerToProber.implOk 6117284055198214099
 axiom rafthttp.netErrNotRemoved_okP 9964040272326881842
 axiom raftpb.ConfState.String.implOk 2227550398544993634
 axiom rand.Float64.implOk 7655886293047999035
-axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.Append.wp_proof 968146192396691782
 axiom reflect.Copy.implOk 15604390308130032166
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057

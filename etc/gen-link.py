@@ -731,7 +731,7 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  # `URL.String` boundary, `fmt.Errorf` of basic arguments
                  "--deployment": ["Perennial.Proof.strings.Link", "Perennial.Proof.sort.Link",
                                   "Perennial.Proof.crypto.sha1.Link", "Proof.net.http.Axioms",
-                                  "Proof.fmt.ErrorfStrs"],
+                                  "Proof.fmt.ErrorfStrs", "Proof.io.fs.FileMode__String"],
                  # (the import tiers, 2026-11-18) the client's laws its proofs take (`=client.*_law_holds`,
                  # `=etcd_txnlin.*_law_holds` callees)
                  "--k8s": ["Proof.go_etcd_io.etcd.client.v3.ClientPutGet",
