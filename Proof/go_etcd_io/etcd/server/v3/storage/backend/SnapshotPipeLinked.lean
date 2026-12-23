@@ -6,7 +6,8 @@ snapshot as soon as WriteTo returns, before closing the pipe.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotExactLinked
+import Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotExactLinked
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotExact
 public import Proof.io.PipeReadLeafLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotBytes
 import Proof.go_etcd_io.bbolt.MeasuredAlignment
