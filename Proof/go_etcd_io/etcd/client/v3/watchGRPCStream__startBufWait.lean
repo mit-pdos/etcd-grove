@@ -32,8 +32,6 @@ theorem watchGRPCStream.startBufWait.wp_proof
     watchGRPCStream.startBufWait.spec (GF := GF) (hG := hG) := by
   intro wgs ws lg bl dq t
   wp_start as ⟨#Hlg, Hbl, Hok, Ht⟩
-  ihave #Ptime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
-  · iPkgInit
   wp_auto
   wp_if_destruct
   · iapply HΦ; iframe
@@ -46,7 +44,8 @@ theorem watchGRPCStream.startBufWait.wp_proof
       icases Hbl' with ⟨%nowf, %lf, %iv, %th, %Hnn, -, -, #Hnow, -, #Hnowf, -, -⟩
       rw [decide_eq_false Hnn]
       wp_auto
-      wp_apply wp_IsZero $$ [$Ptime $Ht] as %bz ⟨-, Ht⟩
+      wp_apply wp_IsZero
+      generalize decide (t.wall' = W64 0 ∧ t.ext' = W64 0) = bz
       cases bz
       · wp_auto
         iapply HΦ; iframe

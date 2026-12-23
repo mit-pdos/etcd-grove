@@ -182,7 +182,7 @@ theorem RWMutex.waitOnLastRev.wp_proof
   wp_auto
   wp_apply wp_bytes_to_string keySl w.key DFrac.discard $$ [$HkeySl] as -
   iclear HG HKV
-  wp_auto
+  (try wp_auto)
   wp_apply wp_Revision $$ [$Hek] as Hek
   wp_apply wp_slice_literal
   isplitr

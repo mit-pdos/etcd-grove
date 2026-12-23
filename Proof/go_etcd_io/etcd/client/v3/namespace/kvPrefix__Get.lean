@@ -56,9 +56,6 @@ theorem kvPrefix.Get.wp_proof
   wp_apply (OpGet.wp_proofRes wp_NewOp key sl opts R) $$ [$HR] as %opv ⟨#Hat, HR⟩
   · iframe #; ipureintro; exact Hnp
   try wp_auto
-  wp_method_call
-  wp_call
-  try wp_auto
   wp_apply wp_IsSortOptionValid opv (opGetModel key opts) $$ []
   · iframe #
   rw [Hsv]
