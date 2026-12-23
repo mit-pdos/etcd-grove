@@ -66209,3 +66209,13 @@ same metadata for comparing measurements across goroutines. The old
 caller interfaces remain available. The pipe must still establish that
 the bytes read form a prefix of the bytes offered and return the reader's
 snapshot share before the writer closes the snapshot.
+
+`backend.snapOpenQ_measure` splits the open snapshot before the fork.
+Both halves name one size and transaction bound, so either goroutine
+can start first. The linked `snapshot.wp_SizeExact` and
+`snapshot.wp_WriteToExact` return the corresponding open shares.
+Since the writer calls `snap.Close()` before `pw.Close()`, waiting for
+EOF to hand the reader's share back would be too late. The pipe should
+transfer that share on the first read acknowledgement. An early EOF can
+[leave the loop running](../../nonissues/etcd-maintenance-snapshot-short-read.md)
+without reaching the handler's success path.
