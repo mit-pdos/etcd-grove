@@ -10,11 +10,14 @@
   gives a witness `fresh` with which the append of a `refused` content returns that error; and `refused` contents do not
   marshal.
 
-**Why not `¬ marshals`** (and why `PbMarshalFailOk` is not strengthened instead). `marshals` means "encodes and
-round-trips". For `InternalRaftRequest` it includes the nesting of the transaction (at most protobuf-go's recursion limit,
-which only `Unmarshal` checks): `proto.Marshal` of a deeper request returns its bytes and `nil`, so "does not marshal
-implies an error" is false there. `refused` is the instance's own: the contents with a `string` field that is not valid
-UTF-8. Of a content neither `refused` nor marshalling, this file says nothing.
+**Why not `¬ marshals`** (and why `PbMarshalFailOk` is not strengthened instead). In Go, a request nested too deep still
+marshals, with a `nil` error: `Marshal` checks no nesting (the size pass and the append, `models/protobuf-go/proto/model.go`'s
+`modelMarshal`; protobuf-go v1.36.12 `proto/encode.go:174-210`); only `Unmarshal` does (`internal/impl/decode.go:105`, at
+most `protowire.DefaultRecursionLimit` = 10000 levels). `marshals` means "encodes and round-trips", so for
+`InternalRaftRequest` it includes the nesting of its transaction (`irrWTxn`, `PbInternalRaftRequestSubs.lean`), and "does
+not marshal, so an error" is not what Go does there. (Read off the code, not proved in Lean.) `refused` is the instance's
+own: the contents with a `string` field that is not valid UTF-8, at any level. Of a content neither `refused` nor
+marshalling, this file says nothing.
 
 **The size mismatch** is the generated append's only other error (`&pbcodec.Error{Msg: "size mismatch"}`, a parent whose
 sub-message's bytes are not as many as its size): the instances' proofs exclude it, the sizes being computed from the
@@ -58,6 +61,10 @@ def pbUtf8Err (err : GoInterface) : IProp GF :=
 
 instance pbUtf8Err_persistent (err : GoInterface) : Persistent (pbUtf8Err (GF := GF) err) := by
   unfold pbUtf8Err; infer_instance
+
+instance pbErr_ite_persistent (P Q : IProp GF) [Persistent P] [Persistent Q] (b : Bool) :
+    Persistent (if b = true then P else Q) := by
+  cases b <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> infer_instance
 
 /-- **`(*T).PbModelAppend(b, cached)` of a frozen message whose content is `refused`** (a `string` field that is not
 valid UTF-8): the invalid-UTF-8 error, with the buffer given back (`sliceKeep`: `b`'s array). -/
