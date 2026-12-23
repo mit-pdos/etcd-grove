@@ -43,7 +43,7 @@ variable (T : IProp GF) (P : BNames → IProp GF)
 
 def liveSlot : IProp GF :=
   iprop(□ SrvStore.snapDirPin dd J ∗ ∃ γs : GName,
-    srvDfCell s γbe γlv γs (config.backendPathOf dd) T P true)
+    srvDfCellQ s γbe γlv γs (config.backendPathOf dd) T P true)
 
 instance liveSlot_persistent : Persistent (liveSlot T P s γbe γlv dd J) := by
   unfold liveSlot; infer_instance
@@ -69,7 +69,7 @@ def incomingWriterHeld : IProp GF :=
     iprop(srvDfOff E.γbe ∗ bemuP s E.γbe E.γlv 1 ∗
       (lendRead lw false -∗ unbumpWit lw -∗ srvBeOwnLent s E lw))
   | some _ =>
-    iprop(∃ γs : GName, srvDfCell s E.γbe E.γlv γs (config.backendPathOf dd) T P true ∗ T ∗
+    iprop(∃ γs : GName, srvDfCellQ s E.γbe E.γlv γs (config.backendPathOf dd) T P true ∗ T ∗
       dghostVar γs (.own (1 : Qp).half) false ∗ dghostVar E.γbe (.own (1 : Qp).half) (bkKey d) ∗
       dghostVar E.γlv (.own (1 : Qp).half) false ∗ apply.bkRT d ∗ srvBeRO d ∗
       bkRPool d.γB d.P d.be ∗ bOpen d.γB rdOpen)

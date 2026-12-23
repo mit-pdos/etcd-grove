@@ -11,8 +11,8 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 set_option maxHeartbeats 4000000
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [HeapGS HasLC.hasLC GF] [go.Semantics]
+variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 abbrev callResources (E : apply.AEnv GF) (d : mvcc.KBReal) (dq : DFrac)
     (qo : Qp) : IProp GF :=
   iprop(bOpen d.γB qo ∗ dghostVar E.γbe dq (bkKey d))

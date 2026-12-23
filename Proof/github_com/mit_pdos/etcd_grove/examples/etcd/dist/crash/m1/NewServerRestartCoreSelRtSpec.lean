@@ -40,7 +40,8 @@ def srvSnapResLRt (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γ
   | none => srvSnapRes s E γA cl
   | some L => iprop(∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E.BkTie = srvBkTie d⌝ ∗
-      srvStopChansM (some i) cl γA d TMs TMh ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+      srvStopChansM (some i) cl γA d TMs TMh ∗
+      srvEpochOpen L.dfSlot.isSome cl E.γlv d.γB (srvOpenQ E.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ L.pathAt s E.γbe E.γlv d.γB dd J ∗
       L.offAt E.γbe ∗ backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J ai)

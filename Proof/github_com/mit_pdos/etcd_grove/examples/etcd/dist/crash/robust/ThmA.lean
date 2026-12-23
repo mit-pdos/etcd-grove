@@ -760,7 +760,7 @@ theorem clusterStartDCC_R_lx_at_input [HasExt reflectExt] [GoGlobalContext] [lct
       · exact absurd (hn.symm.trans h) (by decide)
       · exact lmOf_revocable_apart Hd (hlm.trans h)) (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)
   iintro #Hreg Hkvf Hs
-  imod hcs $$ Hreg Hs with ⟨%c, -, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
+  imod hcs $$ Hreg Hs with ⟨%c, -, -, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
   ihave Hms := memberShares_ok c lm d (distPs d) (distCtxs d) boot d.members
     (fun i => (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0)))) $$ Hms
   icases Hms with ⟨Hms, %Hok⟩

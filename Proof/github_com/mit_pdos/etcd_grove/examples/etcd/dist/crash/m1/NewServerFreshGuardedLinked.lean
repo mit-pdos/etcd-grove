@@ -3036,9 +3036,12 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
       isplitr; · iExactEq HfzC; rfl
       isplitr; · iExactEq HSC; rfl
       iExactEq HheldR; rfl
-    iframe Hopen alarmStore DataDirS
+    iframe alarmStore DataDirS
     isplitr; · ipureintro; rfl
     isplitr; · rw [HρRaft]; iexact HSCE
+    isplitl [Hopen]
+    · iapply srvEpochOpen_of_open
+      iExactEq Hopen; rfl
     isplitl [HslotDf]; · iExactEq HslotDf; rfl
     isplitr; · simp only [SrvLent.offAt]; itrivial
     isplitr; · iexact Hbfile

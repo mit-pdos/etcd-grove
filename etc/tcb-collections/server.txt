@@ -25,10 +25,10 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
 axiom AlarmMember.String.implOk 16595241253415132524
-axiom EtcdServer.leaseTimeToLive.implOk 18122488351544918449
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 3706185417758628969
+axiom EtcdServer.leaseTimeToLive.implOk 16187211074574630786
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 17470965899189876362
 axiom EtcdServer.monitorClusterVersions.implOk 16443880456225421103
-axiom EtcdServer.monitorStorageVersion.implOk 549011256031288025
+axiom EtcdServer.monitorStorageVersion.implOk 3216160009554953918
 axiom RangeRequest.String.implOk 1451454332319665555
 axiom auth.authStore.AuthInfoFromTLS.implOk 27747121329997647
 axiom auth.newTokenProviderJWT.implOk 7078471794440372993

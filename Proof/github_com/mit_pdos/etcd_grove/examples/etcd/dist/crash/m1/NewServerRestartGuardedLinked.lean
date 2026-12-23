@@ -11,6 +11,7 @@ The member instance uses memberRestart_publishMode to publish the recovered back
 returns the live defrag reader, service stocks, WAL and stop resources alongside srvBuiltRCL.
 -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SnapshotPoolLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.TokRightsBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseTagBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeasePrimaryForce
@@ -97,13 +98,12 @@ abbrev NewServer.specRCoreGuarded [HasExt reflectExt] : Prop :=
     (R : IProp GF) (K : RestartSeam GF) (tickets : ApplyNames → GName → RestartSeam GF)
     (pinned : ApplyNames → GName → GName → GName → RestartSeam GF) (reg : GName)
     (df : IProp GF) (slot : GName → Loc → GName → GName → GoString → Fs.Ino → IProp GF),
-  (∀ γA ρw p s c0 (b : mvcc.KBReal) I J idx γbe γlv,
+  (∀ γA ρw p s c0 (b : mvcc.KBReal) I J idx γbe γlv (qd : Qp),
+    ((¬ ∃ id, γ.cl.leaderIds = GMap.listToSet [id]) → qd = (1 : Qp).half.half) →
     ⊢ ghostVar p (1 : Qp).half ρw ∗ applyRegd γA ∗ (tickets γA ρw).TkS s c0 b.γB I J idx ∗
-      df ∗ dghostVar γbe (.own (1 : Qp).half.half) (bkKey b) ∗
+      df ∗ dghostVar γbe (.own qd) (bkKey b) ∗
       srvBeDf b (config.backendPathOf cfg.DataDir') true ∗
-      backend.bPathQ b.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J ∗
-      (⌜1 ≤ uint.nat idx ∧ ∃ voter, γ.vs = [voter]⌝ -∗
-        backend.SnapshotPipe.observedBackend b restore.oneVoterImage) -∗
+      backend.bPathQ b.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J -∗
       |NC={⊤}=> ∃ key : GName, (pinned γA ρw p key).TkS s c0 b.γB I J idx ∗
         srvDfReady s γbe γlv ∗ slot key s γbe γlv cfg.DataDir' J) →
   (∀ γA ρw s c0 γB I J idx (A : List EntryModel), uint.nat idx = A.length →
@@ -200,8 +200,9 @@ abbrev NewServer.specRCoreGuarded [HasExt reflectExt] : Prop :=
           bootSeal gBoot γA.m0.1 ∗
           (∃ c : w64, committedAtTerm γrn.node.cl srvClusterN γrn.t0 c ∗ ⌜(γrn.a0.length : Int) ≤ uint.Z c⌝) ∗
           K.Qo γrn ∗ K.Qs i0 h ∗
-          srvServeStock srv E ∗
+          srvServePooled srv E ∗
           srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
+          backend.SnapshotPipe.snapshotReady γ γA.m0.1 E ∗
           srvBuiltRCL (some ((K.withTickets (pinned γA ρw p key)).liveAt srv γrn.commit0 (slot key))) (.on γa) srv γA ci TM E ρ ρ.rd k0
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
               (srvTrStopK γk) true)
@@ -2497,16 +2498,24 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
   · simp only [srvBeDf, ↓reduceIte]
     iexists mdDf; iframe HbeDf
     ipureintro; rw [hmdDf]; rfl
+  -- This restart builds the serving pools. Keep one quarter for /version and
+  -- persist the other so snapshots can rule out a closed backend.
+  icases (dghostVar_fractional (GF := GF) γlv false).fractional
+      (1 : Qp).half.half (1 : Qp).half.half |>.1 $$ [HlvS] with ⟨HlvS, HlvSnap⟩
+  · rw [Qp.half_add_half]; iexact HlvS
+  imod dghostVar_persist γlv (1 : Qp).half.half false $$ HlvSnap with #HliveSnap
+  imod backend.SnapshotPipe.reserve γ i Eguard bkR (srvOpenQ M) Hbnd
+    $$ [$HγbD $Hopen $HliveSnap $HroR Hsnapshot] with ⟨%qd, %hqd, HγbD, Hopen, #HreadySnap⟩
+  · iintro %hok
+    iapply Hsnapshot $$ %hok HregSnapshot
   iapply wp_notCrashed_acc _ _ rfl
   imodintro
   iintro Hnc
   imod hSpend γA ρw s γrn.commit0 d.γB i0 J i A HiA $$ [$HTki $HAr $Hsp] Hnc
     with ⟨Hnc, HTki, Hspw⟩
-  imod hSeedPin γA ρw p s γrn.commit0 bkR i0 J i γbe γlv
-      $$ [$HpinTicket $HregPin $HTki $Hdf $HγbD $HbdDf $Hpath Hsnapshot] Hnc with
+  imod hSeedPin γA ρw p s γrn.commit0 bkR i0 J i γbe γlv qd hqd
+      $$ [$HpinTicket $HregPin $HTki $Hdf $HγbD $HbdDf $Hpath] Hnc with
       ⟨Hnc, %key, HTki, #HreadyDf, HslotDf⟩
-  · iintro %hok
-    iapply Hsnapshot $$ %hok HregSnapshot
   imodintro; iframe Hnc
   iapply fupd_wp
   let ThR := etcd_dist.Skel.heldClaimRow (etcd_dist.Skel.rtMeta γ.cl tag) ρ.lw IrR QR
@@ -2591,11 +2600,13 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
       iExactEq HheldR; rfl
     ihave HTki : (pinned γA ρw p key).TkS s γrn.commit0 d.γB i0 J (W64 0 + W64 A.length) $$ [HTki]
     · rw [show (W64 0 + W64 A.length : w64) = i by have := HiA; word]; iExactEq HTki; rfl
-    iframe Hopen alarmStore DataDirS HTki
+    iframe alarmStore DataDirS HTki
     isplitr
     · ipureintro; rfl
     isplitr
     · rw [HρRaft]; iexact HSCE
+    isplitl [Hopen]
+    · rw [HρRaft]; iExactEq Hopen; rfl
     -- (R2b-3d) the backend's file at the backend path (`bootOk`'s)
     isplitl [HslotDf]; · iExactEq HslotDf; rfl
     isplitr; · simp only [SrvLent.offAt]; itrivial
@@ -2893,8 +2904,9 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     ipureintro; unfold backend.rdPoolN; omega
   -- (per-type stage B2, r5 §4.2) the raw serving stocks (`srvServeStock`): the revocation's built
   -- part, the run pool's store tokens with `bemu` slots (`HstkP`)
-  ihave HsvStk : srvServeStock s (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnAtH true M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpAt ρ.rd, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := False, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), lpRow := row, lpForce := srvLPForce s ρ.rd.kv (mvcc.api.mvccLeases γm) row, LE := srvLessorEpochAt (srvRowOf row) s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls } : apply.AEnv GF) : apply.AEnv GF) $$ [HstkV HlvS]
-  · iunfold srvServeStock
+  ihave HsvStk : srvServePooled s (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnAtH true M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpAt ρ.rd, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := False, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), lpRow := row, lpForce := srvLPForce s ρ.rd.kv (mvcc.api.mvccLeases γm) row, LE := srvLessorEpochAt (srvRowOf row) s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls } : apply.AEnv GF) : apply.AEnv GF) $$ [HstkV HlvS]
+  · iunfold srvServePooled
+    iunfold srvServeStock
     isplitr
     · iexact Hrvkb
     isplitl [HstkV]
@@ -2939,6 +2951,8 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
   · iunfold etcd_dist.server.srvLiveDf
     isplitr; · iExactEq HreadyDf; rfl
     iexists γp; iapply HWBp; ipureintro; rfl
+  isplitr
+  · rw [Hm0.2.1]; iExactEq HreadySnap; rfl
   -- (D22 S-g, S-j2) the KV's closer and the backend file's directory entry: in the built part
   -- since D22 J1b (`srvSnapBoot`)
   -- (2026-11-02, branch `snap-window`) the server's backend with its hooks (`srvBeHooked`):

@@ -112,7 +112,8 @@ theorem srvSnapBootL_of_M (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply
           backend.bPathQ γB.db p srvRowShare J ∗ L.Tk γB i0 J (W64 0)) ⊢
       srvSnapBootL (some L) s ci E γr γA := by
   rw [srvSnapBootL.eq_2, srvSnapResL.eq_2]
-  simp only [SrvLent.pathAt, SrvLent.offAt, hdf]
+  simp only [SrvLent.pathAt, SrvLent.offAt, hdf,
+    srvEpochOpen, Option.isSome, Bool.false_eq_true, ↓reduceIte]
   unfold srvSnapBootM srvSnapResM srvBkPathM
   iintro ⟨⟨%γm, -, -, ⟨%d, %al, %dd, %Htie, #Hsc, Hbo, #Hal, #Hdd, ⟨%J, Hp⟩, HdfOff, Hbf⟩⟩, #Hro, Htk⟩
   ihave ⟨Hp, Htk⟩ := Htk $$ %d.γB %(config.backendPathOf dd) %J Hp

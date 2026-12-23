@@ -152,7 +152,7 @@ theorem cluster_alloc_boot_implG_tr (N : Namespace) (vs : List w64) (ctxs : List
         ⌜γ.raft.dup = dup ∧ γ.raft.reSnapLoc = sl ∧ γ.raft.reBoot.length = boot.length ∧
           γ.raft.reTrace = tr ∧ γ.raft.maxData = mxd ∧ γ.raft.reNoSnap = ns ∧
           γ.raft.reBoot = LogEntry.toEntries boot 0 ∧
-          GMap.domSet γ.raft.reWins = GMap.listToSet vs⌝ ∗
+          (GMap.domSet γ.raft.reWins ∪ GMap.domSet γ.raft.reCamp) = GMap.listToSet vs⌝ ∗
           ownCommittedOps (GF := GF) γ boot ∗
         ownReadCtxs γ ∅ ∗ isClusterU γ N ∗ ownConfDecisionsU γ ∅ ∗
         confAtU γ 0 (Membership.simple (GMap.listToSet vs)) ∗ ownSnapsMadeU γ [] ∗
@@ -240,7 +240,11 @@ theorem cluster_alloc_boot_implG_tr (N : Namespace) (vs : List w64) (ctxs : List
   iexists γ
   iframe Hops Hctx Hdc Hblb
   isplitr
-  · ipureintro; exact ⟨Hdup, Hsl, by rw [HbootL, toEntries_length], Htr0, Hmxd', Hns, HbootL, Hdom.2⟩
+  · ipureintro; refine ⟨Hdup, Hsl, by rw [HbootL, toEntries_length], Htr0, Hmxd', Hns, HbootL, ?_⟩
+    rw [Hdom.2.1, Hdom.2.2]
+    apply GMap.ext; intro k
+    rw [GMap.lookup_union]
+    cases GMap.listToSet vs !! k <;> rfl
   isplitl [Hdm]
   · unfold ownConfDecisionsU
     iexists c0, gd

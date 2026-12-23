@@ -11,9 +11,9 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/k8s-dist.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/TopLevelRobustness\.lean$
 axiom AlarmMember.String.implOk 16595241253415132524
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 3706185417758628969
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 17470965899189876362
 axiom EtcdServer.monitorClusterVersions.implOk 16443880456225421103
-axiom EtcdServer.monitorStorageVersion.implOk 549011256031288025
+axiom EtcdServer.monitorStorageVersion.implOk 3216160009554953918
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -52,7 +52,7 @@ axiom auth.tokenSimple.genTokenPrefix.implOk 5136025868003666351
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom bootstrap.wp_proof_dist 7261214174949946871
+axiom bootstrap.wp_proof_dist 10479151976563986936
 axiom context.WithCancelValCtx.wp_core 8547304752827444716
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404

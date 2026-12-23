@@ -60,7 +60,7 @@ def builtPinned (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (sr
     (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF) (lg : Loc) (γn : NetNames etcdDistGF)
     (idm : w64) (lm : lease.Mode) (γl : GName) : IProp etcdDistGF :=
   iprop(builtRFFreshPinned L c d bl i π a srv ρ E₀ lg γn idm lm γl ∨
-    builtRFRestartPinned L c d bl i π a srv ρ E₀ lg γn idm lm γl)
+    ∃ opened : w64, builtRFRestartPinned L c d bl i π a srv ρ E₀ lg γn idm lm γl opened)
 
 def memberGuarded (π : NetProtoGS) (a : Inputs) : ImgR etcdDistGF :=
   { member c d bl i (pinInputs a) with BuiltR := builtPinned c d bl i π a }
@@ -94,8 +94,11 @@ theorem start_guarded (a : Inputs) (lm : lease.Mode)
     iframe Hpkg Htok; isplitl [Hb]
     · iexact Hb
     iframe Hhigh Hcap
-  iapply (startB_builtRFRestartPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ c.γk)
-    (memberIdD d i) lm ((hCK L).2) hrb high enabled pub srv ρ E₀ γl) $$ [Hb Htok] HΦ
+  icases Hb with ⟨%opened, Hb⟩
+  have hStart := (startB_builtRFRestartPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ c.γk)
+    (memberIdD d i) lm ((hCK L).2) hrb high enabled pub opened false srv ρ E₀ γl)
+  simp only [Bool.false_eq_true, ↓reduceIte] at hStart
+  iapply hStart $$ [Hb Htok] HΦ
   iframe Hpkg Htok; isplitl [Hb]
   · iexact Hb
   iframe Hhigh Hcap
@@ -367,7 +370,7 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err ⟨-, Hres⟩
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h,
-    %k0, %γil, %ρw, %p, %key, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, #Hlive, Hbg, Hserve, Hsv, Hmon, Hraw, Hrc, Hnm, Htokp, Hslots, #Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
+    %k0, %γil, %ρw, %p, %key, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, #Hlive, #HreadySnap, Hbg, Hserve, Hsv, Hmon, Hraw, Hrc, Hnm, Htokp, Hslots, #Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
@@ -393,7 +396,7 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
     iapply (CorruptionCheck.peerDirOk_of_addrs _ (dirD d) rfl Hdok)
     iexact Hpao
   icases CorruptionCheck.srvCorruptRes_initCheck (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
-      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
+      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf (1 : Qp).half.half $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
   · iframe Hcf Hraw Hstk
   have hLv : srvLevels (GF := etcdDistGF) := by
     unfold srvLevels; rw [h3]; unfold srvLevelK srvRevokeK etcdThreads; omega
@@ -420,7 +423,7 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
   ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
-  · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
+  · iapply (CorruptionCheck.srvMonitorsRun_of_res_pooled srv E ρ.rd
       (memberCfg (configOf d m cl) lg cluster pu cu
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch
@@ -435,6 +438,7 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
     isplitr
     · iexact Hfgc
     iExactEq Hmw; rfl
+  iexists γA.m0.1
   iunfold builtRFRestartPinned
   iexists γw, γd, γf, (memberCfg (configOf d m cl) lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)),
@@ -451,6 +455,8 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   · iExactEq HQo; rfl
   isplitl [HQs]
   · iExactEq HQs; rfl
+  isplitr; · ipureintro; rfl
+  isplitr; · iExactEq HreadySnap; rfl
   isplitl [Hbg]
   · rw [hraftR]
     iExactEq Hbg; rfl
