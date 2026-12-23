@@ -1,0 +1,204 @@
+// RequestHeader.String and InternalRaftRequest.String (generated: prototext over the message), which
+// InternalRaftStringer.String calls in the server's warnings txn.WarnOf{Expensive,Failed}Request.
+// They return on every request a decoder yields, and panic on malformed unknown fields.
+package irrstrtest
+
+import (
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+)
+
+func catch(f func()) (p any) {
+	defer func() { p = recover() }()
+	f()
+	return nil
+}
+
+func returns(t *testing.T, name string, f func() string) string {
+	t.Helper()
+	var s string
+	if p := catch(func() { s = f() }); p != nil {
+		t.Errorf("%s: PANIC %v", name, p)
+	}
+	return s
+}
+
+var malformed = map[string][]byte{
+	"truncated tag":      {0x80},
+	"field number 0":     {0x00, 0x01},
+	"wire type 6":        {0xa6, 0x06},
+	"stray end group":    {0xa4, 0x06},
+	"truncated varint":   {0xa0, 0x06, 0x80},
+	"bytes past the end": {0xa2, 0x06, 0x05, 'x'},
+}
+
+// A well-formed unknown varint field, of a number no message here declares.
+var wellFormed = []byte{0xc0, 0xbb, 0x78, 0x07} // field 246640
+
+// fill sets every field of m (lists to two elements, oneofs to member k), to depth d, with unknown
+// fields uf at every level.
+func fill(m protoreflect.Message, d, k int, uf []byte) {
+	m.SetUnknown(uf)
+	fs := m.Descriptor().Fields()
+	for i := 0; i < fs.Len(); i++ {
+		f := fs.Get(i)
+		if o := f.ContainingOneof(); o != nil && f != o.Fields().Get(k%o.Fields().Len()) {
+			continue
+		}
+		scalar := func() protoreflect.Value {
+			switch f.Kind() {
+			case protoreflect.BoolKind:
+				return protoreflect.ValueOfBool(true)
+			case protoreflect.StringKind:
+				return protoreflect.ValueOfString("s\x01\"\xe2\x84\xaa")
+			case protoreflect.BytesKind:
+				return protoreflect.ValueOfBytes([]byte{0, 0xff, 'b'})
+			case protoreflect.EnumKind:
+				return protoreflect.ValueOfEnum(99) // not declared
+			case protoreflect.Int64Kind:
+				return protoreflect.ValueOfInt64(-1)
+			case protoreflect.Uint64Kind:
+				return protoreflect.ValueOfUint64(1<<64 - 1)
+			case protoreflect.Int32Kind:
+				return protoreflect.ValueOfInt32(-1)
+			case protoreflect.Uint32Kind:
+				return protoreflect.ValueOfUint32(7)
+			}
+			panic(f.Kind().String())
+		}
+		switch {
+		case f.IsMap():
+			panic("map")
+		case f.IsList():
+			l := m.Mutable(f).List()
+			for j := 0; j < 2; j++ {
+				if f.Message() == nil {
+					l.Append(scalar())
+				} else if d > 0 {
+					e := l.NewElement()
+					fill(e.Message(), d-1, k, uf)
+					l.Append(e)
+				}
+			}
+		case f.Message() != nil:
+			if d > 0 {
+				fill(m.Mutable(f).Message(), d-1, k, uf)
+			}
+		default:
+			m.Set(f, scalar())
+		}
+	}
+}
+
+// requests: for each sub-message field, a request with a header and only that field, empty and filled,
+// before and after a round trip through the wire (what the apply thread has).
+func requests(t *testing.T) map[string]*pb.InternalRaftRequest {
+	out := map[string]*pb.InternalRaftRequest{"empty": {}, "header only": {Header: &pb.RequestHeader{}}}
+	fs := (&pb.InternalRaftRequest{}).ProtoReflect().Descriptor().Fields()
+	for i := 0; i < fs.Len(); i++ {
+		f := fs.Get(i)
+		if f.Message() == nil {
+			continue
+		}
+		for k := 0; k < 5; k++ {
+			for d := 0; d < 6; d += 5 {
+				r := &pb.InternalRaftRequest{ID: 5}
+				h := &pb.RequestHeader{}
+				fill(h.ProtoReflect(), 0, k, wellFormed)
+				r.Header = h
+				fill(r.ProtoReflect().Mutable(f).Message(), d, k, wellFormed)
+				n := string(f.Name()) + strings.Repeat("+", d) + string(rune('0'+k))
+				out[n] = r
+				b, err := proto.Marshal(r)
+				if err != nil {
+					t.Fatalf("%s: %v", n, err)
+				}
+				q := &pb.InternalRaftRequest{}
+				if err := proto.Unmarshal(b, q); err != nil {
+					t.Fatalf("%s: %v", n, err)
+				}
+				out[n+" decoded"] = q
+			}
+		}
+	}
+	return out
+}
+
+func TestReturns(t *testing.T) {
+	rs := requests(t)
+	for n, r := range rs {
+		returns(t, n+": request", r.String)
+		returns(t, n+": header", r.Header.String)
+	}
+	t.Logf("%d requests", len(rs))
+	returns(t, "nil header", (*pb.RequestHeader)(nil).String)
+	returns(t, "nil request", (*pb.InternalRaftRequest)(nil).String)
+	// Strings need not be UTF-8: prototext escapes.
+	t.Log(returns(t, "header, bad UTF-8", (&pb.RequestHeader{Username: "\xff\xfe"}).String))
+	t.Log(returns(t, "request, bad UTF-8", (&pb.InternalRaftRequest{Authenticate: &pb.InternalAuthenticateRequest{Name: "\xff"}}).String))
+}
+
+// What the premises exclude: malformed unknown fields of the message formatted, at any level.
+func TestExcluded(t *testing.T) {
+	for n, uf := range malformed {
+		h := &pb.RequestHeader{}
+		h.ProtoReflect().SetUnknown(uf)
+		if catch(func() { _ = h.String() }) == nil {
+			t.Errorf("header, %s: no panic", n)
+		}
+		if catch(func() { _ = (&pb.InternalRaftRequest{Header: h}).String() }) == nil {
+			t.Errorf("request with that header, %s: no panic", n)
+		}
+		r := &pb.InternalRaftRequest{}
+		r.ProtoReflect().SetUnknown(uf)
+		if catch(func() { _ = r.String() }) == nil {
+			t.Errorf("request, %s: no panic", n)
+		}
+		c := &pb.LeaseCheckpoint{}
+		c.ProtoReflect().SetUnknown(uf)
+		r = &pb.InternalRaftRequest{LeaseCheckpoint: &pb.LeaseCheckpointRequest{Checkpoints: []*pb.LeaseCheckpoint{c}}}
+		if catch(func() { _ = r.String() }) == nil {
+			t.Errorf("nested, %s: no panic", n)
+		}
+	}
+}
+
+// The strings only read: concurrent calls on one request (run with -race), the request equal after.
+func TestReadsOnly(t *testing.T) {
+	for n, r := range requests(t) {
+		c := proto.Clone(r)
+		var wg sync.WaitGroup
+		for i := 0; i < 3; i++ {
+			wg.Add(1)
+			go func() { defer wg.Done(); _ = r.String(); _ = r.Header.String(); _ = proto.Size(r) }()
+		}
+		wg.Wait()
+		if !proto.Equal(c, r) || !reflect.DeepEqual(c.ProtoReflect().GetUnknown(), r.ProtoReflect().GetUnknown()) {
+			t.Errorf("%s: changed", n)
+		}
+	}
+}
+
+// Nil elements and members, which the frozen-request predicate need not exclude: still no panic.
+func TestNilMembers(t *testing.T) {
+	for n, r := range map[string]*pb.InternalRaftRequest{
+		"nil checkpoint":   {LeaseCheckpoint: &pb.LeaseCheckpointRequest{Checkpoints: []*pb.LeaseCheckpoint{nil}}},
+		"nil compare":      {Txn: &pb.TxnRequest{Compare: []*pb.Compare{nil}}},
+		"nil op":           {Txn: &pb.TxnRequest{Success: []*pb.RequestOp{nil}}},
+		"unset op":         {Txn: &pb.TxnRequest{Failure: []*pb.RequestOp{{}}}},
+		"op, nil put":      {Txn: &pb.TxnRequest{Success: []*pb.RequestOp{{Request: &pb.RequestOp_RequestPut{}}}}},
+		"op, nil txn":      {Txn: &pb.TxnRequest{Success: []*pb.RequestOp{{Request: &pb.RequestOp_RequestTxn{}}}}},
+		"typed-nil member": {Txn: &pb.TxnRequest{Success: []*pb.RequestOp{{Request: (*pb.RequestOp_RequestPut)(nil)}}}},
+		"nil permission":   {AuthRoleGrantPermission: &pb.AuthRoleGrantPermissionRequest{}},
+		"nil attributes":   {},
+	} {
+		t.Logf("%s: %s", n, returns(t, n, r.String))
+	}
+}
