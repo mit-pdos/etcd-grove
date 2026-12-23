@@ -76,7 +76,7 @@ theorem wp_RunMirror [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     wp_mirrorRound
     (mirrorWrite.wp_proof EtcdGrove.strconv.Itoa.wp_proof context.wp_Background
       context.WithTimeoutBackground.wp_proof context.wp_ErrAny client.v3.kv.wp_Put client.v3.kv.wp_Delete)
-    EtcdGrove.strconv.Itoa.wp_proof EtcdGrove.Client.Close.wp_proof
+    EtcdGrove.strconv.Itoa.wp_proof client.v3.Client.wp_Close
 
 end linked
 
