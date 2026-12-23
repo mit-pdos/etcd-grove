@@ -75,7 +75,7 @@ ROOTS = ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
          # etcd_safe (2026-11-24, notes/etcd-dist-plan.md D2): the member machines' and the client machines'
          'github_com.mit_pdos.etcd_grove.examples.etcd.dist.server',
          'github_com.mit_pdos.etcd_grove.examples.etcd.dist.client',
-         'github_com.mit_pdos.etcd_grove.examples.etcd.dist.readproxy',
+         'github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch',
          # putgetK_safe (2026-11-24, notes/putget-dist-plan.md §13): the k members' and the client's package
          'github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk',
          # gRPC's robustness driver (notes/library-drivers.md): its two machines' commands
@@ -7748,8 +7748,8 @@ PROGRAMS['github_com.mit_pdos.etcd_grove.examples.etcd.dist.server'] = \
     'Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/PkgTable.lean'
 PROGRAMS['github_com.mit_pdos.etcd_grove.examples.etcd.dist.client'] = \
     'Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/PkgTable.lean'
-PROGRAMS['github_com.mit_pdos.etcd_grove.examples.etcd.dist.readproxy'] = \
-    'Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/readproxy/PkgTable.lean'
+PROGRAMS['github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch'] = \
+    'Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/readlaunch/PkgTable.lean'
 # (2026-11-24) putgetK_safe's package (every machine's boot program runs its initializer), for its
 # distributed theorem (notes/putget-dist-plan.md §13)
 PROGRAMS['github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk'] = \
