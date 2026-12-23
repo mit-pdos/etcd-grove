@@ -67,4 +67,4 @@ lengths 0, 1, 55 and 72 at costs 5 to 11 and below the minimum (run at 10). E's 
 
 ## 7. Still to be filled in from the final build
 
-The final trust rows, the exported statements that change, and the walk of every `TopLevelRobustness` statement on the final texts.
+Every changed statement is in [statements.md](statements.md). To come: the final trust rows, and the walk of every `TopLevelRobustness` statement on the final texts.
