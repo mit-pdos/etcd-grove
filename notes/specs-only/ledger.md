@@ -67175,3 +67175,19 @@ The review and tests are in notes/axiom-review/grpc-snapshot-end.md.
 E approved the rule and amendment in #102 comments 7995416821 and
 7995957369. Frans deferred this review to E in 7998074953. No
 workload or Go model changed.
+
+### 2026-12-23, #102 item 2, serving and downloading a complete snapshot
+
+The server and client proofs now share a service table. Serve checks
+the installed handler and both interceptors. Save carries completion
+from a nonempty successful stream through retries, publication and the
+manager call. Restore takes exactly that published database. On success
+it compares the original and restored key histories and MVCC images.
+These statements still assume the digest implementation contracts,
+a fixed backend epoch and the one-member input condition.
+
+SnapshotVoterLinked proves the one-member condition from the server
+batch's rest image at the same commit, the Raft log invariant, and a
+lower bound of one on the batch prefix. It returns the image resource.
+The current reader observation does not give access to that resource.
+This proof does not launch a new workload or cover an offline crash.

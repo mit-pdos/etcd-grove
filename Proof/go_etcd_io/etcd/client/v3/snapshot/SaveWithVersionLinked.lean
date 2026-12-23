@@ -397,10 +397,11 @@ theorem SaveWithVersion.wp_proof (lg : Loc) (cfg : Config) (ep : GoString)
     (hfits : PathFits (child d (b ++ go!".part")))
     (cd : context.ContextDesc (IProp GF)) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
     (hreq : streamReqModelOf GF etcdserverpb.SnapshotRequest.ty = some pbSnapshotRequestT)
-    (hrep : streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some pbSnapshotResponseT) :
+    (hrep : streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some pbSnapshotResponseT)
+    (finish : Completion GF := none) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.snapshot ∗
       levelTok 0 ∗ clientCfgOk cfg [ep] ∗ zapLoggerOk lg ∗ lg.[go_uber_org.zap.Logger, go!"name"] ↦□ go!"" ∗
-      snapshotServers [ep] accept digest ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ context.isContext ci cd ∗
+      registered [ep] accept digest finish ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ context.isContext ci cd ∗
       osInv ∗ osSharedInv R ∗ osPathS R d (.own qd) j ∗ osCallPerm (callKey R d) qc ∗
       osNames j (.only [b ++ go!".part"]) (.own 1) hs ∗ osNames j (.only [b]) (.own 1) ht }}
     (App (App (App (App (Val (@! SaveWithVersion)) (Val #(GoInterface.ok ci))) (Val #lg))
@@ -408,9 +409,9 @@ theorem SaveWithVersion.wp_proof (lg : Loc) (cfg : Config) (ep : GoString)
   {{ (vs : GoString) (err : GoInterface), RET (PairV #vs #err); levelTok 0 ∗
        (⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ osPathS R d (.own qd) j ∗
          osCallPerm (callKey R d) qc ∗
-         ∃ (γ : StreamNames) (xs : List SnapshotRespC), savedAt b j accept digest vs γ xs)) }} := by
+         ∃ (γ : StreamNames) (xs : List SnapshotRespC), savedAt b j accept digest vs γ xs finish)) }} := by
   exact SaveWithVersion.wp_withCompletion lg cfg ep d b R j qd qc hs ht hb hpart hdb ci V
-    hu hp hclean hpath hfits cd accept digest (snapshotServers [ep] accept digest) none
-    (fun cl => Client.SnapshotWithVersion.wp_proof cl ep ci cd accept digest hreq hrep)
+    hu hp hclean hpath hfits cd accept digest (registered [ep] accept digest finish) finish
+    (fun cl => Client.SnapshotWithVersion.wp_proof cl ep ci cd accept digest hreq hrep finish)
 
 end Perennial.EtcdGrove.backend.SnapshotPipe
