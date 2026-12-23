@@ -2737,6 +2737,8 @@ PROJECTS = [
             "k8s.io/apimachinery/pkg/apis/meta/v1",
             "k8s.io/apimachinery/pkg/apis/meta/v1/unstructured",
             "k8s.io/apimachinery/pkg/conversion",
+            # with bodies: `conversion.Equalities`'s embedded field (perennial#759)
+            "k8s.io/apimachinery/third_party/forked/golang/reflect",
             "k8s.io/apimachinery/pkg/fields",
             "k8s.io/apimachinery/pkg/labels",
             "k8s.io/apimachinery/pkg/runtime",
