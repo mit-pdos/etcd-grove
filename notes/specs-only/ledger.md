@@ -66546,6 +66546,16 @@ No workload, trusted specification or registration changed.
 - **Decision.** The `GetOk` row, (1): OK coordinator-E, #101 7985756988. The example workloads' own exclusions are not
   part of it.
 
+### 2026-12-23, the client's `OpFull.getExact` without the unordered-sort conjunct
+
+- **Spec.** `OpFull.getExact` (`cache/v3/InvEtcd.lean`), the premise on the gets of `kv.Get`, of a transaction's
+  gets (`Commit`) and of the KV contracts the cache and the recipes take (`isEtcdKVE`, `isEtcdKVTodo`).
+- **Defect.** Its second conjunct excluded a get sorted by a target other than the key with no order and a positive
+  limit. The pinned fork no longer stops reading early for it (`issues/etcd-range-sort-none-limit.md`), and no proof
+  used the conjunct: the server's answer is the model's without it (`wire_answer`).
+- **Change.** The conjunct is dropped; the others stay. The client's results claim more; a contract that quantifies
+  over `getExact` gets asks more of the KV, which `kv.Get`'s proof supplies. No axiom reaches it.
+
 ### 2026-12-23, #102 item 2, restoring the copied bytes
 
 SnapshotCopyLinked proves the file operations in copyAndVerifyDB under

@@ -73,7 +73,7 @@ theorem wire_sort (o : OpFull) (hx : o.getExact) :
       (o.effSortOrder ≠ W64 0 → (rangeWireOf o).sortTarget = o.sortTarget) ∧
       (rangeWireOf o).base.sortSet =
         decide ((rangeWireOf o).sortOrder ≠ W64 0 ∨ (rangeWireOf o).sortTarget ≠ W64 0) := by
-  obtain ⟨-, -, -, ho0, ho1, ht0, ht1⟩ := hx
+  obtain ⟨-, -, ho0, ho1, ht0, ht1⟩ := hx
   have eo := sext_small o.sortOrder ho0 (by omega)
   have et := sext_small o.sortTarget ht0 ht1
   have zo := w32_zero_iff o.sortOrder ho0 (by omega)
@@ -86,7 +86,7 @@ theorem wire_sort (o : OpFull) (hx : o.getExact) :
 
 theorem wire_sort_fields (o : OpFull) (hx : o.getExact) (hs : o.base.sortSet = true) :
     (rangeWireOf o).sortOrder = o.sortOrder ∧ (rangeWireOf o).sortTarget = o.sortTarget := by
-  obtain ⟨-, -, -, ho0, ho1, ht0, ht1⟩ := hx
+  obtain ⟨-, -, ho0, ho1, ht0, ht1⟩ := hx
   have h1 := sext_small o.sortOrder ho0 (by omega)
   have h2 := sext_small o.sortTarget ht0 ht1
   constructor
@@ -127,7 +127,7 @@ theorem wire_answer (o : OpFull) (hx : o.getExact) (st kvs : List EtcdKv) (more 
   rw [wire_rangeSel] at hok hm
   refine ⟨wire_rangeKvsOk o hx _ _ hok, ?_⟩
   simp only [txn.srvMore, ec, el] at hm
-  rw [hm hx.2.2.1]
+  rw [hm hx.2.1]
   simp [Bool.and_assoc]
 
 /-- **A prefix get's answer is the state under the prefix** (a non-empty prefix: for the empty
