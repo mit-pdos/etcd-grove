@@ -76,6 +76,7 @@ ROOTS = ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
          # etcd_safe (2026-11-24, notes/etcd-dist-plan.md D2): the member machines' and the client machines'
          'github_com.mit_pdos.etcd_grove.examples.etcd.dist.server',
          'github_com.mit_pdos.etcd_grove.examples.etcd.dist.client',
+         'github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck',
          # putgetK_safe (2026-11-24, notes/putget-dist-plan.md §13): the k members' and the client's package
          'github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk',
          # gRPC's robustness driver (notes/library-drivers.md): its two machines' commands
