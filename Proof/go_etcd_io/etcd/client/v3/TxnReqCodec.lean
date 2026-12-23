@@ -39,9 +39,8 @@ content (`txnReqOkM`, recursive), in the encodings' `ok` and in both restated me
   per member), and the freeze laws of `RequestOp` and `Compare` (`reqOpOwnC ⊢ reqOpRoC`, `cmpOwnC ⊢ cmpRoC`;
   `cmpOwnC_intro` exists). Asks for #37.
 - *new `recv` ⊢ old `recv`* (false, not stated; `txn.txnRequestIs ∗ txnWireOk`), for the reasons `KVRequestCodec.lean` gives for
-  Put, Range and DeleteRange, now at every depth: a nested put's `txn.putRequestIs` holds its size cache in the
-  model's own invariant (`inv (nroot .@ "txn.putSizeCache") …`), which the frozen message holds in protobuf's
-  (`pbMsg`); a comparison's, a range's and a delete's (`compareIs`, `rangeRequestIs`, `deleteRangeRequestIs`,
+  Range and DeleteRange, now at every depth (a nested put's follows, `txn.putRequestIs_of_roC`, 2026-12-23):
+  a comparison's, a range's and a delete's (`compareIs`, `rangeRequestIs`, `deleteRangeRequestIs`,
   and `txnWireOk`'s deletes) state that the decoded `RangeEnd` is `nil` or not empty, which `roC` does not
   record (a frozen message built by a sender may hold an empty non-`nil` slice).
 -/

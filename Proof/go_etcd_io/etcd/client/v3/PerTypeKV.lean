@@ -86,7 +86,7 @@ theorem pbPutRequestT_reqSat : (pbPutRequestT (GF := GF)).ReqSat := by
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HK, HV, HL, HP, HIV, HIL, HU, HSC, -⟩
+  icases Hl with ⟨HMS, HK, HV, HL, HP, HIV, HIL, HU, HSC, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
   ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.PutRequest l $$ HU
   imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
@@ -97,13 +97,7 @@ theorem pbPutRequestT_reqSat : (pbPutRequestT (GF := GF)).ReqSat := by
   imod (typedPointsto_dfractional (GF := GF) _ req.IgnoreLease').dfractional_persist _ $$ HIL with #HIL
   imod ownSlice_persist _ _ _ $$ Hks with #Hks
   imod ownSlice_persist _ _ _ $$ Hvs with #Hvs
-  ihave Hinv : |={⊤}=> inv (nroot .@ "txn.putSizeCache")
-      (∃ sc : w32, structFieldRef etcdserverpb.PutRequest go!"sizeCache" l ↦ sc) $$ [HSC]
-  · iapply inv_alloc
-    inext
-    iexists _
-    iexact HSC
-  imod Hinv with #Hinv
+  imod pbCacheInv_alloc etcdserverpb.PutRequest l [] _ _ ⊤ $$ HMS HSC with ⟨%γ, #Hinv⟩
   imodintro
   isplitl
   · unfold txn.putRequestIsU
@@ -113,7 +107,9 @@ theorem pbPutRequestT_reqSat : (pbPutRequestT (GF := GF)).ReqSat := by
       · ipureintro; exact Hnn
       iexists ksl, vsl, (putReqOp req k v).key, (putReqOp req k v).val, req.Lease', req.PrevKv',
         req.IgnoreValue', req.IgnoreLease'
-      iframe HK Hks HV Hvs HL HP HIV HIL Hinv
+      iframe HK Hks HV Hvs HL HP HIV HIL
+      isplitr
+      · iexists []; iframe Hpu; iexists γ; iexact Hinv
       ipureintro
       refine ⟨by simp [putReqOp, txn.putOpOf], ?_⟩
       have : (putReqOp req k v).key.length < 2 ^ 32 := by
