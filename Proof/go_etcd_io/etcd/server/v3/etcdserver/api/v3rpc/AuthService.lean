@@ -592,38 +592,6 @@ theorem authWrapOut_admin (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : O
     iintro %He
     exact absurd He Hr.2
 
-/-- **An admin request's answer without an error is a response, not `nil`** (`adminOutOn`'s
-`appliedOkM`, `dispatchAnswer_admin_nn`). -/
-theorem adminOutOn_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (rq : apply.IRRModel) (F : mvcc.Log)
-    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (U : IProp GF) (T : go.GoType) (l : Loc)
-    (hT : adminRespTy (apply.dispatchKind rq) = some T) :
-    adminOutOn s E ρ tok rq F Qh U T l GoInterface.nil ⊢ ⌜l ≠ null⌝ := by
-  iintro H
-  iunfold adminOutOn at H
-  icases H with ⟨-, -, H⟩
-  icases H with (⟨-, %hm, %rq', %L, %Hw, -, Hap, -⟩ | ⟨%He, -⟩)
-  · iunfold appliedOkM at Hap
-    icases Hap with ⟨%x, %x', %o, %skip, -, Hans, -⟩
-    have hT' : adminRespTy (apply.dispatchKind rq') = some T := by rw [Hw]; exact hT
-    iapply (dispatchAnswer_admin_nn rq' x.log skip null o T l hT') $$ Hans
-  · exact absurd rfl He
-
-/-- **The `AuthServer`'s answer to an admin request is not `nil` without an error.** -/
-theorem authWrapOut_admin_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF)
-    (F : mvcc.Log) (U : IProp GF) (T : go.GoType) (resp : Loc) (err : GoInterface)
-    (hT : adminRespTy (apply.dispatchKind rq) = some T) :
-    authWrapOut (adminOutOn s E ρ tok rq F Qh U T) resp err ⊢
-      ⌜err = GoInterface.nil → resp ≠ null⌝ := by
-  iintro H
-  iunfold authWrapOut at H
-  icases H with (⟨%He, H⟩ | ⟨%Hr, -⟩)
-  · subst He
-    ihave %Hn := adminOutOn_nn s E ρ tok rq F Qh U T resp hT $$ H
-    ipureintro; intro _; exact Hn
-  · ipureintro; intro He; exact absurd He Hr.2
-
 /-- **An admin request's answer without an error is its reply message, frozen** (#101 item 6: `adminOutOn`'s
 `appliedOkM`, `dispatchAnswer_admin_ro`). -/
 theorem adminOutOn_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
@@ -631,7 +599,7 @@ theorem adminOutOn_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Optio
     (Qh : apply.HeaderModel → List EntryModel → IProp GF) (U : IProp GF) (T : go.GoType) (I : PbTypeC GF) (l : Loc)
     (hT : adminRespTy (apply.dispatchKind rq) = some T)
     (hI : adminRespC (GF := GF) (apply.dispatchKind rq) = some I) :
-    adminOutOn s E ρ tok rq F Qh U T l GoInterface.nil ⊢ ∃ c : I.data.C, I.data.roC l c := by
+    adminOutOn s E ρ tok rq F Qh U T l GoInterface.nil ⊢ ∃ c : I.data.C, I.data.roC l c ∗ ⌜apply.topUfNil I c⌝ := by
   iintro H
   iunfold adminOutOn at H
   icases H with ⟨-, -, H⟩
@@ -643,6 +611,14 @@ theorem adminOutOn_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Optio
     iapply (dispatchAnswer_admin_ro rq' x.log skip null o T I l hT' hI') $$ Hans
   · exact absurd rfl He
 
+/-- An admin reply's frozen message, the unknown fields forgotten (`authWrapOut_admin_ro`'s `hro` for a
+reply whose model is its content). -/
+theorem ro_of_topUf (I : PbTypeC GF) (l : Loc) :
+    iprop(∃ c : I.data.C, I.data.roC l c ∗ ⌜apply.topUfNil I c⌝) ⊢ iprop(∃ c : I.data.C, I.data.roC l c) := by
+  iintro ⟨%c, H, -⟩
+  iexists c
+  iexact H
+
 /-- **The `AuthServer`'s answer to such an admin request is, without an error, its reply message, frozen**
 (#101 item 6; the answer kept). -/
 theorem authWrapOut_admin_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
@@ -651,7 +627,7 @@ theorem authWrapOut_admin_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok 
     [∀ l c, Persistent (roC l c)] (resp : Loc) (err : GoInterface)
     (hT : adminRespTy (apply.dispatchKind rq) = some T)
     (hI : adminRespC (GF := GF) (apply.dispatchKind rq) = some I)
-    (hro : ∀ l, iprop(∃ c : I.data.C, I.data.roC l c) ⊢ iprop(∃ c : C, roC l c)) :
+    (hro : ∀ l, iprop(∃ c : I.data.C, I.data.roC l c ∗ ⌜apply.topUfNil I c⌝) ⊢ iprop(∃ c : C, roC l c)) :
     authWrapOut (adminOutOn s E ρ tok rq F Qh U T) resp err ⊢
       authWrapOut (adminOutOn s E ρ tok rq F Qh U T) resp err ∗
         iprop(∀ _ : err = GoInterface.nil, ∃ c : C, roC resp c) := by

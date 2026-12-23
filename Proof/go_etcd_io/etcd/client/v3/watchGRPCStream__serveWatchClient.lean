@@ -63,7 +63,7 @@ theorem watchGRPCStream.serveWatchClient.wp_proof :
     iexact Htok
   inext
   iintro %resp %err ⟨Hlt, Hr⟩
-  icases Hr with (⟨%Herr0, %a, %md, %m, #HMd, #Hdisp, Hm, HDn, Htok⟩ | ⟨%Hrn, #Heofe, %Hen, Htok, -⟩ | ⟨%Hrn, #Hse, Htok⟩)
+  icases Hr with (⟨%Herr0, %a, %md, %m, #HMd, #Hdisp, Hm, HDn, Htok⟩ | ⟨%Hrn, #Heofe, %Hen, Htok, -⟩ | ⟨%Hrn, #Hse⟩)
   · subst Herr0
     ihave ⟨Htok, #Hlb⟩ := cliRecvTok_lb $$ Htok
     -- (D25) the epoch's count past the response
