@@ -142,35 +142,78 @@ theorem deleteRangeMethod (p : Loc) (S : IProp GF)
   dispatchKV deleteRangeHandler etcdserverpb._KV_DeleteRange_Handler.wp_proof
     etcdserverpb.DeleteRangeRequest pbDeleteRangeRequestU pbDeleteRangeResponse
 
+omit [go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions] in
+/-- The registered receiver gives a request model and a frozen protobuf at
+the same address. The two byte slices and all scalar fields agree, including
+when the wire decoder left RangeEnd nil. -/
+theorem rangeRecv_agree (q : Loc) (m : OpFull) (c : RangeReqC) :
+    txn.rangeRequestIs (GF := GF) q m ∗ rangeReqRoC q c ⊢ ⌜rangeReqToM c = m⌝ := by
+  unfold txn.rangeRequestIs rangeReqRoC rangeReqCells rangeReqFields
+  iintro ⟨⟨-, %ks, %es, %k, %e, %rev, %lim, %ord, %target, %ser, %ko, %co, %mm, %xm, %mc, %xc,
+      #K, #Hk, #E, #He, #L, #R, #O, #T, #S, #KO, #CO, #MM, #XM, #MC, #XC, %hm, -, %hn⟩,
+    -, ⟨%s1, %s2, ⟨#F1, #F2, #F3, #F4, #F5, #F6, #F7, #F8, #F9, #F10, #F11, #F12, #F13⟩, #HK, #HE⟩, -⟩
+  ihave %hl := ownSlice_len _ _ _ $$ He
+  rw [txn.rangeEndOf_ok _ _ hl.1 hn] at hm
+  ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ K F1
+  subst h1
+  ihave %h2 := typedPointsto_agree_wand _ _ _ _ _ $$ E F2
+  subst h2
+  ihave %h3 := typedPointsto_agree_wand _ _ _ _ _ $$ L F3
+  subst h3
+  ihave %h4 := typedPointsto_agree_wand _ _ _ _ _ $$ R F4
+  subst h4
+  ihave %h5 := typedPointsto_agree_wand _ _ _ _ _ $$ O F5
+  subst h5
+  ihave %h6 := typedPointsto_agree_wand _ _ _ _ _ $$ T F6
+  subst h6
+  ihave %h7 := typedPointsto_agree_wand _ _ _ _ _ $$ S F7
+  subst h7
+  ihave %h8 := typedPointsto_agree_wand _ _ _ _ _ $$ KO F8
+  subst h8
+  ihave %h9 := typedPointsto_agree_wand _ _ _ _ _ $$ CO F9
+  subst h9
+  ihave %h10 := typedPointsto_agree_wand _ _ _ _ _ $$ MM F10
+  subst h10
+  ihave %h11 := typedPointsto_agree_wand _ _ _ _ _ $$ XM F11
+  subst h11
+  ihave %h12 := typedPointsto_agree_wand _ _ _ _ _ $$ MC F12
+  subst h12
+  ihave %h13 := typedPointsto_agree_wand _ _ _ _ _ $$ XC F13
+  subst h13
+  ihave %hk := ownSlice_agree _ _ _ _ _ $$ Hk HK
+  ihave %he := ownSlice_agree _ _ _ _ _ $$ He HE
+  subst hk he
+  ipureintro
+  exact hm.symm
+
 /-- The call contract restricts received requests to linearizable reads.
 The downstream calls restore the service resource and supply a sendable
 response on success or an admissible gRPC error on failure. -/
 def rangeServiceCalls (p : Loc) (S : IProp GF)
-    (Spec : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse) : IProp GF :=
+    (Spec : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) : IProp GF :=
   iprop(□ ∀ (m : OpFull) (Φ : pbRangeResponse.M → IProp GF) (Ψe : GoString → IProp GF)
       (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (q : Loc),
-    S -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ pbRangeRequestU.recv q m -∗
+    S -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ pbRangeRequest.recv q m -∗
     grpcSpecAt Spec ci m Φ Ψe -∗
     ⌜m.base.serializable = false⌝ ∗
-    ∀ c : RangeReqC, ⌜rangeReqToM c = m ∧ opWireLen m < grpcMsgMax⌝ -∗
+    ∀ c : RangeReqC, ⌜rangeReqToM c = m⌝ -∗
       rangeCalls p (GoInterface.ok ci) c
         (fun resp err => iprop(S ∗
           (⌜err = GoInterface.nil⌝ -∗ ∃ m', pbRangeResponse.send resp.get' m' ∗ Φ m') ∗
           handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err)))
 
 theorem rangeHandler (p : Loc) (S : IProp GF)
-    (Spec : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse) :
+    (Spec : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) :
     isPkgInit pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗ rangeServiceCalls p S Spec ⊢
       grpcHandlerOkMd (p @!! go.GoType.PointerType kvProxy.ty @!! go!"Range") S Spec := by
   unfold rangeServiceCalls grpcHandlerOkMd
   iintro ⟨#Hpkg, #Hcalls⟩ %m %Φ %Ψe %ci %cd %q !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave ⟨%hlin, Hdo⟩ := Hcalls $$ %m %Φ %Ψe %ci %cd %q HS Hctx Hrc Hr Hspec
-  iunfold pbRangeRequestU at Hr
-  iunfold rangeReqRecvU at Hr
-  icases Hr with ⟨%c, #Hro, %hc⟩
+  iunfold pbRangeRequest at Hr
+  icases Hr with ⟨#His, %c, #Hro⟩
+  ihave %hc := rangeRecv_agree q m c $$ [$His $Hro]
   ispecialize Hdo $$ %c %hc
-  have hser : c.serializable = false := by rw [← hc.1] at hlin; exact hlin
-  simp only [pbRangeReqC_roC]
+  have hser : c.serializable = false := by rw [← hc] at hlin; exact hlin
   iapply (kvProxy.wp_Range p (GoInterface.ok ci) q c _ hser) $$ [Hdo]
   · iframe Hpkg Hro Hdo
   inext
@@ -183,12 +226,12 @@ theorem rangeHandler (p : Loc) (S : IProp GF)
   iapply Hsend $$ %he
 
 theorem rangeMethod (p : Loc) (S : IProp GF)
-    (Spec : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse) :
+    (Spec : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) :
     isPkgInit pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
       rangeServiceCalls p S Spec ⊢
       grpcMethodOkMd (@! etcdserverpb._KV_Range_Handler)
         (interface.mkOk (go.GoType.PointerType kvProxy.ty) #p) [] S Spec := by
   dispatchKV rangeHandler etcdserverpb._KV_Range_Handler.wp_proof
-    etcdserverpb.RangeRequest pbRangeRequestU pbRangeResponse
+    etcdserverpb.RangeRequest pbRangeRequest pbRangeResponse
 
 end Perennial.EtcdGrove.grpcproxy
