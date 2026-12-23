@@ -113,11 +113,10 @@ theorem fileutil.RemoveMatchFile.wp_proofSnapPin
     isplitr
     · ipureintro; rfl
     iintro %sl ⟨Hsl, -⟩
-    wp_apply wp_Errorf _ _ [interface.ok (interface.mk go.string #sd)] _ $$ [Hsl] as %e ⟨-, -, -⟩
+    wp_apply wp_Errorf _ _ [interface.ok (interface.mk go.string #sd)] _ (DFrac.own 1) (fun _ => none) [⟨W8 115, false⟩]
+        (by rfl) ⟨Or.inl (argWf_string _), trivial⟩ $$ [Hsl] as %e ⟨-, -, -⟩
     · iframe
-      iapply (BigSepL.bigSepL_singleton (Φ := fun _ a => fmt.strArgOk (GF := GF) a)).2
-      unfold fmt.strArgOk
-      ileft; ipureintro; exact Or.inl (argWf_string _)
+      iapply fmt.bytesOwn_noLent
     try wp_auto
     iapply HΦ
     iexists h
@@ -257,14 +256,11 @@ theorem fileutil.RemoveMatchFile.wp_proofSnapPin
       isplitr
       · ipureintro; rfl
       iintro %sl ⟨Hsl, -⟩
-      wp_apply wp_Errorf _ _ [interface.ok (interface.mk (go.GoType.SliceType go.string) #fsl)] _
-        $$ [Hsl Hf] as %e' ⟨-, -, -⟩
-      · iframe
-        iapply (BigSepL.bigSepL_singleton (Φ := fun _ a => fmt.strArgOk (GF := GF) a)).2
-        unfold fmt.strArgOk
-        iright; iexists fsl, DFrac.own 1, ffs
-        iframe
-        ipureintro; exact ⟨rfl, rfl⟩
+      wp_apply wp_Errorf _ _ [interface.ok (interface.mk (go.GoType.SliceType go.string) #fsl)] _ (DFrac.own 1)
+        (fmt.lendStrs1 (interface.ok (interface.mk (go.GoType.SliceType go.string) #fsl)) ffs) [⟨W8 118, false⟩] (by rfl)
+        ⟨Or.inr (Or.inl (by rw [fmt.lendStrs1_self]; rfl)), trivial⟩ $$ [Hsl Hf] as %e' ⟨-, -, -⟩
+      · iframe Hsl
+        iapply fmt.bytesOwn_lendStrs1 $$ Hf
       try wp_auto
       iapply HΦ
       iexists hc
