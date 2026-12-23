@@ -3,13 +3,13 @@
    Only the outermost reply needs the sender's recursion bound. -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.InnerReplyLinked
-public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.WrapReplyLinked
-public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.ReplyDepthLinked
+public import Proof.go_etcd_io.etcd.client.v3.Forward.InnerReply
+public import Proof.go_etcd_io.etcd.client.v3.Forward.WrapReply
+public import Proof.go_etcd_io.etcd.client.v3.Forward.ReplyDepth
 
 @[expose] public section
 noncomputable section
-namespace Perennial.EtcdGrove.grpcproxy
+namespace Perennial.EtcdGrove.Forward
 open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic EtcdPb go_etcd_io.etcd.api.v3
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [HeapGS HasLC.hasLC GF] [go.Semantics]
@@ -349,7 +349,7 @@ def proxyTxnResponseT : ProtoMsgT GF :=
 /-- The sender's model bounds the nesting of the new graph even though
 its header values below the root are represented only by revisions. -/
 theorem proxyTxnResponseT_repSat : (proxyTxnResponseT (GF := GF)).RepSat := by
-  obtain ⟨hb, ho, hn, -⟩ := pbTxnResponseT_repSat (GF := GF)
+  obtain ⟨hb, ho, hn, -⟩ := pbTxnResponseLocalT_repSat (GF := GF)
   refine ⟨hb, ho, hn, ?_⟩
   intro ls l (m : TxnRespM)
   simp only [proxyTxnResponseT, pbTxnResponse]
@@ -391,4 +391,4 @@ theorem proxyTxnResponseT_repSat : (proxyTxnResponseT (GF := GF)).RepSat := by
   exact ht.2.2
 
 
-end Perennial.EtcdGrove.grpcproxy
+end Perennial.EtcdGrove.Forward

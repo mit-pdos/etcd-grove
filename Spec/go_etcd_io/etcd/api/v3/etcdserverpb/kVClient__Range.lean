@@ -5,6 +5,7 @@ KV stub; translated for unit C1, the client meets the server). Lean-first (no Ro
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.client.v3.Forward.Outcome
 
 @[expose] public section
 
@@ -27,11 +28,12 @@ for a metadata-indexed spec `Spec` the server registered for the method (since 2
 plan's E3zc; a plain one is `GrpcSpec.md`) and the caller's `Φ` at every metadata an attempt may
 deliver (`attemptPre`): `Invoke` of
 `"/etcdserverpb.KV/Range"` with `grpc.StaticMethod()` before the options, into a new
-`*RangeResponse`: the call's answer (`rangeCallOut`, the run's `Φ`), at an error the caller's error
+`*RangeResponse`: the call's answer (`rangeCallOutFor fwd`, the run's `Φ`), at an error the caller's error
 outcome `Ψe` (`ifcErrOutA`, whose direct part since 2026-12-22; k8s 7e-1); the request comes back. The
 request has no unknown fields (a struct literal) and its encoding is below `grpcMsgMax` (2026-10-30:
 grpc marshals before it checks a size, `grpcInvokerOk`). -/
-abbrev kVClient.Range.spec : Prop :=
+abbrev kVClient.Range.specWith
+    (post : (RangeRespM → IProp GF) → Loc → GoInterface → IProp GF) : Prop :=
   ∀ (kc conn : Loc) (addr : List GoString) (Spec : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse)
     (Φ : RangeRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (inp : Loc) (req : etcdserverpb.RangeRequest) (k e : GoString) (opts : GoSlice)
@@ -43,8 +45,12 @@ abbrev kVClient.Range.spec : Prop :=
       ⌜req.unknownFields' = slice.nil ∧ (pbRangeRequest (GF := GF)).wireLen (rangeReqOp req k e) < grpcMsgMax⌝) }}
     (App (App (App (Val (kc @!! go.GoType.PointerType etcdserverpb.kVClient.ty @!! go!"Range"))
       (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.RangeRequest, inp ↦ req') ∗ rangeCallOut Φ resp err ∗
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.RangeRequest, inp ↦ req') ∗ post Φ resp err ∗
       (⌜err ≠ GoInterface.nil⌝ -∗ ifcErrOutA go!"/etcdserverpb.KV/Range" addr Ψe err)) }}
+
+abbrev kVClient.Range.specFor (fwd : Bool) : Prop := kVClient.Range.specWith (GF := GF) (rangeCallOutFor fwd)
+
+abbrev kVClient.Range.spec : Prop := kVClient.Range.specWith (GF := GF) rangeCallOut
 
 end spec
 

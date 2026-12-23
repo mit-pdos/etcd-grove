@@ -6,7 +6,7 @@ public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
 
 @[expose] public section
 noncomputable section
-namespace Perennial.EtcdGrove.grpcproxy
+namespace Perennial.EtcdGrove.Forward
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -97,4 +97,4 @@ theorem treeWp_wrapResponseTxnFrozen (inner : VTree) (Q : Loc → IProp GF)
       treeWp (respWrap etcdserverpb.ResponseOp_ResponseTxn.ty go!"ResponseTxn" etcdserverpb.TxnResponse.ty inner) Φ := by
   freezeWrapper etcdserverpb.ResponseOp_ResponseTxn
 
-end Perennial.EtcdGrove.grpcproxy
+end Perennial.EtcdGrove.Forward

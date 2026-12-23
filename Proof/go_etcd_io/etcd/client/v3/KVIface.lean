@@ -21,6 +21,8 @@ by those and these proofs by `KVIfaceU.lean`'s; the client proofs do not change.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.KVRespCodec
+
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 
 @[expose] public section
@@ -68,7 +70,7 @@ theorem pbPutResponse_recv_view (l : Loc) (m : PutRespM) :
     (pbPutResponse (GF := GF)).recv l m ∗ (pbPutResponse (GF := GF)).recvOwn l m ⊢
       |={⊤}=> client.putRespMsgK l m := by
   simp only [pbPutResponse]
-  iintro ⟨-, H⟩; imodintro; iexact H
+  iintro ⟨-, H⟩; imodintro; iapply (and_elim_l (PROP := IProp GF)) $$ H
 
 /-! ## `Range` -/
 
@@ -98,7 +100,8 @@ theorem pbRangeResponse_recv_view (l : Loc) (m : RangeRespM) :
       |={⊤}=> rangeRespMsgO l m := by
   simp only [pbRangeResponse]
   unfold rangeRespMsgO
-  iintro H; imodintro; iexact H
+  iintro ⟨Hr, H⟩; imodintro; iframe Hr
+  iapply (and_elim_l (PROP := IProp GF)) $$ H
 
 /-! ## `DeleteRange` -/
 
@@ -127,7 +130,7 @@ theorem pbDeleteRangeResponse_recv_view (l : Loc) (m : DelRespM) :
     (pbDeleteRangeResponse (GF := GF)).recv l m ∗ (pbDeleteRangeResponse (GF := GF)).recvOwn l m ⊢
       |={⊤}=> client.delRespMsgK l m := by
   simp only [pbDeleteRangeResponse]
-  iintro ⟨-, H⟩; imodintro; iexact H
+  iintro ⟨-, H⟩; imodintro; iapply (and_elim_l (PROP := IProp GF)) $$ H
 
 /-! ## `Compact` -/
 
@@ -157,7 +160,9 @@ theorem pbCompactionResponse_recv_view (l : Loc) (m : CompactRespM) :
     (pbCompactionResponse (GF := GF)).recv l m ∗ (pbCompactionResponse (GF := GF)).recvOwn l m ⊢
       |={⊤}=> compactRespMsg l m := by
   simp only [pbCompactionResponse]
-  iintro ⟨H, -⟩; imodintro; iexact H
+  iintro ⟨H, -⟩; imodintro
+  iapply compactRespMsgU_msg
+  iExactEq H; rfl
 
 end defs
 
