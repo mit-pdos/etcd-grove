@@ -49,9 +49,11 @@ theorem authInfoRO_authInfoOpt (a : Loc) : auth.authInfoRO (GF := GF) a ⊢ auth
   iintro Ha
   iunfold auth.authInfoRO at Ha
   iunfold authInfoOpt
-  icases Ha with (%Hn | ⟨%user, %rev, %Hnn, #Hu, #Hr⟩)
+  icases Ha with (%Hn | ⟨%user, %rev, %Hnn, %Hle, #Hu, #Hr⟩)
   · ileft; ipureintro; exact Hn
   · iright; iexists user, rev
+    isplitr
+    · ipureintro; exact Hle
     iunfold authInfoIs
     iframe Hu Hr
     ipureintro; exact Hnn

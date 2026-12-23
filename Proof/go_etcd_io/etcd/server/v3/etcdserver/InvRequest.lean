@@ -4285,9 +4285,11 @@ def authInfoIs (a : Loc) (user : GoString) (rev : w64) : IProp GF :=
     structFieldRef go_etcd_io.etcd.server.v3.auth.AuthInfo go!"Username" a ↦□ user ∗
     structFieldRef go_etcd_io.etcd.server.v3.auth.AuthInfo go!"Revision" a ↦□ rev)
 
-/-- An auth info returned by the auth store: `nil`, or one with its fields. -/
+/-- An auth info returned by the auth store: `nil`, or one with its fields, its user name of at most
+`auth.userNameMax` bytes in every auth mode (landing B1 of #91, 2026-12-23: the room `EtcdPb.irrHdrRoom` that the
+request's header needs below `proto.Marshal`'s size bound). -/
 def authInfoOpt (a : Loc) : IProp GF :=
-  iprop(⌜a = null⌝ ∨ ∃ user rev, authInfoIs a user rev)
+  iprop(⌜a = null⌝ ∨ ∃ user rev, ⌜user.length ≤ auth.userNameMax⌝ ∗ authInfoIs a user rev)
 
 /-- **A `txnCtx`'s `Done()` is one the auth store may select on** (T-e'): `nil` (`doneNil`) or an
 `isContext`'s. -/
