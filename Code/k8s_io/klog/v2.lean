@@ -473,7 +473,7 @@ noncomputable def newVerbose.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "level" (App (Val (GoInstruction (GoAlloc Level.ty))) (Var "level"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert Level.ty go.int))) (App (Val (GoInstruction (GoLoad Level.ty))) (Var "level")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType logWriter.ty) go!"V"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logWriter.ty)))) (App (Val (GoInstruction (StructFieldRef settings.ty go!"logger"))) (App (Val (GoInstruction (StructFieldRef loggingT.ty go!"settings"))) (App (Val (GoInstruction (GlobalVarAddr logging))) (Val #())))))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Logger.ty go!"V"))) (App (Val (GoInstruction (GoLoad Logger.ty))) (App (Val (GoInstruction (StructFieldRef logWriter.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logWriter.ty)))) (App (Val (GoInstruction (StructFieldRef settings.ty go!"logger"))) (App (Val (GoInstruction (StructFieldRef loggingT.ty go!"settings"))) (App (Val (GoInstruction (GlobalVarAddr logging))) (Val #())))))))) (Var "$a0")))
   (Let "v" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.go_logr.logr.Logger.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.go_logr.logr.Logger.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "b"))

@@ -36,8 +36,6 @@ theorem MemoryStorage.Term.wp_proof
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold memstorageInv at Hinv
@@ -73,8 +71,6 @@ theorem MemoryStorage.Term.wp_proof
       intro Hc; rw [Hc, Hvw.1] at Hlt; omega
     have Hfl : uint.Z c.index' ≤ uint.Z σ.fl := Hcfl.resolve_left Hne
     try wp_auto
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hgs_inv HhardState Hents_f Hents_cap Hcs_firstIndex Hcs_lastIndex Hcs_entries Hcs_term Hcs_snapshot Hcut_inv]
     · inext
       unfold memstorageInv memstorageFields
@@ -135,8 +131,6 @@ theorem MemoryStorage.Term.wp_proof
   have Hterm' : termAt σ0.prev σ0.ents i0 = some e.Term' := by
     rw [← termAt_memCut Hcok i0 Hge]
     simpa only [memCut] using Hterm
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hgs_inv HhardState Hents_f Hents_cap Hcs_firstIndex Hcs_lastIndex Hcs_entries Hcs_term Hcs_snapshot Hcut_inv]
   · inext
     unfold memstorageInv memstorageFields

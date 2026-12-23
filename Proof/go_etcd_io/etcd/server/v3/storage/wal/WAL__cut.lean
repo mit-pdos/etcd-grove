@@ -76,7 +76,7 @@ public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.LockFile
 public import Spec.os.File__Close
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Perennial.GooseLang.NotCrashed
@@ -309,8 +309,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   ihave #Hlt0 := Hltf
   iunfold fileutil.lockedFile at Hlt0
   iStructNamed Hlt0
-  wp_method_call
-  wp_call
   (try wp_auto)
   iunfold walTailW at Htw
   icases Htw with ⟨Hf, Hfdo, Hoff, Htk, %m, %bs, Hm, Hbs, %hmb, Hv⟩
@@ -319,9 +317,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   (try wp_auto)
   wp_apply (wp_tail w locks ls lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩
   · iframe
-  wp_method_call
-  wp_call
-  (try wp_auto)
   wp_apply (os.File.Truncate.wp_specWalTail (W := W) Mr wp_Truncate R jr r f fd name dir h.γ h.ino h.H h.md
     h.cuts h.o0 h.sz h.out hoff
     (by have := (WalHS.split_rest0 hsplit hrest).2; rw [hpend, List.append_nil] at this; exact this))
@@ -438,8 +433,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   (try wp_auto)
   iunfold walTailW at Htw
   icases Htw with ⟨Hf, Hfdo, Hoff, Htk, %m, %bs, Hm, Hbs, %hmb, Hv⟩
-  wp_method_call
-  wp_call
   (try wp_auto)
   wp_apply wp_Name f fd _ _ $$ [$Hf] as Hf
   (try wp_auto)
@@ -732,8 +725,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     as ⟨Hlocks, Hls⟩
   · iframe
   (try wp_auto)
-  wp_method_call
-  wp_call
   (try wp_auto)
   iunfold os.fileS at HS
   icases HS with ⟨%mS, %ysS, %hokS, Hf2, Hfd2, Hoff2, HmS, HbS, -⟩
@@ -746,8 +737,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     as ⟨Hf2, Hoff2⟩
   (try wp_auto)
   -- step 6: `os.Rename(newTail.Name(), fpath)`
-  wp_method_call
-  wp_call
   (try wp_auto)
   -- the old tail's zeros known from its size on (`MetaOk.zf`): it joins the segments before the last
   iapply Fs.wp_osMeta_zfGe _ _ rfl h1.ino _ m $$ Hm
@@ -922,8 +911,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   iclear Hhspec Hhs
   (try wp_auto)
   -- step 8: `newTail.Close()`
-  wp_method_call
-  wp_call
   (try wp_auto)
   ihave Hlt2 := fdLocks_toks fd2 _ $$ Hlks2
   wp_apply (wp_Close f2 fd2 _ _) $$ [Hf2 Hfd2 Hlt2] as %cerr -
@@ -967,8 +954,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   iunfold fileutil.lockedFile at Hlf3'
   iStructNamed Hlf3'
   (try wp_auto)
-  wp_method_call
-  wp_call
   (try wp_auto)
   wp_apply (os.File.Seek.wp_proofStart f3 fd3 _ _ (W64 0) _ hfd3 hoS1 hoS2) $$ [$Hf3 $Hoff3] as ⟨Hf3, Hoff3⟩
   (try wp_auto)

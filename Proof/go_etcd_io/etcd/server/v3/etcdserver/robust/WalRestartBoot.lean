@@ -575,7 +575,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLentG
       go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr)
     (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG))
     (hCU : bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG))
-    (hIDStrP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStrP : types.ID.String.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
     (hGCh : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
@@ -691,13 +691,11 @@ theorem bootstrapWALFromSnapshot.wp_filesLentG
   icases typedPointsto_not_null_dup _ _ _ $$ Hbw with ⟨Hbw, %Hbwnn⟩
   iStructNamedPrefix Hbw "W"
   (try wp_auto)
-  wp_apply (hIDStrP _ (DFrac.own 1) cid) $$ [MclusterID] as %s1 ⟨MclusterID, -⟩
-  · iframe MclusterID
+  wp_apply hIDStrP as %s1 -
   wp_apply hStr as %f1 -
   try (· iframe #)
   try wp_auto
-  wp_apply (hIDStrP _ (DFrac.own 1) id) $$ [MnodeID] as %s2 ⟨MnodeID, -⟩
-  · iframe MnodeID
+  wp_apply hIDStrP as %s2 -
   wp_apply hStr as %f2 -
   try (· iframe #)
   try wp_auto

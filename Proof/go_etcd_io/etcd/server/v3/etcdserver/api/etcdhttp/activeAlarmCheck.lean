@@ -72,8 +72,7 @@ theorem etcdhttp.activeAlarmCheck.wp_proof
     simp only [alarmMemOf]
     wp_auto
     wp_if_destruct
-    · wp_apply hAT $$ [] as %str -
-      · iframe #
+    · wp_apply hAT as %str -
       wp_apply wp_slice_literal (V := GoInterface)
       isplitr
       · ipureintro; rfl

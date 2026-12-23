@@ -439,7 +439,7 @@ theorem proto.wp_EqualStatus :
     EtcdGrove.proto.EqualStatus.spec (GF := GF) (hG := hG) :=
   EtcdGrove.proto.EqualStatus.wp_proof
 
-theorem status.wp_Error :
+theorem status.wp_Error [HasExt reflectExt] :
     EtcdGrove.status.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.status.Error.wp_proof _root_.Perennial.fmt.wp_Sprintf codes.Code.wp_String proto.wp_EqualStatus
 
@@ -739,7 +739,7 @@ theorem leasingKV.wp_Get [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     EtcdGrove.leasing.leasingKV.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.Get.wp_proof v3.wp_OpGet leasingKV.wp_get
 
-theorem leasingKV.wp_GetStream :
+theorem leasingKV.wp_GetStream [HasExt reflectExt] :
     EtcdGrove.leasing.leasingKV.GetStream.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.GetStream.wp_proof status.wp_Error
 

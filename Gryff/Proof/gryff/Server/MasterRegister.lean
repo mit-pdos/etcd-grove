@@ -98,7 +98,7 @@ variable [pA : gryff.src.masterlib.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem masterlib.Master.Register.wp_proof (γ : GryffNames GF) (m ap rp : Loc) (k : Nat) (hk : k < model.nR) :
+theorem masterlib.Master.Register.wp_proof [HasExt reflectExt] (γ : GryffNames GF) (m ap rp : Loc) (k : Nat) (hk : k < model.nR) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.masterlib ∗ masterReg γ m ∗
         regCarry γ.proto k ∗
         regArgsPt ap (DFrac.own 1) (ipOf k) (portNum k) ∗ regReplyPt rp (W64 0) slice.nil false }}
@@ -450,7 +450,7 @@ theorem masterSvc_shape (δ : DeployNames) (R : Nat → IProp GF) (args : List w
 deposit's arguments decode into `NewArg()`'s fresh `RegisterArgs`, the call runs
 `masterlib.Master.Register.wp_proof`, and its reply encodes into the deposit's continuation (`masterSvc0`'s
 two answers). -/
-theorem newArg_Register (L : CodecLaws (GF := GF)) (γ : GryffNames GF) (m : Loc) :
+theorem newArg_Register [HasExt reflectExt] (L : CodecLaws (GF := GF)) (γ : GryffNames GF) (m : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.gryff.src.masterlib ∗
       isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet ∗ masterReg γ m ∗
       net.rpc.codecSet gryffCodec ⊢
@@ -557,7 +557,7 @@ theorem masterSvc_other (δ : DeployNames) (R : Nat → IProp GF) (mth : GoStrin
 
 /-- **The master is the `"Master"` service's net/rpc receiver** (what `Server.Register` asks):
 `Register` by `newArg_Register`, `GetLeader` and `GetReplicaList` named by no deposit. -/
-theorem master_rcv (L : CodecLaws (GF := GF)) (RL : RcvLaws (GF := GF)) (γ : GryffNames GF)
+theorem master_rcv [HasExt reflectExt] (L : CodecLaws (GF := GF)) (RL : RcvLaws (GF := GF)) (γ : GryffNames GF)
     (m : Loc) (hm : m ≠ null) :
     isPkgInit (PROP := IProp GF) pkg_id.gryff.src.masterlib ∗
       isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet ∗ masterReg γ m ∗

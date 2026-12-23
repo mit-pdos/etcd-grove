@@ -2085,6 +2085,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_binary_Assumption : _root_.Perennial.encoding.binary.Assumptions
   import_io_Assumption : _root_.Perennial.io.Assumptions
   import_proto_Assumption : _root_.Perennial.raxos.proto.Assumptions
+  import_impl_Assumption : _root_.Perennial.google_golang_org.protobuf.internal.impl.Assumptions
 
 attribute [instance] Assumptions.ClientBatchStore_instance
   Assumptions.GRPCConnection_instance
@@ -2163,6 +2164,7 @@ attribute [instance] Assumptions.ClientBatchStore_instance
   Assumptions.import_binary_Assumption
   Assumptions.import_io_Assumption
   Assumptions.import_proto_Assumption
+  Assumptions.import_impl_Assumption
 
 end raxos.replica.src
 

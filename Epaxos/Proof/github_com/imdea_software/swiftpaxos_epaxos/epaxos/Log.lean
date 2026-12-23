@@ -1,6 +1,6 @@
 /-
-The logging methods epaxos calls on itself (`r.Printf`, `r.Println`: promoted through the embedded
-`*replica.Replica` to its embedded `*dlog.Logger`).
+The framework's logger, for the lines epaxos logs (`r.Printf`, `r.Println`: the methods of the
+`*dlog.Logger` embedded in the `*replica.Replica` that epaxos embeds; `replica/Log.lean`).
 -/
 module
 
@@ -48,35 +48,6 @@ theorem fwRO_logger (γ : EpNames) (rr : Loc) (i : Nat) (L : List GoString) (p :
   iintro ⟨#Hl, #Hlg, -⟩
   rw [dlog_zero_logger] at *
   iframe Hl Hlg
-
-theorem wp_ep_Printf (hP : dlog.Logger.Printf.spec (GF := GF)) (γ : EpNames) (r rr : Loc) (i : Nat)
-    (L : List GoString) (p : FwPtrs) (fmt : GoString) (args : GoSlice) :
-    {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fwRO γ rr i L p }}
-      (App (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"Printf"))
-        (Val #fmt)) (Val #args))
-    {{ RET #(); True }} := by
-  wp_start as ⟨#Hrr, #Hro⟩
-  ihave ⟨#Hl, #Hlg⟩ := fwRO_logger _ _ _ _ _ $$ Hro
-  wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
-  wp_apply (hP p.logger null fmt args) $$ [$Hlg]
-  wp_end
-
-theorem wp_ep_Println (hP : dlog.Logger.Println.spec (GF := GF)) (γ : EpNames) (r rr : Loc) (i : Nat)
-    (L : List GoString) (p : FwPtrs) (args : GoSlice) :
-    {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fwRO γ rr i L p }}
-      (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"Println")) (Val #args))
-    {{ RET #(); True }} := by
-  wp_start as ⟨#Hrr, #Hro⟩
-  ihave ⟨#Hl, #Hlg⟩ := fwRO_logger _ _ _ _ _ $$ Hro
-  wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
-  wp_apply (hP p.logger null args) $$ [$Hlg]
-  wp_end
 
 end heap
 

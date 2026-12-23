@@ -39,7 +39,8 @@ backend-model predicate stage, 2026-12-05: so `fkV` and `hvV` stay true), a non-
 `P.ok`: etcd's consistent index, term and raft term) only in the hook's window (`st.cnt.hw`; I-L `hkSC`, 2026-12-12: so
 the writer's such keys stay the committed ones outside the window), and not a deleted entry (`st.dl`; the user's decision, 2026-11-04, probe M2: the deleted entries
 stay missing from the writer's contents). A value above `MaxValueSize` makes bbolt fail and the backend's `lg.Fatal`
-exit: the call does not return (`nonissues/etcd-backend-put-value-too-large-fatal.md`). A key may be put
+exit: the call does not return (`nonissues/etcd-backend-put-value-too-large-fatal.md`). So a put that returns had an entry
+within bbolt's bound (`bbolt.bboltEntryMax`, key and value together), which the post says (#91, landing B2, 2026-12-23). A key may be put
 again in one session: the write-back keeps the last value (the fork's fix, etcd-io/etcd#21987;
 until 2026-10-18 the premise `kb ∉ … ∨ wbDupOk st bi.id` excluded it,
 `issues/etcd-backend-duplicate-put-stale-read.md`). (A1.4 of `auth-schema-srv`, 2026-11-17) In either mode `c` of the batch lock (`true`: a claimed
@@ -56,7 +57,7 @@ abbrev backend.batchTxBuffered.UnsafePut.spec : Prop :=
   ∀ (c k : Bool) {_hkc : k ≤ c},
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗ key ↦*□ kb ∗ value ↦*□ vb ∗ hkPut γ P bi.name kb st.S ∗ rbPut γ P bi.name st.S k ∗ fkPut γ bi.name kb }}
     (App (App (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"UnsafePut")) (Val #bk)) (Val #key)) (Val #value))
-  {{ RET #(); batchLocked γ P b (st.put bi kb vb false k) c ∗ hkPut γ P bi.name kb (st.put bi kb vb false k).S ∗
+  {{ RET #(); ⌜kb.length + vb.length ≤ bbolt.bboltEntryMax⌝ ∗ batchLocked γ P b (st.put bi kb vb false k) c ∗ hkPut γ P bi.name kb (st.put bi kb vb false k).S ∗
       rbPut γ P bi.name (st.put bi kb vb false k).S k ∗ fkPut γ bi.name kb }}
 
 end spec

@@ -270,11 +270,21 @@ theorem permOwnAt_ownC (l : Loc) (c : PermC) (sc : w32) :
 
 /-! ## While it is decoded or merged into -/
 
+/-- Unknown fields with one more record are not empty. -/
+theorem ufApp_ne_nil (u : List w8) (n t : Nat) (x : List w8) : ¬ u ++ Wire.tag n t ++ x = [] := by
+  intro h
+  have h1 := varintSize_pos1 (n * 8 + t)
+  have h2 := congrArg List.length h
+  simp only [List.length_append, List.length_nil, Wire.tag] at h2
+  simp only [varintSize] at h1
+  omega
+
 /-- **A `*Permission` at `l` holding `c` while it is decoded**, owned whole (the unknown fields with their
-capacity, so that they can be appended to). -/
+capacity, so that they can be appended to), their slice nil if they are empty (the decoder resets the message first;
+`auth.ownPermX` says so). -/
 def permDecSt (l : Loc) (c : PermC) : IProp GF :=
   iprop(∃ v : authpb.Permission,
-    l ↦ v ∗ v.Key' ↦* c.key ∗ v.RangeEnd' ↦* c.rangeEnd ∗ ⌜v.PermType' = c.permType⌝ ∗
+    l ↦ v ∗ v.Key' ↦* c.key ∗ v.RangeEnd' ↦* c.rangeEnd ∗ ⌜v.PermType' = c.permType ∧ (c.uf = [] → v.unknownFields' = slice.nil)⌝ ∗
     v.unknownFields' ↦* c.uf ∗ ownSliceCap w8 v.unknownFields' (DFrac.own 1))
 
 open Iris.ProofMode in
@@ -292,7 +302,7 @@ theorem permDecSt_own (l : Loc) (c : PermC) (hu : ufWire permSchema c.uf) :
     · iexists (DFrac.own 1); iexact HB3
     isplitl [Hu]
     · iexists (DFrac.own 1); iexact Hu
-    ipureintro; exact ⟨Hs, hu⟩
+    ipureintro; exact ⟨Hs.1, hu⟩
   · ipureintro; rfl
 
 open Iris.ProofMode in

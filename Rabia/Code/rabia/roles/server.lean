@@ -14,6 +14,7 @@ public import Rabia.Code.rabia.roles.server.layers.network
 public import Rabia.Code.rabia.roles.server.layers.proxy
 public import Perennial.Code.sync
 public import Perennial.Code.time
+public import Rabia.Code.rabia.internal.tcp
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -600,6 +601,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_proxy_Assumption : _root_.Perennial.rabia.roles.server.layers.proxy.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_tcp_Assumption : _root_.Perennial.rabia.internal.tcp.Assumptions
 
 attribute [instance] Assumptions.Server_instance
   Assumptions.ServerInit_unfold
@@ -616,6 +618,7 @@ attribute [instance] Assumptions.Server_instance
   Assumptions.import_proxy_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_time_Assumption
+  Assumptions.import_tcp_Assumption
 
 end rabia.roles.server
 

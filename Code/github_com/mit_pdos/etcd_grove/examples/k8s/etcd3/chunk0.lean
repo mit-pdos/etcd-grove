@@ -33,6 +33,8 @@ public import Code.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.lintest
 public import Code.github_com.mit_pdos.etcd_grove.third_party.bridge
 public import Code.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb
+public import Code.k8s_io.component_base.featuregate
 public import Perennial.Golang.Defn
 
 @[expose] public section

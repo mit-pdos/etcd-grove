@@ -1,13 +1,15 @@
 /-
-`PreferredSchedulingTerms.Score` (`nodeaffinity.go:139:36`): **a named hypothesis, gap D2** (`notes/k8s-daemonset-goose.md`): the pinned
-Goose names a type of a package the file does not import through an imported package of the same
-name (`pkgRef`'s substitution), so `PreferredSchedulingTerms.Score` is names only. The hypothesis is that it unfolds to
-**its body as the translator emits it without that substitution** (`PreferredSchedulingTerms.Score.body`, below: the
-output of the pinned translator with the substitution loop of `goose/goose.go:2979` removed, run
-on ``k8s.io/component-helpers/scheduling/corev1/nodeaffinity`` at the pin, 2026-10-28; byte for byte its `PreferredSchedulingTerms.Score.impl`; nothing else in the
-translation differs). So the hypothesis states what the Go code does, all of it, error paths
-included, and the Perennial fix (`notes/perennial-changes.md`, "Goose: imports of packages whose
-types a body names, and same-named packages") turns it into the generated `PreferredSchedulingTerms.TypeAssumptions.ptr_Score_unfold` instance.
+`PreferredSchedulingTerms.Score` (`nodeaffinity.go:139:36`): **a named hypothesis, gap D2** (`notes/k8s-daemonset-goose.md`): `PreferredSchedulingTerms.Score`
+is names only in this repository's translation (`Code/k8s_io/component_helpers/scheduling/corev1/nodeaffinity.toml` excludes it: when it was added,
+Goose named a type of a package the file does not import through an imported package of the same
+name). The hypothesis is that it unfolds to **its body as the pinned translator emits it**
+(`PreferredSchedulingTerms.Score.body`, below: `PreferredSchedulingTerms.Score.impl`, line for line, of project
+`k8s-daemonset` (`etc/goose.py`) run on `k8s.io/component-helpers/scheduling/corev1/nodeaffinity` with that exclusion
+removed; Perennial `5aeb94c0a`, 2026-12-23; the translator is unmodified, Perennial `e5e31069a`
+having fixed the naming). So the hypothesis states what the Go code does, all of it, error paths
+included, and removing the exclusion from the configuration turns it into the generated
+`PreferredSchedulingTerms.TypeAssumptions.ptr_Score_unfold` instance (`notes/perennial-changes.md`, "Goose: imports of
+packages whose types a body names, and same-named packages").
 `?` in `etc/link-lean-first-k8sdaemon.txt`: a hypothesis of every result that reaches it.
 -/
 module
@@ -58,7 +60,7 @@ noncomputable def PreferredSchedulingTerms.Score.body [GooseExts] [GoGlobalConte
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.labels.Set'.ty))) (Var "nodeLabels"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.fields.Set'.ty))) (Var "nodeFields"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType preferredSchedulingTerm.ty) go!"match"))) (Var "term")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType nodeSelectorTerm.ty) go!"match"))) (App (Val (GoInstruction (StructFieldRef preferredSchedulingTerm.ty go!"nodeSelectorTerm"))) (Var "term"))) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")

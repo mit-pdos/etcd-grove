@@ -1,13 +1,10 @@
 /-
 `metadata.MD.Copy` (grpc, `metadata/metadata.go`): a fresh map with `md`'s keys, each value a fresh
-copy (`copyOf`) of `md`'s. Stated for the value receiver, the map `md` itself, as Goose calls it on a
-non-addressable `MD` (the client stream's `metadata.MD(s.header).Copy()`); `md` is `nil` (the copy is
-then an empty, non-nil map) or a map the caller holds at any fraction, each of its values a slice of
-strings `V k` at any fraction. The pointer form, as Goose calls it on a variable (`s.header.Copy()`), is
-`metadata.MD.Copy.wp_ptr` (`Proof/google_golang_org/grpc/metadata/CopyPtr.lean`; c7, 2026-12-04, ledger:
-until then this spec was the pointer form). Callers: the server stream's `writeHeaderLocked` and
-`WriteStatus` (the stats handler's `OutHeader`/`OutTrailer`), through `wp_ptr`, and the client stream's
-`Header` and `Trailer` (the grpc model's `model_transport.go`; #81 stage A11, group C). Lean-first.
+copy (`copyOf`) of `md`'s. Stated for the value receiver, the map `md` itself: `md` is `nil` (the copy
+is then an empty, non-nil map) or a map the caller holds at any fraction, each of its values a slice of
+strings `V k` at any fraction. Callers: the server stream's `writeHeaderLocked` and `WriteStatus` (the
+stats handler's `OutHeader`/`OutTrailer`), and the client stream's `Header` and `Trailer` (the grpc
+model's `model_transport.go`; #81 stage A11, group C). Lean-first.
 -/
 module
 

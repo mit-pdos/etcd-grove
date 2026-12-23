@@ -8,7 +8,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__RemoveMember
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__updateMembershipMetric
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.String
@@ -46,7 +46,7 @@ theorem membership.memberAt_log_acc (m : Loc) (q : Qp) (mm : apply.MemberM) :
 set_option maxHeartbeats 1000000 in
 theorem membership.RaftCluster.RemoveMember.wp_proof
     (wp_metric : membership.RaftCluster.updateMembershipMetric.spec (GF := GF) (hG := hG))
-    (wp_IDStr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (wp_IDStr : types.ID.String.spec (GF := GF) (hG := hG))
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
@@ -65,8 +65,6 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
   · iPkgInit
   ihave #Htypes : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hrc with ⟨%γHrc, #Hrc⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
@@ -79,13 +77,13 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
   cases v3
   · -- without `shouldApplyV3`: a log line
     (try wp_auto)
-    wp_apply wp_IDStr $$ [$Htypes $Hcid] as %s1 ⟨-, -⟩
+    wp_apply wp_IDStr as %s1 -
     wp_apply wp_String as %f1 -
     (try wp_auto)
-    wp_apply wp_IDStr $$ [$Htypes $Hlid] as %s2 ⟨-, -⟩
+    wp_apply wp_IDStr as %s2 -
     wp_apply wp_String as %f2 -
     (try wp_auto)
-    wp_apply wp_IDStr $$ [$Htypes $id] as %s3 ⟨id, -⟩
+    wp_apply wp_IDStr as %s3 -
     wp_apply wp_String as %f3 -
     wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2, f3]
     isplitr
@@ -95,8 +93,6 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
     wp_apply wp_Info $$ []
     · iexact Hlgnn
     (try wp_auto)
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRM Hver Hdg]
     · inext
       iunfold membership.rcLockInvG
@@ -153,13 +149,13 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
       -- `lg.Warn("skipped removing already removed member", ...)`
       simp only [Option.isSome_none, Bool.false_eq_true, decide_false, Option.getD_none]
       (try wp_auto)
-      wp_apply wp_IDStr $$ [$Htypes $Hcid] as %s1 ⟨-, -⟩
+      wp_apply wp_IDStr as %s1 -
       wp_apply wp_String as %f1 -
       (try wp_auto)
-      wp_apply wp_IDStr $$ [$Htypes $Hlid] as %s2 ⟨-, -⟩
+      wp_apply wp_IDStr as %s2 -
       wp_apply wp_String as %f2 -
       (try wp_auto)
-      wp_apply wp_IDStr $$ [$Htypes $id] as %s3 ⟨id, -⟩
+      wp_apply wp_IDStr as %s3 -
       wp_apply wp_String as %f3 -
       wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2, f3]
       isplitr
@@ -176,8 +172,6 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
         iunfold membership.memAt; iexists mp; iframe; ipureintro; exact Hdom
       icases membership.memAt_halve c _ _ $$ Hmem with ⟨Hmem, Hcm⟩
       (try wp_auto)
-      wp_method_call
-      wp_call
       wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRM Hver Hdg]
       · inext
         iunfold membership.rcLockInvG
@@ -206,13 +200,13 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
       icases membership.memMembers_delete 1 mm mem id m Hm $$ Hmems with ⟨Hm1, Hmems⟩
       icases membership.memberAt_log_acc m _ _ $$ Hm1 with ⟨%pu, Hpu, -, Hil⟩
       (try wp_auto)
-      wp_apply wp_IDStr $$ [$Htypes $Hcid] as %s1 ⟨-, -⟩
+      wp_apply wp_IDStr as %s1 -
       wp_apply wp_String as %f1 -
       (try wp_auto)
-      wp_apply wp_IDStr $$ [$Htypes $Hlid] as %s2 ⟨-, -⟩
+      wp_apply wp_IDStr as %s2 -
       wp_apply wp_String as %f2 -
       (try wp_auto)
-      wp_apply wp_IDStr $$ [$Htypes $id] as %s3 ⟨id, -⟩
+      wp_apply wp_IDStr as %s3 -
       wp_apply wp_String as %f3 -
       (try wp_auto)
       wp_apply wp_Strings as %f4 -
@@ -226,8 +220,6 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
       wp_apply wp_Info $$ []
       · iexact Hlgnn
       (try wp_auto)
-      wp_method_call
-      wp_call
       ihave Hmem : membership.memAt c 1 (GMap.delete id mm) (GMap.delete id mem)
         $$ [Hmf Hmap Hmems]
       · iunfold membership.memAt; iexists mp; iframe

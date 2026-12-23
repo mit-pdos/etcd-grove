@@ -27,6 +27,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Errorf
 public import Proof.ReceiptTactics
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchStore
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.CompactionCoverage
+public import Perennial.Proof.encoding.binary.Base
 
 @[expose] public section
 
@@ -250,6 +251,10 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   intro s γ rev prev q o cq cache hq hcache0
   have hcache := fun (hc : cache = true) => (hcache0 hc).1
   wp_start as ⟨#Hjob, Hfs, #Hstopch, Htok⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨-, #Hbe, -⟩
   imod machineClockLb_min with #Hmclk
   iunfold mvcc.compactJobPre at Hjob
   icases Hjob with ⟨#Hs, -, %Hcmp, #Hlb, #HsupM, #HcLb, #HregJ, #Hfloor, %log, #Hcert, #Hnevc, #Hprefix, %Hrev'⟩
@@ -377,7 +382,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   wp_apply wp_slice_make2 (V := w8) (W64 8) as %endS ⟨HendS, -⟩
   · ipureintro; decide
   (try wp_auto)
-  wp_apply (wp_bePutUint64 h2 endS _ (rev + W64 1) (by simp)) $$ [$HendS] as HendS
+  wp_apply (wp_bePutUint64 h2 _ endS _ (rev + W64 1) (by simp)) $$ [$HendS] as HendS
   (try wp_auto)
   ihave #HcfgS := Hcfg
   iStructNamedSuffix HcfgS "C"

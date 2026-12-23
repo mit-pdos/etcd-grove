@@ -2,7 +2,7 @@
 Lean-first (no Rocq counterpart).
 
 The proof of `callTxn` (kvscw, #84, 2026-12-06): `topTx`, the timeout context, `cli.Txn` (`(*kv).Txn`
-through the client's `KV` field, `ptr_Txn_unfold`), `If(cmpsFor ..)`, `Then`/`Else(opsOf ..)` (the
+through the client's `KV` field), `If(cmpsFor ..)`, `Then`/`Else(opsOf ..)` (the
 operations' transaction models by `txnOpsL_eq`, so the builder holds `txnOfIn m`), `Commit` at the
 caller's update (`txn.Commit.spec`, a write sent once), `cancel`; on success `txnRes` of the taken
 branch's responses (`respsOk_of_rel`: they answer the request), on an error `failOf` with the
@@ -110,9 +110,6 @@ theorem callTxn.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
     iExactEq Htc; (try rfl)
   rw [hidx]
   (try wp_auto)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Txn_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (wp_Txn api addrs cctx ccd) as %tv ⟨%tp, %Htv, Hobj, #Hkt⟩
   · iframe #
   subst Htv

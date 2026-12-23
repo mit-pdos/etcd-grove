@@ -71,7 +71,7 @@ theorem wp_randomArgs : randomArgs.spec (GF := GF) (hG := hG) :=
 
 theorem wp_check : check.spec (GF := GF) (hG := hG) := check.wp_proof wp_isFailMsg
 
-theorem wp_dial : dial.spec (GF := GF) (hG := hG) :=
+theorem wp_dial [HasExt reflectExt] : dial.spec (GF := GF) (hG := hG) :=
   dial.wp_proof wp_below net.rpc.Dial.wp
     net.rpc.DialHTTP.wp
 
@@ -79,11 +79,11 @@ theorem wp_callOn : callOn.spec (GF := GF) (hG := hG) :=
   callOn.wp_proof drvCodecLaws wp_below wp_randomArgs wp_check net.rpc.Client.Call.wp
     net.rpc.Client.Go.wp
 
-theorem wp_Client : Client.spec (GF := GF) (hG := hG) :=
+theorem wp_Client [HasExt reflectExt] : Client.spec (GF := GF) (hG := hG) :=
   Client.wp_proof github_com.goose_lang.primitive.wp_RandomUint64 wp_below wp_dial wp_callOn
     wp_randomArgs net.rpc.Client.Close.wp_closed net.rpc.Client.Call.wp_closed
 
-theorem wp_HandleHTTP : net.rpc.HandleHTTP.spec (GF := GF) (hG := hG) :=
+theorem wp_HandleHTTP [HasExt reflectExt] : net.rpc.HandleHTTP.spec (GF := GF) (hG := hG) :=
   net.rpc.HandleHTTP.wp_proof
     (net.rpc.Server.HandleHTTP.wp_proof net.http.Handle.wp net.rpc.Server.ServeHTTP.wp)
 

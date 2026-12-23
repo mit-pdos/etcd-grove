@@ -15,7 +15,6 @@ public import Hraft.Spec.github_com.hashicorp.raft.Raft__dispatchLogs
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__leaderLoop
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__setLastContact
 public import Hraft.Spec.github_com.hashicorp.raft.deferError__respond
-public import Hraft.Proof.github_com.hashicorp.raft.DeferRespond
 public import Hraft.Proof.github_com.hashicorp.raft.leader.Verify
 public import Hraft.Proof.github_com.hashicorp.raft.leader.Futures
 public import Hraft.Proof.github_com.hashicorp.raft.leader.MainCfg
@@ -256,7 +255,7 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
     icases Hxr with ⟨-, -, Hde⟩
     ihave ⟨%Q, HdQ⟩ := futResp_lost γ rc i x.f x.k x.e eLL HeLLne $$ [Hde]
     · iframe; iframe #
-    wp_apply (deferError.respond_logFuture wp_respond x.f Q eLL) $$ [HdQ] as -
+    wp_apply (wp_respond (x.f.[logFuture, go!"deferError"]) Q eLL) $$ [HdQ] as -
     · ileft; iexact HdQ
     wp_for_post
     iframe
@@ -305,7 +304,7 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
         · iexists (verifyQ γ rc i sc); ileft; iframe; unfold verifyQ; ileft; ipureintro; exact HeLLne
         · iexists (fun _ => iprop(True)); iright; iexact Hd
       wp_auto
-      wp_apply (wp_verifyFuture_respond w Q eLL) $$ [$HQ] as Hdone
+      wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (w.[verifyFuture, go!"deferError"]) Q eLL) $$ [$HQ] as Hdone
       ihave ⟨Hreg, HNMa⟩ := Hback $$ Hdone
       unfold forMapPostcondition
       iright; ileft

@@ -55,8 +55,6 @@ theorem github_com.hashicorp.raft.commitment.setConfiguration.wp_proof
   wp_apply wp_with_defer as %defer Hdefer
   unfold isCommitment isCommitmentG
   icases Hcm with ⟨%γcm, -, #Hmu⟩
-  wp_method_call
-  wp_call
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   unfold commitInv
@@ -181,8 +179,6 @@ theorem github_com.hashicorp.raft.commitment.setConfiguration.wp_proof
       · ileft; ipureintro; exact h0
       · iapply (BigSepM.bigSepM_lookup hold) $$ Hacks
     ipureintro; exact Hsi
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hinv]
   · inext; unfold commitInv; iexact Hinv
   iapply HΦ; iframe

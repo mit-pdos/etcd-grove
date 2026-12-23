@@ -95,9 +95,6 @@ theorem Writer_dist.wp_proof
       as %cctx %cd %cancel ⟨#Hcancel, #Hctx, #Hce, -⟩
     (try wp_auto)
     -- `resp, err := cli.Put(ctx, p.Key, p.Val)`: the promoted `(*kv).Put`, `kv.Put.spec`
-    rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-    wp_pures
-    wp_auto
     have hnp : ¬ (opPutModel x.Key' x.Val' []).putPanics := by
       simp [OpFull.putPanics, opPutModel, opFold, OpFull.putInit, OpFull.newOp, OpModel.zero]
     have ht : (opPutModel x.Key' x.Val' []).t = W64 2 := by

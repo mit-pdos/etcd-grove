@@ -52,37 +52,6 @@ private theorem len_one (i : w64) (n : Nat) (h1 : n = sint.nat i) (h2 : sint.Z i
     (h3 : ¬ sint.Z i < sint.Z (W64 1)) : n = 1 := by
   subst h1; word
 
-/-- `(*ConfChangeType).Enum` (`t.Enum()` on the local variable): the value method on `*l`. -/
-private theorem ConfChangeType.wp_ptr_Enum_of
-    (wp_Enum : raftpb.ConfChangeType.Enum.spec (GF := GF) (hG := hG)) (l : Loc)
-    (x : raftpb.ConfChangeType) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ (l ↦ x : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType raftpb.ConfChangeType.ty @!! go!"Enum")) (Val #()))
-    {{ (p : Loc), RET #p; l ↦ x ∗ p ↦ x }} := by
-  wp_start as Hl
-  wp_auto
-  haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
-  wp_apply wp_Enum x
-  iintro %p Hp
-  iapply HΦ
-  iframe
-
-/-- `(*ConfChangeTransition).Enum` (`transition.Enum()` on the local variable). -/
-private theorem ConfChangeTransition.wp_ptr_Enum_of
-    (wp_Enum : raftpb.ConfChangeTransition.Enum.spec (GF := GF) (hG := hG)) (l : Loc)
-    (x : raftpb.ConfChangeTransition) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ (l ↦ x : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType raftpb.ConfChangeTransition.ty @!! go!"Enum"))
-        (Val #()))
-    {{ (p : Loc), RET #p; l ↦ x ∗ p ↦ x }} := by
-  wp_start as Hl
-  wp_auto
-  haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
-  wp_apply wp_Enum x
-  iintro %p Hp
-  iapply HΦ
-  iframe
-
 set_option linter.unreachableTactic false in
 theorem checker.randomChange.wp_proof (wp_changeID : checker.changeID.spec (GF := GF) (hG := hG))
     (wp_below : below.spec (GF := GF) (hG := hG))
@@ -191,7 +160,8 @@ theorem checker.randomChange.wp_proof (wp_changeID : checker.changeID.spec (GF :
       -- its id, and the fresh change
       wp_apply wp_changeID c γ addrs csp cs Hne $$ [$Hpkg $Hc $Hcs] as %nid -
       try wp_auto
-      wp_apply ConfChangeType.wp_ptr_Enum_of wp_TypeEnum t_ptr tv $$ [$Hpb $Ht] as %pty ⟨Ht, Hpty⟩
+      haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
+      wp_apply wp_TypeEnum tv $$ [$Hpb] as %pty Hpty
       try wp_auto
       imod cellRO_alloc _ _ $$ Hpty with #cty
       imod cellRO_alloc _ _ $$ «$v1» with #cnd
@@ -303,8 +273,8 @@ theorem checker.randomChange.wp_proof (wp_changeID : checker.changeID.spec (GF :
         exact ⟨ccTransOk_v1 _, by simp [ccToV2, ConfChangeM.asV2]⟩
       -- the `ConfChangeV2` of the changes
       all_goals
-        wp_apply ConfChangeTransition.wp_ptr_Enum_of wp_TransEnum transition_ptr _ $$ [$Hpb $transition]
-          as %ptr ⟨-, Hptr⟩
+        haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
+        wp_apply wp_TransEnum _ $$ [$Hpb] as %ptr Hptr
         try wp_auto
         wp_alloc_auto
         rename_i l

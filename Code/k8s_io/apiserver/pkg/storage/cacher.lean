@@ -46,6 +46,7 @@ public import Code.k8s_io.client_go.util.watchlist
 public import Perennial.Code.math
 public import Perennial.Code.sort
 public import Perennial.Code.iter
+public import Code.k8s_io.component_base.metrics
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -963,13 +964,13 @@ noncomputable def watchCache.processEvent.impl [GooseExts] [GoGlobalContext] : v
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.k8s_io.apiserver.pkg.storage.cacher.store.Element.ty)))) (Pair (Var "previous") (Var "$r0"))))))))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType watchCache.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef watchCache.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType watchCache.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w"))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef watchCache.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w")))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))) (Val #()))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1116,13 +1117,13 @@ noncomputable def watchCache.UpdateResourceVersion.impl [GooseExts] [GoGlobalCon
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "rv"))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apiserver.pkg.storage.cacher.store.WatchCacheStorage.ty) go!"UpdateResourceVersion"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.apiserver.pkg.storage.cacher.store.WatchCacheStorage.ty)))) (App (Val (GoInstruction (StructFieldRef watchCache.ty go!"storage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w"))))) (Var "$a0")))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType watchCache.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef watchCache.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType watchCache.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w"))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef watchCache.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w")))) (Val #()))))))
   (Val #()))) (Val #()))))))
   (If (App (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -1137,13 +1138,13 @@ noncomputable def watchCache.UpdateResourceVersion.impl [GooseExts] [GoGlobalCon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType watchCache.ty) go!"RUnlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef watchCache.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType watchCache.ty) go!"RLock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w"))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef watchCache.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w")))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))) (Val #()))
   (App (Val doReturn)
   (Val #()))
@@ -1364,7 +1365,7 @@ noncomputable def watchCache.waitAndGetLatestSnapshot.impl [GooseExts] [GoGlobal
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType watchCache.ty) go!"RUnlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef watchCache.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
@@ -1374,7 +1375,7 @@ noncomputable def watchCache.waitAndGetLatestSnapshot.impl [GooseExts] [GoGlobal
   (Let "$a1" (Val #slice.nil)
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.component_base.tracing.Span.ty) go!"AddEvent"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.component_base.tracing.Span.ty)))) (Var "span"))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType watchCache.ty) go!"RLock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w"))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef watchCache.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w")))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.k8s_io.component_base.tracing.Span.ty)))) (Pair (Var "span") (Var "$r0"))))))))))))))
   (Pair (Pair (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.storage.cacher.store.Snapshot.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "$res2"))) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res3")))))))))))))))))
@@ -1554,13 +1555,13 @@ noncomputable def watchCache.notFresh.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType watchCache.ty) go!"RUnlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef watchCache.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType watchCache.ty) go!"RLock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w"))) (Val #()))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef watchCache.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchCache.ty)))) (Var "w")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
 /-- WaitUntilFreshAndGet returns a pointers to <storeElement> object.
@@ -3637,6 +3638,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_math_Assumption : _root_.Perennial.math.Assumptions
   import_sort_Assumption : _root_.Perennial.sort.Assumptions
   import_iter_Assumption : _root_.Perennial.iter.Assumptions
+  import_metrics_Assumption : _root_.Perennial.k8s_io.component_base.metrics.Assumptions
 
 attribute [instance] Assumptions.cacheWatcher_instance
   Assumptions.Config_instance
@@ -3719,6 +3721,7 @@ attribute [instance] Assumptions.cacheWatcher_instance
   Assumptions.import_math_Assumption
   Assumptions.import_sort_Assumption
   Assumptions.import_iter_Assumption
+  Assumptions.import_metrics_Assumption
 
 end k8s_io.apiserver.pkg.storage.cacher
 

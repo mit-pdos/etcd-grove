@@ -42,7 +42,6 @@ theorem Request.wantsClose.wp_proof
   cases hC : r.Close'
   · wp_auto
     iStructNamed Hr
-    rw [method_unfold (t := go.GoType.PointerType net.http.Header.ty) (m := go!"get")]
     wp_auto
     wp_apply wp_get r.Header' dqm ms go!"Connection" $$ [Hm] as %v ⟨Hm, -, %Hv⟩
     · iframe; simp only [hdrVals, Hc]; ipureintro; trivial

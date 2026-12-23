@@ -26,7 +26,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.fmt.Assumptions]
 
-theorem fmt.SprintfBroken.wp_proof : fmt.SprintfBroken.spec (GF := GF) (hG := hG) := by
+theorem fmt.SprintfBroken.wp_proof [HasExt reflectExt] : fmt.SprintfBroken.spec (GF := GF) (hG := hG) := by
   intro d s sl dq
   iintro %Φ ⟨#Hpkg, Hsl⟩ HΦ
   wp_apply fmt.wp_Sprintf_pure _root_.Perennial.fmt.wp_Sprintf go!"%s.broken.%v"

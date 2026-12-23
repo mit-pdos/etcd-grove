@@ -131,14 +131,10 @@ theorem unmarshalSlice.wp_proof [HasExt reflectExt]
     have hn : isNullB bs = true := by unfold isNullB; simp [hx]
     have hna : arrElems bs = none := by
       unfold arrElems; rw [if_neg]; rw [hx]; decide
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Type")]
-    wp_call
     try wp_auto
     wp_apply reflect.Value.wp_Type _ sliceFlag_ne sliceFlag_512
     wp_apply reflect.wp_Zero.1 (V := GoSlice) (T := go.SliceType (go.PointerType T))
       (u := go.SliceType (go.PointerType T)) 23 1 (kindOf_slice _) (directIfaceN_slice _) as %z Hz
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Set")]
-    wp_call
     try wp_auto
     wp_apply reflect.Value.wp_Set_reflElem_slice _ (go.PointerType T) q z slice.nil
       (zero_val GoSlice) hsv hid $$ [$Hq $Hz] as Hq
@@ -175,8 +171,6 @@ theorem unmarshalSlice.wp_proof [HasExt reflectExt]
         skipFrom bs (leadSpace bs + 1) := by
       have := hdl; word
     try wp_auto
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Cap")]
-    wp_call
     try wp_auto
     wp_apply reflect.Value.wp_Cap (S := go.SliceType (go.PointerType T)) (E := go.PointerType T)
       _ q (DFrac.own 1) slice.nil rfl rfl sliceFlag_31 $$ [$Hq] as Hq
@@ -197,8 +191,6 @@ theorem unmarshalSlice.wp_proof [HasExt reflectExt]
         exact (Option.some.inj hes).symm
       subst hes0
       try wp_auto
-      rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Type")]
-      wp_call
       try wp_auto
       wp_apply reflect.Value.wp_Type _ sliceFlag_ne sliceFlag_512
       try wp_auto
@@ -206,8 +198,6 @@ theorem unmarshalSlice.wp_proof [HasExt reflectExt]
         (E := go.PointerType T) (W64 0) (W64 0) (by decide) (by decide)
         as %p %sl ⟨Hp, Hsl, Hz, %Hc⟩
       try simp only [show sint.nat (W64 0) = 0 from rfl, List.replicate_zero]
-      rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Set")]
-      wp_call
       try wp_auto
       wp_apply reflect.Value.wp_Set_reflElem_slice _ (go.PointerType T) q p slice.nil sl hsv hid
         $$ [$Hq $Hp] as Hq
@@ -305,8 +295,6 @@ theorem unmarshalSlice.wp_proof [HasExt reflectExt]
         have hcZ : sint.Z s.cap = los.length := by rw [← Hif, hlZ]
         have hcN : sint.nat s.cap = los.length := by
           have h := hcZ; simp only [sint.nat, sint.Z] at h ⊢; omega
-        rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Grow")]
-        wp_call
         try wp_auto
         ihave Hcap := ownSliceCapZero_ownSliceCap _ $$ Hz
         wp_apply reflect.Value.wp_Grow (V := Loc) (S := go.SliceType (go.PointerType T))
@@ -314,15 +302,11 @@ theorem unmarshalSlice.wp_proof [HasExt reflectExt]
           (by rw [hsc, hcZ]; have : sint.Z (W64 1) = 1 := rfl; omega) $$ [$Hq $Hsl $Hcap]
           as %s' ⟨Hq, Hsl, Hz, %Hs'⟩
         try wp_auto
-        rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Cap")]
-        wp_call
         try wp_auto
         wp_apply reflect.Value.wp_Cap (S := go.SliceType (go.PointerType T)) (E := go.PointerType T)
           _ q (DFrac.own 1) s' rfl rfl sliceFlag_31 $$ [$Hq] as Hq
         try wp_auto
         ihave %Hwf' := ownSlice_wf _ _ _ $$ Hsl
-        rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"SetLen")]
-        wp_call
         try wp_auto
         wp_apply reflect.Value.wp_SetLen (V := Loc) (S := go.SliceType (go.PointerType T))
           (E := go.PointerType T) _ q s' s'.cap rfl rfl rfl (by omega) (Int.le_refl _) $$ [$Hq] as Hq
@@ -373,8 +357,6 @@ theorem unmarshalSlice.wp_proof [HasExt reflectExt]
     obtain ⟨hs2c, hls2, hs20⟩ := Hs2
     have hs2Z : sint.Z s2.len = sint.nat s2.cap := by
       rw [hs2c]; simp only [sint.nat, sint.Z] at hs20 ⊢; omega
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Index")]
-    wp_call
     try wp_auto
     wp_apply reflect.Value.wp_Index (V := Loc) (S := go.SliceType (go.PointerType T))
       (E := go.PointerType T) (uE := go.PointerType T) 22 _ q (DFrac.own 1) s2
@@ -475,8 +457,6 @@ theorem unmarshalSlice.wp_proof [HasExt reflectExt]
         intro h; have h2 := hn1Z; rw [h] at h2; have : sint.Z (W64 0) = 0 := rfl; omega
       wp_if_destruct
       · exact absurd ‹_› hne
-      rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"SetLen")]
-      wp_call
       try wp_auto
       wp_apply reflect.Value.wp_SetLen (V := Loc) (S := go.SliceType (go.PointerType T))
         (E := go.PointerType T) _ q s2 (W64 (los.length : Int) + W64 1) rfl rfl rfl (by omega)
@@ -527,8 +507,6 @@ theorem unmarshalSlice.wp_proof [HasExt reflectExt]
     have hna : arrElems bs = none := by
       unfold arrElems; rw [if_neg]; rw [hx]; simp only [Option.some.injEq]; exact Hif
     wp_apply wp_jsonKind x as %str -
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Type")]
-    wp_call
     try wp_auto
     wp_apply reflect.Value.wp_Type _ sliceFlag_ne sliceFlag_512
     try wp_auto

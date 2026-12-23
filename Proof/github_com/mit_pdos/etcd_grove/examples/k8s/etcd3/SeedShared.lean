@@ -172,7 +172,14 @@ theorem SeedShared.wp_proof (wp_splitKey : splitKey.spec (GF := GF) (hG := hG))
     wp_apply_core wp_bytes_to_string vsl _ _ $$ [Hvsl]
     · iexact Hvsl
     iintro Hvsl
-    -- the put's receipt: `Put`'s resolution
+    -- the put's receipt: `Put`'s resolution, on the client's `KV`
+    ihave #Hkc' := Hkc
+    iunfold etcd_dist.kvClientAt at Hkc'
+    icases Hkc' with ⟨-, -, #HcliKV, -⟩
+    wp_pures
+    wp_load
+    wp_pures
+    wp_load
     wp_take_receipt as Hr
     ispecialize Hau $$ Hr
     ihave #Hnil := EtcdGrove.optsAt_nil (GF := GF)

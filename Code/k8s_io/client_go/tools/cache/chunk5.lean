@@ -279,7 +279,7 @@ noncomputable def controller.processLoop.impl [GooseExts] [GoGlobalContext] : va
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad ProcessFunc.ty))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"Process"))) (App (Val (GoInstruction (StructFieldRef controller.ty go!"config"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType controller.ty)))) (Var "c")))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Config.ty) go!"Pop"))) (App (Val (GoInstruction (StructFieldRef controller.ty go!"config"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType controller.ty)))) (Var "c")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Queue.ty go!"Pop"))) (App (Val (GoInstruction (GoLoad Queue.ty))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"Queue"))) (App (Val (GoInstruction (StructFieldRef controller.ty go!"config"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType controller.ty)))) (Var "c")))))) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -417,7 +417,7 @@ noncomputable def DeletedObject.GetName.impl [GooseExts] [GoGlobalContext] («T#
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "d" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty «T#tp»)))) (Var "d"))
-  (Let "$r0" (App (Val (GoInstruction (StructFieldGet ObjectName.ty go!"Name"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (DeletedObject.ty «T#tp»)) go!"GetObjectName"))) (Var "d")) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (StructFieldGet ObjectName.ty go!"Name"))) (App (App (Val (GoInstruction (MethodResolve (DeletedObject.ty «T#tp») go!"GetObjectName"))) (App (Val (GoInstruction (GoLoad (DeletedObject.ty «T#tp»)))) (Var "d"))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -434,7 +434,7 @@ noncomputable def DeletedObject.GetNamespace.impl [GooseExts] [GoGlobalContext] 
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "d" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty «T#tp»)))) (Var "d"))
-  (Let "$r0" (App (Val (GoInstruction (StructFieldGet ObjectName.ty go!"Namespace"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (DeletedObject.ty «T#tp»)) go!"GetObjectName"))) (Var "d")) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (StructFieldGet ObjectName.ty go!"Namespace"))) (App (App (Val (GoInstruction (MethodResolve (DeletedObject.ty «T#tp») go!"GetObjectName"))) (App (Val (GoInstruction (GoLoad (DeletedObject.ty «T#tp»)))) (Var "d"))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -2533,7 +2533,7 @@ noncomputable def DeltaFIFO.KeyOf.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (StructFieldRef Delta.ty go!"Object"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Deltas.ty) go!"Newest"))) (Var "d")) (Val #()))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (StructFieldRef Delta.ty go!"Object"))) (App (App (Val (GoInstruction (MethodResolve Deltas.ty go!"Newest"))) (App (Val (GoInstruction (GoLoad Deltas.ty))) (Var "d"))) (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "obj") (Var "$r0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad Deltas.ty))) (Var "d"))
@@ -3521,7 +3521,7 @@ noncomputable def DeltaFIFO.Replace.impl [GooseExts] [GoGlobalContext] : val :=
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef DeltaFIFO.ty go!"populated"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DeltaFIFO.ty)))) (Var "f")))))
   (Let "$r0" (Val #true)
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Len"))) (Var "keys")) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (Var "queuedDeletions"))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Len"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "keys"))) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (Var "queuedDeletions"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType DeltaFIFO.ty) go!"checkSynced_locked"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DeltaFIFO.ty)))) (Var "f"))) (Val #())))))
@@ -3601,7 +3601,7 @@ noncomputable def DeltaFIFO.Replace.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!"key")))
   (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "k")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.go_logr.logr.Logger.ty) go!"Info"))) (App (Val (GoInstruction (StructFieldRef DeltaFIFO.ty go!"logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DeltaFIFO.ty)))) (Var "f")))) (Var "$a0")) (Var "$a1")))))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.klog.v2.Logger.ty go!"Info"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.Logger.ty))) (App (Val (GoInstruction (StructFieldRef DeltaFIFO.ty go!"logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DeltaFIFO.ty)))) (Var "f"))))) (Var "$a0")) (Var "$a1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "deletedObj") (Var "$r0"))))))
   (App (Val doExecute)
@@ -3618,7 +3618,7 @@ noncomputable def DeltaFIFO.Replace.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Has"))) (Var "keys")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Has"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "keys"))) (Var "$a0")))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
   (Val #()))))))
@@ -3662,7 +3662,7 @@ noncomputable def DeltaFIFO.Replace.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "queuedDeletions") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "queuedDeletions")) (Val #(W64 1))))))))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Deltas.ty) go!"Newest"))) (Var "oldItem")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve Deltas.ty go!"Newest"))) (App (Val (GoInstruction (GoLoad Deltas.ty))) (Var "oldItem"))) (Val #()))
   (Let "n" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Delta.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Delta.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Delta.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Delta.ty)))) (Var "n")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Delta.ty)))) (Val UntypedNil))))))
@@ -3694,7 +3694,7 @@ noncomputable def DeltaFIFO.Replace.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Delta.ty)))) (Pair (Var "n") (Var "$r0")))))))))))
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Has"))) (Var "keys")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Has"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "keys"))) (Var "$a0")))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
   (Val #()))))))
@@ -3746,7 +3746,7 @@ noncomputable def DeltaFIFO.Replace.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Insert"))) (Var "keys")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Insert"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "keys"))) (Var "$a0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (Let "$r0" (App (Val (GoInstruction (Convert KeyError.ty go.error))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "item"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
@@ -3972,7 +3972,7 @@ noncomputable def DeltaFIFO.syncKeyLocked.impl [GooseExts] [GoGlobalContext] : v
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!"key")))
   (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "key")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.go_logr.logr.Logger.ty) go!"Info"))) (App (Val (GoInstruction (StructFieldRef DeltaFIFO.ty go!"logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DeltaFIFO.ty)))) (Var "f")))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.klog.v2.Logger.ty go!"Info"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.Logger.ty))) (App (Val (GoInstruction (StructFieldRef DeltaFIFO.ty go!"logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DeltaFIFO.ty)))) (Var "f"))))) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)
   (Val #())))))))
   (App (Val doExecute)
@@ -4117,7 +4117,7 @@ noncomputable def nameForHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Type'.ty go!"PkgPath"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Type"))) (Var "value")) (Val #()))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Type'.ty go!"PkgPath"))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Value.ty go!"Type"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Value.ty))) (Var "value"))) (Val #()))) (Val #()))
   (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4128,7 +4128,7 @@ noncomputable def nameForHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Type'.ty go!"Name"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Type"))) (Var "value")) (Val #()))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Type'.ty go!"Name"))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Value.ty go!"Type"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Value.ty))) (Var "value"))) (Val #()))) (Val #()))
   (Let "typeName" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "typeName")) (Val #(go!""))))))
@@ -4145,17 +4145,17 @@ noncomputable def nameForHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "name") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.reflect.Kind.ty))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Type'.ty go!"Kind"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Type"))) (Var "value")) (Val #()))) (Val #())) (Val #(W64 22)))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"IsNil"))) (Var "value")) (Val #())))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Elem"))) (Var "value")) (Val #()))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.reflect.Kind.ty))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Type'.ty go!"Kind"))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Value.ty go!"Type"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Value.ty))) (Var "value"))) (Val #()))) (Val #())) (Val #(W64 22)))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Value.ty go!"IsNil"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Value.ty))) (Var "value"))) (Val #())))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Value.ty go!"Elem"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Value.ty))) (Var "value"))) (Val #()))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.reflect.Value.ty))) (Pair (Var "value") (Var "$r0")))))
   (App (Val doExecute)
   (Val #())))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.reflect.Kind.ty))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Type'.ty go!"Kind"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Type"))) (Var "value")) (Val #()))) (Val #())) (Val #(W64 20)))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Elem"))) (Var "value")) (Val #()))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.reflect.Kind.ty))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Type'.ty go!"Kind"))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Value.ty go!"Type"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Value.ty))) (Var "value"))) (Val #()))) (Val #())) (Val #(W64 20)))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Value.ty go!"Elem"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Value.ty))) (Var "value"))) (Val #()))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.reflect.Value.ty))) (Pair (Var "value") (Var "$r0")))))
   (App (Val doExecute)
@@ -5048,7 +5048,7 @@ noncomputable def FakeExpirationPolicy.IsExpired.impl [GooseExts] [GoGlobalConte
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Has"))) (App (Val (GoInstruction (StructFieldRef FakeExpirationPolicy.ty go!"NeverExpire"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FakeExpirationPolicy.ty)))) (Var "p")))) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Has"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (App (Val (GoInstruction (StructFieldRef FakeExpirationPolicy.ty go!"NeverExpire"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FakeExpirationPolicy.ty)))) (Var "p"))))) (Var "$a0"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -6097,7 +6097,7 @@ noncomputable def FIFO.Resync.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "id"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.util.sets.String.ty) go!"Has"))) (Var "inQueue")) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apimachinery.pkg.util.sets.String.ty go!"Has"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.util.sets.String.ty))) (Var "inQueue"))) (Var "$a0"))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef FIFO.ty go!"queue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FIFO.ty)))) (Var "f"))))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "id"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
@@ -6118,7 +6118,7 @@ noncomputable def FIFO.Resync.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "id"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.util.sets.String.ty) go!"Insert"))) (Var "inQueue")) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apimachinery.pkg.util.sets.String.ty go!"Insert"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.util.sets.String.ty))) (Var "inQueue"))) (Var "$a0"))))))
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)

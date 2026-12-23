@@ -54,34 +54,47 @@ theorem versioned_of_client (cl : Loc) (ep : GoString) (nr : w64) (ci : GoInterf
     noRefine iprop(True) [ep] [ic] client.grpc.ClientConn.wp_NewStream)
     $$ [$Hpkg $Hl $Hnr $Hrm $Hml $Hce $Hc] HΦ
 
-/-- SaveWithVersion calls the promoted method on the client itself. Its
+omit [HasExt reflectExt] [HasExt clockExt] in
+/-- The client's `Maintenance` field, which a call of a promoted method loads. -/
+theorem isMaintenanceClient_field (cl : Loc) (ep : GoString) :
+    isMaintenanceClient (GF := GF) cl ep ⊢ ∃ mp : Loc, clientF cl go!"Maintenance" ↦□
+        (interface.mkOk (go.GoType.PointerType maintenance.ty) #mp : GoInterface) := by
+  iintro H
+  iunfold isMaintenanceClient at H
+  icases H with ⟨%mp, %conn, Hmp, -⟩
+  iexists mp
+  iexact Hmp
+
+/-- SaveWithVersion calls the promoted method, on the `*maintenance` in the client's `Maintenance` field. The client's
 constructor provides the logger and connection, and package initialization
 owns the retry bound. The caller supplies neither a stream nor a reader. -/
-theorem Client.SnapshotWithVersion.wp_proof (cl : Loc) (ep : GoString) (ci : GoInterfaceOk)
+theorem Client.SnapshotWithVersion.wp_proof (cl mp : Loc) (ep : GoString) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
     (accept : Data → Nat → Prop) (digest : List w8 → List w8)
     (hreq : streamReqModelOf GF etcdserverpb.SnapshotRequest.ty = some pbSnapshotRequestT)
     (hrep : streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some pbSnapshotResponseT) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
+      clientF cl go!"Maintenance" ↦□
+        (interface.mkOk (go.GoType.PointerType maintenance.ty) #mp : GoInterface) ∗
       isMaintenanceClient cl ep ∗ snapshotServers [ep] accept digest ∗
       ctxOk ci cd ∗ ctxErrClient ci cd }}
-    (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+    (App (Val (mp @!! go.GoType.PointerType maintenance.ty @!!
       go!"SnapshotWithVersion")) (Val #(GoInterface.ok ci)))
   {{ (out : Loc) (err : GoInterface), RET (PairV #out #err); levelTok 0 ∗
     ((⌜err = GoInterface.nil⌝ ∗ versionedPipe out ci accept digest noRefine) ∨
     (⌜out = null ∧ err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }} := by
-  iintro %Φ ⟨#Hpkg, Hl, #Hcl, #Hreg, #Hctx, #Hce⟩ HΦ
+  iintro %Φ ⟨#Hpkg, Hl, #Hmp, #Hcl, #Hreg, #Hctx, #Hce⟩ HΦ
   ihave ⟨%nr, #Hnr⟩ := streamMaxRetries_of_init $$ Hpkg
   ihave #Hctx' := Hctx
   iunfold ctxOk at Hctx'
   icases Hctx' with ⟨-, #Hmd⟩
   iunfold metadata.outgoingCtxOkC at Hmd
   icases Hmd with ⟨%om, #Hmd⟩
-  ihave ⟨%mp, #Hmp, Hcall⟩ := versioned_of_client cl ep nr ci cd om accept digest hreq hrep
+  ihave ⟨%mp', #Hmp', Hcall⟩ := versioned_of_client cl ep nr ci cd om accept digest hreq hrep
     $$ [$Hpkg $Hnr $Hcl $Hreg $Hctx $Hmd $Hce]
-  rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty)
-    (m := go!"SnapshotWithVersion")]
-  wp_auto
+  ihave %Hmpe := typedPointsto_agree_wand _ _ _ _ _ $$ Hmp Hmp'
+  simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq, true_and] at Hmpe
+  obtain rfl := GoGlobalContext.intoVal_inj_loc Hmpe
   iapply Hcall $$ Hl
   inext
   iintro %out %err Hres

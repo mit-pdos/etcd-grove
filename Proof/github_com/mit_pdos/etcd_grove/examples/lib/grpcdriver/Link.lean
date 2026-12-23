@@ -206,7 +206,7 @@ theorem wp_Client [HasExt reflectExt] : Client.spec (GF := GF) (hG := hG) :=
 theorem wp_sEcho : server.Echo.spec (GF := GF) (hG := hG) :=
   server.Echo.wp_proof _root_.Perennial.strconv.wp_FormatUint wp_String
 
-theorem wp_sFail : server.Fail.spec (GF := GF) (hG := hG) :=
+theorem wp_sFail [HasExt reflectExt] : server.Fail.spec (GF := GF) (hG := hG) :=
   server.Fail.wp_proof _root_.Perennial.strings.wp_HasPrefix status.Error.wp_linked
 
 theorem wp_sMeta : server.Meta.spec (GF := GF) (hG := hG) :=
@@ -223,7 +223,7 @@ theorem wp_sClientStream : server.ClientStream.spec (GF := GF) (hG := hG) :=
 
 theorem wp_sBidi : server.Bidi.spec (GF := GF) (hG := hG) := server.Bidi.wp_proof
 
-theorem wp_Server : Server.spec (GF := GF) (hG := hG) :=
+theorem wp_Server [HasExt reflectExt] : Server.spec (GF := GF) (hG := hG) :=
   Server.wp_proof
     (grpc.NewServer.wp_proof istats.NewCombinedHandler.wp_proof grpcsync.NewEvent.wp_proof
       (grpc.chainUnaryServerInterceptors.wp_proof grpc.chainUnaryInterceptors.wp_proof)

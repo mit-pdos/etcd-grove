@@ -975,7 +975,7 @@ theorem k8s_correctness.Model.wp_update [ExtSemantics clockExt] [ClockSemOk] [Ha
     EtcdGrove.k8s_correctness.Model.update.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.Model.update.wp_proof k8s_correctness.wp_checkKey wp_newObj versioner.wp_ObjectResourceVersion Obj.wp_DeepCopyObject Obj.wp_SetResourceVersion Obj.wp_GetUID Obj.wp_GetResourceVersion k8s.storage.wp_NewKeyNotFoundError k8s.storage.Preconditions.wp_Check apimeta.wp_Accessor strconv.wp_FormatUint reflect.DeepEqual.wp_proof_k8s
 
-theorem k8s_correctness.Model.wp_get :
+theorem k8s_correctness.Model.wp_get [HasExt reflectExt] :
     EtcdGrove.k8s_correctness.Model.get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.Model.get.wp_proof k8s_correctness.wp_checkKey versioner.wp_ParseResourceVersion wp_newObj Obj.wp_DeepCopyObject k8s.storage.wp_NewTooLargeResourceVersionError k8s.storage.wp_NewKeyNotFoundError
 

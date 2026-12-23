@@ -32,9 +32,6 @@ theorem client.unlift.wp_proof (wp_clear : bitset.clear.spec (GF := GF) (hG := h
   rw [hid]
   simp only [_root_.decide_true, Bool.not_true]
   wp_auto
-  rw [method_unfold (t := go.GoType.PointerType bitset.ty) (m := go!"clear")]
-  wp_call
-  wp_auto
   wp_apply wp_clear lsl ws _ (by simpa using hlen) $$ [Hws] as Hws
   · iframe
   iapply HΦ

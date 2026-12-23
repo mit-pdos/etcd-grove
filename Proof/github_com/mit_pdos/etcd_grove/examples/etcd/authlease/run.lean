@@ -890,7 +890,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hops := etcd_auth.opsAt_one (GF := GF) _ op1 (opPutModel tK go!"v" [withLeaseM lu]) $$ [Htsl Hop1]
   · iframe #
   (try wp_auto)
-  wp_apply (etcd_auth.client_Txn_on ucl uapi uconn xu.1.Client' tctx tcd) as %tv ⟨%tp, %Htv, Hobj, #Hkt⟩
+  wp_apply (etcd_auth.client_Txn_on uapi uconn xu.1.Client' tctx tcd) as %tv ⟨%tp, %Htv, Hobj, #Hkt⟩
   · iframe #
   subst Htv
   (try wp_auto)
@@ -1067,9 +1067,6 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hopts2 := etcd_auth.optsAt_one (GF := GF) _ f2 (withLeaseM lz) $$ [Hslo2 Hf2]
   · iframe #
   (try wp_auto)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  (try wp_auto)
   have hokx : ¬ (opPutModel xK go!"v" [withLeaseM lz]).putPanics ∧
       (opPutModel xK go!"v" [withLeaseM lz]).t = W64 2 :=
     ⟨by simp [opPutModel, OpFull.putPanics, opFold, withLeaseM, OpFull.putInit, OpFull.newOp, OpModel.zero],
@@ -1132,7 +1129,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hops3 := etcd_auth.opsAt_one (GF := GF) _ op3 (opPutModel xK go!"v" [withLeaseM lz]) $$ [Htsl3 Hop3]
   · iframe #
   (try wp_auto)
-  wp_apply (etcd_auth.client_Txn_on ucl uapi uconn xu.1.Client' xctx xcd) as %tv3 ⟨%tp3, %Htv3, Hobj3, #Hkt3⟩
+  wp_apply (etcd_auth.client_Txn_on uapi uconn xu.1.Client' xctx xcd) as %tv3 ⟨%tp3, %Htv3, Hobj3, #Hkt3⟩
   · iframe #
   subst Htv3
   (try wp_auto)
@@ -1265,7 +1262,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   (try wp_auto)
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave Hres := optsAt_res slice.nil [] iprop(True) $$ Hnil
-  wp_apply (etcd_auth.client_Get_on rcl rapi rconn x0.1.Client' s0 w0.E x0.2.ρ.rd w0.cid w0.mid (W64 0) i₁
+  wp_apply (etcd_auth.client_Get_on rapi rconn x0.1.Client' s0 w0.E x0.2.ρ.rd w0.cid w0.mid (W64 0) i₁
       gctx none gcd zK slice.nil [] iprop(True) (cellSeen γc ps1 0) F0₂ (hszG zK (by decide))) $$ [$Hlt Hres]
     as %gresp %gerr ⟨Hlt, Hgout⟩
   · iframe #

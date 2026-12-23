@@ -120,7 +120,6 @@ theorem rate.Limiter.wait.wp_proof
     cases dl
     all_goals (try wp_auto)
     all_goals (try (
-      wp_mcall (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Sub"
       (try wp_auto)
       wp_apply wp_Sub as %wl -))
     all_goals (try wp_auto)
@@ -149,7 +148,6 @@ theorem rate.Limiter.wait.wp_proof
       wp_auto
       rw [hok]
       wp_auto
-      wp_mcall (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Sub"
       (try wp_auto)
       wp_apply wp_Sub as %dl -
       (try wp_auto)

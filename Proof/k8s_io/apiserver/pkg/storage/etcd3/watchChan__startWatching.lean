@@ -37,7 +37,7 @@ public import Spec.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordEtcdEvent
 public import Spec.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordEtcdBookmark
 public import Spec.k8s_io.apiserver.pkg.storage.NewTooLargeResourceVersionError
 public import Spec.k8s_io.apimachinery.pkg.util.wait.Jitter
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.k8s_io.klog.v2.Errorf
 public import Spec.go_etcd_io.etcd.client.v3.WithRev
 public import Spec.go_etcd_io.etcd.client.v3.WithPrevKV
@@ -689,7 +689,8 @@ theorem watchChan.startWatching.wp_proof
   icases Hra' with ⟨#Hkr, -⟩
   obtain ⟨hrw, hnp, hsz, hnorm, hkey, hre, hpk, hfp, hfd⟩ := startOp_facts kp recur (r1 + W64 1) hkp hkpl
   have hrev1 : 1 ≤ sint.Z (r1 + W64 1) := by have := Hr1.2; word
-  wp_apply (client_Watch_field c.cl w γk ctx (kCdw γ cd) wom kp osl (startOps recur (r1 + W64 1)) (r1 + W64 1)
+  wp_auto
+  wp_apply (client_Watch_field w γk ctx (kCdw γ cd) wom kp osl (startOps recur (r1 + W64 1)) (r1 + W64 1)
       (Q 0)) $$ [] as %wch %γw ⟨%γ', %Rw, %Ew, -, #Hwsp, #HEw, Hcons, #Hcur0⟩
   · iunfold kvReadAu at Hkr
     iunfold kvAu at Hkr

@@ -125,10 +125,6 @@ theorem EtcdServer.Process.wp_proof
     have Hni' : ni = ⟨go.GoType.PointerType node.ty, #γ.nl.loc⟩ :=
       (GoInterface.ok.inj Hni).symm
     subst Hni'
-    rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Step")]
-    wp_pures
-    rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"Step")]
-    wp_pures
     (try wp_auto)
     wp_apply HStep $$ %ctx %cd %ml [Hstep] as %err #Herr
     · iframe Hctx Hstep
@@ -151,10 +147,6 @@ theorem EtcdServer.Process.wp_proof
     have Hni' : ni = ⟨go.GoType.PointerType node.ty, #γ.nl.loc⟩ :=
       (GoInterface.ok.inj Hni).symm
     subst Hni'
-    rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Step")]
-    wp_pures
-    rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"Step")]
-    wp_pures
     (try wp_auto)
     wp_apply HStep $$ %ctx %cd %ml [Hstep] as %err #Herr
     · iframe Hctx Hstep

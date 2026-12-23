@@ -53,8 +53,6 @@ theorem CheckShared.wp_proof
     iframe
     ipureintro; refine ⟨by word, by word⟩
   wp_for HI
-  wp_method_call; wp_call
-  wp_auto
   wp_apply wp_SharedModel s hs g0 r R m $$ [] as %mdl ⟨%Hp, #Hi, %Hsc, #Hs, #Heh⟩
   · iframe #; ipureintro; exact ⟨hw, hrv, hit, hR⟩
   ihave #Hmd : github_com.anishathalye.porcupine.isModel (sharedS g0 R (uint.nat m)) mdl $$ []

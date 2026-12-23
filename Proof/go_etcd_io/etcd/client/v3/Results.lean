@@ -4133,7 +4133,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **etcd's `LeaseGrant` handler meets etcd's `LeaseGrant` spec** (`grpcHandlerOk`) at the
 server's model, with the lessor contract's run resource `S`: `LeaseServer.LeaseGrant`'s answer, its
 header persisted, is the reply's message. -/
-theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
+theorem etcd_leaseGrantHandlerOk [HasExt reflectExt] (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (on : Bool) (hNx : E.Nx = srvApi.kvNx γr)
     (hau : ρ.kv.au = false) (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -4203,7 +4203,7 @@ theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w6
 `etcd_leaseGrantHandlerOk`). (#90, ledger 2026-12-08, the guarded right, decision 1) The off permit is the caller's
 own update of the revocation, which `etcdLeaseRevokeSpec` carries (`etcdRevokeOk` at the server's model); the lease
 right holds none. -/
-theorem etcd_leaseRevokeHandlerOk_of_revoke (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
+theorem etcd_leaseRevokeHandlerOk_of_revoke [HasExt reflectExt] (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (on : Bool) (hρ : ρ.rd = γr) (hNx : E.Nx = srvApi.kvNx γr)
     (hau : ρ.kv.au = false) (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -4266,7 +4266,7 @@ theorem etcd_leaseRevokeHandlerOk_of_revoke (lp s : Loc) (A : v3rpc.KVAns GF) (c
     iintro %Hnil
     exact absurd Hnil Herr.2
 
-theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
+theorem etcd_leaseRevokeHandlerOk [HasExt reflectExt] (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (on : Bool) (hρ : ρ.rd = γr) (hNx : E.Nx = srvApi.kvNx γr)
     (hau : ρ.kv.au = false) (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -4462,7 +4462,7 @@ theorem etcdGrpcSlot_eq (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 
 /-- **The Lease methods as grpc runs them**, from the server's facts and the lessor contract
 (what `etcd_lease_served` and `etcd_kv_lease_served` serve). -/
-theorem etcd_leaseMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF)
+theorem etcd_leaseMethodsOk [HasExt reflectExt] (lp q s : Loc) (A : v3rpc.KVAns GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) (S : IProp GF) (il im iu : GoFunc)
     (γr : ReadNames) (hρ : ρ.rd = γr) (hNx : E.Nx = srvApi.kvNx γr) (hau : ρ.kv.au = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -4532,7 +4532,7 @@ theorem etcd_leaseMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF)
 
 /-- A revocable member serves LeaseRevoke with the caller's update. Only the
 revoke contract is needed, so the grant handler can use its own receipt protocol. -/
-theorem etcd_leaseRevokeRun [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem etcd_leaseRevokeRun [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (il im iu : GoFunc)
     (hρ : ρ.rd = γr) (hNx : E.Nx = srvApi.kvNx γr) (hau : ρ.kv.au = false)
@@ -4624,7 +4624,7 @@ methods; per-type stage B3: each run on a fork of grpc's, borrowing from the ser
 run pool a bundle that holds `etcdLeaseSlot s S`, `h1`, `h2`), registers etcd's `LeaseGrant` and
 `LeaseRevoke` specs at `addr` at the server's model of etcd (`isGrpcRpc`), given the server's lease
 methods' contract (`raftLessorM ρ.kv.au s E ρ S`, a premise). -/
-theorem etcd_lease_served (addr : GoString) (lp q s : Loc)
+theorem etcd_lease_served [HasExt reflectExt] (addr : GoString) (lp q s : Loc)
     (A : v3rpc.KVAns GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) (S F : IProp GF)
     (il im iu : GoFunc) (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF))
     (hregs : ∀ x ∈ etcdLeaseRegs (GF := GF) q, x ∈ regs) (γr : ReadNames)

@@ -372,25 +372,25 @@ variable [sync.Assumptions] [NetProtoGS]
 /-! The HTTP path (`DialHTTPPath`, `DialHTTP`), over net/http's `ReadResponse`
 (`Net/Proof/net/http/Results.lean`). -/
 
-theorem DialHTTPPath.wp [errors.Assumptions] [_root_.Perennial.bufio.Assumptions] :
+theorem DialHTTPPath.wp [errors.Assumptions] [_root_.Perennial.bufio.Assumptions] [HasExt reflectExt] :
     DialHTTPPath.spec (GF := GF) (hG := hG) :=
   DialHTTPPath.wp_proof net.Dial.wp_proof net.Conn.Write.wp_proof net.Conn.Close.wp_proof
     (EtcdGrove.bufio.NewReader.wp_proof
       (EtcdGrove.bufio.NewReader.wp_proofE EtcdGrove.bufio.NewReaderSize.wp_proofE))
     net.Conn.Read.wp_proofLc net.http.ReadResponse.wp_errs NewClient.wp
 
-theorem DialHTTP.wp [errors.Assumptions] [_root_.Perennial.bufio.Assumptions] :
+theorem DialHTTP.wp [errors.Assumptions] [_root_.Perennial.bufio.Assumptions] [HasExt reflectExt] :
     DialHTTP.spec (GF := GF) (hG := hG) :=
   DialHTTP.wp_proof DialHTTPPath.wp
 
-theorem DialHTTPPath.wp_plain [errors.Assumptions] [_root_.Perennial.bufio.Assumptions] :
+theorem DialHTTPPath.wp_plain [errors.Assumptions] [_root_.Perennial.bufio.Assumptions] [HasExt reflectExt] :
     DialHTTPPath.spec_plain (GF := GF) (hG := hG) :=
   DialHTTPPath.wp_proof_plain net.Dial.wp_proof net.Conn.Write.wp_proof net.Conn.Close.wp_proof
     (EtcdGrove.bufio.NewReader.wp_proof
       (EtcdGrove.bufio.NewReader.wp_proofE EtcdGrove.bufio.NewReaderSize.wp_proofE))
     net.Conn.Read.wp_proofLc net.http.ReadResponse.wp_errs NewClient.wp
 
-theorem DialHTTP.wp_plain [errors.Assumptions] [_root_.Perennial.bufio.Assumptions] :
+theorem DialHTTP.wp_plain [errors.Assumptions] [_root_.Perennial.bufio.Assumptions] [HasExt reflectExt] :
     DialHTTP.spec_plain (GF := GF) (hG := hG) :=
   DialHTTP.wp_proof_plain DialHTTPPath.wp_plain
 

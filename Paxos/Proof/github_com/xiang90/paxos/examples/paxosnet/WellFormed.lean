@@ -128,9 +128,6 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
     simp only [Deployment.na, Deployment.nl, Deployment.nc, maxAcceptors, maxLearners, maxClients]
     omega
   wp_apply (wp_map_make1 (K := GoString) (V := Bool)) as %mp Hm
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (wp_Addrs v D) as %sl Hsl
   · iframe #
   imod ownSlice_persist _ _ _ $$ Hsl with #Hsl

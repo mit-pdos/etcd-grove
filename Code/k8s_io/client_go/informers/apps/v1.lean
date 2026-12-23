@@ -645,7 +645,7 @@ noncomputable def controllerRevisionTypedInformerAdapter.TypedInformer.impl [Goo
   (Let "$res0" (App (Val (GoInstruction (GoAlloc ControllerRevisionIndexInformer.ty))) (App (Val (GoInstruction (GoZeroVal ControllerRevisionIndexInformer.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "a" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType controllerRevisionTypedInformerAdapter.ty)))) (Var "a"))
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType controllerRevisionTypedInformerAdapter.ty) go!"Informer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType controllerRevisionTypedInformerAdapter.ty)))) (Var "a"))) (Val #()))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve ControllerRevisionInformer.ty go!"Informer"))) (App (Val (GoInstruction (GoLoad ControllerRevisionInformer.ty))) (App (Val (GoInstruction (StructFieldRef controllerRevisionTypedInformerAdapter.ty go!"ControllerRevisionInformer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType controllerRevisionTypedInformerAdapter.ty)))) (Var "a"))))) (Val #()))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.client_go.tools.cache.NewTypedSharedIndexInformer [(go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.ControllerRevision.ty)]))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -981,7 +981,7 @@ noncomputable def daemonSetTypedInformerAdapter.TypedInformer.impl [GooseExts] [
   (Let "$res0" (App (Val (GoInstruction (GoAlloc DaemonSetIndexInformer.ty))) (App (Val (GoInstruction (GoZeroVal DaemonSetIndexInformer.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "a" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType daemonSetTypedInformerAdapter.ty)))) (Var "a"))
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType daemonSetTypedInformerAdapter.ty) go!"Informer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType daemonSetTypedInformerAdapter.ty)))) (Var "a"))) (Val #()))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve DaemonSetInformer.ty go!"Informer"))) (App (Val (GoInstruction (GoLoad DaemonSetInformer.ty))) (App (Val (GoInstruction (StructFieldRef daemonSetTypedInformerAdapter.ty go!"DaemonSetInformer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType daemonSetTypedInformerAdapter.ty)))) (Var "a"))))) (Val #()))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.client_go.tools.cache.NewTypedSharedIndexInformer [(go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.DaemonSet.ty)]))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -1317,7 +1317,7 @@ noncomputable def deploymentTypedInformerAdapter.TypedInformer.impl [GooseExts] 
   (Let "$res0" (App (Val (GoInstruction (GoAlloc DeploymentIndexInformer.ty))) (App (Val (GoInstruction (GoZeroVal DeploymentIndexInformer.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "a" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType deploymentTypedInformerAdapter.ty)))) (Var "a"))
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deploymentTypedInformerAdapter.ty) go!"Informer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType deploymentTypedInformerAdapter.ty)))) (Var "a"))) (Val #()))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve DeploymentInformer.ty go!"Informer"))) (App (Val (GoInstruction (GoLoad DeploymentInformer.ty))) (App (Val (GoInstruction (StructFieldRef deploymentTypedInformerAdapter.ty go!"DeploymentInformer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType deploymentTypedInformerAdapter.ty)))) (Var "a"))))) (Val #()))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.client_go.tools.cache.NewTypedSharedIndexInformer [(go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.Deployment.ty)]))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -1776,7 +1776,7 @@ noncomputable def replicaSetTypedInformerAdapter.TypedInformer.impl [GooseExts] 
   (Let "$res0" (App (Val (GoInstruction (GoAlloc ReplicaSetIndexInformer.ty))) (App (Val (GoInstruction (GoZeroVal ReplicaSetIndexInformer.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "a" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType replicaSetTypedInformerAdapter.ty)))) (Var "a"))
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType replicaSetTypedInformerAdapter.ty) go!"Informer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType replicaSetTypedInformerAdapter.ty)))) (Var "a"))) (Val #()))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve ReplicaSetInformer.ty go!"Informer"))) (App (Val (GoInstruction (GoLoad ReplicaSetInformer.ty))) (App (Val (GoInstruction (StructFieldRef replicaSetTypedInformerAdapter.ty go!"ReplicaSetInformer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType replicaSetTypedInformerAdapter.ty)))) (Var "a"))))) (Val #()))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.client_go.tools.cache.NewTypedSharedIndexInformer [(go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.ReplicaSet.ty)]))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -2112,7 +2112,7 @@ noncomputable def statefulSetTypedInformerAdapter.TypedInformer.impl [GooseExts]
   (Let "$res0" (App (Val (GoInstruction (GoAlloc StatefulSetIndexInformer.ty))) (App (Val (GoInstruction (GoZeroVal StatefulSetIndexInformer.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "a" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType statefulSetTypedInformerAdapter.ty)))) (Var "a"))
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType statefulSetTypedInformerAdapter.ty) go!"Informer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType statefulSetTypedInformerAdapter.ty)))) (Var "a"))) (Val #()))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve StatefulSetInformer.ty go!"Informer"))) (App (Val (GoInstruction (GoLoad StatefulSetInformer.ty))) (App (Val (GoInstruction (StructFieldRef statefulSetTypedInformerAdapter.ty go!"StatefulSetInformer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType statefulSetTypedInformerAdapter.ty)))) (Var "a"))))) (Val #()))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.client_go.tools.cache.NewTypedSharedIndexInformer [(go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.StatefulSet.ty)]))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)

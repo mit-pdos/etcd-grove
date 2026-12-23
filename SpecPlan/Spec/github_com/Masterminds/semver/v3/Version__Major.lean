@@ -29,10 +29,10 @@ variable [package_sem : github_com.Masterminds.semver.v3.Assumptions]
 
 /-- The version's major number. -/
 def Version.Major.spec : Prop :=
-  ∀ (v : Loc) (a : SemVer),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 ∗ verAt v a }}
-    (App (Val (v @!! go.GoType.PointerType github_com.Masterminds.semver.v3.Version.ty @!! go!"Major")) (Val #()))
-  {{ RET #(a.major); True }}
+  ∀ (x : github_com.Masterminds.semver.v3.Version),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 }}
+    (App (Val (x @!! github_com.Masterminds.semver.v3.Version.ty @!! go!"Major")) (Val #()))
+  {{ RET #((verOf x).major); True }}
 
 end spec
 end Semver

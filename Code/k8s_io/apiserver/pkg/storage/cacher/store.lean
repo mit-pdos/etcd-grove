@@ -20,6 +20,7 @@ public import Code.k8s_io.apimachinery.pkg.watch
 public import Code.k8s_io.apiserver.pkg.features
 public import Code.k8s_io.apiserver.pkg.storage.cacher.key
 public import Code.k8s_io.apiserver.pkg.util.feature
+public import Code.k8s_io.component_base.featuregate
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -2108,7 +2109,7 @@ noncomputable def listSnapshot.RangePrefix.impl [GooseExts] [GoGlobalContext] : 
   (Let "prefix" (App (Val (GoInstruction (GoAlloc go.string))) (Var "prefix"))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "prefix"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "continueKey"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType listSnapshot.ty) go!"OrderedListPrefix"))) (Var "l")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve listSnapshot.ty go!"OrderedListPrefix"))) (App (Val (GoInstruction (GoLoad listSnapshot.ty))) (Var "l"))) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -3315,6 +3316,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_features_Assumption : _root_.Perennial.k8s_io.apiserver.pkg.features.Assumptions
   import_key_Assumption : _root_.Perennial.k8s_io.apiserver.pkg.storage.cacher.key.Assumptions
   import_feature_Assumption : _root_.Perennial.k8s_io.apiserver.pkg.util.feature.Assumptions
+  import_featuregate_Assumption : _root_.Perennial.k8s_io.component_base.featuregate.Assumptions
 
 attribute [instance] Assumptions.btreeStore_instance
   Assumptions.indexer_instance
@@ -3358,6 +3360,7 @@ attribute [instance] Assumptions.btreeStore_instance
   Assumptions.import_features_Assumption
   Assumptions.import_key_Assumption
   Assumptions.import_feature_Assumption
+  Assumptions.import_featuregate_Assumption
 
 end k8s_io.apiserver.pkg.storage.cacher.store
 

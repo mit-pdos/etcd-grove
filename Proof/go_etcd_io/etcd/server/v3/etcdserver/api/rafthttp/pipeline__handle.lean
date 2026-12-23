@@ -17,7 +17,7 @@ public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetTo
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
 public import Perennial.Spec.time.Now
-public import Perennial.Proof.time.PtrMethods
+public import Perennial.Proof.time.Link
 public import Perennial.Spec.sync.WaitGroup__Done
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
@@ -181,7 +181,7 @@ theorem rafthttp.pipeline.handle.wp_proof
       wp_if_destruct
       all_goals (try wp_if_destruct)
       all_goals (try (
-        wp_apply (time.Time.wp_ptr_Sub_of wp_Sub) $$ [$Hend] as %dd Hend
+        wp_apply wp_Sub as %dd -
         (try wp_auto)
         wp_apply hSucc fs dd $$ []
         iapply HfsI; ipureintro; assumption))

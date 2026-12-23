@@ -30,18 +30,12 @@ set_option goose.wp.extras true
 
 theorem proto.MarshalAppendCachedPb.wp_proof :
     proto.MarshalAppendCachedPb.spec (GF := GF) (hG := hG) := by
-  intro I hI o dq l c b xs hm hs
+  intro I hI l c b xs hm hs
   have hok := hI
   have hty := hok.1
-  wp_start as ⟨Ho, #Hro, #Hpf, Hb, Hcap⟩
-  wp_auto
-  wp_method_call
-  wp_call
+  wp_start as ⟨#Hro, #Hpf, Hb, Hcap⟩
   wp_auto
   wp_apply (modelOf.wp_proofPb I hty l)
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (wp_modelMarshalCached_pb I hok _ rfl rfl l c b xs hm (by omega))
     $$ [$Hro $Hpf $Hb $Hcap] as %b' ⟨Hb', Hcap', Hk⟩
   iapply HΦ

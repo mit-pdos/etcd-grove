@@ -1,5 +1,5 @@
 /-
-`v.Kind()` of the addressable `Value` of a slice variable `[]T` (on the variable `vp` holding `v`):
+`v.Kind()` of the addressable `Value` of a slice variable `[]T`:
 `reflect.Slice` (23).
 
 Faithful: `Kind` reads the type descriptor's kind (`reflect/value.go`).
@@ -31,10 +31,10 @@ variable [reflect.Assumptions]
 
 /-- See the file header. -/
 abbrev reflect.Value.Kind.spec : Prop :=
-  ∀ (vp : Loc) (dq : DFrac) (v : _root_.Perennial.reflect.Value) (T : go.GoType) (p : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.reflect ∗ vp ↦{dq} v ∗ ⌜reflElem v (go.GoType.SliceType T) p⌝ }}
-    (App (Val #(methods (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Kind" #vp)) (Val #()))
-  {{ RET #(W64 23); vp ↦{dq} v }}
+  ∀ (v : _root_.Perennial.reflect.Value) (T : go.GoType) (p : Loc),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.reflect ∗ ⌜reflElem v (go.GoType.SliceType T) p⌝ }}
+    (App (Val #(methods _root_.Perennial.reflect.Value.ty go!"Kind" #v)) (Val #()))
+  {{ RET #(W64 23); True }}
 
 end spec
 

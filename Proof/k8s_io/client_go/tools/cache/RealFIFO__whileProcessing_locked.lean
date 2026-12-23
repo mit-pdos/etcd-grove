@@ -4,7 +4,7 @@ Proof of `Spec/k8s_io/client_go/tools/cache/RealFIFO__whileProcessing_locked.lea
 module
 
 public import Spec.k8s_io.client_go.tools.cache.RealFIFO__whileProcessing_locked
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 
 @[expose] public section
 

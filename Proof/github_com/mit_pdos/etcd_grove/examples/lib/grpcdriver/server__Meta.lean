@@ -65,7 +65,7 @@ theorem server.Meta.wp_proof
   ipersist Hmdp
   ipersist Hm
   wp_auto
-  wp_apply wp_MDGet md_ptr mp m mdKeyS $$ [] as %sl %Hsl
+  wp_apply wp_MDGet mp m mdKeyS $$ [] as %sl %Hsl
   · iframe #
   obtain ⟨rk, Hrk, Hsl⟩ := Hsl
   have hrk : rk = mdKeyS := (Hrk mdKeyS (by decide)).2 (by decide)

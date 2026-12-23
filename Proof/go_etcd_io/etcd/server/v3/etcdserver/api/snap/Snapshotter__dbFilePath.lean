@@ -33,6 +33,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
+variable [HasExt reflectExt]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions]
 
 theorem snap.Snapshotter.dbFilePath.wp_proof (wp_Join : filepath.Join.spec (GF := GF) (hG := hG)) :

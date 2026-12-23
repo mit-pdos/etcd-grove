@@ -13,7 +13,6 @@ public import Spec.time.runtimeNanoAtomic
 public import Perennial.Spec.time.runtimeIsBubbled
 public import Perennial.Spec.time.subMono
 public import Perennial.Spec.time.Time__Sub
-public import Perennial.Proof.time.PtrMethods
 
 @[expose] public section
 
@@ -31,23 +30,6 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : time.Assumptions]
-
-/-- `(*Time).Sub` with `Sub`'s post (Perennial's `Time.wp_ptr_Sub_of` drops it). -/
-theorem time.Until.wp_ptr_Sub_post (wp_Sub : _root_.Perennial.time.Time.Sub.spec (GF := GF) (hG := hG))
-    (l : Loc) (t u : _root_.Perennial.time.Time) :
-    {{ (l ↦ t : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType _root_.Perennial.time.Time.ty @!! go!"Sub")) (Val #u))
-    {{ (d : w64), RET #d; l ↦ t ∗
-        ⌜((t.hasMono && u.hasMono) = true → d = _root_.Perennial.time.subMonoOf t.ext' u.ext') ∧
-          ((t.hasMono && u.hasMono) = false → sint.Z t.nsecOf < 1000000000 →
-            sint.Z u.nsecOf < 1000000000 → d = _root_.Perennial.time.Time.subWallOf t u)⌝ }} := by
-  wp_start as Hl
-  wp_auto
-  wp_apply wp_Sub as %d %Hd
-  iapply HΦ
-  iframe Hl
-  ipureintro
-  exact Hd
 
 /-- (#90 r51) `Now()`'s seconds since year 1 under S3: below 2125's. -/
 theorem time.Until.now_secOf_lt (now : _root_.Perennial.time.Time) (sec : w64)
@@ -80,8 +62,7 @@ theorem time.Until.wp_proofAtomic
     wp_apply wp_subMono as %d %Hd |
     wp_apply (wp_Now r Q) $$ [$Hpkg $Hclk $HAU] as %now ⟨%mono, %s, %τ', HQ, #Hlb, %Hmono, #Hs, %-,
       %sec, %Hwin, %Hws, %HS, %Hns⟩ |
-    wp_apply wp_Time_Sub as %d - |
-    wp_apply time.Until.wp_ptr_Sub_post wp_Time_Sub $$ [$t] as %d ⟨t, %Hsub⟩)
+    wp_apply wp_Time_Sub as %d %Hsub)
   all_goals wp_end
   · iexists mono, s, τ'
     iframe HQ Hlb Hs

@@ -22,7 +22,7 @@ public import Spec.github_com.Masterminds.semver.v3.MustParse
 public import Spec.github_com.Masterminds.semver.v3.Version__String
 public import Spec.go_etcd_io.etcd.api.v3.version.Cluster
 public import Spec.github_com.prometheus.client_golang.prometheus.GaugeVec__With
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Strings
@@ -69,8 +69,7 @@ set_option hygiene false in
 /-- A log line of the member loop: the field strings, the slice literal, `Info`. -/
 local macro "log_line" : tactic => `(tactic| (
   repeat' (first_callee
-    | "String" => (wp_apply wp_IDStr _ _ _ $$ [Hid] as %_ ⟨Hid, -⟩; iframe #; iexact Hid)
-    | "String" => (wp_apply wp_IDStr $$ [] as %_ ⟨-, -⟩; iframe #)
+    | "String" => (wp_apply wp_IDStr as %_ -)
     | "zap.String" => (wp_apply wp_String as %_ -)
     | "zap.Strings" => (wp_apply wp_Strings as %_ -)
     | "zap.Bool" => (wp_apply wp_Bool as %_ -)
@@ -83,8 +82,7 @@ set_option hygiene false in
 /-- `if c.version != nil`'s body: its log line and the version metric. -/
 local macro "ver_block" : tactic => `(tactic| (
   (try wp_auto)
-  wp_apply hVS _ DFrac.discard x $$ [] as -
-  · iframe #
+  wp_apply hVS
   have Hvs1 := semver.semverStr_render x
   wp_apply hVC as %cvs1 -
   wp_apply wp_String as %_ -
@@ -94,8 +92,8 @@ local macro "ver_block" : tactic => `(tactic| (
   (try wp_auto)
   wp_apply wp_Info $$ []
   · iexact Hlgok
-  wp_apply hVS _ DFrac.discard x $$ [] as -
-  · iframe #
+  (try wp_auto)
+  wp_apply hVS
   wp_apply hVC as %cvs2 %Hcvs2
   wp_apply wp_map_make1 (K := GoString) (V := GoString) as %lm Hlm
   wp_apply wp_mapInsert go.string lm _ go!"cluster_version" cvs2 $$ [Hlm] as Hlm
@@ -114,9 +112,6 @@ local macro "ver_block" : tactic => `(tactic| (
 set_option hygiene false in
 /-- The deferred `Unlock` with the lock invariant at the image's members, and the post. -/
 local macro "finish" : tactic => `(tactic| (
-  (try wp_auto)
-  (try wp_method_call)
-  (try wp_call)
   (try wp_auto)
   ihave Hmem : membership.memAt (GF := GF) c 1 ms' mem' $$ [Hmf Hmap Hmems]
   · iunfold membership.memAt; iexists mp; iframe; ipureintro; exact Hdom'
@@ -165,7 +160,7 @@ theorem membership.RaftCluster.Recover.wp_proof
     (hMDD : version.MustDetectDowngrade.spec (GF := GF) (hG := hG))
     (hUC : api.UpdateCapability.spec (GF := GF) (hG := hG))
     (wp_learner : membership.setIsLearnerMetric.spec (GF := GF) (hG := hG))
-    (wp_IDStr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (wp_IDStr : types.ID.String.spec (GF := GF) (hG := hG))
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
     (wp_Strings : zap.Strings.spec (GF := GF) (hG := hG))
@@ -217,8 +212,6 @@ theorem membership.RaftCluster.Recover.wp_proof
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_method_call
-  wp_call
   icases HrcM with ⟨%γHrcM, #HrcM⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HrcM] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInv at Hinv

@@ -77,7 +77,7 @@ theorem Writer.wp_proof
     wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
       as %cctx %cd %cancel ⟨#Hcancel, #Hctx, #Hce, -⟩
     (try wp_auto)
-    wp_apply (h_client_Put_kv cl api γk false cctx cd x.Key' x.Val' slice.nil
+    wp_apply (h_client_Put_kv api γk false cctx cd x.Key' x.Val' slice.nil
         (QW x.Key' x.Val') (hsz x (List.mem_of_getElem? Hx_lookup)).put) $$ [$Hlt Hau1] as %resp %err ⟨Hlt, Hout⟩
     · iframe #
     -- `cancel()`

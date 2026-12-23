@@ -37,19 +37,6 @@ abbrev v3rpc.AuthAdmin.isPermitted.specStream : Prop :=
       (Val #(GoInterface.ok ctx)))
   {{ (err : GoInterface), RET #err; E.RD ∗ adminOutC s E.authMode n tok err }}
 
-abbrev v3rpc.authMaintenanceServer.isPermitted.specStream : Prop :=
-  ∀ (p ms aa s : Loc) (E : apply.AEnv GF) (ctx : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (au : Bool) (n : Nat),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      v3rpc.amsIs p ms aa ∗ v3rpc.authAdminIs aa s E ∗ □ auth.authPubLbM E.authMode n ∗
-      srvCtxWeak ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
-      □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) ∗ E.RD }}
-    (App (Val (p @!! go.GoType.PointerType v3rpc.authMaintenanceServer.ty @!! go!"isPermitted"))
-      (Val #(GoInterface.ok ctx)))
-  {{ (err : GoInterface), RET #err; E.RD ∗ adminOutC s E.authMode n tok err }}
-
 theorem v3rpc.AuthAdmin.isPermitted.wp_proofStream
     (hAI : EtcdServer.AuthInfoFromCtx.spec (GF := GF) (hG := hG))
     (hAS : EtcdServer.AuthStore.spec (GF := GF) (hG := hG)) :
@@ -201,35 +188,17 @@ theorem v3rpc.AuthAdmin.isPermitted.wp_proofStream
         · iintro %hne
           iapply (adminWhy_some s E.authMode n _ _ _ hne) $$ Hpb' Hv
 
-theorem v3rpc.authMaintenanceServer.isPermitted.wp_proofStream
-    (hP : v3rpc.AuthAdmin.isPermitted.specStream (GF := GF) (hG := hG)) :
-    v3rpc.authMaintenanceServer.isPermitted.specStream (GF := GF) (hG := hG) := by
-  intro p ms aa s E ctx cd tok au n
-  wp_start as ⟨#Hams, #Haa, #Hlb, #Hctx, #Hlib, #HtokA, #Hdis, HRD⟩
-  iunfold v3rpc.amsIs at Hams
-  icases Hams with ⟨%Hpn, #Hms, #Haaf⟩
-  (try wp_auto)
-  wp_apply (hP aa s E ctx cd tok au n) $$ [$HRD] as %err ⟨HRD, #Hout⟩
-  · iframe #
-  (try wp_auto)
-  iapply HΦ
-  iframe HRD Hout
-
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 
 theorem v3rpc.AuthAdmin.wp_isPermittedWeak :
     v3rpc.AuthAdmin.isPermitted.specStream (GF := GF) (hG := hG) :=
   v3rpc.AuthAdmin.isPermitted.wp_proofStream EtcdServer.wp_AuthInfoFromCtx EtcdServer.wp_AuthStore
 
-theorem v3rpc.authMaintenanceServer.wp_isPermittedWeak :
-    v3rpc.authMaintenanceServer.isPermitted.specStream (GF := GF) (hG := hG) :=
-  v3rpc.authMaintenanceServer.isPermitted.wp_proofStream v3rpc.AuthAdmin.wp_isPermittedWeak
-
 open backend.SnapshotPipe
 open go_etcd_io.etcd.cache.v3 (srvErrOk)
 
 
-theorem v3rpc.authMaintenanceServer.Snapshot.wp_proofStream
+theorem v3rpc.authMaintenanceServer.Snapshot.wp_proofStream [HasExt reflectExt]
     (p ms aa s : Loc) (E : apply.AEnv GF) (n : Nat)
     (S pay : IProp GF) (accept : backend.Data → Nat → Prop) (digest : List w8 → List w8) (Final : StreamNames → IProp GF)
     (sg : StreamNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
@@ -247,7 +216,7 @@ theorem v3rpc.authMaintenanceServer.Snapshot.wp_proofStream
   wp_start as ⟨#Hams, #Haa, #Hlb, Hservice, #Hborrow, HS, Hpay, #Hmd, #Hstream, Htok⟩
   ihave #Hams' := Hams
   iunfold v3rpc.amsIs at Hams'
-  icases Hams' with ⟨-, #Hms, -⟩
+  icases Hams' with ⟨%Hpn, #Hms, #Haaf⟩
   ihave #Hstream' := Hstream
   iunfold srvStreamIs at Hstream'
   icases Hstream' with ⟨%si, %hst, -, -, #Hctx, #Hweak, #Hlib, -⟩
@@ -256,7 +225,7 @@ theorem v3rpc.authMaintenanceServer.Snapshot.wp_proofStream
   wp_apply Hctx
   try wp_auto
   ihave ⟨Hrd, Hret⟩ := Hborrow $$ HS
-  wp_apply v3rpc.authMaintenanceServer.wp_isPermittedWeak p ms aa s E ci cd (auth.mdTokenOf md) true n $$ [Hrd] as %err ⟨Hrd, #HoutC⟩
+  wp_apply v3rpc.AuthAdmin.wp_isPermittedWeak aa s E ci cd (auth.mdTokenOf md) true n $$ [Hrd] as %err ⟨Hrd, #HoutC⟩
   · iframe # Hrd
     isplitr
     · iintro !> -
@@ -287,7 +256,7 @@ theorem v3rpc.authMaintenanceServer.Snapshot.wp_proofStream
     iapply HΦ
     iframe He HS Hfin
 
-theorem backend.SnapshotPipe.auth_snapshot_service
+theorem backend.SnapshotPipe.auth_snapshot_service [HasExt reflectExt]
     (p ms aa s : Loc) (E : apply.AEnv GF) (n : Nat)
     (S pay : IProp GF) (accept : backend.Data → Nat → Prop) (digest : List w8 → List w8) (Final : StreamNames → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗

@@ -266,8 +266,6 @@ theorem stm.fetch.wp_proof (hGet : EtcdGrove.OpGet.spec (GF := GF) (hG := hG))
     ihave ⟨%es, %Hesl, #Hes⟩ := iChoice _ (ps.zip ks) $$ Hch
     rw [List.length_zip, Hpsl, Nat.min_self] at Hesl
     wp_auto
-    rw [MethodUnfold.method_unfold (t := go.GoType.PointerType readSet.ty) (m := go!"add")]
-    wp_auto
     wp_apply hAdd m pfx rsMap reads ksl ks resp rsl ps es $$ [$Hpkg $Hrm $Hrat $Hks $HR $Hps] as ⟨%rsMap', Hrm, #Hrat'⟩
     · isplitr
       · ipureintro; exact ⟨by omega, by omega⟩

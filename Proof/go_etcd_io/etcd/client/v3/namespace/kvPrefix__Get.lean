@@ -56,9 +56,6 @@ theorem kvPrefix.Get.wp_proof
   wp_apply (OpGet.wp_proofRes wp_NewOp key sl opts R) $$ [$HR] as %opv ⟨#Hat, HR⟩
   · iframe #; ipureintro; exact Hnp
   try wp_auto
-  wp_method_call
-  wp_call
-  try wp_auto
   wp_apply wp_IsSortOptionValid opv (opGetModel key opts) $$ []
   · iframe #
   rw [Hsv]
@@ -103,7 +100,7 @@ theorem kvPrefix.Get.wp_proof
   icases Hout with (⟨%Herr, %m, Hm, Hst⟩ | ⟨%Herr, #Hke⟩)
   · subst Herr
     try wp_auto
-    wp_apply wp_RGet $$ [$r] as r
+    wp_apply wp_RGet
     try wp_auto
     icases (rangeStOk_keys (GF := GF) γ (p ++ q) (opGetModel key opts) Q m) $$ Hst with ⟨Hst, %Hkeys⟩
     iunfold rangeRespMsgK at Hm

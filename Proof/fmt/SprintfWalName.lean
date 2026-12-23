@@ -25,7 +25,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.fmt.Assumptions]
 
-theorem fmt.SprintfWalName.wp_proof : fmt.SprintfWalName.spec (GF := GF) (hG := hG) := by
+theorem fmt.SprintfWalName.wp_proof [HasExt reflectExt] : fmt.SprintfWalName.spec (GF := GF) (hG := hG) := by
   intro s i sl dq
   iintro %Φ Hpre HΦ
   iapply (_root_.Perennial.fmt.wp_Sprintf_walName s i sl dq) $$ Hpre

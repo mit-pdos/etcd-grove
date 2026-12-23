@@ -11,6 +11,7 @@ public import Perennial.Code.sort
 public import Perennial.Code.runtime
 public import Perennial.Code.time
 public import Perennial.Code.strings
+public import Perennial.Code.hash
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -2647,7 +2648,7 @@ noncomputable def CopyFile.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.fs.FileInfo.ty go!"Size"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.os.FileInfo.ty))) (Var "srcFi"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.os.FileInfo.ty go!"Size"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.os.FileInfo.ty))) (Var "srcFi"))) (Val #()))
   (Let "initialSize" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3719,6 +3720,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_runtime_Assumption : _root_.Perennial.runtime.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
+  import_hash_Assumption : _root_.Perennial.hash.Assumptions
 
 attribute [instance] Assumptions.InBucket_instance
   Assumptions.Inode_instance
@@ -3764,6 +3766,7 @@ attribute [instance] Assumptions.InBucket_instance
   Assumptions.import_runtime_Assumption
   Assumptions.import_time_Assumption
   Assumptions.import_strings_Assumption
+  Assumptions.import_hash_Assumption
 
 end go_etcd_io.bbolt.internal.common
 

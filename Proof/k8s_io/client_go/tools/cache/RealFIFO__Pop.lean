@@ -7,9 +7,9 @@ public import Spec.k8s_io.client_go.tools.cache.RealFIFO__Pop
 public import Spec.k8s_io.client_go.tools.cache.RealFIFO__checkSynced_locked
 public import Spec.k8s_io.client_go.tools.cache.RealFIFO__hasSynced_locked
 public import Spec.k8s_io.client_go.tools.cache.RealFIFO__keyOf
-public import Spec.k8s_io.client_go.tools.cache.InformerNameAndResource__Name_ptr
-public import Spec.k8s_io.client_go.tools.cache.InformerNameAndResource__GroupVersionResource_ptr
-public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource__Empty_ptr
+public import Spec.k8s_io.client_go.tools.cache.InformerNameAndResource__Name
+public import Spec.k8s_io.client_go.tools.cache.InformerNameAndResource__GroupVersionResource
+public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource__Empty
 public import Spec.k8s_io.utils.trace.New
 public import Spec.k8s_io.utils.trace.Trace__LogIfLong
 public import Spec.k8s_io.client_go.tools.cache.RealFIFO__whileProcessing_locked
@@ -65,9 +65,9 @@ theorem RealFIFO.Pop.wp_proof
     (wp_check : RealFIFO.checkSynced_locked.spec (GF := GF) (hG := hG))
     (wp_hsl : RealFIFO.hasSynced_locked.spec (GF := GF) (hG := hG))
     (wp_keyOf : RealFIFO.keyOf.spec (GF := GF) (hG := hG))
-    (wp_iname : InformerNameAndResource.Name_ptr.spec (GF := GF) (hG := hG))
-    (wp_igvr : InformerNameAndResource.GroupVersionResource_ptr.spec (GF := GF) (hG := hG))
-    (wp_empty : EtcdGrove.schema.GroupVersionResource.Empty_ptr.spec (GF := GF) (hG := hG))
+    (wp_iname : InformerNameAndResource.Name.spec (GF := GF) (hG := hG))
+    (wp_igvr : InformerNameAndResource.GroupVersionResource.spec (GF := GF) (hG := hG))
+    (wp_empty : EtcdGrove.schema.GroupVersionResource.Empty.spec (GF := GF) (hG := hG))
     (wp_tnew : EtcdGrove.trace.New.spec (GF := GF) (hG := hG))
     (wp_tlog : EtcdGrove.trace.Trace.LogIfLong.spec (GF := GF) (hG := hG))
     (wp_wpl : RealFIFO.whileProcessing_locked.spec (GF := GF) (hG := hG)) :
@@ -217,7 +217,7 @@ theorem RealFIFO.Pop.wp_proof
       iintro %fl ⟨Hfl, Hflc⟩
       simp only [go.arrayLiteralSize, List.foldl]
       (try wp_auto)
-      wp_apply (wp_iname (f.[RealFIFO, go!"identifier"]) DFrac.discard idn) $$ [$Hid] as -
+      wp_apply (wp_iname idn)
       (try wp_auto)
       ihave Hfields : iprop(∃ (fs : GoSlice) (fv : List k8s_io.utils.trace.Field),
           fields_ptr ↦ fs ∗ fs ↦* fv ∗ ownSliceCap k8s_io.utils.trace.Field fs (DFrac.own 1))
@@ -249,7 +249,7 @@ theorem RealFIFO.Pop.wp_proof
       iintro %v1 ⟨%hv1, Hfields⟩
       subst hv1
       (try wp_auto)
-      wp_apply (wp_igvr (f.[RealFIFO, go!"identifier"]) DFrac.discard idn) $$ [$Hid] as -
+      wp_apply (wp_igvr idn)
       (try wp_auto)
       wp_bind (If _ _ _)
       iapply (wp_wand_r (Φ := fun v => iprop(⌜v = executeVal⌝ ∗
@@ -257,7 +257,7 @@ theorem RealFIFO.Pop.wp_proof
           fields_ptr ↦ fs ∗ fs ↦* fv ∗ ownSliceCap k8s_io.utils.trace.Field fs (DFrac.own 1))))
       isplitl [Hfields gvr]
       · (try wp_auto)
-        wp_apply (wp_empty gvr_ptr (DFrac.own 1) idn.gvr') $$ [$gvr] as %be gvr
+        wp_apply (wp_empty idn.gvr') as %be -
         (try wp_auto)
         icases Hfields with ⟨%fs, %fv, Hfp, Hfs, Hfc⟩
         generalize (!be) = c

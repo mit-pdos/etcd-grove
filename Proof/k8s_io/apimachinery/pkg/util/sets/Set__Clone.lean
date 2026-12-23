@@ -5,7 +5,6 @@
 module
 
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Clone
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 public import Proof.k8s_io.apimachinery.pkg.util.sets.CloneB1
 
 @[expose] public section
@@ -59,7 +58,7 @@ theorem Set.Clone.wp_proof :
     iintro %l1 ⟨Hl1, -⟩
     simp only [go.arrayLiteralSize, List.foldl]
     (try wp_auto)
-    wp_apply (Set.wp_ptr_Insert_of Set.Insert.wp_proofB1) $$ [$result $Hr $Hl1] as ⟨result, Hr, -⟩
+    wp_apply Set.Insert.wp_proofB1 $$ [$Hr $Hl1] as ⟨Hr, -⟩
     (try wp_auto)
     unfold forMapPostcondition
     iright; ileft

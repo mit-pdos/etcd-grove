@@ -1808,7 +1808,9 @@ D14f) and the mode `M`:
   realization had to make them from nothing: S0's F1.)
 This is the store's view of the backend's contract (`authBatchTxLkR`, which states `Lock()` and
 `Unlock()` without the admin side's authority: `authBatchTxLk_of_R`).
-The records' sizes are not bounded here: the real backend's put of a record above bbolt's value
+A put's record is encoded in fewer than `2 ^ 48` bytes (#91, landing B2, 2026-12-23: `proto.Marshal`'s premise;
+the store has it from the stored record's bound, `userOut`, and the request's, `reqFieldMax`: `RecSize.lean`). Its
+size is not bounded further here: the real backend's put of a record above bbolt's value
 bound is fatal (`lg.Fatal`, an exit: the call does not return,
 `nonissues/etcd-auth-record-too-large-fatal.md`), which the realization over the real backend
 (`real_batchTxLkR`) shows needs no premise. (#89, 2026-12-04: until then `NewAuthStore`'s axiom took the
@@ -1827,7 +1829,7 @@ def authBatchTxLk (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc
         (k : Option (List w8)),
       {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownUser u ur ∗ RbA st (.putUser ur) ∗
           ⌜w.users ≠ .dels ∧ pwKnown k ur ∧ ur.roles.Pairwise go.GoStringLt ∧ 0 < ur.name.length ∧
-            ur.name.length ≤ backend.maxKeySize ∧ ∀ x ∈ ur.roles, utf8Valid x⌝ }}
+            ur.name.length ≤ backend.maxKeySize ∧ (userEncode ur).length < 2 ^ 48 ∧ ∀ x ∈ ur.roles, utf8Valid x⌝ }}
         (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #u))
       {{ RET #(); Lk (putUserRec st ur k) X ∗ Sw { w with users := .puts } ∗
           ownUser u ur }}) ∗
@@ -1838,7 +1840,7 @@ def authBatchTxLk (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc
     □ (∀ (st : AuthState) (X : IProp GF) (r : Loc) (rr : RoleRec) (ps : Role) (w : AuthSess),
       {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownRole r rr ∗ RbA st (.putRole rr.name rr) ∗
           ⌜w.roles ≠ .dels ∧ 0 < rr.name.length ∧ rr.name.length ≤ backend.maxKeySize ∧
-            rr.toRole = ps ∧ ps.Pairwise permLt⌝ }}
+            rr.toRole = ps ∧ ps.Pairwise permLt ∧ (roleEncode rr).length < 2 ^ 48⌝ }}
         (App (Val #(methods ti.ty go!"UnsafePutRole" ti.v)) (Val #r))
       {{ RET #(); Lk (putRole st rr.name ps) X ∗ Sw { w with roles := .puts } ∗ ownRole r rr }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (name : GoString) (w : AuthSess),
@@ -1892,7 +1894,7 @@ def authBatchTxLkR (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFun
         (k : Option (List w8)),
       {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownUser u ur ∗ RbA st (.putUser ur) ∗
           ⌜w.users ≠ .dels ∧ pwKnown k ur ∧ ur.roles.Pairwise go.GoStringLt ∧ 0 < ur.name.length ∧
-            ur.name.length ≤ backend.maxKeySize ∧ ∀ x ∈ ur.roles, utf8Valid x⌝ }}
+            ur.name.length ≤ backend.maxKeySize ∧ (userEncode ur).length < 2 ^ 48 ∧ ∀ x ∈ ur.roles, utf8Valid x⌝ }}
         (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #u))
       {{ RET #(); Lk (putUserRec st ur k) X ∗ Sw { w with users := .puts } ∗
           ownUser u ur }}) ∗
@@ -1903,7 +1905,7 @@ def authBatchTxLkR (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFun
     □ (∀ (st : AuthState) (X : IProp GF) (r : Loc) (rr : RoleRec) (ps : Role) (w : AuthSess),
       {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownRole r rr ∗ RbA st (.putRole rr.name rr) ∗
           ⌜w.roles ≠ .dels ∧ 0 < rr.name.length ∧ rr.name.length ≤ backend.maxKeySize ∧
-            rr.toRole = ps ∧ ps.Pairwise permLt⌝ }}
+            rr.toRole = ps ∧ ps.Pairwise permLt ∧ (roleEncode rr).length < 2 ^ 48⌝ }}
         (App (Val #(methods ti.ty go!"UnsafePutRole" ti.v)) (Val #r))
       {{ RET #(); Lk (putRole st rr.name ps) X ∗ Sw { w with roles := .puts } ∗ ownRole r rr }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (name : GoString) (w : AuthSess),
@@ -3205,7 +3207,8 @@ theorem roleOut_null (st : AuthState) (name : GoString) :
 /-- `UnsafeGetRole(name)` returned a message: the state's role. -/
 theorem roleOut_some (r : Loc) (st : AuthState) (name : GoString) (hnn : r ≠ null) :
     roleOut (GF := GF) r st name ⊢ ∃ (ps : Role) (rr : RoleRec),
-      ⌜st.roles !! name = some ps ∧ rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt⌝ ∗
+      ⌜st.roles !! name = some ps ∧ rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt ∧
+        (roleEncode rr).length ≤ bbolt.bboltEntryMax⌝ ∗
         ownRole r rr := by
   unfold roleOut
   cases h : st.roles !! name with

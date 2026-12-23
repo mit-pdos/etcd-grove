@@ -4,7 +4,7 @@ Proof of `Spec/k8s_io/apimachinery/pkg/api/errors/NewNotFound.lean`: the details
 module
 
 public import Spec.k8s_io.apimachinery.pkg.api.errors.NewNotFound
-public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String_ptr
+public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String
 public import Perennial.Proof.fmt.Link
 public import Proof.fmt.SprintfPure
 
@@ -27,15 +27,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apimachinery.pkg.api.errors.Assumptions]
 
-theorem NewNotFound.wp_proof
-    (wp_String : schema.GroupResource.String_ptr.spec (GF := GF) (hG := hG)) :
+theorem NewNotFound.wp_proof [HasExt reflectExt]
+    (wp_String : schema.GroupResource.String.spec (GF := GF) (hG := hG)) :
     NewNotFound.spec (GF := GF) (hG := hG) := by
   intro gr name
   wp_start
   ihave #Pf : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_String $$ [$qualifiedResource] as %str qualifiedResource
+  wp_apply wp_String as %str -
   wp_apply wp_slice_literal
   isplitr
   · ipureintro; rfl

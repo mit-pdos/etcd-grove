@@ -37,15 +37,13 @@ by `ownCFresh` (`proto.MarshalAppendCachedPbOwned.spec`'s reason). **Premises**:
 `proto.SizePbOwned.spec`'s (`PbCodecOk I` for the dispatch, `PbOwnedOk I O`). -/
 abbrev proto.MarshalCachedPbOwned.spec : Prop :=
   ∀ (I : PbTypeC GF), PbCodecOk I → ∀ (O : PbOwned I), PbOwnedOk I O →
-  ∀ (o : Loc) (dq : DFrac) (l : Loc) (c : I.data.C),
+  ∀ (l : Loc) (c : I.data.C),
   I.data.marshals (I.data.modelOf c) → I.data.size c < 2 ^ 48 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
-      o ↦{dq} cachedSizeOpts ∗ O.ownCFresh l c }}
-    (App (Val (o @!! go.GoType.PointerType google_golang_org.protobuf.proto.MarshalOptions.ty
-      @!! go!"Marshal"))
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ O.ownCFresh l c }}
+    (App (Val (cachedSizeOpts @!! google_golang_org.protobuf.proto.MarshalOptions.ty @!! go!"Marshal"))
       (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
   {{ (d : GoSlice), RET (PairV #d #(GoInterface.nil));
-      o ↦{dq} cachedSizeOpts ∗ O.ownCFresh l c ∗
+      O.ownCFresh l c ∗
       d ↦* pbEncC I c ∗ ownSliceCap w8 d (DFrac.own 1) ∗ ⌜l ≠ null → d ≠ slice.nil⌝ }}
 
 end spec

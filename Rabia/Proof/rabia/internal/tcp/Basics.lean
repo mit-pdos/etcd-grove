@@ -21,8 +21,8 @@ public import Rabia.Proof.rabia.internal.message.Spec
 public import Net.Proof.net.ConnIo
 public import Net.Spec.net.Conn__Read
 public import Net.Spec.net.Conn__Write
-public import Net.Spec.net.TCPConn__SetWriteBuffer
-public import Net.Spec.net.TCPConn__SetReadBuffer
+public import Net.Spec.net.EmbeddedConn__SetWriteBuffer
+public import Net.Spec.net.EmbeddedConn__SetReadBuffer
 public import Net.Spec.net.TCPConn__SetKeepAlive
 public import Net.Spec.net.TCPConn__SetKeepAlivePeriod
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.wire.Pkg
@@ -139,8 +139,8 @@ variable [msg_sem : rabia.internal.message.Assumptions]
 taken as a hypothesis (CLAUDE.md, "Import tiers"; as consensus's `ExDeps`), linked in the server's
 `Link.lean`. -/
 structure TcpDeps : Prop where
-  setWriteBuffer : net.TCPConn.SetWriteBuffer.spec (GF := GF) (hG := hG)
-  setReadBuffer : net.TCPConn.SetReadBuffer.spec (GF := GF) (hG := hG)
+  setWriteBuffer : net.conn.SetWriteBuffer.spec (GF := GF) (hG := hG)
+  setReadBuffer : net.conn.SetReadBuffer.spec (GF := GF) (hG := hG)
   setKeepAlive : net.TCPConn.SetKeepAlive.spec (GF := GF) (hG := hG)
   setKeepAlivePeriod : net.TCPConn.SetKeepAlivePeriod.spec (GF := GF) (hG := hG)
   read : net.Conn.Read.spec (GF := GF) (hG := hG)

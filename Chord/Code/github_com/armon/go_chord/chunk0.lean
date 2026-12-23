@@ -15,6 +15,7 @@ public import Perennial.Code.sync.atomic
 public import Perennial.Code.sort
 public import Perennial.Code.math.rand
 public import Perennial.Code.encoding.binary
+public import Perennial.Code.io
 public import Perennial.Golang.Defn
 
 @[expose] public section

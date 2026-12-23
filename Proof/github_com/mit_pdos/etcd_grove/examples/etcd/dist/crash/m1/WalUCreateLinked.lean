@@ -64,7 +64,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 include sem wal_sem inj
 
 /-- **C5 at the skeleton's statement, over `walfs.wal.wp_CreateNE`**: no model hypotheses. -/
-theorem walU_create_specL
+theorem walU_create_specL [HasExt reflectExt]
     (ℓ : WalLoc) (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdir : cfg.DedicatedWALDir' = ℓ.dir) :
     walU.Create.spec (hG := ⟨G, atCtx L⟩) (FW ℓ L) cfg := by

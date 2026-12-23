@@ -70,7 +70,6 @@ theorem fixLength.wp_proof (wp_Del : Header.Del.spec (GF := GF) (hG := hG)) :
         | wp_apply noResponseBodyExpected.wp_proof
         | (iframe; ipureintro; decide)
         | wp_apply wp_Del h ms go!"Content-Length" $$ [Hh] as Hh
-        | rw [method_unfold (t := go.GoType.PointerType Header.ty)]
         | rw [delete_absent ms _ Hk]
         | wp_auto)
 

@@ -29,7 +29,7 @@ def WalFs.fileOffline (j : Ino) (dir : GoString) (lf : Loc) : IProp GF :=
 
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
-theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.alloc.wp_proofOffline
+theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.alloc.wp_proofOffline [HasExt reflectExt]
     (fp : Loc) (R : Roots) (dir : GoString) (dq : DFrac) (j : Ino) (h : NamesH) (qc : Qp)
     (hcur : h.cur !! pipeTmp 0 = none) (hfs : FsNoErr)
     (hpf : PathFits (child dir (pipeTmp 0))) (hlen : dir.length < 2 ^ 60) :

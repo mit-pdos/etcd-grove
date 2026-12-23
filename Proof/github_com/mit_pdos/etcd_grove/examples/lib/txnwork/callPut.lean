@@ -1,7 +1,7 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of `callPut`: `cli.Put` is `(*kv).Put` through the client's `KV` field (`ptr_Put_unfold`), by
+The proof of `callPut`: `cli.Put` is `(*kv).Put` through the client's `KV` field, by
 `kv.Put.spec` at `putOpts(ign)`'s options; then the output: on success the reply's header revision, the
 model's (`mrunL_putIn`, the put not refused at the state the update fired at); on an error, `failOf`'s:
 at key-not-found's, the refusal linearized at a state where the server refuses the put (`kv.Put.spec`'s
@@ -79,9 +79,6 @@ theorem callPut.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
   · iframe #; iexact Hsl0
   imod optsOwn_persist _ _ $$ Hsl with #Hopts
   (try wp_auto)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  wp_auto
   ihave #HkvW := client.isKv_W api γ none false $$ Hkv
   wp_apply (wp_Put api γ none false cctx ccd key val sl (prevOptsM (putOptsM ign) prev) Q) $$ [Hlt Hau]
     as %resp %err ⟨Hlt, Hout⟩

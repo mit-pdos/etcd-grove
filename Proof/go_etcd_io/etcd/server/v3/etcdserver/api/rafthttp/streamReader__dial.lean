@@ -15,7 +15,6 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.setPeerURLs
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.serverVersion
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.compareMajorMinorVersion
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.checkStreamSupport
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose
 public import Spec.github_com.Masterminds.semver.v3.MustParse
@@ -73,7 +72,7 @@ set_option hygiene false in
 /-- A log call (`cr.lg.Warn(...)` and the like): its fields' strings, the call. -/
 local macro "zap_log" : tactic => `(tactic| (
   repeat' (first_callee
-    | "String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #)
+    | "String" => (wp_apply hIDStringPtr as %_ -)
     | "zap.String" => (wp_apply hZString as %_ -)
     | "zap.Error" => (wp_apply hZError as %_ -)
     | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr; (ipureintro; rfl);
@@ -85,9 +84,10 @@ local macro "zap_log" : tactic => `(tactic| (
 set_option hygiene false in
 /-- `req.Header.Set(k, v)`, `v` an id's string or a loaded string. -/
 local macro "req_set" : tactic => `(tactic| (
-  (try (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #))
   (try wp_auto)
-  wp_apply hHeaderSetPtr _ hm _ _ _ $$ [Hho] as Hho
+  (try wp_apply hIDStringPtr as %_ -)
+  (try wp_auto)
+  wp_apply hHeaderSet hm _ _ _ $$ [Hho] as Hho
   · iframe #; iframe Hho))
 
 set_option hygiene false in
@@ -244,7 +244,7 @@ local macro "status_switch" : tactic => `(tactic| (
         (try wp_auto)
         rw [_root_.decide_eq_false (show ¬ lg = null from Hlgnn)]
         zap_log
-        wp_apply hHeaderGetPtr _ rhm rhs _ $$ []
+        wp_apply hHeaderGet rhm rhs _ $$ []
         · iframe #
         zap_log
         ret_err
@@ -294,13 +294,13 @@ theorem rafthttp.streamReader.dial.wp_proof
     (hUnreach : rafthttp.urlPicker.unreachable.spec (GF := GF) (hG := hG))
     (hEndpoint : rafthttp.streamType.endpoint.spec (GF := GF) (hG := hG))
     (hJoin : path.Join.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
-    (hHeaderGetPtr : http.HeaderGetPtr_spec (GF := GF))
+    (hHeaderGet : http.HeaderGet_spec (GF := GF))
     (hURLString : http.URLString_spec (GF := GF))
     (hNewRequest : http.NewRequest_spec (GF := GF))
     (hNilBody : ⊢ http.readerHas (GF := GF) GoInterface.nil [])
-    (hHeaderSetPtr : http.HeaderSetPtr_spec (GF := GF))
+    (hHeaderSet : http.HeaderSet_spec (GF := GF))
     (hSetPeer : rafthttp.setPeerURLsHeader.spec (GF := GF) (hG := hG))
     (hWithContext : http.WithContext_spec (GF := GF))
     (hServerVersion : rafthttp.serverVersion.spec (GF := GF) (hG := hG))
@@ -356,12 +356,10 @@ theorem rafthttp.streamReader.dial.wp_proof
   wp_apply hPick pk (peerURL Rh pid) $$ [] as %u %Hu
   · iframe #
   haveI : go.NotInterface go.string := ⟨by unfold go.string; trivial⟩
-  rw [method_unfold (t := go.GoType.PointerType rafthttp.streamType.ty) (m := go!"endpoint")]
-  (try wp_auto)
   wp_apply hEndpoint ty lg $$ []
   · iframe #
-  wp_apply hIDStringPtr _ DFrac.discard lid $$ [] as %ls ⟨-, %Hls⟩
-  · iframe #
+  (try wp_auto)
+  wp_apply hIDStringPtr as %ls %Hls
   (try wp_auto)
   wp_apply wp_slice_literal (V := GoString)
   isplitr
@@ -381,11 +379,11 @@ theorem rafthttp.streamReader.dial.wp_proof
   rw [_root_.decide_eq_false Hlgnn]
   (try wp_auto)
   obtain ⟨⟨hu1, hu2, hu3, hu4, hu5, hu6, hu7, hu8, hu9, hhost⟩, howner⟩ := Hu
-  wp_apply hIDStringPtr _ DFrac.discard lid $$ [] as %_ -
-  · iframe #
+  (try wp_auto)
+  wp_apply hIDStringPtr as %_ -
   wp_apply hZString as %_ -
-  wp_apply hIDStringPtr _ DFrac.discard pid $$ [] as %_ -
-  · iframe #
+  (try wp_auto)
+  wp_apply hIDStringPtr as %_ -
   wp_apply hZString as %_ -
   ihave #Hurlp : isPkgInit (PROP := IProp GF) pkg_id.net.url $$ []
   · iPkgInit

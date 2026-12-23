@@ -7,11 +7,11 @@ back on `done`.
 -/
 module
 
+public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Log
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.WaitClients
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Interface.LibDeps
 public import Net.Proof.net.AtAddr
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Dial
-public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.WaitClients
 
 @[expose] public section
 
@@ -34,20 +34,20 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS] [io.Assumptions]
 
+/-- `r.Fatal(v...)`: the method of the `*dlog.Logger` that the framework embeds. -/
 theorem wp_rFatal (hP : dlog.Logger.Fatal.spec (GF := GF)) (γ : EpNames) (r : Loc) (id : Nat)
     (L : List GoString) (p : FwPtrs) (v : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.dlog ∗
         fwRO γ r id L p }}
-      (App (Val (r @!! go.GoType.PointerType replica.Replica.ty @!! go!"Fatal")) (Val #v))
+      (App (Val (p.logger @!! go.GoType.PointerType dlog.Logger.ty @!! go!"Fatal")) (Val #v))
     {{ RET #(); True }} := by
-  wp_start as #Hro
+  iintro %Φ ⟨#Hpkg, #Hro⟩ HΦ
   ihave #Hro' := fwRO_def $$ Hro
   iunfold fwRODef at Hro'
   icases Hro' with ⟨#HLog, #HLogv, -⟩
   rw [dlog_zero_logger] at *
-  wp_auto
-  wp_apply (hP p.logger null _) $$ [$HLogv]
-  wp_end
+  iapply (hP p.logger null _) $$ [$Hpkg $HLogv]
+  iintro !> -; iapply HΦ; itrivial
 
 /-- What `waitForPeerConnections` sends on `done`: its cells and the listener. -/
 def wfDone (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString) (p : FwPtrs) : IProp GF :=

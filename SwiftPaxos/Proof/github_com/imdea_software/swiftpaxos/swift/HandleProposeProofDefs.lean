@@ -349,16 +349,14 @@ macro "exitOwnP" : tactic => `(tactic| (
 set_option hygiene false in
 /-- `r.delivered.Has(cmdId.String())` with any result (`handlePropose`'s names). -/
 macro "hasAnyP" : tactic => `(tactic| (
-  wp_apply (wp_String c) $$ [cmdId] as cmdId
-  · iexact cmdId
+  try wp_auto
+  wp_apply (wp_String c)
   ihave Hb : iprop(|={⊤}=> github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ∗
       (github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ={⊤}=∗ swift.ownRdr c.rp c.γdl)) $$ [HrdR]
   · iapply swift.ownRdr_take; iframe Hdm HrdR
   iapply fupd_wp
   imod Hb with ⟨Hrdr, HbackR⟩
   imodintro
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType github_com.orcaman.concurrent_map.ConcurrentMap.ty)
-    (m := go!"Has")]
   try wp_auto
   wp_apply (wp_HasV dm c.γdl _ ((⊤ \ ↑github_com.orcaman.concurrent_map.cmapN) \ (↑swift.delivN : CoPset))
       (fun _ => iprop(True))) $$ [Hrdr] as %dl ⟨Hrdr, -⟩
@@ -383,16 +381,14 @@ set_option hygiene false in
 /-- `r.delivered.Has(cmdId.String())` is true when `x` was executed in the epoch (`Hex`, the
 pin `Hpin` at the fraction `q`, round 43, table §3R11b; `handlePropose`'s names). -/
 macro "hasGoneP" q:term : tactic => `(tactic| (
-  wp_apply (wp_String c) $$ [cmdId] as cmdId
-  · iexact cmdId
+  try wp_auto
+  wp_apply (wp_String c)
   ihave Hb : iprop(|={⊤}=> github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ∗
       (github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ={⊤}=∗ swift.ownRdr c.rp c.γdl)) $$ [HrdR]
   · iapply swift.ownRdr_take; iframe Hdm HrdR
   iapply fupd_wp
   imod Hb with ⟨Hrdr, HbackR⟩
   imodintro
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType github_com.orcaman.concurrent_map.ConcurrentMap.ty)
-    (m := go!"Has")]
   try wp_auto
   wp_apply (wp_HasV dm c.γdl _ ((⊤ \ ↑github_com.orcaman.concurrent_map.cmapN) \ (↑swift.delivN : CoPset))
       (fun ok => iprop(⌜ok = true⌝ ∗ swift.epochPinQ c.γxp $q b))) $$ [Hrdr Hpin] as %dl ⟨Hrdr, %Hdl, Hpin⟩

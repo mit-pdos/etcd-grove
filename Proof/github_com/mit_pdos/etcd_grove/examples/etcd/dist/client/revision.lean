@@ -137,9 +137,7 @@ theorem revision.wp_proof
   have hnp : ¬ opGetPanics (revOpts ser) ∧ (opGetModel go!"health" (revOpts ser)).t = W64 1 := by
     cases ser <;> exact ⟨by unfold opGetPanics opFold OpFull.newOp; simp [revOpts, withSerializableM], rfl⟩
   have hsort : (opGetModel go!"health" (revOpts ser)).base.sortSet = false := by cases ser <;> rfl
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
+  (try wp_auto)
   wp_apply (wp_Get api conn addr ctx om cd go!"health" sl (revOpts ser) iprop(True) (etcdRangeSpecVF γk fl)
       (revAns ser n Q) (fun _ => iprop(True))) $$ [Hlt] as %resp %err ⟨Hlt, -, -, Hout⟩
   · iframe Hlt

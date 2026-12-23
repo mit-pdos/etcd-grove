@@ -3,6 +3,7 @@ module
 
 public import Perennial.Code.log
 public import Code.os
+public import Perennial.Code.io
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -265,6 +266,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   New_unfold : FuncUnfold New [] New.impl
   import_log_Assumption : _root_.Perennial.log.Assumptions
   import_os_Assumption : _root_.Perennial.os.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
 
 attribute [instance] Assumptions.Logger_instance
   Assumptions.Printf_unfold
@@ -272,6 +274,7 @@ attribute [instance] Assumptions.Logger_instance
   Assumptions.New_unfold
   Assumptions.import_log_Assumption
   Assumptions.import_os_Assumption
+  Assumptions.import_io_Assumption
 
 end github_com.imdea_software.swiftpaxos.dlog
 

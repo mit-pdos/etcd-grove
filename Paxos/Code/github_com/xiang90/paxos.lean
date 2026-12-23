@@ -367,7 +367,7 @@ noncomputable def acceptor.receivePrepare.impl [GooseExts] [GoGlobalContext] : v
   (Let "$sl2" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef message.ty go!"n"))) (Var "prepare"))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2")))])))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.log.Printf []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve promise.ty go!"number"))) (App (Val (GoInstruction (GoLoad promise.ty))) (App (Val (GoInstruction (StructFieldRef acceptor.ty go!"promised"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType acceptor.ty)))) (Var "a"))))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType message.ty) go!"number"))) (Var "prepare")) (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve promise.ty go!"number"))) (App (Val (GoInstruction (GoLoad promise.ty))) (App (Val (GoInstruction (StructFieldRef acceptor.ty go!"promised"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType acceptor.ty)))) (Var "a"))))) (Val #())) (App (App (Val (GoInstruction (MethodResolve message.ty go!"number"))) (App (Val (GoInstruction (GoLoad message.ty))) (Var "prepare"))) (Val #())))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (CompositeLiteral message.ty))) (LiteralValue []))
   (Let "$r1" (Val #false)
@@ -427,7 +427,7 @@ noncomputable def acceptor.receivePropose.impl [GooseExts] [GoGlobalContext] : v
   (Let "$sl3" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef message.ty go!"n"))) (Var "propose"))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2"))), (KeyedElement none (ElementExpression go.any (Var "$sl3")))]))))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.log.Printf []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve promise.ty go!"number"))) (App (Val (GoInstruction (GoLoad promise.ty))) (App (Val (GoInstruction (StructFieldRef acceptor.ty go!"promised"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType acceptor.ty)))) (Var "a"))))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType message.ty) go!"number"))) (Var "propose")) (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve promise.ty go!"number"))) (App (Val (GoInstruction (GoLoad promise.ty))) (App (Val (GoInstruction (StructFieldRef acceptor.ty go!"promised"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType acceptor.ty)))) (Var "a"))))) (Val #())) (App (App (Val (GoInstruction (MethodResolve message.ty go!"number"))) (App (Val (GoInstruction (GoLoad message.ty))) (Var "propose"))) (Val #())))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"acceptor: %d received unexpected proposal %d"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef acceptor.ty go!"id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType acceptor.ty)))) (Var "a")))))
@@ -436,7 +436,7 @@ noncomputable def acceptor.receivePropose.impl [GooseExts] [GoGlobalContext] : v
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.log.Panicf []))) (Val #())) (Var "$a0")) (Var "$a1")))))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve promise.ty go!"number"))) (App (Val (GoInstruction (GoLoad promise.ty))) (App (Val (GoInstruction (StructFieldRef acceptor.ty go!"promised"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType acceptor.ty)))) (Var "a"))))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType message.ty) go!"number"))) (Var "propose")) (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve promise.ty go!"number"))) (App (Val (GoInstruction (GoLoad promise.ty))) (App (Val (GoInstruction (StructFieldRef acceptor.ty go!"promised"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType acceptor.ty)))) (Var "a"))))) (Val #())) (App (App (Val (GoInstruction (MethodResolve message.ty go!"number"))) (App (Val (GoInstruction (GoLoad message.ty))) (Var "propose"))) (Val #())))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1838,7 +1838,7 @@ noncomputable def agentNetwork.recv.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "timeout" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "timeout"))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef agentNetwork.ty go!"id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType agentNetwork.ty)))) (Var "an"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "timeout"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType agentNetwork.ty) go!"recvFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType agentNetwork.ty)))) (Var "an"))) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType paxosNetwork.ty) go!"recvFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType paxosNetwork.ty)))) (App (Val (GoInstruction (StructFieldRef agentNetwork.ty go!"paxosNetwork"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType agentNetwork.ty)))) (Var "an"))))) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -2123,15 +2123,15 @@ noncomputable def proposer.receivePromise.impl [GooseExts] [GoGlobalContext] : v
   (Let "$r0" (App (App (Val (map.lookup1 go.int promise.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.int promise.ty)))) (App (Val (GoInstruction (StructFieldRef proposer.ty go!"acceptors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType proposer.ty)))) (Var "p"))))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef message.ty go!"from"))) (Var "promise"))))
   (Let "prevPromise" (App (Val (GoInstruction (GoAlloc promise.ty))) (App (Val (GoInstruction (GoZeroVal promise.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve promise.ty go!"number"))) (App (Val (GoInstruction (GoLoad promise.ty))) (Var "prevPromise"))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType message.ty) go!"number"))) (Var "promise")) (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve promise.ty go!"number"))) (App (Val (GoInstruction (GoLoad promise.ty))) (Var "prevPromise"))) (Val #())) (App (App (Val (GoInstruction (MethodResolve message.ty go!"number"))) (App (Val (GoInstruction (GoLoad message.ty))) (Var "promise"))) (Val #())))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert message.ty promise.ty))) (App (Val (GoInstruction (GoLoad message.ty))) (Var "promise")))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType message.ty) go!"proposalNumber"))) (Var "promise")) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef proposer.ty go!"valueN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType proposer.ty)))) (Var "p")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve message.ty go!"proposalNumber"))) (App (Val (GoInstruction (GoLoad message.ty))) (Var "promise"))) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef proposer.ty go!"valueN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType proposer.ty)))) (Var "p")))))))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType message.ty) go!"proposalNumber"))) (Var "promise")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve message.ty go!"proposalNumber"))) (App (Val (GoInstruction (GoLoad message.ty))) (Var "promise"))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType message.ty) go!"proposalValue"))) (Var "promise")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve message.ty go!"proposalValue"))) (App (Val (GoInstruction (GoLoad message.ty))) (Var "promise"))) (Val #()))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef proposer.ty go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType proposer.ty)))) (Var "p"))) (Var "$r0")))))))
   (App (Val doExecute)
@@ -2140,7 +2140,7 @@ noncomputable def proposer.receivePromise.impl [GooseExts] [GoGlobalContext] : v
   (Let "$a0" (Val #(go!"proposer: %d updated the value [%s] to %s"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef proposer.ty go!"id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType proposer.ty)))) (Var "p")))))
   (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef proposer.ty go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType proposer.ty)))) (Var "p")))))
-  (Let "$sl2" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType message.ty) go!"proposalValue"))) (Var "promise")) (Val #())))
+  (Let "$sl2" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve message.ty go!"proposalValue"))) (App (Val (GoInstruction (GoLoad message.ty))) (Var "promise"))) (Val #())))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2")))])))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.log.Printf []))) (Val #())) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)

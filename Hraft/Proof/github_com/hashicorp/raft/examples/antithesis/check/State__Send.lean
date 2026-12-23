@@ -82,8 +82,6 @@ theorem State.Send.wp_proof
   iStructNamed Hp
   unfold State.send at Ho
   wpx
-  wp_method_call
-  try wp_auto
   wp_apply wp_has g.Ready' s.ready n $$ [HReady]
   · iexact HReady
   wpx
@@ -191,8 +189,6 @@ theorem State.Send.wp_proof
         wp_apply wp_pvr p s wk (wct + W64 1) $$ [Hs] as %gf2 #Hgf2
         · iframe Hs; ipureintro; exact ⟨Hk0, Hk1⟩
         wpx
-        wp_method_call
-        try wp_auto
         wp_apply wp_feq gf f gf2 _ $$ [Hgf Hgf2]
         · iframe Hgf Hgf2
         wpx

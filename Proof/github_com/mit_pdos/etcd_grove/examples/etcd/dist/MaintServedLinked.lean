@@ -33,7 +33,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 method gets its committed answer from the server's state. The two GET
 premises concern the request and apply protocols. The backend contract
 has the live reader loan for precisely the span of the defrag call. -/
-theorem maintenance_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem maintenance_served_at [HasExt reflectExt] [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     (γ : ServerRaftNames) (γk : KVNames) (ρ : ReqNames) (hm : v3rpc.memberOf γ γk ρ.rd)
     (hc : apply.chainCompacts ρ.rd.kv.ch0 = true)

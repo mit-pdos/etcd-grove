@@ -12,7 +12,6 @@ public import Spec.time.runtimeNanoAtomic
 public import Perennial.Spec.time.runtimeIsBubbled
 public import Perennial.Spec.time.subMono
 public import Perennial.Spec.time.Time__Sub
-public import Perennial.Proof.time.PtrMethods
 
 @[expose] public section
 
@@ -48,8 +47,7 @@ theorem time.Since.wp_proofAtomic
     wp_apply (wp_runtimeNano r Q) $$ [$Hclk $HAU] as %x ⟨%Hx, ⟨%mono, %τ', #Hlb, %Hmono, HQ⟩⟩ |
     wp_apply wp_subMono as %d %Hd |
     wp_apply (wp_Now r Q) $$ [$Hpkg $Hclk $HAU] as %now ⟨%mono, %s, %τ', HQ, #Hlb, %Hmono, #Hs, %-, -⟩ |
-    wp_apply wp_Time_Sub as %d - |
-    wp_apply _root_.Perennial.time.Time.wp_ptr_Sub_of wp_Time_Sub $$ [$t] as %d t)
+    wp_apply wp_Time_Sub as %d -)
   all_goals wp_end
   · iexists mono, s, τ'
     iframe HQ Hlb Hs

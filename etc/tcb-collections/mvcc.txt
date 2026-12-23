@@ -7,8 +7,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Link\.lean$
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom proto.Marshal.wp_proof 12795628452534587706
-axiom proto.Unmarshal.wp_proof 2647376851841538971
+axiom proto.Marshal.wp_proof 5008557925929144314
+axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom strings.ToLower.implOk 14179716517871294689
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl

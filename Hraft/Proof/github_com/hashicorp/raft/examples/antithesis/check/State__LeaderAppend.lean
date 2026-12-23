@@ -170,8 +170,6 @@ theorem State.LeaderAppend.wp_proof
         wp_apply wp_Concat v _ el es $$ [Hvl Hes] as %u3 #Hu3
         · iframe Hvl Hes; ipureintro; omega
         try wp_auto
-        rw [github_com.hashicorp.raft.examples.antithesis.check.TermLogs.TypeAssumptions.ptr_With_unfold.method_unfold]
-        try wp_auto
         wp_apply wp_With g.LedLog' s.ledLog w u3 _ $$ [HLedLog Hu3] as %u4 #Hu4
         · iframe HLedLog Hu3; ipureintro; exact hB.ledLog_len
         try wp_auto

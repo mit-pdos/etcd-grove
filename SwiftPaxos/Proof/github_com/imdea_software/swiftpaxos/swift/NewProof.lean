@@ -39,17 +39,6 @@ variable [swift.Assumptions] [replica.Assumptions] [github_com.orcaman.concurren
 
 set_option goose.wp.extras true
 
-/-- The embedded replica's `Println` (its quiet logger's). -/
-theorem swift.wp_replicaPrintln (wp_Println : dlog.Logger.Println.spec (GF := netDistGF) (hG := hG))
-    (r lg : Loc) (sl : GoSlice) :
-    {{ replica.fld r go!"Logger" ↦□ lg ∗ dlog.quiet (GF := netDistGF) lg }}
-      (App (Val #(methods (go.GoType.PointerType replica.Replica.ty) go!"Println" #r)) (Val #sl))
-    {{ RET #(); True }} := by
-  wp_start as ⟨#Hlg, #Hq⟩
-  wp_auto
-  wp_apply wp_Println $$ [$Hq]
-  wp_end
-
 /-- `N/2 + 1` in int64 (the quorum size `New` passes) for `N ≤ 34`. -/
 theorem swift.half_succ (L : Nat) (hL : L ≤ 34) :
     BitVec.sdiv (W64 (L : Int)) (W64 2) + W64 1 = W64 ((L : Int) / 2 + 1) := by
@@ -194,7 +183,11 @@ theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
   iunfold errors.newVar at H34'
   icases H34' with ⟨%x34, #H34g, -⟩
   wp_auto
-  wp_apply wp_AQ qs l.length (W32 0) $$ [$Hqs] as %fq #Hfq
+  ihave #HqsV := Hqs
+  iunfold replica.quorum.isQS at HqsV
+  icases HqsV with ⟨%qsv, #Hsv, #HqsV⟩
+  wp_auto
+  wp_apply wp_AQ (.mk qsv slice.nil) l.length (W32 0) $$ [$HqsV] as %fq #Hfq
   · ipureintro; decide
   -- round 23 (D18 G2): `FQ = qs.AQ(0)` is a fast quorum of ballot 0 (`fqOk`, for the epoch)
   ihave #HFQok : swift.fqOk (interface.mkOk replica.Quorum.ty #fq) l.length 0 $$ [Hfq]
@@ -215,9 +208,7 @@ theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
   · ipureintro; rfl
   iintro %sl1 ⟨-, -⟩
   wp_auto
-  wp_method_call
-  wp_auto
-  wp_apply swift.wp_replicaPrintln wp_Println $$ [$RLogger $Hlg]
+  wp_apply wp_Println $$ [$Hlg]
   wp_apply wp_hook
   wp_apply wp_slice_literal (V := GoInterface)
     [interface.mkOk go.string #(go!"SQ:"),
@@ -226,18 +217,14 @@ theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
   · ipureintro; rfl
   iintro %sl2 ⟨-, -⟩
   wp_auto
-  wp_method_call
-  wp_auto
-  wp_apply swift.wp_replicaPrintln wp_Println $$ [$RLogger $Hlg]
+  wp_apply wp_Println $$ [$Hlg]
   wp_apply wp_slice_literal (V := GoInterface)
     [interface.mkOk go.string #(go!"FQ:"), interface.mkOk replica.Quorum.ty #fq]
   isplitr
   · ipureintro; rfl
   iintro %sl3 ⟨-, -⟩
   wp_auto
-  wp_method_call
-  wp_auto
-  wp_apply swift.wp_replicaPrintln wp_Println $$ [$RLogger $Hlg]
+  wp_apply wp_Println $$ [$Hlg]
   -- the shared state: `ballot`'s quarters (ballotL, the reply goroutine), `recover`, `delivered`
   icases (typedPointsto_half_split _ _ _).1 $$ Fballot with ⟨Fballot, Fb2⟩
   icases (typedPointsto_half_split _ _ _).1 $$ Fb2 with ⟨Fb3, Fb4⟩

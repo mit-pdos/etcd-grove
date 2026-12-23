@@ -5,6 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndex
 public import Spec.encoding.binary.bigEndian__Uint64
+public import Perennial.Proof.encoding.binary.Base
 
 @[expose] public section
 
@@ -30,6 +31,10 @@ theorem schema.UnsafeReadConsistentIndex.wp_proof
     schema.UnsafeReadConsistentIndex.spec (GF := GF) (hG := hG) := by
   intro r E View Acc Tok
   wp_start as ⟨#Hrd, HT⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨-, #Hbe, -⟩
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨⟨%mb, #Hmb, -⟩, ⟨%ck, #Hck, #Hckb⟩, ⟨%tk, #Htk, #Htkb⟩, -⟩
@@ -65,7 +70,7 @@ theorem schema.UnsafeReadConsistentIndex.wp_proof
     rw [ite_eq_left_of_eq_true _ _ (eq_true (by rw [hl]; decide))]
     wp_apply wp_load_slice_index vs (sint.Z (W64 0)) [s] DFrac.discard s (by decide) $$ [Hvs] as _
     · iframe Hvs; ipureintro; rfl
-    wp_apply wp_beUint64 hU s m.fst dq $$ [$Hs] as Hs
+    wp_apply wp_beUint64 hU _ s m.fst dq $$ [$Hs] as Hs
     ihave HA := HAback $$ Hs
     icases HA with ⟨HA, HT⟩
     ihave Hm := Hm $$ HA
@@ -95,7 +100,7 @@ theorem schema.UnsafeReadConsistentIndex.wp_proof
       rw [ite_eq_left_of_eq_true _ _ (eq_true (by rw [hl']; decide))]
       wp_apply wp_load_slice_index ts (sint.Z (W64 0)) [s'] DFrac.discard s' (by decide) $$ [Hts] as _
       · iframe Hts; ipureintro; rfl
-      wp_apply wp_beUint64 hU s' m'.snd dq' $$ [$Hs'] as Hs'
+      wp_apply wp_beUint64 hU _ s' m'.snd dq' $$ [$Hs'] as Hs'
       ihave HA' := HAback' $$ Hs'
       icases HA' with ⟨HA', HT⟩
       iapply Hm' $$ HA' HT

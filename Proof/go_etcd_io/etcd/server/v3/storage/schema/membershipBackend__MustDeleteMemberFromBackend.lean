@@ -164,7 +164,7 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
       (mvcc.KBReal.P_hv_of_ne d (by decide))
       (mvcc.KBReal.P_hw_of_ne d (by decide)) false false
       (_hkc := by decide))
-    $$ [$Hbpkg $HB $Ht $Hl $Hbmr $Hks $Hvs $Hhkp $Hr $Hfkp] as ⟨Hl, -, Hr, -⟩
+    $$ [$Hbpkg $HB $Ht $Hl $Hbmr $Hks $Hvs $Hhkp $Hr $Hfkp] as ⟨-, Hl, -, Hr, -⟩
   -- the part of `members_removed`, at the entry put
   let st2 := st1.put mvcc.membersRemovedBI (types.idStr id) (go!"removed" : GoString) false false
   have hl2 : ∀ n, n = mvcc.membersRemovedBI.name →

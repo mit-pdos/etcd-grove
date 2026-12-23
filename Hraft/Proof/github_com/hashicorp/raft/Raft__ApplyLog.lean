@@ -58,7 +58,7 @@ theorem github_com.hashicorp.raft.Raft.ApplyLog.wp_proof
     iStructNamed Hf
     simp only [zeroValDef] at *
     iStructNamed deferError
-    wp_apply (lc := 2) wp_init f (futQ γ rc f d n) null $$ [$errCh]
+    wp_apply (lc := 2) wp_init (f.[logFuture, go!"deferError"]) (futQ γ rc f d n) null $$ [$errCh]
       as ⟨%ch, %γe, %Hne, HerrCh, #Hspsc, Hprod, Hcons⟩
     ipersist HerrCh
     ipersist ShutdownCh

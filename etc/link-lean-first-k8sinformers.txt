@@ -8,10 +8,10 @@ cache__GetByKey: @
 ListAllByNamespace: @
 #
 # the trust boundary: names-only functions (axioms)
-schema_GroupResource__String_ptr:
+schema_GroupResource__String:
 #
 # apimachinery's errors (with bodies)
-NewNotFound: schema_GroupResource__String_ptr
+NewNotFound: schema_GroupResource__String
 #
 # the generic lister (`listers/generic_helpers.go`)
 ResourceIndexer__Get: cache__GetByKey NewNotFound

@@ -51,16 +51,14 @@ count. The count is `votesToWin s votes`: `0` unless the vote is pending, and th
 majority less the granted votes, at least `1`. The size bound is `VoteResult`'s (`int`
 counters). -/
 abbrev quorum.MajorityConfig.VoteResultWithDifference.spec : Prop :=
-  ∀ (s : GSet w64) (cref mref votes_ref : Loc) (dq : DFrac) (votes : GMap w64 Bool),
+  ∀ (s : GSet w64) (mref votes_ref : Loc) (dq : DFrac) (votes : GMap w64 Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗
-      ⌜(GMap.size s : Int) < 2 ^ 63⌝ ∗
-      cref ↦ mref ∗ votes_ref ↦${dq} votes ∗
+      ⌜(GMap.size s : Int) < 2 ^ 63⌝ ∗ votes_ref ↦${dq} votes ∗
       (⌜mref = map.nil ∧ s = ∅⌝ ∨
        ∃ (ids : GMap w64 Unit), ⌜domSet ids = s⌝ ∗ mref ↦$ ids) }}
-    (App (Val (cref @!! go.GoType.PointerType quorum.MajorityConfig.ty
-      @!! go!"VoteResultWithDifference")) (Val #votes_ref))
+    (App (Val (mref @!! quorum.MajorityConfig.ty @!! go!"VoteResultWithDifference")) (Val #votes_ref))
   {{ (res : w8) (d : w64), RET (PairV #res #d);
-      cref ↦ mref ∗ votes_ref ↦${dq} votes ∗
+      votes_ref ↦${dq} votes ∗
       (⌜mref = map.nil ∧ s = ∅⌝ ∨
        ∃ (ids : GMap w64 Unit), ⌜domSet ids = s⌝ ∗ mref ↦$ ids) ∗
       ⌜res = VoteWon ∨ res = VoteLost ∨ res = VotePending⌝ ∗

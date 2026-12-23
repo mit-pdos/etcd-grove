@@ -57,14 +57,14 @@
 /etcdserverpb.Cluster/MemberList authenticated e2e S/EtcdServer__requireAuthInfo,S/EtcdServer__MemberList,R/ClusterServer__MemberList authedOutC,authedRes,authedWhy -
 /etcdserverpb.Cluster/MemberPromote admin contract S/EtcdServer__checkMembershipOperationPermission,S/EtcdServer__promoteMember,S/EtcdServer__PromoteMember,R/ClusterServer__MemberPromote adminOutC,adminWhy,configureCcOk,promoteHTTPOk configure and mayPromoteMember are names-only contracts (MemberContracts.lean); off the leader, the forwarding promoteMemberHTTP is the contract promoteHTTPOk (the leader's re-check)
 # Maintenance (the inner maintenanceServer methods are contracts that need the guard's token)
-/etcdserverpb.Maintenance/Defragment admin contract R/authMaintenanceServer__isPermitted,R/authMaintenanceServer__Defragment adminOutC,adminRes,adminWhy -
-/etcdserverpb.Maintenance/Snapshot admin contract R/authMaintenanceServer__isPermitted,R/authMaintenanceServer__Snapshot adminOutC,adminRes,adminWhy -
-/etcdserverpb.Maintenance/Hash admin contract R/authMaintenanceServer__isPermitted,R/authMaintenanceServer__Hash adminOutC,adminRes,adminWhy -
-/etcdserverpb.Maintenance/HashKV admin contract R/authMaintenanceServer__isPermitted,R/authMaintenanceServer__HashKV adminOutC,adminRes,adminWhy -
-/etcdserverpb.Maintenance/MoveLeader admin contract R/authMaintenanceServer__isPermitted,R/authMaintenanceServer__MoveLeader adminOutC,adminRes,adminWhy -
-/etcdserverpb.Maintenance/Downgrade admin contract R/authMaintenanceServer__isPermitted,R/authMaintenanceServer__Downgrade adminOutC,adminRes,adminWhy -
-/etcdserverpb.Maintenance/Alarm mixed contract R/authMaintenanceServer__isPermitted,R/authMaintenanceServer__requireAuthInfo,R/authMaintenanceServer__Alarm alarmTok,alarmWhy GET authenticated; ACTIVATE and DEACTIVATE admin
-/etcdserverpb.Maintenance/Status authenticated contract R/authMaintenanceServer__requireAuthInfo,R/authMaintenanceServer__Status authedOutC,authedRes,authedWhy -
+/etcdserverpb.Maintenance/Defragment admin contract R/AuthAdmin__isPermitted,R/authMaintenanceServer__Defragment adminOutC,adminRes,adminWhy -
+/etcdserverpb.Maintenance/Snapshot admin contract R/AuthAdmin__isPermitted,R/authMaintenanceServer__Snapshot adminOutC,adminRes,adminWhy -
+/etcdserverpb.Maintenance/Hash admin contract R/AuthAdmin__isPermitted,R/authMaintenanceServer__Hash adminOutC,adminRes,adminWhy -
+/etcdserverpb.Maintenance/HashKV admin contract R/AuthAdmin__isPermitted,R/authMaintenanceServer__HashKV adminOutC,adminRes,adminWhy -
+/etcdserverpb.Maintenance/MoveLeader admin contract R/AuthAdmin__isPermitted,R/authMaintenanceServer__MoveLeader adminOutC,adminRes,adminWhy -
+/etcdserverpb.Maintenance/Downgrade admin contract R/AuthAdmin__isPermitted,R/authMaintenanceServer__Downgrade adminOutC,adminRes,adminWhy -
+/etcdserverpb.Maintenance/Alarm mixed contract R/AuthAdmin__isPermitted,R/AuthAdmin__requireAuthInfo,R/authMaintenanceServer__Alarm alarmTok,alarmWhy GET authenticated; ACTIVATE and DEACTIVATE admin
+/etcdserverpb.Maintenance/Status authenticated contract R/AuthAdmin__requireAuthInfo,R/authMaintenanceServer__Status authedOutC,authedRes,authedWhy -
 # Auth
 /etcdserverpb.Auth/Authenticate public public S/EtcdServer__Authenticate,R/AuthServer__Authenticate authnStoreOk releases a token for a correct password (the store's contract)
 /etcdserverpb.Auth/AuthStatus public public R/AuthServer__AuthStatus - public on purpose (etcd-io/etcd#20802)

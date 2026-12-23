@@ -50,8 +50,8 @@ local macro "reject" : tactic => `(tactic| (
   · ipureintro; rfl
   iintro %s1 ⟨-, -⟩
   try wp_auto
-  wp_apply replica.wp_Println wp_Println $$ [Hlg Hq]
-  · iframe Hlg Hq
+  wp_apply wp_Println $$ [Hq]
+  · iframe Hq
   try wp_auto
   wp_apply net.TCPConn.Close.labProof c cid true $$ [Hown] as %e3 -
   · iframe Hown
@@ -212,7 +212,7 @@ theorem replica.Replica.waitForPeerConnections.wp_proof
               · ipureintro; rfl
               iintro %s1 ⟨-, -⟩
               try wp_auto
-              wp_apply replica.wp_Println wp_Println $$ [$Hlg $Hq]
+              wp_apply wp_Println $$ [$Hq]
               wp_for_post
               iframe
               iexists _, pcsl, pcs, _
@@ -261,8 +261,12 @@ theorem replica.Replica.waitForPeerConnections.wp_proof
                 rw [List.drop_append_of_le_length (by omega), List.drop_eq_nil_of_le (by omega),
                   List.nil_append]
               rw [hsub]
-              wp_apply encoding.binary.wp_LittleEndian_Uint32 _ (sp.le32 id') _ []
-                (by simp [sp.le32, u32Le_length]) $$ [$Hpkg5 $Hs1] as Hs1
+              ihave #Hbin : isPkgInit (PROP := IProp netDistGF) pkg_id.encoding.binary $$ []
+              · iPkgInit
+              ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+              icases Hinit with ⟨#Hle, -⟩
+              wp_auto
+              wp_apply encoding.binary.wp_littleEndian_Uint32 _ _ (sp.le32 id') [] _ (by simp [sp.le32, u32Le_length]) $$ [$Hs1] as Hs1
               ihave Hsl := Hback $$ %(sp.le32 id' ++ []) [] Hs1
               · ipureintro; simpa using h4
               rw [show leToU32 (sp.le32 id') = id' from u32Le_to_word id']
@@ -323,7 +327,7 @@ theorem replica.Replica.waitForPeerConnections.wp_proof
                   · ipureintro; rfl
                   iintro %s1 ⟨-, -⟩
                   try wp_auto
-                  wp_apply replica.wp_Printf wp_Printf $$ [$Hlg $Hq]
+                  wp_apply wp_Printf $$ [$Hq]
                   wp_for_post
                   ihave Hslots := Hslots $$ %j [Hps1 Hpr1 Hpw1 Hal1 Hrd Hw]
                   · unfold replica.peerSlot
@@ -400,7 +404,7 @@ theorem replica.Replica.waitForPeerConnections.wp_proof
             · ipureintro; rfl
             iintro %s1 ⟨-, -⟩
             try wp_auto
-            wp_apply replica.wp_Println wp_Println $$ [$Hlg $Hq]
+            wp_apply wp_Println $$ [$Hq]
             wp_for_post
             iframe
             iexists _, pcsl, pcs, bb
@@ -414,7 +418,7 @@ theorem replica.Replica.waitForPeerConnections.wp_proof
         · ipureintro; rfl
         iintro %s1 ⟨-, -⟩
         try wp_auto
-        wp_apply replica.wp_Println wp_Println $$ [$Hlg $Hq]
+        wp_apply wp_Println $$ [$Hq]
         wp_for_post
         iframe
         iexists _, pcsl, pcs, bb
@@ -447,7 +451,7 @@ theorem replica.Replica.waitForPeerConnections.wp_proof
     · ipureintro; rfl
     iintro %s1 ⟨-, -⟩
     wp_auto
-    wp_apply replica.wp_Fatal wp_Fatal $$ [$Hlg $Hq]
+    wp_apply wp_Fatal $$ [$Hq]
     wp_apply time.wp_Sleep
     try wp_auto
     rw [hwild, ← hwa]

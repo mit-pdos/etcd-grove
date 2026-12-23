@@ -80,8 +80,6 @@ theorem Bump.wp_proof (wp_Equal : Fact.Equal.spec (GF := GF) (hG := hG)) :
     · -- not yet found: `p.M.Equal(m)`
       obtain ⟨hpre1, hpre2⟩ := hpre
       try wp_auto
-      rw [github_com.hashicorp.raft.examples.antithesis.check.Fact.TypeAssumptions.ptr_Equal_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_Equal $$ [HyM Hm]
       · iframe HyM Hm
       iintro -

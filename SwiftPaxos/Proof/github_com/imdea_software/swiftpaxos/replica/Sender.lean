@@ -260,9 +260,6 @@ theorem replica.sendToQuorum.wp_proof
   by_cases hlt : sint.Z pv < N
   · rw [if_pos (by simp [hlt])]
     try wp_auto
-    wp_method_call
-    wp_call
-    try wp_auto
     wp_apply wp_Contains q dq qs pv $$ [$Hq] as Hq
     try wp_auto
     wp_if_destruct
@@ -300,9 +297,6 @@ theorem replica.sendExcept.wp_proof
   rw [hN]
   by_cases hlt : sint.Z pv < N
   · rw [if_pos (by simp [hlt])]
-    try wp_auto
-    wp_method_call
-    wp_call
     try wp_auto
     wp_apply wp_Contains q dq qs pv $$ [$Hq] as Hq
     try wp_auto
@@ -622,9 +616,6 @@ theorem replica.Sender.SendToAll.wp_proof
   intro r γ γc γm γw N me γs s  msg m rpc P
   wp_start as ⟨#Hrep, #Hch, Hts, %Hk⟩
   wp_auto
-  wp_method_call
-  try wp_call
-  try wp_auto
   wp_apply wp_AndFree r γ γc γm γw N me γs s  msg m rpc $$ [Hts]
   · iframe Hrep Hch
     iframe
@@ -637,9 +628,6 @@ theorem replica.Sender.SendToAllP.wp_proof
   intro r γ γc γm γw N me γs s msg Pm rpc P
   wp_start as ⟨#Hrep, #Hch, Hts, %Hk⟩
   wp_auto
-  wp_method_call
-  try wp_call
-  try wp_auto
   wp_apply wp_AndFree r γ γc γm γw N me γs s msg Pm rpc $$ [Hts]
   · iframe Hrep Hch
     iframe
@@ -652,9 +640,6 @@ theorem replica.Sender.SendToAllExecpt.wp_proof
   intro r γ γc γm γw N me γs s ex msg m rpc P
   wp_start as ⟨#Hrep, #Hch, Hts, %Hk⟩
   wp_auto
-  wp_method_call
-  try wp_call
-  try wp_auto
   wp_apply wp_AndFree r γ γc γm γw N me γs s ex msg m rpc $$ [Hts]
   · iframe Hrep Hch
     iframe
@@ -667,9 +652,6 @@ theorem replica.Sender.SendToQuorum.wp_proof
   intro r γ γc γm γw N me γs s q dq qs msg m rpc P
   wp_start as ⟨#Hrep, #Hch, Hts, %Hk, Hq⟩
   wp_auto
-  wp_method_call
-  try wp_call
-  try wp_auto
   wp_apply wp_AndFree r γ γc γm γw N me γs s q dq qs msg m rpc $$ [Hts Hq]
   · iframe Hrep Hch
     iframe
@@ -682,9 +664,6 @@ theorem replica.Sender.SendExcept.wp_proof
   intro r γ γc γm γw N me γs s q dq qs msg m rpc P
   wp_start as ⟨#Hrep, #Hch, Hts, %Hk, Hq⟩
   wp_auto
-  wp_method_call
-  try wp_call
-  try wp_auto
   wp_apply wp_AndFree r γ γc γm γw N me γs s q dq qs msg m rpc $$ [Hts Hq]
   · iframe Hrep Hch
     iframe
@@ -697,9 +676,6 @@ theorem replica.Sender.SendToClient.wp_proof
   intro r γ γc γm γw N me γs s cid msg m rpc P
   wp_start as ⟨#Hrep, #Hch, Hts, %Hk⟩
   wp_auto
-  wp_method_call
-  try wp_call
-  try wp_auto
   wp_apply wp_AndFree r γ γc γm γw N me γs s cid msg m rpc $$ [Hts]
   · iframe Hrep Hch
     iframe
@@ -712,9 +688,6 @@ theorem replica.Sender.SendTo.wp_proof
   intro r γ γc γm γw N me γs s id msg m rpc P
   wp_start as ⟨#Hrep, #Hch, Hts, %Hk⟩
   wp_auto
-  wp_method_call
-  try wp_call
-  try wp_auto
   wp_apply wp_AndFree r γ γc γm γw N me γs s id msg m rpc $$ [Hts]
   · iframe Hrep Hch
     iframe

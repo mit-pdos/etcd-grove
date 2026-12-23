@@ -435,7 +435,7 @@ theorem Replica.RegisterClientRPC.wp (gR : Loc) (id : w64) (nodes : List GoStrin
 /-- **`replicaListener(rid, reader)`** (peer `q`'s messages to `k`): each message read gets its
 receive token (`peerStream_recv`, `recv_msg`) and goes, with it, on its kind's channel
 (`msgChanP`). Never returns normally but on a read error. -/
-theorem Replica.replicaListener.wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR)
+theorem Replica.replicaListener.wp [HasExt reflectExt] (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR)
     (r gR rd : Loc) (ms : List Msg) (hq : q ≠ k) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ peerReaderAt γ q k rd ms ∗

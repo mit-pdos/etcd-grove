@@ -97,23 +97,6 @@ theorem cmdsRep_dup (sl : GoSlice) (o : Option (List WCmd)) :
     iframe Hc
     ipureintro; exact Hnn
 
-/-- `r.SendMsg` through the embedded framework. -/
-theorem wp_ep_SendMsg (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (r rr : Loc) (i : Nat)
-    (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (t : Nat) (msg : GoInterface)
-    (m : Msg) (dq : DFrac) (Ψ Ψnil : IProp GF) (dq1 dq2 : DFrac := dq) :
-    {{ pkgInit_epaxos (GF := GF) ∗ pkgInit_replica ∗ efld r go!"Replica" ↦□ rr ∗
-        ⌜t < L.length ∧ t ≠ i ∧ m.isProto = true ∧ m.wf⌝ ∗
-        isReplicaFw γ rr i L p Rext ∗ msgObj msg m dq dq1 dq2 ∗ (sendUpd γ i t m Ψ ∧ Ψnil) }}
-      (App (App (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"SendMsg"))
-        (Val #(W32 t))) (Val #m.code)) (Val #msg))
-    {{ RET #(); msgObj msg m dq dq1 dq2 ∗ (Ψ ∨ Ψnil) }} := by
-  wp_start as ⟨#Hrr, %Ht, #Hfw, Hm, Hu⟩
-  wp_auto
-  wp_apply (hS γ rr i L p Rext t msg m dq dq1 dq2 Ψ Ψnil) $$ [$Hfw $Hm $Hu]
-  · ipureintro; exact Ht
-  iintro Hpost
-  iapply HΦ $$ Hpost
-
 /-- A broadcast's read of `alive` = `a` for its next peer `pr` (the ghost step), then on `true`
 the send (`SendMsg` with the send update, or the `lose` step). -/
 theorem bcast_step (γ : EpNames) (i : Nat) (σ : RState) (b : Bcast) (pr : Nat) (ps : List Nat)
@@ -132,14 +115,14 @@ theorem bcast_step (γ : EpNames) (i : Nat) (σ : RState) (b : Bcast) (pr : Nat)
   iframe Hf Hp Ho
   iexact Hclose
 
-/-- The send of a broadcast's message `m` to `pr` (its outbox `[m]`): `SendMsg` with
-`ep_sendUpd`, or `ep_sendLost` if the peer is not connected. -/
+/-- The send of a broadcast's message `m` to `pr` (its outbox `[m]`): the framework `rr`'s
+`SendMsg` with `ep_sendUpd`, or `ep_sendLost` if the peer is not connected. -/
 theorem wp_bcast_send (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (r rr : Loc) (i : Nat)
     (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32) (pr : Nat)
     (msg : GoInterface) (m : Msg) (dq : DFrac) (code : w8) (hc : code = m.code)
     (h : pr < L.length ∧ pr ≠ i ∧ m.isProto = true ∧ m.wf) (dq1 dq2 : DFrac := dq) :
     {{ hdCtx (GF := GF) γ i r rr L p Rext ord ∗ outboxFrag γ i pr [m] ∗ msgObj msg m dq dq1 dq2 }}
-      (App (App (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"SendMsg"))
+      (App (App (App (Val (rr @!! go.GoType.PointerType replica.Replica.ty @!! go!"SendMsg"))
         (Val #(W32 pr))) (Val #code)) (Val #msg))
     {{ RET #(); msgObj msg m dq dq1 dq2 ∗ outboxFrag γ i pr [] }} := by
   subst hc
@@ -147,8 +130,8 @@ theorem wp_bcast_send (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNam
   unfold hdCtx
   icases Hctx with ⟨#Hpe, #Hpr, #Hrr, #Hfw, -, #Hinv, -⟩
   iapply wp_fupd
-  wp_apply (wp_ep_SendMsg hS γ r rr i L p Rext pr msg m dq (outboxFrag γ i pr [])
-      iprop(|={⊤}=> outboxFrag γ i pr []) dq1 dq2) $$ [$Hpe $Hpr $Hrr $Hfw $Hm Ho]
+  wp_apply (hS γ rr i L p Rext pr msg m dq dq1 dq2 (outboxFrag γ i pr [])
+      iprop(|={⊤}=> outboxFrag γ i pr [])) $$ [$Hpr $Hfw $Hm Ho]
   · isplitr
     · ipureintro; exact h
     isplit

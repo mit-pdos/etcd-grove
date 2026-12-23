@@ -185,8 +185,10 @@ theorem Op.wp_proof
       · ipureintro; decide
       ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
       · iPkgInit
-      wp_apply encoding.binary.wp_LittleEndian_PutUint64 bs (List.replicate 8 (zero_val w8)) []
-        n rfl $$ [Hbs] as Hbs
+      ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+      icases Hinit with ⟨#Hle, -⟩
+      wp_auto
+      wp_apply encoding.binary.wp_littleEndian_PutUint64 _ bs (List.replicate 8 (zero_val w8)) [] n rfl $$ [Hbs] as Hbs
       · rw [List.append_nil]; iframe Hbs
       rw [List.append_nil]
       ihave Hbs := ownSlice_persist _ _ _ $$ Hbs

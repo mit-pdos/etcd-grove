@@ -7,6 +7,7 @@ public import Perennial.Code.strings
 public import RaftWitness.Code.go_etcd_io.raft.v3.quorum
 public import RaftWitness.Code.go_etcd_io.raft.v3.raftpb
 public import RaftWitness.Code.go_etcd_io.raft.v3.tracker
+public import Perennial.Code.io
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -98,7 +99,7 @@ noncomputable def Changer.EnterJoint.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "c" (App (Val (GoInstruction (GoAlloc Changer.ty))) (Var "c"))
   (Let "ccs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Var "ccs"))
   (Let "autoLeave" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "autoLeave"))
-  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"checkAndCopy"))) (Var "c")) (Val #()))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"checkAndCopy"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Val #()))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -147,12 +148,12 @@ noncomputable def Changer.EnterJoint.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Let "$a0" (Var "cfg")
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.raft.v3.tracker.ProgressMap.ty))) (Var "trk"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Var "ccs"))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"apply"))) (Var "c")) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"apply"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"err"))) (Var "c")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"err"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -200,7 +201,7 @@ noncomputable def Changer.EnterJoint.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"err"))) (Var "c")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"err"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -229,7 +230,7 @@ noncomputable def Changer.EnterJoint.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"err"))) (Var "c")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"err"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -253,7 +254,7 @@ noncomputable def Changer.EnterJoint.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"err"))) (Var "c")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"err"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -305,7 +306,7 @@ noncomputable def Changer.LeaveJoint.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res2" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "c" (App (Val (GoInstruction (GoAlloc Changer.ty))) (Var "c"))
-  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"checkAndCopy"))) (Var "c")) (Val #()))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"checkAndCopy"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Val #()))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -428,7 +429,7 @@ noncomputable def Changer.LeaveJoint.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"err"))) (Var "c")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"err"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -452,7 +453,7 @@ noncomputable def Changer.LeaveJoint.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"err"))) (Var "c")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"err"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -496,7 +497,7 @@ noncomputable def Changer.Simple.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "c" (App (Val (GoInstruction (GoAlloc Changer.ty))) (Var "c"))
   (Let "ccs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Var "ccs"))
-  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"checkAndCopy"))) (Var "c")) (Val #()))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"checkAndCopy"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Val #()))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -563,12 +564,12 @@ noncomputable def Changer.Simple.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Let "$a0" (Var "cfg")
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.raft.v3.tracker.ProgressMap.ty))) (Var "trk"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Var "ccs"))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"apply"))) (Var "c")) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"apply"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"err"))) (Var "c")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"err"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -597,7 +598,7 @@ noncomputable def Changer.Simple.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"err"))) (Var "c")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"err"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -621,7 +622,7 @@ noncomputable def Changer.Simple.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"err"))) (Var "c")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"err"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -709,14 +710,14 @@ noncomputable def Changer.apply.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.tracker.Config.ty)))) (Var "cfg"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.raft.v3.tracker.ProgressMap.ty))) (Var "trk"))
   (Let "$a2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty) go!"GetNodeId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty)))) (Var "cc"))) (Val #()))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"makeVoter"))) (Var "c")) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"makeVoter"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))
   (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeType.ty))) (Pair (Var "$sw") (Val #(W32 3))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.tracker.Config.ty)))) (Var "cfg"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.raft.v3.tracker.ProgressMap.ty))) (Var "trk"))
   (Let "$a2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty) go!"GetNodeId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty)))) (Var "cc"))) (Val #()))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"makeLearner"))) (Var "c")) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"makeLearner"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))
   (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeType.ty))) (Pair (Var "$sw") (Val #(W32 1))))
@@ -724,7 +725,7 @@ noncomputable def Changer.apply.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.tracker.Config.ty)))) (Var "cfg"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.raft.v3.tracker.ProgressMap.ty))) (Var "trk"))
   (Let "$a2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty) go!"GetNodeId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty)))) (Var "cc"))) (Val #()))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"remove"))) (Var "c")) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"remove"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
   (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeType.ty))) (Pair (Var "$sw") (Val #(W32 2))))
   (App (Val doExecute)
   (Val #()))
@@ -732,7 +733,7 @@ noncomputable def Changer.apply.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.tracker.Config.ty)))) (Var "cfg"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.raft.v3.tracker.ProgressMap.ty))) (Var "trk"))
   (Let "$a2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty) go!"GetNodeId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty)))) (Var "cc"))) (Val #()))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"makeWitness"))) (Var "c")) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"makeWitness"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))
   (Let "$r0" (Let "$a0" (Val #(go!"unexpected conf type %d"))
@@ -824,7 +825,7 @@ noncomputable def Changer.makeVoter.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id"))
   (Let "$a3" (Val #false)
   (Let "$a4" (Val #false)
-  (App (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"initProgress"))) (Var "c")) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))))
+  (App (App (App (App (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"initProgress"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -909,7 +910,7 @@ noncomputable def Changer.makeLearner.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.tracker.Config.ty)))) (Var "cfg"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.raft.v3.tracker.ProgressMap.ty))) (Var "trk"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id"))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"remove"))) (Var "c")) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"remove"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.tracker.Progress.ty go!"IsWitness"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.tracker.Progress.ty)))) (Var "pr"))))
   (Let "$r0" (Let "$a0" (Val #(go!"cannot change witness to non-witness learner"))
   (Let "$a1" (Val #slice.nil)
@@ -944,7 +945,7 @@ noncomputable def Changer.makeLearner.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id"))
   (Let "$a3" (Val #true)
   (Let "$a4" (Val #false)
-  (App (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"initProgress"))) (Var "c")) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))))
+  (App (App (App (App (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"initProgress"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -1012,7 +1013,7 @@ noncomputable def Changer.makeWitness.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id"))
   (Let "$a3" (Val #false)
   (Let "$a4" (Val #true)
-  (App (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"initProgress"))) (Var "c")) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))))
+  (App (App (App (App (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"initProgress"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "c"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -1382,7 +1383,7 @@ noncomputable def checkInvariants.impl [GooseExts] [GoGlobalContext] : val :=
   (Var "$r0"))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "id") (Var "$key")))))))))))))
-  (Let "$range" (Let "$v0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.quorum.JointConfig.ty) go!"IDs"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.tracker.Config.ty go!"Voters"))) (Var "cfg"))) (Val #()))
+  (Let "$range" (Let "$v0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.raft.v3.quorum.JointConfig.ty go!"IDs"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.raft.v3.quorum.JointConfig.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.tracker.Config.ty go!"Voters"))) (Var "cfg")))) (Val #()))
   (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.uint64 (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.tracker.Config.ty go!"Learners"))) (Var "cfg")))
   (Let "$v2" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.uint64 (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.tracker.Config.ty go!"LearnersNext"))) (Var "cfg")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.MapType go.uint64 (go.GoType.StructType [])))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.MapType go.uint64 (go.GoType.StructType [])) (Var "$v0"))), (KeyedElement none (ElementExpression (go.GoType.MapType go.uint64 (go.GoType.StructType [])) (Var "$v1"))), (KeyedElement none (ElementExpression (go.GoType.MapType go.uint64 (go.GoType.StructType [])) (Var "$v2")))])))))
@@ -2095,7 +2096,7 @@ noncomputable def Restore.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "chg" (App (Val (GoInstruction (GoAlloc Changer.ty))) (Var "chg"))
   (Let "__p" (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty)))) (Var "cc"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty) (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"Simple"))) (Var "chg")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"Simple"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "chg"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -2134,7 +2135,7 @@ noncomputable def Restore.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "chg" (App (Val (GoInstruction (GoAlloc Changer.ty))) (Var "chg"))
   (Let "__p" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfState.ty) go!"GetAutoLeave"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfState.ty)))) (Var "cs"))) (Val #()))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (Var "incoming"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"EnterJoint"))) (Var "chg")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"EnterJoint"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "chg"))) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -2176,7 +2177,7 @@ noncomputable def Restore.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "chg" (App (Val (GoInstruction (GoAlloc Changer.ty))) (Var "chg"))
   (Let "__p" (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty)))) (Var "cc"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty) (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Changer.ty) go!"Simple"))) (Var "chg")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Changer.ty go!"Simple"))) (App (Val (GoInstruction (GoLoad Changer.ty))) (Var "chg"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -2353,6 +2354,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_quorum_Assumption : _root_.Perennial.go_etcd_io.raft.v3.quorum.Assumptions
   import_raftpb_Assumption : _root_.Perennial.go_etcd_io.raft.v3.raftpb.Assumptions
   import_tracker_Assumption : _root_.Perennial.go_etcd_io.raft.v3.tracker.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
 
 attribute [instance] Assumptions.Changer_instance
   Assumptions.checkInvariants_unfold
@@ -2374,6 +2376,7 @@ attribute [instance] Assumptions.Changer_instance
   Assumptions.import_quorum_Assumption
   Assumptions.import_raftpb_Assumption
   Assumptions.import_tracker_Assumption
+  Assumptions.import_io_Assumption
 
 end go_etcd_io.raft.v3.confchange
 

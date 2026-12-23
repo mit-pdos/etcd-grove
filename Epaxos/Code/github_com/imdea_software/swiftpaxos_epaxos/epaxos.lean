@@ -1429,6 +1429,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_defs_Assumption : _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.replica.defs.Assumptions
   import_sort_Assumption : _root_.Perennial.sort.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_os_Assumption : _root_.Perennial.os.Assumptions
 
 attribute [instance] Assumptions.Prepare_instance
   Assumptions.PrepareReply_instance
@@ -1491,6 +1492,7 @@ attribute [instance] Assumptions.Prepare_instance
   Assumptions.import_defs_Assumption
   Assumptions.import_sort_Assumption
   Assumptions.import_errors_Assumption
+  Assumptions.import_os_Assumption
 
 end github_com.imdea_software.swiftpaxos_epaxos.epaxos
 

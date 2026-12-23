@@ -139,8 +139,8 @@ theorem Client.List.wp_proofV (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
       iunfold hdrFull at Hhf
       icases Hhf with ⟨%Hhn, -, -, #Hrevf, -, -⟩
       wp_auto
-      wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64)
-        $$ [$p $Hpr] as %xs1 ⟨%Hx1, p, Hpr⟩
+      wp_apply (linkv.wp_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64)
+        $$ [$Hpr] as %xs1 ⟨%Hx1, Hpr⟩
       (try wp_auto)
       subst Hx1; subst hQ
       isimp only [List.getD_cons_zero] at HQ

@@ -198,7 +198,7 @@ theorem backend.batchTx.wp_UnlockG :
 theorem backend.batchTx.wp_commitG [HasExt reflectExt] :
     backend.batchTx.commit.specG (GF := GF) (hG := hG) :=
   backend.batchTx.commit.wp_proofG bbolt.Tx.wp_Commit bbolt.Tx.wp_Stats
-    backend.time.Duration.wp_Seconds backend.zap.wp_Error backend.zap.Logger.wp_Fatal backend.backend.wp_begin
+    _root_.Perennial.time.Duration.wp_Seconds backend.zap.wp_Error backend.zap.Logger.wp_Fatal backend.backend.wp_begin
 
 theorem backend.batchTxBuffered.wp_unsafeCommitG [HasExt reflectExt] :
     backend.batchTxBuffered.unsafeCommit.specG (GF := GF) (hG := hG) :=

@@ -140,8 +140,6 @@ theorem toTxnRequest_coreL (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
     ihave ⟨#Hvt, -⟩ := opListAtC_get false tvs ts _ v t Hvi Hti $$ Htl
     simp only [Hbnd, _root_.and_self, ↓reduceIte]
     wp_auto
-    wp_method_call
-    wp_auto
     have htm : t ∈ ts := List.mem_of_getElem? Hti
     wp_apply (hrec t (List.mem_append_left _ htm) v) $$ [] as %p #Hp
     · iframe #
@@ -205,8 +203,6 @@ theorem toTxnRequest_coreL (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
         with ⟨#Hve0, -⟩
       ihave ⟨#Hvt, -⟩ := opListAtC_get false evs es _ v t Hvi Hei $$ Hel
       simp only [Hbnd, _root_.and_self, ↓reduceIte]
-      wp_auto
-      wp_method_call
       wp_auto
       have hem : t ∈ es := List.mem_of_getElem? Hei
       wp_apply (hrec t (List.mem_append_right _ hem) v) $$ [] as %p #Hp

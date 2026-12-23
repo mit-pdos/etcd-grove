@@ -25,7 +25,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
   Perennial.fmt
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasReflect netShaExts_hasClock
 
 section proof
 variable [go_gctx : GoGlobalContext]
@@ -88,9 +88,6 @@ theorem client.Client.dialMaster.wp_proof
       isplitr
       · ipureintro; rfl
       iintro %sl ⟨-, -⟩
-      wp_auto
-      wp_method_call
-      wp_call
       wp_auto
       wp_apply wp_Println $$ Hq
       wp_for_post

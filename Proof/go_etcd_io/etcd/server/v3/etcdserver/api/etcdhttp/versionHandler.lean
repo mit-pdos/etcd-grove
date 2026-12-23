@@ -72,10 +72,7 @@ theorem etcdhttp.versionHandler.wp_proof
   all_goals
     repeat' (first
       | (wp_if_destruct <;> (try (exfalso; simp_all; done)))
-      | (wp_apply (hStr cv DFrac.discard x) $$ [] as -
-         iframe #)
-      | (wp_apply (hStr sv DFrac.discard y) $$ [] as -
-         iframe #)
+      | wp_apply hStr
       | wp_auto)
   all_goals
     wp_apply (hServe H a wi r R γk rd _ _ Hproto Hpath) $$ [$Hw $Hhd] as Hres

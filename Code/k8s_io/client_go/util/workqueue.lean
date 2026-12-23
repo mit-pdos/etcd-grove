@@ -560,7 +560,7 @@ noncomputable def TypedItemExponentialFailureRateLimiter.When.impl [GooseExts] [
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (App (Val (map.lookup1 «T#tp» go.int)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType «T#tp» go.int)))) (App (Val (GoInstruction (StructFieldRef (TypedItemExponentialFailureRateLimiter.ty «T#tp») go!"failures"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedItemExponentialFailureRateLimiter.ty «T#tp»))))) (Var "r"))))) (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))) (Val #(W64 1))))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoMul go.float64))) (Pair (App (Val (GoInstruction (Convert go.int64 go.float64))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Duration.ty) go!"Nanoseconds"))) (App (Val (GoInstruction (StructFieldRef (TypedItemExponentialFailureRateLimiter.ty «T#tp») go!"baseDelay"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedItemExponentialFailureRateLimiter.ty «T#tp»))))) (Var "r")))) (Val #()))) (Let "$a0" (Val #(W64 4611686018427387904))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoMul go.float64))) (Pair (App (Val (GoInstruction (Convert go.int64 go.float64))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Duration.ty go!"Nanoseconds"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef (TypedItemExponentialFailureRateLimiter.ty «T#tp») go!"baseDelay"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedItemExponentialFailureRateLimiter.ty «T#tp»))))) (Var "r"))))) (Val #()))) (Let "$a0" (Val #(W64 4611686018427387904))
   (Let "$a1" (App (Val (GoInstruction (Convert go.int go.float64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "exp")))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.Pow []))) (Val #())) (Var "$a0")) (Var "$a1"))))))
   (Let "backoff" (App (Val (GoInstruction (GoAlloc go.float64))) (App (Val (GoInstruction (GoZeroVal go.float64))) (Val #())))
@@ -1308,7 +1308,7 @@ noncomputable def waitForPriorityQueue.Less.impl [GooseExts] [GoGlobalContext] (
   (Let "j" (App (Val (GoInstruction (GoAlloc go.int))) (Var "j"))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (Var "i"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (App (Val (GoInstruction (IndexRef (waitForPriorityQueue.ty «T#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (waitForPriorityQueue.ty «T#tp»)))) (Var "pq")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Before"))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (App (Val (GoInstruction (IndexRef (waitForPriorityQueue.ty «T#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (waitForPriorityQueue.ty «T#tp»)))) (Var "pq")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Before"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (App (Val (GoInstruction (IndexRef (waitForPriorityQueue.ty «T#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (waitForPriorityQueue.ty «T#tp»)))) (Var "pq")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1489,12 +1489,12 @@ noncomputable def delayingType.AddAfter.impl [GooseExts] [GoGlobalContext] («T#
   (Val #()))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (delayingType.ty «T#tp»)) go!"Add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (delayingType.ty «T#tp»))))) (Var "q"))) (Var "$a0")))))
+  (App (App (Val (GoInstruction (MethodResolve (TypedInterface.ty «T#tp») go!"Add"))) (App (Val (GoInstruction (GoLoad (TypedInterface.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (delayingType.ty «T#tp») go!"TypedInterface"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (delayingType.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve retryMetrics.ty go!"retry"))) (App (Val (GoInstruction (GoLoad retryMetrics.ty))) (App (Val (GoInstruction (StructFieldRef (delayingType.ty «T#tp») go!"metrics"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (delayingType.ty «T#tp»))))) (Var "q"))))) (Val #()))))))
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (delayingType.ty «T#tp»)) go!"ShuttingDown"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (delayingType.ty «T#tp»))))) (Var "q"))) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve (TypedInterface.ty «T#tp») go!"ShuttingDown"))) (App (Val (GoInstruction (GoLoad (TypedInterface.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (delayingType.ty «T#tp») go!"TypedInterface"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (delayingType.ty «T#tp»))))) (Var "q"))))) (Val #()))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
@@ -1565,7 +1565,7 @@ noncomputable def delayingType.waitingLoop.impl [GooseExts] [GoGlobalContext] (�
   (Let "waitEntry" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (waitFor.ty «T#tp»))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (Let "$a0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.utils.clock.Clock.ty go!"Now"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.utils.clock.Clock.ty))) (App (Val (GoInstruction (StructFieldRef (delayingType.ty «T#tp») go!"clock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (delayingType.ty «T#tp»))))) (Var "q"))))) (Val #()))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"After"))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "waitEntry")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"After"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "waitEntry"))))) (Var "$a0")))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitForPriorityQueue.ty «T#tp»))))) (Var "waitingForQueue"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.MapType «T#tp» (go.GoType.PointerType (waitFor.ty «T#tp»)))))) (Var "waitingEntryByData"))
@@ -1573,7 +1573,7 @@ noncomputable def delayingType.waitingLoop.impl [GooseExts] [GoGlobalContext] (�
   (App (App (App (App (Val (GoInstruction (FuncResolve insert [«T#tp»]))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "waitEntry"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (delayingType.ty «T#tp»)) go!"Add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (delayingType.ty «T#tp»))))) (Var "q"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (TypedInterface.ty «T#tp») go!"Add"))) (App (Val (GoInstruction (GoLoad (TypedInterface.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (delayingType.ty «T#tp») go!"TypedInterface"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (delayingType.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Pair (Var "waitEntry") (Var "$r0")))))))))])))))
   (Lam BAnon
@@ -1581,7 +1581,7 @@ noncomputable def delayingType.waitingLoop.impl [GooseExts] [GoGlobalContext] (�
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "drained") (Var "$r0")))))))))
   (If (Let "$a0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.utils.clock.Clock.ty go!"Now"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.utils.clock.Clock.ty))) (App (Val (GoInstruction (StructFieldRef (delayingType.ty «T#tp») go!"clock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (delayingType.ty «T#tp»))))) (Var "q"))))) (Val #()))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"After"))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "waitEntry")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"After"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "waitEntry"))))) (Var "$a0")))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitForPriorityQueue.ty «T#tp»))))) (Var "waitingForQueue"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.MapType «T#tp» (go.GoType.PointerType (waitFor.ty «T#tp»)))))) (Var "waitingEntryByData"))
@@ -1589,16 +1589,16 @@ noncomputable def delayingType.waitingLoop.impl [GooseExts] [GoGlobalContext] (�
   (App (App (App (App (Val (GoInstruction (FuncResolve insert [«T#tp»]))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "waitEntry"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (delayingType.ty «T#tp»)) go!"Add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (delayingType.ty «T#tp»))))) (Var "q"))) (Var "$a0"))))))))
+  (App (App (Val (GoInstruction (MethodResolve (TypedInterface.ty «T#tp») go!"Add"))) (App (Val (GoInstruction (GoLoad (TypedInterface.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (delayingType.ty «T#tp») go!"TypedInterface"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (delayingType.ty «T#tp»))))) (Var "q"))))) (Var "$a0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Pair (Var "waitEntry") (Var "$r0")))))))))]))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (waitForPriorityQueue.ty «T#tp»)) go!"Len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitForPriorityQueue.ty «T#tp»))))) (Var "waitingForQueue"))) (Val #())) (Val #(W64 0)))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (waitForPriorityQueue.ty «T#tp») go!"Len"))) (App (Val (GoInstruction (GoLoad (waitForPriorityQueue.ty «T#tp»)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitForPriorityQueue.ty «T#tp»))))) (Var "waitingForQueue")))) (Val #())) (Val #(W64 0)))))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType (waitFor.ty «T#tp»))))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (waitForPriorityQueue.ty «T#tp»)) go!"Peek"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitForPriorityQueue.ty «T#tp»))))) (Var "waitingForQueue"))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType (waitFor.ty «T#tp»))))) (App (App (Val (GoInstruction (MethodResolve (waitForPriorityQueue.ty «T#tp») go!"Peek"))) (App (Val (GoInstruction (GoLoad (waitForPriorityQueue.ty «T#tp»)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitForPriorityQueue.ty «T#tp»))))) (Var "waitingForQueue")))) (Val #())))
   (Let "entry" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (waitFor.ty «T#tp»))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "now"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Sub"))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "entry")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Sub"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "entry"))))) (Var "$a0")))
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.utils.clock.Clock.ty go!"NewTimer"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.utils.clock.Clock.ty))) (App (Val (GoInstruction (StructFieldRef (delayingType.ty «T#tp») go!"clock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (delayingType.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.utils.clock.Timer.ty go!"C"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.utils.clock.Timer.ty))) (Var "nextReadyAtTimer"))) (Val #()))
@@ -1618,8 +1618,8 @@ noncomputable def delayingType.waitingLoop.impl [GooseExts] [GoGlobalContext] (�
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.recvonly _root_.Perennial.time.Time.ty)))) (Pair (Var "nextReadyAt") (Var "$r0")))))))))
   (App (App (App (Val doFor) (Lam BAnon
-  (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (waitForPriorityQueue.ty «T#tp»)) go!"Len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitForPriorityQueue.ty «T#tp»))))) (Var "waitingForQueue"))) (Val #())) (Val #(W64 0)))))) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType (waitFor.ty «T#tp»))))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (waitForPriorityQueue.ty «T#tp»)) go!"Peek"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitForPriorityQueue.ty «T#tp»))))) (Var "waitingForQueue"))) (Val #())))
+  (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (waitForPriorityQueue.ty «T#tp») go!"Len"))) (App (Val (GoInstruction (GoLoad (waitForPriorityQueue.ty «T#tp»)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitForPriorityQueue.ty «T#tp»))))) (Var "waitingForQueue")))) (Val #())) (Val #(W64 0)))))) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType (waitFor.ty «T#tp»))))) (App (App (Val (GoInstruction (MethodResolve (waitForPriorityQueue.ty «T#tp») go!"Peek"))) (App (Val (GoInstruction (GoLoad (waitForPriorityQueue.ty «T#tp»)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitForPriorityQueue.ty «T#tp»))))) (Var "waitingForQueue")))) (Val #())))
   (Let "entry" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (waitFor.ty «T#tp»))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1633,11 +1633,11 @@ noncomputable def delayingType.waitingLoop.impl [GooseExts] [GoGlobalContext] (�
   (App (App (App (Val (GoInstruction (FuncResolve go.delete [(go.GoType.MapType «T#tp» (go.GoType.PointerType (waitFor.ty «T#tp»)))]))) (Val #())) (Var "$a0")) (Var "$a1")))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "entry"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (delayingType.ty «T#tp»)) go!"Add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (delayingType.ty «T#tp»))))) (Var "q"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (TypedInterface.ty «T#tp») go!"Add"))) (App (Val (GoInstruction (GoLoad (TypedInterface.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (delayingType.ty «T#tp») go!"TypedInterface"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (delayingType.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Pair (Var "entry") (Var "$r0"))))))))
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "now"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"After"))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "entry")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"After"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "entry"))))) (Var "$a0")))
   (App (Val doBreak) (Val #()))
   (App (Val doExecute)
   (Val #()))))))
@@ -1707,7 +1707,7 @@ noncomputable def insert.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoTyp
   (App (Val doReturn)
   (Val #()))))
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "entry"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"After"))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "existing")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"After"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "existing"))))) (Var "$a0")))
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef (waitFor.ty «T#tp») go!"readyAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (waitFor.ty «T#tp»))))) (Var "entry"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
@@ -2750,7 +2750,7 @@ noncomputable def Typed.Add.impl [GooseExts] [GoGlobalContext] («T#tp» : go.Go
   (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
   (App (App (Val (GoInstruction (MethodResolve (Queue.ty «T#tp») go!"Push"))) (App (Val (GoInstruction (GoLoad (Queue.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"queue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))))))
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)) go!"Has"))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"processing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp») go!"Has"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"processing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
@@ -2758,17 +2758,17 @@ noncomputable def Typed.Add.impl [GooseExts] [GoGlobalContext] («T#tp» : go.Go
   (App (Val doExecute)
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType «T#tp»)))) (LiteralValue [(KeyedElement none (ElementExpression «T#tp» (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)) go!"Insert"))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"dirty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q")))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp») go!"Insert"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"dirty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
   (App (App (Val (GoInstruction (MethodResolve (queueMetrics.ty «T#tp») go!"add"))) (App (Val (GoInstruction (GoLoad (queueMetrics.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"metrics"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))))))
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)) go!"Has"))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"dirty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp») go!"Has"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"dirty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)) go!"Has"))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"processing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q")))) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp») go!"Has"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"processing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Var "$a0"))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
   (App (App (Val (GoInstruction (MethodResolve (Queue.ty «T#tp») go!"Touch"))) (App (Val (GoInstruction (GoLoad (Queue.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"queue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Var "$a0"))))
@@ -2858,11 +2858,11 @@ noncomputable def Typed.Get.impl [GooseExts] [GoGlobalContext] («T#tp» : go.Go
   (App (Val doExecute)
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType «T#tp»)))) (LiteralValue [(KeyedElement none (ElementExpression «T#tp» (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)) go!"Delete"))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"dirty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q")))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp») go!"Delete"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"dirty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))))))
   (App (Val doExecute)
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType «T#tp»)))) (LiteralValue [(KeyedElement none (ElementExpression «T#tp» (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)) go!"Insert"))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"processing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q")))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp») go!"Insert"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"processing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
   (App (App (Val (GoInstruction (MethodResolve (queueMetrics.ty «T#tp») go!"get"))) (App (Val (GoInstruction (GoLoad (queueMetrics.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"metrics"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))))))
@@ -2914,14 +2914,14 @@ noncomputable def Typed.Done.impl [GooseExts] [GoGlobalContext] («T#tp» : go.G
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)) go!"Has"))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"dirty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp») go!"Has"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"dirty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Cond.ty) go!"Signal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Cond.ty)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"cond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Val #())))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
   (App (App (Val (GoInstruction (MethodResolve (Queue.ty «T#tp») go!"Push"))) (App (Val (GoInstruction (GoLoad (Queue.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"queue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)) go!"Len"))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"processing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q")))) (Val #())) (Val #(W64 0)))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp») go!"Len"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"processing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Val #())) (Val #(W64 0)))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Cond.ty) go!"Signal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Cond.ty)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"cond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Val #())))
   (App (Val doExecute)
@@ -2929,7 +2929,7 @@ noncomputable def Typed.Done.impl [GooseExts] [GoGlobalContext] («T#tp» : go.G
   (App (Val doExecute)
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType «T#tp»)))) (LiteralValue [(KeyedElement none (ElementExpression «T#tp» (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)) go!"Delete"))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"processing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q")))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp») go!"Delete"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"processing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
   (App (App (Val (GoInstruction (MethodResolve (queueMetrics.ty «T#tp») go!"done"))) (App (Val (GoInstruction (GoLoad (queueMetrics.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"metrics"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Var "$a0")))))))
@@ -3021,7 +3021,7 @@ noncomputable def Typed.ShutDownWithDrain.impl [GooseExts] [GoGlobalContext] («
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)) go!"Len"))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"processing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q")))) (Val #())) (Val #(W64 0))))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"drain"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q")))) (Val #false)))) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp») go!"Len"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"processing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Val #())) (Val #(W64 0))))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"drain"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q")))) (Val #false)))) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Cond.ty) go!"Wait"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Cond.ty)))) (App (Val (GoInstruction (StructFieldRef (Typed.ty «T#tp») go!"cond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Typed.ty «T#tp»))))) (Var "q"))))) (Val #())))))
   (Lam BAnon

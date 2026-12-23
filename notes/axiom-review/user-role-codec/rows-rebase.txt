@@ -1,0 +1,26 @@
+# B2 on lean 2c9e496a2e3 (the rows approved in #91 7997187312) against B2 on 7047b6e7216: per row, the definitions of its cone whose fingerprint differs
+EtcdServer.leaseTimeToLive.implOk | B2 defs reached: same 21 | other definitions that differ: 15, none of them B2's
+EtcdServer.leaseTimeToLive.implOk_peerProto | B2 defs reached: same 21 | other definitions that differ: 15, none of them B2's
+EtcdServer.monitorClusterVersions.implOk | B2 defs reached: same 12 | other definitions that differ: 15, none of them B2's
+EtcdServer.monitorStorageVersion.implOk | B2 defs reached: same 12 | other definitions that differ: 15, none of them B2's
+auth.authStore.AuthInfoFromTLS.implOk | B2 defs reached: same 12 | other definitions that differ: 15, none of them B2's
+bootstrap.wp_proofRestart | B2 defs reached: same 11 | other definitions that differ: 15, none of them B2's
+pbAuthRoleGrantPermissionRequestT_reg | B2 defs reached: same 2 | other definitions that differ: 0, none of them B2's
+txn.WarnOfExpensiveRequest.implOk | B2 defs reached: same 5 | other definitions that differ: 15, none of them B2's
+txn.WarnOfFailedRequest.implOk | B2 defs reached: same 5 | other definitions that differ: 15, none of them B2's
+UNION 15
+   Perennial.google_golang_org.grpc.ClientConn.getTransportConn.impl
+   Perennial.google_golang_org.grpc.ccResolverWrapper.NewAddress.impl
+   Perennial.google_golang_org.grpc.ccResolverWrapper.UpdateState.impl
+   Perennial.google_golang_org.grpc.ccResolverWrapper.update.impl
+   Perennial.google_golang_org.grpc.clientTransportStream.Read.impl
+   Perennial.google_golang_org.grpc.clientTransportStream.ReadMessageHeader.impl
+   Perennial.google_golang_org.grpc.clientTransportStream.TypeAssumptions
+   Perennial.google_golang_org.grpc.clientTransportStream.readUnread.impl
+   Perennial.google_golang_org.grpc.clientTransportStream.reader.impl
+   Perennial.google_golang_org.grpc.readData.impl
+   Perennial.google_golang_org.grpc.serverTransport.HandleStreams.impl
+   Perennial.google_golang_org.grpc.serverTransportStream.Read.impl
+   Perennial.google_golang_org.grpc.serverTransportStream.ReadMessageHeader.impl
+   Perennial.google_golang_org.grpc.serverTransportStream.TypeAssumptions
+   Perennial.google_golang_org.grpc.serverTransportStream.readUnread.impl

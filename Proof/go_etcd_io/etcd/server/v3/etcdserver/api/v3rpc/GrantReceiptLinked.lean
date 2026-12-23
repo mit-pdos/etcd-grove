@@ -16,7 +16,7 @@ variable [GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem EtcdServer.wp_LeaseGrantAt (G : w64 × w64 → w64 → IProp GF) :
+theorem EtcdServer.wp_LeaseGrantAt [HasExt reflectExt] (G : w64 × w64 → w64 → IProp GF) :
     EtcdServer.LeaseGrant.specAt (hG := hG) G :=
   EtcdServer.LeaseGrant.wp_proofAt G idutil.Generator.wp_Next EtcdServer.wp_requireAuthInfoC
     EtcdServer.wp_raftRequest LeaseGrantRequest.wp_GetTTL traceutil.Tracer.wp_Start
@@ -25,7 +25,7 @@ theorem EtcdServer.wp_LeaseGrantAt (G : w64 × w64 → w64 → IProp GF) :
 namespace v3rpc
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-theorem lessorGrantOkReceipt_server (G : w64 × w64 → w64 → IProp GF)
+theorem lessorGrantOkReceipt_server [HasExt reflectExt] (G : w64 × w64 → w64 → IProp GF)
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF) (h : srvGrantsLeases E ρ)
     (R : w64 × w64 → Prop) (hR : ∀ m, R m → ρ.rd.kv.lm = .revocable → m.2 = W64 0) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗

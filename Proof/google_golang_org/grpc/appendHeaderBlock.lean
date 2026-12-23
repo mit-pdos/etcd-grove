@@ -37,6 +37,8 @@ theorem grpc.appendHeaderBlock.wp_proof
   wp_start as ⟨Hb, Hcap, Hs⟩
   ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
   · iPkgInit
+  ihave #Hbini := _root_.Perennial.encoding.binary.isInit_access $$ Hpkg
+  icases Hbini with ⟨#Hle, #Hbe, -⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hs
   have hlenP : (hfPairs hs).length = hs.length := by simp [hfPairs]
   have hfull := hbLenPre_le (hfPairs hs) (hfPairs hs).length
@@ -102,8 +104,8 @@ theorem grpc.appendHeaderBlock.wp_proof
     iintro %sl ⟨Hsl, -⟩
     wp_apply wp_slice_append (V := w8) b vs _ [kind] (DFrac.own 1) $$ [$Hb $Hcap $Hsl]
       as %b1 ⟨Hb1, Hcap1, -⟩
-    wp_apply wp_AppendUint32 b1 _ _ $$ [$Hpkg $Hb1 $Hcap1] as %b2 ⟨Hb2, Hcap2⟩
-    wp_apply wp_AppendUint32 b2 _ _ $$ [$Hpkg $Hb2 $Hcap2] as %b3 ⟨Hb3, Hcap3⟩
+    wp_apply wp_AppendUint32 _ b1 _ _ $$ [$Hb1 $Hcap1] as %b2 ⟨Hb2, Hcap2⟩
+    wp_apply wp_AppendUint32 _ b2 _ _ $$ [$Hb2 $Hcap2] as %b3 ⟨Hb3, Hcap3⟩
     have hpre : vs ++ [kind] ++ (u32Le (W32 (sint.Z nv))).reverse ++
         (u32Le (W32 (sint.Z s.len))).reverse =
         vs ++ kind :: (be32 (4 + ((hfPairs hs).map fun f => 8 + f.1.length + f.2.length).sum) ++
@@ -139,12 +141,12 @@ theorem grpc.appendHeaderBlock.wp_proof
       wp_apply wp_load_slice_index s (sint.Z j) _ dq h Hj.1 $$ [$Hs] as Hs
       · ipureintro; rw [show (sint.Z j).toNat = sint.nat j by rfl]; exact Hh
       wp_apply wp_string_len as %HlN
-      wp_apply wp_AppendUint32 bv _ _ $$ [$Hpkg $Hb $Hcap] as %c1 ⟨Hc1, Hccap1⟩
+      wp_apply wp_AppendUint32 _ bv _ _ $$ [$Hb $Hcap] as %c1 ⟨Hc1, Hccap1⟩
       wp_apply wp_string_to_bytes h.Name' as %n1 ⟨Hn1, -⟩
       wp_apply wp_slice_append (V := w8) c1 _ n1 _ (DFrac.own 1) $$ [$Hc1 $Hccap1 $Hn1]
         as %c2 ⟨Hc2, Hccap2, -⟩
       wp_apply wp_string_len as %HlV
-      wp_apply wp_AppendUint32 c2 _ _ $$ [$Hpkg $Hc2 $Hccap2] as %c3 ⟨Hc3, Hccap3⟩
+      wp_apply wp_AppendUint32 _ c2 _ _ $$ [$Hc2 $Hccap2] as %c3 ⟨Hc3, Hccap3⟩
       wp_apply wp_string_to_bytes h.Value' as %n2 ⟨Hn2, -⟩
       wp_apply wp_slice_append (V := w8) c3 _ n2 _ (DFrac.own 1) $$ [$Hc3 $Hccap3 $Hn2]
         as %c4 ⟨Hc4, Hccap4, -⟩

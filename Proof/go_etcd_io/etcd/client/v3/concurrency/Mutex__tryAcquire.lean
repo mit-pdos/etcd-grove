@@ -37,7 +37,7 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
-theorem Mutex.tryAcquire.wp_proof_at (C : Loc → GoString → IProp GF) [∀ cl pfx, Persistent (C cl pfx)]
+theorem Mutex.tryAcquire.wp_proof_at [HasExt reflectExt] (C : Loc → GoString → IProp GF) [∀ cl pfx, Persistent (C cl pfx)]
     (getOps : ∀ cl pfx, C cl pfx ⊢ contenderOps cl pfx)
     (hCl : Session.Client.spec (GF := GF) (hG := hG))
     (hLe : Session.Lease.spec (GF := GF) (hG := hG))
@@ -360,7 +360,7 @@ theorem Mutex.tryAcquire.wp_proof_at (C : Loc → GoString → IProp GF) [∀ cl
     ipureintro
     exact ⟨Hpk, Hlo_r, Hr0, Int.le_refl _, Hrmax⟩
 
-theorem Mutex.tryAcquire.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG))
+theorem Mutex.tryAcquire.wp_proof [HasExt reflectExt] (hCl : Session.Client.spec (GF := GF) (hG := hG))
     (hLe : Session.Lease.spec (GF := GF) (hG := hG))
     (hCR : EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG))
     (hCmp : EtcdGrove.Compare.spec (GF := GF) (hG := hG))

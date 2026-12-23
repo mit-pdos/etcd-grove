@@ -111,7 +111,7 @@ clause at its description, which a handler owes only at `handlerDescs` (`handler
 `Authenticate` error has (`authnNeverDescs`): the gRPC error has the former only if the server's error was
 `ErrAuthNotEnabled` (`v3rpc.authNotEnabled_of_grpcErrOut`), which says auth was off
 (`auth.notEnabled`). -/
-theorem etcd_authenticateHandlerOkMdP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem etcd_authenticateHandlerOkMdP [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γa : auth.AuthNames) (hγa : E.authMode = .on γa) (ast : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -273,7 +273,7 @@ theorem etcd_authenticateHandlerOkMdP [ExtSemantics clockExt] [ClockSemOk] [HasE
 
 /-- **etcd's `Authenticate`, as the service runs it, at the call's metadata** (`etcdAuthenticateSpecMd`):
 `etcd_authenticateHandlerOkMdP`'s, the caller's continuation ignoring the token's index (`etcdAuthenticateSpecWMd_P`). -/
-theorem etcd_authenticateHandlerOkMd [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem etcd_authenticateHandlerOkMd [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γa : auth.AuthNames) (hγa : E.authMode = .on γa) (ast : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -597,7 +597,7 @@ def etcdLeaseMethodsOn (q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : List (G
 part before `grpc.serve`, as `etcd_kvRunOksM` is `etcd_kv_servedM_with`'s; #84 part 2 C2, 2026-12-07): in the revocable
 lease mode, the generated handlers on the `*quotaLeaseServer` `ql` over the `*LeaseServer` `pl`, under the chain
 `[il, im, iu]`, at etcd's metadata specs with auth on (`etcdLeaseMethodsOn`), the runs borrowing the KV's run slot. -/
-theorem etcd_leaseRunOks_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ql pl s : Loc) (A : v3rpc.KVAns GF)
+theorem etcd_leaseRunOks_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ql pl s : Loc) (A : v3rpc.KVAns GF)
     (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (il im iu : GoFunc) (γa : auth.AuthNames)
     (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (hρ : ρ.rd = γr) (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -713,7 +713,7 @@ on (`etcdLeaseGrantSpecOn`, `etcdLeaseRevokeSpecOn`), each run on a fork of grpc
 run slot from the server's built pools and run pool. The lessor contracts with auth on come from the
 server's views with auth on (`v3rpc.lessorGrantOkLiveM_server`, `v3rpc.lessorRevokeOkM_server`; the
 auth guard from the views, `srvAuthAt_of_viewsM`). -/
-theorem etcd_lease_auth_served_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (addr : GoString) (ql pl s : Loc) (A : v3rpc.KVAns GF)
+theorem etcd_lease_auth_served_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (addr : GoString) (ql pl s : Loc) (A : v3rpc.KVAns GF)
     (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (il im iu : GoFunc)
     (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF)) (γa : auth.AuthNames)
     (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (hρ : ρ.rd = γr)

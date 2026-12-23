@@ -63,7 +63,6 @@ theorem Cursor.first_r.wp_proof
   unfold rBktP
   icases Hb with ⟨HIB, Htx, Hbks, Hpage, Hroot, Hnodes, Hhdr, Hil⟩
   rw [show (Cursor.mk (Cursor.mk b stk).bucket' (slice.slice stk elemRef (W64 0) (W64 0))).bucket' = b from rfl]
-  wp_method_call; wp_call
   wp_auto
   wp_apply wp_rd_rootPage hRP K tx src q T v bv ibp hok.1 $$ [Hk Hhdr] as ⟨Hk, Hhdr⟩
   · iframe
@@ -194,7 +193,6 @@ theorem Cursor.first_r.wp_proof
         rw [hix3, Int.toNat_natCast, if_neg (show ¬ idxx < pageCount pgx by omega)]
         icases Hkv with %Hk0
         obtain ⟨rfl, rfl, rfl⟩ := Hk0
-        try wp_auto
         try wp_auto
         iapply HΦ
         unfold rBktP

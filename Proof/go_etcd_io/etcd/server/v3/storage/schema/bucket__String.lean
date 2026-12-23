@@ -30,8 +30,6 @@ theorem schema.bucket.String.wp_proof (hName : schema.bucket.Name.spec (GF := GF
   intro b s dq
   wp_start as Hs
   wp_auto
-  wp_method_call
-  wp_auto
   wp_apply hName
   wp_apply wp_bytes_to_string $$ [$Hs] as Hs
   iapply HΦ $$ Hs

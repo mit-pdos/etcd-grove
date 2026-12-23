@@ -93,13 +93,14 @@ theorem roleAdd_pending {st : auth.AuthState} {v : backend.Data} (name : GoStrin
 /-- Both writes of a role creation as one lock session, with precisely
 the revision equation of commitRevision in the on mode. -/
 theorem authBucketsAt_roleAdd {st : auth.AuthState} {v : backend.Data}
-    (name : GoString) (x : w64) (hx : uint.nat x = st.revision + 1) (ha : authBucketsAt st v) :
+    (name : GoString) (x : w64) (hx : uint.nat x = st.revision + 1)
+    (hle : (auth.roleEncode ⟨name, []⟩).length ≤ bbolt.bboltEntryMax) (ha : authBucketsAt st v) :
     let v' := authReal.rbWr v (authReal.authWrRb (.putRole name ⟨name, []⟩))
     authBucketsAt (auth.bump (auth.putRole st name []))
       (authReal.rbWr v' (authReal.authWrRb (.saveRev x))) := by
   intro v'
   obtain ⟨hat, hu, ⟨dR, hr⟩⟩ := authReal.bucketsAt_viewAt ha
-  have hr' := authReal.rolesAt_put (st := st) ⟨name, []⟩ [] hr ⟨rfl, .nil⟩
+  have hr' := authReal.rolesAt_put (st := st) ⟨name, []⟩ [] hr ⟨rfl, .nil⟩ hle
   have hat' := authReal.authAt_revision (st := st) x hat
   rw [hx] at hat'
   apply authReal.viewAt_bucketsAre

@@ -28,7 +28,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apimachinery.pkg.api.errors.Assumptions]
 
-theorem NewInternalError.wp_proof : NewInternalError.spec (GF := GF) (hG := hG) := by
+theorem NewInternalError.wp_proof [HasExt reflectExt] : NewInternalError.spec (GF := GF) (hG := hG) := by
   intro err
   wp_start as ⟨%ei, %He, #Hstr, %Hms⟩
   subst He

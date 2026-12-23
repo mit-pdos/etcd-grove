@@ -22,7 +22,7 @@ public import Spec.go_etcd_io.etcd.server.v3.lease.leasehttp.ClientDo
 public import Spec.encoding.json.MarshalHashKVRequestPtr
 public import Spec.encoding.json.UnmarshalHashKVResponsePtr
 public import Spec.bytes.NewReader
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Error
 public import Perennial.Spec.strings.Contains
 public import Perennial.Spec.io.ReadAll
@@ -54,9 +54,9 @@ theorem HashByRev.wp_proof
     (hUnm : encoding.json.UnmarshalHashKVResponsePtr.spec (GF := GF) (hG := hG))
     (hNR : bytes.NewReader.spec (GF := GF) (hG := hG))
     (hNewRequest : http.NewRequest_spec (GF := GF))
-    (hSet : http.HeaderSetPtr_spec (GF := GF))
+    (hSet : http.HeaderSet_spec (GF := GF))
     (hWithContext : http.WithContextCancel_spec (GF := GF))
-    (hIDString : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
     (hDo : leasehttp.ClientDo.spec (GF := GF) (hG := hG))
     (hRead : ∀ H : http.HttpNet GF, http.respRead_spec H)
     (hClose : ∀ H : http.HttpNet GF, http.RespClose_spec H)
@@ -102,13 +102,13 @@ theorem HashByRev.wp_proof
   wp_apply hWithContext req _ (.fixed _) ctx $$ [$Hreq $Hstr] as %req' ⟨Hstr, #Hrctx, %hm, %old, #Hhf, Hhm, %Hcan0, Hcan, Hclose⟩
   try wp_auto
   -- `req.Header.Set("Content-Type", "application/json")`, `req.Header.Set("X-Etcd-Cluster-ID", cid.String())`
-  wp_apply (hSet _ hm [] _ _) $$ [Hhm] as Hhm
-  · iframe; iframe #
+  wp_apply (hSet hm [] _ _) $$ [Hhm] as Hhm
+  · iframe
   try wp_auto
-  wp_apply (hIDString cid_ptr (DFrac.own 1) cid) $$ [$cid] as %cs ⟨cid, %Hcs⟩
+  wp_apply hIDString as %cs %Hcs
   try wp_auto
-  wp_apply (hSet _ hm _ _ _) $$ [Hhm] as Hhm
-  · iframe; iframe #
+  wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
+  · iframe
   try wp_auto
   -- `req.Cancel = ctx.Done()`
   ihave #Hde0 := Hde

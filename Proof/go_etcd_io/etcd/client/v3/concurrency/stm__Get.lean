@@ -36,8 +36,6 @@ theorem stm.Get.wp_proof (hWG : writeSet.get.spec (GF := GF) (hG := hG))
   unfold stmWsetOwn
   icases Hws with ⟨%m, %wsMap, Hf, Hm, #Hat⟩
   wp_auto
-  wp_method_call
-  wp_auto
   wp_apply hWG m (DFrac.own 1) pfx wsMap st.writes ksl ks $$ [$Hpkg $Hm $Hat $Hks] as %p ⟨Hm, Hp⟩
   icases Hp with (⟨%Hpn, %Hnw⟩ | ⟨%k, %w, %sp, %Hw, Hp⟩)
   · obtain ⟨rfl, -⟩ := Hpn

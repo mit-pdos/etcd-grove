@@ -7,6 +7,7 @@ beacons before `ConnectToPeers` has deposited the readers slice.
 -/
 module
 
+public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Log
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Interface.LibDeps
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.SendMsg
 public import EpaxosStar.GeneratedProof.github_com.imdea_software.swiftpaxos_epaxos.replica.defs

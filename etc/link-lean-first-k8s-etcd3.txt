@@ -210,13 +210,12 @@ store__GetList: reflect_KindCompare store__prepareKey store__pagedChunks store__
 Jitter:
 v2_Warningf:
 Verbose__InfoS:
-time_Duration__Seconds:
 RecordEtcdEvent:
 RecordEtcdBookmark:
 # (etcd-grove#39, 2026-11-23) the pointer `String`: proved over its trusted model, whose fallback is
 # strconv.Itoa (until then an axiom)
 strconv_Itoa:
-Event_EventType__StringPtr: strconv_Itoa
+Event_EventType__String: strconv_Itoa
 Status__Code:
 errors_AsLeafTy: errors_AsNoMatch
 rpctypes_EtcdError__Code:
@@ -243,11 +242,11 @@ blockLogger__recordWait: v2_V Verbose__InfoS =_root_.Perennial.time.Time.wp_Sub
 watchChan__queueEvent: blockLogger__recordWait
 progressNotifyEvent:
 parseKV:
-parseEvent: Event__IsCreate Event_EventType__StringPtr fmt_ErrorfPlain
+parseEvent: Event__IsCreate Event_EventType__String fmt_ErrorfPlain
 logWatchChannelErr: isCancelError strings_Contains v2_Warningf v2_Errorf
 watchChan__syncPaginated: errors_AsLeafTy rpctypes_EtcdError__Code Status__Code WithRev WithLimit WithRange GetPrefixRangeEnd RecordEtcdRequest fmt_ErrorfPlain interpretListError parseKV watchChan__queueEvent
 watchChan__sync: watchChan__syncPaginated
-watchChan__startWatching: errors_AsLeafTy rpctypes_EtcdError__Code Status__Code store__GetCurrentResourceVersion NewTooLargeResourceVersionError Jitter time_Duration__Seconds watchChan__sendError watchChan__sync v2_Errorf progressNotifyEvent watchChan__queueEvent WithRev WithPrevKV WithPrefix store__getResourceSizeEstimator WatchResponse__Err WatchResponse__IsProgressNotify ResponseHeader__GetRevision RecordEtcdBookmark RecordEtcdEvent parseEvent logWatchChannelErr
+watchChan__startWatching: errors_AsLeafTy rpctypes_EtcdError__Code Status__Code store__GetCurrentResourceVersion NewTooLargeResourceVersionError Jitter =_root_.Perennial.time.Duration.wp_Seconds watchChan__sendError watchChan__sync v2_Errorf progressNotifyEvent watchChan__queueEvent WithRev WithPrevKV WithPrefix store__getResourceSizeEstimator WatchResponse__Err WatchResponse__IsProgressNotify ResponseHeader__GetRevision RecordEtcdBookmark RecordEtcdEvent parseEvent logWatchChannelErr
 #
 # (k8s 7f-5, notes/k8s-7f5a-draft.md, notes/k8s-7f5-scope.md) the watch's consumer and the store's
 # Watch (`watcher.go`, `store.go`): the trust boundary (the client's WithRequireLeader, linked in the

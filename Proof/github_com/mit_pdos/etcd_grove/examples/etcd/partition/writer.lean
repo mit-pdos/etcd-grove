@@ -5,6 +5,7 @@ through the client at `RandomUint64() % len(clis)`, with the writer's update at 
 put's result gives `okFactK` (`okFactK_of_put`), logged under the lock. -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.ClientCallLaws
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.partition.writer
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.sync.Link
@@ -120,6 +121,9 @@ theorem writer.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (hG
       (ms.map client.SrvAt.addr) V ∗ client.clientWriteOnce c (ms.map client.SrvAt.addr)))
       Hcl_lookup) $$ Hcl
     icases Hc with ⟨#Hnc, #Hwo⟩
+    ihave ⟨%api, #HcliKV, #Hapi⟩ := isNewClient_kv cl _ _ $$ Hnc
+    ihave #Hwo' := client.clientWriteOnce_api cl api _ $$ [HcliKV Hwo]
+    · iframe #
     -- `ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)`
     wp_apply context.wp_Background
     (try wp_auto)
@@ -127,7 +131,7 @@ theorem writer.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (hG
       as %cctx %ccd %ccancel ⟨#Hccancel, #Hcctx, #Hcce, -⟩
     (try wp_auto)
     -- `resp, err := cli.Put(ctx, p.Key, p.Val)`
-    wp_apply (h_client_Put_km cl ms V γ.kv cctx ccd x.Key' x.Val' slice.nil
+    wp_apply (h_client_Put_km api ms γ.kv cctx ccd x.Key' x.Val' slice.nil
         (client.kmWriteQ γ [] (.put (client.putKeyOp x.Key' x.Val')))
         (hsz x (List.mem_of_getElem? Hx_lookup)).put) $$ [$Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
     · iframe #; iexact Hau

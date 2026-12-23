@@ -8,7 +8,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/k8s_io/apiserver/pkg/storage/cacher/Link\.lean$
 axiom kmetrics.HistogramVec.WithContext.implOk 874647789501892537
-axiom tracing.Span.AddEvent.implOk 11530122510432381834
+axiom tracing.Span.AddEvent.implOk 5335967823829226015
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl

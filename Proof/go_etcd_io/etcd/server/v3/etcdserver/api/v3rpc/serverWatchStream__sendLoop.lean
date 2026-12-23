@@ -20,8 +20,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ReportEventReceived
 public import Spec.go_etcd_io.etcd.client.pkg.v3.verify.Assert
 public import Perennial.Spec.time.NewTicker
 public import Perennial.Spec.time.Ticker__Stop
-public import Spec.time.Duration__Seconds
-public import Spec.time.Duration__Seconds_ptr
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.go_uber_org.zap.Logger__Debug
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Error
@@ -1261,12 +1260,11 @@ local macro "watch_resp" : tactic => `(tactic| (
             iframe Hvm3
           wp_apply (time.wp_Since _) $$ [Hmclk] as %du -
           all_goals try iexact Hmclk
-          wp_apply hSecP _ du $$ [totalDur] as %fs ⟨totalDur, -⟩
-          · iframe totalDur; try iframe #
+          (try wp_auto)
+          wp_apply hSecP as %fs -
           observe hs1 Ho1
           (try wp_auto)
-          wp_apply hSecP _ du $$ [totalDur] as %fs2 ⟨totalDur, -⟩
-          · iframe totalDur; try iframe #
+          wp_apply hSecP as %fs2 -
           (try wp_auto)
           wp_apply wp_float64_div as %_ -
           (try wp_auto)
@@ -2057,7 +2055,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [Clock
     (hNT : time.NewTicker.spec (GF := GF) (hG := hG))
     (hStop : time.Ticker.Stop.spec (GF := GF) (hG := hG))
     (hSec : time.Duration.Seconds.spec (GF := GF) (hG := hG))
-    (hSecP : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (hSecP : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hZD : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (hZW : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))

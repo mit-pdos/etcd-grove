@@ -27,6 +27,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Assu
 theorem decode.wp_proof : decode.spec (GF := GF) (hG := hG) := by
   intro b d dq
   wp_start as Hb
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨#Hle, -⟩
   wp_auto
   ihave %Hlen := ownSlice_len _ _ _ $$ Hb
   ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
@@ -43,7 +47,8 @@ theorem decode.wp_proof : decode.spec (GF := GF) (hG := hG) := by
   ihave Hb2 := (show (slice.slice b w8 (W64 9) b.len ↦*{dq} d.drop (sint.nat (W64 9)) : IProp GF) ⊣⊢
       slice.slice b w8 (W64 9) b.len ↦*{dq} ((d.drop 9).take 8 ++ (d.drop 9).drop 8) by
     rw [List.take_append_drop]; exact .rfl).1 $$ Hb2
-  wp_apply encoding.binary.wp_LittleEndian_Uint64 _ ((d.drop 9).take 8) dq ((d.drop 9).drop 8)
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_Uint64 _ _ ((d.drop 9).take 8) ((d.drop 9).drop 8) dq
     (by simp; omega) $$ [$Hb2] as Hb2
   rw [List.take_append_drop]
   ihave Hb2 : slice.slice b w8 (W64 9) b.len ↦*{dq} d.drop (sint.nat (W64 9)) $$ [Hb2]
@@ -65,7 +70,8 @@ theorem decode.wp_proof : decode.spec (GF := GF) (hG := hG) := by
   simp only []
   ihave Hb := (show (b ↦*{dq} d : IProp GF) ⊣⊢ b ↦*{dq} (d.take 8 ++ d.drop 8) by
     rw [List.take_append_drop 8 d]; exact .rfl).1 $$ Hb
-  wp_apply encoding.binary.wp_LittleEndian_Uint64 b (d.take 8) dq (d.drop 8)
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_Uint64 _ b (d.take 8) (d.drop 8) dq
     (by simp; omega) $$ [$Hb] as Hb
   rw [List.take_append_drop 8 d]
   try wp_auto

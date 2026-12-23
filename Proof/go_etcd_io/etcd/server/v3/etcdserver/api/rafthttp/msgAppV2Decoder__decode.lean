@@ -85,6 +85,10 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
     rafthttp.msgAppV2Decoder.decode.spec (GF := GF) (hG := hG) := by
   intro Sz dec r frm to cst Rd B rs
   wp_start as ⟨Hdec, #Hrf, HRd, #HC⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #HbeI := encoding.binary.isInit_access $$ Hbin
+  icases HbeI with ⟨-, #Hbeg, -⟩
   iunfold readFullAt at Hrf
   iunfold v2DecOwn at Hdec
   iNamed Hdec
@@ -161,7 +165,7 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
     ihave %Hcc := HC $$ %(W8 1 :: c8) HB8
     obtain ⟨n, hn, rfl⟩ := Hcc.short_count hc8
     wp_auto
-    wp_apply encoding.binary.wp_BigEndian_Uint64 s8 (u64Be (W64 n)) (DFrac.own 1) []
+    wp_apply encoding.binary.wp_bigEndian_Uint64 _ s8 (u64Be (W64 n)) [] (DFrac.own 1)
       (u64Be_length _) $$ [Hs8s] as Hs8s
     · simp only [List.append_nil]; iexact Hs8s
     simp only [List.append_nil]
@@ -221,7 +225,7 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
       ihave %Hcl := HC $$ %(W8 1 :: (u64Be (W64 n) ++ entFrames pre ++ ys8)) HB8
       obtain ⟨sz, hsz, rfl⟩ := Hcl.short_len hn (Forall₂_EntEnc_len Hdes) (by omega) hy8
       wp_auto
-      wp_apply encoding.binary.wp_BigEndian_Uint64 s8 (u64Be (W64 sz)) (DFrac.own 1) []
+      wp_apply encoding.binary.wp_bigEndian_Uint64 _ s8 (u64Be (W64 sz)) [] (DFrac.own 1)
         (u64Be_length _) $$ [Hs8s] as Hs8s
       · simp only [List.append_nil]; iexact Hs8s
       simp only [List.append_nil]
@@ -413,7 +417,7 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
       obtain ⟨c, rfl, Hfr, Hsz⟩ := Hce.short_end hn (Forall₂_EntEnc_len Hdes) Hprel hc8 Hdes
       wp_auto
       iapply wp_fupd
-      wp_apply encoding.binary.wp_BigEndian_Uint64 s8 (u64Be c) (DFrac.own 1) []
+      wp_apply encoding.binary.wp_bigEndian_Uint64 _ s8 (u64Be c) [] (DFrac.own 1)
         (u64Be_length _) $$ [Hs8s] as Hs8s
       · simp only [List.append_nil]; iexact Hs8s
       simp only [List.append_nil]
@@ -464,13 +468,6 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
       iframe Hsl HRd HB HerrS
       ipureintro
       exact ⟨by omega, fun h => by have := Hys.2.2 h; omega⟩
-    ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
-    · iPkgInit
-    ihave %Hbe := bigEndian_ne_null $$ Hbin
-    wp_apply (encoding.binary.wp_load_struct_nofields (V := encoding.binary.bigEndian)
-      (globalAddr encoding.binary.BigEndian) Hbe)
-    iintro -
-    wp_auto
     wp_apply Hbr $$ [$HRd $size] as %err ⟨%ys8, %n, ⟨HRd, #HB8, #HerrS⟩, Hsz⟩
     icases Hsz with (⟨%Hok8, size⟩ | ⟨%Herr, %x', size⟩)
     · obtain ⟨rfl, hl8⟩ := Hok8

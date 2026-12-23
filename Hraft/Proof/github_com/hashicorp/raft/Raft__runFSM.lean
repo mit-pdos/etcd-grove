@@ -8,12 +8,11 @@ module
 
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__runFSM
 public import Hraft.Spec.github_com.hashicorp.raft.deferError__respond
-public import Hraft.Proof.github_com.hashicorp.raft.DeferRespond
 public import Hraft.Proof.github_com.hashicorp.raft.FsmBase
 public import Hraft.Proof.github_com.hashicorp.raft.FutBase
 public import Hraft.Proof.github_com.hashicorp.raft.gprot.Snap
 public import Hraft.Proof.github_com.hashicorp.raft.InstallBase
-public import Hraft.Proof.github_com.hashicorp.raft.SnapFut
+public import Hraft.Spec.github_com.hashicorp.raft.deferError__Error
 public import Hraft.Spec.github_com.hashicorp.raft.fsmRestoreAndMeasure
 public import Hraft.Spec.github_com.hashicorp.raft.DecodeConfiguration
 
@@ -190,7 +189,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
         · exfalso; rw [hk] at Hkc; exact absurd Hkc (by decide)
         simp only [decide_eq_false hfp, Bool.not_false]
         wp_auto
-        wp_apply (deferError.respond_logFuture wp_respond) it.fp (futQ γ rc it.fp d n) interface.nil $$ [Hdr Hresp Hrv] as -
+        wp_apply wp_respond (it.fp.[logFuture, go!"deferError"]) (futQ γ rc it.fp d n) interface.nil $$ [Hdr Hresp Hrv] as -
         · ileft
           iframe Hdr
           unfold futQ
@@ -230,7 +229,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
           · exfalso; rw [hk] at Hkb; exact absurd Hkb (by decide)
           simp only [decide_eq_false hfp, Bool.not_false]
           wp_auto
-          wp_apply (deferError.respond_logFuture wp_respond) it.fp cfgChangeQ interface.nil $$ [Hdr] as -
+          wp_apply wp_respond (it.fp.[logFuture, go!"deferError"]) cfgChangeQ interface.nil $$ [Hdr] as -
           · ileft; iframe Hdr; unfold cfgChangeQ; ileft; ipureintro; rfl
           iapply HΨ $$ Hown HR Hnc' [] [Hli Hlt]
           · ipureintro; omega
@@ -263,7 +262,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
           · exfalso; rw [hk] at Hkb; exact absurd Hkb (by decide)
           simp only [decide_eq_false hfp, Bool.not_false]
           wp_auto
-          wp_apply (deferError.respond_logFuture wp_respond) it.fp cfgChangeQ interface.nil $$ [Hdr] as -
+          wp_apply wp_respond (it.fp.[logFuture, go!"deferError"]) cfgChangeQ interface.nil $$ [Hdr] as -
           · ileft; iframe Hdr; unfold cfgChangeQ; ileft; ipureintro; rfl
           iapply HΨ $$ Hown HR Hnc' [] [Hli Hlt]
           · ipureintro; omega
@@ -298,7 +297,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
         imod barrier_voters γ i sc it.k it.e $$ [$HInv $Hdisp2 $HC] with %Hvb
         ihave Hfa := fsmAt_of_lastR γ rc i k0 it.k (by omega) $$ [$HR $Hnc' $Hdl]
         wp_auto
-        wp_apply (deferError.respond_logFuture wp_respond) it.fp (barrierQ γ rc i sc) interface.nil $$ [Hdr Hfa] as -
+        wp_apply wp_respond (it.fp.[logFuture, go!"deferError"]) (barrierQ γ rc i sc) interface.nil $$ [Hdr Hfa] as -
         · ileft
           iframe Hdr
           unfold barrierQ
@@ -420,7 +419,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
       wp_apply wp_fsmRestoreAndMeasure fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) k0 k1 rd R b eof m.Size'
         $$ [$HisFSM $Hown $Heof $Hrc $HRb $HsPb] as ⟨%k0', %r', Hown, %Hk0', #Hnc', Hr'⟩
       · ipureintro; exact ⟨by omega, Hns⟩
-      wp_apply snapFut.wp_rf_respond wp_respond f (restoreQ rc k1 st sid) interface.nil
+      wp_apply wp_respond (f.[restoreFuture, go!"deferError"]) (restoreQ rc k1 st sid) interface.nil
         $$ [Hdr Hpnd] as -
       · ileft; iframe Hdr; unfold restoreQ; iframe; ipureintro; rfl
       ihave #Hrc' := Hrc
@@ -470,7 +469,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
       icases Hvf with (⟨%sc, %a, %Ha, #Hnca, #Hda, #Hvi, Hdr⟩ | Hdone)
       · ihave #Hnc2 := noCmdBetween_app γ k0 kb (a + 1) Hk0 (by omega) $$ [$Hnc $Hnca]
         ihave Hfa := fsmAt_of_lastR γ rc i k0 a (by omega) $$ [$HR $Hnc2 $Hda]
-        wp_apply futProof.wp_vf_respond vf (verifyQ γ rc i sc) interface.nil $$ [Hdr Hfa] as -
+        wp_apply _root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (vf.[verifyFuture, go!"deferError"]) (verifyQ γ rc i sc) interface.nil $$ [Hdr Hfa] as -
         · ileft; iframe Hdr
           unfold verifyQ; iright; isplitr
           · ipureintro; rfl
@@ -486,7 +485,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
         simp only [List.length_append, List.length_singleton, Nat.add_sub_cancel]
         iframe #
         ipureintro; simp
-      · wp_apply futProof.wp_vf_respond vf (fun _ => iprop(True)) interface.nil $$ [Hdone] as -
+      · wp_apply _root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (vf.[verifyFuture, go!"deferError"]) (fun _ => iprop(True)) interface.nil $$ [Hdone] as -
         · iright; iexact Hdone
         wp_for_post
         iframe
@@ -678,7 +677,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
       ihave #HgNN := isRaftErr_global RaftErr.nothingNewToSnapshot eNN $$ HeNN
       dsimp only [RaftErr.var]
       wp_auto
-      wp_apply snapFut.wp_sf_respond wp_respond f (snapReqQ γ rc f) eNN $$ [Hdr index term snapshot] as -
+      wp_apply wp_respond (f.[reqSnapshotFuture, go!"deferError"]) (snapReqQ γ rc f) eNN $$ [Hdr index term snapshot] as -
       · ileft; iframe Hdr
         unfold snapReqQ; iright; iframe HeNN; iexists _, _, _; iframe
       wp_for_post
@@ -712,7 +711,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
       wp_auto
       have hliw : li = W64 (uint.nat li) := by word
       have hltw : lt = W64 (uint.nat lt) := by word
-      wp_apply snapFut.wp_sf_respond wp_respond f (snapReqQ γ rc f) interface.nil
+      wp_apply wp_respond (f.[reqSnapshotFuture, go!"deferError"]) (snapReqQ γ rc f) interface.nil
         $$ [Hdr index term snapshot] as -
       · ileft; iframe Hdr
         unfold snapReqQ; ileft; isplitr

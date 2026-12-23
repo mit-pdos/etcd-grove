@@ -292,47 +292,6 @@ instance isRateLimitingQueue_persistent (q : Loc) (γ : DNames) (P : time.Durati
 
 end defs
 
-/-! ### `Time`'s methods through a pointer, at any fraction -/
-
-section time
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [time_sem : time.Assumptions]
-
-/-- `(*Time).After` on `*l`: some `bool`. -/
-theorem Time.wp_ptr_After_dq (l : Loc) (t u : time.Time) (dq : DFrac) :
-    {{ (l ↦{dq} t : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType time.Time.ty @!! go!"After")) (Val #u))
-    {{ (b : Bool), RET #b; l ↦{dq} t }} := by
-  wp_start as Hl
-  wp_auto
-  wp_apply time.Time.wp_After
-  iapply HΦ $$ Hl
-
-/-- `(*Time).Before` on `*l`: some `bool`. -/
-theorem Time.wp_ptr_Before_dq' (l : Loc) (t u : time.Time) (dq : DFrac) :
-    {{ (l ↦{dq} t : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType time.Time.ty @!! go!"Before")) (Val #u))
-    {{ (b : Bool), RET #b; l ↦{dq} t }} := by
-  wp_start as Hl
-  wp_auto
-  wp_apply time.Time.wp_Before
-  iapply HΦ $$ Hl
-
-/-- `(*Time).Sub` on `*l`: some duration. -/
-theorem Time.wp_ptr_Sub_dq (l : Loc) (t u : time.Time) (dq : DFrac) :
-    {{ (l ↦{dq} t : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType time.Time.ty @!! go!"Sub")) (Val #u))
-    {{ (d : w64), RET #d; l ↦{dq} t }} := by
-  wp_start as Hl
-  wp_auto
-  wp_apply time.Time.wp_Sub as %d -
-  iapply HΦ $$ Hl
-
-end time
-
 end workqueue
 end EtcdGrove
 end Perennial

@@ -16,6 +16,259 @@ noncomputable section
 
 namespace raxos.replica.src
 
+/-- go: proxysmrhandler.go:27:18 -/
+noncomputable def Proxy.decidedTheProposedValue.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "pr"
+  (Lam "index"
+  (Lam "decisions"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "pr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Proxy.ty)))) (Var "pr"))
+  (Let "decisions" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "decisions"))
+  (Let "index" (App (Val (GoInstruction (GoAlloc go.int))) (Var "index"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Slot.ty go!"proposedBatch"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Slot.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Slot.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"replicatedLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "index"))))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "decisions"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Proxy.ty) go!"hasSameBatches"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))) (Var "$a0")) (Var "$a1"))))
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Slot.ty go!"proposedBatch"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Slot.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Slot.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"replicatedLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "index")))))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.string)))) (Val UntypedNil)))))
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
+
+/-- go: proxysmrhandler.go:40:18 -/
+noncomputable def Proxy.removeDecidedItemsFromFutureProposals.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "pr"
+  (Lam "array"
+  (Seq (App (Val exceptionDo)
+  (Let "pr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Proxy.ty)))) (Var "pr"))
+  (Let "array" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "array"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string go.bool)]))) (Val #())) (Val #()))
+  (Let "set" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string go.bool)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType go.string go.bool)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (Let "j" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.string)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))) (Var "$r0")))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (map.lookup1 go.string go.bool)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "set"))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Val #(W64 1)))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (Var "$r0")))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "array"))
+  (Let "elem" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (slice.forRange go.string)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "set"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "elem"))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "elem") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string go.bool)))) (Pair (Var "set") (Var "$r0"))))))))))
+  (Val #()))))
+
+/-- go: proxysmrhandler.go:65:18 -/
+noncomputable def Proxy.putBackProposedBatches.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "pr"
+  (Lam "index"
+  (Seq (App (Val exceptionDo)
+  (Let "pr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Proxy.ty)))) (Var "pr"))
+  (Let "index" (App (Val (GoInstruction (GoAlloc go.int))) (Var "index"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Slot.ty go!"proposedBatch"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Slot.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Slot.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"replicatedLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "index"))))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))) (Var "$r0")))))))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"leaderMode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (Val #(W64 2)))) (Let "$a0" (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "index")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Proxy.ty) go!"isBeginningOfEpoch"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))) (Var "$a0"))) (Val #false))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Val #()))))
+
+/-- go: proxysmrhandler.go:74:18 -/
+noncomputable def Proxy.applySMRLogic.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "pr"
+  (Lam "batches"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "pr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Proxy.ty)))) (Var "pr"))
+  (Let "batches" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Benchmark.ty) go!"Execute"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Benchmark.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"benchmark"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))) (Var "$a0")))
+  (Let "responses" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "responses"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (Var "responses") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "$res0"))))))
+
+/-- go: proxysmrhandler.go:81:18 -/
+noncomputable def Proxy.executeClientBatches.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "pr"
+  (Lam "s"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "pr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Proxy.ty)))) (Var "pr"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "s"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)]))) (Val #())) (Val #(W64 0)))
+  (Let "batches" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Proxy.ty) go!"applySMRLogic"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))) (Var "$a0")))
+  (Let "outputBatch" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "outputBatch"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (Var "outputBatch") (Var "$r0")))))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "s"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ClientBatchStore.ty) go!"Get"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ClientBatchStore.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"clientBatchStore"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "batch" (App (Val (GoInstruction (GoAlloc _root_.Perennial.raxos.proto.client.ClientBatch.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.raxos.proto.client.ClientBatch.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad _root_.Perennial.raxos.proto.client.ClientBatch.ty))) (Var "batch"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.raxos.proto.client.ClientBatch.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (Var "batches") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.raxos.proto.client.ClientBatch.ty go!"Sender"))) (Var "batch"))) (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (App (Val (GoInstruction (GoUnOp GoNeg go.untypedInt))) (Val #(1 : Int)))))))
+  (App (Val doContinue) (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"executedBatches"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (Var "$r0")))))))
+  (If (App (App (Val (map.lookup1 go.string go.bool)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"executedBatches"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
+  (App (Val doContinue) (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"should not happen")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.raxos.proto.client.ClientBatch.ty))) (Pair (Var "batch") (Var "$r0"))))))))))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (Var "batches") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "$res0"))))))
+
+/-- go: proxysmrhandler.go:109:18 -/
+noncomputable def Proxy.sendClientResponse.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "pr"
+  (Lam "batches"
+  (Seq (App (Val exceptionDo)
+  (Let "pr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Proxy.ty)))) (Var "pr"))
+  (Let "batches" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches"))
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.raxos.proto.client.ClientBatch.ty go!"Sender"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
+  (Let "$a1" (Let "$v0" (App (Val (GoInstruction (GoLoad go.uint8))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"clientBatchRpc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))
+  (Let "$v1" (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.raxos.common.RPCPair.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Code")) (ElementExpression go.uint8 (Var "$v0"))), (KeyedElement (some (KeyField go!"Obj")) (ElementExpression (go.GoType.PointerType _root_.Perennial.raxos.proto.client.ClientBatch.ty) (Var "$v1")))]))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Proxy.ty) go!"sendMessage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))) (Var "$a0")) (Var "$a1")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.raxos.proto.client.ClientBatch.ty go!"Sender"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (App (Val (GoInstruction (GoUnOp GoNeg go.untypedInt))) (Val #(1 : Int)))))))
+  (App (Val doContinue) (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (Val #()))))
+
 /-- go: proxysmrhandler.go:127:18 -/
 noncomputable def Proxy.updateStateMachine.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pr"

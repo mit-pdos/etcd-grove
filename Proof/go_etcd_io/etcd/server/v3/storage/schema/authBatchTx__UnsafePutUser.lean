@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 theorem schema.authBatchTx.UnsafePutUser.wp_proof
     (hM : proto.MarshalUser.spec (GF := GF) (hG := hG)) :
     schema.authBatchTx.UnsafePutUser.spec (GF := GF) (hG := hG) := by
-  intro atx t lg p x R Q hutf
+  intro atx t lg p x R Q hutf hsz
   wp_start_folded as ⟨#Htx, #Hlg, Hu, HR, #HP⟩
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.authBatchTx.ty) (m := go!"UnsafePutUser")]
   wp_call
@@ -35,7 +35,7 @@ theorem schema.authBatchTx.UnsafePutUser.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨-, -, -, -, -, -, -, -, ⟨%ub, #HB, -⟩, -⟩
   wp_auto
-  wp_apply (hM p x hutf) $$ [$Hu] as %d ⟨Hu, Hd, -⟩
+  wp_apply (hM p x hutf hsz) $$ [$Hu] as %d ⟨Hu, Hd, -⟩
   imod ownSlice_persist $$ Hd with #Hd
   (try wp_auto)
   iunfold auth.ownUser at Hu

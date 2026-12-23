@@ -45,14 +45,12 @@ theorem rafthttp.checkStreamSupport.wp_proof
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
   · iPkgInit
   wp_auto
-  wp_apply hMajor v DFrac.discard x $$ [] as -
-  · iframe #
-  wp_apply hMinor v DFrac.discard x $$ [] as -
-  · iframe #
+  wp_apply hMajor
+  (try wp_auto)
+  wp_apply hMinor
   wp_apply hNew as %nv ⟨%Hnv, %onv, #Hnvx⟩
   (try wp_auto)
-  wp_apply hString nv DFrac.discard _ $$ [] as -
-  · iframe #
+  wp_apply hString
   generalize semver.render _ = ks
   (try wp_auto)
   -- `supportedStream[nv.String()]`: a read-only slice (nil if the version is absent)

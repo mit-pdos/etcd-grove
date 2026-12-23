@@ -29,8 +29,8 @@ theorem confchange.Changer.initProgress.wp_proof
     (wp_tracker_NewInflights : tracker.NewInflights.spec (GF := GF) (hG := hG))
     (wp_confchange_nilAwareAdd : confchange.nilAwareAdd.spec (GF := GF) (hG := hG)) :
     confchange.Changer.initProgress.spec (GF := GF) (hG := hG) := by
-  intro p cfgp trk chg base s id b w dq Hid Hw Hmi
-  wp_start as ⟨Hp, Hw0⟩
+  intro cfgp trk chg base s id b w Hid Hw Hmi
+  wp_start as Hw0
   unfold ownWork ownCfgAt ownPrsW
   icases Hw0 with ⟨⟨%cfg, Hcfgp, Hc⟩, ⟨%prs, %pvs, Htrk, Hprs, %Hflags, %Hwt, Hnew⟩⟩
   icases ownCfgCC_elim _ _ _ $$ Hc with ⟨%vin, %vout, %Harr, Hin, Hout, Hl, Hln, %Hal, %Hwit⟩
@@ -62,9 +62,6 @@ theorem confchange.Changer.initProgress.wp_proof
     · subst hk; simp [flagsOf]
     · simp [flagsOf, hk]
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   cases w
   · cases b
     · -- a voter: into the incoming voters
@@ -79,7 +76,6 @@ theorem confchange.Changer.initProgress.wp_proof
         wp_apply wp_tracker_NewInflights _ _ Hmi as %il Hinfl
         wp_apply wp_mapInsert $$ Htrk as Htrk
         iapply HΦ
-        iframe Hp
         simp only [initProgressM.proj_cfg, initProgressM.proj_prs, Bool.false_eq_true, ↓reduceIte]
         isplitl [Hcfgp Hin Hout Hl Hln]
         · iexists cfg
@@ -125,7 +121,6 @@ theorem confchange.Changer.initProgress.wp_proof
         wp_apply wp_tracker_NewInflights _ _ Hmi as %il Hinfl
         wp_apply wp_mapInsert $$ Htrk as Htrk
         iapply HΦ
-        iframe Hp
         simp only [initProgressM.proj_cfg, initProgressM.proj_prs, Bool.false_eq_true, ↓reduceIte]
         isplitl [Hcfgp Hin Hout Hl Hln]
         · iexists ({ cfg with Learners' := m' } : tracker.Config)
@@ -176,7 +171,6 @@ theorem confchange.Changer.initProgress.wp_proof
       wp_apply wp_tracker_NewInflights _ _ Hmi as %il Hinfl
       wp_apply wp_mapInsert $$ Htrk as Htrk
       iapply HΦ
-      iframe Hp
       simp only [initWitnessM, if_true]
       isplitl [Hcfgp Hin Hout Hl Hln]
       · iexists _

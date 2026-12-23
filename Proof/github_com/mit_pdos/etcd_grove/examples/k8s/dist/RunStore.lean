@@ -305,8 +305,6 @@ theorem RunStore.wp_proof
   inext
   iintro -
   wp_auto
-  wp_method_call
-  (try wp_auto)
   wp_apply wp_NewCache c storeRevBound sd w.Clients' w.Ops' hf62 as %tbl ⟨#Htbl, #Hfl⟩
   (try wp_auto)
   wp_bind (App (Val _) (Val _))

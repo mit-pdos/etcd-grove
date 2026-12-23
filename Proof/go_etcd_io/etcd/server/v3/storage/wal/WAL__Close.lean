@@ -228,8 +228,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofShared
         simp only [decide_eq_false hlfn]
         (try wp_auto)
         iStructNamed Hlf3
-        wp_method_call
-        wp_call
         (try wp_auto)
         wp_apply wp_Close f1 fd1 nm1 d1 $$ [Hf1 Hfd1 Hlt1] as %err1 ⟨-, -, #Herr⟩
         · iframe; iexact Hosinv
@@ -283,8 +281,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofShared
         simp only [decide_eq_false hlfn]
         (try wp_auto)
         iStructNamed Hlt3
-        wp_method_call
-        wp_call
         (try wp_auto)
         wp_apply wp_Close f2 fd2 name2 _ $$ [Hf2 Hfd2 Hlt2c] as %err1 ⟨-, -, #Herr⟩
         · iframe; iexact Hosinv

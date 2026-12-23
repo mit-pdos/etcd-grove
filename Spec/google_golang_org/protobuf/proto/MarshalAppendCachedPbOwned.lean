@@ -41,16 +41,14 @@ only `cacheStore` of each level's size, so the message comes back fresh. **Premi
 `proto.SizePbOwned.spec`'s (`PbCodecOk I` for the dispatch, `PbOwnedOk I O`). -/
 abbrev proto.MarshalAppendCachedPbOwned.spec : Prop :=
   ∀ (I : PbTypeC GF), PbCodecOk I → ∀ (O : PbOwned I), PbOwnedOk I O →
-  ∀ (o : Loc) (dq : DFrac) (l : Loc) (c : I.data.C) (b : GoSlice) (xs : List w8),
+  ∀ (l : Loc) (c : I.data.C) (b : GoSlice) (xs : List w8),
   I.data.marshals (I.data.modelOf c) → xs.length + I.data.size c < 2 ^ 47 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
-      o ↦{dq} cachedSizeOpts ∗ O.ownCFresh l c ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ O.ownCFresh l c ∗
       b ↦* xs ∗ ownSliceCap w8 b (DFrac.own 1) }}
-    (App (App (Val (o @!! go.GoType.PointerType google_golang_org.protobuf.proto.MarshalOptions.ty
-      @!! go!"MarshalAppend")) (Val #b))
+    (App (App (Val (cachedSizeOpts @!! google_golang_org.protobuf.proto.MarshalOptions.ty @!! go!"MarshalAppend")) (Val #b))
       (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
   {{ (b' : GoSlice), RET (PairV #b' #(GoInterface.nil));
-      o ↦{dq} cachedSizeOpts ∗ O.ownCFresh l c ∗
+      O.ownCFresh l c ∗
       b' ↦* (xs ++ pbEncC I c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
       (⌜(xs ++ pbEncC I c).length ≤ uint.nat b.cap ∧ b'.ptr = b.ptr ∧ b'.cap = b.cap⌝ ∨
         ⌜uint.nat b.cap < (xs ++ pbEncC I c).length⌝ ∗ b ↦* xs ∗ ownSliceCap w8 b (DFrac.own 1)) }}

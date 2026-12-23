@@ -160,9 +160,10 @@ theorem chunkedWriter.Write.wp_proof
       cases wi with
       | mk t v => simp only at hty hv; subst hty hv; rfl
     simp only [hty, ↓reduceIte, hv, _root_.decide_true]
+    ihave ⟨%b, #Hbf, #Hf0⟩ := Hfl $$ %bw %hwi
     wp_auto
-    ihave Hf := Hfl $$ %bw %(out ++ (fmt.hexadecimal (sint.Z p.len) ++ go!"\r\n") ++ xs ++
-      go!"\r\n") %hwi
+    ihave Hf := Hf0 $$ %(out ++ (fmt.hexadecimal (sint.Z p.len) ++ go!"\r\n") ++ xs ++
+      go!"\r\n")
     wp_apply Hf $$ [$HW] as %err3 Hpost
     iunfold sinkPost at Hpost
     rw [List.append_nil] at *

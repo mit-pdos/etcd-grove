@@ -135,8 +135,6 @@ theorem grpc.clientTransportStream.Write.wp_proof
   obtain ⟨rfl, hfl⟩ := hmsg
   simp only [decide_true, Bool.not_true]
   (try wp_auto)
-  rw [method_unfold (t := go.GoType.PointerType google_golang_org.grpc.mem.BufferSlice.ty) (m := go!"Len")]
-  (try wp_auto)
   wp_apply wp_Len data k chunks $$ Hdata as Hdata
   rw [hfl]
   (try wp_auto)
@@ -158,9 +156,6 @@ theorem grpc.clientTransportStream.Write.wp_proof
        · iunfold cliWriteFacts at HF
          icases HF with ⟨⟨%h, -⟩, -⟩
          ipureintro; exact h.1
-       rw [method_unfold (t := go.GoType.PointerType google_golang_org.grpc.mem.BufferSlice.ty)
-         (m := go!"Materialize")]
-       (try wp_auto)
        wp_apply wp_Materialize data k chunks (by rw [hflat]; omega) $$ Hdata as %out ⟨Hdata, Hout, -⟩
        (try wp_auto)
        ihave HN0 : (zero_val GoSlice ↦* ([] : List w8) : IProp GF) $$ []
@@ -173,8 +168,6 @@ theorem grpc.clientTransportStream.Write.wp_proof
     | (icases Hmsg with %hmsg
        obtain ⟨rfl, hfl⟩ := hmsg
        simp only [decide_true, Bool.not_true]
-       (try wp_auto)
-       rw [method_unfold (t := go.GoType.PointerType google_golang_org.grpc.mem.BufferSlice.ty) (m := go!"Len")]
        (try wp_auto)
        wp_apply wp_Len data k chunks $$ Hdata as Hdata
        rw [hfl]

@@ -111,8 +111,6 @@ theorem State.isGarbage.wp_proof
       wp_apply wp_load_at _ _ v hk0 $$ [Hv]
       · iexact Hv
       try wp_auto
-      rw [github_com.hashicorp.raft.examples.antithesis.check.Fact.TypeAssumptions.ptr_Equal_unfold.method_unfold]
-      wp_auto
       wp_apply wp_Equal gf f gm m $$ [Hf Hm]
       · isplitl [Hf]
         · iexact Hf

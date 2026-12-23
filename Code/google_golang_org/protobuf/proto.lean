@@ -325,7 +325,7 @@ noncomputable def UnmarshalOptions.Unmarshal.impl [GooseExts] [GoGlobalContext] 
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType UnmarshalOptions.ty) go!"modelUnmarshal"))) (Var "o")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve UnmarshalOptions.ty go!"modelUnmarshal"))) (App (Val (GoInstruction (GoLoad UnmarshalOptions.ty))) (Var "o"))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -426,7 +426,7 @@ noncomputable def MarshalOptions.Marshal.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
   (Let "$a1" (App (Val (GoInstruction (GoLoad pbModelMessage.ty))) (Var "x"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MarshalOptions.ty) go!"modelMarshal"))) (Var "o")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve MarshalOptions.ty go!"modelMarshal"))) (App (Val (GoInstruction (GoLoad MarshalOptions.ty))) (Var "o"))) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -524,7 +524,7 @@ noncomputable def MarshalOptions.MarshalAppend.impl [GooseExts] [GoGlobalContext
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
   (Let "$a1" (Let "$a0" (App (Val (GoInstruction (Convert Message.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad Message.ty))) (Var "m")))
   (App (App (Val (GoInstruction (FuncResolve modelOf []))) (Val #())) (Var "$a0")))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MarshalOptions.ty) go!"modelMarshal"))) (Var "o")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve MarshalOptions.ty go!"modelMarshal"))) (App (Val (GoInstruction (GoLoad MarshalOptions.ty))) (Var "o"))) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")

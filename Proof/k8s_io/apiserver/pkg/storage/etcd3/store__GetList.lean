@@ -97,7 +97,7 @@ def pgFacts [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     0 ≤ sint.Z nev ∧ sint.nat nev ≤ m
 
 set_option maxHeartbeats 8000000 in
-theorem store.GetList.wp_proof
+theorem store.GetList.wp_proof [HasExt reflectExt]
     (wp_KindCompare : reflect.KindCompare.spec (GF := GF) (hG := hG))
     (wp_prepareKey : store.prepareKey.spec (GF := GF) (hG := hG))
     (wp_pagedChunks : store.pagedChunks.spec (GF := GF) (hG := hG))
@@ -216,7 +216,7 @@ theorem store.GetList.wp_proof
     ipureintro; exact Hipn
   obtain ⟨rfl, Hrv⟩ := Hre
   (try wp_auto)
-  wp_apply (wp_Kind v_ptr _ rv c.S.objTy (L.itemsRef pl)) $$ [$v] as v
+  wp_apply (wp_Kind rv c.S.objTy (L.itemsRef pl)) $$ []
   · iframe #
     ipureintro; exact Hrv
   (try wp_auto)
@@ -372,7 +372,7 @@ theorem store.GetList.wp_proof
       subst hpl
       (try wp_auto)
       icases persistent_entails_left (L.itemsAt_wf _ _) $$ Hits with ⟨Hits, %Hiw⟩
-      wp_apply (wp_Len v_ptr _ _ rv c.S.objTy (L.itemsRef pl') sl') $$ [$v $Hip] as ⟨v, Hip⟩
+      wp_apply (wp_Len _ rv c.S.objTy (L.itemsRef pl') sl') $$ [$Hip] as Hip
       · iframe #
         ipureintro; exact Hrv
       (try wp_auto)
@@ -443,7 +443,7 @@ theorem store.GetList.wp_proof
       simp only
       wp_auto
       icases persistent_entails_left (L.itemsAt_wf _ _) $$ Hits with ⟨Hits, %Hiw⟩
-      wp_apply (wp_Len v_ptr _ _ rv c.S.objTy (L.itemsRef pl) sl) $$ [$v $Hip] as ⟨v, Hip⟩
+      wp_apply (wp_Len _ rv c.S.objTy (L.itemsRef pl) sl) $$ [$Hip] as Hip
       · iframe #
         ipureintro; exact Hrv
       (try wp_auto)
@@ -938,7 +938,7 @@ theorem store.GetList.wp_proof
             · rw [show decide (sint.Z (W64 0) < sint.Z opts.Predicate'.Limit') = true from
                 decide_eq_true hp]
               wp_auto
-              wp_apply (wp_Len v_ptr _ _ rv c.S.objTy (L.itemsRef pl) sl') $$ [$v $Hip] as ⟨v, Hip⟩
+              wp_apply (wp_Len _ rv c.S.objTy (L.itemsRef pl) sl') $$ [$Hip] as Hip
               · iframe #
                 ipureintro; exact Hrv
               (try wp_auto)

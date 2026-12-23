@@ -4,7 +4,7 @@ Proof of `Spec/go_etcd_io/etcd/client/v3/watchGRPCStream__recordBufWait.lean` (t
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__recordBufWait
-public import Spec.time.Time__IsZero
+public import Perennial.Spec.time.Time__IsZero
 public import Spec.go_etcd_io.etcd.client.v3.blockLogger__recordWait
 public import Spec.go_etcd_io.etcd.client.v3.watcherStream__resetBufWait
 public import Perennial.Proof.time
@@ -37,8 +37,6 @@ theorem watchGRPCStream.recordBufWait.wp_proof
     watchGRPCStream.recordBufWait.spec (GF := GF) (hG := hG) := by
   intro wgs ws lg bl dq t q rv b
   wp_start as ⟨#Hlg, Hbl, Hok, Ht, HA⟩
-  ihave #Ptime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
-  · iPkgInit
   wp_auto
   wp_if_destruct
   · iapply HΦ; iframe
@@ -51,7 +49,8 @@ theorem watchGRPCStream.recordBufWait.wp_proof
       icases Hbl' with ⟨%nowf, %lf, %iv, %th, %Hnn, #Hiv, #Hth, #Hnow, #Hlf, #Hnowf, #Hlff, #Hmu⟩
       rw [decide_eq_false Hnn]
       wp_auto
-      wp_apply wp_IsZero $$ [$Ptime $Ht] as %bz ⟨-, Ht⟩
+      wp_apply wp_IsZero
+      generalize decide (t.wall' = W64 0 ∧ t.ext' = W64 0) = bz
       cases bz
       · wp_auto
         wp_apply Hnowf as %tn

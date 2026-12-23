@@ -115,7 +115,7 @@ theorem apply.Apply.wp_proof
     · ipureintro; exact Hwn
     iexists raftReq_ptr
     iframe #
-    ipureintro; exact apply.irrDecode_utf8 _ rq Hdec
+    ipureintro; exact apply.irrDecode_utf8 _ rq Hdec.1
   subst Hui
   generalize hsk : (!need && !decide (lt = null)) = sk
   have hskt : sk = true → rq.txn.isSome = true := by

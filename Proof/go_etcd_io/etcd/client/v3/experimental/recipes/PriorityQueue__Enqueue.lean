@@ -27,7 +27,7 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.experimental.recipes.Assumptions]
 
-theorem PriorityQueue.Enqueue.wp_proof (hNSK : newSequentialKV.spec (GF := GF) (hG := hG)) :
+theorem PriorityQueue.Enqueue.wp_proof [HasExt reflectExt] (hNSK : newSequentialKV.spec (GF := GF) (hG := hG)) :
     PriorityQueue.Enqueue.spec (GF := GF) (hG := hG) := by
   intro q client key val pr lo
   wp_start as ⟨Hlt, #Hq, #Hlo, %Hv⟩

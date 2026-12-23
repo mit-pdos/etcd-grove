@@ -71,7 +71,7 @@ variable [bvi : go.BasicIntoValInj] [NaInvG GF]
 /-- Net's net/rpc client specs, for the kit's rpc clients (`Craq/Hyps.lean`'s `RpcClientSpecs`):
 `Client.Call`, `Client.Close`, and models-rpc-http's `DialHTTP` (over `DialHTTPPath` and net/http's
 `ReadResponse`, with Perennial's `strings.Cut`/`TrimLeft`). -/
-instance rpcClientSpecs : RpcClientSpecs GF :=
+instance rpcClientSpecs [HasExt reflectExt] : RpcClientSpecs GF :=
   ⟨net.rpc.Client.Call.wp_plain, net.rpc.Client.Close.wp,
     net.rpc.DialHTTP.wp_plain⟩
 
@@ -82,19 +82,19 @@ theorem nodeLaws : NodeP.Laws (GF := GF) :=
     roleHalf_update.holds, nlog_covers.holds, nlog_covers_le.holds, nlog_append.holds,
     covers_mono.holds, cvOf_append.holds, cvOf_commit.holds⟩
 
-theorem wp_NewNodeClient : netrpc.wp_NewNodeClient.spec (GF := GF) (hG := hG) :=
+theorem wp_NewNodeClient [HasExt reflectExt] : netrpc.wp_NewNodeClient.spec (GF := GF) (hG := hG) :=
   let L := craqCodecLaws (GF := GF) (hG := hG)
   netrpcP.netrpc.NewNodeClient.wp_proof L.enc_EmptyArgs L.enc_WriteArgs L.enc_CommitArgs L.enc_string
     L.enc_NodeMeta L.enc_PropagateRequest L.dec_EmptyReply L.dec_VersionResponse L.dec_Item
     L.dec_PropagateResponse
 
-theorem factory : netrpc.factory.spec (GF := GF) (hG := hG) :=
+theorem factory [HasExt reflectExt] : netrpc.factory.spec (GF := GF) (hG := hG) :=
   let L := craqCodecLaws (GF := GF) (hG := hG)
   netrpcP.factory L.enc_EmptyArgs L.enc_WriteArgs L.enc_CommitArgs L.enc_string
     L.enc_NodeMeta L.enc_PropagateRequest L.dec_EmptyReply L.dec_VersionResponse L.dec_Item
     L.dec_PropagateResponse
 
-theorem wp_NewCoordinatorClient : netrpc.wp_NewCoordinatorClient.spec (GF := GF) (hG := hG) :=
+theorem wp_NewCoordinatorClient [HasExt reflectExt] : netrpc.wp_NewCoordinatorClient.spec (GF := GF) (hG := hG) :=
   let L := craqCodecLaws (GF := GF) (hG := hG)
   netrpcP.netrpc.NewCoordinatorClient.wp_proof L.enc_string L.enc_ClientWriteArgs L.dec_NodeMeta
     L.dec_EmptyReply
@@ -128,7 +128,7 @@ theorem wp_Node [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [LogSpecs
     net.http.ListenAndServe.wp_rpc wp_awaitConf
     (fun cfg a => nodeSpec_errOk cfg.γ cfg.chain a)
 
-theorem wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [LogSpecs GF] [ρ : RemoteGS] [craq_dist.DeployCfg] :
+theorem wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [LogSpecs GF] [ρ : RemoteGS] [craq_dist.DeployCfg] [HasExt reflectExt] :
     Client.spec (GF := GF) (hG := hG) :=
   Client.wp_proof wp_WellFormed wp_awaitConf net.rpc.SetCodec.wp wp_NewNodeClient
     wp_NewCoordinatorClient Codec.wp_proof EtcdGrove.remote.wp_ServeClient

@@ -11,7 +11,7 @@ public import Perennial.Spec.time.Now
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
 public import Perennial.Spec.sync.atomic.LoadInt32
-public import Net.Spec.net.Conn__Close
+public import Net.Spec.net.EmbeddedConn__Close
 import all Chord.Proof.github_com.armon.go_chord.Api
 
 @[expose] public section
@@ -38,7 +38,7 @@ theorem TCPTransport.returnConn.wp_proof [ExtSemantics clockExt] [ClockSemOk] [H
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
     (wp_LoadInt32 : sync.atomic.LoadInt32.spec (GF := GF) (hG := hG))
-    (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG)) :
+    (wp_Close : net.conn.Close.spec (GF := GF) (hG := hG)) :
     TCPTransport.returnConn.spec (GF := GF) (hG := hG) := by
   intro ok t host o
   wp_start as ⟨#Hout, Hpc⟩

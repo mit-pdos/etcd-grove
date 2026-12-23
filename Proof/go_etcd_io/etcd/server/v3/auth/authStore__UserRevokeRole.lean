@@ -5,6 +5,7 @@ counterpart). The loop over the user's roles keeps those other than the revoked 
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.auth.RecSize
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__UserRevokeRole
 public import Proof.go_etcd_io.etcd.server.v3.auth.AdminBatch
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__refreshRangePermCache
@@ -195,7 +196,7 @@ theorem auth.authStore.UserRevokeRole.wp_proofBatch
     iexists eUNF; iframe HeUNF; ipureintro; rfl
   ihave Hu' := auth.userOut_some_named _ st0 name Hif $$ Hu
   icases Hu' with ⟨%roles, %ur, %Hur, Hu⟩
-  obtain ⟨Hlook, Hurn, Hurr, Hsorted, Hunp, Hukn⟩ := Hur
+  obtain ⟨Hlook, Hurn, Hurr, Hsorted, Hunp, Hukn, Hule⟩ := Hur
   iunfold ownUser at Hu
   icases Hu with ⟨%ums, %unm, %upw, %url, %uo, %usc, Hup, #Hunm, #Hupw, #Hurl, #Huo⟩
   ihave %Hrespnn := typedPointsto_not_null _ _ _ $$ Hup
@@ -345,7 +346,8 @@ theorem auth.authStore.UserRevokeRole.wp_proofBatch
     ipureintro
     refine ⟨trivial, by decide, Hukn, hsorted', by
         rw [Hurn]; exact List.length_pos_iff.2 ((stepOk_at (Hok en) st0 Hl0).2.2.2.1 name (by rw [Hlook]; rfl)),
-      by rw [Hurn]; exact Hnamelen st0 Hl0 name (by rw [Hlook]; rfl), fun x hx => ?_⟩
+      by rw [Hurn]; exact Hnamelen st0 Hl0 name (by rw [Hlook]; rfl),
+      by rw [hroles']; exact userEncode_lt_filter ur _ Hule, fun x hx => ?_⟩
     rw [hroles'] at hx
     exact (stepOk_at (Hok en) st0 Hl0).2.2.1 name roles Hlook x (Hurr ▸ (List.mem_filter.1 hx).1)
   inext

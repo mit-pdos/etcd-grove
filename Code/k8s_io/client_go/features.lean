@@ -11,6 +11,7 @@ public import Code.k8s_io.apimachinery.pkg.util.runtime
 public import Code.k8s_io.klog.v2
 public import Perennial.Code.context
 public import Code.k8s_io.apimachinery.pkg.util.version
+public import Code.github_com.go_logr.logr
 public import Perennial.Golang.Defn
 public import TrustedCode.k8s_io.client_go.features
 
@@ -506,7 +507,7 @@ noncomputable def envVarFeatureGates.getEnabledMapFromEnvVar.impl [GooseExts] [G
   (Let "$sl3" (App (Val (GoInstruction (Convert go.bool go.any))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef FeatureSpec.ty go!"Default"))) (Var "featureSpec"))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2"))), (KeyedElement none (ElementExpression go.any (Var "$sl3")))]))))))
   (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"Info"))) (Let "$a0" (Val #(W64 1))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.go_logr.logr.Logger.ty) go!"V"))) (Var "logger")) (Var "$a0")))) (Var "$a0")) (Var "$a1")))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.klog.v2.Logger.ty go!"V"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.Logger.ty))) (Var "logger"))) (Var "$a0")))) (Var "$a0")) (Var "$a1")))))))
   (Let "__p" (App (App (Val (map.lookup2 Feature.ty go.bool)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty go.bool)))) (Var "featureGatesState"))) (App (Val (GoInstruction (GoLoad Feature.ty))) (Var "feature")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -527,7 +528,7 @@ noncomputable def envVarFeatureGates.getEnabledMapFromEnvVar.impl [GooseExts] [G
   (Let "$sl3" (App (Val (GoInstruction (Convert go.bool go.any))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "featureState")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2"))), (KeyedElement none (ElementExpression go.any (Var "$sl3")))]))))))
   (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"Info"))) (Let "$a0" (Val #(W64 1))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.go_logr.logr.Logger.ty) go!"V"))) (Var "logger")) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.klog.v2.Logger.ty go!"V"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.Logger.ty))) (Var "logger"))) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -1249,6 +1250,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_klog_Assumption : _root_.Perennial.k8s_io.klog.v2.Assumptions
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_version_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.util.version.Assumptions
+  import_logr_Assumption : _root_.Perennial.github_com.go_logr.logr.Assumptions
 
 attribute [instance] Assumptions.envVarFeatureGates_instance
   Assumptions.prerelease_instance
@@ -1277,6 +1279,7 @@ attribute [instance] Assumptions.envVarFeatureGates_instance
   Assumptions.import_klog_Assumption
   Assumptions.import_context_Assumption
   Assumptions.import_version_Assumption
+  Assumptions.import_logr_Assumption
 
 end k8s_io.client_go.features
 

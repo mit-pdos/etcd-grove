@@ -92,8 +92,9 @@ local macro "vc_rest" : tactic => `(tactic| (
     ihave Htrk := ownTrackerM_assemble tv2 cfg prs m $$ [$(frameH `Htv2) $(frameH `Hpair)]
     wp_apply wp_ccLJ ccp dq' cc $$ [$(frameH `HpbI) $(frameH `Hcc)] as Hcc
     wp_if_destruct
-    · wp_apply wp_LeaveJoint chg_ptr _ m (.v2 cc) (DFrac.own 1)
-        (by simp only [ccV2Of]; rw [Hif.1, Hif.2]) $$ [$(frameH `HccI) $(frameH `chg) $(frameH `Htrk)] as %cfg' %prs' %err' ⟨chg, Htrk, Hr⟩
+    · wp_apply wp_LeaveJoint
+            (confchange.Changer.mk { tv2 with Config' := cfg, Progress' := prs } (W64 1)) m (.v2 cc)
+        (by simp only [ccV2Of]; rw [Hif.1, Hif.2]) $$ [$(frameH `HccI) $(frameH `Htrk)] as %cfg' %prs' %err' ⟨Htrk, Hr⟩
       try wp_auto
       vc_finish
     · cases Hej' : enterJointOf cc.transition cc.changes.length with
@@ -108,17 +109,19 @@ local macro "vc_rest" : tactic => `(tactic| (
         wp_if_destruct
         · try wp_auto
           wp_apply wp_ccGC.1 ccp dq' cc $$ [$(frameH `HpbI) $(frameH `Hcc)] as %chs %ls ⟨Hchs, #Hccs, Hccb⟩
-          wp_apply wp_Simple chg_ptr _ m (.v2 cc) cc.transition cc.changes al chs ls
-            (DFrac.own 1) dq' rfl Hif Hej' $$ [$(frameH `HccI) $(frameH `chg) $(frameH `Hchs) $(frameH `Hccs) $(frameH `Htrk)]
-            as %cfg' %prs' %err' ⟨chg, Hchs, Htrk, Hr⟩
+          wp_apply wp_Simple
+            (confchange.Changer.mk { tv2 with Config' := cfg, Progress' := prs } (W64 1)) m (.v2 cc) cc.transition cc.changes al chs ls
+            dq' rfl Hif Hej' $$ [$(frameH `HccI) $(frameH `Hchs) $(frameH `Hccs) $(frameH `Htrk)]
+            as %cfg' %prs' %err' ⟨Hchs, Htrk, Hr⟩
           ihave Hcc := Hccb $$ Hchs
           try wp_auto
           vc_finish
         · try wp_auto
           wp_apply wp_ccGC.1 ccp dq' cc $$ [$(frameH `HpbI) $(frameH `Hcc)] as %chs %ls ⟨Hchs, #Hccs, Hccb⟩
-          wp_apply wp_EnterJoint chg_ptr _ m (.v2 cc) cc.transition cc.changes al chs ls
-            (DFrac.own 1) dq' rfl Hej' $$ [$(frameH `HccI) $(frameH `chg) $(frameH `Hchs) $(frameH `Hccs) $(frameH `Htrk)]
-            as %cfg' %prs' %err' ⟨chg, Hchs, Htrk, Hr⟩
+          wp_apply wp_EnterJoint
+            (confchange.Changer.mk { tv2 with Config' := cfg, Progress' := prs } (W64 1)) m (.v2 cc) cc.transition cc.changes al chs ls
+            dq' rfl Hej' $$ [$(frameH `HccI) $(frameH `Hchs) $(frameH `Hccs) $(frameH `Htrk)]
+            as %cfg' %prs' %err' ⟨Hchs, Htrk, Hr⟩
           ihave Hcc := Hccb $$ Hchs
           try wp_auto
           vc_finish

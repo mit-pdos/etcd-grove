@@ -51,6 +51,8 @@ public import Code.google_golang_org.grpc.tap
 public import Code.google_golang_org.grpc.internal.serviceconfig
 public import Perennial.Code.sync.atomic
 public import Perennial.Code.bytes
+public import Code.google_golang_org.genproto.googleapis.rpc.status
+public import Code.google_golang_org.protobuf.types.known.anypb
 public import Perennial.Golang.Defn
 public import TrustedCode.google_golang_org.grpc
 

@@ -302,9 +302,6 @@ theorem RunAuth.wp_proof
   wp_apply (client.wp_WithTimeout_bgMd hWT wp_ErrAny hAs _) $$ []
     as %ectx %ecd %ecancel ⟨#Hecancel, #Hectx, #Hece, -, #Heout, -⟩
   (try wp_auto)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  (try wp_auto)
   ihave #Hopts0 := optsAt_nil (GF := GF)
   ihave #Hwend := akHist_writeAuD Γ.kv (principalOf rcfg) (.put (client.putKeyOp endKey go!"end")) Lset
     (opHistOk_endPut _) $$ Hhist

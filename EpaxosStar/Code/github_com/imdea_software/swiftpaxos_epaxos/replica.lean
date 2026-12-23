@@ -723,7 +723,7 @@ noncomputable def Quorum.Equals.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (Var "r"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Quorum.ty) go!"Contains"))) (Var "q2")) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve Quorum.ty go!"Contains"))) (App (Val (GoInstruction (GoLoad Quorum.ty))) (Var "q2"))) (Var "$a0"))))
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -815,7 +815,7 @@ noncomputable def NewQuorumSystem.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "ballot") (Var "$r0")))))))))
   (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "leader")) (App (Val (GoInstruction (GoLoad go.int32))) (Var "l"))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad Quorum.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Quorum.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Quorum.ty)))) (Var "AQs")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Quorum.ty) go!"Equals"))) (Var "q")) (Var "$a0")))))
+  (App (App (Val (GoInstruction (MethodResolve Quorum.ty go!"Equals"))) (App (Val (GoInstruction (GoLoad Quorum.ty))) (Var "q"))) (Var "$a0")))))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
   (Val #()))))))
@@ -973,7 +973,7 @@ noncomputable def QuorumSystem.BallotOf.impl [GooseExts] [GoGlobalContext] : val
   (Let "leader" (App (Val (GoInstruction (GoAlloc go.int32))) (Var "leader"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (Var "leader"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad Quorum.ty))) (Var "q"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType QuorumSet.ty) go!"BallotOf"))) (App (Val (GoInstruction (StructFieldRef QuorumSystem.ty go!"qs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType QuorumSystem.ty)))) (Var "sys")))) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve QuorumSet.ty go!"BallotOf"))) (App (Val (GoInstruction (GoLoad QuorumSet.ty))) (App (Val (GoInstruction (StructFieldRef QuorumSystem.ty go!"qs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType QuorumSystem.ty)))) (Var "sys"))))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -990,7 +990,7 @@ noncomputable def QuorumSystem.AQ.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "sys" (App (Val (GoInstruction (GoAlloc QuorumSystem.ty))) (Var "sys"))
   (Let "ballot" (App (Val (GoInstruction (GoAlloc go.int32))) (Var "ballot"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (Var "ballot"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType QuorumSet.ty) go!"AQ"))) (App (Val (GoInstruction (StructFieldRef QuorumSystem.ty go!"qs"))) (Var "sys"))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve QuorumSet.ty go!"AQ"))) (App (Val (GoInstruction (GoLoad QuorumSet.ty))) (App (Val (GoInstruction (StructFieldRef QuorumSystem.ty go!"qs"))) (Var "sys")))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1390,7 +1390,7 @@ noncomputable def QuorumSet.BallotOf.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad Quorum.ty))) (Var "q"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Quorum.ty) go!"Equals"))) (Var "qj")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Quorum.ty go!"Equals"))) (App (Val (GoInstruction (GoLoad Quorum.ty))) (Var "qj"))) (Var "$a0")))
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoOp GoMul go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "qid")) (App (Val (GoInstruction (Convert go.int go.int32))) (Let "$a0" (App (Val (GoInstruction (GoLoad QuorumSet.ty))) (Var "qs"))
   (App (App (Val (GoInstruction (FuncResolve go.len [QuorumSet.ty]))) (Val #())) (Var "$a0")))))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "leader"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1471,7 +1471,7 @@ noncomputable def subsets.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "exists"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Quorum.ty) go!"copy"))) (Var "q")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve Quorum.ty go!"copy"))) (App (Val (GoInstruction (GoLoad Quorum.ty))) (Var "q"))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (Var "repId"))
@@ -1746,12 +1746,12 @@ noncomputable def Replica.ConnectToPeers.impl [GooseExts] [GoGlobalContext] : va
   (Let "$a0" (Val #(go!"Node list %v"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.string) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"PeerAddrList"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"Replica %d: done connecting to peers"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int32 go.any))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (Fst (App (Val (chan.receive go.bool)) (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv go.bool)))) (Var "done"))))))))
   (Let "$r0" (Val #(W64 0))
@@ -1774,7 +1774,7 @@ noncomputable def Replica.ConnectToPeers.impl [GooseExts] [GoGlobalContext] : va
   (Let "$a0" (Val #(go!"OUT Connected to %d"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1")))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.bufio.Writer.ty)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.bufio.Writer.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.bufio.Writer.ty))))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"PeerWriters"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -1797,7 +1797,7 @@ noncomputable def Replica.ConnectToPeers.impl [GooseExts] [GoGlobalContext] : va
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!"Write id error:")))
   (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -1807,7 +1807,7 @@ noncomputable def Replica.ConnectToPeers.impl [GooseExts] [GoGlobalContext] : va
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "bs"))
   (Let "$a1" (App (Val (GoInstruction (Convert go.int32 go.uint32))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"PutUint32"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"PutUint32"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0")) (Var "$a1"))))))))
   (App (App (App (Val doFor) (Lam BAnon
   (Val #true))) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1876,7 +1876,7 @@ noncomputable def Replica.ConnectToPeersNoListeners.impl [GooseExts] [GoGlobalCo
   (Let "$a0" (Val #(go!"Replica id: %d. Done connecting to peers\n"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int32 go.any))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1")))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1")))))))
   (App (Val doExecute)
   (Fst (App (Val (chan.receive go.bool)) (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv go.bool)))) (Var "done"))))))))
   (Let "$r0" (Val #(W64 0))
@@ -1916,7 +1916,7 @@ noncomputable def Replica.ConnectToPeersNoListeners.impl [GooseExts] [GoGlobalCo
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!"Write id error:")))
   (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -1926,7 +1926,7 @@ noncomputable def Replica.ConnectToPeersNoListeners.impl [GooseExts] [GoGlobalCo
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "bs"))
   (Let "$a1" (App (Val (GoInstruction (Convert go.int32 go.uint32))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"PutUint32"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"PutUint32"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0")) (Var "$a1"))))))))
   (App (App (App (Val doFor) (Lam BAnon
   (Val #true))) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2004,7 +2004,7 @@ noncomputable def Replica.WaitForClientConnections.impl [GooseExts] [GoGlobalCon
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!"Accept error:")))
   (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -2016,7 +2016,7 @@ noncomputable def Replica.WaitForClientConnections.impl [GooseExts] [GoGlobalCon
   (App (Val doExecute)
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!"Waiting for client connections")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))))
   (Val #()))))
 
 /-- go: replica.go:220:19 -/
@@ -2055,7 +2055,7 @@ noncomputable def Replica.SendMsg.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a0" (Val #(go!"Connection to %d lost!"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int32 go.any))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "peerId")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -2106,7 +2106,7 @@ noncomputable def Replica.SendClientMsg.impl [GooseExts] [GoGlobalContext] : val
   (Let "$a0" (Val #(go!"Connection to client %d lost!"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int32 go.any))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "id")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -2154,7 +2154,7 @@ noncomputable def Replica.SendMsgNoFlush.impl [GooseExts] [GoGlobalContext] : va
   (Let "$a0" (Val #(go!"Connection to %d lost!"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int32 go.any))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "peerId")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -2237,7 +2237,7 @@ noncomputable def Replica.SendBeacon.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a0" (Val #(go!"Connection to %d lost!"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int32 go.any))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "peerId")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -2290,7 +2290,7 @@ noncomputable def Replica.ReplyBeacon.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$a0" (Val #(go!"Connection to %d lost!"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int32 go.any))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.replica.defs.GBeacon.ty go!"Rid"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.replica.defs.GBeacon.ty)))) (Var "beacon")))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -2452,7 +2452,7 @@ noncomputable def Replica.ComputeClosestPeers.impl [GooseExts] [GoGlobalContext]
   (Let "$sl2" (App (Val (GoInstruction (Convert go.float64 go.any))) (App (Val (GoInstruction (GoLoad go.float64))) (Var "lat")))
   (Let "$sl3" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!"ms")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2"))), (KeyedElement none (ElementExpression go.any (Var "$sl3")))]))))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"M"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Val #()))))))
   (App (Val doExecute)
@@ -2641,7 +2641,7 @@ noncomputable def Replica.waitForPeerConnections.impl [GooseExts] [GoGlobalConte
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!"Accept error:")))
   (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -2678,7 +2678,7 @@ noncomputable def Replica.waitForPeerConnections.impl [GooseExts] [GoGlobalConte
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"PeerAddrList"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))))))))
   (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Fatal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Fatal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))))
   (Lam BAnon
   (Val #()))))))
   (App (Val doExecute)
@@ -2754,7 +2754,7 @@ noncomputable def Replica.serveConn.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a0" (Val #(go!"IN Connected to %d"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.uint32 go.any))) (App (Val (GoInstruction (GoLoad go.uint32))) (Var "id")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"M"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Val #()))))))
   (App (Val doExecute)
@@ -2802,7 +2802,7 @@ noncomputable def Replica.serveConn.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!"Connection establish error:")))
   (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -2995,7 +2995,7 @@ noncomputable def Replica.replicaListener.impl [GooseExts] [GoGlobalContext] : v
   (Let "$sl2" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!" from ")))
   (Let "$sl3" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (Var "rid")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2"))), (KeyedElement none (ElementExpression go.any (Var "$sl3")))]))))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Fatal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Fatal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "exists") (Var "$r1")))))))
   (App (Val doExecute)
@@ -3072,7 +3072,7 @@ noncomputable def Replica.clientListener.impl [GooseExts] [GoGlobalContext] : va
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!"Client down")))
   (Let "$sl1" (App (Val (GoInstruction (Convert _root_.Perennial.net.Addr.ty go.any))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"RemoteAddr"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "conn"))) (Val #())))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0"))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "conn"))) (Val #()))))))
   (App (App (App (Val doFor) (Lam BAnon
@@ -3238,7 +3238,7 @@ noncomputable def Replica.clientListener.impl [GooseExts] [GoGlobalContext] : va
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!"Error: received unknown client message ")))
   (Let "$sl1" (App (Val (GoInstruction (Convert go.byte go.any))) (App (Val (GoInstruction (GoLoad go.byte))) (Var "msgType")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Fatal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Fatal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "exists") (Var "$r1")))))))
   (App (Val doExecute)
@@ -3277,7 +3277,7 @@ noncomputable def Replica.clientListener.impl [GooseExts] [GoGlobalContext] : va
   (Let "$sl3" (App (Val (GoInstruction (Convert go.bool go.any))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"LRead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))))
   (Let "$sl4" (App (Val (GoInstruction (Convert go.string go.any))) (Val #(go!")")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2"))), (KeyedElement none (ElementExpression go.any (Var "$sl3"))), (KeyedElement none (ElementExpression go.any (Var "$sl4")))])))))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty) go!"Println"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.dlog.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"M"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Val #()))))))))
   (App (Val doExecute)
@@ -3557,7 +3557,7 @@ noncomputable def Sender.SendToAll.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.rpc.Serializable.ty))) (Var "msg"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint8))) (Var "rpc"))
   (Let "$a2" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val UntypedNil))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sender.ty) go!"SendToAllAndFree"))) (Var "s")) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve Sender.ty go!"SendToAllAndFree"))) (App (Val (GoInstruction (GoLoad Sender.ty))) (Var "s"))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))))
   (Val #())))))
 
 /-- go: sender.go:129:17 -/
@@ -3576,7 +3576,7 @@ noncomputable def Sender.SendToAllExecpt.impl [GooseExts] [GoGlobalContext] : va
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.rpc.Serializable.ty))) (Var "msg"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint8))) (Var "rpc"))
   (Let "$a3" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val UntypedNil))
-  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sender.ty) go!"SendToAllExecptAndFree"))) (Var "s")) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve Sender.ty go!"SendToAllExecptAndFree"))) (App (Val (GoInstruction (GoLoad Sender.ty))) (Var "s"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))))
   (Val #()))))))
 
 /-- go: sender.go:133:17 -/
@@ -3595,7 +3595,7 @@ noncomputable def Sender.SendToQuorum.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.rpc.Serializable.ty))) (Var "msg"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint8))) (Var "rpc"))
   (Let "$a3" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val UntypedNil))
-  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sender.ty) go!"SendToQuorumAndFree"))) (Var "s")) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve Sender.ty go!"SendToQuorumAndFree"))) (App (Val (GoInstruction (GoLoad Sender.ty))) (Var "s"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))))
   (Val #()))))))
 
 /-- go: sender.go:137:17 -/
@@ -3614,7 +3614,7 @@ noncomputable def Sender.SendExcept.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.rpc.Serializable.ty))) (Var "msg"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint8))) (Var "rpc"))
   (Let "$a3" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val UntypedNil))
-  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sender.ty) go!"SendExceptAndFree"))) (Var "s")) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve Sender.ty go!"SendExceptAndFree"))) (App (Val (GoInstruction (GoLoad Sender.ty))) (Var "s"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))))
   (Val #()))))))
 
 /-- go: sender.go:141:17 -/
@@ -3633,7 +3633,7 @@ noncomputable def Sender.SendToClient.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.rpc.Serializable.ty))) (Var "msg"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint8))) (Var "rpc"))
   (Let "$a3" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val UntypedNil))
-  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sender.ty) go!"SendToClientAndFree"))) (Var "s")) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve Sender.ty go!"SendToClientAndFree"))) (App (Val (GoInstruction (GoLoad Sender.ty))) (Var "s"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))))
   (Val #()))))))
 
 /-- go: sender.go:145:17 -/
@@ -3652,7 +3652,7 @@ noncomputable def Sender.SendTo.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.rpc.Serializable.ty))) (Var "msg"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint8))) (Var "rpc"))
   (Let "$a3" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val UntypedNil))
-  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sender.ty) go!"SendToAndFree"))) (Var "s")) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve Sender.ty go!"SendToAndFree"))) (App (Val (GoInstruction (GoLoad Sender.ty))) (Var "s"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))))
   (Val #()))))))
 
 /-- go: sender.go:149:6 -/
@@ -3782,7 +3782,7 @@ noncomputable def sendToQuorum.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"M"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Val #()))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (Var "p"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Quorum.ty) go!"Contains"))) (Var "q")) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve Quorum.ty go!"Contains"))) (App (Val (GoInstruction (GoLoad Quorum.ty))) (Var "q"))) (Var "$a0"))))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
   (Val #()))))))
@@ -3831,7 +3831,7 @@ noncomputable def sendExcept.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"M"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Val #()))))))
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (Var "p"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Quorum.ty) go!"Contains"))) (Var "q")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Quorum.ty go!"Contains"))) (App (Val (GoInstruction (GoLoad Quorum.ty))) (Var "q"))) (Var "$a0")))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
   (Val #()))))))

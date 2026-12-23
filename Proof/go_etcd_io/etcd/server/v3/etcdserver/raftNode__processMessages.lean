@@ -104,7 +104,7 @@ theorem wp_msgOwn_GetType' (wp_GetType : raftpb.Message.GetType.spec (GF := GF) 
     {{ RET #ty; msgOwn m dq st }} := by
   subst h; exact wp_msgOwn_GetType wp_GetType m dq st
 
-theorem raftNode.processMessages.wp_proof
+theorem raftNode.processMessages.wp_proof [HasExt reflectExt]
     (wp_GetTo : raftpb.Message.GetTo.spec (GF := GF) (hG := hG))
     (wp_GetType : raftpb.Message.GetType.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG))

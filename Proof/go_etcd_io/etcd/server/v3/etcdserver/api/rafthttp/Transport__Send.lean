@@ -13,7 +13,6 @@ public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetTo
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetType
 public import Spec.go_etcd_io.raft.v3.raftpb.MessageType__String
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.go_uber_org.zap.Logger__Debug
 public import Spec.go_uber_org.zap.String
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
@@ -61,7 +60,7 @@ theorem rafthttp.Transport.Send.wp_proof
     (hGetType : raftpb.Message.GetType.spec (GF := GF) (hG := hG))
     (hTypeString : raftpb.MessageType.String.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hDebug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG)) :
     rafthttp.Transport.Send.spec (GF := GF) (hG := hG) := by
@@ -207,7 +206,7 @@ theorem rafthttp.Transport.Send.wp_proof
              iunfold fmt.stringMethodSpec at HT
              wp_apply HT as %_)
           | "ID.String" => (wp_apply hIDString as %_ -)
-          | "*ID.String" => (wp_apply hIDStringPtr _ _ _ $$ [to] as %_ ⟨to, -⟩; iexact to)
+          | "ID.String" => (wp_apply hIDStringPtr as %_ -)
           | "zap.String" => (wp_apply hZString as %_ -)
           | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr;
               (ipureintro; rfl); iintro %_ ⟨-, -⟩)

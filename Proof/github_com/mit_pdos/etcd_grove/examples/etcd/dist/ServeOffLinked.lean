@@ -774,7 +774,7 @@ local instance grantPast_local_persistent (γ : GName) (k : KVNames) (P : List E
 /-- **`v3rpc.lessorGrantOkLM_server` from the lessor's mode alone** (#98 srvd-off, 2026-12-19): the grant at the
 lessor's history in the monotone mode needs of `lease.srvInv` only its mode (`lease.leaseGrantedAt_of_live`), which
 `srvLeaseRdN` keeps; not the peers' round tripper. -/
-theorem lessorGrantOkLM_of_mode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF)
+theorem lessorGrantOkLM_of_mode [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (S : IProp GF) (h : srvGrantsLeases E ρ) (hlm : ρ.rd.kv.lm ≠ .revocable) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       lease.lessorModeIs (mvcc.api.mvccLeases E.γ) true ∗

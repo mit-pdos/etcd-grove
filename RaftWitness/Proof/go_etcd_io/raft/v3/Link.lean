@@ -1021,7 +1021,7 @@ theorem tracker.ProgressTracker.wp_VoterNodes :
     tracker.ProgressTracker.VoterNodes.spec (GF := GF) (hG := hG) :=
   tracker.ProgressTracker.VoterNodes.wp_proof quorum.JointConfig.wp_IDs slices.wp_Sort
 
-theorem fmt.wp_Sprintf [StorageModel GF] :
+theorem fmt.wp_Sprintf [HasExt reflectExt] [StorageModel GF] :
     fmt.Sprintf.spec (GF := GF) (hG := hG) :=
   fmt.Sprintf.wp_proof
 
@@ -1029,7 +1029,7 @@ theorem strings.wp_Join [StorageModel GF] :
     strings.Join.spec (GF := GF) (hG := hG) :=
   strings.Join.wp_proof _root_.Perennial.strings.wp_Join
 
-theorem wp_newRaft [StorageModel GF] :
+theorem wp_newRaft [HasExt reflectExt] [StorageModel GF] :
     newRaft.spec (GF := GF) (hG := hG) :=
   newRaft.wp_proof Config.wp_validate wp_newLogWithSize tracker.wp_MakeProgressTracker wp_newReadOnly wp_traceInitState raftLog.wp_lastEntryID confchange.wp_Restore raft.wp_switchToConfig wp_assertConfStatesEquivalent wp_IsEmptyHardState raft.wp_loadState raftLog.wp_appliedTo raft.wp_becomeFollower tracker.ProgressTracker.wp_VoterNodes fmt.wp_Sprintf strings.wp_Join
 
@@ -1133,7 +1133,7 @@ theorem strconv.wp_FormatUint :
     strconv.FormatUint.spec (GF := GF) (hG := hG) :=
   strconv.FormatUint.wp_proof
 
-theorem tracker.ReplicationSet.wp_String [StorageModel GF] :
+theorem tracker.ReplicationSet.wp_String [HasExt reflectExt] [StorageModel GF] :
     tracker.ReplicationSet.String.spec (GF := GF) (hG := hG) :=
   tracker.ReplicationSet.String.wp_proof slices.wp_Sort strconv.wp_FormatUint strings.wp_Join fmt.wp_Sprintf
 
@@ -1161,7 +1161,7 @@ theorem raft.wp_appendEntry [StorageModel GF] :
     raft.appendEntry.spec (GF := GF) (hG := hG) :=
   raft.appendEntry.wp_proof raftLog.wp_lastIndex raft.wp_increaseUncommittedSize wp_traceReplicate raftLog.wp_append raft.wp_send proto.wp_CloneEntry raftpb.MessageType.wp_Enum
 
-theorem raft.wp_maybeStartNewSubterm [StorageModel GF] :
+theorem raft.wp_maybeStartNewSubterm [HasExt reflectExt] [StorageModel GF] :
     raft.maybeStartNewSubterm.spec (GF := GF) (hG := hG) :=
   raft.maybeStartNewSubterm.wp_proof tracker.ProgressTracker.wp_ResetReplicationSet tracker.ProgressTracker.wp_ChangeReplicationSet tracker.Epoch.wp_HasWitness tracker.ReplicationSet.wp_String raft.wp_appendEntry
 
@@ -1169,7 +1169,7 @@ theorem tracker.Progress.wp_BecomeReplicate :
     tracker.Progress.BecomeReplicate.spec (GF := GF) (hG := hG) :=
   tracker.Progress.BecomeReplicate.wp_proof tracker.Progress.wp_ResetState
 
-theorem raft.wp_becomeLeader [StorageModel GF] :
+theorem raft.wp_becomeLeader [HasExt reflectExt] [StorageModel GF] :
     raft.becomeLeader.spec (GF := GF) (hG := hG) :=
   raft.becomeLeader.wp_proof raft.wp_reset wp_traceBecomeLeader raftLog.wp_lastIndex raft.wp_maybeStartNewSubterm tracker.Progress.wp_BecomeReplicate
 
@@ -1249,7 +1249,7 @@ theorem raftpb.Message.wp_GetReject :
     raftpb.Message.GetReject.spec (GF := GF) (hG := hG) :=
   raftpb.Message.GetReject.wp_proof
 
-theorem wp_stepCandidate [StorageModel GF] :
+theorem wp_stepCandidate [HasExt reflectExt] [StorageModel GF] :
     stepCandidate.spec (GF := GF) (hG := hG) :=
   stepCandidate.wp_proof raft.wp_pollAndReportDiff raft.wp_getWitnessVoteRequestReadiness raft.wp_sendRequestVoteToWitness raft.wp_becomeLeader raft.wp_becomeFollower raft.wp_bcastAppend raft.wp_handleAppendEntries raft.wp_handleHeartbeat raft.wp_handleSnapshot raft.wp_campaign raftpb.Message.wp_GetType raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTerm raftpb.Message.wp_GetReject
 
@@ -1385,7 +1385,7 @@ theorem tracker.ProgressTracker.wp_QuorumActive :
     tracker.ProgressTracker.QuorumActive.spec (GF := GF) (hG := hG) :=
   tracker.ProgressTracker.QuorumActive.wp_proof tracker.ProgressTracker.wp_Visit quorum.JointConfig.wp_VoteResult
 
-theorem wp_stepLeader [StorageModel GF] :
+theorem wp_stepLeader [HasExt reflectExt] [StorageModel GF] :
     stepLeader.spec (GF := GF) (hG := hG) :=
   stepLeader.wp_proof raft.wp_bcastHeartbeat raft.wp_sendAppend raft.wp_maybeSendAppend raft.wp_bcastAppend raft.wp_appendEntry raft.wp_maybeCommit wp_releasePendingReadIndexMessages tracker.Progress.wp_MaybeUpdate tracker.Progress.wp_MaybeDecrTo tracker.Progress.wp_BecomeProbe tracker.Progress.wp_BecomeReplicate tracker.Progress.wp_CanBumpCommit tracker.Inflights.wp_FreeLE raftLog.wp_findConflictByTerm raftLog.wp_lastIndex raftLog.wp_firstIndex raft.wp_committedEntryInCurrentTerm wp_sendMsgReadIndexResponse readOnly.wp_recvAck readOnly.wp_maybeAdvance raft.wp_responseToReadIndexReq raft.wp_send raft.wp_sendTimeoutNow raft.wp_abortLeaderTransfer proto.wp_UnmarshalConfChange proto.wp_UnmarshalConfChangeV2 raftpb.ConfChange.wp_AsV2 raftpb.ConfChangeV2.wp_AsV2 fmt.wp_Sprintf wp_traceChangeConfEvent raftpb.Message.wp_GetType raftpb.Message.wp_GetFrom raftpb.Message.wp_GetReject raftpb.Message.wp_GetIndex raftpb.Message.wp_GetRejectHint raftpb.Message.wp_GetLogTerm raftpb.Message.wp_GetContext raftpb.Message.wp_GetTo raftpb.Entry.wp_GetType raftpb.Entry.wp_GetData raftpb.EntryType.wp_Enum wp_DescribeConfChange tracker.ProgressTracker.wp_QuorumActive tracker.ProgressTracker.wp_Visit raft.wp_becomeFollower raft.wp_maybeStartNewSubterm
 
@@ -1692,15 +1692,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
-theorem wp_NewRawNode [AllG GF] [StorageModel GF] :
+theorem wp_NewRawNode [HasExt reflectExt] [AllG GF] [StorageModel GF] :
     NewRawNode.spec (GF := GF) (hG := hG) :=
   NewRawNode.wp_proof wp_newRaft raft.wp_softState raft.wp_hardState
 
-theorem raft.wp_Step [AllG GF] [StorageModel GF] :
+theorem raft.wp_Step [HasExt reflectExt] [AllG GF] [StorageModel GF] :
     raft.Step.spec (GF := GF) (hG := hG) :=
   raft.Step.wp_proof raft.wp_hup raft.wp_becomeFollower wp_voteRespMsgType raft.wp_send wp_stepCandidate wp_stepFollower wp_stepLeader wp_traceReceiveMessage raftLog.wp_lastEntryID raftLog.wp_isUpToDate raftLog.wp_stableTo raft.wp_appliedTo raft.wp_reduceUncommittedSize wp_entsSize wp_payloadsSize raftpb.Message.wp_GetType raftpb.Message.wp_GetTerm raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetLogTerm raftpb.Message.wp_GetIndex raftpb.Message.wp_GetCommit raftpb.Message.wp_GetReject raftpb.Message.wp_GetEntries raftpb.Message.wp_GetSnapshot raftpb.Message.wp_GetContext raftpb.Entry.wp_GetIndex raftpb.MessageType.wp_Enum
 
-theorem RawNode.wp_Advance [AllG GF] [StorageModel GF] :
+theorem RawNode.wp_Advance [HasExt reflectExt] [AllG GF] [StorageModel GF] :
     RawNode.Advance.spec (GF := GF) (hG := hG) :=
   RawNode.Advance.wp_proof raft.wp_Step
 
@@ -1716,11 +1716,11 @@ theorem RawNode.wp_Bootstrap [StorageModel GF] :
     RawNode.Bootstrap.spec (GF := GF) (hG := hG) :=
   RawNode.Bootstrap.wp_proof raft.wp_becomeFollower raftpb.ConfChangeType.wp_Enum raftpb.EntryType.wp_Enum raftLog.wp_append raftpb.ConfChange.wp_AsV2 raft.wp_applyConfChange
 
-theorem RawNode.wp_Campaign [AllG GF] [StorageModel GF] :
+theorem RawNode.wp_Campaign [HasExt reflectExt] [AllG GF] [StorageModel GF] :
     RawNode.Campaign.spec (GF := GF) (hG := hG) :=
   RawNode.Campaign.wp_proof raft.wp_Step raftpb.MessageType.wp_Enum
 
-theorem RawNode.wp_ForgetLeader [StorageModel GF] :
+theorem RawNode.wp_ForgetLeader [HasExt reflectExt] [StorageModel GF] :
     RawNode.ForgetLeader.spec (GF := GF) (hG := hG) :=
   RawNode.ForgetLeader.wp_proof raft.wp_Step raftpb.MessageType.wp_Enum
 
@@ -1728,15 +1728,15 @@ theorem RawNode.wp_HasReady [StorageModel GF] :
     RawNode.HasReady.spec (GF := GF) (hG := hG) :=
   RawNode.HasReady.wp_proof SoftState.wp_equal wp_IsEmptyHardState wp_isHardStateEqual raftLog.wp_hasNextUnstableSnapshot raftLog.wp_hasNextUnstableEnts raftLog.wp_hasNextCommittedEnts raft.wp_softState raft.wp_hardState
 
-theorem RawNode.wp_Propose [AllG GF] [StorageModel GF] :
+theorem RawNode.wp_Propose [HasExt reflectExt] [AllG GF] [StorageModel GF] :
     RawNode.Propose.spec (GF := GF) (hG := hG) :=
   RawNode.Propose.wp_proof raft.wp_Step raftpb.MessageType.wp_Enum
 
-theorem RawNode.wp_ProposeConfChange [StorageModel GF] :
+theorem RawNode.wp_ProposeConfChange [HasExt reflectExt] [StorageModel GF] :
     RawNode.ProposeConfChange.spec (GF := GF) (hG := hG) :=
   RawNode.ProposeConfChange.wp_proof wp_confChangeToMsg raft.wp_Step
 
-theorem RawNode.wp_ReadIndex [AllG GF] [StorageModel GF] :
+theorem RawNode.wp_ReadIndex [HasExt reflectExt] [AllG GF] [StorageModel GF] :
     RawNode.ReadIndex.spec (GF := GF) (hG := hG) :=
   RawNode.ReadIndex.wp_proof raft.wp_Step raftpb.MessageType.wp_Enum
 
@@ -1752,31 +1752,31 @@ theorem RawNode.wp_Ready [AllG GF] [StorageModel GF] :
     RawNode.Ready.spec (GF := GF) (hG := hG) :=
   RawNode.Ready.wp_proof RawNode.wp_readyWithoutAccept RawNode.wp_acceptReady
 
-theorem RawNode.wp_ReportSnapshot [StorageModel GF] :
+theorem RawNode.wp_ReportSnapshot [HasExt reflectExt] [StorageModel GF] :
     RawNode.ReportSnapshot.spec (GF := GF) (hG := hG) :=
   RawNode.ReportSnapshot.wp_proof raft.wp_Step raftpb.MessageType.wp_Enum
 
-theorem RawNode.wp_ReportUnreachable [StorageModel GF] :
+theorem RawNode.wp_ReportUnreachable [HasExt reflectExt] [StorageModel GF] :
     RawNode.ReportUnreachable.spec (GF := GF) (hG := hG) :=
   RawNode.ReportUnreachable.wp_proof raft.wp_Step raftpb.MessageType.wp_Enum
 
-theorem RawNode.wp_Step [AllG GF] [StorageModel GF] :
+theorem RawNode.wp_Step [HasExt reflectExt] [AllG GF] [StorageModel GF] :
     RawNode.Step.spec (GF := GF) (hG := hG) :=
   RawNode.Step.wp_proof wp_IsResponseMsg wp_IsLocalMsg wp_IsLocalMsgTarget raft.wp_Step raftpb.Message.wp_GetType raftpb.Message.wp_GetFrom
 
-theorem raft.wp_tickElection [AllG GF] [StorageModel GF] :
+theorem raft.wp_tickElection [HasExt reflectExt] [AllG GF] [StorageModel GF] :
     raft.tickElection.spec (GF := GF) (hG := hG) :=
   raft.tickElection.wp_proof raft.wp_promotable raft.wp_pastElectionTimeout raft.wp_Step raftpb.MessageType.wp_Enum
 
-theorem raft.wp_tickHeartbeat [AllG GF] [StorageModel GF] :
+theorem raft.wp_tickHeartbeat [HasExt reflectExt] [AllG GF] [StorageModel GF] :
     raft.tickHeartbeat.spec (GF := GF) (hG := hG) :=
   raft.tickHeartbeat.wp_proof raft.wp_Step raft.wp_abortLeaderTransfer raftpb.MessageType.wp_Enum
 
-theorem RawNode.wp_Tick [AllG GF] [StorageModel GF] :
+theorem RawNode.wp_Tick [HasExt reflectExt] [AllG GF] [StorageModel GF] :
     RawNode.Tick.spec (GF := GF) (hG := hG) :=
   RawNode.Tick.wp_proof raft.wp_tickElection raft.wp_tickHeartbeat
 
-theorem RawNode.wp_TransferLeader [StorageModel GF] :
+theorem RawNode.wp_TransferLeader [HasExt reflectExt] [StorageModel GF] :
     RawNode.TransferLeader.spec (GF := GF) (hG := hG) :=
   RawNode.TransferLeader.wp_proof raft.wp_Step raftpb.MessageType.wp_Enum
 
@@ -1788,19 +1788,19 @@ theorem raft.wp_hasLeader :
     raft.hasLeader.spec (GF := GF) (hG := hG) :=
   raft.hasLeader.wp_proof
 
-theorem node.wp_run [StorageModel GF] :
+theorem node.wp_run [HasExt reflectExt] [StorageModel GF] :
     node.run.spec (GF := GF) (hG := hG) :=
   node.run.wp_proof RawNode.wp_HasReady RawNode.wp_readyWithoutAccept RawNode.wp_acceptReady RawNode.wp_Advance RawNode.wp_Tick raft.wp_Step raft.wp_hasLeader wp_IsResponseMsg wp_IsLocalMsgTarget raft.wp_applyConfChange raftpb.Message.wp_GetType raftpb.Message.wp_GetFrom
 
-theorem wp_RestartNode [StorageModel GF] :
+theorem wp_RestartNode [HasExt reflectExt] [StorageModel GF] :
     RestartNode.spec (GF := GF) (hG := hG) :=
   RestartNode.wp_proof wp_NewRawNode wp_newNode node.wp_run
 
-theorem wp_setupNode [StorageModel GF] :
+theorem wp_setupNode [HasExt reflectExt] [StorageModel GF] :
     setupNode.spec (GF := GF) (hG := hG) :=
   setupNode.wp_proof wp_NewRawNode RawNode.wp_Bootstrap wp_newNode
 
-theorem wp_StartNode [StorageModel GF] :
+theorem wp_StartNode [HasExt reflectExt] [StorageModel GF] :
     StartNode.spec (GF := GF) (hG := hG) :=
   StartNode.wp_proof wp_setupNode node.wp_run
 

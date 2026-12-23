@@ -192,7 +192,7 @@ theorem Apply_specGrant_win (h : apply.Apply.specGrant (GF := GF) (hG := hG)) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.grantFor ua { E with win := wn } ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
       apply.grantToks E g T rs Pre Q Post ∗ Pre ∗ apply.applyKV { E with win := wn } Ch ua x ∗
-      ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq⌝ ∗
+      ⌜apply.irrDecodeLe m.data rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq⌝ ∗
       apply.grantPermRq E rq ∗ apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.grantFresh E rq U ∗
       apply.revokeOwn E rq ∗ apply.applyTok E ∗ E.FS ∗ apply.ciSplit E Pre ∗
       E.RO rs ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.grantPayload E rq cl T }}
@@ -363,7 +363,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofGrant [ExtSemantics clockExt] [Clock
         have h1' : (sint.Z d.len).toNat = 0 := h1.symm
         have h3 : sint.Z d.len = 0 := by omega
         word
-      obtain ⟨rq, hdec, ⟨id0, hid⟩, hrq, hdk⟩ := Hok.resolve_left hdata
+      obtain ⟨rq, hdecL, ⟨id0, hid⟩, hrq, hdk⟩ := Hok.resolve_left hdata
+      have hdec := hdecL.1
       icombine Hw Hw' gives %Hweq
       subst Hweq
       imod (srvApplyKVW_push hPers hReach E _ HEo.2.2.1.2.1 HwOk ua x _
@@ -584,7 +585,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofGrant [ExtSemantics clockExt] [Clock
         isplitr
         · iexact Hlgnn
         iframe Hst Happ Hrtm Hbe HlhB HubB HcpT
-        ipureintro; exact ⟨hpre, hdec, hid, hrq'⟩
+        ipureintro; exact ⟨hpre, hdecL, hid, hrq'⟩
       ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
       have HnSk : ¬ apply.claimSkips (kvClaim γr.kv A) rq true := (apply.not_claimSkips_kind (by rw [hg.1]; decide))
       replace Hstep0 := And.intro (apply.applyStep_of_Cl HnSk Hstep0.1) Hstep0.2

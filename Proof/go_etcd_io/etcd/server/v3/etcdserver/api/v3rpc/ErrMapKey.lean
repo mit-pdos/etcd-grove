@@ -127,11 +127,6 @@ theorem v3rpc.wp_eq_de (s : Stuckness) (E : CoPset) (Φ : val → IProp GF) :
           #(interface.mkOk _root_.Perennial.context.deadlineExceededError.ty
             #(zero_val _root_.Perennial.context.deadlineExceededError))))) @ s; E {{ Φ }} := by
   haveI : ⟦CheckComparable _root_.Perennial.context.deadlineExceededError.ty, #()⟧ ⤳ #() := by
-    have hf : _root_.Perennial.context.deadlineExceededError.fields = [] := by
-      unfold _root_.Perennial.context.deadlineExceededError.fields; rfl
-    haveI : ⟦CheckComparable (go.StructType _root_.Perennial.context.deadlineExceededError.fields),
-        #()⟧ ⤳[under] #() := by
-      rw [hf]; infer_instance
     infer_instance
   haveI : ∀ v1 v2 : _root_.Perennial.context.deadlineExceededError,
       ⟦GoOp GoEquals _root_.Perennial.context.deadlineExceededError.ty, (#v1, #v2)⟧ ⤳
@@ -177,12 +172,6 @@ theorem v3rpc.wp_eq_utf [impl_sem : google_golang_org.protobuf.internal.impl.Ass
           #(interface.mkOk google_golang_org.protobuf.internal.impl.errInvalidUTF8.ty
             #(zero_val google_golang_org.protobuf.internal.impl.errInvalidUTF8))))) @ s; E {{ Φ }} := by
   haveI : ⟦CheckComparable google_golang_org.protobuf.internal.impl.errInvalidUTF8.ty, #()⟧ ⤳ #() := by
-    have hf : google_golang_org.protobuf.internal.impl.errInvalidUTF8.fields = [] := by
-      unfold google_golang_org.protobuf.internal.impl.errInvalidUTF8.fields; rfl
-    haveI : ⟦CheckComparable
-        (go.StructType google_golang_org.protobuf.internal.impl.errInvalidUTF8.fields), #()⟧ ⤳[under]
-        #() := by
-      rw [hf]; infer_instance
     infer_instance
   haveI : ∀ v1 v2 : google_golang_org.protobuf.internal.impl.errInvalidUTF8,
       ⟦GoOp GoEquals google_golang_org.protobuf.internal.impl.errInvalidUTF8.ty, (#v1, #v2)⟧ ⤳

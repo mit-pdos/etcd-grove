@@ -71,9 +71,6 @@ theorem traceEvent.wp_proof
     · exact absurd Hn Hnn
     subst Hl
     wp_auto
-    rw [method_unfold (t := go.GoType.PointerType stateMachineEventType.ty)]
-    wp_call
-    wp_auto
     haveI : go.NotInterface go.int := ⟨by unfold go.int; trivial⟩
     wp_apply wp_evtString evt Hevt as %nm %Hnm
     iunfold ownRaftCore at Hcore
@@ -100,8 +97,6 @@ theorem traceEvent.wp_proof
         (P := r.[raft, go!"trk"] ↦ tv)) $$ Htrkf with ⟨Hvf, Htrkback⟩
     icases array_acc _ (sint.Z (W64 0)) _ _ _ vin (by decide) (by rw [Harr]; rfl)
       $$ Hvf with ⟨Hc0, Hcback⟩
-    rw [method_unfold (t := go.GoType.PointerType quorum.MajorityConfig.ty)]
-    wp_call
     wp_auto
     ihave %Hvin_nn := ownMap_not_nil $$ Hin
     wp_apply wp_Slice _ c.incoming $$ [Hin] as %sl0 %xs0 ⟨Hin, Hsl0, -, %Hxs0⟩
@@ -112,8 +107,6 @@ theorem traceEvent.wp_proof
     ihave Hvf := Hcback $$ Hc0
     icases array_acc _ (sint.Z (W64 1)) _ _ _ vout (by decide) (by rw [Harr]; rfl)
       $$ Hvf with ⟨Hc1, Hcback⟩
-    rw [method_unfold (t := go.GoType.PointerType quorum.MajorityConfig.ty)]
-    wp_call
     wp_auto
     icases ownIdsetC_split _ _ _ $$ Hout with ⟨Hoq, %Hoc⟩
     wp_apply wp_Slice vout c.outgoing $$ [Hoq] as %sl1 %xs1 ⟨Hoo, Hsl1, -, %Hxs1⟩
@@ -141,9 +134,6 @@ theorem traceEvent.wp_proof
     ipersist Ha
     ipersist Hb
     -- `r.state.String()`
-    rw [method_unfold (t := go.GoType.PointerType StateType.ty)]
-    wp_call
-    wp_auto
     haveI : go.NotInterface go.uint64 := ⟨by unfold go.uint64; trivial⟩
     wp_apply wp_StateString s.role
     ihave Hphys : ownRaftReadT (GF := GF) c r id s tv $$ [HT HV HS HL Hlg Htrkf Hcfg]

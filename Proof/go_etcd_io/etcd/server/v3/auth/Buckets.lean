@@ -5,8 +5,8 @@
 `authpb.User` is a user record (`UserRec`: `Name`, `Password`, the hash, `Roles`, `Options`'s
 `NoPassword`), an `authpb.Role` a role record (`RoleRec`: `Name`, `KeyPermission`, each a
 permission on the wire, `PermW`: its type as the `int32` the message carries). Their protobuf
-encodings are opaque (`userEncode`, `roleEncode`): the trust-boundary specs of `proto.Unmarshal`
-on the two messages (`Spec/google_golang_org/protobuf/proto/Unmarshal{User,Role}.lean`) decode
+encodings are `userEncode` and `roleEncode` (the generated encoders' bytes, `EtcdPb.authUserEnc` and
+`EtcdPb.authRoleEnc`, `PbUserWire.lean` and `PbRoleWire.lean`): the specs of `proto.Unmarshal` on the two messages (`Spec/google_golang_org/protobuf/proto/Unmarshal{User,Role}.lean`) decode
 them, as `mvcc.kvEncode` for `mvccpb.KeyValue`.
 
 `ownUser p u` / `ownRole p r`: the message `*authpb.User` / `*authpb.Role` at `p` (owned: the
@@ -27,6 +27,9 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.auth.Model
 public import Proof.go_etcd_io.etcd.server.v3.auth.Base
 public import Proof.google_golang_org.protobuf.proto.UfWire
+public import Spec.go_etcd_io.bbolt.Data
+public import Proof.go_etcd_io.etcd.api.v3.authpb.PbUserWire
+public import Proof.go_etcd_io.etcd.api.v3.authpb.PbRoleWire
 
 @[expose] public section
 
@@ -75,8 +78,8 @@ stored value carries on.
 (`api/v3/authpb/auth.proto`: `User.options`, `UserAddOptions.no_password`), so no Go `authpb.User` has
 `NoPassword` set with a nil `Options`; until then such a record was a `UserRec`, `ownUser`/`ownUserX`
 of it unsatisfiable (`userOptsIs o true none` is false), and `proto.MarshalUser.spec` and
-`proto.UnmarshalUser.spec` held of it only vacuously or by reading the opaque `userEncode` of a record
-with no message. -/
+`proto.UnmarshalUser.spec` held of it only vacuously or by reading the then opaque `userEncode` of a
+record with no message. -/
 structure UserRec where
   name : GoString
   password : GoString
@@ -102,11 +105,30 @@ def permOfWire (p : PermW) : Perm := ⟨p.key, p.rangeEnd, p.ty⟩
 /-- The model's role of a role record: its permissions as stored, in order. -/
 def RoleRec.toRole (r : RoleRec) : Role := r.perms.map permOfWire
 
-/-- The protobuf encoding of a user record (`proto.Marshal`): opaque. -/
-opaque userEncode : UserRec → GoString
+/-- **A user record as an `authpb.User`'s wire content**: its fields, its `Options` (if any) with its
+`NoPassword` and unknown fields, and no unknown field of its own. -/
+def userC (x : UserRec) : EtcdPb.AuthUserC :=
+  ⟨x.name, x.password, x.roles, x.optsUF.map fun u => ⟨x.noPassword, u⟩, []⟩
 
-/-- The protobuf encoding of a role record (`proto.Marshal`): opaque. -/
-opaque roleEncode : RoleRec → GoString
+/-- **The protobuf encoding of a user record** (`proto.Marshal`): the bytes the generated encoder writes for
+its content (`EtcdPb.authUserEnc`; opaque until #91's landing B2, 2026-12-23). -/
+def userEncode (x : UserRec) : GoString := EtcdPb.authUserEnc (userC x)
+
+/-- The encoding's length is protobuf's size of the content. -/
+theorem userEncode_length (x : UserRec) : (userEncode x).length = EtcdPb.authUserSize (userC x) :=
+  EtcdPb.authUserEnc_length _
+
+/-- **A role record as an `authpb.Role`'s wire content**: its fields (each
+permission's `permCOf`) and no unknown field, at either level. -/
+def roleC (x : RoleRec) : EtcdPb.AuthRoleC := ⟨x.name, x.perms.map permCOf, []⟩
+
+/-- **The protobuf encoding of a role record** (`proto.Marshal`): the bytes the generated encoder writes for
+its content (`EtcdPb.authRoleEnc`; opaque until #91's landing B2, 2026-12-23). -/
+def roleEncode (x : RoleRec) : GoString := EtcdPb.authRoleEnc (roleC x)
+
+/-- The encoding's length is protobuf's size of the content. -/
+theorem roleEncode_length (x : RoleRec) : (roleEncode x).length = EtcdPb.authRoleSize (roleC x) :=
+  EtcdPb.authRoleEnc_length _
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -409,23 +431,25 @@ theorem pwKnown_none (ur : UserRec) : pwKnown none ur := fun _ h => by cases h
 /-- What `UnsafeGetUser(name)` returns of the state `st`: nil if `st` has no such user, else a
 message holding a record of that name whose roles are the state's, sorted, and whose `NoPassword` is
 the state's (`AuthState.noPw`; nomode D3 follow-up (a), 2026-11-28) and whose password is the one the state
-knows, if any (`AuthState.pws`). -/
+knows, if any (`AuthState.pws`); its encoding is a stored value, so within bbolt's entry bound. -/
 def userOut (u : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   match st.users.lookup name with
   | none => iprop(⌜u = null⌝)
   | some roles => iprop(∃ ur : UserRec,
       ⌜ur.name = name ∧ ur.roles = roles ∧ roles.Pairwise go.GoStringLt ∧
-        ur.noPassword = st.noPw name ∧ pwKnown (st.pws !! name) ur⌝ ∗ ownUser u ur)
+        ur.noPassword = st.noPw name ∧ pwKnown (st.pws !! name) ur ∧
+        (userEncode ur).length ≤ bbolt.bboltEntryMax⌝ ∗ ownUser u ur)
 
 /-- What `UnsafeGetRole(name)` returns of the state `st`: nil if `st` has no such role, else a
 message holding a record of that name whose permissions of a known type are the state's, which are
 sorted by (key, range end) (`permLt`, strictly: distinct ranges; `RoleGrantPermission` sorts by
-`permSlice.Less`, nomode X-a1). -/
+`permSlice.Less`, nomode X-a1); its encoding within bbolt's entry bound, as `userOut`'s. -/
 def roleOut (r : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   match st.roles.lookup name with
   | none => iprop(⌜r = null⌝)
   | some ps => iprop(∃ rr : RoleRec,
-      ⌜rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt⌝ ∗ ownRole r rr)
+      ⌜rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt ∧
+        (roleEncode rr).length ≤ bbolt.bboltEntryMax⌝ ∗ ownRole r rr)
 
 /-- `userOut` with the message as `proto.Unmarshal` returns it (`ownUserX`): what a batch
 transaction's `UnsafeGetUser` returns (the auth plan's S4c). -/
@@ -434,14 +458,16 @@ def userOutX (u : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   | none => iprop(⌜u = null⌝)
   | some roles => iprop(∃ ur : UserRec,
       ⌜ur.name = name ∧ ur.roles = roles ∧ roles.Pairwise go.GoStringLt ∧
-        ur.noPassword = st.noPw name ∧ pwKnown (st.pws !! name) ur⌝ ∗ ownUserX u ur)
+        ur.noPassword = st.noPw name ∧ pwKnown (st.pws !! name) ur ∧
+        (userEncode ur).length ≤ bbolt.bboltEntryMax⌝ ∗ ownUserX u ur)
 
 /-- `roleOut` with the message as `proto.Unmarshal` returns it (`ownRoleX`). -/
 def roleOutX (r : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   match st.roles.lookup name with
   | none => iprop(⌜r = null⌝)
   | some ps => iprop(∃ rr : RoleRec,
-      ⌜rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt⌝ ∗ ownRoleX r rr)
+      ⌜rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt ∧
+        (roleEncode rr).length ≤ bbolt.bboltEntryMax⌝ ∗ ownRoleX r rr)
 
 theorem userOutX_persist (E : CoPset) (u : Loc) (st : AuthState) (name : GoString) :
     userOutX (GF := GF) u st name ⊢ |={E}=> userOut u st name := by

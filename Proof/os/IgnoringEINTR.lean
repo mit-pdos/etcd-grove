@@ -94,9 +94,6 @@ theorem os.syscallMode.wp_proof (m : w32) :
   try wp_auto
   haveI : go.NotInterface go.uint32 := ⟨trivial⟩
   try wp_auto
-  wp_method_call
-  wp_call
-  try wp_auto
   all_goals (by_cases h1 : m &&& W32 8388608 = W32 0 <;>
     simp only [h1, decide_true, decide_false, Bool.not_true, Bool.not_false] <;> try wp_auto)
   all_goals (by_cases h2 : m &&& W32 4194304 = W32 0 <;>

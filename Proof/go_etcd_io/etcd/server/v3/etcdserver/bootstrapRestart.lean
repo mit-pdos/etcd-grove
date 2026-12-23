@@ -95,6 +95,11 @@ table), the returned round tripper's fact `transport.peerRtOkP Q` (the `Prt` slo
 (`:408-409`), which does not take `prt`; the two callees that do take it (`bootstrapExistingClusterNoWAL`,
 `bootstrapNewClusterNoWAL`, `:404-407`) are the no-WAL cases. Otherwise `prt` is only stored in the result
 (`bootstrap.go:152`). Hence no premise on the HTTP client's calls.
+
+**The auth records' size** (#91, landing B2, 2026-12-23; coordinator-E, #91 7997187312). The snapshot directory's certificate (`srvImageM`), taken
+and given back, now also says that every stored user and role is at most `bbolt.bboltEntryMax` bytes (`schema.authBucketsAre`). It holds of any
+file bbolt wrote: bbolt refuses a larger entry on `Put`. `bootstrap` adds no snapshot file (it removes `db.tmp.*`, and renames a
+`.snap.db` out to `db`), so what it gives back is about files the precondition covered.
 -/
 -- (AR-10 graceful rows, step 3, 2026-12-03: `walHistH` says nothing is purged, `d.cut = 0`; step 4, the same day) The
 -- contract's pre takes the files nothing purged, maybe torn (`srvFilesRTA`, `walFilesRT`'s `d.cut = 0`; until then

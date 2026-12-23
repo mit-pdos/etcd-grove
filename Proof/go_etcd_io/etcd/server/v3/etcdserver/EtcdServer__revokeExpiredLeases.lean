@@ -57,7 +57,7 @@ local instance srvRootCall_persistent (st : Loc) (RD : IProp GF) (ctx : GoInterf
     (cd : context.ContextDesc (IProp GF)) : Persistent (srvRootCall st RD ctx cd) := by
   unfold srvRootCall; infer_instance
 
-theorem EtcdServer.revokeExpiredLeases.wp_proof
+theorem EtcdServer.revokeExpiredLeases.wp_proof [HasExt reflectExt]
     (hGA : EtcdServer.GoAttach.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hEL : EtcdServer.ensureLeadership.spec (GF := GF) (hG := hG))

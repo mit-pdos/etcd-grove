@@ -39,11 +39,11 @@ variable [package_sem : go_etcd_io.raft.v3.quorum.Assumptions]
 
 /-- `VoteResult` of the votes over the voters `s`: `majVote s votes`. -/
 def MajorityConfig.VoteResult.spec : Prop :=
-  ∀ (p : Loc) (dqp : DFrac) (m : GoMap) (dq : DFrac) (s : GSet w64) (vm : GoMap) (dqv : DFrac)
+  ∀ (m : GoMap) (dq : DFrac) (s : GSet w64) (vm : GoMap) (dqv : DFrac)
     (votes : GMap w64 Bool),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ p ↦{dqp} m ∗ majorityOwn m dq s ∗ ownMap vm dqv votes }}
-    (App (Val (p @!! go.GoType.PointerType go_etcd_io.raft.v3.quorum.MajorityConfig.ty @!! go!"VoteResult")) (Val #vm))
-  {{ RET #(majVote s votes); p ↦{dqp} m ∗ majorityOwn m dq s ∗ ownMap vm dqv votes }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ majorityOwn m dq s ∗ ownMap vm dqv votes }}
+    (App (Val (m @!! go_etcd_io.raft.v3.quorum.MajorityConfig.ty @!! go!"VoteResult")) (Val #vm))
+  {{ RET #(majVote s votes); majorityOwn m dq s ∗ ownMap vm dqv votes }}
 
 end spec
 end Quorum

@@ -26,20 +26,18 @@ variable [package_sem : encoding.binary.Assumptions]
 /-- `BigEndian.PutUint64(b, v)` writes the big-endian encoding of `v` to the first 8 bytes
 of `b`. -/
 abbrev binary.bigEndian.PutUint64.spec : Prop :=
-  ∀ (b : GoSlice) (space rem : List w8) (v : w64), space.length = 8 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ b ↦* (space ++ rem) }}
-    (App (App (Val (globalAddr encoding.binary.BigEndian @!!
-      go.GoType.PointerType encoding.binary.bigEndian.ty @!! go!"PutUint64")) (Val #b)) (Val #v))
+  ∀ (be : encoding.binary.bigEndian) (b : GoSlice) (space rem : List w8) (v : w64), space.length = 8 →
+  {{ (b ↦* (space ++ rem) : IProp GF) }}
+    (App (App (Val (be @!! encoding.binary.bigEndian.ty @!! go!"PutUint64")) (Val #b)) (Val #v))
   {{ RET #(); b ↦* (u64Be v ++ rem) }}
 
 /-- Encoding into exactly 8 bytes (from the spec). -/
 theorem wp_bePutUint64 (h : binary.bigEndian.PutUint64.spec (GF := GF) (hG := hG))
-    (b : GoSlice) (space : List w8) (v : w64) (hl : space.length = 8) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ b ↦* space }}
-      (App (App (Val (globalAddr encoding.binary.BigEndian @!!
-        go.GoType.PointerType encoding.binary.bigEndian.ty @!! go!"PutUint64")) (Val #b)) (Val #v))
+    (be : encoding.binary.bigEndian) (b : GoSlice) (space : List w8) (v : w64) (hl : space.length = 8) :
+    {{ (b ↦* space : IProp GF) }}
+      (App (App (Val (be @!! encoding.binary.bigEndian.ty @!! go!"PutUint64")) (Val #b)) (Val #v))
     {{ RET #(); b ↦* u64Be v }} := by
-  have hspec := h b space [] v hl
+  have hspec := h be b space [] v hl
   rw [List.append_nil, List.append_nil] at hspec
   exact hspec
 

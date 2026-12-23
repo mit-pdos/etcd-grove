@@ -59,7 +59,7 @@ theorem entryTxnNodup_of (lm : lease.Mode) (m : EntryModel) (hs : entryShapeOn l
       unfold rqSmall
       simp only [hk]
       intro t' ht'
-      refine ⟨?_, (hp ht hd rq hdec).2 t' ht'⟩
+      refine ⟨?_, ((hp ht hd).2 rq hdec).2 t' ht'⟩
       unfold txn.txnSmall
       exact ⟨by simp, by simp [txn.LogSmall, txn.logChanges]⟩
     have hok := hsh.2 [] hsm

@@ -26,7 +26,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasReflect netShaExts_hasClock
 
 namespace orch
 
@@ -218,11 +218,8 @@ theorem mine.wp_proof : mine.spec := by
     iframe
 
 theorem Conf.encode.wp_proof : Conf.encode.spec := by
-  intro p c dq sl dq' cs hc hcs
-  wp_start as ⟨Hp, Hsl⟩
-  wp_auto
-  wp_method_call
-  wp_call
+  intro c sl dq' cs hc hcs
+  wp_start as Hsl
   wp_auto
   ihave %Hlen := ownSlice_len $$ Hsl
   wp_apply wp_slice_make2 (V := w8) (W64 9) as %b ⟨Hb, -⟩
@@ -276,7 +273,7 @@ theorem Conf.encode.wp_proof : Conf.encode.spec := by
       "ui" ∷ ui_ptr ↦ iu ∗ "ch" ∷ ch_ptr ↦ chv ∗
       "Hb" ∷ b ↦* encPart c (cs.map toChange) (sint.nat i) ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z sl.len⌝ : IProp netDistGF)
-    $$ [-HΦ Hp Hsl «$res0» b]
+    $$ [-HΦ Hsl «$res0» b]
   · iexists W64 0, _, _
     iframe
     ipureintro; constructor <;> word
@@ -330,11 +327,8 @@ theorem Conf.encode.wp_proof : Conf.encode.spec := by
     iapply HΦ
     iframe
 
-theorem Conf.String.wp_proof : Conf.String.spec := fun p v dq => by
-  wp_start as Hp
-  wp_auto
-  wp_method_call
-  wp_call
+theorem Conf.String.wp_proof : Conf.String.spec := fun v => by
+  wp_start
   wp_auto
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.any))))
     (Val (LiteralValueV _)))
@@ -356,7 +350,7 @@ theorem Conf.String.wp_proof : Conf.String.spec := fun p v dq => by
       $$ [Hlit] as %str ⟨-, -⟩
   · iexact Hlit
   iapply HΦ
-  iframe
+  itrivial
 
 private theorem w64_succ (k : Nat) : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
   rw [show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega, W64, W64, W64, BitVec.ofInt_add]

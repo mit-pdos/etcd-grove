@@ -65,8 +65,7 @@ theorem isSafeRetry.wp_proofStream (c : Loc) (err : GoInterface) (o : Loc) :
     wp_if_destruct
     · wp_apply client.v3.wp_isSafeRetryMutableRPC err m $$ [$Hse $Hm] as %b %Hb
       iapply HΦ; iexact Htok
-    wp_method_call
-    wp_auto
+    try wp_auto
     wp_apply client.v3.retryPolicy.wp_String ov.retryPolicy' as %str -
     wp_apply client.zap.wp_String as %f -
     wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f]
@@ -86,8 +85,7 @@ theorem isSafeRetry.wp_proofStream (c : Loc) (err : GoInterface) (o : Loc) :
     wp_if_destruct
     · wp_apply client.v3.wp_isSafeRetryMutableRPC err m $$ [$Hse $Hm] as %b %Hb
       iapply HΦ; iexact Htok
-    wp_method_call
-    wp_auto
+    try wp_auto
     wp_apply client.v3.retryPolicy.wp_String ov.retryPolicy' as %str -
     wp_apply client.zap.wp_String as %f -
     wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f]

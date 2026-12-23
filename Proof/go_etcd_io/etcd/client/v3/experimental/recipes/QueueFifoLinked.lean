@@ -236,6 +236,7 @@ variable [go_etcd_io.etcd.client.v3.experimental.recipes.Assumptions]
 /-- Start with Queue.wp_EnqueueNetworkZero at the networked queue. The
 second call consumes the first call's creation token. -/
 theorem Queue.wp_EnqueueSecond [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [HasExt reflectExt]
     (γ : KMNames) (q cl : Loc) (kp u v k : GoString) (a : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.experimental.recipes ∗
         levelTok 0 ∗ networkQueue (EM := etcdModelOfKV γ) q cl kp ∗

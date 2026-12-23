@@ -38,9 +38,6 @@ theorem ControllerExpectations.GetExpectations.wp_proof
   iunfold isExp at Hexp'
   icases Hexp' with ⟨#Hst, #Hca, #Hkf, #Hinv⟩
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   iunfold expReader at Hr
   wp_bind
   iapply (wp_GetByKey γe.ca γe.ts γe.γ ceOK fam0 γe.kf key) $$ [$Hcpkg $Hca $Hr]

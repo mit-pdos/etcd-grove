@@ -71,16 +71,13 @@ every level; true of every instance today, which their `PbCodecOk` proofs need).
 `Marshal`). The size bound is `proto.MarshalAppendPb.spec`'s (the grown allocation below `maxAlloc`). -/
 abbrev proto.MarshalAppendCachedPb.spec : Prop :=
   ∀ (I : PbTypeC GF), PbCodecOk I →
-  ∀ (o : Loc) (dq : DFrac) (l : Loc) (c : I.data.C) (b : GoSlice) (xs : List w8),
+  ∀ (l : Loc) (c : I.data.C) (b : GoSlice) (xs : List w8),
   I.data.marshals (I.data.modelOf c) → xs.length + I.data.size c < 2 ^ 47 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
-      o ↦{dq} cachedSizeOpts ∗ I.data.roC l c ∗ pbCacheFresh I l c ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ I.data.roC l c ∗ pbCacheFresh I l c ∗
       b ↦* xs ∗ ownSliceCap w8 b (DFrac.own 1) }}
-    (App (App (Val (o @!! go.GoType.PointerType google_golang_org.protobuf.proto.MarshalOptions.ty
-      @!! go!"MarshalAppend")) (Val #b))
+    (App (App (Val (cachedSizeOpts @!! google_golang_org.protobuf.proto.MarshalOptions.ty @!! go!"MarshalAppend")) (Val #b))
       (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
   {{ (b' : GoSlice), RET (PairV #b' #(GoInterface.nil));
-      o ↦{dq} cachedSizeOpts ∗
       b' ↦* (xs ++ pbEncC I c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
       (⌜(xs ++ pbEncC I c).length ≤ uint.nat b.cap ∧ b'.ptr = b.ptr ∧ b'.cap = b.cap⌝ ∨
         ⌜uint.nat b.cap < (xs ++ pbEncC I c).length⌝ ∗ b ↦* xs ∗ ownSliceCap w8 b (DFrac.own 1)) }}

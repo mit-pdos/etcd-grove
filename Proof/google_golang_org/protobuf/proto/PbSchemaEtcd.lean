@@ -524,6 +524,14 @@ def EtcdPb.irrSchema : FieldSchema :=
 etcdserverpb.RangeResponse). -/
 def EtcdPb.rangeStreamRespSchema : FieldSchema := [(1, [2])]
 
+/-- `authpb.User` (`auth.proto`, proto3): 1 `name` (optional bytes), 2 `password` (optional bytes),
+3 `roles` (repeated string), 4 `options` (optional authpb.UserAddOptions). -/
+def EtcdPb.authUserSchema : FieldSchema := [(1, [2]), (2, [2]), (3, [2]), (4, [2])]
+
+/-- `authpb.Role` (`auth.proto`, proto3): 1 `name` (optional bytes), 2 `keyPermission` (repeated
+authpb.Permission). -/
+def EtcdPb.authRoleSchema : FieldSchema := [(1, [2]), (2, [2])]
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove

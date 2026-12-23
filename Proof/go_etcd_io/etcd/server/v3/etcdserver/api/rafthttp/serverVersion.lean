@@ -27,14 +27,13 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions]
 
 theorem rafthttp.serverVersion.wp_proof
-    (hHeaderGetPtr : http.HeaderGetPtr_spec (GF := GF))
+    (hHeaderGet : http.HeaderGet_spec (GF := GF))
     (hMP : semver.MustParse.spec (GF := GF) (hG := hG)) :
     rafthttp.serverVersion.spec (GF := GF) (hG := hG) := by
   intro hm hs
   wp_start as #Hhs
   wp_auto
-  ipersist h
-  wp_apply hHeaderGetPtr _ hm hs _ $$ []
+  wp_apply hHeaderGet hm hs _ $$ []
   · iframe #
   (try wp_auto)
   ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []

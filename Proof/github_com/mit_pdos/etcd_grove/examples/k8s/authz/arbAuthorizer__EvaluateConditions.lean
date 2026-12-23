@@ -19,7 +19,6 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.authz.arbEval
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsMap__Evaluate
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__FailureDecision
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.authz.B6Lemmas
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethods
 
 @[expose] public section
 
@@ -93,23 +92,19 @@ theorem arbAuthorizer.EvaluateConditions.wp_proof
     iunfold isWFDecisionBnd at Hwf'
     icases Hwf' with ⟨%m', #Hd', %Hm'', -⟩
     (try wp_auto)
-    wp_apply (wp_ptr_UnconditionalPartsOrFailClosed_of
-      wp_ConditionsAwareDecision_UnconditionalPartsOrFailClosed pd_ptr (DFrac.own 1) d' m')
-      $$ [$pd] as %dec %r %e Hpd
+    wp_apply (wp_ConditionsAwareDecision_UnconditionalPartsOrFailClosed d' m') as %dec %r %e -
     · iexact Hd'
     (try wp_auto)
     iapply HΦ
     itrivial
   · -- full evaluation of a conditions map
     wp_auto
-    wp_apply (wp_ptr_IsConditionsMap_of wp_ConditionsAwareDecision_IsConditionsMap d_ptr
-      (DFrac.own 1) d) $$ [$d] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsConditionsMap d)
     icases isDecision_tag d m $$ Hd with %Htag
     rw [Htag, Dec.tag_cmap]
     cases hC : m.isCMap
     · wp_auto
-      wp_apply (ConditionsAwareDecision.wp_ptr_FailureDecision_of
-        wp_ConditionsAwareDecision_FailureDecision d_ptr (DFrac.own 1) d m) $$ [$Hdp] as Hdp
+      wp_apply (wp_ConditionsAwareDecision_FailureDecision d m)
       · iexact Hd
       ihave #Hapkg : isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.authorization.authorizer $$ []
       · iPkgInit
@@ -123,8 +118,7 @@ theorem arbAuthorizer.EvaluateConditions.wp_proof
     · cases m with
       | cmap dn no al =>
         wp_auto
-        wp_apply (wp_ptr_ConditionsMap_of wp_ConditionsAwareDecision_ConditionsMap d_ptr
-          (DFrac.own 1) d) $$ [$Hdp] as Hdp
+        wp_apply (wp_ConditionsAwareDecision_ConditionsMap d)
         (try wp_auto)
         wp_apply (wp_ConditionsMap_Evaluate d.conditionsMap' dn no al ctx data _) as %dec %r %e _
         · isplitr

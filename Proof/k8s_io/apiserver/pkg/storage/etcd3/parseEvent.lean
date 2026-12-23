@@ -6,7 +6,7 @@ module
 
 public import Spec.k8s_io.apiserver.pkg.storage.etcd3.parseEvent
 public import Spec.go_etcd_io.etcd.api.v3.mvccpb.Event__IsCreate
-public import Spec.go_etcd_io.etcd.api.v3.mvccpb.Event_EventType__StringPtr
+public import Spec.go_etcd_io.etcd.api.v3.mvccpb.Event_EventType__String
 public import Perennial.Proof.time.Link
 public import Spec.fmt.ErrorfPlain
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
@@ -34,7 +34,7 @@ variable [package_sem : k8s_io.apiserver.pkg.storage.etcd3.Assumptions]
 
 theorem parseEvent.wp_proof
     (wp_IsCreate : mvccpb.Event.IsCreate.spec (GF := GF) (hG := hG))
-    (wp_String : mvccpb.Event_EventType.StringPtr.spec (GF := GF) (hG := hG))
+    (wp_String : mvccpb.Event_EventType.String.spec (GF := GF) (hG := hG))
     (wp_ErrorfPlain : fmt.ErrorfPlain.spec (GF := GF) (hG := hG)) :
     parseEvent.spec (GF := GF) (hG := hG) := by
   intro p e ev o σ
@@ -107,8 +107,7 @@ theorem parseEvent.wp_proof
       (try wp_auto)
       wp_apply (wp_bytes_to_string keySl ev.kv.key DFrac.discard) $$ [$Hks] as -
       (try wp_auto)
-      wp_apply wp_String (structFieldRef mvccpb.Event go!"Type" p) e.typ $$ [] as %s -
-      · iframe #
+      wp_apply wp_String e.typ as %s -
       (try wp_auto)
       wp_apply wp_slice_literal
       isplitr

@@ -1756,29 +1756,11 @@ def HeaderSet_spec : Prop :=
           (Val #v))
       {{ RET #(); hdrOwn hm (hdrSet hs k v) }}
 
-/-- `(&hm).Set(k, v)`, through a pointer to a header map being built (Go's pointer-method wrapper of
-`Set`, as `req.Header.Set(k, v)` compiles): the map's `Set`. (2026-10-23, rafthttp stage 5e-3.) -/
-def HeaderSetPtr_spec : Prop :=
-  ∀ (p hm : Loc) (hs : List (GoString × GoString)) (k v : GoString),
-    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ p ↦□ hm ∗ hdrOwn hm hs }}
-        (App (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.http.Header.ty @!! go!"Set"))
-          (Val #k)) (Val #v))
-      {{ RET #(); hdrOwn hm (hdrSet hs k v) }}
-
 /-- `hm.Get(k)` on a received request's header map. -/
 def HeaderGet_spec : Prop :=
   ∀ (hm : Loc) (hs : List (GoString × GoString)) (k : GoString),
     ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ hdrAt hm hs }}
         (App (Val (hm @!! _root_.Perennial.net.http.Header.ty @!! go!"Get")) (Val #k))
-      {{ RET #(hdrGet hs k); True }}
-
-/-- `(&hm).Get(k)`, through a pointer to a header map (Go's pointer-method wrapper of `Get`, as
-`r.Header.Get(k)` compiles): the map's `Get`. (2026-10-23, rafthttp stage 5e-2.) -/
-def HeaderGetPtr_spec : Prop :=
-  ∀ (p hm : Loc) (hs : List (GoString × GoString)) (k : GoString),
-    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ p ↦□ hm ∗ hdrAt hm hs }}
-        (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.http.Header.ty @!! go!"Get"))
-          (Val #k))
       {{ RET #(hdrGet hs k); True }}
 
 /-- `w.Header()` of a response writer before its commit: its header map, lent to be `Set` (2026-10-23,
@@ -2192,14 +2174,12 @@ def URLString_spec : Prop :=
           (Val #()))
       {{ RET #(urlOf u.Host' u.Path'); p ↦{dq} u }}
 
-/-- `(&hm).Get(k)` on a request's header map being built (2026-10-24, rafthttp stage 6e:
-`checkPostResponse` logs the request's `X-Etcd-Cluster-ID`): the map's `Get`, through the
-request's `Header` field. -/
-def HeaderGetOwnPtr_spec : Prop :=
-  ∀ (p hm : Loc) (hs : List (GoString × GoString)) (k : GoString),
-    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ p ↦□ hm ∗ hdrOwn hm hs }}
-        (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.http.Header.ty @!! go!"Get"))
-          (Val #k))
+/-- `hm.Get(k)` on a request's header map being built (2026-10-24, rafthttp stage 6e:
+`checkPostResponse` logs the request's `X-Etcd-Cluster-ID`). -/
+def HeaderGetOwn_spec : Prop :=
+  ∀ (hm : Loc) (hs : List (GoString × GoString)) (k : GoString),
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ hdrOwn hm hs }}
+        (App (Val (hm @!! _root_.Perennial.net.http.Header.ty @!! go!"Get")) (Val #k))
       {{ RET #(hdrGet hs k); hdrOwn hm hs }}
 
 /-- **A request's `URL` field** (2026-10-24, rafthttp stage 6e): `NewRequest` sets it to the

@@ -33,7 +33,7 @@ def WalFs.publishedOffline (w : Loc) (R : Roots) (jr J : Ino) (r nm : GoString)
     os.ownFile df dfd (child r nm) (DFrac.own 1) ∗ osDirFdS dfd J .idle ∗
     osPathS R (child r nm) (DFrac.own d) J ∗ osCallPerm (callKey R r) (1 : Qp).half.half)
 
-theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.renameWAL.wp_proofOffline
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.renameWAL.wp_proofOffline [HasExt reflectExt]
     (R : Roots) (jr J old : Ino) (r nm : GoString) (qp : Qp) (ht hb hold hzero : NamesH)
     (w lg : Loc) (mds : GoSlice) (md : List w8) (e lt f : Loc) (snapi enti : w64)
     (hnm : NameOk nm) (hlen : (child r nm).length < 2 ^ 60)
@@ -194,7 +194,7 @@ macro "create_sync_offline" w:term:max : tactic => `(tactic| (
     try wp_auto
     haveI _hni : go.NotInterface go.int64 := ⟨by unfold go.int64; trivial⟩
     wp_pures
-    wp_apply (walfs.time.Duration.wp_Seconds dur) as %fl -
+    wp_apply (_root_.Perennial.time.Duration.wp_Seconds dur) as %fl -
     try wp_auto
     wp_apply Hhspec
     iclear Hhspec Hhs

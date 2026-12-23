@@ -232,11 +232,11 @@ theorem raft_kvwitness.quietLogger.wp_Warningf :
     raft_kvwitness.quietLogger.Warningf.spec (GF := GF) (hG := hG) :=
   raft_kvwitness.quietLogger.Warningf.wp_proof
 
-theorem raft_kvwitness.wp_StartCluster [KVStor GF] :
+theorem raft_kvwitness.wp_StartCluster [HasExt reflectExt] [KVStor GF] :
     raft_kvwitness.StartCluster.spec (GF := GF) (hG := hG) :=
   raft_kvwitness.StartCluster.wp_proof raft_kvwitness.wp_NewStorage raft_kvwitness.Storage.wp_InitialState raft_kvwitness.Storage.wp_Snapshot raft_kvwitness.wp_New raft_kvwitness.wp_deliver raft_kvwitness.wp_tick raft_kvwitness.quietLogger.wp_Debugf raft_kvwitness.quietLogger.wp_Errorf raft_kvwitness.quietLogger.wp_Infof raft_kvwitness.quietLogger.wp_Warningf wp_RestartNode
 
-theorem raft_kvwitness.wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem raft_kvwitness.wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     raft_kvwitness.Main.spec (GF := GF) (hG := hG) :=
   raft_kvwitness.Main.wp_proof raft_kvwitness.wp_StartCluster raft_kvwitness.wp_Check lintest.wp_CounterClock
 
@@ -252,11 +252,11 @@ theorem raft_kvwitness.witnessRead.wp_Update :
     raft_kvwitness.witnessRead.Update.spec (GF := GF) (hG := hG) :=
   raft_kvwitness.witnessRead.Update.wp_proof
 
-theorem raft_kvwitness.wp_StartClusterWitness [KVStor GF] :
+theorem raft_kvwitness.wp_StartClusterWitness [HasExt reflectExt] [KVStor GF] :
     raft_kvwitness.StartClusterWitness.spec (GF := GF) (hG := hG) :=
   raft_kvwitness.StartClusterWitness.wp_proof raft_kvwitness.wp_copyIDs wp_NewMemoryStorage raft_kvwitness.Storage.wp_InitialState raft_kvwitness.Storage.wp_Snapshot raft_kvwitness.wp_newKV raft_kvwitness.wp_deliver raft_kvwitness.wp_tick raft_kvwitness.quietLogger.wp_Debugf raft_kvwitness.quietLogger.wp_Errorf raft_kvwitness.quietLogger.wp_Infof raft_kvwitness.quietLogger.wp_Warningf wp_RestartNode raft_kvwitness.wp_NewWitnessStore raft_kvwitness.WitnessStore.wp_GetWitnessState raft_kvwitness.WitnessStore.wp_Close raft_kvwitness.witnessRead.wp_GetState raft_kvwitness.witnessRead.wp_Update wp_NewWitness
 
-theorem raft_kvwitness.wp_MainWitness [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem raft_kvwitness.wp_MainWitness [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     raft_kvwitness.MainWitness.spec (GF := GF) (hG := hG) :=
   raft_kvwitness.MainWitness.wp_proof raft_kvwitness.wp_StartClusterWitness raft_kvwitness.wp_Check lintest.wp_CounterClock
 

@@ -39,7 +39,7 @@ theorem wp_readCond (p : Loc) (eof ueof : GoInterface) (r ys : List w8) (n : Nat
        | interface.nil, interface.nil => Val #true
        | (interface.ok i1), (interface.ok i2) =>
            if i1.ty = i2.ty then
-             gl(CheckComparable i1.ty ;;
+             gl(CheckComparable i1.ty #() ;;
               GoOp GoEquals i1.ty glv((i1.v, i2.v)))
            else Val #false
        | _, _ => Val #false)) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Val #p))
@@ -203,7 +203,8 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
       exact empty_version
     · icases Hver with (%hn | ⟨%x, %bs, #Hv, %hs⟩)
       · exact False.elim (Hif hn.1)
-      wp_apply wp_renderVersion ver x hs $$ [$Hv] as ⟨-, %hvs⟩
+      try wp_auto
+      wp_apply wp_renderVersion x hs as %hvs
       try wp_auto
       iframe
       ipureintro

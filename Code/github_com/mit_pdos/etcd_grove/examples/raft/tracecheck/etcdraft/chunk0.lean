@@ -4,6 +4,7 @@ module
 public import Perennial.Code.fmt
 public import Perennial.Code.strings
 public import Perennial.Code.strconv
+public import Perennial.Code.io
 public import Perennial.Golang.Defn
 
 @[expose] public section
