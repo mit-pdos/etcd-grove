@@ -19,7 +19,7 @@ One entry per defect, newest first, in this format:
   `pipelineHandler.ServeHTTP`, `hashKVHandler.ServeHTTP`, `snapshotSender.post`) have it from their own package's.
 - **Left open.** `MultiReader` still allows a component that is itself a `*io.multiReader`, and `ReadAll_ok` a body of 2^60 bytes or more: no
   caller can supply either premise today. Both stay in the audit's table.
-- **Decision.** kind approved, #91 8004250852; texts and rows not yet.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
 
 ## 2026-12-23: `context.WithValue`'s axiom takes the reflect extension (`p2-axinst/2026-12-23`)
 
@@ -28,7 +28,7 @@ One entry per defect, newest first, in this format:
 - **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F5.
 - **Change.** `[HasExt reflectExt]` on the axiom and on `context.WithValue.wp_proof`; the linked `context.wp_WithValue` and what is linked from it
   take the instance where they did not have it.
-- **Decision.** kind approved, #91 8004250852; texts and rows not yet.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
 
 ## 2026-12-23: the weak-context `context.WithTimeout` takes the clock extension (`p2-axinst/2026-12-23`)
 
@@ -37,7 +37,7 @@ One entry per defect, newest first, in this format:
 - **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F11.
 - **Change.** `[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on the axiom, on `v3rpc.wp_WithTimeout_parent` and on the proofs of its two
   callers, `EtcdServer.LeaseRenew` and `EtcdServer.getPeerHashKVs`, whose linked theorems have them already.
-- **Decision.** kind approved, #91 8004250852; texts and rows not yet.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
 
 ## 2026-12-23: `Net/`'s three `net/http` axioms name their extensions (`p2-axinst/2026-12-23`)
 
@@ -46,7 +46,7 @@ One entry per defect, newest first, in this format:
 - **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F4.
 - **Change.** `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on each; `httpdriver`'s linked `wp_session`, `wp_Client`
   and `wp_Server` take them.
-- **Decision.** kind approved, #91 8004250852; texts and rows not yet.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
 
 ## 2026-12-23: the four `bootstrap` axioms name their extensions (`p2-axinst/2026-12-23`)
 
@@ -55,7 +55,7 @@ One entry per defect, newest first, in this format:
 - **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, B1.
 - **Change.** `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on the first three, the three clock ones on
   `wp_proof_dist`; the `*Lit` theorems and `etcdstart.premises_holds` take them. This names the extensions and proves nothing of the body.
-- **Decision.** kind approved, #91 8004250852; texts and rows not yet.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
 ## 2026-12-23: the transaction's `String()` needs well-formed unknown fields (#102 item 12, zeldovich-proving-2)
 
 - **Specs.** The axiom `txnRequestStringer.String.implOk`; `NewLoggableTxnRequest.spec`; `txn.WarnOfExpensiveReadOnlyTxnRequest.spec`.
