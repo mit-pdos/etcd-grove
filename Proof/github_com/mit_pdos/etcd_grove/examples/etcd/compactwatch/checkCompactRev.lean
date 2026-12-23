@@ -63,6 +63,8 @@ theorem checkCompactRev.wp_proof
   · iPkgInit
   ihave #Pcom : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart $$ []
   · iPkgInit
+  -- the client's `KV` field, its `*kv` `api`
+  ihave ⟨%api, #HcliKV, #Hapi⟩ := isNewClient_kv cl _ _ $$ Hnc
   -- the client's `Watcher`, with the watch server's facts (D19f)
   ihave ⟨%w, %conn, %wc, %lgw, %ics, #HWf, #Hcw⟩ := isNewClient_watcher wp_ErrAny hAs cl
     [go!"127.0.0.1:23794"] (srvWEnv R (etcdstart.srvWOf R.E γr false) γr go!"127.0.0.1:23794" [] null null go!"k" null γr.kv)
@@ -173,7 +175,7 @@ theorem checkCompactRev.wp_proof
     iintro !> %i %f %g %Hf
     simp at Hf
   imod monoNatLbOwn_0 (GF := GF) γr.committed with #Hc0
-  wp_apply (h_client_Get_rev cl go!"127.0.0.1:23794" _ E γr γf γl γv keys val key
+  wp_apply (h_client_Get_rev api go!"127.0.0.1:23794" E γr γf γl γv keys val key
       (sint.Z crev + γr.kv.cret).toNat (W64 0) cid mid lctx lcd slice.nil []
       (opSizeOk_opGetModel (K := 2) (E := 0) (V := 0) (optsKeep_nil _ _ _) hkl (by decide)))
       $$ [$Hlt] as %lresp %lerr ⟨Hlt, Hget⟩

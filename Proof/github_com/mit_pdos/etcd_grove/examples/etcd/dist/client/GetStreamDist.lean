@@ -126,7 +126,7 @@ theorem wp_cliGetStream (wp_GetStream : kv.GetStream.spec (GF := GF) (hG := hG))
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         kvClientAt cl api eps V Γ ∗ v3rpc.kvRangeStreamDescOk ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
         optsAtRes opts_sl opts R ∗ R }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"GetStream")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #opts_sl))
     {{ (ch : Loc) (err : GoInterface), RET (PairV #ch #err); levelTok 0 ∗ R ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : SpscNames) (γs : StreamNames),
@@ -146,9 +146,6 @@ theorem wp_cliGetStream (wp_GetStream : kv.GetStream.spec (GF := GF) (hG := hG))
     exact (go.intoVal_inj h).symm
   subst hapi
   ihave #Hstr := rs_streams_at Γ hauth eps $$ Hms
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_GetStream_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (wp_GetStream api' eps (fun _ _ => iprop(True))
     (fun _ _ => etcdRangeStreamSpecV (Gg := hG.goose_globalGS) Γ.kv)
     (etcdRangeStreamDnUV (Gg := hG.goose_globalGS) Γ.kv) ci cd key opts_sl opts R) $$ [Hlt HR]

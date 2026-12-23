@@ -82,6 +82,7 @@ theorem checkStream.wp_proof
   · iPkgInit
   ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl eps (tableWEnv Γ eps tg V0) Γ $$ [Hnc Hnp Hms]
   · iframe #
+  ihave #HcliKV := kvClientAt_kv cl api eps (tableWEnv Γ eps tg V0) Γ $$ Hkc
   ihave #Hcall := kvCallsAt_of_kvClientAt cl api eps (tableWEnv Γ eps tg V0) Γ hauth $$ Hkc
   ihave #Hdesc := kvRangeStreamDescOk_of_init (hG := hG) $$ Ppb
   (try wp_auto)

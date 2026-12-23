@@ -207,6 +207,7 @@ theorem RunCompact.wp_proof
   ihave #Hcore := isNewClient_close cl addrs (tableWEnv Γ addrs tg (Classical.choice hV)) $$ Hnc
   ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Γ $$ [Hnc Hnp Hms]
   · iframe #
+  ihave #HcliKV := kvClientAt_kv cl api addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Γ $$ Hkc
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave #Hnil' := optsAt_res slice.nil [] iprop(True) $$ Hnil
   (try wp_auto)

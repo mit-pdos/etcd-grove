@@ -90,9 +90,6 @@ theorem barrier.wp_proof
   wp_apply (client.wp_WithTimeout_bgMd hWT wp_ErrAny hAs _) $$ []
     as %ectx %ecd %ecancel ⟨#Hecancel, #Hectx, #Hece, -, #Hnone, -⟩
   (try wp_auto)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave Hres := optsAt_res slice.nil [] iprop(True) $$ Hnil
   wp_apply (wp_Get rcl api [addr] V Γ cfg γR L₀ ectx ecd none go!"z/barrier" slice.nil [] iprop(True)

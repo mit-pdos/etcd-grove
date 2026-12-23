@@ -33,15 +33,7 @@ theorem typedNilString.wp_proof [HasExt reflectExt] :
   wp_auto
   wp_apply (_root_.Perennial.reflect.wp_ValueOf_reflPtr T p) as %w %Hw
   subst Hw
-  wp_method_call
-  wp_pures
-  wp_load
-  wp_pures
   wp_apply _root_.Perennial.reflect.Value.wp_Kind
-  wp_method_call
-  wp_pures
-  wp_load
-  wp_pures
   wp_apply (_root_.Perennial.reflect.Value.wp_IsNil.1 _ (t := go.PointerType T) (e := T) p (by simp only; rfl) (by simp only; rfl) rfl)
   by_cases hp : p = null
   · simp only [hp, decide_true, if_true]
@@ -64,10 +56,6 @@ theorem typedNilString.wp_proof_int [HasExt reflectExt] :
   have h3 : go.isInterfaceType go.int = false := by rfl
   wp_apply (_root_.Perennial.reflect.wp_ValueOf.2.1 (V := w64) (t := go.int) (u := go.int) 2 1 n h1
     (_root_.Perennial.reflect.directIfaceN_of_kind (u := go.int) (k := 2) 0 h1 (by omega) (by omega)) h3) as %q Hq
-  wp_method_call
-  wp_pures
-  wp_load
-  wp_pures
   wp_apply _root_.Perennial.reflect.Value.wp_Kind
   iapply HΦ
   itrivial

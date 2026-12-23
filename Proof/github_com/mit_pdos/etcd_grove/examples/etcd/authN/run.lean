@@ -854,7 +854,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   iunfold metadata.outgoingCtxOkC at HeO
   icases HeO with ⟨%eom, #Heom⟩
   (try wp_auto)
-  wp_apply (client_Put_on rcl rapi rconn x0.1.Client' s0 w0.E { x0.2.ρ with wait := w0.γw } w0.cid w0.mid
+  wp_apply (client_Put_on rapi rconn x0.1.Client' s0 w0.E { x0.2.ρ with wait := w0.γw } w0.cid w0.mid
       ectx eom ecd endKey go!"end" slice.nil (fun _ => iprop(True)) []
       (opSizeOk_opPutModel (K := 2 ^ 28) (E := 0) (V := 2 ^ 28) (optsKeep_nil _ _ _) (by decide)
         (by decide) (by decide))) $$ [$Hlt] as %eresp %eerr ⟨Hlt, Hend'⟩

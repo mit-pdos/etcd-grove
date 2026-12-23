@@ -81,9 +81,6 @@ theorem callRange_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := G
   wp_apply wp_rangeOpts e o as %sl ⟨%R, HR, Hopts⟩
   · iframe #
   (try wp_auto)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply HGet $$ %cctx %ccd %key %sl %(rangeOptsM e o) %R %Q [Hlt HR Hopts]
     as %resp %err ⟨Hlt, -, Hout⟩
   · iframe Hlt

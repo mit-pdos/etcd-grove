@@ -63,9 +63,6 @@ theorem NodeDeployment.wp_proofKv (NP : w64 → GoString → List GoString → I
     ihave %Hnl := ownSlice_len _ _ _ $$ Hn
     ihave %Hssl := BigSepL2.bigSepL2_length $$ Hns
     rw [List.length_map] at Hwl
-    wp_method_call
-    wp_call
-    wp_auto
     wp_apply (hNd v d n) as %j %c %ok %Hok
     · iframe #
     cases ok with
@@ -158,9 +155,6 @@ theorem NodeDeployment.wp_proof
     ihave %Hnl := ownSlice_len _ _ _ $$ Hn
     ihave %Hssl := BigSepL2.bigSepL2_length $$ Hns
     rw [List.length_map] at Hwl
-    wp_method_call
-    wp_call
-    wp_auto
     wp_apply (hNd v d n) as %j %c %ok %Hok
     · iframe #
     cases ok with

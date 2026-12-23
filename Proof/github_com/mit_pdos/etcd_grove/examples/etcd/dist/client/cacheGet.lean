@@ -108,8 +108,8 @@ theorem cacheGet.wp_proof
         imod pendH_readErr γkm γ (cacheRangeM k) hrd K $$ Hinv Hlc1 [HU] with HK
         · inext; iexact HU
         wp_auto
-        wp_apply (linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 revProph_ptr _ rp ws _)
-          $$ [revProph Hrp] as %ws' ⟨%Hws, -, -⟩
+        wp_apply (linkv.wp_ResolveU64_typed wp_ResolveU64 rp ws _)
+          $$ [Hrp] as %ws' ⟨%Hws, -⟩
         · iframe
         iapply HΦ
         iframe Hused Hrd
@@ -127,8 +127,8 @@ theorem cacheGet.wp_proof
       icases Hok with ⟨%hdr, %kvsSl, %st, %r, %m, Hresp, Hhdr, Hkvs, Hcap, #Hkat, #Hm, -, %Hpure,
         %srv, #Hsrv, %Hsrvle⟩
       wp_auto
-      wp_apply (linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 revProph_ptr _ rp ws _)
-        $$ [revProph Hrp] as %ws' ⟨%Hws, -, -⟩
+      wp_apply (linkv.wp_ResolveU64_typed wp_ResolveU64 rp ws _)
+        $$ [Hrp] as %ws' ⟨%Hws, -⟩
       · iframe
       exfalso
       rw [Hws] at Hw0
@@ -161,8 +161,8 @@ theorem cacheGet.wp_proof
       | nil => exact absurd rfl Hne
       | ok e =>
         wp_auto
-        wp_apply (linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 revProph_ptr _ rp ws _)
-          $$ [revProph Hrp] as %ws' ⟨%Hws, -, -⟩
+        wp_apply (linkv.wp_ResolveU64_typed wp_ResolveU64 rp ws _)
+          $$ [Hrp] as %ws' ⟨%Hws, -⟩
         · iframe
         exfalso
         rw [Hws] at Hw0
@@ -175,8 +175,8 @@ theorem cacheGet.wp_proof
       icases Hok with ⟨%hdr, %kvsSl, %st, %r, %m, Hresp, Hhdr, Hkvs, Hcap, #Hkat, #Hm, -, %Hpure,
         %srv, #Hsrv, %Hsrvle⟩
       wp_auto
-      wp_apply (linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 revProph_ptr _ rp ws _)
-        $$ [revProph Hrp] as %ws' ⟨%Hws, -, -⟩
+      wp_apply (linkv.wp_ResolveU64_typed wp_ResolveU64 rp ws _)
+        $$ [Hrp] as %ws' ⟨%Hws, -⟩
       · iframe
       have hw : ws.headD (W64 0) = st.latestRev := by rw [Hws]; rfl
       have hl1 : sint.Z (W64 (l.length : Int)) = l.length := by word
