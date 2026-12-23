@@ -367,7 +367,7 @@ theorem maintenance.Snapshot.wp_proofConnection [HasExt reflectExt]
       clientPipe rc ci accept digest E) ∨
     (⌜out = GoInterface.nil ∧ err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }} := by
   apply maintenance.Snapshot.wp_proofStream mp conn nr ci cd accept digest E
-    (connection conn addrs ics ci accept digest E R)
+    (connection conn addrs ics ci accept digest E R) none
   exact open_connection conn ci accept digest E R addrs ics hnew
 
 theorem maintenance.SnapshotWithVersion.wp_proofConnection [HasExt reflectExt]
@@ -385,7 +385,7 @@ theorem maintenance.SnapshotWithVersion.wp_proofConnection [HasExt reflectExt]
     ((⌜err = GoInterface.nil⌝ ∗ versionedPipe out ci accept digest E) ∨
     (⌜out = null ∧ err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }} := by
   apply maintenance.SnapshotWithVersion.wp_proofStream mp conn nr ci cd accept digest E
-    (connection conn addrs ics ci accept digest E R)
+    (connection conn addrs ics ci accept digest E R) none
   exact open_connection conn ci accept digest E R addrs ics hnew
 
 end Perennial.EtcdGrove.backend.SnapshotPipe

@@ -26,19 +26,21 @@ that list is nonempty a retry may install a new physical stream. Every
 successful step must extend the same saved prefix, and the final stream
 must witness the whole prefix. -/
 def receives (si : GoInterfaceOk) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
-    (E : GoInterface → IProp GF) (cursor : List SnapshotRespC → IProp GF) : IProp GF :=
+    (E : GoInterface → IProp GF) (cursor : List SnapshotRespC → IProp GF)
+    (finish : Completion GF := none) : IProp GF :=
   iprop(□ ∀ xs : List SnapshotRespC,
     {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ levelTok 0 ∗ cursor xs }}
       (App (Val #(methods si.ty go!"Recv" si.v)) (Val #()))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ c : SnapshotRespC,
         cursor (xs ++ [c]) ∗ ⌜Progress accept digest xs c⌝ ∗ snapshotRespRecv resp c) ∨
-       (∃ γ : StreamNames, recvEnd γ E xs err)) }})
+       (∃ γ : StreamNames, recvEndWith finish γ E xs err)) }})
 
 def opened (st : GoInterface) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
-    (E : GoInterface → IProp GF) : IProp GF :=
+    (E : GoInterface → IProp GF)
+    (finish : Completion GF := none) : IProp GF :=
   iprop(∃ (si : GoInterfaceOk) (cursor : List SnapshotRespC → IProp GF),
-    ⌜st = GoInterface.ok si⌝ ∗ receives si accept digest E cursor ∗ cursor [])
+    ⌜st = GoInterface.ok si⌝ ∗ receives si accept digest E cursor finish ∗ cursor [])
 
 /-- A direct stream uses its own receive token throughout. -/
 theorem opened_of_cli {Req : StreamMsg GF} (si : GoInterfaceOk) (γ : StreamNames)
@@ -75,20 +77,22 @@ theorem opened_of_cli {Req : StreamMsg GF} (si : GoInterfaceOk) (γ : StreamName
     iexact Hend
 
 def clientPipe (rc : Loc) (ci : GoInterfaceOk) (accept : Data → Nat → Prop)
-    (digest : List w8 → List w8) (E : GoInterface → IProp GF) : IProp GF :=
+    (digest : List w8 → List w8) (E : GoInterface → IProp GF)
+    (finish : Completion GF := none) : IProp GF :=
   iprop(∃ (pr : Loc) (π : Names) (δ : GName),
     rc.[go_etcd_io.etcd.client.v3.snapshotReadCloser, go!"ctx"] ↦□ (GoInterface.ok ci) ∗
     rc.[go_etcd_io.etcd.client.v3.snapshotReadCloser, go!"ReadCloser"] ↦□
       (interface.mkOk (go.GoType.PointerType PipeReader.ty) #pr) ∗
     boundPipe δ π ∗
     io.readerStream ⟨go.GoType.PointerType PipeReader.ty, #pr⟩
-      (reader π iprop(True) (2 ^ 63) (fun _ => True)) (fun _ => onEOF (receipt δ E accept digest)) ∗
+      (reader π iprop(True) (2 ^ 63) (fun _ => True)) (fun _ => onEOF (receipt δ E accept digest finish)) ∗
     reader π iprop(True) (2 ^ 63) (fun _ => True) [] ∗
     io.rcCloseOk (interface.mkOk (go.GoType.PointerType PipeReader.ty) #pr))
 
 theorem maintenance.Snapshot.wp_proofStream (mp conn : Loc) (nr : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
     (E : GoInterface → IProp GF) (R : IProp GF)
+    (finish : Completion GF)
     (hopen : ∀ (r l : Loc) (sl : GoSlice) (vs : List GoInterface),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
         retryMaintenanceAt r conn ∗ levelTok 0 ∗ R ∗
@@ -97,7 +101,7 @@ theorem maintenance.Snapshot.wp_proofStream (mp conn : Loc) (nr : w64) (ci : GoI
         (App (App (App (Val (r @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryMaintenanceClient.ty
           @!! go!"Snapshot")) (Val #(GoInterface.ok ci))) (Val #l)) (Val #sl))
       {{ (st err : GoInterface), RET (PairV #st #err); levelTok 0 ∗
-          ((⌜err = GoInterface.nil⌝ ∗ opened st accept digest E) ∨
+          ((⌜err = GoInterface.nil⌝ ∗ opened st accept digest E finish) ∨
            (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }}) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       globalAddr go_etcd_io.etcd.client.v3.defaultStreamMaxRetries ↦□ nr ∗
@@ -107,7 +111,7 @@ theorem maintenance.Snapshot.wp_proofStream (mp conn : Loc) (nr : w64) (ci : GoI
   {{ (out err : GoInterface), RET (PairV #out #err); levelTok 0 ∗
     ((∃ rc : Loc, ⌜out = interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.client.v3.snapshotReadCloser.ty) #rc ∧ err = GoInterface.nil⌝ ∗
-      clientPipe rc ci accept digest E) ∨
+      clientPipe rc ci accept digest E finish) ∨
     (⌜out = GoInterface.nil ∧ err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }} := by
   wp_start as ⟨Hlt, #Hnr, #Hrm, #Hml, #Hce, HR⟩
   iunfold maintenanceRemoteAt at Hrm
@@ -172,7 +176,7 @@ theorem maintenance.Snapshot.wp_proofStream (mp conn : Loc) (nr : w64) (ci : GoI
   iunfold receives at Hs
   icases Hs with #Hs
   subst st
-  wp_apply wp_pipe_receipt E accept digest iprop(True) $$ [$Hio] as %pr %pw
+  wp_apply wp_pipe_receipt (finish := finish) E accept digest iprop(True) $$ [$Hio] as %pr %pw
     ⟨%π, %δ, #Hname, #Hpipe, Hw, #Hclose, #Hread, Hpos, #Hrc⟩
   try wp_auto
   ipersist ss
@@ -214,20 +218,20 @@ theorem maintenance.Snapshot.wp_proofStream (mp conn : Loc) (nr : w64) (ci : GoI
         iframe %hs' Hl Htok Hw
       | ok e =>
         try wp_auto
-        wp_apply wp_publish_save_error π iprop(True) (receipt δ E accept digest) xs c mp pw
+        wp_apply wp_publish_save_error π iprop(True) (receipt δ E accept digest finish) xs c mp pw
           (GoInterface.ok e) (by simp) $$ [$Hpkg $Hml $Hclose $Hsaved]
         try wp_auto
         wp_for_post
         try wp_auto
         iframe Hl
-    · ihave #Hend' := Hend
+    · ihave #Hend' := recvEndWith.base finish _ E _ _ $$ Hend
       iunfold recvEnd at Hend'
       icases Hend' with ⟨%hne, -⟩
       cases err
       case nil => exact (hne rfl).elim
       rename_i ei
       try wp_auto
-      wp_apply wp_publish_recvEnd δ γ E accept digest π iprop(True) xs started mp pw (GoInterface.ok ei) hs
+      wp_apply wp_publish_recvEnd (finish := finish) δ γ E accept digest π iprop(True) xs started mp pw (GoInterface.ok ei) hs
         $$ [$Hpkg $Hml $Hname $Hclose $Hw $Hend]
       try wp_auto
       wp_for_post
@@ -254,13 +258,14 @@ theorem maintenance.Snapshot.wp_proofStream (mp conn : Loc) (nr : w64) (ci : GoI
 /-- Expose the read method on the very object returned to the caller.
 The reader retains its receipt predicate when ContextError maps errors. -/
 theorem clientPipe.reader_stream (rc : Loc) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
-    (accept : Data → Nat → Prop) (digest : List w8 → List w8) (E : GoInterface → IProp GF) :
+    (accept : Data → Nat → Prop) (digest : List w8 → List w8) (E : GoInterface → IProp GF)
+    (finish : Completion GF := none) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ context.isContext ci cd ∗
-        clientPipe rc ci accept digest E ⊢
+        clientPipe rc ci accept digest E finish ⊢
       ∃ (π : Names) (δ : GName),
         boundPipe δ π ∗
         io.readerStream ⟨go.GoType.PointerType go_etcd_io.etcd.client.v3.snapshotReadCloser.ty, #rc⟩
-          (reader π iprop(True) (2 ^ 63) (fun _ => True)) (fun _ => onEOF (receipt δ E accept digest)) ∗
+          (reader π iprop(True) (2 ^ 63) (fun _ => True)) (fun _ => onEOF (receipt δ E accept digest finish)) ∗
         reader π iprop(True) (2 ^ 63) (fun _ => True) [] := by
   iintro ⟨#Hpkg, #Hctx, Hp⟩
   iunfold clientPipe at Hp

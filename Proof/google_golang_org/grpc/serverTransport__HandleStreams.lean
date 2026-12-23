@@ -142,8 +142,8 @@ theorem grpc.serverTransport.HandleStreams.wp_proof
   rw [show (!true) = false from rfl]
   imod callHead_claim ⊤ (by simp) Svc sc.cn (hfPairs hs) κ ent _ (List.prefix_refl _)
     $$ Hslots Hhead Hfresh Hlb Hlc2 with ⟨%α, %a, %P, #Hkey, #Hatt, Htk⟩
-  imod srvRecv_alloc (GF := GF) κ ent.wq sc.maxRecv with ⟨%γq, HI, HE, Hr, Hc, Hrd⟩
-  wp_apply (wp_operateHeaders t Svc Ps sc γ ctx cd fsl hs (DFrac.own 1) (srvRecvI κ ent.wq sc.maxRecv γq)
+  imod srvRecv_alloc (GF := GF) κ ent.wq with ⟨%γq, HI, HE, Hr, Hc, Hrd⟩
+  wp_apply (wp_operateHeaders t Svc Ps sc γ ctx cd fsl hs (DFrac.own 1) (srvRecvI κ ent.wq γq)
       (srvStE γq) iprop(True) iprop(attTicket α ∗ £ 1 ∗ £ 1)) $$ [Hsp Hfs HI HE Htk Hlc3 Hlc4]
     as %s %ok ⟨Hfs, (⟨%hok, Hsp, -⟩ | ⟨%hdisp, Hsp, #HHIE, Hown, HQd⟩)⟩
   · iframe HtS Hctx Hsp Hfs HI HE
@@ -264,7 +264,7 @@ theorem grpc.serverTransport.HandleStreams.wp_proof
     (try wp_auto)
     ihave #Hraccd := wireReadAcc_recvTokL (GF := GF) sc.cn true (grpcCliP Svc)
       (clientPrefaceBytes ++ headFrame (hfPairs hs) ++ ((A.map dataFrame).flatten ++ [] ++ [] ++ [W8 2]))
-    wp_apply wp_readData sc.c sc.cn true sc.a sc.la sc.ra sc.maxRecv
+    wp_apply wp_readData sc.c sc.cn true sc.a sc.la sc.ra
         (fun got => recvTokL (Gg := hG.goose_globalGS) sc.cn true (grpcCliP Svc)
           ((clientPrefaceBytes ++ headFrame (hfPairs hs) ++ ((A.map dataFrame).flatten ++ [] ++ [] ++ [W8 2]))
             ++ got))
@@ -362,10 +362,10 @@ theorem grpc.serverTransport.HandleStreams.wp_proof
         iexists st
         iframe
       (try wp_auto)
-      wp_apply (wp_put q (srvRecvI κ ent.wq sc.maxRecv γq) mv
+      wp_apply (wp_put q (srvRecvI κ ent.wq γq) mv
           (dghostVar γq.c (DFrac.own (1 : Qp).half) (A.length + 1))) $$ [Hc Hdat] as Hc
       · iframe Hqi
-        iapply srvRecvI_put_data κ ent.wq sc.maxRecv γq A.length mv $$ [Hc Hdat]
+        iapply srvRecvI_put_data κ ent.wq γq A.length mv $$ [Hc Hdat]
         iframe Hc
         unfold srvDataItemOk
         isplitr
@@ -415,10 +415,10 @@ theorem grpc.serverTransport.HandleStreams.wp_proof
       · iframe HE Hrd
       rw [show google_golang_org.grpc.streamReadDone = #(W32 2) from rfl]
       (try wp_auto)
-      wp_apply (wp_put q (srvRecvI κ ent.wq sc.maxRecv γq) _
+      wp_apply (wp_put q (srvRecvI κ ent.wq γq) _
           (dghostVar γq.c (DFrac.own (1 : Qp).half) A.length)) $$ [Hc] as Hc
       · iframe Hqi
-        iapply srvRecvI_put_end κ ent.wq sc.maxRecv γq A.length _ $$ [Hc]
+        iapply srvRecvI_put_end κ ent.wq γq A.length _ $$ [Hc]
         iframe Hc
         unfold srvEndItemOk
         ileft

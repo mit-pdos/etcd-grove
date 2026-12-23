@@ -21991,3 +21991,5 @@ Until M0, theorem A still takes these named laws as hypotheses. None is an axiom
 - 2026-12-23 (**#102 item 2, restore file**. The translated copyAndVerifyDB now checks with a complete input, including both closes. zeldovich-codex-1)
 - 2026-12-23 (**#102 item 2, snapshot client state**. Package initialization retains the stream retry limit. A ready maintenance client exposes its logger and the retry interceptor installed by dial. zeldovich-codex-1)
 - 2026-12-23 (**#102 item 2, SaveWithVersion**. Proved the retrying snapshot stream, copy, sync, rename and deferred closes. A successful save publishes the received bytes. The final response still needs a completion witness. zeldovich-codex-1)
+- 2026-12-23 (**#102 item 2, offline restore**. Proved saveDB for one voter and no removed IDs and updateCIndex for a nonzero index and term through deferred Close. WAL creation and membership installation remain separate. zeldovich-codex-1)
+- 2026-12-23 (**#102 item 2, restore bootstrap**. Proved single-member replacement, metadata and conf change encoding, and offline WAL preallocation. zeldovich-codex-1)

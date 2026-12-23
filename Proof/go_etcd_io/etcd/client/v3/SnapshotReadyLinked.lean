@@ -91,8 +91,9 @@ theorem Client.SnapshotWithVersion.wp_proof (cl : Loc) (ep : GoString) (ci : GoI
 omit [HasExt reflectExt] [HasExt clockExt] in
 /-- The Snapshot field supplies the copy source. Close and Version remain available. -/
 theorem versionedPipe.forCopy (out : Loc) (ci : GoInterfaceOk)
-    (accept : Data → Nat → Prop) (digest : List w8 → List w8) (E : GoInterface → IProp GF) :
-    versionedPipe out ci accept digest E ⊢
+    (accept : Data → Nat → Prop) (digest : List w8 → List w8) (E : GoInterface → IProp GF)
+    (finish : Completion GF := none) :
+    versionedPipe out ci accept digest E finish ⊢
     ∃ (rc first ph : Loc) (c : SnapshotRespC),
       out.[go_etcd_io.etcd.client.v3.SnapshotResponse, go!"Snapshot"] ↦
         (interface.mkOk (go.GoType.PointerType snapshotReadCloser.ty) #rc : GoInterface) ∗
@@ -100,11 +101,11 @@ theorem versionedPipe.forCopy (out : Loc) (ci : GoInterfaceOk)
       out.[go_etcd_io.etcd.client.v3.SnapshotResponse, go!"Version"] ↦ c.version ∗
       optHdr ph c.header ∗ snapshotRespSend first c ∗ ⌜Progress accept digest [] c⌝ ∗
       io.rcCloseOk (interface.mkOk (go.GoType.PointerType snapshotReadCloser.ty) #rc) ∗
-      clientPipe rc ci accept digest E := by
+      clientPipe rc ci accept digest E finish := by
   iintro H
   iunfold versionedPipe at H
   icases H with ⟨%rc, %first, %ph, %c, Hout, Hhdr, Hresp, %hp, Hpipe⟩
-  ihave ⟨Hpipe, #Hclose⟩ := clientPipe.close rc ci accept digest E $$ Hpipe
+  ihave ⟨Hpipe, #Hclose⟩ := clientPipe.close rc ci accept digest E finish $$ Hpipe
   iStructNamed Hout
   iexists rc, first, ph, c
   iframe Snapshot Header Version Hhdr Hresp %hp Hclose Hpipe

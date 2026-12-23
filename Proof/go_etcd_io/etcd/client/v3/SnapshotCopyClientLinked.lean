@@ -19,22 +19,22 @@ variable [go_etcd_io.etcd.client.v3.Assumptions] [HasExt reflectExt] [os.Assumpt
 theorem clientPipe.wp_copy (bf : Loc) (fdd : w64) (nd : GoString) (dd : OsFd) (rc : Loc)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (E : GoInterface → IProp GF) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
-    (hfdd : 0 ≤ fdd.toInt) (hwr : dd.writable = true) :
+    (hfdd : 0 ≤ fdd.toInt) (hwr : dd.writable = true) (finish : Completion GF := none) :
   {{ osInv (GF := GF) ∗ isPkgInit (PROP := IProp GF) pkg_id.os ∗
       os.ownFile bf fdd nd (DFrac.own 1) ∗ osFd fdd (DFrac.own 1) dd ∗
       os.ownOff bf (W64 0) ∗ trFile dd.ino True ∗
       isPkgInit pkg_id.go_etcd_io.etcd.client.v3 ∗ context.isContext ci cd ∗
-      clientPipe rc ci accept digest E }}
+      clientPipe rc ci accept digest E finish }}
     (App (App (Val (@! _root_.Perennial.io.Copy))
       (Val #(interface.mkOk (go.GoType.PointerType os.File.ty) #bf)))
       (Val #(interface.mkOk (go.GoType.PointerType snapshotReadCloser.ty) #rc)))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
       os.ownFile bf fdd nd (DFrac.own 1) ∗ osFd fdd (DFrac.own 1) dd ∗
-      copyResult bf dd.ino E accept digest n err }} := by
+      copyResult bf dd.ino E accept digest n err finish }} := by
   iintro %Φ ⟨#Hinv, #Hos, Hbf, Hfd, Ho, Htr, #Hpkg, #Hctx, Hp⟩ HΦ
   ihave ⟨%π, %δ, #Hname, #Hread, Hr⟩ :=
-    clientPipe.reader_stream rc ci cd accept digest E $$ [$Hpkg $Hctx $Hp]
-  iapply (wp_copy_snapshot bf fdd nd dd rc E accept digest π δ hfdd hwr)
+    clientPipe.reader_stream rc ci cd accept digest E finish $$ [$Hpkg $Hctx $Hp]
+  iapply (wp_copy_snapshot bf fdd nd dd rc E accept digest π δ hfdd hwr finish)
     $$ [$Hinv $Hos $Hbf $Hfd $Ho $Htr $Hname $Hread $Hr] HΦ
 
 end Perennial.EtcdGrove.backend.SnapshotPipe
