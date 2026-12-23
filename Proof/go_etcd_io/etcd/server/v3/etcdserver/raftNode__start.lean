@@ -346,7 +346,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         icases Hrsci' with ⟨%γrs, #Hrsb⟩
         wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗ rd_ptr ↦ rd ∗ r_ptr ↦ r) ∨
             (⌜v = returnVal #()⌝ ∗ E.ST ∗ nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half ∗
-              storage.walOpen γ.wal.h (1 : Qp).half ∗ (token γ.wal.app ∗ token γ.wal.stop))))
+              storage.walOpen γ.wal.h (1 : Qp).half ∗ (token γ.wal.app ∗ rnStopTok E.keep γ.wal.stop))))
           with [rd r]
         · -- no read states
           ileft
@@ -1282,7 +1282,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       icases Hrsci' with ⟨%γrs, #Hrsb⟩
       wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗ rd_ptr ↦ rd ∗ r_ptr ↦ r) ∨
           (⌜v = returnVal #()⌝ ∗ E.ST ∗ nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half ∗
-            storage.walOpen γ.wal.h (1 : Qp).half ∗ (token γ.wal.app ∗ token γ.wal.stop))))
+            storage.walOpen γ.wal.h (1 : Qp).half ∗ (token γ.wal.app ∗ rnStopTok E.keep γ.wal.stop))))
         with [rd r]
       · -- no read states
         ileft

@@ -461,6 +461,8 @@ fi
 (cd models && GOWORK=off gotest -race -tags netmodel -run '^TestJSONReads' ./internal/jsonpkgtest/) \
   >> "$tmp/nm.log" 2>&1 || nmfail 'models jsonpkgtest TestJSONReads -race'
 python3 examples/models/jsonetcd/jsonmodel_forks.py >> "$tmp/nm.log" 2>&1 || nmfail 'python3 examples/models/jsonetcd/jsonmodel_forks.py'
+# (the k8s module's roots, project k8s-apiserver: the continue token, at its own apiserver pin)
+python3 examples/models/jsonetcd/jsonmodel_forks.py --module examples/k8s/etcd3 >> "$tmp/nm.log" 2>&1 || nmfail 'python3 examples/models/jsonetcd/jsonmodel_forks.py --module examples/k8s/etcd3'
 # (swiftpaxos-plain, craq-plain, epaxos-plain, gryff-plain, hraft-plain, 2026-12-01) net/rpc codecs of the
 # plain examples (the kits' are kitgen's `codecs`; hraft's driver and its traced deployment: until
 # 2026-12-01 kit hraft's `codecs`)

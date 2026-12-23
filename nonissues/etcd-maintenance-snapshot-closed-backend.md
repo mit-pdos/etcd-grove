@@ -46,3 +46,9 @@ linked result discharges; the dist example's clients send no `Snapshot` request.
 Found while sketching the data component's live-install phase (#92, H7). A test would run an integration
 cluster that installs a snapshot on a follower while a client streams `Snapshot` from it, with a failpoint
 before `oldbe.Close()`'s goroutine runs and one in the handler between `Backend()` and `Snapshot()`.
+
+An attempt without failpoints (2026-12-22, at the goosed fork's `7231ab3594c`: 16 clients
+streaming `Snapshot` from a follower while it installs a snapshot, 3 runs, one install in each) did not hit
+the window. The read gate proposed for `etcd-read-after-backend-close-panic` does not close it: the gate is
+open during an install. The `Hash` RPC had the same fault (`store.hash` read `s.b` with no lock); upstream
+fixed it in #22609.

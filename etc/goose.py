@@ -734,7 +734,11 @@ PROJECTS = [
         # `Manager.DowngradeValidate`, `downgradeEnable` and `downgradeCancel` return `ErrClusterVersionUnavailable`
         # when the member has no cluster version yet, instead of dereferencing nil
         # (issues/etcd-downgrade-nil-cluster-version-panic.md). Package `version` now imports `etcdserver/errors`.
-        rev="7231ab3594cdfc0e4a3e00f7a16b993a48cfbdc1",
+        # Then (2026-12-22, #102 item 11, approved by zeldovich) 3a7049410, branch `goose-lean-enumfix/2026-12-22` (on
+        # 7231ab359): `visitEnumNumber` (server/storage/wal/version.go) looks an enum value up by its number and skips
+        # an unknown one, which made `MinimalEtcdVersion` panic at a later downgrade
+        # (issues/etcd-wal-minversion-unknown-enum-panic.md). No translated function changes.
+        rev="3a704941088113dcbdc130ea3df8e3058c868319",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
@@ -2628,7 +2632,9 @@ PROJECTS = [
                     "runtime/trace=",
                     # (k8s 7g) go-cmp, names only, which the driver's copy of Kubernetes'
                     # checker calls (its .toml); `maps` is Perennial's (2026-11-23)
-                    "github.com/google="],
+                    "github.com/google=",
+                    # the codec helpers continueToken's JSON methods call (jsonmodel_roots below)
+                    "models.lab=Net"],
         packages=[
             ".",
             # (k8s 7g, notes/k8s-7g-scope.md §1.1) the driver's copy of Kubernetes' checker
@@ -2841,6 +2847,11 @@ PROJECTS = [
         # (models/encoding/json): the names the main tree's `Code/encoding/json.lean` declares
         # (project k8s-apiserver's, names only) are the model's
         std_models=["encoding/json"],
+        # `EncodeContinue`'s `json.Marshal(&continueToken{...})`: the token with the encoding/json
+        # model's same-package methods (`JSONModel*`, over models.lab/jsoncodec: the part Net/'s
+        # translation, `models.lab=Net`), as the etcd project's records; without them the model is
+        # stuck on this call, which every List with more items than its Limit makes
+        jsonmodel_roots=["k8s.io/apiserver/pkg/storage.continueToken"],
     ),
     Project(
         name="k8s-daemonset",
@@ -3644,6 +3655,12 @@ def jsonmodel_entries(proj, src, env, tmp):
     # stuck, a `select {}`, in `protodesc`'s init, which etcdserverpb's imports reach: the dump of
     # `HashKVRequest` hung); models.lab is still added (model_files_roots)
     denv = module_models_env(dataclasses.replace(proj, module_models=None), src, None, dtmp)
+    # a root of a module in the module cache (k8s.io/apiserver's `continueToken`, project
+    # k8s-apiserver): the dump of an unexported type and goose both take an -overlay of the package,
+    # which go refuses beneath GOMODCACHE: a writable copy of the module in each environment
+    homes = sorted({r.rpartition(".")[0] for r in proj.jsonmodel_roots})
+    writable_module_copies(proj, src, denv, dtmp, homes)
+    writable_module_copies(proj, src, env, tmp, homes)
     try:
         out = jsongen.pkgmodel_files(proj.jsonmodel_roots, src, header, denv, test=False)
     except jsongen.InputError as e:
@@ -3651,7 +3668,10 @@ def jsonmodel_entries(proj, src, env, tmp):
     except jsongen.jsongen_core.JsonRefused as e:
         sys.exit(f"goose.py: {proj.name}: jsongen refused: {e.reasons}")
     rep = {}
-    for home, (pdir, fs) in sorted(out.items()):
+    for home, (_, fs) in sorted(out.items()):
+        # the package's directory in goose's environment (the dump's has its own copy)
+        pdir = subprocess.run(["go", "list", "-f", "{{.Dir}}", home], cwd=src, env=env, check=True,
+                              capture_output=True, text=True).stdout.strip()
         for f, c in fs.items():
             target = os.path.join(pdir, f)
             if os.path.exists(target):
@@ -3672,14 +3692,15 @@ def writable_module_copies(proj, src, env, tmp, paths):
     beneath GOMODCACHE, and the pbmodel methods of a type a project does not translate (raftpb's
     `ConfState`, walpb.Snapshot's field, in project etcd; translated by project raft) or of a module
     it takes from the module cache (genproto's `status.Status`) are still needed to type-check the
-    methods that call them. The copy is the module's files, unchanged: what goose reads of it is the
-    same."""
+    methods that call them; so are the JSONModel methods of a type of such a module (apiserver's
+    `continueToken`, project k8s-apiserver). The copy is the module's files, unchanged: what goose
+    reads of it is the same."""
     cache = subprocess.run(["go", "env", "GOMODCACHE"], cwd=src, env=env, check=True,
                            capture_output=True, text=True).stdout.strip()
     r = subprocess.run(["go", "list", "-f", "{{.Module.Path}} {{.Module.Dir}}"] + paths, cwd=src,
                        env=env, capture_output=True, text=True)
     if r.returncode != 0:
-        sys.exit(f"goose.py: {proj.name}: go list of the pbmodel packages failed:\n{r.stderr}")
+        sys.exit(f"goose.py: {proj.name}: go list of the model files' packages failed:\n{r.stderr}")
     mods = {}
     for line in r.stdout.splitlines():
         m, d = line.split(" ")

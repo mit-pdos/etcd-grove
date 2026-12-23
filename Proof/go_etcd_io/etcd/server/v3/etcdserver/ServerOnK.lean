@@ -7,9 +7,8 @@ in its crash slot (`srvDurKeep`), so the raft loop does not hold it: `rnWalTokLK
 `srvBuiltGK` is `srvBuiltG` (`ServerOn.lean`) with `rnWalTokLK` in place of `rnWalTokL` and nothing else. Both are
 weakenings of today's (`srvBuiltG_keep`): the in-process construction gives them, the stop's token set aside.
 
-What is left to G2's keep-mode work, not here: the loop's escrow `rnDoneEsc` (inside `isRaftNode`) becomes the
-keep mode's `rnDoneEscK`, and `newRaftNode`'s, `raftNode.start`'s, `run`'s and `Start`'s specs get their keep-mode
-forms over `srvBuiltGK` (`onStop` leaving the records inside `rnDurInvK`, P5's `memberStop.law`). Once
+The loop's escrow `rnDoneEsc` (inside `isRaftNode`) and `onStop` have the mode `RNEnv.keep` since #102 item 6
+(2026-12-22): `onStop` leaves the records inside `rnDurInvK` at a lent start. Once
 `srvBuiltG` is mode-parametric there, this module goes. A definition only: no axiom, no proof of a spec.
 -/
 module

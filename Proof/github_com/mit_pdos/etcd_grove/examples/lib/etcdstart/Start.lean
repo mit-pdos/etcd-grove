@@ -71,7 +71,7 @@ theorem wp_Start_built (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     (W64 0) (W64 0) (W64 0) bootKVOn N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
-  simp only [srvStopReqK, rnWalTokLM, cond_false] at h'
+  simp only [Option.isNone_none, Bool.true_and, srvStopReqK, rnWalTokLM, cond_false] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
@@ -138,7 +138,7 @@ theorem wp_Start_builtL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     (W64 0) (W64 0) (W64 0) bootKVOn N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
-  simp only [srvStopReqK, rnWalTokLM, cond_false] at h'
+  simp only [Option.isNone_none, Bool.true_and, srvStopReqK, rnWalTokLM, cond_false] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
@@ -276,7 +276,7 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
       (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) bootKVOn N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
-  simp only [srvStopReqK, rnWalTokLM, cond_false, hau] at h'
+  simp only [Option.isNone_none, Bool.true_and, srvStopReqK, rnWalTokLM, cond_false, hau] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)

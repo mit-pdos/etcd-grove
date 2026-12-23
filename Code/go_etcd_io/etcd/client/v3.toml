@@ -92,6 +92,7 @@ translate = [
   "Cmp.Clone",
   "Cmp.ensureCompare",
   "cloneCompare",
+  "FromCompare",
   "mustInt64",
   "mustInt64orLeaseID",
   # the transaction model: operations and their options
