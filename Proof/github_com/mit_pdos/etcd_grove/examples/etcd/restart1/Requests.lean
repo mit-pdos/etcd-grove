@@ -65,7 +65,7 @@ theorem putRequestIs_alloc (r : Loc) (v : etcdserverpb.PutRequest) (k val : GoSt
     iexists []
     isplitr
     · iexact Huf
-    ipureintro; exact EtcdPb.ufWire_nil _
+    ipureintro; exact ufWire_nil _
   iunfold txn.putRequestIsU
   isplitr
   · iunfold txn.putRequestIs
