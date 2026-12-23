@@ -11,7 +11,7 @@ roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
 axiom conversion.EnforcePtr.implOk 1219099963937768149
-axiom grpc.ClientConn.Invoke.wp_proof 13261722315279678024
+axiom grpc.ClientConn.Invoke.wp_proof 6534995712250864408
 axiom grpc.WithKeepaliveParams.wp_proof 15947067855452793428
 axiom klog.Errorf.implOk 5390930982315585295
 axiom klog.Verbose.InfoS.implOk 17668636608393057345

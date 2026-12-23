@@ -67161,3 +67161,17 @@ property for every lookup in the initialized map. The server can now
 exclude an OK code when the handler uses a mapped error. The three
 stronger premises were approved in #102 comment 7997257997. There is
 no new transport rule in this change.
+
+### 2026-12-23, #102 item 2, completion of an opted-in gRPC stream
+
+The completion rule applies after a successful receive on the same
+attempt. It covers the whole intercepted run. A replay ending in EOF
+before the first response still carries no completion. After a send,
+an error branch must supply a nonzero status. Before a send it can
+return the empty sender share instead. Ordinary registrations keep
+their existing contracts.
+
+The review and tests are in notes/axiom-review/grpc-snapshot-end.md.
+E approved the rule and amendment in #102 comments 7995416821 and
+7995957369. Frans deferred this review to E in 7998074953. No
+workload or Go model changed.

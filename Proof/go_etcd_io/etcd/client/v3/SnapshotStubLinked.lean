@@ -342,7 +342,7 @@ theorem open_connection [HasExt reflectExt]
   iapply (hnew conn addrs ics clientRes d (GoInterface.ok ci) desc
     go!"/etcdserverpb.Maintenance/Snapshot" opts)
   iframe Hgrpc Hcc Hco
-  iintro %str #Hstr
+  iintro %str #Hstr -
   simp only [hic]
   iapply Hic $$ %str %desc %opts %vs [Hl HR Hd] HΨ
   iframe Hstr Hl HR Hd Hsl Hok

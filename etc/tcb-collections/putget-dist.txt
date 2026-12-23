@@ -53,8 +53,8 @@ axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 13261722315279678024
-axiom grpc.Server.Serve.wp_proof 8440925443013461482
+axiom grpc.ClientConn.Invoke.wp_proof 6534995712250864408
+axiom grpc.Server.Serve.wp_proof 183726362149438743
 axiom grpc.WithKeepaliveParams.wp_proof 15947067855452793428
 axiom grpc_prometheus.NewServerMetrics.implOk 9325027700883385080
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 11333060054450093790

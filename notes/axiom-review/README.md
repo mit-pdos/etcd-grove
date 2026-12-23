@@ -6,6 +6,7 @@ axioms) or every attack tried. The verdicts are also in `notes/audit.md`'s table
 
 | report | axioms | verdict |
 |---|---|---|
+| [grpc-snapshot-end](grpc-snapshot-end.md) | #102, opted-in stream completion for `grpc.Server.Serve.wp_proof` and `grpc.ClientConn.NewStream.wp_proof` | **Survives** (2026-12-23) for EOF after a first response under the whole-run contract. Earlier findings about other cases still apply. |
 | [marshalirr-size](marshalirr-size/README.md) | `proto.MarshalIRR.coreOk`; the bounds that replace it in the 24 request registrations, `bcrypt.GenerateFromPassword.implOk` and `auth.authStore.AuthInfoFromTLS.implOk` (landing B1 of #91) | **retired: a theorem, with a size bound on requests** (2026-12-23); 30 axioms changed meaning, approved |
 | [http-reqat-no-query](http-reqat-no-query.md) | `http.reqAt`'s `RawQuery = ""`, so `Serve_implOk` promises that a received request has no query (#102 item 9, T1) | **survives, with a condition** (2026-12-22; Go: `examples/axiomcx/httpreqquery/`): it rests on every sender spec building a query-free URL and following no redirect; the entry lists them all, and a later sender that can carry a query must record it in `HReq` instead |
 | [translated-bodies](translated-bodies.md) | every axiom about a function whose body is translated (`reflect.*` and `json.Marshal` elsewhere), against that body | **two wrong about memory** (2026-12-23): `proto.Size.wp_proof`, retired, and `proto.MarshalIRR.coreOk`, `p2-marshalirr`'s. Four more allow an argument the body is stuck on; none found in a closed program |
