@@ -18,7 +18,7 @@ One entry per defect, newest first, in this format:
 - **Change.** `MarshalRole.spec` and the two puts take the encoding `< 2 ^ 48`; a put that returned was at most `bboltEntryMax`, which
   `authBucketsAre` keeps for every stored record; `selectPassword`'s hash is at most `60 + hashed.length`; `entryPutsOk` says an entry's data is at
   most `2 ^ 27`, `irrDecodeLe` carries it, and the three request predicates bound their fields by `auth.reqFieldMax` = `2 ^ 32`.
-- **Decision.** Approved by coordinator-E: in kind (#91, 7992659175), the statements and the trust rows (7997187312: 4 axioms and 2 opaques gone,
+- **Decision.** Approved by coordinator-E: in kind (#91, 7992659175), the statements and the trust rows (7997187312, 7998329733: 4 axioms and 2 opaques gone,
   none new, 9 changed; `notes/axiom-review/user-role-codec/rows.txt`).
 
 ## 2026-12-23: the size of the user `proto.Marshal` takes; `authpb.User`'s codec proved (#91, landing B2)

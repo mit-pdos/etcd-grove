@@ -26,8 +26,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
 axiom AlarmMember.String.implOk 246140150045403955
-axiom EtcdServer.monitorClusterVersions.implOk 17302832843825262553
-axiom EtcdServer.monitorStorageVersion.implOk 13605010476483215343
+axiom EtcdServer.monitorClusterVersions.implOk 11713002477772931309
+axiom EtcdServer.monitorStorageVersion.implOk 15061598466602315871
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -113,7 +113,7 @@ axiom pbAuthRoleDeleteRequestT_reg 8764950357999496684
 axiom pbAuthRoleDeleteResponseT_reg 13066120531687215219
 axiom pbAuthRoleGetRequestT_reg 8590778317855707433
 axiom pbAuthRoleGetResponseT_reg 15181300809451528691
-axiom pbAuthRoleGrantPermissionRequestT_reg 1072468119408650469
+axiom pbAuthRoleGrantPermissionRequestT_reg 9560870250031906457
 axiom pbAuthRoleGrantPermissionResponseT_reg 10705283729944551849
 axiom pbAuthRoleListRequestT_reg 15541618462767585738
 axiom pbAuthRoleListResponseT_reg 11596583302889925552
@@ -186,8 +186,8 @@ axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 8129011444739722674
-axiom txn.WarnOfExpensiveRequest.implOk 16214032695003281374
-axiom txn.WarnOfFailedRequest.implOk 685863746565926796
+axiom txn.WarnOfExpensiveRequest.implOk 12233826142060811013
+axiom txn.WarnOfFailedRequest.implOk 12723754340987764275
 axiom types.NewURLs.implOk 8762101664285236871
 axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
@@ -324,8 +324,6 @@ opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
 opaque apply.backendUnderQuota
-opaque auth.roleEncode
-opaque auth.userEncode
 opaque backend.readerStreams
 opaque bcrypt.rawHash
 opaque context.madeCancelCtxRaw

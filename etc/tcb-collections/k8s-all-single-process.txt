@@ -12,8 +12,8 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/(Results|MainLinked)\.lean$
-axiom EtcdServer.monitorClusterVersions.implOk 17302832843825262553
-axiom EtcdServer.monitorStorageVersion.implOk 13605010476483215343
+axiom EtcdServer.monitorClusterVersions.implOk 11713002477772931309
+axiom EtcdServer.monitorStorageVersion.implOk 15061598466602315871
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -47,7 +47,7 @@ axiom addrClaim 2856782305012976628
 axiom addrUnclaimed 2113359852581772199
 axiom apimeta.GetItemsPtr.implOk 1115638559231312814
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
-axiom auth.authStore.AuthInfoFromTLS.implOk 10553460667806718641
+axiom auth.authStore.AuthInfoFromTLS.implOk 16835450965523881533
 axiom auth.newTokenProviderJWT.implOk 13834129908052333327
 axiom auth.redactToken.implOk 4393880463630528189
 axiom auth.tokenSimple.genTokenPrefix.implOk 9288236325517590625
@@ -148,11 +148,7 @@ axiom prometheus.NewHistogramVec.implOk 831693133099350847
 axiom prometheus.histogram.Observe.implOk 11053790657033001837
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom proto.Marshal.wp_proof 12795628452534587706
-axiom proto.MarshalRole.wp_proof 7970636429014190863
-axiom proto.MarshalUser.wp_proof 14439187906636291974
 axiom proto.Unmarshal.wp_proof 2647376851841538971
-axiom proto.UnmarshalRole.wp_proof 14751171816842666516
-axiom proto.UnmarshalUser.wp_proof 2208847117055368097
 axiom rafthttp.addPeerToProber.implOk 11703526517927697407
 axiom rafthttp.netErrNotRemoved_okP 9964040272326881842
 axiom rand.Float64.implOk 7655886293047999035
@@ -183,8 +179,8 @@ axiom tracing.Span.AddEvent.implOk 11530122510432381834
 axiom tracing.Span.End.implOk 2165501765544262579
 axiom tracing.Start.implOk 4985454044508198116
 axiom transport.NewTimeoutTransport.implOk 8129011444739722674
-axiom txn.WarnOfExpensiveRequest.implOk 16214032695003281374
-axiom txn.WarnOfFailedRequest.implOk 685863746565926796
+axiom txn.WarnOfExpensiveRequest.implOk 12233826142060811013
+axiom txn.WarnOfFailedRequest.implOk 12723754340987764275
 axiom txnRequestStringer.String.implOk 8736017491912396199
 axiom types.NewURLs.implOk 8762101664285236871
 axiom v3rpc.codec_proto 131079199783827209
@@ -357,8 +353,6 @@ opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
 opaque apply.backendUnderQuota
-opaque auth.roleEncode
-opaque auth.userEncode
 opaque backend.readerStreams
 opaque bcrypt.rawHash
 opaque grpcCliPI
