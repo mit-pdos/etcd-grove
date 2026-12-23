@@ -21,7 +21,7 @@ One entry per defect, newest first, in this format:
   `processInternalRaftRequestOnce` ask more too, but they also accept an empty range end that is not nil, which they refused. `UnmarshalUser`
   returns `Options` owned. Texts, directions and the 271 exported theorems: `notes/axiom-review/marshalirr-request/request-premises-list.md`.
   **Still open:** the third cause, also in `proto.MarshalUser` and `proto.MarshalRole`.
-- **Decision.** coordinator-E, #91 7988607820. The final fingerprints are approved separately.
+- **Decision.** coordinator-E, #91 7988607820; the final fingerprints of the 20 axiom rows, #91 7989426334.
 
 ## 2026-12-23: a put request's hidden cells are in protobuf's invariant, and a cut-off transaction returns its reply's caches (`p2-protosize/2026-12-23`)
 

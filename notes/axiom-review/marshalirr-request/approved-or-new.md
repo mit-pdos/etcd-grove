@@ -1,7 +1,7 @@
 # The 271 exported theorems: approved with p2-protosize, or new
 
 > Copy for the repository of a file given to coordinator-E on 2026-12-23. **The fingerprints are from before the lean merge**
-> (commit 0098be12131); the final ones follow in this note once they are approved.
+> (commit 0098be12131); the final ones are in `request-premises-list.md`, "Final fingerprints".
 
 "Approved" are the 133 coordinator-E approved with p2-protosize, because they reach `txn.putRequestIs`; that definition is the same here. "Reaches more" says the theorem also reaches another definition this branch changes, or its own text changes, so that part was not in what E approved.
 
