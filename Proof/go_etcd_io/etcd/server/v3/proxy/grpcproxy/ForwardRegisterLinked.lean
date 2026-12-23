@@ -18,13 +18,12 @@ variable [go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
 /-- Register on an empty gRPC server. Keep the real listener and server token
 for Serve. The streaming method has no published RPC contract. -/
 theorem wp_RegisterKVServer_at_members [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p gs : Loc) (lis : GoInterface)
-    (addr : GoString) (api : Loc) (members : List GoString) (cache g : GoInterfaceOk)
+    (addr : GoString) (api : Loc) (members : List GoString) (cache : GoInterfaceOk)
     (γ : KVNames) (wl : Option KVWl) (ht : 2 ≤ threadBound GF) (hfit : grpcRepliesFit)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
        p.[kvProxy, go!"kv"] ↦□ GoInterface.ok (kvIfaceOf api) ∗
        p.[kvProxy, go!"cache"] ↦□ GoInterface.ok cache ∗
-       globalAddr cacheKeys ↦□ GoInterface.ok g ∗ prometheus.metric.gaugeSetSpec g ∗
        cacheCalls cache ∗ kvObjAt api members ∗
        ([∗list] a ∈ members, kvRegsVW a γ wl) ∗
        grpcSrvNew gs [] [] [] [] [] ∗ netListenerAt lis addr ∗ netAddrLeft addr }}
@@ -36,7 +35,10 @@ theorem wp_RegisterKVServer_at_members [ExtSemantics clockExt] [ClockSemOk] [Has
        ([∗list] m ∈ kvMethods p (routes api members (memberView (GF := GF) γ wl)),
           isGrpcRpcMd addr m.name m.spec) ∗
        grpcServeTok gs lis addr (grpcStartSvc [] (kvRegs p) etcdTys [] (fun _ => false)) }} := by
-  iintro %Φ ⟨#Hpkg, Hkv, Hcache, Hg, Hset, Hcc, Hobj, Hregs, Hsrv, Hl, Ha⟩ HΦ
+  iintro %Φ ⟨#Hpkg, Hkv, Hcache, Hcc, Hobj, Hregs, Hsrv, Hl, Ha⟩ HΦ
+  ihave Hmetric : (go_etcd_io.etcd.server.v3.proxy.grpcproxy.proxyInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hmetric with ⟨%g, #Hg, #Hset⟩
   ihave #Hpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
   ihave #Hr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
