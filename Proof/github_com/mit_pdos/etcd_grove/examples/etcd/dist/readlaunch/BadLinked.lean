@@ -19,15 +19,10 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
   etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   etcdFsSemOk
 
-set_option maxHeartbeats 2400000 in
-theorem launchBootBad [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-    [github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
-    (d : Deployment) (Hd : ¬ d.WellFormed) (n : Option Nat) (p : GoString)
-    (Hfips : crypto.fips140.GodebugFips140Off) (σ : state)
-    (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    [G : GooseGlobalGS .hasLC etcdDistGF] :
-    Net.DistBootWpSLT etcdThreads 0 etcdSteps (n.elim (serveProg d p) (fun i => nodeProg d i p)) σ
-      (iprop(True) : IProp etcdDistGF) := by
+-- Both programs initialize the package, build the deployment literal and
+-- return immediately when WellFormed reports an error.
+set_option hygiene false in
+local macro "reject_bad_launch" : tactic => `(tactic| (
   intro hG hGG hL hlo hrb hT
   obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
@@ -41,22 +36,43 @@ theorem launchBootBad [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semant
   ihave Hns := prometheus.idToks_regsFree (GF := etcdDistGF) regQs $$ Hregs
   ihave Hown := ownInitializing_of_empty (getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
-  cases n <;> simp only [Option.elim, serveProg, nodeProg]
-  all_goals
-    wp_apply (wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
-    · iframe
-    wp_bind (deploymentLit d)
-    iapply wp_deploymentLit
-    iintro %v #Hrepr
-    wp_func_call
-    wp_call
-    wp_auto
-    wp_apply (wp_WellFormed v d Hfips) as %err %Herr
-    · iframe #
-    cases err with
-    | ok i => wp_auto; ipureintro; rfl
-    | nil => exact absurd (Herr rfl) Hd
+  wp_apply (wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  · iframe
+  wp_bind (deploymentLit d)
+  iapply wp_deploymentLit
+  iintro %v #Hrepr
+  wp_func_call
+  wp_call
+  wp_auto
+  wp_apply (wp_WellFormed v d Hfips) as %err %Herr
+  · iframe #
+  cases err with
+  | ok i => wp_auto; ipureintro; rfl
+  | nil => exact absurd (Herr rfl) Hd))
 
+set_option maxHeartbeats 2400000 in
+theorem Node.wp_proofBad [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
+    (d : Deployment) (Hd : ¬ d.WellFormed) (n : Nat) (p : GoString)
+    (Hfips : crypto.fips140.GodebugFips140Off) (σ : state)
+    (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    [G : GooseGlobalGS .hasLC etcdDistGF] :
+    Net.DistBootWpSLT etcdThreads 0 etcdSteps (nodeProg d n p) σ
+      (iprop(True) : IProp etcdDistGF) := by
+  unfold nodeProg
+  reject_bad_launch
+
+set_option maxHeartbeats 2400000 in
+theorem Serve.wp_proofBad [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
+    (d : Deployment) (Hd : ¬ d.WellFormed) (p : GoString)
+    (Hfips : crypto.fips140.GodebugFips140Off) (σ : state)
+    (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    [G : GooseGlobalGS .hasLC etcdDistGF] :
+    Net.DistBootWpSLT etcdThreads 0 etcdSteps (serveProg d p) σ
+      (iprop(True) : IProp etcdDistGF) := by
+  unfold serveProg
+  reject_bad_launch
 
 theorem stableBootBad [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
@@ -77,9 +93,9 @@ theorem stableBootBad [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semant
     unfold routedProg
     split
     · split
-      · exact launchBootBad d Hd (some n) p Hfips _ hbl
+      · exact Node.wp_proofBad d Hd n p Hfips _ hbl
       · exact nodeBootBad d Hd Hfips n _ hbl
     · exact nodeBootBad d Hd Hfips n _ hbl
-  · exact launchBootBad d Hd none p Hfips σp Hbp
+  · exact Serve.wp_proofBad d Hd p Hfips σp Hbp
 
 end Perennial.EtcdGrove.readlaunch
