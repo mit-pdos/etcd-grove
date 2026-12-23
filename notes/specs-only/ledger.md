@@ -67291,3 +67291,45 @@ The review and tests are in notes/axiom-review/grpc-snapshot-end.md.
 E approved the rule and amendment in #102 comments 7995416821 and
 7995957369. Frans deferred this review to E in 7998074953. No
 workload or Go model changed.
+
+### 2026-12-23, #102 item 1, proxy KV methods
+
+NewKvProxy retains the actual client KV field and the result of NewCache,
+and returns the completion channel already closed. Its caller supplies
+the cache constructor contract and the cache capacity global.
+
+The handler proofs expose the calls to the client, cache and metric
+interfaces. Put and DeleteRange invalidate before forwarding. Range is
+restricted to a linearizable request. The outgoing request keeps that
+mode and only the cache clone becomes serializable. Compact sets the
+physical option only when requested and compacts the cache on success.
+
+Txn invalidates each comparison range and uses the branch selected by
+Succeeded. The cache loop requires matched requests and responses.
+A nested transaction has no cache action in the switch.
+
+The proxy shallow-copies each top-level RangeRequest in the chosen
+branch. Its state and size cache would normally be protected by the
+protobuf invariant. Instead, txnHandlerRequest_codecOkE takes the
+owned result of decoding and freezes the complete struct for these
+ranges. It produces both txnAt for forwarding and copiesAt for the
+copy. This requires a private incoming request, before any other
+user can mutate the runtime fields.
+
+The gRPC proof uses the client's wire format and send predicate.
+On receipt, kvProxy.wp_Txn_recv uses the request resources from the
+codec. txnMethod connects the generated _KV_Txn_Handler with no
+interceptors to that method, given txnServiceCalls for the outgoing
+client, cache, metrics and response. The service still needs those
+contracts instantiated and a listener. There is no cache-hit guarantee
+or proof of the LRU and interval tree.
+
+The other four generated handlers also have no-interceptor proofs.
+Put, DeleteRange and Compact use their registered request models.
+Range requires the richer pbRangeRequestU and a linearizable call.
+The current pbRangeRequest registration only supplies the visible
+fields. For Txn, txnMethod_registered works with pbTxnRequestU when
+the service contract rules out a top-level Range in either branch.
+Nested transactions may still contain ranges. The more general
+txnMethod uses the dedicated receiver above. Neither proof changes
+a registration.

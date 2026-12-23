@@ -25,9 +25,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
-axiom AlarmMember.String.implOk 2882535673712071817
-axiom EtcdServer.monitorClusterVersions.implOk 10402198151983963731
-axiom EtcdServer.monitorStorageVersion.implOk 56638206489392693
+axiom AlarmMember.String.implOk 12836687143173546346
+axiom EtcdServer.monitorClusterVersions.implOk 14906754252814914057
+axiom EtcdServer.monitorStorageVersion.implOk 5075399906912691379
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -52,7 +52,7 @@ axiom Perennial.runtime.init_5_implOk 11435477804841140132
 axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
-axiom RangeRequest.String.implOk 7743149533547299360
+axiom RangeRequest.String.implOk 2468578970409628083
 axiom bcrypt.noCollision_aaPw 2036927048460340664
 axiom context.WithCancelValCtx.wp_core 8547304752827444716
 axiom context.WithValue.wp_core 8582682164233571869
@@ -153,7 +153,7 @@ axiom pbPutRequestT_reg 3712289332428228597
 axiom pbPutResponseT_reg 4252572750464588996
 axiom pbRangeRequestT_reg 510104307286044570
 axiom pbRangeResponseT_reg 6329640469136831618
-axiom pbTxnRequestT_reg 17595002064513674215
+axiom pbTxnRequestT_reg 9204391492580519837
 axiom pbTxnResponseT_reg 1762389727721305260
 axiom probing.NewHandler.implOk 6817997943793086136
 axiom prometheus.CounterVec.With.implOk 12836628973970343133
@@ -178,13 +178,13 @@ axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 5951234340534187904
 axiom snap.NewMessage.implOk 4994963277027239694
 axiom snap.Snapshotter.SaveDBFrom.implOk 11084976625239824351
-axiom storage.NewBackendQuota.wp_proof 13339250288593815137
-axiom streamKeyFromCtx.implOk 7897464185584981039
+axiom storage.NewBackendQuota.wp_proof 10460543598940962679
+axiom streamKeyFromCtx.implOk 9211601564931530153
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 397333732645622095
-axiom txn.WarnOfExpensiveRequest.implOk 15621502887552019247
-axiom txn.WarnOfFailedRequest.implOk 9603749797362142617
+axiom txn.WarnOfExpensiveRequest.implOk 2904126022425441829
+axiom txn.WarnOfFailedRequest.implOk 14276411749772621975
 axiom types.NewURLs.implOk 3786061628326164446
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
