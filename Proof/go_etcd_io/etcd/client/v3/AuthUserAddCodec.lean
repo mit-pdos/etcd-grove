@@ -52,11 +52,11 @@ def userAddReqOk (c : AuthUserAddReqC) : Prop :=
 
 /-- **The encodings of a user addition** (heap-free): `authUserAddReqEnc` of a content whose model is `m`,
 whose strings are valid UTF-8 (it marshals), with no unknown fields at either level, `HashedPassword` empty
-and `NoPassword` false. -/
+and `NoPassword` false, and its strings' bound below grpc's. -/
 def authUserAddReqEncU : UserAddW → List w8 → Prop :=
   wireEncRel authUserAddReqToM
     (fun c => authUserAddReqStrOk c ∧ authUserAddReqUfValid c ∧ c.uf = [] ∧ userAddReqOk c ∧
-      (∀ o, c.options = some o → o.uf = []))
+      (∀ o, c.options = some o → o.uf = []) ∧ c.name.length + c.password.length + wireSlack < grpcMsgMax)
     authUserAddReqEnc
 
 theorem userAdd_lenSize_le (bs : List w8) (h : bs.length < 2 ^ 64) : EtcdPb.lenSize bs ≤ bs.length + 11 := by
@@ -114,20 +114,21 @@ theorem authUserAddReqOwnC_nn (l : Loc) (c : AuthUserAddReqC) :
   · ipureintro; exact Hnn
 
 /-- **A sender's `*pb.AuthUserAddRequest` holding `m`** (restated): owned, no unknown fields at either level,
-`HashedPassword` empty and `NoPassword` false. -/
+`HashedPassword` empty and `NoPassword` false, its strings' bound below grpc's. -/
 def authUserAddReqSendU (l : Loc) (m : UserAddW) : IProp GF :=
   iprop(∃ c : AuthUserAddReqC, (pbAuthUserAddReqO (GF := GF)).ownC l c ∗
-    ⌜authUserAddReqToM c = m ∧ c.uf = [] ∧ userAddReqOk c ∧ (∀ o, c.options = some o → o.uf = [])⌝)
+    ⌜authUserAddReqToM c = m ∧ c.uf = [] ∧ userAddReqOk c ∧ (∀ o, c.options = some o → o.uf = []) ∧
+      c.name.length + c.password.length + wireSlack < grpcMsgMax⌝)
 
 /-- **A received `*pb.AuthUserAddRequest`** (restated): not `null`; the message itself is `recvOwn`'s. -/
 def authUserAddReqRecvU (l : Loc) (_ : UserAddW) : IProp GF := iprop(⌜l ≠ null⌝)
 
 /-- **What the receiver owns of a received `*pb.AuthUserAddRequest` holding `m`** (restated): the whole
 message, owned (the server writes its `Password` and `HashedPassword`), `HashedPassword` empty and
-`NoPassword` false. -/
+`NoPassword` false, no unknown fields at its level, its encoding below grpc's. -/
 def authUserAddReqRecvOwnU (l : Loc) (m : UserAddW) : IProp GF :=
   iprop(∃ c : AuthUserAddReqC, (pbAuthUserAddReqO (GF := GF)).ownC l c ∗
-    ⌜authUserAddReqToM c = m ∧ userAddReqOk c⌝)
+    ⌜authUserAddReqToM c = m ∧ userAddReqOk c ∧ c.uf = [] ∧ authUserAddReqSize c < grpcMsgMax⌝)
 
 /-- **`pbAuthUserAddRequest` restated over the instance.** -/
 def pbAuthUserAddRequestU : ProtoMsg GF :=
@@ -149,7 +150,8 @@ client's literal, `HashedPassword` empty, its `Options` an owned `UserAddOptions
 no unknown fields, frozen by that type's freeze law, and the request's intro law. -/
 theorem authUserAddReqSendU_of_lit (hof : userAddOptsFreezeLaw (GF := GF)) (l : Loc)
     (v : etcdserverpb.AuthUserAddRequest) (o : UserAddOptsC) (du : DFrac)
-    (hh : v.HashedPassword' = []) (hn : o.noPassword = false) (hou : o.uf = []) :
+    (hh : v.HashedPassword' = []) (hn : o.noPassword = false) (hou : o.uf = [])
+    (hw : v.Name'.length + v.Password'.length + wireSlack < grpcMsgMax) :
     l ↦ v ∗ (pbUserAddOptsO (GF := GF)).ownC v.Options' o ∗ v.unknownFields' ↦*{du} ([] : List w8) ⊢
       |={⊤}=> authUserAddReqSendU (GF := GF) l ⟨v.Name', v.Password'⟩ := by
   have hf : (pbUserAddOptsO (GF := GF)).ownC v.Options' o ⊢ |={⊤}=> optUao (GF := GF) v.Options' (some o) :=
@@ -165,7 +167,7 @@ theorem authUserAddReqSendU_of_lit (hof : userAddOptsFreezeLaw (GF := GF)) (l : 
   iexists (⟨v.Name', v.Password', some o, v.HashedPassword', []⟩ : AuthUserAddReqC)
   iframe Hc
   ipureintro
-  refine ⟨rfl, rfl, ⟨hh, fun o' ho' => ?_⟩, fun o' ho' => ?_⟩
+  refine ⟨rfl, rfl, ⟨hh, fun o' ho' => ?_⟩, fun o' ho' => ?_, hw⟩
   · simp only [Option.some.injEq] at ho'; rw [← ho']; exact hn
   · simp only [Option.some.injEq] at ho'; rw [← ho']; exact hou
 
@@ -185,7 +187,7 @@ theorem pbAuthUserAddRequestU_codecAt :
     unfold authUserAddReqSendU
     simp only [pbAuthUserAddReqO_ownC_eq]
     iintro ⟨%c, Hc, %Hv⟩
-    obtain ⟨rfl, huf, hok, hou⟩ := Hv
+    obtain ⟨rfl, huf, hok, hou, hb⟩ := Hv
     have hval : authUserAddReqUfValid c := by
       refine ⟨by rw [huf]; exact ufWire_nil _, fun o ho => ?_⟩
       rw [hou o ho]; exact ufWire_nil _
@@ -193,7 +195,7 @@ theorem pbAuthUserAddRequestU_codecAt :
     rw [pbHeld_authUserAddReq_own]
     isplitr
     · ipureintro
-      exact ⟨rfl, fun hm => ⟨c, rfl, ⟨hm, hval, huf, hok, hou⟩, rfl⟩,
+      exact ⟨rfl, fun hm => ⟨c, rfl, ⟨hm, hval, huf, hok, hou, hb⟩, rfl⟩,
         fun hw => authUserAddReqSize_le c huf hok.1 hou hw⟩
     isplitl [Hc]
     · iexact Hc
@@ -201,7 +203,7 @@ theorem pbAuthUserAddRequestU_codecAt :
       iexists c
       isplitl [H]
       · iexact H
-      · ipureintro; exact ⟨rfl, huf, hok, hou⟩
+      · ipureintro; exact ⟨rfl, huf, hok, hou, hb⟩
   · -- a blank message is any owned message
     intro l
     change iprop(l ↦ (zero_val etcdserverpb.AuthUserAddRequest)) ⊢ authUserAddReqAny l
@@ -212,7 +214,7 @@ theorem pbAuthUserAddRequestU_codecAt :
     exact .rfl
   · -- the decoded message: owned, the receiver's
     intro l c _ huniq henc
-    obtain ⟨c', hc', ⟨h8', hu', -, hok', -⟩, heq⟩ := henc
+    obtain ⟨c', hc', ⟨h8', hu', huf, hok', hou, hb⟩, heq⟩ := henc
     have hcc : c' = c := huniq c' h8' ((pbAuthUserAddReqC_ufValid c').2 hu') heq.symm
     subst hcc
     change authUserAddReqOwnC l c' ⊢
@@ -227,7 +229,7 @@ theorem pbAuthUserAddRequestU_codecAt :
     · iexists c'
       isplitl [H]
       · iexact H
-      · ipureintro; exact ⟨rfl, hok'⟩
+      · ipureintro; exact ⟨rfl, hok', huf, Nat.lt_of_le_of_lt (authUserAddReqSize_le c' huf hok'.1 hou hb) hb⟩
 
 open Iris.ProofMode in
 /-- **The restated `recv` and `recvOwn` give the old ones** (after an update: the `Name`, `Options` and
@@ -242,7 +244,7 @@ theorem authUserAddReq_recvU_recv (l : Loc) (m : UserAddW) :
   unfold authUserAddReqOwnC authUserAddReqOwnP
   iintro ⟨%Hnn, %c, ⟨%sc, %po, %v, Hl, %Hv, #Ho, ⟨%du, Hus⟩⟩, %Hm⟩
   obtain ⟨h1, h2, h3, h4, -, -⟩ := Hv
-  obtain ⟨rfl, hh, hn⟩ := Hm
+  obtain ⟨rfl, ⟨hh, hn⟩, -, -⟩ := Hm
   rcases v with ⟨st, n, p, o, hp, us, sc'⟩
   simp only at h1 h2 h3 h4
   subst h1 h2 h3 h4
