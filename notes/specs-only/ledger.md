@@ -15,7 +15,7 @@ One entry per defect, newest first, in this format:
 - **Defect.** As the entry below: false of Go on malformed unknown fields, which a slow `Range` formats for its warning.
 - **Evidence.** `notes/axiom-review/string-unknown-fields.md` and its Go tests (`TestServer`: `EtcdServer.Range` panics).
 - **Change.** One premise more in each: `∃ rc, EtcdPb.rangeReqRoC r rc`. `pbRangeRequest`'s `recv` gives it too, as the other KV requests' models do
-  since landing B1. Eight exported theorems gain it, by their text or through these definitions: `v3rpc.{range_end_to_endM, range_end_to_endNR,
+  since landing B1. Eight exported theorems ask it of a caller of `Range`, by their text or through these definitions (all that reach one: `notes/axiom-review/string-unknown-fields-range.md`): `v3rpc.{range_end_to_endM, range_end_to_endNR,
   range_handler, clientPortTable_ok, client_port_mediated, raftKV_serverM}`, `CorruptionCheck.{wp_Server_maintenance, wp_ServeAt_maintenance}`.
 - **Decision.** The eight theorems: covered by the B1 ruling (coordinator-E, #102 8003457023; #91 7988607820), if each changes by this premise only and
   no top-level statement moves. The rows: pending coordinator-E.
