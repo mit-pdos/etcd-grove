@@ -3,7 +3,7 @@ its received prefix, and the resulting size are learned from the EOF receipt.
 The metadata test and the file-size test play different roles. -/
 module
 
-public import Proof.io.CopyToFile
+public import Proof.io.CopyToFileLinked
 public import Proof.go_etcd_io.etcd.client.v3.SnapshotPublishLinked
 
 @[expose] public section

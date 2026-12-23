@@ -66656,7 +66656,7 @@ by these lemmas. No registration, workload or trusted change.
 
 ### 2026-12-23, #102 item 2, copying the snapshot stream into a file
 
-CopyPart, CopyStreamLinked and CopyToFile follow io.Copy into File.ReadFrom
+CopyPart, CopyStreamLinked and CopyToFileLinked follow io.Copy into File.ReadFrom
 and the generic copy loop. The current file size bounds the next read.
 The proof does not have to predict the size of a snapshot at open time.
 
