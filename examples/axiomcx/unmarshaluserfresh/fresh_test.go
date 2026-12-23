@@ -159,3 +159,48 @@ func TestConcurrentRuntimeUse(t *testing.T) {
 		}
 	}
 }
+
+// Many decodes of one input, some concurrent, every user kept alive: all Options messages are distinct,
+// none is the encoded user's, and all their cells are zero until the runtime uses one, which leaves the
+// others' zero.
+func TestManyDecodes(t *testing.T) {
+	const workers, each = 8, 500
+	src := user(true, unknown)
+	b := encode(t, src)
+	users := make([]*authpb.User, workers*each)
+	var wg sync.WaitGroup
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < each; i++ {
+				u := new(authpb.User)
+				if err := proto.Unmarshal(b, u); err != nil {
+					t.Error(err)
+					return
+				}
+				users[w*each+i] = u
+			}
+		}()
+	}
+	wg.Wait()
+	if t.Failed() {
+		t.FailNow()
+	}
+	seen := map[*authpb.UserAddOptions]bool{src.Options: true}
+	for i, u := range users {
+		if seen[u.Options] {
+			t.Fatalf("decode %d shares its Options message", i)
+		}
+		seen[u.Options] = true
+		checkZero(t, "a decode", u.Options)
+	}
+	for i := 0; i < len(users); i += 2 {
+		if got := encode(t, users[i]); !bytes.Equal(got, b) {
+			t.Fatalf("decode %d encodes to %x", i, got)
+		}
+	}
+	for i := 1; i < len(users); i += 2 {
+		checkZero(t, "a decode not marshalled", users[i].Options)
+	}
+}
