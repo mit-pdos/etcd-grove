@@ -78,6 +78,7 @@ The results:
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.ReqHidden
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeLease
 public import Proof.go_etcd_io.etcd.client.v3.LeaseRespCodec
@@ -1090,6 +1091,7 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   iclear Hr
   rw [show (pbPutRequestU (GF := GF)).recv r o = putReqRecvU r o from rfl]
   ihave #Hr := putReqRecvU_isU r o $$ Hrq
+  ihave #HrH := putReqRecvU_ufValid r o $$ Hrq
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -1530,6 +1532,7 @@ theorem etcd_deleteHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   iclear Hr
   rw [show (pbDeleteRangeRequestU (GF := GF)).recv r o = delRangeReqRecvU r o from rfl]
   ihave #Hr := delRangeReqRecvU_isU r o $$ Hrq
+  ihave #HrH := delRangeReqRecvU_hiddenOk r o $$ Hrq
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -1677,16 +1680,12 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   iintro %o %Φ %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, -, Hown, Hspec⟩ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
   rw [show (pbCompactionRequestU (GF := GF)).recvOwn r o = compactReqRecvOwnU r o from rfl]
-  ihave Hown := compactReq_recvOwnU_recvOwn r o $$ Hown
-  rw [show (pbCompactionRequest (GF := GF)).recvOwn r o =
-    iprop(∃ req : etcdserverpb.CompactionRequest, r ↦ req ∗
-      ⌜o = ⟨req.Revision', req.Physical'⟩⌝ ∗ ∃ (du : DFrac) (u : List w8), req.unknownFields' ↦*{du} u) from rfl]
-  icases Hown with ⟨%req, Hreq, %Ho, Hru⟩
+  icases compactReqRecvOwnU_own r o $$ Hown with ⟨%req, Hreq, %Ho⟩
   subst Ho
   iunfold etcdCompactSpec, etcdCompactSpecW at Hspec
   icases Hspec with ⟨%Hpre, #Hrv, Hk⟩
   obtain ⟨Hr1, Hph⟩ := Hpre
-  simp only at Hr1 Hph
+  simp only [compactReqToM] at Hr1 Hph
   -- the guard's facts: the admin guard `aa` and the server's auth fields
   ihave #Hau := srvAuthAt_of_viewsM ρ.kv.au s E ρ γr $$ [Hsrv Hsrd]
   · iframe #
@@ -1710,11 +1709,11 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
   imod HNR with Hid
-  ihave #Hrv' : kvRevLbZ ρ.rd.kv (sint.Z req.Revision' + ρ.rd.kv.cret) $$ []
-  · iexact Hrv
+  ihave #Hrv' : kvRevLbZ ρ.rd.kv (sint.Z req.revision + ρ.rd.kv.cret) $$ []
+  · iExactEq Hrv; rfl
   -- the server's `Compact`, guarded: the caller's readers, credit and request in, back out
   let Pin : IProp GF := iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗
-    idCred ρ.ids 1 ∗ r ↦ req ∗ (∃ (du : DFrac) (u : List w8), req.unknownFields' ↦*{du} u))
+    idCred ρ.ids 1 ∗ EtcdPb.compactReqOwnC r req)
   -- (#81 S6R) with the reply's and its header's hidden cells, for the frozen send
   let Q : Loc → IProp GF := fun resp =>
     iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗
@@ -1724,7 +1723,7 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #Hcok : v3rpc.compactOk s E (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none) Pin
       (GoInterface.ok ci) r Q $$ []
   · iunfold v3rpc.compactOk
-    iintro %ai !> %Ψ' ⟨⟨Hlt, Hlg, Hsr, Hid, Hreq, Hru⟩, Hrd, -⟩ HΨ'
+    iintro %ai !> %Ψ' ⟨⟨Hlt, Hlg, Hsr, Hid, Hreq⟩, Hrd, -⟩ HΨ'
     ihave #Hsrd' : isServerReadM ρ.kv.au s E ρ.rd $$ []
     · rw [hρ]; iexact Hsrd
     -- the server's views in its auth mode (`Compact.spec`'s, the `cmp` removal's Stage B): off here
@@ -1734,14 +1733,16 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     · iexact Hsrd'
     iapply wp_fupd
     -- (M6b-1) `Compact` at a reader token (`revRd_false`)
-    iapply (EtcdServer.wp_Compact s E ρ ci cd r (sint.Z req.Revision') false Hr1) $$
-      [Hlt Hlg Hrd Hsr Hid Hreq Hru]
+    iapply (EtcdServer.wp_Compact s E ρ ci cd r (sint.Z req.revision) false Hr1) $$
+      [Hlt Hlg Hrd Hsr Hid Hreq]
     · iframe #
       iframe Hlt Hlg Hrd Hid
       isplitl [Hsr]
       · iExactEq Hsr; rfl
-      iapply compactReqIs_of r req (sint.Z req.Revision') ⟨rfl, Hph⟩
-      iframe Hreq Hru
+      unfold compactReqIs
+      iexists req
+      iframe Hreq
+      ipureintro; exact ⟨rfl, Hph⟩
     inext
     iintro %resp %err ⟨Hlt, Hlg, Hrd, Hsr, Hout⟩
     irevert Hsr; rw [mvcc.api.revRd_false]; iintro Hsr
@@ -1811,7 +1812,7 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #HtokC : iprop(□ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok)) $$ []
   · iintro !> -; iexact HtokC0
   iapply (v3rpc.kvServer.wp_Compact p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none) cid mid n aa E
-    ci cd tok ρ.kv.au r Pin Q 0) $$ [Hrd Hlt Hlg Hsr Hid Hreq Hru]
+    ci cd tok ρ.kv.au r Pin Q 0) $$ [Hrd Hlt Hlg Hsr Hid Hreq]
   · iframe #
     iframe Hrd
     isplitr
@@ -1901,6 +1902,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   iunfold etcdTxnSpecM, etcdTxnSpecMW at Hspec
   icases Hr with ⟨#Hreq, #Hw⟩
   ihave ⟨%ts, %es, #Htq, #Htw, %Hmod⟩ := txnReq_of_requestIs r t $$ [$Hreq $Hw]
+  ihave #HrH := txnReqRecvU_hidden r t ts es Hmod $$ [$Hrq $Htq]
   -- (kvscw P4, #84) the handler's check is the model's refusal but for a put's value or lease error
   cases hr : txnRefusalM ρ.kv.au t with
   | some e0 =>
@@ -4277,11 +4279,7 @@ theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w6
   iapply wp_fupd
   rw [show (pbLeaseGrantRequestU (GF := GF)).recv r m = leaseGrantReqRecvU r m from rfl]
   rw [show (pbLeaseGrantRequestU (GF := GF)).recvOwn r m = leaseGrantReqRecvOwnU r m from rfl]
-  imod (leaseGrantReq_recvU_recv r m) $$ [$Hr $Hid] with ⟨Hrq, Hid⟩
-  rw [show (pbLeaseGrantRequest (GF := GF)).recv r m = v3rpc.leaseGrantReqIs r m from rfl,
-    show (pbLeaseGrantRequest (GF := GF)).recvOwn r m = v3rpc.leaseGrantReqIdOwn r m.2 from rfl]
-  haveI hrqP := v3rpc.leaseGrantReqIs_persistent (GF := GF) r m
-  icases Hrq with #Hrq
+  ihave Hid := leaseGrantReqRecvOwnU_own r m $$ Hid
   -- (auth-lease S3c) the handler's spec at auth off, the off permit
   ihave #HLM := v3rpc.raftLessorM_grantG false s E ρ S $$ HL
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn0
@@ -4354,8 +4352,7 @@ theorem etcd_leaseRevokeHandlerOk_of_revoke (lp s : Loc) (A : v3rpc.KVAns GF) (c
   ihave HRv' := (v3rpc.etcdModelOfServer_etcdRevokeOk E ρ.rd on m).1 $$ HRv
   icases HRv' with ⟨%_, %Q, #HQ⟩
   rw [show (pbLeaseRevokeRequestU (GF := GF)).recv r m = leaseRevokeReqRecvU r m from rfl]
-  ihave #Hrq := leaseRevokeReq_recvU_recv r m $$ Hr
-  rw [show (pbLeaseRevokeRequest (GF := GF)).recv r m = v3rpc.leaseRevokeReqIs r m from rfl]
+  ihave #Hrq := leaseRevokeReqRecvU_ro r m $$ Hr
   iapply wp_fupd
   -- (auth-lease S3c) the handler's spec at auth off, the off permit
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn0

@@ -10,6 +10,7 @@ counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.ReqHidden
 public import Proof.go_etcd_io.etcd.client.v3.KvNRRangeLinked
 
 @[expose] public section
@@ -49,7 +50,7 @@ theorem put_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗
-        txn.putRequestIsU r o ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
+        txn.putRequestIsU r o ∗ pbUfValid etcdserverpb.PutRequest EtcdPb.putReqSchema r ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
         ⌜kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗
@@ -68,7 +69,7 @@ theorem put_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗ putErrDesc o (opDepQ d) (fun _ => iprop(True)) err)) ∗
         errNR err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
-  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin, #Hcca⟩ HΦ
+  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #HrH, Hdep, %Hpre, #HtokC, #Hpin, #Hcca⟩ HΦ
   ihave #HKV := raftKV_of_serverNR EtcdServer.wp_Put EtcdServer.wp_DeleteRange EtcdServer.wp_Range
     EtcdServer.wp_Txn EtcdServer.wp_KV mvcc.api.mvccApi_shapes_law
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
@@ -166,6 +167,7 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iclear Hr
   rw [show (pbPutRequestU (GF := GF)).recv r o = putReqRecvU r o from rfl]
   ihave #Hr := putReqRecvU_isU r o $$ Hrq
+  ihave #HrH := putReqRecvU_ufValid r o $$ Hrq
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd

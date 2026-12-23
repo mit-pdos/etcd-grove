@@ -28,54 +28,6 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-! The decoded requests, as the handlers read them. -/
-
-theorem authUserGetRecv_ro (r : Loc) (x : AuthUserGetReqC) :
-    authUserGetReqRoC (GF := GF) r x ⊢ iprop(apply.authUserGetIs r x.name ∗ apply.ufRoIs etcdserverpb.AuthUserGetRequest r) := by
-  iintro #H
-  ihave #Hu := authUserGetReqRoC_ufRo r x $$ H
-  ihave #Hq := apply.userGet_ro r x $$ H
-  iframe Hq
-  iunfold apply.ufRoIs; iexists x.uf; iexact Hu
-
-theorem authUserListRecv_ro (r : Loc) (x : AuthUserListReqC) :
-    authUserListReqRoC (GF := GF) r x ⊢ iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthUserListRequest r) := by
-  iintro #H
-  ihave #Hu := authUserListReqRoC_ufRo r x $$ H
-  iunfold authUserListReqRoC at H
-  icases H with ⟨%Hr, -⟩
-  isplitr
-  · ipureintro; exact Hr
-  iunfold apply.ufRoIs; iexists x.uf; iexact Hu
-
-theorem authRoleGetRecv_ro (r : Loc) (x : AuthRoleGetReqC) :
-    authRoleGetReqRoC (GF := GF) r x ⊢ iprop(apply.authRoleGetIs r x.role ∗ apply.ufRoIs etcdserverpb.AuthRoleGetRequest r) := by
-  iintro #H
-  ihave #Hu := authRoleGetReqRoC_ufRo r x $$ H
-  ihave #Hq := apply.roleGet_ro r x $$ H
-  iframe Hq
-  iunfold apply.ufRoIs; iexists x.uf; iexact Hu
-
-theorem authRoleListRecv_ro (r : Loc) (x : AuthRoleListReqC) :
-    authRoleListReqRoC (GF := GF) r x ⊢ iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthRoleListRequest r) := by
-  iintro #H
-  ihave #Hu := authRoleListReqRoC_ufRo r x $$ H
-  iunfold authRoleListReqRoC at H
-  icases H with ⟨%Hr, -⟩
-  isplitr
-  · ipureintro; exact Hr
-  iunfold apply.ufRoIs; iexists x.uf; iexact Hu
-
-theorem authStatusRecv_ro (r : Loc) (x : AuthStatusReqC) :
-    authStatusReqRoC (GF := GF) r x ⊢ iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthStatusRequest r) := by
-  iintro #H
-  ihave #Hu := authStatusReqRoC_ufRo r x $$ H
-  iunfold authStatusReqRoC at H
-  icases H with ⟨%Hr, -⟩
-  isplitr
-  · ipureintro; exact Hr
-  iunfold apply.ufRoIs; iexists x.uf; iexact Hu
-
 /-- **etcd's `UserGet`, as the service runs it** (#102 item 5). -/
 theorem etcd_userGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -85,14 +37,15 @@ theorem etcd_userGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserGet")
         (authSlot s E) (etcdAuthQuerySpecW authQUserGet (srvTLSId s) E ρ) := by
   refine authQueryHandlerOk (Req := pbAuthUserGetRequest) (Rep := pbAuthUserGetResponse) go!"UserGet" authQUserGet (fun x => irrUserGet x.name)
-    (fun r x => iprop(apply.authUserGetIs r x.name ∗ apply.ufRoIs etcdserverpb.AuthUserGetRequest r))
+    (fun r x => iprop(∃ c, EtcdPb.authUserGetReqRoC r c ∗ ⌜c.name = x.name⌝))
     AuthServer.wp_UserGet ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
-    iintro %Φ ⟨#Ps, ⟨#Hr, #Hu⟩, HP, #Hra⟩ HΦ
+    iintro %Φ ⟨#Ps, #Hr, HP, #Hra⟩ HΦ
     iapply (EtcdServer.wp_UserGet s ctx r x.name P Q) $$ [HP] HΦ
     iframe # HP
   · intro r x
-    exact authUserGetRecv_ro r x
+    change EtcdPb.authUserGetReqRoC r x ⊢ _
+    iintro #H; iexists x; iframe H; ipureintro; rfl
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrUserGet, apply.irrEmpty]
@@ -143,14 +96,15 @@ theorem etcd_userListHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserList")
         (authSlot s E) (etcdAuthQuerySpecW authQUserList (srvTLSId s) E ρ) := by
   refine authQueryHandlerOk (Req := pbAuthUserListRequest) (Rep := pbAuthUserListResponse) go!"UserList" authQUserList (fun _ => irrUserList)
-    (fun r x => iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthUserListRequest r))
+    (fun r x => iprop(∃ c, EtcdPb.authUserListReqRoC r c))
     AuthServer.wp_UserList ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
-    iintro %Φ ⟨#Ps, ⟨#Hr, #Hu⟩, HP, #Hra⟩ HΦ
+    iintro %Φ ⟨#Ps, #Hr, HP, #Hra⟩ HΦ
     iapply (EtcdServer.wp_UserList s ctx r P Q) $$ [HP] HΦ
     iframe # HP
   · intro r x
-    exact authUserListRecv_ro r x
+    change EtcdPb.authUserListReqRoC r x ⊢ _
+    iintro #H; iexists x; iexact H
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrUserList, apply.irrEmpty]
@@ -201,14 +155,15 @@ theorem etcd_roleGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleGet")
         (authSlot s E) (etcdAuthQuerySpecW authQRoleGet (srvTLSId s) E ρ) := by
   refine authQueryHandlerOk (Req := pbAuthRoleGetRequest) (Rep := pbAuthRoleGetResponse) go!"RoleGet" authQRoleGet (fun x => irrRoleGet x.role)
-    (fun r x => iprop(apply.authRoleGetIs r x.role ∗ apply.ufRoIs etcdserverpb.AuthRoleGetRequest r))
+    (fun r x => iprop(∃ c, EtcdPb.authRoleGetReqRoC r c ∗ ⌜c.role = x.role⌝))
     AuthServer.wp_RoleGet ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
-    iintro %Φ ⟨#Ps, ⟨#Hr, #Hu⟩, HP, #Hra⟩ HΦ
+    iintro %Φ ⟨#Ps, #Hr, HP, #Hra⟩ HΦ
     iapply (EtcdServer.wp_RoleGet s ctx r x.role P Q) $$ [HP] HΦ
     iframe # HP
   · intro r x
-    exact authRoleGetRecv_ro r x
+    change EtcdPb.authRoleGetReqRoC r x ⊢ _
+    iintro #H; iexists x; iframe H; ipureintro; rfl
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrRoleGet, apply.irrEmpty]
@@ -259,14 +214,15 @@ theorem etcd_roleListHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleList")
         (authSlot s E) (etcdAuthQuerySpecW authQRoleList (srvTLSId s) E ρ) := by
   refine authQueryHandlerOk (Req := pbAuthRoleListRequest) (Rep := pbAuthRoleListResponse) go!"RoleList" authQRoleList (fun _ => irrRoleList)
-    (fun r x => iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthRoleListRequest r))
+    (fun r x => iprop(∃ c, EtcdPb.authRoleListReqRoC r c))
     AuthServer.wp_RoleList ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
-    iintro %Φ ⟨#Ps, ⟨#Hr, #Hu⟩, HP, #Hra⟩ HΦ
+    iintro %Φ ⟨#Ps, #Hr, HP, #Hra⟩ HΦ
     iapply (EtcdServer.wp_RoleList s ctx r P Q) $$ [HP] HΦ
     iframe # HP
   · intro r x
-    exact authRoleListRecv_ro r x
+    change EtcdPb.authRoleListReqRoC r x ⊢ _
+    iintro #H; iexists x; iexact H
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrRoleList, apply.irrEmpty]
@@ -317,14 +273,15 @@ theorem etcd_authStatusHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"AuthStatus")
         (authSlot s E) (etcdAuthQuerySpecW authQAuthStatus (srvTLSId s) E ρ) := by
   refine authQueryHandlerOk (Req := pbAuthStatusRequest) (Rep := pbAuthStatusResponse) go!"AuthStatus" authQAuthStatus (fun _ => irrAuthStatus)
-    (fun r x => iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthStatusRequest r))
+    (fun r x => iprop(∃ c, EtcdPb.authStatusReqRoC r c))
     AuthServer.wp_AuthStatus ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
-    iintro %Φ ⟨#Ps, ⟨#Hr, #Hu⟩, HP, #Hra⟩ HΦ
+    iintro %Φ ⟨#Ps, #Hr, HP, #Hra⟩ HΦ
     iapply (EtcdServer.wp_AuthStatus s ctx r P Q) $$ [HP] HΦ
     iframe # HP
   · intro r x
-    exact authStatusRecv_ro r x
+    change EtcdPb.authStatusReqRoC r x ⊢ _
+    iintro #H; iexists x; iexact H
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrAuthStatus, apply.irrEmpty]

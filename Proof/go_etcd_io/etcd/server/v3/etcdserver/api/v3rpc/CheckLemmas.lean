@@ -215,20 +215,6 @@ theorem v3rpc.txnModelDepthOk_of_check {n : Int} {cs : List CmpModel} {ts es : L
 /-! ## The wire fact of a checked request (kvscw P5, #84, 2026-12-06) -/
 
 mutual
-/-- **Every put of a request operation, at any depth, names the lease `0` under `IgnoreLease`**
-(`txn.putWireOk`: what `checkPutRequest` checks, `key.go:189`). -/
-def v3rpc.ReqOp.wireOk : v3rpc.ReqOp → Prop
-  | .put o => txn.putWireOk o
-  | .txn _ ts es => v3rpc.ReqOp.opsWireOk ts ∧ v3rpc.ReqOp.opsWireOk es
-  | _ => True
-
-/-- Every request operation `wireOk`. -/
-def v3rpc.ReqOp.opsWireOk : List v3rpc.ReqOp → Prop
-  | [] => True
-  | u :: us => u.wireOk ∧ v3rpc.ReqOp.opsWireOk us
-end
-
-mutual
 /-- **A request operation the gRPC layer's check passes is `wireOk`** (`checkPutRequest`'s
 `ErrGRPCLeaseProvided`, at every depth through `checkTxnRequest`). -/
 theorem v3rpc.opCheck_wireOk : ∀ (n : Int) (u : v3rpc.ReqOp), v3rpc.opCheck n u = none → u.wireOk
@@ -474,6 +460,24 @@ theorem v3rpc.txnReqIsU_txnRequestIsU (r : Loc) (cs : List CmpModel) (ts es : Li
   isplitr
   · iapply v3rpc.txnReqIs_txnRequestIs r cs ts es ts' es' hts hes hz $$ H
   · iexact Hu
+
+/-- **A checked transaction request is the server's frozen request** (`EtcdServer.Txn`'s premise): its fields, and
+the codec's message at a content of the same transaction. -/
+theorem v3rpc.txnReqHidden_frozen (r : Loc) (cs : List CmpModel) (ts es : List v3rpc.ReqOp)
+    (ts' es' : List TxnOp) (hts : v3rpc.ReqOp.toTxnOps ts = some ts')
+    (hes : v3rpc.ReqOp.toTxnOps es = some es')
+    (hz : v3rpc.ReqOp.opsWireOk ts ∧ v3rpc.ReqOp.opsWireOk es) :
+    v3rpc.txnReqIsU (GF := GF) r cs ts es ∗ v3rpc.txnReqHidden r cs ts es ⊢
+      txnReqFrozen r { cmps := cs, thenOps := ts', elseOps := es' } := by
+  unfold v3rpc.txnReqHidden txnReqFrozen
+  iintro ⟨#H, %c, #Hc, %hc⟩
+  isplitr
+  · iapply v3rpc.txnReqIsU_txnRequestIsU r cs ts es ts' es' hts hes hz $$ H
+  iexists c
+  isplitr
+  · iexact Hc
+  ipureintro
+  exact hc _ (by unfold v3rpc.txnModelOf; rw [hts, hes]) hz
 
 /-- `checkTxnRequest`'s triple, as a hypothesis (the Löb induction's). -/
 def v3rpc.txnChkT : IProp GF :=
