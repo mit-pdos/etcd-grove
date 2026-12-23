@@ -9,6 +9,7 @@ public import Perennial.GeneratedProof.github_com.goose_lang.primitive
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
+public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.releasecheck
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.authwork
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.lintest
@@ -21,6 +22,7 @@ public import GeneratedProof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
 public import GeneratedProof.go_etcd_io.etcd.cache.v3
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.transport
 public import GeneratedProof.go_etcd_io.etcd.client.v3
+public import GeneratedProof.go_etcd_io.etcd.client.v3.concurrency
 public import GeneratedProof.go_etcd_io.etcd.client.v3.mirror
 public import GeneratedProof.go_etcd_io.etcd.client.v3.naming.endpoints
 public import GeneratedProof.go_etcd_io.etcd.client.v3.naming.resolver
@@ -305,6 +307,63 @@ noncomputable instance healthCount_access_store_local (l : Loc) (v : github_com.
 
 end def_
 end healthCount
+
+namespace fencePair
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+
+noncomputable instance fencePair_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair where
+  typedPointstoDef l v dq := iprop(
+    "mu" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair go!"mu" l) v.mu' dq ∗
+    "first" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair go!"first" l) v.first' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance fencePair_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance fencePair_access_load_mu (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance fencePair_access_store_mu (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance fencePair_access_load_first (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair go!"first" l) v.first' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair go!"first" l) v.first' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance fencePair_access_store_first (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair) (first' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair go!"first" l) v.first' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair go!"first" l) first' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with first' := first' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end fencePair
 
 namespace maintCount
 section def_

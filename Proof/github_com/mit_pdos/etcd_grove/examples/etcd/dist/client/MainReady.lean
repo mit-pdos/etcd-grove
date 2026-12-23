@@ -6,7 +6,8 @@ Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/MainRead
   (`threadTok_level0`; `RunCache` takes it whole), and the pure facts; `auth` is `MainReadyAuth.spec`'s arm (F7 S14), `authLease` calls
   `RunAuthLease` at `authLeaseShare` (F7 fork), `authAdmin` calls `RunAuthAdmin` at `authAdminShare` (#101 item 6;
   `RunAuthAdmin.spec` a callee hypothesis). Maintenance dispatch uses the same hash
-  agreement law for every member. An unknown kind returns `ended`.
+  agreement law for every member. MoveLeader uses the Maintenance share.
+  Locks uses the single writer share. An unknown kind returns `ended`.
 -/
 module
 
@@ -28,6 +29,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunM
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunHealth
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseRead
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseCatchup
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLocks
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseExpiry
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.WellFormedLemmas
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.NsOrch
@@ -108,6 +110,7 @@ theorem MainReady.wp_proof
     (hDu : RunDurable.spec (GF := GF) (hG := hG))
     (hLR : RunLeaseRead.spec (GF := GF) (hG := hG))
     (hLC : RunLeaseCatchup.spec (GF := GF) (hG := hG))
+    (hLocks : RunLocks.spec (GF := GF) (hG := hG))
     (hLE : RunLeaseExpiry.spec (GF := GF) (hG := hG))
     (hA : MainReadyAuth.spec (GF := GF) (hG := hG))
     (hAL : RunAuthLease.spec (GF := GF) (hG := hG))
@@ -194,6 +197,8 @@ theorem MainReady.wp_proof
       decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd12 : decide (w.kind = W64 12) = false :=
       decide_eq_false (fun he => hkn (by rw [he]; decide))
+    have hd13 : decide (w.kind = W64 13) = false :=
+      decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd14 : decide (w.kind = W64 14) = false :=
       decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd15 : decide (w.kind = W64 15) = false :=
@@ -212,12 +217,12 @@ theorem MainReady.wp_proof
       iterate 8 ((try simp only [hd1, hd2, hd5, hd6, hd8, hd12, hd15]); (try wp_auto))
       iunfold readySpec at Hready
       wp_apply Hready
-      iterate 18 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12, hd14, hd15, hd16, hd17]); (try wp_auto))
+      iterate 19 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12, hd13, hd14, hd15, hd16, hd17]); (try wp_auto))
       wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
-  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
+  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
   · exact absurd hk hk0
   · -- watch
     rw [wlShare_watch hk]
@@ -513,6 +518,29 @@ theorem MainReady.wp_proof
       wp_apply (hAA Γ eps epsL ready γR σ0 hV htb hAs hne hauth hγR hau hch)
         $$ [Hlt HkV Hview] as %r -
       · iframe #; iframe
+      iapply HΦ; ipureintro; trivial
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+  · -- locks
+    rw [wlShare_locks hk]
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    ihave %Hel := ownSlice_len _ _ _ $$ Heps
+    ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
+    wp_auto
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+    wp_apply hNC
+    wp_if_destruct
+    · have hlen : (ns.length : Int) = sint.Z w.goNodeCount := by word
+      wp_func_call; wp_call; wp_auto
+      simp only [Workload.val, hk]
+      wp_auto
+      iunfold readySpec at Hready
+      wp_apply Hready
+      icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
+      wp_apply (hLocks eps epsL hV htb hpl hAs) $$ [$Hlt $Heps $Hsh] as %r -
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial

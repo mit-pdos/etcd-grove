@@ -35,20 +35,15 @@ theorem nameByteOk_iff (b : w8) : nameByteOk b = true ↔
 def kindNameList : List GoString :=
   [go!"kv", go!"watch", go!"cache", go!"compact", go!"putget", go!"auth", go!"authLease",
     go!"leaseRead", go!"leaseCatchup", go!"leaseExpiry", go!"durable", go!"maint",
-    go!"authAdmin", go!"", go!"moveLeader", go!"naming", go!"mirror", go!"health"]
-
-/-- A known kind: `0 <= k < len(kindNames())` (signed) and `kindNames()[k] != ""` (#101 item 10: 13 is
-item 9's kind, empty here). -/
-def kindKnown (k : w64) : Prop := 0 ≤ sint.Z k ∧ sint.Z k < 18 ∧ sint.Z k ≠ 13
-
-instance (k : w64) : Decidable (kindKnown k) := by unfold kindKnown; infer_instance
-
-/-- (#101 item 10) The empty name is exactly the gap 13 (item 9's kind). -/
-theorem kindNameList_empty_iff : ∀ i : Fin 18,
-    (kindNameList[i.val]? = some ([] : GoString)) ↔ i.val = 13 := by
-  decide
+    go!"authAdmin", go!"locks", go!"moveLeader", go!"naming", go!"mirror", go!"health"]
 
 theorem kindNameList_length : kindNameList.length = 18 := rfl
+
+/-- A known kind has a nonempty name in the table. -/
+def kindKnown (k : w64) : Prop := 0 ≤ sint.Z k ∧ sint.Z k < 18 ∧
+  kindNameList.getD (sint.nat k) [] ≠ go!""
+
+instance (k : w64) : Decidable (kindKnown k) := by unfold kindKnown; infer_instance
 
 /-- `Kind.String()`: the kind's name, `"unknown"` for an unknown kind. -/
 def kindName (k : w64) : GoString :=
@@ -66,7 +61,7 @@ def kindNeedsSoleWriter (k : w64) : Bool :=
 def kindAlone (k : w64) : Bool := decide (k = W64 5 ∨ k = W64 6 ∨ k = W64 12)
 
 /-- `grantsLeases(k)`. -/
-def kindGrantsLeases (k : w64) : Bool := decide (k = W64 6 ∨ k = W64 8 ∨ k = W64 9)
+def kindGrantsLeases (k : w64) : Bool := decide (k = W64 6 ∨ k = W64 8 ∨ k = W64 9 ∨ k = W64 13)
 
 /-- `NodeCount(w)`. -/
 def Workload.goNodeCount (w : Workload) : w64 :=
