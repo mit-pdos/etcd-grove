@@ -8,6 +8,19 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-23: the transaction's `String()` needs well-formed unknown fields (#102 item 12, zeldovich-proving-2)
+
+- **Specs.** The axiom `txnRequestStringer.String.implOk`; `NewLoggableTxnRequest.spec`; `txn.WarnOfExpensiveReadOnlyTxnRequest.spec`.
+- **Defect.** False of Go: none asked that the request's unknown fields be well formed, and prototext's `marshalUnknown` panics on malformed
+  ones, in a compare, an operation, or a range or delete inside one, at any nesting.
+- **Evidence.** `notes/axiom-review/string-unknown-fields.md` and its Go tests. gRPC's decoder refuses such a request, so no client reaches this.
+- **Change.** One premise more in each: `∃ rc, EtcdPb.txnReqRoC r rc` (`ufWire` at every level). `EtcdServer.Txn` gives it from
+  `txnReqFrozen`, which its spec takes since landing B1 (#91); its spec and everything above it are unchanged.
+- **Not in the change.** `RangeRequest.String.implOk` stays false: `EtcdServer.Range`'s spec has no such premise, and adding it changes eight exported
+  theorems (branch `p2-as-strfix/2026-12-22`, awaiting Upamanyu's answer).
+- **Decision.** Approved by coordinator-E (#102, 8003388412): `txnRequestStringer.String.implOk` 12866005414093814514 -> 11947497170324450542, the only row that
+  moves.
+
 ## 2026-12-23: stored users and roles are bounded; `authpb.Role`'s codec proved (#91, landing B2)
 
 - **Specs.** `proto.MarshalRole.spec`; `schema.authBatchTx.{UnsafePutUser,UnsafePutRole}.spec`; `batchTxBuffered.UnsafePut.spec`;

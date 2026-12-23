@@ -201,7 +201,7 @@ axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 397333732645622095
 axiom txn.WarnOfExpensiveRequest.implOk 17672517012414214473
 axiom txn.WarnOfFailedRequest.implOk 7896941811013295159
-axiom txnRequestStringer.String.implOk 12866005414093814514
+axiom txnRequestStringer.String.implOk 11947497170324450542
 axiom types.NewURLs.implOk 3786061628326164446
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
