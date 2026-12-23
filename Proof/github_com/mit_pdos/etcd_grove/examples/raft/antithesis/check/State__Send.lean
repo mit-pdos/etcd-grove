@@ -220,8 +220,6 @@ theorem State.Send.wp_proof
     obtain ⟨fr, hfr, hy⟩ := bind_ok hy
     simp only [pure_ok, Except.ok.injEq] at hy
     subst hy
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg.TypeAssumptions.ptr_from_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_from gm m fr $$ [Hm]
     · iframe Hm; ipureintro; exact hfr
     try wp_auto
@@ -236,8 +234,6 @@ theorem State.Send.wp_proof
     obtain ⟨ty, hty, hz⟩ := bind_ok hz
     simp only [pure_ok, Except.ok.injEq] at hz
     subst hz
-    try wp_auto
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg.TypeAssumptions.ptr_typ_unfold.method_unfold]
     try wp_auto
     wp_apply wp_typ gm m ty $$ [Hm]
     · iframe Hm; ipureintro; exact hty
@@ -261,12 +257,8 @@ theorem State.Send.wp_proof
     simp only [pure_ok, Except.ok.injEq] at hy
     subst hy
     try wp_auto
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg.TypeAssumptions.ptr_to_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_to gm m dt $$ [Hm]
     · iframe Hm; ipureintro; exact hdt
-    try wp_auto
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
     try wp_auto
     wp_apply wp_SetHas gc.Server' s.cfg.server dt $$ [Hsrv]
     · iexact Hsrv
@@ -279,8 +271,6 @@ theorem State.Send.wp_proof
     obtain ⟨dt2, hdt2, hz⟩ := bind_ok hz
     simp only [pure_ok, Except.ok.injEq] at hz
     subst hz
-    try wp_auto
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg.TypeAssumptions.ptr_to_unfold.method_unfold]
     try wp_auto
     wp_apply wp_to gm m dt2 $$ [Hm]
     · iframe Hm; ipureintro; exact hdt2
@@ -331,8 +321,6 @@ theorem State.Send.wp_proof
   unfold bootSendP_sendTail at Ht
   obtain ⟨t, htyp, Ht⟩ := bind_ok Ht
   try wp_auto
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg.TypeAssumptions.ptr_typ_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_typ gm m t $$ [Hm]
   · iframe Hm; ipureintro; exact htyp
   try wp_auto
@@ -351,8 +339,6 @@ theorem State.Send.wp_proof
       obtain ⟨mt, hmt, hx⟩ := bind_ok hx
       simp only [pure_ok, Except.ok.injEq] at hx
       subst hx
-      try wp_auto
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg.TypeAssumptions.ptr_term_unfold.method_unfold]
       try wp_auto
       wp_apply wp_term gm m mt $$ [Hm] as %ut %Hut
       · iframe Hm; ipureintro; exact hmt
@@ -440,8 +426,6 @@ theorem State.Send.wp_proof
   rw [decide_eq_false htv]
   try wp_auto
   -- `voteresp`
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg.TypeAssumptions.ptr_typ_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_typ gm m t $$ [Hm]
   · iframe Hm; ipureintro; exact htyp
   try wp_auto
@@ -451,8 +435,6 @@ theorem State.Send.wp_proof
     subst htr
     try wp_auto
     obtain ⟨rj, hrj, Ht⟩ := bind_ok Ht
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg.TypeAssumptions.ptr_reject_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_reject gm m rj $$ [Hm]
     · iframe Hm; ipureintro; exact hrj
     cases rj
@@ -464,12 +446,8 @@ theorem State.Send.wp_proof
     obtain ⟨mt, hmt, Ht⟩ := bind_ok Ht
     obtain ⟨dt, hdt, Ht⟩ := bind_ok Ht
     try wp_auto
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg.TypeAssumptions.ptr_term_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_term gm m mt $$ [Hm] as %ut %Hut
     · iframe Hm; ipureintro; exact hmt
-    try wp_auto
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg.TypeAssumptions.ptr_to_unfold.method_unfold]
     try wp_auto
     wp_apply wp_to gm m dt $$ [Hm]
     · iframe Hm; ipureintro; exact hdt
@@ -512,12 +490,8 @@ theorem State.Send.wp_proof
       revert hbd'
       cases ev.b <;> cases bootSendP_dur (s.undo[sint.nat n]!) <;> intro hbd' <;> simp at hbd' <;> try wp_auto
       all_goals
-        rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg.TypeAssumptions.ptr_to_unfold.method_unfold]
-        try wp_auto
         wp_apply wp_to gm m dt $$ [Hm]
         · iframe Hm; ipureintro; exact hdt
-        try wp_auto
-        rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg.TypeAssumptions.ptr_term_unfold.method_unfold]
         try wp_auto
         wp_apply wp_term gm m mt $$ [Hm] as %ut2 %Hut2
         · iframe Hm; ipureintro; exact hmt
@@ -568,8 +542,6 @@ theorem State.Send.wp_proof
       obtain ⟨mt, hmt, hz1⟩ := bind_ok hz1
       simp only [pure_ok, Except.ok.injEq] at hz1
       subst hz1
-      try wp_auto
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg.TypeAssumptions.ptr_term_unfold.method_unfold]
       try wp_auto
       wp_apply wp_term gm m mt $$ [Hm] as %ut %Hut
       · iframe Hm; ipureintro; exact hmt
@@ -911,8 +883,6 @@ theorem State.Send.wp_proof
       have := List.length_pos_iff.2 hce
       omega
     rw [ite_eq_left_of_eq_true _ _ (eq_true hc0)]
-    try wp_auto
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg.TypeAssumptions.ptr_term_unfold.method_unfold]
     try wp_auto
     rw [← ite_eq_left_of_eq_true (Val #(sliceIndexRef github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Msg (sint.Z (W64 0)) ccsl) : Expr) (Panic "slice index out of bounds") (eq_true hc0)]
     wp_apply wp_load_at _ _ g0 (by decide) $$ [Hg0a]

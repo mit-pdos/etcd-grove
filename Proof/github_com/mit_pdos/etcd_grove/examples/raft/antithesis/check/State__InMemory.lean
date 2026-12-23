@@ -97,31 +97,21 @@ theorem State.InMemory.wp_proof
   wp_auto
   icases typedPointsto_not_null_dup _ _ _ $$ r with ⟨r, %Hrnn⟩
   iStructNamedPrefix r "R"
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_ok_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_ok _ _ ok $$ [Hx]
   · iframe Hx; ipureintro; exact hok
   have hnr : 0 ≤ sint.Z n ∧ sint.Z n < s.role.length := ⟨Hn, by rw [HWf.len_role]; exact Hlt⟩
   replace Ho := bind_ok Ho; obtain ⟨r1, hr1, Ho⟩ := Ho
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_role1_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_role1 _ _ r1 $$ [Hx]
   · iframe Hx; ipureintro; exact hr1
   wp_apply wp_setStr _ _ n r1 $$ [HRole] as %grole #Hrole
   · iframe HRole; ipureintro; exact hnr
   replace Ho := bind_ok Ho; obtain ⟨ld, hld, Ho⟩ := Ho
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_ld1_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_ld1 _ _ ld $$ [Hx] as %gld #Hld
   · iframe Hx; ipureintro; exact hld
   replace Ho := bind_ok Ho; obtain ⟨l2, hl2, Ho⟩ := Ho
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_ll2_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_ll2 _ _ l2 $$ [Hx] as %gl2 #Hl2
   · iframe Hx; ipureintro; exact hl2
   replace Ho := bind_ok Ho; obtain ⟨lc, hlc, Ho⟩ := Ho
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_lc1_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_lc1 _ _ lc $$ [Hx] as %glc #Hlc
   · iframe Hx; ipureintro; exact hlc
   extract_lets viol0 lc0 me vCS jp1 at Ho
@@ -219,24 +209,16 @@ theorem State.InMemory.wp_proof
       replace Hjp := bind_ok Hjp; obtain ⟨pp, hpp, Hjp⟩ := Hjp
       simp only [pure_ok, Except.ok.injEq] at hpp
       subst hpp
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_T_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_T _ _ t $$ [Hx] as %ut %Hut
       · iframe Hx; ipureintro; exact ht
       wp_apply wp_load_at _ _ _ Hn $$ [Hwca] as -
       · iexact Hwca
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.TermInts.TypeAssumptions.ptr_With_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_With _ _ ut wca $$ [HLedAt] as %gla #Hgla
       · iframe HLedAt; ipureintro; have := HW.ledAt.1; omega
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_T_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_T _ _ t $$ [Hx] as %ut2 %Hut2
       · iframe Hx; ipureintro; exact ht
       wp_apply wp_load_at _ _ _ Hn $$ [Hwca] as -
       · iexact Hwca
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.TermInts.TypeAssumptions.ptr_With_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_With _ _ ut2 wca $$ [HElAt] as %gea #Hgea
       · iframe HElAt; ipureintro; have := HW.elAt.1; omega
       wp_join_done
@@ -256,8 +238,6 @@ theorem State.InMemory.wp_proof
       r_ptr.[G.MemResult, go!"Chain"] ↦ gch ∗ logRO gch ch ∗ ⌜jp3 ch = .ok r⌝)
     at next with [x s ev n RChain] as ⟨%gch, %ch, x, s, ev, n, RChain, #Hch, %Hjp3⟩
   · obtain ⟨cm, hcm, hct, hcf⟩ := andM_ok hcd
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_cmt_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_cmt _ _ cm $$ [Hx]
     · iframe Hx; ipureintro; exact hcm
     cases cm
@@ -275,8 +255,6 @@ theorem State.InMemory.wp_proof
     · replace hct := bind_ok (hct rfl); obtain ⟨cv, hcv, hct⟩ := hct
       simp only [pure_ok, Except.ok.injEq] at hct
       wp_auto
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_c_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_c _ _ cv $$ [Hx] as %uc %Huc
       · iframe Hx; ipureintro; exact hcv
       have hd : decide (sint.Z g.Chain'.len < sint.Z uc) = cd := by
@@ -296,8 +274,6 @@ theorem State.InMemory.wp_proof
       · simp only [ite_true] at Hjp2
         wp_auto
         replace Hjp2 := bind_ok Hjp2; obtain ⟨ch, hch, Hjp2⟩ := Hjp2
-        rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_newC_unfold.method_unfold]
-        try wp_auto
         wp_apply wp_newC _ _ ch $$ [Hx] as %gch #Hgch
         · iframe Hx; ipureintro; exact hch
         wp_join_done
@@ -335,16 +311,10 @@ theorem State.InMemory.wp_proof
       replace Hjp3 := bind_ok Hjp3; obtain ⟨tl, htl, Hjp3⟩ := Hjp3
       simp only [pure_ok, Except.ok.injEq] at htl
       subst htl
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_T_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_T _ _ t $$ [Hx] as %ut %Hut
       · iframe Hx; ipureintro; exact ht
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_c_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_c _ _ cv $$ [Hx] as %uc %Huc
       · iframe Hx; ipureintro; exact hcv
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.TermInts.TypeAssumptions.ptr_With_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_With _ _ ut uc $$ [HTermLen] as %gtl #Hgtl
       · iframe HTermLen; ipureintro; have := HW.termLen.1; omega
       wp_join_done
@@ -362,8 +332,6 @@ theorem State.InMemory.wp_proof
       viol_ptr ↦ gv ∗ strsRO gv v ∗ ⌜v.length ≤ s.viol.length + 1 ∧ jp5 () v = .ok r⌝)
     at next with [x s ev n viol] as ⟨%gv, %v1, x, s, ev, n, viol, #Hv1, %Hjp5⟩
   · obtain ⟨cm, hcm, hct, hcf⟩ := andM_ok hd1
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_cmt_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_cmt _ _ cm $$ [Hx]
     · iframe Hx; ipureintro; exact hcm
     cases cm
@@ -379,8 +347,6 @@ theorem State.InMemory.wp_proof
       simp only [pure_ok, Except.ok.injEq] at hct
       wp_auto
       replace hcmp := bind_ok hcmp; obtain ⟨nc, hnc, hcmp⟩ := hcmp
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_newC_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_newC _ _ nc $$ [Hx] as %gnc #Hgnc
       · iframe Hx; ipureintro; exact hnc
       wp_apply wp_Comparable _ _ _ _ cmp $$ [HChain Hgnc]
@@ -427,8 +393,6 @@ theorem State.InMemory.wp_proof
     replace Hjp5 := bind_ok Hjp5; obtain ⟨l, hl, Hjp5⟩ := Hjp5
     replace Hjp5 := bind_ok Hjp5; obtain ⟨lcv, hany, Hjp5⟩ := Hjp5
     wp_auto
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_ll2_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_ll2 _ _ l $$ [Hx] as %gl #Hgl
     · iframe Hx; ipureintro; exact hl
     iunfold termLogsRO at Hgl
@@ -464,8 +428,6 @@ theorem State.InMemory.wp_proof
       obtain ⟨a, ha, hat, haf⟩ := andM_ok hfv
       replace ha := bind_ok ha; obtain ⟨t, ht, ha⟩ := ha
       simp only [pure_ok, Except.ok.injEq] at ha
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_T_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_T _ _ t $$ [Hx] as %ut %Hut
       · iframe Hx; ipureintro; exact ht
       have hw1 : W64 (j : Int) + W64 1 = W64 ((j + 1 : Nat) : Int) := by word
@@ -490,8 +452,6 @@ theorem State.InMemory.wp_proof
       simp only [pure_ok, Except.ok.injEq] at hat
       subst hat
       wp_auto
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_newC_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_newC _ _ nc $$ [Hx] as %gnc #Hgnc
       · iframe Hx; ipureintro; exact hnc
       wp_apply wp_IsPrefix _ _ _ _ ip $$ [Hgnc HgqL]
@@ -549,8 +509,6 @@ theorem State.InMemory.wp_proof
     simp only [Bool.not_false] at hdt
     replace hdt := hdt trivial
     wp_auto
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_wins_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_wins _ _ d3 $$ [Hx]
     · iframe Hx; ipureintro; exact hdt
     cases d3
@@ -600,8 +558,6 @@ theorem State.InMemory.wp_proof
       obtain ⟨a, ha, hat, haf⟩ := andM_ok hfv
       replace ha := bind_ok ha; obtain ⟨t, ht, ha⟩ := ha
       simp only [pure_ok, Except.ok.injEq] at ha
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_T_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_T _ _ t $$ [Hx] as %ut %Hut
       · iframe Hx; ipureintro; exact ht
       have hw1 : W64 (j : Int) + W64 1 = W64 ((j + 1 : Nat) : Int) := by word
@@ -746,8 +702,6 @@ theorem State.InMemory.wp_proof
       have := (List.getElem?_eq_some_iff.1 Hcx).1; constructor <;> word
     rw [ite_eq_left_of_eq_true _ _ (eq_true hnb)]
     try wp_auto
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
-    try wp_auto
     iunfold confRO at Hcn
     icases Hcn with ⟨#HcIn, #HcOut⟩
     simp only [me] at HjpU
@@ -767,8 +721,6 @@ theorem State.InMemory.wp_proof
     wp_apply wp_load_at _ _ _ Hn $$ [Hme] as -
     · iexact Hme
     rw [ite_eq_left_of_eq_true _ _ (eq_true hnb)]
-    try wp_auto
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
     try wp_auto
     wp_apply wp_Has gcn.Out' _ s.cfg.server[sint.nat n]! $$ [HcOut] as -
     · iexact HcOut

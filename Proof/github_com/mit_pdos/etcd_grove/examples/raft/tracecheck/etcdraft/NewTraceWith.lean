@@ -1348,8 +1348,6 @@ theorem NewTraceWith.wp_proof
   subst He
   try wp_auto
   ipersist InitSrv
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set.TypeAssumptions.ptr_Subset_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_Subset cs c0 srvsl srv $$ []
   · iframe Hc0 Hsrv
   cases hsub : c0.subset srv

@@ -278,8 +278,6 @@ theorem inMem.ok.wp_proof
       rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_T_unfold.method_unfold]; try wp_auto
       wp_apply wp_T gx x t $$ [Hx] as %ut2 %Hut2
       · iframe Hx; ipureintro; exact ht
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.TermLogs.TypeAssumptions.ptr_Has_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_Has g.LedLog' x.s.ledLog ut2 $$ [HLedLog]
       · iexact HLedLog
       rw [Hut2]
