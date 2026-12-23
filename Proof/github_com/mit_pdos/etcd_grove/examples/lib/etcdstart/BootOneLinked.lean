@@ -30,7 +30,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`premises` at Go's values** (see the file header): from the package's initialization, at the pure
 facts `BootGo1` and the `fips140` setting off. -/
-theorem premises_holds [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+theorem premises_holds [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (name peer client : GoString) (N : Nat) (id : w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (hname : ∀ c ∈ name, JsonScan.plainEnc c)
     (hC : bootFs.fsCtx.law (GF := GF))

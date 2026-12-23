@@ -1806,10 +1806,11 @@ reader's failed state at what its last `Read` left (#85 hashkv3, 2026-12-04, coo
 7426055636: until then the state was consumed, so a handler could not close the body it read,
 `hashKVHandler`'s `defer r.Body.Close()`; `notes/axiom-review/http-readall-src.md`; 2026-12-05,
 coordinator-E #85 7426660907: on an error the failed state `Fail`, not `Src`,
-`notes/axiom-review/http-bodyread-failed.md`). -/
+`notes/axiom-review/http-bodyread-failed.md`). (2026-12-23, #91) `io` is initialized: the body compares the error with
+`io.EOF`. Not asked: a bound on `B`, which no caller has (`notes/axiom-review/translated-bodies.md`, F8). -/
 def ReadAll_spec : Prop :=
   ∀ (rd : GoInterface) (Src Fail : List w8 → IProp GF) (B : List w8) (e : GoInterface),
-    ⊢ {{ prefixReaderOk rd Src Fail B e ∗ Src [] ∗ ioEOF e }}
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ prefixReaderOk rd Src Fail B e ∗ Src [] ∗ ioEOF e }}
         (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
           (⌜err ≠ GoInterface.nil⌝ ∗ ∃ ys, Fail ys) ∨ (⌜err = GoInterface.nil⌝ ∗ sl ↦* B ∗ Src B) }}
@@ -1915,10 +1916,10 @@ def respReadAny_of_spec (H : HttpNet GF) : Prop :=
     respReader H rd R γk st r ⊢ respReadAny rd
 
 /-- `io.ReadAll(rd)` of a response body read without a guarantee (stage 7d): some bytes and an
-error whose `Error()` returns. -/
+error whose `Error()` returns. (2026-12-23, #91) `io` is initialized, as in `ReadAll_spec`. -/
 def ReadAll_any_spec : Prop :=
   ∀ (rd : GoInterface),
-    ⊢ {{ respReadAny (GF := GF) rd }}
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ respReadAny (GF := GF) rd }}
         (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
           ∃ bs : List w8, sl ↦* bs ∗ errStrOk err ∗ netErr err }}

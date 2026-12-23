@@ -1311,11 +1311,11 @@ theorem wp_Check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt 
     EtcdGrove.k8s_etcd3.Check.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.Check.wp_proof lintest.wp_RunLin2Chk lintest.wp_CounterClock wp_Model wp_newWCache wp_Gen wp_Apply wp_failureFree wp_realCheck
 
-theorem wp_seedOne [HasExt reflectExt] :
+theorem wp_seedOne [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.seedOne.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.seedOne.wp_proof wp_splitKey wp_storeKey wp_encodeV0 wp_setItem client.client_Put_st_law_holds
 
-theorem wp_seed [HasExt reflectExt] :
+theorem wp_seed [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.seed.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.seed.wp_proof wp_seedOne
 

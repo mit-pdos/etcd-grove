@@ -38,19 +38,19 @@ variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- The generated stub at the two MoveLeader registrations. -/
-theorem etcdserverpb.maintenanceClient.wp_MoveLeader :
+theorem etcdserverpb.maintenanceClient.wp_MoveLeader [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     maintenanceClient.MoveLeader.spec (GF := GF) (hG := hG) :=
   maintenanceClient.MoveLeader.wp_proof pbMoveLeaderRequestT_reg pbMoveLeaderResponseT_reg
     client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke
 
 /-- The retry client appends the repeatable policy and calls the stub. -/
-theorem v3.retryMaintenanceClient.wp_MoveLeader :
+theorem v3.retryMaintenanceClient.wp_MoveLeader [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     retryMaintenanceClient.MoveLeader.spec (GF := GF) (hG := hG) :=
   retryMaintenanceClient.MoveLeader.wp_proof client.v3.wp_withRepeatablePolicy
     etcdserverpb.maintenanceClient.wp_MoveLeader
 
 /-- `maintenance.MoveLeader` on the client's own connection. -/
-theorem v3.maintenance.wp_MoveLeader [HasExt reflectExt] :
+theorem v3.maintenance.wp_MoveLeader [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     maintenance.MoveLeader.spec (GF := GF) (hG := hG) :=
   maintenance.MoveLeader.wp_proof v3.retryMaintenanceClient.wp_MoveLeader client.v3.wp_ContextError
 

@@ -34,6 +34,11 @@ BINDERS = {"clockExt": "[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]"}
 _DECL = re.compile(r"^(?:private |protected )?(?:theorem|lemma) ([^\s:({\[]+)", re.M)
 
 
+# In an imported module a trust-boundary axiom (`axiom reflect.New.wp_proof [HasExt reflectExt]`) is a
+# result too.
+_DECL_AX = re.compile(r"^(?:private |protected )?(?:theorem|lemma|axiom) ([^\s:({\[]+)", re.M)
+
+
 def _module_file(mod, root, perennial):
     parts = mod.split(".")
     if parts[0] == "Perennial":
@@ -41,10 +46,10 @@ def _module_file(mod, root, perennial):
     return os.path.join(root, *parts) + ".lean"
 
 
-def _decls(text):
-    """(name, start, end) of each theorem of `text`, its declaration up to the next one or the
+def _decls(text, decl=_DECL):
+    """(name, start, end) of each theorem (each match of `decl`) of `text`, its declaration up to the next one or the
     next `end`/`section`/`variable` line."""
-    starts = [(m.group(1), m.start(), m.end()) for m in _DECL.finditer(text)]
+    starts = [(m.group(1), m.start(), m.end()) for m in decl.finditer(text)]
     out = []
     for i, (n, s, e) in enumerate(starts):
         stop = starts[i + 1][1] if i + 1 < len(starts) else len(text)
@@ -54,7 +59,7 @@ def _decls(text):
 
 
 def _needing(text, ext):
-    """The theorems of a module that take `[HasExt ext]`: declared with it, or in a section that
+    """The theorems and axioms of a module that take `[HasExt ext]`: declared with it, or in a section that
     has it as a variable."""
     binder = f"[HasExt {ext}]"
     out = set()
@@ -68,13 +73,13 @@ def _needing(text, ext):
         elif l.startswith("variable ") and binder in l:
             var_at.append((pos, True))
         pos += len(l) + 1
-    for n, s, e, stop in _decls(text):
+    for n, s, e, stop in _decls(text, _DECL_AX):
         on = False
         for p, v in var_at:
             if p > s:
                 break
             on = v
-        sig = text[s:text.find(":=", e) if text.find(":=", e) >= 0 else stop]
+        sig = text[s:text.find(":=", e) if 0 <= text.find(":=", e) < stop else stop]
         if on or binder in sig:
             out.add(n)
     return out

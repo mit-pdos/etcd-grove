@@ -488,7 +488,7 @@ local macro "renew_leader_tail" : tactic => `(tactic| (
       renew_fall)))
 
 set_option maxHeartbeats 4000000 in
-theorem EtcdServer.LeaseRenew.wp_proof
+theorem EtcdServer.LeaseRenew.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hEns : EtcdServer.ensureLeadership.spec (GF := GF) (hG := hG))
     (hWai : EtcdServer.waitAppliedIndex.spec (GF := GF) (hG := hG))
     (hWl : EtcdServer.waitLeader.spec (GF := GF) (hG := hG))

@@ -359,14 +359,21 @@ etcd's unary interceptors add `WithValue` links only. Each such context's `cause
 (`cancel` stores `err` when the cause is nil), `Canceled` or `DeadlineExceeded`, and every `Err()` is
 one of them (`TestRunCtxChain`, `TestRunCtxChainUnary`: `context.Cause` of the handler's context once
 the call ends is `context.Canceled`). And (#94 batch S, 2026-12-16, ledger) it is a `*valueCtx`,
-`*cancelCtx` or `*timerCtx` (`grpcSrvCtxTy`, whose docstring has the evidence). -/
+`*cancelCtx` or `*timerCtx` (`grpcSrvCtxTy`, whose docstring has the evidence).
+For forwarding (#102), `metadata.outgoingCtxOkC` records the outgoing-key lookup along
+the whole parent chain. The transports install incoming metadata at a distinct key.
+The pinned server layers do not install outgoing metadata. This holds for the context
+`Serve` hands to the chain. Values an interceptor installs in its own derived context
+are governed by that interceptor’s contract. See `TestRunCtxChainUnary`
+in `examples/premisefix/streamctx` and `notes/axiom-review/pinS-srvctx.md` for both
+transports, the supported context constructors, and the scope of the check. -/
 def grpcRunCtx (ci : GoInterfaceOk) : IProp GF :=
   iprop((□ ∀ (n : GoString) (x : val) (Φ : val → IProp GF), ⌜etcdPkgPrefix <+: n⌝ →
     ▷ Φ #GoInterface.nil -∗
     WP (App (Val #(methods ci.ty go!"Value" ci.v))
       (Val #(interface.mkOk (go.GoType.Named n []) x : GoInterface))) {{ Φ }}) ∗
     trace.spanCtxOk ci ∗ context.libCtxOk ci ∗ http.netCtxOk ci ∗ v3rpc.ctxCauseOk ci ∗
-    ⌜grpcSrvCtxTy ci⌝)
+    metadata.outgoingCtxOkC ci ∗ ⌜grpcSrvCtxTy ci⌝)
 
 instance grpcRunCtx_persistent (ci : GoInterfaceOk) : Persistent (grpcRunCtx (GF := GF) ci) := by
   unfold grpcRunCtx; infer_instance
@@ -466,7 +473,7 @@ theorem grpcSrvCtxTy_of_runCtx (ci : GoInterfaceOk) :
     grpcRunCtx (GF := GF) ci ⊢ ⌜grpcSrvCtxTy ci⌝ := by
   iintro #H
   iunfold grpcRunCtx at H
-  icases H with ⟨-, -, -, -, -, %h⟩
+  icases H with ⟨-, -, -, -, -, -, %h⟩
   ipureintro
   exact h
 
@@ -643,6 +650,15 @@ theorem srvOut_kvNR (Rep : ProtoMsg GF) [∀ l m, Persistent (Rep.send l m)]
     iframe HB
     unfold srvOutOk
     iframe HE Hsh
+
+/-- A handler may pass its context to an outbound client. Its outgoing
+metadata is stable through wrappers that traverse the context chain. -/
+theorem outgoingCtxOkC_of_runCtx (ci : GoInterfaceOk) :
+    grpcRunCtx (GF := GF) ci ⊢ metadata.outgoingCtxOkC ci := by
+  iintro #H
+  iunfold grpcRunCtx at H
+  icases H with ⟨-, -, -, -, -, #Hmd, -⟩
+  iexact Hmd
 
 /-- **A service method `h` meets `Spec` with the per-run resource `S`** (persistent; see the file
 header; unit P3b: the registered service's method, which the generated handler calls below the

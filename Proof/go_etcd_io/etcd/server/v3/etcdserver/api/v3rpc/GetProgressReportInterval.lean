@@ -64,7 +64,9 @@ theorem v3rpc.GetProgressReportInterval.wp_proof
   · iframe
   (try wp_auto)
   have hdiv : sint.Z (BitVec.sdiv d (W64 10)) = sint.Z d / 10 := by word
-  wp_apply hRand (BitVec.sdiv d (W64 10)) as %x %Hx
+  ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
+  · iPkgInit
+  wp_apply hRand (BitVec.sdiv d (W64 10)) $$ [$Hrand] as %x %Hx
   · ipureintro; rw [hdiv]; omega
   (try wp_auto)
   iapply HΦ

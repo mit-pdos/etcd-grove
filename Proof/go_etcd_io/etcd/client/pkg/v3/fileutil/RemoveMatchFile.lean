@@ -61,11 +61,10 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.wp_proof
     isplitr
     · ipureintro; rfl
     iintro %sl ⟨Hsl, -⟩
-    wp_apply wp_Errorf _ _ [interface.ok (interface.mk go.string #d)] _ $$ [Hsl] as %e ⟨-, -, -⟩
+    wp_apply wp_Errorf _ _ [interface.ok (interface.mk go.string #d)] _ (DFrac.own 1) (fun _ => none) [⟨W8 115, false⟩]
+        (by rfl) ⟨Or.inl (argWf_string _), trivial⟩ $$ [Hsl] as %e ⟨-, -, -⟩
     · iframe
-      iapply (BigSepL.bigSepL_singleton (Φ := fun _ a => fmt.strArgOk (GF := GF) a)).2
-      unfold fmt.strArgOk
-      ileft; ipureintro; exact Or.inl (argWf_string _)
+      iapply fmt.bytesOwn_noLent
     try wp_auto
     iapply HΦ
     iframe
