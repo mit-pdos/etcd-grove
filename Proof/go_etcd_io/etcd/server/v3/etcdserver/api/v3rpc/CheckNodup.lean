@@ -529,7 +529,7 @@ theorem level : ∀ (ops : List ReqOp)
         levelPuts, levelDels]
       refine ⟨i1, i2, i3, i4, ⟨hmono.2 _ hLD.1, i5⟩,
         fun k hk => ⟨hits_single hLD.1 (i4 k hk), i6 k hk⟩, i7,
-        ⟨hkn.1, i8⟩, Or.inl (Or.inl rfl), fun o' ho' => (i9 o' ho').imp Or.inr id⟩
+        ⟨hkn.1, i8⟩, by simp, fun o' ho' => (i9 o' ho').imp Or.inr id⟩
     | txn cs ts es =>
       simp only [ivNest] at hn
       split at hn
