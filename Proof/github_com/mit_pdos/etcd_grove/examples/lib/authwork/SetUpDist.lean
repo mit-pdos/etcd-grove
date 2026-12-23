@@ -158,9 +158,6 @@ theorem SetUp.wp_proof_dist
       (try wp_auto)
       have hk : keyOfK x w go!"d" ∈ setupKeys := by
         unfold setupKeys; exact List.mem_flatMap.2 ⟨w, hwm, List.mem_map.2 ⟨x, hxm, rfl⟩⟩
-      rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-      wp_pures
-      wp_auto
       wp_apply (wp_PutOn cl api eps V Γ cfg γR L₀ cctx cd none (keyOfK x w go!"d") go!"setup"
           slice.nil [] (fun _ => iprop(True)) hauth hlog hom) $$ [$Hlt] as %resp %err ⟨Hlt, Hout'⟩
       · iframe #
