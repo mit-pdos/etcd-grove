@@ -6,6 +6,7 @@ axioms) or every attack tried. The verdicts are also in `notes/audit.md`'s table
 
 | report | axioms | verdict |
 |---|---|---|
+| [snapshot-library](snapshot-library.md) | `Sha256Stream.streaming` and `reflect.DeepEqual.implOk_bytes32` | **survive** (2026-12-23, Go 1.27.3), with explicit digest method bindings still required |
 | [user-role-codec](user-role-codec/README.md) | `proto.{MarshalUser,UnmarshalUser,MarshalRole,UnmarshalRole}.wp_proof` (landing B2 of #91) | **retired: theorems** (2026-12-23); the two marshals were false at 2^48 bytes and take a size premise |
 | [marshalirr-size](marshalirr-size/README.md) | `proto.MarshalIRR.coreOk`; the bounds that replace it in the 24 request registrations, `bcrypt.GenerateFromPassword.implOk` and `auth.authStore.AuthInfoFromTLS.implOk` (landing B1 of #91) | **retired: a theorem, with a size bound on requests** (2026-12-23); 30 axioms changed meaning, approved |
 | [http-reqat-no-query](http-reqat-no-query.md) | `http.reqAt`'s `RawQuery = ""`, so `Serve_implOk` promises that a received request has no query (#102 item 9, T1) | **survives, with a condition** (2026-12-22; Go: `examples/axiomcx/httpreqquery/`): it rests on every sender spec building a query-free URL and following no redirect; the entry lists them all, and a later sender that can carry a query must record it in `HReq` instead |
