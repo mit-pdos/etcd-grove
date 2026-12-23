@@ -4302,7 +4302,7 @@ noncomputable def longestConnected.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "oldest"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Before"))) (Var "tm")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Before"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "tm"))) (Var "$a0")))
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "tm"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (Var "id"))
@@ -4312,7 +4312,7 @@ noncomputable def longestConnected.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "oldest") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #())))))
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"IsZero"))) (Var "oldest")) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"IsZero"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "oldest"))) (Val #()))
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "tm"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (Var "id"))
@@ -4322,7 +4322,7 @@ noncomputable def longestConnected.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "oldest") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"IsZero"))) (Var "tm")) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"IsZero"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "tm"))) (Val #()))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
   (Val #()))))))

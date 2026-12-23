@@ -2071,7 +2071,7 @@ theorem membership.RaftCluster.wp_VotingMemberIDs :
 
 theorem wp_longestConnected :
     longestConnected.spec (GF := GF) (hG := hG) :=
-  longestConnected.wp_proof time.Time.wp_IsZero
+  longestConnected.wp_proof _root_.Perennial.time.Time.wp_IsZero
 
 theorem TxnRequest.wp_GetCompare :
     TxnRequest.GetCompare.spec (GF := GF) (hG := hG) :=
