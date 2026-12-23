@@ -120,6 +120,6 @@ not all that reach a changed definition.
 |---|---|---|---|
 | `RangeRequest.String.implOk` | 1560434394937218269 | 2063540803055602779 | the premise: it claims less |
 | `pbRangeRequestT_reg` | 12617113888110351836 | 510104307286044570 | its text is unchanged; the model's `recv` gives `C`: it claims more, that a decoded request's unknown fields are well-formed (tested: `notes/axiom-review/string-unknown-fields.md`), as the other KV requests' do since B1 |
-| `v3rpc.pbRangeRequestST_reg` | 16874518065227793199 | 13860007225111897965 | the same model, for the stream |
+| `v3rpc.pbRangeRequestST_reg` | 16874518065227793199 | 13860007225111897965 | it claims what it did: the stream's model has its own `recv` (`txn.rangeRequestAt`), and takes only `send`, unchanged, from `pbRangeRequest`; the fingerprint moves because it names that definition |
 
 No axiom is added or removed. The baseline and 19 collections hold these rows; none is updated.
