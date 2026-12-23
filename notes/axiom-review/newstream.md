@@ -41,7 +41,8 @@ grpc panics (`TestOutsideNewClient`):
 - **Two or more credentials.** The arm `⌜2 ≤ pcs.length⌝` stated nothing of them, so they could panic. It now keeps
   `perRPCCredsOk` of each, which `NewClient` already required.
 
-**No proof reached such a connection.** The producers of the predicate:
+**No proof reached such a connection.** The producers of the predicate, from a text search and from a scan of every
+constant under the 295 root modules for direct uses of its definitions; the other uses of `grpcConnCore` only take it:
 
 | where | what it makes | why both cases are excluded |
 |---|---|---|
