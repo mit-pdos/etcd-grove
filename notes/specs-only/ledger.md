@@ -67127,3 +67127,18 @@ the translated Restore method to the published path. On success the
 exact Key history matches, and the input and output satisfy the same
 MVCC log, compaction revision and unfinished-compaction flag. The theorem still
 needs the transport to connect those two lists at a successful EOF.
+
+### 2026-12-23, #102 item 2, Snapshot under the gRPC thread budget
+
+The handler keeps the upper levels of the caller's thread token available.
+The backend transfers level 0 to the snapshot's read transaction. At fork
+the caller takes level 0 from the new token. The writer holds the remaining
+levels and recovers the transaction's level 0 at Close. The measured Size
+and WriteTo proofs allow the extra resource to vary, with the original
+thread resource as the default. The existing backend Snapshot and Close
+contracts still follow.
+
+On an error the handler preserves evidence of an empty response list,
+a nonzero status, or the actual entry found during error conversion.
+Merely having an error interface does not exclude an OK status. These
+proofs do not assume a new transport contract.
