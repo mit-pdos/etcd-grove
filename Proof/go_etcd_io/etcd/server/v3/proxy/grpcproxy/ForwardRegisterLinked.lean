@@ -1,0 +1,55 @@
+/- Register a constructed KV proxy and publish the member-backed unary methods. -/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.ForwardContractsLinked
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.RegisterLinked
+public import Proof.go_etcd_io.etcd.client.v3.SortNamesInit
+
+@[expose] public section
+noncomputable section
+namespace Perennial.EtcdGrove.grpcproxy
+open Iris Iris.BI Iris.ProofMode EtcdPb client go_etcd_io.etcd.api.v3
+open go_etcd_io.etcd.server.v3.proxy.grpcproxy (kvProxy cacheKeys)
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
+variable [go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
+
+/-- Register on an empty gRPC server. Keep the real listener and server token
+for Serve. The streaming method has no published RPC contract. -/
+theorem wp_RegisterKVServer_at_members [HasExt reflectExt] (p gs : Loc) (lis : GoInterface)
+    (addr : GoString) (api : Loc) (members : List GoString) (cache g : GoInterfaceOk)
+    (γ : KVNames) (wl : Option KVWl) (ht : 2 ≤ threadBound GF) (hfit : grpcRepliesFit)
+    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
+       isPkgInit pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+       isPkgInit pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ∗
+       p.[kvProxy, go!"kv"] ↦□ GoInterface.ok (kvIfaceOf api) ∗
+       p.[kvProxy, go!"cache"] ↦□ GoInterface.ok cache ∗
+       globalAddr cacheKeys ↦□ GoInterface.ok g ∗ prometheus.metric.gaugeSetSpec g ∗
+       cacheCalls cache ∗ proxyContexts ∗ kvObjAt api members ∗
+       ([∗list] a ∈ members, kvRegsVW a γ wl) ∗
+       grpcSrvNew gs [] [] [] [] [] ∗ netListenerAt lis addr ∗ netAddrLeft addr }}
+      (App (App (Val (@! etcdserverpb.RegisterKVServer))
+        (Val #(interface.mkOk (go.GoType.PointerType google_golang_org.grpc.Server.ty) #gs :
+          GoInterface)))
+        (Val #(interface.mkOk (go.GoType.PointerType kvProxy.ty) #p : GoInterface)))
+    {{ RET #();
+       ([∗list] m ∈ kvMethods p (routes api members (memberView (GF := GF) γ wl)),
+          isGrpcRpcMd addr m.name m.spec) ∗
+       grpcServeTok gs lis addr (grpcStartSvc [] (kvRegs p) etcdTys [] (fun _ => false)) }} := by
+  iintro %Φ ⟨#Hp, #Hpb, #Hr, Hkv, Hcache, Hg, Hset, Hcc, Hctx, Hobj, Hregs, Hsrv, Hl, Ha⟩ HΦ
+  ihave #Hsort := sortNamesOk_of_init hAs $$ [$Hpb $Hr]
+  iapply wp_fupd
+  iapply wp_RegisterKVServer gs p [] [] [] [] [] (by simp) $$ [$Hpb $Hsrv]
+  inext
+  iintro Hsrv
+  ihave Hnew : grpcSrvNew gs [] [] [go!"etcdserverpb.KV"] (kvRegs p) [rangeStreamReg p] $$ [Hsrv]
+  · iExactEq Hsrv; rfl
+  ihave Hgo := started_at_members p gs lis addr api members cache g γ wl ht hfit
+    $$ [$Hp $Hkv $Hcache $Hg $Hset $Hcc $Hsort $Hctx $Hobj $Hregs $Hnew $Hl $Ha]
+  imod Hgo
+  imodintro
+  iapply HΦ $$ Hgo
+
+end Perennial.EtcdGrove.grpcproxy
