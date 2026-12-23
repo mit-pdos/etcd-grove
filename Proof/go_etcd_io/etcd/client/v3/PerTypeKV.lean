@@ -99,7 +99,8 @@ theorem pbPutRequestT_reqSat : (pbPutRequestT (GF := GF)).ReqSat := by
     iexists _
     iframe Hc
     ipureintro
-    exact ⟨by obtain ⟨c, rfl⟩ := Hm; rfl, Hw⟩
+    obtain ⟨c, rfl⟩ := Hm
+    exact ⟨rfl, Hw, rfl, Nat.lt_of_le_of_lt (putReqSize_le _ rfl Hw) Hw⟩
   · ipureintro; trivial
 
 /-- **`pbRangeResponse` with its store.** -/
@@ -290,7 +291,10 @@ theorem pbRangeResponseT_repSat : (pbRangeResponseT (GF := GF)).RepSat := by
   iexists sl, ps
   iframe HK Hsl Hkvs
 
-/-- **`PutRequest`'s registration** (the Scope's R, `[v5]`'s split registries: a method's request). -/
+/-- **`PutRequest`'s registration** (the Scope's R, `[v5]`'s split registries: a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbPutRequestT_reg :
     grpcReqModelOf GF etcdserverpb.PutRequest.ty = some (pbPutRequestT (GF := GF))
 

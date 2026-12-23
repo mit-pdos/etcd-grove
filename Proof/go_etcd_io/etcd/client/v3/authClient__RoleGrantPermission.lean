@@ -44,7 +44,7 @@ theorem authClient.RoleGrantPermission.wp_proof
   imod pbAuthRoleGrantPermissionRequestU_send_intro (GF := GF) «$a1_ptr» _ _ name permType key rangeEnd
     $$ [«$a1» «$r0» Hksl Hrsl] with Hsend
   · iframe «$a1» «$r0» Hksl Hrsl
-    ipureintro; exact ⟨rfl, rfl, rfl, rfl, Hkl⟩
+    ipureintro; exact ⟨rfl, rfl, rfl, rfl, Hkl, strsSizeOk.lt_3 Hsz⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, %Hvsc⟩
   ihave Hpre := adminReqPre_of (GF := GF) vs _ Hvsc $$ Hpre

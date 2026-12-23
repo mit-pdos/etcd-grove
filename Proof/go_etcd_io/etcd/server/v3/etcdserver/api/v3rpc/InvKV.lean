@@ -212,10 +212,12 @@ theorem txnReqIsU_base (rt : Loc) (cs : List CmpModel) (ts es : List ReqOp) :
 frozen message at every level (`EtcdPb.txnReqRoC`: the hidden cells in protobuf's invariant, the unknown fields
 valid), whose content holds the request's transaction (`txnCOk`). The content is constrained only when the request
 has a model (every operation has its request) and its puts' lease flags are ones `checkPutRequest` accepts: the
-handler takes a request before its checks, which refuse the others. -/
+handler takes a request before its checks, which refuse the others. Its encoded size is below `EtcdPb.reqSizeMax`
+(landing B1, 2026-12-23: a real restriction, `reqSizeMax`'s docstring; a request gRPC delivered is below `grpcMsgMax`). -/
 def txnReqHidden (rt : Loc) (cs : List CmpModel) (ts es : List ReqOp) : IProp GF :=
   iprop(∃ c : EtcdPb.TxnReqC, EtcdPb.txnReqRoC rt c ∗
-    ⌜∀ t, txnModelOf cs ts es = some t → ReqOp.opsWireOk ts ∧ ReqOp.opsWireOk es → txnCOk c t⌝)
+    ⌜(∀ t, txnModelOf cs ts es = some t → ReqOp.opsWireOk ts ∧ ReqOp.opsWireOk es → txnCOk c t) ∧
+      EtcdPb.txnReqSize c < EtcdPb.reqSizeMax⌝)
 
 instance txnReqHidden_persistent (rt : Loc) (cs : List CmpModel) (ts es : List ReqOp) :
     Persistent (txnReqHidden (GF := GF) rt cs ts es) := by
@@ -774,7 +776,7 @@ def kvRangeOk (s : Loc) (A : KVAns GF) : IProp GF :=
 /-- **The server's `Put`** on a checked request (one conjunct of `raftKV`). -/
 def kvPutOk (s : Loc) (A : KVAns GF) : IProp GF :=
   iprop(∀ (ctx : GoInterface) (r : Loc) (o : OpFull),
-      {{ A.call ctx ∗ txn.putRequestIsU r o ∗ pbUfValid etcdserverpb.PutRequest EtcdPb.putReqSchema r ∗ ⌜putReqOk o ∧ A.pre (.put o)⌝ }}
+      {{ A.call ctx ∗ txn.putRequestIsU r o ∗ putReqMarshalOk r o ∗ ⌜putReqOk o ∧ A.pre (.put o)⌝ }}
         (App (App (Val (srvM s go!"Put")) (Val #ctx)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
           kvAnswer A (.put o) (structFieldRef etcdserverpb.PutResponse go!"Header" resp)
@@ -783,7 +785,7 @@ def kvPutOk (s : Loc) (A : KVAns GF) : IProp GF :=
 /-- **The server's `DeleteRange`** on a checked request (one conjunct of `raftKV`). -/
 def kvDeleteOk (s : Loc) (A : KVAns GF) : IProp GF :=
   iprop(∀ (ctx : GoInterface) (r : Loc) (o : OpFull),
-      {{ A.call ctx ∗ txn.deleteRangeRequestIsU r o ∗ pbHiddenOk etcdserverpb.DeleteRangeRequest EtcdPb.delRangeReqSchema r ∗ ⌜deleteReqOk o ∧ A.pre (.deleteRange o)⌝ }}
+      {{ A.call ctx ∗ txn.deleteRangeRequestIsU r o ∗ delRangeReqMarshalOk r o ∗ ⌜deleteReqOk o ∧ A.pre (.deleteRange o)⌝ }}
         (App (App (Val (srvM s go!"DeleteRange")) (Val #ctx)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
           kvAnswer A (.deleteRange o)

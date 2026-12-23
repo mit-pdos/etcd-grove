@@ -52,7 +52,7 @@ theorem build.wp_proof (wp_BuildServer : etcdstart.BuildServer.spec (GF := GF) (
 theorem build.wp_proofRestart (wp_BuildServer : etcdstart.BuildServer.specRestart (GF := GF) (hG := hG)) :
     build.specRestart (GF := GF) (hG := hG) := by
   intro N name peerAddr client peer cluster lg M iu Uok ps bootLog ctxs dir id γ ρ γn
-    ThB RcB RcN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hsrt Hpf Hcf Hbuq Hdbo
+    ThB RcB RcN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hsrt Hpf Hcf HnL Hbuq Hdbo
   wp_start as ⟨#Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hrr, #Hnet, #Hrfs, #Hvoff⟩
   ihave #Pcom : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart $$ []
@@ -60,7 +60,7 @@ theorem build.wp_proofRestart (wp_BuildServer : etcdstart.BuildServer.specRestar
   (try wp_auto)
   wp_apply (wp_BuildServer N name peerAddr client token (W64 1) (W64 1) peer cluster lg M iu Uok
       ps bootLog ctxs dir id γ ρ γn HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok
-      Hdir Hdirps HU Hsrt Hpf Hcf Hbuq Hdbo) $$ [Htok Hrr] as %s %err Hres
+      Hdir Hdirps HU Hsrt Hpf Hcf HnL Hbuq Hdbo) $$ [Htok Hrr] as %s %err Hres
   · iframe; iframe #
   (try wp_auto)
   iapply HΦ

@@ -127,6 +127,10 @@ instance (a : GoString) : Decidable (addrFits a) := by unfold addrFits; infer_in
 /-- An address that fits is a canonical dotted-IPv4 `host:port` (`addrFits`' last clause). -/
 theorem ipv4HostPort_of_addrFits (a : GoString) (h : addrFits a) : netutil.ipv4HostPort a := h.2.2
 
+/-- **A member's name is within `NewServer`'s bound** (`cfg.Name'.length < 2 ^ 20`), of a name of at most 200 bytes. -/
+theorem nameFits_of (n : GoString) (h : n.length ≤ 200) : n.length < 2 ^ 20 :=
+  Nat.lt_of_le_of_lt h (by decide)
+
 /-- **`[http://addr]` is within etcd's URL bounds**, of an address that fits (`NewServer`'s
 `etcdURLsFit` premise). -/
 theorem etcdURLsFit_httpURL (a : GoString) (h : addrFits a) : etcdURLsFit [httpURL a] := by

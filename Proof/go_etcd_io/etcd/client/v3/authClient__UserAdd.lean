@@ -38,7 +38,7 @@ theorem authClient.UserAdd.wp_proof
   ihave %Hvn := typedPointsto_not_null _ _ _ $$ «$v2»
   imod pbAuthUserAddRequestU_send_intro (GF := GF) «$a1_ptr» _ _ name pw $$ [«$a1» «$v2»] with Hsend
   · iframe «$a1» «$v2»
-    ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+    ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, strsSizeOk.lt_2 Hsz⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, %Hvsc⟩
   ihave Hpre := adminReqPre_of (GF := GF) vs _ Hvsc $$ Hpre

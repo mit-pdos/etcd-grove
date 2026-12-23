@@ -128,7 +128,7 @@ theorem etcd_authenticateHandlerOkMdP [ExtSemantics clockExt] [ClockSemOk] [HasE
   iunfold etcdAuthenticateSpecPMd, etcdAuthenticateSpecWPMd at Hspec
   imod Hspec with ⟨%c, #Hc, #HΨe, Hspec⟩
   simp only [pbAuthenticateRequest]
-  icases Hr with ⟨%Hrn, #HN⟩
+  icases Hr with ⟨%Hrn, #HN, -⟩
   iunfold authnSlot at Hslot
   icases Hslot with ⟨Hlt, Hlg, Hrr, Hrd⟩
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF

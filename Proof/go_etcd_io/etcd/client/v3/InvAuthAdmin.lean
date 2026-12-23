@@ -10,10 +10,11 @@ The models are registered once each (`PerTypeAuthAdmin.lean`).
 - A request's model is its wire content (`AuthUserDeleteReqC`, ...). `send`: the sender's owned struct, the
   model its fields with no unknown fields, the struct's unknown fields `nil` (every request is a literal of
   `clientv3`'s `auth.go`); `RoleRevokePermission`'s `Key` and `RangeEnd` read-only slices holding the model's
-  bytes. `wireLen`: the instance's size. `recv`: the instance's frozen view (`...ReqRoC`).
+  bytes. `wireLen`: the instance's size. `recv`: the instance's frozen view (`...ReqRoC`), and that size below
+  `grpcMsgMax`, the bound every sender proves for `Invoke` (landing B1 of #91).
 - `UserChangePassword`'s decoded request is the handler's own (`EtcdServer.UserChangePassword` replaces the
   password by its hash; as `pbAuthenticateRequestU`): `recv` only `⌜l ≠ null⌝`, `recvOwn` the instance's
-  owned `authUserChangePasswordReqOwnC`.
+  owned `authUserChangePasswordReqOwnC`, its size below `grpcMsgMax`.
 - A reply's model is its wire content (`AuthUserDeleteRespC`, ...), sent frozen (`...RespRoC`); the client
   reads nothing of it but that it is not `nil` (as `pbDefragmentResponse`).
 -/
@@ -141,7 +142,7 @@ def pbAuthDisableRequest : ProtoMsg GF where
   send p m := iprop(∃ v : etcdserverpb.AuthDisableRequest, p ↦ v ∗
     ⌜m = ⟨[]⟩ ∧ v.unknownFields' = slice.nil⌝)
   wireLen := authDisableReqSize
-  recv := authDisableReqRoC
+  recv p m := iprop(authDisableReqRoC p m ∗ ⌜authDisableReqSize m < grpcMsgMax⌝)
   recv_persistent _ _ := inferInstance
   blank p := iprop(p ↦ (zero_val etcdserverpb.AuthDisableRequest))
   own p := iprop(∃ v : etcdserverpb.AuthDisableRequest, p ↦ v)
@@ -155,7 +156,7 @@ def pbAuthUserDeleteRequest : ProtoMsg GF where
   send p m := iprop(∃ v : etcdserverpb.AuthUserDeleteRequest, p ↦ v ∗
     ⌜m = ⟨v.Name', []⟩ ∧ v.unknownFields' = slice.nil⌝)
   wireLen := authUserDeleteReqSize
-  recv := authUserDeleteReqRoC
+  recv p m := iprop(authUserDeleteReqRoC p m ∗ ⌜authUserDeleteReqSize m < grpcMsgMax⌝)
   recv_persistent _ _ := inferInstance
   blank p := iprop(p ↦ (zero_val etcdserverpb.AuthUserDeleteRequest))
   own p := iprop(∃ v : etcdserverpb.AuthUserDeleteRequest, p ↦ v)
@@ -171,7 +172,7 @@ def pbAuthUserChangePasswordRequest : ProtoMsg GF where
   wireLen := authUserChangePasswordReqSize
   recv p _ := iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  recvOwn := authUserChangePasswordReqOwnC
+  recvOwn p m := iprop(authUserChangePasswordReqOwnC p m ∗ ⌜authUserChangePasswordReqSize m < grpcMsgMax⌝)
   blank p := iprop(p ↦ (zero_val etcdserverpb.AuthUserChangePasswordRequest))
   own p := iprop(∃ v : etcdserverpb.AuthUserChangePasswordRequest, p ↦ v)
   blank_own p := by iintro H; iexists _; iexact H
@@ -184,7 +185,7 @@ def pbAuthUserRevokeRoleRequest : ProtoMsg GF where
   send p m := iprop(∃ v : etcdserverpb.AuthUserRevokeRoleRequest, p ↦ v ∗
     ⌜m = ⟨v.Name', v.Role', []⟩ ∧ v.unknownFields' = slice.nil⌝)
   wireLen := authUserRevokeRoleReqSize
-  recv := authUserRevokeRoleReqRoC
+  recv p m := iprop(authUserRevokeRoleReqRoC p m ∗ ⌜authUserRevokeRoleReqSize m < grpcMsgMax⌝)
   recv_persistent _ _ := inferInstance
   blank p := iprop(p ↦ (zero_val etcdserverpb.AuthUserRevokeRoleRequest))
   own p := iprop(∃ v : etcdserverpb.AuthUserRevokeRoleRequest, p ↦ v)
@@ -199,7 +200,7 @@ def pbAuthRoleRevokePermissionRequest : ProtoMsg GF where
     ⌜m.role = v.Role' ∧ m.uf = [] ∧ v.unknownFields' = slice.nil⌝ ∗
     v.Key' ↦*□ m.key ∗ v.RangeEnd' ↦*□ m.rangeEnd)
   wireLen := authRoleRevokePermissionReqSize
-  recv := authRoleRevokePermissionReqRoC
+  recv p m := iprop(authRoleRevokePermissionReqRoC p m ∗ ⌜authRoleRevokePermissionReqSize m < grpcMsgMax⌝)
   recv_persistent _ _ := inferInstance
   blank p := iprop(p ↦ (zero_val etcdserverpb.AuthRoleRevokePermissionRequest))
   own p := iprop(∃ v : etcdserverpb.AuthRoleRevokePermissionRequest, p ↦ v)
@@ -213,7 +214,7 @@ def pbAuthRoleDeleteRequest : ProtoMsg GF where
   send p m := iprop(∃ v : etcdserverpb.AuthRoleDeleteRequest, p ↦ v ∗
     ⌜m = ⟨v.Role', []⟩ ∧ v.unknownFields' = slice.nil⌝)
   wireLen := authRoleDeleteReqSize
-  recv := authRoleDeleteReqRoC
+  recv p m := iprop(authRoleDeleteReqRoC p m ∗ ⌜authRoleDeleteReqSize m < grpcMsgMax⌝)
   recv_persistent _ _ := inferInstance
   blank p := iprop(p ↦ (zero_val etcdserverpb.AuthRoleDeleteRequest))
   own p := iprop(∃ v : etcdserverpb.AuthRoleDeleteRequest, p ↦ v)
