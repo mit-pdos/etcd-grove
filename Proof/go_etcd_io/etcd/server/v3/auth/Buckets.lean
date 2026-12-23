@@ -5,8 +5,8 @@
 `authpb.User` is a user record (`UserRec`: `Name`, `Password`, the hash, `Roles`, `Options`'s
 `NoPassword`), an `authpb.Role` a role record (`RoleRec`: `Name`, `KeyPermission`, each a
 permission on the wire, `PermW`: its type as the `int32` the message carries). Their protobuf
-encodings are opaque (`userEncode`, `roleEncode`): the trust-boundary specs of `proto.Unmarshal`
-on the two messages (`Spec/google_golang_org/protobuf/proto/Unmarshal{User,Role}.lean`) decode
+encodings are `userEncode` (the generated encoder's bytes, `EtcdPb.authUserEnc`, `PbUserWire.lean`) and
+`roleEncode` (opaque): the specs of `proto.Unmarshal` on the two messages (`Spec/google_golang_org/protobuf/proto/Unmarshal{User,Role}.lean`) decode
 them, as `mvcc.kvEncode` for `mvccpb.KeyValue`.
 
 `ownUser p u` / `ownRole p r`: the message `*authpb.User` / `*authpb.Role` at `p` (owned: the
@@ -27,6 +27,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.auth.Model
 public import Proof.go_etcd_io.etcd.server.v3.auth.Base
 public import Proof.google_golang_org.protobuf.proto.UfWire
+public import Proof.go_etcd_io.etcd.api.v3.authpb.PbUserWire
 
 @[expose] public section
 
@@ -75,8 +76,8 @@ stored value carries on.
 (`api/v3/authpb/auth.proto`: `User.options`, `UserAddOptions.no_password`), so no Go `authpb.User` has
 `NoPassword` set with a nil `Options`; until then such a record was a `UserRec`, `ownUser`/`ownUserX`
 of it unsatisfiable (`userOptsIs o true none` is false), and `proto.MarshalUser.spec` and
-`proto.UnmarshalUser.spec` held of it only vacuously or by reading the opaque `userEncode` of a record
-with no message. -/
+`proto.UnmarshalUser.spec` held of it only vacuously or by reading the then opaque `userEncode` of a
+record with no message. -/
 structure UserRec where
   name : GoString
   password : GoString
@@ -102,8 +103,18 @@ def permOfWire (p : PermW) : Perm := ⟨p.key, p.rangeEnd, p.ty⟩
 /-- The model's role of a role record: its permissions as stored, in order. -/
 def RoleRec.toRole (r : RoleRec) : Role := r.perms.map permOfWire
 
-/-- The protobuf encoding of a user record (`proto.Marshal`): opaque. -/
-opaque userEncode : UserRec → GoString
+/-- **A user record as an `authpb.User`'s wire content**: its fields, its `Options` (if any) with its
+`NoPassword` and unknown fields, and no unknown field of its own. -/
+def userC (x : UserRec) : EtcdPb.AuthUserC :=
+  ⟨x.name, x.password, x.roles, x.optsUF.map fun u => ⟨x.noPassword, u⟩, []⟩
+
+/-- **The protobuf encoding of a user record** (`proto.Marshal`): the bytes the generated encoder writes for
+its content (`EtcdPb.authUserEnc`; opaque until #91's landing B2, 2026-12-23). -/
+def userEncode (x : UserRec) : GoString := EtcdPb.authUserEnc (userC x)
+
+/-- The encoding's length is protobuf's size of the content. -/
+theorem userEncode_length (x : UserRec) : (userEncode x).length = EtcdPb.authUserSize (userC x) :=
+  EtcdPb.authUserEnc_length _
 
 /-- The protobuf encoding of a role record (`proto.Marshal`): opaque. -/
 opaque roleEncode : RoleRec → GoString
