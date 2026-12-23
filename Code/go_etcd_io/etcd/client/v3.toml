@@ -346,6 +346,7 @@ translate = [
   "Client.Defragment", "Client.HashKV", "Client.Status", "Client.AlarmList", "Client.Dial",
   "maintenance.Defragment", "maintenance.HashKV", "maintenance.Status", "maintenance.AlarmList",
   "maintenance.save", "maintenance.logAndCloseWithError",
+  "Client.SnapshotWithVersion", "maintenance.Snapshot", "maintenance.SnapshotWithVersion", "snapshotReadCloser.Read", "snapshotReadCloser.Close", "retryMaintenanceClient.Snapshot",
   "retryMaintenanceClient.Defragment", "retryMaintenanceClient.HashKV", "retryMaintenanceClient.Status", "retryMaintenanceClient.Alarm",
   # #101 item 10 (the moveLeader workload): MoveLeader, through the same three layers
   "Client.MoveLeader", "maintenance.MoveLeader", "retryMaintenanceClient.MoveLeader",
@@ -364,6 +365,11 @@ translate = [
   # server stream with `max > 0`, is translated but never reached by the contract's callers): until
   # then the trust-boundary axiom `Client.streamClientInterceptor.wp_proof`
   "Client.streamClientInterceptor",
+  # Snapshot can replay its single buffered request until the first response.
+  "serverStreamingRetryingStream.setStream", "serverStreamingRetryingStream.getStream",
+  "serverStreamingRetryingStream.SendMsg", "serverStreamingRetryingStream.CloseSend",
+  "serverStreamingRetryingStream.RecvMsg", "serverStreamingRetryingStream.receiveMsgAndIndicateRetry",
+  "serverStreamingRetryingStream.reestablishStreamAndResendBuffer",
   # (lease-scw-proof, 2026-12-07) the lease-timing workload's renewal (`examples/etcd/dist/leasetiming`):
   # `(*Client).KeepAliveOnce`, promoted from the embedded `Lease` interface (its `MethodUnfold` rules
   # only), and lease.go's `lessor.KeepAliveOnce` with the `keepAliveOnce` it retries, with bodies

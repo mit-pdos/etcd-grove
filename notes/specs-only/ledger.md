@@ -66781,3 +66781,32 @@ The copy and sync proofs retain the error method on failure for the
 caller's fmt.Errorf with %w. SnapshotCleanupLinked proves removal when
 the part file still exists. This change introduces no workload or stream
 registration. The enclosing method remains separate.
+
+### 2026-12-23, #102 item 2, the file copy in etcdutl
+
+The restore proof uses a complete snapshot and the corresponding transaction
+witness. It opens the synced file, seeks to the trailer, reads it once and
+rewinds. A short read leaves part of the buffer zeroed. The code creates
+a fresh destination, copies the file, removes its trailer, rewinds the
+destination, hashes it and compares the results. Both descriptors close.
+
+On success the new db name denotes a bbolt file containing the input image.
+The input witness justifies this even if the comparison reports equality
+after a short read. The comparison premise only requires a boolean result.
+The proof takes explicit contracts for the hash implementation, comparison,
+Join and CreateDirAll. It assumes an existing parent, a fresh snapshot
+directory, error-free filesystem calls and checking enabled. The new package
+does not change a workload. Membership removal and WAL generation come later.
+### 2026-12-23, #102 item 2, SaveWithVersion
+
+The proof follows the generated Snapshot call through the single buffered
+request, including reconnects before the first response. Once the client
+has received a response it uses that physical stream. The success result
+identifies the new name, the synced bytes and the nonempty response list
+that supplied them. Rename does not sync the directory.
+
+This result uses one anonymous endpoint, a fresh logger, fresh destination
+and partial names, and error-free filesystem calls. The two stream model
+lookups are explicit parameters. No registry or workload has changed.
+The length test and a zero final remaining count together imply an accepted
+restore input. The length test alone cannot certify the last response.

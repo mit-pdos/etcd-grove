@@ -33,8 +33,7 @@ resets it before the hasher is constructed. The caller supplies a fresh
 state and contracts for the chosen implementation at that point. -/
 theorem RestoreInput.wp_rewindHashSum [go.BasicIntoValInj] (s : RestoreInput D T digest file)
     (db : Loc) (fd : w64) (name : GoString) (d : OsFd) (off : w64)
-    (hfd : 0 ≤ fd.toInt) (hrd : d.readable = true) (hfit : file.length ≤ 0xffffffff000)
-    (hmap : file.length - 32 ≤ bbolt.boltMaxMapSize) :
+    (hfd : 0 ≤ fd.toInt) (hrd : d.readable = true) :
     {{ osInv (GF := GF) ∗ isPkgInit (PROP := IProp GF) pkg_id.os ∗
        os.ownFile db fd name (DFrac.own 1) ∗ osFd fd (DFrac.own 1) d ∗ os.ownOff db off ∗
        copiedImage d.ino (file.take (file.length - 32)) ∗ ⧖ T }}
@@ -53,6 +52,18 @@ theorem RestoreInput.wp_rewindHashSum [go.BasicIntoValInj] (s : RestoreInput D T
   have hl : (file.take (file.length - 32)).length = file.length - 32 := by
     rw [List.length_take, Nat.min_eq_left (Nat.sub_le _ _)]
   iintro %Ψ ⟨#Hinv, #Hos, Hd, Hfd, Ho, Himg, HT⟩ HΨ
+  iunfold copiedImage at Himg
+  icases Himg with ⟨%m, %xs, %hx, Hm, Hb⟩
+  iapply Fs.wp_osMeta_size _ _ rfl d.ino _ m $$ Hm
+  iintro %hmax Hm
+  have hmap : file.length - 32 ≤ bbolt.boltMaxMapSize := by
+    rw [← hl, ← hx.2.2, List.length_map, ← hx.2.1]
+    exact Nat.le_trans hmax (by decide)
+  have hfit := Nat.lt_of_le_of_lt hmap (show bbolt.boltMaxMapSize < 2 ^ 61 by decide)
+  ihave Himg : copiedImage d.ino (file.take (file.length - 32)) $$ [Hm Hb]
+  · iunfold copiedImage
+    iexists m, xs
+    iframe %hx Hm Hb
   wp_apply os.File.Seek.wp_proofStart db fd name (DFrac.own 1) off (W64 0)
     hfd (by decide) (by decide) $$ [$Hd $Ho] as ⟨Hd, Ho⟩
   iapply HΨ

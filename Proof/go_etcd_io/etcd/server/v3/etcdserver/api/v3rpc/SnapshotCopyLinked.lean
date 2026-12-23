@@ -23,7 +23,7 @@ variable {D : Data} {T : Nat} {digest : List w8 → List w8} {file : List w8}
 /-- The first seek in copyAndVerifyDB lands exactly on the trailer. -/
 theorem RestoreInput.wp_seekTrailer (s : RestoreInput D T digest file)
     (src : Loc) (fd : w64) (path : GoString) (r : OsFd) (o : w64) (qm : DFrac) (m : OsMeta)
-    (hfd : 0 ≤ fd.toInt) (hs : m.size = file.length) (hfit : file.length ≤ 0xffffffff000) :
+    (hfd : 0 ≤ fd.toInt) (hs : m.size = file.length) :
     {{ osInv (GF := GF) ∗ os.ownFile src fd path (DFrac.own 1) ∗ os.ownOff src o ∗
        osFd fd (DFrac.own 1) r ∗ osMeta r.ino qm m }}
       (App (App (Val (src @!! go.GoType.PointerType os.File.ty @!! go!"Seek")) (Val #(W64 (-32))))
@@ -34,6 +34,9 @@ theorem RestoreInput.wp_seekTrailer (s : RestoreInput D T digest file)
         (⌜err = interface.nil ∧ off = W64 ((file.length - 32 : Nat) : Int)⌝ ∗ os.ownOff src off)) }} := by
   have h32 : 32 ≤ file.length := by have := s.hasChecksum; omega
   iintro %Φ ⟨#Hinv, Hs, Ho, Hfd, Hm⟩ HΦ
+  iapply Fs.wp_osMeta_size _ _ rfl r.ino qm m $$ Hm
+  iintro %hmax Hm
+  have hfit : file.length ≤ 0xffffffff000 := hs ▸ hmax
   wp_apply os.File.Seek.wp_proofEndSigned src fd path (DFrac.own 1) o (W64 (-32)) (DFrac.own 1)
     qm r m hfd (by omega) (by word) (by decide) $$ [Hs Ho Hfd Hm] as %off %err ⟨Hs, Hfd, Hm, Hr⟩
   · iframe Hinv Hs Ho Hfd Hm
@@ -54,7 +57,7 @@ theorem RestoreInput.wp_readTrailer (s : RestoreInput D T digest file)
     (src : Loc) (fd : w64) (path : GoString) (r : OsFd) (sl : GoSlice)
     (qm qb : DFrac) (m : OsMeta) (bs : List ByteG) (o : w64)
     (hfd : 0 ≤ fd.toInt) (hrd : r.readable = true)
-    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file) (hfit : file.length ≤ 0xffffffff000)
+    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file)
     (ho : o = W64 ((file.length - 32 : Nat) : Int)) :
     {{ osInv (GF := GF) ∗ os.ownFile src fd path (DFrac.own 1) ∗ os.ownOff src o ∗
        sl ↦* (List.replicate 32 (0 : w8)) ∗ osFd fd (DFrac.own 1) r ∗
@@ -71,11 +74,14 @@ theorem RestoreInput.wp_readTrailer (s : RestoreInput D T digest file)
   have hl := congrArg List.length he
   simp only [List.length_map] at hl
   have h32 : 32 ≤ file.length := by have := s.hasChecksum; omega
+  iintro %Φ ⟨#Hinv, Hs, Ho, Hsl, Hfd, Hm, Hb⟩ HΦ
+  iapply Fs.wp_osMeta_size _ _ rfl r.ino qm m $$ Hm
+  iintro %hmax Hm
+  have hfit : file.length ≤ 0xffffffff000 := by rw [← hl, hbs]; exact hmax
   have hn : o.toNat = file.length - 32 := by word
   have hb : 0 ≤ o.toInt := by word
   have hx : (bs.drop o.toNat).length = 32 := by rw [List.length_drop]; omega
   have ht : 0 + (bs.take o.toNat).length = o.toNat := by rw [List.length_take]; omega
-  iintro %Φ ⟨#Hinv, Hs, Ho, Hsl, Hfd, Hm, Hb⟩ HΦ
   icases (io.osBytes_append r.ino 0 qb (bs.take o.toNat) (bs.drop o.toNat)).1 $$ [Hb]
       with ⟨Hleft, Htail⟩
   · rw [List.take_append_drop]; iexact Hb
@@ -159,7 +165,7 @@ theorem wp_copyImage [go.BasicIntoValInj]
     (src : Loc) (sf : w64) (path : GoString) (r : OsFd)
     (qm qb : DFrac) (m : OsMeta) (bs : List ByteG)
     (hwr : d.writable = true) (hrd : r.readable = true) (hfd : 0 ≤ fd.toInt) (hsf : 0 ≤ sf.toInt)
-    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file) (hfit : file.length ≤ 0xffffffff000) :
+    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file) :
     {{ osInv (GF := GF) ∗ isPkgInit (PROP := IProp GF) pkg_id.os ∗
        os.ownFile db fd name (DFrac.own 1) ∗ osFd fd (DFrac.own 1) d ∗ os.ownOff db (W64 0) ∗
        trFile d.ino True ∗ os.ownFile src sf path (DFrac.own 1) ∗ osFd sf (DFrac.own 1) r ∗
@@ -177,6 +183,9 @@ theorem wp_copyImage [go.BasicIntoValInj]
   have hl := congrArg List.length he
   simp only [List.length_map] at hl
   iintro %Φ ⟨#Hinv, #Hos, Hd, Hfd, Ho, Htr, Hs, Hsf, Hso, Hm, Hb⟩ HΦ
+  iapply Fs.wp_osMeta_size _ _ rfl r.ino qm m $$ Hm
+  iintro %hmax Hm
+  unfold maxBytes at hmax
   wp_apply (io.CopyFiles.wp_proofPlain os.File.WriteAt.wp_proof_long db fd name d src sf path r
     (W64 0) qm qb m bs hwr hrd hfd hsf (by decide) (Nat.zero_le _) hbs (by omega))
     $$ [Hd Hfd Ho Htr Hs Hsf Hso Hm Hb] as %n %err
@@ -209,7 +218,7 @@ theorem wp_copyImage [go.BasicIntoValInj]
 and selects the checksum branch of hasChecksum. -/
 theorem RestoreInput.wp_seekEnd (s : RestoreInput D T digest file)
     (db : Loc) (fd : w64) (name : GoString) (d : OsFd) (o : w64)
-    (hfd : 0 ≤ fd.toInt) (hfit : file.length ≤ 0xffffffff000) :
+    (hfd : 0 ≤ fd.toInt) :
     {{ osInv (GF := GF) ∗ os.ownFile db fd name (DFrac.own 1) ∗ os.ownOff db o ∗
         osFd fd (DFrac.own 1) d ∗ copiedImage d.ino file }}
       (App (App (Val (db @!! go.GoType.PointerType os.File.ty @!! go!"Seek")) (Val #(W64 0)))
@@ -223,6 +232,9 @@ theorem RestoreInput.wp_seekEnd (s : RestoreInput D T digest file)
   have hl := congrArg List.length hy.2.2
   simp only [List.length_map] at hl
   have hsize := hy.2.1.trans hl
+  iapply Fs.wp_osMeta_size _ _ rfl d.ino _ m $$ Hm
+  iintro %hmax Hm
+  have hfit : file.length ≤ 0xffffffff000 := hsize ▸ hmax
   wp_apply os.File.Seek.wp_proofEnd db fd name (DFrac.own 1) o (DFrac.own 1) (DFrac.own 1)
     d m hfd (by omega) $$ [Hd Ho Hfd Hm] as %off %err ⟨Hd, Hfd, Hm, Hr⟩
   · iframe Hinv Hd Ho Hfd Hm
