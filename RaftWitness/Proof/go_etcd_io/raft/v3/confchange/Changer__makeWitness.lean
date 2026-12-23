@@ -102,7 +102,7 @@ theorem confchange.Changer.makeWitness.wp_proof
           rw [← h, ← Hflags, flagsOf_mem]; exact this
       ihave Hc := ownCfgCC_intro cfg (DFrac.own 1) s.cfg vin vout Harr Hal Hwit $$ Hin Hout Hl Hln
       ihave Hw := ownWork_intro chg base cfgp trk s cfg prs pvs Hflags Hwt $$ Hcfgp Hc Htrk Hprs Hnew
-      wp_apply wp_Changer_initProgress cfgp trk chg base s id false true _ Hid
+      wp_apply wp_Changer_initProgress cfgp trk chg base s id false true Hid
         (fun _ => ⟨rfl, Hid0, Hw0⟩) Hmi
         $$ [$Hw] as Hw
       iapply HΦ

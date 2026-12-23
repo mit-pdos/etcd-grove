@@ -1,6 +1,6 @@
 /-
 Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/putUint64.lean`. Lean-first (no
-Rocq counterpart): `putBytes`'s first half (Perennial's `LittleEndian.PutUint64` into a fresh array,
+Rocq counterpart): `putBytes`'s first half (Perennial's `littleEndian.PutUint64` into a fresh array,
 appended).
 -/
 module
@@ -27,13 +27,18 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Assu
 theorem putUint64.wp_proof : putUint64.spec (GF := GF) (hG := hG) := by
   intro buf B x
   wp_start as ⟨HB, Hcap⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨#Hle, -⟩
   try wp_auto
   ihave Hn := slice_array (GF := GF) n_ptr _ _ (by decide) $$ n
   rw [show (zero_val (GoArray w8 8)).arr = List.replicate 8 (W8 0) ++ [] from rfl,
     show W64 (8 : Int) = W64 8 from rfl] at *
   simp only [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,
     show W64 8 - W64 0 = W64 8 from rfl]
-  wp_apply encoding.binary.wp_LittleEndian_PutUint64 _ (List.replicate 8 (W8 0)) [] x rfl
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint64 _ _ (List.replicate 8 (W8 0)) [] x rfl
     $$ [$Hn] as Hn
   try wp_auto
   simp only [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,

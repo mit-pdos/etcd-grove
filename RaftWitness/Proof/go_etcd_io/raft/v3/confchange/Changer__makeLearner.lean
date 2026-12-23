@@ -54,7 +54,7 @@ theorem confchange.Changer.makeLearner.wp_proof
       · rfl
       · exact absurd (by rw [GMap.mem_iff, h]; rfl) Hid
     ihave Hw := ownWork_intro chg base cfgp trk s cfg prs pvs Hflags Hwt $$ Hcfgp Hc Htrk Hprs Hnew
-    wp_apply wp_Changer_initProgress cfgp trk chg base s id true false _ Hid
+    wp_apply wp_Changer_initProgress cfgp trk chg base s id true false Hid
       (fun h => absurd h (by decide)) Hmi
       $$ [$Hw] as Hw
     iapply HΦ

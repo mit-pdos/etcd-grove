@@ -32,6 +32,10 @@ theorem readFrame.wp_proof (wp_readFull : readFull.spec (GF := GF) (hG := hG)) :
     readFrame.spec (GF := GF) (hG := hG) := by
   intro c cn s a P eof ed
   wp_start as ⟨#Hc, #Heof, #Hed, HP, #Hacc⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨#Hle, -⟩
   wp_auto
   ihave #Hbin : (isPkgInit (PROP := IProp GF) pkg_id.encoding.binary) $$ []
   · iPkgInit
@@ -59,7 +63,8 @@ theorem readFrame.wp_proof (wp_readFull : readFull.spec (GF := GF) (hG := hG)) :
     show W64 8 - W64 0 = W64 8 from rfl]
   ihave Hn : slice.mk n_ptr (W64 8) (W64 8) ↦* (g1 ++ []) $$ [Hn]
   · rw [List.append_nil]; iexact Hn
-  wp_apply encoding.binary.wp_LittleEndian_Uint64 _ g1 (DFrac.own 1) [] hl8 $$ [$Hn] as Hn
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_Uint64 _ _ g1 [] (DFrac.own 1) hl8 $$ [$Hn] as Hn
   rcases Classical.em (uint.Z (W64 67108864) < uint.Z (leToU64 g1)) with hb | hb
   · -- a length past `maxFrame`
     rw [decide_eq_true hb]
