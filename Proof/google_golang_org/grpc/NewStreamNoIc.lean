@@ -77,7 +77,7 @@ theorem grpc.ClientConn.NewStreamNoIc_of
   rw [hE]
   iapply (wp_NewStream conn addrs ics Ok d (GoInterface.ok ctx) desc method opts)
   iframe Hpkg Hconn Hco
-  iintro %str #Hstr
+  iintro %str #Hstr -
   simp only [Hnone]
   iunfold grpcStreamerOk at Hstr
   icases Hdesc with ⟨%sd, #Hsd, %Hsds⟩

@@ -49,7 +49,7 @@ axiom Perennial.net.http.init_0_implOk 7895107505231742037
 axiom Perennial.net.http.init_1_implOk 1149701615966632341
 axiom addrClaim 2856782305012976628
 axiom addrUnclaimed 2113359852581772199
-axiom bridge.New.wp_proof 10709099518864233580
+axiom bridge.New.wp_proof 15451878126373116068
 axiom bridge.bridge.Blackhole.wp_proof 4646351223498523507
 axiom bridge.bridge.DropConnections.wp_proof 10623346685121661665
 axiom bridge.bridge.Unblackhole.wp_proof 16635819768590863095
@@ -66,11 +66,11 @@ axiom etcd_dist.pbMoveLeaderRequestT_reg 10280007807267853310
 axiom etcd_dist.pbMoveLeaderResponseT_reg 15094090414567808162
 axiom etcd_dist.pbStatusRequestT_reg 7151537894457367441
 axiom etcd_dist.pbStatusResponseT_reg 14973329985025830484
-axiom grpc.ClientConn.Invoke.wp_proof 5223664327862034717
-axiom grpc.ClientConn.NewStream.wp_proof 13808651386002871754
-axiom grpc.Server.Serve.wp_proof 5797216949804366771
+axiom grpc.ClientConn.Invoke.wp_proof 17869572215704190961
+axiom grpc.ClientConn.NewStream.wp_proof 697380964757931064
+axiom grpc.Server.Serve.wp_proof 2969359671162062674
 axiom grpc.WithKeepaliveParams.wp_proof 11562920695385510441
-axiom grpcCliPI_preface 8398850085999165189
+axiom grpcCliPI_preface 747264276926023165
 axiom grpc_prometheus.NewServerMetrics.implOk 3990489214078996658
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 680267406275867068
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 7631722800438118334

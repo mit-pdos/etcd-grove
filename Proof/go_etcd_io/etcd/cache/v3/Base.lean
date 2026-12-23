@@ -1204,6 +1204,7 @@ abbrev etcdserverpbDescs : IProp GF :=
            (go!"Downgrade", @! go_etcd_io.etcd.api.v3.etcdserverpb._Maintenance_Downgrade_Handler)] ∧
         sds.map (fun sd => (sd.StreamName', (#sd.Handler' : val))) =
           [(go!"Snapshot", @! go_etcd_io.etcd.api.v3.etcdserverpb._Maintenance_Snapshot_Handler)] ∧
+        sds.map (·.ClientStreams') = [false] ∧
         ∀ sd ∈ sds, sd.ClientStreams' = true ∨ sd.ServerStreams' = true⌝) ∗
     -- (item 1, the client lease, 2026-10-18) the Lease service's one stream, `LeaseKeepAlive`, a
     -- client stream (what `grpc.ClientConn.NewStream`'s spec asks of its descriptor)
@@ -1653,7 +1654,8 @@ def rpctypesEtcdErrorTy : Prop :=
 2026-11-26): what `v3rpc`'s error map `toGRPCErrorMap` takes of each of its values. -/
 abbrev statusErrVar (X m : GoString) : IProp GF :=
   iprop(∃ e : GoInterfaceOk, globalAddr X ↦□ GoInterface.ok e ∗ statusErrOk (GoInterface.ok e) ∗
-    descIs (GoInterface.ok e) m)
+    descIs (GoInterface.ok e) m ∗
+    (∃ c : w32, ⌜c ≠ W32 0⌝ ∗ statusCodeIs (GoInterface.ok e) c))
 
 /-- **The values of `v3rpc`'s error map** (grpcerrmap, 2026-11-26; `v3rpc/util.go`'s
 `toGRPCErrorMap`, in the literal's order, each once): `rpctypes`' errors, each with its description
