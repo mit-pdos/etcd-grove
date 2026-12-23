@@ -72,19 +72,19 @@ now gives no token, so nothing is claimed.
 ## The trust-base rows
 
 All three repairs together: this one, the server options (`grpc-server-options.md`) and the replies' `send`
-(`send-weak.md`). Counted once, on `68759be50f5` against `lean` `d5d40abba7b`: fifteen rows change, none is new or gone.
+(`send-weak.md`). Counted on `ceb792776b5` against `lean` `e669ee49a98` (first on `68759be50f5` against `d5d40abba7b`: the same rows and changed definitions; five fingerprints moved with `lean`): fifteen rows change, none is new or gone.
 **Approved:** coordinator-E, 2026-12-22, by definition name (#102 7969357726).
 
 | axiom | fingerprint | changed definition | sign | claims |
 |---|---|---|---|---|
-| `grpc.ClientConn.NewStream.wp_proof` | 13721529060228190949 -> 4791993692045096322 | `cliStreamIs` | + | less |
+| `grpc.ClientConn.NewStream.wp_proof` | 10969878082146099559 -> 4370636414175579680 | `cliStreamIs` | + | less |
 | `grpc.Server.Serve.wp_proof` | 9658265210958762895 -> 14354366055172512975 | `grpcDecOk`, `srvRawStreamIs` (+); `srvOptsIs` (-) | + and - | less |
 | `grpc_prometheus.ServerMetrics.InitializeMetrics.implOk` | 11466008475105519613 -> 9881538174832528289 | `srvOptsIs` | both | mixed |
 | `grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk` | 8921077411718284990 -> 7197055948617682155 | `srvRawStreamIs` | both | mixed |
-| `EtcdServer.leaseTimeToLive.implOk` | 4574091389878096157 -> 15680180810086058957 | `apply.adminRespRo` | both | mixed |
-| `EtcdServer.leaseTimeToLive.implOk_peerProto` | 11324102043374992117 -> 769922110929191109 | `apply.adminRespRo` | both | mixed |
-| `EtcdServer.monitorClusterVersions.implOk` | 7093801696248194822 -> 16440124379518798462 | `apply.adminRespRo` | both | mixed |
-| `EtcdServer.monitorStorageVersion.implOk` | 10970731253554818537 -> 14399081469980392413 | `apply.adminRespRo` | both | mixed |
+| `EtcdServer.leaseTimeToLive.implOk` | 12859365284070877518 -> 16321830596109873278 | `apply.adminRespRo` | both | mixed |
+| `EtcdServer.leaseTimeToLive.implOk_peerProto` | 8375736756575444258 -> 4410280191268594738 | `apply.adminRespRo` | both | mixed |
+| `EtcdServer.monitorClusterVersions.implOk` | 13462364470638376837 -> 7987211953942114269 | `apply.adminRespRo` | both | mixed |
+| `EtcdServer.monitorStorageVersion.implOk` | 3153287783158479794 -> 3950146250918848526 | `apply.adminRespRo` | both | mixed |
 | `pbAuthEnableResponseT_reg` | 5414224346144867710 -> 4002275107966264174 | `pbAuthEnableResponse` | equation | see below |
 | `pbAuthRoleAddResponseT_reg` | 1679405484505235873 -> 5206969451912089902 | `pbAuthRoleAddResponse` | equation | see below |
 | `pbAuthRoleGrantPermissionResponseT_reg` | 9016616636309193898 -> 10705283729944551849 | `pbAuthRoleGrantPermissionResponse` | equation | see below |
