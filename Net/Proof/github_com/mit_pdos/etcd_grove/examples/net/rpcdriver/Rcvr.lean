@@ -3,8 +3,8 @@
 # `net/rpcdriver`: the receivers
 
 The generated `rpcReceiver` (`examples/net/rpcdriver/rpc_model_gen.go`) on a `*service.Svc` gives a
-`*Receiver` meeting Net's `rcvrIs` for the service's spec `echoSvc γid` (`svcRcv_holds`), and on a
-`*service.NoMethods` one meeting `rcvrNone` (`noMethodsRcv_holds`). The method `Echo`
+`*Receiver` meeting Net's `rcvrIs` for the service's spec `echoSvc γid` (`rpcReceiver.wp_proofSvcRcv`), and on a
+`*service.NoMethods` one meeting `rcvrNone` (`rpcReceiver.wp_proofNoMethodsRcv`). The method `Echo`
 (`methodOk`): `NewArg()` allocates the zero `service.Args`, whose decoding of a deposit's argument
 bytes `encArgs id data fail` is `CodecLaws.decA_Args` (Net's `argDec`); the call obligation:
 `NewReply()`, then `Call`, which calls `Svc.Echo` (its spec a hypothesis, `Svc.Echo.spec`) with the
@@ -167,7 +167,7 @@ theorem newArg_Echo (L : CodecLaws (GF := GF)) (HE : service.Svc.Echo.spec (GF :
     iapply HD
     ipureintro; exact Hf
 
-theorem svcRcv_holds (L : CodecLaws (GF := GF))
+theorem rpcReceiver.wp_proofSvcRcv (L : CodecLaws (GF := GF))
     (HE : service.Svc.Echo.spec (GF := GF) (hG := hG)) : svcRcv.spec (GF := GF) := by
   intro γid s
   iintro ⟨%Hnn, #Hcs, #HS⟩
@@ -204,7 +204,7 @@ theorem svcRcv_holds (L : CodecLaws (GF := GF))
   iapply BI.BigSepM.bigSepM_empty.2
   itrivial
 
-theorem noMethodsRcv_holds : noMethodsRcv.spec (GF := GF) := by
+theorem rpcReceiver.wp_proofNoMethodsRcv : noMethodsRcv.spec (GF := GF) := by
   intro p
   iintro %Hnn
   rw [drvCodec_rcv_eq]

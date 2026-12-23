@@ -56,7 +56,7 @@ theorem touchC_get (full : List GoString) (m i : Nat) (hi : i < (touchC full m).
   simp [touchC]
 
 /-- `verify.Assert(true, …)` returns. -/
-theorem wp_verifyAssert_true (msg : GoString) (v : GoSlice) :
+theorem Assert.wp_proofTrue (msg : GoString) (v : GoSlice) :
     {{ (emp : IProp GF) }}
       (App (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.verify.Assert)) (Val #true)) (Val #msg)) (Val #v))
     {{ RET #(); emp }} := by
@@ -86,7 +86,7 @@ theorem wp_existAnc (wp_Exist : go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.spe
     rw [hdir, ← callKey_joinPath hR hm cs]
     ihave Hp := (os.osPathS_joinPath R (joinPath [] rcs) j0 cs (DFrac.own qp) jp hR hm hcs).2 $$ Hs
     wp_apply wp_Exist (child (joinPath (joinPath [] rcs) cs) name) _ _
-      (os.Stat.wp_absentS _ name R jp (.only [name]) (DFrac.own qp) dqn h 1 hname
+      (os.Stat.wp_proofAbsentS _ name R jp (.only [name]) (DFrac.own qp) dqn h 1 hname
         (by simp [NameSet.Mem]) hnone) $$ [Hp Hn Hperm] as %b ⟨%err, %hb, Hp, Hn, Hperm, %herr⟩
     · iframe; isplitl [] <;> iassumption
     ihave Hs := (os.osPathS_joinPath R (joinPath [] rcs) j0 cs (DFrac.own qp) jp hR hm hcs).1 $$ Hp

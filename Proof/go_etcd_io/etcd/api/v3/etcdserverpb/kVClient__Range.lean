@@ -50,7 +50,7 @@ theorem kVClient.Range.wp_proof
   imod pbRangeRequest_send_intro (GF := GF) inp req k e Hsz.1 Hsz.2 $$ [Hin] with Hsend
   · iframe Hin Hk He
   ihave Hblank := pbRangeResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdE wp_Invoke conn addr go!"/etcdserverpb.KV/Range" pbRangeRequestT pbRangeResponseT pbRangeRequestT_reg pbRangeResponseT_reg Spec (rangeReqOp req k e) Q Ψe ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/Range" pbRangeRequestT pbRangeResponseT pbRangeRequestT_reg pbRangeResponseT_reg Spec (rangeReqOp req k e) Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbRangeRequestT, pbRangeResponseT] at hI
   rw [show (pbRangeRequest (GF := GF)).ty = etcdserverpb.RangeRequest.ty from rfl,

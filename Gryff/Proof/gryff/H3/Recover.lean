@@ -75,7 +75,7 @@ local macro "h3_stop_close" : tactic => `(tactic| (
   iframe
   ipureintro; exact Hid))
 
-theorem startRecoveryForInstance_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
+theorem EPaxosRMWHandler.startRecoveryForInstance.wp_proof' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (q i : w32) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.recover q i) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -450,7 +450,7 @@ theorem startRecoveryForInstance_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k :
         iunfold riRep
         ipureintro; exact Hri0
     -- `inst.ballot = makeBallotLargerThan(inst.ballot)`
-    wp_apply makeBallotLargerThan.wp h k iv.ballot' $$ []
+    wp_apply makeBallotLargerThan.wp_proof h k iv.ballot' $$ []
     · iexists r, gR; iframe #
     -- close the slot at the recovery's copy, then `bcastPrepare`
     let c' := recCopy s q i
@@ -481,7 +481,7 @@ theorem startRecoveryForInstance_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k :
       simp only [c', recCopy, Hid, hb0]
     rw [hbal]
     ihave #Hcodes := genericOk_prepCodes γ ρ k r gR h $$ Hok
-    wp_apply bcastPrepare_wp γ ρ k r gR h t (s.setInst q i c') q i c'.ballot outs []
+    wp_apply EPaxosRMWHandler.bcastPrepare.wp_proof γ ρ k r gR h t (s.setInst q i c') q i c'.ballot outs []
       (by rw [setInst_id]; exact Hid) hb $$ [Hpend] as Hpend
     · unfold recFixed
       iframe #
@@ -502,7 +502,7 @@ theorem startRecoveryForInstance_wp_frozen (γ : GryffNames GF) (ρ : Repl2Names
     (r h : Loc) (q i : w32) :
     stepSpec γ ρ k r (App (App (epM h go!"startRecoveryForInstance") (Val #q)) (Val #i))
       (handlerOf r h) (.recover q i) :=
-  fun t s s' outs hstep => startRecoveryForInstance_wp' γ ρ k r h q i t s s' outs hstep
+  fun t s s' outs hstep => EPaxosRMWHandler.startRecoveryForInstance.wp_proof' γ ρ k r h q i t s s' outs hstep
 
 end
 

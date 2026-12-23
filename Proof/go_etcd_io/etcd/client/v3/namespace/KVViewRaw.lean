@@ -70,8 +70,8 @@ theorem isKvW_obj (api : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
   iexact Ho
 
 /-- **A unary range's answer is the view's get at the empty prefix**. -/
-theorem rangeCallOut_getOutV (o : OpFull) (Q : KVState → IProp GF) (resp : Loc) (err : GoInterface) :
-    rangeCallOut (rangeStOk (rangeWireOf o) Q) resp err ⊢ |==> getOutV [] o Q resp err := by
+theorem rangeCallOut_getOutV (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) (resp : Loc) (err : GoInterface) :
+    rangeCallOut (rangeStOk γ (rangeWireOf o) Q) resp err ⊢ |==> getOutV γ [] o Q resp err := by
   unfold rangeCallOut getOutV
   simp only [OpFull.pfx_nil, List.length_nil, RangeRespM.unpfx_zero]
   iintro (⟨%He, %m, Hm, Hs⟩ | ⟨%He, #Hse, #Hcl⟩)
@@ -294,7 +294,7 @@ theorem kvViewRaw_law_of
     icases Hout with ⟨%Hn, Hout⟩
     by_cases h1 : o.t = W64 1
     · simp only [h1, ↓reduceIte]
-      imod rangeCallOut_getOutV o Q r.get' err $$ Hout with Hout
+      imod rangeCallOut_getOutV γ o Q r.get' err $$ Hout with Hout
       imodintro
       iapply HΦ
       iframe Hlt

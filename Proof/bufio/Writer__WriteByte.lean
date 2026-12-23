@@ -87,7 +87,7 @@ theorem bufio.Writer.WriteByte.wp_proof
     ipureintro; exact Hn
   ihave #HQc := HQall $$ %rfl
   wp_auto
-  wp_apply bufio.wp_Writer_Available $$ Hb as Hb
+  wp_apply bufio.Writer.Available.wp_proofCore $$ Hb as Hb
   have hW0 : sint.Z (W64 0) = 0 := rfl
   have hav : sint.Z (buf.len - n) = rest.length := by word
   wp_if_destruct

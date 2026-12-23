@@ -13,8 +13,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \bclient\.(client_lessor_isEtcdLease|client_new_isEtcdLeaseClient)$
 axiom context.WithValue.wp_core 8582682164233571869
-axiom grpc.ClientConn.Invoke.wp_proof 17786677294100146099
-axiom grpc.ClientConn.NewStream.wp_proof 3118332868834822182
+axiom grpc.ClientConn.Invoke.wp_proof 401283879025651907
+axiom grpc.ClientConn.NewStream.wp_proof 4370636414175579680
 axiom pbLeaseGrantRequestT_reg 11504986262412392970
 axiom pbLeaseGrantResponseT_reg 4837653371430637960
 axiom pbLeaseKeepAliveRequestT_reg 15409450364083145867
@@ -52,7 +52,6 @@ opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.types.NewURLs.impl
-opaque Perennial.go_etcd_io.etcd.client.v3.Client.Close.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose.impl
@@ -68,10 +67,8 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageV
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.DBFilePath.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ReleaseSnapDBs.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.SaveDBFrom.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.fsyncSnapDir.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.JoinCluster.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrapExistingClusterNoWAL.impl

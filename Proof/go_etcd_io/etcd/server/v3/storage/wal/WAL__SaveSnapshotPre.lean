@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__SaveSnapshotPre.lean`'s `sync.specPre`:
 `w.sync()` before `Create`'s rename, over its callees' specs (the fdatasync is the spec's hypothesis
-triple). `w.SaveSnapshot(e)` before the rename is `WAL__SaveSnapshot.lean`'s `wp_pre`.
+triple). `w.SaveSnapshot(e)` before the rename is `WAL__SaveSnapshot.lean`'s `wp_proofPre`.
 -/
 module
 

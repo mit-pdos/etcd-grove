@@ -1,0 +1,70 @@
+package axrevperm
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/resolver"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/wrapperspb"
+)
+
+// failing is a resolver.Builder within grpcResolverAt's contract: Scheme returns a constant, Build
+// returns a non-nil error with an Error method, and calls nothing of cc.
+type failing struct{ err error }
+
+func (failing) Scheme() string { return "evil" }
+func (f failing) Build(resolver.Target, resolver.ClientConn, resolver.BuildOptions) (resolver.Resolver, error) {
+	return nil, f.err
+}
+
+// own has Error and GRPCStatus, and is not *status.Error.
+type own struct{ d string }
+
+func (o own) Error() string              { return o.d }
+func (o own) GRPCStatus() *status.Status { return status.New(codes.PermissionDenied, o.d) }
+
+// prog panics if an Invoke error has description d. The one registered handler never fails by itself.
+func prog(t *testing.T, addr, d string, berr error) (err error, panicked any) {
+	defer func() { panicked = recover() }()
+	cc, e := grpc.NewClient("evil://h/"+addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithResolvers(failing{berr}))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer cc.Close()
+	err = cc.Invoke(context.Background(), "/s.S/M", wrapperspb.String("x"), new(wrapperspb.StringValue))
+	if err != nil && status.Convert(err).Message() == d {
+		panic("error of a handler that never returns it: " + d)
+	}
+	return
+}
+
+func TestBuildError(t *testing.T) {
+	ran := 0
+	addr := serve(t, func(ctx context.Context, dec func(any) error, ic grpc.UnaryServerInterceptor) (any, error) {
+		ran++
+		return okH(ctx, dec, ic)
+	})
+	old := []string{"etcdserver: mvcc: required revision has been compacted", "etcdserver: authentication is not enabled"}
+	for _, d := range append(append([]string{}, old...), descs...) {
+		for _, e := range []error{errors.New(d), status.Error(codes.PermissionDenied, d), own{d}} {
+			err, p := prog(t, addr, d, e)
+			t.Logf("Build error %T: Invoke error %T %v; panicked=%v", e, err, err, p != nil)
+		}
+	}
+	t.Logf("handler runs: %d", ran)
+}
+
+// TestBuildErrorCrash is the same without the recover: the process dies.
+func TestBuildErrorCrash(t *testing.T) {
+	addr := serve(t, okH)
+	d := descs[0]
+	cc, _ := grpc.NewClient("evil://h/"+addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithResolvers(failing{errors.New(d)}))
+	if err := cc.Invoke(context.Background(), "/s.S/M", wrapperspb.String("x"), new(wrapperspb.StringValue)); err != nil && status.Convert(err).Message() == d {
+		panic(err)
+	}
+}

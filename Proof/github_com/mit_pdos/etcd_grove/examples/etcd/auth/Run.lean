@@ -143,7 +143,7 @@ theorem Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
       (fun cid mid R => iprop(⌜R.E = E ∧ R.s = srv⌝ ∗ srvGoRes srv ∗
         akKVOn addr srv E { ρ with wait := γw } cid mid ∗
         setupAuthServed addr srv E { ρ with wait := γw } ∗
-        isGrpcRpc addr authnMethod (client.etcdAuthenticateSpec γa) ∗
+        isGrpcRpcMd addr authnMethod (client.etcdAuthenticateSpecMd γa) ∗
         watchAddrFacts (akV R) ∗ auth.modeTag R.tag E.authMode)))
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #

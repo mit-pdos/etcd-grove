@@ -187,11 +187,11 @@ theorem wp_unaryHandlerOwnMd (h : GoString) (srvTy reqTy repTy : go.GoType) (met
         ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
       handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   intro Req Rep Spec srv S ics Rs Q m Φ' Ψe ci cd dec ui hReq hRep hsrv
-  wp_start as ⟨#Hblank, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, #Hdec, #Hchain, HSpec⟩
+  wp_start as ⟨#Hblank, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, Hdec, #Hchain, HSpec⟩
   wp_auto
   ihave Hb := Hblank $$ %«$r0_ptr» «$r0»
-  ihave #Hdec' := grpcDecOk_ty dec Req m _ hReq $$ Hdec
-  ihave #Hd2 := Hdec' $$ %«$r0_ptr»
+  ihave Hdec' := grpcDecOk_ty dec Req m _ hReq $$ Hdec
+  ihave Hd2 := Hdec' $$ %«$r0_ptr»
   wp_bind (App (Val #dec) _)
   iapply Hd2 $$ Hb
   inext
@@ -334,10 +334,10 @@ theorem wp_unaryHandlerMd (h : GoString) (srvTy reqTy repTy : go.GoType) (meth f
         ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
       handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   intro Req Rep Spec srv S ics Rs Q m Φ' Ψe ci cd dec ui hReq hRep hsrv
-  iintro %Φ ⟨#Pk, #Hb, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΦ
+  iintro %Φ ⟨#Pk, #Hb, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΦ
   ihave #Hh' := grpcHandlerOkMd_own _ iprop(S ∗ [∗list] R ∈ Rs, R) Spec $$ Hh
   iapply (wp_unaryHandlerOwnMd (V := V) (pkg := pkg) h srvTy reqTy repTy meth fullMethod hfm Req Rep Spec srv S ics Rs Q
-    m Φ' Ψe ci cd dec ui hReq hRep hsrv) $$ [HS HRs HSpec] HΦ
+    m Φ' Ψe ci cd dec ui hReq hRep hsrv) $$ [HS HRs HSpec Hdec] HΦ
   iframe; iframe #
 
 /-- **A generated unary handler `h` (body `unaryHandlerImpl srvTy reqTy repTy meth fullMethod`)
@@ -377,10 +377,10 @@ theorem wp_unaryHandlerOwn (h : GoString) (srvTy reqTy repTy : go.GoType) (meth 
         ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
       go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   intro Req Rep Spec srv S ics Rs Q m Φ' ci cd dec ui hReq hRep hsrv
-  iintro %Φ ⟨#Pk, #Hb, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΦ
+  iintro %Φ ⟨#Pk, #Hb, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΦ
   ihave #Hh' := (grpcHandlerOwnOk_md _ iprop(S ∗ [∗list] R ∈ Rs, R) Spec).1 $$ Hh
   iapply (wp_unaryHandlerOwnMd (V := V) (pkg := pkg) h srvTy reqTy repTy meth fullMethod hfm Req Rep (GrpcSpec.md Spec)
-    srv S ics Rs Q m Φ' (fun _ => iprop(True)) ci cd dec ui hReq hRep hsrv) $$ [HS HRs HSpec] [HΦ]
+    srv S ics Rs Q m Φ' (fun _ => iprop(True)) ci cd dec ui hReq hRep hsrv) $$ [HS HRs HSpec Hdec] [HΦ]
   · iframe; iframe #
     iapply (grpcSpecAt_md_intro Spec ci m Φ' (fun _ => iprop(True)))
     iframe HSpec Hrc
@@ -424,10 +424,10 @@ theorem wp_unaryHandler (h : GoString) (srvTy reqTy repTy : go.GoType) (meth ful
         ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
       go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   intro Req Rep Spec srv S ics Rs Q m Φ' ci cd dec ui hReq hRep hsrv
-  iintro %Φ ⟨#Pk, #Hb, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΦ
+  iintro %Φ ⟨#Pk, #Hb, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΦ
   ihave #Hh' := (grpcHandlerOk_md _ iprop(S ∗ [∗list] R ∈ Rs, R) Spec).1 $$ Hh
   iapply (wp_unaryHandlerMd (V := V) (pkg := pkg) h srvTy reqTy repTy meth fullMethod hfm Req Rep (GrpcSpec.md Spec)
-    srv S ics Rs Q m Φ' (fun _ => iprop(True)) ci cd dec ui hReq hRep hsrv) $$ [HS HRs HSpec] [HΦ]
+    srv S ics Rs Q m Φ' (fun _ => iprop(True)) ci cd dec ui hReq hRep hsrv) $$ [HS HRs HSpec Hdec] [HΦ]
   · iframe; iframe #
     iapply (grpcSpecAt_md_intro Spec ci m Φ' (fun _ => iprop(True)))
     iframe HSpec Hrc

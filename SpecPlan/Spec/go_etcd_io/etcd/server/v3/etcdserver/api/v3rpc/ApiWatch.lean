@@ -305,8 +305,9 @@ def srvWatchStreamAt_context.spec : Prop := ∀ (st : GoInterface) (γ : Cluster
   {{ (ctx : GoInterface), RET #ctx; Context.ctxOk ctx ∗ srvCtxPrin ctx who }}
 
 /-- **Receiving a request** (`st.Recv()`): the client's next request, in order, a fresh message
-owned in full; or an error (`io.EOF` once the client closed its sending side, else the stream's
-or its context's), the half kept (later receives fail too). -/
+owned in full; or `io.EOF` once the client closed its sending side, the half kept (later receives
+return no request); or the stream's or its context's error, after which the stream is not received
+from again (`Grpc.srvRecv_recv`). -/
 def srvWatchRecv_recv.spec : Prop := ∀ (st : GoInterface) (γ : Cluster) (who : Principal)
     (g : WatchStreamNames) (rs : List WireWatchReq),
   {{ srvWatchStreamAt (GF := GF) st γ who g ∗ srvWatchRecv st g rs }}
@@ -314,8 +315,7 @@ def srvWatchRecv_recv.spec : Prop := ∀ (st : GoInterface) (γ : Cluster) (who 
   {{ (p : Loc) (err : GoInterface), RET (PairV #p #err);
       (⌜err = GoInterface.nil⌝ ∗ ∃ r : WireWatchReq,
          watchReqOwn p (DFrac.own 1) r ∗ srvWatchRecv st g (rs ++ [r])) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗ (globalAddr io.EOF ↦□ err ∨ Grpc.ownErr err) ∗
-        srvWatchRecv st g rs) }}
+      (⌜err ≠ GoInterface.nil⌝ ∗ ((globalAddr io.EOF ↦□ err ∗ srvWatchRecv st g rs) ∨ Grpc.ownErr err)) }}
 
 /-- A lower bound of what was received. -/
 def srvWatchRecv_lb.spec : Prop := ∀ st g rs,

@@ -26,7 +26,7 @@ variable [EpBufioDeps GF]
 
 set_option goose.wp.extras true
 
-theorem epaxos.Validate.Marshal.wp (l : Loc) (dq dq1 dq2 : DFrac)
+theorem epaxos.Validate.Marshal.wp_proof (l : Loc) (dq dq1 dq2 : DFrac)
     (m : wmsg.Validate) :
     marshalTriple (pkgInit_epaxos (GF := GF)) (l @!! go.GoType.PointerType epaxos.Validate.ty @!! go!"Marshal")
       (ownValidate l m dq dq1 dq2) (wmsg.encValidate m) := by
@@ -96,7 +96,7 @@ theorem epaxos.Validate.Marshal.wp (l : Loc) (dq dq1 dq2 : DFrac)
       rw [List.getElem?_eq_getElem (by omega)] at hwc; exact Option.some.inj hwc
     have htake : m.command.take (j + 1) = m.command.take j ++ [wc] := by
       rw [List.take_succ, hwc]; rfl
-    wp_apply wp_wprog_marshal _ _ _ _ (state.Command.Marshal.spec_holds _ dq1 c wc) bw wr
+    wp_apply wp_wprog_marshal _ _ _ _ (state.Command.Marshal.wp_proofHolds _ dq1 c wc) bw wr
       sent pend err _ _ (((m.command.drop (j + 1)).map encCommand).flatten ++
         encDeps m.deps) (by rw [hdrop]; simp) $$ [$Hst $Hpkg2 $Hw $Hc $Hcok] as ⟨⟨Hc, -⟩, Hw⟩
     ihave Hcs := Hcback $$ Hc
@@ -196,7 +196,7 @@ theorem epaxos.Validate.Marshal.wp (l : Loc) (dq dq1 dq2 : DFrac)
 theorem epaxos.Marshal.spec_validate : epaxos.Marshal.spec (GF := GF) MsgKind.validate := by
   intro l dq dq1 dq2 m hk
   cases m <;> simp [Msg.kind] at hk
-  exact epaxos.Validate.Marshal.wp l dq dq1 dq2 _
+  exact epaxos.Validate.Marshal.wp_proof l dq dq1 dq2 _
 
 end heap
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos

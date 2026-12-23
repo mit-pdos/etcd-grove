@@ -130,10 +130,12 @@ theorem grpcMsgDecode_enc_head (c : w8) (rest : GoString) (hc : grpcHdr.msgByteO
   · simp [grpcMsgDecode]
   · rw [grpcMsgDecode, if_neg h37]; rfl
 
-/-- Every handler description starts with `e` (`"etcdserver: ..."`). -/
-theorem handlerDescs_head (d : GoString) (h : d ∈ handlerDescs) : d.head? = some (W8 101) := by
-  simp only [handlerDescs, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+/-- Every handler description starts with `e` (`"etcdserver: ..."`) or `t` (`"there is no address available"`, grpc's
+old balancer's, among `refusalDescs`). -/
+theorem handlerDescs_head (d : GoString) (h : d ∈ handlerDescs) :
+    d.head? = some (W8 101) ∨ d.head? = some (W8 116) := by
+  have hall : ∀ x ∈ handlerDescs, x.head? = some (W8 101) ∨ x.head? = some (W8 116) := by decide
+  exact hall d h
 
 /-- The code's `grpc-status` is not `"0"` for a code `1` to `99`. -/
 theorem srvCodeStr_ne_zero (c : w32) (h0 : c ≠ 0) (h1 : uint.Z c < 100) : srvCodeStr c ≠ go!"0" := by
@@ -155,9 +157,9 @@ theorem srvCodeStr_ne_zero (c : w32) (h0 : c ≠ 0) (h1 : uint.Z c < 100) : srvC
     simp
 
 /-- **An early abort's trailer says nothing** (`trailerEnd = none`) when its code is `1` to `99` and its
-message starts with a byte `encodeGrpcMessage` keeps, other than `e`. -/
+message starts with a byte `encodeGrpcMessage` keeps, other than `e` and `t`. -/
 theorem trailerEnd_abort (http : w32) (csub : GoString) (c : w32) (b : w8) (rest : GoString)
-    (h0 : c ≠ 0) (h1 : uint.Z c < 100) (hb : grpcHdr.msgByteOk b) (he : b ≠ W8 101) :
+    (h0 : c ≠ 0) (h1 : uint.Z c < 100) (hb : grpcHdr.msgByteOk b) (he : b ≠ W8 101 ∧ b ≠ W8 116) :
     trailerEnd (hfPairs (srvAbortFields http csub c (b :: rest))) = none := by
   unfold trailerEnd fieldLast fieldVals
   simp only [hfPairs, srvAbortFields, List.map_cons, List.map_nil]
@@ -169,12 +171,12 @@ theorem trailerEnd_abort (http : w32) (csub : GoString) (c : w32) (b : w8) (rest
   intro hm
   have := handlerDescs_head _ hm
   rw [grpcMsgDecode_enc_head b rest hb] at this
-  exact he (Option.some.inj this)
+  exact this.elim (fun h => he.1 (Option.some.inj h)) (fun h => he.2 (Option.some.inj h))
 
 /-- **The update of an early abort's trailer is free** (see `trailerEnd_abort`). -/
 theorem srvBlockUpd_abort_free (Svc : GrpcSvc GF) (sc : SrvConn) (γ : SrvConnNames) (http : w32)
     (csub : GoString) (c : w32) (b : w8) (rest : GoString)
-    (h0 : c ≠ 0) (h1 : uint.Z c < 100) (hb : grpcHdr.msgByteOk b) (he : b ≠ W8 101) :
+    (h0 : c ≠ 0) (h1 : uint.Z c < 100) (hb : grpcHdr.msgByteOk b) (he : b ≠ W8 101 ∧ b ≠ W8 116) :
     ⊢ srvBlockUpd Svc sc γ frameTrailer (srvAbortFields http csub c (b :: rest))
         (fun _ => (iprop(True) : IProp GF)) := by
   unfold srvBlockUpd
@@ -703,7 +705,7 @@ theorem mdOwn_freeze (mp : Loc) (md : GoString → Option (List GoString))
 /-- `srvBlockUpd_abort_free` for a message given by its first byte. -/
 theorem srvBlockUpd_abort_free' (Svc : GrpcSvc GF) (sc : SrvConn) (γ : SrvConnNames) (http : w32)
     (csub : GoString) (c : w32) (m : GoString) (b : w8) (hm : m.head? = some b)
-    (h0 : c ≠ 0) (h1 : uint.Z c < 100) (hb : grpcHdr.msgByteOk b) (he : b ≠ W8 101) :
+    (h0 : c ≠ 0) (h1 : uint.Z c < 100) (hb : grpcHdr.msgByteOk b) (he : b ≠ W8 101 ∧ b ≠ W8 116) :
     ⊢ srvBlockUpd Svc sc γ frameTrailer (srvAbortFields http csub c m)
         (fun _ => (iprop(True) : IProp GF)) := by
   cases m with

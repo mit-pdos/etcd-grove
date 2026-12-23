@@ -7,6 +7,7 @@ module
 public import Proof.go_opentelemetry_io.otel.trace.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PutWhy
 public import Proof.context.LibKeys
 
 @[expose] public section
@@ -44,7 +45,11 @@ proposal's (made or not; if made, deposited: it may still be applied), and which
 (`propErrIs`: kvscw P2, #84, 2026-12-05; never the apply's `errors.ErrKeyNotFound`); the apply's
 error, if `errors.ErrKeyNotFound`'s at lease `0`, with `Q` at a state where the put is refused
 (`putRefusedRes`: kvscw P3, the update fired there), and at the auth setting `false` no auth store's
-(`kvApplyErrAt`: hServe G3′, 2026-12-12, ledger of that date). Its clients take it at
+(`kvApplyErrAt`: hServe G3′, 2026-12-12, ledger of that date). And (error reasons, 2026-12-22) why, of a
+put without a lease with the deployment's auth on that failed with `ErrUserEmpty` or `ErrPermissionDenied`
+(`putWhy`): the store's refusal of the caller's principal at the model's auth state after a prefix of the
+requested log that extends `L₁`, a lower bound of it the caller held before the call (`[]` for a caller
+with none, `srvReqLogLb_nil`). Its clients take it at
 `E.authOn` (the auth component's stage 4 deleted the two modes' former specs, `specOff`/`specOn`).
 (#81 D12kv, 2026-12-05, ledger of that date) On success, also the reply's runtime cells (`txn.putRespRt`: both
 levels' `pbMsg`, its `PrevKv` frozen; `apply.putAnswerIs`'s), so that the handler's reply can be frozen for the
@@ -53,14 +58,15 @@ abbrev EtcdServer.Put.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (wl : Option KVWl) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (r : Loc) (op : OpFull)
-    (Q : KVState → IProp GF) (F : mvcc.Log),
+    (Q : KVState → IProp GF) (F : mvcc.Log) (L₁ : List EntryModel),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗
       txn.putRequestIsU r op ∗
       -- (FIT (A) step 2, #81) the cluster's workload `wl` (auth off: its pin; on: `none`), the put within it
       kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜KVOp.inWO wl (.put op)⌝ ∗
-      putPermitM ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) op Q ∗ srvApi.kvLogLb E.γs F }}
+      putPermitM ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) op Q ∗ srvApi.kvLogLb E.γs F ∗
+      srvReqLogLb ρ.raft L₁ }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Put"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ E.RD ∗
@@ -79,7 +85,7 @@ abbrev EtcdServer.Put.spec : Prop :=
           hdrBoundM ρ.kv.au s E tok hm ∗
           □ (⌜ρ.kv.au = true⌝ → ∃ L, ⌜grantedAt ρ.kv (apply.withHeader (irrPut op) hm) L⌝ ∗
             pubAfterM true E ρ (apply.withHeader (irrPut op) hm) L)) ∨
-       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
+       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ putWhy s E ρ tok op L₁ err ∗
          ((∃ hm : apply.HeaderModel, appliedErr E (apply.withHeader (irrPut op) hm) F err ∗
             hdrBoundM ρ.kv.au s E tok hm ∗ putRefusedRes op Q err ∗ kvApplyErrAt ρ.kv.au err) ∨
           (propErrIs err ∗ propFailIs E.authMode err ∗ srvMaybeDeposited ρ (irrPut op))))) }}

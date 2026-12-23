@@ -10,15 +10,12 @@ module
 public import Spec.google_golang_org.grpc.ClientConn__exitIdleMode
 public import Spec.google_golang_org.grpc.connectivityStateManager__updateState
 public import Spec.google_golang_org.grpc.newCCResolverWrapper
-public import Spec.google_golang_org.grpc.ccResolverWrapper__update
 public import Spec.google_golang_org.grpc.ccResolverWrapper__UpdateState
 public import Spec.google_golang_org.grpc.ccResolverWrapper__ParseServiceConfig
 public import Spec.google_golang_org.grpc.internal.resolver.passthrough.passthroughBuilder__Build
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
 public import Perennial.Proof.sync.RWMutexGuard
-public import Perennial.Spec.errors.New
-public import Perennial.Proof.errors.NewVar
 
 @[expose] public section
 
@@ -106,11 +103,9 @@ theorem grpc.ClientConn.exitIdleMode.wp_proof
     (wp_RWUnlock : sync.rwmutex.RWMutex.Unlock.spec (GF := GF) (hG := hG))
     (wp_updateState : grpc.connectivityStateManager.updateState.spec (GF := GF) (hG := hG))
     (wp_newCCR : grpc.newCCResolverWrapper.spec (GF := GF) (hG := hG))
-    (wp_update : grpc.ccResolverWrapper.update.spec (GF := GF) (hG := hG))
     (wp_UpdateState : grpc.ccResolverWrapper.UpdateState.spec (GF := GF) (hG := hG))
     (wp_ParseSC : grpc.ccResolverWrapper.ParseServiceConfig.spec (GF := GF) (hG := hG))
-    (wp_ptBuild : grpc.internal.resolver.passthrough.passthroughBuilder.Build.spec (GF := GF) (hG := hG))
-    (wp_New : _root_.Perennial.errors.New.spec (GF := GF) (hG := hG)) :
+    (wp_ptBuild : grpc.internal.resolver.passthrough.passthroughBuilder.Build.spec (GF := GF) (hG := hG)) :
     grpc.ClientConn.exitIdleMode.spec (GF := GF) (hG := hG) := by
   intro conn addrs noErr
   wp_start as ⟨Hfr, #Hall⟩
@@ -273,68 +268,32 @@ theorem grpc.ClientConn.exitIdleMode.wp_proof
   · iunfold connBuilderOk at Hbld
     icases Hbld with ⟨%ii, %Hii, #HB⟩
     subst Hii
-    wp_apply HB $$ [$HS $Hccok] as %res %err Hpost
-    icases Hpost with (⟨%Hen, Hbuilt⟩ | ⟨%e, %He, #Herrs, HS⟩)
-    · subst Hen
-      wp_auto
-      wp_apply wp_Unlock $$ [$HidleMu $HidleLk Hw0 Hres Hbuilt]
-      · inext
-        iunfold connIdleInv
-        iexists ccr
-        iframe
-        iright
-        isplitr
-        · ipureintro; exact Hccrnn
-        iframe #
-        iexists res
-        iframe
-      try wp_auto
-      iapply HΦ
-      isplitr
-      · ipureintro; intro _; rfl
-      iunfold grpcConnFresh
-      iexists γ, ics, dopts, Ok
-      iframe #
+    wp_apply HB $$ [$HS $Hccok] as %res %err ⟨%Hen, Hbuilt⟩
+    subst Hen
+    wp_auto
+    wp_apply wp_Unlock $$ [$HidleMu $HidleLk Hw0 Hres Hbuilt]
+    · inext
+      iunfold connIdleInv
+      iexists ccr
       iframe
-    · subst He
-      wp_auto
-      wp_apply wp_updateState $$ [$HcsmOk]
-      try wp_auto
-      ihave Hnil := ownSlice_nil (V := google_golang_org.grpc.resolver.Address) (GF := GF) (DFrac.own 1)
-      wp_apply wp_update ccr conn addrs slice.nil (DFrac.own 1) [] $$ [$Hccr $Hdok $Hnil] as -
-      · ipureintro; intro a ha; cases ha
-      try wp_auto
-      iunfold fmt.stringMethodSpec at Herrs
-      wp_apply Herrs
-      iintro %str
-      try wp_auto
-      wp_apply wp_New as %e2 ⟨-, -⟩
-      try wp_auto
-      wp_apply wp_Unlock $$ [$HidleMu $HidleLk Hw0 Hres HS]
-      · inext
-        iunfold connIdleInv
-        iexists ccr
-        iframe
-        iright
-        isplitr
-        · ipureintro; exact Hccrnn
-        iframe #
-        iexists GoInterface.nil
-        iframe
-        try (ileft; iframe; ipureintro; rfl)
-      try wp_auto
-      iapply HΦ
+      iright
       isplitr
-      · ipureintro; intro h; exact absurd h hn
-      iunfold grpcConnFresh
-      iexists γ, ics, dopts, Ok
+      · ipureintro; exact Hccrnn
       iframe #
+      iexists res
       iframe
+    try wp_auto
+    iapply HΦ
+    isplitr
+    · ipureintro; intro _; rfl
+    iunfold grpcConnFresh
+    iexists γ, ics, dopts, Ok
+    iframe #
+    iframe
 
 /-- `exitIdleMode` on any connection (`specCore`): the fresh proof's general arm (the builder's contract,
-`connBuilderOk`), and the closed connection's arm, which returns `errConnClosing` (grpc's package fact). The
-`Build` failure's error is built by Perennial's `errors.New` body (`wp_New_errorString`: its message field),
-so that it is told apart from `errConnClosing`. -/
+`connBuilderOk`: its `Build` does not fail), and the closed connection's arm, which returns `errConnClosing`
+(grpc's package fact). `specCore`'s third case is not reached. -/
 theorem grpc.ClientConn.exitIdleMode.wp_proofCore
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
@@ -342,7 +301,6 @@ theorem grpc.ClientConn.exitIdleMode.wp_proofCore
     (wp_RWUnlock : sync.rwmutex.RWMutex.Unlock.spec (GF := GF) (hG := hG))
     (wp_updateState : grpc.connectivityStateManager.updateState.spec (GF := GF) (hG := hG))
     (wp_newCCR : grpc.newCCResolverWrapper.spec (GF := GF) (hG := hG))
-    (wp_update : grpc.ccResolverWrapper.update.spec (GF := GF) (hG := hG))
     (wp_UpdateState : grpc.ccResolverWrapper.UpdateState.spec (GF := GF) (hG := hG))
     (wp_ParseSC : grpc.ccResolverWrapper.ParseServiceConfig.spec (GF := GF) (hG := hG)) :
     grpc.ClientConn.exitIdleMode.specCore (GF := GF) (hG := hG) := by
@@ -492,61 +450,24 @@ theorem grpc.ClientConn.exitIdleMode.wp_proofCore
   iunfold connBuilderOk at Hbld
   icases Hbld with ⟨%ii, %Hii, #HB⟩
   subst Hii
-  wp_apply HB $$ [$HS $Hccok] as %res %err Hpost
-  icases Hpost with (⟨%Hen, Hbuilt⟩ | ⟨%e, %He, #Herrs, HS⟩)
-  · subst Hen
-    wp_auto
-    wp_apply wp_Unlock $$ [$HidleMu $HidleLk Hw0 Hres Hbuilt]
-    · inext
-      iunfold connIdleInv
-      iexists ccr
-      iframe
-      iright
-      isplitr
-      · ipureintro; exact Hccrnn
-      iframe #
-      iexists res
-      iframe
-    try wp_auto
-    iapply HΦ
-    ileft
-    ipureintro; rfl
-  · subst He
-    wp_auto
-    wp_apply wp_updateState $$ [$HcsmOk]
-    try wp_auto
-    ihave Hnil := ownSlice_nil (V := google_golang_org.grpc.resolver.Address) (GF := GF) (DFrac.own 1)
-    wp_apply wp_update ccr conn addrs slice.nil (DFrac.own 1) [] $$ [$Hccr $Hdok $Hnil] as -
-    · ipureintro; intro a ha; cases ha
-    try wp_auto
-    iunfold fmt.stringMethodSpec at Herrs
-    wp_apply Herrs
-    iintro %str
-    try wp_auto
-    wp_apply _root_.Perennial.errors.wp_New_errorString as %x2 ⟨#Hx2, -⟩
-    try wp_auto
-    wp_apply wp_Unlock $$ [$HidleMu $HidleLk Hw0 Hres HS]
-    · inext
-      iunfold connIdleInv
-      iexists ccr
-      iframe
-      iright
-      isplitr
-      · ipureintro; exact Hccrnn
-      iframe #
-      iexists GoInterface.nil
-      iframe
-      try (ileft; iframe; ipureintro; rfl)
-    try wp_auto
-    iapply HΦ
-    iright; iright
-    iexists x2, _
-    iframe Hx2
-    ipureintro
-    refine ⟨rfl, ?_⟩
-    intro h
-    have h1 := congrArg List.head? h
-    simp at h1
+  wp_apply HB $$ [$HS $Hccok] as %res %err ⟨%Hen, Hbuilt⟩
+  subst Hen
+  wp_auto
+  wp_apply wp_Unlock $$ [$HidleMu $HidleLk Hw0 Hres Hbuilt]
+  · inext
+    iunfold connIdleInv
+    iexists ccr
+    iframe
+    iright
+    isplitr
+    · ipureintro; exact Hccrnn
+    iframe #
+    iexists res
+    iframe
+  try wp_auto
+  iapply HΦ
+  ileft
+  ipureintro; rfl
 
 end proof
 

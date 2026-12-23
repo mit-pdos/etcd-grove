@@ -461,10 +461,11 @@ theorem cliMdOk_nil : ⊢ cliMdOk (GF := GF) map.nil (∅ : GMap GoString GoSlic
   ipureintro
   exact ⟨rfl, GMap.map_size_empty⟩
 
+omit [HasExt netExt] π σs in
 /-- **`st.Err()` of a read-only status of a code other than `OK`** (`internal/status/status.go:125`:
 `&Error{s: s}`): a fresh `*status.Error` holding it (`status.grpcStatusIs`). What `closeStream`'s
 callers pass after `transportFailure`, `status.New`, `status.Newf`. -/
-theorem status.wp_Status_Err_ro [google_golang_org.grpc.internal.status.Assumptions]
+theorem status.Status.Err.wp_proofRo [google_golang_org.grpc.internal.status.Assumptions]
     (st : Loc) (c : w32) (m : GoString) (hc : c ≠ W32 0) :
     {{ status.statusAt (GF := GF) st c m }}
       (App (Val (st @!! go.GoType.PointerType google_golang_org.grpc.internal.status.Status.ty @!!
@@ -473,7 +474,7 @@ theorem status.wp_Status_Err_ro [google_golang_org.grpc.internal.status.Assumpti
         status.grpcStatusIs ei st c m }} := by
   wp_start as #Hs
   (try wp_auto)
-  wp_apply wp_Status_Code_ro st c m $$ Hs
+  wp_apply Status.Code.wp_proofRo st c m $$ Hs
   (try wp_auto)
   rw [decide_eq_false hc]
   (try wp_auto)

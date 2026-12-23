@@ -285,7 +285,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
       txn.rangeResult respv errv log (W64 ((log.length : Int) - 1)) crev o true ∗
       txn.rangeHdr respv errv ∗ txn.rangeRtIf respv errv ∗ (∃ te, traceutil.ownTrace trc te))
     (fun info => apply.rangeClassFrom E.authMode nA info o)
-    (fun info err => auth.permRefusalM E.authMode nA info o.key e .read err) trc false n)
+    (fun info err => auth.permRefusalM E.authMode nA info o.key e .read err) trc false nA)
       $$ [resp err Hsr Hlr Hown0 Hard] as %serr Hds
   · iframe #
     isplitr
@@ -408,7 +408,9 @@ local macro "range_tailOn" : tactic => `(tactic| (
       · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
       iright
       ihave #HeW := rangeWhyOut_of_result s E.authMode n tok o respv ei log _ crev $$ Hres
-      iframe HeE HeO HeW
+      ihave #HeR := rangeRefuseWhy_of_result s E.authMode γr c n tok o respv ei log _ crev $$ [] Hres
+      · iframe #
+      iframe HeE HeO HeW HeR
       ipureintro; exact ⟨Hrn0, by intro h; cases h⟩
     · wp_auto_lc 6
       ihave HQf : iprop(|={⊤}=> (if o.base.serializable then iprop(True) else
@@ -469,8 +471,13 @@ local macro "range_tailOn" : tactic => `(tactic| (
       ihave %Hel := ownSlice_len _ _ _ $$ Hes
       have he : e = o.base.rangeEnd := by
         rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEnd_eq esl e Hel.1 Hend
-      ihave #HsW1 := rangeWhy_of_serialWhy s E.authMode n nA HnA _ o e he (GoInterface.ok sei)
+      ihave #HsWA := rangeWhy_of_serialWhy s E.authMode nA nA (Nat.le_refl _) _ o e he (GoInterface.ok sei)
         (by intro h; cases h) $$ HsW
+      -- (error reasons, 2026-12-22) the refusal's reason at the check's own bound `nA`, past the read's floor
+      ihave #HsR := rangeRefuseWhy_intro s E.authMode γr c n nA HnA _ o (GoInterface.ok sei) $$ []
+      · iframe HpubA HsWA
+        rw [hM]; imodintro; iexact Hfl
+      ihave #HsW1 := rangeWhy_mono s E.authMode n nA HnA _ o _ $$ HsWA
       ihave #HsW : rangeWhyOut (GF := GF) s E.authMode n tok o (GoInterface.ok sei) $$ []
       · unfold rangeWhyOut; ileft; iexact HsW1
       icases Hg with (⟨⟨resp, err, Hsr, Hlr⟩, Hown0⟩ |
@@ -494,7 +501,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         iright
         ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
         ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
-        iframe HsE1 HsO HsW
+        iframe HsE1 HsO HsW HsR
         ipureintro; exact ⟨rfl, by intro h; cases h⟩
       · ihave #Hshow := rangeResult_show _ _ _ _ _ _ _ $$ Hres
         wp_auto
@@ -505,7 +512,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         iright
         ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
         ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
-        iframe HsE1 HsO HsW
+        iframe HsE1 HsO HsW HsR
         ipureintro; exact ⟨rfl, by intro h; cases h⟩))
 
 set_option maxRecDepth 20000 in
@@ -709,6 +716,12 @@ theorem EtcdServer.Range.wp_proof
   · rw [← hM]; iexact Hpub
   ihave #HpkR : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
+  ihave #HpkA : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+  · iPkgInit
+  ihave #HpkE : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave #HpkM : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
+  · iPkgInit
   ihave #HisRead' := isReadNotify_ctx _ _ _ $$ HpkR HisRead
   iunfold isReadNotifyCtx at HisRead'
   have Hser : o.base.serializable = ser := by subst Ho; rfl
@@ -806,6 +819,8 @@ theorem EtcdServer.Range.wp_proof
     iunfold apply.isAuthStoreRangeLbR at Hau'
     icases Hau' with ⟨%aui, %Haui, #HIRP⟩
     iunfold apply.permCheck3LbR at HIRP
+    ihave #HpubA : □ auth.authPubLbM (GF := GF) E.authMode nA $$ []
+    · rw [hM]; imodintro; iexact HnAlb
     wp_auto
     range_tailOn
   · -- the read index's error: return
@@ -829,7 +844,8 @@ theorem EtcdServer.Range.wp_proof
     iright
     ihave #HrO := rangeErrOut_read E γr c F o Q _ $$ HrdE
     ihave #HrW := rangeWhyOut_read s E.authMode n tok o _ $$ HrdE
-    iframe HrE HrO HrW
+    ihave #HrR := rangeRefuseWhy_read s E.authMode γr c n tok o _ (by intro h; cases h) $$ [$HpkA $HpkE] HrdE
+    iframe HrE HrO HrW HrR
     ipureintro; exact ⟨rfl, by intro h; cases h⟩
 
 end proof

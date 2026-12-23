@@ -134,7 +134,7 @@ theorem pkgGlobals_access :
 
 /-- `r.setLeader("", "")` on the fresh `Raft` (its `leaderLock` used at the low level, before
 its invariant is allocated): the leader fields are already empty, so nothing is observed. -/
-theorem wp_setLeader_init (r : Loc) (γl : sync.rwmutex.RWMutexNames) :
+theorem Raft.setLeader.wp_proofInit (r : Loc) (γl : sync.rwmutex.RWMutexNames) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
        sync.rwmutex.isRWMutex (r.[Raft, go!"leaderLock"]) γl (nroot.@"rw") ∗
        sync.rwmutex.ownRWMutex γl (.RLocked 0) ∗
@@ -391,7 +391,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   wp_call
   unfold Follower
   wp_auto
-  wp_apply wp_setLeader_init $$ [$HllIs $HllSt $leaderAddr $leaderID] as ⟨HllSt, leaderAddr, leaderID⟩
+  wp_apply Raft.setLeader.wp_proofInit $$ [$HllIs $HllSt $leaderAddr $leaderID] as ⟨HllSt, leaderAddr, leaderID⟩
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType Raft.ty) (m := go!"getState")]
   wp_call
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"getState")]

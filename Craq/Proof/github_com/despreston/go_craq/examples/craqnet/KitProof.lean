@@ -35,14 +35,14 @@ set_option goose.wp.extras true
 
 /-- `Gen(c, j)`: an input of the store, as an `In` (a put's value `"v<c>-<j>"`, at most 42
 bytes). -/
-theorem wp_Gen (c j : w64) :
+theorem Gen.wp_proof (c j : w64) :
     {{ (True : IProp GF) }}
       (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.Gen)) (Val #c)) (Val #j))
     {{ (x : In), RET #x; ⌜∃ i : KIn, interface.mkOk In.ty #x = ivK i⌝ }} := by
   wp_start as -
   wp_auto
   wp_apply github_com.goose_lang.primitive.wp_RandomUint64 as %n _
-  wp_apply wp_digit
+  wp_apply digit.wp_proof
   wp_if_destruct
   · wp_apply wp_digits c as %d1 %Hd1
     wp_apply wp_digits j as %d2 %Hd2
@@ -91,7 +91,7 @@ theorem gens.wp_proof : gens.spec (GF := GF) (hG := hG) := by
     rw [show sint.Z (W64 0) = 0 from rfl]; omega)]
   wp_auto
   wp_if_destruct
-  · wp_apply wp_Gen as %x %hx
+  · wp_apply Gen.wp_proof as %x %hx
     iapply HΦ'
     imodintro
     ipureintro
@@ -124,7 +124,7 @@ theorem gens.wp_proof : gens.spec (GF := GF) (hG := hG) := by
       · ipureintro; simp [Hvl]
     imodintro
     wp_auto
-    wp_apply wp_Gen as %x %hx
+    wp_apply Gen.wp_proof as %x %hx
     iapply HΦ'
     imodintro
     ipureintro
@@ -152,14 +152,14 @@ theorem Codec.wp_proof [go.BasicIntoValInj] : Codec.spec (GF := GF) (hG := hG) :
       · exact ⟨true, k, v, keyOk_lt hi.1, hi.2, rfl, rfl⟩
     rw [hiv, he]
     wp_auto
-    wp_apply wp_flag
+    wp_apply flag.wp_proof
     wp_apply wp_slice_literal (V := w8) [_]
     isplitr
     · ipureintro; rfl
     iintro %sl ⟨Hsl, Hcap⟩
     wp_auto
-    wp_apply wp_encStr _ _ k hk $$ [$Hsl $Hcap] as %b1 ⟨Hb1, Hcap1⟩
-    wp_apply wp_encStr _ _ v hv $$ [$Hb1 $Hcap1] as %b2 ⟨Hb2, Hcap2⟩
+    wp_apply encStr.wp_proof _ _ k hk $$ [$Hsl $Hcap] as %b1 ⟨Hb1, Hcap1⟩
+    wp_apply encStr.wp_proof _ _ v hv $$ [$Hb1 $Hcap1] as %b2 ⟨Hb2, Hcap2⟩
     iapply HΦ'
     simp only [List.cons_append, List.nil_append]
     iexact Hb2
@@ -193,10 +193,10 @@ theorem Codec.wp_proof [go.BasicIntoValInj] : Codec.spec (GF := GF) (hG := hG) :
       sint.Z b.len ≤ sint.Z b.cap from ⟨by omega, by omega, Hwf.2⟩)]
     icases (ownSlice_split_all (W64 1) b dq _ ⟨by omega, by omega⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
     rw [show sint.nat (W64 1) = 1 from rfl, List.drop_one, List.tail_cons]
-    wp_apply wp_decStr _ dq k _ hk $$ Hb2 as %r Hr
+    wp_apply decStr.wp_proof _ dq k _ hk $$ Hb2 as %r Hr
     simp only [List.take_succ_cons, List.take_zero]
     rw [show encS v = encS v ++ [] by simp]
-    wp_apply wp_decStr _ dq v [] hv $$ Hr as %r2 Hr2
+    wp_apply decStr.wp_proof _ dq v [] hv $$ Hr as %r2 Hr2
     ihave %Hr2l := ownSlice_len _ _ _ $$ Hr2
     wp_if_destruct
     · rw [ite_eq_left h0]
@@ -217,14 +217,14 @@ theorem Codec.wp_proof [go.BasicIntoValInj] : Codec.spec (GF := GF) (hG := hG) :
     rw [encOutV_outV, show encOutB u f w.1 = [flagB u, flagB f] ++ encS w.1 from rfl]
     have hw := w.2
     wp_auto
-    wp_apply wp_flag
-    wp_apply wp_flag
+    wp_apply flag.wp_proof
+    wp_apply flag.wp_proof
     wp_apply wp_slice_literal (V := w8) [_, _]
     isplitr
     · ipureintro; rfl
     iintro %sl ⟨Hsl, Hcap⟩
     wp_auto
-    wp_apply wp_encStr _ _ w.1 hw $$ [$Hsl $Hcap] as %b1 ⟨Hb1, -⟩
+    wp_apply encStr.wp_proof _ _ w.1 hw $$ [$Hsl $Hcap] as %b1 ⟨Hb1, -⟩
     iapply HΦ'
     iexact Hb1
   isplitr
@@ -263,7 +263,7 @@ theorem Codec.wp_proof [go.BasicIntoValInj] : Codec.spec (GF := GF) (hG := hG) :
     rw [show sint.nat (W64 2) = 2 from rfl]
     simp only [List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero]
     rw [show encS w.1 = encS w.1 ++ [] by simp]
-    wp_apply wp_decStr _ dq w.1 [] hw $$ Hb2 as %r Hr
+    wp_apply decStr.wp_proof _ dq w.1 [] hw $$ Hb2 as %r Hr
     wp_if_destruct
     · rw [ite_eq_left h0]
       rw [← sliceIndexRef_slice0 b (W64 2) (sint.Z (W64 0))]

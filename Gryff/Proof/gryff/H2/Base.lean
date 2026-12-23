@@ -46,7 +46,7 @@ abbrev hR (h r gR : Loc) : IProp GF :=
     gR.[src.genericsmr.Replica, go!"Durable"] ↦□ false)
 
 /-- `recordCommands(cmds)`: a no-op (`Durable` is false). -/
-theorem wp_recordCommands (h r gR : Loc) (sl : GoSlice) :
+theorem EPaxosRMWHandler.recordCommands.wp_proof (h r gR : Loc) (sl : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗ r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
         gR.[src.genericsmr.Replica, go!"Durable"] ↦□ false }}
@@ -58,7 +58,7 @@ theorem wp_recordCommands (h r gR : Loc) (sl : GoSlice) :
   wp_end
 
 /-- `recordInstanceMetadata(inst)`: a no-op. -/
-theorem wp_recordInstanceMetadata (h r gR : Loc) (p : Loc) :
+theorem EPaxosRMWHandler.recordInstanceMetadata.wp_proof (h r gR : Loc) (p : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗ r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
         gR.[src.genericsmr.Replica, go!"Durable"] ↦□ false }}
@@ -70,7 +70,7 @@ theorem wp_recordInstanceMetadata (h r gR : Loc) (p : Loc) :
   wp_end
 
 /-- `sync()`: a no-op. -/
-theorem wp_sync (h r gR : Loc) :
+theorem EPaxosRMWHandler.sync.wp_proof (h r gR : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗ r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
         gR.[src.genericsmr.Replica, go!"Durable"] ↦□ false }}
@@ -82,7 +82,7 @@ theorem wp_sync (h r gR : Loc) :
   wp_end
 
 /-- `isInitialBallot(ballot)`. -/
-theorem wp_isInitialBallot (b : w32) :
+theorem isInitialBallot.wp_proof (b : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff }}
       (App (Val (@! src.gryff.isInitialBallot)) (Val #b))
     {{ RET #(model.isInitialBallot b); True }} := by
@@ -94,7 +94,7 @@ theorem wp_isInitialBallot (b : w32) :
 
 variable [pD : GryffPartiDeps (GF := GF)] in
 /-- `r.GetStoreMetadata(0)` (the participant's). -/
-theorem wp_Replica_GetStoreMetadata (r pa : Loc) (k : Fin model.nR) (tag : model.Tag)
+theorem Replica.GetStoreMetadata.wp_proof (r pa : Loc) (k : Fin model.nR) (tag : model.Tag)
     (ong : model.AMap 32 w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         r.[src.gryff.Replica, go!"parti"] ↦□ pa ∗ partiOwn pa (replicaIface r) k tag ong }}
@@ -110,7 +110,7 @@ theorem wp_Replica_GetStoreMetadata (r pa : Loc) (k : Fin model.nR) (tag : model
   wp_end
 
 /-- `r.GetCurrentValue(0)`: the store's value. -/
-theorem wp_Replica_GetCurrentValue (r gR : Loc) (v : w64) :
+theorem Replica.GetCurrentValue.wp_proof (r gR : Loc) (v : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ valOwn gR v }}
       (App (Val (r @!! go.GoType.PointerType src.gryff.Replica.ty @!! go!"GetCurrentValue"))
@@ -135,7 +135,7 @@ theorem model.Tag.cmp_cases (a b : model.Tag) : a.cmp b = -1 ∨ a.cmp b = 0 ∨
     · exact .inr (.inr rfl)
 
 /-- `a.Compare(b)` (`gryffproto.Tag`). -/
-theorem wp_Tag_Compare (a : Loc) (ta tb : src.gryffproto.Tag) :
+theorem gryffproto.Tag.Compare.wp_proofTagCompare (a : Loc) (ta tb : src.gryffproto.Tag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗ a ↦ ta }}
       (App (Val (a @!! go.GoType.PointerType src.gryffproto.Tag.ty @!! go!"Compare")) (Val #tb))
     {{ RET #(W64 (model.Tag.cmp (tagOf ta) (tagOf tb))); a ↦ ta }} := by
@@ -151,14 +151,14 @@ theorem wp_Tag_Compare (a : Loc) (ta tb : src.gryffproto.Tag) :
           (simp_all [model.Tag.cmp, tagOf, model.slt]) <;> exact decide_eq_false (by omega)]; wp_end)
 
 /-- `a.GreaterThan(b)`. -/
-theorem wp_Tag_GreaterThan (a : Loc) (ta tb : src.gryffproto.Tag) :
+theorem gryffproto.Tag.GreaterThan.wp_proofTagGreaterThan (a : Loc) (ta tb : src.gryffproto.Tag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗ a ↦ ta }}
       (App (Val (a @!! go.GoType.PointerType src.gryffproto.Tag.ty @!! go!"GreaterThan"))
         (Val #tb))
     {{ RET #((tagOf ta).gt (tagOf tb)); a ↦ ta }} := by
   wp_start as Ha
   wp_auto
-  wp_apply wp_Tag_Compare $$ [$Ha] as Ha
+  wp_apply gryffproto.Tag.Compare.wp_proofTagCompare $$ [$Ha] as Ha
   have : decide (sint.Z (W64 0) < sint.Z (W64 ((tagOf ta).cmp (tagOf tb)))) =
       (tagOf ta).gt (tagOf tb) := by
     unfold model.Tag.gt

@@ -113,7 +113,7 @@ theorem RunMoveLeader.wp_proof
     wp_apply (wp_new _ x (Classical.choice hV) Htb (addrOk_plainEndpoint hxok)
       (addrOk_passthroughBytes hxok)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
     · iframe #
-    icases Hcl with (⟨%Hcerr, -, -, -, -, #HM⟩ | %Hcfail)
+    icases Hcl with (⟨%Hcerr, #Hnc, -, -, -, #HM⟩ | %Hcfail)
     rotate_left
     · obtain ⟨Hcerr, -⟩ := Hcfail
       cases cerr with
@@ -141,8 +141,7 @@ theorem RunMoveLeader.wp_proof
     ihave #Hmx := BigSepL.bigSepL_lookup hx $$ Hmembers
     ihave #HR : Ready cl x $$ []
     · iapply ready cl x; iframe HM Hmx
-    iunfold isMaintenanceClient at HM
-    icases HM with ⟨%mp, %conn, -, -, #Hcore, -⟩
+    ihave #Hclose := isNewClient_close cl _ _ $$ Hnc
     ihave ⟨%dv', defer, #Hdv'⟩ : iprop(∃ dv' : GoFunc, defer ↦ dv' ∗
         □ (∀ Ψ : val → IProp GF, ▷ Ψ #() -∗ WP (App (Val #dv') (Val #())) {{ Ψ }})) $$ [defer]
     · iexists _

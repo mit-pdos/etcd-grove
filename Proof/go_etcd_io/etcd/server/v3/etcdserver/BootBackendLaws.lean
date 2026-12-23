@@ -38,7 +38,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 True of Go: `os.Stat` of a name naming nothing fails (`ENOENT`), so `Exist` returns `false`. Not
 taken from `Exist.spec` here: that spec is stated at the file extension's instances (section
 variables), the free name's claim at the program's (`backend.onFs`); the proof is `Exist.spec` with
-`os.Stat.wp_absentS` at `theFs`'s instances (`fileFreeF`'s claim is `wp_absentS`'s premise). -/
+`os.Stat.wp_proofAbsentS` at `theFs`'s instances (`fileFreeF`'s claim is `wp_absentS`'s premise). -/
 abbrev bootstrapBackend.existFree.law : Prop :=
   ∀ (p : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗

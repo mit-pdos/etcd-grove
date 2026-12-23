@@ -175,7 +175,7 @@ theorem mab_decided_summary (γ : QNames) (c : QConf) (j : Int) (a : List GoStri
   imod (decided_summary γ ⊤ CoPset.subseteq_top c j a hj) $$ Hinv Hc Hd with %Hp
   imodintro; ipureintro; exact Hp
 
-theorem wp_sequenceWithSelfLast (c : QConf) (k : Nat) (pr : Loc) :
+theorem Proxy.sequenceWithSelfLast.wp_proof (c : QConf) (k : Nat) (pr : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts c k pr ∗
       ⌜c.valid ∧ 1 ≤ k ∧ k ≤ c.n⌝ }}
     (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"sequenceWithSelfLast")) (Val #()))
@@ -255,7 +255,7 @@ theorem sdiv_small (i e : w64) (_hi : 0 ≤ sint.Z i) (he : 0 < sint.Z e) :
   rw [show sint.Z (BitVec.sdiv i e) = (BitVec.sdiv i e).toInt from rfl,
     BitVec.toInt_sdiv_of_ne_or_ne _ _ (Or.inr h)]
 
-theorem wp_isBeginningOfEpoch : isBeginningOfEpoch_spec (GF := GF) (hG := hG) := by
+theorem Proxy.isBeginningOfEpoch.wp_proof : isBeginningOfEpoch_spec (GF := GF) (hG := hG) := by
   intro c k pr i
   wp_start as ⟨#Hc, %Hi⟩
   iunfold sharedConsts at Hc
@@ -297,7 +297,7 @@ theorem wp_isBeginningOfEpoch : isBeginningOfEpoch_spec (GF := GF) (hG := hG) :=
       rintro ⟨h, -⟩; apply Hif; rw [Hn, Hd, ← Hq]; exact h
     rw [decide_eq_false this]; iapply HΦ; itrivial
 
-theorem wp_getLeaderWait : getLeaderWait_spec (GF := GF) (hG := hG) := by
+theorem Proxy.getLeaderWait.wp_proof : getLeaderWait_spec (GF := GF) (hG := hG) := by
   intro c k pr sl q
   wp_start as ⟨#Hc, %Hk, Hsl⟩
   iunfold sharedConsts at Hc
@@ -360,7 +360,7 @@ theorem wp_getLeaderWait : getLeaderWait_spec (GF := GF) (hG := hG) := by
       word
     simp [this]
 
-theorem wp_convertToIntArray (c : QConf) (k : Nat) (pr : Loc)
+theorem Proxy.convertToIntArray.wp_proof (c : QConf) (k : Nat) (pr : Loc)
     (p : List Nat) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts c k pr ∗
       ⌜c.valid ∧ isPerm c.n p⌝ }}
@@ -460,7 +460,7 @@ instance mab_logP_persistent (γ : QNames) (γs : GName) (c : QConf) (slots : Li
     (L : List (Option (List GoString))) : Persistent (logP (GF := GF) γ γs c slots L) := by
   unfold logP; infer_instance
 
-theorem wp_getLeaderSequenceFromLastEpoch (γ : QNames) (γs : GName)
+theorem Proxy.getLeaderSequenceFromLastEpoch.wp_proof (γ : QNames) (γs : GName)
     (c : QConf) (k : Nat) (pr : Loc) (e : w64) (rl : GoSlice) (slots : List Slot)
     (L : List (Option (List GoString))) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sharedConsts c k pr ∗
@@ -494,7 +494,7 @@ theorem wp_getLeaderSequenceFromLastEpoch (γ : QNames) (γs : GName)
     omega
   wp_if_destruct
   · -- not in the log yet: the replica last
-    wp_apply wp_sequenceWithSelfLast c k pr $$ [] as %sl Hsl'
+    wp_apply Proxy.sequenceWithSelfLast.wp_proof c k pr $$ [] as %sl Hsl'
     · iframe #; ipureintro; exact ⟨Hk.1, Hk.2.1, Hk.2.2.1⟩
     iapply HΦ
     iframe Hsl'
@@ -521,7 +521,7 @@ theorem wp_getLeaderSequenceFromLastEpoch (γ : QNames) (γs : GName)
   wp_if_destruct
   rotate_left
   · -- not decided here yet: the replica last
-    wp_apply wp_sequenceWithSelfLast c k pr $$ [] as %sl Hsl'
+    wp_apply Proxy.sequenceWithSelfLast.wp_proof c k pr $$ [] as %sl Hsl'
     · iframe #; ipureintro; exact ⟨Hk.1, Hk.2.1, Hk.2.2.1⟩
     iapply HΦ
     iframe Hsl'
@@ -564,7 +564,7 @@ theorem wp_getLeaderSequenceFromLastEpoch (γ : QNames) (γs : GName)
   wp_apply wp_load_slice_index _ (sint.Z (W64 0)) [summaryId p] _ (summaryId p) (by word) $$ [Hdb]
     as -
   · iframe Hdb; ipureintro; rfl
-  wp_apply wp_convertToIntArray c k pr p $$ [] as %sl Hsl'
+  wp_apply Proxy.convertToIntArray.wp_proof c k pr p $$ [] as %sl Hsl'
   · iframe #; ipureintro; exact ⟨Hk.1, Hpp⟩
   iapply HΦ
   iframe Hsl'
@@ -588,7 +588,7 @@ theorem mab_leadEv_sum (γ : QNames) (c : QConf) (i me : Int) (p : List Nat)
     ⊢@{IProp GF} decided γ ((i.tdiv c.ep - 1) * c.ep) [summaryId p] -∗ leadEv γ c i me :=
   leadEv_sum γ c i me p h hp hme
 
-theorem wp_getLeaderSequence :
+theorem Proxy.getLeaderSequence.wp_proof :
     getLeaderSequence_spec (GF := GF) (hG := hG) := by
   intro γ γs c k pr i rl slots L
   wp_start as ⟨#Hc, %Hk, #Hcons, #Hconf, Hlog⟩
@@ -693,7 +693,7 @@ theorem wp_getLeaderSequence :
     have Hqgt : 2 * (c.n : Int) < q := by
       have : ¬ sint.Z ev ≤ sint.Z (W64 2 * W64 (c.n : Int)) := by simpa using Hif
       omega
-    wp_apply wp_getLeaderSequenceFromLastEpoch γ γs c k pr ev rl slots L $$ [Hlog]
+    wp_apply Proxy.getLeaderSequenceFromLastEpoch.wp_proof γ γs c k pr ev rl slots L $$ [Hlog]
       as %sl %q' ⟨Hsl, %Hq', Hld, Hlog⟩
     · iframe #; iframe; ipureintro; exact ⟨Hk.1, Hk.2.1, Hk.2.2.1, by omega, by omega⟩
     iapply HΦ

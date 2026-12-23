@@ -296,7 +296,7 @@ theorem etcd_compactMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs 
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodNRMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.CompactionRequest) -∗
       (pbCompactionRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbCompactionRequest]; iexact Hl
@@ -311,7 +311,7 @@ theorem etcd_compactMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs 
     pbCompactionResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩

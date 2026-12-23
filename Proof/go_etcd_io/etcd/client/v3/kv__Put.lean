@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `kv.Put` for any spec registered for `Put` (`kv.Put.specG`): `kv.Do` of `OpPut` at the spec,
 the other two methods' specs unused (`doRunGen`'s put case). -/
-theorem kv.Put.wp_generic
+theorem kv.Put.wp_proofGeneric
     (wp_OpPut : OpPut.spec (GF := GF) (hG := hG))
     (wp_Do : kv.Do.specG (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
@@ -93,7 +93,7 @@ theorem kv.Put.wp_generic
         · iright
           iexact hctx
         · ileft
-          iapply ifcErrOut_notin
+          iapply ifcErrOutA_notin
           unfold notHandlerErr go_etcd_io.etcd.cache.v3.notDescIn
           isplitr
           · ipureintro; exact h
@@ -105,9 +105,9 @@ theorem kv.Put.wp_generic
       iframe #
       ipureintro
       exact ⟨(Herr'.2 Hne).1, (Herr'.2 Hne).2, Hnull⟩
-    · -- the description `ContextError` keeps is the attempt's (`ifcErrOut`'s)
+    · -- the description `ContextError` keeps is the attempt's (`ifcErrOutA`'s)
       ihave Heo1 := Heo $$ %(⟨Ht, Hne⟩)
-      iunfold ifcErrOut at Heo1
+      iunfold ifcErrOutA at Heo1
       icases Heo1 with ⟨%d, #Hd, Heo1⟩
       wp_apply wp_ContextError ci cd err d $$ [$Hse $Hd] as %err' ⟨%Herr', #Hse', #Hclw, #Hd', -⟩
       · iframe #; ipureintro; exact fun _ => Hce'
@@ -120,7 +120,7 @@ theorem kv.Put.wp_generic
         · icases Hd' with (%hd | #Hd2)
           · exact absurd hd Hne
           ileft
-          iapply (ifcErrOut_intro _ _ _ _ d) $$ Hd2 Heo1
+          iapply (ifcErrOutA_intro _ _ _ _ d) $$ Hd2 Heo1
         · iright
           iexact hctx
       unfold putCallOut
@@ -130,7 +130,7 @@ theorem kv.Put.wp_generic
       exact ⟨(Herr'.2 Hne).1, (Herr'.2 Hne).2, Hnull⟩
 
 
-/-- `kv.Put` on a `*kv` of the members (`kv.Put.specM`, D44): `kv.Put.wp_generic` at the members'
+/-- `kv.Put` on a `*kv` of the members (`kv.Put.specM`, D44): `kv.Put.wp_proofGeneric` at the members'
 plain spec at every metadata (`GrpcSpec.md (kvPutSpec ms)`), registered by `isKV`'s registrations
 (`kvRegs_rpcPut`) and met by the caller's side (`putSpec_of`). -/
 theorem kv.Put.wp_members

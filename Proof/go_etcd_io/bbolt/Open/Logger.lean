@@ -69,7 +69,7 @@ theorem discardLogger_logPtrTyped :
 
 omit hos in
 /-- **`getDiscardLogger()`**: `discardLogger`'s value, a `logPtrTyped` `boltLogger`. -/
-theorem getDiscardLogger.wp_spec :
+theorem getDiscardLogger.wp_proofSpec :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt }}
       (App (Val #(functions getDiscardLogger [])) (Val #()))
     {{ (lg : GoInterface), RET #lg; globalAddr discardLogger ↦□ lg ∗ boltLogger lg ∗

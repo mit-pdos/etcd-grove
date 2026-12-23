@@ -2,10 +2,10 @@
 Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swift/GetDescOwner.lean (lab master 915f964, run swift-n2nofast-1; notes/dsv-swiftpaxos.md).
 -/
 /-
-**`wp_coreO`: `r.getCmdDesc(y, nil, nil)` from an owner record** (round O1, sv-swa; D59 (3); plan
+**`wp_proofCoreO`: `r.getCmdDesc(y, nil, nil)` from an owner record** (round O1, sv-swa; D59 (3); plan
 R8.2 (6); table §3R10.7 T14's nested lookup, §3R11.15 `depSpecR`): `depSpecR (x.dcK … rp g k)`
 for both owner kinds, under the Löb bundle's hypothesis `□ ▷ handleDescR` (DescBundle.lean), which
-the creation's `go r.handleDesc(desc, cmdId)` uses (`wp_fork`). `wp_coreD` (GetDescWith.lean) is
+the creation's `go r.handleDesc(desc, cmdId)` uses (`wp_fork`). `wp_proofCoreD` (GetDescWith.lean) is
 the template; the differences are the creator's resources:
 - the not-stopped witness is the owner's loan token (`envK`), not the run loop's `γst` half;
 - `r.cmdDescs` is loaded from `envK`'s `descX q` (R9-1);
@@ -44,7 +44,7 @@ variable [sync.Assumptions] [github_com.orcaman.concurrent_map.Assumptions] [hoo
 set_option goose.wp.extras true
 
 /-- **`depSpecR` at an owner record** (round O1): see the file header. -/
-theorem swift.Replica.getCmdDescWith.wp_coreO (γ0 : sp.Names) (γc γm : GName) (x : swift.RunX)
+theorem swift.Replica.getCmdDescWith.wp_proofCoreO (γ0 : sp.Names) (γc γm : GName) (x : swift.RunX)
     (wp_Str : swift.CommandId.String.specS x.str) (hinj : Function.Injective x.str)
     (wp_HasV : ∀ dm γdl, swift.cmapHasV.spec dm γdl)
     (wp_Upsert : github_com.orcaman.concurrent_map.ConcurrentMap.UpsertVL.spec (GF := netDistGF))
@@ -569,7 +569,7 @@ theorem swift.Replica.getCmdDescWith.wp_coreO (γ0 : sp.Names) (γc γm : GName)
     ileft
     ipureintro; rfl
 
-/-- **`depAll` under the bundle's hypothesis** (round O1): `wp_coreO` at every owner record. -/
+/-- **`depAll` under the bundle's hypothesis** (round O1): `wp_proofCoreO` at every owner record. -/
 theorem swift.depAll_of_coreO (γ0 : sp.Names) (γc γm : GName) (x : swift.RunX)
     (wp_Str : swift.CommandId.String.specS x.str) (hinj : Function.Injective x.str)
     (wp_HasV : ∀ dm γdl, swift.cmapHasV.spec dm γdl)
@@ -581,7 +581,7 @@ theorem swift.depAll_of_coreO (γ0 : sp.Names) (γc γm : GName) (x : swift.RunX
   iunfold swift.depAll
   imodintro
   iintro %rp %g %k
-  iapply (swift.Replica.getCmdDescWith.wp_coreO γ0 γc γm x wp_Str hinj wp_HasV wp_Upsert wp_newDesc
+  iapply (swift.Replica.getCmdDescWith.wp_proofCoreO γ0 γc γm x wp_Str hinj wp_HasV wp_Upsert wp_newDesc
     rp g k)
   iexact IH
 

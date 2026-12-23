@@ -25,7 +25,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [log.Assumptions] [examples.craqnet.Assumptions] [store.Assumptions] [store.kv.Assumptions] [transport.Assumptions] [transport.netrpc.Assumptions] [node.Assumptions] [coordinator.Assumptions] [LogSpecs GF]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 
-theorem wp_LatestVersion (Hread : read.spec (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
+theorem node.Node.LatestVersion.wp_proof (Hread : read.spec (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
     (k : GoString) (Q : KvM.Output → IProp GF) (Φ : val → IProp GF) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.node -∗
       isNode cfg n a -∗ opAU cfg.γ (.get k) Q -∗

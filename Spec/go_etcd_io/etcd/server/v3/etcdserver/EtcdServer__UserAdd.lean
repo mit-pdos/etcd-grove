@@ -73,21 +73,16 @@ abbrev EtcdServer.UserAdd.spec : Prop :=
 
 /-- **What a mode-`on` `UserAdd` of `name` answers** (`adminOutOn` for the request the handler
 proposed, some model `m` of it with the name `name`, the password choice `b` and a password choice
-that cannot fail). -/
+that cannot fail). `Hh` is the client's update as the proposal
+holds it, back after an error (`adminOutOn`). -/
 def userAddOutOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString) (F : mvcc.Log)
     (name : GoString)
-    (b : Bool) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (l : Loc) (err : GoInterface) :
-    IProp GF :=
+    (b : Bool) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
+    (Hh : IProp GF) (l : Loc) (err : GoInterface) : IProp GF :=
   iprop(∃ m : apply.UserAddModel, ⌜m.name = name ∧ m.noPassword = b ∧ m.pwSure⌝ ∗
     adminOutOn s E ρ tok (irrUserAdd m) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserAdd m) Q L₀)
+        Hh
       etcdserverpb.AuthUserAddResponse.ty l err)
-
-/-- **A mode-`on` `UserAdd`'s client update of the auth history** (5b): `histAu` for every model of
-the request the handler may propose (the name `name`, the password choice `b`, sure). -/
-def userAddHistAu (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (name : GoString) (b : Bool) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) : IProp GF :=
-  iprop(∀ m : apply.UserAddModel, ⌜m.name = name ∧ m.noPassword = b ∧ m.pwSure⌝ →
-    adminHistAu s E ρ tok (irrUserAdd m) Q L₀)
 
 end spec
 

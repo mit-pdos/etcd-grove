@@ -60,7 +60,7 @@ theorem errStrOk_of_osErrKnown (err : GoInterface) :
       iexact HT
     ipureintro; exact hm
 
-/-- **`errStrOk_of_osErrKnown` for an error that may be `nil`** (#88 W3e): what `os.File.Write.wp_longK`/
+/-- **`errStrOk_of_osErrKnown` for an error that may be `nil`** (#88 W3e): what `os.File.Write.wp_proofLongK`/
 `wp_emptyK` give (`fmtErrorOkOrNil`, `osErrKnown`) is `errStrOk`. -/
 theorem errStrOk_of_osErrKnownOrNil (err : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.syscall ⊢

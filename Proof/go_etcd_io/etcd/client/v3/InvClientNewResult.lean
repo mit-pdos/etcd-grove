@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvClientNew
 public import Proof.go_etcd_io.etcd.client.v3.InvWatcherCore
 public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
 public import Proof.go_etcd_io.etcd.client.v3.InvLessor
+public import Proof.go_etcd_io.etcd.client.v3.InvClientClose
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.go_etcd_io.etcd.client.v3.InvOnce
 public import Proof.context.LibKeysChain
@@ -226,7 +227,9 @@ def isNewClient [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assump
     (∃ (conn ap : Loc), clientF cl go!"conn" ↦□ conn ∗
       clientF cl go!"Auth" ↦□
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty) #ap : GoInterface) ∗
-      authObjAtC ap conn eps))
+      authObjAtC ap conn eps) ∗
+    -- (#102 item 12, 2026-12-22) it can be closed (`Client.Close`)
+    clientCloseAt cl)
 
 instance isNewClient_persistent [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (cl : Loc) (eps : List GoString) (V : WEnv GF) : Persistent (isNewClient cl eps V) := by
@@ -279,7 +282,7 @@ theorem authObjAtC_agree (api conn conn' : Loc) (addr addr' : List GoString) :
 open Iris.ProofMode in
 /-- **A one-attempt client's `Auth` makes one attempt** (#101 item 6 D, 2026-12-21): `New`'s client `cl` with
 `onceClient cl` has its `*authClient` `ap` over a one-attempt connection (`etcdConnOnce`) to its endpoints: `ap`'s
-connection is `cl`'s `conn` field (`isNewClient`'s last conjunct), whose interceptor `onceClient` gives. -/
+connection is `cl`'s `conn` field (`isNewClient`'s last but one conjunct), whose interceptor `onceClient` gives. -/
 theorem isNewClient_once [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (cl ap conn : Loc) (eps : List GoString) (V : WEnv GF) :
     isNewClient cl eps V ∗ onceClient cl ∗
@@ -288,7 +291,7 @@ theorem isNewClient_once [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3r
       authObjAtC ap conn eps ⊢ etcdConnOnce conn eps := by
   iintro ⟨#Hnc, #Ho, #Haf, #Hobj⟩
   iunfold isNewClient at Hnc
-  icases Hnc with ⟨-, -, -, -, -, -, -, -, -, -, %connL, %apL, #HcL, #HaL, #HobjL⟩
+  icases Hnc with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%connL, %apL, #HcL, #HaL, #HobjL⟩, -⟩
   ihave %Hag := typedPointsto_agree_wand _ _ _ _ _ $$ Haf HaL
   have hap : apL = ap := by
     have h := ((interface_mkOk_inj _ _ _ _).1 Hag).2
@@ -325,6 +328,14 @@ theorem isNewClient_onceOf [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v
   iunfold isNewClient at Hnc
   icases Hnc with ⟨-, -, -, -, -, -, -, -, -, #H1, -⟩
   iapply H1 $$ %cfg Hcfg %h1
+
+/-- **`New`'s client can be closed** (#102 item 12, 2026-12-22): what `Client.Close` takes. -/
+theorem isNewClient_close [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (cl : Loc) (eps : List GoString) (V : WEnv GF) :
+    isNewClient cl eps V ⊢ clientCloseAt cl := by
+  unfold isNewClient
+  iintro ⟨-, -, -, -, -, -, -, -, -, -, -, #H⟩
+  iexact H
 
 /-- **`New`'s client keeps its endpoints** (Q1 (c), 2026-11-05): what `Endpoints()` returns. -/
 theorem isNewClient_endpoints [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]

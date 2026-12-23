@@ -8,7 +8,7 @@ the mux's lock held for writing), so it is owned outright, not shared through th
   to); `idxRep ix R`: the index at `ix` (its `segments` map, every value such a slice with its
   capacity, and its `multis`). `idxRep_mono`: registering more patterns keeps it.
 * `wp_index_addPattern`: `idx.addPattern(pat)` of a literal pattern: the index of `p :: R`.
-* `wp_possiblyConflictingPatterns_lit`: over a callback `f` that returns `nil` for every pattern
+* `routingIndex.possiblyConflictingPatterns.wp_proofLit`: over a callback `f` that returns `nil` for every pattern
   of the index (`noConflictFn`), `idx.possiblyConflictingPatterns(pat, f)` returns `nil`.
 -/
 module
@@ -314,7 +314,7 @@ theorem wp_index_addPattern (ix pp : Loc) (R : List (List w8)) (p : List w8) (hp
     cases h : (pathSegs p).getLast? with
     | none => exact absurd (List.getLast?_eq_none_iff.mp h) (pathSegs_ne_nil p hp)
     | some x => exact ⟨x, rfl⟩
-  wp_apply wp_lastSegment pp p x hx $$ [$Hpr]
+  wp_apply pattern.lastSegment.wp_proof pp p x hx $$ [$Hpr]
   cases x with
   | multi =>
     simp only [segVal]
@@ -471,7 +471,7 @@ local macro "pcp_end" : tactic => `(tactic| (
 
 /-- `idx.possiblyConflictingPatterns(pat, f)` of a literal pattern, over a callback that returns
 `nil` for every pattern of the index: `nil`. -/
-theorem wp_possiblyConflictingPatterns_lit (ix pp : Loc) (f : GoFunc) (R : List (List w8))
+theorem routingIndex.possiblyConflictingPatterns.wp_proofLit (ix pp : Loc) (f : GoFunc) (R : List (List w8))
     (p : List w8) (hp : litPat p) :
     {{ idxRep (GF := GF) (hG := hG) ix R ∗ patRep pp p ∗ noConflictFn f R }}
       (App (App (Val (ix @!! go.GoType.PointerType net.http.routingIndex.ty @!!
@@ -502,11 +502,11 @@ theorem wp_possiblyConflictingPatterns_lit (ix pp : Loc) (f : GoFunc) (R : List 
       have hmem : Seg.lit t ∈ pathSegs p := List.mem_of_getLast? hx
       have := (lit_mem_pathSegs p (.inr hp.1) t hmem (W8 47) (by rw [ht]; simp)).1
       exact this rfl
-  wp_apply wp_lastSegment pp p x hx $$ [$Hpr]
+  wp_apply pattern.lastSegment.wp_proof pp p x hx $$ [$Hpr]
   rw [decide_eq_false (show (segVal x).s' ≠ [47#8] from hxs)]
   try wp_auto
   rename_i iv_ptr
-  irename : iv_ptr ↦ zero_val w64 => iv
+  irename : iv_ptr ↦ _root_.Perennial.zero_val w64 => iv
   ihave %Hslen := ownSlice_len _ _ _ $$ Hsl
   ihave HI : (∃ (j : w64) (sv : net.http.segment) (ivv : w64) (lmv wmv : GoSlice) (mn : w64)
       (hl : Bool),
@@ -517,9 +517,9 @@ theorem wp_possiblyConflictingPatterns_lit (ix pp : Loc) (f : GoFunc) (R : List 
   · iexists W64 0, _, _, _, _, _, _
     iframe
     isplitl []
-    · imodintro; rw [show (zero_val GoSlice) = slice.nil from rfl]; iapply slIdx_nil
+    · imodintro; rw [show (_root_.Perennial.zero_val GoSlice) = slice.nil from rfl]; iapply slIdx_nil
     isplitl []
-    · imodintro; rw [show (zero_val GoSlice) = slice.nil from rfl]; iapply slIdx_nil
+    · imodintro; rw [show (_root_.Perennial.zero_val GoSlice) = slice.nil from rfl]; iapply slIdx_nil
     ipureintro; word
   wp_for HI
   icases Hlm with #Hlm

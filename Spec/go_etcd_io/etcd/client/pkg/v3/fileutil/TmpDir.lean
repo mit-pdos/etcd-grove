@@ -26,7 +26,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 
 /-- **What a temporary directory's entry `e` holds, owned**: nothing, or a directory of files, whose
 whole claim is held, with what its `.touch` holds (nothing, or a file whole, `WalFs.tmpEnt`: a leftover
-probe of `fileutil.IsDirWriteable`, which `CreateDirAll`'s probe truncates, `os.OpenFile.wp_truncS`
+probe of `fileutil.IsDirWriteable`, which `CreateDirAll`'s probe truncates, `os.OpenFile.wp_proofTruncS`
 taking the file whole; ledger 2026-11-14, "a leftover `.touch` needs its file", adopted on `wal-leaf5`:
 only `.touch`'s file, the one a callee changes; the other files are only unlinked, `RemoveAll`, which
 needs none). -/

@@ -50,7 +50,7 @@ theorem kvOrdering.Get.wp_proof
   wp_apply wp_getPrevRev kv R $$ [$Hlt] as %prev ⟨Hlt, #HRp⟩
   · iframe #
   try wp_auto
-  wp_apply (opGet_res wp_NewOp key sl opts Rs) $$ [$HRs] as %opv ⟨#Hat, HRs⟩
+  wp_apply (OpGet.wp_proofRes wp_NewOp key sl opts Rs) $$ [$HRs] as %opv ⟨#Hat, HRs⟩
   · iframe #; ipureintro; exact Hnp
   try wp_auto
   wp_for
@@ -78,7 +78,7 @@ theorem kvOrdering.Get.wp_proof
     ipureintro; exact ⟨Hkey, Hsz⟩
   try simp only [ht4, ↓reduceIte]
   ihave Hout := (doOutV_get (GF := GF) Ht) $$ Hout
-  ihave ⟨Hout, #Hseen⟩ := getOutV_ordQ p (opGetModel key opts) R V (sint.Z prev) Q r.get' err Hser $$ Hout
+  ihave ⟨Hout, #Hseen⟩ := getOutV_ordQ γ p (opGetModel key opts) R V (sint.Z prev) Q r.get' err Hser $$ Hout
   try wp_auto
   cases err with
   | ok e =>

@@ -173,7 +173,7 @@ theorem wrapError_methods :
   · rw [h2]; try simp [go.methodSetLookup]
 
 /-- `(*fmt.wrapError).Unwrap` returns its `err` field. -/
-theorem wp_wrapError_Unwrap (l : Loc) (c : GoInterface) :
+theorem fmt.wrapError.Unwrap.wp_proof (l : Loc) (c : GoInterface) :
     {{ (l.[fmt.wrapError, go!"err"] ↦□ c : IProp GF) }}
       (App (Val #(methods (go.GoType.PointerType _root_.Perennial.fmt.wrapError.ty) go!"Unwrap" #l)) (Val #()))
     {{ RET #c; True }} := by
@@ -201,7 +201,7 @@ theorem wrap_errorIsTree (S : GoError → Prop) (M : GoInterfaceOk → Prop) (ta
     isplitr
     · ipureintro; intro h; cases h
     iintro !> %Φ - HΦ
-    wp_apply wp_wrapError_Unwrap l c $$ [Hc]
+    wp_apply fmt.wrapError.Unwrap.wp_proof l c $$ [Hc]
     · iexact Hc
     iapply HΦ
     ipureintro
@@ -397,7 +397,7 @@ theorem errIsYes_wrapsTo [ErrorStringLeaf] (w : GoInterfaceOk) (x : Loc) :
         isplitr
         · ipureintro; trivial
         iintro !> %Ψ - HΨ
-        wp_apply wp_wrapError_Unwrap l _ $$ [Hc]
+        wp_apply fmt.wrapError.Unwrap.wp_proof l _ $$ [Hc]
         · iexact Hc
         iintro -
         iapply HΨ

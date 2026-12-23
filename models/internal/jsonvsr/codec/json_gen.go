@@ -587,7 +587,13 @@ func jdecMember_events_Event(b []byte, i uint64, key string, p *events.Event, e 
 		return k
 	}
 	if key == "data" {
-		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: decoding into an interface (any)
+		var k uint64
+		j, c := jsoncodec.At(b, i)
+		if c != 'n' || p.Data != nil {
+			jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: decoding into an interface (any): not null into a nil one
+		}
+		k = j + 4
+		return k
 	}
 	if jsoncodec.FoldEq(key, "@type") {
 		var k uint64
@@ -601,7 +607,13 @@ func jdecMember_events_Event(b []byte, i uint64, key string, p *events.Event, e 
 		return k
 	}
 	if jsoncodec.FoldEq(key, "data") {
-		jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: decoding into an interface (any)
+		var k uint64
+		j, c := jsoncodec.At(b, i)
+		if c != 'n' || p.Data != nil {
+			jsoncodec.Stuck() // MODEL: not modelled (stuck): json model: decoding into an interface (any): not null into a nil one
+		}
+		k = j + 4
+		return k
 	}
 	return jsoncodec.ValueEnd(b, jsoncodec.SkipSpace(b, i))
 }

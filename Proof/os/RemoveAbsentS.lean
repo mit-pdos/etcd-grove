@@ -170,7 +170,7 @@ theorem os.Remove.wp_proofAbsentS : os.Remove.specAbsentS (GF := GF) (hG := hG) 
   try wp_auto
   rw [recv_eq_func_mk]
   -- the unlink loop
-  wp_apply (os.wp_ignoringEINTR _
+  wp_apply (os.ignoringEINTR.wp_proof _
     iprop(name_ptr ↦ child d b ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j N dqn h)
     (fun e => iprop(⌜e ≠ W64 0⌝ ∗ ⌜FsNoErrAt (child d b) → e = ENOENT⌝ ∗ name_ptr ↦ child d b ∗
       osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j N dqn h)))
@@ -194,7 +194,7 @@ theorem os.Remove.wp_proofAbsentS : os.Remove.specAbsentS (GF := GF) (hG := hG) 
     wp_apply +noauto Fs.wp_osUnlinkSN_noneW R d b j N dq dqn h t s0 qc hb hbN hn
       CoPset.subseteq_top CoPset.subseteq_top $$ Hos Hsi Hp Hn Hk as %e %he %hw Hperm Hp Hn
     try wp_auto
-    wp_apply wp_errnoErr
+    wp_apply errnoErr.wp_proof
     try wp_auto
     iapply HΦ'
     try dsimp only
@@ -215,7 +215,7 @@ theorem os.Remove.wp_proofAbsentS : os.Remove.specAbsentS (GF := GF) (hG := hG) 
   try wp_auto
   rw [recv_eq_func_mk]
   -- the rmdir loop
-  wp_apply (os.wp_ignoringEINTR _
+  wp_apply (os.ignoringEINTR.wp_proof _
     iprop(name_ptr ↦ child d b ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j N dqn h)
     (fun e1 => iprop(⌜e1 ≠ W64 0⌝ ∗ ⌜FsNoErrAt (child d b) → e1 = ENOENT⌝ ∗ name_ptr ↦ child d b ∗
       osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j N dqn h)))
@@ -239,7 +239,7 @@ theorem os.Remove.wp_proofAbsentS : os.Remove.specAbsentS (GF := GF) (hG := hG) 
     wp_apply +noauto Fs.wp_osRmdirSN_noneW R d b j N dq dqn h t1 s1 qc hb hbN hn
       CoPset.subseteq_top CoPset.subseteq_top $$ Hos Hsi Hp Hn Hk1 as %e1 %he1 %hw1 Hperm Hp Hn
     try wp_auto
-    wp_apply wp_errnoErr
+    wp_apply errnoErr.wp_proof
     try wp_auto
     iapply HΦ'
     try dsimp only

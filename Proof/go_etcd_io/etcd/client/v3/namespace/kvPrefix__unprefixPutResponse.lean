@@ -41,7 +41,7 @@ theorem kvPrefix.unprefixPutResponse.wp_proof :
     iunfold prevKvK at Hprev
     icases Hprev with ⟨%Hn, Hkv⟩
     iunfold kvIsK at Hkv
-    icases Hkv with ⟨%ksl, %vsl, HK, #Hk, #Hc, #Hm, #Hver, #Hval, #Hvs, #Hl, %Hpn⟩
+    icases Hkv with ⟨%ksl, %vsl, HK, #Hk, Hcap, #Hc, #Hm, #Hver, #Hval, #Hvs, #Hl, %Hpn⟩
     ihave %Hkl := ownSlice_len _ _ _ $$ Hk
     ihave %Hkw := ownSlice_wf _ _ _ $$ Hk
     have hql : q.length ≤ v.key.length := hlen v rfl
@@ -62,6 +62,8 @@ theorem kvPrefix.unprefixPutResponse.wp_proof :
       rw [h1, ← Hkl.1]
       simp [subslice, EtcdKv.unpfx]
     rw [hsub]
+    ihave Hcap := (ownSliceCap_slice (V := w8) ksl (W64 (q.length : Int)) (DFrac.own 1)
+      ⟨Hsb.1, Hsb.2.1, Hsb.2.2⟩).1 $$ Hcap
     iapply HΦ
     unfold prevKvK
     simp only [Option.map_some]
@@ -72,6 +74,7 @@ theorem kvPrefix.unprefixPutResponse.wp_proof :
     simp only [EtcdKv.unpfx]
     isplitl [HK]
     · iexact HK
+    iframe Hcap
     iframe #
     ipureintro; exact Hpn
 

@@ -324,12 +324,14 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
     imod kvResTok_alloc (GF := GF) with ⟨%γg, Htokg⟩
     wp_apply hRR ctx1 _ tok «$a1_ptr» rq
         (fun _ L => iprop(kvRes γc (Q i) (kvModelSt ρ.kv L) ∗
-          grantOutK ρ.kv rq ((oτ0.getD 0 : Nat) : Rat) γg L)) [] rfl
+          grantOutK ρ.kv rq ((oτ0.getD 0 : Nat) : Rat) γg L)) iprop(True) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hlt Hrd Hc Header Hgo Hdo Hau] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
       isplitl [Hgo Hdo Hau]
-      · iapply reqPropOkMC_intro
+      · isplit
+        · itrivial
+        iapply reqPropOkMC_intro
         iunfold reqPropOkM
         try dsimp only
         isplitr
@@ -455,17 +457,20 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
     ispecialize Hperm $$ %i
     imod Hcred with Hc
     imod kvResTok_alloc (GF := GF) with ⟨%γg, Htokg⟩
-    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (grantQhOn ρ.kv i ttl γc γg ((oτ0.getD 0 : Nat) : Rat) Q) [] rfl
+    ihave Hperm := leaseGrantPermit_reqPropOk ρ.raft ρ.kv Gc Gc i ttl Q γc γg ((oτ0.getD 0 : Nat) : Rat)
+      (fun _ => BIBase.Entails.rfl) Hgp $$ [Hperm Hgo]
+    · iframe Hperm Hgo
+      iintro %_; iexact Hrt
+    icases Hperm with ⟨%L₀, Hperm⟩
+    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (grantQhOn ρ.raft.raft.log ρ.kv i ttl γc γg ((oτ0.getD 0 : Nat) : Rat) Q L₀) iprop(True) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hlt Hrd Hc Header Hgo Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
+        $$ [Hlt Hrd Hc Header Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
-      isplitl [Hgo Hperm]
-      · iapply reqPropOkMC_of_conv _ ρ.raft ρ.kv _ Gc
-        iframe HGc
-        iapply leaseGrantPermit_reqPropOk ρ.raft ρ.kv Gc Gc i ttl Q γc γg ((oτ0.getD 0 : Nat) : Rat)
-          (fun _ => BIBase.Entails.rfl) Hgp
-        iframe Hperm Hgo
-        iintro %_; iexact Hrt
+      isplitl [Hperm]
+      · isplit
+        · itrivial
+        iapply reqPropOkMC_of_conv _ ρ.raft ρ.kv _ Gc
+        iframe HGc Hperm
       iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, -, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, -⟩)
@@ -496,7 +501,7 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
       -- the client's result: a grant is always granted
       iunfold grantQhOn at HQq
       iunfold grantedRes at HQq
-      icases HQq with ⟨(⟨-, #HQr⟩ | %Hng), #Hout⟩
+      icases HQq with ⟨(⟨-, #HQr⟩ | ⟨%Hng, -⟩), #Hout⟩
       rotate_left
       · exact absurd (grantedAt_grant _ _ _ Hk') Hng
       imod kvRes_take γc (Q i) _ ⊤ CoPset.subseteq_top $$ HQr Htok Hlc1 with HQ

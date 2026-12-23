@@ -37,6 +37,8 @@
 
 ## (3) Build's error arm narrowed to `∃ e, err = ok e ∗ fmt.stringMethodSpec e "Error"`
 
+(Superseded 2026-12-22: the error arm was unsound with `Invoke`'s axiom and is gone, `resolver-build-error.md`.)
+
 - **Producers** must now prove more, which is sound:
   - etcd's `EtcdManualResolver.Build` is a proved theorem, and it never errs.
   - A program's own builder must prove `grpcResolverAt`, so it carries the new obligation itself.

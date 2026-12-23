@@ -39,7 +39,7 @@ of the flag and the cache (`authWR`'s, `authWRxB`'s at their values): `Authentic
 (`IsAuthEnabled` reads the flag under `enabledMu`'s read lock), so they are the frame `F`. Its error
 is `nil` or one of the package's. (zeldovich-4, codex-1 #92 7688440732) Of the backend's contract only `GetUser`
 (`authGetUserOk`): `spec`'s caller projects it out of the write contract (`authGetUserOk_of_wbackendOk`). -/
-theorem auth.authStore.Authenticate.wp_core
+theorem auth.authStore.Authenticate.wp_proofCore
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.spec (GF := GF) (hG := hG))
     (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG))
     (h_redactToken : auth.redactToken.spec (GF := GF) (hG := hG))
@@ -57,7 +57,7 @@ theorem auth.authStore.Authenticate.wp_core
         (Val #ctx)) (Val #username)) (Val #password))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ enabledRd st M ∗
         authOwn M hs ∗ (aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authGetUserOk be M T) ∗
-        T ∗ F ∗ (⌜err = GoInterface.nil⌝ ∨ ∃ e : AuthErr, authErrOf e err) ∗
+        T ∗ F ∗ (⌜err = GoInterface.nil⌝ ∨ ∃ e : AuthErr, ⌜e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ authErrOf e err) ∗
         authenticated M hs username resp err }} := by
   wp_start as ⟨#Hinv, Hen, Hown, ⟨Hbe, #Hbeok⟩, HT, HF, Hcs, Hctx⟩
   icases authErrVar_of_init .authNotEnabled $$ Hpkg with ⟨%eNE, #HeNE⟩
@@ -87,7 +87,7 @@ theorem auth.authStore.Authenticate.wp_core
     iframe Hen Hown
     iframe Hbe Hbeok HT HF
     isplitr
-    · iright; iexists .authNotEnabled; iexact HfNE
+    · iright; iexists .authNotEnabled; iframe HfNE; ipureintro; decide
     iunfold authenticated
     ileft
     isplitr
@@ -117,7 +117,7 @@ theorem auth.authStore.Authenticate.wp_core
     iframe Hen Hown
     iframe Hbe Hbeok HT HF
     isplitr
-    · iright; iexists .authFailed; iexact HfAF
+    · iright; iexists .authFailed; iframe HfAF; ipureintro; decide
     iunfold authenticated
     ileft
     isplitr
@@ -154,12 +154,12 @@ theorem auth.authStore.Authenticate.wp_core
       iframe Hen Hown
       iframe Hbe Hbeok HT HF
       isplitr
-      · iright; iexists e; iexact He
+      · iright; iexists e; iframe He; ipureintro; exact HeNE.2
       iunfold authenticated
       ileft
       isplitr
       · ipureintro; exact ⟨by simp, rfl⟩
-      iapply (auth.notEnabled_of_authErr_ne M e HeNE _) $$ Hpkg He
+      iapply (auth.notEnabled_of_authErr_ne M e HeNE.1 _) $$ Hpkg He
     | nil =>
       icases Htok with (⟨-, #Htok, %Htip⟩ | ⟨%Hne, -⟩)
       rotate_left
@@ -245,7 +245,7 @@ theorem auth.authStore.Authenticate.wp_core
       iframe Hen Hown
       iframe Hbe Hbeok HT HF
       isplitr
-      · iright; iexists .authFailed; iexact HfAF
+      · iright; iexists .authFailed; iframe HfAF; ipureintro; decide
       iunfold authenticated
       ileft
       isplitr
@@ -273,12 +273,12 @@ theorem auth.authStore.Authenticate.wp_core
       iframe Hen Hown
       iframe Hbe Hbeok HT HF
       isplitr
-      · iright; iexists e; iexact He
+      · iright; iexists e; iframe He; ipureintro; exact HeNE.2
       iunfold authenticated
       ileft
       isplitr
       · ipureintro; exact ⟨by simp, rfl⟩
-      iapply (auth.notEnabled_of_authErr_ne M e HeNE _) $$ Hpkg He
+      iapply (auth.notEnabled_of_authErr_ne M e HeNE.1 _) $$ Hpkg He
     | nil =>
       icases Htok with (⟨-, #Htok, %Htip⟩ | ⟨%Hne, -⟩)
       rotate_left
@@ -367,7 +367,7 @@ theorem auth.authStore.Authenticate.wp_proof
   icases Hcs with ⟨Hcs, -, -⟩
   icases Hbe with ⟨Hbe, #Hok⟩
   ihave #Hgu := auth.authGetUserOk_of_wbackendOk be M P f T Wb _ BL $$ Hok
-  iapply (auth.authStore.Authenticate.wp_core h_IsAuthEnabled h_Revision h_redactToken h_String
+  iapply (auth.authStore.Authenticate.wp_proofCore h_IsAuthEnabled h_Revision h_redactToken h_String
       h_Check h_Write st R M T iprop(enabledHalf st M ∗ cacheHalf st M) hs Pre Post ctx
       username password be) $$ [$Hpkg $Hinv $Hen $Hown $Hbe $HT $Hcs $Hctx Henh Hca]
   · iframe Henh Hca Hgu
@@ -377,7 +377,7 @@ theorem auth.authStore.Authenticate.wp_proof
   iframe HPP Hen Hown Hau
   iunfold authWR; iframe HT Henh Hca; iexists be; iframe Hbe Hok
 
-/-- **`Authenticate.specTB`** (C1's A2): `wp_core` with the halves at their values as the frame. -/
+/-- **`Authenticate.specTB`** (C1's A2): `wp_proofCore` with the halves at their values as the frame. -/
 theorem auth.authStore.Authenticate.wp_tieB
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.spec (GF := GF) (hG := hG))
     (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG))
@@ -390,7 +390,7 @@ theorem auth.authStore.Authenticate.wp_tieB
   iintro %Φ ⟨#Hpkg, #Hinv, Hen, Hown, HWR, Hcs, Hctx⟩ HΦ
   iunfold authWRxU at HWR
   icases HWR with ⟨Hbe, HT, Hfl, #Hev, Hca, #Hsn⟩
-  iapply (auth.authStore.Authenticate.wp_core h_IsAuthEnabled h_Revision h_redactToken h_String
+  iapply (auth.authStore.Authenticate.wp_proofCore h_IsAuthEnabled h_Revision h_redactToken h_String
       h_Check h_Write st R M T iprop(flagAt st M b0 ∗ cacheAt st M sc0) hs Pre Pre ctx
       username password be) $$ [$Hpkg $Hinv $Hen $Hown $Hbe $HT $Hcs $Hctx Hfl Hca]
   · iframe Hfl Hca

@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 (`authObjAtC`): `auth.remote.UserChangePassword(ctx, &pb.AuthUserChangePasswordRequest{Name: name, Password: password},
 auth.callOpts...)`, the error through `ContextError`: the call's answer (`authCallOut`), for
 a spec `Spec` the server registered for the method and the caller's
-`adminPre conn addr (attemptPre conn om Spec m Q)` (persistent, or ordinary on a one-attempt connection) (`metadata.outMD ci om`) at the request's model `m`. The strings it sends total at most `2 ^ 30`
+`adminPre conn addr (fun Ψ => attemptPre conn om Spec m Q Ψ)` (persistent, or ordinary on a one-attempt connection or given back after a refusal) (`metadata.outMD ci om`) at the request's model `m`. The strings it sends total at most `2 ^ 30`
 bytes (`strsSizeOk`; 2026-10-30: the request's encoding is below `grpcMsgMax`). -/
 abbrev authClient.UserChangePassword.spec : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
@@ -35,7 +35,7 @@ abbrev authClient.UserChangePassword.spec : Prop :=
     (Spec : GrpcSpecMd (GF := GF) pbAuthUserChangePasswordRequest pbAuthUserChangePasswordResponse) (Q : Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (authObjAtC api conn addr ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/UserChangePassword" Spec ∗
-      metadata.outMD ci om ∗ adminPre conn addr (attemptPre conn om Spec (⟨name, password, [], []⟩ : EtcdPb.AuthUserChangePasswordReqC) (fun _ => Q ())) ∗
+      metadata.outMD ci om ∗ adminPre conn addr (fun Ψ => attemptPre conn om Spec (⟨name, password, [], []⟩ : EtcdPb.AuthUserChangePasswordReqC) (fun _ => Q ()) Ψ) ∗
       ⌜strsSizeOk [name, password]⌝) }}
     (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!! go!"UserChangePassword")) (Val #(GoInterface.ok ci))) (Val #name)) (Val #password))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (authCallOut Q resp err) }}

@@ -47,7 +47,7 @@ set_option hygiene false in
 macro "reg_oneR" : tactic => `(tactic| (
   wp_alloc_auto
   try wp_auto
-  wp_apply rpc.wp_Register $$ [Ht] as Ht
+  wp_apply rpc.Table.Register.wp_proofCore $$ [Ht] as Ht
   · iexact Ht
   try wp_auto
   try isimp only at Hcs))

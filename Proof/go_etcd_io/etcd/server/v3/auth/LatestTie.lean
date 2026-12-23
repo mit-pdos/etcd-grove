@@ -585,7 +585,7 @@ abbrev auth.authStore.RoleRevokePermission.specTB : Prop :=
 C1's A2, 2026-10-28): the apply thread's form, as the admin steps' `X.specTB`. It writes nothing,
 so the halves come back at their values (`b0`, `sc0`). `IsAuthEnabled` read-locks `enabledMu`: a
 reader slot (`enabledRd`), given back; its error is one of the package's (`ErrAuthNotEnabled`,
-`ErrAuthFailed`, or the provider's `assign`'s, `tokenProviderOk`). (The margin: the tie makes the flag `IsAuthEnabled`
+`ErrAuthFailed`, or the provider's `assign`'s, `tokenProviderOk`), never `ErrPermissionDenied` or `ErrUserEmpty`. (The margin: the tie makes the flag `IsAuthEnabled`
 reads the latest state's, `b0`; `authenticated` says only that some recorded state is enabled.) (D67, 2026-12-13) With
 the no-write continuation: the caller's `Pre` alone, given back (no hook run, no close: ledger, "D67 4b+3c: the mode
 is the request restriction `au`"). (zeldovich-4, codex-1 #92 7688440732) Over `authWRxU`: of the backend's
@@ -600,7 +600,7 @@ abbrev auth.authStore.Authenticate.specTB : Prop :=
       (Val #ctx)) (Val #username)) (Val #password))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); Pre ∗ enabledRd st M ∗
       authOwn M hs ∗ authWRxU st M T b0 sc0 be ∗ authenticated M hs username resp err ∗
-      (⌜err = GoInterface.nil⌝ ∨ ∃ e : AuthErr, authErrOf e err) }}
+      (⌜err = GoInterface.nil⌝ ∨ ∃ e : AuthErr, ⌜e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ authErrOf e err) }}
 
 end spec
 

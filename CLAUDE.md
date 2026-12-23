@@ -319,6 +319,21 @@ client imports), `InvNode`/`InvNodeCtx` (the node API, sealed), `ApiVocab`/`ApiC
 moved out of the internals), `Linked` (raft's linked results, `open RaftLink`, for the linking
 modules of raft's clients: a proof or definition takes raft's specs instead, "Import tiers").
 
+## Proof names
+
+A theorem that steps into a Go function's body as that function's proof is named
+`[Pkg.][T.]F.wp_proof`, or a variant `[Pkg.][T.]F.wp_proof<Variant>`
+(`authStore.UserDelete.wp_proofBatch`: a second spec, a special case, one arm), wherever it is
+declared: in the function's own proof file, in a lemma module, in an example. The variant follows
+`wp_proof` directly and starts with a capital or a prime, and the function's Go name (and receiver) is
+in the name as Go writes it (`auth.simpleTokenTTLKeeper.run.wp_proof`, not `auth.keeper_run`). The
+scripts that count the verified code (`etc/theorem-loc.py`, the paper's) credit a function by that name
+only. Other results about a function keep other names: a linked result (`T.wp_F`, in a `Link`), a
+corollary that applies the proof and never steps into the body. `etc/proof-names-check.py` (in
+`etc/gates.sh`) refuses a misnamed proof, from the proof terms; its exceptions (theorems about several
+one-line methods at once, about a call that never happens) are in `etc/proof-names-baseline.txt`
+(`notes/decisions.md`, "Proof names").
+
 ## Import tiers
 
 Specs never import proofs. Every module is in one of five tiers, and imports only from its own tier
@@ -332,7 +347,9 @@ or lower (`etc/tier-check.py`; `notes/decisions.md`, "Import tiers"):
    (defs are a spec's vocabulary);
 4. **proof**: a `Proof/` module declaring `theorem`/`axiom <F>.wp_proof` or a variant of it
    (`wp_proofSnapM`, `wp_proof_crash`), one function's proof: it imports specs and defs only (its
-   callees through their specs);
+   callees through their specs). A shared lemma module that also proves small functions, or variants
+   that several proofs apply, is a defs module all the same if `etc/tier-defs.txt` lists it (the
+   `Link` generators then do not link its theorems either); a new function's proof goes in its own file;
 5. **linking**: `Link`, `Results`, `TopLevelRobustness` (under `Proof/`: the proofs of the
    top-level results), `*Linked` (`Linked`, `MainLinked`, `TracedLinked`, a split's
    `<Name>Linked`), `Adequacy*`, and the modules listed in `etc/tier-linking.txt` (each with why: it

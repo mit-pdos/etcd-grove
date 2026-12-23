@@ -146,8 +146,8 @@ theorem memberBoth_alloc (au : Bool) (Γ : DistView) (mid : w64) :
 theorem readyPublished_weaken (E : apply.AEnv GF) (ρ : ReqNames) {A H : List EntryModel} (h : A <+: H) :
     readyPublished E ρ H ⊢ readyPublished E ρ A := by
   unfold readyPublished srvReqLogLb
-  iintro ⟨%rq, %L, #Hr, #Hp, #H, %hf⟩
-  iexists rq, L; iframe Hr Hp
+  iintro ⟨%rq, %L, #Hr, #Hp, #H, %hf, #Hb⟩
+  iexists rq, L; iframe Hr Hp Hb
   isplitr
   · iapply monoListLbOwn_le _ h $$ H
   ipureintro; exact (opsOf_prefix (h.map EntryModel.toLE)).trans hf

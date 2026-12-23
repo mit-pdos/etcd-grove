@@ -1,7 +1,7 @@
 /-
 **Proved** (dsv-retire-3 session 7, 2026-11-26, mit-pdos/etcd-grove#49 step 3; zerolog v1.23.0 now
 translated with bodies): `(*Logger).Info()` is `l.newEvent(InfoLevel, nil)`, whose lemma
-`wp_Logger_newEvent` (`LoggerNewEvent.lean`) gives the event's token, the defined `eventTok`
+`Logger.newEvent.wp_proof` (`LoggerNewEvent.lean`) gives the event's token, the defined `eventTok`
 (`EventTok.lean`), over the statement of `(*Event).Str` (`Event.Str.spec`, passed by
 `HypsHoldLinked.lean`). Its statement is unchanged. Until dsv-retire-3 a trust-boundary axiom, whose
 header read:
@@ -38,7 +38,7 @@ theorem github_com.rs.zerolog.Logger.Info.wp_proof
   wp_start as ⟨Hl, #Hok⟩
   unfold github_com.rs.zerolog.InfoLevel
   wp_auto
-  wp_apply (github_com.rs.zerolog.wp_Logger_newEvent wp_Str l lg dq _
+  wp_apply (github_com.rs.zerolog.Logger.newEvent.wp_proof wp_Str l lg dq _
       (by simp [github_com.rs.zerolog.fiveLevels]) _ rfl) $$ [$Hl $Hok] as %e ⟨Hl, Htok⟩
   try wp_auto
   iapply HΦ

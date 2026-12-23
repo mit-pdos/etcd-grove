@@ -179,7 +179,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- `permCheck2` at the latest state: with the caller's latest-state resource `L hs` (held and
-given back), the verdict of the latest state of `hs` (`auth.permVerdictL`). -/
+given back), the verdict of the latest state of `hs` (`auth.permVerdictL`), an error named (`auth.permRefusalL`). -/
 def permCheck2L (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.AuthMode)
     (L : List auth.AuthState → IProp GF) : IProp GF :=
   iprop(□ (∀ (a : Loc) (info : auth.AuthInfo) (dq : DFrac) (key : GoSlice) (k : List w8)
@@ -188,7 +188,8 @@ def permCheck2L (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.Au
       (App (App (Val #(methods ai.ty m ai.v)) (Val #a)) (Val #key))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ RD ∗ L hs ∗ authApplyErrIs err ∗
         ⌜auth.permVerdictL M hs (auth.authInfoM info) k [] .write err⌝ ∗
-        auth.permVerdict M info k [] .write err }}))
+        auth.permVerdict M info k [] .write err ∗
+        auth.permRefusalL M hs (auth.authInfoM info) k [] .write err }}))
 
 /-- `permCheck3` at the latest state (as `permCheck2L`). -/
 def permCheck3L (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.AuthMode)
@@ -199,7 +200,8 @@ def permCheck3L (ai : GoInterfaceOk) (m : GoString) (RD : IProp GF) (M : auth.Au
       (App (App (App (Val #(methods ai.ty m ai.v)) (Val #a)) (Val #key)) (Val #re))
     {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ RD ∗ L hs ∗
         authApplyErrIs err ∗ ⌜auth.permVerdictL M hs (auth.authInfoM info) k e op err⌝ ∗
-        auth.permVerdict M info k e op err }}))
+        auth.permVerdict M info k e op err ∗
+        auth.permRefusalL M hs (auth.authInfoM info) k e op err }}))
 
 /-- **The auth store's checks at the latest state** (see the file header): the three permission
 checks and `IsAdminPermitted` (on a message), with the caller's resource family `L` (the apply
@@ -220,6 +222,45 @@ def isAuthStoreL (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode)
 instance isAuthStoreL_persistent (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode)
     (L : List auth.AuthState → IProp GF) : Persistent (isAuthStoreL st RD M L) := by
   unfold isAuthStoreL permCheck2L permCheck3L; infer_instance
+
+/-- **Why one of the checks of `ps` refused `ai` at the latest state** of `hs` (persistent; error reasons,
+2026-12-22): in `on γa`, `err` is the store's refusal there of one of the permissions `ps` (`auth.permRefusedAt`). -/
+def permsRefusedL (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (ps : List Perm3)
+    (err : GoInterface) : IProp GF :=
+  match M with
+  | .on _ => iprop(□ ∀ stl : auth.AuthState, ⌜hs.getLast? = some stl⌝ →
+      ∃ p : Perm3, ⌜p ∈ ps⌝ ∗ auth.permRefusedAt stl ai p.1 p.2.1 p.2.2 err)
+  | _ => iprop(True)
+
+instance permsRefusedL_persistent (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM)
+    (ps : List Perm3) (err : GoInterface) : Persistent (permsRefusedL (GF := GF) M hs ai ps err) := by
+  unfold permsRefusedL; cases M <;> infer_instance
+
+/-- One check's refusal is one of the checks'. -/
+theorem permsRefusedL_of (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (ps : List Perm3)
+    (k e : GoString) (op : auth.PermType) (err : GoInterface) (hp : (k, e, op) ∈ ps) (herr : err ≠ GoInterface.nil) :
+    auth.permRefusalL M hs ai k e op err ⊢ permsRefusedL (GF := GF) M hs ai ps err := by
+  cases M with
+  | on γa =>
+    unfold auth.permRefusalL permsRefusedL
+    iintro #H !> %stl %hl
+    iexists (k, e, op)
+    isplitr
+    · ipureintro; exact hp
+    · iapply H $$ %stl %(⟨hl, herr⟩)
+  | _ => unfold permsRefusedL; iintro -; itrivial
+
+/-- A lease attaching no key is not refused, so a refusal of it explains anything (`leaseRefusedL_none_false`). -/
+theorem permsRefusedL_of_lease (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM)
+    (ps : List Perm3) (err : GoInterface) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (id : w64)
+    (h : ∀ k : GoString, I.lookup ⟨k⟩ ≠ some id) (hr : leaseRefusedL M hs ai I id) :
+    ⊢ permsRefusedL (GF := GF) M hs ai ps err := by
+  cases M with
+  | on γa =>
+    unfold permsRefusedL
+    iintro !> %stl %hl
+    exact (leaseRefusedL_none_false γa hs stl hl ai I id h hr).elim
+  | _ => unfold permsRefusedL; itrivial
 
 end defs
 
@@ -256,7 +297,7 @@ theorem isAuthStoreL_of_authInv
     ihave ⟨Hown, #Hsnap⟩ := auth.authOwn_latestSnap M hs $$ Hown
     iapply (hPut st R M hs γc b sc a info dq key k dk) $$ [Ha Hk Hrd Hown Hw Hfl Hca]
     · iframe; iframe #; ipureintro; exact ⟨Hlen, Htie⟩
-    iintro !> %err ⟨Hrd, Ha, Hk, #Herr, Hown, Hw, Hfl, Hca, %Hv⟩
+    iintro !> %err ⟨Hrd, Ha, Hk, #Herr, Hown, Hw, Hfl, Hca, %Hv, #Hwhy⟩
     iapply HΦ
     iframe
     isplitl [Hown Hw Hfl Hca]
@@ -265,7 +306,9 @@ theorem isAuthStoreL_of_authInv
     · iapply authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
     isplitl []
     · ipureintro; exact Hv
+    isplitl []
     · iapply (auth.permVerdict_of_L M hs info _ _ _ err Hv) $$ Hsnap
+    · iexact Hwhy
   isplitr
   · iunfold permCheck3L
     iintro !> %a %info %dq %key %re %k %e %dk %de %hs %Φ !> ⟨Ha, Hk, He, Hrd, HL, %Hlen⟩ HΦ
@@ -276,7 +319,7 @@ theorem isAuthStoreL_of_authInv
     ihave ⟨Hown, #Hsnap⟩ := auth.authOwn_latestSnap M hs $$ Hown
     iapply (hRange st R M hs γc b sc a info dq key re k e dk de) $$ [Ha Hk He Hrd Hown Hw Hfl Hca]
     · iframe; iframe #; ipureintro; exact ⟨Hlen, Htie⟩
-    iintro !> %err ⟨Hrd, Ha, Hk, He, #Herr, Hown, Hw, Hfl, Hca, %Hv⟩
+    iintro !> %err ⟨Hrd, Ha, Hk, He, #Herr, Hown, Hw, Hfl, Hca, %Hv, #Hwhy⟩
     iapply HΦ
     iframe
     isplitl [Hown Hw Hfl Hca]
@@ -285,7 +328,9 @@ theorem isAuthStoreL_of_authInv
     · iapply authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
     isplitl []
     · ipureintro; exact Hv
+    isplitl []
     · iapply (auth.permVerdict_of_L M hs info _ _ _ err Hv) $$ Hsnap
+    · iexact Hwhy
   isplitr
   · iunfold permCheck3L
     iintro !> %a %info %dq %key %re %k %e %dk %de %hs %Φ !> ⟨Ha, Hk, He, Hrd, HL, %Hlen⟩ HΦ
@@ -296,7 +341,7 @@ theorem isAuthStoreL_of_authInv
     ihave ⟨Hown, #Hsnap⟩ := auth.authOwn_latestSnap M hs $$ Hown
     iapply (hDel st R M hs γc b sc a info dq key re k e dk de) $$ [Ha Hk He Hrd Hown Hw Hfl Hca]
     · iframe; iframe #; ipureintro; exact ⟨Hlen, Htie⟩
-    iintro !> %err ⟨Hrd, Ha, Hk, He, #Herr, Hown, Hw, Hfl, Hca, %Hv⟩
+    iintro !> %err ⟨Hrd, Ha, Hk, He, #Herr, Hown, Hw, Hfl, Hca, %Hv, #Hwhy⟩
     iapply HΦ
     iframe
     isplitl [Hown Hw Hfl Hca]
@@ -305,7 +350,9 @@ theorem isAuthStoreL_of_authInv
     · iapply authErrIs_authApplyErrIs err $$ [$Hpkg $Herr]
     isplitl []
     · ipureintro; exact Hv
+    isplitl []
     · iapply (auth.permVerdict_of_L M hs info _ _ _ err Hv) $$ Hsnap
+    · iexact Hwhy
   isplitr
   rotate_left
   · iintro !> %hs HL

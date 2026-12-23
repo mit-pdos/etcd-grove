@@ -37,7 +37,7 @@ theorem wp_cloneUint64_RO (p : Loc) (v : w64) :
   iintro %Φ ⟨#Hi, #Hc⟩ HΦ
   icases nx_cellRO_optCell _ _ $$ Hc with ⟨%o, #Ho, %Hv⟩
   ihave %Hn := optCell_null _ _ $$ Ho
-  iapply wp_cloneUint64 p o $$ [$Hi $Ho]
+  iapply cloneUint64.wp_proof p o $$ [$Hi $Ho]
   iintro %p'
   inext
   iintro #Ho'
@@ -81,7 +81,7 @@ theorem wp_cloneSM (m pc pi pt : Loc) (dq : DFrac) (md : SnapshotMetadataM) (uf 
   wp_apply hcs $$ [$HR] as %pc' ⟨HR, HQ⟩
   wp_apply wp_cloneUint64_RO pi md.Index' $$ [$cI] as %pi' ⟨#cI', %Hpi'⟩
   wp_apply wp_cloneUint64_RO pt md.Term' $$ [$cT] as %pt' ⟨#cT', %Hpt'⟩
-  wp_apply wp_cloneUnknown us uf $$ [$Hub] as %us' Hus'
+  wp_apply cloneUnknown.wp_proof us uf $$ [$Hub] as %us' Hus'
   ihave %Hnn := typedPointsto_not_null $$ «$r0»
   icases typedPointsto_split _ _ _ $$ «$r0» with Hp
   simp only [TypedPointsto.typedPointstoDef]
@@ -117,7 +117,7 @@ theorem wp_clone_csOptA (pc : Loc) (dq : DFrac) (c : ConfStateM) :
   iunfold csOptA at Hc
   icases Hc with (⟨%Hp, %Hc⟩ | Hc | #Hc)
   · subst Hp
-    iapply wp_CloneConfState_nil $$ [$Hi]
+    iapply CloneConfState.wp_proofNil $$ [$Hi]
     inext
     iintro -
     iapply HΦ
@@ -127,7 +127,7 @@ theorem wp_clone_csOptA (pc : Loc) (dq : DFrac) (c : ConfStateM) :
     isplitl
     · ileft; ipureintro; exact ⟨rfl, Hc⟩
     · ipureintro; intro h; exact absurd rfl h
-  · iapply wp_CloneConfState_al pc dq c false $$ [$Hi $Hc]
+  · iapply CloneConfState.wp_proofAl pc dq c false $$ [$Hi $Hc]
     iintro %pc'
     inext
     iintro ⟨Hc, Hc'⟩
@@ -139,7 +139,7 @@ theorem wp_clone_csOptA (pc : Loc) (dq : DFrac) (c : ConfStateM) :
     isplitl
     · iright; ileft; iexact Hc'
     · ipureintro; intro _; exact Hn
-  · iapply wp_CloneConfState_al pc DFrac.discard c true $$ [$Hi $Hc]
+  · iapply CloneConfState.wp_proofAl pc DFrac.discard c true $$ [$Hi $Hc]
     iintro %pc'
     inext
     iintro ⟨-, Hc'⟩
@@ -161,7 +161,7 @@ theorem wp_clone_csSet (pc : Loc) (dq : DFrac) (c : ConfStateM) :
   iintro %Φ ⟨#Hi, Hc⟩ HΦ
   iunfold csSet at Hc
   icases Hc with (Hc | #Hc)
-  · iapply wp_CloneConfState_al pc dq c true $$ [$Hi $Hc]
+  · iapply CloneConfState.wp_proofAl pc dq c true $$ [$Hi $Hc]
     iintro %pc'
     inext
     iintro ⟨Hc, Hc'⟩
@@ -173,7 +173,7 @@ theorem wp_clone_csSet (pc : Loc) (dq : DFrac) (c : ConfStateM) :
     isplitl
     · ileft; iexact Hc'
     · ipureintro; exact Hn
-  · iapply wp_CloneConfState_al pc DFrac.discard c true $$ [$Hi $Hc]
+  · iapply CloneConfState.wp_proofAl pc DFrac.discard c true $$ [$Hi $Hc]
     iintro %pc'
     inext
     iintro ⟨-, Hc'⟩

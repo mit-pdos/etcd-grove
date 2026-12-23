@@ -168,6 +168,199 @@ theorem srvRangeOk_page (pfx start : GoString) (rev lim : w64) (s : KVStore)
     rw [hR]
     simp [mvcc.totalOf]
 
+/-! ## A list's scope from a start key (the pages of a paginated read; from the store's `ListPages`,
+`SyncPages`, 2026-12-22, #102 item 8: `client/v3/mirror`'s `SyncBase` pages the same way) -/
+
+/-- **A list's scope** in the store `s`, in key order. -/
+def scopeL (s : KVStore) (kp : GoString) (recur : Bool) : List EtcdKv :=
+  s.kvs.filter fun v => kInScope kp recur v.key
+
+/-- **A list's scope from the key `st`** (`pageKvsL`'s). -/
+def fromL (s : KVStore) (kp : GoString) (recur : Bool) (st : GoString) : List EtcdKv :=
+  s.kvs.filter fun v => kInScope kp recur v.key && !decide (go.GoStringLt v.key st)
+
+theorem pageKvsL_eq (s : KVStore) (kp : GoString) (recur : Bool) (st : GoString) (l : Nat) :
+    pageKvsL s kp recur st l =
+      (if l = 0 then fromL s kp recur st else (fromL s kp recur st).take l,
+        (fromL s kp recur st).length) := rfl
+
+theorem goStringLt_append_zero :
+    ∀ (a k : GoString), ¬ go.GoStringLt k (a ++ [W8 0]) ↔ go.GoStringLt a k
+  | [], [] => ⟨fun h => absurd (go.goStringLt_nil_cons _ _) h,
+      fun h => absurd h (go.goStringLt_irrefl _)⟩
+  | [], x :: xs => by
+    refine ⟨fun _ => go.goStringLt_nil_cons _ _, fun _ h => ?_⟩
+    rw [List.nil_append, go.goStringLt_cons_iff] at h
+    rcases h with h | ⟨-, h⟩
+    · have h0 : uint.Z (W8 0) = 0 := rfl
+      have hx : 0 ≤ uint.Z x := by simp only [uint.Z]; omega
+      omega
+    · exact go.goStringLt_not_nil _ h
+  | b :: bs, [] => ⟨fun h => absurd (go.goStringLt_nil_cons _ _) h,
+      fun h => absurd h (go.goStringLt_not_nil _)⟩
+  | b :: bs, x :: xs => by
+    rw [List.cons_append, go.goStringLt_cons_iff, go.goStringLt_cons_iff]
+    have ih := goStringLt_append_zero bs xs
+    by_cases hxb : x = b
+    · subst hxb
+      simp only [Int.lt_irrefl, false_or, true_and]
+      exact ih
+    · have hne : uint.Z x ≠ uint.Z b := by
+        intro h; apply hxb; apply BitVec.eq_of_toNat_eq; simp only [uint.Z] at h; omega
+      have hbx : ¬ b = x := fun h => hxb h.symm
+      simp only [hxb, hbx, false_and, or_false]
+      omega
+
+theorem fromL_kp (s : KVStore) (kp : GoString) (recur : Bool) :
+    fromL s kp recur kp = scopeL s kp recur := by
+  unfold fromL scopeL
+  apply List.filter_congr
+  intro v _
+  cases hs : kInScope kp recur v.key
+  · rfl
+  · have : ¬ go.GoStringLt v.key kp := by
+      unfold kInScope at hs
+      split at hs
+      · exact prefix_not_lt _ _ (of_decide_eq_true hs)
+      · rw [of_decide_eq_true hs]; exact go.goStringLt_irrefl _
+    simp [this]
+
+theorem fromL_sorted (s : KVStore) (kp : GoString) (recur : Bool) (st : GoString) :
+    (fromL s kp recur st).Pairwise etcdKvLess :=
+  (KVStore.kvs_sorted s).sublist List.filter_sublist
+
+theorem scopeL_sorted (s : KVStore) (kp : GoString) (recur : Bool) :
+    (scopeL s kp recur).Pairwise etcdKvLess :=
+  (KVStore.kvs_sorted s).sublist List.filter_sublist
+
+/-- In a key-sorted list, the elements after the `m`-th are those above it. -/
+theorem drop_eq_filter_gt (l : List EtcdKv) (hl : l.Pairwise etcdKvLess) (m : Nat) (hm0 : 0 < m)
+    (hm : m ≤ l.length) :
+    l.drop m = l.filter fun v => decide (go.GoStringLt (l[m - 1]'(by omega)).key v.key) := by
+  have hp := hl
+  rw [← List.take_append_drop m l, List.pairwise_append] at hp
+  obtain ⟨-, -, hcross⟩ := hp
+  have hlast : l[m - 1]'(by omega) ∈ l.take m := by
+    rw [List.mem_iff_getElem]
+    exact ⟨m - 1, by simp; omega, by simp⟩
+  generalize hk : (l[m - 1]'(by omega)).key = k0 at hlast ⊢
+  conv => rhs; rw [← List.take_append_drop m l]
+  rw [List.filter_append]
+  have h1 : (l.take m).filter (fun v => decide (go.GoStringLt k0 v.key)) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro v hv hlt
+    obtain ⟨j, hj, hjv⟩ := List.getElem_of_mem hv
+    rw [List.getElem_take] at hjv
+    subst hjv
+    have hjm : j < m := by simp at hj; omega
+    rcases Nat.lt_or_ge j (m - 1) with h | h
+    · have h2 := (List.pairwise_iff_getElem.1 hl) j (m - 1) (by omega) (by omega) h
+      unfold etcdKvLess at h2
+      rw [hk] at h2
+      exact go.goStringLt_asymm h2 (of_decide_eq_true hlt)
+    · have : j = m - 1 := by omega
+      subst this
+      rw [hk] at hlt
+      exact go.goStringLt_irrefl _ (of_decide_eq_true hlt)
+  have h2 : (l.drop m).filter (fun v => decide (go.GoStringLt k0 v.key)) = l.drop m := by
+    rw [List.filter_eq_self]
+    intro v hv
+    have := hcross _ hlast v hv
+    unfold etcdKvLess at this
+    rw [hk] at this
+    exact decide_eq_true this
+  rw [h1, h2, List.nil_append]
+
+/-- From a page's last key and `"\x00"`, the scope after the page. -/
+theorem fromL_next (s : KVStore) (kp : GoString) (recur : Bool) (st : GoString) (m : Nat)
+    (hm0 : 0 < m) (hm : m ≤ (fromL s kp recur st).length) :
+    fromL s kp recur (((fromL s kp recur st)[m - 1]'(by omega)).key ++ [W8 0]) =
+      (fromL s kp recur st).drop m := by
+  rw [drop_eq_filter_gt _ (fromL_sorted s kp recur st) m hm0 hm]
+  generalize hkv : (fromL s kp recur st)[m - 1]'(by omega) = kv
+  have hkvm : kv ∈ fromL s kp recur st := by rw [← hkv]; exact List.getElem_mem _
+  have hkvst : ¬ go.GoStringLt kv.key st := by
+    unfold fromL at hkvm
+    have := (List.mem_filter.1 hkvm).2
+    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at this
+    exact this.2
+  unfold fromL
+  rw [List.filter_filter]
+  apply List.filter_congr
+  intro v _
+  have h1 := goStringLt_append_zero kv.key v.key
+  generalize kInScope kp recur v.key = a
+  by_cases hb : go.GoStringLt kv.key v.key
+  · have hc : ¬ go.GoStringLt v.key st := fun h => hkvst (go.goStringLt_trans hb h)
+    have hd : ¬ go.GoStringLt v.key (kv.key ++ [W8 0]) := h1.2 hb
+    rw [decide_eq_false hc, decide_eq_false hd, decide_eq_true hb]
+  · have hd : go.GoStringLt v.key (kv.key ++ [W8 0]) :=
+      Decidable.of_not_not (fun h => hb (h1.1 h))
+    rw [decide_eq_true hd, decide_eq_false hb]
+    try (cases a <;> rfl)
+
+/-- **A page's `More`**: with a positive limit (below `2^63 - 1`), whether the scope from the start
+key is longer than the limit. -/
+theorem srvRangeOk_page_more (pfx start : GoString) (rev lim : w64) (s : KVStore)
+    (kvs : List EtcdKv) (more : Bool) (hst : pfx <+: start) (h0 : 0 < sint.Z lim)
+    (hmx : sint.Z lim < 2 ^ 63 - 1)
+    (h : txn.srvRangeOk (pageOp pfx start rev lim) s.kvs kvs more) :
+    more = decide (sint.nat lim < (fromL s pfx true start).length) := by
+  have hR : rangeIn s.kvs (pageOp pfx start rev lim) = fromL s pfx true start := by
+    unfold rangeIn fromL
+    apply List.filter_congr
+    intro v _
+    exact inRange_page pfx start v.key hst
+  obtain ⟨L, hsort, hmore, -⟩ := h
+  have hord : (pageOp pfx start rev lim).effSortOrder = W64 0 := by
+    simp [OpFull.effSortOrder]
+  have hL : L = txn.srvPre (pageOp pfx start rev lim) s.kvs := by
+    obtain ⟨-, -, -, h4⟩ := hsort
+    exact h4 (by rw [hord]; decide) (by rw [hord]; decide)
+  have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]
+  have hpre : txn.srvPre (pageOp pfx start rev lim) s.kvs =
+      mvcc.takeLimit (mvcc.limitOf (txn.rangeLimitOf (pageOp pfx start rev lim)))
+        (fromL s pfx true start) := by
+    unfold txn.srvPre
+    rw [hR]
+    simp [txn.fastKeysOnly, hr]
+    try apply List.filter_eq_self.2
+    intro v _
+    simp [kvFilterOk]
+  have hrl : txn.rangeLimitOf (pageOp pfx start rev lim) = lim + W64 1 := by
+    have hmx' : sint.Z lim < 9223372036854775807 := by simpa using hmx
+    simp [txn.rangeLimitOf, txn.rangeSortOrderOf, txn.isDefaultOrd, txn.hasRevFilters, h0, hmx']
+  have hl1 : mvcc.limitOf (lim + W64 1) = some ((sint.Z lim).toNat + 1) := by
+    unfold mvcc.limitOf
+    have : sint.Z (lim + W64 1) = sint.Z lim + 1 := by word
+    rw [this]; simp only [show 0 < sint.Z lim + 1 by omega, ↓reduceIte]; congr 1; omega
+  rw [hmore, hL, hpre, hrl, hl1]
+  unfold txn.srvMore mvcc.takeLimit
+  have hlim : (pageOp pfx start rev lim).base.limit = lim := rfl
+  rw [hlim]
+  apply decide_eq_decide.2
+  simp only [List.length_take]
+  have hn : sint.nat lim = (sint.Z lim).toNat := rfl
+  rw [hn]
+  constructor
+  · rintro ⟨-, h⟩; omega
+  · intro h; exact ⟨h0, by omega⟩
+
+/-- **The next page's start key** (`syncPaginated`'s `string(lastKey) + "\x00"`): after a page
+of `n` key-values cut by `More` (the scope from `st` longer than `n`), the scope from the next start
+key is the rest. -/
+theorem syncNext (s : KVStore) (kp st : GoString) (n : Nat) (hn : 0 < n)
+    (hm : n < (fromL s kp true st).length) :
+    ∃ kv, ((fromL s kp true st).take n).getLast? = some kv ∧
+      fromL s kp true (kv.key ++ [W8 0]) = (fromL s kp true st).drop n := by
+  refine ⟨(fromL s kp true st)[n - 1]'(by omega), ?_, ?_⟩
+  · rw [List.getLast?_eq_getElem?]
+    simp only [List.length_take, Nat.min_eq_left (Nat.le_of_lt hm)]
+    rw [List.getElem?_take]
+    simp only [show n - 1 < n by omega, ↓reduceIte]
+    exact List.getElem?_eq_getElem _
+  · exact fromL_next s kp true st n hn (Nat.le_of_lt hm)
+
 end pure
 
 end k8s

@@ -8,6 +8,42 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: `snap.Snapshotter.DBFilePath` needs its package initialized (#102 item 12; zeldovich-proving-2, branch `p2-as-snap/2026-12-22`)
+
+- **Spec.** `snap.Snapshotter.DBFilePath.spec`.
+- **Defect.** Too weak a premise for the body: it calls `fmt.Sprintf` and `fileutil.ReadDir`, whose specs take their packages'
+  `isPkgInit`; as a trust-boundary axiom it did not ask for it.
+- **Change.** The precondition takes `isPkgInit` of `api/snap`. The post is unchanged. Discharged by its only caller,
+  `OpenSnapshotBackend`, from `isPkgInit` of `storage`. New specs: `Snapshotter.dbFilePath.spec`, `fsyncSnapDir.spec`.
+- **Decision.** The proof's; the axiom `snap.Snapshotter.DBFilePath.implOk` is gone.
+
+## 2026-12-22: `snap.NewMessage` claims `0 ≤ TotalSize` for a message of any size (#102 item 12; zeldovich-proving-2, branch `p2-as-newmsg/2026-12-22`)
+
+- **Spec.** `snap.NewMessage.spec` and its trust-boundary axiom `snap.NewMessage.implOk` (`implSpec`).
+- **Defect.** False: the post, through `msgIs` (`msgRO`, `api/snap/Defs.lean`), says `0 ≤ TotalSize` for every raft message that
+  meets `msgOwn`. `TotalSize` is `int64(proto.Size(rs)) + rcSize` (`server/etcdserver/api/snap/message.go:41-48`), `proto.Size`
+  sums with Go's wrapping `int`, and `msgOwn` admits one large entry repeated many times, and says nothing of what the
+  responses point to, which `proto.Size` also reads (so it admitted a racy read too).
+- **Evidence.** `TestSnapNewMessageNegative` (`examples/axiomcx/protosizewrap`): the real `NewMessage`; the wrap of `proto.Size`
+  itself is `notes/axiom-review/proto-size-wrap.md`.
+- **Change.** The precondition also takes `msgSzC False ml st`: the message frozen at a content of `st`, its responses' contents
+  included, of `msgSize` below `2^47`. With `0 ≤ rcSize < 2^62`, already there: `0 ≤ TotalSize < 2^47 + 2^62 < 2^63`. The post
+  is unchanged. Discharged by the only caller, `EtcdServer.createMergedSnapshotMessage`, whose proof already derives it.
+- **Decision.** Lead's; the axiom's text changes (it claims less), so coordinator-E's approval comes before landing.
+
+## 2026-12-22: the endpoint watch's read update learns the past after the read (#102 item 7; zeldovich-proving-3, branch `p3-naming-ep/2026-12-22`)
+
+- **Spec.** `epWatchAU` (`client/v3/naming/EpDefs.lean`), the premise of `endpointManager.NewWatchChannel.spec`, `endpointManager.watch.spec`
+  and `builder.Build.spec`.
+- **Defect.** No caller could supply it: the update's result was `kvPast γ σ`, which only the KV's invariant (`kvInv`) can
+  give, and that invariant is in use while the update runs (the mask excludes `kvN`).
+- **Evidence.** The naming workload's proof: a prefix's owner has the KV's state (`etcdKV`) in its own invariant and learns there
+  a lower bound of the shared history, not that a committed log has that state.
+- **Change.** The caller chooses what it learns of each state read (`Q σ`, persistent) and shows, outside the update, `Q σ ={⊤}=∗
+  kvPast γ σ`. `epWatch_elem` becomes a fancy update. New law `kvPast_between` (`client/v3/KVPast.lean`): a state between a past
+  one and the KV's state now is one of the past, since a committed entry adds at most one revision. Discharged for a prefix's owner
+  on the workload's branch (`epWatchAU_of_pfx`).
+- **Decision.** Ours (untrusted; no statement of a landed spec changes).
 ## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)
 
 - **Spec.** New: `New_user_dist.specF`, `newUserClient.specF`, `aaPwRefused.spec`. Changed: the workload's own session
@@ -66002,6 +66038,24 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   itself (`kaEnt_served`), from the member's lessor reader side and round tripper (`kaReadyAt`, a premise the
   member's lease part meets: `srvLeaseRdN`, or a restarted member's `memberLeaseReady`).
 
+### 2026-12-22, #101 item 7: a `KV/RangeStream` stream entry in the dist view's auth-off KV table (zeldovich-proving-3, branch `p3-scw7-land/2026-12-22`, RECORD before the edit)
+- **Spec.** `etcdKvSvcW` (`dist/S2Interim.lean`), hence `etcdKvSvc`/`etcdSvc`/`etcdSvcW` at auth off.
+- **Defect.** The approved SCW change (Frans, #101 7910832138, Go text `fa0b3dbaa2f`) has `compact.go`'s `checkStream`
+  call `cli.GetStream` and compare it with `cli.Get` at the same revision. The view's table has no
+  `/etcdserverpb.KV/RangeStream` entry, so a client can learn nothing of the stream's replies, although the
+  member serves it (`kvSReg`, `v3rpc.etcd_rs_served_chain`, landed `20b93ff238d`).
+- **Proposed change (trusted; posted to coordinator-E #101 7955968081).** Add `rangeStreamRespWire`,
+  `etcdRangeStreamDnV γk γs j m`, which is the member's `rangeDn` with the read's log tied to the cluster as
+  `sv.log = kvModel γk A` for a lower bound `A` of `γk.rlog` (in place of the member's `kvLogLb`/`E.Nx`/receipt and
+  `rangeStreamPassed`), `etcdRangeStreamDnUV := □ |={⊤}=> DnV` (moving the member's committed bound onto `γk.rlog`
+  takes an update under the member's invariants), `etcdRangeStreamSpecV γk γs Dn := □ ∀ j m, Dn j m -∗ DnUV`, and
+  the entry `.stream ⟨client.rangeReqWire, rangeStreamRespWire, True, DnUV, SpecV⟩` after `Compact`. The auth-on
+  table is unchanged.
+- **Decision.** Approved by coordinator-E (#101 7956014120) as posted; Frans to see the text before landing (via etcd-grove-03).
+- **Amendment (2026-12-22, RECORD before the edit; posted to E and etcd-grove-03 #101 7956488004; approved by E #101 7956556851).** `etcdRangeStreamDnV`
+  gains `mvcc.logCh sv.log < 2 ^ 62` in its pure conjunct. The stream's promise is conditional on `rangeExact o sv`, whose
+  `(rangeIn sv.st o).length < 2 ^ 62` no client can derive (`kvLogOk`'s `txn.LogSmall` is `≤ 2 ^ 62`); the member has it
+  from its receipt `⧖ (mvcc.logCh sv.log)` and `receiptBound GF ≤ 2 ^ 62`.
 ### 2026-12-22, #101 item 5, writable slots in inner transaction replies
 
 - **Spec and evidence.** The receive side of `pbTxnResponseT_reg` uses `client.opRespMsgK`.
@@ -66014,6 +66068,36 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Decision.** Coordinator E [approved the receive change](https://github.com/mit-pdos/etcd-grove/issues/101#issuecomment-7956777626).
   Keep the registry statement and the wire format unchanged.
 
+### 2026-12-22, #102 item 12 (cclose), `Client.Close` over its body: what closing a client needs
+
+- **Specs.** `Client.Close.spec` (premise), `watcher.Close.spec` and `watchGRPCStream.close.spec` (premises, weaker),
+  `NewLease.spec`/`NewLeaseFromLeaseClient.spec` (posts, stronger), `isNewClient` (one more conjunct), grpc's
+  `ClientConn.Close.spec` (post, stronger), `grpcInit` (one more fact); new `lessor.Close.spec`.
+- **Why.** `Client.Close.spec` took `clientCoreAt c` (non-nil, logger, connection, options, configuration), which says
+  nothing of the cancel function, the `Watcher` or the `Lease` the body uses: not provable over the body, only assumed
+  (`Client.Close.implOk`). `watcher.Close.spec` took the servers' facts (`isClientWatcherR`), which a client holder does
+  not have, though closing reads none. grpc's `Close` said nothing of the error it returns, which `ContextError` needs
+  (`clientErr`, `statusErrOk`).
+- **Change.** `Client.Close.spec` takes `clientCloseAt c` (`InvClientClose.lean`, persistent: concurrent and repeated
+  closes): context and cancel function, the watcher without servers' facts (`isClientWatcherCore`), the lessor
+  (`lessorCloseAt`), the connection (`grpcConn`). `newClient` proves it before the token fetch (where it closes a failed
+  client itself) and `isNewClient` carries it, so every caller has it from its client (`isNewClient_close`). A stream in
+  the watcher's lock is kept with `wgsCloseAt` beside its guarded invariants (`wgsGuard`; `wgsCloseAt_of`).
+  `ClientConn.Close` returns `nil` or `ErrClientConnClosing`'s value, and `grpcInit` says that value is one grpc's
+  `status` accepts (from `status.Error`'s post, in grpc's proved initializer).
+- **Discharged.** All callers of `Client.Close` (`newClient`; `examples/etcd/dist/client`'s and `examples/k8s/dist`'s
+  programs) hold `isNewClient`; none holds less. No caller or theorem statement of a program changes.
+### 2026-12-22, #101 item 6 (error reasons), the `Range` entries' error outcome at the other handler descriptions
+
+- **Spec.** `client.etcdRangeSpecEW` and `etcdRangeSpecMW` (`KVService.lean`, `KVServiceOn.lean`).
+- **Defect.** `handlerDescs` gains the auth store's denial and the refusals (`permissionDeniedDesc`, `refusalDescs`;
+  `notes/axiom-review/handlerdescs-permdenied-refusals.md`), so a `Range` handler that fails with one of them owes the
+  caller's outcome `Ψe` there. The two entries gave `Ψe` only at mvcc's two read errors and for a request the check refuses.
+- **Change.** Both also ask `Ψe d` of the caller at every description other than mvcc's two and the three KV refusals'
+  (`kvRefusalDescs`, which a read's handler never makes). It is a premise of the caller, with no information.
+  `etcdRangeSpecV` gets the same condition from codex-1's `f4bd5da9c21`.
+- **Decision.** The coordinator accepted it; whether any axiom reaches these entries is to be confirmed by the
+  fingerprint walk at the merged head.
 ### 2026-12-22, #101 item 5, errors of a preliminary read
 
 A valid leasing guard read can fail before the user's transaction starts.
@@ -66030,6 +66114,33 @@ The generic Get proof also discarded the context error witness supplied
 by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
 `kv.Get.wp_generic` by forgetting it. Both changes are internal proofs.
 
+### 2026-12-22, #102 item 7, a serializable range answers with a past state of the cluster's KV
+
+- **Spec.** `kv.Get.spec`, `kv.Do.spec`, `kvGetFuture.law` and the Range rows they rest on (`rangeReplyOk`,
+  `rangeStOk`, `rangeStOkV`, so `etcdRangeSpecV` and `etcdRangeSpecVOn`).
+- **Defect.** Of a serializable range they say only that the reply is that of some well-formed state (`kvLogOk σ`),
+  not tied to the cluster. etcd gives more: the log a member reads is the KV model of a committed raft prefix
+  (`E.Nx`, `kvNx`), so the state is one the cluster's KV has been in. `client/v3/naming` reads `WithSerializable`
+  in `List` and in `NewWatchChannel`, and its workload needs this.
+- **Change.** Where the reply's facts have `if serializable then True`, they get `client.kvPast γ σ`
+  (`kvPastLog γr.kv log` at the member): `σ` is the state, some lease table aside, of the KV model of a prefix of the
+  cluster's requested log (a lower bound of `γ.rlog`, as `kvRevLbZ`). `client.kvPast_leM`: with `kvInv`, it has the
+  committed state's base and compaction revision, and a prefix of its changes. The leases are not said: a range's
+  reply does not show them. The linearizable case is unchanged (its `□ Q σ` says more).
+- **Decision.** Proved from the server's existing witness, no axiom, no new ghost state. The naming lead's brief.
+### 2026-12-22, #101, `grpcResolverAt`'s and `connBuilderOk`'s `Build` returns no error
+
+- **Spec and defect.** Both contracts (`Proof/google_golang_org/grpc/InvDial.lean`) let `Build` return any error whose
+  `Error()` returns (the 2026-12-03 entry on their error arm, superseded here). grpc-go fails the RPC with that error's
+  text unprefixed, or with the error itself if it has a status, so `grpc.ClientConn.Invoke.wp_proof`, which says a
+  description of `handlerDescs` is the handler's, was false for a program with its own resolver.
+- **Evidence.** `examples/axiomcx/resolverbuild` panics; Lean proved it does not, on `f4bd5da9c21`
+  (`notes/axiom-review/resolver-build-error.md`).
+- **Change.** The `Build` post is `⌜err = nil⌝ ∗ grpcResolverBuilt res S` in both. `connBuilderOk_passthrough` takes a
+  non-empty endpoint. No spec's statement text changes; the third case of `exitIdleMode.specCore` (a failed `Build`)
+  is no longer reached and is kept.
+- **Decision.** Coordinator E, #101 7958663069 (`grpcResolverAt`) and 7958734360 (`connBuilderOk`).
+
 ### 2026-12-22, #102 item 1, gRPC proxy request conversion
 
 The proxy builds a fresh client operation from the wire request. The existing
@@ -66044,3 +66155,89 @@ Reuse the option-slice predicates from txnwork in client/v3/OptsOwn. Link
 both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
+
+### 2026-12-22, #101, `grpcDecOk` is for one call, and a stream's receive token ends at a non-EOF error
+
+- **Spec and defect.** `grpcDecOk` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) was persistent: a unary handler could
+  call `dec` again after an error, and a call that then succeeds yielded the call's request. The stream contracts
+  (`srvRawStreamIs`, `srvRawStreamIs_old`, `srvRawStreamIsW`, `srvStreamIs`, `cliStreamIs`, `cliBidiStreamIs`,
+  `InvGrpcStream.lean`) gave the receive token back after any error. The plan's `srvRecv_recv.spec`
+  (`SpecPlan/Spec/google_golang_org/grpc/Api.lean`) gives `srvRecv` back in the same way. All false: grpc-go refuses a
+  message over the size limit after reading only its 5-byte header (`rpc_util.go:797`), so the next receive parses the
+  message's body, bytes the peer chose, as a new message.
+- **Evidence.** `examples/axiomcx/deccx`, for `dec`, the server's stream and the client's; Lean proved the `dec` handler
+  panic-free on `ff1e003631e` (`notes/axiom-review/grpc-dec-reuse.md`).
+- **Change.** `grpcDecOk` is an ownership of one call, no longer persistent. The error arms give no receive token.
+  `io.EOF` keeps it: later receives return no message (`TestServerRecvAfterEOF`, `TestClientRecvAfterEOF`). In the plan,
+  `srvRecv_recv.spec`'s last arm is `ownErr err`; `cliRecv_recv.spec` already gave nothing back. No Go code a proof covers
+  receives again after a non-EOF error, and no premise is added.
+- **Applied to two more of the plan's specs** with the defect: `srvWatchRecv_recv.spec` (`v3rpc/ApiWatch.lean`; its
+  realization is `srvRecv_recv`'s, which no longer gives the half back) and `kaRecvAt_recv.spec`
+  (`client/v3/ApiLease.lean`: `kaRecvAt` came back with any error). The receiving half now comes back only with a
+  message or `io.EOF`. The keep-alive loop opens a new stream after an error (`client/v3/lease.go`,
+  `recvKeepAliveLoop`, `resetRecv`), `keepAliveOnce` returns, `recvLoop` ends, and every receive in
+  `examples/specreq/v3rpcwatch` and `examples/specreq/v3rpc` is followed by a return on an error.
+- **Decision.** Coordinator E, #101 7962768916; the two further plan specs, the d4 lead, 2026-12-22.
+
+### 2026-12-22, #101, a neutral server option does not set the keepalive parameters or the buffer sizes
+
+- **Spec and defect.** `srvOptsSameBut` (`Proof/google_golang_org/grpc/InvGrpcServer.lean`), what every kind of server
+  option may change, let an option set `keepaliveParams`, `writeBufferSize` and `readBufferSize` to anything, and
+  `grpc.Server.Serve.wp_proof` promises no panic of a server built with such options. grpc-go v1.84.0 panics on the
+  connection's goroutine: `getJitter` calls `rand.Int64N` with a bound of 0 or less for a `MaxConnectionAge` that is
+  negative or 1 to 9ns (`internal/transport/http2_server.go:234,1497-1505`), and a buffer size too large for a slice
+  panics in `make` (`internal/transport/http_util.go:337,427-438`). The plan's `KeepaliveParams.spec`
+  (`SpecPlan/Spec/google_golang_org/grpc/KeepaliveParams.lean`) takes any parameters and has the same gap.
+- **Evidence.** `examples/axiomcx/srvwbuf` panics; Lean proved its `Main` panic-free at `0a93fbe78e4`
+  (`notes/axiom-review/grpc-server-options.md`).
+- **Change.** The three fields leave the whitelist. The plan's `KeepaliveParams.spec` asks that `MaxConnectionAge` be 0
+  or at least 10ns, which etcd's call (`embed/etcd.go`, only `Time` and `Timeout` set) meets.
+- **Decision.** Coordinator E, #101 7963569117: no bounds now.
+- **Follow-up, the same day.** `srvOptsIs` also says that the three fields are those of `grpc.defaultServerOptions`
+  (`srvConnOptsAs`), so that `Serve`'s own statement excludes other values; `NewServer`'s proof gives it. The variable is
+  named, not its values: stating those in grpc's package fact would change 31 more axioms. Agreed by the lead of the d4 work;
+  rows approved by coordinator E, #102 7969357726.
+### 2026-12-22, #102 item 10, the wire messages of Maintenance.Downgrade, and Status's downgrade record
+
+- **Specs.** New: `pbDowngradeRequest(T)`, `pbDowngradeResponse(T)` and their registrations `pbDowngradeRequestT_reg`,
+  `pbDowngradeResponseT_reg` (`Proof/.../examples/etcd/dist/MaintDowngradeMsg.lean`). Changed: `maintStatusRecv`
+  (`Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InvStatusMsg.lean`), the receive side of `pbStatusResponseT`.
+- **Why.** `Maintenance.Downgrade` had codecs for its messages but no registered models, so no client or server could be proved
+  against it. The decoded Status reply did not give `DowngradeInfo`, which the downgrade workload reads.
+- **Evidence.** The models are MoveLeader's in form. The request is sent from an owned struct with no unknown fields. The reply is
+  sent as `downgradeRespRoC`: every visible field, the header message and the hidden fields, frozen, so no goroutine can write the
+  reply while gRPC marshals it (`grpc.Server.Serve`'s axiom is false for a reply whose `send` allows that). It has no unknown
+  fields, as `Authenticate`'s. A decoded reply gives `Version` only. Both trees hold every field of the Go struct, the reply's
+  `Header` included. `pbDowngradeRequestT_reqSat`, `pbDowngradeResponseT_repSat` and `pbStatusResponseT_repSat` prove that the
+  decoder's store gives what `recv` says.
+- **Change.** The two axioms; `maintStatusRecv` also gives the pointer `DowngradeInfo` and, if it is not nil, its `Enabled`,
+  read-only (`statusDowngradeAt`). So `pbStatusResponseT_reg` claims more.
+- **Decision.** Approved by coordinator E (#102 7967014205).
+### 2026-12-22, #102 item 8, `client/v3/mirror`
+
+- **`client.kvIsK`** (a decoded key-value whose `Key` field the caller owns) gains the key slice's spare
+  capacity, `ownSliceCap w8 keySl (own 1)`. Evidence: `SyncBase` computes its next start key as
+  `append(resp.Kvs[n-1].Key, 0)`, which writes there. The decoder allocates each key for it alone
+  (`treeWp_bytes` already gave the capacity; `examples/axiomcx/respkvown` now writes it, under `-race`).
+  `rangeRespMsgO_freeze` splits a reply into its read-only message and the capacities.
+- **`WithSort.specRes`**: `WithSort` for every target and order. `WithSort.spec` excludes the ascending sort
+  by key, whose closure writes the `order` it captured; `SyncBase` passes exactly that.
+- **`syncer.SyncBase.spec`** describes the responses as pages of a copy: the error channel closed without an
+  error means that all pages together are the prefix's key-values at the syncer's revision (`mirrorBase`). The
+  pages may be answered by different members, so the caller's read must give states of one history
+  (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
+  request it makes, so it serves the single-process and the distributed watch.
+
+### 2026-12-22, #102 item 5, a gRPC message model's `send` must hold the message
+
+- **Spec and defect.** `send` of `pbAuth{Enable,UserAdd,UserGrantRole,RoleAdd,RoleGrantPermission}Response`
+  (`client/v3/InvAuthConn.lean`) was `l ≠ null`: a handler could return a reply that a goroutine keeps writing, and
+  `grpc.Server.Serve.wp_proof` still promised no panic. False: grpc encodes the reply after the handler returns.
+  `send` of `WatchRequest` and `WatchResponse` (`v3rpc/InvWatchStream.lean`) left out the messages' `state` and `sizeCache`
+  (not refuted).
+- **Evidence.** `examples/axiomcx/sendweak` (the server panics) and a Lean proof that it does not, on
+  `d4-send-weak/2026-12-22` (`notes/axiom-review/send-weak.md`).
+- **Change.** The five hold the frozen reply without unknown fields, the watch messages also their hidden cells
+  (`pbMsg`). `apply.adminRespRo` also says that the reply has no unknown fields (`apply.topUfNil`). New gate:
+  `etc/send-check.py`.
+- **Decision.** The repair was assigned by #102's lead; whoever lands it gets the rows approved.

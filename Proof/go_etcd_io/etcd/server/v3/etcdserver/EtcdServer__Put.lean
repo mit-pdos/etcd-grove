@@ -49,8 +49,8 @@ theorem EtcdServer.Put.wp_proof
     (hAS : «attribute».String.spec (GF := GF) (hG := hG))
     (hWV : context.WithValue.spec (GF := GF) (hG := hG)) :
     EtcdServer.Put.spec (GF := GF) (hG := hG) := by
-  intro s E ρ wl ctx cd tok r op Q F
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #HputU, #Hpin, %Hwl, Hperm, #HF⟩
+  intro s E ρ wl ctx cd tok r op Q F L₁
+  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #HputU, #Hpin, %Hwl, Hperm, #HF, #HL₁⟩
   ihave #Hput := txn.putRequestIsU_base _ _ $$ HputU
   ihave #HpU := HputU
   iunfold txn.putRequestIsU at HpU
@@ -59,6 +59,10 @@ theorem EtcdServer.Put.wp_proof
   ihave #PkgAuth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
   · iPkgInit
   ihave #PkgErrors : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave #PkgLease : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
+  · iPkgInit
+  ihave #PkgRaft : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
   · iPkgInit
   imod machineClockLb_min with #Hmclk
   wp_auto
@@ -208,11 +212,13 @@ theorem EtcdServer.Put.wp_proof
     have hRR := hRR s E ρ
     rw [hon] at hRR
     wp_apply hRR ctx2 _ tok «$a1_ptr» (irrPut op)
-        (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) F rfl (apply.irrDepthOk_of_txnW_none rfl)
+        (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hperm]
-      · iapply reqPropOkMC_intro
+      · isplit
+        · itrivial
+        iapply reqPropOkMC_intro
         iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrPut op) _
           (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrPut, apply.irrEmpty]))
           (by simp [apply.dispatchKind, irrPut, apply.irrEmpty])
@@ -296,6 +302,8 @@ theorem EtcdServer.Put.wp_proof
           · ipureintro; exact ⟨rfl, Hne⟩
           isplitr
           · iexact HaE
+          isplitr
+          · iapply putWhy_off _ _ _ _ _ _ _ hon
           ileft
           iexists hm
           iframe Herr HrR Hhb HkA
@@ -308,6 +316,8 @@ theorem EtcdServer.Put.wp_proof
           · ipureintro; exact ⟨rfl, Hne⟩
           isplitr
           · iexact HaE
+          isplitr
+          · iapply putWhy_off _ _ _ _ _ _ _ hon
           iright; iframe HpE HpF0 Hdep
       · exact absurd rfl Hne
   · -- auth on
@@ -315,12 +325,15 @@ theorem EtcdServer.Put.wp_proof
     · iintro !> -; iapply Htok2; ipureintro; first | rfl | exact hon
     have hRR := hRR s E ρ
     rw [hon] at hRR
+    ihave ⟨%L₀, %HL₀, Hperm⟩ := putPermitM_reqPropOk_on _ rfl ρ.raft ρ.kv _ op Q γc L₁ $$ [$HL₁ $Hperm]
     wp_apply hRR ctx2 _ tok «$a1_ptr» (irrPut op)
-        (putQhOn ρ.kv op γc Q) F rfl (apply.irrDepthOk_of_txnW_none rfl)
+        (putQhOn ρ.raft.raft.log ρ.kv op γc Q L₀) iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hperm]
-      · iapply putPermitM_reqPropOk_on _ rfl ρ.raft ρ.kv _ op Q γc $$ Hperm
+      · isplit
+        · itrivial
+        iexact Hperm
       iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, Hfail⟩)
@@ -345,7 +358,7 @@ theorem EtcdServer.Put.wp_proof
       icases Hpo with ⟨Hpo, Hhdr, #Hrt⟩
       wp_auto_lc 1
       -- the put's result, with its token
-      icases putQhOn_res ρ.kv op γc Q hm Lq x.log log' skip Hmo $$ HQq with ⟨%Hlt, #HQr⟩
+      icases putQhOn_res ρ.raft.raft.log ρ.kv op γc Q L₀ hm Lq x.log log' skip Hmo $$ HQq with ⟨%Hlt, #HQr⟩
       -- (auth-lease S3b D3) the put applied: its lease live at the model's table (`authTie`)
       have Hlive := leaseLive_of_tie _ x.log _ op hm x.chain log' skip
         (modelOutM_true_table ρ.kv _ Lq x.log _ Hmo) Hstep.2.1
@@ -379,13 +392,27 @@ theorem EtcdServer.Put.wp_proof
       (try wp_auto)
       rcases err with ei | _
       · wp_auto_lc 1
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, #HpF0, Hdep, -⟩)
         · have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
           imod appliedErrM_kvApplyErrAt _ s E ρ (irrPut op) hm F _ _ (Or.inl ⟨op, rfl⟩)
               (fun h => by cases h) $$ Hsrv Herr with ⟨Herr, #HkA⟩
+          -- (error reasons, 2026-12-22) why, if refused at apply
+          ihave Hp := persistent_entails_left
+            (P := iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+              isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ∗
+              isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
+              hdrBoundM true s E tok hm ∗
+              appliedErrM true E ρ (apply.withHeader (irrPut op) hm) F (GoInterface.ok ei)
+                (putQhOn ρ.raft.raft.log ρ.kv op γc Q L₀ hm)))
+            (Q := putWhy s E ρ tok op L₁ (GoInterface.ok ei))
+            (by
+              iintro ⟨#Pa, #Pe, #Pl, #Hh, H⟩
+              iapply putWhy_of_appliedErrM s E ρ tok op hm F _ γc Q L₀ L₁ HL₀ Hne $$ Pa Pe Pl Hh H) $$ [Herr]
+          · iframe PkgAuth PkgErrors PkgLease Hhb Herr
+          icases Hp with ⟨⟨-, -, -, -, Herr⟩, #HpW⟩
           imod putRefusedRes_intro true E ρ op hm F _ _ γc Q
-              (fun L lb skip hmo => ⟨_, putQhOn_disp ρ.kv op γc Q hm L lb (.rejected .backend) skip (fun h => by cases h) hmo⟩)
+              (fun L lb skip hmo => ⟨_, putQhOn_disp ρ.raft.raft.log ρ.kv op γc Q L₀ hm L lb (.rejected .backend) skip (fun h => by cases h) hmo⟩)
               $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
           wp_apply HEnd
           (try wp_auto)
@@ -396,6 +423,8 @@ theorem EtcdServer.Put.wp_proof
           · ipureintro; exact ⟨rfl, Hne⟩
           isplitr
           · iexact HaE
+          isplitr
+          · iexact HpW
           ileft
           iexists hm
           iframe Herr HrR Hhb HkA
@@ -408,6 +437,8 @@ theorem EtcdServer.Put.wp_proof
           · ipureintro; exact ⟨rfl, Hne⟩
           isplitr
           · iexact HaE
+          isplitr
+          · iapply putWhy_of_propFailIs _ _ _ _ _ _ _ _ Hne $$ PkgRaft PkgAuth PkgErrors HpF0
           iright; iframe HpE HpF0 Hdep
       · exact absurd rfl Hne
 

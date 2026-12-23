@@ -135,13 +135,13 @@ theorem wp_registerCall : registerCall.spec (GF := GF) :=
 
 /-- The master's receiver (`NetRpc/Bindings.lean`), from its method bodies. -/
 theorem wp_masterRcv (γ : EpNames) : masterRcv.spec (GF := GF) γ (isMaster γ) :=
-  masterRcv_holds epSrvCodecLaws epArgFacts epDecLen γ (isMaster γ) (master.wp_Register γ)
+  epaxosnet.rpcReceiver.wp_proofMasterRcv epSrvCodecLaws epArgFacts epDecLen γ (isMaster γ) (master.wp_Register γ)
     (master.wp_GetLeader γ) (master.wp_GetReplicaList γ)
 
 /-- A replica's receiver, from its `BeTheLeader`/`Ping` (`epaxos/Rpc.lean`). -/
 theorem wp_replicaRcv (γ : EpNames) (i : Nat) : replicaRcv.spec (isReplica (GF := GF) γ i) :=
-  replicaRcv_holds epSrvCodecLaws (isReplica γ i)
-    (replicaBtl_holds dlog.Logger.Println.spec_holds γ i) (replicaPing_holds γ i)
+  epaxosnet.rpcReceiver.wp_proofReplicaRcv epSrvCodecLaws (isReplica γ i)
+    (Replica.BeTheLeader.wp_proofBtl dlog.Logger.Println.wp_proofHolds γ i) (replica.Replica.Ping.wp_proof γ i)
 
 /-- `RpcHttpHyp` holds: `Net/`'s specs of the net/rpc-over-HTTP calls, from `Net/`'s proofs
 (`HandleHTTP` over net/http's `Handle`, and net/http's `Serve`: `Handle.wp` and `Serve.wp_rpc`,

@@ -42,7 +42,7 @@ variable [os.Assumptions] [go.BasicIntoValInj]
 /-- `os.OpenFile(d/b, flag, perm)` of a name holding the file `i`, `flag` without `O_TRUNC`, with
 a fraction of a claim on names containing `b`: a fresh fd on `i` with `flag`'s access mode, or an
 error. Nothing is logged (an `O_CREAT` of an existing file creates nothing). -/
-theorem os.OpenFile.wp_fileS (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j i : Ino)
+theorem os.OpenFile.wp_proofFileS (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j i : Ino)
     (N : NameSet) (dq dqn : DFrac) (h : NamesH) (qc : Qp)
     (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat)
     (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0) (hpc : os.CreatePermOk flag perm) (hb : NameOk b) (hN : N.Mem b)
@@ -131,7 +131,7 @@ theorem os.OpenFile.wp_fileS (d b : GoString) (flag : w64) (perm : w32) (R : Roo
       iapply IH $$ Hperm Hp Hn HΦ [$] [$] [$] [$] [$]
     rw [decide_eq_false (show e ≠ W64 4 from he4)]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
     wp_apply os.wp_pathError_errnoV as %err #Herr
     ihave %hne := os.errnoPathErr_ne err e $$ Herr
@@ -153,7 +153,7 @@ theorem os.OpenFile.wp_fileS (d b : GoString) (flag : w64) (perm : w32) (R : Roo
 
 /-- `os.OpenFile(p, O_RDONLY, perm)` of the directory `j` (a spine to it): a shared directory fd,
 not read, holding nothing; or a `*PathError` of a nonzero errno. -/
-theorem os.OpenFile.wp_dirErrS (p : GoString) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac)
+theorem os.OpenFile.wp_proofDirErrS (p : GoString) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac)
     (qc : Qp) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq j ∗ osCallPerm (callKey R p) qc }}
       (App (App (App (Val (@! os.OpenFile)) (Val #p)) (Val #(W64 0))) (Val #perm))
@@ -224,7 +224,7 @@ theorem os.OpenFile.wp_dirErrS (p : GoString) (perm : w32) (R : Roots) (j : Ino)
       iapply IH $$ Hperm Hp HΦ [$] [$] [$] [$] [$]
     · rw [decide_eq_false he4]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
       wp_apply os.wp_pathError_errnoV as %err #Herr
       wp_for_post
@@ -237,7 +237,7 @@ theorem os.OpenFile.wp_dirErrS (p : GoString) (perm : w32) (R : Roots) (j : Ino)
 
 /-- `os.OpenFile(p, O_RDONLY, perm)` of the directory `j` (a spine to it): a shared directory fd,
 not read, holding nothing; or an error. -/
-theorem os.OpenFile.wp_dirS (p : GoString) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac)
+theorem os.OpenFile.wp_proofDirS (p : GoString) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac)
     (qc : Qp) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq j ∗ osCallPerm (callKey R p) qc }}
       (App (App (App (Val (@! os.OpenFile)) (Val #p)) (Val #(W64 0))) (Val #perm))
@@ -308,9 +308,9 @@ theorem os.OpenFile.wp_dirS (p : GoString) (perm : w32) (R : Roots) (j : Ino) (d
       iapply IH $$ Hperm Hp HΦ [$] [$] [$] [$] [$]
     · rw [decide_eq_false he4]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.wp_modelPathError
+      wp_apply os.modelPathError.wp_proof
       iintro %pe
       try wp_auto
       wp_for_post
@@ -320,7 +320,7 @@ theorem os.OpenFile.wp_dirS (p : GoString) (perm : w32) (R : Roots) (j : Ino) (d
       ipureintro; exact ⟨(fun h => by cases h), rfl⟩
 
 /-- `os.Open(p)` of the directory `j`: `OpenFile(p, O_RDONLY, 0)`. -/
-theorem os.Open.wp_dirS (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) :
+theorem os.Open.wp_proofDirS (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq j ∗ osCallPerm (callKey R p) qc }}
       (App (Val (@! os.Open)) (Val #p))
     {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗
@@ -332,7 +332,7 @@ theorem os.Open.wp_dirS (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : 
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   try wp_auto
-  wp_apply os.OpenFile.wp_dirS p (W32 0) R j dq qc $$ [Hinv Hsi Hp Hperm] as %f %err Hr
+  wp_apply os.OpenFile.wp_proofDirS p (W32 0) R j dq qc $$ [Hinv Hsi Hp Hperm] as %f %err Hr
   · iframe; (repeat' isplitl []) <;> iassumption
   try wp_auto
   iapply HΦ
@@ -340,7 +340,7 @@ theorem os.Open.wp_dirS (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : 
 
 /-- `f.Close()` of a shared directory fd: any error, one `fmt` formats by its `Error()`
 (`fmtErrorOkOrNil`; fmt soundness, 2026-11-18); the fd gone. -/
-theorem os.File.Close.wp_dirS (f : Loc) (fd : w64) (name : GoString) (j : Ino) (ph : DirPhS) :
+theorem os.File.Close.wp_proofDirS (f : Loc) (fd : w64) (name : GoString) (j : Ino) (ph : DirPhS) :
     {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name (DFrac.own 1) ∗ osDirFdS fd j ph }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #()))
     {{ (err : GoInterface), RET #err; EtcdGrove.fmtErrorOkOrNil err ∗ EtcdGrove.osErrKnown err }} := by
@@ -383,7 +383,7 @@ on names `N` of its directory and a spine to it (`osPathS`, given back: the dire
 so no `ENOENT`): every name returned is valid; a name of `N` is returned iff it is there, at most
 once; or an error, only where the file system may fail on some inode (`¬ FsNoErrIno`; hNS H7,
 N1-b). -/
-theorem os.File.Readdirnames.wp_dirS (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
+theorem os.File.Readdirnames.wp_proofDirS (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
     (R : Roots) (dqp : DFrac) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (n : w64)
     (hn : sint.Z n ≤ 0) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ os.ownFile (GF := GF) f fd name dqf ∗
@@ -519,7 +519,7 @@ theorem os.File.Readdirnames.wp_dirS (f : Loc) (fd : w64) (name : GoString) (dqf
       try wp_auto
       rw [decide_eq_false (show ¬ e = W64 0 from he)]
       try wp_auto
-      wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn as %err #Herr
+      wp_apply os.modelWrapErrno.wp_proofErrno _ inner name e $$ Hn as %err #Herr
       wp_for_post
       iapply HΦ
       iframe

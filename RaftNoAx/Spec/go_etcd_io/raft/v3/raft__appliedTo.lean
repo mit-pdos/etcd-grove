@@ -42,13 +42,13 @@ premise) a leader at a configuration it leaves automatically proposes the leave 
 `r.Step` of a local `MsgProp` of an empty `EntryConfChangeV2`, which `stepLeader` appends (its
 conf-change loop decodes the empty data, `ccDecodeV2_nil`) or refuses. The recursion into `Step` is
 one level deep -- `Step` of a `MsgProp` never reaches `appliedTo` -- so the proof takes `Step`'s
-`MsgProp` branch (`wp_Step_MsgProp`, over the specs of the functions it calls), not `Step`'s spec.
+`MsgProp` branch (`raft.Step.wp_proofMsgProp`, over the specs of the functions it calls), not `Step`'s spec.
 The proposal is physical here: its ghost step is `raft.Step`'s, which steps the
 `MsgStorageApplyResp` that called this. (Stated at `HasLC.hasLC`, as `raft.Step.spec`, whose branch
 it takes.)
 
 The premises are `raftLog.appliedTo`'s `Panicf` guard on the new `applied` (`applied <= committed`
-already holds) and, at a leader, for the leave's proposal, `wp_Step_MsgProp`'s: the role agrees with
+already holds) and, at a leader, for the leave's proposal, `raft.Step.wp_proofMsgProp`'s: the role agrees with
 the step function, the term nonzero, the log's last index a word, and the time receipt of its last
 index (`⧖ k0`), whose successor the post gives back for the appended entry. -/
 abbrev raft.appliedTo.spec : Prop :=
@@ -58,7 +58,7 @@ abbrev raft.appliedTo.spec : Prop :=
   -- S-d1b, 2026-10-21: with a snapshot pending too)
   (uint.Z s.logst.applying < uint.Z index → uint.Z index < uint.Z s.logst.inprogress) →
   -- (2026-10-29, stage U5; until then `c.autoLeave = true → s.role ≠ .leader`) at a leader, for
-  -- the leave's proposal (`wp_Step_MsgProp`'s premises): the step function the role's, the term
+  -- the leave's proposal (`raft.Step.wp_proofMsgProp`'s premises): the step function the role's, the term
   -- nonzero, the last index a word
   (s.role = .leader → NStateWf s) →
   (s.role = .leader → s.term ≠ W64 0) →

@@ -35,3 +35,52 @@ binder only), which pins it.
 the post is what the precondition lent back, plus a pure fact or an error the post allows unconditionally.
 `NewMessage`'s witness produces the post's every resource (`msgIs`, the `TotalSize` cell, `msgCloseC`, the
 channel's bag) from the model's own allocations.
+
+## 2026-12-22 (#102 item 12): `DBFilePath`, `dbFilePath` and `fsyncSnapDir` proved; why the other three are not
+
+`Snapshotter.DBFilePath`, `Snapshotter.dbFilePath` and `fsyncSnapDir` are translated with their bodies and proved over
+`fileutil`'s, `os`'s, `filepath`'s and `fmt`'s specs: the axiom `snap.Snapshotter.DBFilePath.implOk` and the opaque bodies
+`Snapshotter.DBFilePath.impl` and `fsyncSnapDir.impl` are gone. `DBFilePath.spec` takes `isPkgInit` of the package (ledger).
+Go test of the real `DBFilePath`: `examples/axiomcx/snapdbfilepath`.
+The remaining three, each with what stops its proof:
+
+1. **`ReleaseSnapDBs`: the directory's invariant drops the claim of a saved and gone name.** `snapDirBody`
+   (`rafthttp/Net.lean`) has the name's claim for an index with a file (`M`) or never saved (`F`); for an index saved and then
+   taken by `OpenSnapshotBackend` or released (`E` less `M`) it keeps only the persistent `Rm i`. Go lists the directory and
+   then unlinks each name it parsed below the index: at the unlink the name may be such an index, and nothing in the
+   invariant lets the proof step `os.Remove` of it. **Proposal:** both `Release`s run on the apply loop,
+   the thread that opens a snapshot (`server.go:1150`, `:2188` of the fork; `applySnapshot`), so an exclusive token
+   `snapTaker γd` of that loop separates them: for `i` in `E` less `M` the invariant has either the whole claim of the name, or
+   the token. A take puts the token in and `OpenSnapshotBackend`, its rename done, swaps it for the claim, the name absent;
+   `ReleaseSnapDBs` takes the token and gives it back, which excludes the second arm while it lists and unlinks. It changes `snapDir_take*`,
+   `snapHeld*`, `OpenSnapshotBackend` and their crash and restart users (`SnapDir*`, `InvRestart`, `crash/m1/Data*`).
+2. **`SaveDBFrom`: `os.Link`.** The file extension has no `link(2)` (its environment text says no file is a hard link of
+   another), and `os.Link` is not translated. It then also needs point 1 (a link onto the name of a saved and gone index).
+   Proposed step (proposal only, not in the tree; it needs approval), which logs the new name as a create does:
+   ```
+   /- `link(2)` of a call: `(tok, #s, #t) ↦ #errno`. A new name `t` for the file `s` names; never replaces: `EEXIST` if and
+   only if `t` is there. Another failure is with or without the effect. No effect unless both paths fit. -/
+   | "Link" => ∃ (s t : GoString) (k start : Nat), v = PairV (osTokV k) (PairV (#s) (#t)) ∧
+       st.TreeName s ∧ st.TreeName t ∧ st.SameRoot s t ∧ st.proc.calls !! k = some (start, s) ∧
+       let st0 := st.metaEnd k
+       ((PathFits s ∧ PathFits t ∧ ∃ i j b, st.lookup s = some (.file i) ∧ st.lookup t = none ∧
+           st.parent t = some (j, b) ∧
+           (st' = st0.metaDo (.create j b i) start ∧ e' = Val (#(0 : w64)) ∨
+            ∃ e : w64, e ≠ 0 ∧ e ≠ EEXIST ∧ e' = Val (#e) ∧ st' = st0.metaDo (.create j b i) start)) ∨
+        (PathFits s ∧ PathFits t ∧ st.lookup t ≠ none ∧ st' = st0 ∧ e' = Val (#EEXIST)) ∨
+        (∃ e : w64, e ≠ 0 ∧ e ≠ EEXIST ∧ e' = Val (#e) ∧ st' = st0))
+   ```
+   with, in the environment text, "no file is a hard link of another" weakened to files whose names the program linked itself
+   (a crash can keep both names), `EEXIST` (17) defined beside `ENOENT`, and `TreeWf`'s last clause (`Tree.lean`: each entry's
+   node named once, "no hard links"), an invariant of the semantics the step breaks, weakened to directories: its uses for
+   files, and every lemma that reads `MetaOp.create` as naming a fresh inode, are to be redone. Evidence,
+   measured on configuration C: `examples/osfs/semantics/meta_link_{no_replace,crash,shared_inode}.go`, `meta_link_test.go`,
+   `notes/axiom-review/fs-link/results.md`. The real function: `snap.Snapshotter.SaveDBFrom`, `db.go:62`.
+3. **`NewMessage`: `backend.readerStreams` is opaque**, so that the exact-size reader streams what the reader it wraps does
+   cannot be proved from its body. **Its axiom claims too much as well**: `TotalSize` not negative for every message the
+   caller may read (`msgOwn`), where `proto.Size` can wrap for a message with a large entry repeated
+   (`proto-size-wrap.md`). The caller, `createMergedSnapshotMessage`, holds the bound (`msgSzC`): the axiom should take it.
+
+`dirReadOk` is an opaque proposition, a conjunct of the premise `storage.diskOk`, that nothing relates to the file system.
+`DBFilePath`'s proof never uses its negation: at `backend.theFs` the calls do not fail. Once `ReleaseSnapDBs` is proved it can be
+defined as `True`, as `storage.renameOk` was; before that, defining it would change what the axiom says.

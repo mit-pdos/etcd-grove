@@ -302,7 +302,7 @@ theorem os.File.WriteAt.wp_proof_long : os.File.WriteAt.specLong (GF := GF) (hG 
           try wp_auto
           simp only [decide_eq_false he0, Bool.not_false]
           try wp_auto
-          wp_apply os.wp_wrapErrno_ok _ inner name e he0 $$ Hn Hsys as %pe #Hok
+          wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he0 $$ Hn Hsys as %pe #Hok
           ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
           wp_for_post
           iapply HΦ
@@ -339,7 +339,7 @@ theorem os.File.WriteAt.wp_proof_long : os.File.WriteAt.specLong (GF := GF) (hG 
         · rw [decide_eq_false he0]
           simp only [Bool.not_false]
           try wp_auto
-          wp_apply os.wp_wrapErrno_ok _ inner name e he0 $$ Hn Hsys as %pe #Hok
+          wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he0 $$ Hn Hsys as %pe #Hok
           ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
           wp_for_post
           iapply HΦ

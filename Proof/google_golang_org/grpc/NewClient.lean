@@ -261,7 +261,8 @@ theorem grpc.NewClient.wp_proof
             isplitl []
             · itrivial
             isplitl []
-            · iapply (connBuilderOk_passthrough wp_ptBuild p pt addrs (by rw [had, Hep]; simp))
+            · iapply (connBuilderOk_passthrough wp_ptBuild p pt addrs (by rw [Hep]; first | exact hane | exact htne)
+                (by rw [had, Hep]; simp))
               iexact Hptp
             ipureintro
             refine ⟨rfl, by go_type_set, fun _ => ⟨⟨p, rfl⟩, by rw [Hep]; exact hane, by rw [had, Hep]; simp⟩⟩)
@@ -293,7 +294,8 @@ theorem grpc.NewClient.wp_proof
             isplitl []
             · itrivial
             isplitl []
-            · iapply (connBuilderOk_passthrough wp_ptBuild p pt addrs (by rw [had, Hep]; simp))
+            · iapply (connBuilderOk_passthrough wp_ptBuild p pt addrs (by rw [Hep]; first | exact hane | exact htne)
+                (by rw [had, Hep]; simp))
               iexact Hptp
             ipureintro
             refine ⟨rfl, by go_type_set, fun _ => ⟨⟨p, rfl⟩, by rw [Hep]; exact htne, by rw [had, Hep]; simp⟩⟩)

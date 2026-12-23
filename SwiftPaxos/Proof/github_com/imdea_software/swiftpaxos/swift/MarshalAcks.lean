@@ -39,7 +39,7 @@ set_option goose.wp.extras true
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 /-- `(*Ack).Marshal(wire)`: `Ack.enc` (an `MOptAcks` entry). -/
-theorem swift.Ack.Marshal.wp (wp_pv : swift.PutVarint.specH (hG := hG))
+theorem swift.Ack.Marshal.wp_proof (wp_pv : swift.PutVarint.specH (hG := hG))
     (t : Loc) (dq : DFrac) (a : swift.Ack) (A : sp.Ack) (hwf : A.wf)
     (wr : GoInterface) (S Q : List w8 → IProp netDistGF) (W : List w8) :
     {{ sinkOk wr S Q ∗ S W ∗ bufio.prefixClosed Q ∗ □ Q (W ++ A.enc) ∗ t ↦{dq} a ∗
@@ -410,7 +410,7 @@ theorem swift.Ack.Marshal.wp (wp_pv : swift.PutVarint.specH (hG := hG))
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 /-- `(*MFastAck).Marshal(wire)`: `FastAck.enc` (an `MAcks` entry). -/
-theorem swift.MFastAck.Marshal.wp (wp_pv : swift.PutVarint.specH (hG := hG))
+theorem swift.MFastAck.Marshal.wp_proof (wp_pv : swift.PutVarint.specH (hG := hG))
     (t : Loc) (dq : DFrac) (a : swift.MFastAck) (A : sp.FastAck) (hwf : A.wf)
     (wr : GoInterface) (S Q : List w8 → IProp netDistGF) (W : List w8) :
     {{ sinkOk wr S Q ∗ S W ∗ bufio.prefixClosed Q ∗ □ Q (W ++ A.enc) ∗ t ↦{dq} a ∗

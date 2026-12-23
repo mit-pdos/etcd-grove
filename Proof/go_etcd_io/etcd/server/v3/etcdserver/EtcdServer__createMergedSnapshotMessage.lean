@@ -219,7 +219,7 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
           icases Hmap with ⟨%ptrs, %memberID, %learner, Hptrs, #Hmembers, %hmembers⟩
           (try wp_auto)
           iapply wp_fupd
-          wp_apply wp_confStateFromMembers mp ptrs (DFrac.own 1) memberID learner
+          wp_apply confStateFromMembers.wp_proof mp ptrs (DFrac.own 1) memberID learner
             $$ [$Hpkg $Hptrs $Hmembers] as %value ⟨-, %keys, %hk, Hv, Hl⟩
           obtain ⟨hkeys, hnodup, hshape⟩ := hk
           (try wp_auto)
@@ -349,7 +349,7 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
   ihave ⟨Hrs, #Hrcc⟩ := Hrc $$ Hsn2
   -- `snap.NewMessage(m, rc, size)`, with the reader's close contract (sweep repairs 1, S1)
   wp_apply hNM ml (mergedSt st c (if uint.Z snapi < uint.Z ci then ci else snapi) (if uint.Z snapi < uint.Z ci then backendTerm else snapt)) rc n $$ [] as %mg ⟨#Hmi, %tsz, %cc, %γc, #Htsz, #Hcc, #Hccb⟩
-  · simp only [mergedSt]; iframe Hm Hrcc; ipureintro; exact Hsz
+  · simp only [mergedSt]; iframe Hm HszC Hrcc; ipureintro; exact Hsz
   (try wp_auto)
   iapply HΦ
   simp only [mergedSt]

@@ -7,13 +7,13 @@ The driver's codec as Net's `CodecSpec` (`Net/Proof/net/rpc/Codec.lean`): the ge
 preconditions (`drvCodec`, as swiftnet's `swiftCodec`), and the laws the driver's proofs use,
 stated here: proved in `CodecProof.lean` (`drvCodecLaws`) and `Rcvr.lean` (the receivers).
 
-* the client: encoding its request `*service.Args` gives `Wire.lean`'s `encArgs` (`enc_Args`), and
+* the client: encoding its request `*service.Args` gives `Wire.lean`'s `encArgs` (`rpcEncode.wp_proofArgs`), and
   decoding a reply's bytes `encReply id data runs` into its `&service.Reply{}` succeeds and gives
-  back `id`, `data` (in a fresh slice) and `runs` (`dec_Reply`; gob's rule, a field the bytes do not
+  back `id`, `data` (in a fresh slice) and `runs` (`rpcDecode.wp_proofReply`; gob's rule, a field the bytes do not
   send keeps its value, gives the same here, as the target is the zero value);
 * the server's bindings (`rpcNewArg_r0_Echo`, ...): decoding a deposit's `encArgs id data fail`
-  into `NewArg()`'s fresh `*service.Args` succeeds and gives the values back (`decA_Args`), and
-  encoding the method's `*service.Reply` gives `encReply` (`enc_Reply`);
+  into `NewArg()`'s fresh `*service.Args` succeeds and gives the values back (`rpcDecode.wp_proofAArgs`), and
+  encoding the method's `*service.Reply` gives `encReply` (`rpcEncode.wp_proofReply`);
 * the receivers (`rpcReceiver`): a `*service.Svc` meets Net's `rcvrIs` with the service's spec
   `echoSvc γid` (`svcRcv`), a `*service.NoMethods` Net's `rcvrNone` (`noMethodsRcv`).
 

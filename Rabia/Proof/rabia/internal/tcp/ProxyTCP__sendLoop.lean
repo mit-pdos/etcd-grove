@@ -34,7 +34,7 @@ variable [msg_sem : rabia.internal.message.Assumptions] [sync.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem wp_ProxyTCP_sendLoop (D : TcpDeps (GF := GF)) (γ : Names) (k : Nat) (p : Loc) (c : Nat) (ch : GoChan)
+theorem ProxyTCP.sendLoop.wp_proof (D : TcpDeps (GF := GF)) (γ : Names) (k : Nat) (p : Loc) (c : Nat) (ch : GoChan)
     (γch : ChanNames) (bw : Loc) (cid : Nat) (done : GoChan) (wg : Loc) (hc : c < nC) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.tcp ∗
       p.[ProxyTCP, go!"Done"] ↦□ done ∗ doneChan done ∗

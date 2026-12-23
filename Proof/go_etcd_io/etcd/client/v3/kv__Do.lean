@@ -31,7 +31,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `kv.Do` for any specs registered at the connection (`doRunGen`): `doOut`. -/
-theorem kv.Do.wp_generic
+theorem kv.Do.wp_proofGeneric
     (wp_IsSortOptionValid : Op.IsSortOptionValid.spec (GF := GF) (hG := hG))
     (wp_toRangeRequest : Op.toRangeRequest.spec (GF := GF) (hG := hG))
     (wp_retry_Range : retryKVClient.Range.spec (GF := GF) (hG := hG))
@@ -218,7 +218,7 @@ theorem kv.Do.wp_generic
       | ok ei =>
         wp_auto
         ihave Heo1 := Heo $$ %(by simp)
-        iunfold ifcErrOut at Heo1
+        iunfold ifcErrOutA at Heo1
         icases Heo1 with ⟨%d, #Hd, Heo1⟩
         wp_apply wp_ContextError ci cd (GoInterface.ok ei) d $$ [$Hse $Hd] as %err' ⟨%Herr', #Hse', #Hclw, #Hd', -⟩
         · iframe #; ipureintro; exact fun _ => Hce'
@@ -232,7 +232,7 @@ theorem kv.Do.wp_generic
             iright
             isplitl [Heo1]
             · iintro -
-              iapply (ifcErrOut_intro _ _ _ _ d) $$ Hd2 Heo1
+              iapply (ifcErrOutA_intro _ _ _ _ d) $$ Hd2 Heo1
             · iintro %h; first | exact absurd (h.1.symm.trans Ht) (by decide) | exact absurd h.1 (by decide)
           · ileft; iexact hctx
         unfold doOut
@@ -299,7 +299,7 @@ theorem kv.Do.wp_generic
       | ok ei =>
         wp_auto
         ihave Heo1 := Heo $$ %(by simp)
-        iunfold ifcErrOut at Heo1
+        iunfold ifcErrOutA at Heo1
         icases Heo1 with ⟨%d, #Hd, Heo1⟩
         wp_apply wp_ContextError ci cd (GoInterface.ok ei) d $$ [$Hse $Hd] as %err' ⟨%Herr', #Hse', #Hclw, #Hd', -⟩
         · iframe #; ipureintro; exact fun _ => Hce'
@@ -315,7 +315,7 @@ theorem kv.Do.wp_generic
             · iintro %h; exfalso
               first | exact absurd (h.1.symm.trans Hp) (by decide) | exact absurd (h.1.symm.trans Hp.1) (by decide) | exact absurd h.1 (by decide)
             · iintro -
-              iapply (ifcErrOut_intro _ _ _ _ d) $$ Hd2 Heo1
+              iapply (ifcErrOutA_intro _ _ _ _ d) $$ Hd2 Heo1
           · ileft; iexact hctx
         unfold doOut
         rw [Hp]; simp only [show (W64 2 = W64 1) = False by decide, ↓reduceIte]
@@ -405,7 +405,7 @@ theorem kv.Do.wp_generic
         ipureintro
         exact ⟨(Herr'.2 (by simp)).1, (Herr'.2 (by simp)).2, rfl⟩
 
-/-- `kv.Do` on a `*kv` of the members (D44): `kv.Do.wp_generic` at the members' specs, registered
+/-- `kv.Do` on a `*kv` of the members (D44): `kv.Do.wp_proofGeneric` at the members' specs, registered
 by `isKV`'s registrations (`kvRegs_rpcRange`, ...) and met by the caller's side (`rangeSpec_of`,
 ...). -/
 theorem kv.Do.wp_members
@@ -434,7 +434,7 @@ theorem kv.Do.wp_members
   icases Hkv with ⟨#Hobj, #Hregs⟩
   icases (kvObjAt_conn api (ms.map SrvAt.addr)).1 $$ Hobj with ⟨%conn, #Hobj⟩
   -- the plain specs at every metadata (`GrpcSpec.md`)
-  iapply (kv.Do.wp_generic wp_IsSortOptionValid wp_toRangeRequest wp_retry_Range wp_retry_Put
+  iapply (kv.Do.wp_proofGeneric wp_IsSortOptionValid wp_toRangeRequest wp_retry_Range wp_retry_Put
     wp_retry_DeleteRange wp_ContextError wp_toTxnRequest wp_retry_Txn api conn (ms.map SrvAt.addr) ci om cd opv o
     (GrpcSpec.md (kvPutSpec ms)) (putAns ms F (putWireOf o) Q)
     (GrpcSpec.md (kvRangeSpec ms)) (rangeAns ms c F (rangeWireOf o) Q)
@@ -487,7 +487,7 @@ theorem kv.Do.wp_members
   iapply HΦ $$ [Hlt Hout]
   iframe Hlt Hout
 
-/-- `kv.Do` on a `*kv` of etcd's KV `γ` (D44; stage A, 2026-11-27): `kv.Do.wp_generic` at the
+/-- `kv.Do` on a `*kv` of etcd's KV `γ` (D44; stage A, 2026-11-27): `kv.Do.wp_proofGeneric` at the
 view specs its endpoints register (`isKv`, `kvRegsV_rpcRange`, ...), met by the caller's update at
 `γ` (`rangePre_V`, `putPre_V`, `delPre_V`); the reply facts are the specs' (`putStOk`, ...). -/
 theorem kv.Do.wp_proof
@@ -509,13 +509,13 @@ theorem kv.Do.wp_proof
   icases Hkv with ⟨%addrs, #Hobj, #Hregs, #Hnr⟩
   icases (kvObjAt_conn api addrs).1 $$ Hobj with ⟨%conn, #Hobj⟩
   by_cases h4 : o.t = W64 4
-  · -- (#101 item 8) a transaction: `kv.Do.wp_generic` at the bounded view's `Txn` spec, as `txn.Commit.wp_proofO`'s
+  · -- (#101 item 8) a transaction: `kv.Do.wp_proofGeneric` at the bounded view's `Txn` spec, as `txn.Commit.wp_proofO`'s
     simp only [h4, ↓reduceIte]
     icases Hrun with ⟨#Hti, Hu⟩
     iunfold txnCommitPre at Hu
     icases Hu with ⟨%Hp, %Hw, Hu, %Hsz⟩
     ihave Hu := txnAu_updR dup γ (txnWireOf W) Q $$ Hu
-    iapply (kv.Do.wp_generic wp_IsSortOptionValid wp_toRangeRequest wp_retry_Range wp_retry_Put
+    iapply (kv.Do.wp_proofGeneric wp_IsSortOptionValid wp_toRangeRequest wp_retry_Range wp_retry_Put
       wp_retry_DeleteRange wp_ContextError wp_toTxnRequest wp_retry_Txn api conn addrs ci om cd opv o
       (fun _ _ _ _ => iprop(False)) (fun _ => iprop(False))
       (fun _ _ _ _ => iprop(False)) (fun _ => iprop(False))
@@ -596,10 +596,10 @@ theorem kv.Do.wp_proof
           · exact absurd tooManyOpsDesc_mem_handlerDescs hdh
   simp only [h4, ↓reduceIte]
   icases Hrun with ⟨Hrun, %Hsz⟩
-  iapply (kv.Do.wp_generic wp_IsSortOptionValid wp_toRangeRequest wp_retry_Range wp_retry_Put
+  iapply (kv.Do.wp_proofGeneric wp_IsSortOptionValid wp_toRangeRequest wp_retry_Range wp_retry_Put
     wp_retry_DeleteRange wp_ContextError wp_toTxnRequest wp_retry_Txn api conn addrs ci om cd opv o
     (etcdPutSpecVW γ wl) (putStOk γ (putWireOf o) Q)
-    (etcdRangeSpecV γ) (rangeStOk (rangeWireOf o) Q)
+    (etcdRangeSpecV γ) (rangeStOk γ (rangeWireOf o) Q)
     (etcdDeleteSpecVW γ wl) (delStOk (deleteWireOf o) Q) (fun _ => iprop(True))
     (putErrV (putWireOf o) Q) (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) (fun _ => iprop(True))
     W) $$ [Hlt Hat Hrun]
@@ -658,6 +658,7 @@ theorem kv.Do.wp_proof
   obtain ⟨ht, hdup, hne⟩ := h
   subst hdup
   ihave Hp := Hp $$ %(⟨ht, hne⟩)
+  ihave Hp := ifcErrOutA_out $$ Hp
   iunfold ifcErrOut at Hp
   icases Hp with ⟨%d, #Hd, Hp⟩
   iexists d

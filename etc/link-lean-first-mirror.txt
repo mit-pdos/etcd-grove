@@ -1,0 +1,23 @@
+# The functions linked in `Proof/go_etcd_io/etcd/client/v3/mirror/Link.lean` (all Lean-first:
+# no Rocq counterpart; #102 item 8), read by `etc/gen-link.py --mirror`:
+# `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the namespace
+# `mirror` (`mirror.syncer.wp_SyncBase`); a clientv3 function's has the prefix `v3.`.
+#
+# clientv3 functions linked in clientv3's Link.
+NewOp: @
+kv__Do: @
+ContextError: @
+# clientv3 functions clientv3's Link does not link.
+kv__Get+O: NewOp kv__Do ContextError
+getPrefix:
+GetPrefixRangeEnd: getPrefix
+WithPrefix: getPrefix
+WithLimit:
+WithRev:
+WithRange:
+WithFromKey:
+WithSort+Res:
+# The syncer (client/v3/mirror/syncer.go).
+NewSyncer:
+syncer__SyncBase: kv__Get+O WithLimit WithRev WithSort+Res WithFromKey WithRange GetPrefixRangeEnd
+syncer__SyncUpdates: WithPrefix WithRev

@@ -98,9 +98,7 @@ theorem etcdserverpb.authClient.Authenticate.wp_proof
       isplitr
       · ipureintro
         exact ⟨Hne, Hce, rfl⟩
-      iunfold ifcErrOutA at Ho
-      icases Ho with ⟨-, Ho⟩
-      iexact Ho
+      iapply ifcErrOutA_direct $$ Ho
 
 
 end proof

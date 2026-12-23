@@ -18,6 +18,7 @@ lit-mode bridge ::[\w.']*_(false|true|off|on|of_on|onPart|nil_on|of_false)::
 lit-mode bridge ^Proof/go_etcd_io/etcd/client/v3/KVServiceOn\.lean::etcdRangeSpecE_M::  # (k8s 7e-1, registration (A), etcd-grove-81 2026-11-10) the client-side Range registration `etcdRangeSpecE` (auth off) gives the server's `etcdRangeSpecM false`: a bridge at its literal, as etcdRangeSpecM_false
 lit-mode bridge ^Proof/go_etcd_io/etcd/client/v3/KVServiceOn\.lean::etcd(Put|Txn)SpecEWl_M::  # (kvscw srvmerge, 2026-12-06; the union registrations of coordinator-E #84 7457786392) the client-side Put/Txn registrations `etcdPutSpecEWl`/`etcdTxnSpecEWl` (auth off) give the server's `etcdPutSpecMWl false`/`etcdTxnSpecMWl false`: bridges at their literal, as etcdRangeSpecE_M
 lit-mode bridge ^Proof/go_etcd_io/etcd/client/v3/KVServiceOn\.lean::etcd(Put|Txn)SpecE_M::  # (kvscw #84 T2/T3, 2026-12-05) the client-side Put/Txn registrations at their error outcome `etcdPutSpecE`/`etcdTxnSpecE` (auth off) give the server's `etcdPutSpecM false`/`etcdTxnSpecM false` (with `txnRefusalM false`, `kvOpAuM false` inside the Txn arm): bridges at their literal, as etcdRangeSpecE_M
+lit-mode bridge ^Proof/go_etcd_io/etcd/client/v3/KVServiceOn\.lean::etcd(Put|Range)SpecM_ofWhy::  # 2 (#101 item 6, error reasons, 2026-12-22) the auth-on Put/Range registrations that say why a request was refused (`etcdPutSpecOnWhy`, `etcdRangeSpecOnWhy`) give the server's `etcdPutSpecM true`/`etcdRangeSpecM true`: a bridge at their literal; coordinator-E, #101 7966948418
 lit-mode bridge ^Proof/go_etcd_io/etcd/server/v3/etcdserver/MemberDir\.lean::restartKV_nil::  # (one-spec M2, 2026-12-06) a restart at an empty applied log is the first start's KV state at auth off (`kv.ch0 = alarmChain false …`): the restart core is proved only at auth off (`srvModeOk`), a bridge at that literal
 lit-mode bridge ^Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerOneProof\.lean::srvBuiltR_S::  # (one-spec M2, 2026-12-06) the restart core `NewServer.specRAt` is proved only at auth off (`specCase`'s `(solo, stopped w)` premise gives `on = false`, the plan's `srvModeOk` scope): its built part `srvBuiltR` is the one triple's `srvBuiltS false` via `startKV_false`, a bridge at that literal
 lit-mode bridge ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/MemberCrashBoot\.lean::member_crash_boot::startKV false  # (one-spec M3, 2026-12-06) the crash use: a crashed directory restarts only at auth off (`srvModeOk (.crashed _) on _ = (on = false)`, theorem A's boot class), so the triple's post is read at `startKV false`, a bridge at that literal
@@ -33,6 +34,8 @@ match-mode model ::authnErrM::  # 2 (#84 part 2 (a5), 2026-12-06): the apply's v
 match-mode unmoved ::EtcdServer\.applyEntryNormal\.spec::
 match-mode unmoved ::adminRes::
 match-mode unmoved ::(authedWhy|adminWhy|permWhy|serialWhy|rangeWhy|txnWhy)::  # (auth-guard-completeness G0, G4, 2026-11-14) the guards' and the serializable read path's reasons, over `M` as adminRes/authedRes: the auth package's verdict vocabulary (`True` in `any`)
+match-mode unmoved ::permsRefusedL::  # 1 (#101 item 6, error reasons, 2026-12-22) why a permission check refused, over `M` as permWhy: a reason at `.on`, `True` at the other modes; coordinator-E, #101 7963499715; moved by milestone 7 (N4) of notes/nomode-n3.md
+match-mode unmoved ::rangeRefusedD::  # 1 (#101 item 6, error reasons, 2026-12-22) what a refused Range's description says, over `M` as rangeWhy: a reason at `.on`, `True` at the other modes; coordinator-E, #101 7966948418; moved by milestone 7 (N4) of notes/nomode-n3.md
 match-mode unmoved ::applyBuiltNAM::
 match-mode unmoved ::authApplyRes::
 match-mode unmoved ::authApplyResAt::
@@ -92,6 +95,7 @@ lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyAllSnap\.lean:
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyNormalOn\.lean::  # 2
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/AuthnOn\.lean::  # 2
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Authenticate\.lean::  # 1
+lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(EtcdServer__Put\.lean::EtcdServer\.Put\.wp_proof|PutWhy\.lean::putWhy_of_appliedErrM)::appliedErrM  # 2 (#101 item 6, error reasons, 2026-12-22) why the apply refused a put, read off its verdict with auth on (`appliedErrM`), as AdminOn.lean does for an admin request; coordinator-E, #101 7963499715; moved by milestone 7 (N4) of notes/nomode-n3.md
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Range\.lean::  # 1
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Txn\.lean::  # 2
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyEntryNormal\.lean::  # 4
@@ -157,4 +161,4 @@ lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/AuthSrv\.lean::auth
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/AuthSrv\.lean::authSrvTPBuiltP::authSrvTPAtP \(GF := GF\) \(hG := hG\) true$  # #92 built servers use the simple provider, kit at the lock predicate
 lit-mode bridge ^Proof/go_etcd_io/etcd/server/v3/etcdserver/LeaseReqOn\.lean::lease(Grant|Revoke)PermitM_false_of_right::  # (#90, ported from lease-kvswitch, 2026-12-08) an auth-off client's lease right (`kvLeaseRight`) gives the off lease permits `leaseGrantPermitM false`/`leaseRevokePermitM false`: bridges at their literal, as leaseGrantPermitM_false
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/AuthSrv\.lean::authSrvTPBuiltH::authSrvTPAtH \(GF := GF\) \(hG := hG\) true$  # #92 same built-server provider at the recovered history
-lit-mode corollary ^Proof/go_etcd_io/etcd/server/v3/etcdserver/GrantServerLinked\.lean::EtcdServer\.applyEntryNormal\.wp_grant::authnArM true$  # #92 installed-auth grant entry uses the active applier
+lit-mode corollary ^Proof/go_etcd_io/etcd/server/v3/etcdserver/GrantServerLinked\.lean::EtcdServer\.applyEntryNormal\.wp_proofGrant::authnArM true$  # #92 installed-auth grant entry uses the active applier

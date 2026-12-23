@@ -40,7 +40,7 @@ local notation "kpkg" => pkg_id.rabia.examples.rabianet
 
 set_option goose.wp.extras true
 
-theorem wp_push (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length < 2 ^ 60) :
+theorem push.wp_proof (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length < 2 ^ 60) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! rabia.examples.rabianet.push)) (Val #p)) (Val #v))
     {{ (q : GoSlice), RET #q; q ↦* (P ++ [v]) }} := by
@@ -65,7 +65,7 @@ theorem wp_push (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length 
   iapply HΦ
   iexact Hq
 
-theorem wp_has (p : GoSlice) (P : List GoString) (v : GoString) :
+theorem has.wp_proof (p : GoSlice) (P : List GoString) (v : GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! rabia.examples.rabianet.has)) (Val #p)) (Val #v))
     {{ RET #(decide (v ∈ P)); True }} := by
@@ -129,7 +129,7 @@ theorem erase_take_succ (P : List GoString) (v x : GoString) (n : Nat) (hx : P[n
   · have hv := hf2 rfl
     simp [List.erase_append_left _ hv]
 
-theorem wp_erase (p : GoSlice) (P : List GoString) (v : GoString) :
+theorem erase.wp_proof (p : GoSlice) (P : List GoString) (v : GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! rabia.examples.rabianet.erase)) (Val #p)) (Val #v))
     {{ (q : GoSlice), RET #q; q ↦* P.erase v }} := by
@@ -383,7 +383,7 @@ theorem ents_set (evs : List Entry) (es : List EntV) (eve : Entry) (e : EntV) :
 
 /-! ### `cat`, `equalStrs` -/
 
-theorem wp_cat (a b : GoSlice) (A B : List GoString) (hl : A.length + B.length < 2 ^ 62) :
+theorem cat.wp_proof (a b : GoSlice) (A B : List GoString) (hl : A.length + B.length < 2 ^ 62) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ a ↦*□ A ∗ b ↦*□ B }}
       (App (App (Val (@! rabia.examples.rabianet.cat)) (Val #a)) (Val #b))
     {{ (q : GoSlice), RET #q; q ↦* (A ++ B) }} := by
@@ -415,7 +415,7 @@ theorem wp_cat (a b : GoSlice) (A B : List GoString) (hl : A.length + B.length <
   iapply HΦ
   iexact Hq
 
-theorem wp_equalStrs (a b : GoSlice) (A B : List GoString) :
+theorem equalStrs.wp_proof (a b : GoSlice) (A B : List GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ a ↦*□ A ∗ b ↦*□ B }}
       (App (App (Val (@! rabia.examples.rabianet.equalStrs)) (Val #a)) (Val #b))
     {{ RET #(decide (A = B)); True }} := by
@@ -522,7 +522,7 @@ theorem findE_miss (es : List EntV) (k : GoString) (h : k ∉ es.map (·.k)) :
     intro hxk
     exact h (List.mem_map.2 ⟨x, hx, hxk⟩)
 
-theorem wp_find (sl : GoSlice) (evs : List Entry) (es : List EntV) (k : GoString) :
+theorem find.wp_proof (sl : GoSlice) (evs : List Entry) (es : List EntV) (k : GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ sl ↦*□ evs ∗ entsRep evs es }}
       (App (App (Val (@! rabia.examples.rabianet.find)) (Val #(State.mk sl))) (Val #k))
     {{ (ev : Entry), RET #ev; entRep ev (findE es k) }} := by
@@ -602,7 +602,7 @@ theorem map_set_none (evs : List Entry) (eve : Entry)
     simp only [List.any_cons, Bool.or_eq_false_iff, decide_eq_false_iff_not] at hf
     simp only [List.map_cons, hf.1, ↓reduceIte, ih hf.2]
 
-theorem wp_set (sl : GoSlice) (evs : List Entry) (es : List EntV) (eve : Entry) (e : EntV)
+theorem set.wp_proof (sl : GoSlice) (evs : List Entry) (es : List EntV) (eve : Entry) (e : EntV)
     (hlen : evs.length < 2 ^ 60) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ sl ↦*□ evs ∗ entsRep evs es ∗ entRep eve e }}
       (App (App (Val (@! rabia.examples.rabianet.set)) (Val #(State.mk sl))) (Val #eve))
@@ -733,7 +733,7 @@ theorem pSeq_ne {S T : linkv.PSet KSt KIn} {i : KIn} {a : linkv.Ans KOut}
   · rename_i hc; cases h; exact hc
   · cases h
 
-theorem wp_step (sl : GoSlice) (evs : List Entry) (es : List EntV) (n : Nat) (hn : n < 2 ^ 60)
+theorem step.wp_proof (sl : GoSlice) (evs : List Entry) (es : List EntV) (n : Nat) (hn : n < 2 ^ 60)
     (hEB : EB n es) (i : KIn) (a : linkv.Ans KOut) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ sl ↦*□ evs ∗ entsRep evs es }}
       (App (App (App (Val (@! rabia.examples.rabianet.step)) (Val #(State.mk sl)))
@@ -750,7 +750,7 @@ theorem wp_step (sl : GoSlice) (evs : List Entry) (es : List EntV) (n : Nat) (hn
     | err =>
       simp only [inVal, ansOut]
       wp_auto
-      wp_apply wp_find sl evs es k $$ [$Hsl $Hs] as %ev #Hev
+      wp_apply find.wp_proof sl evs es k $$ [$Hsl $Hs] as %ev #Hev
       iapply HΦ
       iexists sl, evs
       simp only [stepG, hi]
@@ -762,7 +762,7 @@ theorem wp_step (sl : GoSlice) (evs : List Entry) (es : List EntV) (n : Nat) (hn
       | done =>
         simp only [inVal, ansOut, outVal]
         wp_auto
-        wp_apply wp_find sl evs es k $$ [$Hsl $Hs] as %ev #Hev
+        wp_apply find.wp_proof sl evs es k $$ [$Hsl $Hs] as %ev #Hev
         iapply HΦ
         iexists sl, evs
         simp only [stepG, hi]
@@ -771,7 +771,7 @@ theorem wp_step (sl : GoSlice) (evs : List Entry) (es : List EntV) (n : Nat) (hn
       | got w =>
         simp only [inVal, ansOut]
         wp_auto
-        wp_apply wp_find sl evs es k $$ [$Hsl $Hs] as %ev #Hev
+        wp_apply find.wp_proof sl evs es k $$ [$Hsl $Hs] as %ev #Hev
         ihave #Hev' := Hev
         iunfold entRep at Hev'
         icases Hev' with ⟨%hev, #Hold, #Hpend⟩
@@ -789,7 +789,7 @@ theorem wp_step (sl : GoSlice) (evs : List Entry) (es : List EntV) (n : Nat) (hn
             ipureintro; simp
           · rw [hev.2, decide_eq_false hc]
             wp_auto
-            wp_apply +noauto wp_cat ev.Old' ev.Pend' (findE es k).old (findE es k).new
+            wp_apply +noauto cat.wp_proof ev.Old' ev.Pend' (findE es k).old (findE es k).new
               (by have := hk k; omega) $$ [$Hold $Hpend] as %q Hq
             wp_auto
             iapply HΦ
@@ -812,7 +812,7 @@ theorem wp_step (sl : GoSlice) (evs : List Entry) (es : List EntV) (n : Nat) (hn
             ipureintro; simp
           · rw [hev.2, decide_eq_false hc]
             wp_auto
-            wp_apply +noauto wp_cat ev.Old' ev.Pend' (findE es k).old (findE es k).new
+            wp_apply +noauto cat.wp_proof ev.Old' ev.Pend' (findE es k).old (findE es k).new
               (by have := hk k; omega) $$ [$Hold $Hpend] as %q Hq
             iapply fupd_wp
             imod ownSlice_persist _ _ _ $$ Hq with #Hq
@@ -820,17 +820,17 @@ theorem wp_step (sl : GoSlice) (evs : List Entry) (es : List EntV) (n : Nat) (hn
             wp_auto
             rw [decide_eq_false hx]
             wp_auto
-            wp_apply wp_has q ((findE es k).old ++ (findE es k).new) x $$ [$Hq]
+            wp_apply has.wp_proof q ((findE es k).old ++ (findE es k).new) x $$ [$Hq]
             by_cases hm : x ∈ (findE es k).old ++ (findE es k).new
             · rw [decide_eq_true hm]
               wp_auto
-              wp_apply +noauto wp_erase q ((findE es k).old ++ (findE es k).new) x $$ [$Hq]
+              wp_apply +noauto erase.wp_proof q ((findE es k).old ++ (findE es k).new) x $$ [$Hq]
                 as %q2 Hq2
               iapply fupd_wp
               imod ownSlice_persist _ _ _ $$ Hq2 with #Hq2
               imodintro
               wp_auto
-              wp_apply +noauto wp_set sl evs es (Entry.mk k x q2 slice.nil)
+              wp_apply +noauto set.wp_proof sl evs es (Entry.mk k x q2 slice.nil)
                 ⟨k, x, ((findE es k).old ++ (findE es k).new).erase x, []⟩ hlen $$ [$Hsl $Hs]
                 as %sl' ⟨Hsl', #Hs'⟩
               · unfold entRep
@@ -859,17 +859,17 @@ theorem wp_step (sl : GoSlice) (evs : List Entry) (es : List EntV) (n : Nat) (hn
     | err =>
       simp only [inVal, ansOut]
       wp_auto
-      wp_apply wp_find sl evs es k $$ [$Hsl $Hs] as %ev #Hev
+      wp_apply find.wp_proof sl evs es k $$ [$Hsl $Hs] as %ev #Hev
       ihave #Hev' := Hev
       iunfold entRep at Hev'
       icases Hev' with ⟨%hev, #Hold, #Hpend⟩
-      wp_apply +noauto wp_push ev.Pend' (findE es k).new v (by have := hk k; omega) $$ [$Hpend]
+      wp_apply +noauto push.wp_proof ev.Pend' (findE es k).new v (by have := hk k; omega) $$ [$Hpend]
         as %q Hq
       iapply fupd_wp
       imod ownSlice_persist _ _ _ $$ Hq with #Hq
       imodintro
       wp_auto
-      wp_apply +noauto wp_set sl evs es (Entry.mk k ev.Cur' ev.Old' q)
+      wp_apply +noauto set.wp_proof sl evs es (Entry.mk k ev.Cur' ev.Old' q)
         ⟨k, (findE es k).cur, (findE es k).old, (findE es k).new ++ [v]⟩ hlen $$ [$Hsl $Hs]
         as %sl' ⟨Hsl', #Hs'⟩
       · unfold entRep
@@ -887,19 +887,19 @@ theorem wp_step (sl : GoSlice) (evs : List Entry) (es : List EntV) (n : Nat) (hn
     | ok o =>
       simp only [inVal, ansOut]
       wp_auto
-      wp_apply wp_find sl evs es k $$ [$Hsl $Hs] as %ev #Hev
+      wp_apply find.wp_proof sl evs es k $$ [$Hsl $Hs] as %ev #Hev
       ihave #Hev' := Hev
       iunfold entRep at Hev'
       icases Hev' with ⟨%hev, #Hold, #Hpend⟩
       rw [outVal_unknown o]
       wp_auto
-      wp_apply +noauto wp_cat ev.Old' ev.Pend' (findE es k).old (findE es k).new
+      wp_apply +noauto cat.wp_proof ev.Old' ev.Pend' (findE es k).old (findE es k).new
         (by have := hk k; omega) $$ [$Hold $Hpend] as %q Hq
       iapply fupd_wp
       imod ownSlice_persist _ _ _ $$ Hq with #Hq
       imodintro
       wp_auto
-      wp_apply +noauto wp_set sl evs es (Entry.mk k v q slice.nil)
+      wp_apply +noauto set.wp_proof sl evs es (Entry.mk k v q slice.nil)
         ⟨k, v, (findE es k).old ++ (findE es k).new, []⟩ hlen $$ [$Hsl $Hs]
         as %sl' ⟨Hsl', #Hs'⟩
       · unfold entRep
@@ -919,7 +919,7 @@ theorem wp_step (sl : GoSlice) (evs : List Entry) (es : List EntV) (n : Nat) (hn
 
 /-! ### `equal` -/
 
-theorem wp_equal (sa sb : GoSlice) (evs fvs : List Entry) (es fs : List EntV) :
+theorem equal.wp_proof (sa sb : GoSlice) (evs fvs : List Entry) (es fs : List EntV) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ sa ↦*□ evs ∗ entsRep evs es ∗ sb ↦*□ fvs ∗
         entsRep fvs fs }}
       (App (App (Val (@! rabia.examples.rabianet.equal)) (Val #(State.mk sa)))
@@ -993,7 +993,7 @@ theorem wp_equal (sa sb : GoSlice) (evs fvs : List Entry) (es fs : List EntV) :
     wp_auto
     rw [ite_eq_left hbb]
     wp_auto
-    wp_apply wp_equalStrs ev.Old' fv.Old' e.old f.old $$ [$Hoe $Hof]
+    wp_apply equalStrs.wp_proof ev.Old' fv.Old' e.old f.old $$ [$Hoe $Hof]
     by_cases h4 : e.old = f.old
     rotate_left
     · rw [decide_eq_false h4]
@@ -1006,7 +1006,7 @@ theorem wp_equal (sa sb : GoSlice) (evs fvs : List Entry) (es fs : List EntV) :
     wp_auto
     rw [ite_eq_left hbb]
     wp_auto
-    wp_apply wp_equalStrs ev.Pend' fv.Pend' e.new f.new $$ [$Hpe $Hpf]
+    wp_apply equalStrs.wp_proof ev.Pend' fv.Pend' e.new f.new $$ [$Hpe $Hpf]
     by_cases h5 : e.new = f.new
     rotate_left
     · rw [decide_eq_false h5]
@@ -1081,7 +1081,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
     have H := stepG_pSeq es hwf hne x a
     rw [ansV_ansOut] at hpm ⊢
     wp_auto
-    wp_apply wp_step esl evs es k (by omega) hEB x a $$ [$Hsl $Hs]
+    wp_apply step.wp_proof esl evs es k (by omega) hEB x a $$ [$Hsl $Hs]
       as %ok %s' ⟨%sl', %evs', %Hst, #Hsl', #Hs'⟩
     obtain ⟨rfl, rfl⟩ := Hst
     iapply HΦ'
@@ -1118,7 +1118,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
     obtain ⟨rfl, rfl, hwf, hEB, hne⟩ := Hr
     obtain ⟨rfl, rfl, hwf', hEB', hne'⟩ := Hr'
     wp_auto
-    wp_apply wp_equal esl fsl evs fvs es fs $$ [$Hsl $Hs $Hfsl $Hfs] as %r %Hr
+    wp_apply equal.wp_proof esl fsl evs fvs es fs $$ [$Hsl $Hs $Hfsl $Hfs] as %r %Hr
     iapply HΦ'
     isplitr
     · iexists esl, es, evs

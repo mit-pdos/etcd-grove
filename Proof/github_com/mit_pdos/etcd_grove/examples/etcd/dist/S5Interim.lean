@@ -161,7 +161,7 @@ theorem memberNet_htie (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft)
       hkvBodyOk (CorruptionCheck.hkvMemberAns ⟨γ, [], W64 0⟩ γk) R w :=
   fun _ _ => .rfl
 
-/-- The converse (the hashKV handler's side, `hkvProtoOkC_raft`'s `htie`, `MainLogger.wp_runC`'s `HγnHk`). -/
+/-- The converse (the hashKV handler's side, `hkvProtoOkC_raft`'s `htie`, `MainLogger.wp_proofRunC`'s `HγnHk`). -/
 theorem memberNet_htie' (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (γk : KVNames) :
     ∀ (R : http.HReq) (w : List w8), hkvBodyOk (CorruptionCheck.hkvMemberAns ⟨γ, [], W64 0⟩ γk) R w ⊢
       (memberNet (hG := hG) gr dir γ γk).hkv R w :=

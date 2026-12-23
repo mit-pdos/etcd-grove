@@ -425,15 +425,16 @@ theorem leaseRevokePermitM_mono_with (on : Bool) (γ : ServerRaftNames) (γk : K
 /-- **A grant's result in the mode `on`** at the header `hm` the server stamps and the committed
 log `L` before its entry: `grantedRes` of the stamped request (always granted, `grantedAt_grant`), (#90 pg67) with
 its commit output (`grantOutK` at the proposer's time bound `τ0` and token `γg`). -/
-def grantQhOn (γk : KVNames) (id ttl : w64) (γc γg : GName) (τ0 : Rat) (Q : w64 → KVState → IProp GF)
+def grantQhOn (γl : GName) (γk : KVNames) (id ttl : w64) (γc γg : GName) (τ0 : Rat) (Q : w64 → KVState → IProp GF)
+    (L₀ : List EntryModel)
     (hm : apply.HeaderModel) (L : List EntryModel) : IProp GF :=
-  iprop(grantedRes γk (apply.withHeader (irrLeaseGrant id ttl) hm) γc (Q id) L ∗
+  iprop(grantedRes γl γk (apply.withHeader (irrLeaseGrant id ttl) hm) γc (Q id) L₀ L ∗
     grantOutK γk (apply.withHeader (irrLeaseGrant id ttl) hm) τ0 γg L)
 
 /-- **A revocation's result in the mode `on`** (`grantQhOn`'s; its `grantOutK` is `True`). -/
-def revokeQhOn (γk : KVNames) (id : w64) (γc : GName) (Q : KVState → IProp GF)
+def revokeQhOn (γl : GName) (γk : KVNames) (id : w64) (γc : GName) (Q : KVState → IProp GF) (L₀ : List EntryModel)
     (hm : apply.HeaderModel) (L : List EntryModel) : IProp GF :=
-  iprop(grantedRes γk (apply.withHeader (irrLeaseRevoke id) hm) γc Q L ∗
+  iprop(grantedRes γl γk (apply.withHeader (irrLeaseRevoke id) hm) γc Q L₀ L ∗
     grantOutK γk (apply.withHeader (irrLeaseRevoke id) hm) 0 γc L)
 
 /-- **A grant's update is its proposal in the mode `on`**, at the id the member fixed, with the
@@ -445,16 +446,18 @@ theorem leaseGrantPermit_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
       kvAu1G γk (kvOpStep (.leaseGrant id ttl)) (writeGrantG γk Gb (irrLeaseGrant id ttl) L₀) (Q id)) ∗
       grantIdOwn γk (irrLeaseGrant id ttl) ∗
       (⌜rqRevGrantId γk.lm (irrLeaseGrant id ttl) ≠ none⌝ → realTimeLbK γk τ0) ⊢
-      reqPropOkM (GF := GF) true γ γk Gb' (irrLeaseGrant id ttl) (grantQhOn γk id ttl γc γg τ0 Q) := by
+      iprop(∃ L₀ : List EntryModel, reqPropOkM (GF := GF) true γ γk Gb' (irrLeaseGrant id ttl)
+        (grantQhOn γ.raft.log γk id ttl γc γg τ0 Q L₀)) := by
   iintro ⟨⟨%L₀, #HL₀, Hau⟩, Hgo, #Hrt⟩
   ihave Hau := kvAu1G_mono γk _ _ (writeGrantG γk Gb' (irrLeaseGrant id ttl) L₀) (Q id)
     (fun σ => writeGrantG_mono γk Gb Gb' _ L₀ σ hb) $$ Hau
   have hk := irrLeaseGrant_kind id ttl
   have hop : reqKVOp (irrLeaseGrant id ttl) = some (.leaseGrant id ttl) := by
     unfold reqKVOp; rw [hk]; rfl
-  have hq : grantQhOn (GF := GF) γk id ttl γc γg τ0 Q =
-      fun hm L => iprop(grantedRes γk (apply.withHeader (irrLeaseGrant id ttl) hm) γc (Q id) L ∗
+  have hq : grantQhOn (GF := GF) γ.raft.log γk id ttl γc γg τ0 Q L₀ =
+      fun hm L => iprop(grantedRes γ.raft.log γk (apply.withHeader (irrLeaseGrant id ttl) hm) γc (Q id) L₀ L ∗
         grantOutK γk (apply.withHeader (irrLeaseGrant id ttl) hm) τ0 γg L) := rfl
+  iexists L₀
   rw [hq]
   iapply reqPropOkM_true_writeL γ γk Gb' (irrLeaseGrant id ttl) (.leaseGrant id ttl) (Q id) γc γg τ0 L₀
     (Or.inr (Or.inl hg)) hop (rqShape_grant _ _ hg) rfl $$ [$Hrt $HL₀ $Hau $Hgo]
@@ -464,17 +467,18 @@ theorem leaseRevokePermit_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
     (Gb Gb' : apply.HeaderModel → IProp GF) (id : w64) (Q : KVState → IProp GF) (γc : GName)
     (hb : ∀ hm, Gb' hm ⊢ Gb hm) (hr : revokePropOk γk.lm (irrLeaseRevoke id)) :
     leaseRevokePermitM (GF := GF) true γ γk Gb id Q ⊢
-      reqPropOkMC true γ γk Gb' (irrLeaseRevoke id) (revokeQhOn γk id γc Q) := by
+      iprop(∃ L₀ : List EntryModel, reqPropOkMC true γ γk Gb' (irrLeaseRevoke id) (revokeQhOn γ.raft.log γk id γc Q L₀)) := by
   unfold leaseRevokePermitM leaseRevokePermitOn
   iintro ⟨%G, #Hc, %L₀, #HL₀, Hau⟩
+  iexists L₀
   iapply reqPropOkMC_of_conv _ γ γk Gb' G
   isplitr
   · iapply grantConv_pre Gb' Gb G hb $$ Hc
   have hk := irrLeaseRevoke_kind id
   have hop : reqKVOp (irrLeaseRevoke id) = some (.leaseRevoke id) := by
     unfold reqKVOp; rw [hk]; rfl
-  have hq : revokeQhOn (GF := GF) γk id γc Q =
-      fun hm L => iprop(grantedRes γk (apply.withHeader (irrLeaseRevoke id) hm) γc Q L ∗
+  have hq : revokeQhOn (GF := GF) γ.raft.log γk id γc Q L₀ =
+      fun hm L => iprop(grantedRes γ.raft.log γk (apply.withHeader (irrLeaseRevoke id) hm) γc Q L₀ L ∗
         grantOutK γk (apply.withHeader (irrLeaseRevoke id) hm) 0 γc L) := rfl
   rw [hq]
   ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk (irrLeaseRevoke id) (by rw [hk]; decide)

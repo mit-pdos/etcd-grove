@@ -38,7 +38,7 @@ theorem leaseClient.LeaseKeepAlive.wp_proof
   intro wc conn addr Up Spec ctx cd opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hstr, #Hdesc, #Hctx, #Hopts, #Hok⟩
   iunfold isEtcdConn at Hconn
-  icases Hconn with ⟨%ic, #Hgc, -, -, #Hcst⟩
+  icases Hconn with ⟨%ic, #Hgc, -, -, -, #Hcst⟩
   ihave #Hwc : etcdWatchConn (GF := GF) conn addr [ic] $$ []
   · iunfold etcdWatchConn; iframe Hgc Hcst
   wp_auto

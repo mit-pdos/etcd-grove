@@ -217,12 +217,12 @@ theorem dialOptFnOk_wp (f : GoFunc) (x : GrpcDialOpt) (p : Loc)
     iframe
     ipureintro; exact ⟨hs, hk⟩)
 
-/-- **grpc's `passthrough` builder builds, at a parsed target whose endpoint is among `addrs`, a resolver
+/-- **grpc's `passthrough` builder builds, at a parsed target whose endpoint is not empty and among `addrs`, a resolver
 of addresses among `addrs`** (`connBuilderOk`, with no builder state). -/
 theorem connBuilderOk_passthrough
     (wp_ptBuild : grpc.internal.resolver.passthrough.passthroughBuilder.Build.spec (GF := GF) (hG := hG))
     (p : Loc) (pt : google_golang_org.grpc.resolver.Target) (addrs : List GoString)
-    (h : targetEndpoint pt ∈ addrs) :
+    (hne : targetEndpoint pt ≠ []) (h : targetEndpoint pt ∈ addrs) :
     isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.resolver.passthrough ⊢
       connBuilderOk (interface.mkOk (go.GoType.PointerType
         google_golang_org.grpc.internal.resolver.passthrough.passthroughBuilder.ty) #p) pt addrs
@@ -233,19 +233,15 @@ theorem connBuilderOk_passthrough
   isplitr
   · ipureintro; rfl
   iintro !> %ccv %opts %Φ !> ⟨-, #Hccv⟩ HΦ
-  wp_apply (wp_ptBuild p pt ccv opts addrs) $$ [] as %res %err ⟨-, Hr⟩
+  wp_apply (wp_ptBuild p pt ccv opts addrs) $$ [] as %res %err ⟨%Hnil, Hr⟩
   · iframe #; ipureintro; exact h
   iapply HΦ
   icases Hr with (⟨%He, HB⟩ | ⟨%e, %He, #Hs⟩)
-  · ileft
-    isplitr
+  · isplitr
     · ipureintro; exact He
     iapply HB
     itrivial
-  · iright
-    iexists e
-    iframe #
-    ipureintro; exact He
+  · exact absurd (He.symm.trans (Hnil hne)) (by simp)
 
 /-- A string points-to in a quarter and three quarters (the pin's share and the read-only rest). -/
 theorem strPointsto_quarter_split (l : Loc) (v : GoString) :

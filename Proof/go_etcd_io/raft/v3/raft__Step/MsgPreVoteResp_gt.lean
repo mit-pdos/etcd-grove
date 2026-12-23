@@ -50,7 +50,7 @@ set_option maxHeartbeats 2000000 in
 (raft.go:1104: it carries the pre-candidate's future term): straight to `r.step(m)`, as
 at the current term. A *rejecting* one does -- `becomeFollower(m.Term, None)`, one
 `StepC.higherTerm` (not `fromLeader`) -- and then `stepFollower` has no arm for it. -/
-theorem wp_Step_MsgPreVoteResp_gt {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgPreVoteRespGt {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (R : StepG GF) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) :

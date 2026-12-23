@@ -4,7 +4,7 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swift/GetDescWithDefs.l
 /-
 **GetDescWithDefs** (round 43, D52 (4): GetDescWith.lean split by phase): the definitions
 (`descDSN`, `descDSNo`, `descStateB`, `descDSB`, `goPre`) and the specs (`seqSpecD`, `coreSpecD`,
-`handleDesc.specD`). The lemmas are in GetDescWithLoan/GetDescWithEnts; `wp_coreD` in GetDescWith.
+`handleDesc.specD`). The lemmas are in GetDescWithLoan/GetDescWithEnts; `wp_proofCoreD` in GetDescWith.
 -/
 module
 

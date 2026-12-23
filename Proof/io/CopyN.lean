@@ -206,7 +206,7 @@ theorem io.wp_limReader_Read (l sr : Loc) (r : GoInterfaceOk) (off n W : w64) (P
     obtain ⟨h1, h2, h3, h4⟩ := Hk
     exact ⟨h1, h2, by omega, h3, h4⟩
 
--- (`io.wp_LimitReader`: in `Proof/io/LimitedReader.lean` since 2026-12-05)
+-- (`io.LimitReader.wp_proof`: in `Proof/io/LimitedReader.lean` since 2026-12-05)
 
 /-- A call of `Write`, with `writerOkLe` kept folded in the caller's context. -/
 theorem io.wp_writer_Write (w : GoInterfaceOk) (L : Nat) (Wr : Bool → List w8 → IProp GF)
@@ -250,7 +250,7 @@ theorem io.copySize_bounds (n : w64) (hn : 0 ≤ sint.Z n) :
 
 /-- `copyBuffer(w, l, nil)` of the limited reader over a fresh section reader, `n` bytes long, and
 a writer without `ReadFrom`: it appends at most `n` bytes of the section, in order. -/
-theorem io.wp_copyBuffer (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+theorem io.copyBuffer.wp_proof (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
     (B : List w8 → List w8 → IProp GF) (c : Bool)
     (bs₀ : List w8) (l sr : Loc) (r : GoInterfaceOk) (off n : w64) (P : IProp GF)
     (Hd : Nat → w8 → Prop) (E : GoInterface → IProp GF) (hplain : io.writerPlain w)
@@ -564,8 +564,8 @@ theorem io.wp_copyBuffer (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF
         exact ⟨by omega, hWb, hbn, hHd, hc'⟩
     done)
 
-/-- `Copy(w, l)` is `copyBuffer(w, l, nil)` (`io.wp_copyBuffer`). -/
-theorem io.wp_Copy (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+/-- `Copy(w, l)` is `copyBuffer(w, l, nil)` (`io.copyBuffer.wp_proof`). -/
+theorem io.Copy.wp_proof (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
     (B : List w8 → List w8 → IProp GF) (c : Bool)
     (bs₀ : List w8) (l sr : Loc) (r : GoInterfaceOk) (off n : w64) (P : IProp GF)
     (Hd : Nat → w8 → Prop) (E : GoInterface → IProp GF) (hplain : io.writerPlain w)
@@ -583,7 +583,7 @@ theorem io.wp_Copy (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
          (⌜err ≠ GoInterface.nil ∧ sint.Z written < sint.Z n⌝ ∗ ∃ out xs : List w8, B out xs)) }} := by
   wp_start as ⟨#Hw, HWr, Hl, Hsr, #Hr, HP⟩
   wp_auto
-  wp_apply io.wp_copyBuffer w Wr B c bs₀ l sr r off n P Hd E hplain hn hsum
+  wp_apply io.copyBuffer.wp_proof w Wr B c bs₀ l sr r off n P Hd E hplain hn hsum
     $$ [HWr Hl Hsr HP] as %wr %e H
   · iframe; iframe #
   try wp_auto
@@ -601,7 +601,7 @@ theorem io.CopyN.wp_proof : io.CopyN.spec (GF := GF) (hG := hG) := by
   icases HEOFm with ⟨-, #HEOFm⟩
   ihave #HeofOk := http.errorString_errStrOk xeof _ $$ HEOFm
   wp_auto
-  wp_apply io.wp_LimitReader as %l Hl
+  wp_apply io.LimitReader.wp_proof as %l Hl
   ihave Hl : (l ↦ io.limAt sr n (W64 0) : IProp GF) $$ [Hl]
   · rw [show io.limAt sr n (W64 0) =
         { R' := interface.mkOk (go.GoType.PointerType _root_.Perennial.io.SectionReader.ty) #sr,
@@ -613,7 +613,7 @@ theorem io.CopyN.wp_proof : io.CopyN.spec (GF := GF) (hG := hG) := by
         { r' := GoInterface.ok r, base' := off, off' := off, limit' := off + n, n' := n } by
       simp only [io.secAt, show off + W64 0 = off by word]]
     iexact Hsr
-  wp_apply io.wp_Copy w Wr B c bs₀ l sr r off n P Hd E hplain hn hsum
+  wp_apply io.Copy.wp_proof w Wr B c bs₀ l sr r off n P Hd E hplain hn hsum
     $$ [HWr Hl Hsr HP] as %wr %e ⟨HP, HE, Hres⟩
   · iframe; iframe #
   have hnz : sint.Z n = n.toNat := by

@@ -99,7 +99,6 @@ theorem grpc.ClientConn.wp_exitIdleMode [ExtSemantics clockExt] [ClockSemOk] [Ha
     (grpc.connectivityStateManager.updateState.wp_proof _root_.Perennial.sync.Mutex.wp_Lock
       _root_.Perennial.sync.Mutex.wp_Unlock)
     grpc.newCCResolverWrapper.wp_proof
-    grpc.ccResolverWrapper.wp_update
     (grpc.ccResolverWrapper.UpdateState.wp_proof grpc.ccResolverWrapper.wp_update
       _root_.Perennial.errors.wp_New)
     (grpc.ccResolverWrapper.ParseServiceConfig.wp_proof
@@ -109,7 +108,6 @@ theorem grpc.ClientConn.wp_exitIdleMode [ExtSemantics clockExt] [ClockSemOk] [Ha
       grpc.internal.resolver.passthrough.passthroughResolver.ResolveNow.wp_proof
       grpc.internal.resolver.passthrough.passthroughResolver.Close.wp_proof
       _root_.Perennial.errors.wp_New)
-    _root_.Perennial.errors.wp_New
 
 end linked
 

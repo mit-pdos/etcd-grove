@@ -119,6 +119,22 @@ v3_authClient__UserChangePassword: retryAuthClient__UserChangePassword ContextEr
 v3_authClient__UserRevokeRole: retryAuthClient__UserRevokeRole ContextError
 v3_authClient__RoleRevokePermission: retryAuthClient__RoleRevokePermission ContextError
 v3_authClient__RoleDelete: retryAuthClient__RoleDelete ContextError
+# (#102 item 5, 2026-12-22) the auth queries (InvAuthQuery.lean's messages); AuthStatus with no retry option (retry.go)
+etcdserverpb_authClient__UserGet: grpc_StaticMethod grpc_ClientConn__Invoke
+etcdserverpb_authClient__UserList: grpc_StaticMethod grpc_ClientConn__Invoke
+etcdserverpb_authClient__RoleGet: grpc_StaticMethod grpc_ClientConn__Invoke
+etcdserverpb_authClient__RoleList: grpc_StaticMethod grpc_ClientConn__Invoke
+etcdserverpb_authClient__AuthStatus: grpc_StaticMethod grpc_ClientConn__Invoke
+retryAuthClient__UserGet: withRepeatablePolicy etcdserverpb_authClient__UserGet
+retryAuthClient__UserList: withRepeatablePolicy etcdserverpb_authClient__UserList
+retryAuthClient__RoleGet: withRepeatablePolicy etcdserverpb_authClient__RoleGet
+retryAuthClient__RoleList: withRepeatablePolicy etcdserverpb_authClient__RoleList
+retryAuthClient__AuthStatus: etcdserverpb_authClient__AuthStatus
+v3_authClient__UserGet: retryAuthClient__UserGet ContextError
+v3_authClient__UserList: retryAuthClient__UserList ContextError
+v3_authClient__RoleGet: retryAuthClient__RoleGet ContextError
+v3_authClient__RoleList: retryAuthClient__RoleList ContextError
+v3_authClient__AuthStatus: retryAuthClient__AuthStatus ContextError
 # The KV (client/v3/kv.go, client.go's `ContextError`); grpc's `status.FromError` is an axiom
 # (not translated); `rpctypes.Error`, `ErrorDesc`, `EtcdError.Error` are proved (unit P3a).
 v3_NewKV: RetryKVClient
@@ -133,6 +149,7 @@ kv__Do: Op__IsSortOptionValid Op__toRangeRequest retryKVClient__Range retryKVCli
 kv__Put: OpPut kv__Do ContextError
 kv__Compact: OpCompact CompactOp__toRequest retryKVClient__Compact ContextError
 kv__Get: NewOp kv__Do ContextError
+kv__GetStream: NewOp Op__toRangeRequest retryKVClient__RangeStream kVClient__RangeStream ContextError errors_Is
 kv__Delete: OpDelete kv__Do ContextError
 # the transaction builder (client/v3/txn.go; the operations' requests, op.go), unit V2
 kv__Txn:
@@ -315,6 +332,8 @@ v3_lessor__KeepAlive: context_WithValue v3_lessor__keepAliveCtxCloser v3_lessor_
 # #90 E3 (lease-timing): one keep-alive round trip, and its retry loop
 v3_lessor__keepAliveOnce: retryLeaseClient__LeaseKeepAlive LeaseKeepAliveResponse__GetHeader ContextError
 v3_lessor__KeepAliveOnce: v3_lessor__keepAliveOnce isHaltErr ContextError
+# (#102 item 12, 2026-12-22) `Close`: `donec` closed once, through `firstKeepAliveOnce`
+v3_lessor__Close:
 WithRequireLeader: metadata_FromOutgoingContext metadata_MD__Copy metadata_MD__Set metadata_Pairs metadata_NewOutgoingContext
 NewLeaseFromLeaseClient: WithRequireLeader Client__GetLogger
 # (#101 item 11, 2026-12-21) the watch options `WithFilterPut`, `WithFilterDelete`, `WithFragment` (op.go)
@@ -339,10 +358,10 @@ grpc_WithKeepaliveParams:
 grpc_WithResolvers:
 # (2026-10-25, the auth plan's E2d) a client with a user name and password: the token bundle
 # (`client/v3/credentials`, with bodies) as grpc's per-RPC credentials (an axiom), and `Close`
-# (names only, an axiom) when the token's fetch fails
+# (proved over its body since #102 item 12, 2026-12-22, until then an axiom) when the token's fetch fails
 grpc_WithPerRPCCredentials:
 credentials_NewPerRPCCredentialBundle:
-Client__Close:
+Client__Close: =EtcdGrove.context.wp_ErrAny ContextError watcher__Close v3_lessor__Close =EtcdGrove.grpc.ClientConn.wp_Close
 insecure_NewCredentials:
 resolver_New:
 resolver_EtcdManualResolver__SetEndpoints:

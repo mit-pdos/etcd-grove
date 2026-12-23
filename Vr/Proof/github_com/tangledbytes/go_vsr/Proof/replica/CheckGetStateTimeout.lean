@@ -38,7 +38,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- The timers' first check. -/
-theorem replica.wp_checkGetStateTimeout (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc) :
+theorem replica.Replica.checkGetStateTimeout.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp }}
       (App (Val (rp @!! go.GoType.PointerType replica.Replica.ty @!! go!"checkGetStateTimeout")) (Val #()))
@@ -111,7 +111,7 @@ theorem replica.wp_checkGetStateTimeout (H : replica.Hyps (GF := GF) (hG := hG))
     iFrameNamed
     ipureintro
     exact ⟨Hid, Hmslen, Hnet, Htime, Hstatus, Hst, Hopnum, Hcommit, Hmine, Htmine, Htlog⟩
-  wp_apply (replica.wp_initiateStateTransfer H rp γ r tcp v n x0 x1) $$ [Hr Hinv]
+  wp_apply (replica.Replica.initiateStateTransfer.wp_proof H rp γ r tcp v n x0 x1) $$ [Hr Hinv]
     as ⟨%v', Hr, Hinv, -⟩
   · iframe Hr Hinv Hsize; ipureintro; intro _; exact Hgs.2
   iapply HΦ

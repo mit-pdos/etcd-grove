@@ -38,7 +38,7 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 omit [FsSemOk] [go.BasicIntoValInj] in
-theorem os.CreateTemp.wp_with
+theorem os.CreateTemp.wp_proofWith
     (wp_prefixAndSuffix : os.prefixAndSuffix.spec (GF := GF) (hG := hG))
     (wp_joinPath : os.joinPath.spec (GF := GF) (hG := hG))
     (wp_nextRandom : os.nextRandom.spec (GF := GF) (hG := hG))
@@ -166,7 +166,7 @@ theorem os.CreateTemp.wp_proof
     · iright; iframe Herr
       iexists h'; iframe Hn; ipureintro; exact ⟨hc', hnd'⟩
   iintro %Φ ⟨#Hpkg, #Hos, #Hsi, Hp, Hperm, Hn⟩ HΦ
-  iapply (os.CreateTemp.wp_with wp_prefixAndSuffix wp_joinPath wp_nextRandom wp_IsExist
+  iapply (os.CreateTemp.wp_proofWith wp_prefixAndSuffix wp_joinPath wp_nextRandom wp_IsExist
     dir pattern R j dq qc U A hdir hlast hs hn attempt) $$ [$Hpkg $Hos $Hsi $Hp $Hperm Hn]
   · unfold U; iexists h; iframe Hn
     ipureintro; exact ⟨fun _ _ => rfl, fun _ hs => hs⟩

@@ -120,7 +120,7 @@ theorem rpcdriver_robust : rpcdriver_robust.spec := by
       unfold boot_server boot
       wp_apply cmd.server.wp_boot hTb $$ Hgs as ⟨Hown, #Hpkg, Hres⟩
       try wp_auto
-      wp_apply (cmd.server.wp_main wp_Register wp_Server γid γw) $$ [Hres]
+      wp_apply (cmd.server.main.wp_proof wp_Register wp_Server γid γw) $$ [Hres]
       · iframe Hres Htl Hhl
         ipureintro; omega
       try wp_auto
@@ -136,7 +136,7 @@ theorem rpcdriver_robust : rpcdriver_robust.spec := by
       try wp_auto
       ihave #Htcp := net.rpc.rpcLisP_addrOk _ _ _ _ (by decide) $$ Htl
       ihave #Hha := net.rpc.rpcLisP_addrOk _ _ _ _ (by decide) $$ Hhl
-      wp_apply (cmd.client.wp_main wp_Register wp_Client γid γw) $$ [Hres Htok Hids] as -
+      wp_apply (cmd.client.main.wp_proof wp_Register wp_Client γid γw) $$ [Hres Htok Hids] as -
       · unfold net.rpc.rpcAddr
         iframe Hres Htok Htcp Hha Hids
         ipureintro; exact ⟨by omega, hRb⟩

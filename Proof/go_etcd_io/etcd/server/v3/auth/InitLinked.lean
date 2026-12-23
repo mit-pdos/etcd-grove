@@ -216,25 +216,25 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of ErrInvalidAuthOpts))
   -- translated initializer of ErrInvalidAuthMgmt))
   -- translated initializer of ErrInvalidAuthMethod))
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrRootUserNotExist ⟨#MErrRootUserNotExist, #CErrRootUserNotExist⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrRootRoleNotExist ⟨#MErrRootRoleNotExist, #CErrRootRoleNotExist⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrUserAlreadyExist ⟨#MErrUserAlreadyExist, #CErrUserAlreadyExist⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrUserEmpty ⟨#MErrUserEmpty, #CErrUserEmpty⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrUserNotFound ⟨#MErrUserNotFound, #CErrUserNotFound⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrRoleAlreadyExist ⟨#MErrRoleAlreadyExist, #CErrRoleAlreadyExist⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrRoleNotFound ⟨#MErrRoleNotFound, #CErrRoleNotFound⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrRoleEmpty ⟨#MErrRoleEmpty, #CErrRoleEmpty⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrPermissionNotGiven ⟨#MErrPermissionNotGiven, #CErrPermissionNotGiven⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrAuthFailed ⟨#MErrAuthFailed, #CErrAuthFailed⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrNoPasswordUser ⟨#MErrNoPasswordUser, #CErrNoPasswordUser⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrPermissionDenied ⟨#MErrPermissionDenied, #CErrPermissionDenied⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrRoleNotGranted ⟨#MErrRoleNotGranted, #CErrRoleNotGranted⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrPermissionNotGranted ⟨#MErrPermissionNotGranted, #CErrPermissionNotGranted⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrAuthNotEnabled ⟨#MErrAuthNotEnabled, #CErrAuthNotEnabled⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrAuthOldRevision ⟨#MErrAuthOldRevision, #CErrAuthOldRevision⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrInvalidAuthToken ⟨#MErrInvalidAuthToken, #CErrInvalidAuthToken⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrInvalidAuthOpts ⟨#MErrInvalidAuthOpts, #CErrInvalidAuthOpts⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrInvalidAuthMgmt ⟨#MErrInvalidAuthMgmt, #CErrInvalidAuthMgmt⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrRootUserNotExist ⟨#MErrRootUserNotExist, #CErrRootUserNotExist⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrRootRoleNotExist ⟨#MErrRootRoleNotExist, #CErrRootRoleNotExist⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrUserAlreadyExist ⟨#MErrUserAlreadyExist, #CErrUserAlreadyExist⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrUserEmpty ⟨#MErrUserEmpty, #CErrUserEmpty⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrUserNotFound ⟨#MErrUserNotFound, #CErrUserNotFound⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrRoleAlreadyExist ⟨#MErrRoleAlreadyExist, #CErrRoleAlreadyExist⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrRoleNotFound ⟨#MErrRoleNotFound, #CErrRoleNotFound⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrRoleEmpty ⟨#MErrRoleEmpty, #CErrRoleEmpty⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrPermissionNotGiven ⟨#MErrPermissionNotGiven, #CErrPermissionNotGiven⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrAuthFailed ⟨#MErrAuthFailed, #CErrAuthFailed⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrNoPasswordUser ⟨#MErrNoPasswordUser, #CErrNoPasswordUser⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrPermissionDenied ⟨#MErrPermissionDenied, #CErrPermissionDenied⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrRoleNotGranted ⟨#MErrRoleNotGranted, #CErrRoleNotGranted⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrPermissionNotGranted ⟨#MErrPermissionNotGranted, #CErrPermissionNotGranted⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrAuthNotEnabled ⟨#MErrAuthNotEnabled, #CErrAuthNotEnabled⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrAuthOldRevision ⟨#MErrAuthOldRevision, #CErrAuthOldRevision⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrInvalidAuthToken ⟨#MErrInvalidAuthToken, #CErrInvalidAuthToken⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrInvalidAuthOpts ⟨#MErrInvalidAuthOpts, #CErrInvalidAuthOpts⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrInvalidAuthMgmt ⟨#MErrInvalidAuthMgmt, #CErrInvalidAuthMgmt⟩
   wp_apply _root_.Perennial.errors.wp_New_errorString as %_ -
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %_ -
