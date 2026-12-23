@@ -29,7 +29,7 @@
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcCodec
-public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
+public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbPutRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDeleteRangeRequest
