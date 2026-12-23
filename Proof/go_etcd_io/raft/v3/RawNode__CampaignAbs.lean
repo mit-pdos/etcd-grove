@@ -176,7 +176,7 @@ local macro "hup_tail" : tactic => `(tactic| (
     · exfalso; revert Hc'; msg_ne))
 
 /-- **`RawNode.Campaign`, strengthened** (`RawNode.Campaign.absSpec`). -/
-theorem RawNode.Campaign.wp_absProof
+theorem RawNode.Campaign.wp_proofAbs
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     RawNode.Campaign.absSpec (GF := GF) (hG := hG) := by

@@ -119,7 +119,7 @@ theorem wp_newSession_kv (γk : KMNames) (cl : Loc) (cx : GoInterface)
             isSession (EM := etcdModelOfKV γk) s γ cl id ∗
             ⌜sessionLeaseOk (sessOptsFold gs (SessionOpts.init cx)) id⌝)) }} := by
   iintro %Φ ⟨#P, Hlt, #Hstart, #Ho, %Hpc, #Hctx, #Hmd⟩ HΦ
-  iapply NewSession.wp_start_ops (EM := etcdModelOfKV γk) client.v3.Client.wp_GetLogger
+  iapply NewSession.wp_proofStartOps (EM := etcdModelOfKV γk) client.v3.Client.wp_GetLogger
     Client.Ctx.wp_proof cl cx sl gs pctx pcs $$ [Hlt] HΦ
   iframe Hlt
   iframe #

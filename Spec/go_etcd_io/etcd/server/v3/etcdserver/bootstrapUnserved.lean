@@ -95,7 +95,7 @@ abbrev bootstrap.specUnserved (Prt : GoInterface → IProp GF := transport.peerR
 `bootstrap.rtQ Q` and `bootstrap.peerGetQ Q` (the HTTP client calls of `isMemberBootstrapped`'s GETs, which this
 cluster's other members make `bootstrap` send), `bootstrap.specUnserved` with the round tripper's
 `transport.peerRtOkP Q`. The interim axiom `bootstrap.wp_proofUnserved`'s statement; at `Q := httpPredsLit` it is
-`bootstrap.specUnserved` (`bootstrap.wp_proofUnserved_lit`). As before, the GETs' failure at unserved addresses has no
+`bootstrap.specUnserved` (`bootstrap.wp_unservedLit`). As before, the GETs' failure at unserved addresses has no
 spec yet (the axiom's header): the proof that retires this axiom adds that spec, at `Q`, to these premises.
 (#94 pin32 G3, 2026-12-17) The `Prt` slot is marked `callerSupplied`, as in `bootstrap.specOneQ`: the hypothesis
 `bootstrap.rtQ Q`'s round-tripper fact, passed through unchanged. -/

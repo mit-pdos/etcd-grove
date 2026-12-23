@@ -69,7 +69,7 @@ variable [swift.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem swift.wp_putUvarint (s : GoSlice) (bs : List w8) (n : Nat) :
+theorem swift.putUvarint.wp_proof (s : GoSlice) (bs : List w8) (n : Nat) :
     {{ (s ↦* bs : IProp netDistGF) ∗ ⌜n < 2 ^ 64 ∧ (sp.uvarint n).length ≤ bs.length⌝ }}
       (App (App (Val (@! swift.putUvarint)) (Val #s)) (Val #(W64 (n : Int))))
     {{ (r : w64), RET #r;

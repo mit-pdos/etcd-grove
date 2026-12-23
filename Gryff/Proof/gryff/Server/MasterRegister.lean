@@ -98,7 +98,7 @@ variable [pA : gryff.src.masterlib.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem wp_Master_Register (γ : GryffNames GF) (m ap rp : Loc) (k : Nat) (hk : k < model.nR) :
+theorem masterlib.Master.Register.wp_proof (γ : GryffNames GF) (m ap rp : Loc) (k : Nat) (hk : k < model.nR) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.masterlib ∗ masterReg γ m ∗
         regCarry γ.proto k ∗
         regArgsPt ap (DFrac.own 1) (ipOf k) (portNum k) ∗ regReplyPt rp (W64 0) slice.nil false }}
@@ -448,7 +448,7 @@ theorem masterSvc_shape (δ : DeployNames) (R : Nat → IProp GF) (args : List w
 
 /-- **The master's `Register` as a net/rpc method** (`methodOk`'s `NewArg` obligation): the
 deposit's arguments decode into `NewArg()`'s fresh `RegisterArgs`, the call runs
-`wp_Master_Register`, and its reply encodes into the deposit's continuation (`masterSvc0`'s
+`masterlib.Master.Register.wp_proof`, and its reply encodes into the deposit's continuation (`masterSvc0`'s
 two answers). -/
 theorem newArg_Register (L : CodecLaws (GF := GF)) (γ : GryffNames GF) (m : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.gryff.src.masterlib ∗
@@ -514,7 +514,7 @@ theorem newArg_Register (L : CodecLaws (GF := GF)) (γ : GryffNames GF) (m : Loc
   simp only [TypedPointsto.typedPointstoDef]
   iNamed Hp
   iNamed Hr0
-  wp_apply (wp_Master_Register γ m p «$r0_ptr» k hk) $$ [Addr Port ReplicaId NodeList Ready]
+  wp_apply (masterlib.Master.Register.wp_proof γ m p «$r0_ptr» k hk) $$ [Addr Port ReplicaId NodeList Ready]
     as ⟨%id, %nl, %rd, %nodes, %dq, Hrp, Hnl, Hcase⟩
   · isplitr
     · iexact Hm

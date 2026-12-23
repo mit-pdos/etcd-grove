@@ -55,7 +55,7 @@ theorem acc_idx (acc : List (Loc × (GoString × w64 × GoString × Bool))) :
       ipureintro
       simpa using he
 
-theorem wp_AllNewerDirty (p : Loc) (γs : GName) (mp : Loc) (req : GMap GoString w64)
+theorem kv.KV.AllNewerDirty.wp_proof (p : Loc) (γs : GName) (mp : Loc) (req : GMap GoString w64)
     (dq0 : DFrac) :
     isKV (hG := hG) p γs ⊢ ownMap mp dq0 req -∗
       <<{ ∀∀ (q : Qp) (S : StoreS), storeOwn γs q S }>>

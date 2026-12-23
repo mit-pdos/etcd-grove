@@ -39,7 +39,7 @@ of the flag and the cache (`authWR`'s, `authWRxB`'s at their values): `Authentic
 (`IsAuthEnabled` reads the flag under `enabledMu`'s read lock), so they are the frame `F`. Its error
 is `nil` or one of the package's. (zeldovich-4, codex-1 #92 7688440732) Of the backend's contract only `GetUser`
 (`authGetUserOk`): `spec`'s caller projects it out of the write contract (`authGetUserOk_of_wbackendOk`). -/
-theorem auth.authStore.Authenticate.wp_core
+theorem auth.authStore.Authenticate.wp_proofCore
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.spec (GF := GF) (hG := hG))
     (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG))
     (h_redactToken : auth.redactToken.spec (GF := GF) (hG := hG))
@@ -367,7 +367,7 @@ theorem auth.authStore.Authenticate.wp_proof
   icases Hcs with ⟨Hcs, -, -⟩
   icases Hbe with ⟨Hbe, #Hok⟩
   ihave #Hgu := auth.authGetUserOk_of_wbackendOk be M P f T Wb _ BL $$ Hok
-  iapply (auth.authStore.Authenticate.wp_core h_IsAuthEnabled h_Revision h_redactToken h_String
+  iapply (auth.authStore.Authenticate.wp_proofCore h_IsAuthEnabled h_Revision h_redactToken h_String
       h_Check h_Write st R M T iprop(enabledHalf st M ∗ cacheHalf st M) hs Pre Post ctx
       username password be) $$ [$Hpkg $Hinv $Hen $Hown $Hbe $HT $Hcs $Hctx Henh Hca]
   · iframe Henh Hca Hgu
@@ -377,7 +377,7 @@ theorem auth.authStore.Authenticate.wp_proof
   iframe HPP Hen Hown Hau
   iunfold authWR; iframe HT Henh Hca; iexists be; iframe Hbe Hok
 
-/-- **`Authenticate.specTB`** (C1's A2): `wp_core` with the halves at their values as the frame. -/
+/-- **`Authenticate.specTB`** (C1's A2): `wp_proofCore` with the halves at their values as the frame. -/
 theorem auth.authStore.Authenticate.wp_tieB
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.spec (GF := GF) (hG := hG))
     (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG))
@@ -390,7 +390,7 @@ theorem auth.authStore.Authenticate.wp_tieB
   iintro %Φ ⟨#Hpkg, #Hinv, Hen, Hown, HWR, Hcs, Hctx⟩ HΦ
   iunfold authWRxU at HWR
   icases HWR with ⟨Hbe, HT, Hfl, #Hev, Hca, #Hsn⟩
-  iapply (auth.authStore.Authenticate.wp_core h_IsAuthEnabled h_Revision h_redactToken h_String
+  iapply (auth.authStore.Authenticate.wp_proofCore h_IsAuthEnabled h_Revision h_redactToken h_String
       h_Check h_Write st R M T iprop(flagAt st M b0 ∗ cacheAt st M sc0) hs Pre Pre ctx
       username password be) $$ [$Hpkg $Hinv $Hen $Hown $Hbe $HT $Hcs $Hctx Hfl Hca]
   · iframe Hfl Hca

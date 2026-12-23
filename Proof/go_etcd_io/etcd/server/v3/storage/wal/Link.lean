@@ -867,13 +867,13 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Fdatasync :
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FdatasyncWalLentE
     (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.specWalLentE (hG := hG) (W := W) Mr :=
-  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_specWalLentE
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_proofSpecWalLentE
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd Mr
 
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FdatasyncWalPend
     (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.specWalPend (hG := hG) (W := W) Mr :=
-  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_specWalPend
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_proofSpecWalPend
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd Mr
 
 omit W in
@@ -906,7 +906,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Fsync :
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FsyncRepTail
     (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specRepTail (hG := hG) (W := W) Mr :=
-  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_specRepTail Mr
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofSpecRepTail Mr
 
 omit W in
 theorem os.wp_WriteFileTruncSNE :
@@ -2357,7 +2357,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_openLast
 
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_openLastHeld :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.openLast.specHeld (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.openLast.wp_specHeld
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.openLast.wp_proofSpecHeld
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNames
     _root_.Perennial.EtcdGrove.walfs.filepath.wp_Join
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_LockFile
@@ -2555,7 +2555,7 @@ theorem wal.wp_ExistFree
 
 theorem wal.wp_RepairHeld :
     _root_.Perennial.EtcdGrove.wal.Repair.specHeld (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.wal.Repair.wp_specHeld
+  _root_.Perennial.EtcdGrove.wal.Repair.wp_proofSpecHeld
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_openLastHeld
 
 omit W in

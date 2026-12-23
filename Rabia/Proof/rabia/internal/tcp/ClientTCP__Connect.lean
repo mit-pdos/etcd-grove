@@ -118,7 +118,7 @@ variable [msg_sem : rabia.internal.message.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem wp_ClientTCP_RecvHandler (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (c : Nat) (γc : ClNames) (t : Loc) (hc : c < nC)
+theorem ClientTCP.RecvHandler.wp_proof (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (c : Nat) (γc : ClNames) (t : Loc) (hc : c < nC)
     (br : Loc) (cid : Nat) (rc : GoChan) (wg : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.tcp ∗
       t.[ClientTCP, go!"Reader"] ↦□ br ∗ t.[ClientTCP, go!"RecvChan"] ↦□ rc ∗
@@ -178,7 +178,7 @@ theorem wp_ClientTCP_RecvHandler (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCf
       itrivial
     · exact absurd rfl He
 
-theorem wp_ClientTCP_SendHandler (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (c : Nat) (γc : ClNames) (t : Loc) (hc : c < nC)
+theorem ClientTCP.SendHandler.wp_proof (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (c : Nat) (γc : ClNames) (t : Loc) (hc : c < nC)
     (bw : Loc) (cid : Nat) (sc done : GoChan) (wg : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.tcp ∗
       t.[ClientTCP, go!"Writer"] ↦□ bw ∗ t.[ClientTCP, go!"SendChan"] ↦□ sc ∗
@@ -339,7 +339,7 @@ theorem wp_ClientTCP_SendHandler (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCf
   iapply BigAndL.bigAndL_nil.2
   itrivial
 
-theorem wp_ClientTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (c : Nat) (γc : ClNames) (t : Loc) (hc : c < nC) :
+theorem ClientTCP.connect.wp_proof (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (c : Nat) (γc : ClNames) (t : Loc) (hc : c < nC) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.tcp ∗ confRO cf ∗ shared γ ∗ cfgIs γ.rab cf ∗
       clientOwn γ c γc t (proxyAddr (c % cf.n)) ∗ estabTok γ c (c % cf.n) }}
     (App (Val (t @!! go.GoType.PointerType ClientTCP.ty @!! go!"connect")) (Val #()))
@@ -381,7 +381,7 @@ theorem wp_ClientTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (
     icases Hend with ⟨Hsend, Hrecv⟩
     ihave #Hconn := sendTok_connIs cid false _ _ $$ Hsend
     ihave #HP0 := (proxyP_closed (GF := GF) γ (c % cf.n)).nil cid
-    wp_apply wp_GetReaderWriter D cf conn_ptr cv cid false (proxyAddr (c % cf.n)) (proxyQ γ (c % cf.n))
+    wp_apply GetReaderWriter.wp_proof D cf conn_ptr cv cid false (proxyAddr (c % cf.n)) (proxyQ γ (c % cf.n))
       (proxyP γ (c % cf.n)) [] [] (proxyP_closed γ (c % cf.n))
       $$ [$Hconf $conn $Hcl $Hrecv $Hsend $HP0] as %br %bw ⟨Hbr, Hbw⟩
     ipersist «$r0»
@@ -456,11 +456,11 @@ theorem wp_ClientTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (
       unfold clientChans
       icases Hchans with ⟨%sc, %rc, #HSC, #HRC, #Hspsc, #Hbag⟩
       wp_apply wp_fork $$ [Hbr Htok1]
-      · wp_apply wp_ClientTCP_RecvHandler D γ cf c γc t hc br cid rc wg $$ [$Hbr $Htok1]
+      · wp_apply ClientTCP.RecvHandler.wp_proof D γ cf c γc t hc br cid rc wg $$ [$Hbr $Htok1]
         · iframe #
         itrivial
       wp_apply wp_fork $$ [Hw Hcons Htok2]
-      · wp_apply wp_ClientTCP_SendHandler D γ cf c γc t hc bw cid sc done wg $$ [$Hw $Hcons $Htok2]
+      · wp_apply ClientTCP.SendHandler.wp_proof D γ cf c γc t hc bw cid sc done wg $$ [$Hw $Hcons $Htok2]
         · iframe #
         itrivial
       iapply HΦ
@@ -479,7 +479,7 @@ theorem ClientTCP.Connect.wp_proof (D : TcpDeps (GF := GF)) : ClientTCP.Connect.
   wp_start as ⟨#Hconf, #Hsh, #Hcf, Hown, Htok⟩
   wp_auto
   wp_apply wp_fork $$ [Hown Htok]
-  · wp_apply wp_ClientTCP_connect D γ cf c γc t hc $$ [$Hown $Htok]
+  · wp_apply ClientTCP.connect.wp_proof D γ cf c γc t hc $$ [$Hown $Htok]
     · iframe #
     itrivial
   wp_end

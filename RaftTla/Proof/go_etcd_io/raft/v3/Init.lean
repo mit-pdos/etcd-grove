@@ -370,7 +370,7 @@ theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   iapply wp_fupd
   repeat (first
     | (wp_apply log.wp_New $$ Hd5 as %_ ⟨%_, _⟩)
-    | (wp_apply EtcdGrove.wp_New_errorString_cell as %_ ⟨#_, #_⟩)
+    | (wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %_ ⟨#_, #_⟩)
     | wp_auto)
   iStructNamed «$r0»
   imod sync.init_Mutex iprop(True) ⊤ («$r0_ptr».[lockedRand, go!"mu"]) $$ mu [] with #Hmu

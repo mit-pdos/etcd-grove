@@ -5,7 +5,7 @@
 leaving `RestartRtLinked.lean`, `RestartBackendSelLinked.lean`, `storage/`, `Spec/`, and all fresh files
 completely untouched):
 * **Part 1:** `lkCertHeld_crLinkI` (over `crLink`, `srvPrI`, `ilCertI`, `batchWrites`, `savedWrites`),
-  local guarded `batchTxBuffered_wp_UnsafePutG` / `batchTxBuffered_wp_UnsafeRangeG` (swapping
+  local guarded `backend.batchTxBuffered.UnsafePut.wp_proofG` / `batchTxBuffered_wp_UnsafeRangeG` (swapping
   `isBackend_bt` -> `isBackendG_bt`, zero edits to `storage/` or `Spec/`), guarded `hookTM_*G`,
   `ci_hook_runRtHeldG`, and `hooks_rtHeldG_direct` taking `▷ isBackendSG (restartPreGate P D γpre)`
   directly for all `m` (including `m = m0 > 0` during Interval 1A!).
@@ -203,7 +203,7 @@ theorem lkCertHeld_crLinkI (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 
   ipureintro; exact hle
 
 /-- Guarded `batchTx.unsafePut` over `isBackendG G` (swapping `isBackend_bt` -> `isBackendG_bt`). -/
-theorem batchTx_wp_unsafePutG [HasExt reflectExt] (Gb : Data → IProp GF)
+theorem backend.batchTx.unsafePut.wp_proofG [HasExt reflectExt] (Gb : Data → IProp GF)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (b t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo)
     (key value : GoSlice) (kb vb : GoString) (dk : DFrac) (seq : Bool)
@@ -282,7 +282,7 @@ theorem batchTx_wp_unsafePutG [HasExt reflectExt] (Gb : Data → IProp GF)
   with_unfolding_all iexact Hwr
 
 /-- Guarded `batchTx.UnsafePut` over `isBackendG G`. -/
-theorem batchTx_wp_UnsafePutG [HasExt reflectExt] (Gb : Data → IProp GF)
+theorem backend.batchTx.UnsafePut.wp_proofG [HasExt reflectExt] (Gb : Data → IProp GF)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (b t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo)
     (key value : GoSlice) (kb vb : GoString) (dk : DFrac)
@@ -296,7 +296,7 @@ theorem batchTx_wp_UnsafePutG [HasExt reflectExt] (Gb : Data → IProp GF)
         btW γ t (st.put bi kb vb false) ∗ key ↦*{dk} kb }} := by
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk, Hkey, #Hval⟩
   wp_auto
-  wp_apply (batchTx_wp_unsafePutG Gb γ P W Pk Pr b t st bk bi key value kb vb dk false Hk0 Hk1)
+  wp_apply (backend.batchTx.unsafePut.wp_proofG Gb γ P W Pk Pr b t st bk bi key value kb vb dk false Hk0 Hk1)
     $$ [$Hw $Hkey] as ⟨%Hkv, Hw, Hkey⟩
   · iframe #
   iapply HΦ
@@ -304,7 +304,7 @@ theorem batchTx_wp_UnsafePutG [HasExt reflectExt] (Gb : Data → IProp GF)
   ipureintro; exact Hkv
 
 /-- Guarded `batchTxBuffered.UnsafePut` over `isBackendG G` (zero edits to `storage/` or `Spec/`). -/
-theorem batchTxBuffered_wp_UnsafePutG [HasExt reflectExt] (Gb : Data → IProp GF)
+theorem backend.batchTxBuffered.UnsafePut.wp_proofG [HasExt reflectExt] (Gb : Data → IProp GF)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (b t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo)
     (key value : GoSlice) (kb vb : GoString)
@@ -336,7 +336,7 @@ theorem batchTxBuffered_wp_UnsafePutG [HasExt reflectExt] (Gb : Data → IProp G
   icombine Ht Ht' gives %Heq
   subst Heq
   wp_auto
-  wp_apply +noauto (batchTx_wp_UnsafePutG Gb γ P W Pk Pr b t st bk bi key value kb vb DFrac.discard Hk0 Hk1)
+  wp_apply +noauto (backend.batchTx.UnsafePut.wp_proofG Gb γ P W Pk Pr b t st bk bi key value kb vb DFrac.discard Hk0 Hk1)
     $$ [Htxf Hpend Hwtx] as ⟨%Hkv, Hw, -⟩
   · iframe #
     unfold btW; iframe
@@ -380,7 +380,7 @@ theorem batchTxBuffered_wp_UnsafePutG [HasExt reflectExt] (Gb : Data → IProp G
     exact sessWf_put HP Hwf Hhas (by simp) Hp (fun h => (Hsb h).1) Hhw
 
 /-- Guarded `batchTx.UnsafeRange` over `isBackendG G`. -/
-theorem batchTx_wp_UnsafeRangeG (Gb : Data → IProp GF)
+theorem backend.batchTx.UnsafeRange.wp_proofG (Gb : Data → IProp GF)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (b t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo)
     (key endKey : GoSlice) (kb eb : GoString) (dk de : DFrac) (limit : w64) :
@@ -468,7 +468,7 @@ theorem batchTxBuffered_wp_UnsafeRangeG (Gb : Data → IProp GF)
     Hg, %Hwf⟩
   icombine Ht Ht' gives %Heq
   subst Heq
-  wp_apply (batchTx_wp_UnsafeRangeG Gb γ P W Pk Pr b t st bk bi key endKey kb eb dk de limit)
+  wp_apply (backend.batchTx.UnsafeRange.wp_proofG Gb γ P W Pk Pr b t st bk bi key endKey kb eb dk de limit)
     $$ [Htxf Hpend Hwtx $Hkey $HendKey] as %keys %vals ⟨Hw, Hkey, HendKey, Hout⟩
   · iframe #
     unfold btW; iframe
@@ -519,7 +519,7 @@ private theorem hookTM_put_ciG [HasExt reflectExt] (Gb : Data → IProp GF)
   have hhk : P.hk mvcc.metaBI.name schema.ciKeyBytes = true := ciKeys_hk hP (Or.inl rfl)
   have hhk' : P.hk schema.metaName schema.ciKeyBytes = true := ciKeys_hk hP (Or.inl rfl)
   have hok' : P.ok schema.metaName schema.ciKeyBytes = false := BParams.ok_of_not_okKey (by decide)
-  wp_apply (batchTxBuffered_wp_UnsafePutG Gb γ P W Pk Pb b t st bk mvcc.metaBI key val schema.ciKeyBytes (u64Be x) hP.1
+  wp_apply (backend.batchTxBuffered.UnsafePut.wp_proofG Gb γ P W Pk Pb b t st bk mvcc.metaBI key val schema.ciKeyBytes (u64Be x) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
       (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩))
       (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1.1]; exact hpre.1) false false (by decide))
@@ -582,7 +582,7 @@ private theorem hookTM_put_termG [HasExt reflectExt] (Gb : Data → IProp GF)
   have hhk : P.hk mvcc.metaBI.name schema.termKeyBytes = true := ciKeys_hk hP (Or.inr rfl)
   have hhk' : P.hk schema.metaName schema.termKeyBytes = true := ciKeys_hk hP (Or.inr rfl)
   have hok' : P.ok schema.metaName schema.termKeyBytes = false := BParams.ok_of_not_okKey (by decide)
-  wp_apply (batchTxBuffered_wp_UnsafePutG Gb γ P W Pk Pb b t st bk mvcc.metaBI key val schema.termKeyBytes (u64Be x) hP.1
+  wp_apply (backend.batchTxBuffered.UnsafePut.wp_proofG Gb γ P W Pk Pb b t st bk mvcc.metaBI key val schema.termKeyBytes (u64Be x) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
       (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩))
       (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1.1]; exact hpre.1) false false (by decide))
@@ -729,7 +729,7 @@ private theorem hookTM_rtWriterG [HasExt reflectExt] (Gb : Data → IProp GF)
   have hhk : P.hk mvcc.metaBI.name schema.raftTermKeyBytes = true := ciKeys_hk_rt hP
   have hhk' : P.hk schema.metaName schema.raftTermKeyBytes = true := ciKeys_hk_rt hP
   have hok' : P.ok schema.metaName schema.raftTermKeyBytes = false := BParams.ok_of_not_okKey (by decide)
-  wp_apply (batchTxBuffered_wp_UnsafePutG Gb γ P W Pk Pb b t st bk mvcc.metaBI key val schema.raftTermKeyBytes
+  wp_apply (backend.batchTxBuffered.UnsafePut.wp_proofG Gb γ P W Pk Pb b t st bk mvcc.metaBI key val schema.raftTermKeyBytes
       (u64Be k ++ u64Be rt) hP.1 (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
       (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun h => h.elim (fun h => (ci_ne_rt h.symm).elim)
         (fun h => (term_ne_rt h.symm).elim)))
@@ -968,7 +968,7 @@ theorem hooks_rtHeldG_direct [HasExt reflectExt]
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
   isplitr; · ipureintro; exact ⟨rfl, Or.inl (by unfold go_etcd_io.etcd.server.v3.storage.BackendHooks.ty; rfl)⟩
   iintro !> %st %stop %m %u %Φ !> ⟨#HG, Hl, HPk, HPr, %Hpre, Hpay⟩ HΦ
-  iapply (onPreCommitUnsafe_wp_fk schema.wp_MustUnsafeSaveConfStateToBackend backend.batchTxBuffered.wp_UnsafePut
+  iapply (storage.BackendHooks.OnPreCommitUnsafe.wp_proofFk schema.wp_MustUnsafeSaveConfStateToBackend backend.batchTxBuffered.wp_UnsafePut
       schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket R γ P W Pk iprop(True) Pr Pr Hk b t bh ix lg st
       Pk Pkh stop m u hH) $$ [Hl HPk HPr Hpay]
   · iframe Hspkg Hbpkg Hsch Hh Hs Hdirty Ht Hl HPk HPr Hpay

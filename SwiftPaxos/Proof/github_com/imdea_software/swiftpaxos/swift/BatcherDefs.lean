@@ -366,7 +366,7 @@ theorem swift.sendCtxAt_agree (γ : sp.Names) (γc γm : GName) (rp rr : Loc) (N
   simp only [BitVec.toNat_ofInt] at h3
   omega
 
-theorem swift.NilDepOfCmdId.wp (x : swift.CommandId) :
+theorem swift.NilDepOfCmdId.wp_proof (x : swift.CommandId) :
     {{ (True : IProp netDistGF) }}
       (App (Val (@! swift.NilDepOfCmdId)) (Val #x))
     {{ (sl : GoSlice), RET #sl; sl ↦* [x] }} := by

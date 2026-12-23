@@ -64,7 +64,7 @@ theorem adminBatchAt_session
     ihave Hops := Hops $$ %Q
     iunfold batchOps at Hops
     icases Hops with ⟨-, -, -, -, -, -, #Hsave, -⟩
-    iapply (auth.authStore.commitRevision.wp_save auth.authStore.Revision.wp_proof
+    iapply (auth.authStore.commitRevision.wp_proofSave auth.authStore.Revision.wp_proof
       st R M ti (Lk Q) sta iprop(True) hs st0 (fun _ _ => iprop(True)))
       $$ %Φ [$Hpkg $Hinv $Hlk $Hown $Hcn] HΦ
     isplitr

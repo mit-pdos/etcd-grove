@@ -30,7 +30,7 @@ variable [π : NetProtoGS] [net.Assumptions]
 variable [bufio_sem : bufio.Assumptions]
 
 /-- `w.disableWriteContinue(skip)` with no expect-continue reader. -/
-theorem wp_disableWriteContinue (w : Loc) (skip : Bool) :
+theorem response.disableWriteContinue.wp_proof (w : Loc) (skip : Bool) :
     {{ (structFieldRef net.http.response go!"ecReader" w ↦ (null : Loc) : IProp GF) }}
       (App (Val (w @!! go.GoType.PointerType net.http.response.ty @!! go!"disableWriteContinue"))
         (Val #skip))
@@ -74,7 +74,7 @@ theorem wp_hijack [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   imod Hmask
   imodintro
   wp_auto
-  wp_apply wp_disableWriteContinue $$ [$Hec] as Hec
+  wp_apply response.disableWriteContinue.wp_proof $$ [$Hec] as Hec
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hown, Hinv⟩
   iunfold connMuInv at Hinv
@@ -85,7 +85,7 @@ theorem wp_hijack [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     $$ [$Hhj $Hr $Hrwc $Hbr $Hbw $Hbraw $Hsrv $Hs $Hst $Hcr $Htm $Hcrwc $Hph $Hrr $Hca $Hsend $Hz $Hrdl]
     as %buf ⟨Hhj, Hbraw, Hst, Hrecv, Hsend, Hleft, %b1, Hrdl, Hdis⟩
   imod ghostVar_update_halves true N.γh _ _ $$ Hγh Hγh2 with ⟨Hγh, Hγh2⟩
-  wp_apply wp_putBufioWriter wp_Reset N.ww 2048 (Or.inl rfl) $$ [$Hpools $Hwraw]
+  wp_apply putBufioWriter.wp_proof wp_Reset N.ww 2048 (Or.inl rfl) $$ [$Hpools $Hwraw]
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hown Hhj Hγh2]
   · inext; iunfold connMuInv; iexists true; iframe Hhj Hγh2
   iapply HΦ

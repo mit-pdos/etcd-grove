@@ -164,7 +164,7 @@ theorem apply.revokeCallAt_of (tracked : Bool) (E : apply.AEnv GF) (Ch : apply.K
   · exact .rfl
 
 set_option maxHeartbeats 2500000 in
-theorem apply.authApplierV3.LeaseRevoke.wp_latestAt (tracked : Bool)
+theorem apply.authApplierV3.LeaseRevoke.wp_proofLatestAt (tracked : Bool)
     (hLP : apply.checkLeasePuts.specL (GF := GF) (hG := hG)) :
     apply.authApplierV3.LeaseRevoke.specLAt (GF := GF) (hG := hG) tracked := by
   intro E Ch c inner p r rq id log T rs Pre Q Post info L hs
@@ -284,7 +284,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latestAt (tracked : Bool)
 theorem apply.authApplierV3.LeaseRevoke.wp_latest
     (hLP : apply.checkLeasePuts.specL (GF := GF) (hG := hG)) :
     apply.authApplierV3.LeaseRevoke.specL (GF := GF) (hG := hG) :=
-  apply.authApplierV3.LeaseRevoke.wp_latestAt false hLP
+  apply.authApplierV3.LeaseRevoke.wp_proofLatestAt false hLP
 
 end proof
 

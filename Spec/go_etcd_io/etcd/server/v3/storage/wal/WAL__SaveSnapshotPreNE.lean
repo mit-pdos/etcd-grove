@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
 `w.SaveSnapshot(sp)` on `Create`'s `w` before the rename, its errors witnessed (2026-12-11, `wal.Create.specNE`'s;
-`notes/specs-only/ledger.md`): `WAL.SaveSnapshot.spec`'s state `pre` (proved as `WAL.SaveSnapshot.wp_pre`) over a
+`notes/specs-only/ledger.md`): `WAL.SaveSnapshot.spec`'s state `pre` (proved as `WAL.SaveSnapshot.wp_proofPre`) over a
 writer called only with bytes (`io.writerStreamPNE`, as `WAL.sync.specPreL`'s), the fdatasync's failure keeping its
 witness `¬ FsNoErrIno` (`walPreSyncOk`'s): an error is the writer's broken state `B` (whose witness the client's
 stream carries, `os.File.writerStreamINE`) or the fdatasync's, with the witness.

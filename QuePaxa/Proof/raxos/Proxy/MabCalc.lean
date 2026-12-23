@@ -217,7 +217,7 @@ theorem wp_FormatInt_nat (i : w64) (h0 : 0 ≤ sint.Z i) :
 
 attribute [local instance] HeapGS.goose_globalGS
 
-theorem wp_hasAllDecided : hasAllDecided_spec (GF := GF) (hG := hG) := by
+theorem Proxy.hasAllDecided.wp_proof : hasAllDecided_spec (GF := GF) (hG := hG) := by
   intro c k pr e rl slots
   wp_start as ⟨#Hc, %Hok, Hrl, Hsl⟩
   iunfold sharedConsts at Hc
@@ -262,7 +262,7 @@ theorem wp_hasAllDecided : hasAllDecided_spec (GF := GF) (hG := hG) := by
       iapply HΦ; iframe
   · iapply HΦ; iframe
 
-theorem wp_updateEpochTime (wp_hasAllDecided : hasAllDecided_spec (GF := GF) (hG := hG)) :
+theorem Proxy.updateEpochTime.wp_proof (wp_hasAllDecided : hasAllDecided_spec (GF := GF) (hG := hG)) :
     updateEpochTime_spec (GF := GF) (hG := hG) := by
   intro c k pr i rl slots
   wp_start as ⟨#Hc, %Hok, Hep, Hrl, Hsl⟩
@@ -339,7 +339,7 @@ theorem wp_updateEpochTime (wp_hasAllDecided : hasAllDecided_spec (GF := GF) (hG
     iunfold epochOwn; iexists et, _; iframe
 
 /-- `pr.notInarray(sequence, i)`: whether `i` is not in `sequence`. -/
-theorem wp_notInarray (pr : Loc) (sl : GoSlice) (xs : List w64) (x : w64) :
+theorem Proxy.notInarray.wp_proof (pr : Loc) (sl : GoSlice) (xs : List w64) (x : w64) :
     {{ (sl ↦* xs : IProp GF) }}
       (App (App (Val (pr @!! go.GoType.PointerType Proxy.ty @!! go!"notInarray")) (Val #sl)) (Val #x))
     {{ RET #(decide (x ∉ xs)); sl ↦* xs }} := by
@@ -430,7 +430,7 @@ theorem mabTimesOwn_snoc (tss : List GoSlice) (t : GoSlice) (xs : List w64) :
   iexists xs; iframe
 
 set_option maxHeartbeats 2000000 in
-theorem wp_calculateSequence (wp_getLeaderSequence : getLeaderSequence_spec (GF := GF) (hG := hG)) :
+theorem Proxy.calculateSequence.wp_proof (wp_getLeaderSequence : getLeaderSequence_spec (GF := GF) (hG := hG)) :
     calculateSequence_spec (GF := GF) (hG := hG) := by
   intro γ γs c k pr e rl slots L
   wp_start as ⟨#Hc, %Hok, #Hinv, #Hconf, Hlog, Hep⟩
@@ -708,7 +708,7 @@ theorem wp_calculateSequence (wp_getLeaderSequence : getLeaderSequence_spec (GF 
       · iframe He2s; ipureintro; simpa using Hx2
       wp_if_destruct
       · subst Hif
-        wp_apply wp_notInarray pr sq (seqOf ps) (jj + W64 1) $$ [Hsq] as Hsq
+        wp_apply Proxy.notInarray.wp_proof pr sq (seqOf ps) (jj + W64 1) $$ [Hsq] as Hsq
         · iexact Hsq
         have Hmem := mab_seqOf_mem ps (fun p hp => ⟨(Hi.2.2.2.1 p hp).1,
             by have := (Hi.2.2.2.1 p hp).2; omega⟩) jj Hjj.1 (by omega)

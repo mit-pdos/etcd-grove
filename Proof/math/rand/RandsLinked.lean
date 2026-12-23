@@ -32,7 +32,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : math.rand.Assumptions]
 
-theorem Rand_Int63_rng : ∀ (r : Loc),
+theorem Rand.Int63.wp_proofRng : ∀ (r : Loc),
     {{ ownRngRand (GF := GF) r }}
       (App (Val (r @!! go.GoType.PointerType Rand.ty @!! go!"Int63")) (Val #()))
     {{ (x : w64), RET #x; ownRngRand r ∗ ⌜0 ≤ sint.Z x⌝ }} := by
@@ -54,19 +54,19 @@ theorem Rand_Int63_rng : ∀ (r : Loc),
     ipureintro; exact Hsrc
   · ipureintro; exact Hx
 
-theorem Rand_Int31_rng : ∀ (r : Loc),
+theorem Rand.Int31.wp_proofRng : ∀ (r : Loc),
     {{ ownRngRand (GF := GF) r }}
       (App (Val (r @!! go.GoType.PointerType Rand.ty @!! go!"Int31")) (Val #()))
     {{ (x : w32), RET #x; ownRngRand r ∗ ⌜0 ≤ sint.Z x⌝ }} := by
   intro r
   wp_start as Hr
   wp_auto
-  wp_apply Rand_Int63_rng $$ Hr as %x ⟨Hr, %Hx⟩
+  wp_apply Rand.Int63.wp_proofRng $$ Hr as %x ⟨Hr, %Hx⟩
   iapply HΦ
   iframe Hr
   ipureintro; exact math.rand.int31_nonneg_of_int63 x Hx
 
-theorem Rand_Int31n_rng : ∀ (r : Loc) (n : w32),
+theorem Rand.Int31n.wp_proofRng : ∀ (r : Loc) (n : w32),
     {{ ownRngRand (GF := GF) r ∗ ⌜0 < sint.Z n⌝ }}
       (App (Val (r @!! go.GoType.PointerType Rand.ty @!! go!"Int31n")) (Val #n))
     {{ (x : w32), RET #x; ownRngRand r ∗ ⌜0 ≤ sint.Z x ∧ sint.Z x < sint.Z n⌝ }} := by
@@ -76,7 +76,7 @@ theorem Rand_Int31n_rng : ∀ (r : Loc) (n : w32),
   wp_if_destruct
   · exfalso; word
   wp_if_destruct
-  · wp_apply Rand_Int31_rng $$ Hr as %x ⟨Hr, %Hx⟩
+  · wp_apply Rand.Int31.wp_proofRng $$ Hr as %x ⟨Hr, %Hx⟩
     iapply HΦ
     iframe Hr
     ipureintro
@@ -86,13 +86,13 @@ theorem Rand_Int31n_rng : ∀ (r : Loc) (n : w32),
     omega
   simp only [show ¬uint.Z n = 0 by word, ↓reduceIte]
   wp_auto
-  wp_apply Rand_Int31_rng $$ Hr as %x ⟨Hr, %Hx⟩
+  wp_apply Rand.Int31.wp_proofRng $$ Hr as %x ⟨Hr, %Hx⟩
   ihave IH : iprop(∃ (y : w32), "v" ∷ v_ptr ↦ y ∗ "Hr" ∷ ownRngRand r ∗ "%Hy" ∷ ⌜0 ≤ sint.Z y⌝)
     $$ [v Hr]
   · iexists x; iframe; ipureintro; exact Hx
   wp_for IH
   wp_if_destruct
-  · wp_apply Rand_Int31_rng $$ Hr as %x' ⟨Hr, %Hx'⟩
+  · wp_apply Rand.Int31.wp_proofRng $$ Hr as %x' ⟨Hr, %Hx'⟩
     try wp_auto
     wp_for_post
     iframe
@@ -103,7 +103,7 @@ theorem Rand_Int31n_rng : ∀ (r : Loc) (n : w32),
     iframe Hr
     ipureintro; exact math.rand.srem_bounds y n Hy Hn
 
-theorem Rand_Int63n_rng : ∀ (r : Loc) (n : w64),
+theorem Rand.Int63n.wp_proofRng : ∀ (r : Loc) (n : w64),
     {{ ownRngRand (GF := GF) r ∗ ⌜0 < sint.Z n⌝ }}
       (App (Val (r @!! go.GoType.PointerType Rand.ty @!! go!"Int63n")) (Val #n))
     {{ (x : w64), RET #x; ownRngRand r ∗ ⌜0 ≤ sint.Z x ∧ sint.Z x < sint.Z n⌝ }} := by
@@ -113,7 +113,7 @@ theorem Rand_Int63n_rng : ∀ (r : Loc) (n : w64),
   wp_if_destruct
   · exfalso; word
   wp_if_destruct
-  · wp_apply Rand_Int63_rng $$ Hr as %x ⟨Hr, %Hx⟩
+  · wp_apply Rand.Int63.wp_proofRng $$ Hr as %x ⟨Hr, %Hx⟩
     iapply HΦ
     iframe Hr
     ipureintro
@@ -123,13 +123,13 @@ theorem Rand_Int63n_rng : ∀ (r : Loc) (n : w64),
     omega
   simp only [show ¬uint.Z n = 0 by word, ↓reduceIte]
   wp_auto
-  wp_apply Rand_Int63_rng $$ Hr as %x ⟨Hr, %Hx⟩
+  wp_apply Rand.Int63.wp_proofRng $$ Hr as %x ⟨Hr, %Hx⟩
   ihave IH : iprop(∃ (y : w64), "v" ∷ v_ptr ↦ y ∗ "Hr" ∷ ownRngRand r ∗ "%Hy" ∷ ⌜0 ≤ sint.Z y⌝)
     $$ [v Hr]
   · iexists x; iframe; ipureintro; exact Hx
   wp_for IH
   wp_if_destruct
-  · wp_apply Rand_Int63_rng $$ Hr as %x' ⟨Hr, %Hx'⟩
+  · wp_apply Rand.Int63.wp_proofRng $$ Hr as %x' ⟨Hr, %Hx'⟩
     try wp_auto
     wp_for_post
     iframe
@@ -141,7 +141,7 @@ theorem Rand_Int63n_rng : ∀ (r : Loc) (n : w64),
     ipureintro; exact math.rand.srem_bounds y n Hy Hn
 
 /-- `(*Rand).Intn`'s spec over `ownRngRand`, proved (the field `RandSpecs.Rand_Intn`). -/
-theorem Rand_Intn_rng : math.rand.Rand.Intn.ownSpec (GF := GF) ownRngRand := by
+theorem Rand.Intn.wp_proofRng : math.rand.Rand.Intn.ownSpec (GF := GF) ownRngRand := by
   intro r n hn
   wp_start as Hr
   wp_auto
@@ -149,14 +149,14 @@ theorem Rand_Intn_rng : math.rand.Rand.Intn.ownSpec (GF := GF) ownRngRand := by
   · exfalso; word
   wp_if_destruct
   · have Hn32 : sint.Z (W32 (sint.Z n)) = sint.Z n := by word
-    wp_apply Rand_Int31n_rng $$ [Hr] as %x ⟨Hr, %Hx⟩
+    wp_apply Rand.Int31n.wp_proofRng $$ [Hr] as %x ⟨Hr, %Hx⟩
     · iframe Hr; ipureintro; rw [Hn32]; exact hn
     iapply HΦ
     iframe Hr
     ipureintro
     rw [Hn32] at Hx
     word
-  · wp_apply Rand_Int63n_rng $$ [Hr] as %x ⟨Hr, %Hx⟩
+  · wp_apply Rand.Int63n.wp_proofRng $$ [Hr] as %x ⟨Hr, %Hx⟩
     · iframe Hr; ipureintro; exact hn
     try wp_auto
     iapply HΦ
@@ -167,7 +167,7 @@ theorem Rand_Intn_rng : math.rand.Rand.Intn.ownSpec (GF := GF) ownRngRand := by
 /-- **`math.rand.Hyps` holds** (a theorem, not an instance): from the specs of `NewSource` and
 `New` (Perennial's) and the proof of `(*Rand).Intn` above. -/
 theorem hyps_holds : math.rand.Hyps GF :=
-  ⟨⟨isRngSource, ownRngRand, ⟨NewSource_rng, New_rng, Rand_Intn_rng⟩⟩⟩
+  ⟨⟨isRngSource, ownRngRand, ⟨NewSource_rng, New_rng, Rand.Intn.wp_proofRng⟩⟩⟩
 
 end proof
 

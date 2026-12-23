@@ -66,7 +66,7 @@ theorem applySnapshot_walkPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : g
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro cn dep bl i γd γf p γil gBoot owner δ ic
-  refine applySnapshot_walkCore L fresh cn dep bl i γf p γil gBoot δ
+  refine etcdserver.EtcdServer.applySnapshot.wp_proofWalkCore L fresh cn dep bl i γf p γil gBoot δ
     (memberPinStore cn dep bl i L γd γf owner δ ic p key) key
     (pinTemp L cn dep bl i) (pinPermit L cn dep bl i γd γf key) ?_ ?_
     (fun old J j D => memberPin_read cn dep bl i L γd γf owner ic p δ old J j D key)

@@ -70,7 +70,7 @@ theorem wp_copy_fits (dst src : GoSlice) (vs vs' : List w8) (dq : DFrac)
     iapply HΦ
     iframe
 
-theorem state.wp_concat (sl : GoSlice) (dq : DFrac) (vs : List (GoSlice × List w8))
+theorem state.concat.wp_proof (sl : GoSlice) (dq : DFrac) (vs : List (GoSlice × List w8))
     (hsum : lensUpTo vs vs.length < 2 ^ 63) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.state ∗
       sl ↦*{dq} vs.map Prod.fst ∗ [∗list] x ∈ vs, x.1 ↦*□ x.2 }}

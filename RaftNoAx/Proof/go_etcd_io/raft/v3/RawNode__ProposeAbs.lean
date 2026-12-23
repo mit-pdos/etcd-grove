@@ -211,7 +211,7 @@ local macro "prop_tail" : tactic => `(tactic| (
     exact this))
 
 /-- **`RawNode.Propose`, strengthened** (`RawNode.Propose.absSpec`). -/
-theorem RawNode.Propose.wp_absProof
+theorem RawNode.Propose.wp_proofAbs
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     RawNode.Propose.absSpec (GF := GF) (hG := hG) := by

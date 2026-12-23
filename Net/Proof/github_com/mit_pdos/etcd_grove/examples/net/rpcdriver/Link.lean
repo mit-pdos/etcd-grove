@@ -91,7 +91,7 @@ theorem wp_Accept : net.rpc.Accept.spec (GF := GF) (hG := hG) :=
   net.rpc.Accept.wp_proof net.rpc.Server.Accept.wp
 
 theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : Server.spec (GF := GF) (hG := hG) :=
-  Server.wp_proof (svcRcv_holds drvCodecLaws service.Svc.Echo.wp_proof) noMethodsRcv_holds
+  Server.wp_proof (rpcReceiver.wp_proofSvcRcv drvCodecLaws service.Svc.Echo.wp_proof) rpcReceiver.wp_proofNoMethodsRcv
     service.New.wp_proof net.rpc.Register.wp_fresh net.rpc.Register.wp_none wp_HandleHTTP
     net.Listen.wp_proof net.http.Serve.wp_rpc wp_Accept
 

@@ -721,7 +721,7 @@ theorem Server.remove.wp_proof
               iframe
               ipureintro; exact ⟨Huidlt, Hok⟩
             (try wp_auto)
-            wp_apply EtcdGrove.wp_New_errorString_cell as %ex ⟨#Hem, -⟩
+            wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %ex ⟨#Hem, -⟩
             (try wp_auto)
             wp_apply +noauto wp_NewConflict as %p' ⟨%st', Hp', #Hd', %Hst⟩
             · iapply errorString_fmtErrorOkOrNil $$ Hem
@@ -1507,7 +1507,7 @@ theorem Server.remove.wp_proof
               iframe
               ipureintro; exact ⟨Huidlt, Hok⟩
             (try wp_auto)
-            wp_apply EtcdGrove.wp_New_errorString_cell as %ex ⟨#Hem, -⟩
+            wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %ex ⟨#Hem, -⟩
             (try wp_auto)
             wp_apply +noauto wp_NewConflict as %p' ⟨%st', Hp', #Hd', %Hst⟩
             · iapply errorString_fmtErrorOkOrNil $$ Hem

@@ -32,7 +32,7 @@ variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
 /-- `newNilDeps()`: a fresh slice (its contents not tracked). -/
-theorem wp_newNilDeps (r rr : Loc) :
+theorem Replica.newNilDeps.wp_proof (r rr : Loc) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"N" ↦□ W64 (nR : Int) }}
       (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"newNilDeps")) (Val #()))
     {{ (s : GoSlice), RET #s; True }} := by
@@ -72,7 +72,7 @@ theorem wp_newNilDeps (r rr : Loc) :
 
 /-- `newLeaderBookkeepingDefault()`: `newLeaderBookkeeping(nil, newNilDeps(), newNilDeps(),
 newNilDeps(), 0, nil, NONE, -1)`. -/
-theorem wp_newLeaderBookkeepingDefault (r rr : Loc) :
+theorem Replica.newLeaderBookkeepingDefault.wp_proof (r rr : Loc) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"N" ↦□ W64 (nR : Int) }}
       (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty
         @!! go!"newLeaderBookkeepingDefault")) (Val #()))
@@ -82,11 +82,11 @@ theorem wp_newLeaderBookkeepingDefault (r rr : Loc) :
           (W64 0) }} := by
   wp_start as ⟨#Hrr, #HN⟩
   wp_auto
-  wp_apply (wp_newNilDeps r rr) $$ [$Hpkg $Hrr $HN] as %d1 -
-  wp_apply (wp_newNilDeps r rr) $$ [$Hpkg $Hrr $HN] as %d2 -
-  wp_apply (wp_newNilDeps r rr) $$ [$Hpkg $Hrr $HN] as %d3 -
+  wp_apply (Replica.newNilDeps.wp_proof r rr) $$ [$Hpkg $Hrr $HN] as %d1 -
+  wp_apply (Replica.newNilDeps.wp_proof r rr) $$ [$Hpkg $Hrr $HN] as %d2 -
+  wp_apply (Replica.newNilDeps.wp_proof r rr) $$ [$Hpkg $Hrr $HN] as %d3 -
   unfold epaxos.NONE
-  wp_apply (wp_newLeaderBookkeeping r rr (W64 (nR : Int)) (by rw [sintZ_nR]; omega) slice.nil d1 d2 d3 (W32 0) slice.nil
+  wp_apply (Replica.newLeaderBookkeeping.wp_proof r rr (W64 (nR : Int)) (by rw [sintZ_nR]; omega) slice.nil d1 d2 d3 (W32 0) slice.nil
     (W8 0) (W32 (-1))) $$ [$Hpkg $Hrr $HN] as %l ⟨%Hlnn, %pq, Hl⟩
   iapply HΦ
   isplitr
@@ -96,7 +96,7 @@ theorem wp_newLeaderBookkeepingDefault (r rr : Loc) :
 
 /-- `makeBallot(replica, instance)` on an opened slot: `lb.lastTriedBallot = nextBallot(inst,
 lb.lastTriedBallot)` when it fits. -/
-theorem wp_makeBallot_slot (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs)
+theorem Replica.makeBallot.wp_proofSlot (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs)
     (σ : RState) (hid : σ.id = i) (replica n : w32) (iss : GoSlice) (rows : List GoSlice)
     (row : GoSlice) (ptrs : List Loc) (pt : Loc)
     (hq : 0 ≤ sint.Z replica) (hn : 0 ≤ sint.Z n)
@@ -126,7 +126,7 @@ theorem wp_makeBallot_slot (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoStr
   simp only [h2, _root_.and_self, ↓reduceIte]
   wp_apply wp_load_slice_index row _ ptrs _ pt h2.1 $$ [$Hptrs] as Hptrs
   · ipureintro; rw [e2]; exact hpt
-  wp_apply (wp_nextBallot γ i r rr L p σ hid pt y (DFrac.own 1) yl.lastTriedBallot')
+  wp_apply (Replica.nextBallot.wp_proof γ i r rr L p σ hid pt y (DFrac.own 1) yl.lastTriedBallot')
     $$ [$Hrr $Hro $Hy $Hlead $Hmrb] as ⟨Hy, Hlead, Hmrb⟩
   rcases h : nextBallot σ y.bal' yl.lastTriedBallot' with _ | b
   · simp only [Option.isSome_none, Option.getD_none]

@@ -225,7 +225,7 @@ theorem authWRAt_authWR (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T
 
 /-- **`authWRAt` with the halves tied to the history `hs`** (#92 auth-on recovery, 2026-12-14): the store's
 half of `be` with the backend's write contract, the write token, and `tieRes st M hs` (the flag's and the
-cache's halves at the values of `hs`'s latest state). `newAuthStore_onT`'s post; `authWRAt` forgets the tie
+cache's halves at the values of `hs`'s latest state). `NewAuthStore.wp_proofOnT`'s post; `authWRAt` forgets the tie
 (`authWRAtT_authWRAt`). -/
 def authWRAtT (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
     (be : AuthBackend) (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True))
@@ -274,7 +274,7 @@ recovery, 2026-12-14): `newAuthStore_on` whose write resource keeps the flag's h
 `enabled` (read from the transaction) and the cache's at the latest state (`refreshRangePermCache`), tied to the
 returned history (`authWRAtT`), so that a store constructed over a history with enabled states (a restart's)
 has its apply side's tie. -/
-theorem newAuthStore_onT
+theorem NewAuthStore.wp_proofOnT
     (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (h_Int : zap.Int'.spec (GF := GF) (hG := hG))
     (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG))
@@ -672,7 +672,7 @@ theorem newAuthStore_onT
   iframe HenS HcaS HbeS Htks
 
 set_option maxRecDepth 16384 in
-/-- **`NewAuthStore(lg, be, tp, cost)` in the mode `on γa`** (see the file header): `newAuthStore_onT` with
+/-- **`NewAuthStore(lg, be, tp, cost)` in the mode `on γa`** (see the file header): `NewAuthStore.wp_proofOnT` with
 the tie forgotten (`authWRAtT_authWRAt`). -/
 theorem newAuthStore_on
     (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
@@ -712,7 +712,7 @@ theorem newAuthStore_on
         authRdTotal γa N ∗
         storeReadSlots N stp R γa }} := by
   iintro %Φ Hpre HΦ
-  iapply (newAuthStore_onT h_Warn h_Int h_Revision h_commit h_metrics h_refresh lg ab tp cost bi γa γc R P f
+  iapply (NewAuthStore.wp_proofOnT h_Warn h_Int h_Revision h_commit h_metrics h_refresh lg ab tp cost bi γa γc R P f
     T Wb A Pre Q Post hs stl hlast hfit hempty N hN BL RbA) $$ Hpre
   iintro !> %st ⟨%stp, %hs', %Hst, -, #Hinv, HWR, Hrest⟩
   iapply HΦ

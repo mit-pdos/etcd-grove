@@ -33,7 +33,7 @@ variable [encoding.json.Assumptions] [C : models_lab.jsoncodec.JsonCodec GF]
 
 set_option goose.wp.extras true
 
-theorem replica.wp_setIsRunning (rp : Loc) (v : replica.Replica) (b : Bool) :
+theorem replica.Replica.setIsRunning.wp_proof (rp : Loc) (v : replica.Replica) (b : Bool) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         rp ↦ v }}
       (App (Val (rp @!! go.GoType.PointerType replica.Replica.ty @!! go!"setIsRunning")) (Val #b))
@@ -88,21 +88,21 @@ theorem replica.Replica.Run.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) : 
   try wp_auto
   rw [Hrun]
   wp_apply H.wp_Assert
-  wp_apply replica.wp_setIsRunning rp v true $$ [Hr] as Hr
+  wp_apply replica.Replica.setIsRunning.wp_proof rp v true $$ [Hr] as Hr
   · iexact Hr
   try wp_auto
   ihave Hown : replica.ownR rp γ r tcp $$ [Hr Hinv]
   · unfold replica.ownR
     iexists _; iframe Hr
     iapply replica.repInv_running $$ Hinv
-  wp_apply replica.wp_consumeSQ H rp γ r tcp $$ [Hown] as Hown
+  wp_apply replica.Replica.consumeSQ.wp_proof H rp γ r tcp $$ [Hown] as Hown
   · iexact Hown
-  wp_apply replica.wp_checkTimers H rp γ r tcp $$ [Hown] as Hown
+  wp_apply replica.Replica.checkTimers.wp_proof H rp γ r tcp $$ [Hown] as Hown
   · iexact Hown
   try wp_auto
   unfold replica.ownR
   icases Hown with ⟨%v2, Hr, Hinv⟩
-  wp_apply replica.wp_setIsRunning rp v2 false $$ [Hr] as Hr
+  wp_apply replica.Replica.setIsRunning.wp_proof rp v2 false $$ [Hr] as Hr
   · iexact Hr
   try wp_auto
   iapply HΦ

@@ -88,7 +88,7 @@ theorem Replica_ipartiOk_proof (r gR : Loc) :
     ihave #Hdl : isPkgInit (PROP := IProp GF) pkg_id.gryff.src.dlog $$ []
     · iPkgInit
     ihave #Hdlog := replica.dlog_init_access $$ Hdl
-    wp_apply wp_Replica_Printf $$ [$Hdlog]
+    wp_apply Replica.Printf.wp_proof $$ [$Hdlog]
     iapply HΦ
     isplitl []
     · ipureintro; rfl

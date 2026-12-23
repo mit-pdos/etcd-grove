@@ -1,6 +1,6 @@
 /-
 The proof of `examples/net/shutdown/cmd/node`, the node's command: its `main` calls `shutdown.Run`
-(`shutdown.wp_Run`), with the package's `isPkgInit` from the command's, `io.EOF`'s value from the
+(`shutdown.Run.wp_proof`), with the package's `isPkgInit` from the command's, `io.EOF`'s value from the
 package's (`shutdown.eof_init`) and `poll.ErrDeadlineExceeded`'s from `internal/poll`'s
 (`wire.ed_of_poll`).
 -/
@@ -19,7 +19,7 @@ namespace Perennial
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 open github_com.mit_pdos.etcd_grove.examples.net.wire (G ed_of_poll)
-open github_com.mit_pdos.etcd_grove.examples.net.shutdown (addr shutInvs wp_Run eof_init)
+open github_com.mit_pdos.etcd_grove.examples.net.shutdown (addr shutInvs Run.wp_proof eof_init)
 
 namespace github_com.mit_pdos.etcd_grove.examples.net.shutdown.cmd.node
 
@@ -32,7 +32,7 @@ variable [go.BasicIntoValInj]
 
 /-- The node's `main`: `Run`, from the protocol's invariants and the plan's entry for `Addr` at
 the node's host (as the network's ghost state's plan has it, for `Listen`'s `ListenAt`). -/
-theorem wp_main
+theorem main.wp_proof
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_LClose : net.Listener.Close.spec (GF := GF) (hG := hG))
@@ -57,7 +57,7 @@ theorem wp_main
   · iPkgInit
   icases ed_of_poll $$ Hpoll with ⟨%ed, #Hed⟩
   (try wp_auto)
-  wp_apply wp_Run wp_Listen wp_Accept wp_LClose wp_Dial wp_Read wp_Write wp_Close γm eof ed $$ []
+  wp_apply Run.wp_proof wp_Listen wp_Accept wp_LClose wp_Dial wp_Read wp_Write wp_Close γm eof ed $$ []
   · iframe Ha Hdown Heof Hed
     ipureintro; exact Hpl
   (try wp_auto)

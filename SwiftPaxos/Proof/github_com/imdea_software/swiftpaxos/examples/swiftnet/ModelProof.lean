@@ -53,7 +53,7 @@ local notation "kpkg" => pkg_id.github_com.imdea_software.swiftpaxos.examples.sw
 
 set_option goose.wp.extras true
 
-theorem wp_push (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length < 2 ^ 60) :
+theorem push.wp_proof (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length < 2 ^ 60) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! github_com.imdea_software.swiftpaxos.examples.swiftnet.push)) (Val #p)) (Val #v))
     {{ (q : GoSlice), RET #q; q ↦* (P ++ [v]) }} := by
@@ -78,7 +78,7 @@ theorem wp_push (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length 
   iapply HΦ
   iexact Hq
 
-theorem wp_has (p : GoSlice) (P : List GoString) (v : GoString) :
+theorem has.wp_proof (p : GoSlice) (P : List GoString) (v : GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! github_com.imdea_software.swiftpaxos.examples.swiftnet.has)) (Val #p)) (Val #v))
     {{ RET #(decide (v ∈ P)); True }} := by
@@ -142,7 +142,7 @@ theorem erase_take_succ (P : List GoString) (v x : GoString) (n : Nat) (hx : P[n
   · have hv := hf2 rfl
     simp [List.erase_append_left _ hv]
 
-theorem wp_erase (p : GoSlice) (P : List GoString) (v : GoString) :
+theorem erase.wp_proof (p : GoSlice) (P : List GoString) (v : GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! github_com.imdea_software.swiftpaxos.examples.swiftnet.erase)) (Val #p)) (Val #v))
     {{ (q : GoSlice), RET #q; q ↦* P.erase v }} := by
@@ -250,7 +250,7 @@ theorem wp_erase (p : GoSlice) (P : List GoString) (v : GoString) :
     · simp only [↓reduceIte]
       iexact Hq
 
-theorem wp_setCur (c : GoSlice) (C : List GoString) (k : w64) (v : GoString)
+theorem setCur.wp_proof (c : GoSlice) (C : List GoString) (k : w64) (v : GoString)
     (hk : uint.nat k < C.length) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ c ↦*□ C }}
       (App (App (App (Val (@! github_com.imdea_software.swiftpaxos.examples.swiftnet.setCur))
@@ -287,7 +287,7 @@ theorem wp_setCur (c : GoSlice) (C : List GoString) (k : w64) (v : GoString)
   iapply HΦ
   iexact Hd
 
-theorem wp_setPend (c : GoSlice) (C : List GoSlice) (k : w64) (v : GoSlice)
+theorem setPend.wp_proof (c : GoSlice) (C : List GoSlice) (k : w64) (v : GoSlice)
     (hk : uint.nat k < C.length) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ c ↦*□ C }}
       (App (App (App (Val (@! github_com.imdea_software.swiftpaxos.examples.swiftnet.setPend))
@@ -391,9 +391,9 @@ theorem wp_stepGo (cs ps : GoSlice) (cur : List GoString) (pend : List (List GoS
       rw [ite_eq_left hbk]
       wp_apply wp_load_slice_index ps _ psl _ x hbk.1 $$ [Hp] as -
       · iframe Hp; ipureintro; rw [hks]; exact Hx_lookup
-      wp_apply wp_has x _ w $$ [$Hx]
+      wp_apply has.wp_proof x _ w $$ [$Hx]
       wp_if_destruct
-      · wp_apply +noauto wp_setCur cs cur (W64 (i.key : Int)) w (by rw [hkn]; omega) $$ [$Hc]
+      · wp_apply +noauto setCur.wp_proof cs cur (W64 (i.key : Int)) w (by rw [hkn]; omega) $$ [$Hc]
           as %d Hd
         iapply fupd_wp
         imod ownSlice_persist _ _ _ $$ Hd with #Hd
@@ -402,12 +402,12 @@ theorem wp_stepGo (cs ps : GoSlice) (cur : List GoString) (pend : List (List GoS
         rw [ite_eq_left hbk]
         wp_apply wp_load_slice_index ps _ psl _ x hbk.1 $$ [Hp] as -
         · iframe Hp; ipureintro; rw [hks]; exact Hx_lookup
-        wp_apply +noauto wp_erase x _ w $$ [$Hx] as %q Hq
+        wp_apply +noauto erase.wp_proof x _ w $$ [$Hx] as %q Hq
         iapply fupd_wp
         imod ownSlice_persist _ _ _ $$ Hq with #Hq
         imodintro
         wp_auto
-        wp_apply +noauto wp_setPend ps psl (W64 (i.key : Int)) q (by rw [hkn]; omega) $$ [$Hp]
+        wp_apply +noauto setPend.wp_proof ps psl (W64 (i.key : Int)) q (by rw [hkn]; omega) $$ [$Hp]
           as %d' Hd'
         iapply fupd_wp
         imod ownSlice_persist _ _ _ $$ Hd' with #Hd'
@@ -430,7 +430,7 @@ theorem wp_stepGo (cs ps : GoSlice) (cur : List GoString) (pend : List (List GoS
         · ipureintro; exact Hpl
         iexact He
     · wp_auto
-      wp_apply +noauto wp_setCur cs cur (W64 (i.key : Int)) i.val (by rw [hkn]; omega) $$ [$Hc]
+      wp_apply +noauto setCur.wp_proof cs cur (W64 (i.key : Int)) i.val (by rw [hkn]; omega) $$ [$Hc]
         as %d Hd
       iapply fupd_wp
       imod ownSlice_persist _ _ _ $$ Hd with #Hd
@@ -456,12 +456,12 @@ theorem wp_stepGo (cs ps : GoSlice) (cur : List GoString) (pend : List (List GoS
       rw [ite_eq_left hbk]
       wp_apply wp_load_slice_index ps _ psl _ x hbk.1 $$ [Hp] as -
       · iframe Hp; ipureintro; rw [hks]; exact Hx_lookup
-      wp_apply +noauto wp_push x _ i.val (hpb _) $$ [$Hx] as %q Hq
+      wp_apply +noauto push.wp_proof x _ i.val (hpb _) $$ [$Hx] as %q Hq
       iapply fupd_wp
       imod ownSlice_persist _ _ _ $$ Hq with #Hq
       imodintro
       wp_auto
-      wp_apply +noauto wp_setPend ps psl (W64 (i.key : Int)) q (by rw [hkn]; omega) $$ [$Hp]
+      wp_apply +noauto setPend.wp_proof ps psl (W64 (i.key : Int)) q (by rw [hkn]; omega) $$ [$Hp]
         as %d Hd
       iapply fupd_wp
       imod ownSlice_persist _ _ _ $$ Hd with #Hd
@@ -477,7 +477,7 @@ theorem wp_stepGo (cs ps : GoSlice) (cur : List GoString) (pend : List (List GoS
       iframe He Hq
 
 
-theorem wp_initState :
+theorem initState.wp_proof :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! github_com.imdea_software.swiftpaxos.examples.swiftnet.initState)) (Val #()))
     {{ (s : State), RET #s; stateOwn s.Cur' s.Pend' [[], []] [[], []] }} := by
@@ -525,7 +525,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
     unfold initSpec
     iintro !> %Φ' _ HΦ'
     wp_auto
-    wp_apply wp_initState as %s0 Hs0
+    wp_apply initState.wp_proof as %s0 Hs0
     iapply HΦ'
     simp only [swS, swRep]
     iexists s0.Cur', s0.Pend', [[], []], [[], []]
@@ -819,7 +819,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
 
 /-- `digits(n)`: a decimal string of at most `k` characters when `n < 10^k` (one digit character
 for `n < 10`). As the lab's (`examples/swiftnet/OrchGen.lean`). -/
-theorem wp_digits (n : w64) (k : Nat) (hk : uint.nat n < 10 ^ k) (hk1 : 1 ≤ k) :
+theorem digits.wp_proof (n : w64) (k : Nat) (hk : uint.nat n < 10 ^ k) (hk1 : 1 ≤ k) :
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.imdea_software.swiftpaxos.examples.swiftnet.digits)) (Val #n))
     {{ (s : GoString), RET #s; ⌜s ≠ [] ∧ s.length ≤ k ∧
@@ -869,7 +869,7 @@ theorem wp_digits (n : w64) (k : Nat) (hk : uint.nat n < 10 ^ k) (hk1 : 1 ≤ k)
     omega
 
 /-- `Gen(c, j)`: an input of the store (a put's value `"v<c>-<j>"`, at most 42 bytes). -/
-theorem wp_Gen
+theorem Gen.wp_proof
     (wp_RandomUint64 : github_com.goose_lang.primitive.RandomUint64.spec (GF := GF) (hG := hG))
     (c j : w64) :
     {{ (True : IProp GF) }}
@@ -882,8 +882,8 @@ theorem wp_Gen
   have hk : uint.nat (n % W64 2) < 2 := by word
   have hkw : W64 ((uint.nat (n % W64 2) : Nat) : Int) = n % W64 2 := by word
   wp_if_destruct
-  · wp_apply wp_digits c 20 (by word) (by omega) as %d1 %Hd1
-    wp_apply wp_digits j 20 (by word) (by omega) as %d2 %Hd2
+  · wp_apply digits.wp_proof c 20 (by word) (by omega) as %d1 %Hd1
+    wp_apply digits.wp_proof j 20 (by word) (by omega) as %d2 %Hd2
     iapply HΦ
     ipureintro
     refine ⟨⟨(true, uint.nat (n % W64 2), [118#8] ++ d1 ++ [45#8] ++ d2), hk, ?_⟩, ?_⟩
@@ -936,7 +936,7 @@ theorem gens.wp_proof
     rw [show sint.Z (W64 0) = 0 from rfl]; omega)]
   wp_auto
   wp_if_destruct
-  · wp_apply wp_Gen wp_RandomUint64 as %x %hx
+  · wp_apply Gen.wp_proof wp_RandomUint64 as %x %hx
     iapply HΦ'
     imodintro
     ipureintro
@@ -969,7 +969,7 @@ theorem gens.wp_proof
       · ipureintro; simp [Hvl]
     imodintro
     wp_auto
-    wp_apply wp_Gen wp_RandomUint64 as %x %hx
+    wp_apply Gen.wp_proof wp_RandomUint64 as %x %hx
     iapply HΦ'
     imodintro
     ipureintro

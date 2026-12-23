@@ -19,7 +19,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions]
   [TH : StateTreemap GF]
 
-theorem state.Conflict.spec_holds : state.Conflict.spec (GF := GF) := by
+theorem state.Conflict.wp_proofHolds : state.Conflict.spec (GF := GF) := by
   intro g d dqg dqd gv dv wg wd hg hd
   wp_start as ⟨Hg, Hd, Hgc, Hdc⟩
   unfold cmdOk

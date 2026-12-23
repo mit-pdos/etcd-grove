@@ -58,7 +58,7 @@ def tdOk (td : Loc) : IProp GF :=
 instance tdOk_persistent (td : Loc) : Persistent (tdOk (GF := GF) td) := by
   unfold tdOk; infer_instance
 
-theorem contention.TimeoutDetector.Reset.wp_tdOk (td : Loc) :
+theorem contention.TimeoutDetector.Reset.wp_proofTdOk (td : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.contention ∗ tdOk td }}
       (App (Val (td @!! go.GoType.PointerType go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector.ty
         @!! go!"Reset")) (Val #()))
@@ -81,7 +81,7 @@ theorem contention.TimeoutDetector.Reset.wp_tdOk (td : Loc) :
   iapply HΦ
   (try itrivial)
 
-theorem contention.TimeoutDetector.Observe.wp_tdOk (td : Loc) (to : w64) :
+theorem contention.TimeoutDetector.Observe.wp_proofTdOk (td : Loc) (to : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.contention ∗ tdOk td }}
       (App (Val (td @!! go.GoType.PointerType go_etcd_io.etcd.pkg.v3.contention.TimeoutDetector.ty
         @!! go!"Observe")) (Val #to))
@@ -152,11 +152,11 @@ theorem contention.NewTimeoutDetector.wp_proof :
   · ipureintro; exact Hnn
   isplitr
   · iintro !> %Φ' !> - HΦ'
-    wp_apply contention.TimeoutDetector.Reset.wp_tdOk td $$ [$Hok]
+    wp_apply contention.TimeoutDetector.Reset.wp_proofTdOk td $$ [$Hok]
     iapply HΦ'
     (try itrivial)
   · iintro !> %to %Φ' !> - HΦ'
-    wp_apply contention.TimeoutDetector.Observe.wp_tdOk td to $$ [$Hok] as %ok %dd -
+    wp_apply contention.TimeoutDetector.Observe.wp_proofTdOk td to $$ [$Hok] as %ok %dd -
     iapply HΦ'
     (try itrivial)
 

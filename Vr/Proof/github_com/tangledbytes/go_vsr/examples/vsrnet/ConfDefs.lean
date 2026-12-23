@@ -150,7 +150,7 @@ local notation "kpkg" => pkg_id.github_com.tangledbytes.go_vsr.examples.vsrnet
 
 set_option goose.wp.extras true
 
-theorem wp_heartbeatMs (i : w64) (hi : uint.nat i < 8) :
+theorem heartbeatMs.wp_proof (i : w64) (hi : uint.nat i < 8) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.heartbeatMs)) (Val #i))
     {{ (x : w64), RET #x; True }} := by
@@ -182,7 +182,7 @@ theorem wp_heartbeatMs (i : w64) (hi : uint.nat i < 8) :
   · ipureintro; exact hx
   iapply HΦ; itrivial
 
-theorem wp_requestMs (i : w64) (hi : uint.nat i < 7) :
+theorem requestMs.wp_proof (i : w64) (hi : uint.nat i < 7) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.requestMs)) (Val #i))
     {{ (x : w64), RET #x; True }} := by
@@ -214,7 +214,7 @@ theorem wp_requestMs (i : w64) (hi : uint.nat i < 7) :
   iapply HΦ; itrivial
 
 /-- `choose(ns)`: `ns` replicas and some timeouts' positions in their lists. -/
-theorem wp_choose (ns : w64) :
+theorem choose.wp_proof (ns : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.choose)) (Val #ns))
     {{ (h r : Nat), RET #(confOf (uint.nat ns) h r); ⌜h < 8 ∧ r < 7⌝ }} := by
@@ -233,7 +233,7 @@ theorem wp_choose (ns : w64) :
   constructor <;> word
 
 /-- `c.encode()`: the configuration's three bytes. -/
-theorem wp_Conf_encode (n h r : Nat) (hn : n < 256) (hh : h < 8) (hr : r < 7) :
+theorem Conf.encode.wp_proof (n h r : Nat) (hn : n < 256) (hh : h < 8) (hr : r < 7) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (confOf n h r @!! Conf.ty @!! go!"encode")) (Val #()))
     {{ (sl : GoSlice), RET #sl; sl ↦* confBytes n h r }} := by
@@ -255,7 +255,7 @@ theorem wp_Conf_encode (n h r : Nat) (hn : n < 256) (hh : h < 8) (hr : r < 7) :
   iexact Hsl
 
 /-- `decode(b, ns)` of three bytes: the configuration they spell, accepted only when `ConfOk`. -/
-theorem wp_decode (sl : GoSlice) (ns : w64) (x y z : w8) (dq : DFrac) :
+theorem decode.wp_proof (sl : GoSlice) (ns : w64) (x y z : w8) (dq : DFrac) :
     {{ (sl ↦*{dq} [x, y, z] : IProp GF) }}
       (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.decode)) (Val #sl)) (Val #ns))
     {{ (cf : Conf) (ok : Bool), RET (PairV #cf #ok); sl ↦*{dq} [x, y, z] ∗
@@ -329,7 +329,7 @@ theorem wp_closeConn (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
 
 /-- `sendConf(a, b)`: the orchestrator sends the configuration's bytes `b` to `a` (under
 `confProto`) and reads the answer; any result. -/
-theorem wp_sendConf (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
+theorem sendConf.wp_proof (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
@@ -470,7 +470,7 @@ connection's three bytes (`io.ReadFull`) are a prefix of the orchestrator's `con
 (`confProto`), so they are that configuration, with `fact γ (.size n)`; the first accepted one is
 sent on `ch` (the future's `Fulfill`), each is acknowledged (`ackProto`: anything), the
 connection closed. It never returns. -/
-theorem wp_awaitConf (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
+theorem awaitConf.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
@@ -599,7 +599,7 @@ theorem wp_awaitConf (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
   wp_auto_lc 1
   simp only [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,
     show (W64 3 - W64 0) = W64 3 from rfl]
-  wp_apply wp_decode _ _ x1 y1 z1 _ $$ Hb as %cf %ok ⟨Hb, %Hok⟩
+  wp_apply decode.wp_proof _ _ x1 y1 z1 _ $$ Hb as %cf %ok ⟨Hb, %Hok⟩
   cases ok
   · wp_auto
     wp_apply wp_closeConn wp_Close tc cn true addr la ra $$ [] as %e2 -

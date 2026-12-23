@@ -37,7 +37,7 @@ variable [binA : wire.BinaryVarintHyps GF]
 variable [strconvA : strconv.Assumptions] -- N-5
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
-theorem GryffCoordinator.ShortCircuit.wp_int
+theorem GryffCoordinator.ShortCircuit.wp_proofInt
     (wp_Less : EtcdGrove.cmp.Less.specInt32 (GF := GF) (hG := hG)) (ρ : Repl2Names) (co : Loc) (ic : GoInterface)
     (k : Fin model.nR) (C : model.ValTag → List Out → IProp GF) (s s' : RState) (outs o : List Out)
     (vt : model.ValTag) (n : w32) (vp : Loc) (gv : src.gryffproto.ValTag) (fo : Bool)
@@ -232,7 +232,7 @@ theorem GryffCoordinator.ShortCircuit.wp_int
         · iframe Hoents Hpn
         simp only [Option.isSome_some, Option.getD_some]
         wp_auto
-        wp_apply wp_ShiftInts
+        wp_apply gryffcommon.ShiftInts.wp_proof
         wp_apply wp_map_lookup2 $$ Hrm as Hrm
         obtain ⟨Ho', Hg1, Hg2⟩ := Hog
         rw [Hg1, Hg2]
@@ -374,7 +374,7 @@ theorem GryffCoordinator.ShortCircuit.wp_proof
   iintro %Φ ⟨#Hpkg, Hc, Hic, HC, #Hvp⟩ HΦ
   icases (coordOwn_open ρ co ic k s).1 $$ Hc with
     ⟨%ropsR, %wopsR, %orR, %mtR, %fkR, %arS, #Hfix, Hmisc, %Hrk, Hr, Hw, Ho⟩
-  iapply (GryffCoordinator.ShortCircuit.wp_int wp_Less ρ co ic k C s s' outs o vt n vp gv fo
+  iapply (GryffCoordinator.ShortCircuit.wp_proofInt wp_Less ρ co ic k C s s' outs o vt n vp gv fo
     ropsR wopsR orR mtR fkR arS hsc Hrk) $$ [Hr Ho Hic HC]
   · iframe Hpkg Hfix Hr Ho Hic HC Hvp
   iintro !> ⟨Hpost, HC⟩

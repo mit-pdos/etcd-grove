@@ -34,7 +34,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 /-- The callback is spent exactly once. A hit samples a bounded header under
 revMu and keeps the certificate obtained under hashMu. A miss passes the
 callback to the fresh read and returns its postcondition P. -/
-theorem mvcc.hashStorage.HashByRev.wp_sample [ThreadBoundLe GF (2 ^ 30)]
+theorem mvcc.hashStorage.HashByRev.wp_proofSample [ThreadBoundLe GF (2 ^ 30)]
     (hp s : Loc) (γ : mvcc.StoreNames) (rev : w64) (T : IProp GF)
     (R : IProp GF) (F : KeyValueHash → mvcc.Log → Int → IProp GF)
     (P : KeyValueHash → w64 → GoInterface → IProp GF)
@@ -191,7 +191,7 @@ theorem mvcc.hashStorage.HashByRev.wp_answer [ThreadBoundLe GF (2 ^ 30)]
   ihave #Hs' := Hs
   iunfold mvcc.isStore at Hs'
   iNamed Hs'
-  iapply (mvcc.hashStorage.HashByRev.wp_sample hp s γ rev T (mvcc.api.hashSampleAU γ Q)
+  iapply (mvcc.hashStorage.HashByRev.wp_proofSample hp s γ rev T (mvcc.api.hashSampleAU γ Q)
     (fun h L c => iprop(∃ σ : mvcc.api.MvccState, Q σ ∗
       ⌜σ.log = L ∧ σ.crev = c ∧ mvcc.LogB L ∧ mvcc.hashAtLog L c h⌝))
     (mvcc.api.hashSamplePost Q rev) (mvcc.api.storedHash_readCb γ Q Hrb) hmiss)
@@ -228,7 +228,7 @@ theorem mvcc.hashStorage.HashByRev.wp_proof
     iintro -
     iapply mvcc.readCbC_true
   iintro %Φ ⟨#Hpkg, #Hok, #Hst, #Hs, Htk, HT, #Hloan⟩ HΦ
-  iapply (mvcc.hashStorage.HashByRev.wp_sample hp s γ rev T
+  iapply (mvcc.hashStorage.HashByRev.wp_proofSample hp s γ rev T
     iprop(True) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) hit hmiss)
     $$ [$Hpkg $Hok $Hst $Hs $Htk $HT $Hloan]
   iintro !> %h %cur %err ⟨Htk, HT, Herr, -⟩

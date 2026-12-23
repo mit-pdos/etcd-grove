@@ -36,7 +36,7 @@ theorem mvccApi_compactChan_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasE
     mvcc.store.wp_compact)
 
 theorem mvccApi_compactLoan_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : compactLoan.law (GF := GF) :=
-  compactLoan.law_holds (mvcc.store.Compact.loanCore_proof
+  compactLoan.law_holds (mvcc.store.Compact.wp_proofLoanCore
     mvcc.store.wp_checkPrevCompactionCompleted mvcc.store.wp_updateCompactRev.2 traceutil.Trace.wp_Step
     mvcc.store.wp_compact)
 

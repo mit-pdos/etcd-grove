@@ -37,7 +37,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- UserRevokeRole uses the same locked operations with either kind of close. -/
-theorem auth.authStore.UserRevokeRole.wp_batch
+theorem auth.authStore.UserRevokeRole.wp_proofBatch
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Strings : zap.Strings.spec (GF := GF) (hG := hG))
@@ -473,7 +473,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
   iintro %Φ ⟨#Hpkg, #Hinv, #Hr, %Hnamelen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
   icases ordinaryBatch true (fun _ => h_commitRevision) st be M P f T Wb Pre Q Post BL hs (stepOf (userRevokeRoleF en name role)) en sc0
     $$ [$HWR $Hcs] with ⟨HWR, HB, Hpre, Hstart, Hfinish, -, Hback⟩
-  iapply (auth.authStore.UserRevokeRole.wp_batch h_refresh h_String h_Strings h_Error h_Info
+  iapply (auth.authStore.UserRevokeRole.wp_proofBatch h_refresh h_String h_Strings h_Error h_Info
     st R M T Wb (ordinaryStart P f Pre Q Post BL) Post (fun _ => iprop(True))
     hs Pre Post r name role en sc0 be)
     $$ %Φ [$Hpkg $Hinv $Hr $Hown $HWR $Hw1 $Hw2 $HB $Hpre $Hstart $Hfinish $Hcap]

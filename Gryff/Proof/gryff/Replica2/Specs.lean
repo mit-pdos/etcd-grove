@@ -175,7 +175,7 @@ theorem StatsMap.Increment.wp (st : Loc) (key : GoString) (hk : statsIntKey key)
       (App (Val (st @!! go.GoType.PointerType src.stats.StatsMap.ty @!! go!"Increment"))
         (Val #key))
     {{ (n : w64), RET #n; True }} := by
-  unfold statsOk; exact netN.wp_Increment st key (statsIntKey_not_map key hk)
+  unfold statsOk; exact netN.stats.StatsMap.Increment.wp_proof st key (statsIntKey_not_map key hk)
 
 /-- `IncrementStrInt` on a key of a `map[string]int` entry (H1-R5). -/
 theorem StatsMap.IncrementStrInt.wp (st : Loc) (key : GoString) (idx : w64)
@@ -184,14 +184,14 @@ theorem StatsMap.IncrementStrInt.wp (st : Loc) (key : GoString) (idx : w64)
       (App (App (Val (st @!! go.GoType.PointerType src.stats.StatsMap.ty @!! go!"IncrementStrInt"))
         (Val #key)) (Val #idx))
     {{ (n : w64), RET #n; True }} := by
-  unfold statsOk; exact netN.wp_IncrementStrInt st key idx hk
+  unfold statsOk; exact netN.stats.StatsMap.IncrementStrInt.wp_proof st key idx hk
 
 theorem StatsMap.Max.wp (st : Loc) (key : GoString) (v : w64) (hk : statsIntKey key) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.stats ∗ statsOk st }}
       (App (App (Val (st @!! go.GoType.PointerType src.stats.StatsMap.ty @!! go!"Max"))
         (Val #key)) (Val #v))
     {{ (n : w64), RET #n; True }} := by
-  unfold statsOk; exact netN.wp_Max st key v (statsIntKey_not_map key hk)
+  unfold statsOk; exact netN.stats.StatsMap.Max.wp_proof st key v (statsIntKey_not_map key hk)
 
 /-! ## The callbacks' specs (`gryffcommon`'s interfaces, implemented by `*gryff.Replica`) -/
 
@@ -409,7 +409,7 @@ theorem Replica.GetClientWriter.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : F
         writerIs ρ cid w }}
       (App (genM gR go!"GetClientWriter") (Val #cid))
     {{ RET #w; True }} := by
-  exact GetClientWriter_wp γ ρ k r gR h cid w
+  exact genericsmr.Replica.GetClientWriter.wp_proof γ ρ k r gR h cid w
 
 /-- `RegisterRPC(obj, ch)` (`gryff.NewReplica`, `NewEPaxosRMWHandler`): the next code, the
 registered object recorded (N-2). Fewer than 248 registrations (N-2: the `uint8` code, from 8,
@@ -421,7 +421,7 @@ theorem Replica.RegisterRPC.wp (gR : Loc) (id : w64) (nodes : List GoString)
       (App (App (genM gR go!"RegisterRPC") (Val #obj)) (Val #ch))
     {{ (code : w8), RET #code; genericBuilt gR id nodes (regs ++ [(code, obj, ch)]) cregs ∗
         ⌜∀ c ∈ regs, c.1 ≠ code⌝ }} := by
-  unfold genericBuilt; exact netN.RegisterRPC_wp gR id nodes regs cregs obj ch hlen
+  unfold genericBuilt; exact netN.genericsmr.Replica.RegisterRPC.wp_proof gR id nodes regs cregs obj ch hlen
 
 /-- `RegisterClientRPC(obj, opCode, ch)` (`gryff.NewReplica`). -/
 theorem Replica.RegisterClientRPC.wp (gR : Loc) (id : w64) (nodes : List GoString)
@@ -430,7 +430,7 @@ theorem Replica.RegisterClientRPC.wp (gR : Loc) (id : w64) (nodes : List GoStrin
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ genericBuilt gR id nodes regs cregs }}
       (App (App (App (genM gR go!"RegisterClientRPC") (Val #obj)) (Val #op)) (Val #ch))
     {{ RET #(); genericBuilt gR id nodes regs (cregs ++ [(op, ch)]) }} := by
-  unfold genericBuilt; exact netN.RegisterClientRPC_wp gR id nodes regs cregs obj op ch
+  unfold genericBuilt; exact netN.genericsmr.Replica.RegisterClientRPC.wp_proof gR id nodes regs cregs obj op ch
 
 /-- **`replicaListener(rid, reader)`** (peer `q`'s messages to `k`): each message read gets its
 receive token (`peerStream_recv`, `recv_msg`) and goes, with it, on its kind's channel
@@ -442,7 +442,7 @@ theorem Replica.replicaListener.wp (γ : GryffNames GF) (ρ : Repl2Names) (k q :
         rxCurTok γ.proto q k ms.length }}
       (App (App (genM gR go!"replicaListener") (Val #(W64 q.val))) (Val #rd))
     {{ RET #(); True }} := by
-  unfold peerReaderAt; exact replicaListener_wp γ ρ k q r gR rd ms hq
+  unfold peerReaderAt; exact genericsmr.Replica.replicaListener.wp_proof γ ρ k q r gR rd ms hq
 
 /-! ## The handlers (`gryff`; the model transcribes each)
 
@@ -598,7 +598,7 @@ theorem Replica.CompleteRead.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin 
       (App (App (App (App (repM r go!"CompleteRead") (Val #rid)) (Val #cid)) (Val #true))
         (Val #v))
     {{ RET #(); pendingOuts γ ρ k r t outs }} := by
-  exact CompleteRead_wp γ ρ k r gR h t cid rid w v outs
+  exact Replica.CompleteRead.wp_proof γ ρ k r gR h t cid rid w v outs
 
 /-- **`r.CompleteWrite(rid, cid, true)`** (H1-R7): the owed reply to write `rid` of client `cid`
 (`ok` 1) goes on the client's writer `w`. Unit N's. -/
@@ -609,7 +609,7 @@ theorem Replica.CompleteWrite.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
         pendingOuts γ ρ k r t (.ext (.writeReply cid rid (W8 1)) :: outs) }}
       (App (App (App (repM r go!"CompleteWrite") (Val #rid)) (Val #cid)) (Val #true))
     {{ RET #(); pendingOuts γ ρ k r t outs }} := by
-  exact CompleteWrite_wp γ ρ k r gR h t cid rid w outs
+  exact Replica.CompleteWrite.wp_proof γ ρ k r gR h t cid rid w outs
 
 /-- **`r.completeRMWWriter(rid, w, v)`** (H2-R4; `incrementNumReplicasExecuted`, in
 `handleExecuted` / `executeOverwrite`): the owed reply to RMW `rid` of client `cid` (`ok` 1; the
@@ -622,7 +622,7 @@ theorem completeRMWWriter.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mod
         pendingOuts γ ρ k r t (.ext (.rmwReply cid rid (W8 1)) :: outs) }}
       (App (App (App (repM r go!"completeRMWWriter") (Val #rid)) (Val #w)) (Val #v))
     {{ RET #(); pendingOuts γ ρ k r t outs }} := by
-  exact completeRMWWriter_wp γ ρ k r gR h t cid rid w v outs
+  exact Replica.completeRMWWriter.wp_proof γ ρ k r gR h t cid rid w v outs
 
 -- `handleRead.wp`, `handleWrite.wp`, `handleForceWrite.wp` and the eight proxied/reply handlers'
 -- `*.wp`: in `Replica2/Results.lean` (C-H1; proved by unit H1's `*.wp_proof`).
@@ -702,27 +702,27 @@ theorem resolveExecuted.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (
   exact unitB.resolveExecuted_proof γ k r p _
 theorem resolveExecuteOverwrite.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (m : model.ExecuteOverwriteM) :
     resolveSpec γ k r (App (repM r go!"resolveExecuteOverwrite") (Val #p)) (msgAt p (.executeOverwrite m)) (.msg (.executeOverwrite m)) := by
-  exact unitB.resolveExecuteOverwrite_proof γ k r p _
+  exact unitB.Replica.resolveExecuteOverwrite.wp_proof γ k r p _
 theorem resolveRead.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (g : src.gryffproto.Read) :
     resolveSpec γ k r (App (repM r go!"resolveRead") (Val #p)) iprop(p ↦ g) (readEvOf g) := by
-  exact unitB.resolveRead_proof γ k r p _
+  exact unitB.Replica.resolveRead.wp_proof γ k r p _
 theorem resolveWrite.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (g : src.gryffproto.Write) :
     resolveSpec γ k r (App (repM r go!"resolveWrite") (Val #p)) iprop(p ↦ g) (writeEvOf g) := by
-  exact unitB.resolveWrite_proof γ k r p _
+  exact unitB.Replica.resolveWrite.wp_proof γ k r p _
 theorem resolveRMW.wp (γ : GryffNames GF) (k : Fin model.nR) (r p : Loc) (g : src.gryffproto.RMW) :
     resolveSpec γ k r (App (repM r go!"resolveRMW") (Val #p)) iprop(p ↦ g) (rmwEvOf g) := by
-  exact unitB.resolveRMW_proof γ k r p _
+  exact unitB.Replica.resolveRMW.wp_proof γ k r p _
 theorem resolveForceWrite.wp (γ : GryffNames GF) (k : Fin model.nR) (r : Loc) :
     resolveSpec γ k r (App (repM r go!"resolveForceWrite") (Val #())) iprop(True) .forceWrite := by
-  exact unitB.resolveForceWrite_proof γ k r
+  exact unitB.Replica.resolveForceWrite.wp_proof γ k r
 theorem resolveRecover.wp (γ : GryffNames GF) (k : Fin model.nR) (r : Loc) (q i : w32) :
     resolveSpec γ k r (App (App (repM r go!"resolveRecover") (Val #q)) (Val #i)) iprop(True)
       (.recover q i) := by
-  exact unitB.resolveRecover_proof γ k r q i
+  exact unitB.Replica.resolveRecover.wp_proof γ k r q i
 theorem resolveExec.wp (γ : GryffNames GF) (k : Fin model.nR) (r : Loc) (q i : w32) :
     resolveSpec γ k r (App (App (repM r go!"resolveExec") (Val #q)) (Val #i)) iprop(True)
       (.exec q i) := by
-  exact unitB.resolveExec_proof γ k r q i
+  exact unitB.Replica.resolveExec.wp_proof γ k r q i
 
 /-! ## The run loop -/
 
@@ -749,7 +749,7 @@ theorem SetForceWrite.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.n
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r }}
       (App (repM r go!"SetForceWrite") (Val #()))
     {{ RET #(); True }} := by
-  exact unitB.SetForceWrite_proof γ ρ k r
+  exact unitB.Replica.SetForceWrite.wp_proof γ ρ k r
 
 /-! ## The executor
 

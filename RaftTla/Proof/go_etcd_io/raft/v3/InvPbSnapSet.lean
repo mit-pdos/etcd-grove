@@ -346,7 +346,7 @@ theorem wp_Snapshot_GetMetadata_S (sp : Loc) (dq : DFrac) (sv : SnapshotM) :
         (smPtsS pm dq sv.Metadata' -∗ ownSnapS sp dq sv) }} := by
   iintro %Φ ⟨#Hinit, Hs⟩ HΦ
   iNamed Hs
-  wp_apply wp_Snapshot_GetMetadata_field sp pm dq Hnn $$ [$HM] as HM
+  wp_apply raftpb.Snapshot.GetMetadata.wp_proofField sp pm dq Hnn $$ [$HM] as HM
   iapply HΦ
   iframe Hm
   iintro Hm
@@ -363,7 +363,7 @@ theorem wp_SnapshotMetadata_GetIndex_S (pm : Loc) (dq : DFrac) (md : SnapshotMet
     {{ RET #md.Index'; smPtsS pm dq md }} := by
   iintro %Φ ⟨#Hinit, Hm⟩ HΦ
   iNamed Hm
-  wp_apply wp_SnapshotMetadata_GetIndex_field pm pi md.Index' dq Hnn.1 $$ [$HI $cI] as HI
+  wp_apply raftpb.SnapshotMetadata.GetIndex.wp_proofField pm pi md.Index' dq Hnn.1 $$ [$HI $cI] as HI
   iapply HΦ
   iunfold smPtsS
   iexists pc, pi, pt, uf
@@ -378,7 +378,7 @@ theorem wp_SnapshotMetadata_GetTerm_S (pm : Loc) (dq : DFrac) (md : SnapshotMeta
     {{ RET #md.Term'; smPtsS pm dq md }} := by
   iintro %Φ ⟨#Hinit, Hm⟩ HΦ
   iNamed Hm
-  wp_apply wp_SnapshotMetadata_GetTerm_field pm pt md.Term' dq Hnn.1 $$ [$HT $cT] as HT
+  wp_apply raftpb.SnapshotMetadata.GetTerm.wp_proofField pm pt md.Term' dq Hnn.1 $$ [$HT $cT] as HT
   iapply HΦ
   iunfold smPtsS
   iexists pc, pi, pt, uf

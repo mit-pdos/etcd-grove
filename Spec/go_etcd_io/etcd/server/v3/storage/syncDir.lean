@@ -5,7 +5,7 @@ directory sync after the rename): the same code as `fileutil.syncDir` (`fileutil
 fraction) and a call permission fraction. **No error**: where the file system cannot fail on `dir`
 (`FsNoErrOn (· = dir)`, which `theFs`'s `FsNoErrAll` gives for every path) and `dir` fits, the open
 (`fileutil.OpenDir.specNE`), the sync (`Fsync.specDirS`, whose error needs `¬ FsNoErrIno`) and the close
-(`os.File.Close.wp_dirSNE`) all succeed: `nil`, and every entry the log had when the caller knew its
+(`os.File.Close.wp_proofDirSNE`) all succeed: `nil`, and every entry the log had when the caller knew its
 length is committed (`osLogLb n` to `osCommitLb n`). (`OpenSnapshotBackend`'s caller,
 `applySnapshot`, panics on the error, so the spec has none.) The file extension's instances are bound in the spec
 (as `bbolt.Open.spec`'s), so that `OpenSnapshotBackend`, stated over the backend's `onFs` vocabulary,

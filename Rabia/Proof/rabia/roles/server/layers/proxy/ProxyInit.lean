@@ -32,7 +32,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantic
 variable [package_sem : rabia.roles.server.layers.proxy.Assumptions]
 
 /-- `RedisInit(id)` with the in-memory store (`StorageMode` 0): `nil`. -/
-theorem wp_RedisInit (cf : RCfg) (id : w32) :
+theorem RedisInit.wp_proof (cf : RCfg) (id : w32) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.roles.server.layers.proxy ∗ confRO cf }}
     (App (Val (@! RedisInit)) (Val #id))
   {{ RET #(null : Loc); True }} := by
@@ -59,7 +59,7 @@ theorem ProxyInit.wp_proof (hLog : rabia.internal.logger.InitLogger.spec (GF := 
   wp_apply hLog cf $$ [$Hconf] as %lg #Hlok
   wp_apply hTcp γ cf k γl id ch.c2p hid hk $$ [$Hconf $Haddr $Hbc2p $Hrc] as %t ⟨#Htcp, Htown⟩
   wp_apply wp_map_make1 (K := GoString) (V := GoString) as %kv Hkv
-  wp_apply wp_RedisInit cf $$ [$Hconf]
+  wp_apply RedisInit.wp_proof cf $$ [$Hconf]
   wp_apply +noauto context.wp_Background
   iapply wp_fupd
   wp_auto

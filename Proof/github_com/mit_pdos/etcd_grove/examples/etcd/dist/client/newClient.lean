@@ -34,7 +34,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- The wrapper forwards the whole result of `NewClients` unchanged. -/
-private theorem newClient.wp_at
+private theorem newClient.wp_proofAt
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (eps : GoSlice) (addrs : List GoString) (Q : Loc → GoInterface → IProp GF)
     (wp_NewClients : ∀ lg : Loc,
@@ -67,7 +67,7 @@ theorem newClient.wp_proof
     (wp_NewClients : etcdstart.NewClients.spec (GF := GF) (hG := hG)) :
     newClient.spec (GF := GF) (hG := hG) := by
   intro eps addrs V Htb Hpl
-  exact newClient.wp_at wp_NewNop eps addrs _ (fun lg => wp_NewClients eps addrs lg V Htb Hpl)
+  exact newClient.wp_proofAt wp_NewNop eps addrs _ (fun lg => wp_NewClients eps addrs lg V Htb Hpl)
 
 theorem newClient.wp_proofMaint
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
@@ -75,7 +75,7 @@ theorem newClient.wp_proofMaint
     newClient.maintSpec (GF := GF) (hG := hG) := by
   intro eps ep V Htb Hpl Hp
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Htb⟩
-  exact newClient.wp_at wp_NewNop eps [ep] _ (fun lg => wp_NewClients eps ep lg V Hpl Hp)
+  exact newClient.wp_proofAt wp_NewNop eps [ep] _ (fun lg => wp_NewClients eps ep lg V Hpl Hp)
 
 end proof
 
