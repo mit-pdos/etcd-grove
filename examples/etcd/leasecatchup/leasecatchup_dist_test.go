@@ -13,7 +13,7 @@ import (
 // even when TestDist's random workload selection does not include leaseCatchup.
 func TestDistCatchUpExpiry(t *testing.T) {
 	t.Chdir(t.TempDir())
-	cfg := configAt(24700, "lcdist")
+	cfg := configAt(18700, "lcdist")
 	walarea.Reset(t, cfg.Name1, cfg.Name2, cfg.Name3)
 	srvs := realStart(t)(cfg, zap.NewNop())
 	t.Cleanup(func() {

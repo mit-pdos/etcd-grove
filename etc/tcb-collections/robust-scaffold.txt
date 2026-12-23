@@ -25,8 +25,8 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
-axiom EtcdServer.monitorClusterVersions.implOk 17931984320214372627
-axiom EtcdServer.monitorStorageVersion.implOk 4955318308303823877
+axiom EtcdServer.monitorClusterVersions.implOk 3985327614659820666
+axiom EtcdServer.monitorStorageVersion.implOk 11888293630660440128
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -153,7 +153,7 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 4252572750464588996
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 6329640469136831618
-axiom pbTxnRequestT_reg 8169988173282335472
+axiom pbTxnRequestT_reg 16180692148616848045
 axiom pbTxnResponseT_reg 1762389727721305260
 axiom probing.NewHandler.implOk 12577937698013809339
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
@@ -179,12 +179,12 @@ axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 1670551392025689941
 axiom snap.Snapshotter.SaveDBFrom.implOk 2843780110358453859
-axiom storage.NewBackendQuota.wp_proof 12519071338898812931
-axiom streamKeyFromCtx.implOk 500912198315289852
+axiom storage.NewBackendQuota.wp_proof 8626562277879315162
+axiom streamKeyFromCtx.implOk 8328689504287376365
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
-axiom txn.WarnOfExpensiveRequest.implOk 880938609745151143
-axiom txn.WarnOfFailedRequest.implOk 18427510762111293381
+axiom txn.WarnOfExpensiveRequest.implOk 4463542340121808786
+axiom txn.WarnOfFailedRequest.implOk 11452401841388309824
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
