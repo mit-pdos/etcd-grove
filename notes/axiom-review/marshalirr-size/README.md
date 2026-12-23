@@ -58,7 +58,7 @@ lengths 0, 1, 55 and 72 at costs 5 to 11 and below the minimum (run at 10). E's 
 | `proto/PbMarshalErrWp.lean`, `wp_modelMarshalErr_pb` | `modelMarshal`'s append on the failing path | its `PbModelSize(false)` of the same message, just before |
 | `etcdserverpb/InternalRaftRequest__PbModelAppend.lean`, `irrAp_roAny_Txn` | the nested transaction's append (`irrAp_ro_Txn`, already listed, without its nesting premise) | the whole request's, which refreshed the transaction's levels |
 
-## 6. Changed auth statements beyond sections 1 to 3 (put to coordinator-E 2026-12-23, not yet approved)
+## 6. Changed auth statements beyond sections 1 to 3 (approved, #91 7991835148)
 
 - `auth.authStore.Authenticate.spec` takes `userKeysOk M hs` (every stored name fits a bbolt key), as `UserGrantRole`, `UserRevokeRole` and `UserChangePassword`
   already did. Its linked form has no user; etcd's server uses `specTB`, whose premise `AdminChain` discharges.
