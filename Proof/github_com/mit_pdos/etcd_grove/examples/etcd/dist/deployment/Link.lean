@@ -39,6 +39,7 @@ public import Perennial.Proof.sort.Link
 public import Perennial.Proof.crypto.sha1.Link
 public import Proof.net.http.Axioms
 public import Proof.fmt.ErrorfStrs
+public import Proof.io.fs.FileMode__String
 
 @[expose] public section
 
@@ -172,7 +173,7 @@ theorem wp_IdsOk :
 
 theorem wp_WellFormed :
     EtcdGrove.etcd_dist.WellFormed.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_dist.WellFormed.wp_proof wp_nameOk wp_kindNames wp_boundsOk wp_AddrOk wp_NodeCount wp_IdsOk wp_compatible wp_NeedsAuth _root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof
+  EtcdGrove.etcd_dist.WellFormed.wp_proof wp_nameOk wp_kindNames wp_boundsOk wp_AddrOk wp_NodeCount wp_IdsOk wp_compatible wp_NeedsAuth (_root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof _root_.Perennial.EtcdGrove.fs.FileMode.String.wp_proof)
 
 end links_hasLC
 

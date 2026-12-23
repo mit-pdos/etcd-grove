@@ -1056,7 +1056,7 @@ theorem context.wp_WithCancelValCtx :
     EtcdGrove.context.WithCancelValCtx.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithCancelValCtx.wp_proof
 
-theorem context.wp_WithValue :
+theorem context.wp_WithValue [HasExt reflectExt] :
     EtcdGrove.context.WithValue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithValue.wp_proof
 

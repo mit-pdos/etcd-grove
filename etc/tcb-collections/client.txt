@@ -9,10 +9,10 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/(Link|Results)\.lean$
-axiom RangeRequest.String.implOk 1560434394937218269
+axiom RangeRequest.String.implOk 7743149533547299360
 axiom addrClaim 2856782305012976628
-axiom context.WithCancelValCtx.wp_core 14803333247105278254
-axiom context.WithValue.wp_core 8582682164233571869
+axiom context.WithCancelValCtx.wp_core 8547304752827444716
+axiom context.WithValue.wp_core 17828242031325267059
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 17869572215704190961
 axiom grpc.ClientConn.NewStream.wp_proof 697380964757931064
@@ -67,7 +67,7 @@ axiom pbLeaseTimeToLiveRequestT_reg 9616205707082063
 axiom pbLeaseTimeToLiveResponseT_reg 1075227519395196318
 axiom pbPutRequestT_reg 3712289332428228597
 axiom pbPutResponseT_reg 4252572750464588996
-axiom pbRangeRequestT_reg 12617113888110351836
+axiom pbRangeRequestT_reg 510104307286044570
 axiom pbRangeResponseT_reg 6329640469136831618
 axiom pbTxnRequestT_reg 17595002064513674215
 axiom pbTxnResponseT_reg 1762389727721305260
@@ -78,12 +78,12 @@ axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 11108144602461285311
+axiom storage.NewBackendQuota.wp_proof 13339250288593815137
 axiom streamKeyFromCtx.implOk 7897464185584981039
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
-axiom txnRequestStringer.String.implOk 11947497170324450542
-axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
+axiom txnRequestStringer.String.implOk 10216336082627066829
+axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
 axiom v3rpc.pbWatchResponseT_reg 10925499436656355134

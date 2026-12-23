@@ -46,11 +46,16 @@ error predicate `E` is the caller's: the reader's errors other than `io.EOF` are
 `bytes/buffer.go`, which `multiReader.Read` swallows before the last reader, `multi.go:27-36`; any other
 error of a reader is returned as is, `multi.go:32-37`), so the post states of them the `E` that `readerStreams rc Φ E` states of
 `rc`'s, and claims nothing of errors of a type it does not know; until then it claimed `http.errStrOk`
-itself, of whatever `rc` returns. -/
+itself, of whatever `rc` returns.
+
+(2026-12-23, #91) `io` is initialized: the `*multiReader`'s `Read` loads `io.EOF`. Not asked: that `rc` is not itself a
+`*multiReader`, which `Read` flattens (`multi.go:20-25`); the only caller does not know its reader's type
+(`notes/axiom-review/translated-bodies.md`, F7). -/
 abbrev io.MultiReader.spec : Prop :=
   ∀ (sl : GoSlice) (dq : DFrac) (b : Loc) (pre : List w8) (rc : GoInterface)
     (Φ : List w8 → Prop) (E : GoInterface → IProp GF),
-  {{ sl ↦*{dq} [interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) #b, rc] ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗
+      sl ↦*{dq} [interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) #b, rc] ∗
       bufferM.ownBuffer (GF := GF) b pre ∗ backend.readerStreams rc Φ E }}
     (App (Val (@! _root_.Perennial.io.MultiReader)) (Val #sl))
   {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.multiReader.ty) #l);

@@ -33,7 +33,9 @@ theorem arbDecisionValue.wp_proof
     arbDecisionValue.spec (GF := GF) (hG := hG) := by
   wp_start
   wp_auto
-  wp_apply wp_Int63n as %x _
+  ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
+  · iPkgInit
+  wp_apply wp_Int63n $$ [$Hrand] as %x _
   · ipureintro; decide
   (try wp_auto)
   iapply HΦ
