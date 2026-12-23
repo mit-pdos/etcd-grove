@@ -232,6 +232,14 @@ instance isNewClient_persistent [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.
     (cl : Loc) (eps : List GoString) (V : WEnv GF) : Persistent (isNewClient cl eps V) := by
   unfold isNewClient; infer_instance
 
+/-- **`New`'s client can be closed** (#102 item 12, 2026-12-22): what `Client.Close` takes. -/
+theorem isNewClient_close [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (cl : Loc) (eps : List GoString) (V : WEnv GF) :
+    isNewClient cl eps V ⊢ clientCloseAt cl := by
+  unfold isNewClient
+  iintro ⟨-, -, -, -, -, -, -, -, -, -, #H⟩
+  iexact H
+
 /-- **`New`'s client keeps its endpoints** (Q1 (c), 2026-11-05): what `Endpoints()` returns. -/
 theorem isNewClient_endpoints [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (cl : Loc) (eps : List GoString) (V : WEnv GF) :

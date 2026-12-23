@@ -54,7 +54,7 @@ theorem etcdserverpb.authClient.RoleList.wp_proof
   simp only [pbAuthRoleListRequestT, pbAuthRoleListResponseT] at hI
   rw [show (pbAuthRoleListRequest (GF := GF)).ty = etcdserverpb.AuthRoleListRequest.ty from rfl,
     show (pbAuthRoleListResponse (GF := GF)).ty = etcdserverpb.AuthRoleListResponse.ty from rfl] at hI
-  ihave Hpre' := adminReqPre_box (GF := GF) conn addr ([sm] ++ vs) _ $$ Hpre
+  ihave Hpre' := adminReqPre_box (GF := GF) ([sm] ++ vs) _ $$ Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe

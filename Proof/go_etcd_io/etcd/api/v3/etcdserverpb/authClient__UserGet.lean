@@ -54,7 +54,7 @@ theorem etcdserverpb.authClient.UserGet.wp_proof
   simp only [pbAuthUserGetRequestT, pbAuthUserGetResponseT] at hI
   rw [show (pbAuthUserGetRequest (GF := GF)).ty = etcdserverpb.AuthUserGetRequest.ty from rfl,
     show (pbAuthUserGetResponse (GF := GF)).ty = etcdserverpb.AuthUserGetResponse.ty from rfl] at hI
-  ihave Hpre' := adminReqPre_box (GF := GF) conn addr ([sm] ++ vs) _ $$ Hpre
+  ihave Hpre' := adminReqPre_box (GF := GF) ([sm] ++ vs) _ $$ Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe
