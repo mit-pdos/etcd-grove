@@ -5,7 +5,6 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.SnapshotReplayLinked
 public import Proof.go_etcd_io.etcd.client.v3.SnapshotRetryOnceLinked
-public import Proof.google_golang_org.grpc.GenericClientStream__Recv
 
 @[expose] public section
 noncomputable section
@@ -328,7 +327,7 @@ theorem opened_retry (s l p c co : Loc) (ci : GoInterfaceOk) (cd : context.Conte
   · ipureintro; rfl
   unfold receives
   iintro !> %xs %Φ !> ⟨-, Hl, Hcur⟩ HΦ
-  iapply (grpc.GenericClientStream.Recv.wp_proof etcdserverpb.SnapshotRequest.ty
+  iapply (client.grpc.GenericClientStream.wp_Recv etcdserverpb.SnapshotRequest.ty
     etcdserverpb.SnapshotResponse.ty etcdserverpb.SnapshotRequest etcdserverpb.SnapshotResponse
     p (retryIface s) Φ)
   iframe Hf

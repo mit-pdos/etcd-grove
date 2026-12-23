@@ -1,7 +1,7 @@
 module
+public import Proof.go_etcd_io.etcd.client.v3.Link
 public import Proof.go_etcd_io.etcd.client.v3.SnapshotVersionLinked
 public import Proof.go_etcd_io.etcd.client.v3.SnapshotRetryLinked
-public import Proof.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__NewStream
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotStoreLinked
 
@@ -334,7 +334,7 @@ theorem open_connection [HasExt reflectExt]
           ((⌜err = GoInterface.nil⌝ ∗ opened st accept digest E) ∨
            (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }} := by
   apply retryMaintenanceClient.Snapshot.wp_proofStream
-  apply maintenanceClient.Snapshot.wp_proofStream _ _ _ _ _ _ grpc.StaticMethod.wp_proof
+  apply maintenanceClient.Snapshot.wp_proofStream _ _ _ _ _ _ client.grpc.wp_StaticMethod
   intro desc opts vs
   iintro %Ψ ⟨#Hgrpc, Hl, Hconn, Hd, #Hsl, #Hok⟩ HΨ
   iunfold connection at Hconn

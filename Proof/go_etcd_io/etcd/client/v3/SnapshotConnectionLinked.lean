@@ -4,9 +4,6 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.SnapshotPhysicalLinked
 public import Proof.go_etcd_io.etcd.client.v3.SnapshotVersionLinked
-public import Proof.google_golang_org.grpc.GenericClientStream__Send
-public import Proof.google_golang_org.grpc.GenericClientStream__CloseSend
-public import Proof.google_golang_org.grpc.GenericClientStream__Context
 
 @[expose] public section
 noncomputable section
@@ -81,8 +78,8 @@ theorem raw_direct (accept : Data → Nat → Prop) (digest : List w8 → List w
   unfold raw
   iintro ⟨%γ, %Md, %cd, #Hcs, Hst, Hrt⟩
   iapply (starts_of_raw cs γ (fun _ _ => iprop(True)) Md cd clientRes noRefine accept digest rfl
-    grpc.GenericClientStream.Send.wp_proof grpc.GenericClientStream.Recv.wp_proof
-    grpc.GenericClientStream.CloseSend.wp_proof grpc.GenericClientStream.Context.wp_proof)
+    client.grpc.GenericClientStream.wp_Send client.grpc.GenericClientStream.wp_Recv
+    client.grpc.GenericClientStream.wp_CloseSend client.grpc.GenericClientStream.wp_Context)
   iframe Hcs Hst Hrt
 
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
