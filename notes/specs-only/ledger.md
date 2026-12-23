@@ -66525,3 +66525,21 @@ error facts needed for togRPCError. The digest function is a parameter.
 
 The enclosing method, concrete hash operations, registration and the
 workload are separate. No trusted declaration changed.
+
+### 2026-12-23, #102 item 2, snapshot stream dispatch and message stores
+
+The generated _Maintenance_Snapshot_Handler receives the request and
+forwards a wrapped stream. SnapshotDispatchLinked instantiates its proof
+with the snapshot messages. The service must still establish its own
+method contract. The raw stream starts with empty queues and supplies the
+same delivery predicate used in SnapshotSendLinked.
+
+SnapshotStoreLinked proves ReqSat and RepSat plus CodecOkE for the two
+messages. The literal request starts empty. A response may have a header.
+The server constructs fresh literals, so both unknown-field lists are
+empty. This matters because the modeled store writes just the public
+fields. The wire decoder still preserves received unknown fields. Both
+server sends now consume the stream with this stronger sender condition.
+
+No registration or workload changed. The translated function adds one
+FuncUnfold field to etcdserverpb.Assumptions.
