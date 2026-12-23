@@ -4,6 +4,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvDeleteGen
 public import Proof.go_etcd_io.bbolt.ForEachSoleLinked
+public import Spec.go_etcd_io.bbolt.Tx__Bucket
 
 @[expose] public section
 noncomputable section
@@ -38,6 +39,7 @@ private theorem batchLockedG_open (γ : BNames) (P : BParams) (b t : Loc) (st : 
 variable [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 private theorem unsafeForEach.wp_proofSole
+    (hBucket : bbolt.Tx.Bucket.spec (GF := GF) (hG := hG))
     (tx : Loc) (γ : DBNames) (C S : Data) (G : GoString → Nat)
     (bk : GoInterface) (bi : BucketInfo) (e : Ent) (fn : GoFunc) (I J : IProp GF)
     (he : bktEnts (bktOf S bi.name) = [e]) (hs : (bktEnts (bktOf C bi.name)).length ≤ 1) :
@@ -67,7 +69,7 @@ private theorem unsafeForEach.wp_proofSole
   subst hbo
   wp_auto
   wp_apply Hname as %ns #Hns
-  have hB' := bbolt.Tx.wp_Bucket (GF := GF) (hG := hG) tx γ 1 (wView C S G) ns bi.name DFrac.discard false
+  have hB' := hBucket tx γ 1 (wView C S G) ns bi.name DFrac.discard false
   simp only [Bool.false_eq_true, ↓reduceIte] at hB'
   wp_apply hB' $$ [$Htx $Hns] as %b ⟨Htx, -, Hb⟩
   · ipureintro; exact fun _ => True.intro
@@ -83,6 +85,7 @@ private theorem unsafeForEach.wp_proofSole
   iapply HΦ
   iframe
 private theorem batchTx.UnsafeForEach.wp_proofSole
+    (hBucket : bbolt.Tx.Bucket.spec (GF := GF) (hG := hG))
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (b t : Loc) (st : BSess) (c k : Bool) (bk : GoInterface) (bi : BucketInfo)
     (e : Ent) (fn : GoFunc) (I J : IProp GF)
@@ -104,7 +107,7 @@ private theorem batchTx.UnsafeForEach.wp_proofSole
   wp_auto
   let rest := fun s : BSess => iprop(txFOf t ↦ s.tx ∗
     (txFOf t ↦ s.tx -∗ ownWTxG s.tx s.nm s.C s.S G -∗ batchLockedG (GF := GF) γ P b s G c))
-  wp_apply unsafeForEach.wp_proofSole st.tx st.nm st.C st.S G bk bi e fn
+  wp_apply unsafeForEach.wp_proofSole hBucket st.tx st.nm st.C st.S G bk bi e fn
     iprop(I ∗ rest st) iprop(J ∗ rest (st.del bi e.1 k)) he hs
     $$ [$Hpkg $Hwtx $Hbk HI Htx Hclose] as ⟨Hwtx, HJ, Htx, Hclose⟩
   · isplitl [HI Htx Hclose]
@@ -132,6 +135,7 @@ private theorem batchTx.UnsafeForEach.wp_proofSole
 /-- The sole entry is deleted by the visitor. The callback gets the batch
 lock at fixed bucket generations to run the ordinary key deletion. -/
 theorem batchTxBuffered.UnsafeForEach.wp_proofSole
+    (hBucket : bbolt.Tx.Bucket.spec (GF := GF) (hG := hG))
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (b t : Loc) (st : BSess) (c k : Bool) (bk : GoInterface) (bi : BucketInfo)
     (e : Ent) (fn : GoFunc) (I J : IProp GF)
@@ -148,7 +152,7 @@ theorem batchTxBuffered.UnsafeForEach.wp_proofSole
         (Val #bk)) (Val #fn))
     {{ RET #GoInterface.nil; batchLocked γ P b (st.del bi e.1 k) c ∗ J }} := by
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, HI, #Hfn⟩
-  wp_apply batchTx.UnsafeForEach.wp_proofSole γ P W Pk Pr b t st c k bk bi e fn I J he hs
+  wp_apply batchTx.UnsafeForEach.wp_proofSole hBucket γ P W Pk Pr b t st c k bk bi e fn I J he hs
     $$ [$Hpkg $Hb $Ht $Hl $Hbk $HI $Hfn] as ⟨Hl, HJ⟩
   iapply HΦ
   iframe

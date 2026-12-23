@@ -3,7 +3,9 @@ This is a property of the concrete cursor loop. The general ForEach API
 still requires a visitor that preserves the bucket. -/
 module
 
-public import Proof.go_etcd_io.bbolt.NextSoleLinked
+public import Spec.go_etcd_io.bbolt.Bucket__ForEach
+import Proof.go_etcd_io.bbolt.Read.Ents
+import Proof.go_etcd_io.bbolt.NextSoleLinked
 import all Spec.go_etcd_io.bbolt.Api
 
 @[expose] public section
@@ -11,6 +13,14 @@ noncomputable section
 namespace Perennial.EtcdGrove.bbolt
 
 open Fs Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt
+
+/- The client proves that the base bucket also has at most one entry
+from membership and the strict order on enumerated keys. -/
+theorem soleEntry_mem (m : BktData) (e : BoltEnt) : e ∈ bktEnts m ↔ m !! e.1 = some e.2 :=
+  Ents.mem_bktEnts m e
+
+theorem soleEntry_ordered (m : BktData) :
+    (bktEnts m).Pairwise (fun a b => go.GoStringLt a.1 b.1) := Ents.bktEnts_sorted m
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
