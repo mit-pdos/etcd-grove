@@ -74,7 +74,7 @@ theorem pbAuthDisableRequestT_reqSat : (pbAuthDisableRequestT (GF := GF)).ReqSat
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthDisableRequestT, pbAuthDisableRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
   obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthDisableRequest)
@@ -103,6 +103,9 @@ theorem pbAuthDisableRequestT_reqSat : (pbAuthDisableRequestT (GF := GF)).ReqSat
   isplitl
   rotate_left
   · itrivial
+  isplitl
+  rotate_left
+  · ipureintro; exact Hw
   iunfold authDisableReqRoC
   isplitr
   · ipureintro; exact Hnn
@@ -136,7 +139,7 @@ theorem pbAuthUserDeleteRequestT_reqSat : (pbAuthUserDeleteRequestT (GF := GF)).
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthUserDeleteRequestT, pbAuthUserDeleteRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
   obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserDeleteRequest)
@@ -167,6 +170,9 @@ theorem pbAuthUserDeleteRequestT_reqSat : (pbAuthUserDeleteRequestT (GF := GF)).
   isplitl
   rotate_left
   · itrivial
+  isplitl
+  rotate_left
+  · ipureintro; exact Hw
   iunfold authUserDeleteReqRoC
   isplitr
   · ipureintro; exact Hnn
@@ -200,7 +206,7 @@ theorem pbAuthUserChangePasswordRequestT_reqSat : (pbAuthUserChangePasswordReque
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthUserChangePasswordRequestT, pbAuthUserChangePasswordRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
   obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserChangePasswordRequest)
@@ -225,7 +231,9 @@ theorem pbAuthUserChangePasswordRequestT_reqSat : (pbAuthUserChangePasswordReque
   imodintro
   isplitr
   · ipureintro; exact Hnn
-  iexact Ho
+  isplitl [Ho]
+  · iexact Ho
+  · ipureintro; exact Hw
 
 theorem pbAuthUserChangePasswordRequestT_wireLen_ok :
     ∃ m, (pbAuthUserChangePasswordRequestT (GF := GF)).wireLen m < grpcMsgMax :=
@@ -250,7 +258,7 @@ theorem pbAuthUserRevokeRoleRequestT_reqSat : (pbAuthUserRevokeRoleRequestT (GF 
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthUserRevokeRoleRequestT, pbAuthUserRevokeRoleRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
   obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserRevokeRoleRequest)
@@ -282,6 +290,9 @@ theorem pbAuthUserRevokeRoleRequestT_reqSat : (pbAuthUserRevokeRoleRequestT (GF 
   isplitl
   rotate_left
   · itrivial
+  isplitl
+  rotate_left
+  · ipureintro; exact Hw
   iunfold authUserRevokeRoleReqRoC
   isplitr
   · ipureintro; exact Hnn
@@ -316,7 +327,7 @@ theorem pbAuthRoleRevokePermissionRequestT_reqSat : (pbAuthRoleRevokePermissionR
   intro ls l m
   simp only [pbAuthRoleRevokePermissionRequestT, pbAuthRoleRevokePermissionRequest]
   rcases m with ⟨r, kb, re, u⟩
-  iintro ⟨⟨%req, Hp, %Hm, #Hk, #Hr⟩, -, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm, #Hk, #Hr⟩, %Hw, Hl⟩
   obtain ⟨hr, hu, hnil⟩ := Hm
   try simp only at hr hu
   subst hu
@@ -359,6 +370,9 @@ theorem pbAuthRoleRevokePermissionRequestT_reqSat : (pbAuthRoleRevokePermissionR
   isplitl
   rotate_left
   · itrivial
+  isplitl
+  rotate_left
+  · ipureintro; exact Hw
   iunfold authRoleRevokePermissionReqRoC
   isplitr
   · ipureintro; exact Hnn
@@ -393,7 +407,7 @@ theorem pbAuthRoleDeleteRequestT_reqSat : (pbAuthRoleDeleteRequestT (GF := GF)).
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthRoleDeleteRequestT, pbAuthRoleDeleteRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
   obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthRoleDeleteRequest)
@@ -424,6 +438,9 @@ theorem pbAuthRoleDeleteRequestT_reqSat : (pbAuthRoleDeleteRequestT (GF := GF)).
   isplitl
   rotate_left
   · itrivial
+  isplitl
+  rotate_left
+  · ipureintro; exact Hw
   iunfold authRoleDeleteReqRoC
   isplitr
   · ipureintro; exact Hnn
@@ -689,32 +706,50 @@ theorem pbAuthRoleDeleteResponseT_repSat : (pbAuthRoleDeleteResponseT (GF := GF)
 /-! ## Registrations -/
 
 /-- **`AuthDisableRequest`'s registration** (stage A: the one model of the Go type
-`AuthDisableRequest` as a method's request). -/
+`AuthDisableRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthDisableRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthDisableRequest.ty = some (pbAuthDisableRequestT (GF := GF))
 
 /-- **`AuthUserDeleteRequest`'s registration** (stage A: the one model of the Go type
-`AuthUserDeleteRequest` as a method's request). -/
+`AuthUserDeleteRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthUserDeleteRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthUserDeleteRequest.ty = some (pbAuthUserDeleteRequestT (GF := GF))
 
 /-- **`AuthUserChangePasswordRequest`'s registration** (stage A: the one model of the Go type
-`AuthUserChangePasswordRequest` as a method's request). -/
+`AuthUserChangePasswordRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthUserChangePasswordRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthUserChangePasswordRequest.ty = some (pbAuthUserChangePasswordRequestT (GF := GF))
 
 /-- **`AuthUserRevokeRoleRequest`'s registration** (stage A: the one model of the Go type
-`AuthUserRevokeRoleRequest` as a method's request). -/
+`AuthUserRevokeRoleRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthUserRevokeRoleRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthUserRevokeRoleRequest.ty = some (pbAuthUserRevokeRoleRequestT (GF := GF))
 
 /-- **`AuthRoleRevokePermissionRequest`'s registration** (stage A: the one model of the Go type
-`AuthRoleRevokePermissionRequest` as a method's request). -/
+`AuthRoleRevokePermissionRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthRoleRevokePermissionRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthRoleRevokePermissionRequest.ty = some (pbAuthRoleRevokePermissionRequestT (GF := GF))
 
 /-- **`AuthRoleDeleteRequest`'s registration** (stage A: the one model of the Go type
-`AuthRoleDeleteRequest` as a method's request). -/
+`AuthRoleDeleteRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthRoleDeleteRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthRoleDeleteRequest.ty = some (pbAuthRoleDeleteRequestT (GF := GF))
 

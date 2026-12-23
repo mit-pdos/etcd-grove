@@ -1111,7 +1111,8 @@ theorem pbTxnRequestT_reqSat : (pbTxnRequestT (GF := GF)).ReqSat := by
     iframe HN
     ipureintro
     have ht1 : txnReqToM t = m := ht.1
-    refine ⟨ht1, ht.2.1, Hw, ?_⟩
+    refine ⟨ht1, ht.2.1, Hw, ?_, ht.2.2, Nat.lt_of_le_of_lt
+      (txnReqSize_le_wire t ht.2.2 ht.2.1 (by rw [ht1]; exact Hw)) (by rw [ht1]; exact Hw)⟩
     rw [txnReqDepth_eq_model t ht.2.1, ht1, ← hm, ← txnReqDepth_eq_model _ hok]
     exact hd
   · ipureintro; trivial
@@ -1120,7 +1121,10 @@ end wpsDec
 end stores
 
 /-- **`TxnRequest`'s registration** (prototype-only axiom; the Scope's R, `[v5]`'s split
-registries: a method's request). -/
+registries: a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbTxnRequestT_reg {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] [HeapGS HasLC.hasLC GF] [go.Semantics] [go_etcd_io.etcd.client.v3.Assumptions] :
     grpcReqModelOf GF etcdserverpb.TxnRequest.ty = some (pbTxnRequestT (GF := GF))

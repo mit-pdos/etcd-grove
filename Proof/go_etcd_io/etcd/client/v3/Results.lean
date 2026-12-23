@@ -1554,7 +1554,7 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
   rw [show (pbCompactionRequestU (GF := GF)).recvOwn r o = compactReqRecvOwnU r o from rfl]
   icases compactReqRecvOwnU_own r o $$ Hown with ⟨%req, Hreq, %Ho⟩
-  subst Ho
+  obtain ⟨rfl, -, -⟩ := Ho
   iunfold etcdCompactSpec, etcdCompactSpecW at Hspec
   icases Hspec with ⟨%Hpre, #Hrv, Hk⟩
   obtain ⟨Hr1, Hph⟩ := Hpre

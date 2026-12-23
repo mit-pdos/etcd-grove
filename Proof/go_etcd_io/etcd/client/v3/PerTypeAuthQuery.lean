@@ -49,7 +49,7 @@ theorem pbAuthUserGetRequestT_reqSat : (pbAuthUserGetRequestT (GF := GF)).ReqSat
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthUserGetRequestT, pbAuthUserGetRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
   obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserGetRequest)
@@ -80,6 +80,9 @@ theorem pbAuthUserGetRequestT_reqSat : (pbAuthUserGetRequestT (GF := GF)).ReqSat
   isplitl
   rotate_left
   · itrivial
+  isplitl
+  rotate_left
+  · ipureintro; exact Hw
   iunfold authUserGetReqRoC
   isplitr
   · ipureintro; exact Hnn
@@ -113,7 +116,7 @@ theorem pbAuthUserListRequestT_reqSat : (pbAuthUserListRequestT (GF := GF)).ReqS
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthUserListRequestT, pbAuthUserListRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
   obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserListRequest)
@@ -142,6 +145,9 @@ theorem pbAuthUserListRequestT_reqSat : (pbAuthUserListRequestT (GF := GF)).ReqS
   isplitl
   rotate_left
   · itrivial
+  isplitl
+  rotate_left
+  · ipureintro; exact Hw
   iunfold authUserListReqRoC
   isplitr
   · ipureintro; exact Hnn
@@ -175,7 +181,7 @@ theorem pbAuthRoleGetRequestT_reqSat : (pbAuthRoleGetRequestT (GF := GF)).ReqSat
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthRoleGetRequestT, pbAuthRoleGetRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
   obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthRoleGetRequest)
@@ -206,6 +212,9 @@ theorem pbAuthRoleGetRequestT_reqSat : (pbAuthRoleGetRequestT (GF := GF)).ReqSat
   isplitl
   rotate_left
   · itrivial
+  isplitl
+  rotate_left
+  · ipureintro; exact Hw
   iunfold authRoleGetReqRoC
   isplitr
   · ipureintro; exact Hnn
@@ -239,7 +248,7 @@ theorem pbAuthRoleListRequestT_reqSat : (pbAuthRoleListRequestT (GF := GF)).ReqS
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthRoleListRequestT, pbAuthRoleListRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
   obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthRoleListRequest)
@@ -268,6 +277,9 @@ theorem pbAuthRoleListRequestT_reqSat : (pbAuthRoleListRequestT (GF := GF)).ReqS
   isplitl
   rotate_left
   · itrivial
+  isplitl
+  rotate_left
+  · ipureintro; exact Hw
   iunfold authRoleListReqRoC
   isplitr
   · ipureintro; exact Hnn
@@ -301,7 +313,7 @@ theorem pbAuthStatusRequestT_reqSat : (pbAuthStatusRequestT (GF := GF)).ReqSat :
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthStatusRequestT, pbAuthStatusRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
   obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthStatusRequest)
@@ -330,6 +342,9 @@ theorem pbAuthStatusRequestT_reqSat : (pbAuthStatusRequestT (GF := GF)).ReqSat :
   isplitl
   rotate_left
   · itrivial
+  isplitl
+  rotate_left
+  · ipureintro; exact Hw
   iunfold authStatusReqRoC
   isplitr
   · ipureintro; exact Hnn
@@ -644,27 +659,42 @@ theorem pbAuthStatusResponseT_repSat : (pbAuthStatusResponseT (GF := GF)).RepSat
 /-! ## Registrations -/
 
 /-- **`AuthUserGetRequest`'s registration** (stage A: the one model of the Go type
-`AuthUserGetRequest` as a method's request). -/
+`AuthUserGetRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthUserGetRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthUserGetRequest.ty = some (pbAuthUserGetRequestT (GF := GF))
 
 /-- **`AuthUserListRequest`'s registration** (stage A: the one model of the Go type
-`AuthUserListRequest` as a method's request). -/
+`AuthUserListRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthUserListRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthUserListRequest.ty = some (pbAuthUserListRequestT (GF := GF))
 
 /-- **`AuthRoleGetRequest`'s registration** (stage A: the one model of the Go type
-`AuthRoleGetRequest` as a method's request). -/
+`AuthRoleGetRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthRoleGetRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthRoleGetRequest.ty = some (pbAuthRoleGetRequestT (GF := GF))
 
 /-- **`AuthRoleListRequest`'s registration** (stage A: the one model of the Go type
-`AuthRoleListRequest` as a method's request). -/
+`AuthRoleListRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthRoleListRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthRoleListRequest.ty = some (pbAuthRoleListRequestT (GF := GF))
 
 /-- **`AuthStatusRequest`'s registration** (stage A: the one model of the Go type
-`AuthStatusRequest` as a method's request). -/
+`AuthStatusRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthStatusRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthStatusRequest.ty = some (pbAuthStatusRequestT (GF := GF))
 

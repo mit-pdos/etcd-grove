@@ -291,7 +291,7 @@ theorem txnReqRecvU_hidden (r : Loc) (t : TxnModel) (ts es : List v3rpc.ReqOp)
   unfold txnReqRecvU v3rpc.txnReqHidden
   simp only [pbTxnReqC_roC]
   iintro ⟨⟨%c, #H, -, %hc⟩, #HU⟩
-  obtain ⟨hct, hok, hw, -⟩ := hc
+  obtain ⟨hct, hok, hw, -, -, -⟩ := hc
   have hcok : apply.txnReqCOk c := txnReqCOk_of_okM c hok (by rw [hct]; exact hw)
   have hmod : (apply.txnOfC c).toModel = t := by rw [txnOfC_toModel, hct]
   have hts : v3rpc.ReqOp.toTxnOps ts = some (txnReqToM c).thenOps ∧
@@ -328,7 +328,7 @@ theorem leaseGrantReqRecvOwnU_own (l : Loc) (m : w64 × w64) :
   unfold leaseGrantReqRecvOwnU leaseGrantReqOwn
   simp only [pbLeaseGrantReqO_ownC_eq]
   iintro ⟨%c, H, %h⟩
-  subst h
+  obtain ⟨rfl, -, -⟩ := h
   iexists c
   iframe H
   ipureintro; exact ⟨rfl, rfl⟩
@@ -341,11 +341,12 @@ theorem leaseRevokeReqRecvU_ro (l : Loc) (m : w64) :
   iintro ⟨%c, #H, %h⟩
   iexists c
   iframe H
-  ipureintro; exact h
+  ipureintro; exact h.1
 
 /-- **A received compaction request is owned as the codec's message.** -/
 theorem compactReqRecvOwnU_own (l : Loc) (o : CompactReqM) :
-    compactReqRecvOwnU (GF := GF) l o ⊢ ∃ c : CompactReqC, compactReqOwnC l c ∗ ⌜compactReqToM c = o⌝ := by
+    compactReqRecvOwnU (GF := GF) l o ⊢ ∃ c : CompactReqC, compactReqOwnC l c ∗
+      ⌜compactReqToM c = o ∧ c.uf = [] ∧ compactReqSize c < grpcMsgMax⌝ := by
   unfold compactReqRecvOwnU
   simp only [pbCompactReqO_ownC_eq]
   exact .rfl

@@ -100,7 +100,7 @@ theorem pbCompactionRequestT_reqSat : (pbCompactionRequestT (GF := GF)).ReqSat :
   isplitl
   · iexact Hc
   ipureintro
-  first | rfl | trivial | exact ⟨rfl, rfl⟩
+  exact ⟨rfl, rfl, Nat.lt_of_le_of_lt (compactReqSize_le _ rfl) (by decide)⟩
 
 /-- **`pbCompactionResponse` with its store.** -/
 def pbCompactionResponseT : ProtoMsgT GF :=
@@ -499,7 +499,8 @@ theorem pbDeleteRangeRequestT_reqSat : (pbDeleteRangeRequestT (GF := GF)).ReqSat
     · iexact Hc
     iframe HN
     ipureintro
-    exact ⟨by obtain ⟨c, rfl⟩ := Hm; rfl, Hw⟩
+    obtain ⟨c, rfl⟩ := Hm
+    exact ⟨rfl, Hw, rfl, Nat.lt_of_le_of_lt (delRangeReqSize_le _ rfl Hw) Hw⟩
   · ipureintro; trivial
 
 /-! ## Transaction responses -/
@@ -1150,12 +1151,18 @@ axiom pbRangeRequestT_reg :
     grpcReqModelOf GF etcdserverpb.RangeRequest.ty = some (pbRangeRequestT (GF := GF))
 
 /-- **`DeleteRangeRequest`'s registration** (stage A: the one model of the Go type
-`DeleteRangeRequest` as a method's request). -/
+`DeleteRangeRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbDeleteRangeRequestT_reg :
     grpcReqModelOf GF etcdserverpb.DeleteRangeRequest.ty = some (pbDeleteRangeRequestT (GF := GF))
 
 /-- **`CompactionRequest`'s registration** (stage A: the one model of the Go type
-`CompactionRequest` as a method's request). -/
+`CompactionRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbCompactionRequestT_reg :
     grpcReqModelOf GF etcdserverpb.CompactionRequest.ty = some (pbCompactionRequestT (GF := GF))
 
