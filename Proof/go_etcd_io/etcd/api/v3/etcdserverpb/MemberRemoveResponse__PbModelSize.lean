@@ -8,6 +8,7 @@ stored into the level's invariant (frozen) or struct (owned).
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.MemberRemoveResponse__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.Member__PbModelSize
@@ -18,6 +19,10 @@ public import Perennial.Spec.sync.atomic.StoreInt32
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

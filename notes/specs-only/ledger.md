@@ -66711,3 +66711,77 @@ successful short read. The bytes after the prefix stay zero, so agreement
 with the expected digest then requires the omitted bytes to be zero.
 Neither the checksum implementation nor comparison is assumed correct
 by these lemmas. No registration, workload or trusted change.
+
+### 2026-12-23, #102 item 2, copying the snapshot stream into a file
+
+CopyPart, CopyStreamLinked and CopyToFileLinked follow io.Copy into File.ReadFrom
+and the generic copy loop. The current file size bounds the next read.
+The proof does not have to predict the size of a snapshot at open time.
+
+SnapshotCopyLinked proves that a successful copy from the client reader
+leaves the file contents, offset and byte count equal to the saved prefix.
+The stream in the receipt is chosen at close because retries can replace
+the stream before the first frame. The reader can compare its offset
+with the sealed cursor without spending a later credit.
+
+A length of 32 modulo 512 certifies the image and trailer under a separate
+condition that the last frame reports zero remaining bytes. The copy proof
+does not establish that condition or treat an EOF as successful completion
+of the server handler. No workload, registration or trust change.
+
+### 2026-12-23, #102 item 2, preserve the dialed stream interceptor
+
+The Snapshot client passes retry options. With a positive limit the
+server-streaming path allocates a wrapper, even though the older contract
+only needed the direct call and the client-streaming rejection. Keep both
+contracts on the dialed interceptor. The new proof exposes the fresh
+wrapper's empty buffer, mutex and receive state and gives the caller the
+physical stream contract for reconnects. The older callers project their
+original contract.
+
+The package initializer now retains the stream retry limit it writes.
+NewMaintenance retains the logger field it sets. These are internal proof
+predicates. The public specs, workloads and registered methods are unchanged.
+### 2026-12-23, #102 item 2, snapshot file operations
+
+SnapshotPartLinked and SnapshotPartCloseLinked cover creation of an absent
+part file, its explicit close and the deferred second close. SnapshotSyncLinked
+and SnapshotRenameLinked carry the exact contents of a successful copy through
+file sync, rename to a fresh name on the no-error path, cleanup and reopening.
+The sync is on the file. Directory persistence is a separate question.
+
+On restore, SnapshotSourceLinked accounts for a single, possibly short read
+of the trailer into a zeroed buffer. SnapshotTruncateLinked uses the end
+offset of the copy to justify the signed remainder test and removal of the
+trailer. SnapshotRewindLinked relates the truncated file to the digest and
+the input expected by bbolt, given the hash operations' contracts. These
+lemmas cover the individual calls. The enclosing methods and the transport's
+successful termination still need proofs. No registration or trust changes.
+
+### 2026-12-23, #102 item 2, preparing the snapshot save method
+
+The generated snapshot package contains SaveWithVersion and hasChecksum.
+The initializer and hasChecksum proofs use the signed remainder on int64.
+SaveWithVersion needs the original name of the logger and a proof that
+the named clone fits the bound in clientCfgOk. NewNop and Logger.Named
+now also expose that information for a fresh logger. Their original
+contracts still hold.
+
+The copy and sync proofs retain the error method on failure for the
+caller's fmt.Errorf with %w. SnapshotCleanupLinked proves removal when
+the part file still exists. This change introduces no workload or stream
+registration. The enclosing method remains separate.
+
+### 2026-12-23, #102 item 2, SaveWithVersion
+
+The proof follows the generated Snapshot call through the single buffered
+request, including reconnects before the first response. Once the client
+has received a response it uses that physical stream. The success result
+identifies the new name, the synced bytes and the nonempty response list
+that supplied them. Rename does not sync the directory.
+
+This result uses one anonymous endpoint, a fresh logger, fresh destination
+and partial names, and error-free filesystem calls. The two stream model
+lookups are explicit parameters. No registry or workload has changed.
+The length test and a zero final remaining count together imply an accepted
+restore input. The length test alone cannot certify the last response.

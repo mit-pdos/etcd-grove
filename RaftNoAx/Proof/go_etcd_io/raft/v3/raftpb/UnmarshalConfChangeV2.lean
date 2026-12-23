@@ -4,6 +4,7 @@ hand-written axioms, `notes/raft-noax-part.md`).
 -/
 module
 
+public import Proof.AbstractBullets
 public import RaftNoAx.Spec.go_etcd_io.raft.v3.raftpb.UnmarshalConfChangeV2
 public import RaftNoAx.Spec.go_etcd_io.raft.v3.raftpb.consumeEnum
 public import RaftNoAx.Spec.go_etcd_io.raft.v3.raftpb.consumeField
@@ -12,6 +13,10 @@ public import RaftNoAx.Spec.go_etcd_io.raft.v3.raftpb.unmarshalConfChangeSingle
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.raftpb.UnmarshalConfChangeV1
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -11% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

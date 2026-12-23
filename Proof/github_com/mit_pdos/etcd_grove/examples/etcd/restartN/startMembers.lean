@@ -9,11 +9,16 @@ member's `memberUp` (`memberUp_tok`); the slices hold the built servers, then th
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.startMembers
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.build
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartRes
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 

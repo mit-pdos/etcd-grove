@@ -7,6 +7,7 @@ level's invariant (frozen) or struct (owned).
 -/
 module
 
+public import Proof.AbstractBullets
 public import QuePaxa.Spec.raxos.replica.src.DecideResponse_ClientBatch__PbModelSize
 public import QuePaxa.Spec.raxos.replica.src.DecideResponse_ClientBatch_SingleMessage__PbModelSize
 public import Net.Spec.models_lab.pbcodec.SizeVarint
@@ -17,6 +18,10 @@ public import Proof.go_etcd_io.raft.v3.PbEncLoop
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -4% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

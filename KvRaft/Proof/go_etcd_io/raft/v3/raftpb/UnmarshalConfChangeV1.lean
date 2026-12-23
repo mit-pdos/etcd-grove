@@ -5,6 +5,7 @@ hand-written axioms, `notes/raft-noax-part.md`).
 -/
 module
 
+public import Proof.AbstractBullets
 public import KvRaft.Spec.go_etcd_io.raft.v3.raftpb.UnmarshalConfChangeV1
 public import KvRaft.Spec.go_etcd_io.raft.v3.raftpb.consumeVarint
 public import KvRaft.Spec.go_etcd_io.raft.v3.raftpb.consumeTag
@@ -14,6 +15,10 @@ public import KvRaft.Spec.go_etcd_io.raft.v3.raftpb.consumeBytes
 public import KvRaft.Proof.go_etcd_io.raft.v3.raftpb.unmarshalConfChangeSingle
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

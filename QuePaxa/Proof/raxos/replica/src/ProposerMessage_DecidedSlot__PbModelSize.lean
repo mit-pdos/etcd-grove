@@ -10,6 +10,7 @@ then the unknown fields' length: `qpPmSlotSize`; the cache stored into the level
 -/
 module
 
+public import Proof.AbstractBullets
 public import QuePaxa.Spec.raxos.replica.src.ProposerMessage_DecidedSlot__PbModelSize
 public import Net.Spec.models_lab.pbcodec.SizeVarint
 public import Net.Proof.models_lab.pbcodec.WireDefs
@@ -19,6 +20,10 @@ public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

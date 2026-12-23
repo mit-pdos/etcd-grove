@@ -1047,7 +1047,8 @@ opaque Maintenance_Hash_FullMethodName [GooseExts] [GoGlobalContext] : val
 @[reducible] noncomputable def Maintenance_HashKV_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Maintenance/HashKV")
 
-opaque Maintenance_Snapshot_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Maintenance_Snapshot_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.Maintenance/Snapshot")
 
 @[reducible] noncomputable def Maintenance_MoveLeader_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Maintenance/MoveLeader")

@@ -232,6 +232,15 @@ theorem callOptsOk_scalar (vs : List GoInterface) :
     · have ih' := ih; unfold callOptsOk at ih'
       iapply ih'; ipureintro; exact fun w hw => h w (List.mem_cons_of_mem _ hw)
 
+/-- Snapshot calls use the retry limit set by the client package initializer. -/
+theorem streamMaxRetries_of_init :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ⊢
+      ∃ n : w64, globalAddr go_etcd_io.etcd.client.v3.defaultStreamMaxRetries ↦□ n := by
+  iintro #Hp
+  ihave Hi : (go_etcd_io.etcd.cache.v3.clientv3Init : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  icases Hi with ⟨-, -, -, ⟨-, $⟩, -⟩
+
 /-- **`clientNewVars` is part of `client/v3`'s package facts** (`clientv3Init`; item 8, 2026-10-17:
 until then a premise of `New` and its callees). -/
 theorem clientNewVars_of_init :
@@ -239,7 +248,7 @@ theorem clientNewVars_of_init :
   iintro #Hp
   ihave Hi : (go_etcd_io.etcd.cache.v3.clientv3Init : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hp
-  icases Hi with ⟨-, -, ⟨%sl, %vs, #Hsl, #Hvs, %Hv⟩, #Hn, #Hd, #Hf, -⟩
+  icases Hi with ⟨-, -, ⟨%sl, %vs, #Hsl, #Hvs, %Hv⟩, ⟨#Hn, -⟩, #Hd, #Hf, -⟩
   unfold clientNewVars
   iframe #
   unfold callOptsAt
