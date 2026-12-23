@@ -1,7 +1,7 @@
 /- The mutex's delete operation over etcd's KV service. -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.concurrency.Contender
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ContenderClient
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.FenceHistory
 public import Proof.go_etcd_io.etcd.client.v3.KMPut
 
@@ -18,8 +18,8 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- A range delete cannot introduce puts, so its update preserves the
 fencing invariant even when the service permits multi-key deletes. -/
-theorem isContenderDeleteKV_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames)
-    (P : GoString → Prop) (hW : γ.W = onePutLog P) (pfx : GoString) :
+theorem isContenderDeleteKV_of_km_preserving [HasExt reflectExt] (api : Loc) (γ : KMNames)
+    (hkeep : ContenderWrites γ) (pfx : GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv false ∗
       kmInv γ ∗ kmReachedAt γ (W64 1) ∗ ctxErrClientAll ⊢
       isContenderDeleteKV (EM := etcdModelOfKV γ) (kvIfaceOf api) pfx := by
@@ -45,8 +45,8 @@ theorem isContenderDeleteKV_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames)
     have := p1.length_le
     have hz : sint.Z (W64 1) = 1 := by decide
     omega
-  ihave Hau := fence_write_au P γ hW L (.deleteRange (deleteWireOf (opDeleteModel key gs)))
-    trivial $$ [$Hinv $HL]
+  ihave Hau := km_write_au γ L (.deleteRange (deleteWireOf (opDeleteModel key gs)))
+    (hkeep.delete _) $$ [$Hinv $HL]
   iunfold kvOpAu1 at Hau
   iunfold kvAu1 at Hau
   ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
@@ -69,5 +69,12 @@ theorem isContenderDeleteKV_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames)
   · unfold deleteResult
     ileft
     ipureintro; exact Herr.1
+
+theorem isContenderDeleteKV_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames)
+    (P : GoString → Prop) (hW : γ.W = onePutLog P) (pfx : GoString) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv false ∗
+      kmInv γ ∗ kmReachedAt γ (W64 1) ∗ ctxErrClientAll ⊢
+      isContenderDeleteKV (EM := etcdModelOfKV γ) (kvIfaceOf api) pfx :=
+  isContenderDeleteKV_of_km_preserving api γ (ContenderWrites.of_fence γ P hW) pfx
 
 end Perennial.EtcdGrove.etcd_dist_client

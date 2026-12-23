@@ -1445,7 +1445,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h276 : GetIsPkgInitProp pkg_id.k8s_io.apiserver.pkg.storage (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h22, h18, h268, h263, h269, h84, h178, h10, h119, h24, h265, h264, h12, h11, h270, h272, h261, h273, h274, h260, h259, h0, h275, True.intro⟩
+    exact ⟨h22, h18, h268, h263, h269, h84, h178, h10, h119, h24, h265, h264, h12, h11, h270, h272, h261, h273, h96, h274, h260, h259, h0, h275, True.intro⟩
   have h277 : GetIsPkgInitProp pkg_id.k8s_io.apiserver.pkg.storage.value (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

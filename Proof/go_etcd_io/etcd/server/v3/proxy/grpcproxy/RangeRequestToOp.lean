@@ -24,7 +24,7 @@ namespace Perennial.EtcdGrove.grpcproxy
 open Iris Iris.BI Iris.ProgramLogic Iris.ProofMode
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
 
@@ -60,14 +60,13 @@ theorem RangeRequestToOp.wp_proof
     RangeRequestToOp.spec (GF := GF) (hG := hG) := by
   intro r o
   wp_start as #Hr
-  iunfold txn.rangeRequestIs at Hr
+  iunfold rangeReqAt at Hr
   icases Hr with ⟨-, %ksl, %esl, %k, %e, %rev, %lim, %order, %target, %ser, %ko, %co,
     %minM, %maxM, %minC, %maxC, #Hk, #Hks, #He, #Hes, #Hlim, #Hrev, #Horder, #Htarget,
-    #Hser, #Hko, #Hco, #HminM, #HmaxM, #HminC, #HmaxC, %ho, -, %hen⟩
+    #Hser, #Hko, #Hco, #HminM, #HmaxM, #HminC, #HmaxC, %ho⟩
   ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   ihave %hlen := ownSlice_len _ _ _ $$ Hes
-  rw [txn.rangeEndOf_ok esl e hlen.1 hen] at ho
   subst o
   wp_auto
   ihave Hnil := ownSlice_nil (V := GoFunc) (GF := GF) (DFrac.own 1)

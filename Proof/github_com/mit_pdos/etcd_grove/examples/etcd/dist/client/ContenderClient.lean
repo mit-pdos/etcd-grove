@@ -24,6 +24,26 @@ theorem contenderTxn_keep (γ : KMNames) (P : GoString → Prop) (hW : γ.W = on
   | proclaim k c v id => exact .proclaim k c v id
   | resign k c => exact .resign k c
 
+/-- Only the operations the services issue have to preserve the history.
+This lets a client share the same history with queue and barrier watchers. -/
+structure ContenderWrites (γ : KMNames) : Prop where
+  txn : ∀ t : TxnModel, contenderTxn t → ∀ σ : KVState, γ.W σ.changes →
+    γ.W (kvOpStep (.txn (txnWireOf t)) σ).changes
+  delete : ∀ o : OpFull, ∀ σ : KVState, γ.W σ.changes →
+    γ.W (kvOpStep (.deleteRange (deleteWireOf o)) σ).changes
+
+theorem ContenderWrites.of_fence (γ : KMNames) (P : GoString → Prop)
+    (hW : γ.W = onePutLog P) : ContenderWrites γ where
+  txn := contenderTxn_keep γ P hW
+  delete := by
+    intro o
+    rw [hW]
+    exact onePutLog_step P _ trivial
+
+theorem ContenderWrites.of_writable (γ : KMNames) [KMWritable γ] : ContenderWrites γ where
+  txn _ _ := KMWritable.keep _
+  delete _ := KMWritable.keep _
+
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]

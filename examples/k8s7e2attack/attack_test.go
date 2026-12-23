@@ -27,6 +27,7 @@ import (
 	"k8s.io/apiserver/pkg/storage"
 	etcd3metrics "k8s.io/apiserver/pkg/storage/etcd3/metrics"
 	storagemetrics "k8s.io/apiserver/pkg/storage/metrics"
+	"models.lab/jsoncodec"
 )
 
 // panics runs f and returns the recovered panic value (nil if none).
@@ -435,8 +436,19 @@ type continueToken struct { // continue.go:39-43, field for field (unexported in
 	StartKey        string `json:"start"`
 }
 
+// tokJson is the Lean `encoding.json.tokJson` (Proof/encoding/json/Token.lean), member by member:
+// `jsonQuote` is jsoncodec.AppendString's output, `decI64` jsoncodec.AppendInt's (both proved).
+func tokJson(rv int64, start string) []byte {
+	b := jsoncodec.AppendRaw([]byte{'{'}, `"v":`)
+	b = jsoncodec.AppendRaw(jsoncodec.AppendString(b, "meta.k8s.io/v1"), `,"rv":`)
+	b = jsoncodec.AppendRaw(jsoncodec.AppendInt(b, rv), `,"start":`)
+	return append(jsoncodec.AppendString(b, start), '}')
+}
+
 func TestMarshalToken(t *testing.T) {
-	keys := []string{"", "a", "/x/y\x00", "\xff\xfe", "<>& ", strings.Repeat("k", 1<<20), "\"\\"}
+	keys := []string{"", "a", "/x/y\x00", "\xff\xfe", "a\xc3", "\xed\xa0\x80",
+		"\xf0\x9f\x98\x80", "\u2028\u2029", "\x00\x01\b\f\n\r\t\x1f\x7f", "\ufffd",
+		"<>& ", strings.Repeat("k", 1<<20), "\"\\"}
 	rvs := []int64{0, 1, -1, math.MaxInt64, math.MinInt64}
 	for _, k := range keys {
 		for _, rv := range rvs {
@@ -444,6 +456,9 @@ func TestMarshalToken(t *testing.T) {
 			a, err := json.Marshal(tok)
 			if err != nil {
 				t.Errorf("Marshal error %v", err)
+			}
+			if w := tokJson(rv, k); string(a) != string(w) {
+				t.Errorf("tokJson(%d, %q) = %q, json.Marshal: %q", rv, k, w, a)
 			}
 			b, _ := json.Marshal(tok)
 			if string(a) != string(b) {
@@ -463,6 +478,21 @@ func TestMarshalToken(t *testing.T) {
 			b2, _ := json.Marshal(&continueToken{"meta.k8s.io/v1", rv, k + "x"})
 			if err != nil || got != base64.RawURLEncoding.EncodeToString(b2) {
 				t.Errorf("EncodeContinue mismatch")
+			}
+		}
+	}
+	// every byte, alone and beside every other, and every byte before a multi-byte rune
+	for i := 0; i < 256; i++ {
+		for j := -1; j < 256; j++ {
+			k := string([]byte{byte(i)})
+			if j >= 0 {
+				k += string([]byte{byte(j)})
+			}
+			for _, s := range []string{k, k + "\u2028é"} {
+				a, err := json.Marshal(&continueToken{"meta.k8s.io/v1", -1, s})
+				if w := tokJson(-1, s); err != nil || string(a) != string(w) {
+					t.Fatalf("tokJson(-1, %q) = %q, json.Marshal: %q, %v", s, w, a, err)
+				}
 			}
 		}
 	}

@@ -17,8 +17,8 @@ variable [sem : go.Semantics]
 
 /-- A retry can use a fresh write update when it needs no result. In particular,
 no linear revision token has to survive the commit. -/
-theorem locksWriteAu (γ : KMNames) (P : GoString → Prop) (hW : γ.W = onePutLog P)
-    (op : KVOp) (hop : fenceOp P op) :
+theorem kmWriteAu_ignore (γ : KMNames) (op : KVOp)
+    (hkeep : ∀ σ : KVState, γ.W σ.changes → γ.W (kvOpStep op σ).changes) :
     kmInv (GF := GF) γ ⊢ kvOpAu γ.kv op (fun _ => iprop(True)) := by
   iintro #Hinv
   unfold kvOpAu kvAu
@@ -26,7 +26,7 @@ theorem locksWriteAu (γ : KMNames) (P : GoString → Prop) (hW : γ.W = onePutL
   iauintro
   unfold atomic_acc
   imod (monoListLbOwn_nil (GF := GF) (A := List mvcc.Change) γ.ch) with #Hlb
-  ihave Hau := fence_write_au P γ hW [] op hop $$ [$Hinv $Hlb]
+  ihave Hau := km_write_au γ [] op hkeep $$ [$Hinv $Hlb]
   iunfold kvOpAu1 at Hau
   iunfold kvAu1 at Hau
   ihave Hacc := aupd_aacc $$ Hau
@@ -50,6 +50,11 @@ theorem locksWriteAu (γ : KMNames) (P : GoString → Prop) (hW : γ.W = onePutL
     dsimp only [Std.Tele.app, ULift.down]
     imodintro
     itrivial
+
+theorem locksWriteAu (γ : KMNames) (P : GoString → Prop) (hW : γ.W = onePutLog P)
+    (op : KVOp) (hop : fenceOp P op) :
+    kmInv (GF := GF) γ ⊢ kvOpAu γ.kv op (fun _ => iprop(True)) :=
+  kmWriteAu_ignore γ op (by rw [hW]; exact onePutLog_step P op hop)
 
 /-- Grant and revoke both preserve the protected keys' history. The lease right
 therefore uses the same KV half as the contenders' transactions. -/
