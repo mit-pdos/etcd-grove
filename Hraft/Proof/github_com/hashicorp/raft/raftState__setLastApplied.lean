@@ -33,7 +33,6 @@ theorem github_com.hashicorp.raft.raftState.setLastApplied.wp_proof :
     github_com.hashicorp.raft.raftState.setLastApplied.spec (GF := GF) (hG := hG) := by
   intro r rc x
   wp_start as #Hcell
-  wp_method_call; wp_call
   wp_auto
   wp_apply_core sync.atomic.wp_StoreUint64_nc _ _ $$ [] [-]
   · iPkgInit

@@ -33,7 +33,6 @@ theorem github_com.hashicorp.raft.raftState.getLastSnapshot.wp_proof :
   intro r γ rc i
   wp_start as #His
   ihave #Hm := isRaft_lastLock r γ rc i $$ His
-  wp_method_call; wp_call
   wp_auto
   icases Hm with ⟨%γHm, #Hm⟩
   wp_apply (sync.Mutex.wp_Lock _ _ (lastLockInv r γ rc i)) $$ [$Hm] with ⟨Hown, HL⟩

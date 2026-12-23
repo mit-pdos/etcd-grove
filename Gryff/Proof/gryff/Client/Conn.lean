@@ -275,8 +275,10 @@ theorem gryffnet.Sys.connect.wp_proof (γ : GryffNames GF) (c : Nat) (sp mu cl :
   ihave Hb := slice_array b_ptr _ _ (by decide) $$ b
   rw [show (zero_val (GoArray w8 4)).arr = [W8 0, W8 0, W8 0, W8 0] ++ [] from rfl]
   rw [hid]
-  wp_apply encoding.binary.wp_LittleEndian_PutUint32 _ [W8 0, W8 0, W8 0, W8 0] []
-    (gid c (uint.nat v.gen')) rfl $$ [$Hbin $Hb] as Hb
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
+  wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint32 _ _ [W8 0, W8 0, W8 0, W8 0] [] (gid c (uint.nat v.gen')) rfl $$ [$Hb] as Hb
   isimp at Hp
   ihave #HQ2 : □ gryffWireP γ (replicaOf c) cid ([] ++ [] ++ (u32Le (gid c (uint.nat v.gen')) ++ []))
     $$ []

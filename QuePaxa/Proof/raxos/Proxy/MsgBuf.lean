@@ -117,8 +117,6 @@ theorem marshal_buf (t : Loc) (b : Batch) (mb : Loc) (bs : List w8)
   · iPkgInit
   ihave #Hle := encoding.binary.isInit_access $$ Hbin
   icases Hle with ⟨#Hle, -⟩
-  wp_method_call
-  wp_call
   wp_auto
   have h0 : sint.Z (W64 0) = 0 := rfl
   have h8 : W64 8 - W64 0 = W64 8 := rfl

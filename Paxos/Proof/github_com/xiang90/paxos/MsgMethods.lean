@@ -90,16 +90,6 @@ theorem message.proposalValue.wp_proof (m : message) (h : m.typ' = W64 4) :
   · wp_end
   · exact absurd h Hif
 
-/-- `(&m).number()` (the pointer-receiver wrapper). -/
-theorem wp_number_ptr (l : Loc) (dq : DFrac) (m : message) :
-  {{ isPkgInit (PROP := IProp GF) pkg ∗ l ↦{dq} m }}
-    (App (Val (l @!! go.GoType.PointerType message.ty @!! go!"number")) (Val #()))
-  {{ RET #m.n'; l ↦{dq} m }} := by
-  wp_start as Hl
-  wp_auto
-  wp_apply message.number.wp_proof
-  iapply HΦ $$ Hl
-
 /-- A learner's initial entry for an acceptor: `message{typ: Accept}`. -/
 abbrev lrnInit : GoInterface := interface.mkOk message.ty #({ (zero_val message) with typ' := W64 4 } : message)
 

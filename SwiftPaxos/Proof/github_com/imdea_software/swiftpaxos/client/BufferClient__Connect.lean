@@ -136,9 +136,6 @@ local macro "println" : tactic => `(tactic| (
   · ipureintro; rfl
   iintro %slp ⟨-, -⟩
   (try wp_auto)
-  wp_method_call
-  wp_call
-  (try wp_auto)
   wp_apply wp_Println $$ Hq
   (try wp_auto)))
 
@@ -151,16 +148,15 @@ theorem client.BufferClient.Connect.wp_proofG (facts : swift.handler.ClientPkgFa
     (wp_findClosest : client.Client.findClosest.specI (hG := hG))
     (wp_dial : client.Client.dial.specI (hG := hG)) :
     client.BufferClient.Connect.specG (hG := hG) := by
-  intro b cid maddr mport W γ γc γm γl
-  wp_start as ⟨Hbf, %Haddr, #Hra, %HSS, #Hcs, #Hko, #Hprotos, #Hinv⟩
+  intro b c cid maddr mport W γ γc γm γl
+  wp_start as ⟨#Hc0, Hbf, %Haddr, #Hra, %HSS, #Hcs, #Hko, #Hprotos, #Hinv⟩
   ihave Hbf := (client.bufFresh_unfold _ _ _ _).1 $$ Hbf
   icases Hbf with ⟨%bv, %v, #Hb, Hcl, #Hq, %Hv, %γch, #Hch, Hoch⟩
   obtain ⟨Hcnn, Hseq, Hcid, Hma, Hmp, Hsn, Hfast, Hll, Hmnull, Hdt, Hping, Hsrv⟩ := Hv
   ihave #Hbf := Hb
   iStructNamed Hbf
-  wp_auto
-  wp_method_call
-  wp_call
+  icombine Hc0 Client gives %Hce
+  subst Hce
   wp_auto
   println
   wp_apply wp_dialMaster bv.Client' v W $$ [$Hcl $Hq $Hra] as %m %err Hd

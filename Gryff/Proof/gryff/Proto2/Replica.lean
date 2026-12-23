@@ -124,7 +124,7 @@ theorem replicaProph_intro (γ : ProtoNames) (k : Fin nR) (n : Nat) (p : ProphId
   iexact H3
 
 /-- **One `ResolveU64(x)`** of a handler's event words: open the prophecy, resolve
-(`ProphId.wp_ResolveU64_ptr`: `pvs = #x :: pvs'`), close with `x` resolved. -/
+(`ProphId.wp_ResolveU64`: `pvs = #x :: pvs'`), close with `x` resolved. -/
 theorem replicaProph_resolve (γ : ProtoNames) (k : Fin nR) (p : ProphId) (t : List Ev)
     (ws : List w64) :
     replicaProph γ k p t ws ⊢

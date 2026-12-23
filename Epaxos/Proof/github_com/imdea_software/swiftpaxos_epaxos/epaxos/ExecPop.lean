@@ -446,24 +446,6 @@ theorem ownLbF_mono (γ : EpNames) (i : Nat) (f f' : Nat → Bool) (lbp : Loc) (
       rw [this]
     · exact propHeld_true γ i _ g _
 
-/-- `e.r.ReplyProposeTS(...)` through the embedded framework. -/
-theorem wp_ep_ReplyProposeTS (hRP : replica.Replica.ReplyProposeTS.spec (GF := GF)) (γ : EpNames) (r rr : Loc)
-    (i : Nat) (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (reply wr mu : Loc)
-    (cid : Nat) (o : KvO) (v : List w8) (vsl : GoSlice) (ts : w64) (dq dq' : DFrac) :
-    {{ pkgInit_epaxos (GF := GF) ∗ pkgInit_replica ∗ efld r go!"Replica" ↦□ rr ∗
-        ⌜replyValOk o v ∧ v.length < 2 ^ 16⌝ ∗ isReplicaFw γ rr i L p Rext ∗
-        reply ↦{dq} replica.defs.ProposeReplyTS.mk okTRUE (W32 0) vsl ts ∗ vsl ↦*{dq'} v ∗
-        clientWriter γ i wr cid ∗ replyTok γ i wr ∗ fired γ cid o }}
-      (App (App (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"ReplyProposeTS"))
-        (Val #reply)) (Val #wr)) (Val #mu))
-    {{ RET #(); reply ↦{dq} replica.defs.ProposeReplyTS.mk okTRUE (W32 0) vsl ts ∗ vsl ↦*{dq'} v }} := by
-  wp_start as ⟨#Hrr, %Hv, #Hfw, Hrep, Hvs, #Hcw, Htok, #Hf⟩
-  wp_auto
-  wp_apply (hRP γ rr i L p Rext reply wr mu cid o v vsl ts dq dq') $$ [$Hfw $Hrep $Hvs $Hcw $Htok $Hf]
-  · ipureintro; exact Hv
-  iintro Hpost
-  iapply HΦ $$ Hpost
-
 /-- An instance's bookkeeping field `lb'` with image `o` and per-proposal flags `f`. -/
 def lbRes (γ : EpNames) (i : Nat) (f : Nat → Bool) (yl : Loc) : Option LbRec → IProp GF
   | none => iprop(⌜yl = null⌝)

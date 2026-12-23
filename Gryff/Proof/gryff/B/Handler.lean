@@ -470,99 +470,71 @@ theorem NewEPaxosRMWHandler.wp_proof (k : Fin nR) (r gR : Loc) (id : w64) (nodes
   try wp_auto
   wp_alloc o1 as Hob1
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   iunfold genericBuilt at Hgb
   wp_apply (RegisterRPC_wp' gR id nodes [] cregs _ c1) $$ [Hgb] as %cd1 ⟨Hgb, -⟩
   · iframe; ipureintro; simp
   try wp_auto
   wp_alloc o2 as Hob2
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply (RegisterRPC_wp' gR id nodes _ cregs _ c6) $$ [Hgb] as %cd2 ⟨Hgb, -⟩
   · iframe; ipureintro; simp
   try wp_auto
   wp_alloc o3 as Hob3
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   wp_apply (RegisterRPC_wp' gR id nodes _ cregs _ c2) $$ [Hgb] as %cd3 ⟨Hgb, -⟩
   · iframe; ipureintro; simp
   try wp_auto
   wp_alloc o4 as Hob4
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply (RegisterRPC_wp' gR id nodes _ cregs _ c7) $$ [Hgb] as %cd4 ⟨Hgb, -⟩
   · iframe; ipureintro; simp
   try wp_auto
   wp_alloc o5 as Hob5
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   wp_apply (RegisterRPC_wp' gR id nodes _ cregs _ c8) $$ [Hgb] as %cd5 ⟨Hgb, -⟩
   · iframe; ipureintro; simp
   try wp_auto
   wp_alloc o6 as Hob6
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply (RegisterRPC_wp' gR id nodes _ cregs _ c3) $$ [Hgb] as %cd6 ⟨Hgb, -⟩
   · iframe; ipureintro; simp
   try wp_auto
   wp_alloc o7 as Hob7
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   wp_apply (RegisterRPC_wp' gR id nodes _ cregs _ c9) $$ [Hgb] as %cd7 ⟨Hgb, -⟩
   · iframe; ipureintro; simp
   try wp_auto
   wp_alloc o8 as Hob8
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply (RegisterRPC_wp' gR id nodes _ cregs _ c4) $$ [Hgb] as %cd8 ⟨Hgb, -⟩
   · iframe; ipureintro; simp
   try wp_auto
   wp_alloc o9 as Hob9
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   wp_apply (RegisterRPC_wp' gR id nodes _ cregs _ c5) $$ [Hgb] as %cd9 ⟨Hgb, -⟩
   · iframe; ipureintro; simp
   try wp_auto
   wp_alloc o10 as Hob10
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply (RegisterRPC_wp' gR id nodes _ cregs _ c10) $$ [Hgb] as %cd10 ⟨Hgb, -⟩
   · iframe; ipureintro; simp
   try wp_auto
   wp_alloc o11 as Hob11
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   wp_apply (RegisterRPC_wp' gR id nodes _ cregs _ c11) $$ [Hgb] as %cd11 ⟨Hgb, -⟩
   · iframe; ipureintro; simp
   try wp_auto
   wp_alloc o12 as Hob12
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply (RegisterRPC_wp' gR id nodes _ cregs _ c12) $$ [Hgb] as %cd12 ⟨Hgb, -⟩
   · iframe; ipureintro; simp
   try wp_auto
   wp_alloc o13 as Hob13
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply (RegisterRPC_wp' gR id nodes _ cregs _ c13) $$ [Hgb] as %cd13 ⟨Hgb, -⟩
   · iframe; ipureintro; simp
   try wp_auto
   wp_alloc o14 as Hob14
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   wp_apply (RegisterRPC_wp' gR id nodes _ cregs _ c14) $$ [Hgb] as %cd14 ⟨Hgb, -⟩
   · iframe; ipureintro; simp

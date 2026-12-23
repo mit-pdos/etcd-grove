@@ -49,12 +49,10 @@ theorem ConcurrentMap.CountV.wp_proof : ConcurrentMap.CountV.spec (GF := GF) := 
     icases (BigSepL.bigSepL_lookup_acc hp).1 $$ Htoks with ⟨Htok, Hback⟩
     iunfold shardTok at Htok
     icases Htok with ⟨%mp, #Hitems, Htok⟩
-    wp_method_call; wp_call
     wp_apply sync.RWMutex.wp_RLock $$ [$Htok] as ⟨Hrl, HP⟩
     iunfold shardP at HP
     icases HP with ⟨%M, HM, Hgi, #HR⟩
     wp_apply (wp_map_len_lt (K := GoString) (V := GoInterface)) $$ [$HM] as ⟨HM, -⟩
-    wp_method_call; wp_call
     wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl HM Hgi] as Htok
     · inext; iunfold shardP; iexists M; iframe HM Hgi HR
     ihave Htoks := Hback $$ %p [Htok]

@@ -130,11 +130,6 @@ theorem NewClient.wp_proofI (facts : ClientPkgFacts)
   rw [hdt]
   ihave #Hbf := Hb
   iStructNamed Hbf
-  wp_method_call
-  wp_call
-  wp_auto
-  wp_method_call
-  wp_call
   wp_auto
   wp_apply wp_reg H bv.Client' t v.readers' v.replicas' rds l ov $$
     [$readers $Hrds $replicas $Hl $dt $Hov $Htbl $Hrdends]
@@ -147,29 +142,11 @@ theorem NewClient.wp_proofI (facts : ClientPkgFacts)
   · ipureintro; rfl
   iintro %sl1 ⟨-, -⟩
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply wp_Println $$ Hq
   wp_apply wp_slice_literal
   isplitr
   · ipureintro; rfl
   iintro %sl2 ⟨-, -⟩
-  wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
-  wp_method_call
-  wp_call
   wp_auto
   wp_apply wp_Println $$ Hq
   -- the handler's context and state

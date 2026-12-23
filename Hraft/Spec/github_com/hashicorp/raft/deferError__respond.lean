@@ -2,7 +2,7 @@
 Ported from dsverify-lab examples/hraft/proof/HrVerify/Spec/github_com/hashicorp/raft/deferError__respond.lean (241f27e).
 -/
 /-
-`raft.(*deferError).respond`'s spec (raft-internal interface, notes/raft-iface.md). (stage 2, REPL-4: on any `*deferError`; through `*logFuture`, `*verifyFuture`, `*leadershipTransferFuture` by promotion, e.g. `deferError.respond_logFuture`.) With the responder side and an answer meeting its predicate (the first time), or after a response (a no-op).
+`raft.(*deferError).respond`'s spec (raft-internal interface, notes/raft-iface.md). (stage 2, REPL-4: on any `*deferError`: the futures' promoted calls are made on the one they embed.) With the responder side and an answer meeting its predicate (the first time), or after a response (a no-op).
 -/
 module
 
@@ -25,7 +25,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- `(*deferError).respond` on the `*deferError` `d` (stage 2, REPL-4: any `*deferError`, e.g.
-`triggerDeferErrorCh`'s; the futures' promoted calls are its instances, `deferError.respond_logFuture`):
+`triggerDeferErrorCh`'s; the futures' promoted calls are made on the `deferError` they embed):
 with the responder side and an answer meeting its predicate (the first time), or after a response
 (a no-op). -/
 abbrev github_com.hashicorp.raft.deferError.respond.spec : Prop :=

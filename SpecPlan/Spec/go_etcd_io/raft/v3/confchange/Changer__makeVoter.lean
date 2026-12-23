@@ -31,11 +31,11 @@ variable [package_sem : go_etcd_io.raft.v3.confchange.Assumptions]
 
 /-- (internal) Makes `id` an incoming voter. -/
 def Changer.makeVoter.spec : Prop :=
-  ∀ (p : Loc) (dqp : DFrac) (chg : go_etcd_io.raft.v3.confchange.Changer) (B : Base)
+  ∀ (chg : go_etcd_io.raft.v3.confchange.Changer) (B : Base)
     (cfgp : Loc) (trk : GoMap) (m : Membership) (id : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dqp} chg ∗ ccWork B cfgp trk m ∗ ⌜BaseOf chg B⌝ }}
-    (App (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.raft.v3.confchange.Changer.ty @!! go!"go.etcd.io/raft/v3/confchange.makeVoter")) (Val #cfgp)) (Val #trk)) (Val #id))
-  {{ RET #(); p ↦{dqp} chg ∗ ccWork B cfgp trk (makeVoter id m) }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ ccWork B cfgp trk m ∗ ⌜BaseOf chg B⌝ }}
+    (App (App (App (Val (chg @!! go_etcd_io.raft.v3.confchange.Changer.ty @!! go!"go.etcd.io/raft/v3/confchange.makeVoter")) (Val #cfgp)) (Val #trk)) (Val #id))
+  {{ RET #(); ccWork B cfgp trk (makeVoter id m) }}
 
 end spec
 end ConfChange

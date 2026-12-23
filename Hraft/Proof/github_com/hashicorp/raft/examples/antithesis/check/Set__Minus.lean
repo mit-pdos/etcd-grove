@@ -61,8 +61,6 @@ theorem Set.Minus.wp_proof (wp_Has : Set.Has.spec (GF := GF) (hG := hG)) :
       · iexact Hxs
       ipureintro; exact Hz
     try wp_auto
-    rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_Has tl ys z $$ [Ht]
     · iexact Ht
     have htake : xs.take (sint.nat (n + W64 1)) = xs.take (sint.nat n) ++ [z] := by

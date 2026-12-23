@@ -278,8 +278,8 @@ theorem replica.Replica.initiateStateTransfer.wp_proof (H : replica.Hyps (GF := 
       icases ownSlice_elem_acc (sint.Z tgt) pm _ _ ms (by word)
         (by rw [show (sint.Z tgt).toNat = uint.nat tgt by word]; exact Hpm_lookup) $$ Hmsf
         with ⟨#Hel, -⟩
-      wp_apply (H.wp_String_ptr _ _ pm) $$ [Hel] as -
-      · iexact Hel
+      wp_auto
+      wp_apply (H.wp_String pm)
       wp_log
       wp_join_done
   iapply HΦ

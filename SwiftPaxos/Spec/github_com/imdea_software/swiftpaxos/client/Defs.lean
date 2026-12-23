@@ -127,6 +127,18 @@ theorem bufFresh_unfold (b : Loc) (cid : w32) (maddr : GoString) (mport : w64) :
     ∃ γch : ChanNames, isChan bv.Reply' γch Loc ∗ ownChan γch Loc (ChanState.Buffered [])) := by
   unfold bufFresh; exact .rfl
 
+/-- A fresh buffer client's embedded `*Client`, for its promoted methods. -/
+theorem bufFresh_client (b : Loc) (cid : w32) (maddr : GoString) (mport : w64) :
+    bufFresh b cid maddr mport ⊢ bufFresh b cid maddr mport ∗
+      ∃ c : Loc, b.[client.BufferClient, go!"Client"] ↦□ c := by
+  unfold bufFresh
+  iintro ⟨%bv, %v, #Hb, H⟩
+  isplitl [H]
+  · iexists bv, v; iframe Hb H
+  ihave #Hbf := Hb
+  iStructNamed Hbf
+  iexists _; iframe Client
+
 /-- One replica's end of a connected client: none (the master listed it as not alive), or a
 connection of kind `client cid` to a replica's port with its reader (`bufio`, at the stream's
 start, protocol `sp.outQ`) and writer (protocol `sp.inP`, nothing written). -/
@@ -251,6 +263,18 @@ theorem failed_unfold (b : Loc) :
     ∃ srvs : List GoInterface, v.servers' ↦* srvs ∗
       [∗list] s ∈ srvs, ⌜s = interface.nil⌝ ∨ ∃ c side, net.rpc.connIface s c side) := by
   unfold failed; exact .rfl
+
+/-- A failed buffer client's embedded `*Client`, for its promoted methods. -/
+theorem failed_client (b : Loc) :
+    failed b ⊢ failed b ∗
+      ∃ c : Loc, b.[client.BufferClient, go!"Client"] ↦□ c := by
+  unfold failed
+  iintro ⟨%bv, %v, #Hb, H⟩
+  isplitl [H]
+  · iexists bv, v; iframe Hb H
+  ihave #Hbf := Hb
+  iStructNamed Hbf
+  iexists _; iframe Client
 
 end failed
 

@@ -78,16 +78,12 @@ theorem replica.QuorumSystem.BallotAt.wp_proof : replica.QuorumSystem.BallotAt.s
 
 theorem replica.QuorumSystem.NumAQ.wp_proof : replica.QuorumSystem.NumAQ.spec := by
   intro sys N l
-  wp_start as ⟨#Hs, %Hl⟩
-  iunfold isQS at Hs
-  icases Hs with ⟨%qs, #Hs, #Hqs⟩
-  wp_auto
-  wp_method_call
+  wp_start as ⟨#Hqs, %Hl⟩
   wp_auto
   iunfold qsIs at Hqs
   icases Hqs with ⟨%HN, #Hqs⟩
   have hl : (sint.Z l).toNat < N := by omega
-  ihave Hacc := qsOwn_acc qs N (lqs N) DFrac.discard _ hl $$ Hqs
+  ihave Hacc := qsOwn_acc sys.qs' N (lqs N) DFrac.discard _ hl $$ Hqs
   icases Hacc with ⟨%m, %p, #Hm, %Hp, %Hdom, #Hl, -⟩
   have hl32 : w32n (sint.Z l).toNat = l := by
     unfold w32n; rw [Int.toNat_of_nonneg Hl.1]; word
@@ -105,16 +101,9 @@ theorem replica.QuorumSystem.NumAQ.wp_proof : replica.QuorumSystem.NumAQ.spec :=
 theorem replica.QuorumSystem.AQ.wp_proof (wp_AQ : replica.QuorumSet.AQ.spec) :
     replica.QuorumSystem.AQ.spec := by
   intro sys N b
-  wp_start as ⟨#Hs, %Hb⟩
-  iunfold isQS at Hs
-  icases Hs with ⟨%qs, #Hs, #Hqs⟩
+  wp_start as ⟨#Hqs, %Hb⟩
   wp_auto
-  wp_method_call
-  wp_auto
-  wp_method_call
-  wp_auto
-  rw [show ({ qs' := qs, ballots' := slice.nil } : replica.QuorumSystem).qs' = qs from rfl]
-  wp_apply (wp_AQ qs N b) $$ [$Hqs] as %q #Hq
+  wp_apply (wp_AQ sys.qs' N b) $$ [$Hqs] as %q #Hq
   · ipureintro; exact Hb
   iapply HΦ $$ Hq
 

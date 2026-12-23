@@ -120,9 +120,6 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
   have hns : 1 ≤ D.ns ∧ D.ns ≤ maxServers ∧ 1 ≤ D.nc ∧ D.nc ≤ maxClients := by
     simp only [Deployment.ns, Deployment.nc, maxServers, maxClients]; omega
   wp_apply (wp_map_make1 (K := GoString) (V := Bool)) as %mp Hm
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (wp_Addrs v D) as %sl Hsl
   · iframe #
   imod ownSlice_persist _ _ _ $$ Hsl with #Hsl

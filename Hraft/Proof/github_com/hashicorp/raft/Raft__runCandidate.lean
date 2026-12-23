@@ -23,7 +23,6 @@ public import Hraft.Spec.github_com.hashicorp.raft.Raft__setState
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__config
 public import Hraft.Spec.github_com.hashicorp.raft.randomTimeout
 public import Hraft.Spec.github_com.hashicorp.raft.deferError__respond
-public import Hraft.Proof.github_com.hashicorp.raft.DeferRespond
 public import Hraft.Proof.github_com.hashicorp.raft.main.CfgReq
 public import Hraft.Proof.github_com.hashicorp.raft.handlers.Elect
 public import Hraft.Proof.github_com.hashicorp.raft.DurHelpers
@@ -860,7 +859,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
       unfold ccfP
       icases Hf with ⟨%rq, %lv, %t, %v0, -, -, -, -, -, Hde⟩
       wp_auto
-      wp_apply (deferError.respond_ccFuture wp_respond f cfgChangeQ eNL) $$ [Hde] with -
+      wp_apply (wp_respond ((f.[configurationChangeFuture, go!"logFuture"]).[logFuture, go!"deferError"]) cfgChangeQ eNL) $$ [Hde] with -
       · ileft; iframe
         unfold cfgChangeQ
         iright; ileft; iexists RaftErr.notLeader; iexact HeNL
@@ -882,7 +881,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
       icases Hv with (⟨%d, %n, %lv, %tm, Hlog, %Hty, #Hdata, -, Hresp, Hdisp, Hde, Hop⟩ |
         ⟨%lv, %tm, %sc, Hlog, %Hty, #Hdata, -, Hresp, Hdisp, #Hsc, Hde⟩)
       · wp_auto
-        wp_apply (deferError.respond_logFuture wp_respond v (futQ γ rc v d n) eNL) $$ [Hde Hop] with -
+        wp_apply (wp_respond (v.[logFuture, go!"deferError"]) (futQ γ rc v d n) eNL) $$ [Hde Hop] with -
         · ileft; iframe
           unfold futQ
           ileft; iframe; ileft; iframe #
@@ -896,7 +895,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         iexact Hphase
       ihave %HnNL := isRaftErr_nonnil RaftErr.notLeader eNL $$ HeNL
       wp_auto
-      wp_apply (deferError.respond_logFuture wp_respond v (barrierQ γ rc i sc) eNL) $$ [Hde] with -
+      wp_apply (wp_respond (v.[logFuture, go!"deferError"]) (barrierQ γ rc i sc) eNL) $$ [Hde] with -
       · ileft; iframe
         unfold barrierQ
         ileft; ipureintro; exact HnNL
@@ -974,7 +973,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         DFrac.discard) $$ [$Hcfgs $Hss2 $Hls] as %cf ⟨Hcfgs, -, -, Hcs, %Hci⟩
       ihave Hm := Hm $$ Hcfgs
       imod ownSlice_persist $$ Hcs with #Hcs
-      wp_apply (deferError.respond_cfgFuture wp_respond f (cfgReqQ γ rc i f x) interface.nil)
+      wp_apply (wp_respond (f.[configurationsFuture, go!"deferError"]) (cfgReqQ γ rc i f x) interface.nil)
         $$ [Hde Hcf] with -
       · ileft; iframe
         unfold cfgReqQ
