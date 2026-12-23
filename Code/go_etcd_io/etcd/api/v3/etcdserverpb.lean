@@ -272,6 +272,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   _Maintenance_Status_Handler_unfold : FuncUnfold _Maintenance_Status_Handler [] _Maintenance_Status_Handler.impl
   _Maintenance_Defragment_Handler_unfold : FuncUnfold _Maintenance_Defragment_Handler [] _Maintenance_Defragment_Handler.impl
   _Maintenance_HashKV_Handler_unfold : FuncUnfold _Maintenance_HashKV_Handler [] _Maintenance_HashKV_Handler.impl
+  _Maintenance_Snapshot_Handler_unfold : FuncUnfold _Maintenance_Snapshot_Handler [] _Maintenance_Snapshot_Handler.impl
   _Maintenance_MoveLeader_Handler_unfold : FuncUnfold _Maintenance_MoveLeader_Handler [] _Maintenance_MoveLeader_Handler.impl
   _Maintenance_Downgrade_Handler_unfold : FuncUnfold _Maintenance_Downgrade_Handler [] _Maintenance_Downgrade_Handler.impl
   NewAuthClient_unfold : FuncUnfold NewAuthClient [] NewAuthClient.impl
@@ -535,6 +536,7 @@ attribute [instance] Assumptions.Metadata_instance
   Assumptions._Maintenance_Status_Handler_unfold
   Assumptions._Maintenance_Defragment_Handler_unfold
   Assumptions._Maintenance_HashKV_Handler_unfold
+  Assumptions._Maintenance_Snapshot_Handler_unfold
   Assumptions._Maintenance_MoveLeader_Handler_unfold
   Assumptions._Maintenance_Downgrade_Handler_unfold
   Assumptions.NewAuthClient_unfold

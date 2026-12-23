@@ -66501,3 +66501,156 @@ copy, membership visitor and restore body still need proofs. In particular
 the current backend UnsafeForEach contract requires unchanged writer state
 from the visitor, while membership trimming deletes visited keys.
 No workload, trusted specification or registration changed.
+
+### 2026-12-23, #102 item 2, restoring the copied bytes
+
+SnapshotCopyLinked proves the file operations in copyAndVerifyDB under
+the existing filesystem contracts. The source fits the modeled ext4 seek
+limit. Seeking back 32 bytes from the end reaches the trailer. One Read
+may return a prefix even with a nil error. The proof records the prefix
+and the untouched zero suffix because etcdutl ignores the count. Rewinding
+uses the existing SeekStart rule at offset zero.
+
+The destination name must be absent. O_RDWR | O_CREATE with mode 0600 then
+gives an empty file at offset zero. A failed open may still create a file.
+The plain and locked source paths through io.Copy share the same File.WriteTo
+proof. Successful copying of the rewound source gives the entire image,
+including the checksum. The following SeekEnd supplies the signed offset
+for SnapshotRestoreLinked's Truncate and selects the checksum branch.
+
+These are library proofs. The directory setup, checksum calculation and
+comparison, membership trim and enclosing restore body remain open.
+No workload, trust base or translation changed.
+
+### 2026-12-23, #102 item 2, sending the measured snapshot
+
+The two schema storage version readers now let their caller retain
+the result of a successful parse across RUnlock. The existing contracts
+are corollaries. SnapshotVersionLinked proves that the empty fallback and
+the rendered version are valid UTF-8 and fit in a snapshot frame. The
+version read can precede a database change.
+
+SnapshotSendLinked proves both srv.Send calls using the gRPC send token.
+The server provides delivery evidence before sending, so a racing client
+may consume the frame right away. Only the separate checksum frame proves
+the restore condition. If Send fails, the actual queue can still include
+the frame. In that case the proof retains its evidence along with the
+error facts needed for togRPCError. The digest function is a parameter.
+
+The enclosing method, concrete hash operations, registration and the
+workload are separate. No trusted declaration changed.
+
+### 2026-12-23, #102 item 2, snapshot stream dispatch and message stores
+
+The generated _Maintenance_Snapshot_Handler receives the request and
+forwards a wrapped stream. SnapshotDispatchLinked instantiates its proof
+with the snapshot messages. The service must still establish its own
+method contract. The raw stream starts with empty queues and supplies the
+same delivery predicate used in SnapshotSendLinked.
+The incoming request can carry a one-use payment for the backend commit.
+The service returns the reusable handler resources separately.
+
+SnapshotStoreLinked proves ReqSat and RepSat plus CodecOkE for the two
+messages. The literal request starts empty. A response may have a header.
+The server constructs fresh literals, so both unknown-field lists are
+empty. This matters because the modeled store writes just the public
+fields. The wire decoder still preserves received unknown fields. Both
+server sends now consume the stream with this stronger sender condition.
+
+No registration or workload changed. The translated function adds one
+FuncUnfold field to etcdserverpb.Assumptions.
+
+### 2026-12-23, #102 item 2, maintenance snapshot authorization
+
+SnapshotAuthLinked uses the context available on an intercepted server
+stream. Its admin check needs Done and the token from incoming metadata.
+It retains the complete verdict and returns the read resource on either
+path. A denied request returns the translated gRPC error without calling
+the inner service. An allowed request passes the stream, request payment
+and original service resources to the inner Snapshot method.
+
+The theorem assumes an inner service and the ability to borrow the read
+resource from its reusable state. It proves the same service predicate
+for the wrapper, which implements MaintenanceServer. The translated
+inner method, registration and workload are separate work.
+
+### 2026-12-23, #102 item 2, the snapshot reader
+
+PipeReadLeafLinked gives the reader the concrete pointer and Error
+method for the pipe's default errors. The writer retains its prior
+contract. SnapshotPipeLinked carries the reader facts across Size and
+ReadFull. A short read can replace EOF with ErrUnexpectedEOF, so the
+proof obtains that error's concrete value from the io package.
+
+SnapshotErrorsLinked derives the two pointer comparisons used by
+Maintenance.Snapshot and the input to togRPCError on a read failure.
+The contract still allows short reads. No statement about eventual
+progress of either goroutine, registration or trusted change is needed.
+
+### 2026-12-23, #102 item 2, deleting the sole member during iteration
+
+TrimMembershipFromBackend deletes the key under its cursor. The general
+ForEach contract requires an unchanged transaction. For the one-voter
+backup the pinned implementation can be proved directly. The committed
+bucket has at most one entry by the locked session's tracking invariant.
+Its root cannot be a branch. After the sole deletion the cursor can still
+see a page with one entry or the materialized node with none. Next returns
+two nil slices in both cases. The new proof consumes that cursor.
+
+Both UnsafeDelete layers now have a variant retaining bucket generations.
+The old results follow by hiding the generations. The specialized
+UnsafeForEach proof lends the whole batch lock to the visitor and takes
+it back with the deletion reflected. The transaction protects the key
+bytes for the logging call after deletion. For an empty removed-members
+bucket the ordinary contract suffices.
+
+TrimSessionLinked proves the resources for the lock and deferred unlock
+under these membership assumptions. The general API, workloads and
+trusted declarations are unchanged. The schema method itself is separate.
+
+### 2026-12-23 — Backup membership trim for one voter (#102 item 2)
+
+The translated schema method now has a linked proof in
+`TrimMembershipLinked`. It starts with one ID in members and none in
+members_removed. The callback deletes the member, parses the original
+key and logs the ID while the transaction still owns the bytes. The
+second visitor never runs. The deferred unlock returns the open backend
+share and both empty membership buckets. This is a statement about the
+batch view. It does not claim that the batch has already reached disk.
+
+The proof uses the existing API for locking outside apply. It neither
+requires nor establishes safe iteration after arbitrary cursor mutation
+on a multi-member bucket. No backup workload or SCW changes here.
+
+### 2026-12-23 — Restore checksum input (#102 item 2)
+
+SnapshotHashLinked proves io.Copy from the rewound database file to a
+writer that accepts each chunk in full. The writer implements neither
+syscall.Conn nor io.ReaderFrom. File.WriteTo falls back to the ordinary
+copy loop. Each iteration returns the borrowed buffer for the next Read.
+Even a failed read leaves the offset, byte count and accumulated prefix
+in agreement.
+
+On success, the existing RestoreInput gives the exact trailer expected
+from Sum(nil). The original image and receipt separately recover the
+bbolt file predicate. Write and Sum remain explicit hypotheses. Neither
+the hash implementation nor a claim about collisions enters the proof.
+This does not prove that the initial read of the trailer returned all
+32 bytes. That read can be short.
+
+### 2026-12-23, #102 item 2, backend lookup and restore trailer
+
+SnapshotAccessLinked instantiates the two lookups with EtcdServer.Backend.
+A named reader and a share of the current backend identify the same
+database across calls. The share also identifies the write budget that
+can pay for one forced commit. The metadata reader follows from the
+published backend facts. The admin check can borrow its reader from
+srvRdCall. Access can be borrowed while holding srvBeOwn. This leaves
+open how a concurrent handler obtains its own share during replacement.
+
+SnapshotTrailerLinked proves the buffer contents and new offset for
+the single read into a fresh checksum buffer. The file model permits a
+successful short read. The bytes after the prefix stay zero, so agreement
+with the expected digest then requires the omitted bytes to be zero.
+Neither the checksum implementation nor comparison is assumed correct
+by these lemmas. No registration, workload or trusted change.

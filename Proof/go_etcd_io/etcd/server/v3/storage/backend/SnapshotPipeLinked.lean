@@ -7,7 +7,7 @@ snapshot as soon as WriteTo returns, before closing the pipe.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotExactLinked
-public import Proof.io.PipeExactLinked
+public import Proof.io.PipeReadLeafLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotBytes
 import Proof.go_etcd_io.bbolt.MeasuredAlignment
 
@@ -44,7 +44,7 @@ def forReader (sp pr : Loc) (D : Data) (γ : GName) (T size : Nat) (π : Names) 
   let R := deposit (GF := GF) sp D γ T
   let r : GoInterfaceOk := ⟨go.GoType.PointerType PipeReader.ty, #pr⟩
   iprop(measuredShare sp D γ (1 : Qp).half T size ∗
-    io.readerStream r (reader π R size (image D T)) (fun _ => http.errStrOk) ∗
+    io.readerStream r (reader π R size (image D T)) (fun _ => readLeaf) ∗
     (R ={⊤}=∗ reader π R size (image D T) [] ∗ io.rcCloseOk (GoInterface.ok r)))
 
 omit [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] in
@@ -67,7 +67,8 @@ theorem wp_measured (sp : Loc) (D : Data) (γ : GName) (T size : Nat) (hs : 0 < 
     {{ (pr pw : Loc), RET (PairV #pr #pw);
       ∃ π, forWriter sp pw D γ T size π ∗ forReader sp pr D γ T size π }} := by
   iintro %Φ ⟨#Hio, Hw, Hr⟩ HΦ
-  wp_apply wp_pipe_snapshot (deposit sp D γ T) size (image D T) hs $$ Hio as %pr %pw ⟨%π, He⟩
+  ihave #Hdefaults := defaults_leaf $$ Hio
+  wp_apply wp_pipe_exact (deposit sp D γ T) size (image D T) http.errStrOk readLeaf hs $$ [$Hio $Hdefaults] as %pr %pw ⟨%π, He⟩
   iunfold ends at He
   icases He with ⟨#Hwok, Hw0, #Hwc, #Hstream, Hdep⟩
   iapply HΦ
@@ -108,16 +109,16 @@ theorem wp_ReadFull (sp pr : Loc) (D : Data) (γ : GName) (T size : Nat) (π : N
         globalAddr _root_.Perennial.io.EOF ↦□ eof ∗
         globalAddr _root_.Perennial.io.ErrUnexpectedEOF ↦□ ueof ∗
         io.readerStream ⟨go.GoType.PointerType PipeReader.ty, #pr⟩
-          (reader π (deposit sp D γ T) size (image D T)) (fun _ => http.errStrOk) ∗
+          (reader π (deposit sp D γ T) size (image D T)) (fun _ => readLeaf) ∗
         reader π (deposit sp D γ T) size (image D T) bs ∗ b ↦* xs }}
       (App (App (Val (@! _root_.Perennial.io.ReadFull))
         (Val #(interface.mkOk (go.GoType.PointerType PipeReader.ty) #pr))) (Val #b))
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
       ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length ∧
         bs.length + ys.length ≤ size ∧ (size ≤ bs.length + ys.length → image D T (bs ++ ys))⌝ ∗
-        io.readFullRes (fun _ => http.errStrOk) eof ueof bs ys xs.length err ∗
+        io.readFullRes (fun _ => readLeaf) eof ueof bs ys xs.length err ∗
         b ↦* (ys ++ xs.drop ys.length) ∗ reader π (deposit sp D γ T) size (image D T) (bs ++ ys) }} :=
-  io.PipeExact.wp_readFull pr π (deposit sp D γ T) size (image D T) http.errStrOk
+  io.PipeExact.wp_readFull pr π (deposit sp D γ T) size (image D T) readLeaf
     bs b xs eof ueof (by unfold bbolt.boltMaxMapSize at hsize; omega)
 
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
@@ -130,7 +131,7 @@ theorem wp_Size (sp pr : Loc) (D : Data) (γ : GName) (T size : Nat) (π : Names
     {{ (n : w64), RET #n;
       ⌜sint.Z n = size ∧ sint.Z n < 2 ^ 62⌝ ∗
       io.readerStream ⟨go.GoType.PointerType PipeReader.ty, #pr⟩
-        (reader π (deposit sp D γ T) size (image D T)) (fun _ => http.errStrOk) ∗
+        (reader π (deposit sp D γ T) size (image D T)) (fun _ => readLeaf) ∗
       reader π (deposit sp D γ T) size (image D T) [] ∗
       io.rcCloseOk (interface.mkOk (go.GoType.PointerType PipeReader.ty) #pr) }} := by
   iintro %Φ ⟨#Hbe, Hr⟩ HΦ
