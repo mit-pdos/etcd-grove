@@ -4,10 +4,11 @@
 `a6650bcb13a0` (the pin at the time), protobuf-go v1.36.12, zap v1.28.0, go1.27.3, `-race`. The verdicts are of the axioms as on `lean` that day.
 
 **State, 2026-12-23** (branch `p2-as-stats-land/2026-12-23`):
-- `txnRequestStringer.String.implOk`: **fixed on this branch**. No exported theorem changes: since landing B1 (#91) the server's `Txn` takes the
+- `txnRequestStringer.String.implOk`: **fixed on this branch**; approved by coordinator-E (#102, 8003388412). No exported theorem changes: since landing B1 (#91) the server's `Txn` takes the
   frozen request (`txnReqFrozen`, `txnReqHidden`), which gives the new premise.
-- `RangeRequest.String.implOk`: still false. Its fix is prepared on `p2-as-strfix/2026-12-22`; it adds a premise to eight exported theorems, so it
-  waits for Upamanyu.
+- `RangeRequest.String.implOk`: **fixed** on `p2-as-rangestr/2026-12-23`. Eight exported theorems gain the premise; coordinator-E (#102, 8003457023):
+  the B1 ruling (#91, 7988607820) covers them. The rows await its approval; the statements, old
+  and new, and the walk: `string-unknown-fields-range.md`.
 - `proto.MarshalIRR.coreOk`: gone (landing B1: a theorem, over well-formed unknown fields).
 
 Tests: `string-unknown-fields-gotest/`. `strfix_test.go.txt` goes to `server/strfixtest/strfix_test.go` of an etcd checkout at the
@@ -50,13 +51,16 @@ So the premise `ufWire` is what a decoded request meets.
 
 ## The fix
 
-Each axiom takes one more premise, the frozen message: `∃ rc, EtcdPb.txnReqRoC r rc` (here), `∃ rc, EtcdPb.rangeReqRoC r rc` (the other branch). It has `ufWire`
+Each axiom takes one more premise, the frozen message: `∃ rc, EtcdPb.txnReqRoC r rc` (here), `∃ rc, EtcdPb.rangeReqRoC r rc` (the range). It has `ufWire`
 of the unknown fields at every level, which is what the decoder leaves and what `marshalUnknown` needs. It asks a little more than the stringer
 reads: a transaction's own unknown fields and a put's are not formatted. Each axiom claims less than before.
 
 **The transaction's path.** `NewLoggableTxnRequest.spec` and `txn.WarnOfExpensiveReadOnlyTxnRequest.spec` take the premise; their only caller,
 `EtcdServer.Txn`, has it from `txnReqFrozen`. Nothing above `EtcdServer.Txn.spec` changes.
 
-**The range's path.** `EtcdServer.Range` takes only the visible fields (`txn.rangeRequestIs`), and so do `kvRangeOk` and the theorems that state it:
+**The range's path.** `EtcdServer.Range` and `kvServer.Range` take the premise beside the visible fields (`txn.rangeRequestIs`), and so do `kvRangeOk` and the
+theorems that state it:
 `v3rpc.{range_end_to_endM, range_end_to_endNR, range_handler, clientPortTable_ok, client_port_mediated, raftKV_serverM}` and
-`CorruptionCheck.{wp_Server_maintenance, wp_ServeAt_maintenance}`. They are false of Go for the reason above, so no true axiom leaves them as they are.
+`CorruptionCheck.{wp_Server_maintenance, wp_ServeAt_maintenance}`. They were false of Go for the reason above, so no true axiom
+leaves them as they were. The served handler has it from the received request (`pbRangeRequest`'s `recv`, which gives the frozen message as the
+other KV requests' models do); `/health` and `/readyz` and the single-process examples prove it of the request they build.

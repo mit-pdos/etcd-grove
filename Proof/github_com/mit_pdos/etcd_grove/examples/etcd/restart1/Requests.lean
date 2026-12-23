@@ -4,9 +4,9 @@
 
 - `putRequestIs_alloc`, `rangeRequestIs_alloc`: a request the program allocates
   (`&pb.PutRequest{...}`, `&pb.RangeRequest{...}`) denotes its operation (`txn.putRequestIsU`, its nil
-`unknownFields` included, and what `proto.Marshal` needs, `putReqMarshalOk`: there are none, and it is small;
-`txn.rangeRequestIs`, and the frozen message, `EtcdPb.rangeReqRoC`, which its `String()` needs: it has no unknown
-fields): its fields made read-only, and the size cache in its invariant. (The
+  `unknownFields` included, and what `proto.Marshal` needs, `putReqMarshalOk`: there are none, and it is small;
+  `txn.rangeRequestIs`, and the frozen message, `EtcdPb.rangeReqRoC`, which its `String()` needs: it has no unknown
+  fields): its fields made read-only, and the size cache in its invariant. (The
   server's requests otherwise arrive decoded by gRPC's model.)
 - `bgCtx_facts`: the context `context.WithTimeout(context.Background(), _)` returns (a child of
   `Background()`, `ctxValueFrom`) carries the library's keys (`context.libCtxOk`) and no span

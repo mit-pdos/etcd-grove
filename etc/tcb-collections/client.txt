@@ -82,7 +82,7 @@ axiom storage.NewBackendQuota.wp_proof 11108144602461285311
 axiom streamKeyFromCtx.implOk 7897464185584981039
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
-axiom txnRequestStringer.String.implOk 12866005414093814514
+axiom txnRequestStringer.String.implOk 11947497170324450542
 axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844

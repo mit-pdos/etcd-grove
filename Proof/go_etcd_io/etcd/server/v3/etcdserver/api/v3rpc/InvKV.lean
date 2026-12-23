@@ -44,6 +44,7 @@ package's `applyErrIs`, a safe map key, an `Error()` that returns).
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 -- `InvServer`'s high-priority `TypeRepr` of `EtcdServer`: without it `NewKVServer` finds
