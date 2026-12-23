@@ -66507,3 +66507,34 @@ for SnapshotRestoreLinked's Truncate and selects the checksum branch.
 These are library proofs. The directory setup, checksum calculation and
 comparison, membership trim and enclosing restore body remain open.
 No workload, trust base or translation changed.
+
+### 2026-12-23, #102 item 2, sending the measured snapshot
+
+The two schema storage version readers now let their caller retain
+the result of a successful parse across RUnlock. The existing contracts
+are corollaries. SnapshotVersionLinked proves that the empty fallback and
+the rendered version are valid UTF-8 and fit in a snapshot frame. The
+version read can precede a database change.
+
+SnapshotSendLinked proves both srv.Send calls using the gRPC send token.
+The server provides delivery evidence before sending, so a racing client
+may consume the frame right away. Only the separate checksum frame proves
+the restore condition. If Send fails, the actual queue can still include
+the frame. In that case the proof retains its evidence along with the
+error facts needed for togRPCError. The digest function is a parameter.
+
+The enclosing method, concrete hash operations, registration and the
+workload are separate. No trusted declaration changed.
+
+### 2026-12-23, #102 item 2, the snapshot reader
+
+PipeReadLeafLinked gives the reader the concrete pointer and Error
+method for the pipe's default errors. The writer retains its prior
+contract. SnapshotPipeLinked carries the reader facts across Size and
+ReadFull. A short read can replace EOF with ErrUnexpectedEOF, so the
+proof obtains that error's concrete value from the io package.
+
+SnapshotErrorsLinked derives the two pointer comparisons used by
+Maintenance.Snapshot and the input to togRPCError on a read failure.
+The contract still allows short reads. No statement about eventual
+progress of either goroutine, registration or trusted change is needed.
