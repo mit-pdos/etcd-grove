@@ -99,14 +99,12 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-! ## The proposal as a contract -/
 
 /-- **`s.raftRequest(ctx, p)` on the request `rq`** (persistent; see the file header): for a
-`*pb.InternalRaftRequest` `p` holding `rq` but for its header (`irrNoHdrIs`, with the header
-field owned), over the caller's `P`: an error the apply package's facts describe, and on `nil` a
+`*pb.InternalRaftRequest` `p` holding `rq`, owned (`irrReqOwn`), over the caller's `P`: an error the apply package's facts describe, and on `nil` a
 response of the type `*T` with `Q` of it, else no response and `Q null` of the error. -/
 def authRaftOk (s : Loc) (ctx : GoInterfaceOk) (rq : apply.IRRModel) (T : go.GoType)
     (P : IProp GF) (Q : Loc → GoInterface → IProp GF) : IProp GF :=
   iprop(∀ p : Loc,
-    {{ P ∗ irrNoHdrIs p rq ∗
-        (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) }}
+    {{ P ∗ irrReqOwn p rq }}
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"raftRequest"))
         (Val #(GoInterface.ok ctx))) (Val #p))
     {{ (resp err : GoInterface), RET (PairV #resp #err); applyErrIs err ∗

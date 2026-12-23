@@ -52,7 +52,7 @@ theorem etcdRangeSpecVOn_mono (Γ : DistView) (mid : w64) :
 
 /-- `Txn`'s entry is monotone in its reply. -/
 theorem etcdTxnSpecVOn_mono (Γ : DistView) (mid : w64) :
-    postMonoMd (Req := pbTxnRequest) (Rep := pbTxnResponse) (etcdTxnSpecVOn (GF := GF) Γ mid) := by
+    postMonoMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) (etcdTxnSpecVOn (GF := GF) Γ mid) := by
   intro md t Φ Φ' Ψe
   unfold etcdTxnSpecVOn
   iintro ⟨⟨#HΨ, %Hin, %Q, %L₀, HL, Hu, Hk⟩, #Hw⟩

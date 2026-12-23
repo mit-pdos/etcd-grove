@@ -523,7 +523,7 @@ theorem attemptPre_any [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView)
   iframe Hpre Hpost Hms Hmd
 
 /-- `Put`'s entry is monotone in its reply. -/
-theorem etcdPutSpecVOn_mono (Γ : DistView) : postMonoMd (Req := pbPutRequest) (Rep := pbPutResponse) (etcdPutSpecVOn (GF := GF) Γ) := by
+theorem etcdPutSpecVOn_mono (Γ : DistView) : postMonoMd (Req := pbPutRequestU) (Rep := pbPutResponse) (etcdPutSpecVOn (GF := GF) Γ) := by
   intro md o Φ Φ' Ψe
   unfold etcdPutSpecVOn
   iintro ⟨⟨%Q, %L₀, HL, #HΨ, Hl, Hu, Hk⟩, #Hw⟩
@@ -535,7 +535,7 @@ theorem etcdPutSpecVOn_mono (Γ : DistView) : postMonoMd (Req := pbPutRequest) (
   iexact Hw
 
 /-- `DeleteRange`'s entry is monotone in its reply. -/
-theorem etcdDeleteSpecVOn_mono (Γ : DistView) : postMonoMd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) (etcdDeleteSpecVOn (GF := GF) Γ) := by
+theorem etcdDeleteSpecVOn_mono (Γ : DistView) : postMonoMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse) (etcdDeleteSpecVOn (GF := GF) Γ) := by
   intro md o Φ Φ' Ψe
   unfold etcdDeleteSpecVOn
   iintro ⟨⟨#HΨ, %Q, HL, Hk⟩, #Hw⟩

@@ -2,6 +2,7 @@
 handler. Retrying the call reuses only a persistent log lower bound. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S2Interim
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 @[expose] public section
 set_option linter.unusedSectionVars false
 noncomputable section
@@ -13,13 +14,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 
 theorem grantRun_both (γ : GName) (k localK : KVNames) (hk : kvCongr localK k)
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
-    grpcRunOkMd (GF := GF) (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+    grpcRunOkMd (GF := GF) (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse)
       mh srv ics (GrpcSpec.md (leaseRightPre localK (etcdLeaseGrantSpecLive γ))) ∗
     (□ ∀ P : List EntryModel, (⌜P = []⌝ ∨ monoListLbOwn k.rlog P) -∗
-      grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse) mh srv ics
+      grpcRunOkMd (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse) mh srv ics
         (GrpcSpec.md (leaseRightPre localK (etcdLeaseGrantSpecGR
           (fun _ id => grantPast γ k P id) (fun m => m.2 = W64 0))))) ⊢
-      grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+      grpcRunOkMd (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse)
         mh srv ics (leaseSpecMd (etcdLeaseGrantSpecLiveV γ k)) := by
   unfold grpcRunOkMd
   iintro ⟨#Hplain, #Hpast⟩

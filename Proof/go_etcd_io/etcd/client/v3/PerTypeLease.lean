@@ -3,7 +3,8 @@
 `LeaseRevokeRequest`, `LeaseTimeToLiveRequest`, `LeaseLeasesRequest` (`ReqSat`, `wireLen_ok`) and
 `LeaseGrantResponse`, `LeaseRevokeResponse`, `LeaseTimeToLiveResponse`, `LeaseLeasesResponse`
 (`RepSat`), with their registrations. Each instance is today's `ProtoMsg` (`InvLease.lean`,
-`InvLeaseRead.lean`) with its normalizing store (`tree`).
+`InvLeaseRead.lean`; `LeaseGrantRequest`'s and `LeaseRevokeRequest`'s the codec's, `LeaseRequestCodec.lean`) with its
+normalizing store (`tree`).
 
 The `LeaseTimeToLiveResponse` model carries the keys' contents (`LeaseTTLRespM.keys`, #81 (b), 2026-12-05), and
 its store writes them, each a fresh byte slice. (Until then the model did not carry them and the store left `Keys`
@@ -14,6 +15,8 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKV
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreezeReq
 
 @[expose] public section
 
@@ -37,33 +40,40 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-! ## `LeaseGrant` -/
 
-/-- **`pbLeaseGrantRequest` with its store.** -/
+/-- **`LeaseGrantRequest`'s model** (2026-12-23): `pbLeaseGrantRequestU`, the message held by its content through protobuf's instance
+(sent owned, received owned), a proved codec, with its store. -/
 def pbLeaseGrantRequestT : ProtoMsgT GF :=
-  { pbLeaseGrantRequest with }
+  { pbLeaseGrantRequestU with }
 
+theorem pbLeaseGrantRequestT_wireLen_ok :
+    ∃ m, (pbLeaseGrantRequestT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨(0, 0), by simp [pbLeaseGrantRequestT, pbLeaseGrantRequestU, pbLeaseGrantRequest, wireSlack, grpcMsgMax]⟩
+
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
 /-- **`pbLeaseGrantRequestT`'s request model is satisfiable.** -/
 theorem pbLeaseGrantRequestT_reqSat : (pbLeaseGrantRequestT (GF := GF)).ReqSat := by
-  refine ⟨⟨etcdserverpb.LeaseGrantRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.LeaseGrantRequest
-        etcdserverpb.LeaseGrantRequest.ty), fun l => .rfl⟩,
-    ⟨etcdserverpb.LeaseGrantRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.LeaseGrantRequest
-        etcdserverpb.LeaseGrantRequest.ty), fun l => .rfl⟩,
-    ?_, ?_⟩
+  refine ⟨⟨etcdserverpb.LeaseGrantRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.LeaseGrantRequest etcdserverpb.LeaseGrantRequest.ty), fun l => .rfl⟩,
+    ⟨etcdserverpb.LeaseGrantRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.LeaseGrantRequest etcdserverpb.LeaseGrantRequest.ty), fun l => .rfl⟩, ?_, ?_⟩
   · intro m
-    simp only [pbLeaseGrantRequestT, pbLeaseGrantRequest]
-    iintro ⟨%req, Hp, -⟩
+    show leaseGrantReqSendU (GF := GF) null m ⊢ False
+    unfold leaseGrantReqSendU
+    simp only [pbLeaseGrantReqO_ownC_eq]
+    iintro ⟨%c, Hc, -⟩
+    ihave Ha := leaseGrantReqOwnC_any null c $$ Hc
+    unfold leaseGrantReqAny
+    icases Ha with ⟨%v, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
-  simp only [pbLeaseGrantRequestT, pbLeaseGrantRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
-  obtain ⟨rfl, Hu⟩ := Hm
+  simp only [pbLeaseGrantRequestT, pbLeaseGrantRequestU, pbLeaseGrantRequest]
+  iintro ⟨Hs, %Hw, Hl⟩
   iapply wp_fupd
-  iapply (storeInto_wp_typed (V := etcdserverpb.LeaseGrantRequest)
-    (ty := etcdserverpb.LeaseGrantRequest.ty) l (zero_val etcdserverpb.LeaseGrantRequest))
-  simp only [leaseGrantReqTree, treeWp, treeWpL, isPanic_intoVal]
-  simp [litBody, strctKes, kesσ, envσ]
+  iapply (storeInto_wp_typed (V := etcdserverpb.LeaseGrantRequest) (ty := etcdserverpb.LeaseGrantRequest.ty) l (zero_val etcdserverpb.LeaseGrantRequest))
+  simp only [leaseGrantReqTree, treeWp, treeWpL]
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  simp [litBody, strctKes, kesσ, envσ, isPanic_intoVal]
   repeat (isplitr; · ipureintro; trivial)
   wp_auto
   iexists _
@@ -71,27 +81,26 @@ theorem pbLeaseGrantRequestT_reqSat : (pbLeaseGrantRequestT (GF := GF)).ReqSat :
   · ipureintro; rfl
   iframe Hl
   iintro Hl
-  isplitl [Hp]
-  · iexists req
-    iframe Hp
-    ipureintro; exact ⟨by simp, Hu⟩
   ihave %Hnn := typedPointsto_not_null $$ Hl
-  icases typedPointsto_split _ _ _ $$ Hl with Hl
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HT, HI, HU, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ req.TTL').dfractional_persist _ $$ HT with #HT
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.LeaseGrantRequest l $$ HU
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Hc := leaseGrantReqOwnC_intro l _ (DFrac.own 1) [] (ufWire_nil _) $$ [Hl  Hu]
+  · iframe Hl ; iexact Hu
   imodintro
-  iframe HI HT
+  iframe Hs
   isplitr
-  · ipureintro; exact Hnn
-  iexists []
-  iexact Hpu
-
-theorem pbLeaseGrantRequestT_wireLen_ok :
-    ∃ m, (pbLeaseGrantRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨(0, 0), by simp [pbLeaseGrantRequestT, pbLeaseGrantRequest, wireSlack, grpcMsgMax]⟩
+  · first
+    | (ipureintro; trivial)
+    | (ipureintro; exact Hnn)
+    | (unfold leaseGrantReqRecvU; ipureintro; exact Hnn)
+    | (unfold authUserAddReqRecvU; ipureintro; exact Hnn)
+  try dsimp only
+  unfold leaseGrantReqRecvOwnU
+  simp only [pbLeaseGrantReqO_ownC_eq]
+  iexists _
+  isplitl
+  · iexact Hc
+  ipureintro
+  first | rfl | trivial | exact ⟨rfl, rfl⟩
 
 /-- **`pbLeaseGrantResponse` with its store.** -/
 def pbLeaseGrantResponseT : ProtoMsgT GF :=
@@ -150,33 +159,40 @@ theorem pbLeaseGrantResponseT_repSat : (pbLeaseGrantResponseT (GF := GF)).RepSat
 
 /-! ## `LeaseRevoke` -/
 
-/-- **`pbLeaseRevokeRequest` with its store.** -/
+/-- **`LeaseRevokeRequest`'s model** (2026-12-23): `pbLeaseRevokeRequestU`, the message held by its content through protobuf's instance
+(sent owned, received frozen), a proved codec, with its store. -/
 def pbLeaseRevokeRequestT : ProtoMsgT GF :=
-  { pbLeaseRevokeRequest with }
+  { pbLeaseRevokeRequestU with }
 
+theorem pbLeaseRevokeRequestT_wireLen_ok :
+    ∃ m, (pbLeaseRevokeRequestT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨(0 : w64), by simp [pbLeaseRevokeRequestT, pbLeaseRevokeRequestU, pbLeaseRevokeRequest, wireSlack, grpcMsgMax]⟩
+
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
 /-- **`pbLeaseRevokeRequestT`'s request model is satisfiable.** -/
 theorem pbLeaseRevokeRequestT_reqSat : (pbLeaseRevokeRequestT (GF := GF)).ReqSat := by
-  refine ⟨⟨etcdserverpb.LeaseRevokeRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.LeaseRevokeRequest
-        etcdserverpb.LeaseRevokeRequest.ty), fun l => .rfl⟩,
-    ⟨etcdserverpb.LeaseRevokeRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.LeaseRevokeRequest
-        etcdserverpb.LeaseRevokeRequest.ty), fun l => .rfl⟩,
-    ?_, ?_⟩
+  refine ⟨⟨etcdserverpb.LeaseRevokeRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.LeaseRevokeRequest etcdserverpb.LeaseRevokeRequest.ty), fun l => .rfl⟩,
+    ⟨etcdserverpb.LeaseRevokeRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.LeaseRevokeRequest etcdserverpb.LeaseRevokeRequest.ty), fun l => .rfl⟩, ?_, ?_⟩
   · intro m
-    simp only [pbLeaseRevokeRequestT, pbLeaseRevokeRequest]
-    iintro ⟨%req, Hp, -⟩
+    show leaseRevokeReqSendU (GF := GF) null m ⊢ False
+    unfold leaseRevokeReqSendU
+    simp only [pbLeaseRevokeReqO_ownC_eq]
+    iintro ⟨%c, Hc, -⟩
+    ihave Ha := leaseRevokeReqOwnC_any null c $$ Hc
+    unfold leaseRevokeReqAny
+    icases Ha with ⟨%v, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
-  simp only [pbLeaseRevokeRequestT, pbLeaseRevokeRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
-  obtain ⟨rfl, Hu⟩ := Hm
+  simp only [pbLeaseRevokeRequestT, pbLeaseRevokeRequestU, pbLeaseRevokeRequest]
+  iintro ⟨Hs, %Hw, Hl⟩
   iapply wp_fupd
-  iapply (storeInto_wp_typed (V := etcdserverpb.LeaseRevokeRequest)
-    (ty := etcdserverpb.LeaseRevokeRequest.ty) l (zero_val etcdserverpb.LeaseRevokeRequest))
-  simp only [leaseRevokeReqTree, treeWp, treeWpL, isPanic_intoVal]
-  simp [litBody, strctKes, kesσ, envσ]
+  iapply (storeInto_wp_typed (V := etcdserverpb.LeaseRevokeRequest) (ty := etcdserverpb.LeaseRevokeRequest.ty) l (zero_val etcdserverpb.LeaseRevokeRequest))
+  simp only [leaseRevokeReqTree, treeWp, treeWpL]
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  simp [litBody, strctKes, kesσ, envσ, isPanic_intoVal]
   repeat (isplitr; · ipureintro; trivial)
   wp_auto
   iexists _
@@ -184,27 +200,22 @@ theorem pbLeaseRevokeRequestT_reqSat : (pbLeaseRevokeRequestT (GF := GF)).ReqSat
   · ipureintro; rfl
   iframe Hl
   iintro Hl
-  isplitl [Hp]
-  · iexists req
-    iframe Hp
-    ipureintro; exact ⟨by simp, Hu⟩
   ihave %Hnn := typedPointsto_not_null $$ Hl
-  icases typedPointsto_split _ _ _ $$ Hl with Hl
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HI, HU, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ req.ID').dfractional_persist _ $$ HI with #HI
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.LeaseRevokeRequest l $$ HU
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Hc := leaseRevokeReqOwnC_intro l _ (DFrac.own 1) [] (ufWire_nil _) $$ [Hl  Hu]
+  · iframe Hl ; iexact Hu
+  imod ((show leaseRevokeReqOwnC l _ ⊢ |={⊤}=> leaseRevokeReqRoC l _ from leaseRevokeReqOwnC_freeze l _ ⊤)) $$ Hc with #Hc
   imodintro
-  iframe HI
-  isplitr
-  · ipureintro; exact Hnn
-  iexists []
-  iexact Hpu
-
-theorem pbLeaseRevokeRequestT_wireLen_ok :
-    ∃ m, (pbLeaseRevokeRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨(0 : w64), by simp [pbLeaseRevokeRequestT, pbLeaseRevokeRequest, wireSlack, grpcMsgMax]⟩
+  iframe Hs
+  isplitl
+  · try dsimp only
+    unfold leaseRevokeReqRecvU
+    simp only [pbLeaseRevokeReqC_roC]
+    iexists _
+    iframe Hc
+    ipureintro
+    first | rfl | trivial | exact ⟨rfl, rfl⟩
+  · ipureintro; trivial
 
 /-- **`pbLeaseRevokeResponse` with its store.** -/
 def pbLeaseRevokeResponseT : ProtoMsgT GF :=

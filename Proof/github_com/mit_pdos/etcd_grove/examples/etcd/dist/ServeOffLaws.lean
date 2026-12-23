@@ -78,7 +78,7 @@ abbrev Serve_dist.kvNR.law : Prop :=
         srvInterceptorNR im iprop(True) v3rpc.learnerReqOk ∗
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
         kvWlIsM ρ.kv.au ρ.kv wl ⊢
-      □ (grpcRunNRMd (Req := pbPutRequest) (Rep := pbPutResponse) (@! etcdserverpb._KV_Put_Handler)
+      □ (grpcRunNRMd (Req := pbPutRequestU) (Rep := pbPutResponse) (@! etcdserverpb._KV_Put_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
           (client.etcdPutSpecVW (GF := GF) γk wl) ∗
@@ -86,16 +86,16 @@ abbrev Serve_dist.kvNR.law : Prop :=
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
           (client.etcdRangeSpecV (GF := GF) γk) ∗
-        grpcRunNRMd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse)
+        grpcRunNRMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
           (@! etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
           (client.etcdDeleteSpecVW (GF := GF) γk wl) ∗
-        grpcRunNRMd (Req := pbTxnRequest) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
+        grpcRunNRMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
           (client.etcdTxnSpecVLW (GF := GF) γk wl) ∗
-        grpcRunNRMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
+        grpcRunNRMd (Req := pbCompactionRequestU) (Rep := pbCompactionResponse)
           (@! etcdserverpb._KV_Compact_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]

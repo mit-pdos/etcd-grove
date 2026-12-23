@@ -12,21 +12,17 @@ name and the permission's type, key and range end).
 - `recv`: frozen (the instance's `roC`), with a `Perm` whose key is below `2 ^ 63 - 1`; the decoded message
   is frozen by the request's freeze law (a hypothesis, `authRoleGrantPermissionReqFreezeLaw`, #37's to come).
 
-**Neither compat lemma holds.** The old `send` and `recv` hold the permission as `auth.ownPermW`, whose
-size cache is in an invariant of its own (`inv pbSizeCacheN (∃ sc, sizeCache ↦ sc)`) and whose unknown
-fields are any valid bytes; the instance's frozen `Permission` (`permRoC`) holds them in protobuf's runtime
-invariant (`pbMsg`: `inv pbN (state, sizeCache, pbCacheSt)`). One invariant cannot be turned into the other,
-so the old `send` does not give the restated one, and the restated `recv` does not give the old one. The
-producer's route instead (`authRoleGrantPermissionReqSendU_of_lit`) is the instance's intro law on the
-client's literal, its `Perm` an owned `Permission` frozen by `Permission`'s freeze law (a hypothesis,
-`permFreezeLaw`, #37's to come); the consumers of the old `recv` (the server's `RoleGrantPermission`
-handler and auth store: `auth.roleGrantPermissionReqIs`) must be rebased on the instance's `permRoC` at the
-switch.
+**The new `recv` gives the old one** (`authRoleGrantPermissionReq_recvU_recv`, 2026-12-23): `auth.ownPermW` keeps the
+permission's hidden cells in protobuf's runtime invariant, as the instance's frozen `Permission` (`permRoC`) does;
+until then its size cache was in an invariant of its own, which no frozen message gives. The producer's route is
+`authRoleGrantPermissionReqSendU_of_lit`: the instance's intro law on the client's literal, its `Perm` an owned
+`Permission` frozen by `Permission`'s freeze law.
 -/
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcCodec
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
+public import Proof.go_etcd_io.etcd.server.v3.auth.RequestsIntro
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleGrantPermissionRequest
 public import Proof.google_golang_org.protobuf.proto.WireSize
 
@@ -243,6 +239,34 @@ theorem pbAuthRoleGrantPermissionRequestU_codecAt (hfz : authRoleGrantPermission
       · iexact Hr
       · ipureintro; exact ⟨rfl, hok'⟩
     · ipureintro; trivial
+
+open Iris.ProofMode in
+/-- **The restated `recv` gives the old one** (since 2026-12-23: `auth.ownPermW`'s hidden cells are in
+protobuf's invariant). -/
+theorem authRoleGrantPermissionReq_recvU_recv (l : Loc) (m : GoString × auth.PermW) :
+    authRoleGrantPermissionReqRecvU (GF := GF) l m ⊢ (pbAuthRoleGrantPermissionRequest (GF := GF)).recv l m := by
+  simp only [pbAuthRoleGrantPermissionRequest]
+  unfold authRoleGrantPermissionReqRecvU auth.roleGrantPermissionReqIs
+  simp only [pbAuthRoleGrantPermissionReqC_roC]
+  unfold authRoleGrantPermissionReqRoC authRoleGrantPermissionReqSubs
+  iintro ⟨%c, ⟨%Hnn, ⟨%po, #HN, #HP, #Ho⟩, #Hm', -⟩, %Hm⟩
+  obtain ⟨rfl, p, hp, hk⟩ := Hm
+  rw [hp]
+  simp only [optGrPerm, authRoleGrantPermissionReqToM, grPermWOf, hp, Option.getD_some]
+  iunfold pbMsg at Hm'
+  icases Hm' with ⟨-, #Hu, -⟩
+  isplitr
+  · isplitr
+    · ipureintro; exact Hnn
+    isplitr
+    · iexact HN
+    iexists po
+    isplitr
+    · iexact HP
+    · iapply auth.ownPermW_of_roC po p hk $$ Ho
+  iexists c.uf
+  unfold EtcdPb.pbUfRo
+  iexact Hu
 
 end defs
 

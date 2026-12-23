@@ -71,7 +71,7 @@ theorem Txn_CommitOn_dist.wp_proof (wp_CommitG : txn.Commit.specG (GF := GF) (hG
   · iframe Hlt Htx Hom Hkv Hobj
     (try iframe Pc)
     isplitl []
-    · iapply (isGrpcRpcsMd_on_any (Req := pbTxnRequest) (Rep := pbTxnResponse) go!"/etcdserverpb.KV/Txn" Γ hauth
+    · iapply (isGrpcRpcsMd_on_any (Req := pbTxnRequestU) (Rep := pbTxnResponse) go!"/etcdserverpb.KV/Txn" Γ hauth
         (fun mid => etcdTxnSpecVOn (GF := GF) Γ mid) false
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl)
         ms)
@@ -80,7 +80,7 @@ theorem Txn_CommitOn_dist.wp_proof (wp_CommitG : txn.Commit.specG (GF := GF) (hG
     · iapply txnReqPre_box
       imodintro
       inext
-      iapply (attemptPre_any (Req := pbTxnRequest) (Rep := pbTxnResponse) Γ conn om ms
+      iapply (attemptPre_any (Req := pbTxnRequestU) (Rep := pbTxnResponse) Γ conn om ms
         (fun mid => etcdTxnSpecVOn (GF := GF) Γ mid)
         (fun mid => etcdTxnSpecVOn_mono Γ mid) (txnWireOf b.model)
         (fun (r : TxnRespM) => iprop(|={⊤}=> ∃ σ : KVState,

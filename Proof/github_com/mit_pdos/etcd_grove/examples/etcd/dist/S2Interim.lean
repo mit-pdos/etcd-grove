@@ -28,6 +28,10 @@ public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SvcOnDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantBarrier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.RangeStreamSpec
+public import Proof.go_etcd_io.etcd.client.v3.AuthGrantPermCodec
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
+public import Proof.go_etcd_io.etcd.client.v3.AuthUserAddCodec
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 
 @[expose] public section
 
@@ -54,7 +58,7 @@ section leasewire
 variable [GooseExts] [go_gctx : GoGlobalContext]
 open go_etcd_io.etcd.api.v3
 
-/-- A `LeaseGrantRequest`'s wire part (`pbLeaseGrantRequest.wire`). -/
+/-- A `LeaseGrantRequest`'s wire part (`pbLeaseGrantRequestU.wire`). -/
 abbrev leaseGrantReqWire : ProtoWire :=
   ⟨etcdserverpb.LeaseGrantRequest.ty, w64 × w64, leaseGrantReqTree, inferInstance⟩
 /-- A `LeaseGrantResponse`'s wire part (`pbLeaseGrantResponse.wire`). -/
@@ -66,7 +70,7 @@ abbrev leaseLeasesReqWire : ProtoWire :=
 /-- A `LeaseLeasesResponse`'s wire part (`pbLeaseLeasesResponse.wire`). -/
 abbrev leaseLeasesRespWire : ProtoWire :=
   ⟨etcdserverpb.LeaseLeasesResponse.ty, LeaseLeasesRespM, leaseLeasesRespTree, inferInstance⟩
-/-- A `LeaseRevokeRequest`'s wire part (`pbLeaseRevokeRequest.wire`; #84 part 2 AO3, the auth-on table). -/
+/-- A `LeaseRevokeRequest`'s wire part (`pbLeaseRevokeRequestU.wire`; #84 part 2 AO3, the auth-on table). -/
 abbrev leaseRevokeReqWire : ProtoWire :=
   ⟨etcdserverpb.LeaseRevokeRequest.ty, w64, EtcdGrove.leaseRevokeReqTree, inferInstance⟩
 /-- A `LeaseRevokeResponse`'s wire part (`pbLeaseRevokeResponse.wire`; AO3). -/
@@ -94,20 +98,20 @@ abbrev authenticateReqWire : ProtoWire :=
 /-- An `AuthenticateResponse`'s wire part (`pbAuthenticateResponse.wire`). -/
 abbrev authenticateRespWire : ProtoWire :=
   ⟨etcdserverpb.AuthenticateResponse.ty, GoString, EtcdGrove.authenticateRepTree, inferInstance⟩
-/-- An `AuthUserAddRequest`'s wire part (`pbAuthUserAddRequest.wire`). -/
+/-- An `AuthUserAddRequest`'s wire part (`pbAuthUserAddRequestU.wire`). -/
 abbrev userAddReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthUserAddRequest.ty, UserAddW, EtcdGrove.userAddReqTree, inferInstance⟩
-/-- An `AuthUserGrantRoleRequest`'s wire part (`pbAuthUserGrantRoleRequest.wire`). -/
+/-- An `AuthUserGrantRoleRequest`'s wire part (`pbAuthUserGrantRoleRequestU.wire`). -/
 abbrev userGrantRoleReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthUserGrantRoleRequest.ty, GoString × GoString, EtcdGrove.userGrantRoleReqTree, inferInstance⟩
-/-- An `AuthRoleAddRequest`'s wire part (`pbAuthRoleAddRequest.wire`). -/
+/-- An `AuthRoleAddRequest`'s wire part (`pbAuthRoleAddRequestU.wire`). -/
 abbrev roleAddReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthRoleAddRequest.ty, GoString, EtcdGrove.roleAddReqTree, inferInstance⟩
-/-- An `AuthRoleGrantPermissionRequest`'s wire part (`pbAuthRoleGrantPermissionRequest.wire`). -/
+/-- An `AuthRoleGrantPermissionRequest`'s wire part (`pbAuthRoleGrantPermissionRequestU.wire`). -/
 abbrev roleGrantPermissionReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthRoleGrantPermissionRequest.ty, GoString × auth.PermW, EtcdGrove.roleGrantPermissionReqTree,
     inferInstance⟩
-/-- An `AuthEnableRequest`'s wire part (`pbAuthEnableRequest.wire`). -/
+/-- An `AuthEnableRequest`'s wire part (`pbAuthEnableRequestU.wire`). -/
 abbrev authEnableReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthEnableRequest.ty, Unit, EtcdGrove.authEnableReqTree, inferInstance⟩
 /-- An `AuthDisableRequest`'s wire part (`pbAuthDisableRequest.wire`; #101 item 6). -/

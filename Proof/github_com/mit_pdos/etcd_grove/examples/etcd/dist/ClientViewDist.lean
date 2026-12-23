@@ -16,6 +16,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvClientNew
 public import Proof.go_etcd_io.etcd.client.v3.InvLease
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseGrant
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 
 @[expose] public section
 
@@ -91,8 +92,8 @@ theorem leaseReg_of_leaseClientAt {Req Rep : ProtoMsg GF} [π : NetProtoGS] (cl 
 theorem etcdSvc_leaseGrant_mono (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
     (hlm : Γ.kv.lm = .mono) :
     etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseGrant" =
-      some (.unary ⟨(pbLeaseGrantRequest (GF := GF)).wire, (pbLeaseGrantResponse (GF := GF)).wire,
-        GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+      some (.unary ⟨(pbLeaseGrantRequestU (GF := GF)).wire, (pbLeaseGrantResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse)
           (etcdLeaseGrantSpecV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv), false⟩) := by
   apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inl rfl))
   unfold etcdLeaseSvc
@@ -102,8 +103,8 @@ theorem etcdSvc_leaseGrant_mono (Γ : DistView) (mid : w64) (hauth : Γ.auth = f
 theorem etcdSvc_leaseGrant_live (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
     (hlm : Γ.kv.lm = .revocable) :
     etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseGrant" =
-      some (.unary ⟨(pbLeaseGrantRequest (GF := GF)).wire, (pbLeaseGrantResponse (GF := GF)).wire,
-        GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+      some (.unary ⟨(pbLeaseGrantRequestU (GF := GF)).wire, (pbLeaseGrantResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse)
           (etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv), false⟩) := by
   apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inl rfl))
   unfold etcdLeaseSvc

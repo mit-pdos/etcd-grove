@@ -68,7 +68,7 @@ theorem txnRun_NC (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Persistent 
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
     iprop(memberWV T (memberView Γ (Γ.au mid)) mid' ∗ isServerReadM true s E r) ∗
       grpcRunOkMd mh srv ics (client.etcdTxnSpecOn T E ρ r cid mid') ⊢
-      grpcRunOkMd (Req := pbTxnRequest) (Rep := pbTxnResponse) mh srv ics (etcdTxnSpecVOn Γ mid) :=
+      grpcRunOkMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) mh srv ics (etcdTxnSpecVOn Γ mid) :=
   grpcRunOkMd_reply mh srv ics _ _ _ false fun md t Φ Ψe =>
     (show iprop(memberWV T (memberView Γ (Γ.au mid)) mid' ∗ isServerReadM true s E r) ∗
         etcdTxnSpecVOn Γ mid md t Φ Ψe ⊢
@@ -85,7 +85,7 @@ theorem leaseGrantRun_NC (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ :
     (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
     memberWV T Γ mid ∗ grpcRunOkMd mh srv ics (client.etcdLeaseGrantSpecOn T E ρ γl) ⊢
-      grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse) mh srv ics
+      grpcRunOkMd (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse) mh srv ics
         (etcdLeaseGrantSpecVOn Γ mid) := by
   exact grpcRunOkMd_reply mh srv ics _ _ _ false fun md id Φ Ψe =>
     (show memberWV T Γ mid ∗ etcdLeaseGrantSpecVOn Γ mid md id Φ Ψe ⊢
@@ -112,7 +112,7 @@ theorem leaseRevokeRun_NC (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ 
     (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
     memberWV T Γ mid ∗ grpcRunOkMd mh srv ics (client.etcdLeaseRevokeSpecOn T E ρ) ⊢
-      grpcRunOkMd (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse) mh srv ics
+      grpcRunOkMd (Req := pbLeaseRevokeRequestU) (Rep := pbLeaseRevokeResponse) mh srv ics
         (etcdLeaseRevokeSpecVOn Γ mid) := by
   exact grpcRunOkMd_reply mh srv ics _ _ _ false fun md id Φ Ψe =>
     (show memberWV T Γ mid ∗ etcdLeaseRevokeSpecVOn Γ mid md id Φ Ψe ⊢

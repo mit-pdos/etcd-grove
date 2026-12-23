@@ -42,7 +42,7 @@ theorem pbRangeRequestU_codecOkE :
 theorem pbDeleteRangeRequestU_codecOkE :
     (pbDeleteRangeRequestU (GF := GF)).CodecOkE delRangeReqEncU :=
   ProtoMsg.codecOkE_of pbDelRangeReqC_codecOk_linked pbDelRangeReqC_ownedOk_linked
-    (pbDeleteRangeRequestU_codecAt (fun l c => delRangeReqOwnC_freeze l c ⊤))
+    (pbDeleteRangeRequestU_codecAt (fun l c => delRangeReqDecC_freeze l c ⊤))
 
 theorem pbCompactionRequestU_codecOkE : (pbCompactionRequestU (GF := GF)).CodecOkE compactReqEncU :=
   ProtoMsg.codecOkE_of pbCompactReqC_codecOk_linked pbCompactReqC_ownedOk_linked pbCompactionRequestU_codecAt

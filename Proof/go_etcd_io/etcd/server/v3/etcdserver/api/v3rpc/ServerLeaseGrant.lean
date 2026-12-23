@@ -50,7 +50,7 @@ private theorem lessorGrantOkBoth_of_server (G : w64 × w64 → w64 → IProp GF
   iintro ⟨#Hpkg, #Hq, #Hrd, #Hau, #Hcred, #Hobs, #HS⟩
   ihave #Hdis := isServerReadM_disabledGate ρ.kv.au s E γr $$ Hrd
   unfold lessorGrantOkGM
-  iintro %ci %tok %cd %r %m %Q %n !> %Φ ⟨HSr, #Hn, #Hctx, #Hrun, #HtokC, #Hreq, Hid, %HRm, Hp⟩ HΦ
+  iintro %ci %tok %cd %r %m %Q %n !> %Φ ⟨HSr, #Hn, #Hctx, #Hrun, #HtokC, Hreq, %HRm, Hp⟩ HΦ
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrun
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrun
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrun
@@ -58,17 +58,12 @@ private theorem lessorGrantOkBoth_of_server (G : w64 × w64 → w64 → IProp GF
   -- the permit at the server's context form (`hdrBoundM_tok`)
   ihave Hp := leaseGrantPermitM_mono ρ.kv.au ρ.raft ρ.kv _ (hdrBoundM true s E tok) m.1 Q
     (fun hm => hdrBoundM_tok s E tok hm) $$ Hp
-  wp_apply (hLG s E ρ ci cd tok r m.1 m.2 Q n none) $$ [Hlt HRD Hid Hp] as %resp %err ⟨Hlt, HRD, Hans⟩
+  wp_apply (hLG s E ρ ci cd tok r m.1 m.2 Q n none) $$ [Hlt HRD Hreq Hp] as %resp %err ⟨Hlt, HRD, Hans⟩
   · iframe # Hlt HRD
     isplitr
     · ipureintro; exact ⟨h, hR m HRm⟩
-    isplitl [Hid]
-    · iunfold leaseGrantReqOwn
-      iunfold leaseGrantReqIs at Hreq
-      iunfold leaseGrantReqIdOwn at Hid
-      icases Hreq with ⟨%Hrn, #Httl, #Hlu⟩
-      iframe Httl Hid Hlu
-      ipureintro; exact Hrn
+    isplitl [Hreq]
+    · iexact Hreq
     iframe Hp
     rw [realTimeLbKO_none]
     isplitr

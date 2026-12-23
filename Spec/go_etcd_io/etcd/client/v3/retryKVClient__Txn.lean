@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 (`kVClient.Txn.spec`): no unknown fields, its encoding below `grpcMsgMax`, the transaction nested within
 protobuf-go's recursion limit (2026-12-05, #81's option (1)). -/
 abbrev retryKVClient.Txn.spec : Prop :=
-  ∀ (rkv conn : Loc) (addr : List GoString) (Spec : GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse)
+  ∀ (rkv conn : Loc) (addr : List GoString) (Spec : GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse)
     (Q : TxnRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (inp : Loc) (req : etcdserverpb.TxnRequest) (t : TxnModel) (opts : GoSlice)
     (vs : List GoInterface) (Ψe : GoString → IProp GF),
@@ -37,7 +37,7 @@ abbrev retryKVClient.Txn.spec : Prop :=
       isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.KV/Txn" Spec ∗
       metadata.outMD ctx om ∗ reqPre conn go!"/etcdserverpb.KV/Txn" addr vs (attemptPre conn om Spec t Q Ψe) ∗ ctxOk ctx cd ∗ inp ↦ req ∗ txnReqFrozenAt req t ∗
       opts ↦*□ vs ∗ callOptsOk vs ∗
-      ⌜req.unknownFields' = slice.nil ∧ (pbTxnRequest (GF := GF)).wireLen t < grpcMsgMax ∧
+      ⌜req.unknownFields' = slice.nil ∧ (pbTxnRequestU (GF := GF)).wireLen t < grpcMsgMax ∧
         txnModelDepth t ≤ EtcdPb.pbRecursionLimit⌝) }}
     (App (App (App (Val (rkv @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryKVClient.ty @!!
         go!"Txn")) (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))

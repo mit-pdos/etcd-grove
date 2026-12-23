@@ -27,23 +27,21 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem isPriorityRequest.wp_proof : isPriorityRequest.spec (GF := GF) (hG := hG) := by
   intro p rq
-  wp_start as #Hirr
-  ihave #Hirr' := Hirr
-  iunfold irrNoHdrIs at Hirr'
-  icases Hirr' with ⟨⟨%Hpn, -, -, -, -, -, -, -, ⟨%l, #Hl, #Hlr⟩, -⟩, -⟩
-  ihave %Hlr' := apply.optReqIs_nil l rq.leaseRevoke _ apply.leaseRevokeIs_nn $$ Hlr
+  wp_start as Hirr
+  ihave ⟨%v, Hl, %Hv, Hclose⟩ := irrReqOwn_struct p rq $$ Hirr
+  obtain ⟨Hpn, Hv⟩ := Hv
+  have hb : rq.leaseRevoke.isSome = !decide (v.LeaseRevoke' = null) := by
+    unfold irrPtrsOf at Hv; simp only [Hv]
+  iStructNamed Hl
   wp_auto
   wp_if_destruct
   · exact absurd (by simpa using Hif) Hpn
-  · have hb : (!decide (l = null)) = rq.leaseRevoke.isSome := by
-      cases h : rq.leaseRevoke with
-      | none => simp [Hlr'.2 h]
-      | some _ =>
-        have hl : l ≠ null := fun e => by rw [Hlr'.1 e] at h; cases h
-        simp [hl]
-    rw [hb]
+  · rw [← hb]
     iapply HΦ
-    itrivial
+    iapply Hclose
+    iapply typedPointsto_combine _ _ _ Hpn
+    simp only [TypedPointsto.typedPointstoDef]
+    iframe
 
 end proof
 

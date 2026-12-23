@@ -33,7 +33,22 @@ theorem EtcdServer.UserChangePassword.wp_proof
     (h_gen : bcrypt.GenerateFromPassword.spec (GF := GF) (hG := hG)) :
     EtcdServer.UserChangePassword.spec (GF := GF) (hG := hG) := by
   intro s ctx ast r name pw hpw P Q
-  wp_start as ⟨#Hast, #Hcost, %Hrnn, #HN, #Hruf, Hpw, Hhpw, HP, #Hraft⟩
+  wp_start as ⟨#Hast, #Hcost, ⟨%c0, Hreq, %hc0⟩, HP, #Hraft⟩
+  iunfold EtcdPb.authUserChangePasswordReqOwnC at Hreq
+  iunfold EtcdPb.authUserChangePasswordReqOwnAt at Hreq
+  iunfold EtcdPb.authUserChangePasswordReqOwnV at Hreq
+  icases Hreq with ⟨%sc0, %vr, Hreq, ⟨⟨%dur, HU⟩, %hvr⟩, -⟩
+  obtain ⟨cn, cp, ch, cuf⟩ := c0
+  obtain ⟨vst, vn, vp, vh, vus, vsc⟩ := vr
+  obtain ⟨hc1, hc2, hc3⟩ := hc0
+  obtain ⟨hv1, hv2, hv4, hvu⟩ := hvr
+  simp only at hc1 hc2 hc3 hv1 hv2 hv4 hvu
+  have e1 : name = vn := (hv1.trans hc1).symm
+  have e2 : pw = vp := (hv2.trans hc2).symm
+  have e4 : hpw = vh := (hv4.trans hc3).symm
+  subst e1 e2 e4
+  ihave ⟨Hreq, %Hrnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hreq
+  iStructNamedSuffix Hreq "Q"
   wp_auto
   ihave #Hb64 : isPkgInit (PROP := IProp GF) pkg_id.encoding.base64 $$ []
   · solve_pkg_init
@@ -43,75 +58,27 @@ theorem EtcdServer.UserChangePassword.wp_proof
   · -- an empty password: nothing hashed, the request proposed as it is
     subst hp0
     wp_auto
-    ipersist Hpw
-    ipersist Hhpw
-    ihave #Hua : apply.authUserChangePasswordIs r ⟨name, [], hpw⟩ $$ []
-    · iunfold apply.authUserChangePasswordIs
-      iframe #
-      ipureintro; exact Hrnn
     ihave #Hr1 := Hraft $$ %(⟨name, [], hpw⟩ : apply.ChangePasswordModel)
     ispecialize Hr1 $$ []
     · ipureintro
       exact ⟨rfl, rfl, fun _ => rfl, fun h => absurd rfl h⟩
-    ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
-    iStructNamed Hirr
-    ipersist ID
-    ipersist Range
-    ipersist Put
-    ipersist DeleteRange
-    ipersist Txn
-    ipersist Compaction
-    ipersist LeaseGrant
-    ipersist LeaseRevoke
-    ipersist Alarm
-    ipersist LeaseCheckpoint
-    ipersist LeaseRevokeClaim
-    ipersist LeasePrimary
-    ipersist AuthEnable
-    ipersist AuthDisable
-    ipersist AuthStatus
-    ipersist Authenticate
-    ipersist AuthUserAdd
-    ipersist AuthUserDelete
-    ipersist AuthUserGet
-    ipersist AuthUserChangePassword
-    ipersist AuthUserGrantRole
-    ipersist AuthUserRevokeRole
-    ipersist AuthUserList
-    ipersist AuthRoleList
-    ipersist AuthRoleAdd
-    ipersist AuthRoleDelete
-    ipersist AuthRoleGet
-    ipersist AuthRoleGrantPermission
-    ipersist AuthRoleRevokePermission
-    ipersist ClusterVersionSet
-    ipersist ClusterMemberAttrSet
-    ipersist DowngradeInfoSet
-    ipersist DowngradeVersionTest
-    ipersist unknownFields
-    ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
-    ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserChangePassword _) $$ []
-    · iunfold irrNoHdrIs
-      isplitr
-      · simp only [irrUserChangePassword, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-        isplitr
-        · ipureintro; exact Hirrn
-        isplitr
-        · have h0 : (W64 0 : w64) = 0 := by decide
-          rw [h0]; iexact ID
-        repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-        iexists _; iframe #; try (ipureintro; simp)
-      -- every `unknownFields` (F1's fix): the request's own, then each field's
-      iunfold apply.irrUfNoHdrIs
-      simp only [irrUserChangePassword, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-      isplitr
-      · iexact Hpu0
-      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-      iexists _; iframe #; try (ipureintro; simp)
+    ihave Hreq : r ↦ (⟨vst, name, [], hpw, vus, vsc⟩ : etcdserverpb.AuthUserChangePasswordRequest) $$ [stateQ NameQ PasswordQ HashedPasswordQ unknownFieldsQ sizeCacheQ]
+    · iapply typedPointsto_combine _ _ _ Hrnn
+      simp only [TypedPointsto.typedPointstoDef]
+      iframe
+    imod EtcdPb.authUserChangePasswordReq_freeze r _ dur cuf hvu ⊤ $$ [Hreq HU] with #HrF
+    · iframe Hreq HU
+    ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with authUserChangePassword := some ⟨name, [], hpw, cuf⟩ } _ (irrUserChangePassword ⟨name, [], hpw⟩)
+      (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl $$ [«$a1»]
+    · iframe «$a1»
+      isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+      simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
+      repeat (isplitr; · first | (ipureintro; trivial) | (iExactEq HrF; rfl))
+      first | (ipureintro; trivial) | (iExactEq HrF; rfl)
     iunfold authRaftOk at Hr1
     ispecialize Hr1 $$ %«$a1_ptr»
-    wp_apply Hr1 $$ [$HP $Header] as %resp %err ⟨#Herr, Hout⟩
-    · iframe #
+    wp_apply Hr1 $$ [HP Hirr] as %resp %err ⟨#Herr, Hout⟩
+    · iframe HP; iexact Hirr
     icases Hout with (⟨%He, %l, %Hl, HQ⟩ | ⟨⟨%Hres, %He⟩, HQ⟩)
     · subst He
       subst Hl
@@ -166,75 +133,27 @@ theorem EtcdServer.UserChangePassword.wp_proof
     wp_auto
     wp_apply Henc $$ [$Hh] as Hh
     (try wp_auto)
-    ipersist Hpw
-    ipersist Hhpw
-    ihave #Hua : apply.authUserChangePasswordIs r ⟨name, [], encoding.base64.stdEnc hs⟩ $$ []
-    · iunfold apply.authUserChangePasswordIs
-      iframe #
-      ipureintro; exact Hrnn
     ihave #Hr1 := Hraft $$ %(⟨name, [], encoding.base64.stdEnc hs⟩ : apply.ChangePasswordModel)
     ispecialize Hr1 $$ []
     · ipureintro
       exact ⟨rfl, rfl, fun h => absurd h hp0, fun _ => ⟨hs, rfl, Hhash⟩⟩
-    ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
-    iStructNamed Hirr
-    ipersist ID
-    ipersist Range
-    ipersist Put
-    ipersist DeleteRange
-    ipersist Txn
-    ipersist Compaction
-    ipersist LeaseGrant
-    ipersist LeaseRevoke
-    ipersist Alarm
-    ipersist LeaseCheckpoint
-    ipersist LeaseRevokeClaim
-    ipersist LeasePrimary
-    ipersist AuthEnable
-    ipersist AuthDisable
-    ipersist AuthStatus
-    ipersist Authenticate
-    ipersist AuthUserAdd
-    ipersist AuthUserDelete
-    ipersist AuthUserGet
-    ipersist AuthUserChangePassword
-    ipersist AuthUserGrantRole
-    ipersist AuthUserRevokeRole
-    ipersist AuthUserList
-    ipersist AuthRoleList
-    ipersist AuthRoleAdd
-    ipersist AuthRoleDelete
-    ipersist AuthRoleGet
-    ipersist AuthRoleGrantPermission
-    ipersist AuthRoleRevokePermission
-    ipersist ClusterVersionSet
-    ipersist ClusterMemberAttrSet
-    ipersist DowngradeInfoSet
-    ipersist DowngradeVersionTest
-    ipersist unknownFields
-    ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
-    ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserChangePassword _) $$ []
-    · iunfold irrNoHdrIs
-      isplitr
-      · simp only [irrUserChangePassword, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-        isplitr
-        · ipureintro; exact Hirrn
-        isplitr
-        · have h0 : (W64 0 : w64) = 0 := by decide
-          rw [h0]; iexact ID
-        repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-        iexists _; iframe #; try (ipureintro; simp)
-      -- every `unknownFields` (F1's fix): the request's own, then each field's
-      iunfold apply.irrUfNoHdrIs
-      simp only [irrUserChangePassword, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-      isplitr
-      · iexact Hpu0
-      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-      iexists _; iframe #; try (ipureintro; simp)
+    ihave Hreq : r ↦ (⟨vst, name, [], (encoding.base64.stdEnc hs), vus, vsc⟩ : etcdserverpb.AuthUserChangePasswordRequest) $$ [stateQ NameQ PasswordQ HashedPasswordQ unknownFieldsQ sizeCacheQ]
+    · iapply typedPointsto_combine _ _ _ Hrnn
+      simp only [TypedPointsto.typedPointstoDef]
+      iframe
+    imod EtcdPb.authUserChangePasswordReq_freeze r _ dur cuf hvu ⊤ $$ [Hreq HU] with #HrF
+    · iframe Hreq HU
+    ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with authUserChangePassword := some ⟨name, [], (encoding.base64.stdEnc hs), cuf⟩ } _ (irrUserChangePassword ⟨name, [], (encoding.base64.stdEnc hs)⟩)
+      (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl $$ [«$a1»]
+    · iframe «$a1»
+      isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+      simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
+      repeat (isplitr; · first | (ipureintro; trivial) | (iExactEq HrF; rfl))
+      first | (ipureintro; trivial) | (iExactEq HrF; rfl)
     iunfold authRaftOk at Hr1
     ispecialize Hr1 $$ %«$a1_ptr»
-    wp_apply Hr1 $$ [$HP $Header] as %resp %err ⟨#Herr, Hout⟩
-    · iframe #
+    wp_apply Hr1 $$ [HP Hirr] as %resp %err ⟨#Herr, Hout⟩
+    · iframe HP; iexact Hirr
     icases Hout with (⟨%He, %l, %Hl, HQ⟩ | ⟨⟨%Hres, %He⟩, HQ⟩)
     · subst He
       subst Hl
