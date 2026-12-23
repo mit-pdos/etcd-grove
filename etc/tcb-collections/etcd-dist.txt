@@ -18,10 +18,10 @@ roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelRobustnes
 # M1 `etcd_kv_safe_nocrash` (etcd_safe_nocrash at kv-only, auth-off deployments; notes/etcd-dist-plan.md §21):
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/kvremote/TopLevelRobustness\.lean$
 axiom AlarmMember.String.implOk 6134121671564125551
-axiom EtcdServer.leaseTimeToLive.implOk 15118615077558546898
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 5375097605777440182
-axiom EtcdServer.monitorClusterVersions.implOk 3985327614659820666
-axiom EtcdServer.monitorStorageVersion.implOk 11888293630660440128
+axiom EtcdServer.leaseTimeToLive.implOk 6913776762610707166
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 17040978886496099146
+axiom EtcdServer.monitorClusterVersions.implOk 7317517448018230518
+axiom EtcdServer.monitorStorageVersion.implOk 2654364271977227888
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
