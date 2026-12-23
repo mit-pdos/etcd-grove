@@ -9,7 +9,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.SaveOneLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.OfflineSyncLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHsMarshal
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.PbHardStateCodecOkLinked
-public import Proof.go_etcd_io.raft.v3.OfflineLinked
+public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreRaftLinked
 public import Proof.go_etcd_io.raft.v3.InvPbLog
 
 @[expose] public section
