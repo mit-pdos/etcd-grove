@@ -1,19 +1,9 @@
 /-
-`(*Event_EventType).String()` (k8s 7f-5a-P: the etcd3 watcher's `parseEvent` calls `e.Type.String()`
-on the field's address, `etcd3.lean`'s `MethodResolve (PointerType Event_EventType.ty) "String"`):
-some string, the pointer's value unchanged (read-only). The trust boundary: an axiom,
-`Proof/go_etcd_io/etcd/api/v3/mvccpb/Event_EventType__String.lean` (T5-f over the pointer receiver,
-approved by the user 2026-11-15 via etcd-grove-81; `notes/k8s-7f5a-draft.md` §11.5). Why it is
-faithful: `String` is a value method (`kv.pb.go:50`); the method set of `*Event_EventType` contains it
-by Go's method-set rule ("the method set of a pointer to a defined type T is the set of all methods
-declared with receiver *T or T"), as the compiler's wrapper that reads `*l` and calls the value method:
-so the call reads the value at `l` (the read-only points-to), writes nothing, and returns what the
-value method returns, some string for every value once mvccpb is initialized (`String` reads the
-enum's descriptor, which `file_kv_proto_init` fills; unknown values print as numbers); a nil `l`
-panics, which `l ↦□ t` excludes. Go evidence: `examples/premisefix/eventtypestr/` (the pointer call
-equals the value call for named, unknown, negative and extreme values, through every call form;
-read-only under `-race`; nil panics). When goose emits the `ptr_M_unfold` of an axiomatized value
-method (`notes/perennial-changes.md`), this becomes a theorem of a value axiom. Lean-first.
+`Event_EventType.String()` (k8s 7f-5a-P: the etcd3 watcher's `parseEvent` calls `e.Type.String()`): some
+string, once mvccpb is initialized (`String` reads the enum's descriptor, which `file_kv_proto_init` fills;
+unknown values print as numbers). A value method (`kv.pb.go:50`), so the call loads the field and passes the
+value. Go evidence: `examples/premisefix/eventtypestr/`. Proved over the trusted model
+(`Proof/go_etcd_io/etcd/api/v3/mvccpb/Event_EventType__String.lean`). Lean-first.
 -/
 module
 
