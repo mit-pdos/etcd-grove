@@ -247,7 +247,7 @@ One entry per defect, newest first, in this format:
   `grpc.Server.Serve.wp_proof` and of the four KV request registrations (`pb{Put,Range,DeleteRange,Txn}RequestT_reg`) are already approved at their final
   fingerprints; if they move again they go back to E first. `d4-deccx-fix` changes `Serve`, so they are recounted after it lands.
 - **Landing** (2026-12-23). The `String` fix is on lean. What still waits for Upamanyu is the three theorems whose interceptor promises narrow
-  (branch `p2-as-logging/2026-12-23`; every changed statement, and who supplies its premises: `notes/axiom-review/logging-walk.md`). On 2026-12-22:
+  (branch `p2-as-logging/2026-12-23`; every changed statement, and who supplies its premises: `notes/axiom-review/logging-walk.md`; coordinator-E, #102 8006871809: groups A to D pass the producer test, but the three theorems stay with Upamanyu). On 2026-12-22:
   Three of the 11 are weaker on this branch already, without that fix: `v3rpc.client_port_mediated`,
   `CorruptionCheck.wp_Server_maintenance` and `CorruptionCheck.wp_ServeAt_maintenance`.
 ## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)

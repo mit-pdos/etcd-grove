@@ -187,3 +187,13 @@ They take one of etcd's KV handlers. Supplied by **proof**: each has one user, w
 - **C, D:** no: they run behind the log interceptor.
 
 Recommendation: keep only the new statements.
+
+## Coordinator-E's ruling (2026-12-23, #102 8006871809)
+
+- **Groups A to D pass the producer test**, except the three theorems below. A: `servesOff_registered` and the six links are linked, not
+  exported; what is new is supplied by etcd's proved handlers and by grpc's decoder through reviewed axioms (the supplied case of
+  7971790982). B, C: supplied by proof. D: supplied by proof or by the reviewed decoder axioms; E accepts the reading of the four rows
+  where the derivation stopped.
+- **Upamanyu's question** stays at `v3rpc.client_port_mediated`, `CorruptionCheck.wp_Server_maintenance` and
+  `CorruptionCheck.wp_ServeAt_maintenance`; not answered yet.
+- Still open besides that: E's OK on the final trust-base rows, recounted after the branches ahead of this one land.
