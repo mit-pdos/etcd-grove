@@ -5,6 +5,7 @@ module
 public import Code.go_etcd_io.etcd.server.v3.proxy.grpcproxy
 public import GeneratedProof.go_etcd_io.etcd.server.v3.proxy.grpcproxy
 public import Proof.github_com.prometheus.client_golang.prometheus.Metric
+public import Proof.k8s_io.utils.lru.Base
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.Base

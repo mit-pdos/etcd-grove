@@ -23,7 +23,8 @@ The cache may read the frozen response and owns the copied request. -/
 def rangeCacheCalls (c : GoInterfaceOk) (r : RangeReqC) : IProp GF :=
   iprop(∃ (P I : IProp GF), P ∗
     (∀ (q l : Loc) (m : RangeRespM),
-      {{ P ∗ rangeReqDecC q {r with serializable := true} ∗ rangeRespSend l m }}
+      {{ P ∗ ⌜rangeReqSize {r with serializable := true} < 2 ^ 48⌝ ∗
+         rangeReqDecC q {r with serializable := true} ∗ rangeRespSend l m }}
         (App (App (Val #(methods c.ty go!"Add" c.v)) (Val #q)) (Val #l))
       {{ RET #(); I }}) ∗
     ({{ I ∗ levelTok 0 }} (App (Val #(methods c.ty go!"Size" c.v)) (Val #()))
@@ -109,11 +110,13 @@ theorem rangeCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       · iapply handlerErrOut_allS $$ Herrors Hse
       · iapply srvErrOk_of_statusErrOk $$ Hse
   isplitr
-  · iintro %q %resp !> %K ⟨⟨HP, Hs⟩, Hq⟩ HK
+  · iintro %q %resp !> %K ⟨⟨HP, Hs⟩, %hsize, Hq⟩ HK
     iunfold success at Hs
     icases Hs with ⟨Ht, %m, #Hsend, Hm⟩
     iapply Hadd $$ %q %resp.get' %m [HP Hq]
     · iframe HP Hq Hsend
+      ipureintro
+      exact hsize
     inext
     iintro HI
     iapply HK
