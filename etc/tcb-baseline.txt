@@ -1,10 +1,10 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
 axiom AlarmMember.String.implOk 13826597926453672930
 axiom DescribeConfChange.wp_proof 9458903389260638110
-axiom EtcdServer.leaseTimeToLive.implOk 15675162891098717355
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 17692402304501003147
-axiom EtcdServer.monitorClusterVersions.implOk 7000865312113512075
-axiom EtcdServer.monitorStorageVersion.implOk 14707918784954891249
+axiom EtcdServer.leaseTimeToLive.implOk 17026329079621052475
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 1773532834282111651
+axiom EtcdServer.monitorClusterVersions.implOk 17931984320214372627
+axiom EtcdServer.monitorStorageVersion.implOk 4955318308303823877
 axiom Perennial.encoding.gob.Decoder.Decode.implOk 3711808155742290124
 axiom Perennial.encoding.gob.Encoder.EncodeW.implOk 4686629985992730027
 axiom Perennial.encoding.gob.NewDecoder.implOk 8880311021165707057

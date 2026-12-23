@@ -22,7 +22,7 @@
 # (`grpc.serve`, `grpcServerAt`, `grpcServes`, `grpcServes_persistent`; `etcd_kv_served`'s, in the
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 15675162891098717355
+axiom EtcdServer.leaseTimeToLive.implOk 17026329079621052475
 axiom RangeRequest.String.implOk 8341465480305683749
 axiom bcrypt.GenerateFromPassword.implOk 10706046996366415799
 axiom context.WithValue.wp_core 8582682164233571869
