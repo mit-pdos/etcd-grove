@@ -61,8 +61,8 @@ axiom encoding.json.Marshal.wp_proof 9974667096114911751
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 401283879025651907
-axiom grpc.ClientConn.NewStream.wp_proof 4370636414175579680
+axiom grpc.ClientConn.Invoke.wp_proof 17932450857757085249
+axiom grpc.ClientConn.NewStream.wp_proof 5109100130101005466
 axiom grpc.Server.Serve.wp_proof 14354366055172512975
 axiom grpc.WithKeepaliveParams.wp_proof 3991991151607945493
 axiom grpc_prometheus.NewServerMetrics.implOk 15499200416194469411

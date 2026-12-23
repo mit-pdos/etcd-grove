@@ -33,7 +33,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **`Auth_UserRevokeRole_dist.specO`**: the call's outcomes, with the history update fired at most once (`histAu1`, an
 ordinary resource), on any client: a refused attempt did not fire it, so the client may send the call again
-(#101 item 6 S12, 2026-12-22; until then a persistent update, or this one with `onceClient cl`); a success the cluster-level `adminRepliedDL` (the member that served it, the reply
+(#101 item 6 S12, 2026-12-22); a success the cluster-level `adminRepliedDL` (the member that served it, the reply
 above the caller's lower bound `L₀`); an error claims nothing. (#101 item 6 D, 2026-12-21: the persistent-only form
 `Auth_UserRevokeRole_dist.spec`, which had no caller, retired.) -/
 abbrev Auth_UserRevokeRole_dist.specO : Prop :=

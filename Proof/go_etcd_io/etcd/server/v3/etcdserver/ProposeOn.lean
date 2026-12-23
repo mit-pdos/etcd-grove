@@ -549,7 +549,7 @@ instance histAu_persistent (γ : ServerRaftNames) (γk : KVNames)
 (#101 item 6, option 2, 2026-12-21): `histAu`'s atomic update without the outer `□`, an ordinary
 resource that the one proposal carrying it spends at its entry's commit (`srvPropAu1`, fired at most
 once). Its result `□ Q hs` is persistent, as `histAu`'s. A persistent `histAu` is one
-(`histAu1_of_histAu`); a client whose admin calls make one attempt offers this one only. -/
+(`histAu1_of_histAu`); a client offers this one, which a refusal gives back. -/
 def histAu1 (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel)
     (Q : List auth.AuthState → IProp GF) : IProp GF :=
