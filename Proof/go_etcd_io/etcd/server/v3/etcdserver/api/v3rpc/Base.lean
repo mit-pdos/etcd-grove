@@ -28,6 +28,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.BaseStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.BaseWatch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ErrMapKey
 public import Proof.math.rand.Base
+public import Perennial.Proof.crypto.sha256.Base
 public import Proof.unicode.utf8.Base
 
 @[expose] public section

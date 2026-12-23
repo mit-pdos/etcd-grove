@@ -65,6 +65,7 @@ translate = ["!*",
   "NewMaintenanceServer", "newHealthNotifier", "healthNotifier.startServe", "allGRPCServices",
   "healthNotifier.defragStarted", "healthNotifier.defragFinished", "healthNotifier.stopServe",
   "maintenanceServer.Defragment",
+  "maintenanceServer.Snapshot", "snapshotSendBufferSize",
   # the client lease (item 1, branch `lease-client`): lease.go's unary handlers and the quota
   # wrapper's (not `LeaseKeepAlive`: it needs the server's `lease` package, not imported);
   # the wrapper's promoted `LeaseRevoke` (the embedded service's, as `quotaKVServer.Range`), what
@@ -107,7 +108,7 @@ translate = ["!*",
   "ClusterServer.MemberAdd", "ClusterServer.MemberRemove", "ClusterServer.MemberUpdate",
   "ClusterServer.MemberList", "ClusterServer.MemberPromote", "ClusterServer.header",
   "membersToProtoMembers"]
-imports = ["!*", "context", "errors", "strings", "time", "unicode/utf8", "go.uber.org/zap",
+imports = ["!*", "crypto/sha256", "context", "errors", "strings", "time", "unicode/utf8", "go.uber.org/zap",
   "google.golang.org/grpc", "google.golang.org/grpc/metadata",
   "go.etcd.io/etcd/server/v3/storage", "go.etcd.io/etcd/client/pkg/v3/types",
   "go.etcd.io/etcd/server/v3/etcdserver/api", "go.etcd.io/raft/v3",
