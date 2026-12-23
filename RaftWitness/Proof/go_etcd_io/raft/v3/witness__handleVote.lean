@@ -120,8 +120,6 @@ theorem witness.handleVote.wp_proof
   subst Hv
   wp_auto
   -- the answer's head: `Type: msgType.Enum()`, `To: m.From`, `From: w.id`
-  wp_method_call
-  try wp_auto
   haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
   wp_apply wp_MessageType_Enum _ as %pty Hpty
   imod cellRO_alloc $$ Hpty with #cTy

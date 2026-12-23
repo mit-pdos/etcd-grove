@@ -48,7 +48,7 @@ theorem confchange.Changer.makeVoter.wp_proof
       rw [← Hflags, flagsOf_mem]
       intro h; rw [← Hdom, Hlk] at h; cases h
     ihave Hw := ownWork_intro chg base cfgp trk s cfg prs pvs Hflags Hwt $$ Hcfgp Hc Htrk Hprs Hnew
-    wp_apply wp_Changer_initProgress cfgp trk chg base s id false false _ Hid
+    wp_apply wp_Changer_initProgress cfgp trk chg base s id false false Hid
       (fun h => absurd h (by decide)) Hmi
       $$ [$Hw] as Hw
     iapply HΦ
