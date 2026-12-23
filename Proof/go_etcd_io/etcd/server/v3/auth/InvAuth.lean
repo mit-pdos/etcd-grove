@@ -146,9 +146,17 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-/-- An auth info `a`: `nil`, or one whose `Username` and `Revision` are read-only. -/
+/-- **The longest user name an auth info carries** (`2 ^ 19` bytes; landing B1 of #91, 2026-12-23): a token's user is a
+stored one, whose name is a bbolt key (at most `backend.maxKeySize`, 32768 bytes); a TLS certificate's common name is at most
+`2 ^ 19` bytes (`authStore.AuthInfoFromTLS.implOk`). -/
+def userNameMax : Nat := 2 ^ 19
+
+/-- A stored user's name, a bbolt key, is within the bound. -/
+theorem maxKeySize_le_userNameMax : backend.maxKeySize ≤ userNameMax := by decide
+
+/-- An auth info `a`: `nil`, or one whose `Username` and `Revision` are read-only, the name of at most `userNameMax` bytes. -/
 def authInfoRO (a : Loc) : IProp GF :=
-  iprop(⌜a = null⌝ ∨ ∃ (user : GoString) (rev : w64), ⌜a ≠ null⌝ ∗
+  iprop(⌜a = null⌝ ∨ ∃ (user : GoString) (rev : w64), ⌜a ≠ null⌝ ∗ ⌜user.length ≤ userNameMax⌝ ∗
     aiF go!"Username" a ↦□ user ∗ aiF go!"Revision" a ↦□ rev)
 
 instance authInfoRO_persistent (a : Loc) : Persistent (authInfoRO (GF := GF) a) := by
