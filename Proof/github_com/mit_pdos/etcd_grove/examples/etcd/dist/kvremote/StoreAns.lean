@@ -605,7 +605,7 @@ theorem mrunL_kvGood (x : InM) (hx : GenIn x) (st : GSt) (hg : kvGood st) :
     · exact hv
     split
     · exact hv
-    · obtain ⟨-, -, -, -, -, hops, -⟩ := h3 hk
+    · obtain ⟨-, -, -, -, hops, -⟩ := h3 hk
       refine runTxL_vals x st.kvs _ valMax ?_ (topTxL x) (txOps_top x) st.kvs hv
       intro op hop hk1
       have := (hops op (by simpa [allOps, nodeOps] using hop)).2.2.2.1 hk1

@@ -75,7 +75,7 @@ theorem no_tooMany_ns (m : InM) (hg : GenIn m) (hk : m.kind = W64 3) (e : v3rpc.
 /-- A generated range's prefixed request is small. -/
 theorem genIn_range_ns (m : InM) (h : GenIn m) (hk : m.kind = W64 0) :
     opSizeOk ((opGetModel m.key (rangeOptsM m.end_ m.opt)).pfx nsPfx) := by
-  obtain ⟨⟨-, -, hr, -⟩, -⟩ := h
+  obtain ⟨-, -, hr, -⟩ := h
   obtain ⟨hkey, he, -⟩ := hr hk
   have hne := wks_ne _ hkey
   obtain ⟨h1, h2, h3⟩ := getModel_size m.key m.end_ m.opt hne
@@ -88,7 +88,7 @@ theorem genIn_range_ns (m : InM) (h : GenIn m) (hk : m.kind = W64 0) :
 /-- A generated put's key is not empty and its prefixed request is small. -/
 theorem genIn_put_ns (m : InM) (h : GenIn m) (hk : m.kind = W64 1) :
     m.key ≠ [] ∧ opSizeOk ((opPutModel m.key m.val (putOptsM m.ign)).pfx nsPfx) := by
-  obtain ⟨⟨-, -, -, hp, -⟩, -⟩ := h
+  obtain ⟨-, -, -, hp, -⟩ := h
   obtain ⟨hkey, hiv⟩ := hp hk
   refine ⟨wks_ne _ hkey, ?_⟩
   apply opSizeOk_ns_of_small
@@ -103,7 +103,7 @@ theorem genIn_put_ns (m : InM) (h : GenIn m) (hk : m.kind = W64 1) :
 /-- A generated delete's prefixed request is small. -/
 theorem genIn_del_ns (m : InM) (h : GenIn m) (hk : m.kind = W64 2) :
     opSizeOk ((opDeleteModel m.key (delOptsM m.end_)).pfx nsPfx) := by
-  obtain ⟨⟨-, -, -, -, hd, -⟩, -⟩ := h
+  obtain ⟨-, -, -, -, hd, -⟩ := h
   obtain ⟨hkey, he⟩ := hd hk
   have hne := wks_ne _ hkey
   have hel := endOk_len _ he
@@ -142,7 +142,7 @@ theorem call_ns.wp_proof (wp_callRange : callRange_ns.spec (GF := GF) (hG := hG)
   iunfold inOwn at Hin'
   icases Hin' with ⟨%hf, -⟩
   obtain ⟨hkx, hkey, hval, hend, hign, hopt, hprev⟩ := hf
-  have hkr : 0 ≤ sint.Z m.kind ∧ sint.Z m.kind < 4 := ⟨hg.1.1, hg.1.2.1⟩
+  have hkr : 0 ≤ sint.Z m.kind ∧ sint.Z m.kind < 4 := ⟨hg.1, hg.2.1⟩
   wp_auto
   unfold callUpdNs callResNs
   wp_if_destruct

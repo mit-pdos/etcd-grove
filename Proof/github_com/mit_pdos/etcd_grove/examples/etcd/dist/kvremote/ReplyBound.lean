@@ -178,7 +178,7 @@ theorem mrunL_small (x : InM) (hx : GenIn x) (st : GSt) (hg : kvGood st) :
     · exact hnil
     split
     · exact hnil
-    · obtain ⟨-, -, -, -, -, hops, -⟩ := h3 hk
+    · obtain ⟨-, -, -, -, hops, -⟩ := h3 hk
       have hops' : ∀ op ∈ allOps x, op.Kind' = W64 1 → op.Val'.length ≤ valMax := by
         intro op hop hk1
         have := (hops op (by simpa [allOps, nodeOps] using hop)).2.2.2.1 hk1

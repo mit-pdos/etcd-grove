@@ -79,11 +79,11 @@ theorem not_txnKeepW (m : InM) (h : GenIn m) : ¬ txnKeepW m := by
   rintro ⟨hk, -, -, hp⟩
   exact hp (genIn_plainK m (genIn_chk m h hk).1)
 
-theorem genIn_workIn (m : InM) (h : GenIn m) : WorkIn m := h.1.2.2.2.2.2.1
+theorem genIn_workIn (m : InM) (h : GenIn m) : WorkIn m := h.2.2.2.2.2.1
 
 theorem genIn_kinds (m : InM) (h : GenIn m) :
     m.kind = W64 0 ∨ m.kind = W64 1 ∨ m.kind = W64 2 ∨ m.kind = W64 3 :=
-  ign_cases m.kind ⟨h.1.1, h.1.2.1⟩
+  ign_cases m.kind ⟨h.1, h.2.1⟩
 
 theorem isWriteL_k0 (m : InM) (hk : m.kind = W64 0) : isWriteL m = false := by
   have e1 : decide (m.kind = W64 1) = false := by rw [hk]; decide
