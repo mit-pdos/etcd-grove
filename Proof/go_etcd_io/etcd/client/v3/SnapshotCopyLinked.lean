@@ -49,7 +49,31 @@ def copyResult (bf : Loc) (i : Ino) (E : GoInterface → IProp GF)
     io.copyDst i (· = payload xs) ∗
     ⌜FinalCount xs → (sint.Z n % 512 = 32 ↔
       ∃ D txid, accept D txid ∧ RestoreInput D txid digest (payload xs))⌝) ∨
-    (⌜err ≠ interface.nil⌝ ∗ ∃ o, os.ownOff bf o ∗ trFile i False))
+    (⌜err ≠ interface.nil⌝ ∗ fmtErrorOkOrNil err ∗ ∃ o, os.ownOff bf o ∗ trFile i False))
+
+omit [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
+/-- A client status error can be formatted by SaveWithVersion. -/
+theorem statusErrOk_format (err : GoInterface) :
+    go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF) err ⊢ fmtErrorOkOrNil err := by
+  iintro #H
+  ihave #Hs := go_etcd_io.etcd.cache.v3.errStrOk_of_statusErrOk err $$ H
+  cases err with
+  | nil => unfold fmtErrorOkOrNil; itrivial
+  | ok e =>
+    iunfold go_etcd_io.etcd.cache.v3.errStrOk at Hs
+    ihave ⟨#HM, %hF⟩ := Hs $$ %e %rfl
+    unfold fmtErrorOkOrNil fmtErrorOk
+    isplitr
+    · ipureintro; exact hF
+    rw [show fmt.stringMethodSpec e go!"Error" = go_etcd_io.etcd.cache.v3.errorStringSpec e
+        from rfl]
+    iexact HM
+
+omit [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
+theorem onEOF_format (P : IProp GF) (err : GoInterface) : onEOF P err ⊢ fmtErrorOkOrNil err := by
+  unfold onEOF
+  iintro ⟨#H, -⟩
+  iapply statusErrOk_format err $$ H
 
 variable [go_etcd_io.etcd.client.v3.Assumptions]
 
@@ -105,7 +129,7 @@ theorem wp_copy_snapshot [os.Assumptions] [go.BasicIntoValInj]
   iapply wp_fupd
   wp_apply (io.Copy.wp_proofToFile bf fdd nd dd ⟨go.GoType.PointerType snapshotReadCloser.ty, #rc⟩
     (reader π iprop(True) (2 ^ 63) (fun _ => True)) (fun _ => onEOF (receipt δ E accept digest))
-    hfdd hwr (by go_type_set)
+    (fun _ e => onEOF_format _ e) hfdd hwr (by go_type_set)
     (by dsimp only; unfold snapshotReadCloser.ty _root_.Perennial.io.LimitedReader.ty; intro h; cases h)
     (by go_type_set)) $$ [$Hinv $Hos $Hbf $Hfd $Ho $Htr $Hread $Hr]
     as %n %err ⟨Hbf, Hfd, Hres⟩
