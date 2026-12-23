@@ -173,8 +173,9 @@ theorem leasehttp.RenewHTTP.wp_proof
   icases Hreq with ⟨%hm, #Hhf, Hhm, Hrest, %Hcan0⟩
   ihave #Phttp : isPkgInit (PROP := IProp GF) pkg_id.net.http $$ []
   · iPkgInit
+  try wp_auto
   wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
-  · iframe; iframe #
+  · iframe
   try wp_auto
   ihave Hreq : http.reqOwn req' (leasehttp.renewHReq host
       (pbEncC (EtcdPb.pbLeaseKeepAliveReqC (GF := GF)) ⟨id, []⟩)) $$ [Hhm Hrest]
