@@ -2,32 +2,15 @@
 The checksum is a separate message with the same remaining count. -/
 module
 
-public import Proof.go_etcd_io.bbolt.MeasuredAlignment
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotPipeLinked
+public import Proof.io.PipeExact
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotBytes
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotChunkLinked
 
 @[expose] public section
 noncomputable section
 namespace Perennial.EtcdGrove.backend.SnapshotPipe
 
-open Iris Iris.BI Iris.ProofMode EtcdPb
-
-section alignment
-variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-variable {GF : BundledGFunctors} [HeapGS HasLC.hasLC GF] [go.Semantics]
-
-theorem reader_aligned (sp pr : Loc) (D : Data) (γ : GName) (T size : Nat) (π : io.PipeExact.Names) :
-    forReader (GF := GF) sp pr D γ T size π ⊢
-      forReader sp pr D γ T size π ∗ ⌜size % 4096 = 0⌝ := by
-  unfold forReader measuredShare
-  iintro ⟨⟨%tx, %γd, Ha, Hg, Hl, Hm, Hle⟩, Hrest⟩
-  ihave ⟨Hm, %hs⟩ := bbolt.Tx.Size.specExact.measured.aligned tx size _ $$ Hm
-  iframe %hs
-  isplitl [Ha Hg Hl Hm Hle]
-  · iexists tx, γd; iframe Ha Hg Hl Hm Hle
-  iexact Hrest
-
-end alignment
+open EtcdPb
 
 /-- One version string, but a fresh term and leader sample for each frame. -/
 def frame (cid mid term leader left : w64) (bs ver : List w8) : SnapshotRespC :=

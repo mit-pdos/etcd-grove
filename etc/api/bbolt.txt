@@ -63,6 +63,7 @@ importable Spec.go_etcd_io.bbolt.Tx__CreateBucket
 importable Spec.go_etcd_io.bbolt.Tx__CreateBucketIfNotExists
 importable Spec.go_etcd_io.bbolt.Tx__DeleteBucket
 importable Spec.go_etcd_io.bbolt.Tx__Size
+importable Proof.go_etcd_io.bbolt.MeasuredAlignment
 importable Spec.go_etcd_io.bbolt.Tx__WriteTo
 importable Spec.go_etcd_io.bbolt.Tx__DB
 importable Spec.go_etcd_io.bbolt.Tx__Stats
