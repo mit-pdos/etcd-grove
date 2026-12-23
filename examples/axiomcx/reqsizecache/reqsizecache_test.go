@@ -1,5 +1,5 @@
 // Package reqsizecache is the Go evidence for the size caches of etcd's decoded requests (etcd-grove#91,
-// `proto.MarshalIRR`, 2026-12-23): each of the 11 request types whose gRPC registration (and UserChangePassword's)
+// `proto.MarshalIRR`, 2026-12-23): each of the 13 request types whose gRPC registration
 // (`grpcReqModelOf`, client/v3/PerType*.lean) says what a handler receives is sent through a real gRPC
 // server and decoded by its codec (grpc's own and etcd's `v3rpc.codec`, copied below), and then
 //   - every message's `sizeCache` is 0 when the handler gets it, nested ones included;
@@ -80,6 +80,7 @@ func requests() map[string][]proto.Message {
 		"Range":       {&pb.RangeRequest{}, uf(&pb.RangeRequest{Key: []byte("k"), RangeEnd: []byte{0}, Revision: 1 << 40})},
 		"DeleteRange": {&pb.DeleteRangeRequest{}, uf(&pb.DeleteRangeRequest{Key: []byte("k"), RangeEnd: []byte("z"), PrevKv: true})},
 		"Txn":         {&pb.TxnRequest{}, bigTxn(0), bigTxn(40)},
+		"Compaction":  {&pb.CompactionRequest{}, uf(&pb.CompactionRequest{Revision: 9, Physical: true})},
 		"LeaseGrant":  {&pb.LeaseGrantRequest{}, uf(&pb.LeaseGrantRequest{TTL: 10})},
 		"LeaseRevoke": {&pb.LeaseRevokeRequest{}, uf(&pb.LeaseRevokeRequest{ID: -1})},
 		"AuthEnable":  {&pb.AuthEnableRequest{}, uf(&pb.AuthEnableRequest{})},
@@ -111,6 +112,8 @@ func inRaft(r proto.Message) *pb.InternalRaftRequest {
 		i.DeleteRange = r
 	case *pb.TxnRequest:
 		i.Txn = r
+	case *pb.CompactionRequest:
+		i.Compaction = r
 	case *pb.LeaseGrantRequest:
 		i.LeaseGrant = r
 	case *pb.LeaseRevokeRequest:
