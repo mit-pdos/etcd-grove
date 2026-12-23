@@ -84,7 +84,7 @@ theorem auth.tokenNop_ok (p : Loc) (M : AuthMode) :
   · iintro !> %Φ !> - HΦ
     wp_method_call; wp_call
     (try wp_auto)
-    iapply HΦ; ileft; ipureintro; exact ⟨rfl, by simp [tokPrefixOk]⟩
+    iapply HΦ; ileft; ipureintro; exact ⟨rfl, by simp [tokPrefixOk], Nat.zero_le _⟩
 
 end proof
 

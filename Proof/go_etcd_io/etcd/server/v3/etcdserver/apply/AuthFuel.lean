@@ -143,6 +143,16 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- **Every stored user's name is a bbolt key**, from the fuel (`authSmall.names`). -/
+theorem authFuel_userKeysOk (γa : auth.AuthNames) (hs : List auth.AuthState) :
+    auth.authFuel (GF := GF) hs ⊢ ⌜auth.userKeysOk (.on γa) hs⌝ := by
+  iintro H
+  iunfold auth.authFuel at H
+  icases H with ⟨%k, -, %Hf⟩
+  ipureintro
+  intro s hl n hn
+  exact (auth.fuelOk_last γa hs k s Hf hl).2.names n hn
+
 theorem applierV3backend.UserAdd.wp_fuel
     (h : applierV3backend.UserAdd.stepSpec (GF := GF) (hG := hG)) :
     applierV3backend.UserAdd.fuelSpec (GF := GF) (hG := hG) := by
