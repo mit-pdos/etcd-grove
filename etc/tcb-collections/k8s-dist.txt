@@ -60,9 +60,9 @@ axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 5223664327862034717
-axiom grpc.ClientConn.NewStream.wp_proof 13808651386002871754
-axiom grpc.Server.Serve.wp_proof 5797216949804366771
+axiom grpc.ClientConn.Invoke.wp_proof 17869572215704190961
+axiom grpc.ClientConn.NewStream.wp_proof 697380964757931064
+axiom grpc.Server.Serve.wp_proof 2969359671162062674
 axiom grpc.WithKeepaliveParams.wp_proof 11562920695385510441
 axiom grpc_prometheus.NewServerMetrics.implOk 3990489214078996658
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 680267406275867068

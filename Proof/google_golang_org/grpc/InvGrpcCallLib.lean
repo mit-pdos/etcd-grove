@@ -136,12 +136,12 @@ abbrev ProtoWire.msg (W : ProtoWire) : StreamMsg GF where
 /-- The request's wire part of a table entry. -/
 def GrpcSvcEntry.wq : GrpcSvcEntry GF → ProtoWire
   | .unary e => e.Wq
-  | .stream e => e.Wq
+  | .stream e | .streamEnd e _ => e.Wq
 
 /-- The response's wire part of a table entry. -/
 def GrpcSvcEntry.wp : GrpcSvcEntry GF → ProtoWire
   | .unary e => e.Wp
-  | .stream e => e.Wp
+  | .stream e | .streamEnd e _ => e.Wp
 
 /-- **What one call carries** (see the file header). -/
 structure CallParams (GF : BundledGFunctors) [GooseExts] where
@@ -181,6 +181,18 @@ def streamParams (Wq Wp : ProtoWire) (Md : GoString → GrpcMd → IProp GF)
   dn := dn
   fin := fun _ _ _ => iprop(True)
 
+variable [GooseSemantics] [GooseInterp] [GoGlobalContext] [HeapGS HasLC.hasLC GF] [go.Semantics]
+
+/-- An opted-in stream ties its successful end to the exact down queue.
+Errors and pre-dispatch failures never owe a completion. -/
+def streamEndParams (Wq Wp : ProtoWire) (Md : GoString → GrpcMd → IProp GF)
+    (up : Nat → Wq.M → IProp GF) (dn : GoString → GrpcMd → Nat → Wp.M → IProp GF)
+    (γ : StreamNames) (finish : StreamNames → List Wp.M → IProp GF) : CallParams GF :=
+  { streamParams Wq Wp Md up dn with
+    fin := fun _ _ o => match o with
+      | none => iprop(∃ xs : List Wp.M, downClosed (Rep := Wp.msg) γ xs ∗ □ (⌜xs ≠ []⌝ -∗ finish γ xs))
+      | some _ => iprop(True) }
+
 /-- **The parameters an attempt to `a` of a call of the entry `ent` may have**: a unary call of
 the entry's messages, or a stream of the entry's messages whose response content at `a` is the
 entry's (the conversions of the contents are `callFacts`). -/
@@ -189,6 +201,9 @@ def callAdmits (ent : GrpcSvcEntry GF) (γ : StreamNames) (a : GoString) (P : Ca
   match ent with
   | .unary e => ∃ S Φ Ψe, P = unaryParams e.Wq e.Wp P.Md S Φ Ψe
   | .stream e => ∃ up dn, P = streamParams e.Wq e.Wp P.Md up dn ∧ dn a = fun md => e.dn md γ
+
+  | .streamEnd e finish => ∃ up dn,
+      P = streamEndParams e.Wq e.Wp P.Md up dn γ finish ∧ dn a = fun md => e.dn md γ
 
 /-- The call's request message type, for the stream's tokens. -/
 abbrev CallParams.req (P : CallParams GF) : StreamMsg GF := P.Wq.msg
@@ -402,11 +417,15 @@ theorem cl_prefix_snoc {X : Type} {l L : List X} {x : X} (hp : l <+: L)
 
 /-! ### The laws -/
 
-/-- **Open a call** (its client): the call's invariant, the client's tokens, the right to take the
-end's content, and the server's share (which the client deposits). -/
-theorem call_alloc (E : CoPset) (P : CallParams GF) :
-    ⊢ |={E}=> ∃ κ : CallNames, callInv κ P ∗ cliSendTok (Req := P.req) κ.s [] ∗
-      cliRecvTok (Rep := P.rep) κ.s [] ∗ callFinTok κ ∗ callSrvShare κ P := by
+/-- Allocate the stream names before choosing the response and end predicates.
+This allows both to refer to the same queue. Its wire types are fixed first. -/
+theorem call_alloc_with (E : CoPset) (P : CallParams GF)
+    (dn : StreamNames → GoString → GrpcMd → Nat → P.rep.M → IProp GF)
+    (fin : StreamNames → GoString → GrpcMd → Option GoString → IProp GF) :
+    ⊢ |={E}=> ∃ κ : CallNames,
+      callInv κ { P with dn := dn κ.s, fin := fin κ.s } ∗
+      cliSendTok (Req := P.req) κ.s [] ∗ cliRecvTok (Rep := P.rep) κ.s [] ∗
+      callFinTok κ ∗ callSrvShare κ { P with dn := dn κ.s, fin := fin κ.s } := by
   imod mono_list_own_alloc (GF := GF) ([] : List P.req.M) with ⟨%γup, Hup, #Hupl⟩
   imod dghostVar_alloc (GF := GF) ([] : List P.req.M) with ⟨%γupRcv, HupRcv⟩
   imod mono_list_own_alloc (GF := GF) ([] : List P.rep.M) with ⟨%γdown, Hdown, #Hdownl⟩
@@ -425,7 +444,7 @@ theorem call_alloc (E : CoPset) (P : CallParams GF) :
   icases (cl_dgv_halves γdownRcv ([] : List P.rep.M)).1 $$ HdownRcv with ⟨HdownRcv1, HdownRcv2⟩
   icases (cl_dgv_halves γmd (none : Option (GoString × GrpcMdCode))).1 $$ Hmd with ⟨Hmd1, Hmd2⟩
   icases (cl_dgv_halves γfin (none : Option (Nat × Option GoString))).1 $$ Hfin with ⟨Hfin1, Hfin2⟩
-  imod inv_alloc (callN κ) E (callBody κ P) $$
+  imod inv_alloc (callN κ) E (callBody κ { P with dn := dn κ.s, fin := fin κ.s }) $$
     [Hup1 HupRcv1 HupEnd Hdown1 HdownRcv1 Hmd1 Hfin1 HdownEnd] with #Hinv
   · inext
     unfold callBody
@@ -452,6 +471,13 @@ theorem call_alloc (E : CoPset) (P : CallParams GF) :
   isplitl [HdownRcv2]
   · iframe HdownRcv2 Hdownl
   · iframe HupRcv2 Hupl
+
+/-- **Open a call** (its client): the call's invariant, the client's tokens, the right to take the
+end's content, and the server's share (which the client deposits). -/
+theorem call_alloc (E : CoPset) (P : CallParams GF) :
+    ⊢ |={E}=> ∃ κ : CallNames, callInv κ P ∗ cliSendTok (Req := P.req) κ.s [] ∗
+      cliRecvTok (Rep := P.rep) κ.s [] ∗ callFinTok κ ∗ callSrvShare κ P := by
+  exact call_alloc_with E P (fun _ => P.dn) (fun _ => P.fin)
 
 /-- **Push a request** (the client, with the request's content): the up queue grows, and the
 `i`-th request is `m` (`upAt`, what its data frame carries). -/
@@ -783,13 +809,14 @@ theorem call_take_dn (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : ↑
     ipureintro; rfl
   · iexact Hm
 
-/-- **End the call** (the server, with its right to, after `n` of its responses `D`, with the end's
-content at the dispatch): the end, persistent. Pushes after the end are allowed (R3). -/
-theorem call_end (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : ↑(callN κ) ⊆ E)
+/-- Obtain the end's content after fixing the exact prefix closed by this
+operation. The sender can include that persistent evidence in the deposit. -/
+theorem call_end_with (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : ↑(callN κ) ⊆ E)
     (D : List P.rep.M) (n : Nat) (hn : n ≤ D.length) (o : Option GoString) (a : GoString)
     (md : GrpcMd) :
     ⊢ callInv κ P -∗ callEndTok κ -∗ srvSendTok (Rep := P.rep) κ.s D -∗
-      streamDispIs (GF := GF) κ.s a md -∗ P.fin a md o -∗ £ 1 ={E}=∗
+      streamDispIs (GF := GF) κ.s a md -∗
+      (downClosed (Rep := P.rep) κ.s (D.take n) -∗ P.fin a md o) -∗ £ 1 ={E}=∗
       srvSendTok (Rep := P.rep) κ.s D ∗ callEndIs κ n o := by
   iintro #Hi He Hs #Hdisp0 Hf Hlc
   unfold callInv
@@ -826,6 +853,8 @@ theorem call_end (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : ↑(cal
       · iexact Hfin
     imod dghostVar_update (D.take n) κ.s.downEnd ([] : List P.rep.M) $$ HdE with HdE
     imod dghostVar_persist κ.s.downEnd 1 (D.take n) $$ HdE with #Hdc
+    iunfold downClosed at Hf
+    ihave Hf := Hf $$ Hdc
     imod Hclose $$ [Hu Hur Hups Hend Hd Hdr Hdn Hf] with -
     · inext
       unfold callBody
@@ -853,6 +882,35 @@ theorem call_end (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : ↑(cal
     unfold callEndIs
     iapply cl_dgv_none_some κ.fin _ (n', o') $$ [He HE']
     iframe He HE'
+
+/-- **End the call** (the server, with its right to, after `n` of its responses `D`, with the end's
+content at the dispatch): the end, persistent. Pushes after the end are allowed (R3). -/
+theorem call_end (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : ↑(callN κ) ⊆ E)
+    (D : List P.rep.M) (n : Nat) (hn : n ≤ D.length) (o : Option GoString) (a : GoString)
+    (md : GrpcMd) :
+    ⊢ callInv κ P -∗ callEndTok κ -∗ srvSendTok (Rep := P.rep) κ.s D -∗
+      streamDispIs (GF := GF) κ.s a md -∗ P.fin a md o -∗ £ 1 ={E}=∗
+      srvSendTok (Rep := P.rep) κ.s D ∗ callEndIs κ n o := by
+  iintro #Hi He Hs #Hdisp Hf Hlc
+  iapply (call_end_with E κ P hE D n hn o a md) $$ Hi He Hs Hdisp [Hf] Hlc
+  iintro -; iexact Hf
+
+/-- End successfully at the sender's current length. The end carries a
+resource indexed by the exact sequence sent before the end. -/
+theorem call_end_complete (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : ↑(callN κ) ⊆ E)
+    (D : List P.rep.M) (a : GoString) (md : GrpcMd) (Final : List P.rep.M → IProp GF)
+    (hfin : P.fin a md none =
+      iprop(∃ xs : List P.rep.M, downClosed (Rep := P.rep) κ.s xs ∗ Final xs)) :
+    ⊢ callInv κ P -∗ callEndTok κ -∗ srvSendTok (Rep := P.rep) κ.s D -∗
+      streamDispIs (GF := GF) κ.s a md -∗ Final D -∗ £ 1 ={E}=∗
+      srvSendTok (Rep := P.rep) κ.s D ∗ callEndIs κ D.length none := by
+  iintro #Hi He Hs #Hdisp Hfinal Hlc
+  iapply (call_end_with E κ P hE D D.length (Nat.le_refl _) none a md)
+    $$ Hi He Hs Hdisp [Hfinal] Hlc
+  rw [hfin, List.take_length]
+  iintro #Hdc
+  iexists D
+  iframe Hdc Hfinal
 
 /-- **The end closes the down queue** (the client, having received the `n` responses before the
 end): the server's handler returned after them (`downClosed`). -/
@@ -973,6 +1031,32 @@ theorem call_take_fin (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : �
   · iexfalso
     unfold callFinTok
     iapply token_exclusive $$ Ht Ht'
+
+/-- The one-shot right to the successful end recovers its content on the
+client's own sequence. Both downClosed facts refer to the same end even if
+the server subsequently pushed more responses. -/
+theorem call_take_complete (E : CoPset) (κ : CallNames) (P : CallParams GF) (hE : ↑(callN κ) ⊆ E)
+    (Dr : List P.rep.M) (Final : List P.rep.M → IProp GF)
+    (hfin : ∀ a md, P.fin a md none =
+      iprop(∃ xs : List P.rep.M, downClosed (Rep := P.rep) κ.s xs ∗ Final xs)) :
+    ⊢ callInv κ P -∗ callFinTok κ -∗ callEndIs κ Dr.length none -∗
+      cliRecvTok (Rep := P.rep) κ.s Dr -∗ £ 1 -∗ £ 1 ={E}=∗
+      cliRecvTok (Rep := P.rep) κ.s Dr ∗ downClosed (Rep := P.rep) κ.s Dr ∗ Final Dr ∗
+      ∃ (a : GoString) (md : GrpcMd), streamDispIs (GF := GF) κ.s a md ∗ □ P.Md a md := by
+  iintro #Hi Ht #HE Hr Hlc Hlc'
+  imod call_take_fin E κ P hE Dr.length none $$ Hi Ht HE Hlc with ⟨%a, %md, #Hdisp, #HMd, Hfin⟩
+  imod call_end_closed E κ P hE Dr Dr.length rfl none $$ Hi HE Hr Hlc' with ⟨Hr, #Hdc⟩
+  rw [hfin a md]
+  icases Hfin with ⟨%xs, #Hdc', Hfinal⟩
+  iunfold downClosed at Hdc'
+  ihave #Hobs := Hdc
+  iunfold downClosed at Hobs
+  ihave %he := dghostVar_agree κ.s.downEnd Dr _ xs _ $$ Hobs Hdc'
+  subst xs
+  imodintro
+  iframe Hr Hdc Hfinal
+  iexists a, md
+  iframe Hdisp HMd
 
 /-! ## The attempt: the call's deposit, keyed by the call -/
 
@@ -1379,6 +1463,11 @@ attempt metadata. -/
       ⌜P = streamParams e.Wq e.Wp P.Md up dn ∧ dn a = fun md => e.dn md κ.s⌝ ∗
       (□ ∀ i m, up i m ==∗ e.up i m) ∗ (□ ∀ md, P.Md a md -∗ e.spec md κ.s (e.dn md κ.s)))
 
+  | .streamEnd e finish => iprop(∃ (up : Nat → e.Wq.M → IProp GF)
+        (dn : GoString → GrpcMd → Nat → e.Wp.M → IProp GF),
+      ⌜P = streamEndParams e.Wq e.Wp P.Md up dn κ.s finish ∧ dn a = fun md => e.dn md κ.s⌝ ∗
+      (□ ∀ i m, up i m ==∗ e.up i m) ∗ (□ ∀ md, P.Md a md -∗ e.spec md κ.s (e.dn md κ.s)))
+
 theorem callFacts_admits (ent : GrpcSvcEntry GF) (κ : CallNames) (a : GoString)
     (P : CallParams GF) : callFacts ent κ a P ⊢ ⌜callAdmits ent κ.s a P⌝ := by
   cases ent with
@@ -1386,7 +1475,7 @@ theorem callFacts_admits (ent : GrpcSvcEntry GF) (κ : CallNames) (a : GoString)
     unfold callFacts callAdmits
     iintro ⟨%S, %Φ, %Ψe, %h, -⟩
     ipureintro; exact ⟨S, Φ, Ψe, h⟩
-  | stream e =>
+  | stream e | streamEnd e _ =>
     unfold callFacts callAdmits
     iintro ⟨%up, %dn, %h, -⟩
     ipureintro; exact ⟨up, dn, h⟩
