@@ -309,36 +309,62 @@ def boundPipe (δ : GName) (π : Names) : IProp GF :=
 instance boundPipe_persistent (δ : GName) (π : Names) :
     Persistent (boundPipe (GF := GF) δ π) := by unfold boundPipe; infer_instance
 
+/-- A stream may also certify the response list on EOF after the first
+response. Other streams retain their original receive contract. -/
+abbrev Completion (GF : BundledGFunctors) :=
+  Option (StreamNames → List SnapshotRespC → IProp GF)
+
+abbrev recvEndWith (finish : Completion GF) (γ : StreamNames) (E : GoInterface → IProp GF)
+    (xs : List SnapshotRespC) (err : GoInterface) : IProp GF :=
+  match finish with
+  | none => recvEnd γ E xs err
+  | some f => iprop(recvEnd γ E xs err ∗ □ (eofIs err -∗ ⌜xs ≠ []⌝ -∗ f γ xs))
+
+instance recvEndWith_persistent (finish : Completion GF) (γ : StreamNames)
+    (E : GoInterface → IProp GF) (xs : List SnapshotRespC) (err : GoInterface) :
+    Persistent (recvEndWith finish γ E xs err) := by
+  cases finish <;> unfold recvEndWith <;> infer_instance
+
+theorem recvEndWith.base (finish : Completion GF) (γ : StreamNames)
+    (E : GoInterface → IProp GF) (xs : List SnapshotRespC) (err : GoInterface) :
+    recvEndWith finish γ E xs err ⊢ recvEnd γ E xs err := by
+  cases finish with
+  | none => unfold recvEndWith; iintro H; iexact H
+  | some _ => unfold recvEndWith; iintro ⟨H, -⟩; iexact H
+
 /-- The pipe exists before the first successful Recv. The retry interceptor
 may still replace the stream then. Name the stream that supplied the prefix
 at close, when the writer can identify it. -/
 def receipt (δ : GName) (E : GoInterface → IProp GF)
-    (accept : Data → Nat → Prop) (digest : List w8 → List w8) : IProp GF :=
+    (accept : Data → Nat → Prop) (digest : List w8 → List w8)
+    (finish : Completion GF := none) : IProp GF :=
   iprop(∃ (γ : StreamNames) (π : Names) (xs : List SnapshotRespC) (err : GoInterface),
-    boundPipe δ π ∗ ⌜Saved accept digest xs⌝ ∗ recvEnd γ E xs err ∗ eofIs err ∗ sealed π (payload xs))
+    boundPipe δ π ∗ ⌜Saved accept digest xs⌝ ∗ recvEndWith finish γ E xs err ∗ eofIs err ∗ sealed π (payload xs))
 
 instance receipt_persistent (δ : GName) (E : GoInterface → IProp GF)
-    (accept : Data → Nat → Prop) (digest : List w8 → List w8) :
-    Persistent (receipt δ E accept digest) := by unfold receipt; infer_instance
+    (accept : Data → Nat → Prop) (digest : List w8 → List w8)
+    (finish : Completion GF) :
+    Persistent (receipt δ E accept digest finish) := by unfold receipt; infer_instance
 
 /-- The initial resources split directly across the fork. The goroutine takes
 the pipe writer, its empty cursor and explicitClose. The reading client keeps
 readerStream, its own empty cursor and Close. Both can retain boundPipe. -/
 theorem wp_pipe_receipt (E : GoInterface → IProp GF)
-    (accept : Data → Nat → Prop) (digest : List w8 → List w8) (T : IProp GF) :
+    (accept : Data → Nat → Prop) (digest : List w8 → List w8) (T : IProp GF)
+    (finish : Completion GF := none) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ T }}
     (App (Val (@! _root_.Perennial.io.Pipe)) (Val #()))
   {{ (pr pw : Loc), RET (PairV #pr #pw); ∃ (π : Names) (δ : GName),
       boundPipe δ π ∗ maintenance.save.pipe pw π T (2 ^ 63) (fun _ => True) (onEOF iprop(False)) ∗
-      writer π T false [] ∗ explicitClose pw (receipt δ E accept digest) ∗
+      writer π T false [] ∗ explicitClose pw (receipt δ E accept digest finish) ∗
       io.readerStream ⟨go.GoType.PointerType PipeReader.ty, #pr⟩
-        (reader π T (2 ^ 63) (fun _ => True)) (fun _ => onEOF (receipt δ E accept digest)) ∗
+        (reader π T (2 ^ 63) (fun _ => True)) (fun _ => onEOF (receipt δ E accept digest finish)) ∗
       reader π T (2 ^ 63) (fun _ => True) [] ∗
       io.rcCloseOk (interface.mkOk (go.GoType.PointerType PipeReader.ty) #pr) }} := by
   iintro %Φ ⟨#Hio, HT⟩ HΦ
   imod dghostVar_alloc (none : Option (GName × GName × GName)) with ⟨%δ, Hname⟩
   iapply wp_fupd
-  wp_apply wp_pipe_publish T (receipt δ E accept digest) $$ [$Hio $HT] as %pr %pw ⟨%π, Hends⟩
+  wp_apply wp_pipe_publish T (receipt δ E accept digest finish) $$ [$Hio $HT] as %pr %pw ⟨%π, Hends⟩
   imod dghostVar_update (some (π.bytes, π.loan, π.ticket)) δ none $$ Hname with Hname
   imod dghostVar_persist δ 1 (some (π.bytes, π.loan, π.ticket)) $$ Hname with #Hname
   imodintro
@@ -352,22 +378,23 @@ on EOF before executing CloseWithError. The fork needs no postcondition. -/
 theorem wp_publish_recvEnd (δ : GName) (γ : StreamNames) (E : GoInterface → IProp GF)
     (accept : Data → Nat → Prop) (digest : List w8 → List w8) (π : Names) (T : IProp GF)
     (xs : List SnapshotRespC) (started : Bool) (m pw : Loc) (err : GoInterface)
-    (hs : Saved accept digest xs) :
+    (hs : Saved accept digest xs)
+    (finish : Completion GF := none) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ maintenanceLogger m ∗
-    boundPipe δ π ∗ explicitClose pw (receipt δ E accept digest) ∗
-    writer π T started (payload xs) ∗ recvEnd γ E xs err }}
+    boundPipe δ π ∗ explicitClose pw (receipt δ E accept digest finish) ∗
+    writer π T started (payload xs) ∗ recvEndWith finish γ E xs err }}
     (App (App (Val (m @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty @!!
       go!"logAndCloseWithError")) (Val #err)) (Val #pw))
   {{ RET #(); True }} := by
   iintro %Φ ⟨#Hpkg, #Hm, #Hbound, #Hclose, Hw, #Hend⟩ HΦ
-  ihave #H := Hend
+  ihave #H := recvEndWith.base finish _ E _ _ $$ Hend
   iunfold recvEnd at H
   icases H with ⟨%hne, #He, -⟩
   cases err with
   | nil => exact absurd rfl hne
   | ok e =>
     imod seal_writer π T started (payload xs) $$ Hw with #Hsealed
-    iapply (wp_log_explicit m pw e (receipt δ E accept digest)) $$ [] HΦ
+    iapply (wp_log_explicit m pw e (receipt δ E accept digest finish)) $$ [] HΦ
     iframe Hpkg Hm Hclose
     unfold onEOF
     iframe He
@@ -406,12 +433,13 @@ theorem wp_publish_save_error (π : Names) (T P : IProp GF) (xs : List SnapshotR
 current cursor. This proof uses no state from the fork's continuation. -/
 theorem receipt_agree (δ : GName) (E : GoInterface → IProp GF)
     (accept : Data → Nat → Prop) (digest : List w8 → List w8) (π : Names) (T : IProp GF)
-    (file : List w8) (err : GoInterface) :
+    (file : List w8) (err : GoInterface)
+    (finish : Completion GF := none) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.io -∗ boundPipe δ π -∗ eofIs err -∗
-      io.errAt (fun _ => onEOF (receipt δ E accept digest)) file err -∗
+      io.errAt (fun _ => onEOF (receipt δ E accept digest finish)) file err -∗
       reader π T (2 ^ 63) (fun _ => True) file ={⊤}=∗
       reader π T (2 ^ 63) (fun _ => True) file ∗
-        ∃ (γ : StreamNames) (xs : List SnapshotRespC), recvEnd γ E xs err ∗
+        ∃ (γ : StreamNames) (xs : List SnapshotRespC), recvEndWith finish γ E xs err ∗
           ⌜file = payload xs ∧ Saved accept digest xs⌝ := by
   iintro #Hio #Hname #Heof #Herr Hr
   iunfold io.errAt at Herr

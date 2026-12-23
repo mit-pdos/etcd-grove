@@ -41,11 +41,12 @@ variable [GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] 
 /-- The file and the receive history agree even for an empty or incomplete
 transfer. EOF alone does not imply that a trailer was received. -/
 def copyResult (bf : Loc) (i : Ino) (E : GoInterface → IProp GF)
-    (accept : Data → Nat → Prop) (digest : List w8 → List w8) (n : w64) (err : GoInterface) :
+    (accept : Data → Nat → Prop) (digest : List w8 → List w8) (n : w64) (err : GoInterface)
+    (finish : Completion GF := none) :
     IProp GF :=
   iprop((∃ (γ : StreamNames) (xs : List SnapshotRespC) (eof : GoInterface),
     ⌜err = interface.nil ∧ sint.Z n = (payload xs).length ∧ Saved accept digest xs⌝ ∗
-    eofIs eof ∗ recvEnd γ E xs eof ∗ os.ownOff bf (W64 (payload xs).length) ∗
+    eofIs eof ∗ recvEndWith finish γ E xs eof ∗ os.ownOff bf (W64 (payload xs).length) ∗
     io.copyDst i (· = payload xs) ∗
     ⌜FinalCount xs → (sint.Z n % 512 = 32 ↔
       ∃ D txid, accept D txid ∧ RestoreInput D txid digest (payload xs))⌝) ∨
@@ -81,17 +82,18 @@ omit [Fs.FsSemOk] in
 /-- Consume the receipt at the EOF actually observed by the copy loop. -/
 theorem copyResult_of_receipt (bf : Loc) (i : Ino) (E : GoInterface → IProp GF)
     (accept : Data → Nat → Prop) (digest : List w8 → List w8) (π : Names) (δ : GName)
-    (n : w64) (err : GoInterface) :
+    (n : w64) (err : GoInterface)
+    (finish : Completion GF := none) :
     isPkgInit (PROP := IProp GF) pkg_id.io ∗ boundPipe δ π ∗
       io.streamCopied bf i (reader π iprop(True) (2 ^ 63) (fun _ => True))
-        (fun _ => onEOF (receipt δ E accept digest)) n err ⊢
-      |={⊤}=> copyResult bf i E accept digest n err := by
+        (fun _ => onEOF (receipt δ E accept digest finish)) n err ⊢
+      |={⊤}=> copyResult bf i E accept digest n err finish := by
   iintro ⟨#Hio, #Hname, Hres⟩
   iunfold io.streamCopied at Hres
   icases Hres with (⟨%file, %h, Ho, Hd, Hr, %e, #Heof, #Herr⟩ | Hfail)
   · ihave #Hend : eofIs (GF := GF) e $$ []
     · unfold eofIs; iexact Heof
-    imod receipt_agree δ E accept digest π iprop(True) file e
+    imod receipt_agree (finish := finish) δ E accept digest π iprop(True) file e
       $$ Hio Hname Hend Herr Hr with ⟨-, %γ, %xs, #Hrecv, %hs⟩
     obtain ⟨rfl, hs⟩ := hs
     imodintro
@@ -110,30 +112,31 @@ forces os.File.ReadFrom to use the generic copy loop. -/
 theorem wp_copy_snapshot [os.Assumptions] [go.BasicIntoValInj]
     (bf : Loc) (fdd : w64) (nd : GoString) (dd : OsFd) (rc : Loc)
     (E : GoInterface → IProp GF) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
-    (π : Names) (δ : GName) (hfdd : 0 ≤ fdd.toInt) (hwr : dd.writable = true) :
+    (π : Names) (δ : GName) (hfdd : 0 ≤ fdd.toInt) (hwr : dd.writable = true)
+    (finish : Completion GF := none) :
   {{ osInv (GF := GF) ∗ isPkgInit (PROP := IProp GF) pkg_id.os ∗
       os.ownFile bf fdd nd (DFrac.own 1) ∗ osFd fdd (DFrac.own 1) dd ∗
       os.ownOff bf (W64 0) ∗ trFile dd.ino True ∗ boundPipe δ π ∗
       io.readerStream ⟨go.GoType.PointerType snapshotReadCloser.ty, #rc⟩
-        (reader π iprop(True) (2 ^ 63) (fun _ => True)) (fun _ => onEOF (receipt δ E accept digest)) ∗
+        (reader π iprop(True) (2 ^ 63) (fun _ => True)) (fun _ => onEOF (receipt δ E accept digest finish)) ∗
       reader π iprop(True) (2 ^ 63) (fun _ => True) [] }}
     (App (App (Val (@! _root_.Perennial.io.Copy))
       (Val #(interface.mkOk (go.GoType.PointerType os.File.ty) #bf)))
       (Val #(interface.mkOk (go.GoType.PointerType snapshotReadCloser.ty) #rc)))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
       os.ownFile bf fdd nd (DFrac.own 1) ∗ osFd fdd (DFrac.own 1) dd ∗
-      copyResult bf dd.ino E accept digest n err }} := by
+      copyResult bf dd.ino E accept digest n err finish }} := by
   iintro %Φ ⟨#Hinv, #Hos, Hbf, Hfd, Ho, Htr, #Hname, #Hread, Hr⟩ HΦ
   ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
   · iPkgInit
   iapply wp_fupd
   wp_apply (io.Copy.wp_proofToFile bf fdd nd dd ⟨go.GoType.PointerType snapshotReadCloser.ty, #rc⟩
-    (reader π iprop(True) (2 ^ 63) (fun _ => True)) (fun _ => onEOF (receipt δ E accept digest))
+    (reader π iprop(True) (2 ^ 63) (fun _ => True)) (fun _ => onEOF (receipt δ E accept digest finish))
     (fun _ e => onEOF_format _ e) hfdd hwr (by go_type_set)
     (by dsimp only; unfold snapshotReadCloser.ty _root_.Perennial.io.LimitedReader.ty; intro h; cases h)
     (by go_type_set)) $$ [$Hinv $Hos $Hbf $Hfd $Ho $Htr $Hread $Hr]
     as %n %err ⟨Hbf, Hfd, Hres⟩
-  imod copyResult_of_receipt bf dd.ino E accept digest π δ n err $$ [$Hio $Hname $Hres] with Hres
+  imod copyResult_of_receipt (finish := finish) bf dd.ino E accept digest π δ n err $$ [$Hio $Hname $Hres] with Hres
   imodintro
   iapply HΦ
   iframe Hbf Hfd Hres

@@ -39,17 +39,40 @@ name. The length test by itself cannot tell whether the stream ended
 early. The final response count is sufficient to recover the image. -/
 def savedAt (b : GoString) (j : Ino) (accept : Data → Nat → Prop)
     (digest : List w8 → List w8) (vs : GoString)
-    (γ : StreamNames) (xs : List SnapshotRespC) : IProp GF :=
+    (γ : StreamNames) (xs : List SnapshotRespC) (finish : Completion GF := none) : IProp GF :=
   iprop(∃ (src dst : NamesH) (i : Ino) (m : OsMeta)
       (eof : GoInterface) (c : SnapshotRespC),
     osNames j (.only [b ++ go!".part"]) (.own 1) src ∗ osNames j (.only [b]) (.own 1) dst ∗
     osMeta i (.own 1) m.synced ∗ osBytes i 0 (.own 1) ((payload xs).map durB) ∗
-    eofIs eof ∗ recvEnd γ noRefine xs eof ∗
+    eofIs eof ∗ recvEndWith finish γ noRefine xs eof ∗
     ⌜src.cur !! (b ++ go!".part") = none ∧ dst.cur !! b = some (.file i) ∧
       m.synced.size = (payload xs).length ∧ io.cpOk m ∧ Saved accept digest xs ∧
       vs = c.version ∧ Progress accept digest [] c ∧
       xs ≠ [] ∧ (payload xs).length % 512 = 32 ∧
       (FinalCount xs → ∃ D T, accept D T ∧ RestoreInput D T digest (payload xs))⌝)
+
+omit [go_etcd_io.etcd.client.v3.snapshot.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+  [HasExt reflectExt] [HasExt clockExt] [go.BasicIntoValInj] [ThreadBoundLe GF (2 ^ 30)] in
+/-- A successful publication has seen a first response. Eliminate the
+replay-before-first exception using that fact and the actual EOF value. -/
+theorem savedAt.finish (b : GoString) (j : Ino) (accept : Data → Nat → Prop)
+    (digest : List w8 → List w8) (vs : GoString) (γ : StreamNames) (xs : List SnapshotRespC)
+    (f : StreamNames → List SnapshotRespC → IProp GF) :
+    savedAt b j accept digest vs γ xs (some f) ⊢ savedAt b j accept digest vs γ xs ∗ □ f γ xs := by
+  unfold savedAt
+  iintro ⟨%src, %dst, %i, %m, %eof, %c, Hsrc, Hdst, Hm, Hb, #Heof, #Hend, %hs⟩
+  have hn : xs ≠ [] := hs.2.2.2.2.2.2.2.1
+  iunfold recvEndWith at Hend
+  icases Hend with ⟨#Hbase, #Hdone⟩
+  isplitl
+  · iexists src, dst, i, m, eof, c
+    iframe Hsrc Hdst Hm Hb Heof
+    iunfold recvEndWith
+    iframe Hbase %hs
+  · imodintro
+    iapply Hdone $$ Heof
+    ipureintro; exact hn
 
 private theorem length_check (n : w64) (l : Nat) (hn : sint.Z n = l)
     (h : BitVec.srem n (W64 512) = W64 32) : sint.Z n % 512 = 32 := by
@@ -62,7 +85,10 @@ private theorem length_check (n : w64) (l : Nat) (hn : sint.Z n = l)
   have hl : n.toNat = l := by word
   omega
 
-theorem SaveWithVersion.wp_proof (lg : Loc) (cfg : Config) (ep : GoString)
+/-- The EOF proof follows the response list through the writer goroutine,
+the pipe receipt, io.Copy, sync and rename. The stream opener chooses the
+completion it can justify, including no completion for ordinary streams. -/
+theorem SaveWithVersion.wp_withCompletion (lg : Loc) (cfg : Config) (ep : GoString)
     (d b : GoString) (R : Roots) (j : Ino) (qd qc : Qp) (hs ht : NamesH)
     (hb : NameOk b) (hpart : hs.cur !! (b ++ go!".part") = none) (hdb : ht.cur !! b = none)
     (ci : GoInterfaceOk) (V : WEnv GF)
@@ -70,11 +96,19 @@ theorem SaveWithVersion.wp_proof (lg : Loc) (cfg : Config) (ep : GoString)
     (hclean : FsNoErr) (hpath : PathFits (child d b))
     (hfits : PathFits (child d (b ++ go!".part")))
     (cd : context.ContextDesc (IProp GF)) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
-    (hreq : streamReqModelOf GF etcdserverpb.SnapshotRequest.ty = some pbSnapshotRequestT)
-    (hrep : streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some pbSnapshotResponseT) :
+    (servers : IProp GF) (finish : Completion GF)
+    (hsnap : ∀ cl : Loc,
+      {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
+          isMaintenanceClient cl ep ∗ servers ∗
+          ctxOk ci cd ∗ ctxErrClient ci cd }}
+        (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+          go!"SnapshotWithVersion")) (Val #(GoInterface.ok ci)))
+      {{ (out : Loc) (err : GoInterface), RET (PairV #out #err); levelTok 0 ∗
+        ((⌜err = GoInterface.nil⌝ ∗ versionedPipe out ci accept digest noRefine finish) ∨
+        (⌜out = null ∧ err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err)) }}) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.snapshot ∗
       levelTok 0 ∗ clientCfgOk cfg [ep] ∗ zapLoggerOk lg ∗ lg.[go_uber_org.zap.Logger, go!"name"] ↦□ go!"" ∗
-      snapshotServers [ep] accept digest ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ context.isContext ci cd ∗
+      servers ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ context.isContext ci cd ∗
       osInv ∗ osSharedInv R ∗ osPathS R d (.own qd) j ∗ osCallPerm (callKey R d) qc ∗
       osNames j (.only [b ++ go!".part"]) (.own 1) hs ∗ osNames j (.only [b]) (.own 1) ht }}
     (App (App (App (App (Val (@! SaveWithVersion)) (Val #(GoInterface.ok ci))) (Val #lg))
@@ -82,8 +116,8 @@ theorem SaveWithVersion.wp_proof (lg : Loc) (cfg : Config) (ep : GoString)
   {{ (vs : GoString) (err : GoInterface), RET (PairV #vs #err); levelTok 0 ∗
        (⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ osPathS R d (.own qd) j ∗
          osCallPerm (callKey R d) qc ∗
-         ∃ (γ : StreamNames) (xs : List SnapshotRespC), savedAt b j accept digest vs γ xs)) }} := by
-  wp_start as ⟨Hl, #Hcfg, #Hlg, #Hz0, #Hservers, #Hctx, #Hce, #Hci, #Hi, #Hs, Hd, Hc, Hsrc, Hdst⟩
+         ∃ (γ : StreamNames) (xs : List SnapshotRespC), savedAt b j accept digest vs γ xs finish)) }} := by
+  wp_start as ⟨Hl, #Hcfg, #Hlg, #Hz0, Hservers, #Hctx, #Hce, #Hci, #Hi, #Hs, Hd, Hc, Hsrc, Hdst⟩
   ihave #Hz : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   ihave #Hcl : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
@@ -142,12 +176,12 @@ theorem SaveWithVersion.wp_proof (lg : Loc) (cfg : Config) (ep : GoString)
   try wp_auto
   imod machineClockLb_min with #Hmclk
   wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %start -
-  wp_apply (Client.SnapshotWithVersion.wp_proof cl ep ci cd accept digest hreq hrep)
+  wp_apply (hsnap cl)
     $$ [$Hcl $Hl $Hready $Hservers $Hctx $Hce] as %resp %serr ⟨Hl, Hresp⟩
   icases Hresp with (⟨%he, Hpipe⟩ | ⟨%hfail, #Hstat⟩)
   subst serr
   ihave ⟨%rc, %first, %ph, %c, Hsnap, Hhdr, Hver, -, -, %hp0, #Hrc, Hpipe⟩ :=
-    versionedPipe.forCopy resp ci accept digest noRefine $$ Hpipe
+    versionedPipe.forCopy resp ci accept digest noRefine finish $$ Hpipe
   try wp_auto
   rw [ite_eq_left (show 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z cfg.Endpoints'.len by have := Hel.1; simp at this; word)]
   wp_apply wp_load_slice_index (t := go.string) cfg.Endpoints' (sint.Z (W64 0)) [ep] DFrac.discard ep (by decide) $$ [Heps] as -
@@ -162,7 +196,7 @@ theorem SaveWithVersion.wp_proof (lg : Loc) (cfg : Config) (ep : GoString)
   wp_apply client.zap.Logger.wp_Info lg _ _ $$ [$Hz $Hlg]
   try wp_auto
   wp_apply clientPipe.wp_copy f fd (child d (b ++ go!".part")) ⟨i, false, true, none, none⟩
-    rc ci cd noRefine accept digest hfd rfl
+    rc ci cd noRefine accept digest hfd rfl finish
     $$ [$Hi $Hos $Hf $Hfd $Hoff $Htr $Hcl $Hci $Hpipe] as %n %cerr ⟨Hf, Hfd, Hcopy⟩
   iunfold copyResult at Hcopy
   icases Hcopy with (⟨%γ, %xs, %eof, %hcopied, #Heof, #Hend, Hoff, Hfile, %hc⟩ | Hfail)
@@ -353,5 +387,30 @@ theorem SaveWithVersion.wp_proof (lg : Loc) (cfg : Config) (ep : GoString)
     ipureintro
     intro he
     cases he
+
+theorem SaveWithVersion.wp_proof (lg : Loc) (cfg : Config) (ep : GoString)
+    (d b : GoString) (R : Roots) (j : Ino) (qd qc : Qp) (hs ht : NamesH)
+    (hb : NameOk b) (hpart : hs.cur !! (b ++ go!".part") = none) (hdb : ht.cur !! b = none)
+    (ci : GoInterfaceOk) (V : WEnv GF)
+    (hu : cfg.Username' = []) (hp : ∀ b ∈ ep, passthroughByteOk b)
+    (hclean : FsNoErr) (hpath : PathFits (child d b))
+    (hfits : PathFits (child d (b ++ go!".part")))
+    (cd : context.ContextDesc (IProp GF)) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
+    (hreq : streamReqModelOf GF etcdserverpb.SnapshotRequest.ty = some pbSnapshotRequestT)
+    (hrep : streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some pbSnapshotResponseT) :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.snapshot ∗
+      levelTok 0 ∗ clientCfgOk cfg [ep] ∗ zapLoggerOk lg ∗ lg.[go_uber_org.zap.Logger, go!"name"] ↦□ go!"" ∗
+      snapshotServers [ep] accept digest ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ context.isContext ci cd ∗
+      osInv ∗ osSharedInv R ∗ osPathS R d (.own qd) j ∗ osCallPerm (callKey R d) qc ∗
+      osNames j (.only [b ++ go!".part"]) (.own 1) hs ∗ osNames j (.only [b]) (.own 1) ht }}
+    (App (App (App (App (Val (@! SaveWithVersion)) (Val #(GoInterface.ok ci))) (Val #lg))
+      (Val #cfg)) (Val #(child d b)))
+  {{ (vs : GoString) (err : GoInterface), RET (PairV #vs #err); levelTok 0 ∗
+       (⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ osPathS R d (.own qd) j ∗
+         osCallPerm (callKey R d) qc ∗
+         ∃ (γ : StreamNames) (xs : List SnapshotRespC), savedAt b j accept digest vs γ xs)) }} := by
+  exact SaveWithVersion.wp_withCompletion lg cfg ep d b R j qd qc hs ht hb hpart hdb ci V
+    hu hp hclean hpath hfits cd accept digest (snapshotServers [ep] accept digest) none
+    (fun cl => Client.SnapshotWithVersion.wp_proof cl ep ci cd accept digest hreq hrep)
 
 end Perennial.EtcdGrove.backend.SnapshotPipe
