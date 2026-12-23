@@ -30,10 +30,7 @@ theorem serverVersionAdapter.GetStorageVersion.wp_proof
   intro va s lg γbe γlv r
   wp_start as ⟨#Hva, #Hlg, #Hz, Hrd, Hlv, Htok⟩
   wp_auto
-  -- the promoted `StorageVersion`: `(*va.EtcdServer).StorageVersion()`
-  wp_method_call
-  wp_call
-  (try wp_auto)
+  -- the promoted `StorageVersion`: the embedded `*EtcdServer`'s
   wp_apply hSV s lg γbe γlv r $$ [$Hrd $Hlv $Htok] as %v Hpost
   · iframe #
   (try wp_auto)
