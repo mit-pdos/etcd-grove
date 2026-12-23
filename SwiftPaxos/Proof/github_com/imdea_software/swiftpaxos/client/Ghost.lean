@@ -62,17 +62,17 @@ theorem client.Ghost.Invoke.wp_proof : client.Ghost.Invoke.specG (hG := hG) := b
   iunfold client.nodeLockR at HR
   icases HR with ⟨%pvs, Hpr, Hw⟩
   try wp_auto
-  wp_apply client.Ghost.resolveField.wp $$ [Hpr] as %pv1 ⟨%Hpv1, Hpr⟩
-  · iframe Hp Hpr
+  wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveU64 $$ [Hpr] as %pv1 ⟨%Hpv1, Hpr⟩
+  · iexact Hpr
   wp_auto
-  wp_apply client.Ghost.resolveField.wp $$ [Hpr] as %pv2 ⟨%Hpv2, Hpr⟩
-  · iframe Hp Hpr
+  wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveU64 $$ [Hpr] as %pv2 ⟨%Hpv2, Hpr⟩
+  · iexact Hpr
   wp_auto
-  wp_apply client.Ghost.resolveField.wp $$ [Hpr] as %pv3 ⟨%Hpv3, Hpr⟩
-  · iframe Hp Hpr
+  wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveU64 $$ [Hpr] as %pv3 ⟨%Hpv3, Hpr⟩
+  · iexact Hpr
   wp_auto
-  wp_apply client.Ghost.resolveField.wp $$ [Hpr] as %pv4 ⟨%Hpv4, Hpr⟩
-  · iframe Hp Hpr
+  wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveU64 $$ [Hpr] as %pv4 ⟨%Hpv4, Hpr⟩
+  · iexact Hpr
   wp_auto
   wp_apply client.Ghost.resolveBytes.wp_proof $$ [Hpr] as ⟨%pv5, %Hpv5, Hpr⟩
   · iframe Hp Hpr Hv
@@ -111,14 +111,14 @@ theorem client.Ghost.Accept.wp_proof : client.Ghost.Accept.specG (hG := hG) := b
   iunfold client.nodeLockR at HR
   icases HR with ⟨%pvs, Hpr, Hw⟩
   try wp_auto
-  wp_apply client.Ghost.resolveField.wp $$ [Hpr] as %pv1 ⟨%Hpv1, Hpr⟩
-  · iframe Hp Hpr
+  wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveU64 $$ [Hpr] as %pv1 ⟨%Hpv1, Hpr⟩
+  · iexact Hpr
   wp_auto
-  wp_apply client.Ghost.resolveField.wp $$ [Hpr] as %pv2 ⟨%Hpv2, Hpr⟩
-  · iframe Hp Hpr
+  wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveU64 $$ [Hpr] as %pv2 ⟨%Hpv2, Hpr⟩
+  · iexact Hpr
   wp_auto
-  wp_apply client.Ghost.resolveField.wp $$ [Hpr] as %pv3 ⟨%Hpv3, Hpr⟩
-  · iframe Hp Hpr
+  wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveU64 $$ [Hpr] as %pv3 ⟨%Hpv3, Hpr⟩
+  · iexact Hpr
   wp_auto
   wp_apply client.Ghost.resolveBytes.wp_proof $$ [Hpr] as ⟨%pv4, %Hpv4, Hpr⟩
   · iframe Hp Hpr Hv
@@ -174,8 +174,8 @@ theorem client.Ghost.Step.wp_proof : client.Ghost.Step.specG (hG := hG) := by
     simp only [show 0 ≤ sint.Z k ∧ sint.Z k < sint.Z wsl.len from ⟨Hn.1, Hif⟩]
     wp_apply wp_load_slice_index wsl (sint.Z k) (sp.encP e) DFrac.discard x Hn.1 $$ [] as -
     · iframe Hws; ipureintro; exact Hx
-    wp_apply client.Ghost.resolveField.wp $$ [Hpr] as %pv2 ⟨%Hpv2, Hpr⟩
-    · iframe Hp Hpr
+    wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveU64 $$ [Hpr] as %pv2 ⟨%Hpv2, Hpr⟩
+    · iexact Hpr
     wp_for_post
     iframe
     iexists _, _, _

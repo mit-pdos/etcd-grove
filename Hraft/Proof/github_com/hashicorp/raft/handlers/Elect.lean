@@ -147,28 +147,6 @@ theorem srvVoters_mem (ss : List Server) (k : Nat) (sv : Server) (h : ss[k]? = s
   unfold srvVoters
   exact List.mem_map_of_mem (List.mem_filter.2 ⟨List.mem_of_getElem? h, by simp [hs]⟩)
 
-
-/-- `respond` through `*configurationChangeFuture` (promoted twice: its `logFuture`'s
-`deferError`). -/
-theorem deferError.respond_ccFuture
-    (wp_respond : github_com.hashicorp.raft.deferError.respond.spec (GF := GF) (hG := hG))
-    (f : Loc) (Q : GoInterface → IProp GF) (err : GoInterface) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-       ((deferResp ((f.[configurationChangeFuture, go!"logFuture"]).[logFuture, go!"deferError"]) Q ∗ Q err) ∨
-        deferDone ((f.[configurationChangeFuture, go!"logFuture"]).[logFuture, go!"deferError"])) }}
-      (App (Val (f @!! go.GoType.PointerType configurationChangeFuture.ty @!! go!"respond")) (Val #err))
-    {{ RET #(); deferDone ((f.[configurationChangeFuture, go!"logFuture"]).[logFuture, go!"deferError"]) }} := by
-  have h := wp_respond ((f.[configurationChangeFuture, go!"logFuture"]).[logFuture, go!"deferError"]) Q err
-  wp_start as Hpre
-  wp_method_call
-  wp_pures
-  wp_method_call
-  have e := MethodUnfold.method_unfold (t := go.GoType.PointerType deferError.ty) (m := go!"respond")
-    #((f.[configurationChangeFuture, go!"logFuture"]).[logFuture, go!"deferError"])
-  simp only [e] at h
-  iapply h $$ [$Hpkg $Hpre] HΦ
-
-
 end lemmas
 
 end github_com.hashicorp.raft

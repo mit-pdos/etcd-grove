@@ -52,8 +52,6 @@ theorem State.SnapReq.wp_proof
   wp_apply wp_term qp q t $$ [Hq] as %wt2 %Hwt2
   · iframe Hq; ipureintro; exact ht
   wpx
-  wp_method_call
-  try wp_auto
   wp_apply wp_has g.LedLog' s.ledLog wt2 $$ [HLedLog]
   · iexact HLedLog
   wpx
@@ -98,8 +96,6 @@ theorem State.SnapReq.wp_proof
     wp_apply wp_term qp q t $$ [Hq] as %wt3 %Hwt3
     · iframe Hq; ipureintro; exact ht
     wpx
-    wp_method_call
-    try wp_auto
     wp_apply wp_get g.LedLog' s.ledLog wt3 l $$ [HLedLog] as %ll #Hll
     · iframe HLedLog; ipureintro; rw [Hwt3]; exact hl
     ihave %Hlen := logRO_len ll l $$ Hll
@@ -121,8 +117,6 @@ theorem State.SnapReq.wp_proof
       wp_apply wp_term qp q t $$ [Hq] as %wt5 %Hwt5
       · iframe Hq; ipureintro; exact ht
       wpx
-      wp_method_call
-      try wp_auto
       wp_apply wp_get g.LedLog' s.ledLog wt5 l $$ [HLedLog] as %ll5 #Hll5
       · iframe HLedLog; ipureintro; rw [Hwt5]; exact hl
       wpx

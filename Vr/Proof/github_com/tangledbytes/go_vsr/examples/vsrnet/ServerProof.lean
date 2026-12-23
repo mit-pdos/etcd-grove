@@ -100,7 +100,7 @@ set_option maxRecDepth 20000 in
 theorem replicaID.wp_proof
     (wp_FromHostPort : pkg.ipv4port.IPv4Port.FromHostPort.spec (GF := GF) (hG := hG))
     (wp_sorter : pkg.ipv4port.ByLess.sorter.spec (GF := GF) (hG := hG))
-    (wp_String_ptr : pkg.ipv4port.IPv4Port.String_ptr.spec (GF := GF) (hG := hG)) :
+    (wp_String : pkg.ipv4port.IPv4Port.String.spec (GF := GF) (hG := hG)) :
     replicaID.spec (GF := GF) (hG := hG) := by
   intro i hi v
   have hi' : i < VsrWire.Cfg.cfgD.servers.length := hi
@@ -244,7 +244,7 @@ theorem replicaID.wp_proof
     wp_auto
     ihave #Hip : isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port $$ []
     · iPkgInit
-    wp_apply (wp_String_ptr _ _ w) $$ [$Hel] as -
+    wp_apply (wp_String w)
     rw [if_pos ⟨by word, by word⟩]
     icases ownSlice_elem_acc (sint.Z (W64 (i : Int))) sa.val v.Servers' DFrac.discard
       (VsrWire.Cfg.cfgD.servers.map vr_dist.ServerAddrs.val) (by word)

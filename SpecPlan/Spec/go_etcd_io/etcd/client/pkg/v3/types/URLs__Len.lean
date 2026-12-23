@@ -1,9 +1,9 @@
 /-
-`(*types.URLs).Len` (`client/pkg/v3/types/urls.go`: a value method called through a pointer).
+`types.URLs.Len` (`client/pkg/v3/types/urls.go`).
 
 Users: rafthttp's `setPeerURLsHeader`.
 
-Proof sketch: the wrapper loads `*p` (any fraction, kept); `len(us)`.
+Proof sketch: `len(us)`.
 
 Changes: new (verify round, A2-completeness S4: only the value forms had specs).
 
@@ -30,13 +30,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.pkg.v3.types.Assumptions]
 
-/-- `p.Len()` of a `*URLs`: the slice's length. -/
-def URLs.Len_ptr.spec : Prop :=
-  ∀ (p : Loc) (dq : DFrac) (us : GoSlice),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types ∗ p ↦{dq} us }}
-    (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.types.URLs.ty @!! go!"Len"))
+/-- `us.Len()`: the slice's length. -/
+def URLs.Len.spec : Prop :=
+  ∀ (us : GoSlice),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types }}
+    (App (Val (us @!! go_etcd_io.etcd.client.pkg.v3.types.URLs.ty @!! go!"Len"))
       (Val #()))
-  {{ (n : w64), RET #n; p ↦{dq} us ∗ ⌜n = us.len⌝ }}
+  {{ (n : w64), RET #n; ⌜n = us.len⌝ }}
 
 end spec
 

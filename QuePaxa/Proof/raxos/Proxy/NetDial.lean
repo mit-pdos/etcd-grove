@@ -110,9 +110,6 @@ theorem Proxy.connectToClient.wp_proof : connectToClient.spec (GF := GF) (hG := 
     wp_method_call
     wp_call
     wp_auto
-    wp_method_call
-    wp_call
-    wp_auto
     wp_apply wp_load_slice_index _ (sint.Z (W64 1)) [x0, x1, W8 0, W8 0] _ x1 (by word) $$ [Hsl] as Hsl
     · iframe Hsl; ipureintro; rfl
     wp_apply wp_store_slice_index _ (sint.Z (W64 0)) _ _ $$ [Hsl] as Hsl

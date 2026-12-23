@@ -37,10 +37,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `op.toRangeRequest()` of a range: its request, owned. -/
 def Op.toRangeRequest.spec : Prop :=
-  ∀ (opp : Loc) (op : go_etcd_io.etcd.client.v3.Op) (o : OpM) (dq : DFrac),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ opp ↦{dq} op ∗ opAt op o ∗ ⌜o.t = tRange ∧ o.emptyEnd = false⌝ }}
-    (App (Val (opp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Op.ty @!! go!"toRangeRequest")) (Val #()))
-  {{ (p : Loc), RET #p; opp ↦{dq} op ∗ rangeReqOwn p (DFrac.own 1) o.rangeReq }}
+  ∀ (op : go_etcd_io.etcd.client.v3.Op) (o : OpM),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ opAt op o ∗ ⌜o.t = tRange ∧ o.emptyEnd = false⌝ }}
+    (App (Val (op @!! go_etcd_io.etcd.client.v3.Op.ty @!! go!"toRangeRequest")) (Val #()))
+  {{ (p : Loc), RET #p; rangeReqOwn p (DFrac.own 1) o.rangeReq }}
 
 end spec
 

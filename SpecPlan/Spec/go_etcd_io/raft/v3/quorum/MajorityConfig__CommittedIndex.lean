@@ -44,12 +44,12 @@ variable [package_sem : go_etcd_io.raft.v3.quorum.Assumptions]
 /-- The largest index a strict majority of the voters `s` acknowledged (by `l`; an unknown voter
 counts `0`); `2^64 - 1` with no voter. -/
 def MajorityConfig.CommittedIndex.spec : Prop :=
-  ∀ (p : Loc) (dqp : DFrac) (m : GoMap) (dq : DFrac) (s : GSet w64) (l : GoInterface)
+  ∀ (m : GoMap) (dq : DFrac) (s : GSet w64) (l : GoInterface)
     (P : IProp GF) (acked : w64 → Option w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ p ↦{dqp} m ∗ majorityOwn m dq s ∗ isAckedIndexer l P acked ∗ P ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ majorityOwn m dq s ∗ isAckedIndexer l P acked ∗ P ∗
       ⌜GMap.size s ≤ sortMax⌝ }}
-    (App (Val (p @!! go.GoType.PointerType go_etcd_io.raft.v3.quorum.MajorityConfig.ty @!! go!"CommittedIndex")) (Val #l))
-  {{ (N : w64), RET #N; p ↦{dqp} m ∗ majorityOwn m dq s ∗ P ∗
+    (App (Val (m @!! go_etcd_io.raft.v3.quorum.MajorityConfig.ty @!! go!"CommittedIndex")) (Val #l))
+  {{ (N : w64), RET #N; majorityOwn m dq s ∗ P ∗
       ⌜MajorityIdx s (fun v => (acked v).getD (W64 0)) N⌝ }}
 
 end spec

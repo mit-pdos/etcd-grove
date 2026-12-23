@@ -109,13 +109,13 @@ theorem master.Master.Run.wp_proof_full
   · ipureintro; rfl
   iintro %s1 ⟨-, -⟩
   wp_auto
-  wp_apply master.wp_Printf wp_Printf $$ [$Logger $Hq]
+  wp_apply wp_Printf $$ [$Hq]
   wp_apply wp_slice_literal (V := GoInterface) [interface.mkOk go.int #(W64 N)]
   isplitr
   · ipureintro; rfl
   iintro %s2 ⟨-, -⟩
   wp_auto
-  wp_apply master.wp_Printf wp_Printf $$ [$Logger $Hq]
+  wp_apply wp_Printf $$ [$Hq]
   ipersist master
   -- rpc.Register(master), on DefaultServer
   icases Hds0 with ⟨%γs, %γf, #Hds, Hsown⟩
@@ -217,7 +217,7 @@ theorem master.Master.Run.wp_proof_full
       · ipureintro; rfl
       iintro %s4 ⟨-, -⟩
       wp_auto
-      wp_apply master.wp_Fatal wp_Fatal $$ [$Logger $Hq]
+      wp_apply wp_Fatal $$ [$Hq]
       wp_apply time.wp_Sleep
       wp_apply wp_slice_literal (V := GoInterface) [interface.mkOk go.int #(masterPort)]
       isplitr

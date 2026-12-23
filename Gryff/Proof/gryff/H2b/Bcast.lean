@@ -237,8 +237,6 @@ theorem EPaxosRMWHandler.bcastPreAccept.wp_proof (γ : GryffNames GF) (ρ : Repl
         kahn.Out.send qf M :: ((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop (j + 1) :=
       drop_cons_of_getElem? _ j _ (by rw [List.getElem?_map, hqv.1]; rfl)
     rw [hdrop, List.cons_append]
-    wp_method_call; wp_call
-    wp_auto
     have hspec := Replica.SendMsg.wp γ ρ k qf r gR h t M (globalAddr src.gryff.pa) cPA
       (((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop (j + 1) ++ rest) hqk
     have hMty : msgTy M = go.GoType.PointerType src.gryffproto.PreAccept.ty := by subst hM; rfl
@@ -352,8 +350,6 @@ theorem EPaxosRMWHandler.bcastAccept.wp_proof (γ : GryffNames GF) (ρ : Repl2Na
         kahn.Out.send qf M :: ((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop (j + 1) :=
       drop_cons_of_getElem? _ j _ (by rw [List.getElem?_map, hqv.1]; rfl)
     rw [hdrop, List.cons_append]
-    wp_method_call; wp_call
-    wp_auto
     have hspec := Replica.SendMsg.wp γ ρ k qf r gR h t M (globalAddr src.gryff.ea) cA
       (((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop (j + 1) ++ rest) hqk
     have hMty : msgTy M = go.GoType.PointerType src.gryffproto.EAccept.ty := by subst hM; rfl
@@ -492,8 +488,6 @@ theorem EPaxosRMWHandler.bcastCommit.wp_proof (γ : GryffNames GF) (ρ : Repl2Na
         kahn.Out.send qf M :: ((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop (j + 1) :=
       drop_cons_of_getElem? _ j _ (by rw [List.getElem?_map, hqv.1]; rfl)
     rw [hdrop, List.cons_append]
-    wp_method_call; wp_call
-    wp_auto
     have hspec := Replica.SendMsg.wp γ ρ k qf r gR h t M (globalAddr src.gryff.ec) cC
       (((pure.peersN k).map (fun q => (kahn.Out.send q M : Out))).drop (j + 1) ++ rest) hqk
     have hMty : msgTy M = go.GoType.PointerType src.gryffproto.ECommit.ty := by subst hM; rfl
@@ -552,8 +546,6 @@ theorem EPaxosRMWHandler.replyAccept.wp_proof (γ : GryffNames GF) (ρ : Repl2Na
   icases Hfix with ⟨%pS, %alS, %addrs, %st, %cPA, %cA, %cC, %cCS, %cPAR, %cPAO, %cAR, %cEx,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HcAR, #HcARc, -⟩
   wp_auto
-  wp_method_call
-  wp_auto
   have hspec := Replica.SendMsg.wp γ ρ k q r gR h t (.acceptReply rm) pr cAR rest hq
   simp only [genM, msgTy, msgKind] at hspec
   wp_apply hspec $$ [Hm Hpend] as ⟨Hm, Hpend⟩
@@ -575,8 +567,6 @@ theorem EPaxosRMWHandler.replyExecuted.wp_proof (γ : GryffNames GF) (ρ : Repl2
   iunfold h2Fixed at Hfix
   icases Hfix with ⟨%pS, %alS, %addrs, %st, %cPA, %cA, %cC, %cCS, %cPAR, %cPAO, %cAR, %cEx,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HcEx, #HcExc, -⟩
-  wp_auto
-  wp_method_call
   wp_auto
   have hspec := Replica.SendMsg.wp γ ρ k q r gR h t (.executed rm) pr cEx rest hq
   simp only [genM, msgTy, msgKind] at hspec

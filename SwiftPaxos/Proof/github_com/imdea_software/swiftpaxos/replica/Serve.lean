@@ -50,7 +50,7 @@ theorem replica.Replica.WaitForClientConnections.wp_proof
   · ipureintro; rfl
   iintro %s1 ⟨-, -⟩
   try wp_auto
-  wp_apply replica.wp_Println wp_Println $$ [$Hlg $Hquiet]
+  wp_apply wp_Println $$ [$Hquiet]
   try wp_auto
   ihave %Hpl := ownSlice_len _ _ _ $$ Hpcs
   ihave HL : (∃ (j : w64) (cv : replica.pendingClient),
@@ -152,7 +152,7 @@ theorem replica.Replica.WaitForClientConnections.wp_proof
       · ipureintro; rfl
       iintro %s2 ⟨-, -⟩
       try wp_auto
-      wp_apply replica.wp_Println wp_Println $$ [$Hlg $Hquiet]
+      wp_apply wp_Println $$ [$Hquiet]
       wp_for_post
       iframe
       iexists (); iframe

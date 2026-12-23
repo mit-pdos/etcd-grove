@@ -37,12 +37,11 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `op.toTxnRequest()`: the `TxnRequest` of its comparisons and branches, owned. -/
 def Op.toTxnRequest.spec : Prop :=
-  ∀ (opp : Loc) (op : go_etcd_io.etcd.client.v3.Op) (o : OpM) (dq : DFrac) (s f : List RequestOp),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ opp ↦{dq} op ∗ opAt op o ∗
+  ∀ (op : go_etcd_io.etcd.client.v3.Op) (o : OpM) (s f : List RequestOp),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ opAt op o ∗
       ⌜OpM.toReqOps o.thenOps = some s ∧ OpM.toReqOps o.elseOps = some f ∧ o.emptyEnd = false⌝ }}
-    (App (Val (opp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Op.ty @!! go!"toTxnRequest")) (Val #()))
-  {{ (p : Loc), RET #p; opp ↦{dq} op ∗
-      txnReqOwn p (DFrac.own 1)
+    (App (Val (op @!! go_etcd_io.etcd.client.v3.Op.ty @!! go!"toTxnRequest")) (Val #()))
+  {{ (p : Loc), RET #p; txnReqOwn p (DFrac.own 1)
         { compare := o.cmps.map (fun c => c.getD Compare.zero), success := s, failure := f } }}
 
 end spec

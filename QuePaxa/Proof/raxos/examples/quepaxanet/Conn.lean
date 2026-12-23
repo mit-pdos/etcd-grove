@@ -342,8 +342,6 @@ theorem replica.connect.wp_proof (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     rw [h0, go.arrayIndexRef_0, h4]
     ihave Hsl := slice_array hs_ptr 4 _ (by decide) $$ hs
     rw [show (_root_.Perennial.zero_val (GoArray w8 4)).arr = [W8 0, W8 0, W8 0, W8 0] from rfl]
-    wp_method_call
-    wp_call
     wp_auto
     wp_method_call
     wp_call

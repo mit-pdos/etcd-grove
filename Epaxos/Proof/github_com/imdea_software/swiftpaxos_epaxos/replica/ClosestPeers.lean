@@ -5,6 +5,7 @@ the own id), read-only from then on.
 -/
 module
 
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Log
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Beacon
 public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 

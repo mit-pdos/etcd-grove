@@ -36,34 +36,6 @@ variable [gA : examples.gryffnet.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem replica_Ping_wp (rep gR ap pp : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
-        rep.[src.gryff.Replica, go!"Replica"] ↦□ gR }}
-      (App (App (Val (rep @!! go.GoType.PointerType src.gryff.Replica.ty @!! go!"Ping"))
-        (Val #ap)) (Val #pp))
-    {{ RET #interface.nil; True }} := by
-  wp_start as #HgR
-  ihave #Hgs : isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr $$ []
-  · iPkgInit
-  wp_auto
-  wp_method_call; wp_call
-  wp_auto
-  wp_end
-
-theorem replica_BeTheLeader_wp (rep gR ap pp : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
-        rep.[src.gryff.Replica, go!"Replica"] ↦□ gR }}
-      (App (App (Val (rep @!! go.GoType.PointerType src.gryff.Replica.ty @!!
-        go!"BeTheLeader")) (Val #ap)) (Val #pp))
-    {{ RET #interface.nil; True }} := by
-  wp_start as #HgR
-  ihave #Hgs : isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr $$ []
-  · iPkgInit
-  wp_auto
-  wp_method_call; wp_call
-  wp_auto
-  wp_end
-
 variable [net.rpc.Assumptions]
 
 theorem ping_zero_pt (p : Loc) :
@@ -185,8 +157,8 @@ theorem newArg_Ping (L : CodecLaws (GF := GF)) (rep gR : Loc) :
   wp_func_call
   wp_call
   wp_auto
-  wp_apply (replica_Ping_wp rep gR p «$r0_ptr»)
-  · iframe #
+  wp_method_call; wp_call
+  wp_auto
   iexists _
   isplitr
   · ipureintro; rfl
@@ -247,8 +219,8 @@ theorem newArg_BeTheLeader (L : CodecLaws (GF := GF)) (rep gR : Loc) :
   wp_func_call
   wp_call
   wp_auto
-  wp_apply (replica_BeTheLeader_wp rep gR p «$r0_ptr»)
-  · iframe #
+  wp_method_call; wp_call
+  wp_auto
   iexists _
   isplitr
   · ipureintro; rfl

@@ -228,6 +228,8 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
   wp_start
   ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
   · iPkgInit
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
   wp_auto
   wp_func_lits
   wp_auto
@@ -249,7 +251,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
       sint.Z (W64 8) ≤ sint.Z b.cap by refine ⟨by decide, by decide, ?_⟩; word)]
     ihave ⟨Hm, %Hl8, Hback⟩ := ownSlice_8 b _ _ (W64 0) (W64 8) rfl ⟨by decide, by word, by decide⟩ $$ Hb
     wp_auto
-    wp_apply (encoding.binary.wp_LittleEndian_PutUint64 _ _ [] i.Op' Hl8)
+    wp_apply (encoding.binary.wp_littleEndian_PutUint64 _ _ _ [] i.Op' Hl8)
       $$ [Hm] as Hm
     · simp only [List.append_nil]; iexact Hm
     simp only [List.append_nil]
@@ -258,7 +260,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
       sint.Z (W64 16) ≤ sint.Z b.cap by refine ⟨by decide, by decide, ?_⟩; word)]
     ihave ⟨Hm, %Hl8, Hback⟩ := ownSlice_8 b _ _ (W64 8) (W64 16) rfl ⟨by decide, by word, by decide⟩ $$ Hb
     wp_auto
-    wp_apply (encoding.binary.wp_LittleEndian_PutUint64 _ _ [] i.A' Hl8)
+    wp_apply (encoding.binary.wp_littleEndian_PutUint64 _ _ _ [] i.A' Hl8)
       $$ [Hm] as Hm
     · simp only [List.append_nil]; iexact Hm
     simp only [List.append_nil]
@@ -267,7 +269,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
       sint.Z (W64 24) ≤ sint.Z b.cap by refine ⟨by decide, by decide, ?_⟩; word)]
     ihave ⟨Hm, %Hl8, Hback⟩ := ownSlice_8 b _ _ (W64 16) (W64 24) rfl ⟨by decide, by word, by decide⟩ $$ Hb
     wp_auto
-    wp_apply (encoding.binary.wp_LittleEndian_PutUint64 _ _ [] i.B' Hl8)
+    wp_apply (encoding.binary.wp_littleEndian_PutUint64 _ _ _ [] i.B' Hl8)
       $$ [Hm] as Hm
     · simp only [List.append_nil]; iexact Hm
     simp only [List.append_nil]
@@ -296,7 +298,8 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
     rw [ite_eq_left (show 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W64 8) ∧
       sint.Z (W64 8) ≤ sint.Z b.cap by refine ⟨by decide, by decide, ?_⟩; word)]
     ihave ⟨Hm, %Hl8, Hback⟩ := ownSlice_8 b _ _ (W64 0) (W64 8) rfl ⟨by decide, by word, by decide⟩ $$ Hb
-    wp_apply (encoding.binary.wp_LittleEndian_Uint64 _ _ dq [] Hl8) $$ [Hm] as Hm
+    wp_auto
+    wp_apply (encoding.binary.wp_littleEndian_Uint64 _ _ _ [] dq Hl8) $$ [Hm] as Hm
     · iapply (ownSlice_app_nil _ _ _).2 $$ Hm
     ihave Hm := (ownSlice_app_nil _ _ _).1 $$ Hm
     simp only [show sint.nat (W64 0) = 0 from rfl, show sint.nat (W64 8) = 8 from rfl]
@@ -306,7 +309,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
       sint.Z (W64 16) ≤ sint.Z b.cap by refine ⟨by decide, by decide, ?_⟩; word)]
     ihave ⟨Hm, %Hl8, Hback⟩ := ownSlice_8 b _ _ (W64 8) (W64 16) rfl ⟨by decide, by word, by decide⟩ $$ Hb
     wp_auto
-    wp_apply (encoding.binary.wp_LittleEndian_Uint64 _ _ dq [] Hl8) $$ [Hm] as Hm
+    wp_apply (encoding.binary.wp_littleEndian_Uint64 _ _ _ [] dq Hl8) $$ [Hm] as Hm
     · iapply (ownSlice_app_nil _ _ _).2 $$ Hm
     ihave Hm := (ownSlice_app_nil _ _ _).1 $$ Hm
     simp only [show sint.nat (W64 8) = 8 from rfl, show sint.nat (W64 16) = 16 from rfl]
@@ -316,7 +319,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
       sint.Z (W64 24) ≤ sint.Z b.cap by refine ⟨by decide, by decide, ?_⟩; word)]
     ihave ⟨Hm, %Hl8, Hback⟩ := ownSlice_8 b _ _ (W64 16) (W64 24) rfl ⟨by decide, by word, by decide⟩ $$ Hb
     wp_auto
-    wp_apply (encoding.binary.wp_LittleEndian_Uint64 _ _ dq [] Hl8) $$ [Hm] as Hm
+    wp_apply (encoding.binary.wp_littleEndian_Uint64 _ _ _ [] dq Hl8) $$ [Hm] as Hm
     · iapply (ownSlice_app_nil _ _ _).2 $$ Hm
     ihave Hm := (ownSlice_app_nil _ _ _).1 $$ Hm
     simp only [show sint.nat (W64 16) = 16 from rfl, show sint.nat (W64 24) = 24 from rfl]
@@ -353,7 +356,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
         sint.Z (W64 9) ≤ sint.Z b.cap by refine ⟨by decide, by decide, ?_⟩; word)]
       ihave ⟨Hm, %Hl8, Hback⟩ := ownSlice_8 b _ _ (W64 1) (W64 9) rfl ⟨by decide, by word, by decide⟩ $$ Hb
       wp_auto
-      wp_apply (encoding.binary.wp_LittleEndian_PutUint64 _ _ [] y.V' Hl8) $$ [Hm] as Hm
+      wp_apply (encoding.binary.wp_littleEndian_PutUint64 _ _ _ [] y.V' Hl8) $$ [Hm] as Hm
       · iapply (ownSlice_app_nil _ _ _).2 $$ Hm
       ihave Hm := (ownSlice_app_nil _ _ _).1 $$ Hm
       ihave Hb := Hback $$ %(u64Le y.V') %(u64Le_length _) Hm
@@ -371,7 +374,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
         sint.Z (W64 9) ≤ sint.Z b.cap by refine ⟨by decide, by decide, ?_⟩; word)]
       ihave ⟨Hm, %Hl8, Hback⟩ := ownSlice_8 b _ _ (W64 1) (W64 9) rfl ⟨by decide, by word, by decide⟩ $$ Hb
       wp_auto
-      wp_apply (encoding.binary.wp_LittleEndian_PutUint64 _ _ [] y.V' Hl8) $$ [Hm] as Hm
+      wp_apply (encoding.binary.wp_littleEndian_PutUint64 _ _ _ [] y.V' Hl8) $$ [Hm] as Hm
       · iapply (ownSlice_app_nil _ _ _).2 $$ Hm
       ihave Hm := (ownSlice_app_nil _ _ _).1 $$ Hm
       ihave Hb := Hback $$ %(u64Le y.V') %(u64Le_length _) Hm
@@ -413,7 +416,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
       sint.Z (W64 9) ≤ sint.Z b.cap by refine ⟨by decide, by decide, ?_⟩; word)]
     ihave ⟨Hm, %Hl8, -⟩ := ownSlice_8 b _ _ (W64 1) (W64 9) rfl ⟨by decide, by word, by decide⟩ $$ Hb
     wp_auto
-    wp_apply (encoding.binary.wp_LittleEndian_Uint64 _ _ dq [] Hl8) $$ [Hm] as Hm
+    wp_apply (encoding.binary.wp_littleEndian_Uint64 _ _ _ [] dq Hl8) $$ [Hm] as Hm
     · iapply (ownSlice_app_nil _ _ _).2 $$ Hm
     iapply HΦ'
     ipureintro

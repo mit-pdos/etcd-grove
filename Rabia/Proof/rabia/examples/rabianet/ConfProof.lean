@@ -246,14 +246,12 @@ theorem choose.wp_proof : choose.spec (GF := GF) := by
   ipureintro; exact hok
 
 set_option goose.wp.extras true in
-/-- `conf.encode()` (through `*Conf`): the five bytes `RCfg.enc`. -/
-theorem encode.wp_proof (l : Loc) (cf : RCfg) (hc : cf.Ok) :
-    {{ (l ↦ confV cf : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType Conf.ty @!! go!"encode")) (Val #()))
-    {{ (sl : GoSlice), RET #sl; l ↦ confV cf ∗ sl ↦* cf.enc }} := by
-  wp_start as Hl
-  wp_auto
-  wp_method_call
+/-- `conf.encode()`: the five bytes `RCfg.enc`. -/
+theorem encode.wp_proof (cf : RCfg) (hc : cf.Ok) :
+    {{ (True : IProp GF) }}
+      (App (Val (confV cf @!! Conf.ty @!! go!"encode")) (Val #()))
+    {{ (sl : GoSlice), RET #sl; sl ↦* cf.enc }} := by
+  wp_start
   wp_auto
   have hw8 : ∀ x : Nat, x < 256 → W8 (uint.Z (W64 (x : Int))) = BitVec.ofNat 8 x := by
     intro x hx; word
@@ -271,14 +269,12 @@ theorem encode.wp_proof (l : Loc) (cf : RCfg) (hc : cf.Ok) :
   iframe
 
 set_option goose.wp.extras true in
-/-- `conf.String()` (through `*Conf`): some string (only logged). -/
-theorem String.wp_proof (l : Loc) (cf : RCfg) (hc : cf.Ok) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet ∗ (l ↦ confV cf : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType Conf.ty @!! go!"String")) (Val #()))
-    {{ (s : GoString), RET #s; l ↦ confV cf }} := by
-  wp_start as Hl
-  wp_auto
-  wp_method_call
+/-- `conf.String()`: some string (only logged). -/
+theorem String.wp_proof (cf : RCfg) (hc : cf.Ok) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet }}
+      (App (Val (confV cf @!! Conf.ty @!! go!"String")) (Val #()))
+    {{ (s : GoString), RET #s; True }} := by
+  wp_start
   wp_auto
   wp_apply wp_digits as %s1 -
   wp_apply wp_digits as %s2 -
@@ -288,8 +284,7 @@ theorem String.wp_proof (l : Loc) (cf : RCfg) (hc : cf.Ok) :
   wp_apply wp_digits as %s4 -
   wp_apply blocks.wp_proof cf hc.2.2.2
   wp_apply wp_digits as %s5 -
-  iapply HΦ
-  iframe
+  wp_end
 
 set_option goose.wp.extras true in
 /-- `decode(b, ns)` of a recorded configuration's encoding, for the deployment's number of servers:
@@ -632,7 +627,7 @@ theorem Configure.wp_proof (D : ConfNetDeps (GF := GF)) : Configure.spec (GF := 
   ihave %Hlc := ownSlice_len _ _ _ $$ Hc
   rw [List.length_map] at Hls Hlc
   wp_auto
-  wp_apply String.wp_proof conf_ptr cf hc $$ [$conf] as %str conf
+  wp_apply String.wp_proof cf hc as %str -
   wp_apply wp_slice_literal (V := GoInterface) (t := go.any) _
   isplitr
   · ipureintro; rfl
@@ -666,7 +661,7 @@ theorem Configure.wp_proof (D : ConfNetDeps (GF := GF)) : Configure.spec (GF := 
       · iexact c
       · iexact conf
     wp_for HJ
-    wp_apply encode.wp_proof conf_ptr cf hc $$ [$conf] as %b ⟨conf, Hb⟩
+    wp_apply encode.wp_proof cf hc as %b Hb
     wp_apply sendConf.wp_proof D γ mm.conf cf b $$ [$Hb] as %ok -
     · iframe #
     rcases ok with _ | _
@@ -718,7 +713,7 @@ theorem Configure.wp_proof (D : ConfNetDeps (GF := GF)) : Configure.spec (GF := 
         · iexact s
         · iexact conf
       wp_for HJ
-      wp_apply encode.wp_proof conf_ptr cf hc $$ [$conf] as %b ⟨conf, Hb⟩
+      wp_apply encode.wp_proof cf hc as %b Hb
       wp_apply sendConf.wp_proof D γ mm.conf cf b $$ [$Hb] as %ok -
       · iframe #
       rcases ok with _ | _

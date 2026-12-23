@@ -112,7 +112,12 @@ theorem BufRead.wp_proofB : BufRead.specB (GF := GF) := by
     have he : err1 = interface.nil := hd1e.2 hl4
     subst he
     wp_auto
-    wp_apply encoding.binary.wp_LittleEndian_Uint32 lb d1 _ _ hl4 $$ [$Hlb] as Hlb
+    ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+    · iPkgInit
+    ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+    icases Hinit with ⟨#Hle, -⟩
+    wp_auto
+    wp_apply encoding.binary.wp_littleEndian_Uint32 _ lb d1 _ _ hl4 $$ [$Hlb] as Hlb
     have hc : (leToU32 d1).toNat = LittleEndian.combine d1 := leToU32_toNat d1 hl4
     ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
     ihave %Hwf := ownSlice_wf _ _ _ $$ Hsl

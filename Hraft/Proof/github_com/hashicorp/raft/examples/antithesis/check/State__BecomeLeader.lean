@@ -115,8 +115,6 @@ theorem State.BecomeLeader.wp_proof
       · iexact Hv
       try iintro -
       try wp_auto
-      rw [github_com.hashicorp.raft.examples.antithesis.check.TermLogs.TypeAssumptions.ptr_With_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_With g.LedLog' s.ledLog w v _ $$ [HLedLog Hvl] as %u3 #Hu3
       · iframe HLedLog Hvl; ipureintro; exact hB.ledLog_len
       try wp_auto

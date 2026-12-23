@@ -55,18 +55,18 @@ theorem network.TCP.Run.wp
     network.TCP.Run.spec (GF := GF) (hG := hG) :=
   network.TCP.Run.wp_proof wp_Debug wp_newDecoder events.NewNetworkEvent.wp_proof net.Conn.Close.wp_proof
     net.Listener.Accept.wp_proof net.Conn.RemoteAddr.wp_proof net.Listen.wp_proof
-    ipv4port.FromAddrString.wp ipv4port.IPv4Port.String_ptr.wp
+    ipv4port.FromAddrString.wp ipv4port.IPv4Port.String.wp
     (network.TCP.handleConn.wp_proof wp_Debug wp_newDecoder events.NewNetworkEvent.wp_proof
-      net.Conn.Close.wp_proof ipv4port.IPv4Port.String_ptr.wp queue.Queue.Push.wp)
+      net.Conn.Close.wp_proof ipv4port.IPv4Port.String.wp queue.Queue.Push.wp)
 
 theorem network.TCP.Send.wp
     (wp_Debug : log.slog.Debug.spec (GF := GF) (hG := hG))
     (wp_newDecoder : events.newDecoder.spec (GF := GF) (hG := hG)) :
     network.TCP.Send.spec (GF := GF) (hG := hG) :=
   network.TCP.Send.wp_proof wp_Debug wp_newDecoder events.NewNetworkEvent.wp_proof net.Dial.wp_proof
-    net.Conn.Close.wp_proof ipv4port.IPv4Port.String_ptr.wp
+    net.Conn.Close.wp_proof ipv4port.IPv4Port.String.wp
     (network.TCP.handleConn.wp_proof wp_Debug wp_newDecoder events.NewNetworkEvent.wp_proof
-      net.Conn.Close.wp_proof ipv4port.IPv4Port.String_ptr.wp queue.Queue.Push.wp)
+      net.Conn.Close.wp_proof ipv4port.IPv4Port.String.wp queue.Queue.Push.wp)
 
 theorem network.TCP.Recv.wp : network.TCP.Recv.spec (GF := GF) (hG := hG) :=
   network.TCP.Recv.wp_proof queue.Queue.Pop.wp
@@ -76,9 +76,9 @@ theorem network.Network.Send.wp
     (wp_newDecoder : events.newDecoder.spec (GF := GF) (hG := hG)) :
     network.Network.Send.spec (GF := GF) (hG := hG) :=
   network.Network.Send.wp_proof wp_Debug wp_newDecoder events.NewNetworkEvent.wp_proof net.Dial.wp_proof
-    net.Conn.Close.wp_proof ipv4port.IPv4Port.String_ptr.wp
+    net.Conn.Close.wp_proof ipv4port.IPv4Port.String.wp
     (network.TCP.handleConn.wp_proof wp_Debug wp_newDecoder events.NewNetworkEvent.wp_proof
-      net.Conn.Close.wp_proof ipv4port.IPv4Port.String_ptr.wp queue.Queue.Push.wp)
+      net.Conn.Close.wp_proof ipv4port.IPv4Port.String.wp queue.Queue.Push.wp)
 
 theorem network.Network.Recv.wp : network.Network.Recv.spec (GF := GF) (hG := hG) :=
   network.Network.Recv.wp_proof queue.Queue.Pop.wp

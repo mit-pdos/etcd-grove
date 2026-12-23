@@ -50,8 +50,7 @@ theorem replica.Replica.onGetState.wp_proof (H : replica.Hyps (GF := GF) (hG := 
   unfold replica.repInv
   iNamed Hinv
   wp_auto
-  wp_apply (H.wp_String_ptr src_ptr (DFrac.own 1) src) $$ [src] as src
-  · iexact src
+  wp_apply (H.wp_String src)
   wp_log
   wp_if_destruct
   rotate_left
@@ -106,8 +105,7 @@ theorem replica.Replica.onGetState.wp_proof (H : replica.Hyps (GF := GF) (hG := 
     close_own
   | ok ii =>
     wp_auto
-    wp_apply (H.wp_String_ptr src_ptr (DFrac.own 1) src) $$ [src] as src
-    · iexact src
+    wp_apply (H.wp_String src)
     wp_log
     close_own
 

@@ -183,8 +183,7 @@ macro "request_tail" : tactic => `(tactic| (
       iexists _, _, _
       iframe
       ipureintro; word
-    wp_apply (H.wp_String_ptr member_ptr (DFrac.own 1) m) $$ [member] as member
-    · iexact member
+    wp_apply (H.wp_String m)
     wp_log
     ihave #Ham := BI.BigSepL.bigSepL_lookup Hm_lookup $$ Haddrs
     wp_apply (replica.Replica.sendPrepareToBackup.wp_proof H rp vn γ tcp C F m req)
@@ -204,8 +203,7 @@ macro "request_tail" : tactic => `(tactic| (
       ipureintro; word
     | ok ii =>
       wp_auto
-      wp_apply (H.wp_String_ptr member_ptr (DFrac.own 1) m) $$ [member] as member
-      · iexact member
+      wp_apply (H.wp_String m)
       wp_log
       wp_for_post
       iframe
@@ -308,8 +306,7 @@ theorem replica.Replica.onRequest.wp_proof (H : replica.Hyps (GF := GF) (hG := h
   ihave %Hmlen0 := ownSlice_len $$ Hms
   have hn63 : n < 2 ^ 63 := by rw [← Hmslen]; exact (replica.len_of_slice _ _ Hmlen0).2
   wp_auto
-  wp_apply (H.wp_String_ptr from_ptr (DFrac.own 1) src) $$ [«from»] as «from»
-  · iexact «from»
+  wp_apply (H.wp_String src)
   wp_log
   wp_if_destruct
   rotate_left
@@ -372,9 +369,7 @@ theorem replica.Replica.onRequest.wp_proof (H : replica.Hyps (GF := GF) (hG := h
           close_own
         | ok ii =>
           wp_auto
-          wp_apply (H.wp_String_ptr from_ptr (DFrac.own 1) src) $$ [«from»]
-            as «from»
-          · iexact «from»
+          wp_apply (H.wp_String src)
           wp_log
           close_own
     · have hne := Hif

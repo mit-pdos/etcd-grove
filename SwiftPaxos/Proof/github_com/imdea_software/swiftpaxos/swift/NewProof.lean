@@ -194,7 +194,11 @@ theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
   iunfold errors.newVar at H34'
   icases H34' with ⟨%x34, #H34g, -⟩
   wp_auto
-  wp_apply wp_AQ qs l.length (W32 0) $$ [$Hqs] as %fq #Hfq
+  ihave #HqsV := Hqs
+  iunfold replica.quorum.isQS at HqsV
+  icases HqsV with ⟨%qsv, #Hsv, #HqsV⟩
+  wp_auto
+  wp_apply wp_AQ (.mk qsv slice.nil) l.length (W32 0) $$ [$HqsV] as %fq #Hfq
   · ipureintro; decide
   -- round 23 (D18 G2): `FQ = qs.AQ(0)` is a fast quorum of ballot 0 (`fqOk`, for the epoch)
   ihave #HFQok : swift.fqOk (interface.mkOk replica.Quorum.ty #fq) l.length 0 $$ [Hfq]
