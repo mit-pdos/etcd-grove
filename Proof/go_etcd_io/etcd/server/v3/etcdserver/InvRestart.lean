@@ -587,7 +587,8 @@ theorem srvStopReq_wait (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (w : GName
 
 /-- (G2 route (b) keep mode, 2026-12-02) **The stop request at mode `K`**: in keep mode (`K = true`) it also carries
 the WAL stop's claim `token w` (`w = γn.wal.stop`), which `run` then does not keep from its loop share
-(`rnWalTokLM`); else `srvStopReq`. -/
+(`rnWalTokLM`); else `srvStopReq`. (#102 item 6, 2026-12-22) `Start`'s specs state it at `lent.isNone && K`: at a lent
+start the request is `srvStopReq` in keep mode too, the stop taking no claim (`RNEnv.keep`). -/
 def srvStopReqK (K : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) (w : GName) :
     IProp GF :=
   bif K then iprop(srvStopReq s E ρ dd ∗ token w) else srvStopReq s E ρ dd
@@ -652,7 +653,8 @@ theorem srvStopRight_dd (s : Loc) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNa
 
 /-- **What `done`'s close announces, generalized** (etcd_safe P5, 2026-11-26, `notes/etcd-dist-p5s.md` §2.1): the
 escrow `Img`, for the holder of the claim `c`. `srvDoneInv` is its instance at the stopped member's image
-(`srvDoneInv_eq_G`); the crash-aware stop's is at `True` (its image comes back through the crash). -/
+(`srvDoneInv_eq_G`); at a lent start (`Start.spec`'s `IL`) it is the stop's leftovers `srvStopLeft` (the
+member's image comes back through the crash). -/
 def srvDoneInvG (Img : IProp GF) (c : GName) : IProp GF :=
   inv srvStopN iprop(Img ∨ token c)
 
@@ -671,6 +673,18 @@ stopped member's image (`srvStopRight_eq_G`). Sealed as `srvStopRight`. -/
     srvStopAddr s ↦□ stc ∗ isChanBag γst stc (V := Unit) (fun _ => SR) ∗
     srvDoneAddr s ↦□ dnc ∗ ownBroadcastChan dnc γd (srvDoneInvG Img c) .Unknown ∗
     token c ∗ srvCfgFieldAddr s go!"DataDir" ↦□ dd)
+
+/-- The stop right's data directory is the server's, at any escrow and request (`srvStopRight_dd`'s, #102 item 6). -/
+theorem srvStopRightG_dd (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd dd' : GoString) (Img SR : IProp GF) :
+    srvStopRightG (GF := GF) s E ρ dd Img SR ∗ srvDataDir s dd' ⊢
+      ⌜dd = dd'⌝ ∗ srvStopRightG s E ρ dd Img SR := by
+  unfold srvStopRightG srvDataDir
+  iintro ⟨⟨%stc, %dnc, %γst, %γd, %c, #Hs, #Hb, #Hd, Hdn, Hc, #Hdd⟩, #Hdd', -⟩
+  icombine Hdd Hdd' gives %Heq
+  isplitr
+  · ipureintro; exact Heq
+  iexists stc, dnc, γst, γd, c
+  iframe Hs Hb Hd Hdn Hc Hdd
 
 /-- `srvStopRight` is `srvStopRightG` at the stopped member's image. -/
 theorem srvStopRight_eq_G (s : Loc) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString)
@@ -1390,11 +1404,13 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 /-- **`s.HardStop()` at any escrow** (etcd_safe P5, 2026-11-26, `notes/etcd-dist-p5s.md` §2.1;
 `EtcdServer.HardStop.wp_proofG`): `EtcdServer.HardStop.spec` with the stop right's escrow a parameter `Img`,
 which the stop takes out of `done`'s invariant. `HardStop.spec` is its instance at the stopped member's image
-(`srvStopRight_eq_G`). The crash-aware stop (the dist line's crash proof, P4) uses it at `Img := True`: there the
+(`srvStopRight_eq_G`). At a lent start the escrow is the stop's leftovers `srvStopLeft` (`Start.spec`'s
+`IL`), which `memberUpAt` leaves unnamed: there the
 process exits after the stop and the next generation's image comes back through the crash (design §4.3, row
 P3′); what the shutdown keeps for that crash is the crash-aware `run`'s (`notes/etcd-dist-p5s.md` §2.2), not
 `HardStop`'s, which only signals and waits. (G2 keep mode, 2026-12-02) Also at any stop request `SR`, the stop
-bag's predicate (`srvStopRightG`'s; `srvStopReqK true … γn.wal.stop` in keep mode): `HardStop` only sends it. -/
+bag's predicate (`srvStopRightG`'s; `srvStopReqK true … γn.wal.stop` in keep mode at a start that is not lent):
+`HardStop` only sends it. -/
 abbrev EtcdServer.HardStop.specG : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) (Img SR : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗

@@ -100,3 +100,14 @@ it. Reading during or after mvcc's own `Close` is allowed (it touches no backend
   variant needs auth on. The proof's stop is proved only for a deployment that never enables auth
   (`srvStop.scope`, `ρ.rd.kv.au = false`; `auth.authRd_abandon_off`): an auth-on stop would need the
   same gate.
+- A physical compaction reaches the crash too (2026-12-22, 3 of 3 runs at upstream `f85a0b355` and at the
+  goosed fork's `7231ab3594c`): the stop interrupts the running compaction, which wakes the `Compact`
+  handler, whose `ForceCommit` then runs on the closed backend (`UnsafeReadConsistentIndex` in the
+  pre-commit hook, on a nil transaction).
+- It can also show as a hang (2026-12-22, at the goosed fork's `7231ab3594c`; an experiment, no test of its own).
+  `UnsafeRange` calls `tx.Bucket` on the nil transaction while it holds `txMu`, which no `defer` unlocks
+  (`server/storage/backend/read_tx.go`). In an HTTP handler, such as the peers' `GET /version`, which reads
+  the storage version, `net/http` recovers the panic, so the process survives with `txMu` locked, and every
+  later read that reaches bbolt through that transaction blocks forever. After `EtcdServer.Stop`, a
+  `GET /version` and then a serializable `Range`: the `Range` was still blocked after 10 s, 3 of 3 runs;
+  without the `GET` it panicked, 3 of 3.

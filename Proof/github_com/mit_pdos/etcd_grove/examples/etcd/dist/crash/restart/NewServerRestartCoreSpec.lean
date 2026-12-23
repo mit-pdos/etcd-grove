@@ -262,7 +262,7 @@ abbrev NewServer.specRCore : Prop :=
           -- the built part at the crash-aware start mode, the loop's WAL share in keep mode
           srvBuiltRCL (some (K.modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
-              (srvTrStopK γk))
+              (srvTrStopK γk) true)
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N (rnWalTokLK γrn (srvRAddr srv)) ∗
           srvServeBuilt srv E cfg ∗
           srvSVRes srv E ∗
@@ -382,7 +382,7 @@ abbrev NewServer.specRCoreSel : Prop :=
           srvWatchBuilt srv E ∗
           srvBuiltRCL (some ((K.withTickets (tickets γA)).modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
-              (srvTrStopK γk))
+              (srvTrStopK γk) true)
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N (rnWalTokLK γrn (srvRAddr srv))
             (etcd_dist.Skel.writerLink (srvLink γ ρ.lw) ρ.rd γ.boot.length γil)
             (srvPr ρ.rd γ.boot.length γA.ph.ls)

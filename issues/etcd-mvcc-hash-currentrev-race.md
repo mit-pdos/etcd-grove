@@ -53,3 +53,6 @@ cherry-pick #22609 into the goosed fork (then the premise can go).
 
 The revision #22609 returns is still read after the hash, so it may be newer than the hashed state
 (the TODO in `store.hash` stays); a spec states it as a revision the store had at or after the hash.
+
+The goosed fork's `7231ab3594c` does not have #22609: the race detector reports this race there under a mixed
+load (2026-12-22), and `store.hash` still reads `s.b` without `s.mu`.

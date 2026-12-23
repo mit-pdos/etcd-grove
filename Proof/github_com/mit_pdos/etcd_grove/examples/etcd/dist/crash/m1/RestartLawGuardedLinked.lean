@@ -76,7 +76,7 @@ theorem start_guarded (a : Inputs) (lm : lease.Mode)
     (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) (enabled : Bool := false) :
     Robust.MemberDiskI.start.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i d.cfg.auth lm
-      (df := if enabled then some etcd_dist.server.liveDfAt else none) := by
+      (df := if enabled then some etcd_dist.server.liveDfAt else none) (wt := false) := by
   intro L γm ds lg _ _ _ hrb high
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
