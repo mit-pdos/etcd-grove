@@ -676,7 +676,7 @@ theorem putOfOp_eq (op : TxnOp) :
   unfold putOfOp
   split <;> rfl
 
-/-- **A put's request, stored** (its size cache in an invariant, allocated at mask `⊤`). -/
+/-- **A put's request, stored** (its hidden cells in protobuf's invariant, allocated at mask `⊤`). -/
 theorem treeWp_put (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32) (Φ : val → IProp GF) :
     (∀ r : Loc, EtcdPb.pbUfRo etcdserverpb.PutRequest r [] -∗ txn.putRequestIs r (putOfOp op) -∗ Φ #r) ⊢
       treeWp (.ptr etcdserverpb.PutRequest.ty (putReqTree (putOfOp op))) Φ := by
@@ -702,7 +702,7 @@ theorem treeWp_put (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32) (Φ : va
   ihave %Hnn := typedPointsto_not_null $$ Hp
   icases typedPointsto_split _ _ _ $$ Hp with Hp
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hp with ⟨-, HK, HV, HL, HP, HIV, HIL, HU, HSC, -⟩
+  icases Hp with ⟨HMS, HK, HV, HL, HP, HIV, HIL, HU, HSC, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
   ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.PutRequest p $$ HU
   imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
@@ -713,20 +713,16 @@ theorem treeWp_put (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32) (Φ : va
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HIL with #HIL
   imod ownSlice_persist _ _ _ $$ Hks with #Hks
   imod ownSlice_persist _ _ _ $$ Hvs with #Hvs
-  ihave Hinv : |={⊤}=> inv (nroot .@ "txn.putSizeCache")
-      (∃ sc : w32, structFieldRef etcdserverpb.PutRequest go!"sizeCache" p ↦ sc) $$ [HSC]
-  · iapply inv_alloc
-    inext
-    iexists _
-    iexact HSC
-  imod Hinv with #Hinv
+  imod pbCacheInv_alloc etcdserverpb.PutRequest p [] _ _ ⊤ $$ HMS HSC with ⟨%γ, #Hinv⟩
   imodintro
   iapply H $$ Hpu
   unfold txn.putRequestIs
   isplitr
   · ipureintro; exact Hnn
   iexists ksl, vsl, (putOfOp op).key, (putOfOp op).val, _, _, _, _
-  iframe HK Hks HV Hvs HL HP HIV HIL Hinv
+  iframe HK Hks HV Hvs HL HP HIV HIL
+  isplitr
+  · iexists []; iframe Hpu; iexists γ; iexact Hinv
   isplitr
   · ipureintro; refine (putOfOp_eq op).trans ?_; simp
   · ipureintro; exact len_bound ksl _ hk Hkl.1

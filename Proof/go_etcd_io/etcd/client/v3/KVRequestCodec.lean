@@ -12,10 +12,9 @@
     give the new one, `*_send_sendU`).
   * `recv`: frozen (`∃ c, roC l c ∗ ⌜toM c = o ∧ opWireLen o < grpcMsgMax⌝`: the bound a fact of the content,
     carried by the wire's encodings), by the instance's freeze law (a hypothesis, `*FreezeLaw`, #37's).
-  * **The new `recv` does not give the old one** (no `*_recvU_recv`), for reasons outside this file: Put's old
-    `recv` (`txn.putRequestIs`) holds the size cache in the model's own invariant
-    (`inv (nroot .@ "txn.putSizeCache") …`, what `proto.Size.spec` reads), while the frozen message holds it
-    in protobuf's (`pbMsg`'s `inv pbN …`), and one cannot be made the other; Range's and DeleteRange's
+  * **Put's new `recv` gives the old one** (`putReqRecvU_isU`, 2026-12-23: `txn.putRequestIs` keeps the hidden
+    cells in protobuf's invariant, as the frozen message does; until then in one of its own). **Range's and
+    DeleteRange's do not**, for a reason outside this file: their old `recv`s
     (`txn.rangeRequestIs`, `txn.deleteRangeRequestIs`) state that the decoded `RangeEnd` is `nil` or not empty
     (`esl = slice.nil ∨ e ≠ []`, what `txn.rangeEndOf` needs), which neither `roC` nor `ownC` (the decoded
     message) records. Everything else of the old predicates follows from the frozen cells (the bound
@@ -35,6 +34,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDeleteRangeRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompactionRequest
 public import Proof.google_golang_org.protobuf.proto.WireSize
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RequestsIntro
 
 @[expose] public section
 
@@ -179,6 +179,26 @@ def putReqRecvU (l : Loc) (o : OpFull) : IProp GF :=
 
 instance putReqRecvU_persistent (l : Loc) (o : OpFull) : Persistent (putReqRecvU (GF := GF) l o) := by
   unfold putReqRecvU; simp only [pbPutReqC_roC]; infer_instance
+
+/-- **A received put gives the server's own request** (`txn.putRequestIsU`, `pbPutRequest`'s `recv`): both keep
+the hidden cells in protobuf's invariant (2026-12-23; until then `txn.putRequestIs` had an invariant of its own). -/
+theorem putReqRecvU_isU (l : Loc) (o : OpFull) :
+    putReqRecvU (GF := GF) l o ⊢ txn.putRequestIsU l o := by
+  unfold putReqRecvU
+  simp only [pbPutReqC_roC]
+  iintro ⟨%c, #H, %hc⟩
+  obtain ⟨rfl, hb⟩ := hc
+  have hk : (c.key.length : Int) < 2 ^ 63 - 1 := by
+    simp only [opWireLen, grpcMsgMax, putReqToM, txn.putOpOf] at hb
+    omega
+  unfold txn.putRequestIsU putReqToM
+  isplitl
+  · iapply txn.putRequestIs_of_roC l c hk $$ H
+  · unfold putReqRoC pbMsg
+    icases H with ⟨-, -, ⟨-, #HU, -⟩, -⟩
+    iexists c.uf
+    unfold pbUfRo
+    iexact HU
 
 /-- **`pbPutRequest` restated over the instance.** -/
 def pbPutRequestU : ProtoMsg GF :=
