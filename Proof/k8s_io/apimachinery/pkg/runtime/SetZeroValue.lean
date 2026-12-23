@@ -49,7 +49,7 @@ theorem runtime.SetZeroValue.wp_proof
     ipureintro; exact Hp
   obtain ⟨rfl, Hv⟩ := Hv
   (try wp_auto)
-  wp_apply wp_Type v_ptr (DFrac.own 1) v T p $$ [$v] as %rt ⟨Hvp, %Hrt⟩
+  wp_apply wp_Type v T p $$ [] as %rt %Hrt
   · iframe #
     ipureintro; exact Hv
   (try wp_auto)
@@ -57,7 +57,7 @@ theorem runtime.SetZeroValue.wp_proof
   · iframe #
     ipureintro; exact Hrt
   (try wp_auto)
-  wp_apply wp_Set v_ptr (DFrac.own 1) v z T p V x (zero_val V) $$ [$Hvp $Hx] as ⟨-, Hx⟩
+  wp_apply wp_Set v z T p V x (zero_val V) $$ [$Hx] as Hx
   · iframe #
     ipureintro; exact ⟨Hv, Or.inl ⟨Hz, rfl⟩⟩
   (try wp_auto)

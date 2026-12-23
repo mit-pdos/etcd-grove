@@ -5,6 +5,7 @@ replies' shared lemmas (`outsOk_send`, `Replica.replyPrepare.wp_proof`, `wp_repl
 -/
 module
 
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Log
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Bcast
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.NewInstance
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Log
@@ -342,7 +343,9 @@ theorem Replica.handlePrepare.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply (wp_ep_Printf dlog.Logger.Printf.wp_proofDlog γ r rr i L p) $$ [$Hrr $Hfro]
+    ihave ⟨#Hlgf, -⟩ := fwRO_logger _ _ _ _ _ $$ Hfro
+    wp_auto
+    wp_apply wp_rPrintf dlog.Logger.Printf.wp_proofDlog γ rr i L p $$ [$Hfro]
     wp_join_done
     have hb : (prepW1 σ m).bal = y.bal' := by
       rw [prepW1_bal, Hyf.1, if_neg]
@@ -359,7 +362,9 @@ theorem Replica.handlePrepare.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
       · ipureintro; rfl
       iintro %_ ⟨-, -⟩
       wp_auto
-      wp_apply (wp_ep_Printf dlog.Logger.Printf.wp_proofDlog γ r rr i L p) $$ [$Hrr $Hfro]
+      ihave ⟨#Hlgf, -⟩ := fwRO_logger _ _ _ _ _ $$ Hfro
+      wp_auto
+      wp_apply wp_rPrintf dlog.Logger.Printf.wp_proofDlog γ rr i L p $$ [$Hfro]
       try wp_auto
       wp_join_done
       have hb : (prepW1 σ m).bal = m.ballot := by

@@ -563,10 +563,11 @@ theorem setLastApplied_dp (r : Loc) (A : LogAbs) (lat : SnapLatest) (s : SState)
       (bootV rc A lat -∗ srvVP rc s tp (some d) -∗
         ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) -∗
         applLb rc (uint.nat m0.Index') -∗ Φ #()) ⊢
-    WP (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setLastApplied")) (Val #m0.Index')) {{ Φ }} := by
+    WP (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"setLastApplied")) (Val #m0.Index')) {{ Φ }} := by
   iintro ⟨#Hpkg, #Hcell, #Hi, Hv, Hsv, Hpe, HK⟩
-  wp_method_call; wp_call
-  wp_method_call; wp_call
+  wp_method_call
+  wp_call
+  wp_call
   wp_auto
   wp_apply_core boot_wp_StoreUint64_nc _ _ $$ [] [-]
   · iPkgInit
@@ -978,11 +979,9 @@ theorem setLastLog_pinned (r : Loc) (li lt si st li' lt' : w64) (Φ : val → IP
       ghostVar rc.names.lastLog (1 : Qp).half (uint.nat li, uint.nat lt) ∗
       (dghostVar rc.names.llb (DFrac.own (1 : Qp).half) (some (li', lt', si, st)) -∗
         ghostVar rc.names.lastLog (1 : Qp).half (uint.nat li', uint.nat lt') -∗ Φ #()) ⊢
-    WP (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setLastLog")) (Val #li')) (Val #lt'))
+    WP (App (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"setLastLog")) (Val #li')) (Val #lt'))
       {{ Φ }} := by
   iintro ⟨#Hpkg, #HlastLock, Hllb, Hgll, HK⟩
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType Raft.ty) (m := go!"setLastLog")]
-  wp_call
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"setLastLog")]
   wp_call
   wp_auto
@@ -1014,10 +1013,8 @@ theorem getLastSnapshot_pinned (r : Loc) (li lt si st : w64) (Φ : val → IProp
       (∃ γm, sync.isMutex γm (r.[Raft, go!"raftState"].[raftState, go!"lastLock"]) (lastLockInv r γ rc i)) ∗
       dghostVar rc.names.llb (DFrac.own (1 : Qp).half) (some (li, lt, si, st)) ∗
       (dghostVar rc.names.llb (DFrac.own (1 : Qp).half) (some (li, lt, si, st)) -∗ Φ (PairV #si #st)) ⊢
-    WP (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"getLastSnapshot")) (Val #())) {{ Φ }} := by
+    WP (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"getLastSnapshot")) (Val #())) {{ Φ }} := by
   iintro ⟨#Hpkg, #HlastLock, Hllb, HK⟩
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType Raft.ty) (m := go!"getLastSnapshot")]
-  wp_call
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"getLastSnapshot")]
   wp_call
   wp_auto

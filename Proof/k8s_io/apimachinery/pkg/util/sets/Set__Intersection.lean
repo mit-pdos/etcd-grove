@@ -3,9 +3,11 @@ Proof of `Spec/k8s_io/apimachinery/pkg/util/sets/Set__Intersection.lean`. Lean-f
 -/
 module
 
+public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Has
+public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Insert
+public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Len
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Intersection
 public import Spec.k8s_io.apimachinery.pkg.util.sets.New
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 
 @[expose] public section
 
@@ -36,8 +38,8 @@ theorem Set.Intersection.wp_proof (wp_New : New.spec (GF := GF) (hG := hG))
   ihave Hnil := ownSlice_nil (V := K) (DFrac.own 1)
   wp_apply (wp_New (T := T)) $$ [$Hnil] as %r ⟨Hr, -⟩
   (try wp_auto)
-  wp_apply (Set.wp_ptr_Len_of (T := T) wp_Len) $$ [$s1 $Hm1] as ⟨s1, Hm1⟩
-  wp_apply (Set.wp_ptr_Len_of (T := T) wp_Len) $$ [$s2 $Hm2] as ⟨s2, Hm2⟩
+  wp_apply (wp_Len (T := T)) $$ [$Hm1] as Hm1
+  wp_apply (wp_Len (T := T)) $$ [$Hm2] as Hm2
   (try wp_auto)
   -- the two branches only choose which set to walk; the loop is the same with the roles swapped
   wp_bind (If _ _ _)
@@ -76,7 +78,7 @@ theorem Set.Intersection.wp_proof (wp_New : New.spec (GF := GF) (hG := hG))
     iintro %p %k %e - HP
     iNamed HP
     (try wp_auto)
-    wp_apply (Set.wp_ptr_Has_of (T := T) wp_Has) $$ [$other $Ho] as ⟨other, Ho⟩
+    wp_apply (wp_Has (T := T)) $$ [$Ho] as Ho
     cases hk : (so !! k).isSome with
     | true =>
       simp only [_root_.decide_true]
@@ -87,7 +89,7 @@ theorem Set.Intersection.wp_proof (wp_New : New.spec (GF := GF) (hG := hG))
       iintro %l1 ⟨Hl1, -⟩
       simp only [go.arrayLiteralSize, List.foldl]
       (try wp_auto)
-      wp_apply (Set.wp_ptr_Insert_of wp_Insert) $$ [$result $Hr $Hl1] as ⟨result, Hr, -⟩
+      wp_apply wp_Insert $$ [$Hr $Hl1] as ⟨Hr, -⟩
       (try wp_auto)
       unfold forMapPostcondition
       iright; ileft

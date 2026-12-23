@@ -46,8 +46,6 @@ theorem onDisk.below.wp_proof (wp_isApp : onDisk.isApp.spec (GF := GF) (hG := hG
   unfold OnDisk.below at Hv
   obtain ⟨a, ha, ht, hf⟩ := andM_ok Hv
   wp_auto
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_isApp_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_isApp gx x a $$ [Hx]
   · iframe Hx; ipureintro; exact ha
   cases a
@@ -58,8 +56,6 @@ theorem onDisk.below.wp_proof (wp_isApp : onDisk.isApp.spec (GF := GF) (hG := hG
   obtain ⟨fm, hfm, Hr⟩ := bind_ok Hr
   simp only [pure_ok, Except.ok.injEq] at Hr
   subst Hr
-  try wp_auto
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_fm_unfold.method_unfold]
   try wp_auto
   wp_apply wp_fm gx x fm $$ [Hx] as %u #Hu
   · iframe Hx; ipureintro; exact hfm

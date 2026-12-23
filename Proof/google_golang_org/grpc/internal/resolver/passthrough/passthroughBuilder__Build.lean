@@ -45,9 +45,6 @@ theorem grpc.internal.resolver.passthrough.passthroughBuilder.Build.wp_proof
   ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
   · iPkgInit
   wp_auto
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType google_golang_org.grpc.resolver.Target.ty)
-    (m := go!"Endpoint")]
-  wp_auto
   wp_apply wp_Endpoint
   wp_if_destruct
   · wp_if_destruct

@@ -58,7 +58,7 @@ theorem github_com.hashicorp.raft.Raft.Barrier.wp_proof
     iStructNamed Hf
     simp only [zeroValDef] at *
     iStructNamed deferError
-    wp_apply (lc := 2) wp_init f (barrierQ γ rc i sc) null $$ [$errCh]
+    wp_apply (lc := 2) wp_init (f.[logFuture, go!"deferError"]) (barrierQ γ rc i sc) null $$ [$errCh]
       as ⟨%ch, %γe, %Hne, HerrCh, #Hspsc, Hprod, Hcons⟩
     ipersist HerrCh
     ipersist ShutdownCh

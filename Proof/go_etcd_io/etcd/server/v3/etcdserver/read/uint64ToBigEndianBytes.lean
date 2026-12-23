@@ -29,12 +29,16 @@ theorem read.uint64ToBigEndianBytes.wp_proof :
     read.uint64ToBigEndianBytes.spec (GF := GF) (hG := hG) := by
   intro n
   wp_start
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #HbeI := encoding.binary.isInit_access $$ Hbin
+  icases HbeI with ⟨-, #Hbeg, -⟩
   wp_auto
   wp_apply wp_slice_make2 (V := w8) $$ [] as %sl ⟨Hsl, -⟩
   · ipureintro; word
   (try wp_auto)
   have hl : (List.replicate 8 (zero_val w8)).length = 8 := by simp
-  wp_apply encoding.binary.wp_BigEndian_PutUint64 sl _ [] n hl $$ [Hsl] as Hsl
+  wp_apply encoding.binary.wp_bigEndian_PutUint64 _ sl _ [] n hl $$ [Hsl] as Hsl
   · simp only [List.append_nil]; iexact Hsl
   (try wp_auto)
   iapply HΦ

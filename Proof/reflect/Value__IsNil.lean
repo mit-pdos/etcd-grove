@@ -27,13 +27,12 @@ variable [reflect.Assumptions]
 
 theorem reflect.Value.IsNil.wp_proof [HasExt reflectExt] :
     reflect.Value.IsNil.spec (GF := GF) (hG := hG) := by
-  intro vp dq dq' v T p s
-  wp_start as ⟨Hvp, %Hel, Hp⟩
-  wp_auto
+  intro dq v T p s
+  iintro %Φ ⟨#Hpkg, %Hel, Hp⟩ HΦ
   obtain ⟨k, hk, rfl⟩ := Hel
   rw [go.is_underlying] at hk
   cases hk
-  wp_apply (_root_.Perennial.reflect.Value.wp_IsNil.2.1 _ (t := go.SliceType T) (e := T) p dq' s (by simp only; rfl) rfl) $$ [$Hp]
+  wp_apply (_root_.Perennial.reflect.Value.wp_IsNil.2.1 _ (t := go.SliceType T) (e := T) p dq s (by simp only; rfl) rfl) $$ [$Hp]
   iintro Hp
   iapply HΦ
   iframe

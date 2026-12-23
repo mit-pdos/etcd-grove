@@ -115,9 +115,11 @@ theorem rafthttp.pipeline.start.wp_proof
   have Hk4 : sint.Z k = 4 := by have := Hif; word
   repeat' (first | wp_if_destruct | wp_auto)
   all_goals try (
-    wp_apply hIDStringPtr _ DFrac.discard lid $$ [$Hlid] as %ls -
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ls -
     wp_apply hZString as %f1 -
-    wp_apply hIDStringPtr _ DFrac.discard to $$ [$Hto] as %ts -
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ts -
     wp_apply hZString as %f2 -
     wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2]
     isplitr

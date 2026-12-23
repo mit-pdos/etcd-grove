@@ -691,13 +691,11 @@ theorem bootstrapWALFromSnapshot.wp_filesLentG
   icases typedPointsto_not_null_dup _ _ _ $$ Hbw with ⟨Hbw, %Hbwnn⟩
   iStructNamedPrefix Hbw "W"
   (try wp_auto)
-  wp_apply (hIDStrP _ (DFrac.own 1) cid) $$ [MclusterID] as %s1 ⟨MclusterID, -⟩
-  · iframe MclusterID
+  wp_apply hIDStrP as %s1 -
   wp_apply hStr as %f1 -
   try (· iframe #)
   try wp_auto
-  wp_apply (hIDStrP _ (DFrac.own 1) id) $$ [MnodeID] as %s2 ⟨MnodeID, -⟩
-  · iframe MnodeID
+  wp_apply hIDStrP as %s2 -
   wp_apply hStr as %f2 -
   try (· iframe #)
   try wp_auto

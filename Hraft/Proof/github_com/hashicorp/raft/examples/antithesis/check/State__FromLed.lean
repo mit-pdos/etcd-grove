@@ -82,8 +82,6 @@ theorem State.FromLed.wp_proof
     wpx; iapply HΦ; itrivial
   rw [h1] at Hb; simp only [Bool.not_true, Bool.false_eq_true, if_false] at Hb
   wpx
-  wp_method_call
-  try wp_auto
   wp_apply wp_has g.LedLog' s.ledLog wt $$ [HLedLog]
   · iexact HLedLog
   rw [Hwt]
@@ -105,8 +103,6 @@ theorem State.FromLed.wp_proof
   rw [if_neg (by simp [hpn])] at Hb
   obtain ⟨l, hl, Hb⟩ := bind_ok (m := s.ledLog.get t) Hb
   wpx
-  wp_method_call
-  try wp_auto
   wp_apply wp_get g.LedLog' s.ledLog wt l $$ [HLedLog] as %ll #Hll
   · iframe HLedLog; ipureintro; rw [Hwt]; exact hl
   ihave %Hlen := logRO_len ll l $$ Hll

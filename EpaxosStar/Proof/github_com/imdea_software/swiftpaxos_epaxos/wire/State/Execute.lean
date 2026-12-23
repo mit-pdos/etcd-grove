@@ -243,8 +243,10 @@ theorem state.Command.Execute.wp_proofBounded (c : Loc) (dq : DFrac) (cv : state
         · iPkgInit
         ihave #Hv8 : cv.V' ↦*□ (wc.val.take 8 ++ wc.val.drop 8) $$ []
         · rw [List.take_append_drop]; iexact Hv
-        wp_apply encoding.binary.wp_LittleEndian_Uint64 cv.V' (wc.val.take 8) _ (wc.val.drop 8)
-          (by simp; omega) $$ [$Hv8] as -
+        ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+        icases Hinit with ⟨#Hle, -⟩
+        wp_auto
+        wp_apply encoding.binary.wp_littleEndian_Uint64 _ cv.V' (wc.val.take 8) (wc.val.drop 8) _ (by simp; omega) $$ [$Hv8] as -
         ihave #Htmpkg : isPkgInit (PROP := IProp GF)
             pkg_id.github_com.emirpasic.gods.maps.treemap $$ []
         · iPkgInit

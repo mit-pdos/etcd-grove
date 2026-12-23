@@ -5,6 +5,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Spec.k8s_io.apimachinery.pkg.util.errors.aggregate__Error
 public import Proof.fmt.OutLemmas
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.conditionsToAppliedErroredUnevaluated
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionEvaluationResult__IsTrue
@@ -113,8 +114,7 @@ theorem conditionsToAppliedErroredUnevaluated.wp_proof
     · iexact Hx
     iunfold resOk at Hres
     icases Hres with ⟨%hle, #Hrese⟩
-    wp_apply (ConditionEvaluationResult.wp_ptr_IsTrue_of_b2 wp_ConditionEvaluationResult_IsTrue
-      evalResult_ptr (DFrac.own 1) res) $$ [$evalResult] as evalResult
+    wp_apply (wp_ConditionEvaluationResult_IsTrue res)
     by_cases hT : res.resultType' = W64 1
     · simp only [hT, _root_.decide_true]
       wp_auto
@@ -189,8 +189,7 @@ theorem conditionsToAppliedErroredUnevaluated.wp_proof
         iframe
     · simp only [hT, _root_.decide_false]
       wp_auto
-      wp_apply (ConditionEvaluationResult.wp_ptr_IsFalse_of_b2 wp_ConditionEvaluationResult_IsFalse
-        evalResult_ptr (DFrac.own 1) res) $$ [$evalResult] as evalResult
+      wp_apply (wp_ConditionEvaluationResult_IsFalse res)
       by_cases hF : res.resultType' = W64 2
       · simp only [hF, _root_.decide_true]
         wp_auto
@@ -210,9 +209,7 @@ theorem conditionsToAppliedErroredUnevaluated.wp_proof
         iframe
       · simp only [hF, _root_.decide_false]
         wp_auto
-        wp_apply (ConditionEvaluationResult.wp_ptr_IsUnevaluatable_of_b2
-          wp_ConditionEvaluationResult_IsUnevaluatable evalResult_ptr (DFrac.own 1) res)
-          $$ [$evalResult] as evalResult
+        wp_apply (wp_ConditionEvaluationResult_IsUnevaluatable res)
         by_cases hU : res.resultType' = W64 0
         · simp only [hU, _root_.decide_true]
           wp_auto
@@ -241,15 +238,11 @@ theorem conditionsToAppliedErroredUnevaluated.wp_proof
           iframe
         · simp only [hU, _root_.decide_false]
           wp_auto
-          wp_apply (ConditionEvaluationResult.wp_ptr_IsError_of_b2
-            wp_ConditionEvaluationResult_IsError evalResult_ptr (DFrac.own 1) res)
-            $$ [$evalResult] as evalResult
+          wp_apply (wp_ConditionEvaluationResult_IsError res)
           by_cases hE : res.resultType' = W64 3
           · simp only [hE, _root_.decide_true]
             wp_auto
-            wp_apply (ConditionEvaluationResult.wp_ptr_Error_of_b2
-              wp_ConditionEvaluationResult_Error evalResult_ptr (DFrac.own 1) res)
-              $$ [$evalResult] as evalResult
+            wp_apply (wp_ConditionEvaluationResult_Error res)
             (try wp_auto)
             wp_apply wp_slice_literal
             try (isplitr; (ipureintro; rfl))

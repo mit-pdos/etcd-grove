@@ -33,8 +33,8 @@ reached from inside it, through the interface, by the caller-supplied contract
 `isAckedIndexer` (`InvTracker.lean`) -- the indexer is arbitrary, with the resource `P`
 it needs, which comes back.
 
-**General since 2026-10-13** (reconfiguration stage A1): the receiver is any `*JointConfig`
-`c` (read at any fraction; a value receiver), its halves `v0`, `v1` id sets `nil` or maps
+**General since 2026-10-13** (reconfiguration stage A1): the receiver is any `JointConfig`
+value, its halves `v0`, `v1` id sets `nil` or maps
 (`ownIdsetQ`). The result is `JCommittedIdx`: the smaller of the two halves' answers, each
 `MaxUint64` for an empty half and otherwise the quorum index of `(acked v).getD 0` over it
 (`MajIdx`, `IsQuorumIndex`); a voter the indexer does not know counts `0`. Until then the

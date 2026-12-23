@@ -213,10 +213,6 @@ set_option hygiene false in
 contract with the view (`hccp` its `srvCCPre`), lent the apply side's half of the running token;
 the answer `csp` (`Hcsp`) and the view after (`Hdvq`). -/
 local macro "raft_cc " cm:term:max " with " hccp:term:max " boot " hcb:term:max " then " k:tactic : tactic => `(tactic| (
-  rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"ApplyConfChange")]
-  wp_pures
-  rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"ApplyConfChange")]
-  wp_pures
   iunfold dvCCPre at Hdvp
   icases Hdvp with ⟨#Hrnd, Hnc, #Hdl, Hrun⟩
   ihave #Hrnd := Hrnd

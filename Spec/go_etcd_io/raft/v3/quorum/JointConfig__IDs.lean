@@ -26,8 +26,8 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- The ids of the voters, in some order, as `campaign` enumerates them: a fresh map
 with the keys of the incoming voter map `v` (the outgoing one being `nil`, the
-non-joint case). `campaign` calls this on `&r.trk.Config.Voters`, so the receiver is a
-field ref and not the tracker itself; `IDs.spec_trackerC` below is that form.
+non-joint case). `campaign` calls this on `r.trk.Config.Voters`, a component of the
+tracker's configuration, whose maps the tracker owns; `IDs.spec_trackerC` below is that form.
 
 **In scope. The translation defect that blocked this is fixed** (2026-09-17); what is
 left is ordinary proof work.
@@ -54,36 +54,27 @@ abbrev quorum.JointConfig.IDs.spec : Prop :=
       ownIdsetQ v0 dq0 s0 ∗ ownIdsetQ v1 dq1 s1 ∗ mref ↦$ (s0 ∪ s1) }}
 
 /-- The tracker form at any configuration (2026-10-13, reconfiguration stage A1): `IDs` on
-`&trk.Config.Voters` with `ownTrackerC c` sealed returns the voters of both halves. -/
+`trk.Config.Voters` with `ownTrackerC c` sealed returns the voters of both halves. -/
 theorem quorum.JointConfig.IDs.spec_trackerC
     (H : quorum.JointConfig.IDs.spec (GF := GF) (hG := hG))
-    (c : CfgM) (trk : Loc) (tv : tracker.ProgressTracker) (t : Trk) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ trk ↦ tv ∗
-        ownTrackerC c tv t }}
-      (App (Val (((trk.[tracker.ProgressTracker, go!"Config"]).[tracker.Config, go!"Voters"])
-        @!! go.GoType.PointerType quorum.JointConfig.ty @!! go!"IDs")) (Val #()))
+    (c : CfgM) (tv : tracker.ProgressTracker) (t : Trk) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ ownTrackerC c tv t }}
+      (App (Val (tv.Config'.Voters' @!! quorum.JointConfig.ty @!! go!"IDs")) (Val #()))
     {{ (mref : Loc), RET #mref;
-        trk ↦ tv ∗ ownTrackerC c tv t ∗ mref ↦$ c.voters }} := by
+        ownTrackerC c tv t ∗ mref ↦$ c.voters }} := by
   obtain ⟨votes, prs, pvs⟩ := t
-  iintro %Φ ⟨#Hpkg, Htrk, Hown⟩ HΦ
+  iintro %Φ ⟨#Hpkg, Hown⟩ HΦ
   iunfold ownTrackerC at Hown
   iNamed Hown
   icases ownCfgCC_voters _ _ $$ Hcfg with ⟨%vin, %vout, %Harr, Hv0, Hv1, Hcback⟩
-  icases (Access.access (A := iprop(
-      (trk.[tracker.ProgressTracker, go!"Config"]).[tracker.Config, go!"Voters"] ↦
-        tv.Config'.Voters'))
-    (A' := iprop((trk.[tracker.ProgressTracker, go!"Config"]).[tracker.Config, go!"Voters"] ↦
-        tv.Config'.Voters'))
-    (P := iprop(trk ↦ tv))) $$ Htrk with ⟨Hf, Hback⟩
-  iapply H _ _ _ _ c.incoming c.outgoing _ (DFrac.own 1) (DFrac.own 1) Harr $$ [$Hf $Hv0 $Hv1]
+  iapply H _ _ _ c.incoming c.outgoing (DFrac.own 1) (DFrac.own 1) Harr $$ [$Hv0 $Hv1]
   · iPkgInit
   inext
-  iintro %mref ⟨Hf, Hv0, Hv1, Hidm⟩
-  ihave Htrk := Hback $$ Hf
+  iintro %mref ⟨Hv0, Hv1, Hidm⟩
   ihave Hcfg := Hcback $$ Hv0 Hv1
   iapply HΦ
   unfold CfgM.voters
-  iframe Htrk Hidm
+  iframe Hidm
   iapply ownTrackerC_intro c tv votes prs pvs Hinv Hdom Hflags Hsize HmaxInfl
     $$ Hvotes Hprs Hprogs Hcfg
 

@@ -222,7 +222,10 @@ theorem genericsmr.Replica.clientListener.wp_proof [HasExt reflectExt] (γ : Gry
     iapply HΦ; itrivial
   subst hn4
   wp_auto
-  wp_apply (encoding.binary.wp_LittleEndian_Uint32 _ data (DFrac.own 1) [] hl4) $$ [Hb] as Hb
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
+  wp_auto
+  wp_apply (encoding.binary.wp_littleEndian_Uint32 _ _ data [] (DFrac.own 1) hl4) $$ [Hb] as Hb
   · simp only [List.append_nil]; iexact Hb
   have hhs : u32Le (leToU32 data) = data := leToU32_le data hl4
   generalize leToU32 data = hs at hhs

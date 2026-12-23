@@ -40,9 +40,9 @@ theorem version.MustDetectDowngrade.wp_proof
   ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
   · iPkgInit
   wp_auto
-  wp_apply (hMaj sv DFrac.discard xs) $$ [$Hsp $Hsv] as -
+  wp_apply hMaj
   (try wp_auto)
-  wp_apply (hMin sv DFrac.discard xs) $$ [$Hsp $Hsv] as -
+  wp_apply hMin
   (try wp_auto)
   wp_apply (hNew xs.major' xs.minor' (W64 0) go!"" go!"") $$ [$Hsp] as %nv ⟨%Hnv, %orig, #Hnx⟩
   (try wp_auto)

@@ -602,7 +602,10 @@ theorem genericsmr.Replica.waitForPeerConnections.wp_proof (γ : GryffNames GF) 
   wp_auto
   have hdrop0 : bb.drop data.length = [] := List.drop_eq_nil_of_le (by omega)
   rw [hdrop0]
-  wp_apply encoding.binary.wp_LittleEndian_Uint32 _ data _ [] h4 $$ [$Hbin $Hb] as Hb
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
+  wp_auto
+  wp_apply encoding.binary.wp_littleEndian_Uint32 _ _ data [] _ h4 $$ [$Hb] as Hb
   have hdata : data = u32Le (leToU32 data) := (leToU32_le data h4).symm
   generalize leToU32 data = hs at hdata
   subst hdata

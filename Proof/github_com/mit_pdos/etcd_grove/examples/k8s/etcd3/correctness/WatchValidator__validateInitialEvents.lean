@@ -45,10 +45,6 @@ local macro "vie_tail" : tactic => `(tactic| (
     rw [hie, Option.some.injEq] at hevs
     subst hevs
     wp_auto
-    rw [method_unfold (t := go.GoType.PointerType
-      github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.WatchValidator.ty) (m := go!"compareEvents")]
-    wp_call
-    (try wp_auto)
     wp_apply (wp_CE rp R esl sl exp init h2) $$ [] as %cerr %hcerr
     · iframe #
     subst hcerr

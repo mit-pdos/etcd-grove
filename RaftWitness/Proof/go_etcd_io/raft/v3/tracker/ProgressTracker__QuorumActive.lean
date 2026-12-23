@@ -118,15 +118,9 @@ theorem tracker.ProgressTracker.QuorumActive.wp_proof
     have := size_le_of_sub_dom c.outgoing t.prs (by rw [Hdom]; exact outgoing_sub_ids c)
     omega
   wp_auto
-  icases (tracker.ProgressTracker.ProgressTracker_access_load_Config trk tvfin (DFrac.own 1)).access_strict
-    $$ Htrk with ⟨Hcfgf, Hback1⟩
-  icases (tracker.Config.Config_access_load_Voters _ tvfin.Config' (DFrac.own 1)).access_strict
-    $$ Hcfgf with ⟨Hvf, Hback2⟩
-  wp_apply wp_JointConfig_VoteResult _ (DFrac.own 1) _ vin vout c.incoming c.outgoing vref
-      (DFrac.own 1) vm Harr Hsz0 Hsz1 $$ [$Hvf $Hv0 $Hv1 $Hvm]
-    as %res ⟨Hvf, Hv0, Hv1, Hvm, %Hres, %Hwon, -⟩
-  ihave Hcfgf := Hback2 $$ Hvf
-  ihave Htrk := Hback1 $$ Hcfgf
+  wp_apply wp_JointConfig_VoteResult _ vin vout c.incoming c.outgoing vref
+      (DFrac.own 1) vm Harr Hsz0 Hsz1 $$ [$Hv0 $Hv1 $Hvm]
+    as %res ⟨Hv0, Hv1, Hvm, %Hres, %Hwon, -⟩
   ihave Hcfg := Hcback $$ Hv0 Hv1
   ihave Hown := ownTrackerC_intro c tvfin t.votes t.prs t.peers Hinv Hdom Hflags Hsize HmaxInfl Hnw
     $$ Hvotes Hprs Hprogs Hcfg Hepoch

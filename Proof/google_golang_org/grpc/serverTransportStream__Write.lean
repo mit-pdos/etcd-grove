@@ -63,9 +63,6 @@ local macro "write_tail" : tactic => `(tactic| (
     ipureintro; exact srvEndErr_ne_nil He
   · simp only [hd2, _root_.decide_false]
     (try wp_auto)
-    wp_method_call
-    wp_call
-    (try wp_auto)
     wp_apply (wp_Materialize data k cs (by rw [hflat]; omega)) $$ [Hms] as %out ⟨Hms, Hout, -⟩
     · iexact Hms
     (try wp_auto)

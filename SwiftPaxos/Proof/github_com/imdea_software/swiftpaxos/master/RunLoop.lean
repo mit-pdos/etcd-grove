@@ -457,7 +457,7 @@ theorem master.Master.run.wp_proof
               · ipureintro; rfl
               iintro %fsl ⟨-, -⟩
               wp_auto
-              wp_apply master.wp_Fatal wp_Fatal $$ [$Hlg $Hquiet]
+              wp_apply wp_Fatal $$ [$Hquiet]
               wp_apply wp_NBR as %btl2 Hbtl2
               isplitr
               · ipureintro; rfl
@@ -535,7 +535,7 @@ theorem master.Master.run.wp_proof
           · ipureintro; rfl
           iintro %psl ⟨-, -⟩
           wp_auto
-          wp_apply master.wp_Printf wp_Printf $$ [$Hlg $Hquiet]
+          wp_apply wp_Printf $$ [$Hquiet]
           isplitr
           · ipureintro; rfl
           iexists j, W64 (sint.Z n')
@@ -583,7 +583,7 @@ theorem master.Master.run.wp_proof
         · ipureintro; rfl
         iintro %psl ⟨-, -⟩
         wp_auto
-        wp_apply master.wp_Printf wp_Printf $$ [$Hlg $Hquiet]
+        wp_apply wp_Printf $$ [$Hquiet]
         wp_apply time.wp_Sleep
         wp_for_post
         iframe
@@ -802,7 +802,7 @@ theorem master.Master.run.wp_proof
             · ipureintro; rfl
             iintro %psl ⟨-, -⟩
             wp_auto
-            wp_apply master.wp_Printf wp_Printf $$ [$Hlg $Hquiet]
+            wp_apply wp_Printf $$ [$Hquiet]
             iapply HΦ' $$ HnlF Hns
             ipureintro
             rcases Hn' with h | h

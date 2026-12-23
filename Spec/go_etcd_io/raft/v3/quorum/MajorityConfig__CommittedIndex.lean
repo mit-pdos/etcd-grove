@@ -58,7 +58,7 @@ tighter `size s ≤ 2^62`, which is the premise. Calls: `l.AckedIndex`
 and `slices.Sort` (`Spec/slices_Sort.lean` -- whose *sortedness* conjunct is
 what this function needs).
 
-The receiver is a `*MajorityConfig` at `cref`, exactly as for
+The receiver is the map value `mref`, exactly as for
 `MajorityConfig.VoteResult`: the component is either `map.nil` (then `s = ∅`) or an
 owned map with key set `s`. The indexer `l` owns whatever `P` it needs; `P` comes back
 unchanged.

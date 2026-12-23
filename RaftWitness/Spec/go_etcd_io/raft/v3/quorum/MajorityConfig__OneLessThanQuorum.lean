@@ -40,18 +40,15 @@ reports none (until the fork's fix it read `srt[1]` of a one-slot slice and pani
 `TestOneLessThanQuorumSingleVoter`, `notes/pr-verify/raft-168.md`). The other premises are
 `CommittedIndex`'s. -/
 abbrev quorum.MajorityConfig.OneLessThanQuorum.spec : Prop :=
-  ∀ (s : GSet w64) (cref mref : Loc) (l : GoInterface) (P : IProp GF)
+  ∀ (s : GSet w64) (mref : Loc) (l : GoInterface) (P : IProp GF)
     (acked : w64 → Option w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗
       ⌜(GMap.size s : Int) ≤ 2 ^ 62⌝ ∗
-      cref ↦ mref ∗
       (⌜mref = map.nil ∧ s = ∅⌝ ∨
        ∃ (ids : GMap w64 Unit), ⌜domSet ids = s⌝ ∗ mref ↦$ ids) ∗
       isAckedIndexer l P acked ∗ P }}
-    (App (Val (cref @!! go.GoType.PointerType quorum.MajorityConfig.ty
-      @!! go!"OneLessThanQuorum")) (Val #l))
+    (App (Val (mref @!! quorum.MajorityConfig.ty @!! go!"OneLessThanQuorum")) (Val #l))
   {{ (N : w64), RET #N;
-      cref ↦ mref ∗
       (⌜mref = map.nil ∧ s = ∅⌝ ∨
        ∃ (ids : GMap w64 Unit), ⌜domSet ids = s⌝ ∗ mref ↦$ ids) ∗
       P ∗

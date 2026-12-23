@@ -53,11 +53,10 @@ theorem github_com.hashicorp.raft.raftState.getCurrentTerm.wp_proofWit (r : Loc)
     (s0 : Snap) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ Inv γ ∗ termCell r γ rc i ∗
         srvDurInv γ rc i ∗ isSrv γ i ∗ histLb γ s0 }}
-      (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"getCurrentTerm")) (Val #()))
+      (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"getCurrentTerm")) (Val #()))
     {{ (t : w64), RET #t; termOk γ (uint.nat t) ∗
         ∃ s', histLb γ s' ∗ ⌜snapLe s0 s' ∧ s'.term i = uint.nat t⌝ }} := by
   wp_start as ⟨#HInv, #Hcell, #Hdur, #Hv, #Hs0⟩
-  wp_method_call; wp_call
   wp_auto
   wp_apply_core sync.atomic.wp_LoadUint64_nc _ (DFrac.own 1) $$ [] [-]
   · iPkgInit

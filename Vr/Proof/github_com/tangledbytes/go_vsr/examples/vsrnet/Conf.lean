@@ -127,8 +127,6 @@ theorem Configure.wp_proof (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     ihave #Hpa := (BigSepL.bigSepL_lookup (PROP := IProp GF)
       (Φ := fun _ a => addrProto (Gg := hG.goose_globalGS) a (confProto γ) ackProto) ha) $$ Hps'
     wp_for
-    wp_method_call
-    wp_auto
     wp_apply Conf.encode.wp_proof n h r hn hh hr as %bsl Hbsl
     wp_apply sendConf.wp_proof wp_Dial wp_Write wp_Close wp_Read γ mm.conf bsl n h r hc
       $$ [$Hpa $Hf $Hbsl] as %ok -
@@ -179,8 +177,6 @@ theorem Configure.wp_proof (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
       ihave #Hpa := (BigSepL.bigSepL_lookup (PROP := IProp GF)
         (Φ := fun _ a => addrProto (Gg := hG.goose_globalGS) a (confProto γ) ackProto) ha) $$ Hps'
       wp_for
-      wp_method_call
-      wp_auto
       wp_apply Conf.encode.wp_proof n h r hn hh hr as %bsl Hbsl
       wp_apply sendConf.wp_proof wp_Dial wp_Write wp_Close wp_Read γ mm.conf bsl n h r hc
         $$ [$Hpa $Hf $Hbsl] as %ok -

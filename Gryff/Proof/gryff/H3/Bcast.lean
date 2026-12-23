@@ -152,8 +152,6 @@ theorem EPaxosRMWHandler.bcastPrepare.wp_proof (γ : GryffNames GF) (ρ : Repl2N
       simp only [List.getElem_map, pure.peersN, model.peerOffsets, List.getElem_range, qf]
       congr 2; first | (congr 1; omega) | (apply Fin.ext; simp only; congr 1; omega)
     rw [hdrop, List.cons_append]
-    wp_method_call; wp_call
-    wp_auto
     have hspec := Replica.SendMsg.wp γ ρ k qf r gR h t
       (.prepare { leaderId := s.id, replica := q, inst := i, ballot := b }) «$r0_ptr» cP
       (((pure.peersN k).map (fun q' => (kahn.Out.send q'
@@ -193,8 +191,6 @@ theorem EPaxosRMWHandler.replyPrepare.wp_proof (γ : GryffNames GF) (ρ : Repl2N
   wp_start as ⟨⟨#HR, #HgR, #Hid, #HN, #Hfix, #Hcodes, #Hok⟩, Hm, Hpend⟩
   iunfold prepCodes at Hcodes
   icases Hcodes with ⟨%cP, %cPR, #HcP, #HcPc, #HcPR, #HcPRc⟩
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   have hspec := Replica.SendMsg.wp γ ρ k q r gR h t (.prepareReply rm) pr cPR rest hq
   simp only [genM, msgTy, msgKind] at hspec

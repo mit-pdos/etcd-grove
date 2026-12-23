@@ -143,8 +143,6 @@ theorem Replica.sendRead1To.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k :
     have hsend := Replica.SendMsg.wp γ ρ k d r gR h t (.read1 mm) p cR1 outs hdk
     simp only [msgKind, msgTy] at hsend
     wp_auto
-    wp_method_call
-    wp_auto
     wp_apply hsend $$ [$Hpg $Hgen $HgR $Hrc $Hm0 $Hpend] as ⟨Hm, Hpend⟩
     iapply HΦ; iframe
 
@@ -204,8 +202,6 @@ theorem Replica.sendRead2To.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k :
     · iPkgInit
     have hsend := Replica.SendMsg.wp γ ρ k d r gR h t (.read2 mm) p cR2 outs hdk
     simp only [msgKind, msgTy] at hsend
-    wp_auto
-    wp_method_call
     wp_auto
     wp_apply hsend $$ [$Hpg $Hgen $HgR $Hrc $Hm0 $Hpend] as ⟨Hm, Hpend⟩
     iapply HΦ; iframe
@@ -267,8 +263,6 @@ theorem Replica.sendWrite1To.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k 
     have hsend := Replica.SendMsg.wp γ ρ k d r gR h t (.write1 mm) p cW1 outs hdk
     simp only [msgKind, msgTy] at hsend
     wp_auto
-    wp_method_call
-    wp_auto
     wp_apply hsend $$ [$Hpg $Hgen $HgR $Hrc $Hm0 $Hpend] as ⟨Hm, Hpend⟩
     iapply HΦ; iframe
 
@@ -328,8 +322,6 @@ theorem Replica.sendWrite2To.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k 
     · iPkgInit
     have hsend := Replica.SendMsg.wp γ ρ k d r gR h t (.write2 mm) p cW2 outs hdk
     simp only [msgKind, msgTy] at hsend
-    wp_auto
-    wp_method_call
     wp_auto
     wp_apply hsend $$ [$Hpg $Hgen $HgR $Hrc $Hm0 $Hpend] as ⟨Hm, Hpend⟩
     iapply HΦ; iframe

@@ -55,9 +55,11 @@ theorem rafthttp.pipeline.stop.wp_proof
   imod lc_fupd_elim_later $$ Hlc1 HR with ⟨-, HR⟩
   repeat' (first | wp_if_destruct | wp_auto)
   all_goals try (imodintro; iapply HΦ; itrivial)
-  wp_apply hIDStringPtr _ DFrac.discard lid $$ [$Hlid] as %ls -
+  (try wp_auto)
+  wp_apply hIDStringPtr as %ls -
   wp_apply hZString as %f1 -
-  wp_apply hIDStringPtr _ DFrac.discard to $$ [$Hto] as %ts -
+  (try wp_auto)
+  wp_apply hIDStringPtr as %ts -
   wp_apply hZString as %f2 -
   wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2]
   isplitr

@@ -80,9 +80,6 @@ theorem endpointManager.watch.wp_proof (wp_Prefix : EtcdGrove.WithPrefix.spec (G
   ipersist Hosl
   (try wp_auto)
   ihave #Hopts := optsAt_two _ f1 f2 _ _ $$ [$Hosl $Hf1 $Hf2]
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Watch_unfold.method_unfold]
-  wp_pures
-  wp_auto
   iunfold kvWatcherW at Hw
   iunfold epWatchAU at HAU
   icases HAU with ⟨%Q, #HAU, #HQp⟩

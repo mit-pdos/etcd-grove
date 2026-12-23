@@ -3,6 +3,10 @@ Proof of `Spec/k8s_io/client_go/util/workqueue/insert.lean`. Lean-first.
 -/
 module
 
+public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Len
+public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Less
+public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Push
+public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Swap
 public import Spec.k8s_io.client_go.util.workqueue.insert
 public import Spec.container.heap.Fix
 public import Spec.container.heap.Push
@@ -81,8 +85,9 @@ theorem insert.wp_proof
     icases (BigSepL.bigSepL_lookup_acc hpl).1 $$ Hits with ⟨He, Hits⟩
     iunfold wfAt at He
     icases He with ⟨#Hed, ⟨%te, Het⟩, Hei⟩
-    wp_apply Time.wp_ptr_After_dq $$ [$Het] as %b Het
-    cases b
+    wp_auto
+    wp_apply time.Time.wp_After
+    cases time.Time.after _ _
     · -- not later: nothing changes
       wp_auto
       iapply HΦ

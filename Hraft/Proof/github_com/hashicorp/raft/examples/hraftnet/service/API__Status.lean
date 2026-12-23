@@ -10,7 +10,9 @@ public import Hraft.Spec.github_com.hashicorp.raft.Raft__State
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__LeaderWithID
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__GetConfiguration
 public import Hraft.Spec.github_com.hashicorp.raft.configurationsFuture__Configuration
-public import Hraft.Proof.github_com.hashicorp.raft.SnapFut
+public import Hraft.Proof.github_com.hashicorp.raft.FutBase
+public import Hraft.Spec.github_com.hashicorp.raft.deferError__respond
+public import Hraft.Spec.github_com.hashicorp.raft.deferError__Error
 public import Hraft.Proof.github_com.hashicorp.raft.Threads.QTok
 public import Perennial.Golang.Theory.Chan.Idioms.Bag
 
@@ -33,6 +35,19 @@ open github_com.hashicorp.raft.examples.hraftnet.service github_com.hashicorp.ra
   github_com.hashicorp.raft.proto github_com.hashicorp.raft.gprot
 
 set_option goose.wp.extras true
+
+/-- `Error` of a `*configurationsFuture` held by the `Future` interface that `waitFuture` takes: the
+wrapper calls the embedded `deferError`'s. -/
+private theorem configurationsFuture.Error.wp_proofIface
+    (wp_Error : github_com.hashicorp.raft.deferError.Error.spec (GF := GF) (hG := hG))
+    (f : Loc) (Q : GoInterface → IProp GF) :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
+     deferWait (f.[configurationsFuture, go!"deferError"]) Q }}
+    (App (Val (f @!! go.GoType.PointerType configurationsFuture.ty @!! go!"Error")) (Val #()))
+  {{ (err : GoInterface), RET #err; Q err }} := by
+  wp_start as Hpre
+  wp_apply wp_Error.2.2.2.2.2 (f.[configurationsFuture, go!"deferError"]) Q $$ [$Hpre] as %err Hq
+  iapply HΦ $$ Hq
 
 theorem github_com.hashicorp.raft.examples.hraftnet.service.API.Status.wp_proof
     (wp_State : github_com.hashicorp.raft.Raft.State.spec (GF := GF) (hG := hG))
@@ -75,7 +90,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.API.Status.wp_proof
   subst hfi
   try wp_auto
   wp_apply (wp_waitFuture ⟨_, #f⟩ _ (fun _ => iprop(True)) wt
-    (snapFut.wp_cf_Error wp_dErr f (fun _ => iprop(True)))) $$ [$Hpkg $Hw] as %err %ok Hok
+    (configurationsFuture.Error.wp_proofIface wp_dErr f (fun _ => iprop(True)))) $$ [$Hpkg $Hw] as %err %ok Hok
   icases Hok with (%Hok | ⟨%Hok, -⟩)
   · subst Hok
     wp_auto

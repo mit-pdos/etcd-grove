@@ -14,9 +14,9 @@ public import Spec.k8s_io.apimachinery.pkg.api.errors.HasStatusCause
 public import Spec.k8s_io.klog.v2.FromContext
 public import Spec.k8s_io.klog.v2.KObj
 public import Spec.k8s_io.apimachinery.pkg.api.meta.Accessor
-public import Spec.github_com.go_logr.logr.Logger__V_ptr
+public import Spec.github_com.go_logr.logr.Logger__V
 public import Spec.github_com.go_logr.logr.Logger__Info
-public import Spec.github_com.go_logr.logr.Logger__Error_ptr
+public import Spec.github_com.go_logr.logr.Logger__Error
 public import Spec.k8s_io.apimachinery.pkg.apis.meta.v1.ObjectMeta__GetName
 public import Proof.k8s_io.kubernetes.pkg.controller.PodLens
 
@@ -51,7 +51,7 @@ theorem RealPodControl.createPods.wp_proof
     (wp_Accessor : apimeta.Accessor.spec (GF := GF) (hG := hG))
     (wp_GetName : metav1.ObjectMeta.GetName.spec (GF := GF) (hG := hG))
     (wp_KObj : klog.KObj.spec (GF := GF) (hG := hG))
-    (wp_V : logr.Logger.V_ptr.spec (GF := GF) (hG := hG))
+    (wp_V : logr.Logger.V.spec (GF := GF) (hG := hG))
     (wp_Info : logr.Logger.Info.spec (GF := GF) (hG := hG)) :
     RealPodControl.createPods.spec (GF := GF) (hG := hG) := by
   intro deps r γ cfg ctx ns p dq d l dd cref Ψ Ψ'
@@ -229,8 +229,7 @@ theorem RealPodControl.createPods.wp_proof
           · ipureintro; rfl
           iintro %ksl ⟨Hksl, -⟩
           wp_auto
-          wp_apply (wp_V logger_ptr lg (DFrac.own 1) (W64 4)) $$ [logger] as %lg4 logger
-          · iexact logger
+          wp_apply (wp_V lg (W64 4)) as %lg4 -
           wp_apply (wp_Info lg4 _ _ (DFrac.own 1) _) $$ [Hksl] as Hksl
           · iexact Hksl
           wp_auto

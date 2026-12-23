@@ -77,9 +77,9 @@ theorem readOnly.maybeAdvance.wp_proof
     wp_start_folded as HP
     wp_apply wp_readOnly_AckedIndex $$ [$HP] as HP
     iapply HΦ $$ HP
-  wp_apply wp_JointConfig_CommittedIndex c_ptr (DFrac.own 1) c v0 v1 s0 s1 _ (ownReadOnly ro r)
-      (fun v => r.acks !! v) Hc Hsz.1 Hsz.2 $$ [$c $Hv0 $Hv1 $Hown $Hidx]
-    as %N ⟨c, Hv0, Hv1, Hown, %Hq⟩
+  wp_apply wp_JointConfig_CommittedIndex c v0 v1 s0 s1 _ (ownReadOnly ro r)
+      (fun v => r.acks !! v) Hc Hsz.1 Hsz.2 $$ [$Hv0 $Hv1 $Hown $Hidx]
+    as %N ⟨Hv0, Hv1, Hown, %Hq⟩
   iNamed Hown
   wp_auto
   ihave %Hl := ownSlice_len $$ Hucr

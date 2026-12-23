@@ -40,7 +40,6 @@ theorem github_com.hashicorp.raft.raftState.getLastIndex.wp_proof
     ihave ⟨#HInv, -⟩ := isRaft_proto r γ rc i $$ His
     ihave #Hdur := isRaft_durInv r γ rc i $$ His
     ihave #Hm := isRaft_lastLock r γ rc i $$ His
-    wp_method_call; wp_call
     wp_auto
     wp_apply (lc := 0) wp_with_defer as %defer Hdefer
     icases Hm with ⟨%γHm, #Hm⟩
@@ -73,7 +72,6 @@ theorem github_com.hashicorp.raft.raftState.getLastIndex.wp_proof
   · intro r γ rc i
     wp_start as #His
     ihave #Hm := isRaft_lastLock r γ rc i $$ His
-    wp_method_call; wp_call
     wp_auto
     wp_apply (lc := 0) wp_with_defer as %defer Hdefer
     icases Hm with ⟨%γHm, #Hm⟩

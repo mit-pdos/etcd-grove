@@ -86,21 +86,18 @@ theorem confchange.Changer.LeaveJoint.wp_proof
     (wp_confchange_outgoingPtr : confchange.outgoingPtr.spec (GF := GF) (hG := hG))
     (wp_confchange_checkAndReturn : confchange.checkAndReturn.spec (GF := GF) (hG := hG)) :
     confchange.Changer.LeaveJoint.spec (GF := GF) (hG := hG) := by
-  intro p chg c prs pvs dq dqc dqm dqp
-  wp_start as ⟨Hp, Htc⟩
-  wp_auto
-  wp_method_call
-  wp_call
+  intro chg c prs pvs dqc dqm dqp
+  wp_start as Htc
   wp_auto
   -- `cfg, trk, err := c.checkAndCopy()`
-  wp_apply wp_Changer_checkAndCopy c_ptr chg c prs pvs _ dqc dqm dqp $$ [$c $Htc]
-    as %cfg' %trk %err ⟨c, Htc, Hres⟩
+  wp_apply wp_Changer_checkAndCopy chg c prs pvs dqc dqm dqp $$ [$Htc]
+    as %cfg' %trk %err ⟨Htc, Hres⟩
   icases Hres with (⟨%Hninv, %Herr⟩ | ⟨⟨%Hinv, %Herr⟩, Hc', ⟨%prs', Htrk, Hcopies⟩⟩)
   · cases err with
     | nil => exact absurd rfl Herr
     | ok e =>
       wp_auto
-      wp_apply wp_Changer_err $$ [$c] as %cfg0 c
+      wp_apply wp_Changer_err as %cfg0 -
       iapply HΦ
       iframe
       simp only [leaveJointM, ite_eq_left Hninv, ownResult]
@@ -119,7 +116,7 @@ theorem confchange.Changer.LeaveJoint.wp_proof
       · exact GMap.map_size_empty_inv _ h0
       · exact absurd h0 Hif
     wp_apply errors.wp_New as %e #He
-    wp_apply wp_Changer_err $$ [$c] as %cfg0 c
+    wp_apply wp_Changer_err as %cfg0 -
     iapply HΦ
     iframe
     simp only [leaveJointM, ite_eq_right Hs0, Hj, ite_true, ownResult]

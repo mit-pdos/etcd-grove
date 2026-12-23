@@ -37,8 +37,6 @@ theorem v2stats.LeaderStats.Follower.wp_proof :
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_method_call
-  wp_call
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, -⟩
   (try wp_auto)
@@ -48,8 +46,6 @@ theorem v2stats.LeaderStats.Follower.wp_proof :
   | some fs0 =>
     simp only [Option.getD_some, Option.isSome_some, _root_.decide_true]
     (try wp_auto)
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked]
     · inext; itrivial
     (try wp_auto)
@@ -77,8 +73,6 @@ theorem v2stats.LeaderStats.Follower.wp_proof :
     wp_apply wp_mapInsert $$ [Hm] as Hm
     · iframe Hm
     (try wp_auto)
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked]
     · inext; itrivial
     (try wp_auto)

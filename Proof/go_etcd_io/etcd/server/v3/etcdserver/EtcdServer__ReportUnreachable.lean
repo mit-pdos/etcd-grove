@@ -37,10 +37,6 @@ theorem EtcdServer.ReportUnreachable.wp_proof :
     (GoInterface.ok.inj Hni).symm
   subst Hni'
   wp_auto
-  rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"ReportUnreachable")]
-  wp_pures
-  rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"ReportUnreachable")]
-  wp_pures
   (try wp_auto)
   wp_apply HRU
   (try wp_auto)

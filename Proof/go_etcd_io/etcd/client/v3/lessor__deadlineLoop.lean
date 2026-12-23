@@ -95,7 +95,9 @@ theorem lessor.deadlineLoop.wp_proof (wp_close : keepAlive.close.spec (GF := GF)
       iunfold kaOwn at Hka
       icases Hka with ⟨%chsS, %ctxsS, %chs, %ctxs, %dl, %nk, %kd, %γkd, Hchs, Hchsl, Hchscap,
         Hctxs, Hctxsl, Hctxscap, %Hlen, Hdl, Hnk, #Hkd, Hpend, Htoks, #Hctxok, #Hpair⟩
-      wp_apply time.Time.wp_ptr_Before $$ [$Hdl] as %bb Hdl
+      (try wp_auto)
+      wp_apply time.Time.wp_Before
+      generalize time.Time.before _ _ = bb
       wp_if_destruct
       · unfold forMapPostcondition
         iright; ileft

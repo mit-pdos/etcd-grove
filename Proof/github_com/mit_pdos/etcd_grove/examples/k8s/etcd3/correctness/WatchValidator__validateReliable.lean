@@ -81,10 +81,6 @@ theorem WatchValidator.validateReliable.wp_proof
   wp_auto
   wp_apply (wp_filter sl rs) $$ [] as %fsl #Hf
   · iframe #
-  rw [method_unfold (t := go.GoType.PointerType
-    github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.WatchValidator.ty) (m := go!"compareEvents")]
-  wp_call
-  (try wp_auto)
   wp_apply (wp_CE rp R esl fsl _ _ hok) $$ [] as %cerr %hcerr
   · iframe #
   subst hcerr

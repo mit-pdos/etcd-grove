@@ -62,7 +62,7 @@ theorem store.finalizeList.wp_proof
   iapply Hagg
   inext
   wp_auto
-  wp_apply (wp_IsNil v_ptr _ _ v c.S.objTy (L.itemsRef pl) s) $$ [$v $Hp] as %b ⟨%hb, v, Hp⟩
+  wp_apply (wp_IsNil _ v c.S.objTy (L.itemsRef pl) s) $$ [$Hp] as %b ⟨%hb, Hp⟩
   · ipureintro; exact hv
   cases b
   · wp_auto
@@ -81,7 +81,7 @@ theorem store.finalizeList.wp_proof
     have hos : os = [] := List.eq_nil_of_length_eq_zero (by rw [← Hlen]; have := hb.1 rfl; word)
     subst hos
     wp_auto
-    wp_apply (wp_Type v_ptr _ v _ _) $$ [$v] as %rt ⟨v, %hrt⟩
+    wp_apply (wp_Type v _ _) as %rt %hrt
     · ipureintro; exact hv
     wp_bind
     iapply HM0 $$ %rt %(W64 0)
@@ -89,8 +89,8 @@ theorem store.finalizeList.wp_proof
     inext
     iintro %w %s' %hw %hnn Hit'
     (try wp_auto)
-    wp_apply (wp_Set v_ptr _ v w (go.GoType.SliceType c.S.objTy) (L.itemsRef pl) GoSlice s s')
-      $$ [$v $Hp] as ⟨v, Hp⟩
+    wp_apply (wp_Set v w (go.GoType.SliceType c.S.objTy) (L.itemsRef pl) GoSlice s s')
+      $$ [$Hp] as Hp
     · ipureintro; exact ⟨hv, Or.inr ⟨c.S.objTy, s', rfl, hw, HEq.rfl⟩⟩
     (try wp_auto)
     wp_bind

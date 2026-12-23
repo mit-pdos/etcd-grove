@@ -267,7 +267,7 @@ theorem store.appendChunk.wp_proof
       case' true =>
         have hlp : 0 < sint.Z pred.Limit' := by simpa using hpg.symm
         (try wp_auto)
-        wp_apply (wp_Len v_ptr _ _ v c.S.objTy p s') $$ [$v $Hp] as ⟨v, Hp⟩
+        wp_apply (wp_Len _ v c.S.objTy p s') $$ [$Hp] as Hp
         · ipureintro; exact hv
         (try wp_auto)
         wp_if_destruct

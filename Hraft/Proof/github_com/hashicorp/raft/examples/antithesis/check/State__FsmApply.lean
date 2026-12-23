@@ -62,15 +62,11 @@ theorem State.FsmApply.wp_proof (wp_Has : Set.Has.spec (GF := GF) (hG := hG))
   iStructNamed Hp
   unfold State.fsmApply at hr
   wp_auto
-  rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_Has g.Ready' s.ready n $$ [HReady]
   · iexact HReady
   cases hrd : s.ready.has n
   · simp only [hrd, pure_ok, andM_ok_false, Bool.false_eq_true, ite_false, ok_bind, Bool.not_false, ite_true] at hr
     simp at hr; subst hr
-    try wp_auto
-    rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
     try wp_auto
     wp_apply wp_Has g.Ready' s.ready n $$ [HReady]
     · iexact HReady
@@ -105,8 +101,6 @@ theorem State.FsmApply.wp_proof (wp_Has : Set.Has.spec (GF := GF) (hG := hG))
     try wp_auto
     iapply HΦ; simp only [succOwn]; iframe Hq
   simp only [Bool.false_eq_true, ite_false, hrd, Bool.not_true] at hr
-  try wp_auto
-  rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
   try wp_auto
   wp_apply wp_Has g.Ready' s.ready n $$ [HReady]
   · iexact HReady

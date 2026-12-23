@@ -169,8 +169,6 @@ theorem vsrnet.wp_jenc_logs (H : vsrnet.EncSpecs (GF := GF) (hG := hG)) (b : GoS
         pkg.log.ownLogs sl dq es }} := by
   wp_start as ⟨#Hset, Hl, Hb, Hcap⟩
   wp_auto
-  wp_method_call
-  wp_auto
   have henc : pkg.log.ownLogs (GF := GF) sl dq es ⊢
       (encoding.json.codecPart (vsrnet.jsonCodec (GF := GF))).enc
         (interface.mkOk (go.GoType.SliceType pkg.log.Log.ty) #sl)

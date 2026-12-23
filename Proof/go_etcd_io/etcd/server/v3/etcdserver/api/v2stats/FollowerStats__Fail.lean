@@ -34,13 +34,9 @@ theorem v2stats.FollowerStats.Fail.wp_proof :
   · iPkgInit
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_method_call
-  wp_call
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, %c, %l, Hc, Hl⟩
   (try wp_auto)
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hc Hl]
   · inext; iexists _, _; iframe
   (try wp_auto)

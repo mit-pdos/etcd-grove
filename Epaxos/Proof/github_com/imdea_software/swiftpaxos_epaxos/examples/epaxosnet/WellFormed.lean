@@ -146,9 +146,6 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
     · simp only [Deployment.nr, maxReplicas]; word
     · simp only [Deployment.nc]; omega
     · simp only [Deployment.nc, maxClients]; omega
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (wp_Addrs v D) as %sl ⟨Hsl, Hcap⟩
   · iframe #
   try wp_auto

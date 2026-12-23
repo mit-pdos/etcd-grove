@@ -31,15 +31,12 @@ theorem confchange.Changer.makeLearner.wp_proof
     (wp_confchange_outgoing : confchange.outgoing.spec (GF := GF) (hG := hG))
     (wp_confchange_nilAwareAdd : confchange.nilAwareAdd.spec (GF := GF) (hG := hG)) :
     confchange.Changer.makeLearner.spec (GF := GF) (hG := hG) := by
-  intro p cfgp trk chg base s id dq A HA Hmi
-  wp_start as ⟨Hp, Hw⟩
+  intro cfgp trk chg base s id A HA Hmi
+  wp_start as Hw
   icases ownWork_elim _ _ _ _ _ $$ Hw with
     ⟨%cfg, %prs, %pvs, Hcfgp, Hc, Htrk, Hprs, %Hflags, Hnew⟩
   ihave %Hdom0 := BigSepM2.bigSepM2_lookup_iff $$ Hprs
   have Hdom : ∀ k, (prs !! k).isSome ↔ (pvs !! k).isSome := Hdom0
-  wp_auto
-  wp_method_call
-  wp_call
   wp_auto
   -- `pr := trk[id]`
   wp_apply wp_map_lookup1 $$ Htrk as Htrk
@@ -55,10 +52,9 @@ theorem confchange.Changer.makeLearner.wp_proof
       · rfl
       · exact absurd (by rw [GMap.mem_iff, h]; rfl) Hid
     ihave Hw := ownWork_intro chg base cfgp trk s cfg prs pvs Hflags $$ Hcfgp Hc Htrk Hprs Hnew
-    wp_apply wp_Changer_initProgress c_ptr cfgp trk chg base s id true _ A Hid (HA Hid) Hmi
-      $$ [$c $Hw] as ⟨c, Hw⟩
+    wp_apply wp_Changer_initProgress cfgp trk chg base s id true A Hid (HA Hid) Hmi
+      $$ [$Hw] as Hw
     iapply HΦ
-    iframe Hp
     simp only [makeLearnerM, Hsn]
     iexact Hw
   · simp only [Option.getD_some]
@@ -81,8 +77,8 @@ theorem confchange.Changer.makeLearner.wp_proof
         exact Hdom k
       ihave Hcw : ownCfgAt cfgp s.cfg $$ [Hcfgp Hc]
       · unfold ownCfgAt; iexists cfg; iframe
-      wp_apply wp_Changer_remove c_ptr cfgp trk chg s prs id _ Hdomeq $$ [$c $Hcw $Htrk]
-        as ⟨c, Hcw, Htrk⟩
+      wp_apply wp_Changer_remove cfgp trk chg s prs id Hdomeq $$ [$Hcw $Htrk]
+        as ⟨Hcw, Htrk⟩
       wp_apply wp_mapInsert $$ Htrk as Htrk
       have Hprs' : <[id := pr]> (if id ∈ s.prs ∧ id ∉ s.cfg.outgoing then GMap.delete id prs
           else prs) = prs := by
@@ -122,7 +118,6 @@ theorem confchange.Changer.makeLearner.wp_proof
         · rw [Hpv_eq false hl]; iexact Hpr
         rw [Hpv_eq false hl, GMap.insert_id _ _ _ Hpv]
         iapply HΦ
-        iframe Hp
         have Hst : makeLearnerM id s =
             ⟨⟨GMap.delete id s.cfg.incoming, s.cfg.outgoing, GMap.delete id s.cfg.learners,
               <[id := ()]> (GMap.delete id s.cfg.learnersNext), s.cfg.autoLeave⟩, s.prs⟩ := by
@@ -148,7 +143,6 @@ theorem confchange.Changer.makeLearner.wp_proof
         ihave Hl := ownIdsetC_insert _ _ _ _ $$ Hl
         icases Hback $$ %true Hpr with ⟨Hprs, Hnew⟩
         iapply HΦ
-        iframe Hp
         have Hst : makeLearnerM id s =
             ⟨⟨GMap.delete id s.cfg.incoming, s.cfg.outgoing,
               <[id := ()]> (GMap.delete id s.cfg.learners), GMap.delete id s.cfg.learnersNext,
@@ -169,7 +163,6 @@ theorem confchange.Changer.makeLearner.wp_proof
       · rw [Hpv_eq true hl]; iexact Hpr
       rw [Hpv_eq true hl, GMap.insert_id _ _ _ Hpv]
       iapply HΦ
-      iframe Hp
       have Hst : makeLearnerM id s = s := by simp [makeLearnerM, Hsl, hl]
       rw [Hst]
       iapply ownWork_intro chg base cfgp trk s cfg prs pvs Hflags $$ Hcfgp Hc Htrk Hprs Hnew

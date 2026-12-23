@@ -72,8 +72,8 @@ public import Net.Proof.net.Listener__Accept
 public import Net.Proof.net.Conn__Read
 public import Net.Proof.net.Conn__Write
 public import Net.Proof.net.Conn__Close
-public import Net.Proof.net.TCPConn__SetWriteBuffer
-public import Net.Proof.net.TCPConn__SetReadBuffer
+public import Net.Proof.net.EmbeddedConn__SetWriteBuffer
+public import Net.Proof.net.EmbeddedConn__SetReadBuffer
 public import Net.Proof.net.TCPConn__SetKeepAlive
 public import Net.Proof.net.TCPConn__SetKeepAlivePeriod
 public import Proof.bufio.Reader__ReadOk
@@ -135,8 +135,8 @@ theorem wp_Command_ReadUnmarshal : Command.ReadUnmarshal.spec (GF := GF) :=
 
 -- tcp's endpoints
 theorem tcpDeps : TcpDeps (GF := GF) where
-  setWriteBuffer := net.TCPConn.SetWriteBuffer.wp_proof
-  setReadBuffer := net.TCPConn.SetReadBuffer.wp_proof
+  setWriteBuffer := net.conn.SetWriteBuffer.wp_proof
+  setReadBuffer := net.conn.SetReadBuffer.wp_proof
   setKeepAlive := net.TCPConn.SetKeepAlive.wp_proof
   setKeepAlivePeriod := net.TCPConn.SetKeepAlivePeriod.wp_proof
   read := net.Conn.Read.wp_proof

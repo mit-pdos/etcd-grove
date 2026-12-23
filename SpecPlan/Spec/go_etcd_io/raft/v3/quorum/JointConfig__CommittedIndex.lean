@@ -40,12 +40,12 @@ variable [package_sem : go_etcd_io.raft.v3.quorum.Assumptions]
 
 /-- The largest index a strict majority of each half acknowledged (`JointIdx`). -/
 def JointConfig.CommittedIndex.spec : Prop :=
-  ∀ (p : Loc) (dqp : DFrac) (c : go_etcd_io.raft.v3.quorum.JointConfig) (dq : DFrac)
+  ∀ (c : go_etcd_io.raft.v3.quorum.JointConfig) (dq : DFrac)
     (s0 s1 : GSet w64) (l : GoInterface) (P : IProp GF) (acked : w64 → Option w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ p ↦{dqp} c ∗ jointConfigOwn c dq s0 s1 ∗ isAckedIndexer l P acked ∗ P ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ jointConfigOwn c dq s0 s1 ∗ isAckedIndexer l P acked ∗ P ∗
       ⌜GMap.size s0 ≤ sortMax ∧ GMap.size s1 ≤ sortMax⌝ }}
-    (App (Val (p @!! go.GoType.PointerType go_etcd_io.raft.v3.quorum.JointConfig.ty @!! go!"CommittedIndex")) (Val #l))
-  {{ (N : w64), RET #N; p ↦{dqp} c ∗ jointConfigOwn c dq s0 s1 ∗ P ∗
+    (App (Val (c @!! go_etcd_io.raft.v3.quorum.JointConfig.ty @!! go!"CommittedIndex")) (Val #l))
+  {{ (N : w64), RET #N; jointConfigOwn c dq s0 s1 ∗ P ∗
       ⌜JointIdx s0 s1 (fun v => (acked v).getD (W64 0)) N⌝ }}
 
 end spec

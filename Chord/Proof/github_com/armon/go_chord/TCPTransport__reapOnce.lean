@@ -3,7 +3,7 @@
 The proof of `TCPTransport.reapOnce.spec`, over its callees' specs: under `poolLock`, a `range` over
 the pool map (`wp_map_for_range_mut`: the body writes back only its own key), each host's slice
 scanned with the kept connections at the front (`[∗list] o ∈ cs.take max, pooledConn ok host o`): an
-idle one is closed (`net.Conn.Close`, its tokens dropped) and the last kept one moved into its place
+idle one is closed (`net.conn.Close`, its tokens dropped) and the last kept one moved into its place
 (`reap_perm`), and `conns[:max]` written back with the slice's capacity.
 -/
 module
@@ -13,7 +13,7 @@ public import Chord.Proof.github_com.armon.go_chord.NetErr
 public import Perennial.Spec.time.Since
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
-public import Net.Spec.net.Conn__Close
+public import Net.Spec.net.EmbeddedConn__Close
 import all Chord.Proof.github_com.armon.go_chord.Api
 
 @[expose] public section
@@ -90,7 +90,7 @@ theorem TCPTransport.reapOnce.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
     (wp_Since : time.Since.spec (GF := GF) (hG := hG))
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
-    (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG)) :
+    (wp_Close : net.conn.Close.spec (GF := GF) (hG := hG)) :
     TCPTransport.reapOnce.spec (GF := GF) (hG := hG) := by
   intro ok t
   wp_start as #Hout

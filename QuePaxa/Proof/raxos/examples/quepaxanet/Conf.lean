@@ -111,15 +111,12 @@ theorem choose.wp_proof (ns : Nat) (h1 : 1 ≤ ns) (h2 : ns ≤ 255) :
   iapply HΦ; ipureintro; exact hc
 
 /-- `c.encode()`: the configuration's five bytes. -/
-theorem Conf.encode.wp_proof (cp : Loc) (c : QConf) (hc : c.valid) :
-    {{ isPkgInit (PROP := IProp GF) kpkg ∗ cp ↦ goConf c }}
-      (App (Val (cp @!! go.GoType.PointerType raxos.examples.quepaxanet.Conf.ty @!! go!"encode"))
+theorem Conf.encode.wp_proof (c : QConf) (hc : c.valid) :
+    {{ isPkgInit (PROP := IProp GF) kpkg }}
+      (App (Val (goConf c @!! raxos.examples.quepaxanet.Conf.ty @!! go!"encode"))
         (Val #()))
-    {{ (b : GoSlice), RET #b; cp ↦ goConf c ∗ b ↦* encConf c }} := by
-  wp_start as Hc
-  wp_auto
-  wp_method_call
-  wp_call
+    {{ (b : GoSlice), RET #b; b ↦* encConf c }} := by
+  wp_start
   wp_auto
   wp_apply wp_slice_literal (V := w8) [W8 (uint.Z (W64 c.n)), W8 (uint.Z (W64 c.se)),
     W8 (uint.Z (W64 c.pipe)), W8 (uint.Z (W64 c.ep)), W8 (uint.Z (W64 c.tmo / W64 5000))]
@@ -140,22 +137,19 @@ theorem Conf.encode.wp_proof (cp : Loc) (c : QConf) (hc : c.valid) :
   iapply HΦ; iframe
 
 /-- `c.String()`: some string. -/
-theorem Conf.String.wp_proof (cp : Loc) (c : QConf) :
-    {{ isPkgInit (PROP := IProp GF) kpkg ∗ cp ↦ goConf c }}
-      (App (Val (cp @!! go.GoType.PointerType raxos.examples.quepaxanet.Conf.ty @!! go!"String"))
+theorem Conf.String.wp_proof (c : QConf) :
+    {{ isPkgInit (PROP := IProp GF) kpkg }}
+      (App (Val (goConf c @!! raxos.examples.quepaxanet.Conf.ty @!! go!"String"))
         (Val #()))
-    {{ (s : GoString), RET #s; cp ↦ goConf c }} := by
-  wp_start as Hc
-  wp_auto
-  wp_method_call
-  wp_call
+    {{ (s : GoString), RET #s; True }} := by
+  wp_start
   wp_auto
   wp_apply wp_digits
   wp_apply wp_digits
   wp_apply wp_digits
   wp_apply wp_digits
   wp_apply wp_digits
-  iapply HΦ; iframe
+  wp_end
 
 /-- `decode(b, N)` on a valid configuration's five bytes, `N` its number of replicas: the
 configuration, accepted. -/

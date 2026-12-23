@@ -204,7 +204,7 @@ theorem network.TCP.Run.wp_proof
     (wp_RemoteAddr : net.Conn.RemoteAddr.spec (GF := GF) (hG := hG))
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_FromAddrString : ipv4port.FromAddrString.spec (GF := GF) (hG := hG))
-    (wp_String_ptr : ipv4port.IPv4Port.String_ptr.spec (GF := GF) (hG := hG))
+    (wp_String : ipv4port.IPv4Port.String.spec (GF := GF) (hG := hG))
     (wp_handleConn : network.TCP.handleConn.spec (GF := GF) (hG := hG)) :
     network.TCP.Run.spec (GF := GF) (hG := hG) := by
   intro tcp γ me
@@ -217,7 +217,7 @@ theorem network.TCP.Run.wp_proof
   obtain ⟨hown, hme⟩ := hcfg
   unfold ipv4port.ipOwn at hown
   wp_auto
-  wp_apply wp_String_ptr $$ [$Hip] as -
+  wp_apply wp_String
   rw [hown]
   have hme' : me ∈ VsrWire.addrs := hme
   unfold network.netProtos VsrWire.protos
@@ -232,7 +232,7 @@ theorem network.TCP.Run.wp_proof
     iapply listen_au $$ Hpa
   · subst Hlerr
     wp_auto
-    wp_apply wp_String_ptr $$ [$Hip] as -
+    wp_apply wp_String
     wp_apply wp_slice_literal (V := GoInterface)
       [interface.mkOk go.string #(go!"addr"), interface.mkOk go.string #v.ip'.str']
     isplitr

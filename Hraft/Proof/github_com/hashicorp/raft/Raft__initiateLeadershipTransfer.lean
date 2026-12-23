@@ -44,7 +44,7 @@ theorem github_com.hashicorp.raft.Raft.initiateLeadershipTransfer.wp_proof
   iStructNamed Hf
   try simp only [zeroValDef] at *
   iStructNamed deferError
-  wp_apply (lc := 2) futProof.wp_ltf_init f (fun _ => iprop(True)) null $$ [$errCh]
+  wp_apply (lc := 2) futProof.wp_de_init (f.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) null $$ [$errCh]
     as ⟨%ch, %γe, %Hne, HerrCh, #Hspsc, Hprod, Hcons⟩
   ipersist HerrCh
   ipersist ShutdownCh
@@ -143,7 +143,7 @@ theorem github_com.hashicorp.raft.Raft.initiateLeadershipTransfer.wp_proof
       · isplitr
         · iapply ownSlice_nil
         · iapply (_root_.Perennial.fmt.argsOk_of_argsWf (by intro ii h; simp at h))
-      wp_apply futProof.wp_ltf_respond f (fun _ => iprop(True)) (GoInterface.ok e) $$ [responded Hprod] as Hdone
+      wp_apply futProof.wp_de_respond (f.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) (GoInterface.ok e) $$ [responded Hprod] as Hdone
       · ileft
         isplitl
         · unfold deferResp

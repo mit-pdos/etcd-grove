@@ -51,8 +51,6 @@ theorem onDisk.acks.wp_proof
   obtain ⟨st, hst, hAs1, hAs2⟩ := andM_ok hA
   wp_auto
   try wp_auto
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_stores_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_stores gx x st $$ [Hx]
   · iframe Hx; ipureintro; exact hst
   try wp_auto
@@ -64,8 +62,6 @@ theorem onDisk.acks.wp_proof
     obtain ⟨bv, hB, hB1, hB2⟩ := orM_ok HBC
     obtain ⟨mv, hmv, hBm1, hBm2⟩ := andM_ok hB
     try wp_auto
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_moved_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_moved gx x mv $$ [Hx]
     · iframe Hx; ipureintro; exact hmv
     try wp_auto
@@ -76,15 +72,11 @@ theorem onDisk.acks.wp_proof
       -- `x.takes() || x.below()`
       obtain ⟨tk, htk, hC1, hC2⟩ := orM_ok HC
       try wp_auto
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_takes_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_takes gx x tk $$ [Hx]
       · iframe Hx; ipureintro; exact htk
       try wp_auto
       cases tk
       · have hbl := hC2 rfl
-        try wp_auto
-        rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_below_unfold.method_unfold]
         try wp_auto
         wp_apply wp_below gx x v $$ [Hx]
         · iframe Hx; ipureintro; exact hbl
@@ -100,8 +92,6 @@ theorem onDisk.acks.wp_proof
       simp only [pure_ok, Except.ok.injEq] at hnl
       subst hnl
       try wp_auto
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_leads_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_leads gx x l2 $$ [Hx]
       · iframe Hx; ipureintro; exact hl2
       try wp_auto
@@ -110,8 +100,6 @@ theorem onDisk.acks.wp_proof
         obtain ⟨hm, hhm, hBh1, hBh2⟩ := andM_ok hB''
         simp only [pure_ok, Except.ok.injEq] at hhm
         subst hhm
-        try wp_auto
-        rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_hasM_unfold.method_unfold]
         try wp_auto
         wp_apply wp_hasM gx x  $$ [Hx]
         · iexact Hx
@@ -123,15 +111,11 @@ theorem onDisk.acks.wp_proof
           -- `x.takes() || x.below()`
           obtain ⟨tk, htk, hC1, hC2⟩ := orM_ok HC
           try wp_auto
-          rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_takes_unfold.method_unfold]
-          try wp_auto
           wp_apply wp_takes gx x tk $$ [Hx]
           · iframe Hx; ipureintro; exact htk
           try wp_auto
           cases tk
           · have hbl := hC2 rfl
-            try wp_auto
-            rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_below_unfold.method_unfold]
             try wp_auto
             wp_apply wp_below gx x v $$ [Hx]
             · iframe Hx; ipureintro; exact hbl
@@ -147,8 +131,6 @@ theorem onDisk.acks.wp_proof
           simp only [pure_ok, Except.ok.injEq] at hta
           subst hta
           try wp_auto
-          try wp_auto
-          rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_m_unfold.method_unfold]
           try wp_auto
           wp_apply wp_m gx x m $$ [Hx] as %u #Hu
           · iframe Hx; ipureintro; exact hm
@@ -171,8 +153,6 @@ theorem onDisk.acks.wp_proof
             simp only [pure_ok, Except.ok.injEq] at hB4
             try wp_auto
             try wp_auto
-            rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_m_unfold.method_unfold]
-            try wp_auto
             wp_apply wp_m gx x m $$ [Hx] as %u' #Hu'
             · iframe Hx; ipureintro; exact hm
             try wp_auto
@@ -192,15 +172,11 @@ theorem onDisk.acks.wp_proof
               -- `x.takes() || x.below()`
               obtain ⟨tk, htk, hC1, hC2⟩ := orM_ok HC
               try wp_auto
-              rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_takes_unfold.method_unfold]
-              try wp_auto
               wp_apply wp_takes gx x tk $$ [Hx]
               · iframe Hx; ipureintro; exact htk
               try wp_auto
               cases tk
               · have hbl := hC2 rfl
-                try wp_auto
-                rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_below_unfold.method_unfold]
                 try wp_auto
                 wp_apply wp_below gx x v $$ [Hx]
                 · iframe Hx; ipureintro; exact hbl
@@ -215,15 +191,11 @@ theorem onDisk.acks.wp_proof
         -- `x.takes() || x.below()`
         obtain ⟨tk, htk, hC1, hC2⟩ := orM_ok HC
         try wp_auto
-        rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_takes_unfold.method_unfold]
-        try wp_auto
         wp_apply wp_takes gx x tk $$ [Hx]
         · iframe Hx; ipureintro; exact htk
         try wp_auto
         cases tk
         · have hbl := hC2 rfl
-          try wp_auto
-          rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_below_unfold.method_unfold]
           try wp_auto
           wp_apply wp_below gx x v $$ [Hx]
           · iframe Hx; ipureintro; exact hbl
@@ -233,8 +205,6 @@ theorem onDisk.acks.wp_proof
           try wp_auto
           iapply HΦ; ipureintro; trivial
   · have hAl := hAs1 rfl
-    try wp_auto
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_leads_unfold.method_unfold]
     try wp_auto
     wp_apply wp_leads gx x av $$ [Hx]
     · iframe Hx; ipureintro; exact hAl
@@ -246,8 +216,6 @@ theorem onDisk.acks.wp_proof
       obtain ⟨bv, hB, hB1, hB2⟩ := orM_ok HBC
       obtain ⟨mv, hmv, hBm1, hBm2⟩ := andM_ok hB
       try wp_auto
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_moved_unfold.method_unfold]
-      try wp_auto
       wp_apply wp_moved gx x mv $$ [Hx]
       · iframe Hx; ipureintro; exact hmv
       try wp_auto
@@ -258,15 +226,11 @@ theorem onDisk.acks.wp_proof
         -- `x.takes() || x.below()`
         obtain ⟨tk, htk, hC1, hC2⟩ := orM_ok HC
         try wp_auto
-        rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_takes_unfold.method_unfold]
-        try wp_auto
         wp_apply wp_takes gx x tk $$ [Hx]
         · iframe Hx; ipureintro; exact htk
         try wp_auto
         cases tk
         · have hbl := hC2 rfl
-          try wp_auto
-          rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_below_unfold.method_unfold]
           try wp_auto
           wp_apply wp_below gx x v $$ [Hx]
           · iframe Hx; ipureintro; exact hbl
@@ -282,8 +246,6 @@ theorem onDisk.acks.wp_proof
         simp only [pure_ok, Except.ok.injEq] at hnl
         subst hnl
         try wp_auto
-        rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_leads_unfold.method_unfold]
-        try wp_auto
         wp_apply wp_leads gx x l2 $$ [Hx]
         · iframe Hx; ipureintro; exact hl2
         try wp_auto
@@ -292,8 +254,6 @@ theorem onDisk.acks.wp_proof
           obtain ⟨hm, hhm, hBh1, hBh2⟩ := andM_ok hB''
           simp only [pure_ok, Except.ok.injEq] at hhm
           subst hhm
-          try wp_auto
-          rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_hasM_unfold.method_unfold]
           try wp_auto
           wp_apply wp_hasM gx x  $$ [Hx]
           · iexact Hx
@@ -305,15 +265,11 @@ theorem onDisk.acks.wp_proof
             -- `x.takes() || x.below()`
             obtain ⟨tk, htk, hC1, hC2⟩ := orM_ok HC
             try wp_auto
-            rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_takes_unfold.method_unfold]
-            try wp_auto
             wp_apply wp_takes gx x tk $$ [Hx]
             · iframe Hx; ipureintro; exact htk
             try wp_auto
             cases tk
             · have hbl := hC2 rfl
-              try wp_auto
-              rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_below_unfold.method_unfold]
               try wp_auto
               wp_apply wp_below gx x v $$ [Hx]
               · iframe Hx; ipureintro; exact hbl
@@ -329,8 +285,6 @@ theorem onDisk.acks.wp_proof
             simp only [pure_ok, Except.ok.injEq] at hta
             subst hta
             try wp_auto
-            try wp_auto
-            rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_m_unfold.method_unfold]
             try wp_auto
             wp_apply wp_m gx x m $$ [Hx] as %u #Hu
             · iframe Hx; ipureintro; exact hm
@@ -353,8 +307,6 @@ theorem onDisk.acks.wp_proof
               simp only [pure_ok, Except.ok.injEq] at hB4
               try wp_auto
               try wp_auto
-              rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_m_unfold.method_unfold]
-              try wp_auto
               wp_apply wp_m gx x m $$ [Hx] as %u' #Hu'
               · iframe Hx; ipureintro; exact hm
               try wp_auto
@@ -374,15 +326,11 @@ theorem onDisk.acks.wp_proof
                 -- `x.takes() || x.below()`
                 obtain ⟨tk, htk, hC1, hC2⟩ := orM_ok HC
                 try wp_auto
-                rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_takes_unfold.method_unfold]
-                try wp_auto
                 wp_apply wp_takes gx x tk $$ [Hx]
                 · iframe Hx; ipureintro; exact htk
                 try wp_auto
                 cases tk
                 · have hbl := hC2 rfl
-                  try wp_auto
-                  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_below_unfold.method_unfold]
                   try wp_auto
                   wp_apply wp_below gx x v $$ [Hx]
                   · iframe Hx; ipureintro; exact hbl
@@ -397,15 +345,11 @@ theorem onDisk.acks.wp_proof
           -- `x.takes() || x.below()`
           obtain ⟨tk, htk, hC1, hC2⟩ := orM_ok HC
           try wp_auto
-          rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_takes_unfold.method_unfold]
-          try wp_auto
           wp_apply wp_takes gx x tk $$ [Hx]
           · iframe Hx; ipureintro; exact htk
           try wp_auto
           cases tk
           · have hbl := hC2 rfl
-            try wp_auto
-            rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_below_unfold.method_unfold]
             try wp_auto
             wp_apply wp_below gx x v $$ [Hx]
             · iframe Hx; ipureintro; exact hbl

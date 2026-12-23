@@ -47,15 +47,15 @@ variable [package_sem : go_etcd_io.raft.v3.confchange.Assumptions]
 
 /-- `Simple(cs...)`: `changed B (simple cs m)`. -/
 def Changer.Simple.spec : Prop :=
-  ∀ (p : Loc) (dqp : DFrac) (chg : go_etcd_io.raft.v3.confchange.Changer) (dqc : DFrac)
+  ∀ (chg : go_etcd_io.raft.v3.confchange.Changer) (dqc : DFrac)
     (m : Membership) (B : Base) (sl : GoSlice) (dqs : DFrac) (cs : List Single),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dqp} chg ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗
       configOwn chg.Tracker'.Config' dqc m ∗ progressMapOwn B.mp B.prs B.pv ∗
       ⌜BaseOf chg B ∧ TrackerOk m B.pv⌝ ∗ ccsPts sl dqs cs }}
-    (App (Val (p @!! go.GoType.PointerType go_etcd_io.raft.v3.confchange.Changer.ty @!! go!"Simple")) (Val #sl))
+    (App (Val (chg @!! go_etcd_io.raft.v3.confchange.Changer.ty @!! go!"Simple")) (Val #sl))
   {{ (cfg : go_etcd_io.raft.v3.tracker.Config) (trk : GoMap) (err : GoInterface),
       RET (PairV (PairV #cfg #trk) #err);
-      p ↦{dqp} chg ∗ configOwn chg.Tracker'.Config' dqc m ∗ ccsPts sl dqs cs ∗ changed B (simple cs m) cfg trk err }}
+      configOwn chg.Tracker'.Config' dqc m ∗ ccsPts sl dqs cs ∗ changed B (simple cs m) cfg trk err }}
 
 end spec
 end ConfChange

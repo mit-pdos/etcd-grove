@@ -92,8 +92,6 @@ theorem MemoryStorage.Entries.wp_proof
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold memstorageInv at Hinv
@@ -157,8 +155,6 @@ theorem MemoryStorage.Entries.wp_proof
   · -- at or below the compaction point: `ErrCompacted`
     have Hle : uint.Z lo ≤ uint.Z p.index' := by rw [Hd0, Hσprev] at Hif; word
     try wp_auto
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked HhardState Hents_f Hents Hents_cap Hcs_firstIndex Hcs_lastIndex Hcs_entries Hcs_term Hcs_snapshot Hlog_inv Hen_inv Hcp_inv Hsx_inv Hsl_inv Hsn_inv Hlk_inv]
     · unfold memstorageInv
       iexists p, ents, M, sv
@@ -285,8 +281,6 @@ theorem MemoryStorage.Entries.wp_proof
     ipureintro
     exact ⟨Hd0', Hd1'⟩
   wp_auto
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hf Hlog_inv Hen_inv Hcp_inv Hsx_inv Hsl_inv Hsn_inv Hlk_inv]
   · unfold memstorageInv
     iexists p, ents, M, sv

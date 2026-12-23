@@ -73,7 +73,8 @@ theorem api.UpdateCapability.wp_proof
     · subst Hcn
       wp_auto
       -- `curVersion = v; enabledMap = capabilityMaps[curVersion.String()]`
-      wp_apply (hVS v DFrac.discard x) $$ [$Hsp $Hx] as -
+      (try wp_auto)
+      wp_apply hVS
       (try wp_auto)
       wp_apply (wp_map_lookup1 (K := GoString) (V := Loc) go.string
         (go.GoType.MapType Capability.ty go.bool) cm cmm (semver.render x) DFrac.discard) $$ [$Hcmm] as -
@@ -103,7 +104,7 @@ theorem api.UpdateCapability.wp_proof
       · ihave %Hlgnn := zapLoggerOk_ne_null $$ Hlgok
         (try rw [decide_eq_false Hlgnn])
         (try wp_auto)
-        wp_apply (hVS v DFrac.discard x) $$ [$Hsp $Hx] as -
+        wp_apply hVS
         (try wp_auto)
         wp_apply hVC as %cs -
         (try wp_auto)
@@ -137,7 +138,8 @@ theorem api.UpdateCapability.wp_proof
         iapply HΦ; itrivial
       · (try wp_auto)
         -- `curVersion = v; enabledMap = capabilityMaps[curVersion.String()]`
-        wp_apply (hVS v DFrac.discard x) $$ [$Hsp $Hx] as -
+        (try wp_auto)
+        wp_apply hVS
         (try wp_auto)
         wp_apply (wp_map_lookup1 (K := GoString) (V := Loc) go.string
           (go.GoType.MapType Capability.ty go.bool) cm cmm (semver.render x) DFrac.discard) $$ [$Hcmm] as -
@@ -167,7 +169,7 @@ theorem api.UpdateCapability.wp_proof
         · ihave %Hlgnn := zapLoggerOk_ne_null $$ Hlgok
           (try rw [decide_eq_false Hlgnn])
           (try wp_auto)
-          wp_apply (hVS v DFrac.discard x) $$ [$Hsp $Hx] as -
+          wp_apply hVS
           (try wp_auto)
           wp_apply hVC as %cs -
           (try wp_auto)

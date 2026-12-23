@@ -27,15 +27,12 @@ theorem confchange.Changer.checkAndCopy.wp_proof
     (wp_Config_Clone : tracker.Config.Clone.spec (GF := GF) (hG := hG))
     (wp_confchange_checkAndReturn : confchange.checkAndReturn.spec (GF := GF) (hG := hG)) :
     confchange.Changer.checkAndCopy.spec (GF := GF) (hG := hG) := by
-  intro p chg c prs pvs dq dqc dqm dqp
-  wp_start as ⟨Hp, Htc⟩
+  intro chg c prs pvs dqc dqm dqp
+  wp_start as Htc
   unfold ownTrackerCC
   icases Htc with ⟨Hc, Hpm, Hprs, %Hnw⟩
   ihave %Hdom0 := BigSepM2.bigSepM2_lookup_iff $$ Hprs
   have Hdom : ∀ k, (prs !! k).isSome ↔ (pvs !! k).isSome := Hdom0
-  wp_auto
-  wp_method_call
-  wp_call
   wp_auto
   -- `cfg := c.Tracker.Config.Clone()`: the field of the local copy, and back
   icases (Access.access
@@ -136,7 +133,7 @@ theorem confchange.Changer.checkAndCopy.wp_proof
   wp_apply wp_confchange_checkAndReturn cfg' trkm _ prs' pvs' _ _ _ $$ [$Hc' $Htrk $Hcopies]
     as %cfg'' %trk'' %err ⟨Hc', Htrk, Hcopies, %Hres⟩
   iapply HΦ
-  iframe Hp Hc Hpm Hprs
+  iframe Hc Hpm Hprs
   isplitr
   · ipureintro; exact Hnw
   rcases Hres with ⟨Hinv, Herr, rfl, rfl⟩ | ⟨Hinv, Herr⟩

@@ -4,7 +4,7 @@ Proof of the spec of the same name. Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__HashKV
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__isPermitted
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthAdmin__isPermitted
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.togRPCError
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.TogRPCErrorPlain
 
@@ -31,7 +31,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 theorem v3rpc.authMaintenanceServer.HashKV.wp_proof
-    (hG0 : v3rpc.authMaintenanceServer.isPermitted.spec (GF := GF) (hG := hG))
+    (hG0 : v3rpc.AuthAdmin.isPermitted.spec (GF := GF) (hG := hG))
     (hTog : v3rpc.togRPCError.spec (GF := GF) (hG := hG)) :
     v3rpc.authMaintenanceServer.HashKV.spec (GF := GF) (hG := hG) := by
   intro p ms aa s E ctx cd tok au r Pin Q n
@@ -41,7 +41,7 @@ theorem v3rpc.authMaintenanceServer.HashKV.wp_proof
   iunfold v3rpc.amsIs at Hams'
   icases Hams' with ⟨%Hpn, #Hms, #Haaf⟩
   (try wp_auto)
-  wp_apply (hG0 p ms aa s E ctx cd tok au n) $$ [$HRD] as %err ⟨HRD, #HoutC⟩
+  wp_apply (hG0 aa s E ctx cd tok au n) $$ [$HRD] as %err ⟨HRD, #HoutC⟩
   · iframe #
   ihave #Hout := adminOut_of_C _ _ _ _ _ $$ HoutC
   iunfold adminOut at Hout

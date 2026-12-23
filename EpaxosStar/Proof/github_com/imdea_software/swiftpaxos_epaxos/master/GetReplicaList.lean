@@ -171,7 +171,7 @@ theorem masterGetReplicaList.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF)) 
   · ipureintro; rfl
   iintro %sl3 ⟨-, -⟩
   wp_auto
-  wp_apply (wp_Master_Printf hP) $$ [$Hlogf $Hlog]
+  wp_apply (hP _ null _ _) $$ [$Hlog]
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hback Hnlf Hnl Hld Halv Hlat Hfi]
   · iapply (masterLockInv_iff γ m).2
     iexists ks, nl, al, pl, ldsl, alsl, latsl, ld, alv, lat, true

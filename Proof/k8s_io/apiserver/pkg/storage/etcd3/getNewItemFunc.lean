@@ -48,7 +48,7 @@ theorem getNewItemFunc.wp_proof
     fun h => hun (by injection h)
   rw [ite_eq_right_iff.mpr (fun h => absurd h hne), decide_eq_false hne]
   wp_auto
-  wp_apply (wp_Type v_ptr _ v _ _) $$ [$v] as %rt ⟨v, %hrt⟩
+  wp_apply (wp_Type v _ _) as %rt %hrt
   · ipureintro; exact hv
   iapply wp_fupd
   wp_apply (wp_Elem rt S.objTy) as %et %het

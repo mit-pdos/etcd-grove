@@ -5,7 +5,6 @@ module
 
 public import Spec.k8s_io.client_go.tools.cache.storeIndex__getKeysFromIndex
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Insert
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 
 @[expose] public section
 
@@ -325,8 +324,7 @@ theorem storeIndex.getKeysFromIndex.wp_proof
               iintro %l1 ⟨Hl1, -⟩
               simp only [go.arrayLiteralSize, List.foldl]
               (try wp_auto)
-              wp_apply (sets.Set.wp_ptr_Insert_of wp_Insert) $$ [$Hsets $storeKeySet $Hm $Hl1]
-                as ⟨storeKeySet, Hm, -⟩
+              wp_apply wp_Insert $$ [$Hm $Hl1] as ⟨Hm, -⟩
               (try wp_auto)
               unfold forMapPostcondition
               iright; ileft

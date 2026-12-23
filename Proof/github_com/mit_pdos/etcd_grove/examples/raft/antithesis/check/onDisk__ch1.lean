@@ -47,8 +47,6 @@ theorem onDisk.ch1.wp_proof
   obtain ⟨ad, had, ht, hf⟩ := andM_ok hc
   wp_auto
   try wp_auto
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_adv_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_adv gx x ad $$ [Hx]
   · iframe Hx; ipureintro; exact had
   try wp_auto
@@ -64,8 +62,6 @@ theorem onDisk.ch1.wp_proof
     subst hc2
     try wp_auto
     try wp_auto
-    rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_newC_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_newC gx x nc $$ [Hx] as %ncl #Hnc
     · iframe Hx; ipureintro; exact hnc
     try wp_auto
@@ -78,8 +74,6 @@ theorem onDisk.ch1.wp_proof
       rw [hgt'] at Hv
       simp only [ite_true] at Hv
       try wp_auto
-      try wp_auto
-      rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_newC_unfold.method_unfold]
       try wp_auto
       wp_apply wp_newC gx x v $$ [Hx] as %ncl2 #Hnc2
       · iframe Hx; ipureintro; exact Hv
