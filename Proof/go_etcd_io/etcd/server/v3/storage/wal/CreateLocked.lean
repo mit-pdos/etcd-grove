@@ -1,6 +1,6 @@
 /-
 `wal.Create`'s first segment after its create (W4 of `notes/wal-fsext-plan.md`, sixteenth session):
-`wp_lockedClose`, `Close` of a `*fileutil.LockedFile` through its embedded `*os.File` (the deferred
+`wp_closeLocks`, `Close` of the `*os.File` embedded in a `*fileutil.LockedFile` (the deferred
 `f.Close()` of every error exit after the segment's create). Lean-first.
 -/
 module
@@ -26,21 +26,15 @@ variable [sem : go.Semantics]
 variable [os_sem : os.Assumptions]
 variable [fu_sem : go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 
-/-- **`Close` of a `*LockedFile`**: its embedded `*os.File`'s. -/
-theorem wp_lockedClose (wp_Close : os.File.Close.spec (GF := GF) (hG := hG)) (lf f : Loc) (fd : w64)
+/-- **`Close` of a `*LockedFile`'s embedded `*os.File`**, its locks given as `fdLocks`. -/
+theorem wp_closeLocks (wp_Close : os.File.Close.spec (GF := GF) (hG := hG)) (f : Loc) (fd : w64)
     (name : GoString) (d : OsFd) :
-    {{ osInv (GF := GF) ∗ fileutil.lockedFile lf f ∗ os.ownFile f fd name (DFrac.own 1) ∗
+    {{ osInv (GF := GF) ∗ os.ownFile f fd name (DFrac.own 1) ∗
         osFd fd (DFrac.own 1) d ∗ fdLocks fd d }}
-      (App (Val (lf @!! go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty @!!
-        go!"Close")) (Val #()))
+      (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #()))
     {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err }} := by
-  iintro %Φ ⟨#Hinv, #Hlf, Hf, Hfd, Hlks⟩ HΦ
+  iintro %Φ ⟨#Hinv, Hf, Hfd, Hlks⟩ HΦ
   ihave Hlt := fdLocks_toks fd d $$ Hlks
-  iunfold fileutil.lockedFile at Hlf
-  iStructNamed Hlf
-  wp_method_call
-  wp_call
-  (try wp_auto)
   wp_apply wp_Close f fd name d $$ [Hinv Hf Hfd Hlt] as %err ⟨-, -, #Herr⟩
   · iframe; iexact Hinv
   iapply HΦ $$ Herr
