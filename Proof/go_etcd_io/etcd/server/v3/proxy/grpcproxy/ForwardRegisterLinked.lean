@@ -1,7 +1,7 @@
 /- Register a constructed KV proxy and publish the member-backed unary methods. -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.ForwardContractsLinked
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.ForwardContextLinked
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.RegisterLinked
 public import Proof.go_etcd_io.etcd.client.v3.SortNamesInit
 
@@ -22,12 +22,10 @@ theorem wp_RegisterKVServer_at_members [ExtSemantics clockExt] [ClockSemOk] [Has
     (γ : KVNames) (wl : Option KVWl) (ht : 2 ≤ threadBound GF) (hfit : grpcRepliesFit)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
-       isPkgInit pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-       isPkgInit pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ∗
        p.[kvProxy, go!"kv"] ↦□ GoInterface.ok (kvIfaceOf api) ∗
        p.[kvProxy, go!"cache"] ↦□ GoInterface.ok cache ∗
        globalAddr cacheKeys ↦□ GoInterface.ok g ∗ prometheus.metric.gaugeSetSpec g ∗
-       cacheCalls cache ∗ proxyContexts ∗ kvObjAt api members ∗
+       cacheCalls cache ∗ kvObjAt api members ∗
        ([∗list] a ∈ members, kvRegsVW a γ wl) ∗
        grpcSrvNew gs [] [] [] [] [] ∗ netListenerAt lis addr ∗ netAddrLeft addr }}
       (App (App (Val (@! etcdserverpb.RegisterKVServer))
@@ -38,7 +36,14 @@ theorem wp_RegisterKVServer_at_members [ExtSemantics clockExt] [ClockSemOk] [Has
        ([∗list] m ∈ kvMethods p (routes api members (memberView (GF := GF) γ wl)),
           isGrpcRpcMd addr m.name m.spec) ∗
        grpcServeTok gs lis addr (grpcStartSvc [] (kvRegs p) etcdTys [] (fun _ => false)) }} := by
-  iintro %Φ ⟨#Hp, #Hpb, #Hr, Hkv, Hcache, Hg, Hset, Hcc, Hctx, Hobj, Hregs, Hsrv, Hl, Ha⟩ HΦ
+  iintro %Φ ⟨#Hpkg, Hkv, Hcache, Hg, Hset, Hcc, Hobj, Hregs, Hsrv, Hl, Ha⟩ HΦ
+  ihave #Hpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
+  · iPkgInit
+  ihave #Hr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
+  · iPkgInit
+  ihave #Hcx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+  · iPkgInit
+  ihave Hctx := proxyContexts_of_init hAs $$ Hcx
   ihave #Hsort := sortNamesOk_of_init hAs $$ [$Hpb $Hr]
   iapply wp_fupd
   iapply wp_RegisterKVServer gs p [] [] [] [] [] (by simp) $$ [$Hpb $Hsrv]
@@ -47,7 +52,7 @@ theorem wp_RegisterKVServer_at_members [ExtSemantics clockExt] [ClockSemOk] [Has
   ihave Hnew : grpcSrvNew gs [] [] [go!"etcdserverpb.KV"] (kvRegs p) [rangeStreamReg p] $$ [Hsrv]
   · iExactEq Hsrv; rfl
   ihave Hgo := started_at_members p gs lis addr api members cache g γ wl ht hfit
-    $$ [$Hp $Hkv $Hcache $Hg $Hset $Hcc $Hsort $Hctx $Hobj $Hregs $Hnew $Hl $Ha]
+    $$ [$Hpkg $Hkv $Hcache $Hg $Hset $Hcc $Hsort $Hctx $Hobj $Hregs $Hnew $Hl $Ha]
   imod Hgo
   imodintro
   iapply HΦ $$ Hgo
