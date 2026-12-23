@@ -17,7 +17,7 @@ variable [go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache.Assumptions]
 theorem NewCache.wp_proof (hl : lru.New.spec (GF := GF) (hG := hG))
     (ht : adt.NewIntervalTree.spec (GF := GF) (hG := hG)) :
     NewCache.spec (GF := GF) := by
-  intro max R hR hb hemp
+  intro max R hR hemp
   wp_start
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -45,16 +45,30 @@ theorem NewCache.wp_proof (hl : lru.New.spec (GF := GF) (hG := hG))
     · ipureintro; decide
     iapply hemp t $$ Htree
   icases sync.ownRWMutex_slots_guard _ _ $$ Hslots with ⟨Hslots, #Hg⟩
-  imod threadPool.initL cacheReaderN 0
-    iprop(sync.ownRWMutex (structFieldRef cache go!"mu" c) (cacheLockInv c (R t)) ∗ lru.reader l max)
-    ⊤ _ (sync.threadBound_le_actualMaxReaders hb) $$ [Hslots Hls] with ⟨%γ, #Hpool⟩
-  · iapply BigSepL.bigSepL_sep_eqv.2
-    iframe Hslots Hls
   imodintro
   iapply HΦ
-  unfold isProxyCache cacheReaders
+  unfold freshProxyCache
   iexists l, t
   iframe cachedRanges lru Hl Hg
+  iunfold lru.freshReaders at Hls
+  iunfold lru.freshReaders
+  iapply BigSepL.bigSepL_sep_eqv.2
+  iframe Hslots Hls
+
+/-- The sharing step spends both sets of permissions at once. The two
+read locks in Size can then be paid for with a single level-zero token. -/
+theorem publishCache (c : Loc) (max : w64) (R : Loc → Qp → IProp GF)
+    (hb : threadBound GF ≤ 2 ^ 30) :
+    freshProxyCache c max R ⊢ |={⊤}=> isProxyCache c max R := by
+  unfold freshProxyCache lru.freshReaders
+  iintro ⟨%l, %t, #Htree, #Hptr, #Hl, #Hg, Hslots⟩
+  imod threadPool.initL cacheReaderN 0
+    iprop(sync.ownRWMutex (structFieldRef cache go!"mu" c) (cacheLockInv c (R t)) ∗ lru.reader l max)
+    ⊤ _ (sync.threadBound_le_actualMaxReaders hb) $$ Hslots with ⟨%γ, #Hpool⟩
+  imodintro
+  unfold isProxyCache cacheReaders
+  iexists l, t
+  iframe Htree Hptr Hl Hg
   iexists γ
   iexact Hpool
 

@@ -37,4 +37,9 @@ def reader (c : Loc) (max : w64) : IProp GF :=
   iprop(∃ ptr : Loc, structFieldRef Cache go!"cache" c ↦□ ptr ∗
     sync.ownRWMutex (structFieldRef Cache go!"lock" c) (lockInv ptr max))
 
+/-- All reader permissions from one fresh mutex. The owner can pair them
+with another mutex before assigning a pair to each participating thread. -/
+def freshReaders (R : IProp GF) : IProp GF :=
+  iprop([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), R)
+
 end Perennial.EtcdGrove.lru

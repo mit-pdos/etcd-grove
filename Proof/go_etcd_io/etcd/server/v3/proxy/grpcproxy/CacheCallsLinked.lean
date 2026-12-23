@@ -83,9 +83,12 @@ theorem wp_NewCache_calls
   haveI : ∀ t, Fractional (reverseIndex (GF := GF) t) :=
     reverseIndex_fractional adt.wp_ownIvt_split
   wp_start_folded
-  iapply (wp_NewCache (W64 2048) reverseIndex ht reverseIndex_empty) $$ Hpkg
+  iapply wp_fupd
+  iapply (wp_NewCache (W64 2048) reverseIndex reverseIndex_empty) $$ Hpkg
   inext
-  iintro %c Hc
+  iintro %c Hfresh
+  imod publishCache c (W64 2048) reverseIndex ht $$ Hfresh with Hc
+  imodintro
   rw [show (interface.mkOk (go.GoType.PointerType cache.ty) #c : GoInterface) =
     GoInterface.ok (cacheIfaceOf c) from rfl]
   iapply HΦ $$ %(cacheIfaceOf c)

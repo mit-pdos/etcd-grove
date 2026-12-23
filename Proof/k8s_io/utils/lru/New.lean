@@ -51,6 +51,7 @@ theorem New.wp_proof (innerNew : innerLru.New.spec (GF := GF) (hG := hG)) :
   · iunfold isCache
     iexists ptr
     iframe #
+  iunfold freshReaders
   iapply BigSepL.bigSepL_impl $$ Hslots
   iintro !> %_ %_ %_ Hslot
   iunfold reader

@@ -15,7 +15,6 @@ abbrev New.spec : Prop :=
   ∀ max : w64,
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.utils.lru }}
     (App (Val (@! k8s_io.utils.lru.New)) (Val #max))
-  {{ (c : Loc), RET #c; isCache c max ∗
-      [∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), reader c max }}
+  {{ (c : Loc), RET #c; isCache c max ∗ freshReaders (reader c max) }}
 
 end Perennial.EtcdGrove.lru
