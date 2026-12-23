@@ -489,6 +489,9 @@ structure GrpcStreamEntry (GF : BundledGFunctors) [GooseExts] where
 inductive GrpcSvcEntry (GF : BundledGFunctors) [GooseExts] where
   | unary (e : GrpcEntry GF)
   | stream (e : GrpcStreamEntry GF)
+  /-- Opt-in server streaming. The whole intercepted run certifies the
+  response list when it commits to an OK status. -/
+  | streamEnd (e : GrpcStreamEntry GF) (finish : StreamNames → List e.Wp.M → IProp GF)
 
 /-- **A service table**: the methods by full name (`"/etcdserverpb.KV/Put"`), unary and streaming
 (since phase 7, SW1). -/
@@ -555,6 +558,18 @@ content a client of `Up` meets after an update, and whose specification gives `S
     (□ ∀ md γ, spec₀ md γ (dn₀ md γ)) ∗
     (□ ∀ i m, Up i m ==∗ up₀ i m) ∗ (□ ∀ md γ Dn, spec₀ md γ Dn -∗ Spec md γ Dn))
 
+/-- The completion is part of the table entry. Ordinary streams cannot
+satisfy this registration by weakening their message specification. -/
+@[no_expose] def grpcStreamEndSvcAt (a name : GoString) (Wq Wp : ProtoWire) (Up : Nat → Wq.M → IProp GF)
+    (Spec : GrpcMd → StreamNames → (Nat → Wp.M → IProp GF) → IProp GF)
+    (finish : StreamNames → List Wp.M → IProp GF) : IProp GF :=
+  iprop(∃ (Svc : GrpcSvc GF) (up₀ : Nat → Wq.M → IProp GF)
+      (dn₀ : GrpcMd → StreamNames → Nat → Wp.M → IProp GF)
+      (spec₀ : GrpcMd → StreamNames → (Nat → Wp.M → IProp GF) → IProp GF),
+    grpcAddrAt (Gg := Gg) a Svc ∗ ⌜Svc name = some (.streamEnd ⟨Wq, Wp, up₀, dn₀, spec₀⟩ finish)⌝ ∗
+    (□ ∀ md γ, spec₀ md γ (dn₀ md γ)) ∗
+    (□ ∀ i m, Up i m ==∗ up₀ i m) ∗ (□ ∀ md γ Dn, spec₀ md γ Dn -∗ Spec md γ Dn))
+
 /-- **Every address a listener at `la` takes serves `Svc`** (persistent; D21, the wildcard form of
 `grpcAddrAt`, quepaxa-plain plan §9 axiom 10, 2026-12-01): the protocols of every valid address `la`
 takes (`lisAccepts`: `la` itself if it is valid, every valid address with its port if it is a
@@ -577,6 +592,10 @@ instance grpcSvcNRAt_persistent a name : Persistent (grpcSvcNRAt (Gg := Gg) a na
 instance grpcStreamSvcAt_persistent a name Wq Wp Up Spec :
     Persistent (grpcStreamSvcAt (Gg := Gg) a name Wq Wp Up Spec) := by
   unfold grpcStreamSvcAt; infer_instance
+
+instance grpcStreamEndSvcAt_persistent a name Wq Wp Up Spec finish :
+    Persistent (grpcStreamEndSvcAt (Gg := Gg) a name Wq Wp Up Spec finish) := by
+  unfold grpcStreamEndSvcAt; infer_instance
 
 end protos
 
@@ -740,6 +759,28 @@ theorem grpcStreamSvcAt_of_addr (a name : GoString) (Svc : GrpcSvc GF) (Wq Wp : 
       grpcStreamSvcAt (Gg := Gg) a name Wq Wp up spec := by
   iintro ⟨#Ha, #Hs⟩
   unfold grpcStreamSvcAt
+  iexists Svc, up, dn, spec
+  iframe Ha Hs
+  isplitl []
+  · ipureintro; exact h
+  isplitl []
+  · imodintro
+    iintro %i %m HU
+    imodintro
+    iexact HU
+  · imodintro
+    iintro %md %γ %Dn HS
+    iexact HS
+
+theorem grpcStreamEndSvcAt_of_addr (a name : GoString) (Svc : GrpcSvc GF) (Wq Wp : ProtoWire)
+    (up : Nat → Wq.M → IProp GF) (dn : GrpcMd → StreamNames → Nat → Wp.M → IProp GF)
+    (spec : GrpcMd → StreamNames → (Nat → Wp.M → IProp GF) → IProp GF)
+    (finish : StreamNames → List Wp.M → IProp GF)
+    (h : Svc name = some (.streamEnd ⟨Wq, Wp, up, dn, spec⟩ finish)) :
+    grpcAddrAt (Gg := Gg) a Svc ∗ (□ ∀ md γ, spec md γ (dn md γ)) ⊢
+      grpcStreamEndSvcAt (Gg := Gg) a name Wq Wp up spec finish := by
+  iintro ⟨#Ha, #Hs⟩
+  unfold grpcStreamEndSvcAt
   iexists Svc, up, dn, spec
   iframe Ha Hs
   isplitl []

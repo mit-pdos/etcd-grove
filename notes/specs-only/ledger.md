@@ -67173,6 +67173,52 @@ error return. It still takes the same checksum implementation contracts
 as saveDB and a complete input image. It does not prove that a client EOF
 identifies a complete stream, or cover restart or crashes during restore.
 
+### 2026-12-23, #102 item 2, comparison after the full restore
+
+RestoreDownloadedLinked uses the receiver's savedAt file and the
+server's completed resource for the same response list. It applies
+the translated Restore method to the published path. On success the
+exact Key history matches, and the input and output satisfy the same
+MVCC log, compaction revision and unfinished-compaction flag. The theorem still
+needs the transport to connect those two lists at a successful EOF.
+
+### 2026-12-23, #102 item 2, Snapshot under the gRPC thread budget
+
+The handler keeps the upper levels of the caller's thread token available.
+The backend transfers level 0 to the snapshot's read transaction. At fork
+the caller takes level 0 from the new token. The writer holds the remaining
+levels and recovers the transaction's level 0 at Close. The measured Size
+and WriteTo proofs allow the extra resource to vary, with the original
+thread resource as the default. The existing backend Snapshot and Close
+contracts still follow.
+
+On an error the handler preserves evidence of an empty response list,
+a nonzero status, or the actual entry found during error conversion.
+Merely having an error interface does not exclude an OK status. These
+proofs do not assume a new transport contract.
+
+### 2026-12-23, #102 item 2, reader slots and registration
+
+SnapshotSlotsLinked builds the bounded read pool for a single backend
+epoch from the backend's reader stock, open shares and a fraction of
+the current backend key. It leaves the existing backend reader pool
+available. This construction reserves its shares for the epoch and
+does not support reclaiming them to close or replace the backend.
+The authorization check takes just E.RD. The registration proof keeps
+the actual stream interceptors for use by additional handlers on the
+same address. wp_Serve_maintenance_with requires a proof of every
+entry on the requested table at that registration. The existing Serve
+proof specializes it to the original table with the same Range floor.
+
+### 2026-12-23, #102 item 2, one-member restore input
+
+SingleVoterLinked derives the two enumerations used by restore from
+either a covered one-voter log or a one-member recovery image for the
+same projected database. This proof needs coverage after bootstrap.
+A fixed voter set alone does not imply that the member is on disk.
+The Snapshot RPC still needs evidence about those projected buckets
+at its own commit point to use these lemmas unconditionally.
+
 ### 2026-12-23, #102 item 2, Snapshot package initialization
 
 The generated descriptor proof retains the non-client-streaming flag
@@ -67182,3 +67228,17 @@ property for every lookup in the initialized map. The server can now
 exclude an OK code when the handler uses a mapped error. The three
 stronger premises were approved in #102 comment 7997257997. There is
 no new transport rule in this change.
+
+### 2026-12-23, #102 item 2, completion of an opted-in gRPC stream
+
+The completion rule applies after a successful receive on the same
+attempt. It covers the whole intercepted run. A replay ending in EOF
+before the first response still carries no completion. After a send,
+an error branch must supply a nonzero status. Before a send it can
+return the empty sender share instead. Ordinary registrations keep
+their existing contracts.
+
+The review and tests are in notes/axiom-review/grpc-snapshot-end.md.
+E approved the rule and amendment in #102 comments 7995416821 and
+7995957369. Frans deferred this review to E in 7998074953. No
+workload or Go model changed.
