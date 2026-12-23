@@ -38,7 +38,7 @@ theorem NewMaintenance.wp_proof (wp_GetLogger : Client.GetLogger.spec (GF := GF)
   iunfold clientKVAtS at Hkv
   icases Hkv with ⟨%Hne, %sl, #Hconn, #Hcopts, #Hok⟩
   wp_auto
-  wp_apply wp_GetLogger c $$ [Hlg] as %lg -
+  wp_apply wp_GetLogger c $$ [Hlg] as %lg #Hzap
   · iexact Hlg
   wp_apply wp_RetryMaintenanceClient c conn as %v ⟨%r, %Hv, #Hr⟩
   subst Hv
@@ -46,6 +46,7 @@ theorem NewMaintenance.wp_proof (wp_GetLogger : Client.GetLogger.spec (GF := GF)
   wp_auto
   ihave %Hmpn := typedPointsto_not_null $$ «$r0»
   iStructNamed «$r0»
+  ipersist lg
   ipersist remote
   ipersist dial
   ipersist c
@@ -61,6 +62,11 @@ theorem NewMaintenance.wp_proof (wp_GetLogger : Client.GetLogger.spec (GF := GF)
   iunfold maintenanceObjS
   iexists r, sl, _
   iframe remote Hr callOpts Hok dial
+  isplitr
+  rotate_left
+  · iunfold maintenanceLogger
+    iexists _
+    iframe lg Hzap
   iunfold maintenanceDial
   iintro !> %ep %Ψ Hlt Hep HΨ
   iunfold maintenanceEndpoint at Hep
