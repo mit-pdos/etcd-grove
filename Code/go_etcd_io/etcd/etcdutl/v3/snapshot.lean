@@ -13,14 +13,17 @@ public import Code.go_uber_org.zap
 public import Code.google_golang_org.protobuf.proto
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb
 public import Code.go_etcd_io.etcd.client.pkg.v3.fileutil
+public import Code.go_etcd_io.etcd.client.pkg.v3.types
 public import Code.go_etcd_io.etcd.client.v3
 public import Code.go_etcd_io.etcd.client.v3.snapshot
+public import Code.go_etcd_io.etcd.server.v3.config
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api.membership
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.cindex
 public import Code.go_etcd_io.etcd.server.v3.storage.backend
 public import Code.go_etcd_io.etcd.server.v3.storage.schema
 public import Code.go_etcd_io.etcd.server.v3.storage.wal
 public import Code.go_etcd_io.etcd.server.v3.storage.wal.walpb
+public import Code.go_etcd_io.etcd.server.v3.verify
 public import Code.go_etcd_io.raft.v3
 public import Code.go_etcd_io.raft.v3.raftpb
 public import Perennial.Golang.Defn
@@ -65,8 +68,6 @@ attribute [irreducible] RestoreConfig.ty
 opaque Manager.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque Status.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque RestoreConfig.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 noncomputable def NewV3 [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/etcdutl/v3/snapshot.NewV3"
@@ -129,6 +130,318 @@ noncomputable def v3Manager.Save.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))))
+
+/-- Restore restores a new etcd data directory from given snapshot file.
+
+    go: v3_snapshot.go:255:21 -/
+noncomputable def v3Manager.Restore.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "cfg"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType v3Manager.ty)))) (Var "s"))
+  (Let "cfg" (App (Val (GoInstruction (GoAlloc RestoreConfig.ty))) (Var "cfg"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"PeerURLs"))) (Var "cfg")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.NewURLs []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "pURLs" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLs.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLs.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "ics" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty))) (Val #())))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"InitialCluster"))) (Var "cfg")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.NewURLsMap []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"Name"))) (Var "cfg")))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLs.ty))) (Var "pURLs"))
+  (Let "$v3" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty))) (Var "ics"))
+  (Let "$v4" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"InitialClusterToken"))) (Var "cfg")))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Logger")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"Name")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"PeerURLs")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLs.ty (Var "$v2"))), (KeyedElement (some (KeyField go!"InitialPeerURLsMap")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty (Var "$v3"))), (KeyedElement (some (KeyField go!"InitialClusterToken")) (ElementExpression go.string (Var "$v4")))])))))))
+  (Let "srv" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"cl"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s")))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"InitialClusterToken"))) (Var "cfg")))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty))) (Var "ics"))
+  (Let "$a3" (Val #slice.nil)
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewClusterFromURLsMap []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"OutputDataDir"))) (Var "cfg")))
+  (Let "dataDir" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"OutputWALDir"))) (Var "cfg")))
+  (Let "walDir" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"Name"))) (Var "cfg")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"SnapshotPath"))) (Var "cfg")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (Var "walDir"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "dataDir"))
+  (Let "$sl1" (Val #(go!"member"))
+  (Let "$sl2" (Val #(go!"snap"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0"))), (KeyedElement none (ElementExpression go.string (Var "$sl1"))), (KeyedElement none (ElementExpression go.string (Var "$sl2")))])))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.path.filepath.Join []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"SkipHashCheck"))) (Var "cfg")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"InitialMmapSize"))) (Var "cfg")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType v3Manager.ty) go!"saveWALAndSnap"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "hardstate" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Let "$v0" (Val #true)
+  (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.string))) (Var "dataDir"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.etcd.server.v3.verify.Config.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"ExactIndex")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"Logger")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v1"))), (KeyedElement (some (KeyField go!"DataDir")) (ElementExpression go.string (Var "$v2")))])))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.server.v3.verify.VerifyIfEnabled []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"restored snapshot"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"path"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"srcDbPath"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl1" (Let "$a0" (Val #(go!"wal-dir"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"walDir"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl2" (Let "$a0" (Val #(go!"data-dir"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "dataDir"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl3" (Let "$a0" (Val #(go!"snap-dir"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"snapDir"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl4" (Let "$a0" (Val #(go!"initial-memory-map-size"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"initialMmapSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Uint64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl2"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl3"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl4")))])))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1"))))))))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetCommit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hardstate"))) (Val #()))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hardstate"))) (Val #()))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType v3Manager.ty) go!"updateCIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))) (Var "$a0")) (Var "$a1"))))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Pair (Var "hardstate") (Var "$r0")))))))))))))
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"MarkCompacted"))) (Var "cfg"))) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"RevisionBump"))) (Var "cfg"))) (Val #(W64 0)))) (Val #false))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"RevisionBump"))) (Var "cfg")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType v3Manager.ty) go!"modifyLatestRevision"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType v3Manager.ty) go!"saveDB"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"restoring snapshot"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"path"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"srcDbPath"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl1" (Let "$a0" (Val #(go!"wal-dir"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"walDir"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl2" (Let "$a0" (Val #(go!"data-dir"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "dataDir"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl3" (Let "$a0" (Val #(go!"snap-dir"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"snapDir"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl4" (Let "$a0" (Val #(go!"initial-memory-map-size"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"initialMmapSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Uint64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl2"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl3"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl4")))])))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"initialMmapSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"skipHashCheck"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"snapDir"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"walDir"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"srcDbPath"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"name"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "walDir")) (Val #(go!"")))))
+  (Let "$r0" (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "dataDir"))
+  (Let "$sl1" (Val #(go!"member"))
+  (Let "$sl2" (Val #(go!"wal"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0"))), (KeyedElement none (ElementExpression go.string (Var "$sl1"))), (KeyedElement none (ElementExpression go.string (Var "$sl2")))])))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.path.filepath.Join []))) (Val #())) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "walDir") (Var "$r0")))))
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "walDir"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.Exist []))) (Val #())) (Var "$a0")))
+  (Let "$r0" (Let "$a0" (Val #(go!"wal-dir %q exists"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "walDir")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "walDir") (Var "$r0")))))))))
+  (If (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "dataDir"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.Exist []))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "dataDir"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.DirEmpty []))) (Val #())) (Var "$a0")))) (Val #false))
+  (Let "$r0" (Let "$a0" (Val #(go!"data-dir %q not empty or could not be read"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "dataDir")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "dataDir")) (Val #(go!"")))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef RestoreConfig.ty go!"Name"))) (Var "cfg"))) (Val #(go!".etcd"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "dataDir") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "dataDir") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty)))) (Pair (Var "$l0") (Var "$r0")))))))))))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty) go!"VerifyBootstrap"))) (Var "srv")) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (Pair (Var "srv") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty))) (Pair (Var "ics") (Var "$r0")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLs.ty))) (Pair (Var "pURLs") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
 /-- go: v3_snapshot.go:348:21 -/
 noncomputable def v3Manager.outDbPath.impl [GooseExts] [GoGlobalContext] : val :=
@@ -942,7 +1255,7 @@ noncomputable def v3Manager.updateCIndex.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.crypto.sha256, pkg_id.encoding.json, pkg_id.fmt, pkg_id.io, pkg_id.os, pkg_id.path.filepath, pkg_id.reflect, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.protobuf.proto, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.client.v3.snapshot, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex, pkg_id.go_etcd_io.etcd.server.v3.storage.backend, pkg_id.go_etcd_io.etcd.server.v3.storage.schema, pkg_id.go_etcd_io.etcd.server.v3.storage.wal, pkg_id.go_etcd_io.etcd.server.v3.storage.wal.walpb, pkg_id.go_etcd_io.raft.v3, pkg_id.go_etcd_io.raft.v3.raftpb]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.crypto.sha256, pkg_id.encoding.json, pkg_id.fmt, pkg_id.io, pkg_id.os, pkg_id.path.filepath, pkg_id.reflect, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.protobuf.proto, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.client.v3.snapshot, pkg_id.go_etcd_io.etcd.server.v3.config, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex, pkg_id.go_etcd_io.etcd.server.v3.storage.backend, pkg_id.go_etcd_io.etcd.server.v3.storage.schema, pkg_id.go_etcd_io.etcd.server.v3.storage.wal, pkg_id.go_etcd_io.etcd.server.v3.storage.wal.walpb, pkg_id.go_etcd_io.etcd.server.v3.verify, pkg_id.go_etcd_io.raft.v3, pkg_id.go_etcd_io.raft.v3.raftpb]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -950,6 +1263,9 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -996,9 +1312,13 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.client.v3.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.client.v3.snapshot.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.config.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -1011,6 +1331,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.verify.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.raft.v3.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -1090,6 +1412,7 @@ class v3Manager.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   set_initialMmapSize : ∀ (x : v3Manager) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet v3Manager.underlying go!"initialMmapSize") (PairV #x #y) (Val #(({ x with initialMmapSize' := y } : v3Manager)))
   method_set : go.MethodSetIs v3Manager.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType v3Manager.ty) [(go!"Restore", (some (go.signature.Signature [RestoreConfig.ty] false [go.error]))), (go!"Save", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.go_etcd_io.etcd.client.v3.Config.ty, go.string] false [go.string, go.error]))), (go!"Status", (some (go.signature.Signature [go.string] false [Status.ty, go.error]))), (go!"go.etcd.io/etcd/etcdutl/v3/snapshot.copyAndVerifyDB", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/etcdutl/v3/snapshot.modifyLatestRevision", (some (go.signature.Signature [go.uint64] false [go.error]))), (go!"go.etcd.io/etcd/etcdutl/v3/snapshot.outDbPath", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/etcdutl/v3/snapshot.saveDB", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/etcdutl/v3/snapshot.saveWALAndSnap", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty), go.error]))), (go!"go.etcd.io/etcd/etcdutl/v3/snapshot.unsafeBumpBucketsRevision", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeWriter.ty, (go.GoType.Named go!"go.etcd.io/etcd/server/v3/storage/mvcc.Revision" []), go.int64] false [(go.GoType.Named go!"go.etcd.io/etcd/server/v3/storage/mvcc.Revision" [])]))), (go!"go.etcd.io/etcd/etcdutl/v3/snapshot.unsafeGetLatestRevision", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReader.ty] false [(go.GoType.Named go!"go.etcd.io/etcd/server/v3/storage/mvcc.Revision" []), go.error]))), (go!"go.etcd.io/etcd/etcdutl/v3/snapshot.unsafeMarkRevisionCompacted", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeWriter.ty, (go.GoType.Named go!"go.etcd.io/etcd/server/v3/storage/mvcc.Revision" [])] false []))), (go!"go.etcd.io/etcd/etcdutl/v3/snapshot.updateCIndex", (some (go.signature.Signature [go.uint64, go.uint64] false [go.error])))]
+  ptr_Restore_unfold : MethodUnfold (go.GoType.PointerType v3Manager.ty) go!"Restore" v3Manager.Restore.impl
   ptr_Save_unfold : MethodUnfold (go.GoType.PointerType v3Manager.ty) go!"Save" v3Manager.Save.impl
   ptr_copyAndVerifyDB_unfold : MethodUnfold (go.GoType.PointerType v3Manager.ty) go!"copyAndVerifyDB" v3Manager.copyAndVerifyDB.impl
   ptr_outDbPath_unfold : MethodUnfold (go.GoType.PointerType v3Manager.ty) go!"outDbPath" v3Manager.outDbPath.impl
@@ -1117,6 +1440,7 @@ attribute [instance] v3Manager.TypeAssumptions.type_repr
   v3Manager.TypeAssumptions.set_initialMmapSize
   v3Manager.TypeAssumptions.method_set
   v3Manager.TypeAssumptions.ptr_method_set
+  v3Manager.TypeAssumptions.ptr_Restore_unfold
   v3Manager.TypeAssumptions.ptr_Save_unfold
   v3Manager.TypeAssumptions.ptr_copyAndVerifyDB_unfold
   v3Manager.TypeAssumptions.ptr_outDbPath_unfold
@@ -1143,22 +1467,98 @@ attribute [instance] Status.TypeAssumptions.type_repr
   Status.TypeAssumptions.method_set
   Status.TypeAssumptions.ptr_method_set
 
-opaque RestoreConfig.nonempty_type : NonemptyType.{0}
-def RestoreConfig : Type := RestoreConfig.nonempty_type.type
-instance RestoreConfig.nonempty : Nonempty RestoreConfig := RestoreConfig.nonempty_type.property
-opaque RestoreConfig.zero_val : ZeroVal RestoreConfig := ⟨Classical.ofNonempty⟩
-attribute [instance] RestoreConfig.zero_val
+structure RestoreConfig [GooseExts] where
+  mk ::
+  SnapshotPath' : GoString
+  Name' : GoString
+  OutputDataDir' : GoString
+  OutputWALDir' : GoString
+  PeerURLs' : GoSlice
+  InitialCluster' : GoString
+  InitialClusterToken' : GoString
+  SkipHashCheck' : Bool
+  InitialMmapSize' : w64
+  RevisionBump' : w64
+  MarkCompacted' : Bool
+
+noncomputable instance RestoreConfig.zero_val [GooseExts] : ZeroVal RestoreConfig :=
+  ⟨RestoreConfig.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def RestoreConfig.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"SnapshotPath" go.string),
+(go.field_decl.FieldDecl go!"Name" go.string),
+(go.field_decl.FieldDecl go!"OutputDataDir" go.string),
+(go.field_decl.FieldDecl go!"OutputWALDir" go.string),
+(go.field_decl.FieldDecl go!"PeerURLs" (go.GoType.SliceType go.string)),
+(go.field_decl.FieldDecl go!"InitialCluster" go.string),
+(go.field_decl.FieldDecl go!"InitialClusterToken" go.string),
+(go.field_decl.FieldDecl go!"SkipHashCheck" go.bool),
+(go.field_decl.FieldDecl go!"InitialMmapSize" go.uint64),
+(go.field_decl.FieldDecl go!"RevisionBump" go.uint64),
+(go.field_decl.FieldDecl go!"MarkCompacted" go.bool)]
+
+@[irreducible] noncomputable def RestoreConfig.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  RestoreConfig.fieldsUnsealed
+
+noncomputable instance equals_unfold_RestoreConfig [GooseExts] [GoGlobalContext] :
+    EqualsUnfold RestoreConfig.fields RestoreConfig.fieldsUnsealed :=
+  ⟨by unfold RestoreConfig.fields; rfl⟩
+
+@[reducible] noncomputable def RestoreConfig.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType RestoreConfig.fields)
 
 class RestoreConfig.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying RestoreConfig.underlying RestoreConfig
   underlying : go.UnderlyingDirectedEq RestoreConfig.ty RestoreConfig.underlying
-  isUnderlying : go.IsUnderlying RestoreConfig.underlying RestoreConfig.underlying
+  get_SnapshotPath : ∀ (x : RestoreConfig), go.IsGoStepPureDetTagged under (StructFieldGet RestoreConfig.underlying go!"SnapshotPath") #x (Val #(x.SnapshotPath'))
+  set_SnapshotPath : ∀ (x : RestoreConfig) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet RestoreConfig.underlying go!"SnapshotPath") (PairV #x #y) (Val #(({ x with SnapshotPath' := y } : RestoreConfig)))
+  get_Name : ∀ (x : RestoreConfig), go.IsGoStepPureDetTagged under (StructFieldGet RestoreConfig.underlying go!"Name") #x (Val #(x.Name'))
+  set_Name : ∀ (x : RestoreConfig) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet RestoreConfig.underlying go!"Name") (PairV #x #y) (Val #(({ x with Name' := y } : RestoreConfig)))
+  get_OutputDataDir : ∀ (x : RestoreConfig), go.IsGoStepPureDetTagged under (StructFieldGet RestoreConfig.underlying go!"OutputDataDir") #x (Val #(x.OutputDataDir'))
+  set_OutputDataDir : ∀ (x : RestoreConfig) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet RestoreConfig.underlying go!"OutputDataDir") (PairV #x #y) (Val #(({ x with OutputDataDir' := y } : RestoreConfig)))
+  get_OutputWALDir : ∀ (x : RestoreConfig), go.IsGoStepPureDetTagged under (StructFieldGet RestoreConfig.underlying go!"OutputWALDir") #x (Val #(x.OutputWALDir'))
+  set_OutputWALDir : ∀ (x : RestoreConfig) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet RestoreConfig.underlying go!"OutputWALDir") (PairV #x #y) (Val #(({ x with OutputWALDir' := y } : RestoreConfig)))
+  get_PeerURLs : ∀ (x : RestoreConfig), go.IsGoStepPureDetTagged under (StructFieldGet RestoreConfig.underlying go!"PeerURLs") #x (Val #(x.PeerURLs'))
+  set_PeerURLs : ∀ (x : RestoreConfig) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet RestoreConfig.underlying go!"PeerURLs") (PairV #x #y) (Val #(({ x with PeerURLs' := y } : RestoreConfig)))
+  get_InitialCluster : ∀ (x : RestoreConfig), go.IsGoStepPureDetTagged under (StructFieldGet RestoreConfig.underlying go!"InitialCluster") #x (Val #(x.InitialCluster'))
+  set_InitialCluster : ∀ (x : RestoreConfig) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet RestoreConfig.underlying go!"InitialCluster") (PairV #x #y) (Val #(({ x with InitialCluster' := y } : RestoreConfig)))
+  get_InitialClusterToken : ∀ (x : RestoreConfig), go.IsGoStepPureDetTagged under (StructFieldGet RestoreConfig.underlying go!"InitialClusterToken") #x (Val #(x.InitialClusterToken'))
+  set_InitialClusterToken : ∀ (x : RestoreConfig) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet RestoreConfig.underlying go!"InitialClusterToken") (PairV #x #y) (Val #(({ x with InitialClusterToken' := y } : RestoreConfig)))
+  get_SkipHashCheck : ∀ (x : RestoreConfig), go.IsGoStepPureDetTagged under (StructFieldGet RestoreConfig.underlying go!"SkipHashCheck") #x (Val #(x.SkipHashCheck'))
+  set_SkipHashCheck : ∀ (x : RestoreConfig) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet RestoreConfig.underlying go!"SkipHashCheck") (PairV #x #y) (Val #(({ x with SkipHashCheck' := y } : RestoreConfig)))
+  get_InitialMmapSize : ∀ (x : RestoreConfig), go.IsGoStepPureDetTagged under (StructFieldGet RestoreConfig.underlying go!"InitialMmapSize") #x (Val #(x.InitialMmapSize'))
+  set_InitialMmapSize : ∀ (x : RestoreConfig) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet RestoreConfig.underlying go!"InitialMmapSize") (PairV #x #y) (Val #(({ x with InitialMmapSize' := y } : RestoreConfig)))
+  get_RevisionBump : ∀ (x : RestoreConfig), go.IsGoStepPureDetTagged under (StructFieldGet RestoreConfig.underlying go!"RevisionBump") #x (Val #(x.RevisionBump'))
+  set_RevisionBump : ∀ (x : RestoreConfig) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet RestoreConfig.underlying go!"RevisionBump") (PairV #x #y) (Val #(({ x with RevisionBump' := y } : RestoreConfig)))
+  get_MarkCompacted : ∀ (x : RestoreConfig), go.IsGoStepPureDetTagged under (StructFieldGet RestoreConfig.underlying go!"MarkCompacted") #x (Val #(x.MarkCompacted'))
+  set_MarkCompacted : ∀ (x : RestoreConfig) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet RestoreConfig.underlying go!"MarkCompacted") (PairV #x #y) (Val #(({ x with MarkCompacted' := y } : RestoreConfig)))
   method_set : go.MethodSetIs RestoreConfig.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType RestoreConfig.ty) []
 
 attribute [instance] RestoreConfig.TypeAssumptions.type_repr
   RestoreConfig.TypeAssumptions.underlying
-  RestoreConfig.TypeAssumptions.isUnderlying
+  RestoreConfig.TypeAssumptions.get_SnapshotPath
+  RestoreConfig.TypeAssumptions.set_SnapshotPath
+  RestoreConfig.TypeAssumptions.get_Name
+  RestoreConfig.TypeAssumptions.set_Name
+  RestoreConfig.TypeAssumptions.get_OutputDataDir
+  RestoreConfig.TypeAssumptions.set_OutputDataDir
+  RestoreConfig.TypeAssumptions.get_OutputWALDir
+  RestoreConfig.TypeAssumptions.set_OutputWALDir
+  RestoreConfig.TypeAssumptions.get_PeerURLs
+  RestoreConfig.TypeAssumptions.set_PeerURLs
+  RestoreConfig.TypeAssumptions.get_InitialCluster
+  RestoreConfig.TypeAssumptions.set_InitialCluster
+  RestoreConfig.TypeAssumptions.get_InitialClusterToken
+  RestoreConfig.TypeAssumptions.set_InitialClusterToken
+  RestoreConfig.TypeAssumptions.get_SkipHashCheck
+  RestoreConfig.TypeAssumptions.set_SkipHashCheck
+  RestoreConfig.TypeAssumptions.get_InitialMmapSize
+  RestoreConfig.TypeAssumptions.set_InitialMmapSize
+  RestoreConfig.TypeAssumptions.get_RevisionBump
+  RestoreConfig.TypeAssumptions.set_RevisionBump
+  RestoreConfig.TypeAssumptions.get_MarkCompacted
+  RestoreConfig.TypeAssumptions.set_MarkCompacted
   RestoreConfig.TypeAssumptions.method_set
   RestoreConfig.TypeAssumptions.ptr_method_set
 
@@ -1180,14 +1580,17 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
   import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
   import_fileutil_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions
+  import_types_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.Assumptions
   import_clientv3_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions
   import_snapshot_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.snapshot.Assumptions
+  import_config_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.config.Assumptions
   import_membership_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions
   import_cindex_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions
   import_backend_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Assumptions
   import_schema_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.schema.Assumptions
   import_wal_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.Assumptions
   import_walpb_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions
+  import_verify_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.verify.Assumptions
   import_raft_Assumption : _root_.Perennial.go_etcd_io.raft.v3.Assumptions
   import_raftpb_Assumption : _root_.Perennial.go_etcd_io.raft.v3.raftpb.Assumptions
 
@@ -1208,14 +1611,17 @@ attribute [instance] Assumptions.Manager_instance
   Assumptions.import_proto_Assumption
   Assumptions.import_etcdserverpb_Assumption
   Assumptions.import_fileutil_Assumption
+  Assumptions.import_types_Assumption
   Assumptions.import_clientv3_Assumption
   Assumptions.import_snapshot_Assumption
+  Assumptions.import_config_Assumption
   Assumptions.import_membership_Assumption
   Assumptions.import_cindex_Assumption
   Assumptions.import_backend_Assumption
   Assumptions.import_schema_Assumption
   Assumptions.import_wal_Assumption
   Assumptions.import_walpb_Assumption
+  Assumptions.import_verify_Assumption
   Assumptions.import_raft_Assumption
   Assumptions.import_raftpb_Assumption
 

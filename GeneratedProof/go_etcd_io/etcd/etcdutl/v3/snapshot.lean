@@ -8,14 +8,17 @@ public import GeneratedProof.encoding.json
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
+public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.types
 public import GeneratedProof.go_etcd_io.etcd.client.v3
 public import GeneratedProof.go_etcd_io.etcd.client.v3.snapshot
+public import GeneratedProof.go_etcd_io.etcd.server.v3.config
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.membership
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.cindex
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.backend
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.schema
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal.walpb
+public import GeneratedProof.go_etcd_io.etcd.server.v3.verify
 public import GeneratedProof.go_etcd_io.raft.v3
 public import GeneratedProof.go_etcd_io.raft.v3.raftpb
 public import GeneratedProof.go_uber_org.zap
@@ -244,12 +247,203 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.etcdutl.v3.snapshot.Assumptions]
 
 noncomputable instance RestoreConfig_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig where
+  typedPointstoDef l v dq := iprop(
+    "SnapshotPath" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"SnapshotPath" l) v.SnapshotPath' dq ∗
+    "Name" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"Name" l) v.Name' dq ∗
+    "OutputDataDir" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"OutputDataDir" l) v.OutputDataDir' dq ∗
+    "OutputWALDir" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"OutputWALDir" l) v.OutputWALDir' dq ∗
+    "PeerURLs" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"PeerURLs" l) v.PeerURLs' dq ∗
+    "InitialCluster" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialCluster" l) v.InitialCluster' dq ∗
+    "InitialClusterToken" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialClusterToken" l) v.InitialClusterToken' dq ∗
+    "SkipHashCheck" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"SkipHashCheck" l) v.SkipHashCheck' dq ∗
+    "InitialMmapSize" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialMmapSize" l) v.InitialMmapSize' dq ∗
+    "RevisionBump" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"RevisionBump" l) v.RevisionBump' dq ∗
+    "MarkCompacted" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"MarkCompacted" l) v.MarkCompacted' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance RestoreConfig_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance RestoreConfig_access_load_SnapshotPath (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"SnapshotPath" l) v.SnapshotPath' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"SnapshotPath" l) v.SnapshotPath' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_store_SnapshotPath (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (SnapshotPath' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"SnapshotPath" l) v.SnapshotPath' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"SnapshotPath" l) SnapshotPath' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with SnapshotPath' := SnapshotPath' } : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_load_Name (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"Name" l) v.Name' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"Name" l) v.Name' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_store_Name (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (Name' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"Name" l) v.Name' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"Name" l) Name' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Name' := Name' } : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_load_OutputDataDir (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"OutputDataDir" l) v.OutputDataDir' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"OutputDataDir" l) v.OutputDataDir' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_store_OutputDataDir (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (OutputDataDir' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"OutputDataDir" l) v.OutputDataDir' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"OutputDataDir" l) OutputDataDir' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with OutputDataDir' := OutputDataDir' } : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_load_OutputWALDir (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"OutputWALDir" l) v.OutputWALDir' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"OutputWALDir" l) v.OutputWALDir' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_store_OutputWALDir (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (OutputWALDir' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"OutputWALDir" l) v.OutputWALDir' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"OutputWALDir" l) OutputWALDir' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with OutputWALDir' := OutputWALDir' } : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_load_PeerURLs (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"PeerURLs" l) v.PeerURLs' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"PeerURLs" l) v.PeerURLs' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_store_PeerURLs (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (PeerURLs' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"PeerURLs" l) v.PeerURLs' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"PeerURLs" l) PeerURLs' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with PeerURLs' := PeerURLs' } : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_load_InitialCluster (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialCluster" l) v.InitialCluster' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialCluster" l) v.InitialCluster' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_store_InitialCluster (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (InitialCluster' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialCluster" l) v.InitialCluster' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialCluster" l) InitialCluster' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with InitialCluster' := InitialCluster' } : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_load_InitialClusterToken (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialClusterToken" l) v.InitialClusterToken' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialClusterToken" l) v.InitialClusterToken' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_store_InitialClusterToken (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (InitialClusterToken' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialClusterToken" l) v.InitialClusterToken' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialClusterToken" l) InitialClusterToken' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with InitialClusterToken' := InitialClusterToken' } : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_load_SkipHashCheck (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"SkipHashCheck" l) v.SkipHashCheck' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"SkipHashCheck" l) v.SkipHashCheck' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_store_SkipHashCheck (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (SkipHashCheck' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"SkipHashCheck" l) v.SkipHashCheck' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"SkipHashCheck" l) SkipHashCheck' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with SkipHashCheck' := SkipHashCheck' } : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_load_InitialMmapSize (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialMmapSize" l) v.InitialMmapSize' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialMmapSize" l) v.InitialMmapSize' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_store_InitialMmapSize (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (InitialMmapSize' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialMmapSize" l) v.InitialMmapSize' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"InitialMmapSize" l) InitialMmapSize' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with InitialMmapSize' := InitialMmapSize' } : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_load_RevisionBump (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"RevisionBump" l) v.RevisionBump' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"RevisionBump" l) v.RevisionBump' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_store_RevisionBump (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (RevisionBump' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"RevisionBump" l) v.RevisionBump' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"RevisionBump" l) RevisionBump' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with RevisionBump' := RevisionBump' } : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_load_MarkCompacted (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"MarkCompacted" l) v.MarkCompacted' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"MarkCompacted" l) v.MarkCompacted' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance RestoreConfig_access_store_MarkCompacted (l : Loc) (v : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (MarkCompacted' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"MarkCompacted" l) v.MarkCompacted' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig go!"MarkCompacted" l) MarkCompacted' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MarkCompacted' := MarkCompacted' } : go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end RestoreConfig
