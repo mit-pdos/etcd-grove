@@ -21,7 +21,6 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/encoding/gzip"
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/wrapperspb"
@@ -29,13 +28,13 @@ import (
 
 var bidi = grpc.StreamDesc{ClientStreams: true, ServerStreams: true}
 
-func start(t testing.TB, desc grpc.StreamDesc, h grpc.StreamHandler) (*grpc.Server, string) {
+func start(t testing.TB, desc grpc.StreamDesc, h grpc.StreamHandler, so ...grpc.ServerOption) (*grpc.Server, string) {
 	t.Helper()
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := grpc.NewServer()
+	s := grpc.NewServer(so...)
 	desc.StreamName, desc.Handler = "B", h
 	s.RegisterService(&grpc.ServiceDesc{ServiceName: "S", HandlerType: (*any)(nil), Streams: []grpc.StreamDesc{desc}}, struct{}{})
 	go s.Serve(lis)
@@ -180,8 +179,12 @@ func TestHandlerPanics(t *testing.T) {
 
 // TestOutsideNewClient: settings that panic and that the contracts exclude: the first three by NewClient's only
 // (the connection predicate does not say so), the last by the call options' (grpcScalarOptTys, no default options).
+// The model (tag grpcmodel) has no buffers, so the two sizes are harmless there.
 func TestOutsideNewClient(t *testing.T) {
 	for mode, want := range map[string]string{"write": "makeslice", "read": "makeslice", "credsPanic": "panic: creds", "retryBuffer": "nil pointer dereference"} {
+		if model && (mode == "write" || mode == "read") {
+			continue
+		}
 		if out, err := child(mode).CombinedOutput(); err == nil || !strings.Contains(string(out), want) {
 			t.Errorf("%s: no panic: %v\n%s", mode, err, out)
 		}
@@ -196,6 +199,9 @@ func TestWrapped(t *testing.T) {
 	if err == nil || fmt.Sprintf("%T", err) == "*status.Error" {
 		t.Error("credentials: not wrapped")
 	}
+	if model { // a retry policy is not modelled
+		return
+	}
 	c := dial(t, a, grpc.WithDefaultServiceConfig(`{"methodConfig":[{"name":[{}],"retryPolicy":{"maxAttempts":2,"initialBackoff":"0.001s","maxBackoff":"0.001s","backoffMultiplier":1,"retryableStatusCodes":["UNAVAILABLE"]}}]}`))
 	cs, err := c.NewStream(context.Background(), &bidi, "/S/B")
 	if err != nil {
@@ -208,6 +214,12 @@ func TestWrapped(t *testing.T) {
 	}
 }
 
+// optCase is a call option, and whether a call with it succeeds.
+type optCase struct {
+	o  grpc.CallOption
+	ok bool
+}
+
 // TestCompression: the call options that name a compressor or a codec, registered or not.
 func TestCompression(t *testing.T) {
 	_, a := start(t, bidi, func(_ any, ss grpc.ServerStream) error {
@@ -217,12 +229,9 @@ func TestCompression(t *testing.T) {
 		return sendN(ss, 3)
 	})
 	c := dial(t, a)
-	for _, x := range []struct {
-		o  grpc.CallOption
-		ok bool
-	}{{grpc.UseCompressor(gzip.Name), true}, {grpc.UseCompressor("none-such"), false}, {grpc.CallContentSubtype("proto"), true},
+	for _, x := range append(compressors, []optCase{{grpc.CallContentSubtype("proto"), true},
 		{grpc.CallContentSubtype("none-such"), false}, {grpc.MaxCallRecvMsgSize(-1), false}, {grpc.MaxCallSendMsgSize(-1), false},
-		{grpc.StaticMethod(), true}, {grpc.WaitForReady(true), true}} {
+		{grpc.StaticMethod(), true}, {grpc.WaitForReady(true), true}}...) {
 		cs, err := c.NewStream(context.Background(), &bidi, "/S/B", x.o)
 		n := 0
 		if err == nil {
@@ -295,11 +304,22 @@ func TestGracefulStop(t *testing.T) {
 			return sendN(ss, 5)
 		})
 		c := dial(t, a)
-		// The connection is up before the race: a stream that ends with an error (its request is not sent).
-		if cs, err := c.NewStream(context.Background(), &bidi, "/S/B"); err != nil {
-			t.Fatal(err)
-		} else if cs.CloseSend(); cs.RecvMsg(new(wrapperspb.StringValue)) == nil {
-			t.Error("a message without a request")
+		// The connection is up before the race: a stream whose handler ran, its request not sent. (One try, but
+		// for the model with random choices, GRPC_MODEL_CHOOSE=random, which may refuse the first ones.)
+		for try := 0; ; try++ {
+			cs, err := c.NewStream(context.Background(), &bidi, "/S/B")
+			if err == nil {
+				cs.CloseSend()
+				if err = cs.RecvMsg(new(wrapperspb.StringValue)); err == nil {
+					t.Error("a message without a request")
+				}
+			}
+			if status.Code(err) == codes.Unknown { // the handler's io.EOF
+				break
+			}
+			if !model || try == 1000 {
+				t.Fatal(err)
+			}
 		}
 		var wg sync.WaitGroup
 		for i := range 16 {
