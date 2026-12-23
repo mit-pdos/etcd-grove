@@ -31,9 +31,9 @@ theorem proto.MarshalIRR.wp_proof [_root_.Perennial.google_golang_org.protobuf.p
     [_root_.Perennial.errors.Assumptions]
     (wp_Error : models_lab.pbcodec.Error.Error.spec (GF := GF) (hG := hG)) :
     proto.MarshalIRR.spec (GF := GF) (hG := hG) := by
-  intro p c rq hr hrq hdepth
-  iintro %Φ Hpre HΦ
-  iapply (proto.MarshalIRR.coreOk p c rq hr hrq hdepth) $$ Hpre
+  intro p c rq hr hrq hdepth _
+  iintro %Φ ⟨Hp, -, Hc⟩ HΦ
+  iapply (proto.MarshalIRR.coreOk p c rq hr hrq hdepth) $$ [$Hp $Hc]
   inext
   iintro %d %err Hor
   iapply HΦ

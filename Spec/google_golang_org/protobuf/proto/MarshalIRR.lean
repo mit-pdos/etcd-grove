@@ -176,7 +176,12 @@ abbrev proto.MarshalIRR.spec : Prop :=
   -- (2026-10-31, `axiom/txn-nested-wire`'s attack 9) the request within protobuf-go's recursion
   -- limit (`apply.irrDepthOk`): a deeper one is encoded but does not decode
   apply.irrDepthOk rq →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ EtcdPb.irrRoC p c }}
+  -- (landing B1 of #91, 2026-12-23) the encoding below Go's largest allocation (linux/amd64): `Marshal` allocates its
+  -- size, and `make` panics from `2 ^ 48` bytes on (as `proto.MarshalPb.spec`)
+  EtcdPb.irrSize c < 2 ^ 48 →
+  -- `context` initialized: the error is neither of its two error values, and `proto` does not import it
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗ EtcdPb.irrRoC p c }}
     (App (Val (@! google_golang_org.protobuf.proto.Marshal))
       (Val #(interface.mkOk (go.GoType.PointerType etcdserverpb.InternalRaftRequest.ty) #p)))
   {{ (d : GoSlice) (err : GoInterface), RET (PairV #d #err);
