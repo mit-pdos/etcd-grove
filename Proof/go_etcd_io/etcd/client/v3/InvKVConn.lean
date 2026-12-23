@@ -882,10 +882,12 @@ instance txnRespMsg_persistent (l : Loc) (m : TxnRespM) :
 namespace client
 
 /-- **The `*mvccpb.KeyValue` `l` holds `v`, its `Key` field owned** (`txn.kvIs` but the `Key` field at
-`1`; the key's bytes read-only). -/
+`1`; the key's bytes read-only), with the key slice's spare capacity (#102 item 8, 2026-12-22: `append(kv.Key, 0)`
+writes there, `client/v3/mirror`'s `SyncBase`; the decoder allocates each key's bytes for it alone). -/
 def kvIsK (l : Loc) (v : EtcdKv) : IProp GF :=
   iprop(∃ keySl valSl : GoSlice,
     structFieldRef mvccpb.KeyValue go!"Key" l ↦ keySl ∗ keySl ↦*□ v.key ∗
+    ownSliceCap w8 keySl (DFrac.own 1) ∗
     structFieldRef mvccpb.KeyValue go!"CreateRevision" l ↦□ v.createRev ∗
     structFieldRef mvccpb.KeyValue go!"ModRevision" l ↦□ v.modRev ∗
     structFieldRef mvccpb.KeyValue go!"Version" l ↦□ v.version ∗
@@ -987,7 +989,7 @@ open Iris.ProofMode
 
 theorem kvIsK_persist (l : Loc) (v : EtcdKv) : kvIsK (GF := GF) l v ⊢ |==> txn.kvIs l v := by
   unfold kvIsK txn.kvIs
-  iintro ⟨%ks, %vs, Hk, #H1, #H2, #H3, #H4, #H5, #H6, #H7, %Hn⟩
+  iintro ⟨%ks, %vs, Hk, #H1, -, #H2, #H3, #H4, #H5, #H6, #H7, %Hn⟩
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hk with #Hk
   imodintro
   iexists ks, vs
@@ -1164,6 +1166,92 @@ def rangeRespKvsOwn (l : Loc) (m : RangeRespM) : IProp GF :=
 `Range` call returns (`rangeCallOut`); `rangeRespMsgO_persist` gives `rangeRespMsg`. -/
 def rangeRespMsgO (l : Loc) (m : RangeRespM) : IProp GF :=
   iprop(rangeRespRecv l m ∗ rangeRespKvsOwn l m)
+
+/-- The spare capacity of the key slice of the `*mvccpb.KeyValue` `p` (`client.kvIsK`'s, once the message is
+frozen): what `append(p.Key, …)` may write. -/
+def kvKeyCap (p : Loc) : IProp GF :=
+  iprop(∃ ksl : GoSlice, structFieldRef mvccpb.KeyValue go!"Key" p ↦□ ksl ∗ ownSliceCap w8 ksl (DFrac.own 1))
+
+theorem client.kvIsK_freeze (p : Loc) (v : EtcdKv) :
+    client.kvIsK (GF := GF) p v ⊢ |==> (txn.kvIs p v ∗ kvKeyCap p) := by
+  unfold client.kvIsK txn.kvIs kvKeyCap
+  iintro ⟨%ks, %vs, Hk, #H1, Hcap, #H2, #H3, #H4, #H5, #H6, #H7, %Hn⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hk with #Hk
+  imodintro
+  isplitr
+  · iexists ks, vs
+    iframe #
+    ipureintro; exact Hn
+  · iexists ks
+    iframe Hk Hcap
+
+/-- **Freezing a reply's key-values keeps their keys' spare capacity** (`kvsIsK_persist` drops it). -/
+theorem client.kvsIsK_freeze : ∀ (ps : List Loc) (kvs : List EtcdKv),
+    client.kvsIsK (GF := GF) ps kvs ⊢ |==> (txn.kvsIs ps kvs ∗ [∗list] p ∈ ps, kvKeyCap p)
+  | [], [] => by
+    unfold client.kvsIsK txn.kvsIs
+    iintro -
+    imodintro
+    isplitl
+    · isplitr
+      · ipureintro; rfl
+      imodintro
+      iintro %i %p %v %Hp
+      simp at Hp
+    · iapply BigSepL.bigSepL_nil.2; itrivial
+  | p :: ps, v :: vs => by
+    iintro H
+    unfold client.kvsIsK
+    icases H with ⟨H1, H2⟩
+    imod client.kvIsK_freeze p v $$ H1 with ⟨#H1, Hc1⟩
+    ihave H2' : iprop(client.kvsIsK (GF := GF) ps vs) $$ [H2]
+    · unfold client.kvsIsK; iexact H2
+    imod client.kvsIsK_freeze ps vs $$ H2' with ⟨#H2, Hc2⟩
+    imodintro
+    isplitr [Hc1 Hc2]
+    · unfold txn.kvsIs
+      icases H2 with ⟨%Hl, #H2⟩
+      isplitr
+      · ipureintro; simp [Hl]
+      imodintro
+      iintro %i %q %w %Hq %Hw
+      cases i with
+      | zero =>
+        simp at Hq Hw
+        subst Hq Hw
+        iexact H1
+      | succ i =>
+        simp at Hq Hw
+        ispecialize H2 $$ %i %q %w %Hq %Hw
+        iexact H2
+    · iapply BigSepL.bigSepL_cons.2
+      iframe Hc1 Hc2
+  | [], _ :: _ => by
+    unfold client.kvsIsK; iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | _ :: _, [] => by
+    unfold client.kvsIsK; iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+
+/-- **The spare capacities of the keys of a frozen `*pb.RangeResponse` `l`**, one per key-value. -/
+def rangeRespKeyCaps (l : Loc) : IProp GF :=
+  iprop(∃ (sl : GoSlice) (ps : List Loc),
+    structFieldRef etcdserverpb.RangeResponse go!"Kvs" l ↦□ sl ∗ sl ↦*□ ps ∗ [∗list] p ∈ ps, kvKeyCap p)
+
+/-- **Freezing an owned reply, its keys' spare capacity kept** (#102 item 8: `client/v3/mirror`'s `SyncBase`
+hands the reply out, then appends to its last key). -/
+theorem rangeRespMsgO_freeze (l : Loc) (m : RangeRespM) :
+    rangeRespMsgO (GF := GF) l m ⊢ |==> (rangeRespMsg l m ∗ rangeRespKeyCaps l) := by
+  unfold rangeRespMsgO rangeRespRecv rangeRespKvsOwn rangeRespMsg rangeRespKeyCaps
+  iintro ⟨⟨%Hnn, %h, #HH, #Hh, #HM, #HC⟩, %sl, %ps, #HK, Hsl, Hkvs⟩
+  imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
+  imod client.kvsIsK_freeze ps m.kvs $$ Hkvs with ⟨#Hkvs, Hcaps⟩
+  imodintro
+  isplitr [Hcaps]
+  · isplitr
+    · ipureintro; exact Hnn
+    iexists h, sl, ps
+    iframe #
+  · iexists sl, ps
+    iframe HK Hsl Hcaps
 
 theorem rangeRespMsgO_persist (l : Loc) (m : RangeRespM) :
     rangeRespMsgO (GF := GF) l m ⊢ |==> rangeRespMsg l m := by

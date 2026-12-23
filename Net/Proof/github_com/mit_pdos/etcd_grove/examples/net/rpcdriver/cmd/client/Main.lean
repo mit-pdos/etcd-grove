@@ -32,7 +32,7 @@ variable [π : NetProtoGS]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-theorem wp_main
+theorem main.wp_proof
     (wp_Register : github_com.mit_pdos.etcd_grove.examples.net.rpcdriver.Register.spec (GF := GF) (hG := hG))
     (wp_Client : github_com.mit_pdos.etcd_grove.examples.net.rpcdriver.Client.spec (GF := GF) (hG := hG))
     (γid reg : GName) :

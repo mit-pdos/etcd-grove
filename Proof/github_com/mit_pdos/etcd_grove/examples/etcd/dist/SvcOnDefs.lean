@@ -335,7 +335,7 @@ def etcdRangeSpecVOn (Γ : DistView) (mid : w64) :
       (□ ∀ d, (⌜o.base.serializable = false⌝ →
         refusalWhyV Γ L₀ (auth.mdTokenOf md) [(o.key, o.base.rangeEnd, .read)] d) -∗ Ψe d) ∗
       (⌜Q = fun _ => iprop(True)⌝ ∨ (⌜o.base.serializable = false⌝ ∗ kvReadAu Γ.kv Q)) ∗
-      ∀ m : RangeRespM, rangeStOkV o Q m -∗ rangeAuthedV Γ mid L₀ (auth.mdTokenOf md) o -∗ Φ m)
+      ∀ m : RangeRespM, rangeStOkV Γ.kv o Q m -∗ rangeAuthedV Γ mid L₀ (auth.mdTokenOf md) o -∗ Φ m)
 
 /-! ### From `AuthOnLease` -/
 

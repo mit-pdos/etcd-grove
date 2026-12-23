@@ -437,8 +437,8 @@ theorem etcdRangeSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AE
       iapply (rangeErrReply_compactedV E γr (W64 0) [] o Q hq) $$ Hr
   iintro %m #Hm -
   iapply Hk
-  iapply (rangeStOk_V o Q m)
-  iapply (rangeAns_st hrb [srvV E γr cid mid] (W64 0) [] o Q m)
+  iapply (rangeStOk_V γk o Q m)
+  iapply (rangeAns_st hrb [srvV E γr cid mid] γk (srvV_same hk E cid mid) (W64 0) [] o Q m)
   iunfold rangeAns
   iexists srvV E γr cid mid
   simp only [srvV]

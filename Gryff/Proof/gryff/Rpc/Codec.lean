@@ -17,7 +17,7 @@ needs are the codec lemmas below, proved in `CodecProof.lean` (`gryffCodecLaws`)
 * the server side (Net's `methodOk`: `argDec` of a deposit's argument bytes, `callRet`'s
   encoding of the reply): `decA_*` of the arguments into the fresh value `NewArg()` allocates, and
   `enc_*` of the replies `Call` filled in;
-* the receivers (`rcv_Master`, `rcv_Replica`): `rpcReceiver` of a `*masterlib.Master` or a
+* the receivers (`gryffnet.rpcReceiver.wp_proofRcvMaster`, `gryffnet.rpcReceiver.wp_proofRcvReplica`): `rpcReceiver` of a `*masterlib.Master` or a
   `*gryff.Replica` builds the `Receiver` whose methods meet a method spec `S`, given each method's
   `NewArg` obligation (`newArgOk`, dsv-craq's `Netrpc/Bindings.lean`), which the servers' proofs
   give (`Server/*`, `B/*`); `newArg_unused` gives it for a method no deposit names

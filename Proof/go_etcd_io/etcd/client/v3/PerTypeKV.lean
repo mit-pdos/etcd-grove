@@ -212,7 +212,7 @@ theorem treeWp_kvK (v : EtcdKv) (Φ : val → IProp GF) :
   iapply (treeWp_ptr_fupd (V := mvccpb.KeyValue))
   simp only [treeWp, treeWpL]
   iapply treeWp_bytes
-  iintro %ksl %Hks Hks -
+  iintro %ksl %Hks Hks Hcap
   repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
   iapply treeWp_bytes
   iintro %vsl %Hvs Hvs -
@@ -239,7 +239,7 @@ theorem treeWp_kvK (v : EtcdKv) (Φ : val → IProp GF) :
   iapply H
   unfold client.kvIsK
   iexists ksl, vsl
-  iframe HK Hks HC HM HV HVa Hvs HL
+  iframe HK Hks Hcap HC HM HV HVa Hvs HL
   try (ipureintro; exact Hnn)
 
 theorem kvsIsK_of_sepL2 (kvs : List EtcdKv) (ps : List Loc) :

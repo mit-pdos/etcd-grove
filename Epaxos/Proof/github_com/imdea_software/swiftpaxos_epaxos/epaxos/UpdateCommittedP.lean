@@ -56,7 +56,7 @@ theorem instAtP_status (γ : EpNames) (i : Nat) (inst : InstId → Option InstRe
     iframe Hy Hrest
     ipureintro; exact Hyf
 
-theorem wp_updateCommittedP (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs)
+theorem Replica.updateCommitted.wp_proofP (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs)
     (Rext : IProp GF) (σ : RState) (q : w32) (hq : 0 ≤ zz q ∧ zz q < nR)
     (hib : instBounds σ.inst) (hcb : cutBounds σ.committedUpTo)
     (P : InstId → Loc → IProp GF) (hP : StatusReadable σ.inst P) :

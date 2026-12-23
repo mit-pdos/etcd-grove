@@ -129,7 +129,7 @@ theorem boot_cmap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
 
 omit hk in
 /-- `NewGhost()` (GHOST): a new ghost, its mutex at its zero value, its prophecy fresh. -/
-theorem client_wp_NewGhost [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem client.NewGhost.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     {{ True }} (App (Val (@! github_com.imdea_software.swiftpaxos.client.NewGhost)) (Val #()))
     {{ (g : Loc), RET #g; ∃ (p : proph_id) (pvs : List val), ⌜g ≠ null⌝ ∗
         structFieldRef github_com.imdea_software.swiftpaxos.client.Ghost go!"p" g ↦ p ∗
@@ -195,7 +195,7 @@ local macro "client_post" : tactic => `(tactic| (
   try wp_auto
   wp_apply errors.wp_initialize' _ (wfO_errors hk bootSW (by decide)) $$ Hown as ⟨Hown, #Hc20⟩
   try wp_auto
-  wp_apply client_wp_NewGhost as %g ⟨%p, %pvs, %Hgn, Hgp, Hgmu, Hpr⟩
+  wp_apply client.NewGhost.wp_proof as %g ⟨%p, %pvs, %Hgn, Hgp, Hgmu, Hpr⟩
   try wp_auto))
 
 set_option hygiene false in
@@ -222,7 +222,7 @@ local macro "client_post_G" : tactic => `(tactic| (
   try wp_auto
   wp_apply errors.wp_initialize' _ (wf_errors hk) $$ Hown as ⟨Hown, #Hc20⟩
   try wp_auto
-  wp_apply client_wp_NewGhost as %g ⟨%p, %pvs, %Hgn, Hgp, Hgmu, Hpr⟩
+  wp_apply client.NewGhost.wp_proof as %g ⟨%p, %pvs, %Hgn, Hgp, Hgmu, Hpr⟩
   try wp_auto))
 
 set_option maxHeartbeats 4000000 in

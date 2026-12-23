@@ -26,7 +26,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [store.kv.Assumptions] [store.Assumptions]
 
-theorem wp_Write (p : Loc) (γs : GName) (k : GoString) (sl : GoSlice) (x : GoString) (v : w64) :
+theorem kv.KV.Write.wp_proof (p : Loc) (γs : GName) (k : GoString) (sl : GoSlice) (x : GoString) (v : w64) :
     isKV (hG := hG) p γs ⊢ sl ↦*□ x -∗
       <<{ ∀∀ S, storeOwn γs 1 S }>>
         (App (App (App (Val #(methods (go.GoType.PointerType store.kv.KV.ty) go!"Write" #p))

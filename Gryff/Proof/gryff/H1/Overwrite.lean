@@ -33,7 +33,7 @@ variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wi
 variable [binA : wire.BinaryVarintHyps GF]
 variable [strconvA : strconv.Assumptions] -- N-5
 
-theorem GryffParticipant.wp_GetStoreMetadata_int (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
+theorem GryffParticipant.GetStoreMetadata.wp_proofInt (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (smR owR : Loc) (sm : GMap w64 Loc) (tag : model.Tag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗
         partiFix pa ip k smR owR ∗ smR ↦$ sm ∗ storeRep sm tag }}
@@ -112,7 +112,7 @@ theorem GryffParticipant.wp_GetStoreMetadata_int (pa : Loc) (ip : GoInterface) (
 
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
-theorem GryffParticipant.wp_HandleOverwrite_int (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
+theorem GryffParticipant.HandleOverwrite.wp_proofInt (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (smR owR : Loc) (sm : GMap w64 Loc) (V : w64 → IProp GF) (vt : model.ValTag)
     (v : w64) (tp : Loc) (gt : src.gryffproto.Tag) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗
@@ -128,10 +128,10 @@ theorem GryffParticipant.wp_HandleOverwrite_int (pa : Loc) (ip : GoInterface) (k
   iclear Hip
   icases (partiFix_open pa ip k smR owR).1 $$ Hfix with ⟨#Hid, #Hipf, #Hnc, #Hstp, #Howp⟩
   wp_auto
-  wp_apply GryffParticipant.wp_GetStoreMetadata_int $$ [$Hfix $Hsm $Hst]
+  wp_apply GryffParticipant.GetStoreMetadata.wp_proofInt $$ [$Hfix $Hsm $Hst]
     as %md ⟨%tp0, %gt0, %Htag0, #Htp0, Hmd, Hsm, Hback, Hins, %Hmd0⟩
   icases storeMeta_acc _ _ $$ Hmd with ⟨HmdT, HmdB⟩
-  wp_apply Tag.wp_LessThan $$ [$Htp0] as -
+  wp_apply Tag.LessThan.wp_proof $$ [$Htp0] as -
   simp only [specT]
   cases hlt : (tagOf gt0).lt (tagOf gt)
   · wp_auto

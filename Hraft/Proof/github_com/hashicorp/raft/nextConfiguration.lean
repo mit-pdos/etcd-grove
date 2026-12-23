@@ -193,7 +193,7 @@ theorem nextConfiguration.nodup_length_le {α : Type} [DecidableEq α] (l S : Li
 /-- (helper) `(*Configuration).Clone` (its code, as `Configuration.Clone.wp_proof`), also giving the
 copy's capacity (the frozen `Configuration.Clone.spec` drops it; `nextConfiguration` appends to the
 copy). -/
-theorem nextConfiguration.wp_Clone_cap (p : Loc) (c : Configuration) (ss : List Server) (dq dq' : DFrac) :
+theorem nextConfiguration.Configuration.Clone.wp_proofCap (p : Loc) (c : Configuration) (ss : List Server) (dq dq' : DFrac) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ p ↦{dq'} c ∗ c.Servers' ↦*{dq} ss }}
     (App (Val (p @!! go.GoType.PointerType Configuration.ty @!! go!"Clone")) (Val #()))
   {{ (c' : Configuration), RET #c'; p ↦{dq'} c ∗ c.Servers' ↦*{dq} ss ∗ c'.Servers' ↦* ss ∗
@@ -267,7 +267,7 @@ theorem github_com.hashicorp.raft.nextConfiguration.wp_proof
       iexact HΨ
     · ipureintro; exact ⟨e2, rfl⟩
   wp_auto
-  wp_apply (nextConfiguration.wp_Clone_cap current_ptr c ss dq (DFrac.own 1)) $$ [$current $Hs]
+  wp_apply (nextConfiguration.Configuration.Clone.wp_proofCap current_ptr c ss dq (DFrac.own 1)) $$ [$current $Hs]
     as %c1 ⟨current, Hs, Hc1, Hcap⟩
   try wp_auto
   wp_bind (If (Val _) _ _)

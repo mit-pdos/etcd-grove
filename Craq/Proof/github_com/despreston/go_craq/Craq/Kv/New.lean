@@ -32,7 +32,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [store.kv.Assumptions] [store.Assumptions]
 
 /-- `kv.New()` makes a store (`isKV`) with empty contents. -/
-theorem wp_New_isKV :
+theorem kv.New.wp_proofIsKV :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.store.kv }}
       (App (Val (@! store.kv.New)) (Val #()))
     {{ (p : Loc), RET #p; ∃ γs : GName, isKV p γs ∗ storeOwn γs 1 ([] : StoreS) }} := by
@@ -73,22 +73,22 @@ theorem isKV_isStore (p : Loc) (γs : GName) :
   dsimp only
   isplit
   · iintro %k %sl %x %v #Hsl
-    iapply wp_Write p γs k sl x v $$ H Hsl
+    iapply kv.KV.Write.wp_proof p γs k sl x v $$ H Hsl
   isplit
   · iintro %k %v
-    iapply wp_Commit p γs k v $$ H
+    iapply kv.KV.Commit.wp_proof p γs k v $$ H
   isplit
   · iintro %k %v
-    iapply wp_ReadVersion p γs k v $$ H
+    iapply kv.KV.ReadVersion.wp_proof p γs k v $$ H
   isplit
-  · iapply wp_AllCommitted p γs $$ H
+  · iapply kv.KV.AllCommitted.wp_proof p γs $$ H
   isplit
-  · iapply wp_AllDirty p γs $$ H
+  · iapply kv.KV.AllDirty.wp_proof p γs $$ H
   isplit
   · iintro %rq %req %dq0 Hrq
-    iapply wp_AllNewerDirty p γs rq req dq0 $$ H Hrq
+    iapply kv.KV.AllNewerDirty.wp_proof p γs rq req dq0 $$ H Hrq
   · iintro %rq %req %dq0 Hrq
-    iapply wp_AllNewerCommitted p γs rq req dq0 $$ H Hrq
+    iapply kv.KV.AllNewerCommitted.wp_proof p γs rq req dq0 $$ H Hrq
 
 /-- `kv.New()`: a store, empty (the lab's `kv.wp_New.spec`, `Specs.lean`). -/
 theorem wp_New :
@@ -98,7 +98,7 @@ theorem wp_New :
         isStore (interface.mkOk (go.GoType.PointerType store.kv.KV.ty) #p) γs ∗
         storeOwn γs 1 ([] : StoreS) }} := by
   iintro %Φ Hpre HΦ
-  iapply wp_New_isKV $$ Hpre
+  iapply kv.New.wp_proofIsKV $$ Hpre
   inext
   iintro %p ⟨%γs, #Hkv, Hown⟩
   iapply HΦ

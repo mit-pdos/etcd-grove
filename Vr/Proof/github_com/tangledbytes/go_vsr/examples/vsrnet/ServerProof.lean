@@ -1,7 +1,7 @@
 /-
 vr's server machines (`vsrnet.go`'s `Server`, `runReplica`, `logger`, `replicas`, `Addrs`;
 notes/dsv-vr.md), ported from dsverify-lab `examples/vr/proof/VsrProof/Top/{Serve,NewProof,Shares}.lean`
-(`wp_runReplica`, `wp_serve`, `wp_Server`, `wp_logger`, `wp_replicas`, `serverRes`).
+(`wp_runReplica`, `wp_serve`, `wp_Server`, `logger.wp_proof`, `replicas.wp_proof`, `serverRes`).
 
 * `srvShare γ id`: server machine `id`'s share of the start (the lab's `serverRes`): the protocols
   of the go-vsr addresses (`VsrWire.protos γ`) and of the configuration addresses (`confProtos γ`),
@@ -336,13 +336,13 @@ theorem runReplica.wp_proof
   wp_apply wp_StoreNew as %st Hst
   ihave #Hh := wp_Handle_value st $$ []
   · iPkgInit
-  wp_apply (wp_heartbeatMs _ (by have := hconf.2.1; word)) as %hb -
+  wp_apply (heartbeatMs.wp_proof _ (by have := hconf.2.1; word)) as %hb -
   wp_apply wp_NewReal as %rl %Hrl
   wp_apply (wp_replicaID i hi v) $$ []
   · iframe #
-  wp_apply (wp_replicas v VsrWire.Cfg.cfgD) $$ [] as %ms Hms
+  wp_apply (replicas.wp_proof v VsrWire.Cfg.cfgD) $$ [] as %ms Hms
   · iframe #
-  wp_apply (wp_logger wp_New wp_Discard) as %lg #Hlg
+  wp_apply (logger.wp_proof wp_New wp_Discard) as %lg #Hlg
   have hmsl : VsrWire.Cfg.cfgD.members.length = n := by
     rw [hconf.1]; simp [vr_dist.Deployment.members]
   have hrid : VsrWire.rid i < VsrWire.Cfg.cfgD.ns := VsrWire.rid_lt hi

@@ -31,7 +31,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-theorem mvcc.store.updateCompactRev.wp_loan
+theorem mvcc.store.updateCompactRev.wp_proofLoan
     (h0 : schedule.NewJob.spec (GF := GF) (hG := hG))
     (h1 : mvcc.store.compactBarrier.spec (GF := GF) (hG := hG))
     (h2 : schedule.Scheduler.Schedule.spec (GF := GF) (hG := hG))
@@ -492,7 +492,7 @@ theorem mvcc.store.updateCompactRev.wp_proof
     (h2 : schedule.Scheduler.Schedule.spec (GF := GF) (hG := hG))
     (h3 : mvcc.SetScheduledCompact.spec (GF := GF) (hG := hG)) :
     mvcc.store.updateCompactRev.spec (GF := GF) (hG := hG) := by
-  have h := mvcc.store.updateCompactRev.wp_loan h0 h1 h2 h3.2
+  have h := mvcc.store.updateCompactRev.wp_proofLoan h0 h1 h2 h3.2
   exact ⟨mvcc.store.updateCompactRev.of_loan h, h⟩
 
 end proof

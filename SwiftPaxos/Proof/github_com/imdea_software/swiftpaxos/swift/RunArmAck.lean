@@ -127,7 +127,7 @@ variable [swift.Assumptions] [replica.Assumptions] [replica.defs.Assumptions] [r
 /-- **The `ackHash` arm** (change log C22, M3): `r.leaderAckHash(f)`: an acknowledgement of this
 ballot's leader, not this replica, goes to `recordLeaderHash` (`specT`, as a follower; its
 witness from `runAckW_lead`). -/
-theorem swift.runArm_ackHash (wp_Leader : replica.Leader.spec)
+theorem swift.Replica.leaderAckHash.wp_proofRunArmAckHash (wp_Leader : replica.Leader.spec)
     (wp_record : swift.Replica.recordLeaderHash.specT (hG := hG))
     (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swift.RunX) (l : Loc) (fa : swift.MFastAck)
     (f : sp.FastAck) :
@@ -179,10 +179,10 @@ theorem swift.runArm_ackHash (wp_Leader : replica.Leader.spec)
   ihave #Hl2 := Hl
   iStructNamed Hl2
   wp_auto
-  wp_apply (swift.Replica.wp_leader wp_Leader rp rr v.ballot _ x.N
+  wp_apply (swift.Replica.leader.wp_proof wp_Leader rp rr v.ballot _ x.N
     ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩) $$ [$Hbal $Hrr $HN] as Hbal
   wp_if_destruct
-  · wp_apply (swift.Replica.wp_leader wp_Leader rp rr v.ballot _ x.N
+  · wp_apply (swift.Replica.leader.wp_proof wp_Leader rp rr v.ballot _ x.N
       ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩) $$ [$Hbal $Hrr $HN] as Hbal
     wp_if_destruct
     · iapply HΦ

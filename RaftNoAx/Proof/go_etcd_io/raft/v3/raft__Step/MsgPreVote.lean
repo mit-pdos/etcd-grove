@@ -76,14 +76,14 @@ theorem wp_Step_MsgPreVote {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG
         "HG" ∷ stepOut R s'.outbox }} := by
   intro Hty Hto Hterm Hfnz Hfid Hwf Hutd0 Hptc
   by_cases Hgt : uint.Z s.term < uint.Z m.Term'
-  · exact wp_Step_MsgPreVote_gt _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Hfid Hgt Hwf Hutd0
+  · exact raft.Step.wp_proofMsgPreVoteGt _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Hfid Hgt Hwf Hutd0
       (Hptc.resolve_left (by omega))
   · wp_start_folded as ⟨Hphys, Hm, HG, Hgates⟩
     by_cases Hlt : uint.Z m.Term' < uint.Z s.term
-    · iapply wp_Step_MsgPreVote_lt _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Hfid Hlt Hwf
+    · iapply raft.Step.wp_proofMsgPreVoteLt _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Hfid Hlt Hwf
         $$ [$Hpkg $Hphys $Hm $HG $Hgates] HΦ
     · have Heq : m.Term' = s.term := by word
-      iapply wp_Step_MsgPreVote_eq _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Hfid Heq Hwf
+      iapply raft.Step.wp_proofMsgPreVoteEq _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Hfid Heq Hwf
         $$ [$Hpkg $Hphys $Hm $HG $Hgates] HΦ
 
 end StepProof

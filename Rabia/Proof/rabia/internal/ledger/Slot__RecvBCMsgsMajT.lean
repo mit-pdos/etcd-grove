@@ -59,7 +59,7 @@ theorem Slot.RecvBCMsgsMajT.wp_proof : Slot.RecvBCMsgsMajT.spec (GF := GF) :=
   imodintro
   iNamed Hf
   have hl : st.bc.length < 2 ^ 32 := Hwf.2.2.2.2.2.2.2
-  wp_apply Slot.wp_recvBCMsgs s bs st phase round hr hl $$ [$Hbs $Hbsl] as ⟨Hbs, Hbsl⟩
+  wp_apply Slot.recvBCMsgs.wp_proof s bs st phase round hr hl $$ [$Hbs $Hbsl] as ⟨Hbs, Hbsl⟩
   obtain ⟨hc1, hc2, -⟩ := st.wf_counts_ok Hwf phase.toNat round.toNat
   icases array_read _ (sint.Z (W64 0)) _ (encC (st.counts phase.toNat round.toNat))
     (W64 (st.counts phase.toNat round.toNat).1) (by decide) (by simp [encC]) $$ m with ⟨Hm0, m⟩

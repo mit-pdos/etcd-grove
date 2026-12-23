@@ -58,7 +58,7 @@ theorem msgAt_preAcceptReply (p : Loc) (mm : model.PreAcceptReplyM) :
 variable [pD : GryffPartiDeps (GF := GF)] in
 set_option maxHeartbeats 8000000 in
 /-- `handlePreAcceptReply(pareply)` with the step's obligations. -/
-theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
+theorem EPaxosRMWHandler.handlePreAcceptReply.wp_proof' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.PreAcceptReplyM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.preAcceptReply m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -223,7 +223,7 @@ theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
   h2c_printf
   ihave #Hae : attrEnv k r gR h $$ []
   · unfold attrEnv; iframe #
-  wp_apply (wp_mergeAttributes k r gR h s Hid iv.Seq' iv.Deps' g.Seq' g.Deps') $$ [$Hae]
+  wp_apply (EPaxosRMWHandler.mergeAttributes.wp_proof k r gR h s Hid iv.Seq' iv.Deps' g.Seq' g.Deps') $$ [$Hae]
     as %seq' %d' %eq' %Hmg
   rw [Hivf.2.2.1, Hivf.2.2.2.1, hm] at Hmg
   simp only [Prod.mk.injEq] at Hmg
@@ -231,7 +231,7 @@ theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
   iStructNamed Hp
   ihave %HBnn := typedPointsto_not_null _ _ _ $$ Base
   iStructNamed Base
-  wp_apply (wp_Tag_GreaterThan _ g.Base'.T' iv.Base'.T') $$ [$T] as T
+  wp_apply (gryffproto.Tag.GreaterThan.wp_proofTagGreaterThan _ g.Base'.T' iv.Base'.T') $$ [$T] as T
   ihave Base : p.[src.gryffproto.PreAcceptReply, go!"Base"] ↦ g.Base' $$ [T V]
   · iapply typedPointsto_combine _ _ _ HBnn
     simp only [typedPointstoDef]
@@ -315,7 +315,7 @@ theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
   rw [nR_gt3_dec]
   wp_auto
   h2c_printf
-  wp_apply (h2b.fastPathQuorum_wp r gR h) $$ [$HR' $HgR $HN $HThr]
+  wp_apply (h2b.EPaxosRMWHandler.fastPathQuorum.wp_proof r gR h) $$ [$HR' $HgR $HN $HThr]
   rw [f4]
   have hd1 : decide (sint.Z (model.FPQ - W64 1) ≤ sint.Z (lb.preAcceptOKs + W64 1)) =
       model.sge (prLB lb e1).preAcceptOKs (model.FPQ - 1) := rfl
@@ -329,7 +329,7 @@ theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
   cases bA <;> cases bE
   rotate_right
   wp_auto
-  wp_apply wp_isInitialBallot
+  wp_apply isInitialBallot.wp_proof
   rw [Hivf2.1, hI]
   cases bI
   rotate_left
@@ -583,8 +583,8 @@ theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
           · iexists pps; iframe # ∗; ipureintro; exact ⟨Hppl, Hpnil⟩
           · ipureintro; exact Hgbf3
     -- the tail: records, stats, the commit's broadcast
-    wp_apply (wp_recordInstanceMetadata h r gR) $$ [$HR' $HgR $HDur]
-    wp_apply (wp_sync h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.recordInstanceMetadata.wp_proof h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.sync.wp_proof h r gR) $$ [$HR' $HgR $HDur]
     icases h2Fixed_stats k gR h $$ Hfix with ⟨%st, #HSt, #Hstats⟩
     wp_auto
     wp_apply StatsMap.Increment.wp' $$ [Hstats] as %_ -
@@ -694,8 +694,8 @@ theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
       simp only [_root_.true_and, Bool.true_eq_false, _root_.false_and, _root_.or_false] at hcases
       obtain ⟨hss, hbc⟩ := hcases
       wp_auto
-      wp_apply wp_isInitialBallot
-      wp_apply (h2b.fastPathQuorum_wp r gR h) $$ [$HR' $HgR $HN $HThr]
+      wp_apply isInitialBallot.wp_proof
+      wp_apply (h2b.EPaxosRMWHandler.fastPathQuorum.wp_proof r gR h) $$ [$HR' $HgR $HN $HThr]
       h2c_printf
       ihave Hrest := Hrestc $$ Hcf Hhp Hsl Hwd
       dsimp only
@@ -769,7 +769,7 @@ theorem handlePreAcceptReply_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
     epHandlerSpec γ ρ k r h go!"handlePreAcceptReply" (.preAcceptReply m) := by
   intro p t s s' outs hstep
   iintro %Φ ⟨#Hpkg, #Hrep, Hown, Hpend, Hh, Hmsg⟩ HΦ
-  iapply (handlePreAcceptReply_wp' γ ρ k r h p m t s s' outs hstep) $$ [Hown Hpend Hh Hmsg] HΦ
+  iapply (EPaxosRMWHandler.handlePreAcceptReply.wp_proof' γ ρ k r h p m t s s' outs hstep) $$ [Hown Hpend Hh Hmsg] HΦ
   iframe # ∗
 
 end

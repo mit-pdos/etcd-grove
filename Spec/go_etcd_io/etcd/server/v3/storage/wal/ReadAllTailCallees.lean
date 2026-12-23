@@ -59,7 +59,7 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.specWalTail (Mr : WalMar
 /-- **`fileutil.Fdatasync` of the zeroed pending tail** (`wal-tc18`'s pending form): the window closed
 and the zeros durable, the key back (`walLentRes_unpend` at its commit), the tail exact and synced
 (`walTailW … TailMetaS`, every byte durable: W4c U5, fifth session, for `Close`'s put-back of a failed
-`ReadAll`'s tail) and the history synced; on an error the tail as it was (W4c U5, fifth session). Proved (`Fdatasync.wp_specWalPend`,
+`ReadAll`'s tail) and the history synced; on an error the tail as it was (W4c U5, fifth session). Proved (`Fdatasync.wp_proofSpecWalPend`,
 `FdatasyncPend.lean`, over `os.File.Fd.spec`; `wal-tc20`). -/
 abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.specWalPend (Mr : WalMarshal) : Prop :=
   ∀ (R : Roots) (jr : Ino) (r : GoString) (f : Loc) (fd : w64) (name dir : GoString) (γ : GName)

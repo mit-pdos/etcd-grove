@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvClientNew
 public import Proof.go_etcd_io.etcd.client.v3.InvWatcherCore
 public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
 public import Proof.go_etcd_io.etcd.client.v3.InvLessor
+public import Proof.go_etcd_io.etcd.client.v3.InvClientClose
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.go_etcd_io.etcd.client.v3.InvRefund
 public import Proof.context.LibKeysChain
@@ -223,7 +224,9 @@ def isNewClient [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assump
     (∃ (conn ap : Loc), clientF cl go!"conn" ↦□ conn ∗
       clientF cl go!"Auth" ↦□
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty) #ap : GoInterface) ∗
-      authObjAtC ap conn eps))
+      authObjAtC ap conn eps) ∗
+    -- (#102 item 12, 2026-12-22) it can be closed (`Client.Close`)
+    clientCloseAt cl)
 
 instance isNewClient_persistent [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (cl : Loc) (eps : List GoString) (V : WEnv GF) : Persistent (isNewClient cl eps V) := by

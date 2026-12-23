@@ -9,7 +9,7 @@ out (`WalOut.D`). `Repair` holds the claim out (its key in `o.D`, the directory'
 and the claim's program half at the history `hj`), so it knows what the claim holds at `bt`:
 
 * `walInv_lendOther`: a leftover file at `bt` (`hj.cur !! bt = some n`), lent: its `tmpEnt` (the file
-  whole, `trFile`, what `os.OpenFile.wp_truncS` takes for the `O_TRUNC` open), the record with `lendKey j bt`;
+  whole, `trFile`, what `os.OpenFile.wp_proofTruncS` takes for the `O_TRUNC` open), the record with `lendKey j bt`;
 * `walInv_unlendOther`: given back (after the create, `walBroken_osAUnc` lends the new file; after the
   `O_TRUNC` open, the file it truncated), the record without `lendKey j bt`.
 

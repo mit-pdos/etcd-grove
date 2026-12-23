@@ -13,7 +13,7 @@ the run loop's lookup-or-create of `x`'s descriptor over the descriptors' state 
 * `swift.descDSN`: `propSpecIN`'s `DS` (HandleProposal.lean): `descDS` at the run loop's names
   with the proposal's `γ N r` the replica's, and the descriptors' context `descCtx`.
 -/
-/- Round 43 (D52 (4)): split by phase; this module holds `wp_coreD`, `wp_proofDS`, `wp_proofD`
+/- Round 43 (D52 (4)): split by phase; this module holds `wp_proofCoreD`, `wp_proofDS`, `wp_proofD`
 and re-exports GetDescWithDefs/Loan/Ents. -/
 module
 
@@ -51,7 +51,7 @@ variable [sync.Assumptions] [github_com.orcaman.concurrent_map.Assumptions] [hoo
 
 set_option goose.wp.extras true
 
-/-- **`getCmdDescWith` with a proposal** (`propSpecIN`; round 27: from `wp_coreD`). -/
+/-- **`getCmdDescWith` with a proposal** (`propSpecIN`; round 27: from `wp_proofCoreD`). -/
 theorem swift.Replica.getCmdDescWith.wp_proofDS (γ0 : sp.Names) (c_γc c_γm : GName) (x : swift.RunX)
     (wp_Str : swift.CommandId.String.specS x.str) (hinj : Function.Injective x.str)
     (wp_HasV : ∀ dm γdl, swift.cmapHasV.spec dm γdl)
@@ -86,7 +86,7 @@ theorem swift.Replica.getCmdDescWith.wp_proofDS (γ0 : sp.Names) (c_γc c_γm : 
     rw [hb]
     iframe Hm
     iexact Hnt
-  iapply (swift.Replica.getCmdDescWith.wp_coreD γ c_γc c_γm x wp_Str hinj wp_HasV wp_Upsert wp_seq
+  iapply (swift.Replica.getCmdDescWith.wp_proofCoreD γ c_γc c_γm x wp_Str hinj wp_HasV wp_Upsert wp_seq
     wp_newDesc wp_hd γ x.γdl rp xid (interface.mkOk (go.GoType.PointerType swift.proposeMsg.ty) #pm) sqb
     x.N x.r b iprop(swift.propMsgR γ pm gp xid c dep hs sq x.N x.r b ld s B D P H ∗
       swift.claimTok x.γcl (b, toCmdId xid) .fresh) bw qb

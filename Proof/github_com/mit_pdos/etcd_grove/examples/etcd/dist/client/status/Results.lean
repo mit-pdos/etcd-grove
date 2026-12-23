@@ -6,7 +6,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.maint.StatusLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Maintenance_Status_Handler
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMsgSat
-public import Proof.google_golang_org.grpc.ClientConn__Close
+public import Proof.google_golang_org.grpc.CloseLinked
 
 @[expose] public section
 
@@ -37,7 +37,7 @@ theorem v3.maintenance.wp_Status [HasExt reflectExt] (Member : GoString → IPro
       [ep] go!"/etcdserverpb.Maintenance/Status" (maintSpecMd (etcdStatusSpecV (P ep)))) :
     maintStatusCall (maintenanceReceiver Member) P :=
   wp_maintenance_Status_registered Member P svc pbStatusRequestT_reg pbStatusResponseT_reg
-    grpc.ClientConn.Close.wp_proof
+    grpc.ClientConn.wp_Close
 
 /-- The generated server handler of `Maintenance.Status`. -/
 theorem etcdserverpb.wp__Maintenance_Status_Handler :

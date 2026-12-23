@@ -45,7 +45,7 @@ theorem wp_map_make1_tagmap :
   iapply HΦ
   itrivial
 
-theorem wp_newWrite (rid cid : w32) (key v : w64) (dp : Loc) (n : w32) (mt : Loc) :
+theorem gryffcommon.newWrite.wp_proof (rid cid : w32) (key v : w64) (dp : Loc) (n : w32) (mt : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon }}
       (App (App (App (App (App (App (App (Val (@! src.gryffcommon.newWrite))
         (Val #rid)) (Val #cid)) (Val #key)) (Val #v)) (Val #dp)) (Val #n)) (Val #mt))
@@ -58,7 +58,7 @@ theorem wp_newWrite (rid cid : w32) (key v : w64) (dp : Loc) (n : w32) (mt : Loc
           g.sentWrite2Round' = false ∧ g.startedShortcircuitTimeout' = false⌝ }} := by
   wp_start
   wp_auto
-  wp_apply wp_NewOp as %o Ho
+  wp_apply gryffcommon.NewOp.wp_proof as %o Ho
   wp_apply wp_map_make1_tagmap as %mref -
   iapply HΦ
   iexists _
@@ -121,13 +121,13 @@ theorem GryffCoordinator.StartWrite.wp_proof (ρ : Repl2Names) (co : Loc) (ic : 
       rw [GMap.lookup_insert_ne _ _ (Ne.symm hk)]; exact Hmt0 kk hk
     ileft; ipureintro; rfl
   wp_printf HPr
-  wp_apply wp_newWrite as %wp0 ⟨%gw, Hwp, Hwop, Hmvt, %Hgw⟩
-  wp_apply wp_ShiftInts
+  wp_apply gryffcommon.newWrite.wp_proof as %wp0 ⟨%gw, Hwp, Hwop, Hmvt, %Hgw⟩
+  wp_apply gryffcommon.ShiftInts.wp_proof
   icases (amapRep_open wopsR s.wops _).1 $$ Hw with ⟨%wm, Hwm, %Hwdom, Hwents⟩
   wp_apply wp_mapInsert $$ Hwm as Hwm
   wp_apply wp_slice_make2 (V := w32) as %rsl -
   · ipureintro; decide
-  wp_apply wp_newOngoingOp as %op ⟨%gop, Hop, Hsr, Hsrc, Hsw, %Hgop⟩
+  wp_apply gryffcommon.newOngoingOp.wp_proof as %op ⟨%gop, Hop, Hsr, Hsrc, Hsw, %Hgop⟩
   icases (amapRep_open orR s.ongoingReqs _).1 $$ Ho with ⟨%om, Hom, %Hodom, Hoents⟩
   wp_apply wp_mapInsert $$ Hom as Hom
   have hsend : sendsTo model.replicaIds

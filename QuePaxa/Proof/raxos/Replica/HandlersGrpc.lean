@@ -66,7 +66,7 @@ theorem esp_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   icases Hre' with ⟨%cb, %γs, %ch, %γc, %mu, -, -, -, -, -, -, -, #Hinv, -⟩
   ihave Hr' := pbProposerMessageT_recv_view r m $$ Hr
   iapply wp_fupd
-  iapply wp_GRPCConnection_ESP γ k gc re r m (GoInterface.ok ci) $$ [$Hpkg $Hgc $Hre $Hr' $Hfacts]
+  iapply GRPCConnection.ESP.wp_proof γ k gc re r m (GoInterface.ok ci) $$ [$Hpkg $Hgc $Hre $Hr' $Hfacts]
   · ipureintro; exact Hok
   inext
   iintro %resp %err ⟨%Herr, %rr, Hrr, Hrep⟩
@@ -107,7 +107,7 @@ theorem fetch_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   icases HSpec with ⟨%Hok, %Hidl, HΦ⟩
   ihave Hr' := pbDecideRequestT_recv_view r m $$ Hr
   iapply wp_fupd
-  iapply wp_GRPCConnection_FetchBatches γ k gc re r m (GoInterface.ok ci) $$ [$Hpkg $Hgc $Hre $Hr']
+  iapply GRPCConnection.FetchBatches.wp_proof γ k gc re r m (GoInterface.ok ci) $$ [$Hpkg $Hgc $Hre $Hr']
   inext
   iintro %resp %err ⟨%Herr, %x, %qs, %bs, Hx, %Hlit, #Hqs, #Hbs, %Hfit, %Hbl, #Hregs⟩
   subst Herr
@@ -145,7 +145,7 @@ theorem inform_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   iunfold informSpecT at HSpec
   icases HSpec with ⟨%Hok, %Hdlen, Hds, HΦ⟩
   ihave Hr' := pbDecisionsT_recv_view r m $$ Hr
-  iapply wp_GRPCConnection_InformDecision γ k gc re r m (GoInterface.ok ci)
+  iapply GRPCConnection.InformDecision.wp_proof γ k gc re r m (GoInterface.ok ci)
     $$ [$Hpkg $Hgc $Hre $Hr' $Hds]
   · ipureintro; exact ⟨Hok, Hdlen⟩
   inext
@@ -220,13 +220,13 @@ theorem esp_runOkG (γ : QNames) (k : Nat) (gc re : Loc) :
     $$ [$Hpkg $Hgc $Hre]
   ihave #Hh' := grpcHandlerOkMd_own _ _ _ $$ Hh
   unfold grpcRunOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, #Hd, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, Hd, #Hch, HSpec⟩ HΨ
   iapply (wp_unaryHandlerOwnMdC (V := ProposerMessage) (pkg := pkg_id.raxos.replica.src)
     _Consensus_ESP_Handler ConsensusServer.ty ProposerMessage.ty RecorderResponse.ty go!"ESP"
     go!"/Consensus/ESP" (by decide) (pbProposerMessageT (GF := GF)).toProtoMsg
     (pbRecorderResponseT (GF := GF)).toProtoMsg (espSpecH γ k)
     ⟨go.GoType.PointerType GRPCConnection.ty, #gc⟩ iprop(True) [] [] (fun _ => iprop(True))
-    m Φ Ψe ci cd dec ui rfl rfl conn_isConsensusServer) $$ [HSpec]
+    m Φ Ψe ci cd dec ui rfl rfl conn_isConsensusServer) $$ [HSpec Hd]
   · isplitr
     · iexact Hpkg
     isplitr
@@ -266,13 +266,13 @@ theorem fetch_runOkG (γ : QNames) (k : Nat) (gc re : Loc) :
     $$ [$Hpkg $Hgc $Hre]
   ihave #Hh' := grpcHandlerOkMd_own _ _ _ $$ Hh
   unfold grpcRunOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, #Hd, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, Hd, #Hch, HSpec⟩ HΨ
   iapply (wp_unaryHandlerOwnMdC (V := DecideRequest) (pkg := pkg_id.raxos.replica.src)
     _Consensus_FetchBatches_Handler ConsensusServer.ty DecideRequest.ty DecideResponse.ty
     go!"FetchBatches" go!"/Consensus/FetchBatches" (by decide) (pbDecideRequestT (GF := GF)).toProtoMsg
     (pbDecideResponseT (GF := GF)).toProtoMsg (fetchSpecH γ)
     ⟨go.GoType.PointerType GRPCConnection.ty, #gc⟩ iprop(True) [] [] (fun _ => iprop(True))
-    m Φ Ψe ci cd dec ui rfl rfl conn_isConsensusServer) $$ [HSpec]
+    m Φ Ψe ci cd dec ui rfl rfl conn_isConsensusServer) $$ [HSpec Hd]
   · isplitr
     · iexact Hpkg
     isplitr
@@ -312,13 +312,13 @@ theorem inform_runOkG (γ : QNames) (k : Nat) (gc re : Loc) :
     $$ [$Hpkg $Hgc $Hre]
   ihave #Hh' := grpcHandlerOkMd_own _ _ _ $$ Hh
   unfold grpcRunOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, #Hd, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, Hd, #Hch, HSpec⟩ HΨ
   iapply (wp_unaryHandlerOwnMdC (V := Decisions) (pkg := pkg_id.raxos.replica.src)
     _Consensus_InformDecision_Handler ConsensusServer.ty Decisions.ty raxos.replica.src.Empty.ty
     go!"InformDecision" go!"/Consensus/InformDecision" (by decide) (pbDecisionsT (GF := GF)).toProtoMsg
     (pbEmptyT (GF := GF)).toProtoMsg (informSpecH γ)
     ⟨go.GoType.PointerType GRPCConnection.ty, #gc⟩ iprop(True) [] [] (fun _ => iprop(True))
-    m Φ Ψe ci cd dec ui rfl rfl conn_isConsensusServer) $$ [HSpec]
+    m Φ Ψe ci cd dec ui rfl rfl conn_isConsensusServer) $$ [HSpec Hd]
   · isplitr
     · iexact Hpkg
     isplitr

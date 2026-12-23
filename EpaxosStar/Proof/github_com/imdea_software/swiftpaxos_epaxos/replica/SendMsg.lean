@@ -130,7 +130,7 @@ theorem send_stream_eq (hdr old : List w8) (code : w8) (body : List w8)
 
 variable [EpBufioDeps GF]
 
-theorem replica.Replica.SendMsg.spec_holds (hPrintf : dlog.Logger.Printf.spec (GF := GF))
+theorem replica.Replica.SendMsg.wp_proofHolds (hPrintf : dlog.Logger.Printf.spec (GF := GF))
     (hM : Serializable.Marshal.spec (GF := GF)) :
     replica.Replica.SendMsg.spec (GF := GF) := by
   intro γ r id L p Rext t msg m dq dq1 dq2 Ψ Ψnil

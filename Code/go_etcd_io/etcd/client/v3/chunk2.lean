@@ -19,6 +19,99 @@ noncomputable section
 
 namespace go_etcd_io.etcd.client.v3
 
+class lessor.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying lessor.underlying lessor
+  underlying : go.UnderlyingDirectedEq lessor.ty lessor.underlying
+  get_mu : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : lessor) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : lessor)))
+  get_donec : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"donec") #x (Val #(x.donec'))
+  set_donec : ∀ (x : lessor) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"donec") (PairV #x #y) (Val #(({ x with donec' := y } : lessor)))
+  get_loopErr : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"loopErr") #x (Val #(x.loopErr'))
+  set_loopErr : ∀ (x : lessor) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"loopErr") (PairV #x #y) (Val #(({ x with loopErr' := y } : lessor)))
+  get_remote : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"remote") #x (Val #(x.remote'))
+  set_remote : ∀ (x : lessor) (y : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseClient), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"remote") (PairV #x #y) (Val #(({ x with remote' := y } : lessor)))
+  get_stream : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"stream") #x (Val #(x.stream'))
+  set_stream : ∀ (x : lessor) (y : (_root_.Perennial.google_golang_org.grpc.BidiStreamingClient _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveRequest _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse)), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"stream") (PairV #x #y) (Val #(({ x with stream' := y } : lessor)))
+  get_streamCancel : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"streamCancel") #x (Val #(x.streamCancel'))
+  set_streamCancel : ∀ (x : lessor) (y : _root_.Perennial.context.CancelFunc), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"streamCancel") (PairV #x #y) (Val #(({ x with streamCancel' := y } : lessor)))
+  get_stopCtx : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"stopCtx") #x (Val #(x.stopCtx'))
+  set_stopCtx : ∀ (x : lessor) (y : _root_.Perennial.context.Context), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"stopCtx") (PairV #x #y) (Val #(({ x with stopCtx' := y } : lessor)))
+  get_stopCancel : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"stopCancel") #x (Val #(x.stopCancel'))
+  set_stopCancel : ∀ (x : lessor) (y : _root_.Perennial.context.CancelFunc), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"stopCancel") (PairV #x #y) (Val #(({ x with stopCancel' := y } : lessor)))
+  get_keepAlives : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"keepAlives") #x (Val #(x.keepAlives'))
+  set_keepAlives : ∀ (x : lessor) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"keepAlives") (PairV #x #y) (Val #(({ x with keepAlives' := y } : lessor)))
+  get_firstKeepAliveTimeout : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"firstKeepAliveTimeout") #x (Val #(x.firstKeepAliveTimeout'))
+  set_firstKeepAliveTimeout : ∀ (x : lessor) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"firstKeepAliveTimeout") (PairV #x #y) (Val #(({ x with firstKeepAliveTimeout' := y } : lessor)))
+  get_firstKeepAliveOnce : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"firstKeepAliveOnce") #x (Val #(x.firstKeepAliveOnce'))
+  set_firstKeepAliveOnce : ∀ (x : lessor) (y : _root_.Perennial.sync.Once), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"firstKeepAliveOnce") (PairV #x #y) (Val #(({ x with firstKeepAliveOnce' := y } : lessor)))
+  get_callOpts : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"callOpts") #x (Val #(x.callOpts'))
+  set_callOpts : ∀ (x : lessor) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"callOpts") (PairV #x #y) (Val #(({ x with callOpts' := y } : lessor)))
+  get_lg : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"lg") #x (Val #(x.lg'))
+  set_lg : ∀ (x : lessor) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"lg") (PairV #x #y) (Val #(({ x with lg' := y } : lessor)))
+  method_set : go.MethodSetIs lessor.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType lessor.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Grant", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.int64] false [(go.GoType.PointerType LeaseGrantResponse.ty), go.error]))), (go!"KeepAlive", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.PointerType LeaseKeepAliveResponse.ty)), go.error]))), (go!"KeepAliveOnce", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty] false [(go.GoType.PointerType LeaseKeepAliveResponse.ty), go.error]))), (go!"Leases", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType LeaseLeasesResponse.ty), go.error]))), (go!"Revoke", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty] false [(go.GoType.PointerType LeaseRevokeResponse.ty), go.error]))), (go!"TimeToLive", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty, (go.GoType.SliceType LeaseOption.ty)] true [(go.GoType.PointerType LeaseTimeToLiveResponse.ty), go.error]))), (go!"go.etcd.io/etcd/client/v3.closeRequireLeader", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/client/v3.deadlineLoop", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/client/v3.keepAliveCtxCloser", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty, (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/client/v3.keepAliveOnce", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty] false [(go.GoType.PointerType LeaseKeepAliveResponse.ty), go.error]))), (go!"go.etcd.io/etcd/client/v3.recvKeepAlive", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.recvKeepAliveLoop", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/client/v3.resetRecv", (some (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Lease_LeaseKeepAliveClient.ty, go.error]))), (go!"go.etcd.io/etcd/client/v3.sendKeepAliveLoop", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Lease_LeaseKeepAliveClient.ty] false [])))]
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Close" lessor.Close.impl
+  ptr_Grant_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Grant" lessor.Grant.impl
+  ptr_KeepAlive_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"KeepAlive" lessor.KeepAlive.impl
+  ptr_KeepAliveOnce_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"KeepAliveOnce" lessor.KeepAliveOnce.impl
+  ptr_Leases_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Leases" lessor.Leases.impl
+  ptr_Revoke_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Revoke" lessor.Revoke.impl
+  ptr_TimeToLive_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"TimeToLive" lessor.TimeToLive.impl
+  ptr_closeRequireLeader_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"closeRequireLeader" lessor.closeRequireLeader.impl
+  ptr_deadlineLoop_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"deadlineLoop" lessor.deadlineLoop.impl
+  ptr_keepAliveCtxCloser_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"keepAliveCtxCloser" lessor.keepAliveCtxCloser.impl
+  ptr_keepAliveOnce_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"keepAliveOnce" lessor.keepAliveOnce.impl
+  ptr_recvKeepAlive_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"recvKeepAlive" lessor.recvKeepAlive.impl
+  ptr_recvKeepAliveLoop_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"recvKeepAliveLoop" lessor.recvKeepAliveLoop.impl
+  ptr_resetRecv_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"resetRecv" lessor.resetRecv.impl
+  ptr_sendKeepAliveLoop_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"sendKeepAliveLoop" lessor.sendKeepAliveLoop.impl
+
+attribute [instance] lessor.TypeAssumptions.type_repr
+  lessor.TypeAssumptions.underlying
+  lessor.TypeAssumptions.get_mu
+  lessor.TypeAssumptions.set_mu
+  lessor.TypeAssumptions.get_donec
+  lessor.TypeAssumptions.set_donec
+  lessor.TypeAssumptions.get_loopErr
+  lessor.TypeAssumptions.set_loopErr
+  lessor.TypeAssumptions.get_remote
+  lessor.TypeAssumptions.set_remote
+  lessor.TypeAssumptions.get_stream
+  lessor.TypeAssumptions.set_stream
+  lessor.TypeAssumptions.get_streamCancel
+  lessor.TypeAssumptions.set_streamCancel
+  lessor.TypeAssumptions.get_stopCtx
+  lessor.TypeAssumptions.set_stopCtx
+  lessor.TypeAssumptions.get_stopCancel
+  lessor.TypeAssumptions.set_stopCancel
+  lessor.TypeAssumptions.get_keepAlives
+  lessor.TypeAssumptions.set_keepAlives
+  lessor.TypeAssumptions.get_firstKeepAliveTimeout
+  lessor.TypeAssumptions.set_firstKeepAliveTimeout
+  lessor.TypeAssumptions.get_firstKeepAliveOnce
+  lessor.TypeAssumptions.set_firstKeepAliveOnce
+  lessor.TypeAssumptions.get_callOpts
+  lessor.TypeAssumptions.set_callOpts
+  lessor.TypeAssumptions.get_lg
+  lessor.TypeAssumptions.set_lg
+  lessor.TypeAssumptions.method_set
+  lessor.TypeAssumptions.ptr_method_set
+  lessor.TypeAssumptions.ptr_Close_unfold
+  lessor.TypeAssumptions.ptr_Grant_unfold
+  lessor.TypeAssumptions.ptr_KeepAlive_unfold
+  lessor.TypeAssumptions.ptr_KeepAliveOnce_unfold
+  lessor.TypeAssumptions.ptr_Leases_unfold
+  lessor.TypeAssumptions.ptr_Revoke_unfold
+  lessor.TypeAssumptions.ptr_TimeToLive_unfold
+  lessor.TypeAssumptions.ptr_closeRequireLeader_unfold
+  lessor.TypeAssumptions.ptr_deadlineLoop_unfold
+  lessor.TypeAssumptions.ptr_keepAliveCtxCloser_unfold
+  lessor.TypeAssumptions.ptr_keepAliveOnce_unfold
+  lessor.TypeAssumptions.ptr_recvKeepAlive_unfold
+  lessor.TypeAssumptions.ptr_recvKeepAliveLoop_unfold
+  lessor.TypeAssumptions.ptr_resetRecv_unfold
+  lessor.TypeAssumptions.ptr_sendKeepAliveLoop_unfold
+
 class keepAlive.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying keepAlive.underlying keepAlive
   underlying : go.UnderlyingDirectedEq keepAlive.ty keepAlive.underlying
@@ -173,6 +266,7 @@ class maintenance.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType maintenance.ty) [(go!"AlarmDisarm", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AlarmMember.ty)] false [(go.GoType.PointerType AlarmResponse.ty), go.error]))), (go!"AlarmList", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType AlarmResponse.ty), go.error]))), (go!"Defragment", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string] false [(go.GoType.PointerType DefragmentResponse.ty), go.error]))), (go!"Downgrade", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, DowngradeAction.ty, go.string] false [(go.GoType.PointerType DowngradeResponse.ty), go.error]))), (go!"HashKV", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.int64] false [(go.GoType.PointerType HashKVResponse.ty), go.error]))), (go!"MoveLeader", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.uint64] false [(go.GoType.PointerType MoveLeaderResponse.ty), go.error]))), (go!"Snapshot", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.io.ReadCloser.ty, go.error]))), (go!"SnapshotWithVersion", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType SnapshotResponse.ty), go.error]))), (go!"Status", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string] false [(go.GoType.PointerType StatusResponse.ty), go.error]))), (go!"go.etcd.io/etcd/client/v3.logAndCloseWithError", (some (go.signature.Signature [go.error, (go.GoType.PointerType _root_.Perennial.io.PipeWriter.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.save", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotResponse.ty), (go.GoType.PointerType _root_.Perennial.io.PipeWriter.ty)] false [go.error])))]
   ptr_AlarmList_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"AlarmList" maintenance.AlarmList.impl
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"Defragment" maintenance.Defragment.impl
+  ptr_Downgrade_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"Downgrade" maintenance.Downgrade.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"HashKV" maintenance.HashKV.impl
   ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"MoveLeader" maintenance.MoveLeader.impl
   ptr_Status_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"Status" maintenance.Status.impl
@@ -191,6 +285,7 @@ attribute [instance] maintenance.TypeAssumptions.type_repr
   maintenance.TypeAssumptions.ptr_method_set
   maintenance.TypeAssumptions.ptr_AlarmList_unfold
   maintenance.TypeAssumptions.ptr_Defragment_unfold
+  maintenance.TypeAssumptions.ptr_Downgrade_unfold
   maintenance.TypeAssumptions.ptr_HashKV_unfold
   maintenance.TypeAssumptions.ptr_MoveLeader_unfold
   maintenance.TypeAssumptions.ptr_Status_unfold
@@ -630,6 +725,7 @@ class retryMaintenanceClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLo
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType retryMaintenanceClient.ty) [(go!"Alarm", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty), go.error]))), (go!"Defragment", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentResponse.ty), go.error]))), (go!"Downgrade", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeResponse.ty), go.error]))), (go!"Hash", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashResponse.ty), go.error]))), (go!"HashKV", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty), go.error]))), (go!"MoveLeader", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty), go.error]))), (go!"Snapshot", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Maintenance_SnapshotClient.ty, go.error]))), (go!"Status", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty), go.error])))]
   ptr_Alarm_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Alarm" retryMaintenanceClient.Alarm.impl
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Defragment" retryMaintenanceClient.Defragment.impl
+  ptr_Downgrade_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Downgrade" retryMaintenanceClient.Downgrade.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"HashKV" retryMaintenanceClient.HashKV.impl
   ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"MoveLeader" retryMaintenanceClient.MoveLeader.impl
   ptr_Status_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Status" retryMaintenanceClient.Status.impl
@@ -642,6 +738,7 @@ attribute [instance] retryMaintenanceClient.TypeAssumptions.type_repr
   retryMaintenanceClient.TypeAssumptions.ptr_method_set
   retryMaintenanceClient.TypeAssumptions.ptr_Alarm_unfold
   retryMaintenanceClient.TypeAssumptions.ptr_Defragment_unfold
+  retryMaintenanceClient.TypeAssumptions.ptr_Downgrade_unfold
   retryMaintenanceClient.TypeAssumptions.ptr_HashKV_unfold
   retryMaintenanceClient.TypeAssumptions.ptr_MoveLeader_unfold
   retryMaintenanceClient.TypeAssumptions.ptr_Status_unfold
@@ -655,15 +752,20 @@ class retryAuthClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType retryAuthClient.ty) [(go!"AuthDisable", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableResponse.ty), go.error]))), (go!"AuthEnable", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty), go.error]))), (go!"AuthStatus", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthStatusRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthStatusResponse.ty), go.error]))), (go!"Authenticate", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty), go.error]))), (go!"RoleAdd", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty), go.error]))), (go!"RoleDelete", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse.ty), go.error]))), (go!"RoleGet", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetResponse.ty), go.error]))), (go!"RoleGrantPermission", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty), go.error]))), (go!"RoleList", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListResponse.ty), go.error]))), (go!"RoleRevokePermission", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionResponse.ty), go.error]))), (go!"UserAdd", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty), go.error]))), (go!"UserChangePassword", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse.ty), go.error]))), (go!"UserDelete", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteResponse.ty), go.error]))), (go!"UserGet", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty), go.error]))), (go!"UserGrantRole", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty), go.error]))), (go!"UserList", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty), go.error]))), (go!"UserRevokeRole", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleResponse.ty), go.error])))]
   ptr_AuthDisable_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"AuthDisable" retryAuthClient.AuthDisable.impl
   ptr_AuthEnable_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"AuthEnable" retryAuthClient.AuthEnable.impl
+  ptr_AuthStatus_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"AuthStatus" retryAuthClient.AuthStatus.impl
   ptr_Authenticate_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"Authenticate" retryAuthClient.Authenticate.impl
   ptr_RoleAdd_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"RoleAdd" retryAuthClient.RoleAdd.impl
   ptr_RoleDelete_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"RoleDelete" retryAuthClient.RoleDelete.impl
+  ptr_RoleGet_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"RoleGet" retryAuthClient.RoleGet.impl
   ptr_RoleGrantPermission_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"RoleGrantPermission" retryAuthClient.RoleGrantPermission.impl
+  ptr_RoleList_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"RoleList" retryAuthClient.RoleList.impl
   ptr_RoleRevokePermission_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"RoleRevokePermission" retryAuthClient.RoleRevokePermission.impl
   ptr_UserAdd_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"UserAdd" retryAuthClient.UserAdd.impl
   ptr_UserChangePassword_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"UserChangePassword" retryAuthClient.UserChangePassword.impl
   ptr_UserDelete_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"UserDelete" retryAuthClient.UserDelete.impl
+  ptr_UserGet_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"UserGet" retryAuthClient.UserGet.impl
   ptr_UserGrantRole_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"UserGrantRole" retryAuthClient.UserGrantRole.impl
+  ptr_UserList_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"UserList" retryAuthClient.UserList.impl
   ptr_UserRevokeRole_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"UserRevokeRole" retryAuthClient.UserRevokeRole.impl
 
 attribute [instance] retryAuthClient.TypeAssumptions.type_repr
@@ -674,15 +776,20 @@ attribute [instance] retryAuthClient.TypeAssumptions.type_repr
   retryAuthClient.TypeAssumptions.ptr_method_set
   retryAuthClient.TypeAssumptions.ptr_AuthDisable_unfold
   retryAuthClient.TypeAssumptions.ptr_AuthEnable_unfold
+  retryAuthClient.TypeAssumptions.ptr_AuthStatus_unfold
   retryAuthClient.TypeAssumptions.ptr_Authenticate_unfold
   retryAuthClient.TypeAssumptions.ptr_RoleAdd_unfold
   retryAuthClient.TypeAssumptions.ptr_RoleDelete_unfold
+  retryAuthClient.TypeAssumptions.ptr_RoleGet_unfold
   retryAuthClient.TypeAssumptions.ptr_RoleGrantPermission_unfold
+  retryAuthClient.TypeAssumptions.ptr_RoleList_unfold
   retryAuthClient.TypeAssumptions.ptr_RoleRevokePermission_unfold
   retryAuthClient.TypeAssumptions.ptr_UserAdd_unfold
   retryAuthClient.TypeAssumptions.ptr_UserChangePassword_unfold
   retryAuthClient.TypeAssumptions.ptr_UserDelete_unfold
+  retryAuthClient.TypeAssumptions.ptr_UserGet_unfold
   retryAuthClient.TypeAssumptions.ptr_UserGrantRole_unfold
+  retryAuthClient.TypeAssumptions.ptr_UserList_unfold
   retryAuthClient.TypeAssumptions.ptr_UserRevokeRole_unfold
 
 class serverStreamingRetryingStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
@@ -1105,72 +1212,6 @@ attribute [instance] watchGRPCStream.TypeAssumptions.type_repr
   watchGRPCStream.TypeAssumptions.ptr_startBufWait_unfold
   watchGRPCStream.TypeAssumptions.ptr_unicastResponse_unfold
   watchGRPCStream.TypeAssumptions.ptr_waitCancelSubstreams_unfold
-
-class watchStreamRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : go.UnderlyingDirectedEq watchStreamRequest.ty watchStreamRequest.underlying
-  method_set : go.MethodSetIs watchStreamRequest.ty [(go!"go.etcd.io/etcd/client/v3.toPB", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchRequest.ty)])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType watchStreamRequest.ty) []
-
-attribute [instance] watchStreamRequest.TypeAssumptions.underlying
-  watchStreamRequest.TypeAssumptions.method_set
-  watchStreamRequest.TypeAssumptions.ptr_method_set
-
-class watchRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying watchRequest.underlying watchRequest
-  underlying : go.UnderlyingDirectedEq watchRequest.ty watchRequest.underlying
-  get_ctx : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"ctx") #x (Val #(x.ctx'))
-  set_ctx : ∀ (x : watchRequest) (y : _root_.Perennial.context.Context), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"ctx") (PairV #x #y) (Val #(({ x with ctx' := y } : watchRequest)))
-  get_key : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"key") #x (Val #(x.key'))
-  set_key : ∀ (x : watchRequest) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"key") (PairV #x #y) (Val #(({ x with key' := y } : watchRequest)))
-  get_end : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"end") #x (Val #(x.end'))
-  set_end : ∀ (x : watchRequest) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"end") (PairV #x #y) (Val #(({ x with end' := y } : watchRequest)))
-  get_rev : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"rev") #x (Val #(x.rev'))
-  set_rev : ∀ (x : watchRequest) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"rev") (PairV #x #y) (Val #(({ x with rev' := y } : watchRequest)))
-  get_createdNotify : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"createdNotify") #x (Val #(x.createdNotify'))
-  set_createdNotify : ∀ (x : watchRequest) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"createdNotify") (PairV #x #y) (Val #(({ x with createdNotify' := y } : watchRequest)))
-  get_progressNotify : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"progressNotify") #x (Val #(x.progressNotify'))
-  set_progressNotify : ∀ (x : watchRequest) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"progressNotify") (PairV #x #y) (Val #(({ x with progressNotify' := y } : watchRequest)))
-  get_fragment : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"fragment") #x (Val #(x.fragment'))
-  set_fragment : ∀ (x : watchRequest) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"fragment") (PairV #x #y) (Val #(({ x with fragment' := y } : watchRequest)))
-  get_watchBufLogEnabled : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"watchBufLogEnabled") #x (Val #(x.watchBufLogEnabled'))
-  set_watchBufLogEnabled : ∀ (x : watchRequest) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"watchBufLogEnabled") (PairV #x #y) (Val #(({ x with watchBufLogEnabled' := y } : watchRequest)))
-  get_filters : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"filters") #x (Val #(x.filters'))
-  set_filters : ∀ (x : watchRequest) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"filters") (PairV #x #y) (Val #(({ x with filters' := y } : watchRequest)))
-  get_prevKV : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"prevKV") #x (Val #(x.prevKV'))
-  set_prevKV : ∀ (x : watchRequest) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"prevKV") (PairV #x #y) (Val #(({ x with prevKV' := y } : watchRequest)))
-  get_retc : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"retc") #x (Val #(x.retc'))
-  set_retc : ∀ (x : watchRequest) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"retc") (PairV #x #y) (Val #(({ x with retc' := y } : watchRequest)))
-  method_set : go.MethodSetIs watchRequest.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType watchRequest.ty) [(go!"go.etcd.io/etcd/client/v3.toPB", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchRequest.ty)])))]
-  ptr_toPB_unfold : MethodUnfold (go.GoType.PointerType watchRequest.ty) go!"toPB" watchRequest.toPB.impl
-
-attribute [instance] watchRequest.TypeAssumptions.type_repr
-  watchRequest.TypeAssumptions.underlying
-  watchRequest.TypeAssumptions.get_ctx
-  watchRequest.TypeAssumptions.set_ctx
-  watchRequest.TypeAssumptions.get_key
-  watchRequest.TypeAssumptions.set_key
-  watchRequest.TypeAssumptions.get_end
-  watchRequest.TypeAssumptions.set_end
-  watchRequest.TypeAssumptions.get_rev
-  watchRequest.TypeAssumptions.set_rev
-  watchRequest.TypeAssumptions.get_createdNotify
-  watchRequest.TypeAssumptions.set_createdNotify
-  watchRequest.TypeAssumptions.get_progressNotify
-  watchRequest.TypeAssumptions.set_progressNotify
-  watchRequest.TypeAssumptions.get_fragment
-  watchRequest.TypeAssumptions.set_fragment
-  watchRequest.TypeAssumptions.get_watchBufLogEnabled
-  watchRequest.TypeAssumptions.set_watchBufLogEnabled
-  watchRequest.TypeAssumptions.get_filters
-  watchRequest.TypeAssumptions.set_filters
-  watchRequest.TypeAssumptions.get_prevKV
-  watchRequest.TypeAssumptions.set_prevKV
-  watchRequest.TypeAssumptions.get_retc
-  watchRequest.TypeAssumptions.set_retc
-  watchRequest.TypeAssumptions.method_set
-  watchRequest.TypeAssumptions.ptr_method_set
-  watchRequest.TypeAssumptions.ptr_toPB_unfold
 
 end go_etcd_io.etcd.client.v3
 

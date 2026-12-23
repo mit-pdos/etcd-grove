@@ -74,7 +74,7 @@ theorem range'_split (nx s m : Nat) (h1 : nx ≤ s) (h2 : s < m) :
 
 set_option goose.wp.extras true
 
-theorem wp_ProxyTCP_recvLoop (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (p : Loc) (c : Nat)
+theorem ProxyTCP.recvLoop.wp_proof (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (p : Loc) (c : Nat)
     (hc : c < nC) (hck : c % cf.n = k) (br : Loc) (cid : Nat) (toProxy : GoChan) (wg : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.tcp ∗
       p.[ProxyTCP, go!"RecvChan"] ↦□ toProxy ∗ isChanBag γl.c2p toProxy (c2pP γ cf k γl) ∗

@@ -702,7 +702,9 @@ def cliRecv_recv.spec : Prop := ∀ (cs : GoInterface) (g : StreamName) (S : Str
 
 /-- **`st.RecvMsg(m)`** (the `grpc.ServerStream` interface): the client's next message with its
 `up` resource; `io.EOF` once the client closed its half; or an error grpc made itself (the client
-gone, the stream canceled). -/
+gone, the stream canceled), after which the stream is not received from again: a message over the
+size limit is refused with its body unread, and the next receive would parse that body
+(`rpc_util.go:797`; `notes/axiom-review/grpc-dec-reuse.md`). -/
 def srvRecv_recv.spec : Prop := ∀ (st : GoInterface) (g : StreamName) (S : StreamSpec (GF := GF))
     (md : MD) (i : Nat) (reqT : go.GoType) (p : Loc) (c0 : Content),
   {{ srvRecv (GF := GF) st g S md i ∗ msgAt reqT p (DFrac.own 1) c0 }}
@@ -710,7 +712,7 @@ def srvRecv_recv.spec : Prop := ∀ (st : GoInterface) (g : StreamName) (S : Str
   {{ (err : GoInterface), RET #err; ∃ c, msgAt reqT p (DFrac.own 1) c ∗
       ((⌜err = GoInterface.nil ∧ norm c = c⌝ ∗ S.up g md i c ∗ srvRecv st g S md (i + 1)) ∨
        (globalAddr io.EOF ↦□ err ∗ srvRecv st g S md i) ∨
-       (ownErr err ∗ srvRecv st g S md i)) }}
+       ownErr err) }}
 
 /-- **`st.SendMsg(m)`**: the message (read, given back; grpc copies the encoding before
 returning; its content fits: the handler's bound on what it sends) is the stream's next, its `dn` resource with it; or an error grpc made itself (the

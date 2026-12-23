@@ -41,7 +41,7 @@ theorem fill_default_not_nan : ¬ float64IsNaN (W64 4602678819172646912) := by
   decide
 
 omit hos in
-theorem wp_newBucket (tx : Loc) (dq : DFrac) (w : Bool) :
+theorem newBucket.wp_proof (tx : Loc) (dq : DFrac) (w : Bool) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ tx.[Tx, go!"writable"] ↦{dq} w }}
       (App (Val #(functions newBucket [])) (Val #tx))
     {{ (bm nm : Loc), RET #(newBucketV tx bm nm); tx.[Tx, go!"writable"] ↦{dq} w ∗
@@ -104,7 +104,7 @@ theorem metaCells_cur_acc (b : Loc) (l : Nat) (C : CommitSt) (q : Qp) (hok : C.m
     iframe
 
 omit hos in
-theorem wp_Tx_init (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
+theorem Tx.init.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     (wp_Copy : internal.common.Meta.Copy.spec (GF := GF) (hG := hG))
     (wp_RootBucket : internal.common.Meta.RootBucket.spec (GF := GF) (hG := hG))
     (wp_IncTxid : internal.common.Meta.IncTxid.spec (GF := GF) (hG := hG))
@@ -142,7 +142,7 @@ theorem wp_Tx_init (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   · iframe
   ihave Hmc := Hcl $$ Hc
   generalize metaOf (C.slot C.txid) = mv
-  wp_apply wp_newBucket tx (DFrac.own 1) w $$ [Hw] as %bm %nm ⟨Hw, Hmaps⟩
+  wp_apply newBucket.wp_proof tx (DFrac.own 1) w $$ [Hw] as %bm %nm ⟨Hw, Hmaps⟩
   · iframe
   wp_apply wp_RootBucket $$ [Hpkc]
   unfold initRoot newBucketV initMeta

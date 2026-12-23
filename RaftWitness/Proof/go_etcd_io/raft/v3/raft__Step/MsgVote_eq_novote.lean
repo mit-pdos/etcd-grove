@@ -86,7 +86,7 @@ decided. -/
 set_option maxHeartbeats 2000000 in
 /-- `MsgVote` with `m.Term = r.Term` and `r.Vote = None`: grant if no leader is known and
 the candidate's log is up to date, else decline. -/
-theorem wp_Step_MsgVote_eq_novote (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgVoteEqNovote (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) :

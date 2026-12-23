@@ -360,7 +360,7 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
 /-- **`quotaKVServer.Put` returns what its inner method returns** (`v3rpc.quotaKVServer.Put.wp_proof`,
 reproved at `grpcHandlerNRMd`: the quota check never fails at a put, `quotaReqOk`). -/
-theorem quotaKVServer_PutNR {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (q s : Loc)
+theorem v3rpc.quotaKVServer.Put.wp_proofNR {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (q s : Loc)
     (kv : GoInterfaceOk) (S : IProp GF) (m : Req.M) (Φr : Rep.M → IProp GF)
     (Ψe : GoString → IProp GF) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -411,7 +411,7 @@ theorem quotaKV_putHandlerNRMd {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Re
   unfold grpcHandlerNRMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨⟨HS, Hqr⟩, #Hctx, #Hrc, #Hr, HSpec⟩ HΨ
   ihave #Hquota := hreq r m $$ Hr
-  iapply (quotaKVServer_PutNR Spec q s kv S m Φ Ψe ci cd r) $$ [HS Hqr HSpec]
+  iapply (v3rpc.quotaKVServer.Put.wp_proofNR Spec q s kv S m Φ Ψe ci cd r) $$ [HS Hqr HSpec]
   · iframe; iframe #
     unfold grpcHandlerNRMd
     iexact Hh
@@ -432,7 +432,7 @@ theorem etcd_putMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : Li
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodNRMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.PutRequest) -∗
       (pbPutRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbPutRequest]; iexact Hl
@@ -446,7 +446,7 @@ theorem etcd_putMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : Li
     go!"/etcdserverpb.KV/Put" (by decide) pbPutRequest pbPutResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩

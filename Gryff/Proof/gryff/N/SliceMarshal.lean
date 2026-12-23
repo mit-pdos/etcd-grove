@@ -33,7 +33,7 @@ namespace gryffproto
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem PreAccept.wp_Marshal_gen2 (t : Loc) (dq dq2 : DFrac) (m : PreAccept.Msg) (s : GoSlice)
+theorem PreAccept.Marshal.wp_proofGen2 (t : Loc) (dq dq2 : DFrac) (m : PreAccept.Msg) (s : GoSlice)
     (bw : Loc)
     (wr : WSt GF) (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface)
     (E0 D : List w8) :
@@ -117,7 +117,7 @@ theorem PreAccept.wp_Marshal_gen2 (t : Loc) (dq dq2 : DFrac) (m : PreAccept.Msg)
     icases ownSlice_elem_acc (sint.Z iv) c s dq2 m.Command hi0 hc $$ Hs with ⟨He, Hback⟩
     wp_auto
     have hnat : sint.nat iv = (sint.Z iv).toNat := rfl
-    wp_apply (state.Command.wp_Marshal_gen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
+    wp_apply (state.Command.Marshal.wp_proofGen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
     · iframe Hwr HQ Hw He
       ipureintro
       rw [List.append_assoc, flatMap_take_succ _ _ _ _ (by rw [hnat]; exact hc)]
@@ -159,7 +159,7 @@ theorem PreAccept.wp_Marshal_gen2 (t : Loc) (dq dq2 : DFrac) (m : PreAccept.Msg)
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem EAccept.wp_Marshal_gen2 (t : Loc) (dq dq2 : DFrac) (m : EAccept.Msg) (s : GoSlice)
+theorem EAccept.Marshal.wp_proofGen2 (t : Loc) (dq dq2 : DFrac) (m : EAccept.Msg) (s : GoSlice)
     (bw : Loc)
     (wr : WSt GF) (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface)
     (E0 D : List w8) :
@@ -244,7 +244,7 @@ theorem EAccept.wp_Marshal_gen2 (t : Loc) (dq dq2 : DFrac) (m : EAccept.Msg) (s 
     icases ownSlice_elem_acc (sint.Z iv) c s dq2 m.Command hi0 hc $$ Hs with ⟨He, Hback⟩
     wp_auto
     have hnat : sint.nat iv = (sint.Z iv).toNat := rfl
-    wp_apply (state.Command.wp_Marshal_gen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
+    wp_apply (state.Command.Marshal.wp_proofGen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
     · iframe Hwr HQ Hw He
       ipureintro
       rw [List.append_assoc, flatMap_take_succ _ _ _ _ (by rw [hnat]; exact hc)]
@@ -283,7 +283,7 @@ theorem EAccept.wp_Marshal_gen2 (t : Loc) (dq dq2 : DFrac) (m : EAccept.Msg) (s 
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem ECommit.wp_Marshal_gen2 (t : Loc) (dq dq2 : DFrac) (m : ECommit.Msg) (s : GoSlice)
+theorem ECommit.Marshal.wp_proofGen2 (t : Loc) (dq dq2 : DFrac) (m : ECommit.Msg) (s : GoSlice)
     (bw : Loc)
     (wr : WSt GF) (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface)
     (E0 D : List w8) :
@@ -367,7 +367,7 @@ theorem ECommit.wp_Marshal_gen2 (t : Loc) (dq dq2 : DFrac) (m : ECommit.Msg) (s 
     icases ownSlice_elem_acc (sint.Z iv) c s dq2 m.Command hi0 hc $$ Hs with ⟨He, Hback⟩
     wp_auto
     have hnat : sint.nat iv = (sint.Z iv).toNat := rfl
-    wp_apply (state.Command.wp_Marshal_gen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
+    wp_apply (state.Command.Marshal.wp_proofGen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
     · iframe Hwr HQ Hw He
       ipureintro
       rw [List.append_assoc, flatMap_take_succ _ _ _ _ (by rw [hnat]; exact hc)]
@@ -409,7 +409,7 @@ theorem ECommit.wp_Marshal_gen2 (t : Loc) (dq dq2 : DFrac) (m : ECommit.Msg) (s 
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem PrepareReply.wp_Marshal_gen2 (t : Loc) (dq dq2 : DFrac) (m : PrepareReply.Msg) (s : GoSlice)
+theorem PrepareReply.Marshal.wp_proofGen2 (t : Loc) (dq dq2 : DFrac) (m : PrepareReply.Msg) (s : GoSlice)
     (bw : Loc)
     (wr : WSt GF) (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface)
     (E0 D : List w8) :
@@ -493,7 +493,7 @@ theorem PrepareReply.wp_Marshal_gen2 (t : Loc) (dq dq2 : DFrac) (m : PrepareRepl
     icases ownSlice_elem_acc (sint.Z iv) c s dq2 m.Command hi0 hc $$ Hs with ⟨He, Hback⟩
     wp_auto
     have hnat : sint.nat iv = (sint.Z iv).toNat := rfl
-    wp_apply (state.Command.wp_Marshal_gen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
+    wp_apply (state.Command.Marshal.wp_proofGen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
     · iframe Hwr HQ Hw He
       ipureintro
       rw [List.append_assoc, flatMap_take_succ _ _ _ _ (by rw [hnat]; exact hc)]

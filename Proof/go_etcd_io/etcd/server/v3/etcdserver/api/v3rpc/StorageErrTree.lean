@@ -113,7 +113,7 @@ private theorem storageErrno_node [syscall.Assumptions] (t : GoInterface) (xp xe
   simp only [hIs, hU, reduceCtorEq, ↓reduceIte]
   isplitr
   · iintro !> %Φ - HΦ
-    wp_apply (wp_Errno_Is e t xp xe xn xu ht.typed) $$ [Hv] as %b %hb
+    wp_apply (Errno.Is.wp_proof e t xp xe xn xu ht.typed) $$ [Hv] as %b %hb
     · iexact Hv
     iapply HΦ; ipureintro
     exact fun h => Bool.noConfusion (h.symm.trans (hb.2 ht.perm ht.exist ht.missing ht.unsupp))

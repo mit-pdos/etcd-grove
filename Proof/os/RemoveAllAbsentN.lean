@@ -187,7 +187,7 @@ theorem os.model.wp_removeAllFrom_absentN (pfd : w64) (ph : DirPhS) (p c : GoStr
     try wp_auto
     simp only [decide_eq_false h13, Bool.not_false]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
     wp_apply os.model.wp_pathErrorPtr_errnoV _ _ e he0 $$ Hsys as %pe Hpe
     iapply HΦ
@@ -219,7 +219,7 @@ theorem os.model.wp_removeAllFrom_absentN (pfd : w64) (ph : DirPhS) (p c : GoStr
     by_cases he'20 : e' = W64 20
     · rw [decide_eq_true he'20]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
       wp_apply os.model.wp_pathErrorPtr_errnoV _ _ _ he0' $$ Hsys as %pe Hpe
       try wp_auto
@@ -228,7 +228,7 @@ theorem os.model.wp_removeAllFrom_absentN (pfd : w64) (ph : DirPhS) (p c : GoStr
       iframe
     rw [decide_eq_false he'20]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
     wp_apply os.model.wp_pathErrorPtr_errnoV _ _ _ he' $$ Hsys as %pe Hpe
     try wp_auto
@@ -250,7 +250,7 @@ theorem os.model.wp_removeAllFrom_absentN (pfd : w64) (ph : DirPhS) (p c : GoStr
     by_cases hpn : pe = null
     · simp only [decide_eq_true hpn, Bool.not_true]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
       wp_apply os.model.wp_pathErrorPtr_errnoV _ _ _ he4 $$ Hsys as %pe' Hpe'
       iapply HΦ
@@ -286,7 +286,7 @@ theorem os.RemoveAll.wp_proofAbsentN : os.RemoveAll.specAbsentN (GF := GF) (hG :
   try wp_auto
   try rw [decide_eq_false (show child d b ≠ [] by simp [child])]
   try wp_auto
-  wp_apply os.wp_endsWithDot_child d b hb
+  wp_apply os.endsWithDot.wp_proofChild d b hb
   imod osLogLb_0 with #Hlb
   icases (os.osCallPerm_halves _ qc).2 $$ Hperm with ⟨Hg, Hperm⟩
   icases osCallPerm_child R d b _ _ _ $$ Hp Hg with ⟨Hp, Hg⟩
@@ -316,7 +316,7 @@ theorem os.RemoveAll.wp_proofAbsentN : os.RemoveAll.specAbsentN (GF := GF) (hG :
         simp only [fmtErrorOkOrNil]; itrivial
     rw [decide_eq_false he22]
     try wp_auto
-    wp_apply os.wp_splitPath_child d b hb hd
+    wp_apply os.splitPath.wp_proofChild d b hb hd
     wp_apply os.model.wp_openLoop_spine d R j (DFrac.own qd) qc.half $$ [Hp Hperm]
       as %fd %eo ⟨Hp, Hperm, Ho⟩
     · iframe; iframe #
@@ -329,9 +329,9 @@ theorem os.RemoveAll.wp_proofAbsentN : os.RemoveAll.specAbsentN (GF := GF) (hG :
       try wp_auto
       simp only [decide_eq_false (show eo ≠ W64 0 from heo), Bool.not_false]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.wp_modelPathError_ok _ _ eo heo $$ Hsys as %pe #Hok
+      wp_apply os.modelPathError.wp_proofOk _ _ eo heo $$ Hsys as %pe #Hok
       rm_finN qc
         iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
     · rw [decide_eq_false (show eo ≠ W64 2 by rw [heo]; decide)]

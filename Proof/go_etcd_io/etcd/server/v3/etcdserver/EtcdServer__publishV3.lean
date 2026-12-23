@@ -33,6 +33,7 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Perennial.Proof.fmt.Link
 public import Proof.fmt.SprintfPure
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadyPublished
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyNormalOn
 
 @[expose] public section
 
@@ -114,7 +115,7 @@ private theorem publishResult_floor (floor : Bool) (H L : List EntryModel)
 
 /-- The publish goroutine releases the ready channel only on a successful
 raft request. The closer takes the request's committed prefix and publication. -/
-theorem EtcdServer.publishV3.wp_after (floor : Bool) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hRR : EtcdServer.raftRequest.specFloor (GF := GF) (hG := hG) floor)
@@ -129,7 +130,8 @@ theorem EtcdServer.publishV3.wp_after (floor : Bool) [ExtSemantics clockExt] [Cl
     (wp_Join : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG)) :
     EtcdServer.publishV3.specAfter (GF := GF) (hG := hG) floor := by
   intro on s d E ρ γr
-  wp_start as ⟨%Hon, Hperm, Hrc, #HrP, G1, #Hrd, #HNR⟩
+  wp_start as ⟨%HonR, Hperm, Hrc, #HrP, G1, #Hrd, #HNR⟩
+  obtain ⟨Hon, Hrr⟩ := HonR
   subst Hon
   iunfold srvMonitorPermitM at Hperm
   icases Hperm with ⟨#Hreq, #HlgOk, ⟨%lid, #Hmid, #Hprop⟩⟩
@@ -142,7 +144,7 @@ theorem EtcdServer.publishV3.wp_after (floor : Bool) [ExtSemantics clockExt] [Cl
   iunfold isServerReadM at Hrd
   icases Hrd with ⟨%vd, #Hvd⟩
   iunfold srvReadFieldsAtM at Hvd
-  icases Hvd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%log₀, #Hlb, -⟩, -, -, -, -, -, -, -,
+  icases Hvd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%log₀, #Hlb, -⟩, #Hai, -, -, -, -, -, -,
     #Hstpf, #Hstpc, -, #Hlck, -⟩
   wp_auto
   wp_apply +noauto hMID s lid
@@ -362,15 +364,22 @@ theorem EtcdServer.publishV3.wp_after (floor : Bool) [ExtSemantics clockExt] [Cl
   · -- published: `close(s.readych)`, a log line, return
     subst he
     (try wp_auto)
-    icases Hpub with (⟨-, %hm, %rq, %L, -, #HL, -, #Hafter, #Hmark, -⟩ | ⟨%hbad, -⟩)
+    icases Hpub with (⟨-, %hm, %rq, %L, -, #HL, Hokw, #Hafter, #Hmark, -⟩ | ⟨%hbad, -⟩)
     rotate_left
     · exact absurd rfl hbad.2
+    iunfold appliedOkM at Hokw
+    icases Hokw with ⟨%x, %x', %o, %skip, -, -, -, -, #Hwit, -⟩
     iapply fupd_wp
+    -- (#102 item 6) the entry the apply thread triggered is past the bootstrap log
+    imod appliedWit_boot s E γr x'.log $$ [Hai Hwit] with #Hboot
+    · iframe Hai; rw [← Hrr]; iexact Hwit
     imod Hch $$ [] with Hch
     · iunfold readyPublished
       iexists rq, L
       iframe HL Hafter Hhigh
-      iapply publishResult_floor floor H L hH $$ Hmark
+      isplitr
+      · iapply publishResult_floor floor H L hH $$ Hmark
+      iunfold srvBootApplied; rw [Hrr]; iexact Hboot
     imodintro
     iunfold srvReadyCh at Hch
     icases Hch with ⟨%rdc, %γy, #Hrdf, Hown⟩
@@ -470,8 +479,7 @@ theorem EtcdServer.publishV3.wp_after (floor : Bool) [ExtSemantics clockExt] [Cl
     wp_for_post
     iframe
 
-/-- The original publisher already holds the close right, so it can ignore
-the publication witness. -/
+/-- The plain publisher keeps of the publication only that the bootstrap log is applied. -/
 theorem EtcdServer.publishV3.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
@@ -486,7 +494,7 @@ theorem EtcdServer.publishV3.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasE
     (wp_Sprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
     (wp_Join : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG)) :
     EtcdServer.publishV3.spec (GF := GF) (hG := hG) := by
-  have hPub := EtcdServer.publishV3.wp_after false hMID hLg hRR hIDS hCID hZS hZD hZE hInfo hWarn wp_Sprintf wp_Join
+  have hPub := EtcdServer.publishV3.wp_proofAfter false hMID hLg hRR hIDS hCID hZS hZD hZE hInfo hWarn wp_Sprintf wp_Join
   intro on s d E ρ γr
   iintro %Φ ⟨#Hp, %Hon, Hperm, Hrc, #Hpool, G1, #Hrd, #HNR⟩ HΦ
   iapply fupd_wp
@@ -505,8 +513,9 @@ theorem EtcdServer.publishV3.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasE
   · ipureintro; exact fun _ => rfl
   isplitr
   · iunfold srvReqLogLb; iexact Hnil
-  iintro -
-  imodintro; iexact Hch
+  iintro Hpub
+  iapply Hch
+  iapply readyPublished_boot $$ Hpub
 
 end proof
 

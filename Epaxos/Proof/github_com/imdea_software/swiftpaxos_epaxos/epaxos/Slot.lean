@@ -57,7 +57,7 @@ theorem updP_instAtP_irrel (γ : EpNames) (i : Nat) (inst : InstId → Option In
   funext y pt; unfold updP upd instAtP; split <;> simp_all
 
 /-- `sync()`: nothing without a durable log (`Durable` is false). -/
-theorem wp_sync_e (r rr : Loc) :
+theorem Replica.sync.wp_proofE (r rr : Loc) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"Durable" ↦□ false }}
       (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"sync")) (Val #()))
     {{ RET #(); True }} := by

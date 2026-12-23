@@ -9,8 +9,8 @@
 // What this shows of grpc's proto codec (grpc v1.84.0 `encoding/proto`, protobuf-go v1.36.12), the
 // codec etcd's client decodes its replies with:
 //   - TestCodecDecodesFresh: every decoded KeyValue is its own allocation, and neither its key's nor
-//     its value's bytes overlap the wire buffer or another decoded KeyValue's bytes; writing every
-//     decoded key (its bytes and its field) changes neither the wire bytes, nor a second decode of
+//     its value's bytes (up to their capacity) overlap the wire buffer or another decoded KeyValue's
+//     bytes; writing every decoded key (its bytes, its spare capacity and its field) changes neither the wire bytes, nor a second decode of
 //     them, nor any other KeyValue.
 //   - TestClientKVKeysOwnedNoRace: end to end, through clientv3 over a real grpc connection to a
 //     server that hands out the same reply objects to every call, the caller (raw, and through
@@ -182,6 +182,11 @@ func TestCodecDecodesFresh(t *testing.T) {
 			// the receiver writes every decoded key: its bytes, then its field (namespace's unprefix)
 			for _, d := range []proto.Message{d1, d2} {
 				for _, k := range kvsOf(d) {
+					// its spare capacity (`client.kvIsK`'s `ownSliceCap`; #102 item 8: client/v3/mirror's
+					// SyncBase appends to the last key of a page), all of it
+					for spare := k.Key[len(k.Key):cap(k.Key)]; len(spare) > 0; spare = spare[1:] {
+						spare[0] = 'Y'
+					}
 					for i := range k.Key {
 						k.Key[i] = 'X'
 					}
@@ -244,6 +249,7 @@ func TestClientKVKeysOwnedNoRace(t *testing.T) {
 	nkv := namespace.NewKV(cli.KV, "ns/")
 	write := func(kvs []*mvccpb.KeyValue) {
 		for _, k := range kvs {
+			_ = append(k.Key, 0) // mirror.SyncBase's next start key (#102 item 8)
 			for i := range k.Key {
 				k.Key[i] = 'X'
 			}

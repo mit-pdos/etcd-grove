@@ -29,7 +29,7 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.context.Assumptions]
 
 /-- `wp_WithCancel_gen_of` (Perennial), with the cancel function not `nil`. -/
-theorem wp_WithCancel_gen_nn (parent : GoInterfaceOk) (P Pre : IProp GF)
+theorem context.WithCancel.wp_proofGenNn (parent : GoInterfaceOk) (P Pre : IProp GF)
     (Hprop : ∀ (c : Loc) (γ : ContextNames),
       {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗ isCancelCtxOfA c γ P (fun _ => True) ∗
           ctxField c ↦ (interface.nil : GoInterface) ∗ Pre }}
@@ -86,7 +86,7 @@ theorem wp_WithCancel_Background_nn (PDone' : IProp GF) :
   have wp_propagateCancel_background :=
     wp_propagateCancel_background_of (GF := GF) (hG := hG) cancelCtx.wp_propagateCancel
   iintro %Φ ⟨#Hpkg, #Hcci⟩ HΦ
-  iapply wp_WithCancel_gen_nn backgroundCtxVal PDone' iprop(True)
+  iapply context.WithCancel.wp_proofGenNn backgroundCtxVal PDone' iprop(True)
       (fun c γ => by
         iintro %Φ ⟨#Hpkg, -, Hf, -⟩ HΦ
         iapply wp_propagateCancel_background c $$ [$Hpkg $Hf] HΦ)

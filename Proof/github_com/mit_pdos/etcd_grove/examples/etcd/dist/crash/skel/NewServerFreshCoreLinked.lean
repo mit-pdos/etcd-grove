@@ -63,7 +63,7 @@ theorem NewServer.wp_specFreshK [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     apply_RoleAdd_fuelX, apply_UserGrantRole_fuelX, apply_RoleGrantPermission_fuelX,
     apply_AuthEnable_fuelX, apply_AuthDisable_fuelX, apply_UserDelete_fuelX, apply_UserChangePassword_fuelX, apply_UserRevokeRole_fuelX, apply_RoleDelete_fuelX, apply_RoleRevokePermission_fuelX,
     apply_Authenticate_specX,
-    EtcdGrove.apply.authApplierV3.Apply.wp_latest
+    EtcdGrove.apply.authApplierV3.Apply.wp_proofLatest
     Perennial.EtcdGrove.apply.wp_needAdminPermission,
     Perennial.EtcdGrove.apply.applierV3backend.wp_Apply⟩ mvcc.api.mvccApi_New_wp_proof
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
@@ -159,7 +159,7 @@ theorem NewServer.wp_specFreshKSaved [ExtSemantics clockExt] [ClockSemOk] [HasEx
     apply_RoleAdd_fuelX, apply_UserGrantRole_fuelX, apply_RoleGrantPermission_fuelX,
     apply_AuthEnable_fuelX, apply_AuthDisable_fuelX, apply_UserDelete_fuelX, apply_UserChangePassword_fuelX, apply_UserRevokeRole_fuelX, apply_RoleDelete_fuelX, apply_RoleRevokePermission_fuelX,
     apply_Authenticate_specX,
-    EtcdGrove.apply.authApplierV3.Apply.wp_latest
+    EtcdGrove.apply.authApplierV3.Apply.wp_proofLatest
     Perennial.EtcdGrove.apply.wp_needAdminPermission,
     Perennial.EtcdGrove.apply.applierV3backend.wp_Apply⟩ mvcc.api.mvccApi_New_wp_proof
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
@@ -255,7 +255,7 @@ theorem NewServer.wp_specFreshKSavedGuarded [ExtSemantics clockExt] [ClockSemOk]
     apply_RoleAdd_fuelX, apply_UserGrantRole_fuelX, apply_RoleGrantPermission_fuelX,
     apply_AuthEnable_fuelX, apply_AuthDisable_fuelX, apply_UserDelete_fuelX, apply_UserChangePassword_fuelX, apply_UserRevokeRole_fuelX, apply_RoleDelete_fuelX, apply_RoleRevokePermission_fuelX,
     apply_Authenticate_specX,
-    EtcdGrove.apply.authApplierV3.Apply.wp_latest
+    EtcdGrove.apply.authApplierV3.Apply.wp_proofLatest
     Perennial.EtcdGrove.apply.wp_needAdminPermission,
     Perennial.EtcdGrove.apply.applierV3backend.wp_Apply⟩ mvcc.api.mvccApi_New_wp_proof
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
@@ -267,7 +267,7 @@ theorem NewServer.wp_specFreshKSavedGuarded [ExtSemantics clockExt] [ClockSemOk]
     (fun _ => mvcc.api.watchableStore.HashStorage.wp_linked_answerH) schema.wp_NewAuthBackend v3compactor.wp_New
     EtcdServer.wp_restoreAlarmsObs EtcdServer.wp_NewUberApplier
     (fun _ _ _ _ _ _ => inferInstance)
-    (fun gBoot s γ ci cl TM Lk γw => etcd_dist.Skel.wp_postlock_savedQ_fresh gBoot γw q
+    (fun gBoot s γ ci cl TM Lk γw => etcd_dist.Skel.etcdserver.EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSavedQFresh gBoot γw q
       consistentIndex.wp_ConsistentApplyingIndex consistentIndex.wp_UnsafeConsistentIndex
       consistentIndex.wp_SetConsistentIndex s γ ci cl TM Lk)
     EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook

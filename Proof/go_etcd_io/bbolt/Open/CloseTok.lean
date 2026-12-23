@@ -443,7 +443,7 @@ theorem DB.Close.wp_tok
 `rwlock`'s resource is `closedR` (its open state holds the whole writer token, which the caller's
 `dbClosed`, half of it, refutes); `close` sees `opened` false (`closedR`'s half, `DB.close.spec_closed`)
 and returns `nil`; the locks' resources go back unchanged. -/
-theorem DB.Close.wp_closed
+theorem DB.Close.wp_proofClosed
     (hClosed : DB.close.spec_closed (GF := GF) (hG := hG)) (db : Loc) (γ : BoltName) :
     {{ isBolt (GF := GF) db γ ∗ dbClosed γ }}
       (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Close")) (Val #()))

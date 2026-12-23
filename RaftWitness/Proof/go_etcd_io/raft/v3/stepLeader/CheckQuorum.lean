@@ -47,7 +47,7 @@ variable (c : CfgM)
 
 set_option maxHeartbeats 1600000 in
 /-- **`MsgCheckQuorum`** -/
-theorem wp_stepLeader_checkQuorum
+theorem stepLeader.wp_proofCheckQuorum
     (wp_QuorumActive : tracker.ProgressTracker.QuorumActive.spec (GF := GF) (hG := hG))
     (wp_Visit : tracker.ProgressTracker.Visit.spec (GF := GF) (hG := hG))
     (wp_becomeFollower : raft.becomeFollower.spec (GF := GF) (hG := hG))

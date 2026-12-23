@@ -2,7 +2,7 @@
 **`bootstrapBackend.existFree.law` from `fileutil.Exist.spec`** (#85, 2026-12-04; the law,
 `BootBackendLaws.lean`). `backend.fileFree p` is `fileFreeF p` at the program's file-extension
 instances (`backend.onFs`, `False` with none); at those instances, `os.Stat` of the free name fails
-(`os.Stat.wp_absentS`: the whole claim on the name, naming nothing), so `Exist` answers `false`
+(`os.Stat.wp_proofAbsentS`: the whole claim on the name, naming nothing), so `Exist` answers `false`
 (`Exist.spec`), the claim given back. A law over `Exist.spec` at every instance, as
 `bootFs.touchData_law_holds` (`BootFsLaws.lean`) over `TouchDirAll.spec` (`.dir`): the server's Link has no
 proof of `Exist` (proved in the WAL Link, at the file extension's instances). Lean-first.
@@ -58,7 +58,7 @@ theorem bootstrapBackend.existFree_law_holds
       icases Hf with ⟨%R, %d, %b, %dq, %j, %qc, %h, %hp, #Hos, #Hsh, Hp, Hperm, Hn⟩
       obtain ⟨hpath, hnm, hcur, hfits⟩ := hp
       subst hpath
-      wp_apply os.Stat.wp_absentS d b R j (.only [b]) dq (DFrac.own 1) h qc hnm
+      wp_apply os.Stat.wp_proofAbsentS d b R j (.only [b]) dq (DFrac.own 1) h qc hnm
           (by simp [Fs.NameSet.Mem]) hcur $$ [Hp Hn Hperm]
         as %fi %err ⟨Hp, Hn, Hperm, %herr⟩
       · iframe; iframe #

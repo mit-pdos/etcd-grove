@@ -6,7 +6,7 @@ statement's docstring in `Boundary.lean`); the specs not listed (`HeaderGet_spec
 stay statements until a proof uses them. (prove-http3, 2026-11-21) `ReadFull_stream_ok` is proved
 here over Perennial's `io.ReadFull` and `bodyStreamRead_ok`, and (#94 pinB r1, 2026-12-16) `ReadFull_resp_ok` over it
 and `respRead_ok`; `Header.Set` and `Get`'s
-(`HeaderSet_ok`, `HeaderSetPtr_ok`, `HeaderGetPtr_ok`, `HeaderGetOwnPtr_ok`) are theorems of
+(`Header.Set.wp_proof`, `Header.Set.wp_proofPtr`, `Header.Get.wp_proofPtr`, `Header.Get.wp_proofOwnPtr`) are theorems of
 `Proof/net/http/Proved.lean`, over net/http's and net/textproto's code.
 
 Soundness of the specs stated for any `HttpNet` (`Error_ok`, ...): their resources
@@ -649,7 +649,7 @@ axiom bodyStreamRead_implOk [_root_.Perennial.net.http.Assumptions] :
 header was already written, and two `*response` fields `respHdrs` does not see. Goose `trusted` (`response`'s type is not
 translated); the `Assumptions` pin `*response`'s method to `response.requestTooLarge.impl`. Its one caller is
 `maxBytesReader.Read` (translated, `request.go:1262-1268`), past its limit; Go check of both paths
-(`examples/axiomcx/requesttoolarge`). Replaces `MaxBytesReader_implOk` (now a theorem over the translated
+(`examples/axiomcx/requesttoolarge`). Replaces `MaxBytesReader.wp_proofImplOk` (now a theorem over the translated
 `MaxBytesReader` and `maxBytesReader.Read`).
 (Stated, as H0's axioms, over the literal record of the sealed predicates and the opaque body, so that it names the
 opaques it speaks of, pin gate G-6; `requestTooLarge_typedOk` is the theorem from it.) -/
@@ -1413,7 +1413,7 @@ theorem wp_readerOkUntil_Read (Out : io.ReadOut) (ri : GoInterfaceOk) (S F : Lis
 
 /-- (etcd-grove#94 pinB4) `maxBytesReader.Read` (translated, go1.27.3 `net/http/request.go:1234-1270`) keeps
 `io.readerOkOut io.scratchOut` from `mbrState`. -/
-theorem mbr_readerOk (l : Loc) (wr : GoInterface) (ri : GoInterfaceOk) (n0 : w64) (S F : List w8 → IProp GF)
+theorem maxBytesReader.Read.wp_proof (l : Loc) (wr : GoInterface) (ri : GoInterfaceOk) (n0 : w64) (S F : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (hs : List (GoString × GoString)) :
     isPkgInit (PROP := IProp GF) pkg_id.io ∗ readerOkUntil (GF := GF) io.scratchOut ri S F E ∗
       □ (∀ r e, E r e -∗ mbErrTree e) ⊢
@@ -1665,9 +1665,9 @@ theorem mbr_readerOk (l : Loc) (wr : GoInterface) (ri : GoInterfaceOk) (n0 : w64
   ipureintro; exact Hpt
 
 /-- **`http.MaxBytesReader`** (`MaxBytesReader_implSpec` of the translated body, go1.27.3 `net/http/request.go:1209-1214`;
-etcd-grove#94 pinB4, 2026-12-16: until then the axiom `MaxBytesReader_implOk` over a trusted body): `n` clamped at `0`,
-a fresh `&maxBytesReader{w, r, n, n}`, whose `Read` keeps `mbrState` (`mbr_readerOk`). -/
-theorem MaxBytesReader_implOk :
+etcd-grove#94 pinB4, 2026-12-16: until then the axiom `MaxBytesReader.wp_proofImplOk` over a trusted body): `n` clamped at `0`,
+a fresh `&maxBytesReader{w, r, n, n}`, whose `Read` keeps `mbrState` (`maxBytesReader.Read.wp_proof`). -/
+theorem MaxBytesReader.wp_proofImplOk :
     MaxBytesReader_implSpec (GF := GF) _root_.Perennial.net.http.MaxBytesReader.impl := by
   intro wr ri S F E n hs
   iintro %Φ !> ⟨#Hio, #Hrd, #HEt, HS, Hh⟩ HΦ
@@ -1699,7 +1699,7 @@ theorem MaxBytesReader_implOk :
     ipureintro
     word
   isplitr
-  · have hmb := mbr_readerOk (GF := GF) l wr ri n0 S F E hs
+  · have hmb := maxBytesReader.Read.wp_proof (GF := GF) l wr ri n0 S F E hs
     unfold mbrErr at hmb
     iapply hmb
     isplitr
@@ -1728,11 +1728,11 @@ theorem MaxBytesReader_implOk :
     ipureintro; left; rfl
   iexact Hrest
 
-/-- `MaxBytesReader_spec` from `MaxBytesReader_implOk` on the body the `Assumptions` pin the entry to. -/
-theorem MaxBytesReader_ok : MaxBytesReader_spec (GF := GF) := by
+/-- `MaxBytesReader_spec` from `MaxBytesReader.wp_proofImplOk` on the body the `Assumptions` pin the entry to. -/
+theorem MaxBytesReader.wp_proof : MaxBytesReader_spec (GF := GF) := by
   unfold MaxBytesReader_spec
   simp only [func_unfold]
-  exact MaxBytesReader_implOk
+  exact MaxBytesReader.wp_proofImplOk
 
 end maxBytes
 

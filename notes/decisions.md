@@ -45803,6 +45803,57 @@ request any more: unsound (#84 7554349777, the full sender table).
 names. **Phase B** (after the one-triple) can drop it: once `leaseTimeToLive` is proved over `leasehttp.ClientDo`, it
 takes the protocol's `req` itself, and the path can leave `namesOnlyReq` altogether.
 
+## The auth queries: one relation for the answer, five client specs (2026-12-22 · #102 item 5, branch `d4-authq/2026-12-22`)
+
+**What there was.** No spec above the auth store said what UserGet, UserList, RoleGet, RoleList or AuthStatus answer:
+the apply layer admitted none of the first four, and the client had no triple for any.
+
+**Decision.** `auth.authQueryAns st user q a` (`auth/AuthQuery.lean`): at the auth state `st`, `a` may be told to the
+principal `user` and is what `st` says. The apply thread (`apply.authQueryAr`), the proposer and the client
+(`authAnsweredD`) all use this relation. The queries have their own type `AuthQuery` with an answer type per query, and stay
+out of `adminNext`/`adminDispatchKind`: they are raft requests, but not requests that change the auth state.
+
+**The client specs** (`Auth_<M>_dist.spec`) state the answer at a prefix `L` of the requested log above the caller's lower
+bound `L₀`, as the admin requests' do, and not as an atomic update: a caller whose own admin requests are the only ones
+gets exact answers (`aaSess_fixed`), and passing one call's `L` as the next one's `L₀` gives monotone reads.
+
+**Left out, on purpose:** the response's `Header`; why a call failed; and the permissions of the role `root`, if somebody
+added it (etcd answers a fixed permission; the store's `roleGetOut` leaves it open too). `AuthStatus`'s revision is stated as
+the state's own, which costs nothing (`Revision.spec`); no workload compares it.
+
+### 2026-12-22, #102 item 6 package E, a receive on `ReadyNotify()` gives the boot evidence
+
+**Was.** `Start.spec` gave no receiver of `s.readych` a promise (`srvReadyRecv`: `True`), and `publishV3.spec` closed the
+channel promising nothing. A stop request needs `srvBootApplied` (the server applied the cluster's bootstrap log), which
+`examples/etcd/restart` gets by polling `AppliedIndex()`.
+
+**Why it holds** (`server/etcdserver/server.go`). `publishV3` closes `readych` (1893) only after `raftRequest` returned no
+error (1889), so after the apply thread triggered the request's waiter, inside `applyEntryNormal` of the request's entry
+(2044). Entries are applied in order, each followed by `setAppliedIndex` (1984-1985), and the bootstrap entries are all
+conf changes at the start of every member's log, while the request's entry is a normal entry: the applied index is at
+least the bootstrap log's length. At a restart too: the ghost applied index starts at the backend image's index. Go's
+atomic `AppliedIndex()` may then still read less (it is set by the first entry applied after the restart); the evidence
+is about the ghost index, which is what the stop compares.
+
+**Now.** `appliedWit` (every write's witness, given by `raftRequest` on success) records that its index is past the
+bootstrap log (`boot_lt_index_inv` at the four triggers), and `appliedWit_boot` turns it into an applied lower bound by
+the applied index's invariant. `publishV3.spec` takes the channel's close right against `srvBootApplied`
+(`srvPublishRes`), and that the request names and the view are of one server (`ρ.rd = γr`, which `Start` has);
+`Start.spec` returns `srvReadyBoot s ρ`, a receiver whose receive gives `srvBootApplied ρ`. The crash start's payload
+`readyPublished` carries it too, and the dist start laws (`startB`, `startBAt`) return `srvReadyBoot` for every auth
+setting and lease mode, so `readyForServe` gives `srvBootApplied` after `MainLogger`'s receive.
+
+**Trust base.** No new axiom. Four axioms' fingerprints move, their text unchanged: `leaseTimeToLive.implOk`,
+`leaseTimeToLive.implOk_peerProto`, `monitorClusterVersions.implOk`, `monitorStorageVersion.implOk`. Each takes
+`isServerReqM` as a precondition, which reaches `appliedWit` through the wait registry (`waitInvM`, `resultIsWOn`): a
+received result says more, and triggering a waiter with a result asks for more. Only the apply thread triggers with a
+result (`server.go:2044`), never these functions; no postcondition reaches it. `etc/tcb-baseline.txt` and the 12 collections
+that list them are not updated: the rows wait for review.
+
+**Alternative rejected.** Waiting on `AppliedIndex()` in the verified program: a workload change for a fact the server
+already establishes.
+
+
 ## The admin entries give the caller's own resource back, the dist Put and Get say why they failed, and the authAdmin workload checks it (2026-12-22 · #101 item 6, S9's view entries, S12, S13 · branch `d4-errwhy-wl/2026-12-22`)
 
 **Context.** An auth administration call proposes a history update (`histAu1`) that must fire at most once. Until now
@@ -45853,3 +45904,51 @@ once for the whole request (`authHistAuR`): the server needs one `G` while it st
 `InvRefund.lean` (was `InvOnce.lean`). `Client.unaryClientInterceptor.spec` no longer takes the options' retry bounds
 (`mxs`), which only the one-attempt clause used. The bound's tracking in `optApplyKeep` and `reuseOrNewWithCallOptions`
 stays: the stream interceptor needs it (`withMax(0)`, #101 item 7).
+
+## `dec` is good for one call, and a stream error ends the receiver's token (2026-12-22 · coordinator-E, #101 7962768916 · branch `d4-deccx-fix/2026-12-22`)
+
+**Context.** `grpcDecOk` was persistent and the stream contracts gave the receive token back after any error, so a
+handler could receive again after an error and rely on the next success being the peer's next message. grpc-go refuses
+an oversize message after reading only its header, and the next receive parses the body as a message
+(`notes/axiom-review/grpc-dec-reuse.md`).
+
+**Decision.** `grpcDecOk` is a weakest precondition for one call, owned by the handler; after a receive's error other
+than `io.EOF` there is no receive token. `io.EOF` keeps it: the end is sticky.
+
+**Not chosen.** A reusable `dec` with a token given back on success and on errors at a message boundary: the failed
+message is consumed, so the token would be at the wrong position; the contract cannot tell the over-limit error from
+the others; and no code receives again. A premise that no message is over the limit: it would be a guard over a false
+contract, and a peer chooses its messages.
+
+## A server option may not set the keepalive parameters or the buffer sizes (2026-12-22 · coordinator-E, #101 7963569117 · branch `d4-deccx-fix/2026-12-22`)
+
+**Context.** `srvOptsSameBut`'s whitelist held `keepaliveParams`, `writeBufferSize` and `readBufferSize` at any value, and
+`Serve` promises no panic; some values panic on a connection's goroutine (`notes/axiom-review/grpc-server-options.md`).
+
+**Decision.** The three leave the whitelist. **Not chosen yet:** bounds on them in `srvOptFnOk`. Nothing needs the fields
+today; the spec of etcd's `KeepaliveParams` call will, and should add the bound with its use.
+
+## Proof names: `<F>.wp_proof<Variant>`, checked on the proof terms (2026-12-22, branch `p2-wpnames/2026-12-22`)
+
+**Context.** The scripts that count verified Go (`etc/theorem-loc.py`, the paper's) credit a function when a theorem
+named `<F>.wp_proof...` proves it. The auth store's admin functions were proved as `authStore.UserDelete.wp_batch` and
+the like, so nobody counted them; a survey of the whole repository (the constants each theorem's term uses, from every
+root) found the same under many forms: `F.wp_x`, `wp_F`, `T.wp_F`, `F_wp`, `F_proof`, `F.spec_holds`, and names that do
+not name the function (`auth.keeper_run`). About 8,500 Go lines of bodies were stepped into with no counted name between
+them and the root, and about as many again were counted only as "inline" in a caller although a theorem of their own
+proves them.
+
+**Decision.** A theorem that steps into a function's body as its proof is `[Pkg.][T.]F.wp_proof` or
+`[Pkg.][T.]F.wp_proof<Variant>`, wherever it is declared; 2,722 theorems were renamed (copies included), no statement changed (every constant's type and every definition's value, compared by hash with the base build). The rule is
+checked on the proof terms, not the text: `etc/tcb-report.lean` lists each theorem that uses a body and has no counted
+name, `etc/proof-names-check.py` (in `etc/gates.sh`) refuses those named after the function in another form, and those
+some root reaches without passing a counted name. The exceptions (`etc/proof-names-baseline.txt`) are the misnamed ones left (its last section, to rename) and theorems about
+several one-line methods at once, about a program that never runs, or about a value.
+
+**What the rename needed.** The import tiers read a module with a `wp_proof` as one function's proof, which only a linking
+module may import. The lemma modules whose theorems were renamed stay defs modules: `etc/tier-defs.txt` lists them, and
+the `Link` generators do not link what they declare. A theorem's name opens namespaces in its own statement:
+`theorem Table.Get.wp_proofCore` makes `zero_val` the instance `Table.zero_val`; write `_root_.Perennial.zero_val`.
+
+**Not done.** A caller's proof that steps into its callee's body in place is not a naming matter (#86); neither is a
+`wp_proof` of a spec specialized to one instance, whose function is the generic one.

@@ -33,7 +33,7 @@ variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem wp_findAllBatches (γ : QNames) (k : Nat) (re : Loc) (ids : GoSlice) (xs : List GoString) :
+theorem Recorder.findAllBatches.wp_proof (γ : QNames) (k : Nat) (re : Loc) (ids : GoSlice) (xs : List GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ isRecorder γ k re ∗ ids ↦*□ xs }}
       (App (Val (re @!! go.GoType.PointerType Recorder.ty @!! go!"findAllBatches")) (Val #ids))
     {{ (b : Bool), RET #b; True }} := by
@@ -61,7 +61,7 @@ theorem wp_findAllBatches (γ : QNames) (k : Nat) (re : Loc) (ids : GoSlice) (xs
       iexists _; iframe; ipureintro; word
   · iapply HΦ; itrivial
 
-theorem wp_convertToClientBatchMessages (re : Loc) (msl : GoSlice) (ps : List Loc)
+theorem Recorder.convertToClientBatchMessages.wp_proof (re : Loc) (msl : GoSlice) (ps : List Loc)
     (cmds : List GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ msl ↦*□ ps ∗
         repList repPMSingleF ps .discard cmds }}

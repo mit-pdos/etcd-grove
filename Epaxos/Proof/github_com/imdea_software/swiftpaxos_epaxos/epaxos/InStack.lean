@@ -28,7 +28,7 @@ variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
-theorem wp_inStack (e : Loc) (s : GoSlice) (xs : List Loc) (w : Loc) (dq : DFrac) :
+theorem Exec.inStack.wp_proof (e : Loc) (s : GoSlice) (xs : List Loc) (w : Loc) (dq : DFrac) :
     {{ pkgInit_epaxos (GF := GF) ∗ structFieldRef epaxos.Exec go!"stack" e ↦ s ∗ s ↦*{dq} xs }}
       (App (Val (e @!! go.GoType.PointerType epaxos.Exec.ty @!! go!"inStack")) (Val #w))
     {{ RET #(decide (w ∈ xs)); structFieldRef epaxos.Exec go!"stack" e ↦ s ∗ s ↦*{dq} xs }} := by

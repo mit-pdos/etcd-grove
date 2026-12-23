@@ -179,12 +179,12 @@ theorem treeWp_prevKvK (prev : Option EtcdKv) (Φ : val → IProp GF) :
     iintro %p Hp
     iapply H $$ %p
     iunfold client.kvIsK at Hp
-    icases Hp with ⟨%ksl, %vsl, HK, #H1, #H2, #H3, #H4, #H5, #H6, #H7, %Hnn⟩
+    icases Hp with ⟨%ksl, %vsl, HK, #H1, Hcap, #H2, #H3, #H4, #H5, #H6, #H7, %Hnn⟩
     isplitr
     · ipureintro; exact Hnn
     unfold client.kvIsK
     iexists ksl, vsl
-    iframe HK H1 H2 H3 H4 H5 H6 H7
+    iframe HK H1 Hcap H2 H3 H4 H5 H6 H7
     ipureintro; exact Hnn
 
 /-- **`pbPutResponse` with its store.** -/

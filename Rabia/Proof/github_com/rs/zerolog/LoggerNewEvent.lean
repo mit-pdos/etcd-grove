@@ -52,7 +52,7 @@ attribute [-instance] go.SliceSemantics.composite_literal_slice
 
 /-- `l.newEvent(lv, nil)` for `lv` one of the five levels, on a logger made by `New(nil)` (the file
 header). -/
-theorem wp_Logger_newEvent (wp_Str : Event.Str.spec (GF := GF) eventTok)
+theorem Logger.newEvent.wp_proof (wp_Str : Event.Str.spec (GF := GF) eventTok)
     (l : Loc) (lg : Logger) (dq : DFrac) (lv : w8) (hlv : lv ∈ fiveLevels) (nf : GoFunc) (hnf : nf = func.nil) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.rs.zerolog ∗ l ↦{dq} lg ∗ loggerOk lg }}
       (App (App (Val (l @!! go.GoType.PointerType Logger.ty @!! go!"newEvent")) (Val #lv)) (Val #nf))

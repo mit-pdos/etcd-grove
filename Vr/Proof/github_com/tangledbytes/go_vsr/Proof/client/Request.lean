@@ -85,7 +85,7 @@ theorem client.Client.Request.wp_proof
     have := Hv.2.1; dsimp only at this; word
   have hline : (VsrWire.line (.request (n + 1) c op)).length < 2 ^ 60 := by
     exact Hline
-  wp_apply (client.Client.wp_sendRequest wp_TCP_Send wp_ToWriter cl _ γ F jc op a Hop) $$ [Hv Hsnd] as %err ⟨Hv, Hsnd, #Herr⟩
+  wp_apply (client.Client.sendRequest.wp_proof wp_TCP_Send wp_ToWriter cl _ γ F jc op a Hop) $$ [Hv Hsnd] as %err ⟨Hv, Hsnd, #Herr⟩
   · iframe
     iframe #
     dsimp only

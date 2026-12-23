@@ -1,5 +1,5 @@
 /-
-`os.Remove.wp_fileSncNFmt`, shared by `Proof/os/RemoveN.lean` (`specFileSncN`) and
+`os.Remove.wp_proofFileSncNFmtCore`, shared by `Proof/os/RemoveN.lean` (`specFileSncN`) and
 `Proof/os/Remove.lean` (`specFileSnc`, with `N = .only [b]`): Go's `os.Remove` (since 2026-11-24,
 Go-model overlays S5), `ignoringEINTR` around a closure calling `syscall.Unlink(name)`, whose model
 runs the stub `fsUnlink` (`CallBegin`, then the extension's `Unlink`); for an error,
@@ -41,7 +41,7 @@ variable [os.Assumptions]
 /-- `specFileSncN` with, in the post, that the error is one `fmt` formats given `syscall`'s package
 fact (`□ (syscall.errnoOk -∗ fmtErrorOkOrNil err)`): `Spec/os/Remove.lean`'s `specFileSnc` (whose
 premise `isPkgInit os` gives the fact) states it; `specFileSncN`'s callers (no `isPkgInit`) drop it. -/
-theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R : Roots) (dq : DFrac)
+theorem os.Remove.wp_proofFileSncNFmtCore (d b : GoString) (j i : Ino) (N : NameSet) (R : Roots) (dq : DFrac)
     (h : NamesH) (q r qc : Qp) (Q : Option (Nat × Nat) → IProp GF)
     (hb : NameOk b) (hbN : N.Mem b) (hi : h.cur !! b = some (.file i)) (hq : q + r = 1) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
@@ -61,7 +61,7 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
   try wp_auto
   rw [recv_eq_func_mk]
   -- the unlink loop
-  wp_apply (os.wp_ignoringEINTR _
+  wp_apply (os.ignoringEINTR.wp_proof _
     iprop(name_ptr ↦ child d b ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       ((osAUnc (osNames j N (DFrac.own r) h) (rmFileOutN j N b i h (DFrac.own r)) Q ∗
           osNames j N (DFrac.own q) h) ∨
@@ -107,7 +107,7 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
           iframe Hr'
           iintro Hau
           try wp_auto
-          wp_apply wp_errnoErr
+          wp_apply errnoErr.wp_proof
           try wp_auto
           iapply HΦ'
           try dsimp only
@@ -122,7 +122,7 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
           · dsimp only [rmFileOutN, logOut, claimOut]; iframe
           iintro HQ
           try wp_auto
-          wp_apply wp_errnoErr
+          wp_apply errnoErr.wp_proof
           try wp_auto
           iapply HΦ'
           try dsimp only
@@ -151,7 +151,7 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
           ipureintro; exact ⟨hs, hst⟩
         iintro HQ
         try wp_auto
-        wp_apply wp_errnoErr
+        wp_apply errnoErr.wp_proof
         try wp_auto
         iapply HΦ'
         try dsimp only
@@ -190,7 +190,7 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
         (fun i' hJ => by simp [rmFileEnt, habs] at hJ) CoPset.subseteq_top CoPset.subseteq_top
         $$ Hos Hsi Hp Hn Hk as %e %he Hperm Hp Hn
       try wp_auto
-      wp_apply wp_errnoErr
+      wp_apply errnoErr.wp_proof
       try wp_auto
       iapply HΦ'
       try dsimp only
@@ -239,7 +239,7 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
   try wp_auto
   rw [recv_eq_func_mk]
   -- the rmdir loop
-  wp_apply (os.wp_ignoringEINTR _
+  wp_apply (os.ignoringEINTR.wp_proof _
     iprop(name_ptr ↦ child d b ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       osNames j N (DFrac.own q) h')
     (fun e1 => iprop(⌜e1 ≠ W64 0⌝ ∗ name_ptr ↦ child d b ∗ osPathS R d dq j ∗
@@ -264,7 +264,7 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
     wp_apply +noauto wp_osRmdirSN_none R d b j N dq (DFrac.own q) h' t1 s1 qc hb hbN hnd
       CoPset.subseteq_top CoPset.subseteq_top $$ Hos Hsi Hp Hn Hk1 as %e1 %he1 Hperm Hp Hn
     try wp_auto
-    wp_apply wp_errnoErr
+    wp_apply errnoErr.wp_proof
     try wp_auto
     iapply HΦ'
     try dsimp only

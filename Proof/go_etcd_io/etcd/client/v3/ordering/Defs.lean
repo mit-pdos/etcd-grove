@@ -98,7 +98,7 @@ def kvOrdGet (w : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (R : Int → IP
         (App (App (App (Val #(methods w.ty go!"Get" w.v)) (Val #(GoInterface.ok ctx))) (Val #key))
           (Val #opts_sl))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ Rs ∗
-          (getOutV pfx (opGetModel key opts) Q resp err ∨ (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ □ V)) }})
+          (getOutV γ pfx (opGetModel key opts) Q resp err ∨ (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ □ V)) }})
 
 instance kvOrdGet_persistent (w : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (R : Int → IProp GF)
     (V : IProp GF) : Persistent (kvOrdGet (GF := GF) w pfx γ R V) := by

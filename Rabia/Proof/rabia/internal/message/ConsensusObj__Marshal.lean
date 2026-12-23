@@ -76,7 +76,7 @@ variable [IsPkgInit (IProp GF) pkg_id.rabia.internal.message]
 
 set_option maxHeartbeats 2000000 in
 /-- `(*ConsensusObj).Size()`: the length of the encoding. -/
-theorem ConsensusObj.Size.wp_bounded (l : Loc) (v : ConsensusObj) (o : ObjV) (dq : DFrac)
+theorem ConsensusObj.Size.wp_proofBounded (l : Loc) (v : ConsensusObj) (o : ObjV) (dq : DFrac)
     (hb : (encObj o).length < 2 ^ 32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.message ∗
         isPkgInit (PROP := IProp GF) pkg_id.math.bits ∗ l ↦{dq} v ∗ objRep v o }}
@@ -113,7 +113,7 @@ theorem ConsensusObj.Size.wp_bounded (l : Loc) (v : ConsensusObj) (o : ObjV) (dq
       "ProId" ∷ l.[ConsensusObj, go!"ProId"] ↦{dq} v.ProId') with [n m ProId] as ⟨n, m, ProId⟩
   · rw [hp1] at Hif; rw [Hif, ← hsc0 0x08 (0)]
     iframe
-  · wp_apply wp_sovMessage
+  · wp_apply sovMessage.wp_proof
     · iexact Hpkg2
     rw [hp1] at Hif ⊢
     rw [hW, hsc 0x08 o.proId (0) (by omega) Hif]
@@ -123,7 +123,7 @@ theorem ConsensusObj.Size.wp_bounded (l : Loc) (v : ConsensusObj) (o : ObjV) (dq
       "ProSeq" ∷ l.[ConsensusObj, go!"ProSeq"] ↦{dq} v.ProSeq') with [n m ProSeq] as ⟨n, m, ProSeq⟩
   · rw [hp2] at Hif; rw [Hif, ← hsc0 0x10 (0 + (encScalar 0x08 o.proId.toNat).length)]
     iframe
-  · wp_apply wp_sovMessage
+  · wp_apply sovMessage.wp_proof
     · iexact Hpkg2
     rw [hp2] at Hif ⊢
     rw [hW, hsc 0x10 o.proSeq (0 + (encScalar 0x08 o.proId.toNat).length) (by omega) Hif]
@@ -133,7 +133,7 @@ theorem ConsensusObj.Size.wp_bounded (l : Loc) (v : ConsensusObj) (o : ObjV) (dq
       "SvrSeq" ∷ l.[ConsensusObj, go!"SvrSeq"] ↦{dq} v.SvrSeq') with [n m SvrSeq] as ⟨n, m, SvrSeq⟩
   · rw [hp3] at Hif; rw [Hif, ← hsc0 0x18 (0 + (encScalar 0x08 o.proId.toNat).length + (encScalar 0x10 o.proSeq.toNat).length)]
     iframe
-  · wp_apply wp_sovMessage
+  · wp_apply sovMessage.wp_proof
     · iexact Hpkg2
     rw [hp3] at Hif ⊢
     rw [hW, hsc 0x18 o.svrSeq (0 + (encScalar 0x08 o.proId.toNat).length + (encScalar 0x10 o.proSeq.toNat).length) (by omega) Hif]
@@ -186,7 +186,7 @@ theorem ConsensusObj.Size.wp_bounded (l : Loc) (v : ConsensusObj) (o : ObjV) (dq
       wp_apply wp_load_slice_index _ (sint.Z i) o.cliIds DFrac.discard x Hi1 $$ [] as -
       · isplitl []; · iexact HcliIds
         ipureintro; rw [show (sint.Z i).toNat = sint.nat i by word]; exact Hx_lookup
-      wp_apply wp_sovMessage
+      wp_apply sovMessage.wp_proof
       · iexact Hpkg2
       have hxi : o.cliIds[sint.nat i] = x := by
         rw [List.getElem?_eq_some_iff] at Hx_lookup; exact Hx_lookup.2
@@ -214,7 +214,7 @@ theorem ConsensusObj.Size.wp_bounded (l : Loc) (v : ConsensusObj) (o : ObjV) (dq
       rw [if_neg hne] at hEP
       have hvl := varint_length_le (packedPay o.cliIds).length 5 (by omega) (by omega)
       generalize hPdef : (o.cliIds.flatMap fun n : w32 => varint n.toNat).length = P at hEP hvl hPle ⊢
-      wp_apply wp_sovMessage
+      wp_apply sovMessage.wp_proof
       · iexact Hpkg2
       rw [show (W64 ((P : Nat) : Int)).toNat = P by word]
       rw [show W64 (S4 : Nat) + (W64 1 + W64 ((varint P).length : Nat) + W64 ((P : Nat) : Int)) =
@@ -261,7 +261,7 @@ theorem ConsensusObj.Size.wp_bounded (l : Loc) (v : ConsensusObj) (o : ObjV) (dq
       wp_apply wp_load_slice_index _ (sint.Z i) o.cliSeqs DFrac.discard x Hi1 $$ [] as -
       · isplitl []; · iexact HcliSeqs
         ipureintro; rw [show (sint.Z i).toNat = sint.nat i by word]; exact Hx_lookup
-      wp_apply wp_sovMessage
+      wp_apply sovMessage.wp_proof
       · iexact Hpkg2
       have hxi : o.cliSeqs[sint.nat i] = x := by
         rw [List.getElem?_eq_some_iff] at Hx_lookup; exact Hx_lookup.2
@@ -289,7 +289,7 @@ theorem ConsensusObj.Size.wp_bounded (l : Loc) (v : ConsensusObj) (o : ObjV) (dq
       rw [if_neg hne] at hEP
       have hvl := varint_length_le (packedPay o.cliSeqs).length 5 (by omega) (by omega)
       generalize hPdef : (o.cliSeqs.flatMap fun n : w32 => varint n.toNat).length = P at hEP hvl hPle ⊢
-      wp_apply wp_sovMessage
+      wp_apply sovMessage.wp_proof
       · iexact Hpkg2
       rw [show (W64 ((P : Nat) : Int)).toNat = P by word]
       rw [show W64 (S5 : Nat) + (W64 1 + W64 ((varint P).length : Nat) + W64 ((P : Nat) : Int)) =
@@ -329,7 +329,7 @@ theorem ConsensusObj.Size.wp_bounded (l : Loc) (v : ConsensusObj) (o : ObjV) (dq
       · isplitl []; · iexact Hcmds
         ipureintro; rw [show (sint.Z i).toNat = sint.nat i by word]; exact Hcmd_lookup
       wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hslen
-      wp_apply wp_sovMessage
+      wp_apply sovMessage.wp_proof
       · iexact Hpkg2
       have hcmdi : o.commands[sint.nat i] = cmd := by
         rw [List.getElem?_eq_some_iff] at Hcmd_lookup; exact Hcmd_lookup.2
@@ -385,7 +385,7 @@ private theorem sub_varint_tag_nat (iv : w64) (L : Nat) (hiv : 0 ≤ sint.Z iv) 
 
 set_option maxHeartbeats 4000000 in
 /-- `(*ConsensusObj).MarshalToSizedBuffer(dAtA)`: the encoding written at the end of `dAtA`. -/
-theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj) (o : ObjV)
+theorem ConsensusObj.MarshalToSizedBuffer.wp_proofBounded (l : Loc) (v : ConsensusObj) (o : ObjV)
     (dq : DFrac) (sl : GoSlice) (bs : List w8) (hb : (encObj o).length < 2 ^ 32)
     (hle : (encObj o).length ≤ bs.length) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.message ∗
@@ -496,7 +496,7 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
         ipureintro; rw [show (sint.Z it).toNat = k' by word]; exact Hcmd_lookup
       wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
       have hWc : (W64 (cmd.length : Nat)).toNat = cmd.length := by word
-      wp_apply (wp_encodeVarintMessage sl (bs.take (sint.nat iv - cmd.length) ++ (cmd ++ E))
+      wp_apply (encodeVarintMessage.wp_proof sl (bs.take (sint.nat iv - cmd.length) ++ (cmd ++ E))
         (iv - W64 (cmd.length : Nat)) (W64 (cmd.length : Nat))
         (by word) (by rw [hWc, hiv1]; omega)
         (by rw [hiv1]; simp only [List.length_append, List.length_take]; omega)) $$ [Hsl] as Hsl
@@ -719,7 +719,7 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
         iframe
       have hWc : (W64 (P.length : Nat)).toNat = P.length := by word
       wp_auto
-      wp_apply (wp_encodeVarintMessage sl (bs.take (sint.nat iv - P.length) ++ (P ++ E))
+      wp_apply (encodeVarintMessage.wp_proof sl (bs.take (sint.nat iv - P.length) ++ (P ++ E))
         (iv - W64 (P.length : Nat)) (W64 (P.length : Nat))
         (by word) (by rw [hWc, hiv1]; omega)
         (by rw [hiv1]; simp only [List.length_append, List.length_take]; omega)) $$ [Hsl] as Hsl
@@ -939,7 +939,7 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
         iframe
       have hWc : (W64 (P.length : Nat)).toNat = P.length := by word
       wp_auto
-      wp_apply (wp_encodeVarintMessage sl (bs.take (sint.nat iv - P.length) ++ (P ++ E2))
+      wp_apply (encodeVarintMessage.wp_proof sl (bs.take (sint.nat iv - P.length) ++ (P ++ E2))
         (iv - W64 (P.length : Nat)) (W64 (P.length : Nat))
         (by word) (by rw [hWc, hiv1]; omega)
         (by rw [hiv1]; simp only [List.length_append, List.length_take]; omega)) $$ [Hsl] as Hsl
@@ -1051,7 +1051,7 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
       have := Hiv.2
       try simp only [List.length_append] at this
       omega
-    wp_apply (wp_encodeVarintMessage sl (bs.take (sint.nat iv) ++ (E4)) iv (W64 (uint.Z o.svrSeq))
+    wp_apply (encodeVarintMessage.wp_proof sl (bs.take (sint.nat iv) ++ (E4)) iv (W64 (uint.Z o.svrSeq))
       Hiv.1 (by rw [hW']; omega) (by simp only [List.length_append, List.length_take]; omega))
       $$ [Hsl] as Hsl
     · iexact Hsl
@@ -1103,7 +1103,7 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
       have := Hiv.2
       try simp only [List.length_append] at this
       omega
-    wp_apply (wp_encodeVarintMessage sl (bs.take (sint.nat iv) ++ (encScalar 0x18 o.svrSeq.toNat ++ E4)) iv (W64 (uint.Z o.proSeq))
+    wp_apply (encodeVarintMessage.wp_proof sl (bs.take (sint.nat iv) ++ (encScalar 0x18 o.svrSeq.toNat ++ E4)) iv (W64 (uint.Z o.proSeq))
       Hiv.1 (by rw [hW']; omega) (by simp only [List.length_append, List.length_take]; omega))
       $$ [Hsl] as Hsl
     · iexact Hsl
@@ -1155,7 +1155,7 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
       have := Hiv.2
       try simp only [List.length_append] at this
       omega
-    wp_apply (wp_encodeVarintMessage sl (bs.take (sint.nat iv) ++ (encScalar 0x10 o.proSeq.toNat ++ (encScalar 0x18 o.svrSeq.toNat ++ E4))) iv (W64 (uint.Z o.proId))
+    wp_apply (encodeVarintMessage.wp_proof sl (bs.take (sint.nat iv) ++ (encScalar 0x10 o.proSeq.toNat ++ (encScalar 0x18 o.svrSeq.toNat ++ E4))) iv (W64 (uint.Z o.proId))
       Hiv.1 (by rw [hW']; omega) (by simp only [List.length_append, List.length_take]; omega))
       $$ [Hsl] as Hsl
     · iexact Hsl

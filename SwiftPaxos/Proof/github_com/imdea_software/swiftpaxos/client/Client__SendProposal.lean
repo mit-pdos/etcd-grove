@@ -158,7 +158,7 @@ theorem client.Client.SendProposal.wp_proof
       ihave #Hsink := bufio_sinkOk w srv _ _ $$ [Hwok]
       · iframe #; iPkgInit
       obtain ⟨hpseq, hpcl, hpop, hpk, hpts, -⟩ := Hpv
-      wp_apply wp_Propose_Marshal cmd_ptr (DFrac.own 1) pv seq cid c (W64 0) _ _ _ (W ++ [W8 0])
+      wp_apply defs.Propose.Marshal.wp_proof cmd_ptr (DFrac.own 1) pv seq cid c (W64 0) _ _ _ (W ++ [W8 0])
         $$ [$Hsink $Hs $Hpc0 $HQf $cmd $Hv] as ⟨Hs, cmd⟩
       · ipureintro; exact ⟨hpseq, hpcl, hpop, hpk, hpts⟩
       loadw

@@ -234,7 +234,7 @@ theorem tMain_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     (walRaftHsO_own pbHsC_codecOk_linked proto.UnmarshalPb.wp_proof bytes.wp_HasPrefix)
     (walRaftP_cloneSt pbHsC_codecOk_linked proto.ClonePb.wp_proof proto.MarshalPb.wp_proof) L.getIndex L.getTerm
     L.isEmpty L.marshalEnt
-    (walRaftP_marshalHs pbHsC_codecOk_linked proto.MarshalPb.wp_proof) L.mustSync L.nil L.size
+    (pbutil.MustMarshalMessage.wp_proofWalRaftPMarshalHs pbHsC_codecOk_linked proto.MarshalPb.wp_proof) L.mustSync L.nil L.size
     L.unmarshalEnt L.zero (walRaftP_zeroSt pbHsC_codecOk_linked proto.MarshalPb.wp_proof)
 
 /-- **`Main.specInvalid`, linked**: the tester Link's `wp_MainInvalid`. -/

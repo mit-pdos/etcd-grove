@@ -219,9 +219,9 @@ four methods `cliStreamIs` calls are the model's translated `(*clientStreamWrapp
 * server-streaming (`desc.ServerStreams`): `RecvMsg` is the inner's;
 * not server-streaming (a client-streaming RPC): `RecvMsg` receives twice; after a first response, an
   `io.EOF` second receive decodes nothing (`out` keeps the first) and returns `nil`, the first's arm; a
-  second response, or an error, returns an error with one or two responses consumed, whence the receiver's
-  token at a list extending the old one in `cliStreamIs`'s error arm (grpc's server does not stop a handler
-  from sending two responses on such a method);
+  second response, or an error, returns an error with one or two responses consumed (grpc's server does not
+  stop a handler from sending two responses on such a method), and `cliStreamIs`'s error arm gives no
+  receiver's token back;
 * `CloseSend` calls the inner's once (`closeSendCalled.Swap`); a second call is reachable only after the
   wrapper's own (above), the caller's token having been consumed by its own call. -/
 def grpcStreamerOk (Opts : List GoInterface → IProp GF) (conn : Loc) (addrs : List GoString)

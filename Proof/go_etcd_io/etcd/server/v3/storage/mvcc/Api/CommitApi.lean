@@ -228,7 +228,7 @@ private theorem hashStoreOk_of (hHS : mvcc.hashStorage.Store.spec (GF := GF) (hG
     iexact Hrt
 
 /-- **`KV.HashStorage.contract` at `*store`.** -/
-theorem store.HashStorage.wp_api (hHS : mvcc.hashStorage.Store.spec (GF := GF) (hG := hG))
+theorem store.HashStorage.wp_proofApi (hHS : mvcc.hashStorage.Store.spec (GF := GF) (hG := hG))
     (hHBR : mvcc.store.hashByRev.spec (GF := GF) (hG := hG) →
       mvcc.hashStorage.HashByRev.spec (GF := GF) (hG := hG)) :
     store.HashStorage.spec (GF := GF) := by
@@ -257,7 +257,7 @@ theorem store.HashStorage.wp_api (hHS : mvcc.hashStorage.Store.spec (GF := GF) (
 
 /-- **`KV.HashStorage.contract` at `*watchableStore`**: its inner store's (promoted), the reader
 tokens on loan from the watchable handle's pool (`rdSupply_watch`). -/
-theorem watchableStore.HashStorage.wp_api (hHS : mvcc.hashStorage.Store.spec (GF := GF) (hG := hG))
+theorem watchableStore.HashStorage.wp_proofApi (hHS : mvcc.hashStorage.Store.spec (GF := GF) (hG := hG))
     (hHBR : mvcc.store.hashByRev.spec (GF := GF) (hG := hG) →
       mvcc.hashStorage.HashByRev.spec (GF := GF) (hG := hG)) :
     watchableStore.HashStorage.spec (GF := GF) := by

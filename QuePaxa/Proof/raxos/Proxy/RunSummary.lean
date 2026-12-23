@@ -55,12 +55,12 @@ def proposeSummary_spec : Prop :=
       ⌜(m = 0 ∨ slots.length + m ≤ sint.nat i + 1) ∧ sint.nat i < slots'.length⌝ ∗
       epochOwn pr ∗ decState γ k pr }} 
 /-- `proposeSummary_spec`, from `calculateSequence`'s. -/
-theorem wp_proposePreviousEpochSummary
+theorem Proxy.proposePreviousEpochSummary.wp_proof
     (wp_calc : calculateSequence_spec (GF := GF) (hG := hG)) :
     proposeSummary_spec (GF := GF) (hG := hG) := by
   intro γ γs cf k pr i rl slots L
-  have wp_gls := wp_getLeaderSequence (GF := GF) (hG := hG)
-  have wp_glw := wp_getLeaderWait (GF := GF) (hG := hG)
+  have wp_gls := Proxy.getLeaderSequence.wp_proof (GF := GF) (hG := hG)
+  have wp_glw := Proxy.getLeaderWait.wp_proof (GF := GF) (hG := hG)
   wp_start as ⟨#Hc, %Hi, #Hcons, #Hsmri, #Hconf, #Hpch, Htok, Hlog, Hslcap, Hepo, Hdec⟩
   ihave #Hc2 := Hc
   iunfold sharedConsts at Hc2
