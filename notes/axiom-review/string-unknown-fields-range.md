@@ -123,5 +123,5 @@ not all that reach a changed definition.
 | `pbRangeRequestT_reg` | 12617113888110351836 | 510104307286044570 | its text is unchanged; the model's `recv` gives `C`: it claims more, that a decoded request's unknown fields are well-formed (tested: `notes/axiom-review/string-unknown-fields.md`), as the other KV requests' do since B1 |
 | `v3rpc.pbRangeRequestST_reg` | 16874518065227793199 | 13860007225111897965 | it claims what it did: the stream's model has its own `recv` (`txn.rangeRequestAt`), and takes only `send`, unchanged, from `pbRangeRequest`; the fingerprint moves because it names that definition |
 
-No axiom is added or removed. The baseline and 19 collections hold these rows. The numbers are those of the build compared above; a merge with a lean that
-changes a definition they reach moves them.
+No axiom is added or removed. The baseline and 19 collections hold these rows. The numbers are those of the build compared above. On lean `d02ec01eb7a` the
+first is 7743149533547299360 (from 13693011680883724654): codex-1's `etcdserverpbDescs`, which its package-initialization fact reaches, changed.
