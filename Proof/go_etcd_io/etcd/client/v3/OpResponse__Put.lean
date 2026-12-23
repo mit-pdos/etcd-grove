@@ -22,13 +22,11 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem OpResponse.Put.wp_proof : OpResponse.Put.spec (GF := GF) (hG := hG) := by
-  intro rp r dq
-  wp_start as Hr
-  wp_auto
-  wp_method_call
+  intro r
+  wp_start
   wp_auto
   iapply HΦ
-  iframe
+  itrivial
 
 end proof
 

@@ -141,7 +141,8 @@ theorem grpc.clientTransportStream.handleRSTStream.wp_proof
          | ((try wp_auto)
             wp_apply (wp_Now _) $$ [$Hmclk] as %tn -
             (try wp_auto)
-            wp_apply wp_After $$ [$d] as %b Hd
+            wp_apply wp_After
+            generalize time.Time.after _ _ = b
             cases hb : b
             all_goals first
               | (guard_hyp hb : b = true

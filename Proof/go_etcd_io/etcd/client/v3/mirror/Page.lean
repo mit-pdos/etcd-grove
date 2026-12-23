@@ -5,8 +5,8 @@ Lean-first (no Rocq counterpart).
 
 `SyncBase` reads the prefix from a start key with `WithLimit(1000)`, `WithRev(rev)`, `WithSort(SortByKey, SortAscend)`
 and the prefix's range end (`mirrorGs`); `mirror_page`: such an answer is the first page of the scope from the start
-key, and, if there is more, the scope from the last key and `"\x00"` is the rest. `wp_mirror_get`: the client's promoted
-`Get`, its reply frozen but for its keys' spare capacity.
+key, and, if there is more, the scope from the last key and `"\x00"` is the rest. `wp_mirror_get`: `Get` by the
+client's `KV`, its reply frozen but for its keys' spare capacity.
 -/
 module
 
@@ -211,17 +211,17 @@ theorem mirrorOpts (sl : GoSlice) (f0 f1 f2 f3 : GoFunc) (g0 g1 g2 g3 : OpFull �
     iapply optSpec_res $$ H3
   · simp at Hf
 
-/-- **The client's `Get`**, linearizable, with a read `Q`: the server's selection at the revision asked. -/
-theorem wp_mirror_get (wp_Get : kv.Get.specO (GF := GF) (hG := hG)) (cl : Loc) (γk : KVNames) (dup : Bool)
+/-- **`Get` by the client's `KV`**, the `*kv` `api`, linearizable, with a read `Q`: the server's selection at the revision asked. -/
+theorem wp_mirror_get (wp_Get : kv.Get.specO (GF := GF) (hG := hG)) (api : Loc) (γk : KVNames) (dup : Bool)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString)
     (opts_sl : GoSlice) (opts : List (OpFull → OpFull)) (R : IProp GF) (Q : KVState → IProp GF)
     (hp : ¬ opGetPanics opts ∧ (opGetModel key opts).t = W64 1)
     (hser : (rangeWireOf (opGetModel key opts)).base.serializable = false)
     (hsz : opSizeOk (opGetModel key opts)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        mirrorClient cl γk dup ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ optsAtRes opts_sl opts R ∗ R ∗
+        isKv api γk dup ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ optsAtRes opts_sl opts R ∗ R ∗
         sortNamesOk ∗ kvReadAu γk Q }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #opts_sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ R ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗ rangeRespKeyCaps resp ∗
@@ -231,13 +231,8 @@ theorem wp_mirror_get (wp_Get : kv.Get.specO (GF := GF) (hG := hG)) (cl : Loc) (
                 (σ.at (σ.readRev (rangeWireOf (opGetModel key opts)).base.rev)).kvs m.kvs m.more ∧
               m.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev ∧ kvLogOk σ⌝) ∨
           ⌜err ≠ GoInterface.nil⌝) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hkc, #Hctx, #Hce, #Hopts, HR, #Hsort, #Hau⟩ HΦ
-  iunfold mirrorClient at Hkc
-  icases Hkc with ⟨%api, #Hkvf, #Hkv⟩
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hctx, #Hce, #Hopts, HR, #Hsort, #Hau⟩ HΦ
   iapply wp_fupd
-  wp_auto
   ihave #HkvW := isKv_W api γk none dup $$ Hkv
   wp_apply (wp_Get api γk none dup ctx cd key opts_sl opts R Q) $$ [Hlt HR]
     as %resp %err ⟨Hlt, HR, Hout⟩

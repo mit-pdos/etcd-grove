@@ -19,7 +19,6 @@ public import Spec.google_golang_org.grpc.encodeGrpcMessage
 public import Spec.google_golang_org.grpc.contextErr
 public import Spec.google_golang_org.grpc.status.Status__Code
 public import Spec.google_golang_org.grpc.status.Status__Message
-public import Proof.google_golang_org.grpc.metadata.CopyPtr
 public import Spec.strconv.Itoa
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
@@ -210,12 +209,9 @@ theorem grpc.serverTransportStream.WriteStatus.wp_proof
       (try wp_auto)
       wp_apply (wp_Context s (GoInterface.ok ci) dq) $$ [Hctx] as Hctx
       · iexact Hctx
-      wp_apply (metadata.MD.Copy.wp_ptr wp_Copy
-          (structFieldRef google_golang_org.grpc.serverTransportStream go!"trailer" s)
-          (DFrac.own 1) map.nil ∅ (DFrac.own 1) (fun _ => []) (DFrac.own 1)) $$ [Htr]
-          as %out ⟨Htr, -, -, %m', Hout, %Hk, Hvs⟩
-      · iframe Htr
-        isplitl []
+      wp_apply (wp_Copy map.nil ∅ (DFrac.own 1) (fun _ => []) (DFrac.own 1)) $$ []
+          as %out ⟨-, -, %m', Hout, %Hk, Hvs⟩
+      · isplitl []
         · ileft; ipureintro; exact ⟨rfl, rfl⟩
         iapply BigSepM.bigSepM_empty.2
         iempintro
@@ -352,12 +348,9 @@ theorem grpc.serverTransportStream.WriteStatus.wp_proof
       (try wp_auto)
       wp_apply (wp_Context s (GoInterface.ok ci) dq) $$ [Hctx] as Hctx
       · iexact Hctx
-      wp_apply (metadata.MD.Copy.wp_ptr wp_Copy
-          (structFieldRef google_golang_org.grpc.serverTransportStream go!"trailer" s)
-          (DFrac.own 1) map.nil ∅ (DFrac.own 1) (fun _ => []) (DFrac.own 1)) $$ [Htr]
-          as %out ⟨Htr, -, -, %m', Hout, %Hk, Hvs⟩
-      · iframe Htr
-        isplitl []
+      wp_apply (wp_Copy map.nil ∅ (DFrac.own 1) (fun _ => []) (DFrac.own 1)) $$ []
+          as %out ⟨-, -, %m', Hout, %Hk, Hvs⟩
+      · isplitl []
         · ileft; ipureintro; exact ⟨rfl, rfl⟩
         iapply BigSepM.bigSepM_empty.2
         iempintro

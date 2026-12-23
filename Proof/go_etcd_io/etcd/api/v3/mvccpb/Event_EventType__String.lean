@@ -30,8 +30,8 @@ variable [package_sem : go_etcd_io.etcd.api.v3.mvccpb.Assumptions]
 theorem mvccpb.Event_EventType.String.wp_proof
     (hItoa : strconv.Itoa.spec (GF := GF) (hG := hG)) :
     mvccpb.Event_EventType.String.spec (GF := GF) (hG := hG) := by
-  intro l t
-  wp_start as #Hl
+  intro t
+  wp_start
   ihave #Hsc : isPkgInit (PROP := IProp GF) pkg_id.strconv $$ []
   · iPkgInit
   ihave Hfact : (go_etcd_io.etcd.cache.v3.mvccpbInit : IProp GF) $$ []
@@ -42,10 +42,6 @@ theorem mvccpb.Event_EventType.String.wp_proof
       go_etcd_io.etcd.api.v3.mvccpb.Event_EventType.ty := by with_unfolding_all rfl
   have hnm : (go_etcd_io.etcd.api.v3.mvccpb.model.Event_EventType_name : GoString) =
       go_etcd_io.etcd.api.v3.mvccpb.Event_EventType_name := by with_unfolding_all rfl
-  wp_auto
-  wp_method_call
-  wp_call
-  unfold go_etcd_io.etcd.api.v3.mvccpb.Event_EventType.String.impl
   simp only [hty, hnm]
   wp_auto
   -- the table kept opaque (`wp_auto`'s `simp` would compute its lookups)

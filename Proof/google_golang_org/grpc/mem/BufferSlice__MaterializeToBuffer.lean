@@ -70,9 +70,7 @@ theorem grpc.mem.BufferSlice__MaterializeToBuffer.wp_proof
     iapply BigSepL.bigSepL_singleton.2
     simp only [List.getD_cons_zero]
     iexact H1
-  · rw [method_unfold (t := go.GoType.PointerType google_golang_org.grpc.mem.BufferSlice.ty)]
-    wp_auto
-    wp_apply wp_Len s (k1 + k2 + 1) cs $$ H as H
+  · wp_apply wp_Len s (k1 + k2 + 1) cs $$ H as H
     ihave H := grpc.mem.memSlice_mono s k1 (k1 + k2 + 1) cs (by omega) $$ H
     wp_if_destruct
     · -- empty: the empty buffer
@@ -97,8 +95,6 @@ theorem grpc.mem.BufferSlice__MaterializeToBuffer.wp_proof
       icases Hd with ⟨%sl, %bs, Hdp, Hsl, Hcap, %Hbs⟩
       have hbs : bs.length = cs.flatten.length := by
         rw [Hbs, show sint.nat (W64 ((cs.flatten.length : Nat) : Int)) = (sint.Z (W64 ((cs.flatten.length : Nat) : Int))).toNat from rfl, hz]; simp
-      wp_auto
-      rw [method_unfold (t := go.GoType.PointerType google_golang_org.grpc.mem.BufferSlice.ty)]
       wp_auto
       wp_apply wp_CopyTo s k1 cs sl bs $$ [H Hsl] as ⟨H, Hsl⟩
       · iframe
