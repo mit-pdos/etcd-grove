@@ -27,7 +27,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
 /-- `InternalRaftRequest.String.spec` of a body `impl` in place of the method: on a decoded request, every exported field read-only (`internalRaftRequestFullIs`) and every level's unknown fields read-only and
-well-formed, its transaction's nesting within the decoder's bound (`irrUfIs`), it returns a string. -/
+well-formed and its hidden `state` cell shared (`ProtoReflect` loads and stores it atomically), its transaction's
+nesting within the decoder's bound (`irrUfIs`), it returns a string. -/
 abbrev InternalRaftRequest.String.implSpec (impl : val) : Prop :=
   ∀ (p : Loc) (rq : apply.IRRModel),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗

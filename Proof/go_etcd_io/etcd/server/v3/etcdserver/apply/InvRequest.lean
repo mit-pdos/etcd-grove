@@ -807,7 +807,8 @@ bound on the transaction (`irrWTxn.marshals`: its nesting at most protobuf-go's 
 `Unmarshal` checks; `irrDecodeC_valid`'s `irrStrOk`): formatting recurses once per nested transaction level
 (`txnRequestStringer.String` ↔ `requestOpStringer.String`), and an unbounded nesting overflows Go's goroutine stack
 (≈ 1.9 M levels at the 1 GB default), which Perennial's semantics does not model.
-Also (as-warnof, 2026-12-23) the decoded transaction itself, frozen (`irrTxnRo`): the redacting stringer of a
+Also (as-warnof, 2026-12-23) every level's hidden `state` cell, shared (`EtcdPb.pbLvRo`, in `irrUfRo`), which the
+real `String()` writes atomically; and the decoded transaction itself, frozen (`irrTxnRo`): the redacting stringer of a
 transaction is proved over the frozen message. -/
 def irrUfIs (p : Loc) (rq : IRRModel) : IProp GF :=
   iprop(∃ c : EtcdPb.IrrC, EtcdPb.irrUfRo p c ∗ irrTxnRo p c ∗

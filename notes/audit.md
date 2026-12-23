@@ -983,7 +983,7 @@ model brings them to the auth-off text.
 
 | axiom | verdict | reason |
 |---|---|---|
-| `RequestHeader.String.implOk`, `InternalRaftRequest.String.implOk` | **ok** | On a decoded request (fields read-only, unknown fields read-only and well-formed at every level) `protoimpl.X.MessageStringOf` returns a string. Go test at the etcd pin: `notes/axiom-review/irr-stringer-gotest/`. They replace `txn.WarnOfExpensiveRequest.implOk` and `txn.WarnOfFailedRequest.implOk`, now proved. |
+| `RequestHeader.String.implOk`, `InternalRaftRequest.String.implOk` | **ok** | On a decoded request (fields read-only, unknown fields read-only and well-formed at every level, each level's hidden `state` cell in some invariant, since `ProtoReflect` loads and stores it atomically) `protoimpl.X.MessageStringOf` returns a string. Go test at the etcd pin: `notes/axiom-review/irr-stringer-gotest/`. They replace `txn.WarnOfExpensiveRequest.implOk` and `txn.WarnOfFailedRequest.implOk`, now proved. |
 
 **Follow-up, not started:** `RangeRequest`, `TxnRequest` (`txnRequestStringer`), `DeleteRangeRequest`, `loggablePutRequest`,
 `RequestHeader` and `InternalRaftRequest` each have a `String` axiom over protobuf's text format. One generic,

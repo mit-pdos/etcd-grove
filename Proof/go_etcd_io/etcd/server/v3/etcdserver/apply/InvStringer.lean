@@ -32,9 +32,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- **What `(*RequestHeader).String()` takes**: the header `h` nil, or its fields read-only and its unknown fields
-read-only and well-formed. -/
+read-only and well-formed, its `state` cell shared. -/
 def headerStrOk (h : Loc) : IProp GF :=
-  iprop(⌜h = null⌝ ∨ ∃ c : ReqHeaderC, reqHeaderCells h c ∗ pbUfRo etcdserverpb.RequestHeader h c.uf ∗
+  iprop(⌜h = null⌝ ∨ ∃ c : ReqHeaderC, reqHeaderCells h c ∗ pbLvRo etcdserverpb.RequestHeader h c.uf ∗
     ⌜ufWire reqHeaderSchema c.uf⌝)
 
 instance headerStrOk_persistent (h : Loc) : Persistent (headerStrOk (GF := GF) h) := by
@@ -104,7 +104,8 @@ theorem irrPut_ro (p : Loc) (rq : IRRModel) :
     simp only [Option.map, optReqIs, optUfRo, txn.putRequestIs]
     icases Hr with ⟨%Hnn, %ks, %vs, %k, %v, %lease, %pk, %iv, %il, #H1, #Hk, #H2, #Hv, #H3, #H4, #H5, #H6,
       ⟨%uf, #Hinv, #HU⟩, -, -⟩
-    ihave %he := pbUfRo_agreeW _ _ _ _ $$ HU Hu
+    ihave #Hu' := pbLvRo_ufRo _ _ _ $$ Hu
+    ihave %he := pbUfRo_agreeW _ _ _ _ $$ HU Hu'
     subst he
     iright
     iexists (⟨k, v, lease, pk, iv, il, x.uf⟩ : PutReqC)

@@ -28,12 +28,13 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
 /-- `(*RequestHeader).String()`: on a nil header (it returns `"<nil>"`), or one whose fields are read-only and whose unknown fields are read-only and
-well-formed (prototext panics on malformed ones), it returns a string. -/
+well-formed (prototext panics on malformed ones), its hidden `state` cell shared (`pbLvRo`: `ProtoReflect` loads
+and stores it atomically), it returns a string. -/
 abbrev RequestHeader.String.spec : Prop :=
   ∀ (h : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       (⌜h = null⌝ ∨ ∃ c : EtcdPb.ReqHeaderC, EtcdPb.reqHeaderCells h c ∗
-        EtcdPb.pbUfRo etcdserverpb.RequestHeader h c.uf ∗ ⌜ufWire EtcdPb.reqHeaderSchema c.uf⌝) }}
+        EtcdPb.pbLvRo etcdserverpb.RequestHeader h c.uf ∗ ⌜ufWire EtcdPb.reqHeaderSchema c.uf⌝) }}
     (App (Val (h @!! go.GoType.PointerType etcdserverpb.RequestHeader.ty @!! go!"String")) (Val #()))
   {{ (s : GoString), RET #s; True }}
 

@@ -67437,6 +67437,17 @@ workload or Go model changed.
     cells, and `pbutil.MustUnmarshalMessage.wp_proofIRR` hands it on. No other function builds `irrUfIs`.
   - **What it reaches.** `irrUfIs` is in `irrWrapperIs` and `irrWrapperFullIs`, so in the uber-applier's contracts, and in
     the premise of `InternalRaftRequest.String.implOk`, which thereby claims less.
+- **The hidden `state` cell** (2026-12-23, asked for by coordinator-E, #102 8011090183). The first text of the two `String`
+  axioms did not ask for it, though the real method loads and stores it atomically (`ProtoReflect`, at every message it
+  formats).
+  - **Change.** New `EtcdPb.pbStateInv T l`: some invariant holds the message's `state` cell, whatever its value.
+    `EtcdPb.pbLvRo` is `pbUfRo` with it. `RequestHeader.String.implOk` takes `pbLvRo` for `pbUfRo`.
+    `InternalRaftRequest.String.implOk` keeps its text: `apply.irrUfIs` now has the cell at every level, through
+    `irrUfRo` (`pbLvRo` at each level but the transaction's) and `irrTxnRo` (the transaction's).
+  - **Why not the whole frozen message (`irrRoC`).** `auth.userOptsIs` and `auth.ownPermW` keep the hidden cells of a user's
+    options and of a role's permission in invariants of their own, so protobuf's cannot hold them too. `String()` needs
+    only that the cell can be used atomically, whichever invariant has it.
+  - **Who proves it.** The decoder, as above (`pbStateInv_alloc`, `pbStateInv_of_cacheInv`). No new assumption.
 - **New proved specs.** `InternalRaftStringer.String.spec`; `txn.isNil.specNil` (`isNil(nil)` is true).
 ### 2026-12-23, grpc's three axioms take the extensions their bodies run on
 

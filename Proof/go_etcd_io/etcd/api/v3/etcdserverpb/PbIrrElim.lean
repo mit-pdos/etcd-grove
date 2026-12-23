@@ -260,10 +260,26 @@ theorem authRoleRevokePermissionReqRoC_elim (l : Loc) (c : AuthRoleRevokePermiss
 /-! ## Decoding states -/
 
 open Iris.ProofMode in
+/-- An owned `state` cell, shared. -/
+theorem pbStateInv_alloc (T : Type) (l : Loc) (st : google_golang_org.protobuf.internal.impl.MessageState)
+    (E : CoPset) : ⊢ (l.[T, go!"state"] ↦ st : IProp GF) -∗ |={E}=> pbStateInv T l := by
+  iintro H
+  unfold pbStateInv
+  imod inv_alloc pbN E (iprop((∃ st : google_golang_org.protobuf.internal.impl.MessageState,
+    l.[T, go!"state"] ↦ st) ∗ True)) $$ [H] with #Hi
+  · inext
+    isplitl
+    · iexists st; iexact H
+    · itrivial
+  imodintro
+  iexists pbN, iprop(True)
+  iexact Hi
+
+open Iris.ProofMode in
 /-- **A decoded `RangeRequest` holds its fields**; its `Key` and `RangeEnd` `nil` when empty. -/
 theorem rangeReqDecSt_elim (l : Loc) (c : RangeReqC) (E : CoPset) :
     rangeReqDecSt (GF := GF) l c ⊢ |={E}=> ⌜l ≠ null⌝ ∗
-      (∃ sc : w32, l.[etcdserverpb.RangeRequest, go!"sizeCache"] ↦ sc) ∗ pbUfRo etcdserverpb.RangeRequest l c.uf ∗
+      (∃ sc : w32, l.[etcdserverpb.RangeRequest, go!"sizeCache"] ↦ sc) ∗ pbLvRo etcdserverpb.RangeRequest l c.uf ∗
       ∃ s1 s2 : GoSlice,
         l.[etcdserverpb.RangeRequest, go!"Key"] ↦□ s1 ∗ s1 ↦*□ c.key ∗
         l.[etcdserverpb.RangeRequest, go!"RangeEnd"] ↦□ s2 ∗ s2 ↦*□ c.rangeEnd ∗
@@ -304,13 +320,14 @@ theorem rangeReqDecSt_elim (l : Loc) (c : RangeReqC) (E : CoPset) :
   ipersist MaxCreateRevision
   imod ownSlice_persist _ _ _ $$ Hk with #Hk
   imod ownSlice_persist _ _ _ $$ Hv with #Hv
+  imod pbStateInv_alloc etcdserverpb.RangeRequest l st E $$ state with #HSt
   imodintro
   isplitr
   · ipureintro; exact Hl0
   isplitl [sizeCache]
   · iexists sc; iexact sizeCache
   isplitr
-  · unfold pbUfRo; iexists us; iframe unknownFields HUs
+  · unfold pbLvRo pbUfRo; iframe HSt; iexists us; iframe unknownFields HUs
   iexists ks, rs
   iframe Key Hk RangeEnd Hv Limit Revision SortOrder SortTarget Serializable KeysOnly CountOnly MinModRevision
     MaxModRevision MinCreateRevision MaxCreateRevision
@@ -320,7 +337,7 @@ open Iris.ProofMode in
 /-- **A decoded `DeleteRangeRequest` holds its fields**; its `Key` and `RangeEnd` `nil` when empty. -/
 theorem delRangeReqDecSt_elim (l : Loc) (c : DelRangeReqC) (E : CoPset) :
     delRangeReqDecSt (GF := GF) l c ⊢ |={E}=> ⌜l ≠ null⌝ ∗
-      (∃ sc : w32, l.[etcdserverpb.DeleteRangeRequest, go!"sizeCache"] ↦ sc) ∗ pbUfRo etcdserverpb.DeleteRangeRequest l c.uf ∗
+      (∃ sc : w32, l.[etcdserverpb.DeleteRangeRequest, go!"sizeCache"] ↦ sc) ∗ pbLvRo etcdserverpb.DeleteRangeRequest l c.uf ∗
       ∃ s1 s2 : GoSlice,
         l.[etcdserverpb.DeleteRangeRequest, go!"Key"] ↦□ s1 ∗ s1 ↦*□ c.key ∗
         l.[etcdserverpb.DeleteRangeRequest, go!"RangeEnd"] ↦□ s2 ∗ s2 ↦*□ c.rangeEnd ∗
@@ -340,13 +357,14 @@ theorem delRangeReqDecSt_elim (l : Loc) (c : DelRangeReqC) (E : CoPset) :
   ipersist PrevKv
   imod ownSlice_persist _ _ _ $$ Hk with #Hk
   imod ownSlice_persist _ _ _ $$ Hv with #Hv
+  imod pbStateInv_alloc etcdserverpb.DeleteRangeRequest l st E $$ state with #HSt
   imodintro
   isplitr
   · ipureintro; exact Hl0
   isplitl [sizeCache]
   · iexists sc; iexact sizeCache
   isplitr
-  · unfold pbUfRo; iexists us; iframe unknownFields HUs
+  · unfold pbLvRo pbUfRo; iframe HSt; iexists us; iframe unknownFields HUs
   iexists ks, rs
   iframe Key Hk RangeEnd Hv PrevKv
   ipureintro; exact ⟨Hn1, Hn2⟩
@@ -499,7 +517,7 @@ open Iris.ProofMode in
 /-- **A decoded `AuthUserAddRequest` holds its fields**, its options decoded (`optUaoDec`). -/
 theorem authUserAddReqDecSt_elim (l : Loc) (c : AuthUserAddReqC) (E : CoPset) :
     authUserAddReqDecSt (GF := GF) l c ⊢ |={E}=> ⌜l ≠ null⌝ ∗
-      (∃ sc : w32, l.[etcdserverpb.AuthUserAddRequest, go!"sizeCache"] ↦ sc) ∗ pbUfRo etcdserverpb.AuthUserAddRequest l c.uf ∗
+      (∃ sc : w32, l.[etcdserverpb.AuthUserAddRequest, go!"sizeCache"] ↦ sc) ∗ pbLvRo etcdserverpb.AuthUserAddRequest l c.uf ∗
       l.[etcdserverpb.AuthUserAddRequest, go!"Name"] ↦□ c.name ∗
       l.[etcdserverpb.AuthUserAddRequest, go!"Password"] ↦□ c.password ∗
       l.[etcdserverpb.AuthUserAddRequest, go!"HashedPassword"] ↦□ c.hashedPassword ∗
@@ -518,13 +536,14 @@ theorem authUserAddReqDecSt_elim (l : Loc) (c : AuthUserAddReqC) (E : CoPset) :
   ipersist Password
   ipersist HashedPassword
   ipersist Options
+  imod pbStateInv_alloc etcdserverpb.AuthUserAddRequest l st E $$ state with #HSt
   imodintro
   isplitr
   · ipureintro; exact Hl0
   isplitl [sizeCache]
   · iexists sc; iexact sizeCache
   isplitr
-  · unfold pbUfRo; iexists us; iframe unknownFields HUs
+  · unfold pbLvRo pbUfRo; iframe HSt; iexists us; iframe unknownFields HUs
   iframe Name Password HashedPassword
   iexists op
   iframe Options HO
@@ -536,7 +555,7 @@ open Iris.ProofMode in
 /-- **A decoded `AuthRoleGrantPermissionRequest` holds its fields**, its permission decoded (`optGrPermDec`). -/
 theorem authRoleGrantPermissionReqDecSt_elim (l : Loc) (c : AuthRoleGrantPermissionReqC) (E : CoPset) :
     authRoleGrantPermissionReqDecSt (GF := GF) l c ⊢ |={E}=> ⌜l ≠ null⌝ ∗
-      (∃ sc : w32, l.[etcdserverpb.AuthRoleGrantPermissionRequest, go!"sizeCache"] ↦ sc) ∗ pbUfRo etcdserverpb.AuthRoleGrantPermissionRequest l c.uf ∗
+      (∃ sc : w32, l.[etcdserverpb.AuthRoleGrantPermissionRequest, go!"sizeCache"] ↦ sc) ∗ pbLvRo etcdserverpb.AuthRoleGrantPermissionRequest l c.uf ∗
       l.[etcdserverpb.AuthRoleGrantPermissionRequest, go!"Name"] ↦□ c.name ∗
       ∃ pq : Loc, l.[etcdserverpb.AuthRoleGrantPermissionRequest, go!"Perm"] ↦□ pq ∗ optGrPermDec pq c.perm := by
   unfold authRoleGrantPermissionReqDecSt
@@ -550,13 +569,14 @@ theorem authRoleGrantPermissionReqDecSt_elim (l : Loc) (c : AuthRoleGrantPermiss
   imod ownSlice_persist _ _ _ $$ HUs with #HUs
   ipersist Name
   ipersist Perm
+  imod pbStateInv_alloc etcdserverpb.AuthRoleGrantPermissionRequest l st E $$ state with #HSt
   imodintro
   isplitr
   · ipureintro; exact Hl0
   isplitl [sizeCache]
   · iexists sc; iexact sizeCache
   isplitr
-  · unfold pbUfRo; iexists us; iframe unknownFields HUs
+  · unfold pbLvRo pbUfRo; iframe HSt; iexists us; iframe unknownFields HUs
   iframe Name
   iexists pq
   iframe Perm HO
@@ -576,7 +596,7 @@ open Iris.ProofMode in
 /-- **A decoded `InternalRaftRequest` holds its fields** (generated): its `ID` and every sub-message's pointer
 read-only, each present sub-message's decoding state (`optDecO`), the size cache owned. -/
 theorem irrDecSt_elim (l : Loc) (c : IrrC) (E : CoPset) :
-    irrDecSt (GF := GF) l c ⊢ |={E}=> ⌜l ≠ null⌝ ∗ (∃ sc : w32, l.[etcdserverpb.InternalRaftRequest, go!"sizeCache"] ↦ sc) ∗ pbUfRo etcdserverpb.InternalRaftRequest l c.uf ∗
+    irrDecSt (GF := GF) l c ⊢ |={E}=> ⌜l ≠ null⌝ ∗ (∃ sc : w32, l.[etcdserverpb.InternalRaftRequest, go!"sizeCache"] ↦ sc) ∗ pbLvRo etcdserverpb.InternalRaftRequest l c.uf ∗
       l.[etcdserverpb.InternalRaftRequest, go!"ID"] ↦□ c.id ∗
       (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, go!"Header"] ↦□ p ∗ optDecO irrOHeader p c.header) ∗
       (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, go!"Range"] ↦□ p ∗ optDecO irrORange p c.range) ∗
@@ -656,13 +676,14 @@ theorem irrDecSt_elim (l : Loc) (c : IrrC) (E : CoPset) :
   ipersist ClusterMemberAttrSet
   ipersist DowngradeInfoSet
   ipersist DowngradeVersionTest
+  imod pbStateInv_alloc etcdserverpb.InternalRaftRequest l st E $$ state with #HSt
   imodintro
   isplitr
   · ipureintro; exact Hl0
   isplitl [sizeCache]
   · iexists sc; iexact sizeCache
   isplitr
-  · unfold pbUfRo; iexists us; iframe unknownFields HUs
+  · unfold pbLvRo pbUfRo; iframe HSt; iexists us; iframe unknownFields HUs
   isplitr
   · iexact ID
   isplitl [DHeader]
@@ -845,198 +866,229 @@ theorem pbMsg_ufRo (T : Type) [PbGoType T] [PbLevelCells GF T] (l : Loc) (uf : L
   iexact H
 
 open Iris.ProofMode in
+/-- A message whose hidden cells are in protobuf's cache invariant has its `state` cell shared. -/
+theorem pbStateInv_of_cacheInv (T : Type) [PbGoType T] [PbLevelCells GF T] (l : Loc) (uf : List w8) (γ : GName) :
+    pbCacheInv (GF := GF) T l uf γ ⊢ pbStateInv T l := by
+  unfold pbCacheInv pbStateInv
+  iintro #H
+  iexists pbN, iprop(∃ (sc : w32) (o : Option Nat), l.[T, go!"sizeCache"] ↦ sc ∗ pbCacheSt T l uf γ sc o)
+  iapply (inv_iff pbN) $$ H
+  inext; imodintro
+  isplit
+  · iintro ⟨%st, %sc, %o, A, B, C⟩
+    isplitl [A]
+    · iexists st; iexact A
+    · iexists sc, o; iframe B C
+  · iintro ⟨⟨%st, A⟩, %sc, %o, B, C⟩
+    iexists st, sc, o; iframe A B C
+
+open Iris.ProofMode in
+/-- A message's hidden fields hold its level (`pbLvRo`). -/
+theorem pbMsg_lvRo (T : Type) [PbGoType T] [PbLevelCells GF T] (l : Loc) (uf : List w8) :
+    pbMsg (GF := GF) T l uf ⊢ pbLvRo T l uf := by
+  iintro #H
+  unfold pbLvRo
+  isplitr
+  · iapply pbMsg_ufRo; iexact H
+  iunfold pbMsg at H
+  icases H with ⟨⟨%γ, #Hi⟩, -, -⟩
+  iapply (pbStateInv_of_cacheInv T l uf γ)
+  unfold pbCacheInv
+  iexact Hi
+
+open Iris.ProofMode in
 /-- A frozen `ReqHeaderC`'s unknown fields, read-only. -/
-theorem reqHeaderRoC_ufRo (l : Loc) (c : ReqHeaderC) : reqHeaderRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.RequestHeader l c.uf := by
+theorem reqHeaderRoC_ufRo (l : Loc) (c : ReqHeaderC) : reqHeaderRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.RequestHeader l c.uf := by
   unfold reqHeaderRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `CompactReqC`'s unknown fields, read-only. -/
-theorem compactReqRoC_ufRo (l : Loc) (c : CompactReqC) : compactReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.CompactionRequest l c.uf := by
+theorem compactReqRoC_ufRo (l : Loc) (c : CompactReqC) : compactReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.CompactionRequest l c.uf := by
   unfold compactReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `LeaseGrantReqC`'s unknown fields, read-only. -/
-theorem leaseGrantReqRoC_ufRo (l : Loc) (c : LeaseGrantReqC) : leaseGrantReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.LeaseGrantRequest l c.uf := by
+theorem leaseGrantReqRoC_ufRo (l : Loc) (c : LeaseGrantReqC) : leaseGrantReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.LeaseGrantRequest l c.uf := by
   unfold leaseGrantReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `LeaseRevokeReqC`'s unknown fields, read-only. -/
-theorem leaseRevokeReqRoC_ufRo (l : Loc) (c : LeaseRevokeReqC) : leaseRevokeReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.LeaseRevokeRequest l c.uf := by
+theorem leaseRevokeReqRoC_ufRo (l : Loc) (c : LeaseRevokeReqC) : leaseRevokeReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.LeaseRevokeRequest l c.uf := by
   unfold leaseRevokeReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `LeasePrimaryReqC`'s unknown fields, read-only. -/
-theorem leasePrimaryReqRoC_ufRo (l : Loc) (c : LeasePrimaryReqC) : leasePrimaryReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.LeasePrimaryRequest l c.uf := by
+theorem leasePrimaryReqRoC_ufRo (l : Loc) (c : LeasePrimaryReqC) : leasePrimaryReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.LeasePrimaryRequest l c.uf := by
   unfold leasePrimaryReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AlarmReqC`'s unknown fields, read-only. -/
-theorem alarmReqRoC_ufRo (l : Loc) (c : AlarmReqC) : alarmReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AlarmRequest l c.uf := by
+theorem alarmReqRoC_ufRo (l : Loc) (c : AlarmReqC) : alarmReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AlarmRequest l c.uf := by
   unfold alarmReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `LeaseCheckpointC`'s unknown fields, read-only. -/
-theorem leaseCheckpointRoC_ufRo (l : Loc) (c : LeaseCheckpointC) : leaseCheckpointRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.LeaseCheckpoint l c.uf := by
+theorem leaseCheckpointRoC_ufRo (l : Loc) (c : LeaseCheckpointC) : leaseCheckpointRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.LeaseCheckpoint l c.uf := by
   unfold leaseCheckpointRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AuthEnableReqC`'s unknown fields, read-only. -/
-theorem authEnableReqRoC_ufRo (l : Loc) (c : AuthEnableReqC) : authEnableReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AuthEnableRequest l c.uf := by
+theorem authEnableReqRoC_ufRo (l : Loc) (c : AuthEnableReqC) : authEnableReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AuthEnableRequest l c.uf := by
   unfold authEnableReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AuthDisableReqC`'s unknown fields, read-only. -/
-theorem authDisableReqRoC_ufRo (l : Loc) (c : AuthDisableReqC) : authDisableReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AuthDisableRequest l c.uf := by
+theorem authDisableReqRoC_ufRo (l : Loc) (c : AuthDisableReqC) : authDisableReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AuthDisableRequest l c.uf := by
   unfold authDisableReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `InternalAuthReqC`'s unknown fields, read-only. -/
-theorem internalAuthReqRoC_ufRo (l : Loc) (c : InternalAuthReqC) : internalAuthReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.InternalAuthenticateRequest l c.uf := by
+theorem internalAuthReqRoC_ufRo (l : Loc) (c : InternalAuthReqC) : internalAuthReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.InternalAuthenticateRequest l c.uf := by
   unfold internalAuthReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AuthStatusReqC`'s unknown fields, read-only. -/
-theorem authStatusReqRoC_ufRo (l : Loc) (c : AuthStatusReqC) : authStatusReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AuthStatusRequest l c.uf := by
+theorem authStatusReqRoC_ufRo (l : Loc) (c : AuthStatusReqC) : authStatusReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AuthStatusRequest l c.uf := by
   unfold authStatusReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AuthUserDeleteReqC`'s unknown fields, read-only. -/
-theorem authUserDeleteReqRoC_ufRo (l : Loc) (c : AuthUserDeleteReqC) : authUserDeleteReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AuthUserDeleteRequest l c.uf := by
+theorem authUserDeleteReqRoC_ufRo (l : Loc) (c : AuthUserDeleteReqC) : authUserDeleteReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AuthUserDeleteRequest l c.uf := by
   unfold authUserDeleteReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AuthUserGetReqC`'s unknown fields, read-only. -/
-theorem authUserGetReqRoC_ufRo (l : Loc) (c : AuthUserGetReqC) : authUserGetReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AuthUserGetRequest l c.uf := by
+theorem authUserGetReqRoC_ufRo (l : Loc) (c : AuthUserGetReqC) : authUserGetReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AuthUserGetRequest l c.uf := by
   unfold authUserGetReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AuthUserChangePasswordReqC`'s unknown fields, read-only. -/
-theorem authUserChangePasswordReqRoC_ufRo (l : Loc) (c : AuthUserChangePasswordReqC) : authUserChangePasswordReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AuthUserChangePasswordRequest l c.uf := by
+theorem authUserChangePasswordReqRoC_ufRo (l : Loc) (c : AuthUserChangePasswordReqC) : authUserChangePasswordReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AuthUserChangePasswordRequest l c.uf := by
   unfold authUserChangePasswordReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AuthUserGrantRoleReqC`'s unknown fields, read-only. -/
-theorem authUserGrantRoleReqRoC_ufRo (l : Loc) (c : AuthUserGrantRoleReqC) : authUserGrantRoleReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AuthUserGrantRoleRequest l c.uf := by
+theorem authUserGrantRoleReqRoC_ufRo (l : Loc) (c : AuthUserGrantRoleReqC) : authUserGrantRoleReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AuthUserGrantRoleRequest l c.uf := by
   unfold authUserGrantRoleReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AuthUserRevokeRoleReqC`'s unknown fields, read-only. -/
-theorem authUserRevokeRoleReqRoC_ufRo (l : Loc) (c : AuthUserRevokeRoleReqC) : authUserRevokeRoleReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AuthUserRevokeRoleRequest l c.uf := by
+theorem authUserRevokeRoleReqRoC_ufRo (l : Loc) (c : AuthUserRevokeRoleReqC) : authUserRevokeRoleReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AuthUserRevokeRoleRequest l c.uf := by
   unfold authUserRevokeRoleReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AuthUserListReqC`'s unknown fields, read-only. -/
-theorem authUserListReqRoC_ufRo (l : Loc) (c : AuthUserListReqC) : authUserListReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AuthUserListRequest l c.uf := by
+theorem authUserListReqRoC_ufRo (l : Loc) (c : AuthUserListReqC) : authUserListReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AuthUserListRequest l c.uf := by
   unfold authUserListReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AuthRoleListReqC`'s unknown fields, read-only. -/
-theorem authRoleListReqRoC_ufRo (l : Loc) (c : AuthRoleListReqC) : authRoleListReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AuthRoleListRequest l c.uf := by
+theorem authRoleListReqRoC_ufRo (l : Loc) (c : AuthRoleListReqC) : authRoleListReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AuthRoleListRequest l c.uf := by
   unfold authRoleListReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AuthRoleAddReqC`'s unknown fields, read-only. -/
-theorem authRoleAddReqRoC_ufRo (l : Loc) (c : AuthRoleAddReqC) : authRoleAddReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AuthRoleAddRequest l c.uf := by
+theorem authRoleAddReqRoC_ufRo (l : Loc) (c : AuthRoleAddReqC) : authRoleAddReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AuthRoleAddRequest l c.uf := by
   unfold authRoleAddReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AuthRoleDeleteReqC`'s unknown fields, read-only. -/
-theorem authRoleDeleteReqRoC_ufRo (l : Loc) (c : AuthRoleDeleteReqC) : authRoleDeleteReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AuthRoleDeleteRequest l c.uf := by
+theorem authRoleDeleteReqRoC_ufRo (l : Loc) (c : AuthRoleDeleteReqC) : authRoleDeleteReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AuthRoleDeleteRequest l c.uf := by
   unfold authRoleDeleteReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AuthRoleGetReqC`'s unknown fields, read-only. -/
-theorem authRoleGetReqRoC_ufRo (l : Loc) (c : AuthRoleGetReqC) : authRoleGetReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AuthRoleGetRequest l c.uf := by
+theorem authRoleGetReqRoC_ufRo (l : Loc) (c : AuthRoleGetReqC) : authRoleGetReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AuthRoleGetRequest l c.uf := by
   unfold authRoleGetReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AuthRoleRevokePermissionReqC`'s unknown fields, read-only. -/
-theorem authRoleRevokePermissionReqRoC_ufRo (l : Loc) (c : AuthRoleRevokePermissionReqC) : authRoleRevokePermissionReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.AuthRoleRevokePermissionRequest l c.uf := by
+theorem authRoleRevokePermissionReqRoC_ufRo (l : Loc) (c : AuthRoleRevokePermissionReqC) : authRoleRevokePermissionReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.AuthRoleRevokePermissionRequest l c.uf := by
   unfold authRoleRevokePermissionReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `ClusterVersionSetReqC`'s unknown fields, read-only. -/
-theorem clusterVersionSetReqRoC_ufRo (l : Loc) (c : ClusterVersionSetReqC) : clusterVersionSetReqRoC (GF := GF) l c ⊢ pbUfRo membershippb.ClusterVersionSetRequest l c.uf := by
+theorem clusterVersionSetReqRoC_ufRo (l : Loc) (c : ClusterVersionSetReqC) : clusterVersionSetReqRoC (GF := GF) l c ⊢ pbLvRo membershippb.ClusterVersionSetRequest l c.uf := by
   unfold clusterVersionSetReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `AttrsC`'s unknown fields, read-only. -/
-theorem attrsRoC_ufRo (l : Loc) (c : AttrsC) : attrsRoC (GF := GF) l c ⊢ pbUfRo membershippb.Attributes l c.uf := by
+theorem attrsRoC_ufRo (l : Loc) (c : AttrsC) : attrsRoC (GF := GF) l c ⊢ pbLvRo membershippb.Attributes l c.uf := by
   unfold attrsRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `DowngradeInfoSetReqC`'s unknown fields, read-only. -/
-theorem downgradeInfoSetReqRoC_ufRo (l : Loc) (c : DowngradeInfoSetReqC) : downgradeInfoSetReqRoC (GF := GF) l c ⊢ pbUfRo membershippb.DowngradeInfoSetRequest l c.uf := by
+theorem downgradeInfoSetReqRoC_ufRo (l : Loc) (c : DowngradeInfoSetReqC) : downgradeInfoSetReqRoC (GF := GF) l c ⊢ pbLvRo membershippb.DowngradeInfoSetRequest l c.uf := by
   unfold downgradeInfoSetReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `DowngradeVersionTestReqC`'s unknown fields, read-only. -/
-theorem downgradeVersionTestReqRoC_ufRo (l : Loc) (c : DowngradeVersionTestReqC) : downgradeVersionTestReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.DowngradeVersionTestRequest l c.uf := by
+theorem downgradeVersionTestReqRoC_ufRo (l : Loc) (c : DowngradeVersionTestReqC) : downgradeVersionTestReqRoC (GF := GF) l c ⊢ pbLvRo etcdserverpb.DowngradeVersionTestRequest l c.uf := by
   unfold downgradeVersionTestReqRoC
   iintro ⟨-, -, H, -⟩
-  iapply pbMsg_ufRo; iexact H
+  iapply pbMsg_lvRo; iexact H
 
 open Iris.ProofMode in
 /-- A frozen `LeaseCheckpointRequest`'s levels' unknown fields, read-only. -/
 theorem leaseCheckpointReqRoC_ufRo (l : Loc) (c : LeaseCheckpointReqC) :
-    leaseCheckpointReqRoC (GF := GF) l c ⊢ leaseCheckpointReqUfRo l c := by
+    leaseCheckpointReqRoC (GF := GF) l c ⊢ leaseCheckpointReqLvRo l c := by
   iintro #H
   ihave ⟨-, %ss, %ps, #HS, #HB, #Hs⟩ := leaseCheckpointReqRoC_elim l c $$ H
   iunfold leaseCheckpointReqRoC at H
   icases H with ⟨-, -, #Hm, -⟩
-  unfold leaseCheckpointReqUfRo
+  unfold leaseCheckpointReqLvRo
   isplitr
-  · iapply pbMsg_ufRo; iexact Hm
+  · iapply pbMsg_lvRo; iexact Hm
   iexists ss, ps
   iframe HS HB
   iapply (BigSepL2.bigSepL2_mono (fun _ _ => leaseCheckpointRoC_ufRo _ _))
@@ -1052,7 +1104,7 @@ theorem clusterMemberAttrSetReqRoC_ufRo (l : Loc) (c : ClusterMemberAttrSetReqC)
   icases H with ⟨-, -, #Hm, -⟩
   unfold memberAttrSetReqUfRo
   isplitr
-  · iapply pbMsg_ufRo; iexact Hm
+  · iapply pbMsg_lvRo; iexact Hm
   iexists po
   iframe HP
   rcases hm : c.memberAttributes with _ | m
