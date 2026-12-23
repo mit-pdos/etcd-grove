@@ -131,7 +131,7 @@ The receiver needs a separate argument that it observed this entire queue. -/
 def transferEnd (sg : StreamNames) (cid mid : w64) (accept : Data → Nat → Prop)
     (digest : List w8 → List w8) (err : GoInterface) : IProp GF :=
   iprop(∃ xs : List SnapshotRespC, srvSendTok (Rep := pbSnapshotResponseS) sg xs ∗
-    (⌜err ≠ GoInterface.nil⌝ ∨
+    ((⌜err ≠ GoInterface.nil⌝ ∗ failed sg err) ∨
       (⌜err = GoInterface.nil ∧ endsInTrailer cid mid digest xs⌝ ∗
         ∃ (D : Data) (T : Nat), ⧖ T ∗ ⌜accept D T ∧ RestoreInput D T digest (payload xs)⌝)))
 
@@ -159,7 +159,7 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
         ms.[maintenanceServer, go!"bg"] ↦□ (GoInterface.ok bg) ∗
         □ getBackend bg b R ∗
         □ (⧗ 1 -∗ £ 1 -∗ R ={⊤}=∗ wbTok γ ∗ R) ∗
-        isBackend γ P W Pk b Pr ∗ threadTok ∗ mvcc.bkRT γ P b qo ∗ R ∗
+        isBackend γ P W Pk b Pr ∗ levelTok 0 ∗ mvcc.bkRT γ P b qo ∗ R ∗
         □ (∀ rt : Loc, bF go!"readTx" b ↦□ rt -∗
           metaReadTxAny ⟨go.GoType.PointerType backend.readTx.ty, #rt⟩ (mvcc.bkRT γ P b qo)) ∗
         □ (∀ (vd : VData) (d : GMap (GoString × GoString) GoString) (a : Data) (v : FkVals)
@@ -169,7 +169,7 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
         srvSendTok (Rep := pbSnapshotResponseS) sg [] }}
       (App (App (Val (ms @!! go.GoType.PointerType maintenanceServer.ty @!! go!"Snapshot"))
         (Val #r)) (Val #(GoInterface.ok si)))
-    {{ (err : GoInterface), RET #err; srvErrOk err ∗ threadTok ∗ mvcc.bkRT γ P b qo ∗ R ∗
+    {{ (err : GoInterface), RET #err; srvErrOk err ∗ levelTok 0 ∗ mvcc.bkRT γ P b qo ∗ R ∗
         transferEnd sg cid mid accept digest err }} := by
   wp_start as ⟨#Hlg, #Hok, #Hh, #Hbg, #Hget, #Hcost,
     #HB, Hth, Hrt, HR, #Hmeta, #Hobs, #Hstream, Htok⟩
@@ -215,9 +215,13 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
   try wp_auto
   iunfold mvcc.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply backend.wp_Snapshot γ P W Pk Pr b qo R Q
-    $$ [$Hpkg2 $HB $Ho $Hwb $Hth $Hrd $HR $Hobs] as %sp %D ⟨Hs, Ho, Hrd, HR, -, %hQ⟩
-  iunfold snapOpen at Hs
+  -- Only bbolt's reader level goes into the transaction. The handler can
+  -- be running below gRPC's reserved top level.
+  ihave Hslot : iprop(levelTok 0 ∗ True) $$ [Hth]
+  · iframe Hth
+  wp_apply backend.Snapshot.wp_proofWith iprop(True)
+    batchTxBuffered.wp_CommitCnt bbolt.DB.wp_Begin backend.zap.wp_Error backend.zap.Logger.wp_Fatal bbolt.Tx.wp_Size _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.time.wp_Since backend.zap.wp_Duration backend.zap.wp_Int64 backend.go_humanize.wp_Bytes backend.zap.wp_String backend.zap.Logger.wp_Warn backend.time.Duration.wp_Seconds γ P W Pk Pr b qo R Q
+    $$ [$Hpkg2 $HB $Ho $Hwb $Hslot $Hrd $HR $Hobs] as %sp %D ⟨Hs, Ho, Hrd, HR, -, %hQ⟩
   icases Hs with ⟨%sn, Hs⟩
   try wp_auto
   wp_apply wp_pipe sp D sn $$ [$Hpkg4 $Hs] as %pr %pw ⟨%T, %size, %π, #HT, %hsz, Hw, Hr⟩
@@ -225,15 +229,22 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
   ipersist ms
   ipersist snap
   ipersist pw
-  wp_apply wp_fork_tok_self $$ [Hw] as Hth
+  -- The new goroutine lends level 0 to the handler. It joins the rest
+  -- of its token with the original slot recovered when Close rolls back.
+  wp_apply wp_fork_tok
+  iintro Hfresh
+  icases threadTok_level0.1 $$ Hfresh with ⟨Hth, Hrest⟩
+  isplitl [Hw Hrest]
   · wp_auto
     wp_apply wp_WriteTo sp pw D sn T size π $$ [$Hpkg2 $Hw] as %n %err ⟨Hsnp, #Hc, -⟩
-    wp_apply snapshot.wp_Close sp D sn $$ [$Hpkg2 $Hsnp] as Htok
+    wp_apply snapshot.Close.wp_proofWith iprop(True) bbolt.Tx.wp_Rollback sp D sn
+      $$ [$Hpkg2 $Hsnp] as ⟨Htok, -⟩
     iunfold io.rcCloseOk at Hc
     icases Hc with ⟨%ri, %hri, #Hclose⟩
     cases hri
     wp_apply Hclose as %err' %he
-    iframe Htok
+    ihave Hfull := threadTok_level0.2 $$ [$Htok $Hrest]
+    iframe Hfull
   try wp_auto
   wp_apply hNew as %hi ⟨Hhash, #Hwrite, #Hsum⟩
   iunfold hashWriteFull at Hwrite
@@ -300,7 +311,7 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
     cases bad <;> try wp_auto
     rotate_left
     · simp only [↓reduceIte]
-      wp_apply v3rpc.togRPCError_plain v3rpc.wp_togRPCError err $$ [$Hpkg $Hbad] as %e ⟨%hne, #He⟩
+      wp_apply v3rpc.togRPCError_plainCode v3rpc.errors.wp_Is v3rpc.errors.wp_IsDeadlineExceeded v3rpc.status.wp_Error err $$ [$Hpkg $Hbad] as %e ⟨%hne, #He, #Hcode⟩
       try wp_auto
       wp_for_post
       wp_apply Hclose as %ec -
@@ -311,7 +322,11 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
       iunfold transferEnd
       iexists xs
       iframe Htok
-      ileft; ipureintro; exact hne
+      ileft; iframe %hne
+      unfold failed
+      iright
+      iexists _
+      iexact Hcode
     rcases hlen with ⟨hn, hbuf, hle, him⟩
     rw [List.length_replicate] at hbuf
     ihave %hwf := ownSlice_wf _ _ _ $$ Hbuf
@@ -354,7 +369,7 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
       | nil => exact False.elim (he rfl)
       | ok ei =>
         try wp_auto
-        wp_apply v3rpc.togRPCError_plain v3rpc.wp_togRPCError _ $$ [$Hpkg $Her] as %e ⟨%hne, #He⟩
+        wp_apply v3rpc.togRPCError_plainCode v3rpc.errors.wp_Is v3rpc.errors.wp_IsDeadlineExceeded v3rpc.status.wp_Error _ $$ [$Hpkg $Her] as %e ⟨%hne, #He, #Hcode⟩
         try wp_auto
         wp_for_post
         wp_apply Hclose as %ec -
@@ -365,7 +380,11 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
         iunfold transferEnd
         iexists queue
         iframe Hqueue
-        ileft; ipureintro; exact hne
+        ileft; iframe %hne
+        unfold failed
+        iright
+        iexists _
+        iexact Hcode
   · have hdone : sint.Z (total - off) ≤ 0 := by word
     wp_apply Hsum $$ Hhash as %sha ⟨Hsha, -⟩
     try wp_auto
@@ -424,7 +443,7 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
       | nil => exact False.elim (he rfl)
       | ok ei =>
         try wp_auto
-        wp_apply v3rpc.togRPCError_plain v3rpc.wp_togRPCError _ $$ [$Hpkg $Her] as %e ⟨%hne, #He⟩
+        wp_apply v3rpc.togRPCError_plainCode v3rpc.errors.wp_Is v3rpc.errors.wp_IsDeadlineExceeded v3rpc.status.wp_Error _ $$ [$Hpkg $Her] as %e ⟨%hne, #He, #Hcode⟩
         try wp_auto
         wp_apply Hclose as %ec -
         try wp_auto
@@ -434,7 +453,11 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
         iunfold transferEnd
         iexists queue
         iframe Hqueue
-        ileft; ipureintro; exact hne
+        ileft; iframe %hne
+        unfold failed
+        iright
+        iexists _
+        iexact Hcode
 
 /-- Hide the final queue for clients that need only the service resources. -/
 theorem maintenanceServer_snapshot_service (ms lg s b : Loc) (bg : GoInterfaceOk)
@@ -466,7 +489,7 @@ theorem maintenanceServer_snapshot_service (ms lg s b : Loc) (bg : GoInterfaceOk
             (X : VData), R -∗ W -∗ Pk -∗ viewAtD γ P vd X -∗ dlsOwn γ X -∗ hkOwn γ d -∗
             rbOwn γ a -∗ fkdOwn γ v -∗ ⌜Q vd d a v⌝) ⊢
       service ⟨go.GoType.PointerType maintenanceServer.ty, #ms⟩
-        (iprop(threadTok ∗ mvcc.bkRT γ P b qo ∗ R)) iprop(True) accept digest
+        (iprop(levelTok 0 ∗ mvcc.bkRT γ P b qo ∗ R)) iprop(True) accept digest
         (fun sg => transferEnd sg cid mid accept digest GoInterface.nil) := by
   iintro ⟨#Hpkg, #Hbe, #Hsch, #Hio, #Hlg, #Hok, #Hh, #Hbg, #Hget, #Hcost, #HB, #Hmeta, #Hobs⟩
   iunfold service
@@ -488,8 +511,15 @@ theorem maintenanceServer_snapshot_service (ms lg s b : Loc) (bg : GoInterfaceOk
   iapply HΦ
   iframe He Hth Hrt HR
   cases err with
-  | nil => iright; iexact Hend
-  | ok e => ileft; ipureintro; simp
+  | nil =>
+    iright
+    iframe Hend
+    ipureintro; rfl
+  | ok e =>
+    iunfold transferEnd at Hend
+    icases Hend with ⟨%xs, -, (Hfail | ⟨%he, -⟩)⟩
+    · ileft; iexact Hfail
+    · cases he.1
 
 theorem maintenanceServer_is_maintenance :
     go.typeSetContains (go.GoType.PointerType maintenanceServer.ty)
@@ -536,22 +566,23 @@ theorem wp_authenticated_snapshot (ms lg s b : Loc) (bg : GoInterfaceOk)
             rbOwn γ a -∗ fkdOwn γ v -∗ ⌜Q vd d a v⌝) ∗
         v3rpc.amsIs p ms aa ∗ v3rpc.authAdminIs aa s E ∗ □ auth.authPubLbM E.authMode n ∗
         □ (R -∗ E.RD ∗ (E.RD -∗ R)) ∗
-        threadTok ∗ mvcc.bkRT γ P b qo ∗ R ∗ metadata.ctxInMD ci md ∗
+        levelTok 0 ∗ mvcc.bkRT γ P b qo ∗ R ∗ metadata.ctxInMD ci md ∗
         srvRawStreamIsW st sg pbSnapshotRequestT.toStreamMsg pbSnapshotResponseT.toStreamMsg
           (fun _ _ => iprop(True)) (delivery sg accept digest) ci cd ∗
         srvRecvTok (Req := pbSnapshotRequestT.toStreamMsg) sg [] ∗
         srvSendTok (Rep := pbSnapshotResponseT.toStreamMsg) sg [] ∗ streamAuxTok sg }}
       (streamHandlerCall (@! etcdserverpb._Maintenance_Snapshot_Handler)
         #(GoInterface.ok ⟨go.GoType.PointerType authMaintenanceServer.ty, #p⟩) #st)
-    {{ (err : GoInterface), RET #err; srvErrOk err ∗ (threadTok ∗ mvcc.bkRT γ P b qo ∗ R) ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ transferEnd sg cid mid accept digest GoInterface.nil) }} := by
+    {{ (err : GoInterface), RET #err; srvErrOk err ∗ (levelTok 0 ∗ mvcc.bkRT γ P b qo ∗ R) ∗
+        ((⌜err ≠ GoInterface.nil⌝ ∗ failed sg err) ∨
+          (⌜err = GoInterface.nil⌝ ∗ transferEnd sg cid mid accept digest GoInterface.nil)) }} := by
   iintro %Φ ⟨#Hpb, #Hpkg, #Hbe, #Hsch, #Hio, #Hlg, #Hok, #Hh, #Hbg, #Hget, #Hcost, #HB,
     #Hmeta, #Hobs, #Hams, #Haa, #Hlb, #Hborrow, Hth, Hrt, HR, Hmd, #Hraw, Hr, Hs, Ha⟩ HΦ
   ihave Hinner := maintenanceServer_snapshot_service ms lg s b bg A cid mid γ P W Pk Pr qo R Q
     accept digest hashState hNew hdigest haccept $$ []
   · iframe Hpkg Hbe Hsch Hio Hlg Hok Hh Hbg Hget Hcost HB Hmeta Hobs
   ihave Houter := auth_snapshot_service p ms aa s E n
-    (iprop(threadTok ∗ mvcc.bkRT γ P b qo ∗ R)) iprop(True) accept digest
+    (iprop(levelTok 0 ∗ mvcc.bkRT γ P b qo ∗ R)) iprop(True) accept digest
         (fun sg => transferEnd sg cid mid accept digest GoInterface.nil) $$ [Hinner]
   · iframe Hpkg Hams Haa Hlb Hinner
     iintro !> ⟨Hth, Hrt, HR⟩
@@ -561,7 +592,7 @@ theorem wp_authenticated_snapshot (ms lg s b : Loc) (bg : GoInterfaceOk)
     iframe Hth Hrt
     iapply Hback $$ Hrd
   iapply (wp_dispatch ⟨go.GoType.PointerType authMaintenanceServer.ty, #p⟩
-    (iprop(threadTok ∗ mvcc.bkRT γ P b qo ∗ R)) iprop(True) accept digest
+    (iprop(levelTok 0 ∗ mvcc.bkRT γ P b qo ∗ R)) iprop(True) accept digest
         (fun sg => transferEnd sg cid mid accept digest GoInterface.nil) sg ci cd st md
     authMaintenanceServer_is_maintenance) $$ [Houter Hth Hrt HR Hmd Hr Hs Ha] HΦ
   iframe Hpb Houter Hth Hrt HR Hmd Hraw Hr Hs Ha
@@ -684,7 +715,7 @@ theorem wp_snapshot_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (�
         srvBeRO d ∗ srvWTPool E γp ∗
         registeredBackend d ∗
         v3rpc.amsIs p ms aa ∗ v3rpc.authAdminIs aa s E ∗ □ auth.authPubLbM E.authMode n ∗
-        threadTok ∗ mvcc.bkRT d.γB d.P d.be qo ∗ access s E d dq (srvRdCall s E γr c) ∗
+        levelTok 0 ∗ mvcc.bkRT d.γB d.P d.be qo ∗ access s E d dq (srvRdCall s E γr c) ∗
         metadata.ctxInMD ci md ∗
         srvRawStreamIsW st sg pbSnapshotRequestT.toStreamMsg pbSnapshotResponseT.toStreamMsg
           (fun _ _ => iprop(True)) (delivery sg validImage digest) ci cd ∗
@@ -692,9 +723,10 @@ theorem wp_snapshot_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (�
         srvSendTok (Rep := pbSnapshotResponseT.toStreamMsg) sg [] ∗ streamAuxTok sg }}
       (streamHandlerCall (@! etcdserverpb._Maintenance_Snapshot_Handler)
         #(GoInterface.ok ⟨go.GoType.PointerType authMaintenanceServer.ty, #p⟩) #st)
-    {{ (err : GoInterface), RET #err; srvErrOk err ∗ (threadTok ∗ mvcc.bkRT d.γB d.P d.be qo ∗
+    {{ (err : GoInterface), RET #err; srvErrOk err ∗ (levelTok 0 ∗ mvcc.bkRT d.γB d.P d.be qo ∗
         access s E d dq (srvRdCall s E γr c)) ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ transferEnd sg cid mid validImage digest GoInterface.nil) }} := by
+        ((⌜err ≠ GoInterface.nil⌝ ∗ failed sg err) ∨
+          (⌜err = GoInterface.nil⌝ ∗ transferEnd sg cid mid validImage digest GoInterface.nil)) }} := by
   iintro %Φ ⟨#Hpb, #Hpkg, #Hbe, #Hsch, #Hio, #Hsrv, #Hlg, #Hok, #Hh, #Hbg, #Hro, #Hpool,
     #Hreg, #Hams, #Haa, #Hlb, Hth, Hrt, HR, Hmd, #Hraw, Hr, Hs, Ha⟩ HΦ
   ihave #Hcost : (□ (⧗ 1 -∗ £ 1 -∗ access s E d dq (srvRdCall s E γr c) ={⊤}=∗

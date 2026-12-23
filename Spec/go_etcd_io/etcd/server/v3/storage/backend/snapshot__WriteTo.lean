@@ -61,17 +61,17 @@ abbrev backend.snapshot.WriteTo.spec : Prop :=
 /-- The maintenance RPC starts with an empty pipe. Before each Write the offered
 prefix fits in the reserved size. If it reaches that size, it is already the image.
 An error either leaves the writer strictly short or returns its failed-write state. -/
-abbrev backend.snapshot.WriteTo.specExact : Prop :=
+abbrev backend.snapshot.WriteTo.specExact (F : IProp GF := threadTokFrom 1) : Prop :=
   ∀ (sp : Loc) (D : Data) (γ : GName) (q : Qp) (T size : Nat) (w : GoInterfaceOk)
     (Wr : Bool → List w8 → IProp GF) (B : List w8 → List w8 → IProp GF),
   io.writerPlain w →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      measuredShare sp D γ q T size ∗
+      measuredShare sp D γ q T size F ∗
       io.writerOkLeIf w size Wr B http.errStrOk
         (fun bs => bs.length = size → boltImage bs D ∧ boltImageLe bs T) ∗ Wr false [] }}
     (App (Val (sp @!! go.GoType.PointerType snapshot.ty @!! go!"WriteTo")) (Val #(GoInterface.ok w)))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-      snapOpenLe sp D γ q T ∗
+      snapOpenLe sp D γ q T F ∗
         ((∃ bs : List w8, Wr true bs ∗
             ⌜err = GoInterface.nil ∧ boltImage bs D ∧ boltImageLe bs T ∧ bs.length = size⌝) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err ∗

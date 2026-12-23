@@ -27,12 +27,59 @@ theorem transferEnd.complete (sg : StreamNames) (cid mid : w64) (accept : Data �
       ∃ xs : List SnapshotRespC, srvSendTok (Rep := pbSnapshotResponseS) sg xs ∗
         completed cid mid accept digest xs := by
   unfold transferEnd completed
-  iintro ⟨%xs, Htok, (%hne | ⟨%hp, Hdata⟩)⟩
+  iintro ⟨%xs, Htok, (⟨%hne, -⟩ | ⟨%hp, Hdata⟩)⟩
   · exact absurd rfl hne
   iexists xs
   iframe Htok Hdata
   ipureintro; exact hp.2
 
+
+open go_etcd_io.etcd.cache.v3 (statusCodeIs)
+
+/-- Only calls which actually return a value from the initialized table
+need a status fact from the table. The default error has code Unknown. -/
+def mappedErrorsNonzero : IProp GF :=
+  iprop(□ ∀ (mp : Loc) (M : GMap GoInterface GoInterface) (k e : GoInterface),
+    globalAddr go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.toGRPCErrorMap ↦□ mp -∗
+    (letI := EtcdGrove.v3rpc.errKeys; (mp ↦$□ M : IProp GF)) -∗ ⌜M !! k = some e⌝ -∗
+    ∃ c : w32, ⌜c ≠ W32 0⌝ ∗ statusCodeIs e c)
+
+theorem failed.close (sg : StreamNames) (err : GoInterface) :
+    mappedErrorsNonzero (GF := GF) ∗ failed sg err ⊢
+      srvSendTok (Rep := pbSnapshotResponseT.toStreamMsg) sg [] ∨
+        ∃ c : w32, ⌜c ≠ W32 0⌝ ∗ statusCodeIs err c := by
+  unfold failed mappedErrorsNonzero
+  iintro ⟨#Hm, (Htok | ⟨%k, (Hc | ⟨%mp, %M, #Hg, #Hmap, %hk⟩)⟩)⟩
+  · ileft; iexact Htok
+  · iright; iexists (W32 2); iframe Hc; ipureintro; decide
+  iright
+  iapply Hm $$ Hg Hmap
+  ipureintro; exact hk
+
+/-- Only normal return hands the transport a completion. The send token
+stays linear, while the image and its time lower bound can be shared. -/
+theorem handler_close (sg : StreamNames) (cid mid : w64) (accept : Data → Nat → Prop)
+    (digest : List w8 → List w8) (err : GoInterface) :
+    mappedErrorsNonzero (GF := GF) ∗
+      ((⌜err ≠ GoInterface.nil⌝ ∗ failed sg err) ∨
+       (⌜err = GoInterface.nil⌝ ∗ transferEnd sg cid mid accept digest GoInterface.nil)) ⊢
+    (⌜err ≠ GoInterface.nil⌝ ∗
+      (srvSendTok (Rep := pbSnapshotResponseT.toStreamMsg) sg [] ∨
+       ∃ c : w32, ⌜c ≠ W32 0⌝ ∗ statusCodeIs err c)) ∨
+    (⌜err = GoInterface.nil⌝ ∗ ∃ xs : List SnapshotRespC,
+       srvSendTok (Rep := pbSnapshotResponseS) sg xs ∗ □ completed cid mid accept digest xs) := by
+  iintro ⟨Hm, (⟨Hne, Hfail⟩ | ⟨He, Hend⟩)⟩
+  · ileft; iframe Hne
+    iapply failed.close sg err $$ [$Hm $Hfail]
+  iright; iframe He
+  icases transferEnd.complete sg cid mid accept digest $$ Hend with ⟨%xs, Hs, Hc⟩
+  iexists xs; iframe Hs
+  unfold completed
+  icases Hc with ⟨%ht, %D, %T, #HT, %ha⟩
+  iintro !>
+  isplitr
+  · ipureintro; exact ht
+  iexists D, T; iframe HT; ipureintro; exact ha
 
 variable [ExtSemantics Fs.fsExt] [FsSemOk] [HasExt Fs.fsExt]
 
