@@ -33,18 +33,15 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-- `client_Put_on`'s statement (`ClientOn.lean`, a linking module), as a hypothesis of the proofs
 that use it (the import tiers); `client_Put_on_law_holds` proves it. -/
 abbrev client_Put_on.law : Prop :=
-  ∀ (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+  ∀ (api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
       (cid mid : w64) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
       (key val : GoString) (sl : GoSlice) (Q : KVState → IProp GF) (F : mvcc.Log)
       (hsz : opSizeOk (opPutModel key val [])),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□
-            (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api :
-              GoInterface) ∗
-          kvObjAtC api conn [addr] ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn [addr] ∗
           isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (etcdPutSpecOn (srvTLSId s) E ρ cid mid) ∗
           srvApi.kvLogLb E.γs F ∗ metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
           □ kvOpAu1 ρ.rd.kv (.put (putKeyOp key val)) Q) }}
-        (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
             go!"Put")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #val)) (Val #sl))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ m : PutRespM, putRespMsg resp m ∗
               putReplied E ρ.rd F (putKeyOp key val) Q cid mid m ∗
@@ -55,14 +52,11 @@ abbrev client_Put_on.law : Prop :=
 /-- `client_Get_on`'s statement (`ClientOn.lean`, a linking module), as a hypothesis of the proofs
 that use it (the import tiers); `client_Get_on_law_holds` proves it. -/
 abbrev client_Get_on.law : Prop :=
-  ∀ (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+  ∀ (api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
       (cid mid c : w64) (n : Nat) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
       (key : GoString) (sl : GoSlice) (gs : List (OpFull → OpFull)) (R : IProp GF)
       (Q : KVState → IProp GF) (F : mvcc.Log) (hsz : opSizeOk (opGetModel key gs)),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□
-            (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api :
-              GoInterface) ∗
-          kvObjAtC api conn [addr] ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn [addr] ∗
           isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (etcdRangeSpecOn (srvTLSId s) E γr cid mid) ∗
           committedAtLeast γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
           metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes sl gs R ∗ R ∗
@@ -70,7 +64,7 @@ abbrev client_Get_on.law : Prop :=
           ⌜¬ opGetPanics gs ∧ (opGetModel key gs).t = W64 1⌝ ∗
           □ (⌜Q = fun _ => iprop(True)⌝ ∨
             (⌜(rangeWireOf (opGetModel key gs)).base.serializable = false⌝ ∗ kvReadAu γr.kv Q))) }}
-        (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
             go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (R ∗
           ((⌜err = GoInterface.nil⌝ ∗ ∃ m : RangeRespM, rangeRespMsg resp m ∗
@@ -82,13 +76,10 @@ abbrev client_Get_on.law : Prop :=
 /-- `client_Txn_on`'s statement (`ClientOn.lean`, a linking module), as a hypothesis of the proofs
 that use it (the import tiers); `client_Txn_on_law_holds` proves it. -/
 abbrev client_Txn_on.law : Prop :=
-  ∀ (cl api conn : Loc) (addr : GoString) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
+  ∀ (api conn : Loc) (addr : GoString) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
-          structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□
-            (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api :
-              GoInterface) ∗
           kvObjAtC api conn [addr] ∗ ctxOk ci cd ∗ ctxErrClient ci cd }}
-        (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
             go!"Txn")) (Val #(GoInterface.ok ci)))
       {{ (t : GoInterface), RET #t; ∃ tp : Loc,
           ⌜t = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty) #tp⌝ ∗
@@ -125,7 +116,7 @@ abbrev work_put.law : Prop :=
       (hsz : opSizeOk (opPutModel k v [])),
     {{ levelTok 0 ∗ (akCallEnv cl api conn addr s E ρ cid mid γa Lset n who ∗ metadata.outMD ci (akOut who) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd) }}
-        (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
             go!"Put")) (Val #(GoInterface.ok ci))) (Val #k)) (Val #v)) (Val #slice.nil))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (⌜err = GoInterface.nil → akOpGranted who (.put (putKeyOp k v))⌝) }}
 
@@ -140,7 +131,7 @@ abbrev work_delete.law : Prop :=
       (hsz : opSizeOk (opDeleteModel k [])),
     {{ levelTok 0 ∗ (akCallEnv cl api conn addr s E ρ cid mid γa Lset n who ∗ metadata.outMD ci (akOut who) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd) }}
-        (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
             go!"Delete")) (Val #(GoInterface.ok ci))) (Val #k)) (Val #slice.nil))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (⌜err = GoInterface.nil → akOpGranted who (.deleteRange (txn.deleteOpOf k [] false))⌝) }}
 
@@ -157,7 +148,7 @@ abbrev work_get.law : Prop :=
     {{ levelTok 0 ∗ (akCallEnv cl api conn addr s E ρ cid mid γa Lset n who ∗ metadata.outMD ci (akOut who) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd ∗
           optsAt sl gs) }}
-        (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
             go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (⌜err ≠ GoInterface.nil⌝ ∨
           (⌜err = GoInterface.nil⌝ ∗ ∃ m : RangeRespM, rangeRespMsg resp m ∗
