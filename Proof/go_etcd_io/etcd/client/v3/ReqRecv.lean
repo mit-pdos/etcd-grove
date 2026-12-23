@@ -44,6 +44,13 @@ theorem reqRecv_nil_or_len {s : GoSlice} {xs : List w8} (hl : xs.length = sint.n
     rw [h0] at h1
     exact List.eq_nil_of_length_eq_zero (by rw [h1]; rfl)
 
+theorem reqRecv_le_sum : ∀ {l : List Nat} {a : Nat}, a ∈ l → a ≤ l.sum
+  | b :: l, a, h => by
+    rw [List.sum_cons]
+    rcases List.mem_cons.1 h with rfl | h
+    · omega
+    · have := reqRecv_le_sum h; omega
+
 theorem opWireLen_key (o : OpFull) : o.key.length ≤ opWireLen o := by unfold opWireLen; omega
 
 /-- A put's key fits in its operation's bound (whatever its value, which `putTxnOp` drops under `IgnoreValue`). -/
@@ -205,7 +212,7 @@ theorem cmpsRoC_is (ps : List Loc) (cs : List CmpC) (h : ∀ x ∈ cs, cmpOkM x)
     subst h2
     have hm := List.mem_of_getElem? hx
     have hle : cmpWireLen (cmpToM x) ≤ ((cs.map cmpToM).map cmpWireLen).sum :=
-      List.le_sum_of_mem (List.mem_map.2 ⟨_, List.mem_map.2 ⟨x, hm, rfl⟩, rfl⟩)
+      reqRecv_le_sum (List.mem_map.2 ⟨_, List.mem_map.2 ⟨x, hm, rfl⟩, rfl⟩)
     have hkx : x.key.length < grpcMsgMax := by
       have : x.key.length ≤ cmpWireLen (cmpToM x) := by simp only [cmpWireLen, cmpToM]; omega
       omega
@@ -255,6 +262,19 @@ theorem delWireAtT_put (p : Loc) (o : OpFull) : ⊢ delWireAtT (GF := GF) p (txn
   split
   · simp only [delWireAtT]; itrivial
   · split <;> (simp only [delWireAtT]; itrivial)
+
+theorem delWireAtT_pers (p : Loc) (op : TxnOp) : Persistent (delWireAtT (GF := GF) p op) := by
+  cases op <;> simp only [delWireAtT] <;> infer_instance
+
+theorem delWiresAtT_pers : ∀ (ps : List Loc) (ops : List TxnOp), Persistent (delWiresAtT (GF := GF) ps ops)
+  | [], _ => by simp only [delWiresAtT]; infer_instance
+  | _ :: _, [] => by simp only [delWiresAtT]; infer_instance
+  | p :: ps, op :: ops => by
+    have := delWireAtT_pers (GF := GF) p op
+    have := delWiresAtT_pers ps ops
+    simp only [delWiresAtT]; infer_instance
+
+attribute [local instance] delWireAtT_pers delWiresAtT_pers
 
 mutual
 /-- **A received `RequestOp` holds its operation, its deletes as decoded** (by structural recursion). -/
@@ -409,6 +429,7 @@ theorem txnReqRoC_is0 (hput : putRecvLaw (GF := GF)) (l : Loc) : ∀ t : TxnReqC
       isplitr
       · ipureintro
         simp only [grpcMsgMax] at hw
+        dsimp only
         constructor <;> omega
       imodintro
       iintro %ssl %fsl %sps %fps #G3 #G4 #G5 #G6
