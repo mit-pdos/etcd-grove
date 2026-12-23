@@ -5,6 +5,7 @@ public import Proof.github_com.xiang90.probing.NewHandler
 public import Proof.github_com.xiang90.probing.HealthEnc
 public import Net.Proof.models_lab.jsoncodec.Linked
 public import Proof.time.NowLoc
+public import Proof.time.Time__MarshalJSON
 public import Perennial.Proof.time.Link
 public import Proof.encoding.json.Results
 public import Proof.encoding.json.Codec.NewEncoder
@@ -37,6 +38,16 @@ theorem probing.NewHandler.wp_linked
       _root_.Perennial.encoding.json.marshalAny.wp http.respWrite_ok)
     (probing.Health.JSONModelMarshal.wp_proof
       ⟨Valid.wp, Nesting.wp, AppendCompact.wp, AppendRaw.wp, AppendBool.wp⟩ hTime)
+
+theorem probing.NewHandler.wp_of_time (impl : val)
+    [MethodUnfold time.Time.ty go!"MarshalJSON" impl]
+    (h : time.Time.MarshalJSON.implSpecLocal (GF := GF) (hG := hG) impl) :
+    probing.NewHandler.spec (GF := GF) (hG := hG) := by
+  apply probing.NewHandler.wp_linked
+  intro t l ht
+  wp_start as #Hl
+  wp_apply (h t l ht) $$ [$Hl] as %x %e Hret
+  iapply HΦ; iexact Hret
 
 end link
 end Perennial.EtcdGrove
