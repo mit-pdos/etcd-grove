@@ -70,9 +70,10 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 open Iris.ProofMode in
 /-- **A query's handler meets its spec**, from the spec of the `*AuthServer`'s method `m` (`hw`), of the server's
 method of the same name (`hin`) and of `raftRequest` (`hRR`), and what the messages' models are: the decoded request
-gives the server method's precondition (`hrecv`), and the frozen reply holding an answer is one grpc sends (`hsend`). -/
+gives the server method's precondition (`hrecv`), the frozen reply holding an answer is one grpc sends (`hsend`), and
+the reply is none of the KV service's, which the log interceptor reads (`hnk`). -/
 theorem authQueryHandlerOk {Req Rep : ProtoMsg GF} (m : GoString) (R : AuthQueryRpc Req.M Rep.M) (rqOf : Req.M → apply.IRRModel) (ReqP : Loc → Req.M → IProp GF)
-    [∀ r x, Persistent (ReqP r x)]
+    [∀ r x, Persistent (ReqP r x)] (hnk : ¬ kvRespTy Rep.ty)
     (hw : authWrapSpec (GF := GF) (hG := hG) m)
     (hin : ∀ (s : Loc) (ctx : GoInterfaceOk) (r : Loc) (x : Req.M) (P : IProp GF) (Q : Loc → GoInterface → IProp GF),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ReqP r x ∗ P ∗
@@ -94,6 +95,7 @@ theorem authQueryHandlerOk {Req Rep : ProtoMsg GF} (m : GoString) (R : AuthQuery
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %x %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ hnk $$ HΨ
   ihave #Hreq := hrecv r x $$ Hr
   iunfold authSlot at Hslot
   icases Hslot with ⟨Hlt, Hrd⟩

@@ -7,8 +7,8 @@ size and print a request it still holds. The other KV requests' models have it a
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
-public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeRequest
 
 @[expose] public section
 
