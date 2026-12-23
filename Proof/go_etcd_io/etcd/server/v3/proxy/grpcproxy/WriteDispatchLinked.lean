@@ -30,7 +30,7 @@ def writeServiceCalls {Req Rep : ProtoMsg GF} (p : Loc) (S : IProp GF)
     writeCalls p (GoInterface.ok ci) (op m)
       (fun resp err => iprop(S ∗
         (⌜err = GoInterface.nil⌝ -∗ ∃ m', Rep.send (project resp) m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err)))
+        handlerErrOut Ψe err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #(project resp)) err)))
 
 abbrev putServiceCalls (p : Loc) (S : IProp GF)
     (Spec : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse) : IProp GF :=
@@ -216,9 +216,10 @@ theorem rangeHandler (p : Loc) (S : IProp GF)
   have hser : c.serializable = false := by rw [← hc] at hlin; exact hlin
   iapply (kvProxy.wp_Range p (GoInterface.ok ci) q c _ hser) $$ [Hdo]
   · iframe Hpkg Hro Hdo
+  ihave HΨ := srvOut_kv4 pbRangeResponse pbRangeResponse_show (srvRespShow_null _) $$ HΨ
   inext
   iintro %out %err ⟨%resp, %hout, HS, Hsend, Herr, Hok⟩
-  iapply HΨ
+  iapply HΨ $$ %out %err %(hout.imp (·.1) (·.2))
   iframe HS Herr Hok
   iintro %he
   have ho := (hout.resolve_right (fun h => h.1 he)).2

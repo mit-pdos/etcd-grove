@@ -39,6 +39,7 @@ theorem compactHandler (p : Loc) (S : IProp GF)
       grpcHandlerOwnOkMd (p @!! go.GoType.PointerType kvProxy.ty @!! go!"Compact") S Spec := by
   unfold compactServiceCalls grpcHandlerOwnOkMd
   iintro ⟨#Hpkg, #Hcalls⟩ %m %Φ %Ψe %ci %cd %q !> %Ψ ⟨HS, #Hctx, #Hrc, -, Hown, Hspec⟩ HΨ
+  ihave HΨ := srvOut_other4 _ (pbCompactionResponse_notKv (GF := GF)) $$ HΨ
   isimp only [pbCompactionRequestU, compactReqRecvOwnU] at Hown
   icases Hown with ⟨%c, Hown, %hc⟩
   iapply wp_fupd

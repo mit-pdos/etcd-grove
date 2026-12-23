@@ -45,9 +45,10 @@ theorem txnHandler (p : Loc) (S : IProp GF)
   ihave Hdo := Hcalls $$ %m %Φ %Ψe %ci %cd %q HS Hctx Hrc Hr Hspec
   iapply (kvProxy.wp_Txn_recv p (GoInterface.ok ci) q m _) $$ [Hdo]
   · iframe Hpkg Hr Hdo
+  ihave HΨ := srvOut_kv4 pbTxnResponse pbTxnResponse_show (srvRespShow_null _) $$ HΨ
   inext
   iintro %out %err ⟨%resp, %hout, HS, Hsend, Herr, Hok⟩
-  iapply HΨ
+  iapply HΨ $$ %out %err %(hout.imp (·.1) (·.2))
   iframe HS Herr Hok
   iintro %he
   have ho := (hout.resolve_right (fun h => h.1 he)).2

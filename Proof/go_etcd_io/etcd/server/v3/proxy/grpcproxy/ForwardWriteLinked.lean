@@ -39,7 +39,7 @@ def writeReply (S : IProp GF) (Rep : ProtoMsg GF) (project : OpResponse → Loc)
     (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF)
     (resp : OpResponse) (err : GoInterface) : IProp GF :=
   iprop(S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m', Rep.send (project resp) m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err)
+        handlerErrOut Ψe err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #(project resp)) err)
 
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
@@ -91,22 +91,32 @@ theorem forwardPut (p api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk
   simp only [writeReply, putViewFor, pbPutResponse, ↓reduceIte]
   ihave HS := Hback $$ Hlt
   iframe HS
-  icases Hout with (⟨%hn, %m, Hsend, Hpost⟩ | ⟨%he, #Hs, -⟩)
+  icases Hout with (⟨%hn, %m, #Hsend, Hpost⟩ | ⟨%he, #Hs, -⟩)
   · subst err
-    isplitl [Hsend Hpost]
+    isplitl [Hpost]
     · iintro -
       iexists m
       iframe Hpost
       iexact Hsend
     isplitr
     · iapply handlerErrOut_nil
-    iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+    unfold srvOutOk
+    isplitr
+    · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+    have hsh := pbPutResponse_show (GF := GF) (resp.put') m
+    simp only [pbPutResponse] at hsh
+    iapply hsh
+    iexact Hsend
   isplitr
   · iintro %hn
     exact absurd hn he.1
   isplitr
   · iapply handlerErrOut_allS $$ Hall Hs
-  iapply go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk $$ Hs
+  unfold srvOutOk
+  isplitr
+  · iapply go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk $$ Hs
+  rw [he.2.2]
+  iapply srvRespShow_null
 
 theorem forwardDeleteRange (p api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
     (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (o : OpFull)
@@ -157,22 +167,32 @@ theorem forwardDeleteRange (p api conn : Loc) (addr : List GoString) (ci : GoInt
   simp only [writeReply, deleteViewFor, pbDeleteRangeResponse, ↓reduceIte]
   ihave HS := Hback $$ Hlt
   iframe HS
-  icases Hout with (⟨%hn, %m, Hsend, Hpost⟩ | ⟨%he, #Hs, -⟩)
+  icases Hout with (⟨%hn, %m, #Hsend, Hpost⟩ | ⟨%he, #Hs, -⟩)
   · subst err
-    isplitl [Hsend Hpost]
+    isplitl [Hpost]
     · iintro -
       iexists m
       iframe Hpost
       iexact Hsend
     isplitr
     · iapply handlerErrOut_nil
-    iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+    unfold srvOutOk
+    isplitr
+    · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+    have hsh := pbDeleteRangeResponse_show (GF := GF) (resp.del') m
+    simp only [pbDeleteRangeResponse] at hsh
+    iapply hsh
+    iexact Hsend
   isplitr
   · iintro %hn
     exact absurd hn he.1
   isplitr
   · iapply handlerErrOut_allS $$ Hall Hs
-  iapply go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk $$ Hs
+  unfold srvOutOk
+  isplitr
+  · iapply go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk $$ Hs
+  rw [he.2.2]
+  iapply srvRespShow_null
 
 /-- An invalidation followed by a size observation. The caller supplies
 the member precondition separately and keeps it until Size returns. -/
