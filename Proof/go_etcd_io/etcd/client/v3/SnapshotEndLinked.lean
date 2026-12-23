@@ -127,12 +127,11 @@ theorem seal_writer (π : Names) (T : IProp GF) (started : Bool) (file : List w8
 
 omit [go_etcd_io.etcd.client.v3.Assumptions] [go.Semantics] in
 theorem sealed_agree (π : Names) (T : IProp GF) (out file : List w8) :
-    ⊢ £ 1 -∗ sealed π out -∗ reader π T (2 ^ 63) (fun _ => True) file ={⊤}=∗
+    ⊢ sealed π out -∗ reader π T (2 ^ 63) (fun _ => True) file ={⊤}=∗
       reader π T (2 ^ 63) (fun _ => True) file ∗ ⌜file = out⌝ := by
   unfold sealed reader cursor
-  iintro Hlc #Hi ⟨Hr, Hready, %hok⟩
-  iinv Hi with H Hclose
-  imod lc_fupd_elim_later (E := ⊤ \ ↑nroot) $$ Hlc H with Hw
+  iintro #Hi ⟨Hr, Hready, %hok⟩
+  iinv Hi with >Hw Hclose
   ihave %he := ghostVar_agree _ _ _ _ _ $$ Hr Hw
   imod Hclose $$ [Hw] with -
   · inext; iexact Hw
@@ -200,11 +199,11 @@ theorem sealed_restore (π : Names) (T : IProp GF) (xs : List SnapshotRespC) (fi
     (accept : Data → Nat → Prop) (digest : List w8 → List w8)
     (hs : Saved accept digest xs) (hz : ∀ c, xs.getLast? = some c → c.remainingBytes = W64 0)
     (hm : file.length % 512 = 32) :
-    ⊢ £ 1 -∗ sealed π (payload xs) -∗ reader π T (2 ^ 63) (fun _ => True) file ={⊤}=∗
+    ⊢ sealed π (payload xs) -∗ reader π T (2 ^ 63) (fun _ => True) file ={⊤}=∗
       reader π T (2 ^ 63) (fun _ => True) file ∗
       ⌜file = payload xs ∧ ∃ D txid, accept D txid ∧ RestoreInput D txid digest file⌝ := by
-  iintro Hlc #Hseal Hr
-  imod sealed_agree π T (payload xs) file $$ Hlc Hseal Hr with ⟨Hr, %he⟩
+  iintro #Hseal Hr
+  imod sealed_agree π T (payload xs) file $$ Hseal Hr with ⟨Hr, %he⟩
   imodintro; iframe Hr
   ipureintro
   subst file
