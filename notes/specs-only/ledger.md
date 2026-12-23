@@ -66526,34 +66526,6 @@ error facts needed for togRPCError. The digest function is a parameter.
 The enclosing method, concrete hash operations, registration and the
 workload are separate. No trusted declaration changed.
 
-### 2026-12-23, #102 item 2, the snapshot reader
-
-PipeReadLeafLinked gives the reader the concrete pointer and Error
-method for the pipe's default errors. The writer retains its prior
-contract. SnapshotPipeLinked carries the reader facts across Size and
-ReadFull. A short read can replace EOF with ErrUnexpectedEOF, so the
-proof obtains that error's concrete value from the io package.
-
-SnapshotErrorsLinked derives the two pointer comparisons used by
-Maintenance.Snapshot and the input to togRPCError on a read failure.
-The contract still allows short reads. No statement about eventual
-progress of either goroutine, registration or trusted change is needed.
-
-### 2026-12-23 — Restore checksum input (#102 item 2)
-
-SnapshotHashLinked proves io.Copy from the rewound database file to a
-writer that accepts each chunk in full. The writer implements neither
-syscall.Conn nor io.ReaderFrom. File.WriteTo falls back to the ordinary
-copy loop. Each iteration returns the borrowed buffer for the next Read.
-Even a failed read leaves the offset, byte count and accumulated prefix
-in agreement.
-
-On success, the existing RestoreInput gives the exact trailer expected
-from Sum(nil). The original image and receipt separately recover the
-bbolt file predicate. Write and Sum remain explicit hypotheses. Neither
-the hash implementation nor a claim about collisions enters the proof.
-This does not prove that the initial read of the trailer returned all
-32 bytes. That read can be short.
 ### 2026-12-23, #102 item 2, snapshot stream dispatch and message stores
 
 The generated _Maintenance_Snapshot_Handler receives the request and
@@ -66587,3 +66559,52 @@ The theorem assumes an inner service and the ability to borrow the read
 resource from its reusable state. It proves the same service predicate
 for the wrapper, which implements MaintenanceServer. The translated
 inner method, registration and workload are separate work.
+
+### 2026-12-23, #102 item 2, the snapshot reader
+
+PipeReadLeafLinked gives the reader the concrete pointer and Error
+method for the pipe's default errors. The writer retains its prior
+contract. SnapshotPipeLinked carries the reader facts across Size and
+ReadFull. A short read can replace EOF with ErrUnexpectedEOF, so the
+proof obtains that error's concrete value from the io package.
+
+SnapshotErrorsLinked derives the two pointer comparisons used by
+Maintenance.Snapshot and the input to togRPCError on a read failure.
+The contract still allows short reads. No statement about eventual
+progress of either goroutine, registration or trusted change is needed.
+
+### 2026-12-23, #102 item 2, deleting the sole member during iteration
+
+TrimMembershipFromBackend deletes the key under its cursor. The general
+ForEach contract requires an unchanged transaction. For the one-voter
+backup the pinned implementation can be proved directly. The committed
+bucket has at most one entry by the locked session's tracking invariant.
+Its root cannot be a branch. After the sole deletion the cursor can still
+see a page with one entry or the materialized node with none. Next returns
+two nil slices in both cases. The new proof consumes that cursor.
+
+Both UnsafeDelete layers now have a variant retaining bucket generations.
+The old results follow by hiding the generations. The specialized
+UnsafeForEach proof lends the whole batch lock to the visitor and takes
+it back with the deletion reflected. The transaction protects the key
+bytes for the logging call after deletion. For an empty removed-members
+bucket the ordinary contract suffices.
+
+TrimSessionLinked proves the resources for the lock and deferred unlock
+under these membership assumptions. The general API, workloads and
+trusted declarations are unchanged. The schema method itself is separate.
+### 2026-12-23 — Restore checksum input (#102 item 2)
+
+SnapshotHashLinked proves io.Copy from the rewound database file to a
+writer that accepts each chunk in full. The writer implements neither
+syscall.Conn nor io.ReaderFrom. File.WriteTo falls back to the ordinary
+copy loop. Each iteration returns the borrowed buffer for the next Read.
+Even a failed read leaves the offset, byte count and accumulated prefix
+in agreement.
+
+On success, the existing RestoreInput gives the exact trailer expected
+from Sum(nil). The original image and receipt separately recover the
+bbolt file predicate. Write and Sum remain explicit hypotheses. Neither
+the hash implementation nor a claim about collisions enters the proof.
+This does not prove that the initial read of the trailer returned all
+32 bytes. That read can be short.
