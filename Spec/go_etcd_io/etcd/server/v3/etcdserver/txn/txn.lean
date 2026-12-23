@@ -6,6 +6,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvWarn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnReplyRt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnPartRt
 
 @[expose] public section
 
@@ -76,7 +77,7 @@ abbrev txn.txn.spec : Prop :=
           (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) chs)) w)) ∨
       (⌜nd = false⌝ ∗ txn.txnRangeErr err ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗
         mvcc.api.mvccTxn tw γ trace k ∗
-        txn.txnRespShell resp ∗ txn.roTxnRespRd resp ∗
+        txn.txnRespShell resp ∗ txn.roTxnRespRd resp ∗ txn.txnRespPartRt resp ∗
         txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp))) }}
 
 end spec

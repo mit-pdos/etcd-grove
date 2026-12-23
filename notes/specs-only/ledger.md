@@ -8,6 +8,20 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-23: a put request's hidden cells are in protobuf's invariant, and a cut-off transaction returns its reply's caches (`p2-protosize/2026-12-23`)
+
+- **Spec.** `txn.putRequestIs`, the premise of the put and transaction paths; `txn.executeTxn.spec`, `txn.txn.spec`,
+  `txn.Txn.specRead`.
+- **Defect.** `proto.Size.wp_proof`, a trust-boundary axiom, claimed a triple its translated body does not have: the body reads the
+  unknown fields and stores the size caches, and the precondition did not own them (`notes/axiom-review/translated-bodies.md`).
+  `putRequestIs` owned `sizeCache` in an invariant of its own, which also excluded a frozen message. The three posts said nothing of
+  the caches of the partial reply a context error leaves, which `EtcdServer.Txn` sizes for its warning.
+- **Evidence.** `ProtoSizeFootprint.lean` (that note): one program returns 7 by the axiom and 3 over the body.
+- **Change.** `putRequestIs`'s invariant is protobuf's (`pbCacheInv`), with the unknown fields read-only: no order with the old one
+  (`Proof/go_etcd_io/etcd/client/v3/PutRequestOld.lean`). The posts gain `txn.respsPartRt` / `txn.txnRespPartRt` on the context-error arm
+  (stronger). `proto.Size`'s axiom and spec are deleted; its callers use the proved size walks.
+- **Decision.** coordinator-E, #91 7983322343 and 7984056758, on `notes/axiom-review/putrequest-cacheinv.md`.
+
 ## 2026-12-22: `snap.Snapshotter.DBFilePath` needs its package initialized (#102 item 12; zeldovich-proving-2, branch `p2-as-snap/2026-12-22`)
 
 - **Spec.** `snap.Snapshotter.DBFilePath.spec`.

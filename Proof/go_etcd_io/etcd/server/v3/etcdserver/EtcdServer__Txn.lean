@@ -30,7 +30,7 @@ public import Spec.go_opentelemetry_io.otel.«attribute».Int64
 public import Spec.go_opentelemetry_io.otel.«attribute».Int
 public import Spec.go_opentelemetry_io.otel.«attribute».Bool
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveReadOnlyTxnRequest
-public import Spec.google_golang_org.protobuf.proto.Size
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnSizeOk
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.Txn
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.IsTxnReadonly
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.IsTxnSerializable
@@ -94,20 +94,20 @@ theorem checkErrIs_applyErrIs [_root_.Perennial.errors.Assumptions] (err : GoInt
   · iapply errVar_applyErrIs _ _ $$ HF H
   · iapply errVar_applyErrIs _ _ $$ HCp H
 
-/-- What `WarnOfExpensiveReadOnlyTxnRequest` needs of a read-only transaction's response (unit
-P4, 2026-10-14): its responses, and `proto.Size` of it, lent its header's id fields. -/
-theorem txnResp_warn (hSize : proto.Size.spec (GF := GF) (hG := hG)) (resp : Loc) :
-    txn.roTxnRespRd (GF := GF) resp ⊢
-      txn.txnRespShow resp ∗
+/-- `txn.sizeOk_txnRespRt`, its premises one by one (for the macros below). -/
+theorem txnSize_rt (hS : TxnResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG)) (skip : Bool) (rv : w64)
+    (s : List EtcdKv) (resp : Loc) (rev : w64) (t : TxnModel) (ok : Bool) (rs : List TxnOpResult) :
+    txn.txnResponseIs (GF := GF) skip rv s resp rev t ok rs ⊢ txn.txnRespRt resp -∗
       txn.sizeOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnResponse.ty) #resp)
-        (txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp)) := by
-  iintro #Hrd
-  isplitr
-  · iapply txn.txnRespShow_of_rd $$ Hrd
-  iunfold txn.sizeOk
-  iintro !> %Φ !> ⟨#Hp, Hh⟩ HΦ
-  wp_apply (hSize.2.2 resp) $$ [$Hp $Hrd $Hh] as %n Hh
-  iapply HΦ $$ Hh
+        (txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp)) :=
+  wand_intro (txn.sizeOk_txnRespRt hS skip rv s resp rev t ok rs)
+
+/-- `txn.sizeOk_txnRespPart`, its premises one by one. -/
+theorem txnSize_part (hS : TxnResponse.PbModelSize.specPart (GF := GF) (hG := hG)) (resp : Loc) :
+    txn.roTxnRespRd (GF := GF) resp ⊢ txn.txnRespPartRt resp -∗
+      txn.sizeOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnResponse.ty) #resp)
+        (txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp)) :=
+  wand_intro (txn.sizeOk_txnRespPart hS resp)
 
 set_option hygiene false in
 /-- The read-only transaction's deferred closure: the logger. -/
@@ -133,10 +133,10 @@ local macro "txn_ret_null" : tactic => `(tactic| (
 
 set_option hygiene false in
 /-- A return of the read-only transaction (a case of the join in `txn_tailOnR`) with the response
-`respv` (`Hrd`, read-only): its header's id fields (`Hh`) lent to the deferred
+`respv` (`Hrd`, read-only; `Hszw`, its `proto.Size`): its header's id fields (`Hh`) lent to the deferred
 `WarnOfExpensiveReadOnlyTxnRequest`, given back. -/
 local macro "txn_ret_rd" : tactic => `(tactic| (
-  ihave ⟨#Hshw, #Hszw⟩ := txnResp_warn hSize respv $$ Hrd
+  ihave #Hshw := txn.txnRespShow_of_rd respv $$ Hrd
   imodintro
   iexists _, _, _, _, (txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv))
   isplitr
@@ -212,6 +212,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
            (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
          txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv) ∗ txn.txnRespRt respv) ∨
        (txn.txnRangeErr errv ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " errv ∗ txn.roTxnRespRd respv ∗
+         txn.txnRespPartRt respv ∗
          txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv))) ∗
       (∃ te, traceutil.ownTrace trc te)) (fun info => txnClassFrom (.on γa) nA info t)
       (fun info err => iprop(∃ x : apply.Perm3, ⌜apply.txnMay tw x⌝ ∗
@@ -291,7 +292,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
         refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf⟩
         intro h; rw [h] at Hst2; simp at Hst2
       icases Hres with (⟨%H1, #Hce, %t', %te', Hown, %Hteq⟩ | ⟨%H2, Hown, %Hteq, #Hr, Hh, #Hrtc⟩ |
-        ⟨-, Hown, %Hteq, #He, #HeA, #Hrd, Hh⟩)
+        ⟨-, Hown, %Hteq, #He, #HeA, #Hrd, #Hprt, Hh⟩)
       · have htv := Hteq trc (by simp) (by simp)
         subst htv
         isplitr [Hown]
@@ -315,7 +316,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
         isplitr [Hown]
         rotate_left
         · iexact Hown
-        iright; iright; iframe He HeA Hrd Hh
+        iright; iright; iframe He HeA Hrd Hprt Hh
     iframe
   -- the return, joined (`wp_join`): every case gives the returned pair, the response and error
   -- cells as the deferred closure reads them, what `WarnOfExpensiveReadOnlyTxnRequest` needs of
@@ -331,7 +332,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
     · subst Hs0
       wp_auto_lc 6
       rcases errv with ei | _
-      · icases Hres with (⟨%Hnull, #Hce⟩ | ⟨%Hn, -⟩ | ⟨#He, #HeA, #Hrd, Hh⟩)
+      · icases Hres with (⟨%Hnull, #Hce⟩ | ⟨%Hn, -⟩ | ⟨#He, #HeA, #Hrd, #Hprt, Hh⟩)
         · ihave #Hce' := txn.checkErrIs_of_ro _ $$ Hce
           ihave #HeE : applyErrIs (GoInterface.ok ei) $$ []
           · iapply checkErrIs_applyErrIs $$ Hvars Hce'
@@ -350,6 +351,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
           · unfold txnWhyOut; iright; iright; iright; iexact HeA
           ihave #HeR : txnRoErrIs (GF := GF) (GoInterface.ok ei) $$ []
           · unfold txnRoErrIs; iright; iright; iright; iexact He
+          ihave #Hszw := txnSize_part hSizeP respv $$ Hrd Hprt
           txn_ret_rd
           txn_close_err
       · icases Hres with (⟨%Hn, -⟩ | ⟨-, #Hr, Hh, #Hrtc⟩ | ⟨#He, -⟩)
@@ -359,6 +361,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
           ihave %Hne := mvcc.ctxErrorf_ne_nil _ $$ He'
           exact absurd rfl Hne
         ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
+        ihave #Hszw := txnSize_rt hSize _ _ _ _ _ _ _ _ $$ Hr Hrtc
         -- the read deposit's result at the log read (unit W-M3, as `Range`'s)
         ihave HQf : iprop(|={⊤}=> (if txn.txnSerializable t then iprop(True) else
             ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Qr L)) $$
@@ -433,23 +436,27 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
           txn_close_err
         · wp_auto
           rcases errv with ei | _
-          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh, #Hrtc⟩ | ⟨-, -, #Hrd, Hh⟩)
+          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh, #Hrtc⟩ | ⟨-, -, #Hrd, #Hprt, Hh⟩)
             · replace Hnull := Hnull.1
               txn_ret_null
               txn_close_err
             · ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
+              ihave #Hszw := txnSize_rt hSize _ _ _ _ _ _ _ _ $$ Hr Hrtc
               txn_ret_rd
               txn_close_err
-            · txn_ret_rd
+            · ihave #Hszw := txnSize_part hSizeP respv $$ Hrd Hprt
+              txn_ret_rd
               txn_close_err
-          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh, #Hrtc⟩ | ⟨-, -, #Hrd, Hh⟩)
+          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh, #Hrtc⟩ | ⟨-, -, #Hrd, #Hprt, Hh⟩)
             · replace Hnull := Hnull.1
               txn_ret_null
               txn_close_err
             · ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
+              ihave #Hszw := txnSize_rt hSize _ _ _ _ _ _ _ _ $$ Hr Hrtc
               txn_ret_rd
               txn_close_err
-            · txn_ret_rd
+            · ihave #Hszw := txnSize_part hSizeP respv $$ Hrd Hprt
+              txn_ret_rd
               txn_close_err
   iintro Hj
   imod Hj with ⟨%rr, %re, %respv, %errv, %P, %Hv, «$res0», «$res1», resp, err, Hlr, Hown, HP, #Hw, Hfin⟩
@@ -499,7 +506,8 @@ theorem EtcdServer.Txn.wp_proof
     (hDS : EtcdServer.doSerialize.spec (GF := GF) (hG := hG))
     (hWV : context.WithValue.spec (GF := GF) (hG := hG))
     (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
-    (hSize : proto.Size.spec (GF := GF) (hG := hG))
+    (hSize : TxnResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG))
+    (hSizeP : TxnResponse.PbModelSize.specPart (GF := GF) (hG := hG))
     (hLb : apply.CheckTxnAuth.specLbW (GF := GF) (hG := hG)) :
     EtcdServer.Txn.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr wl c ctx cd tok r t Q Qr ot te F n

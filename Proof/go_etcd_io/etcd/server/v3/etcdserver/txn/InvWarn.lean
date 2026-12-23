@@ -7,7 +7,7 @@ When the request took longer than the warning's duration, a logger calls the req
 `String()` (`stringerOk`: any `fmt.Stringer` whose method returns), and, unless the response is
 nil (`isNil`: the interface nil, or `reflect.ValueOf(..).IsNil()` of the pointer it holds),
 `proto.Size` of it (`sizeOk m P`: the triple of `proto.Size` at `m`, lending `P`, the resources
-the boundary's case for `m`'s type needs: `Spec/google_golang_org/protobuf/proto/Size.lean`); the
+the size walk of `m`'s type needs: `WarnSizeOk.lean`); the
 read-only transaction's also walks the responses (`respOpShow`: a range's `Kvs`).
 
 **A read-only transaction's response** (`roTxnRespRd`), complete or partly filled: what

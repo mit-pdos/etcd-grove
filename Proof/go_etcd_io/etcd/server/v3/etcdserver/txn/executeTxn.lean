@@ -12,7 +12,7 @@ public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Get
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__StartSubTrace
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.executeRange
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__StopSubTrace
-public import Spec.google_golang_org.protobuf.proto.Size
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnSizeOk
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.getPrevKV
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.put
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.deleteRange
@@ -191,7 +191,7 @@ theorem txn.executeTxn.wp_proof
     (hStart : traceutil.Trace.StartSubTrace.spec (GF := GF) (hG := hG))
     (hExec : txn.executeRange.spec (GF := GF) (hG := hG))
     (hStop : traceutil.Trace.StopSubTrace.spec (GF := GF) (hG := hG))
-    (hSize : proto.Size.spec (GF := GF) (hG := hG))
+    (hSize : PutRequest.PbModelSize.specShared (GF := GF) (hG := hG))
     (hPrev : txn.getPrevKV.spec (GF := GF) (hG := hG))
     (hPut : txn.put.spec (GF := GF) (hG := hG))
     (hDel : txn.deleteRange.spec (GF := GF) (hG := hG))
@@ -532,7 +532,7 @@ theorem txn.executeTxn.wp_proof
           iexists w
           isplitl []; · ipureintro; exact Hwn
           iframe Hpw Hw
-        imod roOps_split skip s0 r st rps ops _ (sint.nat n) hg $$ Hdone Hsk with #Hro
+        imod txn.roOps_splitPart skip s0 r st rps ops _ cs0 (sint.nat n) hg $$ Hdone Hroc Hsk with ⟨#Hro, #Hprt⟩
         wp_auto
         wp_for_post
         iapply HΦ
@@ -543,9 +543,13 @@ theorem txn.executeTxn.wp_proof
         · ipureintro; exact Hndf
         isplitl [Htw]
         · iexact Htw
-        iunfold roRespsRd
-        iexists rsl, rps
-        iframe Hrsp Hrsl Hro
+        isplitl
+        · iunfold roRespsRd
+          iexists rsl, rps
+          iframe Hrsp Hrsl Hro
+        · iunfold txn.respsPartRt
+          iexists rsl, rps
+          iframe Hrsp Hrsl Hprt
       subst Hv0
       wp_auto
       ipersist Hw
@@ -861,7 +865,10 @@ theorem txn.executeTxn.wp_proof
       icases Hpr2 with ⟨%Hprn, %ksl, %vsl, %k, %v0, %lease, %pk, %iv0, %il, #Hk, #Hks, -, -, -, -, -, -, -, %Ho, -⟩
       wp_auto
       wp_apply wp_bytes_to_string ksl k DFrac.discard $$ [$Hks] as -
-      wp_apply (hSize.1 pr o) $$ [$Hpr] as %sz -
+      ihave #Hsz := txn.sizeOk_putReq hSize pr o $$ Hpr
+      iunfold txn.sizeOk at Hsz
+      wp_apply Hsz $$ [] as %sz -
+      · itrivial
       wp_apply wp_slice_literal
       isplitr
       · ipureintro; rfl

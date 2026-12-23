@@ -12,6 +12,8 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnResponseCodecOkLink
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse__PbModelSize
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse__PbModelSize
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeResponse__PbModelSize
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest__PbModelSize
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse__PbModelSizePart
 
 @[expose] public section
 
@@ -56,6 +58,22 @@ theorem TxnResponse.wp_PbModelSizeHdrLent : TxnResponse.PbModelSize.specHdrLent 
   TxnResponse.PbModelSize.wp_proofHdrLent SizeVarint.wp EncodeBool.wp _root_.Perennial.sync.atomic.wp_StoreInt32
     ResponseHeader.wp_PbModelSizeLent ResponseOp.wp_PbModelSize
 
+/-! `proto.Size` of a put request, and of a partly filled read-only transaction reply. -/
+
+open models_lab.pbcodec in
+theorem PutRequest.wp_PbModelSizeShared : PutRequest.PbModelSize.specShared (GF := GF) (hG := hG) :=
+  PutRequest.PbModelSize.wp_proofShared SizeVarint.wp EncodeBool.wp _root_.Perennial.sync.atomic.wp_StoreInt32
+
+open models_lab.pbcodec in
+theorem ResponseOp.wp_PbModelSizePart : ResponseOp.PbModelSize.specPart (GF := GF) (hG := hG) :=
+  ResponseOp.PbModelSize.wp_proofPart SizeVarint.wp _root_.Perennial.sync.atomic.wp_StoreInt32
+    RangeResponse.PbModelSize.wp_proofNil ResponseOp.wp_PbModelSize
+
+open models_lab.pbcodec in
+theorem TxnResponse.wp_PbModelSizePart : TxnResponse.PbModelSize.specPart (GF := GF) (hG := hG) :=
+  TxnResponse.PbModelSize.wp_proofPart SizeVarint.wp EncodeBool.wp _root_.Perennial.sync.atomic.wp_StoreInt32
+    ResponseHeader.wp_PbModelSizeLent ResponseOp.wp_PbModelSizePart
+
 open models_lab.pbcodec in
 theorem CompactionResponse.wp_PbModelSizeHdrLent :
     CompactionResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG) :=
@@ -78,6 +96,8 @@ end linked
 
 #print axioms PutResponse.wp_PbModelSizeHdrLent
 #print axioms TxnResponse.wp_PbModelSizeHdrLent
+#print axioms PutRequest.wp_PbModelSizeShared
+#print axioms TxnResponse.wp_PbModelSizePart
 #print axioms LeaseGrantResponse.wp_PbModelSizeHdrLent
 
 end EtcdGrove

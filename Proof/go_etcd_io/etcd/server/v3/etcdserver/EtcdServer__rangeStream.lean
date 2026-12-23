@@ -17,7 +17,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__KV
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.adjustChunkLimit
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.Range
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.Count
-public import Spec.google_golang_org.protobuf.proto.Size
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnSizeOk
 public import Perennial.Spec.bytes.Clone
 public import Perennial.Golang.Theory.MinMax
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
@@ -50,7 +50,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
     (hKV : EtcdServer.KV.spec (GF := GF) (hG := hG))
     (hRange : txn.Range.spec (GF := GF) (hG := hG))
     (hCount : txn.Count.spec (GF := GF) (hG := hG))
-    (hSize : proto.Size.spec (GF := GF) (hG := hG))
+    (hSize : RangeResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG))
     (hClone : bytes.Clone.spec (GF := GF) (hG := hG))
     (hAdj : adjustChunkLimit.spec (GF := GF) (hG := hG))
     (HpL : mvcc.api.persistent.law (GF := GF)) (HrL : mvcc.api.mvccState_reachable.law (GF := GF)) :
@@ -866,8 +866,9 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
           iexists h, sl, ps
           iframe #
           ipureintro; exact Hhnn
-        wp_apply (hSize.2.1 respv _ kvs true _) $$ [Hho] as %sz -
-        · iframe # Hho
+        ihave #Hsz := txn.sizeOk_rangeRespRt hSize respv _ kvs true _ $$ [$Hresp2 $Hrt']
+        iunfold txn.sizeOk at Hsz
+        wp_apply Hsz $$ [$Hproto $Hho] as %sz -
         wp_apply (hAdj lp sz _) as %adj %Hadj
         wp_apply wp_min_int64
         wp_for_post
