@@ -4,8 +4,6 @@ module
 
 public import Proof.go_etcd_io.raft.v3.PbEntryTypeCore
 public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
-public import Proof.go_etcd_io.raft.v3.raftpb.ConfChangeType__Enum
-public import Proof.go_etcd_io.raft.v3.raftpb.EntryType__Enum
 
 @[expose] public section
 noncomputable section
