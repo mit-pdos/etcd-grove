@@ -87,7 +87,7 @@ theorem snapshot_served_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
         registrationAt maintenanceAt s E ρ wl c ∗
         srvBeRO d ∗ srvWTPool E γp ∗ observedBackend d accept ∗
         srvRevokeBuilt s E ∗ srvVerPool s E ∗
-        threadPool.isThreadPoolL N 1 γ (callResources E d dq qo) ⊢
+        threadPool.isThreadPoolL N 3 γ (callResources E d dq qo) ⊢
     |==> □ grpcServesEnt c.ics c.sics c.regs c.sregs snapshotPath
       (snapshotEntry accept digest) := by
   iintro ⟨#Hpb, #Hp, #Hbe, #Hsch, #Hio, #Hsrv, #Hreq, #Hread, Hr,

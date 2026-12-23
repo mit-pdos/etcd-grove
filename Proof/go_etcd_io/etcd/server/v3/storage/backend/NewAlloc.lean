@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CommitLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.HooksLaws
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedSpecs
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.HooksLoeb
+public import Perennial.ProgramLogic.Bounds
 import all Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
 
 @[expose] public section
@@ -252,25 +253,29 @@ theorem rep_le (n m : Nat) (h : m ≤ n) (A : IProp GF) :
   icases BigSepL.bigSepL_append.1 $$ H with ⟨H, -⟩
   iexact H
 
-/-- Copies of `A` and as many of `B`, as copies of `A ∗ B`. -/
-theorem rep_zip2 (n : Nat) (A B : IProp GF) :
-    ([∗list] _x ∈ List.replicate n (), A) ∗ ([∗list] _x ∈ List.replicate n (), B) ⊢
-      [∗list] _x ∈ List.replicate n (), iprop(A ∗ B) := by
-  induction n with
-  | zero =>
-    simp only [List.replicate]
-    iintro -
-    iapply BigSepL.bigSepL_nil.2
-    itrivial
-  | succ n ih =>
-    simp only [List.replicate]
-    iintro ⟨Ha, Hb⟩
-    icases BigSepL.bigSepL_cons.1 $$ Ha with ⟨Ha1, Ha⟩
-    icases BigSepL.bigSepL_cons.1 $$ Hb with ⟨Hb1, Hb⟩
-    iapply BigSepL.bigSepL_cons.2
-    iframe Ha1 Hb1
-    iapply ih $$ [$Ha $Hb]
-
+/-- Once the batch transaction has a slot, the remaining 2^30 − 2
+slots cover two independent pools of 2^29 − 1, one for each way the
+backend reads the database pointer. -/
+theorem bmSlot_init [ThreadBoundLe GF (2 ^ 29)] (γ : BNames) (b : Loc) :
+    bmStock (GF := GF) b γ.db ⊢ |={⊤}=> bmSlot γ b := by
+  have ht := ThreadBoundLe.le (GF := GF) (2 ^ 29)
+  obtain ⟨n, hn, he⟩ : ∃ n : Nat, threadBound GF ≤ n + 1 ∧ rdSlotsN = n + n := by
+    refine ⟨2 ^ 29 - 1, by omega, ?_⟩
+    unfold rdSlotsN
+    rw [sync.rwmutex.actualMaxReaders_unseal]
+    decide
+  unfold bmStock
+  rw [he, ← List.replicate_append_replicate]
+  iintro H
+  icases BigSepL.bigSepL_append.1 $$ H with ⟨H0, H1⟩
+  let R : IProp GF := sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b)
+  imod threadPool.initL bmNs 0 R ⊤ n hn $$ H0 with ⟨%g0, #Hp0⟩
+  imod threadPool.initL bmNs 1 R ⊤ n hn $$ H1 with ⟨%g1, #Hp1⟩
+  imodintro
+  unfold bmSlot bmPool
+  isplitr
+  · iexists g0; iexact Hp0
+  iexists g1; iexact Hp1
 
 theorem cacheInv_alloc (γ : BNames) :
     ghostMapAuth (GF := GF) γ.cached 1 (∅ : GMap (w64 × Nat) Bool) ∗
@@ -552,11 +557,10 @@ abbrev backendReaderTokens (n : Nat) (γ : BNames) (P : BParams) (b : Loc) : IPr
   iprop([∗list] _x ∈ List.replicate n (), rdTok γ P b)
 
 /-- Reader tokens from the slots and the readers' budget tokens. -/
-theorem rep_rdTok (n : Nat) (γ : BNames) (P : BParams) (b rt tm db : Loc) :
-    bDB γ db ∗ bF go!"readTx" b ↦□ rt ∗ rtmuOf (baseOf rt) ↦□ tm ∗
+theorem rep_rdTok (n : Nat) (γ : BNames) (P : BParams) (b rt tm : Loc) :
+    bmSlot γ b ∗ bF go!"readTx" b ↦□ rt ∗ rtmuOf (baseOf rt) ↦□ tm ∗
       ([∗list] _x ∈ List.replicate n (),
-        iprop((sync.ownRWMutex (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
-            sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b)) ∗
+        iprop(sync.ownRWMutex (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
           sync.ownRWMutex tm (fun q => tmTok γ q) ∗ ownToks γ.rdt 1)) ⊢
       backendReaderTokens (GF := GF) n γ P b := by
   unfold backendReaderTokens
@@ -568,11 +572,11 @@ theorem rep_rdTok (n : Nat) (γ : BNames) (P : BParams) (b rt tm db : Loc) :
     itrivial
   | succ n ih =>
     simp only [List.replicate]
-    iintro ⟨#Hdb, #Hrt, #Htm, H⟩
-    icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨⟨Hr, Hm⟩, Ht, Hk⟩, H⟩
+    iintro ⟨#Hbm, #Hrt, #Htm, H⟩
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨Hr, Ht, Hk⟩, H⟩
     iapply BigSepL.bigSepL_cons.2
-    isplitl [Hr Hm Ht Hk]
-    · unfold rdTok crTok bmSlot
+    isplitl [Hr Ht Hk]
+    · unfold rdTok crTok
       iexists rt
       isplitr
       · iexact Hrt
@@ -585,9 +589,8 @@ theorem rep_rdTok (n : Nat) (γ : BNames) (P : BParams) (b rt tm db : Loc) :
         isplitr
         · iexact Htm
         iframe Ht Hk
-      iexists db
-      iframe Hm Hdb
-    · iapply ih $$ [$Hdb $Hrt $Htm $H]
+      iexact Hbm
+    · iapply ih $$ [$Hbm $Hrt $Htm $H]
 
 end alloc
 section alloc2
@@ -999,7 +1002,7 @@ theorem newPostKMGIn_release (G : BNames → Data → IProp GF) (γ : BNames) (P
 /-- I-B, I-F. Allocate the mutex at `Pk`. Its hook produces `Pkh` while
 the mutex is held. The commit law uses that evidence and `hrel` restores
 the mutex resource. -/
-theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) (W Pk Pkh K : BNames → IProp GF) (h : GoInterface)
+theorem backend_initGuardedInH [ThreadBoundLe GF (2 ^ 29)] (G : BNames → Data → IProp GF) (P : BParams) (W Pk Pkh K : BNames → IProp GF) (h : GoInterface)
     (b t rt tm wg db lg wtx rtx : Loc) (m cm : GoMap) (γv : VDB) (γd : DBNames) (path : GoString)
     (γrw : sync.rwmutex.RWMutexNames) (D : Data) (sc dc : GoChan) (γsc γdc : ChanNames)
     (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60)
@@ -1020,7 +1023,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗ metricsInv b ∗
     sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γv b) ∗
     sync.ownRWMutex (bF go!"mu" b) (bmGuard γv b) ∗
-    -- (backend-snapshot B3) `b.mu`'s other read slots, one for each reader's token
+    -- Read slots of `b.mu` for both pools.
     bmStock b γv ∗ isDB db γd ∗
     dbFile db γv path ∗
     muOf t ↦ (zero_val sync.Mutex) ∗ txFOf t ↦ wtx ∗ pendOf t ↦ (W64 0) ∗ delOf t ↦ (W64 0) ∗
@@ -1455,21 +1458,17 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   imod stop_initG (G γ) γ P (W γ) (Pk γ) sc dc γsc γdc b md.tagOf (Pr γ) $$ [Hsco Hdco Hsdn Hrq] with ⟨#Hstop, Hdcp⟩
   · iframe
     iframe #
-  -- the readers' tokens (backend-snapshot B3: `rdSlotsN` of them, each with a slot of `b.mu`)
+  -- Each reader keeps its ordinary slots and both database mutex pool handles.
   have hle : rdSlotsN ≤ Int.toNat sync.rwmutex.actualMaxReaders := by have := rdSlotsN_add_one; omega
   ihave Hrmus := rep_le _ _ hle _ $$ Hrmus
-  ihave Hbmus := (bmStock_unfold b γv).1 $$ Hbmus
-  ihave Hrmus := rep_zip2 rdSlotsN _ _ $$ [$Hrmus $Hbmus]
+  imod bmSlot_init γ b $$ Hbmus with #Hbm
   ihave Hrds := rep_zip rdSlotsN
-    iprop(sync.ownRWMutex (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
-      sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b))
+    (sync.ownRWMutex (rmuOf (baseOf rt)) (rtRes γ P rt))
     (sync.ownRWMutex tm (fun q => tmTok γ q))
     γ.rdt $$ [Hrmus Htms Hrdtt]
   · iframe Hrmus Htms
     iexact Hrdtt
-  ihave Hrds := rep_rdTok rdSlotsN γ P b rt tm db $$ [Hrds]
-  · iframe #
-    iexact Hrds
+  ihave Hrds := rep_rdTok rdSlotsN γ P b rt tm $$ [$Hbm $Hrt $Htm $Hrds]
   imodintro
   iexists γ
   isplitr
@@ -1522,7 +1521,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   iframe Hstop Hdcp Hstk Hopnr Husedr HbT Hcmt
 
 /-- I-B, I-F, W06. Guarded allocation preserving idle `rbOwnIn` (`newPostKMGIn`). -/
-theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
+theorem backend_initGuardedIn [ThreadBoundLe GF (2 ^ 29)] (G : BNames → Data → IProp GF) (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
     (b t rt tm wg db lg wtx rtx : Loc) (m cm : GoMap) (γv : VDB) (γd : DBNames) (path : GoString)
     (γrw : sync.rwmutex.RWMutexNames) (D : Data) (sc dc : GoChan) (γsc γdc : ChanNames)
     (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60)
@@ -1541,7 +1540,7 @@ theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗ metricsInv b ∗
     sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γv b) ∗
     sync.ownRWMutex (bF go!"mu" b) (bmGuard γv b) ∗
-    -- (backend-snapshot B3) `b.mu`'s other read slots, one for each reader's token
+    -- Read slots of `b.mu` for both pools.
     bmStock b γv ∗ isDB db γd ∗
     dbFile db γv path ∗
     muOf t ↦ (zero_val sync.Mutex) ∗ txFOf t ↦ wtx ∗ pendOf t ↦ (W64 0) ∗ delOf t ↦ (W64 0) ∗
@@ -1576,7 +1575,7 @@ theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (
 
 /-- I-B, I-F. Install the guard at D, close the hook cycle on that mutex, and
 return the actual backend and all the existing client shares. -/
-theorem backend_initGuarded (G : BNames → Data → IProp GF) (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
+theorem backend_initGuarded [ThreadBoundLe GF (2 ^ 29)] (G : BNames → Data → IProp GF) (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
     (b t rt tm wg db lg wtx rtx : Loc) (m cm : GoMap) (γv : VDB) (γd : DBNames) (path : GoString)
     (γrw : sync.rwmutex.RWMutexNames) (D : Data) (sc dc : GoChan) (γsc γdc : ChanNames)
     (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60)
@@ -1628,7 +1627,7 @@ theorem backend_initGuarded (G : BNames → Data → IProp GF) (P : BParams) (W 
   iapply newPostKMGIn_to_KMG $$ Hpost
 
 /-- (I-B, W06) `backend_initG` preserving idle `rbOwnIn` (`newPostKMIn`). -/
-theorem backend_initGIn (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
+theorem backend_initGIn [ThreadBoundLe GF (2 ^ 29)] (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
     (b t rt tm wg db lg wtx rtx : Loc) (m cm : GoMap) (γv : VDB) (γd : DBNames) (path : GoString)
     (γrw : sync.rwmutex.RWMutexNames) (D : Data) (sc dc : GoChan) (γsc γdc : ChanNames)
     (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60)
@@ -1695,7 +1694,7 @@ fields are set: the backend (`isBackend`, its hooks' contract from `hooksOk`), i
 the clients' shares (`newPost`) and the `run` goroutine's (its spec's premises). The batch lock's
 resources are the creator's, made from the client's half of the hook's own keys (`Hmk`) and (D22
 receiver epochs, S8a, 2026-10-24) the fresh backend's payment rights (`bFresh`), traded for `K γ`. -/
-theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
+theorem backend_initG [ThreadBoundLe GF (2 ^ 29)] (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
     (b t rt tm wg db lg wtx rtx : Loc) (m cm : GoMap) (γv : VDB) (γd : DBNames) (path : GoString)
     (γrw : sync.rwmutex.RWMutexNames) (D : Data) (sc dc : GoChan) (γsc γdc : ChanNames)
     (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60)
@@ -1714,7 +1713,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗ metricsInv b ∗
     sync.isRWMutexGuard (bF go!"mu" b) (bmGuard γv b) ∗
     sync.ownRWMutex (bF go!"mu" b) (bmGuard γv b) ∗
-    -- (backend-snapshot B3) `b.mu`'s other read slots, one for each reader's token
+    -- Read slots of `b.mu` for both pools.
     bmStock b γv ∗ isDB db γd ∗
     dbFile db γv path ∗
     muOf t ↦ (zero_val sync.Mutex) ∗ txFOf t ↦ wtx ∗ pendOf t ↦ (W64 0) ∗ delOf t ↦ (W64 0) ∗

@@ -59,6 +59,7 @@ public import Perennial.Ghost.DGhostVar
 public import Perennial.Ghost.MonoNat
 public import Perennial.Ghost.Token
 public import Perennial.Proof.TokSet
+public import Perennial.Proof.ThreadPool
 public import Perennial.Proof.sync
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env
 public import Spec.go_uber_org.zap.Defs
@@ -4518,15 +4519,29 @@ def crTok (γ : BNames) (b : Loc) : IProp GF :=
   iprop(∃ (rt tm : Loc), bF go!"readTx" b ↦□ rt ∗ rtmuOf (baseOf rt) ↦□ tm ∗
     sync.ownRWMutex tm (fun q => tmTok γ q) ∗ ownToks γ.rdt 1)
 
-/-- **A read slot of `b.mu`** over the backend's database (backend-snapshot B3, 2026-11-20): what
-`Snapshot` read-locks `b.mu` with, around bbolt's `Begin(false)`; every reader's token carries one
-(`rdTok`), so a snapshotter lends its own (`notes/backend-snapshot-plan.md`, "The reader slot of
-`b.mu`"). -/
-def bmSlot (γ : BNames) (b : Loc) : IProp GF :=
-  iprop(∃ db : Loc, bDB γ db ∗ sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b))
+/-- Both pools lend reader slots of the same backend mutex. -/
+def bmNs : Namespace := nroot .@ "backend_mu_readers"
 
-/-- A reader's token: a slot of `readTx.mu`, `crTok`, and (backend-snapshot B3) a read slot of
-`b.mu` (`bmSlot`). -/
+def bmPool (γ : BNames) (b : Loc) (k : Nat) : IProp GF :=
+  iprop(∃ g : GName, threadPool.isThreadPoolL bmNs k g
+    (sync.ownRWMutex (bF go!"mu" b) (bmGuard γ.db b)))
+
+instance bmPool_persistent (γ : BNames) (b : Loc) (k : Nat) :
+    Persistent (bmPool (GF := GF) γ b k) := by
+  unfold bmPool; infer_instance
+
+/-- Defrag can return level zero before beginning its read transaction.
+Snapshot holds the lock through Begin and borrows at level one so that
+level zero is available for bbolt. Each pool owns disjoint physical slots. -/
+def bmSlot (γ : BNames) (b : Loc) : IProp GF :=
+  iprop(bmPool γ b 0 ∗ bmPool γ b 1)
+
+instance bmSlot_persistent (γ : BNames) (b : Loc) :
+    Persistent (bmSlot (GF := GF) γ b) := by
+  unfold bmSlot; infer_instance
+
+/-- A reader's token contains its slot of `readTx.mu`, `crTok` and the
+handles for borrowing a read slot of `b.mu`. -/
 def rdTok (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
   iprop(∃ rt : Loc, bF go!"readTx" b ↦□ rt ∗ sync.ownRWMutex (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     crTok γ b ∗ bmSlot γ b)
@@ -4597,10 +4612,10 @@ theorem rtHeld_eq (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (rv : RView)
 
 end preds
 
-/-- **The number of reader's tokens the constructor makes** (backend-snapshot B3, 2026-11-20): one
-fewer than `readTx.mu`'s and `b.mu`'s `actualMaxReaders` slots, since each token carries a slot of
-both (`rdTok`) and the batch transaction keeps one of `b.mu`'s. (Irreducible, as `rdStockN`: a unifier
-unfolding it would materialize `List.replicate` of about `2 ^ 30` elements; `newBackend` took 61 GB.) -/
+/-- The constructor makes as many reader tokens as there are slots of
+`b.mu` past the batch transaction's slot. The tokens use this many slots
+of `readTx.mu` directly and share the two pools of `b.mu` slots.
+Irreducible to keep unification from expanding a billion-element list. -/
 @[irreducible] def rdSlotsN : Nat := Int.toNat sync.rwmutex.actualMaxReaders - 1
 
 theorem rdSlotsN_pos : 0 < rdSlotsN := by

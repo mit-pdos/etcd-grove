@@ -59,7 +59,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot
       (∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a
         (withSnapshot (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv) fl) accept digest)) ∗
       srvBeRO d ∗ srvWTPool E γp ∗ observedBackend d accept ∗
-      threadPool.isThreadPoolL N 1 γslot (callResources E d dq qo) ∗
+      threadPool.isThreadPoolL N 3 γslot (callResources E d dq qo) ∗
       kvWlIs ρ.kv wl ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
       srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ L ∗
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗

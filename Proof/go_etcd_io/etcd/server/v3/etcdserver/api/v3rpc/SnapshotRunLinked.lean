@@ -1,6 +1,6 @@
 /- The generated Maintenance/Snapshot stream handler under the server's
 transparent interceptors and its final context-weakening interceptor.
-Only calls that reach the handler borrow a backend reader slot. -/
+Only calls that reach the handler borrow an open share and backend key. -/
 module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotSlotsLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotEntryLinked
@@ -52,8 +52,8 @@ variable [HasExt idIssueExt] [ThreadBoundLe GF (2 ^ 29)]
 variable [go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- For etcd's installed chain, take `ics = [im]` for the metrics interceptor
-and `icW` for `newStreamInterceptor`. Snapshot keeps level 4 available for
-the weak context. A rejection before the handler returns the empty send
+and `icW` for `newStreamInterceptor`. The handler uses levels 0 and 1 for
+backend reads, 2 for auth, 3 for the backend key and 4 for bemu. A rejection before the handler returns the empty send
 token, which rules out a nonempty successful response prefix. -/
 theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTNames)
     (A : v3rpc.KVAns GF) (cid mid : w64) (qo : Qp)
@@ -85,7 +85,7 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
         srvStreamInterceptorsOk ics (ics.map fun _ => iprop(True)) ∗
         srvStreamInterceptorWOk icW (levelTok 0) ∗
         srvRevokeBuilt s E ∗ srvVerPool s E ∗
-        threadPool.isThreadPoolL N 1 γ (callResources E d dq qo) ⊢
+        threadPool.isThreadPoolL N 3 γ (callResources E d dq qo) ⊢
     grpcServesEnt uics (ics ++ [icW]) regs sregs snapshotPath (snapshotEntry accept digest) := by
   refine BI.entails_trans ?_ (serves_snapshot uics (ics ++ [icW]) regs sregs accept digest p
     q pw ql pc pa hregs)
@@ -116,7 +116,7 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
   · iintro H0 %st' %ci' %cd' #Heq #Hw
     ihave #Hmd' := Heq $$ %md Hmd
     let R := callResources E d dq qo
-    imod threadPool.borrowL N 1 γ R ⊤ (fun _ _ => CoPset.mem_full) $$ [Hslots H1] with ⟨Hb, Hl⟩
+    imod threadPool.borrowL N 3 γ R ⊤ (fun _ _ => CoPset.mem_full) $$ [Hslots H3] with ⟨Hb, Hl⟩
     · iframe; iframe #
     let Ra : IProp GF := iprop(srvLeadTimeReader s ∗ E.RD)
     let Rv : IProp GF := iprop(srvBemuReaderAt s E.γbe E.γlv ∗
@@ -134,9 +134,9 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
     · unfold access; iframe
     iapply wp_fupd
     wp_apply wp_snapshot_etcdServer ms lg s d dq γp A cid mid qo accept digest hashState hNew
-      hdigest p aa E n sg ci' cd' st' md $$ [H0 Hrt HR Hr Hs Ha]
-      as %err ⟨#He, ⟨H0, Hrt, HR⟩, Hend⟩
-    · iframe H0 Hrt HR Hmd' Hr Hs Ha; iframe #
+      hdigest p aa E n sg ci' cd' st' md $$ [H0 H1 Hrt HR Hr Hs Ha]
+      as %err ⟨#He, ⟨⟨H0, H1⟩, Hrt, HR⟩, Hend⟩
+    · iframe H0 H1 Hrt HR Hmd' Hr Hs Ha; iframe #
     iunfold access at HR
     icases HR with ⟨Hbr, Hkey, Hrd⟩
     imod threadPool.giveBackL srvVerN 4 γv Rv ⊤ (fun _ _ => CoPset.mem_full)
@@ -145,7 +145,7 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
     imod threadPool.giveBackL srvRevokeInnerN 2 γa Ra ⊤ (fun _ _ => CoPset.mem_full)
       $$ [HaPool Hal Hlt Hrd] with H2
     · unfold Ra; iframe HaPool Hal Hlt Hrd
-    imod threadPool.giveBackL N 1 γ R ⊤ (fun _ _ => CoPset.mem_full) $$ [Hslots Hl Hrt Hkey] with H1
+    imod threadPool.giveBackL N 3 γ R ⊤ (fun _ _ => CoPset.mem_full) $$ [Hslots Hl Hrt Hkey] with H3
     · unfold R callResources; iframe Hslots Hl Hrt Hkey
     imodintro
     iexists err
