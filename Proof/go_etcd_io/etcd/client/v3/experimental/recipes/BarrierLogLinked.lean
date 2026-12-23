@@ -261,7 +261,7 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- The Get in the postcheck, following a successful Hold and a successful
 Wait or Release. The conditional result only restricts the actual read log. -/
-theorem wp_Get_after_barrier_log [HasExt reflectExt]
+theorem wp_Get_after_barrier_log [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (api : Loc) (γ : KMNames) (key : GoString) (hp : key ≠ [])
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (sl : GoSlice)
     (h r : w64) (hle : sint.Z h ≤ sint.Z r) :
@@ -292,7 +292,7 @@ theorem wp_Get_after_barrier_log [HasExt reflectExt]
 
 /-- On a run with at most one put revision and key under the prefix,
 a successful postcheck returns a Kvs slice of length zero. -/
-theorem wp_Get_after_barrier_clear [HasExt reflectExt]
+theorem wp_Get_after_barrier_clear [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (api : Loc) (γ : KMNames) (key : GoString) (hp : key ≠ [])
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (sl : GoSlice)
     (h r : w64) (hle : sint.Z h ≤ sint.Z r) :
