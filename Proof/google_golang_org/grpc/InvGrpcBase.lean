@@ -365,7 +365,7 @@ def grpcRunCtx (ci : GoInterfaceOk) : IProp GF :=
     WP (App (Val #(methods ci.ty go!"Value" ci.v))
       (Val #(interface.mkOk (go.GoType.Named n []) x : GoInterface))) {{ Φ }}) ∗
     trace.spanCtxOk ci ∗ context.libCtxOk ci ∗ http.netCtxOk ci ∗ v3rpc.ctxCauseOk ci ∗
-    ⌜grpcSrvCtxTy ci⌝)
+    metadata.outgoingCtxOkC ci ∗ ⌜grpcSrvCtxTy ci⌝)
 
 instance grpcRunCtx_persistent (ci : GoInterfaceOk) : Persistent (grpcRunCtx (GF := GF) ci) := by
   unfold grpcRunCtx; infer_instance
@@ -465,9 +465,18 @@ theorem grpcSrvCtxTy_of_runCtx (ci : GoInterfaceOk) :
     grpcRunCtx (GF := GF) ci ⊢ ⌜grpcSrvCtxTy ci⌝ := by
   iintro #H
   iunfold grpcRunCtx at H
-  icases H with ⟨-, -, -, -, -, %h⟩
+  icases H with ⟨-, -, -, -, -, -, %h⟩
   ipureintro
   exact h
+
+/-- A handler may pass its context to an outbound client. Its outgoing
+metadata is stable through wrappers that traverse the context chain. -/
+theorem outgoingCtxOkC_of_runCtx (ci : GoInterfaceOk) :
+    grpcRunCtx (GF := GF) ci ⊢ metadata.outgoingCtxOkC ci := by
+  iintro #H
+  iunfold grpcRunCtx at H
+  icases H with ⟨-, -, -, -, -, #Hmd, -⟩
+  iexact Hmd
 
 /-- **A service method `h` meets `Spec` with the per-run resource `S`** (persistent; see the file
 header; unit P3b: the registered service's method, which the generated handler calls below the
