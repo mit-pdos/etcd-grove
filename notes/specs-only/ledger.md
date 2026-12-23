@@ -66392,6 +66392,13 @@ revision, including when the delete did nothing. Proclaim and Resign
 use the named leader's creation revision. With a leader key they require
 a nonempty name, and give the state guarantee for keys under that name.
 
+Unlock and Resign accept a revision the caller has already observed.
+Their successful in-prefix results carry that lower bound through to the
+header. The next linearizable point read can find a new key at the same
+name, but cannot return the old creation if its revision was at or below
+that bound. This covers the negative check in the client. Showing the
+new key stays live additionally requires ruling out its deletion.
+
 The constructors and original specifications stay available. These
 proofs do not cover a service constructed on the embedded client's
 in-process adapters, or a gRPC registration for the service.
@@ -66430,12 +66437,19 @@ they actually issue.
 The network constructors use a direct client with authentication off.
 Queue operations accept an initial cursor of zero. Enqueue returns a
 revision token. Dequeue records the observed state and the revision of
-the successful claim. When the claim is the next revision we prove the item belonged to the earlier
-state and had minimum modification revision. A
-concurrent writer can change what the next dequeue observes.
+the successful claim. A claim at the next revision has minimum
+modification revision in that state. For two enqueues and two successful
+claims, at most four changes under the queue prefix through the second
+claim imply both returned values in order. The analogous bound for the
+first claim is three. These counts include every change within a batch
+and ignore changes outside the prefix.
 
-The Barrier proof rules out the old barrier after Wait. An empty prefix
-read also requires ruling out other keys and recreation. The read-write
-mutex proof starts a session with context and TTL and covers acquisition
-and release in both modes. It leaves Session.Close open. These are library
-results. They do not run or change a workload.
+The Barrier proof rules out the old barrier after Wait. If all puts under
+the prefix through the later read share the original Hold's key and
+revision, that read is empty. A successful RLock leaves a nonempty reader
+prefix through a later read if the reader key was never deleted in that
+interval. A writer taking the lock after that reader sees an empty reader
+prefix on the next read if there were no new reader puts through that read.
+The caller still has to establish these history conditions. The session
+proof covers context and TTL. Session.Close remains open. These are
+library results. They do not run or change a workload.

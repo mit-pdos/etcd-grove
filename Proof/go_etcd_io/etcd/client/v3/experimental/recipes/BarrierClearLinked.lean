@@ -3,8 +3,7 @@ A fresh creation or another key under the prefix can still appear. -/
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.BarrierQueueLinked
-public import Proof.go_etcd_io.etcd.client.v3.KMGet
-public import Proof.go_etcd_io.etcd.cache.v3.Cache__get
+public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.PrefixClearLinked
 
 @[expose] public section
 noncomputable section
@@ -46,20 +45,11 @@ def barrierReadAfter (key : GoString) (r : w64) (resp : Loc) : IProp GF :=
       (∀ v ∈ s, v.key = key → sint.Z r < sint.Z v.createRev) ∧
       ((∀ v ∈ s, v.key = key ∧ sint.Z v.createRev ≤ sint.Z r) → sl.len = W64 0)⌝)
 
-theorem barrierReadAfter_of_get (key : GoString) (r : w64) (resp : Loc) :
-    etcdAbsent (GF := GF) key key r ∗
-      kvGetResultC key r (opGetModel key [withPrefixM]) resp GoInterface.nil ⊢
-      barrierReadAfter key r resp := by
-  unfold etcdAbsent kvGetResultC
-  iintro ⟨⟨%t, #Ht, %Ha⟩, (%Hne | ⟨-, %R, #Hrev, #HR, -, -, %Hle, Hkvs⟩)⟩
-  · exact False.elim (Hne rfl)
-  have hr := Hle.1 (opGetModel_withPrefix_serializable key)
-  rw [ite_eq_left (opGetModel_withPrefix_isPrefixGet key)]
-  icases Hkvs with ⟨%m, #Hm, #Hresp⟩
-  ihave ⟨%s, #Hs, %Hlen, #Hvals⟩ := isEtcdKvs_elim R key m $$ Hm
-  iunfold getRespKvs at Hresp
-  icases Hresp with ⟨%sl, #Hsl, #Hps⟩
-  ihave %Hn := ownSlice_len $$ Hps
+theorem barrierReadAfter_of_prefix (key : GoString) (r : w64) (resp : Loc) :
+    etcdAbsent (GF := GF) key key r ∗ prefixRead key r resp ⊢ barrierReadAfter key r resp := by
+  unfold etcdAbsent prefixRead
+  iintro ⟨⟨%t, #Ht, %Ha⟩, %R, %s, %sl, %m, #Hrev, #HR, #Hs, #Hsl, #Hps, #Hvals, %H⟩
+  obtain ⟨hr, Hn⟩ := H
   ihave %Hp := etcdState_create_persist R r key s t $$ [$Hs $Ht]
   unfold barrierReadAfter
   iexists R, s, sl, m
@@ -72,8 +62,7 @@ theorem barrierReadAfter_of_get (key : GoString) (r : w64) (resp : Loc) :
     have h := Int.not_lt.mp hn
     obtain ⟨w, hw, hwk, _⟩ := Hp v hv h hr
     exact Ha w hw (hwk.trans hk)
-  rw [List.length_map, Hlen.1] at Hn
-  refine ⟨hr, by word, ha, ?_⟩
+  refine ⟨hr, Hn, ha, ?_⟩
   intro hc
   cases s with
   | nil => simp at Hn; word
@@ -101,29 +90,19 @@ theorem wp_Get_after_barrier [HasExt reflectExt]
       (⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗
         barrierReadAfter (EM := etcdModelOfKV γ) key r resp)) }} := by
   iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hinv, #Hctx, #He, #Ho, #Hr, #Ha, %Hlen⟩ HΦ
-  have hnp : ¬ opGetPanics [withPrefixM] := by
-    rintro ⟨-, h⟩; simp [op_simps] at h
-  have hx : (opGetModel key [withPrefixM]).getExact := by
-    simp [OpFull.getExact, op_simps, hp] <;> (try decide) <;> (try word)
-  have hs : (opGetModel key [withPrefixM]).base.sortSet = false := by simp [op_simps, hp]
-  ihave #Hsi : sortNamesIf (GF := GF) (opGetModel key [withPrefixM]).base.sortSet $$ []
-  · rw [hs]; unfold sortNamesIf; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
-  ihave #Hopts := optsAt_res sl [withPrefixM] iprop(True) $$ Ho
-  iapply kv_get_km api γ false key hp ci cd key sl [withPrefixM] iprop(True) r
-    hnp (opGetModel_withPrefix_t key) hx (opGetModel_withPrefix_serializable key)
-    (cacheGet_size (by word)) $$ [Hlt] [HΦ]
+  iapply wp_Get_prefix api γ key hp ci cd sl r $$ [Hlt] [HΦ]
   · iframe Hlt
     iframe #
+    ipureintro; exact Hlen
   inext
-  iintro %resp %err ⟨Hlt, -, #Hres, -, #Hse⟩
+  iintro %resp %err ⟨Hlt, #Hse, Hres⟩
   iapply HΦ
   iframe Hlt Hse
-  by_cases h : err = GoInterface.nil
-  · subst err
-    iright
-    isplitr
-    · ipureintro; rfl
-    iapply barrierReadAfter_of_get (EM := etcdModelOfKV γ) key r resp $$ [$Ha $Hres]
-  ileft; ipureintro; exact h
+  icases Hres with (%Hne | ⟨%Heq, Hread⟩)
+  · ileft; ipureintro; exact Hne
+  iright
+  isplitr
+  · ipureintro; exact Heq
+  iapply barrierReadAfter_of_prefix (EM := etcdModelOfKV γ) key r resp $$ [$Ha $Hread]
 
 end Perennial.EtcdGrove.recipes

@@ -65,8 +65,8 @@ theorem Queue.Dequeue.wp_proofQueue (hWFR : EtcdGrove.WithFirstRev.spec (GF := G
     iframe Hopts Hfloor
     ipureintro
     exact ⟨firstRevOp_not_panics, Ht, by
-      simp [OpFull.getExact, op_simps] <;> (try split) <;> (try simp) <;> (try decide) <;> (try word),
-      (by simp [op_simps] <;> (try split) <;> (try simp) <;> (try decide)),
+      simp [OpFull.getExact, op_simps]; split <;> simp <;> decide,
+      (by simp [op_simps]; split <;> simp <;> decide),
       by simpa using topOp_size (W64 3) (W64 1) [] (optsKeep_nil _ _ _) (by omega)⟩
   iunfold kvGetResultR at Hgres
   icases Hgres with (%Hgne | ⟨%Hgnil, %R, #HgRev, #HRR, %HRle, Hgr⟩)

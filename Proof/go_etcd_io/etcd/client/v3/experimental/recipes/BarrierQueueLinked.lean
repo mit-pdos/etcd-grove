@@ -210,7 +210,7 @@ theorem Barrier.Wait.wp_proofQueue [HasExt reflectExt]
     iframe Hopts Hlo
     ipureintro
     exact ⟨keyOp_not_panics, (keyOp_t key).1, by
-      simp [OpFull.getExact, op_simps] <;> (try split) <;> (try simp) <;> (try decide) <;> (try word), (by simp [op_simps] <;> (try split) <;> (try simp) <;> (try decide)),
+      simp [OpFull.getExact, op_simps], (by simp [op_simps]),
       getOp_size (by omega)⟩
   iunfold kvGetResultR at Hgres
   icases Hgres with (%Hgne | ⟨%Hgnil, %R, #HgRev, #HRR, %HRle, Hgr⟩)

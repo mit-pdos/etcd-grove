@@ -469,7 +469,7 @@ theorem RWMutex.waitOnLastRev.wp_proofRW
     iframe Hopts' Hlo
     ipureintro
     exact ⟨lastRevOp_not_panics _, lastRevOp_t bp _, by
-      simp [OpFull.getExact, op_simps] <;> (try split) <;> (try simp) <;> (try decide) <;> (try word), (by simp [op_simps] <;> (try split) <;> (try simp) <;> (try decide)),
+      simp [OpFull.getExact, op_simps]; split <;> simp <;> decide, (by simp [op_simps]; split <;> simp <;> decide),
       topOp_size (W64 3) (W64 2) _ (optsKeep_cons (withMaxModRevM_keep _) (optsKeep_nil _ _ _)) Hp.2.2⟩
   have Hop : opGetModel bp (withTopM (W64 3) (W64 2) ++ [withMaxModRevM (st.rev - W64 1)]) =
       lastRevOp bp (st.rev - W64 1) := rfl

@@ -120,7 +120,7 @@ theorem wp_Get_prefix [HasExt reflectExt]
   have hnp : ¬ opGetPanics [withPrefixM] := by
     rintro ⟨-, h⟩; simp [op_simps] at h
   have hx : (opGetModel key [withPrefixM]).getExact := by
-    simp [OpFull.getExact, op_simps, hp] <;> (try decide) <;> (try word)
+    simp [OpFull.getExact, op_simps, hp]
   have hs : (opGetModel key [withPrefixM]).base.sortSet = false := by simp [op_simps, hp]
   ihave #Hsi : sortNamesIf (GF := GF) (opGetModel key [withPrefixM]).base.sortSet $$ []
   · rw [hs]; unfold sortNamesIf; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
