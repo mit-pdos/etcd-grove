@@ -1,0 +1,59 @@
+module
+public import Perennial.Proof.fmt.VisitModel
+@[expose] public section
+noncomputable section
+namespace Perennial
+open Iris Iris.BI Iris.ProgramLogic Iris.Std
+namespace fmt
+section p
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics] [package_sem : fmt.Assumptions]
+
+/-- An argument whose kind is neither string nor integer (a map) takes `visitKind` to `notModelled`. -/
+theorem axprem.visitKind_stuck (ii : GoInterfaceOk)
+    (h1 : underlying ii.ty ≠ go.string) (h2 : ¬ IsIntType (underlying ii.ty)) (Φ : val → IProp GF) :
+    (∀ Ψ : val → IProp GF, WP (App (Val (@! notModelled)) (Val #())) {{ Ψ }}) ⊢
+      WP (App (Val (@! visitKind)) (Val #(interface.ok ii))) {{ Φ }} := by
+  iintro Hs
+  wp_func_call
+  wp_call
+  wp_auto
+  wp_apply wp_isStrKind as %b1 %Hb1
+  have e1 : b1 = false := by
+    cases b1; rfl
+    obtain ⟨i, hi, hs⟩ := Hb1.1 rfl; cases hi; exact absurd hs h1
+  subst e1
+  wp_auto
+  wp_apply wp_isIntKind as %b2 %Hb2
+  have e2 : b2 = false := by
+    cases b2; rfl
+    obtain ⟨i, hi, hs⟩ := Hb2.1 rfl; cases hi; exact absurd hs h2
+  subst e2
+  wp_auto
+  wp_apply Hs
+
+/-- `notModelled()` is `Panic "not modelled"` after its call. -/
+theorem axprem.notModelled_panic [internal.gomodel.Assumptions] (Φ : val → IProp GF) :
+    (∀ Ψ : val → IProp GF, WP (Panic "not modelled") {{ Ψ }}) ⊢ WP (App (Val (@! notModelled)) (Val #())) {{ Φ }} := by
+  iintro Hs
+  wp_func_call
+  wp_call
+  wp_func_call
+  wp_call
+  wp_apply Hs
+
+/-- A map argument is not `ArgWf`: the proved `Errorf` specs do not take it. -/
+theorem axprem.map_kind : underlying (go.GoType.MapType go.string go.string) ≠ go.string ∧
+    ¬ IsIntType (underlying (go.GoType.MapType go.string go.string)) := by
+  have h : underlying (go.GoType.MapType go.string go.string) = go.GoType.MapType go.string go.string :=
+    ((inferInstance : (go.GoType.MapType go.string go.string) ↓u (go.GoType.MapType go.string go.string)).1).trans rfl
+  rw [h]
+  constructor <;> simp [IsIntType, go.string, go.int, go.int64, go.int32, go.int16, go.int8, go.uint, go.uint64, go.uint32, go.uint16, go.uint8]
+end p
+end fmt
+end Perennial
+#print axioms Perennial.fmt.axprem.visitKind_stuck
+#print axioms Perennial.fmt.axprem.notModelled_panic
+#print axioms Perennial.fmt.axprem.map_kind

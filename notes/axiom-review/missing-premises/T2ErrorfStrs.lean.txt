@@ -1,0 +1,153 @@
+module
+
+public import Spec.fmt.ErrorfStrs
+public import Perennial.Proof.fmt
+public import Proof.fmt.ErrorfArgs
+public import Proof.io.fs.FileMode__String
+
+@[expose] public section
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+
+section d
+variable [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions]
+
+/-- An argument under its directive `d`: `nil`, `ArgWf` (any verb), a lent slice (any verb), or an
+`io/fs.FileMode` under `%v %s %x %X %q` without `#`. -/
+def axprem.strArgAt (B : GoInterface → Option _root_.Perennial.fmt.Lent)
+    (d : _root_.Perennial.fmt.Directive) (a : GoInterface) : Prop :=
+  match a with
+  | .nil => True
+  | .ok ii => _root_.Perennial.fmt.ArgWf ii ∨ (B a).isSome ∨
+      (d.verb ∈ _root_.Perennial.fmt.methodVerbs ∧ d.sharpV = false ∧
+        ii.ty = _root_.Perennial.io.fs.FileMode.ty ∧ ∃ m : w32, ii.v = #m)
+
+def axprem.strArgsAt (B : GoInterface → Option _root_.Perennial.fmt.Lent) :
+    List _root_.Perennial.fmt.Directive → List GoInterface → Prop
+  | _, [] => True
+  | d :: ds, a :: xs => axprem.strArgAt B d a ∧ axprem.strArgsAt B ds xs
+  | [], a :: xs => axprem.strArgAt B ⟨W8 118, false⟩ a ∧ axprem.strArgsAt B [] xs
+end d
+
+section p
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+abbrev axprem.ErrorfStrs.spec : Prop :=
+  ∀ (format : GoString) (args_sl : GoSlice) (args : List GoInterface) (dq dqb : DFrac)
+    (B : GoInterface → Option _root_.Perennial.fmt.Lent) (ds : List _root_.Perennial.fmt.Directive),
+    _root_.Perennial.fmt.fmtDirectives format = some ds → axprem.strArgsAt B ds args →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ args_sl ↦*{dq} args ∗
+        _root_.Perennial.fmt.bytesOwn dqb B args }}
+      (App (App (Val (@! _root_.Perennial.fmt.Errorf)) (Val #format)) (Val #args_sl))
+    {{ (err : GoInterfaceOk), RET #(interface.ok err); args_sl ↦*{dq} args ∗
+        _root_.Perennial.fmt.bytesOwn dqb B args ∗ errOk err ∗
+        ⌜err.ty = go.GoType.PointerType _root_.Perennial.errors.errorString.ty ∨
+          err.ty = go.GoType.PointerType _root_.Perennial.fmt.wrapError.ty ∨
+          err.ty = go.GoType.PointerType _root_.Perennial.fmt.wrapErrors.ty⌝ }}
+
+variable [_root_.Perennial.fmt.Assumptions] [_root_.Perennial.io.fs.Assumptions]
+
+theorem axprem.fileMode_argOkAt (d : _root_.Perennial.fmt.Directive) (m : w32)
+    (hv : d.verb ∈ _root_.Perennial.fmt.methodVerbs) (hs : d.sharpV = false) :
+    ⊢ _root_.Perennial.fmt.argOkAt (GF := GF) _root_.Perennial.fmt.errorfVerbs d
+      (interface.ok ⟨_root_.Perennial.io.fs.FileMode.ty, #m⟩) := by
+  have h1 := (go.MethodSetIs.method_set_is (t := io.fs.FileMode.ty) go!"Format")
+  have h2 := (go.MethodSetIs.method_set_is (t := io.fs.FileMode.ty) go!"Error")
+  have h3 := (go.MethodSetIs.method_set_is (t := io.fs.FileMode.ty) go!"String")
+  have h4 := (go.MethodSetIs.method_set_is (t := io.fs.FileMode.ty) go!"CanInterface")
+  simp (config := { decide := true }) only [go.methodSetLookup, reduceIte] at h1 h2 h3 h4
+  unfold _root_.Perennial.fmt.argOkAt
+  iright; iright; ileft
+  isplitr
+  · ipureintro
+    refine ⟨?_, hs, ?_⟩
+    · unfold _root_.Perennial.fmt.errorfVerbs; exact List.mem_append_left _ hv
+    · intro h; rw [h] at hv; exact absurd hv (by decide)
+  unfold _root_.Perennial.fmt.argOk
+  iright; iright
+  isplitl []
+  · rw [_root_.Perennial.fmt.stringMethodSpec_unfold]
+    imodintro
+    iintro %Φ HΦ
+    wp_apply fs.FileMode.String.wp_proof m as %s -
+    iapply HΦ
+  · ipureintro
+    exact ⟨by simpa using h1, by simpa using h2,
+      by simpa [_root_.Perennial.fmt.noArgStringSig] using h3, by simpa using h4⟩
+
+theorem axprem.strArgAt_ok (B : GoInterface → Option _root_.Perennial.fmt.Lent)
+    (d : _root_.Perennial.fmt.Directive) (a : GoInterface) (h : axprem.strArgAt B d a) :
+    ⊢ _root_.Perennial.fmt.argOkAtB (GF := GF) B _root_.Perennial.fmt.errorfVerbs d a := by
+  unfold _root_.Perennial.fmt.argOkAtB
+  cases a with
+  | nil => ileft; unfold _root_.Perennial.fmt.argOkAt; itrivial
+  | ok ii =>
+    rcases h with h | h | ⟨hv, hs, hty, m, hm⟩
+    · ileft; unfold _root_.Perennial.fmt.argOkAt; ileft; ipureintro; exact h
+    · iright; ipureintro; exact h
+    · ileft
+      obtain ⟨ty, v⟩ := ii
+      simp only at hty hm; subst hty hm
+      iapply axprem.fileMode_argOkAt d m hv hs
+
+theorem axprem.strArgsAt_ok (B : GoInterface → Option _root_.Perennial.fmt.Lent)
+    (ds : List _root_.Perennial.fmt.Directive) (xs : List GoInterface)
+    (h : axprem.strArgsAt B ds xs) :
+    ⊢ _root_.Perennial.fmt.argsOkAtB (GF := GF) B _root_.Perennial.fmt.errorfVerbs ds xs := by
+  induction xs generalizing ds with
+  | nil => cases ds <;> (unfold _root_.Perennial.fmt.argsOkAtB; itrivial)
+  | cons a xs ih =>
+    cases ds <;>
+    · obtain ⟨h1, h2⟩ := h
+      unfold _root_.Perennial.fmt.argsOkAtB
+      isplitl []
+      · iapply axprem.strArgAt_ok B _ a h1
+      · iapply ih _ h2
+
+theorem axprem.ErrorfStrs.wp_proof : axprem.ErrorfStrs.spec (GF := GF) (hG := hG) := by
+  intro format args_sl args dq dqb B ds hds hargs
+  iintro %Φ ⟨#Hpkg, Hsl, HB⟩ HΦ
+  ihave Hok : _root_.Perennial.fmt.argsOkB (GF := GF) B _root_.Perennial.fmt.errorfVerbs format args $$ []
+  · unfold _root_.Perennial.fmt.argsOkB
+    iright; iexists ds
+    isplitr
+    · ipureintro; exact hds
+    · iapply axprem.strArgsAt_ok B ds args hargs
+  wp_apply (_root_.Perennial.fmt.wp_Errorf_bytes B dqb format args_sl args dq) $$ [$Hpkg $Hsl $HB $Hok]
+    as %err ⟨Hsl, HB, %s, -, Herr⟩
+  iunfold _root_.Perennial.fmt.errorfErr at Herr
+  icases Herr with ⟨%hp, #HE, -⟩
+  iapply HΦ
+  iframe Hsl HB
+  isplitl []
+  · unfold errOk
+    isplitr
+    · ipureintro; exact ⟨hp.2.1, hp.2.2.1⟩
+    imodintro
+    iintro %Ψ HΨ
+    iapply HE
+    inext
+    iapply HΨ
+  · ipureintro; exact hp.2.2.2
+
+/-! The callers' formats and arguments (`fileutil.go:161,170,183,202`) meet the premises. -/
+example : _root_.Perennial.fmt.fmtDirectives go!"directory %q empty, cannot check permission"
+    = some [⟨W8 113, false⟩] := by rfl
+example : _root_.Perennial.fmt.fmtDirectives go!"directory %q exist, but the permission is %q. The recommended permission is %q to prevent possible unprivileged access to the data"
+    = some [⟨W8 113, false⟩, ⟨W8 113, false⟩, ⟨W8 113, false⟩] := by rfl
+example : _root_.Perennial.fmt.fmtDirectives go!"directory %s does not exist"
+    = some [⟨W8 115, false⟩] := by rfl
+example : _root_.Perennial.fmt.fmtDirectives go!"remove file(s) %v error"
+    = some [⟨W8 118, false⟩] := by rfl
+end p
+
+end EtcdGrove
+end Perennial
+
+#print axioms Perennial.EtcdGrove.axprem.ErrorfStrs.wp_proof

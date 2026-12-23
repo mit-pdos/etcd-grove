@@ -1,0 +1,166 @@
+module
+
+public import Spec.math.rand.Int63n
+public import Perennial.Proof.math.rand.Link
+public import Proof.encoding.binary.Defs
+public import Perennial.Spec.encoding.binary.bigEndian__PutUint64
+public import Proof.net.http.AxiomsCore
+public import Proof.net.url.Results
+
+@[expose] public section
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+
+section p1
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+abbrev axprem.Int63n.spec : Prop :=
+  ∀ (n : w64),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.math.rand ∗ ⌜0 < sint.Z n⌝ }}
+      (App (Val (@! math.rand.Int63n)) (Val #n))
+    {{ (x : w64), RET #x; ⌜0 ≤ sint.Z x ∧ sint.Z x < sint.Z n⌝ }}
+
+theorem axprem.Int63n.wp_proof [_root_.Perennial.math.rand.Assumptions] :
+    axprem.Int63n.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.math.rand.wp_Int63n
+
+abbrev axprem.WriteUint8.spec : Prop :=
+  ∀ (wi : GoInterfaceOk) (v : w8) (P : IProp GF) (Q : w64 → GoInterface → IProp GF),
+    ⊢ (□ ∀ sl : GoSlice, {{ sl ↦* [v] ∗ P }}
+        (App (Val #(methods wi.ty go!"Write" wi.v)) (Val #sl))
+        {{ (n : w64) (err : GoInterface), RET (PairV #n #err); Q n err }}) -∗
+      {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ P }}
+        (App (App (App (Val (@! _root_.Perennial.encoding.binary.Write))
+          (Val #(GoInterface.ok wi))) (Val #bigEndianOrder))
+          (Val #(interface.mkOk go.uint8 #v)))
+      {{ (err : GoInterface), RET #err; ∃ n, Q n err }}
+
+theorem axprem.WriteUint8.wp_proof [_root_.Perennial.encoding.binary.Assumptions] :
+    axprem.WriteUint8.spec (GF := GF) (hG := hG) := by
+  intro wi v P Q
+  iintro #Hw
+  wp_start as HP
+  wp_auto
+  wp_func_call
+  wp_call
+  wp_auto
+  wp_apply wp_slice_make2 (V := w8) $$ [] as %b ⟨Hb, -⟩
+  · ipureintro; decide
+  wp_func_call
+  wp_call
+  wp_auto
+  ihave %Hbl := ownSlice_len $$ Hb
+  simp only [List.length_replicate] at Hbl
+  rw [ite_eq_left (show 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z b.len by
+    refine ⟨by decide, by word⟩)]
+  wp_apply wp_store_slice_index b (sint.Z (W64 0)) (List.replicate 1 (zero_val w8)) v $$ [Hb] as Hb
+  · iframe; ipureintro; simp
+  try wp_auto
+  rw [show (List.replicate 1 (zero_val w8)).set 0 v = [v] from rfl]
+  wp_apply Hw $$ %b [Hb HP] as %n %err HQ
+  · iframe HP; iexact Hb
+  iapply HΦ
+  iexists n
+  iexact HQ
+end p1
+
+section p2
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- `ReadAll_resp_spec` with io's initialization and the bound on the answers. -/
+def axprem.ReadAll_resp_spec (H : http.HttpNet GF) : Prop :=
+  ∀ (rd : GoInterface) (R : http.HReq) (γk : GName) (st : w64),
+    rd ≠ GoInterface.nil →
+    (∀ w, (H.proto R.host).resp R γk st w ⊢ ⌜w.length < 2 ^ 60⌝) →
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ http.respReader H rd R γk st [] }}
+        (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
+      {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+          ∃ bs : List w8, sl ↦* bs ∗ http.respReader H rd R γk st bs ∗ http.errStrOk err ∗
+            □ ∃ w, ⌜bs <+: w⌝ ∗ (H.proto R.host).resp R γk st w }}
+
+open http in
+theorem axprem.ReadAll_resp_ok [_root_.Perennial.io.Assumptions] [_root_.Perennial.net.http.Assumptions]
+    (H : HttpNet GF) : axprem.ReadAll_resp_spec H := by
+  intro rd R γk st hnn hlen
+  iintro %Φ !> ⟨#Hpkg, Hr⟩ HΦ
+  cases rd with
+  | nil => exact absurd rfl hnn
+  | ok ri =>
+  ihave Hi := _root_.Perennial.io.isInit_access $$ Hpkg
+  unfold _root_.Perennial.io.isInit
+  iNamed Hi
+  iunfold _root_.Perennial.errors.newVar at HEOF
+  icases HEOF with ⟨%xe, #He, -⟩
+  let S : List w8 → IProp GF := fun r' => iprop(respReader H (GoInterface.ok ri) R γk st r' ∗
+    ((⌜r' = []⌝) ∨ □ ∃ w, ⌜r' <+: w⌝ ∗ (H.proto R.host).resp R γk st w))
+  let E : List w8 → GoInterface → IProp GF := fun r' e => iprop(errStrOk e ∗
+    ∃ w, ⌜r' <+: w⌝ ∗ (H.proto R.host).resp R γk st w)
+  have hS : ∀ r, S r ⊢ ⌜r.length < 2 ^ 60⌝ := by
+    intro r
+    iintro ⟨-, (%h | #Hw)⟩
+    · ipureintro; subst h; simp
+    · icases Hw with ⟨%w, %hp, Hw⟩
+      ihave %hl := hlen w $$ Hw
+      ipureintro; have := hp.length_le; omega
+  ihave #Hrd : _root_.Perennial.io.readerOk ri (fun _ _ => True) S E $$ []
+  · unfold _root_.Perennial.io.readerOk
+    iintro !> %r' %p' %xs' %Ψ !> ⟨-, ⟨Hr', -⟩, Hp'⟩ HΨ
+    iapply (respRead_ok H _ ri R γk st r' p' xs' _ rfl) $$ [$Hr' $Hp']
+    · iexact He
+    iintro !> %n %err ⟨%ys, %Hy, #Hw', Hp', Hr', #Herr, -, %Hpt, -⟩
+    iapply HΨ
+    iexists ys
+    isplitr
+    · ipureintro; exact Hy
+    isplitl [Hp']
+    · iexact Hp'
+    isplitl [Hr']
+    · isplitl [Hr']
+      · iexact Hr'
+      · iright; iexact Hw'
+    isplitr
+    · unfold _root_.Perennial.io.errAt
+      cases err with
+      | nil => ileft; ipureintro; rfl
+      | ok ei =>
+        iright; imodintro
+        isplitr
+        · iexact Herr
+        · iexact Hw'
+    · ipureintro; exact Hpt
+  wp_apply (_root_.Perennial.io.wp_ReadAll ri S E [] _ hS) $$ [Hr]
+    as %sl %err ⟨%ys, Hsl, ⟨Hr, -⟩, Hres⟩
+  · iframe Hrd He
+    isplitl [Hr]
+    · iexact Hr
+    · ileft; ipureintro; rfl
+  simp only [List.nil_append]
+  iapply HΦ
+  iexists ys
+  iframe Hsl Hr
+  icases Hres with (⟨%h, #HE⟩ | ⟨%h, #HE⟩)
+  · subst h
+    icases HE with ⟨-, Hw⟩
+    isplitr
+    · iapply errStrOk_nil
+    · imodintro; iexact Hw
+  · icases HE with ⟨Hx, Hw⟩
+    iframe Hx
+    imodintro; iexact Hw
+end p2
+
+end EtcdGrove
+end Perennial
+
+#print axioms Perennial.EtcdGrove.axprem.Int63n.wp_proof
+#print axioms Perennial.EtcdGrove.axprem.WriteUint8.wp_proof
+#print axioms Perennial.EtcdGrove.axprem.ReadAll_resp_ok
