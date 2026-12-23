@@ -46,8 +46,8 @@ local macro "reject" : tactic => `(tactic| (
   · ipureintro; rfl
   iintro %s1 ⟨-, -⟩
   try wp_auto
-  wp_apply replica.wp_Println wp_Println $$ [Hlg Hq]
-  · iframe Hlg Hq
+  wp_apply wp_Println $$ [Hq]
+  · iframe Hq
   try wp_auto
   wp_apply net.TCPConn.Close.labProof c cid true $$ [Hown] as %e3 -
   · iframe Hown
@@ -56,38 +56,6 @@ local macro "reject" : tactic => `(tactic| (
   iexists _, pcsl, pcs, _
   iframe
   ipureintro; exact hbb'))
-
-/-- The promoted `r.Fatal(...)` (the embedded quiet logger's: it returns). -/
-theorem replica.wp_Fatal (wp_Fatal : dlog.Logger.Fatal.spec (GF := netDistGF) (hG := hG))
-    (r lg : Loc) (sl : GoSlice) :
-    {{ replica.fld r go!"Logger" ↦□ lg ∗ dlog.quiet (GF := netDistGF) lg }}
-      (App (Val #(methods (go.GoType.PointerType replica.Replica.ty) go!"Fatal" #r)) (Val #sl))
-    {{ RET #(); True }} := by
-  wp_start as ⟨#Hlg, #Hq⟩
-  wp_auto
-  wp_apply wp_Fatal $$ [$Hq]
-  wp_end
-
-theorem replica.wp_Println (wp_Println : dlog.Logger.Println.spec (GF := netDistGF) (hG := hG))
-    (r lg : Loc) (sl : GoSlice) :
-    {{ replica.fld r go!"Logger" ↦□ lg ∗ dlog.quiet (GF := netDistGF) lg }}
-      (App (Val #(methods (go.GoType.PointerType replica.Replica.ty) go!"Println" #r)) (Val #sl))
-    {{ RET #(); True }} := by
-  wp_start as ⟨#Hlg, #Hq⟩
-  wp_auto
-  wp_apply wp_Println $$ [$Hq]
-  wp_end
-
-theorem replica.wp_Printf (wp_Printf : dlog.Logger.Printf.spec (GF := netDistGF) (hG := hG))
-    (r lg : Loc) (f : GoString) (sl : GoSlice) :
-    {{ replica.fld r go!"Logger" ↦□ lg ∗ dlog.quiet (GF := netDistGF) lg }}
-      (App (App (Val #(methods (go.GoType.PointerType replica.Replica.ty) go!"Printf" #r)) (Val #f))
-        (Val #sl))
-    {{ RET #(); True }} := by
-  wp_start as ⟨#Hlg, #Hq⟩
-  wp_auto
-  wp_apply wp_Printf $$ [$Hq]
-  wp_end
 
 /-- The 5-byte buffer `bs`: its part `bs[1:]`, and back with any 4 bytes there. -/
 theorem replica.bs5_acc (p : Loc) (bb : List w8) (hb : bb.length = 5) :

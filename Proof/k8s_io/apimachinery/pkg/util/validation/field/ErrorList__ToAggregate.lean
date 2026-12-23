@@ -7,6 +7,8 @@ counterpart).
 -/
 module
 
+public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Has
+public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Insert
 public import Spec.k8s_io.apimachinery.pkg.util.validation.field.ErrorList__ToAggregate
 public import Proof.k8s_io.apimachinery.pkg.util.validation.field.ErrorMethods
 public import Proof.k8s_io.apimachinery.pkg.util.sets.StringMethods
@@ -103,8 +105,7 @@ theorem ErrorList.ToAggregate.wp_proof
           (by simpa [_root_.Perennial.fmt.noArgStringSig] using hE))
         iexact HxS
       · iapply BigSepL2.bigSepL2_nil.2; itrivial
-    wp_apply (sets.String.wp_ptr_Has_of wp_Has errorMsgs_ptr (DFrac.own 1) m (DFrac.own 1) ms msg)
-      $$ [$errorMsgs $Hm] as ⟨errorMsgs, Hm⟩
+    wp_apply (sets.String.wp_Has_of wp_Has m (DFrac.own 1) ms msg) $$ [$Hm] as Hm
     wp_if_destruct
     · wp_for_post
       iframe
@@ -116,8 +117,9 @@ theorem ErrorList.ToAggregate.wp_proof
       isplitr
       · ipureintro; rfl
       iintro %msl ⟨Hmsl, -⟩
-      wp_apply (sets.String.wp_ptr_Insert_of wp_Insert errorMsgs_ptr (DFrac.own 1) m ms _ (DFrac.own 1) [msg])
-        $$ [$errorMsgs $Hm $Hmsl] as ⟨errorMsgs, Hm, -⟩
+      wp_auto
+      wp_apply (sets.String.wp_Insert_of wp_Insert m ms _ (DFrac.own 1) [msg])
+        $$ [$Hm $Hmsl] as ⟨Hm, -⟩
       wp_apply wp_slice_literal
       isplitr
       · ipureintro; rfl

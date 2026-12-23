@@ -61,7 +61,6 @@ theorem os.IsExist.wp_proof : os.IsExist.spec (GF := GF) (hG := hG) := by
       unfold errnoErr; simp only [he, ↓reduceIte]
     isimp only [hen] at Err
     repeat' (first | wp_if_destruct | wp_auto)
-    (try wp_method_call); (try wp_call); (try wp_auto)
     wp_apply Errno.Is.wp_proofExist e xPe x xNE xUn $$ Hv as %b' %hb'
     try wp_auto
     subst hb'

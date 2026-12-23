@@ -65,7 +65,6 @@ theorem Tx.recursivelyCheckBucket_child.wp_proof
   wp_auto
   unfold rBktP
   icases Hb with ⟨HIB, Htx, Hbks, Hpage, Hroot, Hnodes, Hhdr, Hil⟩
-  wp_method_call; wp_call
   wp_auto
   wp_apply wp_rd_rootPage hRP K tx src q T v cv ibp hlen $$ [Hk Hhdr] as ⟨Hk, Hhdr⟩
   · iframe
@@ -88,8 +87,6 @@ theorem Tx.recursivelyCheckBucket_child.wp_proof
   · have hr0 : (inBucketOf cv).root' ≠ W64 0 := by
       intro e; apply h0; rw [show inBucketRoot cv = (inBucketOf cv).root'.toNat from rfl, e]; rfl
     rw [decide_eq_false hr0]
-    wp_auto
-    wp_method_call; wp_call
     wp_auto
     wp_apply wp_rd_rootPage hRP K tx src q T v cv ibp hlen $$ [Hk Hhdr] as ⟨Hk, Hhdr⟩
     · iframe
@@ -151,7 +148,6 @@ theorem Tx.recursivelyCheckBucket_root.wp_proof
   wp_auto
   unfold rBktP
   icases Hb with ⟨HIB, Htx, Hbks, Hpage, Hroot, Hnodes, Hhdr, Hil⟩
-  wp_method_call; wp_call
   wp_auto
   wp_apply wp_rd_rootPage hRP K tx src q.half T v (rootVal v) ibp hlen $$ [Hk Hhdr] as ⟨Hk, Hhdr⟩
   · iframe
@@ -164,8 +160,6 @@ theorem Tx.recursivelyCheckBucket_root.wp_proof
   have hr0 : (inBucketOf (rootVal v)).root' ≠ W64 0 := by
     intro e; rw [e] at hrt; simp at hrt; omega
   rw [decide_eq_false hr0]
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   wp_apply wp_rd_rootPage hRP K tx src q.half T v (rootVal v) ibp hlen $$ [Hk Hhdr] as ⟨Hk, Hhdr⟩
   · iframe

@@ -90,8 +90,6 @@ theorem Bucket.openBucket_r.wp_proof (hcl : cloneBytes.spec (GF := GF) (hG := hG
     ihave Hk := Hwb $$ Hw
     unfold openParts
     icases Hop with ⟨#Hh, #Hl⟩
-    wp_method_call; wp_call
-    wp_auto
     wp_apply wp_rd_rootPage hRP K tx src q T v cv value.ptr h16 $$ [Hk] as ⟨Hk, -⟩
     · iframe; iframe #
     rw [show (decode (List.take 8 (bytesAt cv 0 16)) : w64) = (inBucketOf cv).root' from rfl]

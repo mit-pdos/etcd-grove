@@ -116,11 +116,11 @@ theorem Client.Get.wp_proofV (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
       subst hps
       wp_if_destruct
       · exfalso; simp at Hsll; word
-      · wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64)
-          $$ [$p $Hpr] as %xs1 ⟨%Hx1, p, Hpr⟩
+      · wp_apply (linkv.wp_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64)
+          $$ [$Hpr] as %xs1 ⟨%Hx1, Hpr⟩
         (try wp_auto)
-        wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64)
-          $$ [$p $Hpr] as %xs2 ⟨%Hx2, p, Hpr⟩
+        wp_apply (linkv.wp_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64)
+          $$ [$Hpr] as %xs2 ⟨%Hx2, Hpr⟩
         (try wp_auto)
         subst Hx2; subst Hx1; subst hQ
         isimp only [List.getD_cons_zero, List.getD_cons_succ] at HQ
@@ -156,13 +156,13 @@ theorem Client.Get.wp_proofV (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
         ihave #Hkv' := Hkv
         iunfold txn.kvIs at Hkv'
         icases Hkv' with ⟨%ksl, %vsl, -, -, -, #Hmod, -, -, -, -⟩
-        wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64)
-          $$ [$p $Hpr] as %xs1 ⟨%Hx1, p, Hpr⟩
+        wp_apply (linkv.wp_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64)
+          $$ [$Hpr] as %xs1 ⟨%Hx1, Hpr⟩
         (try wp_auto)
         wp_if_destruct
         · exact absurd rfl Hpn
-        · wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64)
-            $$ [$p $Hpr] as %xs2 ⟨%Hx2, p, Hpr⟩
+        · wp_apply (linkv.wp_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64)
+            $$ [$Hpr] as %xs2 ⟨%Hx2, Hpr⟩
           (try wp_auto)
           subst Hx2; subst Hx1; subst hQ
           isimp only [List.getD_cons_zero, List.getD_cons_succ] at HQ

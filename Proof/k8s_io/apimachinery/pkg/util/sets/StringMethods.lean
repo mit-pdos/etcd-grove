@@ -1,9 +1,8 @@
 /-
 `sets.String` (the deprecated string set, `string.go`, translated with its bodies): `NewString()`
-and the `*String` method set's wrappers of `String`'s `Has` and `Insert` (which convert to the
-generic `Set[string]`, `cast`, and call its method), from the generic `Set[T]`'s specs (`X_of`,
-hypotheses). Lean-first; for `field.ErrorList.ToAggregate`, which deduplicates its errors' messages
-with one.
+and `String`'s methods `Has` and `Insert` (which convert to the generic `Set[string]`, `cast`, and
+call its method), from the generic `Set[T]`'s specs (hypotheses). Lean-first; for
+`field.ErrorList.ToAggregate` and `aggregate.Error`, which deduplicate their errors' messages with one.
 -/
 module
 
@@ -39,40 +38,33 @@ theorem NewString.wp_proofNilOf (wp_New : New.spec (GF := GF) (hG := hG)) :
   ihave Hn : (slice.nil ↦* ([] : List GoString) : IProp GF) $$ []
   · iapply ownSlice_nil
   wp_auto
-  wp_apply (wp_New (K := GoString) (T := go.string) slice.nil (DFrac.own 1) []) $$ [$Hn] as %r ⟨Hr, -⟩
+  wp_apply (wp_New (K := GoString) (T := go.string) slice.nil (DFrac.own 1) [])
+    $$ [$Hn] as %r ⟨Hr, -⟩
   simp only [show insertAll (∅ : GMap GoString Elem) [] = ∅ from rfl]
   iapply HΦ
   iexact Hr
 
-/-- `(*String).Has` on the set `*l`. -/
-theorem String.wp_ptr_Has_of (wp_Has : Set.Has.spec (GF := GF) (hG := hG))
-    (l : Loc) (dl : DFrac) (m : Loc) (dq : DFrac) (s : GMap GoString Elem) (k : GoString) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.sets ∗
-        l ↦{dl} (m : k8s_io.apimachinery.pkg.util.sets.String) ∗ m ↦${dq} s }}
-      (App (Val (l @!! go.GoType.PointerType String.ty @!! go!"Has")) (Val #k))
-    {{ RET #(decide ((s !! k).isSome)); l ↦{dl} (m : k8s_io.apimachinery.pkg.util.sets.String) ∗
-        m ↦${dq} s }} := by
-  wp_start as ⟨Hl, Hm⟩
-  wp_auto
-  simp only [method_unfold]
+/-- `String.Has`. -/
+theorem String.wp_Has_of (wp_Has : Set.Has.spec (GF := GF) (hG := hG))
+    (m : Loc) (dq : DFrac) (s : GMap GoString Elem) (k : GoString) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.sets ∗ m ↦${dq} s }}
+      (App (Val (m @!! String.ty @!! go!"Has")) (Val #k))
+    {{ RET #(decide ((s !! k).isSome)); m ↦${dq} s }} := by
+  wp_start as Hm
   wp_auto
   rw [func_unfold]
   wp_auto
   wp_apply (wp_Has (T := go.string)) $$ [$Hm] as Hm
   iapply HΦ; iframe
 
-/-- `(*String).Insert` on the set `*l`. -/
-theorem String.wp_ptr_Insert_of (wp_Insert : Set.Insert.spec (GF := GF) (hG := hG))
-    (l : Loc) (dl : DFrac) (m : Loc) (s : GMap GoString Elem) (sl : GoSlice) (dq : DFrac)
+/-- `String.Insert`. -/
+theorem String.wp_Insert_of (wp_Insert : Set.Insert.spec (GF := GF) (hG := hG))
+    (m : Loc) (s : GMap GoString Elem) (sl : GoSlice) (dq : DFrac)
     (ks : List GoString) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.sets ∗
-        l ↦{dl} (m : k8s_io.apimachinery.pkg.util.sets.String) ∗ m ↦$ s ∗ sl ↦*{dq} ks }}
-      (App (Val (l @!! go.GoType.PointerType String.ty @!! go!"Insert")) (Val #sl))
-    {{ RET #m; l ↦{dl} (m : k8s_io.apimachinery.pkg.util.sets.String) ∗ m ↦$ insertAll s ks ∗
-        sl ↦*{dq} ks }} := by
-  wp_start as ⟨Hl, Hm, Hsl⟩
-  wp_auto
-  simp only [method_unfold]
+    {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.sets ∗ m ↦$ s ∗ sl ↦*{dq} ks }}
+      (App (Val (m @!! String.ty @!! go!"Insert")) (Val #sl))
+    {{ RET #m; m ↦$ insertAll s ks ∗ sl ↦*{dq} ks }} := by
+  wp_start as ⟨Hm, Hsl⟩
   wp_auto
   rw [func_unfold]
   wp_auto

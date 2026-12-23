@@ -21,7 +21,7 @@ public import Chord.Proof.github_com.armon.go_chord.NetErr
 public import Perennial.Spec.fmt.Errorf
 public import Perennial.Spec.time.After
 public import Perennial.Golang.Theory.Chan.Idioms.Future
-public import Net.Spec.net.Conn__Close
+public import Net.Spec.net.EmbeddedConn__Close
 import all Chord.Proof.github_com.armon.go_chord.Api
 
 @[expose] public section
@@ -46,7 +46,7 @@ variable [π : NetProtoGS]
 theorem TCPTransport.call.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_After : time.After.spec (GF := GF) (hG := hG))
     (wp_Errorf : fmt.Errorf.spec (GF := GF) (hG := hG))
-    (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
+    (wp_Close : net.conn.Close.spec (GF := GF) (hG := hG))
     (wp_getConn : TCPTransport.getConn.spec (GF := GF) (hG := hG))
     (wp_returnConn : TCPTransport.returnConn.spec (GF := GF) (hG := hG))
     (wp_writeFrame : writeFrame.spec (GF := GF) (hG := hG))

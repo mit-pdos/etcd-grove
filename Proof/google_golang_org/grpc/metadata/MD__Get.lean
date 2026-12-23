@@ -27,12 +27,10 @@ variable [package_sem : google_golang_org.grpc.metadata.Assumptions]
 theorem metadata.MD.Get.wp_proof
     (wp_ToLower : strings.ToLower.spec (GF := GF) (hG := hG)) :
     metadata.MD.Get.spec (GF := GF) (hG := hG) := by
-  intro l md m k
-  wp_start as ⟨#Hl, Hm⟩
+  intro md m k
+  wp_start as Hm
   haveI : go.NotInterface (go.GoType.MapType go.string (go.GoType.SliceType go.string)) :=
     ⟨trivial⟩
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   wp_apply (wp_ToLower k) as %k' %hk'
   (try wp_auto)

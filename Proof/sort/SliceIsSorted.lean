@@ -56,9 +56,6 @@ theorem sort.SliceIsSorted.wp_proof
       simp [reflect.directKind] at hd
   subst hxv
   try wp_auto
-  rw [MethodUnfold.method_unfold (t := go.PointerType internal.reflectlite.Value.ty) (m := go!"Len")]
-  wp_call
-  try wp_auto
   have hf : (W64 (23 : Nat) ||| W64 128) &&& W64 31 = W64 23 := by decide
   wp_apply wp_Len (S := go.SliceType t) (E := t)
     (internal.reflectlite.Value.mk (go.tok (go.SliceType t))

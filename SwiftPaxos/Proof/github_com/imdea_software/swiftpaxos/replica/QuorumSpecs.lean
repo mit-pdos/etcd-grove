@@ -267,16 +267,16 @@ abbrev replica.QuorumSystem.BallotAt.spec : Prop :=
 
 /-- `sys.NumAQ(l)` for a replica `l < N`: the number of its fast quorums. -/
 abbrev replica.QuorumSystem.NumAQ.spec : Prop :=
-  ∀ (sys : Loc) (N : Nat) (l : w32),
-  {{ isQS sys N ∗ ⌜0 ≤ sint.Z l ∧ sint.Z l < N⌝ }}
-    (App (Val (sys @!! go.GoType.PointerType replica.QuorumSystem.ty @!! go!"NumAQ")) (Val #l))
+  ∀ (sys : replica.QuorumSystem) (N : Nat) (l : w32),
+  {{ qsIs sys.qs' N ∗ ⌜0 ≤ sint.Z l ∧ sint.Z l < N⌝ }}
+    (App (Val (sys @!! replica.QuorumSystem.ty @!! go!"NumAQ")) (Val #l))
   {{ RET #(W64 (numAQ N (sint.Z l).toNat)); True }}
 
 /-- `sys.AQ(ballot)` for a non-negative ballot. -/
 abbrev replica.QuorumSystem.AQ.spec : Prop :=
-  ∀ (sys : Loc) (N : Nat) (b : w32),
-  {{ isQS sys N ∗ ⌜0 ≤ sint.Z b⌝ }}
-    (App (Val (sys @!! go.GoType.PointerType replica.QuorumSystem.ty @!! go!"AQ")) (Val #b))
+  ∀ (sys : replica.QuorumSystem) (N : Nat) (b : w32),
+  {{ qsIs sys.qs' N ∗ ⌜0 ≤ sint.Z b⌝ }}
+    (App (Val (sys @!! replica.QuorumSystem.ty @!! go!"AQ")) (Val #b))
   {{ (q : Loc), RET #q; qOwn q DFrac.discard (aqOf N (sint.Z b).toNat) }}
 
 /-- `sys.SameHigher(sameAs, higherThan)` for a non-negative `sameAs`: `sameAs + k L N` in

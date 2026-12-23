@@ -27,19 +27,19 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 retarget, stage R2: `ccs` a slice of `*pb.ConfChangeSingle` pointers `ls`, each `ccsRO` of its
 change in `l`; was a slice of the struct values `l`.) -/
 abbrev confchange.Changer.EnterJoint.spec : Prop :=
-  ∀ (p : Loc) (chg : confchange.Changer) (c : CfgM) (prs : GMap w64 Loc)
+  ∀ (chg : confchange.Changer) (c : CfgM) (prs : GMap w64 Loc)
     (pvs : GMap w64 tracker.Progress) (autoLeave : Bool) (ccs : GoSlice) (ls : List Loc)
-    (l : List ConfChangeSingleM) (dq dqs dqc dqm dqp : DFrac),
+    (l : List ConfChangeSingleM) (dqs dqc dqm dqp : DFrac),
   (0 ≤ sint.Z chg.Tracker'.MaxInflight' ∧ sint.Z chg.Tracker'.MaxInflight' < 2 ^ 62) →
   -- raft#168: no `AddWitness` change, at a configuration without a witness (2026-10-20: a joint
   -- configuration with a witness is outside the model, `apply`'s premise)
   (∀ c ∈ l, c.NodeId' ≠ W64 0 → c.Type' ≠ W32 4) → c.wit = W64 0 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗ ccs ↦*{dqs} ls ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ ccs ↦*{dqs} ls ∗
       ([∗list] q;c ∈ ls;l, ccsRO q c) ∗ ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs }}
-    (App (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"EnterJoint")) (Val #autoLeave)) (Val #ccs))
+    (App (App (Val (chg @!! confchange.Changer.ty @!! go!"EnterJoint")) (Val #autoLeave)) (Val #ccs))
   {{ (cfg : tracker.Config) (trk : Loc) (err : GoInterface),
       RET (PairV (PairV #cfg #trk) #err);
-      p ↦{dq} chg ∗ ccs ↦*{dqs} ls ∗ ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs ∗
+      ccs ↦*{dqs} ls ∗ ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs ∗
       ownResult chg pvs (enterJointM autoLeave l { cfg := c, prs := flagsOf pvs }) cfg trk err }}
 
 end spec

@@ -31,8 +31,6 @@ theorem RWMutex.RUnlock.wp_proof (wp_Delete : RemoteKV.Delete.spec (GF := GF) (h
   unfold rwMyKey
   wp_start as ⟨Hlt, ⟨Hmk, Hek, #Hkv, %Hk⟩, #Hlo⟩
   wp_auto
-  wp_method_call
-  wp_auto
   unfold ownEphemeralKV
   wp_apply wp_Delete _ st pfx lo $$ [$Hlt $Hek $Hkv $Hlo] as %err ⟨Hlt, Hek, Hres⟩
   · ipureintro; exact Hk

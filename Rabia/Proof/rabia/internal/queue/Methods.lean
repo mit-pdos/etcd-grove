@@ -3,7 +3,7 @@
 
 `PQueue`'s methods `Less`, `Swap`, `Push`, `Pop` through `&q` (the `heap.Interface` value
 `pqIface q`), on `pqOwn`: lemmas (Go methods of this package without a spec of the interface;
-`Len` has its spec, `PQueue.Len.spec`).
+`Len` through the interface is `wp_pq_Len`, from `PQueue.Len.spec`).
 -/
 module
 
@@ -238,6 +238,25 @@ theorem wp_pq_Less
   rw [h1, h2, h3, h4]
   simp
 
+/-- `h.Len()` of the `heap.Interface` value of `&q`: the wrapper on `*PQueue` calls `PQueue.Len`. -/
+theorem wp_pq_Len (wp_Len : PQueue.Len.spec (GF := GF) (hG := hG)) (q : Loc) (xs : List ObjV) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.queue ∗ pqOwn q xs }}
+      (App (Val (q @!! go.GoType.PointerType PQueue.ty @!! go!"Len")) (Val #()))
+    {{ RET #(W64 xs.length); pqOwn q xs }} := by
+  wp_start as H
+  unfold pqOwn
+  icases H with ⟨%sl, %vs, Hq, Hs, Hcap, %Hlen, #Hr⟩
+  ihave %Hl := ownSlice_len _ _ _ $$ Hs
+  wp_auto
+  wp_apply wp_Len sl
+  have he : sl.len = W64 xs.length := by
+    obtain ⟨h1, h2⟩ := Hl; rw [← Hlen, h1]; word
+  rw [he]
+  iapply HΦ
+  iexists sl, vs
+  iframe
+  iframe Hr; ipureintro; exact Hlen
+
 /-- `&q` is a sorter (`sort`'s `isSorter`) of the `PQueue`'s records by `objLt`. -/
 theorem pq_isSorter
     (wp_Len : PQueue.Len.spec (GF := GF) (hG := hG))
@@ -254,7 +273,7 @@ theorem pq_isSorter
     iintro %l %Φ
     imodintro
     iintro Hl HΦ
-    iapply wp_Len q l slice.nil $$ [$Hq $Hl] HΦ
+    iapply wp_pq_Len wp_Len q l $$ [$Hq $Hl] HΦ
   isplitr
   · imodintro
     iintro %l %i %j %a %b %Hb %Φ

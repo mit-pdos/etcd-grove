@@ -122,9 +122,6 @@ theorem client.Client.call.wp_proof
       · ipureintro; rfl
       iintro %sl ⟨-, -⟩
       wp_auto
-      wp_method_call
-      wp_call
-      wp_auto
       wp_apply wp_Println $$ Hq
       iapply HΦ
       iframe Hcl
@@ -147,9 +144,6 @@ theorem client.Client.call.wp_proof
     isplitr
     · ipureintro; rfl
     iintro %sl ⟨-, -⟩
-    wp_auto
-    wp_method_call
-    wp_call
     wp_auto
     wp_apply wp_Println $$ Hq
     wp_apply errors.wp_New_errorString as %x _

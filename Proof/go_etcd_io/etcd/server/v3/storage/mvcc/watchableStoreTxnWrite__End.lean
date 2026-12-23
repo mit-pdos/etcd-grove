@@ -168,8 +168,6 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proofDue (D : Option (IProp GF))
   iNamed Hw
   iStructNamed Htw
   (try wp_auto)
-  rw [method_unfold (t := go.GoType.PointerType watchableStoreTxnWrite.ty) (m := go!"Changes")]; wp_call
-  (try wp_auto)
   wp_apply (hCh trace mw st γ.st ilog pend puts deletes putSize crev iprop(True) ld Tr) $$ [$Htx] as %chs %ps ⟨Hchs, Hkvs, %Hps, Hcore⟩
   iunfold mvcc.isTxnWriteCoreYDue at Hcore
   icases Hcore with ⟨%stw, %ranges, Hmw, Hcore, Htrc⟩
@@ -216,8 +214,6 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proofDue (D : Option (IProp GF))
     iapply HΦ
     iframe Hrd Hc Htrc HG HZu
   have hne : pend ≠ [] := fun h => Hif (hpend.1 h)
-  (try wp_auto)
-  rw [method_unfold (t := go.GoType.PointerType watchableStoreTxnWrite.ty) (m := go!"Rev")]; wp_call
   (try wp_auto)
   wp_bind (App (Val #(methods (go.GoType.PointerType metricsTxnWrite.ty) go!"Rev" #mw)) (Val #()))
   rw [method_unfold (t := go.GoType.PointerType metricsTxnWrite.ty) (m := go!"Rev")]; wp_call

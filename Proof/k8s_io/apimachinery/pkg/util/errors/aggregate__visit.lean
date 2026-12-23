@@ -113,8 +113,6 @@ theorem aggregate.visit.wp_proofAt (n : Nat)
     · obtain ⟨Hm, rfl⟩ := Hm
       simp only [interface.mkOk, ↓reduceIte, _root_.decide_true]
       wp_auto
-      simp only [method_unfold]
-      wp_auto
       have hrec := IHn m Hm sl' ys' f I
       wp_bind (App (Val #(methods aggregate.ty go!"visit" #sl')) (Val #f))
       iapply hrec $$ [HI]

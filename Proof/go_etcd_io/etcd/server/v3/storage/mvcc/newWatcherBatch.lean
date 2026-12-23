@@ -167,9 +167,6 @@ theorem mvcc.newWatcherBatch.wp_proof
         · (try wp_auto)
           imod mvcc.evOwn_intro _ p q _ _ evn Hnn.2 _ $$ [«$a1» Hkv Hprev] with Hnew
           · iframe «$a1» Hkv Hprev
-          wp_method_call
-          wp_call
-          wp_load
           wp_apply (hAdd wbm _ key «$a1_ptr» evn) $$ [$Hwb $Hnew] as Hwb
           (try wp_auto)
           unfold forMapPostcondition

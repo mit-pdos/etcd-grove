@@ -37,9 +37,8 @@ theorem TCPConn.SetLinger.wp_proof : TCPConn.SetLinger.spec (GF := GF) (hG := hG
   ihave #Ht2 := Ht
   iStructNamed Ht2
   iStructNamed Hv
-  (try wp_method_call)
   wp_auto
-  wp_apply wp_TCPConn_ok _ fd Hfdn $$ Ht
+  wp_apply conn.ok.wp_proof _ fd Hfdn $$ conn
   iStructNamed conn
   wp_auto
   wp_apply wp_setLinger fd cn s a _ _ _ sec Q $$ Hfd Hat HAU as %res %e HQ #He

@@ -95,8 +95,6 @@ theorem State.SnapStore.wp_proof
   iStructNamed Hp
   unfold State.snapStore at Ho
   wpx
-  wp_method_call
-  try wp_auto
   wp_apply wp_has g.Ready' s.ready n $$ [HReady]
   · iexact HReady
   wpx

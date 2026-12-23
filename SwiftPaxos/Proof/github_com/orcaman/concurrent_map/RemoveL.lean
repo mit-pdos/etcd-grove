@@ -75,8 +75,6 @@ theorem ConcurrentMap.RemoveL.wp_proof (wp_GetShardV : ConcurrentMap.GetShardV.s
   iunfold cmapCore at Hm
   icases Hm with ⟨#Hn, #Hsl, %Hns, #Hinv, #Hshs⟩
   wp_auto_lc 1
-  wp_method_call; wp_call
-  wp_auto
   wp_apply wp_GetShardV $$ [$Hn $Hsl] as %sh %Hsh
   · ipureintro; exact ⟨Hns.1, by simpa using Hns.2⟩
   rw [List.getElem?_map] at Hsh
@@ -84,7 +82,6 @@ theorem ConcurrentMap.RemoveL.wp_proof (wp_GetShardV : ConcurrentMap.GetShardV.s
   ihave #Hp := (BigSepL.bigSepL_lookup hp) $$ Hshs
   iunfold isShardV at Hp
   icases Hp with ⟨%mp, #Hitems, #Hg⟩
-  wp_method_call; wp_call
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hg] as ⟨Hlk, HP⟩
   iunfold shardP at HP
   icases HP with ⟨%M, HM, Hgi, #HR⟩
@@ -95,7 +92,6 @@ theorem ConcurrentMap.RemoveL.wp_proof (wp_GetShardV : ConcurrentMap.GetShardV.s
   simp only [CmapLock.del]
   icases Htok with ⟨-, -, Hgi⟩
   wp_apply (wp_mapDelete (K := GoString) (V := GoInterface)) $$ [$HM] as HM
-  wp_method_call; wp_call
   wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk HM Hgi]
   · inext
     iunfold shardP

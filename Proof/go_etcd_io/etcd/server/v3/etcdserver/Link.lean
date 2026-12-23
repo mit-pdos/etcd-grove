@@ -3840,11 +3840,11 @@ theorem transport.wp_IsClosedConnError :
     transport.IsClosedConnError.spec (GF := GF) (hG := hG) :=
   transport.IsClosedConnError.wp_proof strings.wp_Contains
 
-theorem rate.Limit.wp_tokensFromDuration [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem rate.Limit.wp_tokensFromDuration :
     rate.Limit.tokensFromDuration.spec (GF := GF) (hG := hG) :=
   rate.Limit.tokensFromDuration.wp_proof _root_.Perennial.time.Duration.wp_Seconds
 
-theorem rate.Limiter.wp_advance [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem rate.Limiter.wp_advance :
     rate.Limiter.advance.spec (GF := GF) (hG := hG) :=
   rate.Limiter.advance.wp_proof _root_.Perennial.time.Time.wp_Before _root_.Perennial.time.Time.wp_Sub rate.Limit.wp_tokensFromDuration
 
@@ -3852,11 +3852,11 @@ theorem rate.Limit.wp_durationFromTokens :
     rate.Limit.durationFromTokens.spec (GF := GF) (hG := hG) :=
   rate.Limit.durationFromTokens.wp_proof
 
-theorem rate.Limiter.wp_reserveN [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem rate.Limiter.wp_reserveN :
     rate.Limiter.reserveN.spec (GF := GF) (hG := hG) :=
   rate.Limiter.reserveN.wp_proof _root_.Perennial.time.Time.wp_Add rate.Limiter.wp_advance rate.Limit.wp_durationFromTokens
 
-theorem rate.Reservation.wp_CancelAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem rate.Reservation.wp_CancelAt :
     rate.Reservation.CancelAt.spec (GF := GF) (hG := hG) :=
   rate.Reservation.CancelAt.wp_proof _root_.Perennial.time.Time.wp_Before _root_.Perennial.time.Time.wp_Sub _root_.Perennial.time.Time.wp_Add _root_.Perennial.time.Time.wp_Equal rate.Limiter.wp_advance rate.Limit.wp_tokensFromDuration rate.Limit.wp_durationFromTokens
 
@@ -4940,7 +4940,7 @@ theorem rafthttp.wp_newStreamRoundTripper :
     rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG) :=
   rafthttp.newStreamRoundTripper.wp_proof transport.wp_NewTimeoutTransport
 
-theorem rate.wp_Every [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem rate.wp_Every :
     rate.Every.spec (GF := GF) (hG := hG) :=
   rate.Every.wp_proof _root_.Perennial.time.Duration.wp_Seconds
 

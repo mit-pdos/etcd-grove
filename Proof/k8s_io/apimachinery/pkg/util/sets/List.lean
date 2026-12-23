@@ -37,9 +37,6 @@ theorem List'.wp_proof (wp_UnsortedList : Set.UnsortedList.spec (GF := GF) (hG :
   ihave #Hsl : isPkgInit (PROP := IProp GF) pkg_id.slices $$ []
   · iPkgInit
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply wp_UnsortedList (T := go.string) $$ [$Hm] as %sl %ks ⟨Hm, Hks, %Hk⟩
   (try wp_auto)
   ihave #Hless := _root_.Perennial.slices.lessImplements_string_of (GF := GF) wp_Less

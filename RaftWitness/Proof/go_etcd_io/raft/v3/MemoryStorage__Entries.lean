@@ -35,8 +35,6 @@ theorem MemoryStorage.Entries.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer defer
   -- `ms.Lock()`: the method of the embedded `sync.Mutex`
-  wp_method_call
-  wp_call
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold memstorageInv at Hinv
@@ -74,8 +72,6 @@ theorem MemoryStorage.Entries.wp_proof
       intro Hc; rw [Hc] at Hle; omega
     have Hfl : uint.Z c.index' ≤ uint.Z σv.fl := Hcfl.resolve_left Hne
     try wp_auto
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hgs_inv HhardState Hents_f Hents Hents_cap Hcs_firstIndex Hcs_lastIndex Hcs_entries Hcs_term Hcs_snapshot Hcut_inv]
     · inext
       unfold memstorageInv memstorageFields
@@ -201,8 +197,6 @@ theorem MemoryStorage.Entries.wp_proof
     exact ⟨Hd0', Hd1'⟩
   wp_auto
   -- the deferred `ms.Unlock()`
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hgs_inv Hf Hcut_inv]
   · unfold memstorageInv
     iexists σL, c

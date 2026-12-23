@@ -52,13 +52,9 @@ theorem onDisk.k.wp_proof
   unfold bigOk at hfw
   wp_auto
   try wp_auto
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_first_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_first gx x fi $$ [Hx] as %u1 %Hu1
   · iframe Hx; ipureintro; exact hfi
   try wp_auto
-  try wp_auto
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_f_unfold.method_unfold]
   try wp_auto
   wp_apply wp_f gx x f $$ [Hx] as %u2 #Hu2
   · iframe Hx; ipureintro; exact hf

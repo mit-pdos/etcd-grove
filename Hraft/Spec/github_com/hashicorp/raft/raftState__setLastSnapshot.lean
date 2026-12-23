@@ -24,7 +24,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
-/-- `(*raftState).setLastSnapshot(si, st)`: Called through `*Raft` (promoted). Stores the last
+/-- `(*raftState).setLastSnapshot(si, st)`: On the `raftState` that the `*Raft` `r` embeds. Stores the last
 snapshot under `lastLock`, given `lastLockInv`'s facts for it: none, or a committed entry of term `st`
 at `si`, at most `lastApplied` (`applLb`), durable at `i` (`takeSnapshot`, from the configurations
 answer) or installed while `i` followed (`installSnapshot`, after its `setLastApplied`). -/
@@ -34,7 +34,7 @@ abbrev github_com.hashicorp.raft.raftState.setLastSnapshot.spec : Prop :=
      (⌜si = W64 0⌝ ∨ ∃ e : Entry, CIdx γ (uint.nat si) e ∗ ⌜e.term = uint.nat st⌝ ∗
        applLb rc (uint.nat si) ∗
        (durLb γ i (uint.nat si) ∨ snapFollow γ i (uint.nat si) (uint.nat st))) }}
-    (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setLastSnapshot")) (Val #si)) (Val #st))
+    (App (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"setLastSnapshot")) (Val #si)) (Val #st))
   {{ RET #(); True }}
 
 end spec

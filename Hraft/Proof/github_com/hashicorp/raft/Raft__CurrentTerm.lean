@@ -59,8 +59,6 @@ theorem github_com.hashicorp.raft.Raft.CurrentTerm.wp_proof
     wp_auto
     wp_method_call; wp_call
     try wp_auto
-    wp_method_call; wp_call
-    try wp_auto
     wp_apply_core sync.atomic.wp_LoadUint64_nc _ (DFrac.own 1) $$ [] [-]
     · iPkgInit
     iintro Hnc

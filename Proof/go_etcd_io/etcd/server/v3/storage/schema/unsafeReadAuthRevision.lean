@@ -5,6 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.unsafeReadAuthRevision
 public import Spec.encoding.binary.bigEndian__Uint64
+public import Perennial.Proof.encoding.binary.Base
 
 @[expose] public section
 
@@ -29,6 +30,10 @@ theorem schema.unsafeReadAuthRevision.wp_proof
     schema.unsafeReadAuthRevision.spec (GF := GF) (hG := hG) := by
   intro r H D hwf
   wp_start as ⟨#Hrd, HH⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨-, #Hbe, -⟩
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨-, -, -, -, -, -, -, ⟨%ab, #HAuth, -⟩, -, -, -, ⟨%sar, #HAR, #HARb⟩, -, -⟩
@@ -61,8 +66,9 @@ theorem schema.unsafeReadAuthRevision.wp_proof
       · iframe Hvs; ipureintro; rfl
       (try wp_auto)
       icases Hacc $$ HH with ⟨%dq, Hs, HHback⟩
-      have hU' := hU s v [] dq (hwf v hl)
-      rw [List.append_nil] at hU'
+      have hU' := fun be => hU be s v [] dq (hwf v hl)
+      simp only [List.append_nil] at hU'
+      (try wp_auto)
       wp_apply hU' $$ [$Hs] as Hs
       ihave HH := HHback $$ Hs
       (try wp_auto)

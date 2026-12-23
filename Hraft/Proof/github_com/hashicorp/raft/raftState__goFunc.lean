@@ -41,9 +41,6 @@ theorem github_com.hashicorp.raft.raftState.goFunc.wp_proof :
   ihave #Hrg := isRaft_rg r γ rc i $$ His
   unfold rgOk
   icases Hrg with ⟨%γwg, %γb, #Hwg, #Hinv, %HT⟩
-  wp_method_call; wp_call
-  wp_bind (App (Val raftState.goFunc.impl) (Val _))
-  wp_call
   wp_alloc_auto
   wp_pures
   wp_alloc_auto

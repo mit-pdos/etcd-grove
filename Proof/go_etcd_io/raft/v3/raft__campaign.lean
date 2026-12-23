@@ -12,8 +12,7 @@ joins are `wp_join`. `own_tracker_cfg_size` is the pure `ownTracker_cfg_size`;
 raft v3.7 (stage R4): each message is a fresh `*pb.Message`, built owned (`msgOwn_lit0` for the
 self-addressed response, `msgOwn_lit` with the `Context` bytes for a request; its cells
 `new(id)`, `new(term)`, `new(last.index)`, `new(last.term)` frozen); the request's type is
-`voteMsg.Enum()` on the local variable, Go's lifted method of `*MessageType`
-(`MessageType.wp_ptr_Enum_of`), the response's `voteRespMsgType(voteMsg).Enum()`. A new callee,
+`voteMsg.Enum()`, the response's `voteRespMsgType(voteMsg).Enum()`. A new callee,
 `raftpb.MessageType.Enum`; `send`'s `MsgSnap` premise discharged by the message type.
 -/
 module
@@ -92,21 +91,6 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [StorageModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
-
-/-- `(*MessageType).Enum` (`voteMsg.Enum()` on the local variable): the value method on `*l`, Go's
-method set of `*MessageType` (stage R4). -/
-private theorem MessageType.wp_ptr_Enum_of
-    (wp_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) (l : Loc) (x : raftpb.MessageType) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ (l ↦ x : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType raftpb.MessageType.ty @!! go!"Enum")) (Val #()))
-    {{ (p : Loc), RET #p; l ↦ x ∗ p ↦ x }} := by
-  wp_start as Hl
-  wp_auto
-  haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
-  wp_apply wp_Enum x
-  iintro %p Hp
-  iapply HΦ
-  iframe
 
 theorem raft.campaign.wp_proof
     (wp_raft_becomeCandidate : raft.becomeCandidate.spec (GF := GF) (hG := hG))
@@ -187,7 +171,8 @@ theorem raft.campaign.wp_proof
   -- `Config.Voters`, so it takes the tracker object; the call does not
   -- change it, and the struct is re-sealed right after.
   icases ownRaftPhysC_tracker_same c r id _ $$ Hphys with ⟨%tv, Htrkf, Htrk, Hback⟩
-  wp_apply (quorum.JointConfig.IDs.spec_trackerC wp_JointConfig_IDs) $$ [$Htrkf $Htrk] as %mref ⟨Htrkf, Hown, Hidm⟩
+  wp_auto
+  wp_apply (quorum.JointConfig.IDs.spec_trackerC wp_JointConfig_IDs) $$ [$Htrk] as %mref ⟨Hown, Hidm⟩
   obtain ⟨idm, hidm⟩ : ∃ idm, cfg = idm := ⟨_, rfl⟩
   have Hdomidm : domSet idm = cfg := by rw [← hidm]; exact domSet_gset cfg
   ihave Hidm : mref ↦$ idm $$ [Hidm]
@@ -413,7 +398,7 @@ theorem raft.campaign.wp_proof
       -- Index: new(last.index), LogTerm: new(last.term), Context: ctx}`, built owned
       imod cellRO_alloc $$ «$v0» with #cTo
       imod cellRO_alloc $$ «$v1» with #cTe
-      wp_apply MessageType.wp_ptr_Enum_of wp_MessageType_Enum $$ [$voteMsg] as %pty ⟨voteMsg, Hpty⟩
+      wp_apply wp_MessageType_Enum as %pty Hpty
       imod cellRO_alloc $$ Hpty with #cTy
       imod cellRO_alloc $$ «$v3» with #cIx
       imod cellRO_alloc $$ «$v4» with #cLt

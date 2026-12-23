@@ -27,8 +27,6 @@ theorem ConcurrentMap.IsEmptyV.wp_proof (wp_CountV : ConcurrentMap.CountV.spec (
     ConcurrentMap.IsEmptyV.spec (GF := GF) := fun m γ R => by
   wp_start as Hr
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply wp_CountV $$ [$Hr] as %c Hr
   iapply HΦ $$ Hr
 

@@ -265,9 +265,6 @@ theorem walDecFile_ok
     wp_method_call
     wp_call
     try wp_auto
-    wp_method_call
-    wp_call
-    try wp_auto
     rw [← hino]
     wp_apply wp_Stat f fd name (DFrac.own 1) (DFrac.own 1) (DFrac.own (1 : Qp).half) fl g.om
       $$ [Hf Hfd Hm] as %fi %err ⟨Hf, Hfd, Hm, Hres, -, #Hep⟩

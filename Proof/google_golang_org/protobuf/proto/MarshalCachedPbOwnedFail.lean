@@ -26,19 +26,13 @@ variable [google_golang_org.protobuf.proto.Assumptions]
 set_option goose.wp.extras true
 
 theorem proto.MarshalCachedPbOwnedFail.wp_proof : proto.MarshalCachedPbOwnedFail.spec (GF := GF) (hG := hG) := by
-  intro I hok O hown hfo o dq l c hm hs
+  intro I hok O hown hfo l c hm hs
   have hty := hok.1
-  wp_start as ⟨Ho, Hown⟩
+  wp_start as Hown
   ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
   ihave Hnilc := ownSliceCap_nil (V := w8) (GF := GF)
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (modelOf.wp_proofPb I hty l)
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (wp_modelMarshalCachedFail_owned I O hown hfo _ rfl rfl l c slice.nil [] hm (by simpa using hs))
     $$ [$Hown $Hnil $Hnilc] as %out %err ⟨Hown, -, -, %Herr⟩
   obtain ⟨i, rfl⟩ : ∃ i, err = GoInterface.ok i := by
@@ -49,12 +43,12 @@ theorem proto.MarshalCachedPbOwnedFail.wp_proof : proto.MarshalCachedPbOwnedFail
   · simp only [h0, decide_true]
     wp_auto
     iapply HΦ
-    iframe Ho Hown
+    iframe Hown
     ipureintro; exact Herr
   · simp only [h0, decide_false]
     wp_auto
     iapply HΦ
-    iframe Ho Hown
+    iframe Hown
     ipureintro; exact Herr
 
 end proof

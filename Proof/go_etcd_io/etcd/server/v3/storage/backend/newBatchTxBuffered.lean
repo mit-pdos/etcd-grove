@@ -49,8 +49,6 @@ theorem backend.newBatchTxBuffered.wp_proof
   -- `t.lock()`: the promoted `batchTx.lock`, `t.Mutex.Lock()` on the owned mutex
   wp_method_call
   wp_call
-  wp_method_call
-  wp_call
   try wp_auto
   wp_apply (wp_Mutex_Lock_own (muOf «$r0_ptr»)) $$ [Mutex] as Mutex
   · iexact Mutex

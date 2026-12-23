@@ -69,8 +69,7 @@ theorem partiallyEvaluateConditionsMapInternal.wp_proof
     ihave #HevC := condEvalOk_elim_b2 ci ctx data $$ (Heval $$ %ctx %data)
     wp_auto
     wp_apply HevC as %r #Hr
-    wp_apply (ConditionEvaluationResult.wp_ptr_IsUnevaluatable_of_b2
-      wp_ConditionEvaluationResult_IsUnevaluatable result_ptr (DFrac.own 1) r) $$ [$result] as result
+    wp_apply (wp_ConditionEvaluationResult_IsUnevaluatable r)
     by_cases hU : r.resultType' = W64 0
     · simp only [hU, _root_.decide_true]
       wp_auto
@@ -115,11 +114,11 @@ theorem partiallyEvaluateConditionsMapInternal.wp_proof
         · ipureintro; exact ⟨trivial, by simp [Dec.depth]⟩
       simp only [h20, _root_.decide_false, Bool.not_false]
       wp_auto
-      wp_apply (ConditionsMap.wp_ptr_AllowConditions_of_b2 wp_ConditionsMap_AllowConditions c_ptr
-        (DFrac.own 1) c al) $$ [$c] as %it ⟨c, #Hit⟩
+      wp_apply (wp_ConditionsMap_AllowConditions c al) as %it #Hit
       · iexact Hsa
       (try wp_auto)
-      wp_apply (wp_conditionsToAppliedErroredUnevaluated it al ev) as %r %es %us ⟨⟨%el, Hes, #Hel⟩, ⟨%ul, Hus, #Hul⟩⟩
+      wp_apply (wp_conditionsToAppliedErroredUnevaluated it al ev)
+        as %r %es %us ⟨⟨%el, Hes, #Hel⟩, ⟨%ul, Hus, #Hul⟩⟩
       · iframe #
       (try wp_auto)
       wp_apply wp_string_len r as -
@@ -183,11 +182,11 @@ theorem partiallyEvaluateConditionsMapInternal.wp_proof
         · ipureintro; exact ⟨trivial, by simp [Dec.depth]⟩
     simp only [h10, _root_.decide_false, Bool.not_false]
     wp_auto
-    wp_apply (ConditionsMap.wp_ptr_NoOpinionConditions_of_b2 wp_ConditionsMap_NoOpinionConditions c_ptr
-      (DFrac.own 1) c no) $$ [$c] as %it ⟨c, #Hit⟩
+    wp_apply (wp_ConditionsMap_NoOpinionConditions c no) as %it #Hit
     · iexact Hsn
     (try wp_auto)
-    wp_apply (wp_conditionsToAppliedErroredUnevaluated it no ev) as %r %es %us ⟨⟨%el, Hes, #Hel⟩, ⟨%ul, Hus, #Hul⟩⟩
+    wp_apply (wp_conditionsToAppliedErroredUnevaluated it no ev)
+      as %r %es %us ⟨⟨%el, Hes, #Hel⟩, ⟨%ul, Hus, #Hul⟩⟩
     · iframe #
     (try wp_auto)
     wp_apply wp_string_len r as -
@@ -214,11 +213,11 @@ theorem partiallyEvaluateConditionsMapInternal.wp_proof
             · ipureintro; exact ⟨trivial, by simp [Dec.depth]⟩
           simp only [h20, _root_.decide_false, Bool.not_false]
           wp_auto
-          wp_apply (ConditionsMap.wp_ptr_AllowConditions_of_b2 wp_ConditionsMap_AllowConditions c_ptr
-            (DFrac.own 1) c al) $$ [$c] as %it ⟨c, #Hit⟩
+          wp_apply (wp_ConditionsMap_AllowConditions c al) as %it #Hit
           · iexact Hsa
           (try wp_auto)
-          wp_apply (wp_conditionsToAppliedErroredUnevaluated it al ev) as %r %es %us ⟨⟨%el, Hes, #Hel⟩, ⟨%ul, Hus, #Hul⟩⟩
+          wp_apply (wp_conditionsToAppliedErroredUnevaluated it al ev)
+            as %r %es %us ⟨⟨%el, Hes, #Hel⟩, ⟨%ul, Hus, #Hul⟩⟩
           · iframe #
           (try wp_auto)
           wp_apply wp_string_len r as -
@@ -320,11 +319,11 @@ theorem partiallyEvaluateConditionsMapInternal.wp_proof
       · ipureintro; exact ⟨trivial, by simp [Dec.depth]⟩
   simp only [h00, _root_.decide_false, Bool.not_false]
   wp_auto
-  wp_apply (ConditionsMap.wp_ptr_DenyConditions_of_b2 wp_ConditionsMap_DenyConditions c_ptr
-    (DFrac.own 1) c dn) $$ [$c] as %it ⟨c, #Hit⟩
+  wp_apply (wp_ConditionsMap_DenyConditions c dn) as %it #Hit
   · iexact Hsd
   (try wp_auto)
-  wp_apply (wp_conditionsToAppliedErroredUnevaluated it dn ev) as %r %es %us ⟨⟨%el, Hes, #Hel⟩, ⟨%ul, Hus, #Hul⟩⟩
+  wp_apply (wp_conditionsToAppliedErroredUnevaluated it dn ev)
+    as %r %es %us ⟨⟨%el, Hes, #Hel⟩, ⟨%ul, Hus, #Hul⟩⟩
   · iframe #
   (try wp_auto)
   wp_apply wp_string_len r as -
@@ -354,11 +353,11 @@ theorem partiallyEvaluateConditionsMapInternal.wp_proof
             · ipureintro; exact ⟨trivial, by simp [Dec.depth]⟩
           simp only [h20, _root_.decide_false, Bool.not_false]
           wp_auto
-          wp_apply (ConditionsMap.wp_ptr_AllowConditions_of_b2 wp_ConditionsMap_AllowConditions c_ptr
-            (DFrac.own 1) c al) $$ [$c] as %it ⟨c, #Hit⟩
+          wp_apply (wp_ConditionsMap_AllowConditions c al) as %it #Hit
           · iexact Hsa
           (try wp_auto)
-          wp_apply (wp_conditionsToAppliedErroredUnevaluated it al ev) as %r %es %us ⟨⟨%el, Hes, #Hel⟩, ⟨%ul, Hus, #Hul⟩⟩
+          wp_apply (wp_conditionsToAppliedErroredUnevaluated it al ev)
+            as %r %es %us ⟨⟨%el, Hes, #Hel⟩, ⟨%ul, Hus, #Hul⟩⟩
           · iframe #
           (try wp_auto)
           wp_apply wp_string_len r as -
@@ -422,11 +421,11 @@ theorem partiallyEvaluateConditionsMapInternal.wp_proof
             · ipureintro; exact ⟨trivial, by simp [Dec.depth]⟩
         simp only [h10, _root_.decide_false, Bool.not_false]
         wp_auto
-        wp_apply (ConditionsMap.wp_ptr_NoOpinionConditions_of_b2 wp_ConditionsMap_NoOpinionConditions c_ptr
-          (DFrac.own 1) c no) $$ [$c] as %it ⟨c, #Hit⟩
+        wp_apply (wp_ConditionsMap_NoOpinionConditions c no) as %it #Hit
         · iexact Hsn
         (try wp_auto)
-        wp_apply (wp_conditionsToAppliedErroredUnevaluated it no ev) as %r %es %us ⟨⟨%el, Hes, #Hel⟩, ⟨%ul, Hus, #Hul⟩⟩
+        wp_apply (wp_conditionsToAppliedErroredUnevaluated it no ev)
+          as %r %es %us ⟨⟨%el, Hes, #Hel⟩, ⟨%ul, Hus, #Hul⟩⟩
         · iframe #
         (try wp_auto)
         wp_apply wp_string_len r as -
@@ -453,11 +452,11 @@ theorem partiallyEvaluateConditionsMapInternal.wp_proof
                 · ipureintro; exact ⟨trivial, by simp [Dec.depth]⟩
               simp only [h20, _root_.decide_false, Bool.not_false]
               wp_auto
-              wp_apply (ConditionsMap.wp_ptr_AllowConditions_of_b2 wp_ConditionsMap_AllowConditions c_ptr
-                (DFrac.own 1) c al) $$ [$c] as %it ⟨c, #Hit⟩
+              wp_apply (wp_ConditionsMap_AllowConditions c al) as %it #Hit
               · iexact Hsa
               (try wp_auto)
-              wp_apply (wp_conditionsToAppliedErroredUnevaluated it al ev) as %r %es %us ⟨⟨%el, Hes, #Hel⟩, ⟨%ul, Hus, #Hul⟩⟩
+              wp_apply (wp_conditionsToAppliedErroredUnevaluated it al ev)
+                as %r %es %us ⟨⟨%el, Hes, #Hel⟩, ⟨%ul, Hus, #Hul⟩⟩
               · iframe #
               (try wp_auto)
               wp_apply wp_string_len r as -

@@ -33,6 +33,7 @@ public import Proof.internal.poll.Init
 public import Proof.io.fs.Init
 public import Proof.syscall.Init
 public import Proof.os.Models
+public import Perennial.Proof.sync.Link
 public import Perennial.Proof.errors.NewVar
 public import Proof.runtime.PkgInitExt
 

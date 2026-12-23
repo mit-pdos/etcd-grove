@@ -31,17 +31,17 @@ adds is (it skips `NodeId == 0`): the premise `0 ∉ c.outgoing` makes the check
 old statement holds. (Without it an outgoing voter `0` would now be kept: the one place the
 witness-free behaviour differs, unreachable through `confchange`.) -/
 abbrev confchange.Changer.LeaveJoint.spec : Prop :=
-  ∀ (p : Loc) (chg : confchange.Changer) (c : CfgM) (prs : GMap w64 Loc)
-    (pvs : GMap w64 tracker.Progress) (dq dqc dqm dqp : DFrac),
+  ∀ (chg : confchange.Changer) (c : CfgM) (prs : GMap w64 Loc)
+    (pvs : GMap w64 tracker.Progress) (dqc dqm dqp : DFrac),
   W64 0 ∉ c.outgoing →
   -- (2026-10-20, witness support) at a configuration without a witness (a joint configuration
   -- with a witness is outside the model)
   c.wit = W64 0 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗ ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs }}
-    (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"LeaveJoint")) (Val #()))
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs }}
+    (App (Val (chg @!! confchange.Changer.ty @!! go!"LeaveJoint")) (Val #()))
   {{ (cfg : tracker.Config) (trk : Loc) (err : GoInterface),
       RET (PairV (PairV #cfg #trk) #err);
-      p ↦{dq} chg ∗ ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs ∗
+      ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs ∗
       ownResult chg pvs (leaveJointM { cfg := c, prs := flagsOf pvs }) cfg trk err }}
 
 end spec

@@ -79,9 +79,6 @@ theorem storeIndex.addIndexers.wp_proof
       ← GMap.size_eq_dom_list_length]
     exact hsz
   wp_apply (wp_List nk (DFrac.own 1) (sets.keysOf nfv) hsz') $$ [$Hnk] as %sl %ks ⟨Hnk, Hks, %Hk⟩
-  wp_method_call
-  wp_call
-  (try wp_auto)
   wp_apply (wp_HasAny (T := go.string) ok (DFrac.own 1) (sets.keysOf fv) sl (DFrac.own 1) ks)
     $$ [$Hok $Hks] as ⟨Hok, Hks⟩
   have hiff : (∃ k, k ∈ ks ∧ (Option.map (fun _ => sets.present) (fv !! k)).isSome = true) ↔
@@ -99,9 +96,6 @@ theorem storeIndex.addIndexers.wp_proof
       · simpa using h1
   by_cases hc : nameClash fv nfv
   · rw [decide_eq_true (hiff.2 hc)]
-    (try wp_auto)
-    wp_method_call
-    wp_call
     (try wp_auto)
     wp_apply (wp_Intersection (T := go.string) ok nk (DFrac.own 1) (DFrac.own 1)) $$ [$Hok $Hnk]
       as %r ⟨Hok, Hnk, %sr, Hr⟩

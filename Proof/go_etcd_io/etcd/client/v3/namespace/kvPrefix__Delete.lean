@@ -93,7 +93,7 @@ theorem kvPrefix.Delete.wp_proof
   icases Hout with (⟨%Herr, %m, Hm, Hst⟩ | ⟨%Herr, #Hke⟩)
   · subst Herr
     try wp_auto
-    wp_apply wp_RDel $$ [$r] as r
+    wp_apply wp_RDel
     try wp_auto
     icases (delStOk_keys (GF := GF) (p ++ q) (opDeleteModel key opts) Q m) $$ Hst with ⟨Hst, %Hkeys⟩
     iunfold delRespMsgK at Hm

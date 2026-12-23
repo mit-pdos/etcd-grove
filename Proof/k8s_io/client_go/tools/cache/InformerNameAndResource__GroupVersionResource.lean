@@ -27,13 +27,10 @@ variable [package_sem : k8s_io.client_go.tools.cache.Assumptions]
 
 theorem InformerNameAndResource.GroupVersionResource.wp_proof :
     InformerNameAndResource.GroupVersionResource.spec (GF := GF) (hG := hG) := by
-  intro l dq n
-  wp_start as Hl
-  (try wp_auto)
-  wp_method_call
-  wp_call
-  (try wp_auto)
-  iapply HΦ; iframe
+  intro n
+  wp_start
+  wp_auto
+  iapply HΦ; itrivial
 
 end proof
 

@@ -82,8 +82,6 @@ theorem State.Electing.wp_proof
   simp only [pure_ok, Except.ok.injEq] at hx3
   subst hx3
   try wp_auto
-  rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
-  wp_auto
   wp_apply wp_Has g.Ready' s.ready n $$ [HReady]
   · iexact HReady
   cases hr : s.ready.has n

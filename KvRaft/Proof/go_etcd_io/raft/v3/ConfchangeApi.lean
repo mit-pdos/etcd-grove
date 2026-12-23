@@ -239,46 +239,46 @@ abbrev confchange.Restore.apiSpec : Prop :=
 and changes `l`; not `LeaveJoint`'s empty `Auto` change; `ConfChangeV2.EnterJoint` says no):
 `applyGo`'s answer, a pair at its membership or an error. The tracker is only read. -/
 abbrev confchange.Changer.Simple.apiSpec : Prop :=
-  ∀ (p : Loc) (chg : confchange.Changer) (m : Membership) (o : ConfChangeIM) (t : w32)
-    (l : List ConfChangeSingleM) (al : Bool) (ccs : GoSlice) (ls : List Loc) (dq dqs : DFrac),
+  ∀ (chg : confchange.Changer) (m : Membership) (o : ConfChangeIM) (t : w32)
+    (l : List ConfChangeSingleM) (al : Bool) (ccs : GoSlice) (ls : List Loc) (dqs : DFrac),
   ccV2Of o = (t, l) → ¬ (t = W32 0 ∧ l = []) → enterJointOf t l.length = some (al, false) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗
       ccs ↦*{dqs} ls ∗ ([∗list] q;c ∈ ls;l, ccsRO q c) ∗ ownTrackerM chg.Tracker' (some m) }}
-    (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"Simple")) (Val #ccs))
+    (App (Val (chg @!! confchange.Changer.ty @!! go!"Simple")) (Val #ccs))
   {{ (cfg : tracker.Config) (prs : Loc) (err : GoInterface),
       RET (PairV (PairV #cfg #prs) #err);
-      p ↦{dq} chg ∗ ccs ↦*{dqs} ls ∗ ownTrackerM chg.Tracker' (some m) ∗
+      ccs ↦*{dqs} ls ∗ ownTrackerM chg.Tracker' (some m) ∗
       ((∃ m', ⌜err = interface.nil ∧ Membership.applyGo o m = some m'⌝ ∗ ownCfgPairM cfg prs m') ∨
         ⌜err ≠ interface.nil ∧ Membership.applyGo o m = none⌝) }}
 
 /-- `chg.EnterJoint(autoLeave, ccs...)`, as raft's dispatch calls it for the change `o`
 (`ConfChangeV2.EnterJoint` says `(autoLeave, true)`): `applyGo`'s answer. -/
 abbrev confchange.Changer.EnterJoint.apiSpec : Prop :=
-  ∀ (p : Loc) (chg : confchange.Changer) (m : Membership) (o : ConfChangeIM) (t : w32)
+  ∀ (chg : confchange.Changer) (m : Membership) (o : ConfChangeIM) (t : w32)
     (l : List ConfChangeSingleM) (autoLeave : Bool) (ccs : GoSlice) (ls : List Loc)
-    (dq dqs : DFrac),
+    (dqs : DFrac),
   ccV2Of o = (t, l) → enterJointOf t l.length = some (autoLeave, true) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗
       ccs ↦*{dqs} ls ∗ ([∗list] q;c ∈ ls;l, ccsRO q c) ∗ ownTrackerM chg.Tracker' (some m) }}
-    (App (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"EnterJoint"))
+    (App (App (Val (chg @!! confchange.Changer.ty @!! go!"EnterJoint"))
       (Val #autoLeave)) (Val #ccs))
   {{ (cfg : tracker.Config) (prs : Loc) (err : GoInterface),
       RET (PairV (PairV #cfg #prs) #err);
-      p ↦{dq} chg ∗ ccs ↦*{dqs} ls ∗ ownTrackerM chg.Tracker' (some m) ∗
+      ccs ↦*{dqs} ls ∗ ownTrackerM chg.Tracker' (some m) ∗
       ((∃ m', ⌜err = interface.nil ∧ Membership.applyGo o m = some m'⌝ ∗ ownCfgPairM cfg prs m') ∨
         ⌜err ≠ interface.nil ∧ Membership.applyGo o m = none⌝) }}
 
 /-- `chg.LeaveJoint()`, as raft's dispatch calls it for the change `o` (an empty `Auto` change):
 `applyGo`'s answer. -/
 abbrev confchange.Changer.LeaveJoint.apiSpec : Prop :=
-  ∀ (p : Loc) (chg : confchange.Changer) (m : Membership) (o : ConfChangeIM) (dq : DFrac),
+  ∀ (chg : confchange.Changer) (m : Membership) (o : ConfChangeIM),
   ccV2Of o = (W32 0, []) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗
       ownTrackerM chg.Tracker' (some m) }}
-    (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"LeaveJoint")) (Val #()))
+    (App (Val (chg @!! confchange.Changer.ty @!! go!"LeaveJoint")) (Val #()))
   {{ (cfg : tracker.Config) (prs : Loc) (err : GoInterface),
       RET (PairV (PairV #cfg #prs) #err);
-      p ↦{dq} chg ∗ ownTrackerM chg.Tracker' (some m) ∗
+      ownTrackerM chg.Tracker' (some m) ∗
       ((∃ m', ⌜err = interface.nil ∧ Membership.applyGo o m = some m'⌝ ∗ ownCfgPairM cfg prs m') ∨
         ⌜err ≠ interface.nil ∧ Membership.applyGo o m = none⌝) }}
 

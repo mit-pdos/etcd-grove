@@ -6,6 +6,7 @@ The dialing phase of `ConnectToPeers` (package-internal): the listener goroutine
 -/
 module
 
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Log
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Interface.LibDeps
 public import Net.Proof.net.ConnIo
 public import Proof.bufio.Own
