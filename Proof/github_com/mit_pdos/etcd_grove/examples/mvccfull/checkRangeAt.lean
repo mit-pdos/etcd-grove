@@ -5,12 +5,17 @@ otherwise the match loop over the run's keys gives `matchKeys` (`Model.lean`), w
 answers (`answers_keys_eq_match`), so the count and the key-values are the contract's. -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.mvccfull.checkRangeAt
 public import Spec.github_com.mit_pdos.etcd_grove.examples.mvccfull.check
 public import Spec.github_com.mit_pdos.etcd_grove.examples.mvccfull.inRange
 public import Spec.github_com.mit_pdos.etcd_grove.examples.mvccfull.checkKV
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

@@ -152,31 +152,12 @@ theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt
   wp_auto_lc 1
   -- the request `&ClusterMemberAttrSetRequest{Member_ID: lid, MemberAttributes: &Attributes{name, sl}}`,
   -- read-only
-  ihave ⟨Hv1, %Hv1nn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$v1»
-  ihave ⟨Hr0, %Hr0nn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$r0»
-  iStructNamedSuffix Hv1 "A"
-  iStructNamedSuffix Hr0 "R"
-  ipersist NameA
-  ipersist ClientUrlsA
-  ipersist Member_IDR
-  ipersist MemberAttributesR
-  ipersist unknownFieldsA
-  ipersist unknownFieldsR
-  ihave #HufA := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.membershippb.Attributes _ _ rfl $$ unknownFieldsA
-  ihave #HufR := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.membershippb.ClusterMemberAttrSetRequest _ _ rfl $$ unknownFieldsR
-  ihave #Hmuf : apply.memberAttrUfIs «$r0_ptr» $$ []
-  · iunfold apply.memberAttrUfIs
-    iframe HufR
-    iexists _
-    iframe MemberAttributesR HufA
-  iclear unknownFieldsA unknownFieldsR
-  ihave #Hmas : apply.memberAttrSetIs «$r0_ptr» ⟨lid, name, urls⟩ $$ []
-  · iunfold apply.memberAttrSetIs
-    isplitr
-    · ipureintro; exact Hr0nn
-    iexists «$v1_ptr», sl
-    iframe #
-    ipureintro; exact Hv1nn
+  imod EtcdPb.attrs_freeze_lit _ _ DFrac.discard urls ⊤ $$ [«$v1»] with #HaF
+  · iframe «$v1»; isplitr; · ipureintro; rfl
+    iexact Hsl
+  imod EtcdPb.clusterMemberAttrSetReq_freeze_lit _ _ ⟨name, urls, []⟩ ⊤ $$ [«$r0»] with #HrF
+  · iframe «$r0»; isplitr; · ipureintro; rfl
+    iexact HaF
   -- `lg := s.Logger()`, with a slot of `lgMu`'s pool
   imod raftPool_borrowL (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hlc1 G1] with ⟨Hlr, Hloan⟩
   · iframe Hlc1 G1; iexact HrP
@@ -289,65 +270,17 @@ theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt
   · iintro !> -; iexact Htk
   (try wp_auto)
   -- `&pb.InternalRaftRequest{ClusterMemberAttrSet: req}`, every field but `Header` read-only
-  ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
-  iStructNamed Hirr
-  ipersist ID
-  ipersist Range
-  ipersist Put
-  ipersist DeleteRange
-  ipersist Txn
-  ipersist Compaction
-  ipersist LeaseGrant
-  ipersist LeaseRevoke
-  ipersist Alarm
-  ipersist LeaseCheckpoint
-  ipersist LeaseRevokeClaim
-  ipersist LeasePrimary
-  ipersist AuthEnable
-  ipersist AuthDisable
-  ipersist AuthStatus
-  ipersist Authenticate
-  ipersist AuthUserAdd
-  ipersist AuthUserDelete
-  ipersist AuthUserGet
-  ipersist AuthUserChangePassword
-  ipersist AuthUserGrantRole
-  ipersist AuthUserRevokeRole
-  ipersist AuthUserList
-  ipersist AuthRoleList
-  ipersist AuthRoleAdd
-  ipersist AuthRoleDelete
-  ipersist AuthRoleGet
-  ipersist AuthRoleGrantPermission
-  ipersist AuthRoleRevokePermission
-  ipersist ClusterVersionSet
-  ipersist ClusterMemberAttrSet
-  ipersist DowngradeInfoSet
-  ipersist DowngradeVersionTest
-  ipersist unknownFields
-  ihave #Hpu0 := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
-  ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) $$ []
-  · iunfold irrNoHdrIs
-    isplitr
-    · simp only [irrMemberAttrSet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-      isplitr
-      · ipureintro; exact Hirrn
-      isplitr
-      · have h0 : (W64 0 : w64) = 0 := by decide
-        rw [h0]; iexact ID
-      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-      iexists _; iframe #; try (ipureintro; simp)
-    -- every `unknownFields` (F1's fix): the request's own, then each field's
-    iunfold apply.irrUfNoHdrIs
-    simp only [irrMemberAttrSet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-    isplitr
-    · iexact Hpu0
-    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-    iexists _; iframe #; try (ipureintro; simp)
+  ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with clusterMemberAttrSet := some ⟨lid, some ⟨name, urls, []⟩, []⟩ } _ (irrMemberAttrSet ⟨lid, name, urls⟩)
+    ⟨nofun, nofun, nofun, nofun, fun m h => by cases h; rfl, nofun⟩ rfl $$ [«$a1»]
+  · iframe «$a1»
+    isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+    simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
+    repeat (isplitr; · first | (ipureintro; trivial) | (iExactEq HrF; rfl))
+    first | (ipureintro; trivial) | (iExactEq HrF; rfl)
   imod HNR with Hid
   -- `s.raftRequest(ctx, …)`, with the monitors' permission for the request
   wp_apply hRR s E ρ cctx { cd with Deadline := some dl, PDone := iprop(True), Done_gn := γc } tok «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) (fun _ => publishResult floor H) iprop(True)
-      log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Header]
+      log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Hirr]
     as %resp %err ⟨Hlt, HRD, Hpub⟩
   · iframe; iframe #
     isplit

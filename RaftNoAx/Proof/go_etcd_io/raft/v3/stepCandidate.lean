@@ -4,6 +4,7 @@ Port of election_proof/proof_stepCandidate.v.
 -/
 module
 
+public import Proof.AbstractBullets
 public import RaftNoAx.Spec.go_etcd_io.raft.v3.stepCandidate
 public import RaftNoAx.Spec.go_etcd_io.raft.v3.raft__poll
 public import RaftNoAx.Spec.go_etcd_io.raft.v3.raft__becomeLeader
@@ -22,6 +23,10 @@ public import RaftNoAx.Proof.go_etcd_io.raft.v3.TracedUntracedStep
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.TracedUntracedSend
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -3% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

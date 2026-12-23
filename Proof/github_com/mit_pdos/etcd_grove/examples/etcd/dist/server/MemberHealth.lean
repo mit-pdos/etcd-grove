@@ -39,9 +39,9 @@ variable [http_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptio
 /-- The member stays as it is, and its server's facts are the health checks', with the pools their reads borrow from. -/
 theorem memberUpAt_healthRead (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
     (γn : NetNames GF) (id : w64) (m : lease.Mode) (γl : GName) (ready : Bool) (high : List EntryModel)
-    (Ready : apply.AEnv GF → IProp GF) (df : Option (Loc → apply.AEnv GF → IProp GF)) (pub : Bool) :
-    memberUpAt (GF := GF) au K s ρ E₀ lg γn id m γl ready high Ready df pub ⊢
-      memberUpAt au K s ρ E₀ lg γn id m γl ready high Ready df pub ∗
+    (Ready : apply.AEnv GF → IProp GF) (df : Option (Loc → apply.AEnv GF → IProp GF)) (pub wt : Bool) :
+    memberUpAt (GF := GF) au K s ρ E₀ lg γn id m γl ready high Ready df pub wt ⊢
+      memberUpAt au K s ρ E₀ lg γn id m γl ready high Ready df pub wt ∗
       ∃ (E : apply.AEnv GF) (γw : GName), ⌜envAgree E E₀ ∧ ρ.kv.au = au⌝ ∗
         etcdhttp.healthReadSrv s E { ρ with wait := γw } ρ.rd ∗ srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd := by
   cases df

@@ -50,6 +50,14 @@ import (
 // isWatchPermitted), nor any serializable read (served from the member's state as it is), nor a
 // write's absence from the history (an error is an unknown outcome: a refused-looking Put sent before
 // a later grant may be applied after it).
+//
+// After each step it also asks for the auth state, as root through q (a client of eps[1 mod k], not the
+// member the administration requests go to), and is a panic if an answer is not what the steps made
+// (aaAnswers): UserList, RoleList, UserGet w, RoleGet rw and AuthStatus are entries of the log like the
+// administration requests (v3_server.go), answered from the answering member's own store when it applies
+// them. Twice it asks them of a principal that may not (aaNotAdmin). UserGrantRole root root needs no role
+// root (store.go), so RoleList never has it. The lists are compared in any order. Of AuthStatus only Enabled
+// is checked.
 const (
 	aaPrefix = "au/"
 	aaEnd    = "au0" // the end of the prefix au/ ('/' + 1)
@@ -145,6 +153,86 @@ func aaPwRefused(addr string, name string, pw string, step string) {
 	}
 }
 
+// aaState is what the steps so far made: whether user w exists and has role rw, whether role rw exists and
+// has the permission on [aaPrefix, aaEnd), and whether auth is on.
+type aaState struct {
+	user, held, role, perm, on bool
+}
+
+// aaNames reports whether got is always, and extra if more, each once, in any order.
+func aaNames(got []string, always string, extra string, more bool) bool {
+	if !more {
+		return len(got) == 1 && got[0] == always
+	}
+	return len(got) == 2 && (got[0] == always && got[1] == extra || got[0] == extra && got[1] == always)
+}
+
+// aaWrong is the panic of an answer to req, after step, that is not what the steps made.
+func aaWrong(req string, step string) {
+	panic("dist authAdmin: " + req + " after " + step + " is not what the administration requests made")
+}
+
+// aaAnswers asks q, root's client, for the auth state, after step's administration request returned, and
+// panics if an answer is not s; it reports whether every request that has an answer in s returned it. A
+// UserGet of a deleted user and a RoleGet of a deleted role have none: they must not succeed, and why they
+// failed is not checked.
+func aaAnswers(q *clientv3.Client, step string, s aaState) bool {
+	ok := aaReq(func(ctx context.Context) error {
+		r, err := q.Auth.UserList(ctx)
+		if err == nil && !aaNames(r.Users, "root", aaUser, s.user) {
+			aaWrong("UserList", step)
+		}
+		return err
+	})
+	ok = aaReq(func(ctx context.Context) error {
+		r, err := q.Auth.RoleList(ctx)
+		if err == nil && (s.role && !aaNames(r.Roles, aaRole, "", false) || !s.role && len(r.Roles) != 0) {
+			aaWrong("RoleList", step)
+		}
+		return err
+	}) && ok
+	got := aaReq(func(ctx context.Context) error {
+		r, err := q.Auth.UserGet(ctx, aaUser)
+		if err == nil && (!s.user || s.held && !aaNames(r.Roles, aaRole, "", false) || !s.held && len(r.Roles) != 0) {
+			aaWrong("UserGet", step)
+		}
+		return err
+	})
+	ok = (got || !s.user) && ok
+	got = aaReq(func(ctx context.Context) error {
+		r, err := q.Auth.RoleGet(ctx, aaRole)
+		if err == nil && (!s.role || s.perm && !aaPerm(r) || !s.perm && len(r.Perm) != 0) {
+			aaWrong("RoleGet", step)
+		}
+		return err
+	})
+	ok = (got || !s.role) && ok
+	return aaReq(func(ctx context.Context) error {
+		r, err := q.Auth.AuthStatus(ctx)
+		if err == nil && r.Enabled != s.on {
+			aaWrong("AuthStatus", step)
+		}
+		return err
+	}) && ok
+}
+
+// aaPerm reports whether r is the one permission READWRITE on [aaPrefix, aaEnd).
+func aaPerm(r *clientv3.AuthRoleGetResponse) bool {
+	return len(r.Perm) == 1 && r.Perm[0].PermType == clientv3.PermReadWrite &&
+		string(r.Perm[0].Key) == aaPrefix && string(r.Perm[0].RangeEnd) == aaEnd
+}
+
+// aaNotAdmin panics unless UserList, RoleList, a UserGet of another user and a RoleGet of a role it does
+// not have, through cli, all fail: who has not the role root, and auth is on.
+func aaNotAdmin(cli *clientv3.Client, who string) {
+	if aaReq(func(ctx context.Context) error { _, err := cli.Auth.UserList(ctx); return err }) ||
+		aaReq(func(ctx context.Context) error { _, err := cli.Auth.RoleList(ctx); return err }) ||
+		aaReq(func(ctx context.Context) error { _, err := cli.Auth.UserGet(ctx, "root"); return err }) ||
+		aaReq(func(ctx context.Context) error { _, err := cli.Auth.RoleGet(ctx, aaRole); return err }) {
+		panic("dist authAdmin: " + who + ", not an administrator, was told the auth state")
+	}
+}
+
 // RunAuthAdmin is the authAdmin workload (above), against the members' client endpoints eps.
 func RunAuthAdmin(eps []string, ready func()) Result {
 	k := len(eps)
@@ -162,6 +250,10 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 	if err != nil {
 		return ended("authAdmin: root's client failed to connect")
 	}
+	q, err := newUserClient(a1, "root", rootPw)
+	if err != nil {
+		return ended("authAdmin: q's client failed to connect")
+	}
 	ready()
 	used := 0
 
@@ -176,6 +268,9 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 		return ended("authAdmin: w's client failed to connect")
 	}
 	used += aaUse(w, "w", false, "w/u2")
+	if !aaAnswers(q, "UserGrantRole", aaState{user: true, held: true, role: true, perm: true, on: true}) {
+		return ended("authAdmin: the auth queries after UserGrantRole failed")
+	}
 	if !aaReq(func(ctx context.Context) error {
 		_, err := root.Auth.RoleRevokePermission(ctx, aaRole, aaPrefix, aaEnd)
 		return err
@@ -183,6 +278,9 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 		return ended("authAdmin: RoleRevokePermission failed")
 	}
 	aaRevoked(w, "w", "RoleRevokePermission", "w/r2")
+	if !aaAnswers(q, "RoleRevokePermission", aaState{user: true, held: true, role: true, on: true}) {
+		return ended("authAdmin: the auth queries after RoleRevokePermission failed")
+	}
 
 	// 3. the role revoked from the user
 	if !aaGrant(root, false) {
@@ -193,6 +291,10 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 		return ended("authAdmin: UserRevokeRole failed")
 	}
 	aaRevoked(w, "w", "UserRevokeRole", "w/r3")
+	aaNotAdmin(w, "w")
+	if !aaAnswers(q, "UserRevokeRole", aaState{user: true, role: true, perm: true, on: true}) {
+		return ended("authAdmin: the auth queries after UserRevokeRole failed")
+	}
 
 	// 4. the role deleted
 	if !aaGrantUser(root) {
@@ -203,6 +305,9 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 		return ended("authAdmin: RoleDelete failed")
 	}
 	aaRevoked(w, "w", "RoleDelete", "w/r4")
+	if !aaAnswers(q, "RoleDelete", aaState{user: true, on: true}) {
+		return ended("authAdmin: the auth queries after RoleDelete failed")
+	}
 
 	// 5. the password changed
 	if !aaGrant(root, true) || !aaGrantUser(root) {
@@ -216,6 +321,9 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 		return ended("authAdmin: UserChangePassword failed")
 	}
 	aaPwRefused(a1, aaUser, aaPw1, "UserChangePassword")
+	if !aaAnswers(q, "UserChangePassword", aaState{user: true, held: true, role: true, perm: true, on: true}) {
+		return ended("authAdmin: the auth queries after UserChangePassword failed")
+	}
 
 	// 6. the user deleted
 	w2, err := newUserClient(a2, aaUser, aaPw2)
@@ -227,6 +335,9 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 		return ended("authAdmin: UserDelete failed")
 	}
 	aaRevoked(w2, "w2", "UserDelete", "w/r6")
+	if !aaAnswers(q, "UserDelete", aaState{role: true, perm: true, on: true}) {
+		return ended("authAdmin: the auth queries after UserDelete failed")
+	}
 
 	// 7. auth toggled off and on: a client with no credentials
 	if !aaReq(func(ctx context.Context) error { _, err := root.Auth.AuthDisable(ctx); return err }) {
@@ -237,9 +348,16 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 		return ended("authAdmin: anon's client failed to connect")
 	}
 	used += aaUse(anon, "anon", true, "anon/u7")
+	if !aaAnswers(q, "AuthDisable", aaState{role: true, perm: true}) {
+		return ended("authAdmin: the auth queries after AuthDisable failed")
+	}
 	if !aaReq(func(ctx context.Context) error { _, err := root.Auth.AuthEnable(ctx); return err }) {
 		return ended("authAdmin: AuthEnable failed")
 	}
 	aaRevoked(anon, "anon", "AuthEnable", "anon/r7")
+	aaNotAdmin(anon, "anon")
+	if !aaAnswers(q, "the last AuthEnable", aaState{role: true, perm: true, on: true}) {
+		return ended("authAdmin: the auth queries after the last AuthEnable failed")
+	}
 	return Result{Checked: true, Note: "permitted requests returned: " + strconv.Itoa(used) + " of 12"}
 }

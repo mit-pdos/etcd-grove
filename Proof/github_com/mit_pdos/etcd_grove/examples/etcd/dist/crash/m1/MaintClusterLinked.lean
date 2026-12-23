@@ -63,7 +63,7 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
           ⌜ServerStart m σ⌝ -∗
           Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
           ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L)) := by
-  have hcs := clusterStartDCC_R_lx_at_input input d Hd hlx boot Hbf Henv Hfips Hmux Hrb
+  have hcs := clusterStartDCC_R_lx_at_input (wt := false) input d Hd hlx boot Hbf Henv Hfips Hmux Hrb
     (fun c i => Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i))
     kf (withHealth d kf (maintAddrAt (GF := etcdDistGF) kf))
     (addrsSet_withHealth d Hd.idsNodup.1 kf _ (maintClientsAt_start kf)) (withHealth_member d Hd.idsNodup.1 kf _) (some server.liveDfAt)

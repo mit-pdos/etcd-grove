@@ -34,12 +34,11 @@ variable [sem : go.Semantics]
 -- `srvRevokesLeases` (the cluster revokes leases): `RevokeCtx.lean` (2026-11-06, revoke-open: the
 -- revocation's spec, below this module, names it).
 
-/-- **A decoded `*pb.LeaseRevokeRequest` `r`**: not `null` (the proposal's `LeaseRevoke` field
-needs it, `apply.leaseRevokeIs`; Go's type assertion on the response panics on a nil request,
-which proposes an empty request), its `ID` read-only. -/
+/-- **A decoded `*pb.LeaseRevokeRequest` `r` naming the lease `id`**: the codec's frozen message (not `null`: Go's
+type assertion on the response panics on a nil request, which proposes an empty request), its hidden cells in
+protobuf's invariant (`proto.MarshalIRR`; until 2026-12-23 its `ID` and unknown fields only). -/
 def leaseRevokeReqRO (r : Loc) (id : w64) : IProp GF :=
-  iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseRevokeRequest go!"ID" r ↦□ id ∗
-    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.LeaseRevokeRequest r u)
+  iprop(∃ c : EtcdPb.LeaseRevokeReqC, EtcdPb.leaseRevokeReqRoC r c ∗ ⌜c.id = id⌝)
 
 instance leaseRevokeReqRO_persistent (r : Loc) (id : w64) :
     Persistent (leaseRevokeReqRO (GF := GF) r id) := by

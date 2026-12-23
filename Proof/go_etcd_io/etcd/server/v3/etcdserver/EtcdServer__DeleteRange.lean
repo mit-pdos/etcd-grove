@@ -50,12 +50,12 @@ theorem EtcdServer.DeleteRange.wp_proof
   :
     EtcdServer.DeleteRange.spec (GF := GF) (hG := hG) := by
   intro s E ρ wl ctx cd tok r op Q F
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #HdelU, #Hpin, %Hwl, Hnp, #HF⟩
-  ihave #Hdel := txn.deleteRangeRequestIsU_base _ _ $$ HdelU
-  ihave #HdU := HdelU
-  iunfold txn.deleteRangeRequestIsU at HdU
-  icases HdU with ⟨-, %udu, #HdU⟩
-  ihave #HdUf := apply.ufRoIs_intro _ _ _ $$ HdU
+  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #HdelU, #HdelV, #Hpin, %Hwl, Hnp, #HF⟩
+  ihave #HdelF := (delRangeReqFrozen_iff _ _).2 $$ [HdelU HdelV]
+  · iframe #
+  iunfold delRangeReqFrozen at HdelF
+  icases HdelF with ⟨#Hdel, %cr, #HrF, %hcr⟩
+  obtain ⟨hop, hkF⟩ := hcr
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave Hinit : (srvInit : IProp GF) $$ []
@@ -106,61 +106,13 @@ theorem EtcdServer.DeleteRange.wp_proof
   icases HspR with ⟨%si, %Hsi, #HEnd, -, -⟩
   subst Hsi
   (try wp_auto)
-  ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
-  iStructNamed Hirr
-  ipersist ID
-  ipersist Range
-  ipersist Put
-  ipersist DeleteRange
-  ipersist Txn
-  ipersist Compaction
-  ipersist LeaseGrant
-  ipersist LeaseRevoke
-  ipersist Alarm
-  ipersist LeaseCheckpoint
-  ipersist LeaseRevokeClaim
-  ipersist LeasePrimary
-  ipersist AuthEnable
-  ipersist AuthDisable
-  ipersist AuthStatus
-  ipersist Authenticate
-  ipersist AuthUserAdd
-  ipersist AuthUserDelete
-  ipersist AuthUserGet
-  ipersist AuthUserChangePassword
-  ipersist AuthUserGrantRole
-  ipersist AuthUserRevokeRole
-  ipersist AuthUserList
-  ipersist AuthRoleList
-  ipersist AuthRoleAdd
-  ipersist AuthRoleDelete
-  ipersist AuthRoleGet
-  ipersist AuthRoleGrantPermission
-  ipersist AuthRoleRevokePermission
-  ipersist ClusterVersionSet
-  ipersist ClusterMemberAttrSet
-  ipersist DowngradeInfoSet
-  ipersist DowngradeVersionTest
-  ipersist unknownFields
-  ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
-  ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrDeleteRange op) $$ []
-  · iunfold irrNoHdrIs
-    isplitr
-    · simp only [irrDeleteRange, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-      isplitr
-      · ipureintro; exact Hirrn
-      isplitr
-      · have h0 : (W64 0 : w64) = 0 := by decide
-        rw [h0]; iexact ID
-      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-      iexists _; iframe #; try (ipureintro; simp)
-    -- every `unknownFields` (F1's fix): the request's own, then each field's
-    iunfold apply.irrUfNoHdrIs
-    simp only [irrDeleteRange, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-    isplitr
-    · iexact Hpu0
-    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-    iexists _; iframe #; try (ipureintro; simp)
+  ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with deleteRange := some cr } _ (irrDeleteRange op)
+    ⟨nofun, nofun, fun r h => by cases h; exact hkF, nofun, nofun, nofun⟩ (by rw [← hop]; rfl) $$ [«$a1»]
+  · iframe «$a1»
+    isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+    simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
+    repeat (isplitr; · first | (ipureintro; trivial) | (iExactEq HrF; rfl))
+    first | (ipureintro; trivial) | (iExactEq HrF; rfl)
   (try wp_auto)
   -- (2026-10-20, linkv-txn stage A) the token of the delete's result
   imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
@@ -174,9 +126,10 @@ theorem EtcdServer.DeleteRange.wp_proof
     rw [hon] at hRR
     wp_apply hRR ctx1 _ tok «$a1_ptr» (irrDeleteRange op)
         (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hrd Hard Hcred Header Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
+        $$ [Hrd Hard Hcred Hirr Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
-      isplitl [Hnp]
+      isplitl [Hirr]
+      · iexact Hirr
       · isplit
         · itrivial
         iapply reqPropOkMC_intro
@@ -187,7 +140,6 @@ theorem EtcdServer.DeleteRange.wp_proof
         iunfold kvWlIsM at Hpin
         iframe Hpin Hnp
         ipureintro; exact Hwl
-      iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, -, #HQq, -⟩ | ⟨%Hre, #HaE, Hfail⟩)
     · subst Herr
@@ -282,13 +234,13 @@ theorem EtcdServer.DeleteRange.wp_proof
     ihave ⟨%L₀, Hnp⟩ := deletePermitM_reqPropOk_on _ rfl ρ.raft ρ.kv _ op Q γc $$ Hnp
     wp_apply hRR ctx1 _ tok «$a1_ptr» (irrDeleteRange op)
         (deleteQhOn ρ.raft.raft.log ρ.kv op γc Q L₀) iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hrd Hard Hcred Header Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
+        $$ [Hrd Hard Hcred Hirr Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
-      isplitl [Hnp]
+      isplitl [Hirr]
+      · iexact Hirr
       · isplit
         · itrivial
         iexact Hnp
-      iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, Hfail⟩)
     · subst Herr

@@ -3,6 +3,7 @@ Port of election_proof/proof_stepCandidate.v.
 -/
 module
 
+public import Proof.AbstractBullets
 public import RaftWitness.Spec.go_etcd_io.raft.v3.stepCandidate
 public import RaftWitness.Spec.go_etcd_io.raft.v3.raft__pollAndReportDiff
 public import RaftWitness.Spec.go_etcd_io.raft.v3.raft__getWitnessVoteRequestReadiness
@@ -21,6 +22,10 @@ public import RaftWitness.Spec.go_etcd_io.raft.v3.raftpb.Message__GetTerm
 public import RaftWitness.Spec.go_etcd_io.raft.v3.raftpb.Message__GetReject
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

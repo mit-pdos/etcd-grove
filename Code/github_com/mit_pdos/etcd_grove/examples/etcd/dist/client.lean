@@ -4,6 +4,7 @@ module
 public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.chunk0
 public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.chunk1
 public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.chunk2
+public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.chunk3
 
 @[expose] public section
 
@@ -17,6 +18,37 @@ namespace Perennial
 noncomputable section
 
 namespace github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
+
+class aaState.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying aaState.underlying aaState
+  underlying : go.UnderlyingDirectedEq aaState.ty aaState.underlying
+  get_user : ∀ (x : aaState), go.IsGoStepPureDetTagged under (StructFieldGet aaState.underlying go!"user") #x (Val #(x.user'))
+  set_user : ∀ (x : aaState) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet aaState.underlying go!"user") (PairV #x #y) (Val #(({ x with user' := y } : aaState)))
+  get_held : ∀ (x : aaState), go.IsGoStepPureDetTagged under (StructFieldGet aaState.underlying go!"held") #x (Val #(x.held'))
+  set_held : ∀ (x : aaState) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet aaState.underlying go!"held") (PairV #x #y) (Val #(({ x with held' := y } : aaState)))
+  get_role : ∀ (x : aaState), go.IsGoStepPureDetTagged under (StructFieldGet aaState.underlying go!"role") #x (Val #(x.role'))
+  set_role : ∀ (x : aaState) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet aaState.underlying go!"role") (PairV #x #y) (Val #(({ x with role' := y } : aaState)))
+  get_perm : ∀ (x : aaState), go.IsGoStepPureDetTagged under (StructFieldGet aaState.underlying go!"perm") #x (Val #(x.perm'))
+  set_perm : ∀ (x : aaState) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet aaState.underlying go!"perm") (PairV #x #y) (Val #(({ x with perm' := y } : aaState)))
+  get_on : ∀ (x : aaState), go.IsGoStepPureDetTagged under (StructFieldGet aaState.underlying go!"on") #x (Val #(x.on'))
+  set_on : ∀ (x : aaState) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet aaState.underlying go!"on") (PairV #x #y) (Val #(({ x with on' := y } : aaState)))
+  method_set : go.MethodSetIs aaState.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType aaState.ty) []
+
+attribute [instance] aaState.TypeAssumptions.type_repr
+  aaState.TypeAssumptions.underlying
+  aaState.TypeAssumptions.get_user
+  aaState.TypeAssumptions.set_user
+  aaState.TypeAssumptions.get_held
+  aaState.TypeAssumptions.set_held
+  aaState.TypeAssumptions.get_role
+  aaState.TypeAssumptions.set_role
+  aaState.TypeAssumptions.get_perm
+  aaState.TypeAssumptions.set_perm
+  aaState.TypeAssumptions.get_on
+  aaState.TypeAssumptions.set_on
+  aaState.TypeAssumptions.method_set
+  aaState.TypeAssumptions.ptr_method_set
 
 class Result.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying Result.underlying Result
@@ -263,6 +295,7 @@ attribute [instance] namingConn.TypeAssumptions.type_repr
   namingConn.TypeAssumptions.ptr_UpdateState_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  aaState_instance : aaState.TypeAssumptions
   Result_instance : Result.TypeAssumptions
   healthCount_instance : healthCount.TypeAssumptions
   maintCount_instance : maintCount.TypeAssumptions
@@ -285,6 +318,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   aaUse_unfold : FuncUnfold aaUse [] aaUse.impl
   aaRevoked_unfold : FuncUnfold aaRevoked [] aaRevoked.impl
   aaPwRefused_unfold : FuncUnfold aaPwRefused [] aaPwRefused.impl
+  aaNames_unfold : FuncUnfold aaNames [] aaNames.impl
+  aaWrong_unfold : FuncUnfold aaWrong [] aaWrong.impl
+  aaAnswers_unfold : FuncUnfold aaAnswers [] aaAnswers.impl
+  aaPerm_unfold : FuncUnfold aaPerm [] aaPerm.impl
+  aaNotAdmin_unfold : FuncUnfold aaNotAdmin [] aaNotAdmin.impl
   RunAuthAdmin_unfold : FuncUnfold RunAuthAdmin [] RunAuthAdmin.impl
   reqCtx_unfold : FuncUnfold reqCtx [] reqCtx.impl
   refused_unfold : FuncUnfold refused [] refused.impl
@@ -425,7 +463,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_perclient_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Assumptions
   import_txnwork_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions
 
-attribute [instance] Assumptions.Result_instance
+attribute [instance] Assumptions.aaState_instance
+  Assumptions.Result_instance
   Assumptions.healthCount_instance
   Assumptions.maintCount_instance
   Assumptions.hashAnswer_instance
@@ -447,6 +486,11 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.aaUse_unfold
   Assumptions.aaRevoked_unfold
   Assumptions.aaPwRefused_unfold
+  Assumptions.aaNames_unfold
+  Assumptions.aaWrong_unfold
+  Assumptions.aaAnswers_unfold
+  Assumptions.aaPerm_unfold
+  Assumptions.aaNotAdmin_unfold
   Assumptions.RunAuthAdmin_unfold
   Assumptions.reqCtx_unfold
   Assumptions.refused_unfold

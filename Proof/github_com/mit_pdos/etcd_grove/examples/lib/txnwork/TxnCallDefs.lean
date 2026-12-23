@@ -90,7 +90,7 @@ handler's check refuses `t`; for a read-only `t`, none or a persistent lineariza
 def txnUpd (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txnRefusal t ≠ none⌝ ∨
     (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-      (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+      (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
         □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
       (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
@@ -99,7 +99,7 @@ def txnUpd (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :
 
 /-- **The result a committed `t` gives** at the state `σ` its update fired at. -/
 def txnResAt (t : TxnModel) (Q : KVState → IProp GF) (σ : KVState) : IProp GF :=
-  if txn.txnReadonly t then (if txn.txnSerializable t then iprop(True) else iprop(□ Q σ)) else Q σ
+  if txn.txnReadonly t then (if txn.txnServedLocally t then iprop(True) else iprop(□ Q σ)) else Q σ
 
 end defs
 

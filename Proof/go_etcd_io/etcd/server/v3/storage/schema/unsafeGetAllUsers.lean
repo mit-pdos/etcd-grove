@@ -168,7 +168,7 @@ theorem schema.unsafeGetAllUsers.wp_proof
     rw [Hur]
     wp_apply (hUnm sv (dU e.1) _ _ dq Hu8) $$ [$Hs $«$r0»] as ⟨Hs, Hu⟩
     ihave HH := Hback $$ Hs
-    imod (auth.ownUserX_persist _ _) $$ Hu with Hu
+    imod (auth.ownUserX_persist ⊤ _ _) $$ Hu with Hu
     ihave %Husll := ownSlice_len $$ Husl
     have Hul : sint.Z usl.len = sint.Z sl.len := by
       simp only [List.length_append, List.length_replicate] at Husll

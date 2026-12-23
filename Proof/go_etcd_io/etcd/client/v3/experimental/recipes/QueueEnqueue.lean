@@ -1,0 +1,55 @@
+module
+
+public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.QueueCalls
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace recipes
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.client.v3.experimental.recipes go_etcd_io.etcd.api.v3
+
+section proof
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [EM : EtcdModel GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.client.v3.experimental.recipes.Assumptions]
+
+theorem Queue.Enqueue.wp_proofQueue (hNUK : newUniqueKV.specQueue (GF := GF) (hG := hG)) :
+    Queue.Enqueue.specQueue (GF := GF) (hG := hG) := by
+  intro q client kp val lo
+  wp_start as ⟨Hlt, #Hq, #Hlo, %Hv⟩
+  iunfold networkQueue at Hq
+  icases Hq with ⟨#Hqc, -, #Hqk, %Hkp, #Hcl⟩
+  iunfold queueClient at Hcl
+  icases Hcl with ⟨⟨%kv, #Hkvf, -, #Hkv⟩, -⟩
+  wp_auto
+  wp_apply hNUK kv kp kp val lo $$ [$Hlt $Hpkg $Hkv $Hlo] as %rk %err ⟨Hlt, Hres⟩
+  · ipureintro; exact ⟨List.prefix_refl kp, by word, Hv⟩
+  icases Hres with (⟨%Heq, %key, %r, -, #Hr, #Hc, Htok, %Hrr⟩ | %Hne)
+  · subst Heq
+    (try wp_auto)
+    iapply HΦ
+    iframe Hlt
+    ileft
+    isplitr
+    · ipureintro; rfl
+    iexists key, r
+    iframe Hr Hc Htok
+    ipureintro; exact ⟨Hrr.1, Hrr.2.1⟩
+  · (try wp_auto)
+    iapply HΦ
+    iframe Hlt
+    iright
+    ipureintro; exact Hne.1
+
+end proof
+
+end recipes
+end EtcdGrove
+end Perennial

@@ -5,6 +5,7 @@ The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/openWALFiles.lean` (W5 
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.openWALFiles
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.closeAll
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.TryLockFile
@@ -18,6 +19,10 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PipeLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.openWALFilesLemmas
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

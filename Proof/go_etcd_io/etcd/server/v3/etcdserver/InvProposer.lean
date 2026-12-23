@@ -9,8 +9,8 @@ one field set, no id, no header), the request limit (`exceedsLimit`, `util.go`'s
 `exceedsRequestLimit`: wrapping `uint64` sums, as the code), the request's metric label
 (`reqTypeName`, `getRequestType`'s switch).
 
-**In the heap**: the request before its header is set (`irrNoHdrIs`: every field but `Header`
-read-only, as `apply.internalRaftRequestIs`; the proposer owns `Header` and writes it).
+**In the heap**: the request is owned as the codec's message, its sub-messages frozen (`irrReqOwn`, `IrrOwn.lean`):
+the proposer writes `Header` and freezes the whole for `proto.Marshal`.
 
 **The server, as a proposer sees it** (`isServerReq s E ρ`, persistent): the fields the request
 path reads (the id generator `idGen`, the wait `waitInv`, the raft node `srvRaftNode`, the
@@ -40,6 +40,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.RecvLimit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
 public import Proof.go_etcd_io.etcd.server.v3.features.Defs
 public import Spec.google_golang_org.protobuf.proto.MarshalIRR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.IrrOwn
 public import Spec.go_etcd_io.raft.v3.Api
 public import Perennial.Golang.Theory.Chan.Idioms.Broadcast
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Defs
@@ -190,64 +191,6 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
 /-! ## The request in the heap -/
-
-/-- **The `*pb.InternalRaftRequest` `p` holds `rq` but for its `Header`** (persistent): every
-field but `Header` read-only, as `apply.internalRaftRequestFullIs` (kvscw-r1, 2026-12-06: with the
-compaction's `Physical` and the `DowngradeVersionTest`'s `Ver`, which `proto.Marshal` reads; kvscw-r1d: with the
-presence-only sub-messages' `unknownFields`, `apply.presentUfIs`; F1's fix, the same day: and every other
-sub-message's and its own, `apply.irrUfNoHdrIs`). -/
-def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
-  iprop((⌜p ≠ null⌝ ∗
-    structFieldRef etcdserverpb.InternalRaftRequest go!"ID" p ↦□ rq.id ∗
-    apply.irrField p go!"Range" (fun l => apply.optReqIs l rq.range txn.rangeRequestIs) ∗
-    apply.irrField p go!"Put" (fun l => apply.optReqIs l rq.put txn.putRequestIs) ∗
-    apply.irrField p go!"DeleteRange" (fun l => apply.optReqIs l rq.deleteRange txn.deleteRangeRequestIs) ∗
-    apply.irrField p go!"Txn" (fun l => apply.optReqIs l rq.txnW txn.txnRequestIsW) ∗
-    apply.irrField p go!"Compaction"
-      (fun l => apply.optReqIs l rq.compaction (fun c r => iprop(apply.compactionIs c r ∗ apply.compactionPhysIs c))) ∗
-    apply.irrField p go!"LeaseGrant" (fun l => apply.optReqIs l rq.leaseGrant apply.leaseGrantIs) ∗
-    apply.irrField p go!"LeaseRevoke" (fun l => apply.optReqIs l rq.leaseRevoke apply.leaseRevokeIs) ∗
-    apply.irrField p go!"Alarm" (fun l => apply.optReqIs l rq.alarm apply.alarmRequestIs) ∗
-    apply.irrField p go!"LeaseCheckpoint" (fun l => apply.optReqIs l rq.leaseCheckpoint apply.leaseCheckpointIs) ∗
-    structFieldRef etcdserverpb.InternalRaftRequest go!"LeaseRevokeClaim" p ↦□ rq.leaseRevokeClaim ∗
-    apply.irrField p go!"LeasePrimary" (fun l => apply.optReqIs l rq.leasePrimary apply.leasePrimaryIs) ∗
-    apply.irrField p go!"AuthEnable" (fun l => apply.presentUfIs etcdserverpb.AuthEnableRequest l rq.authEnable) ∗
-    apply.irrField p go!"AuthDisable" (fun l => apply.presentUfIs etcdserverpb.AuthDisableRequest l rq.authDisable) ∗
-    apply.irrField p go!"AuthStatus" (fun l => apply.presentUfIs etcdserverpb.AuthStatusRequest l rq.authStatus) ∗
-    apply.irrField p go!"Authenticate" (fun l => apply.optReqIs l rq.authenticate apply.authenticateIs) ∗
-    apply.irrField p go!"AuthUserAdd" (fun l => apply.optReqIs l rq.authUserAdd apply.authUserAddIs) ∗
-    apply.irrField p go!"AuthUserDelete" (fun l => apply.optReqIs l rq.authUserDelete apply.authUserDeleteIs) ∗
-    apply.irrField p go!"AuthUserGet" (fun l => apply.optReqIs l rq.authUserGet apply.authUserGetIs) ∗
-    apply.irrField p go!"AuthUserChangePassword"
-      (fun l => apply.optReqIs l rq.authUserChangePassword apply.authUserChangePasswordIs) ∗
-    apply.irrField p go!"AuthUserGrantRole"
-      (fun l => apply.optReqIs l rq.authUserGrantRole apply.authUserGrantRoleIs) ∗
-    apply.irrField p go!"AuthUserRevokeRole"
-      (fun l => apply.optReqIs l rq.authUserRevokeRole apply.authUserRevokeRoleIs) ∗
-    apply.irrField p go!"AuthUserList" (fun l => apply.presentUfIs etcdserverpb.AuthUserListRequest l rq.authUserList) ∗
-    apply.irrField p go!"AuthRoleList" (fun l => apply.presentUfIs etcdserverpb.AuthRoleListRequest l rq.authRoleList) ∗
-    apply.irrField p go!"AuthRoleAdd" (fun l => apply.optReqIs l rq.authRoleAdd apply.authRoleAddIs) ∗
-    apply.irrField p go!"AuthRoleDelete" (fun l => apply.optReqIs l rq.authRoleDelete apply.authRoleDeleteIs) ∗
-    apply.irrField p go!"AuthRoleGet" (fun l => apply.optReqIs l rq.authRoleGet apply.authRoleGetIs) ∗
-    apply.irrField p go!"AuthRoleGrantPermission"
-      (fun l => apply.optReqIs l rq.authRoleGrantPermission apply.authRoleGrantPermissionIs) ∗
-    apply.irrField p go!"AuthRoleRevokePermission"
-      (fun l => apply.optReqIs l rq.authRoleRevokePermission apply.authRoleRevokePermissionIs) ∗
-    apply.irrField p go!"ClusterVersionSet" (fun l => apply.optReqIs l rq.clusterVersionSet apply.clusterVersionSetIs) ∗
-    apply.irrField p go!"ClusterMemberAttrSet"
-      (fun l => apply.optReqIs l rq.clusterMemberAttrSet apply.memberAttrSetIs) ∗
-    apply.irrField p go!"DowngradeInfoSet" (fun l => apply.optReqIs l rq.downgradeInfoSet apply.downgradeInfoSetIs) ∗
-    apply.irrField p go!"DowngradeVersionTest" (fun l => apply.downgradeVersionTestIs l rq.downgradeVersionTest)) ∗
-    apply.irrUfNoHdrIs p rq)
-
-instance irrNoHdrIs_persistent (p : Loc) (rq : apply.IRRModel) :
-    Persistent (irrNoHdrIs (GF := GF) p rq) := by
-  unfold irrNoHdrIs apply.compactionIs apply.leaseGrantIs apply.leaseRevokeIs
-    apply.alarmRequestIs apply.leaseCheckpointIs apply.checkpointIs apply.authenticateIs
-    apply.authUserGetIs apply.authRoleGetIs apply.authUserAddIs apply.authRoleAddIs
-    apply.clusterVersionSetIs apply.memberAttrSetIs
-    apply.downgradeInfoSetIs
-  infer_instance
 
 
 /-- **A put's permission is its proposal's** (2026-10-14, unit T1; 2026-10-15, unit T2: the
@@ -747,7 +690,7 @@ theorem authNotEnabled_cell (err : GoInterface) :
   iintro #Hpkg #Ha
   ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC⟩
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC, -⟩
   ihave #Hc := EtcdGrove.errVarCells_mem
     (X := auth.AuthErr.authNotEnabled.var) (m := go!"auth: authentication is not enabled")
     (by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs]) $$ HVC

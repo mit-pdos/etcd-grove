@@ -53,8 +53,8 @@ FAIL
 
 yes: the proof needed the fork fix a86c6b486 (branch `goose-lean-kvfixes/2026-12-05` of upamanyus/etcd, on d60ae0595; etc/goose.py's etcd pin since 2026-12-05): a reverse pass of `checkIntervals` over the level's nested transactions checks each one's puts against the deletes of the ones after it. The fork's fix is ours, not #16395's pairwise check (never merged): linear in the operations. Before the fix, the proof sidestepped the bug: what `checkIntervals` gives the transaction's run (each key written at most once per revision,
 `v3rpc.check_gives_nodup`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/CheckNodup.lean`)
-needs the premise `ReqOp.siblingSafeL`, which etcd does not enforce; the client's watch is verified
-under it (`srvNoDupKeys`, `Proof/go_etcd_io/etcd/client/v3/InvWatch.lean`).
+needed the premise `ReqOp.siblingSafeL`, which etcd did not enforce, and the client's watch was verified
+under it; both hold without it since 2026-12-23 (`srvNoDupKeys`, `Proof/go_etcd_io/etcd/client/v3/InvWatch.lean`).
 
 ## Fix
 
@@ -82,4 +82,4 @@ on #16380 has more to say than the cost argument.
 A further consequence (2026-11-17, auth-lease S4 item 7b): with a nested put and a later sibling's delete of the same
 key carrying a lease, the apply attaches the key to the lease and then detaches it within one entry, so a concurrent
 lessor reader (`LeaseTimeToLive` with keys) can see the item transiently, at no revision; the proof's write permit
-excludes it (`txn.txnKeysNodup` in `txnPermit`/`txnPermitOn`, from `v3rpc.txnKeysNodup_of_check` under `siblingSafeL`).
+excludes it (`txn.txnKeysNodup` in `txnPermit`/`txnPermitOn`, from `v3rpc.txnKeysNodup_of_check`).

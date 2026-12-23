@@ -30,22 +30,22 @@ roots \bv3rpc\.(watch_handler|watch_streamHandlerOk|etcd_watchMethodOk|etcd_watc
 roots \bclient\.watchClient_Watch$
 roots \bv3rpc\.(new_stream_interceptor|etcd_watch_served_etcd_chain)$
 roots \bclient\.(client_watcher_rangeWatcher|client_newWatcher_rangeWatcher|client_watcher_etcdWatcher|client_watcher_progressNotifier)$
-axiom context.WithCancelValCtx.wp_core 3709384633343237239
+axiom context.WithCancelValCtx.wp_core 17732724871857256374
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.NewStream.wp_proof 10710019540589748490
-axiom prometheus.CounterVec.WithLabelValues.implOk 13829217054615214557
+axiom grpc.ClientConn.NewStream.wp_proof 5109100130101005466
+axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom proto.Marshal.wp_proof 12795628452534587706
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom streamKeyFromCtx.implOk 6361040161387137528
+axiom streamKeyFromCtx.implOk 8328689504287376365
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
 axiom v3rpc.pbWatchResponseT_reg 10925499436656355134
-axiom zap.Stack.implOk 12942013485480513307
+axiom zap.Stack.implOk 16776291321163203101
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
@@ -54,7 +54,6 @@ opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.promethe
 opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.InitializeMetrics.impl
 opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.StreamServerInterceptor.impl
 opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.UnaryServerInterceptor.impl
-opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
@@ -118,6 +117,8 @@ opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.google_golang_org.grpc.internal.backoff.Exponential.Backoff.impl
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
+opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
+opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl

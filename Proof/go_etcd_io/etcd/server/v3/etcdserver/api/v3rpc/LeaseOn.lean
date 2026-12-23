@@ -80,8 +80,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 
 
 /-- **The server's `LeaseGrant` in the auth mode `on`, with a success fact `G`** (the lease-grant plan's
-amendment (F2)): with the run's resource `S`, a gRPC run's context and the decoded request (its `TTL`
-read-only, its `ID` owned), the caller's `Q` and permit, the answer `leaseGrantAns` and, on success, the
+amendment (F2)): with the run's resource `S`, a gRPC run's context and the decoded request
+(`leaseGrantReqOwn`: owned, as the server writes its `ID` and marshals it), the caller's `Q` and permit, the answer `leaseGrantAns` and, on success, the
 response's `ID` with `G` of it and the caller's result `leaseGrantResT`. The request filter `R` (the
 lease-expiry plan's E3, 2026-11-04; `True` by default): the requests the contract covers, by their
 `(TTL, ID)`; in the revocable lease mode those with `ID = 0` only (`EtcdServer.LeaseGrant.spec`'s
@@ -93,8 +93,8 @@ def lessorGrantOkGM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (S
   iprop(∀ (ci : GoInterfaceOk) (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (r : Loc)
       (m : w64 × w64) (Q : w64 → KVState → IProp GF) (n : Nat),
     {{ S ∗ auth.authPubLbM E.authMode n ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗
-        □ (⌜on = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ leaseGrantReqIs r m ∗
-        leaseGrantReqIdOwn r m.2 ∗ ⌜R m⌝ ∗
+        □ (⌜on = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ leaseGrantReqOwn r m.1 m.2 ∗
+        ⌜R m⌝ ∗
         leaseGrantPermitM on ρ.raft ρ.kv (hdrBoundT (srvTLSId s) E.authMode tok) m.1 Q }}
       (App (App (Val (srvM s go!"LeaseGrant")) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); S ∗ leaseGrantAns E resp err ∗
@@ -119,7 +119,7 @@ def lessorRevokeOkM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (S
   iprop(∀ (ci : GoInterfaceOk) (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (r : Loc)
       (id : w64) (Q : KVState → IProp GF) (n : Nat),
     {{ S ∗ auth.authPubLbM E.authMode n ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗
-        □ (⌜on = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ leaseRevokeReqIs r id ∗
+        □ (⌜on = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ leaseRevokeReqRO r id ∗
         leaseRevokePermitM on ρ.raft ρ.kv (hdrBoundT (srvTLSId s) E.authMode tok) id Q }}
       (App (App (Val (srvM s go!"LeaseRevoke")) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); S ∗ leaseRevokeAns E resp err ∗
@@ -215,8 +215,8 @@ theorem lessorGrantOkGM_mono (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
       lessorGrantOkGM on s E ρ S G' R' := by
   iintro ⟨#HGG, #HL⟩
   unfold lessorGrantOkGM
-  iintro %ci %tok %cd %r %m %Q %n !> %Φ ⟨HS0, Hn, Hctx, Hrc, #Htk, Hreq, Hid, %HR', Hp⟩ HΦ
-  wp_apply HL $$ %ci %tok %cd %r %m %Q %n [HS0 Hn Hctx Hrc Hreq Hid Hp] as %resp %err ⟨HSr, Hans, Hg⟩
+  iintro %ci %tok %cd %r %m %Q %n !> %Φ ⟨HS0, Hn, Hctx, Hrc, #Htk, Hreq, %HR', Hp⟩ HΦ
+  wp_apply HL $$ %ci %tok %cd %r %m %Q %n [HS0 Hn Hctx Hrc Hreq Hp] as %resp %err ⟨HSr, Hans, Hg⟩
   · iframe; iframe #; ipureintro; exact hR m HR'
   iapply HΦ
   iframe HSr Hans

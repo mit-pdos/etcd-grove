@@ -657,7 +657,6 @@ public import Proof.google_golang_org.protobuf.proto.MarshalLease
 public import Proof.google_golang_org.protobuf.proto.MarshalPb
 public import Proof.google_golang_org.protobuf.proto.MarshalRole
 public import Proof.google_golang_org.protobuf.proto.MarshalUser
-public import Proof.google_golang_org.protobuf.proto.Size
 public import Proof.google_golang_org.protobuf.proto.UnmarshalIRR
 public import Proof.google_golang_org.protobuf.proto.UnmarshalKeepAliveResp
 public import Proof.google_golang_org.protobuf.proto.UnmarshalLease
@@ -809,6 +808,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.NewMembershipBacken
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadConsistentIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadConsistentIndexRaftTerm
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadLeasePrimaryClaim
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeCreateLeaseBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDeleteLease
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDetectSchemaVersion
@@ -1064,6 +1064,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TransportErrEtcd
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Error
 public import Proof.net.http.WithContextCancel
 public import Proof.bytes.BufferLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.QueryEntryLinked
 public import Proof.net.url.Results
 public import Proof.time.ClockAtomicLinked
 public import Proof.time.AddMonoInterim
@@ -1669,10 +1670,6 @@ theorem RangeRequest.wp_GetKeysOnly :
 theorem RangeRequest.wp_String :
     RangeRequest.String.spec (GF := GF) (hG := hG) :=
   RangeRequest.String.wp_proof
-
-theorem proto.wp_Size :
-    proto.Size.spec (GF := GF) (hG := hG) :=
-  proto.Size.wp_proof
 
 theorem schema.wp_UnsafeReadConsistentIndex :
     schema.UnsafeReadConsistentIndex.spec (GF := GF) (hG := hG) :=
@@ -3616,7 +3613,7 @@ theorem EtcdServer.wp_doSerialize [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 
 theorem EtcdServer.wp_Range [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.Range.spec (GF := GF) (hG := hG) :=
-  EtcdServer.Range.wp_proof traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String «attribute».wp_Int64 «attribute».wp_Bool RangeRequest.wp_GetKey RangeRequest.wp_GetRangeEnd RangeRequest.wp_GetRevision RangeRequest.wp_GetLimit RangeRequest.wp_GetCountOnly RangeRequest.wp_GetKeysOnly EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_WarnOfExpensiveReadOnlyRangeRequest traceutil.Trace.wp_AddField traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues traceutil.Trace.wp_Step EtcdServer.wp_KV txn.wp_Range mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize RangeRequest.wp_String proto.wp_Size
+  EtcdServer.Range.wp_proof traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String «attribute».wp_Int64 «attribute».wp_Bool RangeRequest.wp_GetKey RangeRequest.wp_GetRangeEnd RangeRequest.wp_GetRevision RangeRequest.wp_GetLimit RangeRequest.wp_GetCountOnly RangeRequest.wp_GetKeysOnly EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_WarnOfExpensiveReadOnlyRangeRequest traceutil.Trace.wp_AddField traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues traceutil.Trace.wp_Step EtcdServer.wp_KV txn.wp_Range mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize RangeRequest.wp_String RangeResponse.wp_PbModelSizeHdrLent
 
 theorem wp_adjustChunkLimit :
     adjustChunkLimit.spec (GF := GF) (hG := hG) :=
@@ -3624,7 +3621,7 @@ theorem wp_adjustChunkLimit :
 
 theorem EtcdServer.wp_rangeStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.rangeStream.spec (GF := GF) (hG := hG) :=
-  EtcdServer.rangeStream.wp_proof EtcdServer.wp_Logger EtcdServer.wp_KV txn.wp_Range txn.wp_Count proto.wp_Size _root_.Perennial.bytes.wp_Clone wp_adjustChunkLimit mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+  EtcdServer.rangeStream.wp_proof EtcdServer.wp_Logger EtcdServer.wp_KV txn.wp_Range txn.wp_Count RangeResponse.wp_PbModelSizeHdrLent _root_.Perennial.bytes.wp_Clone wp_adjustChunkLimit mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
 
 theorem EtcdServer.wp_RangeStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.RangeStream.spec (GF := GF) (hG := hG) :=
@@ -4030,9 +4027,9 @@ theorem notify.Notifier.wp_Notify :
     notify.Notifier.Notify.spec (GF := GF) (hG := hG) :=
   notify.Notifier.Notify.wp_proof
 
-theorem EtcdServer.wp_applyEntryNormal [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem EtcdServer.wp_applyEntryNormal [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.applyEntryNormal.spec (GF := GF) (hG := hG) :=
-  EtcdServer.applyEntryNormal.wp_proof raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex notify.Notifier.wp_Notify EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+  EtcdServer.applyEntryNormal.wp_proof raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex notify.Notifier.wp_Notify EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds server_query_entry_on
 
 theorem EtcdServer.wp_setAppliedIndex :
     EtcdServer.setAppliedIndex.spec (GF := GF) (hG := hG) :=
@@ -4324,7 +4321,7 @@ theorem wp_firstOpLease :
 
 theorem EtcdServer.wp_Txn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.Txn.spec (GF := GF) (hG := hG) :=
-  EtcdServer.Txn.wp_proof txn.wp_IsTxnReadonly traceutil.Tracer.wp_Start trace.wp_WithAttributes TxnRequest.wp_GetCompare wp_firstCompareKey «attribute».wp_String TxnRequest.wp_GetSuccess wp_firstOpKey wp_firstOpType wp_firstOpLease «attribute».wp_Int64 «attribute».wp_Int TxnRequest.wp_GetFailure «attribute».wp_Bool EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_IsTxnSerializable traceutil.Trace.wp_Step apply.wp_CheckTxnAuth txn.wp_WarnOfExpensiveReadOnlyTxnRequest traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues EtcdServer.wp_KV txn.wp_Txn mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize context.wp_WithValue EtcdServer.wp_raftRequest proto.wp_Size apply.CheckTxnAuth.wp_lbW_linked
+  EtcdServer.Txn.wp_proof txn.wp_IsTxnReadonly traceutil.Tracer.wp_Start trace.wp_WithAttributes TxnRequest.wp_GetCompare wp_firstCompareKey «attribute».wp_String TxnRequest.wp_GetSuccess wp_firstOpKey wp_firstOpType wp_firstOpLease «attribute».wp_Int64 «attribute».wp_Int TxnRequest.wp_GetFailure «attribute».wp_Bool EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_IsTxnSerializable traceutil.Trace.wp_Step apply.wp_CheckTxnAuth txn.wp_WarnOfExpensiveReadOnlyTxnRequest traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues EtcdServer.wp_KV txn.wp_Txn mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize context.wp_WithValue EtcdServer.wp_raftRequest TxnResponse.wp_PbModelSizeHdrLent TxnResponse.wp_PbModelSizePart apply.CheckTxnAuth.wp_lbW_linked
 
 theorem EtcdServer.wp_UpdateMember [HasExt reflectExt] :
     EtcdServer.UpdateMember.spec (GF := GF) (hG := hG) :=
@@ -5209,6 +5206,10 @@ theorem rafthttp.wp_reportCriticalError :
 theorem schema.wp_ReadLeasePrimaryClaim :
     schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
   schema.ReadLeasePrimaryClaim.wp_proof schema.wp_UnsafeReadLeasePrimaryClaim
+
+theorem schema.wp_ReadStorageVersion :
+    schema.ReadStorageVersion.spec (GF := GF) (hG := hG) :=
+  schema.ReadStorageVersion.wp_proof schema.wp_UnsafeReadStorageVersion
 
 theorem serverVersionAdapter.wp_GetDowngradeInfo :
     serverVersionAdapter.GetDowngradeInfo.spec (GF := GF) (hG := hG) :=

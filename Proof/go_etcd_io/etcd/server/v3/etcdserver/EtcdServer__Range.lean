@@ -29,7 +29,7 @@ public import Spec.go_opentelemetry_io.otel.«attribute».Int64
 public import Spec.go_opentelemetry_io.otel.«attribute».Bool
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveReadOnlyRangeRequest
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__String
-public import Spec.google_golang_org.protobuf.proto.Size
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnSizeOk
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.Range
 public import Spec.strconv.FormatBool
 public import Spec.time.Duration__Seconds
@@ -92,16 +92,16 @@ theorem rangeResult_show (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev 
 /-- What `WarnOfExpensiveReadOnlyRangeRequest` needs of a range's answer (unit P4, 2026-10-14):
 no response, or one whose `Kvs` it reads and whose `proto.Size` returns lent the header's id
 fields (`rangeHdr`: a response comes with no error). -/
-theorem rangeResult_warn (hSize : proto.Size.spec (GF := GF) (hG := hG))
+theorem rangeResult_warn (hSize : RangeResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG))
     (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev : w64) (crev : Int) (o : OpFull)
     (wt : Bool) :
-    txn.rangeResult (GF := GF) resp err log rev crev o wt ⊢
+    txn.rangeResult (GF := GF) resp err log rev crev o wt ∗ txn.rangeRtIf resp err ⊢
       ⌜resp = null⌝ ∨
         (∃ sl : GoSlice, structFieldRef etcdserverpb.RangeResponse go!"Kvs" resp ↦□ sl) ∗
         txn.sizeOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeResponse.ty) #resp)
           (txn.rangeHdr resp err) := by
   iunfold txn.rangeResult
-  iintro (⟨%H, -⟩ | ⟨%H, -⟩ | ⟨%H, %kvs, %more, #Hr, -⟩ | ⟨%H, -⟩)
+  iintro ⟨(⟨%H, -⟩ | ⟨%H, -⟩ | ⟨%H, %kvs, %more, #Hr, -⟩ | ⟨%H, -⟩), #Hrti⟩
   · ileft; ipureintro; exact H.2
   · ileft; ipureintro; exact H.2.2.2.1
   · iright
@@ -110,11 +110,16 @@ theorem rangeResult_warn (hSize : proto.Size.spec (GF := GF) (hG := hG))
     icases Hr' with ⟨-, %h, %sl, %ps, -, -, -, #Hk, -⟩
     isplitl []
     · iexists sl; iexact Hk
+    iunfold txn.rangeRtIf at Hrti
+    icases Hrti with (%He | #Hrt)
+    · exact absurd H.2.1 He
+    ihave #Hsz := txn.sizeOk_rangeRespRt hSize resp _ kvs more _ $$ [$Hr $Hrt]
+    iunfold txn.sizeOk at Hsz
     iunfold txn.sizeOk
     iintro !> %Φ !> ⟨#Hp, HP⟩ HΦ
     iunfold txn.rangeHdr at HP
     ihave Hh := HP $$ %H.2.1
-    wp_apply (hSize.2.1 resp _ kvs more _) $$ [$Hp $Hr $Hh] as %n Hh
+    wp_apply Hsz $$ [$Hp $Hh] as %n Hh
     iapply HΦ
     iunfold txn.rangeHdr
     iintro -
@@ -266,7 +271,8 @@ local macro "range_defer" : tactic => `(tactic| (
   · isplitr; · iexact Hlgn
     isplitr; · iexact Hstr
     iframe Hhdr
-    iapply rangeResult_warn hSize _ _ _ _ _ _ _ $$ Hres
+    iapply rangeResult_warn hSize _ _ _ _ _ _ _
+    iframe Hres Hrti
   (try wp_auto)
   range_defer_b))
 
@@ -546,7 +552,7 @@ theorem EtcdServer.Range.wp_proof
     (HpL : mvcc.api.persistent.law (GF := GF)) (HrL : mvcc.api.mvccState_reachable.law (GF := GF))
     (hDS : EtcdServer.doSerialize.spec (GF := GF) (hG := hG))
     (hRStr : RangeRequest.String.spec (GF := GF) (hG := hG))
-    (hSize : proto.Size.spec (GF := GF) (hG := hG)) :
+    (hSize : RangeResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG)) :
     EtcdServer.Range.spec (GF := GF) (hG := hG) := by
   have hRange := txn.Range.spec_ctx hRange
   intro s E ρ γr c ctx cd tok r o ot te Q F n hany

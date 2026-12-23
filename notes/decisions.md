@@ -45919,6 +45919,13 @@ once for the whole request (`authHistAuR`): the server needs one `G` while it st
 `etcdConnOnce`, and the middle case of `adminPre`/`adminReqPre`. `New_user_dist.specO` still has one
 (`New_user_dist.wp_proof` is derived from it), which then takes its proof directly.
 
+**Done (2026-12-22, branch `d4-oncecleanup/2026-12-22`).** All of these are gone, with `etcdInterceptorOk1`,
+`New_anon_dist.specO` and the one-attempt conjuncts of `isEtcdConnG`, `isNewClient` and `dialSetupOpts`' post.
+`adminPre P` and `adminReqPre vs P` have two cases (persistent, `refundPre`) and no connection parameter; their file is
+`InvRefund.lean` (was `InvOnce.lean`). `Client.unaryClientInterceptor.spec` no longer takes the options' retry bounds
+(`mxs`), which only the one-attempt clause used. The bound's tracking in `optApplyKeep` and `reuseOrNewWithCallOptions`
+stays: the stream interceptor needs it (`withMax(0)`, #101 item 7).
+
 ## `dec` is good for one call, and a stream error ends the receiver's token (2026-12-22 · coordinator-E, #101 7962768916 · branch `d4-deccx-fix/2026-12-22`)
 
 **Context.** `grpcDecOk` was persistent and the stream contracts gave the receive token back after any error, so a
@@ -45966,3 +45973,41 @@ the `Link` generators do not link what they declare. A theorem's name opens name
 
 **Not done.** A caller's proof that steps into its callee's body in place is not a naming matter (#86); neither is a
 `wp_proof` of a spec specialized to one instance, whose function is the generic one.
+
+## A lent start's stop closes the WAL in place: `RNEnv.keep` (2026-12-22 · #102 item 6, branch `d4-s102-stopwal/2026-12-22`)
+
+**Context.** `raftNode.onStop` took raft's records out of the durability invariant (`rnDurInvK`) with the WAL stop's
+claim, for the stopped member's image. On the crash line the crash side keeps that claim, so the stop request visible
+to a started member asked for a token its holder cannot get, and no `HardStop` could be proved there.
+
+**Decision.** The raft environment has a mode `RNEnv.keep`. At `keep` the stop takes no claim (`rnStopTok`), `onStop`
+closes the WAL with the records left in the invariant's live body (`storage.Close.spec`'s update is now crash-aware,
+`notCrashed -∗ AU … COMM notCrashed ∗ Q`, as `WAL.Close.spec`'s), and the stop's image (`rnStopImage`) is the vacancy
+only. No crash law changes: a crash during or after the stop finds the records where it does while the member runs.
+* **`keep` is tied to `lent.isSome`** (`srvStop.slotL`; `srvStop.slot`: `false`), not to the run's keep mode `K`.
+  `K = true` with no lent start is still instantiated (`MemberDiskI.start_of_none`) and escrows the stopped member's
+  image `srvDiskImage`, which needs the records.
+* **The request**: `run`, `start` and `Start` state it at `srvStopReqK (lent.isNone && K)`; the started member's rows
+  (`memberUpLK`, `memberUpAt`, the start laws, `MemberDiskI.Laws`) take `wt`, which is `lent.isNone`, whether the request
+  carries the claim at `K = true`: `false` on the crash line, where the request is exactly `srvStopReq`. It has no
+  default, so every statement says which start it is about. Rejected: dropping the claim from
+  the request at every `K = true`, which leaves the starts that are not lent no claim to take the records with, so
+  their specs would be false or need a restriction.
+* **`memberUpAt_stopRight`** gives, at one apply environment, what `Stop` and `HardStop` take from the started member's
+  row, with the stop right at an existential escrow `Img` (as `memberUpAt` has it): the caller learns nothing of the
+  leftovers (`srvStopLeft`, which lost raft's state and the WAL's files). A caller that needs them after the stop must
+  have `memberUpAt` name `Img`.
+* **Open.** (a) `K` and `wt` encode three cases (in process; kept with a right nobody can use; lent): the reviewer
+  prefers one three-valued mode, with no stop right in the second. (b) The request's serving readers
+  (`srvStopReaders`) are, in this row, inside the persistent run pool: the pool must give them back, or the request not
+  ask for them, before a crash-line member can be stopped. (c) `Serve` consumes the row, so a member that serves and
+  then stops needs the split before it serves, with the rest of the row at the same environment.
+* **`memberStop.law`** (`dist/crash/MemberBoot.lean`, etcd_safe P5) is deleted: unproved and unused. It said that
+  `HardStop` keeps the generation's keep slot, which this mode gives for raft's part, and `HardStop.specG` replaces it
+  (`notes/etcd-dist-p5s.md` §2.1).
+
+The trust base is unchanged (no axiom, no `sorry`; the baselines match).
+
+**Landed with package E** (`d4-s102-bland/2026-12-22`, the packages of #102 item 6 that need no change of etcd). Both changed the
+start laws and `readyForServe` (`MainLoggerRunB.lean`): they take `wt` and return `srvReadyBoot`, so after `MainLogger`'s receive on
+`ReadyNotify()` a started member's row is at its `wt` and the caller has `srvBootApplied`.

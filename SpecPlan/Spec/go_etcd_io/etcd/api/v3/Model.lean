@@ -42,10 +42,9 @@ answering `res`. It is a relation:
   `ErrCompacted`, `ErrFutureRev`, `ErrPermissionDenied`, ...) as etcd's apply code computes them
   (`server/etcdserver/{txn,apply}`, `server/storage/mvcc`, `server/lease`, `server/auth`,
   `server/etcdserver/api/membership`), including etcd's quirks that a client can observe
-  (`issues/etcd-range-sort-none-limit.md`: the limit pushed down before a sort with no order;
-  `issues/etcd-range-keys-only-lease.md`: a keys-only read reports lease `0`;
-  `issues/etcd-txn-empty-serializable.md`: a serializable read-only transaction, the empty one
-  included, is answered from a member's possibly stale store);
+  (`issues/etcd-range-keys-only-lease.md`: a keys-only read reports lease `0`; a serializable
+  read-only transaction is answered from a member's possibly stale store; the empty transaction is
+  not one, with the fork's fix of `issues/etcd-txn-empty-serializable.md`);
 * a **refusal** (`Step.refuse`): any request may be refused with an error of `EtcdErr.refusal`
   (too many requests, request too large, no space, ..., the validation errors of its kind), the
   state unchanged. A refusal is a linearized no-op: the cluster decided the request will never
@@ -595,12 +594,17 @@ def RangeReq.hasRevFilters (r : RangeReq) : Prop :=
     r.maxCreateRevision ≠ 0
 
 open Classical in
+/-- `rangeSortOrder`: the order a range is sorted in: ascending for a target other than the key with
+no order, else the request's. -/
+def RangeReq.effOrder (r : RangeReq) : Int :=
+  if r.sortTarget ≠ targetKey ∧ r.sortOrder = sortNone then sortAscend else r.sortOrder
+
+open Classical in
 /-- `rangeLimit`: the limit mvcc is asked (`0`: none): one more than asked, unless an order or a
-filter is set. **etcd's quirk** (`issues/etcd-range-sort-none-limit.md`): the order tested is the
-request's, so a sort target other than the key with no order pushes the limit down before the
-sort. -/
+filter is set. The order tested is the one the range is sorted in (`effOrder`; the fork's fix of
+`issues/etcd-range-sort-none-limit.md`), so no limit is pushed down before a sort. -/
 def RangeReq.pushdownLimit (r : RangeReq) : Nat :=
-  if ¬ isDefaultOrdering r.sortTarget r.sortOrder ∨ r.hasRevFilters then 0
+  if ¬ isDefaultOrdering r.sortTarget r.effOrder ∨ r.hasRevFilters then 0
   else if 0 < r.limit then (r.limit + 1).toNat else 0
 
 open Classical in
@@ -624,10 +628,9 @@ open Classical in
 the key with no order sorts ascending); left alone at the default ordering. Go's `sort.Sort` is not
 stable: equal elements in any order. -/
 def RangeReq.sorted (r : RangeReq) (l out : List KV) : Prop :=
-  let order := if r.sortTarget ≠ targetKey ∧ r.sortOrder = sortNone then sortAscend else r.sortOrder
-  if isDefaultOrdering r.sortTarget order then out = l
+  if isDefaultOrdering r.sortTarget r.effOrder then out = l
   else out.Perm l ∧
-    (if order = sortDescend then out.Pairwise (fun a b => ¬ targetLt r.sortTarget a b)
+    (if r.effOrder = sortDescend then out.Pairwise (fun a b => ¬ targetLt r.sortTarget a b)
      else out.Pairwise (fun a b => ¬ targetLt r.sortTarget b a))
 
 /-- `FastKeysOnly`: a keys-only read not sorted by value is served from the index, and reports
@@ -794,9 +797,10 @@ def TxnReq.valid (t : TxnReq) : Prop := (RequestOp.txn t.compare t.success t.fai
 /-- **Each key put at most once in a transaction's events** (`putOnce`): the gRPC layer's
 duplicate-key check (`api/v3rpc/key.go`, `checkIntervals`) refuses a transaction that puts one
 key twice on a path (at any nesting level; a `Then` and an `Else` putting the same key are
-alternatives) or puts a key a delete of its level or an enclosing one covers. A delete after a put
-of the key in a later sibling nested transaction is accepted
-(`issues/etcd-txn-check-intervals-sibling.md`), so the events may delete a key put earlier. -/
+alternatives) or puts a key a delete of its level or an enclosing one covers, before or after the
+put, also when the two are in sibling nested transactions (the fork's fix of
+`issues/etcd-txn-check-intervals-sibling.md`). So no event deletes a key put earlier either, which
+this does not say. -/
 def putOnce (evs : List Event) : Prop :=
   ∀ k, (evs.filter (fun e => match e with
     | .put k' _ => decide (k' = k)
@@ -806,9 +810,10 @@ def putOnce (evs : List Event) : Prop :=
 def TxnReq.readonly (t : TxnReq) : Prop :=
   (∀ op ∈ t.success, ∃ r, op = .range r) ∧ (∀ op ∈ t.failure, ∃ r, op = .range r)
 
-/-- `IsTxnSerializable`: only serializable ranges, in both branches (true of the empty
-transaction). -/
+/-- `IsTxnSerializable`: only serializable ranges, in both branches, and at least one: false of the
+empty transaction, which is linearizable (the fork's fix of `issues/etcd-txn-empty-serializable.md`). -/
 def TxnReq.serializable (t : TxnReq) : Prop :=
+  (t.success ≠ [] ∨ t.failure ≠ []) ∧
   (∀ op ∈ t.success, ∃ r, op = .range r ∧ r.serializable = true) ∧
   (∀ op ∈ t.failure, ∃ r, op = .range r ∧ r.serializable = true)
 
@@ -1040,8 +1045,8 @@ def kvStep (who : Principal) (rq : Req) (σ σ' : State) (res : Resp) (lo : Nat 
       (σ.permits who (RequestOp.txn t.compare t.success t.failure).perms
           (RequestOp.txn t.compare t.success t.failure).leases ∨ (t.readonly ∧ t.serializable) ∨
           (t.readonly ∧ σ.permittedSince lo who (RequestOp.txn t.compare t.success t.failure).perms)) ∧
-      -- a read-only serializable transaction (the empty one included) is answered at the view
-      -- of a member that may be behind (`issues/etcd-txn-empty-serializable.md`)
+      -- a read-only serializable transaction (not the empty one: `TxnReq.serializable`) is answered
+      -- at the view of a member that may be behind
       ∃ v, (if t.readonly ∧ t.serializable then σ.kv.IsView v else v = σ.kv) ∧
         let s0 := v.store
         let ok := decide (∀ c ∈ t.compare, c.holds s0)

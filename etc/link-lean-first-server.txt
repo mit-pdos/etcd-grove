@@ -326,7 +326,7 @@ EtcdServer__applyEntries: Entry__GetIndex EtcdServer__apply
 # RWMutex, InvGoAttach.lean; the apply thread's alarm goroutine is dead in the model, D19k:
 # NoSpaceDead.lean)
 EtcdServer__GoAttach: EtcdServer__Logger zap_Logger__Warn
-EtcdServer__applyEntryNormal: Entry__GetIndex Entry__GetTerm consistentIndex__ConsistentIndex consistentIndex__SetConsistentIndex Notifier__Notify EtcdServer__isLeader ServerConfig__ElectionTimeout apply_Apply apply_uberApplier__Apply errors_Is AlarmStore__Get EtcdServer__Logger zap_String zap_Int64 zap_Error go_humanize_Bytes zap_Logger__Warn EtcdServer__GoAttach EtcdServer__MemberID =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds
+EtcdServer__applyEntryNormal: Entry__GetIndex Entry__GetTerm consistentIndex__ConsistentIndex consistentIndex__SetConsistentIndex Notifier__Notify EtcdServer__isLeader ServerConfig__ElectionTimeout apply_Apply apply_uberApplier__Apply errors_Is AlarmStore__Get EtcdServer__Logger zap_String zap_Int64 zap_Error go_humanize_Bytes zap_Logger__Warn EtcdServer__GoAttach EtcdServer__MemberID =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds =server_query_entry_on
 EtcdServer__apply: zap_Logger__Debug zap_Int zap_Uint64 zap_Stringer consistentIndex__ConsistentIndex consistentIndex__SetConsistentApplyingIndex consistentIndex__SetConsistentIndex Entry__GetIndex Entry__GetTerm Entry__GetType EtcdServer__applyEntryNormal EtcdServer__setAppliedIndex EtcdServer__setTerm pbutil_MustUnmarshalMessage EtcdServer__applyConfChange ConfChange__GetId RaftCluster__Members =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds
 # The raft wrapper (server/etcdserver/raft.go), see InvRaftNode.lean: raft v3.7's helpers and
 # getters it calls (raft's, linked in raft's Link.lean: `@`), its trust boundary (zap's Duration and Fatal, proto.Clone: names-only), and
@@ -415,7 +415,6 @@ txn_WarnOfExpensiveReadOnlyTxnRequest: @
 etcdserverpb_RangeRequest__String:
 # (d4-status-srv, 2026-12-21) the trust boundary `AlarmMember.String.implOk` (v3rpc's Status formats each alarm)
 etcdserverpb_AlarmMember__String:
-proto_Size:
 etcdserver_isConnectedSince: time_Time__IsZero
 etcdserver_isConnectedToQuorumSince: numConnectedSince quorum
 config_ServerConfig__ReqTimeout:
@@ -654,13 +653,13 @@ firstOpType: RequestOp__GetRequest
 firstOpLease: RequestOp__GetRequest PutRequest__GetLease
 # doSerialize, Range and Txn (both branches), unit 3b.
 EtcdServer__doSerialize: traceutil_Get EtcdServer__AuthInfoFromCtx traceutil_Trace__Step
-EtcdServer__Range: traceutil_Tracer__Start trace_WithAttributes attribute_String attribute_Int64 attribute_Bool RangeRequest__GetKey RangeRequest__GetRangeEnd RangeRequest__GetRevision RangeRequest__GetLimit RangeRequest__GetCountOnly RangeRequest__GetKeysOnly EtcdServer__Logger traceutil_EnsureTrace txn_WarnOfExpensiveReadOnlyRangeRequest traceutil_Trace__AddField traceutil_Trace__LogIfLong strconv_FormatBool time_Duration__Seconds prometheus_HistogramVec__WithLabelValues traceutil_Trace__Step EtcdServer__KV txn_Range =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer__doSerialize etcdserverpb_RangeRequest__String proto_Size
+EtcdServer__Range: traceutil_Tracer__Start trace_WithAttributes attribute_String attribute_Int64 attribute_Bool RangeRequest__GetKey RangeRequest__GetRangeEnd RangeRequest__GetRevision RangeRequest__GetLimit RangeRequest__GetCountOnly RangeRequest__GetKeysOnly EtcdServer__Logger traceutil_EnsureTrace txn_WarnOfExpensiveReadOnlyRangeRequest traceutil_Trace__AddField traceutil_Trace__LogIfLong strconv_FormatBool time_Duration__Seconds prometheus_HistogramVec__WithLabelValues traceutil_Trace__Step EtcdServer__KV txn_Range =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer__doSerialize etcdserverpb_RangeRequest__String =RangeResponse.wp_PbModelSizeHdrLent
 # auth-mediation M3 (2026-11-21): the streamed range and `doSerialize`; (#101 item 7 stage 1,
 # 2026-12-21) `rangeStream` proved over its body (until then the trust boundary of option (B)).
 adjustChunkLimit:
-EtcdServer__rangeStream: EtcdServer__Logger EtcdServer__KV txn_Range txn_Count proto_Size =_root_.Perennial.bytes.wp_Clone adjustChunkLimit =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds
+EtcdServer__rangeStream: EtcdServer__Logger EtcdServer__KV txn_Range txn_Count =RangeResponse.wp_PbModelSizeHdrLent =_root_.Perennial.bytes.wp_Clone adjustChunkLimit =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds
 EtcdServer__RangeStream: traceutil_Tracer__Start trace_WithAttributes attribute_String attribute_Int64 attribute_Bool RangeRequest__GetKey RangeRequest__GetRangeEnd RangeRequest__GetRevision RangeRequest__GetLimit RangeRequest__GetCountOnly EtcdServer__Logger traceutil_EnsureTrace traceutil_Trace__Step EtcdServer__doSerialize EtcdServer__rangeStream
-EtcdServer__Txn: txn_IsTxnReadonly traceutil_Tracer__Start trace_WithAttributes TxnRequest__GetCompare firstCompareKey attribute_String TxnRequest__GetSuccess firstOpKey firstOpType firstOpLease attribute_Int64 attribute_Int TxnRequest__GetFailure attribute_Bool EtcdServer__Logger traceutil_EnsureTrace txn_IsTxnSerializable traceutil_Trace__Step apply_CheckTxnAuth txn_WarnOfExpensiveReadOnlyTxnRequest traceutil_Trace__LogIfLong strconv_FormatBool time_Duration__Seconds prometheus_HistogramVec__WithLabelValues EtcdServer__KV txn_Txn =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer__doSerialize context_WithValue EtcdServer__raftRequest proto_Size =apply.CheckTxnAuth.wp_lbW_linked
+EtcdServer__Txn: txn_IsTxnReadonly traceutil_Tracer__Start trace_WithAttributes TxnRequest__GetCompare firstCompareKey attribute_String TxnRequest__GetSuccess firstOpKey firstOpType firstOpLease attribute_Int64 attribute_Int TxnRequest__GetFailure attribute_Bool EtcdServer__Logger traceutil_EnsureTrace txn_IsTxnSerializable traceutil_Trace__Step apply_CheckTxnAuth txn_WarnOfExpensiveReadOnlyTxnRequest traceutil_Trace__LogIfLong strconv_FormatBool time_Duration__Seconds prometheus_HistogramVec__WithLabelValues EtcdServer__KV txn_Txn =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer__doSerialize context_WithValue EtcdServer__raftRequest =TxnResponse.wp_PbModelSizeHdrLent =TxnResponse.wp_PbModelSizePart =apply.CheckTxnAuth.wp_lbW_linked
 # The read loop's `server` interface on *EtcdServer (interface.go, server.go; the request path's
 # unit 4b): see ReadServer.lean (`isReadServer_of_server`).
 EtcdServer__ApplyWait:
@@ -1387,6 +1386,7 @@ schema_Validate: schema_unsafeValidate
 # (#85, 2026-12-04) `DetectSchemaVersion`, `UnsafeDetectSchemaVersion` under the reader's `RLock` (`EtcdServer.StorageVersion`'s
 # call; StorageVersion proved over the live-`bemu` reader loan, /version Stage C; linked above, 2026-12-21)
 schema_DetectSchemaVersion: schema_UnsafeDetectSchemaVersion
+schema_ReadStorageVersion: schema_UnsafeReadStorageVersion
 # (fsdir, 2026-12-09, the fork's ffcd2bf) `syncBackendDir` (bootstrap.go:289): the backend file's directory synced
 # on a first boot, `bootstrapBackend`'s `if !beExist`; `storage.syncDir`'s code over `filepath.Dir(cfg.BackendPath())`
 etcdserver_syncBackendDir: config_ServerConfig__BackendPath filepath_Dir =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS

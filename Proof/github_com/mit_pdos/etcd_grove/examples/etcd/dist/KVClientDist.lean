@@ -132,9 +132,9 @@ theorem kvRegsV_of_callerAddr [π : NetProtoGS] (a : GoString) (Γ : DistView) (
   icases Ha with ⟨%σ, %Svc, #Ha, %hSvc, -⟩
   unfold client.kvRegsV
   isplitl []
-  · iapply (isGrpcRpcMd_mono (Req := pbPutRequest) (Rep := pbPutResponse) _ _ _ _
+  · iapply (isGrpcRpcMd_mono (Req := pbPutRequestU) (Rep := pbPutResponse) _ _ _ _
       (client.etcdPutSpecVW_none Γ.kv))
-    iapply (isGrpcRpcMd_of_addr (Req := pbPutRequest) (Rep := pbPutResponse) (σ := σ) a
+    iapply (isGrpcRpcMd_of_addr (Req := pbPutRequestU) (Rep := pbPutResponse) (σ := σ) a
       go!"/etcdserverpb.KV/Put" Svc (client.etcdPutSpecVW Γ.kv none) true
       (hSvc.ne (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_put Γ.kv)) (by decide))) $$ Ha
   isplitl []
@@ -146,18 +146,18 @@ theorem kvRegsV_of_callerAddr [π : NetProtoGS] (a : GoString) (Γ : DistView) (
       iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequest) (Rep := pbRangeResponse) (σ := σ) a
         go!"/etcdserverpb.KV/Range" Svc (client.etcdRangeSpecVF Γ.kv fl) true h) $$ Ha
   isplitl []
-  · iapply (isGrpcRpcMd_mono (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) _ _ _ _
+  · iapply (isGrpcRpcMd_mono (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse) _ _ _ _
       (client.etcdDeleteSpecVW_none Γ.kv))
-    iapply (isGrpcRpcMd_of_addr (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse)
+    iapply (isGrpcRpcMd_of_addr (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
       (σ := σ) a go!"/etcdserverpb.KV/DeleteRange" Svc (client.etcdDeleteSpecVW Γ.kv none)
       true (hSvc.ne (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_delete Γ.kv)) (by decide))) $$ Ha
   isplitl []
-  · iapply (isGrpcRpcMd_mono (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _
+  · iapply (isGrpcRpcMd_mono (Req := pbTxnRequestU) (Rep := pbTxnResponse) _ _ _ _
       (client.etcdTxnSpecVLW_none Γ.kv))
-    iapply (isGrpcRpcMd_of_addr (Req := pbTxnRequest) (Rep := pbTxnResponse) (σ := σ) a
+    iapply (isGrpcRpcMd_of_addr (Req := pbTxnRequestU) (Rep := pbTxnResponse) (σ := σ) a
       go!"/etcdserverpb.KV/Txn" Svc (client.etcdTxnSpecVLW Γ.kv none) true
       (hSvc.ne (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_txn Γ.kv)) (by decide))) $$ Ha
-  · iapply (isGrpcRpcMd_of_addr (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
+  · iapply (isGrpcRpcMd_of_addr (Req := pbCompactionRequestU) (Rep := pbCompactionResponse)
       (σ := σ) a go!"/etcdserverpb.KV/Compact" Svc (client.etcdCompactSpecV Γ.kv)
       true (hSvc.ne (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_compact Γ.kv)) (by decide))) $$ Ha
 
@@ -287,18 +287,18 @@ theorem kvCallsAt_of_kvClientAt [π : NetProtoGS] (cl api : Loc) (eps : List GoS
 /-- An auth-off member's address registers `Txn` at the wide view spec (its table's entry, `etcdKvSvc_txn`). -/
 theorem txnRegL_of_caller [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64) (hauth : Γ.auth = false) :
     callerAddrAt (Gg := hG.goose_globalGS) a Γ mid ⊢
-      isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
+      isGrpcRpcMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
         (client.etcdTxnSpecVLW Γ.kv none) := by
   iintro #Ha
   iunfold callerAddrAt at Ha
   icases Ha with ⟨%σ, %Svc, #Ha, %hSvc, -⟩
-  iapply (isGrpcRpcMd_of_addr (Req := pbTxnRequest) (Rep := pbTxnResponse) (σ := σ) a
+  iapply (isGrpcRpcMd_of_addr (Req := pbTxnRequestU) (Rep := pbTxnResponse) (σ := σ) a
     go!"/etcdserverpb.KV/Txn" Svc (client.etcdTxnSpecVLW Γ.kv none) true
     (hSvc.ne (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_txn Γ.kv)) (by decide))) $$ Ha
 
 theorem txnRegsL_of_callers [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth = false) :
     ∀ eps : List GoString, callerMembersAt (Gg := hG.goose_globalGS) eps Γ ⊢
-      [∗list] a ∈ eps, isGrpcRpcMd (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse) a
+      [∗list] a ∈ eps, isGrpcRpcMd (Req := pbTxnRequestU (GF := GF)) (Rep := pbTxnResponse) a
         go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpecVLW Γ.kv none)
   | [] => by iintro -; iapply BigSepL.bigSepL_nil.2; itrivial
   | a :: eps => by
@@ -314,7 +314,7 @@ theorem txnRegsL_of_callers [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth =
 
 theorem txnRegL_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64) (hauth : Γ.auth = false) :
     etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ⊢
-      isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
+      isGrpcRpcMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
         (client.etcdTxnSpecVLW Γ.kv none) := by
   iintro Ha
   iapply txnRegL_of_caller a Γ mid hauth
@@ -322,7 +322,7 @@ theorem txnRegL_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : 
 
 theorem txnRegsL_of_members [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth = false) :
     ∀ eps : List GoString, membersAt (Gg := hG.goose_globalGS) eps Γ ⊢
-      [∗list] a ∈ eps, isGrpcRpcMd (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse) a
+      [∗list] a ∈ eps, isGrpcRpcMd (Req := pbTxnRequestU (GF := GF)) (Rep := pbTxnResponse) a
         go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpecVLW Γ.kv none) := by
   intro eps
   iintro Hms

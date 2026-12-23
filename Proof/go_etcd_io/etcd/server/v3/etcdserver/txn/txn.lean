@@ -75,7 +75,7 @@ theorem txn.txn.wp_proof
     intro hr op hop
     rw [hkr] at hr
     exact readonly_branch t (hro hr) _ op hop
-  icases Hres with ⟨Htrc, (⟨⟨%Herr, -, %Hrun⟩, Htw, #Hrs, #Hrrt, #Hknown', Hown⟩ | ⟨%Hndf, #He, #HeA, Htw, #Hros⟩)⟩
+  icases Hres with ⟨Htrc, (⟨⟨%Herr, -, %Hrun⟩, Htw, #Hrs, #Hrrt, #Hknown', Hown⟩ | ⟨%Hndf, #He, #HeA, Htw, #Hros, #Hprt⟩)⟩
   rotate_left
   · -- the context done during a range: logged, the response returned with the error
     have hro1 := hndro Hndf
@@ -121,6 +121,11 @@ theorem txn.txn.wp_proof
       iexists h, _, _
       iframe Hh Hrev Hsucc Hros
       ipureintro; exact Hhn
+    isplitr
+    · iunfold txn.txnRespPartRt
+      iframe Hpbr
+      iexists h
+      iframe Hh Hpbh Hprt
     iexact Hhdr
   subst Herr
   wp_auto

@@ -47,7 +47,7 @@ theorem kvInvOn_facts_snoc (γ : ServerRaftNames) (γk : KVNames)
     (hc : commitOkOn γk.lm γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L e) (hcl : cmpEntryOk γk L e)
     (hsz : L.length + 1 < 2 ^ 61)
     (hae : γk.au = false → ∀ rq, apply.irrDecode e.data = some rq →
-      adminDispatchKind (apply.dispatchKind rq) = false) :
+      authOffKind (apply.dispatchKind rq) = false) :
     plainLogOn γk.lm (L ++ [e]) ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (L ++ [e]) ∧
       srvIdxOkW γ.ai0 (L ++ [e]) ∧ uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧
       γk.ch0 = apply.alarmChain true false false ∧

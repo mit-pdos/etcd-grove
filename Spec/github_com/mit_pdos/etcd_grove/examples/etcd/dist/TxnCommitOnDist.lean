@@ -33,7 +33,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **`Txn_CommitOn_dist`: `(*txn).Commit()` across machines, auth on** (mirrors
 `client.client_txn_on` at the cluster, in the form of `txn.Commit.spec` at a `kvClientAt`; linearizable only:
-`txnSerializable = false` in the read-only case). A read-only transaction's update is `□ AU` (resent at the
+`txnServedLocally = false` in the read-only case). A read-only transaction's update is `□ AU` (resent at the
 next endpoint on `Unavailable`), its success the member's check (`txnReadCheckedD`); a writing one's is
 `writeAuD` (resent after a token refresh), its success the grant of `irrTxn` (`writeCheckedD`, nested
 operations included). The error arm claims nothing. No revision lower bound for a writing transaction: the
@@ -54,7 +54,7 @@ model's send carries `marshals`, whose depth part Go's `Marshal` does not check)
 
 **Widened to nested transactions** (F7 S11, 2026-11-26; ledger `notes/specs-only/ledger.md`, review
 `notes/axiom-review/f7-txn-nested-review.md`): no `TxnModel.plain b.model` (a read-only transaction is flat anyway,
-`txnReadonly_plain`), and the write arm takes `client.txnUpdAtOn`'s condition, `txnNestOk` added: a writing
+`txnReadonly_plain`), and the write arm takes `client.txnUpdAtOn`'s condition: a writing
 transaction may nest `OpTxn`s (`examples/lib/authwork`'s T4), as in the in-process `client.client_txn_on`.
 
 **Strengthened before approval** (F7 S5, 2026-11-26, the lead's approval #50 06:35Z; needs a fresh review: done, `f9-auth-combined-review.md`, SOUND): `authFloorD` also says every state member `mid` records from the floor's index `i` on is the history's after a committed prefix `L' ⊒ L₀` (`srvReqLogLb γR L'`), the shape `readCheckedD` has after N1 (`f7-getOn-n1.md`'s R1 argument).
@@ -80,13 +80,13 @@ abbrev Txn_CommitOn_dist.spec : Prop :=
       userClientAt cl api eps V Γ cfg ∗ metadata.outMD ctx om ∗ srvReqLogLb γR L₀ ∗
       txnObjAt txn_ptr eps ctx ctx_desc b ∗ txnKvIs txn_ptr api ∗
       ⌜txnModelIn (txnWireOf b.model)⌝ ∗
-      ((⌜txn.txnReadonly (txnWireOf b.model) = true ∧ txn.txnSerializable (txnWireOf b.model) = false⌝ ∗
+      ((⌜txn.txnReadonly (txnWireOf b.model) = true ∧ txn.txnServedLocally (txnWireOf b.model) = false⌝ ∗
           □ AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV Γ.kv σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = false ∧
             (txn.txnPlain (txnWireOf b.model) ∨
               (Γ.kv.lm = .revocable ∧ txnPlainL (txnWireOf b.model))) ∧
-            txnNoZeroEnd (txnWireOf b.model) ∧ txnNestOk (txnWireOf b.model)⌝ ∗
+            txnNoZeroEnd (txnWireOf b.model)⌝ ∗
           writeAuD Γ.kv (principalOf cfg) (.txn (txnWireOf b.model)) L₀ Q)) ∗
       ⌜txnSizeOk (txnWireOf b.model) ∧ txnModelDepth (txnWireOf b.model) ≤ EtcdPb.pbRecursionLimit⌝ }}
     (App (Val (txn_ptr @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))

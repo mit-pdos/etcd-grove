@@ -20,7 +20,7 @@ def adminCall (E : AEnv GF) (c : Chain) (a : GoInterface) (W : IProp GF)
   iprop(∃ ai : GoInterfaceOk, ⌜a = GoInterface.ok ai⌝ ∗
     ∀ (ar : AdminReq) (r : Loc) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
     ⌜E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧ ar.nameOk ∧ ar.gate G ∧
-      ar.gate (need = true) ∧ sel = some ar⌝ -∗
+      ar.gate (need = true) ∧ sel = some ar ∧ ar.infoOk info⌝ -∗
     ∀ Φ : val → IProp GF,
       ar.reqIs r ∗ Own γa hs ∗ ⧗ 1 ∗ adminWTs E ∗ W ∗ applyTok E ∗
         chainRes c (.ok ai) info ∗ ar.extraPre E γa hs Pre -∗

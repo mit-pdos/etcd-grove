@@ -54,6 +54,11 @@ end pkg_id
 
 namespace github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
 
+noncomputable def aaState.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaState" [])
+
+attribute [irreducible] aaState.ty
+
 noncomputable def Result.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.Result" [])
 
@@ -282,6 +287,21 @@ noncomputable def aaRevoked [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def aaPwRefused [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaPwRefused"
+
+noncomputable def aaNames [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaNames"
+
+noncomputable def aaWrong [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaWrong"
+
+noncomputable def aaAnswers [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaAnswers"
+
+noncomputable def aaPerm [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaPerm"
+
+noncomputable def aaNotAdmin [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaNotAdmin"
 
 noncomputable def RunAuthAdmin [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunAuthAdmin"
@@ -706,6 +726,34 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.initialize') (Val #()))))))))
+
+structure aaState [GooseExts] where
+  mk ::
+  user' : Bool
+  held' : Bool
+  role' : Bool
+  perm' : Bool
+  on' : Bool
+
+noncomputable instance aaState.zero_val [GooseExts] : ZeroVal aaState :=
+  ⟨aaState.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def aaState.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"user" go.bool),
+(go.field_decl.FieldDecl go!"held" go.bool),
+(go.field_decl.FieldDecl go!"role" go.bool),
+(go.field_decl.FieldDecl go!"perm" go.bool),
+(go.field_decl.FieldDecl go!"on" go.bool)]
+
+@[irreducible] noncomputable def aaState.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  aaState.fieldsUnsealed
+
+noncomputable instance equals_unfold_aaState [GooseExts] [GoGlobalContext] :
+    EqualsUnfold aaState.fields aaState.fieldsUnsealed :=
+  ⟨by unfold aaState.fields; rfl⟩
+
+@[reducible] noncomputable def aaState.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType aaState.fields)
 
 structure Result [GooseExts] where
   mk ::

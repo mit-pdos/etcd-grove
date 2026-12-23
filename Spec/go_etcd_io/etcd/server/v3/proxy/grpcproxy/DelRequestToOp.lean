@@ -2,7 +2,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.Base
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
+public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 
 @[expose] public section
 noncomputable section
@@ -10,7 +10,7 @@ namespace Perennial.EtcdGrove.grpcproxy
 open Iris Iris.BI
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
 
@@ -19,7 +19,7 @@ as the end of an unbounded range. -/
 abbrev DelRequestToOp.spec : Prop :=
   ∀ (r : Loc) (o : OpFull),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
-     txn.deleteRangeRequestIs r o }}
+     deleteReqAt r o }}
     (App (Val (@! go_etcd_io.etcd.server.v3.proxy.grpcproxy.DelRequestToOp)) (Val #r))
   {{ (op : go_etcd_io.etcd.client.v3.Op), RET #op; opFullAt op o }}
 

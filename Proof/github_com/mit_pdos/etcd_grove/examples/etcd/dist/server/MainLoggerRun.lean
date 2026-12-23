@@ -104,7 +104,7 @@ abbrev MainLogger.serveStepC [π : NetProtoGS] (K : Bool) (γl : GName) (lg : Lo
     (lm : lease.Mode) (Γ : DistView) : Prop :=
   ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF), kvCongr ρ.rd.kv Γ.kv →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
-        zapLoggerOk lg ∗ etcdstart.memberUpLK K s ρ E₀ lg γn idm lm γl ∗
+        zapLoggerOk lg ∗ etcdstart.memberUpLK K s ρ E₀ lg γn idm lm γl true ∗
         -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
         kvWlIs Γ.kv none ∗
         etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm }}
@@ -114,8 +114,8 @@ abbrev MainLogger.serveStepC [π : NetProtoGS] (K : Bool) (γl : GName) (lg : Lo
 
 /-- **What a started member's health endpoints use of it**, before it is ready, in a deployment with auth off. -/
 theorem memberUpLK_health (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (lm : lease.Mode) (γl : GName) :
-    memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl ⊢ memberUpLK K s ρ E₀ lg γn id lm γl ∗
+    (id : w64) (lm : lease.Mode) (γl : GName) (wt : Bool) :
+    memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl wt ⊢ memberUpLK K s ρ E₀ lg γn id lm γl wt ∗
       ∃ (E : apply.AEnv GF) (ρ' : ReqNames), ⌜ρ'.kv.au = false⌝ ∗
         etcdhttp.healthReadSrv s E ρ' ρ.rd ∗ srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd := by
   iintro H
@@ -403,7 +403,7 @@ theorem MainLogger.wp_proofRunC
   iStructNamed Hcfl
   ipersist lg
   ipersist s
-  icases memberUpLK_health K srv ρ E₀ lg γn idm lm γl $$ Hup with ⟨Hup, %Eh, %ρh, %hρh, #Hhr, #Hhv, #Hhp⟩
+  icases memberUpLK_health K srv ρ E₀ lg γn idm lm γl true $$ Hup with ⟨Hup, %Eh, %ρh, %hρh, #Hhr, #Hhv, #Hhp⟩
   wp_join (Q := fun v => iprop(⌜v = executeVal ∨ v = returnVal #()⌝)) at (if: _ then _ else _) as %hvh
   · by_cases hh : m.health = []
     · simp only [hh, _root_.decide_true, Bool.not_true]

@@ -15,6 +15,7 @@ theorem); the server side's axiom is `ServeDist.lean`. Every declaration is a de
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.InvAuthQuery
 public import GooseLang.Ext.Net.Proto
 public import Proof.google_golang_org.grpc.InvGrpcWire
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
@@ -27,6 +28,10 @@ public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SvcOnDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantBarrier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.RangeStreamSpec
+public import Proof.go_etcd_io.etcd.client.v3.AuthGrantPermCodec
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
+public import Proof.go_etcd_io.etcd.client.v3.AuthUserAddCodec
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 
 @[expose] public section
 
@@ -53,7 +58,7 @@ section leasewire
 variable [GooseExts] [go_gctx : GoGlobalContext]
 open go_etcd_io.etcd.api.v3
 
-/-- A `LeaseGrantRequest`'s wire part (`pbLeaseGrantRequest.wire`). -/
+/-- A `LeaseGrantRequest`'s wire part (`pbLeaseGrantRequestU.wire`). -/
 abbrev leaseGrantReqWire : ProtoWire :=
   ⟨etcdserverpb.LeaseGrantRequest.ty, w64 × w64, leaseGrantReqTree, inferInstance⟩
 /-- A `LeaseGrantResponse`'s wire part (`pbLeaseGrantResponse.wire`). -/
@@ -65,7 +70,7 @@ abbrev leaseLeasesReqWire : ProtoWire :=
 /-- A `LeaseLeasesResponse`'s wire part (`pbLeaseLeasesResponse.wire`). -/
 abbrev leaseLeasesRespWire : ProtoWire :=
   ⟨etcdserverpb.LeaseLeasesResponse.ty, LeaseLeasesRespM, leaseLeasesRespTree, inferInstance⟩
-/-- A `LeaseRevokeRequest`'s wire part (`pbLeaseRevokeRequest.wire`; #84 part 2 AO3, the auth-on table). -/
+/-- A `LeaseRevokeRequest`'s wire part (`pbLeaseRevokeRequestU.wire`; #84 part 2 AO3, the auth-on table). -/
 abbrev leaseRevokeReqWire : ProtoWire :=
   ⟨etcdserverpb.LeaseRevokeRequest.ty, w64, EtcdGrove.leaseRevokeReqTree, inferInstance⟩
 /-- A `LeaseRevokeResponse`'s wire part (`pbLeaseRevokeResponse.wire`; AO3). -/
@@ -93,20 +98,20 @@ abbrev authenticateReqWire : ProtoWire :=
 /-- An `AuthenticateResponse`'s wire part (`pbAuthenticateResponse.wire`). -/
 abbrev authenticateRespWire : ProtoWire :=
   ⟨etcdserverpb.AuthenticateResponse.ty, GoString, EtcdGrove.authenticateRepTree, inferInstance⟩
-/-- An `AuthUserAddRequest`'s wire part (`pbAuthUserAddRequest.wire`). -/
+/-- An `AuthUserAddRequest`'s wire part (`pbAuthUserAddRequestU.wire`). -/
 abbrev userAddReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthUserAddRequest.ty, UserAddW, EtcdGrove.userAddReqTree, inferInstance⟩
-/-- An `AuthUserGrantRoleRequest`'s wire part (`pbAuthUserGrantRoleRequest.wire`). -/
+/-- An `AuthUserGrantRoleRequest`'s wire part (`pbAuthUserGrantRoleRequestU.wire`). -/
 abbrev userGrantRoleReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthUserGrantRoleRequest.ty, GoString × GoString, EtcdGrove.userGrantRoleReqTree, inferInstance⟩
-/-- An `AuthRoleAddRequest`'s wire part (`pbAuthRoleAddRequest.wire`). -/
+/-- An `AuthRoleAddRequest`'s wire part (`pbAuthRoleAddRequestU.wire`). -/
 abbrev roleAddReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthRoleAddRequest.ty, GoString, EtcdGrove.roleAddReqTree, inferInstance⟩
-/-- An `AuthRoleGrantPermissionRequest`'s wire part (`pbAuthRoleGrantPermissionRequest.wire`). -/
+/-- An `AuthRoleGrantPermissionRequest`'s wire part (`pbAuthRoleGrantPermissionRequestU.wire`). -/
 abbrev roleGrantPermissionReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthRoleGrantPermissionRequest.ty, GoString × auth.PermW, EtcdGrove.roleGrantPermissionReqTree,
     inferInstance⟩
-/-- An `AuthEnableRequest`'s wire part (`pbAuthEnableRequest.wire`). -/
+/-- An `AuthEnableRequest`'s wire part (`pbAuthEnableRequestU.wire`). -/
 abbrev authEnableReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthEnableRequest.ty, Unit, EtcdGrove.authEnableReqTree, inferInstance⟩
 /-- An `AuthDisableRequest`'s wire part (`pbAuthDisableRequest.wire`; #101 item 6). -/
@@ -145,6 +150,36 @@ abbrev authUserChangePasswordReqWire : ProtoWire :=
 /-- An `AuthUserChangePasswordResponse`'s wire part (`pbAuthUserChangePasswordResponse.wire`; #101 item 6). -/
 abbrev authUserChangePasswordRespWire : ProtoWire :=
   ⟨etcdserverpb.AuthUserChangePasswordResponse.ty, EtcdPb.AuthUserChangePasswordRespC, EtcdPb.authUserChangePasswordRespTree, inferInstance⟩
+/-- An `AuthUserGetRequest`'s wire part (`pbAuthUserGetRequest.wire`; #102 item 5). -/
+abbrev authUserGetReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserGetRequest.ty, EtcdPb.AuthUserGetReqC, EtcdPb.authUserGetReqTree, inferInstance⟩
+/-- An `AuthUserGetResponse`'s wire part (`pbAuthUserGetResponse.wire`; #102 item 5). -/
+abbrev authUserGetRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserGetResponse.ty, EtcdPb.AuthUserGetRespC, EtcdPb.authUserGetRespTree, inferInstance⟩
+/-- An `AuthUserListRequest`'s wire part (`pbAuthUserListRequest.wire`; #102 item 5). -/
+abbrev authUserListReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserListRequest.ty, EtcdPb.AuthUserListReqC, EtcdPb.authUserListReqTree, inferInstance⟩
+/-- An `AuthUserListResponse`'s wire part (`pbAuthUserListResponse.wire`; #102 item 5). -/
+abbrev authUserListRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserListResponse.ty, EtcdPb.AuthUserListRespC, EtcdPb.authUserListRespTree, inferInstance⟩
+/-- An `AuthRoleGetRequest`'s wire part (`pbAuthRoleGetRequest.wire`; #102 item 5). -/
+abbrev authRoleGetReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthRoleGetRequest.ty, EtcdPb.AuthRoleGetReqC, EtcdPb.authRoleGetReqTree, inferInstance⟩
+/-- An `AuthRoleGetResponse`'s wire part (`pbAuthRoleGetResponse.wire`; #102 item 5). -/
+abbrev authRoleGetRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthRoleGetResponse.ty, EtcdPb.AuthRoleGetRespC, EtcdPb.authRoleGetRespTree, inferInstance⟩
+/-- An `AuthRoleListRequest`'s wire part (`pbAuthRoleListRequest.wire`; #102 item 5). -/
+abbrev authRoleListReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthRoleListRequest.ty, EtcdPb.AuthRoleListReqC, EtcdPb.authRoleListReqTree, inferInstance⟩
+/-- An `AuthRoleListResponse`'s wire part (`pbAuthRoleListResponse.wire`; #102 item 5). -/
+abbrev authRoleListRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthRoleListResponse.ty, EtcdPb.AuthRoleListRespC, EtcdPb.authRoleListRespTree, inferInstance⟩
+/-- An `AuthStatusRequest`'s wire part (`pbAuthStatusRequest.wire`; #102 item 5). -/
+abbrev authStatusReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthStatusRequest.ty, EtcdPb.AuthStatusReqC, EtcdPb.authStatusReqTree, inferInstance⟩
+/-- An `AuthStatusResponse`'s wire part (`pbAuthStatusResponse.wire`; #102 item 5). -/
+abbrev authStatusRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthStatusResponse.ty, EtcdPb.AuthStatusRespC, EtcdPb.authStatusRespTree, inferInstance⟩
 /-- An empty auth response's wire part (`pbAuthUserAddResponse.wire`, ...: no field the client reads), at its
 message type `ty`. -/
 abbrev authEmptyRespWire (ty : go.GoType) : ProtoWire :=
@@ -641,6 +676,16 @@ def etcdSvcOn (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
     some (.unary ⟨authRoleDeleteReqWire, authRoleDeleteRespWire, authon.etcdRoleDeleteSpecV Γ, false⟩)
   else if name = go!"/etcdserverpb.Auth/UserChangePassword" then
     some (.unary ⟨authUserChangePasswordReqWire, authUserChangePasswordRespWire, authon.etcdUserChangePasswordSpecV Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/UserGet" then
+    some (.unary ⟨authUserGetReqWire, authUserGetRespWire, authon.etcdAuthQuerySpecV authQUserGet Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/UserList" then
+    some (.unary ⟨authUserListReqWire, authUserListRespWire, authon.etcdAuthQuerySpecV authQUserList Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/RoleGet" then
+    some (.unary ⟨authRoleGetReqWire, authRoleGetRespWire, authon.etcdAuthQuerySpecV authQRoleGet Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/RoleList" then
+    some (.unary ⟨authRoleListReqWire, authRoleListRespWire, authon.etcdAuthQuerySpecV authQRoleList Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/AuthStatus" then
+    some (.unary ⟨authStatusReqWire, authStatusRespWire, authon.etcdAuthQuerySpecV authQAuthStatus Γ, false⟩)
   else none
 
 /-- **etcd's service table for the member `mid` of the cluster view `Γ`** (heap-free: every machine

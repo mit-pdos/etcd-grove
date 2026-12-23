@@ -26,7 +26,9 @@ variable [sem : go.Semantics]
 /-- `proto.Unmarshal(b, m)` of the encoding of the record `x` into the `*authpb.User` at `p`
 (whatever it held) makes it hold `x` (`auth.ownUserX`: a fresh message the caller owns, its byte fields read-only
 slices, its `Roles` slice owned with its capacity, the message's internal fields as it
-likes; the auth plan's S4c, 2026-10-24: Go's decoder allocates them; its unknown fields nil: `Unmarshal` resets the message, and the encoding of a
+likes; its `Options`, when present, a message of its own the caller owns whole, `auth.userOptsX`, hidden
+cells included, which `auth.ownUserX_persist` freezes: assumed, coordinator-E's #91 comment 7984565280, Go
+test `examples/axiomcx/unmarshaluserfresh`; until 2026-12-23 it came frozen; the auth plan's S4c, 2026-10-24: Go's decoder allocates them; its unknown fields nil: `Unmarshal` resets the message, and the encoding of a
 record carries no unknown field of the message itself, auth-schema-fix's unknown-fields tightening,
 Go test `TestAuthFixUnknownFields`; its `Options` as the record's `optsUF` says, nil or a message
 whose unknown fields are the record's bytes: valid wire format, `UserRec.optsOk`, so the decoder

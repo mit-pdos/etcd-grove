@@ -812,7 +812,7 @@ theorem I_slot_laws [HasExt reflectExt] (c : ClusterNames) (d : Deployment) (boo
     -- (#99 boot9, as `member_crash_boot`) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds`
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
-    MemberDiskI.Laws (I_slotD c d boot i KeepB KeepBc) c d boot i where
+    MemberDiskI.Laws (I_slotD c d boot i KeepB KeepBc) c d boot i (wt := true) where
   first := I_slot_first c d boot i KeepB KeepBc hFirst
   boot := I_slot_boot c d boot i KeepB KeepBc hok.1 hok.2.2 wp_MarshalBoot
   crash := I_slot_crash c d boot i KeepB KeepBc hcrash

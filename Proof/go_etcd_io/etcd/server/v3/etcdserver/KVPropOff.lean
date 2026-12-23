@@ -39,6 +39,10 @@ theorem putgetKind_ne_authEnable (k : apply.ReqKind) (h : putgetKind k) : k ≠ 
 theorem putgetKind_noAdmin (k : apply.ReqKind) (h : putgetKind k) : adminDispatchKind k = false := by
   rcases h with h | h | h | h | h <;> rw [h] <;> rfl
 
+/-- ... and no auth query. -/
+theorem putgetKind_noAuth (k : apply.ReqKind) (h : putgetKind k) : authOffKind k = false := by
+  rcases h with h | h | h | h | h <;> rw [h] <;> rfl
+
 /-- **With no `AuthEnable` committed, every request is granted** (the fold's auth state disabled,
 `kvFold_off`). -/
 theorem grantedAt_of_noAE (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel)
@@ -131,9 +135,9 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
   have HkvM' := kvMainN_sub_of kvN_raftN
   -- the appended entry is no `AuthEnable` (the off permits propose plain or leased requests)
   have hae : ∀ (e : EntryModel), e.data = d → putgetKind (apply.dispatchKind rq) → γk.au = false → ∀ rq',
-      apply.irrDecode e.data = some rq' → adminDispatchKind (apply.dispatchKind rq') = false :=
+      apply.irrDecode e.data = some rq' → authOffKind (apply.dispatchKind rq') = false :=
     fun e hed hp _ rq' h' => by
-      rw [hed, hdec] at h'; cases h'; exact putgetKind_noAdmin _ hp
+      rw [hed, hdec] at h'; cases h'; exact putgetKind_noAuth _ hp
   iunfold reqPropOkW at Hok
   icases Hok with (%Hno | ⟨%op, %Q, %Hop, ⟨%wl, #Hpin, %Hwl⟩, #Hau⟩ | ⟨%op, %Q, %γc, %Hop, ⟨%wl, #Hpin, %Hwl⟩, Hau⟩)
   · -- no KV write

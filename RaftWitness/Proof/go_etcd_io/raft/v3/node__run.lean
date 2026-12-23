@@ -10,6 +10,7 @@ getters (`GetType`, `GetFrom`); `confc` carries a `*pb.ConfChangeV2` (`ownCCV2 v
 whole (`confstateP`); a `Ready`'s messages are handed out (`QMsg`, D8). -/
 module
 
+public import Proof.AbstractBullets
 public import RaftWitness.Proof.go_etcd_io.raft.v3.InvAdvance
 public import RaftWitness.Spec.go_etcd_io.raft.v3.node__run
 public import RaftWitness.Spec.go_etcd_io.raft.v3.RawNode__HasReady
@@ -28,6 +29,10 @@ public import RaftWitness.Proof.go_etcd_io.raft.v3.InvNodeRun
 public import RaftWitness.Proof.go_etcd_io.raft.v3.LemmasRunR
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -8% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 0.6s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

@@ -9,6 +9,7 @@ or the read event (any other), else unknown at `never`; the close.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.session
 public import Spec.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.randomOp
 public import Perennial.Spec.math.rand.Intn
@@ -30,6 +31,10 @@ public import Net.Spec.net.Conn__Close
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WireLemmas
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -10% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false

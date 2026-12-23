@@ -14,7 +14,7 @@ to the default, even when the incoming request specified ascending explicitly. -
 def proxyRange (o : OpFull) : OpFull := withSortM o.sortTarget o.sortOrder o
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
 
@@ -22,7 +22,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
 abbrev RangeRequestToOp.spec : Prop :=
   ∀ (r : Loc) (o : OpFull),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
-     txn.rangeRequestIs r o }}
+     rangeReqAt r o }}
     (App (Val (@! go_etcd_io.etcd.server.v3.proxy.grpcproxy.RangeRequestToOp)) (Val #r))
   {{ (op : go_etcd_io.etcd.client.v3.Op), RET #op; opFullAt op (proxyRange o) }}
 

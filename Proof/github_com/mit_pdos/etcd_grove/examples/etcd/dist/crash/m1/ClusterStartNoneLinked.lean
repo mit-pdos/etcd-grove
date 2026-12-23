@@ -69,7 +69,7 @@ theorem clusterStartDCC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go
       (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (Serve_dist.kvNRim_law_of (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)))
     · exact Serve_dist.specAtOn_live (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) .none
-  have hcs := clusterStartDCC_R_lx (lm := .none) d Hd (Or.inl rfl) boot Hbf Henv Hfips Hmux Hrb
+  have hcs := clusterStartDCC_R_lx (wt := false) (lm := .none) d Hd (Or.inl rfl) boot Hbf Henv Hfips Hmux Hrb
     (fun c i => Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i))
     (fun c i hcret hprefix hs => by
       let a := Skel.Stage1.inputs Skel.Stage1.seamsX π boot c d i

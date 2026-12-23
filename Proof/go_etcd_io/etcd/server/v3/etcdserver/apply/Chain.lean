@@ -53,6 +53,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Contracts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.TagGate
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClaimNum
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthQueryKind
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Write
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvRange
@@ -503,11 +504,11 @@ def adminKindOk (rq : IRRModel) : Prop :=
   | _ => False
 
 /-- **The per-request premise in the auth mode `M`** (E2m, continued): `rqOk`, or, in the mode `on`
-only, an admitted admin request (`adminKindOk`). A second clause rather than a mode-indexed
+only, an admitted admin request (`adminKindOk`) or auth query (`authQueryOk`, #102 item 5). A second clause rather than a mode-indexed
 `rqOk`: `rqOk` and every statement written with it (the entries' claims, the examples' workloads)
 keep their text, and in the mode `off` the two agree (`rqOkM_off`). -/
 def rqOkM [GooseExts] (M : auth.AuthMode) (log : mvcc.Log) (rq : IRRModel) : Prop :=
-  rqOk .none log rq ∨ (M.isOn = true ∧ adminKindOk rq)
+  rqOk .none log rq ∨ (M.isOn = true ∧ (adminKindOk rq ∨ authQueryOk rq))
 
 theorem rqOkM_off [GooseExts] (log : mvcc.Log) (rq : IRRModel) : rqOkM .off log rq ↔ rqOk .none log rq := by
   simp [rqOkM, auth.AuthMode.isOn]

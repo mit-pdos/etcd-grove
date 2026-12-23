@@ -6,10 +6,15 @@ messages, its witnesses of the messages it processed (the per-sender order), and
 -/
 module
 
+public import Proof.AbstractBullets
 public import Rabia.Proof.rabia.roles.server.layers.consensus.HandlerSlot
 public import Rabia.Proof.rabia.roles.server.layers.consensus.Helpers
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -8% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 variable [Perennial.rabia.RbCfg]
 

@@ -28,19 +28,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 theorem auth.authStore.UserGet.wp_proof :
     auth.authStore.UserGet.spec (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs r name BL
+  intro st R M T hs r name bf sc be
   wp_start as ⟨#Hinv, Hreq, Hown, HWR⟩
   iunfold userGetReqIs at Hreq
   icases Hreq with ⟨%Hr, #Hname⟩
   icases authErrVar_of_init .userNotFound $$ Hpkg with ⟨%eNF, #HeNF⟩
   simp only [AuthErr.var]
-  iunfold authWR at HWR
-  icases HWR with ⟨⟨%be, Hbe, #Hbeok⟩, HT, Hen, Hca⟩
+  iunfold authWRxU at HWR
+  icases HWR with ⟨⟨Hbe, #Hbeok⟩, HT, Hen⟩
   ihave #Hbeok' := Hbeok
-  iunfold authWBackendOk at Hbeok'
-  icases Hbeok' with ⟨%bi, %Hbi, -, -, #HRds⟩
-  iunfold authBackendReads at HRds
-  icases HRds with ⟨#HGU, -, -, -⟩
+  iunfold authGetUserOk at Hbeok'
+  icases Hbeok' with ⟨%bi, %Hbi, #HGU, -⟩
   subst Hbi
   (try wp_auto)
   wp_bind (App (Val #(methods bi.ty go!"GetUser" bi.v)) (Val #name))
@@ -54,8 +52,8 @@ theorem auth.authStore.UserGet.wp_proof :
     (try wp_auto)
     iapply HΦ
     iframe Hown
-    isplitl [Hbe HT Hen Hca]
-    · iunfold authWR; iframe HT Hen Hca; iexists (GoInterface.ok bi); iframe Hbe Hbeok
+    isplitl [Hbe HT Hen]
+    · iunfold authWRxU; iframe HT Hen Hbe Hbeok
     iexists sta
     isplitr
     · ipureintro; exact Hl
@@ -84,8 +82,8 @@ theorem auth.authStore.UserGet.wp_proof :
   (try wp_auto)
   iapply HΦ
   iframe Hown
-  isplitl [Hbe HT Hen Hca]
-  · iunfold authWR; iframe HT Hen Hca; iexists (GoInterface.ok bi); iframe Hbe Hbeok
+  isplitl [Hbe HT Hen]
+  · iunfold authWRxU; iframe HT Hen Hbe Hbeok
   iexists sta
   isplitr
   · ipureintro; exact Hl
@@ -96,7 +94,8 @@ theorem auth.authStore.UserGet.wp_proof :
   iexists _
   iframe
   simp only [List.nil_append, Hurr]
-  iexact Hsl
+  iframe Hsl
+  ipureintro; trivial
 
 end proof
 

@@ -19,7 +19,7 @@ namespace Perennial.EtcdGrove.grpcproxy
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
 
@@ -32,9 +32,9 @@ theorem PutRequestToOp.wp_proof
     PutRequestToOp.spec (GF := GF) (hG := hG) := by
   intro p o
   wp_start as #Hp
-  iunfold txn.putRequestIs at Hp
+  iunfold putReqAt at Hp
   icases Hp with ⟨-, %ksl, %vsl, %k, %v, %lease, %pk, %iv, %il,
-    #Hk, #Hks, #Hv, #Hvs, #Hlse, #Hpk, #Hiv, #Hil, -, %heq, -⟩
+    #Hk, #Hks, #Hv, #Hvs, #Hlse, #Hpk, #Hiv, #Hil, %heq⟩
   subst o
   ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit

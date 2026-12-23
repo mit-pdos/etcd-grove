@@ -6,6 +6,7 @@ of `drainSyncB2.stmt`'s proof (`DrainB2Sync.lean`) that do not depend on the vot
 -/
 module
 
+public import Proof.AbstractBullets
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2Sync
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2Quiet
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.QuietD
@@ -23,6 +24,10 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node_
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.withByRole
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -11% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 

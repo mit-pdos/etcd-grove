@@ -255,7 +255,7 @@ theorem txn_Commit_dist_law_holds (hCommit : txn.Commit.spec (GF := GF) (hG := h
   have hp : TxnModel.plain b.model := by rw [hb]; exact clientTxn_plain cs t e
   have hin : txnModelIn (txnWireOf b.model) := by rw [hw]; exact txnModelIn_txnOf cs t e
   have hro := txnReadonly_txnOf cs t e
-  have hser := txnSerializable_txnOf cs t e hne
+  have hser := txnServedLocally_txnOf cs t e hne
   ihave #Hkv := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkc
   ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
   wp_apply (hCommit tp eps api Γ.kv none false ci cd b Q) $$ [Hlt Hobj Hau]

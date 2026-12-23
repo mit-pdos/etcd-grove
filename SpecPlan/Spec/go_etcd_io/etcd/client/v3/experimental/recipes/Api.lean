@@ -249,9 +249,9 @@ def frontByKey (rng : KeyRange) (s : EtcdModel.Store) (r0 : Nat) (k : Key) (kr :
     ∀ k' kr', rng.mem k' → s k' = some kr' → keyLt k' k → r0 < kr'.modRev
 
 /-- **The key `k` is gone at revision `r`** of the history `h`: absent from the store there, or
-deleted by one of that revision's events (a revision may delete and re-put a key, in sibling
-nested transactions: `issues/etcd-txn-check-intervals-sibling.md`, which a watch reports as a
-delete followed by a put). -/
+deleted by one of that revision's events (the model's transactions do not say that a revision
+writes a key once, `putOnce`, though the gRPC layer's check does since the fork's fix of
+`issues/etcd-txn-check-intervals-sibling.md`). -/
 def goneAt (h : KVHist) (k : Key) (r : Nat) : Prop :=
   h.storeAt r k = none ∨ Event.delete k ∈ h.eventsAt r
 

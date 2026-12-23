@@ -27,7 +27,7 @@ the nested-message laws (the survey's H), as `AuthRoleGrantPermissionRequest`'s.
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcCodec
-public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuth
+public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthEnableRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserGrantRoleRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleAddRequest

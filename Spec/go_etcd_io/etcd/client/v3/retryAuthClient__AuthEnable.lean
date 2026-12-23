@@ -5,7 +5,8 @@ plan's E2h). Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
-public import Proof.go_etcd_io.etcd.client.v3.InvOnce
+public import Proof.go_etcd_io.etcd.client.v3.InvRefund
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
 
 @[expose] public section
 
@@ -28,15 +29,15 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 (`authCallOut`). -/
 abbrev retryAuthClient.AuthEnable.spec : Prop :=
   ∀ (rac conn : Loc) (addr : List GoString)
-    (Spec : GrpcSpecMd (GF := GF) pbAuthEnableRequest pbAuthEnableResponse) (Φ : Unit → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd)
-    (cd : context.ContextDesc (IProp GF)) (inp : Loc) (m : (pbAuthEnableRequest (GF := GF)).M)
+    (Spec : GrpcSpecMd (GF := GF) pbAuthEnableRequestU pbAuthEnableResponse) (Φ : Unit → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd)
+    (cd : context.ContextDesc (IProp GF)) (inp : Loc) (m : (pbAuthEnableRequestU (GF := GF)).M)
     (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryAuthAt rac conn ∗
-      isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/AuthEnable" Spec ∗ metadata.outMD ctx om ∗ adminReqPre conn addr vs (fun Ψ => attemptPre conn om Spec m Φ Ψ) ∗ ctxOk ctx cd ∗
-      (pbAuthEnableRequest (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs) }}
+      isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/AuthEnable" Spec ∗ metadata.outMD ctx om ∗ adminReqPre vs (fun Ψ => attemptPre conn om Spec m Φ Ψ) ∗ ctxOk ctx cd ∗
+      (pbAuthEnableRequestU (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs) }}
     (App (App (App (Val (rac @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryAuthClient.ty @!!
         go!"AuthEnable")) (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((pbAuthEnableRequest (GF := GF)).send inp m ∗ authCallOut Φ resp err) }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((pbAuthEnableRequestU (GF := GF)).send inp m ∗ authCallOut Φ resp err) }}
 
 end spec
 

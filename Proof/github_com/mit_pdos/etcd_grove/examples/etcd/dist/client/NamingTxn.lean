@@ -233,7 +233,7 @@ theorem nmPut_len (x : NmAd) : (TxnOp.put (nmKey x) (nmVal x) (W64 0)).wireLen �
 
 /-- **The transaction is one the manager's specs take.** -/
 theorem nmTxnOk (d : NmId) : upsTxnOk go!"nm/svc" d.upMs d.ops := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro u hu
     simp only [NmId.upMs, List.mem_append, List.mem_map] at hu
     rcases hu with ⟨x, -, rfl⟩ | ⟨x, -, rfl⟩
@@ -242,8 +242,6 @@ theorem nmTxnOk (d : NmId) : upsTxnOk go!"nm/svc" d.upMs d.ops := by
   · cases d <;> simp only [NmId.upMs, NmId.ops, NmId.dels, NmId.adds, List.map_cons, List.map_nil, List.nil_append,
       List.cons_append, List.append_nil, OpT.txnOps, (nmDel_op _).2, (nmPut_op _).2]
   · cases d <;> (show _ ≤ (10000 : Nat); simp [NmId.ops, NmId.dels, NmId.adds, txnWireOf, opsTxn, opWire, txnModelDepth, txnOpsDepth, txnOpDepth])
-  · cases d <;> simp [NmId.ops, NmId.dels, NmId.adds, txnWireOf, opsTxn, opWire, txnNestOk, txn.OpsNoCut, txn.OpNoCut,
-      txnSibSafeL, txnSibSafe, sibOkT]
   · cases d <;> simp [NmId.ops, NmId.dels, NmId.adds, txnWireOf, opsTxn, opWire, txn.txnReadonly, txn.opIsGet]
   · cases d <;> simp [NmId.ops, NmId.dels, NmId.adds, txnWireOf, opsTxn, opWire, txn.txnPlainK, txn.opsPlainK, txn.opPlainK]
   · unfold txnSizeOk txnWireLen

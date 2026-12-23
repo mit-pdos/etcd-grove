@@ -41,6 +41,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvAuthAdmin
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserChangePassword
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchDnB
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthQueryRpc
 
 @[expose] public section
 
@@ -80,7 +81,7 @@ instance hdrBindV_persistent (cl : Option Cluster) (tok : Option GoString) (hm :
 /-- **`histAu1` at the view** (`ProposeOn.lean`'s text, the requested log's name `γl` in place of a member's
 `ServerRaftNames`: `srvReqLogLb γ` is `monoListLbOwn γ.raft.log`, `histAu1_eq_V`; `histAu` is its `□`,
 `histAu_eq_V`). Fired at most once: an ordinary resource since #101 item 6 (2026-12-21; until then `histAu`'s
-`□ AU`), so a client whose admin calls make one attempt can offer it. -/
+`□ AU`), which a refused attempt gives back. -/
 def histAuV (γl : GName) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel)
     (Q : List auth.AuthState → IProp GF) : IProp GF :=
   iprop(AU <{ ∃∃ (hs : List auth.AuthState), authHistView γk hs }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
@@ -248,7 +249,7 @@ def txnAuthedV (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (tok : Optio
   iprop(∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat),
     txnClassFrom (.on (Γ.au mid)) m info t ∗ infoBindV Γ.cl tok info ∗
     auth.authPubLbM (.on (Γ.au mid)) m ∗
-    (if txn.txnSerializable t then iprop(True) else authFloorV Γ mid L₀ m))
+    (if txn.txnServedLocally t then iprop(True) else authFloorV Γ mid L₀ m))
 
 /-- **A transaction's auth facts at the view**: a read-only one's checks, a writing one's grant. -/
 def txnAuthVOn (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (tok : Option GoString) (t : TxnModel) :
@@ -261,7 +262,7 @@ auth-on member does not give). -/
 def txnStOkVOn (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRespM) : IProp GF :=
   iprop(∃ σ : KVState,
     (if txn.txnReadonly t then
-      (if txn.txnSerializable t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+      (if txn.txnServedLocally t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
     ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).1 ∧
       opRespsRel false (t.branch m.succeeded)
         (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.2 m.resps ∧
@@ -292,9 +293,8 @@ def etcdTxnSpecVOn (Γ : DistView) (mid : w64) :
     iprop((□ ∀ d, Ψe d) ∗ ⌜txn.txnReadonly t = true → txnModelIn t⌝ ∗
       ∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-        (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
-        (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNestOk t⌝ ∗
+        (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
+        (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t))⌝ ∗
           kvAu1G Γ.kv (kvOpStep (.txn t)) (txnGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) t L₀) Q)) ∗
       ∀ m : TxnRespM, txnStOkVOn t Q m -∗ txnAuthVOn Γ mid L₀ (auth.mdTokenOf md) t -∗ Φ m)
 
@@ -560,6 +560,29 @@ def etcdUserChangePasswordSpecV (Γ : DistView) :
       ((∀ c : EtcdPb.AuthUserChangePasswordRespC,
         changePwRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) m Q L₀ -∗ Φ c) ∧
         adminErrBack U Ψe))
+
+/-! ### #102 item 5: the five auth queries -/
+
+/-- **What the answer `a` to the query `q` tells the caller, at the view** (persistent; `v3rpc.queryReplied` at the
+view's names): `a` is the answer of the auth state after a requested prefix `L` above the caller's `L₀`, to a user the
+call's token `tok` is bound to. -/
+def queryRepliedV (γl : GName) (cl : Option Cluster) (γk : KVNames) (tok : Option GoString) (q : auth.AuthQuery)
+    (a : q.Ans) (L₀ : List EntryModel) : IProp GF :=
+  iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel),
+    ⌜L₀ <+: L ∧ auth.authQueryAns (kvAuth γk L) hm.username q a⌝ ∗ monoListLbOwn γl L ∗ hdrBindV cl tok hm)
+
+instance queryRepliedV_persistent (γl : GName) (cl : Option Cluster) (γk : KVNames) (tok : Option GoString)
+    (q : auth.AuthQuery) (a : q.Ans) (L₀ : List EntryModel) :
+    Persistent (queryRepliedV (GF := GF) γl cl γk tok q a L₀) := by
+  unfold queryRepliedV; infer_instance
+
+/-- **The auth-on entry of `Γ` for an auth query** (`v3rpc.etcdAuthQuerySpecW` at the view): the caller gives a lower
+bound of the requested log and is told the reply's content is an answer above it. -/
+def etcdAuthQuerySpecV {ReqC RespC : Type} (R : AuthQueryRpc ReqC RespC) (Γ : DistView) :
+    GrpcMd → ReqC → (RespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md m Φ Ψe =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
+      (∀ c : RespC, queryRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (R.q m) (R.ans m c) L₀ -∗ Φ c))
 
 /-! ### From `AuthOnWatch` -/
 

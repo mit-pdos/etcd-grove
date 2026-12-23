@@ -478,10 +478,10 @@ theorem memberUpAt_ready [HasExt idIssueExt]
     (au K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (mid : w64) (lm : lease.Mode) (γl : GName) (g : Option GName) (Γ : DistView) (high : List EntryModel)
     (hcg : kvCongr ρ.rd.kv Γ.kv) (hlm : Γ.kv.lm = lm)
-    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) :
-    server.memberUpAt au K s ρ E₀ lg γn mid lm γl true high (df := df) (pub := server.needPub lm g) ∗ startClaimed au g Γ mid high E₀ ∗ notCrashed ⊢
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool) :
+    server.memberUpAt au K s ρ E₀ lg γn mid lm γl true high (df := df) (pub := server.needPub lm g) (wt := wt) ∗ startClaimed au g Γ mid high E₀ ∗ notCrashed ⊢
       |={⊤}=> notCrashed ∗ server.memberUpAt au K s ρ E₀ lg γn mid lm γl true [] (serveLink au g Γ mid) df
-        (server.needPub lm g) := by
+        (server.needPub lm g) wt := by
   iintro ⟨Hup, Hstart, Hnc⟩
   by_cases hq : au = false ∧ server.needPub lm g = false
   · -- the boot keeps nothing past a crash

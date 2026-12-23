@@ -20,6 +20,7 @@ public import GeneratedProof.k8s_io.apimachinery.pkg.util.validation.field
 public import GeneratedProof.k8s_io.apimachinery.pkg.watch
 public import GeneratedProof.k8s_io.apiserver.pkg.features
 public import GeneratedProof.k8s_io.apiserver.pkg.util.feature
+public import Net.GeneratedProof.models_lab.jsoncodec
 public import GeneratedProof.path
 public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.strings

@@ -6,8 +6,8 @@ index). Snippet: `examples/specreq/txn/helpers.go` (`ReqReadonlyKinds`).
 
 **Proof sketch.** As `IsTxnReadonly`, reading each range's `Serializable`.
 
-**Changes.** Unchanged in substance (W0's `TxnReq.serializable`; true of the empty transaction:
-`issues/etcd-txn-empty-serializable.md`).
+**Changes.** W0's `TxnReq.serializable`, false of the empty transaction since the fork's fix of
+`issues/etcd-txn-empty-serializable.md` (ledger 2026-12-23).
 
 **Margin.** None.
 -/
@@ -35,8 +35,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 open Classical in
-/-- `IsTxnSerializable(r)`: whether every operation of both branches is a serializable range (W0's
-`TxnReq.serializable`). -/
+/-- `IsTxnSerializable(r)`: whether the transaction has an operation and every operation of both
+branches is a serializable range (W0's `TxnReq.serializable`). -/
 def IsTxnSerializable.spec : Prop :=
   ∀ (rt : Loc) (dq : DFrac) (t : TxnReq),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗ txnReqOwn rt dq t }}

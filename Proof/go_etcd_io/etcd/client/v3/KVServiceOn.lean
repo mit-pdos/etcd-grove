@@ -110,12 +110,12 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 `etcdPutSpecOnW`, over the models alone, what a service table holds; this is its form at the message
 types). -/
 def etcdPutSpecOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse :=
+    GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse :=
   etcdPutSpecOnW T E ρ cid mid
 
 /-- `etcdPutSpecOnWhyW` at the messages' models. -/
 def etcdPutSpecOnWhy (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse :=
+    GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse :=
   etcdPutSpecOnWhyW T E ρ cid mid
 
 end defs
@@ -155,7 +155,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 is `etcdDeleteSpecOnW`, over the models alone, what a service table holds; this is its form at the
 message types). -/
 def etcdDeleteSpecOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse :=
+    GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse :=
   etcdDeleteSpecOnW T E ρ cid mid
 
 end defs
@@ -228,45 +228,8 @@ def etcdRangeSpecOnWhy (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid
     GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse :=
   etcdRangeSpecOnWhyW T E γr cid mid
 
--- (kvscw P4, #84) The nested transactions' shape (`opPutKeys`, ..., `txnNestOk`) moved to
+-- (kvscw P4, #84) The nested transactions' puts (`opPutKeys`, `opsPutKeys`) moved to
 -- `TxnRefusal.lean`, the view spec's vocabulary.
-
-
--- (kvscw T3, #84) `txnNestOk_of_plain` moved to `KVService.lean` (the members' `etcdTxnSpec_E`).
-
-theorem opDelOps_nil_of_mem : ∀ (us : List TxnOp), opsDelOps us = [] → ∀ v ∈ us, opDelOps v = []
-  | [], _, v, hv => by cases hv
-  | u :: us, h, v, hv => by
-    simp only [opsDelOps, List.append_eq_nil_iff] at h
-    rcases List.mem_cons.mp hv with rfl | hv
-    · exact h.1
-    · exact opDelOps_nil_of_mem us h.2 v hv
-
-mutual
-theorem txnSibSafe_noDel_aux : ∀ op : TxnOp, opDelOps op = [] → txnSibSafe op
-  | .txn _ ts es, h => by
-    simp only [opDelOps, List.append_eq_nil_iff] at h
-    exact ⟨txnSibSafeL_noDel_aux ts h.1, txnSibSafeL_noDel_aux es h.2⟩
-  | .get _, _ => trivial
-  | .put _ _ _, _ => trivial
-  | .delete _, _ => trivial
-  | .putKeep _ _, _ => trivial
-  | .putIgnVal _ _, _ => trivial
-
-theorem txnSibSafeL_noDel_aux : ∀ ops : List TxnOp, opsDelOps ops = [] → txnSibSafeL ops
-  | [], _ => trivial
-  | u :: us, h => by
-    simp only [opsDelOps, List.append_eq_nil_iff] at h
-    refine ⟨fun v hv => ?_, txnSibSafe_noDel_aux u h.1, txnSibSafeL_noDel_aux us h.2⟩
-    have hv' := opDelOps_nil_of_mem us h.2 v hv
-    cases u with
-    | txn _ _ _ => intro k _ o ho; rw [hv'] at ho; cases ho
-    | _ => trivial
-end
-
-/-- **Operations with no delete at any depth are sibling-safe** (L8). -/
-theorem txnSibSafeL_of_noDel (ops : List TxnOp) (h : opsDelOps ops = []) : txnSibSafeL ops := by
-  exact txnSibSafeL_noDel_aux ops h
 
 end defs
 
@@ -393,7 +356,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **etcd's `Txn` with auth on**: `etcdTxnSpec`'s (a writing transaction may nest transactions: plain, `txn.txnPlain`, at every
-depth; `txnNestOk`), with a lower bound `n` of the published auth index, the reply
+depth), with a lower bound `n` of the published auth index, the reply
 also with the transaction's auth facts (`txnAuthOn`), a writing one's update told its grant
 (`v3rpc.kvOpAuOn`). (DRAFT, k8s etcd3 7c-1b, HS-4: the caller's error outcome at every description, `□ ∀ d, Ψe d`: no information on an error) -/
 def etcdTxnSpecOnW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
@@ -402,9 +365,8 @@ def etcdTxnSpecOnW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
     iprop((□ ∀ d, Ψe d) ∗ ⌜txn.txnReadonly t = true → txnModelIn t⌝ ∗
       ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-        (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
-        (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNestOk t⌝ ∗
+        (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γr.kv Q) ∨
+        (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t))⌝ ∗
           v3rpc.kvOpAuOn T E ρ (auth.mdTokenOf md) (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log) (n : Nat), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
@@ -426,7 +388,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 `etcdTxnSpecOnW`, over the models alone, what a service table holds; this is its form at the message
 types). -/
 def etcdTxnSpecOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse :=
+    GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse :=
   etcdTxnSpecOnW T E ρ γr cid mid
 
 /-! ### The KV methods' specs in the auth mode `on` (the auth component's stage 5)
@@ -485,13 +447,13 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 `etcdPutSpecMW`, over the models alone, what a service table holds; this is its form at the message
 types). -/
 def etcdPutSpecM (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse :=
+    GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse :=
   etcdPutSpecMW on T E ρ cid mid
 
 /-- **`etcdPutSpecM` within the cluster's workload `wl`** (FIT (A) step 2, #81): the put within `wl`, what the
 handler at `wl` asks (`v3rpc.srvKVAnsM … wl …`). -/
 def etcdPutSpecMWl (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (wl : Option KVWl)
-    (cid mid : w64) : GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse :=
+    (cid mid : w64) : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse :=
   fun md o Φ Ψe => iprop(⌜KVOp.inWO wl (.put o)⌝ ∗ etcdPutSpecM on T E ρ cid mid md o Φ Ψe)
 
 end defs
@@ -531,13 +493,13 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 is `etcdDeleteSpecMW`, over the models alone, what a service table holds; this is its form at the
 message types). -/
 def etcdDeleteSpecM (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse :=
+    GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse :=
   etcdDeleteSpecMW on T E ρ cid mid
 
 /-- **`etcdDeleteSpecM` within the cluster's workload `wl`** (FIT (A), #81 7457510385): the delete within `wl`,
 what the handler at `wl` asks (`v3rpc.srvKVAnsM … wl …`). -/
 def etcdDeleteSpecMWl (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (wl : Option KVWl)
-    (cid mid : w64) : GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse :=
+    (cid mid : w64) : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse :=
   fun md o Φ Ψe => iprop(⌜KVOp.inWO wl (.deleteRange o)⌝ ∗ etcdDeleteSpecM on T E ρ cid mid md o Φ Ψe)
 
 end defs
@@ -631,10 +593,9 @@ def etcdTxnSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
       ⌜txn.txnReadonly t = true → txnModelIn t⌝ ∗
       ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-        (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
+        (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
-            (txn.txnPlain t ∨ (on = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNestOk t⌝ ∗
+            (txn.txnPlain t ∨ (on = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t))⌝ ∗
           v3rpc.kvOpAuM on T E ρ (auth.mdTokenOf md) (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log) (n : Nat), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
@@ -660,14 +621,14 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 types). -/
 def etcdTxnSpecM (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse :=
+    GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse :=
   etcdTxnSpecMW on T E ρ γr cid mid
 
 /-- **`etcdTxnSpecM` within the cluster's workload `wl`** (FIT (A) step 2, #81): a writing transaction's writes
 within `wl`, what the handler at `wl` asks (`v3rpc.srvKVAnsM … wl …`). -/
 def etcdTxnSpecMWl (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (wl : Option KVWl) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse :=
+    GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse :=
   fun md t Φ Ψe => iprop(⌜txn.txnReadonly t = false → KVOp.inWO wl (.txn t)⌝ ∗
     etcdTxnSpecM on T E ρ γr cid mid md t Φ Ψe)
 
@@ -704,7 +665,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 is `etcdCompactSpecMW`, over the models alone, what a service table holds; this is its form at the
 message types). -/
 def etcdCompactSpecM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
-    GrpcSpec (GF := GF) pbCompactionRequest pbCompactionResponse :=
+    GrpcSpec (GF := GF) pbCompactionRequestU pbCompactionResponse :=
   etcdCompactSpecMW on E ρ cid mid
 
 /-! ### The KV methods' specs: the off and on texts as views of the spec over the mode
@@ -848,7 +809,7 @@ theorem etcdTxnSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
       · ipureintro; exact H
       iexact Ha
     · iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, H.2.1.imp id Or.inr, H.2.2⟩
+      · ipureintro; exact ⟨H.1, H.2.imp id Or.inr⟩
       iapply (kvOpAuM_of_on T E ρ _ _ Q) $$ Ha
   iexists c, F, n
   iframe Hc HF Hn
@@ -1060,10 +1021,9 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
   iintro ⟨⟨%Hpl, %Q, Hd, %c, %F, #Hc, #HF, Hk⟩, #HΨe⟩
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
   ihave Hd : iprop(|==> ((⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-        (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
+        (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
-            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNestOk t⌝ ∗
+            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t))⌝ ∗
           v3rpc.kvOpAuM false T E ρ (auth.mdTokenOf md) (.txn t) Q)))) $$ [Hd]
   · icases Hd with (%H | ⟨%H, Ha⟩ | ⟨%H, Ha⟩)
     · imodintro; ileft; ipureintro; exact H
@@ -1072,7 +1032,7 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
       iexact Ha
     · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
       imodintro; iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, Or.inr (H.2.1.imp (fun h => ⟨trivial, h⟩) id), H.2.2⟩
+      · ipureintro; exact ⟨H.1, Or.inr (H.2.imp (fun h => ⟨trivial, h⟩) id)⟩
       iexact Ha
   imod Hd with Hd
   imodintro
@@ -1117,10 +1077,9 @@ theorem etcdTxnSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   iintro ⟨#HΨe, %Hin, %Q, Hd, %c, %F, #Hc, #HF, Hk⟩
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
   ihave Hd : iprop(|==> ((⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-        (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
+        (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
-            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNestOk t⌝ ∗
+            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t))⌝ ∗
           v3rpc.kvOpAuM false T E ρ (auth.mdTokenOf md) (.txn t) Q)))) $$ [Hd]
   · icases Hd with (%H | ⟨%H, Ha⟩ | ⟨%H, Ha⟩)
     · imodintro; ileft; ipureintro; exact H
@@ -1129,7 +1088,7 @@ theorem etcdTxnSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
       iexact Ha
     · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
       imodintro; iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, Or.inr (H.2.1.imp (fun h => ⟨trivial, h⟩) id), H.2.2⟩
+      · ipureintro; exact ⟨H.1, Or.inr (H.2.imp (fun h => ⟨trivial, h⟩) id)⟩
       iexact Ha
   imod Hd with Hd
   imodintro
@@ -1270,22 +1229,20 @@ grant of some attempt of the call (`clientOpAuOn`). -/
 def txnUpdAtOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc) (om : GrpcMd)
     (γr : ReadNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-    (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
-    (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-        txnNestOk t⌝ ∗
+    (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γr.kv Q) ∨
+    (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t))⌝ ∗
       clientOpAuOn T E ρ conn om (.txn t) Q))
 
 /-- A writing transaction's update, from its shape and its update (L13). -/
 theorem txnUpdAtOn_write (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
     (om : GrpcMd) (γr : ReadNames) (t : TxnModel) (Q : KVState → IProp GF)
-    (h1 : txn.txnReadonly t = false) (h2 : txn.txnPlain t)
-    (h4 : txnNestOk t) :
+    (h1 : txn.txnReadonly t = false) (h2 : txn.txnPlain t) :
     clientOpAuOn (GF := GF) T E ρ conn om (.txn t) Q ⊢ txnUpdAtOn T E ρ conn om γr t Q := by
   iintro H
   unfold txnUpdAtOn
   iright; iright
   isplitl []
-  · ipureintro; exact ⟨h1, Or.inl h2, h4⟩
+  · ipureintro; exact ⟨h1, Or.inl h2⟩
   iexact H
 
 section monoT
