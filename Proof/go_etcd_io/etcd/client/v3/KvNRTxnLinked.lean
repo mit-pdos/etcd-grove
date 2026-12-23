@@ -191,8 +191,11 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   unfold grpcHandlerNRMd
   iintro %t %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbTxnRequestU (GF := GF)).recv r t = iprop(txn.txnRequestIs0U r t ∗ txnWireOk r t)
-    from rfl]
+  -- the frozen request gives the handler's spec's `txn.txnRequestIs0U`; `Hrq` keeps it
+  ihave #Hrq := Hr
+  iclear Hr
+  rw [show (pbTxnRequestU (GF := GF)).recv r t = txnReqRecvU r t from rfl]
+  ihave #Hr := txnReqRecvU_is0U r t $$ Hrq
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -683,7 +686,7 @@ theorem etcd_txnMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : Li
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.TxnRequest) -∗
       (pbTxnRequestU (GF := GF)).blank l) $$ []
-  · iintro !> %l Hl; simp only [pbTxnRequestU]; iexact Hl
+  · iintro !> %l Hl; simp only [pbTxnRequestU, pbTxnRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbTxnRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l)) $$ []
   · iintro !> %l -

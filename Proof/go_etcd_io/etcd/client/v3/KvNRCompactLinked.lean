@@ -51,7 +51,9 @@ theorem etcd_compactHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, -, Hown, Hspec⟩ HΨ
   ihave ⟨Hspec, #HΨe⟩ := grpcSpecAt_md_elim _ _ _ _ _ $$ Hspec
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbCompactionRequestU (GF := GF)).recvOwn r o =
+  rw [show (pbCompactionRequestU (GF := GF)).recvOwn r o = compactReqRecvOwnU r o from rfl]
+  ihave Hown := compactReq_recvOwnU_recvOwn r o $$ Hown
+  rw [show (pbCompactionRequest (GF := GF)).recvOwn r o =
     iprop(∃ req : etcdserverpb.CompactionRequest, r ↦ req ∗
       ⌜o = ⟨req.Revision', req.Physical'⟩⌝ ∗ ∃ (du : DFrac) (u : List w8), req.unknownFields' ↦*{du} u) from rfl]
   icases Hown with ⟨%req, Hreq, %Ho, Hru⟩
@@ -299,7 +301,7 @@ theorem etcd_compactMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs 
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.CompactionRequest) -∗
       (pbCompactionRequestU (GF := GF)).blank l) $$ []
-  · iintro !> %l Hl; simp only [pbCompactionRequestU]; iexact Hl
+  · iintro !> %l Hl; simp only [pbCompactionRequestU, pbCompactionRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbCompactionRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.CompactionRequest.ty) #l)) $$ []
   · iintro !> %l -
