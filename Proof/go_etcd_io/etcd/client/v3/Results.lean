@@ -2267,7 +2267,7 @@ theorem txnReq_learnerOk (l : Loc) (m : (pbTxnRequestU (GF := GF)).M) :
   unfold txnReqRecvU txn.txnRequestIs0U
   simp only [EtcdPb.pbTxnReqC_roC]
   icases H with ⟨%c, #Hc, -⟩
-  icases H0 with ⟨#Hr, -⟩
+  icases H0 with ⟨⟨#Hr, -⟩, -⟩
   iapply (v3rpc.learnerReqOk_txn l m c)
   isplitl []
   · iexact Hr
