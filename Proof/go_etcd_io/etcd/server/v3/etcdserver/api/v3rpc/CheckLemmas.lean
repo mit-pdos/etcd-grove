@@ -477,7 +477,7 @@ theorem v3rpc.txnReqHidden_frozen (r : Loc) (cs : List CmpModel) (ts es : List v
   isplitr
   · iexact Hc
   ipureintro
-  exact hc _ (by unfold v3rpc.txnModelOf; rw [hts, hes]) hz
+  exact ⟨hc.1 _ (by unfold v3rpc.txnModelOf; rw [hts, hes]) hz, hc.2⟩
 
 /-- `checkTxnRequest`'s triple, as a hypothesis (the Löb induction's). -/
 def v3rpc.txnChkT : IProp GF :=
