@@ -320,6 +320,10 @@ translate = [
   "authClient.UserRevokeRole", "authClient.RoleRevokePermission", "authClient.RoleDelete",
   "retryAuthClient.AuthDisable", "retryAuthClient.UserDelete", "retryAuthClient.UserChangePassword",
   "retryAuthClient.UserRevokeRole", "retryAuthClient.RoleRevokePermission", "retryAuthClient.RoleDelete",
+  # #102 item 5 (2026-12-22): the client's five auth queries and `retryAuthClient`'s
+  "authClient.UserGet", "authClient.UserList", "authClient.RoleGet", "authClient.RoleList",
+  "authClient.AuthStatus", "retryAuthClient.UserGet", "retryAuthClient.UserList",
+  "retryAuthClient.RoleGet", "retryAuthClient.RoleList", "retryAuthClient.AuthStatus",
   # the auth plan's C1 phase 2 (2026-10-28): a user client's token (`getToken`, the client's
   # `Authenticate` and its retrying wrapper's)
   "Client.getToken", "authClient.Authenticate", "retryAuthClient.Authenticate",

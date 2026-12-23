@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -64,8 +65,8 @@ func TestAuthAdminThreeMembers(t *testing.T) {
 	if panics(func() { aaPwRefused(eps[1], "root", rootPw+"x", "nothing") }) {
 		t.Fatal("aaPwRefused panicked on a wrong password")
 	}
-	// aaUse checks nothing: root, permitted, has both requests returned
-	if n := aaUse(root, "root/g"); n != 2 {
+	// aaUse does not panic on a permitted principal, and both its requests return
+	if n := aaUse(root, "root", false, "root/g"); n != 2 {
 		t.Fatalf("root's permitted requests: %d of 2 returned", n)
 	}
 	// aaRevoked's check, live on a refused principal: a client with no credentials while auth is on
@@ -77,5 +78,32 @@ func TestAuthAdminThreeMembers(t *testing.T) {
 	defer anon.Close()
 	if panics(func() { aaRevoked(anon, "anon", "nothing (auth on)", "anon/x") }) {
 		t.Fatal("aaRevoked panicked on a client with no credentials while auth is on")
+	}
+	// aaUse's check is live, for a client with no credentials (ErrUserEmpty) ...
+	if !panics(func() { aaUse(anon, "anon", true, "anon/y") }) {
+		t.Fatal("aaUse did not panic on a refused client with no credentials")
+	}
+	// ... and for a user (ErrPermissionDenied): w, made again, before and after its role loses the range
+	if !aaGrant(root, false) ||
+		!aaReq(func(ctx context.Context) error { _, err := root.Auth.UserAdd(ctx, aaUser, aaPw1); return err }) ||
+		!aaGrantUser(root) {
+		t.Fatal("w's grants failed")
+	}
+	w, err := newUserClient(eps[1], aaUser, aaPw1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	if n := aaUse(w, "w", false, "w/g"); n != 2 {
+		t.Fatalf("w's permitted requests: %d of 2 returned", n)
+	}
+	if !aaReq(func(ctx context.Context) error {
+		_, err := root.Auth.RoleRevokePermission(ctx, aaRole, aaPrefix, aaEnd)
+		return err
+	}) {
+		t.Fatal("RoleRevokePermission failed")
+	}
+	if !panics(func() { aaUse(w, "w", false, "w/y") }) {
+		t.Fatal("aaUse did not panic on a refused user")
 	}
 }

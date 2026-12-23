@@ -10,6 +10,8 @@ translate = ["!*",
   "RaftCluster.DowngradeInfo",
   "RaftCluster.Members", "Member.Clone",
   # (prove-srvloops, 2026-11-21) the leader lookup of the server's `waitLeader`
+  # (#102 item 6, 2026-12-22) the voters' ids, which the graceful stop picks a transferee from
+  "RaftCluster.VotingMemberIDs",
   "RaftCluster.Member", "MembersByID.Len", "MembersByID.Less", "MembersByID.Swap",
   # the mutex's methods, promoted through the embedded `sync.Mutex` (`MethodUnfold` wrappers)
   "RaftCluster.Lock", "RaftCluster.Unlock",

@@ -47,9 +47,9 @@ theorem rangeRun_NC (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Persisten
     (hk : kvCongr r.kv Γ.kv) (hh : r.kv.hist = Γ.kv.hist) (hr : r.raft.raft.log = Γ.kv.rlog)
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
     iprop(memberWV T (memberView Γ (Γ.au mid)) mid' ∗ isServerReadM true s E r) ∗
-      grpcRunOkMd mh srv ics (client.etcdRangeSpecOn T E r cid mid') ⊢
+      grpcRunOkMd mh srv ics (client.etcdRangeSpecOnWhy T E r cid mid') ⊢
       grpcRunOkMd (Req := pbRangeRequest) (Rep := pbRangeResponse) mh srv ics (etcdRangeSpecVOn Γ mid) :=
-  grpcRunOkMd_reply mh srv ics _ _ _ false fun md o Φ Ψe =>
+  grpcRunOkMd_reply mh srv ics _ _ _ true fun md o Φ Ψe =>
     (show iprop(memberWV T (memberView Γ (Γ.au mid)) mid' ∗ isServerReadM true s E r) ∗
         etcdRangeSpecVOn Γ mid md o Φ Ψe ⊢
         memberWV T (memberView Γ (Γ.au mid)) mid' ∗ isServerReadM true s E r ∗
