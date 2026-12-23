@@ -66241,3 +66241,17 @@ assumption that the proxy metrics register successfully.
   (`pbMsg`). `apply.adminRespRo` also says that the reply has no unknown fields (`apply.topUfNil`). New gate:
   `etc/send-check.py`.
 - **Decision.** The repair was assigned by #102's lead; whoever lands it gets the rows approved.
+
+### 2026-12-22, `grpc.ClientConn.NewStream` and `Invoke` cover connections on which grpc panics
+
+- **Spec and defect.** The connection predicate `grpcConnCore` (`Proof/google_golang_org/grpc/InvDial.lean`), a premise of both
+  axioms, says nothing of the client's two buffer sizes, and nothing of its per-RPC credentials when there are two or more. The
+  axioms promise no panic on such connections.
+- **Evidence.** grpc-go v1.84.0 panics with `WithWriteBufferSize(math.MaxInt)`, with `WithReadBufferSize(math.MaxInt)`, and with
+  credentials that panic (`examples/axiomcx/newstream`, `TestOutsideNewClient`). No proof reaches such a connection: only
+  `grpc.NewClient` makes the predicate, its options set neither size, and it asks for the contract of every credential.
+- **Change.** `connDialFactsOk` also says that both sizes are grpc's default, 32768 bytes. With two or more credentials
+  `grpcConnCore` keeps the contract of each (`perRPCCredsOk`). `dialOptsDefault`, the result of `defaultDialOptions`, also gives the
+  two sizes; that function is translated and its spec proved. Both axioms claim less. No client's spec changes, and no program of
+  this repository or etcd at `7231ab3594c` sets either size, outside the counterexamples.
+- **Decision.** Asked for by the lead of the d4 work, 2026-12-22. The two rows wait for coordinator E.
