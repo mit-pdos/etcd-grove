@@ -7767,8 +7767,11 @@ def table_vars(cl):
     return vs
 
 
-def gen_table(p, path):
-    cl = closure(p)
+def gen_table(p, path, *, pair=None):
+    """For a wrapper initializing two packages, p is the wrapper's namespace and
+    pair gives the two (theorem suffix, package) pairs sharing one table."""
+    roots = [q for _, q in pair] if pair else [p]
+    cl = set().union(*(closure(q) for q in roots))
     order, seen = [], set()
 
     def visit(q):
@@ -7778,10 +7781,11 @@ def gen_table(p, path):
         for d in pkginfo_imports(q):
             visit(d)
         order.append(q)
-    visit(p)
+    for root in roots:
+        visit(root)
     assert seen == cl, (p, seen ^ cl)
     L = [TABLE_DOC.replace('{p}', plain(p)), 'module', '',
-         f'public import Proof.{plain(p)}.Init', '',
+         *(f'public import Proof.{plain(q)}.Init' for q in roots), '',
          '@[expose] public section', '', 'set_option linter.unusedSectionVars false',
          'set_option maxRecDepth 100000', '',
          'noncomputable section', '', 'namespace Perennial', f'namespace {p}', '',
@@ -7791,7 +7795,8 @@ def gen_table(p, path):
          'variable [go_gctx : GoGlobalContext]',
          'variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]',
          'variable [sem : go.Semantics]',
-         f'variable [package_sem : _root_.Perennial.{p}.Assumptions]'] + \
+         *(f'variable [package_sem{i or ""} : _root_.Perennial.{q}.Assumptions]'
+           for i, q in enumerate(roots))] + \
         [f'variable {v}' for v in table_vars(cl)] + ['',
          '/-- Every package of the program\'s import closure, with its `isPkgInit`. -/',
          'def pkgInitTable : List (GoString × IProp GF) :=']
@@ -7806,7 +7811,9 @@ def gen_table(p, path):
     # `encoding/proto` imports `protoadapt`) did not
     if len(order) > 250:
         L.append('set_option maxHeartbeats 1000000 in')
-    L += [f'theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.{p} (getIsPkgInit (GF := GF)) := by']
+    props = [f'GetIsPkgInitProp pkg_id.{q} (getIsPkgInit (GF := GF))' for q in roots]
+    prop = ' ∧\n    '.join(props)
+    L += [f'theorem getIsPkgInit_wf : {prop} := by']
     names = {q: f'h{i}' for i, q in enumerate(order)}
     for q in order:
         deps = pkginfo_imports(q)
@@ -7815,7 +7822,14 @@ def gen_table(p, path):
         L.append('    · rfl')
         L.append('    exact ' + ('⟨' + ', '.join([names[d] for d in deps] + ['True.intro']) + '⟩'
                                    if deps else 'True.intro'))
-    L.append(f'  exact {names[p]}')
+    if pair:
+        a, b = roots
+        L.append(f'  exact ⟨{names[a]}, {names[b]}⟩')
+        for i, ((suffix, _), prop) in enumerate(zip(pair, props), start=1):
+            L += ['', f'theorem getIsPkgInit_{suffix} : {prop} :=',
+                  f'  (getIsPkgInit_wf (GF := GF)).{i}']
+    else:
+        L.append(f'  exact {names[p]}')
     L += ['', 'end table', '', f'end {p}', 'end Perennial']
     return path, '\n'.join(L) + '\n'
 
@@ -9825,6 +9839,11 @@ def main(argv):
     stale = []
     if full:
         outs += [gen_table(p, path) for p, path in PROGRAMS.items()]
+        # SnapshotInit.initialize' calls both initializers in the same process.
+        outs.append(gen_table('EtcdGrove.etcd_dist.SnapshotInit',
+                              'Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/SnapshotPkgTable.lean',
+                              pair=[('start', 'github_com.mit_pdos.etcd_grove.examples.lib.etcdstart'),
+                                    ('snap', 'go_etcd_io.etcd.etcdutl.v3.snapshot')]))
         outs += [dag_closures()] + dag_init() + [
                  gen_closures('', TC_PKG, TC_CLOSURES, 'etcdraftInit', 'TC_CLOSURES')]
         outs += tla_outs()

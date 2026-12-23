@@ -1,6 +1,7 @@
 /- Save at the registered member. On success the caller may immediately
 invoke Restore using the same manager and the downloaded file. -/
 module
+public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.BackupChecks.Results
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintSnapshotBackupLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintSnapshotFilesLinked
 
@@ -48,13 +49,15 @@ theorem wp_save_restore
     (hclean : FsNoErr) (hpath : PathFits (child d b))
     (hfits : PathFits (child d (b ++ go!".part")))
     (cd : context.ContextDesc (IProp GF))
-    (digest : List w8 → List w8)
+    [_root_.Perennial.reflect.Assumptions]
+    [FuncUnfold _root_.Perennial.crypto.sha256.New [] Sha256Stream.newImpl]
+    [MethodUnfold Sha256Stream.receiver go!"Write" Sha256Stream.writeImpl]
+    [MethodUnfold Sha256Stream.receiver go!"Sum" Sha256Stream.sumImpl]
+    (hconn : go.typeSetContains Sha256Stream.receiver _root_.Perennial.syscall.Conn.ty = false)
+    (hread : go.typeSetContains Sha256Stream.receiver _root_.Perennial.io.ReaderFrom.ty = false)
     (hsnap : (child (child (child d out) go!"member") go!"snap").length < 2 ^ 60)
     (hparent : PathFits (child (child d out) go!"member"))
     (htouch : PathFits (child (child (child (child d out) go!"member") go!"snap") go!".touch"))
-    (hashState : GoInterfaceOk → List w8 → IProp GF)
-    (hcmp : compare32 (GF := GF) _root_.Perennial.reflect.DeepEqual.impl)
-    (hNew : hashFactory hashState digest)
     (size : w64) (hsize : sint.Z size ≤ 0xFFFFFFFFFFFF)
     (name url token : GoString) (peers : GoSlice)
     (hcomma : W8 44 ∉ name) (heq : W8 61 ∉ name) (hurl : types.plainPeerURL url)
@@ -73,8 +76,7 @@ theorem wp_save_restore
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot ∗
       s ↦ ({ (zero_val v3Manager) with lg' := lg } : v3Manager) ∗ threadTok ∗ clientCfgOk cfg [m.client] ∗
       zapLoggerOk lg ∗ lg.[go_uber_org.zap.Logger, go!"name"] ↦□ go!"" ∗
-      ([∗list] n ∈ cmsD dep, withHealth dep kf
-        (fun c a mid => snapshotAddrAt (G := hG.goose_globalGS) kf c a mid digest) c n.client n.id) ∗
+      snapshotAddrAt (G := hG.goose_globalGS) kf c m.client (dep.ids.getD i (W64 0)) Sha256Stream.digest ∗
       ctxOk ci cd ∗ context.isContext ci cd ∗
       Net.fsStartResG hG.goose_localGS st ∗ peers ↦* [url] ∗ ⌜EtcdVerifyOff (GF := GF)⌝ }}
     (App (App (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"Save"))
@@ -82,8 +84,8 @@ theorem wp_save_restore
   {{ (vs : GoString) (err : GoInterface), RET (PairV #vs #err);
     ⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗
       ∃ (cid mid : w64) (D : Data) (T : Nat), ⌜bootImage D T⌝ ∗
-        published b j cid mid digest vs D T ∗
-        (published b j cid mid digest vs D T -∗
+        published b j cid mid Sha256Stream.digest vs D T ∗
+        (published b j cid mid Sha256Stream.digest vs D T -∗
         WP (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"Restore"))
           (Val #(singleConfig (child d b) (child d out) name url token peers size)))
         {{ v, ∃ re : GoInterface, ⌜v = #re⌝ ∗
@@ -94,13 +96,12 @@ theorem wp_save_restore
             restoreDone s lg (child (child (child d out) go!"member") go!"snap") (child (child (child d out) go!"member") go!"wal")
               (child (child d out) go!"member") go!"wal" size st.fs.roots jp D old
               (membership.clusterIdOf [(singleMember name url token).id]) (singleMember name url token))) }})) }} := by
+  obtain ⟨hashState, hNew⟩ := BackupChecks.accumulator (GF := GF) (hG := hG) hconn hread
+  have hcmp := BackupChecks.compare (GF := GF) (hG := hG)
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Nat.le_trans (ThreadBoundLe.le (GF := GF) (2 ^ 29)) (by decide)⟩
   have hep : Net.addrOk m.client = true :=
     hd.addrs.2 _ (List.mem_append_left _ (List.mem_flatMap.mpr ⟨m, List.mem_of_getElem? hm, m.client_mem_addrs⟩))
   iintro %Φ ⟨#Hpkg, Hs, Htok, Hcfg, #Hlg, #Hname, Haddr, Hctx, Hci, Hfs, Hpeers, %hoff⟩ HΦ
-  ihave Haddr := withHealth_addrs dep kf _ c (cmsD dep) $$ Haddr
-  ihave Haddr := snapshotClientsAt_member kf digest c dep i m hm $$ Haddr
-  isimp only [members_getD dep i m hm] at Haddr
   iapply fupd_wp
   imod snapshotFiles_start st d b out j jr hi hdir hout hem hp habs $$ Hfs with
     ⟨%hs, %ht, %hr, %hf, #Hi, #Hsi, Hd, Hc, Ha, Hb, #Habove, Hr, Hrn⟩
@@ -108,7 +109,7 @@ theorem wp_save_restore
   imodintro
   wp_apply (SnapshotPipe.v3Manager.Save.wp_at_member (GF := GF) (hG := hG) kf c (dep.ids.getD i (W64 0))
     s lg cfg m.client d b st.fs.roots j 1 hs ht
-    hb hpart hdb ci V hu hep hclean hpath hfits cd digest)
+    hb hpart hdb ci V hu hep hclean hpath hfits cd Sha256Stream.digest)
     $$ [$Hpkg $Hs $Htok $Hcfg $Hlg $Hname $Haddr $Hctx $Hci $Hi $Hsi $Hd $Hc $Ha $Hb]
     as %vs %err ⟨Hs, Htok, Hres⟩
   iapply HΦ
@@ -120,7 +121,7 @@ theorem wp_save_restore
   isplitl [Hpub]; · iexact Hpub
   iintro Hpub
   wp_apply (v3Manager.Restore.wp_fromDownload (GF := GF) (hG := hG) s lg d b (child d out) st.fs.roots j jr 1 1 hr hb
-    hclean hpath hsnap hparent htouch cid mid digest vs D T hashState hcmp hNew size hsize
+    hclean hpath hsnap hparent htouch cid mid Sha256Stream.digest vs D T hashState hcmp hNew size hsize
     name url token peers hcomma heq hurl hip hurllen hnz hempty hroot henv hfips hk hwd hwt
     hshort htmp htt hts hpf hctxlen)
     $$ [Hs Htok Hpeers Hd Hc Hpub Hr Hrn] as %re Hres
