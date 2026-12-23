@@ -665,7 +665,7 @@ theorem clusterStartDCK_at (d : Deployment) (Addr : ClusterNames → GoString �
   ihave Hp := peers_cms d $$ Hp
   imod (clusterAllocNC (GF := GF) d.ids (distPs d) hperm _ hid0 (distCtxs d) boot Hbc (by omega) (by omega)
       lm hap cret d.cfg.auth Hon clk lt (by rw [Hltd.1]; decide)) $$ Htie
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hclk, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hclk, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   imod (memberNames_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%ls, %au, %Hinj, Hnm⟩
   imod (floorRegs_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%fr, Hfr⟩
   imod (tornFlags_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%tf, Htf⟩

@@ -41,6 +41,8 @@ import Proof.go_etcd_io.raft.v3.InvApiDecAlloc
 import Proof.go_etcd_io.raft.v3.InvApiJoin
 import Proof.go_etcd_io.raft.v3.InvApiBoot
 import all Proof.go_etcd_io.raft.v3.InvNode
+public import Proof.go_etcd_io.raft.v3.SnapshotSingleLinked
+import all Proof.go_etcd_io.raft.v3.SnapshotSingleLinked
 import Proof.go_etcd_io.raft.v3.InvNodeChan
 import Proof.go_etcd_io.raft.v3.InvApi
 import Proof.go_etcd_io.raft.v3.InvApiView
@@ -600,7 +602,7 @@ theorem cluster_alloc_bootG (N : Namespace) (vs : List w64) (ctxs : List (List w
     (∀ b, md = some b → ∀ e ∈ boot, e.data.length ≤ b) →
     ⊢ |={E}=> ∃ γ, ⌜γ.dup = dup ∧ γ.snapLoc = sl ∧ γ.bootLen = boot.length ∧ γ.maxData = md ∧
           (clusterNoSnap γ ↔ ns = true)⌝ ∗
-        ⌜Cluster.trace γ = none⌝ ∗ ownCommittedOps (GF := GF) γ boot ∗
+        ⌜Cluster.trace γ = none⌝ ∗ ⌜γ.leaderIds = GMap.listToSet vs⌝ ∗ ownCommittedOps (GF := GF) γ boot ∗
         ownReadCtxs γ ∅ ∗ isCluster γ N ∗ ownConfDecisions γ ∅ ∗
         confAt γ 0 (Membership.simple (GMap.listToSet vs)) ∗ ownSnapsMade γ [] ∗
         ([∗list] id ∈ vs, raftState γ id RaftState.init ∗ nodeVacant γ id) ∗
@@ -615,7 +617,7 @@ theorem cluster_alloc_bootG (N : Namespace) (vs : List w64) (ctxs : List (List w
   icases (BigSepL.bigSepL_sep_eqv (Φ := fun _ id => ApiImpl.nodeBootUG (GF := GF) γ N vs ctxs id)
     (Ψ := fun _ id => iprop(ApiImpl.raftStateU (GF := GF) γ id RaftState.init ∗
       ApiImpl.nodeVacantU γ id))).1 $$ Hbs with ⟨#Hbs, Hrs⟩
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := Hd
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, hids⟩ := Hd
   imodintro
   iexists γ
   iframe Hops Hctx Hcl Hdec Hca Hsm Hlb Hrs
@@ -623,6 +625,8 @@ theorem cluster_alloc_bootG (N : Namespace) (vs : List w64) (ctxs : List (List w
   · ipureintro; exact ⟨h1, h2, h3, h5, by rw [h6]⟩
   isplitr
   · ipureintro; exact h4
+  isplitr
+  · ipureintro; exact hids
   iapply BigSepL.bigSepL_mono ?_ $$ Hbs
   intro k id _
   iintro #H

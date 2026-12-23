@@ -151,7 +151,8 @@ theorem cluster_alloc_boot_implG_tr (N : Namespace) (vs : List w64) (ctxs : List
     ⊢ |={E}=> ∃ γ,
         ⌜γ.raft.dup = dup ∧ γ.raft.reSnapLoc = sl ∧ γ.raft.reBoot.length = boot.length ∧
           γ.raft.reTrace = tr ∧ γ.raft.maxData = mxd ∧ γ.raft.reNoSnap = ns ∧
-          γ.raft.reBoot = LogEntry.toEntries boot 0⌝ ∗
+          γ.raft.reBoot = LogEntry.toEntries boot 0 ∧
+          GMap.domSet γ.raft.reWins = GMap.listToSet vs⌝ ∗
           ownCommittedOps (GF := GF) γ boot ∗
         ownReadCtxs γ ∅ ∗ isClusterU γ N ∗ ownConfDecisionsU γ ∅ ∗
         confAtU γ 0 (Membership.simple (GMap.listToSet vs)) ∗ ownSnapsMadeU γ [] ∗
@@ -191,7 +192,7 @@ theorem cluster_alloc_boot_implG_tr (N : Namespace) (vs : List w64) (ctxs : List
       rw [hd]; exact HmxdB b hb e0 he0)
     Hcne Hnz' Hwf
     (fun _ => by rw [show uint.Z (W64 1) = 1 from rfl]; exact Int.le_refl _)
-    $$ Hcl with ⟨%γr, -, %Hγ, #Hcinv, #Hc0, Hnodes, Hout, Hcr, -⟩
+    $$ Hcl with ⟨%γr, %Hdom, %Hγ, #Hcinv, #Hc0, Hnodes, Hout, Hcr, -⟩
   obtain ⟨Hcfg, Hdyn, -, HbootL, -, Hns, Hnx, Hsok, Hsl, HNs, Hcert, Hrg, Hrd, Hdup, Htr0, Hmxd'⟩ := Hγ
   iunfold allocOut at Hout
   icases Hout with ⟨%γ, %Hγr, #HspT, #Hinv, Hops, Hctx, #Hblb⟩
@@ -239,7 +240,7 @@ theorem cluster_alloc_boot_implG_tr (N : Namespace) (vs : List w64) (ctxs : List
   iexists γ
   iframe Hops Hctx Hdc Hblb
   isplitr
-  · ipureintro; exact ⟨Hdup, Hsl, by rw [HbootL, toEntries_length], Htr0, Hmxd', Hns, HbootL⟩
+  · ipureintro; exact ⟨Hdup, Hsl, by rw [HbootL, toEntries_length], Htr0, Hmxd', Hns, HbootL, Hdom.2⟩
   isplitl [Hdm]
   · unfold ownConfDecisionsU
     iexists c0, gd
@@ -330,7 +331,7 @@ theorem cluster_alloc_boot_impl_tr (N : Namespace) (vs : List w64) (ctxs : List 
   iintro #Hm
   imod cluster_alloc_boot_implG_tr (GF := GF) N vs ctxs boot dup sl tr E mxd Hmxd HmxdB ns Hns0 Hrb Hne
     Hnd Hnz Hlen HB with ⟨%γ, %Hd, Hops, Hctx, #Hcl, Hdec, #Hca, Hsm, #Hlb, Hbs⟩
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := Hd
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, -⟩ := Hd
   imodintro
   iexists γ
   iframe Hops Hctx Hcl Hdec Hca Hsm Hlb
