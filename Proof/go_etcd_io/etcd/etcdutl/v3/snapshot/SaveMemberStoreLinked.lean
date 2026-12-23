@@ -11,7 +11,6 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.bucket__IsSafeRange
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.UnlockBare
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Proof.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Proof.strconv.FormatUint
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__JSONModelMarshalPtr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jenc_S_string
@@ -45,7 +44,7 @@ theorem wp_saveMemberStore (γ : BNames) (b mb m : Loc) (D : Data) (mm : apply.M
        rbOwn γ (apply.bkPut D go!"members" (apply.memberKey mm.id) (apply.memberEnc mm)) ∗
        membership.memberAt m 1 mm }} := by
   have hKey := schema.BackendMemberKey.wp_proof (GF := GF)
-    (types.ID.String_ptr.wp_proof (types.ID.String.wp_proof strconv.FormatUint.wp_proof))
+    (types.ID.String.wp_proof strconv.FormatUint.wp_proof)
   have hMarshal := encoding.json.MarshalMemberPtr.wp_proof (GF := GF)
     _root_.Perennial.encoding.json.Marshal.wp
     (membership.Member.JSONModelMarshalPtr.wp_proof
