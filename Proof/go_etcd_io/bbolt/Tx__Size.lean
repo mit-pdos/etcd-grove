@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.bbolt.Tx__Size
 public import Spec.go_etcd_io.bbolt.internal.common.Meta__Pgid
 public import Proof.go_etcd_io.bbolt.Inv.Tx
 import all Spec.go_etcd_io.bbolt.Api
+import all Spec.go_etcd_io.bbolt.Tx__Size
 
 @[expose] public section
 
@@ -130,6 +131,31 @@ theorem Tx.Size.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF) (h
   intro hro
   have h := Hpg hro
   have hlt : mv.pgid'.toNat * 4096 < 2 ^ 63 := by omega
+  simp only [sint.Z] at *
+  constructor <;> word
+
+theorem Tx.Size.wp_proofExact (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF) (hG := hG)) :
+    Tx.Size.specExact (GF := GF) (hG := hG) := by
+  intro _ _ _ tx γ q D
+  wp_start as Ht
+  unfold boltTx
+  icases boltTxDef_size_acc _ _ tx q (TxView.ro D) $$ Ht with
+    ⟨%m, %mv, %db, %dq, %dq', Hm, Hmv, Hdb, #Hps, #Hpk, %Hpg, Hcl⟩
+  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
+  · iPkgInit
+  wp_auto
+  wp_apply wp_Pgid $$ [$Hpkg $Hmv] as Hmv
+  have h := Hpg rfl
+  iapply HΦ
+  isplitl [Hcl Hm Hmv Hdb]
+  · unfold Tx.Size.specMeasured
+    iexists m, mv, dq
+    iframe Hm Hmv
+    isplitr
+    · ipureintro; word
+    iintro Hm Hmv
+    iapply Hcl $$ Hm Hmv Hdb
+  ipureintro
   simp only [sint.Z] at *
   constructor <;> word
 

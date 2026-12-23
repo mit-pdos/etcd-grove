@@ -21,7 +21,7 @@ Proof: `Proof/go_etcd_io/bbolt/Tx__WriteTo.lean`.
 -/
 module
 
-public import Spec.go_etcd_io.bbolt.Api
+public import Spec.go_etcd_io.bbolt.Tx__Size
 public import Proof.io.SectionReader
 public import Proof.errors.ErrStr
 
@@ -59,6 +59,26 @@ abbrev Tx.WriteTo.spec : Prop :=
             ⌜err = GoInterface.nil ∧ boltImage bs D ∧ boltImageLe bs T ∧ bs.length ≤ boltMaxMapSize⌝) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err ∗
             ((∃ bs : List w8, Wr true (bs₀ ++ bs)) ∨ (∃ out xs : List w8, B out xs)))) }}
+
+/-- Keep the size of this transaction's image. Even on error the writer is strictly short
+of that size, or the failed write was attempted within it. In the latter case a writer whose
+`B out xs` records a strict prefix of `xs` is short as well. -/
+abbrev Tx.WriteTo.specExact : Prop :=
+  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (q : Qp) (D : Data)
+    (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF) (B : List w8 → List w8 → IProp GF) (c : Bool)
+    (bs₀ : List w8) (T : Nat),
+  io.writerPlain w →
+  {{ boltTx (GF := GF) tx γ q (TxView.ro D) ∗ boltTxLe tx γ T ∗ io.writerOkLe w (bs₀.length + boltMaxMapSize) Wr B http.errStrOk ∗
+      Wr c bs₀ }}
+    (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"WriteTo")) (Val #(GoInterface.ok w)))
+  {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+      ∃ size : Nat, Tx.Size.specMeasured tx size (boltTx tx γ q (TxView.ro D)) ∗
+        ((∃ bs : List w8, Wr true (bs₀ ++ bs) ∗
+            ⌜err = GoInterface.nil ∧ boltImage bs D ∧ boltImageLe bs T ∧
+              bs.length = size ∧ size ≤ boltMaxMapSize⌝) ∨
+          (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err ∗
+            ((∃ bs : List w8, Wr true (bs₀ ++ bs) ∗ ⌜bs.length < size⌝) ∨
+             (∃ out xs : List w8, B out xs ∗ ⌜out.length + xs.length ≤ bs₀.length + size⌝)))) }}
 
 end spec
 

@@ -25,6 +25,7 @@ public import Proof.os.ReaderAt
 public import Proof.go_etcd_io.bbolt.Read.WriteTo
 public import Proof.go_etcd_io.bbolt.Commit.MetaPage
 import all Spec.go_etcd_io.bbolt.Api
+import all Spec.go_etcd_io.bbolt.Tx__Size
 
 @[expose] public section
 
@@ -45,7 +46,32 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF) (hG := hG))
+/-- Keep the bound at which a failed write was attempted. The bound used by `CopyN`
+is exactly the end of this image. -/
+private theorem writer_broken_bound (w : GoInterfaceOk) (L : Nat)
+    (Wr : Bool → List w8 → IProp GF) (B : List w8 → List w8 → IProp GF) :
+    io.writerOkLe w L Wr B http.errStrOk ⊢ io.writerOkLe w L Wr
+      (fun out xs => iprop(B out xs ∗ ⌜out.length + xs.length ≤ L⌝)) http.errStrOk := by
+  unfold io.writerOkLe
+  iintro #Hw !> %p %dq %chunk %bs %c %hle %Φ !> Hpre HΦ
+  iapply Hw $$ %p %dq %chunk %bs %c %hle Hpre
+  inext
+  iintro %n %err ⟨Hp, Hr⟩
+  iapply HΦ
+  iframe Hp
+  icases Hr with (H | ⟨%hne, Hfmt, HE, Hr⟩)
+  · ileft; iexact H
+  iright
+  iframe Hfmt HE %hne
+  icases Hr with (⟨%hlt, HB⟩ | H)
+  · ileft; isplitr
+    · ipureintro; exact hlt
+    isplitl [HB]
+    · iexact HB
+    ipureintro; exact hle
+  iright; iexact H
+
+theorem Tx.WriteTo.wp_proofExact (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF) (hG := hG))
     (wp_SetFlags : internal.common.Page.SetFlags.spec (GF := GF) (hG := hG))
     (wp_Meta : internal.common.Page.Meta.spec (GF := GF) (hG := hG))
     (wp_SetId : internal.common.Page.SetId.spec (GF := GF) (hG := hG))
@@ -58,7 +84,7 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
     (wp_CopyN : io.CopyN.spec (GF := GF) (hG := hG))
     (hRead : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       os.File.ReadAt.specRacyLt (GF := GF) (hG := hG)) :
-    Tx.WriteTo.spec (GF := GF) (hG := hG) := by
+    Tx.WriteTo.specExact (GF := GF) (hG := hG) := by
   intro _ _ _ tx γ q D w Wr B c bs₀ Tb hplain
   wp_start as ⟨Ht, #Hle, #Hwr, HWr⟩
   ihave Ht : boltTx tx γ (q.half + q.half) (TxView.ro D) $$ [Ht]
@@ -123,6 +149,11 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
   have hmvtx : mv.txid'.toNat = C.txid := by rw [hmvC]; exact hCok.2.2.2.2.2.2.1.1
   -- (#88 W3e) the image fits in `boltMaxMapSize`: every prefix written is within the writer's bound
   have hhwm : C.hwm * 4096 ≤ boltMaxMapSize := hChwm
+  have hpg : mv.pgid'.toNat = C.hwm := by rw [hmvC]; exact hCok.2.2.2.2.2.2.1.2.2.1
+  have h2 : 3 ≤ C.hwm := by
+    obtain ⟨⟨hwf, -⟩, -⟩ := hCtree
+    cases hwf with
+    | page _ _ h2 h3 _ _ _ _ => omega
   ihave IH : (∃ (i : Nat), "id" ∷ id_ptr ↦ W64 (i : Int) ∗ "%hk" ∷ ⌜i ≤ 2⌝ ∗
       "n" ∷ n_ptr ↦ W64 ((4096 * i : Nat) : Int) ∗
       "Hbuf" ∷ (∃ (hid : w64) (mm : Meta),
@@ -207,8 +238,8 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
       icases HWr with ⟨%cw, HWr, %hcw⟩
       ihave #Hwr' := Hwr
       iunfold io.writerOkLe at Hwr'
-      have hLm : (bs₀ ++ wtPre mv i).length + (metaBuf (wtM mv i)).length ≤
-          bs₀.length + boltMaxMapSize := by
+      have hLmSize : (bs₀ ++ wtPre mv i).length + (metaBuf (wtM mv i)).length ≤
+          bs₀.length + 8192 := by
         have hpl : (wtPre mv i).length ≤ 4096 := by
           unfold wtPre
           split
@@ -216,9 +247,9 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
           · split
             · exact Nat.le_of_eq (wtMeta0_length mv)
             · exact absurd hi (by omega)
-        have h8 : 8192 ≤ boltMaxMapSize := by unfold boltMaxMapSize; decide
         rw [List.length_append, metaBuf_length, Nat.add_assoc]
-        exact Nat.add_le_add_left (Nat.le_trans (Nat.add_le_add_right hpl 4096) h8) _
+        omega
+      have hLm := Nat.le_trans hLmSize (Nat.add_le_add_left (show 8192 ≤ boltMaxMapSize by omega) _)
       wp_apply Hwr' $$ %_ %_ %_ %_ %_ %hLm [Hsl HWr] as %nn %werr ⟨Hsl, Hres⟩
       · iframe
       icases Hres with (⟨%hok, HWr⟩ | ⟨%hne, #Hwe, -, Hres⟩)
@@ -258,29 +289,39 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
         try wp_auto
         wp_for_post
         try wp_auto
-        ihave Ht2 := Hcl $$ Hwf Hme Hmv Hdb Hk [Hff Hfo Hfd] Hmap
-        · iunfold rdxFile
-          iexists f
-          iframe Hff
+        ihave Ht : Tx.Size.specMeasured tx (C.hwm * 4096) (boltTx tx γ q (TxView.ro D))
+            $$ [Ht1 Hcl Hwf Hme Hmv Hdb Hk Hff Hfo Hfd Hmap]
+        · unfold Tx.Size.specMeasured
+          iexists m, mv, DFrac.own q.half
+          iframe Hme Hmv
           isplitr
-          · ipureintro; exact hfn
-          iexists ti
-          iframe Hti0
-          iexists fn
-          iframe
-        ihave Ht2 : boltTx tx γ q.half (TxView.ro D) $$ [Ht2]
-        · iunfold boltTx
-          iapply (boltTx_rdTx _ _ tx _ _ rfl).2
-          iexists db'
-          iframe; iframe #
-        ihave Ht := ((boltTx_fractional (GF := GF) tx γ (TxView.ro D)).fractional q.half q.half).2
-          $$ [Ht1 Ht2]
-        · iframe
-        have hqq : boltTx (GF := GF) tx γ (q.half + q.half) (TxView.ro D) ⊢
-            boltTx tx γ q (TxView.ro D) := by
-          rw [Qp.half_add_half]
-        ihave Ht := hqq $$ Ht
+          · ipureintro; rw [hpg]
+          iintro Hme Hmv
+          ihave Ht2 := Hcl $$ Hwf Hme Hmv Hdb Hk [Hff Hfo Hfd] Hmap
+          · iunfold rdxFile
+            iexists f
+            iframe Hff
+            isplitr
+            · ipureintro; exact hfn
+            iexists ti
+            iframe Hti0
+            iexists fn
+            iframe
+          ihave Ht2 : boltTx tx γ q.half (TxView.ro D) $$ [Ht2]
+          · iunfold boltTx
+            iapply (boltTx_rdTx _ _ tx _ _ rfl).2
+            iexists db'
+            iframe; iframe #
+          ihave Ht := ((boltTx_fractional (GF := GF) tx γ (TxView.ro D)).fractional q.half q.half).2
+            $$ [Ht1 Ht2]
+          · iframe
+          have hqq : boltTx (GF := GF) tx γ (q.half + q.half) (TxView.ro D) ⊢
+              boltTx tx γ q (TxView.ro D) := by
+            rw [Qp.half_add_half]
+          ihave Ht := hqq $$ Ht
+          iexact Ht
         iapply HΦ
+        iexists (C.hwm * 4096)
         iframe Ht
         iright
         isplitr
@@ -288,11 +329,13 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
         isplitr
         · iapply http.errorString_errStrOk $$ HeM
         icases Hres with (⟨-, HB⟩ | ⟨-, HWr⟩)
-        · iright; iexists _, _; iexact HB
+        · iright; iexists _, _; iframe HB
+          ipureintro; omega
         · ileft
           iexists (wtPre mv i ++ metaBuf (wtM mv i))
           rw [← List.append_assoc]
-          iexact HWr
+          iframe HWr
+          ipureintro; rw [List.length_append] at hLmSize ⊢; omega
       · -- the page written
         obtain ⟨hew, hnn⟩ := hok
         subst hew
@@ -334,11 +377,6 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
     -- the size: the high-water mark's pages
     wp_apply (Tx.Size.wp_proofFields wp_Pgid tx m K.db mv _ _) $$ [Hme Hmv Hdb] as ⟨Hme, Hmv, Hdb⟩
     · iframe; iframe #
-    have hpg : mv.pgid'.toNat = C.hwm := by rw [hmvC]; exact hCok.2.2.2.2.2.2.1.2.2.1
-    have h2 : 3 ≤ C.hwm := by
-      obtain ⟨⟨hwf, -⟩, -⟩ := hCtree
-      cases hwf with
-      | page _ _ h2 h3 _ _ _ _ => omega
     try wp_auto
     have hoff : (W64 4096 * W64 2 : w64) = W64 8192 := rfl
     rw [hoff]
@@ -407,7 +445,8 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
     ihave #HwrC := io.writerOkLe_mono w (bs₀.length + boltMaxMapSize)
       ((bs₀ ++ wtMetas mv).length + (mv.pgid' * W64 4096 - W64 8192 : w64).toNat) Wr B http.errStrOk
       (by rw [List.length_append, wtMetas_length, hsz]; omega) $$ Hwr
-    wp_apply wp_CopyN w Wr B true (bs₀ ++ wtMetas mv) sr _ (W64 8192) _
+    ihave #HwrC := writer_broken_bound w _ Wr B $$ HwrC
+    wp_apply wp_CopyN w Wr _ true (bs₀ ++ wtMetas mv) sr _ (W64 8192) _
       iprop(os.ownFile f fn.1 fn.2 (DFrac.own (QpMul q.half sync.rfrac).half) ∗
         osFd fn.1 (DFrac.own (QpMul q.half sync.rfrac).half) (dbFd K.p.ino) ∗
         (k ↪[K.B.rds]{DFrac.own q.half.half} (⟨v, fx⟩ : RdInfo) ∗
@@ -418,28 +457,37 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
     · rw [← fileOwn_eq]; simp only; iframe; iframe #
     try wp_auto
     -- the reader back
-    ihave Ht2 := Hcl $$ Hwf Hme Hmv Hdb Hk [Hff Hfo Hfd] Hmap
-    · iunfold rdxFile
-      iexists f
-      iframe Hff
+    ihave Ht : Tx.Size.specMeasured tx (C.hwm * 4096) (boltTx tx γ q (TxView.ro D))
+        $$ [Ht1 Hcl Hwf Hme Hmv Hdb Hk Hff Hfo Hfd Hmap]
+    · unfold Tx.Size.specMeasured
+      iexists m, mv, DFrac.own q.half
+      iframe Hme Hmv
       isplitr
-      · ipureintro; exact hfn
-      iexists (K.t0, K.p.ino)
-      iframe Hti0
-      iexists fn
-      rw [fileOwn_eq]; simp only
-      iframe
-    ihave Ht2 : boltTx tx γ q.half (TxView.ro D) $$ [Ht2]
-    · iunfold boltTx
-      iapply (boltTx_rdTx _ _ tx _ _ rfl).2
-      iexists db'
-      iframe; iframe #
-    ihave Ht := ((boltTx_fractional (GF := GF) tx γ (TxView.ro D)).fractional q.half q.half).2
-      $$ [Ht1 Ht2]
-    · iframe
-    have hqq : boltTx (GF := GF) tx γ (q.half + q.half) (TxView.ro D) ⊢ boltTx tx γ q (TxView.ro D) := by
-      rw [Qp.half_add_half]
-    ihave Ht := hqq $$ Ht
+      · ipureintro; rw [hpg]
+      iintro Hme Hmv
+      ihave Ht2 := Hcl $$ Hwf Hme Hmv Hdb Hk [Hff Hfo Hfd] Hmap
+      · iunfold rdxFile
+        iexists f
+        iframe Hff
+        isplitr
+        · ipureintro; exact hfn
+        iexists (K.t0, K.p.ino)
+        iframe Hti0
+        iexists fn
+        rw [fileOwn_eq]; simp only
+        iframe
+      ihave Ht2 : boltTx tx γ q.half (TxView.ro D) $$ [Ht2]
+      · iunfold boltTx
+        iapply (boltTx_rdTx _ _ tx _ _ rfl).2
+        iexists db'
+        iframe; iframe #
+      ihave Ht := ((boltTx_fractional (GF := GF) tx γ (TxView.ro D)).fractional q.half q.half).2
+        $$ [Ht1 Ht2]
+      · iframe
+      have hqq : boltTx (GF := GF) tx γ (q.half + q.half) (TxView.ro D) ⊢ boltTx tx γ q (TxView.ro D) := by
+        rw [Qp.half_add_half]
+      ihave Ht := hqq $$ Ht
+      iexact Ht
     icases Hres with (⟨%c', %ys, HWr, %Hys⟩ | ⟨%hne, HB⟩)
     rotate_left
     · -- a `Write` failed, the writer broken
@@ -448,13 +496,18 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
       · exact absurd rfl hne
       try wp_auto
       iapply HΦ
+      iexists (C.hwm * 4096)
       iframe Ht
       iright
       isplitr
       · ipureintro; simp
       isplitr
       · icases HcE with (#H | #H) <;> iexact H
-      iright; iexact HB
+      iright
+      icases HB with ⟨%out, %xs, HB, %hbound⟩
+      iexists out, xs
+      iframe HB
+      ipureintro; rw [List.length_append, wtMetas_length, hsz] at hbound; omega
     obtain ⟨hwnl, hylen, hHd, herr, hc'⟩ := Hys
     have hc'' : c' = true := by rcases hc' with h | ⟨h, -⟩ <;> exact h
     subst hc''
@@ -462,6 +515,7 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
     · -- the copy failed
       try wp_auto
       iapply HΦ
+      iexists (C.hwm * 4096)
       iframe Ht
       iright
       isplitr
@@ -471,11 +525,16 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
       ileft
       iexists (wtMetas mv ++ ys)
       rw [← List.append_assoc]
-      iexact HWr
+      iframe HWr
+      ipureintro
+      have hshort : ys.length ≠ _ := mt herr.2 (by simp)
+      rw [List.length_append, wtMetas_length]
+      omega
     · -- the copy succeeded
       have hyl : ys.length = (C.hwm - 2) * 4096 := by rw [← hsz]; exact herr.1 rfl
       try wp_auto
       iapply HΦ
+      iexists (C.hwm * 4096)
       iframe Ht
       ileft
       iexists (wtMetas mv ++ ys)
@@ -494,18 +553,46 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
       obtain ⟨-, -, himg, hm, -, -, htxw, -⟩ :=
         writeTo_image C (wtG ys) ys hCok hCtree hCtx1 hyl hpgb hys hfl
       have hvtx : v.txid = C.txid := by rw [hvC]; rfl
-      have hbnd : ∀ m : Meta, (wtMetas m ++ ys).length ≤ boltMaxMapSize := by
-        intro m
-        rw [List.length_append, wtMetas_length, hyl]
-        unfold boltMaxMapSize; omega
       ipureintro
-      refine ⟨rfl, ?_, ?_, hbnd _⟩
+      refine ⟨rfl, ?_, ?_, ?_, hhwm⟩
+      case refine_3 => rw [List.length_append, wtMetas_length, hyl]; omega
       · unfold boltImage
         exact writeTo_fileOK C (wtG ys) ys hCok hCtree hCtx1 htx2 (by omega) hyl hpgb hys hfl
       · unfold boltImageLe
         intro C' h' hm'
         have := fileImage_txid_le _ (wtSt C) C' himg hm h' hm'
         omega
+
+theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF) (hG := hG))
+    (wp_SetFlags : internal.common.Page.SetFlags.spec (GF := GF) (hG := hG))
+    (wp_Meta : internal.common.Page.Meta.spec (GF := GF) (hG := hG))
+    (wp_SetId : internal.common.Page.SetId.spec (GF := GF) (hG := hG))
+    (wp_Txid : internal.common.Meta.Txid.spec (GF := GF) (hG := hG))
+    (wp_DecTxid : internal.common.Meta.DecTxid.spec (GF := GF) (hG := hG))
+    (wp_Sum64 : internal.common.Meta.Sum64.spec (GF := GF) (hG := hG))
+    (wp_SetChecksum : internal.common.Meta.SetChecksum.spec (GF := GF) (hG := hG))
+    (wp_ErrorfPlain : fmt.ErrorfPlain.spec (GF := GF) (hG := hG))
+    (wp_NSR : io.NewSectionReader.spec (GF := GF) (hG := hG))
+    (wp_CopyN : io.CopyN.spec (GF := GF) (hG := hG))
+    (hRead : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
+      os.File.ReadAt.specRacyLt (GF := GF) (hG := hG)) :
+    Tx.WriteTo.spec (GF := GF) (hG := hG) := by
+  intro _ _ _ tx γ q D w Wr B c bs₀ Tb hplain
+  iintro %Φ Hpre HΦ
+  wp_apply (Tx.WriteTo.wp_proofExact wp_Pgid wp_SetFlags wp_Meta wp_SetId wp_Txid
+    wp_DecTxid wp_Sum64 wp_SetChecksum wp_ErrorfPlain wp_NSR wp_CopyN hRead
+    tx γ q D w Wr B c bs₀ Tb hplain) $$ [$Hpre] as %n %err ⟨%size, Ht, Hr⟩
+  ihave Ht := Tx.Size.specMeasured.release tx size _ $$ Ht
+  iapply HΦ
+  iframe Ht
+  icases Hr with (⟨%bs, HWr, %h⟩ | ⟨%hne, HE, Hr⟩)
+  · ileft; iexists bs; iframe HWr
+    ipureintro; exact ⟨h.1, h.2.1, h.2.2.1, Nat.le_trans (Nat.le_of_eq h.2.2.2.1) h.2.2.2.2⟩
+  iright
+  iframe HE %hne
+  icases Hr with (⟨%bs, HWr, -⟩ | ⟨%out, %xs, HB, -⟩)
+  · ileft; iexists bs; iexact HWr
+  iright; iexists out, xs; iexact HB
 
 end proof
 

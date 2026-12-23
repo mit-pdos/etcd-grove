@@ -1,7 +1,7 @@
 /-
 `Tx.Size` (bbolt): its spec in bbolt's API (the frozen spec of 2026-11-03; the vocabulary in
-`Spec/go_etcd_io/bbolt/Api.lean`, the decisions in `notes/bbolt-spec-decisions.md`). Proof:
-`Proof/go_etcd_io/bbolt/Tx__Size.lean` (unfinished until bbolt's invariants are designed).
+`Spec/go_etcd_io/bbolt/Api.lean`, the decisions in `notes/bbolt-spec-decisions.md`). Proof in
+`Proof/go_etcd_io/bbolt/Tx__Size.lean`.
 -/
 module
 
@@ -39,6 +39,44 @@ abbrev Tx.Size.spec : Prop :=
   {{ boltTx (GF := GF) tx γ q T }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Size")) (Val #()))
   {{ (n : w64), RET #n; boltTx tx γ q T ∗ ⌜T.rw = false → 0 ≤ sint.Z n ∧ sint.Z n < 2 ^ 62⌝ }}
+
+/-- Keep the metadata share used to measure the transaction until the two readers meet.
+The continuation restores the caller's transaction share. This lets a concurrent `Size` and
+`WriteTo` compare their measurements even when neither call precedes the other. -/
+@[no_expose] def Tx.Size.specMeasured (tx : Loc) (size : Nat) (P : IProp GF) : IProp GF :=
+  iprop(∃ (m : Loc) (mv : internal.common.Meta) (dq : DFrac),
+    tx.[Tx, go!"meta"] ↦{dq} m ∗ m ↦{dq} mv ∗ ⌜size = mv.pgid'.toNat * 4096⌝ ∗
+      (tx.[Tx, go!"meta"] ↦{dq} m -∗ m ↦{dq} mv -∗ P))
+
+theorem Tx.Size.specMeasured.release (tx : Loc) (size : Nat) (P : IProp GF) :
+    Tx.Size.specMeasured tx size P ⊢ P := by
+  unfold Tx.Size.specMeasured
+  iintro ⟨%m, %mv, %dq, Hm, Hmv, -, Hcl⟩
+  iapply Hcl $$ Hm Hmv
+
+theorem Tx.Size.specMeasured.agree (tx : Loc) (s t : Nat) (P Q : IProp GF) :
+    Tx.Size.specMeasured tx s P ∗ Tx.Size.specMeasured tx t Q ⊢ P ∗ Q ∗ ⌜s = t⌝ := by
+  unfold Tx.Size.specMeasured
+  iintro ⟨⟨%m, %mv, %dq, Hm, Hmv, %hs, Hcl⟩, ⟨%m', %mv', %dq', Hm', Hmv', %ht, Hcl'⟩⟩
+  icombine Hm Hm' gives %hm
+  have he : m = m' := by first | exact hm.2 | exact hm
+  subst m'
+  icombine Hmv Hmv' gives %hv
+  have he : mv = mv' := by first | exact hv.2 | exact hv
+  subst mv'
+  isplitl [Hm Hmv Hcl]
+  · iapply Hcl $$ Hm Hmv
+  isplitl [Hm' Hmv' Hcl']
+  · iapply Hcl' $$ Hm' Hmv'
+  ipureintro; exact hs.trans ht.symm
+
+/-- The exact measurement for a read-only transaction. -/
+abbrev Tx.Size.specExact : Prop :=
+  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (q : Qp) (D : Data),
+  {{ boltTx (GF := GF) tx γ q (TxView.ro D) }}
+    (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Size")) (Val #()))
+  {{ (n : w64), RET #n; Tx.Size.specMeasured tx n.toNat (boltTx tx γ q (TxView.ro D)) ∗
+    ⌜0 ≤ sint.Z n ∧ sint.Z n < 2 ^ 62⌝ }}
 
 end spec
 
