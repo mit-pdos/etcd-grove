@@ -170,14 +170,12 @@ variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCfg]
 variable [swift.Assumptions]
 
-/-- `cmdId.String()` (through a pointer): some string (round 16: `isPkgInit swift`;
-proved, CmdStr.lean). -/
+/-- `cmdId.String()`: some string (round 16: `isPkgInit swift`; proved, CmdStr.lean). -/
 abbrev swift.CommandId.String.specI : Prop :=
-  ∀ (p : Loc) (x : swift.CommandId),
-  {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
-      (p ↦ x : IProp netDistGF) }}
-    (App (Val #(methods (go.GoType.PointerType swift.CommandId.ty) go!"String" #p)) (Val #()))
-  {{ (s : GoString), RET #s; p ↦ x }}
+  ∀ (x : swift.CommandId),
+  {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift }}
+    (App (Val (x @!! swift.CommandId.ty @!! go!"String")) (Val #()))
+  {{ (s : GoString), RET #s; True }}
 
 /-- `r.getDepAndHashes(cmd, x)` (a put or a get: one key): `x`'s dependencies along the
 sequence `s ++ hd` (the keys' `lightKeyInfo`s, the model's `lkDeps`), and the hash of the path

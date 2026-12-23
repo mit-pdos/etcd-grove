@@ -154,13 +154,13 @@ variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCfg]
 variable [swift.Assumptions]
 
-/-- `(&dep1).Equals(dep2)` with `dep2` without duplicates: `true` only for a permutation. -/
+/-- `dep1.Equals(dep2)` with `dep2` without duplicates: `true` only for a permutation. -/
 abbrev swift.Dep.Equals.specPerm : Prop :=
-  ∀ (dp : Loc) (d1 d2 : GoSlice) (dq dq1 dq2 : DFrac) (l1 l2 : List swift.CommandId),
+  ∀ (d1 d2 : GoSlice) (dq1 dq2 : DFrac) (l1 l2 : List swift.CommandId),
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
-      typedPointsto dp d1 dq ∗ d1 ↦*{dq1} l1 ∗ d2 ↦*{dq2} l2 ∗ ⌜l2.Nodup⌝ }}
-    (App (Val (dp @!! go.GoType.PointerType swift.Dep.ty @!! go!"Equals")) (Val #d2))
-  {{ (bb : Bool), RET #bb; typedPointsto dp d1 dq ∗ d1 ↦*{dq1} l1 ∗ d2 ↦*{dq2} l2 ∗
+      d1 ↦*{dq1} l1 ∗ d2 ↦*{dq2} l2 ∗ ⌜l2.Nodup⌝ }}
+    (App (Val (d1 @!! swift.Dep.ty @!! go!"Equals")) (Val #d2))
+  {{ (bb : Bool), RET #bb; d1 ↦*{dq1} l1 ∗ d2 ↦*{dq2} l2 ∗
       ⌜bb = true → l1.Perm l2⌝ }}
 
 end specs

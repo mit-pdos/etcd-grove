@@ -120,7 +120,7 @@ theorem Master.Run.wp_proof [HasExt reflectExt] (hP : dlog.Logger.Printf.spec (G
   · ipureintro; rfl
   iintro %sl1 ⟨-, -⟩
   wp_auto
-  wp_apply (wp_Master_Printf hP) $$ [$Logger $Hlog]
+  wp_apply (hP _ null _ _) $$ [$Hlog]
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any))))
     (Val (LiteralValueV _)))
   iapply wp_slice_literal (V := GoInterface) (t := go.any) [interface.mkOk go.int #(W64 (model.nR : Int))]
@@ -129,7 +129,7 @@ theorem Master.Run.wp_proof [HasExt reflectExt] (hP : dlog.Logger.Printf.spec (G
   · ipureintro; rfl
   iintro %sl2 ⟨-, -⟩
   wp_auto
-  wp_apply (wp_Master_Printf hP) $$ [$Logger $Hlog]
+  wp_apply (hP _ null _ _) $$ [$Hlog]
   unfold defaultSrvFresh
   icases Hds0 with ⟨%γs, %γf, #Hds, Hsown⟩
   ihave Hrcvm := hRcv m $$ []
@@ -188,7 +188,7 @@ theorem Master.Run.wp_proof [HasExt reflectExt] (hP : dlog.Logger.Printf.spec (G
     · ipureintro; rfl
     iintro %sl4 ⟨-, -⟩
     wp_auto
-    wp_apply (wp_Master_Fatal hF) $$ [$Logger $Hlog]
+    wp_apply (hF _ null _) $$ [$Hlog]
     iapply HΦ; itrivial
   subst He
   wp_auto

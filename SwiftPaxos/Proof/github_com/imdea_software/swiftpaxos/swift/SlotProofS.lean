@@ -146,9 +146,8 @@ theorem swift.Replica.handleMsg.slotSpecS.wp_proof (γ0 : sp.Names) (γc γm : G
     iexists _
     iframe Hcs
     ipureintro; rw [List.length_set]; exact Hcsl
-  wp_apply wp_Str $$ [$cmdId] as cmdId
-  wp_method_call
-  wp_auto_lc 1
+  try wp_auto
+  wp_apply (lc := 1) wp_Str
   -- T16aI: `Remove`, ghost part `descInv_removeI`
   wp_apply (wp_Remove dm g.γdc (swift.descR x.γd) (x.str y)
       iprop(swift.epochLoan g.γq iL q ∗

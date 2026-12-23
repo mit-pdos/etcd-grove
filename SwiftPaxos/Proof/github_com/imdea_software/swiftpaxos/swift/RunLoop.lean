@@ -149,13 +149,9 @@ theorem swift.Replica.run.wp_proof (X : Type)
   ihave #Hspkg : isPkgInit (PROP := IProp netDistGF) pkg_id.strings $$ []
   · iPkgInit
   wp_auto
-  wp_method_call
-  wp_auto
   wp_apply wp_conn rr γ γc γm γl N me a ip $$ [$Hcp] as ⟨%γw, #HisR, Hserve⟩
   · iPkgInit
   icases HPPO with ⟨%ppsl, %pp, HPPO, Hpp, %Hpp⟩
-  wp_method_call
-  wp_auto
   wp_apply wp_closest rr γ γc γm γw N me ppsl pp $$ [$HPPO $Hpp] as %lsl ⟨%ls, %ppsl', %pp',
     Hlsl, %Hlsl, HPPO, Hpp, %Hpp'⟩
   · iframe HisR; ipureintro; exact Hpp.2
@@ -287,7 +283,6 @@ theorem swift.Replica.run.wp_proof (X : Type)
         iframe
       · try wp_auto
         ipersist «$r0»
-        wp_method_call
         try wp_auto
         wp_apply wp_senda rr' γ γc γm γw N me γs s
           (interface.mkOk (go.GoType.PointerType swift.MNewLeader.ty) #«$r0_ptr»)

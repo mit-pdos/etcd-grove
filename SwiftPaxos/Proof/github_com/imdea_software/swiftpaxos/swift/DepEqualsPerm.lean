@@ -42,12 +42,9 @@ variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgSt
 variable [swift.Assumptions]
 
 theorem swift.Dep.Equals.wp_proofPerm : swift.Dep.Equals.specPerm (hG := hG) := by
-  intro dp d1 d2 dq dq1 dq2 l1 l2
+  intro d1 d2 dq1 dq2 l1 l2
   haveI := swift.hlog.cmdId_intoValInj (sem := sem)
-  wp_start as ⟨Hdp, Hd1, Hd2, %Hnd⟩
-  wp_auto
-  wp_method_call
-  wp_call
+  wp_start as ⟨Hd1, Hd2, %Hnd⟩
   wp_auto
   ihave %Hl1 := ownSlice_len $$ Hd1
   ihave %Hl2 := ownSlice_len $$ Hd2

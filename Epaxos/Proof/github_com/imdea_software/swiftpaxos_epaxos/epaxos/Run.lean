@@ -98,13 +98,7 @@ theorem Replica.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   have hi : i < nR := by have := HLn.1; have := HLn.2; ep_n; simp only [nRep, nR] at *; omega
   have hL : L.length = nR := by have := HLn.1; ep_n; simp only [nRep, nR] at *; omega
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (hCP γ rr i L p iprop(True)) $$ [$Hro $Hfz $Hst] as ⟨#Hfw, Hlis, Hpref⟩
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (hCCP γ rr i L p iprop(True)) $$ [$Hfw $Hpref] as %sl ⟨%ord, #Hpo⟩
   ihave #Hctx : hctx γ i r rr L p iprop(True) ord $$ []
   · unfold hctx; iframe #
@@ -139,10 +133,7 @@ theorem Replica.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   wp_call
   wp_auto
   wp_apply wp_fork $$ [Hlis]
-  · wp_method_call
-    wp_call
-    wp_auto
-    wp_apply (hWC γ rr i L p iprop(True)) $$ [$Hfw $Hlis] as Hf
+  · wp_apply (hWC γ rr i L p iprop(True)) $$ [$Hfw $Hlis] as Hf
     iexfalso; iexact Hf
   -- the channels
   icases chans_open _ $$ Hchans with ⟨⟨%c0, %g0, #Hc0, #Hb0⟩, ⟨%c1, %g1, #Hc1, #Hb1⟩,
