@@ -67307,3 +67307,18 @@ consistent index and term (1,1) and published WAL. The rule permits an
 error return. It still takes the same checksum implementation contracts
 as saveDB and a complete input image. It does not prove that a client EOF
 identifies a complete stream, or cover restart or crashes during restore.
+
+### 2026-12-22, #102 item 11, `bootstrapContract` asks for the package's initialization (RECORD; branch `p2-dgver-port-semver/2026-12-23`)
+
+- **Defect.** `bootstrapContract` and `bootstrapContractF` (`InvBoot.lean`) have no `isPkgInit` in their precondition, while their
+  post `bootOk` holds the WAL package's `isPkgInit`, which has those of the packages it imports. So the contract gives facts it did
+  not ask for, and each fact a package's `isPkgInit` gains (semver's error variables, for `StrictNewVersion`) makes the contract
+  stronger where a statement assumes it: `k8s_robust_single_process.spec`'s `Hprem₁` and `Hprem₂`.
+- **Change.** `isPkgInit` of `etcdserver` joins both preconditions, as in `bootstrap.spec*`. A contract with more in its
+  precondition is weaker, so a statement that assumes it gets stronger. The facts are persistent and `etcdserver`'s `isPkgInit`
+  has the WAL's, so what the post gives of them is what the precondition had.
+- **Callers.** `NewServer` holds `etcdserver`'s `isPkgInit` where it uses the contract; the derivations from `bootstrap.spec`,
+  `specOne`, `specDist` and `specUnserved` have it already. No axiom's text changes.
+- **Checked** (full build; a scratch module, axioms `propext`, `Classical.choice`, `Quot.sound` only): the contract without the premise
+  entails the new one, and the new one entails itself with semver's and the WAL's `isPkgInit` added to its post. So `Hprem₁` and
+  `Hprem₂` don't get stronger by semver's facts. No axiom reaches the contract: every axiom fingerprint is as before this change.
