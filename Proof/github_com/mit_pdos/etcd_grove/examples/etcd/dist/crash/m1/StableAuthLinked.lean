@@ -99,7 +99,7 @@ theorem etcd_start_stable_modes (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.W
         rw [hw]
         iapply BigSepL.bigSepL_singleton.2
         simp only [Nat.add_zero] at he ⊢
-        rw [he, wlShare_authAdmin hk]
+        rw [he, wlShareH_ne (by rw [hk]; decide), wlShare_authAdmin hk]
         iunfold authAdminShare
         iexists Γ, γR, kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))
         isplitr
@@ -148,7 +148,7 @@ theorem etcd_start_stable_modes (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.W
         rw [hw]
         iapply BigSepL.bigSepL_singleton.2
         simp only [Nat.add_zero] at he ⊢
-        rw [he, wlShare_authLease hk]
+        rw [he, wlShareH_ne (by rw [hk]; decide), wlShare_authLease hk]
         iunfold authLeaseShare
         iexists Γ, γR, kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))
         isplitr
@@ -226,7 +226,7 @@ theorem etcd_start_stable_modes (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.W
       rw [hw]
       iapply BigSepL.bigSepL_singleton.2
       simp only [Nat.add_zero] at he ⊢
-      rw [he, wlShare_auth hk]
+      rw [he, wlShareH_ne (by rw [hk]; decide), wlShare_auth hk]
       iunfold authShare
       iexists Γ, γR, kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))
       isplitr

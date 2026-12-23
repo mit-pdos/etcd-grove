@@ -44,8 +44,8 @@ theorem MainReadyAuth.wp_proof
     (hNC : NodeCount.spec (GF := GF) (hG := hG))
     (hRA : RunAuth.spec (GF := GF) (hG := hG)) :
     MainReadyAuth.spec (GF := GF) (hG := hG) := by
-  intro π ρ _ _ _ w eps nodes epsL ns ready
-  wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+  intro π ρ _ _ _ w eps nodes heps epsL ns hepsL ready
+  wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
   obtain ⟨hk, hV, htb, hrb, hAs⟩ := Hp
   ihave %Hel := ownSlice_len _ _ _ $$ Heps
   wp_auto

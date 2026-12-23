@@ -3,6 +3,8 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.internal.godebug
+public import Perennial.GeneratedProof.internal.gomodel
+public import GeneratedProof.syscall
 public import Perennial.Golang.Theory
 public import Code.internal.godebug
 
@@ -26,12 +28,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : internal.godebug.Assumptions]
 
 noncomputable instance Setting_typed_pointsto :
-    TypedPointsto (GF := GF) internal.godebug.Setting :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) internal.godebug.Setting where
+  typedPointstoDef l v dq := iprop(
+    "name" ∷ typedPointsto (structFieldRef internal.godebug.Setting go!"name" l) v.name' dq ∗
+    "once" ∷ typedPointsto (structFieldRef internal.godebug.Setting go!"once" l) v.once' dq ∗
+    "setting" ∷ typedPointsto (structFieldRef internal.godebug.Setting go!"setting" l) v.setting' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance Setting_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) internal.godebug.Setting internal.godebug.Setting.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) internal.godebug.Setting internal.godebug.Setting.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Setting_access_load_name (l : Loc) (v : internal.godebug.Setting) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef internal.godebug.Setting go!"name" l) v.name' dq)
+      (typedPointsto (structFieldRef internal.godebug.Setting go!"name" l) v.name' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Setting_access_store_name (l : Loc) (v : internal.godebug.Setting) (name' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef internal.godebug.Setting go!"name" l) v.name' (DFrac.own 1))
+      (typedPointsto (structFieldRef internal.godebug.Setting go!"name" l) name' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with name' := name' } : internal.godebug.Setting) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Setting_access_load_once (l : Loc) (v : internal.godebug.Setting) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef internal.godebug.Setting go!"once" l) v.once' dq)
+      (typedPointsto (structFieldRef internal.godebug.Setting go!"once" l) v.once' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Setting_access_store_once (l : Loc) (v : internal.godebug.Setting) (once' : _root_.Perennial.sync.Once) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef internal.godebug.Setting go!"once" l) v.once' (DFrac.own 1))
+      (typedPointsto (structFieldRef internal.godebug.Setting go!"once" l) once' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with once' := once' } : internal.godebug.Setting) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Setting_access_load_setting (l : Loc) (v : internal.godebug.Setting) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef internal.godebug.Setting go!"setting" l) v.setting' dq)
+      (typedPointsto (structFieldRef internal.godebug.Setting go!"setting" l) v.setting' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Setting_access_store_setting (l : Loc) (v : internal.godebug.Setting) (setting' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef internal.godebug.Setting go!"setting" l) v.setting' (DFrac.own 1))
+      (typedPointsto (structFieldRef internal.godebug.Setting go!"setting" l) setting' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with setting' := setting' } : internal.godebug.Setting) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end Setting

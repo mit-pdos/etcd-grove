@@ -69,10 +69,10 @@ theorem kvPfx_seenLog [go_etcd_io.raft.v3.Assumptions] (γk : KVNames) (p : GoSt
           σn = kvStateOf M lt ∧ kvModel γk A <+: M⌝ := by
   iintro #Hpfx #Hkv #Hlb
   iunfold kvPfxH at Hpfx
-  icases Hpfx with ⟨%ps, %i, %ok, -, #Hsh⟩
+  icases Hpfx with ⟨%ps, %qs, %i, %ok, -, #Hsh⟩
   iunfold kvPfxInv at Hsh
   iinv Hsh with >Hs Hcloses
-  icases Hs with ⟨%σ, Hσ, Hviews, Hh, %Hσok⟩
+  icases Hs with ⟨%σ, Hσ, Hviews, Hqs, Hh, %Hσok⟩
   have hE : (↑kvN : CoPset) ⊆ ⊤ \ ↑kvShareN := by
     intro x hx
     rw [Std.LawfulSet.mem_diff]
@@ -82,8 +82,8 @@ theorem kvPfx_seenLog [go_etcd_io.raft.v3.Assumptions] (γk : KVNames) (p : GoSt
     exact h2.2 hx
   imod (kv_rlogLb_at γr γk (⊤ \ ↑kvShareN) hE A σ) $$ Hkv Hlb Hσ with ⟨Hσ, %Hn⟩
   ihave #Hl := monoListLbOwn_get γh 1 σ.changes $$ Hh
-  imod Hcloses $$ [Hσ Hviews Hh] with -
-  · inext; iexists σ; iframe Hσ Hviews Hh; ipureintro; exact Hσok
+  imod Hcloses $$ [Hσ Hviews Hqs Hh] with -
+  · inext; iexists σ; iframe Hσ Hviews Hqs Hh; ipureintro; exact Hσok
   imodintro
   iexists σ.changes
   iframe Hl

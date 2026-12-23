@@ -28,13 +28,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem EtcdServer.Alarms.wp_proof
     (hGet : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG)) :
     EtcdServer.Alarms.spec (GF := GF) (hG := hG) := by
-  intro s a ob
+  intro s a PA ob
   wp_start as ⟨#Ha, #Hst, Hob⟩
   ihave #Hapkg : isPkgInit (PROP := IProp GF)
     pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []
   · iPkgInit
   wp_auto
-  wp_apply hGet a (W32 0) ob $$ [$Hob] as %sl Hpost
+  wp_apply hGet a PA (W32 0) ob $$ [$Hob] as %sl Hpost
   · iframe #
   (try wp_auto)
   iapply HΦ

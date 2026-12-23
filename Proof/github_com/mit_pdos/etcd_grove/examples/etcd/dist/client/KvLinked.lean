@@ -90,7 +90,7 @@ theorem wp_OrchestratorKv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [π : NetProtoGS] [ρ : RemoteGS] :
     Orchestrator.specKv (GF := GF) (hG := hG) (kvOrchRunPre (GF := GF) (ρ := ρ)) :=
   Orchestrator.wp_proofKv _
-    (MainDeployment.wp_proofKv _ wp_WellFormed Deployment.wp_Endpoints
+    (MainDeployment.wp_proofKv _ wp_WellFormed Deployment.wp_Endpoints Deployment.wp_HealthEndpoints
       (MainReady.wp_proofKv _ wp_NodeCount wp_RunKVNs))
 
 /-- `Node` from `False`: a kv-only deployment's client machines are `NodeNS` (`NodeMain`'s plain `Node` arm is

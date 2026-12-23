@@ -33,23 +33,13 @@ translate = ["!*", "table", "upperhex", "encode*", "hexChar", "ishex", "unhex", 
              "URL.Port", "splitHostPort", "Userinfo.Username", "Userinfo.Password",
              "Userinfo.String", "parseHost",
              # (#94 pinC http, 2026-12-16) the net/http model's translated `modelParseRequestURI` calls it
-             "ParseRequestURI"]
-imports = ["!*", "strings", "errors", "fmt", "internal/godebug", "net/netip"]
-trusted = ["urlstrictcolons"]
+             "ParseRequestURI",
+             # (#102 item 9, 2026-12-22) what etcd's health handlers run on a request's URL (`r.URL.Query()`),
+             # and the two settings' variables with Go's initializers (`godebug.New`, translated; until then
+             # `urlmaxqueryparams` skipped, `urlstrictcolons` a trusted no-op)
+             "URL.Query", "ParseQuery", "parseQuery", "urlParamsWithinMax", "defaultMaxParams", "QueryUnescape",
+             "Values.Get", "urlmaxqueryparams", "urlstrictcolons"]
+imports = ["!*", "strings", "errors", "fmt", "strconv", "internal/godebug", "net/netip"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
-
-# --- skipped package variables (mit-pdos/etcd-grove#23) ---
-# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22
-# their initializers were untranslated, `opaqueInitsOk`). goose refuses a reference to one from
-# translated code, so no verified code reads them; each reason says why not running the
-# initializer is unobservable.
-[[skip]]
-names = ["urlmaxqueryparams"]
-reason = """
-Their initializers call, besides literals of constants and other variables' values:
-`internal/godebug.New` of a constant name allocates a `*Setting` holding the name (the environment
-is read on the first `Value`, not here). So each terminates, cannot panic and has no effect beyond
-its variable."""
-# --- end of skipped package variables ---

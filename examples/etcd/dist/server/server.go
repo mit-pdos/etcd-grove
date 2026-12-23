@@ -54,6 +54,7 @@ type Config struct {
 	Name    string // this member's name (Lean: nameOk)
 	Peer    string // its peer address, served by etcd's peer handler; its entry in Cluster
 	Client  string // its client address, served by etcd's gRPC API, verbatim the clients' endpoint
+	Health  string // the address of its health endpoints (deployment.Member's); empty: not served
 	Cluster []Peer // the initial cluster, this member included
 	Token   string // the cluster's token (etcd's --initial-cluster-token)
 	// The server configuration (Lean: ServerCfg; the same at every member).
@@ -86,7 +87,7 @@ func ConfigOf(d deployment.Deployment, i int) Config {
 		cl = append(cl, Peer{Name: m.Name, Addr: m.Peer})
 	}
 	m := d.Members[i]
-	return Config{Name: m.Name, Peer: m.Peer, Client: m.Client, Cluster: cl, Token: d.Token,
+	return Config{Name: m.Name, Peer: m.Peer, Client: m.Client, Health: m.Health, Cluster: cl, Token: d.Token,
 		CompactorMode: d.Cfg.CompactorMode, Retention: d.Cfg.Retention, SnapCount: d.Cfg.SnapCount,
 		CatchUp: d.Cfg.CatchUp, Auth: d.Cfg.Auth, CorruptCheckTime: d.Cfg.CorruptCheckTime,
 		CompactHashCheckTime: d.Cfg.CompactHashCheckTime, InitialCorruptCheck: d.Cfg.InitialCorruptCheck,
@@ -277,6 +278,18 @@ func MainLogger(c Config, lg *zap.Logger) {
 	// server before servePeers): the lease handlers wait on the server's apply wait, which start
 	// makes. http.Serve(l, h) is (&http.Server{Handler: h}).Serve(l).
 	go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))
+	// etcd's health endpoints (/health, /livez, /readyz) on an address of their own, as embed's serveMetrics
+	// serves them at --listen-metrics-urls: started once the server is, before it is ready (a liveness probe
+	// is answered while the member still catches up). Not embed's: /metrics, on the same mux there.
+	if c.Health != "" {
+		hl, err := net.Listen("tcp", c.Health)
+		if err != nil {
+			return
+		}
+		mux := http.NewServeMux()
+		etcdhttp.HandleHealth(lg, mux, s)
+		go http.Serve(hl, mux)
+	}
 	// Clients are served only once the member is ready (review F4): after a crash the backend may lag
 	// the WAL until the replay re-applies what the power loss took from bbolt; ReadyNotify closes once
 	// the member's own publish entry is applied, after every entry committed before the crash (etcd's
