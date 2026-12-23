@@ -23,6 +23,6 @@ Reproduction: `TestServer`, `TestWrite` and `TestWire` of
 
 ## Proof
 
-The specs of `EtcdServer.Put`, `DeleteRange` and `Txn` state the precondition (`putReqMarshalOk`, `delRangeReqMarshalOk`, `txnReqFrozen`; #91), and since
-2026-12-23 so does the axiom of the transaction's stringer. `EtcdServer.Range`'s does not yet: branch `p2-as-strfix/2026-12-22`, which awaits a sign-off.
+The specs of `EtcdServer.Put`, `DeleteRange`, `Txn` (`putReqMarshalOk`, `delRangeReqMarshalOk`, `txnReqFrozen`; #91) and `Range` (`EtcdPb.rangeReqRoC`)
+state the precondition, and since 2026-12-23 so do the axioms of the two stringers.
 `notes/axiom-review/string-unknown-fields.md`, `notes/specs-only/ledger.md` (2026-12-23).
