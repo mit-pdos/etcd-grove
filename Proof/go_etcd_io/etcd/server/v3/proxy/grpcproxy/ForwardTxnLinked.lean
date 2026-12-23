@@ -111,7 +111,13 @@ theorem txnServiceCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt c
       (txnWire t).elseOps resp.txn' a
       (iprop(S ∗ (⌜GoInterface.nil = GoInterface.nil⌝ -∗
         ∃ m', pbTxnResponse.send resp.txn' m' ∗ Φ m') ∗
-        handlerErrOut Ψe GoInterface.nil ∗ srvErrOk GoInterface.nil)) hal
+        handlerErrOut Ψe GoInterface.nil ∗ srvErrOk GoInterface.nil)) hal (by
+          iintro ⟨HS, Hrest⟩
+          icases hs $$ HS with ⟨Ht, Hback⟩
+          iframe Ht
+          iintro Ht
+          iframe Hrest
+          iapply Hback $$ Ht)
     iframe Hcache Hsend
     isplitr
     · iexact Hinv

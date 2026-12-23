@@ -182,11 +182,12 @@ def writeCacheCalls (c : GoInterfaceOk) (o : OpFull) : IProp GF :=
       {{ P ∗ k ↦*□ o.key ∗ e ↦*□ o.base.rangeEnd }}
         (App (App (Val #(methods c.ty go!"Invalidate" c.v)) (Val #k)) (Val #e))
       {{ RET #(); I }}) ∗
-    ({{ I }} (App (Val #(methods c.ty go!"Size" c.v)) (Val #()))
-      {{ (n : w64), RET #n; True }}))
+    ({{ I ∗ levelTok 0 }} (App (Val #(methods c.ty go!"Size" c.v)) (Val #()))
+      {{ (n : w64), RET #n; levelTok 0 }}))
 
 omit [go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] in
-theorem writeCache_of_calls (p : Loc) (c g : GoInterfaceOk) (o : OpFull) (D : IProp GF) :
+theorem writeCache_of_calls (p : Loc) (c g : GoInterfaceOk) (o : OpFull) (D : IProp GF)
+    (hd : D ⊢ levelTok 0 ∗ (levelTok 0 -∗ D)) :
     p.[kvProxy, go!"cache"] ↦□ GoInterface.ok c ∗
       globalAddr cacheKeys ↦□ GoInterface.ok g ∗ prometheus.metric.gaugeSetSpec g ∗
       writeCacheCalls c o ∗ D ⊢ writeCache p o D := by
@@ -202,10 +203,12 @@ theorem writeCache_of_calls (p : Loc) (c g : GoInterfaceOk) (o : OpFull) (D : IP
     iapply HK
     iframe HI HD
   · iintro !> %K ⟨HI, HD⟩ HK
-    iapply Hsize $$ HI
+    icases hd $$ HD with ⟨Ht, Hback⟩
+    iapply Hsize $$ [$HI $Ht]
     inext
-    iintro %n -
-    iapply HK $$ %n HD
+    iintro %n Ht
+    iapply HK $$ %n
+    iapply Hback $$ Ht
 
 /-- For writes, a caller can either supply a persistent retry precondition
 or use the connection's refusal-free guarantee through kvReqPre. -/
@@ -254,7 +257,13 @@ theorem putServiceCalls_of_client (p api conn : Loc) (addr : List GoString)
   · unfold writeMember
     iframe Hpkg Hkv Hobj Hom Hok Hce He Hrpc
     rw [hw]
-    iapply (writeCache_of_calls p cache g m _)
+    iapply (writeCache_of_calls p cache g m _ (by
+      iintro ⟨HS, Hreq⟩
+      icases hs $$ HS with ⟨Ht, Hback⟩
+      iframe Ht
+      iintro Ht
+      iframe Hreq
+      iapply Hback $$ Ht))
     iframe Hcache Hg Hset Hcc HS Hreq
   iExactEq H; rfl
 
@@ -287,7 +296,13 @@ theorem deleteRangeServiceCalls_of_client (p api conn : Loc) (addr : List GoStri
   · unfold writeMember
     iframe Hpkg Hkv Hobj Hom Hok Hce He Hrpc
     rw [hw]
-    iapply (writeCache_of_calls p cache g m _)
+    iapply (writeCache_of_calls p cache g m _ (by
+      iintro ⟨HS, Hreq⟩
+      icases hs $$ HS with ⟨Ht, Hback⟩
+      iframe Ht
+      iintro Ht
+      iframe Hreq
+      iapply Hback $$ Ht))
     iframe Hcache Hg Hset Hcc HS Hreq
   iExactEq H; rfl
 
