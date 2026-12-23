@@ -1226,4 +1226,9 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppend
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelSize.lean RangeStreamResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelSize.lean RangeStreamResponse.PbModelSize.specOwned 1
 spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppend.lean rangeStreamResp_rrAppendRo 1
+# (perennial#759, 2026-12-23) the proof of the WAL's encoder.encode, whose call is the first `code` line of this list.
+# It reads walpb.Record's top-level sizeCache only, and marshal uses that size only to grow the buffer: a stale one
+# can make it reallocate, never change the bytes. proto.MarshalAppendCachedRecord.spec, which it applies, is proved and
+# asks for no freshness; Record has no message field, so there is no nested cache to read. The line is new because
+# #759's translation passes the options by value, so the proof now names cachedSizeOpts to match the call.
 spec Proof/go_etcd_io/etcd/server/v3/storage/wal/encoder__encode.lean go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofGNE 1
