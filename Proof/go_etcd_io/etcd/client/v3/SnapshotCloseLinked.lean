@@ -208,15 +208,14 @@ theorem maintenance.wp_snapshotPipe (T : IProp GF) (size : Nat)
   iframe Hwrite Hw Hwc Hstream Hcursor Hready Hrc
   ipureintro; exact hok
 
-/-- Preserve the logger field alongside the original NewMaintenance postcondition. -/
-theorem NewMaintenance.wp_snapshot [ExtSemantics clockExt] [ClockSemOk]
-    [HasExt clockExt] [HasExt reflectExt] (c conn : Loc) :
+/-- On the primary connection, snapshot needs the logger and remote stub. -/
+theorem NewMaintenance.wp_snapshotRemote (c conn : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
     clientCoreAt c ∗ clientKVAtS c conn }}
     (App (Val (@! go_etcd_io.etcd.client.v3.NewMaintenance)) (Val #c))
   {{ (v : GoInterface), RET #v; ∃ mp : Loc, ⌜mp ≠ null ∧
       v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty) #mp⌝ ∗
-    maintenanceLogger mp ∗ maintenanceObjS c mp conn }} := by
+    maintenanceLogger mp ∗ maintenanceRemoteAt mp conn }} := by
   wp_start as ⟨#Hc, #Hkv⟩
   iunfold clientCoreAt at Hc
   icases Hc with ⟨-, #Hlg, -, -, -⟩
@@ -233,8 +232,6 @@ theorem NewMaintenance.wp_snapshot [ExtSemantics clockExt] [ClockSemOk]
   iStructNamed «$r0»
   ipersist lg
   ipersist remote
-  ipersist dial
-  ipersist c
   simp only [decide_eq_false Hne]
   iapply wp_fupd
   wp_auto
@@ -247,38 +244,9 @@ theorem NewMaintenance.wp_snapshot [ExtSemantics clockExt] [ClockSemOk]
   isplitr
   · unfold maintenanceLogger
     iexists _; iframe lg Hzap
-  iunfold maintenanceObjS
-  iexists r, sl, _
-  iframe remote Hr callOpts Hok dial
-  iunfold maintenanceDial
-  iintro !> %ep %Ψ Hlt Hep HΨ
-  iunfold maintenanceEndpoint at Hep
-  icases Hep with ⟨%cfg, %esl, %n, #Hrc, #Hcfg, #Hno, #Hab, #Hcr, #Heps, #Hesl, %Hp⟩
-  wp_auto
-  wp_apply client.v3.Client.wp_Dial c cfg GoInterface.nil esl ep GoInterface.nil (fun _ => iprop(True)) n
-    $$ [$Hlt $Hrc $Hcfg $Hno $Hab $Hcr $Heps $Hesl] as %cc %err ⟨Hlt, Hres⟩
-  · isplitr
-    · ileft; ipureintro; rfl
-    ipureintro; exact ⟨Hp.1, Or.inl rfl⟩
-  icases Hres with (⟨%He, #Hcc, -⟩ | %He)
-  · subst He
-    wp_auto
-    wp_apply client.v3.wp_RetryMaintenanceClient c cc as %v' ⟨%r', %Hv', #Hr'⟩
-    subst Hv'
-    ispecialize HΨ $$ %r' %cc
-    iapply HΨ $$ %_ Hlt Hr' Hcc
-
-    iunfold maintenanceCancel
-    iintro %Φ' Hclose
-    wp_auto
-    wp_bind (App (Val (cc @!! go.GoType.PointerType google_golang_org.grpc.ClientConn.ty @!!
-      go!"Close")) (Val #()))
-    iapply wp_wand $$ Hclose
-    iintro %u ⟨%e, %Hu, Hdone⟩
-    subst Hu
-    wp_auto
-    iexact Hdone
-  exact False.elim (He.2 (by simpa using Hp.2))
+  iunfold maintenanceRemoteAt
+  iexists r, sl
+  iframe remote Hr callOpts Hok
 
 end Perennial.EtcdGrove
 end
