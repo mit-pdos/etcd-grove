@@ -186,14 +186,36 @@ theorem connection_of_retry (conn : Loc) (addrs : List GoString) (ics : List GoF
   iframe Hco %hsi
   isplitr
   · itrivial
-  iintro !> %str %desc %sl %vs %Φ !> ⟨#Hstr, Hl, -, Hd, #Hsl, #Hok⟩ HΦ
-  iapply Hic $$ %conn %addrs %go!"/etcdserverpb.Maintenance/Snapshot"
-    %pbSnapshotRequestT %pbSnapshotResponseT %hreq %hrep %(svcSpec accept digest)
+  iintro !> %str %desc %sl %vs %Φ !> ⟨#Hstr, Hl, -, ⟨%sd, #Hsd, %hsd⟩, #Hsl, #Hok⟩ HΦ
+  iapply Hic $$ %conn %go!"/etcdserverpb.Maintenance/Snapshot"
     %ci %cd %om %desc %sl %vs %str %(raw accept digest)
-    %(fun cs => starts cs accept digest noRefine) [Hl Hd]
-  · iframe Hstr Hl Hreg Hctx Hmd Hd Hsl Hok
+    %(fun cs => starts cs accept digest noRefine) [Hl]
+  · iframe Hl Hctx Hmd Hsl Hok
     isplitr
-    · iintro !> %om' %cs Hr; iapply physical_raw $$ Hr
+    · iexists sd; iexact Hsd
+    isplitr
+    · iintro !> %ci' %cd' %om' %g %gs #Hctx' #Hmd' #Hg #Hgok !> %Ξ !> Htok HΞ
+      iunfold grpcStreamerOk at Hstr
+      iapply Hstr $$ %go!"/etcdserverpb.Maintenance/Snapshot" %pbSnapshotRequestT
+        %pbSnapshotResponseT %hreq %hrep %(fun _ (_ : req.M) => (iprop(True) : IProp GF))
+        %(svcSpec accept digest) %ci' %cd' %om' %desc %g %gs %(levelTok 0) [Htok]
+      · iframe Htok Hreg Hctx' Hmd' Hg Hgok
+        isplitr
+        · ipureintro; rfl
+        iexists sd
+        iframe Hsd %hsd
+      iintro !> %st %err ⟨Htok, Hres⟩
+      iapply HΞ
+      iframe Htok
+      icases Hres with (⟨%he, Hphys⟩ | ⟨%he, #Herr⟩)
+      · ileft
+        iframe %he
+        iapply physical_raw conn addrs om' accept digest st
+        iunfold retryPhysical
+        iexact Hphys
+      iright
+      iframe %he
+      iapply cliOpenErr_of_cliStreamErr $$ Herr
     isplitr
     · iintro !> %cs Hr; iapply raw_direct $$ Hr
     iintro !> %s Ha
