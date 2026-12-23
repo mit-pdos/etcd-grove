@@ -55,7 +55,7 @@ theorem writerAdminOpsCrBootOpt [HasExt reflectExt] [ExtSemantics Fs.fsExt] [Fs.
     iunfold authInstallPre at Hins
     icases Hins with ⟨-, -, #Hsteps, -⟩
     iunfold authStepsAny at Hsteps
-    icases Hsteps with ⟨⟨%R, #Hauth⟩, -⟩
+    icases Hsteps with ⟨⟨%R, -, #Hauth⟩, -⟩
     ihave ⟨#Hcall, %p, %opts, %hopt, #Hu⟩ := srvUberBase_call hD
       (apply.authApplierV3.Apply.wp_proofLatest apply.wp_needAdminPermission) apply.applierV3backend.wp_Apply
       srv ua Ew Ch γa stl T hM (adminWC stl d.be γa (E.Pk d) E.f T (apply.bkWT d)) True $$ []
@@ -74,7 +74,7 @@ theorem writerAdminOpsCrBootOpt [HasExt reflectExt] [ExtSemantics Fs.fsExt] [Fs.
     let Post : IProp GF := iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗
       ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
     ihave ⟨-, Hr⟩ := admin_ready Ew Ch p stl opts hopt.2 d hdB R T γa hM γr.kv A m rq ht hd hdec hv
-      ha hna hdet hs hl x.log Pre Q Post True $$ [$Hpkg $Hu $Hauth $Hget $Hbatch $Hforce $Hkv $Hpre $Hinit]
+      ha hna hk hdet hs hl x.log Pre Q Post True $$ [$Hpkg $Hu $Hauth $Hget $Hbatch $Hforce $Hkv $Hpre $Hinit]
     imodintro
     iframe Hnx Hcall
     iexists p

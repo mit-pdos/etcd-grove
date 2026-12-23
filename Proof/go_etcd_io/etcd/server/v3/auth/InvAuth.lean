@@ -1990,7 +1990,7 @@ def authBackendReads (bi : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoF
     □ (∀ (hs : List AuthState) (name : GoString),
       {{ T ∗ authOwn M hs }} (App (Val #(methods bi.ty go!"GetRole" bi.v)) (Val #name))
       {{ (r : Loc), RET #r; T ∗ authOwn M hs ∗
-          ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ roleOut r sta name }}) ∗
+          ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ roleOutX r sta name }}) ∗
     □ (∀ hs : List AuthState,
       {{ T ∗ authOwn M hs }} (App (Val #(methods bi.ty go!"GetAllUsers" bi.v)) (Val #()))
       {{ (s : GoSlice), RET #s; T ∗ authOwn M hs ∗
@@ -2023,23 +2023,33 @@ instance authWBackendOk_persistent (be : GoInterface) (M : AuthMode) (P : IProp 
     (T Wb : IProp GF) (RbA : AuthState → AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) : Persistent (authWBackendOk be M P f T Wb RbA BL) := by
   unfold authWBackendOk; infer_instance
 
-/-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **The auth backend's `GetUser`** `be` in the mode `M` at the write
-token `T`: `authBackendReads`' first triple alone. A read transaction: what `Authenticate` reads of the backend
-(`Authenticate.wp_proofCore`), kept unconditional where the rest of the contract (`authWBackendOk`) is under the admin
-gate. -/
+/-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **The auth backend's reads that take no batch lock**, `be`'s in the mode `M` at the
+write token `T`: `GetUser`, `GetRole` and `GetAllUsers`, `authBackendReads`' first three triples (its fourth,
+`GetAllRoles`, is a batch transaction). Each is a read transaction (`schema/auth_users.go`, `auth_roles.go`), so it runs
+no hook, and is kept unconditional where the rest of the contract (`authWBackendOk`) is under the admin gate. What
+`Authenticate` (`Authenticate.wp_proofCore`: `GetUser`) and `UserGet`, `RoleGet` and `UserList` read (the last two reads:
+#102 item 5, 2026-12-22; the name is from when it held `GetUser` alone). -/
 def authGetUserOk (be : GoInterface) (M : AuthMode) (T : IProp GF) : IProp GF :=
   iprop(∃ bi : GoInterfaceOk, ⌜be = GoInterface.ok bi⌝ ∗
     □ (∀ (hs : List AuthState) (name : GoString),
       {{ T ∗ authOwn M hs }} (App (Val #(methods bi.ty go!"GetUser" bi.v)) (Val #name))
       {{ (u : Loc), RET #u; T ∗ authOwn M hs ∗
-          ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ userOut u sta name }}))
+          ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ userOut u sta name }}) ∗
+    □ (∀ (hs : List AuthState) (name : GoString),
+      {{ T ∗ authOwn M hs }} (App (Val #(methods bi.ty go!"GetRole" bi.v)) (Val #name))
+      {{ (r : Loc), RET #r; T ∗ authOwn M hs ∗
+          ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ roleOutX r sta name }}) ∗
+    □ (∀ hs : List AuthState,
+      {{ T ∗ authOwn M hs }} (App (Val #(methods bi.ty go!"GetAllUsers" bi.v)) (Val #()))
+      {{ (s : GoSlice), RET #s; T ∗ authOwn M hs ∗
+          ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ usersOut s sta }}))
 
 instance authGetUserOk_persistent (be : GoInterface) (M : AuthMode) (T : IProp GF) :
     Persistent (authGetUserOk (GF := GF) be M T) := by
   unfold authGetUserOk; infer_instance
 
 open Iris.ProofMode in
-/-- The full contract gives its `GetUser` (`authBackendReads`' first triple). -/
+/-- The full contract gives its `GetUser`, `GetRole` and `GetAllUsers` (three of `authBackendReads`' triples). -/
 theorem authGetUserOk_of_wbackendOk (be : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
     (RbA : AuthState → AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) :
     authWBackendOk (GF := GF) be M P f T Wb RbA BL ⊢ authGetUserOk be M T := by
@@ -2047,10 +2057,10 @@ theorem authGetUserOk_of_wbackendOk (be : GoInterface) (M : AuthMode) (P : IProp
   iunfold authWBackendOk at H
   icases H with ⟨%bi, %Hbi, -, -, #HR⟩
   iunfold authBackendReads at HR
-  icases HR with ⟨#HG, -⟩
+  icases HR with ⟨#HG, #HR, #HA, -⟩
   iunfold authGetUserOk
   iexists bi
-  iframe HG
+  iframe HG HR HA
   ipureintro; exact Hbi
 
 /-- **The backend's batch transaction** `tx` as the backend states it (the auth plan's S4f): some
@@ -3286,6 +3296,14 @@ theorem authErrVar_of_init (e : AuthErr) :
     | (iunfold authErrVar at H16; icases H16 with ⟨%x, #Hx, -⟩; iexists x; iexact Hx)
     | (iunfold authErrVar at H17; icases H17 with ⟨%x, #Hx, -⟩; iexists x; iexact Hx)
     | (iunfold authErrVar at H18; icases H18 with ⟨%x, #Hx, -⟩; iexists x; iexact Hx)
+
+/-- `rootPerm` as its initializer leaves it (the package's facts). -/
+theorem rootPermOk_of_init : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢ rootPermOk := by
+  iintro #Hpkg
+  ihave Hai : (authInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H⟩
+  iexact H
 
 theorem authErrOf_intro (e : AuthErr) (ei : GoInterfaceOk) :
     globalAddr e.var ↦□ GoInterface.ok ei ⊢ authErrOf (GF := GF) e (GoInterface.ok ei) := by

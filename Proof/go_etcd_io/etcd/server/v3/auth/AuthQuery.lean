@@ -5,7 +5,8 @@
 the proposer's, the gRPC entries' and the client's across machines (`authQueryAns`).
 
 A query changes nothing: it is an entry of raft's log (`v3_server.go`, each a `raftRequest`), and its answer is of the
-auth state the entry meets. Not an `apply.AdminReq`, whose laws are of steps of the auth history.
+auth state the entry meets. (The apply layer runs it beside the admin requests, `apply.AdminReq.query`, with the auth
+history as it was.)
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -37,6 +38,11 @@ inductive AuthQuery where
   | .roleList => List GoString
   | .authStatus => Bool × w64
 
+/-- The list queries: they need the admin permission, checked before the dispatch (`needAdminPermission`). -/
+def AuthQuery.isList : AuthQuery → Prop
+  | .userList | .roleList => True
+  | _ => False
+
 section defs
 variable [GooseExts] [GoGlobalContext]
 
@@ -53,12 +59,15 @@ def authQueryMay (st : AuthState) (user : GoString) : AuthQuery → Prop
 /-- **The answer of the state `st` to `q`** (`auth/store.go`). A user's roles and a role's permissions are the stored
 ones, in the stored order; a query of an absent user or role has no answer (it fails). The lists are each name once, in no
 promised order (`rolesListed`: the names `GetAllRoles` lists). The revision is the state's, which counts the changes.
-Of the role `root`, `RoleGet` answers the package's `rootPerm`, whatever the role's record holds: left open here
-(as `roleGetOut`; the code answers `READWRITE` on `["", "\x00")`). -/
+Of the role `root`, `RoleGet` answers `rootPermC`, `READWRITE` on every key (its range end `"\x00"` is open-ended,
+`range_perm_cache.go:185`), whatever the role's record holds; but the role must exist, as any other (`store.go:664-669`:
+`GetRole` first). A cluster may have auth on and no role `root`: `AuthEnable` asks only that the user `root` have it, and
+`UserGrantRole` grants `root` without one. -/
 def authQueryIs (st : AuthState) : (q : AuthQuery) → q.Ans → Prop
   | .userGet name, roles => st.users !! name = some roles
   | .userList, names => names.Nodup ∧ ∀ n, n ∈ names ↔ (st.users !! n).isSome
-  | .roleGet role, ps => ∃ r, st.roles !! role = some r ∧ (role = rootRole ∨ r = ps.map permOfWire)
+  | .roleGet role, ps => ∃ r, st.roles !! role = some r ∧
+      if role = rootRole then ps = [rootPermC] else r = ps.map permOfWire
   | .roleList, names => rolesListed names st
   | .authStatus, a => a.1 = st.enabled ∧ uint.nat a.2 = st.revision
 

@@ -27,6 +27,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthStepsX
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Packaging
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvUber
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AdminReplyRo
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthQueryReq
 
 @[expose] public section
 
@@ -59,6 +60,23 @@ inductive AdminReq where
   | userRevokeRole (name role : GoString)
   | roleDelete (role : GoString)
   | roleRevokePermission (role key rangeEnd : GoString)
+  /-- (#102 item 5, 2026-12-22) the auth queries (`auth.AuthQuery`), `UserGet` and `RoleGet` with the asking user, whom the
+  auth layer checks itself -/
+  | userGet (user name : GoString)
+  | userList
+  | roleGet (user role : GoString)
+  | roleList
+  | authStatus
+
+/-- An admin request proper: no auth query (`isAuthStepsX`'s steps, which `adminTriples` is about). -/
+@[reducible] def AdminReq.isStep : AdminReq → Prop
+  | .userGet _ _ | .userList | .roleGet _ _ | .roleList | .authStatus => False
+  | _ => True
+
+/-- The auth layer's principal `info` is the asking user (`UserGet`, `RoleGet`: `authApplierV3` reads it). -/
+@[reducible] def AdminReq.infoOk [GooseExts] (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) : AdminReq → Prop
+  | .userGet u _ | .roleGet u _ => info.Username' = u
+  | _ => True
 
 /-- The applier's method the request runs. -/
 @[reducible] def AdminReq.method : AdminReq → GoString
@@ -74,6 +92,11 @@ inductive AdminReq where
   | .userRevokeRole _ _ => go!"UserRevokeRole"
   | .roleDelete _ => go!"RoleDelete"
   | .roleRevokePermission _ _ _ => go!"RoleRevokePermission"
+  | .userGet _ _ => go!"UserGet"
+  | .userList => go!"UserList"
+  | .roleGet _ _ => go!"RoleGet"
+  | .roleList => go!"RoleList"
+  | .authStatus => go!"AuthStatus"
 
 /-- The request's name within bbolt's key bound where the step adds a record of that name
 (`UserAdd`, `RoleAdd`; nomode D3: a rewrite of an existing record takes
@@ -93,13 +116,19 @@ F4, 2026-11-12) a `UserGrantRole`'s role valid UTF-8 (the decoded request's, `ir
   | .userRevokeRole _ _ => True
   | .roleDelete _ => True
   | .roleRevokePermission _ _ _ => True
+  | .userGet _ _ => True
+  | .userList => True
+  | .roleGet _ _ => True
+  | .roleList => True
+  | .authStatus => True
 
 /-- **The admin gate** (D11 (β′), `notes/specs-only/ledger.md`): every request but `Authenticate`
-(which writes no auth bucket) needs the gate `G` (`isAuthStepsX`'s); `True` at the default.
+(which writes no auth bucket) and the auth queries (whose contract is made where the gate is known) needs the gate `G` (`isAuthStepsX`'s); `True` at the default.
 Invariant served: **I-L** (`notes/crash-dev/v1-review.md`): at the server, `G := (ρ.kv.au = true)`, so with
 auth's mode-off store (`au = false`) no admin write reaches the auth buckets, whose view `Pr` keeps. -/
 @[reducible] def AdminReq.gate (G : Prop) : AdminReq → Prop
   | .authenticate _ _ => True
+  | .userGet _ _ | .userList | .roleGet _ _ | .roleList | .authStatus => True
   | _ => G
 
 section defs
@@ -122,11 +151,17 @@ variable [sem : go.Semantics]
   | .userRevokeRole _ _ => etcdserverpb.AuthUserRevokeRoleResponse.ty
   | .roleDelete _ => etcdserverpb.AuthRoleDeleteResponse.ty
   | .roleRevokePermission _ _ _ => etcdserverpb.AuthRoleRevokePermissionResponse.ty
+  | .userGet _ _ => etcdserverpb.AuthUserGetResponse.ty
+  | .userList => etcdserverpb.AuthUserListResponse.ty
+  | .roleGet _ _ => etcdserverpb.AuthRoleGetResponse.ty
+  | .roleList => etcdserverpb.AuthRoleListResponse.ty
+  | .authStatus => etcdserverpb.AuthStatusResponse.ty
 
 /-- The method's argument: the request `r`, or none (`AuthEnable()`). -/
 @[reducible] def AdminReq.arg (r : Loc) : AdminReq → val
   | .authEnable => #()
   | .authDisable => #()
+  | .authStatus => #()
   | _ => #r
 
 /-- The request `r` holds the request (read-only: the auth package's request models). -/
@@ -144,6 +179,9 @@ variable [sem : go.Semantics]
   | .userRevokeRole n ro => auth.userRevokeRoleReqIs r n ro
   | .roleDelete ro => auth.roleDeleteReqIs r ro
   | .roleRevokePermission ro k e => auth.roleRevokePermissionReqIs r ro k e
+  | .userGet _ n => auth.userGetReqIs r n
+  | .roleGet _ ro => auth.roleGetReqIs r ro
+  | .userList | .roleList | .authStatus => iprop(True)
 
 /-- **What the request needs besides `mPre`** (C1's A2, 2026-10-28): for an `Authenticate`, an
 index `x` that `ConsistentIndex()` returns under the resource it borrows from the critical section's
@@ -166,13 +204,15 @@ five that may append to the history `hs`, the cap's permission for their step (`
       auth.capNextM (.on γa) hs (auth.ownFlagR (fun en => auth.userRevokeRoleF en n ro))
   | .roleDelete ro => auth.capNextM (.on γa) hs (auth.ownFlagR (fun en => auth.roleDeleteF en ro))
   | .roleRevokePermission ro k e => auth.capNextM (.on γa) hs (auth.roleRevokePermissionR ro k e)
+  | .userGet _ _ | .userList | .roleGet _ _ | .roleList | .authStatus => iprop(True)
 
 /-- **The request's result** with the error `err` for the authority family `Own` (E2l's
 `adminOutFu` at `Own = auth.authOwnFu`; E2v: an authority carrying a resource of its history,
 `auth.adminOutX`): the step on the latest recorded state (`Own` after it), or the model's
 refusal; (C1's A2) an `Authenticate`'s, at its response `resp`: the authority as it was and
 `authnOut`. (T10 step 2) `k` is the no-lock fact of the admin triple's `mPostF`: with it, the step
-kept the authority (`AdminReq.result_keep`): an error, or `AuthEnable` already enabled. -/
+kept the authority (`AdminReq.result_keep`): an error, or `AuthEnable` already enabled. (#102 item 5) An auth query's:
+the authority as it was, the reply for the warnings (`queryRespRo`) and the answer (`queryOut`). -/
 @[reducible] def AdminReq.result (Own : auth.AuthNames → List auth.AuthState → IProp GF)
     (γa : auth.AuthNames) (M : auth.AuthMode) (hs : List auth.AuthState) (resp : Loc)
     (err : GoInterface) (k : Prop) : AdminReq → IProp GF
@@ -211,6 +251,16 @@ kept the authority (`AdminReq.result_keep`): an error, or `AuthEnable` already e
   | .roleRevokePermission ro key e =>
       iprop(auth.adminOutX (.on γa) (Own γa) hs (auth.roleRevokePermissionR ro key e) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ ∗ ⌜k → err ≠ GoInterface.nil⌝)
+  | .userGet u n => iprop(Own γa hs ∗ ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+      queryRespRo resp err (.userGet n) ∗ queryOut hs u (.userGet n) resp err)
+  | .userList => iprop(Own γa hs ∗ ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+      queryRespRo resp err .userList ∗ queryOut hs [] .userList resp err)
+  | .roleGet u n => iprop(Own γa hs ∗ ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+      queryRespRo resp err (.roleGet n) ∗ queryOut hs u (.roleGet n) resp err)
+  | .roleList => iprop(Own γa hs ∗ ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+      queryRespRo resp err .roleList ∗ queryOut hs [] .roleList resp err)
+  | .authStatus => iprop(Own γa hs ∗ ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+      queryRespRo resp err .authStatus ∗ queryOut hs [] .authStatus resp err)
 
 /-- **The request's reply, frozen unless it failed** (#81 R-W D8/D9, ledger 2026-12-05): the eleven
 requests whose reply the backend completes (`resp.Header = a.newHeader()`), at their reply types
@@ -229,6 +279,11 @@ deferred `proto.Size` of the reply lends (F1). -/
   | .userRevokeRole _ _ => adminRespRo (EtcdPb.pbAuthUserRevokeRoleRespC (GF := GF)) resp err
   | .roleDelete _ => adminRespRo (EtcdPb.pbAuthRoleDeleteRespC (GF := GF)) resp err
   | .roleRevokePermission _ _ _ => adminRespRo (EtcdPb.pbAuthRoleRevokePermissionRespC (GF := GF)) resp err
+  | .userGet _ _ => adminRespRo (EtcdPb.pbAuthUserGetRespC (GF := GF)) resp err
+  | .userList => adminRespRo (EtcdPb.pbAuthUserListRespC (GF := GF)) resp err
+  | .roleGet _ _ => adminRespRo (EtcdPb.pbAuthRoleGetRespC (GF := GF)) resp err
+  | .roleList => adminRespRo (EtcdPb.pbAuthRoleListRespC (GF := GF)) resp err
+  | .authStatus => adminRespRo (EtcdPb.pbAuthStatusRespC (GF := GF)) resp err
 
 instance AdminReq.respRo_persistent (resp : Loc) (err : GoInterface) (ar : AdminReq) :
     Persistent (ar.respRo (GF := GF) resp err) := by
@@ -248,7 +303,8 @@ theorem AdminReq.blOk_of_noRd (ar : AdminReq) {BLf : mvcc.KBReal → Loc → bac
 
 /-- **The admin triples of the `applierV3` value `ai` of the chain `c`** in the mode `on γa`
 (see the file header), with the store's write resource `W` and the authority family `Own` (E2l's
-`auth.authOwnFu`, or E2v's with the tie); (C1's A2) and what the request needs besides
+`auth.authOwnFu`, or E2v's with the tie), of a request that is no auth query (`isStep`; a query's
+contract is made per call, `AdminQuery.lean`); (C1's A2) and what the request needs besides
 (`AdminReq.extraPre`). (Strict M1, 2026-11-06: the thread's token in and back, as the fuel
 triples', beside `mPre`/`mPost`.) -/
 def adminTriples (E : AEnv GF) (c : Chain) (ai : GoInterfaceOk) (W : IProp GF)
@@ -256,7 +312,7 @@ def adminTriples (E : AEnv GF) (c : Chain) (ai : GoInterfaceOk) (W : IProp GF)
   iprop(□ ∀ (ar : AdminReq) (r : Loc) (γa : auth.AuthNames) (hs : List auth.AuthState)
       (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
       (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF),
-    ⌜E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧ ar.nameOk ∧ ar.gate G ∧ ar.blOk BLf⌝ -∗
+    ⌜E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧ ar.nameOk ∧ ar.gate G ∧ ar.blOk BLf ∧ ar.isStep⌝ -∗
     {{ ar.reqIs r ∗ Own γa hs ∗ ⧗ 1 ∗ adminWTs E ∗ W ∗ apply.applyTok E ∗ mPre E c (.ok ai) info log Pre Q Post BLf ∗
         ar.extraPre E γa hs Pre }}
       (App (Val #(methods ai.ty ar.method ai.v)) (Val (ar.arg r)))
@@ -300,6 +356,8 @@ theorem AdminReq.result_keep (Own : auth.AuthNames → List auth.AuthState → I
     rw [hen hk] at hR
     simpa [auth.stepOf, auth.authEnableF] using hR.2
   | authenticate n pre => simp only [AdminReq.result]; iintro ⟨H, -⟩; iexact H
+  | userGet _ _ | userList | roleGet _ _ | roleList | authStatus =>
+    simp only [AdminReq.result]; iintro ⟨H, -⟩; iexact H
   | authDisable =>
     simp only [AdminReq.result]
     iintro ⟨%en, -, H, -, %hen⟩
@@ -478,7 +536,8 @@ theorem applierAdmin_auth (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc) (inner
   · ipureintro; rfl
   iunfold adminTriples
   iintro !> %ar %r %γa %hs %log %Pre %Q %Post %info %BLf %hh
-  cases ar <;> simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result] <;>
+  have hst := hh.2.2.2.2.2
+  cases ar <;> (try exact absurd hst id) <;> simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result] <;>
   · iintro !> %Φ ⟨Hr, Ho, Hrc, Hwb, HW, Htt, Hm, Hx⟩ HΦ
     rw [method_unfold (t := go.GoType.PointerType authApplierV3.ty)]
     wp_call
@@ -554,8 +613,9 @@ theorem applierAdmin_backendX
   · ipureintro; rfl
   iunfold adminTriples
   iintro !> %ar %r %γa %hs %log %Pre %Q %Post %info %BLf %hh
-  obtain ⟨hM, hb, hn, hg, hbl⟩ := hh
+  obtain ⟨hM, hb, hn, hg, hbl, hst⟩ := hh
   cases ar with
+  | userGet _ _ | userList | roleGet _ _ | roleList | authStatus => exact absurd hst id
   | userAdd n nob =>
     obtain rfl : BLf = noRd := hbl
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo]

@@ -28,38 +28,41 @@ variable [sem : go.Semantics]
 
 /-- **`UserGet`'s reply** for the user `name` of the state `sta`: `ErrUserNotFound` and no response
 if the state has no such user; else no error and a response whose `Roles` hold the user's roles
-(a copy, owned). -/
+(a copy, owned). Like every reply of these methods, it has no unknown fields (Go builds it). -/
 def userGetOut (sta : AuthState) (name : GoString) (resp : Loc) (err : GoInterface) : IProp GF :=
   match sta.users.lookup name with
   | none => iprop(⌜resp = null⌝ ∗ authErrOf .userNotFound err)
   | some roles => iprop(⌜err = GoInterface.nil⌝ ∗
-      ∃ v : etcdserverpb.AuthUserGetResponse, resp ↦ v ∗ v.Roles' ↦* roles)
+      ∃ v : etcdserverpb.AuthUserGetResponse, resp ↦ v ∗ v.Roles' ↦* roles ∗ ⌜v.unknownFields' = slice.nil⌝)
 
 /-- **`RoleGet`'s reply** for the role `name` of the state `sta`: `ErrRoleNotFound` and no response
-if the state has no such role; else no error and a response which, for a role other than `root`,
-holds the role's permissions as stored (read-only messages whose permissions of a known type are
-the state's, in the state's order: by (key, range end), nomode X-a1; `root`'s reply is the package's `rootPerm`, whose contents the spec leaves open). -/
+if the state has no such role; else no error and a response which holds the role's permissions
+as stored (in the state's order: by (key, range end), nomode X-a1), or for the role `root`, whatever its record holds, the
+one permission `rootPermC` (`store.go:668-669`; `root` must exist too: `GetRole` comes first, `store.go:664-667`). Each
+is a frozen protobuf message (`EtcdPb.permRoC`), so that the reply can be frozen for gRPC (`EtcdPb.authRoleGetRespRoC`; #102 item 5). -/
 def roleGetOut (sta : AuthState) (name : GoString) (resp : Loc) (err : GoInterface) : IProp GF :=
   match sta.roles.lookup name with
   | none => iprop(⌜resp = null⌝ ∗ authErrOf .roleNotFound err)
   | some ps => iprop(⌜err = GoInterface.nil⌝ ∗
-      ∃ v : etcdserverpb.AuthRoleGetResponse, resp ↦ v ∗
-        (⌜name = rootRole⌝ ∨ ∃ (pl : List Loc) (ws : List PermW), v.Perm' ↦* pl ∗
-          ⌜pl.length = ws.length ∧ ({ name := name, perms := ws } : RoleRec).toRole = ps⌝ ∗
-          [∗list] x ∈ pl.zip ws, ownPermW x.1 x.2))
+      ∃ (v : etcdserverpb.AuthRoleGetResponse) (pl : List Loc) (ks : List EtcdPb.PermC), resp ↦ v ∗
+        ⌜v.unknownFields' = slice.nil⌝ ∗ v.Perm' ↦* pl ∗
+        ⌜if name = rootRole then ks = [permCOf rootPermC]
+          else ps = ks.map (fun k => permOfWire ⟨k.permType, k.key, k.rangeEnd⟩)⌝ ∗
+        [∗list] p;k ∈ pl;ks, EtcdPb.permRoC p k)
 
 /-- **`UserList`'s reply** of the state `sta`: no error, and a response whose `Users` are the
 state's users' names, each once (in no promised order). -/
 def userListOut (sta : AuthState) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop(⌜err = GoInterface.nil⌝ ∗ ∃ (v : etcdserverpb.AuthUserListResponse) (names : List GoString),
-    resp ↦ v ∗ v.Users' ↦* names ∗
+    resp ↦ v ∗ v.Users' ↦* names ∗ ⌜v.unknownFields' = slice.nil⌝ ∗
     ⌜names.Nodup ∧ ∀ n, n ∈ names ↔ (sta.users.lookup n).isSome⌝)
 
 /-- **`RoleList`'s reply** of the state `sta`: as `userListOut`, the state's roles' names
 (`rolesListed`: every listed role when fewer than `2 ^ 63 - 1` are listed; A6 (R-c), 2026-11-19). -/
 def roleListOut (sta : AuthState) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop(⌜err = GoInterface.nil⌝ ∗ ∃ (v : etcdserverpb.AuthRoleListResponse) (names : List GoString),
-    resp ↦ v ∗ v.Roles' ↦* names ∗ ⌜rolesListed names sta⌝)
+    resp ↦ v ∗ v.Roles' ↦* names ∗ ⌜v.unknownFields' = slice.nil⌝ ∗
+    ⌜rolesListed names sta⌝)
 
 /-- **`CheckPassword`'s answer** for `username` in the mode `M`: an error, one of the package's
 (`authErrOf`; C1's A4, 2026-10-29: the server returns it as its own), neither `ErrPermissionDenied` nor `ErrUserEmpty` (`auth/store.go:365-397`; error reasons, 2026-12-22); or no error, auth
@@ -120,7 +123,7 @@ theorem authErrOf_apart (e e' : auth.AuthErr) (m m' : GoString)
   iintro #Hpkg #H1 #H2
   ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC⟩
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC, -⟩
   ihave #Hc1 := EtcdGrove.errVarCells_mem he $$ HVC
   ihave #Hc2 := EtcdGrove.errVarCells_mem he' $$ HVC
   ihave #Hap := EtcdGrove.errVarApart_of e.var e'.var m m' hm $$ Hc1 Hc2

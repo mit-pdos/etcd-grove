@@ -68,6 +68,38 @@ theorem backend.snapshot.Size.wp_proof
   iexists tx, γd
   iframe Ha Hg Hl
 
+/-- Both shares refer to the same transaction's metadata. -/
+theorem backend.snapshot.Size.wp_proofExact
+    (hSize : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      bbolt.Tx.Size.specExact (GF := GF) (hG := hG)) :
+    backend.snapshot.Size.specExact (GF := GF) (hG := hG) := by
+  intro sp D γ q T size
+  wp_start as Hs
+  iunfold measuredShare at Hs
+  icases Hs with ⟨%tx, %γd, #Ha, Hg, Hl, Hm, #Hle⟩
+  ihave #Ha' := Ha
+  iunfold snapAt at Ha'
+  icases Ha' with ⟨%sc, %dc, %γsc, %γdc, #Htx, -, -, -, -, -⟩
+  wp_auto
+  rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
+  · simp only [txLive, onFs_none hfs]
+    iexfalso; iexact Hl
+  · have hs := (txLive_split_half (GF := GF) tx γd q (bbolt.TxView.ro D)).2
+    simp only [txLive, onFs_some hfs] at hs ⊢
+    wp_apply (hSize tx γd q.half D) $$ [$Hl] as %n ⟨Hn, %hn⟩
+    icases bbolt.Tx.Size.specExact.measured.agree tx n.toNat size _ _ $$ [$Hn $Hm] with
+      ⟨Hl, Hr, %he⟩
+    iapply HΦ
+    isplitl [Hg Hl Hr]
+    · unfold snapOpenLe
+      iexists tx, γd
+      simp only [txLive, onFs_some hfs]
+      iframe Ha Hg Hle
+      iapply hs; iframe Hl Hr
+    ipureintro; constructor
+    · rw [← he]; word
+    · exact hn.2
+
 end proof
 
 end EtcdGrove

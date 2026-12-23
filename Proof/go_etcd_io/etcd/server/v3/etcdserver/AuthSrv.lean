@@ -700,6 +700,7 @@ theorem authStoreKitH_on
     (hUserRevokeRoleB : auth.authStore.UserRevokeRole.specTB (GF := GF) (hG := hG))
     (hRoleDeleteB : auth.authStore.RoleDelete.specTB (GF := GF) (hG := hG))
     (hRoleRevokePermissionB : auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG))
+    (hQueriesB : apply.authQueryLaws (GF := GF) (hG := hG))
     (hCP : auth.authStore.CheckPassword.spec (GF := GF) (hG := hG))
     (hGT : auth.authStore.GenTokenPrefix.spec (GF := GF) (hG := hG))
     (rLk : schema.authBatchTx.Lock.spec (GF := GF) (hG := hG))
@@ -931,15 +932,14 @@ theorem authStoreKitH_on
         iapply auth.authWBackendOk_of_R
         -- (D67 step 3b) boundary: the hook's contract lends `d`'s read; the admin steps take it at the default
         iapply (auth.authWBackendOkR_unlend (BL := backend.rtHeldBL d.γB d.P d.be))
-        iunfold authWAtHook at HwAt
-        icases HwAt with ⟨#HwAt, -⟩
+        ihave #HwAt := authWAtHook_write _ _ _ $$ HwAt
         iapply HwAt $$ %abl' %lg' %W' %Pk' %f' [] HB' Hhk' []
         · iunfold ablOn; iframe Hb Hl
         ipureintro; exact Hf'
       iframe Hwa
       -- (I-A, I-L) the steps with the contract outside their resource (`authStepsX_adminW`)
       iapply (authStepsX_adminW hEnableB hUserAddB hRoleAddB hUserGrantRoleB
-        hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB stp R (.on γa) d.be Pk' f' (auth.authWTok γc) (backend.wbTok d.γB))
+        hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hQueriesB stp R (.on γa) d.be Pk' f' (auth.authWTok γc) (backend.wbTok d.γB))
       iframe Hpkg Hinv
       isplitr
       · iapply getUserAt_of_wbAt; iexact Hwa
@@ -953,10 +953,10 @@ theorem authStoreKitH_on
     iframe Hlife HwAt HLend Hci
     iunfold authStepsAny
     isplitr
-    · iexists R; iexact Hinv
+    · iexists R; iframe Hinv; ipureintro; rfl
     iintro !> %G' %bel %Pk' %f' %T' %Wb' %_ #Hgu #Hwr
     iapply (authStepsX_adminW hEnableB hUserAddB hRoleAddB hUserGrantRoleB
-        hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB stp R (.on γa) bel Pk' f' T' Wb')
+        hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hQueriesB stp R (.on γa) bel Pk' f' T' Wb')
     iframe Hpkg Hinv Hgu Hwr
   iapply HΦ
   isplitl []
@@ -1056,6 +1056,7 @@ theorem authStoreKitP_on
     (hUserRevokeRoleB : auth.authStore.UserRevokeRole.specTB (GF := GF) (hG := hG))
     (hRoleDeleteB : auth.authStore.RoleDelete.specTB (GF := GF) (hG := hG))
     (hRoleRevokePermissionB : auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG))
+    (hQueriesB : apply.authQueryLaws (GF := GF) (hG := hG))
     (hCP : auth.authStore.CheckPassword.spec (GF := GF) (hG := hG))
     (hGT : auth.authStore.GenTokenPrefix.spec (GF := GF) (hG := hG))
     (rLk : schema.authBatchTx.Lock.spec (GF := GF) (hG := hG))
@@ -1111,7 +1112,7 @@ theorem authStoreKitP_on
       authStoreKitP (GF := GF) (.on γa) tp := by
   iintro H
   iapply authStoreKitP_of_H
-  iapply (authStoreKitH_on h_Warn h_Int h_Revision h_commit h_metrics h_refresh hCtx hAdminLbO hTLS hPut hRange hDel hAdmin hEn hPutL hRangeL hDelL hAdminL hRangeLb hRangeLbR hEnLb hRevLb hAdminLb hPutLb hEnableB hUserAddB hRoleAddB hUserGrantRoleB hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hCP hGT rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb rGARs rBT rFC rRT rRL rRU rURr rFEr rLI rUL rCm rUP rDel rUR rFE rID rName rSafe rRTs rRLs rRUs rGUt rGRt rEnt rRevt rGAt rCABs rLO rCB tp γa A) $$ H
+  iapply (authStoreKitH_on h_Warn h_Int h_Revision h_commit h_metrics h_refresh hCtx hAdminLbO hTLS hPut hRange hDel hAdmin hEn hPutL hRangeL hDelL hAdminL hRangeLb hRangeLbR hEnLb hRevLb hAdminLb hPutLb hEnableB hUserAddB hRoleAddB hUserGrantRoleB hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hQueriesB hCP hGT rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb rGARs rBT rFC rRT rRL rRU rURr rFEr rLI rUL rCm rUP rDel rUR rFE rID rName rSafe rRTs rRLs rRUs rGUt rGRt rEnt rRevt rGAt rCABs rLO rCB tp γa A) $$ H
 
 /-- **The kit in the mode `on γa`** (`authStoreKitP_on` at `Pr := True`, `authStoreKit_of_P`). -/
 theorem authStoreKit_on
@@ -1151,6 +1152,7 @@ theorem authStoreKit_on
     (hUserRevokeRoleB : auth.authStore.UserRevokeRole.specTB (GF := GF) (hG := hG))
     (hRoleDeleteB : auth.authStore.RoleDelete.specTB (GF := GF) (hG := hG))
     (hRoleRevokePermissionB : auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG))
+    (hQueriesB : apply.authQueryLaws (GF := GF) (hG := hG))
     (hCP : auth.authStore.CheckPassword.spec (GF := GF) (hG := hG))
     (hGT : auth.authStore.GenTokenPrefix.spec (GF := GF) (hG := hG))
     (rLk : schema.authBatchTx.Lock.spec (GF := GF) (hG := hG))
@@ -1206,7 +1208,7 @@ theorem authStoreKit_on
       authStoreKit (GF := GF) (.on γa) tp := by
   iintro H
   iapply authStoreKit_of_P
-  iapply (authStoreKitP_on h_Warn h_Int h_Revision h_commit h_metrics h_refresh hCtx hAdminLbO hTLS hPut hRange hDel hAdmin hEn hPutL hRangeL hDelL hAdminL hRangeLb hRangeLbR hEnLb hRevLb hAdminLb hPutLb hEnableB hUserAddB hRoleAddB hUserGrantRoleB hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hCP hGT rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb rGARs rBT rFC rRT rRL rRU rURr rFEr rLI rUL rCm rUP rDel rUR rFE rID rName rSafe rRTs rRLs rRUs rGUt rGRt rEnt rRevt rGAt rCABs rLO rCB tp γa A) $$ H
+  iapply (authStoreKitP_on h_Warn h_Int h_Revision h_commit h_metrics h_refresh hCtx hAdminLbO hTLS hPut hRange hDel hAdmin hEn hPutL hRangeL hDelL hAdminL hRangeLb hRangeLbR hEnLb hRevLb hAdminLb hPutLb hEnableB hUserAddB hRoleAddB hUserGrantRoleB hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hQueriesB hCP hGT rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb rGARs rBT rFC rRT rRL rRU rURr rFEr rLI rUL rCm rUP rDel rUR rFE rID rName rSafe rRTs rRLs rRUs rGUt rGRt rEnt rRevt rGAt rCABs rLO rCB tp γa A) $$ H
 
 /-- **`authSrvTPAtP` gives `authSrvTPAt`** (the kit at `Pr := True`, `authStoreKit_of_P`). -/
 theorem authSrvTPAt_of_P (on : Bool) (h : authSrvTPAtP (GF := GF) on) : authSrvTPAt (GF := GF) on := by

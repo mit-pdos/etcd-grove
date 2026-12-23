@@ -346,7 +346,7 @@ theorem real_reads3 (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
         {{ (auth.authWTok γ.γc ∗ X) ∗ auth.authOwn (.on γ.γa) hs }}
           (App (Val #(methods (ablIface abl).ty go!"GetRole" (ablIface abl).v)) (Val #name))
         {{ (r : Loc), RET #r; (auth.authWTok γ.γc ∗ X) ∗ auth.authOwn (.on γ.γa) hs ∗
-            ∃ sta : auth.AuthState, ⌜auth.histLast (.on γ.γa) hs sta⌝ ∗ auth.roleOut r sta name }}) ∗
+            ∃ sta : auth.AuthState, ⌜auth.histLast (.on γ.γa) hs sta⌝ ∗ auth.roleOutX r sta name }}) ∗
       □ (∀ hs : List auth.AuthState,
         {{ (auth.authWTok γ.γc ∗ X) ∗ auth.authOwn (.on γ.γa) hs }}
           (App (Val #(methods (ablIface abl).ty go!"GetAllUsers" (ablIface abl).v)) (Val #()))
@@ -384,7 +384,7 @@ theorem real_reads3 (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     iexists st
     isplitr
     · ipureintro; simp only [auth.histLast]; exact hl
-    iapply schema.roleOutD_are st D.roles r name (dRL hs D) (dRL_at hl hv) $$ Hr
+    iapply schema.roleOutDX_are st D.roles r name (dRL hs D) (dRL_at hl hv) $$ Hr
   · iintro !> %hs !> %Φ ⟨HR, HL⟩ HΦ
     ihave #Hbe := real_BER hRT hRL hRU hUR hFE hID hName hSafe γ d s0 q0 W Pk hP X hs (Pr := Pr) $$ [$Hp1 $Hp2 $Hb $Hinv]
     ihave #Hobs := heldR_phiL γ d hs X

@@ -88,13 +88,6 @@ structure UserRec where
 
 instance : Inhabited UserRec := ⟨⟨[], [], [], false, none, userOptsUfOk_none, nofun⟩⟩
 
-/-- An `authpb.Permission` as data, its type as the `int32` on the wire (`permOfWire`). -/
-structure PermW where
-  ty : w32
-  key : GoString
-  rangeEnd : GoString
-  deriving Inhabited
-
 /-- An `authpb.Role` as data: `Name`, `KeyPermission`. -/
 structure RoleRec where
   name : GoString

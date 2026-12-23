@@ -70,6 +70,7 @@ theorem authSrvTPAtH_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
     (hUserRevokeRoleB : auth.authStore.UserRevokeRole.specTB (GF := GF) (hG := hG))
     (hRoleDeleteB : auth.authStore.RoleDelete.specTB (GF := GF) (hG := hG))
     (hRoleRevokePermissionB : auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG))
+    (hQueriesB : apply.authQueryLaws (GF := GF) (hG := hG))
     (hCP : auth.authStore.CheckPassword.spec (GF := GF) (hG := hG))
     (hGT : auth.authStore.GenTokenPrefix.spec (GF := GF) (hG := hG))
     (rLk : schema.authBatchTx.Lock.spec (GF := GF) (hG := hG))
@@ -161,7 +162,7 @@ theorem authSrvTPAtH_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
   · iexists p; iframe Hok; ipureintro; exact ⟨Hpnn, rfl⟩
   iapply (authStoreKitH_on h_Warn h_Int h_Revision h_commit h_metrics h_refresh hCtx hAdminLbO hTLS hPut hRange
     hDel hAdmin hEn hPutL hRangeL hDelL hAdminL hRangeLb hRangeLbR hEnLb hRevLb hAdminLb hPutLb hEnableB hUserAddB hRoleAddB hUserGrantRoleB
-    hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hCP hGT
+    hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hQueriesB hCP hGT
     rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb rGARs rBT rFC rRT rRL rRU
     rURr rFEr rLI rUL rCm rUP rDel rUR rFE rID rName rSafe rRTs rRLs rRUs rGUt rGRt rEnt rRevt rGAt rCABs
     rLO rCB _ γa (auth.simpleAdmin p))
@@ -208,6 +209,7 @@ theorem authSrvTPAtP_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
     (hUserRevokeRoleB : auth.authStore.UserRevokeRole.specTB (GF := GF) (hG := hG))
     (hRoleDeleteB : auth.authStore.RoleDelete.specTB (GF := GF) (hG := hG))
     (hRoleRevokePermissionB : auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG))
+    (hQueriesB : apply.authQueryLaws (GF := GF) (hG := hG))
     (hCP : auth.authStore.CheckPassword.spec (GF := GF) (hG := hG))
     (hGT : auth.authStore.GenTokenPrefix.spec (GF := GF) (hG := hG))
     (rLk : schema.authBatchTx.Lock.spec (GF := GF) (hG := hG))
@@ -258,7 +260,7 @@ theorem authSrvTPAtP_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
     (rLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (rCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := GF) (hG := hG)) :
     authSrvTPBuiltP (GF := GF) :=
-  authSrvTPAtP_of_H true (authSrvTPAtH_on h25 h_Debug h_String h_GTP h_Warn h_Int h_Revision h_commit h_metrics h_refresh hCtx hAdminLbO hTLS hPut hRange hDel hAdmin hEn hPutL hRangeL hDelL hAdminL hRangeLb hRangeLbR hEnLb hRevLb hAdminLb hPutLb hEnableB hUserAddB hRoleAddB hUserGrantRoleB hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hCP hGT rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb rGARs rBT rFC rRT rRL rRU rURr rFEr rLI rUL rCm rUP rDel rUR rFE rID rName rSafe rRTs rRLs rRUs rGUt rGRt rEnt rRevt rGAt rCABs rLO rCB)
+  authSrvTPAtP_of_H true (authSrvTPAtH_on h25 h_Debug h_String h_GTP h_Warn h_Int h_Revision h_commit h_metrics h_refresh hCtx hAdminLbO hTLS hPut hRange hDel hAdmin hEn hPutL hRangeL hDelL hAdminL hRangeLb hRangeLbR hEnLb hRevLb hAdminLb hPutLb hEnableB hUserAddB hRoleAddB hUserGrantRoleB hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hQueriesB hCP hGT rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb rGARs rBT rFC rRT rRL rRU rURr rFEr rLI rUL rCm rUP rDel rUR rFE rID rName rSafe rRTs rRLs rRUs rGUt rGRt rEnt rRevt rGAt rCABs rLO rCB)
 
 /-- **`authSrvTPAt true`** (`authSrvTPAtP_on` at `Pr := True`, `authSrvTPAt_of_P`). -/
 theorem authSrvTPAt_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h25 : auth.NewTokenProvider.specAt (GF := GF) (hG := hG))
@@ -301,6 +303,7 @@ theorem authSrvTPAt_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h
     (hUserRevokeRoleB : auth.authStore.UserRevokeRole.specTB (GF := GF) (hG := hG))
     (hRoleDeleteB : auth.authStore.RoleDelete.specTB (GF := GF) (hG := hG))
     (hRoleRevokePermissionB : auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG))
+    (hQueriesB : apply.authQueryLaws (GF := GF) (hG := hG))
     (hCP : auth.authStore.CheckPassword.spec (GF := GF) (hG := hG))
     (hGT : auth.authStore.GenTokenPrefix.spec (GF := GF) (hG := hG))
     (rLk : schema.authBatchTx.Lock.spec (GF := GF) (hG := hG))
@@ -351,7 +354,7 @@ theorem authSrvTPAt_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h
     (rLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (rCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := GF) (hG := hG)) :
     authSrvTPBuilt (GF := GF) :=
-  authSrvTPAt_of_P true (authSrvTPAtP_on h25 h_Debug h_String h_GTP h_Warn h_Int h_Revision h_commit h_metrics h_refresh hCtx hAdminLbO hTLS hPut hRange hDel hAdmin hEn hPutL hRangeL hDelL hAdminL hRangeLb hRangeLbR hEnLb hRevLb hAdminLb hPutLb hEnableB hUserAddB hRoleAddB hUserGrantRoleB hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hCP hGT rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb rGARs rBT rFC rRT rRL rRU rURr rFEr rLI rUL rCm rUP rDel rUR rFE rID rName rSafe rRTs rRLs rRUs rGUt rGRt rEnt rRevt rGAt rCABs rLO rCB)
+  authSrvTPAt_of_P true (authSrvTPAtP_on h25 h_Debug h_String h_GTP h_Warn h_Int h_Revision h_commit h_metrics h_refresh hCtx hAdminLbO hTLS hPut hRange hDel hAdmin hEn hPutL hRangeL hDelL hAdminL hRangeLb hRangeLbR hEnLb hRevLb hAdminLb hPutLb hEnableB hUserAddB hRoleAddB hUserGrantRoleB hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hQueriesB hCP hGT rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb rGARs rBT rFC rRT rRL rRU rURr rFEr rLI rUL rCm rUP rDel rUR rFE rID rName rSafe rRTs rRLs rRUs rGUt rGRt rEnt rRevt rGAt rCABs rLO rCB)
 
 end proof
 

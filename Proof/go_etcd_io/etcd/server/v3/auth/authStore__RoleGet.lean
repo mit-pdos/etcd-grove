@@ -8,6 +8,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__RoleGet
 public import Proof.go_etcd_io.etcd.server.v3.auth.AdminLemmas
+public import Proof.go_etcd_io.etcd.server.v3.auth.RoleOutX
 
 @[expose] public section
 
@@ -29,19 +30,18 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 theorem auth.authStore.RoleGet.wp_proof :
     auth.authStore.RoleGet.spec (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs r name BL
+  intro st R M T hs r name bf sc be
   wp_start as ⟨#Hinv, Hreq, Hown, HWR⟩
   iunfold roleGetReqIs at Hreq
   icases Hreq with ⟨%Hr, #Hname⟩
+  ihave #Hroot := rootPermOk_of_init $$ Hpkg
   icases authErrVar_of_init .roleNotFound $$ Hpkg with ⟨%eNF, #HeNF⟩
   simp only [AuthErr.var]
-  iunfold authWR at HWR
-  icases HWR with ⟨⟨%be, Hbe, #Hbeok⟩, HT, Hen, Hca⟩
+  iunfold authWRxU at HWR
+  icases HWR with ⟨⟨Hbe, #Hbeok⟩, HT, Hen⟩
   ihave #Hbeok' := Hbeok
-  iunfold authWBackendOk at Hbeok'
-  icases Hbeok' with ⟨%bi, %Hbi, -, -, #HRds⟩
-  iunfold authBackendReads at HRds
-  icases HRds with ⟨-, #HGR, -, -⟩
+  iunfold authGetUserOk at Hbeok'
+  icases Hbeok' with ⟨%bi, %Hbi, -, #HGR, -⟩
   subst Hbi
   (try wp_auto)
   wp_bind (App (Val #(methods bi.ty go!"GetRole" bi.v)) (Val #name))
@@ -51,12 +51,12 @@ theorem auth.authStore.RoleGet.wp_proof :
   (try wp_auto)
   wp_if_destruct
   · -- no such role
-    ihave %Hnone := roleOut_null sta name $$ Hro
+    ihave %Hnone := auth.roleOutX_null sta name $$ Hro
     (try wp_auto)
     iapply HΦ
     iframe Hown
-    isplitl [Hbe HT Hen Hca]
-    · iunfold authWR; iframe HT Hen Hca; iexists (GoInterface.ok bi); iframe Hbe Hbeok
+    isplitl [Hbe HT Hen]
+    · iunfold authWRxU; iframe HT Hen Hbe Hbeok
     iexists sta
     isplitr
     · ipureintro; exact Hl
@@ -69,11 +69,11 @@ theorem auth.authStore.RoleGet.wp_proof :
     iexists eNF
     iframe HeNF
     ipureintro; rfl
-  ihave Hro' := roleOut_some _ sta name Hif $$ Hro
+  ihave Hro' := auth.roleOutX_some _ sta name Hif $$ Hro
   icases Hro' with ⟨%ps, %rr, %Hrr, Hro⟩
   obtain ⟨Hlook, Hrrn, Hrrp, -⟩ := Hrr
-  iunfold ownRole at Hro
-  icases Hro with ⟨%rms, %rnm, %rkp, %pl, %rsc, Hrp, #Hrnm, #Hrkp, %Hpl, Hperms⟩
+  iunfold ownRoleX at Hro
+  icases Hro with ⟨%rms, %rnm, %rkp, %pl, %rsc, Hrp, #Hrnm, Hrkp, -, %Hpl, Hperms⟩
   icases typedPointsto_split _ _ _ $$ Hrp with Hrp
   simp only [TypedPointsto.typedPointstoDef]
   iNamed Hrp
@@ -97,8 +97,8 @@ theorem auth.authStore.RoleGet.wp_proof :
     (try wp_auto)
     iapply HΦ
     iframe Hown
-    isplitl [Hbe HT Hen Hca]
-    · iunfold authWR; iframe HT Hen Hca; iexists (GoInterface.ok bi); iframe Hbe Hbeok
+    isplitl [Hbe HT Hen]
+    · iunfold authWRxU; iframe HT Hen Hbe Hbeok
     iexists sta
     isplitr
     · ipureintro; exact Hl
@@ -106,23 +106,33 @@ theorem auth.authStore.RoleGet.wp_proof :
     simp only [show sta.roles.lookup name = some ps from Hlook]
     isplitr
     · ipureintro; trivial
-    iexists _
+    iexists _, [globalAddr rootPerm], [permCOf rootPermC]
+    simp only [List.nil_append] at *
     iframe
-    ileft
-    ipureintro
-    rw [← Hrrn]
-    first | exact hrt | (unfold rootRole; exact hrt) | (subst Hif; exact hrt)
+    isplitr
+    · ipureintro; trivial
+    isplitr
+    · ipureintro
+      have hroot : name = rootRole := by
+        rw [← Hrrn]
+        first | exact hrt | (unfold rootRole; exact hrt) | (subst Hif; exact hrt)
+      rw [ite_eq_left hroot]
+      trivial
+    iapply BigSepL2.bigSepL2_singleton.2
+    iunfold rootPermOk at Hroot
+    iexact Hroot
   -- another role: a copy of its permissions
   (try wp_auto)
+  imod auth.ownPermsX_roC ⊤ pl rr.perms Hpl.1 $$ Hperms with Hperms
   ihave Hnil := ownSlice_nil (V := Loc) (DFrac.own 1)
   ihave Hnilc := ownSliceCap_nil (V := Loc)
-  wp_apply (wp_slice_append slice.nil ([] : List Loc) rkp pl DFrac.discard)
+  wp_apply (wp_slice_append slice.nil ([] : List Loc) rkp pl (DFrac.own 1))
     $$ [$Hnil $Hnilc $Hrkp] as %sl' ⟨Hsl, -, -⟩
   (try wp_auto)
   iapply HΦ
   iframe Hown
-  isplitl [Hbe HT Hen Hca]
-  · iunfold authWR; iframe HT Hen Hca; iexists (GoInterface.ok bi); iframe Hbe Hbeok
+  isplitl [Hbe HT Hen]
+  · iunfold authWRxU; iframe HT Hen Hbe Hbeok
   iexists sta
   isplitr
   · ipureintro; exact Hl
@@ -130,15 +140,14 @@ theorem auth.authStore.RoleGet.wp_proof :
   simp only [show sta.roles.lookup name = some ps from Hlook]
   isplitr
   · ipureintro; trivial
-  iexists _
-  iframe
-  iright
-  iexists pl, rr.perms
+  iexists _, pl, rr.perms.map auth.permCOf
   simp only [List.nil_append]
-  iframe Hsl
-  isplitr
-  · ipureintro; exact ⟨Hpl, Hrrp⟩
-  iapply (BigSepL.bigSepL_mono (fun {_ x} _ => ownPermS_W (GF := GF) x.1 x.2)) $$ Hperms
+  iframe
+  ipureintro; refine ⟨rfl, ?_⟩
+  rw [ite_eq_right (fun h : name = rootRole => Hif (hrt.trans (h.symm.trans Hrrn.symm))), ← Hrrp]
+  unfold RoleRec.toRole
+  rw [List.map_map]
+  rfl
 
 end proof
 

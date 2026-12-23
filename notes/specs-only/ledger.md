@@ -66156,6 +66156,41 @@ both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
 
+### 2026-12-22, #102 item 5: the auth queries' store reads and their entry contract (branch `d4-authq-p2/2026-12-22`)
+
+`UserGet`, `UserList`, `RoleGet`, `RoleList` and `AuthStatus` through the apply thread with auth on. No existing spec was
+false; each was too weak, or asked for more than its caller has. Go lines are `server/auth/store.go`'s unless named.
+
+- **`authStore.RoleGet.spec`, `roleGetOut`, `authQueryIs`.** The spec took the whole write contract (`authWR`), which the
+  apply thread has only under the admin gate, gave the write resource back at some other flag and cached state, and left open
+  what `root` answers and whether the permissions can be frozen. Go: `GetRole` is a read transaction
+  (`schema/auth_roles.go:29-34`); the reply for `root` is `&rootPerm`, else the stored permissions (661-674). Now over
+  `authWRxU` (the read transactions alone) at the caller's own values; each permission a frozen message (`EtcdPb.permRoC`);
+  for `root` exactly `rootPermC`. The role must exist for `root` too: `GetRole` comes first and an absent role is
+  `ErrRoleNotFound` (664-667). A cluster can have auth on with no role `root` (`AuthEnable`, 284-291, asks only that the user
+  `root` have it; `UserGrantRole`, 554-559, does not look `root` up), so `∃ r, st.roles !! role = some r` stays.
+- **`authInit`** gains `rootPermOk`: the package variable `rootPerm` (44) holds `rootPermC`, frozen. Without it nothing says
+  what `RoleGet` answers for `root`. Proved by the generated initializer.
+- **`authStore.RoleList.spec`, `authStore.HasRole.spec`.** The same loss of the caller's flag, cached state and backend, and
+  a write contract at the default `RbA`. Both take the batch lock (`GetAllRoles`, `schema/auth_roles.go:40-45`; `HasRole`'s
+  read of the user) and write nothing. Now over `authWRxB` at the caller's values and any `RbA`.
+- **`authBackend.GetRole.spec`** gives the decoded message whole (`roleOutDX`, for `roleOutD`), which `RoleGet` freezes into
+  its reply; `roleOutD` drops the messages' `state`.
+- **`authGetUserOk`** (`authWRxU`, `authGetUserAt`) held `GetUser` alone; now also `GetRole` and `GetAllUsers`, read
+  transactions too, so available at any installed backend predicate and with the admin gate closed. The name is unchanged.
+- **`authWAtHook`** gains a last clause: at any installed predicate, a batch transaction that only reads (`RbA` false). The
+  crash writer installs a predicate of its own, where the first clause (at `True`) does not apply, and `RoleList` and
+  `RoleGet`'s check (`apply/auth.go`, `HasRole`) run there. One projection law per clause (`authWAtHook_write`, ...).
+- **`queryEntryOn.spec`** (new): `adminEntryOn.spec`'s counterpart for the queries, giving `authQueryAr` at the auth state the
+  entry met. The gate and the read lent to the hook are asked only of the two queries that may take the batch lock.
+
+**Decision.** `rootPermOk` in `authInit`: approved by the coordinator. The definitions the 16 changed axioms reach: approved by coordinator E,
+#102 7969361095.
+
+**Open improvements**, not done: a contract for reads under the batch lock in place of `RbA := False`; one general clause of
+`authWAtHook` for its first and last; one name for the read transactions' triples (`authReadTxReads`), shared by
+`authBackendReads` and `authGetUserOk`; an error arm of `authQueryAr` and `queryOut` that says why (a refused principal or an
+absent object).
 ### 2026-12-22, #101, `grpcDecOk` is for one call, and a stream's receive token ends at a non-EOF error
 
 - **Spec and defect.** `grpcDecOk` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) was persistent: a unary handler could
@@ -66228,6 +66263,38 @@ assumption that the proxy metrics register successfully.
   (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
   request it makes, so it serves the single-process and the distributed watch.
 
+### 2026-12-22, #102 items 1 and 2, range forwarding and snapshot delivery
+
+`RangeRequestToOp` always supplies a sort option. In particular, asking
+for ascending key order causes `WithSort` to update the order captured in
+the closure. Thread its resource through all three passes of `OpGet`.
+The spec returns the actual operation with that sort normalization.
+`rangeForward` compares the two serialized requests using the server's
+validation and result predicates. It applies to requests sent on to a
+member. A cache hit still needs a separate argument.
+
+The maintenance handler stops reading when it has sent the size reported
+by the snapshot. The reader can have the final bytes before `Write`
+returns, and the handler ignores the result of `WriteTo`. The old
+success-only image guarantee cannot justify that stopping condition.
+
+`io.CopyN.specIf` supplies the section-byte relation at the start of every
+write. `Tx.WriteTo.specExact` supplies an image proof when the offered
+prefix reaches the measured size. `Tx.Size.specExact` keeps a share of the
+same metadata for comparing measurements across goroutines. The old
+caller interfaces remain available. The pipe must still establish that
+the bytes read form a prefix of the bytes offered and return the reader's
+snapshot share before the writer closes the snapshot.
+
+`backend.snapOpenQ_measure` splits the open snapshot before the fork.
+Both halves name one size and transaction bound, so either goroutine
+can start first. The linked `snapshot.wp_SizeExact` and
+`snapshot.wp_WriteToExact` return the corresponding open shares.
+Since the writer calls `snap.Close()` before `pw.Close()`, waiting for
+EOF to hand the reader's share back would be too late. The pipe should
+transfer that share on the first read acknowledgement. An early EOF can
+[leave the loop running](../../nonissues/etcd-maintenance-snapshot-short-read.md)
+without reaching the handler's success path.
 ### 2026-12-22, #102 item 5, a gRPC message model's `send` must hold the message
 
 - **Spec and defect.** `send` of `pbAuth{Enable,UserAdd,UserGrantRole,RoleAdd,RoleGrantPermission}Response`
