@@ -82,8 +82,6 @@ theorem membership.RaftCluster.Version.wp_proof
   · iPkgInit
   ihave #Hpsem : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases HrcV with ⟨%γHrcV, #HrcV⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HrcV] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInv at Hinv
@@ -99,8 +97,6 @@ theorem membership.RaftCluster.Version.wp_proof
     · iexfalso
       ihave %Hnn := typedPointsto_not_null _ x DFrac.discard $$ Hx
       exact absurd rfl Hnn
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$HrcV $Hlocked Hmem Hrf Hrm Hvp Ha Hdg]
     · inext
       iunfold membership.rcLockInv
@@ -128,16 +124,14 @@ theorem membership.RaftCluster.Version.wp_proof
     simp
   · icases Hcase with (%Hn | ⟨%Hn1, %x, #Hx, %Hxv⟩)
     · exact absurd Hn.1 Hif
-    wp_apply hVS vp DFrac.discard x $$ [] as -
-    · iframe #
+    (try wp_auto)
+    wp_apply hVS
     wp_apply hMP as %r Hr
     icases Hr with (⟨%v, %y, %Hv, #Hy, -⟩ | %Hbad)
     rotate_left
     · exact absurd Hxv (apply.not_semverValid_of_parse Hbad.1)
     obtain ⟨rfl, Hvnn⟩ := Hv
     wp_auto
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$HrcV $Hlocked Hmem Hrf Hrm Hvp Ha Hdg]
     · inext
       iunfold membership.rcLockInv

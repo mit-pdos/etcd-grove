@@ -181,7 +181,7 @@ theorem rafthttp.pipeline.handle.wp_proof
       wp_if_destruct
       all_goals (try wp_if_destruct)
       all_goals (try (
-        wp_apply (time.Time.wp_ptr_Sub_of wp_Sub) $$ [$Hend] as %dd Hend
+        wp_apply wp_Sub as %dd -
         (try wp_auto)
         wp_apply hSucc fs dd $$ []
         iapply HfsI; ipureintro; assumption))

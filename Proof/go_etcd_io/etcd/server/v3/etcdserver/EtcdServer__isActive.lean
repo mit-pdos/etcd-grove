@@ -53,7 +53,7 @@ theorem EtcdServer.isActive.wp_proof
   -- `latestTickTs.Add(threshold).After(time.Now())`
   wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %now -
   (try wp_auto)
-  wp_apply _root_.Perennial.time.Time.wp_ptr_Add $$ [$latestTickTs] as %t' latestTickTs
+  wp_apply _root_.Perennial.time.Time.wp_Add as %t' -
   (try wp_auto)
   wp_apply _root_.Perennial.time.Time.wp_After
   (try wp_auto)

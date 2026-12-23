@@ -52,10 +52,6 @@ theorem auth.isValidPermissionRange.wp_proof
     · rw [he0] at Hif
       rename_i Hkne
       (try wp_auto)
-      -- `begin.Compare(end)`: the value method through the variable's pointer
-      rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.pkg.v3.adt.BytesAffineComparable.ty)
-        (m := go!"Compare")]
-      (try wp_auto)
       wp_apply (h_Compare key re k e dk de) $$ [$Hk $He] as ⟨Hk, He⟩
       have hb := adt.affCmp_bounds k e
       wp_if_destruct

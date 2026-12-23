@@ -128,6 +128,8 @@ theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
       iNamed HP
       (try wp_auto)
       wp_apply time.Time.wp_After now v
+      (try wp_auto)
+      generalize _root_.Perennial.time.Time.after _ _ = b
       wp_if_destruct
       · (try wp_auto)
         unfold forMapPostcondition

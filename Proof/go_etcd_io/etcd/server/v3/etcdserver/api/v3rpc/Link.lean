@@ -94,8 +94,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenan
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__MoveLeader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__Snapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__Status
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__isPermitted
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__requireAuthInfo
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.cancellableContext__Cancel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.cancellableContext__Err
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.checkDeleteRequest
@@ -205,7 +203,6 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.NewBackendQuota
 public import Proof.strconv.Itoa
 public import Proof.strings.HasSuffix
 public import Proof.strings.ToLower
-public import Perennial.Proof.time.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.togRPCError
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.togRPCErrorStorage
 public import Proof.go_opentelemetry_io.otel.trace.WithAttributes
@@ -456,14 +453,6 @@ theorem zap.Logger.wp_Error :
 theorem verify.wp_Assert :
     EtcdGrove.verify.Assert.spec (GF := GF) (hG := hG) :=
   EtcdGrove.verify.Assert.wp_proof
-
-theorem time.Duration.wp_Seconds :
-    EtcdGrove.time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Duration.Seconds.wp_proof
-
-theorem time.Duration.wp_Seconds :
-    EtcdGrove.time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Duration.Seconds.wp_proof
 
 end links
 
@@ -976,45 +965,37 @@ theorem etcdserverpb.wp__Watch_Watch_Handler :
     EtcdGrove.etcdserverpb._Watch_Watch_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._Watch_Watch_Handler.wp_proof grpc.GenericServerStream.wp_Recv grpc.GenericServerStream.wp_Send grpc.GenericServerStream.wp_Context
 
-theorem authMaintenanceServer.wp_isPermitted :
-    EtcdGrove.v3rpc.authMaintenanceServer.isPermitted.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.authMaintenanceServer.isPermitted.wp_proof AuthAdmin.wp_isPermitted
-
-theorem authMaintenanceServer.wp_requireAuthInfo :
-    EtcdGrove.v3rpc.authMaintenanceServer.requireAuthInfo.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.authMaintenanceServer.requireAuthInfo.wp_proof AuthAdmin.wp_requireAuthInfo
-
 theorem authMaintenanceServer.wp_Alarm [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.Alarm.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.authMaintenanceServer.Alarm.wp_proof authMaintenanceServer.wp_isPermitted authMaintenanceServer.wp_requireAuthInfo wp_togRPCError
+  EtcdGrove.v3rpc.authMaintenanceServer.Alarm.wp_proof AuthAdmin.wp_isPermitted AuthAdmin.wp_requireAuthInfo wp_togRPCError
 
 theorem authMaintenanceServer.wp_Defragment [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.Defragment.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.authMaintenanceServer.Defragment.wp_proof authMaintenanceServer.wp_isPermitted wp_togRPCError
+  EtcdGrove.v3rpc.authMaintenanceServer.Defragment.wp_proof AuthAdmin.wp_isPermitted wp_togRPCError
 
 theorem authMaintenanceServer.wp_Downgrade [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.Downgrade.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.authMaintenanceServer.Downgrade.wp_proof authMaintenanceServer.wp_isPermitted wp_togRPCError
+  EtcdGrove.v3rpc.authMaintenanceServer.Downgrade.wp_proof AuthAdmin.wp_isPermitted wp_togRPCError
 
 theorem authMaintenanceServer.wp_Hash [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.Hash.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.authMaintenanceServer.Hash.wp_proof authMaintenanceServer.wp_isPermitted wp_togRPCError
+  EtcdGrove.v3rpc.authMaintenanceServer.Hash.wp_proof AuthAdmin.wp_isPermitted wp_togRPCError
 
 theorem authMaintenanceServer.wp_HashKV [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.HashKV.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.authMaintenanceServer.HashKV.wp_proof authMaintenanceServer.wp_isPermitted wp_togRPCError
+  EtcdGrove.v3rpc.authMaintenanceServer.HashKV.wp_proof AuthAdmin.wp_isPermitted wp_togRPCError
 
 theorem authMaintenanceServer.wp_MoveLeader [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.MoveLeader.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.authMaintenanceServer.MoveLeader.wp_proof authMaintenanceServer.wp_isPermitted wp_togRPCError
+  EtcdGrove.v3rpc.authMaintenanceServer.MoveLeader.wp_proof AuthAdmin.wp_isPermitted wp_togRPCError
 
 theorem authMaintenanceServer.wp_Snapshot [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.Snapshot.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.authMaintenanceServer.Snapshot.wp_proof authMaintenanceServer.wp_isPermitted wp_togRPCError
+  EtcdGrove.v3rpc.authMaintenanceServer.Snapshot.wp_proof AuthAdmin.wp_isPermitted wp_togRPCError
 
 theorem authMaintenanceServer.wp_Status [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.Status.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.authMaintenanceServer.Status.wp_proof authMaintenanceServer.wp_requireAuthInfo wp_togRPCError
+  EtcdGrove.v3rpc.authMaintenanceServer.Status.wp_proof AuthAdmin.wp_requireAuthInfo wp_togRPCError
 
 theorem errors.wp_IsCtxErr :
     EtcdGrove.errors.IsCtxErr.spec (GF := GF) (hG := hG) :=
@@ -1138,7 +1119,7 @@ theorem serverWatchStream.wp_recvLoop [ExtSemantics clockExt] [ClockSemOk] [HasE
 
 theorem serverWatchStream.wp_sendLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.v3rpc.serverWatchStream.sendLoop.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.serverWatchStream.sendLoop.wp_proof serverWatchStream.wp_newResponseHeader wp_GetProgressReportInterval wp_isClientCtxErr mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds wp_IsCreateEvent context.wp_TODO mvcc.api.mvccApi_wsChan_recv_law_holds mvcc.api.mvccApi_wsRecv_ok_law_holds mvcc.api.mvccApi_wsSentLb_zero_law_holds verify.wp_Assert _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop time.Duration.wp_Seconds time.Duration.wp_Seconds zap.Logger.wp_Debug zap.Logger.wp_Warn zap.wp_Error prometheus.CounterVec.wp_WithLabelValues mvcc.wp_ReportEventReceived wp_sendFragments
+  EtcdGrove.v3rpc.serverWatchStream.sendLoop.wp_proof serverWatchStream.wp_newResponseHeader wp_GetProgressReportInterval wp_isClientCtxErr mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds wp_IsCreateEvent context.wp_TODO mvcc.api.mvccApi_wsChan_recv_law_holds mvcc.api.mvccApi_wsRecv_ok_law_holds mvcc.api.mvccApi_wsSentLb_zero_law_holds verify.wp_Assert _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.time.Duration.wp_Seconds _root_.Perennial.time.Duration.wp_Seconds zap.Logger.wp_Debug zap.Logger.wp_Warn zap.wp_Error prometheus.CounterVec.wp_WithLabelValues mvcc.wp_ReportEventReceived wp_sendFragments
 
 theorem watchServer.wp_Watch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.v3rpc.watchServer.Watch.spec (GF := GF) (hG := hG) :=
