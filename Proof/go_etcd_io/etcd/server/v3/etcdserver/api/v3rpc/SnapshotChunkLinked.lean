@@ -11,12 +11,10 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReplySize
 @[expose] public section
 namespace Perennial.EtcdGrove.EtcdPb
 
-open models_lab.pbcodec (utf8Valid)
-
 /-- Size the protobuf in terms of the bytes actually sent. Neither the
 image size nor the number of preceding responses enters the bound. -/
 theorem snapshotChunk_wire (cid mid term leader rem : w64) (bs ver : List w8)
-    (hb : bs.length ≤ 32 * 1024) (hv : utf8Valid ver = true)
+    (hb : bs.length ≤ 32 * 1024) (hv : models_lab.pbcodec.utf8Valid ver = true)
     (hfit : 72 + bs.length + lenSize ver < 2 ^ 63) :
     let c : SnapshotRespC := ⟨some ⟨cid, mid, W64 0, term, leader, []⟩, rem, bs, ver, []⟩
     (snapshotRespEnc c).length ≤ 72 + bs.length + lenSize ver ∧
