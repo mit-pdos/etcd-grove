@@ -56,7 +56,9 @@ theorem v3Manager.copyAndVerifyDB.wp_proof
      osNames jp (.only [name]) (DFrac.own 1) hp }}
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"copyAndVerifyDB")) (Val #()))
   {{ (err : GoInterface), RET #err;
-      ⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗ ∃ (dir ino : Ino) (e : Qp) (dd : NamesH),
+      ⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗
+       s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
+       s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗ ∃ (dir ino : Ino) (e : Qp) (dd : NamesH),
        osPathS R (child parent name) (DFrac.own e) dir ∗ osCallPerm (callKey R (child parent name)) 1 ∗
        osNames dir (.only [go!"db"]) (DFrac.own 1) dd ∗
        ⌜dd.cur !! go!"db" = some (.file ino)⌝ ∗ bbolt.fileHoldsM ino D) }} := by
@@ -177,6 +179,7 @@ theorem v3Manager.copyAndVerifyDB.wp_proof
   iright
   isplitr
   · ipureintro; rfl
+  iframe Hlog Hpath Hsnap Hskip
   iexists dir, ino, e, dd
   iframe Hdir Hcall Hdd Hfile
   ipureintro; exact hnameok

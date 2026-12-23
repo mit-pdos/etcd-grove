@@ -15,6 +15,9 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.snapshot
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.membership
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.cindex
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage.backend
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage.schema
 
 @[expose] public section
 noncomputable section
