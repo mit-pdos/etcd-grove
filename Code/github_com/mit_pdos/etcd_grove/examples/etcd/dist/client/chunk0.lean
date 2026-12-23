@@ -28,6 +28,7 @@ public import Code.go_etcd_io.etcd.cache.v3
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.lintest
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.txnwork
+public import Code.go_etcd_io.etcd.api.v3.authpb
 public import Perennial.Golang.Defn
 
 @[expose] public section
