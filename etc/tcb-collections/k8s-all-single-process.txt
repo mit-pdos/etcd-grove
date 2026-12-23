@@ -12,8 +12,8 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/(Results|MainLinked)\.lean$
-axiom EtcdServer.monitorClusterVersions.implOk 4107381706042795134
-axiom EtcdServer.monitorStorageVersion.implOk 11884928995537856705
+axiom EtcdServer.monitorClusterVersions.implOk 599856708815440474
+axiom EtcdServer.monitorStorageVersion.implOk 2193336940413278032
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -47,10 +47,10 @@ axiom addrClaim 2856782305012976628
 axiom addrUnclaimed 2113359852581772199
 axiom apimeta.GetItemsPtr.implOk 1115638559231312814
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
-axiom auth.authStore.AuthInfoFromTLS.implOk 2859306030530863391
-axiom auth.newTokenProviderJWT.implOk 12526832419594785697
-axiom auth.redactToken.implOk 4150915479411529971
-axiom auth.tokenSimple.genTokenPrefix.implOk 5511529976637345884
+axiom auth.authStore.AuthInfoFromTLS.implOk 11748689420694492150
+axiom auth.newTokenProviderJWT.implOk 11370079453935126760
+axiom auth.redactToken.implOk 3262202234311833198
+axiom auth.tokenSimple.genTokenPrefix.implOk 916713774326016444
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 10706046996366415799
 axiom binary.WriteUint8.wp_proof 11372365715591859142
@@ -176,7 +176,7 @@ axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 1670551392025689941
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 7515816131988535067
 axiom snap.Snapshotter.SaveDBFrom.implOk 2843780110358453859
-axiom storage.NewBackendQuota.wp_proof 12351858625663115798
+axiom storage.NewBackendQuota.wp_proof 1979199369621775706
 axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 7313071911312796577
 axiom streamKeyFromCtx.implOk 3818592315122126122
 axiom strings.SplitN.implOk 14213480280060764891
@@ -186,13 +186,13 @@ axiom tracing.Span.AddEvent.implOk 11530122510432381834
 axiom tracing.Span.End.implOk 2165501765544262579
 axiom tracing.Start.implOk 4985454044508198116
 axiom transport.NewTimeoutTransport.implOk 6930342132296555228
-axiom txn.WarnOfExpensiveRequest.implOk 15531335691030131429
-axiom txn.WarnOfFailedRequest.implOk 12490772162433190199
+axiom txn.WarnOfExpensiveRequest.implOk 1943092232971155070
+axiom txn.WarnOfFailedRequest.implOk 14051113520333916684
 axiom txnRequestStringer.String.implOk 2651989279566411066
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 4126585601368196186
+axiom v3rpc.logUnaryRequestStats.implOk 12082865847724202582
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
 axiom v3rpc.pbWatchResponseT_reg 10925499436656355134
 axiom wait.Jitter.implOk 12862567208245482866
