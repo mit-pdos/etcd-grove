@@ -56,9 +56,9 @@ theorem bcrypt.not_noCollisionBy_of_keyOf_eq {H : Nat → List w8 → List w8 �
 
 /-! ## The model -/
 
-/-- The model's hash: `"1"` if the key's fifth byte is `'1'`, else `"0"`. It separates `"w-pw1"` and `"w-pw2"`. -/
+/-- The model's hash: 31 bytes (bcrypt's length), all `.` but the last, `1` if the key's fifth byte is `'1'`, else `0`. It separates `"w-pw1"` and `"w-pw2"`. -/
 def bcrypt.modelHash (_cost : Nat) (_salt k : List w8) : List w8 :=
-  if k.getD 4 0 = (W8 49) then go!"1" else go!"0"
+  if k.getD 4 0 = (W8 49) then go!"..............................1" else go!"..............................0"
 
 /-- The last byte of a model hash's stored form. -/
 theorem bcrypt.record_modelHash_last {h : List w8} {cost : Nat} {salt k : List w8}
@@ -67,8 +67,8 @@ theorem bcrypt.record_modelHash_last {h : List w8} {cost : Nat} {salt k : List w
   subst e
   unfold bcrypt.record bcrypt.modelHash
   split
-  · rw [show (go!"1" : List w8) = [W8 49] from rfl]; simp
-  · rw [show (go!"0" : List w8) = [W8 48] from rfl]; simp
+  · rw [show (go!"..............................1" : List w8) = go!".............................." ++ [W8 49] from by decide, ← List.append_assoc]; simp
+  · rw [show (go!"..............................0" : List w8) = go!".............................." ++ [W8 48] from by decide, ← List.append_assoc]; simp
 
 /-- The model's verdict: the last byte is `'1'` exactly when the fifth byte of the password's key is. -/
 theorem bcrypt.verdictBy_modelHash {h p : List w8} {x : w8} {ok : Prop} (hx : h[h.length - 1]? = some x)
@@ -126,9 +126,9 @@ def bcrypt.GenerateFromPassword.model : val :=
         (If (App (Val bcrypt.modelBit)
               (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (Var "pw")))
           (Pair (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte))))
-              (Val #(go!"$2a$10$......................1"))) (Val #GoInterface.nil))
+              (Val #(go!"$2a$10$....................................................1"))) (Val #GoInterface.nil))
           (Pair (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte))))
-              (Val #(go!"$2a$10$......................0"))) (Val #GoInterface.nil))))))
+              (Val #(go!"$2a$10$....................................................0"))) (Val #GoInterface.nil))))))
 
 /-- **A model of `CompareHashAndPassword`**: no error iff the stored hash's last byte is `'1'` exactly when
 the fifth byte of the password's key is (an empty hash: no error), otherwise an `errors.New` error. -/
