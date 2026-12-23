@@ -50,7 +50,7 @@ theorem put_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗
-        txn.putRequestIsU r o ∗ pbUfValid etcdserverpb.PutRequest EtcdPb.putReqSchema r ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
+        txn.putRequestIsU r o ∗ putReqMarshalOk r o ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
         ⌜kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗
@@ -167,7 +167,7 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iclear Hr
   rw [show (pbPutRequestU (GF := GF)).recv r o = putReqRecvU r o from rfl]
   ihave #Hr := putReqRecvU_isU r o $$ Hrq
-  ihave #HrH := putReqRecvU_ufValid r o $$ Hrq
+  ihave #HrH := putReqRecvU_marshalOk r o $$ Hrq
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd

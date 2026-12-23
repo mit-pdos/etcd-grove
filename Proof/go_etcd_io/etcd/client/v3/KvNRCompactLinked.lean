@@ -54,7 +54,7 @@ theorem etcd_compactHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
   rw [show (pbCompactionRequestU (GF := GF)).recvOwn r o = compactReqRecvOwnU r o from rfl]
   icases compactReqRecvOwnU_own r o $$ Hown with ⟨%req, Hreq, %Ho⟩
-  obtain ⟨rfl, -, -⟩ := Ho
+  obtain ⟨rfl, -, Hsz⟩ := Ho
   iunfold etcdCompactSpec, etcdCompactSpecW at Hspec
   icases Hspec with ⟨%Hpre, #Hrv, Hk⟩
   obtain ⟨Hr1, Hph⟩ := Hpre
@@ -115,7 +115,7 @@ theorem etcd_compactHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       unfold compactReqIs
       iexists req
       iframe Hreq
-      ipureintro; exact ⟨rfl, Hph⟩
+      ipureintro; exact ⟨rfl, Hph, v3rpc.reqSize_of_grpc Hsz⟩
     inext
     iintro %resp %err ⟨Hlt, Hlg, Hrd, Hsr, Hout⟩
     irevert Hsr; rw [mvcc.api.revRd_false]; iintro Hsr
