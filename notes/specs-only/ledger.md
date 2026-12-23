@@ -66156,16 +66156,6 @@ both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
 
-- **Spec and defect.** Both contracts (`Proof/google_golang_org/grpc/InvDial.lean`) let `Build` return any error whose
-  `Error()` returns (the 2026-12-03 entry on their error arm, superseded here). grpc-go fails the RPC with that error's
-  text unprefixed, or with the error itself if it has a status, so `grpc.ClientConn.Invoke.wp_proof`, which says a
-  description of `handlerDescs` is the handler's, was false for a program with its own resolver.
-- **Evidence.** `examples/axiomcx/resolverbuild` panics; Lean proved it does not, on `f4bd5da9c21`
-  (`notes/axiom-review/resolver-build-error.md`).
-- **Change.** The `Build` post is `⌜err = nil⌝ ∗ grpcResolverBuilt res S` in both. `connBuilderOk_passthrough` takes a
-  non-empty endpoint. No spec's statement text changes; the third case of `exitIdleMode.specCore` (a failed `Build`)
-  is no longer reached and is kept.
-- **Decision.** Coordinator E, #101 7958663069 (`grpcResolverAt`) and 7958734360 (`connBuilderOk`).
 ### 2026-12-22, #102 item 5: the auth queries' store reads and their entry contract (branch `d4-authq-p2/2026-12-22`)
 
 `UserGet`, `UserList`, `RoleGet`, `RoleList` and `AuthStatus` through the apply thread with auth on. No existing spec was
@@ -66194,7 +66184,8 @@ false; each was too weak, or asked for more than its caller has. Go lines are `s
 - **`queryEntryOn.spec`** (new): `adminEntryOn.spec`'s counterpart for the queries, giving `authQueryAr` at the auth state the
   entry met. The gate and the read lent to the hook are asked only of the two queries that may take the batch lock.
 
-**Decision.** `rootPermOk` in `authInit`: approved by the coordinator. The rest: not yet reviewed by coordinator E.
+**Decision.** `rootPermOk` in `authInit`: approved by the coordinator. The definitions the 16 changed axioms reach: approved by coordinator E,
+#102 7969361095.
 
 **Open improvements**, not done: a contract for reads under the batch lock in place of `RbA := False`; one general clause of
 `authWAtHook` for its first and last; one name for the read transactions' triples (`authReadTxReads`), shared by
