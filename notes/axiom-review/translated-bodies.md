@@ -4,6 +4,7 @@
 written, so an axiom about such a function now claims something of a body one can read. Each was compared with its body for two
 defects: memory the body touches and the precondition does not own, and arguments on which the body is stuck.
 `reflect.*` is in `reflect-stuck.md` and `json.Marshal` in [json-marshal-token](json-marshal-token.md) (separate branches).
+The rows with a missing premise (F3 to F12, B1) were audited on their own, with trial proofs and what became of each: [missing-premises](missing-premises/README.md).
 
 **How known.** "Lean": checked by the kernel, file named. "read": from the Lean statements, the translated body and the Go
 source; nothing was proved. Only the first two rows are Lean. Every "not reachable" is read. The proposed texts at the end were
