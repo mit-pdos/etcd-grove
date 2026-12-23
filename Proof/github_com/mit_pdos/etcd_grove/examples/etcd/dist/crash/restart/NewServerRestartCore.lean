@@ -550,8 +550,8 @@ theorem NewServer.wp_proofRCore
   · iunfold bootCfgRO at Hcfgro
     icases Hcfgro with ⟨-, #H, -⟩
     iexact H
-  wp_apply h13 $$ [ClientURLs] as %cus ⟨ClientURLs, ⟨%cuss, Hcus, %Hcuss⟩⟩
-  · iframe ClientURLs; iframe #
+  wp_apply (h13 cfg.ClientURLs' U.client) as %cus ⟨%cuss, Hcus, %Hcuss⟩
+  · iframe #
   -- (prove-ps2-srvgoroutines, 2026-11-24) the attributes' URLs, read-only for good (`srvAttrsRO`)
   ipersist Hcus
   (try wp_auto)
@@ -593,7 +593,7 @@ theorem NewServer.wp_proofRCore
       pkg_id.github_com.prometheus.client_golang.prometheus $$ []
   · iPkgInit
   (try wp_auto)
-  wp_apply h7 $$ [$nodeID] as %ids2 ⟨nodeID, %Hids2⟩
+  wp_apply h7 as %ids2 %Hids2
   (try wp_auto)
   wp_apply wp_map_make1 (K := GoString) (V := GoString) as %lbl Hlbl
   wp_apply wp_mapInsert go.string lbl _ _ _ $$ [$Hlbl] as Hlbl
@@ -655,7 +655,8 @@ theorem NewServer.wp_proofRCore
   · iPkgInit
   ihave #Hmapkg : isPkgInit (PROP := IProp GF) pkg_id.math $$ []
   · iPkgInit
-  wp_apply h22 $$ [$minTTL] as %secs ⟨minTTL, %Hsecs⟩
+  (try wp_auto)
+  wp_apply h22 as %secs %Hsecs
   wp_apply h23 as %ceil %Hceil
   (try wp_auto)
   -- `int64(math.Ceil(...))`: the truncation, which fits (`wp_float64_to_int64`)

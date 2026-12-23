@@ -367,8 +367,7 @@ theorem moveRound.wp_proof
   ihave #Hcl := BigSepL2.bigSepL2_lookup (Φ := fun _ c ep => maintClient R c ep) hcl hep $$ Hready
   iunfold maintClient at Hcl
   icases Hcl with ⟨%m, #Hm, #Hrm⟩
-  wp_method_call
-  (try wp_auto)
+  wp_auto
   wp_apply wp_MoveLeader m ep ctx cd tg $$ [$Hlt $Pcli $Hrm $Hctx $Hce] as %resp %err Hlt
   wp_apply Hcancel
   cases err with

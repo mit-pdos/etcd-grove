@@ -109,10 +109,10 @@ theorem Client.wp_proof
     iapply HΦ; itrivial
   subst Hcerr
   -- the client's `KV`, at the cluster's view
-  ihave #Hms := membersAt_one (Gg := hG.goose_globalGS) ep Γ mid $$ Haddr
-  ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl [ep] (Classical.choice (wenv_nonempty (GF := GF) hne)) Γ $$ [Hnc Hnp Hms]
+  ihave #Hms := etcd_dist.membersAt_one (Gg := hG.goose_globalGS) ep Γ mid $$ Haddr
+  ihave ⟨%api, #Hkc⟩ := etcd_dist.kvClient_of_new cl [ep] (Classical.choice (wenv_nonempty (GF := GF) hne)) Γ $$ [Hnc Hnp Hms]
   · iframe #
-  ihave #HcliKV := kvClientAt_kv cl api [ep] (Classical.choice (wenv_nonempty (GF := GF) hne)) Γ $$ Hkc
+  ihave #HcliKV := etcd_dist.kvClientAt_kv cl api [ep] (Classical.choice (wenv_nonempty (GF := GF) hne)) Γ $$ Hkc
   wp_auto
   -- `pctx, pcancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)`
   wp_apply wp_Background
