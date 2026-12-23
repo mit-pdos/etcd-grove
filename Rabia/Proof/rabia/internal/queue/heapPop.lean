@@ -34,7 +34,7 @@ theorem heapPop.wp_proof
   ihave #Hsrt := pq_isSorter wp_Len wp_lt q $$ Hpkg
   icases pqOwn_len q xs $$ H with ⟨H, %Hl⟩
   wp_auto
-  wp_apply wp_Len q xs slice.nil $$ [$Hpkg $H] as H
+  wp_apply wp_pq_Len wp_Len q xs $$ [$Hpkg $H] as H
   have hpos : 0 < xs.length := List.length_pos_iff.mpr hne
   have hn : sint.nat (W64 xs.length - W64 1) = xs.length - 1 := by word
   have h0 : sint.nat (W64 0) = 0 := rfl

@@ -304,8 +304,6 @@ theorem Encoder.AppendKey.wp_proof
   rw [hset]
   wp_if_destruct
   · try wp_auto
-    wp_method_call
-    try wp_auto
     wp_apply (Encoder.AppendString.wp_proof wp_DecodeRuneInString) $$ [$Hb $Hcap] as %d'' ⟨%q', Hb, Hcap, -⟩
     try wp_auto
     wp_apply wp_slice_literal
@@ -327,8 +325,6 @@ theorem Encoder.AppendKey.wp_proof
     try wp_auto
     wp_apply wp_slice_append (V := w8) (t := go.byte) _ _ _ _ _ $$ [$Hb $Hcap $Hsl]
       as %d' ⟨Hb, Hcap, -⟩
-    try wp_auto
-    wp_method_call
     try wp_auto
     wp_apply (Encoder.AppendString.wp_proof wp_DecodeRuneInString) $$ [$Hb $Hcap] as %d'' ⟨%q', Hb, Hcap, -⟩
     try wp_auto

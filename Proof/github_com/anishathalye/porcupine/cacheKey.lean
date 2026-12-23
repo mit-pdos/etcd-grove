@@ -28,9 +28,6 @@ theorem cacheKey.wp_proof (wp_hash : bitset.hash.spec (GF := GF) (hG := hG)) :
     cacheKey.spec (GF := GF) (hG := hG) := fun σ S m lin ws dq k st t => by
   wp_start as ⟨#Heh, Hlin, Hst⟩
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply wp_hash $$ [$Hlin] as %h Hlin
   unfold isEqHash
   icases Heh with ⟨-, -, (%Hnil | #Hh)⟩

@@ -46,7 +46,12 @@ theorem Key.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Key.Msg) (bw : Loc) 
   wp_auto
   rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0, show W64 8 - W64 0 = W64 8 from rfl]
   ihave Hb := slice_array (GF := GF) b_ptr _ _ (by decide) $$ b
-  wp_apply encoding.binary.wp_LittleEndian_PutUint64 _ (zero_val (GoArray w8 8)).arr [] _ (by rfl) $$ [Hb] as Hb
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
+  wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint64 _ _ (zero_val (GoArray w8 8)).arr [] _ (by rfl) $$ [Hb] as Hb
   · simp only [List.append_nil]; iexact Hb
   simp only [List.append_nil]
   wp_apply wp_wire_Write $$ [$Hwr $HQ $Hw $Hb] as %nn %e ⟨Hw, Hb⟩
@@ -90,7 +95,12 @@ theorem Value.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Value.Msg) (bw : L
   wp_auto
   rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0, show W64 8 - W64 0 = W64 8 from rfl]
   ihave Hb := slice_array (GF := GF) b_ptr _ _ (by decide) $$ b
-  wp_apply encoding.binary.wp_LittleEndian_PutUint64 _ (zero_val (GoArray w8 8)).arr [] _ (by rfl) $$ [Hb] as Hb
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
+  wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint64 _ _ (zero_val (GoArray w8 8)).arr [] _ (by rfl) $$ [Hb] as Hb
   · simp only [List.append_nil]; iexact Hb
   simp only [List.append_nil]
   wp_apply wp_wire_Write $$ [$Hwr $HQ $Hw $Hb] as %nn %e ⟨Hw, Hb⟩
@@ -179,7 +189,12 @@ theorem Key.Unmarshal.wp_proof (t : Loc) (v0 : src.state.Key) (br : Loc) (rd : R
   · subst Hnil
     wp_auto
     have hl : data.length = 8 := by simpa using Hlen
-    wp_apply encoding.binary.wp_LittleEndian_Uint64 _ data _ [] hl $$ [Hb] as Hb
+    ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+    · iPkgInit
+    ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+    icases Hinit with ⟨#Hle, -⟩
+    wp_auto
+    wp_apply encoding.binary.wp_littleEndian_Uint64 _ _ data [] _ hl $$ [Hb] as Hb
     · simp only [List.append_nil]; iexact Hb
     wp_pure
     wp_auto
@@ -226,7 +241,12 @@ theorem Value.Unmarshal.wp_proof (t : Loc) (v0 : src.state.Value) (br : Loc) (rd
   · subst Hnil
     wp_auto
     have hl : data.length = 8 := by simpa using Hlen
-    wp_apply encoding.binary.wp_LittleEndian_Uint64 _ data _ [] hl $$ [Hb] as Hb
+    ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+    · iPkgInit
+    ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+    icases Hinit with ⟨#Hle, -⟩
+    wp_auto
+    wp_apply encoding.binary.wp_littleEndian_Uint64 _ _ data [] _ hl $$ [Hb] as Hb
     · simp only [List.append_nil]; iexact Hb
     wp_pure
     wp_auto

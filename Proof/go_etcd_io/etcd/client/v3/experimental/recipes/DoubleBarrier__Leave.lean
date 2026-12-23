@@ -35,8 +35,6 @@ set_option hygiene false in
 /-- Not the lowest waiter (`!isLowest`, with `len(resp.Kvs) == 1` and without): `b.myKey.Delete()`, the wait for the lowest's deletion, then the retry (`IH`). -/
 local macro "leave_not_lowest" : tactic => `(tactic| (
     (try wp_auto)
-    wp_method_call
-    wp_auto
     wp_apply wp_Delete _ st (key ++ go!"/") lo $$ [$(frameH `Hlt) $(frameH `Hek) $(frameH `Hkv) $(frameH `Hlo)] as %derr ⟨Hlt, Hek, Hres⟩
     · ipureintro; exact Hk
     ihave #Hres := leaveResult_of_delete _ st lo derr $$ Hres
@@ -321,8 +319,6 @@ theorem DoubleBarrier.Leave.wp_proof
   icases Hmk with ⟨Hmk, Hek, #Hkv, %Hk⟩
   try unfold ownEphemeralKV
   (try wp_auto)
-  wp_method_call
-  wp_auto
   wp_apply wp_Key $$ [$Hek] as Hek
   have Hwls : wl ∈ s' := by
     have := List.mem_of_getElem? Hwl; rw [Hkvs, List.mem_filter] at this; exact this.1
@@ -366,8 +362,6 @@ theorem DoubleBarrier.Leave.wp_proof
       subst Hdnil
       iclear HDel
       (try wp_auto)
-      wp_method_call
-      wp_auto
       wp_apply wp_Delete _ st (key ++ go!"/") lo $$ [$Hlt $Hek $Hkv $Hlo] as %err2 ⟨Hlt, Hek, Hres⟩
       · (try iframe Hlt)
         ipureintro; exact Hk

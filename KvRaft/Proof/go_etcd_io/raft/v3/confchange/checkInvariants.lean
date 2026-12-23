@@ -118,17 +118,12 @@ theorem confchange.checkInvariants.wp_proof
   ihave %Hdom0 := BigSepM2.bigSepM2_lookup_iff $$ Hprs
   have Hdom : ∀ k, (prs !! k).isSome ↔ (pvs !! k).isSome := Hdom0
   wp_auto
-  -- `cfg.Voters.IDs()`: the field out of the local copy, and back
-  icases (Access.access (A := iprop(cfg_ptr.[tracker.Config, go!"Voters"] ↦ cfg.Voters'))
-    (A' := iprop(cfg_ptr.[tracker.Config, go!"Voters"] ↦ cfg.Voters'))
-    (P := iprop(cfg_ptr ↦ cfg))) $$ cfg with ⟨Hf, Hback⟩
+  -- `cfg.Voters.IDs()`
   ihave %Hinnn := ownMap_not_nil _ _ _ $$ Hin
   icases ownIdsetC_split _ _ _ $$ Hout with ⟨Hout, %Hcout⟩
   ihave Hin := ownIdsetQ_map _ _ _ $$ Hin
-  wp_apply wp_JointConfig_IDs _ _ vin vout c.incoming c.outgoing _ dqc dqc Harr
-    $$ [$Hf $Hin $Hout] as %mref ⟨Hf, Hin, Hout, Hmref⟩
-  ihave cfg := Hback $$ Hf
-  wp_auto
+  wp_apply wp_JointConfig_IDs _ vin vout c.incoming c.outgoing dqc dqc Harr
+    $$ [$Hin $Hout] as %mref ⟨Hin, Hout, Hmref⟩
   wp_apply wp_slice_literal (V := GoMap) [mref, cfg.Learners', cfg.LearnersNext']
   isplitr
   · ipureintro; rfl

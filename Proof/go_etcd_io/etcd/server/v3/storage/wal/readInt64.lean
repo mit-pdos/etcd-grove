@@ -6,6 +6,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.readInt64
 public import Spec.io.ReadFull
 public import Spec.encoding.binary.ReadInt64LE
+public import Perennial.Proof.encoding.binary.Base
 
 @[expose] public section
 

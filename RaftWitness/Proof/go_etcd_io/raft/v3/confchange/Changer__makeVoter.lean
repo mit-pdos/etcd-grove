@@ -31,15 +31,12 @@ theorem confchange.Changer.makeVoter.wp_proof
     (wp_confchange_nilAwareDelete : confchange.nilAwareDelete.spec (GF := GF) (hG := hG))
     (wp_fmt_Errorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
     confchange.Changer.makeVoter.spec (GF := GF) (hG := hG) := by
-  intro p cfgp trk chg base s id dq Hmi
-  wp_start as ⟨Hp, Hw⟩
+  intro cfgp trk chg base s id Hmi
+  wp_start as Hw
   icases ownWork_elim _ _ _ _ _ $$ Hw with
     ⟨%cfg, %prs, %pvs, Hcfgp, Hc, Htrk, Hprs, %Hflags, %Hwt, Hnew⟩
   ihave %Hdom0 := BigSepM2.bigSepM2_lookup_iff $$ Hprs
   have Hdom : ∀ k, (prs !! k).isSome ↔ (pvs !! k).isSome := Hdom0
-  wp_auto
-  wp_method_call
-  wp_call
   wp_auto
   -- `pr := trk[id]`
   wp_apply wp_map_lookup1 $$ Htrk as Htrk
@@ -51,11 +48,10 @@ theorem confchange.Changer.makeVoter.wp_proof
       rw [← Hflags, flagsOf_mem]
       intro h; rw [← Hdom, Hlk] at h; cases h
     ihave Hw := ownWork_intro chg base cfgp trk s cfg prs pvs Hflags Hwt $$ Hcfgp Hc Htrk Hprs Hnew
-    wp_apply wp_Changer_initProgress c_ptr cfgp trk chg base s id false false _ Hid
+    wp_apply wp_Changer_initProgress cfgp trk chg base s id false false _ Hid
       (fun h => absurd h (by decide)) Hmi
-      $$ [$c $Hw] as ⟨c, Hw⟩
+      $$ [$Hw] as Hw
     iapply HΦ
-    iframe Hp
     simp only [makeVoterO, makeVoterM, ite_eq_right Hid]
     rw [ite_eq_right (fun h => Hid h.1)]
     simp only [ownWorkO]
@@ -80,7 +76,6 @@ theorem confchange.Changer.makeVoter.wp_proof
       wp_apply wp_fmt_Errorf $$ [$Hnil] as %e -
       · fmt_args_ok
       iapply HΦ
-      iframe Hp
       have Hc : id ∈ s.prs ∧ id = s.cfg.wit ∧ s.cfg.wit ≠ W64 0 := ⟨Hmem, Hw⟩
       simp only [makeVoterO, if_pos Hc, ownWorkO]
       ipureintro; intro h; cases h
@@ -114,7 +109,6 @@ theorem confchange.Changer.makeVoter.wp_proof
       · iexact Hl
       · iexact Hln
     iapply HΦ
-    iframe Hp
     have Hc : ¬ (id ∈ s.prs ∧ id = s.cfg.wit ∧ s.cfg.wit ≠ W64 0) := fun h => Hw ⟨h.2.1, h.2.2⟩
     simp only [makeVoterO, if_neg Hc, ownWorkO]
     isplitr; · itrivial

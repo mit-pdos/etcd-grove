@@ -54,13 +54,9 @@ theorem github_com.rs.zerolog.Event.Str.wp_proof
     unfold github_com.rs.zerolog.zerologInit
     icases Hi with ⟨-, -, -, #Henc, -, -⟩
     wp_auto
-    wp_method_call
-    try wp_auto
     wp_apply (github_com.rs.zerolog.internal.json.Encoder.AppendKey.wp_proof wp_DecodeRuneInString) $$ [$Hb $Hcap]
       as %d1 ⟨%q1, Hb, Hcap⟩
     · exact Hne
-    try wp_auto
-    wp_method_call
     try wp_auto
     wp_apply (github_com.rs.zerolog.internal.json.Encoder.AppendString.wp_proof wp_DecodeRuneInString) $$ [$Hb $Hcap]
       as %d2 ⟨%q2, Hb, Hcap, -⟩

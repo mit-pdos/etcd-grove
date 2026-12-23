@@ -74,9 +74,6 @@ theorem client.BufferClient.Write.wp_proofI
     · simp only [sp.Cmd.put]; iexact Hv
     ipureintro
     exact ⟨Hcid, Or.inl rfl, Hb.1, by word, by rw [hs]; exact Hb.2⟩
-  wp_method_call
-  wp_call
-  try wp_auto
   wp_apply wp_SendWrite bv.Client' γ γc γm cid N s key vsl v $$ [Hseq Hrest] as ⟨Hseq, Hsend⟩
   · iframe; iframe #
     isplitl [Hrest]
@@ -175,8 +172,6 @@ theorem client.BufferClient.Write.wp_proofI
   wp_method_call
   wp_call
   wp_auto
-  wp_method_call
-  wp_call
   ihave #Hbf := Hbv
   iStructNamed Hbf
   wp_auto

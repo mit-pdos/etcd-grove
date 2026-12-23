@@ -72,7 +72,7 @@ theorem leasingKV.wp_get_uncached
     wp_apply HDo $$ %ctx %cs %opv %o %lo [$Hlt $Hctx $HctxC $Hop $Hlo] as %r %err ⟨Hlt, #Hres⟩
     · ipureintro; exact Ho
     try wp_auto
-    wp_apply v3.OpResponse.wp_Get $$ [$Hcv $r] as r
+    wp_apply v3.OpResponse.wp_Get $$ [$Hcv]
     try wp_auto
     imod lkv_giveBack lkv γ pfx $$ [Hlkv Hloan Hrd Hlt Hrest] with Htok
     · iframe #; iframe

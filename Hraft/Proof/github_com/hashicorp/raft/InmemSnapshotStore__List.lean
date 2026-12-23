@@ -36,8 +36,6 @@ theorem github_com.hashicorp.raft.InmemSnapshotStore.List.wp_proof :
   wp_apply (lc := 2) wp_with_defer as %defer Hdefer
   imod qpool.borrow_lc snapPoolN γp _ ⊤ (by solve_ndisj) tid $$ [$Hlc1 $Hpool $Htok]
     with ⟨Hown, Hloan⟩
-  rw [method_unfold (t := go.GoType.PointerType InmemSnapshotStore.ty)]
-  wp_auto
   wp_apply (sync.RWMutex.wp_RLock (m.[InmemSnapshotStore, go!"RWMutex"]) (snapInv m)) $$ [$Hown]
     with ⟨Hrlocked, HP⟩
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc2 HP with HP
@@ -50,8 +48,6 @@ theorem github_com.hashicorp.raft.InmemSnapshotStore.List.wp_proof :
   isplitl []
   · ipureintro; rfl
   iintro %sl_ptr ⟨Hsl, -⟩
-  wp_auto
-  rw [method_unfold (t := go.GoType.PointerType InmemSnapshotStore.ty)]
   wp_auto
   wp_apply (sync.RWMutex.wp_RUnlock (m.[InmemSnapshotStore, go!"RWMutex"]) (snapInv m))
     $$ [$Hrlocked HP] with Hown

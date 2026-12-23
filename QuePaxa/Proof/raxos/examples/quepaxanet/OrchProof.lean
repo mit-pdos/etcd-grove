@@ -229,7 +229,7 @@ theorem Configure.wp_proofOf [log.Assumptions]
   iunfold quepaxa_dist.deployRepr at Hd
   icases Hd with ⟨#Hsv, #Hcv⟩
   wp_auto
-  wp_apply Conf.String.wp_proof conf_ptr c $$ [$conf] as %str conf
+  wp_apply Conf.String.wp_proof c as %str -
   wp_bind (App (Val (GoInstruction (CompositeLiteral _))) (Val (LiteralValueV _)))
   iapply wp_slice_literal (V := GoInterface) (t := go.any)
     [interface.mkOk go.string #(go!"quepaxanet: configuration: " ++ str)]
@@ -264,7 +264,7 @@ theorem Configure.wp_proofOf [log.Assumptions]
     wp_for
     try wp_auto
     rw [← hmmF]
-    wp_apply Conf.encode.wp_proof conf_ptr c hc.valid $$ [$conf] as %b ⟨conf, Hb⟩
+    wp_apply Conf.encode.wp_proof c hc.valid as %b Hb
     wp_apply sendConf.wp_proofOf wp_Read wp_Write wp_Close wp_ReadFull wp_Dial γ _ c hc b
       $$ [$Hpr $Hconf $Hb] as %ok -
     cases ok
@@ -309,7 +309,7 @@ theorem Configure.wp_proofOf [log.Assumptions]
     wp_for
     try wp_auto
     rw [← hmmF]
-    wp_apply Conf.encode.wp_proof conf_ptr c hc.valid $$ [$conf] as %b ⟨conf, Hb⟩
+    wp_apply Conf.encode.wp_proof c hc.valid as %b Hb
     wp_apply sendConf.wp_proofOf wp_Read wp_Write wp_Close wp_ReadFull wp_Dial γ _ c hc b
       $$ [$Hpr $Hconf $Hb] as %ok -
     cases ok

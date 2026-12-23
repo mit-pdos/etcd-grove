@@ -1,6 +1,6 @@
 /-
 **The client's linked calls, as hypotheses** (the import tiers, 2026-11-18): the statements of
-`ClientPutGet.lean`'s calls through `New`'s client (`client_Get_st`, `client_Put_st`, ...) and of
+`ClientPutGet.lean`'s calls on the `*kv` of `New`'s client (`client_Get_st`, `client_Put_st`, ...) and of
 `Results.lean`'s `client_range_any`, each as `<name>.law : Prop`, which a function's proof takes as a
 hypothesis instead of importing those linking modules; `<name>_law_holds` (`ClientPutGet.lean`) proves
 it, and the `Link`s pass it. Also `ClientPutGet.lean`'s lemmas that use no linked result
@@ -79,14 +79,14 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- `client_Get_st`'s statement (`ClientPutGet.lean`, a linking module), as a hypothesis of the
 proofs that use it (the import tiers); `client_Get_st_law_holds` proves it. -/
 abbrev client_Get_st.law : Prop :=
-  ∀ (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+  ∀ (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice) (Q : KVState → IProp GF)
       (hsz : opSizeOk (opGetModel key [])),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isNewClient cl (ms.map SrvAt.addr) V ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAt api (ms.map SrvAt.addr) ∗
           ([∗list] x ∈ ms, kvRegsAt x) ∗ ([∗list] x ∈ ms, srvStart x) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
           □ ([∧list] x ∈ ms, ⌜Q = fun _ => iprop(True)⌝ ∨ kvReadAu x.γr.kv Q)) }}
-        (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
             go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗
             □ Q σ ∗ ⌜m.kvs = σ.kvs.filter (fun v => decide (v.key = key)) ∧
@@ -96,14 +96,14 @@ abbrev client_Get_st.law : Prop :=
 /-- `client_Put_st`'s statement (`ClientPutGet.lean`, a linking module), as a hypothesis of the
 proofs that use it (the import tiers); `client_Put_st_law_holds` proves it. -/
 abbrev client_Put_st.law : Prop :=
-  ∀ (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+  ∀ (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
       (Q : KVState → IProp GF) (hsz : opSizeOk (opPutModel key val [])),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isNewClient cl (ms.map SrvAt.addr) V ∗ clientWriteOnce cl (ms.map SrvAt.addr) ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAt api (ms.map SrvAt.addr) ∗ writeOnce api (ms.map SrvAt.addr) ∗
           ([∗list] x ∈ ms, kvRegsAt x) ∗ ([∗list] x ∈ ms, srvApi.kvLogLb x.E.γs []) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
           ([∧list] x ∈ ms, kvOpAu1 x.γr.kv (.put (putKeyOp key val)) Q)) }}
-        (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
             go!"Put")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #val)) (Val #sl))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : PutRespM) (σ : KVState), putRespMsg resp m ∗ Q σ ∗
             ⌜m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1)⌝) ∨
@@ -112,14 +112,14 @@ abbrev client_Put_st.law : Prop :=
 /-- `client_Delete_st`'s statement (`ClientPutGet.lean`, a linking module), as a hypothesis of the
 proofs that use it (the import tiers); `client_Delete_st_law_holds` proves it. -/
 abbrev client_Delete_st.law : Prop :=
-  ∀ (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+  ∀ (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice) (Q : KVState → IProp GF)
       (hsz : opSizeOk (opDeleteModel key [])),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isNewClient cl (ms.map SrvAt.addr) V ∗ clientWriteOnce cl (ms.map SrvAt.addr) ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAt api (ms.map SrvAt.addr) ∗ writeOnce api (ms.map SrvAt.addr) ∗
           ([∗list] x ∈ ms, kvRegsAt x) ∗ ([∗list] x ∈ ms, srvApi.kvLogLb x.E.γs []) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
           ([∧list] x ∈ ms, kvOpAu1 x.γr.kv (.deleteRange (txn.deleteOpOf key [] false)) Q)) }}
-        (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
             go!"Delete")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : DelRespM) (σ : KVState), delRespMsg resp m ∗ Q σ ∗
             ⌜m.deleted = W64 ((rangeIn σ.kvs (txn.deleteOpOf key [] false)).length : Int) ∧
@@ -131,11 +131,11 @@ abbrev client_Delete_st.law : Prop :=
 /-- `client_Txn_st`'s statement (`ClientPutGet.lean`, a linking module), as a hypothesis of the
 proofs that use it (the import tiers); `client_Txn_st_law_holds` proves it. -/
 abbrev client_Txn_st.law : Prop :=
-  ∀ (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+  ∀ (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isNewClient cl (ms.map SrvAt.addr) V ∗ clientWriteOnce cl (ms.map SrvAt.addr) ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAt api (ms.map SrvAt.addr) ∗ writeOnce api (ms.map SrvAt.addr) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd) }}
-        (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
             go!"Txn")) (Val #(GoInterface.ok ci)))
       {{ (t : GoInterface), RET #t; levelTok 0 ∗ (∃ tp : Loc,
           ⌜t = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty) #tp⌝ ∗
@@ -164,16 +164,15 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- `client_Put_kv`'s statement (`ClientPutGet.lean`, a linking module), as a hypothesis of the
 proofs that use it (the import tiers); `client_Put_kv_law_holds` proves it. -/
 abbrev client_Put_kv.law : Prop :=
-  ∀ (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
+  ∀ (api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
       (Q : KVState → IProp GF) (hsz : opSizeOk (opPutModel key val [])),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□ GoInterface.ok (kvIfaceOf api) ∗
-          isKv api γ dup ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isKv api γ dup ∗
           ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
           □?dup (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ (kvOpStep (.put (putWireOf (opPutModel key val []))) σ) ∗ ⌜kvRoom σ⌝,
               COMM Q σ }>)) }}
-        (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
             go!"Put")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #val)) (Val #sl))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : PutRespM) (σ : KVState), putRespMsg resp m ∗ Q σ ∗
             ⌜m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧
@@ -184,11 +183,10 @@ abbrev client_Put_kv.law : Prop :=
 /-- `client_Compact_kv`'s statement (`ClientPutGet.lean`, a linking module), as a hypothesis of the
 proofs that use it (the import tiers); `client_Compact_kv_law_holds` proves it. -/
 abbrev client_Compact_kv.law : Prop :=
-  ∀ (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
+  ∀ (api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (rev : w64) (hr : 1 ≤ sint.Z rev),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□ GoInterface.ok (kvIfaceOf api) ∗
-          isKv api γ dup ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ kvRevLbZ γ (sint.Z rev + γ.cret)) }}
-        (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isKv api γ dup ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ kvRevLbZ γ (sint.Z rev + γ.cret)) }}
+        (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
             go!"Compact")) (Val #(GoInterface.ok ci))) (Val #rev)) (Val #slice.nil))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ m : CompactRespM, compactRespMsg resp m) ∨
             (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err)) }}
@@ -196,13 +194,12 @@ abbrev client_Compact_kv.law : Prop :=
 /-- `client_Get_kv`'s statement (`ClientPutGet.lean`, a linking module), as a hypothesis of the
 proofs that use it (the import tiers); `client_Get_kv_law_holds` proves it. -/
 abbrev client_Get_kv.law : Prop :=
-  ∀ (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
+  ∀ (api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (key : GoString) (rev : w64) (sl : GoSlice)
       (Q : KVState → IProp GF) (hsz : opSizeOk (opGetModel key [withRevM rev])),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□ GoInterface.ok (kvIfaceOf api) ∗
-          isKv api γ dup ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [withRevM rev] ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isKv api γ dup ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [withRevM rev] ∗
           kvReadAu γ Q) }}
-        (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
             go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗
             □ Q σ ∗ ⌜sint.Z rev ≤ (σ.rev : Int) ∧

@@ -89,9 +89,8 @@ theorem grpc.serverTransportStream.SendHeader.wp_proof
   cases hs
   · -- the header was not sent: mark it, `md.Len()` is `0`, `writeHeaderLocked`
     (try wp_auto)
-    wp_apply (wp_Len md_ptr (DFrac.own 1) map.nil ∅ (DFrac.own 1)) $$ [md] as md
-    · iframe
-      ileft; ipureintro; exact ⟨rfl, rfl⟩
+    wp_apply (wp_Len map.nil ∅ (DFrac.own 1)) $$ [] as -
+    · ileft; ipureintro; exact ⟨rfl, rfl⟩
     rw [GMap.map_size_empty]
     (try wp_auto)
     wp_apply (wp_writeHeaderLocked s t Svc Ps sc γ csub ci cd dq (DFrac.own 1) Q)

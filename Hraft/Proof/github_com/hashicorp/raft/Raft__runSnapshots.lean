@@ -131,7 +131,7 @@ theorem github_com.hashicorp.raft.Raft.runSnapshots.wp_proof
     icases Herr with (%Herr | #Herr | #Herr | %Herr)
     · subst Herr
       repeat' (first | wp_if_destruct | wp_auto)
-      wp_apply snapFut.wp_uf_respond wp_respond f (fun _ => iprop(True)) interface.nil $$ [Hresp] as -
+      wp_apply wp_respond (f.[userSnapshotFuture, go!"deferError"]) (fun _ => iprop(True)) interface.nil $$ [Hresp] as -
       · ileft; iframe
       wp_for_post
       iframe
@@ -143,7 +143,7 @@ theorem github_com.hashicorp.raft.Raft.runSnapshots.wp_proof
       wp_apply snapProof.wp_Is_errorString _ x eNN $$ [$HeNN] as %b2 -
       cases b2 <;> wp_auto
       all_goals
-        wp_apply snapFut.wp_uf_respond wp_respond f (fun _ => iprop(True)) _ $$ [Hresp] as -
+        wp_apply wp_respond (f.[userSnapshotFuture, go!"deferError"]) (fun _ => iprop(True)) _ $$ [Hresp] as -
         · ileft; iframe
         wp_for_post
         iframe
@@ -158,7 +158,7 @@ theorem github_com.hashicorp.raft.Raft.runSnapshots.wp_proof
       wp_apply snapProof.wp_Is_raftErr _ _ (GoInterface.ok ex) eNN $$ [$Herr $HeNN] as %b2 -
       cases b2 <;> wp_auto
       all_goals
-        wp_apply snapFut.wp_uf_respond wp_respond f (fun _ => iprop(True)) (GoInterface.ok ex) $$ [Hresp] as -
+        wp_apply wp_respond (f.[userSnapshotFuture, go!"deferError"]) (fun _ => iprop(True)) (GoInterface.ok ex) $$ [Hresp] as -
         · ileft; iframe
         wp_for_post
         iframe

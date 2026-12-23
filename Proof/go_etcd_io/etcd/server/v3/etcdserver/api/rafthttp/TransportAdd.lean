@@ -137,8 +137,8 @@ theorem rafthttp.Transport.AddPeer_core
   ihave #Hv2 : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v2stats $$ []
   · iPkgInit
-  wp_apply hIDStringPtr _ _ _ $$ [id] as %ids ⟨id, -⟩
-  · iexact id
+  (try wp_auto)
+  wp_apply hIDStringPtr as %ids -
   iunfold trStats at Hts
   icases Hts with ⟨%ls', #Hls', #Hlsi, Hlsf⟩
   ihave %Hlseq := typedPointsto_agree_wand _ _ _ _ _ $$ Hls Hls'
@@ -167,8 +167,7 @@ theorem rafthttp.Transport.AddPeer_core
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%vrtt, #Hrtt, %Hrttl⟩, -⟩
   repeat' (first_callee
-    | "String" => (wp_apply hIDStringPtr _ _ _ $$ [id] as %_ ⟨id, %Hids⟩; iexact id; subst Hids)
-    | "String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ ⟨-, %Hids⟩; iframe #; subst Hids)
+    | "String" => (wp_apply hIDStringPtr as %_ %Hids; subst Hids)
     | "rafthttp.addPeerToProber" => (wp_apply (hProber _ _ _ _ _ _ _ _ Hne Hpl (Hidu _) Hrttl) $$ [Hus] as Hus; (iframe Hus; try iframe #))
     | "zap.String" => (wp_apply hZString as %_ -)
     | "zap.Strings" => (wp_apply hZStrings _ us as %_ -)
@@ -311,8 +310,7 @@ theorem rafthttp.Transport.AddRemote_core
   imod trStop_add_remote Rh R γs L pm rm PM RM (id :: T) id g hr $$ Hst Hg Hgstop with Hg
   (try wp_auto)
   repeat' (first_callee
-    | "String" => (wp_apply hIDStringPtr _ _ _ $$ [id] as %_ ⟨id, -⟩; iexact id)
-    | "String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #)
+    | "String" => (wp_apply hIDStringPtr as %_ -)
     | "zap.String" => (wp_apply hZString as %_ -)
     | "zap.Strings" => (wp_apply hZStrings _ us as %_ -)
     | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr; (ipureintro; rfl);

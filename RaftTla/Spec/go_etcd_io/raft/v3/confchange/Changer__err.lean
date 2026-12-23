@@ -25,10 +25,10 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- `err(e)` returns `(Config{}, nil, e)`. -/
 abbrev confchange.Changer.err.spec : Prop :=
-  ∀ (p : Loc) (chg : confchange.Changer) (err : GoInterface) (dq : DFrac),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg }}
-    (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"err")) (Val #err))
-  {{ (cfg : tracker.Config), RET (PairV (PairV #cfg #(map.nil : GoMap)) #err); p ↦{dq} chg }}
+  ∀ (chg : confchange.Changer) (err : GoInterface),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange }}
+    (App (Val (chg @!! confchange.Changer.ty @!! go!"err")) (Val #err))
+  {{ (cfg : tracker.Config), RET (PairV (PairV #cfg #(map.nil : GoMap)) #err); True }}
 
 end spec
 

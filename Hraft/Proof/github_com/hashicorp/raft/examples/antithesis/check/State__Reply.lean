@@ -113,8 +113,6 @@ theorem State.Reply.wp_proof
   iStructNamed Hp
   unfold State.reply at Ho
   wpx
-  wp_method_call
-  try wp_auto
   wp_apply wp_has g.Ready' s.ready n $$ [HReady]
   · iexact HReady
   wpx
@@ -354,8 +352,6 @@ theorem State.Reply.wp_proof
   · -- timeoutnow
     simp only [beq_self_eq_true, if_true] at Ho
     wpx
-    wp_method_call
-    try wp_auto
     wp_apply wp_has g.Tn' s.tn n $$ [HTn]
     · iexact HTn
     wpx

@@ -43,9 +43,6 @@ theorem txn.RangeSecObserve.wp_proof
   wp_method_call
   wp_call
   (try wp_auto)
-  wp_method_call
-  wp_call
-  (try wp_auto)
   wp_apply wp_float64_div as %_ -
   (try wp_auto)
   wp_apply hFB as %fb %Hfb

@@ -988,9 +988,6 @@ theorem Exec.strongconnect.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt
                 wp_auto
                 simp only [hnn, _root_.decide_false, Bool.not_false]
                 wp_auto
-                wp_method_call
-                wp_call
-                wp_auto
                 wp_apply time.Time.IsZero.wp_proofAny as %bz _
                 cases bz
                 · wp_auto
@@ -1058,9 +1055,6 @@ theorem Exec.strongconnect.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt
           · ihave %hnn := typedPointsto_not_null _ _ _ $$ Hg
             wp_auto
             simp only [hnn, _root_.decide_false, Bool.not_false]
-            wp_auto
-            wp_method_call
-            wp_call
             wp_auto
             wp_apply time.Time.IsZero.wp_proofAny as %bz _
             cases bz
@@ -1316,19 +1310,10 @@ theorem Exec.strongconnect.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt
               wp_auto
               imod machineClockLb_min with #Hmclk
               wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn _
-              wp_method_call
-              wp_call
-              wp_auto
               wp_apply time.Time.IsZero.wp_proofAny as %bz _
               cases bz
               · wp_auto
-                wp_method_call
-                wp_call
-                wp_auto
                 wp_apply time.Time.wp_Sub as %d _
-                wp_method_call
-                wp_call
-                wp_auto
                 wp_apply time.Time.wp_Sub as %d2 _
                 wp_apply wp_slice_literal (V := GoInterface) _
                 isplitr
@@ -1341,9 +1326,6 @@ theorem Exec.strongconnect.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt
                 simp only [lbTimes]
                 iapply Hgclose $$ %tn %g.blockStartTime' Hg
               · wp_auto
-                wp_method_call
-                wp_call
-                wp_auto
                 wp_apply time.Time.wp_Sub as %d2 _
                 wp_apply wp_slice_literal (V := GoInterface) _
                 isplitr

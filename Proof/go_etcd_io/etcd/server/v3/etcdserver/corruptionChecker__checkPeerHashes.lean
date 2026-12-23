@@ -152,12 +152,12 @@ theorem corruptionChecker.checkPeerHashes.wp_proof
       wp_if_destruct
       · (try wp_auto)
         wp_apply hZInt as %f1 -
-        wp_apply hIDStringP $$ [leaderID] as %s1 ⟨leaderID, -⟩
-        · iframe #; iframe leaderID
+        (try wp_auto)
+        wp_apply hIDStringP as %s1 -
         wp_apply hZString as %f2 -
         iStructNamed peerInfo
-        wp_apply hIDStringP $$ [] as %s2 -
-        · iframe #
+        (try wp_auto)
+        wp_apply hIDStringP as %s2 -
         wp_apply hZString as %f3 -
         wp_apply hZString as %f4 -
         wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2, f3, f4]
@@ -223,12 +223,12 @@ theorem corruptionChecker.checkPeerHashes.wp_proof
           $$ [$Hasl] as %rs -
         (try wp_auto)
         wp_apply hZInt as %f1 -
-        wp_apply hIDStringP $$ [leaderID] as %s1 ⟨leaderID, -⟩
-        · iframe #; iframe leaderID
+        (try wp_auto)
+        wp_apply hIDStringP as %s1 -
         wp_apply hZString as %f2 -
         iStructNamed peerInfo
-        wp_apply hIDStringP $$ [] as %s2 -
-        · iframe #
+        (try wp_auto)
+        wp_apply hIDStringP as %s2 -
         wp_apply hZString as %f3 -
         wp_apply hZString as %f4 -
         wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2, f3, f4]

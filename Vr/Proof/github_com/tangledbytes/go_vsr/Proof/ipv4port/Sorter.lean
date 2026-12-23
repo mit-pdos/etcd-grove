@@ -87,8 +87,6 @@ theorem ipv4port.ByLess.sorter.wp_proof (wp_Less : ipv4port.IPv4Port.Less.spec (
     · ipureintro; exact hb
     rw [if_pos ⟨hi, by word⟩]
     wp_auto
-    wp_method_call
-    wp_call
     wp_apply (wp_load_slice_index _ _ _ _ _ hi) $$ [$Hsl] as Hsl
     · ipureintro; exact ha
     wp_apply wp_Less a b sa sb $$ [$Hpa $Hpb]

@@ -24,7 +24,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions]
 
 theorem rafthttp.addRemoteFromRequest.wp_proof
-    (hHeaderGetPtr : http.HeaderGetPtr_spec (GF := GF))
+    (hHeaderGet : http.HeaderGet_spec (GF := GF))
     (hIDFrom : types.IDFromString.spec (GF := GF) (hG := hG))
     (hSplit : _root_.Perennial.strings.Split.spec (GF := GF) (hG := hG)) :
     rafthttp.addRemoteFromRequest.spec (GF := GF) (hG := hG) := by
@@ -34,7 +34,7 @@ theorem rafthttp.addRemoteFromRequest.wp_proof
   icases HR with ⟨-, -, ⟨%hm, %hs, #HHm, #Hhs, %Hview⟩, -, -, -, -⟩
   obtain ⟨f, Hf, Hfm, Hfne, Hfu⟩ := fromOkAt_view Rh lid R.hdr hs Hview Hfrom
   wp_auto
-  wp_apply hHeaderGetPtr _ hm hs _ $$ []
+  wp_apply hHeaderGet hm hs _ $$ []
   · iframe #
   ihave #Htyp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
@@ -42,7 +42,7 @@ theorem rafthttp.addRemoteFromRequest.wp_proof
   obtain ⟨hfid, hferr⟩ := Hid f Hf
   subst hfid hferr
   wp_auto
-  wp_apply hHeaderGetPtr _ hm hs _ $$ []
+  wp_apply hHeaderGet hm hs _ $$ []
   · iframe #
   (try wp_auto)
   wp_if_destruct

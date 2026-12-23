@@ -143,8 +143,6 @@ theorem MemoryStorage.Append.wp_proof
     omega
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold memstorageInv at Hinv
@@ -291,8 +289,6 @@ theorem MemoryStorage.Append.wp_proof
       simp only [named, memPhys]
       iframe # ∗
       ipureintro; exact ⟨Hd0i, Hd0t'⟩
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hf' Hlog_inv Hen_inv Hcp_inv Hsx_inv Hsl_inv Hsn_inv Hlk_inv]
     · unfold memstorageInv
       iexists p, (ents.take (k - uint.nat p.index' - 1) ++ e0 :: rest), M2, sv
@@ -325,8 +321,6 @@ theorem MemoryStorage.Append.wp_proof
       simp only [named, memPhys]
       iframe # ∗
       ipureintro; exact ⟨Hd0i, Hd0t'⟩
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hf' Hlog_inv Hen_inv Hcp_inv Hsx_inv Hsl_inv Hsn_inv Hlk_inv]
     · unfold memstorageInv
       iexists p, (ents.take (k - uint.nat p.index' - 1) ++ e0 :: rest), M2, sv

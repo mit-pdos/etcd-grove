@@ -38,8 +38,6 @@ theorem MemoryStorage.Compact.wp_proof
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold memstorageInv at Hinv
@@ -87,8 +85,6 @@ theorem MemoryStorage.Compact.wp_proof
   rw [Hd0i]
   wp_if_destruct
   · -- `ErrCompacted`: nothing changes
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hd_inv Hlk_inv HhardState Hents_f
       Hents_cap Hcs_firstIndex Hcs_lastIndex Hcs_entries Hcs_term Hcs_snapshot Hcb Hbd Hsq]
     · inext
@@ -264,8 +260,6 @@ theorem MemoryStorage.Compact.wp_proof
     refine ⟨by have := Hcok1.1; simp only; omega, by simp only; omega, HtermL⟩
   imod ghostVar_update_halves (entryID.mk e.Term' ci) γs.cb _ _ $$ Hcb Hcbt with ⟨Hcb, Hcbt⟩
   imod mono_nat_own_update (uint.Z ci).toNat (by omega) $$ Hbd with ⟨Hbd, -⟩
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hd_inv Hlk_inv HhardState_1
     Hents_f_1 Hes'_cap Hcs_firstIndex_1 Hcs_lastIndex_1 Hcs_entries_1 Hcs_term_1 Hcs_snapshot_1
     Hcb Hbd Hsq]

@@ -53,8 +53,7 @@ theorem replica.Replica.onCommit.wp_proof (H : replica.Hyps (GF := GF) (hG := hG
   unfold replica.repInv
   iNamed Hinv
   wp_auto
-  wp_apply (H.wp_String_ptr from_ptr (DFrac.own 1) src) $$ [«from»] as «from»
-  · iexact «from»
+  wp_apply (H.wp_String src)
   wp_log
   wp_if_destruct
   rotate_left
@@ -147,14 +146,10 @@ theorem replica.Replica.onCommit.wp_proof (H : replica.Hyps (GF := GF) (hG := hG
     list_elem lg (uint.nat le) as ex
     have hlk : lg[sint.nat i - 1]? = some ex := by
       rw [show sint.nat i - 1 = uint.nat le by word]; exact Hex_lookup
-    wp_method_call
-    wp_auto
     wp_apply (H.wp_OpAt _ DFrac.discard lg i ex (by word) hlk) $$ [Hlog]
     · iexact Hlog
     iintro -
     wp_log
-    wp_method_call
-    wp_auto
     wp_apply (H.wp_OpAt _ DFrac.discard lg i ex (by word) hlk) $$ [Hlog]
     · iexact Hlog
     iintro -
@@ -177,13 +172,9 @@ theorem replica.Replica.onCommit.wp_proof (H : replica.Hyps (GF := GF) (hG := hG
         have h := hf _ (List.mem_singleton_self _)
         exact VsrModel.committedBy_prefix s _ _ _ (VsrReplica.take_prefix_of_le lg hile) h)
       $$ Hsize Hsys Hrep Hcom1 with ⟨Hrep, #Hci⟩
-    wp_method_call
-    wp_auto
     wp_apply (H.wp_ClientIDAt _ DFrac.discard lg i ex (by word) hlk) $$ [Hlog]
     · iexact Hlog
     iintro -
-    wp_auto
-    wp_method_call
     wp_auto
     wp_apply (H.wp_RequestIDAt _ DFrac.discard lg i ex (by word) hlk) $$ [Hlog]
     · iexact Hlog

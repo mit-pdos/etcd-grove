@@ -34,7 +34,7 @@ theorem heapInit.wp_proof
   ihave #Hsrt := pq_isSorter wp_Len wp_lt q $$ Hpkg
   icases pqOwn_len q _ $$ H with ⟨H, %Hl⟩
   wp_auto
-  wp_apply wp_Len q xs slice.nil $$ [$Hpkg $H] as H
+  wp_apply wp_pq_Len wp_Len q xs $$ [$Hpkg $H] as H
   simp only [pqIface_eq]
   ihave HI : (∃ (iv : w64) (xs' : List ObjV),
       "i" ∷ i_ptr ↦ iv ∗ "H" ∷ pqOwn q xs' ∗

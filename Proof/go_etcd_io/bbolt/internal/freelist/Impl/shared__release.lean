@@ -152,8 +152,6 @@ theorem shared.release.wp_proof (I : FLImpl (GF := GF)) (hMS : I.MergeSpansSpec)
   rw [Hgh]
   have HL := flatIds_keys_filter fl.pending keys txid (fun k => (Hkset k).trans (Hdom k)) Hknodup
   obtain ⟨Hnd, Hge, Hlen, Hfree, Hpend, Halloc, Hwf', Hc'⟩ := release_ok Hok.2 HL
-  wp_method_call
-  wp_call
   try wp_auto
   unfold FLImpl.iface
   try wp_auto

@@ -31,12 +31,11 @@ variable [package_sem : go_etcd_io.raft.v3.confchange.Assumptions]
 
 /-- (internal) Tracks the new peer `id`, a voter or a learner. -/
 def Changer.initProgress.spec : Prop :=
-  ∀ (p : Loc) (dqp : DFrac) (chg : go_etcd_io.raft.v3.confchange.Changer) (B : Base)
+  ∀ (chg : go_etcd_io.raft.v3.confchange.Changer) (B : Base)
     (cfgp : Loc) (trk : GoMap) (m : Membership) (id : w64) (isLearner : Bool),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dqp} chg ∗ ccWork B cfgp trk m ∗ ⌜BaseOf chg B⌝ ∗ ⌜id ∉ m.ids⌝ }}
-    (App (App (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.raft.v3.confchange.Changer.ty @!! go!"go.etcd.io/raft/v3/confchange.initProgress")) (Val #cfgp)) (Val #trk)) (Val #id)) (Val #isLearner))
-  {{ RET #(); p ↦{dqp} chg ∗
-      ccWork B cfgp trk (if isLearner then { m with learners := m.learners ∪ {[id]} }
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ ccWork B cfgp trk m ∗ ⌜BaseOf chg B⌝ ∗ ⌜id ∉ m.ids⌝ }}
+    (App (App (App (App (Val (chg @!! go_etcd_io.raft.v3.confchange.Changer.ty @!! go!"go.etcd.io/raft/v3/confchange.initProgress")) (Val #cfgp)) (Val #trk)) (Val #id)) (Val #isLearner))
+  {{ RET #(); ccWork B cfgp trk (if isLearner then { m with learners := m.learners ∪ {[id]} }
         else { m with voters := m.voters ∪ {[id]} }) }}
 
 end spec

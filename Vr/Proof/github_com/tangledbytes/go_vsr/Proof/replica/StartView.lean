@@ -54,8 +54,7 @@ theorem replica.Replica.onStartView.wp_proof (H : replica.Hyps (GF := GF) (hG :=
   unfold replica.repInv
   iNamed Hinv
   wp_auto
-  wp_apply (H.wp_String_ptr src_ptr (DFrac.own 1) src) $$ [src] as src
-  · iexact src
+  wp_apply (H.wp_String src)
   wp_log
   wp_if_destruct
   · -- an old view
@@ -210,13 +209,9 @@ theorem replica.Replica.onStartView.wp_proof (H : replica.Hyps (GF := GF) (hG :=
     list_elem logs (uint.nat i - 1) as ei
     have hlk : logs[sint.nat i - 1]? = some ei := by
       rw [show sint.nat i - 1 = uint.nat i - 1 by word]; exact Hei_lookup
-    wp_method_call
-    wp_auto
     wp_apply (H.wp_ClientIDAt ev.Logs' DFrac.discard logs i ei (by word) hlk) $$ [Hlogs]
     · iexact Hlogs
     iintro -
-    wp_auto
-    wp_method_call
     wp_auto
     wp_apply (H.wp_RequestIDAt ev.Logs' DFrac.discard logs i ei (by word) hlk) $$ [Hlogs]
     · iexact Hlogs
@@ -279,8 +274,8 @@ theorem replica.Replica.onStartView.wp_proof (H : replica.Hyps (GF := GF) (hG :=
       icases ownSlice_elem_acc (sint.Z (vf.state'.ViewNumber' % W64 n)) pm _ _ ms (by word)
         (by rw [hvfV, show (sint.Z (ev.ViewNum' % W64 n)).toNat = uint.nat (ev.ViewNum' % W64 n)
           by word]; exact Hpm_lookup) $$ Hms with ⟨#Hel, -⟩
-      wp_apply (H.wp_String_ptr _ _ pm) $$ [Hel] as -
-      · iexact Hel
+      wp_auto
+      wp_apply (H.wp_String pm)
       wp_log
       wp_for_post
       iframe

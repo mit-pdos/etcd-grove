@@ -58,8 +58,7 @@ theorem tracker.ProgressTracker.ConfState.wp_proof
     have := size_le_of_sub_dom s prs (by rw [Hdom]; exact hs)
     omega
   wp_auto
-  -- `Voters[0].Slice()`: the receiver is a pointer into the tracker's `JointConfig`
-  -- array. Split the array field out of `trk ↦ tv` and element 0 out of the array.
+  -- `Voters[0].Slice()`: the array element is loaded, out of the tracker's `JointConfig` array.
   icases (Access.access
       (A := trk.[tracker.ProgressTracker, go!"Config"].[tracker.Config, go!"Voters"] ↦
         tv.Config'.Voters')
@@ -68,8 +67,6 @@ theorem tracker.ProgressTracker.ConfState.wp_proof
       (P := trk ↦ tv)) $$ Htrk with ⟨Hvf, Htrkback⟩
   icases array_acc _ (sint.Z (W64 0)) _ _ _ vin (by decide) (by rw [Harr]; rfl)
     $$ Hvf with ⟨Hc0, Hcback⟩
-  wp_method_call
-  wp_call
   wp_auto
   ihave %Hvin_nn := ownMap_not_nil $$ Hin
   wp_apply wp_MajorityConfig_Slice _ c.incoming $$ [Hin] as %sl0 %xs0 ⟨Hin, Hsl0, -, %Hxs0⟩
@@ -80,8 +77,6 @@ theorem tracker.ProgressTracker.ConfState.wp_proof
   -- element 1, the outgoing voters
   icases array_acc _ (sint.Z (W64 1)) _ _ _ vout (by decide) (by rw [Harr]; rfl)
     $$ Hvf with ⟨Hc1, Hcback⟩
-  wp_method_call
-  wp_call
   wp_auto
   icases ownIdsetC_split _ _ _ $$ Hout with ⟨Hoq, %Hoc⟩
   wp_apply wp_MajorityConfig_Slice vout c.outgoing $$ [Hoq] as %sl1 %xs1 ⟨Hoo, Hsl1, -, %Hxs1⟩

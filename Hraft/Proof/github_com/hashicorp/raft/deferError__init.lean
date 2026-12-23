@@ -27,10 +27,8 @@ open github_com.hashicorp.raft proto
 
 theorem github_com.hashicorp.raft.deferError.init.wp_proof :
     github_com.hashicorp.raft.deferError.init.spec (GF := GF) (hG := hG) := by
-  intro f Q ch0
+  intro d Q ch0
   wp_start as Hch
-  wp_method_call
-  wp_call
   iapply wp_fupd
   wp_auto
   wp_apply (chan.wp_make2 (V := GoInterface) (W64 1)) as %ch %γc ⟨#Hisch, %Hcap, Hown⟩

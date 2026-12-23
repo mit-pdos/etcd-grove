@@ -179,9 +179,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       iframe
       ipureintro; right; exact ⟨rfl, hp0⟩
     wp_for HI
-    rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Ready")]
     wp_auto_lc 4
-    rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"Ready")]
     wp_auto
     wp_apply HReady as %rc #Hrc
     wp_apply_core chan.wp_select_blocking_nil
@@ -531,8 +529,6 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           · simp [ha]
           · exact Nat.le_of_lt ha
         ihave #Hempty := rnReplayState.empty γ _ ha
-        rw [method_unfold (t := go.GoType.PointerType replayTerms.ty) (m := go!"appendEntries")]
-        (try wp_auto)
         wp_apply rnReplayState.appendEntries γ slice.nil rd.Entries' _ esL es Horder
           (fun _ _ h => False.elim (Nat.not_lt_of_ge ha h)) wp_EntryIndex wp_EntryTerm
           $$ [$Hpkg $Hempty $Hes $Hesa] as %next #Hnext
@@ -1078,9 +1074,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               inext
               iintro HS
               (try wp_auto)
-              rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Advance")]
               wp_auto
-              rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"Advance")]
               wp_auto
               -- `r.Advance()`: the snapshot clause, the driver at `A'`
               ihave HAdvS' := HAdvS $$ %L' %A' %es %p' %l
@@ -1131,9 +1125,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             wp_apply wp_notify2_send2 γnc nc _ _ $$ [$Hncb $Hnsnd] as Hnsnd
             cases cc
             · wp_auto
-              rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Advance")]
               wp_auto
-              rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"Advance")]
               wp_auto
               -- `r.Advance()`: the snapshot clause, the driver at `A'`
               ihave HAdvS' := HAdvS $$ %L' %A' %es %p' %l
@@ -1472,8 +1464,6 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       wp_apply wp_CloneS.2.1 $$ [$Hppkg]
       wp_apply wp_IsEmptySnap $$ [$Hrpkg]
       (try wp_auto)
-      rw [method_unfold (t := go.GoType.PointerType replayTerms.ty) (m := go!"appendEntries")]
-      (try wp_auto)
       wp_apply rnReplayState.appendEntries γ view rd.Entries' _ esL es Hentries.1
           (fun e he _ => Nat.lt_of_le_of_lt Ha0p (Hentries.2 e he)) wp_EntryIndex wp_EntryTerm
           $$ [$Hpkg $Hhistory $Hes $Hesa] as %updated #Hupdated
@@ -1508,8 +1498,6 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           have heq : uint.nat m.index = (rnLogOf γ (L' ++ ce)).length := by
             simp only [rnLogOf, List.length_map, List.length_append]; word
           have hle : (rnLogOf γ L').length ≤ uint.nat m.index := by simp [heq, rnLogOf]
-          (try wp_auto)
-          rw [method_unfold (t := go.GoType.PointerType replayTerms.ty) (m := go!"after")]
           (try wp_auto)
           wp_apply rnReplayState.after γ updated _ m.index hle wp_after $$ [$Hpkg $Hupdated] as %next #Hm
           (try wp_auto)
@@ -1878,9 +1866,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             iintro HS
             (try wp_auto)
             -- `r.Advance()`: the driver moves to `L' ++ ce`
-            rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Advance")]
             wp_auto
-            rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"Advance")]
             wp_auto
             -- (D43 M3) the view after the batch: no conf entry, the loop's own
             ihave Hcv' := rnCfgAt_back_false γ E.γr.raft _ L' ce Hnm HidxOk.2 Hcc.symm $$ [$Hrok $HLb $Hkeep]
@@ -1944,9 +1930,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               iintro HS
               (try wp_auto)
               -- `r.Advance()`: the driver moves to `L' ++ ce`
-              rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Advance")]
               wp_auto
-              rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"Advance")]
               wp_auto
               -- (D43 M3) the view after the batch: the second send's, or the loop's own (static)
               ihave Hcv' := rnCfgAt_back_true γ L' ce Hcc.symm $$ [$Hkeep $HRr]
@@ -2024,9 +2008,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           cases cc
           · wp_auto
             -- `r.Advance()`: the driver moves to `L' ++ ce`
-            rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Advance")]
             wp_auto
-            rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"Advance")]
             wp_auto
             -- (D43 M3) the view after the batch: no conf entry, the loop's own
             ihave Hcv' := rnCfgAt_back_false γ E.γr.raft _ L' ce Hnm HidxOk.2 Hcc.symm $$ [$Hrok $HLb $Hkeep]
@@ -2084,9 +2066,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               iintro ⟨-, HRr⟩
               wp_auto
               -- `r.Advance()`: the driver moves to `L' ++ ce`
-              rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Advance")]
               wp_auto
-              rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"Advance")]
               wp_auto
               -- (D43 M3) the view after the batch: the second send's, or the loop's own (static)
               ihave Hcv' := rnCfgAt_back_true γ L' ce Hcc.symm $$ [$Hkeep $HRr]

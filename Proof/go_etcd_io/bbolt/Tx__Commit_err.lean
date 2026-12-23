@@ -534,8 +534,6 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     isimp only [objOwn] at Ho
     icases Ho with ⟨HIB, Htxf, Hbks, Hpage, Hroot, Hnodes, Hib, Hnm, Hbm, Hpo⟩
     try wp_auto
-    wp_method_call; wp_call
-    try wp_auto
     wp_apply wp_RootPage $$ [Hib] as Hib
     · iframe
     ihave Hw := Hwb $$ [HIB Htxf Hbks Hpage Hroot Hnodes Hib Hnm Hbm Hpo]

@@ -76,7 +76,7 @@ local macro "get_one" : tactic => `(tactic| (
     wp_apply wp_load_slice_index e.kvsSl (sint.Z (W64 0)) ((c :: cs).map CachedKv.p) dq2 c.p
       hb0.1 $$ [HKs] as HKs
     · iframe; ipureintro; rfl
-    wp_apply hkeys $$ [$(frameH `op)] as op
+    wp_apply hkeys $$ [] as -
     · unfold opFullAt; iframe #; ipureintro; exact Hf
     wp_apply (hkv c dq2 o.keysOnly) $$ [$(frameH `Hc)] as %p' ⟨Hc, %c', %Hc', Hc'⟩
     wp_apply wp_slice_literal (l := [p'])
@@ -117,14 +117,14 @@ local macro "get_one" : tactic => `(tactic| (
 set_option hygiene false in
 /-- The `MinCreateRev`/`MaxCreateRev` tests of `empty` and what follows, once the `MaxModRev` test is passed: after `op.MaxModRev() == 0` and after `op.MaxModRev() >= resp.Kvs[0].ModRevision`. -/
 local macro "get_minc" : tactic => `(tactic| (
-    wp_apply hminc $$ [$(frameH `op) $(frameH `Hat)] as op
+    wp_apply hminc $$ [$(frameH `Hat)]
     simp only [hb0, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index e.kvsSl (sint.Z (W64 0)) ((c :: cs).map CachedKv.p) dq2 c.p
       hb0.1 $$ [HKs] as HKs
     · iframe; ipureintro; rfl
     wp_if_destruct
     · get_empty
-    · wp_apply hmaxc $$ [$(frameH `op) $(frameH `Hat)] as op
+    · wp_apply hmaxc $$ [$(frameH `Hat)]
       by_cases hz2 : o.base.maxCreateRev = W64 0
       · rw [decide_eq_true hz2]
         wp_auto
@@ -141,7 +141,7 @@ local macro "get_minc" : tactic => `(tactic| (
         get_one
       · rw [decide_eq_false hz2]
         wp_auto
-        wp_apply hmaxc $$ [$(frameH `op) $(frameH `Hat)] as op
+        wp_apply hmaxc $$ [$(frameH `Hat)]
         simp only [hb0, _root_.and_self, ↓reduceIte]
         wp_apply wp_load_slice_index e.kvsSl (sint.Z (W64 0)) ((c :: cs).map CachedKv.p) dq2 c.p
           hb0.1 $$ [HKs] as HKs
@@ -249,24 +249,24 @@ theorem leaseKey.get.wp_proof
     unfold cachedKvOwn
     icases Hc with ⟨%Hcpnn, HcK, #HcKs, HcC, HcM, HcV, HcVal, #HcVs, HcL⟩
     wp_auto
-    wp_apply hcount $$ [$op $Hat] as op
+    wp_apply hcount $$ [$Hat]
     cases hco : o.base.countOnly
     · wp_auto
-      wp_apply hminm $$ [$op $Hat] as op
+      wp_apply hminm $$ [$Hat]
       simp only [hb0, _root_.and_self, ↓reduceIte]
       wp_apply wp_load_slice_index e.kvsSl (sint.Z (W64 0)) ((c :: cs).map CachedKv.p) dq2 c.p
         hb0.1 $$ [HKs] as HKs
       · iframe; ipureintro; rfl
       wp_if_destruct
       · get_empty
-      · wp_apply hmaxm $$ [$op $Hat] as op
+      · wp_apply hmaxm $$ [$Hat]
         by_cases hz : o.base.maxModRev = W64 0
         · rw [decide_eq_true hz]
           wp_auto
           get_minc
         · rw [decide_eq_false hz]
           wp_auto
-          wp_apply hmaxm $$ [$op $Hat] as op
+          wp_apply hmaxm $$ [$Hat]
           simp only [hb0, _root_.and_self, ↓reduceIte]
           wp_apply wp_load_slice_index e.kvsSl (sint.Z (W64 0)) ((c :: cs).map CachedKv.p) dq2 c.p
             hb0.1 $$ [HKs] as HKs

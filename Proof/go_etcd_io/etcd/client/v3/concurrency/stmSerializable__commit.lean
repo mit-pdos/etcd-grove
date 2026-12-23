@@ -54,7 +54,6 @@ theorem stmSerializable.commit.wp_proof
   icases Hrs with ⟨%rm, %rsMap, Hrf, Hrm, #Hreads⟩
   iunfold stmWsetOwn at Hws
   icases Hws with ⟨%wm, %wsMap, Hwf, Hwm, #Hwrites⟩
-  wp_method_call
   wp_auto
   wp_apply hPuts wm (DFrac.own 1) pfx wsMap st.writes $$ [$Hpkg $Hwm $Hwrites] as %wsl ⟨Hwm, %os, %ops, #Hos, %Hops⟩
   ihave Hrs : stmRsetOwn pfx (structFieldRef stmSerializable go!"stm" p) st.reads $$ [Hrf Hrm]
@@ -138,8 +137,6 @@ theorem stmSerializable.commit.wp_proof
     iunfold stmOptsOwn at Hopts
     icases Hopts with ⟨%gsl, Hgf, -⟩
     iclear HTxn HIf HThen HElse HCommit Hfs
-    wp_auto
-    wp_method_call
     wp_auto
     wp_apply hAdd rm2 pfx rsMap2 st.reads ksl ks resp rsl ps es $$ [$Hpkg $Hrm $Hreads2 $Hks $HRs $Hps $Hrd] as ⟨%rsMap3, Hrm, #Hreads3⟩
     · ipureintro; omega

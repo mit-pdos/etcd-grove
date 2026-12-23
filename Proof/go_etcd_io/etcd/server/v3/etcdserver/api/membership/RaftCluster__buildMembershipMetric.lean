@@ -64,8 +64,9 @@ theorem membership.RaftCluster.buildMembershipMetric.wp_proof
     iintro %i %key %vv - HP
     icases HP with ⟨%x, p, Hlid, Hcp⟩
     (try wp_auto)
-    wp_apply hIDStringPtr _ dq1 lid $$ [$Hlid] as %ls ⟨Hlid, %Hls⟩
-    wp_apply hIDStringPtr $$ [$p] as %ps ⟨p, %Hps⟩
+    wp_apply hIDStringPtr as %ls %Hls
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ps %Hps
     wp_apply wp_slice_literal (V := GoString) [ls, ps]
     isplitr
     · ipureintro; rfl
@@ -108,8 +109,9 @@ theorem membership.RaftCluster.buildMembershipMetric.wp_proof
     iintro %i %key %vv - HP
     icases HP with ⟨%x, p, Hlid, Hcp⟩
     (try wp_auto)
-    wp_apply hIDStringPtr _ dq1 lid $$ [$Hlid] as %ls ⟨Hlid, %Hls⟩
-    wp_apply hIDStringPtr $$ [$p] as %ps ⟨p, %Hps⟩
+    wp_apply hIDStringPtr as %ls %Hls
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ps %Hps
     wp_apply wp_slice_literal (V := GoString) [ls, ps]
     isplitr
     · ipureintro; rfl

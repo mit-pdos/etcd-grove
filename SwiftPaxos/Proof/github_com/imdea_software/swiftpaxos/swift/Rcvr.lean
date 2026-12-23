@@ -184,8 +184,6 @@ theorem swift.newArg_Ping (γc γm : GName) (r : Loc) :
   wp_auto
   iunfold swift.rcvrRes at HR
   icases HR with ⟨%rr, %N, %fr, %l, %me, %dm, %qs, %rc, %γrc, %γdl, #Hrr, -⟩
-  wp_method_call
-  wp_call
   wp_auto
   wp_method_call
   wp_call

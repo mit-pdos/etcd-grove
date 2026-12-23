@@ -53,8 +53,6 @@ theorem grpc.encoding.proto.codecV2__Unmarshal.wp_proof
   try wp_auto
   wp_apply wp_DefaultBufferPool $$ Hmem as %p #Hp
   try wp_auto
-  rw [method_unfold (t := go.GoType.PointerType google_golang_org.grpc.mem.BufferSlice.ty)]
-  wp_auto
   wp_apply wp_MaterializeToBuffer s k 0 cs p (by decide) hcs $$ [Hs] as %r ⟨Hs, Hr⟩
   · iframe; iframe #
   try wp_auto

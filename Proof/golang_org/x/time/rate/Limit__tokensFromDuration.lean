@@ -38,7 +38,7 @@ theorem rate.Limit.tokensFromDuration.wp_proof
   generalize float64Leb l (W64 0) = c
   cases c
   · wp_auto
-    wp_apply wp_Seconds $$ [$d] as %f d
+    wp_apply wp_Seconds as %f -
     wp_apply wp_float64_mul as %g -
     iapply HΦ; itrivial
   · wp_auto

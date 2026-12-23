@@ -153,26 +153,18 @@ theorem state.Operation.Marshal.wp_proof (t : Loc) (dq : DFrac) (op : w8) (wr : 
 
 /-- `binary.LittleEndian.PutUint16` (Perennial specifies only the 32- and 64-bit ones; proved
 here from `encoding/binary`'s code). -/
-theorem binary.littleEndian.PutUint16.wp_proof (b : GoSlice) (space rem : List w8) (v : w16)
+theorem binary.littleEndian.PutUint16.wp_proof (le : encoding.binary.littleEndian) (b : GoSlice)
+    (space rem : List w8) (v : w16)
     (Hlen : space.length = 2) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ b ↦* (space ++ rem) }}
-      (App (App (Val ((globalAddr encoding.binary.LittleEndian) @!!
-          go.GoType.PointerType encoding.binary.littleEndian.ty @!! go!"PutUint16"))
-        (Val #b)) (Val #v))
+    {{ (b ↦* (space ++ rem) : IProp GF) }}
+      (App (App (Val (le @!! encoding.binary.littleEndian.ty @!! go!"PutUint16")) (Val #b)) (Val #v))
     {{ RET #(); b ↦* ([W8 (uint.Z v), W8 (uint.Z (v >>> W64 8))] ++ rem) }} := by
   obtain ⟨w0, w1, rfl⟩ : ∃ w0 w1, space = [w0, w1] := by
     match space, Hlen with
     | [w0, w1], _ => exact ⟨w0, w1, rfl⟩
   wp_start as Hb
-  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
-  · iPkgInit
-  ihave #Hinit := encoding.binary.isInit_access $$ Hpkg
-  icases Hinit with ⟨#Hle, -⟩
   ihave %Hl := ownSlice_len _ _ _ $$ Hb
   simp only [List.length_append, List.length_cons, List.length_nil] at Hl
-  wp_auto
-  wp_method_call
-  wp_call
   wp_auto
   rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by decide, by word⟩)]
   wp_apply wp_load_slice_index b _ _ _ w1 (by decide) $$ [Hb] as Hb
@@ -206,8 +198,12 @@ theorem state.Key.Marshal.wp_proof (t : Loc) (dq : DFrac) (k : w64) (wr : GoInte
   wp_auto
   wp_apply (wp_slice_make2 (V := w8)) as %sl ⟨Hsl, -⟩
   · ipureintro; decide
-  wp_apply encoding.binary.wp_LittleEndian_PutUint64 sl (List.replicate 8 (zero_val w8)) [] k
-    (by simp) $$ [Hsl] as Hsl
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
+  wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint64 _ sl (List.replicate 8 (zero_val w8)) [] k (by simp) $$ [Hsl] as Hsl
   · simp only [List.append_nil]; iexact Hsl
   iunfold sinkOk at Hsink
   icases Hsink with ⟨%e, %He, #HW⟩
@@ -246,7 +242,12 @@ theorem state.Value.Marshal.wp_proof (t : Loc) (dq : DFrac) (vsl : GoSlice) (v :
   have h4 : List.replicate 4 (zero_val w8) =
       List.replicate 2 (zero_val w8) ++ List.replicate 2 (zero_val w8) := rfl
   rw [h4]
-  wp_apply binary.littleEndian.PutUint16.wp_proof sl (List.replicate 2 (zero_val w8)) (List.replicate 2 (zero_val w8)) _
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
+  wp_auto
+  wp_apply binary.littleEndian.PutUint16.wp_proof _ sl (List.replicate 2 (zero_val w8)) (List.replicate 2 (zero_val w8)) _
     (by simp) $$ [$Hsl] as Hsl
   iunfold sinkOk at Hsink
   icases Hsink with ⟨%e, %He, #HW⟩

@@ -29,22 +29,6 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 -- (2026-10-19, D21 M3) past the default budget with the no-snapshot facts of `ownRaftPhys`
 set_option maxHeartbeats 400000 in
-/-- `(*ConfChangeType).Enum` (`cct.Enum()` on the local variable, 2026-10-19: raft#168 chooses
-the type in a variable): the value method on `*l`. -/
-private theorem ConfChangeType.wp_ptr_Enum_of
-    (wp_Enum : raftpb.ConfChangeType.Enum.spec (GF := GF) (hG := hG)) (l : Loc)
-    (x : raftpb.ConfChangeType) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ (l ↦ x : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType raftpb.ConfChangeType.ty @!! go!"Enum")) (Val #()))
-    {{ (p : Loc), RET #p; l ↦ x ∗ p ↦ x }} := by
-  wp_start as Hl
-  wp_auto
-  haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
-  wp_apply wp_Enum x
-  iintro %p Hp
-  iapply HΦ
-  iframe
-
 set_option maxHeartbeats 800000 in
 theorem RawNode.Bootstrap.wp_proof
     (wp_raft_becomeFollower : raft.becomeFollower.spec (GF := GF) (hG := hG))
@@ -173,7 +157,7 @@ theorem RawNode.Bootstrap.wp_proof
     try rw [show raftpb.ConfChangeAddNode = #((W32 0 : raftpb.ConfChangeType)) from rfl]
     try wp_auto
     haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
-    wp_apply ConfChangeType.wp_ptr_Enum_of wp_ConfChangeType_Enum $$ [$cct] as %pty ⟨cct, Hpty⟩
+    wp_apply wp_ConfChangeType_Enum as %pty Hpty
     imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hpty with #cTy
     imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ «$v1» with #cN
     -- the conf change as built (`bootConfChange`: `Type` and `NodeId` set, `Id` unset, no
@@ -375,7 +359,7 @@ theorem RawNode.Bootstrap.wp_proof
     try rw [show raftpb.ConfChangeAddNode = #((W32 0 : raftpb.ConfChangeType)) from rfl]
     try wp_auto
     haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
-    wp_apply ConfChangeType.wp_ptr_Enum_of wp_ConfChangeType_Enum $$ [$cct] as %pty ⟨cct, Hpty⟩
+    wp_apply wp_ConfChangeType_Enum as %pty Hpty
     imod cellRO_alloc $$ Hpty with #cTy
     imod cellRO_alloc $$ «$v0» with #cN
     wp_alloc cc as Hcc

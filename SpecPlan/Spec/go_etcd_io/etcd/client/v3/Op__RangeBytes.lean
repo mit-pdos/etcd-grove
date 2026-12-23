@@ -38,11 +38,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `op.RangeBytes()`: the range end's slice: `nil` if none is set, else read-only. -/
 def Op.RangeBytes.spec : Prop :=
-  ∀ (opp : Loc) (op : go_etcd_io.etcd.client.v3.Op) (o : OpM) (dq : DFrac),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ opp ↦{dq} op ∗ opAt op o }}
-    (App (Val (opp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Op.ty @!! go!"RangeBytes")) (Val #()))
-  {{ (s : GoSlice), RET #s; opp ↦{dq} op ∗
-      (match o.rangeEnd with
+  ∀ (op : go_etcd_io.etcd.client.v3.Op) (o : OpM),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ opAt op o }}
+    (App (Val (op @!! go_etcd_io.etcd.client.v3.Op.ty @!! go!"RangeBytes")) (Val #()))
+  {{ (s : GoSlice), RET #s; (match o.rangeEnd with
        | none => iprop(⌜s = slice.nil⌝)
        | some e => iprop(s ↦*□ e)) }}
 

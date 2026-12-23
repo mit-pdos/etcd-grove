@@ -1,11 +1,11 @@
 /-
-`(*etcdserverpb.AlarmType).String()` (`api/etcdserverpb/rpc.pb.go`, generated, names only here:
+`etcdserverpb.AlarmType.String()` (`api/etcdserverpb/rpc.pb.go`, generated, names only here:
 assumed; `protoimpl.X.EnumStringOf`).
 
 Users: the apply's alarm logging (`server/etcdserver/apply/backend.go:124,131`:
-`m.Alarm.String()`, through the field's address).
+`m.Alarm.String()`).
 
-Why true: it reads `*p` and looks the value up in the enum's descriptor (built at package
+Why true: it looks the value up in the enum's descriptor (built at package
 initialization), returning its name, else the number in decimal: ASCII either way (the names are
 `NONE`, `NOSPACE`, `CORRUPT`).
 
@@ -36,12 +36,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
-/-- `(*p).String()`: an ASCII string, reading `*p`. -/
+/-- `a.String()`: an ASCII string. -/
 def AlarmType.String.spec : Prop :=
-  ∀ (p : Loc) (a : w32) (dq : DFrac),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ p ↦{dq} a }}
-    (App (Val (p @!! go.GoType.PointerType etcdserverpb.AlarmType.ty @!! go!"String")) (Val #()))
-  {{ (s : GoString), RET #s; p ↦{dq} a ∗ ⌜∀ b ∈ s, uint.nat b < 128⌝ }}
+  ∀ (a : w32),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb }}
+    (App (Val (a @!! etcdserverpb.AlarmType.ty @!! go!"String")) (Val #()))
+  {{ (s : GoString), RET #s; ⌜∀ b ∈ s, uint.nat b < 128⌝ }}
 
 end spec
 

@@ -38,8 +38,6 @@ theorem github_com.hashicorp.raft.commitment.match.wp_proof
   wp_apply wp_with_defer as %defer Hdefer
   unfold isCommitment isCommitmentG
   icases Hcm with ⟨%γcm, -, #Hcm⟩
-  wp_method_call
-  wp_call
   icases Hcm with ⟨%γHcm, #Hcm⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hcm] as ⟨Hlocked, Hinv⟩
   unfold commitInv
@@ -49,8 +47,6 @@ theorem github_com.hashicorp.raft.commitment.match.wp_proof
   cases hj : mm !! j with
   | none =>
     wp_auto
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hcm $Hlocked Hch Hmi Hmm Hacks Hci Hcc Hcia]
     · inext
       iexists ch, mi, mm, ci, si, n0, p, e
@@ -81,14 +77,10 @@ theorem github_com.hashicorp.raft.commitment.match.wp_proof
         by_cases hjj : j = j'
         · subst hjj; simp [hj]
         · rw [GMap.lookup_insert_ne _ _ hjj]
-      wp_method_call
-      wp_call
       wp_apply sync.Mutex.wp_Unlock $$ [$Hcm $Hlocked Hinv]
       · inext; unfold commitInv; iexact Hinv
       iapply HΦ; itrivial
-    · wp_method_call
-      wp_call
-      wp_apply sync.Mutex.wp_Unlock $$ [$Hcm $Hlocked Hch Hmi Hmm Hacks Hci Hcc Hcia]
+    · wp_apply sync.Mutex.wp_Unlock $$ [$Hcm $Hlocked Hch Hmi Hmm Hacks Hci Hcc Hcia]
       · inext
         iexists ch, mi, mm, ci, si, n0, p, e
         iframe; iframe #

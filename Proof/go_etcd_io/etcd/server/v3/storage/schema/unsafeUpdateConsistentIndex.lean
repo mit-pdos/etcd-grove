@@ -7,6 +7,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.schema.unsafeUpdateConsiste
 public import Spec.encoding.binary.bigEndian__PutUint64
 public import Spec.go_etcd_io.etcd.client.pkg.v3.verify.Verify
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndex
+public import Perennial.Proof.encoding.binary.Base
 
 @[expose] public section
 
@@ -34,6 +35,10 @@ theorem schema.unsafeUpdateConsistentIndex.wp_proof
     schema.unsafeUpdateConsistentIndex.spec (GF := GF) (hG := hG) := by
   intro tx TM PTi PTt m index term allowDecreasing
   wp_start as ⟨#Hw, HTM, HPi, HPt, %Hmono⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨-, #Hbe, -⟩
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨⟨%mb, #Hmb, -⟩, ⟨%ck, #Hck, #Hckb⟩, ⟨%tk, #Htk, #Htkb⟩, -⟩
@@ -48,7 +53,7 @@ theorem schema.unsafeUpdateConsistentIndex.wp_proof
   icases Hwriter with ⟨#Hrd, #Hput, #Hputt⟩
   wp_apply (wp_slice_make2 (V := w8) (t := go.byte)) as %bs1 ⟨Hbs1, -⟩
   · ipureintro; decide
-  wp_apply wp_bePutUint64 hP bs1 _ index (by simp) $$ [$Hbs1] as Hbs1
+  wp_apply wp_bePutUint64 hP _ bs1 _ index (by simp) $$ [$Hbs1] as Hbs1
   cases allowDecreasing
   · wp_auto
     ihave #Hvpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.verify $$ []
@@ -115,7 +120,7 @@ theorem schema.unsafeUpdateConsistentIndex.wp_proof
     wp_if_destruct
     · wp_apply (wp_slice_make2 (V := w8) (t := go.byte)) as %bs2 ⟨Hbs2, -⟩
       · ipureintro; decide
-      wp_apply wp_bePutUint64 hP bs2 _ term (by simp) $$ [$Hbs2] as Hbs2
+      wp_apply wp_bePutUint64 hP _ bs2 _ term (by simp) $$ [$Hbs2] as Hbs2
       ihave #Hpt := Hputt $$ %mb %tk %bs2 %(index, m.2) %term
       wp_bind (App (App (App (Val #(methods tx.ty go!"UnsafePut" tx.v)) (Val #mb)) (Val #tk)) (Val #bs2))
       have ht0 : term ≠ W64 0 := by intro h; subst h; simp at Hif
@@ -146,7 +151,7 @@ theorem schema.unsafeUpdateConsistentIndex.wp_proof
     wp_if_destruct
     · wp_apply (wp_slice_make2 (V := w8) (t := go.byte)) as %bs2 ⟨Hbs2, -⟩
       · ipureintro; decide
-      wp_apply wp_bePutUint64 hP bs2 _ term (by simp) $$ [$Hbs2] as Hbs2
+      wp_apply wp_bePutUint64 hP _ bs2 _ term (by simp) $$ [$Hbs2] as Hbs2
       ihave #Hpt := Hputt $$ %mb %tk %bs2 %(index, m.2) %term
       wp_bind (App (App (App (Val #(methods tx.ty go!"UnsafePut" tx.v)) (Val #mb)) (Val #tk)) (Val #bs2))
       have ht0 : term ≠ W64 0 := by intro h; subst h; simp at Hif

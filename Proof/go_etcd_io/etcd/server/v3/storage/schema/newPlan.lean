@@ -58,8 +58,9 @@ theorem schema.newPlan.wp_proof
   (try wp_auto)
   wp_apply hTrim as %t1 -
   (try wp_auto)
-  wp_apply hMaj $$ [$current] as current
-  wp_apply hMaj $$ [$target] as target
+  wp_apply hMaj
+  (try wp_auto)
+  wp_apply hMaj
   (try wp_auto)
   wp_if_destruct
   · -- the same major: the loop
@@ -79,8 +80,9 @@ theorem schema.newPlan.wp_proof
     cases b
     · simp only [Bool.not_false, _root_.decide_true, ↓reduceIte]
       wp_auto
-      wp_apply hMin $$ [$current] as current
-      wp_apply hMin $$ [$target] as target
+      wp_apply hMin
+      (try wp_auto)
+      wp_apply hMin
       (try wp_auto)
       wp_apply hSCV as %chs %e2 Hchs
       (try wp_auto)
@@ -110,9 +112,11 @@ theorem schema.newPlan.wp_proof
       (try wp_auto)
       iapply HΦ; itrivial
   · -- different majors: logged, and an error
-    wp_apply hStr $$ [$current] as current
+    wp_apply hStr
+    (try wp_auto)
     wp_apply hZStr as %f1 -
-    wp_apply hStr $$ [$target] as target
+    wp_apply hStr
+    (try wp_auto)
     wp_apply hZStr as %f2 -
     wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field)
     isplitr

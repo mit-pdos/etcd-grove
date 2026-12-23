@@ -27,12 +27,12 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 it is tracked but no outgoing voter. Only the map is touched, not the `Progress` objects,
 so the caller keeps them (`makeLearner` puts the one it removed back). -/
 abbrev confchange.Changer.remove.spec : Prop :=
-  ∀ (p cfgp trk : Loc) (chg : confchange.Changer) (s : CCState) (prs : GMap w64 Loc)
-    (id : w64) (dq : DFrac),
+  ∀ (cfgp trk : Loc) (chg : confchange.Changer) (s : CCState) (prs : GMap w64 Loc)
+    (id : w64),
   domSet prs = domSet s.prs →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗ ownCfgAt cfgp s.cfg ∗ trk ↦$ prs }}
-    (App (App (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"remove")) (Val #cfgp)) (Val #trk)) (Val #id))
-  {{ RET #(); p ↦{dq} chg ∗ ownCfgAt cfgp (removeM id s).cfg ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ ownCfgAt cfgp s.cfg ∗ trk ↦$ prs }}
+    (App (App (App (Val (chg @!! confchange.Changer.ty @!! go!"remove")) (Val #cfgp)) (Val #trk)) (Val #id))
+  {{ RET #(); ownCfgAt cfgp (removeM id s).cfg ∗
       trk ↦$ (if id ∈ s.prs ∧ id ∉ s.cfg.outgoing then GMap.delete id prs else prs) }}
 
 end spec

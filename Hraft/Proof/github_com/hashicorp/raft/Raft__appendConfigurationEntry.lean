@@ -14,7 +14,6 @@ public import Hraft.Spec.github_com.hashicorp.raft.commitment__setConfiguration
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__startStopReplication
 public import Hraft.Spec.github_com.hashicorp.raft.deferError__respond
 public import Hraft.Proof.github_com.hashicorp.raft.leader.Dispatch
-public import Hraft.Proof.github_com.hashicorp.raft.leader.Ccf
 
 @[expose] public section
 
@@ -94,7 +93,7 @@ theorem github_com.hashicorp.raft.Raft.appendConfigurationEntry.wp_proof [ExtSem
     icases HerrOk' with ⟨%x, %Hx, -⟩
     subst Hx
     wp_auto
-    wp_apply (deferError.respond_ccf wp_respond f cfgChangeQ (GoInterface.ok x)) $$ [Hde] as -
+    wp_apply (wp_respond ((f.[configurationChangeFuture, go!"logFuture"]).[logFuture, go!"deferError"]) cfgChangeQ (GoInterface.ok x)) $$ [Hde] as -
     · ileft; iframe; unfold cfgChangeQ; iright; iright; iframe #; ipureintro; exact Hleaf
     iapply HΦ
     iexists s
@@ -195,8 +194,6 @@ theorem github_com.hashicorp.raft.Raft.appendConfigurationEntry.wp_proof [ExtSem
   iunfold logIs at Hlis
   icases Hlis with ⟨%Hlv', -, -⟩
   iStructNamed Hlp
-  wp_method_call
-  wp_auto
   wp_method_call
   wp_call
   wp_auto

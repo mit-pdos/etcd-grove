@@ -35,7 +35,7 @@ theorem tracker.ProgressTracker.VoterNodes.wp_proof
   intro c trk tv t
   wp_start as ⟨Htrk, Hown⟩
   wp_auto
-  wp_apply (quorum.JointConfig.IDs.spec_trackerC wp_JointConfig_IDs) $$ [$Htrk $Hown] as %mref ⟨Htrk, Hown, Hidm⟩
+  wp_apply (quorum.JointConfig.IDs.spec_trackerC wp_JointConfig_IDs) $$ [$Hown] as %mref ⟨Hown, Hidm⟩
   icases ownTrackerC_voters_size _ _ _ $$ Hown with ⟨%Hvsz, Hown⟩
   have Hcfg_size' := Hvsz.1
   wp_apply wp_map_len $$ Hidm as Hidm

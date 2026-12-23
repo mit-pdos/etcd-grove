@@ -173,8 +173,6 @@ theorem State.RestartAs.wp_proof
     · iexact Hwc
     try iintro -
     try wp_auto
-    rw [github_com.hashicorp.raft.examples.antithesis.check.TermLogs.TypeAssumptions.ptr_Has_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_TermLogs_Has g.LedLog' s.ledLog wc $$ [HLedLog]
     · iexact HLedLog
     rw [Hwcv]
@@ -187,8 +185,6 @@ theorem State.RestartAs.wp_proof
       wp_apply wp_load_at g.CurrentTerm' k wc hk0 $$ [Hwc]
       · iexact Hwc
       try iintro -
-      try wp_auto
-      rw [github_com.hashicorp.raft.examples.antithesis.check.TermLogs.TypeAssumptions.ptr_With_unfold.method_unfold]
       try wp_auto
       wp_apply wp_TermLogs_With g.LedLog' s.ledLog wc ll l $$ [HLedLog Hl] as %x_ll #Hx_ll
       · iframe HLedLog Hl; ipureintro; exact hll

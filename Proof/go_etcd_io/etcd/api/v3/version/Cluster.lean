@@ -122,8 +122,8 @@ theorem version.Cluster.wp_proof
   · obtain ⟨-, Herr⟩ := Hok
     subst Herr
     wp_auto
-    wp_apply wp_Major $$ [$Hx] as -
-    wp_apply wp_Minor $$ [$Hx] as -
+    wp_apply wp_Major
+    wp_apply wp_Minor
     wp_apply (wp_slice_literal (l := [_, _]))
     try (isplitr; (ipureintro; rfl))
     iintro %sla ⟨Hargs, -⟩

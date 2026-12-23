@@ -69,11 +69,12 @@ public import Net.Proof.net.TCPConn__SetKeepAlive
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__call
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__callVnodes
 public import Chord.Proof.errors.NewOk
-public import Net.Proof.net.Conn__Close
+public import Net.Proof.net.EmbeddedConn__Close
 public import Perennial.Proof.time.Link
 public import Perennial.Proof.math.rand.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Net.Proof.net.Conn__Read
+public import Net.Proof.net.EmbeddedConn__Read
 public import Net.Proof.net.Conn__Write
 public import Perennial.Proof.github_com.tchajed.marshal.Link
 public import Perennial.Proof.crypto.sha1.Link
@@ -204,18 +205,18 @@ theorem wp_TCPTransport_setupConn : TCPTransport.setupConn.spec (GF := GF) (hG :
 theorem wp_TCPTransport_getConn :
     TCPTransport.getConn.spec (GF := GF) (hG := hG) :=
   TCPTransport.getConn.wp_proof time.wp_Now fmt.wp_Errorf sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
-    sync.atomic.wp_LoadInt32 net.Conn.Read.wp_proofLc net.Conn.Close.wp_proof net.DialTimeout.wp_proof
+    sync.atomic.wp_LoadInt32 net.conn.Read.wp_proofLc net.conn.Close.wp_proof net.DialTimeout.wp_proof
     wp_TCPTransport_setupConn
 /-- Over the clock extension (`time.Now`): not yet in the chain to the cross-package results, whose
 link (`chordnet/Link.lean`'s section) has no clock instances (H3, `notes/hub-requests.md`). -/
 theorem wp_TCPTransport_returnConn :
     TCPTransport.returnConn.spec (GF := GF) (hG := hG) :=
   TCPTransport.returnConn.wp_proof time.wp_Now sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
-    sync.atomic.wp_LoadInt32 net.Conn.Close.wp_proof
+    sync.atomic.wp_LoadInt32 net.conn.Close.wp_proof
 /-- `call`, linked over the clock extension (`time.After`, and `getConn`/`returnConn`'s `time.Now`). -/
 theorem wp_TCPTransport_call_clock :
     TCPTransport.call.spec (GF := GF) (hG := hG) :=
-  TCPTransport.call.wp_proof time.wp_After fmt.wp_Errorf net.Conn.Close.wp_proof
+  TCPTransport.call.wp_proof time.wp_After fmt.wp_Errorf net.conn.Close.wp_proof
     wp_TCPTransport_getConn wp_TCPTransport_returnConn wp_writeFrame wp_readFrame
 /-- H3 applied: the link sections have the clock instances. -/
 theorem wp_TCPTransport_call : TCPTransport.call.spec (GF := GF) (hG := hG) :=
@@ -402,7 +403,7 @@ theorem wp_DefaultConfig : DefaultConfig.spec (GF := GF) (hG := hG) := DefaultCo
 theorem wp_TCPTransport_handleConn [HasExt reflectExt] : TCPTransport.handleConn.spec (GF := GF) (hG := hG) :=
   TCPTransport.handleConn.wp_proof sync.atomic.wp_LoadInt32 sync.rwmutex.RWMutex.wp_Lock
     sync.rwmutex.RWMutex.wp_Unlock sync.rwmutex.RWMutex.wp_RLock sync.rwmutex.RWMutex.wp_RUnlock
-    net.Conn.Close.wp_proof wp_log_PrintfOk wp_readFrame wp_writeFrame wp_newDecoder wp_decoder_getInt
+    net.conn.Close.wp_proof wp_log_PrintfOk wp_readFrame wp_writeFrame wp_newDecoder wp_decoder_getInt
     wp_decoder_getVnode wp_decoder_getString wp_decoder_getBytes wp_decoder_done wp_putBool wp_putVnode
     wp_putVnodes wp_putError wp_trimSlice wp_notFound wp_TCPTransport_lookup wp_localVnode_GetPredecessor
     wp_localVnode_Notify wp_localVnode_FindSuccessors wp_localVnode_ClearPredecessor
@@ -412,7 +413,7 @@ theorem wp_TCPTransport_listen [HasExt reflectExt] : TCPTransport.listen.spec (G
     fmt.wp_Printf wp_TCPTransport_setupConn wp_TCPTransport_handleConn
 theorem wp_TCPTransport_reapOnce : TCPTransport.reapOnce.spec (GF := GF) (hG := hG) :=
   TCPTransport.reapOnce.wp_proof time.wp_Since sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
-    net.Conn.Close.wp_proof
+    net.conn.Close.wp_proof
 theorem wp_TCPTransport_reapOld : TCPTransport.reapOld.spec (GF := GF) (hG := hG) :=
   TCPTransport.reapOld.wp_proof sync.atomic.wp_LoadInt32 time.wp_Sleep wp_TCPTransport_reapOnce
 theorem wp_InitTCPTransport [HasExt reflectExt] : InitTCPTransport.spec (GF := GF) (hG := hG) :=

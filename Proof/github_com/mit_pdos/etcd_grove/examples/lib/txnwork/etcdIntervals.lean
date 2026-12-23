@@ -48,8 +48,6 @@ local macro "ei_fail" : tactic => `(tactic| (
 set_option hygiene false in
 /-- The else-branch puts' loop after its `hasKey` tests passed: the deletes' test, then the append. -/
 local macro "pe_tail" : tactic => `(tactic| (
-    wp_method_call
-    wp_auto
     wp_apply wp_covers dw d kk $$ []
     · isplit
       · iexact Hd
@@ -338,8 +336,6 @@ theorem etcdIntervals.wp_proof (wp_nodeTx : nodeTx.spec (GF := GF) (hG := hG))
       · iexact Hcur
       cases Hh : decide (kk ∈ cur)
       · wp_auto
-        wp_method_call
-        wp_auto
         wp_apply wp_covers dw d kk $$ []
         · isplit
           · iexact Hd
@@ -501,8 +497,6 @@ theorem etcdIntervals.wp_proof (wp_nodeTx : nodeTx.spec (GF := GF) (hG := hG))
       · iexact Hcur
       cases Hh : decide (op.Key' ∈ cur)
       · wp_auto
-        wp_method_call
-        wp_auto
         wp_apply wp_covers dw d op.Key' $$ []
         · isplit
           · iexact Hd

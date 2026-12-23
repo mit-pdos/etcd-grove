@@ -295,8 +295,10 @@ theorem state.Command.String.wp_proofHolds : state.Command.String.spec (GF := GF
     · iPkgInit
     ihave #Hv8 : cv.V' ↦*□ (wc.val.take 8 ++ wc.val.drop 8) $$ []
     · rw [List.take_append_drop]; iexact Hv
-    wp_apply encoding.binary.wp_LittleEndian_Uint64 cv.V' (wc.val.take 8) _ (wc.val.drop 8)
-      (by simp; omega) $$ [$Hv8] as -
+    ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+    icases Hinit with ⟨#Hle, -⟩
+    wp_auto
+    wp_apply encoding.binary.wp_littleEndian_Uint64 _ cv.V' (wc.val.take 8) (wc.val.drop 8) _ (by simp; omega) $$ [$Hv8] as -
     wp_apply state.Key.String.wp_proofHolds $$ [$K] as %s1 K
     wp_apply state.formatUint10.wp_proofHolds as %s2 -
     iapply HΦ

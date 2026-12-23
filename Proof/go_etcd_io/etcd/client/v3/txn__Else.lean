@@ -28,9 +28,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 set_option hygiene false in
 /-- The rest of an iteration of `Else`'s loop, after `isWrite`. -/
 local macro "else_tail" : tactic => `(tactic| (
-    (try wp_method_call)
-    (try wp_method_call)
-    wp_auto
+    (try wp_auto)
     wp_apply wp_toRequestOp v t $$ [] as %p #Hp
     · iframe #; ipureintro; exact OpT.txnOp_leaves t op Hto
     wp_apply wp_slice_literal (V := Loc) [p]
@@ -108,9 +106,6 @@ theorem txn.Else.wp_proof (wp_isWrite : Op.isWrite.spec (GF := GF) (hG := hG))
     wp_auto
     cases iw'
     · wp_auto
-      wp_method_call
-      wp_method_call
-      wp_auto
       wp_apply wp_isWrite v t $$ []
       · iframe #
       else_tail

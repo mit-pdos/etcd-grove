@@ -85,8 +85,6 @@ theorem Bucket.openBucket_w.wp_proof (hcl : cloneBytes.spec (GF := GF) (hG := hG
     · iframe; iframe #
     wp_auto
     ihave Hw := Hhb $$ Hh
-    wp_method_call; wp_call
-    wp_auto
     irename InBucket => HIB
     irename : («$r0_ptr» ↦ inBucketOf cv : IProp GF) => Hib
     wp_apply hRP _ (inBucketOf cv) (DFrac.own 1) $$ [Hib] as Hib
@@ -206,8 +204,6 @@ theorem Bucket.openBucket_w.wp_proof (hcl : cloneBytes.spec (GF := GF) (hG := hG
     rw [show (decode (cv.take 16) : InBucket) = inBucketOf cv by
       unfold inBucketOf bytesAt; simp only [List.drop_zero]]
     imod _root_.Perennial.bytesPointsto_persist _ _ _ $$ Hil with #Hil
-    wp_method_call; wp_call
-    wp_auto
     wp_apply hRP _ (inBucketOf cv) (DFrac.own 1) $$ [Hib] as Hib
     · iexact Hib
     icases wtxW_fill_fresh K tx r m X child_ptr _ $$ [Hw FillPercent] with ⟨Hw, FillPercent, %Hfr⟩

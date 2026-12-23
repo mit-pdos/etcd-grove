@@ -48,9 +48,6 @@ theorem mvcc.watcherGroup.add.wp_proof
     iframe Hfixed
     iexists fcs; iexact Hfix
   wp_auto
-  wp_method_call
-  wp_call
-  wp_load
   simp only
   wp_apply hSAdd $$ [$Hws] as Hws
   · ipureintro; rw [GMap.domSet, GMap.lookup_fmap, Hwa]; rfl
@@ -62,9 +59,6 @@ theorem mvcc.watcherGroup.add.wp_proof
     subst Hes
     rw [_root_.decide_eq_true rfl]
     wp_auto
-    wp_method_call
-    wp_call
-    wp_load
     simp only
     wp_apply hKAdd $$ [$Hkm] as ⟨%KM', Hkm⟩
     · iframe Hfix; ipureintro; exact ⟨Hwa, hend⟩
@@ -146,9 +140,6 @@ theorem mvcc.watcherGroup.add.wp_proof
       rw [_root_.decide_eq_true rfl, Bool.not_true]
       wp_auto
       wp_apply (wp_map_make1 (K := Loc) (V := Unit)) as %mn Hmn
-      wp_method_call
-      wp_call
-      wp_load
       ihave Hmn : mvcc.ownWatcherSet mn ∅ $$ [Hmn]
       · iunfold mvcc.ownWatcherSet; iexact Hmn
       wp_apply hSAdd $$ [$Hmn] as Hmn

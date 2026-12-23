@@ -40,7 +40,7 @@ theorem blockLogger.recordWait.wp_proof :
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, ⟨%t, %n, %dw, Ht, Hn, Hd⟩⟩
   wp_apply Hnowf as %tn
-  wp_apply time.Time.wp_ptr_Sub $$ [$now] as %w now
+  wp_apply time.Time.wp_Sub as %w -
   wp_if_destruct
   · wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Ht Hn Hd]
     · iexists _, _, _; iframe

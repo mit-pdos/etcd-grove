@@ -46,8 +46,6 @@ theorem MemoryStorage.ApplySnapshot.wp_proof
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold memstorageInv at Hinv
@@ -109,8 +107,6 @@ theorem MemoryStorage.ApplySnapshot.wp_proof
     · exact absurd Hk (by decide)
     · exact absurd Hk (by decide)
     ihave Hgs_inv := Hgs_back $$ Hlk
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hgs_inv HhardState Hents_f
       Hents Hents_cap Hcs_firstIndex Hcs_lastIndex Hcs_entries Hcs_term Hcs_snapshot Hcb Hbd Hsq]
     · inext
@@ -211,8 +207,6 @@ theorem MemoryStorage.ApplySnapshot.wp_proof
       (by simp only [EtcdGrove.stLast, memStorApplied, snapId, List.length_nil]; omega)
       (fun k e h => by simp [memStorApplied] at h)
       $$ Hview Hgs_inv with ⟨-, Hview, Hgs_inv⟩
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hgs_inv HhardState Hents_f
       Hsl_cap Hcs_firstIndex Hcs_lastIndex Hcs_entries Hcs_term Hcs_snapshot Hcb Hbd Hsq]
     · inext
