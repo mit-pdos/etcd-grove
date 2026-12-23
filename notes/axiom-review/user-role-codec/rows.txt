@@ -1,0 +1,16 @@
+# name, fingerprint on lean 2c9e496a2e3, fingerprint with B2 | the changed definitions its statement reaches
+GONE axiom proto.MarshalRole.wp_proof
+GONE axiom proto.MarshalUser.wp_proof
+GONE axiom proto.UnmarshalRole.wp_proof
+GONE axiom proto.UnmarshalUser.wp_proof
+GONE opaque auth.roleEncode
+GONE opaque auth.userEncode
+EtcdServer.leaseTimeToLive.implOk 12804390523276532324 5119123850181738940 | EtcdPb.AuthRoleC(new), EtcdPb.AuthUserC(new), EtcdPb.authRoleEnc(new), EtcdPb.authRoleRecs(new), EtcdPb.authUserEnc(new), EtcdPb.authUserRecs(new), apply.authUserAddIs, apply.authUserChangePasswordIs, auth.reqFieldMax(new), auth.roleC(new), auth.roleEncode, auth.roleGrantPermissionReqIs, auth.roleOut, auth.userAddReqIs, auth.userC(new), auth.userChangePasswordReqIs, auth.userEncode, auth.userOptsLe(new), auth.userOut, entryPutsOk, schema.authBucketsAre
+EtcdServer.leaseTimeToLive.implOk_peerProto 199094823657538064 3056030300813116868 | EtcdPb.AuthRoleC(new), EtcdPb.AuthUserC(new), EtcdPb.authRoleEnc(new), EtcdPb.authRoleRecs(new), EtcdPb.authUserEnc(new), EtcdPb.authUserRecs(new), apply.authUserAddIs, apply.authUserChangePasswordIs, auth.reqFieldMax(new), auth.roleC(new), auth.roleEncode, auth.roleGrantPermissionReqIs, auth.roleOut, auth.userAddReqIs, auth.userC(new), auth.userChangePasswordReqIs, auth.userEncode, auth.userOptsLe(new), auth.userOut, entryPutsOk, schema.authBucketsAre
+EtcdServer.monitorClusterVersions.implOk 6292142012794650162 910945403248800078 | EtcdPb.AuthRoleC(new), EtcdPb.AuthUserC(new), EtcdPb.authRoleEnc(new), EtcdPb.authRoleRecs(new), EtcdPb.authUserEnc(new), EtcdPb.authUserRecs(new), auth.roleC(new), auth.roleEncode, auth.userC(new), auth.userEncode, entryPutsOk, schema.authBucketsAre
+EtcdServer.monitorStorageVersion.implOk 1501502437463248968 2173498052742977448 | EtcdPb.AuthRoleC(new), EtcdPb.AuthUserC(new), EtcdPb.authRoleEnc(new), EtcdPb.authRoleRecs(new), EtcdPb.authUserEnc(new), EtcdPb.authUserRecs(new), auth.roleC(new), auth.roleEncode, auth.userC(new), auth.userEncode, entryPutsOk, schema.authBucketsAre
+auth.authStore.AuthInfoFromTLS.implOk 862127502574028106 11666786829847426738 | EtcdPb.AuthRoleC(new), EtcdPb.AuthUserC(new), EtcdPb.authRoleEnc(new), EtcdPb.authRoleRecs(new), EtcdPb.authUserEnc(new), EtcdPb.authUserRecs(new), auth.roleC(new), auth.roleEncode, auth.roleOut, auth.userC(new), auth.userEncode, auth.userOut
+bootstrap.wp_proofRestart 10440353089207529813 9674993100480138129 | EtcdPb.AuthRoleC(new), EtcdPb.AuthUserC(new), EtcdPb.authRoleEnc(new), EtcdPb.authRoleRecs(new), EtcdPb.authUserEnc(new), EtcdPb.authUserRecs(new), auth.roleC(new), auth.roleEncode, auth.userC(new), auth.userEncode, schema.authBucketsAre
+pbAuthRoleGrantPermissionRequestT_reg 1072468119408650469 9560870250031906457 | auth.reqFieldMax(new), auth.roleGrantPermissionReqIs
+txn.WarnOfExpensiveRequest.implOk 1659457732253109961 7209802313034435798 | apply.authUserAddIs, apply.authUserChangePasswordIs, auth.reqFieldMax(new), auth.roleGrantPermissionReqIs, auth.userOptsLe(new)
+txn.WarnOfFailedRequest.implOk 14222289641866338635 16931055745170827776 | apply.authUserAddIs, apply.authUserChangePasswordIs, auth.reqFieldMax(new), auth.roleGrantPermissionReqIs, auth.userOptsLe(new)

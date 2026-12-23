@@ -30,4 +30,20 @@ Its text is the same. It reaches `authBucketsAre` in two places:
   recovery renames a `.snap.db` out to `db`. So the promise is about files the precondition covered. Read, not proved.
 
 ## 4. Trust rows and top-level statements
-To be filled in from the final build.
+
+Measured on B2 merged with lean `2c9e496a2e3` (81965 jobs). Fingerprints and the changed definitions each row reaches: [rows.txt](rows.txt); every changed
+statement: [statements.md](statements.md). The directions are read from the statements, not proved.
+
+- **Gone: 4 axioms**, now theorems (section 1), **and 2 opaques**, `auth.userEncode` and `auth.roleEncode`, now definitions. **New: none.**
+- **Changed: 9**, none in its own text:
+
+| Axiom | Through | What it now claims |
+|---|---|---|
+| `txn.WarnOfExpensiveRequest.implOk`, `txn.WarnOfFailedRequest.implOk` | the request predicates, in the precondition | less: it assumes the bound |
+| `pbAuthRoleGrantPermissionRequestT_reg` | the base message's `recv` names `roleGrantPermissionReqIs`; the registration overrides `recv` | the same |
+| `auth.authStore.AuthInfoFromTLS.implOk` | the store's invariant, in the precondition | less: it assumes the bound on stored records |
+| `EtcdServer.leaseTimeToLive.implOk`, `.implOk_peerProto`, `EtcdServer.monitorClusterVersions.implOk`, `EtcdServer.monitorStorageVersion.implOk` | the server's predicate: the log invariant, the auth buckets (the two `leaseTimeToLive`: the request predicates too) | both: it assumes the bounds, and must keep them. Only `monitorClusterVersions` proposes, through `raftRequest` and `processInternalRaftRequestOnce`, which checks the size |
+| `bootstrap.wp_proofRestart` | the auth buckets | section 3 |
+
+- **Top-level statements:** the `.spec` of every `TopLevelRobustness` module (51 modules, 59 statements, the number in the sources) was searched for the 126 changed
+  or new names of [walk-targets.txt](walk-targets.txt): none reaches one.
