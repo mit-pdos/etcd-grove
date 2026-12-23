@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (124)
+## Not reported (126)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -94,8 +94,10 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [watch: after a follower restores a snapshot, a watch told by a progress notification that it is current at revision P is cancelled as compacted at P](etcd-mvcc-watch-compacted-after-progress-restore.md) | no | etcd-io/etcd#20262 issue closed |
 | [client/v3/naming: the gRPC resolver silently stops updating after its revision is compacted](etcd-naming-resolver-stops-after-compaction.md) | no |  |
 | [client/v3/naming: canceling an endpoints watch channel can leak its goroutine](etcd-naming-watch-channel-leak.md) | no |  |
+| [etcdserver: a physical compaction succeeds although a snapshot install interrupted it](etcd-physical-compact-done-after-snapshot-install.md) | no | etcd-io/etcd#11817 pr merged |
 | [rafthttp: closing a snapshot that is still being sent races with the HTTP transport reading it](etcd-rafthttp-snapshot-close-races-body-read.md) | no |  |
 | [etcdserver: a streamed range keeps sending keys after the user's read permission is revoked, then fails](etcd-rangestream-auth-revoked-midstream.md) | no |  |
+| [etcdserver: a member removed from the cluster never stops while a client has stalled reading a snapshot from it](etcd-removed-member-stalled-snapshot-no-stop.md) | no | etcd-io/etcd#14338 issue closed; etcd-io/etcd#22189 issue open |
 | [etcdserver: a new single-member cluster that crashes before its first WAL save never becomes ready again](etcd-restart-before-first-save-no-voters.md) | no |  |
 | [mvcc: a physical compaction request hangs if the member installs a snapshot while its compaction waits behind another](etcd-restore-pending-compaction-unclosed.md) | no | etcd-io/etcd#11817 pr merged; etcd-io/etcd#10079 pr closed |
 | [server: a require-leader stream's context returns a non-nil Err while its Done channel is still open](etcd-stream-interceptor-err-before-done.md) | no | etcd-io/etcd#12196 pr merged; golang/go#75533 issue closed |
