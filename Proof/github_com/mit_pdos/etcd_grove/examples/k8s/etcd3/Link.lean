@@ -975,7 +975,7 @@ theorem k8s_correctness.Model.wp_update [ExtSemantics clockExt] [ClockSemOk] [Ha
     EtcdGrove.k8s_correctness.Model.update.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.Model.update.wp_proof k8s_correctness.wp_checkKey wp_newObj versioner.wp_ObjectResourceVersion Obj.wp_DeepCopyObject Obj.wp_SetResourceVersion Obj.wp_GetUID Obj.wp_GetResourceVersion k8s.storage.wp_NewKeyNotFoundError k8s.storage.Preconditions.wp_Check apimeta.wp_Accessor strconv.wp_FormatUint reflect.DeepEqual.wp_proof_k8s
 
-theorem k8s_correctness.Model.wp_get :
+theorem k8s_correctness.Model.wp_get [HasExt reflectExt] :
     EtcdGrove.k8s_correctness.Model.get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.Model.get.wp_proof k8s_correctness.wp_checkKey versioner.wp_ParseResourceVersion wp_newObj Obj.wp_DeepCopyObject k8s.storage.wp_NewTooLargeResourceVersionError k8s.storage.wp_NewKeyNotFoundError
 
@@ -995,7 +995,7 @@ theorem versioner.wp_UpdateList :
     EtcdGrove.k8s_etcd3.versioner.UpdateList.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.versioner.UpdateList.wp_proof
 
-theorem k8s_correctness.Model.wp_list :
+theorem k8s_correctness.Model.wp_list [HasExt reflectExt] :
     EtcdGrove.k8s_correctness.Model.list.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.Model.list.wp_proof k8s.storage.wp_PrepareKey k8s_correctness.wp_ListReadConsistency k8s_correctness.wp_keyInScope Obj.wp_DeepCopyObject maps.Keys.wp_proof_objMap k8s.storage.wp_NewTooLargeResourceVersionError wp_newObjList meta.SetList.wp_proof_objList versioner.wp_UpdateList k8s.storage.wp_PrepareContinueToken k8s.storage.SelectionPredicate.wp_Matches k8s.storage.SelectionPredicate.wp_Empty labelSel.wp_Matches labelSel.wp_Empty fieldSel.wp_Matches fieldSel.wp_Empty wp_getAttrs
 
@@ -1079,7 +1079,7 @@ theorem k8s_correctness.Replay.wp_validateGet [HasExt reflectExt] :
     EtcdGrove.k8s_correctness.Replay.validateGet.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.Replay.validateGet.wp_proof reflect.DeepEqual.wp_proof_k8s k8s_correctness.wp_GetReadConsistency k8s_correctness.Model.wp_get versioner.wp_ParseResourceVersion k8s.storage.wp_IsTooLargeResourceVersion storage.StorageError.wp_Unwrap
 
-theorem k8s_correctness.Replay.wp_validateList :
+theorem k8s_correctness.Replay.wp_validateList [HasExt reflectExt] :
     EtcdGrove.k8s_correctness.Replay.validateList.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.Replay.validateList.wp_proof k8s_correctness.wp_ListReadConsistency k8s_correctness.Model.wp_list k8s_correctness.Model.wp_equalListResponse apimeta.wp_ListAccessor ObjList.wp_GetResourceVersion versioner.wp_ParseResourceVersion
 

@@ -254,7 +254,7 @@ noncomputable def UUID.ID.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "uuid" (App (Val (GoInstruction (GoAlloc UUID.ty))) (Var "uuid"))
   (Let "$r0" (Let "$a0" (Let "$s" (Var "uuid")
   (App (Val (GoInstruction (Slice UUID.ty))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 4)))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.bigEndian.ty) go!"Uint32"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.BigEndian))) (Val #()))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.bigEndian.ty go!"Uint32"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.bigEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.BigEndian))) (Val #())))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))

@@ -133,7 +133,7 @@ theorem fmt.wp_ErrorfLeaf :
     EtcdGrove.fmt.ErrorfLeaf.spec (GF := GF) (hG := hG) :=
   EtcdGrove.fmt.ErrorfLeaf.wp_proof
 
-theorem fmt.wp_SprintfArgs :
+theorem fmt.wp_SprintfArgs [HasExt reflectExt] :
     EtcdGrove.fmt.SprintfArgs.spec (GF := GF) (hG := hG) :=
   EtcdGrove.fmt.SprintfArgs.wp_proof
 
@@ -232,11 +232,11 @@ theorem validation.wp_IsDomainPrefixedKey :
     EtcdGrove.validation.IsDomainPrefixedKey.spec (GF := GF) (hG := hG) :=
   EtcdGrove.validation.IsDomainPrefixedKey.wp_proof
 
-theorem field.ErrorList.wp_ToAggregate :
+theorem field.ErrorList.wp_ToAggregate [HasExt reflectExt] :
     EtcdGrove.field.ErrorList.ToAggregate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.field.ErrorList.ToAggregate.wp_proof fmt.wp_SprintfArgs sets.wp_New sets.Set.wp_Has sets.Set.wp_Insert utilerrors.wp_NewAggregate
 
-theorem field.ErrorList.wp_ToAggregate_ptr :
+theorem field.ErrorList.wp_ToAggregate_ptr [HasExt reflectExt] :
     EtcdGrove.field.ErrorList.ToAggregate_ptr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.field.ErrorList.ToAggregate_ptr.wp_proof field.ErrorList.wp_ToAggregate
 
@@ -248,7 +248,7 @@ theorem utilerrors.aggregate.wp_Error :
     EtcdGrove.utilerrors.aggregate.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.utilerrors.aggregate.Error.wp_proof utilerrors.aggregate.wp_visit sets.wp_New sets.Set.wp_Has sets.Set.wp_Insert
 
-theorem authorizer.wp_validateConditions :
+theorem authorizer.wp_validateConditions [HasExt reflectExt] :
     EtcdGrove.authorizer.validateConditions.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authorizer.validateConditions.wp_proof sets.Set.wp_Has sets.Set.wp_Insert fmt.wp_ErrorfLeaf field.wp_NewPath validation.wp_IsDomainPrefixedKey field.ErrorList.wp_ToAggregate_ptr utilerrors.aggregate.wp_Error
 
@@ -256,7 +256,7 @@ theorem slices.wp_Clone :
     EtcdGrove.slices.Clone.spec (GF := GF) (hG := hG) :=
   EtcdGrove.slices.Clone.wp_proof _root_.Perennial.slices.wp_Clone
 
-theorem authorizer.wp_ConditionsAwareDecisionConditionsMap :
+theorem authorizer.wp_ConditionsAwareDecisionConditionsMap [HasExt reflectExt] :
     EtcdGrove.authorizer.ConditionsAwareDecisionConditionsMap.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authorizer.ConditionsAwareDecisionConditionsMap.wp_proof authorizer.wp_ConditionsAwareDecisionDeny authorizer.wp_ConditionsAwareDecisionNoOpinion fmt.wp_ErrorfLeaf sets.wp_New authorizer.wp_validateConditions slices.wp_Clone
 
@@ -352,7 +352,7 @@ theorem slices.wp_Concat :
     EtcdGrove.slices.Concat.spec (GF := GF) (hG := hG) :=
   EtcdGrove.slices.Concat.wp_proof _root_.Perennial.slices.wp_Concat
 
-theorem authorizer.wp_collectReasonsAndErrors :
+theorem authorizer.wp_collectReasonsAndErrors [HasExt reflectExt] :
     EtcdGrove.authorizer.collectReasonsAndErrors.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authorizer.collectReasonsAndErrors.wp_proof authorizer.ConditionsAwareDecision.wp_IsAllow authorizer.ConditionsAwareDecision.wp_IsNoOpinion authorizer.ConditionsAwareDecision.wp_IsDeny authorizer.ConditionsAwareDecision.wp_Reason authorizer.ConditionsAwareDecision.wp_Error _root_.Perennial.strings.wp_Join _root_.Perennial.fmt.wp_Sprintf fmt.wp_ErrorfLeaf authorizer.ConditionsAwareDecision.wp_IsUnion authorizer.ConditionsAwareDecision.wp_UnionedDecisions slices.wp_Concat utilerrors.aggregate.wp_Error
 
@@ -360,7 +360,7 @@ theorem sets.Set.wp_Clone :
     EtcdGrove.sets.Set.Clone.spec (GF := GF) (hG := hG) :=
   EtcdGrove.sets.Set.Clone.wp_proof
 
-theorem authorizer.ConditionsAwareDecisionUnion.wp_ToDecision :
+theorem authorizer.ConditionsAwareDecisionUnion.wp_ToDecision [HasExt reflectExt] :
     EtcdGrove.authorizer.ConditionsAwareDecisionUnion.ToDecision.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authorizer.ConditionsAwareDecisionUnion.ToDecision.wp_proof utilerrors.wp_NewAggregate authorizer.ConditionsAwareDecisionUnion.wp_FailureDecision authorizer.wp_ConditionsAwareDecisionFromParts authorizer.ConditionsAwareDecisionUnion.wp_PossibleDecisions sets.Set.wp_Len sets.Set.wp_UnsortedList authorizer.wp_collectReasonsAndErrors _root_.Perennial.strings.wp_Join authorizer.wp_ConditionsAwareDecisionDeny authorizer.wp_ConditionsAwareDecisionNoOpinion authorizer.wp_ConditionsAwareDecisionAllow _root_.Perennial.errors.wp_New slices.wp_Clone sets.Set.wp_Clone
 
@@ -380,11 +380,11 @@ theorem sets.wp_List'W :
     EtcdGrove.sets.List'.specW (GF := GF) (hG := hG) :=
   EtcdGrove.sets.List'.wp_proofW sets.Set.wp_UnsortedList _root_.Perennial.slices.wp_Sort
 
-theorem authorizer.Decision.wp_String :
+theorem authorizer.Decision.wp_String [HasExt reflectExt] :
     EtcdGrove.authorizer.Decision.String.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authorizer.Decision.String.wp_proof _root_.Perennial.fmt.wp_Sprintf
 
-theorem authorizer.ConditionsAwareDecision.wp_UnconditionalPartsOrFailClosed :
+theorem authorizer.ConditionsAwareDecision.wp_UnconditionalPartsOrFailClosed [HasExt reflectExt] :
     EtcdGrove.authorizer.ConditionsAwareDecision.UnconditionalPartsOrFailClosed.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authorizer.ConditionsAwareDecision.UnconditionalPartsOrFailClosed.wp_proof authorizer.ConditionsAwareDecision.wp_IsDeny authorizer.ConditionsAwareDecision.wp_IsNoOpinion authorizer.ConditionsAwareDecision.wp_IsAllow authorizer.ConditionsAwareDecision.wp_Reason authorizer.ConditionsAwareDecision.wp_Error authorizer.ConditionsAwareDecision.wp_FailureDecision authorizer.ConditionsAwareDecision.wp_PossibleDecisions sets.wp_List'W authorizer.Decision.wp_String _root_.Perennial.fmt.wp_Sprintf
 
@@ -400,7 +400,7 @@ theorem authorizer.ConditionsMap.wp_DenyConditions :
     EtcdGrove.authorizer.ConditionsMap.DenyConditions.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authorizer.ConditionsMap.DenyConditions.wp_proof
 
-theorem authorizer.wp_conditionsToAppliedErroredUnevaluated :
+theorem authorizer.wp_conditionsToAppliedErroredUnevaluated [HasExt reflectExt] :
     EtcdGrove.authorizer.conditionsToAppliedErroredUnevaluated.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authorizer.conditionsToAppliedErroredUnevaluated.wp_proof authorizer.ConditionEvaluationResult.wp_IsTrue authorizer.ConditionEvaluationResult.wp_IsFalse authorizer.ConditionEvaluationResult.wp_IsUnevaluatable authorizer.ConditionEvaluationResult.wp_IsError authorizer.ConditionEvaluationResult.wp_Error _root_.Perennial.fmt.wp_Sprintf fmt.wp_ErrorfLeaf utilerrors.aggregate.wp_Error
 
@@ -408,15 +408,15 @@ theorem authorizer.ConditionsMap.wp_NoOpinionConditions :
     EtcdGrove.authorizer.ConditionsMap.NoOpinionConditions.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authorizer.ConditionsMap.NoOpinionConditions.wp_proof
 
-theorem authorizer.wp_partiallyEvaluateConditionsMapInternal :
+theorem authorizer.wp_partiallyEvaluateConditionsMapInternal [HasExt reflectExt] :
     EtcdGrove.authorizer.partiallyEvaluateConditionsMapInternal.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authorizer.partiallyEvaluateConditionsMapInternal.wp_proof authorizer.ConditionEvaluationResult.wp_IsUnevaluatable authorizer.wp_ConditionsAwareDecisionNoOpinion authorizer.ConditionsMap.wp_DenyConditions authorizer.wp_conditionsToAppliedErroredUnevaluated authorizer.wp_ConditionsAwareDecisionDeny utilerrors.wp_NewAggregate authorizer.wp_ConditionsAwareDecisionConditionsMap authorizer.ConditionsMap.wp_NoOpinionConditions authorizer.ConditionsMap.wp_AllowConditions authorizer.wp_ConditionsAwareDecisionAllow
 
-theorem authorizer.ConditionsMap.wp_Evaluate :
+theorem authorizer.ConditionsMap.wp_Evaluate [HasExt reflectExt] :
     EtcdGrove.authorizer.ConditionsMap.Evaluate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authorizer.ConditionsMap.Evaluate.wp_proof authorizer.wp_partiallyEvaluateConditionsMapInternal authorizer.wp_ConditionEvaluationResultError authorizer.wp_ConditionEvaluationResultBoolean authorizer.ConditionsAwareDecision.wp_UnconditionalPartsOrError
 
-theorem authorizer.wp_PartiallyEvaluateConditionsAwareDecision :
+theorem authorizer.wp_PartiallyEvaluateConditionsAwareDecision [HasExt reflectExt] :
     EtcdGrove.authorizer.PartiallyEvaluateConditionsAwareDecision.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authorizer.PartiallyEvaluateConditionsAwareDecision.wp_proof authorizer.ConditionsAwareDecision.wp_IsConditionsMap authorizer.ConditionsAwareDecision.wp_ConditionsMap authorizer.wp_partiallyEvaluateConditionsMapInternal authorizer.ConditionsAwareDecision.wp_IsUnion authorizer.ConditionsAwareDecision.wp_UnionedDecisions authorizer.ConditionsAwareDecisionUnion.wp_Add authorizer.ConditionsAwareDecision.wp_ContainsUnconditionalAllowOrDeny authorizer.ConditionsAwareDecisionUnion.wp_ToDecision authorizer.ConditionsAwareDecision.wp_IsUnconditional
 
@@ -476,11 +476,11 @@ theorem wp_arbName :
     EtcdGrove.k8s_authz.arbName.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_authz.arbName.wp_proof rand.wp_Int63n
 
-theorem wp_arbDecision :
+theorem wp_arbDecision [HasExt reflectExt] :
     EtcdGrove.k8s_authz.arbDecision.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_authz.arbDecision.wp_proof rand.wp_Int63n wp_arbReason wp_arbErr authorizer.wp_ConditionsAwareDecisionDeny authorizer.wp_ConditionsAwareDecisionAllow authorizer.wp_ConditionsAwareDecisionNoOpinion wp_arbConds authorizer.wp_ConditionsAwareDecisionConditionsMap wp_arbName authorizer.ConditionsAwareDecisionUnion.wp_Add authorizer.ConditionsAwareDecisionUnion.wp_ToDecision
 
-theorem arbAuthorizer.wp_ConditionsAwareAuthorize :
+theorem arbAuthorizer.wp_ConditionsAwareAuthorize [HasExt reflectExt] :
     EtcdGrove.k8s_authz.arbAuthorizer.ConditionsAwareAuthorize.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_authz.arbAuthorizer.ConditionsAwareAuthorize.wp_proof wp_arbDecision
 
@@ -496,7 +496,7 @@ theorem wp_arbEval :
     EtcdGrove.k8s_authz.arbEval.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_authz.arbEval.wp_proof wp_arbBool wp_arbErr
 
-theorem arbAuthorizer.wp_EvaluateConditions :
+theorem arbAuthorizer.wp_EvaluateConditions [HasExt reflectExt] :
     EtcdGrove.k8s_authz.arbAuthorizer.EvaluateConditions.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_authz.arbAuthorizer.EvaluateConditions.wp_proof rand.wp_Int63n wp_arbDecisionValue wp_arbReason wp_arbErr wp_arbMaybeEval authorizer.wp_PartiallyEvaluateConditionsAwareDecision authorizer.ConditionsAwareDecision.wp_UnconditionalPartsOrFailClosed authorizer.ConditionsAwareDecision.wp_IsConditionsMap authorizer.ConditionsAwareDecision.wp_ConditionsMap wp_arbEval authorizer.ConditionsMap.wp_Evaluate authorizer.ConditionsAwareDecision.wp_FailureDecision
 
@@ -504,11 +504,11 @@ theorem wp_legacyAuthorize :
     EtcdGrove.k8s_authz.legacyAuthorize.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_authz.legacyAuthorize.wp_proof wp_arbDecisionValue wp_arbReason wp_arbErr
 
-theorem wp_newChain :
+theorem wp_newChain [HasExt reflectExt] :
     EtcdGrove.k8s_authz.newChain.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_authz.newChain.wp_proof union.wp_New arbAuthorizer.wp_ConditionsAwareAuthorize arbAuthorizer.wp_EvaluateConditions authorizer.AuthorizerFunc.wp_ConditionsAwareAuthorize authorizer.AuthorizerFunc.wp_EvaluateConditions wp_legacyAuthorize
 
-theorem union.unionAuthzHandler.wp_ConditionsAwareAuthorize :
+theorem union.unionAuthzHandler.wp_ConditionsAwareAuthorize [HasExt reflectExt] :
     EtcdGrove.union.unionAuthzHandler.ConditionsAwareAuthorize.spec (GF := GF) (hG := hG) :=
   EtcdGrove.union.unionAuthzHandler.ConditionsAwareAuthorize.wp_proof authorizer.ConditionsAwareDecisionUnion.wp_Add authorizer.ConditionsAwareDecision.wp_ContainsUnconditionalAllowOrDeny authorizer.ConditionsAwareDecisionUnion.wp_ToDecision
 
@@ -516,15 +516,15 @@ theorem union.unionAuthzHandler.wp_evaluateConditions :
     EtcdGrove.union.unionAuthzHandler.evaluateConditions.spec (GF := GF) (hG := hG) :=
   EtcdGrove.union.unionAuthzHandler.evaluateConditions.wp_proof authorizer.ConditionsAwareDecision.wp_FailureDecision fmt.wp_ErrorfLeaf
 
-theorem union.unionAuthzHandler.wp_EvaluateConditions :
+theorem union.unionAuthzHandler.wp_EvaluateConditions [HasExt reflectExt] :
     EtcdGrove.union.unionAuthzHandler.EvaluateConditions.spec (GF := GF) (hG := hG) :=
   EtcdGrove.union.unionAuthzHandler.EvaluateConditions.wp_proof authorizer.ConditionsAwareDecision.wp_IsUnion authorizer.ConditionsAwareDecision.wp_FailureDecision _root_.Perennial.errors.wp_New authorizer.ConditionsAwareDecision.wp_UnionedDecisions authorizer.ConditionsAwareDecision.wp_IsDeny authorizer.ConditionsAwareDecision.wp_Reason authorizer.ConditionsAwareDecision.wp_Error authorizer.ConditionsAwareDecision.wp_IsAllow authorizer.ConditionsAwareDecision.wp_IsNoOpinion authorizer.ConditionsAwareDecision.wp_IsConditionsMap union.unionAuthzHandler.wp_evaluateConditions authorizer.ConditionsAwareDecision.wp_PossibleDecisions sets.Set.wp_Has sets.wp_List'W fmt.wp_ErrorfLeaf _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.strings.wp_Join utilerrors.wp_NewAggregate authorizer.Decision.wp_String
 
-theorem wp_twoPhase :
+theorem wp_twoPhase [HasExt reflectExt] :
     EtcdGrove.k8s_authz.twoPhase.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_authz.twoPhase.wp_proof authorizer.ConditionsAwareDecision.wp_PossibleDecisions authorizer.ConditionsAwareDecision.wp_IsAllow authorizer.ConditionsAwareDecision.wp_FailureDecision sets.Set.wp_Has union.unionAuthzHandler.wp_EvaluateConditions
 
-theorem wp_Main :
+theorem wp_Main [HasExt reflectExt] :
     EtcdGrove.k8s_authz.Main.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_authz.Main.wp_proof _root_.Perennial.context.wp_Background wp_newChain union.unionAuthzHandler.wp_ConditionsAwareAuthorize wp_twoPhase
 

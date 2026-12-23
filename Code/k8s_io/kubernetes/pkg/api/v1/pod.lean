@@ -7,6 +7,7 @@ public import Code.k8s_io.api.core.v1
 public import Code.k8s_io.apimachinery.pkg.apis.«meta».v1
 public import Code.k8s_io.apiserver.pkg.util.feature
 public import Code.k8s_io.kubernetes.pkg.features
+public import Code.k8s_io.component_base.featuregate
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -878,7 +879,7 @@ noncomputable def IsPodAvailable.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (If (App (Val (GoInstruction (GoOp GoEquals go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "minReadySeconds")) (Val #(W32 0)))) (Val #true) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Time.ty) go!"IsZero"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.api.core.v1.PodCondition.ty go!"LastTransitionTime"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.PodCondition.ty)))) (Var "c")))) (Val #()))) (App (Val (GoInstruction (GoOp GoLe go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Time.ty go!"Time"))) (Var "now")))
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Compare"))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "minReadySecondsDuration"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Time.ty) go!"Add"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.api.core.v1.PodCondition.ty go!"LastTransitionTime"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.PodCondition.ty)))) (Var "c")))) (Var "$a0")))) (Var "$a0"))) (Val #(W64 0)))) (Val #false)))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Add"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Time.ty go!"Time"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.api.core.v1.PodCondition.ty go!"LastTransitionTime"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.PodCondition.ty)))) (Var "c")))))) (Var "$a0")))) (Var "$a0"))) (Val #(W64 0)))) (Val #false)))
   (Let "$r0" (Val #true)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -1820,6 +1821,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_meta_v1_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Assumptions
   import_feature_Assumption : _root_.Perennial.k8s_io.apiserver.pkg.util.feature.Assumptions
   import_features_Assumption : _root_.Perennial.k8s_io.kubernetes.pkg.features.Assumptions
+  import_featuregate_Assumption : _root_.Perennial.k8s_io.component_base.featuregate.Assumptions
 
 attribute [instance] Assumptions.ContainerType_instance
   Assumptions.ContainerVisitor_instance
@@ -1858,6 +1860,7 @@ attribute [instance] Assumptions.ContainerType_instance
   Assumptions.import_meta_v1_Assumption
   Assumptions.import_feature_Assumption
   Assumptions.import_features_Assumption
+  Assumptions.import_featuregate_Assumption
 
 end k8s_io.kubernetes.pkg.api.v1.pod
 

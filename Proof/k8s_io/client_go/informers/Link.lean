@@ -99,7 +99,7 @@ theorem schema.GroupResource.wp_String_ptr :
     EtcdGrove.schema.GroupResource.String_ptr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.schema.GroupResource.String_ptr.wp_proof
 
-theorem apierrors.wp_NewNotFound :
+theorem apierrors.wp_NewNotFound [HasExt reflectExt] :
     EtcdGrove.apierrors.NewNotFound.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.NewNotFound.wp_proof schema.GroupResource.wp_String_ptr
 
@@ -107,7 +107,7 @@ theorem corelisters.wp_NewPodLister :
     EtcdGrove.corelisters.NewPodLister.spec (GF := GF) (hG := hG) :=
   EtcdGrove.corelisters.NewPodLister.wp_proof corev1.wp_Resource listers.wp_New
 
-theorem listers.ResourceIndexer.wp_Get :
+theorem listers.ResourceIndexer.wp_Get [HasExt reflectExt] :
     EtcdGrove.listers.ResourceIndexer.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.listers.ResourceIndexer.Get.wp_proof k8scache.cache.cache.wp_GetByKey apierrors.wp_NewNotFound
 
@@ -119,7 +119,7 @@ theorem appslisters.controllerRevisionLister.wp_ControllerRevisions :
     EtcdGrove.appslisters.controllerRevisionLister.ControllerRevisions.spec (GF := GF) (hG := hG) :=
   EtcdGrove.appslisters.controllerRevisionLister.ControllerRevisions.wp_proof listers.wp_NewNamespaced
 
-theorem appslisters.controllerRevisionNamespaceLister.wp_Get :
+theorem appslisters.controllerRevisionNamespaceLister.wp_Get [HasExt reflectExt] :
     EtcdGrove.appslisters.controllerRevisionNamespaceLister.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.appslisters.controllerRevisionNamespaceLister.Get.wp_proof listers.ResourceIndexer.wp_Get
 
@@ -151,11 +151,11 @@ theorem appslisters.daemonSetLister.wp_GetPodDaemonSets :
     EtcdGrove.appslisters.daemonSetLister.GetPodDaemonSets.spec (GF := GF) (hG := hG) :=
   EtcdGrove.appslisters.daemonSetLister.GetPodDaemonSets.wp_proof appslisters.daemonSetLister.wp_DaemonSets appslisters.daemonSetNamespaceLister.wp_List labels.wp_Everything labels.wp_LabelSelectorAsSelector
 
-theorem appslisters.daemonSetNamespaceLister.wp_Get :
+theorem appslisters.daemonSetNamespaceLister.wp_Get [HasExt reflectExt] :
     EtcdGrove.appslisters.daemonSetNamespaceLister.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.appslisters.daemonSetNamespaceLister.Get.wp_proof listers.ResourceIndexer.wp_Get
 
-theorem corelisters.nodeLister.wp_Get :
+theorem corelisters.nodeLister.wp_Get [HasExt reflectExt] :
     EtcdGrove.corelisters.nodeLister.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.corelisters.nodeLister.Get.wp_proof listers.ResourceIndexer.wp_Get
 
@@ -167,7 +167,7 @@ theorem corelisters.podLister.wp_Pods :
     EtcdGrove.corelisters.podLister.Pods.spec (GF := GF) (hG := hG) :=
   EtcdGrove.corelisters.podLister.Pods.wp_proof listers.wp_NewNamespaced
 
-theorem corelisters.podNamespaceLister.wp_Get :
+theorem corelisters.podNamespaceLister.wp_Get [HasExt reflectExt] :
     EtcdGrove.corelisters.podNamespaceLister.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.corelisters.podNamespaceLister.Get.wp_proof listers.ResourceIndexer.wp_Get
 

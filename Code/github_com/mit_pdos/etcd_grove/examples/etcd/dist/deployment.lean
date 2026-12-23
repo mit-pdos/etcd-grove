@@ -6,6 +6,7 @@ public import Perennial.Code.strconv
 public import Perennial.Code.strings
 public import Code.go_etcd_io.etcd.client.pkg.v3.types
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api.membership
+public import Perennial.Code.time
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -322,7 +323,7 @@ noncomputable def Deployment.String.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Kind.ty) go!"String"))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Kind"))) (Var "w"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve Kind.ty go!"String"))) (App (Val (GoInstruction (GoLoad Kind.ty))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Kind"))) (Var "w")))) (Val #()))
   (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1838,6 +1839,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_types_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.Assumptions
   import_membership_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions
+  import_time_Assumption : _root_.Perennial.time.Assumptions
 
 attribute [instance] Assumptions.Kind_instance
   Assumptions.Workload_instance
@@ -1865,6 +1867,7 @@ attribute [instance] Assumptions.Kind_instance
   Assumptions.import_strings_Assumption
   Assumptions.import_types_Assumption
   Assumptions.import_membership_Assumption
+  Assumptions.import_time_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
 

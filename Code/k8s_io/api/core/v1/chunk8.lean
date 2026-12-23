@@ -1305,7 +1305,7 @@ noncomputable def ContainerStatus.DeepCopyInto.impl [GooseExts] [GoGlobalContext
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty) go!"DeepCopy"))) (Var "val")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty go!"DeepCopy"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))) (Var "val"))) (Val #()))
   (App (Val doExecute)
   (App (App (App (Val (map.insert ResourceName.ty)) (App (Val (GoInstruction (GoLoad ResourceList.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ResourceList.ty)))) (Var "out")))) (App (Val (GoInstruction (GoLoad ResourceName.ty))) (Var "key"))) (Var "$r0"))))))
   (App (Val doExecute)
@@ -1667,7 +1667,7 @@ noncomputable def EmptyDirVolumeSource.DeepCopyInto.impl [GooseExts] [GoGlobalCo
   (Let "in" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty) go!"DeepCopy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (Var "in")))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty go!"DeepCopy"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (Var "in"))))) (Val #()))
   (Let "x" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Var "x")
@@ -2621,7 +2621,7 @@ noncomputable def NodeAllocatableMappedResources.DeepCopyInto.impl [GooseExts] [
   (Let "in" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty) go!"DeepCopy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (Var "in")))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty go!"DeepCopy"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (Var "in"))))) (Val #()))
   (Let "x" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Var "x")
@@ -2661,7 +2661,7 @@ noncomputable def NodeAllocatableOverheadResources.DeepCopyInto.impl [GooseExts]
   (Let "in" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty) go!"DeepCopy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (Var "in")))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty go!"DeepCopy"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (Var "in"))))) (Val #()))
   (Let "x" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Var "x")
@@ -2682,7 +2682,7 @@ noncomputable def NodeAllocatableOverheadResources.DeepCopyInto.impl [GooseExts]
   (Let "in" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty) go!"DeepCopy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (Var "in")))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty go!"DeepCopy"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))))) (Var "in"))))) (Val #()))
   (Let "x" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.k8s_io.apimachinery.pkg.api.resource.Quantity.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Var "x")

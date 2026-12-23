@@ -8,6 +8,7 @@ public import Rabia.Code.rabia.internal.config
 public import Rabia.Code.rabia.internal.message
 public import Perennial.Code.sync
 public import Perennial.Code.time
+public import Perennial.Code.io
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -67,10 +68,10 @@ noncomputable def GetReaderWriter.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "conn" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.Conn.ty)))) (Var "conn"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.rabia.internal.config.Config.ty go!"TcpBufSize"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.rabia.internal.config.Conf))) (Val #()))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetWriteBuffer"))) (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.Conn.ty)))) (Var "conn"))))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.conn.ty) go!"SetWriteBuffer"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.TCPConn.ty go!"conn"))) (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.Conn.ty)))) (Var "conn")))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.rabia.internal.config.Config.ty go!"TcpBufSize"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.rabia.internal.config.Conf))) (Val #()))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetReadBuffer"))) (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.Conn.ty)))) (Var "conn"))))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.conn.ty) go!"SetReadBuffer"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.TCPConn.ty go!"conn"))) (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.Conn.ty)))) (Var "conn")))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #true)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetKeepAlive"))) (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.Conn.ty)))) (Var "conn"))))) (Var "$a0")))
@@ -1830,6 +1831,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_message_Assumption : _root_.Perennial.rabia.internal.message.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
 
 attribute [instance] Assumptions.ClientTCP_instance
   Assumptions.ProxyTCP_instance
@@ -1845,6 +1847,7 @@ attribute [instance] Assumptions.ClientTCP_instance
   Assumptions.import_message_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_time_Assumption
+  Assumptions.import_io_Assumption
 
 end rabia.internal.tcp
 

@@ -23,6 +23,7 @@ public import Code.k8s_io.apimachinery.pkg.api.errors
 public import Code.k8s_io.apimachinery.pkg.apis.«meta».v1
 public import Code.k8s_io.apimachinery.pkg.watch
 public import Code.k8s_io.apiserver.pkg.storage
+public import Code.k8s_io.apimachinery.pkg.runtime
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -1140,7 +1141,7 @@ noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "j"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Deployment.ty) go!"Workload"))) (Var "d")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Deployment.ty go!"Workload"))) (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -1155,7 +1156,7 @@ noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Workload.ty))) (Var "w"))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty) go!"Endpoints"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))) (Val #()))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty go!"Endpoints"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d")))) (Val #()))
   (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "addrs"))
   (Let "$a3" (App (Val (GoInstruction (GoLoad Observer.ty))) (Var "obs"))
   (App (App (App (App (App (Val (GoInstruction (FuncResolve MainReady []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
@@ -1229,7 +1230,7 @@ noncomputable def NodeDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Deployment.ty) go!"Node"))) (Var "d")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Deployment.ty go!"Node"))) (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -1244,7 +1245,7 @@ noncomputable def NodeDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "j"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Deployment.ty) go!"Workload"))) (Var "d")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Deployment.ty go!"Workload"))) (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -1260,7 +1261,7 @@ noncomputable def NodeDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a0" (App (Val (GoInstruction (GoLoad Workload.ty))) (Var "w"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "c"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "addrs"))
-  (Let "$a3" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty) go!"Endpoints"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))) (Val #()))
+  (Let "$a3" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty go!"Endpoints"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d")))) (Val #()))
   (App (App (App (App (App (Val (GoInstruction (FuncResolve NodeMain []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")))))))))
   (App (Val doExecute)
   (Var "$r2")))))
@@ -1818,7 +1819,7 @@ noncomputable def RunStore.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Clients"))) (Var "w")))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Ops"))) (Var "w")))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded.ty) go!"NewCache"))) (Var "seeded")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded.ty go!"NewCache"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded.ty))) (Var "seeded"))) (Var "$a0")) (Var "$a1"))))
   (Let "tbl" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.cache.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.cache.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "pinned" (App (Val (GoInstruction (GoAlloc _root_.Perennial.sync.atomic.Int64.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.sync.atomic.Int64.ty))) (Val #())))
@@ -2100,7 +2101,7 @@ noncomputable def CheckShared.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #true))) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Revs.ty))) (Var "revs"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "mode"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded.ty) go!"SharedModel"))) (Var "seeded")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded.ty go!"SharedModel"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded.ty))) (Var "seeded"))) (Var "$a0")) (Var "$a1"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "ops"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "timeout"))
   (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.anishathalye.porcupine.CheckOperationsTimeout []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
@@ -3401,6 +3402,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_v1_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Assumptions
   import_watch_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.watch.Assumptions
   import_storage_Assumption : _root_.Perennial.k8s_io.apiserver.pkg.storage.Assumptions
+  import_runtime_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.runtime.Assumptions
 
 attribute [instance] Assumptions.Deployment_instance
   Assumptions.Kind_instance
@@ -3458,6 +3460,7 @@ attribute [instance] Assumptions.Deployment_instance
   Assumptions.import_v1_Assumption
   Assumptions.import_watch_Assumption
   Assumptions.import_storage_Assumption
+  Assumptions.import_runtime_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.k8s.dist
 

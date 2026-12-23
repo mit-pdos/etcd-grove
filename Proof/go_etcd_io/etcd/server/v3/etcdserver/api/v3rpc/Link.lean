@@ -270,11 +270,11 @@ theorem proto.wp_EqualStatus :
     EtcdGrove.proto.EqualStatus.spec (GF := GF) (hG := hG) :=
   EtcdGrove.proto.EqualStatus.wp_proof
 
-theorem status.wp_Error :
+theorem status.wp_Error [HasExt reflectExt] :
     EtcdGrove.status.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.status.Error.wp_proof _root_.Perennial.fmt.wp_Sprintf codes.Code.wp_String proto.wp_EqualStatus
 
-theorem wp_togRPCError :
+theorem wp_togRPCError [HasExt reflectExt] :
     EtcdGrove.v3rpc.togRPCError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.togRPCError.wp_proof errors.wp_Is errors.wp_IsDeadlineExceeded status.wp_Error
 
@@ -406,11 +406,11 @@ theorem wp_checkRangeRequest :
     EtcdGrove.v3rpc.checkRangeRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.checkRangeRequest.wp_proof
 
-theorem status.wp_Errorf :
+theorem status.wp_Errorf [HasExt reflectExt] :
     EtcdGrove.status.Errorf.spec (GF := GF) (hG := hG) :=
   EtcdGrove.status.Errorf.wp_proof _root_.Perennial.fmt.wp_Sprintf status.wp_Error
 
-theorem wp_checkRangeStreamRequest :
+theorem wp_checkRangeStreamRequest [HasExt reflectExt] :
     EtcdGrove.v3rpc.checkRangeStreamRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.checkRangeStreamRequest.wp_proof wp_checkRangeRequest txn.wp_IsDefaultOrdering txn.wp_HasRevisionFilters status.wp_Errorf
 
@@ -430,19 +430,19 @@ theorem headerFillingRangeStream.wp_Send :
     EtcdGrove.v3rpc.headerFillingRangeStream.Send.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.headerFillingRangeStream.Send.wp_proof header.wp_fillWithoutRevision
 
-theorem kvServer.wp_DeleteRange :
+theorem kvServer.wp_DeleteRange [HasExt reflectExt] :
     EtcdGrove.v3rpc.kvServer.DeleteRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.kvServer.DeleteRange.wp_proof wp_checkDeleteRequest wp_togRPCError header.wp_fill
 
-theorem kvServer.wp_Put :
+theorem kvServer.wp_Put [HasExt reflectExt] :
     EtcdGrove.v3rpc.kvServer.Put.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.kvServer.Put.wp_proof wp_checkPutRequest wp_togRPCError header.wp_fill
 
-theorem kvServer.wp_Range :
+theorem kvServer.wp_Range [HasExt reflectExt] :
     EtcdGrove.v3rpc.kvServer.Range.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.kvServer.Range.wp_proof wp_checkRangeRequest wp_togRPCError header.wp_fill
 
-theorem kvServer.wp_Txn :
+theorem kvServer.wp_Txn [HasExt reflectExt] :
     EtcdGrove.v3rpc.kvServer.Txn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.kvServer.Txn.wp_proof wp_checkTxnRequest wp_checkIntervals wp_togRPCError header.wp_fill
 
@@ -485,71 +485,71 @@ theorem AuthAdmin.wp_requireAuthInfo :
     EtcdGrove.v3rpc.AuthAdmin.requireAuthInfo.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthAdmin.requireAuthInfo.wp_proof EtcdServer.wp_AuthInfoFromCtx EtcdServer.wp_AuthStore
 
-theorem AuthServer.wp_AuthDisable :
+theorem AuthServer.wp_AuthDisable [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.AuthDisable.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.AuthDisable.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_AuthEnable :
+theorem AuthServer.wp_AuthEnable [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.AuthEnable.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.AuthEnable.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_AuthStatus :
+theorem AuthServer.wp_AuthStatus [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.AuthStatus.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.AuthStatus.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_Authenticate :
+theorem AuthServer.wp_Authenticate [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.Authenticate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.Authenticate.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_RoleAdd :
+theorem AuthServer.wp_RoleAdd [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.RoleAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.RoleAdd.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_RoleDelete :
+theorem AuthServer.wp_RoleDelete [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.RoleDelete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.RoleDelete.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_RoleGet :
+theorem AuthServer.wp_RoleGet [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.RoleGet.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.RoleGet.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_RoleGrantPermission :
+theorem AuthServer.wp_RoleGrantPermission [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.RoleGrantPermission.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.RoleGrantPermission.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_RoleList :
+theorem AuthServer.wp_RoleList [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.RoleList.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.RoleList.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_RoleRevokePermission :
+theorem AuthServer.wp_RoleRevokePermission [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.RoleRevokePermission.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.RoleRevokePermission.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_UserAdd :
+theorem AuthServer.wp_UserAdd [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.UserAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.UserAdd.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_UserChangePassword :
+theorem AuthServer.wp_UserChangePassword [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.UserChangePassword.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.UserChangePassword.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_UserDelete :
+theorem AuthServer.wp_UserDelete [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.UserDelete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.UserDelete.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_UserGet :
+theorem AuthServer.wp_UserGet [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.UserGet.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.UserGet.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_UserGrantRole :
+theorem AuthServer.wp_UserGrantRole [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.UserGrantRole.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.UserGrantRole.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_UserList :
+theorem AuthServer.wp_UserList [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.UserList.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.UserList.wp_proof wp_togRPCError
 
-theorem AuthServer.wp_UserRevokeRole :
+theorem AuthServer.wp_UserRevokeRole [HasExt reflectExt] :
     EtcdGrove.v3rpc.AuthServer.UserRevokeRole.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.AuthServer.UserRevokeRole.wp_proof wp_togRPCError
 
@@ -565,7 +565,7 @@ theorem ClusterServer.wp_MemberAdd [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     EtcdGrove.v3rpc.ClusterServer.MemberAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberAdd.wp_proof EtcdServer.wp_AddMember types.wp_NewURLs ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
-theorem ClusterServer.wp_MemberList :
+theorem ClusterServer.wp_MemberList [HasExt reflectExt] :
     EtcdGrove.v3rpc.ClusterServer.MemberList.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberList.wp_proof EtcdServer.wp_MemberList ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
@@ -573,7 +573,7 @@ theorem ClusterServer.wp_MemberPromote [ExtSemantics clockExt] [ClockSemOk] [Has
     EtcdGrove.v3rpc.ClusterServer.MemberPromote.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberPromote.wp_proof EtcdServer.wp_PromoteMember ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
-theorem ClusterServer.wp_MemberRemove :
+theorem ClusterServer.wp_MemberRemove [HasExt reflectExt] :
     EtcdGrove.v3rpc.ClusterServer.MemberRemove.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberRemove.wp_proof EtcdServer.wp_RemoveMember ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
@@ -593,7 +593,7 @@ theorem wp_IsCreateEvent :
     EtcdGrove.v3rpc.IsCreateEvent.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.IsCreateEvent.wp_proof
 
-theorem LeaseServer.wp_LeaseGrant :
+theorem LeaseServer.wp_LeaseGrant [HasExt reflectExt] :
     EtcdGrove.v3rpc.LeaseServer.LeaseGrant.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.LeaseServer.LeaseGrant.wp_proof wp_togRPCError header.wp_fill
 
@@ -613,15 +613,15 @@ theorem LeaseServer.wp_LeaseKeepAlive [HasExt reflectExt] :
     EtcdGrove.v3rpc.LeaseServer.LeaseKeepAlive.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.LeaseServer.LeaseKeepAlive.wp_proof LeaseServer.wp_leaseKeepAlive
 
-theorem LeaseServer.wp_LeaseLeases :
+theorem LeaseServer.wp_LeaseLeases [HasExt reflectExt] :
     EtcdGrove.v3rpc.LeaseServer.LeaseLeases.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.LeaseServer.LeaseLeases.wp_proof _root_.Perennial.errors.wp_Is wp_togRPCError header.wp_fill
 
-theorem LeaseServer.wp_LeaseRevoke :
+theorem LeaseServer.wp_LeaseRevoke [HasExt reflectExt] :
     EtcdGrove.v3rpc.LeaseServer.LeaseRevoke.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.LeaseServer.LeaseRevoke.wp_proof wp_togRPCError header.wp_fill
 
-theorem LeaseServer.wp_LeaseTimeToLive :
+theorem LeaseServer.wp_LeaseTimeToLive [HasExt reflectExt] :
     EtcdGrove.v3rpc.LeaseServer.LeaseTimeToLive.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.LeaseServer.LeaseTimeToLive.wp_proof _root_.Perennial.errors.wp_Is wp_togRPCError header.wp_fill
 
@@ -985,35 +985,35 @@ theorem authMaintenanceServer.wp_requireAuthInfo :
     EtcdGrove.v3rpc.authMaintenanceServer.requireAuthInfo.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.authMaintenanceServer.requireAuthInfo.wp_proof AuthAdmin.wp_requireAuthInfo
 
-theorem authMaintenanceServer.wp_Alarm :
+theorem authMaintenanceServer.wp_Alarm [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.Alarm.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.authMaintenanceServer.Alarm.wp_proof authMaintenanceServer.wp_isPermitted authMaintenanceServer.wp_requireAuthInfo wp_togRPCError
 
-theorem authMaintenanceServer.wp_Defragment :
+theorem authMaintenanceServer.wp_Defragment [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.Defragment.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.authMaintenanceServer.Defragment.wp_proof authMaintenanceServer.wp_isPermitted wp_togRPCError
 
-theorem authMaintenanceServer.wp_Downgrade :
+theorem authMaintenanceServer.wp_Downgrade [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.Downgrade.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.authMaintenanceServer.Downgrade.wp_proof authMaintenanceServer.wp_isPermitted wp_togRPCError
 
-theorem authMaintenanceServer.wp_Hash :
+theorem authMaintenanceServer.wp_Hash [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.Hash.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.authMaintenanceServer.Hash.wp_proof authMaintenanceServer.wp_isPermitted wp_togRPCError
 
-theorem authMaintenanceServer.wp_HashKV :
+theorem authMaintenanceServer.wp_HashKV [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.HashKV.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.authMaintenanceServer.HashKV.wp_proof authMaintenanceServer.wp_isPermitted wp_togRPCError
 
-theorem authMaintenanceServer.wp_MoveLeader :
+theorem authMaintenanceServer.wp_MoveLeader [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.MoveLeader.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.authMaintenanceServer.MoveLeader.wp_proof authMaintenanceServer.wp_isPermitted wp_togRPCError
 
-theorem authMaintenanceServer.wp_Snapshot :
+theorem authMaintenanceServer.wp_Snapshot [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.Snapshot.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.authMaintenanceServer.Snapshot.wp_proof authMaintenanceServer.wp_isPermitted wp_togRPCError
 
-theorem authMaintenanceServer.wp_Status :
+theorem authMaintenanceServer.wp_Status [HasExt reflectExt] :
     EtcdGrove.v3rpc.authMaintenanceServer.Status.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.authMaintenanceServer.Status.wp_proof authMaintenanceServer.wp_requireAuthInfo wp_togRPCError
 
@@ -1045,7 +1045,7 @@ theorem healthNotifier.wp_defragStarted :
     EtcdGrove.v3rpc.healthNotifier.defragStarted.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.healthNotifier.defragStarted.wp_proof healthNotifier.wp_stopServe
 
-theorem kvServer.wp_Compact :
+theorem kvServer.wp_Compact [HasExt reflectExt] :
     EtcdGrove.v3rpc.kvServer.Compact.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.kvServer.Compact.wp_proof AuthAdmin.wp_isPermitted wp_togRPCError header.wp_fill
 
@@ -1053,23 +1053,23 @@ theorem kvServer.wp_RangeStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     EtcdGrove.v3rpc.kvServer.RangeStream.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.kvServer.RangeStream.wp_proof wp_checkRangeStreamRequest wp_togRPCError headerFillingRangeStream.wp_Send EtcdServer.wp_RangeStream
 
-theorem maintenanceServer.wp_Alarm :
+theorem maintenanceServer.wp_Alarm [HasExt reflectExt] :
     EtcdGrove.v3rpc.maintenanceServer.Alarm.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.maintenanceServer.Alarm.wp_proof EtcdServer.wp_Alarm header.wp_fill wp_togRPCError
 
-theorem wp_togRPCErrorStorage :
+theorem wp_togRPCErrorStorage [HasExt reflectExt] :
     EtcdGrove.v3rpc.togRPCError.specStorage (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.togRPCError.wp_proofStorage errors.wp_Is errors.wp_IsDeadlineExceeded status.wp_Error
 
-theorem maintenanceServer.wp_Defragment :
+theorem maintenanceServer.wp_Defragment [HasExt reflectExt] :
     EtcdGrove.v3rpc.maintenanceServer.Defragment.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.maintenanceServer.Defragment.wp_proof zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_Error healthNotifier.wp_defragStarted healthNotifier.wp_defragFinished header.wp_fill wp_togRPCErrorStorage
 
-theorem maintenanceServer.wp_HashKV :
+theorem maintenanceServer.wp_HashKV [HasExt reflectExt] :
     EtcdGrove.v3rpc.maintenanceServer.HashKV.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.maintenanceServer.HashKV.wp_proof header.wp_fill wp_togRPCError
 
-theorem maintenanceServer.wp_MoveLeader :
+theorem maintenanceServer.wp_MoveLeader [HasExt reflectExt] :
     EtcdGrove.v3rpc.maintenanceServer.MoveLeader.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.maintenanceServer.MoveLeader.wp_proof EtcdServer.wp_MemberID header.wp_fill wp_togRPCError
 

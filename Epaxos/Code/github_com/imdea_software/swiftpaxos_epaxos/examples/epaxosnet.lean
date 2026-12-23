@@ -19,6 +19,8 @@ public import Epaxos.Code.github_com.imdea_software.swiftpaxos_epaxos.state
 public import Net.Code.github_com.mit_pdos.etcd_grove.examples.lib.remote
 public import Code.github_com.anishathalye.porcupine
 public import Perennial.Code.errors
+public import Epaxos.Code.github_com.imdea_software.swiftpaxos_epaxos.replica
+public import Perennial.Code.io
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -614,7 +616,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "m" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Deployment.ty) go!"Addrs"))) (Var "d")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve Deployment.ty go!"Addrs"))) (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))) (Val #()))
   (Let "all" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1030,7 +1032,7 @@ noncomputable def Op.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef In.ty go!"N"))) (Var "x")))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"PutUint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"PutUint64"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "v") (Var "$r0")))))))
   (App (Val doExecute)
@@ -6430,7 +6432,7 @@ noncomputable def rpcCall_r1_Ping.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "rcvr" (App (Val (GoInstruction (GoAlloc go.any))) (Var "rcvr"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.replica.defs.PingArgs.ty)))) (App (Val (GoInstruction (GoLoad go.any))) (Var "argv")))
   (Let "$a1" (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.replica.defs.PingReply.ty)))) (App (Val (GoInstruction (GoLoad go.any))) (Var "replyv")))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Replica.ty) go!"Ping"))) (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Replica.ty)))) (App (Val (GoInstruction (GoLoad go.any))) (Var "rcvr")))) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.replica.Replica.ty) go!"Ping"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.replica.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Replica.ty go!"Replica"))) (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Replica.ty)))) (App (Val (GoInstruction (GoLoad go.any))) (Var "rcvr")))))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -6868,6 +6870,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_remote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions
   import_porcupine_Assumption : _root_.Perennial.github_com.anishathalye.porcupine.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_replica_Assumption : _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.replica.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
 
 attribute [instance] Assumptions.Deployment_instance
   Assumptions.In_instance
@@ -6995,6 +6999,8 @@ attribute [instance] Assumptions.Deployment_instance
   Assumptions.import_remote_Assumption
   Assumptions.import_porcupine_Assumption
   Assumptions.import_errors_Assumption
+  Assumptions.import_replica_Assumption
+  Assumptions.import_io_Assumption
 
 end github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet
 

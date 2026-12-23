@@ -897,9 +897,9 @@ noncomputable def SetZeroValue.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (Let "$a0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Type"))) (Var "v")) (Val #()))
+  (Let "$a0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Value.ty go!"Type"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Value.ty))) (Var "v"))) (Val #()))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.reflect.Zero []))) (Val #())) (Var "$a0")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Set"))) (Var "v")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Value.ty go!"Set"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Value.ty))) (Var "v"))) (Var "$a0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val exceptionSeq) (Lam BAnon

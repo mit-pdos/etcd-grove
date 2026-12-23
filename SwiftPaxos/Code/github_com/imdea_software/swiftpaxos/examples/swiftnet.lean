@@ -410,6 +410,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_config_Assumption : _root_.Perennial.github_com.imdea_software.swiftpaxos.config.Assumptions
   import_dlog_Assumption : _root_.Perennial.github_com.imdea_software.swiftpaxos.dlog.Assumptions
   import_remote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions
+  import_replica_Assumption : _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Assumptions
 
 attribute [instance] Assumptions.ServerAddrs_instance
   Assumptions.ClientAddrs_instance
@@ -548,6 +549,7 @@ attribute [instance] Assumptions.ServerAddrs_instance
   Assumptions.import_config_Assumption
   Assumptions.import_dlog_Assumption
   Assumptions.import_remote_Assumption
+  Assumptions.import_replica_Assumption
 
 end github_com.imdea_software.swiftpaxos.examples.swiftnet
 

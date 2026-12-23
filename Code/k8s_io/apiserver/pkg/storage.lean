@@ -24,6 +24,7 @@ public import Code.k8s_io.apiserver.pkg.features
 public import Code.k8s_io.apiserver.pkg.util.feature
 public import Perennial.Code.sync.atomic
 public import Code.k8s_io.apimachinery.pkg.api.validate.content
+public import Code.k8s_io.component_base.featuregate
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -704,7 +705,7 @@ noncomputable def APIObjectVersioner.CompareResourceVersion.impl [GooseExts] [Go
   (Let "rhs" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.apimachinery.pkg.runtime.Object.ty))) (Var "rhs"))
   (Let "lhs" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.apimachinery.pkg.runtime.Object.ty))) (Var "lhs"))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.runtime.Object.ty))) (Var "lhs"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType APIObjectVersioner.ty) go!"ObjectResourceVersion"))) (Var "a")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve APIObjectVersioner.ty go!"ObjectResourceVersion"))) (App (Val (GoInstruction (GoLoad APIObjectVersioner.ty))) (Var "a"))) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -715,7 +716,7 @@ noncomputable def APIObjectVersioner.CompareResourceVersion.impl [GooseExts] [Go
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.runtime.Object.ty))) (Var "rhs"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType APIObjectVersioner.ty) go!"ObjectResourceVersion"))) (Var "a")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve APIObjectVersioner.ty go!"ObjectResourceVersion"))) (App (Val (GoInstruction (GoLoad APIObjectVersioner.ty))) (Var "a"))) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -4516,6 +4517,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_feature_Assumption : _root_.Perennial.k8s_io.apiserver.pkg.util.feature.Assumptions
   import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
   import_content_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.api.validate.content.Assumptions
+  import_featuregate_Assumption : _root_.Perennial.k8s_io.component_base.featuregate.Assumptions
 
 attribute [instance] Assumptions.APIObjectVersioner_instance
   Assumptions.continueToken_instance
@@ -4604,6 +4606,7 @@ attribute [instance] Assumptions.APIObjectVersioner_instance
   Assumptions.import_feature_Assumption
   Assumptions.import_atomic_Assumption
   Assumptions.import_content_Assumption
+  Assumptions.import_featuregate_Assumption
 
 end k8s_io.apiserver.pkg.storage
 

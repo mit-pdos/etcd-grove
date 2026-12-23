@@ -41,7 +41,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.buffer.NewPool []))) (Val #())) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Pool.ty) go!"Get"))) (App (Val (GoInstruction (GlobalVarAddr _pool))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_uber_org.zap.buffer.Pool.ty go!"Get"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.buffer.Pool.ty))) (App (Val (GoInstruction (GlobalVarAddr _pool))) (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)]))))) (Pair (App (Val (GoInstruction (GlobalVarAddr Get))) (Val #())) (Var "$r0")))))))
   (App (Val doExecute)

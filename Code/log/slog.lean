@@ -358,7 +358,7 @@ noncomputable def Level.MarshalJSON.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "l" (App (Val (GoInstruction (GoAlloc Level.ty))) (Var "l"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Level.ty) go!"String"))) (Var "l")) (Val #()))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve Level.ty go!"String"))) (App (Val (GoInstruction (GoLoad Level.ty))) (Var "l"))) (Val #()))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strconv.AppendQuote []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -431,7 +431,7 @@ noncomputable def Level.AppendText.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "l" (App (Val (GoInstruction (GoAlloc Level.ty))) (Var "l"))
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
-  (Let "$a1" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Level.ty) go!"String"))) (Var "l")) (Val #())))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (App (App (Val (GoInstruction (MethodResolve Level.ty go!"String"))) (App (Val (GoInstruction (GoLoad Level.ty))) (Var "l"))) (Val #())))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -456,7 +456,7 @@ noncomputable def Level.MarshalText.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "l" (App (Val (GoInstruction (GoAlloc Level.ty))) (Var "l"))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Level.ty) go!"AppendText"))) (Var "l")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Level.ty go!"AppendText"))) (App (Val (GoInstruction (GoLoad Level.ty))) (Var "l"))) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")

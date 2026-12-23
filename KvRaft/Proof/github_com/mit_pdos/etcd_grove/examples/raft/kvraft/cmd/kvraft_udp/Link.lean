@@ -807,7 +807,7 @@ theorem kvraft.quietLogger.wp_Warningf :
     _root_.Perennial.EtcdGrove.kvraft.quietLogger.Warningf.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.kvraft.quietLogger.Warningf.wp_proof
 
-theorem kvraft.wp_start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : KdNames) (vs : List w64) (dir : GoString) :
+theorem kvraft.wp_start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (γ : KdNames) (vs : List w64) (dir : GoString) :
     _root_.Perennial.EtcdGrove.kvraft.start.spec (GF := GF) (hG := hG) (kvFacts γ (fun _ => True)) (tcpAP (kvFacts γ (fun _ => True))) (kvRep γ vs dir) (kvStp γ vs dir) (kvNodeStart γ vs dir) γ.r.cluster kdRaftN :=
   _root_.Perennial.EtcdGrove.kvraft.start.wp_proof
     _root_.Perennial.EtcdGrove.kvraftUdpLink.kvraft.wp_FileOf
@@ -845,7 +845,7 @@ theorem kvraft.wp_stopIncarnation (γ : KdNames) (vs : List w64) (dir : GoString
   _root_.Perennial.EtcdGrove.kvraft.stopIncarnation.wp_proof
     _root_.Perennial.EtcdGrove.kvraftUdpLink.kvraft.Replica.wp_stop γ vs dir
 
-theorem kvraft.wp_startNodeUDP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : KdNames) (vs : List w64) (dir : GoString) :
+theorem kvraft.wp_startNodeUDP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (γ : KdNames) (vs : List w64) (dir : GoString) :
     _root_.Perennial.EtcdGrove.kvraft.startNodeUDP.spec (GF := GF) (hG := hG) (kvFacts γ (fun _ => True)) (kvRep γ vs dir) kvConfRead (kvStp γ vs dir) (kvNodeStart γ vs dir) :=
   _root_.Perennial.EtcdGrove.kvraft.startNodeUDP.wp_proof γ vs dir
     _root_.Perennial.EtcdGrove.kvraftUdpLink.kvraft.wp_openUDP
@@ -1120,7 +1120,7 @@ theorem kvraft.Node.wp_accept [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     (_root_.Perennial.EtcdGrove.kvraftUdpLink.kvraft.Node.wp_serve _ _ _)
     _root_.Perennial.EtcdGrove.kvraftUdpLink.net.Listener.wp_Accept
 
-theorem kvraft.wp_RunUDP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : KdNames) (vs : List w64) (dir : GoString) :
+theorem kvraft.wp_RunUDP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (γ : KdNames) (vs : List w64) (dir : GoString) :
     _root_.Perennial.EtcdGrove.kvraft.RunUDP.spec (GF := GF) (hG := hG) (kvFacts γ (fun _ => True)) (kvRep γ vs dir) kvConfRead (kvNodeStart γ vs dir) :=
   _root_.Perennial.EtcdGrove.kvraft.RunUDP.wp_proof _ _ _ _ _
     _root_.Perennial.EtcdGrove.kvraftUdpLink.kvraft.wp_listen
@@ -1128,7 +1128,7 @@ theorem kvraft.wp_RunUDP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     (_root_.Perennial.EtcdGrove.kvraftUdpLink.kvraft.udpNet.wp_receive _ _ _)
     (_root_.Perennial.EtcdGrove.kvraftUdpLink.kvraft.Node.wp_accept _ _ _)
 
-theorem kvraft.wp_RunNodeUDP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : KdNames) (vs : List w64) (dir : GoString) :
+theorem kvraft.wp_RunNodeUDP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (γ : KdNames) (vs : List w64) (dir : GoString) :
     _root_.Perennial.EtcdGrove.kvraft.RunNodeUDP.spec (GF := GF) (hG := hG) (kvFacts γ (fun _ => True)) (kvRep γ vs dir) kvConfRead (kvNodeStart γ vs dir) :=
   _root_.Perennial.EtcdGrove.kvraft.RunNodeUDP.wp_proof _ _ _ _
     _root_.Perennial.EtcdGrove.kvraftUdpLink.kvraft.wp_SplitAddrs

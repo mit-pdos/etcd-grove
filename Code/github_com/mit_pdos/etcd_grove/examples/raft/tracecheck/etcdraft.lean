@@ -1223,6 +1223,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
 
 attribute [instance] Assumptions.Result_instance
   Assumptions.Invariant_instance
@@ -1278,6 +1279,7 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.import_fmt_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_strconv_Assumption
+  Assumptions.import_io_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft
 

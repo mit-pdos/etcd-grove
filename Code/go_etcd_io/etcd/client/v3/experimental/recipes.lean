@@ -9,6 +9,7 @@ public import Code.go_etcd_io.etcd.client.v3.concurrency
 public import Perennial.Code.fmt
 public import Perennial.Code.strings
 public import Perennial.Code.time
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -505,7 +506,7 @@ noncomputable def DoubleBarrier.Enter.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "client"))
   (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef DoubleBarrier.ty go!"key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DoubleBarrier.ty)))) (Var "b")))) (Val #(go!"/ready"))))
-  (Let "$a2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EphemeralKV.ty) go!"Revision"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (Var "ek"))) (Val #()))
+  (Let "$a2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RemoteKV.ty) go!"Revision"))) (App (Val (GoInstruction (StructFieldRef EphemeralKV.ty go!"RemoteKV"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (Var "ek")))) (Val #()))
   (Let "$a3" (Let "$v0" (Val #(W32 0))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Event_EventType.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Event_EventType.ty (Var "$v0")))])))
   (App (App (App (App (App (Val (GoInstruction (FuncResolve WaitEvents []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
@@ -563,7 +564,7 @@ noncomputable def DoubleBarrier.Enter.impl [GooseExts] [GoGlobalContext] : val :
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EphemeralKV.ty) go!"Delete"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef DoubleBarrier.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DoubleBarrier.ty)))) (Var "b"))))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RemoteKV.ty) go!"Delete"))) (App (Val (GoInstruction (StructFieldRef EphemeralKV.ty go!"RemoteKV"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef DoubleBarrier.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DoubleBarrier.ty)))) (Var "b")))))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (App (Val doExecute)
@@ -733,7 +734,7 @@ noncomputable def DoubleBarrier.Leave.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty go!"Key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (Var "lowest"))))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EphemeralKV.ty) go!"Key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef DoubleBarrier.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DoubleBarrier.ty)))) (Var "b"))))) (Val #()))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty go!"Key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (Var "lowest"))))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RemoteKV.ty) go!"Key"))) (App (Val (GoInstruction (StructFieldRef EphemeralKV.ty go!"RemoteKV"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef DoubleBarrier.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DoubleBarrier.ty)))) (Var "b")))))) (Val #()))))
   (Let "isLowest" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -776,7 +777,7 @@ noncomputable def DoubleBarrier.Leave.impl [GooseExts] [GoGlobalContext] : val :
   (Var "$r0"))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "key") (Var "$r0")))))))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EphemeralKV.ty) go!"Delete"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef DoubleBarrier.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DoubleBarrier.ty)))) (Var "b"))))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RemoteKV.ty) go!"Delete"))) (App (Val (GoInstruction (StructFieldRef EphemeralKV.ty go!"RemoteKV"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef DoubleBarrier.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DoubleBarrier.ty)))) (Var "b")))))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
@@ -827,7 +828,7 @@ noncomputable def DoubleBarrier.Leave.impl [GooseExts] [GoGlobalContext] : val :
   (If (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.v3.GetResponse.ty go!"Kvs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.GetResponse.ty)))) (Var "resp"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))]))) (Val #())) (Var "$a0"))) (Val #(W64 1)))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "isLowest")) (Val #false))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EphemeralKV.ty) go!"Delete"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef DoubleBarrier.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DoubleBarrier.ty)))) (Var "b"))))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RemoteKV.ty) go!"Delete"))) (App (Val (GoInstruction (StructFieldRef EphemeralKV.ty go!"RemoteKV"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef DoubleBarrier.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DoubleBarrier.ty)))) (Var "b")))))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -2299,7 +2300,7 @@ noncomputable def RWMutex.waitOnLastRev.impl [GooseExts] [GoGlobalContext] : val
   (Let "client" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.WithLastRev []))) (Val #())) (Val #()))
-  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EphemeralKV.ty) go!"Revision"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef RWMutex.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RWMutex.ty)))) (Var "rwm"))))) (Val #())) (Val #(W64 1))))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RemoteKV.ty) go!"Revision"))) (App (Val (GoInstruction (StructFieldRef EphemeralKV.ty go!"RemoteKV"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef RWMutex.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RWMutex.ty)))) (Var "rwm")))))) (Val #())) (Val #(W64 1))))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.WithMaxModRev []))) (Val #())) (Var "$a0")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -2321,7 +2322,7 @@ noncomputable def RWMutex.waitOnLastRev.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "client"))
   (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty go!"Key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.v3.GetResponse.ty go!"Kvs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.GetResponse.ty)))) (Var "lastKey")))) (Val #(W64 0))))))))
-  (Let "$a2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EphemeralKV.ty) go!"Revision"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef RWMutex.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RWMutex.ty)))) (Var "rwm"))))) (Val #()))
+  (Let "$a2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RemoteKV.ty) go!"Revision"))) (App (Val (GoInstruction (StructFieldRef EphemeralKV.ty go!"RemoteKV"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef RWMutex.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RWMutex.ty)))) (Var "rwm")))))) (Val #()))
   (Let "$a3" (Let "$v0" (Val #(W32 1))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Event_EventType.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Event_EventType.ty (Var "$v0")))])))
   (App (App (App (App (App (Val (GoInstruction (FuncResolve WaitEvents []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
@@ -2389,7 +2390,7 @@ noncomputable def RWMutex.RUnlock.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "rwm" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType RWMutex.ty)))) (Var "rwm"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EphemeralKV.ty) go!"Delete"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef RWMutex.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RWMutex.ty)))) (Var "rwm"))))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RemoteKV.ty) go!"Delete"))) (App (Val (GoInstruction (StructFieldRef EphemeralKV.ty go!"RemoteKV"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef RWMutex.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RWMutex.ty)))) (Var "rwm")))))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -2404,7 +2405,7 @@ noncomputable def RWMutex.Unlock.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "rwm" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType RWMutex.ty)))) (Var "rwm"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EphemeralKV.ty) go!"Delete"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef RWMutex.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RWMutex.ty)))) (Var "rwm"))))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RemoteKV.ty) go!"Delete"))) (App (Val (GoInstruction (StructFieldRef EphemeralKV.ty go!"RemoteKV"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EphemeralKV.ty)))) (App (Val (GoInstruction (StructFieldRef RWMutex.ty go!"myKey"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RWMutex.ty)))) (Var "rwm")))))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -3157,6 +3158,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
 
 attribute [instance] Assumptions.Barrier_instance
   Assumptions.DoubleBarrier_instance
@@ -3191,6 +3193,7 @@ attribute [instance] Assumptions.Barrier_instance
   Assumptions.import_fmt_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_time_Assumption
+  Assumptions.import_etcdserverpb_Assumption
 
 end go_etcd_io.etcd.client.v3.experimental.recipes
 

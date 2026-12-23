@@ -84,11 +84,11 @@ theorem kmetrics.HistogramVec.wp_WithContext :
     EtcdGrove.kmetrics.HistogramVec.WithContext.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kmetrics.HistogramVec.WithContext.wp_proof
 
-theorem apierrors.wp_NewTimeoutError :
+theorem apierrors.wp_NewTimeoutError [HasExt reflectExt] :
     EtcdGrove.apierrors.NewTimeoutError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.NewTimeoutError.wp_proof
 
-theorem storage.wp_NewTooLargeResourceVersionError :
+theorem storage.wp_NewTooLargeResourceVersionError [HasExt reflectExt] :
     EtcdGrove.storage.NewTooLargeResourceVersionError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.storage.NewTooLargeResourceVersionError.wp_proof apierrors.wp_NewTimeoutError
 
@@ -168,7 +168,7 @@ theorem tracing.wp_SpanFromContext :
     EtcdGrove.tracing.SpanFromContext.spec (GF := GF) (hG := hG) :=
   EtcdGrove.tracing.SpanFromContext.wp_proof trace.wp_FromContext
 
-theorem watchCache.wp_waitUntilFreshLocked :
+theorem watchCache.wp_waitUntilFreshLocked [HasExt reflectExt] :
     EtcdGrove.cacher.watchCache.waitUntilFreshLocked.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cacher.watchCache.waitUntilFreshLocked.wp_proof ConditionalProgressRequester.wp_Add ConditionalProgressRequester.wp_Remove kmetrics.HistogramVec.wp_WithContext time.Duration.wp_Seconds storage.wp_NewTooLargeResourceVersionError
 
@@ -180,11 +180,11 @@ theorem watchCache.wp_getLatestSnapshotLocked :
     EtcdGrove.cacher.watchCache.getLatestSnapshotLocked.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cacher.watchCache.getLatestSnapshotLocked.wp_proof watchCache.wp_checkSnapshotResourceVersion WatchCacheStorage.wp_LatestSnapshot tracing.wp_SpanFromContext tracing.Span.wp_AddEvent
 
-theorem watchCache.wp_waitAndGetLatestSnapshot :
+theorem watchCache.wp_waitAndGetLatestSnapshot [HasExt reflectExt] :
     EtcdGrove.cacher.watchCache.waitAndGetLatestSnapshot.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cacher.watchCache.waitAndGetLatestSnapshot.wp_proof watchCache.wp_waitUntilFreshLocked watchCache.wp_getLatestSnapshotLocked tracing.wp_SpanFromContext tracing.Span.wp_AddEvent
 
-theorem watchCache.wp_WaitUntilFreshAndGet :
+theorem watchCache.wp_WaitUntilFreshAndGet [HasExt reflectExt] :
     EtcdGrove.cacher.watchCache.WaitUntilFreshAndGet.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cacher.watchCache.WaitUntilFreshAndGet.wp_proof watchCache.wp_waitAndGetLatestSnapshot WatchCacheStorage.wp_LatestSnapshot btreeStore.wp_ResourceVersion btreeStore.wp_GetByKey tracing.wp_SpanFromContext tracing.Span.wp_AddEvent
 

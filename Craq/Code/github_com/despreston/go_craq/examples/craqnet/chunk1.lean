@@ -373,7 +373,7 @@ noncomputable def configure.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val doFor) (Lam BAnon
   (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef NodeAddrs.ty go!"Conf"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType NodeAddrs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType NodeAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Nodes"))) (Var "d"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
   (Let "$a1" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType removal.ty)))) (Val UntypedNil))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Conf.ty) go!"encode"))) (Var "conf")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Conf.ty go!"encode"))) (App (Val (GoInstruction (GoLoad Conf.ty))) (Var "conf"))) (Var "$a0")))
   (App (App (App (Val (GoInstruction (FuncResolve sendConf []))) (Val #())) (Var "$a0")) (Var "$a1"))))))) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (Convert go.uint64 _root_.Perennial.time.Duration.ty))) (Val RetryMs)) (Val #(W64 1000000))))
@@ -396,7 +396,7 @@ noncomputable def configure.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType removal.ty)))) (Var "rs"))
   (Let "$a1" (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "c")))
   (App (App (App (Val (GoInstruction (FuncResolve mine []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Conf.ty) go!"encode"))) (Var "conf")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Conf.ty go!"encode"))) (App (Val (GoInstruction (GoLoad Conf.ty))) (Var "conf"))) (Var "$a0")))
   (App (App (App (Val (GoInstruction (FuncResolve sendConf []))) (Val #())) (Var "$a0")) (Var "$a1"))))))) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (Convert go.uint64 _root_.Perennial.time.Duration.ty))) (Val RetryMs)) (Val #(W64 1000000))))
@@ -409,7 +409,7 @@ noncomputable def configure.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0"))))))))))
   (App (Val doExecute)
-  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"craqnet: configuration: ")) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Conf.ty) go!"String"))) (Var "conf")) (Val #())))) (Val #(go!", ")))) (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType removal.ty)))) (Var "rs"))
+  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"craqnet: configuration: ")) (App (App (Val (GoInstruction (MethodResolve Conf.ty go!"String"))) (App (Val (GoInstruction (GoLoad Conf.ty))) (Var "conf"))) (Val #())))) (Val #(go!", ")))) (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType removal.ty)))) (Var "rs"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType removal.ty)]))) (Val #())) (Var "$a0"))))
   (App (App (Val (GoInstruction (FuncResolve digits []))) (Val #())) (Var "$a0"))))) (Val #(go!" removals")))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
@@ -2510,7 +2510,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Deployment.ty) go!"Addrs"))) (Var "d")) (Val #()))
+  (Let "$range" (App (App (Val (GoInstruction (MethodResolve Deployment.ty go!"Addrs"))) (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))) (Val #()))
   (Let "a" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val (slice.forRange go.string)) (Var "$range"))
   (Lam "$key"

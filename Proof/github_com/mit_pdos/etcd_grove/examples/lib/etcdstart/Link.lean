@@ -131,7 +131,7 @@ theorem featuregate.featureGate.wp_GetAll :
     EtcdGrove.featuregate.featureGate.GetAll.spec (GF := GF) (hG := hG) :=
   EtcdGrove.featuregate.featureGate.GetAll.wp_proof maps.wp_Copy
 
-theorem features.wp_NewDefaultServerFeatureGate :
+theorem features.wp_NewDefaultServerFeatureGate [HasExt reflectExt] :
     EtcdGrove.features.NewDefaultServerFeatureGate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.features.NewDefaultServerFeatureGate.wp_proof featuregate.wp_New featuregate.featureGate.wp_Add featuregate.featureGate.wp_Enabled featuregate.featureGate.wp_GetAll
 

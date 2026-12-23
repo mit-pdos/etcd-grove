@@ -8,6 +8,7 @@ public import Code.go_etcd_io.etcd.client.v3
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.lintest
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.txnwork
+public import Code.go_etcd_io.etcd.server.v3.etcdserver
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -230,6 +231,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_etcdstart_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions
   import_lintest_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions
   import_txnwork_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions
+  import_etcdserver_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions
 
 attribute [instance] Assumptions.Check_unfold
   Assumptions.Main_unfold
@@ -240,6 +242,7 @@ attribute [instance] Assumptions.Check_unfold
   Assumptions.import_etcdstart_Assumption
   Assumptions.import_lintest_Assumption
   Assumptions.import_txnwork_Assumption
+  Assumptions.import_etcdserver_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.etcd.txnlin
 

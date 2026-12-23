@@ -9,6 +9,7 @@ public import Code.k8s_io.apimachinery.pkg.runtime.schema
 public import Code.k8s_io.apiserver.pkg.authentication.user
 public import Code.k8s_io.apiserver.pkg.authorization.authorizer
 public import Code.k8s_io.apiserver.pkg.authorization.union
+public import Code.k8s_io.apimachinery.pkg.util.sets
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -642,7 +643,7 @@ noncomputable def arbAuthorizer.EvaluateConditions.impl [GooseExts] [GoGlobalCon
   (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.PartiallyEvaluateConditionsAwareDecision []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
   (Let "pd" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty) go!"UnconditionalPartsOrFailClosed"))) (Var "pd")) (Val #()))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty go!"UnconditionalPartsOrFailClosed"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty))) (Var "pd"))) (Val #()))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -679,7 +680,7 @@ noncomputable def arbAuthorizer.EvaluateConditions.impl [GooseExts] [GoGlobalCon
   (App (Val (GoInstruction (GoStore _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty))) (Pair (Var "pd") (Var "$r0")))))))
   (If (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (Var "$sw") (Val #(W64 2))))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty) go!"FailureDecision"))) (Var "d")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty go!"FailureDecision"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty))) (Var "d"))) (Val #()))
   (Let "$r1" (Val #(go!"failed closed"))
   (Let "$r2" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ErrorConditionEvaluationNotSupported))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -693,11 +694,11 @@ noncomputable def arbAuthorizer.EvaluateConditions.impl [GooseExts] [GoGlobalCon
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty) go!"IsConditionsMap"))) (Var "d")) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty go!"IsConditionsMap"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty))) (Var "d"))) (Val #()))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsData.ty))) (Var "data"))
   (Let "$a2" (App (Val (GoInstruction (FuncResolve arbEval []))) (Val #()))
-  (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsMap.ty go!"Evaluate"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty) go!"ConditionsMap"))) (Var "d")) (Val #()))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsMap.ty go!"Evaluate"))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty go!"ConditionsMap"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty))) (Var "d"))) (Val #()))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -981,7 +982,7 @@ noncomputable def twoPhase.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "d" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty))) (Var "d"))
   (Let "a" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Authorizer.ty))) (Var "a"))
   (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty) go!"PossibleDecisions"))) (Var "d")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty go!"PossibleDecisions"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty))) (Var "d"))) (Val #()))
   (Let "pd" (App (Val (GoInstruction (GoAlloc (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty)))) (App (Val (GoInstruction (GoZeroVal (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1004,7 +1005,7 @@ noncomputable def twoPhase.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty))) (Var "dec"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty)) go!"Has"))) (Var "pd")) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty) go!"Has"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty)))) (Var "pd"))) (Var "$a0"))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"C2: phase 2 returned a decision phase 1 excluded")))
   (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
@@ -1023,25 +1024,25 @@ noncomputable def twoPhase.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty))) (Pair (Var "dec") (Var "$r0")))))))))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (Val #(W64 1))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty)) go!"Has"))) (Var "pd")) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty) go!"Has"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty)))) (Var "pd"))) (Var "$a0"))))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty) go!"FailureDecision"))) (Var "d")) (Val #()))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty)) go!"Has"))) (Var "pd")) (Var "$a0"))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty go!"FailureDecision"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty))) (Var "d"))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty) go!"Has"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty)))) (Var "pd"))) (Var "$a0"))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"C3: the failure decision is not a possible decision")))
   (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty) go!"IsAllow"))) (Var "d")) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty go!"IsAllow"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty))) (Var "d"))) (Val #()))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
   (Val #()))))))
-  (If (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "strict")) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty) go!"IsAllow"))) (Var "d")) (Val #())) (Val #false)) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty) go!"FailureDecision"))) (Var "d")) (Val #()))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty)) go!"Has"))) (Var "pd")) (Var "$a0")))) (Val #false))
+  (If (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "strict")) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty go!"IsAllow"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty))) (Var "d"))) (Val #())) (Val #false)) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty go!"FailureDecision"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision.ty))) (Var "d"))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty) go!"Has"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty)))) (Var "pd"))) (Var "$a0")))) (Val #false))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"C3 (strict): the failure decision of an Allow is not a possible decision")))
   (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
@@ -1403,6 +1404,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_user_Assumption : _root_.Perennial.k8s_io.apiserver.pkg.authentication.user.Assumptions
   import_authorizer_Assumption : _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Assumptions
   import_union_Assumption : _root_.Perennial.k8s_io.apiserver.pkg.authorization.union.Assumptions
+  import_sets_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Assumptions
 
 attribute [instance] Assumptions.arbCondition_instance
   Assumptions.arbAuthorizer_instance
@@ -1432,6 +1434,7 @@ attribute [instance] Assumptions.arbCondition_instance
   Assumptions.import_user_Assumption
   Assumptions.import_authorizer_Assumption
   Assumptions.import_union_Assumption
+  Assumptions.import_sets_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.k8s.authz
 

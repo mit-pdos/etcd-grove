@@ -28,6 +28,7 @@ public import Perennial.Code.strings
 public import Perennial.Code.encoding.binary
 public import Perennial.Code.io
 public import QuePaxa.Code.raxos.proto
+public import Code.google_golang_org.protobuf.internal.impl
 public import Perennial.Golang.Defn
 public import QuePaxa.TrustedCode.raxos.replica.src
 

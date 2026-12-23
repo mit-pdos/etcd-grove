@@ -1652,10 +1652,10 @@ noncomputable def clientStream.SendMsg.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"Len"))) (Var "data")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"Len"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "data"))) (Val #()))
   (Let "dataLen" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"Len"))) (Var "payload")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"Len"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "payload"))) (Val #()))
   (Let "payloadLen" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1692,7 +1692,7 @@ noncomputable def clientStream.SendMsg.impl [GooseExts] [GoGlobalContext] : val 
   (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "hdr"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "payloadLen"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType csAttempt.ty)] false [go.error]))))) (Var "op"))
-  (Let "$a2" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"Free"))) (Var "payload"))
+  (Let "$a2" (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"Free"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "payload")))
   (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType clientStream.ty) go!"bufferForRetryLocked"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType clientStream.ty)))) (Var "cs"))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))
   (Val #())))
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType clientStream.ty) go!"withRetry"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType clientStream.ty)))) (Var "cs"))) (Var "$a0")) (Var "$a1"))))
@@ -1706,7 +1706,7 @@ noncomputable def clientStream.SendMsg.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "onSuccessCalled")))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"Free"))) (Var "payload")) (Val #())))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"Free"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "payload"))) (Val #())))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -1716,7 +1716,7 @@ noncomputable def clientStream.SendMsg.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType csAttempt.ty)] false [go.error]))))) (Pair (Var "op") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"Ref"))) (Var "payload")) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"Ref"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "payload"))) (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "payloadLen")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType go.int)))) (App (Val (GoInstruction (StructFieldRef callInfo.ty go!"maxSendMessageSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType callInfo.ty)))) (App (Val (GoInstruction (StructFieldRef clientStream.ty go!"callInfo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType clientStream.ty)))) (Var "cs"))))))))))
   (Let "$r0" (Let "$a0" (Val #(W32 8))
   (Let "$a1" (Val #(go!"trying to send message larger than max (%d vs. %d)"))
@@ -1739,13 +1739,13 @@ noncomputable def clientStream.SendMsg.impl [GooseExts] [GoGlobalContext] : val 
   (Let "$f" (Lam BAnon
   (Seq (App (Val exceptionDo)
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType payloadFormat.ty) go!"isCompressed"))) (Var "pf")) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve payloadFormat.ty go!"isCompressed"))) (App (Val (GoInstruction (GoLoad payloadFormat.ty))) (Var "pf"))) (Val #()))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"Free"))) (Var "payload")) (Val #())))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"Free"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "payload"))) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"Free"))) (Var "data")) (Val #())))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"Free"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "data"))) (Val #())))))
   (Val #())))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
@@ -2265,7 +2265,7 @@ noncomputable def serverStream.SetHeader.impl [GooseExts] [GoGlobalContext] : va
   (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.metadata.MD.ty) go!"Len"))) (Var "md")) (Val #())) (Val #(W64 0)))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.metadata.MD.ty go!"Len"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.metadata.MD.ty))) (Var "md"))) (Val #())) (Val #(W64 0)))))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -2337,7 +2337,7 @@ noncomputable def serverStream.SetTrailer.impl [GooseExts] [GoGlobalContext] : v
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.metadata.MD.ty) go!"Len"))) (Var "md")) (Val #())) (Val #(W64 0)))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.metadata.MD.ty go!"Len"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.metadata.MD.ty))) (Var "md"))) (Val #())) (Val #(W64 0)))))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
@@ -2416,10 +2416,10 @@ noncomputable def serverStream.SendMsg.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"Len"))) (Var "data")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"Len"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "data"))) (Val #()))
   (Let "dataLen" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"Len"))) (Var "payload")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"Len"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "payload"))) (Val #()))
   (Let "payloadLen" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2484,13 +2484,13 @@ noncomputable def serverStream.SendMsg.impl [GooseExts] [GoGlobalContext] : val 
   (Let "$f" (Lam BAnon
   (Seq (App (Val exceptionDo)
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType payloadFormat.ty) go!"isCompressed"))) (Var "pf")) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve payloadFormat.ty go!"isCompressed"))) (App (Val (GoInstruction (GoLoad payloadFormat.ty))) (Var "pf"))) (Val #()))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"Free"))) (Var "payload")) (Val #())))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"Free"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "payload"))) (Val #())))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"Free"))) (Var "data")) (Val #())))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"Free"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "data"))) (Val #())))))
   (Val #())))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
@@ -2632,7 +2632,7 @@ noncomputable def serverStream.RecvMsg.impl [GooseExts] [GoGlobalContext] : val 
   (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType serverTransportStream.ty) go!"Context"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (App (Val (GoInstruction (StructFieldRef serverStream.ty go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverStream.ty)))) (Var "ss"))))) (Val #()))
   (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.stats.InPayload.ty) _root_.Perennial.google_golang_org.grpc.stats.RPCStats.ty))) (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.stats.InPayload.ty))) (Let "$v0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.any))) (Var "m"))
-  (Let "$v2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"Len"))) (App (Val (GoInstruction (StructFieldRef payloadInfo.ty go!"uncompressedBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType payloadInfo.ty)))) (Var "payInfo")))) (Val #()))
+  (Let "$v2" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"Len"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (App (Val (GoInstruction (StructFieldRef payloadInfo.ty go!"uncompressedBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType payloadInfo.ty)))) (Var "payInfo"))))) (Val #()))
   (Let "$v3" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef payloadInfo.ty go!"compressedLength"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType payloadInfo.ty)))) (Var "payInfo")))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val headerLen))))
   (Let "$v4" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef payloadInfo.ty go!"compressedLength"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType payloadInfo.ty)))) (Var "payInfo"))))
   (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.grpc.stats.InPayload.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"RecvTime")) (ElementExpression _root_.Perennial.time.Time.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"Payload")) (ElementExpression go.any (Var "$v1"))), (KeyedElement (some (KeyField go!"Length")) (ElementExpression go.int (Var "$v2"))), (KeyedElement (some (KeyField go!"WireLength")) (ElementExpression go.int (Var "$v3"))), (KeyedElement (some (KeyField go!"CompressedLength")) (ElementExpression go.int (Var "$v4")))])))))))))
@@ -2882,7 +2882,7 @@ noncomputable def prepareMsg.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"Free"))) (Var "data")) (Val #()))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"Free"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "data"))) (Val #()))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)

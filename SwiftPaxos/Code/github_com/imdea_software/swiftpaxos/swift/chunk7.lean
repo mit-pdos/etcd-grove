@@ -1097,7 +1097,7 @@ noncomputable def DelayLog.Reinit.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType MPing.ty) _root_.Perennial.github_com.imdea_software.swiftpaxos.rpc.Serializable.ty))) (App (Val (GoInstruction (StructFieldRef DelayLog.ty go!"ping"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DelayLog.ty)))) (Var "dl"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint8))) (App (Val (GoInstruction (StructFieldRef CommunicationSupply.ty go!"pingRPC"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"cs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Sender.ty) go!"SendToAll"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"sender"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Var "$a0")) (Var "$a1")))))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Sender.ty go!"SendToAll"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Sender.ty))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"sender"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef MPing.ty go!"Ballot"))) (App (Val (GoInstruction (StructFieldRef DelayLog.ty go!"ping"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DelayLog.ty)))) (Var "dl")))) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -1132,7 +1132,7 @@ noncomputable def DelayLog.Tick.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "now" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Time.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef DelayEntry.ty go!"now"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType DelayEntry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType DelayEntry.ty)))) (App (Val (GoInstruction (StructFieldRef DelayLog.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DelayLog.ty)))) (Var "dl")))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "i")))))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Sub"))) (Var "now")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Sub"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "now"))) (Var "$a0")))
   (Let "d" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "now"))
@@ -1265,7 +1265,7 @@ noncomputable def HashNode.String.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "n" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType HashNode.ty)))) (Var "n"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType CommandId.ty) go!"String"))) (App (Val (GoInstruction (StructFieldRef HashNode.ty go!"id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType HashNode.ty)))) (Var "n")))) (Val #())) (Val #(go!" -> ")))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType HashNode.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType HashNode.ty)))) (App (Val (GoInstruction (StructFieldRef HashNode.ty go!"next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType HashNode.ty)))) (Var "n"))))) (Val #()))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (App (Val (GoInstruction (MethodResolve CommandId.ty go!"String"))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (App (Val (GoInstruction (StructFieldRef HashNode.ty go!"id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType HashNode.ty)))) (Var "n"))))) (Val #())) (Val #(go!" -> ")))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType HashNode.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType HashNode.ty)))) (App (Val (GoInstruction (StructFieldRef HashNode.ty go!"next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType HashNode.ty)))) (Var "n"))))) (Val #()))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -2341,7 +2341,7 @@ noncomputable def keysOf.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$sw" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos.state.Operation.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.imdea_software.swiftpaxos.state.Command.ty go!"Op"))) (Var "cmd")))
   (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.imdea_software.swiftpaxos.state.Operation.ty))) (Pair (Var "$sw") (Val #(W8 3))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos.state.Value.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.imdea_software.swiftpaxos.state.Command.ty go!"V"))) (Var "cmd")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"Uint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"Uint64"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0")))
   (Let "count" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType _root_.Perennial.github_com.imdea_software.swiftpaxos.state.Key.ty)]))) (Val #())) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "count"))))
@@ -2763,7 +2763,7 @@ noncomputable def Replica.handleNewLeader.impl [GooseExts] [GoGlobalContext] : v
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef MNewLeader.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MNewLeader.ty)))) (Var "msg"))))
   (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.PointerType MNewLeaderAckN.ty) _root_.Perennial.github_com.imdea_software.swiftpaxos.rpc.Serializable.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MNewLeaderAckN.ty)))) (Var "newLeaderAckN")))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint8))) (App (Val (GoInstruction (StructFieldRef CommunicationSupply.ty go!"newLeaderAckNRPC"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"cs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Sender.ty) go!"SendTo"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"sender"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Sender.ty go!"SendTo"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Sender.ty))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"sender"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MNewLeaderAckN.ty)))) (Var "newLeaderAckN"))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"handleNewLeaderAckN"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0"))))))))
@@ -2851,7 +2851,7 @@ noncomputable def Replica.handleNewLeaderAckNs.impl [GooseExts] [GoGlobalContext
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType MSync.ty) _root_.Perennial.github_com.imdea_software.swiftpaxos.rpc.Serializable.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MSync.ty)))) (Var "sync")))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint8))) (App (Val (GoInstruction (StructFieldRef CommunicationSupply.ty go!"syncRPC"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"cs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Sender.ty) go!"SendToAll"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"sender"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Sender.ty go!"SendToAll"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Sender.ty))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"sender"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"ballot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "msgs"))
@@ -2890,7 +2890,7 @@ noncomputable def Replica.recoveredSync.impl [GooseExts] [GoGlobalContext] : val
   (Let "oldLeader" (App (Val (GoInstruction (GoAlloc go.int32))) (App (Val (GoInstruction (GoZeroVal go.int32))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (Var "maxCbal"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.QuorumSystem.ty) go!"AQ"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.QuorumSystem.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"qs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.QuorumSystem.ty go!"AQ"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.QuorumSystem.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.QuorumSystem.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"qs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))))) (Var "$a0")))
   (Let "aq" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Quorum.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Quorum.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))]))) (Val #())) (Val #()))
@@ -3235,7 +3235,7 @@ noncomputable def Replica.recoveredSync.impl [GooseExts] [GoGlobalContext] : val
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Dep.ty))) (Pair (App (Val (GoInstruction (StructFieldRef recEntry.ty go!"dep"))) (App (App (Val (map.lookup1 CommandId.ty (go.GoType.PointerType recEntry.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Var "kept"))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "c")))) (Var "$r0")))))))
   (If (If (Let "$a0" (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "w"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Dep.ty) go!"Contains"))) (App (Val (GoInstruction (StructFieldRef recEntry.ty go!"dep"))) (App (App (Val (map.lookup1 CommandId.ty (go.GoType.PointerType recEntry.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Var "kept"))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "c"))))) (Var "$a0"))) (Val #true) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Var "kept"))
+  (App (App (Val (GoInstruction (MethodResolve Dep.ty go!"Contains"))) (App (Val (GoInstruction (GoLoad Dep.ty))) (App (Val (GoInstruction (StructFieldRef recEntry.ty go!"dep"))) (App (App (Val (map.lookup1 CommandId.ty (go.GoType.PointerType recEntry.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Var "kept"))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "c")))))) (Var "$a0"))) (Val #true) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Var "kept"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "w"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "c"))
   (App (App (App (App (Val (GoInstruction (FuncResolve recReaches []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
@@ -3455,7 +3455,7 @@ noncomputable def Replica.recoveredSync.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (If (If (App (Val (GoInstruction (GoOp GoEquals CommandId.ty))) (Pair (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "id")) (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "cmdId")))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.int)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.int)))) (App (Val (GoInstruction (StructFieldRef MNewLeaderAckN.ty go!"Phases"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MNewLeaderAckN.ty)))) (Var "a")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "k"))))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val PRE_ACCEPT)))) (Val #false)) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType CommandId.ty)))) (App (Val (GoInstruction (StructFieldRef SDep.ty go!"Dep"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType SDep.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType SDep.ty)))) (App (Val (GoInstruction (StructFieldRef MNewLeaderAckN.ty go!"Deps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MNewLeaderAckN.ty)))) (Var "a")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "k"))))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Dep.ty) go!"Equals"))) (Var "dep")) (Var "$a0"))) (Val #false))
+  (App (App (Val (GoInstruction (MethodResolve Dep.ty go!"Equals"))) (App (Val (GoInstruction (GoLoad Dep.ty))) (Var "dep"))) (Var "$a0"))) (Val #false))
   (Let "$r0" (Val #true)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doBreak) (Val #()))))
@@ -3513,7 +3513,7 @@ noncomputable def Replica.recoveredSync.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef MNewLeaderAckN.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MNewLeaderAckN.ty)))) (Var "a"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Quorum.ty) go!"Contains"))) (Var "aq")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Quorum.ty go!"Contains"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Quorum.ty))) (Var "aq"))) (Var "$a0")))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType MNewLeaderAckN.ty))))) (Var "R"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MNewLeaderAckN.ty)))) (Var "a"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.PointerType MNewLeaderAckN.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType MNewLeaderAckN.ty) (Var "$sl0")))])))
@@ -4229,8 +4229,8 @@ noncomputable def Replica.fillNewLeaderAckN.impl [GooseExts] [GoGlobalContext] :
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.int)))) (Pair (Var "phases") (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType CommandId.ty)))) (Pair (Var "cmdIds") (Var "$r0"))))))))
-  (Let "__p" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType CommandId.ty) go!"String"))) (Var "cmdId")) (Val #()))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty) go!"Get"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"cmdDescs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Var "$a0")))
+  (Let "__p" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve CommandId.ty go!"String"))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "cmdId"))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty go!"Get"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"cmdDescs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -4276,8 +4276,8 @@ noncomputable def Replica.fillNewLeaderAckN.impl [GooseExts] [GoGlobalContext] :
   (Let "exists" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "exists")) (Val #true) (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType CommandId.ty) go!"String"))) (Var "cmdId")) (Val #()))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty) go!"Has"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"delivered"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Var "$a0"))))
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "exists")) (Val #true) (Let "$a0" (App (App (Val (GoInstruction (MethodResolve CommandId.ty go!"String"))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "cmdId"))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty go!"Has"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"delivered"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0"))))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
   (Val #())))))
@@ -4357,7 +4357,7 @@ noncomputable def Replica.fillNewLeaderAckN.impl [GooseExts] [GoGlobalContext] :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType commandDesc.ty)))) (Pair (Var "desc") (Var "$r0")))))))))
   (Val #()))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty) go!"IterCb"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"cmdDescs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty go!"IterCb"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"cmdDescs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))))
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MSync.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"lastSync"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))
   (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType MSync.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType MSync.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4666,7 +4666,7 @@ noncomputable def Replica.handleSync.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef CommandId.ty go!"ClientId"))) (Var "cmdId")))
   (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.PointerType MLightSlowAck.ty) _root_.Perennial.github_com.imdea_software.swiftpaxos.rpc.Serializable.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MLightSlowAck.ty)))) (Var "lightSlowAck")))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint8))) (App (Val (GoInstruction (StructFieldRef CommunicationSupply.ty go!"lightSlowAckRPC"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"cs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Sender.ty) go!"SendToClient"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"sender"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Sender.ty go!"SendToClient"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Sender.ty))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"sender"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType MLightSlowAck.ty)))) (Pair (Var "lightSlowAck") (Var "$r0")))))))))
   (App (Val doExecute)
@@ -4830,7 +4830,7 @@ noncomputable def Replica.handleSync.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType replyChan.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Replica.ty go!"repchan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"fixedMajority"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))
   (Let "$r0" (App (Val (GoInstruction (Convert _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.Quorum.ty _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.QuorumI.ty))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"ballot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.QuorumSystem.ty) go!"AQ"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.QuorumSystem.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"qs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.QuorumSystem.ty go!"AQ"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.QuorumSystem.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.QuorumSystem.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"qs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))))) (Var "$a0"))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.QuorumI.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Replica.ty go!"FQ"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$r0")))))
   (App (Val doExecute)
@@ -4882,7 +4882,7 @@ noncomputable def Replica.handleSync.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty) go!"Remove"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"delivered"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty go!"Remove"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"delivered"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0"))))))
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)
@@ -4899,7 +4899,7 @@ noncomputable def Replica.handleSync.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "dkeys") (Var "$r0")))))))
   (Val #()))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty) go!"IterCb"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"delivered"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty go!"IterCb"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"delivered"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "dkeys") (Var "$r0")))))))))
   (App (Val doExecute)
@@ -4932,7 +4932,7 @@ noncomputable def Replica.handleSync.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType commandDesc.ty)))) (Pair (Var "desc") (Var "$r0")))))))))
   (Val #()))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty) go!"IterCb"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"cmdDescs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty go!"IterCb"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.orcaman.concurrent_map.ConcurrentMap.ty))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"cmdDescs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))))
   (Let "$range" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos.replica.defs.GPropose.ty))))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"proposes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))
   (App (App (Val (GoInstruction (FuncResolve sortedProposes []))) (Val #())) (Var "$a0")))
   (Let "cmdId" (App (Val (GoInstruction (GoAlloc CommandId.ty))) (App (Val (GoInstruction (GoZeroVal CommandId.ty))) (Val #())))
@@ -5112,45 +5112,6 @@ noncomputable def sortedProposes.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore CommandId.ty))) (Pair (Var "id") (Var "$key")))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType CommandId.ty)))) (Pair (Var "ids") (Var "$r0")))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType CommandId.ty)))) (Var "$res0")))))
-
-/-- syncOrder is the MSync's commands in their dependencies' order
-    (recOrder's: smallest id first among the ready ones).
-
-    go: recovery.go:742:6 -/
-noncomputable def syncOrder.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "msg"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType CommandId.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType CommandId.ty)))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "msg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType MSync.ty)))) (Var "msg"))
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))]))) (Val #())) (Val #()))
-  (Let "kept" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Var "kept"))
-  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Var "kept"))
-  (App (App (Val (GoInstruction (FuncResolve sortedIds []))) (Val #())) (Var "$a0")))
-  (App (App (App (Val (GoInstruction (FuncResolve recOrder []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType CommandId.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty go.int)))) (App (Val (GoInstruction (StructFieldRef MSync.ty go!"Phases"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MSync.ty)))) (Var "msg"))))
-  (Let "cmdId" (App (Val (GoInstruction (GoAlloc CommandId.ty))) (App (Val (GoInstruction (GoZeroVal CommandId.ty))) (Val #())))
-  (App (App (Val (map.forRange CommandId.ty go.int)) (Var "$range"))
-  (Lam "$key"
-  (Lam "$value"
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc recEntry.ty))) (Let "$v0" (App (App (Val (map.lookup1 CommandId.ty _root_.Perennial.github_com.imdea_software.swiftpaxos.state.Command.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty _root_.Perennial.github_com.imdea_software.swiftpaxos.state.Command.ty)))) (App (Val (GoInstruction (StructFieldRef MSync.ty go!"Cmds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MSync.ty)))) (Var "msg"))))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "cmdId")))
-  (Let "$v1" (App (App (Val (map.lookup1 CommandId.ty Dep.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty Dep.ty)))) (App (Val (GoInstruction (StructFieldRef MSync.ty go!"Deps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MSync.ty)))) (Var "msg"))))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "cmdId")))
-  (App (Val (GoInstruction (CompositeLiteral recEntry.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"cmd")) (ElementExpression _root_.Perennial.github_com.imdea_software.swiftpaxos.state.Command.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"dep")) (ElementExpression Dep.ty (Var "$v1")))])))))
-  (App (Val doExecute)
-  (App (App (App (Val (map.insert CommandId.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Var "kept"))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "cmdId"))) (Var "$r0"))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore CommandId.ty))) (Pair (Var "cmdId") (Var "$key")))))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Pair (Var "kept") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType CommandId.ty)))) (Var "$res0")))))
 
 end github_com.imdea_software.swiftpaxos.swift

@@ -17,6 +17,8 @@ public import Code.k8s_io.apimachinery.pkg.watch
 public import Code.github_com.google.go_cmp.cmp
 public import Perennial.Code.time
 public import Perennial.Code.math
+public import Code.k8s_io.apimachinery.pkg.fields
+public import Code.k8s_io.apimachinery.pkg.labels
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -3545,7 +3547,7 @@ noncomputable def Replay.EventsForRVs.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.storage.Versioner.ty))) (App (Val (GoInstruction (StructFieldRef Replay.ty go!"versioner"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replay.ty)))) (Var "r"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.storage.SelectionPredicate.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.apiserver.pkg.storage.ListOptions.ty go!"Predicate"))) (App (Val (GoInstruction (StructFieldRef WatchRequest.ty go!"Options"))) (Var "request"))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Change.ty) go!"toWatchEvent"))) (Var "change")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve Change.ty go!"toWatchEvent"))) (App (Val (GoInstruction (GoLoad Change.ty))) (Var "change"))) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -3651,7 +3653,7 @@ noncomputable def WatchValidator.ValidateWatch.impl [GooseExts] [GoGlobalContext
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad WatchRequest.ty))) (Var "request"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.k8s_io.apimachinery.pkg.watch.Event.ty)))) (Var "events"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType WatchValidator.ty) go!"validateReliable"))) (Var "v")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve WatchValidator.ty go!"validateReliable"))) (App (Val (GoInstruction (GoLoad WatchValidator.ty))) (Var "v"))) (Var "$a0")) (Var "$a1"))))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
@@ -3671,7 +3673,7 @@ noncomputable def WatchValidator.ValidateWatch.impl [GooseExts] [GoGlobalContext
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
   (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType go.bool)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType go.bool)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.apiserver.pkg.storage.ListOptions.ty go!"SendInitialEvents"))) (App (Val (GoInstruction (StructFieldRef WatchRequest.ty go!"Options"))) (Var "request")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType go.bool)))) (Val UntypedNil))))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType go.bool)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.apiserver.pkg.storage.ListOptions.ty go!"SendInitialEvents"))) (App (Val (GoInstruction (StructFieldRef WatchRequest.ty go!"Options"))) (Var "request"))))) (Val #false))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.k8s_io.apimachinery.pkg.watch.Event.ty)))) (Var "events"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType WatchValidator.ty) go!"splitInitialEvents"))) (Var "v")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve WatchValidator.ty go!"splitInitialEvents"))) (App (Val (GoInstruction (GoLoad WatchValidator.ty))) (Var "v"))) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
   (Let "$ret2" (Snd (Var "__p"))
@@ -3704,7 +3706,7 @@ noncomputable def WatchValidator.ValidateWatch.impl [GooseExts] [GoGlobalContext
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad WatchRequest.ty))) (Var "request"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.k8s_io.apimachinery.pkg.watch.Event.ty)))) (Var "initialEvents"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "bookmarkRV"))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType WatchValidator.ty) go!"validateInitialEvents"))) (Var "v")) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve WatchValidator.ty go!"validateInitialEvents"))) (App (Val (GoInstruction (GoLoad WatchValidator.ty))) (Var "v"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
@@ -3771,7 +3773,7 @@ noncomputable def WatchValidator.ValidateWatch.impl [GooseExts] [GoGlobalContext
   (App (Val doExecute)
   (Val #()))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.k8s_io.apimachinery.pkg.watch.Event.ty)))) (Var "events"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType WatchValidator.ty) go!"validateBookmarks"))) (Var "v")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve WatchValidator.ty go!"validateBookmarks"))) (App (Val (GoInstruction (GoLoad WatchValidator.ty))) (Var "v"))) (Var "$a0")))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
@@ -3835,7 +3837,7 @@ noncomputable def WatchValidator.ValidateWatch.impl [GooseExts] [GoGlobalContext
   (App (Val doExecute)
   (Val #()))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad WatchRequest.ty))) (Var "request"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType WatchValidator.ty) go!"checkWatch"))) (Var "v")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve WatchValidator.ty go!"checkWatch"))) (App (Val (GoInstruction (GoLoad WatchValidator.ty))) (Var "v"))) (Var "$a0")))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
@@ -4022,7 +4024,7 @@ noncomputable def WatchValidator.validateInitialEvents.impl [GooseExts] [GoGloba
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.k8s_io.apimachinery.pkg.watch.Event.ty)))) (Var "expected"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.k8s_io.apimachinery.pkg.watch.Event.ty)))) (Var "initialEvents"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType WatchValidator.ty) go!"compareEvents"))) (Var "v")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve WatchValidator.ty go!"compareEvents"))) (App (Val (GoInstruction (GoLoad WatchValidator.ty))) (Var "v"))) (Var "$a0")) (Var "$a1"))))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
@@ -4369,7 +4371,7 @@ noncomputable def WatchValidator.validateReliable.impl [GooseExts] [GoGlobalCont
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.k8s_io.apimachinery.pkg.watch.Event.ty)))) (Var "expected"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.k8s_io.apimachinery.pkg.watch.Event.ty)))) (Var "gotEvents"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType WatchValidator.ty) go!"compareEvents"))) (Var "v")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve WatchValidator.ty go!"compareEvents"))) (App (Val (GoInstruction (GoLoad WatchValidator.ty))) (Var "v"))) (Var "$a0")) (Var "$a1"))))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
@@ -4438,7 +4440,7 @@ noncomputable def WatchValidator.compareEvents.impl [GooseExts] [GoGlobalContext
   (Let "got" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.k8s_io.apimachinery.pkg.watch.Event.ty)))) (Var "got"))
   (Let "expected" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.k8s_io.apimachinery.pkg.watch.Event.ty)))) (Var "expected"))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.k8s_io.apimachinery.pkg.watch.Event.ty)))) (Var "expected"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType WatchValidator.ty) go!"toEventReference"))) (Var "v")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve WatchValidator.ty go!"toEventReference"))) (App (Val (GoInstruction (GoLoad WatchValidator.ty))) (Var "v"))) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -4449,7 +4451,7 @@ noncomputable def WatchValidator.compareEvents.impl [GooseExts] [GoGlobalContext
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.k8s_io.apimachinery.pkg.watch.Event.ty)))) (Var "got"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType WatchValidator.ty) go!"toEventReference"))) (Var "v")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve WatchValidator.ty go!"toEventReference"))) (App (Val (GoInstruction (GoLoad WatchValidator.ty))) (Var "v"))) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -6454,6 +6456,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_cmp_Assumption : _root_.Perennial.github_com.google.go_cmp.cmp.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_math_Assumption : _root_.Perennial.math.Assumptions
+  import_fields_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.fields.Assumptions
+  import_labels_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.labels.Assumptions
 
 attribute [instance] Assumptions.ReadConsistency_instance
   Assumptions.Model_instance
@@ -6503,6 +6507,8 @@ attribute [instance] Assumptions.ReadConsistency_instance
   Assumptions.import_cmp_Assumption
   Assumptions.import_time_Assumption
   Assumptions.import_math_Assumption
+  Assumptions.import_fields_Assumption
+  Assumptions.import_labels_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness
 

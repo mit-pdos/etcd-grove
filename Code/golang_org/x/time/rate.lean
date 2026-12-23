@@ -65,7 +65,7 @@ noncomputable def Every.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "interval" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "interval"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoDiv Limit.ty))) (Pair (Val #(W64 4607182418800017408)) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Duration.ty) go!"Seconds"))) (Var "interval")) (Val #()))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoDiv Limit.ty))) (Pair (Val #(W64 4607182418800017408)) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Duration.ty go!"Seconds"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "interval"))) (Val #()))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -137,7 +137,7 @@ noncomputable def Reservation.DelayFrom.impl [GooseExts] [GoGlobalContext] : val
   (Let "t" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (Var "t"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Sub"))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"timeToAct"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Sub"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"timeToAct"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r"))))) (Var "$a0")))
   (Let "delay" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -199,8 +199,8 @@ noncomputable def Reservation.CancelAt.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.float64))) (Pair (App (Val (GoInstruction (Convert go.int go.float64))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"tokens"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r"))))) (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"timeToAct"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Sub"))) (App (Val (GoInstruction (StructFieldRef Limiter.ty go!"lastEvent"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Limiter.ty)))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"lim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r")))))) (Var "$a0")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Limit.ty) go!"tokensFromDuration"))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"limit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r")))) (Var "$a0")))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Sub"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef Limiter.ty go!"lastEvent"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Limiter.ty)))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"lim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r"))))))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Limit.ty go!"tokensFromDuration"))) (App (Val (GoInstruction (GoLoad Limit.ty))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"limit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r"))))) (Var "$a0")))))
   (Let "restoreTokens" (App (Val (GoInstruction (GoAlloc go.float64))) (App (Val (GoInstruction (GoZeroVal go.float64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -215,14 +215,14 @@ noncomputable def Reservation.CancelAt.impl [GooseExts] [GoGlobalContext] : val 
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "tokens"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef Limiter.ty go!"lastEvent"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Limiter.ty)))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"lim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r"))))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Equal"))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"timeToAct"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Equal"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"timeToAct"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r"))))) (Var "$a0")))
   (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (Convert go.int go.float64))) (App (Val (GoInstruction (GoUnOp GoNeg go.int))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"tokens"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r"))))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Limit.ty) go!"durationFromTokens"))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"limit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r")))) (Var "$a0")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Add"))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"timeToAct"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Limit.ty go!"durationFromTokens"))) (App (Val (GoInstruction (GoLoad Limit.ty))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"limit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r"))))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Add"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"timeToAct"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r"))))) (Var "$a0")))
   (Let "prevEvent" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Time.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Before"))) (Var "prevEvent")) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Before"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "prevEvent"))) (Var "$a0"))))
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "prevEvent"))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Limiter.ty go!"lastEvent"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Limiter.ty)))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"lim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r"))))) (Var "$r0")))))
@@ -259,7 +259,7 @@ noncomputable def Reservation.CancelAt.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "restoreTokens") (Var "$r0")))))))))
   (If (If (If (App (Val (GoInstruction (GoOp GoEquals Limit.ty))) (Pair (App (Val (GoInstruction (GoLoad Limit.ty))) (App (Val (GoInstruction (StructFieldRef Limiter.ty go!"limit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Limiter.ty)))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"lim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r")))))) (Val #(W64 9218868437227405311)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"tokens"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r")))) (Val #(W64 0))))) (Val #true) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Before"))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"timeToAct"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r")))) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Before"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef Reservation.ty go!"timeToAct"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reservation.ty)))) (Var "r"))))) (Var "$a0"))))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
@@ -553,7 +553,7 @@ noncomputable def Limiter.wait.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Sub"))) (Var "deadline")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Sub"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "deadline"))) (Var "$a0")))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "waitLimit") (Var "$r0")))))
   (App (Val doExecute)
@@ -643,7 +643,7 @@ noncomputable def Limiter.reserveN.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "waitDuration"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Add"))) (Var "t")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Add"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -668,7 +668,7 @@ noncomputable def Limiter.reserveN.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (Var "tokens")) (Val #(W64 0)))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoUnOp GoNeg go.float64))) (App (Val (GoInstruction (GoLoad go.float64))) (Var "tokens")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Limit.ty) go!"durationFromTokens"))) (App (Val (GoInstruction (StructFieldRef Limiter.ty go!"limit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Limiter.ty)))) (Var "lim")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Limit.ty go!"durationFromTokens"))) (App (Val (GoInstruction (GoLoad Limit.ty))) (App (Val (GoInstruction (StructFieldRef Limiter.ty go!"limit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Limiter.ty)))) (Var "lim"))))) (Var "$a0")))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "waitDuration") (Var "$r0")))))
   (App (Val doExecute)
@@ -719,11 +719,11 @@ noncomputable def Limiter.advance.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "last"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Sub"))) (Var "t")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Sub"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))) (Var "$a0")))
   (Let "elapsed" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "elapsed"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Limit.ty) go!"tokensFromDuration"))) (App (Val (GoInstruction (StructFieldRef Limiter.ty go!"limit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Limiter.ty)))) (Var "lim")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Limit.ty go!"tokensFromDuration"))) (App (Val (GoInstruction (GoLoad Limit.ty))) (App (Val (GoInstruction (StructFieldRef Limiter.ty go!"limit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Limiter.ty)))) (Var "lim"))))) (Var "$a0")))
   (Let "delta" (App (Val (GoInstruction (GoAlloc go.float64))) (App (Val (GoInstruction (GoZeroVal go.float64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (App (Val (GoInstruction (StructFieldRef Limiter.ty go!"tokens"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Limiter.ty)))) (Var "lim")))) (App (Val (GoInstruction (GoLoad go.float64))) (Var "delta"))))
@@ -754,7 +754,7 @@ noncomputable def Limiter.advance.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "elapsed") (Var "$r0")))))))))
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "last"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Before"))) (Var "t")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Before"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))) (Var "$a0")))
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "last") (Var "$r0")))))
@@ -820,7 +820,7 @@ noncomputable def Limit.tokensFromDuration.impl [GooseExts] [GoGlobalContext] : 
   (Let "limit" (App (Val (GoInstruction (GoAlloc Limit.ty))) (Var "limit"))
   (Let "d" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoMul go.float64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Duration.ty) go!"Seconds"))) (Var "d")) (Val #())) (App (Val (GoInstruction (GoLoad Limit.ty))) (Var "limit"))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoMul go.float64))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Duration.ty go!"Seconds"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "d"))) (Val #())) (App (Val (GoInstruction (GoLoad Limit.ty))) (Var "limit"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))

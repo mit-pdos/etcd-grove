@@ -128,7 +128,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (Let "t" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (Var "t"))
   (App (Val doExecute)
   (Let "$a0" (Let "$a0" (Val #(go!"2006-01-02T15:04:05.000000Z0700"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Format"))) (Var "t")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Format"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))) (Var "$a0")))
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_uber_org.zap.zapcore.PrimitiveArrayEncoder.ty go!"AppendString"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.PrimitiveArrayEncoder.ty))) (Var "enc"))) (Var "$a0")))))))
   (Val #()))))
   (Let "$v9" (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.zapcore.StringDurationEncoder []))) (Val #()))

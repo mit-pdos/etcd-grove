@@ -400,11 +400,11 @@ theorem proto.wp_EqualStatus :
     EtcdGrove.proto.EqualStatus.spec (GF := GF) (hG := hG) :=
   EtcdGrove.proto.EqualStatus.wp_proof
 
-theorem status.wp_Error :
+theorem status.wp_Error [HasExt reflectExt] :
     EtcdGrove.status.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.status.Error.wp_proof _root_.Perennial.fmt.wp_Sprintf codes.Code.wp_String proto.wp_EqualStatus
 
-theorem status.wp_Errorf :
+theorem status.wp_Errorf [HasExt reflectExt] :
     EtcdGrove.status.Errorf.spec (GF := GF) (hG := hG) :=
   EtcdGrove.status.Errorf.wp_proof _root_.Perennial.fmt.wp_Sprintf status.wp_Error
 
@@ -436,7 +436,7 @@ theorem rpctypes.EtcdError.wp_Code :
     EtcdGrove.rpctypes.EtcdError.Code.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rpctypes.EtcdError.Code.wp_proof
 
-theorem fmt.wp_SprintfArgs :
+theorem fmt.wp_SprintfArgs [HasExt reflectExt] :
     EtcdGrove.fmt.SprintfArgs.spec (GF := GF) (hG := hG) :=
   EtcdGrove.fmt.SprintfArgs.wp_proof
 
@@ -711,11 +711,11 @@ theorem v3.Client.wp_streamClientInterceptor [HasExt reflectExt] :
     EtcdGrove.Client.streamClientInterceptor.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.streamClientInterceptor.wp_proof v3.wp_reuseOrNewWithCallOptions v3.wp_withVersion v3.Client.wp_getToken v3.wp_filterCallOptions v3.Client.wp_GetLogger zap.wp_Error zap.Logger.wp_Error status.wp_Errorf
 
-theorem v3.wp_contextErrToGRPCErr :
+theorem v3.wp_contextErrToGRPCErr [HasExt reflectExt] :
     EtcdGrove.contextErrToGRPCErr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.contextErrToGRPCErr.wp_proof errors.wp_IsDeadlineExceeded errors.wp_Is status.wp_Error
 
-theorem v3.wp_waitRetryBackoff [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem v3.wp_waitRetryBackoff [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.waitRetryBackoff.spec (GF := GF) (hG := hG) :=
   EtcdGrove.waitRetryBackoff.wp_proof v3.wp_contextErrToGRPCErr
 

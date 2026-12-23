@@ -415,10 +415,10 @@ noncomputable def RealFIFO.Pop.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.k8s_io.utils.trace.Trace.ty)))) (Pair (Var "trace") (Var "$r0")))))))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType InformerNameAndResource.ty) go!"GroupVersionResource"))) (App (Val (GoInstruction (StructFieldRef RealFIFO.ty go!"identifier"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RealFIFO.ty)))) (Var "f")))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve InformerNameAndResource.ty go!"GroupVersionResource"))) (App (Val (GoInstruction (GoLoad InformerNameAndResource.ty))) (App (Val (GoInstruction (StructFieldRef RealFIFO.ty go!"identifier"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RealFIFO.ty)))) (Var "f"))))) (Val #()))
   (Let "gvr" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource.ty) go!"Empty"))) (Var "gvr")) (Val #())))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource.ty go!"Empty"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource.ty))) (Var "gvr"))) (Val #())))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.k8s_io.utils.trace.Field.ty)))) (Var "fields"))
   (Let "$a1" (Let "$sl0" (Let "$v0" (Val #(go!"Resource"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource.ty))) (Var "gvr"))
@@ -431,7 +431,7 @@ noncomputable def RealFIFO.Pop.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource.ty))) (Pair (Var "gvr") (Var "$r0"))))))))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType InformerNameAndResource.ty) go!"Name"))) (App (Val (GoInstruction (StructFieldRef RealFIFO.ty go!"identifier"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RealFIFO.ty)))) (Var "f")))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve InformerNameAndResource.ty go!"Name"))) (App (Val (GoInstruction (GoLoad InformerNameAndResource.ty))) (App (Val (GoInstruction (StructFieldRef RealFIFO.ty go!"identifier"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RealFIFO.ty)))) (Var "f"))))) (Val #()))
   (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
@@ -883,7 +883,7 @@ noncomputable def reconcileReplacement.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (Var "$r0"))))))))))))
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "knownKey"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Has"))) (Var "newKeys")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Has"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "newKeys"))) (Var "$a0")))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
   (Val #()))))))
@@ -937,7 +937,7 @@ noncomputable def reconcileReplacement.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Delta.ty))) (Pair (Var "lastQueuedItem") (Var "$r0")))))))))
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "queuedKey"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Has"))) (Var "newKeys")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Has"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "newKeys"))) (Var "$a0")))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
   (Val #()))))))
@@ -1032,7 +1032,7 @@ noncomputable def reconcileReplacement.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Insert"))) (Var "newKeys")) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Insert"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "newKeys"))) (Var "$a0"))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (Let "$r0" (App (Val (GoInstruction (Convert KeyError.ty go.error))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "obj"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
@@ -1159,7 +1159,7 @@ noncomputable def RealFIFO.Resync.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "knownObj") (Var "$r0")))))))))))))))))
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "knownKey"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Has"))) (Var "keysInQueue")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Has"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "keysInQueue"))) (Var "$a0")))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
   (Val #()))))))
@@ -1190,7 +1190,7 @@ noncomputable def RealFIFO.Resync.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Insert"))) (Var "keysInQueue")) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Insert"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "keysInQueue"))) (Var "$a0"))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (Let "$r0" (App (Val (GoInstruction (Convert KeyError.ty go.error))) (Let "$v0" (App (Val (GoInstruction (GoLoad Delta.ty))) (Var "item"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
@@ -1332,7 +1332,7 @@ noncomputable def NewRealFIFOWithOptions.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore _root_.Perennial.sync.Locker.ty))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.sync.Cond.ty go!"L"))) (App (Val (GoInstruction (StructFieldRef RealFIFO.ty go!"cond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RealFIFO.ty)))) (Var "f")))) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.k8s_io.klog.v2.Logger.ty))) (Pair (App (Val (GoInstruction (StructFieldRef RealFIFO.ty go!"logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RealFIFO.ty)))) (Var "f"))) (Var "$r0"))))))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType InformerNameAndResource.ty) go!"Name"))) (App (Val (GoInstruction (StructFieldRef RealFIFOOptions.ty go!"Identifier"))) (Var "opts"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve InformerNameAndResource.ty go!"Name"))) (App (Val (GoInstruction (GoLoad InformerNameAndResource.ty))) (App (Val (GoInstruction (StructFieldRef RealFIFOOptions.ty go!"Identifier"))) (Var "opts")))) (Val #()))
   (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "name")) (Val #(go!""))))))
@@ -1496,7 +1496,7 @@ noncomputable def storeIndex.getKeysFromIndex.impl [GooseExts] [GoGlobalContext]
   (App (Val doExecute)
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Insert"))) (Var "storeKeySet")) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Insert"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "storeKeySet"))) (Var "$a0"))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "key") (Var "$key"))))))))))))
   (App (Val doExecute)
@@ -1677,10 +1677,10 @@ noncomputable def storeIndex.addIndexers.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore IndexFunc.ty))) (Pair (Var "v") (Var "$value"))))))))))))))
   (If (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "newKeys"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.apimachinery.pkg.util.sets.List' [go.string]))) (Val #())) (Var "$a0")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"HasAny"))) (Var "oldKeys")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"HasAny"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "oldKeys"))) (Var "$a0")))
   (Let "$r0" (Let "$a0" (Val #(go!"indexer conflict: %v"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go.any))) (Let "$a0" (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "newKeys"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Intersection"))) (Var "oldKeys")) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Intersection"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "oldKeys"))) (Var "$a0"))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1910,7 +1910,7 @@ noncomputable def storeIndex.addKeyToIndex.impl [GooseExts] [GoGlobalContext] : 
   (App (Val doExecute)
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Insert"))) (Var "set")) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Insert"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "set"))) (Var "$a0"))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Pair (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "set")) (App (Val (GoInstruction (Convert go.untypedNil (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Val UntypedNil)))))
   (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (LiteralValue []))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1952,7 +1952,7 @@ noncomputable def storeIndex.deleteKeyFromIndex.impl [GooseExts] [GoGlobalContex
   (App (Val doExecute)
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Delete"))) (Var "set")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Delete"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "set"))) (Var "$a0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Pair (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "set")) (App (Val (GoInstruction (Convert go.untypedNil (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Val UntypedNil)))))
   (App (Val doReturn)
   (Val #()))
@@ -2488,7 +2488,7 @@ noncomputable def threadSafeMap.Index.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType (go.GoType.InterfaceType []))]))) (Val #())) (Val #(W64 0))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Len"))) (Var "storeKeySet")) (Val #())))
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType (go.GoType.InterfaceType []))]))) (Val #())) (Val #(W64 0))) (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Len"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "storeKeySet"))) (Val #())))
   (Let "list" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2661,7 +2661,7 @@ noncomputable def threadSafeMap.ByIndex.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType (go.GoType.InterfaceType []))]))) (Val #())) (Val #(W64 0))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)) go!"Len"))) (Var "set")) (Val #())))
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType (go.GoType.InterfaceType []))]))) (Val #())) (Val #(W64 0))) (App (App (Val (GoInstruction (MethodResolve (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) go!"Len"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)))) (Var "set"))) (Val #())))
   (Let "list" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon

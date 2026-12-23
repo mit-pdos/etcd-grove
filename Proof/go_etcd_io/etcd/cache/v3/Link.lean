@@ -416,7 +416,7 @@ theorem proto.wp_EqualStatus :
     proto.EqualStatus.spec (GF := GF) (hG := hG) :=
   proto.EqualStatus.wp_proof
 
-theorem status.wp_Error :
+theorem status.wp_Error [HasExt reflectExt] :
     status.Error.spec (GF := GF) (hG := hG) :=
   status.Error.wp_proof _root_.Perennial.fmt.wp_Sprintf codes.Code.wp_String proto.wp_EqualStatus
 

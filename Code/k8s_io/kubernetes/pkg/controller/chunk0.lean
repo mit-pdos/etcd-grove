@@ -40,6 +40,8 @@ public import Code.k8s_io.kubernetes.pkg.util.hash
 public import Code.k8s_io.kubernetes.pkg.util.taints
 public import Code.k8s_io.utils.clock
 public import Code.k8s_io.utils.ptr
+public import Code.github_com.go_logr.logr
+public import Code.k8s_io.component_base.featuregate
 public import Perennial.Golang.Defn
 
 @[expose] public section

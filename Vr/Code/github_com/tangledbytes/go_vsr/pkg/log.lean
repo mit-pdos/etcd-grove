@@ -1418,7 +1418,7 @@ noncomputable def jenc_Logs.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "d" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "d"))
   (Let "v" (App (Val (GoInstruction (GoAlloc Logs.ty))) (Var "v"))
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
-  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Logs.ty) go!"MarshalJSON"))) (Var "v")) (Val #()))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve Logs.ty go!"MarshalJSON"))) (App (Val (GoInstruction (GoLoad Logs.ty))) (Var "v"))) (Val #()))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")

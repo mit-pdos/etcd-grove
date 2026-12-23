@@ -1534,7 +1534,7 @@ noncomputable def ClientConn.CanonicalTarget.impl [GooseExts] [GoGlobalContext] 
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "cc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ClientConn.ty)))) (Var "cc"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.Target.ty) go!"String"))) (App (Val (GoInstruction (StructFieldRef ClientConn.ty go!"parsedTarget"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ClientConn.ty)))) (Var "cc")))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.resolver.Target.ty go!"String"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.resolver.Target.ty))) (App (Val (GoInstruction (StructFieldRef ClientConn.ty go!"parsedTarget"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ClientConn.ty)))) (Var "cc"))))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -2296,7 +2296,7 @@ noncomputable def ClientConn.initAuthority.impl [GooseExts] [GoGlobalContext] : 
   (Let "authorityFromDialOption" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.Target.ty) go!"Endpoint"))) (App (Val (GoInstruction (StructFieldRef ClientConn.ty go!"parsedTarget"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ClientConn.ty)))) (Var "cc")))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.resolver.Target.ty go!"Endpoint"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.resolver.Target.ty))) (App (Val (GoInstruction (StructFieldRef ClientConn.ty go!"parsedTarget"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ClientConn.ty)))) (Var "cc"))))) (Val #()))
   (Let "endpoint" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2508,7 +2508,7 @@ noncomputable def codecV0Bridge.Unmarshal.impl [GooseExts] [GoGlobalContext] : v
   (Let "c" (App (Val (GoInstruction (GoAlloc codecV0Bridge.ty))) (Var "c"))
   (Let "v" (App (Val (GoInstruction (GoAlloc go.any))) (Var "v"))
   (Let "data" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "data"))
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"Materialize"))) (Var "data")) (Val #()))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"Materialize"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "data"))) (Val #()))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.any))) (Var "v"))
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Marshal" (go.signature.Signature [go.any] false [(go.GoType.SliceType go.byte), go.error])), (go.InterfaceElem.MethodElem go!"Unmarshal" (go.signature.Signature [(go.GoType.SliceType go.byte), go.any] false [go.error]))]) go!"Unmarshal"))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Marshal" (go.signature.Signature [go.any] false [(go.GoType.SliceType go.byte), go.error])), (go.InterfaceElem.MethodElem go!"Unmarshal" (go.signature.Signature [(go.GoType.SliceType go.byte), go.any] false [go.error]))])))) (App (Val (GoInstruction (StructFieldRef codecV0Bridge.ty go!"codec"))) (Var "c")))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4295,7 +4295,7 @@ noncomputable def ccResolverWrapper.update.impl [GooseExts] [GoGlobalContext] : 
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.resolver.Address.ty))) (Var "b"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.Address.ty) go!"Equal"))) (Var "a")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.resolver.Address.ty go!"Equal"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.resolver.Address.ty))) (Var "a"))) (Var "$a0")))
   (Let "$r0" (Val #true)
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "known") (Var "$r0")))))
@@ -5079,7 +5079,7 @@ noncomputable def ClientConn.getTransportConn.impl [GooseExts] [GoGlobalContext]
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "retries"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.internal.backoff.Exponential.ty) go!"Backoff"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.google_golang_org.grpc.internal.backoff.DefaultExponential))) (Val #()))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.internal.backoff.Exponential.ty go!"Backoff"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.internal.backoff.Exponential.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.google_golang_org.grpc.internal.backoff.DefaultExponential))) (Val #())))) (Var "$a0")))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.NewTimer []))) (Val #())) (Var "$a0")))
   (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.time.Timer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.time.Timer.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon

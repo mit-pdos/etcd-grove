@@ -70,12 +70,12 @@ theorem entryGetIndex : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG) :=
 theorem entryGetTerm : raftpb.Entry.GetTerm.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.Entry.wp_GetTerm
 
-theorem wp_RestartNode [StorageModel GF] :
+theorem wp_RestartNode [HasExt reflectExt] [StorageModel GF] :
     RestartNode.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.wp_RestartNode
 
 /-- (2026-10-30, stage R5) `StartNode` in a cluster with a bootstrap log. -/
-theorem wp_StartNode [StorageModel GF] :
+theorem wp_StartNode [HasExt reflectExt] [StorageModel GF] :
     StartNode.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.wp_StartNode
 

@@ -259,7 +259,7 @@ theorem proto.wp_EqualStatus :
     EtcdGrove.proto.EqualStatus.spec (GF := GF) (hG := hG) :=
   EtcdGrove.proto.EqualStatus.wp_proof
 
-theorem status.wp_Error :
+theorem status.wp_Error [HasExt reflectExt] :
     EtcdGrove.status.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.status.Error.wp_proof _root_.Perennial.fmt.wp_Sprintf codes.Code.wp_String proto.wp_EqualStatus
 
@@ -411,7 +411,7 @@ theorem Mutex.wp_Key :
     EtcdGrove.concurrency.Mutex.Key.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Mutex.Key.wp_proof
 
-theorem Mutex.wp_tryAcquire :
+theorem Mutex.wp_tryAcquire [HasExt reflectExt] :
     EtcdGrove.concurrency.Mutex.tryAcquire.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Mutex.tryAcquire.wp_proof Session.wp_Client Session.wp_Lease v3.wp_CreateRevision v3.wp_Compare v3.wp_WithLease v3.wp_OpPut v3.wp_OpGet v3.wp_WithFirstCreate ResponseOp.wp_GetResponseRange
 
@@ -423,7 +423,7 @@ theorem Mutex.wp_Lock [HasExt reflectExt] :
     EtcdGrove.concurrency.Mutex.Lock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Mutex.Lock.wp_proof Mutex.wp_tryAcquire ResponseOp.wp_GetResponseRange Session.wp_Client wp_waitDeletes v3.Client.wp_Ctx Mutex.wp_Unlock
 
-theorem Mutex.wp_TryLock :
+theorem Mutex.wp_TryLock [HasExt reflectExt] :
     EtcdGrove.concurrency.Mutex.TryLock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Mutex.TryLock.wp_proof Mutex.wp_tryAcquire ResponseOp.wp_GetResponseRange Session.wp_Client
 

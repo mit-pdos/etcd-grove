@@ -339,7 +339,7 @@ noncomputable def BufferSlice.Materialize.impl [GooseExts] [GoGlobalContext] : v
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "s" (App (Val (GoInstruction (GoAlloc BufferSlice.ty))) (Var "s"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BufferSlice.ty) go!"Len"))) (Var "s")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve BufferSlice.ty go!"Len"))) (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "s"))) (Val #()))
   (Let "l" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -355,7 +355,7 @@ noncomputable def BufferSlice.Materialize.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "out"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BufferSlice.ty) go!"CopyTo"))) (Var "s")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve BufferSlice.ty go!"CopyTo"))) (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "s"))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "out") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "l")) (Val #(W64 0)))))
@@ -387,7 +387,7 @@ noncomputable def BufferSlice.MaterializeToBuffer.impl [GooseExts] [GoGlobalCont
   (Let "s" (App (Val (GoInstruction (GoAlloc BufferSlice.ty))) (Var "s"))
   (Let "pool" (App (Val (GoInstruction (GoAlloc BufferPool.ty))) (Var "pool"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BufferSlice.ty) go!"Len"))) (Var "s")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve BufferSlice.ty go!"Len"))) (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "s"))) (Val #()))
   (Let "sLen" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -406,7 +406,7 @@ noncomputable def BufferSlice.MaterializeToBuffer.impl [GooseExts] [GoGlobalCont
   (App (Val (GoInstruction (GoStore Buffer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Var "buf")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BufferSlice.ty) go!"CopyTo"))) (Var "s")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve BufferSlice.ty go!"CopyTo"))) (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "s"))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Pair (Var "buf") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "sLen")) (Val #(W64 0)))))
@@ -447,7 +447,7 @@ noncomputable def BufferSlice.Reader.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "s" (App (Val (GoInstruction (GoAlloc BufferSlice.ty))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoAlloc Reader.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "s"))
-  (Let "$v1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BufferSlice.ty) go!"Len"))) (Var "s")) (Val #()))
+  (Let "$v1" (App (App (Val (GoInstruction (MethodResolve BufferSlice.ty go!"Len"))) (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "s"))) (Val #()))
   (App (Val (GoInstruction (CompositeLiteral Reader.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"data")) (ElementExpression BufferSlice.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"len")) (ElementExpression go.int (Var "$v1")))])))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -455,7 +455,7 @@ noncomputable def BufferSlice.Reader.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Reader.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BufferSlice.ty) go!"Ref"))) (Var "s")) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve BufferSlice.ty go!"Ref"))) (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (Var "s"))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "$res0"))))))
 
 /-- Close frees the underlying BufferSlice and never returns an error. Subsequent
@@ -484,7 +484,7 @@ noncomputable def Reader.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore BufferSlice.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Reader.ty go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "r"))) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType BufferSlice.ty) go!"Free"))) (App (Val (GoInstruction (StructFieldRef Reader.ty go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "r")))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve BufferSlice.ty go!"Free"))) (App (Val (GoInstruction (GoLoad BufferSlice.ty))) (App (Val (GoInstruction (StructFieldRef Reader.ty go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Reader.ty)))) (Var "r"))))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
 /-- NewWriter wraps the given BufferSlice and BufferPool to implement the

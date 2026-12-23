@@ -61,7 +61,7 @@ theorem schema.GroupResource.wp_String_ptr :
     EtcdGrove.schema.GroupResource.String_ptr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.schema.GroupResource.String_ptr.wp_proof
 
-theorem ConsistencyError.wp_Error :
+theorem ConsistencyError.wp_Error [HasExt reflectExt] :
     EtcdGrove.consistency.ConsistencyError.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.consistency.ConsistencyError.Error.wp_proof schema.GroupResource.wp_String_ptr
 

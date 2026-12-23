@@ -1772,7 +1772,7 @@ noncomputable def parseHost.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.netip.Addr.ty) go!"Is4"))) (Var "addr")) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.netip.Addr.ty go!"Is4"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.netip.Addr.ty))) (Var "addr"))) (Val #()))
   (Let "$r0" (Val #(go!""))
   (Let "$r1" (Let "$a0" (Val #(go!"invalid IP-literal"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))

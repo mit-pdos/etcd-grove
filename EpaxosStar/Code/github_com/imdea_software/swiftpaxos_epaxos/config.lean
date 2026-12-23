@@ -7,6 +7,7 @@ public import Code.os
 public import Perennial.Code.strconv
 public import Perennial.Code.strings
 public import Perennial.Code.time
+public import Perennial.Code.io
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -1968,6 +1969,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
 
 attribute [instance] Assumptions.Error_instance
   Assumptions.Machine_instance
@@ -1988,6 +1990,7 @@ attribute [instance] Assumptions.Error_instance
   Assumptions.import_strconv_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_time_Assumption
+  Assumptions.import_io_Assumption
 
 end github_com.imdea_software.swiftpaxos_epaxos.config
 
