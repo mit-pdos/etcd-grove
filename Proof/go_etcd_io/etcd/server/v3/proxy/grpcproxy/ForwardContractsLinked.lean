@@ -169,7 +169,7 @@ private theorem compactAtMembers (addr : List GoString) (γ : KVNames) (wl : Opt
 
 /-- An ordinary member registration on every endpoint suffices. This
 includes the branch and reply-tag relation used by the transaction cache. -/
-theorem started_at_members [HasExt reflectExt] (p gs : Loc) (lis : GoInterface)
+theorem started_at_members [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p gs : Loc) (lis : GoInterface)
     (addr : GoString) (api : Loc) (members : List GoString) (cache g : GoInterfaceOk)
     (γ : KVNames) (wl : Option KVWl) (ht : 2 ≤ threadBound GF) (hfit : grpcRepliesFit) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗

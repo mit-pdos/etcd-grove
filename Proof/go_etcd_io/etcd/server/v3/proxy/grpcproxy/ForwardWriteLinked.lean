@@ -41,7 +41,7 @@ def writeReply (S : IProp GF) (Rep : ProtoMsg GF) (project : OpResponse → Loc)
   iprop(S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m', Rep.send (project resp) m' ∗ Φ m') ∗
         handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err)
 
-variable [HasExt reflectExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
 theorem forwardPut (p api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
     (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (o : OpFull)
@@ -185,7 +185,7 @@ def writeCacheCalls (c : GoInterfaceOk) (o : OpFull) : IProp GF :=
     ({{ I }} (App (Val #(methods c.ty go!"Size" c.v)) (Val #()))
       {{ (n : w64), RET #n; True }}))
 
-omit [go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions] [HasExt reflectExt] in
+omit [go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] in
 theorem writeCache_of_calls (p : Loc) (c g : GoInterfaceOk) (o : OpFull) (D : IProp GF) :
     p.[kvProxy, go!"cache"] ↦□ GoInterface.ok c ∗
       globalAddr cacheKeys ↦□ GoInterface.ok g ∗ prometheus.metric.gaugeSetSpec g ∗

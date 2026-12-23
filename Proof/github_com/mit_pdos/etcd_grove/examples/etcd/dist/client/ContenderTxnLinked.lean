@@ -58,7 +58,7 @@ theorem contender_any (γ : KMNames) (pfx : GoString) (lo : w64) (t : TxnModel)
   iexists h, (runTxn r s t).1
   iframe Hh Hok
 
-theorem isContenderTxnKV_of_km_preserving [HasExt reflectExt] (api : Loc) (γ : KMNames)
+theorem isContenderTxnKV_of_km_preserving [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KMNames)
     (hkeep : ContenderWrites γ) (hl : γ.kv.lm = .revocable)
     (pfx : GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv false ∗
@@ -138,7 +138,7 @@ theorem isContenderTxnKV_of_km_preserving [HasExt reflectExt] (api : Loc) (γ : 
   iframe Hlt
   iapply contender_any γ [] (W64 0) b.model resp err $$ Hres
 
-theorem isContenderTxnKV_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames)
+theorem isContenderTxnKV_of_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KMNames)
     (P : GoString → Prop) (hW : γ.W = onePutLog P) (hl : γ.kv.lm = .revocable)
     (pfx : GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv false ∗

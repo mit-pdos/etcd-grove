@@ -30,7 +30,7 @@ def compactForwardPost (S : IProp GF) (Φ : CompactRespM → IProp GF) (Ψe : Go
   iprop(S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m, pbCompactionResponse.send resp m ∗ Φ m) ∗
     handlerErrOut Ψe err ∗ srvErrOk err)
 
-variable [HasExt reflectExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
 /-- The empty option slice selects a nonphysical compaction. KV.Compact
 returns the reply pointer consumed by the service's send predicate. -/

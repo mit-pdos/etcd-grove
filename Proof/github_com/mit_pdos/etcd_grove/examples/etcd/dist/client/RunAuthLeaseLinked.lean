@@ -70,7 +70,7 @@ theorem wp_reqCtxD [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasEx
 
 /-- `Lease_TimeToLiveOn_dist`, linked: over the client's `TimeToLive` with the reply's keys kept
 (`lessor.TimeToLive.wp_keys`). -/
-theorem wp_TimeToLiveOnD [HasExt reflectExt] :
+theorem wp_TimeToLiveOnD [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_dist.authd.Lease_TimeToLiveOn_dist.spec (GF := GF) (hG := hG) :=
   etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof
     (Perennial.EtcdGrove.lessor.TimeToLive.wp_keys Perennial.EtcdGrove.client.v3.wp_toLeaseTimeToLiveRequest
@@ -78,7 +78,7 @@ theorem wp_TimeToLiveOnD [HasExt reflectExt] :
       Perennial.EtcdGrove.client.LeaseTimeToLiveResponse.wp_GetHeader Perennial.EtcdGrove.client.v3.wp_ContextError)
 
 /-- `Lease_LeasesOn_dist`, linked: over the client's `Leases`. -/
-theorem wp_LeasesOnD [HasExt reflectExt] :
+theorem wp_LeasesOnD [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_dist.authd.Lease_LeasesOn_dist.spec (GF := GF) (hG := hG) :=
   etcd_dist.authd.Lease_LeasesOn_dist.wp_proof Perennial.EtcdGrove.client.v3.lessor.wp_Leases
 

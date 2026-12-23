@@ -17,7 +17,7 @@ variable [go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
 
 /-- Register on an empty gRPC server. Keep the real listener and server token
 for Serve. The streaming method has no published RPC contract. -/
-theorem wp_RegisterKVServer_at_members [HasExt reflectExt] (p gs : Loc) (lis : GoInterface)
+theorem wp_RegisterKVServer_at_members [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p gs : Loc) (lis : GoInterface)
     (addr : GoString) (api : Loc) (members : List GoString) (cache g : GoInterfaceOk)
     (γ : KVNames) (wl : Option KVWl) (ht : 2 ≤ threadBound GF) (hfit : grpcRepliesFit)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
