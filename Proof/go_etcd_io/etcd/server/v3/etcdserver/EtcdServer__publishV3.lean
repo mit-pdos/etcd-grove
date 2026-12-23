@@ -87,9 +87,7 @@ theorem irrSizeOk_memberAttrs (lid : w64) (name : GoString) (urls : List GoStrin
         have h2 := ih fun u hu => h u (List.mem_cons_of_mem _ hu)
         simp only [List.map_cons, List.sum_cons, List.length_cons]
         omega
-    have h1 := hsum urls hl
-    have h2 : urls.length ≤ 64 := hc
-    omega
+    exact Nat.le_trans (hsum urls hl) (Nat.mul_le_mul_right 2050 hc)
   have hname : EtcdPb.lenSize name ≤ 10 + name.length := by
     unfold EtcdPb.lenSize
     split
