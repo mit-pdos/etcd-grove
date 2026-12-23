@@ -74,9 +74,12 @@ section pure
 variable [GooseExts]
 
 /-- **A plain endpoint** (`host:port`): no `://` in it, and not a unix socket's (`unix:`,
-`unixs:`); `endpoint.translateEndpoint` returns it unchanged, with `CredsOptional`. -/
+`unixs:`); `endpoint.translateEndpoint` returns it unchanged, with `CredsOptional`. Its length is below
+`2 ^ 63 - 1` (2026-12-22): `authority` calls `strings.SplitN(ep, "://", 2)`, whose `genSplit` computes
+`len(s) + 1`, an `int` that overflows at `2 ^ 63 - 1`. -/
 def plainEndpoint (ep : GoString) : Prop :=
-  ¬ (go!"://" <:+: ep) ∧ ¬ (go!"unix:" <+: ep) ∧ ¬ (go!"unixs:" <+: ep)
+  ¬ (go!"://" <:+: ep) ∧ ¬ (go!"unix:" <+: ep) ∧ ¬ (go!"unixs:" <+: ep) ∧
+    ep.length < 2 ^ 63 - 1
 
 /-- **Plain endpoints** (D27, 2026-10-21: a client of several endpoints): at least one, each
 plain. -/

@@ -331,7 +331,7 @@ WithFragment:
 # 2026-11-21) and the names-only `internal/endpoint`
 # (`RequiresCredentials`), `streamClientInterceptor` (the API
 # constructors proved: `NewLease` since item 1, `NewAuth` since E2h, `NewCluster`/`NewMaintenance` since
-# 2026-11-22, over the generated stubs' constructors), `strings.SplitN`,
+# 2026-11-22, over the generated stubs' constructors), `strings.SplitN` (until 2026-12-22: Perennial's spec now),
 # `context.WithCancel(TODO())`, `fmt.Sprintf` with a `*Client`. (#81 nc2, 2026-12-03) grpc's `NewClient` is
 # proved, linked in `Proof/google_golang_org/grpc/NewClientLinked.lean` (`=EtcdGrove.grpc.wp_NewClient`).
 grpc_WithUnaryInterceptor:
@@ -356,7 +356,6 @@ endpoint_RequiresCredentials: =_root_.Perennial.strings.wp_HasPrefix =_root_.Per
 endpoint_Interpret: =_root_.Perennial.strings.wp_HasPrefix =_root_.Perennial.strings.wp_Contains
 resolver_EtcdManualResolver__state: endpoint_Interpret
 resolver_EtcdManualResolver__Build: resolver_EtcdManualResolver__state
-strings_SplitN:
 fmt_SprintfArgs:
 context_TODO:
 context_WithCancelTodo: =_root_.Perennial.context.wp_withCancel =_root_.Perennial.context.cancelCtx.wp_cancel =_root_.Perennial.context.cancelCtx.wp_propagateCancel =_root_.Perennial.context.cancelCtx.wp_Done =_root_.Perennial.context.cancelCtx.wp_Err =_root_.Perennial.context.cancelCtx.wp_Value =_root_.Perennial.sync.atomic.Value.wp_Load
@@ -383,7 +382,7 @@ RetryMaintenanceClient: NewMaintenanceClient
 v3_NewMaintenance: Client__GetLogger Client__Dial RetryMaintenanceClient
 Client__SetEndpoints: resolver_EtcdManualResolver__SetEndpoints
 Client__credentialsForEndpoint: endpoint_RequiresCredentials
-authority: strings_SplitN
+authority: =_root_.Perennial.strings.wp_SplitN
 Client__dialSetupOpts: Client__roundRobinQuorumBackoff withBackoff withMax Client__streamClientInterceptor Client__unaryClientInterceptor insecure_NewCredentials grpc_WithKeepaliveParams grpc_WithTransportCredentials grpc_WithStreamInterceptor grpc_WithUnaryInterceptor
 Client__dial: Client__dialSetupOpts authority =EtcdGrove.grpc.wp_NewClient fmt_SprintfArgs credentials_perRPCCredentialBundle__PerRPCCredentials grpc_WithPerRPCCredentials
 Client__dialWithBalancer: Client__Endpoints Client__credentialsForEndpoint grpc_WithResolvers Client__dial resolver_EtcdManualResolver__Build
