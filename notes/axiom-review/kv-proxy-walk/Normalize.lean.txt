@@ -1,0 +1,57 @@
+import Lean
+import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.ServeLinked
+open Lean Meta Elab Command
+set_option Elab.async false
+set_option maxHeartbeats 0
+set_option maxRecDepth 100000
+
+/- The old GrpcMethod elements contain proofs of the old registrations.
+   Evaluate the map and the separating conjunction over the five concrete
+   entries in the *old* build. Check both directions of type conversion. -/
+def projectFields (e : Expr) : Expr :=
+  e.replace fun x => Id.run do
+    if !x.isApp then return none
+    let some n := x.getAppFn.constName? | return none
+    let fields := [``Perennial.EtcdGrove.GrpcMethod.name, ``Perennial.EtcdGrove.GrpcMethod.Req,
+                   ``Perennial.EtcdGrove.GrpcMethod.Rep, ``Perennial.EtcdGrove.GrpcMethod.spec,
+                   ``Perennial.EtcdGrove.GrpcMethod.handler, ``Perennial.EtcdGrove.GrpcMethod.srv]
+    let i := fields.idxOf n
+    if i == fields.length then return none
+    let m := x.appArg!
+    if !m.isAppOf ``Perennial.EtcdGrove.GrpcMethod.mk then return none
+    return some m.getAppArgs[m.getAppNumArgs - 8 + i]!
+
+def expandSep (e : Expr) : MetaM Expr := do
+  let some big ← delta? e | throwError "expected bigSepL"
+  let args := big.headBeta.getAppArgs
+  let op := args[3]!
+  let mut result := args[4]!
+  let f := args[6]!
+  let mut l ← whnf args[7]!
+  let mut xs := #[]
+  for i in [0:5] do
+    unless l.isAppOf ``List.cons do throwError "expected cons"
+    let m ← whnf l.appFn!.appArg!
+    xs := xs.push (projectFields (f.beta #[mkNatLit i, m]))
+    l ← whnf l.appArg!
+  unless l.isAppOf ``List.nil do throwError "expected nil"
+  for x in xs.reverse do result := mkApp2 op x result
+  return result
+
+run_cmd liftTermElabM do
+  if (← getEnv).contains `Perennial.EtcdGrove.pbPutResponseLocalT then throwError "expected baseline modules"
+  for n in [``Perennial.EtcdGrove.grpcproxy.methods_regs, ``Perennial.EtcdGrove.grpcproxy.runs,
+            ``Perennial.EtcdGrove.grpcproxy.started] do
+    let d ← getConstInfo n
+    let t ← forallTelescope d.type fun xs body => do
+      if n == ``Perennial.EtcdGrove.grpcproxy.methods_regs then
+        return ← mkForallFVars xs (← mkEq body.appArg! body.appArg!)
+      let some e := body.find? (fun x => x.isAppOfArity ``Iris.BI.bigSepL 5)
+        | throwError "no bigSepL in {body}"
+      let result ← expandSep e
+      return ← mkForallFVars xs (body.replace fun x => if x == e then some result else none)
+    if t.getUsedConstants.contains ``Perennial.EtcdGrove.grpcproxy.kvMethods then
+      throwError "not fully expanded"
+    unless Kernel.isDefEqGuarded (← getEnv) (← getLCtx) d.type t do throwError "not equal: {t}"
+    addDecl <| .thmDecl { name := `Projected ++ n, levelParams := d.levelParams, type := t, value := .const n (d.levelParams.map Level.param) }
+    IO.println s!"PROJECTED {n}"

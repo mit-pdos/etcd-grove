@@ -8,6 +8,116 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-23: `io`'s axioms take its package initialization (`p2-axinst/2026-12-23`)
+
+- **Specs.** `io.Pipe.spec`, `io.PipeWriter.CloseWithError.spec`, `io.MultiReader.spec`, `http.ReadAll_spec`, `http.ReadAll_any_spec`
+  and `http.ReadAll_any_specP`.
+- **Defect.** The translated bodies, or the methods of what they return (the pipe's two ends, the `*multiReader`), load `io.EOF` and, for the
+  pipe, `io.ErrClosedPipe`, which only `io`'s initializer sets; the five axioms did not ask for it.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F7 and F8. No closed program meets it: every machine initializes `io` first.
+- **Change.** Each precondition gains `isPkgInit io`. Each claims less than before. The callers (`newSnapshotReaderCloser`, `createSnapBody`,
+  `pipelineHandler.ServeHTTP`, `hashKVHandler.ServeHTTP`, `snapshotSender.post`) have it from their own package's.
+- **Left open.** `MultiReader` still allows a component that is itself a `*io.multiReader`, and `ReadAll_ok` a body of 2^60 bytes or more: no
+  caller can supply either premise today. Both stay in the audit's table.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
+
+## 2026-12-23: `context.WithValue`'s axiom takes the reflect extension (`p2-axinst/2026-12-23`)
+
+- **Axiom.** `context.WithValue.wp_core`; `context.WithValue.spec` unchanged.
+- **Defect.** The translated body asks `reflectlite` whether the key's type is comparable, which has no meaning without the extension.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F5.
+- **Change.** `[HasExt reflectExt]` on the axiom and on `context.WithValue.wp_proof`; the linked `context.wp_WithValue` and what is linked from it
+  take the instance where they did not have it.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
+
+## 2026-12-23: the weak-context `context.WithTimeout` takes the clock extension (`p2-axinst/2026-12-23`)
+
+- **Axiom.** `v3rpc.wp_WithTimeout_weak`.
+- **Defect.** The translated body reads the clock (`time.Now`, `time.Until`) and arms a timer, which have no meaning without the extension.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F11.
+- **Change.** `[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on the axiom, on `v3rpc.wp_WithTimeout_parent` and on the proofs of its two
+  callers, `EtcdServer.LeaseRenew` and `EtcdServer.getPeerHashKVs`, whose linked theorems have them already.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
+
+## 2026-12-23: `Net/`'s three `net/http` axioms name their extensions (`p2-axinst/2026-12-23`)
+
+- **Axioms.** `net.http.Serve.wp_proof`, `net.http.ServeMux.ServeHTTP.wp_proof`, `net.http.ReadResponse.wp_proof_resp`; their specs unchanged.
+- **Defect.** The translated bodies use `reflect` and the clock; the axioms named neither extension.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F4.
+- **Change.** `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on each; `httpdriver`'s linked `wp_session`, `wp_Client`
+  and `wp_Server` take them.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
+
+## 2026-12-23: the four `bootstrap` axioms name their extensions (`p2-axinst/2026-12-23`)
+
+- **Axioms.** `bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`; their specs unchanged.
+- **Defect.** `bootstrap` reaches `reflect` (JSON) and the clock; the first three axioms named neither, `wp_proof_dist` only `reflect`.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, B1.
+- **Change.** `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on the first three, the three clock ones on
+  `wp_proof_dist`; the `*Lit` theorems and `etcdstart.premises_holds` take them. This names the extensions and proves nothing of the body.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
+## 2026-12-23: `rand.Int63n` runs after `math/rand` is initialized (#91, audit F10)
+
+- **Spec.** `rand.Int63n.spec`.
+- **Defect.** No package-initialization premise. The body reads `math/rand`'s package state, so without it the model is stuck; the statement was an
+  axiom that promised a return there.
+- **Evidence.** `notes/axiom-review/translated-bodies.md`, F10. With the premise the statement is Perennial's proved `math.rand.wp_Int63n`.
+- **Change.** `isPkgInit math/rand` in the precondition. The spec claims less. The axiom `rand.Int63n.wp_proof` becomes a theorem.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006103716.
+
+## 2026-12-23: `apimodel.Server.chance` runs after its package is initialized (#91, audit F10)
+
+- **Spec.** `apimodel.Server.chance.spec`.
+- **Defect.** It calls `rand.Int63n`, whose spec now asks for `math/rand`'s initialization, and its precondition (`isServer`) gives no package's.
+- **Evidence.** The entry above; `examples/k8s/daemonset/apimodel`'s `server.go:98` calls `rand.Int63n(100)`.
+- **Change.** `isPkgInit apimodel` in the precondition, as its callers' specs have it (`watch`, `list`, `get`, `create`, `update`, `remove`). The spec claims less.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006103716.
+
+## 2026-12-23: `binary.Write` of a byte is of a plain `uint8` (#91, audit F6)
+
+- **Spec.** `binary.WriteUint8.spec`.
+- **Defect.** It takes any type whose underlying type is `uint8`. `Write`'s type switch matches `uint8` alone; a named type goes to the reflection path, which
+  is not modelled. The statement was an axiom wider than its evidence.
+- **Evidence.** `notes/axiom-review/translated-bodies.md`, F6. The only call passes a plain `uint8` (`msgappv2_codec.go:135`).
+- **Change.** The type is `go.uint8`. The spec claims less. The axiom `binary.WriteUint8.wp_proof` becomes a theorem over the translated fast path.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006103716.
+
+## 2026-12-23: `fmt.Errorf` of strings and modes, for the formats the model follows (#91, audit F9)
+
+- **Spec.** `fmt.ErrorfStrs.spec`; its argument predicate `fmt.strArgOk` is replaced by `fmt.strArgsAt`.
+- **Defect.** It takes every format. The model of `fmt` is stuck on a `*`, an argument index or a width or precision of more than 7 digits, so the statement,
+  an axiom, promised a return there. It also took an `io/fs.FileMode` under any verb.
+- **Evidence.** `notes/axiom-review/translated-bodies.md`, F9. Every caller passes a literal format of `%q`, `%s`, `%v` or `%d`.
+- **Change.** The format must parse (`fmtDirectives format = some ds`) and each argument suit its directive (`fmt.strArgsAt`): `nil`, a basic value, a lent
+  slice, or a `FileMode` under `%v %s %x %X %q` without `#`. A slice is lent as Perennial's `Errorf` specs do (`bytesOwn`), all at one
+  fraction. On formats, on `FileMode`s and on the fractions the spec claims less. In two ways it claims more, which the proof covers: a
+  `[]byte` may be lent too, and a lent slice comes back with the same contents (before: some contents). The axiom `fmt.ErrorfStrs.wp_proof` becomes a theorem over Perennial's `fmt.wp_Errorf_bytes`.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006103716.
+
+## 2026-12-23: a range request's `String()` needs well-formed unknown fields (#102 item 12, zeldovich-proving-2)
+
+- **Specs.** `RangeRequest.String.spec` and its axiom `RangeRequest.String.implOk`; `EtcdServer.Range.spec`; `v3rpc.kvServer.Range.spec`; `v3rpc.kvRangeOk`; the
+  received form (`recv`) of the wire model `pbRangeRequest`.
+- **Defect.** As the entry below: false of Go on malformed unknown fields, which a slow `Range` formats for its warning.
+- **Evidence.** `notes/axiom-review/string-unknown-fields.md` and its Go tests (`TestServer`: `EtcdServer.Range` panics).
+- **Change.** One premise more in each: `∃ rc, EtcdPb.rangeReqRoC r rc`. `pbRangeRequest`'s `recv` gives it too, as the other KV requests' models do
+  since landing B1. Eight exported theorems ask it of a caller of `Range`, by their text or through these definitions (all that reach one: `notes/axiom-review/string-unknown-fields-range.md`): `v3rpc.{range_end_to_endM, range_end_to_endNR,
+  range_handler, clientPortTable_ok, client_port_mediated, raftKV_serverM}`, `CorruptionCheck.{wp_Server_maintenance, wp_ServeAt_maintenance}`.
+- **Decision.** The eight theorems: covered by the B1 ruling (coordinator-E, #102 8003457023; #91 7988607820), if each changes by this premise only and
+  no top-level statement moves; the full list, the helper lemma and the three rows approved in #102 8004514291 (the first row at its number on lean `d02ec01eb7a`: 8005335195).
+
+## 2026-12-23: the transaction's `String()` needs well-formed unknown fields (#102 item 12, zeldovich-proving-2)
+
+- **Specs.** The axiom `txnRequestStringer.String.implOk`; `NewLoggableTxnRequest.spec`; `txn.WarnOfExpensiveReadOnlyTxnRequest.spec`.
+- **Defect.** False of Go: none asked that the request's unknown fields be well formed, and prototext's `marshalUnknown` panics on malformed
+  ones, in a compare, an operation, or a range or delete inside one, at any nesting.
+- **Evidence.** `notes/axiom-review/string-unknown-fields.md` and its Go tests. gRPC's decoder refuses such a request, so no client reaches this.
+- **Change.** One premise more in each: `∃ rc, EtcdPb.txnReqRoC r rc` (`ufWire` at every level). `EtcdServer.Txn` gives it from
+  `txnReqFrozen`, which its spec takes since landing B1 (#91); its spec and everything above it are unchanged.
+- **Not in the change.** `RangeRequest.String.implOk`: the entry above.
+- **Decision.** Approved by coordinator-E (#102, 8003388412): `txnRequestStringer.String.implOk` 12866005414093814514 -> 11947497170324450542, the only row that
+  moves.
+
 ## 2026-12-23: stored users and roles are bounded; `authpb.Role`'s codec proved (#91, landing B2)
 
 - **Specs.** `proto.MarshalRole.spec`; `schema.authBatchTx.{UnsafePutUser,UnsafePutRole}.spec`; `batchTxBuffered.UnsafePut.spec`;
@@ -67159,3 +67269,169 @@ consistent index and term (1,1) and published WAL. The rule permits an
 error return. It still takes the same checksum implementation contracts
 as saveDB and a complete input image. It does not prove that a client EOF
 identifies a complete stream, or cover restart or crashes during restore.
+
+### 2026-12-23, #102 item 2, comparison after the full restore
+
+RestoreDownloadedLinked uses the receiver's savedAt file and the
+server's completed resource for the same response list. It applies
+the translated Restore method to the published path. On success the
+exact Key history matches, and the input and output satisfy the same
+MVCC log, compaction revision and unfinished-compaction flag. The theorem still
+needs the transport to connect those two lists at a successful EOF.
+
+### 2026-12-23, #102 item 2, Snapshot under the gRPC thread budget
+
+The handler keeps the upper levels of the caller's thread token available.
+The backend transfers level 0 to the snapshot's read transaction. At fork
+the caller takes level 0 from the new token. The writer holds the remaining
+levels and recovers the transaction's level 0 at Close. The measured Size
+and WriteTo proofs allow the extra resource to vary, with the original
+thread resource as the default. The existing backend Snapshot and Close
+contracts still follow.
+
+On an error the handler preserves evidence of an empty response list,
+a nonzero status, or the actual entry found during error conversion.
+Merely having an error interface does not exclude an OK status. These
+proofs do not assume a new transport contract.
+
+### 2026-12-23, #102 item 2, reader slots and registration
+
+SnapshotSlotsLinked builds the bounded read pool for a single backend
+epoch from the backend's reader stock, open shares and a fraction of
+the current backend key. It leaves the existing backend reader pool
+available. This construction reserves its shares for the epoch and
+does not support reclaiming them to close or replace the backend.
+The authorization check takes just E.RD. The registration proof keeps
+the actual stream interceptors for use by additional handlers on the
+same address. wp_Serve_maintenance_with requires a proof of every
+entry on the requested table at that registration. The existing Serve
+proof specializes it to the original table with the same Range floor.
+
+### 2026-12-23, #102 item 2, one-member restore input
+
+SingleVoterLinked derives the two enumerations used by restore from
+either a covered one-voter log or a one-member recovery image for the
+same projected database. This proof needs coverage after bootstrap.
+A fixed voter set alone does not imply that the member is on disk.
+The Snapshot RPC still needs evidence about those projected buckets
+at its own commit point to use these lemmas unconditionally.
+
+### 2026-12-23, #102 item 2, Snapshot package initialization
+
+The generated descriptor proof retains the non-client-streaming flag
+for Maintenance. The generated status error proofs keep a nonzero
+gRPC code for each value in the error map. ErrMapInit proves the same
+property for every lookup in the initialized map. The server can now
+exclude an OK code when the handler uses a mapped error. The three
+stronger premises were approved in #102 comment 7997257997. There is
+no new transport rule in this change.
+
+### 2026-12-23, #102 item 2, completion of an opted-in gRPC stream
+
+The completion rule applies after a successful receive on the same
+attempt. It covers the whole intercepted run. A replay ending in EOF
+before the first response still carries no completion. After a send,
+an error branch must supply a nonzero status. Before a send it can
+return the empty sender share instead. Ordinary registrations keep
+their existing contracts.
+
+The review and tests are in notes/axiom-review/grpc-snapshot-end.md.
+E approved the rule and amendment in #102 comments 7995416821 and
+7995957369. Frans deferred this review to E in 7998074953. No
+workload or Go model changed.
+
+### 2026-12-23, grpc's three axioms take the extensions their bodies run on
+
+- **Spec and defect.** The axioms `grpc.ClientConn.Invoke.wp_proof`, `grpc.ClientConn.NewStream.wp_proof` and
+  `grpc.Server.Serve.wp_proof` claim that translated bodies run. Those bodies use the reflection and clock extensions,
+  whose operations have no step under a list of extensions without them. The axioms did not ask for the extensions.
+- **Evidence.** Read in the source, not a proof of `False`: no closed theorem's extension list lacks either one.
+- **Change.** `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on the three axioms. Their specs
+  stay as they are. Linked and exported theorems over them that did not have the instances gain them (the client's
+  results mostly), so those say less; no closed theorem's statement changes.
+- **Open.** `Serve`'s spec does not ask for `isPkgInit grpc` either, which its body needs too. Not changed: coordinator-E
+  has not ruled on it. (Ruled later the same day: the next entry.)
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006993819.
+
+### 2026-12-23, `grpc.Server.Serve.spec` asks for grpc's package initialization
+
+- **Spec and defect.** `grpc.Server.Serve.spec` claimed `Serve` runs without grpc's package having been initialized. The
+  translated body reads the package's variables (`ErrServerStopped`), which exist only after it. `Invoke`'s and
+  `NewStream`'s specs, and the plan's `SpecPlan/Spec/google_golang_org/grpc/Server__Serve.lean`, already ask for it.
+- **Evidence.** Read in the source, not a proof of `False`: every caller has it.
+- **Change.** `isPkgInit pkg_id.google_golang_org.grpc` in the precondition. The callers (`etcdstart.Serve`, `ServeAt`,
+  `cluster3.StartMember`, `grpcdriver.Server`, QuePaxa's `Recorder.serve`) prove it from their own package's
+  initialization; their specs stay as they are. `Serve`'s spec is a field of QuePaxa's class `hyp.GrpcSpecs`, so the
+  results that take the class assume less.
+- **Decision.** approved: the kind, #91 8005270462; the text and the row, #91 8006993819.
+### 2026-12-23, #102 item 1, proxy KV methods
+
+NewKvProxy retains the actual client KV field and the result of NewCache,
+and returns the completion channel already closed. Its caller supplies
+the cache constructor contract and the cache capacity global.
+
+The handler proofs expose the calls to the client, cache and metric
+interfaces. Put and DeleteRange invalidate before forwarding. Range is
+restricted to a linearizable request. The outgoing request keeps that
+mode and only the cache clone becomes serializable. Compact sets the
+physical option only when requested and compacts the cache on success.
+
+Txn invalidates each comparison range and uses the branch selected by
+Succeeded. The cache loop requires matched requests and responses.
+A nested transaction has no cache action in the switch.
+
+The proxy shallow-copies each top-level RangeRequest in the chosen
+branch. Its state and size cache would normally be protected by the
+protobuf invariant. Instead, txnHandlerRequest_codecOkE takes the
+owned result of decoding and freezes the complete struct for these
+ranges. It produces both txnAt for forwarding and copiesAt for the
+copy. This requires a private incoming request, before any other
+user can mutate the runtime fields.
+
+The gRPC proof uses the client's wire format and send predicate.
+On receipt, kvProxy.wp_Txn_recv uses the request resources from the
+codec. txnMethod connects the generated _KV_Txn_Handler with no
+interceptors to that method, given txnServiceCalls for the outgoing
+client, cache, metrics and response. The service still needs those
+contracts instantiated and a listener. There is no cache-hit guarantee
+or proof of the LRU and interval tree.
+
+The other four generated handlers also have no-interceptor proofs.
+Put, DeleteRange and Compact use their registered request models.
+Range requires the richer pbRangeRequestU and a linearizable call.
+The current pbRangeRequest registration only supplies the visible
+fields. For Txn, txnMethod_registered works with pbTxnRequestU when
+the service contract rules out a top-level Range in either branch.
+Nested transactions may still contain ranges. The more general
+txnMethod uses the dedicated receiver above. Neither proof changes
+a registration.
+
+### 2026-12-23 KV proxy replies and client forwarding (#102 item 1)
+
+The five KV response registrations remain unique per Go type. A proxy
+needs a sendable reply over the same decoded pointer. Persisting just
+the fields of the old client view loses the evidence needed to allocate
+protobuf's hidden-field invariant. At the decoder store we still have
+full ownership. The four ownership-sensitive replies now offer a choice
+between the former client view and an update to a frozen send. Compact
+supplies the frozen view directly. The ordinary stub specs project the
+client view. Forwarding selects the frozen arm once, before retry and
+client wrappers return. The Txn proof transfers the sender's recursion
+bound to every decoded level.
+
+Coordinator-E approved the five meanings in [8007819422](https://github.com/mit-pdos/etcd-grove/issues/102#issuecomment-8007819422)
+subject to recount and the real-codec test. See the [statement comparison](../axiom-review/kv-proxy-walk/README.md)
+and `examples/axiomcx/respkvown.TestProxyForwardsDecodedReply`. The test
+uses a stub unary transport with the real registered codec, generated
+client, clientv3 and proxy. It checks nonempty unknown fields throughout
+the reply graph, disjoint storage across two decodes and the wire buffer,
+and concurrent forwarding under the race detector.
+
+`grpcproxy.started_at_members` uses ordinary member registrations to
+supply the five outbound client calls. The proxy accepts linearizable
+Range, nonphysical Compact and transactions satisfying `forwardTxnOk`.
+In particular neither branch may contain a direct Range. Inner ranges
+must have revision zero and canonical sort. The member result determines
+the tags on the selected branch. The server's context chain for outgoing
+metadata, cache operations, listener, metric and reply bounds remain
+premises. This does not add a workload or change a top-level theorem.

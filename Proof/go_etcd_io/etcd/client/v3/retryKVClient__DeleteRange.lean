@@ -23,8 +23,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem retryKVClient.DeleteRange.wp_proof (wp_kVClient_DeleteRange : kVClient.DeleteRange.spec (GF := GF) (hG := hG)) :
-    retryKVClient.DeleteRange.spec (GF := GF) (hG := hG) := by
+theorem retryKVClient.DeleteRange.wp_proofFor (fwd : Bool)
+    (wp_kVClient_DeleteRange : kVClient.DeleteRange.specFor (GF := GF) (hG := hG) fwd) :
+    retryKVClient.DeleteRange.specFor (GF := GF) (hG := hG) fwd := by
   intro rkv conn addr Spec Q ctx om cd inp req k e opts vs
   wp_start as ⟨Hlt, #Hrkv, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hin, #Hk, #He, #Hopts, #Hok, %Hsz⟩
   iunfold retryKVAt at Hrkv
@@ -36,6 +37,10 @@ theorem retryKVClient.DeleteRange.wp_proof (wp_kVClient_DeleteRange : kVClient.D
     try (ipureintro; exact Hsz)
   iapply HΦ
   iexact Hres
+
+theorem retryKVClient.DeleteRange.wp_proof (wp_kVClient_DeleteRange : kVClient.DeleteRange.spec (GF := GF) (hG := hG)) :
+    retryKVClient.DeleteRange.spec (GF := GF) (hG := hG) :=
+  retryKVClient.DeleteRange.wp_proofFor false wp_kVClient_DeleteRange
 
 end proof
 

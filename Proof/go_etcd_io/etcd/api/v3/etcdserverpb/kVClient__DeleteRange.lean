@@ -4,6 +4,8 @@ counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVReplies
+
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__DeleteRange
 public import Spec.google_golang_org.grpc.StaticMethod
@@ -28,10 +30,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem kVClient.DeleteRange.wp_proof
+theorem kVClient.DeleteRange.wp_proofFor (fwd : Bool)
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
     (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
-    kVClient.DeleteRange.spec (GF := GF) (hG := hG) := by
+    kVClient.DeleteRange.specFor (GF := GF) (hG := hG) fwd := by
   intro kc conn addr Spec Q ctx om cd inp req k e opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hin, #Hk, #He, #Hopts, #Hok, %Hsz⟩
   wp_auto
@@ -65,13 +67,13 @@ theorem kVClient.DeleteRange.wp_proof
   ihave Hin' := pbDeleteRangeRequestU_send_own inp _ $$ Hin'
   icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse⟩)
   · subst Herr
-    imod pbDeleteRangeResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm
+    imod pbDeleteRangeResponse_recv_for (GF := GF) fwd «$r0_ptr» m' $$ [Hm Ho] with Hm
     · iframe
     wp_auto
     iapply HΦ
     iframe Hlt
     iframe
-    unfold deleteCallOut
+    unfold deleteCallOutFor
     ileft
     isplitl []
     · ipureintro; rfl
@@ -85,11 +87,17 @@ theorem kVClient.DeleteRange.wp_proof
       iapply HΦ
       iframe Hlt
       iframe
-      unfold deleteCallOut
+      unfold deleteCallOutFor
       iright
       iframe #
       ipureintro
       exact ⟨Hne, Hce, rfl⟩
+
+theorem kVClient.DeleteRange.wp_proof
+    (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    kVClient.DeleteRange.spec (GF := GF) (hG := hG) :=
+  kVClient.DeleteRange.wp_proofFor false wp_StaticMethod wp_Invoke
 
 end proof
 

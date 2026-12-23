@@ -33,7 +33,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **`cli.Put(ctx, key, val)` through a client of the members `ms`** (see the file header). -/
-theorem client_Put_km [HasExt reflectExt] (api : Loc) (ms : List (client.SrvAt GF))
+theorem client_Put_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ms : List (client.SrvAt GF))
     (γk : KVNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key val : GoString)
     (sl : GoSlice) (Q : KVState → IProp GF) (hsz : opSizeOk (opPutModel key val [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
@@ -88,7 +88,7 @@ theorem client_Put_km [HasExt reflectExt] (api : Loc) (ms : List (client.SrvAt G
   · iright
     ipureintro; exact Herr
 
-theorem client_Put_km_law_holds [HasExt reflectExt] : client_Put_km.law (GF := GF) (hG := hG) :=
+theorem client_Put_km_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Put_km.law (GF := GF) (hG := hG) :=
   client_Put_km
 
 end put

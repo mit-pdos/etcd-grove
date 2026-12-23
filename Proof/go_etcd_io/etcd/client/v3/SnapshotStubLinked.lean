@@ -62,7 +62,7 @@ theorem descriptor :
   iexists ssl, sds
   iframe Hs Hsds
   ipureintro
-  exact ⟨by cases sds <;> simp_all, hf.2.2⟩
+  exact ⟨by cases sds <;> simp_all, hf.2.2.2⟩
 
 theorem maintenanceClient.Snapshot.wp_proofStream (conn : Loc) (ci : GoInterfaceOk)
     (accept : Data → Nat → Prop) (digest : List w8 → List w8) (E : GoInterface → IProp GF)
@@ -342,7 +342,7 @@ theorem open_connection [HasExt reflectExt]
   iapply (hnew conn addrs ics clientRes d (GoInterface.ok ci) desc
     go!"/etcdserverpb.Maintenance/Snapshot" opts)
   iframe Hgrpc Hcc Hco
-  iintro %str #Hstr
+  iintro %str #Hstr -
   simp only [hic]
   iapply Hic $$ %str %desc %opts %vs [Hl HR Hd] HΨ
   iframe Hstr Hl HR Hd Hsl Hok

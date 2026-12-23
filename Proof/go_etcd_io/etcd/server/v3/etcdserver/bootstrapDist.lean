@@ -169,7 +169,8 @@ table), the returned round tripper's fact `transport.peerRtOkP Q` (the `Prt` slo
 (`cluster_util.go:41-42`), the other members' peer URLs (`:131-140`), non-empty at a cluster of several members; it
 builds `&http.Client{Transport: rt, …}` (`:73-74`) and sends `cc.Get(u + "/members")` for each (`:80-82`).
 -/
-axiom bootstrap.wp_proof_dist [π : Net.NetProtoGS] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions]
+axiom bootstrap.wp_proof_dist [π : Net.NetProtoGS] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions]
     [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions] [_root_.Perennial.net.http.Assumptions] :
     bootstrap.specDistQ (GF := GF) (hG := hG)
 

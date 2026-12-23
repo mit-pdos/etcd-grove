@@ -104,8 +104,8 @@ theorem pbPutRequestT_reqSat : (pbPutRequestT (GF := GF)).ReqSat := by
   · ipureintro; trivial
 
 /-- **`pbRangeResponse` with its store.** -/
-def pbRangeResponseT : ProtoMsgT GF :=
-  { pbRangeResponse with }
+def pbRangeResponseLocalT : ProtoMsgT GF :=
+  { pbRangeResponse with recvOwn := rangeRespKvsOwn }
 
 theorem treeWp_hdr (h : HdrM) (Φ : val → IProp GF) :
     (∀ p : Loc, hdrFull p h -∗ Φ #p) ⊢ treeWp (hdrTree h) Φ := by
@@ -232,8 +232,8 @@ theorem kvsIs_of_sepL2 (kvs : List EtcdKv) (ps : List Loc) :
   iintro %i %p %v %Hp %Hv
   iapply (BigSepL2.bigSepL2_lookup Hv Hp) $$ H
 
-/-- **`pbRangeResponseT`'s reply model is satisfiable.** -/
-theorem pbRangeResponseT_repSat : (pbRangeResponseT (GF := GF)).RepSat := by
+/-- **`pbRangeResponseLocalT`'s reply model is satisfiable.** -/
+theorem pbRangeResponseLocalT_repSat : (pbRangeResponseLocalT (GF := GF)).RepSat := by
   refine ⟨⟨etcdserverpb.RangeResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.RangeResponse etcdserverpb.RangeResponse.ty),
       fun l => .rfl⟩,
@@ -242,11 +242,11 @@ theorem pbRangeResponseT_repSat : (pbRangeResponseT (GF := GF)).RepSat := by
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    simp only [pbRangeResponseT, pbRangeResponse, rangeRespSend, EtcdPb.rangeRespRoC]
+    simp only [pbRangeResponseLocalT, pbRangeResponse, rangeRespSend, EtcdPb.rangeRespRoC]
     iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
-  simp only [pbRangeResponseT, pbRangeResponse]
+  simp only [pbRangeResponseLocalT, pbRangeResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.RangeResponse)
@@ -297,10 +297,6 @@ every request, so it covers messages sent by verified senders only; another clie
 under `2 ^ 33`. -/
 axiom pbPutRequestT_reg :
     grpcReqModelOf GF etcdserverpb.PutRequest.ty = some (pbPutRequestT (GF := GF))
-
-/-- **`RangeResponse`'s registration** (a method's reply). -/
-axiom pbRangeResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))
 
 end defs
 

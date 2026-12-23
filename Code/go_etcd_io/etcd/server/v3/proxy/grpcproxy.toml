@@ -1,8 +1,11 @@
-# #102 item 1. The request conversions require only clientv3 and etcdserverpb.
-# Include the already translated imports used by the package's other struct types.
-translate = ["!*", "DelRequestToOp", "PutRequestToOp", "RangeRequestToOp", "requestOpToOp", "TxnRequestToOp"]
+# #102 item 1. Request conversion and KV forwarding through the Cache and KV interfaces.
+translate = ["!*", "DelRequestToOp", "PutRequestToOp", "RangeRequestToOp", "requestOpToOp", "TxnRequestToOp",
+  "NewKvProxy", "kvProxy", "kvProxy.Put", "kvProxy.DeleteRange", "kvProxy.Range", "kvProxy.Txn",
+  "kvProxy.txnToCache", "kvProxy.Compact", "cacheKeys", "cacheHits", "cachedMisses"]
 imports = [
-  "!*", "context", "sync", "go.uber.org/zap",
+  "!*",
+  "go.etcd.io/etcd/server/v3/proxy/grpcproxy/cache", "github.com/prometheus/client_golang/prometheus",
+  "context", "errors", "google.golang.org/protobuf/proto", "sync", "go.uber.org/zap",
   "go.etcd.io/etcd/client/v3", "go.etcd.io/etcd/api/v3/etcdserverpb",
   "go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb",
   "go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb",
