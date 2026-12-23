@@ -32,7 +32,8 @@ def rangeCalls (p : Loc) (ctx : GoInterface) (r : RangeReqC)
          RET (PairV #resp #err);
          (⌜err ≠ GoInterface.nil⌝ ∗ Q resp err) ∨ (⌜err = GoInterface.nil⌝ ∗ A resp) }}) ∗
     (∀ (q : Loc) (resp : go_etcd_io.etcd.client.v3.OpResponse),
-      {{ A resp ∗ rangeReqDecC q {r with serializable := true} }}
+      {{ A resp ∗ ⌜rangeReqSize {r with serializable := true} < 2 ^ 48⌝ ∗
+         rangeReqDecC q {r with serializable := true} }}
         (App (App (Val #(methods c.ty go!"Add" c.v)) (Val #q)) (Val #resp.get'))
       {{ RET #(); I resp }}) ∗
     (∀ resp : go_etcd_io.etcd.client.v3.OpResponse,
