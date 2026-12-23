@@ -3,7 +3,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache.cache__Add
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache.KeyFuncLinked
 public import Proof.go_etcd_io.etcd.pkg.v3.adt.Link
-public import Proof.k8s_io.utils.lru.MutationLink
+public import Proof.k8s_io.utils.lru.MutationLinked
 
 @[expose] public section
 noncomputable section

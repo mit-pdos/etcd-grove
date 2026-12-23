@@ -3,7 +3,9 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache.Defs
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchFrac
+public import Spec.go_etcd_io.etcd.pkg.v3.adt.ownIvt_split
+public import Perennial.Golang.Theory.Map
+public import Perennial.IrisLib.BI
 
 @[expose] public section
 noncomputable section
@@ -26,7 +28,11 @@ theorem cacheKeysAt_fractional (z : adt.Entry) :
       ownMap m (DFrac.own q) keys)) (fun m => ?_) ?_
   · refine fractional_exists_agree (fun (keys : GMap GoString Unit) (q : Qp) =>
       iprop(⌜z.2 = interface.mkOk keySetTy #m⌝ ∗ ownMap m (DFrac.own q) keys))
-      (fun keys => mvcc.wFractional_sep (mvcc.wFractional_pure _) (ownMap_fractional m keys)) ?_
+      (fun keys => by
+        haveI : Fractional (fun _ : Qp => (iprop(⌜z.2 = interface.mkOk keySetTy #m⌝) : IProp GF)) :=
+          ⟨fun _ _ => ⟨persistent_sep_dup.1, sep_elim_left⟩⟩
+        haveI := ownMap_fractional (GF := GF) m keys
+        infer_instance) ?_
     intro x y a b
     iintro ⟨⟨-, Hx⟩, -, Hy⟩
     iapply ownMap_agree (K := GoString) (V := Unit) m _ _ _ _ $$ [$Hx $Hy]
@@ -54,8 +60,15 @@ theorem reverseIndex_fractional (hs : adt.ownIvt_split.spec (GF := GF) (hG := hG
     Fractional (reverseIndex (GF := GF) t) := by
   unfold reverseIndex
   refine fractional_exists_agree (fun (L : List adt.Entry) (q : Qp) =>
-    iprop(adt.ownIvt t L q ∗ [∗list] z ∈ L, cacheKeysAt z q)) (fun L =>
-    mvcc.wFractional_sep ⟨hs.1 t L⟩ (mvcc.wFractional_bigSepL L _ cacheKeysAt_fractional)) ?_
+    iprop(adt.ownIvt t L q ∗ [∗list] z ∈ L, cacheKeysAt z q)) (fun L => by
+    haveI : Fractional (adt.ownIvt (GF := GF) t L) := ⟨hs.1 t L⟩
+    haveI : Fractional (fun q => (iprop([∗list] z ∈ L, cacheKeysAt z q) : IProp GF)) := by
+      constructor
+      intro a b
+      have split := fun z => (cacheKeysAt_fractional (GF := GF) z).fractional a b
+      exact ⟨(BigSepL.bigSepL_mono fun _ => (split _).1).trans BigSepL.bigSepL_sep_eqv.1,
+        BigSepL.bigSepL_sep_eqv.2.trans (BigSepL.bigSepL_mono fun _ => (split _).2)⟩
+    infer_instance) ?_
   intro x y a b
   iintro ⟨⟨Hx, -⟩, Hy, -⟩
   iapply hs.2 t x y a b $$ [$Hx $Hy]

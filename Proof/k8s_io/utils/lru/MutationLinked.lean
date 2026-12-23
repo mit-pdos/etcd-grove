@@ -2,7 +2,7 @@ module
 
 public import Proof.k8s_io.utils.lru.Cache__Add
 public import Proof.k8s_io.utils.lru.Cache__Remove
-public import Proof.k8s_io.utils.internal.third_party.forked.golang.golang_lru.MutationLink
+public import Proof.k8s_io.utils.internal.third_party.forked.golang.golang_lru.MutationLinked
 
 @[expose] public section
 noncomputable section

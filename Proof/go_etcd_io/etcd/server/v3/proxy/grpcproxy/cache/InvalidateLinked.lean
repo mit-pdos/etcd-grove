@@ -2,7 +2,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache.cache__Invalidate
 public import Proof.go_etcd_io.etcd.pkg.v3.adt.Link
-public import Proof.k8s_io.utils.lru.MutationLink
+public import Proof.k8s_io.utils.lru.MutationLinked
 
 @[expose] public section
 noncomputable section
