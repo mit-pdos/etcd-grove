@@ -1,0 +1,4 @@
+# The proxy writes call Invalidate and Size through Cache. Its concrete
+# implementation and LRU are outside the forwarding proof.
+imports = ["!*", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes"]
+translate = ["!*", "Cache", "DefaultMaxEntries", "ErrCompacted"]

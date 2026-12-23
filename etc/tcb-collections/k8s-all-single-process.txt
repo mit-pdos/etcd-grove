@@ -42,7 +42,7 @@ axiom Perennial.runtime.init_5_implOk 11435477804841140132
 axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
-axiom RangeRequest.String.implOk 13693011680883724654
+axiom RangeRequest.String.implOk 7743149533547299360
 axiom addrClaim 2856782305012976628
 axiom addrUnclaimed 2113359852581772199
 axiom apimeta.GetItemsPtr.implOk 14465568220816127279
@@ -53,7 +53,6 @@ axiom auth.redactToken.implOk 17715208652074984827
 axiom auth.tokenSimple.genTokenPrefix.implOk 5136025868003666351
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
-axiom binary.WriteUint8.wp_proof 11372365715591859142
 axiom bridge.New.wp_proof 15451878126373116068
 axiom bridge.bridge.Blackhole.wp_proof 4646351223498523507
 axiom bridge.bridge.DropConnections.wp_proof 10623346685121661665
@@ -128,7 +127,7 @@ axiom pbDeleteRangeRequestT_reg 3385837090526552138
 axiom pbDeleteRangeResponseT_reg 8619083954558821747
 axiom pbPutRequestT_reg 3712289332428228597
 axiom pbPutResponseT_reg 4252572750464588996
-axiom pbRangeRequestT_reg 12617113888110351836
+axiom pbRangeRequestT_reg 510104307286044570
 axiom pbRangeResponseT_reg 6329640469136831618
 axiom pbTxnRequestT_reg 17595002064513674215
 axiom pbTxnResponseT_reg 1762389727721305260
@@ -152,7 +151,6 @@ axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom rafthttp.addPeerToProber.implOk 6117284055198214099
 axiom rafthttp.netErrNotRemoved_okP 9964040272326881842
 axiom rand.Float64.implOk 7655886293047999035
-axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.Append.wp_proof 968146192396691782
 axiom reflect.Copy.implOk 15604390308130032166
 axiom reflect.DeepEqual.implOk_k8s 16135113115603229125

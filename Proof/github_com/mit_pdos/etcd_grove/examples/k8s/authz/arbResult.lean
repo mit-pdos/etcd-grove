@@ -41,7 +41,9 @@ theorem arbResult.wp_proof
     arbResult.spec (GF := GF) (hG := hG) := by
   wp_start
   wp_auto
-  wp_apply wp_Int63n as %x %Hx
+  ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
+  · iPkgInit
+  wp_apply wp_Int63n $$ [$Hrand] as %x %Hx
   · ipureintro; decide
   have H4 : x = W64 0 ∨ x = W64 1 ∨ x = W64 2 ∨ x = W64 3 := by
     have : sint.Z x = 0 ∨ sint.Z x = 1 ∨ sint.Z x = 2 ∨ sint.Z x = 3 := by

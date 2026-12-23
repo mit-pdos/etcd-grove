@@ -19,6 +19,7 @@ linked boots.
 -/
 module
 
+public import Proof.io.fs.FileMode__String
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.BootSkel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.DeploymentLit
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.InitLinked
@@ -140,7 +141,7 @@ theorem orchBadWp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : De
   have hWF : WellFormed.spec (GF := etcd_dist.etcdDistGF) (hG := hG) :=
     WellFormed.wp_proof etcd_dist.wp_WellFormed etcd_dist.wp_AddrOk
       (AddrCount.wp_proof storeClients.wp_proof NodeCount.wp_proof)
-      _root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof
+      (_root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof fs.FileMode.String.wp_proof)
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
   iintro %v #Hrepr
@@ -188,7 +189,7 @@ theorem nodeBadWp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : De
   have hWF : WellFormed.spec (GF := etcd_dist.etcdDistGF) (hG := hG) :=
     WellFormed.wp_proof etcd_dist.wp_WellFormed etcd_dist.wp_AddrOk
       (AddrCount.wp_proof storeClients.wp_proof NodeCount.wp_proof)
-      _root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof
+      (_root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof fs.FileMode.String.wp_proof)
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
   iintro %v #Hrepr

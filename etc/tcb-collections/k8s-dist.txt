@@ -42,7 +42,7 @@ axiom Perennial.runtime.init_5_implOk 11435477804841140132
 axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
-axiom RangeRequest.String.implOk 13693011680883724654
+axiom RangeRequest.String.implOk 7743149533547299360
 axiom apimeta.GetItemsPtr.implOk 14465568220816127279
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
 axiom auth.authStore.AuthInfoFromTLS.implOk 3603050833978192119
@@ -51,13 +51,11 @@ axiom auth.redactToken.implOk 17715208652074984827
 axiom auth.tokenSimple.genTokenPrefix.implOk 5136025868003666351
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
-axiom binary.WriteUint8.wp_proof 11372365715591859142
 axiom bootstrap.wp_proof_dist 8140590980171058242
 axiom context.WithCancelValCtx.wp_core 8547304752827444716
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom conversion.EnforcePtr.implOk 1219099963937768149
-axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 17869572215704190961
@@ -167,7 +165,7 @@ axiom pbLeaseTimeToLiveRequestT_reg 9616205707082063
 axiom pbLeaseTimeToLiveResponseT_reg 1075227519395196318
 axiom pbPutRequestT_reg 3712289332428228597
 axiom pbPutResponseT_reg 4252572750464588996
-axiom pbRangeRequestT_reg 12617113888110351836
+axiom pbRangeRequestT_reg 510104307286044570
 axiom pbRangeResponseT_reg 6329640469136831618
 axiom pbTxnRequestT_reg 17595002064513674215
 axiom pbTxnResponseT_reg 1762389727721305260
@@ -192,7 +190,6 @@ axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom rafthttp.addPeerToProber.implOk 6117284055198214099
 axiom rafthttp.netErrNotRemoved_okP 9964040272326881842
 axiom rand.Float64.implOk 7655886293047999035
-axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.Append.wp_proof 968146192396691782
 axiom reflect.Copy.implOk 15604390308130032166
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
@@ -222,7 +219,7 @@ axiom types.NewURLs.implOk 3786061628326164446
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
 axiom v3rpc.logUnaryRequestStats.implOk 1686229981139721835
-axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
+axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
 axiom v3rpc.pbWatchResponseT_reg 10925499436656355134

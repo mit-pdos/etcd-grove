@@ -1994,7 +1994,11 @@ def pbPutRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.PutRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.RangeRequest`** on the wire (see the file header). -/
+/-- **A `*pb.RangeRequest`** on the wire (see the file header). Its `recv` also gives the decoded message frozen as
+protobuf's own (`EtcdPb.rangeReqRoC` at some wire content: every field read-only, the hidden cells in `pbMsg`), as the
+restated models of the other KV requests do (`pbPutRequestU`, ...): grpc decodes into a fresh message (`blank`) that
+nothing writes after but protobuf's runtime (its size cache and `state`, atomically), so the server may print it at any
+time (`EtcdServer.Range`'s slow-call warning). -/
 def pbRangeRequest : ProtoMsg GF where
   ty := etcdserverpb.RangeRequest.ty
   M := OpFull
@@ -2002,7 +2006,7 @@ def pbRangeRequest : ProtoMsg GF where
   send inp o := iprop(∃ (req : etcdserverpb.RangeRequest) (k e : GoString), inp ↦ req ∗
     req.Key' ↦*□ k ∗ req.RangeEnd' ↦*□ e ∗ ⌜o = rangeReqOp req k e ∧ req.unknownFields' = slice.nil⌝)
   wireLen := opWireLen
-  recv r o := txn.rangeRequestIs r o
+  recv r o := iprop(txn.rangeRequestIs r o ∗ ∃ c : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC r c)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.RangeRequest))
   own l := iprop(∃ v : etcdserverpb.RangeRequest, l ↦ v)
