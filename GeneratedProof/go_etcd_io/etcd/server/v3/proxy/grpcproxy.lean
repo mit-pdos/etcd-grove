@@ -3,6 +3,7 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import Perennial.GeneratedProof.context
+public import Perennial.GeneratedProof.errors
 public import GeneratedProof.github_com.prometheus.client_golang.prometheus
 public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb
 public import GeneratedProof.go_etcd_io.etcd.client.v3
@@ -11,6 +12,7 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3l
 public import GeneratedProof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.mvcc
 public import GeneratedProof.go_uber_org.zap
+public import GeneratedProof.google_golang_org.protobuf.proto
 public import Perennial.GeneratedProof.sync
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.server.v3.proxy.grpcproxy
