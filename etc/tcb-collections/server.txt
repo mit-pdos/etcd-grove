@@ -102,7 +102,7 @@ axiom transport.NewTimeoutTransport.implOk 397333732645622095
 axiom transportErrEtcdTree_okP 12996622198390268771
 axiom txn.WarnOfExpensiveRequest.implOk 17672517012414214473
 axiom txn.WarnOfFailedRequest.implOk 7896941811013295159
-axiom txnRequestStringer.String.implOk 12866005414093814514
+axiom txnRequestStringer.String.implOk 11947497170324450542
 axiom types.NewURLs.implOk 3786061628326164446
 axiom v3rpc.wp_WithTimeout_weak 17067667311133941895
 axiom zap.Stack.implOk 12447925532418123638

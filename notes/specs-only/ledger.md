@@ -18,7 +18,8 @@ One entry per defect, newest first, in this format:
   `txnReqFrozen`, which its spec takes since landing B1 (#91); its spec and everything above it are unchanged.
 - **Not in the change.** `RangeRequest.String.implOk` stays false: `EtcdServer.Range`'s spec has no such premise, and adding it changes eight exported
   theorems (branch `p2-as-strfix/2026-12-22`, awaiting Upamanyu's answer).
-- **Decision.** Pending: coordinator-E's OK on the axiom's row.
+- **Decision.** Approved by coordinator-E (#102, 8003388412): `txnRequestStringer.String.implOk` 12866005414093814514 -> 11947497170324450542, the only row that
+  moves.
 
 ## 2026-12-23: stored users and roles are bounded; `authpb.Role`'s codec proved (#91, landing B2)
 

@@ -4,7 +4,7 @@
 `a6650bcb13a0` (the pin at the time), protobuf-go v1.36.12, zap v1.28.0, go1.27.3, `-race`. The verdicts are of the axioms as on `lean` that day.
 
 **State, 2026-12-23** (branch `p2-as-stats-land/2026-12-23`):
-- `txnRequestStringer.String.implOk`: **fixed on this branch**. No exported theorem changes: since landing B1 (#91) the server's `Txn` takes the
+- `txnRequestStringer.String.implOk`: **fixed on this branch**; approved by coordinator-E (#102, 8003388412). No exported theorem changes: since landing B1 (#91) the server's `Txn` takes the
   frozen request (`txnReqFrozen`, `txnReqHidden`), which gives the new premise.
 - `RangeRequest.String.implOk`: still false. Its fix is prepared on `p2-as-strfix/2026-12-22`; it adds a premise to eight exported theorems, so it
   waits for Upamanyu.
