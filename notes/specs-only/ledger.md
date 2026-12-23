@@ -8,6 +8,55 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-23: `io`'s axioms take its package initialization (`p2-axinst/2026-12-23`)
+
+- **Specs.** `io.Pipe.spec`, `io.PipeWriter.CloseWithError.spec`, `io.MultiReader.spec`, `http.ReadAll_spec`, `http.ReadAll_any_spec`
+  and `http.ReadAll_any_specP`.
+- **Defect.** The translated bodies, or the methods of what they return (the pipe's two ends, the `*multiReader`), load `io.EOF` and, for the
+  pipe, `io.ErrClosedPipe`, which only `io`'s initializer sets; the five axioms did not ask for it.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F7 and F8. No closed program meets it: every machine initializes `io` first.
+- **Change.** Each precondition gains `isPkgInit io`. Each claims less than before. The callers (`newSnapshotReaderCloser`, `createSnapBody`,
+  `pipelineHandler.ServeHTTP`, `hashKVHandler.ServeHTTP`, `snapshotSender.post`) have it from their own package's.
+- **Left open.** `MultiReader` still allows a component that is itself a `*io.multiReader`, and `ReadAll_ok` a body of 2^60 bytes or more: no
+  caller can supply either premise today. Both stay in the audit's table.
+- **Decision.** kind approved, #91 8004250852; texts and rows not yet.
+
+## 2026-12-23: `context.WithValue`'s axiom takes the reflect extension (`p2-axinst/2026-12-23`)
+
+- **Axiom.** `context.WithValue.wp_core`; `context.WithValue.spec` unchanged.
+- **Defect.** The translated body asks `reflectlite` whether the key's type is comparable, which has no meaning without the extension.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F5.
+- **Change.** `[HasExt reflectExt]` on the axiom and on `context.WithValue.wp_proof`; the linked `context.wp_WithValue` and what is linked from it
+  take the instance where they did not have it.
+- **Decision.** kind approved, #91 8004250852; texts and rows not yet.
+
+## 2026-12-23: the weak-context `context.WithTimeout` takes the clock extension (`p2-axinst/2026-12-23`)
+
+- **Axiom.** `v3rpc.wp_WithTimeout_weak`.
+- **Defect.** The translated body reads the clock (`time.Now`, `time.Until`) and arms a timer, which have no meaning without the extension.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F11.
+- **Change.** `[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on the axiom, on `v3rpc.wp_WithTimeout_parent` and on the proofs of its two
+  callers, `EtcdServer.LeaseRenew` and `EtcdServer.getPeerHashKVs`, whose linked theorems have them already.
+- **Decision.** kind approved, #91 8004250852; texts and rows not yet.
+
+## 2026-12-23: `Net/`'s three `net/http` axioms name their extensions (`p2-axinst/2026-12-23`)
+
+- **Axioms.** `net.http.Serve.wp_proof`, `net.http.ServeMux.ServeHTTP.wp_proof`, `net.http.ReadResponse.wp_proof_resp`; their specs unchanged.
+- **Defect.** The translated bodies use `reflect` and the clock; the axioms named neither extension.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F4.
+- **Change.** `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on each; `httpdriver`'s linked `wp_session`, `wp_Client`
+  and `wp_Server` take them.
+- **Decision.** kind approved, #91 8004250852; texts and rows not yet.
+
+## 2026-12-23: the four `bootstrap` axioms name their extensions (`p2-axinst/2026-12-23`)
+
+- **Axioms.** `bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`; their specs unchanged.
+- **Defect.** `bootstrap` reaches `reflect` (JSON) and the clock; the first three axioms named neither, `wp_proof_dist` only `reflect`.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, B1.
+- **Change.** `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on the first three, the three clock ones on
+  `wp_proof_dist`; the `*Lit` theorems and `etcdstart.premises_holds` take them. This names the extensions and proves nothing of the body.
+- **Decision.** kind approved, #91 8004250852; texts and rows not yet.
+
 ## 2026-12-23: stored users and roles are bounded; `authpb.Role`'s codec proved (#91, landing B2)
 
 - **Specs.** `proto.MarshalRole.spec`; `schema.authBatchTx.{UnsafePutUser,UnsafePutRole}.spec`; `batchTxBuffered.UnsafePut.spec`;
