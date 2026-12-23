@@ -38,7 +38,7 @@ theorem maintenance.Status.wp_proof (Member : GoString → IProp GF)
   ihave #Hrpc := svc ep $$ Hmember
   icases maint_outMD ctx cd $$ Hctx with ⟨%om, #Hom⟩
   iunfold maintenanceObjS at Ho
-  icases Ho with ⟨%rm, %sl, %f, #Hremote, #Hrm, #Hopts, #Hco, #Hdf, #Hdial⟩
+  icases Ho with ⟨%rm, %sl, %f, #Hremote, #Hrm, #Hopts, #Hco, #Hdf, #Hdial, -⟩
   iunfold callOptsAt at Hco
   icases Hco with ⟨%vs, #Hsl, %Hcap, #Hok, -⟩
   (try wp_auto)

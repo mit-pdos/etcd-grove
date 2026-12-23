@@ -79,12 +79,6 @@ theorem maintenance.wp_Is_sentinel (e k : GoInterfaceOk)
     subst e
     exact Hmatch k rfl hp rfl
 
-def maintenanceLogger (m : Loc) : IProp GF :=
-  iprop(∃ lg : Loc, m.[go_etcd_io.etcd.client.v3.maintenance, go!"lg"] ↦□ lg ∗ zapLoggerOk lg)
-
-instance maintenanceLogger_persistent (m : Loc) : Persistent (maintenanceLogger (GF := GF) m) := by
-  unfold maintenanceLogger; infer_instance
-
 theorem maintenance.logAndCloseWithError.wp_proofPipe (m pw : Loc) (e : GoInterfaceOk)
     (F : GoInterface → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗

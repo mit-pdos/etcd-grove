@@ -202,6 +202,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ipersist «$r0»
   ipersist HdefaultCallOpts
   ipersist HdefaultUnaryMaxRetries
+  ipersist HdefaultStreamMaxRetries
   ipersist HdefaultBackoffWaitBetween
   ipersist HdefaultBackoffJitterFraction
   ipersist HvalCtxCh

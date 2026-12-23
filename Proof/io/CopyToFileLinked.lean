@@ -19,6 +19,7 @@ variable [sem : go.Semantics] [os.Assumptions]
 /-- A plain reader reaches genericReadFrom without changing the file. -/
 theorem os.File.ReadFrom.wp_proofStream (bf : Loc) (fdd : w64) (nd : GoString) (dd : OsFd)
     (ri : GoInterfaceOk) (S : List w8 → IProp GF) (E : List w8 → GoInterface → IProp GF)
+    (hE : ∀ bs e, E bs e ⊢ fmtErrorOkOrNil e)
     (hfdd : 0 ≤ fdd.toInt) (hwr : dd.writable = true)
     (hwt : go.typeSetContains ri.ty _root_.Perennial.io.WriterTo.ty = false)
     (hlr : ri.ty ≠ go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty)
@@ -98,7 +99,7 @@ theorem os.File.ReadFrom.wp_proofStream (bf : Loc) (fdd : w64) (nd : GoString) (
   try wp_auto
   ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
   · iPkgInit
-  wp_apply (io.wp_copyGenericStream bf fdd nd dd ⟨ty, v⟩ S E hfdd hwr hwt hlr)
+  wp_apply (io.wp_copyGenericStream bf fdd nd dd ⟨ty, v⟩ S E hE hfdd hwr hwt hlr)
     $$ [Hdfd Hfdd Ho Hd HS] as %n %err Hres
   · iunfold os.ownFile
     iframe; iframe #
@@ -110,6 +111,7 @@ On success the file contents are exactly the bytes at the reader's EOF. -/
 theorem io.Copy.wp_proofToFile [go.BasicIntoValInj]
     (bf : Loc) (fdd : w64) (nd : GoString) (dd : OsFd)
     (ri : GoInterfaceOk) (S : List w8 → IProp GF) (E : List w8 → GoInterface → IProp GF)
+    (hE : ∀ bs e, E bs e ⊢ fmtErrorOkOrNil e)
     (hfdd : 0 ≤ fdd.toInt) (hwr : dd.writable = true)
     (hwt : go.typeSetContains ri.ty _root_.Perennial.io.WriterTo.ty = false)
     (hlr : ri.ty ≠ go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty)
@@ -138,7 +140,7 @@ theorem io.Copy.wp_proofToFile [go.BasicIntoValInj]
   simp only [hrf, ↓reduceIte]
   wp_auto
   ihave Hd := io.trFile_copyDst dd.ino $$ Htr
-  wp_apply (os.File.ReadFrom.wp_proofStream bf fdd nd dd ⟨ty, v⟩ S E hfdd hwr hwt hlr hsc)
+  wp_apply (os.File.ReadFrom.wp_proofStream bf fdd nd dd ⟨ty, v⟩ S E hE hfdd hwr hwt hlr hsc)
     $$ [$Hinv $Hos $Hbf $Hfdd $Ho $Hd $Hr $HS] as %n %err Hres
   iapply HΦ
   iexact Hres
