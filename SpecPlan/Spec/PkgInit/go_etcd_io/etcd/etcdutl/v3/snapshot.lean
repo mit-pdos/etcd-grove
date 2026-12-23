@@ -15,14 +15,17 @@ public import SpecPlan.Spec.PkgInit.go_uber_org.zap
 public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.proto
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.etcdserverpb
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.fileutil
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.types
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.snapshot
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.config
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.membership
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.cindex
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage.backend
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage.schema
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage.wal
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage.wal.walpb
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.verify
 public import SpecPlan.Spec.PkgInit.go_etcd_io.raft.v3
 public import SpecPlan.Spec.PkgInit.go_etcd_io.raft.v3.raftpb
 
