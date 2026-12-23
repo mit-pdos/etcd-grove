@@ -40,27 +40,38 @@ def pbCompactionResponseT : ProtoMsgT GF := { pbCompactionResponse with }
 theorem pbCompactionResponseT_repSat : (pbCompactionResponseT (GF := GF)).RepSat :=
   Forward.proxyCompactResponseT_repSat
 
-/-- **`RangeResponse`'s registration** (a method's reply). -/
+/-- One registration for `RangeResponse`. At receipt, choose client ownership or an update to a frozen reply.
+`pbRangeResponseT_repSat` establishes the receiver from the decoder store.
+`examples/axiomcx/respkvown.TestProxyForwardsDecodedReply` checks the real codec
+with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
 axiom pbRangeResponseT_reg :
     grpcRepModelOf GF etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))
 
-/-- **`PutResponse`'s registration** (stage A: the one model of the Go type `PutResponse` as a
-method's reply). -/
+/-- One registration for `PutResponse`. At receipt, choose client ownership or an update to a frozen reply.
+`pbPutResponseT_repSat` establishes the receiver from the decoder store.
+`examples/axiomcx/respkvown.TestProxyForwardsDecodedReply` checks the real codec
+with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
 axiom pbPutResponseT_reg :
     grpcRepModelOf GF etcdserverpb.PutResponse.ty = some (pbPutResponseT (GF := GF))
 
-/-- **`DeleteRangeResponse`'s registration** (stage A: the one model of the Go type
-`DeleteRangeResponse` as a method's reply). -/
+/-- One registration for `DeleteRangeResponse`. At receipt, choose client ownership or an update to a frozen reply.
+`pbDeleteRangeResponseT_repSat` establishes the receiver from the decoder store.
+`examples/axiomcx/respkvown.TestProxyForwardsDecodedReply` checks the real codec
+with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
 axiom pbDeleteRangeResponseT_reg :
     grpcRepModelOf GF etcdserverpb.DeleteRangeResponse.ty = some (pbDeleteRangeResponseT (GF := GF))
 
-/-- **`TxnResponse`'s registration** (stage A: the one model of the Go type `TxnResponse` as a
-method's reply). -/
+/-- One registration for `TxnResponse`. At receipt, choose client ownership or an update to a frozen reply.
+`pbTxnResponseT_repSat` establishes the receiver from the decoder store.
+`examples/axiomcx/respkvown.TestProxyForwardsDecodedReply` checks the real codec
+with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
 axiom pbTxnResponseT_reg :
     grpcRepModelOf GF etcdserverpb.TxnResponse.ty = some (pbTxnResponseT (GF := GF))
 
-/-- **`CompactionResponse`'s registration** (stage A: the one model of the Go type
-`CompactionResponse` as a method's reply). -/
+/-- One registration for `CompactionResponse`. The frozen view implies the ordinary client view.
+`pbCompactionResponseT_repSat` establishes the receiver from the decoder store.
+`examples/axiomcx/respkvown.TestProxyForwardsDecodedReply` checks the real codec
+with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
 axiom pbCompactionResponseT_reg :
     grpcRepModelOf GF etcdserverpb.CompactionResponse.ty = some (pbCompactionResponseT (GF := GF))
 

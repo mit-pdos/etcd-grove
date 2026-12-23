@@ -67295,3 +67295,33 @@ the service contract rules out a top-level Range in either branch.
 Nested transactions may still contain ranges. The more general
 txnMethod uses the dedicated receiver above. Neither proof changes
 a registration.
+
+### 2026-12-23 KV proxy replies and client forwarding (#102 item 1)
+
+The five KV response registrations remain unique per Go type. A proxy
+needs a sendable reply over the same decoded pointer. Persisting just
+the fields of the old client view loses the evidence needed to allocate
+protobuf's hidden-field invariant. At the decoder store we still have
+full ownership. The four ownership-sensitive replies now offer a choice
+between the former client view and an update to a frozen send. Compact
+supplies the frozen view directly. The ordinary stub specs project the
+client view. Forwarding selects the frozen arm once, before retry and
+client wrappers return. The Txn proof transfers the sender's recursion
+bound to every decoded level.
+
+Coordinator-E approved the five meanings in [8007819422](https://github.com/mit-pdos/etcd-grove/issues/102#issuecomment-8007819422)
+subject to recount and the real-codec test. See the [statement comparison](../axiom-review/kv-proxy-walk/README.md)
+and `examples/axiomcx/respkvown.TestProxyForwardsDecodedReply`. The test
+uses a stub unary transport with the real registered codec, generated
+client, clientv3 and proxy. It checks nonempty unknown fields throughout
+the reply graph, disjoint storage across two decodes and the wire buffer,
+and concurrent forwarding under the race detector.
+
+`grpcproxy.started_at_members` uses ordinary member registrations to
+supply the five outbound client calls. The proxy accepts linearizable
+Range, nonphysical Compact and transactions satisfying `forwardTxnOk`.
+In particular neither branch may contain a direct Range. Inner ranges
+must have revision zero and canonical sort. The member result determines
+the tags on the selected branch. The server's context chain for outgoing
+metadata, cache operations, listener, metric and reply bounds remain
+premises. This does not add a workload or change a top-level theorem.
