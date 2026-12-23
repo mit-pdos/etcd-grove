@@ -363,8 +363,8 @@ theorem raft.switchToConfig.wp_proof
       wp_apply raft.wp_load_leadTransfereeC $$ Hphys as Hphys
       icases ownRaftPhysC_tracker_same c r id _ $$ Hphys with ⟨%tv4, Htrkf, Htrk, Hback⟩
       try wp_auto
-      wp_apply (quorum.JointConfig.IDs.spec_trackerC wp_JointConfig_IDs) $$ [$Htrkf $Htrk]
-        as %mref ⟨Htrkf, Htrk, Hidm⟩
+      wp_apply (quorum.JointConfig.IDs.spec_trackerC wp_JointConfig_IDs) $$ [$Htrk]
+        as %mref ⟨Htrk, Hidm⟩
       ihave Hphys := Hback $$ %tv4 Htrkf Htrk
       wp_apply wp_map_lookup2 $$ Hidm as -
       try dsimp only

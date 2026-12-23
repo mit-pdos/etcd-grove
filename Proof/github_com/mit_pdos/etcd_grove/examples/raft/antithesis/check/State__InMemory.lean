@@ -119,9 +119,7 @@ theorem State.InMemory.wp_proof
       x_ptr ↦ ({ s' := p, n' := n, ev' := e } : G.inMem) ∗ s_ptr ↦ p ∗ ev_ptr ↦ e ∗ n_ptr ↦ n ∗
       r_ptr.[G.MemResult, go!"Config"] ↦ gcf ∗ r_ptr.[G.MemResult, go!"ConfAt"] ↦ gca ∗ confsRO gcf cc.1 ∗ intsRO gca cc.2 ∗ ⌜jp1 cc = .ok r⌝)
     at next with [x s ev n RConfig RConfAt] as ⟨%gcf, %gca, %cc, x, s, ev, n, RConfig, RConfAt, #Hcf, #Hca, %Hjp⟩
-  · rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_snapsM_unfold.method_unfold]
-    try wp_auto
-    wp_apply wp_snapsM _ _ $$ [Hx] as -
+  · wp_apply wp_snapsM _ _ $$ [Hx] as -
     · iexact Hx
     split at Ho
     · rename_i hsm
@@ -185,9 +183,7 @@ theorem State.InMemory.wp_proof
       r_ptr.[G.MemResult, go!"LedAt"] ↦ gla ∗ r_ptr.[G.MemResult, go!"ElAt"] ↦ gea ∗
       termIntsRO gla pp.1 ∗ termIntsRO gea pp.2 ∗ ⌜jp2 pp = .ok r⌝)
     at next with [x s ev n RLedAt RElAt] as ⟨%gla, %gea, %pp, x, s, ev, n, RLedAt, RElAt, #Hla, #Hea, %Hjp2⟩
-  · rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_wins_unfold.method_unfold]
-    try wp_auto
-    wp_apply wp_wins _ _ w $$ [Hx]
+  · wp_apply wp_wins _ _ w $$ [Hx]
     · iframe Hx; ipureintro; exact hw
     cases w
     · simp only [Bool.false_eq_true, ite_false] at Hjp
@@ -289,9 +285,7 @@ theorem State.InMemory.wp_proof
       x_ptr ↦ ({ s' := p, n' := n, ev' := e } : G.inMem) ∗ s_ptr ↦ p ∗ ev_ptr ↦ e ∗ n_ptr ↦ n ∗
       r_ptr.[G.MemResult, go!"TermLen"] ↦ gtl ∗ termIntsRO gtl tl ∗ ⌜jp4 tl = .ok r⌝)
     at next with [x s ev n RTermLen] as ⟨%gtl, %tl, x, s, ev, n, RTermLen, #Htl, %Hjp4⟩
-  · rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_cmt_unfold.method_unfold]
-    try wp_auto
-    wp_apply wp_cmt _ _ cm $$ [Hx]
+  · wp_apply wp_cmt _ _ cm $$ [Hx]
     · iframe Hx; ipureintro; exact hcm
     cases cm
     · simp only [Bool.false_eq_true, ite_false] at Hjp3
@@ -378,9 +372,7 @@ theorem State.InMemory.wp_proof
       x_ptr ↦ ({ s' := p, n' := n, ev' := e } : G.inMem) ∗ s_ptr ↦ p ∗ ev_ptr ↦ e ∗ n_ptr ↦ n ∗
       lc_ptr ↦ lcv ∗ ⌜jp6 () lcv = .ok r⌝)
     at next with [x s ev n lc] as ⟨%lcv, x, s, ev, n, lc, %Hjp6⟩
-  · rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.inMem.TypeAssumptions.ptr_cmt_unfold.method_unfold]
-    try wp_auto
-    wp_apply wp_cmt _ _ d2 $$ [Hx]
+  · wp_apply wp_cmt _ _ d2 $$ [Hx]
     · iframe Hx; ipureintro; exact hd2
     cases d2
     · simp only [Bool.false_eq_true, ite_false] at Hjp5

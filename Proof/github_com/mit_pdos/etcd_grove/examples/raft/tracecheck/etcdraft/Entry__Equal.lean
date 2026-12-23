@@ -43,9 +43,6 @@ theorem Entry.Equal.wp_proof (wp_ValueEqual : Value.Equal.spec (GF := GF) (hG :=
     by_cases hty : e.Type' = f.Type'
     · rw [decide_eq_true hty]
       wp_auto
-      icases typedPointsto_split _ _ _ $$ e with Hef
-      simp only [TypedPointsto.typedPointstoDef]
-      iNamed Hef
       wp_apply wp_ValueEqual _ _ _ _ $$ [Hev Hfv] as -
       · iframe Hev Hfv
       try wp_auto

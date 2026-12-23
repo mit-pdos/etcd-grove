@@ -131,11 +131,9 @@ theorem line.stateMatches.wp_proof (wp_SetEqual : Set.Equal.spec (GF := GF) (hG 
     iapply HΦ'; ipureintro; simp [Line.stateMatches, Hi, h1, h2, h3, h4, h5, h6]
   rw [decide_eq_true h6]
   wp_auto
-  try rw [show sint.Z (W64 1) = 1 from rfl]
+  rw [show sint.Z (W64 1) = 1 from rfl]
   wp_auto
-  try rw [show sint.Z (W64 1) = 1 from rfl]
-  try wp_auto
-  try rw [show sint.Z (W64 1) = 1 from rfl]
+  rw [show sint.Z (W64 1) = 1 from rfl]
   wp_auto
   wp_apply wp_SetEqual _ _ _ _ $$ [Hjb Hc1] as -
   · iframe Hjb Hc1

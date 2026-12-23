@@ -33,9 +33,6 @@ set_option hygiene false in
 `c.head++`, `return newState, true`. -/
 local macro "lift_tail" : tactic => `(tactic| (
   wp_apply (wp_map_lookup1 (K := w64) (V := GoSlice)) $$ Hcm as Hcm
-  rw [method_unfold (t := go.GoType.PointerType bitset.ty) (m := go!"clone")]
-  wp_call
-  wp_auto
   wp_apply wp_clone lsl (bsSet ws co.id') (DFrac.own 1) $$ [Hlin] as %lin2 ⟨Hlin, Hlin2⟩
   · iframe
   ipersist Hlin2
@@ -150,9 +147,6 @@ theorem client.lift.wp_proof
       have := hcoid; have := hyl; have := hhl; word
     have hyb : uint.nat co.id' / 64 < ws.length := by
       rw [hyw, hws1]; exact bsChunks_gt _ _ hyl
-    rw [method_unfold (t := go.GoType.PointerType bitset.ty) (m := go!"set")]
-    wp_call
-    wp_auto
     wp_apply wp_set lsl ws co.id' hyb $$ [Hlin] as Hlin
     · iframe
     have hbits1 : ∀ i, bsBit (bsSet ws co.id') i = decide (i ∈ y :: B) := by
@@ -160,9 +154,6 @@ theorem client.lift.wp_proof
       rw [bsBit_set _ _ _ hyb, hws2, hyw]
       by_cases hiy : i = y <;> simp [hiy]
     -- `hash := serialized.hash()`
-    rw [method_unfold (t := go.GoType.PointerType bitset.ty) (m := go!"hash")]
-    wp_call
-    wp_auto
     wp_apply wp_hash lsl (bsSet ws co.id') (DFrac.own 1) $$ [Hlin] as %key Hlin
     · iframe
     -- `entries, ok := cache[hash]`
@@ -200,9 +191,6 @@ theorem client.lift.wp_proof
           Hce_lookup $$ Hbces
         unfold cacheEntryOk
         icases Hce with ⟨%ws', %t'', %k', #Hws', #Ht'', %HP⟩
-        rw [method_unfold (t := go.GoType.PointerType bitset.ty) (m := go!"equal")]
-        wp_call
-        wp_auto
         wp_apply wp_equal $$ [$Hlin $Hws'] as ⟨Hlin, -⟩
         by_cases hw : bsSet ws co.id' = ws'
         · subst hw
@@ -221,9 +209,6 @@ theorem client.lift.wp_proof
             iframe
             ipureintro; constructor <;> word
           · -- a cached configuration: clear the bit again
-            wp_auto
-            rw [method_unfold (t := go.GoType.PointerType bitset.ty) (m := go!"clear")]
-            wp_call
             wp_auto
             have hyb' : uint.nat co.id' / 64 < (bsSet ws co.id').length := by
               rw [bsSet_length]; exact hyb

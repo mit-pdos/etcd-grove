@@ -185,15 +185,9 @@ theorem tracker.ProgressTracker.TallyVotes.wp_proof
   have Hsz1 : (GMap.size c.outgoing : Int) < 2 ^ 63 := by
     have := size_le_of_sub_dom c.outgoing prs (by rw [Hdom]; exact outgoing_sub_ids c)
     omega
-  icases (tracker.ProgressTracker.ProgressTracker_access_load_Config trk tv (DFrac.own 1)).access_strict
-    $$ Htrk with ⟨Hcfgf, Hback1⟩
-  icases (tracker.Config.Config_access_load_Voters _ tv.Config' (DFrac.own 1)).access_strict
-    $$ Hcfgf with ⟨Hvf, Hback2⟩
-  wp_apply wp_JointConfig_VoteResult _ (DFrac.own 1) _ vin vout c.incoming c.outgoing tv.Votes'
-      (DFrac.own 1) votes Harr Hsz0 Hsz1 $$ [$Hvf $Hv0 $Hv1 $Hvotes]
-    as %res ⟨Hvf, Hv0, Hv1, Hvotes, %Hres, %Hwon, %Hlost⟩
-  ihave Hcfgf := Hback2 $$ Hvf
-  ihave Htrk := Hback1 $$ Hcfgf
+  wp_apply wp_JointConfig_VoteResult _ vin vout c.incoming c.outgoing tv.Votes'
+      (DFrac.own 1) votes Harr Hsz0 Hsz1 $$ [$Hv0 $Hv1 $Hvotes]
+    as %res ⟨Hv0, Hv1, Hvotes, %Hres, %Hwon, %Hlost⟩
   ihave Hcfg := Hcback $$ Hv0 Hv1
   iapply HΦ
   iframe Htrk

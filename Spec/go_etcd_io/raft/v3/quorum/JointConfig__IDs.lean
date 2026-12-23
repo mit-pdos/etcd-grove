@@ -26,8 +26,8 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- The ids of the voters, in some order, as `campaign` enumerates them: a fresh map
 with the keys of the incoming voter map `v` (the outgoing one being `nil`, the
-non-joint case). `campaign` calls this on `&r.trk.Config.Voters`, so the receiver is a
-field ref and not the tracker itself; `IDs.spec_trackerC` below is that form.
+non-joint case). `campaign` calls this on `r.trk.Config.Voters`, a component of the
+tracker's configuration, whose maps the tracker owns; `IDs.spec_trackerC` below is that form.
 
 **In scope. The translation defect that blocked this is fixed** (2026-09-17); what is
 left is ordinary proof work.
@@ -54,7 +54,7 @@ abbrev quorum.JointConfig.IDs.spec : Prop :=
       ownIdsetQ v0 dq0 s0 ∗ ownIdsetQ v1 dq1 s1 ∗ mref ↦$ (s0 ∪ s1) }}
 
 /-- The tracker form at any configuration (2026-10-13, reconfiguration stage A1): `IDs` on
-`&trk.Config.Voters` with `ownTrackerC c` sealed returns the voters of both halves. -/
+`trk.Config.Voters` with `ownTrackerC c` sealed returns the voters of both halves. -/
 theorem quorum.JointConfig.IDs.spec_trackerC
     (H : quorum.JointConfig.IDs.spec (GF := GF) (hG := hG))
     (c : CfgM) (tv : tracker.ProgressTracker) (t : Trk) :

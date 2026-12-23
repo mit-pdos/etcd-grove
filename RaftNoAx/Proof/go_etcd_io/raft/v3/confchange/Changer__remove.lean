@@ -30,14 +30,11 @@ theorem confchange.Changer.remove.wp_proof
     (wp_confchange_outgoing : confchange.outgoing.spec (GF := GF) (hG := hG))
     (wp_confchange_nilAwareDelete : confchange.nilAwareDelete.spec (GF := GF) (hG := hG)) :
     confchange.Changer.remove.spec (GF := GF) (hG := hG) := by
-  intro p cfgp trk chg s prs id dq Hdomeq
-  wp_start as ⟨Hp, Hw, Htrk⟩
+  intro cfgp trk chg s prs id Hdomeq
+  wp_start as ⟨Hw, Htrk⟩
   unfold ownCfgAt
   icases Hw with ⟨%cfg, Hcfgp, Hc⟩
   icases ownCfgCC_elim _ _ _ $$ Hc with ⟨%vin, %vout, %Harr, Hin, Hout, Hl, Hln, %Hal⟩
-  wp_auto
-  wp_method_call
-  wp_call
   wp_auto
   wp_apply wp_map_lookup2 $$ Htrk as Htrk
   wp_if_destruct
@@ -64,7 +61,6 @@ theorem confchange.Changer.remove.wp_proof
     wp_if_destruct
     · -- an outgoing voter: its `Progress` stays
       iapply HΦ
-      iframe Hp
       have Hout' : id ∈ s.cfg.outgoing := by simpa [GMap.mem_iff] using Hif
       rw [ite_eq_right (fun h => h.2 Hout')]
       iframe Htrk
@@ -83,7 +79,6 @@ theorem confchange.Changer.remove.wp_proof
       wp_apply wp_mapDelete_named tracker.ProgressMap.ty go.uint64
         (go.GoType.PointerType tracker.Progress.ty) $$ Htrk as Htrk
       iapply HΦ
-      iframe Hp
       have Hout' : id ∉ s.cfg.outgoing := by simpa [GMap.mem_iff] using Hif
       rw [ite_eq_left ⟨Hmem, Hout'⟩]
       iframe Htrk
@@ -102,7 +97,6 @@ theorem confchange.Changer.remove.wp_proof
     have Hmem : id ∉ s.prs := fun h => Hif (by
       have := (GMap.mem_iff prs id).1 ((mem_of_domSet_eq Hdomeq id).2 h); simpa using this)
     iapply HΦ
-    iframe Hp
     rw [ite_eq_right (fun h => Hmem h.1)]
     iframe Htrk
     simp only [removeM, ite_eq_right Hmem]
