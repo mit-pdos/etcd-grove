@@ -67,43 +67,6 @@ theorem retryMu_init (s : Loc) :
   imodintro
   iexact Hslot
 
-omit package_sem in
-private theorem retryPhysical_call (conn : Loc) (addrs : List GoString) (method : GoString)
-    (Req Rep : StreamMsgT GF)
-    (hreq : streamReqModelOf GF Req.ty = some Req) (hrep : streamRepModelOf GF Rep.ty = some Rep)
-    (Spec : GoString → GrpcMd → StreamSpec Rep.toStreamMsg)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (desc : Loc)
-    (opts : GoSlice) (vs : List GoInterface) (str : GoFunc) (Raw : GoInterface → IProp GF) :
-    grpcStreamerOk streamCallOptsOk conn addrs clientRes str ∗
-      isGrpcStreamsMd addrs method (fun _ _ (_ : Req.M) => iprop(True)) Spec ∗
-      ctxOk ctx cd ∗ metadata.outMD ctx om ∗
-      (∃ sd : google_golang_org.grpc.StreamDesc, desc ↦□ sd ∗
-        ⌜sd.ClientStreams' = true ∨ sd.ServerStreams' = true⌝) ∗
-      opts ↦*□ vs ∗ streamCallOptsOk vs ∗
-      (□ ∀ om' cs, retryPhysical conn addrs om' Req Rep Spec cs -∗ Raw cs) ⊢
-    □ {{ levelTok 0 }} (streamerCall str #(GoInterface.ok ctx) #desc #conn #method #opts)
-      {{ (cs err : GoInterface), RET (PairV #cs #err); levelTok 0 ∗
-        ((⌜err = GoInterface.nil⌝ ∗ Raw cs) ∨ (⌜cs = GoInterface.nil⌝ ∗ cliOpenErr err)) }} := by
-  iintro ⟨#Hstr, #Hreg, #Hctx, #Hom, #Hsd, #Hopts, #Hok, #Hraw⟩
-  iintro !> %Φ !> Htok HΦ
-  iunfold grpcStreamerOk at Hstr
-  iapply Hstr $$ %method %Req %Rep %hreq %hrep %(fun _ (_ : Req.M) => (iprop(True) : IProp GF))
-    %Spec %ctx %cd %om %desc %opts %vs %(levelTok 0) [Htok]
-  · iframe Htok Hreg Hctx Hom Hsd Hopts Hok
-    ipureintro; rfl
-  iintro !> %cs %err ⟨Htok, Hres⟩
-  iapply HΦ
-  iframe Htok
-  icases Hres with (⟨%he, Hphys⟩ | ⟨%he, #Herr⟩)
-  · ileft
-    iframe %he
-    iapply Hraw $$ %om %cs
-    iunfold retryPhysical
-    iexact Hphys
-  iright
-  iframe %he
-  iapply cliOpenErr_of_cliStreamErr $$ Herr
-
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 16384 in
 theorem Client.streamClientInterceptor.wp_proof
@@ -301,9 +264,9 @@ theorem Client.streamClientInterceptor.wp_proof
   unfold retryInterceptorG
   iintro !> %cconn %ceps %cic #Hready #Hcg #Hicg
   unfold retryInterceptor
-  iintro !> %conn %addrs %method %Req %Rep %hreq %hrep %Spec %ctx %cd %om %desc %opts %vs
-    %str %Raw %Start %Ψ !> ⟨#Hstr, HRr, #Hreg, #Hctx, #Hom, ⟨%sd, #Hsd, %Hsdc⟩, #Hopts, #Hok,
-      #Hraw, #Hdirect, #Hwrap⟩ HΨ
+  iintro !> %conn %method %ctx %cd %om %desc %opts %vs
+    %str %Raw %Start %Ψ !> ⟨HRr, #Hctx, #Hom, ⟨%sd, #Hsd⟩, #Hopts, #Hok,
+      #Hopen, #Hdirect, #Hwrap⟩ HΨ
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   ihave #Hst : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status $$ []
@@ -365,12 +328,8 @@ theorem Client.streamClientInterceptor.wp_proof
     ipersist Hg
     ihave #Hgok : streamCallOptsOk (GF := GF) gs $$ []
     · iapply streamCallOptsOk_scalar gs Hgs
-    ihave #Hcall := retryPhysical_call conn addrs method Req Rep hreq hrep Spec ci
-      { cd with Values := vsv } (metadata.mdSet om go!"client-api-version" [vver]) desc g gs str Raw
-      $$ [Hstr Hreg Hctx' Hver Hg Hgok Hraw]
-    · iframe Hstr Hreg Hctx' Hver Hg Hgok Hraw
-      iexists sd
-      iframe Hsd %Hsdc
+    ihave #Hcall := Hopen $$ %ci %({ cd with Values := vsv })
+      %(metadata.mdSet om go!"client-api-version" [vver]) %g %gs Hctx' Hver Hg Hgok
     wp_if_destruct
     · wp_apply Hcall $$ HRr as %cs %err' ⟨HRr, Hres⟩
       try wp_auto

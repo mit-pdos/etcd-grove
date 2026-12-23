@@ -456,19 +456,22 @@ def retryAllocated (s : Loc) (Raw : GoInterface → IProp GF) : IProp GF :=
       {{ (st e : GoInterface), RET (PairV #st #e); levelTok 0 ∗
         ((⌜e = GoInterface.nil⌝ ∗ Raw st) ∨ cliOpenErr e) }})
 
+/-- The caller supplies a reusable opening rule for the filtered options and
+versioned context. It retains the descriptor facts needed by its streamer.
+The direct call and each retry obtain the same physical stream predicate `Raw`. -/
 def retryInterceptor (si : GoFunc) : IProp GF :=
-  iprop(□ ∀ (conn : Loc) (addrs : List GoString) (method : GoString) (Req Rep : StreamMsgT GF)
-      (_ : streamReqModelOf GF Req.ty = some Req) (_ : streamRepModelOf GF Rep.ty = some Rep)
-      (Spec : GoString → GrpcMd → StreamSpec Rep.toStreamMsg)
+  iprop(□ ∀ (conn : Loc) (method : GoString)
       (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (desc : Loc)
       (opts : GoSlice) (vs : List GoInterface) (str : GoFunc) (Raw Start : GoInterface → IProp GF),
-    {{ grpcStreamerOk streamCallOptsOk conn addrs clientRes str ∗ levelTok 0 ∗
-        isGrpcStreamsMd addrs method (fun _ _ (_ : Req.M) => iprop(True)) Spec ∗
-        ctxOk ctx cd ∗ metadata.outMD ctx om ∗
-        (∃ sd : google_golang_org.grpc.StreamDesc, desc ↦□ sd ∗
-          ⌜sd.ClientStreams' = true ∨ sd.ServerStreams' = true⌝) ∗
+    {{ levelTok 0 ∗ ctxOk ctx cd ∗ metadata.outMD ctx om ∗
+        (∃ sd : google_golang_org.grpc.StreamDesc, desc ↦□ sd) ∗
         opts ↦*□ vs ∗ streamCallOptsOk vs ∗
-        (□ ∀ om' cs, retryPhysical conn addrs om' Req Rep Spec cs -∗ Raw cs) ∗
+        (□ ∀ (ci : GoInterfaceOk) (cd' : context.ContextDesc (IProp GF)) (om' : GrpcMd)
+            (g : GoSlice) (gs : List GoInterface),
+          ctxOk ci cd' -∗ metadata.outMD ci om' -∗ g ↦*□ gs -∗ streamCallOptsOk gs -∗
+          □ {{ levelTok 0 }} (streamerCall str #(GoInterface.ok ci) #desc #conn #method #g)
+            {{ (cs err : GoInterface), RET (PairV #cs #err); levelTok 0 ∗
+              ((⌜err = GoInterface.nil⌝ ∗ Raw cs) ∨ (⌜cs = GoInterface.nil⌝ ∗ cliOpenErr err)) }}) ∗
         (□ ∀ cs, Raw cs -∗ Start cs) ∗
         (□ ∀ s, retryAllocated s Raw -∗
           Start (interface.mkOk (go.GoType.PointerType serverStreamingRetryingStream.ty) #s)) }}
