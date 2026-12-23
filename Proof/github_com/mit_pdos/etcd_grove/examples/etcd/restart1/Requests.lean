@@ -4,7 +4,7 @@
 
 - `putRequestIs_alloc`, `rangeRequestIs_alloc`: a request the program allocates
   (`&pb.PutRequest{...}`, `&pb.RangeRequest{...}`) denotes its operation (`txn.putRequestIsU`, its nil
-  `unknownFields` included;
+  `unknownFields` included, and valid, `pbUfValid`: there are none;
   `txn.rangeRequestIs`): its fields made read-only, and a put's size cache in its invariant. (The
   server's requests otherwise arrive decoded by gRPC's model.)
 - `bgCtx_facts`: the context `context.WithTimeout(context.Background(), _)` returns (a child of
@@ -15,6 +15,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqFrozen
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Proof.context.LibKeys
 public import Proof.context.LibKeysChain
@@ -43,7 +44,8 @@ theorem putRequestIs_alloc (r : Loc) (v : etcdserverpb.PutRequest) (k val : GoSt
     (hk : sint.Z v.Key'.len < 2 ^ 63 - 1) (hu : v.unknownFields' = slice.nil) :
     (r ↦ v : IProp GF) ∗ v.Key' ↦*□ k ∗ v.Value' ↦*□ val ⊢
       |={⊤}=> txn.putRequestIsU r
-        (txn.putOpOf k val v.Lease' v.PrevKv' v.IgnoreValue' v.IgnoreLease') := by
+        (txn.putOpOf k val v.Lease' v.PrevKv' v.IgnoreValue' v.IgnoreLease') ∗
+        pbUfValid etcdserverpb.PutRequest EtcdPb.putReqSchema r := by
   iintro ⟨Hr, #Hk, #Hv⟩
   icases typedPointsto_not_null_dup r v _ $$ Hr with ⟨Hr, %Hnn⟩
   iStructNamed Hr
@@ -57,6 +59,13 @@ theorem putRequestIs_alloc (r : Loc) (v : etcdserverpb.PutRequest) (k val : GoSt
   ipersist IgnoreLease
   imod pbCacheInv_alloc etcdserverpb.PutRequest r [] _ _ ⊤ $$ state sizeCache with ⟨%γ, #Hinv⟩
   imodintro
+  isplitr
+  rotate_left
+  · unfold pbUfValid
+    iexists []
+    isplitr
+    · iexact Huf
+    ipureintro; exact EtcdPb.ufWire_nil _
   iunfold txn.putRequestIsU
   isplitr
   · iunfold txn.putRequestIs
