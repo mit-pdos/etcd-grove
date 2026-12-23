@@ -191,7 +191,8 @@ abbrev newUniqueEphemeralKV.specRW : Prop :=
           ∃ t : w64, key = kp ++ go!"/" ++ _root_.Perennial.fmt.decimal (sint.Z t)⌝) ∨
       ⌜err ≠ GoInterface.nil ∧ ek = null⌝) }}
 
-theorem newUniqueEphemeralKV.wp_proofRW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hNEKV : newEphemeralKV.specRW (GF := GF) (hG := hG)) :
+theorem newUniqueEphemeralKV.wp_proofRW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [HasExt reflectExt] (hNEKV : newEphemeralKV.specRW (GF := GF) (hG := hG)) :
     newUniqueEphemeralKV.specRW (GF := GF) (hG := hG) := by
   intro s γ client id pfx kp val lo
   wp_start as ⟨Hlt, #Hsess, #Hcl, #Hlo, %Hk⟩
@@ -420,8 +421,6 @@ theorem RWMutex.waitOnLastRev.wp_proofRW
   wp_apply wp_Client s γ client id $$ [$Hcp $Hsess]
   (try wp_auto)
   wp_apply wp_WithLastRev as %sl1 ⟨#Hsl1, Hcap1⟩
-  wp_method_call
-  wp_auto
   unfold ownEphemeralKV
   wp_apply wp_Revision $$ [$Hek] as Hek
   wp_apply wp_WithMaxModRev (st.rev - W64 1) as %f #Hf
@@ -551,8 +550,6 @@ theorem RWMutex.waitOnLastRev.wp_proofRW
   wp_auto
   wp_apply wp_bytes_to_string keySl w.key DFrac.discard $$ [$HkeySl] as -
   iclear HG HKV
-  wp_method_call
-  wp_auto
   wp_apply wp_Revision $$ [$Hek] as Hek
   wp_apply wp_slice_literal
   isplitr
@@ -597,8 +594,6 @@ theorem RWMutex.RUnlock.wp_proofRW (wp_Delete : RemoteKV.Delete.specRW (GF := GF
   intro m pfx ek st lo
   unfold rwNetKey
   wp_start as ⟨Hlt, ⟨Hmk, Hek, #Hkv, %Hk⟩, #Hlo⟩
-  wp_auto
-  wp_method_call
   wp_auto
   unfold ownEphemeralKV
   wp_apply wp_Delete _ st pfx lo $$ [$Hlt $Hek $Hkv $Hlo] as %err ⟨Hlt, Hek, Hres⟩
@@ -726,8 +721,6 @@ theorem RWMutex.Unlock.wp_proofRW (wp_Delete : RemoteKV.Delete.specRW (GF := GF)
   intro m pfx ek st lo
   unfold rwNetKey
   wp_start as ⟨Hlt, ⟨Hmk, Hek, #Hkv, %Hk⟩, #Hlo⟩
-  wp_auto
-  wp_method_call
   wp_auto
   unfold ownEphemeralKV
   wp_apply wp_Delete _ st pfx lo $$ [$Hlt $Hek $Hkv $Hlo] as %err ⟨Hlt, Hek, Hres⟩

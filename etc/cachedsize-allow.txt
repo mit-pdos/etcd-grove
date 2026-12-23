@@ -1226,3 +1226,4 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppend
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelSize.lean RangeStreamResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelSize.lean RangeStreamResponse.PbModelSize.specOwned 1
 spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppend.lean rangeStreamResp_rrAppendRo 1
+spec Proof/go_etcd_io/etcd/server/v3/storage/wal/encoder__encode.lean go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofGNE 1

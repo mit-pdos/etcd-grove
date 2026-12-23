@@ -39,7 +39,8 @@ theorem wp_WaitPrefixEventsQueue [HasExt reflectExt] :
     WaitPrefixEvents.specQueue (GF := GF) (hG := hG) :=
   WaitPrefixEvents.wp_proofQueue v3.wp_WithPrefix v3.wp_WithRev wp_waitEventsQueue
 
-theorem Queue.wp_EnqueueNetwork [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem Queue.wp_EnqueueNetwork [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [HasExt reflectExt] :
     Queue.Enqueue.specQueue (GF := GF) (hG := hG) :=
   Queue.Enqueue.wp_proofQueue (newUniqueKV.wp_proofQueue wp_putNewKVQueue)
 
@@ -65,6 +66,7 @@ theorem Queue.wp_DequeueNetworkZero [HasExt reflectExt] (q client : Loc) (kp : G
   ipureintro; decide
 
 theorem Queue.wp_EnqueueNetworkZero [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [HasExt reflectExt]
     (q client : Loc) (kp val : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.experimental.recipes ∗
         levelTok 0 ∗ networkQueue q client kp ∗ ⌜val.length ≤ recipesStrMax⌝ }}
