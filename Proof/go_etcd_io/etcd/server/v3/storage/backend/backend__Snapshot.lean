@@ -75,9 +75,9 @@ private theorem bbolt.snapGlue_TxSizeRo (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
     wp_apply (h tx γ q (TxView.ro D)) $$ [$Hl] as %n ⟨Hl, -⟩
     iapply HΦ; iexact Hl
 
-/-- The read transaction takes the caller's level-zero slot. Store the chosen
-resource `F` with the close right so that `snapshot.Close` returns both. -/
-theorem backend.backend.Snapshot.wp_proofWith [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+/-- A bulk reader can combine its registered observation with the
+record obtained at Begin. The latter is indexed by the same image. -/
+theorem backend.backend.Snapshot.wp_proofObserved [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (F : IProp GF)
     (hCommit : backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG))
     (hBegin : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
@@ -97,10 +97,11 @@ theorem backend.backend.Snapshot.wp_proofWith [ExtSemantics clockExt] [ClockSemO
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG)) :
   ∀ [ThreadBoundLe GF (2 ^ 29)] (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (qo : Qp)
-    (R : IProp GF)
+    (R : IProp GF) (A : Data → Prop)
     (Q : VData → GMap (GoString × GoString) GoString → GMap GoString BktData → FkVals → Prop),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackend γ P W Pk b Pr ∗ bOpen γ qo ∗ wbTok γ ∗ (levelTok 0 ∗ F) ∗ rdTok γ P b ∗ R ∗
+      □ readObservation γ P W Pk Q (fun D => iprop(⌜obsAt P Q D → A D⌝)) ∗
       □ (∀ (vd : VData) (d : GMap (GoString × GoString) GoString) (r : GMap GoString BktData)
           (v : FkVals),
         ∀ X : VData,
@@ -109,10 +110,10 @@ theorem backend.backend.Snapshot.wp_proofWith [ExtSemantics clockExt] [ClockSemO
     (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"Snapshot")) (Val #()))
   {{ (sp : Loc) (D : Data), RET #(interface.mkOk (go.GoType.PointerType snapshot.ty) #sp);
       (∃ γs : GName, snapOpenQ sp D γs 1 F) ∗ bOpen γ qo ∗ rdTok γ P b ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗
-      ⌜Q (sData P D) (hkData P D) (rbData P D) (fkVals D)⌝ }} := by
+      ⌜A D⌝ }} := by
   replace hSize := bbolt.snapGlue_TxSizeRo hSize
-  intro hTB γ P W Pk Pr b qo R Q
-  wp_start as ⟨#Hb, Hopen, Hwb, Htok, Hrd, HR, #Hwand⟩
+  intro hTB γ P W Pk Pr b qo R A Q
+  wp_start as ⟨#Hb, Hopen, Hwb, Htok, Hrd, HR, #Hread, #Hwand⟩
   -- (D11 (b) layer 2) the backend at its held resources, for its own `Commit()`
   icases isBackend_S γ P W Pk b Pr $$ Hb with ⟨%Pkh, %Sv, %HkC, #HbS⟩
   imod machineClockLb_min with #Hmclk
@@ -122,7 +123,8 @@ theorem backend.backend.Snapshot.wp_proofWith [ExtSemantics clockExt] [ClockSemO
   · unfold obsWand; iexact Hwand
   iclear Hwand
   icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨⟨%Pkh', %Hk', %md, #Hcmt, #Htag⟩, %path, %hns⟩
-  replace hBegin := bbolt.beginGlue_DBBeginMWith F hBegin (fun _ => iprop(True)) md Hk'
+  replace hBegin := bbolt.beginGlue_DBBeginObservedWith F hBegin
+    (fun D => iprop(⌜obsAt P Q D → A D⌝)) md Hk'
   ihave #Hb' := HbS
   iunfold isBackendS at Hb'
   icases Hb' with ⟨%t, %rt, %tm, %db, %lg, %h, #Ht, -, -, #Hlg, #Hlgn, -, -, -, -, -, -, -, -, -, -,
@@ -157,9 +159,8 @@ theorem backend.backend.Snapshot.wp_proofWith [ExtSemantics clockExt] [ClockSemO
   wp_auto
   -- (4) `b.db.Begin(false)`, its update fired from the commit invariant
   wp_apply (hBegin dbr γ P W Pk Pkh' Pr path qo _ i n R Q hns hl0.2) $$
-    [$Hgq $Htok $Hcmt $Hopen $Hrg $Hlb' $Hlc1 $Hlc2] as %tx %err Hr
-  · iintro !> %_; iapply fupd_intro; itrivial
-  icases Hr with (⟨%Herr, %nm, %D, %hnm, Htx, Hrr, #Htxdb, #Hisdb, Hgq, Hopen, HR, #Hfk, %HQ, -⟩ | %Herr)
+    [$Hgq $Htok $Hcmt $Hopen $Hrg $Hlb' $Hlc1 $Hlc2 $Hread] as %tx %err Hr
+  icases Hr with (⟨%Herr, %nm, %D, %hnm, Htx, Hrr, #Htxdb, #Hisdb, Hgq, Hopen, HR, #Hfk, %HQ, %HA⟩ | %Herr)
   rotate_left
   · -- an error: `lg.Fatal`
     rcases err with ei | _
@@ -307,7 +308,55 @@ theorem backend.backend.Snapshot.wp_proofWith [ExtSemantics clockExt] [ClockSemO
     iframe Hrt2 Hrmu Hcr
     iexists db2
     iframe Hbmu Hbdb2
-  ipureintro; exact HQ
+  ipureintro; exact HA HQ
+
+/-- The read transaction takes the caller's level-zero slot. Store the chosen
+resource `F` with the close right so that `snapshot.Close` returns both. -/
+theorem backend.backend.Snapshot.wp_proofWith [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    (F : IProp GF)
+    (hCommit : backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG))
+    (hBegin : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+, bbolt.DB.Begin.spec (GF := GF) (hG := hG))
+    (hError : zap.Error.spec (GF := GF) (hG := hG))
+    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
+    (hSize : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+, bbolt.Tx.Size.spec (GF := GF) (hG := hG))
+    (hNow : _root_.Perennial.time.Now.spec (GF := GF) (hG := hG))
+    (hNewTicker : _root_.Perennial.time.NewTicker.spec (GF := GF) (hG := hG))
+    (hStop : _root_.Perennial.time.Ticker.Stop.spec (GF := GF) (hG := hG))
+    (hSince : _root_.Perennial.time.Since.spec (GF := GF) (hG := hG))
+    (hDuration : zap.Duration.spec (GF := GF) (hG := hG))
+    (hInt64 : zap.Int64.spec (GF := GF) (hG := hG))
+    (hBytes : go_humanize.Bytes.spec (GF := GF) (hG := hG))
+    (hString : zap.String.spec (GF := GF) (hG := hG))
+    (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG)) :
+  ∀ [ThreadBoundLe GF (2 ^ 29)] (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (qo : Qp)
+    (R : IProp GF)
+    (Q : VData → GMap (GoString × GoString) GoString → GMap GoString BktData → FkVals → Prop),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isBackend γ P W Pk b Pr ∗ bOpen γ qo ∗ wbTok γ ∗ (levelTok 0 ∗ F) ∗ rdTok γ P b ∗ R ∗
+      □ (∀ (vd : VData) (d : GMap (GoString × GoString) GoString) (r : GMap GoString BktData)
+          (v : FkVals),
+        ∀ X : VData,
+        R -∗ W -∗ Pk -∗ viewAtD γ P vd X -∗ dlsOwn γ X -∗ hkOwn γ d -∗ rbOwn γ r -∗ fkdOwn γ v -∗
+          ⌜Q vd d r v⌝) }}
+    (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"Snapshot")) (Val #()))
+  {{ (sp : Loc) (D : Data), RET #(interface.mkOk (go.GoType.PointerType snapshot.ty) #sp);
+      (∃ γs : GName, snapOpenQ sp D γs 1 F) ∗ bOpen γ qo ∗ rdTok γ P b ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗
+      ⌜Q (sData P D) (hkData P D) (rbData P D) (fkVals D)⌝ }} := by
+  intro hTB γ P W Pk Pr b qo R Q
+  iintro %Φ ⟨Hpkg, Hb, Hopen, Hwb, Htok, Hrd, HR, #Hw⟩ HΦ
+  iapply (backend.backend.Snapshot.wp_proofObserved F hCommit hBegin hError hFatal
+    hSize hNow hNewTicker hStop hSince hDuration hInt64 hBytes hString hWarn hSeconds
+    γ P W Pk Pr b qo R (fun D => Q (sData P D) (hkData P D) (rbData P D) (fkVals D)) Q) $$ [Hpkg Hb Hopen Hwb Htok Hrd HR] HΦ
+  iframe Hpkg Hb Hopen Hwb Htok Hrd HR Hw
+  iintro !>
+  unfold readObservation
+  ileft
+  iintro %D
+  imodintro
+  ipureintro; exact id
 
 /-- `b.Snapshot()`: see the file header. -/
 theorem backend.backend.Snapshot.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]

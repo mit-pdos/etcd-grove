@@ -1,5 +1,5 @@
 /- The maintenance transfer on the server. New, Write and Sum are a single
-explicit input contract. The snapshot is chosen at the backend commit.
+explicit input contract. The read transaction selects the committed image.
 The generated handler and authorization wrapper are composed below. -/
 module
 
@@ -135,6 +135,13 @@ def transferEnd (sg : StreamNames) (cid mid : w64) (accept : Data → Nat → Pr
       (⌜err = GoInterface.nil ∧ endsInTrailer cid mid digest xs⌝ ∗
         ∃ (D : Data) (T : Nat), ⧖ T ∗ ⌜accept D T ∧ RestoreInput D T digest (payload xs)⌝)))
 
+/-- A registered observation may be refined by the backend's record
+for the read transaction before any bytes are sent. -/
+def acceptsSnapshot (γ : BNames) (P : BParams) (W Pk R : IProp GF)
+    (Q : ObsQ) (accept : Data → Nat → Prop) : IProp GF :=
+  iprop(obsWand γ P W Pk R Q ∗
+    □ readObservation γ P W Pk Q (fun D => iprop(⌜obsAt P Q D → ∀ T, accept D T⌝)))
+
 theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg si ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (sg : StreamNames)
     (A : v3rpc.KVAns GF) (cid mid : w64)
@@ -148,7 +155,6 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
       {{ (h : GoInterfaceOk), RET #(GoInterface.ok h);
           hashState h [] ∗ hashWriteFull h hashState ∗ hashSum h hashState digest }})
     (hdigest : ∀ bs, (digest bs).length = 32)
-    (haccept : ∀ D T, Q (sData P D) (hkData P D) (rbData P D) (fkVals D) → accept D T)
     {Req : StreamMsg GF} (Up : Nat → Req.M → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
@@ -162,9 +168,7 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
         isBackend γ P W Pk b Pr ∗ levelTok 0 ∗ mvcc.bkRT γ P b qo ∗ R ∗
         □ (∀ rt : Loc, bF go!"readTx" b ↦□ rt -∗
           metaReadTxAny ⟨go.GoType.PointerType backend.readTx.ty, #rt⟩ (mvcc.bkRT γ P b qo)) ∗
-        □ (∀ (vd : VData) (d : GMap (GoString × GoString) GoString) (a : Data) (v : FkVals)
-            (X : VData), R -∗ W -∗ Pk -∗ viewAtD γ P vd X -∗ dlsOwn γ X -∗ hkOwn γ d -∗
-            rbOwn γ a -∗ fkdOwn γ v -∗ ⌜Q vd d a v⌝) ∗
+        □ acceptsSnapshot γ P W Pk R Q accept ∗
         srvStreamIs (GoInterface.ok si) sg Req pbSnapshotResponseT.toStreamMsg Up (delivery sg accept digest) ci cd ∗
         srvSendTok (Rep := pbSnapshotResponseS) sg [] }}
       (App (App (Val (ms @!! go.GoType.PointerType maintenanceServer.ty @!! go!"Snapshot"))
@@ -219,9 +223,12 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
   -- be running below gRPC's reserved top level.
   ihave Hslot : iprop(levelTok 0 ∗ True) $$ [Hth]
   · iframe Hth
-  wp_apply backend.Snapshot.wp_proofWith iprop(True)
-    batchTxBuffered.wp_CommitCnt bbolt.DB.wp_Begin backend.zap.wp_Error backend.zap.Logger.wp_Fatal bbolt.Tx.wp_Size _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.time.wp_Since backend.zap.wp_Duration backend.zap.wp_Int64 backend.go_humanize.wp_Bytes backend.zap.wp_String backend.zap.Logger.wp_Warn backend.time.Duration.wp_Seconds γ P W Pk Pr b qo R Q
-    $$ [$Hpkg2 $HB $Ho $Hwb $Hslot $Hrd $HR $Hobs] as %sp %D ⟨Hs, Ho, Hrd, HR, -, %hQ⟩
+  iunfold acceptsSnapshot at Hobs
+  icases Hobs with ⟨#Hwobs, #Hreadobs⟩
+  iunfold obsWand at Hwobs
+  wp_apply backend.Snapshot.wp_proofObserved iprop(True)
+    batchTxBuffered.wp_CommitCnt bbolt.DB.wp_Begin backend.zap.wp_Error backend.zap.Logger.wp_Fatal bbolt.Tx.wp_Size _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.time.wp_Since backend.zap.wp_Duration backend.zap.wp_Int64 backend.go_humanize.wp_Bytes backend.zap.wp_String backend.zap.Logger.wp_Warn backend.time.Duration.wp_Seconds γ P W Pk Pr b qo R (fun D => ∀ T, accept D T) Q
+    $$ [$Hpkg2 $HB $Ho $Hwb $Hslot $Hrd $HR $Hreadobs $Hwobs] as %sp %D ⟨Hs, Ho, Hrd, HR, -, %hQ⟩
   icases Hs with ⟨%sn, Hs⟩
   try wp_auto
   wp_apply wp_pipe sp D sn $$ [$Hpkg4 $Hs] as %pr %pw ⟨%T, %size, %π, #HT, %hsz, Hw, Hr⟩
@@ -403,7 +410,7 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
       $$ [$Hpkg $Hh $«$r0» $Hsha $«$v0»] as ⟨-, %term, %leader, #Hresp⟩
     try wp_auto
     wp_apply Sent.wp_sendTrailer si sg Up ci cd accept digest hsent «$r0_ptr» cid mid term leader
-      hdone (haccept D T hQ) hdigest hvs $$ [Htok] as %err ⟨-, Hsent⟩
+      hdone (hQ T) hdigest hvs $$ [Htok] as %err ⟨-, Hsent⟩
     · iframe Hstream Htok
       simp only [v, frame]
       iexact Hresp
@@ -438,7 +445,7 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
       · ipureintro; exact ⟨rfl, xs, term, leader, vs, rfl⟩
       iexists D, T
       iframe HT
-      ipureintro; exact ⟨haccept D T hQ, hi⟩
+      ipureintro; exact ⟨hQ T, hi⟩
     · cases err with
       | nil => exact False.elim (he rfl)
       | ok ei =>
@@ -471,8 +478,7 @@ theorem maintenanceServer_snapshot_service (ms lg s b : Loc) (bg : GoInterfaceOk
       (App (Val (@! _root_.Perennial.crypto.sha256.New)) (Val #()))
       {{ (h : GoInterfaceOk), RET #(GoInterface.ok h);
           hashState h [] ∗ hashWriteFull h hashState ∗ hashSum h hashState digest }})
-    (hdigest : ∀ bs, (digest bs).length = 32)
-    (haccept : ∀ D T, Q (sData P D) (hkData P D) (rbData P D) (fkVals D) → accept D T) :
+    (hdigest : ∀ bs, (digest bs).length = 32) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
         isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -485,9 +491,7 @@ theorem maintenanceServer_snapshot_service (ms lg s b : Loc) (bg : GoInterfaceOk
         isBackend γ P W Pk b Pr ∗
         □ (∀ rt : Loc, bF go!"readTx" b ↦□ rt -∗
           metaReadTxAny ⟨go.GoType.PointerType backend.readTx.ty, #rt⟩ (mvcc.bkRT γ P b qo)) ∗
-        □ (∀ (vd : VData) (d : GMap (GoString × GoString) GoString) (a : Data) (v : FkVals)
-            (X : VData), R -∗ W -∗ Pk -∗ viewAtD γ P vd X -∗ dlsOwn γ X -∗ hkOwn γ d -∗
-            rbOwn γ a -∗ fkdOwn γ v -∗ ⌜Q vd d a v⌝) ⊢
+        □ acceptsSnapshot γ P W Pk R Q accept ⊢
       service ⟨go.GoType.PointerType maintenanceServer.ty, #ms⟩
         (iprop(levelTok 0 ∗ mvcc.bkRT γ P b qo ∗ R)) iprop(True) accept digest
         (fun sg => transferEnd sg cid mid accept digest GoInterface.nil) := by
@@ -499,7 +503,7 @@ theorem maintenanceServer_snapshot_service (ms lg s b : Loc) (bg : GoInterfaceOk
   icases Hstream' with ⟨%si, %hs, -⟩
   subst st
   iapply (maintenanceServer.Snapshot.wp_proofTransferEnd ms r lg s b bg si ci cd sg A cid mid
-    γ P W Pk Pr qo R Q accept digest hashState hNew hdigest haccept
+    γ P W Pk Pr qo R Q accept digest hashState hNew hdigest
     (Req := pbSnapshotRequestT.toStreamMsg) (fun _ _ => iprop(True)))
     $$ [Hth Hrt HR Htok]
   · iframe Hpkg Hbe Hsch Hio Hlg Hok Hh Hbg Hget Hcost HB Hth Hrt HR Hmeta Hobs Hstream
@@ -544,7 +548,6 @@ theorem wp_authenticated_snapshot (ms lg s b : Loc) (bg : GoInterfaceOk)
       {{ (h : GoInterfaceOk), RET #(GoInterface.ok h);
           hashState h [] ∗ hashWriteFull h hashState ∗ hashSum h hashState digest }})
     (hdigest : ∀ bs, (digest bs).length = 32)
-    (haccept : ∀ D T, Q (sData P D) (hkData P D) (rbData P D) (fkVals D) → accept D T)
     (p aa : Loc) (E : apply.AEnv GF) (n : Nat)
     (sg : StreamNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (st : GoInterface) (md : GrpcMd) :
@@ -561,9 +564,7 @@ theorem wp_authenticated_snapshot (ms lg s b : Loc) (bg : GoInterfaceOk)
         isBackend γ P W Pk b Pr ∗
         □ (∀ rt : Loc, bF go!"readTx" b ↦□ rt -∗
           metaReadTxAny ⟨go.GoType.PointerType backend.readTx.ty, #rt⟩ (mvcc.bkRT γ P b qo)) ∗
-        □ (∀ (vd : VData) (d : GMap (GoString × GoString) GoString) (a : Data) (v : FkVals)
-            (X : VData), R -∗ W -∗ Pk -∗ viewAtD γ P vd X -∗ dlsOwn γ X -∗ hkOwn γ d -∗
-            rbOwn γ a -∗ fkdOwn γ v -∗ ⌜Q vd d a v⌝) ∗
+        □ acceptsSnapshot γ P W Pk R Q accept ∗
         v3rpc.amsIs p ms aa ∗ v3rpc.authAdminIs aa s E ∗ □ auth.authPubLbM E.authMode n ∗
         □ (R -∗ E.RD ∗ (E.RD -∗ R)) ∗
         levelTok 0 ∗ mvcc.bkRT γ P b qo ∗ R ∗ metadata.ctxInMD ci md ∗
@@ -579,7 +580,7 @@ theorem wp_authenticated_snapshot (ms lg s b : Loc) (bg : GoInterfaceOk)
   iintro %Φ ⟨#Hpb, #Hpkg, #Hbe, #Hsch, #Hio, #Hlg, #Hok, #Hh, #Hbg, #Hget, #Hcost, #HB,
     #Hmeta, #Hobs, #Hams, #Haa, #Hlb, #Hborrow, Hth, Hrt, HR, Hmd, #Hraw, Hr, Hs, Ha⟩ HΦ
   ihave Hinner := maintenanceServer_snapshot_service ms lg s b bg A cid mid γ P W Pk Pr qo R Q
-    accept digest hashState hNew hdigest haccept $$ []
+    accept digest hashState hNew hdigest $$ []
   · iframe Hpkg Hbe Hsch Hio Hlg Hok Hh Hbg Hget Hcost HB Hmeta Hobs
   ihave Houter := auth_snapshot_service p ms aa s E n
     (iprop(levelTok 0 ∗ mvcc.bkRT γ P b qo ∗ R)) iprop(True) accept digest
@@ -680,18 +681,48 @@ theorem registeredBackend_of_share (hbe : mvccBackend_isBackend.law (GF := GF))
   iexists Pk, Pr
   iexact HB
 
+/-- The observation and the backend must use the same batch invariant.
+Attempts may use different reader resources. -/
+def observedBackend (d : mvcc.KBReal) (accept : Data → Nat → Prop) : IProp GF :=
+  iprop(∃ (Pk : IProp GF) (Pr : Data → IProp GF) (Q : ObsQ),
+    isBackend d.γB d.P (mvccW d.gx) Pk d.be Pr ∗
+    □ (∀ R : IProp GF, □ acceptsSnapshot d.γB d.P (mvccW d.gx) Pk R Q accept))
+
+instance observedBackend_persistent (d : mvcc.KBReal) (accept : Data → Nat → Prop) :
+    Persistent (observedBackend (GF := GF) d accept) := by
+  unfold observedBackend; infer_instance
+
+theorem observedBackend_of_registered (hcommit : mvccImage_commit.law (GF := GF))
+    (d : mvcc.KBReal) :
+    registeredBackend (GF := GF) d ⊢ observedBackend d validImage := by
+  unfold registeredBackend observedBackend
+  iintro ⟨#Hreg, %Pk, %Pr, #HB⟩
+  iexists Pk, Pr, (observesImage d)
+  iframe HB
+  iintro !> %R !>
+  unfold acceptsSnapshot
+  isplitr
+  · unfold obsWand
+    iintro !> %vd %h %a %v %X - Hw - Hva Hdl - - Hfk
+    iapply observesImage_of_commit hcommit d vd X v h a $$ [$Hreg $Hw $Hva $Hdl $Hfk]
+  iintro !>
+  unfold readObservation
+  ileft
+  iintro %D
+  imodintro
+  ipureintro; exact fun h T => h D T rfl rfl
+
 variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt reflectExt]
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [HasExt idIssueExt] [ThreadBoundLe GF (2 ^ 29)]
 variable [go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- Specialize both calls to the server backend. The caller supplies the
-current backend share and registration. Each successful response
-sequence witnesses a valid MVCC history, including compaction state. -/
+/-- Run the server against the backend observation selected at registration.
+The same predicate appears in the stream and its completion. -/
 theorem wp_snapshot_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTNames)
     (A : v3rpc.KVAns GF) (cid mid : w64) (qo : Qp)
-    (digest : List w8 → List w8)
+    (accept : Data → Nat → Prop) (digest : List w8 → List w8)
     (hashState : GoInterfaceOk → List w8 → IProp GF)
     (hNew : {{ isPkgInit (PROP := IProp GF) pkg_id.crypto.sha256 }}
       (App (Val (@! _root_.Perennial.crypto.sha256.New)) (Val #()))
@@ -712,12 +743,12 @@ theorem wp_snapshot_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (�
         ms.[maintenanceServer, go!"bg"] ↦□
           (GoInterface.ok ⟨go.GoType.PointerType EtcdServer.ty, #s⟩) ∗
         srvBeRO d ∗ srvWTPool E γp ∗
-        registeredBackend d ∗
+        observedBackend d accept ∗
         v3rpc.amsIs p ms aa ∗ v3rpc.authAdminIs aa s E ∗ □ auth.authPubLbM E.authMode n ∗
         levelTok 0 ∗ mvcc.bkRT d.γB d.P d.be qo ∗ access s E d dq E.RD ∗
         metadata.ctxInMD ci md ∗
         srvRawStreamIsW st sg pbSnapshotRequestT.toStreamMsg pbSnapshotResponseT.toStreamMsg
-          (fun _ _ => iprop(True)) (delivery sg validImage digest) ci cd ∗
+          (fun _ _ => iprop(True)) (delivery sg accept digest) ci cd ∗
         srvRecvTok (Req := pbSnapshotRequestT.toStreamMsg) sg [] ∗
         srvSendTok (Rep := pbSnapshotResponseT.toStreamMsg) sg [] ∗ streamAuxTok sg }}
       (streamHandlerCall (@! etcdserverpb._Maintenance_Snapshot_Handler)
@@ -725,7 +756,7 @@ theorem wp_snapshot_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (�
     {{ (err : GoInterface), RET #err; srvErrOk err ∗ (levelTok 0 ∗ mvcc.bkRT d.γB d.P d.be qo ∗
         access s E d dq E.RD) ∗
         ((⌜err ≠ GoInterface.nil⌝ ∗ failed sg err) ∨
-          (⌜err = GoInterface.nil⌝ ∗ transferEnd sg cid mid validImage digest GoInterface.nil)) }} := by
+          (⌜err = GoInterface.nil⌝ ∗ transferEnd sg cid mid accept digest GoInterface.nil)) }} := by
   iintro %Φ ⟨#Hpb, #Hpkg, #Hbe, #Hsch, #Hio, #Hsrv, #Hlg, #Hok, #Hh, #Hbg, #Hro, #Hpool,
     #Hreg, #Hams, #Haa, #Hlb, Hth, Hrt, HR, Hmd, #Hraw, Hr, Hs, Ha⟩ HΦ
   ihave #Hcost : (□ (⧗ 1 -∗ £ 1 -∗ access s E d dq E.RD ={⊤}=∗
@@ -736,17 +767,14 @@ theorem wp_snapshot_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (�
   ihave #Hget := getBackend_etcdServer s E d dq E.RD $$ Hsrv
   ihave ⟨%gx, %Pk0, %Pr0, -, #Hmeta⟩ := access_meta d qo $$ []
   · iframe #
-  iunfold registeredBackend at Hreg
-  icases Hreg with ⟨#Hreg, %Pk, %Pr, #HB⟩
+  iunfold observedBackend at Hreg
+  icases Hreg with ⟨%Pk, %Pr, %Q, #HB, #Hobs⟩
+  ihave #Haccept := Hobs $$ %(access s E d dq E.RD)
   iapply (wp_authenticated_snapshot ms lg s d.be ⟨go.GoType.PointerType EtcdServer.ty, #s⟩
     A cid mid d.γB d.P (mvcc.api.mvccW d.gx) Pk Pr qo (access s E d dq E.RD)
-    (observesImage d) validImage digest hashState hNew hdigest (fun D T h => h D T rfl rfl) p aa E n sg ci cd st md)
+    Q accept digest hashState hNew hdigest p aa E n sg ci cd st md)
     $$ [Hth Hrt HR Hmd Hr Hs Ha] HΦ
-  iframe Hpb Hpkg Hbe Hsch Hio Hlg Hok Hh Hbg Hget Hcost HB Hmeta Hams Haa Hlb Hth Hrt HR Hmd Hraw Hr Hs Ha
-  isplitr
-  · iintro !> %vd %h %a %v %X - Hw - Hva Hdl - - Hfk
-    iapply observesImage_of_commit mvccApi_mvccImage_commit_law_holds d vd X v h a
-      $$ [$Hreg $Hw $Hva $Hdl $Hfk]
+  iframe Hpb Hpkg Hbe Hsch Hio Hlg Hok Hh Hbg Hget Hcost HB Haccept Hmeta Hams Haa Hlb Hth Hrt HR Hmd Hraw Hr Hs Ha
   iintro !> Hres
   iunfold access at Hres
   icases Hres with ⟨Hbr, Hkey, Hrd⟩

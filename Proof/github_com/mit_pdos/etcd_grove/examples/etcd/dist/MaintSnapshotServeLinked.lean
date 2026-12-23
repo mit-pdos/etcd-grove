@@ -46,7 +46,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot
     (γ : ServerRaftNames) (hm : v3rpc.memberOf γ Γ.kv ρ.rd)
     (hc : apply.chainCompacts ρ.rd.kv.ch0 = true)
     (d : mvcc.KBReal) (dq : DFrac) (γp : WTNames) (qo : Qp)
-    (digest : List w8 → List w8)
+    (accept : backend.Data → Nat → Prop) (digest : List w8 → List w8)
     (hashState : GoInterfaceOk → List w8 → IProp GF)
     (hNew : hashFactory hashState digest)
     (hdigest : ∀ bs, (digest bs).length = 32)
@@ -57,8 +57,8 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot
       ⌜(cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
         cfg.WatchProgressNotifyInterval' = 0 ∧ E.authMode ≠ .any ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
       (∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a
-        (withSnapshot (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv) fl) digest)) ∗
-      srvBeRO d ∗ srvWTPool E γp ∗ registeredBackend d ∗
+        (withSnapshot (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv) fl) accept digest)) ∗
+      srvBeRO d ∗ srvWTPool E γp ∗ observedBackend d accept ∗
       threadPool.isThreadPoolL N 1 γslot (callResources E d dq qo) ∗
       kvWlIs ρ.kv wl ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
       srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ L ∗
@@ -73,7 +73,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot
     #Hpool, #Hrev, #Hsf, #Hlr, #Hcca, Hrr, Hpc, Hwb, Hlg, Hbemu, Hgo, #Hv, #Hdef, #Hfl⟩ HΦ
   let base := etcdSvcMaintW Γ wl mid (hashAnswerOk (GF := GF) γ Γ.kv) fl
   iapply etcd_dist.Serve_dist.wp_Serve_maintenance_with s a ρ E cfg mid Γ wl γn hauth hau hk HL
-    Hms Hbuq Hfit L leaseEntries kaReady γ hm hc hprop happly fl (withSnapshot base digest)
+    Hms Hbuq Hfit L leaseEntries kaReady γ hm hc hprop happly fl (withSnapshot base accept digest)
     $$ [Hz Hcfg Ha Hrr Hpc Hwb Hlg Hbemu Hgo] HΦ
   iframe Hpkg Hz Hcfg Ha Hpin Hreq Hread Hlb Hpool Hrev Hsf Hlr Hcca Hrr Hpc Hwb Hlg Hbemu Hgo Hv Hdef Hfl
   iintro %c Hregistration Hbase
@@ -84,12 +84,12 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by
     have := ThreadBoundLe.le (GF := GF) (2 ^ 28)
     omega⟩
-  imod snapshot_served_at s E ρ wl c d dq γp qo digest hashState hNew.server hdigest N γslot HT
+  imod snapshot_served_at s E ρ wl c d dq γp qo accept digest hashState hNew.server hdigest N γslot HT
     $$ [Hregistration] with Hsnapshot
   · iframe Hreq Hread Hregistration Hro Hwt Hreg Hrev Hv Hslots
     repeat first | isplitr | iPkgInit
   imodintro
-  iapply serves_withSnapshot base digest c $$ [$Hbase $Hsnapshot]
+  iapply serves_withSnapshot base accept digest c $$ [$Hbase $Hsnapshot]
 
 end Perennial.EtcdGrove
 end

@@ -57,7 +57,7 @@ the weak context. A rejection before the handler returns the empty send
 token, which rules out a nonempty successful response prefix. -/
 theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTNames)
     (A : v3rpc.KVAns GF) (cid mid : w64) (qo : Qp)
-    (digest : List w8 → List w8)
+    (accept : Data → Nat → Prop) (digest : List w8 → List w8)
     (hashState : GoInterfaceOk → List w8 → IProp GF)
     (hNew : {{ isPkgInit (PROP := IProp GF) pkg_id.crypto.sha256 }}
       (App (Val (@! _root_.Perennial.crypto.sha256.New)) (Val #()))
@@ -80,14 +80,14 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
         ms.[maintenanceServer, go!"bg"] ↦□
           (GoInterface.ok ⟨go.GoType.PointerType EtcdServer.ty, #s⟩) ∗
         srvBeRO d ∗ srvWTPool E γp ∗
-        registeredBackend d ∗
+        observedBackend d accept ∗
         v3rpc.amsIs p ms aa ∗ v3rpc.authAdminIs aa s E ∗ □ auth.authPubLbM E.authMode n ∗
         srvStreamInterceptorsOk ics (ics.map fun _ => iprop(True)) ∗
         srvStreamInterceptorWOk icW (levelTok 0) ∗
         srvRevokeBuilt s E ∗ srvVerPool s E ∗
         threadPool.isThreadPoolL N 1 γ (callResources E d dq qo) ⊢
-    grpcServesEnt uics (ics ++ [icW]) regs sregs snapshotPath (snapshotEntry digest) := by
-  refine BI.entails_trans ?_ (serves_snapshot uics (ics ++ [icW]) regs sregs digest p
+    grpcServesEnt uics (ics ++ [icW]) regs sregs snapshotPath (snapshotEntry accept digest) := by
+  refine BI.entails_trans ?_ (serves_snapshot uics (ics ++ [icW]) regs sregs accept digest p
     q pw ql pc pa hregs)
   iintro ⟨#Hpb, #Hpkg, #Hbe, #Hsch, #Hio, #Hsrv, #Hlg, #Hok, #Hh, #Hbg, #Hro, #Hpool,
     #Hreg, #Hams, #Haa, #Hlb, #Hics, #HicW, #Hbuilt, #Hvpool, #Hslots⟩
@@ -108,7 +108,7 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
   ihave HRs := (interceptorTokens (GF := GF) ics).1 $$ H0
   iapply (srvStreamChainWP_of_okW iprop(True) ics (ics.map fun _ => iprop(True)) icW
     (levelTok 0) pbSnapshotRequestT pbSnapshotResponseT pbSnapshotRequestT_reg pbSnapshotResponseT_reg (fun _ _ => iprop(True))
-    (delivery sg validImage digest) sg ci cd
+    (delivery sg accept digest) sg ci cd
     (GoInterface.ok ⟨go.GoType.PointerType authMaintenanceServer.ty, #p⟩) st info
     (@! etcdserverpb._Maintenance_Snapshot_Handler) _)
   iframe Hics HicW HRs Hraw Hinfo
@@ -133,7 +133,7 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
     ihave HR : access s E d dq E.RD $$ [Hbr Hkey Hrd]
     · unfold access; iframe
     iapply wp_fupd
-    wp_apply wp_snapshot_etcdServer ms lg s d dq γp A cid mid qo digest hashState hNew
+    wp_apply wp_snapshot_etcdServer ms lg s d dq γp A cid mid qo accept digest hashState hNew
       hdigest p aa E n sg ci' cd' st' md $$ [H0 Hrt HR Hr Hs Ha]
       as %err ⟨#He, ⟨H0, Hrt, HR⟩, Hend⟩
     · iframe H0 Hrt HR Hmd' Hr Hs Ha; iframe #
@@ -162,7 +162,7 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
     isplitl [H0 H1 H2 H3 H4 H5]
     · iapply (threadTokBelowTop_levels01234 (GF := GF) HT).2
       iframe
-    ihave Hclose := handler_close sg cid mid validImage digest err $$ [Hend]
+    ihave Hclose := handler_close sg cid mid accept digest err $$ [Hend]
     · unfold mappedErrorsNonzero; iframe Hnz Hend
     isimp only [srvSendTok] at Hclose
     isimp only [srvSendTok]

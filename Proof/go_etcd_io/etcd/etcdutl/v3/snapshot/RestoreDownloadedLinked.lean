@@ -3,6 +3,7 @@ completion proof. The publisher identifies the same response list for both
 the durable file bytes and the accepted server image. -/
 module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotHashFactoryLinked
+public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.ObserveOneVoterLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.v3Manager__RestoreLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreSavedLinked
 
@@ -61,8 +62,8 @@ variable [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
 
 variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [HasExt idIssueExt]
 
-/-- The only snapshot-specific input is the file published by
-SaveWithVersion. Replay before a first response cannot publish a file. -/
+/-- The completion of the one-voter stream supplies both the file and
+its membership evidence at the same image and time. -/
 theorem v3Manager.Restore.wp_fromDownload
     (s lg : Loc) (d b root : GoString) (R : Roots) (j jr : Ino) (qd qr : Qp)
     (hr : NamesH) (hb : NameOk b)
@@ -72,8 +73,6 @@ theorem v3Manager.Restore.wp_fromDownload
     (htouch : PathFits (child (child (child root go!"member") go!"snap") go!".touch"))
     (cid mid : w64) (digest : List w8 → List w8)
     (vs : GoString) (D : Data) (T : Nat)
-    (hsingle : (∃ id v, bktEnts (bktOf D mvcc.membersBI.name) = [(types.idStr id, v)]) ∧
-        bktEnts (bktOf D mvcc.membersRemovedBI.name) = [])
     (hashState : GoInterfaceOk → List w8 → IProp GF)
     (hcmp : compare32 (GF := GF) _root_.Perennial.reflect.DeepEqual.impl)
     (hNew : hashFactory hashState digest)
@@ -99,7 +98,7 @@ theorem v3Manager.Restore.wp_fromDownload
      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ threadTok ∗
      zapLoggerOk lg ∗ osInv ∗ osSharedInv R ∗ osAboveInv ∗
      osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) 1 ∗
-     published b j cid mid digest vs D T ∗
+     published b j cid mid digest vs D T ∗ ⌜oneVoterImage D T⌝ ∗
      osPathS R root (.own qr) jr ∗ osNames jr (.except []) (.own 1) hr }}
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"Restore"))
       (Val #(singleConfig (child d b) root name url token peers size)))
@@ -111,13 +110,13 @@ theorem v3Manager.Restore.wp_fromDownload
        restoreDone s lg (child (child root go!"member") go!"snap") (child (child root go!"member") go!"wal")
          (child root go!"member") go!"wal" size R jp D id
          (membership.clusterIdOf [(singleMember name url token).id]) (singleMember name url token)) }} := by
-  iintro %Φ ⟨#Hpkg, Hs, Hpeers, %hoff, Htok, #Hlg, #Hi, #Hsi, #Ha, Hd, Hc, Hsave, Hr, Hrn⟩ HΦ
+  iintro %Φ ⟨#Hpkg, Hs, Hpeers, %hoff, Htok, #Hlg, #Hi, #Hsi, #Ha, Hd, Hc, Hsave, %himage, Hr, Hrn⟩ HΦ
   iunfold published at Hsave
   icases Hsave with ⟨%γ, %xs, Hsave, #HT, %h⟩
   have hdata := h.2
   iunfold savedAt at Hsave
   icases Hsave with ⟨%src, %dst, %i, %m, %eof, %c, -, Hdst, Hm, Hb, -, -, %hs⟩
-  obtain ⟨⟨id, v, hmem⟩, hrem⟩ := hsingle
+  obtain ⟨⟨id, v, hmem⟩, hrem⟩ := himage.2
   wp_apply (v3Manager.Restore.wp_proof s lg d b root R j i jr qd qr dst hr m (payload xs)
     hb hs.2.1 hs.2.2.1 hne hdb hsnap hparent htouch D T digest hdata.2 hashState hcmp hNew.restore
     size id v hsize hmem hrem name url token peers hcomma heq hurl hip hurllen hnz hempty hroot

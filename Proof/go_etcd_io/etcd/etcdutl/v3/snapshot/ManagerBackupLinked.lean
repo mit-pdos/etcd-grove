@@ -33,8 +33,9 @@ theorem v3Manager.Save.wp_backup [HasExt netExt] [NetProtoGS] [NetSlotGS]
     (hclean : FsNoErr) (hpath : PathFits (child d b))
     (hfits : PathFits (child d (b ++ go!".part")))
     (cd : context.ContextDesc (IProp GF))
+    (accept : Data → Nat → Prop) (hvalid : ∀ D T, accept D T → validImage D T)
     (digest : List w8 → List w8) (Svc : GrpcSvc GF)
-    (hentry : Svc snapshotPath = some (snapshotEntry digest)) :
+    (hentry : Svc snapshotPath = some (snapshotEntry accept digest)) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot ∗
       s.[v3Manager, go!"lg"] ↦ lg ∗ levelTok 0 ∗ clientCfgOk cfg [ep] ∗
       zapLoggerOk lg ∗ lg.[go_uber_org.zap.Logger, go!"name"] ↦□ go!"" ∗
@@ -47,14 +48,15 @@ theorem v3Manager.Save.wp_backup [HasExt netExt] [NetProtoGS] [NetSlotGS]
        s.[v3Manager, go!"lg"] ↦ lg ∗ levelTok 0 ∗
        (⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ osPathS R d (.own qd) j ∗
          osCallPerm (callKey R d) qc ∗
-         ∃ (cid mid : w64) (D : Data) (T : Nat), restore.published b j cid mid digest vs D T)) }} := by
+         ∃ (cid mid : w64) (D : Data) (T : Nat),
+           restore.published b j cid mid digest vs D T ∗ ⌜accept D T⌝)) }} := by
   wp_start as ⟨Hlog, Htok, Hcfg, #Hlg, #Hname, #Haddr, Hctx, Hce, Hci,
     #Hi, #Hsi, Hd, Hc, Hs, Ht⟩
   ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.snapshot $$ []
   · iPkgInit
   wp_auto
   wp_apply SaveWithVersion.wp_backup lg cfg ep d b R j qd qc hs ht hb hpart hdb ci V hu hp
-    hclean hpath hfits cd digest Svc hentry
+    hclean hpath hfits cd accept hvalid digest Svc hentry
     $$ [$Hpkg $Htok $Hcfg $Hlg $Hname $Haddr $Hctx $Hce $Hci $Hi $Hsi $Hd $Hc $Hs $Ht]
     as %vs %err ⟨Htok, Hr⟩
   iapply HΦ

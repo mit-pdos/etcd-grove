@@ -673,23 +673,27 @@ theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data)
 
 -- `recInv`, `bkRecAt` and `bkRecAt_crash`: in `InvNew.lean` (B4-R route R, 2026-12-05: `newFileM`'s update names them).
 
-/-- Allocate at the constructor's mask from the actual NewAlloc resources.
-The handoff may already have crashed. In that case neither the payload
-nor the file is requested again. -/
-theorem cmtInvLastR_alloc (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
+/-- Keep the identity of the last-commit predicate for a bulk
+reader. The backend still receives its usual existential handle. -/
+theorem cmtInvLastR_allocNamed (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
-    (KB : Data → Data → IProp GF) (γt : GName) (Hk : Data → IProp GF) (D : Data) :
-    (∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗ cmtLastLawRLC γ P W Pkh Pr KB Hk Last) ∗
+    (KB : Data → Data → IProp GF) (γt : GName) (Hk : Data → IProp GF) (D : Data)
+    (Last : Data → IProp GF) (Ht : ∀ D, Timeless (Last D)) :
+    (Last D ∗ cmtLastLawRLC γ P W Pkh Pr KB Hk Last) ∗
     cmtFresh γ P D ∗ (▷ (inoCur γ.db (1 : Qp).half.half i0 ∗ dbCrashKeep γ.db i0 D D ∗ KB D D) ∨
       ▷ (crashed ∗ token γt)) ⊢
-      |={⊤ \ ↑(bN.@"rec")}=> cmtInvLastR γ P W Pk Pkh Pr KB γt Hk := by
-  iintro ⟨⟨%Last, %Ht, HL, #Hlaw⟩, Hf, Hb⟩
+      |={⊤ \ ↑(bN.@"rec")}=> cmtInvLastR γ P W Pk Pkh Pr KB γt Hk ∗
+        inv cmtN iprop(cmtBodyLast γ P W Pk KB γt Last ∨ (crashed ∗ token γt)) := by
+  iintro ⟨⟨HL, #Hlaw⟩, Hf, Hb⟩
   iunfold cmtFresh at Hf
   icases Hf with ⟨%gm, %gc, #Hn, Hregm, Hregc, #Hfkr, Hrt, Hdmf⟩
   imod inv_alloc cmtN (⊤ \ ↑(bN.@"rec")) iprop(cmtBodyLast γ P W Pk KB γt Last ∨ (crashed ∗ token γt))
     $$ [Hb Hregm Hregc Hrt HL Hdmf] with #Hinv
   rotate_left
   · imodintro
+    isplitl
+    rotate_left
+    · iexact Hinv
     unfold cmtInvLastR
     iexists Last
     iframe Hlaw Hinv
@@ -718,6 +722,21 @@ theorem cmtInvLastR_alloc (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
   iframe Hrt
   iapply dmarkFresh_ok γ P D $$ Hdmf
 
+
+/-- Allocate at the constructor's mask from the actual NewAlloc resources.
+The handoff may already have crashed. In that case neither the payload
+nor the file is requested again. -/
+theorem cmtInvLastR_alloc (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
+    (KB : Data → Data → IProp GF) (γt : GName) (Hk : Data → IProp GF) (D : Data) :
+    (∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗ cmtLastLawRLC γ P W Pkh Pr KB Hk Last) ∗
+    cmtFresh γ P D ∗ (▷ (inoCur γ.db (1 : Qp).half.half i0 ∗ dbCrashKeep γ.db i0 D D ∗ KB D D) ∨
+      ▷ (crashed ∗ token γt)) ⊢
+      |={⊤ \ ↑(bN.@"rec")}=> cmtInvLastR γ P W Pk Pkh Pr KB γt Hk := by
+  iintro ⟨⟨%Last, %Ht, HL, #Hlaw⟩, Hf, Hb⟩
+  imod cmtInvLastR_allocNamed γ P W Pk Pkh Pr i0 KB γt Hk D Last Ht $$ [$HL $Hlaw $Hf $Hb] with ⟨Hinv, -⟩
+  imodintro
+  iexact Hinv
 
 /-- I-L, I-B. Seed the commit invariant with the law at the hook's held
 resource. The record remembers that resource in both races with recovery. -/

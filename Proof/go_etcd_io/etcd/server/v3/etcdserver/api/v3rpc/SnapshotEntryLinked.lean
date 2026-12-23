@@ -25,25 +25,26 @@ abbrev snapshotPath : GoString := go!"/etcdserverpb.Maintenance/Snapshot"
 
 /-- The address is chosen before the Maintenance constructor returns its
 header. Learn both IDs from the same completed stream as the image. -/
-def downloaded (digest : List w8 → List w8) (xs : List SnapshotRespC) : IProp GF :=
-  iprop(∃ cid mid : w64, completed cid mid validImage digest xs)
+def downloaded (accept : Data → Nat → Prop) (digest : List w8 → List w8)
+    (xs : List SnapshotRespC) : IProp GF :=
+  iprop(∃ cid mid : w64, completed cid mid accept digest xs)
 
-abbrev snapshotEntry (digest : List w8 → List w8) : GrpcSvcEntry GF :=
+abbrev snapshotEntry (accept : Data → Nat → Prop) (digest : List w8 → List w8) : GrpcSvcEntry GF :=
   .streamEnd ⟨(pbSnapshotRequestT (GF := GF)).wire, (pbSnapshotResponseT (GF := GF)).wire,
-    fun _ _ => iprop(True), fun _ sg => delivery sg validImage digest,
-    fun _ => snapshotSpec validImage digest⟩ (fun _ => downloaded digest)
+    fun _ _ => iprop(True), fun _ sg => delivery sg accept digest,
+    fun _ => snapshotSpec accept digest⟩ (fun _ => downloaded accept digest)
 
 /-- Every registration of this path selects the proved handler and receiver. -/
 theorem serves_snapshot (ics sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
-    (digest : List w8 → List w8) (p : Loc)
+    (accept : Data → Nat → Prop) (digest : List w8 → List w8) (p : Loc)
     (q pw ql pc pa : Loc) (hregs : v3rpc.serverRegsOk q pw ql pc pa p regs sregs) :
     grpcStreamRunEndOk (Req := pbSnapshotRequestT.toStreamMsg) (Rep := pbSnapshotResponseT.toStreamMsg)
       (@! etcdserverpb._Maintenance_Snapshot_Handler)
       (GoInterface.ok ⟨go.GoType.PointerType authMaintenanceServer.ty, #p⟩) sics
-      (fun _ _ => iprop(True)) (fun _ => snapshotSpec validImage digest)
-      (fun _ => downloaded digest) ⊢
-    grpcServesEnt (GF := GF) ics sics regs sregs snapshotPath (snapshotEntry digest) := by
+      (fun _ _ => iprop(True)) (fun _ => snapshotSpec accept digest)
+      (fun _ => downloaded accept digest) ⊢
+    grpcServesEnt (GF := GF) ics sics regs sregs snapshotPath (snapshotEntry accept digest) := by
   obtain ⟨hrs, hsrs, _, hsregs, _, hnd⟩ := hregs
   rw [List.map_append] at hnd
   have hlast : snapshotPath ∈ sregs.map Prod.fst := by
@@ -72,9 +73,9 @@ theorem serves_snapshot (ics sics : List GoFunc)
   obtain ⟨hm, rfl⟩ := hreg mh srv h
   rw [hm]
   iexists pbSnapshotRequestT, pbSnapshotResponseT, (fun _ _ => iprop(True)),
-    (fun _ sg => delivery sg validImage digest), (fun _ => snapshotSpec validImage digest),
-    (fun _ _ => iprop(True)), (fun _ => snapshotSpec validImage digest),
-    (fun _ sg => delivery sg validImage digest), (fun _ => downloaded digest)
+    (fun _ sg => delivery sg accept digest), (fun _ => snapshotSpec accept digest),
+    (fun _ _ => iprop(True)), (fun _ => snapshotSpec accept digest),
+    (fun _ sg => delivery sg accept digest), (fun _ => downloaded accept digest)
   iframe Hrun
   isplitr
   · ipureintro; exact ⟨pbSnapshotRequestT_reg, pbSnapshotResponseT_reg, rfl⟩
@@ -86,11 +87,12 @@ theorem serves_snapshot (ics sics : List GoFunc)
 
 /-- A singleton target needs no agreement axiom about delivered messages. -/
 theorem registered_snapshot [hnet : HasExt netExt] [π : NetProtoGS] [σ : NetSlotGS]
-    (a : GoString) (Svc : GrpcSvc GF) (digest : List w8 → List w8)
-    (h : Svc snapshotPath = some (snapshotEntry digest)) :
+    (a : GoString) (Svc : GrpcSvc GF)
+    (accept : Data → Nat → Prop) (digest : List w8 → List w8)
+    (h : Svc snapshotPath = some (snapshotEntry accept digest)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       grpcAddrAt (Gg := hG.goose_globalGS) a Svc ⊢
-      registered [a] validImage digest (some (fun _ => downloaded digest)) := by
+      registered [a] accept digest (some (fun _ => downloaded accept digest)) := by
   simp only [registered]
   iintro ⟨Hdesc, #Ha⟩
   isplitl [Hdesc]
@@ -102,8 +104,8 @@ theorem registered_snapshot [hnet : HasExt netExt] [π : NetProtoGS] [σ : NetSl
   iexists hnet, π, σ
   iapply (grpcStreamEndSvcAt_of_addr (Gg := hG.goose_globalGS) (π := π) (σ := σ)
     a snapshotPath Svc req.wire pbSnapshotResponseT.wire (fun _ _ => iprop(True))
-    (fun _ sg => delivery sg validImage digest) (svcSpec validImage digest a)
-    (fun _ => downloaded digest) h)
+    (fun _ sg => delivery sg accept digest) (svcSpec accept digest a)
+    (fun _ => downloaded accept digest) h)
   iframe Ha
   iintro !> %md %sg
   unfold svcSpec

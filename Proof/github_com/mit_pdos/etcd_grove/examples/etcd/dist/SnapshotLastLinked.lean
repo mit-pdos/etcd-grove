@@ -5,6 +5,7 @@ module
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.ObserveOneVoterLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.SrvHk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentFloor
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BeginGlue
 
 @[expose] public section
 noncomputable section
@@ -113,5 +114,76 @@ theorem snapshotLast_read (Last : Data → IProp GF) (D : Data) (d : mvcc.KBReal
   iintro ⟨-, %hm⟩
   ipureintro
   exact fun T => ⟨h.1 D T rfl rfl, hm (h.2 D rfl)⟩
+
+/-- The authority retained at allocation suffices to strengthen the
+handler's contract. A request needs only the index floor and the
+registered store, even if it observes a later commit than it forced. -/
+theorem accepts_one_voter (hcommit : mvccImage_commit.law (GF := GF))
+    (d : mvcc.KBReal) (hP : ciKeys d.P) (cl : Cluster) (γ : ApplyNames)
+    (π : ApplyPhys) (R Ir : IProp GF) (Q : w64 → IProp GF)
+    (KB : Data → Data → IProp GF) (γt : GName) (Last : Data → IProp GF)
+    (ht : ∀ D, Timeless (Last D)) :
+    let Pk := batchLockInv (γ.withPh π) (metaTMR cl π d.γB d.P Ir Q)
+    □ mvccRegd d ∗ monoNatLbOwn π.q 1 ∗
+      inv cmtN iprop(cmtBodyLast d.γB d.P (mvccW d.gx) Pk KB γt (snapshotLast Last) ∨
+        (crashed ∗ token γt)) ⊢
+    □ acceptsSnapshot d.γB d.P (mvccW d.gx) Pk R (snapshotReady d) restore.oneVoterImage := by
+  intro Pk
+  iintro ⟨#Hr, #Hlb, #Hinv⟩ !>
+  unfold acceptsSnapshot
+  isplitr
+  · iapply snapshotReady_wand hcommit d hP cl γ π R Ir Q $$ [$Hr $Hlb]
+  iintro !>
+  unfold readObservation
+  iright
+  iexists KB, γt, (snapshotLast Last)
+  iframe Hinv
+  isplitr
+  · ipureintro; exact snapshotLast_timeless Last ht
+  iintro !> %D %h HL
+  ihave ⟨HL, %hs⟩ := snapshotLast_read Last D d h $$ HL
+  imodintro
+  iframe HL
+  ipureintro; exact fun _ => hs
+
+/-- Seed the backend before any RPC can arrive. A fresh DB needs no
+members at index zero. A recovered DB must supply its existing record.
+The positive floor is demanded only when making the service available. -/
+theorem snapshotLast_install (hcommit : mvccImage_commit.law (GF := GF))
+    (d : mvcc.KBReal) (hP : ciKeys d.P) (id : w64) (γr : ReadNames) (k0 n0 : Nat)
+    (hc : γr.kv.c0 = W64 0) (hv : γr.raft.raft.vs = [id])
+    (path : GoString) (hn : d.γB.db.ns = dbNs path)
+    (γ : ApplyNames) (π : ApplyPhys) (Ir : IProp GF) (Q : w64 → IProp GF)
+    (Pkh : IProp GF) (Pr : Data → IProp GF) (KB : Data → Data → IProp GF)
+    (Hk Last : Data → IProp GF) (hh : ∀ S, □ Hk S ⊢ srvHk γr k0 n0 d.P S)
+    (ht : ∀ D, Timeless (Last D)) (i0 : Fs.Ino) (γt : GName) (D : Data)
+    (hseed : 0 < uint.nat (metaIdx D) → snapshotMembers D) :
+    let Pk := batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π d.γB d.P Ir Q)
+    let W := mvccW (GF := GF) d.gx
+    srvRaftLogInv γr.raft ∗ Last D ∗ cmtLastLawRLC d.γB d.P W Pkh Pr KB Hk Last ∗
+      cmtFresh d.γB d.P D ∗ (▷ (inoCur d.γB.db (1 : Qp).half.half i0 ∗
+        dbCrashKeep d.γB.db i0 D D ∗ KB D D) ∨ ▷ (crashed ∗ token γt)) ⊢
+    |={⊤ \ ↑(bN.@"rec")}=> cmtInvLastR d.γB d.P W Pk Pkh Pr KB γt Hk ∗
+      □ (□ mvccRegd d -∗ monoNatLbOwn π.q 1 -∗ isBackend d.γB d.P W Pk d.be Pr -∗
+        observedBackend d restore.oneVoterImage) := by
+  intro Pk W
+  iintro ⟨#Hlog, HL, #Hlaw, Hf, Hb⟩
+  ihave #Hnew := snapshotLast_commit d id γr k0 n0 hc hv path hn W Pkh Pr KB Hk Last hh
+    $$ [$Hlog $Hlaw]
+  imod cmtInvLastR_allocNamed d.γB d.P W Pk Pkh Pr i0 KB γt Hk D (snapshotLast Last)
+    (snapshotLast_timeless Last ht) $$ [HL Hf Hb] with ⟨Hinv, #Hnamed⟩
+  · iframe Hnew Hf Hb
+    unfold snapshotLast
+    iframe HL
+    ipureintro; exact hseed
+  imodintro
+  iframe Hinv
+  iintro !> #Hr #Hlb #HB
+  unfold observedBackend
+  iexists Pk, Pr, (snapshotReady d)
+  iframe HB
+  iintro !> %R
+  iapply accepts_one_voter hcommit d hP γr.raft.raft.cl γ π R Ir Q KB γt Last ht
+    $$ [$Hr $Hlb $Hnamed]
 
 end Perennial.EtcdGrove.etcd_dist.Skel
