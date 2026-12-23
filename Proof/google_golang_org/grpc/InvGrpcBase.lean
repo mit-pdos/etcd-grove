@@ -358,7 +358,14 @@ etcd's unary interceptors add `WithValue` links only. Each such context's `cause
 (`cancel` stores `err` when the cause is nil), `Canceled` or `DeadlineExceeded`, and every `Err()` is
 one of them (`TestRunCtxChain`, `TestRunCtxChainUnary`: `context.Cause` of the handler's context once
 the call ends is `context.Canceled`). And (#94 batch S, 2026-12-16, ledger) it is a `*valueCtx`,
-`*cancelCtx` or `*timerCtx` (`grpcSrvCtxTy`, whose docstring has the evidence). -/
+`*cancelCtx` or `*timerCtx` (`grpcSrvCtxTy`, whose docstring has the evidence).
+For forwarding (#102), `metadata.outgoingCtxOkC` records the outgoing-key lookup along
+the whole parent chain. The transports install incoming metadata at a distinct key.
+The pinned server layers do not install outgoing metadata. This holds for the context
+`Serve` hands to the chain. Values an interceptor installs in its own derived context
+are governed by that interceptor’s contract. See `TestRunCtxChainUnary`
+in `examples/premisefix/streamctx` and `notes/axiom-review/pinS-srvctx.md` for both
+transports, the supported context constructors, and the scope of the check. -/
 def grpcRunCtx (ci : GoInterfaceOk) : IProp GF :=
   iprop((□ ∀ (n : GoString) (x : val) (Φ : val → IProp GF), ⌜etcdPkgPrefix <+: n⌝ →
     ▷ Φ #GoInterface.nil -∗
