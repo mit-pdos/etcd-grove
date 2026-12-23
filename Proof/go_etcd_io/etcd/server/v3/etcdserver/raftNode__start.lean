@@ -179,8 +179,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       iframe
       ipureintro; right; exact ⟨rfl, hp0⟩
     wp_for HI
-    wp_auto_lc 4
-    wp_apply HReady as %rc #Hrc
+    wp_apply (lc := 4) HReady as %rc #Hrc
     wp_apply_core chan.wp_select_blocking_nil
     -- `<-r.ticker.C`: a tick
     iapply BigAndL.bigAndL_cons.2
@@ -1073,8 +1072,6 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               inext
               iintro HS
               (try wp_auto)
-              wp_auto
-              wp_auto
               -- `r.Advance()`: the snapshot clause, the driver at `A'`
               ihave HAdvS' := HAdvS $$ %L' %A' %es %p' %l
               wp_apply HAdvS' $$ [$Hbusy $Hrcpt $Hcert $Hrun] as ⟨Hdrv, Hrun, #Hfl⟩
@@ -1124,8 +1121,6 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             wp_apply wp_notify2_send2 γnc nc _ _ $$ [$Hncb $Hnsnd] as Hnsnd
             cases cc
             · wp_auto
-              wp_auto
-              wp_auto
               -- `r.Advance()`: the snapshot clause, the driver at `A'`
               ihave HAdvS' := HAdvS $$ %L' %A' %es %p' %l
               wp_apply HAdvS' $$ [$Hbusy $Hrcpt $Hcert $Hrun] as ⟨Hdrv, Hrun, #Hfl⟩
@@ -1865,8 +1860,6 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             iintro HS
             (try wp_auto)
             -- `r.Advance()`: the driver moves to `L' ++ ce`
-            wp_auto
-            wp_auto
             -- (D43 M3) the view after the batch: no conf entry, the loop's own
             ihave Hcv' := rnCfgAt_back_false γ E.γr.raft _ L' ce Hnm HidxOk.2 Hcc.symm $$ [$Hrok $HLb $Hkeep]
             ihave HAdv' := HAdv $$ %L' %ce %es %p'
@@ -1929,8 +1922,6 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               iintro HS
               (try wp_auto)
               -- `r.Advance()`: the driver moves to `L' ++ ce`
-              wp_auto
-              wp_auto
               -- (D43 M3) the view after the batch: the second send's, or the loop's own (static)
               ihave Hcv' := rnCfgAt_back_true γ L' ce Hcc.symm $$ [$Hkeep $HRr]
               ihave HAdv' := HAdv $$ %L' %ce %es %p'
@@ -2007,8 +1998,6 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           cases cc
           · wp_auto
             -- `r.Advance()`: the driver moves to `L' ++ ce`
-            wp_auto
-            wp_auto
             -- (D43 M3) the view after the batch: no conf entry, the loop's own
             ihave Hcv' := rnCfgAt_back_false γ E.γr.raft _ L' ce Hnm HidxOk.2 Hcc.symm $$ [$Hrok $HLb $Hkeep]
             ihave HAdv' := HAdv $$ %L' %ce %es %p'
@@ -2065,8 +2054,6 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               iintro ⟨-, HRr⟩
               wp_auto
               -- `r.Advance()`: the driver moves to `L' ++ ce`
-              wp_auto
-              wp_auto
               -- (D43 M3) the view after the batch: the second send's, or the loop's own (static)
               ihave Hcv' := rnCfgAt_back_true γ L' ce Hcc.symm $$ [$Hkeep $HRr]
               ihave HAdv' := HAdv $$ %L' %ce %es %p'
