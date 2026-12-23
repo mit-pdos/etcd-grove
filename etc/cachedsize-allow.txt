@@ -1255,3 +1255,10 @@ spec Proof/google_golang_org/protobuf/proto/PbMarshalErrWp.lean wp_modelMarshalE
 # append reads are refreshed (their permFresh, the append's premise); a cached size has the same premise and its own cache fresh.
 spec Spec/go_etcd_io/etcd/api/v3/authpb/Role__PbModelAppend.lean Role.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/authpb/Role__PbModelSize.lean Role.PbModelSize.spec 1
+# authpb.User (bytes name, password; repeated roles; sub-message UserAddOptions; landing B2 of #91, 2026-12-23): AuthUserAddRequest's
+# nested argument; `proto.MarshalUser` calls Size uncached just before the cached append.
+spec Proof/go_etcd_io/etcd/api/v3/authpb/PbUserCodecOk.lean authUserAppend_ownP 1
+spec Proof/go_etcd_io/etcd/api/v3/authpb/User__PbModelSize.lean User.PbModelSize.wp_proofCore 1
+spec Spec/go_etcd_io/etcd/api/v3/authpb/User__PbModelAppend.lean User.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/authpb/User__PbModelSize.lean User.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/authpb/User__PbModelSize.lean User.PbModelSize.specOwned 1
