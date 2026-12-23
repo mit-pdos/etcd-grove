@@ -26,7 +26,7 @@ func checkRetired(ctx context.Context, cli *clientv3.Client, key []byte, created
 // Call the server handlers directly over the contest's networked client.
 func Check(ctx context.Context, cli *clientv3.Client, lease int64) bool {
 	locks := v3lock.NewLockServer(cli)
-	l, err := locks.Lock(ctx, &lpb.LockRequest{Name: []byte("api/mutex"), Lease: lease})
+	l, err := locks.Lock(ctx, &lpb.LockRequest{Name: []byte("locks/api/mutex"), Lease: lease})
 	if err != nil {
 		return false
 	}
@@ -48,16 +48,26 @@ func Check(ctx context.Context, cli *clientv3.Client, lease int64) bool {
 
 func checkElection(ctx context.Context, cli *clientv3.Client, lease int64) bool {
 	e := v3election.NewElectionServer(cli)
-	name := []byte("api/election")
+	name := []byte("locks/api/election")
 	won, err := e.Campaign(ctx, &epb.CampaignRequest{Name: name, Lease: lease, Value: []byte("first")})
 	if err != nil {
 		return false
 	}
-	if _, err := e.Proclaim(ctx, &epb.ProclaimRequest{Leader: won.Leader, Value: []byte("second")}); err != nil {
+	p, err := e.Proclaim(ctx, &epb.ProclaimRequest{Leader: won.Leader, Value: []byte("second")})
+	if err != nil {
 		return false
 	}
-	if _, err := e.Leader(ctx, &epb.LeaderRequest{Name: name}); err != nil {
+	cur, err := e.Leader(ctx, &epb.LeaderRequest{Name: name})
+	if err != nil {
 		return false
+	}
+	// Check the exact write we proclaimed. Another leader or a later
+	// update makes this trial inconclusive.
+	if string(cur.Kv.Key) != string(won.Leader.Key) || cur.Kv.ModRevision != p.Header.Revision {
+		return false
+	}
+	if string(cur.Kv.Value) != "second" {
+		panic("dist locks: leader did not return the proclaimed value")
 	}
 	if _, err := e.Resign(ctx, &epb.ResignRequest{Leader: won.Leader}); err != nil {
 		return false

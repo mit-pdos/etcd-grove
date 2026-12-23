@@ -46,14 +46,14 @@ theorem Check.wp_proof [π : NetProtoGS]
   · iPkgInit
   wp_auto
   wp_apply v3lock.NewLockServer.wp_proof c $$ [$Pl] as %sv #Hsv
-  wp_apply wp_string_to_bytes go!"api/mutex" as %nsl ⟨Hnsl, -⟩
+  wp_apply wp_string_to_bytes go!"locks/api/mutex" as %nsl ⟨Hnsl, -⟩
   ipersist Hnsl
   generalize «$a1_ptr» = req at *
   iStructNamed «$a1»
   ipersist Name
   ipersist Lease
   wp_apply v3lock.LockServer.wp_LockNetwork sv c req eps t V Γ γ hγ hauth hlm hls
-    hkeep hne nsl go!"api/mutex" lease ctx cs (3 * 2 ^ 19)
+    hkeep hne nsl go!"locks/api/mutex" lease ctx cs (3 * 2 ^ 19)
     $$ [$Pl $Hlt $Hsv $Hcl $Hnp $Hm $Ht $HKR $Hinv $H1 $Name $Hnsl $Lease $Hctx $Hmd]
     as %resp %err ⟨Hlt, Hlock⟩
   · ipureintro; exact ⟨v3rpc.etcdMaxRequestBytesOk_default, by unfold v3rpc.grpcRecvBytesOk; decide⟩
@@ -76,7 +76,7 @@ theorem Check.wp_proof [π : NetProtoGS]
   ipersist Key
   ipersist Hksl
   ihave ⟨%kv, #Hkv, #Hget⟩ :=
-    releasePointClient_of_new c eps (tableWEnv Γ eps t V) Γ hauth γ hγ (go!"api/mutex" ++ go!"/") (by simp)
+    releasePointClient_of_new c eps (tableWEnv Γ eps t V) Γ hauth γ hγ (go!"locks/api/mutex" ++ go!"/") (by simp)
     $$ [$Hpkg $Hcl $Hnp $Hm $Hinv]
   wp_auto
   wp_apply wp_bytes_to_string v.Key' key DFrac.discard $$ [$Hksl] as -
@@ -109,7 +109,7 @@ theorem Check.wp_proof [π : NetProtoGS]
   ipersist KeyU
   have hsize : v3rpc.grpcRecvBytesOk (v3rpc.etcdMaxRecvMsgSize (3 * 2 ^ 19)) key := by
     rw [heq]
-    exact (sessionKey_recv go!"api/mutex" id _ (by decide)).2
+    exact (sessionKey_recv go!"locks/api/mutex" id _ (by decide)).2
   wp_apply v3lock.LockServer.wp_UnlockNetwork sv c req2 v.Key' key ctx cs (3 * 2 ^ 19)
     eps (tableWEnv Γ eps t V) Γ hauth γ hγ (hdel key) created Hpos
     $$ [$Pl $Hlt $Hsv $Hcl $Hnp $Hm $Hinv $Hlo $KeyU $Hksl $Hctx $Hmd]
@@ -125,7 +125,7 @@ theorem Check.wp_proof [π : NetProtoGS]
     iapply HΦ
     iframe Hlt
   subst uerr
-  ihave ⟨%Hle, #Hr, Hno⟩ := unlock_retired γ (go!"api/mutex" ++ go!"/") key created m $$ Ha
+  ihave ⟨%Hle, #Hr, Hno⟩ := unlock_retired γ (go!"locks/api/mutex" ++ go!"/") key created m $$ Ha
   wp_auto
   wp_apply checkRetired.wp_proof γ c kv ctx cs v.Key' _ key created m.revision hp hlen Hle
     $$ [$Hpkg $Hlt $Hctx $Hmd $Hksl $Hkv $Hget $Hr $Hno] as %ok Hlt

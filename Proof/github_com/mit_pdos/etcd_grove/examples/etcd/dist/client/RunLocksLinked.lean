@@ -93,7 +93,7 @@ local macro "finishLocksSessions" : tactic => `(tactic| (
   finishLocksClient
 ))
 
-set_option maxHeartbeats 5500000 in
+set_option maxHeartbeats 4200000 in
 /-- Conditional safety of the translated RunLocks body. The equal-ID branch
 returns before allocating the two contests. In the distinct-ID branch both
 sessions race on each prefix. Each successful handoff checks both fences
