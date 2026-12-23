@@ -1003,6 +1003,9 @@ public import Proof.net.http.Axioms
 public import Perennial.Proof.time.Link
 public import Proof.google_golang_org.protobuf.proto.MarshalIRRCodecLinked
 public import Proof.go_etcd_io.etcd.api.v3.authpb.PbRoleLinked
+public import Proof.go_etcd_io.etcd.api.v3.authpb.PbUserCodecOkLinked
+public import Proof.google_golang_org.protobuf.proto.MarshalPbOwnedM
+public import Proof.google_golang_org.protobuf.proto.UnmarshalPbReuse
 public import Proof.net.http.WitTransport
 public import Proof.github_com.xiang90.probing.NewHandlerWit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.LessorDomainLinked
@@ -2595,17 +2598,9 @@ theorem proto.wp_MarshalRole :
     proto.MarshalRole.spec (GF := GF) (hG := hG) :=
   proto.MarshalRole.wp_proof proto.wp_modelOfTyped proto.growcap.wp_proof Role.wp_PbModelSize Role.wp_PbModelAppend Role.wp_PbModelIsInit Role.wp_PbModelIsNil
 
-theorem proto.wp_MarshalUser :
-    proto.MarshalUser.spec (GF := GF) (hG := hG) :=
-  proto.MarshalUser.wp_proof
-
 theorem proto.wp_UnmarshalRole :
     proto.UnmarshalRole.spec (GF := GF) (hG := hG) :=
   proto.UnmarshalRole.wp_proof proto.wp_modelOfTyped Role.wp_PbModelUnmarshal
-
-theorem proto.wp_UnmarshalUser :
-    proto.UnmarshalUser.spec (GF := GF) (hG := hG) :=
-  proto.UnmarshalUser.wp_proof
 
 theorem schema.wp_UnsafeReadConsistentIndexRaftTerm :
     schema.UnsafeReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG) :=
@@ -2659,21 +2654,9 @@ theorem schema.authReadTx.wp_RLock :
     schema.authReadTx.RLock.spec (GF := GF) (hG := hG) :=
   schema.authReadTx.RLock.wp_proof
 
-theorem schema.wp_unsafeGetAllUsers :
-    schema.unsafeGetAllUsers.spec (GF := GF) (hG := hG) :=
-  schema.unsafeGetAllUsers.wp_proof proto.wp_UnmarshalUser
-
-theorem schema.authReadTx.wp_UnsafeGetAllUsers :
-    schema.authReadTx.UnsafeGetAllUsers.spec (GF := GF) (hG := hG) :=
-  schema.authReadTx.UnsafeGetAllUsers.wp_proof schema.wp_unsafeGetAllUsers
-
 theorem schema.authReadTx.wp_RUnlock :
     schema.authReadTx.RUnlock.spec (GF := GF) (hG := hG) :=
   schema.authReadTx.RUnlock.wp_proof
-
-theorem schema.authBackend.wp_GetAllUsers :
-    schema.authBackend.GetAllUsers.spec (GF := GF) (hG := hG) :=
-  schema.authBackend.GetAllUsers.wp_proof schema.authBackend.wp_ReadTx schema.authReadTx.wp_RLock schema.authReadTx.wp_UnsafeGetAllUsers schema.authReadTx.wp_RUnlock
 
 theorem schema.wp_unsafeGetRole :
     schema.unsafeGetRole.spec (GF := GF) (hG := hG) :=
@@ -2687,18 +2670,6 @@ theorem schema.authBackend.wp_GetRole :
     schema.authBackend.GetRole.spec (GF := GF) (hG := hG) :=
   schema.authBackend.GetRole.wp_proof schema.authBackend.wp_ReadTx schema.authReadTx.wp_RLock schema.authReadTx.wp_UnsafeGetRole schema.authReadTx.wp_RUnlock
 
-theorem schema.wp_unsafeGetUser :
-    schema.unsafeGetUser.spec (GF := GF) (hG := hG) :=
-  schema.unsafeGetUser.wp_proof proto.wp_UnmarshalUser
-
-theorem schema.authReadTx.wp_UnsafeGetUser :
-    schema.authReadTx.UnsafeGetUser.spec (GF := GF) (hG := hG) :=
-  schema.authReadTx.UnsafeGetUser.wp_proof schema.wp_unsafeGetUser
-
-theorem schema.authBackend.wp_GetUser :
-    schema.authBackend.GetUser.spec (GF := GF) (hG := hG) :=
-  schema.authBackend.GetUser.wp_proof schema.authBackend.wp_ReadTx schema.authReadTx.wp_RLock schema.authReadTx.wp_UnsafeGetUser schema.authReadTx.wp_RUnlock
-
 theorem schema.authBatchTx.wp_UnsafeDeleteRole :
     schema.authBatchTx.UnsafeDeleteRole.spec (GF := GF) (hG := hG) :=
   schema.authBatchTx.UnsafeDeleteRole.wp_proof
@@ -2707,25 +2678,13 @@ theorem schema.authBatchTx.wp_UnsafeDeleteUser :
     schema.authBatchTx.UnsafeDeleteUser.spec (GF := GF) (hG := hG) :=
   schema.authBatchTx.UnsafeDeleteUser.wp_proof
 
-theorem schema.authBatchTx.wp_UnsafeGetAllUsers :
-    schema.authBatchTx.UnsafeGetAllUsers.spec (GF := GF) (hG := hG) :=
-  schema.authBatchTx.UnsafeGetAllUsers.wp_proof schema.wp_unsafeGetAllUsers
-
 theorem schema.authBatchTx.wp_UnsafeGetRole :
     schema.authBatchTx.UnsafeGetRole.spec (GF := GF) (hG := hG) :=
   schema.authBatchTx.UnsafeGetRole.wp_proof schema.wp_unsafeGetRole
 
-theorem schema.authBatchTx.wp_UnsafeGetUser :
-    schema.authBatchTx.UnsafeGetUser.spec (GF := GF) (hG := hG) :=
-  schema.authBatchTx.UnsafeGetUser.wp_proof schema.wp_unsafeGetUser
-
 theorem schema.authBatchTx.wp_UnsafePutRole :
     schema.authBatchTx.UnsafePutRole.spec (GF := GF) (hG := hG) :=
   schema.authBatchTx.UnsafePutRole.wp_proof proto.wp_MarshalRole
-
-theorem schema.authBatchTx.wp_UnsafePutUser :
-    schema.authBatchTx.UnsafePutUser.spec (GF := GF) (hG := hG) :=
-  schema.authBatchTx.UnsafePutUser.wp_proof proto.wp_MarshalUser
 
 theorem schema.wp_unsafeReadAuthEnabled :
     schema.unsafeReadAuthEnabled.spec (GF := GF) (hG := hG) :=
@@ -4923,6 +4882,14 @@ theorem probing.wp_NewProber :
     probing.NewProber.spec (GF := GF) (hG := hG) :=
   probing.NewProber.wp_proof
 
+theorem proto.wp_MarshalUser :
+    proto.MarshalUser.spec (GF := GF) (hG := hG) :=
+  proto.MarshalUser.wp_proof proto.MarshalPbOwnedM.wp_proof pbAuthUserC_codecOk_linked pbAuthUserOAt_marshalOk_linked
+
+theorem proto.wp_UnmarshalUser :
+    proto.UnmarshalUser.spec (GF := GF) (hG := hG) :=
+  proto.UnmarshalUser.wp_proof proto.UnmarshalPbReuse.wp_proof pbAuthUserC_codecOk_linked pbAuthUserC_ownedOk_linked
+
 theorem rafthttp.peerStatus.wp_activeSince :
     rafthttp.peerStatus.activeSince.spec (GF := GF) (hG := hG) :=
   rafthttp.peerStatus.activeSince.wp_proof
@@ -5022,6 +4989,42 @@ theorem schema.wp_ReadLeasePrimaryClaim :
 theorem schema.wp_ReadStorageVersion :
     schema.ReadStorageVersion.spec (GF := GF) (hG := hG) :=
   schema.ReadStorageVersion.wp_proof schema.wp_UnsafeReadStorageVersion
+
+theorem schema.wp_unsafeGetAllUsers :
+    schema.unsafeGetAllUsers.spec (GF := GF) (hG := hG) :=
+  schema.unsafeGetAllUsers.wp_proof proto.wp_UnmarshalUser
+
+theorem schema.authReadTx.wp_UnsafeGetAllUsers :
+    schema.authReadTx.UnsafeGetAllUsers.spec (GF := GF) (hG := hG) :=
+  schema.authReadTx.UnsafeGetAllUsers.wp_proof schema.wp_unsafeGetAllUsers
+
+theorem schema.authBackend.wp_GetAllUsers :
+    schema.authBackend.GetAllUsers.spec (GF := GF) (hG := hG) :=
+  schema.authBackend.GetAllUsers.wp_proof schema.authBackend.wp_ReadTx schema.authReadTx.wp_RLock schema.authReadTx.wp_UnsafeGetAllUsers schema.authReadTx.wp_RUnlock
+
+theorem schema.wp_unsafeGetUser :
+    schema.unsafeGetUser.spec (GF := GF) (hG := hG) :=
+  schema.unsafeGetUser.wp_proof proto.wp_UnmarshalUser
+
+theorem schema.authReadTx.wp_UnsafeGetUser :
+    schema.authReadTx.UnsafeGetUser.spec (GF := GF) (hG := hG) :=
+  schema.authReadTx.UnsafeGetUser.wp_proof schema.wp_unsafeGetUser
+
+theorem schema.authBackend.wp_GetUser :
+    schema.authBackend.GetUser.spec (GF := GF) (hG := hG) :=
+  schema.authBackend.GetUser.wp_proof schema.authBackend.wp_ReadTx schema.authReadTx.wp_RLock schema.authReadTx.wp_UnsafeGetUser schema.authReadTx.wp_RUnlock
+
+theorem schema.authBatchTx.wp_UnsafeGetAllUsers :
+    schema.authBatchTx.UnsafeGetAllUsers.spec (GF := GF) (hG := hG) :=
+  schema.authBatchTx.UnsafeGetAllUsers.wp_proof schema.wp_unsafeGetAllUsers
+
+theorem schema.authBatchTx.wp_UnsafeGetUser :
+    schema.authBatchTx.UnsafeGetUser.spec (GF := GF) (hG := hG) :=
+  schema.authBatchTx.UnsafeGetUser.wp_proof schema.wp_unsafeGetUser
+
+theorem schema.authBatchTx.wp_UnsafePutUser :
+    schema.authBatchTx.UnsafePutUser.spec (GF := GF) (hG := hG) :=
+  schema.authBatchTx.UnsafePutUser.wp_proof proto.wp_MarshalUser
 
 theorem serverVersionAdapter.wp_GetDowngradeInfo :
     serverVersionAdapter.GetDowngradeInfo.spec (GF := GF) (hG := hG) :=

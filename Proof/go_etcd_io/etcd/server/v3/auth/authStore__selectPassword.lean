@@ -79,7 +79,7 @@ theorem auth.authStore.selectPassword.wp_proof
         unfold selectPwOk selectPwBytes
         have hc : password ≠ [] ∧ ([] : GoString) = [] := ⟨by simp_all, rfl⟩
         rw [if_pos hc, if_pos hc]
-        refine ⟨⟨?_, ?_⟩, fun h hh' => by cases hh', fun _ => by simp⟩
+        refine ⟨⟨?_, ?_⟩, fun h hh' => (by cases hh'), fun _ => by simp⟩
         · intro h; rw [Hei.1] at h; cases h
         · intro h; omega
       · imod ownSlice_persist h _ _ $$ Hh with #Hh
@@ -89,7 +89,7 @@ theorem auth.authStore.selectPassword.wp_proof
         unfold selectPwOk selectPwBytes
         have hc : password ≠ [] ∧ ([] : GoString) = [] := ⟨by simp_all, rfl⟩
         rw [if_pos hc, if_pos hc]
-        exact ⟨⟨fun _ => Hcond.1, fun _ => Hnil⟩, fun h hh' => by cases hh', fun _ => by have := Hh60.2; omega⟩
+        exact ⟨⟨fun _ => Hcond.1, fun _ => Hnil⟩, fun h hh' => (by cases hh'), fun _ => by have := Hh60.2; omega⟩
     · -- decoded
       have hh := Hif
       try wp_auto

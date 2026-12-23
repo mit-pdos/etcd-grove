@@ -24,14 +24,14 @@ schema_UnsafeUpdateConsistentIndexForce: schema_unsafeUpdateConsistentIndex
 schema_UnsafeUpdateConsistentIndexRaftTerm: binary_bigEndian__PutUint64
 # schema's auth backend, the read side (server/storage/schema/auth.go, auth_users.go, auth_roles.go;
 # the auth plan's S1, 2026-10-23), see etcdserver/InvAuthBackend.lean. The trust boundary:
-# proto.Unmarshal on authpb.User (on authpb.Role, proved over its generated codec: #91 landing B2, 2026-12-23).
+# proto.Unmarshal on authpb.User and authpb.Role, proved over their generated codecs (#91 landing B2, 2026-12-23).
 # bytes.Equal is Perennial's. Not linked: authReadTx.UnsafeGetAllRoles (a range of a non-safe bucket:
 # only a batch transaction may do it, nonissues/etcd-auth-readtx-getallroles-panics.md). The walk and
 # the write side (auth-schema-srv A5, 2026-11-17): unsafeGetAllUsers, unsafeGetAllRoles, the
 # batch-transaction methods and the backend's BatchTx/ForceCommit/CreateAuthBuckets/GetAllUsers/
-# GetAllRoles, over the contracts' callee triples; the trust boundary adds proto.Marshal on
-# authpb.User (authpb.Role's proved, as its Unmarshal).
-proto_UnmarshalUser:
+# GetAllRoles, over the contracts' callee triples; with proto.Marshal on
+# authpb.User and authpb.Role (proved, as their Unmarshal).
+proto_UnmarshalUser: =proto.UnmarshalPbReuse.wp_proof =pbAuthUserC_codecOk_linked =pbAuthUserC_ownedOk_linked
 proto_UnmarshalRole: proto_modelOfTyped =Role.wp_PbModelUnmarshal
 schema_unsafeReadAuthEnabled:
 schema_unsafeReadAuthRevision: binary_bigEndian__Uint64
@@ -46,7 +46,7 @@ schema_authReadTx__RUnlock:
 schema_authBackend__ReadTx:
 schema_authBackend__GetUser: schema_authBackend__ReadTx schema_authReadTx__RLock schema_authReadTx__UnsafeGetUser schema_authReadTx__RUnlock
 schema_authBackend__GetRole: schema_authBackend__ReadTx schema_authReadTx__RLock schema_authReadTx__UnsafeGetRole schema_authReadTx__RUnlock
-proto_MarshalUser:
+proto_MarshalUser: =proto.MarshalPbOwnedM.wp_proof =pbAuthUserC_codecOk_linked =pbAuthUserOAt_marshalOk_linked
 proto_MarshalRole: proto_modelOfTyped =proto.growcap.wp_proof =Role.wp_PbModelSize =Role.wp_PbModelAppend =Role.wp_PbModelIsInit =Role.wp_PbModelIsNil
 schema_unsafeGetAllUsers: proto_UnmarshalUser
 schema_unsafeGetAllRoles: proto_UnmarshalRole
