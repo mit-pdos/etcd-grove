@@ -1250,13 +1250,20 @@ spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppen
 spec Proof/google_golang_org/protobuf/proto/PbMarshalErrOk.lean PbAppendErr 1
 spec Proof/google_golang_org/protobuf/proto/PbMarshalErrOk.lean PbMarshalErrOk 1
 spec Proof/google_golang_org/protobuf/proto/PbMarshalErrWp.lean wp_modelMarshalErr_pb 1
-# authpb.Role (bytes Name, repeated authpb.Permission; landing B2 of #91, 2026-12-23): AuthRoleGetResponse's nested argument on an
-# owned message. Its only caller, proto.MarshalRole, sizes it uncached just before the cached append, so the frozen permissions the
-# append reads are refreshed (their permFresh, the append's premise); a cached size has the same premise and its own cache fresh.
+# (landing B2 of #91, 2026-12-23; the seven lines below approved by coordinator-E, #91 7993879213)
+# authpb.Role (bytes Name, repeated authpb.Permission): AuthRoleGetResponse's nested argument on an owned message. The two lines are
+# Role's methods' specs. Append: a cached append takes the frozen permissions' permFresh as a premise. Size: a cached size takes the
+# same and its own cache fresh. Their uncached pass: proto.MarshalRole, their only caller, first calls Role.PbModelSize(false), whose
+# post gives the permissions' permFresh, and its two cached appends (into nil, and into the preallocated buffer) take that one.
 spec Spec/go_etcd_io/etcd/api/v3/authpb/Role__PbModelAppend.lean Role.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/authpb/Role__PbModelSize.lean Role.PbModelSize.spec 1
-# authpb.User (bytes name, password; repeated roles; sub-message UserAddOptions; landing B2 of #91, 2026-12-23): AuthUserAddRequest's
-# nested argument; `proto.MarshalUser` calls Size uncached just before the cached append.
+# authpb.User (bytes Name, Password; repeated string Roles; sub-message Options, a UserAddOptions): AuthUserAddRequest's nested argument.
+# User.PbModelSize.spec (a frozen user) takes the user's authUserFresh if cached; User.PbModelSize.specOwned and User.PbModelAppend.spec
+# read Options' cache only under its freshness (authUserSubFresh, a premise if cached), the owned size also its own cache equal to its size;
+# User.PbModelSize.wp_proofCore is the one proof of the two size specs, with the same premise. authUserAppend_ownP is the cached append on
+# an owned user under authUserOwnPFresh (ownCFresh), for User's PbOwnedOk/PbOwnedMarshalOk. Their uncached pass: proto.MarshalUser marshals
+# through proto.MarshalPbOwnedM.spec (wp_marshalPbOwnedM, PbOwnedWp.lean), where PbOwnedOk's PbModelSize(false), run just before, is the
+# only producer of the ownCFresh the cached append needs (PbCacheFresh.lean's list, PbOwnedMarshalOk's entry).
 spec Proof/go_etcd_io/etcd/api/v3/authpb/PbUserCodecOk.lean authUserAppend_ownP 1
 spec Proof/go_etcd_io/etcd/api/v3/authpb/User__PbModelSize.lean User.PbModelSize.wp_proofCore 1
 spec Spec/go_etcd_io/etcd/api/v3/authpb/User__PbModelAppend.lean User.PbModelAppend.spec 1
