@@ -67261,11 +67261,16 @@ A nested transaction has no cache action in the switch.
 
 The proxy shallow-copies each top-level RangeRequest in the chosen
 branch. Its state and size cache would normally be protected by the
-protobuf invariant. Instead, wp_proto_Unmarshal_proxyTxn takes the
+protobuf invariant. Instead, txnHandlerRequest_codecOkE takes the
 owned result of decoding and freezes the complete struct for these
 ranges. It produces both txnAt for forwarding and copiesAt for the
 copy. This requires a private incoming request, before any other
-user can mutate the runtime fields. The proxy's standard gRPC
-registration has yet to be connected to this decoder. The handler
-proofs do not establish a cache-hit guarantee or verify the LRU and
-interval tree.
+user can mutate the runtime fields.
+
+The gRPC proof uses the client's wire format and send predicate.
+On receipt, kvProxy.wp_Txn_recv uses the request resources from the
+codec. txnMethod connects the generated _KV_Txn_Handler with no
+interceptors to that method, given txnServiceCalls for the outgoing
+client, cache, metrics and response. The service still needs those
+contracts instantiated and a listener. There is no cache-hit guarantee
+or proof of the LRU and interval tree.

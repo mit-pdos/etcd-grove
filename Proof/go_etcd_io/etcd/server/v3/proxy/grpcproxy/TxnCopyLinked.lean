@@ -1,7 +1,7 @@
 /- The proxy shallow-copies top-level Range requests. Keep the struct intact
    from decoding to the copy, including the two protobuf runtime fields. -/
 module
-public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.TxnDecodeStateLinked
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.TxnDecoderLinked
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.TxnCopy
 @[expose] public section
 noncomputable section
@@ -191,30 +191,5 @@ theorem txnReqDecSt_copies (l : Loc) (t : TxnReqC) (E : CoPset)
       subst qs
       iexact CT
 
-
-/-- The proxy needs the transaction's wire model for forwarding and whole
-range structs for cache insertion. Obtain both before exposing the request
-to any code that could update the protobuf runtime fields. -/
-theorem wp_proto_Unmarshal_proxyTxn [go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
-    [models_lab.pbcodec.Assumptions] [google_golang_org.protobuf.proto.Assumptions]
-    (l : Loc) (b : GoSlice) (dq : DFrac) (bs : List w8) (m : TxnModel) (c : TxnReqC)
-    (he : txnReqEncU m bs) (hd : txnReqDecodeC bs = some c) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ b ↦*{dq} bs ∗
-        l ↦ (zero_val etcdserverpb.TxnRequest) }}
-      (App (App (Val (@! google_golang_org.protobuf.proto.Unmarshal)) (Val #b))
-        (Val #(interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l)))
-    {{ (err : GoInterface), RET #err; b ↦*{dq} bs ∗
-        ⌜err = GoInterface.nil ∧ txnReqUfNil c ∧ txnWireOk c ∧ (txnWire c).toModel = m⌝ ∗
-        txnAt (txnReqDepth c) l (txnWire c).cmps (txnWire c).thenOps (txnWire c).elseOps ∗
-        copiesAt l (txnWire c).thenOps (txnWire c).elseOps }} := by
-  have hf := txnReqEncU_wire he hd
-  wp_start_folded as ⟨Hb, Hl⟩
-  iapply wp_fupd
-  wp_apply (proto.Unmarshal.wp_proofDecSt l b dq bs c hd) $$ [$Hb $Hl] as %err ⟨Hb, %herr, Hst⟩
-  imod txnReqDecSt_copies l c ⊤ (txnReqDecodeC_valid hd) hf.2.1 $$ Hst with H
-  imodintro
-  iapply HΦ
-  iframe Hb H
-  ipureintro; exact ⟨herr, hf⟩
 
 end Perennial.EtcdGrove.grpcproxy
