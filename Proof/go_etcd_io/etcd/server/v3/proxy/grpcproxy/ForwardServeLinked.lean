@@ -47,9 +47,13 @@ private theorem invalidateWrite (c : GoInterfaceOk) (o : OpFull) :
   iintro #H
   icases H with ⟨#Hi, #Hs⟩
   iexists iprop(True), iprop(True)
-  iframe Hs
-  iintro %k %e !> %K ⟨-, Hk, He⟩ HK
-  iapply Hi $$ %k %e %o.key %o.base.rangeEnd [$Hk $He] HK
+  isplitr
+  · itrivial
+  isplitr
+  · iintro %k %e !> %K ⟨-, Hk, He⟩ HK
+    iapply Hi $$ %k %e %o.key %o.base.rangeEnd [$Hk $He] HK
+  iintro !> %K ⟨-, Ht⟩ HK
+  iapply Hs $$ Ht HK
 
 /-- The member is a regular KV service. Restrictions on the proxy's
 incoming requests do not restrict the member's other clients. -/

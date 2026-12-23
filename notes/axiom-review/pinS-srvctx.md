@@ -69,3 +69,45 @@ Spans: pinning the span `TagRPC` stores would need the tracer's (etcd's SDK or n
 ## NEW trusted entries
 
 None. No new axioms, opaques or `sorry`.
+
+## Forwarded unary calls (#102, 2026-12-23)
+
+A client may wrap the unary run context for a retry. The Go implementation
+of `context.value` (go1.27.3, context/context.go lines 776–802) can traverse
+the parents of the built-in wrappers directly. A contract for a single
+call to `ctx.Value` leaves that traversal unspecified. The added conjunct
+`metadata.outgoingCtxOkC ci` in `grpcRunCtx` supplies the chain fact and
+a model of the outgoing metadata. It leaves that model existential.
+
+The guarantee is about the context that Serve hands the chain. An
+interceptor that constructs a child context must justify its own additions.
+For the existing transports the argument is as follows.
+
+1. grpc-go v1.84.0 starts from Background or the HTTP request context
+   (server.go lines 1024 and 1152). The default HTTP/2 path uses the Go
+   server's base, connection and stream contexts (net/http/server.go
+   lines 3562–3572 and 1953, net/http/internal/http2/server.go lines 394
+   and 2087). The constructors above preserve lookup through the parents.
+2. The transport adds cancellation or timeout and uses NewIncomingContext
+   (internal/transport/http2_server.go lines 536–545 and handler_server.go
+   lines 395–413). In metadata/metadata.go lines 230–262, 332 and 363 the
+   incoming and outgoing keys are distinct private types. The incoming
+   value cannot satisfy the outgoing lookup.
+3. The connection, peer, server and stream wrappers add values at other
+   keys (server.go lines 1072–1076, 1538–1539, 1575–1590, 1306 and 1429).
+   No step installs outgoing metadata. See also models/grpc/server.go
+   lines 983, 991, 1298, 1316, 1187 and 1248 and model_transport.go
+   lines 1154–1160. The absent case uses no ownership of a metadata map.
+4. The generated Range handler passes the run to its unary chain (etcd
+   3a7049410881, etcdserverpb/rpc_grpc.pb.go lines 217–232). Prometheus
+   v1.1.0 reporter.go lines 84–85 and 130 keeps the context, and otelgrpc
+   v0.71.0 stats_handler.go lines 95–96 and 145–162 adds no outgoing key.
+
+`examples/premisefix/streamctx.TestRunCtxChainUnary` checks all 16 choices
+of TCP Serve or HTTP/2 ServeHTTP, Prometheus unary interceptor, otelgrpc
+stats and deadline. A client probe arrives as incoming metadata. Each
+chain consists of value, cancel and timer wrappers up to Background and
+has no outgoing key. A positive control using NewOutgoingContext observes
+rawMD and reads the marker back. The check covers the pinned configurations.
+It does not establish ownership by reflection or cover custom HTTP base
+contexts and arbitrary interceptor chains.

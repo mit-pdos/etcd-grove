@@ -1,7 +1,8 @@
 # #102 item 1. Request conversion and KV forwarding through the Cache and KV interfaces.
 translate = ["!*", "DelRequestToOp", "PutRequestToOp", "RangeRequestToOp", "requestOpToOp", "TxnRequestToOp",
   "NewKvProxy", "kvProxy", "kvProxy.Put", "kvProxy.DeleteRange", "kvProxy.Range", "kvProxy.Txn",
-  "kvProxy.txnToCache", "kvProxy.Compact", "cacheKeys", "cacheHits", "cachedMisses"]
+  "kvProxy.txnToCache", "kvProxy.Compact",
+  "watchersCoalescing", "eventsCoalescing", "cacheKeys", "cacheHits", "cachedMisses", "init.0"]
 imports = [
   "!*",
   "go.etcd.io/etcd/server/v3/proxy/grpcproxy/cache", "github.com/prometheus/client_golang/prometheus",

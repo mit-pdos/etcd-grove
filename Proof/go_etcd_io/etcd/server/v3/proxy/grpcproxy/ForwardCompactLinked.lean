@@ -22,8 +22,8 @@ def compactCacheCalls (c : GoInterfaceOk) (rev : w64) : IProp GF :=
   iprop(∃ P I : IProp GF, P ∗
     ({{ P }} (App (Val #(methods c.ty go!"Compact" c.v)) (Val #rev))
       {{ RET #(); I }}) ∗
-    ({{ I ∨ P }} (App (Val #(methods c.ty go!"Size" c.v)) (Val #()))
-      {{ (n : w64), RET #n; True }}))
+    ({{ (I ∨ P) ∗ levelTok 0 }} (App (Val #(methods c.ty go!"Size" c.v)) (Val #()))
+      {{ (n : w64), RET #n; levelTok 0 }}))
 
 def compactForwardPost (S : IProp GF) (Φ : CompactRespM → IProp GF) (Ψe : GoString → IProp GF)
     (resp : Loc) (err : GoInterface) : IProp GF :=
@@ -117,11 +117,16 @@ theorem compactCalls_of_client (p api conn : Loc) (addr : List GoString)
     · ileft; iexact HI
     iexact HQ
   iintro %resp %err !> %Ψ ⟨HI, HQ⟩ HΨ
-  iapply Hsize $$ HI
+  iunfold compactForwardPost at HQ
+  icases HQ with ⟨HS, Hrest⟩
+  icases hs $$ HS with ⟨Ht, Hback⟩
+  iapply Hsize $$ [$HI $Ht]
   inext
-  iintro %n -
+  iintro %n Ht
   iapply HΨ
-  iexact HQ
+  unfold compactForwardPost
+  iframe Hrest
+  iapply Hback $$ Ht
 
 /-- Relate the incoming spec to the client's metadata and every possible
 attempt at the member. The proxy uses the handler's context unchanged. -/

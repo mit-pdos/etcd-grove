@@ -195,6 +195,8 @@ ROOTS.append('github_com.mit_pdos.etcd_grove.examples.bbolt.netscw')
 ROOTS.append('github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi')
 # (WAL W4c, 2026-11-12, until 2026-11-15) the WAL robustness tester was a root here; it is the part
 # `WalTester/`'s now (`wt_inits`), and the WAL reaches the closure through the server
+# The forwarding proxy and its cache (#102 item 1).
+ROOTS.append('go_etcd_io.etcd.server.v3.proxy.grpcproxy')
 # Packages of the closure still without a `wp_initialize'` (their facts are assumed: notes/STATUS.md,
 # "Item 8: package initialization"); see also `ASSUMED`.
 NOT_YET = set()
@@ -6643,6 +6645,35 @@ register(SPECIAL[_EH], _EH, [
 SPECIAL[_EH]['finish'] = ([f'ipersist H{x}' for x in ['healthSuccess', 'healthFailed', 'healthCheckGauge',
                                                       'healthCheckCounter']] +
                           FIN_PRE[:6] + ['imodintro', 'unfold etcdhttpInit', 'iframe #'])
+
+
+# The forwarding proxy (#102 item 1). The cache reads rpctypes.ErrGRPCCompacted and sets the
+# constructor's default capacity. The proxy registers all five metrics in metrics.go order.
+_PROXY = 'go_etcd_io.etcd.server.v3.proxy.grpcproxy'
+SPECIAL[_PROXY + '.cache'] = dict(
+    doc="""Its fact (`proxyCacheInit`, `grpcproxy/Base.lean`) is the default cache capacity passed by
+`NewKvProxy`. Both variable initializers are translated. The imported `rpctypesInit` supplies
+the error copied into `ErrCompacted`.""",
+    alloc_types={'DefaultMaxEntries': 'w64', 'ErrCompacted': 'GoInterface'},
+    before={'ErrCompacted': [
+        'ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []',
+        '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.v3rpc.rpctypes}',
+        'icases Hri with ⟨' + '-, ' * 33 + '⟨%e, #HgrpcCompacted, -⟩, -⟩', 'wp_auto']},
+    finish=['ipersist HDefaultMaxEntries'] + FIN_PRE[:6])
+_PROXY_METRICS = [('watchersCoalescing', 'gauge', 'watchers_coalescing_total'),
+                  ('eventsCoalescing', 'counter', 'events_coalescing_total'),
+                  ('cacheKeys', 'gauge', 'cache_keys_total'),
+                  ('cacheHits', 'gauge', 'cache_hits_total'),
+                  ('cachedMisses', 'gauge', 'cache_misses_total')]
+SPECIAL[_PROXY] = _more_metrics(dict(
+    doc="""Its fact (`proxyInit`, `Base.lean`) is the read-only `cacheKeys` gauge and its `Set` contract.
+The translated initializers in `metrics.go` construct four gauges and one counter. The translated
+`init()` registers each with the default Prometheus registry using its registration right.""",
+    finish=['ipersist HcacheKeys'] + FIN_PRE[:6] +
+           ['imodintro', 'unfold proxyInit', 'iexists ccacheKeys', 'iframe HcacheKeys DcacheKeys']),
+    [(x, kind) for x, kind, _ in _PROXY_METRICS])
+register(SPECIAL[_PROXY], _PROXY,
+         [reg_scalar(x, _E, 'grpc_proxy', name) for x, _, name in _PROXY_METRICS])
 
 
 # (prom-registry, route (b), 2026-11-22: notes/prom-registry.md) prometheus's default registry is the real

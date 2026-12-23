@@ -19,10 +19,10 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 /-- The proxy's KV field names the client's API over exactly the same
 members. The cache constructor supplies its method contracts. -/
 theorem wp_NewKvProxy_at_members (cl : Loc) (members : List GoString) (V : WEnv GF)
-    (n : w64) (P : IProp GF) :
+    (P : IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
-       isNewClient cl members V ∗ globalAddr DefaultMaxEntries ↦□ n ∗ P ∗
-       ({{ P }} (App (Val (@! NewCache)) (Val #n))
+       isNewClient cl members V ∗ P ∗
+       ({{ P }} (App (Val (@! NewCache)) (Val #(W64 2048)))
          {{ (cache : GoInterfaceOk), RET #(GoInterface.ok cache); cacheCalls cache }}) }}
       (App (Val (@! go_etcd_io.etcd.server.v3.proxy.grpcproxy.NewKvProxy)) (Val #cl))
     {{ (p donec : Loc), RET (PairV #(interface.mkOk (go.GoType.PointerType kvProxy.ty) #p :
@@ -33,9 +33,13 @@ theorem wp_NewKvProxy_at_members (cl : Loc) (members : List GoString) (V : WEnv 
          p.[kvProxy, go!"cache"] ↦□ GoInterface.ok cache ∗
          cacheCalls cache ∗ kvObjAt api members) ∗
        ∃ γ, isChan donec γ Unit ∗ ownChan γ Unit (.Closed []) }} := by
-  wp_start_folded as ⟨#Hcl, #Hn, HP, Hnew⟩
+  wp_start_folded as ⟨#Hcl, HP, Hnew⟩
+  ihave #Hc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache $$ []
+  · iPkgInit
+  ihave #Hn : globalAddr DefaultMaxEntries ↦□ W64 2048 $$ []
+  · iapply isPkgInit_access $$ Hc
   ihave ⟨%api, #Hkv, #Hobj⟩ := isNewClient_kv cl members V $$ Hcl
-  iapply (wp_NewKvProxy cl (kvIfaceOf api) n P cacheCalls) $$ [HP Hnew]
+  iapply (wp_NewKvProxy cl (kvIfaceOf api) (W64 2048) P cacheCalls) $$ [HP Hnew]
   · iframe Hpkg Hn HP Hnew
     iExactEq Hkv; rfl
   inext
