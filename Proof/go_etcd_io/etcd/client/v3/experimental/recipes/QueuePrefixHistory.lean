@@ -17,6 +17,35 @@ def prefixWrites (L : Log) (kp : GoString) : Nat → Nat
   | 0 => 0
   | n + 1 => prefixWrites L kp n + (revEvs L kp (n + 1)).length
 
+theorem queue_events_length (kp : GoString) (r : w64) (s : List EtcdKv) (cs : List Change) :
+    (evsUnder kp r s cs).length = (cs.filter fun c => decide (kp <+: c.key)).length := by
+  induction cs generalizing s with
+  | nil => rfl
+  | cons c cs ih =>
+    by_cases h : kp <+: c.key <;> simp [evsUnder, h, ih]
+
+/-- The count is exactly the number of changes with matching keys in the
+raw log. In particular, arbitrary changes on other keys do not count. -/
+theorem prefixWrites_filter (L : Log) (kp : GoString) (n : Nat) (h0 : L[0]? = some []) :
+    prefixWrites L kp n =
+      ((L.take (n + 1)).flatten.filter fun c => decide (kp <+: c.key)).length := by
+  induction n with
+  | zero =>
+    rw [List.take_add_one, h0]
+    rfl
+  | succ n ih =>
+    rw [prefixWrites, ih, List.take_add_one (i := n + 1), List.flatten_append,
+      List.filter_append, List.length_append, revEvs, queue_events_length]
+    cases L[n + 1]? <;> simp
+
+/-- Appending to the store cannot change an earlier count. -/
+theorem prefixWrites_prefix {L L' : Log} (hp : L <+: L') (kp : GoString)
+    (n : Nat) (hn : n < L.length) : prefixWrites L' kp n = prefixWrites L kp n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [prefixWrites, prefixWrites, revEvs_prefix hp hn, ih (by omega)]
+
 theorem prefixWrites_mono (L : Log) (kp : GoString) {a b : Nat} (h : a ≤ b) :
     prefixWrites L kp a ≤ prefixWrites L kp b := by
   induction h with

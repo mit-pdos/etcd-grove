@@ -185,6 +185,50 @@ theorem queue_both_values (γ : KMNames) (kp u v : GoString) (b d e : w64) (it i
   rw [hfirst, hsecond]
   exact ⟨hxu, hyv⟩
 
+/-- A conditional result on a concrete prefix of the client's log.
+Only the event count through d matters, even if L contains later writes. -/
+def queueReceipt (γ : KMNames) (kp : GoString) (d : w64) (n : Nat) (P : Prop) : IProp GF :=
+  iprop(∃ L : Log, kmLog γ L ∗
+    ⌜0 < sint.Z d ∧ sint.Z d < L.length ∧ (prefixWrites L kp (sint.Z d).toNat ≤ n → P)⌝)
+
+instance queueReceipt_persistent (γ : KMNames) (kp : GoString) (d : w64) (n : Nat) (P : Prop) :
+    Persistent (queueReceipt (GF := GF) γ kp d n P) := by
+  unfold queueReceipt
+  infer_instance
+
+/-- The bound can be discharged on any observation covering the claim,
+including a later observation made by a different client of this store. -/
+theorem queueReceipt_of_count (γ : KMNames) (kp : GoString) (d : w64)
+    (n : Nat) (P : Prop) :
+    queueReceipt (GF := GF) γ kp d n P ∗ queueAtMost γ kp d n ⊢ ⌜P⌝ := by
+  unfold queueReceipt queueAtMost
+  iintro ⟨⟨%L, #HL, %hd⟩, %M, #HM, %hm⟩
+  ihave %hp := kmLog_two γ L M $$ [$HL $HM]
+  ipureintro
+  obtain ⟨W, h1, h2, -⟩ := hp
+  apply hd.2.2
+  rw [← prefixWrites_prefix h1 kp _ (by omega), prefixWrites_prefix h2 kp _ (by omega)]
+  exact hm.2
+
+theorem queueReceipt_of_claim (γ : KMNames) (kp : GoString) (it : EtcdKv) (d : w64)
+    (n : Nat) (P : Prop) :
+    queueClaimSeen (GF := GF) γ kp it d ∗ (queueAtMost γ kp d n -∗ ⌜P⌝) ⊢
+      queueReceipt γ kp d n P := by
+  unfold queueClaimSeen revKeyDeleted
+  iintro ⟨⟨⟨%s, %t, -, #Ht, %hd⟩, -⟩, H⟩
+  ihave ⟨%L, #HL, %hb⟩ := kmEtcdState_elim γ d kp t $$ Ht
+  unfold queueReceipt
+  iexists L
+  iframe HL
+  by_cases hc : prefixWrites L kp (sint.Z d).toNat ≤ n
+  · ihave %hp := H $$ []
+    · unfold queueAtMost
+      iexists L
+      iframe HL
+      ipureintro; exact ⟨hb.2.1, hc⟩
+    ipureintro; exact ⟨hd.1, hb.2.1, fun _ => hp⟩
+  ipureintro; exact ⟨hd.1, hb.2.1, fun h => False.elim (hc h)⟩
+
 open go_etcd_io.etcd.client.v3.experimental.recipes
 
 variable [go_etcd_io.etcd.client.v3.experimental.recipes.Assumptions]
@@ -242,7 +286,7 @@ theorem Queue.wp_DequeueFirst [HasExt reflectExt]
     {{ (z : GoString) (err : GoInterface), RET (PairV #z #err); levelTok 0 ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ d : w64, etcdReached (EM := etcdModelOfKV γ) d ∗
           queueFirst γ kp z b d ∗ ⌜0 ≤ sint.Z d⌝ ∗
-          □ (queueAtMost γ kp d 3 -∗ ⌜z = u⌝)) ∨ ⌜err ≠ GoInterface.nil⌝) }} := by
+          queueReceipt γ kp d 3 (z = u)) ∨ ⌜err ≠ GoInterface.nil⌝) }} := by
   iintro %Φ ⟨#Hpkg, Hlt, #Hq, #Hreach, #Htwo, %Hb⟩ HΦ
   iapply Queue.wp_DequeueNetwork (EM := etcdModelOfKV γ) q cl kp b $$ [$Hpkg $Hlt $Hq $Hreach]
   · ipureintro; exact Hb
@@ -264,7 +308,8 @@ theorem Queue.wp_DequeueFirst [HasExt reflectExt]
       ipureintro; exact Hle
     isplitr
     · ipureintro; omega
-    iintro !> #Hcount
+    iapply queueReceipt_of_claim γ kp it d 3 (z = u) $$ [$Hclaim]
+    iintro #Hcount
     ihave %heq := queue_first_value γ kp u v b d it Hle.2 $$ [$Htwo $Hclaim $Hpick $Hcount]
     ipureintro; exact Hle.1.trans heq
   iright; ipureintro; exact Hne
@@ -281,7 +326,7 @@ theorem Queue.wp_DequeueSecond [HasExt reflectExt]
     {{ (z' : GoString) (err : GoInterface), RET (PairV #z' #err); levelTok 0 ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ e : w64, etcdReached (EM := etcdModelOfKV γ) e ∗
           ⌜sint.Z d < sint.Z e⌝ ∗
-          □ (queueAtMost γ kp e 4 -∗ ⌜z = u ∧ z' = v⌝)) ∨ ⌜err ≠ GoInterface.nil⌝) }} := by
+          queueReceipt γ kp e 4 (z = u ∧ z' = v)) ∨ ⌜err ≠ GoInterface.nil⌝) }} := by
   iintro %Φ ⟨#Hpkg, Hlt, #Hq, #Hreach, #Htwo, #Hfirst, %Hd⟩ HΦ
   iunfold queueFirst at Hfirst
   icases Hfirst with ⟨%it, #Hclaim, #Hpick, %Hle⟩
@@ -300,7 +345,8 @@ theorem Queue.wp_DequeueSecond [HasExt reflectExt]
     iframe He
     isplitr
     · ipureintro; exact Hle'.2
-    iintro !> #Hcount
+    iapply queueReceipt_of_claim γ kp it' e 4 (z = u ∧ z' = v) $$ [$Hclaim']
+    iintro #Hcount
     ihave %heq := queue_both_values γ kp u v b d e it it' Hle.2 Hle'.2
       $$ [$Htwo $Hclaim $Hpick $Hclaim' $Hcount]
     ipureintro; exact ⟨Hle.1.trans heq.1, Hle'.1.trans heq.2⟩
