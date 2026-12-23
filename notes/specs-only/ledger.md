@@ -66533,6 +66533,8 @@ forwards a wrapped stream. SnapshotDispatchLinked instantiates its proof
 with the snapshot messages. The service must still establish its own
 method contract. The raw stream starts with empty queues and supplies the
 same delivery predicate used in SnapshotSendLinked.
+The incoming request can carry a one-use payment for the backend commit.
+The service returns the reusable handler resources separately.
 
 SnapshotStoreLinked proves ReqSat and RepSat plus CodecOkE for the two
 messages. The literal request starts empty. A response may have a header.
