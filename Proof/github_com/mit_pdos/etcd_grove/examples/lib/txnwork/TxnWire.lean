@@ -163,7 +163,7 @@ theorem opCheck_wOne_leaf (x : InM) (fr : Int) (op : TOp) (hg : opOkG op) (n : I
   · rw [if_pos k0]
     simp only [txnReqOp, v3rpc.opCheck]
     have hkne := wks_ne _ (hr k0).1
-    obtain ⟨hT0, hT1, hO0, hO1, -, -, -⟩ := (hr k0).2.2
+    obtain ⟨hT0, hT1, hO0, hO1, -, -⟩ := (hr k0).2.2
     rw [rangeW_eq _ _ _ hkne]
     have hs0 : 0 ≤ sint.Z (sortOrdM op.Opt') ∧ sint.Z (sortOrdM op.Opt') < 3 := by
       unfold sortOrdM; split

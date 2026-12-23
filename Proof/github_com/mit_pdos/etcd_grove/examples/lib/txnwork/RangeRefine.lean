@@ -410,7 +410,7 @@ theorem effOrderL_cases (o : ROpt) (ho : optOkG o) :
 
 theorem rangeW_ok (key e : GoString) (o : ROpt) (hk : key ≠ []) (ho : optOkG o) :
     RangeWOk key e o (rangeW key e o) := by
-  obtain ⟨hT0, hT1, hO0, hO1, hL0, hL1, -⟩ := ho
+  obtain ⟨hT0, hT1, hO0, hO1, hL0, hL1⟩ := ho
   have hT := w32_small o.Target' hT0 hT1
   have hlim : (if 0 < sint.Z o.Limit' then o.Limit' else W64 0) = o.Limit' := by
     split
@@ -656,7 +656,7 @@ theorem range_refine (σ : KVState) (key e : GoString) (o : ROpt) (hk : key ≠ 
       (fun v => bko o.KeysOnly' (kvOfE v)) := by
     funext v; rw [kvOfE_resp_read, hw.keysOnly]
   have hL0 : 0 ≤ sint.Z o.Limit' := ho.2.2.2.2.1
-  have hL1 : sint.Z o.Limit' ≤ 1024 := ho.2.2.2.2.2.1
+  have hL1 : sint.Z o.Limit' ≤ 1024 := ho.2.2.2.2.2
   -- the reply cut at the limit
   have htrunc : ∀ l' : List EtcdKv, txn.srvTrunc rw l' =
       l'.take (if 0 < sint.Z o.Limit' ∧ sint.Z o.Limit' < l'.length then (sint.Z o.Limit').toNat

@@ -153,7 +153,7 @@ results. -/
 theorem mrunL_small (x : InM) (hx : GenIn x) (st : GSt) (hg : kvGood st) :
     SmallL (mrunL x st).2.1.kvs ∧ (∀ q ∈ (mrunL x st).2.1.res, SmallL q.kvs) ∧
       (mrunL x st).2.1.res.length < 2 ^ 32 := by
-  obtain ⟨⟨h0, h4, -, -, -, hw, h3⟩, -⟩ := hx
+  obtain ⟨h0, h4, -, -, -, hw, h3⟩ := hx
   have hv : GoodV st.kvs := ⟨hg.1.1, hg.1.2, hg.2⟩
   have hnil : SmallL (zOut.kvs) ∧ (∀ q ∈ zOut.res, SmallL q.kvs) ∧ zOut.res.length < 2 ^ 32 :=
     ⟨smallL_nil, (fun q hq => by cases hq), by simp [zOut]⟩

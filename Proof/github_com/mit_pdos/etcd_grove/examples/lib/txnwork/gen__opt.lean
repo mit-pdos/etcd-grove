@@ -33,7 +33,8 @@ theorem gen.opt.wp_proof (wp_upTo : gen.upTo.spec (GF := GF) (hG := hG)) :
   intro g bud ns
   wp_start as Hg
   wp_auto
-  icases Hg with ⟨Hv, %Hvs1, #Hpick1, Hs, Hc, Hns⟩
+  iunfold genOwn at Hg
+  icases Hg with ⟨%v, %nodes, Hv, %Hvs1, #Hpick1, Hs, Hc, Hns⟩
   obtain ⟨Hsz1, Hbud1⟩ := Hvs1
   iunfold pickSpec at Hpick1
   (try wp_auto)
