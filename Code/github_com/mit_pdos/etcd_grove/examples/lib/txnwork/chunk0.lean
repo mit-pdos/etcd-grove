@@ -434,18 +434,6 @@ noncomputable def genFrom [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def Gen [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.Gen"
 
-noncomputable def liveBugShape [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.liveBugShape"
-
-noncomputable def sortNoneLimit [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.sortNoneLimit"
-
-noncomputable def txHasRange [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.txHasRange"
-
-noncomputable def etcdIntervals [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.etcdIntervals"
-
 noncomputable def vrOf [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.vrOf"
 

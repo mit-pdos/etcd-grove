@@ -99,11 +99,11 @@ theorem lf_keys : ∀ k ∈ wksL, cachePfx <+: k ∧
 
 /-- A writer's model input is a workload key's Put. -/
 theorem cacheG_key {m : InM} (hg : GenIn m) (hm : cacheG m) : m.key ∈ wksL :=
-  (hg.1.2.2.2.1 hm.1).1
+  (hg.2.2.2.1 hm.1).1
 
 /-- A reader's model input is a workload key's range. -/
 theorem cacheRange_key {k : GoString} (hg : GenIn (cacheRangeM k)) : k ∈ wksL :=
-  (hg.1.2.2.1 rfl).1
+  (hg.2.2.1 rfl).1
 
 end pure
 

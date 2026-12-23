@@ -1,7 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`genAny(pick, sz)` (txnwork.go), at `Gen`'s sizes: an input of `Gen`'s shapes (`GenShape`), the
-exclusion `liveBugShape` not yet applied (`genFrom`).
+`genAny(pick, sz)` (txnwork.go), at `Gen`'s sizes: an input `Gen` may return (`GenIn`).
 -/
 module
 
@@ -30,7 +29,7 @@ abbrev genAny.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ □ pickSpec pick }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.genAny)) (Val #pick))
       (Val #(⟨W64 1024, W64 8, W64 128, W64 128, W64 1024, W64 64⟩ : Sizes)))
-  {{ (x : Input) (m : InM), RET #x; inOwn x m ∗ ⌜GenShape m⌝ }}
+  {{ (x : Input) (m : InM), RET #x; inOwn x m ∗ ⌜GenIn m⌝ }}
 
 end spec
 

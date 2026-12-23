@@ -204,7 +204,7 @@ theorem more_of_rel (key e : GoString) (o : ROpt) (ho : optOkG o) (rw : OpFull) 
     (sel : List EtcdKv) (more : Bool)
     (h : sint.Z rw.base.limit < 2 ^ 63 - 1 → more = (!rw.base.countOnly && txn.srvMore rw sel)) :
     more = (!rw.base.countOnly && txn.srvMore rw sel) :=
-  h (by rw [hw.limit]; have := ho.2.2.2.2.2.1; omega)
+  h (by rw [hw.limit]; have := ho.2.2.2.2.2; omega)
 
 /-! ## The results, pointwise -/
 

@@ -66695,7 +66695,22 @@ No workload, trusted specification or registration changed.
   (`issues/etcd-range-sort-none-limit.md`, fixed in the pinned fork) and is no longer needed. 85 linked results reach
   it (none of the axioms does), 29 of them the cache's, whose contract on the KV it would strengthen.
 - **Decision.** The `GetOk` row, (1): OK coordinator-E, #101 7985756988. The example workloads' own exclusions are not
-  part of it.
+  part of it; the kv workload's went in a change of its own, approved by Frans (#91 7992062779), below.
+
+### 2026-12-23, the kv workload without its exclusion
+
+- **Spec.** `examples/lib/txnwork`'s generator: `GenIn` (what `Gen` may return), `optOkG`, and the specs of `gen.opt`,
+  `genAny`, `genFrom` and `Gen`. The programs that draw from it: `etcd/dist/kvremote`, `txnlin`, `txnlinfaultsN`,
+  `partition`, `crashreconf`.
+- **Defect.** The generator drew again the requests that triggered the three bugs stage 2 names, so the theorems over
+  the kv workload said nothing of them. The pinned fork has fixed all three.
+- **Change.** `liveBugShape`, `sortNoneLimit`, `txHasRange` and `etcdIntervals` are gone, with their specs and proofs;
+  `GenShape` and `GenIn` are one predicate, without the exclusion and without "at least one operation". The model's
+  sort order and the server's agree at every target and order (`effOrderL_cases`, `eff_calc`), so the refinement lemmas
+  needed no exclusion. `TestFixedTriggers` sends the three shapes. No axiom changes, and no fingerprint. The statements
+  of `etcd_robust`, `etcd_robust_nocrash` and `etcd_kv_safe_nocrash` keep their text; the program they run changes, and
+  they claim more.
+- **Decision.** The Go diff (#101 7985615923): approved by Frans, #91 7992062779, item 3.
 
 ### 2026-12-23, the client's `OpFull.getExact` without the unordered-sort conjunct
 
