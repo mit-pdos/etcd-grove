@@ -1,0 +1,61 @@
+# `proto.MarshalIRR` proved, with a size bound on requests (#91, landing B1)
+
+**Status 2026-12-23: in progress.** coordinator-E approved the plan (#91 7990292567) and the texts of sections 1 to 3 in substance
+(7990548900). Still to be approved: the compiled texts, the final trust rows, and section 4 (bcrypt, 7991212166). The gap it closes: go's
+`make([]byte, n)` panics from `n = 2^48` on, and `MarshalIRR`'s axiom had no size premise (`../translated-bodies.md`).
+`proto.MarshalUser` and `proto.MarshalRole` keep the gap until landing B2.
+
+## 1. What the results lose
+
+`etcdserverpb.reqSizeMax = 2^48 - 2^20`: every in-process request premise of etcd's server now says the request's encoding is below it.
+**This is a real restriction, not a vacuous one.** The size counts a shared string or message once per reference, so such a request can be
+built in little memory, and Go accepts the value. On it etcd panics in `proto.Marshal` or answers `ErrRequestTooLarge`; the theorems now say
+nothing about those calls. The `2^20` is room for the wrapper and the header `processInternalRaftRequestOnce` adds.
+`NewServer` takes `cfg.Name'.length < 2^20` (it publishes the member's name). `proto.MarshalIRR.spec` also takes `isPkgInit context`,
+because its post says the error is neither of context's, and `proto` does not import `context`.
+
+## 2. The gRPC registrations: a received request's content is below 2^32
+
+The bound is the **sender's**. `Invoke` requires `Req.wireLen m < grpcMsgMax` of every request, and the delivery law hands the receiver that same
+`m` under that premise (`ProtoMsgT.ReqSat`). The server's `MaxRecvMsgSize` plays no part, so it gets no premise.
+
+**These registrations cover messages sent by verified senders only.** For any other client, an uncompressed message is under 2^32 bytes
+(its length is a 32-bit field, grpc-go v1.84.0 `rpc_util.go:792`), which decode to a content under 2^33.
+
+### Compression
+A compressed message is bounded only by the server's configured limit, and **a real etcd server accepts gzip**: `server/embed` and `k8s/etcd3` link
+`grpc/encoding/gzip` through `otlptracegrpc`. The claim does not rest on gzip being absent. It rests on:
+- **the model**, which excludes compression (`models/README.md`);
+- **the client specs**, none of which lets a caller compress. Places checked:
+  - call options: `grpcScalarOptTys` and `grpcOptOk` (`InvGrpc.lean`) admit `StaticMethod`, `FailFast`, the two message size limits and `Peer`; `callOptOk` and
+    `streamCallOptOk` (`InvKVConn.lean`);
+  - dial options: `GrpcDialOpt` (`InvDial.lean`) has no compressor and no default call options, and `dialOptsAfter` says `compressorV0`, `dc` and
+    `callOptions` are nil.
+
+For a foreign client's gzip request, etcd's limit bounds the decompressed length (`rpc_util.go:1006,1037`): under 2^27, by `etcdMaxRequestBytesOk`.
+
+## 3. `auth.authStore.AuthInfoFromTLS.implOk`: the user name is at most 2^19 bytes
+
+The request header carries the caller's name. go1.27.3's `crypto/tls` refuses a certificate message over 2^18 bytes (`common.go:72`,
+`conn.go:1099-1113`). The name is the leaf's `Subject.CommonName` (`auth/store.go:1041`), decoded by `parseASN1String` (`crypto/x509/parser.go:61`): UTF8String and
+PrintableString keep the length, T61String at most doubles it, BMPString adds at most half. In our deployments the result is always nil:
+transport credentials other than insecure are outside the model. The conjunct repeats what `authInfoRO` now says, so the row moves through that
+definition too. A token's name needs no assumption: it is a stored user's.
+
+## 4. `bcrypt.GenerateFromPassword.implOk`: a hash is 60 bytes (approval pending)
+
+`UserAdd` and `UserChangePassword` propose the base64 of the hash, so their request's size needs its length. x/crypto v0.57.0's `Hash()`
+(`bcrypt.go:243-263`) returns 3 + 1 + 2 + 1 + 22 + 31 bytes; test: `examples/axiomcx/bcryptlen`.
+
+## 5. `etc/cachedsize-allow.txt`: four new uses
+
+| File, declaration | Use | Uncached size pass first |
+|---|---|---|
+| `proto/PbMarshalErrOk.lean`, `PbAppendErr` | the contract's `PbModelAppend(b, cached)` of a refused message; `cached` takes the type's witness `fresh` | the one that gave `fresh`: `PbMarshalErrOk`'s size conjunct |
+| the same, `PbMarshalErrOk` | states `PbModelSize(false)` itself | it is that pass |
+| `proto/PbMarshalErrWp.lean`, `wp_modelMarshalErr_pb` | `modelMarshal`'s append on the failing path | its `PbModelSize(false)` of the same message, just before |
+| `etcdserverpb/InternalRaftRequest__PbModelAppend.lean`, `irrAp_roAny_Txn` | the nested transaction's append (`irrAp_ro_Txn`, already listed, without its nesting premise) | the whole request's, which refreshed the transaction's levels |
+
+## 6. Still to be filled in from the final build
+
+The final trust rows, the exported statements that change, and the walk of every `TopLevelRobustness` statement on the final texts.
