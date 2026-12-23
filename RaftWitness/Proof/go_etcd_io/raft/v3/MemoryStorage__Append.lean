@@ -177,8 +177,6 @@ theorem MemoryStorage.Append.wp_proof
     omega
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold memstorageInv at Hinv
@@ -340,8 +338,6 @@ theorem MemoryStorage.Append.wp_proof
       iexists _
       iframe Hes' Hba
     -- the deferred `ms.Unlock()`, at the appended state
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock
       $$ [$Hmu $Hlocked Hd_inv Hlk_inv HhardState Hents_f Hes'_cap Hcs_firstIndex Hcs_lastIndex Hcs_entries Hcs_term Hcs_snapshot Hcb Hbd Hsq]
     · inext
@@ -383,8 +379,6 @@ theorem MemoryStorage.Append.wp_proof
       iexists _
       iframe Hes' Hba
     -- the deferred `ms.Unlock()`, at the appended state
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock
       $$ [$Hmu $Hlocked Hd_inv Hlk_inv HhardState Hents_f Hes'_cap Hcs_firstIndex Hcs_lastIndex Hcs_entries Hcs_term Hcs_snapshot Hcb Hbd Hsq]
     · inext

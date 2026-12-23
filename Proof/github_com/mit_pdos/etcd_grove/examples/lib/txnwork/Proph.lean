@@ -17,8 +17,6 @@ that is not some `#x`; resolving with `#x` takes `x` off the front.
   some `xs` (the future);
 - `wp_ResolveBool_typed`: `p.ResolveBool(b)` (the receiver a value) with `typedProph Bool p xs`
   returns with `xs = b :: xs'` and `typedProph Bool p xs'`;
-- `wp_ptr_ResolveBool_typed`: the same through a pointer to the `ProphId` (`l.ResolveBool(b)`,
-  `l ↦{dq} p`), the call the Go program makes;
 - `typedProph_head`: the pure fact a commit uses: the next resolution is `xs.head?` (with
   `xs = []`, a later resolution is refuted, so whatever the commit chose holds vacuously).
 
@@ -32,22 +30,19 @@ takes those specs as its callee specs, applies them with them.
 goose's `primitive` package has `NewProph() ProphId` and `(ProphId) ResolveBool(b)`,
 `(ProphId) ResolveU64(x)` (no-op stubs in Go). Perennial (since `ca6988bb0`/`e81f4a6ce`) binds
 them: `primitive.Assumptions.NewProph_unfold` (`NewProph.impl`), `ProphId.TypeAssumptions`'s
-`ResolveBool_unfold`/`ResolveU64_unfold` (`ProphId.ResolveBool.impl`: `ResolveProph p b`), and
-the generated pointer-receiver wrappers `ptr_ResolveBool_unfold`/`ptr_ResolveU64_unfold` (load
-the `ProphId`, then call the value method), with the specs `primitive.wp_NewProph` and
+`ResolveBool_unfold`/`ResolveU64_unfold` (`ProphId.ResolveBool.impl`: `ResolveProph p b`), with
+the specs `primitive.wp_NewProph` and
 `ProphId.wp_ResolveBool`/`wp_ResolveU64` over the untyped `proph p pvs`. The Go program
 (`examples/linkv/linkv.go`, `Apply`, and since `examples/lib/txnwork/etcd_txnlin.go`) calls `p := primitive.NewProph()`, keeps `p` in a local
-variable (a heap cell, in the translation) and calls `p.ResolveBool(!out.Err)` on it: Go takes
-the variable's address, so the translation calls the pointer-receiver method
-(`MethodResolve (PointerType ProphId.ty) "ResolveBool"` on the cell), whose spec is
-`wp_ptr_ResolveBool_typed`. (Its proof needs `go.NotInterface go.prophId` to step the value
+variable (a heap cell, in the translation) and calls `p.ResolveBool(!out.Err)` on its value
+(`MethodResolve ProphId.ty "ResolveBool"`), whose spec is
+`wp_ResolveBool_typed`. (Its proof needs `go.NotInterface go.prophId` to step the value
 method's `MethodResolve ProphId.ty`, which Perennial does not provide: its `NotInterface`
 instances are per constructor and do not unfold the predeclared types' definitions, `go.prophId`
 as `go.int`; `notInterface_prophId` states it here. The general fix, instances for the
 predeclared types or making them reducible, is to propose to Perennial on its own.) The outcome
 is a `Bool` (`true`: the call returned no error), all the commit needs (an `ok` get's value is
-the one the server read at the commit). `ResolveU64` has no wrapper here: the program does not
-call it.
+the one the server read at the commit).
 Moved from `examples/linkv/` when linkv was retired (2026-10-22, `notes/decisions.md` D34); the
 names keep their namespace `linkv`.
 -/
@@ -148,23 +143,6 @@ theorem wp_ResolveBool_typed
   iframe
   ipureintro; trivial
 
-/-- `l.ResolveBool(b)` on a `*ProphId` `l` holding `p` (the Go program's call, see the file
-header): the next of the prophesied values is `b`. -/
-theorem wp_ptr_ResolveBool_typed
-    (wp_ResolveBool : github_com.goose_lang.primitive.ProphId.ResolveBool.spec (GF := GF) (hG := hG))
-    (l : Loc) (dq : DFrac) (p : proph_id) (xs : List Bool) (b : Bool) :
-    {{ typedPointsto (GF := GF) l p dq ∗ typedProph Bool p xs }}
-      (App (Val (l @!! go.GoType.PointerType github_com.goose_lang.primitive.ProphId.ty @!!
-        go!"ResolveBool")) (Val #b))
-    {{ (xs' : List Bool), RET #(); ⌜xs = b :: xs'⌝ ∗ typedPointsto l p dq ∗
-        typedProph Bool p xs' }} := by
-  wp_start as ⟨Hl, Hp⟩
-  wp_auto
-  wp_apply wp_ResolveBool_typed wp_ResolveBool p xs b $$ Hp as %xs' ⟨%Hxs, Hp⟩
-  iapply HΦ
-  iframe
-  ipureintro; exact Hxs
-
 /-- `p.ResolveU64(x)`: the next of the prophesied values is `x`. -/
 theorem wp_ResolveU64_typed
     (wp_ResolveU64 : github_com.goose_lang.primitive.ProphId.ResolveU64.spec (GF := GF) (hG := hG))
@@ -184,22 +162,6 @@ theorem wp_ResolveU64_typed
   iexists pvs'
   iframe
   ipureintro; trivial
-
-/-- `l.ResolveU64(x)` on a `*ProphId` `l` holding `p`: the next of the prophesied values is `x`. -/
-theorem wp_ptr_ResolveU64_typed
-    (wp_ResolveU64 : github_com.goose_lang.primitive.ProphId.ResolveU64.spec (GF := GF) (hG := hG))
-    (l : Loc) (dq : DFrac) (p : proph_id) (xs : List w64) (x : w64) :
-    {{ typedPointsto (GF := GF) l p dq ∗ typedProph w64 p xs }}
-      (App (Val (l @!! go.GoType.PointerType github_com.goose_lang.primitive.ProphId.ty @!!
-        go!"ResolveU64")) (Val #x))
-    {{ (xs' : List w64), RET #(); ⌜xs = x :: xs'⌝ ∗ typedPointsto l p dq ∗
-        typedProph w64 p xs' }} := by
-  wp_start as ⟨Hl, Hp⟩
-  wp_auto
-  wp_apply wp_ResolveU64_typed wp_ResolveU64 p xs x $$ Hp as %xs' ⟨%Hxs, Hp⟩
-  iapply HΦ
-  iframe
-  ipureintro; exact Hxs
 
 end specs
 

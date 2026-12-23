@@ -25,14 +25,13 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 /-- `makeWitness(cfg, trk, id)` (2026-10-20, witness support): `makeWitnessM`. The id is not `0`
 (`apply` skips a change of node `0`). -/
 abbrev confchange.Changer.makeWitness.spec : Prop :=
-  ∀ (p cfgp trk : Loc) (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
-    (s : CCState) (id : w64) (dq : DFrac),
+  ∀ (cfgp trk : Loc) (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
+    (s : CCState) (id : w64),
   id ≠ W64 0 →
   (0 ≤ sint.Z chg.Tracker'.MaxInflight' ∧ sint.Z chg.Tracker'.MaxInflight' < 2 ^ 62) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗ ownWork chg base cfgp trk s }}
-    (App (App (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"makeWitness")) (Val #cfgp)) (Val #trk)) (Val #id))
-  {{ (err : GoInterface), RET #err; p ↦{dq} chg ∗
-      ownWorkO chg base cfgp trk (makeWitnessM id s) err }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ ownWork chg base cfgp trk s }}
+    (App (App (App (Val (chg @!! confchange.Changer.ty @!! go!"makeWitness")) (Val #cfgp)) (Val #trk)) (Val #id))
+  {{ (err : GoInterface), RET #err; ownWorkO chg base cfgp trk (makeWitnessM id s) err }}
 
 end spec
 

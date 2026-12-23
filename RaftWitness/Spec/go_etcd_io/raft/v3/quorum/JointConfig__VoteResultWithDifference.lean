@@ -35,16 +35,15 @@ an array:
 The verdict is exactly `JointConfig.VoteResult`'s (same receiver, premises and equivalences);
 the array holds each half's `votesToWin`. -/
 abbrev quorum.JointConfig.VoteResultWithDifference.spec : Prop :=
-  ∀ (c : Loc) (dqc : DFrac) (a : quorum.JointConfig) (v0 v1 : Loc) (s0 s1 : GSet w64)
+  ∀ (a : quorum.JointConfig) (v0 v1 : Loc) (s0 s1 : GSet w64)
     (vm : Loc) (dqv : DFrac) (votes : GMap w64 Bool),
   a.arr = [v0, v1] →
   (GMap.size s0 : Int) < 2 ^ 63 → (GMap.size s1 : Int) < 2 ^ 63 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ c ↦{dqc} a ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗
       ownIdsetQ v0 (DFrac.own 1) s0 ∗ ownIdsetQ v1 (DFrac.own 1) s1 ∗ vm ↦${dqv} votes }}
-    (App (Val (c @!! go.GoType.PointerType quorum.JointConfig.ty
-      @!! go!"VoteResultWithDifference")) (Val #vm))
+    (App (Val (a @!! quorum.JointConfig.ty @!! go!"VoteResultWithDifference")) (Val #vm))
   {{ (res : w8) (d : GoArray w64 2), RET (PairV #res #d);
-      c ↦{dqc} a ∗ ownIdsetQ v0 (DFrac.own 1) s0 ∗ ownIdsetQ v1 (DFrac.own 1) s1 ∗
+      ownIdsetQ v0 (DFrac.own 1) s0 ∗ ownIdsetQ v1 (DFrac.own 1) s1 ∗
       vm ↦${dqv} votes ∗
       ⌜res = VoteWon ∨ res = VoteLost ∨ res = VotePending⌝ ∗
       ⌜res = VoteWon ↔ MajQ s0 (granted votes) ∧ MajQ s1 (granted votes)⌝ ∗

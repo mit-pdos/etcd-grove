@@ -32,9 +32,8 @@ This is the arithmetic half of `TallyVotes`: `JointConfig.VoteResult` calls it o
 of the two components of the joint config (`quorum.go:154,158`) and combines the two
 answers.
 
-The receiver is a `*MajorityConfig`, i.e. a location `cref` holding the map value
-`mref`, because the call site indexes the `JointConfig` array and takes the address of
-the element. The component is described by its *id set* `s`, and the two shapes a
+The receiver is the map value `mref`: the call site loads the element of the
+`JointConfig` array. The component is described by its *id set* `s`, and the two shapes a
 component can have are both allowed:
 
   - `mref = map.nil` -- the second component of a simple configuration

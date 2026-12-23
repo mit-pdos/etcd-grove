@@ -41,9 +41,6 @@ theorem Msg.term.wp_proof (wp_need : Msg.need.spec (GF := GF) (hG := hG)) :
   have ho := Msg.term.field (o := m.term) Hx
   obtain ⟨hb, hr⟩ := Msg.term.rel Hf.2.2.2.1 ho
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply wp_need g (W32 8) $$ []
   · ipureintro; exact hb
   iapply HΦ

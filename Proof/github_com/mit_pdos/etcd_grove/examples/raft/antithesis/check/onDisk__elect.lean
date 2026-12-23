@@ -39,12 +39,8 @@ theorem onDisk.elect.wp_proof (wp_w : onDisk.w.spec (GF := GF) (hG := hG))
   obtain ⟨t1, ht1, hc⟩ := bind_ok hc
   simp only [pure_ok, Except.ok.injEq] at hc
   wp_auto
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_T1_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_T1 g x t1 $$ [Hx] as %u1 %Hu1
   · iframe Hx; ipureintro; exact ht1
-  try wp_auto
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_T0_unfold.method_unfold]
   try wp_auto
   wp_apply wp_T0 g x $$ [Hx] as %u0 %Hu0
   · iexact Hx
@@ -60,8 +56,6 @@ theorem onDisk.elect.wp_proof (wp_w : onDisk.w.spec (GF := GF) (hG := hG))
   have : c = true := by rw [← hc]; simp [he]
   have Hr := ht this
   obtain ⟨y, hy, rfl⟩ := fieldEq_ok Hr
-  try wp_auto
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions.ptr_w_unfold.method_unfold]
   try wp_auto
   wp_apply wp_w g x $$ [Hx] as %e #He
   · iexact Hx
