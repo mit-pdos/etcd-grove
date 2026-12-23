@@ -19,7 +19,7 @@ variable [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 def WalFs.closedOffline (R : Roots) (jr J : Ino) (r nm : GoString) (qp a : Qp) (x : Nat) : IProp GF :=
   iprop(∃ (d b : Qp) (hB : NamesH) (s : Nat),
-    ⌜d + d + a = qp ∧ d + d + b = 1 ∧ hB.cur !! nm = some (.dir J)⌝ ∗
+    ⌜d + d + a = qp ∧ d + d + b = 1 ∧ hB.cur !! nm = some (.dir J) ∧ hB.next ≤ x + 1⌝ ∗
     osNames jr (.only [nm]) (DFrac.own b) hB ∗ osLogged x (renDirEnt jr (tmpName nm) nm J s) ∗
     osPathS R (child r nm) (DFrac.own d) J ∗ osCallPerm (callKey R r) (1 : Qp).half.half ∗
     offlineReturned R (child r nm) (DFrac.own d) J (1 : Qp).half.half)
@@ -49,7 +49,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofOffline
   iunfold publishedOffline at Hpub
   icases Hpub with ⟨%q, %b, %hB, %fp, %γ, %df, %dfd, %s, %hpub, Hnm, Hlog, Hfp, #Hpipe, Hmain,
     HdirFile, Hdff, Hdfd, Hp, Hperm⟩
-  obtain ⟨hqa, hqb, hJ, hfpn⟩ := hpub
+  obtain ⟨hqa, hqb, hJ, hbound, hfpn⟩ := hpub
   iunfold walPreIn at Hpre
   icases Hpre with ⟨%locks, Hlg, #Hlgok, Hdir, Hmd, #Hmds, Hns, #Hmu, Henti, Hsnapi, Hfe, %Hen,
     Hlocks, Hls, Hcap, #Hlt⟩
@@ -137,6 +137,42 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofOffline
   iunfold closedOffline
   iexists q, b, hB, s
   iframe
-  ipureintro; exact ⟨hqa, hqb, hJ⟩
+  ipureintro; exact ⟨hqa, hqb, hJ, hbound⟩
+
+omit [go.Semantics] [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+  [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
+/-- Recombine the caller's share with those used by the worker and
+directory handle. The parent's commit bound covers the recovered name. -/
+theorem WalFs.reclaimParent (R : Roots) (jr J : Ino) (r nm : GoString) (qp a : Qp) (x : Nat)
+    (hnm : NameOk nm) :
+    closedOffline (GF := GF) R jr J r nm qp a x ∗ osPathS R r (DFrac.own a) jr ∗
+      osCallPerm (callKey R r) (1 : Qp).half ⊢
+    osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) 1 ∗
+      ∃ (hB h0 : NamesH) (s : Nat), osNames jr (.only [nm]) (DFrac.own 1) hB ∗
+        osNames J (.only [pipeTmp 0]) (DFrac.own 1) h0 ∗ osLogged x (renDirEnt jr (tmpName nm) nm J s) ∗
+        ⌜hB.cur !! nm = some (.dir J) ∧ hB.next ≤ x + 1 ∧ h0.cur !! pipeTmp 0 = none⌝ := by
+  unfold closedOffline offlineReturned
+  iintro ⟨⟨%q, %b, %hB, %s, %h, Hnm, Hlog, Hp1, Hc1, Hp2, Hc2, %h0, H0, %hzero⟩, Hp, Hc⟩
+  obtain ⟨hqa, hqb, hJ, hbound⟩ := h
+  icases osCallPerm_unchild R r nm _ jr (1 : Qp).half.half $$ Hp Hc2 with ⟨Hp, Hc2⟩
+  ihave Hc1 := (osCallPerm_split _ (1 : Qp).half.half (1 : Qp).half.half).2 $$ [Hc1 Hc2]
+  · iframe
+  rw [Qp.half_add_half]
+  ihave Hc := (osCallPerm_split _ (1 : Qp).half (1 : Qp).half).2 $$ [Hc Hc1]
+  · iframe
+  rw [Qp.half_add_half]
+  ihave Hpc := (osPathS_frac R (child r nm) q q J).2 $$ [Hp1 Hp2]
+  · iframe
+  icases Fs.osPathS_unchild R r nm jr J (q + q) a hnm $$ [Hpc Hp] with ⟨%hn, Hp, Hn, %-⟩
+  · iframe
+  icases osNames_agree jr (.only [nm]) _ _ hn hB $$ Hn Hnm with %he
+  subst he
+  ihave Hnm := (osNames_join jr (.only [nm]) (q + q) b hn hqb).1 $$ [Hn Hnm]
+  · iframe
+  rw [hqa]
+  iframe Hp Hc
+  iexists hn, h0, s
+  iframe
+  ipureintro; exact ⟨hJ, hbound, hzero⟩
 
 end Perennial.EtcdGrove

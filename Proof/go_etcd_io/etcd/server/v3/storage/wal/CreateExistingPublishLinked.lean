@@ -25,7 +25,7 @@ file. Both path fractions can be recovered once the worker has exited. -/
 def WalFs.publishedOffline (w : Loc) (R : Roots) (jr J : Ino) (r nm : GoString)
     (qp a : Qp) (x : Nat) : IProp GF :=
   iprop(∃ (d b : Qp) (hB : NamesH) (fp : Loc) (γ : PipeNames) (df : Loc) (dfd : w64) (s : Nat),
-    ⌜d + d + a = qp ∧ d + d + b = 1 ∧ hB.cur !! nm = some (.dir J) ∧ fp ≠ null⌝ ∗
+    ⌜d + d + a = qp ∧ d + d + b = 1 ∧ hB.cur !! nm = some (.dir J) ∧ hB.next ≤ x + 1 ∧ fp ≠ null⌝ ∗
     osNames jr (.only [nm]) (DFrac.own b) hB ∗ osLogged x (renDirEnt jr (tmpName nm) nm J s) ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ fp ∗
     isOfflinePipe fp γ R (child r nm) (.own d) J (1 : Qp).half.half ∗ pipeMain γ 0 ∗
@@ -78,6 +78,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.renameWAL.wp_proofOffline
     simp [N, NameSet.Mem]
     exact ⟨fun ⟨h1,h2⟩ => h1.resolve_right h2, fun h => ⟨Or.inl h, h ▸ tmpName_ne nm⟩⟩
   imod osNames_next R jr N _ h CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, #Hlb⟩
+  imod osNames_restrict_next R jr N _ h CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, %hnext⟩
+  have hbound : (h.restrict jr (N.inter [nm])).next ≤ x + 1 :=
+    Nat.le_trans (hnext _ (fun b hb => ((NameSet.mem_inter _ _ _).1 hb).1)) (Nat.le_of_eq he.2.2.1)
   imod osNames_split R jr N [nm] _ CoPset.subseteq_top $$ Hsi Hn with ⟨Hnm, Htmp⟩
   imod osNames_rekey R jr _ (.only [nm]) _ hB CoPset.subseteq_top $$ Hsi Hnm with Hnm
   imod osNames_rekey R jr _ (.only [tmpName nm]) _ hT CoPset.subseteq_top $$ Hsi Htmp with Htmp
@@ -131,7 +134,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.renameWAL.wp_proofOffline
   isplitr
   · ipureintro
     rw [Qp.half_add_half]
-    exact ⟨rfl, hqq, hJ, hfp⟩
+    exact ⟨rfl, hqq, hJ, hbound, hfp⟩
   iframe
 
 omit [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [ExtSemantics clockExt] [ClockSemOk]

@@ -9,7 +9,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.SaveOneLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.OfflineSyncLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHsMarshal
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.PbHardStateCodecOkLinked
-public import Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked
+public import Proof.go_etcd_io.raft.v3.OfflineLinked
 public import Proof.go_etcd_io.raft.v3.InvPbLog
 
 @[expose] public section
@@ -58,8 +58,8 @@ theorem firstHardState_ro [go_etcd_io.raft.v3.Assumptions] (p pt pv pc : Loc) (i
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 def savedSegment (w lg : Loc) (r nm : GoString) (mp : GoSlice) (id cid : w64)
-    (ctx : List w8) : IProp GF :=
-  iprop(∃ (e lt f hp : Loc) (fd : w64) (i : Ino) (lo lk : Option Bool),
+    (ctx : List w8) (i : Ino) : IProp GF :=
+  iprop(∃ (e lt f hp : Loc) (fd : w64) (lo lk : Option Bool),
     walPreIn w lg (child r nm) mp (walMetaEnc id cid) e lt f (W64 0) (W64 1) ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"state" w ↦ hp ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc) ∗
@@ -73,24 +73,24 @@ variable [go.BasicIntoValInj] [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
 variable [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 theorem wp_firstSave (w lg : Loc) (r nm : GoString) (mp : GoSlice) (id cid : w64)
-    (ctx : List w8) (hp : Loc) (sl : GoSlice) (ep : Loc)
+    (ctx : List w8) (hp : Loc) (sl : GoSlice) (ep : Loc) (i : Ino)
     (hctx : ctx ≠ []) (hlen : ctx.length ≤ 2 ^ 20) (hNI : FsNoErrIno) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ osInv ∗
-       offlineSegment walSrvMr w lg r nm mp (walMetaEnc id cid) ∗
+       offlineSegment walSrvMr w lg r nm mp (walMetaEnc id cid) i ∗
        hsROC hp (firstHardState id) ∗ sl ↦*□ [ep] ∗ entRoC ep (firstEntry id ctx) }}
       (App (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!!
         go!"Save")) (Val #hp)) (Val #sl))
-    {{ RET #GoInterface.nil; savedSegment w lg r nm mp id cid ctx }} := by
+    {{ RET #GoInterface.nil; savedSegment w lg r nm mp id cid ctx i }} := by
   iintro %Φ ⟨#Hpkg, #Hinv, Hseg, #Hhs, #Hsl, #Hent⟩ HΦ
   iunfold offlineSegment at Hseg
-  icases Hseg with ⟨%e, %lt, %f, %fd, %i, %lo, %lk, %m, %zs, Hpre, Hstate, Hdrop, Henc,
+  icases Hseg with ⟨%e, %lt, %f, %fd, %lo, %lk, %m, %zs, Hpre, Hstate, Hdrop, Henc,
     HS, Hlocks, %hfile⟩
-  obtain ⟨hfd, hmaps, hsize, -, hcut⟩ := hfile
+  obtain ⟨hfd, hmaps, hsize, -, hcut, hzp⟩ := hfile
   have hroom := firstBytes_room id cid ctx hctx hlen
   have hout : (createStream walSrvMr (walMetaEnc id cid)).length ≤ 64000000 := by
     simp only [firstBytes, savedBytes, List.length_append] at hroom; omega
   have hne : ¬ hsEmptyP (firstHardState id) := fun h => absurd h.1 (show W64 1 ≠ W64 0 by decide)
-  have L := walSrvPb_laws (GF := GF) (hG := hG) pbEntryC_codecOk_linked
+  have L := walSrvPb_laws (GF := GF) (hG := hG) RaftLink.entryCodec
   have Lhs := walSrvP_marshalHs (GF := GF) (hG := hG) pbHsC_codecOk_linked proto.MarshalPb.wp_proof
   have ⟨hpos, hbound⟩ := firstEntry_size id ctx hctx hlen
   ihave #Hwrapped : walEntInW ep (walEntW (firstEntry id ctx)) $$ []
@@ -102,8 +102,8 @@ theorem wp_firstSave (w lg : Loc) (r nm : GoString) (mp : GoSlice) (id cid : w64
   ihave #Hhard := walHsIn_of_hsOptC hp (firstHardState id) $$ Hopt
   let name := child (child r (tmpName nm)) (walFileName 0 0)
   let d : OsFd := ⟨i, false, true, lo, lk⟩
-  ihave HW := os.offlineFileW_start f fd name (DFrac.own 1) (DFrac.own 1) d m _ _
-      64000000 hsize hmaps hcut hout $$ HS
+  ihave HW := os.offlineFileW_start f fd name (DFrac.own 1) (DFrac.own 1) d m
+      (zs.map (fun c => ((0 : w8), c))) _ 64000000 hsize hmaps hcut hout (by simp) hzp $$ HS
   ihave #Hwriter := os.File.writerStreamOffline f fd name (DFrac.own 1) (DFrac.own 1) d
       64000000 (2 ^ 21) hfd rfl (by decide) (by decide) $$ Hinv
   have hseek := os.offlineFileW_preSeekOk (GF := GF) f fd name (DFrac.own 1) (DFrac.own 1) d
@@ -122,7 +122,7 @@ theorem wp_firstSave (w lg : Loc) (r nm : GoString) (mp : GoSlice) (id cid : w64
     iframe; iframe #
   iapply HΦ
   iunfold savedSegment
-  iexists e, lt, f, hp, fd, i, lo, lk
+  iexists e, lt, f, hp, fd, lo, lk
   unfold firstBytes firstCrc
   iframe
   ipureintro; exact ⟨hfd, hroom⟩

@@ -1,12 +1,12 @@
 /- Successful offline restore for one new voter. The caller has already
 trimmed the old membership. The WAL uses a fresh directory and a single
-preallocated segment. The postcondition identifies the bytes through the
-snapshot frame, without asserting a crash condition for earlier steps. -/
+preallocated segment. The postcondition identifies the published
+segment, its encoded records and the zero tail after its last frame. -/
 module
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreSnapshotLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreFinalizeLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreSaveLinked
-public import Proof.go_etcd_io.raft.v3.Linked
+public import Proof.go_etcd_io.raft.v3.OfflineLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateOfflineLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Srv
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreMemberLinked
@@ -47,6 +47,19 @@ variable [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
 
 variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [HasExt idIssueExt]
 
+/-- The replacement directory names the same inode as the synced segment.
+The temporary directory and unused pipeline file have been removed. -/
+def restoredWal (R : Roots) (parent name : GoString) (jp : Ino) (qp : Qp)
+    (bytes : List w8) : IProp GF :=
+  iprop(osPathS R parent (DFrac.own qp) jp ∗ osCallPerm (callKey R parent) 1 ∗
+    ∃ (J i : Ino) (hB hT h0 : NamesH) (x : Nat),
+      osNames jp (.only [name]) (DFrac.own 1) hB ∗
+      osNames jp (.only [tmpName name]) (DFrac.own 1) hT ∗
+      osNames J (.only [pipeTmp 0]) (DFrac.own 1) h0 ∗ osCommitLb (x + 1) ∗
+      ⌜hB.cur !! name = some (.dir J) ∧ hB.next ≤ x + 1 ∧
+        hT.cur !! tmpName name = none ∧ h0.cur !! pipeTmp 0 = none⌝ ∗
+      offlineNames J i ∗ durableOffline i bytes)
+
 theorem v3Manager.saveWALAndSnap.wp_proof
     (ms : GMap w64 Loc) (mm : apply.MemberM) (hpeers : mm.peerURLs ≠ [])
     (cid lid : w64)
@@ -81,7 +94,7 @@ theorem v3Manager.saveWALAndSnap.wp_proof
      s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"snapDir"] ↦ sd ∗
      s.[v3Manager, go!"initialMmapSize"] ↦ size ∗
      fileHolds (child sd go!"db") (Restore.membership D [] [] [mm]) ∗
-     ∃ i : Ino, durableOffline i (finalBytes mm.id cid (apply.memberEnc mm)) }} := by
+     restoredWal R parent name jp qp (finalBytes mm.id cid (apply.memberEnc mm)) }} := by
   wp_start as ⟨Hlog, Hsnap, Hsize, Hwal, Hname, Hcl, Hbe, #Hlg, Hmu, Hmem, #Hclg, #Hcid, #Hlid, %hoff, Htok, Hdb, #Hi, #Hsi, #Ha, Hp, Hpc, Hpn, HX⟩
   wp_auto
   -- Both deferred closes run on the successful path.
@@ -192,7 +205,7 @@ theorem v3Manager.saveWALAndSnap.wp_proof
     qp hp1 hJ ht hname hshort hmd (by omega) walSrvMr_createOk hdir.1 hdir.2.2 hT hne
     hparent hd htmp htt hts hpf)
     $$ [$Hwalpkg $Hlg $Hmd $Hi $Ha $Hsi $Hp $Hpc $Hpn $HJ $HX]
-    as %w ⟨Hw, %J', %a, %ht', %x, Hpub, Hp, Hpc, Htmp, %ht0, Hlb'⟩
+    as %w ⟨%ino, Hw, %J', %a, %ht', %x, Hpub, Hp, Hpc, Htmp, %ht0, Hlb', Hnames⟩
   try wp_auto
   wp_apply (wp_memberIDsOne c (ms.insert mm.id m) mm) $$ [$Hm $Hmu $Hmem] as %ids ⟨Hmu, Hmem, Hids⟩
   try wp_auto
@@ -336,18 +349,18 @@ theorem v3Manager.saveWALAndSnap.wp_proof
   imod (firstHardState_ro hardState_ptr «$v0_ptr» «$v1_ptr» «$v2_ptr» mm.id)
     $$ [$hardState $«$v0» $«$v1» $«$v2»] with #Hhs
   wp_apply (wp_firstSave w lg parent name metadata mm.id cid (apply.memberEnc mm)
-      hardState_ptr es ep hctx hctxlen hne.on)
+      hardState_ptr es ep ino hctx hctxlen hne.on)
     $$ [$Hwalpkg $Hi $Hw $Hhs $Hes $Hentry] as Hsaved
   try wp_auto
   iapply wp_fupd
   imod (ownFirstSnapshot snapshot_ptr «$v0_ptr» «$v1_ptr» «$r0_ptr» ns mm.id)
     $$ [$snapshot $«$v0» $«$v1» $«$r0» $Hns] with Hss
-  have hss := wp_saveSnapshot (GF := GF) R jp J' parent name qp a x w lg metadata mm.id cid (apply.memberEnc mm) «$r0_ptr» snapshot_ptr hne
+  have hss := wp_saveSnapshot (GF := GF) R jp J' parent name qp a x w lg metadata mm.id cid (apply.memberEnc mm) ino «$r0_ptr» snapshot_ptr hne
   unfold finalSnapshot at hss
   wp_apply hss
     $$ [$Hwalpkg $Hi $Hpub $Hsaved $Hss] as ⟨Hpub, -, Hfinal⟩
   try wp_auto
-  wp_apply (wp_close R jp J' parent name qp a x w lg metadata mm.id cid (apply.memberEnc mm) hne)
+  wp_apply (wp_close R jp J' parent name qp a x w lg metadata mm.id cid (apply.memberEnc mm) ino hne)
     $$ [$Hwalpkg $Hi $Hpub $Hfinal] as ⟨Hclosed, Hdur⟩
   try wp_auto
   have hdb : Restore.membership D [] [] [mm] =
@@ -360,5 +373,12 @@ theorem v3Manager.saveWALAndSnap.wp_proof
   wp_auto
   try imodintro
   iapply HΦ
-  iframe Hhs Htok Hlog Hsnap Hsize Hdb Hdur
+  iframe Hhs Htok Hlog Hsnap Hsize Hdb
+  icases reclaimParent R jp J' parent name qp a x hname $$ [$Hclosed $Hp $Hpc]
+    with ⟨Hp, Hpc, %hb, %h0, %seq, Hb, H0, -, %hh⟩
+  iunfold restoredWal
+  iframe Hp Hpc
+  iexists J', ino, hb, ht', h0, x
+  iframe Hb Htmp H0 Hlb' Hnames Hdur
+  ipureintro; exact ⟨hh.1, hh.2.1, ht0, hh.2.2⟩
 end Perennial.EtcdGrove.restore

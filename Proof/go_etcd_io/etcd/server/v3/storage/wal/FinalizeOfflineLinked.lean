@@ -17,12 +17,13 @@ variable [GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 variable [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
-/-- The durable bytes include the exact prefix written by the encoder.
-The segment may also contain a preallocated suffix. -/
+/-- The synced file holds the exact encoder stream, then zeros through
+the end of the preallocated segment. -/
 def WalFs.durableOffline (i : Ino) (out : List w8) : IProp GF :=
   iprop(∃ (m : OsMeta) (ys : List ByteG),
     ⌜m.size = 64000000 ∧ m.maps = ∅ ∧ m.cut = none ∧ m.lo ≤ m.size ∧ ys.length = 64000000 ∧
-      out.length ≤ 64000000 ∧ (ys.take out.length).map Prod.fst = out⌝ ∗
+      out.length ≤ 64000000 ∧
+      ys.map Prod.fst = out ++ List.replicate (64000000 - out.length) (0 : w8) ∧ ZeroPg m⌝ ∗
     osMeta i (DFrac.own 1) m.synced ∗ osBytes i 0 (DFrac.own 1) (ys.map (fun y => durB y.1)))
 
 theorem wal.wp_SaveSnapshotOffline

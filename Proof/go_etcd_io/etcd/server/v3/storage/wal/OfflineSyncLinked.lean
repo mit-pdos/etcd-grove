@@ -1,4 +1,6 @@
-/- File offset and durability of a sequence of offline WAL appends. -/
+/- File offset and durability of a sequence of offline WAL appends.
+The full byte equality in offlineFileW survives fdatasync unchanged. Its
+durable image in offlineFileS includes the zero-filled preallocated tail. -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.OfflineWriterLinked

@@ -105,6 +105,10 @@ importable Proof.go_etcd_io.raft.v3.BootMarshal
 importable Proof.go_etcd_io.raft.v3.ApiCtx
 # raft's linked results for proofs outside the linking files (`open RaftLink`)
 importable Proof.go_etcd_io.raft.v3.Linked
+# Closed enum constructors and Entry codec used by offline restore.
+importable Proof.go_etcd_io.raft.v3.OfflineLinked
+importable Spec.go_etcd_io.raft.v3.raftpb.EntryType__Enum
+importable Spec.go_etcd_io.raft.v3.raftpb.ConfChangeType__Enum
 # the package's initialization: what `isPkgInit` means, and its `wp_initialize'`
 importable Proof.go_etcd_io.raft.v3.Base
 importable Proof.go_etcd_io.raft.v3.Init

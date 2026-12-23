@@ -68,8 +68,8 @@ variable [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- All resources needed by the deferred Close. -/
 def finalSegment (w lg : Loc) (r nm : GoString) (mp : GoSlice) (id cid : w64)
-    (ctx : List w8) : IProp GF :=
-  iprop(∃ (e lt f : Loc) (fd : w64) (i : Ino) (lo lk : Option Bool) (snapi enti : w64),
+    (ctx : List w8) (i : Ino) : IProp GF :=
+  iprop(∃ (e lt f : Loc) (fd : w64) (lo lk : Option Bool) (snapi enti : w64),
     walPreIn w lg (child r nm) mp (walMetaEnc id cid) e lt f snapi enti ∗
     ownEncoder e (wal.fileWi f) (finalCrc id cid ctx) [] ∗
     os.offlineFileS f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) (DFrac.own 1)
@@ -77,18 +77,18 @@ def finalSegment (w lg : Loc) (r nm : GoString) (mp : GoSlice) (id cid : w64)
     fdLocksW fd (⟨i, false, true, lo, lk⟩ : OsFd) ∗ ⌜0 ≤ fd.toInt⌝)
 
 theorem wp_saveSnapshot (R : Roots) (jr J : Ino) (r nm : GoString) (qp a : Qp) (x : Nat)
-    (w lg : Loc) (mp : GoSlice) (id cid : w64) (ctx : List w8) (pc sp : Loc) (hfs : FsNoErr) :
+    (w lg : Loc) (mp : GoSlice) (id cid : w64) (ctx : List w8) (i : Ino) (pc sp : Loc) (hfs : FsNoErr) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ osInv ∗
-       publishedOffline w R jr J r nm qp a x ∗ savedSegment w lg r nm mp id cid ctx ∗
+       publishedOffline w R jr J r nm qp a x ∗ savedSegment w lg r nm mp id cid ctx i ∗
        walSnapOwnAtP walRaftMr pc sp (finalSnapshot id) false true }}
       (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!!
         go!"SaveSnapshot")) (Val #sp))
     {{ RET #interface.nil; publishedOffline w R jr J r nm qp a x ∗
        walSnapOwnAtP walRaftMr pc sp (finalSnapshot id) false true ∗
-       finalSegment w lg r nm mp id cid ctx }} := by
+       finalSegment w lg r nm mp id cid ctx i }} := by
   iintro %Φ ⟨#Hpkg, #Hos, Hpub, Hsaved, Hsnap⟩ HΦ
   iunfold savedSegment at Hsaved
-  icases Hsaved with ⟨%e, %lt, %f, %hp, %fd, %i, %lo, %lk,
+  icases Hsaved with ⟨%e, %lt, %f, %hp, %fd, %lo, %lk,
     Hpre, -, Hdrop, Henc, HS, Hlks, %hfile⟩
   wp_apply (wal.wp_SaveSnapshotOffline walRaftMr R jr J r nm qp a x w lg mp (walMetaEnc id cid)
     e lt f (W64 0) (W64 1) fd (child (child r (tmpName nm)) (walFileName 0 0))
@@ -100,29 +100,27 @@ theorem wp_saveSnapshot (R : Roots) (jr J : Ino) (r nm : GoString) (qp a : Qp) (
   iapply HΦ
   iframe Hpub Hsnap
   iunfold finalSegment
-  iexists e, lt, f, fd, i, lo, lk, snapi, enti
+  iexists e, lt, f, fd, lo, lk, snapi, enti
   unfold finalCrc finalBytes
   iframe
   ipureintro; exact hfile.1
 
 theorem wp_close (R : Roots) (jr J : Ino) (r nm : GoString) (qp a : Qp) (x : Nat)
-    (w lg : Loc) (mp : GoSlice) (id cid : w64) (ctx : List w8) (hfs : FsNoErr) :
+    (w lg : Loc) (mp : GoSlice) (id cid : w64) (ctx : List w8) (i : Ino) (hfs : FsNoErr) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ osInv ∗
-       publishedOffline w R jr J r nm qp a x ∗ finalSegment w lg r nm mp id cid ctx }}
+       publishedOffline w R jr J r nm qp a x ∗ finalSegment w lg r nm mp id cid ctx i }}
       (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!!
         go!"Close")) (Val #()))
-    {{ RET #interface.nil; closedOffline R jr J r nm qp a x ∗ ∃ i : Ino, durableOffline i (finalBytes id cid ctx) }} := by
+    {{ RET #interface.nil; closedOffline R jr J r nm qp a x ∗ durableOffline i (finalBytes id cid ctx) }} := by
   iintro %Φ ⟨#Hpkg, #Hos, Hpub, Hfinal⟩ HΦ
   iunfold finalSegment at Hfinal
-  icases Hfinal with ⟨%e, %lt, %f, %fd, %i, %lo, %lk, %snapi, %enti, Hpre, Henc, HS, Hlks, %hfd⟩
+  icases Hfinal with ⟨%e, %lt, %f, %fd, %lo, %lk, %snapi, %enti, Hpre, Henc, HS, Hlks, %hfd⟩
   wp_apply (wal.wp_CloseOffline R jr J r nm qp a x w lg mp (walMetaEnc id cid) e lt f snapi enti fd
     (child (child r (tmpName nm)) (walFileName 0 0)) (⟨i, false, true, lo, lk⟩ : OsFd)
     (finalBytes id cid ctx) (finalCrc id cid ctx) hfd rfl hfs)
     $$ [$Hpkg $Hos $Hpub $Hpre $Henc $HS $Hlks] as ⟨Hclosed, Hdur⟩
   iapply HΦ
-  iframe Hclosed
-  iexists i
-  iexact Hdur
+  iframe Hclosed Hdur
 
 end restore
 end Perennial.EtcdGrove

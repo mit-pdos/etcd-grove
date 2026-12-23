@@ -66834,7 +66834,9 @@ file directly while the restore process is its only writer.
 The two loops produce the member JSON and AddNode entry. The entry,
 hard state and snapshot fit in the initial segment. The successful
 postcondition gives the rewritten membership, the returned hard state
-at term and commit one and the exact durable WAL prefix after both
-deferred closes. It does not yet link the inode to a recovery lookup,
-constrain the suffix or cover a crash during restore. The server WAL
+at term and commit one and the exact synced contents of the first
+segment after both deferred closes. The parent directory names the
+replacement directory and its first file names the same inode that
+owns those bytes. The unused suffix of the 64 MB segment is zero.
+This does not prove restart or a crash during restore. The server WAL
 specification is unchanged.

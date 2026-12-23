@@ -23,8 +23,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 variable [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 def WalFs.offlineSegment (Mr : WalMarshal) (w lg : Loc) (r nm : GoString) (mp : GoSlice)
-    (md : List w8) : IProp GF :=
-  iprop(∃ (e lt f : Loc) (fd : w64) (i : Ino) (lo lk : Option Bool) (m : OsMeta) (zs : List Cands),
+    (md : List w8) (i : Ino) : IProp GF :=
+  iprop(∃ (e lt f : Loc) (fd : w64) (lo lk : Option Bool) (m : OsMeta) (zs : List Cands),
     walPreIn w lg (child r nm) mp md e lt f (W64 0) (W64 0) ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"state" w ↦ (null : Loc) ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc) ∗
@@ -34,7 +34,17 @@ def WalFs.offlineSegment (Mr : WalMarshal) (w lg : Loc) (r nm : GoString) (mp : 
     os.fileS f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) (DFrac.own 1)
       (⟨i, false, true, lo, lk⟩ : OsFd) m (zs.map (fun c => ((0 : w8), c))) (createStream Mr md) ∗
     fdLocksW fd (⟨i, false, true, lo, lk⟩ : OsFd) ∗
-    ⌜0 ≤ fd.toInt ∧ m.maps = ∅ ∧ m.size = 64000000 ∧ zs.length = 64000000 ∧ m.cut = none⌝)
+    ⌜0 ≤ fd.toInt ∧ m.maps = ∅ ∧ m.size = 64000000 ∧ zs.length = 64000000 ∧ m.cut = none ∧ ZeroPg m⌝)
+
+/-- The first segment remains bound to the inode returned by Create.
+The directory sync also covers the other names, excluding the pipeline's
+temporary file, which is owned separately. -/
+def WalFs.offlineNames (J i : Ino) : IProp GF :=
+  iprop(∃ hF hR : NamesH,
+    osNames J (.only [walFileName 0 0]) (DFrac.own 1) hF ∗ osCommitLb hF.next ∗
+    ⌜hF.cur !! walFileName 0 0 = some (.file i)⌝ ∗
+    osNames J (((NameSet.except []).diff [walFileName 0 0]).diff [pipeTmp 0]) (DFrac.own 1) hR ∗
+    osCommitLb hR.next ∗ ⌜hR.cur = ∅⌝)
 
 set_option maxHeartbeats 1000000 in
 theorem wal.Create.wp_proofOffline (Mr : WalMarshal) (lg : Loc) (R : Roots) (jr old : Ino)
@@ -54,11 +64,11 @@ theorem wal.Create.wp_proofOffline (Mr : WalMarshal) (lg : Loc) (R : Roots) (jr 
       (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #(child r nm)))
         (Val #mp))
     {{ (w : Loc), RET (PairV #w #interface.nil);
-        offlineSegment Mr w lg r nm mp md ∗
+        ∃ i : Ino, offlineSegment Mr w lg r nm mp md i ∗
         ∃ (J : Ino) (a : Qp) (hT : NamesH) (x : Nat), publishedOffline w R jr J r nm qp a x ∗
           osPathS R r (DFrac.own a) jr ∗ osCallPerm (callKey R r) (1 : Qp).half ∗
           osNames jr (.only [tmpName nm]) (DFrac.own 1) hT ∗ ⌜hT.cur !! tmpName nm = none⌝ ∗
-          osCommitLb (x + 1) }} := by
+          osCommitLb (x + 1) ∗ offlineNames J i }} := by
   obtain ⟨Sio, hSi, hN1, hN2, -⟩ := id hfs
   haveI := hN1
   haveI := hN2
@@ -403,8 +413,31 @@ theorem wal.Create.wp_proofOffline (Mr : WalMarshal) (lg : Loc) (R : Roots) (jr 
   obtain ⟨hs1, hs2⟩ := hse3
   obtain rfl : snapi' = W64 0 := by rcases hs1 with h | h <;> rw [h] <;> rfl
   obtain rfl : enti' = W64 0 := by rcases hs2 with h | h <;> rw [h] <;> rfl
+  imod osNames_restrict_next R J _ _ _ CoPset.subseteq_top $$ Hsi HJr with ⟨HJr, %hnext⟩
   imod WalFs.splitTmpOffline R J (walFileName 0 0) hJ hJs.2 (walNameP_walFileName 0 0)
     $$ Hsi HJr with ⟨Hrest, %ht, Ht0, %htnone⟩
+
+  ihave Hnames : offlineNames J i $$ [Ho Hrest]
+  · let N := (NameSet.except []).diff [walFileName 0 0]
+    let M := N.diff [pipeTmp 0]
+    have hsub : ∀ b, M.Mem b → N.Mem b := fun b hb => ((NameSet.mem_diff _ _ _).1 hb).1
+    have hle := hnext M hsub
+    isimp only [crOut] at Ho
+    icases Ho with ⟨-, -, Hf0⟩
+    iunfold offlineNames
+    iexists _, (hJ.restrict J N).restrict J M
+    iframe Hf0 Hrest
+    isplitr
+    · simp [NamesH.next, NamesH.log]
+      iapply osCommitLb_le (x0 + 1) (Nat.le_max_right _ _) $$ Hcm1
+    isplitr
+    · ipureintro; simp [NamesH.log]
+    isplitr
+    · iapply osCommitLb_le _ (Nat.le_trans hle (Nat.le_max_left _ _)) $$ Hcm1
+    ipureintro
+    apply GMap.ext
+    intro b
+    simp [NamesH.restrict, hJs.2, restrictN, GMap.lookup_filter]
 
   -- Only the first temporary file can be reached before the offline close.
   icases walPreIn_offlineDir wl (child r nm) _ _ _ _ _ _ _ _ $$ Hpre with ⟨HdirOffline, Hpre⟩
@@ -420,12 +453,17 @@ theorem wal.Create.wp_proofOffline (Mr : WalMarshal) (lg : Loc) (R : Roots) (jr 
   have hnm := hnmO
   create_sync_offline wl
   iapply HΦ
+  iexists i
   isplitl [Hpre state drop Henc HS Hlks]
   · iunfold offlineSegment
-    iexists enc, lf, f, fd, i, lo, lk, m2, zs2
+    iexists enc, lf, f, fd, lo, lk, m2, zs2
     iframe
     ipureintro
-    exact ⟨hfi.1, hmaps2, hm2s, by simp [hzs2, hnm0], hm2c⟩
+    have hpe0 : Fs.pageEnd 0 = 0 := by unfold Fs.pageEnd; rfl
+    have hzp : ZeroPg m2 := hzp2 ⟨trivial, ⟨0, by simp [Fs.newMeta, initMeta, newFile, OsFile.ofBytes,
+      OsFile.ofDisk, hpe0], by simp [Fs.newMeta, initMeta, newFile, OsFile.ofBytes, OsFile.ofDisk],
+      by simp [Fs.newMeta, initMeta, newFile, OsFile.ofBytes, OsFile.ofDisk, hpe0]⟩⟩
+    exact ⟨hfi.1, hmaps2, hm2s, by simp [hzs2, hnm0], hm2c, hzp⟩
   iexists J, a, hT, x
   iframe
   iframe #

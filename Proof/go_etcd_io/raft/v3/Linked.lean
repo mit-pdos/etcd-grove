@@ -13,8 +13,6 @@ public import Spec.go_etcd_io.raft.v3.IsEmptyHardState
 public import Spec.go_etcd_io.raft.v3.IsEmptySnap
 public import Spec.go_etcd_io.raft.v3.raftpb.Entry__GetIndex
 public import Spec.go_etcd_io.raft.v3.raftpb.Entry__GetTerm
-public import Spec.go_etcd_io.raft.v3.raftpb.EntryType__Enum
-public import Spec.go_etcd_io.raft.v3.raftpb.ConfChangeType__Enum
 public import Spec.go_etcd_io.raft.v3.MemoryStorage__Append
 public import Spec.go_etcd_io.raft.v3.MemoryStorage__CreateSnapshot
 public import Spec.go_etcd_io.raft.v3.MemoryStorage__Entries
@@ -64,12 +62,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
-
-theorem entryTypeEnum : raftpb.EntryType.Enum.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.raftpb.EntryType.wp_Enum
-
-theorem confChangeTypeEnum : raftpb.ConfChangeType.Enum.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.raftpb.ConfChangeType.wp_Enum
 
 theorem entryGetIndex : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.Entry.wp_GetIndex
