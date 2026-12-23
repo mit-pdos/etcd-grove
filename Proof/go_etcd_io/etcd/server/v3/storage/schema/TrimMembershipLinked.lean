@@ -31,6 +31,7 @@ variable [go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 set_option maxHeartbeats 3000000 in
 theorem schema.membershipBackend.TrimMembershipFromBackend.wp_proofSingle
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (hBucket : bbolt.Tx.Bucket.spec (GF := GF) (hG := hG))
     (hDel : backend.batchTxBuffered.UnsafeDelete.specCellG (GF := GF) (hG := hG) false)
     (hFE : backend.batchTxBuffered.UnsafeForEach.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -77,7 +78,7 @@ theorem schema.membershipBackend.TrimMembershipFromBackend.wp_proofSingle
   ipersist s
   ipersist tx
   let st' := st.del mvcc.membersBI (types.idStr id) false
-  wp_apply (batchTxBuffered.UnsafeForEach.wp_proofSole γ P W Pk Pr b t st false false bm
+  wp_apply (batchTxBuffered.UnsafeForEach.wp_proofSole hBucket γ P W Pk Pr b t st false false bm
     mvcc.membersBI (types.idStr id, v) _ (rbPut γ P mvcc.membersBI.name st.S false)
     (rbPut γ P mvcc.membersBI.name st'.S false) he hs)
     $$ [$Hbpkg $HB $Ht $Hl $Hbm $Hrb] as ⟨Hl, Hrb⟩
@@ -145,7 +146,7 @@ theorem schema.membershipBackend.wp_TrimMembershipFromBackendSingle
         isBackend d.γB d.P W Pk d.be ∗ (bOpen d.γB qo ∗ wbTok d.γB ∗ rbPart d.γB S r) }}
       (App (Val (mb @!! go.GoType.PointerType schema.membershipBackend.ty @!! go!"TrimMembershipFromBackend")) (Val #()))
     {{ RET #GoInterface.nil; bOpen d.γB qo ∗ rbOwnIn d.γB S (r.insert mvcc.membersBI.name ∅) }} :=
-  schema.membershipBackend.TrimMembershipFromBackend.wp_proofSingle backend.backend.wp_BatchTx
+  schema.membershipBackend.TrimMembershipFromBackend.wp_proofSingle backend.backend.wp_BatchTx bbolt.Tx.wp_Bucket
     (batchTxBuffered.UnsafeDelete.wp_proofCellG false
       (batchTx.UnsafeDelete.wp_proofG bbolt.Tx.wp_Bucket backend.zap.wp_Stringer backend.zap.wp_Stack
         backend.zap.Logger.wp_Fatal bbolt.Bucket.wp_Delete backend.zap.wp_Error))
