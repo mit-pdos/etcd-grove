@@ -116,7 +116,7 @@ theorem etcd_userGetMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUserG
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthUserGetRequest) -∗
       (pbAuthUserGetRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbAuthUserGetRequest]; iexact Hl
@@ -127,7 +127,7 @@ theorem etcd_userGetMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUserG
   iapply (v3rpc.etcdserverpb.wp__Auth_UserGet_Handler pbAuthUserGetRequest pbAuthUserGetResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -174,7 +174,7 @@ theorem etcd_userListMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUser
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthUserListRequest) -∗
       (pbAuthUserListRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbAuthUserListRequest]; iexact Hl
@@ -185,7 +185,7 @@ theorem etcd_userListMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUser
   iapply (v3rpc.etcdserverpb.wp__Auth_UserList_Handler pbAuthUserListRequest pbAuthUserListResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -232,7 +232,7 @@ theorem etcd_roleGetMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRoleG
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthRoleGetRequest) -∗
       (pbAuthRoleGetRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbAuthRoleGetRequest]; iexact Hl
@@ -243,7 +243,7 @@ theorem etcd_roleGetMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRoleG
   iapply (v3rpc.etcdserverpb.wp__Auth_RoleGet_Handler pbAuthRoleGetRequest pbAuthRoleGetResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -290,7 +290,7 @@ theorem etcd_roleListMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRole
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthRoleListRequest) -∗
       (pbAuthRoleListRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbAuthRoleListRequest]; iexact Hl
@@ -301,7 +301,7 @@ theorem etcd_roleListMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRole
   iapply (v3rpc.etcdserverpb.wp__Auth_RoleList_Handler pbAuthRoleListRequest pbAuthRoleListResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -348,7 +348,7 @@ theorem etcd_authStatusMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthSt
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthStatusRequest) -∗
       (pbAuthStatusRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbAuthStatusRequest]; iexact Hl
@@ -359,7 +359,7 @@ theorem etcd_authStatusMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthSt
   iapply (v3rpc.etcdserverpb.wp__Auth_AuthStatus_Handler pbAuthStatusRequest pbAuthStatusResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
