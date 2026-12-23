@@ -415,7 +415,7 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
           rcases HdQ with ⟨-, h⟩ | ⟨h, -⟩
           · exact h
           · rw [hro] at h; cases h
-        ihave #HQl' := readQ_of_ansM ρ.kv.au γr d Q (txn.txnSerializable t) log hdq $$ HQl
+        ihave #HQl' := readQ_of_ansM ρ.kv.au γr d Q (txn.txnServedLocally t) log hdq $$ HQl
         ihave Ha : iprop(⌜ρ.kv.au = true⌝ → txnAuthOn (srvTLSId s) E ρ γr c na (auth.mdTokenOf md) t)
             $$ [Hau]
         · iintro %hon

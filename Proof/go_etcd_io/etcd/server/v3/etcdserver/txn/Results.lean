@@ -282,15 +282,14 @@ pre-order, all at the read state; its length is one plus the number of nested tr
 (`txnPath_length`). -/
 theorem compareToPath_txnPath [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : compareToPath.spec (GF := GF) (hG := hG) := wp_compareToPath
 
-/-- **`IsTxnSerializable` is the client's "not linearizable"** (`TxnModel.linearizable`), for a
-transaction with an operation: one without is served linearizably (the fork's `35bf587b6`,
-`issues/etcd-txn-empty-serializable.md`; `txnServedLocally`). -/
+/-- **`IsTxnSerializable` is the client's "not linearizable"** (`TxnModel.linearizable`): a transaction
+without operations is served linearizably (the fork's `35bf587b6`, `issues/etcd-txn-empty-serializable.md`). -/
 theorem txn_serializable_iff (rt : Loc) (t : TxnModel) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗
         txnRequestIs rt t }}
       (App (Val (@! txn.IsTxnSerializable)) (Val #rt))
-    {{ RET #(!(t.thenOps ++ t.elseOps).isEmpty && !t.linearizable); True }} := by
-  rw [← serializable_linearizable]
+    {{ RET #(!t.linearizable); True }} := by
+  rw [← servedLocally_linearizable]
   exact wp_IsTxnSerializable rt t
 
 /-- Without nested transactions, the server's transaction is the client's (`srvRunTxn_runTxn`). -/

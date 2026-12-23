@@ -61,7 +61,7 @@ def txnCommitPre (γ : KVNames) (wl : Option KVWl) (dup : Bool) (W : TxnModel) (
       ⌜txn.txnReadonly W = false → KVOp.inWO wl (.txn W)⌝ ∗
       (⌜txnRefusal W ≠ none⌝ ∨
       □?dup (⌜txn.txnReadonly W = true ∧ Q = fun _ => iprop(True)⌝ ∨
-        (⌜txn.txnReadonly W = true ∧ txn.txnSerializable W = false⌝ ∗
+        (⌜txn.txnReadonly W = true ∧ txn.txnServedLocally W = false⌝ ∗
           □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
         (⌜txn.txnReadonly W = false ∧ txn.txnPlainK W⌝ ∗
@@ -80,7 +80,7 @@ def doTxnOut (γ : KVNames) (dup : Bool) (W : TxnModel) (Q : KVState → IProp G
     (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState), txnRespMsgK resp m ∗
         (if txn.txnReadonly W then
-          (if txn.txnSerializable W then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+          (if txn.txnServedLocally W then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
         ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).1 ∧
           opRespsRel false (W.branch m.succeeded) (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).2.2 m.resps ∧
           m.hdr.revision = W64 ((if txn.txnReadonly W then σ.rev else

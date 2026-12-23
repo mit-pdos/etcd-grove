@@ -269,7 +269,7 @@ def txnOutV (γ : KVNames) (dup : Bool) (pfx : GoString) (t : TxnModel) (Q : KVS
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState),
       txnRespMsgK resp (m.unpfx pfx.length) ∗
       (if txn.txnReadonly (txnWireOf (t.pfx pfx)) then
-        (if txn.txnSerializable (txnWireOf (t.pfx pfx)) then iprop(True) else iprop(□ Q σ))
+        (if txn.txnServedLocally (txnWireOf (t.pfx pfx)) then iprop(True) else iprop(□ Q σ))
        else Q σ) ∗
       ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf (t.pfx pfx))).1 ∧
         opRespsRel false ((txnWireOf (t.pfx pfx)).branch m.succeeded)
@@ -304,7 +304,7 @@ def commitPreV (γ : KVNames) (wl : Option KVWl) (dup : Bool) (W : TxnModel) (Q 
       ⌜txn.txnReadonly W = false → KVOp.inWO wl (.txn W)⌝ ∗
       (⌜txnRefusal W ≠ none⌝ ∨
       □?dup (⌜txn.txnReadonly W = true ∧ Q = fun _ => iprop(True)⌝ ∨
-        (⌜txn.txnReadonly W = true ∧ txn.txnSerializable W = false⌝ ∗
+        (⌜txn.txnReadonly W = true ∧ txn.txnServedLocally W = false⌝ ∗
           □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
         (⌜txn.txnReadonly W = false ∧ txn.txnPlainK W⌝ ∗

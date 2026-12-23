@@ -1977,7 +1977,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
           rcases HdQ with ⟨-, h⟩ | ⟨h, -⟩
           · exact h
           · rw [hro] at h; cases h
-        ihave #HQl' := readQ_of_ansM ρ.kv.au γr d Q (txn.txnSerializable t) log hdq $$ HQl
+        ihave #HQl' := readQ_of_ansM ρ.kv.au γr d Q (txn.txnServedLocally t) log hdq $$ HQl
         ihave Ha : iprop(⌜ρ.kv.au = true⌝ → txnAuthOn (srvTLSId s) E ρ γr c na (auth.mdTokenOf md) t)
             $$ [Hau]
         · iintro %hon
@@ -3545,7 +3545,7 @@ theorem client_txn_end_to_end [HasExt reflectExt] (tp : Loc) (addr : List GoStri
         (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ Q = fun _ => iprop(True)⌝ ∨
           -- (2026-10-20, linkv-txn stage B2) a linearizable read-only one's read update
           (⌜txn.txnReadonly (txnWireOf b.model) = true ∧
-            txn.txnSerializable (txnWireOf b.model) = false⌝ ∗ kvReadAu γr.kv Q) ∨
+            txn.txnServedLocally (txnWireOf b.model) = false⌝ ∗ kvReadAu γr.kv Q) ∨
           (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model)⌝ ∗
             txnAuOk tp addr γr.kv (.txn (txnWireOf b.model)) Q)) }}
       (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))

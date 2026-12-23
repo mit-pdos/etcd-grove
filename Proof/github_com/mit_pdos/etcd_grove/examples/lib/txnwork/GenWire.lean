@@ -295,7 +295,8 @@ theorem genIn_modelIn (m : InM) (hx : ChkOk m) : txnModelIn (txW m) := by
 
 /-- A wire operation of a generated transaction's top level is not a serializable get. -/
 theorem genIn_serializable (m : InM) (hx : ChkOk m) (hne : m.thn ++ m.els ≠ []) :
-    txn.txnSerializable (txW m) = false := by
+    txn.txnServedLocally (txW m) = false := by
+  refine txn.txnServedLocally_false ?_
   unfold txn.txnSerializable
   rw [Bool.eq_false_iff]
   intro hall
@@ -678,7 +679,7 @@ theorem genIn_txn (m : InM) (h : GenIn m) (hk : m.kind = W64 3) :
     ChkOk m ∧ txnDepthOk (txW m) ∧
     (txnRefusal (txW m) = none →
       txnNestOk (txW m) ∧ (txn.txnReadonly (txW m) = true → txnModelIn (txW m))) ∧
-    txnSizeOk (txW m) ∧ txn.txnSerializable (txW m) = false ∧
+    txnSizeOk (txW m) ∧ txn.txnServedLocally (txW m) = false ∧
     tooManyOpsL m (topTxL m) (W64 128) = false := by
   obtain ⟨hc, htm⟩ := genIn_chk m h hk
   have hne : m.thn ++ m.els ≠ [] := by

@@ -216,8 +216,8 @@ def txnReadAnsM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F :
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ r = W64 ((log.length : Int) - 1) ∧
       F <+: log⌝ ∗
-    (if txn.txnSerializable t then iprop(True) else readLogOk γr c log) ∗
-    (if txn.txnSerializable t then iprop(True) else
+    (if txn.txnServedLocally t then iprop(True) else readLogOk γr c log) ∗
+    (if txn.txnServedLocally t then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
         ⌜γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗ □ Q L) ∗
     txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) resp (W64 ((log.length : Int) - 1)) t
@@ -308,7 +308,7 @@ def kvDepPre (d : KVDep GF) : KVReq → Prop
   | .range o => ∀ Q, d = .read Q → o.base.serializable = false
   | .deleteRange o => ∃ Q, d = .op1 (.deleteRange o) Q
   | .txn cs ts es => ∀ t, txnModelOf cs ts es = some t →
-      (txn.txnReadonly t = true ∧ ∀ Q, d = .read Q → txn.txnSerializable t = false) ∨
+      (txn.txnReadonly t = true ∧ ∀ Q, d = .read Q → txn.txnServedLocally t = false) ∨
       ((∃ Q, d = .op1 (.txn t) Q) ∧ txn.txnPlainK t ∧
         txn.OpsNoCut t.thenOps ∧
         txn.OpsNoCut t.elseOps)

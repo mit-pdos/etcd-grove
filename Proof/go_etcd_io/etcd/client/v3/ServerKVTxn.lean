@@ -253,14 +253,15 @@ theorem txnReadonly_wire (t : TxnModel) :
   simp only [← List.map_append, List.all_map]
   exact all_congr_mem _ _ _ (fun op _ => opIsGet_opWire op)
 
-/-- The wire's transaction is serializable iff the model's is not linearizable (unit W-M3). -/
+/-- The wire's transaction is served locally iff the model's is not linearizable (unit W-M3). -/
 theorem opIsSerGet_opWire (op : TxnOp) : txn.opIsSerGet (opWire op) = !TxnOp.linearizable op := by
   cases op <;> simp [txn.opIsSerGet, opWire, TxnOp.linearizable, (wire_fields _).2.2.2.2.2.2.1]
 
-theorem txnSerializable_wire (t : TxnModel) :
-    txn.txnSerializable (txnWireOf t) = !t.linearizable := by
-  unfold txn.txnSerializable txnWireOf TxnModel.linearizable
-  simp only [← List.map_append, List.all_map]
+theorem txnServedLocally_wire (t : TxnModel) :
+    txn.txnServedLocally (txnWireOf t) = !t.linearizable := by
+  unfold txn.txnServedLocally txn.txnSerializable txnWireOf TxnModel.linearizable
+  simp only [← List.map_append, List.all_map, List.isEmpty_map, Bool.not_or]
+  congr 1
   induction t.thenOps ++ t.elseOps with
   | nil => rfl
   | cons op ops ih =>
@@ -272,7 +273,8 @@ theorem linearizable_of_write (t : TxnModel) (h : txn.txnReadonly (txnWireOf t) 
   rw [txnReadonly_wire, List.all_eq_false] at h
   unfold TxnModel.linearizable
   obtain ⟨op, hop, hng⟩ := h
-  exact List.any_eq_true.2 ⟨op, hop, by cases op <;> simp_all [TxnOp.isGet, TxnOp.linearizable]⟩
+  rw [Bool.or_eq_true]
+  exact Or.inr (List.any_eq_true.2 ⟨op, hop, by cases op <;> simp_all [TxnOp.isGet, TxnOp.linearizable]⟩)
 
 section applied
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -596,7 +598,7 @@ theorem txnCommitResultTok_of_reply (E : apply.AEnv GF) (γw γr : ReadNames) (c
       txnCommitResultTok (EM := v3rpc.etcdModelOfServer E γr false) pfx lo t resp GoInterface.nil := by
   iintro ⟨#Hm, Hrep, #Himp⟩
   unfold txnReplied
-  have hser := txnSerializable_wire t
+  have hser := txnServedLocally_wire t
   rw [txnReadonly_wire]
   cases hro : (t.thenOps ++ t.elseOps).all TxnOp.isGet with
   | true =>
@@ -927,7 +929,7 @@ theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E :
   iintro %Φ ⟨#Pc, Hlt, Hobj, #Hrpc, #HF, Hcl, #Hr⟩ HΦ
   ihave #Hw : kvAnyAu E γr $$ []
   · iexact Hr
-  have hser := txnSerializable_wire b.model
+  have hser := txnServedLocally_wire b.model
   imod (monoNatLbOwn_0 (GF := GF) γr.committed) with #H0
   ihave #Hc0 : committedAtLeast γr (W64 0) $$ []
   · unfold committedAtLeast; ileft
@@ -937,7 +939,7 @@ theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E :
   ihave Hsel : iprop(|={⊤}=> ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = true ∧
-          txn.txnSerializable (txnWireOf b.model) = false⌝ ∗ kvReadAu γr.kv Q) ∨
+          txn.txnServedLocally (txnWireOf b.model) = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlainK (txnWireOf b.model)⌝ ∗
           □ kvOpAu1 γr.kv (.txn (txnWireOf b.model)) Q)) ∗
       □ (⌜b.model.linearizable = true⌝ -∗ ∀ σ, Q σ -∗ ⌜lf.length ≤ σ.rev + 1⌝)) $$ [Hcl]
@@ -958,7 +960,7 @@ theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E :
         iintro !>
         iapply kvOpAu_one $$ Hau
       · iintro !> - %σ #H; iexact H
-    · cases hs : txn.txnSerializable (txnWireOf b.model)
+    · cases hs : txn.txnServedLocally (txnWireOf b.model)
       · iunfold kvAnyAu at Hr
         imod Hr $$ %(KVOp.range (opGetModel [] [])) %lf Hcl with #Hau
         imodintro

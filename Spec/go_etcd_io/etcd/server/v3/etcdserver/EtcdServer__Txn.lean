@@ -109,7 +109,7 @@ abbrev EtcdServer.Txn.spec : Prop :=
               (∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat), ⌜n ≤ m⌝ ∗
                 txnClassFrom E.authMode m info t ∗ infoBoundM ρ.kv.au s E tok info ∗
                 auth.authPubLbM E.authMode m ∗
-                (if txn.txnSerializable t then iprop(True) else authFloorAt E.authMode γr c m)) ∗
+                (if txn.txnServedLocally t then iprop(True) else authFloorAt E.authMode γr c m)) ∗
               txnReadOkM E γr c F t Qr resp) ∨
            (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
               txnWhyOut s E.authMode n tok t err ∗ txnRoErrIs err)))

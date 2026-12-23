@@ -479,23 +479,19 @@ def opIsSerGet : TxnOp → Bool
 not). -/
 def txnReadonly (t : TxnModel) : Bool := (t.thenOps ++ t.elseOps).all opIsGet
 
-/-- Every operation of both branches is a serializable get (the client's "not linearizable":
-`serializable_linearizable`). What `IsTxnSerializable` returned before the fork's `35bf587b6`, true
-also of a transaction without operations (`issues/etcd-txn-empty-serializable.md`); the specs of
-`EtcdServer.Txn` and `txn.Commit` are still written over it (ledger 2026-12-05, stage 2). -/
+/-- Every operation of both branches is a serializable get: also of a transaction without operations, which
+`IsTxnSerializable` does not count (`txnServedLocally`). -/
 def txnSerializable (t : TxnModel) : Bool := (t.thenOps ++ t.elseOps).all opIsSerGet
 
 /-- **`IsTxnSerializable`** (the fork's `35bf587b6`): the transaction has an operation, and every
-operation of both branches is a serializable get; a transaction without operations (compare-only)
-is served linearizably, through the read index. -/
+operation of both branches is a serializable get (the client's "not linearizable":
+`servedLocally_linearizable`); a transaction without operations (compare-only) is served linearizably,
+through the read index. -/
 def txnServedLocally (t : TxnModel) : Bool := !(t.thenOps ++ t.elseOps).isEmpty && txnSerializable t
 
-/-- A transaction served locally is serializable. -/
-theorem txnSerializable_of_servedLocally (t : TxnModel) (h : txnServedLocally t = true) :
-    txnSerializable t = true := by
-  unfold txnServedLocally at h
-  simp only [Bool.and_eq_true] at h
-  exact h.2
+/-- A transaction with an operation that is not a serializable get is not served locally. -/
+theorem txnServedLocally_false {t : TxnModel} (h : txnSerializable t = false) : txnServedLocally t = false := by
+  rw [txnServedLocally, h, Bool.and_false]
 
 /-- **The gets of a transaction are within the model** (pure; the premise of `Txn` at a reader,
 the server's read-only transaction: 2026-10-12, the request path's unit 3b): every get of either
@@ -516,9 +512,9 @@ theorem all_serGet (l : List TxnOp) : l.all opIsSerGet = !l.any TxnOp.linearizab
   | cons x l ih => simp [opIsSerGet_linearizable, ih]
 
 /-- **`IsTxnSerializable` is the client's "not linearizable"** (`TxnModel.linearizable`). -/
-theorem serializable_linearizable (t : TxnModel) : txnSerializable t = !t.linearizable := by
-  unfold txnSerializable TxnModel.linearizable
-  exact all_serGet _
+theorem servedLocally_linearizable (t : TxnModel) : txnServedLocally t = !t.linearizable := by
+  unfold txnServedLocally txnSerializable TxnModel.linearizable
+  rw [all_serGet, Bool.not_or]
 
 /-- The chosen branch of a read-only transaction has only gets. -/
 theorem readonly_branch (t : TxnModel) (h : txnReadonly t = true) (ok : Bool) :

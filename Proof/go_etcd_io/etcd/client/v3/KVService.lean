@@ -342,8 +342,8 @@ def txnReplied (E : apply.AEnv GF) (γw γr : ReadNames) (c : w64) (F : mvcc.Log
         m.succeeded = (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1 ∧
         opRespsRel false (t.branch m.succeeded)
           (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 m.resps⌝ ∗
-      (if txn.txnSerializable t then iprop(True) else readLogOk γr c log) ∗
-      (if txn.txnSerializable t then iprop(True) else (∃ lt, ⌜γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt))))
+      (if txn.txnServedLocally t then iprop(True) else readLogOk γr c log) ∗
+      (if txn.txnServedLocally t then iprop(True) else (∃ lt, ⌜γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt))))
   else
     iprop(∃ (tw : txn.TxnModelW) (hm : apply.HeaderModel) (rq' : apply.IRRModel) (t' : TxnModel)
         (x x' : apply.ApplyKV) (l : mvcc.Log) (skip : Bool),
@@ -422,7 +422,7 @@ def etcdTxnSpecW (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) :
   fun (t : TxnModel) (Φ : TxnRespM → IProp GF) =>
     iprop(⌜txn.txnReadonly t = true → txnModelIn t⌝ ∗ ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-        (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
+        (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
             (txn.txnPlainK t ∨ (γw.kv.lm = .revocable ∧ txn.txnLeased t ∧ txn.txnNoKeep t)) ∧ txnNestOk t⌝ ∗
           kvOpAu1 γw.kv (.txn t) Q)) ∗
@@ -913,7 +913,7 @@ def etcdTxnSpecEW (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) :
       ⌜txn.txnReadonly t = true → txnModelIn t⌝ ∗
       ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-        (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
+        (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
             (txn.txnPlainK t ∨ (γw.kv.lm = .revocable ∧ txn.txnLeased t ∧ txn.txnNoKeep t)) ∧ txnNestOk t⌝ ∗
           kvOpAu1 γw.kv (.txn t) Q)) ∗
@@ -1648,7 +1648,7 @@ def rangeUpd (ms : List (SrvAt GF)) (o : OpFull) (Q : KVState → IProp GF) : IP
 (read-only), a read update (read-only, linearizable) or a write's update (writing). -/
 def txnUpdAt (γw γr : ReadNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-    (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
+    (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γr.kv Q) ∨
     (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗ kvOpAu1 γw.kv (.txn t) Q))
 
 /-- **A transaction's update at the members** (`txnUpdAt` at each member's names). -/
@@ -2417,7 +2417,7 @@ instance rangeUpdK_persistent (γ : KVNames) (o : OpFull) (Q : KVState → IProp
 or a write's update (writing). -/
 def txnUpdK (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-    (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γ Q) ∨
+    (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γ Q) ∨
     (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗ kvOpAu1 γ (.txn t) Q))
 
 /-- **What a put's reply says** (`m`): the state `σ` the update fired at (`Q σ`), the reply's
@@ -2462,7 +2462,7 @@ live leases of `σ`'s table only (`PathsLeaseOk`: with `PathsIgnOk`, `kvOpStep (
 def txnStOk (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRespM) : IProp GF :=
   iprop(∃ σ : KVState,
     (if txn.txnReadonly t then
-      (if txn.txnSerializable t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+      (if txn.txnServedLocally t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
     ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).1 ∧
       opRespsRel false (t.branch m.succeeded)
         (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.2 m.resps ∧
@@ -2526,7 +2526,7 @@ theorem readAu_upd (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) :
 /-- A transaction's update, as the spec states it, is `txnUpdK`'s. -/
 theorem txnAu_upd (dup : Bool) (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) :
     iprop(□?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-      (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+      (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
         □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
       (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
@@ -2550,7 +2550,7 @@ theorem txnAu_upd (dup : Bool) (γ : KVNames) (t : TxnModel) (Q : KVState → IP
 (`txnRefusal`), else `txnAu_upd`'s. -/
 theorem txnAu_updR (dup : Bool) (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) :
     iprop(⌜txnRefusal t ≠ none⌝ ∨ □?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-      (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+      (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
         □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
       (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
@@ -2839,7 +2839,7 @@ theorem txnCallOut_st (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (
     txnCallOut (txnStOk γ t Q) resp err ⊢
       (⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState), client.txnRespMsgK resp m ∗
         (if txn.txnReadonly t then
-          (if txn.txnSerializable t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+          (if txn.txnServedLocally t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
         ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).1 ∧
           opRespsRel false (t.branch m.succeeded) (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.2 m.resps ∧
           m.hdr.revision = W64 ((if txn.txnReadonly t then σ.rev else
@@ -3048,7 +3048,7 @@ def delStOkV (o : OpFull) (Q : KVState → IProp GF) (m : DelRespM) : IProp GF :
 def txnStOkV (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRespM) : IProp GF :=
   iprop(∃ σ : KVState,
     (if txn.txnReadonly t then
-      (if txn.txnSerializable t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+      (if txn.txnServedLocally t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
     ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).1 ∧
       opRespsRel false (t.branch m.succeeded)
         (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.2 m.resps ∧
@@ -3071,7 +3071,7 @@ instance rangeUpdKV_persistent (γ : KVNames) (o : OpFull) (Q : KVState → IPro
 /-- `txnUpdK` over the global ghost state (`txnUpdK_V`, `txnUpdKV_K`). -/
 def txnUpdKV (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-    (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γ Q) ∨
+    (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γ Q) ∨
     (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗ kvOpAu1 γ (.txn t) Q))
 
 /-- **etcd's `Put` at the view** (the KV names `γk`; any metadata): a caller asking a put with no
@@ -3340,8 +3340,8 @@ theorem txnAns_stV (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (γ
     simp only [↓reduceIte]
     icases H with ⟨%log, #Hc, %Hk, %Hp, -, HQ⟩
     ihave ⟨%lt, HQ⟩ : iprop(∃ lt : LeaseTable,
-        if txn.txnSerializable t then iprop(True) else □ Q (kvStateOf log lt)) $$ [HQ]
-    · cases hser : txn.txnSerializable t
+        if txn.txnServedLocally t then iprop(True) else □ Q (kvStateOf log lt)) $$ [HQ]
+    · cases hser : txn.txnServedLocally t
       · simp only [hser, Bool.false_eq_true, ↓reduceIte]
         icases HQ with ⟨%lt, -, #HQ⟩; iexists lt; iexact HQ
       · iexists []; simp only [↓reduceIte]; itrivial

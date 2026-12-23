@@ -360,10 +360,10 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
           exact absurd rfl Hne
         ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
         -- the read deposit's result at the log read (unit W-M3, as `Range`'s)
-        ihave HQf : iprop(|={⊤}=> (if txn.txnSerializable t then iprop(True) else
+        ihave HQf : iprop(|={⊤}=> (if txn.txnServedLocally t then iprop(True) else
             ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Qr L)) $$
             [Hlc1 Hlc2 Hlc3 Hlc4 Hlc5 Hlc6]
-        · cases hso : txn.txnSerializable t
+        · cases hso : txn.txnServedLocally t
           · simp only [hso, Bool.false_eq_true, ↓reduceIte]
             icases HwO with ⟨%g', #Hw'⟩
             ihave #Hw'' := readWitAt_mono γr Qr g' logR log Hlog.1 $$ Hw'
@@ -1211,16 +1211,16 @@ theorem EtcdServer.Txn.wp_proof
         ((⌜v = executeVal⌝ ∗ «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ GoInterface.nil ∗
             ∃ logR : mvcc.Log, ⌜2 ≤ logR.length ∧ F <+: logR⌝ ∗
             □ srvApi.kvLogLb E.γs logR ∗
-            □ (if txn.txnSerializable t then iprop(True) else readLogOk γr c logR : IProp GF) ∗
-            □ (if txn.txnSerializable t then iprop(True) else
+            □ (if txn.txnServedLocally t then iprop(True) else readLogOk γr c logR : IProp GF) ∗
+            □ (if txn.txnServedLocally t then iprop(True) else
               ∃ g' : GName, readWitAt γr Qr g' logR : IProp GF) ∗
             □ (∃ nA : Nat, ⌜n ≤ nA⌝ ∗ auth.authPubLbM (.on γa) nA ∗
-              (if txn.txnSerializable t then iprop(True) else authFloorAt (.on γa) γr c nA))) ∨
+              (if txn.txnServedLocally t then iprop(True) else authFloorAt (.on γa) γr c nA))) ∨
          (∃ rei : GoInterfaceOk, ⌜v = returnVal #()⌝ ∗
             applyErrIs (GoInterface.ok rei) ∗ readErrIs (GoInterface.ok rei) ∗ «$res0_ptr» ↦ Loc.null ∗
             «$res1_ptr» ↦ (GoInterface.ok rei : GoInterface)))))
       at (if: _ then _ else _) with [trace Hrr Hown0 Hnp «$res0» «$res1»]
-    · cases hsl : txn.txnServedLocally t
+    · cases hsl : txn.txnServedLocally t <;> simp only [Bool.false_eq_true, ↓reduceIte]
       · (try wp_auto)
         iunfold srvReadReader at Hrr
         icases Hrr with ⟨%rd, #Hrd0, Hrr⟩
@@ -1264,25 +1264,14 @@ theorem EtcdServer.Txn.wp_proof
           · ipureintro; exact ⟨Nat.le_trans Hl0 HpR.length_le, HL0.2.trans HpR⟩
           isplitr
           · iexact HcR
-          -- (the fork's `35bf587b6`) a transaction without operations takes the read index too,
-          -- though `txnSerializable` holds of it: then the posts need nothing but the floor's bound
-          cases txn.txnSerializable t <;> simp only [Bool.false_eq_true, ↓reduceIte]
-          · isplitr
-            · imodintro; iexact HrlR
-            isplitr
-            · imodintro; iexists g; iexact HwR
-            imodintro
-            iexists nA
-            iframe HnAlb Hfl
-            ipureintro; exact HnA
-          · isplitr
-            · imodintro; itrivial
-            isplitr
-            · imodintro; itrivial
-            imodintro
-            iexists nA
-            iframe HnAlb
-            ipureintro; exact HnA
+          isplitr
+          · imodintro; iexact HrlR
+          isplitr
+          · imodintro; iexists g; iexact HwR
+          imodintro
+          iexists nA
+          iframe HnAlb Hfl
+          ipureintro; exact HnA
       · (try wp_auto)
         iframe trace Hrr Hown0
         ileft
@@ -1290,7 +1279,6 @@ theorem EtcdServer.Txn.wp_proof
         isplitr
         · ipureintro; rfl
         iexists log₀
-        simp only [txn.txnSerializable_of_servedLocally t hsl, ↓reduceIte]
         isplitr
         · ipureintro; exact ⟨Hl0, HL0.2⟩
         isplitr

@@ -167,9 +167,9 @@ theorem readBridge_txn (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
   · iframe Hnc; iExactEq Hlb; rfl
   imod readBridge_verdicts γa (Γ.au mid) Γ.kv m info L $$ [Hb Hv] with #Hv'
   · iframe Hb; iExactEq Hv; rfl
-  ihave Hfl' : |={⊤}=> (if txn.txnSerializable t then iprop(True)
+  ihave Hfl' : |={⊤}=> (if txn.txnServedLocally t then iprop(True)
       else authFloorV Γ mid L₀ m) $$ [Hfl]
-  · cases hs : txn.txnSerializable t
+  · cases hs : txn.txnServedLocally t
     · simp only [Bool.false_eq_true, ↓reduceIte]
       iapply readBridge_floor Γ mid γa L₀ m
       iframe Hb Hfl

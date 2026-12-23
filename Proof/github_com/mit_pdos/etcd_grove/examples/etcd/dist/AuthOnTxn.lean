@@ -125,8 +125,8 @@ theorem txnReplied_stOn (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (
     simp only [↓reduceIte]
     icases H with ⟨%log, #Hc, %Hk, %Hp, -, HQ⟩
     ihave ⟨%lt, HQ⟩ : iprop(∃ lt : LeaseTable,
-        if txn.txnSerializable t then iprop(True) else □ Q (kvStateOf log lt)) $$ [HQ]
-    · cases hser : txn.txnSerializable t
+        if txn.txnServedLocally t then iprop(True) else □ Q (kvStateOf log lt)) $$ [HQ]
+    · cases hser : txn.txnServedLocally t
       · simp only [Bool.false_eq_true, ↓reduceIte]
         icases HQ with ⟨%lt, -, #HQ⟩; iexists lt; iexact HQ
       · iexists []; simp only [↓reduceIte]; itrivial
@@ -173,7 +173,7 @@ theorem txnAuthedV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γr : Re
   iintro ⟨#HM, #HF, %info, %m, -, #Hc, #Hb, #Hp, Hf⟩
   icases HM with ⟨#HT, #HR⟩
   imod infoBindV_of_R1Upd T (Γ.au mid) Γ.cl tok info ⊤ CoPset.subseteq_top $$ [$HT $HR $Hb] with #Hb'
-  cases hs : txn.txnSerializable t
+  cases hs : txn.txnServedLocally t
   · simp only [Bool.false_eq_true, ↓reduceIte]
     imod HF $$ Hf with #Hf'
     imodintro
@@ -299,7 +299,7 @@ theorem etcdTxnSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR
     (md : GrpcMd) (t : TxnModel) (L₀ : List EntryModel) (Q : KVState → IProp GF) (Ψe : GoString → IProp GF)
     (hin : txnModelIn t) :
     (□ ∀ d, Ψe d) ∗ tokAttV Γ.cl P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
-        ((⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
+        ((⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
           (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t)) ∧
               txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
             writeAuD Γ.kv P (.txn t) L₀ Q)) ⊢

@@ -67,7 +67,7 @@ theorem txnCommitKv_of (hCommit : txn.Commit.spec (GF := GF) (hG := hG)) :
   have hp : TxnModel.plain b.model := by rw [hb]; exact clientTxn_plain cs t e
   have hin : txnModelIn (txnWireOf b.model) := by rw [hw]; exact txnModelIn_txnOf cs t e
   have hro := txnReadonly_txnOf cs t e
-  have hser := txnSerializable_txnOf cs t e hne
+  have hser := txnServedLocally_txnOf cs t e hne
   ihave #HkvW := client.isKv_W api γ none false $$ Hkv
   wp_apply (hCommit tp addrs api γ none false ci cd b Q) $$ [Hlt Hobj Hau]
     as %resp %err ⟨Hlt, Hout⟩
