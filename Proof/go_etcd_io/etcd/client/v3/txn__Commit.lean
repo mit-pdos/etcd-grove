@@ -222,7 +222,7 @@ theorem txn.Commit.wp_proofO (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (
       isplitl [Hu]; rotate_left
       · ipureintro; exact ⟨Hsz, Hp.1⟩
       iapply (txnReqPre_of_upd tp addrs dup _ _
-        (txnPre_VLW conn om γ wl (txnWireOf b.model) Q (fun hr => ⟨(Hp.2 hr).1, Hp.1, (Hp.2 hr).2⟩) Hd.1
+        (txnPre_VLW conn om γ wl (txnWireOf b.model) Q (fun hr => ⟨Hp.1, Hp.2 hr⟩) Hd.1
           Hd.2 (Hw Hd.1)))
       isplitl []
       · iexact Hnr
@@ -300,7 +300,7 @@ theorem txn.Commit.wp_proofO (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (
     isplitl [Hu]; rotate_left
     · ipureintro; exact ⟨Hsz, Hp.1⟩
     iapply (txnReqPre_of_upd tp addrs dup _ _
-      (txnPre_VW conn om γ wl (txnWireOf b.model) Q (fun hr => ⟨(Hp.2 hr).1, Hp.1, (Hp.2 hr).2⟩) Hw))
+      (txnPre_VW conn om γ wl (txnWireOf b.model) Q (fun hr => ⟨Hp.1, Hp.2 hr⟩) Hw))
     isplitl []
     · iexact Hnr
     · iexact Hu

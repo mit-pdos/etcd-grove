@@ -82,8 +82,8 @@ theorem kvDepPreL_mono (kp kp' lr lr' : Prop) (hk : kp → kp') (h : lr → lr')
   | deleteRange o => exact hq
   | txn cs ts es =>
     intro t ht
-    exact (hq t ht).imp id (fun h' => ⟨h'.1, h'.2.1.imp id (fun h'' => h''.imp
-      (fun h3 => ⟨hk h3.1, h3.2⟩) (fun h3 => ⟨h h3.1, h3.2⟩)), h'.2.2⟩)
+    exact (hq t ht).imp id (fun h' => ⟨h'.1, h'.2.imp id (fun h'' => h''.imp
+      (fun h3 => ⟨hk h3.1, h3.2⟩) (fun h3 => ⟨h h3.1, h3.2⟩))⟩)
 
 /-- `kvDepPre` (lease `0`, plain transactions, keep-lease puts admitted) is `kvDepPreL`'s at any `lr`, where
 keep-lease puts are (`kp`). -/
@@ -95,7 +95,7 @@ theorem kvDepPreL_of_pre (kp lr : Prop) (hkp : kp) (d : KVDep GF) (q : KVReq) (h
   | deleteRange o => exact hq
   | txn cs ts es =>
     intro t ht
-    exact (hq t ht).imp id (fun h' => ⟨h'.1, Or.inr (Or.inl ⟨hkp, h'.2.1⟩), h'.2.2⟩)
+    exact (hq t ht).imp id (fun h' => ⟨h'.1, Or.inr (Or.inl ⟨hkp, h'.2⟩)⟩)
 
 /-- **What a request must be with auth on** (`kvDepPre`'s, leases admitted at the revocable lease
 mode `lm`, `kvDepPreL`; N1b-1: no shape of the permission cache's checks). -/
