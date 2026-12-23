@@ -38,7 +38,8 @@ theorem pbutil.MustUnmarshalMessage.wp_proofIRR [go_etcd_io.etcd.pkg.v3.pbutil.A
     (wp_Unmarshal : proto.UnmarshalIRR.spec (GF := GF) (hG := hG)) :
     pbutil.MustUnmarshalMessage.specIRR (GF := GF) (hG := hG) := by
   intro p x d bs dq rq
-  wp_start as ⟨Hp, Hd, %hdec, %hlen⟩
+  wp_start as ⟨Hp, Hd, %hdecL⟩
+  obtain ⟨hdec, hlen⟩ := hdecL
   obtain ⟨c, hc, hr, rfl⟩ := apply.irrDecode_eq_some hdec
   have hsz : irrSize c ≤ auth.reqFieldMax := by
     have := irrDecodeC_size hc; unfold auth.reqFieldMax; omega

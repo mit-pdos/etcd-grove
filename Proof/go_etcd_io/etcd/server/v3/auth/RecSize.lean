@@ -170,7 +170,7 @@ theorem userEncode_lt_grant (ur : UserRec) (r : GoString) (rs : List GoString)
 /-- A stored permission's bytes in its role's encoding, with their tag and length. -/
 def permWSize (w : PermW) : Nat := permRecSize ⟨w.ty, w.key, w.rangeEnd, []⟩
 
-theorem permWSize_le (w : PermW) : permWSize w ≤ 40 + 4 * w.key.length + 4 * w.rangeEnd.length := by
+theorem permWSize_le [GooseExts] (w : PermW) : permWSize w ≤ 40 + 4 * w.key.length + 4 * w.rangeEnd.length := by
   unfold permWSize permRecSize
   have h1 := varintSize_le_succ_rep (permSize ⟨w.ty, w.key, w.rangeEnd, []⟩)
   have h2 : permSize ⟨w.ty, w.key, w.rangeEnd, []⟩ ≤ 15 + 2 * w.key.length + 2 * w.rangeEnd.length := by
@@ -178,7 +178,8 @@ theorem permWSize_le (w : PermW) : permWSize w ≤ 40 + 4 * w.key.length + 4 * w
     have h3 := lenSize_le_two w.key
     have h4 := lenSize_le_two w.rangeEnd
     have h5 := varintSize_lt_two_pow_64 (uint.nat (W64 (sint.Z w.ty))) (by
-      have := (W64 (sint.Z w.ty)).isLt; word)
+      have h := (W64 (sint.Z w.ty)).isLt
+      simpa [uint.nat, uint.Z] using h)
     simp only [List.length_nil]
     split <;> omega
   omega
@@ -219,7 +220,7 @@ theorem roleEncode_lt_filter (rr : RoleRec) (p : PermW → Bool)
   omega
 
 /-- **A stored role with some of its permissions and one more**, its key and range end at most `2 ^ 32` bytes. -/
-theorem roleEncode_lt_grant (rr : RoleRec) (p : PermW → Bool) (w : PermW) (ps : List PermW)
+theorem roleEncode_lt_grant [GooseExts] (rr : RoleRec) (p : PermW → Bool) (w : PermW) (ps : List PermW)
     (h : (roleEncode rr).length ≤ bbolt.bboltEntryMax) (hk : w.key.length ≤ 2 ^ 32)
     (he : w.rangeEnd.length ≤ 2 ^ 32) (hp : (rr.perms.filter p ++ [w]).Perm ps) :
     (roleEncode { rr with perms := ps }).length < 2 ^ 48 := by
