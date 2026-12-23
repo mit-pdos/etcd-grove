@@ -41,21 +41,21 @@ theorem Cursor.Next.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hnx : Cursor.next_r.spec (GF := GF) (hG := hG))
     (hnx0 : Cursor.next_r0.spec (GF := GF) (hG := hG))
     (tx c : Loc) (γ : BoltName) (q : Qp) (T : TxView) (es : List BoltEnt) (pos : Option Nat)
-    (hro : T.rw = false) :
-  {{ boltTx (GF := GF) tx γ q T ∗ boltCur tx γ c T es pos }}
+    (hro : T.rw = false) (plain : Bool := false) :
+  {{ boltTx (GF := GF) tx γ q T ∗ rdCursor plain (bnsOf γ.gs γ.lvl) tx c T es pos }}
     (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"Next")) (Val #()))
   {{ (k v : GoSlice), RET (PairV #k #v); boltTx tx γ q T ∗
       (match pos with
-       | none => iprop(boltCur tx γ c T es none ∗ ⌜k = slice.nil ∧ v = slice.nil⌝)
-       | some i => iprop(boltCur tx γ c T es (some (if i + 1 < es.length then i + 1 else i)) ∗
-           curAt tx γ es (i + 1) k v)) }} := by
+       | none => iprop(rdCursor plain (bnsOf γ.gs γ.lvl) tx c T es none ∗ ⌜k = slice.nil ∧ v = slice.nil⌝)
+       | some i => iprop(rdCursor plain (bnsOf γ.gs γ.lvl) tx c T es (some (if i + 1 < es.length then i + 1 else i)) ∗
+           rdAt plain tx γ es (i + 1) k v)) }} := by
   wp_start as ⟨Ht, Hc⟩
-  unfold boltTx boltCur
-  icases rdCur_open _ _ tx c q T es pos hro $$ [Ht Hc] with
+  unfold boltTx
+  icases rdCur_openWith _ _ tx c q T es pos hro plain $$ [Ht Hc] with
     ⟨%K, %v, %r, %b, %stk, %els, %bv, %ibp, %pp, %qk, %dq, Hk, Hb, Hc, Hs, Hcap, #Hreg, #Hvo, %Hf,
       Hcl⟩
   · iframe
-  obtain ⟨-, hfacts, hpos⟩ := Hf
+  obtain ⟨⟨-, hplain⟩, hfacts, hpos⟩ := Hf
   have hlen : es.length = (rEnts v bv).length := rdCurFacts_len v bv es hfacts
   ihave #Hpkg := (rdTxK_pkgInit _ tx .loan qk T v) $$ Hk
   ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
@@ -93,7 +93,7 @@ theorem Cursor.Next.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     · wp_apply hnx K tx .loan qk T v b dq bv ibp pp c stk els i s hfacts.2.1 hp
         $$ [Hk Hb Hc Hs Hcap] as %k %vl %fl ⟨%stk', %els', Hk, Hb, Hc, Hs, Hcap, Hcur, -, %Hsame⟩
       · iframe
-      icases rCurKV_pub γ tx r v bv pp els' s k vl fl es hfacts $$ [Hcur] with ⟨#Hca, %hp'⟩
+      icases rCurKV_rdAt γ tx r v bv pp els' s k vl fl es hfacts plain hplain $$ [Hcur] with ⟨#Hca, %hp'⟩
       · iframe #; iexact Hcur
       try wp_auto
       by_cases hfl : fl &&& W32 1 = W32 0
@@ -114,7 +114,7 @@ theorem Cursor.Next.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
         · ipureintro; exact Or.inl ⟨s, hp, hsi⟩
         icases Hfin with ⟨Ht, Hc⟩
         iframe
-        iapply curAt_past γ tx es s (s + 1) k _ (by omega) (by omega)
+        iapply rdAt_past plain γ tx es s (s + 1) k _ (by omega) (by omega)
         iexact Hca
       · subst hs
         by_cases hlt : i + 1 < es.length
@@ -153,9 +153,13 @@ theorem Cursor.Next.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
       · ipureintro; exact Or.inr ⟨rfl, hemp⟩
       icases Hfin with ⟨Ht, Hc⟩
       iframe
-      unfold curAt
+      unfold rdAt curAt
       rw [List.getElem?_eq_none (by omega)]
-      ipureintro; exact ⟨rfl, rfl⟩
+      cases plain <;> simp only [Bool.false_eq_true, ↓reduceIte]
+      · ipureintro; exact ⟨trivial, trivial⟩
+      isplitr
+      · ipureintro; exact ⟨trivial, trivial⟩
+      ipureintro; omega
 
 /-- **A writer's `Next`** (U6z): `Read/PubWNext`'s, over `next_w`/`next_we`; `gensOK`'s third
 clause by `gensOK_handle_bktLoc` (the cursor's writer facts are `wtxFrac`'s). -/
