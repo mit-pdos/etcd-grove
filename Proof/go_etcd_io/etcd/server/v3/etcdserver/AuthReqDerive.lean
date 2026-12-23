@@ -171,7 +171,7 @@ theorem isReqAuth_of_authInv
     icases Hlib with ⟨#Hinc, -, #Hpeer, -⟩
     iapply (hTLS st R M ctx) $$ []
     · iframe #
-    iintro !> %a ⟨#Ha, -⟩
+    iintro !> %a #Ha
     iapply HΦ
     iapply authInfoRO_authInfoOpt a $$ Ha
 

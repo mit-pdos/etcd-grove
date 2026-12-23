@@ -63,7 +63,9 @@ theorem auth.authStore.AuthInfoFromTLS.implOk_witness :
   wp_start as _
   iapply HΦ
   unfold authInfoRO
-  isplitl <;> (ileft; ipureintro; rfl)
+  ileft
+  ipureintro
+  rfl
 
 end tls
 

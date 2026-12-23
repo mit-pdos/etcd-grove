@@ -154,7 +154,12 @@ def userNameMax : Nat := 2 ^ 19
 /-- A stored user's name, a bbolt key, is within the bound. -/
 theorem maxKeySize_le_userNameMax : backend.maxKeySize ≤ userNameMax := by decide
 
-/-- An auth info `a`: `nil`, or one whose `Username` and `Revision` are read-only, the name of at most `userNameMax` bytes. -/
+/-- An auth info `a`: `nil`, or one whose `Username` and `Revision` are read-only, the name of at most `userNameMax` =
+`2 ^ 19` bytes (landing B1 of #91, 2026-12-23). Why the bound holds, by where the auth info comes from:
+- **a token**: its name is a stored user's, a bbolt key (`userKeysOk`; proved, through the token provider's contract);
+- **a TLS certificate** (assumed, `authStore.AuthInfoFromTLS.implOk`): go1.27.3's `crypto/tls` refuses a certificate message
+  over `2 ^ 18` bytes (`common.go:72`, `conn.go:1099-1113`), and decoding an old string type at most doubles a name
+  (`crypto/x509`, `parser.go:61`). In our deployments the TLS result is always `nil`. -/
 def authInfoRO (a : Loc) : IProp GF :=
   iprop(⌜a = null⌝ ∨ ∃ (user : GoString) (rev : w64), ⌜a ≠ null⌝ ∗ ⌜user.length ≤ userNameMax⌝ ∗
     aiF go!"Username" a ↦□ user ∗ aiF go!"Revision" a ↦□ rev)
