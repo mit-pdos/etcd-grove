@@ -133,3 +133,15 @@ of `dsv-rabia`, not in rabia's Go code. **No bug in the verified Go code.**
 
 Not tried: a Lean proof of the counterexample (read-only brief), a driven crash for the logger race
 (section above), broken-pipe `SIGPIPE` on a stdout writer (a kill, not a panic; rabia writes nowhere).
+
+## 2026-12-23 (#102): axioms about translated bodies
+
+zerolog is translated whole, so an axiom about one of its methods is about a body the model runs, and could contradict
+it. `Bool` (p2-axthm), `Int` and `Uint32` (item 12) are now proved. Two are left:
+
+- **`Msg`**: not provable yet. The writer is `ioutil.Discard`, whose `io.discard.Write` Perennial does not translate.
+- **`Float64`**: reading `internal/strconv`'s `dboxFtoa64` path (all translated) found no operation that can get stuck
+  once the packages are initialized. Every table index is in range (`pow10` is called on -292 to 326; its table covers
+  -348 to 347) and `β`, which the shift amounts derive from, is 0 to 9: computed for all 2046 finite exponents with a
+  script, not in Lean. It cannot be proved over Perennial's current package fact for `internal/strconv`, which is
+  `True`: the code reads the variables `optimize`, `float64info` and `pow10Tab`.

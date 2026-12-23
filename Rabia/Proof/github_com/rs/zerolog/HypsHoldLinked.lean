@@ -26,6 +26,7 @@ public import Rabia.Proof.github_com.rs.zerolog.New
 public import Perennial.Proof.unicode.utf8.Link
 public import Perennial.Proof.strconv.Link
 public import Proof.strconv.AppendInt
+public import Proof.strconv.AppendUint
 
 @[expose] public section
 
