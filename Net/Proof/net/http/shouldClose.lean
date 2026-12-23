@@ -66,7 +66,6 @@ theorem shouldClose.wp_proof
   cases hc <;> cases rm
   all_goals repeat (first | wp_if_destruct | wp_auto |
     (wp_apply wp_HVCT $$ Hs as %hc2 ⟨Hs, -⟩))
-  all_goals (try rw [method_unfold (t := go.GoType.PointerType Header.ty) (m := go!"Del")])
   all_goals (try wp_auto)
   all_goals (try (wp_apply wp_Del h ms go!"Connection" $$ [Hm] as Hm
                   · iframe; ipureintro; decide))
