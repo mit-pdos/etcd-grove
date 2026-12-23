@@ -63,7 +63,8 @@ are of `srvStreamErrTy`'s types (`*status.Error`, `*errors.errorString`, the mod
 a `*status.Error` (`rpcEvIs`); the model's file:line are in those definitions' docstrings and in
 `notes/axiom-review/pinE-grpcerr.md`.
 (2026-12-23, #91) It takes the reflection and clock extensions: the translated body's operations on them have
-no step without them (`notes/specs-only/ledger.md`). -/
+no step without them (`notes/specs-only/ledger.md`). Its spec asks for grpc's package initialization since the same
+day. -/
 axiom grpc.Server.Serve.wp_proof [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.Server.Serve.spec (GF := GF) (hG := hG)
 

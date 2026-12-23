@@ -67253,5 +67253,17 @@ workload or Go model changed.
   stay as they are. Linked and exported theorems over them that did not have the instances gain them (the client's
   results mostly), so those say less; no closed theorem's statement changes.
 - **Open.** `Serve`'s spec does not ask for `isPkgInit grpc` either, which its body needs too. Not changed: coordinator-E
-  has not ruled on it.
+  has not ruled on it. (Ruled later the same day: the next entry.)
 - **Decision.** kind approved, #91 8004250852; texts and rows not yet.
+
+### 2026-12-23, `grpc.Server.Serve.spec` asks for grpc's package initialization
+
+- **Spec and defect.** `grpc.Server.Serve.spec` claimed `Serve` runs without grpc's package having been initialized. The
+  translated body reads the package's variables (`ErrServerStopped`), which exist only after it. `Invoke`'s and
+  `NewStream`'s specs, and the plan's `SpecPlan/Spec/google_golang_org/grpc/Server__Serve.lean`, already ask for it.
+- **Evidence.** Read in the source, not a proof of `False`: every caller has it.
+- **Change.** `isPkgInit pkg_id.google_golang_org.grpc` in the precondition. The callers (`etcdstart.Serve`, `ServeAt`,
+  `cluster3.StartMember`, `grpcdriver.Server`, QuePaxa's `Recorder.serve`) prove it from their own package's
+  initialization; their specs stay as they are. `Serve`'s spec is a field of QuePaxa's class `hyp.GrpcSpecs`, so the
+  results that take the class assume less.
+- **Decision.** kind approved, #91 8005270462; texts and rows not yet.
