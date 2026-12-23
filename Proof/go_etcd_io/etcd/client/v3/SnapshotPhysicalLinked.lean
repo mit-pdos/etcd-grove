@@ -134,7 +134,7 @@ instance callback_persistent (s : Loc) (ci : GoInterfaceOk) (accept : Data → N
     (digest : List w8 → List w8) : Persistent (callback (GF := GF) s ci accept digest) := by
   unfold callback; infer_instance
 
-theorem once (s l out : Loc) (ci : GoInterfaceOk) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
+theorem once [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s l out : Loc) (ci : GoInterfaceOk) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
     (xs : List SnapshotRespC) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       callback s ci accept digest ∗ cursorAt s l accept digest xs ∗ snapshotRespAny out }}

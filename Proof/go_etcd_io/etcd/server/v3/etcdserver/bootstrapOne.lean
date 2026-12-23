@@ -96,7 +96,8 @@ peer URLs of the others (`cluster_util.go:131-140`), so the loop `for _, u := ra
 (`cluster_util.go:80-82`) runs no iteration, and no request is sent on `prt`. Otherwise `prt` is only stored in the
 result (`bootstrap.go:152`). Hence no premise on the HTTP client's calls (unlike `wp_proofUnserved`, `wp_proof_dist`).
 -/
-axiom bootstrap.wp_proofOne [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions]
+axiom bootstrap.wp_proofOne [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions]
     [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions] [_root_.Perennial.net.http.Assumptions] :
     bootstrap.specOneQ (GF := GF) (hG := hG)
 

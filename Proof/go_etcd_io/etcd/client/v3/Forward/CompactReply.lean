@@ -1,14 +1,15 @@
-/- Preserve a decoded Compact response for forwarding. This checks a
-   candidate receiver, without a second registration for the Go type. -/
+/- Preserve a decoded Compact response for forwarding using the same
+   frozen view as the ordinary client. -/
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
-public import Proof.go_etcd_io.etcd.client.v3.KVRespCodecOkLinked
+public import Proof.go_etcd_io.etcd.client.v3.KVRespCodec
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreeze
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeaderIntro
 
 @[expose] public section
 noncomputable section
-namespace Perennial.EtcdGrove.grpcproxy
+namespace Perennial.EtcdGrove.Forward
 open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic EtcdPb go_etcd_io.etcd.api.v3
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [HeapGS HasLC.hasLC GF] [go.Semantics]
@@ -45,7 +46,7 @@ def proxyCompactResponseT : ProtoMsgT GF := { pbCompactionResponseU with }
 omit [go_etcd_io.etcd.client.v3.Assumptions] in
 theorem compactReply (l : Loc) (m : CompactRespM) :
     (proxyCompactResponseT (GF := GF)).recv l m ⊢
-      pbCompactionResponse.recv l m ∗ pbCompactionResponse.send l m := by
+      compactRespMsg l m ∗ pbCompactionResponse.send l m := by
   change compactRespMsgU (GF := GF) l m ⊢ compactRespMsg l m ∗ compactRespSend l m
   iintro #H
   isplitr
@@ -98,4 +99,4 @@ theorem proxyCompactResponseT_repSat : (proxyCompactResponseT (GF := GF)).RepSat
   iExactEq Hr; rfl
 
 
-end Perennial.EtcdGrove.grpcproxy
+end Perennial.EtcdGrove.Forward

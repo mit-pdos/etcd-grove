@@ -88,6 +88,8 @@ theorem rafthttp.snapshotSender.post.wp_proof
   wp_apply hBackground
   ihave #Hctxp : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
+  ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
+  · iPkgInit
   wp_apply hWithCancel as %ctx' %γc %cancel ⟨#Hcancel, #Hctx, #Hbgc⟩
   (try wp_auto)
   wp_apply hWithContext req _ (.stream Pre Φs) ctx' $$ [$Hreq $Hstr] as %req' ⟨Hreq, Hstr, #Hrctx⟩

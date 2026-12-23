@@ -2,11 +2,11 @@
    the proxy's option to forward a frozen reply. -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.DeleteReplyLinked
+public import Proof.go_etcd_io.etcd.client.v3.Forward.DeleteReply
 
 @[expose] public section
 noncomputable section
-namespace Perennial.EtcdGrove.grpcproxy
+namespace Perennial.EtcdGrove.Forward
 open Iris Iris.BI Iris.ProofMode EtcdPb go_etcd_io.etcd.api.v3
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -212,4 +212,4 @@ theorem treeWp_delRespPChoice (m : DelRespM) (Φ : val → IProp GF) :
   exact ⟨by simp only [delRespToM, wireKvs_model]; rfl, rfl⟩
 
 
-end Perennial.EtcdGrove.grpcproxy
+end Perennial.EtcdGrove.Forward

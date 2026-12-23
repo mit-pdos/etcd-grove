@@ -104,11 +104,11 @@ theorem pbCompactionRequestT_reqSat : (pbCompactionRequestT (GF := GF)).ReqSat :
   exact ⟨rfl, rfl, Nat.lt_of_le_of_lt (compactReqSize_le _ rfl) (by decide)⟩
 
 /-- **`pbCompactionResponse` with its store.** -/
-def pbCompactionResponseT : ProtoMsgT GF :=
-  { pbCompactionResponse with }
+def pbCompactionResponseLocalT : ProtoMsgT GF :=
+  { pbCompactionResponse with recv := compactRespMsg, recv_persistent := fun l m => compactRespMsg_persistent l m }
 
-/-- **`pbCompactionResponseT`'s reply model is satisfiable.** -/
-theorem pbCompactionResponseT_repSat : (pbCompactionResponseT (GF := GF)).RepSat := by
+/-- **`pbCompactionResponseLocalT`'s reply model is satisfiable.** -/
+theorem pbCompactionResponseLocalT_repSat : (pbCompactionResponseLocalT (GF := GF)).RepSat := by
   apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
   refine ⟨⟨etcdserverpb.CompactionResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.CompactionResponse etcdserverpb.CompactionResponse.ty),
@@ -118,11 +118,11 @@ theorem pbCompactionResponseT_repSat : (pbCompactionResponseT (GF := GF)).RepSat
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : CompactRespM)
-    simp only [pbCompactionResponseT, pbCompactionResponse, compactRespSend, EtcdPb.compactRespRoC]
+    simp only [pbCompactionResponseLocalT, pbCompactionResponse, compactRespSend, EtcdPb.compactRespRoC]
     iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
-  simp only [pbCompactionResponseT, pbCompactionResponse]
+  simp only [pbCompactionResponseLocalT, pbCompactionResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.CompactionResponse)
@@ -207,11 +207,11 @@ theorem treeWp_prevKvK (prev : Option EtcdKv) (Φ : val → IProp GF) :
     ipureintro; exact Hnn
 
 /-- **`pbPutResponse` with its store.** -/
-def pbPutResponseT : ProtoMsgT GF :=
-  { pbPutResponse with }
+def pbPutResponseLocalT : ProtoMsgT GF :=
+  { pbPutResponse with recvOwn := client.putRespMsgK }
 
-/-- **`pbPutResponseT`'s reply model is satisfiable.** -/
-theorem pbPutResponseT_repSat : (pbPutResponseT (GF := GF)).RepSat := by
+/-- **`pbPutResponseLocalT`'s reply model is satisfiable.** -/
+theorem pbPutResponseLocalT_repSat : (pbPutResponseLocalT (GF := GF)).RepSat := by
   refine ⟨⟨etcdserverpb.PutResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.PutResponse etcdserverpb.PutResponse.ty),
       fun l => .rfl⟩,
@@ -220,11 +220,11 @@ theorem pbPutResponseT_repSat : (pbPutResponseT (GF := GF)).RepSat := by
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : PutRespM)
-    simp only [pbPutResponseT, pbPutResponse, putRespSend, EtcdPb.putRespRoC]
+    simp only [pbPutResponseLocalT, pbPutResponse, putRespSend, EtcdPb.putRespRoC]
     iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
-  simp only [pbPutResponseT, pbPutResponse]
+  simp only [pbPutResponseLocalT, pbPutResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.PutResponse)
@@ -264,11 +264,11 @@ theorem pbPutResponseT_repSat : (pbPutResponseT (GF := GF)).RepSat := by
   iframe HH Hh HP Hpk
 
 /-- **`pbDeleteRangeResponse` with its store.** -/
-def pbDeleteRangeResponseT : ProtoMsgT GF :=
-  { pbDeleteRangeResponse with }
+def pbDeleteRangeResponseLocalT : ProtoMsgT GF :=
+  { pbDeleteRangeResponse with recvOwn := client.delRespMsgK }
 
-/-- **`pbDeleteRangeResponseT`'s reply model is satisfiable.** -/
-theorem pbDeleteRangeResponseT_repSat : (pbDeleteRangeResponseT (GF := GF)).RepSat := by
+/-- **`pbDeleteRangeResponseLocalT`'s reply model is satisfiable.** -/
+theorem pbDeleteRangeResponseLocalT_repSat : (pbDeleteRangeResponseLocalT (GF := GF)).RepSat := by
   refine ⟨⟨etcdserverpb.DeleteRangeResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.DeleteRangeResponse etcdserverpb.DeleteRangeResponse.ty),
       fun l => .rfl⟩,
@@ -277,11 +277,11 @@ theorem pbDeleteRangeResponseT_repSat : (pbDeleteRangeResponseT (GF := GF)).RepS
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : DelRespM)
-    simp only [pbDeleteRangeResponseT, pbDeleteRangeResponse, delRespSend, EtcdPb.delRangeRespRoC]
+    simp only [pbDeleteRangeResponseLocalT, pbDeleteRangeResponse, delRespSend, EtcdPb.delRangeRespRoC]
     iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
-  simp only [pbDeleteRangeResponseT, pbDeleteRangeResponse]
+  simp only [pbDeleteRangeResponseLocalT, pbDeleteRangeResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.DeleteRangeResponse)
@@ -513,8 +513,8 @@ theorem pbDeleteRangeRequestT_reqSat : (pbDeleteRangeRequestT (GF := GF)).ReqSat
 /-! ## Transaction responses -/
 
 /-- **`pbTxnResponse` with its store.** -/
-def pbTxnResponseT : ProtoMsgT GF :=
-  { pbTxnResponse with }
+def pbTxnResponseLocalT : ProtoMsgT GF :=
+  { pbTxnResponse with recvOwn := client.txnRespMsgK }
 
 theorem respOpsTree_length : ∀ ms : List OpRespM, (respOpsTree ms).length = ms.length
   | [] => rfl
@@ -1104,8 +1104,8 @@ theorem treeWpL_respOps : ∀ (ms : List OpRespM) (acc : List val) (Ψ : List va
     iexact H
 end
 
-/-- **`pbTxnResponseT`'s reply model is satisfiable.** -/
-theorem pbTxnResponseT_repSat : (pbTxnResponseT (GF := GF)).RepSat := by
+/-- **`pbTxnResponseLocalT`'s reply model is satisfiable.** -/
+theorem pbTxnResponseLocalT_repSat : (pbTxnResponseLocalT (GF := GF)).RepSat := by
   refine ⟨⟨etcdserverpb.TxnResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.TxnResponse etcdserverpb.TxnResponse.ty),
       fun l => .rfl⟩,
@@ -1114,13 +1114,13 @@ theorem pbTxnResponseT_repSat : (pbTxnResponseT (GF := GF)).RepSat := by
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : TxnRespM)
-    simp only [pbTxnResponseT, pbTxnResponse, txnRespSend]
+    simp only [pbTxnResponseLocalT, pbTxnResponse, txnRespSend]
     iintro ⟨%t, Ht, -⟩
     rw [EtcdPb.txnRespRoC_eq]
     icases Ht with ⟨%H, -⟩
     exact absurd rfl H
   intro ls l (m : TxnRespM)
-  simp only [pbTxnResponseT, pbTxnResponse]
+  simp only [pbTxnResponseLocalT, pbTxnResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.TxnResponse)
@@ -1177,26 +1177,6 @@ every request, so it covers messages sent by verified senders only; another clie
 under `2 ^ 33`. -/
 axiom pbCompactionRequestT_reg :
     grpcReqModelOf GF etcdserverpb.CompactionRequest.ty = some (pbCompactionRequestT (GF := GF))
-
-/-- **`PutResponse`'s registration** (stage A: the one model of the Go type `PutResponse` as a
-method's reply). -/
-axiom pbPutResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.PutResponse.ty = some (pbPutResponseT (GF := GF))
-
-/-- **`DeleteRangeResponse`'s registration** (stage A: the one model of the Go type
-`DeleteRangeResponse` as a method's reply). -/
-axiom pbDeleteRangeResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.DeleteRangeResponse.ty = some (pbDeleteRangeResponseT (GF := GF))
-
-/-- **`TxnResponse`'s registration** (stage A: the one model of the Go type `TxnResponse` as a
-method's reply). -/
-axiom pbTxnResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.TxnResponse.ty = some (pbTxnResponseT (GF := GF))
-
-/-- **`CompactionResponse`'s registration** (stage A: the one model of the Go type
-`CompactionResponse` as a method's reply). -/
-axiom pbCompactionResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.CompactionResponse.ty = some (pbCompactionResponseT (GF := GF))
 
 end defs
 

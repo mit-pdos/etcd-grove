@@ -1,12 +1,12 @@
 /- A decoded Put reply either lends its previous key to the client or
-   freezes it with the reply for forwarding. The receiver is unregistered. -/
+   freezes it with the reply for forwarding. -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.CompactReplyLinked
+public import Proof.go_etcd_io.etcd.client.v3.Forward.CompactReply
 
 @[expose] public section
 noncomputable section
-namespace Perennial.EtcdGrove.grpcproxy
+namespace Perennial.EtcdGrove.Forward
 open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic EtcdPb go_etcd_io.etcd.api.v3
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -105,7 +105,7 @@ def proxyPutResponseT : ProtoMsgT GF :=
     recvOwn := fun l m => iprop(client.putRespMsgK l m ∧ (|={⊤}=> putRespSend l m)) }
 
 theorem proxyPutResponseT_repSat : (proxyPutResponseT (GF := GF)).RepSat := by
-  obtain ⟨hb, ho, hn, -⟩ := pbPutResponseT_repSat (GF := GF)
+  obtain ⟨hb, ho, hn, -⟩ := pbPutResponseLocalT_repSat (GF := GF)
   refine ⟨hb, ho, hn, ?_⟩
   intro ls l m
   simp only [proxyPutResponseT, pbPutResponse]
@@ -176,4 +176,4 @@ theorem proxyPutResponseT_repSat : (proxyPutResponseT (GF := GF)).RepSat := by
     | mk hdr prev => cases prev <;> rfl
 
 
-end Perennial.EtcdGrove.grpcproxy
+end Perennial.EtcdGrove.Forward

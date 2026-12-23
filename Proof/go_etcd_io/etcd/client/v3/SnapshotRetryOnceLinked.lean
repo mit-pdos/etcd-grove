@@ -130,7 +130,7 @@ private theorem retryCtxErr (ci : GoInterfaceOk) (cd : context.ContextDesc (IPro
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 16384 in
-theorem serverStreamingRetryingStream.receiveMsgAndIndicateRetry.wp_proof
+theorem serverStreamingRetryingStream.receiveMsgAndIndicateRetry.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (s : Loc) (si : GoInterfaceOk) (good : Bool) (m : GoInterface)
     (P : IProp GF) (Q : GoInterface → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
