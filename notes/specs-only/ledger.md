@@ -66983,6 +66983,19 @@ lookups are explicit parameters. No registry or workload has changed.
 The length test and a zero final remaining count together imply an accepted
 restore input. The length test alone cannot certify the last response.
 
+### 2026-12-23, #102 item 2, Snapshot stream registrations
+
+PerTypeSnapshotLinked registers the existing request and response models.
+Both registrations have concrete witnesses in RegistryInterp, proved
+store and codec laws in SnapshotStoreLinked and a small request witness.
+Coordinator E approved both declarations in #102 comment 7993419093.
+The model gate checks 82 registrations. The send and pbtree checks pass.
+No existing collection uses the new registrations. Recount when a
+workload uses them and report the new dependencies for Frans's review.
+
+The separate grpc-snapshot-eof-gotest under notes/axiom-review exercises
+the pinned retry interceptor with interrupted streams. No transport
+contract or EOF rule is changed here.
 ### 2026-12-23, #102 item 2, saveWALAndSnap in offline restore
 
 Proved the translated method for a single new voter with peer URLs and
