@@ -25,7 +25,7 @@ public import Spec.go_uber_org.zap.Duration
 public import Spec.go_uber_org.zap.Int64
 public import Spec.go_uber_org.zap.String
 public import Spec.github_com.dustin.go_humanize.Bytes
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Perennial.Spec.time.NewTicker

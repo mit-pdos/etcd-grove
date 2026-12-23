@@ -69,8 +69,6 @@ theorem State.SendAppendWithCommit.wp_proof
   wp_apply wp_c rp r c $$ [Hr] as %wc %Hwc
   · iframe Hr; ipureintro; exact hc
   wpx
-  wp_method_call
-  try wp_auto
   wp_apply wp_get g.LedLog' s.ledLog wt l $$ [HLedLog] as %ll #Hll
   · iframe HLedLog; ipureintro; rw [Hwt]; exact hl
   wpx

@@ -43,31 +43,26 @@ variable [sem : go.Semantics]
 variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : k8s_io.apiserver.pkg.storage.etcd3.Assumptions]
 
-/-- `cli.Get(ctx, key)` (no options) by a client whose `KV` field is a `*kv` of etcd's KV `γ`, with
+/-- `cli.Get(ctx, key)` (no options), on the client's `KV` field, a `*kv` `api` of etcd's KV `γ`, with
 a read update (`client.client_Get_kv` without the `WithRev`): `nil` and the reply's message `m`
 with the state `σ` the update fired at, the header at `σ`'s revision, `m`'s key-values the key's
 in `σ`'s current store; or a client error. -/
 private theorem client_Get_nil [go_etcd_io.etcd.client.v3.Assumptions]
-    (wp_Get : EtcdGrove.kv.Get.spec (GF := GF) (hG := hG)) (cl api : Loc)
+    (wp_Get : EtcdGrove.kv.Get.spec (GF := GF) (hG := hG)) (api : Loc)
     (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key : GoString) (Q : KVState → IProp GF) (hsz : opSizeOk (opGetModel key [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□
-          GoInterface.ok (client.kvIfaceOf api) ∗
         client.isKv api γ dup ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ kvReadAu γ Q }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #slice.nil))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗
           □ Q σ ∗ ⌜m.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev ∧
             m.kvs = σ.kvs.filter (fun v => decide (v.key = key))⌝) ∨
           (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err)) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hkvf, #Hkv, #Hctx, #Hce, #Hau⟩ HΦ
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hctx, #Hce, #Hau⟩ HΦ
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave #Hopts' := optsAt_res slice.nil [] iprop(True) $$ Hnil
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (wp_Get api γ dup ci cd key slice.nil [] iprop(True) Q) $$ [$Hlt]
     as %resp %err ⟨Hlt, -, Hout⟩
   · iframe #
@@ -148,7 +143,7 @@ theorem compactor.getCompactRev.wp_proof
   wp_auto
   ihave #Hread' := Hread
   iunfold keyReadOk at Hread'
-  wp_apply (client_Get_nil wp_Get cl api γk dup ci cd compactRevKey (keyHistOk γk recorded)
+  wp_apply (client_Get_nil wp_Get api γk dup ci cd compactRevKey (keyHistOk γk recorded)
       (opSizeOk_opGetModel (K := 2 ^ 27) (E := 0) (V := 0) (optsKeep_nil _ _ _)
         (by simp [compactRevKey]) (by decide))) $$ [$Hlt]
     as %resp %err ⟨Hlt, Hout⟩

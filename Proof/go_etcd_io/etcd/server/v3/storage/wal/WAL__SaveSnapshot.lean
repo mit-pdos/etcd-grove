@@ -328,8 +328,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofShared
   ihave #Hlt0 := Hltf2
   iunfold fileutil.lockedFile at Hlt0
   iStructNamed Hlt0
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty) (m := go!"Seek")]
-  wp_call
   (try wp_auto)
   obtain ⟨ho1, ho2, ho3⟩ := save_off_toInt h2.o0 h2.out.length hsk.2
   wp_apply (os.File.Seek.wp_proofCur f2 fd2 name2 (DFrac.own 1) _ hsk.1 ho1 ho2) $$ [$Hf $Hoff] as ⟨Hf, Hoff⟩
@@ -626,8 +624,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPre
     ihave #Hlt0 := Hlt
     iunfold fileutil.lockedFile at Hlt0
     iStructNamed Hlt0
-    rw [MethodUnfold.method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty) (m := go!"Seek")]
-    wp_call
     (try wp_auto)
     wp_apply (hseek (out ++ ys) (by omega)) $$ [Hout] as Hout
     · iexact Hout

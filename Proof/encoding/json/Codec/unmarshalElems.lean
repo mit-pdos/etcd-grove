@@ -72,13 +72,9 @@ theorem unmarshalElems.wp_proof [HasExt reflectExt] (wp_ValueOf : reflect.ValueO
       (u := go.PointerType (go.SliceType (go.PointerType T))) 22 1 #q
       (kindOf_pointer _) (directIfaceN_pointer _)
     try wp_auto
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Kind")]
-    wp_call
     try wp_auto
     wp_apply wp_Kind
     try wp_auto
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Type")]
-    wp_call
     try wp_auto
     wp_apply wp_Type _ (by show W64 22 ≠ W64 0; decide) (by show W64 22 &&& W64 512 = W64 0; decide)
     try wp_auto
@@ -98,8 +94,6 @@ theorem unmarshalElems.wp_proof [HasExt reflectExt] (wp_ValueOf : reflect.ValueO
     simp only [tok_fold]
     wp_apply wp_ptrCodec.2.2 (V := V) (E := T) hT as %pm Hpm
     try wp_auto
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"IsNil")]
-    wp_call
     try wp_auto
     wp_apply reflect.Value.wp_IsNil.1 _ (t := go.PointerType (go.SliceType (go.PointerType T)))
       (e := go.SliceType (go.PointerType T)) q (by show W64 22 &&& W64 31 = W64 22; decide)
@@ -117,8 +111,6 @@ theorem unmarshalElems.wp_proof [HasExt reflectExt] (wp_ValueOf : reflect.ValueO
       try wp_auto
       try simp only [tok_fold, Nat.cast_ofNat]
       try wp_auto
-      rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Elem")]
-      wp_call
       try wp_auto
       wp_apply reflect.Value.wp_Elem_reflPtr
         (reflect.Value.mk (interface.mkOk (go.PointerType (go.PointerType
@@ -171,13 +163,9 @@ theorem unmarshalElems.wp_proof [HasExt reflectExt] (wp_ValueOf : reflect.ValueO
       (u := go.PointerType (go.PointerType T)) 22 1 #q
       (kindOf_pointer _) (directIfaceN_pointer _)
     try wp_auto
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Kind")]
-    wp_call
     try wp_auto
     wp_apply wp_Kind
     try wp_auto
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Type")]
-    wp_call
     try wp_auto
     wp_apply wp_Type _ (by show W64 22 ≠ W64 0; decide) (by show W64 22 &&& W64 512 = W64 0; decide)
     try wp_auto
@@ -193,8 +181,6 @@ theorem unmarshalElems.wp_proof [HasExt reflectExt] (wp_ValueOf : reflect.ValueO
     simp only [tok_fold]
     wp_apply wp_ptrCodec.2.2 (V := V) (E := T) hT as %pm Hpm
     try wp_auto
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"IsNil")]
-    wp_call
     try wp_auto
     wp_apply reflect.Value.wp_IsNil.1 _ (t := go.PointerType (go.PointerType T))
       (e := go.PointerType T) q (by show W64 22 &&& W64 31 = W64 22; decide)
@@ -211,8 +197,6 @@ theorem unmarshalElems.wp_proof [HasExt reflectExt] (wp_ValueOf : reflect.ValueO
         (kindOf_pointer T)
       try wp_auto
       try simp only [tok_fold, Nat.cast_ofNat]
-      rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Elem")]
-      wp_call
       try wp_auto
       wp_apply reflect.Value.wp_Elem_reflPtr
         (reflect.Value.mk (interface.mkOk (go.PointerType (go.PointerType (go.PointerType T))) #null)
@@ -268,13 +252,9 @@ theorem unmarshalElems.wp_proof [HasExt reflectExt] (wp_ValueOf : reflect.ValueO
     wp_apply wp_ValueOf.1 (t := go.PointerType T) (u := go.PointerType T) 22 1 x
       (kindOf_pointer T) (directIfaceN_pointer T)
     try wp_auto
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Kind")]
-    wp_call
     try wp_auto
     wp_apply wp_Kind
     try wp_auto
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Type")]
-    wp_call
     try wp_auto
     wp_apply wp_Type _ (by show W64 22 ≠ W64 0; decide) (by show W64 22 &&& W64 512 = W64 0; decide)
     try wp_auto

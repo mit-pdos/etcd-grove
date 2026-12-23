@@ -344,7 +344,7 @@ noncomputable def Consensus.QPop.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Consensus.ty)))) (Var "c"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.rabia.internal.queue.PQueue.ty) go!"Len"))) (App (Val (GoInstruction (StructFieldRef Consensus.ty go!"Queue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Consensus.ty)))) (Var "c")))) (Val #())) (Val #(W64 0)))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.rabia.internal.queue.PQueue.ty go!"Len"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.rabia.internal.queue.PQueue.ty))) (App (Val (GoInstruction (StructFieldRef Consensus.ty go!"Queue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Consensus.ty)))) (Var "c"))))) (Val #())) (Val #(W64 0)))))
   (Let "$r0" (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.rabia.internal.message.ConsensusObj.ty))) (LiteralValue []))
   (Let "$r1" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon

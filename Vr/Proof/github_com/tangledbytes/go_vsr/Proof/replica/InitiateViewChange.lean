@@ -132,8 +132,7 @@ theorem replica.Replica.initiateViewChange.wp_proof (H : replica.Hyps (GF := GF)
     · iframe Hms; ipureintro; rw [show (sint.Z i).toNat = sint.nat i by word]; exact Hm_lookup
     iintro -
     wp_auto
-    wp_apply (H.wp_String_ptr member_ptr (DFrac.own 1) m) $$ [member] as member
-    · iexact member
+    wp_apply (H.wp_String m)
     wp_log
     ihave #Ham := BI.BigSepL.bigSepL_lookup Hm_lookup $$ Haddrs
     wp_apply (replica.Replica.sendStartViewChange.wp_proof H rp vf γ tcp C F m nv) $$ [Hr Hsender]
@@ -155,8 +154,7 @@ theorem replica.Replica.initiateViewChange.wp_proof (H : replica.Hyps (GF := GF)
       ipureintro; word
     | ok ii =>
       wp_auto
-      wp_apply (H.wp_String_ptr member_ptr (DFrac.own 1) m) $$ [member] as member
-      · iexact member
+      wp_apply (H.wp_String m)
       wp_log
       wp_for_post
       iframe

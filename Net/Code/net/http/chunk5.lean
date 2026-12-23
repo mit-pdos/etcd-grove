@@ -543,7 +543,7 @@ noncomputable def Protocols.String.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Protocols.ty) go!"http3"))) (Var "p")) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve Protocols.ty go!"http3"))) (App (Val (GoInstruction (GoLoad Protocols.ty))) (Var "p"))) (Val #()))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "s"))
   (Let "$a1" (Let "$sl0" (Val #(go!"HTTP3"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
@@ -552,7 +552,7 @@ noncomputable def Protocols.String.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "s") (Var "$r0")))))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Protocols.ty) go!"UnencryptedHTTP2"))) (Var "p")) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve Protocols.ty go!"UnencryptedHTTP2"))) (App (Val (GoInstruction (GoLoad Protocols.ty))) (Var "p"))) (Val #()))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "s"))
   (Let "$a1" (Let "$sl0" (Val #(go!"UnencryptedHTTP2"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
@@ -561,7 +561,7 @@ noncomputable def Protocols.String.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "s") (Var "$r0")))))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Protocols.ty) go!"HTTP2"))) (Var "p")) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve Protocols.ty go!"HTTP2"))) (App (Val (GoInstruction (GoLoad Protocols.ty))) (Var "p"))) (Val #()))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "s"))
   (Let "$a1" (Let "$sl0" (Val #(go!"HTTP2"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
@@ -570,7 +570,7 @@ noncomputable def Protocols.String.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "s") (Var "$r0")))))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Protocols.ty) go!"HTTP1"))) (Var "p")) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve Protocols.ty go!"HTTP1"))) (App (Val (GoInstruction (GoLoad Protocols.ty))) (Var "p"))) (Val #()))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "s"))
   (Let "$a1" (Let "$sl0" (Val #(go!"HTTP1"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
@@ -2389,7 +2389,7 @@ noncomputable def readRequestLimit.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve fixPragmaCacheControl []))) (Val #())) (Var "$a0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Request.ty go!"Host"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "req")))) (Val #(go!"")))))
   (Let "$r0" (Let "$a0" (Val #(go!"Host"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"get"))) (App (Val (GoInstruction (StructFieldRef Request.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "req")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Header.ty go!"get"))) (App (Val (GoInstruction (GoLoad Header.ty))) (App (Val (GoInstruction (StructFieldRef Request.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "req"))))) (Var "$a0")))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Request.ty go!"Host"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "req"))) (Var "$r0")))))
   (App (Val doExecute)
@@ -2611,7 +2611,7 @@ noncomputable def Request.expectsContinue.impl [GooseExts] [GoGlobalContext] : v
   (Seq (App (Val exceptionDo)
   (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Request.ty)))) (Var "r"))
   (Let "$r0" (Let "$a0" (Let "$a0" (Val #(go!"Expect"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"get"))) (App (Val (GoInstruction (StructFieldRef Request.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "r")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Header.ty go!"get"))) (App (Val (GoInstruction (GoLoad Header.ty))) (App (Val (GoInstruction (StructFieldRef Request.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "r"))))) (Var "$a0")))
   (Let "$a1" (Val #(go!"100-continue"))
   (App (App (App (Val (GoInstruction (FuncResolve hasToken []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2630,7 +2630,7 @@ noncomputable def Request.wantsHttp10KeepAlive.impl [GooseExts] [GoGlobalContext
   (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Request.ty)))) (Var "r"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$a0" (Val #(go!"Connection"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"get"))) (App (Val (GoInstruction (StructFieldRef Request.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "r")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Header.ty go!"get"))) (App (Val (GoInstruction (GoLoad Header.ty))) (App (Val (GoInstruction (StructFieldRef Request.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "r"))))) (Var "$a0")))
   (Let "$a1" (Val #(go!"keep-alive"))
   (App (App (App (Val (GoInstruction (FuncResolve hasToken []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2658,7 +2658,7 @@ noncomputable def Request.wantsClose.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Request.ty)))) (Var "r"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$a0" (Val #(go!"Connection"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"get"))) (App (Val (GoInstruction (StructFieldRef Request.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "r")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Header.ty go!"get"))) (App (Val (GoInstruction (GoLoad Header.ty))) (App (Val (GoInstruction (StructFieldRef Request.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "r"))))) (Var "$a0")))
   (Let "$a1" (Val #(go!"close"))
   (App (App (App (Val (GoInstruction (FuncResolve hasToken []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -6014,7 +6014,7 @@ noncomputable def conn.readRequest.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "d")) (Val #(W64 0)))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "d"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Add"))) (Var "t0")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Add"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t0"))) (Var "$a0")))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "wholeReqDeadline") (Var "$r0")))))
   (App (Val doExecute)
@@ -6094,7 +6094,7 @@ noncomputable def response.Header.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef response.ty go!"calledHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w"))) (Var "$r0"))))))))
   (If (If (If (App (Val (GoInstruction (GoOp GoEquals Header.ty))) (Pair (App (Val (GoInstruction (GoLoad Header.ty))) (App (Val (GoInstruction (StructFieldRef chunkWriter.ty go!"header"))) (App (Val (GoInstruction (StructFieldRef response.ty go!"cw"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w"))))) (App (Val (GoInstruction (Convert go.untypedNil Header.ty))) (Val UntypedNil)))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef response.ty go!"wroteHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w")))) (Val #false)) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef chunkWriter.ty go!"wroteHeader"))) (App (Val (GoInstruction (StructFieldRef response.ty go!"cw"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w")))))) (Val #false))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"Clone"))) (App (Val (GoInstruction (StructFieldRef response.ty go!"handlerHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w")))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve Header.ty go!"Clone"))) (App (Val (GoInstruction (GoLoad Header.ty))) (App (Val (GoInstruction (StructFieldRef response.ty go!"handlerHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w"))))) (Val #()))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Header.ty))) (Pair (App (Val (GoInstruction (StructFieldRef chunkWriter.ty go!"header"))) (App (Val (GoInstruction (StructFieldRef response.ty go!"cw"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w")))) (Var "$r0")))))
   (App (Val doExecute)
@@ -6204,7 +6204,7 @@ noncomputable def response.WriteHeader.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(go!"Content-Length"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"get"))) (App (Val (GoInstruction (StructFieldRef response.ty go!"handlerHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Header.ty go!"get"))) (App (Val (GoInstruction (GoLoad Header.ty))) (App (Val (GoInstruction (StructFieldRef response.ty go!"handlerHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w"))))) (Var "$a0")))
   (Let "cl" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "cl")) (Val #(go!""))))))
@@ -6227,7 +6227,7 @@ noncomputable def response.WriteHeader.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"Content-Length"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"Del"))) (App (Val (GoInstruction (StructFieldRef response.ty go!"handlerHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w")))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve Header.ty go!"Del"))) (App (Val (GoInstruction (GoLoad Header.ty))) (App (Val (GoInstruction (StructFieldRef response.ty go!"handlerHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w"))))) (Var "$a0"))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"http: invalid Content-Length of %q"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "cl")))
@@ -6242,7 +6242,7 @@ noncomputable def response.WriteHeader.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "cl") (Var "$r0")))))))))
   (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef response.ty go!"calledHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w")))) (App (Val (GoInstruction (GoOp GoEquals Header.ty))) (Pair (App (Val (GoInstruction (GoLoad Header.ty))) (App (Val (GoInstruction (StructFieldRef chunkWriter.ty go!"header"))) (App (Val (GoInstruction (StructFieldRef response.ty go!"cw"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w"))))) (App (Val (GoInstruction (Convert go.untypedNil Header.ty))) (Val UntypedNil)))) (Val #false))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"Clone"))) (App (Val (GoInstruction (StructFieldRef response.ty go!"handlerHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w")))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve Header.ty go!"Clone"))) (App (Val (GoInstruction (GoLoad Header.ty))) (App (Val (GoInstruction (StructFieldRef response.ty go!"handlerHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w"))))) (Val #()))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Header.ty))) (Pair (App (Val (GoInstruction (StructFieldRef chunkWriter.ty go!"header"))) (App (Val (GoInstruction (StructFieldRef response.ty go!"cw"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w")))) (Var "$r0")))))
   (App (Val doExecute)
@@ -6266,7 +6266,7 @@ noncomputable def response.WriteHeader.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.bufio.Writer.ty) _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.bufio.Writer.ty)))) (App (Val (GoInstruction (StructFieldRef conn.ty go!"bufw"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType conn.ty)))) (App (Val (GoInstruction (StructFieldRef response.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w")))))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (App (Val (GoInstruction (GlobalVarAddr excludedHeadersNoBody))) (Val #())))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"WriteSubset"))) (App (Val (GoInstruction (StructFieldRef response.ty go!"handlerHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w")))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve Header.ty go!"WriteSubset"))) (App (Val (GoInstruction (GoLoad Header.ty))) (App (Val (GoInstruction (StructFieldRef response.ty go!"handlerHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w"))))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.bufio.Writer.ty)))) (App (Val (GoInstruction (StructFieldRef conn.ty go!"bufw"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType conn.ty)))) (App (Val (GoInstruction (StructFieldRef response.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType response.ty)))) (Var "w"))))))
   (Let "$a1" (Let "$a0" (Val #(W64 1))
@@ -6840,26 +6840,6 @@ noncomputable def conn.setState.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Server.ty)))) (Pair (Var "srv") (Var "$r0"))))))))))))
   (Val #()))))))
-
-/-- badRequestError is a literal string (used by in the server in HTML,
-    unescaped) to tell the user why their request was bad. It should
-    be plain text without user info or other embedded errors.
-
-    go: server.go:1914:6 -/
-noncomputable def badRequestError.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "e"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "e" (App (Val (GoInstruction (GoAlloc go.string))) (Var "e"))
-  (Let "$r0" (App (Val (GoInstruction (Convert statusError.ty go.error))) (Let "$v0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val StatusBadRequest))
-  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "e"))
-  (App (Val (GoInstruction (CompositeLiteral statusError.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.int (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1")))])))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
 
 end net.http
 

@@ -21,12 +21,14 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [StorageMode
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
-/-- **`fmt.Sprintf(format, args...)` of arguments that call no method** (`fmt.PureArgs`: `nil`, a
-`bool`, a value of a predeclared integer type, a `string`), the format `fmt.encode ps` in the
-verified subset of the real `fmt` (`fmt.Fits`) and without `%q` (`fmt.NoQuote`): returns `fmt.render ps args`, the pieces' outputs
-in order, and gives the arguments' slice back. `newRaft` formats `uint64`s with `%x` for a log
-line; `stepLeader` refuses a conf change only when its `failedCheck` message, a `Sprintf` of a
-format beginning with a letter, is non-empty.
+/-- **`fmt.Sprintf(format, args...)` of arguments that call no method** (`fmt.PureArgs`) returns
+`fmt.render ps args`, the pieces' outputs in order, and gives the arguments' slice back.
+The arguments may be `nil`, booleans, integers or strings, including named types that satisfy
+`fmt.NoMethodType`. The format `fmt.encode ps` must be in the verified subset of the real `fmt`
+(`fmt.Fits`) and omit `%q` (`fmt.NoQuote`).
+
+`newRaft` formats `uint64`s with `%x` for a log line. `stepLeader` refuses a conf change only when
+its `failedCheck` message, a `Sprintf` of a format beginning with a letter, is non-empty.
 
 Since 2026-11-24 (real `fmt` stage 1, perennial#671) proved from Perennial's spec of the
 translated `Sprintf` (`Proof/fmt/Sprintf.lean`). Until then any format, with arguments

@@ -48,14 +48,10 @@ theorem onceError.Load.wp_proofExact (a : Loc) (E : GoInterface → IProp GF) :
   icases Ha with ⟨%γ, #Hm⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hm] as ⟨Hl, Hc⟩
   iunfold cell at Hc
   icases Hc with ⟨%e, He, #HE⟩
   wp_auto
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock $$ [$Hm $Hl He]
   · inext
     unfold cell
@@ -70,16 +66,12 @@ theorem onceError.Store.wp_proofExact (a : Loc) (E : GoInterface → IProp GF) (
   iunfold slot at Ha
   icases Ha with ⟨%γ, #Hm⟩
   wp_apply wp_with_defer as %defer defer
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hm] as ⟨Hl, Hc⟩
   iunfold cell at Hc
   icases Hc with ⟨%e, He, #HE⟩
   cases e
   all_goals
     wp_auto
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hm $Hl He]
     · inext
       unfold cell

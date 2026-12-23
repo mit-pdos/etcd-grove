@@ -19,7 +19,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__defragNonBlocking
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ForceCommitObs
-public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__LockOutsideApply
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTx__LockOutsideApply
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__unsafeCommit
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__Unlock
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.readTx__Lock
@@ -40,7 +40,7 @@ public import Spec.go_uber_org.zap.Int64
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Duration
 public import Spec.github_com.dustin.go_humanize.Bytes
-public import Spec.time.Duration__Seconds_ptr
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SwapLaws
@@ -144,14 +144,14 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
     (hBegin : bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG))
     (hBulk : backend.defragdbAndTrackLastKeys.spec (GF := GF) (hG := hG))
     (hCleanup : backend.backend.cleanupTmpDB.spec (GF := GF) (hG := hG))
-    (hLockOA : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
+    (hLockOA : backend.batchTx.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hRLock : backend.readTx.Lock.spec (GF := GF) (hG := hG))
     (hRUnlock : backend.readTx.Unlock.spec (GF := GF) (hG := hG))
     (hUC : backend.batchTxBuffered.unsafeCommit.spec (GF := GF) (hG := hG))
     (hCatch : backend.catchUpDefrag.spec (GF := GF) (hG := hG))
     (hUB : backend.backend.unsafeBegin.spec (GF := GF) (hG := hG))
     (hFin : backend.backend.finishDefrag.spec (GF := GF) (hG := hG))
-    (hSeconds : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hDuration : zap.Duration.spec (GF := GF) (hG := hG))
     (hUnlock : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG)) :
     backend.backend.defragNonBlocking.spec (GF := GF) (hG := hG) := by
@@ -697,7 +697,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
   -- the histogram, the log
   wp_apply (hSince _) $$ [$Hmclk] as %dur3 -
   try wp_auto
-  wp_apply (hSeconds _ _) $$ [$stopTheWorldDuration] as %secs ⟨stopTheWorldDuration, -⟩
+  wp_apply (hSeconds _) as %secs -
   unfold histSpec
   try wp_auto
   wp_apply Hbss

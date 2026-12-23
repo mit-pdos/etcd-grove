@@ -140,14 +140,6 @@ abbrev ipv4port.IPv4Port.String.spec : Prop :=
     (App (Val (v @!! ipv4port.IPv4Port.ty @!! go!"String")) (Val #()))
   {{ RET #v.str'; True }}
 
-/-- `p.String()` through a pointer (an addressable variable): its value's string. -/
-abbrev ipv4port.IPv4Port.String_ptr.spec : Prop :=
-  ∀ (p : Loc) (dq : DFrac) (v : ipv4port.IPv4Port),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port ∗
-      p ↦{dq} v }}
-    (App (Val (p @!! go.GoType.PointerType ipv4port.IPv4Port.ty @!! go!"String")) (Val #()))
-  {{ RET #v.str'; p ↦{dq} v }}
-
 end spec
 
 section cfgspec

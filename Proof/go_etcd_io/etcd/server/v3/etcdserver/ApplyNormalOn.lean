@@ -39,11 +39,11 @@ open mvcc.api (MvccReachable)
 section pure
 variable [GooseExts]
 
-/-- **An entry's premise in the auth mode `on`** (`entryOk`'s): no data, or data decoding to a
+/-- **An entry's premise in the auth mode `on`** (`entryOk`'s): no data, or data of at most `2 ^ 27` bytes decoding to a
 request with an id that `rqOk` admits at the apply thread's log or an admitted admin request
 (`adminKindOk`) or auth query (`authQueryOk`), dispatchable on the apply thread's chain; (auth-lease S3a) `rqOk` at the lease mode. -/
 def entryOkOn (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) : Prop :=
-  m.data = [] ∨ ∃ rq, apply.irrDecode m.data = some rq ∧ (∃ id, apply.irrId rq = some id) ∧
+  m.data = [] ∨ ∃ rq, apply.irrDecodeLe m.data rq ∧ (∃ id, apply.irrId rq = some id) ∧
     (apply.rqOk lm x.log rq ∨ apply.adminKindOk rq ∨ apply.authQueryOk rq) ∧ apply.dispatchOk x.chain.authOn rq
 
 /-- **An entry's premise in the mode `on`** (the auth-mode merge's step 1, 2026-10-29): `entryOk`
@@ -164,7 +164,7 @@ theorem kvEntryOn_len (c₀ : w64) (ch : apply.Chain) (st : auth.AuthState) (x :
     (m : EntryModel) (hok : entryOkOn lm x m) (hl : x.log.length + 3 ≤ 2 ^ 63) :
     (kvEntryOn c₀ ch (st, x.log, lt) m).2.1.length < 2 ^ 63 := by
   have hk : (kvEntry c₀ ch lt x.log m).length < 2 ^ 63 := by
-    rcases hok with hd | ⟨rq, hdec, hid, hrq | hadm, hdk⟩
+    rcases hok with hd | ⟨rq, ⟨hdec, -⟩, hid, hrq | hadm, hdk⟩
     · exact kvEntry_len c₀ ch lt x m (lm := lm) (Or.inl hd) hl
     · exact kvEntry_len c₀ ch lt x m (Or.inr ⟨rq, hdec, hid, hrq, hdk⟩) hl
     · rw [kvEntry_nonwrite c₀ ch lt x.log m (Or.inr (Or.inr (fun rq' h => by
@@ -356,9 +356,9 @@ theorem entryOkOn_of_shape {lm : lease.Mode} (x : apply.ApplyKV) (m : EntryModel
   · exact Or.inl hd
   · by_cases hdn : m.data = []
     · exact Or.inl hdn
-    refine Or.inr ⟨rq, hdec, hid, ?_⟩
+    refine Or.inr ⟨rq, ⟨hdec, (hk ht hdn).1⟩, hid, ?_⟩
     rcases hsh with hsh | hadm
-    · exact ⟨Or.inl (hsh.2 x.log (rqSmall_of_small x.log rq hl hc (hk ht hdn rq hdec))), hsh.1 _⟩
+    · exact ⟨Or.inl (hsh.2 x.log (rqSmall_of_small x.log rq hl hc ((hk ht hdn).2 rq hdec))), hsh.1 _⟩
     · refine ⟨Or.inr hadm, ?_, fun _ => ha⟩
       intro h
       rcases hadm with hadm | hq

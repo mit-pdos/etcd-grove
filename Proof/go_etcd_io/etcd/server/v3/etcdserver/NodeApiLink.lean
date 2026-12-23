@@ -31,13 +31,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
-theorem srvApi_wp_StartNode : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
+theorem srvApi_wp_StartNode [HasExt reflectExt] : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
     StartNode.spec (GF := GF) (hG := hG) := fun γr => by
   letI := srvStor (GF := GF) γr; exact wp_StartNode
 
 /-- (restart S3 item 5, 2026-11-11) raft's `RestartNode`, `bootstrappedRaft.newRaftNode`'s restart
 branch, at the server's storage model. -/
-theorem srvApi_wp_RestartNode : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
+theorem srvApi_wp_RestartNode [HasExt reflectExt] : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
     RestartNode.spec (GF := GF) (hG := hG) := fun γr => by
   letI := srvStor (GF := GF) γr; exact wp_RestartNode
 

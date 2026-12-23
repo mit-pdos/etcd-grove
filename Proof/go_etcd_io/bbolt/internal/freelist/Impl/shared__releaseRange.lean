@@ -461,9 +461,6 @@ theorem shared.releaseRange.wp_proof (I : FLImpl (GF := GF)) (hMS : I.MergeSpans
   obtain ⟨Hnd, Hge, Hlen, Hfree, Hpend, Halloc, Hwf', Hc'⟩ :=
     releaseRangeGo_ok Hok.2 Hbe hkσ Hknodup HG HL.1
   try wp_auto
-  wp_method_call
-  wp_call
-  try wp_auto
   unfold FLImpl.iface
   try wp_auto
   wp_apply (hMS fl.free ml L Hok.2.2.2.1 Hnd

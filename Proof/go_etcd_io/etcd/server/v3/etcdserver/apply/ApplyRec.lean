@@ -103,7 +103,7 @@ abbrev apply.Apply.specRec : Prop :=
       apply.applierFor ua E Ch ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
       apply.bkToksO cc v3 E Ch x.chain rq x.log T (fun _ => True) rs Pre Q Post cl apply.bkRd ∗ Pre ∗
       apply.applyKV E Ch ua x ∗ apply.certPreV v3 E x.chain rq x.log ∗
-      ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
+      ⌜apply.irrDecodeLe m.data rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
         apply.dispatchOk E.authOn rq ∧ (v3 = true → apply.cmpAdmit x.log rq) ∧
         apply.restReqOk rq rs⌝ ∗
       ⌜(E.lg = true → v3 = true → apply.winTgt E.win rq x.log T) ∧ (E.lg = false → E.win = none)⌝ ∗

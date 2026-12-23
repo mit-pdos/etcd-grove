@@ -96,18 +96,10 @@ theorem WatchValidator.compareEvents.wp_proof
   ihave #Hcmp : isPkgInit (PROP := IProp GF) pkg_id.github_com.google.go_cmp.cmp $$ []
   · iPkgInit
   wp_auto
-  rw [method_unfold (t := go.GoType.PointerType
-    github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.WatchValidator.ty) (m := go!"toEventReference")]
-  wp_call
-  (try wp_auto)
   wp_apply (wp_toEventReference rp R esl es er her) $$ [] as %s1 %e1 ⟨⟨%he1, %hs1⟩, Hs1⟩
   · iframe #
   subst he1
   wp_auto
-  rw [method_unfold (t := go.GoType.PointerType
-    github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.WatchValidator.ty) (m := go!"toEventReference")]
-  wp_call
-  (try wp_auto)
   wp_apply (wp_toEventReference rp R gsl gs er hgr) $$ [] as %s2 %e2 ⟨⟨%he2, %hs2⟩, Hs2⟩
   · iframe #
   subst he2

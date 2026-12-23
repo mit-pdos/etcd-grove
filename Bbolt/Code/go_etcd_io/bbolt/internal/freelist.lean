@@ -85,7 +85,7 @@ noncomputable def array.Init.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgids.ty))) (Var "ids"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType array'.ty) go!"reindex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType array'.ty)))) (Var "f"))) (Val #())))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"reindex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (App (Val (GoInstruction (StructFieldRef array'.ty go!"shared"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType array'.ty)))) (Var "f"))))) (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef array'.ty go!"ids"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType array'.ty)))) (Var "f"))) (Var "$r0")))))))))
   (Val #()))))
@@ -402,7 +402,7 @@ noncomputable def hashMap.Init.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType hashMap.ty) go!"reindex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashMap.ty)))) (Var "f"))) (Val #())))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"reindex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (App (Val (GoInstruction (StructFieldRef hashMap.ty go!"shared"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashMap.ty)))) (Var "f"))))) (Val #())))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "size")) (Val #(W64 0))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty))) (Var "start")) (Val #(W64 0))))) (Val #false)))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty))) (Var "start"))
@@ -1480,7 +1480,7 @@ noncomputable def shared.Count.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType shared.ty)))) (Var "t"))
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"FreeCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"PendingCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))) (Val #()))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve Interface.ty go!"FreeCount"))) (App (Val (GoInstruction (GoLoad Interface.ty))) (App (Val (GoInstruction (StructFieldRef shared.ty go!"Interface"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"PendingCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))) (Val #()))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1896,7 +1896,7 @@ noncomputable def shared.release.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgids.ty))) (Var "m"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"mergeSpans"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve Interface.ty go!"mergeSpans"))) (App (Val (GoInstruction (GoLoad Interface.ty))) (App (Val (GoInstruction (StructFieldRef shared.ty go!"Interface"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))))) (Var "$a0"))))))
   (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType _root_.Perennial.go_etcd_io.bbolt.internal.common.Txid.ty (go.GoType.PointerType txPending.ty))))) (App (Val (GoInstruction (StructFieldRef shared.ty go!"pending"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))))
   (Let "txp" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType txPending.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType txPending.ty)))) (Val #())))
   (Let "tid" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.bbolt.internal.common.Txid.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.bbolt.internal.common.Txid.ty))) (Val #())))
@@ -1942,7 +1942,7 @@ noncomputable def shared.releaseRange.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgids.ty))) (Var "m"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"mergeSpans"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve Interface.ty go!"mergeSpans"))) (App (Val (GoInstruction (GoLoad Interface.ty))) (App (Val (GoInstruction (StructFieldRef shared.ty go!"Interface"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))))) (Var "$a0"))))))
   (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType _root_.Perennial.go_etcd_io.bbolt.internal.common.Txid.ty (go.GoType.PointerType txPending.ty))))) (App (Val (GoInstruction (StructFieldRef shared.ty go!"pending"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))))
   (Let "txp" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType txPending.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType txPending.ty)))) (Val #())))
   (Let "tid" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.bbolt.internal.common.Txid.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.bbolt.internal.common.Txid.ty))) (Val #())))
@@ -2056,7 +2056,7 @@ noncomputable def shared.Copyall.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)))) (Var "dst"))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"freePageIds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))) (Val #()))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve Interface.ty go!"freePageIds"))) (App (Val (GoInstruction (GoLoad Interface.ty))) (App (Val (GoInstruction (StructFieldRef shared.ty go!"Interface"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))))) (Val #()))
   (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgids.ty))) (Var "m"))
   (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.bbolt.internal.common.Mergepgids []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))
   (App (Val doExecute)
@@ -2091,7 +2091,7 @@ noncomputable def shared.Reload.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"freePageIds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))) (Val #()))
+  (Let "$a0" (App (App (Val (GoInstruction (MethodResolve Interface.ty go!"freePageIds"))) (App (Val (GoInstruction (GoLoad Interface.ty))) (App (Val (GoInstruction (StructFieldRef shared.ty go!"Interface"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))))) (Val #()))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"NoSyncReload"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))) (Var "$a0"))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.internal.common.Page.ty)))) (Var "p"))
@@ -2115,7 +2115,7 @@ noncomputable def shared.NoSyncReload.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)))) (Var "a"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"Init"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve Interface.ty go!"Init"))) (App (Val (GoInstruction (GoLoad Interface.ty))) (App (Val (GoInstruction (StructFieldRef shared.ty go!"Interface"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))))) (Var "$a0"))))))
   (Let "$range" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgids.ty))) (Var "pgIds"))
   (Let "id" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty))) (Val #())))
   (App (App (Val (slice.forRange _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)) (Var "$range"))
@@ -2187,7 +2187,7 @@ noncomputable def shared.reindex.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam BAnon
   (Seq (App (Val exceptionDo)
   (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType shared.ty)))) (Var "t"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"freePageIds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve Interface.ty go!"freePageIds"))) (App (Val (GoInstruction (GoLoad Interface.ty))) (App (Val (GoInstruction (StructFieldRef shared.ty go!"Interface"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))))) (Val #()))
   (Let "free" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgids.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgids.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"pendingPageIds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))) (Val #()))
@@ -2259,7 +2259,7 @@ noncomputable def shared.Read.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)))) (LiteralValue []))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"Init"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve Interface.ty go!"Init"))) (App (Val (GoInstruction (GoLoad Interface.ty))) (App (Val (GoInstruction (StructFieldRef shared.ty go!"Interface"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))))) (Var "$a0"))))
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)))) (Var "ids"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)]))) (Val #())) (Var "$a0"))))
   (Let "idsCopy" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)))) (Val #())))
@@ -2268,7 +2268,7 @@ noncomputable def shared.Read.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)))) (Var "idsCopy"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType shared.ty) go!"Init"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve Interface.ty go!"Init"))) (App (Val (GoInstruction (GoLoad Interface.ty))) (App (Val (GoInstruction (StructFieldRef shared.ty go!"Interface"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shared.ty)))) (Var "t"))))) (Var "$a0"))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgids.ty _root_.Perennial.sort.Interface.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)))) (Var "idsCopy")))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sort.«Sort» []))) (Val #())) (Var "$a0")))))))

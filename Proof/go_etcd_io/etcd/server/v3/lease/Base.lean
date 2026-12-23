@@ -41,7 +41,6 @@ public import Code.container.heap
 public import GeneratedProof.container.heap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Base
 public import Proof.github_com.Masterminds.semver.v3.PkgInit
-public import Proof.go_etcd_io.etcd.api.v3.version.PkgInit
 public import Proof.container.heap.PkgInit
 
 @[expose] public section

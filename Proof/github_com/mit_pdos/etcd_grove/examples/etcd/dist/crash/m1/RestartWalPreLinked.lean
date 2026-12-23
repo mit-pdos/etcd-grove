@@ -118,7 +118,7 @@ theorem etcdserver.bootstrapWALFromSnapshot.wp_proofWalFromSnapRQSPreH [go.Basic
     (hRows : walR.rows.law W WOc CU cfg id γ.cl)
     (hBCS : bcsSlotCallees (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
-    (hIDStrP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStrP : types.ID.String.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
     (hGCh : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
@@ -260,13 +260,11 @@ theorem etcdserver.bootstrapWALFromSnapshot.wp_proofWalFromSnapRQSPreH [go.Basic
   iunfold walRecRows at HRR
   icases HRR with ⟨Hsn, #Hmeta, #Hst, #Hez⟩
   (try wp_auto)
-  wp_apply (hIDStrP _ DFrac.discard cid0) as %s1 -
-  · iframe MclusterID
+  wp_apply (hIDStrP cid0) as %s1 -
   wp_apply hStr as %f1 -
   try (· iframe #)
   try wp_auto
-  wp_apply (hIDStrP _ DFrac.discard id) as %s2 -
-  · iframe MnodeID
+  wp_apply (hIDStrP id) as %s2 -
   wp_apply hStr as %f2 -
   try (· iframe #)
   try wp_auto

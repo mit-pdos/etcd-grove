@@ -30,8 +30,6 @@ theorem MemoryStorage.SetHardState.wp_proof :
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold memstorageInv at Hinv
   icases Hinv with ⟨%σp, %c, Hinv⟩
@@ -45,8 +43,6 @@ theorem MemoryStorage.SetHardState.wp_proof :
   · iframe HhardState HhardState_f
   wp_auto
   icases (ptsto_halves _ _).1 $$ HhardState with ⟨HhardState, HhardState_f⟩
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hgs_inv HhardState_f
     Hents_f_f Hents_f Hents_cap_f Hcs_firstIndex_f Hcs_lastIndex_f Hcs_entries_f Hcs_term_f
     Hcs_snapshot_f Hcut_inv]

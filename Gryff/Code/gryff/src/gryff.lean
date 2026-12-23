@@ -1467,6 +1467,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_rand_Assumption : _root_.Perennial.math.rand.Assumptions
   import_stats_Assumption : _root_.Perennial.gryff.src.stats.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
+  import_os_Assumption : _root_.Perennial.os.Assumptions
 
 attribute [instance] Assumptions.Exec_instance
   Assumptions.SCComponent_instance
@@ -1517,6 +1518,7 @@ attribute [instance] Assumptions.Exec_instance
   Assumptions.import_rand_Assumption
   Assumptions.import_stats_Assumption
   Assumptions.import_sync_Assumption
+  Assumptions.import_os_Assumption
 
 end gryff.src.gryff
 

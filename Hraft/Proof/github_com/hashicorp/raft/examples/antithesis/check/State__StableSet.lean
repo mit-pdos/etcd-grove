@@ -62,8 +62,6 @@ theorem State.StableSet.wp_proof (wp_Has : Set.Has.spec (GF := GF) (hG := hG))
   iNamed Hf
   iStructNamed Hp
   wp_auto
-  rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_Has g.Ready' s.ready n $$ [HReady]
   · iexact HReady
   unfold State.stableSet at hr

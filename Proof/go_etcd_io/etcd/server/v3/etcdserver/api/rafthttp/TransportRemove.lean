@@ -9,7 +9,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.TransportInv
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.peer__stop
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.String
@@ -88,7 +88,7 @@ its half of the record, its peers' facts and the leader stats: it returns, the p
 any) stopped, and `id` gone from the peers' map, the record and the followers' map. -/
 theorem rafthttp.Transport.removePeer_core
     (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
@@ -133,8 +133,7 @@ theorem rafthttp.Transport.removePeer_core
     simp only [Option.getD_none, Option.isSome_none, Bool.false_eq_true, _root_.decide_false]
     (try wp_auto)
     repeat' (first_callee
-      | "String" => (wp_apply hIDStringPtr _ _ _ $$ [id] as %_ ⟨id, -⟩; iexact id)
-      | "String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #)
+      | "String" => (wp_apply hIDStringPtr as %_ -)
       | "zap.String" => (wp_apply hZString as %_ -)
       | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr; (ipureintro; rfl);
          iintro %_ ⟨-, -⟩)
@@ -171,14 +170,12 @@ theorem rafthttp.Transport.removePeer_core
     iunfold v2stats.lsFollowers at Hlsf
     icases Hlsf with ⟨%fm, %FM, #Hfm, Hfmm, %Hfnn, #Hfss⟩
     (try wp_auto)
-    wp_apply hIDStringPtr _ _ _ $$ [id] as %ids ⟨id, -⟩
-    · iexact id
+    wp_apply hIDStringPtr as %ids -
     wp_apply wp_mapDelete $$ [Hfmm] as Hfmm
     · iexact Hfmm
     (try wp_auto)
     repeat' (first_callee
-      | "String" => (wp_apply hIDStringPtr _ _ _ $$ [id] as %_ ⟨id, -⟩; iexact id)
-      | "String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #)
+      | "String" => (wp_apply hIDStringPtr as %_ -)
       | (wp_apply Hprem as %_ -)
       | (wp_apply Hsrem as %_ -)
       | "zap.String" => (wp_apply hZString as %_ -)
@@ -206,7 +203,7 @@ set_option maxHeartbeats 8000000 in
 lock's guard: it returns, `id`'s peer (if any) removed, `id` no longer among the peers' ids. -/
 theorem rafthttp.Transport.RemovePeer_core
     (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
@@ -276,7 +273,7 @@ which deletes it), no peer id left. (Until J8a-6, 2026-11-01, with four of each 
 its pipeline's, the other four lost: the peers' goroutines now borrow from the transport's pool.) -/
 theorem rafthttp.Transport.RemoveAllPeers_core
     (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))

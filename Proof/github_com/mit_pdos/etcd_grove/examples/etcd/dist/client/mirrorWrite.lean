@@ -53,6 +53,7 @@ theorem mirrorWrite.wp_proof
     mirrorWrite.spec (GF := GF) (hG := hG) := by
   intro cl api i Γ γh σ₀ hAs
   wp_start as ⟨Hlt, #Hkc, #Hmi⟩
+  ihave #HcliKV := kvCallsAt_kv cl api Γ $$ Hkc
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []

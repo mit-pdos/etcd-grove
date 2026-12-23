@@ -52,7 +52,7 @@ theorem wp_cliPutR (wp_Put : kv.Put.spec (GF := GF) (hG := hG)) [π : NetProtoGS
         kvClientAt cl api eps V Γ ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt slice.nil [] ∗
         AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV Γ.kv (kvOpStep (.put (putKeyOp key val)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }> }}
-      (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Put")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #val)) (Val #slice.nil))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : PutRespM) (σ : KVState), putRespMsg resp m ∗ Q σ ∗
@@ -64,9 +64,6 @@ theorem wp_cliPutR (wp_Put : kv.Put.spec (GF := GF) (hG := hG)) [π : NetProtoGS
   iunfold kvClientAt at Hkc'
   icases Hkc' with ⟨-, -, #Hkvf, -⟩
   ihave #Hkv := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkc
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  wp_auto
   ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
   wp_apply (wp_Put api Γ.kv none false ci cd key val slice.nil [] Q)
     $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
@@ -107,7 +104,7 @@ theorem wp_cliGetR_at (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         kvCallsAt cl api Γ ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes opts_sl opts R ∗ R ∗
         sortNamesIf (opGetModel key opts).base.sortSet ∗ kvReadAu Γ.kv Q }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #opts_sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ R ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗ □ Q σ ∗
@@ -118,9 +115,6 @@ theorem wp_cliGetR_at (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
   iintro %Φ ⟨#Pc, Hlt, #Hkc, #Hctx, #Hce, #Hopts, HR, Hsort, #Hau⟩ HΦ
   iunfold kvCallsAt at Hkc
   icases Hkc with ⟨#Hkvf, #Hkv⟩
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (wp_Get api Γ.kv false ci cd key opts_sl opts R Q) $$ [Hlt HR Hsort]
     as %resp %err ⟨Hlt, HR, Hout⟩
   · (try iframe Hlt)
@@ -168,7 +162,7 @@ theorem wp_cliGetRC_at (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         kvCallsAt cl api Γ ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes opts_sl opts R ∗ R ∗
         sortNamesIf (opGetModel key opts).base.sortSet ∗ kvReadAu Γ.kv Q }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #opts_sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ R ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗ □ Q σ ∗
@@ -181,9 +175,6 @@ theorem wp_cliGetRC_at (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
   iintro %Φ ⟨#Pc, Hlt, #Hkc, #Hctx, #Hce, #Hopts, HR, Hsort, #Hau⟩ HΦ
   iunfold kvCallsAt at Hkc
   icases Hkc with ⟨#Hkvf, #Hkv⟩
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (wp_Get api Γ.kv false ci cd key opts_sl opts R Q) $$ [Hlt HR Hsort]
     as %resp %err ⟨Hlt, HR, Hout⟩
   · (try iframe Hlt)
@@ -232,7 +223,7 @@ theorem wp_cliGetSer_at (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         kvCallsAt cl api Γ ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes opts_sl opts R ∗ R ∗
         sortNamesIf (opGetModel key opts).base.sortSet }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #opts_sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ R ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗ kvPast Γ.kv σ ∗
@@ -244,9 +235,6 @@ theorem wp_cliGetSer_at (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
   iintro %Φ ⟨#Pc, Hlt, #Hkc, #Hctx, #Hce, #Hopts, HR, Hsort⟩ HΦ
   iunfold kvCallsAt at Hkc
   icases Hkc with ⟨#Hkvf, #Hkv⟩
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (wp_Get api Γ.kv false ci cd key opts_sl opts R (fun _ => iprop(True))) $$ [Hlt HR Hsort]
     as %resp %err ⟨Hlt, HR, Hout⟩
   · (try iframe Hlt)
@@ -284,7 +272,7 @@ theorem wp_cliGetR (wp_Get : kv.Get.spec (GF := GF) (hG := hG)) [π : NetProtoGS
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         kvClientAt cl api eps V Γ ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes opts_sl opts R ∗ R ∗
         sortNamesIf (opGetModel key opts).base.sortSet ∗ kvReadAu Γ.kv Q }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #opts_sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ R ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗ □ Q σ ∗
@@ -306,7 +294,7 @@ theorem wp_cliCompact (wp_Compact : kv.Compact.spec (GF := GF) (hG := hG)) [π :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         kvClientAt cl api eps V Γ ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
         kvRevLbZ Γ.kv (sint.Z rev + Γ.kv.cret) }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Compact")) (Val #(GoInterface.ok ci))) (Val #rev)) (Val #slice.nil))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 }} := by
   iintro %Φ ⟨#Pc, Hlt, #Hkc, #Hctx, #Hce, #Hlb⟩ HΦ
@@ -314,9 +302,6 @@ theorem wp_cliCompact (wp_Compact : kv.Compact.spec (GF := GF) (hG := hG)) [π :
   iunfold kvClientAt at Hkc'
   icases Hkc' with ⟨-, -, #Hkvf, -⟩
   ihave #Hkv := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkc
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Compact_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (wp_Compact api Γ.kv false ci cd rev hrev) $$ [Hlt] as %resp %err ⟨Hlt, -⟩
   · (try iframe Hlt)
     iframe #

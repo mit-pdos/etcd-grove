@@ -2,16 +2,14 @@
 Ported from dsverify-lab examples/hraft/proof/HrVerify/Proof/github_com/hashicorp/raft/leader/Futures.lean (241f27e).
 -/
 /-
-The leader part of the main goroutine (agent MAIN-L), stage 2: the `deferError` methods called
-through the stage-2 future types (the frozen `deferError.respond`/`init` specs are stated through
-`*logFuture`): `respond` on a `*verifyFuture` and a `*leadershipTransferFuture`, and `init` on a
-bare `*deferError` (the transfer goroutine's replication requests). Proved directly (the methods'
-code: a send on the answer channel and its close).
+The leader part of the main goroutine (agent MAIN-L), stage 2: the broadcast stop channels of the
+replication goroutines (made, sent on and closed by the leader).
 -/
 module
 
 public import Hraft.Proof.github_com.hashicorp.raft.leader.Defs
 public import Hraft.Proof.github_com.hashicorp.raft.ReplBase
+public import Hraft.Proof.github_com.hashicorp.raft.FutBase
 
 @[expose] public section
 
@@ -29,93 +27,6 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 open github_com.hashicorp.raft gprot proto
-
-/-- `deferError.respond`'s body on the `deferError` at `de` (whatever embeds it). -/
-theorem deferError.respond.wp_proofBody (de : Loc) (Q : GoInterface → IProp GF) (err : GoInterface)
-    (Φ : val → IProp GF) :
-    ((deferResp de Q ∗ Q err) ∨ deferDone de) -∗ ▷ (deferDone de -∗ Φ #()) -∗
-    WP (App (Val (de @!! go.GoType.PointerType deferError.ty @!! go!"respond")) (Val #err)) {{ Φ }} := by
-  iintro Hpre HΦ
-  wp_method_call
-  wp_call
-  unfold deferDone
-  icases Hpre with (⟨Hresp, HQ⟩ | Hdone)
-  · unfold deferResp
-    icases Hresp with ⟨%ch, #Hch, (%Hnil | ⟨%γe, %Hne, #Hspsc, Hprod, Hr⟩)⟩
-    · subst Hnil
-      wp_auto
-      iapply HΦ
-      iexists _; iframe #; ileft; ipureintro; rfl
-    · wp_auto
-      rw [show decide (ch = chan.nil) = false from decide_eq_false Hne]
-      wp_auto
-      wp_apply (wp_spsc_send γe ch _ _ [] err) $$ [$Hspsc $Hprod HQ] as Hprod
-      · iframe; ipureintro; rfl
-      wp_apply (wp_spsc_close γe ch _ _ ([] ++ [err])) $$ [$Hspsc $Hprod]
-      · ipureintro; simp
-      iapply HΦ
-      iexists ch; iframe #; iright; iframe
-  · icases Hdone with ⟨%ch, #Hch, (%Hnil | Hr)⟩
-    · subst Hnil
-      wp_auto
-      iapply HΦ
-      iexists _; iframe #; ileft; ipureintro; rfl
-    · wp_auto
-      wp_if_destruct
-      · iapply HΦ
-        iexists _; iframe #; ileft; ipureintro; rfl
-      · iapply HΦ
-        iexists ch; iframe #; iright; iframe
-
-/-- `respond(err)` on a `*verifyFuture` (promoted from its `deferError`). -/
-theorem wp_verifyFuture_respond (f : Loc) (Q : GoInterface → IProp GF) (err : GoInterface) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-       ((deferResp (f.[verifyFuture, go!"deferError"]) Q ∗ Q err) ∨
-        deferDone (f.[verifyFuture, go!"deferError"])) }}
-      (App (Val (f @!! go.GoType.PointerType verifyFuture.ty @!! go!"respond")) (Val #err))
-    {{ RET #(); deferDone (f.[verifyFuture, go!"deferError"]) }} := by
-  wp_start_folded as Hpre
-  wp_method_call
-  wp_auto
-  iapply deferError.respond.wp_proofBody $$ Hpre HΦ
-
-/-- `respond(err)` on a `*leadershipTransferFuture` (promoted from its `deferError`). -/
-theorem wp_ltFuture_respond (f : Loc) (Q : GoInterface → IProp GF) (err : GoInterface) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-       ((deferResp (f.[leadershipTransferFuture, go!"deferError"]) Q ∗ Q err) ∨
-        deferDone (f.[leadershipTransferFuture, go!"deferError"])) }}
-      (App (Val (f @!! go.GoType.PointerType leadershipTransferFuture.ty @!! go!"respond")) (Val #err))
-    {{ RET #(); deferDone (f.[leadershipTransferFuture, go!"deferError"]) }} := by
-  wp_start_folded as Hpre
-  wp_method_call
-  wp_auto
-  iapply deferError.respond.wp_proofBody $$ Hpre HΦ
-
-/-- `init()` on a bare `*deferError` (the transfer goroutine's replication requests): makes the
-answer channel for an answer predicate `Q`, its producer and consumer sides. -/
-theorem deferError.init.wp_proof (de : Loc) (Q : GoInterface → IProp GF) (ch0 : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-       de.[deferError, go!"errCh"] ↦ ch0 }}
-      (App (Val (de @!! go.GoType.PointerType deferError.ty @!! go!"init")) (Val #()))
-    {{ RET #(); ∃ (ch : Loc) (γe : SpscNames), ⌜ch ≠ chan.nil⌝ ∗
-      de.[deferError, go!"errCh"] ↦ ch ∗
-      isSpsc (V := GoInterface) γe ch (fun n v => iprop(⌜n = 0⌝ ∗ Q v)) (fun sent => iprop(⌜sent ≠ []⌝)) ∗
-      spscProducer γe ([] : List GoInterface) ∗ spscConsumer γe ([] : List GoInterface) }} := by
-  wp_start as Hch
-  iapply wp_fupd
-  wp_auto
-  wp_apply (chan.wp_make2 (V := GoInterface) (W64 1)) as %ch %γc ⟨#Hisch, %Hcap, Hown⟩
-  · ipureintro; decide
-  ihave %Hnn := isChan_not_null (ch := ch) (γ := γc) (V := GoInterface) $$ Hisch
-  imod start_spsc ch (fun n v => iprop(⌜n = 0⌝ ∗ Q v)) (fun sent => iprop(⌜sent ≠ []⌝)) γc $$ Hisch [Hown]
-    with ⟨%γe, #Hspsc, Hprod, Hcons⟩
-  · iright; iexact Hown
-  imodintro
-  iapply HΦ
-  iexists ch, γe
-  iframe
-  iframe #
-  ipureintro; exact Hnn
 
 /-- A fresh stop channel (`chan uint64`, capacity 1, nothing sent) as the broadcast stop channel of
 a replication goroutine, with the right to close it. -/

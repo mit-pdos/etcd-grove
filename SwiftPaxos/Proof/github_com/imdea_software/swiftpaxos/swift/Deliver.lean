@@ -538,14 +538,13 @@ variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCfg]
 variable [swift.Assumptions]
 
-/-- `cmdId.String()` (through a pointer, any fraction: round 10) is `str cmdId` (round 16:
+/-- `cmdId.String()` is `str cmdId` (round 16:
 `isPkgInit swift`, for `fmt.Sprintf`'s package; proved for `swift.cmdStr`, CmdStr.lean). -/
 abbrev swift.CommandId.String.specS (str : swift.CommandId → GoString) : Prop :=
-  ∀ (p : Loc) (dq : DFrac) (x : swift.CommandId),
-  {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
-      (typedPointsto p x dq : IProp netDistGF) }}
-    (App (Val #(methods (go.GoType.PointerType swift.CommandId.ty) go!"String" #p)) (Val #()))
-  {{ RET #(str x); typedPointsto p x dq }}
+  ∀ (x : swift.CommandId),
+  {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift }}
+    (App (Val (x @!! swift.CommandId.ty @!! go!"String")) (Val #()))
+  {{ RET #(str x); True }}
 
 /-- `m.Has(key)` reads the map's contents (its ghost view `γdl`, cmap's `cmapView`) atomically
 (HOCAP form: the caller's update `Q` at the linearization point, at the masks outside the

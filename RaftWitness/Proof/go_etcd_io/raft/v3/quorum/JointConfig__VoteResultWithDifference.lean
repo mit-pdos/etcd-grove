@@ -67,27 +67,25 @@ theorem quorum.JointConfig.VoteResultWithDifference.wp_proof
     (wp_MajorityConfig_VoteResultWithDifference :
       quorum.MajorityConfig.VoteResultWithDifference.spec (GF := GF) (hG := hG)) :
     quorum.JointConfig.VoteResultWithDifference.spec (GF := GF) (hG := hG) := by
-  intro cp dqc a v0 v1 s0 s1 vm dqv votes Harr Hsz0 Hsz1
-  wp_start as ⟨Hc, Hv0, Hv1, Hvotes⟩
-  wp_auto
-  wp_method_call
-  wp_call
-  wp_call
+  intro a v0 v1 s0 s1 vm dqv votes Harr Hsz0 Hsz1
+  wp_start as ⟨Hv0, Hv1, Hvotes⟩
   wp_auto
   icases array_acc_same' (GF := GF) _ (sint.Z (W64 0)) _ _ _ v0 (by decide)
       (by simp [Harr]) $$ c with ⟨Hc0, Hcback⟩
-  ihave Hv0 := ownIdsetQ_toMaj _ _ $$ Hv0
-  wp_apply wp_MajorityConfig_VoteResultWithDifference s0 $$ [$Hc0 $Hvotes $Hv0]
-    as %r1 %d1 ⟨Hc0, Hvotes, Hv0, %Hr1, %Hemp1, %Hwon1, %Hlost1, %Hd1⟩
-  · ipureintro; exact Hsz0
+  wp_auto
   ihave c := Hcback $$ Hc0
+  ihave Hv0 := ownIdsetQ_toMaj _ _ $$ Hv0
+  wp_apply wp_MajorityConfig_VoteResultWithDifference s0 $$ [$Hvotes $Hv0]
+    as %r1 %d1 ⟨Hvotes, Hv0, %Hr1, %Hemp1, %Hwon1, %Hlost1, %Hd1⟩
+  · ipureintro; exact Hsz0
   icases array_acc_same' (GF := GF) _ (sint.Z (W64 1)) _ _ _ v1 (by decide)
       (by simp [Harr]) $$ c with ⟨Hc1, Hcback⟩
-  ihave Hv1 := ownIdsetQ_toMaj _ _ $$ Hv1
-  wp_apply wp_MajorityConfig_VoteResultWithDifference s1 $$ [$Hc1 $Hvotes $Hv1]
-    as %r2 %d2 ⟨Hc1, Hvotes, Hv1, %Hr2, %Hemp2, %Hwon2, %Hlost2, %Hd2⟩
-  · ipureintro; exact Hsz1
+  wp_auto
   ihave c := Hcback $$ Hc1
+  ihave Hv1 := ownIdsetQ_toMaj _ _ $$ Hv1
+  wp_apply wp_MajorityConfig_VoteResultWithDifference s1 $$ [$Hvotes $Hv1]
+    as %r2 %d2 ⟨Hvotes, Hv1, %Hr2, %Hemp2, %Hwon2, %Hlost2, %Hd2⟩
+  · ipureintro; exact Hsz1
   ihave Hv0 := ownIdsetQ_ofMaj _ _ $$ Hv0
   ihave Hv1 := ownIdsetQ_ofMaj _ _ $$ Hv1
   obtain ⟨Hw1, Hl1⟩ := majVote_facts' r1 s0 _ _ Hr1 Hemp1 Hwon1 Hlost1
@@ -95,12 +93,11 @@ theorem quorum.JointConfig.VoteResultWithDifference.wp_proof
   subst Hd1 Hd2
   rw [show quorum.VoteLost = #VoteLost from rfl, show quorum.VotePending = #VotePending from rfl]
   have Hf := jointVote_facts' r1 r2 Hr1 Hr2
-  wp_auto
   by_cases h12 : r1 = r2
   · rw [decide_eq_true h12]
     wp_auto
     iapply HΦ
-    iframe Hc Hv0 Hv1 Hvotes
+    iframe Hv0 Hv1 Hvotes
     ipureintro
     rw [ite_eq_left h12] at Hf
     exact ⟨Hf.1, Hf.2.1.trans (and_congr Hw1 Hw2), Hf.2.2.trans (or_congr Hl1 Hl2), rfl⟩
@@ -111,7 +108,7 @@ theorem quorum.JointConfig.VoteResultWithDifference.wp_proof
     · rw [decide_eq_true h1L]
       wp_auto
       iapply HΦ
-      iframe Hc Hv0 Hv1 Hvotes
+      iframe Hv0 Hv1 Hvotes
       ipureintro
       rw [ite_eq_left (Or.inl h1L : r1 = VoteLost ∨ r2 = VoteLost)] at Hf
       exact ⟨Hf.1, Hf.2.1.trans (and_congr Hw1 Hw2), Hf.2.2.trans (or_congr Hl1 Hl2), rfl⟩
@@ -121,14 +118,14 @@ theorem quorum.JointConfig.VoteResultWithDifference.wp_proof
       · rw [decide_eq_true h2L]
         wp_auto
         iapply HΦ
-        iframe Hc Hv0 Hv1 Hvotes
+        iframe Hv0 Hv1 Hvotes
         ipureintro
         rw [ite_eq_left (Or.inr h2L : r1 = VoteLost ∨ r2 = VoteLost)] at Hf
         exact ⟨Hf.1, Hf.2.1.trans (and_congr Hw1 Hw2), Hf.2.2.trans (or_congr Hl1 Hl2), rfl⟩
       · rw [decide_eq_false h2L]
         wp_auto
         iapply HΦ
-        iframe Hc Hv0 Hv1 Hvotes
+        iframe Hv0 Hv1 Hvotes
         ipureintro
         have hn : ¬ (r1 = VoteLost ∨ r2 = VoteLost) := fun h => h.elim h1L h2L
         rw [ite_eq_right hn] at Hf

@@ -33,7 +33,6 @@ theorem github_com.hashicorp.raft.raftState.getState.wp_proof :
   refine ⟨?_, ?_, ?_⟩
   · intro r rc i st q
     wp_start as ⟨#Hcell, Hg⟩
-    wp_method_call; wp_call
     wp_auto
     wp_apply_core sync.atomic.wp_LoadUint32 _ (DFrac.own 1) $$ [] [-]
     · iPkgInit
@@ -56,7 +55,6 @@ theorem github_com.hashicorp.raft.raftState.getState.wp_proof :
     iapply HΦ $$ Hg
   · intro r rc i
     wp_start as #Hcell
-    wp_method_call; wp_call
     wp_auto
     wp_apply_core sync.atomic.wp_LoadUint32 _ (DFrac.own 1) $$ [] [-]
     · iPkgInit
@@ -79,7 +77,6 @@ theorem github_com.hashicorp.raft.raftState.getState.wp_proof :
   · -- (#68 H2b, helper rx) the client's peek at its mirror, at the read
     intro r rc i Q
     wp_start as ⟨#Hcell, Hpeek⟩
-    wp_method_call; wp_call
     wp_auto
     wp_apply_core sync.atomic.wp_LoadUint32 _ (DFrac.own 1) $$ [] [-]
     · iPkgInit

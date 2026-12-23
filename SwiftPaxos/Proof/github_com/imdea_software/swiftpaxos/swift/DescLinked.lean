@@ -104,7 +104,7 @@ theorem swift.lead_linked (x : swift.RunX) (hstr : x.str = swift.cmdStr) (H : sw
     swift.wp_cmapHasV
     (swift.Replica.depsAccepted.wp_proof x.str (by rw [hstr]; exact swift.cmdStr_inj)
       (by rw [hstr]; exact swift.CommandId.String.wp_proof) swift.wp_cmapHasV)
-    swift.Dep.Equals.wp_proofAny swift.Dep.Equals.wp_proofPerm (swift.SHashesEq.wp_proofAny bytes.wp_Equal)
+    swift.Dep.Equals.wp_proofAnyV swift.Dep.Equals.wp_proofPerm (swift.SHashesEq.wp_proofAny bytes.wp_Equal)
     replica.mset.MsgSet.Add.wp_proofQ swift.Replica.markAccepted.wp_proof
     swift.Batcher.SendLightSlowAck.wp_proof swift.Batcher.SendLightSlowAckClient.wp_proof
     (swift.lsa_linked x hstr H RC MP) replica.Sender.wp_SendToClient swift.wp_MLightSlowAck_marshal

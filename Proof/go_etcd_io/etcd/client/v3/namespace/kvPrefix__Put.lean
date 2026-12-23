@@ -90,7 +90,7 @@ theorem kvPrefix.Put.wp_proof
   icases Hout with (⟨%Herr, %m, Hm, Hst⟩ | ⟨%Herr, #Hke, Hd⟩)
   · subst Herr
     try wp_auto
-    wp_apply wp_RPut $$ [$r] as r
+    wp_apply wp_RPut
     try wp_auto
     icases (putStOk_keys (GF := GF) γ (p ++ q) (opPutModel key val opts) Q m) $$ Hst with ⟨Hst, %Hkeys⟩
     rw [putRespMsgK_eq] at *

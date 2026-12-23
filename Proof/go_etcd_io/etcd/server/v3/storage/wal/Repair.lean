@@ -34,7 +34,7 @@ public import Spec.os.File__Name
 public import Spec.os.File__Close
 public import Spec.os.OpenFileTruncSN
 public import Spec.io.CopyFiles
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Proof.os.Off
@@ -45,7 +45,9 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllRegCommit
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadBridge
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecStreams
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.openAtIndexLemmas
-public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RepairLocked
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateLocked
+public import Spec.os.File__Name
+public import Proof.os.Off
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RepairBrokenOpen
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RepairReg
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecTerm
@@ -80,23 +82,6 @@ variable [bufio_sem : _root_.Perennial.bufio.Assumptions]
 theorem openFd_rdwr (i : Ino) : openFd i (W64 2 ||| W64 524288) = ⟨i, true, true, none, none⟩ := by
   unfold openFd; congr
 
-/-- **`Truncate` of a `*LockedFile`**: its embedded `*os.File`'s, any triple of it. -/
-theorem wp_lockedTrunc (lf f : Loc) (x : w64) (P : IProp GF) (Q : GoInterface → IProp GF)
-    (h : {{ P }} (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Truncate")) (Val #x))
-      {{ (err : GoInterface), RET #err; Q err }}) :
-    {{ fileutil.lockedFile (GF := GF) lf f ∗ P }}
-      (App (Val (lf @!! go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty @!!
-        go!"Truncate")) (Val #x))
-    {{ (err : GoInterface), RET #err; Q err }} := by
-  iintro %Φ ⟨#Hlf, HP⟩ HΦ
-  iunfold fileutil.lockedFile at Hlf
-  iStructNamed Hlf
-  wp_method_call
-  wp_call
-  (try wp_auto)
-  wp_apply h $$ HP as %err HQ
-  iapply HΦ $$ HQ
-
 /-- A `.wal` name's `.broken` name ends in `.wal.broken`. -/
 theorem repBroken_suffix_of {b : GoString} (h : walNameP b = true) : go!".wal.broken" <:+ repBroken b := by
   unfold walNameP at h
@@ -107,7 +92,7 @@ set_option hygiene false in
 /-- **A `false` exit** with the segment's file and fd (`Hf`, `Hfd`): the deferred `f.Close()`, then the
 post with the token lost (`Repair.spec`'s `false` arm). Unhygienic: it names `Repair`'s hypotheses. -/
 macro "repair_false" : tactic => `(tactic| (
-    wp_apply wp_lockedClose wp_Close lf f fd _ _ $$ [Hf Hfd Hlks] as %cerr -
+    wp_apply wp_closeLocks wp_Close f fd _ _ $$ [Hf Hfd Hlks] as %cerr -
     · iframe; iframe #
     try wp_auto
     try imodintro
@@ -216,10 +201,12 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
   icases Hlo with ⟨%d, %lay, %X, %hj, %gL, %f, %fd, %qd, %lo, %lk, %I, %hfacts, #Hkey, Hl, ⟨Htf, Hnf⟩, Ho, HS, Hj,
     Hpd, #Hlf, Hf, Hoff, Hfd, Hlks⟩
   obtain ⟨hljr, hX, hcoh, habs, hidle, hnd, hsn, hgL, hfd, hgLok, hHd⟩ := hfacts
+  ihave #Hlf2 := Hlf
+  iunfold fileutil.lockedFile at Hlf2
+  iStructNamed Hlf2
   try wp_auto
   -- `lg.Info("repairing", zap.String("path", f.Name()))`
-  wp_apply wp_lockedName wp_Name lf f fd _ _ $$ [Hf] as Hf
-  · iframe Hf Hlf
+  wp_apply wp_Name f fd _ _ $$ Hf as Hf
   wp_apply wp_String as %f1 -
   wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1]
   isplitr
@@ -230,10 +217,6 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
   · iframe #
   try wp_auto
   -- `NewDecoder(fileutil.NewFileReader(f.File))`
-  ihave #Hlf2 := Hlf
-  iunfold fileutil.lockedFile at Hlf2
-  iStructNamed Hlf2
-  try wp_auto
   wp_apply wp_NFR f as %rl Hrl
   ihave Hrl2 := (dfractional_update_into_persistently
     (typedPointsto (GF := GF) rl
@@ -399,8 +382,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
     subst hb
     rw [decide_eq_true rfl]
     try wp_auto
-    wp_apply wp_lockedName wp_Name lf f fd _ _ $$ [Hf] as Hf
-    · iframe Hf Hlf
+    wp_apply wp_Name f fd _ _ $$ Hf as Hf
     wp_apply wp_String as %f1 -
     try wp_auto
     wp_apply wp_Error as %f2 -
@@ -426,7 +408,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
     · iframe
     imodintro
     iframe Hnc
-    wp_apply wp_lockedClose wp_Close lf f fd _ _ $$ [Hf Hfd Hlks] as %cerr -
+    wp_apply wp_closeLocks wp_Close f fd _ _ $$ [Hf Hfd Hlks] as %cerr -
     · iframe; iframe #
     try wp_auto
     try imodintro
@@ -459,8 +441,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
     cases bu
     · -- `default`: `false`
       try wp_auto
-      wp_apply wp_lockedName wp_Name lf f fd _ _ $$ [Hf] as Hf
-      · iframe Hf Hlf
+      wp_apply wp_Name f fd _ _ $$ Hf as Hf
       wp_apply wp_String as %f1 -
       try wp_auto
       wp_apply wp_Error as %f2 -
@@ -479,8 +460,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       have hnh' : hard ≠ true := hnh off c hoff
       rw [decide_eq_true rfl]
       try wp_auto
-      wp_apply wp_lockedName wp_Name lf f fd _ _ $$ [Hf] as Hf
-      · iframe Hf Hlf
+      wp_apply wp_Name f fd _ _ $$ Hf as Hf
       try wp_auto
       -- the ghost steps: the `.broken` name not left out of the key's claim; the tail registered pending
       iapply wp_notCrashed_acc _ _ rfl
@@ -526,9 +506,9 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       · iapply lockToks_unlocked <;> rfl
       try wp_auto
       -- `f.Seek(0, io.SeekStart)`
-      wp_apply wp_lockedSeekStart lf f fd _ _ _ (W64 0) hfd (by decide) (by decide) $$ [Hf Hoff]
+      wp_apply os.File.Seek.wp_proofStart f fd _ _ _ (W64 0) hfd (by decide) (by decide) $$ [Hf Hoff]
         as ⟨Hf, Hoff⟩
-      · iframe Hf Hoff Hlf
+      · iframe Hf Hoff
       try wp_auto
       -- `io.Copy(bf, f)`
       have hbw : (openFd bi (wal.walOpenFlag true ||| W64 0x80000)).writable = true := by
@@ -543,8 +523,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       rcases cerr with ei' | _
       · -- the copy failed: `false`
         try wp_auto
-        wp_apply wp_lockedName wp_Name lf f fd _ _ $$ [Hf] as Hf
-        · iframe Hf Hlf
+        wp_apply wp_Name f fd _ _ $$ Hf as Hf
         wp_apply wp_String as %f1 -
         try wp_auto
         wp_apply wp_String as %f2 -
@@ -579,10 +558,9 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       -- `f.Truncate(lastOffset)`, by the pending token
       have hle : off ≤ gL.om.size := by
         have := (hoff.1.le hRF).2; simp only [segImg, List.length_map] at this; omega
-      wp_apply (wp_lockedTrunc lf f _ _ _
-          (wp_Trunc R jr r f fd (child dir gL.name) dir γ gL.ino H md cuts wr _ gL.om.size k os' hwt hle hwrS))
+      wp_apply (wp_Trunc R jr r f fd (child dir gL.name) dir γ gL.ino H md cuts wr _ gL.om.size k os' hwt hle hwrS)
         $$ [Hf Hfd Hlks Hoff Hpt Hm Hb Hv] as %terr Htr
-      · iframe Hok Hlf
+      · iframe Hok
         iunfold walTailPO
         iframe Hf Hoff
         isplitl [Hfd Hlks]
@@ -601,8 +579,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
         rotate_left
         · exact absurd rfl hte
         try wp_auto
-        wp_apply wp_lockedName wp_Name lf f fd _ _ $$ [Hf] as Hf
-        · iframe Hf Hlf
+        wp_apply wp_Name f fd _ _ $$ Hf as Hf
         wp_apply wp_String as %f1 -
         try wp_auto
         wp_apply wp_Error as %f2 -
@@ -633,8 +610,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
         rotate_left
         · exact absurd rfl hfe
         try wp_auto
-        wp_apply wp_lockedName wp_Name lf f fd _ _ $$ [Hf] as Hf
-        · iframe Hf Hlf
+        wp_apply wp_Name f fd _ _ $$ Hf as Hf
         wp_apply wp_String as %f1 -
         try wp_auto
         wp_apply wp_Error as %f2 -
@@ -667,8 +643,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       wp_apply Hhspec
       try wp_auto
       -- `lg.Info("repaired", ...)`
-      wp_apply wp_lockedName wp_Name lf f fd _ _ $$ [Hf] as Hf
-      · iframe Hf Hlf
+      wp_apply wp_Name f fd _ _ $$ Hf as Hf
       wp_apply wp_String as %f1 -
       try wp_auto
       wp_apply wp_Error as %f2 -
@@ -698,7 +673,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       wp_apply (wp_Close bf bfd _ _) $$ [Hbf Hbfd Hblt] as %cerr2 -
       · iframe; iframe #
       try wp_auto
-      wp_apply wp_lockedClose wp_Close lf f fd _ _ $$ [Hf Hfd Hlks] as %cerr -
+      wp_apply wp_closeLocks wp_Close f fd _ _ $$ [Hf Hfd Hlks] as %cerr -
       · iframe; iframe #
       try wp_auto
       try imodintro

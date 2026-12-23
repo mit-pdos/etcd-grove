@@ -8,6 +8,30 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-23: stored users and roles are bounded; `authpb.Role`'s codec proved (#91, landing B2)
+
+- **Specs.** `proto.MarshalRole.spec`; `schema.authBatchTx.{UnsafePutUser,UnsafePutRole}.spec`; `batchTxBuffered.UnsafePut.spec`;
+  `auth.authStore.selectPassword.spec`; `pbutil.MustUnmarshalMessage.specIRR`; `apply.Apply`'s and the entry specs that took `irrDecode m.data = some rq`.
+- **Defect.** `proto.MarshalRole.wp_proof` was false at an encoding of 2^48 bytes or more, as `User`'s. With the premise, the store had nothing
+  that bounds the record it marshals again.
+- **Evidence.** Go test `examples/axiomcx/marshaluserbig`; `notes/axiom-review/user-role-codec/`.
+- **Change.** `MarshalRole.spec` and the two puts take the encoding `< 2 ^ 48`; a put that returned was at most `bboltEntryMax`, which
+  `authBucketsAre` keeps for every stored record; `selectPassword`'s hash is at most `60 + hashed.length`; `entryPutsOk` says an entry's data is at
+  most `2 ^ 27`, `irrDecodeLe` carries it, and the three request predicates bound their fields by `auth.reqFieldMax` = `2 ^ 32`.
+- **Decision.** Approved by coordinator-E: in kind (#91, 7992659175), the statements and the trust rows (7997187312, 7998329733: 4 axioms and 2 opaques gone,
+  none new, 9 changed; `notes/axiom-review/user-role-codec/rows.txt`).
+
+## 2026-12-23: the size of the user `proto.Marshal` takes; `authpb.User`'s codec proved (#91, landing B2)
+
+- **Specs.** `proto.MarshalUser.spec`; `proto.UnmarshalUser.spec` unchanged.
+- **Defect.** The axiom `proto.MarshalUser.wp_proof` was false for a user whose encoding takes 2^48 bytes or more: `Marshal` allocates that
+  size and Go's `make` panics. The encoding `auth.userEncode` was opaque, so nothing could be proved of its length.
+- **Evidence.** Go test `examples/axiomcx/marshaluserbig`; `notes/axiom-review/marshalirr-size/`.
+- **Change.** `proto.MarshalUser.spec` takes `(auth.userEncode x).length < 2 ^ 48`; the loss is real (see its docstring). `auth.userEncode` is
+  the generated encoder's bytes (`EtcdPb.authUserEnc`). Both axioms (`proto.MarshalUser.wp_proof`, `proto.UnmarshalUser.wp_proof`) are now
+  theorems over the translated codec (`authpb/PbUser.lean`, `PbUserCodecOk.lean`, `auth/UserCodec.lean`), on no axiom of this repository.
+- **Decision.** Landing B2 of #91, approved by coordinator-E (7997187312); the auth store supplies the premise from the requests' bounds.
+
 ## 2026-12-23: the size of the request `proto.Marshal` takes, on the server's methods (#91, landing B1)
 
 - **Specs.** `proto.MarshalIRR.spec`; the request premise of every `EtcdServer.<M>.spec` that calls `raftRequest`;
@@ -66464,6 +66488,51 @@ absent object).
   (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
   request it makes, so it serves the single-process and the distributed watch.
 
+### 2026-12-23, perennial#759, `EtcdManualResolver.Close` in the spec plan
+
+- **Spec and defect.** `SpecPlan/.../internal/resolver/EtcdManualResolver__Close.lean` was stated on the outer type. A promoted
+  method now resolves on the embedded object, so `newClient` calls `(*manual.Resolver).Close` and could not use it.
+- **Change.** Replaced by `SpecPlan/Spec/google_golang_org/grpc/resolver/manual/Resolver__Close.lean`, the main tree's proved
+  statement. `New.spec`'s post also gives `resolverCloser r` (the main tree's `etcdResolverCloser`), which holds what it takes.
+- **Decision.** Asked for by the lead of the Perennial move.
+
+## 2026-12-22: a plain endpoint is shorter than 2^63-1 bytes (the move to Perennial `88778abb3`; branch `p2-perennial/2026-12-22`, ported from `p2-semverstrict-proof/2026-12-22`)
+
+- **Spec.** `plainEndpoint` (`Proof/go_etcd_io/etcd/client/v3/InvClientNew.lean`), the premise on an endpoint of `authority.spec` and of
+  the specs above it up to `clientv3.New` and the client programs.
+- **Defect.** Too weak a premise once `strings.SplitN` is translated and proved (perennial#760): `authority` calls
+  `strings.SplitN(ep, "://", 2)`, whose `genSplit` computes `len(s) + 1`, which overflows at `len(s) = 2^63 - 1`. The axiom
+  `strings.SplitN.implOk` had no such premise, and after the move it was about that translated body.
+- **Change.** `plainEndpoint ep` also says `ep.length < 2 ^ 63 - 1`; every endpoint proves it. `strings.SplitN.implOk` is deleted
+  (`authority` uses Perennial's proved spec).
+- **Decision.** Accepted. coordinator-E: OK (#91, 7980407548) on two conditions, both checked: every caller proves the bound (the
+  green full build at `018f2a9beb4`), and a polarity walk of that build (every axiom, and every theorem of the `Results`, top-level and
+  adequacy modules, that can reach it) finds no axiom and no closed theorem. It finds four client theorems of `Results` modules
+  (`wp_newClientDist`, `wp_newMaintenanceClientDist`, `v3.maintenance.wp_Status`, `wp_RunMaint_of`) and five internal lemmas; for the
+  four, coordinator-E: the approval holds and they need no further sign-off (#91, 7982283725, 7982292290, 7982297176).
+
+## 2026-12-23: the client port table names the embedded `AuthAdmin`'s specs (the move to Perennial `88778abb3`; branch `p2-perennial/2026-12-22`)
+
+- **Spec.** `v3rpc.clientPortTable` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ClientPortTable.lean`), over which the exported
+  `clientPortTable_ok` and `client_port_mediated` (`Results.lean`, same directory) are stated.
+- **Defect.** Eight Maintenance rows (Defragment, Snapshot, Hash, HashKV, MoveLeader, Downgrade, Alarm, Status) named the specs of
+  `authMaintenanceServer`'s promoted `isPermitted`/`requireAuthInfo`. Since perennial#759 a promoted call goes to the embedded object's
+  own method, so the handlers no longer call those wrappers, and their specs are deleted.
+- **Change.** The rows name `v3rpc.AuthAdmin.isPermitted.spec` and `v3rpc.AuthAdmin.requireAuthInfo.spec`: the same posts, and the
+  preconditions without `amsIs p ms aa`, the wrapper's own fact. The two theorems' texts otherwise gain only `[HasExt reflectExt]`.
+- **Evidence.** Checked in Lean at `e2aac42b2d9`, in a file not kept in the tree (so as not to bring the wrappers back), with the old specs,
+  their proofs and the old table copied from `e669ee49a98`:
+  - each new spec gives the old one, through the generated wrapper's body: the old proofs
+    (`git show e669ee49a98:Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/authMaintenanceServer__{isPermitted,requireAuthInfo}.lean`)
+    work unchanged;
+  - all 50 rows of the new table, in order, have the old rows' `key`, `isPrefix`, `cls`, `status` and `why`, and their `specs` imply the
+    old rows' (`List.Forall₂`; by the two lemmas above, and `id` for the other rows);
+  - hence what `clientPortTable_ok` says of the new table gives what it said of the old one. `client_port_mediated`'s coverage part
+    depends only on `key` and `isPrefix`, which are equal.
+  `#print axioms`: `propext`, `Classical.choice`, `Quot.sound`. Not attempted: old gives new, so the claim is "at least as strong", not
+  "equivalent". The rows' other specs are the current ones on both sides of the comparison.
+- **Decision.** coordinator-E: OK for `clientPortTable_ok` given this check (#91, 7980460059), and for `client_port_mediated`
+  (7980611642); "new gives old" is enough for both (7980714677).
 ### 2026-12-22, #102 items 1 and 2, range forwarding and snapshot delivery
 
 `RangeRequestToOp` always supplies a sort option. In particular, asking
@@ -67183,22 +67252,24 @@ the installed handler and both interceptors. Save carries completion
 from a nonempty successful stream through retries, publication and the
 manager call. Restore takes exactly that published database. On success
 it compares the original and restored key histories and MVCC images.
-These statements still assume the digest implementation contracts,
-a fixed backend epoch and the one-member input condition.
 
-SnapshotRestartLinked uses the reader record returned by the
-restart commit law. Its log prefix proves one-voter membership for
-the same bbolt image, even for the retired hook. A positive prefix
-at restart seeds the lower bound. Begin reads the membership and
-MVCC history for the same transaction. The proof returns the reader
-record and the commit invariant with the existing lock predicates.
+The member proof covers an auth-off deployment with one voter. Its
+election domain excludes an incoming Raft snapshot from another
+member. Both NewServer paths give Start a pool of readers for the
+backend they opened. The cluster theorem registers the Snapshot
+service once for all generations. It still takes the streaming hash
+contract at each local heap.
 
-The guarded constructor now accepts a continuation that takes the
-named commit invariant on either branch of the race with recovery.
-The original constructor theorem follows by ignoring that name.
-SnapshotOpenLinked specializes storage.OpenBackend to the restart
-reader and returns its ordinary postcondition plus the observer for
-the actual backend address. Bootstrap still needs to supply the log
-lower bound and release the guard. Serving needs the live MVCC
-registration and the RPC reader slots. This does not change the
-workload or cover offline crashes.
+The observation handles the empty log prefix before the initial
+membership entry. A later prefix gives the sole member. Neither case
+has removed members. The read transaction ties that evidence to the
+same image as the MVCC history. Restore can therefore leave an empty
+bucket alone or remove the one old record before installing the new
+member. The comparison concerns the downloaded image. It makes no
+claim about a particular client write or the latest cluster revision.
+
+The client proof uses the registered member address and an empty child
+of the work directory. It takes an initialized manager and contracts
+for the hash and byte comparison. It covers the two method calls,
+including errors. The Go workload, boot of the restored server and a
+crash during the offline operation remain outside this result.

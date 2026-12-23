@@ -108,7 +108,7 @@ theorem contention.TimeoutDetector.Observe.wp_proofTdOk (td : Loc) (to : w64) :
   | some pt =>
     (try simp only [Option.isSome_some, Option.getD_some, decide_true])
     (try wp_auto)
-    wp_apply time.Time.wp_ptr_Sub $$ [$now] as %dd now
+    wp_apply time.Time.wp_Sub as %dd -
     (try wp_auto)
     wp_if_destruct
     all_goals

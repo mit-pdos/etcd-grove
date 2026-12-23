@@ -83,7 +83,7 @@ theorem wp_echo : echo.spec (GF := GF) (hG := hG) :=
 
 theorem wp_teapot : teapotHandler.spec (GF := GF) (hG := hG) := teapotHandler.wp_proof
 
-theorem wp_Server : Server.spec (GF := GF) (hG := hG) :=
+theorem wp_Server [HasExt reflectExt] : Server.spec (GF := GF) (hG := hG) :=
   Server.wp_proof net.http.NewServeMux.wp net.http.ServeMux.HandleFunc.wp
     net.http.HandlerFunc.ServeHTTP.wp net.http.ServeMux.ServeHTTP.wp_proof net.Listen.wp_proof
     net.http.Serve.wp_proof wp_echo wp_teapot

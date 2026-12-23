@@ -84,8 +84,7 @@ theorem configure.wp_proof (γ : SwiftNames netDistGF) (wp_send : sendConf.spec 
   iunfold swiftpaxos_dist.deployRepr at Hd
   icases Hd with ⟨-, #Hrs, #Hcls⟩
   wp_auto
-  wp_apply wp_String conf_ptr (confV c) (DFrac.own 1) $$ [conf] as %str conf
-  · iexact conf
+  wp_apply wp_String (confV c) as %str -
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType (go.GoType.InterfaceType [])))))
     (Val (LiteralValueV _)))
   iapply wp_slice_literal (V := GoInterface) (t := go.GoType.InterfaceType [])
@@ -107,9 +106,9 @@ theorem configure.wp_proof (γ : SwiftNames netDistGF) (wp_send : sendConf.spec 
     (Φ := fun k a => addrProto a (conf.dialP γ) (srvAckQ γ k)) hm0 $$ HconfP
   wp_for
   ihave Hnil := ownSlice_nil (V := examples.swiftnet.change) (GF := netDistGF) (DFrac.own 1)
-  wp_apply wp_encode conf_ptr c (DFrac.own 1) slice.nil (DFrac.own 1) [] hc
-    (by simp) $$ [conf Hnil] as %bsl ⟨Hb, conf, -⟩
-  · iframe conf Hnil
+  wp_apply wp_encode c slice.nil (DFrac.own 1) [] hc
+    (by simp) $$ [Hnil] as %bsl ⟨Hb, -⟩
+  · iframe Hnil
   wp_apply wp_send v.Master'.Conf' bsl c.encode
     (conf.dialP γ) (srvAckQ γ 0) $$ [Hb] as %ok Hok
   · iframe Hpm
@@ -167,9 +166,9 @@ theorem configure.wp_proof (γ : SwiftNames netDistGF) (wp_send : sendConf.spec 
       (Φ := fun k a => addrProto a (conf.dialP γ) (srvAckQ γ k)) hconf $$ HconfP
     wp_for
     ihave Hnil := ownSlice_nil (V := examples.swiftnet.change) (GF := netDistGF) (DFrac.own 1)
-    wp_apply wp_encode conf_ptr c (DFrac.own 1) slice.nil (DFrac.own 1) [] hc
-      (by simp) $$ [conf Hnil] as %bsl ⟨Hb, conf, -⟩
-    · iframe conf Hnil
+    wp_apply wp_encode c slice.nil (DFrac.own 1) [] hc
+      (by simp) $$ [Hnil] as %bsl ⟨Hb, -⟩
+    · iframe Hnil
     wp_apply wp_send mm.conf bsl c.encode
       (conf.dialP γ) (srvAckQ γ (k + 1)) $$ [Hb] as %ok Hok
     · iframe Hpr
@@ -253,9 +252,9 @@ theorem configure.wp_proof (γ : SwiftNames netDistGF) (wp_send : sendConf.spec 
     wp_apply wp_mine csl (DFrac.own 1) cs (W64 (k : Int)) $$ [Hcsl] as %msl ⟨Hm, Hcsl⟩
     · iexact Hcsl
     have hmok := mineL_ok c cs (W64 (k : Int)) hcs hok
-    wp_apply wp_encode conf_ptr c (DFrac.own 1) msl (DFrac.own 1) (mineL cs (W64 (k : Int))) hc
-      (by simpa using hmok.1) $$ [conf Hm] as %bsl ⟨Hb, conf, -⟩
-    · iframe conf Hm
+    wp_apply wp_encode c msl (DFrac.own 1) (mineL cs (W64 (k : Int))) hc
+      (by simpa using hmok.1) $$ [Hm] as %bsl ⟨Hb, -⟩
+    · iframe Hm
     wp_apply wp_send mm.conf bsl
       (c.encodeC ((mineL cs (W64 (k : Int))).map toChange))
       (conf.dialPC γ) (conf.ackQP γ (sp.PNode.cl k)) $$ [Hb] as %ok Hok
@@ -328,9 +327,9 @@ theorem configure.wp_proof (γ : SwiftNames netDistGF) (wp_send : sendConf.spec 
       (Φ := fun _ a => addrProto a (conf.startP γ) conf.ackQ) hst $$ HstP
     wp_for
     ihave Hnil := ownSlice_nil (V := examples.swiftnet.change) (GF := netDistGF) (DFrac.own 1)
-    wp_apply wp_encode conf_ptr c (DFrac.own 1) slice.nil (DFrac.own 1) [] hc
-      (by simp) $$ [conf Hnil] as %bsl ⟨Hb, conf, -⟩
-    · iframe conf Hnil
+    wp_apply wp_encode c slice.nil (DFrac.own 1) [] hc
+      (by simp) $$ [Hnil] as %bsl ⟨Hb, -⟩
+    · iframe Hnil
     wp_apply wp_send mm.start bsl c.encode
       (conf.startP γ) conf.ackQ $$ [Hb] as %ok Hok
     · iframe Hpr

@@ -75,7 +75,7 @@ theorem NewPeerHandler_dist.wp_proof [HasExt reflectExt] : NewPeerHandler_dist.s
       etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr
   have hHKV : EtcdServer.HashKVHandler.spec (GF := GF) (hG := hG) :=
     EtcdServer.HashKVHandler.wp_proof EtcdServer.wp_Logger
-      (hashKVHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Header.Get.wp_proofPtr
+      (hashKVHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Header.Get.wp_proof
         http.Error_ok http.respWrite_ok http.bodyRead_ok http.ReadAll_ok http.ReqBodyClose_ok
         membership.RaftCluster.wp_ID types.ID.wp_String EtcdServer.wp_Cluster EtcdServer.wp_KV
         encoding.json.wp_UnmarshalHashKVRequestPtr hMarHKV zap.Logger.wp_Warn zap.wp_Error

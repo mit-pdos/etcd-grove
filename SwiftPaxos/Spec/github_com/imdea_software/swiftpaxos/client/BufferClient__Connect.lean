@@ -2,7 +2,7 @@
 Ported from dsverify-lab examples/swiftpaxos/proof/Spec/client/BufferClient__Connect.lean (lab master 915f964, run swift-n2nofast-1; notes/dsv-swiftpaxos.md).
 -/
 /-
-`b.Connect()` (`Client.Connect` through the embedding): the master's `GetReplicaList` and
+`b.Connect()`, the embedded `*Client`'s `c.Connect()`: the master's `GetReplicaList` and
 `GetLeader` over `net/rpc`, then a connection to every replica the master lists as alive.
 -/
 module
@@ -30,20 +30,20 @@ variable [net.Assumptions] [net.rpc.Assumptions] -- change log C4 (`failed`)
 variable [client.Assumptions] [examples.swiftnet.Assumptions]
 variable [log.Assumptions] [net.http.Assumptions] [RpcHttpAddr netDistGF] [RpcHttpHyp netDistGF]
 
-/-- From a fresh buffer client of the master's address, the master's rpc address and service,
+/-- `c` the `*Client` that `b` embeds. From a fresh buffer client of the master's address, the master's rpc address and service,
 the replicas' ports' protocols and the protocol's invariant: connected (the membership of the
 configuration's `N` replicas; one registered connection of kind `client cid` per alive
 replica) or an error (any step may fail: dials, the calls' 3 s timeouts, the network's faults). -/
 abbrev client.BufferClient.Connect.spec : Prop :=
-  ∀ (b : Loc) (cid : w32) (maddr : GoString) (mport : w64) (W : net.rpc.RpcWorld netDistGF)
+  ∀ (b c : Loc) (cid : w32) (maddr : GoString) (mport : w64) (W : net.rpc.RpcWorld netDistGF)
     (γ : sp.Names) (γc γm γl : GName),
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
-      client.bufFresh b cid maddr mport ∗ ⌜sp.addrPort maddr mport = masterAddr⌝ ∗
+      b.[client.BufferClient, go!"Client"] ↦□ c ∗ client.bufFresh b cid maddr mport ∗ ⌜sp.addrPort maddr mport = masterAddr⌝ ∗
       rpcHttp W masterAddr ∗ ⌜W.SS masterAddr go!"Master" = some (withErr (sp.masterSpec γc γm))⌝ ∗
       net.rpc.codecSet net.rpc.RpcCodec.spec ∗ net.rpc.kitCodecOk ∗
       ([∗list] a ∈ replicaAddrs, addrProto a (sp.inP γ γc γm) (sp.outQ γ γc γm)) ∗
       sp.inv γ γc γm γl }}
-    (App (Val (b @!! go.GoType.PointerType client.BufferClient.ty @!! go!"Connect")) (Val #()))
+    (App (Val (c @!! go.GoType.PointerType client.Client.ty @!! go!"Connect")) (Val #()))
   {{ (err : GoInterface), RET #err;
       (⌜err = interface.nil⌝ ∗ ∃ N : Nat, client.connected b γ γc γm cid N) ∨
       (⌜err ≠ interface.nil⌝ ∗ client.failed b) }}

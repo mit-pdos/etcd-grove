@@ -33,7 +33,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
-theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof
+theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof [HasExt reflectExt]
     (hLog : NewLoggableTxnRequest.spec (GF := GF) (hG := hG))
     (hNil : txn.isNil.spec (GF := GF) (hG := hG))
     (hGRR : ResponseOp.GetResponseRange.spec (GF := GF) (hG := hG))

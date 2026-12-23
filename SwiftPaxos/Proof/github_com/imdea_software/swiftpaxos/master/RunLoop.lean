@@ -45,7 +45,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
   Perennial.fmt
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasReflect netShaExts_hasClock
 
 section proof
 variable [go_gctx : GoGlobalContext]
@@ -457,7 +457,7 @@ theorem master.Master.run.wp_proof
               · ipureintro; rfl
               iintro %fsl ⟨-, -⟩
               wp_auto
-              wp_apply master.wp_Fatal wp_Fatal $$ [$Hlg $Hquiet]
+              wp_apply wp_Fatal $$ [$Hquiet]
               wp_apply wp_NBR as %btl2 Hbtl2
               isplitr
               · ipureintro; rfl
@@ -535,7 +535,7 @@ theorem master.Master.run.wp_proof
           · ipureintro; rfl
           iintro %psl ⟨-, -⟩
           wp_auto
-          wp_apply master.wp_Printf wp_Printf $$ [$Hlg $Hquiet]
+          wp_apply wp_Printf $$ [$Hquiet]
           isplitr
           · ipureintro; rfl
           iexists j, W64 (sint.Z n')
@@ -583,7 +583,7 @@ theorem master.Master.run.wp_proof
         · ipureintro; rfl
         iintro %psl ⟨-, -⟩
         wp_auto
-        wp_apply master.wp_Printf wp_Printf $$ [$Hlg $Hquiet]
+        wp_apply wp_Printf $$ [$Hquiet]
         wp_apply time.wp_Sleep
         wp_for_post
         iframe
@@ -802,7 +802,7 @@ theorem master.Master.run.wp_proof
             · ipureintro; rfl
             iintro %psl ⟨-, -⟩
             wp_auto
-            wp_apply master.wp_Printf wp_Printf $$ [$Hlg $Hquiet]
+            wp_apply wp_Printf $$ [$Hquiet]
             iapply HΦ' $$ HnlF Hns
             ipureintro
             rcases Hn' with h | h

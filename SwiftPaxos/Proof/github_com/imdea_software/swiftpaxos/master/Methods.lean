@@ -136,7 +136,7 @@ theorem master.Master.GetReplicaList.wp_proof
     · ipureintro; rfl
     iintro %ps ⟨-, -⟩
     wp_auto
-    wp_apply master.wp_Printf wp_Printf $$ [$Hlg $Hquiet]
+    wp_apply wp_Printf $$ [$Hquiet]
     ihave Hlists := master.lists_full m γm N nl al pl nodes addrs ports hfull $$ HnlF HalF HplF
       Hnl Hal Hpl Hmem
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hlists Hleaders Halives Hlats Hfi]

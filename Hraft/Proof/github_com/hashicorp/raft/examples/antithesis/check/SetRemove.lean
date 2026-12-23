@@ -35,8 +35,6 @@ theorem SetRemove.wp_proof (wp_Has : Set.Has.spec (GF := GF) (hG := hG)) :
   iapply wp_fupd
   wp_auto
   ihave %Hlen := ownSlice_len $$ Hxs
-  rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_Has sl xs x $$ [Hs]
   · iexact Hs
   unfold setRemove

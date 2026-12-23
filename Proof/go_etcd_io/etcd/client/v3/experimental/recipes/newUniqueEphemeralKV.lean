@@ -29,7 +29,7 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.experimental.recipes.Assumptions]
 
-theorem newUniqueEphemeralKV.wp_proof (hNEKV : newEphemeralKV.spec (GF := GF) (hG := hG)) :
+theorem newUniqueEphemeralKV.wp_proof [HasExt reflectExt] (hNEKV : newEphemeralKV.spec (GF := GF) (hG := hG)) :
     newUniqueEphemeralKV.spec (GF := GF) (hG := hG) := by
   intro s γ client id pfx kp val lo
   wp_start as ⟨Hlt, #Hsess, #Hcl, #Hlo, %Hk⟩

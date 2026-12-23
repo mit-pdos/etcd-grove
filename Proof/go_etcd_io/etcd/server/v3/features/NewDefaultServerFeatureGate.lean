@@ -33,7 +33,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : features.Assumptions]
 
-theorem features.NewDefaultServerFeatureGate.wp_proof
+theorem features.NewDefaultServerFeatureGate.wp_proof [HasExt reflectExt]
     (wp_New : featuregate.New.spec (GF := GF) (hG := hG))
     (wp_Add : featuregate.featureGate.Add.spec (GF := GF) (hG := hG))
     (wp_Enabled : featuregate.featureGate.Enabled.spec (GF := GF) (hG := hG))

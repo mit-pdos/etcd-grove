@@ -333,7 +333,11 @@ theorem Compact.wp_proof
     ihave #Hko' := Hko
     iunfold clientKvOk at Hko'
     icases Hko' with ⟨%api', %dup, #Hkvf', #HkvOk⟩
-    wp_apply (h_client_Compact_kv cl api' γk dup ci cd rev (by word)) $$ [$Hlt]
+    ihave %Hapi : ⌜api = api'⌝ $$ []
+    · icombine Hkvf Hkvf' gives %Heq
+      ipureintro; exact go.intoVal_inj (by simpa [client.kvIfaceOf] using Heq)
+    subst Hapi
+    wp_apply (h_client_Compact_kv api γk dup ci cd rev (by word)) $$ [$Hlt]
       as %cresp %cerr ⟨Hlt, Hcout⟩
     · iframe #
       rw [hcret]

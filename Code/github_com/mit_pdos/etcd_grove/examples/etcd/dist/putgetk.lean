@@ -8,6 +8,7 @@ public import Code.go_uber_org.zap
 public import Code.go_etcd_io.etcd.client.pkg.v3.types
 public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
+public import Code.go_etcd_io.etcd.server.v3.etcdserver
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -601,6 +602,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_types_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.Assumptions
   import_putget_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Assumptions
   import_etcdstart_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions
+  import_etcdserver_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions
 
 attribute [instance] Assumptions.Name_unfold
   Assumptions.MemberID_unfold
@@ -617,6 +619,7 @@ attribute [instance] Assumptions.Name_unfold
   Assumptions.import_types_Assumption
   Assumptions.import_putget_Assumption
   Assumptions.import_etcdstart_Assumption
+  Assumptions.import_etcdserver_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk
 

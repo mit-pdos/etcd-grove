@@ -8,6 +8,7 @@ embedded `*replica.Replica`: returns `nil`, nothing touched). Ported from the la
 -/
 module
 
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Log
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Log
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Interface.EpaxosGhost
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.NetRpc.Specs
@@ -77,21 +78,22 @@ theorem Replica.BeTheLeader.wp_proofBtl (hP : dlog.Logger.Println.spec (GF := GF
   · ipureintro; rfl
   iintro %_ ⟨-, -⟩
   wp_auto
-  wp_apply (wp_ep_Println hP γ r rr i L p) $$ [$Hrr $Hro]
+  ihave ⟨#Hlgf, -⟩ := fwRO_logger _ _ _ _ _ $$ Hro
+  wp_auto
+  wp_apply wp_rPrintln hP γ rr i L p $$ [$Hro]
   wp_end
 
 /-- `(*Replica).Ping(args, reply)`. -/
 theorem replica.Replica.Ping.wp_proof (γ : EpNames) (i : Nat) : replicaPing.spec (isReplica (GF := GF) γ i) := by
-  intro r pa pr a
-  rw [isReplica_unseal]
-  wp_start as ⟨#Hisr, Hpa, Hreply⟩
-  unfold isReplicaDef
-  icases Hisr with ⟨%rr, %L, %p, #Hrr, #Hro, %HL, #Hep, ⟨%lp, #Hlp, #Hlock⟩, #Hinv, #Hpk⟩
-  wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
-  wp_end
+  refine ⟨fun r => ?_, fun rr pa pr => ?_⟩
+  · rw [isReplica_unseal]
+    unfold isReplicaDef
+    iintro ⟨%rr, %L, %p, #Hrr, -⟩
+    iexists rr
+    iexact Hrr
+  · wp_start
+    wp_auto
+    wp_end
 
 end rpc
 

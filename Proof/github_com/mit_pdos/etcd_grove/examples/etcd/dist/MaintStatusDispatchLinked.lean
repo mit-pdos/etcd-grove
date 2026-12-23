@@ -147,7 +147,7 @@ theorem statusRun_of_handler (γr : ReadNames) (A : v3rpc.KVAns GF)
 
 /-- **Each member serves `Status`** (d4-status-srv; #101 items 4 and 10): at the exact registered tuple,
 under the server's calls (`statusCalleeAt`, at any fact `L` of the learner flag). -/
-theorem status_served_at [ErrorStringLeaf]
+theorem status_served_at [HasExt reflectExt] [ErrorStringLeaf]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     (ρ : ReqNames) (s pm : Loc) (C : v3rpc.GrpcCfg GF)
     (E : apply.AEnv GF) (wl : Option KVWl) (L : Bool → Prop)

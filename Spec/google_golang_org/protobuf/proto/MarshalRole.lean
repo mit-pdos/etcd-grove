@@ -1,10 +1,9 @@
 /-
-`proto.Marshal` on an `authpb.Role`: the trust boundary (`google.golang.org/protobuf` is
-names-only; the encoding `auth.roleEncode` is opaque, `auth/Buckets.lean`), the twin of
-`proto.Unmarshal` on the message (`UnmarshalRole.lean`), as `proto.MarshalUser`
-(`MarshalUser.lean`). auth-schema-srv A3 (2026-11-17; Draft `notes/auth-schema-srv-a3-draft.md`): an axiom
-(`Proof/google_golang_org/protobuf/proto/MarshalRole.lean`), attacked independently
-(`notes/axiom-review/auth-a3-marshal.md`). Its Go tests:
+`proto.Marshal` on an `authpb.Role` (`auth.ownRole`), the twin of `proto.Unmarshal` on the message
+(`UnmarshalRole.lean`), as `proto.MarshalUser` (`MarshalUser.lean`). Proved over the protobuf model's code and the
+type's generated codec (#91 landing B2, 2026-12-23; `Proof/google_golang_org/protobuf/proto/MarshalRole.lean`); an
+axiom until then (auth-schema-srv A3, `notes/axiom-review/auth-a3-marshal.md`), with the encoding opaque and
+without the size premise, so false of Go at a huge role. Its Go tests:
 `examples/authpbmarshal/marshal_test.go`.
 -/
 module
@@ -38,15 +37,15 @@ a nested message: `permType` 1 as a varint when not 0, any `int32` (an open enum
 back, `TestRoleRoundTrip`), `key` 2, `range_end` 3, nil and empty alike), in the list's order, the
 same permission message twice written twice; no string field, so no error: the nested permissions
 are non-nil (`ownPermS`; a nil element is refused) and each is checked against the size Marshal has
-just recomputed for it (`codec_field.go:163-173`). **The gap (#91): false of Go at an encoding of `2^48` bytes or more**, as
-`proto.MarshalUser.spec` says: `make` panics, a permission listed many times is encoded each time, and there is no size
-premise; to be closed in the next landing. The writes: the top message's `state` and size cache (owned), each
+just recomputed for it (`codec_field.go:163-173`). **The premise**: the encoding is below
+`2 ^ 48` bytes. Its loss is real: past that Go's `make` panics (a permission listed many times is encoded each time, so
+a role in memory does not bound it); the caller has it from the sizes of what it stores. The writes: the top message's `state` and size cache (owned), each
 permission's size cache (its invariant: `TestMarshalWritesNestedSizeCache`,
 `TestStaleSizeCacheIgnored`; a permission shared by two roles marshaled at once,
 `TestConcurrentSharedNested`); no nested `state` (`TestStateWrites`). Go tests
 `TestDeterministicRecord`, `TestRoleRoundTrip`, `TestFreshResult`. -/
 abbrev proto.MarshalRole.spec : Prop :=
-  ∀ (p : Loc) (x : auth.RoleRec),
+  ∀ (p : Loc) (x : auth.RoleRec), (auth.roleEncode x).length < 2 ^ 48 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ auth.ownRole p x }}
     (App (Val (@! proto.Marshal))
       (Val #(interface.mkOk (go.GoType.PointerType authpb.Role.ty) #p)))

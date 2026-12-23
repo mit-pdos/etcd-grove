@@ -38,11 +38,11 @@ variable [package_sem : go_etcd_io.raft.v3.quorum.Assumptions]
 
 /-- The joint vote's result: `jointVote s0 s1 votes` (won iff both halves won). -/
 def JointConfig.VoteResult.spec : Prop :=
-  ∀ (p : Loc) (dqp : DFrac) (c : go_etcd_io.raft.v3.quorum.JointConfig) (dq : DFrac)
+  ∀ (c : go_etcd_io.raft.v3.quorum.JointConfig) (dq : DFrac)
     (s0 s1 : GSet w64) (vm : GoMap) (dqv : DFrac) (votes : GMap w64 Bool),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ p ↦{dqp} c ∗ jointConfigOwn c dq s0 s1 ∗ ownMap vm dqv votes }}
-    (App (Val (p @!! go.GoType.PointerType go_etcd_io.raft.v3.quorum.JointConfig.ty @!! go!"VoteResult")) (Val #vm))
-  {{ RET #(jointVote s0 s1 votes); p ↦{dqp} c ∗ jointConfigOwn c dq s0 s1 ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ jointConfigOwn c dq s0 s1 ∗ ownMap vm dqv votes }}
+    (App (Val (c @!! go_etcd_io.raft.v3.quorum.JointConfig.ty @!! go!"VoteResult")) (Val #vm))
+  {{ RET #(jointVote s0 s1 votes); jointConfigOwn c dq s0 s1 ∗
       ownMap vm dqv votes }}
 
 end spec

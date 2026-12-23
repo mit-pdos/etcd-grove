@@ -26,6 +26,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Assu
 theorem getBytes.wp_proof : getBytes.spec (GF := GF) (hG := hG) := by
   intro b dq x r Hx
   wp_start as Hb
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨#Hle, -⟩
   try wp_auto
   ihave %Hlen := ownSlice_len _ _ _ $$ Hb
   ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
@@ -37,7 +41,8 @@ theorem getBytes.wp_proof : getBytes.spec (GF := GF) (hG := hG) := by
   try wp_auto
   ihave Hb := (show (b ↦*{dq} (putB x ++ r) : IProp GF) ⊣⊢ b ↦*{dq} (u64Le (W64 x.length) ++ (x ++ r)) by
     simp only [putB, List.append_assoc]; exact .rfl).1 $$ Hb
-  wp_apply encoding.binary.wp_LittleEndian_Uint64 b (u64Le (W64 x.length)) dq (x ++ r)
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_Uint64 _ b (u64Le (W64 x.length)) (x ++ r) dq
     (u64Le_length _) $$ [$Hb] as Hb
   rw [u64Le_to_word]
   have Hxz : uint.Z (W64 x.length) = x.length := by word

@@ -20,6 +20,7 @@ public import Code.k8s_io.client_go.util.flowcontrol
 public import Code.k8s_io.kubernetes.pkg.controller.daemon
 public import Code.k8s_io.kubernetes.pkg.controller.daemon.util
 public import Code.github_com.mit_pdos.etcd_grove.examples.k8s.daemonset.apimodel
+public import Code.k8s_io.component_base.featuregate
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -685,6 +686,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_daemon_Assumption : _root_.Perennial.k8s_io.kubernetes.pkg.controller.daemon.Assumptions
   import_util_Assumption : _root_.Perennial.k8s_io.kubernetes.pkg.controller.daemon.util.Assumptions
   import_apimodel_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.daemonset.apimodel.Assumptions
+  import_featuregate_Assumption : _root_.Perennial.k8s_io.component_base.featuregate.Assumptions
 
 attribute [instance] Assumptions.serverConfig_unfold
   Assumptions.setFeatureGates_unfold
@@ -713,6 +715,7 @@ attribute [instance] Assumptions.serverConfig_unfold
   Assumptions.import_daemon_Assumption
   Assumptions.import_util_Assumption
   Assumptions.import_apimodel_Assumption
+  Assumptions.import_featuregate_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.k8s.daemonset.dsmain
 

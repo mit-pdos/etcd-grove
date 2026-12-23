@@ -27,23 +27,17 @@ variable [sem : go.Semantics]
 variable [os_sem : os.Assumptions]
 variable [fu_sem : go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 
-/-- **`Close` of a `*LockedFile` after a failed `renameWAL`** (`walLockLeft`: its `*os.File` open, or
+/-- **`Close` of a `*LockedFile`'s embedded `*os.File` after a failed `renameWAL`** (`walLockLeft`: its `*os.File` open, or
 closed by `renameWALUnlock`'s `w.Close()`). -/
-theorem wp_lockedCloseLeft (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
-    (wp_CloseC : os.File.Close.specClosed (GF := GF) (hG := hG)) (lf f : Loc) (fd : w64)
+theorem wp_closeLeft (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
+    (wp_CloseC : os.File.Close.specClosed (GF := GF) (hG := hG)) (f : Loc) (fd : w64)
     (name : GoString) (d : OsFd) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ fileutil.lockedFile lf f ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗
         walLockLeft (hG := hG) f fd name d }}
-      (App (Val (lf @!! go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty @!!
-        go!"Close")) (Val #()))
+      (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #()))
     {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err }} := by
-  iintro %Φ ⟨#Hos, #Hinv, #Hlf, Hl⟩ HΦ
+  iintro %Φ ⟨#Hos, #Hinv, Hl⟩ HΦ
   iunfold walLockLeft at Hl
-  iunfold fileutil.lockedFile at Hlf
-  iStructNamed Hlf
-  wp_method_call
-  wp_call
-  (try wp_auto)
   icases Hl with (⟨Hf, Hfd, Hlks⟩ | Hf)
   · ihave Hlt := fdLocks_toks fd d $$ Hlks
     wp_apply wp_Close f fd name d $$ [Hinv Hf Hfd Hlt] as %err ⟨-, -, #Herr⟩

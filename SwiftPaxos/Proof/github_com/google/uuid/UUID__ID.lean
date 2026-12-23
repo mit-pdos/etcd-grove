@@ -49,8 +49,10 @@ theorem github_com.google.uuid.UUID.ID.wp_proof [github_com.google.uuid.Assumpti
   simp only [show sint.nat (W64 4) = 4 by rfl]
   ihave Hs := crypto.sha1.slice_of_array_int uuid_ptr 4 ⟨by omega, by omega⟩ (vs.take 4) _
     (W64 16 - W64 0) (by decide) $$ Ha1
-  wp_apply (encoding.binary.wp_BigEndian_Uint32 (slice.mk uuid_ptr (W64 4) (W64 16 - W64 0))
-    (vs.take 4) (DFrac.own 1) [] (by simp; omega)) $$ [Hs] as -
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨-, #Hbe, -⟩
+  wp_auto
+  wp_apply (encoding.binary.wp_bigEndian_Uint32 _ (slice.mk uuid_ptr (W64 4) (W64 16 - W64 0)) (vs.take 4) [] (DFrac.own 1) (by simp; omega)) $$ [Hs] as -
   · rw [List.append_nil]; iexact Hs
   try wp_auto
   iapply HΦ

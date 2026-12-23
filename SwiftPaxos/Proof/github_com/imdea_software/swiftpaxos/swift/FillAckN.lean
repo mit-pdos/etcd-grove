@@ -635,7 +635,6 @@ theorem swift.Replica.fillNewLeaderAckN.wp_proofN (rp : Loc) (γ : sp.Names) (γ
     ihave HPSf : swift.freeP x.γcg (sint.Z cb).toNat $$ [HPSf]
     · rw [← Hbc]; iexact HPSf
     have hXiXS : X.map (fun e => toCmdId e.1) = XS.map (·.id) := HXS.2.symm
-    wp_method_call
     try wp_auto
     wp_func_lits
     wp_apply (github_com.orcaman.concurrent_map.ConcurrentMap.wp_IterCbOwnN wp_IterCbVN dm1 γdc
@@ -1050,13 +1049,13 @@ theorem swift.Replica.fillNewLeaderAckN.wp_proofN (rp : Loc) (γ : sp.Names) (γ
           iframe
           ipureintro
           exact Or.inl ⟨by first | rfl | trivial, Or.inl ((hseenE key).1 (by simpa using Hif))⟩
-        · wp_apply (wp_Str cmdId_ptr _ key) $$ [$cmdId] as cmdId
+        · try wp_auto
+          wp_apply (wp_Str key)
           iunfold swift.runReader at Hdr
           icases Hdr with ⟨%dm', #Hdm', Hrd⟩
           ihave %Hdmeq := typedPointsto_agree_wand _ _ _ _ _ $$ Hdmf Hdm'
           subst Hdmeq
           try wp_auto
-          wp_method_call
           try wp_auto
           wp_apply (wp_HasV dm x.γdl (swift.cmdStr key)
               ((⊤ \ ↑github_com.orcaman.concurrent_map.cmapN) \ (↑swift.delivN : CoPset))
@@ -1133,9 +1132,9 @@ theorem swift.Replica.fillNewLeaderAckN.wp_proofN (rp : Loc) (γ : sp.Names) (γ
         iintro %d0 ⟨Hd0, -⟩
         ipersist Hd0
         try wp_auto
-        wp_apply (wp_Str cmdId_ptr _ key) $$ [$cmdId] as cmdId
         try wp_auto
-        wp_method_call
+        wp_apply (wp_Str key)
+        try wp_auto
         try wp_auto
         wp_apply (swift.wp_GetOwn wp_GetV dm1 γdc (swift.descR x.γd) (swift.cmdStr key) Mc)
           $$ [$Hrd1 $Hview] as %gv %gok ⟨Hrd1, Hview, %Hg⟩

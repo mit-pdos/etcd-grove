@@ -28,13 +28,13 @@ the tracker's (the same values: `ppr := *pr`), checked by `checkAndReturn`. The 
 only read and comes back whole. (Generalized 2026-10-12; until then the copies took the
 originals' `ownProgress`, inflight rings included.) -/
 abbrev confchange.Changer.checkAndCopy.spec : Prop :=
-  ∀ (p : Loc) (chg : confchange.Changer) (c : CfgM) (prs : GMap w64 Loc)
-    (pvs : GMap w64 tracker.Progress) (dq dqc dqm dqp : DFrac),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗ ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs }}
-    (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"checkAndCopy")) (Val #()))
+  ∀ (chg : confchange.Changer) (c : CfgM) (prs : GMap w64 Loc)
+    (pvs : GMap w64 tracker.Progress) (dqc dqm dqp : DFrac),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs }}
+    (App (Val (chg @!! confchange.Changer.ty @!! go!"checkAndCopy")) (Val #()))
   {{ (cfg' : tracker.Config) (trk : Loc) (err : GoInterface),
       RET (PairV (PairV #cfg' #trk) #err);
-      p ↦{dq} chg ∗ ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs ∗
+      ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs ∗
       (⌜¬ CfgInv (clearAutoLeave { cfg := c, prs := flagsOf pvs }) ∧ err ≠ interface.nil⌝ ∨
        (⌜CfgInv (clearAutoLeave { cfg := c, prs := flagsOf pvs }) ∧ err = interface.nil⌝ ∗
         ownCfgCC cfg' (DFrac.own 1) { c with autoLeave := false } ∗

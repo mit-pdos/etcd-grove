@@ -4,7 +4,7 @@ Proof of `Spec/k8s_io/client_go/util/consistency/ConsistencyError__Error.lean`. 
 module
 
 public import Spec.k8s_io.client_go.util.consistency.ConsistencyError__Error
-public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String_ptr
+public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String
 public import Perennial.Proof.fmt.Link
 public import Proof.fmt.SprintfPure
 
@@ -27,8 +27,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.client_go.util.consistency.Assumptions]
 
-theorem ConsistencyError.Error.wp_proof
-    (wp_String : schema.GroupResource.String_ptr.spec (GF := GF) (hG := hG)) :
+theorem ConsistencyError.Error.wp_proof [HasExt reflectExt]
+    (wp_String : schema.GroupResource.String.spec (GF := GF) (hG := hG)) :
     ConsistencyError.Error.spec (GF := GF) (hG := hG) := by
   intro l dq e
   wp_start as He
@@ -38,7 +38,7 @@ theorem ConsistencyError.Error.wp_proof
   iStructNamed He
   wp_auto
   wp_if_destruct
-  · wp_apply (wp_String _ dq e.GroupResource') $$ [$GroupResource] as %str GroupResource
+  · wp_apply (wp_String e.GroupResource') as %str -
     wp_apply wp_slice_literal
     isplitr
     · ipureintro; rfl
@@ -55,7 +55,7 @@ theorem ConsistencyError.Error.wp_proof
     iapply typedPointsto_combine _ _ _ Hnn
     simp only [TypedPointsto.typedPointstoDef]
     iframe
-  · wp_apply (wp_String _ dq e.GroupResource') $$ [$GroupResource] as %str GroupResource
+  · wp_apply (wp_String e.GroupResource') as %str -
     wp_apply wp_slice_literal
     isplitr
     · ipureintro; rfl

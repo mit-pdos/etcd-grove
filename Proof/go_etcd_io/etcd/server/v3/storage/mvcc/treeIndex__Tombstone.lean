@@ -56,8 +56,6 @@ theorem mvcc.treeIndex.Tombstone.wp_proof
     iexists key
     iframe #
   -- `ti.Lock()`
-  rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"Lock")]
-  wp_call
   (try wp_auto)
   wp_apply +noauto sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hlk, HP⟩
   -- the change's step raises the writer's persistent receipt (D19b; M2's B2: `⧖`, not `⧗ 1` taken)
@@ -152,8 +150,6 @@ theorem mvcc.treeIndex.Tombstone.wp_proof
   subst Herr'
   (try wp_auto)
   -- the deferred `ti.Unlock()`
-  rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"Unlock")]
-  wp_call
   (try wp_auto)
   have hset : mvcc.itemsOfEntries (L.set i (z.1, z.2.1, mvcc.kiTombstone z.2.2 ⟨W64 ilog.length, W64 pend.length⟩)) =
       mvcc.itemsOfEntries L := mvcc.itemsOfEntries_set L i z _ hi rfl rfl

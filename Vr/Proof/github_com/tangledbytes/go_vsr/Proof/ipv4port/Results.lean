@@ -33,7 +33,6 @@ theorem ipv4port.IPv4Port.FromHostPort.wp_gen : ipv4port.IPv4Port.FromHostPort.s
 theorem ipv4port.IPv4Port.Less.wp : ipv4port.IPv4Port.Less.spec (GF := GF) (hG := hG) := ipv4port.IPv4Port.Less.wp_proof
 theorem ipv4port.FromAddrString.wp : ipv4port.FromAddrString.spec (GF := GF) (hG := hG) := ipv4port.FromAddrString.wp_proof
 theorem ipv4port.IPv4Port.String.wp : ipv4port.IPv4Port.String.spec (GF := GF) (hG := hG) := ipv4port.IPv4Port.String.wp_proof
-theorem ipv4port.IPv4Port.String_ptr.wp : ipv4port.IPv4Port.String_ptr.spec (GF := GF) (hG := hG) := ipv4port.IPv4Port.String_ptr.wp_proof
 
 variable [vsrCfg : VsrWire.Cfg]
 theorem ipv4port.IPv4Port.FromHostPort.wp : ipv4port.IPv4Port.FromHostPort.spec (GF := GF) (hG := hG) := ipv4port.IPv4Port.FromHostPort.wp_proof

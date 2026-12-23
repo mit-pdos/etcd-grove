@@ -10,7 +10,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__GoAttach
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GoAttachTok
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message__GetTo
+public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetTo
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message__CloseNotify
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Int64
@@ -48,7 +48,7 @@ theorem EtcdServer.sendMergedSnap.wp_proof
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hIDS : types.ID.String.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hGetTo : snap.Message.GetTo.spec (GF := GF) (hG := hG))
+    (hGetTo : raftpb.Message.GetTo.spec (GF := GF) (hG := hG))
     (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
     (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -86,6 +86,11 @@ theorem EtcdServer.sendMergedSnap.wp_proof
   ihave #Hmg' := Hmg
   iunfold mergedMsg at Hmg'
   icases Hmg' with ⟨#Hmi, %tsz, %cc, %γc, #Htsz, #Hcc, #Hccb⟩
+  -- `merged.GetTo()`: the embedded raft message's
+  ihave #Hmi' := Hmi
+  iunfold snap.msgIs at Hmi'
+  iunfold snap.msgRO at Hmi'
+  icases Hmi' with ⟨#Hml, -, -, -, ⟨%stm, #Hmst⟩⟩
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   ihave #Phum : isPkgInit (PROP := IProp GF) pkg_id.github_com.dustin.go_humanize $$ []
@@ -101,8 +106,9 @@ theorem EtcdServer.sendMergedSnap.wp_proof
   (try wp_auto)
   wp_apply hIDS as %ids1 -
   wp_apply hStr as %f0 -
-  wp_apply hGetTo mg ml rc $$ [] as %to -
-  · iframe #
+  wp_apply hGetTo.1 ml DFrac.discard DFrac.discard false stm $$ [] as -
+  · iexact Hmst
+  (try wp_auto)
   wp_apply hIDS as %ids2 -
   wp_apply hStr as %f1 -
   (try wp_auto)

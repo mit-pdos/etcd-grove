@@ -11,7 +11,6 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v2stats.LeaderStats_
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.startPeer
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Strings
@@ -41,7 +40,7 @@ theorem rafthttp.Transport.AddPeer.wp_proof
     (hStartPeer : rafthttp.startPeer.spec (GF := GF) (hG := hG))
     (hProber : rafthttp.addPeerToProber.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
     (hZStrings : zap.Strings.spec (GF := GF) (hG := hG)) :

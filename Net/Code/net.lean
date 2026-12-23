@@ -3253,7 +3253,7 @@ noncomputable def TCPConn.CloseWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType TCPConn.ty) go!"ok"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPConn.ty)))) (Var "c"))) (Val #())))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType conn.ty) go!"ok"))) (App (Val (GoInstruction (StructFieldRef TCPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPConn.ty)))) (Var "c")))) (Val #())))
   (Let "$r0" (App (Val (GoInstruction (Convert _root_.Perennial.syscall.Errno.ty go.error))) (Val #(W64 22)))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -3316,7 +3316,7 @@ noncomputable def TCPConn.SetLinger.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType TCPConn.ty) go!"ok"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPConn.ty)))) (Var "c"))) (Val #())))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType conn.ty) go!"ok"))) (App (Val (GoInstruction (StructFieldRef TCPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPConn.ty)))) (Var "c")))) (Val #())))
   (Let "$r0" (App (Val (GoInstruction (Convert _root_.Perennial.syscall.Errno.ty go.error))) (Val #(W64 22)))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -3367,7 +3367,7 @@ noncomputable def TCPConn.SetKeepAlive.impl [GooseExts] [GoGlobalContext] : val 
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType TCPConn.ty) go!"ok"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPConn.ty)))) (Var "c"))) (Val #())))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType conn.ty) go!"ok"))) (App (Val (GoInstruction (StructFieldRef TCPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPConn.ty)))) (Var "c")))) (Val #())))
   (Let "$r0" (App (Val (GoInstruction (Convert _root_.Perennial.syscall.Errno.ty go.error))) (Val #(W64 22)))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -3421,7 +3421,7 @@ noncomputable def TCPConn.SetKeepAlivePeriod.impl [GooseExts] [GoGlobalContext] 
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType TCPConn.ty) go!"ok"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPConn.ty)))) (Var "c"))) (Val #())))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType conn.ty) go!"ok"))) (App (Val (GoInstruction (StructFieldRef TCPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPConn.ty)))) (Var "c")))) (Val #())))
   (Let "$r0" (App (Val (GoInstruction (Convert _root_.Perennial.syscall.Errno.ty go.error))) (Val #(W64 22)))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -3474,7 +3474,7 @@ noncomputable def TCPConn.SetNoDelay.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType TCPConn.ty) go!"ok"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPConn.ty)))) (Var "c"))) (Val #())))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType conn.ty) go!"ok"))) (App (Val (GoInstruction (StructFieldRef TCPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPConn.ty)))) (Var "c")))) (Val #())))
   (Let "$r0" (App (Val (GoInstruction (Convert _root_.Perennial.syscall.Errno.ty go.error))) (Val #(W64 22)))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -3987,7 +3987,7 @@ noncomputable def UDPConn.readFromUDP.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType UDPAddr.ty)))) (Pair (Var "addr") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0"))))))))))))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType UDPConn.ty) go!"ok"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType UDPConn.ty)))) (Var "c"))) (Val #())))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType conn.ty) go!"ok"))) (App (Val (GoInstruction (StructFieldRef UDPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType UDPConn.ty)))) (Var "c")))) (Val #())))
   (Let "$r0" (Val #(W64 0))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType UDPAddr.ty)))) (Val UntypedNil))
   (Let "$r2" (App (Val (GoInstruction (Convert _root_.Perennial.syscall.Errno.ty go.error))) (Val #(W64 22)))
@@ -4057,7 +4057,7 @@ noncomputable def UDPConn.WriteToUDP.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0"))))))))))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType UDPConn.ty) go!"ok"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType UDPConn.ty)))) (Var "c"))) (Val #())))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType conn.ty) go!"ok"))) (App (Val (GoInstruction (StructFieldRef UDPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType UDPConn.ty)))) (Var "c")))) (Val #())))
   (Let "$r0" (Val #(W64 0))
   (Let "$r1" (App (Val (GoInstruction (Convert _root_.Perennial.syscall.Errno.ty go.error))) (Val #(W64 22)))
   (App (App (Val exceptionSeq) (Lam BAnon

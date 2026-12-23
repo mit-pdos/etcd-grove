@@ -93,18 +93,18 @@ theorem confchange.Restore.apiSpec_of (H : confchange.Restore.spec (GF := GF) (h
 theorem confchange.Changer.Simple.apiSpec_of
     (H : confchange.Changer.Simple.spec (GF := GF) (hG := hG)) :
     confchange.Changer.Simple.apiSpec (GF := GF) (hG := hG) := by
-  intro p chg m o t l al ccs ls dq dqs Ho Hne Hj
-  iintro %Φ ⟨#Hpkg, Hp, Hccs, #Hro, Ht⟩ HΦ
+  intro chg m o t l al ccs ls dqs Ho Hne Hj
+  iintro %Φ ⟨#Hpkg, Hccs, #Hro, Ht⟩ HΦ
   unfold ownTrackerM ownCfgPairM
   icases Ht with ⟨%Hmi, Ht⟩
   icases ApiImpl.cfgPairBody_tracker _ m $$ Ht with ⟨%pm, %pvs, %dqm, %Hst, Ht, Hback⟩
   obtain ⟨Hg, Hs⟩ := Hst
-  iapply H p chg (ApiImpl.cfgOf m) pm pvs ccs ls l dq dqs (DFrac.own 1) dqm (DFrac.own 1) Hmi
-    $$ [$Hpkg $Hp $Hccs $Hro $Ht]
+  iapply H chg (ApiImpl.cfgOf m) pm pvs ccs ls l dqs (DFrac.own 1) dqm (DFrac.own 1) Hmi
+    $$ [$Hpkg $Hccs $Hro $Ht]
   inext
-  iintro %cfg %trk %err ⟨Hp, Hccs, Ht, Hres⟩
+  iintro %cfg %trk %err ⟨Hccs, Ht, Hres⟩
   iapply HΦ
-  iframe Hp Hccs
+  iframe Hccs
   isplitl [Ht Hback]
   · isplitr
     · ipureintro; exact Hmi
@@ -116,18 +116,18 @@ theorem confchange.Changer.Simple.apiSpec_of
 theorem confchange.Changer.EnterJoint.apiSpec_of
     (H : confchange.Changer.EnterJoint.spec (GF := GF) (hG := hG)) :
     confchange.Changer.EnterJoint.apiSpec (GF := GF) (hG := hG) := by
-  intro p chg m o t l al ccs ls dq dqs Ho Hj
-  iintro %Φ ⟨#Hpkg, Hp, Hccs, #Hro, Ht⟩ HΦ
+  intro chg m o t l al ccs ls dqs Ho Hj
+  iintro %Φ ⟨#Hpkg, Hccs, #Hro, Ht⟩ HΦ
   unfold ownTrackerM ownCfgPairM
   icases Ht with ⟨%Hmi, Ht⟩
   icases ApiImpl.cfgPairBody_tracker _ m $$ Ht with ⟨%pm, %pvs, %dqm, %Hst, Ht, Hback⟩
   obtain ⟨Hg, Hs⟩ := Hst
-  iapply H p chg (ApiImpl.cfgOf m) pm pvs al ccs ls l dq dqs (DFrac.own 1) dqm (DFrac.own 1) Hmi
-    $$ [$Hpkg $Hp $Hccs $Hro $Ht]
+  iapply H chg (ApiImpl.cfgOf m) pm pvs al ccs ls l dqs (DFrac.own 1) dqm (DFrac.own 1) Hmi
+    $$ [$Hpkg $Hccs $Hro $Ht]
   inext
-  iintro %cfg %trk %err ⟨Hp, Hccs, Ht, Hres⟩
+  iintro %cfg %trk %err ⟨Hccs, Ht, Hres⟩
   iapply HΦ
-  iframe Hp Hccs
+  iframe Hccs
   isplitl [Ht Hback]
   · isplitr
     · ipureintro; exact Hmi
@@ -139,18 +139,17 @@ theorem confchange.Changer.EnterJoint.apiSpec_of
 theorem confchange.Changer.LeaveJoint.apiSpec_of
     (H : confchange.Changer.LeaveJoint.spec (GF := GF) (hG := hG)) :
     confchange.Changer.LeaveJoint.apiSpec (GF := GF) (hG := hG) := by
-  intro p chg m o dq Ho
-  iintro %Φ ⟨#Hpkg, Hp, Ht⟩ HΦ
+  intro chg m o Ho
+  iintro %Φ ⟨#Hpkg, Ht⟩ HΦ
   unfold ownTrackerM ownCfgPairM
   icases Ht with ⟨%Hmi, Ht⟩
   icases ApiImpl.cfgPairBody_tracker _ m $$ Ht with ⟨%pm, %pvs, %dqm, %Hst, Ht, Hback⟩
   obtain ⟨Hg, Hs⟩ := Hst
-  iapply H p chg (ApiImpl.cfgOf m) pm pvs dq (DFrac.own 1) dqm (DFrac.own 1)
-    $$ [$Hpkg $Hp $Ht]
+  iapply H chg (ApiImpl.cfgOf m) pm pvs (DFrac.own 1) dqm (DFrac.own 1)
+    $$ [$Hpkg $Ht]
   inext
-  iintro %cfg %trk %err ⟨Hp, Ht, Hres⟩
+  iintro %cfg %trk %err ⟨Ht, Hres⟩
   iapply HΦ
-  iframe Hp
   isplitl [Ht Hback]
   · isplitr
     · ipureintro; exact Hmi

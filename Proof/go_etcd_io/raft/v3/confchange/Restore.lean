@@ -117,87 +117,87 @@ theorem ownCCSt_step (chg : confchange.Changer) (s' : CCState) (r : Option CCSta
 
 /-- `chg.Simple(ccs)` on a tracker holding `ownCCSt s`, the model answering `some s'`. -/
 theorem wp_Simple_st (H : confchange.Changer.Simple.spec (GF := GF) (hG := hG))
-    (p : Loc) (chg : confchange.Changer) (ccs : GoSlice) (ls : List Loc)
-    (l : List ConfChangeSingleM) (s s' : CCState) (dq dqs : DFrac)
+    (chg : confchange.Changer) (ccs : GoSlice) (ls : List Loc)
+    (l : List ConfChangeSingleM) (s s' : CCState) (dqs : DFrac)
     (Hmi : 0 ≤ sint.Z chg.Tracker'.MaxInflight' ∧ sint.Z chg.Tracker'.MaxInflight' < 2 ^ 62)
     (Hm : simpleM l s = some s') :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗
         ccs ↦*{dqs} ls ∗ ([∗list] q;c ∈ ls;l, ccsRO q c) ∗
         ownCCSt chg.Tracker'.Config' chg.Tracker'.Progress' s }}
-      (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"Simple")) (Val #ccs))
+      (App (Val (chg @!! confchange.Changer.ty @!! go!"Simple")) (Val #ccs))
     {{ (cfg : tracker.Config) (trk : Loc), RET (PairV (PairV #cfg #trk) #interface.nil);
-        p ↦{dq} chg ∗ ccs ↦*{dqs} ls ∗ ownCCSt cfg trk s' }} := by
-  iintro %Φ ⟨#Hpkg, Hp, Hccs, #Hcl, Hst⟩ HΦ
+        ccs ↦*{dqs} ls ∗ ownCCSt cfg trk s' }} := by
+  iintro %Φ ⟨#Hpkg, Hccs, #Hcl, Hst⟩ HΦ
   unfold ownCCSt
   icases Hst with ⟨%prs, %pvs, Hc, Hpm, Hpt, HR, %Hfl⟩
   ihave Htc : ownTrackerCC chg.Tracker' (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
       s.cfg prs pvs $$ [Hc Hpm Hpt]
   · unfold ownTrackerCC
     iframe
-  iapply H p chg s.cfg prs pvs ccs ls l dq dqs (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) Hmi
-    $$ [$Hpkg $Hp $Hccs $Hcl $Htc]
+  iapply H chg s.cfg prs pvs ccs ls l dqs (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) Hmi
+    $$ [$Hpkg $Hccs $Hcl $Htc]
   inext
-  iintro %cfg %trk %err ⟨Hp, Hccs, -, Hres⟩
+  iintro %cfg %trk %err ⟨Hccs, -, Hres⟩
   rw [ccState_flags s pvs Hfl]
   icases ownCCSt_step chg s' _ Hm cfg trk err pvs $$ [$Hres $HR] with ⟨%Herr, Hst⟩
   try subst Herr
   iapply HΦ
-  iframe Hp Hccs
+  iframe Hccs
   iunfold ownCCSt at Hst
   iexact Hst
 
 /-- `chg.EnterJoint(al, ccs)` on a tracker holding `ownCCSt s`, the model answering
 `some s'`. -/
 theorem wp_EnterJoint_st (H : confchange.Changer.EnterJoint.spec (GF := GF) (hG := hG))
-    (p : Loc) (chg : confchange.Changer) (al : Bool) (ccs : GoSlice) (ls : List Loc)
-    (l : List ConfChangeSingleM) (s s' : CCState) (dq dqs : DFrac)
+    (chg : confchange.Changer) (al : Bool) (ccs : GoSlice) (ls : List Loc)
+    (l : List ConfChangeSingleM) (s s' : CCState) (dqs : DFrac)
     (Hmi : 0 ≤ sint.Z chg.Tracker'.MaxInflight' ∧ sint.Z chg.Tracker'.MaxInflight' < 2 ^ 62)
     (Hm : enterJointM al l s = some s') :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗
         ccs ↦*{dqs} ls ∗ ([∗list] q;c ∈ ls;l, ccsRO q c) ∗
         ownCCSt chg.Tracker'.Config' chg.Tracker'.Progress' s }}
-      (App (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"EnterJoint"))
+      (App (App (Val (chg @!! confchange.Changer.ty @!! go!"EnterJoint"))
         (Val #al)) (Val #ccs))
     {{ (cfg : tracker.Config) (trk : Loc), RET (PairV (PairV #cfg #trk) #interface.nil);
-        p ↦{dq} chg ∗ ccs ↦*{dqs} ls ∗ ownCCSt cfg trk s' }} := by
-  iintro %Φ ⟨#Hpkg, Hp, Hccs, #Hcl, Hst⟩ HΦ
+        ccs ↦*{dqs} ls ∗ ownCCSt cfg trk s' }} := by
+  iintro %Φ ⟨#Hpkg, Hccs, #Hcl, Hst⟩ HΦ
   unfold ownCCSt
   icases Hst with ⟨%prs, %pvs, Hc, Hpm, Hpt, HR, %Hfl⟩
   ihave Htc : ownTrackerCC chg.Tracker' (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
       s.cfg prs pvs $$ [Hc Hpm Hpt]
   · unfold ownTrackerCC
     iframe
-  iapply H p chg s.cfg prs pvs al ccs ls l dq dqs (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) Hmi
-    $$ [$Hpkg $Hp $Hccs $Hcl $Htc]
+  iapply H chg s.cfg prs pvs al ccs ls l dqs (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) Hmi
+    $$ [$Hpkg $Hccs $Hcl $Htc]
   inext
-  iintro %cfg %trk %err ⟨Hp, Hccs, -, Hres⟩
+  iintro %cfg %trk %err ⟨Hccs, -, Hres⟩
   rw [ccState_flags s pvs Hfl]
   icases ownCCSt_step chg s' _ Hm cfg trk err pvs $$ [$Hres $HR] with ⟨%Herr, Hst⟩
   try subst Herr
   iapply HΦ
-  iframe Hp Hccs
+  iframe Hccs
   iunfold ownCCSt at Hst
   iexact Hst
 
 /-- `chg.Simple(ccs)` from the empty tracker `MakeProgressTracker` built (`cfgState ∅ ∅`): its
 voter map `v0` and its (read-only) progress map come back. -/
 theorem wp_Simple_empty (H : confchange.Changer.Simple.spec (GF := GF) (hG := hG))
-    (p : Loc) (chg : confchange.Changer) (ccs : GoSlice) (ls : List Loc)
-    (l : List ConfChangeSingleM) (v0 : Loc) (s' : CCState) (dq dqs : DFrac)
+    (chg : confchange.Changer) (ccs : GoSlice) (ls : List Loc)
+    (l : List ConfChangeSingleM) (v0 : Loc) (s' : CCState) (dqs : DFrac)
     (Hmi : 0 ≤ sint.Z chg.Tracker'.MaxInflight' ∧ sint.Z chg.Tracker'.MaxInflight' < 2 ^ 62)
     (Harr : chg.Tracker'.Config'.Voters'.arr = [v0, map.nil])
     (Hl : chg.Tracker'.Config'.Learners' = map.nil)
     (Hln : chg.Tracker'.Config'.LearnersNext' = map.nil)
     (Hal : chg.Tracker'.Config'.AutoLeave' = false)
     (Hm : simpleM l (cfgState ∅ ∅) = some s') :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗
         ccs ↦*{dqs} ls ∗ ([∗list] q;c ∈ ls;l, ccsRO q c) ∗ v0 ↦$ (∅ : GMap w64 Unit) ∗
         chg.Tracker'.Progress' ↦$□ (∅ : GMap w64 Loc) }}
-      (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"Simple")) (Val #ccs))
+      (App (Val (chg @!! confchange.Changer.ty @!! go!"Simple")) (Val #ccs))
     {{ (cfg : tracker.Config) (trk : Loc), RET (PairV (PairV #cfg #trk) #interface.nil);
-        p ↦{dq} chg ∗ ccs ↦*{dqs} ls ∗ v0 ↦$ (∅ : GMap w64 Unit) ∗
+        ccs ↦*{dqs} ls ∗ v0 ↦$ (∅ : GMap w64 Unit) ∗
         ownCCSt cfg trk s' }} := by
-  iintro %Φ ⟨#Hpkg, Hp, Hccs, #Hcl, Hv0, #Hpm⟩ HΦ
+  iintro %Φ ⟨#Hpkg, Hccs, #Hcl, Hv0, #Hpm⟩ HΦ
   ihave Hprs0 : ([∗map] _k ↦ pr;pv ∈ (∅ : GMap w64 Loc);(∅ : GMap w64 tracker.Progress),
       (pr ↦ pv : IProp GF)) $$ []
   · iapply (BigSepM2.bigSepM2_empty _).2; iempintro
@@ -212,10 +212,10 @@ theorem wp_Simple_empty (H : confchange.Changer.Simple.spec (GF := GF) (hG := hG
     · simp only [cfgM]; iapply ownIdsetC_nil
     · rw [Hl]; simp only [cfgM]; iapply ownIdsetC_nil
     · rw [Hln]; simp only [cfgM]; iapply ownIdsetC_nil
-  iapply H p chg (cfgM ∅ ∅) ∅ ∅ ccs ls l dq dqs (DFrac.own 1) DFrac.discard (DFrac.own 1) Hmi
-    $$ [$Hpkg $Hp $Hccs $Hcl $Htc]
+  iapply H chg (cfgM ∅ ∅) ∅ ∅ ccs ls l dqs (DFrac.own 1) DFrac.discard (DFrac.own 1) Hmi
+    $$ [$Hpkg $Hccs $Hcl $Htc]
   inext
-  iintro %cfg %trk %err ⟨Hp, Hccs, Htc, Hres⟩
+  iintro %cfg %trk %err ⟨Hccs, Htc, Hres⟩
   have Hf0 : flagsOf (∅ : GMap w64 tracker.Progress) = cfgFlags ∅ ∅ := by
     apply GMap.map_eq; intro k
     rw [cfgFlags_lookup, ite_eq_right (GMap.not_elem_of_empty _), ite_eq_right (GMap.not_elem_of_empty _)]
@@ -303,16 +303,15 @@ theorem wp_restore_simple_op (H : confchange.Changer.Simple.spec (GF := GF) (hG 
     (Hl : chg.Tracker'.Config'.Learners' = map.nil)
     (Hln : chg.Tracker'.Config'.LearnersNext' = map.nil)
     (Hal : chg.Tracker'.Config'.AutoLeave' = false)
-    (p : Loc) (cfg : tracker.Config) (prs : Loc) (sl2 : GoSlice) (q : Loc) :
+    (cfg : tracker.Config) (prs : Loc) (sl2 : GoSlice) (q : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗
-        p ↦ ({ chg with Tracker' := { chg.Tracker' with Config' := cfg, Progress' := prs } } :
-          confchange.Changer) ∗
         sl2 ↦* [q] ∗ ccsRO q c ∗ chg.Tracker'.Progress' ↦$□ (∅ : GMap w64 Loc) ∗
         restoreInv chg v0 sops s' j cfg prs }}
-      (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"Simple")) (Val #sl2))
+      (App (Val (({ chg with Tracker' := { chg.Tracker' with Config' := cfg, Progress' := prs } } :
+        confchange.Changer) @!! confchange.Changer.ty @!! go!"Simple")) (Val #sl2))
     {{ (cfg' : tracker.Config) (trk : Loc), RET (PairV (PairV #cfg' #trk) #interface.nil);
         restoreInv chg v0 sops s' (j + 1) cfg' trk }} := by
-  iintro %Φ ⟨#Hpkg, Hp, Hsl2, #Hq, #Hpm, HI⟩ HΦ
+  iintro %Φ ⟨#Hpkg, Hsl2, #Hq, #Hpm, HI⟩ HΦ
   ihave #Hcl : ([∗list] q';c' ∈ [q];[c], ccsRO (GF := GF) q' c') $$ []
   · iapply BigSepL2.bigSepL2_singleton.2; iexact Hq
   obtain ⟨sj, sj1, Hsj, Hstep, Hsj1⟩ := simpleFold_step sops _ sN j c Hc Hfull
@@ -325,8 +324,8 @@ theorem wp_restore_simple_op (H : confchange.Changer.Simple.spec (GF := GF) (hG 
     have e : sj = cfgState ∅ ∅ := by
       simp only [List.take_zero, simpleFold, Option.some.injEq] at Hsj; exact Hsj.symm
     subst e
-    wp_apply wp_Simple_empty H p chg sl2 [q] [c] v0 sj1 _ _ Hmi Harr Hl Hln Hal Hstep
-      $$ [$Hpkg $Hp $Hsl2 $Hcl $Hv0 $Hpm] as %cfg' %trk ⟨-, -, Hv0, Hst⟩
+    wp_apply wp_Simple_empty H chg sl2 [q] [c] v0 sj1 _ Hmi Harr Hl Hln Hal Hstep
+      $$ [$Hpkg $Hsl2 $Hcl $Hv0 $Hpm] as %cfg' %trk ⟨-, Hv0, Hst⟩
     iapply HΦ
     iframe Hv0
     iright
@@ -341,10 +340,10 @@ theorem wp_restore_simple_op (H : confchange.Changer.Simple.spec (GF := GF) (hG 
       · rw [Hsj] at h; exact (Option.some.inj h).symm
       · omega
     subst e
-    wp_apply wp_Simple_st H p
+    wp_apply wp_Simple_st H
       ({ chg with Tracker' := { chg.Tracker' with Config' := cfg, Progress' := prs } } :
-        confchange.Changer) sl2 [q] [c] s sj1 _ _ Hmi Hstep
-      $$ [$Hpkg $Hp $Hsl2 $Hcl $Hst] as %cfg' %trk ⟨-, -, Hst⟩
+        confchange.Changer) sl2 [q] [c] s sj1 _ Hmi Hstep
+      $$ [$Hpkg $Hsl2 $Hcl $Hst] as %cfg' %trk ⟨-, Hst⟩
     iapply HΦ
     iframe Hv0
     iright
@@ -362,17 +361,16 @@ theorem wp_restore_ej_op (H : confchange.Changer.EnterJoint.spec (GF := GF) (hG 
     (inc : List ConfChangeSingleM) (Hej : enterJointM al inc sN = some s')
     (hpos : 0 < sops.length)
     (Hmi : 0 ≤ sint.Z chg.Tracker'.MaxInflight' ∧ sint.Z chg.Tracker'.MaxInflight' < 2 ^ 62)
-    (p : Loc) (cfg : tracker.Config) (prs : Loc) (sl : GoSlice) (lsi : List Loc) (dqs : DFrac) :
+    (cfg : tracker.Config) (prs : Loc) (sl : GoSlice) (lsi : List Loc) (dqs : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗
-        p ↦ ({ chg with Tracker' := { chg.Tracker' with Config' := cfg, Progress' := prs } } :
-          confchange.Changer) ∗
         sl ↦*{dqs} lsi ∗ ([∗list] q;c ∈ lsi;inc, ccsRO q c) ∗
         restoreInv chg v0 sops s' sops.length cfg prs }}
-      (App (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"EnterJoint"))
+      (App (App (Val (({ chg with Tracker' := { chg.Tracker' with Config' := cfg, Progress' := prs } } :
+        confchange.Changer) @!! confchange.Changer.ty @!! go!"EnterJoint"))
         (Val #al)) (Val #sl))
     {{ (cfg' : tracker.Config) (trk : Loc), RET (PairV (PairV #cfg' #trk) #interface.nil);
         sl ↦*{dqs} lsi ∗ restoreInv chg v0 sops s' (sops.length + 1) cfg' trk }} := by
-  iintro %Φ ⟨#Hpkg, Hp, Hsl, #Hcl, HI⟩ HΦ
+  iintro %Φ ⟨#Hpkg, Hsl, #Hcl, HI⟩ HΦ
   unfold restoreInv
   icases HI with ⟨Hv0, (⟨%Hj0, -, -⟩ | ⟨-, %s, %HR, Hst⟩)⟩
   · omega
@@ -381,10 +379,10 @@ theorem wp_restore_ej_op (H : confchange.Changer.EnterJoint.spec (GF := GF) (hG 
     · rw [List.take_length, Hfull] at h; exact (Option.some.inj h).symm
     · omega
   subst e
-  wp_apply wp_EnterJoint_st H p
+  wp_apply wp_EnterJoint_st H
     ({ chg with Tracker' := { chg.Tracker' with Config' := cfg, Progress' := prs } } :
-      confchange.Changer) al sl lsi inc s s' _ _ Hmi Hej
-    $$ [$Hpkg $Hp $Hsl $Hcl $Hst] as %cfg' %trk ⟨-, Hsl, Hst⟩
+      confchange.Changer) al sl lsi inc s s' _ Hmi Hej
+    $$ [$Hpkg $Hsl $Hcl $Hst] as %cfg' %trk ⟨Hsl, Hst⟩
   iapply HΦ
   iframe Hv0 Hsl
   iright
@@ -562,9 +560,10 @@ theorem confchange.Restore.wp_proof
       isplitr
       · ipureintro; rfl
       iintro %sl2 ⟨Hsl2, -⟩
+      wp_auto
       rw [← Hfslen] at Hc
       wp_apply wp_restore_simple_op wp_Changer_Simple chg v0 (restoreInCC c.VotersOutgoing' c.Voters' c.Learners' c.LearnersNext') s' s' Hfull fs.length cc0 Hc Hmi
-        Harr Hl Hln Hal _ cfg prs _ q $$ [$Hpkg $chg $Hsl2 $Hcq $Hpm $HI] as %cfg' %trk HI
+        Harr Hl Hln Hal cfg prs _ q $$ [$Hpkg $Hsl2 $Hcq $Hpm $HI] as %cfg' %trk HI
       iapply HΦ
       iexact HI
     have Hn' : sint.nat n = (restoreInCC c.VotersOutgoing' c.Voters' c.Learners' c.LearnersNext').length := by
@@ -713,9 +712,10 @@ theorem confchange.Restore.wp_proof
       isplitr
       · ipureintro; rfl
       iintro %sl2 ⟨Hsl2, -⟩
+      wp_auto
       rw [← Hfslen] at Hc
       wp_apply wp_restore_simple_op wp_Changer_Simple chg v0 (restoreOutCC c.VotersOutgoing') s' sN Hfull fs.length cc0 Hc Hmi
-        Harr Hl Hln Hal _ cfg prs _ q $$ [$Hpkg $chg $Hsl2 $Hcq $Hpm $HI] as %cfg' %trk HI
+        Harr Hl Hln Hal cfg prs _ q $$ [$Hpkg $Hsl2 $Hcq $Hpm $HI] as %cfg' %trk HI
       iapply HΦ
       dsimp only
       iframe HI Hcs
@@ -753,7 +753,7 @@ theorem confchange.Restore.wp_proof
       wp_apply wp_GetAutoLeave_own wp_ConfState_GetAutoLeave cs dq c $$ [$Hcs] as Hcs
       rw [Hfslen]
       wp_apply wp_restore_ej_op wp_Changer_EnterJoint chg v0 (restoreOutCC c.VotersOutgoing') s' sN Hfull c.AutoLeave' _ Hej
-        hpos Hmi _ cfg prs ins li _ $$ [$Hpkg $chg $Hins $Hli $HI] as %cfg' %trk ⟨-, HI⟩
+        hpos Hmi cfg prs ins li _ $$ [$Hpkg $Hins $Hli $HI] as %cfg' %trk ⟨-, HI⟩
       iapply HΦ
       dsimp only
       iframe HI Hcs

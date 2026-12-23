@@ -30,10 +30,10 @@ lower-cased key `r` or `nil` if it holds none. `r` is what `strings.ToLower(k)` 
 (`strings.lowersTo`). (grpc-trusted-T, T11, 2026-11-24: the post said only that `sl` was `nil` or some
 key's slice; the body, translated and proved, gives the key's.) -/
 abbrev metadata.MD.Get.spec : Prop :=
-  ∀ (l : Loc) (md : GoMap) (m : GMap GoString GoSlice) (k : GoString),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata ∗ l ↦□ md ∗
+  ∀ (md : GoMap) (m : GMap GoString GoSlice) (k : GoString),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata ∗
       md ↦$□ m }}
-    (App (Val (l @!! go.GoType.PointerType google_golang_org.grpc.metadata.MD.ty @!! go!"Get"))
+    (App (Val (md @!! google_golang_org.grpc.metadata.MD.ty @!! go!"Get"))
       (Val #k))
   {{ (sl : GoSlice), RET #sl;
       ⌜∃ r : GoString, (∀ w : GoString, strings.lowerWord w → (r = w ↔ strings.lowersTo k w = true)) ∧

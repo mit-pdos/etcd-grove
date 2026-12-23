@@ -1343,6 +1343,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_lintest_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions
   import_bridge_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.third_party.bridge.Assumptions
   import_correctness_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.Assumptions
+  import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
+  import_featuregate_Assumption : _root_.Perennial.k8s_io.component_base.featuregate.Assumptions
 
 attribute [instance] Assumptions.Seeded_instance
   Assumptions.Revs_instance
@@ -1561,6 +1563,8 @@ attribute [instance] Assumptions.Seeded_instance
   Assumptions.import_lintest_Assumption
   Assumptions.import_bridge_Assumption
   Assumptions.import_correctness_Assumption
+  Assumptions.import_etcdserverpb_Assumption
+  Assumptions.import_featuregate_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.k8s.etcd3
 

@@ -1,11 +1,13 @@
 /-
-The proof of `Net/Spec/net/Conn__Read.lean`: the interface call resolves to `conn.Read.impl`
-(`*TCPConn`'s promoted `Read`), whose extension `Read` takes the caller's update
-(`Net.wp_net_Read`); the bytes are then copied into the buffer.
+The proofs of `Net/Spec/net/EmbeddedConn__Read.lean` and `Net/Spec/net/Conn__Read.lean`: `conn.Read.impl`
+over the model's `netFD`, whose extension operation takes the caller's update; and `*TCPConn`'s
+promoted `Read`, which calls it. One module, since the second is derived from the first (a proof
+module imports no other: CLAUDE.md, "Import tiers").
 -/
 module
 
 public import Net.Spec.net.Conn__Read
+public import Net.Spec.net.EmbeddedConn__Read
 public import Net.Proof.net.OpErrorMsg
 
 @[expose] public section
@@ -27,7 +29,8 @@ variable [sem : go.Semantics]
 variable [package_sem' : net.Assumptions]
 variable [go.BasicIntoValInj]
 
-theorem Conn.Read.wp_proofLc : Conn.Read.specLc (GF := GF) (hG := hG) := by
+/-- `conn`'s own `Read`: `conn.Read.impl` over the model's `netFD`. -/
+theorem conn.Read.wp_proofLc : conn.Read.specLc (GF := GF) (hG := hG) := by
   intro t cn s a la ra b bs0 eof ed Q
   unfold connAt connFd
   wp_start as ⟨⟨%nw, %Hnw, ⟨%fd, #Ht, #Hfd⟩, #Hla, #Hra, #Hat⟩, Hsl, #Heof, #Hed, HAU⟩
@@ -44,9 +47,8 @@ theorem Conn.Read.wp_proofLc : Conn.Read.specLc (GF := GF) (hG := hG) := by
   ihave #Ht2 := Ht
   iStructNamed Ht2
   iStructNamed Hv
-  (try wp_method_call)
   wp_auto
-  wp_apply conn.ok.wp_proof _ fd Hfdn $$ conn
+  wp_apply conn.ok.wp_proofNonnil _ fd Hfdn $$ conn
   iStructNamed conn
   wp_auto
   wp_apply wp_fd_Read fd cn s a _ _ _ b bs0 _ _ Q $$ Hfd Hat Hsl Heof Hed HAU
@@ -99,6 +101,16 @@ theorem Conn.Read.wp_proofLc : Conn.Read.specLc (GF := GF) (hG := hG) := by
     iapply resErr_intro Hnw
       (by first | exact edTyped_none | (intro x h; cases h; exact ⟨_, rfl⟩)) $$ Hpe He
     all_goals first | iapply addrOrNil_nil | (iapply addrOrNil_addr; iassumption)
+
+/-- `*TCPConn`'s: the call of its `conn`'s. -/
+theorem Conn.Read.wp_proofLc : Conn.Read.specLc (GF := GF) (hG := hG) := by
+  intro t cn s a la ra b bs0 eof ed Q
+  iintro %Φ H HΦ
+  wp_method_call
+  wp_pures
+  iapply conn.Read.wp_proofLc t cn s a la ra b bs0 eof ed Q $$ H
+  inext
+  iexact HΦ
 
 /-- `Conn.Read.spec`, from `Conn.Read.specLc`: the count as `ReadOut`'s, the credits dropped. -/
 theorem Conn.Read.wp_proof : Conn.Read.spec (GF := GF) (hG := hG) := by

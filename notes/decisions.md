@@ -45974,6 +45974,29 @@ the `Link` generators do not link what they declare. A theorem's name opens name
 **Not done.** A caller's proof that steps into its callee's body in place is not a naming matter (#86); neither is a
 `wp_proof` of a spec specialized to one instance, whose function is the generic one.
 
+## Reflection in formatter clients (2026-12-21, #101 7936312176 and 7936868166)
+
+A generic proof that reaches the translated formatter supplies `HasExt reflectExt`.
+The closed harnesses already have the instance. In particular the generic
+`raft_tracecheck_accepts` gains this premise and `raft_tracecheck_safe` keeps its statement.
+The WAL link generator adds the premise per result so independent codecs remain usable
+without a reflection extension. The pin check follows the translated bodies even when a
+particular format cannot take a branch. Keep that check and fix the six missing callees
+in Perennial before advancing the shared dependency. (Fixed there by perennial#761; the pin moved past it 2026-12-23.)
+
+## A value method's spec is on the value, a promoted method's on the embedded object (2026-12-23, the move to Perennial `bb63cbb4a`, branch `p2-perennial-merge/2026-12-23`)
+
+Since perennial#759, goose evaluates the receiver once, when the call, method value, `defer` or `go` is made, and calls the method on
+the type that declares it. So a spec names that receiver: `methods T.ty "M" #v` for a value method, also when Go calls it through a
+pointer, and the embedded object's method for a promoted one. The caller loads the receiver before the call.
+
+- **No spec of a pointer wrapper.** Nothing calls the wrappers any more; their specs and lemmas are deleted, not kept beside the new ones.
+  A table that named a wrapper's spec names the embedded method's (`v3rpc.clientPortTable`; ledger, 2026-12-23).
+- **`reflect.Value.{Addr,Cap,Len}` and `strings.SplitN` are theorems** from Perennial's translated bodies; `reflect.Value.Set` is still an axiom,
+  restated on the value. It still allows arguments on which the translated body is stuck; the premises that exclude them (approved, #91
+  7980768145), with their record `reflect-stuck.md`, come with `p2-reflfix`, not landed yet.
+- **`HasExt reflectExt`** is a premise wherever a proof reaches the formatter or a status error; the closed theorems already have the instance.
+
 ## A lent start's stop closes the WAL in place: `RNEnv.keep` (2026-12-22 · #102 item 6, branch `d4-s102-stopwal/2026-12-22`)
 
 **Context.** `raftNode.onStop` took raft's records out of the durability invariant (`rnDurInvK`) with the WAL stop's

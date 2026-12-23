@@ -98,10 +98,10 @@ theorem swift.Replica.getCmdDescWith.wp_proofCoreD (γ0 : sp.Names) (γc γm : G
   obtain ⟨hγ, hdl, hN, hr⟩ := Hnames
   subst hγ hdl hN hr
   wp_auto
-  wp_apply wp_Str $$ [$cmdId] as cmdId
+  try wp_auto
+  wp_apply wp_Str
   iunfold swift.runReader at Hrdr
   icases Hrdr with ⟨%dm, #Hdm, Hrd⟩
-  wp_method_call
   wp_auto
   ihave #Hctx2 := Hctx
   iunfold swift.DC.ctx at Hctx2
@@ -131,7 +131,6 @@ theorem swift.Replica.getCmdDescWith.wp_proofCoreD (γ0 : sp.Names) (γc γm : G
       Hfp, #HnIfp⟩
     iunfold swift.descStateR at HSR
     icases HSR with ⟨%dm1, Hcd, #Hdm1, Hrd1, #HI, Hst, Hfz, HSa, Hb, HSS, #HSI⟩
-    wp_method_call
     wp_auto_lc 1
     irename Hlc1 => HlcC
     ipersist r

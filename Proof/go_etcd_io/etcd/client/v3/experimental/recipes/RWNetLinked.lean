@@ -60,7 +60,6 @@ theorem RWMutex.wp_RUnlock_release (m : Loc) (pfx : GoString) (id lo : w64) :
 
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
-omit [HasExt reflectExt] in
 theorem wp_newUniqueEphemeralKey_net : newUniqueEphemeralKey.specRW (GF := GF) (hG := hG) :=
   newUniqueEphemeralKey.wp_proofRW (newUniqueEphemeralKV.wp_proofRW
     (newEphemeralKV.wp_proofRW concurrency.Session.wp_Client concurrency.Session.wp_Lease

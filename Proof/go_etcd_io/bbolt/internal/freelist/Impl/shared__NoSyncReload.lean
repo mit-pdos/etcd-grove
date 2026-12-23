@@ -206,9 +206,6 @@ theorem shared.NoSyncReload.wp_proof (I : FLImpl (GF := GF)) (hInit : I.InitSpec
   have Hall : sint.nat k = xs.length := by word
   rw [Hall, List.take_length]
   try wp_auto
-  wp_method_call
-  wp_call
-  try wp_auto
   icases Hback $$ Hpg with ⟨Hown, HQ⟩
   ihave Hsh : ownShW s I.iface fl $$ [Hif Hal Hallocs Hca Hcache Hpe Hpending Hpds]
   · iunfold ownShW

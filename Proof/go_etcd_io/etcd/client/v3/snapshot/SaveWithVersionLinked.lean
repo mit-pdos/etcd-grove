@@ -97,11 +97,13 @@ theorem SaveWithVersion.wp_withCompletion (lg : Loc) (cfg : Config) (ep : GoStri
     (hfits : PathFits (child d (b ++ go!".part")))
     (cd : context.ContextDesc (IProp GF)) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
     (servers : IProp GF) (finish : Completion GF)
-    (hsnap : ∀ cl : Loc,
+    (hsnap : ∀ cl mp : Loc,
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
+          clientF cl go!"Maintenance" ↦□
+            (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty) #mp : GoInterface) ∗
           isMaintenanceClient cl ep ∗ servers ∗
           ctxOk ci cd ∗ ctxErrClient ci cd }}
-        (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        (App (Val (mp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty @!!
           go!"SnapshotWithVersion")) (Val #(GoInterface.ok ci)))
       {{ (out : Loc) (err : GoInterface), RET (PairV #out #err); levelTok 0 ∗
         ((⌜err = GoInterface.nil⌝ ∗ versionedPipe out ci accept digest noRefine finish) ∨
@@ -155,6 +157,7 @@ theorem SaveWithVersion.wp_withCompletion (lg : Loc) (cfg : Config) (ep : GoStri
   subst err
   ihave #Hclose := isNewClient_close cl [ep] V $$ Hnew
   ihave #Hready := clientMaintenance_singleton cl ep cfg' hu hp $$ Hm
+  ihave ⟨%mp, #Hmp⟩ := isMaintenanceClient_field cl ep $$ Hready
   wp_auto
   ihave #Hos : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
   · iPkgInit
@@ -176,8 +179,9 @@ theorem SaveWithVersion.wp_withCompletion (lg : Loc) (cfg : Config) (ep : GoStri
   try wp_auto
   imod machineClockLb_min with #Hmclk
   wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %start -
-  wp_apply (hsnap cl)
-    $$ [$Hcl $Hl $Hready $Hservers $Hctx $Hce] as %resp %serr ⟨Hl, Hresp⟩
+  try wp_auto
+  wp_apply (hsnap cl mp)
+    $$ [$Hcl $Hl $Hmp $Hready $Hservers $Hctx $Hce] as %resp %serr ⟨Hl, Hresp⟩
   icases Hresp with (⟨%he, Hpipe⟩ | ⟨%hfail, #Hstat⟩)
   subst serr
   ihave ⟨%rc, %first, %ph, %c, Hsnap, Hhdr, Hver, -, -, %hp0, #Hrc, Hpipe⟩ :=
@@ -412,6 +416,6 @@ theorem SaveWithVersion.wp_proof (lg : Loc) (cfg : Config) (ep : GoString)
          ∃ (γ : StreamNames) (xs : List SnapshotRespC), savedAt b j accept digest vs γ xs finish)) }} := by
   exact SaveWithVersion.wp_withCompletion lg cfg ep d b R j qd qc hs ht hb hpart hdb ci V
     hu hp hclean hpath hfits cd accept digest (registered [ep] accept digest finish) finish
-    (fun cl => Client.SnapshotWithVersion.wp_proof cl ep ci cd accept digest hreq hrep finish)
+    (fun cl mp => Client.SnapshotWithVersion.wp_proof cl mp ep ci cd accept digest hreq hrep finish)
 
 end Perennial.EtcdGrove.backend.SnapshotPipe

@@ -83,9 +83,6 @@ theorem countRange.wp_proof
   ihave #Hopts' := optsAt_res _ _ iprop(True) $$ Hopts
   (try wp_auto)
   -- `cli.Get(ctx, key, opts...)`
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   have hser : (rangeWireOf (opGetModel key (countGetOpts e))).base.serializable = false := by
     simp [rangeWireOf, opGetModel, opFold, countGetOpts, withRangeM, withCountOnlyM, OpFull.getInit,
       txn.rangeOpOf, OpFull.newOp, OpModel.zero]

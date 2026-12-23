@@ -238,13 +238,29 @@ theorem isKv_of_views (api : Loc) (eps : List GoString) (γk : KVNames) :
   · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a γk)
       (fun a => kvViewAt_range a γk) eps) $$ Hv
 
-/-- Exactly what the promoted Put and Get calls use. -/
+/-- Exactly what the promoted Put and Get calls use: the `KV` field and its `*kv`. -/
 def kvCallsAt (cl api : Loc) (Γ : DistView) : IProp GF :=
   iprop(clientF cl go!"KV" ↦□ interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api ∗
     client.isKv api Γ.kv false)
 
 instance kvCallsAt_persistent (cl api : Loc) (Γ : DistView) :
     Persistent (kvCallsAt (GF := GF) cl api Γ) := by unfold kvCallsAt; infer_instance
+
+/-- The client's `KV` field, which a promoted call loads. -/
+theorem kvCallsAt_kv (cl api : Loc) (Γ : DistView) :
+    kvCallsAt (GF := GF) cl api Γ ⊢ clientF cl go!"KV" ↦□
+      interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api := by
+  unfold kvCallsAt
+  iintro ⟨#H, -⟩
+  iexact H
+
+/-- The client's `KV` field, which a promoted call loads. -/
+theorem kvClientAt_kv [π : NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) :
+    kvClientAt cl api eps V Γ ⊢ clientF cl go!"KV" ↦□
+      interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api := by
+  unfold kvClientAt
+  iintro ⟨-, -, #H, -⟩
+  iexact H
 
 theorem kvCallsAt_of_new (cl : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) :
     isNewClient cl eps V ∗ clientNoProxy cl ∗ ([∗list] a ∈ eps, kvViewAt a Γ.kv) ⊢

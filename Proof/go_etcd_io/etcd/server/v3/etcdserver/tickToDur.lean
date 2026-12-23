@@ -28,7 +28,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem tickToDur.wp_proof : tickToDur.spec (GF := GF) (hG := hG) := by
+theorem tickToDur.wp_proof [HasExt reflectExt] : tickToDur.spec (GF := GF) (hG := hG) := by
   intro ticks tickMs
   wp_start as -
   ihave #Pfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []

@@ -23,7 +23,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
-attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasClock
+attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasReflect trivialExts_hasClock
 
 section adequacy
 variable [go_gctx : GoGlobalContext]

@@ -48,8 +48,6 @@ theorem mvcc.treeIndex.Keep.wp_proof
   wp_apply (wp_map_make1 (K := Revision) (V := Unit)) as %m Hm
   (try wp_auto)
   -- `ti.RLock()`: the promoted method
-  rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"RLock")]
-  wp_call
   (try wp_auto)
   wp_apply +noauto sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hrl, HP⟩
   wp_auto_lc 1
@@ -140,9 +138,6 @@ theorem mvcc.treeIndex.Keep.wp_proof
         (by omega) (by omega)]; exact hk⟩
   -- the deferred `ti.RUnlock()`
   wp_auto
-  rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"RUnlock")]
-  wp_call
-  (try wp_auto)
   wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl HnevL Ht Hkis HcmpL] as Hrd
   · inext
     iunfold mvcc.idxLockInv

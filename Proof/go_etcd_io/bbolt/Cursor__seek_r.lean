@@ -47,7 +47,6 @@ theorem Cursor.seek_r.wp_proof
     simp [subslice]
   rw [hsub]
   wp_auto
-  wp_method_call; wp_call
   unfold rBktP
   icases Hb with ⟨HIB, Htx, Hbks, Hpage, Hroot, Hnodes, Hhdr, Hil⟩
   wp_auto

@@ -128,7 +128,7 @@ def acceptedConn (γ : GryffNames GF) (k : Fin model.nR) (conn : GoInterface) : 
 
 set_option goose.wp.extras true
 
-theorem genericsmr.Replica.clientListener.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
+theorem genericsmr.Replica.clientListener.wp_proof [HasExt reflectExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
     (conn : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ acceptedConn γ k conn }}
@@ -222,7 +222,10 @@ theorem genericsmr.Replica.clientListener.wp_proof (γ : GryffNames GF) (ρ : Re
     iapply HΦ; itrivial
   subst hn4
   wp_auto
-  wp_apply (encoding.binary.wp_LittleEndian_Uint32 _ data (DFrac.own 1) [] hl4) $$ [Hb] as Hb
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
+  wp_auto
+  wp_apply (encoding.binary.wp_littleEndian_Uint32 _ _ data [] (DFrac.own 1) hl4) $$ [Hb] as Hb
   · simp only [List.append_nil]; iexact Hb
   have hhs : u32Le (leToU32 data) = data := leToU32_le data hl4
   generalize leToU32 data = hs at hhs
@@ -306,7 +309,7 @@ theorem isListener_open (li : GoInterface) (l : w64) :
       Perennial.net.lisAt t l x := by
   unfold Perennial.net.isListener; exact .rfl
 
-theorem genericsmr.Replica.WaitForClientConnections.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
+theorem genericsmr.Replica.WaitForClientConnections.wp_proof [HasExt reflectExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     (r gR : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ listenerOwn γ ρ k gR }}

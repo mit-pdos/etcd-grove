@@ -6,6 +6,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.BytesToBucketKey
 public import Spec.encoding.binary.bigEndian__Uint64
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.isTombstone
+public import Perennial.Proof.encoding.binary.Base
 
 @[expose] public section
 
@@ -31,6 +32,10 @@ theorem mvcc.BytesToBucketKey.wp_proof
     mvcc.BytesToBucketKey.spec (GF := GF) (hG := hG) := by
   intro s r rest dq hrest hm hs
   wp_start as Hs
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨-, #Hbe, -⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hs
   (try wp_auto)
   have hL := mvcc.revBytes_rest_length r rest
@@ -69,7 +74,8 @@ theorem mvcc.BytesToBucketKey.wp_proof
       ⟨by decide, by decide, by rw [h8z, hlenZ]; omega⟩).1 $$ Hs with ⟨-, H1, H2⟩
     rw [show sint.nat (W64 0) = 0 by decide, show sint.nat (W64 8) = 8 by decide,
       mvcc.revBytes_rest_subslice8]
-    wp_apply (wp_beUint64 hGet (slice.slice s w8 (W64 0) (W64 8)) r.main dq) $$ [$H1] as H1
+    (try wp_auto)
+    wp_apply (wp_beUint64 hGet _ (slice.slice s w8 (W64 0) (W64 8)) r.main dq) $$ [$H1] as H1
     (try wp_auto)
     ihave Hs := ownSlice_combine (W64 8) s dq (u64Be r.main) ((mvcc.revBytes r false ++ rest).drop 8)
       (W64 0) s.len ⟨by simp [u64Be_length]; decide, by decide, by decide, by rw [h8z, hlenZ]; omega⟩
@@ -83,7 +89,8 @@ theorem mvcc.BytesToBucketKey.wp_proof
     icases (ownSlice_slice (W64 9) s.len s dq _
       ⟨by decide, by rw [h9z, hlenZ]; omega, Int.le_refl _⟩).1 $$ Hs with ⟨H0, H1, -⟩
     rw [show sint.nat (W64 9) = 9 by decide, ← Hlen.1, mvcc.revBytes_rest_subslice9]
-    wp_apply (hGet (slice.slice s w8 (W64 9) s.len) (u64Be r.sub) rest dq (u64Be_length _)) $$ [$H1] as H1
+    (try wp_auto)
+    wp_apply (hGet _ (slice.slice s w8 (W64 9) s.len) (u64Be r.sub) rest dq (u64Be_length _)) $$ [$H1] as H1
     (try wp_auto)
     ihave Hs := ownSlice_combine (W64 9) s dq ((mvcc.revBytes r false ++ rest).take 9)
       (u64Be r.sub ++ rest) (W64 0) s.len

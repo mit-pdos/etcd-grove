@@ -26,21 +26,15 @@ variable [google_golang_org.protobuf.proto.Assumptions]
 set_option goose.wp.extras true
 
 theorem proto.MarshalAppendCachedPbOwnedFail.wp_proof : proto.MarshalAppendCachedPbOwnedFail.spec (GF := GF) (hG := hG) := by
-  intro I hok O hown hfo o dq l c b xs hm hs
+  intro I hok O hown hfo l c b xs hm hs
   have hty := hok.1
-  wp_start as ⟨Ho, Hown, Hb, Hcap⟩
-  wp_auto
-  wp_method_call
-  wp_call
+  wp_start as ⟨Hown, Hb, Hcap⟩
   wp_auto
   wp_apply (modelOf.wp_proofPb I hty l)
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (wp_modelMarshalCachedFail_owned I O hown hfo _ rfl rfl l c b xs hm (by omega))
     $$ [$Hown $Hb $Hcap] as %b' %err ⟨Hown, Hbuf, Hkeep, %Herr⟩
   iapply HΦ
-  iframe Ho Hown
+  iframe Hown
   isplitl [Hbuf]
   · iexact Hbuf
   isplitl [Hkeep]

@@ -615,7 +615,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "l" (App (Val (GoInstruction (GoAlloc Level.ty))) (Var "l"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Level.ty) go!"String"))) (Var "l")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve Level.ty go!"String"))) (App (Val (GoInstruction (GoLoad Level.ty))) (Var "l"))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))

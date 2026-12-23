@@ -549,8 +549,7 @@ theorem Proxy.calculateSequence.wp_proof (wp_getLeaderSequence : getLeaderSequen
             (A := iprop((sliceIndexRef EpochTime (sint.Z j) et).[EpochTime, go!"endTime"] ↦ s.endTime'))
             (A' := iprop((sliceIndexRef EpochTime (sint.Z j) et).[EpochTime, go!"endTime"] ↦ s.endTime'))
             (P := iprop(sliceIndexRef EpochTime (sint.Z j) et ↦ s))) $$ Hel with ⟨Hf, Hback⟩
-          wp_apply time.Time.wp_ptr_Sub _ s.endTime' s.startTime' $$ [Hf] as %d Hf
-          · iexact Hf
+          wp_apply time.Time.wp_Sub s.endTime' s.startTime' as %d -
           ihave Hel := Hback $$ Hf
           wp_apply (time.Duration.wp_Microseconds d)
           wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.int64))))

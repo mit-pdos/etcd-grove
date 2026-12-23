@@ -114,7 +114,7 @@ theorem alarmServed_of_run
 
 /-- The server uses the same interceptor chain and live receiver as HashKV.
 Only the two protocol-specific GET obligations remain. -/
-theorem alarm_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem alarm_served_at [HasExt reflectExt] [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     (ρ : ReqNames) (s pm : Loc) (C : v3rpc.GrpcCfg GF)
     (E : apply.AEnv GF) (wl : Option KVWl)

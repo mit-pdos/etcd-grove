@@ -47,7 +47,7 @@ def WalFs.offlineNames (J i : Ino) : IProp GF :=
     osCommitLb hR.next ∗ ⌜hR.cur = ∅⌝)
 
 set_option maxHeartbeats 1000000 in
-theorem wal.Create.wp_proofOffline (Mr : WalMarshal) (lg : Loc) (R : Roots) (jr old : Ino)
+theorem wal.Create.wp_proofOffline [HasExt reflectExt] (Mr : WalMarshal) (lg : Loc) (R : Roots) (jr old : Ino)
     (r nm : GoString) (mp : GoSlice) (md : List w8) (qp : Qp) (hb hold hT1 : NamesH)
     (hnmO : NameOk nm) (hdl : (child r nm).length < 2 ^ 59) (hmp : mp ≠ slice.nil)
     (hmd : md.length < 2 ^ 41) (hMr : WalMarshalCreateOk Mr)
@@ -188,9 +188,6 @@ theorem wal.Create.wp_proofOffline (Mr : WalMarshal) (lg : Loc) (R : Roots) (jr 
   ihave #Hlt0 := Hlf
   iunfold fileutil.lockedFile at Hlt0
   iStructNamed Hlt0
-  rw [MethodUnfold.method_unfold
-    (t := go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty) (m := go!"Seek")]
-  wp_call
   try wp_auto
   have hnsz : Fs.newMeta.size ≤ 0xffffffff000 := by simp [Fs.newMeta, initMeta, newFile, OsFile.ofBytes, OsFile.ofDisk]
   have hino : (⟨i, false, true, lo, lk⟩ : OsFd).ino = i := rfl

@@ -43,8 +43,7 @@ set_option hygiene false in
 /-- A log line of the added member: the field strings, the slice literal, `Info`. -/
 local macro "log_line" : tactic => `(tactic| (
   repeat' (first_callee
-    | "String" => (wp_apply wp_IDStr _ _ _ $$ [Hid] as %_ ⟨Hid, -⟩; iframe #; iexact Hid)
-    | "String" => (wp_apply wp_IDStr $$ [] as %_ ⟨-, -⟩; iframe #)
+    | "String" => (wp_apply wp_IDStr as %_ -)
     | "zap.String" => (wp_apply wp_String as %_ -)
     | "zap.Strings" => (wp_apply wp_Strings as %_ -)
     | "zap.Bool" => (wp_apply wp_Bool as %_ -)
@@ -73,7 +72,7 @@ theorem membership.RaftCluster.AddMember.wp_proofOwned
     {{ RET #(); membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
        membership.memAt c 1 (ms.insert mm.id m) mem ∗
        membership.rcBeAddr c ↦{dqb} GoInterface.ok bi ∗ Qs }} := by
-  have wp_IDStr := types.ID.wp_String_ptr (GF := GF) (hG := hG)
+  have wp_IDStr := types.ID.wp_String (GF := GF) (hG := hG)
   have wp_Info := zap.Logger.wp_Info (GF := GF) (hG := hG)
   have wp_String := zap.wp_String (GF := GF) (hG := hG)
   have wp_Strings := zap.wp_Strings (GF := GF) (hG := hG)
@@ -94,8 +93,6 @@ theorem membership.RaftCluster.AddMember.wp_proofOwned
   · iPkgInit
   ihave #Htypes : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Lock_owned $$ [$Hmu] as Hmu
   open_member
   try wp_auto
@@ -137,8 +134,6 @@ theorem membership.RaftCluster.AddMember.wp_proofOwned
       iframe
     isimp only [heq] at Hmem
     iclear Hsave
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock_owned $$ [$Hmu] as Hmu
     try wp_auto
     iapply HΦ

@@ -50,7 +50,7 @@ private theorem indexPut (γ : BNames) (b t : Loc) (st : BSess) (k : GoString) (
     (fun h => absurd h (by decide)) (fun h => absurd h hfk)
     (fun h => False.elim (Bool.false_ne_true h)) (fun h => False.elim (Bool.false_ne_true h))
     false false (_hkc := by decide)) $$ [$Hbpkg $HB $Ht $Hl $Hbk $Hk $Hv $Hhk $Hr $Hfk]
-    as ⟨Hl, -, Hr, -⟩
+    as ⟨-, Hl, -, Hr, -⟩
   iapply HΦ
   simp only [mvcc.metaBI, BSess.put] at *
   iframe Hl Hr

@@ -95,8 +95,7 @@ theorem replica.Replica.onPrepare.wp_proof (H : replica.Hyps (GF := GF) (hG := h
   unfold replica.repInv
   iNamed Hinv
   wp_auto
-  wp_apply (H.wp_String_ptr from_ptr (DFrac.own 1) src) $$ [«from»] as «from»
-  · iexact «from»
+  wp_apply (H.wp_String src)
   wp_log
   wp_if_destruct
   rotate_left
@@ -256,8 +255,7 @@ theorem replica.Replica.onPrepare.wp_proof (H : replica.Hyps (GF := GF) (hG := h
     prep_close
   | ok ii =>
     wp_auto
-    wp_apply (H.wp_String_ptr from_ptr (DFrac.own 1) src) $$ [«from»] as «from»
-    · iexact «from»
+    wp_apply (H.wp_String src)
     wp_log
     prep_close
 

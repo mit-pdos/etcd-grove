@@ -58,6 +58,10 @@ theorem getDatagram.wp_proof :
     getDatagram.spec (GF := GF) (hG := hG) := by
   intro b q bs
   wp_start as Hb
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨#Hle, -⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hb
   ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
   ihave %Hmax := bytes.ownSlice_bytes_len_le _ _ _ $$ Hb
@@ -81,7 +85,8 @@ theorem getDatagram.wp_proof :
   have E4 : (b ↦*{q} bs : IProp GF) ⊣⊢ b ↦*{q} (bs.take 4 ++ bs.drop 4) := by
     rw [List.take_append_drop]; exact .rfl
   ihave Hb := E4.1 $$ Hb
-  wp_apply encoding.binary.wp_LittleEndian_Uint32 b (bs.take 4) q (bs.drop 4) (by simp; omega)
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_Uint32 _ b (bs.take 4) (bs.drop 4) q (by simp; omega)
     $$ [$Hb] as Hb
   ihave Hb := E4.2 $$ Hb
   have hm0 : leToU32 (bs.take 4) = u32At bs 0 := by simp [u32At]
@@ -111,8 +116,9 @@ theorem getDatagram.wp_proof :
   rw [if_pos ⟨by decide, by rw [HLz, show sint.Z (W64 5) = 5 from rfl]; omega, HLc⟩]
   icases slice_at (GF := GF) b q bs (W64 5) 5 8 rfl (by decide) Hlen.1 Hlen.2 (by omega) $$ Hb
     with ⟨Hs, Hback⟩
-  wp_apply encoding.binary.wp_LittleEndian_Uint64 _ ((bs.drop 5).take 8) q
-    (bs.drop (5 + 8))
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_Uint64 _ _ ((bs.drop 5).take 8) (bs.drop (5 + 8))
+    q
     (by simp only [List.length_take, List.length_drop]; omega) $$ [Hs] as Hs
   · iframe
   ihave Hb := Hback $$ Hs
@@ -120,8 +126,9 @@ theorem getDatagram.wp_proof :
   rw [if_pos ⟨by decide, by rw [HLz, show sint.Z (W64 13) = 13 from rfl]; omega, HLc⟩]
   icases slice_at (GF := GF) b q bs (W64 13) 13 8 rfl (by decide) Hlen.1 Hlen.2 (by omega) $$ Hb
     with ⟨Hs, Hback⟩
-  wp_apply encoding.binary.wp_LittleEndian_Uint64 _ ((bs.drop 13).take 8) q
-    (bs.drop (13 + 8))
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_Uint64 _ _ ((bs.drop 13).take 8) (bs.drop (13 + 8))
+    q
     (by simp only [List.length_take, List.length_drop]; omega) $$ [Hs] as Hs
   · iframe
   ihave Hb := Hback $$ Hs
@@ -129,8 +136,9 @@ theorem getDatagram.wp_proof :
   rw [if_pos ⟨by decide, by rw [HLz, show sint.Z (W64 21) = 21 from rfl]; omega, HLc⟩]
   icases slice_at (GF := GF) b q bs (W64 21) 21 8 rfl (by decide) Hlen.1 Hlen.2 (by omega) $$ Hb
     with ⟨Hs, Hback⟩
-  wp_apply encoding.binary.wp_LittleEndian_Uint64 _ ((bs.drop 21).take 8) q
-    (bs.drop (21 + 8))
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_Uint64 _ _ ((bs.drop 21).take 8) (bs.drop (21 + 8))
+    q
     (by simp only [List.length_take, List.length_drop]; omega) $$ [Hs] as Hs
   · iframe
   ihave Hb := Hback $$ Hs
@@ -138,8 +146,9 @@ theorem getDatagram.wp_proof :
   rw [if_pos ⟨by decide, by rw [HLz, show sint.Z (W64 29) = 29 from rfl]; omega, HLc⟩]
   icases slice_at (GF := GF) b q bs (W64 29) 29 8 rfl (by decide) Hlen.1 Hlen.2 (by omega) $$ Hb
     with ⟨Hs, Hback⟩
-  wp_apply encoding.binary.wp_LittleEndian_Uint64 _ ((bs.drop 29).take 8) q
-    (bs.drop (29 + 8))
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_Uint64 _ _ ((bs.drop 29).take 8) (bs.drop (29 + 8))
+    q
     (by simp only [List.length_take, List.length_drop]; omega) $$ [Hs] as Hs
   · iframe
   ihave Hb := Hback $$ Hs
@@ -227,8 +236,9 @@ theorem getDatagram.wp_proof :
   rw [if_pos ⟨by decide, by rw [HLz, show sint.Z (W64 37) = 37 from rfl]; omega, HLc⟩]
   icases slice_at (GF := GF) b q bs (W64 37) 37 4 rfl (by decide) Hlen.1 Hlen.2 (by omega) $$ Hb
     with ⟨Hs, Hback⟩
-  wp_apply encoding.binary.wp_LittleEndian_Uint32 _ ((bs.drop 37).take 4) q
-    (bs.drop (37 + 4))
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_Uint32 _ _ ((bs.drop 37).take 4) (bs.drop (37 + 4))
+    q
     (by simp only [List.length_take, List.length_drop]; omega) $$ [Hs] as Hs
   · iframe
   ihave Hb := Hback $$ Hs
@@ -236,8 +246,9 @@ theorem getDatagram.wp_proof :
   rw [if_pos ⟨by decide, by rw [HLz, show sint.Z (W64 41) = 41 from rfl]; omega, HLc⟩]
   icases slice_at (GF := GF) b q bs (W64 41) 41 4 rfl (by decide) Hlen.1 Hlen.2 (by omega) $$ Hb
     with ⟨Hs, Hback⟩
-  wp_apply encoding.binary.wp_LittleEndian_Uint32 _ ((bs.drop 41).take 4) q
-    (bs.drop (41 + 4))
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_Uint32 _ _ ((bs.drop 41).take 4) (bs.drop (41 + 4))
+    q
     (by simp only [List.length_take, List.length_drop]; omega) $$ [Hs] as Hs
   · iframe
   ihave Hb := Hback $$ Hs

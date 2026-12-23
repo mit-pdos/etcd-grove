@@ -59,12 +59,10 @@ theorem MainDeployment.wp_proof (cO : List GoString → IProp GF)
     icases Hd with ⟨#Hc, %Hsw, %Hcw, #Hsa, #Hca⟩
     wp_auto
     wp_method_call; wp_call; wp_auto
-    wp_method_call; wp_call; wp_auto
     wp_if_destruct
     · irevert Hsh
       simp only [orchShareK, ↓reduceIte]
       iintro Hsh
-      wp_method_call; wp_call; wp_auto
       wp_apply (hEp v.Cluster' d.cluster) as %eps Heps
       · iframe #
       imod ownSlice_persist _ _ _ $$ Heps with #Heps
@@ -79,7 +77,6 @@ theorem MainDeployment.wp_proof (cO : List GoString → IProp GF)
     · irevert Hsh
       simp only [orchShareK, w1_ne_w0, ↓reduceIte]
       iintro Hsh
-      wp_method_call; wp_call; wp_auto
       wp_apply (hEp v.Cluster' d.cluster) as %eps Heps
       · iframe #
       imod ownSlice_persist _ _ _ $$ Heps with #Heps

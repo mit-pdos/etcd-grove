@@ -263,7 +263,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proofAt
         (fun h => absurd h (by rw [hSB]; decide)) (fun h => absurd h hfk) (hhv _)
         (fun _ h => by rw [ho] at h; cases h) false false
         (_hkc := by decide))
-      $$ [$Pbe $HBd $Htx $Hl $Hbk $Hk $Hv $Hhkp $Hrbp $Hfkp] as ⟨Hl, Hhkp, -, -⟩
+      $$ [$Pbe $HBd $Htx $Hl $Hbk $Hk $Hv $Hhkp $Hrbp $Hfkp] as ⟨-, Hl, Hhkp, -, -⟩
     iapply HΦ'
     isplitl [Hl]
     · iexact Hl

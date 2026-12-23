@@ -6,7 +6,7 @@
 # `consistency`.
 #
 # the trust boundary: names-only functions (axioms)
-schema_GroupResource__String_ptr:
+schema_GroupResource__String:
 #
 # k8s.io/apimachinery/pkg/util/resourceversion
 resourceversion_isDigit:
@@ -14,14 +14,14 @@ resourceversion_isWellFormed: resourceversion_isDigit
 resourceversion_CompareResourceVersion: resourceversion_isWellFormed =_root_.Perennial.strings.wp_Compare
 #
 # the consistency store (`consistency.go`)
-ConsistencyError__Error: schema_GroupResource__String_ptr
+ConsistencyError__Error: schema_GroupResource__String
 newOwnerRecord:
 consistencyStore__getWrittenRecord:
 consistencyStore__ensureWrittenRecord: consistencyStore__getWrittenRecord newOwnerRecord
 ownerRecord__WroteAt: resourceversion_CompareResourceVersion
 consistencyStore__WroteAt: consistencyStore__ensureWrittenRecord ownerRecord__WroteAt
 consistencyStore__Clear:
-ownerRecord__EnsureReady: resourceversion_CompareResourceVersion schema_GroupResource__String_ptr
+ownerRecord__EnsureReady: resourceversion_CompareResourceVersion schema_GroupResource__String
 consistencyStore__EnsureReady: consistencyStore__getWrittenRecord consistencyStore__Clear ownerRecord__EnsureReady
 newConsistencyStore:
 NewConsistencyStore: newConsistencyStore

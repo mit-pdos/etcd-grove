@@ -93,7 +93,7 @@ theorem barrier_wait_release [HasExt reflectExt] : Barrier.Wait.spec (GF := GF) 
 theorem queue_NewQueue : NewQueue.spec (GF := GF) (hG := hG) := wp_NewQueue
 
 /-- `q.Enqueue(val)` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/Queue__Enqueue.lean`). -/
-theorem queue_Enqueue [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Queue.Enqueue.spec (GF := GF) (hG := hG) := Queue.wp_Enqueue
+theorem queue_Enqueue [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Queue.Enqueue.spec (GF := GF) (hG := hG) := Queue.wp_Enqueue
 
 /-- `q.Dequeue()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/Queue__Dequeue.lean`). -/
 theorem queue_Dequeue [HasExt reflectExt] : Queue.Dequeue.spec (GF := GF) (hG := hG) := Queue.wp_Dequeue
@@ -105,7 +105,7 @@ theorem pqueue_NewPriorityQueue : NewPriorityQueue.spec (GF := GF) (hG := hG) :=
 
 /-- `q.Enqueue(val, pr)`
 (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/PriorityQueue__Enqueue.lean`). -/
-theorem pqueue_Enqueue : PriorityQueue.Enqueue.spec (GF := GF) (hG := hG) :=
+theorem pqueue_Enqueue [HasExt reflectExt] : PriorityQueue.Enqueue.spec (GF := GF) (hG := hG) :=
   PriorityQueue.wp_Enqueue
 
 /-- `q.Dequeue()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/PriorityQueue__Dequeue.lean`). -/

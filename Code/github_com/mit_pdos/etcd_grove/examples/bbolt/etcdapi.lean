@@ -11,6 +11,7 @@ public import Code.syscall
 public import Code.go_etcd_io.bbolt
 public import Code.go_etcd_io.bbolt.errors
 public import Perennial.Code.time
+public import Perennial.Code.io
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -6396,6 +6397,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_bbolt_Assumption : _root_.Perennial.go_etcd_io.bbolt.Assumptions
   import_errors_Assumption : _root_.Perennial.go_etcd_io.bbolt.errors.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
 
 attribute [instance] Assumptions.round_instance
   Assumptions.history_instance
@@ -6471,6 +6473,7 @@ attribute [instance] Assumptions.round_instance
   Assumptions.import_bbolt_Assumption
   Assumptions.import_errors_Assumption
   Assumptions.import_time_Assumption
+  Assumptions.import_io_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi
 

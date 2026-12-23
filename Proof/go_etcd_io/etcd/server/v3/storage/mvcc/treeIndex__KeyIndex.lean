@@ -36,8 +36,6 @@ theorem mvcc.treeIndex.KeyIndex.wp_proof
   iintro %defer Hdefer
   (try wp_auto)
   -- `ti.RLock()`: the promoted method, on private memory
-  rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"RLock")]
-  wp_call
   (try wp_auto)
   wp_apply (sync.wp_RWMutex_RLock_owned sync.atomic.Int32.wp_Add (mvcc.idxMuAddr ti)) $$ [$Hmu] as Hmu
   (try wp_auto)
@@ -50,8 +48,6 @@ theorem mvcc.treeIndex.KeyIndex.wp_proof
   wp_apply (hKI ti t L 1 keyi k) $$ [$Htr] as %p ⟨Htr, %Hp⟩
   · iframe #
   -- the deferred `ti.RUnlock()`
-  rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"RUnlock")]
-  wp_call
   (try wp_auto)
   wp_apply (sync.wp_RWMutex_RUnlock_owned sync.atomic.Int32.wp_Add (mvcc.idxMuAddr ti)) $$ [$Hmu] as Hmu
   (try wp_auto)

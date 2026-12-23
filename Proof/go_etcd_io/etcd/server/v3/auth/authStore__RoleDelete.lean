@@ -7,6 +7,7 @@ are the first k names' roles filtered, the others' as they were: at the end, the
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.auth.RecSize
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__RoleDelete
 public import Proof.go_etcd_io.etcd.server.v3.auth.AdminBatch
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__refreshRangePermCache
@@ -330,7 +331,7 @@ theorem auth.authStore.RoleDelete.wp_proofBatch
     iunfold userOut at Hu
     simp only [hlook']
     icases Hu with ⟨%ur, %Hur, Hu⟩
-    obtain ⟨Hurn, Hurr, Hsorted, Hunp, Hukn⟩ := Hur
+    obtain ⟨Hurn, Hurr, Hsorted, Hunp, Hukn, Hule⟩ := Hur
     iunfold ownUser at Hu
     icases Hu with ⟨%ums, %unm, %upw, %url, %uo, %usc, Hup, #Hunm, #Hupw, #Hurl, #Huo⟩
     ihave %Hrespnn := typedPointsto_not_null _ _ _ $$ Hup
@@ -464,7 +465,8 @@ theorem auth.authStore.RoleDelete.wp_proofBatch
       ipureintro
       refine ⟨trivial, Hws, by rw [Hk.2.2.2.2.1.2.2]; exact Hukn, hsorted', by
           rw [Hurn]; exact List.length_pos_iff.2 ((stepOk_at (Hok true) st0 Hl0).2.2.2.1 nm (by simp [hlook0])),
-        by rw [Hurn]; exact hnmlen, fun x hx => ?_⟩
+        by rw [Hurn]; exact hnmlen,
+        by rw [hroles']; exact userEncode_lt_filter ur _ Hule, fun x hx => ?_⟩
       rw [hroles'] at hx
       exact (stepOk_at (Hok true) st0 Hl0).2.2.1 nm roles hlook0 x (Hurr ▸ (List.mem_filter.1 hx).1)
     inext

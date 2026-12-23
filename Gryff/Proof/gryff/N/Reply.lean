@@ -207,8 +207,6 @@ theorem Replica.CompleteRead.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k 
   iintro %_ ⟨-, -⟩
   wp_auto
   wp_apply Replica.Printf.wp_proof $$ [$Hdlog]
-  wp_method_call
-  wp_auto
   wp_apply genericsmr.Replica.GetClientWriter.wp_proof γ ρ k r gR h cid w $$ [$Hgen $Hw]
   ihave Hpo := (pendingOuts_unfold ..).1 $$ Hpo
   icases Hpo with ⟨Hnet, Hdone⟩
@@ -284,8 +282,6 @@ theorem Replica.CompleteWrite.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k
   iintro %_ ⟨-, -⟩
   wp_auto
   wp_apply Replica.Printf.wp_proof $$ [$Hdlog]
-  wp_method_call
-  wp_auto
   wp_apply genericsmr.Replica.GetClientWriter.wp_proof γ ρ k r gR h cid w $$ [$Hgen $Hw]
   ihave Hpo := (pendingOuts_unfold ..).1 $$ Hpo
   icases Hpo with ⟨Hnet, Hdone⟩

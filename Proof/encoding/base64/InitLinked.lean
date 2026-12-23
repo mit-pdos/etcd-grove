@@ -89,9 +89,9 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
       (by exact EtcdGrove.base64.urlAlphabet_ok.2.1) (by exact EtcdGrove.base64.urlAlphabet_ok.2.2.1)
       (by exact EtcdGrove.base64.urlAlphabet_ok.2.2.2)) as %eU ⟨%encU, HeU, %hU⟩
   try wp_auto
-  wp_apply (EtcdGrove.base64.Encoding.WithPadding.wp_proof eS encS _) $$ HeS as %eRS ⟨HeS, HeRS⟩
+  wp_apply (EtcdGrove.base64.Encoding.WithPadding.wp_proof encS) as %eRS HeRS
   try wp_auto
-  wp_apply (EtcdGrove.base64.Encoding.WithPadding.wp_proof eU encU _) $$ HeU as %eRU ⟨HeU, HeRU⟩
+  wp_apply (EtcdGrove.base64.Encoding.WithPadding.wp_proof encU) as %eRU HeRU
   try wp_auto
   ipersist HStdEncoding
   ipersist HRawURLEncoding

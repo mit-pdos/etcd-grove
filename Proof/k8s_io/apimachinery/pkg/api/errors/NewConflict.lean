@@ -6,7 +6,7 @@ body (prove-k8s2, 2026-11-21; until then a trust-boundary axiom: its message `Sp
 module
 
 public import Spec.k8s_io.apimachinery.pkg.api.errors.NewConflict
-public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String_ptr
+public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String
 public import Perennial.Proof.fmt.Link
 public import Proof.fmt.SprintfPure
 
@@ -35,15 +35,15 @@ theorem argWf_string (x : GoString) :
   (_root_.Perennial.fmt.ArgsWf.cons_string x _ _root_.Perennial.fmt.ArgsWf.nil) _
     (List.mem_singleton_self _)
 
-theorem NewConflict.wp_proof
-    (wp_String : schema.GroupResource.String_ptr.spec (GF := GF) (hG := hG)) :
+theorem NewConflict.wp_proof [HasExt reflectExt]
+    (wp_String : schema.GroupResource.String.spec (GF := GF) (hG := hG)) :
     NewConflict.spec (GF := GF) (hG := hG) := by
   intro gr name err
   wp_start as #Herr
   ihave #Pf : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_String $$ [$qualifiedResource] as %str qualifiedResource
+  wp_apply wp_String as %str -
   wp_apply wp_slice_literal
   isplitr
   · ipureintro; rfl
@@ -84,9 +84,9 @@ theorem NewConflict.wp_proof
       $$ [$Pf $Hasl] as %s -
     case fits => fmt_fits
     · iapply BigSepL2.bigSepL2_cons.2
-      isplitr; · simp only [_root_.Perennial.fmt.isArg]; ipureintro; rfl
+      isplitr; · simp only [_root_.Perennial.fmt.isArg]; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
       iapply BigSepL2.bigSepL2_cons.2
-      isplitr; · simp only [_root_.Perennial.fmt.isArg]; ipureintro; rfl
+      isplitr; · simp only [_root_.Perennial.fmt.isArg]; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
       iapply BigSepL2.bigSepL2_cons.2
       isplitl
       · iapply (fmt.isArg_error ii hms.1 hms.2); iexact Hs

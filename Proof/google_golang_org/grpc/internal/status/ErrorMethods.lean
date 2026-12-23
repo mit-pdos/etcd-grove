@@ -114,7 +114,7 @@ theorem status.Status.String.wp_proofRo
       ipureintro; rfl
     · iapply BigSepL2.bigSepL2_cons.2
       isplitl
-      · unfold _root_.Perennial.fmt.isArg; ipureintro; rfl
+      · unfold _root_.Perennial.fmt.isArg; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
       · iapply BigSepL2.bigSepL2_nil.2; itrivial
   rw [status.errMsg_out c m r hr]
   iapply HΦ

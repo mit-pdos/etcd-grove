@@ -192,7 +192,7 @@ theorem auth.authStore.CheckPassword.wp_proof
       · iapply auth.notEnabled_nil
       ihave #HlF := auth.loginOkFrom_view M i v username password (Or.inr ⟨by simp [Hur.1], fun h hk => by
         have hv := Hvd
-        rw [Hur.2.2.2.2 h hk] at hv
+        rw [Hur.2.2.2.2.1 h hk] at hv
         simpa using hv⟩) $$ HsnapF
       ihave #HL := auth.loginOkIf_of M i username password GoInterface.nil $$ HlF
       iapply HΦ
@@ -302,7 +302,7 @@ theorem auth.authStore.CheckPassword.wp_proof
       · iapply auth.notEnabled_nil
       ihave #HlF := auth.loginOkFrom_view M i v username password (Or.inr ⟨by simp [Hur.1], fun h hk => by
         have hv := Hvd
-        rw [Hur.2.2.2.2 h hk] at hv
+        rw [Hur.2.2.2.2.1 h hk] at hv
         simpa using hv⟩) $$ HsnapF
       ihave #HL := auth.loginOkIf_of M i username password GoInterface.nil $$ HlF
       iapply HΦ

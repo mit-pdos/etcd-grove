@@ -69,7 +69,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 
-theorem traceutil.Trace.logInfo.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem traceutil.Trace.logInfo.wp_proof [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hWF : traceutil.writeFields.spec (GF := GF) (hG := hG))
     (hRand : rand.Int31.spec (GF := GF) (hG := hG))
     (hZInt32 : zap.Int32.spec (GF := GF) (hG := hG))
@@ -97,7 +97,7 @@ theorem traceutil.Trace.logInfo.wp_proof [ExtSemantics clockExt] [ClockSemOk] [H
   wp_auto
   wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
   (try wp_auto)
-  wp_apply _root_.Perennial.time.Time.wp_ptr_Sub $$ endTime as %tot endTime
+  wp_apply _root_.Perennial.time.Time.wp_Sub as %tot -
   (try wp_auto)
   wp_apply hRand $$ Prand as %tn -
   (try wp_auto)
@@ -287,7 +287,7 @@ theorem traceutil.Trace.logInfo.wp_proof [ExtSemantics clockExt] [ClockSemOk] [H
         cases he : tst.isSubTraceEnd'
         · (try wp_auto)
           iStructNamed tstep
-          wp_apply _root_.Perennial.time.Time.wp_ptr_Sub $$ time as %dur time
+          wp_apply _root_.Perennial.time.Time.wp_Sub as %dur -
           (try wp_auto)
           wp_if_destruct
           · icases traceutil.region_read regs' tst.fields' HtIn $$ Hregs with ⟨%fs, Hf, %Hfwf, Hfb⟩
@@ -311,9 +311,9 @@ theorem traceutil.Trace.logInfo.wp_proof [ExtSemantics clockExt] [ClockSemOk] [H
               [.str _, .str _, .method fun _ => True] (DFrac.own 1) (by fmt_encode) (by fmt_fits)
               $$ [$Pfmt $Hal] as %str ⟨-, -⟩
             · iapply BigSepL2.bigSepL2_cons.2
-              isplitr; · simp only [_root_.Perennial.fmt.isArg]; ipureintro; rfl
+              isplitr; · simp only [_root_.Perennial.fmt.isArg]; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
               iapply BigSepL2.bigSepL2_cons.2
-              isplitr; · simp only [_root_.Perennial.fmt.isArg]; ipureintro; rfl
+              isplitr; · simp only [_root_.Perennial.fmt.isArg]; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
               iapply BigSepL2.bigSepL2_cons.2
               isplitr; · iapply isArg_duration
               iapply BigSepL2.bigSepL2_nil.2; itrivial

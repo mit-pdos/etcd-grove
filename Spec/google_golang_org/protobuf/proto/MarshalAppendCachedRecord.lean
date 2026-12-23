@@ -71,17 +71,14 @@ freshness witnesses (`proto.MarshalAppendCachedPb`, a draft that takes one: `PbC
 `I` registered at `walpb.Record.ty`, `pbModelOf GF I.data.ty = some I` and `I.data.ty = walpb.Record.ty`,
 which only the registration's uniqueness made `pbRecordC`: `notes/specs-only/ledger.md`). -/
 abbrev proto.MarshalAppendCachedRecord.spec : Prop :=
-  ∀ (o : Loc) (dq : DFrac) (l : Loc) (c : (pbRecordC (GF := GF)).data.C) (b : GoSlice) (xs : List w8),
+  ∀ (l : Loc) (c : (pbRecordC (GF := GF)).data.C) (b : GoSlice) (xs : List w8),
   (pbRecordC (GF := GF)).data.marshals ((pbRecordC (GF := GF)).data.modelOf c) →
   xs.length + (pbRecordC (GF := GF)).data.size c < 2 ^ 47 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
-      o ↦{dq} cachedSizeOpts ∗ (pbRecordC (GF := GF)).data.roC l c ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ (pbRecordC (GF := GF)).data.roC l c ∗
       b ↦* xs ∗ ownSliceCap w8 b (DFrac.own 1) }}
-    (App (App (Val (o @!! go.GoType.PointerType google_golang_org.protobuf.proto.MarshalOptions.ty
-      @!! go!"MarshalAppend")) (Val #b))
+    (App (App (Val (cachedSizeOpts @!! google_golang_org.protobuf.proto.MarshalOptions.ty @!! go!"MarshalAppend")) (Val #b))
       (Val #(interface.mkOk (go.GoType.PointerType (pbRecordC (GF := GF)).data.ty) #l)))
   {{ (b' : GoSlice), RET (PairV #b' #(GoInterface.nil));
-      o ↦{dq} cachedSizeOpts ∗
       b' ↦* (xs ++ pbEncC pbRecordC c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
       (⌜b'.ptr = b.ptr ∧ b'.cap = b.cap⌝ ∨
         ∃ ys : List w8, b ↦* ys ∗ ownSliceCap w8 b (DFrac.own 1)) }}

@@ -33,7 +33,7 @@ theorem endpoint.RequiresCredentials.wp_proof
   intro ep
   wp_start as %Hp
   unfold plainEndpoint at Hp
-  obtain ⟨h1, h2, h3⟩ := Hp
+  obtain ⟨h1, h2, h3, -⟩ := Hp
   ihave #Hstr : isPkgInit (PROP := IProp GF) pkg_id.strings $$ []
   · iPkgInit
   wp_auto

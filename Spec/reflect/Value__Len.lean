@@ -3,7 +3,7 @@
 
 Faithful: `Len` of a slice reads its header (`reflect/value.go`).
 
-The trust boundary: an axiom, `Proof/reflect/Value__Len.lean` (`reflect` is names-only; the reasoning principles of `Proof/reflect/Values.lean`; stage 7e-2, `notes/k8s-7e-2-draft.md` §5.2, attacked in `notes/k8s-7e-2-attack.md`). Lean-first (no Rocq counterpart).
+Proved (`Proof/reflect/Value__Len.lean`) over Perennial's model of `reflect`; an axiom until 2026-12-23. Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -30,11 +30,11 @@ variable [reflect.Assumptions]
 
 /-- See the file header. -/
 abbrev reflect.Value.Len.spec : Prop :=
-  ∀ (vp : Loc) (dq dq' : DFrac) (v : _root_.Perennial.reflect.Value) (T : go.GoType) (p : Loc) (s : GoSlice),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.reflect ∗ vp ↦{dq} v ∗
-      ⌜reflElem v (go.GoType.SliceType T) p⌝ ∗ p ↦{dq'} s }}
-    (App (Val #(methods (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Len" #vp)) (Val #()))
-  {{ RET #s.len; vp ↦{dq} v ∗ p ↦{dq'} s }}
+  ∀ (dq : DFrac) (v : _root_.Perennial.reflect.Value) (T : go.GoType) (p : Loc) (s : GoSlice),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.reflect ∗
+      ⌜reflElem v (go.GoType.SliceType T) p⌝ ∗ p ↦{dq} s }}
+    (App (Val #(methods _root_.Perennial.reflect.Value.ty go!"Len" #v)) (Val #()))
+  {{ RET #s.len; p ↦{dq} s }}
 
 end spec
 

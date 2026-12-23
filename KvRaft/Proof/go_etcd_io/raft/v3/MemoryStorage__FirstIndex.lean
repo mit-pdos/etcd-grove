@@ -36,8 +36,6 @@ theorem MemoryStorage.FirstIndex.wp_proof
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold memstorageInv at Hinv
@@ -75,8 +73,6 @@ theorem MemoryStorage.FirstIndex.wp_proof
     iframe
     ipureintro; exact Hdummy
   wp_apply wp_MemoryStorage_firstIndex _ _ _ Hpb $$ [$Hf] as %fi ⟨%Hfi, Hfields_inv⟩
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hfields_inv Hlog_inv Hen_inv Hcp_inv Hsx_inv Hsl_inv Hsn_inv Hlk_inv]
   · unfold memstorageInv
     iexists p, ents, M, sv

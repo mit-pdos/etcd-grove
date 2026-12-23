@@ -7,6 +7,7 @@ public import Perennial.Code.math.rand
 public import Perennial.Code.time
 public import Chord.Code.github_com.armon.go_chord
 public import Net.Code.github_com.mit_pdos.etcd_grove.examples.lib.scw
+public import Perennial.Code.hash
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -845,6 +846,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_chord_Assumption : _root_.Perennial.github_com.armon.go_chord.Assumptions
   import_scw_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.scw.Assumptions
+  import_hash_Assumption : _root_.Perennial.hash.Assumptions
 
 attribute [instance] Assumptions.Deployment_instance
   Assumptions.WellFormed_unfold
@@ -865,6 +867,7 @@ attribute [instance] Assumptions.Deployment_instance
   Assumptions.import_time_Assumption
   Assumptions.import_chord_Assumption
   Assumptions.import_scw_Assumption
+  Assumptions.import_hash_Assumption
 
 end github_com.armon.go_chord.examples.chordnet
 

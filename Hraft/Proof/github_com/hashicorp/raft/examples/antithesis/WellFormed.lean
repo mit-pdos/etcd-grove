@@ -68,8 +68,6 @@ theorem WellFormed.wp_proof (wp_WF : hraftnet.WellFormed.spec (GF := GF))
         rw [decide_eq_false (show ¬ wellFormed D from fun h => by rw [h.2.2.1] at hok; cases hok)]
         iapply HΦ; itrivial
       · try wp_auto
-        rw [github_com.hashicorp.raft.examples.hraftnet.Deployment.TypeAssumptions.ptr_Addrs_unfold.method_unfold]
-        try wp_auto
         wp_apply wp_Addrs v.Cluster' D.cluster $$ [Hk] as %sl Hsl2
         · iexact Hk
         try wp_auto

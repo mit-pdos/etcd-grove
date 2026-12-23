@@ -37,6 +37,10 @@ theorem encode.wp_proof_sum : ∀ (id : w64) (kind : w8) (key val : List w8),
         ownSliceCap w8 b (DFrac.own 1) }} := by
   intro id kind key val Hkv
   wp_start
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨#Hle, -⟩
   wp_auto
   wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hl
   wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hl'
@@ -55,7 +59,8 @@ theorem encode.wp_proof_sum : ∀ (id : w64) (kind : w8) (key val : List w8),
     Hcap as %b ⟨Hb, Hbcap, %Hbc⟩
   rw [show List.replicate 17 (zero_val w8) =
     List.replicate 8 (W8 0) ++ List.replicate 9 (W8 0) from rfl]
-  wp_apply encoding.binary.wp_LittleEndian_PutUint64 b (List.replicate 8 (W8 0))
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint64 _ b (List.replicate 8 (W8 0))
     (List.replicate 9 (W8 0)) id rfl $$ [$Hb] as Hb
   ihave %Hlen := ownSlice_len _ _ _ $$ Hb
   have hr := u64Le_length id
@@ -85,7 +90,8 @@ theorem encode.wp_proof_sum : ∀ (id : w64) (kind : w8) (key val : List w8),
     rw [show sint.nat (W64 9) = 9 from rfl, List.take_left' hA]]
   wp_auto
   wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
-  wp_apply encoding.binary.wp_LittleEndian_PutUint64 _ (List.replicate 8 (W8 0))
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint64 _ _ (List.replicate 8 (W8 0))
     [] _ rfl $$ [$Hb2] as Hb2
   ihave Hb := ownSlice_combine (W64 9) b (DFrac.own 1) (u64Le id ++ [kind])
     _ (W64 0) b.len ⟨by rw [hA]; rfl, by decide, by decide, by rw [Hbl]; decide⟩ $$ Hb1 Hb2

@@ -57,9 +57,6 @@ theorem array.Init.wp_proof (a : Loc) : (arrayImpl (GF := GF) a).InitSpec := by
   wp_start as ⟨#Hhdl, Hs, Hown, Hnew, Hnewcap⟩
   icases Hown with ⟨%sl, Hf, Hids, Hcap⟩
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   iunfold ownShW at Hs
   icases Hs with ⟨%c, Hs, %Hok⟩
   wp_apply (hR s ({ fl with free := xs } : FLPg) c Hwf) $$ [Hs Hf Hnew Hnewcap] as ⟨Hs, Hown⟩

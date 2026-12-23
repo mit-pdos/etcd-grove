@@ -137,13 +137,15 @@ abbrev replicaBtl.spec (isR : Loc → IProp GF) : Prop :=
       (Val #pa)) (Val #pr))
   {{ RET #(interface.nil : GoInterface); pr ↦ replica.defs.BeTheLeaderReply.mk (W32 0) (W32 0) }}
 
-/-- `r.Ping(args, reply)` (the framework's, promoted): nothing touched. -/
+/-- `r.Ping(args, reply)`: the method of the `*replica.Replica` that the replica `r` embeds (`isR`
+gives it): nothing touched. -/
 abbrev replicaPing.spec (isR : Loc → IProp GF) : Prop :=
-  ∀ (r pa pr : Loc) (a : w8),
-  {{ isR r ∗ pa ↦ replica.defs.PingArgs.mk a ∗ pr ↦ replica.defs.PingReply.mk }}
-    (App (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"Ping"))
+  (∀ r : Loc, isR r ⊢ ∃ rr : Loc, structFieldRef epaxos.Replica go!"Replica" r ↦□ rr) ∧
+  ∀ (rr pa pr : Loc),
+  {{ (True : IProp GF) }}
+    (App (App (Val (rr @!! go.GoType.PointerType replica.Replica.ty @!! go!"Ping"))
       (Val #pa)) (Val #pr))
-  {{ RET #(interface.nil : GoInterface); pr ↦ replica.defs.PingReply.mk }}
+  {{ RET #(interface.nil : GoInterface); True }}
 
 /-! ## The receivers -/
 

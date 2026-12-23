@@ -46,6 +46,11 @@ public import Code.k8s_io.apimachinery.pkg.runtime
 public import Code.k8s_io.apimachinery.pkg.util.json
 public import Code.k8s_io.kubernetes.pkg.util.labels
 public import Code.k8s_io.utils.ptr
+public import Code.github_com.go_logr.logr
+public import Code.k8s_io.apimachinery.pkg.conversion
+public import Code.k8s_io.apimachinery.third_party.forked.golang.reflect
+public import Code.k8s_io.component_base.featuregate
+public import Code.k8s_io.utils.clock
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -216,7 +221,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.GroupResource.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Group")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Resource")) (ElementExpression go.string (Var "$v1")))]))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(go!"DaemonSet"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.GroupVersion.ty) go!"WithKind"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.k8s_io.api.apps.v1.SchemeGroupVersion))) (Val #()))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.GroupVersion.ty go!"WithKind"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.GroupVersion.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.k8s_io.api.apps.v1.SchemeGroupVersion))) (Val #())))) (Var "$a0")))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.GroupVersionKind.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr controllerKind))) (Val #())) (Var "$r0")))))))
   (App (Val doExecute)

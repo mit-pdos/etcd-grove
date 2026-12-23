@@ -8,7 +8,7 @@ drift bound against the anchor from S2's history of the boot's readings (`Clock.
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__Remaining
-public import Spec.time.Time__IsZero
+public import Perennial.Spec.time.Time__IsZero
 public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
 public import Spec.time.UntilAtomic
 public import GooseLang.Ext.Clock.ReadingDrift
@@ -60,8 +60,9 @@ theorem lease.Lease.Remaining.wp_proof
   icases HR with ⟨%e, He⟩
   -- the caller's share of `l.expiry`, if lent, is at the value read
   icases expiryFrag_agree l oe _ e $$ [$Hfrag $He] with ⟨%Htie, Hfrag, He⟩
-  wp_apply hIZ $$ [$He] as %b ⟨%Hbz, He⟩
-  subst Hbz
+  (try wp_auto)
+  wp_apply hIZ
+  (try wp_auto)
   wp_if_destruct
   · -- the expiry unset: `MaxInt64`
     iapply wp_fupd

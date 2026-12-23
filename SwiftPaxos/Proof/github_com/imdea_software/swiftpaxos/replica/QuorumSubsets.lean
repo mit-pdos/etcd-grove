@@ -138,8 +138,6 @@ theorem replica.subsets.wp_proof (wp_copy : replica.Quorum.copy.spec) :
           simp only [ite_true, List.singleton_append, List.filter_cons, hrc, decide_true,
             List.length_cons] at h
           omega
-        wp_method_call
-        wp_auto
         ihave Hq : qOwn q (DFrac.own 1) cur $$ [Hmq]
         · iunfold qOwn; iexists mq; iframe Hmq; ipureintro; exact Hrq
         wp_apply (wp_copy q _ cur) $$ [$Hq] as %nq ⟨Hq, Hnq⟩

@@ -19,7 +19,7 @@ public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__Remaining
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__TTL
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__Keys
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__Demoted
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.leaseTTLKeyFits
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Init
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base

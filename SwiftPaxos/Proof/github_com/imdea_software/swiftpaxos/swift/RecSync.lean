@@ -147,22 +147,22 @@ abbrev swift.keysOf.specI : Prop :=
     (App (Val (@! swift.keysOf)) (Val #(state.Command.mk c.op c.key vs)))
   {{ (sl : GoSlice), RET #sl; sl ↦* [c.key] }}
 
-/-- `(&dep).Contains(x)`: membership. -/
+/-- `dep.Contains(x)`: membership. -/
 abbrev swift.Dep.Contains.specI : Prop :=
-  ∀ (dp : Loc) (dsl : GoSlice) (dq dq' : DFrac) (ds : List swift.CommandId) (x : swift.CommandId),
+  ∀ (dsl : GoSlice) (dq' : DFrac) (ds : List swift.CommandId) (x : swift.CommandId),
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
-      typedPointsto dp dsl dq ∗ dsl ↦*{dq'} ds }}
-    (App (Val (dp @!! go.GoType.PointerType swift.Dep.ty @!! go!"Contains")) (Val #x))
-  {{ RET #(decide (x ∈ ds)); typedPointsto dp dsl dq ∗ dsl ↦*{dq'} ds }}
+      dsl ↦*{dq'} ds }}
+    (App (Val (dsl @!! swift.Dep.ty @!! go!"Contains")) (Val #x))
+  {{ RET #(decide (x ∈ ds)); dsl ↦*{dq'} ds }}
 
-/-- `(&dep1).Equals(dep2)` on lists without duplicates: equal as sets (the model's `depEq`). -/
+/-- `dep1.Equals(dep2)` on lists without duplicates: equal as sets (the model's `depEq`). -/
 abbrev swift.Dep.Equals.specG : Prop :=
-  ∀ (dp : Loc) (d1 d2 : GoSlice) (dq dq1 dq2 : DFrac) (l1 l2 : List swift.CommandId),
+  ∀ (d1 d2 : GoSlice) (dq1 dq2 : DFrac) (l1 l2 : List swift.CommandId),
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
-      typedPointsto dp d1 dq ∗ d1 ↦*{dq1} l1 ∗ d2 ↦*{dq2} l2 ∗ ⌜l1.Nodup ∧ l2.Nodup⌝ }}
-    (App (Val (dp @!! go.GoType.PointerType swift.Dep.ty @!! go!"Equals")) (Val #d2))
+      d1 ↦*{dq1} l1 ∗ d2 ↦*{dq2} l2 ∗ ⌜l1.Nodup ∧ l2.Nodup⌝ }}
+    (App (Val (d1 @!! swift.Dep.ty @!! go!"Equals")) (Val #d2))
   {{ RET #(sp.depEq (l1.map toCmdId) (l2.map toCmdId));
-      typedPointsto dp d1 dq ∗ d1 ↦*{dq1} l1 ∗ d2 ↦*{dq2} l2 }}
+      d1 ↦*{dq1} l1 ∗ d2 ↦*{dq2} l2 }}
 
 /-- `r.recoveredSync(msgs)` (the new leader of ballot `bal`, replica `me` of `N`): the `MSync`
 of the model's `recoverSync N reps`, a new object (read-only from then on), with its `Replica`

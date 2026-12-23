@@ -1012,7 +1012,7 @@ noncomputable def NewRaft.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getLastSnapshot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #()))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getLastSnapshot"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #()))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -1039,13 +1039,13 @@ noncomputable def NewRaft.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Raft.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"runSnapshots"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"goFunc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"goFunc"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Var "$a0")))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"runFSM"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"goFunc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"goFunc"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Var "$a0")))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"run"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"goFunc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"goFunc"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Var "$a0")))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"skipStartup"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Config.ty)))) (Var "conf"))))
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
@@ -1062,7 +1062,7 @@ noncomputable def NewRaft.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"processHeartbeat"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))
   (App (App (Val (GoInstruction (MethodResolve Transport.ty go!"SetHeartbeatHandler"))) (App (Val (GoInstruction (GoLoad Transport.ty))) (Var "trans"))) (Var "$a0")))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef configurations.ty go!"latestIndex"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"configurations"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getCommitIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef configurations.ty go!"latestIndex"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"configurations"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getCommitIndex"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #())))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad Configuration.ty))) (App (Val (GoInstruction (StructFieldRef configurations.ty go!"latest"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"configurations"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef configurations.ty go!"latestIndex"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"configurations"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))))
@@ -1135,7 +1135,7 @@ noncomputable def NewRaft.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
-  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getLastSnapshot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #()))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getLastSnapshot"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #()))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -1152,7 +1152,7 @@ noncomputable def NewRaft.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "snapIdx"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "snapTerm"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"setLastLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1")))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"setLastLog"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Var "$a0")) (Var "$a1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Log.ty))) (Pair (Var "lastLog") (Var "$r0"))))))
   (App (Val doExecute)
@@ -1161,7 +1161,7 @@ noncomputable def NewRaft.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "snapTerm") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "snapIdx") (Var "$r0")))))))))))))))
-  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getLastSnapshot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #()))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getLastSnapshot"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #()))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -1193,7 +1193,7 @@ noncomputable def NewRaft.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "snapIdx"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "snapTerm"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"setLastLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1")))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"setLastLog"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Var "$a0")) (Var "$a1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Log.ty))) (Pair (Var "lastLog") (Var "$r0"))))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "first"))
@@ -1268,7 +1268,7 @@ noncomputable def NewRaft.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Log.ty go!"Index"))) (Var "lastLog")))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Log.ty go!"Term"))) (Var "lastLog")))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"setLastLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"setLastLog"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "currentTerm"))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"setCurrentTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Var "$a0")))))))
@@ -1513,10 +1513,10 @@ noncomputable def Raft.restoreSnapshot.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef SnapshotMeta.ty go!"Index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SnapshotMeta.ty)))) (Var "snapshot"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef SnapshotMeta.ty go!"Term"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SnapshotMeta.ty)))) (Var "snapshot"))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"setLastSnapshot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"setLastSnapshot"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef SnapshotMeta.ty go!"Index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SnapshotMeta.ty)))) (Var "snapshot"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"setLastApplied"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"setLastApplied"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Var "$a0")))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SnapshotMeta.ty)))) (Var "snapshot"))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"tryRestoreSingleSnapshot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Var "$a0")))
   (Let "success" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -1681,7 +1681,7 @@ noncomputable def Raft.restoreFromCommittedLogs.impl [GooseExts] [GoGlobalContex
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"processLogs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "commitIndex"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"setCommitIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"setCommitIndex"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Var "$a0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "commitIndex")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "lastIndex")))))
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "lastIndex"))
   (App (Val doExecute)
@@ -1907,7 +1907,7 @@ noncomputable def Raft.BootstrapCluster.impl [GooseExts] [GoGlobalContext] : val
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Configuration.ty))) (Pair (App (Val (GoInstruction (StructFieldRef bootstrapFuture.ty go!"configuration"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bootstrapFuture.ty)))) (Var "bootstrapReq"))) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType bootstrapFuture.ty) go!"init"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bootstrapFuture.ty)))) (Var "bootstrapReq"))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"init"))) (App (Val (GoInstruction (StructFieldRef bootstrapFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bootstrapFuture.ty)))) (Var "bootstrapReq")))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType bootstrapFuture.ty)))) (Pair (Var "bootstrapReq") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad Future.ty))) (Var "$res0"))))))
@@ -2072,7 +2072,7 @@ noncomputable def Raft.ApplyLog.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore ApplyFuture.ty))) (Pair (Var "$res0") (Var "$r0")))))))]))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType logFuture.ty) go!"init"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logFuture.ty)))) (Var "logFuture"))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"init"))) (App (Val (GoInstruction (StructFieldRef logFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logFuture.ty)))) (Var "logFuture")))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType logFuture.ty)))) (Pair (Var "logFuture") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "timeout")) (Val #(W64 0)))))
@@ -2133,7 +2133,7 @@ noncomputable def Raft.Barrier.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Future.ty))) (Pair (Var "$res0") (Var "$r0")))))))]))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType logFuture.ty) go!"init"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logFuture.ty)))) (Var "logFuture"))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"init"))) (App (Val (GoInstruction (StructFieldRef logFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logFuture.ty)))) (Var "logFuture")))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType logFuture.ty)))) (Pair (Var "logFuture") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "timeout")) (Val #(W64 0)))))
@@ -2178,7 +2178,7 @@ noncomputable def Raft.VerifyLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Future.ty))) (Pair (Var "$res0") (Var "$r0")))))))])))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType verifyFuture.ty) go!"init"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType verifyFuture.ty)))) (Var "verifyFuture"))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"init"))) (App (Val (GoInstruction (StructFieldRef verifyFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType verifyFuture.ty)))) (Var "verifyFuture")))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType verifyFuture.ty)))) (Pair (Var "verifyFuture") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad Future.ty))) (Var "$res0"))))))
@@ -2209,11 +2209,11 @@ noncomputable def Raft.GetConfiguration.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore ConfigurationFuture.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType configurationsFuture.ty) go!"respond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType configurationsFuture.ty)))) (Var "configReq"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"respond"))) (App (Val (GoInstruction (StructFieldRef configurationsFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType configurationsFuture.ty)))) (Var "configReq")))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore configurations.ty))) (Pair (App (Val (GoInstruction (StructFieldRef configurationsFuture.ty go!"configurations"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType configurationsFuture.ty)))) (Var "configReq"))) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType configurationsFuture.ty) go!"init"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType configurationsFuture.ty)))) (Var "configReq"))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"init"))) (App (Val (GoInstruction (StructFieldRef configurationsFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType configurationsFuture.ty)))) (Var "configReq")))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType configurationsFuture.ty)))) (Pair (Var "configReq") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad ConfigurationFuture.ty))) (Var "$res0"))))))
@@ -2552,9 +2552,9 @@ noncomputable def Raft.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore SnapshotFuture.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrRaftShutdown))) (Val #())))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType userSnapshotFuture.ty) go!"respond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType userSnapshotFuture.ty)))) (Var "future"))) (Var "$a0")))))))])))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"respond"))) (App (Val (GoInstruction (StructFieldRef userSnapshotFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType userSnapshotFuture.ty)))) (Var "future")))) (Var "$a0")))))))])))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType userSnapshotFuture.ty) go!"init"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType userSnapshotFuture.ty)))) (Var "future"))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"init"))) (App (Val (GoInstruction (StructFieldRef userSnapshotFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType userSnapshotFuture.ty)))) (Var "future")))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType userSnapshotFuture.ty)))) (Pair (Var "future") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad SnapshotFuture.ty))) (Var "$res0"))))))
@@ -2619,14 +2619,14 @@ noncomputable def Raft.Restore.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))),
-  (CommClause (SendCase (go.GoType.PointerType logFuture.ty) (Var "$ch2") (Var "$v2")) (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType logFuture.ty) go!"Error"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logFuture.ty)))) (Var "noop"))) (Val #()))
+  (CommClause (SendCase (go.GoType.PointerType logFuture.ty) (Var "$ch2") (Var "$v2")) (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"Error"))) (App (Val (GoInstruction (StructFieldRef logFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logFuture.ty)))) (Var "noop")))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))]))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType logFuture.ty) go!"init"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logFuture.ty)))) (Var "noop"))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"init"))) (App (Val (GoInstruction (StructFieldRef logFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logFuture.ty)))) (Var "noop")))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType logFuture.ty)))) (Pair (Var "noop") (Var "$r0")))))))))
   (Let "$ch0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly _root_.Perennial.time.Time.ty)))) (Var "timer"))
@@ -2647,7 +2647,7 @@ noncomputable def Raft.Restore.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))),
-  (CommClause (SendCase (go.GoType.PointerType userRestoreFuture.ty) (Var "$ch2") (Var "$v2")) (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType userRestoreFuture.ty) go!"Error"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType userRestoreFuture.ty)))) (Var "restore"))) (Val #()))
+  (CommClause (SendCase (go.GoType.PointerType userRestoreFuture.ty) (Var "$ch2") (Var "$v2")) (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"Error"))) (App (Val (GoInstruction (StructFieldRef userRestoreFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType userRestoreFuture.ty)))) (Var "restore")))) (Val #()))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
@@ -2662,7 +2662,7 @@ noncomputable def Raft.Restore.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))])))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType userRestoreFuture.ty) go!"init"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType userRestoreFuture.ty)))) (Var "restore"))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"init"))) (App (Val (GoInstruction (StructFieldRef userRestoreFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType userRestoreFuture.ty)))) (Var "restore")))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType userRestoreFuture.ty)))) (Pair (Var "restore") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "timeout")) (Val #(W64 0)))))
@@ -2683,7 +2683,7 @@ noncomputable def Raft.State.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc RaftState.ty))) (App (Val (GoInstruction (GoZeroVal RaftState.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Raft.ty)))) (Var "r"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getState"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -2729,7 +2729,7 @@ noncomputable def Raft.String.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Raft.ty)))) (Var "r"))
   (Let "$r0" (Let "$a0" (Val #(go!"Node at %s [%v]"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert ServerAddress.ty go.any))) (App (Val (GoInstruction (GoLoad ServerAddress.ty))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"localAddr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))))
-  (Let "$sl1" (App (Val (GoInstruction (Convert RaftState.ty go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #())))
+  (Let "$sl1" (App (Val (GoInstruction (Convert RaftState.ty go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getState"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #())))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2816,7 +2816,7 @@ noncomputable def Raft.Stats.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
   (Let "toString" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.uint64] false [go.string]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [go.uint64] false [go.string]))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getLastLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #()))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getLastLog"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #()))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -2825,7 +2825,7 @@ noncomputable def Raft.Stats.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "lastLogIndex" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getLastSnapshot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #()))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getLastSnapshot"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #()))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -2835,9 +2835,9 @@ noncomputable def Raft.Stats.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$k0" (Val #(go!"state"))
-  (Let "$v1" (App (App (Val (GoInstruction (MethodResolve RaftState.ty go!"String"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #()))) (Val #()))
+  (Let "$v1" (App (App (Val (GoInstruction (MethodResolve RaftState.ty go!"String"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getState"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #()))) (Val #()))
   (Let "$k2" (Val #(go!"term"))
-  (Let "$v3" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getCurrentTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #()))
+  (Let "$v3" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getCurrentTerm"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #()))
   (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.uint64] false [go.string]))))) (Var "toString")) (Var "$a0")))
   (Let "$k4" (Val #(go!"last_log_index"))
   (Let "$v5" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "lastLogIndex"))
@@ -2846,10 +2846,10 @@ noncomputable def Raft.Stats.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v7" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "lastLogTerm"))
   (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.uint64] false [go.string]))))) (Var "toString")) (Var "$a0")))
   (Let "$k8" (Val #(go!"commit_index"))
-  (Let "$v9" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getCommitIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #()))
+  (Let "$v9" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getCommitIndex"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #()))
   (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.uint64] false [go.string]))))) (Var "toString")) (Var "$a0")))
   (Let "$k10" (Val #(go!"applied_index"))
-  (Let "$v11" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getLastApplied"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #()))
+  (Let "$v11" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getLastApplied"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #()))
   (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.uint64] false [go.string]))))) (Var "toString")) (Var "$a0")))
   (Let "$k12" (Val #(go!"fsm_pending"))
   (Let "$v13" (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.InterfaceType []))))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"fsmMutateCh"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))))
@@ -2893,11 +2893,11 @@ noncomputable def Raft.Stats.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string go.string)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals RaftState.ty))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #())) (Val Leader))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals RaftState.ty))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getState"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #())) (Val Leader))))
   (Let "$r0" (Val #(go!"0"))
   (App (Val doExecute)
   (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (Var "s"))) (Val #(go!"last_contact"))) (Var "$r0"))))
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"IsZero"))) (Var "last")) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"IsZero"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "last"))) (Val #()))
   (Let "$r0" (Val #(go!"never"))
   (App (Val doExecute)
   (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (Var "s"))) (Val #(go!"last_contact"))) (Var "$r0"))))
@@ -3002,7 +3002,7 @@ noncomputable def Raft.CurrentTerm.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Raft.ty)))) (Var "r"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getCurrentTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getCurrentTerm"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -3020,7 +3020,7 @@ noncomputable def Raft.LastIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Raft.ty)))) (Var "r"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getLastIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getLastIndex"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -3039,7 +3039,7 @@ noncomputable def Raft.CommitIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Raft.ty)))) (Var "r"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getCommitIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getCommitIndex"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -3062,7 +3062,7 @@ noncomputable def Raft.AppliedIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Raft.ty)))) (Var "r"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"getLastApplied"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"getLastApplied"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (Var "r")))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -3416,13 +3416,13 @@ noncomputable def commitment.setConfiguration.impl [GooseExts] [GoGlobalContext]
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.MapType ServerID.ty go.uint64)))) (Pair (Var "oldMatchIndexes") (Var "$r0")))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType commitment.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitment.ty)))) (Var "c")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef commitment.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitment.ty)))) (Var "c"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType commitment.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitment.ty)))) (Var "c"))) (Val #()))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef commitment.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitment.ty)))) (Var "c")))) (Val #()))))))))
   (Val #()))))
 
 /-- Called by leader after commitCh is notified
@@ -3444,13 +3444,13 @@ noncomputable def commitment.getCommitIndex.impl [GooseExts] [GoGlobalContext] :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType commitment.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitment.ty)))) (Var "c")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef commitment.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitment.ty)))) (Var "c"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType commitment.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitment.ty)))) (Var "c"))) (Val #())))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef commitment.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitment.ty)))) (Var "c")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0"))))))
 
 /-- Match is called once a server completes writing entries to disk: either the
@@ -3493,13 +3493,13 @@ noncomputable def commitment.«match».impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "prev") (Var "$r0"))))))))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType commitment.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitment.ty)))) (Var "c")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef commitment.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitment.ty)))) (Var "c"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType commitment.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitment.ty)))) (Var "c"))) (Val #())))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef commitment.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitment.ty)))) (Var "c")))) (Val #())))))))))
   (Val #())))))
 
 /-- Internal helper to calculate new commitIndex from matchIndexes.
@@ -4060,7 +4060,7 @@ noncomputable def formatServer.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "server" (App (Val (GoInstruction (GoAlloc Server.ty))) (Var "server"))
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"{")) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ServerSuffrage.ty) go!"String"))) (App (Val (GoInstruction (StructFieldRef Server.ty go!"Suffrage"))) (Var "server"))) (Val #())))) (Val #(go!" ")))) (App (Val (GoInstruction (GoLoad ServerID.ty))) (App (Val (GoInstruction (StructFieldRef Server.ty go!"ID"))) (Var "server"))))) (Val #(go!" ")))) (App (Val (GoInstruction (GoLoad ServerAddress.ty))) (App (Val (GoInstruction (StructFieldRef Server.ty go!"Address"))) (Var "server"))))) (Val #(go!"}"))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"{")) (App (App (Val (GoInstruction (MethodResolve ServerSuffrage.ty go!"String"))) (App (Val (GoInstruction (GoLoad ServerSuffrage.ty))) (App (Val (GoInstruction (StructFieldRef Server.ty go!"Suffrage"))) (Var "server")))) (Val #())))) (Val #(go!" ")))) (App (Val (GoInstruction (GoLoad ServerID.ty))) (App (Val (GoInstruction (StructFieldRef Server.ty go!"ID"))) (Var "server"))))) (Val #(go!" ")))) (App (Val (GoInstruction (GoLoad ServerAddress.ty))) (App (Val (GoInstruction (StructFieldRef Server.ty go!"Address"))) (Var "server"))))) (Val #(go!"}"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -5488,7 +5488,7 @@ noncomputable def Raft.runFSM.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType logFuture.ty) go!"respond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logFuture.ty)))) (App (Val (GoInstruction (StructFieldRef commitTuple.ty go!"future"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitTuple.ty)))) (Var "req"))))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"respond"))) (App (Val (GoInstruction (StructFieldRef logFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logFuture.ty)))) (App (Val (GoInstruction (StructFieldRef commitTuple.ty go!"future"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitTuple.ty)))) (Var "req")))))) (Var "$a0"))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (App (Val (GoInstruction (StructFieldRef logFuture.ty go!"response"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logFuture.ty)))) (App (Val (GoInstruction (StructFieldRef commitTuple.ty go!"future"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitTuple.ty)))) (Var "req"))))) (Var "$r0"))))))
   (App (Val doExecute)
@@ -5557,7 +5557,7 @@ noncomputable def Raft.runFSM.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType logFuture.ty) go!"respond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logFuture.ty)))) (App (Val (GoInstruction (StructFieldRef commitTuple.ty go!"future"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitTuple.ty)))) (Var "req"))))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"respond"))) (App (Val (GoInstruction (StructFieldRef logFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logFuture.ty)))) (App (Val (GoInstruction (StructFieldRef commitTuple.ty go!"future"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitTuple.ty)))) (Var "req")))))) (Var "$a0"))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (App (Val (GoInstruction (StructFieldRef logFuture.ty go!"response"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logFuture.ty)))) (App (Val (GoInstruction (StructFieldRef commitTuple.ty go!"future"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType commitTuple.ty)))) (Var "req"))))) (Var "$r0"))))))
   (App (Val doExecute)
@@ -5680,7 +5680,7 @@ noncomputable def Raft.runFSM.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType restoreFuture.ty) go!"respond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType restoreFuture.ty)))) (Var "req"))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"respond"))) (App (Val (GoInstruction (StructFieldRef restoreFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType restoreFuture.ty)))) (Var "req")))) (Var "$a0"))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "lastTerm") (Var "$r0"))))))))
   (App (Val doExecute)
@@ -5701,7 +5701,7 @@ noncomputable def Raft.runFSM.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType restoreFuture.ty) go!"respond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType restoreFuture.ty)))) (Var "req"))) (Var "$a0")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"respond"))) (App (Val (GoInstruction (StructFieldRef restoreFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType restoreFuture.ty)))) (Var "req")))) (Var "$a0")))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -5727,7 +5727,7 @@ noncomputable def Raft.runFSM.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType restoreFuture.ty) go!"respond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType restoreFuture.ty)))) (Var "req"))) (Var "$a0")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"respond"))) (App (Val (GoInstruction (StructFieldRef restoreFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType restoreFuture.ty)))) (Var "req")))) (Var "$a0")))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -5760,7 +5760,7 @@ noncomputable def Raft.runFSM.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType reqSnapshotFuture.ty) go!"respond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType reqSnapshotFuture.ty)))) (Var "req"))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"respond"))) (App (Val (GoInstruction (StructFieldRef reqSnapshotFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType reqSnapshotFuture.ty)))) (Var "req")))) (Var "$a0"))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore FSMSnapshot.ty))) (Pair (App (Val (GoInstruction (StructFieldRef reqSnapshotFuture.ty go!"snapshot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType reqSnapshotFuture.ty)))) (Var "req"))) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -5777,7 +5777,7 @@ noncomputable def Raft.runFSM.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrNothingNewToSnapshot))) (Val #())))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType reqSnapshotFuture.ty) go!"respond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType reqSnapshotFuture.ty)))) (Var "req"))) (Var "$a0")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"respond"))) (App (Val (GoInstruction (StructFieldRef reqSnapshotFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType reqSnapshotFuture.ty)))) (Var "req")))) (Var "$a0")))))
   (App (Val doExecute)
   (Val #()))))))
   (Val #())))
@@ -5816,7 +5816,7 @@ noncomputable def Raft.runFSM.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "req" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType verifyFuture.ty)))) (Var "$x"))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType verifyFuture.ty) go!"respond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType verifyFuture.ty)))) (Var "req"))) (Var "$a0")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType deferError.ty) go!"respond"))) (App (Val (GoInstruction (StructFieldRef verifyFuture.ty go!"deferError"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType verifyFuture.ty)))) (Var "req")))) (Var "$a0")))))
   (Let "req" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (Var "$y"))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.error (go.GoType.InterfaceType [])))) (Let "$a0" (Val #(go!"bad type passed to fsmMutateCh: %#v"))
@@ -6119,7 +6119,7 @@ noncomputable def shutdownFuture.Error.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore WithClose.ty))) (Pair (Var "closeable") (Var "$r0")))))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Raft.ty) go!"waitShutdown"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (App (Val (GoInstruction (StructFieldRef shutdownFuture.ty go!"raft"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shutdownFuture.ty)))) (Var "s"))))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftState.ty) go!"waitShutdown"))) (App (Val (GoInstruction (StructFieldRef Raft.ty go!"raftState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (App (Val (GoInstruction (StructFieldRef shutdownFuture.ty go!"raft"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shutdownFuture.ty)))) (Var "s")))))) (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Raft.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Raft.ty)))) (App (Val (GoInstruction (StructFieldRef shutdownFuture.ty go!"raft"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType shutdownFuture.ty)))) (Var "s")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Raft.ty)))) (Val UntypedNil)))))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -6409,13 +6409,13 @@ noncomputable def InmemSnapshotStore.Create.impl [GooseExts] [GoGlobalContext] :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType InmemSnapshotSink.ty)))) (Pair (Var "sink") (Var "$r0")))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType InmemSnapshotStore.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotStore.ty)))) (Var "m")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef InmemSnapshotStore.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotStore.ty)))) (Var "m"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType InmemSnapshotStore.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotStore.ty)))) (Var "m"))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef InmemSnapshotStore.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotStore.ty)))) (Var "m")))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "name") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals SnapshotVersion.ty))) (Pair (App (Val (GoInstruction (GoLoad SnapshotVersion.ty))) (Var "version")) (Val #(W64 1))))))
@@ -6475,13 +6475,13 @@ noncomputable def InmemSnapshotStore.List.impl [GooseExts] [GoGlobalContext] : v
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType InmemSnapshotStore.ty) go!"RUnlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotStore.ty)))) (Var "m")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef InmemSnapshotStore.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotStore.ty)))) (Var "m"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType InmemSnapshotStore.ty) go!"RLock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotStore.ty)))) (Var "m"))) (Val #())))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef InmemSnapshotStore.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotStore.ty)))) (Var "m")))) (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType SnapshotMeta.ty))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
 /-- Open wraps an io.ReadCloser around the snapshot contents
@@ -6542,13 +6542,13 @@ noncomputable def InmemSnapshotStore.Open.impl [GooseExts] [GoGlobalContext] : v
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType InmemSnapshotStore.ty) go!"RUnlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotStore.ty)))) (Var "m")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef InmemSnapshotStore.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotStore.ty)))) (Var "m"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType InmemSnapshotStore.ty) go!"RLock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotStore.ty)))) (Var "m"))) (Val #()))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef InmemSnapshotStore.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotStore.ty)))) (Var "m")))) (Val #()))))))))
   (Pair (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SnapshotMeta.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res2")))))))))
 
 /-- Write appends the given bytes to the snapshot contents
@@ -6608,97 +6608,6 @@ noncomputable def InmemSnapshotSink.Close.impl [GooseExts] [GoGlobalContext] : v
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
-
-/-- ID returns the ID of the SnapshotMeta
-
-    go: inmem_snapshot.go:106:29 -/
-noncomputable def InmemSnapshotSink.ID.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "s"
-  (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType InmemSnapshotSink.ty)))) (Var "s"))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef SnapshotMeta.ty go!"ID"))) (App (Val (GoInstruction (StructFieldRef InmemSnapshotSink.ty go!"meta"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotSink.ty)))) (Var "s")))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
-
-/-- Cancel returns successfully with a nil error
-
-    go: inmem_snapshot.go:111:29 -/
-noncomputable def InmemSnapshotSink.Cancel.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "s"
-  (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType InmemSnapshotSink.ty)))) (Var "s"))
-  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
-
-/-- NewInmemStore returns a new in-memory backend. Do not ever
-    use for production. Only for testing.
-
-    go: inmem_store.go:28:6 -/
-noncomputable def NewInmemStore.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType InmemStore.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType InmemStore.ty)))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc InmemStore.ty))) (Let "$v0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.uint64 (go.GoType.PointerType Log.ty))]))) (Val #())) (Val #()))
-  (Let "$v1" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string (go.GoType.SliceType go.byte))]))) (Val #())) (Val #()))
-  (Let "$v2" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string go.uint64)]))) (Val #())) (Val #()))
-  (App (Val (GoInstruction (CompositeLiteral InmemStore.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"logs")) (ElementExpression (go.GoType.MapType go.uint64 (go.GoType.PointerType Log.ty)) (Var "$v0"))), (KeyedElement (some (KeyField go!"kv")) (ElementExpression (go.GoType.MapType go.string (go.GoType.SliceType go.byte)) (Var "$v1"))), (KeyedElement (some (KeyField go!"kvInt")) (ElementExpression (go.GoType.MapType go.string go.uint64) (Var "$v2")))]))))))
-  (Let "i" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType InmemStore.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType InmemStore.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemStore.ty)))) (Var "i"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType InmemStore.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType InmemStore.ty)))) (Pair (Var "i") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemStore.ty)))) (Var "$res0")))))
-
-/-- FirstIndex implements the LogStore interface.
-
-    go: inmem_store.go:38:22 -/
-noncomputable def InmemStore.FirstIndex.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "i"
-  (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
-  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (Seq (App (Val wrapDefer)
-  (Lam "$defer"
-  (Let "i" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType InmemStore.ty)))) (Var "i"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef InmemStore.ty go!"lowIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemStore.ty)))) (Var "i"))))
-  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef InmemStore.ty go!"l"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemStore.ty)))) (Var "i"))))
-  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
-  (Lam BAnon
-  (Seq (App (Var "$f") (Val #()))
-  (App (Var "$oldf") (Val #()))))))))))))
-  (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef InmemStore.ty go!"l"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemStore.ty)))) (Var "i")))) (Val #())))))))
-  (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
 end github_com.hashicorp.raft
 

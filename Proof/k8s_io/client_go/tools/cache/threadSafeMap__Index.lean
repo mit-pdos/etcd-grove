@@ -97,7 +97,7 @@ theorem threadSafeMap.Index.wp_proof
     · -- no set: no keys
       obtain ⟨hsl, hsv⟩ := hsn
       subst hsl hsv
-      wp_apply set_ptr_Len_nil $$ [$Hsets $storeKeySet] as storeKeySet
+      wp_apply set_Len_nil $$ [$Hsets]
       have h00 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W64 0) := by word
       wp_apply (wp_slice_make3 (V := GoInterface) (W64 0) (W64 0) h00)
         as %sl0 ⟨Hsl0, Hcap0, -⟩
@@ -141,7 +141,7 @@ theorem threadSafeMap.Index.wp_proof
       · iexact Hsl0
       · iapply BigSepL.bigSepL_nil.2; itrivial
     · -- the set's keys
-      wp_apply set_ptr_Len_lt $$ [$Hsets $storeKeySet $Hs] as ⟨storeKeySet, Hs, %hlt⟩
+      wp_apply set_Len_lt $$ [$Hsets $Hs] as ⟨Hs, %hlt⟩
       have h0S : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W64 (GMap.size S)) := by word
       wp_apply (wp_slice_make3 (V := GoInterface) (W64 0) (W64 (GMap.size S)) h0S)
         as %sl0 ⟨Hsl0, Hcap0, -⟩

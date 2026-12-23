@@ -13,7 +13,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.daemonset.apimod
 public import Proof.k8s_io.api.apps.v1.ControllerRevision__DeepCopyObject
 public import Proof.k8s_io.api.apps.v1.DaemonSet__DeepCopyObject
 public import Proof.strconv.FormatUint
-public import Proof.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String_ptr
+public import Proof.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String
 public import Proof.math.rand.Int63n
 public import Proof.k8s_io.apimachinery.pkg.api.errors.NewAlreadyExists
 public import Proof.k8s_io.apimachinery.pkg.api.errors.NewBadRequest
@@ -159,31 +159,31 @@ theorem appsv1.DaemonSet.wp_DeepCopyObject :
     EtcdGrove.appsv1.DaemonSet.DeepCopyObject.spec (GF := GF) (hG := hG) :=
   EtcdGrove.appsv1.DaemonSet.DeepCopyObject.wp_proof
 
-theorem schema.GroupResource.wp_String_ptr :
-    EtcdGrove.schema.GroupResource.String_ptr.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.schema.GroupResource.String_ptr.wp_proof
+theorem schema.GroupResource.wp_String :
+    EtcdGrove.schema.GroupResource.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.schema.GroupResource.String.wp_proof
 
-theorem apierrors.wp_NewAlreadyExists :
+theorem apierrors.wp_NewAlreadyExists [HasExt reflectExt] :
     EtcdGrove.apierrors.NewAlreadyExists.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apierrors.NewAlreadyExists.wp_proof schema.GroupResource.wp_String_ptr
+  EtcdGrove.apierrors.NewAlreadyExists.wp_proof schema.GroupResource.wp_String
 
 theorem apierrors.wp_NewBadRequest :
     EtcdGrove.apierrors.NewBadRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.NewBadRequest.wp_proof
 
-theorem apierrors.wp_NewConflict :
+theorem apierrors.wp_NewConflict [HasExt reflectExt] :
     EtcdGrove.apierrors.NewConflict.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apierrors.NewConflict.wp_proof schema.GroupResource.wp_String_ptr
+  EtcdGrove.apierrors.NewConflict.wp_proof schema.GroupResource.wp_String
 
-theorem apierrors.wp_NewNotFound :
+theorem apierrors.wp_NewNotFound [HasExt reflectExt] :
     EtcdGrove.apierrors.NewNotFound.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apierrors.NewNotFound.wp_proof schema.GroupResource.wp_String_ptr
+  EtcdGrove.apierrors.NewNotFound.wp_proof schema.GroupResource.wp_String
 
 theorem apierrors.wp_NewResourceExpired :
     EtcdGrove.apierrors.NewResourceExpired.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.NewResourceExpired.wp_proof
 
-theorem apierrors.wp_NewTimeoutError :
+theorem apierrors.wp_NewTimeoutError [HasExt reflectExt] :
     EtcdGrove.apierrors.NewTimeoutError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.NewTimeoutError.wp_proof
 
@@ -287,27 +287,27 @@ theorem Server.wp_record :
     EtcdGrove.apimodel.Server.record.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.Server.record.wp_proof metav1.ObjectMeta.wp_GetNamespace metav1.ObjectMeta.wp_GetName wp_copyObject _root_.Perennial.sync.Cond.wp_Broadcast
 
-theorem apierrors.wp_NewInternalError :
+theorem apierrors.wp_NewInternalError [HasExt reflectExt] :
     EtcdGrove.apierrors.NewInternalError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.NewInternalError.wp_proof
 
-theorem Server.wp_create [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem Server.wp_create [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apimodel.Server.create.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.Server.create.wp_proof Server.wp_chance wp_copyObject wp_rvString Server.wp_nextRV Server.wp_record metav1.ObjectMeta.wp_GetNamespace metav1.ObjectMeta.wp_SetNamespace metav1.ObjectMeta.wp_GetName metav1.ObjectMeta.wp_SetName metav1.ObjectMeta.wp_GetGenerateName metav1.ObjectMeta.wp_GetResourceVersion metav1.ObjectMeta.wp_SetResourceVersion metav1.ObjectMeta.wp_SetUID metav1.ObjectMeta.wp_SetCreationTimestamp metav1.wp_Now apierrors.wp_NewInternalError apierrors.wp_NewBadRequest apierrors.wp_NewAlreadyExists apierrors.wp_NewTimeoutError _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
 
-theorem Server.wp_get :
+theorem Server.wp_get [HasExt reflectExt] :
     EtcdGrove.apimodel.Server.get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.Server.get.wp_proof Server.wp_chance wp_copyObject apierrors.wp_NewInternalError apierrors.wp_NewNotFound _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
 
-theorem Server.wp_list :
+theorem Server.wp_list [HasExt reflectExt] :
     EtcdGrove.apimodel.Server.list.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.Server.list.wp_proof Server.wp_chance wp_copyObject wp_rvString apierrors.wp_NewInternalError apierrors.wp_NewBadRequest _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
 
-theorem Server.wp_remove [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem Server.wp_remove [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apimodel.Server.remove.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.Server.remove.wp_proof Server.wp_chance wp_copyObject Server.wp_nextRV Server.wp_record metav1.ObjectMeta.wp_GetResourceVersion metav1.ObjectMeta.wp_SetResourceVersion metav1.ObjectMeta.wp_GetUID metav1.ObjectMeta.wp_GetDeletionTimestamp metav1.ObjectMeta.wp_SetDeletionTimestamp metav1.ObjectMeta.wp_SetDeletionGracePeriodSeconds metav1.ObjectMeta.wp_GetFinalizers metav1.ObjectMeta.wp_GetNamespace metav1.ObjectMeta.wp_GetName metav1.wp_Now apierrors.wp_NewInternalError apierrors.wp_NewNotFound apierrors.wp_NewConflict apierrors.wp_NewTimeoutError _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
 
-theorem Server.wp_update :
+theorem Server.wp_update [HasExt reflectExt] :
     EtcdGrove.apimodel.Server.update.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.Server.update.wp_proof Server.wp_chance wp_copyObject Server.wp_nextRV Server.wp_record metav1.ObjectMeta.wp_GetNamespace metav1.ObjectMeta.wp_SetNamespace metav1.ObjectMeta.wp_GetName metav1.ObjectMeta.wp_SetName metav1.ObjectMeta.wp_GetResourceVersion metav1.ObjectMeta.wp_SetResourceVersion metav1.ObjectMeta.wp_GetUID metav1.ObjectMeta.wp_SetUID metav1.ObjectMeta.wp_GetCreationTimestamp metav1.ObjectMeta.wp_SetCreationTimestamp apierrors.wp_NewInternalError apierrors.wp_NewBadRequest apierrors.wp_NewNotFound apierrors.wp_NewConflict apierrors.wp_NewTimeoutError _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
 
@@ -359,11 +359,11 @@ theorem coreV1.wp_Pods :
     EtcdGrove.apimodel.coreV1.Pods.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.coreV1.Pods.wp_proof
 
-theorem daemonSetClient.wp_Get :
+theorem daemonSetClient.wp_Get [HasExt reflectExt] :
     EtcdGrove.apimodel.daemonSetClient.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.daemonSetClient.Get.wp_proof Server.wp_get
 
-theorem daemonSetClient.wp_List :
+theorem daemonSetClient.wp_List [HasExt reflectExt] :
     EtcdGrove.apimodel.daemonSetClient.List.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.daemonSetClient.List.wp_proof Server.wp_list
 
@@ -403,15 +403,15 @@ theorem wp_prepareNode :
     EtcdGrove.apimodel.prepareNode.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.prepareNode.wp_proof
 
-theorem nodeClient.wp_Create [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem nodeClient.wp_Create [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apimodel.nodeClient.Create.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.nodeClient.Create.wp_proof Server.wp_create wp_prepareNode
 
-theorem nodeClient.wp_Get :
+theorem nodeClient.wp_Get [HasExt reflectExt] :
     EtcdGrove.apimodel.nodeClient.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.nodeClient.Get.wp_proof Server.wp_get
 
-theorem nodeClient.wp_List :
+theorem nodeClient.wp_List [HasExt reflectExt] :
     EtcdGrove.apimodel.nodeClient.List.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.nodeClient.List.wp_proof Server.wp_list
 
@@ -419,15 +419,15 @@ theorem wp_podGrace :
     EtcdGrove.apimodel.podGrace.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.podGrace.wp_proof
 
-theorem podClient.wp_Delete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem podClient.wp_Delete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apimodel.podClient.Delete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.podClient.Delete.wp_proof Server.wp_remove wp_podGrace
 
-theorem podClient.wp_Get :
+theorem podClient.wp_Get [HasExt reflectExt] :
     EtcdGrove.apimodel.podClient.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.podClient.Get.wp_proof Server.wp_get
 
-theorem podClient.wp_List :
+theorem podClient.wp_List [HasExt reflectExt] :
     EtcdGrove.apimodel.podClient.List.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.podClient.List.wp_proof Server.wp_list
 
@@ -439,23 +439,23 @@ theorem wp_replaceRevision :
     EtcdGrove.apimodel.replaceRevision.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.replaceRevision.wp_proof
 
-theorem revisionClient.wp_Create [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem revisionClient.wp_Create [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apimodel.revisionClient.Create.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.revisionClient.Create.wp_proof Server.wp_create wp_prepareRevision
 
-theorem revisionClient.wp_Delete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem revisionClient.wp_Delete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apimodel.revisionClient.Delete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.revisionClient.Delete.wp_proof Server.wp_remove wp_noGrace
 
-theorem revisionClient.wp_Get :
+theorem revisionClient.wp_Get [HasExt reflectExt] :
     EtcdGrove.apimodel.revisionClient.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.revisionClient.Get.wp_proof Server.wp_get
 
-theorem revisionClient.wp_List :
+theorem revisionClient.wp_List [HasExt reflectExt] :
     EtcdGrove.apimodel.revisionClient.List.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.revisionClient.List.wp_proof Server.wp_list
 
-theorem revisionClient.wp_Update :
+theorem revisionClient.wp_Update [HasExt reflectExt] :
     EtcdGrove.apimodel.revisionClient.Update.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.revisionClient.Update.wp_proof Server.wp_update wp_replaceRevision
 
@@ -480,35 +480,35 @@ variable (h_updateDaemonSetStatus : EtcdGrove.apimodel.updateDaemonSetStatus.spe
 variable (h_watcher__run : EtcdGrove.apimodel.watcher.run.spec (GF := GF) (hG := hG))
 include h_daemonSetStatusEqual h_prepareDaemonSet h_preparePod h_updateDaemonSetStatus h_watcher__run
 
-theorem Server.wp_watch :
+theorem Server.wp_watch [HasExt reflectExt] :
     EtcdGrove.apimodel.Server.watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.Server.watch.wp_proof Server.wp_chance wp_copyObject h_watcher__run apierrors.wp_NewInternalError apierrors.wp_NewBadRequest apierrors.wp_NewResourceExpired _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
 
-theorem daemonSetClient.wp_Create [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem daemonSetClient.wp_Create [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apimodel.daemonSetClient.Create.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.daemonSetClient.Create.wp_proof Server.wp_create h_prepareDaemonSet
 
-theorem daemonSetClient.wp_UpdateStatus :
+theorem daemonSetClient.wp_UpdateStatus [HasExt reflectExt] :
     EtcdGrove.apimodel.daemonSetClient.UpdateStatus.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.daemonSetClient.UpdateStatus.wp_proof Server.wp_update h_updateDaemonSetStatus
 
-theorem daemonSetClient.wp_Watch :
+theorem daemonSetClient.wp_Watch [HasExt reflectExt] :
     EtcdGrove.apimodel.daemonSetClient.Watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.daemonSetClient.Watch.wp_proof (Server.wp_watch h_daemonSetStatusEqual h_prepareDaemonSet h_preparePod h_updateDaemonSetStatus h_watcher__run)
 
-theorem nodeClient.wp_Watch :
+theorem nodeClient.wp_Watch [HasExt reflectExt] :
     EtcdGrove.apimodel.nodeClient.Watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.nodeClient.Watch.wp_proof (Server.wp_watch h_daemonSetStatusEqual h_prepareDaemonSet h_preparePod h_updateDaemonSetStatus h_watcher__run)
 
-theorem podClient.wp_Create [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem podClient.wp_Create [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apimodel.podClient.Create.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.podClient.Create.wp_proof Server.wp_create h_preparePod
 
-theorem podClient.wp_Watch :
+theorem podClient.wp_Watch [HasExt reflectExt] :
     EtcdGrove.apimodel.podClient.Watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.podClient.Watch.wp_proof (Server.wp_watch h_daemonSetStatusEqual h_prepareDaemonSet h_preparePod h_updateDaemonSetStatus h_watcher__run)
 
-theorem revisionClient.wp_Watch :
+theorem revisionClient.wp_Watch [HasExt reflectExt] :
     EtcdGrove.apimodel.revisionClient.Watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimodel.revisionClient.Watch.wp_proof (Server.wp_watch h_daemonSetStatusEqual h_prepareDaemonSet h_preparePod h_updateDaemonSetStatus h_watcher__run)
 

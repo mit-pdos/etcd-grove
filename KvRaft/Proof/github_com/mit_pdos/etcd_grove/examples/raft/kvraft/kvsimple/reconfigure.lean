@@ -31,22 +31,6 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 attribute [local instance] kdStorageModel
 
-/-- `(*ConfChangeTransition).Enum` (`c.transition.Enum()`): the value method on `*l`. -/
-private theorem ConfChangeTransition.wp_ptr_Enum_of
-    (wp_Enum : raftpb.ConfChangeTransition.Enum.spec (GF := GF) (hG := hG)) (l : Loc)
-    (x : raftpb.ConfChangeTransition) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ (l ↦ x : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType raftpb.ConfChangeTransition.ty @!! go!"Enum"))
-        (Val #()))
-    {{ (p : Loc), RET #p; l ↦ x ∗ p ↦ x }} := by
-  wp_start as Hl
-  wp_auto
-  haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
-  wp_apply wp_Enum x
-  iintro %p Hp
-  iapply HΦ
-  iframe
-
 theorem reconfigure.wp_proof
     (wp_TransEnum : raftpb.ConfChangeTransition.Enum.spec (GF := GF) (hG := hG))
     (wp_PutConfChange : kvraft.PutConfChange.spec (GF := GF) (hG := hG))
@@ -68,10 +52,8 @@ theorem reconfigure.wp_proof
   ihave #Hkv : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.kvraft $$ []
   · iPkgInit
   try wp_auto
-  icases typedPointsto_split _ _ _ $$ c with Hcf
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hcf with ⟨Hto, Hsteps, Htr, -⟩
-  wp_apply ConfChangeTransition.wp_ptr_Enum_of wp_TransEnum _ _ $$ [$Hpb $Htr] as %ptr ⟨-, Hptr⟩
+  haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
+  wp_apply wp_TransEnum _ $$ [$Hpb] as %ptr Hptr
   try wp_auto
   imod cellRO_alloc _ _ $$ Hptr with #cT
   ihave #Hnilb : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []

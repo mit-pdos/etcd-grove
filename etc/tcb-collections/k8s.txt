@@ -11,12 +11,12 @@ roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
 axiom conversion.EnforcePtr.implOk 1219099963937768149
-axiom grpc.ClientConn.Invoke.wp_proof 6534995712250864408
-axiom grpc.WithKeepaliveParams.wp_proof 15947067855452793428
-axiom klog.Errorf.implOk 5390930982315585295
-axiom klog.Verbose.InfoS.implOk 17668636608393057345
-axiom klog.Verbose.Infof.implOk 11012820727328690850
-axiom klog.Warningf.implOk 6071543211261055994
+axiom grpc.ClientConn.Invoke.wp_proof 17869572215704190961
+axiom grpc.WithKeepaliveParams.wp_proof 11562920695385510441
+axiom klog.Errorf.implOk 10174484596664770838
+axiom klog.Verbose.InfoS.implOk 2907199186806428032
+axiom klog.Verbose.Infof.implOk 11980770231948295427
+axiom klog.Warningf.implOk 9858358432592503483
 axiom metrics.NewEtcdMetricsTracker.implOk 13829064310854150926
 axiom metrics.OperationLatencyTracker.Record.implOk 2846014092780483992
 axiom metrics.RecordEtcdBookmark.implOk 15647897632401230250
@@ -34,21 +34,17 @@ axiom pbPutRequestT_reg 3712289332428228597
 axiom pbPutResponseT_reg 4252572750464588996
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 6329640469136831618
-axiom pbTxnRequestT_reg 8943763111725621160
+axiom pbTxnRequestT_reg 17595002064513674215
 axiom pbTxnResponseT_reg 1762389727721305260
-axiom proto.EqualStatus.implOk 8659041911876047228
+axiom proto.EqualStatus.implOk 10522554373769022884
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.New.wp_proof 16798034495821441373
-axiom reflect.Value.Addr.implOk 11548875048153773270
-axiom reflect.Value.Cap.wp_proof 5564839737729556770
-axiom reflect.Value.Len.wp_proof 9483847155209797376
-axiom reflect.Value.Set.wp_proof 17104731038723303021
+axiom reflect.Value.Set.wp_proof 13595249610942138724
 axiom reflect.rtype.String.implOk 8719541242982391520
-axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
-axiom tracing.Span.AddEvent.implOk 11530122510432381834
-axiom tracing.Span.End.implOk 2165501765544262579
-axiom tracing.Start.implOk 4985454044508198116
+axiom tracing.Span.AddEvent.implOk 5335967823829226015
+axiom tracing.Span.End.implOk 8298176701941336550
+axiom tracing.Start.implOk 793141865428508789
 axiom wait.Jitter.implOk 12862567208245482866
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl

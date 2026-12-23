@@ -7,6 +7,7 @@ by its boundary spec. Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.auth.RecSize
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__UserAdd
 public import Proof.go_etcd_io.etcd.server.v3.auth.VerdictLemmas
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__commitRevision
@@ -71,7 +72,7 @@ theorem auth.authStore.UserAdd.wp_proofSure
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, -, -, -⟩
   iunfold userAddReqIs at Hr
-  icases Hr with ⟨%Hrnn, #HN, ⟨%pw, %hpw, #Hpw, #Hhpw⟩, ⟨%o, #Ho, #Hopts⟩⟩
+  icases Hr with ⟨%Hrnn, #HN, ⟨%pw, %hpw, #Hpw, #Hhpw, %Hhle⟩, ⟨%o, #Ho, #Hopts⟩⟩
   iunfold authWR at HWR
   icases HWR with ⟨⟨%be, Hbe, #Hbeok⟩, HT, Hen, Hca⟩
   ihave #Hbeok' := Hbeok
@@ -168,7 +169,7 @@ theorem auth.authStore.UserAdd.wp_proofSure
   ihave %Hnone := userOut_null st0 name $$ Hu
   -- the fresh `Options`' size cache goes into its invariant: `R` under an update
   wp_join iprop(|={⊤}=> ∃ (o' : Loc) (b : Bool) (ou : Option GoString), options_ptr ↦ o' ∗
-      ⌜o' ≠ null ∧ userOptsUfOk ou⌝ ∗ userOptsIs o' b ou ∗ ⌜b = nob⌝)
+      ⌜o' ≠ null ∧ userOptsUfOk ou ∧ ∀ u, ou = some u → u.length ≤ reqFieldMax⌝ ∗ userOptsIs o' b ou ∗ ⌜b = nob⌝)
     with [options]
   · -- nil options: `&authpb.UserAddOptions{NoPassword: false}`
     ihave %Hpnn := typedPointsto_not_null _ _ _ $$ «$r0»
@@ -178,15 +179,15 @@ theorem auth.authStore.UserAdd.wp_proofSure
     iexists «$r0_ptr», false, some []
     iframe options Hfo
     isplitr
-    · ipureintro; exact ⟨Hpnn, userOptsUfOk_empty⟩
-    iunfold userOptsAt at Hopts
+    · ipureintro; exact ⟨Hpnn, userOptsUfOk_empty, fun u hu => by cases hu; simp⟩
+    iunfold userOptsLe at Hopts
     icases Hopts with ⟨%ou, -, Hopts⟩
     iunfold userOptsIs at Hopts
     icases Hopts with (%Hn | ⟨%Honn, -⟩)
     · ipureintro; exact Hn.2.1.symm
     · exact absurd rfl Honn
   · -- the request's options
-    iunfold userOptsAt at Hopts
+    iunfold userOptsLe at Hopts
     icases Hopts with ⟨%ou, %Hou, #Hopts⟩
     ihave #Hopts2 := Hopts
     iunfold userOptsIs at Hopts2
@@ -208,7 +209,7 @@ theorem auth.authStore.UserAdd.wp_proofSure
   · -- the password selected
     (try wp_auto)
     ihave #Hbc := auth.authInv_bcryptCost _ _ _ $$ Hinv
-    wp_apply (h_selectPassword st pw hpw) as %pwsl %e ⟨%pwb, #Hpwsl, %Hsel, -⟩
+    wp_apply (h_selectPassword st pw hpw) as %pwsl %e ⟨%pwb, #Hpwsl, %Hsel, -, %Hpwle⟩
     · isplitr
       · ipureintro; exact Hst
       iexact Hbc
@@ -222,7 +223,8 @@ theorem auth.authStore.UserAdd.wp_proofSure
       icombine Hhpw Hhpw2 gives %Ehpw
       icombine Ho Ho2 gives %Eo
       subst Epw Ehpw Eo
-      ihave %Eb := userOptsAt_agree o nob b2 $$ Hopts Hb2
+      ihave #HoptsA := userOptsLe_at _ _ $$ Hopts
+      ihave %Eb := userOptsAt_agree o nob b2 $$ HoptsA Hb2
       subst Eb
       rcases pwSureP_ok Hsp with Hnb | Hsok
       · simp_all
@@ -234,7 +236,7 @@ theorem auth.authStore.UserAdd.wp_proofSure
       wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
       ipersist Hnsl
       wp_take_receipt as Hrc
-      let urN : UserRec := ⟨name, pwb, [], false, ou, Ho'nn.2, nofun⟩
+      let urN : UserRec := ⟨name, pwb, [], false, ou, Ho'nn.2.1, nofun⟩
       ihave Hnu : ownUser «$r0_ptr» urN $$ [«$r0»]
       · iunfold ownUser
         iexists _, _, _, _, _, _
@@ -248,7 +250,10 @@ theorem auth.authStore.UserAdd.wp_proofSure
         · iexact Hopts'
       wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #«$r0_ptr»))
       iapply HPutU $$ %st0 %Post %«$r0_ptr» %urN %AuthSess.init %none [$HL $Hrc $Hsw $Hnu]
-      · ipureintro; exact ⟨trivial, by decide, pwKnown_none _, List.Pairwise.nil, (List.length_pos_iff.2 hname), Hlen, by simp [urN]⟩
+      · ipureintro; exact ⟨trivial, by decide, pwKnown_none _, List.Pairwise.nil, (List.length_pos_iff.2 hname), Hlen,
+          userEncode_lt urN (by show name.length ≤ _; unfold backend.maxKeySize at Hlen; omega)
+            (by have := Hpwle rfl; show pwb.length ≤ _; unfold reqFieldMax at Hhle; omega) (by simp [urN, EtcdPb.bytesRepSize])
+            (fun u hu => by have := Ho'nn.2.2 u hu; unfold reqFieldMax at this; omega), by simp [urN]⟩
       inext
       iintro ⟨HL, Hsw, -⟩
       (try wp_auto)
@@ -332,7 +337,7 @@ theorem auth.authStore.UserAdd.wp_proofSure
     wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
     ipersist Hnsl
     wp_take_receipt as Hrc
-    let urN : UserRec := ⟨name, [], [], true, ou, Ho'nn.2, fun _ => by rw [Hsome]; exact Option.some_ne_none _⟩
+    let urN : UserRec := ⟨name, [], [], true, ou, Ho'nn.2.1, fun _ => by rw [Hsome]; exact Option.some_ne_none _⟩
     ihave Hnu : ownUser «$r0_ptr» urN $$ [«$r0»]
     · iunfold ownUser
       iexists _, _, _, _, _, _
@@ -346,7 +351,10 @@ theorem auth.authStore.UserAdd.wp_proofSure
       · iexact Hopts'
     wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #«$r0_ptr»))
     iapply HPutU $$ %st0 %Post %«$r0_ptr» %urN %AuthSess.init %none [$HL $Hrc $Hsw $Hnu]
-    · ipureintro; exact ⟨trivial, by decide, pwKnown_none _, List.Pairwise.nil, (List.length_pos_iff.2 hname), Hlen, by simp [urN]⟩
+    · ipureintro; exact ⟨trivial, by decide, pwKnown_none _, List.Pairwise.nil, (List.length_pos_iff.2 hname), Hlen,
+          userEncode_lt urN (by show name.length ≤ _; unfold backend.maxKeySize at Hlen; omega)
+            (by simp [urN]) (by simp [urN, EtcdPb.bytesRepSize])
+            (fun u hu => by have := Ho'nn.2.2 u hu; unfold reqFieldMax at this; omega), by simp [urN]⟩
     inext
     iintro ⟨HL, Hsw, -⟩
     (try wp_auto)

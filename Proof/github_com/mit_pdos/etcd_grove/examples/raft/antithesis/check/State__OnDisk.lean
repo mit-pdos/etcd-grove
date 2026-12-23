@@ -111,21 +111,6 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-/-- `x.<m>()` on the `*onDisk` variable: unfold the pointer method to the value one. -/
-macro "odm" m:ident : tactic => do
-  let base := Lean.Name.mkStr `github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk.TypeAssumptions
-    ("ptr_" ++ m.getId.toString ++ "_unfold")
-  let n := Lean.Name.mkStr base "method_unfold"
-  `(tactic| (rw [$(Lean.mkIdent n):ident]; try wp_auto))
-
-/-- A method on a `*State`/`*Event`/... pointer receiver: `smu State VoteRequest`. -/
-macro "smu" t:ident m:ident : tactic => do
-  let base := Lean.Name.mkStr (Lean.Name.mkStr `github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check t.getId.toString)
-    "TypeAssumptions"
-  let base := Lean.Name.mkStr base ("ptr_" ++ m.getId.toString ++ "_unfold")
-  let n := Lean.Name.mkStr base "method_unfold"
-  `(tactic| (rw [$(Lean.mkIdent n):ident]; try wp_auto))
-
 set_option hygiene false in
 /-- The Go returns `nil, false` (the Lean's `none`). -/
 macro "odret" : tactic => `(tactic| (try wp_auto; iapply HΦ; iunfold succOwn; ipureintro; rfl))
@@ -234,14 +219,12 @@ macro "odAterm " hor:term:max : tactic => `(tactic| (
   simp only [pure_ok, Except.ok.injEq] at hA3
   subst hA3
   try wp_auto
-  odm m
   wp_apply wp_m _ X m $$ [Hx] as %gmA #HmA
   · iframe Hx; ipureintro; exact hm
   try wp_auto
   wp_apply wp_Msg_term gmA m mt $$ [HmA] as %ut %Hut
   · iframe HmA; ipureintro; exact hmt
   try wp_auto
-  odm T1
   wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
   · iframe Hx; ipureintro; exact ht1
   try wp_auto
@@ -260,7 +243,6 @@ macro "odM5body" : tactic => `(tactic| (
   obtain ⟨f', hf', hpv⟩ := bind_ok hpv
   rw [hf] at hf'; cases hf'
   try wp_auto
-  odm f
   wp_apply wp_f _ X f $$ [Hx] as %gf5 #Hf5
   · iframe Hx; ipureintro; exact hf
   try wp_auto
@@ -271,7 +253,6 @@ macro "odM5body" : tactic => `(tactic| (
   have h6 := h6t rfl
   obtain ⟨st5, hst5, h7t, h7f⟩ := orM_ok h6
   try wp_auto
-  odm stores
   wp_apply wp_stores _ X st5 $$ [Hx]
   · iframe Hx; ipureintro; exact hst5
   cases st5
@@ -282,11 +263,9 @@ macro "odM5body" : tactic => `(tactic| (
   obtain ⟨f', hf', h7⟩ := bind_ok h7
   rw [hf] at hf'; cases hf'
   try wp_auto
-  odm f
   wp_apply wp_f _ X f $$ [Hx] as %gf6 #Hf6
   · iframe Hx; ipureintro; exact hf
   try wp_auto
-  odm f
   wp_apply wp_f _ X f $$ [Hx] as %gf7 #Hf7
   · iframe Hx; ipureintro; exact hf
   try wp_auto
@@ -325,7 +304,6 @@ macro "odv4tail" : tactic => `(tactic| (
   obtain ⟨cm', hcm', hip⟩ := bind_ok hip
   obtain ⟨ss, hss, hip⟩ := bind_ok hip
   try wp_auto
-  odm ch1
   wp_apply wp_ch1 _ X c1' $$ [Hx] as %gc1' #Hc1'
   · iframe Hx; ipureintro; exact hc1'
   try wp_auto
@@ -443,7 +421,6 @@ theorem State.OnDisk.wp_proof
   rw [← hX] at Ho
   have Ho0 := Ho
   wp_auto
-  odm w
   wp_apply wp_w _ X $$ [Hx] as %pw #Hw
   · iexact Hx
   try wp_auto
@@ -514,8 +491,7 @@ theorem State.OnDisk.wp_proof
   obtain ⟨c, hc, Ho⟩ := bind_ok Ho
   obtain ⟨ia, hia, hiat, hiaf⟩ := andM_ok hc
   odguard c
-  · odm isApp
-    wp_apply wp_isApp _ X ia $$ [Hx]
+  · wp_apply wp_isApp _ X ia $$ [Hx]
     · iframe Hx; ipureintro; exact hia
     cases ia
     · odskip (hiaf rfl)
@@ -526,7 +502,6 @@ theorem State.OnDisk.wp_proof
     obtain ⟨fm, hfm, hsd⟩ := bind_ok hsd
     obtain ⟨hpli, hfl, -, -, -⟩ := OnDisk.fm_within HW hfm
     try wp_auto
-    odm fm
     wp_apply wp_fm _ X fm $$ [Hx] as %gfm #Hfm
     · iframe Hx; ipureintro; exact hfm
     try wp_auto
@@ -542,11 +517,9 @@ theorem State.OnDisk.wp_proof
   have hT0b : bigOk X.T0 := getElem!_bigOk HW.1.currentTerm
   obtain ⟨t1, ht1, Ho⟩ := bind_ok Ho
   have ht1b : bigOk t1 := T1_bigOk HW ht1
-  odm T1
   wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
   · iframe Hx; ipureintro; exact ht1
   try wp_auto
-  odm T0
   wp_apply wp_T0 _ X $$ [Hx] as %u0 %Hu0
   · iexact Hx
   try wp_auto
@@ -566,11 +539,9 @@ theorem State.OnDisk.wp_proof
   generalize hc : (t1 != X.T0 && X.ro[sint.nat n]! == leader) = c at Ho
   ihave #Hron := strsRO_at rol ro n ⟨Hn, by rw [Hrol]; exact Hlt⟩ $$ Hro
   odguard c
-  · odm T1
-    wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
+  · wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
     · iframe Hx; ipureintro; exact ht1
     try wp_auto
-    odm T0
     wp_apply wp_T0 _ X $$ [Hx] as %u0 %Hu0
     · iexact Hx
     try wp_auto
@@ -595,8 +566,7 @@ theorem State.OnDisk.wp_proof
   obtain ⟨c, hc, Ho⟩ := bind_ok Ho
   obtain ⟨el, hel, helt, helf⟩ := andM_ok hc
   odguard c
-  · odm elect
-    wp_apply wp_elect _ X el $$ [Hx]
+  · wp_apply wp_elect _ X el $$ [Hx]
     · iframe Hx; ipureintro; exact hel
     cases el
     · odskip (helf rfl)
@@ -611,11 +581,9 @@ theorem State.OnDisk.wp_proof
     simp only [pure_ok, Except.ok.injEq] at he1
     subst he1
     try wp_auto
-    odm T1
     wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
     · iframe Hx; ipureintro; exact ht1
     try wp_auto
-    odm T0
     wp_apply wp_T0 _ X $$ [Hx] as %u0 %Hu0
     · iexact Hx
     try wp_auto
@@ -653,8 +621,7 @@ theorem State.OnDisk.wp_proof
   obtain ⟨ad, had, Ho⟩ := bind_ok Ho
   generalize hK : g3 X (g4 X (g5 X (g6 X (succ X)))) = K at Ho
   odjoin K
-  · odm adopt
-    wp_apply wp_adopt _ X ad $$ [Hx]
+  · wp_apply wp_adopt _ X ad $$ [Hx]
     · iframe Hx; ipureintro; exact had
     cases ad
     · simp only [Bool.false_eq_true, ite_false] at Ho
@@ -664,7 +631,6 @@ theorem State.OnDisk.wp_proof
     obtain ⟨hm, hhm, hmt, hmf⟩ := andM_ok hc1
     simp only [pure_ok, Except.ok.injEq] at hhm
     try wp_auto
-    odm hasM
     wp_apply wp_hasM _ X $$ [Hx]
     · iexact Hx
     rw [hhm]
@@ -680,14 +646,12 @@ theorem State.OnDisk.wp_proof
     simp only [pure_ok, Except.ok.injEq] at h1
     subst h1
     try wp_auto
-    odm m
     wp_apply wp_m _ X m $$ [Hx] as %gm #Hm
     · iframe Hx; ipureintro; exact hm
     try wp_auto
     wp_apply wp_Msg_term gm m mt $$ [Hm] as %ut %Hut
     · iframe Hm; ipureintro; exact hmt'
     try wp_auto
-    odm T1
     wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
     · iframe Hx; ipureintro; exact ht1
     try wp_auto
@@ -749,7 +713,6 @@ theorem State.OnDisk.wp_proof
       wp_apply wp_load_at _ _ ct hi0 $$ [Hcta]
       · iexact Hcta
       try wp_auto
-      odm T1
       wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
       · iframe Hx; ipureintro; exact ht1
       try wp_auto
@@ -797,8 +760,7 @@ theorem State.OnDisk.wp_proof
   obtain ⟨vd, hvd, Ho⟩ := bind_ok Ho
   generalize hK : g4 X (g5 X (g6 X (succ X))) = K at Ho
   odjoin K
-  · odm voted
-    wp_apply wp_voted _ X vd $$ [Hx]
+  · wp_apply wp_voted _ X vd $$ [Hx]
     · iframe Hx; ipureintro; exact hvd
     cases vd
     · simp only [Bool.false_eq_true, ite_false] at Ho
@@ -806,7 +768,6 @@ theorem State.OnDisk.wp_proof
     simp only [ite_true] at Ho
     obtain ⟨v1, hv1, Ho⟩ := bind_ok Ho
     try wp_auto
-    odm V1
     wp_apply wp_V1 _ X v1 $$ [Hx]
     · iframe Hx; ipureintro; exact hv1
     by_cases hv1e : v1 = []
@@ -819,7 +780,6 @@ theorem State.OnDisk.wp_proof
     rw [decide_eq_true (rfl : ([] : Str) = [])]
     try wp_auto
     obtain ⟨el, hel, Ho⟩ := bind_ok Ho
-    odm elect
     wp_apply wp_elect _ X el $$ [Hx]
     · iframe Hx; ipureintro; exact hel
     cases el
@@ -831,7 +791,6 @@ theorem State.OnDisk.wp_proof
     obtain ⟨hm, hhm, hokt, hokf⟩ := andM_ok hok
     simp only [pure_ok, Except.ok.injEq] at hhm
     try wp_auto
-    odm hasM
     wp_apply wp_hasM _ X $$ [Hx]
     · iexact Hx
     rw [hhm]
@@ -845,7 +804,6 @@ theorem State.OnDisk.wp_proof
     simp only [pure_ok, Except.ok.injEq] at ha2
     subst ha2
     try wp_auto
-    odm m
     wp_apply wp_m _ X m $$ [Hx] as %gm #Hm
     · iframe Hx; ipureintro; exact hm
     try wp_auto
@@ -866,7 +824,6 @@ theorem State.OnDisk.wp_proof
     simp only [pure_ok, Except.ok.injEq] at ha3
     subst ha3
     try wp_auto
-    odm m
     wp_apply wp_m _ X m $$ [Hx] as %gm' #Hm'
     · iframe Hx; ipureintro; exact hm
     try wp_auto
@@ -892,14 +849,12 @@ theorem State.OnDisk.wp_proof
     simp only [pure_ok, Except.ok.injEq] at ha4
     subst ha4
     try wp_auto
-    odm m
     wp_apply wp_m _ X m $$ [Hx] as %gm2 #Hm2
     · iframe Hx; ipureintro; exact hm
     try wp_auto
     wp_apply wp_Msg_term gm2 m mt $$ [Hm2] as %ut %Hut
     · iframe Hm2; ipureintro; exact hmt
     try wp_auto
-    odm T1
     wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
     · iframe Hx; ipureintro; exact ht1
     try wp_auto
@@ -918,7 +873,6 @@ theorem State.OnDisk.wp_proof
     simp only [pure_ok, Except.ok.injEq] at ha5
     subst ha5
     try wp_auto
-    odm m
     wp_apply wp_m _ X m $$ [Hx] as %gm3 #Hm3
     · iframe Hx; ipureintro; exact hm
     try wp_auto
@@ -938,7 +892,6 @@ theorem State.OnDisk.wp_proof
     simp only [pure_ok, Except.ok.injEq] at h5
     subst h5
     try wp_auto
-    odm m
     wp_apply wp_m _ X m $$ [Hx] as %gm4 #Hm4
     · iframe Hx; ipureintro; exact hm
     try wp_auto
@@ -958,8 +911,7 @@ theorem State.OnDisk.wp_proof
   dsimp only at Ho
   generalize hK : g5 X (g6 X (succ X)) = K at Ho
   odjoin K
-  · odm snaps
-    wp_apply wp_snaps _ X $$ [Hx]
+  · wp_apply wp_snaps _ X $$ [Hx]
     · iexact Hx
     cases hsn : X.snaps
     · simp only [hsn, Bool.false_eq_true, ite_false] at Ho
@@ -973,7 +925,6 @@ theorem State.OnDisk.wp_proof
     simp only [pure_ok, Except.ok.injEq] at ha1
     subst ha1
     try wp_auto
-    odm leads
     wp_apply wp_leads _ X ld1 $$ [Hx]
     · iframe Hx; ipureintro; exact hld1
     cases ld1
@@ -985,7 +936,6 @@ theorem State.OnDisk.wp_proof
     obtain ⟨a2, ha2, h2t, h2f⟩ := andM_ok h1
     simp only [pure_ok, Except.ok.injEq] at ha2
     try wp_auto
-    odm hasM
     wp_apply wp_hasM _ X $$ [Hx]
     · iexact Hx
     rw [ha2]
@@ -999,7 +949,6 @@ theorem State.OnDisk.wp_proof
     simp only [pure_ok, Except.ok.injEq] at ha3
     subst ha3
     try wp_auto
-    odm m
     wp_apply wp_m _ X m $$ [Hx] as %gm #Hm
     · iframe Hx; ipureintro; exact hm
     try wp_auto
@@ -1014,7 +963,6 @@ theorem State.OnDisk.wp_proof
     -- `x.stores()`
     obtain ⟨st, hst, h4t, h4f⟩ := andM_ok h3
     try wp_auto
-    odm stores
     wp_apply wp_stores _ X st $$ [Hx]
     · iframe Hx; ipureintro; exact hst
     cases st
@@ -1033,7 +981,6 @@ theorem State.OnDisk.wp_proof
     wp_apply wp_Event_snap pw X.w sn $$ [Hw] as %gsn %Hgsn
     · iframe Hw; ipureintro; exact hsn'
     try wp_auto
-    odm m
     wp_apply wp_m _ X m $$ [Hx] as %gm2 #Hm2
     · iframe Hx; ipureintro; exact hm
     try wp_auto
@@ -1060,7 +1007,6 @@ theorem State.OnDisk.wp_proof
     wp_apply wp_Event_snap pw X.w sn $$ [Hw] as %gsn2 %Hgsn2
     · iframe Hw; ipureintro; exact hsn'
     try wp_auto
-    odm m
     wp_apply wp_m _ X m $$ [Hx] as %gm3 #Hm3
     · iframe Hx; ipureintro; exact hm
     try wp_auto
@@ -1086,7 +1032,6 @@ theorem State.OnDisk.wp_proof
     wp_apply wp_Event_commit pw X.w cm $$ [Hw] as %uc %Huc
     · iframe Hw; ipureintro; exact hcm
     try wp_auto
-    odm m
     wp_apply wp_m _ X m $$ [Hx] as %gm4 #Hm4
     · iframe Hx; ipureintro; exact hm
     try wp_auto
@@ -1110,8 +1055,7 @@ theorem State.OnDisk.wp_proof
   obtain ⟨st, hst, Ho⟩ := bind_ok Ho
   generalize hK : g6 X (succ X) = K at Ho
   odjoin K
-  · odm stores
-    wp_apply wp_stores _ X st $$ [Hx]
+  · wp_apply wp_stores _ X st $$ [Hx]
     · iframe Hx; ipureintro; exact hst
     cases st
     · simp only [Bool.false_eq_true, ite_false] at Ho
@@ -1119,7 +1063,6 @@ theorem State.OnDisk.wp_proof
     simp only [ite_true] at Ho
     obtain ⟨ld1, hld1, Ho⟩ := bind_ok Ho
     try wp_auto
-    odm leads
     wp_apply wp_leads _ X ld1 $$ [Hx]
     · iframe Hx; ipureintro; exact hld1
     cases ld1
@@ -1133,11 +1076,9 @@ theorem State.OnDisk.wp_proof
       simp only [pure_ok, Except.ok.injEq] at ha1
       subst ha1
       try wp_auto
-      odm T1
       wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
       · iframe Hx; ipureintro; exact ht1
       try wp_auto
-      odm T0
       wp_apply wp_T0 _ X $$ [Hx] as %u0 %Hu0
       · iexact Hx
       try wp_auto
@@ -1154,11 +1095,9 @@ theorem State.OnDisk.wp_proof
       subst ha2
       have hfib := first_bigOk HW hb hfi
       try wp_auto
-      odm first
       wp_apply wp_first _ X fi $$ [Hx] as %ufi %Hufi
       · iframe Hx; ipureintro; exact hfi
       try wp_auto
-      odm L0
       wp_apply wp_L0 _ X $$ [Hx] as %l0 #Hl0
       · iexact Hx
       ihave %Hl0l := logRO_len _ _ $$ Hl0
@@ -1176,7 +1115,6 @@ theorem State.OnDisk.wp_proof
       obtain ⟨f, hf, h2⟩ := bind_ok h2
       obtain ⟨hfp, hfe', -⟩ := OnDisk.f_within hb HW hf
       try wp_auto
-      odm f
       wp_apply wp_f _ X f $$ [Hx] as %gf #Hf
       · iframe Hx; ipureintro; exact hf
       try wp_auto
@@ -1194,8 +1132,7 @@ theorem State.OnDisk.wp_proof
     simp only [pure_ok, Except.ok.injEq] at hhm
     try wp_auto
     odguard cA
-    · odm hasM
-      wp_apply wp_hasM _ X $$ [Hx]
+    · wp_apply wp_hasM _ X $$ [Hx]
       · iexact Hx
       rw [hhm]
       cases hm
@@ -1208,7 +1145,6 @@ theorem State.OnDisk.wp_proof
       simp only [pure_ok, Except.ok.injEq] at hoa
       subst hoa
       try wp_auto
-      odm m
       wp_apply wp_m _ X m $$ [Hx] as %gm #Hm
       · iframe Hx; ipureintro; exact hm
       try wp_auto
@@ -1228,7 +1164,6 @@ theorem State.OnDisk.wp_proof
       simp only [pure_ok, Except.ok.injEq] at hor
       subst hor
       try wp_auto
-      odm m
       wp_apply wp_m _ X m $$ [Hx] as %gm' #Hm'
       · iframe Hx; ipureintro; exact hm
       try wp_auto
@@ -1248,8 +1183,7 @@ theorem State.OnDisk.wp_proof
     simp only [pure_ok, Except.ok.injEq] at hb1
     subst hb1
     odguard cB
-    · odm m
-      wp_apply wp_m _ X m $$ [Hx] as %gm #Hm
+    · wp_apply wp_m _ X m $$ [Hx] as %gm #Hm
       · iframe Hx; ipureintro; exact hm
       try wp_auto
       wp_apply wp_Msg_typ gm m ty $$ [Hm]
@@ -1262,7 +1196,6 @@ theorem State.OnDisk.wp_proof
       have hB := hBt (by simp [hts])
       simp only [pure_ok, Except.ok.injEq] at hB
       try wp_auto
-      odm snaps
       wp_apply wp_snaps _ X $$ [Hx]
       · iexact Hx
       subst hB
@@ -1277,8 +1210,7 @@ theorem State.OnDisk.wp_proof
     obtain ⟨c1, hc1, hCt, hCf⟩ := andM_ok hokC
     obtain ⟨m, hm, hc1⟩ := bind_ok hc1
     odguard cC
-    · odm m
-      wp_apply wp_m _ X m $$ [Hx] as %gm #Hm
+    · wp_apply wp_m _ X m $$ [Hx] as %gm #Hm
       · iframe Hx; ipureintro; exact hm
       try wp_auto
       wp_apply wp_SnapOk lll ll gm m c1 $$ [Hll Hm]
@@ -1289,7 +1221,6 @@ theorem State.OnDisk.wp_proof
       obtain ⟨f, hf, hC⟩ := bind_ok hC
       obtain ⟨hfp, hfe', -⟩ := OnDisk.f_within hb HW hf
       try wp_auto
-      odm f
       wp_apply wp_f _ X f $$ [Hx] as %gf #Hf
       · iframe Hx; ipureintro; exact hf
       try wp_auto
@@ -1304,7 +1235,6 @@ theorem State.OnDisk.wp_proof
     obtain ⟨f, hf, Ho⟩ := bind_ok Ho
     obtain ⟨pv, hpv, Ho⟩ := bind_ok Ho
     obtain ⟨hfp, hfe', hfc⟩ := OnDisk.f_within hb HW hf
-    odm f
     wp_apply wp_f _ X f $$ [Hx] as %gf #Hf
     · iframe Hx; ipureintro; exact hf
     try wp_auto
@@ -1320,7 +1250,6 @@ theorem State.OnDisk.wp_proof
     obtain ⟨f', hf', Ho⟩ := bind_ok Ho
     rw [hf] at hf'; cases hf'
     generalize hcE : (!(decide (1 ≤ k) && decide (k ≤ (f.entries.length : Int)))) = cE at Ho
-    odm k
     wp_apply wp_k _ X k $$ [Hx] as %uk %Huk
     · iframe Hx; ipureintro; exact hk
     try wp_auto
@@ -1336,7 +1265,6 @@ theorem State.OnDisk.wp_proof
         odretc (by rw [← hcE]; simp [hk1])
       rw [decide_eq_true hk1]
       try wp_auto
-      odm f
       wp_apply wp_f _ X f $$ [Hx] as %gf' #Hf'
       · iframe Hx; ipureintro; exact hf
       try wp_auto
@@ -1356,7 +1284,6 @@ theorem State.OnDisk.wp_proof
     rw [hf] at hf'; cases hf'
     obtain ⟨hy, hhy, Ho⟩ := bind_ok Ho
     obtain ⟨hpli, -, -, -, -⟩ := OnDisk.fm_within HW (hfnl ▸ hf)
-    odm f
     wp_apply wp_f _ X f $$ [Hx] as %gf2 #Hf2
     · iframe Hx; ipureintro; exact hf
     try wp_auto
@@ -1376,15 +1303,12 @@ theorem State.OnDisk.wp_proof
     obtain ⟨es, hes, Ho⟩ := bind_ok Ho
     obtain ⟨sub, hsub, Ho⟩ := bind_ok Ho
     obtain ⟨ee, hee, Ho⟩ := bind_ok Ho
-    odm es
     wp_apply wp_es _ X es $$ [Hx] as %esl #Hes
     · iframe Hx; ipureintro; exact hes
     try wp_auto
-    odm f
     wp_apply wp_f _ X f $$ [Hx] as %gf3 #Hf3
     · iframe Hx; ipureintro; exact hf
     try wp_auto
-    odm f
     wp_apply wp_f _ X f $$ [Hx] as %gf4 #Hf4
     · iframe Hx; ipureintro; exact hf
     try wp_auto
@@ -1407,11 +1331,9 @@ theorem State.OnDisk.wp_proof
     obtain ⟨fi, hfi, Ho⟩ := bind_ok Ho
     have hfib := first_bigOk HW hb hfi
     have hl0b := OnDisk.L0_le HW
-    odm first
     wp_apply wp_first _ X fi $$ [Hx] as %ufi %Hufi
     · iframe Hx; ipureintro; exact hfi
     try wp_auto
-    odm L0
     wp_apply wp_L0 _ X $$ [Hx] as %l0 #Hl0
     · iexact Hx
     ihave %Hl0l := logRO_len _ _ $$ Hl0
@@ -1425,18 +1347,15 @@ theorem State.OnDisk.wp_proof
       rw [hes] at hes'; cases hes'
       obtain ⟨eb, heb, Ho⟩ := bind_ok Ho
       try wp_auto
-      odm L0
       wp_apply wp_L0 _ X $$ [Hx] as %l0' #Hl0'
       · iexact Hx
       try wp_auto
-      odm first
       wp_apply wp_first _ X fi $$ [Hx] as %ufi' %Hufi'
       · iframe Hx; ipureintro; exact hfi
       try wp_auto
       wp_apply wp_At l0' X.L0 ufi' ea $$ [Hl0'] as %gea #Hgea
       · iframe Hl0'; ipureintro; rw [Hufi']; exact hea
       try wp_auto
-      odm es
       wp_apply wp_es _ X es $$ [Hx] as %esl' #Hes'
       · iframe Hx; ipureintro; exact hes
       try wp_auto
@@ -1457,11 +1376,9 @@ theorem State.OnDisk.wp_proof
     rw [decide_eq_false hfl]
     simp only [hfl, decide_false, Bool.false_eq_true, ite_false] at Ho
     try wp_auto
-    odm first
     wp_apply wp_first _ X fi $$ [Hx] as %ufi' %Hufi'
     · iframe Hx; ipureintro; exact hfi
     try wp_auto
-    odm L0
     wp_apply wp_L0 _ X $$ [Hx] as %l0' #Hl0'
     · iexact Hx
     ihave %Hl0l' := logRO_len _ _ $$ Hl0'
@@ -1486,8 +1403,7 @@ theorem State.OnDisk.wp_proof
   obtain ⟨mv, hmv, Ho⟩ := bind_ok Ho
   generalize hK : succ X = K at Ho
   odjoin K
-  · odm moved
-    wp_apply wp_moved _ X mv $$ [Hx]
+  · wp_apply wp_moved _ X mv $$ [Hx]
     · iframe Hx; ipureintro; exact hmv
     cases mv
     · simp only [Bool.false_eq_true, ite_false] at Ho
@@ -1526,7 +1442,6 @@ theorem State.OnDisk.wp_proof
       wp_apply wp_Event_commit pw X.w cm $$ [Hw] as %uc' %Huc'
       · iframe Hw; ipureintro; exact hcm
       try wp_auto
-      odm L1
       wp_apply wp_L1 _ X L1 $$ [Hx] as %l1 #Hl1
       · iframe Hx; ipureintro; exact hL1
       ihave %Hl1l := logRO_len _ _ $$ Hl1
@@ -1540,7 +1455,6 @@ theorem State.OnDisk.wp_proof
         odretc (by rw [← hc1]; simp [hle])
     odafterj c1
     obtain ⟨ld1, hld1, Ho⟩ := bind_ok Ho
-    odm leads
     wp_apply wp_leads _ X ld1 $$ [Hx]
     · iframe Hx; ipureintro; exact hld1
     cases ld1
@@ -1554,11 +1468,9 @@ theorem State.OnDisk.wp_proof
       simp only [pure_ok, Except.ok.injEq] at ha1
       subst ha1
       try wp_auto
-      odm T1
       wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
       · iframe Hx; ipureintro; exact ht1
       try wp_auto
-      odm T0
       wp_apply wp_T0 _ X $$ [Hx] as %u0 %Hu0
       · iexact Hx
       try wp_auto
@@ -1572,7 +1484,6 @@ theorem State.OnDisk.wp_proof
       obtain ⟨f, hf, h1⟩ := bind_ok h1
       obtain ⟨hfp, hfe', -⟩ := OnDisk.f_within hb HW hf
       try wp_auto
-      odm f
       wp_apply wp_f _ X f $$ [Hx] as %gf #Hf
       · iframe Hx; ipureintro; exact hf
       try wp_auto
@@ -1591,8 +1502,7 @@ theorem State.OnDisk.wp_proof
     obtain ⟨hm, hhm, h2t, h2f⟩ := andM_ok hok2
     simp only [pure_ok, Except.ok.injEq] at hhm
     odguard c2
-    · odm hasM
-      wp_apply wp_hasM _ X $$ [Hx]
+    · wp_apply wp_hasM _ X $$ [Hx]
       · iexact Hx
       rw [hhm]
       cases hm
@@ -1601,7 +1511,6 @@ theorem State.OnDisk.wp_proof
       obtain ⟨rq, hrq, h3t, h3f⟩ := andM_ok h2
       obtain ⟨m, hm, hrq⟩ := bind_ok hrq
       try wp_auto
-      odm m
       wp_apply wp_m _ X m $$ [Hx] as %gm #Hm
       · iframe Hx; ipureintro; exact hm
       try wp_auto
@@ -1617,14 +1526,12 @@ theorem State.OnDisk.wp_proof
       rw [ht1] at ht1'; cases ht1'
       simp only [pure_ok, Except.ok.injEq] at h3
       try wp_auto
-      odm m
       wp_apply wp_m _ X m $$ [Hx] as %gm' #Hm'
       · iframe Hx; ipureintro; exact hm
       try wp_auto
       wp_apply wp_Msg_term gm' m mt $$ [Hm'] as %ut %Hut
       · iframe Hm'; ipureintro; exact hmt
       try wp_auto
-      odm T1
       wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
       · iframe Hx; ipureintro; exact ht1
       try wp_auto
@@ -1642,8 +1549,7 @@ theorem State.OnDisk.wp_proof
     obtain ⟨c1', hc1', hCt, hCf⟩ := andM_ok hokC
     obtain ⟨m, hm, hc1'⟩ := bind_ok hc1'
     odguard cC
-    · odm m
-      wp_apply wp_m _ X m $$ [Hx] as %gm #Hm
+    · wp_apply wp_m _ X m $$ [Hx] as %gm #Hm
       · iframe Hx; ipureintro; exact hm
       try wp_auto
       wp_apply wp_SnapOk lll ll gm m c1' $$ [Hll Hm]
@@ -1654,7 +1560,6 @@ theorem State.OnDisk.wp_proof
       obtain ⟨f, hf, hC⟩ := bind_ok hC
       obtain ⟨hfp, hfe', -⟩ := OnDisk.f_within hb HW hf
       try wp_auto
-      odm f
       wp_apply wp_f _ X f $$ [Hx] as %gf #Hf
       · iframe Hx; ipureintro; exact hf
       try wp_auto
@@ -1672,7 +1577,6 @@ theorem State.OnDisk.wp_proof
     wp_apply wp_Event_commit pw X.w cm $$ [Hw] as %uc %Huc
     · iframe Hw; ipureintro; exact hcm
     try wp_auto
-    odm f
     wp_apply wp_f _ X f $$ [Hx] as %gf #Hf
     · iframe Hx; ipureintro; exact hf
     try wp_auto
@@ -1694,7 +1598,6 @@ theorem State.OnDisk.wp_proof
     obtain ⟨ty, hty, hoa⟩ := bind_ok hoa
     simp only [pure_ok, Except.ok.injEq] at hoa
     subst hoa
-    odm m
     wp_apply wp_m _ X m $$ [Hx] as %gm #Hm
     · iframe Hx; ipureintro; exact hm
     try wp_auto
@@ -1714,7 +1617,6 @@ theorem State.OnDisk.wp_proof
     simp only [pure_ok, Except.ok.injEq] at hor
     subst hor
     try wp_auto
-    odm m
     wp_apply wp_m _ X m $$ [Hx] as %gm' #Hm'
     · iframe Hx; ipureintro; exact hm
     try wp_auto
@@ -1737,7 +1639,6 @@ theorem State.OnDisk.wp_proof
   · iexact Hs
   try wp_auto
   ipersist ns
-  odm T1
   wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
   · iframe Hx; ipureintro; exact ht1
   try wp_auto
@@ -1750,8 +1651,7 @@ theorem State.OnDisk.wp_proof
   · iframe Hq Hctl
   try wp_auto
   wp_join (v := executeVal) iprop(stateOwn q (ns0 X t1 vd (OnDiskProofLaws.vf0 X vd))) at next with [Hq] as Hq
-  · odm voted
-    wp_apply wp_voted _ X vd $$ [Hx]
+  · wp_apply wp_voted _ X vd $$ [Hx]
     · iframe Hx; ipureintro; exact hvd
     cases vd
     · try wp_auto
@@ -1761,7 +1661,6 @@ theorem State.OnDisk.wp_proof
       rw [this]; iexact Hq
     obtain ⟨v, hv⟩ := hvv rfl
     try wp_auto
-    odm T1
     wp_apply wp_T1 _ X t1 $$ [Hx] as %u1' %Hu1'
     · iframe Hx; ipureintro; exact ht1
     try wp_auto
@@ -1796,7 +1695,6 @@ theorem State.OnDisk.wp_proof
   obtain ⟨L1, cm, cf1, el, hL1, hcm, hcf1, hel, Ho⟩ := u1_ok Ho
   rw [hXs, hXn, hXro] at Ho
   generalize hS1 : ns0 X t1 vd (OnDiskProofLaws.vf0 X vd) = S1 at Ho ⊢
-  odm L1
   wp_apply wp_L1 _ X L1 $$ [Hx] as %l1 #Hl1
   · iframe Hx; ipureintro; exact hL1
   try wp_auto
@@ -1827,7 +1725,6 @@ theorem State.OnDisk.wp_proof
   generalize hS2 : ({ { { S1 with log := s.log.set (sint.nat n) L1 } with
       commitIndex := s.commitIndex.set (sint.nat n) cm } with role := ro } : State) = S2
   have hcfg2 : S2.cfg = s.cfg := by rw [← hS2]; exact hcfg1
-  odm conf1
   wp_apply wp_conf1 _ X cf1 $$ [Hx] as %gcf %Hgcf
   · iframe Hx; ipureintro; exact hcf1
   try wp_auto
@@ -1845,8 +1742,7 @@ theorem State.OnDisk.wp_proof
   wp_join (v := executeVal) iprop(∃ ml, msgs_ptr ↦ ml ∗
       factsRO ml (if el then lset.add s.msgs (s.voteRequest (sint.nat n) t1) else s.msgs))
     at next with [msgs] as ⟨%ml, msgs, #Hml⟩
-  · odm elect
-    wp_apply wp_elect _ X el $$ [Hx]
+  · wp_apply wp_elect _ X el $$ [Hx]
     · iframe Hx; ipureintro; exact hel
     cases el
     · try wp_auto
@@ -1854,7 +1750,6 @@ theorem State.OnDisk.wp_proof
       simp only [Bool.false_eq_true, ite_false]
       iexists _; iframe; iexact HMsgs
     try wp_auto
-    odm T1
     wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
     · iframe Hx; ipureintro; exact ht1
     try wp_auto
@@ -1877,25 +1772,20 @@ theorem State.OnDisk.wp_proof
     · omega
   wp_join (v := executeVal) iprop(∃ ml, msgs_ptr ↦ ml ∗ factsRO ml msgs2) at next with [msgs] as ⟨%ml2, msgs, #Hml2⟩
   · rcases hmsgs2 with ⟨hac, rfl⟩ | ⟨f, a, hac, hf, ha, rfl⟩
-    · odm acks
-      wp_apply wp_acks _ X false $$ [Hx]
+    · wp_apply wp_acks _ X false $$ [Hx]
       · iframe Hx; ipureintro; exact hac
       try wp_auto
       wp_join_done
       iexists _; iframe; iexact Hml
-    odm acks
     wp_apply wp_acks _ X true $$ [Hx]
     · iframe Hx; ipureintro; exact hac
     try wp_auto
-    odm f
     wp_apply wp_f _ X f $$ [Hx] as %gf #Hf
     · iframe Hx; ipureintro; exact hf
     try wp_auto
-    odm T1
     wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
     · iframe Hx; ipureintro; exact ht1
     try wp_auto
-    odm ackAt
     wp_apply wp_ackAt _ X a $$ [Hx] as %ua %Hua
     · iframe Hx; ipureintro; exact ha
     try wp_auto
@@ -1920,8 +1810,7 @@ theorem State.OnDisk.wp_proof
   have hvl := HW.1.votes_len; rw [hXs] at hvl
   wp_join (v := executeVal) iprop(∃ vl, votes_ptr ↦ vl ∗ votesRO vl (OnDiskProofLaws.votes3 X t1 vd))
     at next with [votes] as ⟨%vl3, votes, #Hvl3⟩
-  · odm voted
-    wp_apply wp_voted _ X vd $$ [Hx]
+  · wp_apply wp_voted _ X vd $$ [Hx]
     · iframe Hx; ipureintro; exact hvd
     cases vd
     · try wp_auto
@@ -1932,7 +1821,6 @@ theorem State.OnDisk.wp_proof
       iexists _; iframe; iexact HVotes
     obtain ⟨v, hv⟩ := hvv3 rfl
     try wp_auto
-    odm T1
     wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
     · iframe Hx; ipureintro; exact ht1
     try wp_auto
@@ -1965,7 +1853,6 @@ theorem State.OnDisk.wp_proof
   have hS5m : S5.msgs = msgs2 := by rw [← hS5, ← hS4]
   have hS5v : S5.votes = OnDiskProofLaws.votes3 X t1 vd := by rw [← hS5]
   -- `pre := &Pre{Term: x.T0(), VoteTerm: s.VoteTerm[n], …, Msgs: factsMinus(ns.Msgs, s.Msgs), Votes: …}`
-  odm T0
   wp_apply wp_T0 _ X $$ [Hx] as %ut0 %Hut0
   · iexact Hx
   icases intsRO_at g.VoteTerm' s.voteTerm n ⟨Hn, by rw [HWf.len_voteTerm]; exact Hlt⟩ $$ HVoteTerm
@@ -2020,11 +1907,9 @@ theorem State.OnDisk.wp_proof
     icases Hpo with ⟨%gp, Hpl, %Hpr, #Hps, #Hpms, #Hpvs, #Hpas⟩
     obtain ⟨h1, h2, h3, h4, -, h6, h7, h8⟩ := Hpr
     rcases hpre4 with ⟨hst, rfl⟩ | ⟨fi, suf, hst, hfi, hsuf, rfl⟩
-    · odm stores
-      wp_apply wp_stores _ X false $$ [Hx]
+    · wp_apply wp_stores _ X false $$ [Hx]
       · iframe Hx; ipureintro; exact hst
       try wp_auto
-      odm L0
       wp_apply wp_L0 _ X $$ [Hx] as %gl0 #Hl0
       · iexact Hx
       ihave %Hl0l := logRO_len _ _ $$ Hl0
@@ -2036,23 +1921,18 @@ theorem State.OnDisk.wp_proof
       exact ⟨h1, h2, h3, h4, Hl0l, h6, h7, h8⟩
     have hfb := first_bigOk HW hb hfi
     unfold bigOk at hfb
-    odm stores
     wp_apply wp_stores _ X true $$ [Hx]
     · iframe Hx; ipureintro; exact hst
     try wp_auto
-    odm first
     wp_apply wp_first _ X fi $$ [Hx] as %ufi %Hufi
     · iframe Hx; ipureintro; exact hfi
     try wp_auto
-    odm L0
     wp_apply wp_L0 _ X $$ [Hx] as %gl0 #Hl0
     · iexact Hx
     try wp_auto
-    odm first
     wp_apply wp_first _ X fi $$ [Hx] as %ufi' %Hufi'
     · iframe Hx; ipureintro; exact hfi
     try wp_auto
-    odm L0
     wp_apply wp_L0 _ X $$ [Hx] as %gl0' #Hl0'
     · iexact Hx
     ihave %Hl0l := logRO_len _ _ $$ Hl0'
@@ -2072,26 +1952,21 @@ theorem State.OnDisk.wp_proof
   rw [hXs, hXn] at hpre5
   wp_join (v := executeVal) iprop(OnDiskProofLaws.preOwn «$r0_ptr» pre5) at next with [Hpo] as Hpo
   · rcases hpre5 with ⟨hac, rfl⟩ | ⟨f, a, hac, hf, ha, rfl⟩
-    · odm acks
-      wp_apply wp_acks _ X false $$ [Hx]
+    · wp_apply wp_acks _ X false $$ [Hx]
       · iframe Hx; ipureintro; exact hac
       try wp_auto
       wp_join_done
     iunfold OnDiskProofLaws.preOwn at Hpo
     icases Hpo with ⟨%gp, Hpl, %Hpr, #Hps, #Hpms, #Hpvs, #-⟩
-    odm acks
     wp_apply wp_acks _ X true $$ [Hx]
     · iframe Hx; ipureintro; exact hac
     try wp_auto
-    odm f
     wp_apply wp_f _ X f $$ [Hx] as %gf #Hf
     · iframe Hx; ipureintro; exact hf
     try wp_auto
-    odm T1
     wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
     · iframe Hx; ipureintro; exact ht1
     try wp_auto
-    odm ackAt
     wp_apply wp_ackAt _ X a $$ [Hx] as %ua %Hua
     · iframe Hx; ipureintro; exact ha
     try wp_auto
@@ -2119,19 +1994,16 @@ theorem State.OnDisk.wp_proof
   obtain ⟨pre6, Ho, hpre6⟩ := u6_ok Ho
   wp_join (v := executeVal) iprop(OnDiskProofLaws.preOwn «$r0_ptr» pre6) at next with [Hpo] as Hpo
   · rcases hpre6 with ⟨hst, rfl⟩ | ⟨fi, hst, hfi, rfl⟩
-    · odm stores
-      wp_apply wp_stores _ X false $$ [Hx]
+    · wp_apply wp_stores _ X false $$ [Hx]
       · iframe Hx; ipureintro; exact hst
       try wp_auto
       wp_join_done
     iunfold OnDiskProofLaws.preOwn at Hpo
     icases Hpo with ⟨%gp, Hpl, %Hpr, #Hps, #Hpms, #Hpvs, #Hpas⟩
     obtain ⟨h1, h2, h3, h4, h5, h6, -, h8⟩ := Hpr
-    odm stores
     wp_apply wp_stores _ X true $$ [Hx]
     · iframe Hx; ipureintro; exact hst
     try wp_auto
-    odm first
     wp_apply wp_first _ X fi $$ [Hx] as %ufi %Hufi
     · iframe Hx; ipureintro; exact hfi
     try wp_auto
@@ -2207,7 +2079,6 @@ theorem State.OnDisk.wp_proof
         iexists _; iframe nu u Hpl; iexact Hgus
       rcases hsuf with ⟨hge, -⟩ | ⟨hlt, l, hl, rfl⟩
       · exfalso; rw [← hgk, ← hpk] at hge; omega
-      odm L0
       wp_apply wp_L0 _ X $$ [Hx] as %gl0 #Hl0
       · iexact Hx
       try wp_auto
@@ -2264,7 +2135,6 @@ theorem State.OnDisk.wp_proof
   obtain ⟨c1, tl', hc1, Ho, htl'⟩ := u8_ok Ho
   generalize hS6 : ({ S5 with undo := s.undo.set (sint.nat n) (some p7) } : State) = S6 at Ho ⊢
   have hcfg6 : S6.cfg = s.cfg := by rw [← hS6]; exact hcfg5
-  odm ch1
   wp_apply wp_ch1 _ X c1 $$ [Hx] as %gc1 #Hc1
   · iframe Hx; ipureintro; exact hc1
   try wp_auto
@@ -2275,8 +2145,7 @@ theorem State.OnDisk.wp_proof
   rw [hXtl] at htlw
   wp_join (v := executeVal) iprop(stateOwn q { { S6 with chain := c1 } with termLen := tl' }) at next with [Hq] as Hq
   · rcases htl' with ⟨had, rfl⟩ | ⟨o', nc, had, ho, hnc, rfl⟩
-    · odm adv
-      wp_apply wp_adv _ X false $$ [Hx]
+    · wp_apply wp_adv _ X false $$ [Hx]
       · iframe Hx; ipureintro; exact had
       try wp_auto
       try rw [hXtl]
@@ -2284,26 +2153,21 @@ theorem State.OnDisk.wp_proof
       · iframe Hq Htl
       try wp_auto
       wp_join_done
-    odm adv
     wp_apply wp_adv _ X true $$ [Hx]
     · iframe Hx; ipureintro; exact had
     try wp_auto
-    odm T1
     wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
     · iframe Hx; ipureintro; exact ht1
     try wp_auto
-    odm old
     wp_apply wp_old _ X o' $$ [Hx] as %uo %Huo
     · iframe Hx; ipureintro; exact ho
     try wp_auto
-    odm newC
     wp_apply wp_newC _ X nc $$ [Hx] as %gnc #Hnc
     · iframe Hx; ipureintro; exact hnc
     ihave %Hncl := logRO_len _ _ $$ Hnc
     try wp_auto
     wp_apply wp_Max uo gnc.len as %um %Hum
     try wp_auto
-    smu TermInts With
     wp_apply wp_TermInts_With tll tl u1 um $$ [Htl] as %tl2 #Htl2
     · iframe Htl; ipureintro; have := htlw.1; omega
     try wp_auto
@@ -2325,7 +2189,6 @@ theorem State.OnDisk.wp_proof
   wp_join (v := executeVal) iprop(∃ vl, viol_ptr ↦ vl ∗ strsRO vl (if cs then setAdd vi go!"CommitSafety" else vi))
     at next with [viol] as ⟨%vl1, viol, #Hvl1⟩
   · obtain ⟨ad, had, hadt, hadf⟩ := andM_ok hcs
-    odm adv
     wp_apply wp_adv _ X ad $$ [Hx]
     · iframe Hx; ipureintro; exact had
     cases ad
@@ -2340,7 +2203,6 @@ theorem State.OnDisk.wp_proof
     simp only [pure_ok, Except.ok.injEq] at h2
     obtain ⟨nc, hnc, hcp⟩ := bind_ok hcp
     try wp_auto
-    odm newC
     wp_apply wp_newC _ X nc $$ [Hx] as %gnc #Hnc
     · iframe Hx; ipureintro; exact hnc
     try wp_auto
@@ -2365,8 +2227,7 @@ theorem State.OnDisk.wp_proof
   rw [hXll] at had2t
   have hv1l := OnDiskProofLaws.setAddIf_len cs vi go!"CommitSafety"
   wp_join (v := executeVal) iprop(∃ vl, viol_ptr ↦ vl ∗ strsRO vl viol2) at next with [viol] as ⟨%vl2, viol, #Hvl2⟩
-  · odm adv
-    wp_apply wp_adv _ X ad2 $$ [Hx]
+  · wp_apply wp_adv _ X ad2 $$ [Hx]
     · iframe Hx; ipureintro; exact had2
     cases ad2
     · rw [had2f rfl]
@@ -2406,7 +2267,6 @@ theorem State.OnDisk.wp_proof
       rw [← hget] at hy
       obtain ⟨gt, hgt, hgtt, hgtf⟩ := andM_ok hy
       simp only [pure_ok, Except.ok.injEq] at hgt
-      odm T1
       wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
       · iframe Hx; ipureintro; exact ht1
       try wp_auto
@@ -2429,7 +2289,6 @@ theorem State.OnDisk.wp_proof
         obtain ⟨ip, hip, h2⟩ := bind_ok h2
         simp only [pure_ok, Except.ok.injEq] at h2
         obtain ⟨nc, hnc, hip⟩ := bind_ok hip
-        odm newC
         wp_apply wp_newC _ X nc $$ [Hx] as %gnc #Hnc
         · iframe Hx; ipureintro; exact hnc
         try wp_auto
@@ -2475,11 +2334,9 @@ theorem State.OnDisk.wp_proof
   obtain ⟨l1v, ee, v3v, hl1v, hee, Ho, hee_t, hee_f⟩ := OnDiskProofLaws.v3_ok'' Ho
   rw [hXs, hXn] at hee_f
   have hl1w := (L1_within HW hSF hl1v).1
-  odm L1
   wp_apply wp_L1 _ X l1v $$ [Hx] as %gl1 #Hgl1
   · iframe Hx; ipureintro; exact hl1v
   try wp_auto
-  odm L0
   wp_apply wp_L0 _ X $$ [Hx] as %gl0 #Hgl0
   · iexact Hx
   try wp_auto
@@ -2605,7 +2462,6 @@ theorem State.OnDisk.wp_proof
       odv4tail
     · have hadv := hc0f (by rw [← hc0]; try rfl)
       try wp_auto
-      odm adv
       wp_apply wp_adv _ X oc $$ [Hx]
       · iframe Hx; ipureintro; exact hadv
       cases oc
@@ -2626,7 +2482,6 @@ theorem State.OnDisk.wp_proof
     rw [hXld, hXll] at Ho
     subst hS7 hS6 hS5 hS4 hS3 hS2; exact Ho
   obtain ⟨cf, cb, hcf, hcb, hoeq⟩ := OnDiskProofLaws.v5_ok' Ho7
-  odm conf1
   wp_apply wp_conf1 _ X cf $$ [Hx] as %gcf %Hgcf
   · iframe Hx; ipureintro; exact hcf
   try wp_auto
@@ -2635,7 +2490,6 @@ theorem State.OnDisk.wp_proof
       c1_ptr ↦ gcf)
     at next with [viol c1] as ⟨%vl5, viol, #Hvl5, -⟩
   · obtain ⟨ad5, had5, had5t, had5f⟩ := andM_ok hcb
-    odm adv
     wp_apply wp_adv _ X ad5 $$ [Hx]
     · iframe Hx; ipureintro; exact had5
     cases ad5
@@ -2648,7 +2502,6 @@ theorem State.OnDisk.wp_proof
     obtain ⟨cm5, hcm5, h5⟩ := bind_ok h5
     simp only [pure_ok, Except.ok.injEq] at h5
     try wp_auto
-    odm T1
     wp_apply wp_T1 _ X t1 $$ [Hx] as %u1 %Hu1
     · iframe Hx; ipureintro; exact ht1
     try wp_auto

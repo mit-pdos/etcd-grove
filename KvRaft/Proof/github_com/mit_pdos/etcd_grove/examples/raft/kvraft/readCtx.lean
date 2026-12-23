@@ -28,11 +28,16 @@ theorem readCtx.wp_proof (wp_encode : encode.spec (GF := GF) (hG := hG)) :
     readCtx.spec (GF := GF) (hG := hG) := by
   intro replica seq key Hk
   wp_start
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨#Hle, -⟩
   wp_auto
   wp_apply wp_slice_make2 (V := w8) $$ [] as %b ⟨Hb, Hbcap⟩
   · ipureintro; decide
   rw [show List.replicate 8 (zero_val w8) = List.replicate 8 (W8 0) ++ [] from rfl]
-  wp_apply encoding.binary.wp_LittleEndian_PutUint64 b (List.replicate 8 (W8 0)) [] replica rfl
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint64 _ b (List.replicate 8 (W8 0)) [] replica rfl
     $$ [$Hb] as Hb
   try wp_auto
   wp_apply wp_encode seq (W8 3) key [] Hk (by simp) as %e ⟨He, Hecap⟩

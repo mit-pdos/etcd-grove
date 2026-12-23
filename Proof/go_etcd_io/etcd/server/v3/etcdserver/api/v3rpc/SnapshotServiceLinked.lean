@@ -39,7 +39,7 @@ theorem wp_readCond (p : Loc) (eof ueof : GoInterface) (r ys : List w8) (n : Nat
        | interface.nil, interface.nil => Val #true
        | (interface.ok i1), (interface.ok i2) =>
            if i1.ty = i2.ty then
-             gl(CheckComparable i1.ty ;;
+             gl(CheckComparable i1.ty #() ;;
               GoOp GoEquals i1.ty glv((i1.v, i2.v)))
            else Val #false
        | _, _ => Val #false)) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Val #p))
@@ -220,7 +220,8 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
       exact empty_version
     · icases Hver with (%hn | ⟨%x, %bs, #Hv, %hs⟩)
       · exact False.elim (Hif hn.1)
-      wp_apply wp_renderVersion ver x hs $$ [$Hv] as ⟨-, %hvs⟩
+      try wp_auto
+      wp_apply wp_renderVersion x hs as %hvs
       try wp_auto
       iframe
       ipureintro
@@ -238,7 +239,7 @@ theorem maintenanceServer.Snapshot.wp_proofTransferEnd (ms r lg s b : Loc) (bg s
   icases Hobs with ⟨#Hwobs, #Hreadobs⟩
   iunfold obsWand at Hwobs
   wp_apply backend.Snapshot.wp_proofObserved iprop(True) iprop(True) (levelTok 1) sep_comm.1
-    batchTxBuffered.wp_CommitCnt bbolt.DB.wp_Begin backend.zap.wp_Error backend.zap.Logger.wp_Fatal bbolt.Tx.wp_Size _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.time.wp_Since backend.zap.wp_Duration backend.zap.wp_Int64 backend.go_humanize.wp_Bytes backend.zap.wp_String backend.zap.Logger.wp_Warn backend.time.Duration.wp_Seconds γ P W Pk Pr b qo R (fun D => ∀ T, accept D T) Q
+    batchTxBuffered.wp_CommitCnt bbolt.DB.wp_Begin backend.zap.wp_Error backend.zap.Logger.wp_Fatal bbolt.Tx.wp_Size _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.time.wp_Since backend.zap.wp_Duration backend.zap.wp_Int64 backend.go_humanize.wp_Bytes backend.zap.wp_String backend.zap.Logger.wp_Warn _root_.Perennial.time.Duration.wp_Seconds γ P W Pk Pr b qo R (fun D => ∀ T, accept D T) Q
     $$ [$Hpkg2 $HB $Ho $Hwb $Hslot $Hl1 $Hbm $HR $Hreadobs $Hwobs] as %sp %D ⟨Hs, Ho, Hl1, HR, -, %hQ⟩
   icases Hs with ⟨%sn, Hs⟩
   try wp_auto

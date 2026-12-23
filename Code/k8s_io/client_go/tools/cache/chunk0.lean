@@ -46,6 +46,7 @@ public import Code.k8s_io.client_go.util.consistencydetector
 public import Perennial.Code.slices
 public import Code.k8s_io.client_go.tools.cache.synctrack
 public import Code.k8s_io.utils.buffer
+public import Code.github_com.go_logr.logr
 public import Perennial.Golang.Defn
 
 @[expose] public section

@@ -48,7 +48,6 @@ structure replica.Hyps : Prop where
     events.Event.ToWriter.spec (GF := GF) (hG := hG)
   wp_Assert : assert.Assert.spec (GF := GF) (hG := hG)
   wp_String : ipv4port.IPv4Port.String.spec (GF := GF) (hG := hG)
-  wp_String_ptr : ipv4port.IPv4Port.String_ptr.spec (GF := GF) (hG := hG)
   wp_Push : queue.Queue.Push.spec (GF := GF) (hG := hG)
   wp_Pop : queue.Queue.Pop.spec (GF := GF) (hG := hG)
   wp_NewTimer : time.NewTimer.spec (GF := GF) (hG := hG)

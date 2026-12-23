@@ -150,17 +150,16 @@ theorem wp_readVersion [go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
     iexists x, s
     iframe Hx %hs
 
-theorem wp_renderVersion (v : Loc) (x : github_com.Masterminds.semver.v3.Version)
+theorem wp_renderVersion (x : github_com.Masterminds.semver.v3.Version)
     {bs : GoString} (hs : semver.parse bs = some x) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 ∗ v ↦□ x }}
-      (App (Val (v @!! go.GoType.PointerType github_com.Masterminds.semver.v3.Version.ty @!! go!"String")) (Val #()))
-    {{ RET #(semver.render x); v ↦□ x ∗ ⌜versionOk (semver.render x)⌝ }} := by
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 }}
+      (App (Val (x @!! github_com.Masterminds.semver.v3.Version.ty @!! go!"String")) (Val #()))
+    {{ RET #(semver.render x); ⌜versionOk (semver.render x)⌝ }} := by
   iintro %Φ Hpre HΦ
   iapply semver.Version.String.wp_proof _root_.Perennial.bytes.Buffer.wp_Write
-    _root_.Perennial.bytes.Buffer.wp_String _root_.Perennial.fmt.wp_Fprintf v DFrac.discard x $$ Hpre
-  iintro !> Hx
+    _root_.Perennial.bytes.Buffer.wp_String _root_.Perennial.fmt.wp_Fprintf x $$ Hpre
+  iintro !> -
   iapply HΦ
-  iframe Hx
   ipureintro
   exact render_wire hs
 

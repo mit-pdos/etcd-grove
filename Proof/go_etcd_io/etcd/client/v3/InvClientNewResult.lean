@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvClientNew
 public import Proof.go_etcd_io.etcd.client.v3.InvWatcherCore
 public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
 public import Proof.go_etcd_io.etcd.client.v3.InvLessor
+public import Proof.go_etcd_io.etcd.client.v3.InvServerKV
 public import Proof.go_etcd_io.etcd.client.v3.InvClientClose
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.go_etcd_io.etcd.client.v3.InvRefund
@@ -231,6 +232,36 @@ def isNewClient [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assump
 instance isNewClient_persistent [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (cl : Loc) (eps : List GoString) (V : WEnv GF) : Persistent (isNewClient cl eps V) := by
   unfold isNewClient; infer_instance
+
+/-- **`New`'s client's `KV` field**: a `*kv` over the connection. A promoted call (`c.Get`, `c.Put`,
+`c.Delete`, `c.Txn`, ...) loads it and calls the `*kv`'s method. -/
+theorem isNewClient_kv [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (cl : Loc) (eps : List GoString) (V : WEnv GF) :
+    isNewClient cl eps V ⊢ ∃ api : Loc, clientF cl go!"KV" ↦□ GoInterface.ok (kvIfaceOf api) ∗
+      kvObjAt api eps := by
+  unfold isNewClient
+  iintro ⟨-, -, #H, -⟩
+  iexact H
+
+/-- **`New`'s client's `Lease` field**: a `*lessor` over the connection (`c.Grant`, `c.Revoke`, ...). -/
+theorem isNewClient_lease [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (cl : Loc) (eps : List GoString) (V : WEnv GF) :
+    isNewClient cl eps V ⊢ ∃ lp : Loc, clientF cl go!"Lease" ↦□
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty) #lp : GoInterface) ∗
+      lessorAt lp eps := by
+  unfold isNewClient
+  iintro ⟨-, -, -, -, #H, -⟩
+  iexact H
+
+/-- **`New`'s client's `Auth` field**: a `*authClient` over the connection (`c.UserAdd`, ...). -/
+theorem isNewClient_auth [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (cl : Loc) (eps : List GoString) (V : WEnv GF) :
+    isNewClient cl eps V ⊢ ∃ ap : Loc, clientF cl go!"Auth" ↦□
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty) #ap : GoInterface) ∗
+      authObjAt ap eps := by
+  unfold isNewClient
+  iintro ⟨-, -, -, -, -, #H, -⟩
+  iexact H
 
 /-- **`New`'s client can be closed** (#102 item 12, 2026-12-22): what `Client.Close` takes. -/
 theorem isNewClient_close [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]

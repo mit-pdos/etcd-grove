@@ -1407,7 +1407,7 @@ noncomputable def underlyingErrorIs.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")) (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "target"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.syscall.Errno.ty) go!"Is"))) (Var "e")) (Var "$a0"))) (Val #false))
+  (App (App (Val (GoInstruction (MethodResolve syscallErrorType.ty go!"Is"))) (App (Val (GoInstruction (GoLoad syscallErrorType.ty))) (Var "e"))) (Var "$a0"))) (Val #false))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -3228,7 +3228,7 @@ noncomputable def syscallMode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (Var "o") (App (Val (GoInstruction (GoOp GoOr go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (Var "o")) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.io.fs.FileMode.ty) go!"Perm"))) (Var "i")) (Val #()))))))))))
+  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (Var "o") (App (Val (GoInstruction (GoOp GoOr go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (Var "o")) (App (App (Val (GoInstruction (MethodResolve FileMode.ty go!"Perm"))) (App (Val (GoInstruction (GoLoad FileMode.ty))) (Var "i"))) (Val #()))))))))))
   (App (Val (GoInstruction (GoLoad go.uint32))) (Var "$res0"))))))
 
 /-- MODEL: (*File).Truncate (file_posix.go, poll.FD.Ftruncate): ftruncate(2), EINTR retried, an
@@ -3639,7 +3639,7 @@ noncomputable def MkdirAll.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (If (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err1")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.fs.FileInfo.ty go!"IsDir"))) (App (Val (GoInstruction (GoLoad FileInfo.ty))) (Var "dir"))) (Val #())) (Val #false))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err1")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))) (App (App (Val (GoInstruction (MethodResolve FileInfo.ty go!"IsDir"))) (App (Val (GoInstruction (GoLoad FileInfo.ty))) (Var "dir"))) (Val #())) (Val #false))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -3716,7 +3716,7 @@ noncomputable def MkdirAll.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.fs.FileInfo.ty go!"IsDir"))) (App (Val (GoInstruction (GoLoad FileInfo.ty))) (Var "dir"))) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve FileInfo.ty go!"IsDir"))) (App (Val (GoInstruction (GoLoad FileInfo.ty))) (Var "dir"))) (Val #()))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -4582,7 +4582,7 @@ noncomputable def fileStat.IsDir.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "fs" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType fileStat.ty)))) (Var "fs"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.fs.FileMode.ty go!"IsDir"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType fileStat.ty) go!"Mode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fileStat.ty)))) (Var "fs"))) (Val #()))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve FileMode.ty go!"IsDir"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType fileStat.ty) go!"Mode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fileStat.ty)))) (Var "fs"))) (Val #()))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))

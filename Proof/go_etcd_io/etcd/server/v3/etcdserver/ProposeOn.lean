@@ -846,7 +846,7 @@ compaction is no write and needs no admin permission: `kvModelOn_snoc_nonwrite`,
 (`cmpEntryOk`) is the proposer's bound, placed below the committed log through `kvInv`'s tie
 `γk.rlog = γ.raft.log`. The result is `True`. -/
 theorem kv_prop_au_cmp_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
-    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
+    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : reqDataOk d rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (ha : attrIdOk γ.raft.cfg rq) (E : CoPset) (hE : ↑kvN ⊆ E)
     (r : w64) (hr : rq.compaction = some r)
@@ -974,7 +974,7 @@ theorem kvFold_snoc_query (γk : KVNames) (L : List EntryModel) (e : EntryModel)
 the entry keeps the KV state, the lease table, the auth state and the history; its result is the prefix of the
 requested log before it, above the caller's `L₀`. -/
 theorem kv_prop_au_query_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
-    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
+    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : reqDataOk d rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (ha : attrIdOk γ.raft.cfg rq) (E : CoPset) (hE : ↑kvN ⊆ E)
     (hau : γk.au = true) (L₀ : List EntryModel) (hq : apply.authQueryOk rq) :
@@ -1075,7 +1075,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel) (hm : apply.HeaderModel)
     (Qr : List EntryModel → IProp GF) (hd : d ≠ [])
     (hdec : apply.irrDecode d = some (apply.withHeader rq₀ hm))
-    (hk : apply.irrPutsLe etcdKeyMax (apply.withHeader rq₀ hm)) (id : w64) (γf : GName)
+    (hk : reqDataOk d (apply.withHeader rq₀ hm)) (id : w64) (γf : GName)
     (hid : apply.irrId (apply.withHeader rq₀ hm) = some id)
     (ha : attrIdOk γ.raft.cfg (apply.withHeader rq₀ hm)) (E : CoPset) (hE : ↑kvN ⊆ E)
     (hau : γk.au = true) :

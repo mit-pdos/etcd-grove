@@ -9,7 +9,6 @@ public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Delete
 public import Spec.k8s_io.client_go.util.workqueue.queue__Len
 public import Spec.k8s_io.client_go.util.workqueue.queue__Pop
 public import Spec.k8s_io.client_go.util.workqueue.noMetrics__get
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 public import Proof.k8s_io.client_go.util.workqueue.Lemmas
 
 @[expose] public section
@@ -87,7 +86,8 @@ theorem Typed.Get.wp_proof
       wp_auto
       simp only [sdGhost, ↓reduceIte]
       icases Hsdg_i with #Hsdlb
-      wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i]
+      wp_apply sync.Mutex.wp_Unlock
+        $$ [$Hmu $Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i]
       · inext; iunfold qLockInv; iexists σ, drain; rw [hq, hsd]
         simp only [sdGhost, ↓reduceIte]
         iframe; iframe #; ipureintro; exact Hwf_i
@@ -117,19 +117,20 @@ theorem Typed.Get.wp_proof
     iintro %l1 ⟨Hl1, -⟩
     simp only [go.arrayLiteralSize, List.foldl]
     (try wp_auto)
-    wp_apply (sets.Set.wp_ptr_Insert_of wp_Insert) $$ [$Hproc $Hproc_i $Hl1] as ⟨-, Hproc_i, -⟩
+    wp_apply wp_Insert $$ [$Hproc_i $Hl1] as ⟨Hproc_i, -⟩
     wp_apply wp_slice_literal
     isplitr
     · ipureintro; rfl
     iintro %l2 ⟨Hl2, -⟩
     simp only [go.arrayLiteralSize, List.foldl]
     (try wp_auto)
-    wp_apply (sets.Set.wp_ptr_Delete_of wp_Delete) $$ [$Hdirty $Hdirty_i $Hl2] as ⟨-, Hdirty_i, -⟩
+    wp_apply wp_Delete $$ [$Hdirty_i $Hl2] as ⟨Hdirty_i, -⟩
     simp only [sets.insertAll_cons, sets.insertAll_nil, sets.deleteAll_cons, sets.deleteAll_nil]
     have Hnp := σ.front_not_processing k rest Hwf_i hq
     imod ghost_map_insert (γ := γ.proc) k sets.present Hnp $$ Hauth_i with ⟨Hauth_i, Htok⟩
     (try wp_auto)
-    wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i Hsdg_i]
+    wp_apply sync.Mutex.wp_Unlock
+      $$ [$Hmu $Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i Hsdg_i]
     · inext; iunfold qLockInv; iexists σ.get k rest, drain
       simp only [QState.get]; iframe; ipureintro; exact σ.get_wf k rest Hwf_i hq
     iapply HΦ

@@ -283,12 +283,9 @@ theorem swift.keysOf.wp_proof : swift.keysOf.specI (hG := hG) := by
   iapply HΦ $$ Hl
 
 theorem swift.Dep.Contains.wp_proof : swift.Dep.Contains.specI (hG := hG) := by
-  intro dp dsl dq dq' ds x
+  intro dsl dq' ds x
   haveI := swift.hlog.cmdId_intoValInj (sem := sem)
-  wp_start as ⟨Hdp, Hds⟩
-  wp_auto
-  wp_method_call
-  wp_call
+  wp_start as ⟨Hds⟩
   wp_auto
   ihave %Hl := ownSlice_len $$ Hds
   ihave HI : (∃ (i : w64) (cv : swift.CommandId), "i" ∷ i_ptr ↦ i ∗ "c" ∷ c_ptr ↦ cv ∗
@@ -336,12 +333,9 @@ theorem swift.Dep.Contains.wp_proof : swift.Dep.Contains.specI (hG := hG) := by
     iapply HΦ; iframe
 
 theorem swift.Dep.Equals.wp_proofG : swift.Dep.Equals.specG (hG := hG) := by
-  intro dp d1 d2 dq dq1 dq2 l1 l2
+  intro d1 d2 dq1 dq2 l1 l2
   haveI := swift.hlog.cmdId_intoValInj (sem := sem)
-  wp_start as ⟨Hdp, Hd1, Hd2, %Hnd⟩
-  wp_auto
-  wp_method_call
-  wp_call
+  wp_start as ⟨Hd1, Hd2, %Hnd⟩
   wp_auto
   ihave %Hl1 := ownSlice_len $$ Hd1
   ihave %Hl2 := ownSlice_len $$ Hd2

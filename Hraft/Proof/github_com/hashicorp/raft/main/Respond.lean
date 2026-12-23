@@ -2,13 +2,13 @@
 Ported from dsverify-lab examples/hraft/proof/HrVerify/Proof/github_com/hashicorp/raft/main/Respond.lean (241f27e).
 -/
 /-
-(stage 2, MAIN-F helper) `respond` on a `*verifyFuture` and on a `*leadershipTransferFuture`
-(their embedded `deferError`'s): the same contract as `deferError.respond.spec` (which is stated for
-`*logFuture`), for the main goroutine's rejections (`runFollower`, `runCandidate`).
+(stage 2, MAIN-F helper) the main goroutine's rejections (`runFollower`, `runCandidate`) of a `*verifyFuture` and
+of a `*leadershipTransferFuture`: `respond` on their embedded `deferError`.
 -/
 module
 
 public import Hraft.Spec.github_com.hashicorp.raft.deferError__respond
+public import Hraft.Proof.github_com.hashicorp.raft.FutBase
 
 @[expose] public section
 
@@ -26,80 +26,6 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 open github_com.hashicorp.raft proto gprot
-
-theorem github_com.hashicorp.raft.wp_verifyFuture_respond (f : Loc) (Q : GoInterface → IProp GF) (err : GoInterface) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-        ((deferResp (f.[verifyFuture, go!"deferError"]) Q ∗ Q err) ∨ deferDone (f.[verifyFuture, go!"deferError"])) }}
-      (App (Val (f @!! go.GoType.PointerType verifyFuture.ty @!! go!"respond")) (Val #err))
-    {{ RET #(); deferDone (f.[verifyFuture, go!"deferError"]) }} := by
-  wp_start as Hpre
-  wp_method_call
-  wp_call
-  unfold deferDone
-  icases Hpre with (⟨Hresp, HQ⟩ | Hdone)
-  · unfold deferResp
-    icases Hresp with ⟨%ch, #Hch, (%Hnil | ⟨%γe, %Hne, #Hspsc, Hprod, Hr⟩)⟩
-    · subst Hnil
-      wp_auto
-      iapply HΦ
-      iexists _; iframe #; ileft; ipureintro; rfl
-    · wp_auto
-      rw [show decide (ch = chan.nil) = false from decide_eq_false Hne]
-      wp_auto
-      wp_apply (wp_spsc_send γe ch _ _ [] err) $$ [$Hspsc $Hprod HQ] as Hprod
-      · iframe; ipureintro; rfl
-      wp_apply (wp_spsc_close γe ch _ _ ([] ++ [err])) $$ [$Hspsc $Hprod]
-      · ipureintro; simp
-      iapply HΦ
-      iexists ch; iframe #; iright; iframe
-  · icases Hdone with ⟨%ch, #Hch, (%Hnil | Hr)⟩
-    · subst Hnil
-      wp_auto
-      iapply HΦ
-      iexists _; iframe #; ileft; ipureintro; rfl
-    · wp_auto
-      wp_if_destruct
-      · iapply HΦ
-        iexists _; iframe #; ileft; ipureintro; rfl
-      · iapply HΦ
-        iexists ch; iframe #; iright; iframe
-
-theorem github_com.hashicorp.raft.wp_ltFuture_respond (f : Loc) (Q : GoInterface → IProp GF) (err : GoInterface) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-        ((deferResp (f.[leadershipTransferFuture, go!"deferError"]) Q ∗ Q err) ∨ deferDone (f.[leadershipTransferFuture, go!"deferError"])) }}
-      (App (Val (f @!! go.GoType.PointerType leadershipTransferFuture.ty @!! go!"respond")) (Val #err))
-    {{ RET #(); deferDone (f.[leadershipTransferFuture, go!"deferError"]) }} := by
-  wp_start as Hpre
-  wp_method_call
-  wp_call
-  unfold deferDone
-  icases Hpre with (⟨Hresp, HQ⟩ | Hdone)
-  · unfold deferResp
-    icases Hresp with ⟨%ch, #Hch, (%Hnil | ⟨%γe, %Hne, #Hspsc, Hprod, Hr⟩)⟩
-    · subst Hnil
-      wp_auto
-      iapply HΦ
-      iexists _; iframe #; ileft; ipureintro; rfl
-    · wp_auto
-      rw [show decide (ch = chan.nil) = false from decide_eq_false Hne]
-      wp_auto
-      wp_apply (wp_spsc_send γe ch _ _ [] err) $$ [$Hspsc $Hprod HQ] as Hprod
-      · iframe; ipureintro; rfl
-      wp_apply (wp_spsc_close γe ch _ _ ([] ++ [err])) $$ [$Hspsc $Hprod]
-      · ipureintro; simp
-      iapply HΦ
-      iexists ch; iframe #; iright; iframe
-  · icases Hdone with ⟨%ch, #Hch, (%Hnil | Hr)⟩
-    · subst Hnil
-      wp_auto
-      iapply HΦ
-      iexists _; iframe #; ileft; ipureintro; rfl
-    · wp_auto
-      wp_if_destruct
-      · iapply HΦ
-        iexists _; iframe #; ileft; ipureintro; rfl
-      · iapply HΦ
-        iexists ch; iframe #; iright; iframe
 
 /-- **A voted verify future received back by the main goroutine** (its back token): the registry
 gives its responder state (pending, with some client snapshot, or already answered); once answered
@@ -138,36 +64,36 @@ theorem github_com.hashicorp.raft.wp_verify_reject (γ : GNames) (rc : RCtx GF) 
     (err : GoInterface) (herr : err ≠ interface.nil) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ verifyRegistry γ rc i ∗
         verifyP γ rc i vch v }}
-      (App (Val (v @!! go.GoType.PointerType verifyFuture.ty @!! go!"respond")) (Val #err))
+      (App (Val (v.[verifyFuture, go!"deferError"] @!! go.GoType.PointerType deferError.ty @!! go!"respond")) (Val #err))
     {{ RET #(); verifyRegistry γ rc i }} := by
   wp_start_folded as ⟨Hreg, Hv⟩
   unfold verifyP
   icases Hv with (Hn | Hvt)
   · unfold verifyNew
     icases Hn with ⟨%sc, -, -, -, -, -, Hde⟩
-    wp_apply (wp_verifyFuture_respond v (verifyQ γ rc i sc) err) $$ [Hde] as -
+    wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (v.[verifyFuture, go!"deferError"]) (verifyQ γ rc i sc) err) $$ [Hde] as -
     · ileft; iframe; unfold verifyQ; ileft; ipureintro; exact herr
     iapply HΦ; iexact Hreg
   · unfold verifyVoted
     icases Hvt with ⟨%T, %sv, %L, %n, %q, -, Hb, -, -, -⟩
     icases registry_voted γ rc i v $$ [$Hreg $Hb] with ⟨Hd, Hcl⟩
     icases Hd with (⟨%sc, Hd⟩ | Hd)
-    · wp_apply (wp_verifyFuture_respond v (verifyQ γ rc i sc) err) $$ [Hd] as Hd
+    · wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (v.[verifyFuture, go!"deferError"]) (verifyQ γ rc i sc) err) $$ [Hd] as Hd
       · ileft; iframe; unfold verifyQ; ileft; ipureintro; exact herr
       iapply HΦ; iapply Hcl $$ Hd
-    · wp_apply (wp_verifyFuture_respond v (fun _ => iprop(True)) err) $$ [Hd] as Hd
+    · wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (v.[verifyFuture, go!"deferError"]) (fun _ => iprop(True)) err) $$ [Hd] as Hd
       · iright; iexact Hd
       iapply HΦ; iapply Hcl $$ Hd
 
 /-- **A rejection of a `leadershipTransferCh` element** (`f.respond(err)`). -/
 theorem github_com.hashicorp.raft.wp_lt_reject (γ : GNames) (i : SID) (f : Loc) (err : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ ltfP γ i f }}
-      (App (Val (f @!! go.GoType.PointerType leadershipTransferFuture.ty @!! go!"respond")) (Val #err))
+      (App (Val (f.[leadershipTransferFuture, go!"deferError"] @!! go.GoType.PointerType deferError.ty @!! go!"respond")) (Val #err))
     {{ RET #(); True }} := by
   wp_start_folded as Hf
   unfold ltfP
   icases Hf with ⟨%idp, %ap, -, -, -, Hde⟩
-  wp_apply (wp_ltFuture_respond f (fun _ => iprop(True)) err) $$ [Hde] as -
+  wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (f.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) err) $$ [Hde] as -
   · ileft; iframe
   iapply HΦ; itrivial
 

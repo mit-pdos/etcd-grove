@@ -33,7 +33,9 @@ public import Hraft.Spec.github_com.hashicorp.raft.countingReader__Read
 public import Hraft.Spec.github_com.hashicorp.raft.startSnapshotRestoreMonitor
 public import Hraft.Spec.github_com.hashicorp.raft.snapshotRestoreMonitor__StopAndWait
 public import Hraft.Proof.github_com.hashicorp.raft.InstallBase
-public import Hraft.Proof.github_com.hashicorp.raft.SnapFut
+public import Hraft.Proof.github_com.hashicorp.raft.FutBase
+public import Hraft.Spec.github_com.hashicorp.raft.deferError__respond
+public import Hraft.Spec.github_com.hashicorp.raft.deferError__Error
 public import Hraft.Proof.github_com.hashicorp.raft.handlers.Base
 public import Hraft.Proof.github_com.hashicorp.raft.DurHelpers
 public import Spec.io.Copy
@@ -540,7 +542,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
   iStructNamed deferError
   ipersist ID
   wp_auto
-  wp_apply (lc := 3) snapFut.wp_rf_init f (restoreQ rc x stx sid) null $$ [$errCh]
+  wp_apply (lc := 3) _root_.Perennial.github_com.hashicorp.raft.deferError.init.wp_proofQ (f.[restoreFuture, go!"deferError"]) (restoreQ rc x stx sid) null $$ [$errCh]
     as ⟨%ech, %γe, %Hne, HerrCh, #Hspsc, HeP, HeC⟩
   ipersist HerrCh
   ipersist ShutdownCh
@@ -585,7 +587,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     ihave Hprod := Hk $$ Hp
     wp_auto
     -- the restore's answer: nil, with the pending record's half back
-    wp_apply snapFut.wp_rf_Error wp_Error f (restoreQ rc x stx sid) $$ [HeC err] as %rerr Hrq
+    wp_apply wp_Error.2.2.2.2.2 (f.[restoreFuture, go!"deferError"]) (restoreQ rc x stx sid) $$ [HeC err] as %rerr Hrq
     · unfold deferWait
       iexists ech, γe
       iframe HerrCh Hspsc HeC err

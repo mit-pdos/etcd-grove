@@ -1,0 +1,39 @@
+/-
+Proof of `Spec/k8s_io/client_go/tools/cache/InformerNameAndResource__Name.lean`. Lean-first.
+-/
+module
+
+public import Spec.k8s_io.client_go.tools.cache.InformerNameAndResource__Name
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.iris.dupNamespace false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace cache
+
+open Iris Iris.BI Iris.ProofMode k8s_io.client_go.tools.cache
+
+section proof
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : k8s_io.client_go.tools.cache.Assumptions]
+
+theorem InformerNameAndResource.Name.wp_proof :
+    InformerNameAndResource.Name.spec (GF := GF) (hG := hG) := by
+  intro n
+  wp_start
+  wp_auto
+  iapply HΦ; itrivial
+
+end proof
+
+end cache
+end EtcdGrove
+end Perennial

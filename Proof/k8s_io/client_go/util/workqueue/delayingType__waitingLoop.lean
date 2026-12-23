@@ -3,8 +3,13 @@ Proof of `Spec/k8s_io/client_go/util/workqueue/delayingType__waitingLoop.lean`. 
 -/
 module
 
+public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Len
+public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Less
+public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Pop
+public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Push
+public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Swap
 public import Spec.k8s_io.client_go.util.workqueue.delayingType__waitingLoop
-public import Spec.k8s_io.client_go.util.workqueue.delayingType__Add
+public import Spec.k8s_io.client_go.util.workqueue.Typed__Add
 public import Spec.k8s_io.client_go.util.workqueue.Typed__ShuttingDown
 public import Spec.k8s_io.client_go.util.workqueue.insert
 public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Peek
@@ -32,7 +37,7 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.client_go.util.workqueue.Assumptions]
 
 theorem delayingType.waitingLoop.wp_proof
-    (wp_Add : delayingType.Add.spec (GF := GF) (hG := hG))
+    (wp_Add : Typed.Add.spec (GF := GF) (hG := hG))
     (wp_ShuttingDown : Typed.ShuttingDown.spec (GF := GF) (hG := hG))
     (wp_insert : insert.spec (GF := GF) (hG := hG))
     (wp_Init : heap.Init_.spec (GF := GF) (hG := hG))
@@ -110,7 +115,12 @@ theorem delayingType.waitingLoop.wp_proof
           "Hq" ∷ wqHeap (K := K) pq ws ∗ "Hm" ∷ m ↦$ mm ∗ "%Hok" ∷ ⌜byDataOk mm ws⌝) $$ [Hq Hm]
       · iexists ws, mm; iframe; ipureintro; exact Hok
       wp_for HJ
-      wp_apply (wqHeap_Len_of (K := K) (T := T) @hLen pq ws) $$ [$Hq] as ⟨Hq, %Hwl⟩
+      iunfold wqHeap at Hq
+      icases Hq with ⟨%sq, Hqf, Hq⟩
+      wp_auto
+      wp_apply (wqAt_Len_of (K := K) (T := T) @hLen sq ws) $$ [$Hq] as ⟨Hq, %Hwl⟩
+      ihave Hq : wqHeap (K := K) pq ws $$ [Hqf Hq]
+      · iunfold wqHeap; iexists sq; iframe
       rcases hws : ws with _ | ⟨a, ws'⟩
       · -- empty: the loop ends
         subst hws
@@ -127,12 +137,18 @@ theorem delayingType.waitingLoop.wp_proof
           simp only [List.length_cons] at Hwl ⊢; word
         simp only [hlt, _root_.decide_true, eq_self_iff_true, ↓reduceIte]
         wp_auto
-        wp_apply (wqHeap_Peek_of (K := K) (T := T) @hPeek pq a ws') $$ [$Hq] as Hq
+        iunfold wqHeap at Hq
+        icases Hq with ⟨%sq', Hqf, Hq⟩
+        wp_auto
+        wp_apply (hPeek (K := K) (T := T) sq' a ws') $$ [$Hq] as Hq
+        ihave Hq : wqHeap (K := K) pq (a :: ws') $$ [Hqf Hq]
+        · iunfold wqHeap; iexists sq'; iframe
         (try wp_auto)
         icases wqHeap_first_readyAt (K := K) pq a ws' $$ Hq with ⟨%t, Ht, Hq⟩
-        wp_apply Time.wp_ptr_After_dq $$ [$Ht] as %b Ht
+        wp_auto
+        wp_apply time.Time.wp_After
         ihave Hq := Hq $$ Ht
-        cases b
+        cases time.Time.after _ _
         · -- due: popped and added
           wp_auto
           wp_apply (wp_Pop (Loc × K) (interface.mk (go.GoType.PointerType (waitForPriorityQueue.ty T)) #pq)
@@ -144,7 +160,7 @@ theorem delayingType.waitingLoop.wp_proof
           iunfold wfAt at Hb0
           icases Hb0 with ⟨#Hbd, Hbr, Hbi⟩
           wp_auto
-          wp_apply wp_Add $$ [$Hdq]
+          wp_apply wp_Add $$ [$Htyped]
           wp_apply wp_mapDelete $$ Hm as Hm
           wp_for_post
           iframe
@@ -169,7 +185,12 @@ theorem delayingType.waitingLoop.wp_proof
         "now" ∷ now_ptr ↦ now ∗ "waitingForQueue" ∷ waitingForQueue_ptr ↦ pq ∗ "q" ∷ q_ptr ↦ q) at next
         with [nextReadyAt nextReadyAtTimer Hq now waitingForQueue q]
         as ⟨%nch, %γc, %tm', nextReadyAt, #Hnch, nextReadyAtTimer, #Htm', Hq, now, waitingForQueue, q⟩
-    · wp_apply (wqHeap_Len_of (K := K) (T := T) @hLen pq ws) $$ [$Hq] as ⟨Hq, %Hwl⟩
+    · iunfold wqHeap at Hq
+      icases Hq with ⟨%sq, Hqf, Hq⟩
+      wp_auto
+      wp_apply (wqAt_Len_of (K := K) (T := T) @hLen sq ws) $$ [$Hq] as ⟨Hq, %Hwl⟩
+      ihave Hq : wqHeap (K := K) pq ws $$ [Hqf Hq]
+      · iunfold wqHeap; iexists sq; iframe
       rcases hws : ws with _ | ⟨a, ws'⟩
       · subst hws
         have h0 : ¬ (sint.Z (W64 0) < sint.Z (W64 (([] : List (Loc × K)).length : Int))) := by
@@ -199,10 +220,16 @@ theorem delayingType.waitingLoop.wp_proof
             wp_auto
             wp_apply HStop0 as %_ -
             wp_join_done
-        wp_apply (wqHeap_Peek_of (K := K) (T := T) @hPeek pq a ws') $$ [$Hq] as Hq
+        iunfold wqHeap at Hq
+        icases Hq with ⟨%sq', Hqf, Hq⟩
+        wp_auto
+        wp_apply (hPeek (K := K) (T := T) sq' a ws') $$ [$Hq] as Hq
+        ihave Hq : wqHeap (K := K) pq (a :: ws') $$ [Hqf Hq]
+        · iunfold wqHeap; iexists sq'; iframe
         (try wp_auto)
         icases wqHeap_first_readyAt (K := K) pq a ws' $$ Hq with ⟨%t, Ht, Hq⟩
-        wp_apply Time.wp_ptr_Sub_dq $$ [$Ht] as %d Ht
+        wp_auto
+        wp_apply time.Time.wp_Sub as %d -
         ihave Hq := Hq $$ Ht
         (try wp_auto)
         wp_apply HNewTimer as %tm2 #Htm2
@@ -304,11 +331,11 @@ theorem delayingType.waitingLoop.wp_proof
           as ⟨%ws, %mm, Hq, Hm, %Hok, waitingForQueue, waitingEntryByData, q⟩
       · wp_apply HNow as %now2 -
         (try wp_auto)
-        wp_apply Time.wp_ptr_After_dq $$ [$Hr] as %b Hr
-        cases b
+        wp_apply time.Time.wp_After
+        cases time.Time.after _ _
         · -- due: added
           (try wp_auto)
-          wp_apply wp_Add $$ [$Hdq]
+          wp_apply wp_Add $$ [$Htyped]
           wp_join_done
           iexists ws, mm
           iframe
@@ -353,10 +380,10 @@ theorem delayingType.waitingLoop.wp_proof
             icases Hw with ⟨Hd, Hr, Hi⟩
             wp_apply HNow as %now2 -
             (try wp_auto)
-            wp_apply Time.wp_ptr_After_dq $$ [$Hr] as %b Hr
-            cases b
+            wp_apply time.Time.wp_After
+            cases time.Time.after _ _
             · (try wp_auto)
-              wp_apply wp_Add $$ [$Hdq]
+              wp_apply wp_Add $$ [$Htyped]
               wp_for_post
               iframe
               iexists ws, mm, false

@@ -300,6 +300,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_json_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.util.json.Assumptions
   import_util_labels_Assumption : _root_.Perennial.k8s_io.kubernetes.pkg.util.labels.Assumptions
   import_ptr_Assumption : _root_.Perennial.k8s_io.utils.ptr.Assumptions
+  import_logr_Assumption : _root_.Perennial.github_com.go_logr.logr.Assumptions
+  import_conversion_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.conversion.Assumptions
+  import_golang_reflect_Assumption : _root_.Perennial.k8s_io.apimachinery.third_party.forked.golang.reflect.Assumptions
+  import_featuregate_Assumption : _root_.Perennial.k8s_io.component_base.featuregate.Assumptions
+  import_clock_Assumption : _root_.Perennial.k8s_io.utils.clock.Assumptions
 
 attribute [instance] Assumptions.DaemonSetsController_instance
   Assumptions.podByCreationTimestampAndPhase_instance
@@ -363,6 +368,11 @@ attribute [instance] Assumptions.DaemonSetsController_instance
   Assumptions.import_json_Assumption
   Assumptions.import_util_labels_Assumption
   Assumptions.import_ptr_Assumption
+  Assumptions.import_logr_Assumption
+  Assumptions.import_conversion_Assumption
+  Assumptions.import_golang_reflect_Assumption
+  Assumptions.import_featuregate_Assumption
+  Assumptions.import_clock_Assumption
 
 end k8s_io.kubernetes.pkg.controller.daemon
 

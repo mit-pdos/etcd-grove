@@ -1,5 +1,6 @@
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.InvClientNewResult
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.seedOne
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.storeKey
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.encodeV0
@@ -38,6 +39,9 @@ theorem seedOne.wp_proof (wp_splitKey : splitKey.spec (GF := GF) (hG := hG))
     seedOne.spec (GF := GF) (hG := hG) := by
   intro _ cl ms V γs s0 g k rv σ hAs hms hk hg
   wp_start as ⟨Hlt, #Hnc, #Hwo, #Hregs, #Hsi, Hs, #Hst⟩
+  ihave ⟨%api, #Hkvf, #Hkvo⟩ := EtcdGrove.isNewClient_kv cl _ V $$ Hnc
+  ihave #Hwo' := client.clientWriteOnce_api cl api _ $$ [Hkvf Hwo]
+  · iframe #
   wp_auto
   wp_apply wp_splitKey
   (try wp_auto)
@@ -60,7 +64,7 @@ theorem seedOne.wp_proof (wp_splitKey : splitKey.spec (GF := GF) (hG := hG))
       $$ [Hs]
   · iframe Hsi Hs
   ihave #Hput := client.kvRegs_put ms $$ Hregs
-  wp_apply (h_client_Put_st cl ms V context.backgroundCtxVal cd
+  wp_apply (h_client_Put_st api ms context.backgroundCtxVal cd
       (go!"/registry" ++ storeKeyL k)
       (encodeWith tagV0 ⟨(splitKeyL k).1, (splitKeyL k).2, go!"", go!"x", go!"", go!"", 0, false⟩)
       slice.nil

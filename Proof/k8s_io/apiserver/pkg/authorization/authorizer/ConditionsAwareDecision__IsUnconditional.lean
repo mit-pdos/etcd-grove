@@ -8,8 +8,6 @@ public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAware
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__IsAllow
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__IsDeny
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__IsNoOpinion
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethods
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethodsB1
 
 @[expose] public section
 
@@ -39,19 +37,16 @@ theorem ConditionsAwareDecision.IsUnconditional.wp_proof
   intro d
   wp_start
   wp_auto
-  wp_apply (ConditionsAwareDecision.wp_ptr_IsAllow_of wp_ConditionsAwareDecision_IsAllow
-    d_ptr (DFrac.own 1) d) $$ [$d] as Hd
+  wp_apply (wp_ConditionsAwareDecision_IsAllow d)
   rw [Bool.decide_or, Bool.decide_or]
   cases h11 : decide (d.decisionType' = W64 11)
   · simp only [Bool.false_or]
     wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsDeny_of wp_ConditionsAwareDecision_IsDeny
-      d_ptr (DFrac.own 1) d) $$ [$Hd] as Hd
+    wp_apply (wp_ConditionsAwareDecision_IsDeny d)
     cases h0 : decide (d.decisionType' = W64 0)
     · simp only [Bool.false_or]
       wp_auto
-      wp_apply (ConditionsAwareDecision.wp_ptr_IsNoOpinion_of wp_ConditionsAwareDecision_IsNoOpinion
-        d_ptr (DFrac.own 1) d) $$ [$Hd] as Hd
+      wp_apply (wp_ConditionsAwareDecision_IsNoOpinion d)
       iapply HΦ
       itrivial
     · simp only [Bool.true_or]

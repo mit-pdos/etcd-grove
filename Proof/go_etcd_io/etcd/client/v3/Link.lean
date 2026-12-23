@@ -164,6 +164,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseKeepAl
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseLeases
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseRevoke
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseTimeToLive
+public import Proof.google_golang_org.grpc.resolver.manual.Resolver__Close
 public import Proof.google_golang_org.grpc.metadata.FromOutgoingContext
 public import Proof.google_golang_org.grpc.metadata.MD__Copy
 public import Proof.google_golang_org.grpc.metadata.MD__Set
@@ -181,7 +182,6 @@ public import Proof.google_golang_org.protobuf.proto.MergePb
 public import Proof.github_com.golang.protobuf.proto.MessageV2
 public import Proof.math.rand.Float64
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Build
-public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Close
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__SetEndpoints
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__state
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.New
@@ -224,9 +224,7 @@ public import Proof.google_golang_org.grpc.status.Error
 public import Proof.google_golang_org.grpc.status.Errorf
 public import Proof.google_golang_org.grpc.status.FromError
 public import Proof.go_etcd_io.etcd.client.v3.streamKeyFromCtx
-public import Proof.strings.SplitN
 public import Proof.strings.ToLower
-public import Proof.time.Time__IsZero
 public import Proof.go_etcd_io.etcd.client.v3.toLeaseTimeToLiveRequest
 public import Proof.go_etcd_io.etcd.client.v3.txn__Commit
 public import Proof.go_etcd_io.etcd.client.v3.txn__Else
@@ -415,11 +413,11 @@ theorem proto.wp_EqualStatus :
     EtcdGrove.proto.EqualStatus.spec (GF := GF) (hG := hG) :=
   EtcdGrove.proto.EqualStatus.wp_proof
 
-theorem status.wp_Error :
+theorem status.wp_Error [HasExt reflectExt] :
     EtcdGrove.status.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.status.Error.wp_proof _root_.Perennial.fmt.wp_Sprintf codes.Code.wp_String proto.wp_EqualStatus
 
-theorem status.wp_Errorf :
+theorem status.wp_Errorf [HasExt reflectExt] :
     EtcdGrove.status.Errorf.spec (GF := GF) (hG := hG) :=
   EtcdGrove.status.Errorf.wp_proof _root_.Perennial.fmt.wp_Sprintf status.wp_Error
 
@@ -451,7 +449,7 @@ theorem rpctypes.EtcdError.wp_Code :
     EtcdGrove.rpctypes.EtcdError.Code.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rpctypes.EtcdError.Code.wp_proof
 
-theorem fmt.wp_SprintfArgs :
+theorem fmt.wp_SprintfArgs [HasExt reflectExt] :
     EtcdGrove.fmt.SprintfArgs.spec (GF := GF) (hG := hG) :=
   EtcdGrove.fmt.SprintfArgs.wp_proof
 
@@ -570,10 +568,6 @@ theorem context.wp_TODO :
 theorem v3.retryKVClient.wp_RangeStream :
     EtcdGrove.retryKVClient.RangeStream.spec (GF := GF) (hG := hG) :=
   EtcdGrove.retryKVClient.RangeStream.wp_proof
-
-theorem time.Time.wp_IsZero :
-    EtcdGrove.time.Time.IsZero.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Time.IsZero.wp_proof
 
 theorem zap.wp_Int' :
     EtcdGrove.zap.Int'.spec (GF := GF) (hG := hG) :=
@@ -726,11 +720,11 @@ theorem v3.Client.wp_streamClientInterceptor [HasExt reflectExt] :
     EtcdGrove.Client.streamClientInterceptor.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.streamClientInterceptor.wp_proof v3.wp_reuseOrNewWithCallOptions v3.wp_withVersion v3.Client.wp_getToken v3.wp_filterCallOptions v3.Client.wp_GetLogger zap.wp_Error zap.Logger.wp_Error status.wp_Errorf
 
-theorem v3.wp_contextErrToGRPCErr :
+theorem v3.wp_contextErrToGRPCErr [HasExt reflectExt] :
     EtcdGrove.contextErrToGRPCErr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.contextErrToGRPCErr.wp_proof errors.wp_IsDeadlineExceeded errors.wp_Is status.wp_Error
 
-theorem v3.wp_waitRetryBackoff [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem v3.wp_waitRetryBackoff [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.waitRetryBackoff.spec (GF := GF) (hG := hG) :=
   EtcdGrove.waitRetryBackoff.wp_proof v3.wp_contextErrToGRPCErr
 
@@ -798,13 +792,9 @@ theorem v3.Client.wp_dialSetupOpts [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     EtcdGrove.Client.dialSetupOpts.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.dialSetupOpts.wp_proof v3.Client.wp_roundRobinQuorumBackoff v3.wp_withBackoff v3.wp_withMax v3.Client.wp_streamClientInterceptor v3.Client.wp_unaryClientInterceptor insecure.wp_NewCredentials grpc.wp_WithKeepaliveParams grpc.wp_WithTransportCredentials grpc.wp_WithStreamInterceptor grpc.wp_WithUnaryInterceptor
 
-theorem strings.wp_SplitN :
-    EtcdGrove.strings.SplitN.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.strings.SplitN.wp_proof
-
 theorem v3.wp_authority :
     EtcdGrove.authority.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.authority.wp_proof strings.wp_SplitN
+  EtcdGrove.authority.wp_proof _root_.Perennial.strings.wp_SplitN
 
 theorem credentials.perRPCCredential.wp_GetRequestMetadata :
     EtcdGrove.credentials.perRPCCredential.GetRequestMetadata.spec (GF := GF) (hG := hG) :=
@@ -1006,9 +996,9 @@ theorem context.wp_WithCancelTodo :
     EtcdGrove.context.WithCancelTodo.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithCancelTodo.wp_proof _root_.Perennial.context.wp_withCancel _root_.Perennial.context.cancelCtx.wp_cancel _root_.Perennial.context.cancelCtx.wp_propagateCancel _root_.Perennial.context.cancelCtx.wp_Done _root_.Perennial.context.cancelCtx.wp_Err _root_.Perennial.context.cancelCtx.wp_Value _root_.Perennial.sync.atomic.Value.wp_Load
 
-theorem resolver.EtcdManualResolver.wp_Close :
-    EtcdGrove.resolver.EtcdManualResolver.Close.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.resolver.EtcdManualResolver.Close.wp_proof
+theorem manual.Resolver.wp_Close :
+    EtcdGrove.manual.Resolver.Close.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.manual.Resolver.Close.wp_proof
 
 theorem v3.wp_NewCluster :
     EtcdGrove.NewCluster.spec (GF := GF) (hG := hG) :=
@@ -1036,7 +1026,7 @@ theorem credentials.wp_NewPerRPCCredentialBundle :
 
 theorem v3.wp_newClient [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.newClient.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.newClient.wp_proof context.wp_TODO context.wp_WithCancelTodo resolver.wp_New v3.Client.wp_SetEndpoints resolver.EtcdManualResolver.wp_Close v3.Client.wp_dialWithBalancer v3.wp_NewCluster v3.wp_NewKV v3.wp_NewLease v3.wp_NewWatcher v3.wp_NewAuth v3.wp_NewMaintenance v3.Client.wp_getTokenF v3.Client.wp_autoSync v3.Client.wp_Close credentials.wp_NewPerRPCCredentialBundle
+  EtcdGrove.newClient.wp_proof context.wp_TODO context.wp_WithCancelTodo resolver.wp_New v3.Client.wp_SetEndpoints manual.Resolver.wp_Close v3.Client.wp_dialWithBalancer v3.wp_NewCluster v3.wp_NewKV v3.wp_NewLease v3.wp_NewWatcher v3.wp_NewAuth v3.wp_NewMaintenance v3.Client.wp_getTokenF v3.Client.wp_autoSync v3.Client.wp_Close credentials.wp_NewPerRPCCredentialBundle
 
 theorem v3.clientv3.wp_New [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.clientv3.New.spec (GF := GF) (hG := hG) :=
@@ -1044,7 +1034,7 @@ theorem v3.clientv3.wp_New [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
 
 theorem v3.wp_newClientF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.newClient.specF (GF := GF) (hG := hG) :=
-  EtcdGrove.newClient.wp_proofF context.wp_TODO context.wp_WithCancelTodo resolver.wp_New v3.Client.wp_SetEndpoints resolver.EtcdManualResolver.wp_Close v3.Client.wp_dialWithBalancer v3.wp_NewCluster v3.wp_NewKV v3.wp_NewLease v3.wp_NewWatcher v3.wp_NewAuth v3.wp_NewMaintenance v3.Client.wp_getTokenF v3.Client.wp_autoSync v3.Client.wp_Close credentials.wp_NewPerRPCCredentialBundle
+  EtcdGrove.newClient.wp_proofF context.wp_TODO context.wp_WithCancelTodo resolver.wp_New v3.Client.wp_SetEndpoints manual.Resolver.wp_Close v3.Client.wp_dialWithBalancer v3.wp_NewCluster v3.wp_NewKV v3.wp_NewLease v3.wp_NewWatcher v3.wp_NewAuth v3.wp_NewMaintenance v3.Client.wp_getTokenF v3.Client.wp_autoSync v3.Client.wp_Close credentials.wp_NewPerRPCCredentialBundle
 
 theorem v3.clientv3.wp_NewF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.clientv3.New.specF (GF := GF) (hG := hG) :=
@@ -1052,7 +1042,7 @@ theorem v3.clientv3.wp_NewF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
 
 theorem v3.wp_newClientO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.newClient.specO (GF := GF) (hG := hG) :=
-  EtcdGrove.newClient.wp_proofO context.wp_TODO context.wp_WithCancelTodo resolver.wp_New v3.Client.wp_SetEndpoints resolver.EtcdManualResolver.wp_Close v3.Client.wp_dialWithBalancer v3.wp_NewCluster v3.wp_NewKV v3.wp_NewLease v3.wp_NewWatcher v3.wp_NewAuth v3.wp_NewMaintenance v3.Client.wp_getTokenF v3.Client.wp_autoSync v3.Client.wp_Close credentials.wp_NewPerRPCCredentialBundle
+  EtcdGrove.newClient.wp_proofO context.wp_TODO context.wp_WithCancelTodo resolver.wp_New v3.Client.wp_SetEndpoints manual.Resolver.wp_Close v3.Client.wp_dialWithBalancer v3.wp_NewCluster v3.wp_NewKV v3.wp_NewLease v3.wp_NewWatcher v3.wp_NewAuth v3.wp_NewMaintenance v3.Client.wp_getTokenF v3.Client.wp_autoSync v3.Client.wp_Close credentials.wp_NewPerRPCCredentialBundle
 
 theorem v3.clientv3.wp_NewO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.clientv3.New.specO (GF := GF) (hG := hG) :=
@@ -1564,7 +1554,7 @@ theorem v3.watchGRPCStream.wp_serveWatchClient [go_etcd_io.etcd.server.v3.etcdse
 
 theorem v3.watchGRPCStream.wp_startBufWait [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watchGRPCStream.startBufWait.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.watchGRPCStream.startBufWait.wp_proof time.Time.wp_IsZero
+  EtcdGrove.watchGRPCStream.startBufWait.wp_proof _root_.Perennial.time.Time.wp_IsZero
 
 theorem v3.watcherStream.wp_resetBufWait [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watcherStream.resetBufWait.spec (GF := GF) (hG := hG) :=
@@ -1572,7 +1562,7 @@ theorem v3.watcherStream.wp_resetBufWait [go_etcd_io.etcd.server.v3.etcdserver.a
 
 theorem v3.watchGRPCStream.wp_recordBufWait [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watchGRPCStream.recordBufWait.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.watchGRPCStream.recordBufWait.wp_proof time.Time.wp_IsZero v3.blockLogger.wp_recordWait v3.watcherStream.wp_resetBufWait
+  EtcdGrove.watchGRPCStream.recordBufWait.wp_proof _root_.Perennial.time.Time.wp_IsZero v3.blockLogger.wp_recordWait v3.watcherStream.wp_resetBufWait
 
 theorem v3.watchGRPCStream.wp_serveSubstream [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watchGRPCStream.serveSubstream.spec (GF := GF) (hG := hG) :=

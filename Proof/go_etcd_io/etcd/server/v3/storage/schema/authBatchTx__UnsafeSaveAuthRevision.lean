@@ -5,6 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.authBatchTx__UnsafeSaveAuthRevision
 public import Spec.encoding.binary.bigEndian__PutUint64
+public import Perennial.Proof.encoding.binary.Base
 
 @[expose] public section
 
@@ -30,6 +31,10 @@ theorem schema.authBatchTx.UnsafeSaveAuthRevision.wp_proof
   intro atx t rev R Q
   unfold schema.authRevisionKey
   wp_start_folded as ⟨#Htx, HR, #HP⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨-, #Hbe, -⟩
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.authBatchTx.ty) (m := go!"UnsafeSaveAuthRevision")]
   wp_call
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
@@ -38,7 +43,7 @@ theorem schema.authBatchTx.UnsafeSaveAuthRevision.wp_proof
   wp_auto
   wp_apply (wp_slice_make2 (V := w8) (t := go.byte)) as %bs ⟨Hbs, -⟩
   · ipureintro; decide
-  wp_apply wp_bePutUint64 hP bs _ rev (by simp) $$ [$Hbs] as Hbs
+  wp_apply wp_bePutUint64 hP _ bs _ rev (by simp) $$ [$Hbs] as Hbs
   imod ownSlice_persist $$ Hbs with #Hbs
   (try wp_auto)
   wp_bind (App (App (App (Val #(methods t.ty _ t.v)) _) _) _)

@@ -65,7 +65,7 @@ theorem replica.Replica.Run.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
       events.Event.ToWriter.spec (GF := GF) (hG := hG)) :
     replica.Replica.Run.spec (GF := GF) (hG := hG) :=
   replica.Replica.Run.wp_proof ⟨wp_Debug, wp_Info, wp_Warn, wp_Error, wp_TCP_Send, wp_ToWriter,
-    assert.Assert.wp_proof, ipv4port.IPv4Port.String.wp, ipv4port.IPv4Port.String_ptr.wp,
+    assert.Assert.wp_proof, ipv4port.IPv4Port.String.wp,
     queue.Queue.Push.wp, queue.Queue.Pop.wp, time.NewTimer.wp, time.Timer.Reset.wp,
     time.Timer.Done.wp, time.Timer.SetState.wp, time.Timer.State.wp, log.Logs.Len.wp_proof,
     log.Logs.OpAt.wp_proof, log.Logs.ClientIDAt.wp_proof, log.Logs.RequestIDAt.wp_proof,

@@ -25,13 +25,11 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.Masterminds.semver.v3.Assumptions]
 
 theorem semver.Version.Minor.wp_proof : semver.Version.Minor.spec (GF := GF) (hG := hG) := by
-  intro v dq x
-  wp_start as Hv
+  intro v
+  wp_start
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
-  iapply HΦ $$ Hv
+  iapply HΦ
+  itrivial
 
 end proof
 

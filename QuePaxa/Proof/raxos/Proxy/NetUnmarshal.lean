@@ -120,8 +120,6 @@ theorem unmarshal_bounded : unmarshalB.spec (GF := GF) (hG := hG) := by
   · iPkgInit
   ihave #Hle := encoding.binary.isInit_access $$ Hbin
   icases Hle with ⟨#Hle, -⟩
-  wp_method_call
-  wp_call
   wp_auto
   wp_apply (encoding.binary.littleEndian.wp_Uint64 _ _ d1 [] (DFrac.own 1) Hd8) $$ [Hsl] as Hsl
   · simp only [List.append_nil]; iexact Hsl

@@ -174,7 +174,6 @@ theorem swift.Replica.stopDescs.wp_proofSpecD
       "Hb" ∷ ghostVar g.γb 1 (none : Option github_com.orcaman.concurrent_map.PinD) ∗ "r" ∷ r_ptr ↦ rp : IProp netDistGF) $$ [Hcd Hrd Hst Hfz HS Hb r HSS]
   · iframe
   wp_for HL
-  wp_method_call
   try wp_auto
   wp_apply (SwiftKitDeps.iterCbVP dm1 g.γdc
       (swift.descR x.γd) _ (swift.roundI g wgs_ptr))

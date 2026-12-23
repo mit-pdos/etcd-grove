@@ -3,8 +3,7 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swift/DepEqualsV.lean (
 -/
 /-
 `Dep(d1).Equals(d2)` on a value receiver (newDesc's `acceptFastAndSlowAck`, FINDING SWB-16;
-round 23, sv-swb): some Boolean, the lists kept. The proof is `Dep.Equals.wp_proofAny`'s
-(FastAckCallees.lean) without the receiver's load.
+round 23, sv-swb): some Boolean, the lists kept.
 -/
 module
 

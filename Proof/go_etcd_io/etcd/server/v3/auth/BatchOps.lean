@@ -21,7 +21,7 @@ def batchOps (ti : GoInterfaceOk) (Lk : AuthState → IProp GF → IProp GF)
         (k : Option (List w8)),
       {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownUser u ur ∗ RbA st (.putUser ur) ∗
           ⌜w.users ≠ .dels ∧ pwKnown k ur ∧ ur.roles.Pairwise go.GoStringLt ∧ 0 < ur.name.length ∧
-            ur.name.length ≤ backend.maxKeySize ∧ ∀ x ∈ ur.roles, utf8Valid x⌝ }}
+            ur.name.length ≤ backend.maxKeySize ∧ (userEncode ur).length < 2 ^ 48 ∧ ∀ x ∈ ur.roles, utf8Valid x⌝ }}
         (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #u))
       {{ RET #(); Lk (putUserRec st ur k) X ∗ Sw { w with users := .puts } ∗
           ownUser u ur }}) ∗
@@ -32,7 +32,7 @@ def batchOps (ti : GoInterfaceOk) (Lk : AuthState → IProp GF → IProp GF)
     □ (∀ (st : AuthState) (X : IProp GF) (r : Loc) (rr : RoleRec) (ps : auth.Role) (w : AuthSess),
       {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownRole r rr ∗ RbA st (.putRole rr.name rr) ∗
           ⌜w.roles ≠ .dels ∧ 0 < rr.name.length ∧ rr.name.length ≤ backend.maxKeySize ∧
-            rr.toRole = ps ∧ ps.Pairwise permLt⌝ }}
+            rr.toRole = ps ∧ ps.Pairwise permLt ∧ (roleEncode rr).length < 2 ^ 48⌝ }}
         (App (Val #(methods ti.ty go!"UnsafePutRole" ti.v)) (Val #r))
       {{ RET #(); Lk (putRole st rr.name ps) X ∗ Sw { w with roles := .puts } ∗ ownRole r rr }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (name : GoString) (w : AuthSess),

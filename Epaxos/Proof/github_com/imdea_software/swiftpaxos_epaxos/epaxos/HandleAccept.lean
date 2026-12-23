@@ -5,6 +5,7 @@ Accept's value (unless committed) and the reply (`replyAccept` → `SendMsg`) ca
 -/
 module
 
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Log
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.HandlePrepare
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Record
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.StartPhase1
@@ -251,7 +252,9 @@ theorem Replica.handleAccept.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasE
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply (wp_ep_Printf dlog.Logger.Printf.wp_proofDlog γ r rr i L p) $$ [$Hrr $Hfro]
+    ihave ⟨#Hlgf, -⟩ := fwRO_logger _ _ _ _ _ $$ Hfro
+    wp_auto
+    wp_apply wp_rPrintf dlog.Logger.Printf.wp_proofDlog γ rr i L p $$ [$Hfro]
     have hlow : m.ballot.slt (accW0 σ m).bal = true :=
       (slt_iff _ _).mpr (by rw [← Hyf.1]; exact Hif)
     rw [hAccept_eq, if_pos hlow]
@@ -289,7 +292,9 @@ theorem Replica.handleAccept.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasE
       inst_ptr ↦ p' ∗ ownInst γ i ⟨toN m.replica, toN m.inst⟩ p' w' ∗ l ↦ epaxos.Accept.mk m.leaderId m.replica m.inst m.ballot cs m.seq ds ∗ row ↦* ptrs.set (toN m.inst) p')
     with [inst Hy Hycmds Hydeps Hylb Hm Hcs Hds Hptrs] as ⟨%w', %evs, %Heq, inst, Hx, Hm, Hptrs⟩
   · -- committed already
-    wp_apply (wp_ep_Printf dlog.Logger.Printf.wp_proofDlog γ r rr i L p) $$ [$Hrr $Hfro]
+    ihave ⟨#Hlgf, -⟩ := fwRO_logger _ _ _ _ _ $$ Hfro
+    wp_auto
+    wp_apply wp_rPrintf dlog.Logger.Printf.wp_proofDlog γ rr i L p $$ [$Hfro]
     wp_join_done
     have hc : stGe (accW0 σ m).status stCOMMITTED = true :=
       (stGe_iff _ _).mpr (by rw [← Hyf.2.2.1]; exact Hif)

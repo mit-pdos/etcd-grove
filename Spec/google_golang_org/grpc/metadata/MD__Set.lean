@@ -25,14 +25,14 @@ variable [sem : go.Semantics]
 /-- `l.Set(k, vals...)` (`l` a `*MD` holding the map `md`; a key with no upper-case letter, which grpc's
 `strings.ToLower` leaves unchanged; `vals` not empty): `md[k] = vals` (grpc returns at once on no values). -/
 abbrev metadata.MD.Set.spec : Prop :=
-  ∀ (l : Loc) (dl : DFrac) (md : GoMap) (m : GMap GoString GoSlice) (k : GoString) (vals : GoSlice)
+  ∀ (md : GoMap) (m : GMap GoString GoSlice) (k : GoString) (vals : GoSlice)
     (dq : DFrac) (vs : List GoString),
   metadata.lowerKey k → vs ≠ [] →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata ∗ l ↦{dl} md ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata ∗
       md ↦$ m ∗ vals ↦*{dq} vs }}
-    (App (App (Val (l @!! go.GoType.PointerType google_golang_org.grpc.metadata.MD.ty @!! go!"Set"))
+    (App (App (Val (md @!! google_golang_org.grpc.metadata.MD.ty @!! go!"Set"))
       (Val #k)) (Val #vals))
-  {{ RET #(); l ↦{dl} md ∗ md ↦$ (<[k := vals]> m) ∗ vals ↦*{dq} vs }}
+  {{ RET #(); md ↦$ (<[k := vals]> m) ∗ vals ↦*{dq} vs }}
 
 end spec
 

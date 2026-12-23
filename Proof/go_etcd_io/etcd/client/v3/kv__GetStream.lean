@@ -80,9 +80,6 @@ theorem kv.GetStream.wp_proof
   wp_apply (OpGet.wp_proofRes wp_NewOp key opts_sl opts R) $$ [$HR] as %opv ⟨#Hat, HR⟩
   · iframe #; ipureintro; exact Hnp
   try wp_auto
-  try wp_method_call
-  try wp_call
-  try wp_auto
   wp_apply wp_toRangeRequest opv (opGetModel key opts) $$ [] as %r ⟨%req, Hr, #Hk, #He, %Hreq⟩
   · iframe #; ipureintro; exact Ht
   obtain ⟨Hreq, Hunk⟩ := Hreq

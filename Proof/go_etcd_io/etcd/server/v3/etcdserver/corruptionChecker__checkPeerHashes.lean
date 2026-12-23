@@ -14,7 +14,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__handl
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Int
 public import Spec.go_uber_org.zap.String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Proof.fmt.SprintfPure
 
 @[expose] public section
@@ -106,7 +106,7 @@ theorem corruptionChecker.checkPeerHashes.wp_proof
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
-    (hIDStringP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringP : types.ID.String.spec (GF := GF) (hG := hG))
     (wp_Sprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG)) :
     corruptionChecker.checkPeerHashes.spec (GF := GF) (hG := hG) := by
   intro V cm hz lh sl ps
@@ -152,12 +152,12 @@ theorem corruptionChecker.checkPeerHashes.wp_proof
       wp_if_destruct
       · (try wp_auto)
         wp_apply hZInt as %f1 -
-        wp_apply hIDStringP $$ [leaderID] as %s1 ⟨leaderID, -⟩
-        · iframe #; iframe leaderID
+        (try wp_auto)
+        wp_apply hIDStringP as %s1 -
         wp_apply hZString as %f2 -
         iStructNamed peerInfo
-        wp_apply hIDStringP $$ [] as %s2 -
-        · iframe #
+        (try wp_auto)
+        wp_apply hIDStringP as %s2 -
         wp_apply hZString as %f3 -
         wp_apply hZString as %f4 -
         wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2, f3, f4]
@@ -223,12 +223,12 @@ theorem corruptionChecker.checkPeerHashes.wp_proof
           $$ [$Hasl] as %rs -
         (try wp_auto)
         wp_apply hZInt as %f1 -
-        wp_apply hIDStringP $$ [leaderID] as %s1 ⟨leaderID, -⟩
-        · iframe #; iframe leaderID
+        (try wp_auto)
+        wp_apply hIDStringP as %s1 -
         wp_apply hZString as %f2 -
         iStructNamed peerInfo
-        wp_apply hIDStringP $$ [] as %s2 -
-        · iframe #
+        (try wp_auto)
+        wp_apply hIDStringP as %s2 -
         wp_apply hZString as %f3 -
         wp_apply hZString as %f4 -
         wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2, f3, f4]

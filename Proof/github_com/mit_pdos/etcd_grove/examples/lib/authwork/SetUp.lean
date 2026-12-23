@@ -138,7 +138,7 @@ theorem SetUp.wp_proof
       (try wp_auto)
       have hk : keyOfK x w go!"d" ∈ setupKeys := by
         unfold setupKeys; exact List.mem_flatMap.2 ⟨w, hwm, List.mem_map.2 ⟨x, hxm, rfl⟩⟩
-      wp_apply (h_client_Put_on cl api conn ep s E ρ cid mid cctx none cd (keyOfK x w go!"d")
+      wp_apply (h_client_Put_on api conn ep s E ρ cid mid cctx none cd (keyOfK x w go!"d")
           go!"setup" slice.nil (fun _ => iprop(True)) []
           (opSizeOk_opPutModel (K := 2 ^ 28) (E := 0) (V := 2 ^ 28) (optsKeep_nil _ _ _)
             ((show ∀ k ∈ setupKeys, k.length ≤ 2 ^ 28 by decide) _ hk) (by decide) (by decide)))

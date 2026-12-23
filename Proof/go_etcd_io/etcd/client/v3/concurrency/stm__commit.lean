@@ -40,8 +40,6 @@ theorem stm.commit.wp_proof (hPuts : writeSet.puts.spec (GF := GF) (hG := hG)) :
   iunfold stmWsetOwn at Hws
   icases Hws with ⟨%wm, %wsMap, Hwf, Hwm, #Hwrites⟩
   wp_auto
-  wp_method_call
-  wp_auto
   wp_apply hPuts wm (DFrac.own 1) pfx wsMap st.writes $$ [$Hpkg $Hwm $Hwrites] as %osl ⟨Hwm, %os, %ops, #Hos, %Hops⟩
   ihave Hrs : stmRsetOwn pfx b st.reads $$ [Hrf Hrm]
   · iunfold stmRsetOwn; iexists rm, rsMap; iframe; iframe Hreads

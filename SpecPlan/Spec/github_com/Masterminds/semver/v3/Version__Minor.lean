@@ -29,10 +29,10 @@ variable [package_sem : github_com.Masterminds.semver.v3.Assumptions]
 
 /-- The version's minor number. -/
 def Version.Minor.spec : Prop :=
-  ∀ (v : Loc) (a : SemVer),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 ∗ verAt v a }}
-    (App (Val (v @!! go.GoType.PointerType github_com.Masterminds.semver.v3.Version.ty @!! go!"Minor")) (Val #()))
-  {{ RET #(a.minor); True }}
+  ∀ (x : github_com.Masterminds.semver.v3.Version),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 }}
+    (App (Val (x @!! github_com.Masterminds.semver.v3.Version.ty @!! go!"Minor")) (Val #()))
+  {{ RET #((verOf x).minor); True }}
 
 end spec
 end Semver

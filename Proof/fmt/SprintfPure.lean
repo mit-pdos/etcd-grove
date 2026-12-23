@@ -1,10 +1,12 @@
 /-
-`fmt.Sprintf` of arguments that call no method (`nil`, a `bool`, a value of a predeclared integer
-type, a `string`): Perennial's spec of the real `Sprintf` (`fmt.Sprintf.spec`, real `fmt` stage 1,
-perennial#671) with the arguments given as a pure list (`fmt.PureArgs`) and the output computed
-(`fmt.render`), and the tactics that discharge its side conditions on a literal format
-(Perennial's `fmt_encode`, `fmt_fits`, `fmt_pure`, `fmt_noquote`; this file's own copies of `PureArgs` and the tactics went to Perennial with `fmt-stage15`). For the callers that format only such values (2026-11-24; until then
-they used `fmt.wp_Sprintf_argsWf`, over the trusted model of `Sprintf`).
+This file specializes Perennial's `fmt.Sprintf.spec` to arguments that call no method
+(`fmt.PureArgs`). These include `nil`, booleans, integers and strings, including named types that
+satisfy `fmt.NoMethodType`. The result is computed by `fmt.render`.
+
+For literal formats, Perennial's `fmt_encode`, `fmt_fits`, `fmt_pure` and `fmt_noquote` discharge
+the side conditions. The tactics and `PureArgs` moved to Perennial with `fmt-stage15`.
+Since 2026-11-24 (perennial#671), callers use the translated `Sprintf`. Earlier proofs used
+`fmt.wp_Sprintf_argsWf` over the trusted model.
 -/
 module
 
@@ -33,8 +35,10 @@ theorem fmt.PureArgs.cons_of {x : GoInterface} {a : _root_.Perennial.fmt.Arg}
   cases h1 with
   | nil_ _ _ _ => exact .nil_ _ _ h2
   | bool b _ _ _ => exact .bool b _ _ h2
+  | boolArg x b _ _ hx _ => exact .boolArg x b _ _ hx h2
   | int x z _ _ hx _ => exact .int x z _ _ hx h2
   | str s _ _ _ => exact .str s _ _ h2
+  | strArg x s _ _ hx _ => exact .strArg x s _ _ hx h2
 
 /-- Every argument is `nil` or one that calls no method (`fmt.PureArgs`), as `fmt.ArgsWf` has it
 for the trusted model's premise. -/
@@ -59,7 +63,8 @@ theorem fmt.PureArgs.dirOk_v {xs : List GoInterface} {args : List _root_.Perenni
     ∀ a ∈ args, _root_.Perennial.fmt.DirOk none _root_.Perennial.fmt.verb_v a := by
   induction h with
   | nil => simp
-  | nil_ _ _ _ ih | bool _ _ _ _ ih | int _ _ _ _ _ _ ih | str _ _ _ _ ih =>
+  | nil_ _ _ _ ih | bool _ _ _ _ ih | boolArg _ _ _ _ _ _ ih | int _ _ _ _ _ _ ih
+  | str _ _ _ _ ih | strArg _ _ _ _ _ _ ih =>
     simp only [List.mem_cons, forall_eq_or_imp]
     refine ⟨?_, ih⟩
     simp [_root_.Perennial.fmt.DirOk, _root_.Perennial.fmt.ZeroWidthOk]

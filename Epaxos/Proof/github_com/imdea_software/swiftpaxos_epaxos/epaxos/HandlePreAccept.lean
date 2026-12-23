@@ -4,6 +4,7 @@
 -/
 module
 
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Log
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.StartPhase1
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Ballot
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Log
@@ -165,7 +166,9 @@ theorem Replica.startRecoveryForInstance.wp_proof [ExtSemantics clockExt] [Clock
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply (wp_ep_Printf hP γ r rr i L p) $$ [$Hrr $Hfro]
+    ihave ⟨#Hlgf, -⟩ := fwRO_logger _ _ _ _ _ $$ Hfro
+    wp_auto
+    wp_apply wp_rPrintf hP γ rr i L p $$ [$Hfro]
     rw [hres]
     ihave Hidle := outsOk_idle (GF := GF) γ i [] (fun o ho => by simp at ho) $$ Houts
     ihave Hins := Hclose $$ %ptr %(some w) [Hptrs] [Hy Hydeps Hylb]

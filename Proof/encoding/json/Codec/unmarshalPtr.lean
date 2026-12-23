@@ -47,16 +47,12 @@ theorem unmarshalPtr.wp_proof [HasExt reflectExt] (wp_isNull : isNull.spec (GF :
     rw [hn]
     try simp only [↓reduceIte]
     wp_auto
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Type")]
-    wp_call
     try wp_auto
     wp_apply reflect.Value.wp_Type pv (by rw [hflag]; exact indirFlag_ne) (by rw [hflag]; exact indirFlag_512)
     rw [htyp]
     wp_apply reflect.wp_Zero.2 (V := Loc) (T := go.PointerType T) (u := go.PointerType T) 22 1
       (kindOf_pointer T) (directIfaceN_pointer T) (by simp [go.isInterfaceType])
       (by simp [go.isUntypedNil])
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Set")]
-    wp_call
     try wp_auto
     wp_apply reflect.Value.wp_Set_reflElem_ptr pv T q p0 null _ hpv rfl hid $$ [$Hq] as Hq
     try wp_auto
@@ -75,8 +71,6 @@ theorem unmarshalPtr.wp_proof [HasExt reflectExt] (wp_isNull : isNull.spec (GF :
   · -- not null: a nil `*q` gets a new `T`, then `*T`'s `JSONModelUnmarshal`
     try simp only [Bool.false_eq_true, ↓reduceIte]
     wp_auto
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"IsNil")]
-    wp_call
     try wp_auto
     wp_apply reflect.Value.wp_IsNil_reflElem_ptr pv T q (DFrac.own 1) p0 hpv $$ [$Hq] as Hq
     by_cases hp0 : p0 = null
@@ -84,8 +78,6 @@ theorem unmarshalPtr.wp_proof [HasExt reflectExt] (wp_isNull : isNull.spec (GF :
       unfold ptrDec
       simp only [↓reduceIte, decide_true]
       wp_auto
-      rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Type")]
-      wp_call
       try wp_auto
       wp_apply reflect.Value.wp_Type pv (by rw [hflag]; exact indirFlag_ne) (by rw [hflag]; exact indirFlag_512)
       rw [htyp]; unfold go.tok
@@ -95,14 +87,10 @@ theorem unmarshalPtr.wp_proof [HasExt reflectExt] (wp_isNull : isNull.spec (GF :
       try simp only [tok_fold]
       wp_apply reflect.wp_New (V := V) (T := T) as %p Hp
       try wp_auto
-      rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Set")]
-      wp_call
       try wp_auto
       wp_apply reflect.Value.wp_Set_reflElem_ptr pv T q null p _ hpv rfl hid $$ [$Hq] as Hq
       ispecialize Hdec $$ %p Hp
       try wp_auto
-      rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Interface")]
-      wp_call
       try wp_auto
       wp_apply reflect.Value.wp_Interface_reflElem_ptr pv T q (DFrac.own 1) p hpv $$ [$Hq] as Hq
       try wp_auto
@@ -124,8 +112,6 @@ theorem unmarshalPtr.wp_proof [HasExt reflectExt] (wp_isNull : isNull.spec (GF :
     · unfold ptrDec
       simp only [hp0, ↓reduceIte, decide_false]
       wp_auto
-      rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Interface")]
-      wp_call
       try wp_auto
       wp_apply reflect.Value.wp_Interface_reflElem_ptr pv T q (DFrac.own 1) p0 hpv $$ [$Hq] as Hq
       try wp_auto
@@ -147,16 +133,12 @@ theorem unmarshalPtr.wp_proof [HasExt reflectExt] (wp_isNull : isNull.spec (GF :
   · -- null: `*q` set to nil
     try simp only [↓reduceIte]
     wp_auto
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Type")]
-    wp_call
     try wp_auto
     wp_apply reflect.Value.wp_Type pv (by rw [hflag]; exact indirFlag_ne) (by rw [hflag]; exact indirFlag_512)
     rw [htyp]
     wp_apply reflect.wp_Zero.2 (V := Loc) (T := go.PointerType T) (u := go.PointerType T) 22 1
       (kindOf_pointer T) (directIfaceN_pointer T) (by simp [go.isInterfaceType])
       (by simp [go.isUntypedNil])
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Set")]
-    wp_call
     try wp_auto
     wp_apply reflect.Value.wp_Set_reflElem_ptr pv T q p0 null _ hpv rfl hid $$ [$Hq] as Hq
     try wp_auto
