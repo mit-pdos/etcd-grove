@@ -26,13 +26,14 @@ theorem wp_fsync_copy (f : Loc) (fd : w64) (path : GoString) (d : OsFd) (P : Lis
     ((⌜err = interface.nil⌝ ∗ ∃ (m : OsMeta) (file : List w8),
        osMeta d.ino (DFrac.own 1) m.synced ∗ osBytes d.ino 0 (DFrac.own 1) (file.map durB) ∗
        ⌜io.cpOk m ∧ file.length = m.size ∧ P file⌝) ∨
-     (⌜err ≠ interface.nil⌝ ∗ io.copyDst d.ino P)) }} := by
-  iintro %Φ ⟨#Hinv, Hfile, Hfd, Hdst⟩ HΦ
+     (⌜err ≠ interface.nil⌝ ∗ fmtErrorOkOrNil err ∗ io.copyDst d.ino P)) }} := by
+  wp_start as ⟨#Hinv, Hfile, Hfd, Hdst⟩
   ihave ⟨%m, %bs, Hm, Hb, %h⟩ := io.copyDst_elim d.ino P $$ Hdst
   obtain ⟨hm, hl, hp⟩ := h
-  wp_apply go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proof os.File.Sync.wp_proof
+  wp_auto
+  wp_apply os.File.Sync.wp_proof
     f fd path (DFrac.own 1) (DFrac.own 1) d m 0 bs (m.covers_whole hl)
-    $$ [$Hinv $Hfile $Hfd $Hm $Hb] as %err ⟨Hfile, Hfd, Hres⟩
+    $$ [$Hinv $Hfile $Hfd $Hm $Hb] as %err ⟨Hfile, Hfd, Hres, Herr⟩
   iapply HΦ
   iframe Hfile Hfd
   icases Hres with (⟨%he, Hm, Hb⟩ | ⟨%he, Hm, Hb⟩)
@@ -44,7 +45,7 @@ theorem wp_fsync_copy (f : Loc) (fd : w64) (path : GoString) (d : OsFd) (P : Lis
     ipureintro
     exact ⟨hm, by rw [List.length_map, hl], hp⟩
   · iright
-    iframe %he
+    iframe %he Herr
     iapply io.copyDst_intro d.ino P m bs hm hl hp $$ [$Hm $Hb]
 
 end Perennial.EtcdGrove.backend.SnapshotPipe

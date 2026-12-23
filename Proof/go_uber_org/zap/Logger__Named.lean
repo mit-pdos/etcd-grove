@@ -29,6 +29,60 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.go_uber_org.zap.Assumptions]
 
+/-- With an empty initial name, Named sets the name to exactly the supplied
+segment. In particular, a fresh logger named "client" still meets clientCfgOk. -/
+theorem zap.Logger.Named.wp_proofEmpty (l : Loc) (s : GoString) (hs : s.length < 2 ^ 40) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zapLoggerOk l ∗
+        l.[go_uber_org.zap.Logger, go!"name"] ↦□ go!"" }}
+      (App (Val (l @!! go.GoType.PointerType zap.Logger.ty @!! go!"Named")) (Val #s))
+    {{ (l' : Loc), RET #l'; zapLoggerOk l' ∗ l'.[go_uber_org.zap.Logger, go!"name"] ↦□ s }} := by
+  wp_start as ⟨#Hok, #Hempty⟩
+  ihave #Horig := Hok
+  unfold zapLoggerOk zap.nopLogger zap.nopLoggerB
+  icases Hok with ⟨%Hnn, #⟨#Hcore, #Hdev, #Hac, #Hpan, #Hfat, ⟨%nm, #Hname, %Hnm⟩, ⟨%c, #Hclk⟩,
+    ⟨%eo, #Heo⟩, ⟨%ast, #Hast⟩, ⟨%k, #Hk⟩⟩⟩
+  icombine Hname Hempty gives %hn
+  ihave #Hl : (typedPointsto l (go_uber_org.zap.Logger.mk
+      (interface.mkOk go_uber_org.zap.zapcore.nopCore.ty #go_uber_org.zap.zapcore.nopCore.mk)
+      false false GoInterface.nil GoInterface.nil nm eo ast k
+      (interface.mkOk go_uber_org.zap.zapcore.systemClock.ty #c)) DFrac.discard : IProp GF) $$ []
+  · iapply typedPointsto_combine _ _ _ Hnn
+    simp only [TypedPointsto.typedPointstoDef]
+    iframe #
+  wp_auto
+  wp_if_destruct
+  · -- `s == ""`: the logger itself
+    iapply HΦ
+    iframe Horig Hempty
+  -- `log.clone()`
+  wp_method_call
+  wp_call
+  wp_auto
+  ihave %HnnC := typedPointsto_not_null _ _ _ $$ clone
+  iStructNamedSuffix clone "C"
+  ipersist coreC
+  ipersist developmentC
+  ipersist addCallerC
+  ipersist onPanicC
+  ipersist onFatalC
+  ipersist clockC
+  ipersist errorOutputC
+  ipersist addStackC
+  ipersist callerSkipC
+  iapply wp_fupd
+  wp_if_destruct
+  ipersist nameC
+  imodintro
+  iapply HΦ
+  iframe nameC
+  isplitr
+  · ipureintro; exact HnnC
+  imodintro
+  iframe #
+  ipureintro
+  exact ⟨hs, c, trivial⟩
+  exact absurd hn Hif
+
 theorem zap.Logger.Named.wp_proof
     (wp_Join : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG)) :
     zap.Logger.Named.spec (GF := GF) (hG := hG) := by
