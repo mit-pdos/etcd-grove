@@ -228,7 +228,8 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
   `ccResolverWrapper.addrs` is nil until a state is reported. A wait-for-ready RPC that ends with its context
   says `latest balancer error: ...`, as grpc-go's. Known difference: with round_robin and no address grpc-go
   says `no children to pick from`, where the model gives pick_first's text. Evidence: `grpcdifftest`'s
-  `TestResolverError*` (`Invoke` and `NewStream`; run on both sides by `run.sh`, in `etc/gates.sh`).
+  `TestResolverError*` (`Invoke` and `NewStream`) and `examples/axiomcx/resolverbuild`, both run on both sides by
+  `run.sh`, in `etc/gates.sh`.
 
 - **A receive after a refused message** (2026-12-22; `readUnread`, `model_transport.go`): grpc-go refuses a
   message over the receive limit after reading its 5-byte header only (`rpc_util.go:796-798`), so the next
