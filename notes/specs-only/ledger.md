@@ -67032,6 +67032,7 @@ The generated v3rpc package dependencies change the fingerprint of
 v3rpc.logUnaryRequestStats.implOk in the baseline and eight collections.
 The declaration and the three closed dependency sets are unchanged.
 Coordinator E confirmed coverage in #102 comment 7992734041.
+
 ### 2026-12-23, #102 item 2, Snapshot stream registrations
 
 PerTypeSnapshotLinked registers the existing request and response models.
@@ -67104,20 +67105,6 @@ consistent index and term (1,1) and published WAL. The rule permits an
 error return. It still takes the same checksum implementation contracts
 as saveDB and a complete input image. It does not prove that a client EOF
 identifies a complete stream, or cover restart or crashes during restore.
-### 2026-12-23, #102 item 2, Snapshot handler and offline restore
-
-The server Snapshot proof covers the maintenance handler and its
-authorization check. RestoreSavedLinked combines the server completion
-and client save for the same list of responses. For one voter with no
-removed IDs it carries the saved file through saveDB. The proof keeps
-the WAL step explicit and assumes the stream model lookups and the
-connection between completion and successful receipt. It makes no
-claim about a partial stream ending with EOF.
-
-The generated v3rpc package dependencies change the fingerprint of
-v3rpc.logUnaryRequestStats.implOk in the baseline and eight collections.
-The declaration and the three closed dependency sets are unchanged.
-Coordinator E confirmed coverage in #102 comment 7992734041.
 
 ### 2026-12-23, #102 item 2, comparison after the full restore
 
