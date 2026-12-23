@@ -859,6 +859,7 @@ PROJECTS = [
             "go.etcd.io/etcd/client/v3/mirror",
             # Snapshot download and publication (#102 item 2).
             "go.etcd.io/etcd/client/v3/snapshot",
+            "go.etcd.io/etcd/etcdutl/v3/snapshot",
             # #102 item 1. KV request conversions in the gRPC proxy.
             "go.etcd.io/etcd/server/v3/proxy/grpcproxy",
             # with bodies (client/v3/experimental/recipes.toml): barrier, double barrier, queue,

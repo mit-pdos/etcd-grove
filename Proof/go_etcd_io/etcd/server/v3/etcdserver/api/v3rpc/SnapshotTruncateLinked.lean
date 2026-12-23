@@ -53,7 +53,7 @@ def seekImageResult (db : Loc) (fd : w64) (name : GoString) (d : OsFd)
 returned offset can be used to remove exactly the trailer. -/
 theorem RestoreInput.wp_seekEndTruncate (s : RestoreInput D T digest file)
     (db : Loc) (fd : w64) (name : GoString) (d : OsFd) (o : w64)
-    (hfd : 0 ≤ fd.toInt) (hwr : d.writable = true) (hfit : file.length ≤ 0xffffffff000) :
+    (hfd : 0 ≤ fd.toInt) (hwr : d.writable = true) :
     {{ osInv (GF := GF) ∗ os.ownFile db fd name (DFrac.own 1) ∗ os.ownOff db o ∗
         osFd fd (DFrac.own 1) d ∗ copiedImage d.ino file }}
       (App (App (Val (db @!! go.GoType.PointerType os.File.ty @!! go!"Seek")) (Val #(W64 0)))
@@ -61,7 +61,7 @@ theorem RestoreInput.wp_seekEndTruncate (s : RestoreInput D T digest file)
     {{ (off : w64) (err : GoInterface), RET (PairV #off #err);
         seekImageResult db fd name d file o off err }} := by
   iintro %Φ ⟨#Hinv, Hd, Ho, Hfd, Himg⟩ HΦ
-  wp_apply s.wp_seekEnd db fd name d o hfd hfit $$ [Hd Ho Hfd Himg]
+  wp_apply s.wp_seekEnd db fd name d o hfd $$ [Hd Ho Hfd Himg]
     as %off %err ⟨Hd, Hfd, Himg, Hr⟩
   · iframe Hinv Hd Ho Hfd Himg
   iapply HΦ
@@ -87,7 +87,7 @@ theorem RestoreInput.wp_copySeekTruncate [go.BasicIntoValInj] (s : RestoreInput 
     (src : Loc) (sf : w64) (path : GoString) (r : OsFd)
     (qm qb : DFrac) (m : OsMeta) (bs : List ByteG)
     (hwr : d.writable = true) (hrd : r.readable = true) (hfd : 0 ≤ fd.toInt) (hsf : 0 ≤ sf.toInt)
-    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file) (hfit : file.length ≤ 0xffffffff000) :
+    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file) :
     {{ osInv (GF := GF) ∗ isPkgInit (PROP := IProp GF) pkg_id.os ∗
        os.ownFile db fd name (DFrac.own 1) ∗ osFd fd (DFrac.own 1) d ∗ os.ownOff db (W64 0) ∗
        trFile d.ino True ∗ os.ownFile src sf path (DFrac.own 1) ∗ osFd sf (DFrac.own 1) r ∗
@@ -108,7 +108,7 @@ theorem RestoreInput.wp_copySeekTruncate [go.BasicIntoValInj] (s : RestoreInput 
             WP (App (App (Val (db @!! go.GoType.PointerType os.File.ty @!! go!"Seek"))
               (Val #(W64 0))) (Val #(W64 2))) {{ Ψ }})) }} := by
   iintro %Φ ⟨#Hinv, #Hos, Hd, Hfd, Ho, Htr, Hs, Hsf, Hso, Hm, Hb⟩ HΦ
-  wp_apply (wp_copyImage db fd name d src sf path r qm qb m bs hwr hrd hfd hsf hbs he hfit)
+  wp_apply (wp_copyImage db fd name d src sf path r qm qb m bs hwr hrd hfd hsf hbs he)
     $$ [Hd Hfd Ho Htr Hs Hsf Hso Hm Hb] as %n %err
       ⟨Hd, Hfd, Hs, Hsf, Hm, Hb, %od, %os', Ho, Hso, Hr⟩
   · iframe; iframe #
@@ -122,7 +122,7 @@ theorem RestoreInput.wp_copySeekTruncate [go.BasicIntoValInj] (s : RestoreInput 
   iright
   iframe %he
   iintro %Ψ HΨ
-  iapply (s.wp_seekEndTruncate db fd name d od hfd hwr hfit) $$ [Hd Ho Hfd Himg] HΨ
+  iapply (s.wp_seekEndTruncate db fd name d od hfd hwr) $$ [Hd Ho Hfd Himg] HΨ
   iframe Hinv Hd Ho Hfd Himg
 
 end Perennial.EtcdGrove.backend.SnapshotPipe
