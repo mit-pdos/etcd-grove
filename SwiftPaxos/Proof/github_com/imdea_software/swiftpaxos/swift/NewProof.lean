@@ -224,7 +224,6 @@ theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
   · ipureintro; rfl
   iintro %sl3 ⟨-, -⟩
   wp_auto
-  wp_auto
   wp_apply wp_Println $$ [$Hlg]
   -- the shared state: `ballot`'s quarters (ballotL, the reply goroutine), `recover`, `delivered`
   icases (typedPointsto_half_split _ _ _).1 $$ Fballot with ⟨Fballot, Fb2⟩

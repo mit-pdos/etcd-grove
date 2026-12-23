@@ -205,9 +205,7 @@ theorem swift.Replica.run.wp_proof (X : Type)
     wp_auto_lc 2
     -- the clients' acceptor
     wp_apply wp_fork $$ [Hserve]
-    · wp_method_call
-      wp_auto
-      wp_apply wp_wait rr γ γc γm γw N me a $$ [$HisR $Hserve]
+    · wp_apply wp_wait rr γ γc γm γw N me a $$ [$HisR $Hserve]
       · iPkgInit
       itrivial
     -- the loop's invariant
