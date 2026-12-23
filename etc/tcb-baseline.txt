@@ -79,6 +79,7 @@ axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom RangeRequest.String.implOk 1451454332319665555
+axiom Sha256Stream.streaming 14488669428250968059
 axiom addrClaim 2856782305012976628
 axiom addrUnclaimed 2113359852581772199
 axiom apimeta.GetItemsPtr.implOk 1115638559231312814
@@ -290,6 +291,7 @@ axiom rand.Float64.implOk 7655886293047999035
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.Append.wp_proof 968146192396691782
 axiom reflect.Copy.implOk 15604390308130032166
+axiom reflect.DeepEqual.implOk_bytes32 17163276794450015313
 axiom reflect.DeepEqual.implOk_k8s 16135113115603229125
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom reflect.MakeSlice.wp_proof 6066369036520123850
@@ -536,6 +538,9 @@ opaque Perennial.syscall.Faccessat.impl
 opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
+opaque Sha256Stream.newImpl
+opaque Sha256Stream.sumImpl
+opaque Sha256Stream.writeImpl
 opaque apply.backendUnderQuota
 opaque auth.roleEncode
 opaque auth.userEncode
