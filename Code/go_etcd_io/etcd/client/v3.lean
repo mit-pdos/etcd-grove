@@ -140,6 +140,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   canceledByCaller_unfold : FuncUnfold canceledByCaller [] canceledByCaller.impl
   NewCluster_unfold : FuncUnfold NewCluster [] NewCluster.impl
   OpCompact_unfold : FuncUnfold OpCompact [] OpCompact.impl
+  WithCompactPhysical_unfold : FuncUnfold WithCompactPhysical [] WithCompactPhysical.impl
   FromCompare_unfold : FuncUnfold FromCompare [] FromCompare.impl
   Compare_unfold : FuncUnfold Compare [] Compare.impl
   Value_unfold : FuncUnfold Value [] Value.impl
@@ -369,6 +370,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.canceledByCaller_unfold
   Assumptions.NewCluster_unfold
   Assumptions.OpCompact_unfold
+  Assumptions.WithCompactPhysical_unfold
   Assumptions.FromCompare_unfold
   Assumptions.Compare_unfold
   Assumptions.Value_unfold
