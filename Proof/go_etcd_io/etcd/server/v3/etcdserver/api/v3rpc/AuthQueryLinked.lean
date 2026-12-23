@@ -28,6 +28,28 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-! The decoded requests, as `EtcdServer`'s queries take them. -/
+
+theorem authUserGetRecv_ro (r : Loc) (x : AuthUserGetReqC) :
+    authUserGetReqRoC (GF := GF) r x ⊢ ∃ c, authUserGetReqRoC r c ∗ ⌜c.name = x.name⌝ := by
+  iintro #H; iexists x; iframe H; ipureintro; rfl
+
+theorem authUserListRecv_ro (r : Loc) (x : AuthUserListReqC) :
+    authUserListReqRoC (GF := GF) r x ⊢ ∃ c, authUserListReqRoC r c := by
+  iintro #H; iexists x; iexact H
+
+theorem authRoleGetRecv_ro (r : Loc) (x : AuthRoleGetReqC) :
+    authRoleGetReqRoC (GF := GF) r x ⊢ ∃ c, authRoleGetReqRoC r c ∗ ⌜c.role = x.role⌝ := by
+  iintro #H; iexists x; iframe H; ipureintro; rfl
+
+theorem authRoleListRecv_ro (r : Loc) (x : AuthRoleListReqC) :
+    authRoleListReqRoC (GF := GF) r x ⊢ ∃ c, authRoleListReqRoC r c := by
+  iintro #H; iexists x; iexact H
+
+theorem authStatusRecv_ro (r : Loc) (x : AuthStatusReqC) :
+    authStatusReqRoC (GF := GF) r x ⊢ ∃ c, authStatusReqRoC r c := by
+  iintro #H; iexists x; iexact H
+
 /-- **etcd's `UserGet`, as the service runs it** (#102 item 5). -/
 theorem etcd_userGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -44,8 +66,7 @@ theorem etcd_userGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     iapply (EtcdServer.wp_UserGet s ctx r x.name P Q) $$ [HP] HΦ
     iframe # HP
   · intro r x
-    change EtcdPb.authUserGetReqRoC r x ⊢ _
-    iintro #H; iexists x; iframe H; ipureintro; rfl
+    exact authUserGetRecv_ro r x
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrUserGet, apply.irrEmpty]
@@ -103,8 +124,7 @@ theorem etcd_userListHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     iapply (EtcdServer.wp_UserList s ctx r P Q) $$ [HP] HΦ
     iframe # HP
   · intro r x
-    change EtcdPb.authUserListReqRoC r x ⊢ _
-    iintro #H; iexists x; iexact H
+    exact authUserListRecv_ro r x
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrUserList, apply.irrEmpty]
@@ -162,8 +182,7 @@ theorem etcd_roleGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     iapply (EtcdServer.wp_RoleGet s ctx r x.role P Q) $$ [HP] HΦ
     iframe # HP
   · intro r x
-    change EtcdPb.authRoleGetReqRoC r x ⊢ _
-    iintro #H; iexists x; iframe H; ipureintro; rfl
+    exact authRoleGetRecv_ro r x
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrRoleGet, apply.irrEmpty]
@@ -221,8 +240,7 @@ theorem etcd_roleListHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     iapply (EtcdServer.wp_RoleList s ctx r P Q) $$ [HP] HΦ
     iframe # HP
   · intro r x
-    change EtcdPb.authRoleListReqRoC r x ⊢ _
-    iintro #H; iexists x; iexact H
+    exact authRoleListRecv_ro r x
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrRoleList, apply.irrEmpty]
@@ -280,8 +298,7 @@ theorem etcd_authStatusHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     iapply (EtcdServer.wp_AuthStatus s ctx r P Q) $$ [HP] HΦ
     iframe # HP
   · intro r x
-    change EtcdPb.authStatusReqRoC r x ⊢ _
-    iintro #H; iexists x; iexact H
+    exact authStatusRecv_ro r x
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrAuthStatus, apply.irrEmpty]
