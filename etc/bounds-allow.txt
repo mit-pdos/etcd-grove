@@ -243,6 +243,14 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunMo
 # for each endpoint (RunHealth.wp_proof, as RunMaint). Boot fixes it from etcdThreads as above.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunHealth\.lean$ decl=^RunHealth\.spec$
 
+# (#102, 2026-12-23) RunLocks.wp_proofSessions passes the client machine's bound to newClient.
+# AdequacyClient discharges it from etcdThreads at boot, as for RunHealth.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunLocks\.lean$ decl=^RunLocks\.spec$
+
+# (#102, 2026-12-23) RunRecipes.wp_proofSessions passes the client machine's bound to newClient.
+# AdequacyClient discharges it from etcdThreads at boot, as for RunHealth.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunRecipes\.lean$ decl=^RunRecipes\.spec$
+
 # (N10a, 2026-11-26) the watch workload's machine programs over the logic's thread bound
 # (`threadBound GF ≤ 2 ^ 30`): `newClient` (NewClients', the line above), `RunWatch` (the orchestrator), `remoteWriters`,
 # `reportAll` and `CallAll` (one goroutine per writer: `sync.tokJoinL`'s wait group counter). Discharged
