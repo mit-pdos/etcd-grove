@@ -97,14 +97,11 @@ theorem txnOrdering.Commit.wp_proof
     iunfold ordSeen at Hseen
     icases Hseen with ⟨%h, %rv, #Hh, %Hhn, #Hrv, %Hrvlt, #HRrv, #Hor⟩
     try wp_auto
-    wp_apply wp_RTxn $$ [$opResp] as opResp
+    wp_apply wp_RTxn
     try wp_auto
     have hz : sint.Z (W64 (rv : Int)) = (rv : Int) := by word
     wp_if_destruct
-    · rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.v3.ordering.txnOrdering.ty)
-        (m := go!"setPrevRev")]
-      wp_call
-      try wp_auto
+    · try wp_auto
       wp_apply wp_setPrevRev kv R (W64 (rv : Int)) $$ []
       · rw [hz]; iframe #
       try wp_auto

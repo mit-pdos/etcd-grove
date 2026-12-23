@@ -50,7 +50,7 @@ theorem watchGRPCStream.recordBufWait.wp_proof
       rw [decide_eq_false Hnn]
       wp_auto
       wp_apply wp_IsZero
-      generalize decide _ = bz
+      generalize decide (t.wall' = W64 0 ∧ t.ext' = W64 0) = bz
       cases bz
       · wp_auto
         wp_apply Hnowf as %tn
