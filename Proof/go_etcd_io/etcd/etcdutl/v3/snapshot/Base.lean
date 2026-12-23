@@ -6,6 +6,8 @@ public import Code.go_etcd_io.etcd.etcdutl.v3.snapshot
 public import GeneratedProof.go_etcd_io.etcd.etcdutl.v3.snapshot
 public import Proof.go_etcd_io.etcd.client.v3.snapshot.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.PkgInit
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Base
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Base
 
 @[expose] public section
 
