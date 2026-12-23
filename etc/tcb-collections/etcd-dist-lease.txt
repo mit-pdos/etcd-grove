@@ -9,11 +9,10 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-dist-lease.txt --check    against the lines below
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-dist-lease.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/Results\.lean$
-axiom Client.Close.implOk 8970612689009520984
 axiom context.WithValue.wp_core 8582682164233571869
-axiom grpc.ClientConn.Invoke.wp_proof 7610253276956001521
-axiom grpc.ClientConn.NewStream.wp_proof 4791993692045096322
-axiom grpc.WithKeepaliveParams.wp_proof 2768395359859575688
+axiom grpc.ClientConn.Invoke.wp_proof 401283879025651907
+axiom grpc.ClientConn.NewStream.wp_proof 10969878082146099559
+axiom grpc.WithKeepaliveParams.wp_proof 3991991151607945493
 axiom pbAuthenticateRequestT_reg 12876605510699822821
 axiom pbAuthenticateResponseT_reg 12792040698904748678
 axiom pbLeaseGrantRequestT_reg 11504986262412392970
@@ -58,7 +57,6 @@ opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.types.NewURLs.impl
-opaque Perennial.go_etcd_io.etcd.client.v3.Client.Close.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose.impl
@@ -74,10 +72,8 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageV
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.DBFilePath.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ReleaseSnapDBs.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.SaveDBFrom.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.fsyncSnapDir.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.JoinCluster.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrapExistingClusterNoWAL.impl

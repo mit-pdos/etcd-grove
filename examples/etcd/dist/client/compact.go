@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/goose-lang/primitive"
 	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
@@ -74,6 +75,7 @@ func RunCompact(eps []string) Result {
 					panic("dist compact: Get at the previous round's revision did not return its Put")
 				}
 			}
+			checkStream(cli, prevRev)
 		}
 		prevKey = k
 		prevRev = presp.Header.Revision
@@ -96,6 +98,44 @@ func RunCompact(eps []string) Result {
 	}
 	checkCompactRev(cli, prevKey)
 	return checked()
+}
+
+// checkStream: a streamed range of the workload's keys at revision rev (GetStream, chunked by the
+// server) returns what a Get of the same range at rev returns: the store at a revision it has reached
+// is fixed, so two reads at it agree whatever runs concurrently. Panics if not. An error on either
+// read (ErrCompacted, a cut connection, ...) checks nothing, nor does a stream that ends before its
+// last chunk, the only one with a header (a clean end is never taken as complete: the package doc).
+// Both reads take one random limit (0: none; up to past the workload's compactRounds keys), with
+// which Count is still the range's size and More whether keys are left out.
+// It reports whether it compared (for the test; RunCompact ignores it).
+func checkStream(cli *clientv3.Client, rev int64) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
+	defer cancel()
+	lim := clientv3.WithLimit(int64(primitive.RandomUint64() % (compactRounds + 2)))
+	ch, err := cli.GetStream(ctx, compactPrefix, clientv3.WithPrefix(), clientv3.WithRev(rev), lim)
+	if err != nil {
+		return false
+	}
+	s, err := clientv3.GetStreamToGetResponse(ch)
+	if err != nil || s.Header == nil {
+		return false
+	}
+	g, err := cli.Get(ctx, compactPrefix, clientv3.WithPrefix(), clientv3.WithRev(rev), lim)
+	if err != nil {
+		return false
+	}
+	if s.Count != g.Count || s.More != g.More || len(s.Kvs) != len(g.Kvs) {
+		panic("dist compact: GetStream and Get at one revision returned different ranges")
+	}
+	for i, kv := range s.Kvs {
+		o := g.Kvs[i]
+		if string(kv.Key) != string(o.Key) || string(kv.Value) != string(o.Value) ||
+			kv.CreateRevision != o.CreateRevision || kv.ModRevision != o.ModRevision ||
+			kv.Version != o.Version || kv.Lease != o.Lease {
+			panic("dist compact: GetStream and Get at one revision returned different pairs")
+		}
+	}
+	return true
 }
 
 // checkCompactRev (compactwatch's, copied): a watch of key from revision 2, whose first response

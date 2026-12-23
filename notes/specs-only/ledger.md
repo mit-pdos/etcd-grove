@@ -8,6 +8,29 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: `snap.Snapshotter.DBFilePath` needs its package initialized (#102 item 12; zeldovich-proving-2, branch `p2-as-snap/2026-12-22`)
+
+- **Spec.** `snap.Snapshotter.DBFilePath.spec`.
+- **Defect.** Too weak a premise for the body: it calls `fmt.Sprintf` and `fileutil.ReadDir`, whose specs take their packages'
+  `isPkgInit`; as a trust-boundary axiom it did not ask for it.
+- **Change.** The precondition takes `isPkgInit` of `api/snap`. The post is unchanged. Discharged by its only caller,
+  `OpenSnapshotBackend`, from `isPkgInit` of `storage`. New specs: `Snapshotter.dbFilePath.spec`, `fsyncSnapDir.spec`.
+- **Decision.** The proof's; the axiom `snap.Snapshotter.DBFilePath.implOk` is gone.
+
+## 2026-12-22: `snap.NewMessage` claims `0 ≤ TotalSize` for a message of any size (#102 item 12; zeldovich-proving-2, branch `p2-as-newmsg/2026-12-22`)
+
+- **Spec.** `snap.NewMessage.spec` and its trust-boundary axiom `snap.NewMessage.implOk` (`implSpec`).
+- **Defect.** False: the post, through `msgIs` (`msgRO`, `api/snap/Defs.lean`), says `0 ≤ TotalSize` for every raft message that
+  meets `msgOwn`. `TotalSize` is `int64(proto.Size(rs)) + rcSize` (`server/etcdserver/api/snap/message.go:41-48`), `proto.Size`
+  sums with Go's wrapping `int`, and `msgOwn` admits one large entry repeated many times, and says nothing of what the
+  responses point to, which `proto.Size` also reads (so it admitted a racy read too).
+- **Evidence.** `TestSnapNewMessageNegative` (`examples/axiomcx/protosizewrap`): the real `NewMessage`; the wrap of `proto.Size`
+  itself is `notes/axiom-review/proto-size-wrap.md`.
+- **Change.** The precondition also takes `msgSzC False ml st`: the message frozen at a content of `st`, its responses' contents
+  included, of `msgSize` below `2^47`. With `0 ≤ rcSize < 2^62`, already there: `0 ≤ TotalSize < 2^47 + 2^62 < 2^63`. The post
+  is unchanged. Discharged by the only caller, `EtcdServer.createMergedSnapshotMessage`, whose proof already derives it.
+- **Decision.** Lead's; the axiom's text changes (it claims less), so coordinator-E's approval comes before landing.
+
 ## 2026-12-22: the endpoint watch's read update learns the past after the read (#102 item 7; zeldovich-proving-3, branch `p3-naming-ep/2026-12-22`)
 
 - **Spec.** `epWatchAU` (`client/v3/naming/EpDefs.lean`), the premise of `endpointManager.NewWatchChannel.spec`, `endpointManager.watch.spec`
@@ -66015,6 +66038,24 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   itself (`kaEnt_served`), from the member's lessor reader side and round tripper (`kaReadyAt`, a premise the
   member's lease part meets: `srvLeaseRdN`, or a restarted member's `memberLeaseReady`).
 
+### 2026-12-22, #101 item 7: a `KV/RangeStream` stream entry in the dist view's auth-off KV table (zeldovich-proving-3, branch `p3-scw7-land/2026-12-22`, RECORD before the edit)
+- **Spec.** `etcdKvSvcW` (`dist/S2Interim.lean`), hence `etcdKvSvc`/`etcdSvc`/`etcdSvcW` at auth off.
+- **Defect.** The approved SCW change (Frans, #101 7910832138, Go text `fa0b3dbaa2f`) has `compact.go`'s `checkStream`
+  call `cli.GetStream` and compare it with `cli.Get` at the same revision. The view's table has no
+  `/etcdserverpb.KV/RangeStream` entry, so a client can learn nothing of the stream's replies, although the
+  member serves it (`kvSReg`, `v3rpc.etcd_rs_served_chain`, landed `20b93ff238d`).
+- **Proposed change (trusted; posted to coordinator-E #101 7955968081).** Add `rangeStreamRespWire`,
+  `etcdRangeStreamDnV γk γs j m`, which is the member's `rangeDn` with the read's log tied to the cluster as
+  `sv.log = kvModel γk A` for a lower bound `A` of `γk.rlog` (in place of the member's `kvLogLb`/`E.Nx`/receipt and
+  `rangeStreamPassed`), `etcdRangeStreamDnUV := □ |={⊤}=> DnV` (moving the member's committed bound onto `γk.rlog`
+  takes an update under the member's invariants), `etcdRangeStreamSpecV γk γs Dn := □ ∀ j m, Dn j m -∗ DnUV`, and
+  the entry `.stream ⟨client.rangeReqWire, rangeStreamRespWire, True, DnUV, SpecV⟩` after `Compact`. The auth-on
+  table is unchanged.
+- **Decision.** Approved by coordinator-E (#101 7956014120) as posted; Frans to see the text before landing (via etcd-grove-03).
+- **Amendment (2026-12-22, RECORD before the edit; posted to E and etcd-grove-03 #101 7956488004; approved by E #101 7956556851).** `etcdRangeStreamDnV`
+  gains `mvcc.logCh sv.log < 2 ^ 62` in its pure conjunct. The stream's promise is conditional on `rangeExact o sv`, whose
+  `(rangeIn sv.st o).length < 2 ^ 62` no client can derive (`kvLogOk`'s `txn.LogSmall` is `≤ 2 ^ 62`); the member has it
+  from its receipt `⧖ (mvcc.logCh sv.log)` and `receiptBound GF ≤ 2 ^ 62`.
 ### 2026-12-22, #101 item 5, writable slots in inner transaction replies
 
 - **Spec and evidence.** The receive side of `pbTxnResponseT_reg` uses `client.opRespMsgK`.
@@ -66027,6 +66068,25 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Decision.** Coordinator E [approved the receive change](https://github.com/mit-pdos/etcd-grove/issues/101#issuecomment-7956777626).
   Keep the registry statement and the wire format unchanged.
 
+### 2026-12-22, #102 item 12 (cclose), `Client.Close` over its body: what closing a client needs
+
+- **Specs.** `Client.Close.spec` (premise), `watcher.Close.spec` and `watchGRPCStream.close.spec` (premises, weaker),
+  `NewLease.spec`/`NewLeaseFromLeaseClient.spec` (posts, stronger), `isNewClient` (one more conjunct), grpc's
+  `ClientConn.Close.spec` (post, stronger), `grpcInit` (one more fact); new `lessor.Close.spec`.
+- **Why.** `Client.Close.spec` took `clientCoreAt c` (non-nil, logger, connection, options, configuration), which says
+  nothing of the cancel function, the `Watcher` or the `Lease` the body uses: not provable over the body, only assumed
+  (`Client.Close.implOk`). `watcher.Close.spec` took the servers' facts (`isClientWatcherR`), which a client holder does
+  not have, though closing reads none. grpc's `Close` said nothing of the error it returns, which `ContextError` needs
+  (`clientErr`, `statusErrOk`).
+- **Change.** `Client.Close.spec` takes `clientCloseAt c` (`InvClientClose.lean`, persistent: concurrent and repeated
+  closes): context and cancel function, the watcher without servers' facts (`isClientWatcherCore`), the lessor
+  (`lessorCloseAt`), the connection (`grpcConn`). `newClient` proves it before the token fetch (where it closes a failed
+  client itself) and `isNewClient` carries it, so every caller has it from its client (`isNewClient_close`). A stream in
+  the watcher's lock is kept with `wgsCloseAt` beside its guarded invariants (`wgsGuard`; `wgsCloseAt_of`).
+  `ClientConn.Close` returns `nil` or `ErrClientConnClosing`'s value, and `grpcInit` says that value is one grpc's
+  `status` accepts (from `status.Error`'s post, in grpc's proved initializer).
+- **Discharged.** All callers of `Client.Close` (`newClient`; `examples/etcd/dist/client`'s and `examples/k8s/dist`'s
+  programs) hold `isNewClient`; none holds less. No caller or theorem statement of a program changes.
 ### 2026-12-22, #101 item 6 (error reasons), the `Range` entries' error outcome at the other handler descriptions
 
 - **Spec.** `client.etcdRangeSpecEW` and `etcdRangeSpecMW` (`KVService.lean`, `KVServiceOn.lean`).
@@ -66137,6 +66197,22 @@ assumption that the proxy metrics register successfully.
   (`srvConnOptsAs`), so that `Serve`'s own statement excludes other values; `NewServer`'s proof gives it. The variable is
   named, not its values: stating those in grpc's package fact would change 31 more axioms. Agreed by the lead of the d4 work;
   rows approved by coordinator E, #102 7969357726.
+### 2026-12-22, #102 item 10, the wire messages of Maintenance.Downgrade, and Status's downgrade record
+
+- **Specs.** New: `pbDowngradeRequest(T)`, `pbDowngradeResponse(T)` and their registrations `pbDowngradeRequestT_reg`,
+  `pbDowngradeResponseT_reg` (`Proof/.../examples/etcd/dist/MaintDowngradeMsg.lean`). Changed: `maintStatusRecv`
+  (`Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InvStatusMsg.lean`), the receive side of `pbStatusResponseT`.
+- **Why.** `Maintenance.Downgrade` had codecs for its messages but no registered models, so no client or server could be proved
+  against it. The decoded Status reply did not give `DowngradeInfo`, which the downgrade workload reads.
+- **Evidence.** The models are MoveLeader's in form. The request is sent from an owned struct with no unknown fields. The reply is
+  sent as `downgradeRespRoC`: every visible field, the header message and the hidden fields, frozen, so no goroutine can write the
+  reply while gRPC marshals it (`grpc.Server.Serve`'s axiom is false for a reply whose `send` allows that). It has no unknown
+  fields, as `Authenticate`'s. A decoded reply gives `Version` only. Both trees hold every field of the Go struct, the reply's
+  `Header` included. `pbDowngradeRequestT_reqSat`, `pbDowngradeResponseT_repSat` and `pbStatusResponseT_repSat` prove that the
+  decoder's store gives what `recv` says.
+- **Change.** The two axioms; `maintStatusRecv` also gives the pointer `DowngradeInfo` and, if it is not nil, its `Enabled`,
+  read-only (`statusDowngradeAt`). So `pbStatusResponseT_reg` claims more.
+- **Decision.** Approved by coordinator E (#102 7967014205).
 ### 2026-12-22, #102 item 8, `client/v3/mirror`
 
 - **`client.kvIsK`** (a decoded key-value whose `Key` field the caller owns) gains the key slice's spare

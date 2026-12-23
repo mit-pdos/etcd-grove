@@ -69,3 +69,9 @@ wrapped size (`n = W64 (encSize c)`): the fix converges to it. Ledger: `notes/sp
 2026-11-20.
 
 **`SizeMessage` fixed (prove-rafthttpfix, 2026-11-20)**: `notes/axiom-review/proto-sizemessage-fix.md` (two forms; the stream receiver's size facts made unconditional).
+
+**`snap.NewMessage` fixed (#102 item 12, 2026-12-22)**: its axiom `snap.NewMessage.implOk` said `0 ≤ TotalSize`, where
+`TotalSize = int64(proto.Size(rs)) + rcSize`, for a message of any size: false for a message that repeats one large entry
+(`TestSnapNewMessageNegative`, the real constructor: `-9223372033096531966`; 5 s, 65 MB resident). It now takes `msgSzC False`,
+the message's size below `2^47`, its responses included; with `0 ≤ rcSize < 2^62` the sum is below `2^47 + 2^62 < 2^63`.
+`EtcdServer.createMergedSnapshotMessage`, the only caller, supplies it.
