@@ -734,12 +734,9 @@ theorem State.Step.wp_proof
   ihave #Hqf2 := Hqf
   iNamedSuffix Hqf2 "q"
   iNamedSuffix Hfq "q"
-  rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Minus_unfold.method_unfold]
   wpx
   wp_apply wp_minus g2.Viol' _ g.Viol' s.viol $$ [HViolq HViol] as %mu #Hmu
   · iframe HViolq HViol
-  wpx
-  rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Union_unfold.method_unfold]
   wpx
   have hnl := State.notes_length hnt
   have hvl := State.track_viol_length h2

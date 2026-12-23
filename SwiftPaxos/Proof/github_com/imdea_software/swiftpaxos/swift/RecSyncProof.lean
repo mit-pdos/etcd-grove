@@ -305,7 +305,10 @@ theorem swift.Replica.recoveredSync.wp_proof
       have hmc0 : 0 ≤ sint.Z mc := by rw [hmc]; omega
       wp_apply (wp_Leader mc (W64 N))
       · ipureintro; have := Hok.hN; constructor <;> word
-      wp_apply (wp_AQ qs N mc) as %aqp #Haq
+      iunfold replica.quorum.isQS at HQS
+      icases HQS with ⟨%qsv, #Hsv, #HQS⟩
+      wp_auto
+      wp_apply (wp_AQ (.mk qsv slice.nil) N mc) as %aqp #Haq
       · iframe #; ipureintro; exact hmc0
       wp_apply (wp_map_make1 (K := swift.CommandId) (V := Loc)) as %km0 Hkm
       obtain ⟨oldL, hoLd⟩ : ∃ l, l = sp.leaderOf N maxC := ⟨_, rfl⟩

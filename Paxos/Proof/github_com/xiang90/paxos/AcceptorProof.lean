@@ -86,7 +86,7 @@ theorem acceptor.receivePrepare.wp_proof (Γ : Names) (ap : Loc) (id : w64) (pre
   obtain ⟨Hk, Hw, Hwf, pm, rfl, Hp⟩ := Hcore
   wp_auto
   wp_apply AccLrn.message.number.wp_proof
-  wp_apply AccLrn.wp_number_ptr $$ [$prepare] as prepare
+  wp_apply AccLrn.message.number.wp_proof
   wp_if_destruct
   · wp_apply AccLrn.message.number.wp_proof
     wp_apply AccLrn.wp_ints3
@@ -145,7 +145,7 @@ theorem acceptor.receivePropose.wp_proof (Γ : Names) (ap : Loc) (id : w64) (pro
   imodintro
   wp_auto_lc 2
   wp_apply AccLrn.message.number.wp_proof
-  wp_apply AccLrn.wp_number_ptr $$ [$propose] as propose
+  wp_apply AccLrn.message.number.wp_proof
   wp_if_destruct
   · wp_apply AccLrn.message.number.wp_proof
     wp_apply AccLrn.wp_ints3
@@ -162,7 +162,7 @@ theorem acceptor.receivePropose.wp_proof (Γ : Names) (ap : Loc) (id : w64) (pro
       ipureintro; exact ⟨Hk, Hw, Hwf, pm, rfl, Hp⟩
     · itrivial
   · wp_apply AccLrn.message.number.wp_proof
-    wp_apply AccLrn.wp_number_ptr $$ [$propose] as propose
+    wp_apply AccLrn.message.number.wp_proof
     wp_if_destruct
     · exfalso; rw [Hp] at Hif; omega
     have hn : s.p = propose.n' := by rw [← Hp] at Hle ⊢; word

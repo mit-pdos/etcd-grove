@@ -103,8 +103,7 @@ theorem unionAuthzHandler.ConditionsAwareAuthorize.wp_proof
       refine ⟨Hmd.1, ?_, Hnas.2 _ (List.mem_of_getElem? hv)⟩
       have := Hmd.2.1; unfold authzDepthMax at this; omega
     (try wp_auto)
-    wp_apply (wp_ptr_ContainsUnconditionalAllowOrDeny_of wp_ConditionsAwareDecision_ContainsUnconditionalAllowOrDeny)
-      $$ [$decision] as decision
+    wp_apply wp_ConditionsAwareDecision_ContainsUnconditionalAllowOrDeny as -
     · iexact Hd
     cases md.cuad
     · wp_auto

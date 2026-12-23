@@ -56,23 +56,6 @@ theorem fsmProd_batchLe_le (γ : GNames) (rc : RCtx GF) (a m x : Nat) :
   ihave ⟨Hp, %Hka⟩ := fsmProd_batchEnd_le γ rc a m k $$ [$Hp $Hb]
   iframe Hp; ipureintro; omega
 
-/-- `respond` through `*configurationsFuture` (promoted). -/
-theorem deferError.respond_cfgFuture
-    (wp_respond : github_com.hashicorp.raft.deferError.respond.spec (GF := GF) (hG := hG))
-    (f : Loc) (Q : GoInterface → IProp GF) (err : GoInterface) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-       ((deferResp (f.[configurationsFuture, go!"deferError"]) Q ∗ Q err) ∨
-        deferDone (f.[configurationsFuture, go!"deferError"])) }}
-      (App (Val (f @!! go.GoType.PointerType configurationsFuture.ty @!! go!"respond")) (Val #err))
-    {{ RET #(); deferDone (f.[configurationsFuture, go!"deferError"]) }} := by
-  have h := wp_respond (f.[configurationsFuture, go!"deferError"]) Q err
-  wp_start as Hpre
-  wp_method_call
-  have e := MethodUnfold.method_unfold (t := go.GoType.PointerType deferError.ty) (m := go!"respond")
-    #(f.[configurationsFuture, go!"deferError"])
-  simp only [e] at h
-  iapply h $$ [$Hpkg $Hpre] HΦ
-
 /-- `(*configurations).Clone()`: a copy whose configurations' servers are fresh copies. -/
 theorem configurations.Clone.wp_proof
     (wp_Clone : github_com.hashicorp.raft.Configuration.Clone.spec (GF := GF) (hG := hG))

@@ -48,8 +48,6 @@ theorem membership.RaftCluster.PromoteMember.wp_proof
   · iPkgInit
   ihave #Htypes : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hrc with ⟨%γHrc, #Hrc⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
@@ -67,14 +65,12 @@ theorem membership.RaftCluster.PromoteMember.wp_proof
     (try wp_auto)
     -- without `shouldApplyV3`: a log line
     repeat' (first_callee
-      | "String" => (wp_apply wp_IDStr $$ [] as %_ ⟨-, -⟩; iframe #)
+      | "String" => (wp_apply wp_IDStr as %_ -)
       | "zap.String" => (wp_apply wp_String as %_ -)
       | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr; (ipureintro; rfl);
          iintro %_ ⟨-, -⟩)
       | "Info" => (wp_apply wp_Info $$ []; iexact Hlgnn)
       | wp_auto)
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRMi Hver Hdg]
     · inext
       iunfold membership.rcLockInvG

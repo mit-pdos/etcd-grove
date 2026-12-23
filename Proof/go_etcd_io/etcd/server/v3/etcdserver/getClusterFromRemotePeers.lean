@@ -111,7 +111,7 @@ theorem getClusterFromRemotePeers.wp_proof
     (hReadAll : ∀ H : http.HttpNet GF, http.ReadAll_resp_spec H)
     (hClose : ∀ H : http.HttpNet GF, http.RespClose_spec H)
     (hUnm : encoding.json.UnmarshalMembers.spec (GF := GF) (hG := hG))
-    (hHdr : http.HeaderGetPtr_spec (GF := GF))
+    (hHdr : http.HeaderGet_spec (GF := GF))
     (hID : types.IDFromString.spec (GF := GF) (hG := hG))
     (hNCFM : membership.NewClusterFromMembers.spec (GF := GF) (hG := hG))
     (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
@@ -221,7 +221,7 @@ theorem getClusterFromRemotePeers.wp_proof
         iframe
     subst Huerr
     wp_auto
-    wp_apply hHdr _ rhm rhs _ $$ []
+    wp_apply hHdr rhm rhs _ $$ []
     · iframe #
     wp_apply hID _ $$ [] as %id %ierr ⟨#HierrS, %Hid⟩
     cases ierr with

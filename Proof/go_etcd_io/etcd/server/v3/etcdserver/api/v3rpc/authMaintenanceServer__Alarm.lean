@@ -4,8 +4,8 @@ Proof of the spec of the same name. Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__Alarm
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__isPermitted
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__requireAuthInfo
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthAdmin__isPermitted
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthAdmin__requireAuthInfo
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.togRPCError
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.TogRPCErrorPlain
 
@@ -32,8 +32,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 theorem v3rpc.authMaintenanceServer.Alarm.wp_proof
-    (hP : v3rpc.authMaintenanceServer.isPermitted.spec (GF := GF) (hG := hG))
-    (hR : v3rpc.authMaintenanceServer.requireAuthInfo.spec (GF := GF) (hG := hG))
+    (hP : v3rpc.AuthAdmin.isPermitted.spec (GF := GF) (hG := hG))
+    (hR : v3rpc.AuthAdmin.requireAuthInfo.spec (GF := GF) (hG := hG))
     (hTog : v3rpc.togRPCError.spec (GF := GF) (hG := hG)) :
     v3rpc.authMaintenanceServer.Alarm.spec (GF := GF) (hG := hG) := by
   intro p ms aa s E ctx cd tok au ar act Pin Q n
@@ -50,7 +50,7 @@ theorem v3rpc.authMaintenanceServer.Alarm.wp_proof
   by_cases hact : a = W32 0
   · rw [_root_.decide_eq_true hact]
     (try wp_auto)
-    wp_apply (hR p ms aa s E ctx cd tok au n) $$ [$HRD] as %err ⟨HRD, #HoutC⟩
+    wp_apply (hR aa s E ctx cd tok au n) $$ [$HRD] as %err ⟨HRD, #HoutC⟩
     · iframe #
     ihave #Hout := authedOut_of_C _ _ _ _ _ $$ HoutC
     iunfold authedOut at Hout
@@ -88,7 +88,7 @@ theorem v3rpc.authMaintenanceServer.Alarm.wp_proof
       iexact HQ
   · rw [_root_.decide_eq_false hact]
     (try wp_auto)
-    wp_apply (hP p ms aa s E ctx cd tok au n) $$ [$HRD] as %err ⟨HRD, #HoutC⟩
+    wp_apply (hP aa s E ctx cd tok au n) $$ [$HRD] as %err ⟨HRD, #HoutC⟩
     · iframe #
     ihave #Hout := adminOut_of_C _ _ _ _ _ $$ HoutC
     iunfold adminOut at Hout

@@ -35,7 +35,7 @@ theorem heapPush.wp_proof
   wp_auto
   wp_apply wp_pq_Push q xs v o $$ [$H $Ho] as H
   icases pqOwn_len q _ $$ H with ⟨H, %Hl⟩
-  wp_apply wp_Len q (xs ++ [o]) slice.nil $$ [$Hpkg $H] as H
+  wp_apply wp_pq_Len wp_Len q (xs ++ [o]) $$ [$Hpkg $H] as H
   simp only [pqIface_eq]
   have hl : (xs ++ [o]).length = xs.length + 1 := by simp
   rw [hl] at Hl ⊢

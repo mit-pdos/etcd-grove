@@ -103,7 +103,8 @@ theorem apply.applierV3backend.Alarm.wp_proof
       wp_apply (wp_slice_append (V := Loc) slice.nil [] _ [m] (DFrac.own 1)) $$ [$Hmsl] as %sl1 -
       · iframe #
       wp_apply hID as %s1 %Hs1
-      wp_apply hAT $$ [$Hma] as %s2 ⟨-, %Hs2⟩
+      (try wp_auto)
+      wp_apply hAT as %s2 %Hs2
       wp_apply wp_slice_literal (l := [s1, s2])
       isplitr
       · ipureintro; rfl
@@ -147,7 +148,8 @@ theorem apply.applierV3backend.Alarm.wp_proof
       wp_apply (wp_slice_append (V := Loc) slice.nil [] _ [m] (DFrac.own 1)) $$ [$Hmsl] as %sl1 -
       · iframe #
       wp_apply hID as %s1 %Hs1
-      wp_apply hAT $$ [$Hma] as %s2 ⟨-, %Hs2⟩
+      (try wp_auto)
+      wp_apply hAT as %s2 %Hs2
       wp_apply wp_slice_literal (l := [s1, s2])
       isplitr
       · ipureintro; rfl

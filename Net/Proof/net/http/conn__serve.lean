@@ -173,13 +173,9 @@ theorem conn.serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   try wp_auto
   wp_apply Server.protocols.wp_proof s $$ [$Hss]
   try wp_auto
-  rw [method_unfold (t := go.GoType.PointerType net.http.Protocols.ty) (m := go!"UnencryptedHTTP2")]
-  try wp_auto
   rw [method_unfold (t := net.http.Protocols.ty) (m := go!"UnencryptedHTTP2")]
   try wp_auto
   iclear «$res0»
-  rw [method_unfold (t := go.GoType.PointerType net.http.Protocols.ty) (m := go!"HTTP1")]
-  try wp_auto
   rw [method_unfold (t := net.http.Protocols.ty) (m := go!"HTTP1")]
   try wp_auto
   iclear «$res0»
@@ -303,16 +299,12 @@ theorem conn.serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     try wp_auto
     rw [method_unfold (t := go.GoType.PointerType net.http.Request.ty) (m := go!"expectsContinue")]
     try wp_auto
-    rw [method_unfold (t := go.GoType.PointerType net.http.Header.ty) (m := go!"get")]
-    try wp_auto
     wp_apply wp_get m _ ∅ go!"Expect" $$ [$Hm] as %v1 ⟨Hm, -, %Hv1⟩
     · unfold hdrVals; simp only [GMap.lookup_empty]; itrivial
     rw [Hv1 (GMap.lookup_empty _)]
     try wp_auto
     wp_apply wp_hasToken $$ []
     · ipureintro; decide
-    try wp_auto
-    rw [method_unfold (t := go.GoType.PointerType net.http.Header.ty) (m := go!"get")]
     try wp_auto
     wp_apply wp_get m _ ∅ go!"Expect" $$ [$Hm] as %v2 ⟨Hm, -, %Hv2⟩
     · unfold hdrVals; simp only [GMap.lookup_empty]; itrivial

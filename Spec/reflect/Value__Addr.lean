@@ -1,6 +1,5 @@
 /-
-`v.Addr()` of the addressable `Value` of the `T` at `p` (the call as Goose translates it: on the
-variable `vp` holding `v`): the `Value` of the pointer `p`.
+`v.Addr()` of the addressable `Value` of the `T` at `p`: the `Value` of the pointer `p`.
 
 The trust boundary: an axiom, `Proof/reflect/Value__Addr.lean` (`reflect` is names-only; the reasoning
 principles of `Proof/reflect/Values.lean`). Lean-first (no Rocq counterpart).
@@ -30,11 +29,11 @@ variable [reflect.Assumptions]
 
 /-- See the file header. -/
 abbrev reflect.Value.Addr.spec : Prop :=
-  ∀ (vp : Loc) (dq : DFrac) (v : _root_.Perennial.reflect.Value) (T : go.GoType) (p : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.reflect ∗ vp ↦{dq} v ∗ ⌜reflElem v T p⌝ }}
-    (App (Val #(methods (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Addr" #vp))
+  ∀ (v : _root_.Perennial.reflect.Value) (T : go.GoType) (p : Loc),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.reflect ∗ ⌜reflElem v T p⌝ }}
+    (App (Val #(methods _root_.Perennial.reflect.Value.ty go!"Addr" #v))
       (Val #()))
-  {{ (w : _root_.Perennial.reflect.Value), RET #w; vp ↦{dq} v ∗ ⌜reflPtr w T p⌝ }}
+  {{ (w : _root_.Perennial.reflect.Value), RET #w; ⌜reflPtr w T p⌝ }}
 
 end spec
 

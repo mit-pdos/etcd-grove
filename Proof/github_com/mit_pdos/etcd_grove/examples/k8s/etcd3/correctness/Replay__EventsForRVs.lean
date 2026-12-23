@@ -142,10 +142,6 @@ theorem Replay.EventsForRVs.wp_proof
     have hev : evStepL x mn mx c = toWatchEventL x c := by
       unfold evStepL; rw [ite_eq_left_iff.2]; intro h; exfalso; apply h; exact ⟨by word, by word, hk⟩
     wp_auto
-    rw [method_unfold (t := go.GoType.PointerType
-      github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.Change.ty) (m := go!"toWatchEvent")]
-    wp_call
-    (try wp_auto)
     have hco : chgOk c := HMch c (List.mem_of_getElem? hc)
     wp_apply (wp_TWE cv c x hco) $$ [] as %ep %eerr ⟨%heerr, Hep⟩
     · iframe #

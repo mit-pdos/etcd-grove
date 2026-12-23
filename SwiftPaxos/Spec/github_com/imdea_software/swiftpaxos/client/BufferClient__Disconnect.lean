@@ -2,7 +2,7 @@
 Ported from dsverify-lab examples/swiftpaxos/proof/Spec/client/BufferClient__Disconnect.lean (lab master 915f964, run swift-n2nofast-1; notes/dsv-swiftpaxos.md).
 -/
 /-
-`b.Disconnect()` (`Client.Disconnect` through the embedding), after a failed `Connect`.
+`b.Disconnect()`, the embedded `*Client`'s `c.Disconnect()`, after a failed `Connect`.
 -/
 module
 
@@ -26,12 +26,12 @@ variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgSt
 variable [net.Assumptions] [net.rpc.Assumptions] -- change log C4 (`failed`)
 variable [client.Assumptions]
 
-/-- Closes what a failed `Connect` opened; the client is dropped. -/
+/-- `c` the `*Client` that `b` embeds. Closes what a failed `Connect` opened; the client is dropped. -/
 abbrev client.BufferClient.Disconnect.spec : Prop :=
-  ∀ (b : Loc),
+  ∀ (b c : Loc),
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
-      client.failed b }}
-    (App (Val (b @!! go.GoType.PointerType client.BufferClient.ty @!! go!"Disconnect"))
+      b.[client.BufferClient, go!"Client"] ↦□ c ∗ client.failed b }}
+    (App (Val (c @!! go.GoType.PointerType client.Client.ty @!! go!"Disconnect"))
       (Val #()))
   {{ RET #(); True }}
 

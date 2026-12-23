@@ -65,7 +65,8 @@ theorem config.ServerConfig.advertiseMatchesCluster.wp_proof
     iprop(sl ↦*□ urls k)) hsl $$ Hsls
   have Hplain : ∀ u ∈ peer, http.urlRootPlain u := fun u hu => (Hpl u hu).1
   -- `c.PeerURLs.StringSlice()`
-  wp_apply (hSS _ DFrac.discard cfg.PeerURLs' peer Hplain) $$ [] as %ap ⟨-, Hap, %Hapnn⟩
+  (try wp_auto)
+  wp_apply (hSS cfg.PeerURLs' peer Hplain) $$ [] as %ap ⟨Hap, %Hapnn⟩
   · iframe #
   try wp_auto
   have Hlen' : (urls cfg.Name').length ≤ 1 := Hpe ▸ Hlen
@@ -91,8 +92,9 @@ theorem config.ServerConfig.advertiseMatchesCluster.wp_proof
   try wp_auto
   -- `urls.StringSlice()`: the same strings (the entry is the advertised list)
   have Hplain' : ∀ u ∈ urls cfg.Name', http.urlRootPlain u := Hpe ▸ Hplain
-  wp_apply (hSS urls_ptr (DFrac.own 1) sl (urls cfg.Name') Hplain') $$ [urls] as %us ⟨urls, Hus, -⟩
-  · iframe #; iframe urls
+  (try wp_auto)
+  wp_apply (hSS sl (urls cfg.Name') Hplain') $$ [] as %us ⟨Hus, -⟩
+  · iframe #
   rw [← Hpe]
   try wp_auto
   -- `netutil.URLStringsEqual(ctx, c.Logger, apurls, urls.StringSlice())`: equal lists, `true`

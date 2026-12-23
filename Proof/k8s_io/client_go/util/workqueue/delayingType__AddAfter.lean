@@ -4,8 +4,8 @@ Proof of `Spec/k8s_io/client_go/util/workqueue/delayingType__AddAfter.lean`. Lea
 module
 
 public import Spec.k8s_io.client_go.util.workqueue.delayingType__AddAfter
-public import Spec.k8s_io.client_go.util.workqueue.delayingType__ShuttingDown
-public import Spec.k8s_io.client_go.util.workqueue.delayingType__Add
+public import Spec.k8s_io.client_go.util.workqueue.Typed__ShuttingDown
+public import Spec.k8s_io.client_go.util.workqueue.Typed__Add
 
 @[expose] public section
 
@@ -27,15 +27,15 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.client_go.util.workqueue.Assumptions]
 
 theorem delayingType.AddAfter.wp_proof
-    (wp_ShuttingDown : delayingType.ShuttingDown.spec (GF := GF) (hG := hG))
-    (wp_Add : delayingType.Add.spec (GF := GF) (hG := hG)) :
+    (wp_ShuttingDown : Typed.ShuttingDown.spec (GF := GF) (hG := hG))
+    (wp_Add : Typed.Add.spec (GF := GF) (hG := hG)) :
     delayingType.AddAfter.spec (GF := GF) (hG := hG) := by
   intro K T _ q γ k d
   wp_start as #Hq
   ihave #Hq' := Hq
   iNamed Hq'
   wp_auto
-  wp_apply wp_ShuttingDown $$ [$Hq] as %b -
+  wp_apply wp_ShuttingDown $$ [$Htyped] as %b -
   cases b
   · (try wp_auto)
     iunfold isRetryMetrics at Hrm
@@ -44,7 +44,7 @@ theorem delayingType.AddAfter.wp_proof
     (try wp_auto)
     wp_apply Hretry
     wp_if_destruct
-    · wp_apply wp_Add $$ [$Hq]
+    · wp_apply wp_Add $$ [$Htyped]
       wp_end
     · iunfold isClock at Hc
       icases Hc with ⟨%ci, %Hci, #HNow, -, -⟩

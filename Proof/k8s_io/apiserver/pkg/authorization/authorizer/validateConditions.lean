@@ -5,6 +5,7 @@ Rocq counterpart).
 -/
 module
 
+public import Spec.k8s_io.apimachinery.pkg.util.errors.aggregate__Error
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.validateConditions
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Has
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Insert
@@ -12,7 +13,6 @@ public import Spec.fmt.ErrorfLeaf
 public import Spec.k8s_io.apimachinery.pkg.util.validation.field.NewPath
 public import Spec.k8s_io.apimachinery.pkg.util.validation.IsDomainPrefixedKey
 public import Spec.k8s_io.apimachinery.pkg.util.validation.field.ErrorList__ToAggregate
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.B2Lemmas
 public import Proof.k8s_io.apimachinery.pkg.util.errors.ErrTreeOk
@@ -44,7 +44,7 @@ theorem validateConditions.wp_proof
     (wp_ErrorfLeaf : EtcdGrove.fmt.ErrorfLeaf.spec (GF := GF) (hG := hG))
     (wp_NewPath : EtcdGrove.field.NewPath.spec (GF := GF) (hG := hG))
     (wp_IsDomainPrefixedKey : EtcdGrove.validation.IsDomainPrefixedKey.spec (GF := GF) (hG := hG))
-    (wp_ErrorList_ToAggregate_ptr : EtcdGrove.field.ErrorList.ToAggregate.spec (GF := GF) (hG := hG))
+    (wp_ErrorList_ToAggregate : EtcdGrove.field.ErrorList.ToAggregate.spec (GF := GF) (hG := hG))
     (wp_aggregate_Error : EtcdGrove.utilerrors.aggregate.Error.spec (GF := GF) (hG := hG)) :
     validateConditions.spec (GF := GF) (hG := hG) := by
   intro seen S s dq cs
@@ -76,8 +76,7 @@ theorem validateConditions.wp_proof
     ihave #HgetDesc' := strMethodOk_elim_b2 ci _ $$ HgetDesc
     (try wp_auto)
     wp_apply HgetID' as %idv -
-    wp_apply (sets.Set.wp_ptr_Has_of wp_Set__Has seenIDs_ptr (DFrac.own 1) seen (DFrac.own 1) S' idv)
-      $$ [$seenIDs $Hseen] as ⟨seenIDs, Hseen⟩
+    wp_apply (wp_Set__Has seen (DFrac.own 1) S' idv) $$ [$Hseen] as Hseen
     by_cases hh : (S' !! idv).isSome = true
     · simp only [hh, _root_.decide_true]
       wp_auto
@@ -101,8 +100,7 @@ theorem validateConditions.wp_proof
     try (isplitr; (ipureintro; rfl))
     iintro %sli ⟨Hsli, -⟩
     (try wp_auto)
-    wp_apply (sets.Set.wp_ptr_Insert_of wp_Set__Insert seenIDs_ptr (DFrac.own 1) seen S' _
-      (DFrac.own 1) [idv]) $$ [$seenIDs $Hseen $Hsli] as ⟨seenIDs, Hseen, -⟩
+    wp_apply (wp_Set__Insert seen S' _ (DFrac.own 1) [idv]) $$ [$Hseen $Hsli] as ⟨Hseen, -⟩
     (try wp_auto)
     wp_apply wp_NewPath _ slice.nil (DFrac.own 1) ([] : List GoString) as %p1 -
     · iapply ownSlice_nil
@@ -112,8 +110,8 @@ theorem validateConditions.wp_proof
     by_cases he1 : sint.Z (W64 0) < sint.Z el1.len
     · simp only [he1, _root_.decide_true]
       wp_auto
-      wp_apply wp_ErrorList_ToAggregate_ptr errs_ptr (DFrac.own 1) el1 (DFrac.own 1) errs1
-        $$ [$errs $Hel1] as %agg ⟨-, -, #Hagg⟩
+      wp_apply wp_ErrorList_ToAggregate el1 (DFrac.own 1) errs1
+        $$ [$Hel1] as %agg ⟨-, #Hagg⟩
       · iexact Hok1
       (try wp_auto)
       wp_apply wp_slice_literal
@@ -203,8 +201,8 @@ theorem validateConditions.wp_proof
     by_cases he2 : sint.Z (W64 0) < sint.Z el2.len
     · simp only [he2, _root_.decide_true]
       wp_auto
-      wp_apply wp_ErrorList_ToAggregate_ptr errs_ptr (DFrac.own 1) el2 (DFrac.own 1) errs2
-        $$ [$errs $Hel2] as %agg ⟨-, -, #Hagg⟩
+      wp_apply wp_ErrorList_ToAggregate el2 (DFrac.own 1) errs2
+        $$ [$Hel2] as %agg ⟨-, #Hagg⟩
       · iexact Hok2
       (try wp_auto)
       wp_apply wp_slice_literal

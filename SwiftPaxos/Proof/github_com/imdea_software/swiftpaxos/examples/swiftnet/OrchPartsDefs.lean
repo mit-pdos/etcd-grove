@@ -91,23 +91,23 @@ abbrev mine.spec : Prop :=
     (App (App (Val (@! examples.swiftnet.mine)) (Val #sl)) (Val #c))
   {{ (m : GoSlice), RET #m; m ↦* mineL cs c ∗ sl ↦*{dq} cs }}
 
-/-- `conf.encode(cs)` (through the pointer `p` to a configuration): the nine bytes. -/
+/-- `conf.encode(cs)`: the nine bytes. -/
 abbrev Conf.encode.spec : Prop :=
-  ∀ (p : Loc) (c : Conf) (dq : DFrac) (sl : GoSlice) (dq' : DFrac)
+  ∀ (c : Conf) (sl : GoSlice) (dq' : DFrac)
     (cs : List examples.swiftnet.change), c.valid → cs.length ≤ maxChanges →
-  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ p ↦{dq} confV c ∗ sl ↦*{dq'} cs }}
-    (App (Val (p @!! go.GoType.PointerType examples.swiftnet.Conf.ty @!! go!"encode"))
+  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ sl ↦*{dq'} cs }}
+    (App (Val (confV c @!! examples.swiftnet.Conf.ty @!! go!"encode"))
       (Val #sl))
-  {{ (b : GoSlice), RET #b; b ↦* c.encodeC (cs.map toChange) ∗ p ↦{dq} confV c ∗
+  {{ (b : GoSlice), RET #b; b ↦* c.encodeC (cs.map toChange) ∗
       sl ↦*{dq'} cs }}
 
-/-- `conf.String()` (through the pointer `p`): some string. -/
+/-- `conf.String()`: some string. -/
 abbrev Conf.String.spec : Prop :=
-  ∀ (p : Loc) (v : examples.swiftnet.Conf) (dq : DFrac),
-  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ p ↦{dq} v }}
-    (App (Val (p @!! go.GoType.PointerType examples.swiftnet.Conf.ty @!! go!"String"))
+  ∀ (v : examples.swiftnet.Conf),
+  {{ isPkgInit (PROP := IProp netDistGF) swiftnetPkg }}
+    (App (Val (v @!! examples.swiftnet.Conf.ty @!! go!"String"))
       (Val #()))
-  {{ (s : GoString), RET #s; p ↦{dq} v }}
+  {{ (s : GoString), RET #s; True }}
 
 /-- `serveAddrs(d)` of the deployment `d` holds: a new slice of the clients' serve addresses
 (`remote.Check`'s, client `c`'s at `c`). -/

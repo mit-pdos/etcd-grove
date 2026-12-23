@@ -7,7 +7,9 @@ Ported from dsverify-lab examples/hraft/proof/HrVerify/Proof/github_com/hashicor
 -/
 module
 public import Hraft.Proof.github_com.hashicorp.raft.core.Laws
-public import Hraft.Proof.github_com.hashicorp.raft.SnapFut
+public import Hraft.Proof.github_com.hashicorp.raft.FutBase
+public import Hraft.Spec.github_com.hashicorp.raft.deferError__respond
+public import Hraft.Spec.github_com.hashicorp.raft.deferError__Error
 public import Perennial.Proof.errors.Results
 @[expose] public section
 noncomputable section

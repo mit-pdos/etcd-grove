@@ -122,7 +122,8 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
         iframe
       iapply HΦ
       itrivial
-    · wp_apply hIDStringPtr _ DFrac.discard id $$ [$Hid] as %ids ⟨-, -⟩
+    · (try wp_auto)
+      wp_apply hIDStringPtr as %ids -
       wp_apply hZString as %f1 -
       wp_apply errors.wp_New as %e -
       wp_apply hZError as %f2 -
@@ -143,7 +144,7 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
       itrivial
   · -- active: log, mark inactive, count
     wp_auto
-    wp_apply hIDStringPtr _ DFrac.discard id $$ [$Hid] as %ids ⟨-, -⟩
+    wp_apply hIDStringPtr as %ids -
     wp_apply hZString as %f1 -
     wp_apply errors.wp_New as %e -
     wp_apply hZError as %f2 -
@@ -155,8 +156,9 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
     wp_apply hWarn lg _ _ $$ []
     · iframe #
     (try wp_auto)
-    wp_apply hIDStringPtr _ DFrac.discard lid $$ [$Hlid] as %ls ⟨-, %Hls⟩
-    wp_apply hIDStringPtr _ DFrac.discard id $$ [$Hid] as %ids' ⟨-, %Hids'⟩
+    wp_apply hIDStringPtr as %ls %Hls
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ids' %Hids'
     wp_apply wp_slice_literal (V := GoString) [ls, ids']
     isplitr
     · ipureintro; rfl
@@ -175,8 +177,9 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
     icases Hg with ⟨-, #HDec, -⟩
     wp_apply HDec
     (try wp_auto)
-    wp_apply hIDStringPtr _ DFrac.discard lid $$ [$Hlid] as %ls2 ⟨-, %Hls2⟩
-    wp_apply hIDStringPtr _ DFrac.discard id $$ [$Hid] as %ids2 ⟨-, %Hids2⟩
+    wp_apply hIDStringPtr as %ls2 %Hls2
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ids2 %Hids2
     wp_apply wp_slice_literal (V := GoString) [ls2, ids2]
     isplitr
     · ipureintro; rfl

@@ -48,8 +48,9 @@ theorem membership.RaftCluster.updateMembershipMetric.wp_proof
   cases known
   all_goals
     try wp_auto
-    wp_apply hIDStringPtr _ DFrac.discard lid $$ [$Hlid] as %ls ⟨-, %Hls⟩
-    wp_apply hIDStringPtr $$ [$peer] as %ps ⟨peer, %Hps⟩
+    wp_apply hIDStringPtr as %ls %Hls
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ps %Hps
     wp_apply wp_slice_literal (V := GoString) [ls, ps]
     isplitr
     · ipureintro; rfl

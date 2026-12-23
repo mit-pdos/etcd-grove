@@ -90,8 +90,6 @@ theorem shared.Reload.wp_proof (I : FLImpl (GF := GF)) (hInit : I.InitSpec)
   icases Hsh with ⟨%c1, Hsh, %Hok1⟩
   iunfold ownShC at Hsh
   iNamed Hsh
-  wp_method_call
-  wp_call
   try wp_auto
   have hfree1 : fl1.free = sortPgids (flIds pg) := by rw [← hfl1]
   have hpend1 : fl1.pendingIds = fl.pendingIds := by rw [← hfl1]; rfl

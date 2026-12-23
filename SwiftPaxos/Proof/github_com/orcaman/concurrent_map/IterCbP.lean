@@ -99,7 +99,6 @@ theorem ConcurrentMap.IterCbVP.wp_proof : ConcurrentMap.IterCbVP.spec (GF := GF)
     icases (BigSepL.bigSepL_lookup_acc hp).1 $$ Htoks with ⟨Htok, Hback⟩
     iunfold shardTok at Htok
     icases Htok with ⟨%mp, #Hitems, Htok⟩
-    wp_method_call; wp_call
     wp_apply sync.RWMutex.wp_RLock $$ [$Htok] as ⟨Hrl, HP⟩
     iunfold shardP at HP
     icases HP with ⟨%Mi, HM, Hgi, #HR⟩
@@ -153,7 +152,6 @@ theorem ConcurrentMap.IterCbVP.wp_proof : ConcurrentMap.IterCbVP.spec (GF := GF)
         ipureintro; omega
     iintro ⟨%kv, %vv, Hk, Hv, Hf, HI, Hgi, -⟩ HM
     wp_auto
-    wp_method_call; wp_call
     wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl HM Hgi] as Htok
     · inext; iunfold shardP; iexists Mi; iframe HM Hgi HR
     ihave Htoks := Hback $$ %p [Htok]

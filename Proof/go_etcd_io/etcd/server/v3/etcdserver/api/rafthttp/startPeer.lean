@@ -50,7 +50,7 @@ set_option hygiene false in
 /-- A log call: its fields' strings (`peerID.String()`), the call. -/
 local macro "sp_log" : tactic => `(tactic| (
   repeat' (first_callee
-    | "String" => (wp_apply hIDStringPtr _ _ _ $$ [peerID] as %_ ⟨peerID, -⟩; iexact peerID)
+    | "String" => (wp_apply hIDStringPtr as %_ -)
     | "zap.String" => (wp_apply hZString as %_ -)
     | "zap.Error" => (wp_apply hZError as %_ -)
     | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr; (ipureintro; rfl);

@@ -37,8 +37,6 @@ theorem membership.RaftCluster.SetDowngradeInfo.wp_proof :
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hrc with ⟨%γHrc, #Hrc⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
@@ -49,8 +47,6 @@ theorem membership.RaftCluster.SetDowngradeInfo.wp_proof :
   cases v3
   · simp only [Bool.false_eq_true, ↓reduceIte]
     (try wp_auto)
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRMi Hver Hdgf]
     · inext
       iunfold membership.rcLockInvG
@@ -78,8 +74,6 @@ theorem membership.RaftCluster.SetDowngradeInfo.wp_proof :
     inext
     iintro HQs
     (try wp_auto)
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRMi Hver Hdgf]
     · inext
       iunfold membership.rcLockInvG

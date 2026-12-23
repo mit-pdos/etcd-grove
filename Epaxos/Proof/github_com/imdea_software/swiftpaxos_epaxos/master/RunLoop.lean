@@ -270,7 +270,7 @@ theorem Master.run.wp_proof [HasExt reflectExt] (hP : dlog.Logger.Printf.spec (G
         · ipureintro; rfl
         iintro %sl4 ⟨-, -⟩
         wp_auto
-        wp_apply (wp_Master_Printf hP) $$ [$Hlogf $Hlog]
+        wp_apply (hP _ null _ _) $$ [$Hlog]
         wp_apply time.wp_Sleep
         wp_for_post
         iframe
@@ -340,7 +340,7 @@ theorem Master.run.wp_proof [HasExt reflectExt] (hP : dlog.Logger.Printf.spec (G
         · ipureintro; rfl
         iintro %sl5 ⟨-, -⟩
         wp_auto
-        wp_apply (wp_Master_Fatal hF) $$ [$Hlogf $Hlog])
+        wp_apply (hF _ null _) $$ [$Hlog])
       all_goals (try wp_auto)
       all_goals wp_apply (hUpd bl) $$ [$Hdefs $Hbl] as Hbl
       all_goals wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
@@ -354,7 +354,7 @@ theorem Master.run.wp_proof [HasExt reflectExt] (hP : dlog.Logger.Printf.spec (G
       all_goals try (ipureintro; rfl)
       all_goals iintro %sl6 ⟨-, -⟩
       all_goals wp_auto
-      all_goals wp_apply (wp_Master_Printf hP) $$ [$Hlogf $Hlog]
+      all_goals wp_apply (hP _ null _ _) $$ [$Hlog]
       all_goals wp_for_post
       all_goals iframe
       all_goals iexists (iw + W64 1), _
@@ -672,7 +672,7 @@ theorem Master.run.wp_proof [HasExt reflectExt] (hP : dlog.Logger.Printf.spec (G
       · ipureintro; rfl
       iintro %sl7 ⟨-, -⟩
       wp_auto
-      wp_apply (wp_Master_Printf hP) $$ [$Hlogf $Hlog]
+      wp_apply (hP _ null _ _) $$ [$Hlog]
       wp_for_post
       wp_for_post
       iframe

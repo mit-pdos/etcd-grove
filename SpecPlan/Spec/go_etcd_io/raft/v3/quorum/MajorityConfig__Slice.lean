@@ -36,10 +36,10 @@ variable [package_sem : go_etcd_io.raft.v3.quorum.Assumptions]
 
 /-- The voters, in increasing order, in a fresh slice. -/
 def MajorityConfig.Slice.spec : Prop :=
-  ∀ (p : Loc) (dqp : DFrac) (m : GoMap) (dq : DFrac) (s : GSet w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ p ↦{dqp} m ∗ majorityOwn m dq s ∗ ⌜GMap.size s ≤ sortMax⌝ }}
-    (App (Val (p @!! go.GoType.PointerType go_etcd_io.raft.v3.quorum.MajorityConfig.ty @!! go!"Slice")) (Val #()))
-  {{ (sl : GoSlice), RET #sl; p ↦{dqp} m ∗ majorityOwn m dq s ∗ sl ↦* (sorted s) }}
+  ∀ (m : GoMap) (dq : DFrac) (s : GSet w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ majorityOwn m dq s ∗ ⌜GMap.size s ≤ sortMax⌝ }}
+    (App (Val (m @!! go_etcd_io.raft.v3.quorum.MajorityConfig.ty @!! go!"Slice")) (Val #()))
+  {{ (sl : GoSlice), RET #sl; majorityOwn m dq s ∗ sl ↦* (sorted s) }}
 
 end spec
 end Quorum

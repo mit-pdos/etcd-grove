@@ -1,11 +1,10 @@
 /-
-The proof of `Net/Spec/net/TCPConn__SetWriteBuffer.lean`: the method resolves to `conn.SetWriteBuffer.impl`
-(`model.sockOpt`), the extension's `SetSockopt` on the `conn`'s end, taking the caller's update
-(`Net.wp_net_SetSockopt`).
+The proof of `Net/Spec/net/EmbeddedConn__SetReadBuffer.lean`: `conn.SetReadBuffer.impl` over the model's `netFD`, whose
+extension operation takes the caller's update.
 -/
 module
 
-public import Net.Spec.net.TCPConn__SetWriteBuffer
+public import Net.Spec.net.EmbeddedConn__SetReadBuffer
 public import Net.Proof.net.OpErrorMsg
 
 @[expose] public section
@@ -27,7 +26,7 @@ variable [sem : go.Semantics]
 variable [package_sem' : net.Assumptions]
 variable [go.BasicIntoValInj]
 
-theorem TCPConn.SetWriteBuffer.wp_proof : TCPConn.SetWriteBuffer.spec (GF := GF) (hG := hG) := by
+theorem conn.SetReadBuffer.wp_proof : conn.SetReadBuffer.spec (GF := GF) (hG := hG) := by
   intro t cn s a la ra n Q
   unfold connAt connFd
   wp_start as ⟨⟨%nw, %Hnw, ⟨%fd, #Ht, #Hfd⟩, #Hla, #Hra, #Hat⟩, HAU⟩
@@ -37,12 +36,11 @@ theorem TCPConn.SetWriteBuffer.wp_proof : TCPConn.SetWriteBuffer.spec (GF := GF)
   ihave #Ht2 := Ht
   iStructNamed Ht2
   iStructNamed Hv
-  (try wp_method_call)
   wp_auto
   wp_apply conn.ok.wp_proof _ fd Hfdn $$ conn
   iStructNamed conn
   wp_auto
-  wp_apply setWriteBuffer.wp_proof fd cn s a _ _ _ n Q $$ Hfd Hat HAU as %res %e HQ #He
+  wp_apply setReadBuffer.wp_proof fd cn s a _ _ _ n Q $$ Hfd Hat HAU as %res %e HQ #He
   rcases res with _ | k
   · unfold resKind; icases He with %he; subst he
     wp_auto

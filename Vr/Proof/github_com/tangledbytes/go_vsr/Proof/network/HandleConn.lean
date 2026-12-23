@@ -45,7 +45,7 @@ theorem network.TCP.handleConn.wp_proof
     (wp_newDecoder : events.newDecoder.spec (GF := GF) (hG := hG))
     (wp_NewNetworkEvent : events.NewNetworkEvent.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
-    (wp_String_ptr : ipv4port.IPv4Port.String_ptr.spec (GF := GF) (hG := hG))
+    (wp_String : ipv4port.IPv4Port.String.spec (GF := GF) (hG := hG))
     (wp_Push : queue.Queue.Push.spec (GF := GF) (hG := hG)) :
     network.TCP.handleConn.spec (GF := GF) (hG := hG) := by
   intro tcp ns v c cid side a la ra key src
@@ -76,7 +76,7 @@ theorem network.TCP.handleConn.wp_proof
     · iexact Hevp
     iStructNamed Hevs
     wp_auto
-    wp_apply wp_String_ptr $$ [$srcaddr] as srcaddr
+    wp_apply wp_String
     wp_apply wp_slice_literal (V := GoInterface)
       [interface.mkOk go.string #(go!"type"), interface.mkOk events.EventType.ty #(events.typeOf m),
         interface.mkOk go.string #(go!"from"), interface.mkOk go.string #src.str']
@@ -94,7 +94,7 @@ theorem network.TCP.handleConn.wp_proof
       unfold events.isEvent
       iexists d
       iframe Hevp Hpay
-    wp_apply wp_String_ptr $$ [$srcaddr] as srcaddr
+    wp_apply wp_String
     wp_apply wp_slice_literal (V := GoInterface)
       [interface.mkOk go.string #(go!"type"), interface.mkOk events.EventType.ty #(events.typeOf m),
         interface.mkOk go.string #(go!"from"), interface.mkOk go.string #src.str']

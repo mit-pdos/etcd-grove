@@ -31,10 +31,10 @@ variable [package_sem : github_com.Masterminds.semver.v3.Assumptions]
 
 /-- **The version's rendering** (`render`). -/
 def Version.String.spec : Prop :=
-  ∀ (v : Loc) (a : SemVer),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 ∗ verAt v a }}
-    (App (Val (v @!! go.GoType.PointerType github_com.Masterminds.semver.v3.Version.ty @!! go!"String")) (Val #()))
-  {{ RET #(render a); True }}
+  ∀ (x : github_com.Masterminds.semver.v3.Version),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 }}
+    (App (Val (x @!! github_com.Masterminds.semver.v3.Version.ty @!! go!"String")) (Val #()))
+  {{ RET #(render (verOf x)); True }}
 
 end spec
 end Semver

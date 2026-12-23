@@ -42,9 +42,6 @@ theorem client.Client.findClosest.wp_proof
   · ipureintro; rfl
   iintro %sl ⟨-, -⟩
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply wp_Println $$ Hq
   ihave %Hll := ownSlice_len _ _ _ $$ Hl
   ihave %Hal := ownSlice_len _ _ _ $$ Ha
@@ -104,9 +101,6 @@ theorem client.Client.findClosest.wp_proof
       isplitr
       · ipureintro; rfl
       iintro %sl2 ⟨-, -⟩
-      wp_auto
-      wp_method_call
-      wp_call
       wp_auto
       wp_apply wp_Println $$ Hq
       wp_apply wp_slice_literal

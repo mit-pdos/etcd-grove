@@ -71,13 +71,10 @@ theorem semver.Version.String.wp_proof
     (hBufString : bytes.Buffer.String.spec (GF := GF) (hG := hG))
     (hFprintf : fmt.Fprintf.spec (GF := GF) (hG := hG)) :
     semver.Version.String.spec (GF := GF) (hG := hG) := by
-  intro v dq x
-  wp_start as Hv
+  intro x
+  wp_start
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
-  wp_auto
-  wp_method_call
-  wp_call
   wp_auto
   ihave Hb := bytes.ownBuffer_new buf_ptr $$ buf
   wp_apply wp_slice_literal (V := GoInterface)
@@ -159,7 +156,8 @@ theorem semver.Version.String.wp_proof
         (if x.metadata' = [] then [] else go!"+" ++ x.metadata') = semver.render x := by
       rw [semver.sprintf_ddd _ _ _ _ Hs1]; simp only [semver.render, List.append_assoc]
     rw [e]
-    iapply HΦ $$ Hv
+    iapply HΦ
+    itrivial
 
 end proof
 

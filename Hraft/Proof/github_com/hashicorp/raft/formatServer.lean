@@ -28,10 +28,6 @@ theorem github_com.hashicorp.raft.formatServer.wp_proof
   wp_start as -
   wp_auto
   iStructNamed server
-  wp_method_call
-  wp_call
-  haveI : go.NotInterface go.int := ⟨trivial⟩
-  wp_auto
   wp_apply wp_String as %str -
   iapply HΦ
   itrivial

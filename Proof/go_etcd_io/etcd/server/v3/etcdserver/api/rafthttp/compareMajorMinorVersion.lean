@@ -37,16 +37,14 @@ theorem rafthttp.compareMajorMinorVersion.wp_proof
   ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
   · iPkgInit
   wp_auto
-  wp_apply hMajor a DFrac.discard x $$ [] as -
-  · iframe #
-  wp_apply hMinor a DFrac.discard x $$ [] as -
-  · iframe #
+  wp_apply hMajor
+  (try wp_auto)
+  wp_apply hMinor
   wp_apply hNew as %na ⟨%Hna, %oa, #Hna'⟩
   (try wp_auto)
-  wp_apply hMajor b DFrac.discard y $$ [] as -
-  · iframe #
-  wp_apply hMinor b DFrac.discard y $$ [] as -
-  · iframe #
+  wp_apply hMajor
+  (try wp_auto)
+  wp_apply hMinor
   wp_apply hNew as %nb ⟨%Hnb, %ob, #Hnb'⟩
   (try wp_auto)
   wp_apply hLT na nb DFrac.discard DFrac.discard _ _ $$ [] as -

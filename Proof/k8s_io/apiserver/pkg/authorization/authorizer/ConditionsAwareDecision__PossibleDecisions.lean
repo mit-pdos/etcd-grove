@@ -14,8 +14,6 @@ public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAware
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsMap__PossibleDecisions
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecisionUnion__PossibleDecisions
 public import Spec.k8s_io.apimachinery.pkg.util.sets.New
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethods
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethodsB1
 public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.B1Lemmas
 
 @[expose] public section
@@ -53,8 +51,7 @@ theorem ConditionsAwareDecision.PossibleDecisions.wp_proof
   icases isDecision_tag d m $$ Hd with %Htag
   simp only [DecisionAllow, DecisionNoOpinion, DecisionDeny]
   wp_auto
-  wp_apply (ConditionsAwareDecision.wp_ptr_IsAllow_of wp_ConditionsAwareDecision_IsAllow d_ptr
-    (DFrac.own 1) d) $$ [$d] as Hdp
+  wp_apply (wp_ConditionsAwareDecision_IsAllow d)
   rw [Htag]
   cases m with
   | allow =>
@@ -72,16 +69,13 @@ theorem ConditionsAwareDecision.PossibleDecisions.wp_proof
     exact setIs_congr (setIs_new [W64 1] (by simp)) (by simp [PD.ofList, Dec.pd])
   | deny =>
     wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsNoOpinion_of wp_ConditionsAwareDecision_IsNoOpinion d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsNoOpinion d)
     rw [Htag]
     try wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsConditionsMap_of wp_ConditionsAwareDecision_IsConditionsMap d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsConditionsMap d)
     rw [Htag]
     try wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsUnion_of wp_ConditionsAwareDecision_IsUnion d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsUnion d)
     rw [Htag]
     try wp_auto
     wp_apply wp_slice_literal (V := w64) [W64 0]
@@ -97,8 +91,7 @@ theorem ConditionsAwareDecision.PossibleDecisions.wp_proof
     exact setIs_congr (setIs_new [W64 0] (by simp)) (by simp [PD.ofList, Dec.pd])
   | noOpinion =>
     wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsNoOpinion_of wp_ConditionsAwareDecision_IsNoOpinion d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsNoOpinion d)
     rw [Htag]
     try wp_auto
     wp_apply wp_slice_literal (V := w64) [W64 2]
@@ -115,16 +108,13 @@ theorem ConditionsAwareDecision.PossibleDecisions.wp_proof
   | cmap dn no al =>
     simp only [Dec.tag] at Htag ⊢
     wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsNoOpinion_of wp_ConditionsAwareDecision_IsNoOpinion d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsNoOpinion d)
     rw [Htag]
     try wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsConditionsMap_of wp_ConditionsAwareDecision_IsConditionsMap d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsConditionsMap d)
     rw [Htag]
     try wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_ConditionsMap_of wp_ConditionsAwareDecision_ConditionsMap
-      d_ptr (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_ConditionsMap d)
     icases isDecision_cmap_slices d dn no al $$ Hd with ⟨#Hdn, #Hal⟩
     wp_apply (wp_ConditionsMap_PossibleDecisions d.conditionsMap' DFrac.discard DFrac.discard dn al)
       $$ [$Hdn $Hal] as %s ⟨⟨%S, HS, %HSm⟩, -⟩
@@ -134,20 +124,17 @@ theorem ConditionsAwareDecision.PossibleDecisions.wp_proof
   | union ks =>
     simp only [Dec.tag] at Htag ⊢
     wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsNoOpinion_of wp_ConditionsAwareDecision_IsNoOpinion d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsNoOpinion d)
     rw [Htag]
     try wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsConditionsMap_of wp_ConditionsAwareDecision_IsConditionsMap d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsConditionsMap d)
     rw [Htag]
     try wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsUnion_of wp_ConditionsAwareDecision_IsUnion d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsUnion d)
     rw [Htag]
     try wp_auto
     icases (ConditionsAwareDecision.ConditionsAwareDecision_access_load_union d_ptr d
-      (DFrac.own 1)).access_strict $$ Hdp with ⟨Hu, Hclose⟩
+      (DFrac.own 1)).access_strict $$ d with ⟨Hu, Hclose⟩
     ihave #Hsub := isDecision_union_subOk d ks $$ Hd
     wp_apply (wp_ConditionsAwareDecisionUnion_PossibleDecisions _ (DFrac.own 1) d.union' DFrac.discard ks)
       $$ [$Hu $Hsub] as %s ⟨⟨%S, HS, %HSm⟩, Hu, -⟩

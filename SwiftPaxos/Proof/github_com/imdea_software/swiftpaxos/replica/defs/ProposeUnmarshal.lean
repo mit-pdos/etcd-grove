@@ -95,9 +95,7 @@ theorem state.Value.Unmarshal.wp_proof : state.Value.Unmarshal.spec (GF := GF) :
     ihave #Hinit := encoding.binary.isInit_access $$ Hpkgb
     icases Hinit with ⟨#Hle, -⟩
     ihave %Hl := ownSlice_len _ _ _ $$ Hsl
-    wp_method_call
-    wp_call
-    try wp_auto
+    wp_auto
     wp_method_call
     wp_call
     try wp_auto

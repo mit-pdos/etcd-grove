@@ -103,7 +103,8 @@ theorem rafthttp.streamWriter.closeUnlocked.wp_proof
       wp_auto
       wp_if_destruct
       · exact absurd rfl Hlgnn
-      wp_apply hIDStringPtr _ DFrac.discard pid $$ [$Hpid] as %ps' -
+      (try wp_auto)
+      wp_apply hIDStringPtr as %ps' -
       wp_apply hZString as %f1 -
       wp_apply hZError as %f2 -
       wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2]

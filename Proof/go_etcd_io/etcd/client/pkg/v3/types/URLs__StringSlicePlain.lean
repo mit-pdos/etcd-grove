@@ -30,13 +30,10 @@ variable [package_sem : go_etcd_io.etcd.client.pkg.v3.types.Assumptions]
 theorem types.URLs.StringSlicePlain.wp_proof
     (hURLString : http.URLStringAny_spec (GF := GF)) :
     types.URLs.StringSlicePlain.spec (GF := GF) (hG := hG) := by
-  intro p dq sl us
-  wp_start as ⟨Hp, #Hus⟩
+  intro sl us
+  wp_start as #Hus
   ihave %Hul := ownSlice_len _ _ _ $$ Hus
   wp_auto
-  wp_method_call
-  wp_call
-  (try wp_auto)
   wp_apply wp_slice_make2 (V := GoString) as %out ⟨Hout, Houtcap⟩
   · ipureintro; exact Hul.2
   (try wp_auto)

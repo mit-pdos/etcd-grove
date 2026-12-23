@@ -3,6 +3,7 @@
 -/
 module
 
+public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Log
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.EpBase
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.NewInstance
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Record
@@ -404,7 +405,9 @@ theorem Replica.handleCommit.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasE
             · ipureintro; rfl
             iintro %_ ⟨-, -⟩
             wp_auto
-            wp_apply (wp_ep_Printf hP γ r rr i L p) $$ [$Hrr $Hro]
+            ihave ⟨#Hlgf, -⟩ := fwRO_logger _ _ _ _ _ $$ Hro
+            wp_auto
+            wp_apply wp_rPrintf hP γ rr i L p $$ [$Hro]
             ihave ⟨%γc, #Hbag⟩ := fwRO_proposeChan _ _ _ _ _ $$ Hro
             wp_apply (wp_bag_send γc p.pchan g (proposal γ i)) $$ [$Hbag Hg1 Hr1]
             · iapply propHeld_proposal

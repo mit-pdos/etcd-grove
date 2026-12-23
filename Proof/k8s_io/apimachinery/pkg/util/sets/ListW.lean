@@ -77,9 +77,6 @@ theorem List'.wp_proofW (wp_UnsortedList : Set.UnsortedList.spec (GF := GF) (hG 
   ihave #Hsl : isPkgInit (PROP := IProp GF) pkg_id.slices $$ []
   · iPkgInit
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply wp_UnsortedList (T := _root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty) $$ [$Hm] as %sl %ks ⟨Hm, Hks, %Hk⟩
   (try wp_auto)
   ihave #Hless := lessImplements_decision (GF := GF)

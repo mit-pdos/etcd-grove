@@ -52,6 +52,8 @@ theorem syncer.SyncBase.wp_proof (wp_Get : kv.Get.specO (GF := GF) (hG := hG))
   obtain ⟨Hrev0, Hplen⟩ := Hpre
   iunfold isSyncer at Hs
   icases Hs with ⟨#Hc, #Hp⟩
+  iunfold mirrorClient at Hcl
+  icases Hcl with ⟨%api, #Hkvf, #Hkv⟩
   iunfold mirrorReadLaw at Hlaw
   icases Hlaw with ⟨#Hpos, #Hagree⟩
   (try wp_auto)
@@ -137,7 +139,7 @@ theorem syncer.SyncBase.wp_proof (wp_Get : kv.Get.specO (GF := GF) (hG := hG))
         simp [rangeWireOf, opGetModel, opFold, OpFull.getInit, OpFull.newOp, OpModel.zero]
       have hn3 : opSizeOk (opGetModel c []) :=
         opSizeOk_opGetModel (K := etcdKeyMax) (E := 0) (V := 0) (optsKeep_nil _ _ _) Hc (by decide)
-      wp_apply (wp_mirror_get wp_Get cl γk dup ctx cd c slice.nil [] iprop(True) Q hn1 hn2 hn3) $$ [Hlt]
+      wp_apply (wp_mirror_get wp_Get api γk dup ctx cd c slice.nil [] iprop(True) Q hn1 hn2 hn3) $$ [Hlt]
         as %resp %err ⟨Hlt, -, Hout⟩
       · iframe Hlt
         iframe #
@@ -313,7 +315,7 @@ theorem syncer.SyncBase.wp_proof (wp_Get : kv.Get.specO (GF := GF) (hG := hG))
       have hgs := mirrorGs_ok p st R
       have hser : (rangeWireOf (opGetModel st (mirrorGs p R))).base.serializable = false := by
         rw [rangeWireOf_mirror p st R hst0]; rfl
-      wp_apply (wp_mirror_get wp_Get cl γk dup ctx cd st sl (mirrorGs p R) Rs Q hgs hser
+      wp_apply (wp_mirror_get wp_Get api γk dup ctx cd st sl (mirrorGs p R) Rs Q hgs hser
         (mirror_opSizeOk p st R Hplen hstl)) $$ [Hlt HRs] as %resp %err ⟨Hlt, HRs, Hout⟩
       · iframe Hlt HRs
         iframe #

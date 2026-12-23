@@ -36,15 +36,14 @@ theorem UDPConn.ReadFromUDP.wp_proof : UDPConn.ReadFromUDP.spec (GF := GF) (hG :
   ihave %Hfdn := typedPointsto_not_null _ _ _ $$ Hv
   ihave #Hcp2 := Hcp
   iStructNamed Hcp2
+  ihave #Hconn := conn
   iStructNamed conn
   ihave #Hv2 := Hv
   iStructNamed Hv2
-  (try wp_method_call)
-  (try wp_call)
   wp_auto
   wp_method_call; wp_call
   wp_auto
-  wp_apply wp_UDPConn_ok c fd Hfdn $$ Hcp
+  wp_apply conn.ok.wp_proof _ fd Hfdn $$ Hconn
   (try wp_auto)
   wp_apply UDPConn.readFrom.wp_proof c s a b bs0 _ _ Q $$ Hc Hb [$] HAU
   iintro %od %n %ra %e HQ Hod

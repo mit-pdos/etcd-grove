@@ -133,8 +133,7 @@ theorem rafthttp.Transport.removePeer_core
     simp only [Option.getD_none, Option.isSome_none, Bool.false_eq_true, _root_.decide_false]
     (try wp_auto)
     repeat' (first_callee
-      | "String" => (wp_apply hIDStringPtr _ _ _ $$ [id] as %_ ⟨id, -⟩; iexact id)
-      | "String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #)
+      | "String" => (wp_apply hIDStringPtr as %_ -)
       | "zap.String" => (wp_apply hZString as %_ -)
       | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr; (ipureintro; rfl);
          iintro %_ ⟨-, -⟩)
@@ -171,14 +170,12 @@ theorem rafthttp.Transport.removePeer_core
     iunfold v2stats.lsFollowers at Hlsf
     icases Hlsf with ⟨%fm, %FM, #Hfm, Hfmm, %Hfnn, #Hfss⟩
     (try wp_auto)
-    wp_apply hIDStringPtr _ _ _ $$ [id] as %ids ⟨id, -⟩
-    · iexact id
+    wp_apply hIDStringPtr as %ids -
     wp_apply wp_mapDelete $$ [Hfmm] as Hfmm
     · iexact Hfmm
     (try wp_auto)
     repeat' (first_callee
-      | "String" => (wp_apply hIDStringPtr _ _ _ $$ [id] as %_ ⟨id, -⟩; iexact id)
-      | "String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #)
+      | "String" => (wp_apply hIDStringPtr as %_ -)
       | (wp_apply Hprem as %_ -)
       | (wp_apply Hsrem as %_ -)
       | "zap.String" => (wp_apply hZString as %_ -)

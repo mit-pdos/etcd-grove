@@ -33,8 +33,6 @@ theorem grpc.mem.BufferSlice__Materialize.wp_proof
   intro s k cs hlen
   wp_start as H
   wp_auto
-  rw [method_unfold (t := go.GoType.PointerType google_golang_org.grpc.mem.BufferSlice.ty)]
-  wp_auto
   wp_apply wp_Len s k cs $$ H as H
   wp_if_destruct
   · have h0 : cs.flatten = [] := by
@@ -47,8 +45,6 @@ theorem grpc.mem.BufferSlice__Materialize.wp_proof
     · iapply ownSliceCap_nil
   · wp_apply wp_slice_make2 (V := w8) (W64 (cs.flatten.length : Int)) $$ [] as %out ⟨Hout, Hcap⟩
     · ipureintro; word
-    rw [method_unfold (t := go.GoType.PointerType google_golang_org.grpc.mem.BufferSlice.ty)]
-    wp_auto
     wp_apply wp_CopyTo s k cs out _ $$ [H Hout] as ⟨H, Hout⟩
     · iframe
     have hL : sint.nat (W64 (cs.flatten.length : Int)) = cs.flatten.length := by word

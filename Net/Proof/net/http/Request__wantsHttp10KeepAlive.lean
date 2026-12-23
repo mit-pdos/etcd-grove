@@ -44,8 +44,6 @@ theorem Request.wantsHttp10KeepAlive.wp_proof
     by_cases h2 : r.ProtoMinor' = W64 0
     · simp only [decide_eq_true h2, Bool.not_true, Bool.not_false]
       wp_auto
-      rw [method_unfold (t := go.GoType.PointerType net.http.Header.ty) (m := go!"get")]
-      wp_auto
       wp_apply wp_get r.Header' dqm ms go!"Connection" $$ [Hm] as %v ⟨Hm, -, %Hv⟩
       · iframe; simp only [hdrVals, Hc]; ipureintro; trivial
       rw [Hv Hc]

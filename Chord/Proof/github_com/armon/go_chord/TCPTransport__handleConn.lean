@@ -41,7 +41,7 @@ public import Perennial.Spec.sync.RWMutex__Unlock
 public import Perennial.Spec.sync.RWMutex__RLock
 public import Perennial.Spec.sync.RWMutex__RUnlock
 public import Perennial.Proof.sync.RWMutexThreads
-public import Net.Spec.net.Conn__Close
+public import Net.Spec.net.EmbeddedConn__Close
 import all Chord.Proof.github_com.armon.go_chord.Api
 
 @[expose] public section
@@ -158,7 +158,7 @@ theorem TCPTransport.handleConn.wp_proof
     (wp_Unlock : sync.rwmutex.RWMutex.Unlock.spec (GF := GF) (hG := hG))
     (wp_RLock : sync.rwmutex.RWMutex.RLock.spec (GF := GF) (hG := hG))
     (wp_RUnlock : sync.rwmutex.RWMutex.RUnlock.spec (GF := GF) (hG := hG))
-    (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
+    (wp_Close : net.conn.Close.spec (GF := GF) (hG := hG))
     (wp_Printf : log.PrintfOk.spec (GF := GF) (hG := hG))
     (wp_readFrame : readFrame.spec (GF := GF) (hG := hG))
     (wp_writeFrame : writeFrame.spec (GF := GF) (hG := hG))

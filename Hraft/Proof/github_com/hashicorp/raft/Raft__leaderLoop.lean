@@ -30,14 +30,12 @@ public import Hraft.Spec.github_com.hashicorp.raft.Raft__setLeadershipTransferIn
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__leadershipTransfer_
 public import Hraft.Spec.github_com.hashicorp.raft.followerReplication__cleanNotify
 public import Hraft.Spec.github_com.hashicorp.raft.deferError__respond
-public import Hraft.Proof.github_com.hashicorp.raft.DeferRespond
 public import Hraft.Proof.github_com.hashicorp.raft.leader.VerifyCase
 public import Hraft.Proof.github_com.hashicorp.raft.leader.Futures
 public import Hraft.Proof.github_com.hashicorp.raft.gprot.Snap
 public import Hraft.Proof.github_com.hashicorp.raft.main.CfgReq
 public import Hraft.Proof.github_com.hashicorp.raft.leader.MainCfg
 public import Hraft.Proof.github_com.hashicorp.raft.core.CrashLaws
-public import Hraft.Proof.github_com.hashicorp.raft.leader.Ccf
 public import Spec.fmt.Errorf
 public import Perennial.Proof.fmt.VisitModel
 public import Perennial.Spec.time.After
@@ -553,7 +551,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
               · isplitr
                 · iapply ownSlice_nil
                 · iapply (_root_.Perennial.fmt.argsOk_of_argsWf (by intro ii h; simp at h))
-              wp_apply (wp_ltFuture_respond fut (fun _ => iprop(True)) (interface.ok e)) $$ [Hresp] as -
+              wp_apply (futProof.wp_de_respond (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) (interface.ok e)) $$ [Hresp] as -
               · ileft; iframe
               wp_apply (wp_bag_receive γd dch (fun _ => iprop(True))) $$ [$Hdb] as %dv -
               wp_join_done
@@ -570,7 +568,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
               wp_auto
               wp_apply (wp_broadcast_chan_close stc γst iprop(True)) $$ [$Hstb] as -
               · imodintro; itrivial
-              wp_apply (wp_ltFuture_respond fut (fun _ => iprop(True)) interface.nil) $$ [Hresp] as -
+              wp_apply (futProof.wp_de_respond (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) interface.nil) $$ [Hresp] as -
               · ileft; iframe
               wp_apply (wp_bag_receive γd dch (fun _ => iprop(True))) $$ [$Hdb] as %dv -
               wp_join_done
@@ -586,7 +584,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
               cases err with
               | ok e =>
                 wp_auto
-                wp_apply (wp_ltFuture_respond fut (fun _ => iprop(True)) (GoInterface.ok e)) $$ [Hresp]
+                wp_apply (futProof.wp_de_respond (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) (GoInterface.ok e)) $$ [Hresp]
                   as -
                 · ileft; iframe
                 wp_join_done
@@ -611,7 +609,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
                   · isplitr
                     · iapply ownSlice_nil
                     · iapply (_root_.Perennial.fmt.argsOk_of_argsWf (by intro ii h; simp at h))
-                  wp_apply (wp_ltFuture_respond fut (fun _ => iprop(True)) (interface.ok e)) $$ [Hresp]
+                  wp_apply (futProof.wp_de_respond (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) (interface.ok e)) $$ [Hresp]
                     as -
                   · ileft; iframe
                   wp_join_done
@@ -625,7 +623,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
                   iapply broadcast_chan_receive _ _ _ _ .Unknown $$ HllU
                   iintro -
                   wp_auto
-                  wp_apply (wp_ltFuture_respond fut (fun _ => iprop(True)) interface.nil) $$ [Hresp] as -
+                  wp_apply (futProof.wp_de_respond (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) interface.nil) $$ [Hresp] as -
                   · ileft; iframe
                   wp_join_done
                   itrivial
@@ -767,7 +765,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
             iexists s'.log; iframe; ipureintro; intro _; exact ⟨rfl, Hlen⟩
 
       · -- a transfer is in progress
-        wp_apply (wp_ltFuture_respond fut (fun _ => iprop(True)) eTP) $$ [Hresp] as -
+        wp_apply (futProof.wp_de_respond (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) eTP) $$ [Hresp] as -
         · ileft; iframe
         wp_for_post
         iframe
@@ -1333,7 +1331,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
             · iexists (verifyQ γ rc i sc); ileft; iframe; unfold verifyQ; ileft; ipureintro
               exact HeNLne
             · iexists (fun _ => iprop(True)); iright; iexact Hd
-          wp_apply (wp_verifyFuture_respond v Q eNL) $$ [$HQ] as -
+          wp_apply (futProof.wp_de_respond (v.[verifyFuture, go!"deferError"]) Q eNL) $$ [$HQ] as -
           wp_for_post
           iframe
           ileft
@@ -1452,7 +1450,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           DFrac.discard) $$ [$Hcfgs $Hss $Hss2] as %cf ⟨Hcfgs, -, -, Hcs, %Hci⟩
         ihave Hm := Hm $$ Hcfgs
         imod ownSlice_persist $$ Hcs with #Hcs
-        wp_apply (deferError.respond_cfgFuture wp_respond f (cfgReqQ γ rc i f x) interface.nil)
+        wp_apply (wp_respond (f.[configurationsFuture, go!"deferError"]) (cfgReqQ γ rc i f x) interface.nil)
           $$ [Hde Hcf] as -
         · ileft; iframe
           unfold cfgReqQ
@@ -1473,7 +1471,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         isplitr; · ipureintro; exact ⟨Or.inr (Hterm), by simp⟩
         iexists s'.log; iframe; ipureintro; intro _; exact ⟨rfl, Hlen⟩
       · -- a transfer is in progress
-        wp_apply (deferError.respond_cfgFuture wp_respond f (cfgReqQ γ rc i f x) eTP) $$ [Hde Hcf] as -
+        wp_apply (wp_respond (f.[configurationsFuture, go!"deferError"]) (cfgReqQ γ rc i f x) eTP) $$ [Hde Hcf] as -
         · ileft; iframe
           unfold cfgReqQ
           iright
@@ -1515,7 +1513,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           ihave Hm := mainOwnAtSt_mainOwnAt r γ rc i s' $$ HmSt
           unfold ccfP
           icases Hf with ⟨%rq, %lv, %t, %v', Hreq, %Hrq, Hlog, Hresp, Hdisp, Hde⟩
-          wp_apply (deferError.respond_ccf wp_respond f cfgChangeQ eTP) $$ [Hde] as -
+          wp_apply (wp_respond ((f.[configurationChangeFuture, go!"logFuture"]).[logFuture, go!"deferError"]) cfgChangeQ eTP) $$ [Hde] as -
           · ileft; iframe; unfold cfgChangeQ; iright; ileft; iexists _; iexact HeTP
           wp_for_post
           iframe
@@ -1623,7 +1621,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           · iexists (futQ γ rc v d n); ileft; iframe; unfold futQ; ileft; iframe; iright; iexact HeTP
           · iexists (barrierQ γ rc i sc); ileft; iframe; unfold barrierQ; ileft; ipureintro
             exact HeTPne
-        wp_apply (deferError.respond_logFuture wp_respond v Q eTP) $$ [$HQ] as -
+        wp_apply (wp_respond (v.[logFuture, go!"deferError"]) Q eTP) $$ [$HQ] as -
         wp_for_post
         iframe
         ileft

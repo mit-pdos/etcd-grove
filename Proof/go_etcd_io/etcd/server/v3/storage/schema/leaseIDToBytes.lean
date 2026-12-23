@@ -6,6 +6,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.leaseIDToBytes
 public import Spec.encoding.binary.bigEndian__PutUint64
+public import Perennial.Proof.encoding.binary.Base
 
 @[expose] public section
 
@@ -30,10 +31,14 @@ theorem schema.leaseIDToBytes.wp_proof
     schema.leaseIDToBytes.spec (GF := GF) (hG := hG) := by
   intro n
   wp_start
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨-, #Hbe, -⟩
   wp_auto
   wp_apply (wp_slice_make2 (V := w8) (t := go.byte)) as %bs ⟨Hbs, -⟩
   · ipureintro; decide
-  wp_apply wp_bePutUint64 hP bs _ n (by simp) $$ [$Hbs] as Hbs
+  wp_apply wp_bePutUint64 hP _ bs _ n (by simp) $$ [$Hbs] as Hbs
   iapply HΦ
   simp only [u64Be]
   iexact Hbs

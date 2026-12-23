@@ -65,10 +65,7 @@ set_option hygiene false in
 local macro "run_rest" : tactic => `(tactic| (
   try wp_auto
   wp_apply wp_fork $$ [Hlis]
-  · wp_method_call
-    wp_call
-    wp_auto
-    wp_apply hWait $$ [Hlis]
+  · wp_apply hWait $$ [Hlis]
     · iframe; iframe #
     itrivial
   ihave HI : loopTok γ ρ k r $$ [Htok]
@@ -116,9 +113,6 @@ theorem Replica.run.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR)
   subst HgR2
   ihave #Hdlog : globalAddr gryff.src.dlog.DLOG ↦□ false $$ []
   · iapply replica.dlog_init_access; iPkgInit
-  wp_auto
-  wp_method_call
-  wp_call
   wp_auto
   wp_apply hCTP $$ [Hcr] as ⟨Htok, Hlis⟩
   · iframe; iframe #

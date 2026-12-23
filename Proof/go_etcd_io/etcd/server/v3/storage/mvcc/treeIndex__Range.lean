@@ -85,8 +85,6 @@ theorem mvcc.treeIndex.Range.wp_proof
   iintro %defer Hdefer
   (try wp_auto)
   -- `ti.RLock()`: the promoted method
-  rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"RLock")]
-  wp_call
   (try wp_auto)
   wp_apply +noauto sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hrl, HP⟩
   wp_auto_lc 1
@@ -126,8 +124,6 @@ theorem mvcc.treeIndex.Range.wp_proof
       simp only [Option.map_none, Option.toList_none, List.map_nil, List.length_nil]
       wp_auto
       -- the deferred `ti.RUnlock()`
-      rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"RUnlock")]
-      wp_call
       (try wp_auto)
       wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl HnevL HtreeL HcmpL] as Hrd
       · inext
@@ -196,8 +192,6 @@ theorem mvcc.treeIndex.Range.wp_proof
       iintro %vsl ⟨Hvsl, Hvcap⟩
       wp_auto
       -- the deferred `ti.RUnlock()`
-      rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"RUnlock")]
-      wp_call
       (try wp_auto)
       wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl HnevL HtreeL HcmpL] as Hrd
       · inext
@@ -468,8 +462,6 @@ theorem mvcc.treeIndex.Range.wp_proof
     obtain ⟨Htot, Hcl⟩ := Htc
     wp_auto
     -- the deferred `ti.RUnlock()`
-    rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"RUnlock")]
-    wp_call
     (try wp_auto)
     wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl HnevL HtreeL HcmpL] as Hrd
     · inext

@@ -290,8 +290,8 @@ theorem bootstrapRaftFromCluster.wp_proof
   have hne : bootGo.ps U cfg.InitialClusterToken' ≠ [] := fun h => by rw [h] at hidps; simp at hidps
   try wp_auto
   -- the log line
-  wp_apply (hIDStrP _ (DFrac.own 1) mv.ID') $$ [MID] as %s1 ⟨MID, -⟩
-  · iframe MID
+  (try wp_auto)
+  wp_apply hIDStrP as %s1 -
   wp_apply hStr as %f1 -
   try (· iframe #)
   try wp_auto

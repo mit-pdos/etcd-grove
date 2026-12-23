@@ -1260,12 +1260,11 @@ local macro "watch_resp" : tactic => `(tactic| (
             iframe Hvm3
           wp_apply (time.wp_Since _) $$ [Hmclk] as %du -
           all_goals try iexact Hmclk
-          wp_apply hSecP _ du $$ [totalDur] as %fs ⟨totalDur, -⟩
-          · iframe totalDur; try iframe #
+          (try wp_auto)
+          wp_apply hSecP as %fs -
           observe hs1 Ho1
           (try wp_auto)
-          wp_apply hSecP _ du $$ [totalDur] as %fs2 ⟨totalDur, -⟩
-          · iframe totalDur; try iframe #
+          wp_apply hSecP as %fs2 -
           (try wp_auto)
           wp_apply wp_float64_div as %_ -
           (try wp_auto)

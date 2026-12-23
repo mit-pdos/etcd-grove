@@ -38,9 +38,6 @@ theorem Time.Equal.wp_proof (wp_Equal : time.Time.Equal.spec (GF := GF) (hG := h
   wp_auto
   simp only [decide_eq_false Hnb, Bool.not_false]
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply wp_Equal
   iapply HΦ
   iframe

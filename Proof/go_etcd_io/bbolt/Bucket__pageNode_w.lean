@@ -47,8 +47,6 @@ theorem Bucket.pageNode_w.wp_proofQ (hpage : Tx.page.spec (GF := GF) (hG := hG))
   have hnn' : B.bv.nodes' ≠ null := (Hok.2.2.1 bl B hB).2
   isimp only [nodesOwn_ne _ _ _ hnn'] at Hnm
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply hRP $$ [Hib] as Hib
   · iexact Hib
   ihave %Hnmnn := ownMap_not_nil _ _ _ $$ Hnm

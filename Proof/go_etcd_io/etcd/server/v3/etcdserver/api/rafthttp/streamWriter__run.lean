@@ -58,8 +58,8 @@ set_option hygiene false in
 call. -/
 local macro "zap_log" : tactic => `(tactic| (
   repeat' (first_callee
-    | "*streamType.String" => (wp_apply hTString _ _ _ $$ [t] as %_ t; iframe)
-    | "*ID.String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #)
+    | "streamType.String" => (wp_apply hTString as %_ -)
+    | "ID.String" => (wp_apply hIDStringPtr as %_ -)
     | "zap.String" => (wp_apply hZString as %_ -)
     | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr; (ipureintro; rfl);
        iintro %_ ⟨-, -⟩)
@@ -119,8 +119,8 @@ local macro "run_stop" : tactic => `(tactic| (
 set_option hygiene false in
 /-- `sentFailures.WithLabelValues(cw.peerID.String()).Inc()`. -/
 local macro "count_failure" : tactic => `(tactic| (
-  wp_apply hIDStringPtr _ DFrac.discard pid $$ [] as %ps2 ⟨-, %Hps2⟩
-  · iframe #
+  (try wp_auto)
+  wp_apply hIDStringPtr as %ps2 %Hps2
   wp_apply wp_slice_literal (V := GoString) [ps2]
   isplitr
   · ipureintro; rfl
@@ -171,8 +171,7 @@ set_option hygiene false in
 local macro "msg_flush" : tactic => `(tactic| (
   (wp_apply hFlush (raftHttpNet Rh) _ wi a R γk (some _) _ rfl rfl $$ [HWr] as HWr; iexact HWr)
   (try wp_auto)
-  wp_apply hIDStringPtr _ DFrac.discard pid $$ [] as %ps1 ⟨-, %Hps1⟩
-  · iframe #
+  wp_apply hIDStringPtr as %ps1 %Hps1
   wp_apply wp_slice_literal (V := GoString) [ps1]
   isplitr
   · ipureintro; rfl
@@ -265,8 +264,8 @@ local macro "run_msg" : tactic => `(tactic| (
     icases Herr with (%Hn | ⟨%e3, %He3, #HE, -⟩)
     · cases Hn
     cases He3
-    wp_apply hTString _ _ _ $$ [t] as %ts t
-    · iframe
+    (try wp_auto)
+    wp_apply hTString as %ts -
     (try wp_auto)
     wp_apply HE as %es
     (try wp_auto)
@@ -347,8 +346,7 @@ local macro "run_hb" : tactic => `(tactic| (
     wp_auto
     (wp_apply hFlush (raftHttpNet Rh) _ wi a R γk (some _) _ rfl rfl $$ [HWr] as HWr; iexact HWr)
     (try wp_auto)
-    wp_apply hIDStringPtr _ DFrac.discard pid $$ [] as %ps1 ⟨-, %Hps1⟩
-    · iframe #
+    wp_apply hIDStringPtr as %ps1 %Hps1
     wp_apply wp_slice_literal (V := GoString) [ps1]
     isplitr
     · ipureintro; rfl
@@ -386,8 +384,8 @@ local macro "run_hb" : tactic => `(tactic| (
     icases Herr with (%Hn | ⟨%e3, %He3, #HE, -⟩)
     · cases Hn
     cases He3
-    wp_apply hTString _ _ _ $$ [t] as %ts t
-    · iframe
+    (try wp_auto)
+    wp_apply hTString as %ts -
     (try wp_auto)
     wp_apply HE as %es
     (try wp_auto)
@@ -546,9 +544,11 @@ theorem rafthttp.streamWriter.run.wp_proof
   -- the start's log
   wp_if_destruct
   · exact absurd rfl Hlgnn
-  wp_apply hIDStringPtr _ DFrac.discard lid $$ [$Hlid] as %ls -
+  (try wp_auto)
+  wp_apply hIDStringPtr as %ls -
   wp_apply hZString as %f1 -
-  wp_apply hIDStringPtr _ DFrac.discard pid $$ [$Hpid] as %ps' -
+  (try wp_auto)
+  wp_apply hIDStringPtr as %ps' -
   wp_apply hZString as %f2 -
   wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2]
   isplitr

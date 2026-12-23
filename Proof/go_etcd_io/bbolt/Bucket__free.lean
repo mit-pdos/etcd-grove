@@ -100,9 +100,6 @@ theorem forEachPageNode_tree (hpn : Bucket.pageNode_w.spec (GF := GF) (hG := hG)
   wp_auto
   rw [decide_eq_true hpg0]
   wp_auto
-  wp_method_call
-  try wp_call
-  try wp_auto
   wp_apply hRP $$ [Hib] as Hib
   · iframe
   ihave Hw := Hwb $$ [HIB Htx Hbks Hpage Hroot Hnodes Hib Hnm Hbm Hpo]
@@ -151,8 +148,6 @@ theorem Bucket.free.wp_proof (hpn : Bucket.pageNode_w.spec (GF := GF) (hG := hG)
   rw [decide_eq_true hlive]
   isimp only [objOwn] at Ho
   icases Ho with ⟨HIB, Htx, Hbks, Hpage, Hroot, Hnodes, Hib, Hnm, Hbm, Hpo⟩
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   wp_apply hRP $$ [Hib] as Hib
   · iframe
@@ -354,9 +349,6 @@ theorem Bucket.free.wp_proof (hpn : Bucket.pageNode_w.spec (GF := GF) (hG := hG)
   isimp only [objOwn] at Ho
   icases Ho with ⟨HIB, Htx, Hbks, Hpage, Hroot, Hnodes, Hib, Hnm, Hbm, Hpo⟩
   wp_auto
-  wp_method_call
-  try wp_call
-  try wp_auto
   wp_apply hSRP $$ [Hib] as Hib
   · iframe
   ihave Hh := Hhb $$ %({ B with ns := ns', ib := { B.ib with root' := W64 0 } } : BRec) %(Hok.2.2.1 bl B hB)

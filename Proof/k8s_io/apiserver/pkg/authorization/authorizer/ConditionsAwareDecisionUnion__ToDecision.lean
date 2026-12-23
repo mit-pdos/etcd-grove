@@ -20,8 +20,6 @@ public import Perennial.Spec.errors.New
 public import Spec.slices.Clone
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Clone
 public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.B3Lemmas
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethodsB3
 public import Proof.k8s_io.apimachinery.pkg.util.errors.ErrTreeOk
 public import Perennial.Proof.errors.NewVar
 
@@ -91,8 +89,7 @@ theorem ConditionsAwareDecisionUnion.ToDecision.wp_proof
     ipureintro; exact ⟨Hwfl, Hnm⟩
   · wp_apply (wp_ConditionsAwareDecisionUnion_PossibleDecisions p (DFrac.own 1) u (DFrac.own 1) ks)
       $$ [$Hp $Hsub] as %sp ⟨⟨%S, HS, %HSp⟩, Hp, Hsub⟩
-    wp_apply (sets.Set.wp_ptr_Len_of (K := w64) (T := Decision.ty) wp_Set__Len possibleDecisions_ptr
-      (DFrac.own 1) sp (DFrac.own 1) S) $$ [$possibleDecisions $HS] as ⟨possibleDecisions, HS⟩
+    wp_apply (wp_Set__Len (K := w64) (T := Decision.ty) sp (DFrac.own 1) S) $$ [$HS] as HS
     have Hsz := setIs_size S _ HSp
     rw [Hsz]
     wp_if_destruct
@@ -107,8 +104,7 @@ theorem ConditionsAwareDecisionUnion.ToDecision.wp_proof
       imod ownSlice_persist ci (DFrac.own 1) nds $$ Hci with #Hci
       icases (ConditionsAwareDecisionUnion.ConditionsAwareDecisionUnion_access_load_subDecisionsPossibleDecisions
         p u (DFrac.own 1)).access_strict $$ Hp with ⟨Hf, Hclose⟩
-      wp_apply +noauto (sets_wp_ptr_Clone_of (K := w64) (T := Decision.ty) wp_Set_Clone _ (DFrac.own 1)
-        u.subDecisionsPossibleDecisions' (DFrac.own 1) S0) $$ [$Hf $HS0] as %r ⟨Hf, HS0, Hr⟩
+      wp_apply +noauto (wp_Set_Clone (K := w64) (T := Decision.ty) u.subDecisionsPossibleDecisions' (DFrac.own 1) S0) $$ [$HS0] as %r ⟨HS0, Hr⟩
       ihave Hp := Hclose $$ Hf
       imod ownMap_persist r (DFrac.own 1) S0 $$ Hr with #Hr
       wp_auto
@@ -157,9 +153,8 @@ theorem ConditionsAwareDecisionUnion.ToDecision.wp_proof
       iexists S0
       iframe
       ipureintro; exact HS0
-    · wp_apply (sets_wp_ptr_UnsortedList_of (K := w64) (T := Decision.ty) wp_Set__UnsortedList
-        possibleDecisions_ptr (DFrac.own 1) sp (DFrac.own 1) S) $$ [$possibleDecisions $HS]
-        as %lsl %lks ⟨possibleDecisions, HS, Hlsl, %Hlks⟩
+    · wp_apply (wp_Set__UnsortedList (K := w64) (T := Decision.ty) sp (DFrac.own 1) S)
+        $$ [$HS] as %lsl %lks ⟨HS, Hlsl, %Hlks⟩
       have hcard : (Dec.pd (.union ks)).card = 1 := by
         have : (Dec.pd (.union ks)).card ≤ 3 := by
           unfold PD.card; generalize (Dec.pd (.union ks)).deny = a;
