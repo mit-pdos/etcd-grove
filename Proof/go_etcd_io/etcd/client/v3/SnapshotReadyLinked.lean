@@ -25,10 +25,11 @@ theorem versioned_of_client (cl : Loc) (ep : GoString) (nr : w64) (ci : GoInterf
     (cd : context.ContextDesc (IProp GF)) (om : GrpcMd)
     (accept : Data → Nat → Prop) (digest : List w8 → List w8)
     (hreq : streamReqModelOf GF etcdserverpb.SnapshotRequest.ty = some pbSnapshotRequestT)
-    (hrep : streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some pbSnapshotResponseT) :
+    (hrep : streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some pbSnapshotResponseT)
+    (finish : Completion GF := none) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       globalAddr go_etcd_io.etcd.client.v3.defaultStreamMaxRetries ↦□ nr ∗
-      isMaintenanceClient cl ep ∗ snapshotServers [ep] accept digest ∗
+      isMaintenanceClient cl ep ∗ registered [ep] accept digest finish ∗
       ctxOk ci cd ∗ metadata.outMD ci om ∗ ctxErrClient ci cd ⊢
     ∃ mp : Loc, clientF cl go!"Maintenance" ↦□
         (interface.mkOk (go.GoType.PointerType maintenance.ty) #mp : GoInterface) ∗
@@ -36,7 +37,7 @@ theorem versioned_of_client (cl : Loc) (ep : GoString) (nr : w64) (ci : GoInterf
         (App (Val (mp @!! go.GoType.PointerType maintenance.ty @!! go!"SnapshotWithVersion"))
           (Val #(GoInterface.ok ci)))
       {{ (out : Loc) (err : GoInterface), RET (PairV #out #err); levelTok 0 ∗
-        ((⌜err = GoInterface.nil⌝ ∗ versionedPipe out ci accept digest noRefine) ∨
+        ((⌜err = GoInterface.nil⌝ ∗ versionedPipe out ci accept digest noRefine finish) ∨
         (⌜out = null ∧ err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }} := by
   iintro ⟨#Hpkg, #Hnr, #Hcl, #Hreg, #Hctx, #Hmd, #Hce⟩
   iunfold isMaintenanceClient at Hcl
@@ -48,10 +49,10 @@ theorem versioned_of_client (cl : Loc) (ep : GoString) (nr : w64) (ci : GoInterf
   iintro %Φ !> Hl HΦ
   icases retryInterceptor_of_ready cl conn [ep] $$ [$Hconn $Hready] with
     ⟨%ic, %d, %si, #Hgc, #Hco, %hsi, Hic⟩
-  ihave Hc := connection_of_retry conn [ep] [ic] d si hsi ci cd om accept digest hreq hrep
+  ihave Hc := connection_of_retry conn [ep] [ic] d si hsi ci cd om accept digest hreq hrep finish
     $$ [$Hpkg $Hgc $Hco $Hic $Hreg $Hctx $Hmd]
   iapply (maintenance.SnapshotWithVersion.wp_proofConnection mp conn nr ci cd accept digest
-    noRefine iprop(True) [ep] [ic] client.grpc.ClientConn.wp_NewStream)
+    noRefine iprop(True) [ep] [ic] client.grpc.ClientConn.wp_NewStream finish)
     $$ [$Hpkg $Hl $Hnr $Hrm $Hml $Hce $Hc] HΦ
 
 omit [HasExt reflectExt] [HasExt clockExt] in
@@ -72,16 +73,17 @@ theorem Client.SnapshotWithVersion.wp_proof (cl mp : Loc) (ep : GoString) (ci : 
     (cd : context.ContextDesc (IProp GF))
     (accept : Data → Nat → Prop) (digest : List w8 → List w8)
     (hreq : streamReqModelOf GF etcdserverpb.SnapshotRequest.ty = some pbSnapshotRequestT)
-    (hrep : streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some pbSnapshotResponseT) :
+    (hrep : streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some pbSnapshotResponseT)
+    (finish : Completion GF := none) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       clientF cl go!"Maintenance" ↦□
         (interface.mkOk (go.GoType.PointerType maintenance.ty) #mp : GoInterface) ∗
-      isMaintenanceClient cl ep ∗ snapshotServers [ep] accept digest ∗
+      isMaintenanceClient cl ep ∗ registered [ep] accept digest finish ∗
       ctxOk ci cd ∗ ctxErrClient ci cd }}
     (App (Val (mp @!! go.GoType.PointerType maintenance.ty @!!
       go!"SnapshotWithVersion")) (Val #(GoInterface.ok ci)))
   {{ (out : Loc) (err : GoInterface), RET (PairV #out #err); levelTok 0 ∗
-    ((⌜err = GoInterface.nil⌝ ∗ versionedPipe out ci accept digest noRefine) ∨
+    ((⌜err = GoInterface.nil⌝ ∗ versionedPipe out ci accept digest noRefine finish) ∨
     (⌜out = null ∧ err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }} := by
   iintro %Φ ⟨#Hpkg, Hl, #Hmp, #Hcl, #Hreg, #Hctx, #Hce⟩ HΦ
   ihave ⟨%nr, #Hnr⟩ := streamMaxRetries_of_init $$ Hpkg
@@ -90,7 +92,7 @@ theorem Client.SnapshotWithVersion.wp_proof (cl mp : Loc) (ep : GoString) (ci : 
   icases Hctx' with ⟨-, #Hmd⟩
   iunfold metadata.outgoingCtxOkC at Hmd
   icases Hmd with ⟨%om, #Hmd⟩
-  ihave ⟨%mp', #Hmp', Hcall⟩ := versioned_of_client cl ep nr ci cd om accept digest hreq hrep
+  ihave ⟨%mp', #Hmp', Hcall⟩ := versioned_of_client cl ep nr ci cd om accept digest hreq hrep finish
     $$ [$Hpkg $Hnr $Hcl $Hreg $Hctx $Hmd $Hce]
   ihave %Hmpe := typedPointsto_agree_wand _ _ _ _ _ $$ Hmp Hmp'
   simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq, true_and] at Hmpe
