@@ -132,8 +132,8 @@ theorem EtcdServer.wp_applyEntryGrantCrBootOpt [HasExt reflectExt] (γil : GName
       (grantSite := fun _ _ => iprop(True)) := by
   have hw := EtcdServer.applyEntryNormal.wp_proofGrant (TMsch := TMsch) raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm
     consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex mvcc.api.mvccApi_shapes_law
-    (apply.Apply.wp_grant apply.errors.wp_Is txn.wp_ApplySecObserve apply.txn.wp_WarnOfExpensiveRequest
-      apply.txn.wp_WarnOfFailedRequest apply.warnLend_law_holds apply.wp_Apply)
+    (apply.Apply.wp_grant apply.errors.wp_Is txn.wp_ApplySecObserve txn.wp_WarnOfExpensiveRequest
+      txn.wp_WarnOfFailedRequest apply.warnLend_law_holds apply.wp_Apply)
     errors.wp_Is mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
     nops (writerGrantOpsCrBootOpt γil qo W)
     CIPc Tripc (crHookAt Tripc (qo.getD (1 : Qp).half)) TMsc (crHookAt_kit _ CIPc Tripc hci)

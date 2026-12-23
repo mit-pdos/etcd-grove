@@ -52,8 +52,8 @@ theorem server_query_entry_call : queryEntryCall.spec (GF := GF) (hG := hG) :=
 theorem server_query_entry_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     queryEntryOn.spec (GF := GF) (hG := hG) :=
   have hD := EtcdGrove.apply.uberApplier.dispatch.wp_proofCallAt (GF := GF) (hG := hG) Perennial.EtcdGrove.apply.errors.wp_Is
-    Perennial.EtcdGrove.txn.wp_ApplySecObserve Perennial.EtcdGrove.apply.txn.wp_WarnOfExpensiveRequest
-    Perennial.EtcdGrove.apply.txn.wp_WarnOfFailedRequest EtcdGrove.apply.warnLend_law_holds
+    Perennial.EtcdGrove.txn.wp_ApplySecObserve Perennial.EtcdGrove.txn.wp_WarnOfExpensiveRequest
+    Perennial.EtcdGrove.txn.wp_WarnOfFailedRequest EtcdGrove.apply.warnLend_law_holds
   have hQ := server_query_methods (GF := GF) (hG := hG)
   apply_query_entry_on (apply.Apply.wp_callL Perennial.EtcdGrove.apply.wp_Apply)
     (apply.uberApplier.Apply.wp_proofCallL hD)

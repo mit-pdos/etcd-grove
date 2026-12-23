@@ -30,11 +30,11 @@ theorem apply_apply_revoke_latest :
     apply.Apply.kvSpecL (GF := GF) (hG := hG) true :=
   apply.Apply.wp_kvLAt true apply.wp_Apply
 
-theorem apply_uber_revoke_latest :
+theorem apply_uber_revoke_latest [HasExt reflectExt] :
     apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG) true :=
   apply.uberApplier.Apply.wp_proofKvLAt true
     (apply.uberApplier.dispatch.wp_proofKvLAt true apply.errors.wp_Is txn.wp_ApplySecObserve
-      apply.txn.wp_WarnOfExpensiveRequest apply.txn.wp_WarnOfFailedRequest apply.warnLend_law_holds)
+      txn.wp_WarnOfExpensiveRequest txn.wp_WarnOfFailedRequest apply.warnLend_law_holds)
 
 /-- Use the same checks as the ordinary auth applier. Only its delegated
 revocation needs a callback that can update the tracked lease bucket. -/

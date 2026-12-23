@@ -28,7 +28,7 @@ theorem writerAdminOpsCrBootOpt [HasExt reflectExt] [ExtSemantics Fs.fsExt] [Fs.
       (crHookAt Tripc (qo.getD (1 : Qp).half)) := by
   have hD : apply.uberApplier.dispatch.callSpec (GF := GF) (hG := hG) :=
     apply.uberApplier.dispatch.wp_proofCallAt apply.errors.wp_Is txn.wp_ApplySecObserve
-      apply.txn.wp_WarnOfExpensiveRequest apply.txn.wp_WarnOfFailedRequest apply.warnLend_law_holds
+      txn.wp_WarnOfExpensiveRequest txn.wp_WarnOfFailedRequest apply.warnLend_law_holds
   refine ⟨srv_uber_kit_on, hD, ?_, ?_⟩
   · intro γ TM γr γw E k0 A m st ci b rt hlen rq ht hd hdec hk ha hv TMs TMh srv d hdB hf hpk hb
       Ew wn hw Ch x ua γa hM stl T hs hl hna hdet
