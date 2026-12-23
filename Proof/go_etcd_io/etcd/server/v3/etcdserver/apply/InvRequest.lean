@@ -648,7 +648,7 @@ set sub-request its own and its nested messages' (the transaction's every level,
 checkpoint's checkpoints, `EtcdPb.leaseCheckpointReqUfRo`; a lease-primary claim's own, since 2026-12-08, coordinator-E #90
 7511145239; a member's attributes, `memberAttrUfIs`; a user addition's
 options and a permission grant's permission are their requests' predicates', `auth.userOptsAt`, `auth.ownPermW`), and
-`DowngradeVersionTest`'s (`presentUfIs`); the five presence-only sub-messages' are `irrNoHdrIs`'s already. What `proto.Marshal`
+`DowngradeVersionTest`'s (`presentUfIs`); the five presence-only sub-messages' are `internalRaftRequestIs`'s already. What `proto.Marshal`
 reads (and copies) of every reachable message beyond its exported fields; with it no spec writing a lone
 `unknownFields` can run concurrently with `proto.MarshalIRR`. The proposer allocates the request and owns its own
 cell; each sub-request's come from the gRPC request model (`recv`) or from the proposer's own allocation. -/
@@ -731,8 +731,8 @@ instance irrMarshalExtraIs_persistent (p : Loc) (rq : IRRModel) :
 the presence-only sub-messages' `unknownFields`** (kvscw-r1, 2026-12-06, R1 narrowed, coordinator-E #84 7457326070
 option (b′); kvscw-r1d the same day, the `unknownFields`; kvscw-r1a, option (a′), the applier side):
 `internalRaftRequestIs` and `irrMarshalExtraIs` (which says what it leaves unowned). The precondition of
-`proto.MarshalIRR` and of the warnings `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest` (whose `String()` formats
-the whole request); the proposers build it (`irrNoHdrIs`, `irrIs_of_noHdr`) and the decoder gives it
+the warnings `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest` (whose `String()` formats
+the whole request); the decoder gives it
 (`MustUnmarshalMessage.specIRR`), through the uber-applier's `Apply`/`dispatch` (`irrWrapperFullIs`) and the server
 state's packaged contracts `uberKVC`/`uberAdmC`. The chain's view (`irrWrapperIs`, `applierTriples`/`cmpTriple`)
 keeps `internalRaftRequestIs`: this predicate gives it (`internalRaftRequestFullIs_weak`). -/

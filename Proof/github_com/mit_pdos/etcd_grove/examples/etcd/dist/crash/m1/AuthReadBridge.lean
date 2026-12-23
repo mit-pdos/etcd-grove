@@ -167,9 +167,9 @@ theorem readBridge_txn (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
   · iframe Hnc; iExactEq Hlb; rfl
   imod readBridge_verdicts γa (Γ.au mid) Γ.kv m info L $$ [Hb Hv] with #Hv'
   · iframe Hb; iExactEq Hv; rfl
-  ihave Hfl' : |={⊤}=> (if txn.txnSerializable t then iprop(True)
+  ihave Hfl' : |={⊤}=> (if txn.txnServedLocally t then iprop(True)
       else authFloorV Γ mid L₀ m) $$ [Hfl]
-  · cases hs : txn.txnSerializable t
+  · cases hs : txn.txnServedLocally t
     · simp only [Bool.false_eq_true, ↓reduceIte]
       iapply readBridge_floor Γ mid γa L₀ m
       iframe Hb Hfl
@@ -336,7 +336,7 @@ theorem txnRun_live (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Persisten
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
     readMember T s E r Γ mid γa ∗
       grpcRunOkMd mh srv ics (client.etcdTxnSpecOn T E ρ r cid mid') ⊢
-      grpcRunOkMd (Req := pbTxnRequest) (Rep := pbTxnResponse) mh srv ics (etcdTxnSpecVOn Γ mid) :=
+      grpcRunOkMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) mh srv ics (etcdTxnSpecVOn Γ mid) :=
   grpcRunOkMd_live mh srv ics _ _ _ false
     (etcdTxnSpecVOn_live hrb T s E ρ r cid mid mid' Γ γa hM hau hk hh hr hkr hhr hrr)
 

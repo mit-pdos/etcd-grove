@@ -183,33 +183,40 @@ theorem errVar_fmtErrorOk [_root_.Perennial.errors.Assumptions] (X msg : GoStrin
 
 /-- **A read loop's error is one `fmt` formats by its `Error()`** (`readErrIs`): a context's error,
 or one of the server's `errors.New` variables. -/
+theorem readErrIs_fmtErrorOk [_root_.Perennial.context.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [_root_.Perennial.errors.Assumptions] (ii : GoInterfaceOk) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      readErrIs (GoInterface.ok ii) -∗ fmtErrorOk (GF := GF) (GoInterface.ok ii) := by
+  iintro #Pe #Hr
+  ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pe
+  icases Hei with ⟨-, #HNV, -⟩
+  iunfold readErrIs at Hr
+  icases Hr with (%Hn | #Hc | #Hs | #Hl | #Ht)
+  · cases Hn
+  · iapply go_etcd_io.etcd.cache.v3.isCtxErr_fmtErrorOk ii $$ Hc
+  · ihave #Hv := errorsNewVars_mem (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped)
+      (m := go!"etcdserver: server stopped")
+      (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) $$ HNV
+    iapply errVar_fmtErrorOk $$ Hv Hs
+  · ihave #Hv := errorsNewVars_mem
+      (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrLeaderChanged)
+      (m := go!"etcdserver: leader changed")
+      (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) $$ HNV
+    iapply errVar_fmtErrorOk $$ Hv Hl
+  · ihave #Hv := errorsNewVars_mem (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeout)
+      (m := go!"etcdserver: request timed out")
+      (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) $$ HNV
+    iapply errVar_fmtErrorOk $$ Hv Ht
+
+/-- As an argument of a format's directive. -/
 theorem readErrIs_isArg [_root_.Perennial.context.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [_root_.Perennial.errors.Assumptions] (ii : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
       readErrIs (GoInterface.ok ii) -∗
       _root_.Perennial.fmt.isArg (GoInterface.ok ii) (.method fun _ => True) := by
   iintro #Pe #Hr
-  ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
-  · iapply isPkgInit_access $$ Pe
-  icases Hei with ⟨-, #HNV, -⟩
-  ihave #Hf : fmtErrorOk (GF := GF) (GoInterface.ok ii) $$ []
-  · iunfold readErrIs at Hr
-    icases Hr with (%Hn | #Hc | #Hs | #Hl | #Ht)
-    · cases Hn
-    · iapply go_etcd_io.etcd.cache.v3.isCtxErr_fmtErrorOk ii $$ Hc
-    · ihave #Hv := errorsNewVars_mem (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped)
-        (m := go!"etcdserver: server stopped")
-        (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) $$ HNV
-      iapply errVar_fmtErrorOk $$ Hv Hs
-    · ihave #Hv := errorsNewVars_mem
-        (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrLeaderChanged)
-        (m := go!"etcdserver: leader changed")
-        (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) $$ HNV
-      iapply errVar_fmtErrorOk $$ Hv Hl
-    · ihave #Hv := errorsNewVars_mem (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeout)
-        (m := go!"etcdserver: request timed out")
-        (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) $$ HNV
-      iapply errVar_fmtErrorOk $$ Hv Ht
+  ihave #Hf := readErrIs_fmtErrorOk ii $$ Pe Hr
   iunfold fmtErrorOk at Hf
   icases Hf with ⟨%h, #HE⟩
   iapply (fmt.isArg_error ii h.1 h.2)

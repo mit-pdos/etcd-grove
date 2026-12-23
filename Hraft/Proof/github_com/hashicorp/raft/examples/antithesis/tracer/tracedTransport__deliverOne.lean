@@ -3,6 +3,7 @@ Lean-first (no Rocq counterpart). #68 H2b (2026-11-30, helper ty): `tracer.trace
 -/
 module
 
+public import Proof.AbstractBullets
 public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport__deliverOne
 public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__syncRole
 public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__flushReply
@@ -14,6 +15,10 @@ public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.tracer.Si
 public import Perennial.Golang.Theory.Chan.Idioms.Bag
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

@@ -50,7 +50,7 @@ theorem ka_stream_at [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64
   icases Ha with ⟨%σ, %Svc, #Ha, %hentry, -⟩
   iapply (isGrpcStreamMd_of_addr (Req := pbLeaseKeepAliveRequest) (Rep := pbLeaseKeepAliveResponse) (σ := σ)
     a go!"/etcdserverpb.Lease/LeaseKeepAlive" Svc kaUpV (fun _ => etcdKaDnV Γ.kv) (fun _ => etcdKaSpecV Γ.kv)
-    (hentry _ _ (etcdSvc_ka Γ mid hauth hlm))) $$ [Ha]
+    (hentry.ne (etcdSvc_ka Γ mid hauth hlm) (by decide))) $$ [Ha]
   iframe Ha
   iintro !> %md %γs
   iapply (etcdKaSpecV_own (GF := GF) Γ.kv) $$ %γs

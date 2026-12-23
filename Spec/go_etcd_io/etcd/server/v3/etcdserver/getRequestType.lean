@@ -26,9 +26,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 switch's order. -/
 abbrev getRequestType.spec : Prop :=
   ∀ (p : Loc) (rq : apply.IRRModel),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ irrNoHdrIs p rq }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ irrReqFull p rq }}
     (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.getRequestType)) (Val #p))
-  {{ RET #(reqTypeName rq); True }}
+  {{ RET #(reqTypeName rq); irrReqFull p rq }}
 
 end spec
 

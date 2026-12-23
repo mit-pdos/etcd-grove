@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnRequest__PbModelUnmarshal.lean`: the reset,
 then `PbModelDecode` at depth 10000 from the empty message; its content's unknown fields are valid
-(`txnReqDecodeC_valid`), so the decoded message, its sub-messages frozen (`txnReqDecSt_freeze`), is the
+(`txnReqDecodeC_valid`), so the decoded message, its sub-messages frozen (`txnReqDecSt_dec`), is the
 owned one.
 -/
 module
@@ -60,7 +60,7 @@ theorem TxnRequest.PbModelUnmarshal.wp_proof
     rw [hd] at Hok
     obtain ⟨rfl, rfl⟩ := Hok
     have huf : txnReqUfOk c' := txnReqDecodeC_valid hd
-    imod (txnReqDecSt_freeze l c' huf ⊤) $$ Hst with Hst
+    imod (txnReqDecSt_dec l c' huf ⊤) $$ Hst with Hst
     wp_auto
     iapply HΦ
     rw [show txnReqDecodeC bs = some c' from hd]

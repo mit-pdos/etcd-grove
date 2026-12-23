@@ -51,14 +51,14 @@ theorem Auth_UserAdd_dist.wp_proofO (wp_UserAdd : authClient.UserAdd.spec (GF :=
   · iframe Hlt Hobj Hom Hctx Hce
     (try iframe Pc)
     isplitl []
-    · iapply (isGrpcRpcsMd_on_any (Req := pbAuthUserAddRequest) (Rep := pbAuthUserAddResponse)
+    · iapply (isGrpcRpcsMd_on_any (Req := pbAuthUserAddRequestU) (Rep := pbAuthUserAddResponse)
         go!"/etcdserverpb.Auth/UserAdd" Γ hauth (fun _ => etcdUserAddSpecV (GF := GF) Γ) false
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide),
           if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide),
           if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl [Hau]
-    · iapply (adminPre_of_au (Req := pbAuthUserAddRequest) (Rep := pbAuthUserAddResponse) Γ conn (principalOf cfg) om ms
+    · iapply (adminPre_of_au (Req := pbAuthUserAddRequestU) (Rep := pbAuthUserAddResponse) Γ conn (principalOf cfg) om ms
         (etcdUserAddSpecV (GF := GF) Γ) (etcdUserAddSpecV_mono Γ) (⟨name, pw⟩ : UserAddW)
         (fun (_ : Unit) => iprop(|={⊤}=> ∃ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false ∧ um.pwSure⌝ ∗
                 adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserAdd um) Q L₀))

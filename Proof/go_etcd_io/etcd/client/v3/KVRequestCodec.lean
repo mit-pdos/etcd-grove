@@ -12,10 +12,9 @@
     give the new one, `*_send_sendU`).
   * `recv`: frozen (`∃ c, roC l c ∗ ⌜toM c = o ∧ opWireLen o < grpcMsgMax⌝`: the bound a fact of the content,
     carried by the wire's encodings), by the instance's freeze law (a hypothesis, `*FreezeLaw`, #37's).
-  * **The new `recv` does not give the old one** (no `*_recvU_recv`), for reasons outside this file: Put's old
-    `recv` (`txn.putRequestIs`) holds the size cache in the model's own invariant
-    (`inv (nroot .@ "txn.putSizeCache") …`, what `proto.Size.spec` reads), while the frozen message holds it
-    in protobuf's (`pbMsg`'s `inv pbN …`), and one cannot be made the other; Range's and DeleteRange's
+  * **Put's new `recv` gives the old one** (`putReqRecvU_isU`, 2026-12-23: `txn.putRequestIs` keeps the hidden
+    cells in protobuf's invariant, as the frozen message does; until then in one of its own). **Range's and
+    DeleteRange's do not**, for a reason outside this file: their old `recv`s
     (`txn.rangeRequestIs`, `txn.deleteRangeRequestIs`) state that the decoded `RangeEnd` is `nil` or not empty
     (`esl = slice.nil ∨ e ≠ []`, what `txn.rangeEndOf` needs), which neither `roC` nor `ownC` (the decoded
     message) records. Everything else of the old predicates follows from the frozen cells (the bound
@@ -29,12 +28,13 @@
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcCodec
-public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
+public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbPutRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDeleteRangeRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompactionRequest
 public import Proof.google_golang_org.protobuf.proto.WireSize
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RequestsIntro
 
 @[expose] public section
 
@@ -173,12 +173,34 @@ def putReqSendU (l : Loc) (o : OpFull) : IProp GF :=
   iprop(∃ c : PutReqC, (pbPutReqO (GF := GF)).ownC l c ∗
     ⌜putReqToM c = o ∧ c.uf = [] ∧ opWireLen o < grpcMsgMax⌝)
 
-/-- **A received `*PutRequest` holding the put `o`** (restated): frozen, its encoding's bound below grpc's. -/
+/-- **A received `*PutRequest` holding the put `o`** (restated): frozen, no unknown fields, its
+encoding (its size, and the model's bound on it) below grpc's: the sender's bound, carried by the wire's encodings. -/
 def putReqRecvU (l : Loc) (o : OpFull) : IProp GF :=
-  iprop(∃ c : PutReqC, (pbPutReqC (GF := GF)).data.roC l c ∗ ⌜putReqToM c = o ∧ opWireLen o < grpcMsgMax⌝)
+  iprop(∃ c : PutReqC, (pbPutReqC (GF := GF)).data.roC l c ∗
+    ⌜putReqToM c = o ∧ opWireLen o < grpcMsgMax ∧ c.uf = [] ∧ putReqSize c < grpcMsgMax⌝)
 
 instance putReqRecvU_persistent (l : Loc) (o : OpFull) : Persistent (putReqRecvU (GF := GF) l o) := by
   unfold putReqRecvU; simp only [pbPutReqC_roC]; infer_instance
+
+/-- **A received put gives the server's own request** (`txn.putRequestIsU`, `pbPutRequest`'s `recv`): both keep
+the hidden cells in protobuf's invariant (2026-12-23; until then `txn.putRequestIs` had an invariant of its own). -/
+theorem putReqRecvU_isU (l : Loc) (o : OpFull) :
+    putReqRecvU (GF := GF) l o ⊢ txn.putRequestIsU l o := by
+  unfold putReqRecvU
+  simp only [pbPutReqC_roC]
+  iintro ⟨%c, #H, %hc⟩
+  obtain ⟨rfl, hb, -, -⟩ := hc
+  have hk : (c.key.length : Int) < 2 ^ 63 - 1 := by
+    simp only [opWireLen, grpcMsgMax, putReqToM, txn.putOpOf] at hb
+    omega
+  unfold txn.putRequestIsU putReqToM
+  isplitl
+  · iapply txn.putRequestIs_of_roC l c hk $$ H
+  · unfold putReqRoC pbMsg
+    icases H with ⟨-, -, ⟨-, #HU, -⟩, -⟩
+    iexists c.uf
+    unfold pbUfRo
+    iexact HU
 
 /-- **`pbPutRequest` restated over the instance.** -/
 def pbPutRequestU : ProtoMsg GF :=
@@ -249,11 +271,12 @@ theorem pbPutRequestU_codecAt (hfz : putReqFreezeLaw (GF := GF)) :
     iintro H; iexists _; iexact H
   · intro l
     exact .rfl
-  · intro l c _ _ henc
-    obtain ⟨c', hc', ⟨-, -, hw⟩, -⟩ := henc
-    have hw' : opWireLen (putReqToM c) < grpcMsgMax := by rw [← hc']; exact hw
-    have hfz' : putReqOwnC l c ⊢ |={⊤}=> putReqRoC l c := hfz l c
-    change putReqOwnC l c ⊢ |={⊤}=> putReqRecvU l (putReqToM c) ∗ iprop(True)
+  · intro l c _ huniq henc
+    obtain ⟨c', -, ⟨hu', huf, hw⟩, heq⟩ := henc
+    obtain rfl : c' = c := huniq c' trivial ((pbPutReqC_ufValid c').2 hu') heq.symm
+    have hsz : putReqSize c' < grpcMsgMax := Nat.lt_of_le_of_lt (putReqSize_le c' huf hw) hw
+    have hfz' : putReqOwnC l c' ⊢ |={⊤}=> putReqRoC l c' := hfz l c'
+    change putReqOwnC l c' ⊢ |={⊤}=> putReqRecvU l (putReqToM c') ∗ iprop(True)
     iintro H
     ihave Hr := hfz' $$ H
     imod Hr with Hr
@@ -261,10 +284,10 @@ theorem pbPutRequestU_codecAt (hfz : putReqFreezeLaw (GF := GF)) :
     isplitl
     · unfold putReqRecvU
       simp only [pbPutReqC_roC]
-      iexists c
+      iexists c'
       isplitl [Hr]
       · iexact Hr
-      · ipureintro; exact ⟨rfl, hw'⟩
+      · ipureintro; exact ⟨rfl, hw, huf, hsz⟩
     · ipureintro; trivial
 
 /-! ## `Range` -/
@@ -378,10 +401,11 @@ def delRangeReqSendU (l : Loc) (o : OpFull) : IProp GF :=
   iprop(∃ c : DelRangeReqC, (pbDelRangeReqO (GF := GF)).ownC l c ∗
     ⌜delRangeReqToM c = o ∧ c.uf = [] ∧ opWireLen o < grpcMsgMax⌝)
 
-/-- **A received `*DeleteRangeRequest` holding the delete `o`** (restated): frozen. -/
+/-- **A received `*DeleteRangeRequest` holding the delete `o`** (restated): frozen, no unknown fields, its
+encoding below grpc's (as `putReqRecvU`). -/
 def delRangeReqRecvU (l : Loc) (o : OpFull) : IProp GF :=
-  iprop(∃ c : DelRangeReqC, (pbDelRangeReqC (GF := GF)).data.roC l c ∗
-    ⌜delRangeReqToM c = o ∧ opWireLen o < grpcMsgMax⌝)
+  iprop(∃ c : DelRangeReqC, (pbDelRangeReqC (GF := GF)).data.roC l c ∗ delRangeReqBytesNil l c ∗
+    ⌜delRangeReqToM c = o ∧ opWireLen o < grpcMsgMax ∧ c.uf = [] ∧ delRangeReqSize c < grpcMsgMax⌝)
 
 instance delRangeReqRecvU_persistent (l : Loc) (o : OpFull) :
     Persistent (delRangeReqRecvU (GF := GF) l o) := by
@@ -397,7 +421,8 @@ theorem pbDeleteRangeRequestU_send : (pbDeleteRangeRequestU (GF := GF)).send = d
 /-- **`DeleteRangeRequest`'s freeze law** (#37's, to come). -/
 abbrev delRangeReqFreezeLaw : Prop :=
   ∀ (l : Loc) (c : DelRangeReqC),
-    (pbDelRangeReqO (GF := GF)).ownC l c ⊢ |={⊤}=> (pbDelRangeReqC (GF := GF)).data.roC l c
+    (pbDelRangeReqC (GF := GF)).data.decC l c ⊢ |={⊤}=>
+      (pbDelRangeReqC (GF := GF)).data.roC l c ∗ delRangeReqBytesNil l c
 
 open Iris.ProofMode in
 /-- **The old `send`, with the bound grpc's `Invoke` asks next to it, gives the restated one.** -/
@@ -457,23 +482,24 @@ theorem pbDeleteRangeRequestU_codecAt (hfz : delRangeReqFreezeLaw (GF := GF)) :
     iintro H; iexists _; iexact H
   · intro l
     exact .rfl
-  · intro l c _ _ henc
-    obtain ⟨c', hc', ⟨-, -, hw⟩, -⟩ := henc
-    have hw' : opWireLen (delRangeReqToM c) < grpcMsgMax := by rw [← hc']; exact hw
-    have hfz' : delRangeReqOwnC l c ⊢ |={⊤}=> delRangeReqRoC l c := hfz l c
-    change delRangeReqDecC (GF := GF) l c ⊢ |={⊤}=> delRangeReqRecvU l (delRangeReqToM c) ∗ iprop(True)
+  · intro l c _ huniq henc
+    obtain ⟨c', -, ⟨hu', huf, hw⟩, heq⟩ := henc
+    obtain rfl : c' = c := huniq c' trivial ((pbDelRangeReqC_ufValid c').2 hu') heq.symm
+    have hsz : delRangeReqSize c' < grpcMsgMax := Nat.lt_of_le_of_lt (delRangeReqSize_le c' huf hw) hw
+    have hfz' : delRangeReqDecC l c' ⊢ |={⊤}=> delRangeReqRoC l c' ∗ delRangeReqBytesNil l c' := hfz l c'
+    change delRangeReqDecC (GF := GF) l c' ⊢ |={⊤}=> delRangeReqRecvU l (delRangeReqToM c') ∗ iprop(True)
     iintro H
-    ihave H := delRangeReqDecC_own l c $$ H
     ihave Hr := hfz' $$ H
-    imod Hr with Hr
+    imod Hr with ⟨Hr, Hn⟩
     imodintro
     isplitl
     · unfold delRangeReqRecvU
       simp only [pbDelRangeReqC_roC]
-      iexists c
+      iexists c'
       isplitl [Hr]
       · iexact Hr
-      · ipureintro; exact ⟨rfl, hw'⟩
+      · iframe Hn
+        ipureintro; exact ⟨rfl, hw, huf, hsz⟩
     · ipureintro; trivial
 
 /-! ## `Compact` (owned `recvOwn`) -/
@@ -483,9 +509,10 @@ def compactReqSendU (l : Loc) (o : CompactReqM) : IProp GF :=
   iprop(∃ c : CompactReqC, (pbCompactReqO (GF := GF)).ownC l c ∗ ⌜compactReqToM c = o ∧ c.uf = []⌝)
 
 /-- **What the receiver owns of a received `*CompactionRequest` holding `o`** (restated): the whole
-message, owned (the server hands it to the raft proposal). -/
+message, owned (the server hands it to the raft proposal), no unknown fields, its encoding below grpc's. -/
 def compactReqRecvOwnU (l : Loc) (o : CompactReqM) : IProp GF :=
-  iprop(∃ c : CompactReqC, (pbCompactReqO (GF := GF)).ownC l c ∗ ⌜compactReqToM c = o⌝)
+  iprop(∃ c : CompactReqC, (pbCompactReqO (GF := GF)).ownC l c ∗
+    ⌜compactReqToM c = o ∧ c.uf = [] ∧ compactReqSize c < grpcMsgMax⌝)
 
 /-- **`pbCompactionRequest` restated over the instance** (`recv` stays `True`). -/
 def pbCompactionRequestU : ProtoMsg GF :=
@@ -522,7 +549,7 @@ theorem compactReq_recvOwnU_recvOwn (l : Loc) (o : CompactReqM) :
   unfold compactReqOwnC compactReqOwnAt compactReqOwnV
   iintro ⟨%c, ⟨%sc, %v, Hl, ⟨⟨%du, Hu⟩, %Hv⟩, -⟩, %Hm⟩
   obtain ⟨h1, h2, -⟩ := Hv
-  subst Hm
+  obtain ⟨rfl, -, -⟩ := Hm
   iexists v
   isplitl [Hl]
   · iexact Hl
@@ -563,18 +590,21 @@ theorem pbCompactionRequestU_codecAt :
     iintro H; iexists _; iexact H
   · intro l
     exact .rfl
-  · intro l c _ _ _
-    change compactReqOwnC l c ⊢ |={⊤}=> iprop(True) ∗ compactReqRecvOwnU l (compactReqToM c)
+  · intro l c _ huniq henc
+    obtain ⟨c', -, ⟨hu', huf⟩, heq⟩ := henc
+    obtain rfl : c' = c := huniq c' trivial ((pbCompactReqC_ufValid c').2 hu') heq.symm
+    have hsz : compactReqSize c' < grpcMsgMax := Nat.lt_of_le_of_lt (compactReqSize_le c' huf) (by decide)
+    change compactReqOwnC l c' ⊢ |={⊤}=> iprop(True) ∗ compactReqRecvOwnU l (compactReqToM c')
     iintro H
     imodintro
     isplitr
     · ipureintro; trivial
     · unfold compactReqRecvOwnU
       simp only [pbCompactReqO_ownC_eq]
-      iexists c
+      iexists c'
       isplitl [H]
       · iexact H
-      · ipureintro; rfl
+      · ipureintro; exact ⟨rfl, huf, hsz⟩
 
 end defs
 

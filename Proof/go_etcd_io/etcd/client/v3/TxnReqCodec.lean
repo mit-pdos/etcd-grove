@@ -39,9 +39,8 @@ content (`txnReqOkM`, recursive), in the encodings' `ok` and in both restated me
   per member), and the freeze laws of `RequestOp` and `Compare` (`reqOpOwnC ⊢ reqOpRoC`, `cmpOwnC ⊢ cmpRoC`;
   `cmpOwnC_intro` exists). Asks for #37.
 - *new `recv` ⊢ old `recv`* (false, not stated; `txn.txnRequestIs ∗ txnWireOk`), for the reasons `KVRequestCodec.lean` gives for
-  Put, Range and DeleteRange, now at every depth: a nested put's `txn.putRequestIs` holds its size cache in the
-  model's own invariant (`inv (nroot .@ "txn.putSizeCache") …`), which the frozen message holds in protobuf's
-  (`pbMsg`); a comparison's, a range's and a delete's (`compareIs`, `rangeRequestIs`, `deleteRangeRequestIs`,
+  Range and DeleteRange, now at every depth (a nested put's follows, `txn.putRequestIs_of_roC`, 2026-12-23):
+  a comparison's, a range's and a delete's (`compareIs`, `rangeRequestIs`, `deleteRangeRequestIs`,
   and `txnWireOk`'s deletes) state that the decoded `RangeEnd` is `nil` or not empty, which `roC` does not
   record (a frozen message built by a sender may hold an empty non-`nil` slice).
 -/
@@ -387,10 +386,12 @@ def txnReqSendU (l : Loc) (t : TxnModel) : IProp GF :=
 
 /-- **A received `*TxnRequest` holding the transaction `t`** (restated): frozen, the old model's content
 facts, its encoding's bound below grpc's, its nesting within protobuf-go's recursion limit (the decoder's:
-every encoding the wire relates to `t` is of such a content). -/
+every encoding the wire relates to `t` is of such a content), no unknown fields at any level, and its own size below
+grpc's (as `putReqRecvU`). -/
 def txnReqRecvU (l : Loc) (t : TxnModel) : IProp GF :=
-  iprop(∃ c : TxnReqC, (pbTxnReqC (GF := GF)).data.roC l c ∗
-    ⌜txnReqToM c = t ∧ txnReqOkM c ∧ txnWireLen t < grpcMsgMax ∧ txnReqDepth c ≤ pbRecursionLimit⌝)
+  iprop(∃ c : TxnReqC, (pbTxnReqC (GF := GF)).data.roC l c ∗ txnReqBytesNil l c ∗
+    ⌜txnReqToM c = t ∧ txnReqOkM c ∧ txnWireLen t < grpcMsgMax ∧ txnReqDepth c ≤ pbRecursionLimit ∧
+      txnReqUfNil c ∧ txnReqSize c < grpcMsgMax⌝)
 
 instance txnReqRecvU_persistent (l : Loc) (t : TxnModel) : Persistent (txnReqRecvU (GF := GF) l t) := by
   unfold txnReqRecvU; simp only [pbTxnReqC_roC]; infer_instance
@@ -402,9 +403,11 @@ def pbTxnRequestU : ProtoMsg GF :=
 
 theorem pbTxnRequestU_send : (pbTxnRequestU (GF := GF)).send = txnReqSendU := rfl
 
-/-- **`TxnRequest`'s freeze law** (#37's, to come). -/
+/-- **`TxnRequest`'s decode law** (`txnReqDecC_freeze`): the decoded request freezes, its empty `Key` and `RangeEnd`
+fields `nil` at every depth. -/
 abbrev txnReqFreezeLaw : Prop :=
-  ∀ (l : Loc) (c : TxnReqC), (pbTxnReqO (GF := GF)).ownC l c ⊢ |={⊤}=> (pbTxnReqC (GF := GF)).data.roC l c
+  ∀ (l : Loc) (c : TxnReqC), (pbTxnReqC (GF := GF)).data.decC l c ⊢ |={⊤}=>
+    (pbTxnReqC (GF := GF)).data.roC l c ∗ txnReqBytesNil l c
 
 /-! ## The bridge -/
 
@@ -454,17 +457,17 @@ theorem pbTxnRequestU_codecAt (hfz : txnReqFreezeLaw (GF := GF)) :
     obtain ⟨c', hc', ⟨hd', hn', hok', hw'⟩, heq⟩ := henc
     have hcc : c' = c := huniq c' hd' ((pbTxnReqC_ufValid c').2 (txnReqUfOk_of_nil hn')) heq.symm
     subst hcc
-    have hf : txnReqOwnC (GF := GF) l c' ⊢ |={⊤}=> txnReqRoC l c' := hfz l c'
-    change txnReqOwnC l c' ⊢ |={⊤}=> iprop(txnReqRecvU l (txnReqToM c') ∗ True)
+    have hf : txnReqDecC (GF := GF) l c' ⊢ |={⊤}=> txnReqRoC l c' ∗ txnReqBytesNil l c' := hfz l c'
+    change txnReqDecC l c' ⊢ |={⊤}=> iprop(txnReqRecvU l (txnReqToM c') ∗ True)
     iintro H
-    imod hf $$ H with Hr
+    imod hf $$ H with ⟨Hr, Hn⟩
     imodintro
     isplitl
     · unfold txnReqRecvU
       simp only [pbTxnReqC_roC]
       iexists c'
-      iframe Hr
-      ipureintro; exact ⟨rfl, hok', hw', hd'⟩
+      iframe Hr Hn
+      ipureintro; exact ⟨rfl, hok', hw', hd', hn', Nat.lt_of_le_of_lt (txnReqSize_le_wire c' hn' hok' hw') hw'⟩
     · ipureintro; trivial
 
 end defs

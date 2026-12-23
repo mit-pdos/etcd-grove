@@ -51,7 +51,7 @@ abbrev bcrypt.GenerateFromPassword.implSpec (H : Nat → List w8 → List w8 →
             WP (App (Val #(methods ei.ty go!"Error" ei.v)) (Val #())) {{ Φ }}) ∗ ⌜h = slice.nil⌝ ∗
           ⌜72 < p.length ∨ 31 < sint.Z cost⌝) ∨
         ⌜err = GoInterface.nil⌝ ∗ ⌜p.length ≤ 72 ∧ sint.Z cost ≤ 31⌝ ∗ ∃ hs : List w8, h ↦* hs ∗
-          ⌜bcrypt.isHashByOf H hs p⌝) }}
+          ⌜bcrypt.isHashByOf H hs p ∧ hs.length = 60⌝) }}
 
 include sem in
 /-- **Trust boundary**: `bcrypt.GenerateFromPassword.spec` of the `opaque` body
@@ -119,7 +119,7 @@ theorem bcrypt.GenerateFromPassword.implOk_witness [_root_.Perennial.golang_org.
   by_cases hb : bcrypt.fifth p = W8 49 <;>
     simp only [hb, _root_.decide_true, _root_.decide_false, decide_false] <;> (try wp_auto)
   · skip
-    wp_apply wp_string_to_bytes (go!"$2a$10$......................1") as %sl ⟨Hsl, -⟩
+    wp_apply wp_string_to_bytes (go!"$2a$10$....................................................1") as %sl ⟨Hsl, -⟩
     try wp_auto
     iapply HΦ
     iframe Hp
@@ -131,13 +131,13 @@ theorem bcrypt.GenerateFromPassword.implOk_witness [_root_.Perennial.golang_org.
     iexists _
     iframe Hsl
     ipureintro
-    refine ⟨10, List.replicate 16 0, ⟨by decide, by decide, by simp⟩, ?_⟩
+    refine ⟨⟨10, List.replicate 16 0, ⟨by decide, by decide, by simp⟩, ?_⟩, by decide⟩
     unfold bcrypt.modelHash
     rw [bcrypt.keyOf_fifth]
     simp only [hb, ite_true, ite_false]
     decide
   · skip
-    wp_apply wp_string_to_bytes (go!"$2a$10$......................0") as %sl ⟨Hsl, -⟩
+    wp_apply wp_string_to_bytes (go!"$2a$10$....................................................0") as %sl ⟨Hsl, -⟩
     try wp_auto
     iapply HΦ
     iframe Hp
@@ -149,7 +149,7 @@ theorem bcrypt.GenerateFromPassword.implOk_witness [_root_.Perennial.golang_org.
     iexists _
     iframe Hsl
     ipureintro
-    refine ⟨10, List.replicate 16 0, ⟨by decide, by decide, by simp⟩, ?_⟩
+    refine ⟨⟨10, List.replicate 16 0, ⟨by decide, by decide, by simp⟩, ?_⟩, by decide⟩
     unfold bcrypt.modelHash
     rw [bcrypt.keyOf_fifth]
     simp only [hb, ite_true, ite_false]

@@ -23,19 +23,18 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 
-/-- `f.Seek(off, io.SeekEnd)`, `0 ≤ off`, the size and `off` at most ext4's maximum (`seekMax`):
-the offset becomes `size + off` if that is at most the maximum; else (or on an `fstat` error) an
-error, the offset unchanged. -/
-theorem os.File.Seek.wp_proofEndOff (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (o off : w64)
+/-- Relative seek with a signed displacement, including reads of a trailer.
+The resulting offset must be nonnegative. -/
+theorem os.File.Seek.wp_proofEndSigned (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (o off : w64)
     (dq dqm : DFrac) (d : OsFd) (m : OsMeta) (hfd : 0 ≤ fd.toInt) (hsz : m.size ≤ 0xffffffff000)
-    (h0 : 0 ≤ off.toInt) (hoff : off.toInt ≤ 0xffffffff000) :
+    (h0 : 0 ≤ m.size + off.toInt) (hoff : off.toInt ≤ 0xffffffff000) :
     {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗
         osFd (GF := GF) fd dq d ∗ osMeta (GF := GF) d.ino dqm m }}
       (App (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Seek")) (Val #off))
         (Val #(W64 2)))
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err); os.ownFile f fd name dqf ∗
         osFd fd dq d ∗ osMeta d.ino dqm m ∗
-        ((⌜n = W64 m.size + off ∧ m.size + off.toNat ≤ 0xffffffff000 ∧ err = interface.nil⌝ ∗
+        ((⌜n = W64 m.size + off ∧ m.size + off.toInt.toNat ≤ 0xffffffff000 ∧ err = interface.nil⌝ ∗
             os.ownOff f (W64 m.size + off)) ∨
          (⌜err ≠ interface.nil⌝ ∗ os.ownOff f o ∗ EtcdGrove.osErrKnown err)) }} := by
   unfold os.ownFile os.ownOff
@@ -113,8 +112,6 @@ theorem os.File.Seek.wp_proofEndOff (f : Loc) (fd : w64) (name : GoString) (dqf 
         isplitr
         · ipureintro
           refine ⟨rfl, ?_, rfl⟩
-          have : (off.toNat : Int) = off.toInt := by
-            have := BitVec.toInt_eq_toNat_cond off; split at this <;> omega
           omega
         iexists inner; iframe; iassumption
   · have he' : ¬ e = W64 0 := he
@@ -131,6 +128,27 @@ theorem os.File.Seek.wp_proofEndOff (f : Loc) (fd : w64) (name : GoString) (dqf 
       isplitl [Ho]
       · iexists inner; iframe; iassumption
       · iapply EtcdGrove.osErrKnown_pathErr _ _ he' $$ Hpe
+
+/-- `f.Seek(off, io.SeekEnd)`, `0 ≤ off`, the size and `off` at most ext4's maximum (`seekMax`):
+the offset becomes `size + off` if that is at most the maximum; else (or on an `fstat` error) an
+error, the offset unchanged. -/
+theorem os.File.Seek.wp_proofEndOff (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (o off : w64)
+    (dq dqm : DFrac) (d : OsFd) (m : OsMeta) (hfd : 0 ≤ fd.toInt) (hsz : m.size ≤ 0xffffffff000)
+    (h0 : 0 ≤ off.toInt) (hoff : off.toInt ≤ 0xffffffff000) :
+    {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗
+        osFd (GF := GF) fd dq d ∗ osMeta (GF := GF) d.ino dqm m }}
+      (App (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Seek")) (Val #off))
+        (Val #(W64 2)))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err); os.ownFile f fd name dqf ∗
+        osFd fd dq d ∗ osMeta d.ino dqm m ∗
+        ((⌜n = W64 m.size + off ∧ m.size + off.toNat ≤ 0xffffffff000 ∧ err = interface.nil⌝ ∗
+            os.ownOff f (W64 m.size + off)) ∨
+         (⌜err ≠ interface.nil⌝ ∗ os.ownOff f o ∗ EtcdGrove.osErrKnown err)) }} := by
+  have he : off.toInt.toNat = off.toNat := by
+    have := BitVec.toInt_eq_toNat_cond off
+    split at this <;> omega
+  simpa only [he] using (os.File.Seek.wp_proofEndSigned (GF := GF) f fd name dqf o off
+    dq dqm d m hfd hsz (by omega) hoff)
 
 end proof
 

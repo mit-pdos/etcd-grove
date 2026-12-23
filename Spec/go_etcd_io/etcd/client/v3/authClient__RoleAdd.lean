@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.go_etcd_io.etcd.client.v3.InvRefund
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
 
 @[expose] public section
 
@@ -31,7 +32,7 @@ bytes (`strsSizeOk`; 2026-10-30: the request's encoding is below `grpcMsgMax`). 
 abbrev authClient.RoleAdd.spec : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (name : GoString)
-    (Spec : GrpcSpecMd (GF := GF) pbAuthRoleAddRequest pbAuthRoleAddResponse) (Q : Unit → IProp GF),
+    (Spec : GrpcSpecMd (GF := GF) pbAuthRoleAddRequestU pbAuthRoleAddResponse) (Q : Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (authObjAtC api conn addr ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/RoleAdd" Spec ∗
       metadata.outMD ci om ∗ adminPre (fun Ψ => attemptPre conn om Spec name Q Ψ) ∗

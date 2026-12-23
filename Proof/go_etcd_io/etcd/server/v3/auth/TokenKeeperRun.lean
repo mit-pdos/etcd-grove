@@ -102,7 +102,7 @@ theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
     icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HI⟩
     iunfold simpleLk at HI
-    icases HI with ⟨%mp, %m, %kc, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos⟩
+    icases HI with ⟨%mp, %m, %kc, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos, %Hnames⟩
     icombine HKa Hel gives %Hkin
     icases keepers_acc γk ks k Hkin $$ Hks with ⟨Hkp, Hback⟩
     iunfold keeperMap at Hkp
@@ -115,6 +115,7 @@ theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
           "Hmp" ∷ tsF go!"simpleTokens" p ↦ mp ∗ "Hm" ∷ mp ↦$ pm ∗
           "Hbig" ∷ ([∗map] t ↦ u ∈ pm, iprop(ghostMapElem (GF := GF) γt t DFrac.discard u ∗
             ghostMapElem γf t DFrac.discard u)) ∗
+          "%Hnames'" ∷ ⌜tokNamesOk pm⌝ ∗
           "t" ∷ t_ptr ↦ tv ∗ "tokenendtime" ∷ tokenendtime_ptr ↦ ev ∗ "nowtime" ∷ nowtime_ptr ↦ now))
       _ go.string time.Time.ty km tmap $$ Htm
     iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
@@ -122,6 +123,7 @@ theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
     · iexists _, _, m
       simp only [named]
       iframe
+      ipureintro; exact Hnames
     isplitr
     · imodintro
       iintro %i %key %v %m' ⟨%Hki, %Hmv, %Hagree⟩ HP Htm
@@ -142,9 +144,11 @@ theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
         · iexists _, _, _
           simp only [named]
           iframe
+          ipureintro; exact Hnames'
         ipureintro; intro k' _; rfl
       · (try wp_auto)
-        wp_apply Hdelf $$ [$Hmp $Hm $Hbig] as ⟨%pm'', Hmp, Hm, Hbig⟩
+        wp_apply Hdelf $$ [$Hmp $Hm $Hbig] as ⟨%pm'', Hmp, Hm, Hbig, %Hnames''⟩
+        · ipureintro; exact Hnames'
         (try wp_auto)
         wp_apply (wp_mapDelete km m' key go.string time.Time.ty) $$ [$Htm] as Htm
         (try wp_auto)
@@ -158,6 +162,7 @@ theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
         · iexists _, _, pm''
           simp only [named]
           iframe
+          ipureintro; exact Hnames''
         ipureintro
         intro k' hk
         rw [GMap.lookup_delete_ne _ (Ne.symm hk)]
@@ -170,7 +175,7 @@ theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
     · iunfold simpleLk
       iexists mp, _, kc, ks, ttl, S
       iframe Hmp Hm Hbig Hauth Hk HKa Hks Httl
-      ipureintro; exact ⟨Hkks, Httlpos⟩
+      ipureintro; exact ⟨Hkks, Httlpos, Hnames'⟩
     wp_for_post
     iframe
   iapply BigAndL.bigAndL_cons.2

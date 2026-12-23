@@ -2068,7 +2068,8 @@ abbrev clientv3Init : IProp GF :=
         t ∈ [google_golang_org.grpc.StaticMethodCallOption.ty, google_golang_org.grpc.FailFastCallOption.ty,
           google_golang_org.grpc.MaxSendMsgSizeCallOption.ty,
           google_golang_org.grpc.MaxRecvMsgSizeCallOption.ty]⌝) ∗
-    (∃ n : w64, globalAddr go_etcd_io.etcd.client.v3.defaultUnaryMaxRetries ↦□ n) ∗
+    ((∃ n : w64, globalAddr go_etcd_io.etcd.client.v3.defaultUnaryMaxRetries ↦□ n) ∗
+     (∃ n : w64, globalAddr go_etcd_io.etcd.client.v3.defaultStreamMaxRetries ↦□ n)) ∗
     (∃ d : time.Duration, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffWaitBetween ↦□ d) ∗
     (∃ f : w64, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffJitterFraction ↦□ f) ∗
     -- (2026-10-18: `client/v3`'s `clientWatchVars`, which the watcher took as a premise)

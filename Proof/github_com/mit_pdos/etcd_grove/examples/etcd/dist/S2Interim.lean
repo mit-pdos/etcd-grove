@@ -28,6 +28,10 @@ public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SvcOnDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantBarrier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.RangeStreamSpec
+public import Proof.go_etcd_io.etcd.client.v3.AuthGrantPermCodec
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
+public import Proof.go_etcd_io.etcd.client.v3.AuthUserAddCodec
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 
 @[expose] public section
 
@@ -54,7 +58,7 @@ section leasewire
 variable [GooseExts] [go_gctx : GoGlobalContext]
 open go_etcd_io.etcd.api.v3
 
-/-- A `LeaseGrantRequest`'s wire part (`pbLeaseGrantRequest.wire`). -/
+/-- A `LeaseGrantRequest`'s wire part (`pbLeaseGrantRequestU.wire`). -/
 abbrev leaseGrantReqWire : ProtoWire :=
   ⟨etcdserverpb.LeaseGrantRequest.ty, w64 × w64, leaseGrantReqTree, inferInstance⟩
 /-- A `LeaseGrantResponse`'s wire part (`pbLeaseGrantResponse.wire`). -/
@@ -66,7 +70,7 @@ abbrev leaseLeasesReqWire : ProtoWire :=
 /-- A `LeaseLeasesResponse`'s wire part (`pbLeaseLeasesResponse.wire`). -/
 abbrev leaseLeasesRespWire : ProtoWire :=
   ⟨etcdserverpb.LeaseLeasesResponse.ty, LeaseLeasesRespM, leaseLeasesRespTree, inferInstance⟩
-/-- A `LeaseRevokeRequest`'s wire part (`pbLeaseRevokeRequest.wire`; #84 part 2 AO3, the auth-on table). -/
+/-- A `LeaseRevokeRequest`'s wire part (`pbLeaseRevokeRequestU.wire`; #84 part 2 AO3, the auth-on table). -/
 abbrev leaseRevokeReqWire : ProtoWire :=
   ⟨etcdserverpb.LeaseRevokeRequest.ty, w64, EtcdGrove.leaseRevokeReqTree, inferInstance⟩
 /-- A `LeaseRevokeResponse`'s wire part (`pbLeaseRevokeResponse.wire`; AO3). -/
@@ -94,20 +98,20 @@ abbrev authenticateReqWire : ProtoWire :=
 /-- An `AuthenticateResponse`'s wire part (`pbAuthenticateResponse.wire`). -/
 abbrev authenticateRespWire : ProtoWire :=
   ⟨etcdserverpb.AuthenticateResponse.ty, GoString, EtcdGrove.authenticateRepTree, inferInstance⟩
-/-- An `AuthUserAddRequest`'s wire part (`pbAuthUserAddRequest.wire`). -/
+/-- An `AuthUserAddRequest`'s wire part (`pbAuthUserAddRequestU.wire`). -/
 abbrev userAddReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthUserAddRequest.ty, UserAddW, EtcdGrove.userAddReqTree, inferInstance⟩
-/-- An `AuthUserGrantRoleRequest`'s wire part (`pbAuthUserGrantRoleRequest.wire`). -/
+/-- An `AuthUserGrantRoleRequest`'s wire part (`pbAuthUserGrantRoleRequestU.wire`). -/
 abbrev userGrantRoleReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthUserGrantRoleRequest.ty, GoString × GoString, EtcdGrove.userGrantRoleReqTree, inferInstance⟩
-/-- An `AuthRoleAddRequest`'s wire part (`pbAuthRoleAddRequest.wire`). -/
+/-- An `AuthRoleAddRequest`'s wire part (`pbAuthRoleAddRequestU.wire`). -/
 abbrev roleAddReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthRoleAddRequest.ty, GoString, EtcdGrove.roleAddReqTree, inferInstance⟩
-/-- An `AuthRoleGrantPermissionRequest`'s wire part (`pbAuthRoleGrantPermissionRequest.wire`). -/
+/-- An `AuthRoleGrantPermissionRequest`'s wire part (`pbAuthRoleGrantPermissionRequestU.wire`). -/
 abbrev roleGrantPermissionReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthRoleGrantPermissionRequest.ty, GoString × auth.PermW, EtcdGrove.roleGrantPermissionReqTree,
     inferInstance⟩
-/-- An `AuthEnableRequest`'s wire part (`pbAuthEnableRequest.wire`). -/
+/-- An `AuthEnableRequest`'s wire part (`pbAuthEnableRequestU.wire`). -/
 abbrev authEnableReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthEnableRequest.ty, Unit, EtcdGrove.authEnableReqTree, inferInstance⟩
 /-- An `AuthDisableRequest`'s wire part (`pbAuthDisableRequest.wire`; #101 item 6). -/
@@ -806,12 +810,27 @@ instance etcdAddrAtW_persistent (a : GoString) (Γ : DistView) (wl : Option KVWl
 theorem etcdAddrAt_eq_W (a : GoString) (Γ : DistView) (mid : w64) :
     etcdAddrAt (GF := GF) a Γ mid = etcdAddrAtW a Γ none mid := rfl
 
-/-- A single real service at `a`, preserving every member method with
-its original specification and refusal flag. Auth-on stays exact. -/
+/-- **etcd's `Range` entry of a member with the floor `fl`** (#102 item 9, 2026-12-22): `etcdKvSvcW`'s, at
+`client.etcdRangeSpecVF`, which a caller may use as `etcdRangeSpecV` (`client.etcdRangeSpecV_VF`). -/
+def rangeEntF (γk : KVNames) (fl : Nat → IProp GF) : GrpcSvcEntry GF :=
+  .unary ⟨client.rangeReqWire, client.rangeRespWire, client.etcdRangeSpecVF γk fl, true⟩
+
+/-- **The table `Svc` serves the methods of the member `mid` of `Γ`**: each entry of `etcdSvc Γ mid` with its
+specification and refusal flag, but `Range`'s possibly at a floor of the member's (`rangeEntF`). -/
+def svcServes (Γ : DistView) (mid : w64) (Svc : GrpcSvc GF) : Prop :=
+  ∀ name e, etcdSvc (GF := GF) Γ mid name = some e →
+    Svc name = some e ∨ (name = go!"/etcdserverpb.KV/Range" ∧ ∃ fl, Svc name = some (rangeEntF Γ.kv fl))
+
+theorem svcServes.ne {Γ : DistView} {mid : w64} {Svc : GrpcSvc GF} (h : svcServes Γ mid Svc) {name : GoString}
+    {e : GrpcSvcEntry GF} (he : etcdSvc Γ mid name = some e) (hn : name ≠ go!"/etcdserverpb.KV/Range") :
+    Svc name = some e :=
+  (h name e he).resolve_right fun h => hn h.1
+
+/-- A single real service at `a` with every method of the member (`svcServes`). Auth-on stays exact. -/
 def callerAddrAt (a : GoString) (Γ : DistView) (mid : w64) : IProp GF :=
   iprop(∃ (σ : NetSlotGS) (Svc : GrpcSvc GF),
     grpcAddrAt (Gg := Gg) (π := π) (σ := σ) a Svc ∗
-    ⌜∀ name e, etcdSvc (GF := GF) Γ mid name = some e → Svc name = some e⌝ ∗
+    ⌜svcServes Γ mid Svc⌝ ∗
     ⌜Γ.auth = true → Svc = etcdSvc Γ mid⌝)
 
 instance callerAddrAt_persistent (a : GoString) (Γ : DistView) (mid : w64) :
@@ -825,7 +844,7 @@ theorem callerAddrAt_of_addr (a : GoString) (Γ : DistView) (mid : w64) :
   iexists σ, (etcdSvc (GF := GF) Γ mid)
   iframe Ha
   isplitl []
-  · ipureintro; exact fun _ _ h => h
+  · ipureintro; exact fun _ _ h => .inl h
   ipureintro; exact fun _ => rfl
 
 theorem callerAddrAt_authOn (a : GoString) (Γ : DistView) (mid : w64) (ha : Γ.auth = true) :

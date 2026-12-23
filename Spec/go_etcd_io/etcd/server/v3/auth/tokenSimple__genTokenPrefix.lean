@@ -26,7 +26,7 @@ abbrev auth.tokenSimple.genTokenPrefix.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth }}
     (App (Val (p @!! go.GoType.PointerType tokenSimple.ty @!! go!"genTokenPrefix")) (Val #()))
   {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
-      (⌜err = GoInterface.nil ∧ auth.tokPrefixOk s⌝ ∨ auth.authErrOf .authFailed err) }}
+      (⌜err = GoInterface.nil ∧ auth.tokPrefixOk s ∧ s.length ≤ auth.tokPrefixMax⌝ ∨ auth.authErrOf .authFailed err) }}
 
 end spec
 

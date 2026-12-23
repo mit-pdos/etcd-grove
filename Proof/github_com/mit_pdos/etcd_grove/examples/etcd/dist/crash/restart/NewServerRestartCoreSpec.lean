@@ -187,7 +187,7 @@ abbrev NewServer.specRCore : Prop :=
     (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) →
   netDirOk dir →
   peerURLsDir dir id U.peer →
-  etcdURLsFit U.peer → etcdURLsFit U.client →
+  etcdURLsFit U.peer → etcdURLsFit U.client → cfg.Name'.length < 2 ^ 20 →
   raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
   -- (no-mode N3 m5a) the auth store's token configuration, as `NewServer.specGAt`'s with auth on (every server
   -- runs the auth applier); `time.Duration(cfg.TokenTTL) * time.Second`
@@ -313,7 +313,7 @@ abbrev NewServer.specRCoreSel : Prop :=
     (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) →
   netDirOk dir →
   peerURLsDir dir id U.peer →
-  etcdURLsFit U.peer → etcdURLsFit U.client →
+  etcdURLsFit U.peer → etcdURLsFit U.client → cfg.Name'.length < 2 ^ 20 →
   raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
   cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
   lease.bootCfg (GF := GF) ρ.rd.kv.lm m false →

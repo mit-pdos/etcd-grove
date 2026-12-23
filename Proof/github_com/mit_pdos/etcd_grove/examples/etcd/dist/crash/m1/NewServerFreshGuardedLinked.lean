@@ -435,7 +435,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
       (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) →
     netDirOk dir →
     peerURLsDir dir id U.peer →
-    etcdURLsFit U.peer → etcdURLsFit U.client →
+    etcdURLsFit U.peer → etcdURLsFit U.client → cfg.Name'.length < 2 ^ 20 →
     raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
     cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
     lease.bootCfg (GF := etcdDistGF) ρ.rd.kv.lm m ρ.rd.kv.au →
@@ -544,7 +544,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR hMem hBSCM hLend
   haveI := Hp.1
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Sd γf KPin HSdL Hidnz HρRaft HregPin Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
-    Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok Hid0 Hctx0 Hdir0 Hmem0
+    Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok Hid0 Hctx0 Hdir0 Hmem0
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := etcdDistGF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   replace Hbnd : threadBound etcdDistGF ≤ 2 ^ 28 := Hbnd
@@ -2919,7 +2919,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     iunfold srvAttrsRO
     iexists _, _, _
     iframe NameA ClientURLsA Hcus
-    ipureintro; exact HfC.strings Hcuss.1 Hcuss.2
+    ipureintro; exact ⟨HnmF, HfC.strings Hcuss.1 Hcuss.2⟩
   ihave #Hrvkb : srvRevokeBuilt s (Eguard : apply.AEnv etcdDistGF) $$ []
   · iapply srvRevokeBuilt_intro s _ astl
     isplitr

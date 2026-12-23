@@ -69,6 +69,49 @@ theorem monitorReq_irrMemberAttrSet (lid : w64) (name : GoString) (urls : List G
 
 end defs
 
+/-- **The request `publishV3` proposes leaves room for its header** (landing B1, #91): the member's name is below
+`2 ^ 20` bytes, its client URLs at most `etcdURLCountMax` of at most `etcdURLLenMax` bytes (`srvAttrsRO`). -/
+theorem irrSizeOk_memberAttrs (lid : w64) (name : GoString) (urls : List GoString) (hn : name.length < 2 ^ 20)
+    (hc : urls.length ≤ etcdURLCountMax) (hl : ∀ u ∈ urls, u.length ≤ etcdURLLenMax) :
+    EtcdPb.irrSizeOk { EtcdPb.irrEmpty with clusterMemberAttrSet := some ⟨lid, some ⟨name, urls, []⟩, []⟩ } := by
+  have hrep : EtcdPb.bytesRepSize urls ≤ 64 * 2050 := by
+    refine Nat.le_trans (EtcdPb.bytesRepSize_le_costs urls) ?_
+    have hsum : ∀ l : List GoString, (∀ u ∈ l, u.length ≤ 1024) →
+        (l.map fun k => 2 + 2 * k.length).sum ≤ l.length * 2050 := by
+      intro l
+      induction l with
+      | nil => intro _; simp
+      | cons a t ih =>
+        intro h
+        have h1 := h a List.mem_cons_self
+        have h2 := ih fun u hu => h u (List.mem_cons_of_mem _ hu)
+        simp only [List.map_cons, List.sum_cons, List.length_cons]
+        omega
+    exact Nat.le_trans (hsum urls hl) (Nat.mul_le_mul_right 2050 hc)
+  have hname : EtcdPb.lenSize name ≤ 10 + name.length := by
+    unfold EtcdPb.lenSize
+    split
+    · omega
+    · have := EtcdPb.varintSize_le_nine (n := name.length) (by omega)
+      omega
+  have hid : EtcdPb.varSize lid ≤ 11 := by
+    unfold EtcdPb.varSize
+    split
+    · omega
+    · have := varintSize_le_of_lt128 9 (uint.nat lid)
+        (Nat.lt_of_lt_of_le (BitVec.isLt lid) (by decide))
+      omega
+  have hat : EtcdPb.attrsSize ⟨name, urls, []⟩ < 2 ^ 21 := by
+    unfold EtcdPb.attrsSize; simp only [List.length_nil]; omega
+  have hv := EtcdPb.varintSize_le_nine (n := EtcdPb.attrsSize ⟨name, urls, []⟩) (by omega)
+  have hsz : EtcdPb.clusterMemberAttrSetReqSize ⟨lid, some ⟨name, urls, []⟩, []⟩ < EtcdPb.reqSizeMax := by
+    unfold EtcdPb.clusterMemberAttrSetReqSize EtcdPb.reqSizeMax
+    simp only [Option.map_some, EtcdPb.optLenSize, List.length_nil]
+    omega
+  have key : ∀ c : EtcdPb.ClusterMemberAttrSetReqC, EtcdPb.clusterMemberAttrSetReqSize c < EtcdPb.reqSizeMax →
+      EtcdPb.irrSizeOk { EtcdPb.irrEmpty with clusterMemberAttrSet := some c } := fun c h => by irr_size h
+  exact key _ hsz
+
 /-- At most `etcdURLCountMax` strings of at most `etcdURLLenMax` bytes, joined by a separator of
 at most one byte, stay below `strings.Join`'s length bound. -/
 theorem urlsJoin_fits {n : Nat} {sep : GoString} (h : n ≤ etcdURLCountMax) (hs : sep.length ≤ 1) :
@@ -141,6 +184,7 @@ theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt
   icases Hrc with ⟨%H, %hH, #Hhigh, Hch, #Hattr, Hlt, HRD⟩
   iunfold srvAttrsRO at Hattr
   icases Hattr with ⟨%name, %sl, %urls, #Hname, #Hcu, #Hsl, %Hufit⟩
+  obtain ⟨Hnfit, Hufit⟩ := Hufit
   iunfold isServerReadM at Hrd
   icases Hrd with ⟨%vd, #Hvd⟩
   iunfold srvReadFieldsAtM at Hvd
@@ -152,31 +196,12 @@ theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt
   wp_auto_lc 1
   -- the request `&ClusterMemberAttrSetRequest{Member_ID: lid, MemberAttributes: &Attributes{name, sl}}`,
   -- read-only
-  ihave ⟨Hv1, %Hv1nn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$v1»
-  ihave ⟨Hr0, %Hr0nn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$r0»
-  iStructNamedSuffix Hv1 "A"
-  iStructNamedSuffix Hr0 "R"
-  ipersist NameA
-  ipersist ClientUrlsA
-  ipersist Member_IDR
-  ipersist MemberAttributesR
-  ipersist unknownFieldsA
-  ipersist unknownFieldsR
-  ihave #HufA := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.membershippb.Attributes _ _ rfl $$ unknownFieldsA
-  ihave #HufR := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.membershippb.ClusterMemberAttrSetRequest _ _ rfl $$ unknownFieldsR
-  ihave #Hmuf : apply.memberAttrUfIs «$r0_ptr» $$ []
-  · iunfold apply.memberAttrUfIs
-    iframe HufR
-    iexists _
-    iframe MemberAttributesR HufA
-  iclear unknownFieldsA unknownFieldsR
-  ihave #Hmas : apply.memberAttrSetIs «$r0_ptr» ⟨lid, name, urls⟩ $$ []
-  · iunfold apply.memberAttrSetIs
-    isplitr
-    · ipureintro; exact Hr0nn
-    iexists «$v1_ptr», sl
-    iframe #
-    ipureintro; exact Hv1nn
+  imod EtcdPb.attrs_freeze_lit _ _ DFrac.discard urls ⊤ $$ [«$v1»] with #HaF
+  · iframe «$v1»; isplitr; · ipureintro; rfl
+    iexact Hsl
+  imod EtcdPb.clusterMemberAttrSetReq_freeze_lit _ _ ⟨name, urls, []⟩ ⊤ $$ [«$r0»] with #HrF
+  · iframe «$r0»; isplitr; · ipureintro; rfl
+    iexact HaF
   -- `lg := s.Logger()`, with a slot of `lgMu`'s pool
   imod raftPool_borrowL (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hlc1 G1] with ⟨Hlr, Hloan⟩
   · iframe Hlc1 G1; iexact HrP
@@ -289,65 +314,17 @@ theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt
   · iintro !> -; iexact Htk
   (try wp_auto)
   -- `&pb.InternalRaftRequest{ClusterMemberAttrSet: req}`, every field but `Header` read-only
-  ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
-  iStructNamed Hirr
-  ipersist ID
-  ipersist Range
-  ipersist Put
-  ipersist DeleteRange
-  ipersist Txn
-  ipersist Compaction
-  ipersist LeaseGrant
-  ipersist LeaseRevoke
-  ipersist Alarm
-  ipersist LeaseCheckpoint
-  ipersist LeaseRevokeClaim
-  ipersist LeasePrimary
-  ipersist AuthEnable
-  ipersist AuthDisable
-  ipersist AuthStatus
-  ipersist Authenticate
-  ipersist AuthUserAdd
-  ipersist AuthUserDelete
-  ipersist AuthUserGet
-  ipersist AuthUserChangePassword
-  ipersist AuthUserGrantRole
-  ipersist AuthUserRevokeRole
-  ipersist AuthUserList
-  ipersist AuthRoleList
-  ipersist AuthRoleAdd
-  ipersist AuthRoleDelete
-  ipersist AuthRoleGet
-  ipersist AuthRoleGrantPermission
-  ipersist AuthRoleRevokePermission
-  ipersist ClusterVersionSet
-  ipersist ClusterMemberAttrSet
-  ipersist DowngradeInfoSet
-  ipersist DowngradeVersionTest
-  ipersist unknownFields
-  ihave #Hpu0 := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
-  ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) $$ []
-  · iunfold irrNoHdrIs
-    isplitr
-    · simp only [irrMemberAttrSet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-      isplitr
-      · ipureintro; exact Hirrn
-      isplitr
-      · have h0 : (W64 0 : w64) = 0 := by decide
-        rw [h0]; iexact ID
-      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-      iexists _; iframe #; try (ipureintro; simp)
-    -- every `unknownFields` (F1's fix): the request's own, then each field's
-    iunfold apply.irrUfNoHdrIs
-    simp only [irrMemberAttrSet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-    isplitr
-    · iexact Hpu0
-    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-    iexists _; iframe #; try (ipureintro; simp)
+  ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with clusterMemberAttrSet := some ⟨lid, some ⟨name, urls, []⟩, []⟩ } _ (irrMemberAttrSet ⟨lid, name, urls⟩)
+    ⟨nofun, nofun, nofun, nofun, fun m h => by cases h; rfl, nofun⟩ rfl (irrSizeOk_memberAttrs lid name urls Hnfit Hufit.1 Hufit.2) $$ [«$a1»]
+  · iframe «$a1»
+    isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+    simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
+    repeat (isplitr; · first | (ipureintro; trivial) | (iExactEq HrF; rfl))
+    first | (ipureintro; trivial) | (iExactEq HrF; rfl)
   imod HNR with Hid
   -- `s.raftRequest(ctx, …)`, with the monitors' permission for the request
   wp_apply hRR s E ρ cctx { cd with Deadline := some dl, PDone := iprop(True), Done_gn := γc } tok «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) (fun _ => publishResult floor H) iprop(True)
-      log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Header]
+      log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Hirr]
     as %resp %err ⟨Hlt, HRD, Hpub⟩
   · iframe; iframe #
     isplit

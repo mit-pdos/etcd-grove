@@ -176,7 +176,7 @@ theorem kvPendDec (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) :
     iexists y, z, o.1
     isplitr
     · ipureintro
-      refine ⟨hx, hv, ?_, i.2.1.1.2.2.2.2.2.1⟩
+      refine ⟨hx, hv, ?_, i.2.1.2.2.2.2.2.1⟩
       unfold ansOf; rw [o.2.1]; rfl
     isplitl []
     · iexact Hy
@@ -187,7 +187,7 @@ theorem kvPendDec (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) :
     iexists y, z, errM
     isplitr
     · ipureintro
-      exact ⟨hx, hv, rfl, i.2.1.1.2.2.2.2.2.1⟩
+      exact ⟨hx, hv, rfl, i.2.1.2.2.2.2.2.1⟩
     isplitl []
     · iexact Hy
     · iexact Hz

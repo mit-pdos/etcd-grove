@@ -7,6 +7,7 @@ its filters' bound (`watchReqDec_flen`); any other record skipped and kept.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.WatchRequest__PbModelDecodeField
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.WatchCreateRequest__PbModelDecode
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.WatchCancelRequest__PbModelDecode
@@ -19,6 +20,10 @@ public import Net.Proof.models_lab.pbcodec.WireDefs
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

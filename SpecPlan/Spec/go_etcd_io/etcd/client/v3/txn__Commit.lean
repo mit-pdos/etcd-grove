@@ -13,7 +13,7 @@ Proof sketch: locks; allocates `&pb.TxnRequest{Compare: cmps, Success: sus, Fail
 `RemoteKV.TxnTriple` of `t.kv.remote` with `t.callOpts` (the client's, not repeatable) and the
 caller's update (`□?` as given); `ContextError.spec` on the error; unlocks, the `txnAt` back.
 
-Changes: from `specs-ref/Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`: restated over `txnAt` and the model's requests; any transaction (with leases, `IgnoreLease`, nested, read-only: a read-only one takes a persistent update, as the server answers it from the read index or, serializable, from a member's view: `issues/etcd-txn-empty-serializable.md` in the model).
+Changes: from `specs-ref/Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`: restated over `txnAt` and the model's requests; any transaction (with leases, `IgnoreLease`, nested, read-only: a read-only one takes a persistent update, as the server answers it from the read index or, serializable (not the empty one), from a member's view).
 
 verify-round: the `TxnRequest` and its `RequestOp`s are built at `own 1` and persisted to the one fraction `txnReqOwn r DFrac.discard t` takes by `protoRest_persist` (A1-provability F6); `Txn.CommitTriple` takes the state predicate as a parameter (`txnAt_intro`, A1-completeness F2).
 

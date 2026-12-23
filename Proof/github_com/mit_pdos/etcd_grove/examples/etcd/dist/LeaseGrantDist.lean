@@ -7,6 +7,7 @@ module
 
 public import Spec.go_etcd_io.etcd.client.v3.lessor__Grant
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantDist
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 
 @[expose] public section
 
@@ -43,7 +44,7 @@ theorem Lease_Grant_dist.wp_proof (wp_Grant : lessor.Grant.spec (GF := GF) (hG :
     (view.etcdSvc_leaseGrant_mono Γ mid hauth hlm) $$ Hlc
   icases view.outMD_of_ctxOk ctx cd $$ Hctx with ⟨%om, #Hom⟩
   wp_apply (wp_Grant lp conn [ep]
-      (GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+      (GrpcSpec.md (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse)
         (etcdLeaseGrantSpecV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv))
       (fun (m : LeaseGrantRespM) =>
         (iprop(⌜m.id ≠ W64 0⌝ ∗ ∃ i : Nat, lease.leaseGrantedAt (Γ.ls mid) i m.id) : IProp GF))

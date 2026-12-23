@@ -12,9 +12,6 @@
 // Apply resolves a prophecy with whether the call returned no error (as the retired examples/linkv did), and,
 // for a read (a range, a transaction with no write), another with the revision the
 // reply was read at. A prophecy has no effect when the program runs.
-//
-// The requests that trigger the three KV bugs live at the etcd fork's pin are not generated
-// (liveBugShape, the one exclusion, removed when the fork pin includes the fixes: #84 work item).
 package txnwork
 
 import (
@@ -637,9 +634,9 @@ func union(a, b wset) wset {
 // same key (only one runs); each nested branch obeys the rule itself. Deletes may overlap. Its
 // writes.
 //
-// The rule is symmetric; etcd's checkIntervals at the pin misses a put in a nested transaction
-// followed by a delete of the key in a later sibling one (issues/etcd-txn-check-intervals-sibling),
-// which liveBugShape excludes.
+// The rule is symmetric, as etcd's checkIntervals is at the fork's pin (upstream's misses a put in a
+// nested transaction followed by a delete of the key in a later sibling one:
+// issues/etcd-txn-check-intervals-sibling).
 func branchOk(in Input, from int, ops []TOp) (wset, bool) {
 	items := []wset{}
 	for _, op := range ops {
@@ -1391,13 +1388,8 @@ func (g *gen) end() string {
 
 // opt is a range's options: target, order, limit (0 to NKeys) and keys-only, each uniform.
 func (g *gen) opt() ROpt {
-	for {
-		o := ROpt{Target: int(g.pick(5)), Order: int(g.pick(3)), Limit: int64(g.upTo(g.sz.Keys)),
-			KeysOnly: g.pick(2) == 1}
-		if !sortNoneLimit(o) { // the exclusion (liveBugShape): drawn again
-			return o
-		}
-	}
+	return ROpt{Target: int(g.pick(5)), Order: int(g.pick(3)), Limit: int64(g.upTo(g.sz.Keys)),
+		KeysOnly: g.pick(2) == 1}
 }
 
 // ign is a put's flags (uniform among none, IgnoreValue, IgnoreLease, both) and its value: none
@@ -1522,10 +1514,6 @@ func genAny(pick func(uint64) uint64, sz Sizes) Input {
 	cmps := g.cmps()
 	nt := g.upTo(sz.Ops)
 	ne := g.upTo(sz.Ops)
-	for nt+ne == 0 { // the exclusion (liveBugShape): no operation, drawn again
-		nt = g.upTo(sz.Ops)
-		ne = g.upTo(sz.Ops)
-	}
 	nb := MaxTxnOps - opCount(cmps, make([]TOp, nt), make([]TOp, ne))
 	if nb < 0 {
 		nb = 0
@@ -1535,142 +1523,15 @@ func genAny(pick func(uint64) uint64, sz Sizes) Input {
 	return Input{Kind: KTxn, Cmps: cmps, Then: then, Else: els, Subs: g.subs}
 }
 
-// genFrom is the operation Gen picks with the random numbers rnd gives: genAny's, drawn again
-// while liveBugShape excludes it. (genAny draws a range's options, and a transaction's operation
-// counts, again where they are an excluded shape, so that a transaction of many ranges is not
-// almost always drawn again: liveBugShape then holds only of the sibling shape.)
+// genFrom is the operation Gen picks with the random numbers rnd gives: genAny's.
 func genFrom(rnd func() uint64, sz Sizes) Input {
 	pick := func(m uint64) uint64 { return rnd() % m }
-	for {
-		in := genAny(pick, sz)
-		if !liveBugShape(in) {
-			return in
-		}
-	}
+	return genAny(pick, sz)
 }
 
 // Gen picks an operation at random (genFrom of random numbers, with the Full sizes).
 func Gen(id int) any {
 	return genFrom(primitive.RandomUint64, Full())
-}
-
-// ---------------------------------------------------------------------------------------------
-// The one exclusion: the triggers of the three KV bugs live at the etcd fork's pin, removed when
-// the fork pin includes the fixes (the #84 work item fixing them in the fork). Then this section
-// goes, with its three uses (genFrom's loop, and the two marked "the exclusion" in gen.opt and
-// genAny), and TestExcludedTriggers checks the triggers pass at the pin.
-
-// liveBugShape reports whether an input triggers a KV bug live at the etcd fork's pin, unless etcd
-// refuses it first for too many operations:
-//   - a range sorted by a target other than the key with no order and a limit, anywhere in the
-//     request (issues/etcd-range-sort-none-limit: etcd reads only limit+1 keys in key order before
-//     sorting them);
-//   - a top-level transaction with no operation (issues/etcd-txn-empty-serializable: answered
-//     without the read index);
-//   - a transaction etcd's checkIntervals accepts that writes a key twice (branchOk refuses it:
-//     issues/etcd-txn-check-intervals-sibling, a put in a nested transaction and a delete of the
-//     key in a later sibling).
-func liveBugShape(in Input) bool {
-	if in.Kind == KRange {
-		return sortNoneLimit(in.Opt)
-	}
-	if in.Kind != KTxn {
-		return false
-	}
-	t := topTx(in)
-	if tooManyOps(in, t, MaxTxnOps) {
-		return false
-	}
-	if len(t.then)+len(t.els) == 0 {
-		return true
-	}
-	if txHasRange(in, t, sortNoneLimit) {
-		return true
-	}
-	for _, ops := range [][]TOp{t.then, t.els} {
-		_, sym := branchOk(in, t.idx, ops)
-		_, _, real := etcdIntervals(in, t.idx, ops)
-		if real && !sym {
-			return true
-		}
-	}
-	return false
-}
-
-// sortNoneLimit: a target other than the key, no order, a limit.
-func sortNoneLimit(o ROpt) bool {
-	return o.Order == OrderNone && o.Target != SortKey && o.Limit > 0
-}
-
-// txHasRange reports whether a range of the transaction, at any depth, has options f holds of.
-func txHasRange(in Input, t tx, f func(ROpt) bool) bool {
-	for _, ops := range [][]TOp{t.then, t.els} {
-		for _, op := range ops {
-			if op.Kind == TRange && f(op.Opt) {
-				return true
-			}
-			if op.Kind == TTxn && txHasRange(in, nodeTx(in, t.idx, op.Sub), f) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// etcdIntervals is etcd's checkIntervals at the pin (server/etcdserver/api/v3rpc/key.go) on a
-// branch: this level's deletes first; each nested transaction's puts checked against the puts and
-// deletes so far (its else-puts may repeat its then-puts), then its deletes added; then this
-// level's puts. The puts and deletes, and whether it accepts.
-func etcdIntervals(in Input, from int, ops []TOp) ([]string, wset, bool) {
-	dels := wset{}
-	for _, op := range ops {
-		if op.Kind == TDel {
-			dels.delKeys = append(dels.delKeys, op.Key)
-			dels.delEnds = append(dels.delEnds, op.End)
-		}
-	}
-	puts := []string{}
-	for _, op := range ops {
-		if op.Kind != TTxn {
-			continue
-		}
-		t := nodeTx(in, from, op.Sub)
-		pt, dt, ok1 := etcdIntervals(in, t.idx, t.then)
-		if !ok1 {
-			return nil, dels, false
-		}
-		pe, de, ok2 := etcdIntervals(in, t.idx, t.els)
-		if !ok2 {
-			return nil, dels, false
-		}
-		for _, k := range pt {
-			if hasKey(puts, k) || dels.covers(k) {
-				return nil, dels, false
-			}
-			puts = append(puts, k)
-		}
-		for _, k := range pe {
-			if hasKey(puts, k) && !hasKey(pt, k) {
-				return nil, dels, false
-			}
-			if dels.covers(k) {
-				return nil, dels, false
-			}
-			puts = append(puts, k)
-		}
-		dels = union(dels, wset{delKeys: dt.delKeys, delEnds: dt.delEnds})
-		dels = union(dels, wset{delKeys: de.delKeys, delEnds: de.delEnds})
-	}
-	for _, op := range ops {
-		if op.Kind != TPut {
-			continue
-		}
-		if hasKey(puts, op.Key) || dels.covers(op.Key) {
-			return nil, dels, false
-		}
-		puts = append(puts, op.Key)
-	}
-	return puts, dels, true
 }
 
 // ---------------------------------------------------------------------------------------------

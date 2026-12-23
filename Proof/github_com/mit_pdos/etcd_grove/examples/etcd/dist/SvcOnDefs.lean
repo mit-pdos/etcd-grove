@@ -249,7 +249,7 @@ def txnAuthedV (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (tok : Optio
   iprop(∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat),
     txnClassFrom (.on (Γ.au mid)) m info t ∗ infoBindV Γ.cl tok info ∗
     auth.authPubLbM (.on (Γ.au mid)) m ∗
-    (if txn.txnSerializable t then iprop(True) else authFloorV Γ mid L₀ m))
+    (if txn.txnServedLocally t then iprop(True) else authFloorV Γ mid L₀ m))
 
 /-- **A transaction's auth facts at the view**: a read-only one's checks, a writing one's grant. -/
 def txnAuthVOn (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (tok : Option GoString) (t : TxnModel) :
@@ -262,7 +262,7 @@ auth-on member does not give). -/
 def txnStOkVOn (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRespM) : IProp GF :=
   iprop(∃ σ : KVState,
     (if txn.txnReadonly t then
-      (if txn.txnSerializable t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+      (if txn.txnServedLocally t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
     ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).1 ∧
       opRespsRel false (t.branch m.succeeded)
         (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.2 m.resps ∧
@@ -293,9 +293,8 @@ def etcdTxnSpecVOn (Γ : DistView) (mid : w64) :
     iprop((□ ∀ d, Ψe d) ∗ ⌜txn.txnReadonly t = true → txnModelIn t⌝ ∗
       ∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-        (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
-        (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNestOk t⌝ ∗
+        (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
+        (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t))⌝ ∗
           kvAu1G Γ.kv (kvOpStep (.txn t)) (txnGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) t L₀) Q)) ∗
       ∀ m : TxnRespM, txnStOkVOn t Q m -∗ txnAuthVOn Γ mid L₀ (auth.mdTokenOf md) t -∗ Φ m)
 

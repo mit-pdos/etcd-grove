@@ -2,6 +2,8 @@
 imports it). Its only initializer step is the trusted `init`, a model that does nothing (`TrustedCode/internal/godebug.lean`); its package variables have no initializer. -/
 module
 public import GeneratedProof.internal.godebug
+public import Perennial.Proof.internal.gomodel.Base
+public import Proof.syscall.PkgInit
 
 @[expose] public section
 noncomputable section

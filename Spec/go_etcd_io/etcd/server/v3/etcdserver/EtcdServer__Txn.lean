@@ -80,7 +80,10 @@ is wider than the code's.
 `Range.spec` states its restriction as a Lean premise `E.authMode ≠ .any →`
 (`Spec/.../EtcdServer__Range.lean:51`). `Txn.spec` states it in the precondition, guarded by
 `txnReadonly t` as the other read-only premises are. `Range.spec` converts when it next
-changes. -/
+changes.
+The request's encoded size is below `EtcdPb.reqSizeMax` (`txnReqFrozen`, 2026-12-23, #91): a real restriction, not a vacuous
+one. `proto.Marshal` allocates that size, and Go's `make` panics from `2 ^ 48` bytes on; this says nothing about a call with a
+larger request, which Go accepts. It excludes no request that arrives through gRPC (`grpcMsgMax`). -/
 abbrev EtcdServer.Txn.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
@@ -92,7 +95,7 @@ abbrev EtcdServer.Txn.spec : Prop :=
       srvLeadTimeReader s ∗ idCred ρ.ids 1 ∗
       srvRdCall s E γr c ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx ot ∗
-      traceutil.ownTraceOpt ot te ∗ txn.txnRequestIsU r t ∗
+      traceutil.ownTraceOpt ot te ∗ txnReqFrozen r t ∗
       ⌜txn.txnReadonly t = true → txn.txnGetsOk t ∧ E.authMode ≠ .any⌝ ∗
       ⌜txn.txnReadonly t = false → apply.txnDepthOk t⌝ ∗ srvApi.kvLogLb E.γs F ∗
       (if txn.txnReadonly t then
@@ -109,7 +112,7 @@ abbrev EtcdServer.Txn.spec : Prop :=
               (∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat), ⌜n ≤ m⌝ ∗
                 txnClassFrom E.authMode m info t ∗ infoBoundM ρ.kv.au s E tok info ∗
                 auth.authPubLbM E.authMode m ∗
-                (if txn.txnSerializable t then iprop(True) else authFloorAt E.authMode γr c m)) ∗
+                (if txn.txnServedLocally t then iprop(True) else authFloorAt E.authMode γr c m)) ∗
               txnReadOkM E γr c F t Qr resp) ∨
            (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
               txnWhyOut s E.authMode n tok t err ∗ txnRoErrIs err)))

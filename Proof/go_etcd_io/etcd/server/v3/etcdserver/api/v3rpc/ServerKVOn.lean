@@ -71,10 +71,8 @@ def kvDepPreL (kp lr : Prop) (d : KVDep GF) : KVReq → Prop
   | .range o => kvDepPre d (.range o)
   | .deleteRange o => kvDepPre d (.deleteRange o)
   | .txn cs ts es => ∀ t, txnModelOf cs ts es = some t →
-      (txn.txnReadonly t = true ∧ ∀ Q, d = .read Q → txn.txnSerializable t = false) ∨
-      ((∃ Q, d = .op1 (.txn t) Q) ∧ (txn.txnPlain t ∨ (kp ∧ txn.txnPlainK t) ∨ (lr ∧ txnPlainL t)) ∧
-        ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
-        txn.OpsNoCut t.elseOps)
+      (txn.txnReadonly t = true ∧ ∀ Q, d = .read Q → txn.txnServedLocally t = false) ∨
+      ((∃ Q, d = .op1 (.txn t) Q) ∧ (txn.txnPlain t ∨ (kp ∧ txn.txnPlainK t) ∨ (lr ∧ txnPlainL t)))
 
 theorem kvDepPreL_mono (kp kp' lr lr' : Prop) (hk : kp → kp') (h : lr → lr') (d : KVDep GF) (q : KVReq)
     (hq : kvDepPreL kp lr d q) : kvDepPreL kp' lr' d q := by
@@ -84,8 +82,8 @@ theorem kvDepPreL_mono (kp kp' lr lr' : Prop) (hk : kp → kp') (h : lr → lr')
   | deleteRange o => exact hq
   | txn cs ts es =>
     intro t ht
-    exact (hq t ht).imp id (fun h' => ⟨h'.1, h'.2.1.imp id (fun h'' => h''.imp
-      (fun h3 => ⟨hk h3.1, h3.2⟩) (fun h3 => ⟨h h3.1, h3.2⟩)), h'.2.2⟩)
+    exact (hq t ht).imp id (fun h' => ⟨h'.1, h'.2.imp id (fun h'' => h''.imp
+      (fun h3 => ⟨hk h3.1, h3.2⟩) (fun h3 => ⟨h h3.1, h3.2⟩))⟩)
 
 /-- `kvDepPre` (lease `0`, plain transactions, keep-lease puts admitted) is `kvDepPreL`'s at any `lr`, where
 keep-lease puts are (`kp`). -/
@@ -97,7 +95,7 @@ theorem kvDepPreL_of_pre (kp lr : Prop) (hkp : kp) (d : KVDep GF) (q : KVReq) (h
   | deleteRange o => exact hq
   | txn cs ts es =>
     intro t ht
-    exact (hq t ht).imp id (fun h' => ⟨h'.1, Or.inr (Or.inl ⟨hkp, h'.2.1⟩), h'.2.2⟩)
+    exact (hq t ht).imp id (fun h' => ⟨h'.1, Or.inr (Or.inl ⟨hkp, h'.2⟩)⟩)
 
 /-- **What a request must be with auth on** (`kvDepPre`'s, leases admitted at the revocable lease
 mode `lm`, `kvDepPreL`; N1b-1: no shape of the permission cache's checks). -/
@@ -183,7 +181,7 @@ def txnAuthed (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (n 
     (tok : Option GoString) (t : TxnModel) : IProp GF :=
   iprop(∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat), ⌜n ≤ m⌝ ∗
     txnClassFrom E.authMode m info t ∗ infoBoundT T E.authMode tok info ∗ auth.authPubLbM E.authMode m ∗
-    (if txn.txnSerializable t then iprop(True) else authFloorAt E.authMode γr c m))
+    (if txn.txnServedLocally t then iprop(True) else authFloorAt E.authMode γr c m))
 
 instance txnAuthed_persistent (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (n : Nat)
     (tok : Option GoString) (t : TxnModel) : Persistent (txnAuthed (GF := GF) T E γr c n tok t) := by
@@ -684,7 +682,7 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
   iintro ⟨#Hpkg, #Hsrv⟩
   ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   iunfold kvDeleteOk
-  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
   have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.deleteRange o) := Hok.2.2
   simp only [srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, -⟩
@@ -3312,7 +3310,7 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
   iintro ⟨#Hpkg, #Hsrv⟩
   ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   iunfold kvPutOk
-  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
   have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o) := Hok.2.2
   simp only [srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, HL₁⟩
@@ -3469,7 +3467,7 @@ theorem kvRangeOk_of_serverM (hRange : EtcdServer.Range.spec (GF := GF) (hG := h
     · simp only [traceutil.ownTraceOpt]; itrivial
     ipureintro; exact validSortTarget_of_rangeCheck o Hok.1
   ihave #Hcore := srvKVCoreM_of_readM ρ.kv.au s E γr $$ Hsrd
-  icases Hres with (⟨%Herr, #Hcls, Hok'⟩ | ⟨%Hre, #HaE, #HrO, -, #HrR⟩)
+  icases Hres with (⟨%Herr, #Hcls, Hok'⟩ | ⟨%Hre, #HaE, #HrO, -, -, #HrR⟩)
   · obtain ⟨rfl, Hrn⟩ := Herr
     iunfold rangeReadOkM at Hok'
     icases Hok' with ⟨%log, #Hcert, Hcok, #Hrcp, %Hlen, Hlin, HQl, #Hres, Hown, #Hrtc⟩
@@ -3545,7 +3543,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
       kvTxnOk s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok L₁) := by
   iintro ⟨#Hpkg, %Hany, #Hsrv, #Hsrd, #Hlb⟩
   iunfold kvTxnOk
-  iintro %ctx %r %cs %ts %es %n' !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+  iintro %ctx %r %cs %ts %es %n' !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
   obtain ⟨Hck, Hdp, HivT, HivE, Hin, Hro⟩ := Hok
   obtain ⟨ts', es', hts, hes, hm⟩ := txnModelOf_of_check Hck
   simp only [srvKVAnsM] at Hin ⊢
@@ -3556,6 +3554,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
   icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hstc, #Hct, Hcred, Hlt⟩
   subst Hci
   ihave #HrtU := txnReqIsU_txnRequestIsU r cs ts es ts' es' hts hes (txnCheck_wireOk _ _ _ _ Hck) $$ Hr
+  ihave #HrtF := txnReqHidden_frozen r cs ts es ts' es' hts hes (txnCheck_wireOk _ _ _ _ Hck) $$ [$Hr $HrH]
   ihave #Hrt := txn.txnRequestIsU_base r _ $$ HrtU
   generalize ht : ({ cmps := cs, thenOps := ts', elseOps := es' } : TxnModel) = t at hm ⊢
   have hg := txnGetsOk_of_check _ _ _ _ _ Hck hm Hin
@@ -3563,21 +3562,19 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
   cases hro : txn.txnReadonly t
   · -- a writing transaction: through raft, as `Put`
     have hdp' : (∃ Q, d = .op1 (.txn t) Q) ∧
-        (txn.txnPlain t ∨ (ρ.kv.au = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-        ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
-        txn.OpsNoCut t.elseOps := by
+        (txn.txnPlain t ∨ (ρ.kv.au = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) := by
       rcases Hro t hm with ⟨h, -⟩ | h
       · rw [hro] at h; cases h
       · exact h
-    obtain ⟨hq, hpl, hsT, hsE, hnT, hnE⟩ := hdp'
+    obtain ⟨hq, hpl⟩ := hdp'
     have hsh : txn.txnShape t := by
       subst ht
       exact txnShape_of_check n' cs ts es ts' es' hts hes Hck HivT HivE
-        ⟨hsT, hsE⟩ (hpl.elim (txn.txnLeased_of_plain _) (fun h => h.elim (fun h => txn.txnLeased_of_plainK _ h.2)
-          (fun h => h.2.1))) ⟨hnT, hnE⟩
+        (hpl.elim (txn.txnLeased_of_plain _) (fun h => h.elim (fun h => txn.txnLeased_of_plainK _ h.2)
+          (fun h => h.2.1)))
     have hkn : txn.txnKeysNodup t := by
       subst ht
-      exact txnKeysNodup_of_check n' cs ts es ts' es' hts hes Hck HivT HivE ⟨hsT, hsE⟩
+      exact txnKeysNodup_of_check n' cs ts es ts' es' hts hes Hck HivT HivE
     ihave Hdep := txnPermitM_of_dep ρ.kv.au s E ρ γr tok d t
       (hdrBoundM ρ.kv.au s E tok)
       (fun h hm => by rw [h]; exact hdrBoundM_tok s E _ hm)
@@ -3695,7 +3692,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
     · obtain ⟨rfl, Hrn⟩ := Herr
       iunfold txnReadOkM at Hok'
       icases Hok' with ⟨%log, #Hcert, Hcok, #Hrcp, %Hlen, Hlin, HQl, #Hresp, Hown, #Hrtc⟩
-      imod depQ_leases_none ρ.kv.au (txn.txnSerializable t) E γr log _ $$ Hcore HQl with HQl
+      imod depQ_leases_none ρ.kv.au (txn.txnServedLocally t) E γr log _ $$ Hcore HQl with HQl
       imodintro
       iapply HΦ
       iunfold kvAnswer
@@ -3938,10 +3935,10 @@ theorem raftKV_mono (s : Loc) (A A' : KVAns GF) (hR : A.revR = A'.revR)
   isplitr
   · iunfold kvPutOk
     iunfold kvPutOk at Hput
-    iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+    iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
     imod hcall ctx $$ Hcall with Hcall
     iapply Hput $$ [Hcall]
-    · iframe Hcall Hr; ipureintro; exact ⟨Hok.1, hpre _ Hok.2⟩
+    · iframe Hcall Hr HrH; ipureintro; exact ⟨Hok.1, hpre _ Hok.2⟩
     inext
     iintro %resp %err Hans
     iapply HΦ
@@ -3949,10 +3946,10 @@ theorem raftKV_mono (s : Loc) (A A' : KVAns GF) (hR : A.revR = A'.revR)
   isplitr
   · iunfold kvDeleteOk
     iunfold kvDeleteOk at Hdel
-    iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+    iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
     imod hcall ctx $$ Hcall with Hcall
     iapply Hdel $$ [Hcall]
-    · iframe Hcall Hr; ipureintro; exact ⟨Hok.1, hpre _ Hok.2⟩
+    · iframe Hcall Hr HrH; ipureintro; exact ⟨Hok.1, hpre _ Hok.2⟩
     inext
     iintro %resp %err Hans
     iapply HΦ
@@ -3960,10 +3957,10 @@ theorem raftKV_mono (s : Loc) (A A' : KVAns GF) (hR : A.revR = A'.revR)
   isplitr
   · iunfold kvTxnOk
     iunfold kvTxnOk at Htxn
-    iintro %ctx %r %cs %ts %es %n !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+    iintro %ctx %r %cs %ts %es %n !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
     imod hcall ctx $$ Hcall with Hcall
     iapply Htxn $$ [Hcall]
-    · iframe Hcall Hr; ipureintro
+    · iframe Hcall Hr HrH; ipureintro
       exact ⟨Hok.1, Hok.2.1, Hok.2.2.1, Hok.2.2.2.1, hpre _ Hok.2.2.2.2⟩
     inext
     iintro %resp %err Hans

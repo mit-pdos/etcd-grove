@@ -173,7 +173,7 @@ theorem pbAlarmRequestT_reqSat : (pbAlarmRequestT (GF := GF)).ReqSat := by
     exact absurd rfl H
   intro ls l m
   simp only [pbAlarmRequestT, pbAlarmRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, %Hw, Hl⟩
   obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AlarmRequest)
@@ -206,6 +206,9 @@ theorem pbAlarmRequestT_reqSat : (pbAlarmRequestT (GF := GF)).ReqSat := by
   isplitl
   rotate_left
   · itrivial
+  isplitl
+  rotate_left
+  · ipureintro; exact Hw
   iunfold alarmReqRoC
   isplitr
   · ipureintro; exact Hnn
@@ -718,6 +721,10 @@ axiom pbDefragmentRequestT_reg :
 axiom pbHashKVRequestT_reg :
     grpcReqModelOf GF etcdserverpb.HashKVRequest.ty = some (pbHashKVRequestT (GF := GF))
 
+/-- **`AlarmRequest`'s registration**.
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAlarmRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AlarmRequest.ty = some (pbAlarmRequestT (GF := GF))
 

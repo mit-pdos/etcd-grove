@@ -179,13 +179,12 @@ theorem txnModelOf_ops {cs : List CmpModel} {ts es : List ReqOp} {t : TxnModel}
   · cases h
 
 /-- **A transaction request within the txn package's model** (`srvKVAns`' `pre`, a premise):
-if read-only, each of its gets reads the transaction's revision (`0`) and is not a sort cut early
-by a limit (`txn.cutEarly`, `issues/etcd-range-sort-none-limit.md`): `txn.txnGetsOk` but for the
+if read-only, each of its gets reads the transaction's revision (`0`): `txn.txnGetsOk` but for the
 sort target, which `checkRangeRequest` gives. A writing transaction's premises are the apply
 thread's (`TxnPre`, on the committed entries). -/
 def txnInModel (cs : List CmpModel) (ts es : List ReqOp) : Prop :=
   ∀ t, txnModelOf cs ts es = some t → txn.txnReadonly t = true →
-    ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.base.rev = W64 0 ∧ ¬ txn.cutEarly o
+    ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.base.rev = W64 0
 
 /-- **A successful `Range` of `o`, at the handler's level, in the auth mode `on`**
 (`rangeReadOk` but the header's fields, which `hdrW` takes): the txn package's answer at a certified
@@ -216,8 +215,8 @@ def txnReadAnsM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F :
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ r = W64 ((log.length : Int) - 1) ∧
       F <+: log⌝ ∗
-    (if txn.txnSerializable t then iprop(True) else readLogOk γr c log) ∗
-    (if txn.txnSerializable t then iprop(True) else
+    (if txn.txnServedLocally t then iprop(True) else readLogOk γr c log) ∗
+    (if txn.txnServedLocally t then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
         ⌜γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗ □ Q L) ∗
     txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) resp (W64 ((log.length : Int) - 1)) t
@@ -300,19 +299,15 @@ abbrev rangeDepQ (γk : KVNames) : KVDep GF → List EntryModel → IProp GF :=
 /-- **What a request must be under the deposit** (2026-10-15, unit T2): a put, a delete or a
 writing transaction the deposited write's operation (a put with no lease; a delete; a plain
 transaction, `txn.txnPlain`; until N1b-4 no range end `[0]` of either); a range
-linearizable if a read is deposited. Since D19c (2026-10-18) a writing transaction also has no
-nested transaction putting a key a later sibling deletes (`ReqOp.siblingSafeL`) and no get, at any
-depth, sorting cut by a limit (`txn.OpsNoCut`): with the checks they give its apply's shape
+linearizable if a read is deposited. With the checks these give a writing transaction its apply's shape
 (`txnShape_of_check`, `CheckShape.lean`). -/
 def kvDepPre (d : KVDep GF) : KVReq → Prop
   | .put o => (∃ Q, d = .op1 (.put o) Q) ∧ o.leaseID = W64 0
   | .range o => ∀ Q, d = .read Q → o.base.serializable = false
   | .deleteRange o => ∃ Q, d = .op1 (.deleteRange o) Q
   | .txn cs ts es => ∀ t, txnModelOf cs ts es = some t →
-      (txn.txnReadonly t = true ∧ ∀ Q, d = .read Q → txn.txnSerializable t = false) ∨
-      ((∃ Q, d = .op1 (.txn t) Q) ∧ txn.txnPlainK t ∧
-        ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
-        txn.OpsNoCut t.elseOps)
+      (txn.txnReadonly t = true ∧ ∀ Q, d = .read Q → txn.txnServedLocally t = false) ∨
+      ((∃ Q, d = .op1 (.txn t) Q) ∧ txn.txnPlainK t)
 
 /-- **A request's writes within the cluster's workload `wl`** (FIT (A) step 2, #81): a put's, a delete's
 (#81 7457510385: the keys it removes), a writing transaction's (`KVOp.inWO`); a range writes no key-value. -/
@@ -476,8 +471,7 @@ theorem txnGetsOk_of_check (n : Int) (cs : List CmpModel) (ts es : List ReqOp) (
     (hck : txnReqOk n cs ts es) (hm : txnModelOf cs ts es = some t)
     (hin : txnInModel cs ts es) : txn.txnReadonly t = true → txn.txnGetsOk t := by
   intro hro o ho
-  obtain ⟨h1, h2⟩ := hin t hm hro o ho
-  refine ⟨h1, h2, ?_⟩
+  refine ⟨hin t hm hro o ho, ?_⟩
   have hok := (txnCheck_ok_iff n cs ts es).1 hck
   unfold txnModelOf at hm
   split at hm

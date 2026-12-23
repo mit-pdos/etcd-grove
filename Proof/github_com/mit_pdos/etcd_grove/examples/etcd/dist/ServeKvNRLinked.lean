@@ -56,8 +56,15 @@ theorem Serve_dist.kvNRim_law_of [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     #HilNR, #HimNR, #Hb, #Hrp, #Hpin⟩
   ihave #H1 := client.etcd_putRunNRVW p q s E ρ γr wl cid mid n il im iu γk hau hρ hk hrb HL $$ []
   · iframe #; ipureintro; exact Hany
-  ihave #H2 := client.etcd_rangeRunNRV p q s E ρ γr wl cid mid n il im iu γk hau (client.kvSame_of_kvCongr hk) hrb HL $$ []
-  · iframe #; ipureintro; exact Hany
+  ihave #H2 : iprop(□ ∀ fl : Nat → IProp GF, client.rangeFloorOk E fl -∗
+      grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
+        (interface.mkOk (go.GoType.PointerType
+          go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
+        (client.etcdRangeSpecVF (GF := GF) γk fl)) $$ []
+  · iintro !> %fl #Hfl
+    ihave #H := client.etcd_rangeRunNRV p q s E ρ γr wl cid mid n il im iu γk fl hau (client.kvSame_of_kvCongr hk) hrb HL $$ []
+    · iframe #; ipureintro; exact Hany
+    iexact H
   ihave #H3 := client.etcd_deleteRunNRVW p q s E ρ γr wl cid mid n il im iu γk hau hρ hk hrb HL $$ []
   · iframe #; ipureintro; exact Hany
   ihave #H4 := client.etcd_txnRunNRVL p q s E ρ γr wl cid mid n il im iu γk hau hρ hk hrb HL hn $$ []

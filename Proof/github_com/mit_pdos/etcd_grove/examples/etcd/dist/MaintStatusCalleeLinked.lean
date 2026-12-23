@@ -156,10 +156,11 @@ theorem statusCalleeAt_of_read [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.f
     iexact Hd
   · -- `Alarms`, with only the store's lock: frozen members, each with its `String()`
     iintro !> %Φ HP HΦ
-    iapply (EtcdServer.wp_Alarms s al none) $$ [] [HΦ HP]
+    iapply (EtcdServer.wp_Alarms s al (· = []) none) $$ [] [HΦ HP]
     · iframe #
     inext
-    iintro %sl ⟨%ps, Hsl, Hms⟩
+    iintro %sl ⟨%ps, %l, %S, Hsl, Hms, -⟩
+    ihave Hms := alarmMemAts_pairs ps l $$ Hms
     iapply HΦ
     iframe HP
     iexists ps, (DFrac.own 1)

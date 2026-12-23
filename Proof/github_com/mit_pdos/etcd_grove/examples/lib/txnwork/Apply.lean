@@ -188,7 +188,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
     -- a read, prophecies `ok` at revision `R`: commit at the first firing at revision `R`
     have hro_all : ∀ st, (mrunL m st).1 = st := fun st => (mrunL_read m hg hs hrd st).1
     have hrd' : m.kind = W64 0 ∨
-        (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnSerializable (txW m) = false) := by
+        (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnServedLocally (txW m) = false) := by
       rcases hrd with h | ⟨hk, hro⟩
       · exact Or.inl h
       · exact Or.inr ⟨hk, hro, (genIn_txn m hg hk).2.2.2.2.1⟩

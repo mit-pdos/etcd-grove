@@ -160,8 +160,7 @@ theorem txnModelIn_txnOf (cs : List (linkv.MCmp GoString GoString))
   rcases ho with ⟨m, -, hm⟩ | ⟨m, -, hm⟩ <;>
   · cases m <;> simp only [linkv.tOpOf, reduceCtorEq, TxnOp.get.injEq] at hm
     subst hm
-    refine ⟨rfl, ?_⟩
-    simp [txn.cutEarly, OpFull.effSortOrder, txn.rangeOpOf, op_simps]
+    rfl
 
 /-! ## The inputs' sizes (2026-10-31, `notes/invoke-size.md`, pass 4) -/
 
@@ -223,9 +222,9 @@ theorem txnSizeOk_txnOf (cs : List (linkv.MCmp GoString GoString))
     simp only [Function.comp_def] at h1 h2 ⊢
     omega
 
-theorem txnSerializable_txnOf (cs : List (linkv.MCmp GoString GoString))
+theorem txnServedLocally_txnOf (cs : List (linkv.MCmp GoString GoString))
     (t e : List (linkv.MOp GoString GoString)) (hne : t ++ e ≠ []) :
-    txn.txnSerializable (linkv.txnOf cs t e) = false := by
+    txn.txnServedLocally (linkv.txnOf cs t e) = false := by
   have h : ∀ ops : List (linkv.MOp GoString GoString), ops ≠ [] →
       (ops.map linkv.tOpOf).all txn.opIsSerGet = false := by
     intro ops hops
@@ -235,6 +234,7 @@ theorem txnSerializable_txnOf (cs : List (linkv.MCmp GoString GoString))
       simp only [List.map_cons, List.all_cons, Bool.and_eq_false_iff]
       left
       cases op <;> simp [linkv.tOpOf, txn.opIsSerGet, txn.rangeOpOf, op_simps]
+  refine txn.txnServedLocally_false ?_
   simp only [txn.txnSerializable, linkv.txnOf, List.all_append, Bool.and_eq_false_iff]
   cases t with
   | nil =>

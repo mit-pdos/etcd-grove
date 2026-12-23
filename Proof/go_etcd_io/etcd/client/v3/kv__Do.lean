@@ -520,7 +520,7 @@ theorem kv.Do.wp_proof
       · iapply (kvRegsVW_rpcTxn addrs γ wl) $$ Hregs
       isplitl [Hu]
       · iapply (kvReqPre_of_upd api addrs dup _ _
-          (txnPre_VW conn om γ wl (txnWireOf W) Q (fun hr => ⟨(Hp.2 hr).1, Hp.1, (Hp.2 hr).2⟩) Hw))
+          (txnPre_VW conn om γ wl (txnWireOf W) Q (fun hr => ⟨Hp.1, Hp.2 hr⟩) Hw))
         isplitl []
         · iexact Hnr
         · iexact Hu

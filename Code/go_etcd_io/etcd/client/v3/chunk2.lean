@@ -269,6 +269,8 @@ class maintenance.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   ptr_Downgrade_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"Downgrade" maintenance.Downgrade.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"HashKV" maintenance.HashKV.impl
   ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"MoveLeader" maintenance.MoveLeader.impl
+  ptr_Snapshot_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"Snapshot" maintenance.Snapshot.impl
+  ptr_SnapshotWithVersion_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"SnapshotWithVersion" maintenance.SnapshotWithVersion.impl
   ptr_Status_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"Status" maintenance.Status.impl
   ptr_logAndCloseWithError_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"logAndCloseWithError" maintenance.logAndCloseWithError.impl
   ptr_save_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"save" maintenance.save.impl
@@ -290,6 +292,8 @@ attribute [instance] maintenance.TypeAssumptions.type_repr
   maintenance.TypeAssumptions.ptr_Downgrade_unfold
   maintenance.TypeAssumptions.ptr_HashKV_unfold
   maintenance.TypeAssumptions.ptr_MoveLeader_unfold
+  maintenance.TypeAssumptions.ptr_Snapshot_unfold
+  maintenance.TypeAssumptions.ptr_SnapshotWithVersion_unfold
   maintenance.TypeAssumptions.ptr_Status_unfold
   maintenance.TypeAssumptions.ptr_logAndCloseWithError_unfold
   maintenance.TypeAssumptions.ptr_save_unfold
@@ -303,6 +307,11 @@ class snapshotReadCloser.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalC
   set_ReadCloser : ∀ (x : snapshotReadCloser) (y : _root_.Perennial.io.ReadCloser), go.IsGoStepPureDetTagged under (StructFieldSet snapshotReadCloser.underlying go!"ReadCloser") (PairV #x #y) (Val #(({ x with ReadCloser' := y } : snapshotReadCloser)))
   method_set : go.MethodSetIs snapshotReadCloser.ty [(go!"Close", (some (go.signature.Signature [] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType snapshotReadCloser.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  Close_unfold : MethodUnfold snapshotReadCloser.ty go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.io.ReadCloser.ty go!"Close"))) (App (Val (GoInstruction (StructFieldGet snapshotReadCloser.ty go!"ReadCloser"))) (Var "$r"))))
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType snapshotReadCloser.ty) go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.io.ReadCloser.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef snapshotReadCloser.ty go!"ReadCloser"))) (Var "$r")))))
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType snapshotReadCloser.ty) go!"Read" snapshotReadCloser.Read.impl
 
 attribute [instance] snapshotReadCloser.TypeAssumptions.type_repr
   snapshotReadCloser.TypeAssumptions.underlying
@@ -312,6 +321,9 @@ attribute [instance] snapshotReadCloser.TypeAssumptions.type_repr
   snapshotReadCloser.TypeAssumptions.set_ReadCloser
   snapshotReadCloser.TypeAssumptions.method_set
   snapshotReadCloser.TypeAssumptions.ptr_method_set
+  snapshotReadCloser.TypeAssumptions.Close_unfold
+  snapshotReadCloser.TypeAssumptions.ptr_Close_unfold
+  snapshotReadCloser.TypeAssumptions.ptr_Read_unfold
 
 class opType.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq opType.ty opType.underlying
@@ -732,6 +744,7 @@ class retryMaintenanceClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLo
   ptr_Downgrade_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Downgrade" retryMaintenanceClient.Downgrade.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"HashKV" retryMaintenanceClient.HashKV.impl
   ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"MoveLeader" retryMaintenanceClient.MoveLeader.impl
+  ptr_Snapshot_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Snapshot" retryMaintenanceClient.Snapshot.impl
   ptr_Status_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Status" retryMaintenanceClient.Status.impl
 
 attribute [instance] retryMaintenanceClient.TypeAssumptions.type_repr
@@ -745,6 +758,7 @@ attribute [instance] retryMaintenanceClient.TypeAssumptions.type_repr
   retryMaintenanceClient.TypeAssumptions.ptr_Downgrade_unfold
   retryMaintenanceClient.TypeAssumptions.ptr_HashKV_unfold
   retryMaintenanceClient.TypeAssumptions.ptr_MoveLeader_unfold
+  retryMaintenanceClient.TypeAssumptions.ptr_Snapshot_unfold
   retryMaintenanceClient.TypeAssumptions.ptr_Status_unfold
 
 class retryAuthClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
@@ -819,6 +833,13 @@ class serverStreamingRetryingStream.TypeAssumptions [GooseExts] [GoGlobalContext
   set_mu : ∀ (x : serverStreamingRetryingStream) (y : _root_.Perennial.sync.RWMutex), go.IsGoStepPureDetTagged under (StructFieldSet serverStreamingRetryingStream.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : serverStreamingRetryingStream)))
   method_set : go.MethodSetIs serverStreamingRetryingStream.ty [(go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType serverStreamingRetryingStream.ty) [(go!"CloseSend", (some (go.signature.Signature [] false [go.error]))), (go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Header", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error]))), (go!"RecvMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"SendMsg", (some (go.signature.Signature [go.any] false [go.error]))), (go!"Trailer", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty]))), (go!"go.etcd.io/etcd/client/v3.getStream", (some (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.ClientStream.ty]))), (go!"go.etcd.io/etcd/client/v3.receiveMsgAndIndicateRetry", (some (go.signature.Signature [go.any] false [go.bool, go.error]))), (go!"go.etcd.io/etcd/client/v3.reestablishStreamAndResendBuffer", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.google_golang_org.grpc.ClientStream.ty, go.error]))), (go!"go.etcd.io/etcd/client/v3.setStream", (some (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.ClientStream.ty] false [])))]
+  ptr_CloseSend_unfold : MethodUnfold (go.GoType.PointerType serverStreamingRetryingStream.ty) go!"CloseSend" serverStreamingRetryingStream.CloseSend.impl
+  ptr_RecvMsg_unfold : MethodUnfold (go.GoType.PointerType serverStreamingRetryingStream.ty) go!"RecvMsg" serverStreamingRetryingStream.RecvMsg.impl
+  ptr_SendMsg_unfold : MethodUnfold (go.GoType.PointerType serverStreamingRetryingStream.ty) go!"SendMsg" serverStreamingRetryingStream.SendMsg.impl
+  ptr_getStream_unfold : MethodUnfold (go.GoType.PointerType serverStreamingRetryingStream.ty) go!"getStream" serverStreamingRetryingStream.getStream.impl
+  ptr_receiveMsgAndIndicateRetry_unfold : MethodUnfold (go.GoType.PointerType serverStreamingRetryingStream.ty) go!"receiveMsgAndIndicateRetry" serverStreamingRetryingStream.receiveMsgAndIndicateRetry.impl
+  ptr_reestablishStreamAndResendBuffer_unfold : MethodUnfold (go.GoType.PointerType serverStreamingRetryingStream.ty) go!"reestablishStreamAndResendBuffer" serverStreamingRetryingStream.reestablishStreamAndResendBuffer.impl
+  ptr_setStream_unfold : MethodUnfold (go.GoType.PointerType serverStreamingRetryingStream.ty) go!"setStream" serverStreamingRetryingStream.setStream.impl
 
 attribute [instance] serverStreamingRetryingStream.TypeAssumptions.type_repr
   serverStreamingRetryingStream.TypeAssumptions.underlying
@@ -842,6 +863,13 @@ attribute [instance] serverStreamingRetryingStream.TypeAssumptions.type_repr
   serverStreamingRetryingStream.TypeAssumptions.set_mu
   serverStreamingRetryingStream.TypeAssumptions.method_set
   serverStreamingRetryingStream.TypeAssumptions.ptr_method_set
+  serverStreamingRetryingStream.TypeAssumptions.ptr_CloseSend_unfold
+  serverStreamingRetryingStream.TypeAssumptions.ptr_RecvMsg_unfold
+  serverStreamingRetryingStream.TypeAssumptions.ptr_SendMsg_unfold
+  serverStreamingRetryingStream.TypeAssumptions.ptr_getStream_unfold
+  serverStreamingRetryingStream.TypeAssumptions.ptr_receiveMsgAndIndicateRetry_unfold
+  serverStreamingRetryingStream.TypeAssumptions.ptr_reestablishStreamAndResendBuffer_unfold
+  serverStreamingRetryingStream.TypeAssumptions.ptr_setStream_unfold
 
 class backoffFunc.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq backoffFunc.ty backoffFunc.underlying

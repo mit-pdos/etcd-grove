@@ -262,7 +262,8 @@ def txnCheck (n : Int) (t : TxnReq) : Option EtcdErr := opCheck n (.txn t.compar
 
 /-- **`checkIntervals(ops)` returns no error** (opaque: the puts and deletes of the operations,
 recursively through nested transactions, have no key put twice in one branch nor a put inside a
-delete's range, `key.go:217-309`, with the fork's fix of `issues/etcd-txn-delete-then-ignore-put.md`).
+delete's range, `key.go:217-309`, with the fork's fixes of `issues/etcd-txn-delete-then-ignore-put.md` and
+`issues/etcd-txn-check-intervals-sibling.md`: in either order, also between sibling nested transactions).
 Its realization mirrors the code (a pure function over the key sets and the delete intervals). -/
 opaque intervalsOk : List RequestOp → Prop
 

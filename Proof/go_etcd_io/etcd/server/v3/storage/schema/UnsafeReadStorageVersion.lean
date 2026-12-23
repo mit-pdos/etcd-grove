@@ -24,9 +24,16 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
-theorem schema.UnsafeReadStorageVersion.wp_proof
-    (hNV : semver.NewVersion.spec (GF := GF) (hG := hG)) :
-    schema.UnsafeReadStorageVersion.spec (GF := GF) (hG := hG) := by
+/-- Retain the parse result for callers that need the version on the wire. -/
+theorem schema.UnsafeReadStorageVersion.wp_proofPost
+    (hNV : semver.NewVersion.spec (GF := GF) (hG := hG)) (P : Loc → IProp GF)
+    (hnil : ⊢ P null)
+    (hok : ∀ (v : Loc) (x : github_com.Masterminds.semver.v3.Version) (s : GoString),
+      semver.parse s = some x → v ↦□ x ⊢ P v) :
+    ∀ (r : GoInterfaceOk) (Tok : IProp GF),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗ □ svRangeSpec r Tok ∗ Tok }}
+      (App (Val (@! UnsafeReadStorageVersion)) (Val #(GoInterface.ok r)))
+    {{ (v : Loc), RET #v; Tok ∗ P v }} := by
   intro r Tok
   wp_start as ⟨#Hsv, HT⟩
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
@@ -48,7 +55,7 @@ theorem schema.UnsafeReadStorageVersion.wp_proof
     have hl : vs.len = W64 0 := by simp only [List.length_nil] at Hlen; word
     wp_if_destruct
     · (try wp_auto)
-      iapply HΦ; iframe HT; ileft; ipureintro; rfl
+      iapply HΦ; iframe HT; iapply hnil
     · exact absurd hl Hif
   · subst h
     ihave %Hlen := ownSlice_len _ _ _ $$ Hss
@@ -65,16 +72,24 @@ theorem schema.UnsafeReadStorageVersion.wp_proof
     ihave HT : Tok $$ [Hback Hs]
     · iapply Hback $$ Hs
     wp_apply hNV as %v %err Hr
-    icases Hr with (⟨%Hok, %x, #Hx, -⟩ | %Hbad)
+    icases Hr with (⟨%Hok, %x, #Hx, %hparse⟩ | %Hbad)
     · obtain ⟨-, -, rfl⟩ := Hok
       (try wp_auto)
-      iapply HΦ; iframe HT; iright; iexists x; iexact Hx
+      iapply HΦ; iframe HT; iapply hok _ _ _ hparse $$ Hx
     · obtain ⟨-, Herr⟩ := Hbad
       cases err with
       | nil => exact absurd rfl Herr
       | ok e =>
         (try wp_auto)
-        iapply HΦ; iframe HT; ileft; ipureintro; rfl
+        iapply HΦ; iframe HT; iapply hnil
+
+theorem schema.UnsafeReadStorageVersion.wp_proof
+    (hNV : semver.NewVersion.spec (GF := GF) (hG := hG)) :
+    schema.UnsafeReadStorageVersion.spec (GF := GF) (hG := hG) := by
+  apply schema.UnsafeReadStorageVersion.wp_proofPost hNV
+    (fun v => iprop(⌜v = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x))
+  · ileft; ipureintro; rfl
+  · intro v x _ _; iintro Hx; iright; iexists x; iexact Hx
 
 end proof
 

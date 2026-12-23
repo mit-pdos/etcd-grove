@@ -17,6 +17,7 @@ the live transaction, which the deferred `tx.Rollback()` needs whole first.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.defragdbAndTrackLastKeys
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.isRegisteredSafeRangeBucket
 public import Spec.go_etcd_io.bbolt.DB__Begin
@@ -33,6 +34,10 @@ public import Spec.go_etcd_io.bbolt.Bucket__Put
 public import Perennial.Spec.bytes.Clone
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -9% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false

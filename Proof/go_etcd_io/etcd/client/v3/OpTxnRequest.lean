@@ -46,7 +46,7 @@ theorem set_append_replicate {α : Type} (ps : List α) (m : Nat) (z p : α) (hm
 /-- **The `*pb.TxnRequest` literal `l`** (`&pb.TxnRequest{Compare: cmps, Success: thenOps, Failure: elseOps}`, what
 `toTxnRequest` returns): owned, its three slices owned at frozen comparisons `cs` and operations `ts`, `es`, no
 unknown fields. Frozen as a whole (`txnReqLitAt_frozen`: a nested transaction's request), or kept owned with its
-elements frozen (`txnReqLitAt_own`: the request `kv.Do` sends, `pbTxnRequest`'s `send`). -/
+elements frozen (`txnReqLitAt_own`: the request `kv.Do` sends, `pbTxnRequestU`'s `send`). -/
 def txnReqLitAt (l : Loc) (cs : List CmpModel) (ts es : List TxnOp) : IProp GF :=
   iprop(∃ (v : etcdserverpb.TxnRequest) (cps sps fps : List Loc), l ↦ v ∗ v.Compare' ↦* cps ∗
     cmpsFrozenAt cps cs ∗ v.Success' ↦* sps ∗ reqOpsFrozenAt sps ts ∗ v.Failure' ↦* fps ∗

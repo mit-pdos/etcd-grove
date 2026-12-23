@@ -39,7 +39,7 @@ section wire
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 
-/-- A `PutRequest`'s wire part (`pbPutRequest.wire`). -/
+/-- A `PutRequest`'s wire part (`pbPutRequestU.wire`). -/
 abbrev putReqWire : ProtoWire := ⟨etcdserverpb.PutRequest.ty, OpFull, putReqTree, inferInstance⟩
 
 /-- A `PutResponse`'s wire part (`pbPutResponse.wire`). -/
@@ -54,7 +54,7 @@ abbrev rangeReqWire : ProtoWire :=
 abbrev rangeRespWire : ProtoWire :=
   ⟨etcdserverpb.RangeResponse.ty, RangeRespM, rangeRespTree, inferInstance⟩
 
-/-- A `DeleteRangeRequest`'s wire part (`pbDeleteRangeRequest.wire`). -/
+/-- A `DeleteRangeRequest`'s wire part (`pbDeleteRangeRequestU.wire`). -/
 abbrev delReqWire : ProtoWire :=
   ⟨etcdserverpb.DeleteRangeRequest.ty, OpFull, delReqTree, inferInstance⟩
 
@@ -62,7 +62,7 @@ abbrev delReqWire : ProtoWire :=
 abbrev delRespWire : ProtoWire :=
   ⟨etcdserverpb.DeleteRangeResponse.ty, DelRespM, delRespTree, inferInstance⟩
 
-/-- A `TxnRequest`'s wire part (`pbTxnRequest.wire`). -/
+/-- A `TxnRequest`'s wire part (`pbTxnRequestU.wire`). -/
 abbrev txnReqWire : ProtoWire :=
   ⟨etcdserverpb.TxnRequest.ty, TxnModel, txnReqTree, inferInstance⟩
 
@@ -70,7 +70,7 @@ abbrev txnReqWire : ProtoWire :=
 abbrev txnRespWire : ProtoWire :=
   ⟨etcdserverpb.TxnResponse.ty, TxnRespM, txnRespTree, inferInstance⟩
 
-/-- A `CompactionRequest`'s wire part (`pbCompactionRequest.wire`). -/
+/-- A `CompactionRequest`'s wire part (`pbCompactionRequestU.wire`). -/
 abbrev compactReqWire : ProtoWire :=
   ⟨etcdserverpb.CompactionRequest.ty, CompactReqM, compactReqTree, inferInstance⟩
 
@@ -89,15 +89,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem pbPutRequest_wire : (pbPutRequest (GF := GF)).wire = putReqWire := rfl
+theorem pbPutRequest_wire : (pbPutRequestU (GF := GF)).wire = putReqWire := rfl
 theorem pbPutResponse_wire : (pbPutResponse (GF := GF)).wire = putRespWire := rfl
 theorem pbRangeRequest_wire : (pbRangeRequest (GF := GF)).wire = rangeReqWire := rfl
 theorem pbRangeResponse_wire : (pbRangeResponse (GF := GF)).wire = rangeRespWire := rfl
-theorem pbDeleteRangeRequest_wire : (pbDeleteRangeRequest (GF := GF)).wire = delReqWire := rfl
+theorem pbDeleteRangeRequest_wire : (pbDeleteRangeRequestU (GF := GF)).wire = delReqWire := rfl
 theorem pbDeleteRangeResponse_wire : (pbDeleteRangeResponse (GF := GF)).wire = delRespWire := rfl
-theorem pbTxnRequest_wire : (pbTxnRequest (GF := GF)).wire = txnReqWire := rfl
+theorem pbTxnRequest_wire : (pbTxnRequestU (GF := GF)).wire = txnReqWire := rfl
 theorem pbTxnResponse_wire : (pbTxnResponse (GF := GF)).wire = txnRespWire := rfl
-theorem pbCompactionRequest_wire : (pbCompactionRequest (GF := GF)).wire = compactReqWire := rfl
+theorem pbCompactionRequest_wire : (pbCompactionRequestU (GF := GF)).wire = compactReqWire := rfl
 theorem pbCompactionResponse_wire :
     (pbCompactionResponse (GF := GF)).wire = compactRespWire := rfl
 
@@ -122,7 +122,7 @@ mode, plain but for its puts' leases and keeping no key's lease (`txnPlainL`, th
 arm). -/
 def txnUpdKVL (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-    (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γ Q) ∨
+    (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γ Q) ∨
     (⌜txn.txnReadonly t = false ∧ (txn.txnPlainK t ∨ (γ.lm = .revocable ∧ txnPlainL t))⌝ ∗
       kvOpAu1 γ (.txn t) Q))
 
@@ -135,7 +135,7 @@ def etcdTxnSpecVL (γk : KVNames) :
   | some e => iprop((□ ∀ d, ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗ Ψe e.desc)
   | none =>
     iprop((□ ∀ d, ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
-      ⌜txnNestOk t ∧ txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t)⌝ ∗
+      ⌜txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t)⌝ ∗
       ∃ Q : KVState → IProp GF, txnUpdKVL γk t Q ∗
         ((∀ m : TxnRespM, txnStOkV γk t Q m -∗ Φ m) ∧
          ((∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝) -∗ Ψe go_etcd_io.etcd.cache.v3.keyNotFoundDesc)))
@@ -198,21 +198,21 @@ registering `Txn` at `etcdTxnSpecVLW γ wl` (leased writes admitted at the revoc
 writes sent at most once unless `dup` (`kvDupNR`). -/
 def isKvL (api : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) : IProp GF :=
   iprop(∃ addrs : List GoString, kvObjAt api addrs ∗
-    ([∗list] a ∈ addrs, isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
+    ([∗list] a ∈ addrs, isGrpcRpcMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
       (etcdTxnSpecVLW γ wl)) ∗ kvDupNR dup addrs)
 
 instance isKvL_persistent (api : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
     Persistent (isKvL (GF := GF) api γ wl dup) := by
-  have : ∀ a, Persistent (isGrpcRpcMd (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
+  have : ∀ a, Persistent (isGrpcRpcMd (Req := pbTxnRequestU (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
       go!"/etcdserverpb.KV/Txn" (etcdTxnSpecVLW (GF := GF) γ wl)) := fun a =>
-    isGrpcRpcMd_persistent (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
+    isGrpcRpcMd_persistent (Req := pbTxnRequestU (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
       go!"/etcdserverpb.KV/Txn" (etcdTxnSpecVLW (GF := GF) γ wl)
   unfold isKvL; infer_instance
 
 theorem isKvL_rpcTxn (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
-    ([∗list] a ∈ addrs, isGrpcRpcMd (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse) a
+    ([∗list] a ∈ addrs, isGrpcRpcMd (Req := pbTxnRequestU (GF := GF)) (Rep := pbTxnResponse) a
       go!"/etcdserverpb.KV/Txn" (etcdTxnSpecVLW γ wl)) ⊢
-      isGrpcRpcsMd (Req := pbTxnRequest) (Rep := pbTxnResponse) addrs go!"/etcdserverpb.KV/Txn"
+      isGrpcRpcsMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) addrs go!"/etcdserverpb.KV/Txn"
         (etcdTxnSpecVLW γ wl) :=
   isGrpcRpcsMd_of_each _ _ _ (fun _ => .rfl) addrs
 
@@ -220,10 +220,10 @@ theorem isKvL_rpcTxn (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
 precondition at every attempt, with the error outcome `txnErrV` (as `txnPre_V`'s). -/
 theorem txnPre_VL (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF)
     (hok : txnRefusal t = none →
-      txnNestOk t ∧ txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
+      txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
     (hro : txn.txnReadonly t = false) (hl : γ.lm = .revocable ∧ txnPlainL t) :
     kvOpAu1 γ (.txn t) Q ⊢
-      attemptPre (Req := pbTxnRequest) (Rep := pbTxnResponse) conn om
+      attemptPre (Req := pbTxnRequestU) (Rep := pbTxnResponse) conn om
         (etcdTxnSpecVL γ) t (txnStOk γ t Q) (txnErrV t Q) := by
   iintro Hu
   unfold attemptPre etcdTxnSpecVL
@@ -286,10 +286,10 @@ theorem txnPre_VL (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : 
 theorem txnPre_VLW (conn : Loc) (om : GrpcMd) (γ : KVNames) (wl : Option KVWl) (t : TxnModel)
     (Q : KVState → IProp GF)
     (hok : txnRefusal t = none →
-      txnNestOk t ∧ txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
+      txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
     (hro : txn.txnReadonly t = false) (hl : γ.lm = .revocable ∧ txnPlainL t)
     (hw : KVOp.inWO wl (.txn t)) :
-    kvOpAu1 γ (.txn t) Q ⊢ attemptPre (Req := pbTxnRequest) (Rep := pbTxnResponse) conn om
+    kvOpAu1 γ (.txn t) Q ⊢ attemptPre (Req := pbTxnRequestU) (Rep := pbTxnResponse) conn om
       (etcdTxnSpecVLW γ wl) t (txnStOk γ t Q) (txnErrV t Q) := by
   iintro Hu
   ihave H := txnPre_VL conn om γ t Q hok hro hl $$ Hu
@@ -305,7 +305,7 @@ leased arm's facts, its registration `isKvL` and its update by the client's kind
 theorem txnAuL_split (dup : Bool) (api : Loc) (γ : KVNames) (wl : Option KVWl) (t : TxnModel)
     (Q : KVState → IProp GF) :
     iprop(⌜txnRefusal t ≠ none⌝ ∨ □?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-      (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+      (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
         □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
       (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
@@ -315,7 +315,7 @@ theorem txnAuL_split (dup : Bool) (api : Loc) (γ : KVNames) (wl : Option KVWl) 
         AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ⊢
     iprop((⌜txnRefusal t ≠ none⌝ ∨ □?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-      (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+      (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
         □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
       (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
@@ -385,26 +385,28 @@ theorem etcdPutSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : R
   imod (etcdPutSpecV_E E ρ.rd cid mid γk hk hrb md o Φ Ψe) $$ H with H
   iapply (etcdPutSpecE_M T E ρ cid mid md o Φ Ψe) $$ H
 
-/-- **The view's `Range` meets a member's spec in either auth mode** (after an update): at names
-of the same KV, with the store's receipts bounded; the auth index's lower bound `0`
-(`authPubLbM_zero`), the reply's auth facts unused. -/
-theorem etcdRangeSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+/-- **The view's `Range` meets a member's spec in either auth mode, at a floor `F` of the member's store** (after an
+update): at names of the same KV, with the store's receipts bounded; the auth index's lower bound `0`
+(`authPubLbM_zero`), the reply's auth facts unused. (#102 item 9, 2026-12-22) The state read is of a log extending
+`F`, so the reply's revision is at least `F`'s. -/
+theorem etcdRangeSpecV_MF (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) (γk : KVNames) (hk : kvSame γr.kv γk)
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    ∀ md o Φ Ψe, etcdRangeSpecV (GF := GF) γk md o Φ Ψe ⊢
+    ∀ (F : mvcc.Log) md o Φ Ψe, srvApi.kvLogLb E.γs F ∗ etcdRangeSpecV (GF := GF) γk md o
+        (fun m => iprop(⌜(F.length : Int) ≤ sint.Z m.hdr.revision + 1⌝ -∗ Φ m)) Ψe ⊢
       |==> etcdRangeSpecM on T E γr cid mid md o Φ Ψe := by
-  intro md o Φ Ψe
+  intro F md o Φ Ψe
   unfold etcdRangeSpecV etcdRangeSpecM etcdRangeSpecMW
-  iintro ⟨HΨc, #HΨo, %Q, #Hq, Hf, Hk⟩
+  iintro ⟨#HF, HΨc, #HΨo, %Q, #Hq, Hf, Hk⟩
   ihave %hq : ⌜Q = (fun _ => iprop(True)) ∨ o.base.serializable = false⌝ $$ [Hq]
   · iunfold rangeUpdKV at Hq
     icases Hq with (%h | ⟨%h, -⟩)
     · ipureintro; exact Or.inl h
     · ipureintro; exact Or.inr h
-  imod (srvStart_free (GF := GF) E γr) with ⟨#Hc, #HF⟩
+  imod (srvStart_free (GF := GF) E γr) with ⟨#Hc, -⟩
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
   imodintro
-  iexists (W64 0), [], Q, 0
+  iexists (W64 0), F, Q, 0
   isplitr
   · iexact Hc
   isplitr
@@ -430,21 +432,58 @@ theorem etcdRangeSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AE
     · iintro #Hr
       icases Hf with ⟨Hf, -⟩
       iapply Hf
-      iapply (rangeErrReply_futureV E γr (W64 0) [] o Q hq) $$ Hr
+      iapply (rangeErrReply_futureV E γr (W64 0) F o Q hq) $$ Hr
     · iintro #Hr
       icases Hf with ⟨-, Hf⟩
       iapply Hf
-      iapply (rangeErrReply_compactedV E γr (W64 0) [] o Q hq) $$ Hr
+      iapply (rangeErrReply_compactedV E γr (W64 0) F o Q hq) $$ Hr
   iintro %m #Hm -
-  iapply Hk
+  ihave %hrev : ⌜(F.length : Int) ≤ sint.Z m.hdr.revision + 1⌝ $$ []
+  · iunfold rangeReplyOk at Hm
+    icases Hm with ⟨%l, -, -, %hl, -, -⟩
+    obtain ⟨h2, h3, hr, -, -, -, -, -, hp⟩ := hl
+    ipureintro
+    have hw : sint.Z (W64 ((l.length : Int) - 1)) = (l.length : Int) - 1 := by word
+    have hle := hp.length_le
+    rw [hr, hw]; omega
+  iapply Hk $$ [] %hrev
   iapply (rangeStOk_V γk o Q m)
-  iapply (rangeAns_st hrb [srvV E γr cid mid] γk (srvV_same hk E cid mid) (W64 0) [] o Q m)
+  iapply (rangeAns_st hrb [srvV E γr cid mid] γk (srvV_same hk E cid mid) (W64 0) F o Q m)
   iunfold rangeAns
   iexists srvV E γr cid mid
   simp only [srvV]
   isplitr
   · ipureintro; exact List.mem_singleton_self _
   iexact Hm
+
+/-- **The member of the store `E` keeps the floor `fl`** (persistent; #102 item 9): who shows `fl n`, while this
+generation of the member runs, learns that its store has a log of at least `n` entries. Of `fun _ => False` it holds
+of every member (`rangeFloorOk_none`). -/
+def rangeFloorOk (E : apply.AEnv GF) (fl : Nat → IProp GF) : IProp GF :=
+  iprop(□ ∀ n : Nat, fl n -∗ notCrashed ={⊤}=∗ notCrashed ∗
+    ∃ F : mvcc.Log, ⌜n ≤ F.length⌝ ∗ srvApi.kvLogLb E.γs F)
+
+instance rangeFloorOk_persistent (E : apply.AEnv GF) (fl : Nat → IProp GF) :
+    Persistent (rangeFloorOk E fl) := by unfold rangeFloorOk; infer_instance
+
+theorem rangeFloorOk_none (E : apply.AEnv GF) : ⊢ rangeFloorOk (GF := GF) E (fun _ => iprop(False)) := by
+  unfold rangeFloorOk
+  iintro !> %n Hf
+  iexfalso; iexact Hf
+
+/-- `etcdRangeSpecV_MF` with no floor. -/
+theorem etcdRangeSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+    (γr : ReadNames) (cid mid : w64) (γk : KVNames) (hk : kvSame γr.kv γk)
+    (hrb : receiptBound GF ≤ 2 ^ 62) :
+    ∀ md o Φ Ψe, etcdRangeSpecV (GF := GF) γk md o Φ Ψe ⊢
+      |==> etcdRangeSpecM on T E γr cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  iintro H
+  imod (srvStart_free (GF := GF) E γr) with ⟨-, #HF⟩
+  iapply (etcdRangeSpecV_MF on T E γr cid mid γk hk hrb [] md o Φ Ψe)
+  iframe HF
+  iapply (etcdRangeSpecV_mono γk md o Φ _ Ψe) $$ [] H
+  iintro %m H -; iexact H
 
 /-- **The view's `DeleteRange` meets a member's spec in the mode `on`** (after an update): in either
 mode (N1b-1: until then, with auth on, only for requests of the shape `auth.reqShape`); the reply's
@@ -520,7 +559,7 @@ theorem etcdTxnSpecVL_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (�
   isplitr
   · iexact HΨe
   isplitr
-  · ipureintro; exact Hpl.2.2
+  · ipureintro; exact Hpl.2
   iexists Q
   isplitl [Hd]
   · iunfold txnUpdKVL at Hd
@@ -533,7 +572,7 @@ theorem etcdTxnSpecVL_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (�
     · iright; iright
       isplitr
       · ipureintro
-        refine ⟨H.1, H.2.imp_right (fun h => ?_), Hpl.1⟩
+        refine ⟨H.1, H.2.imp_right (fun h => ?_)⟩
         have h2 := h.2
         unfold txnPlainL at h2
         exact ⟨hlm.trans h.1, h2.1, h2.2⟩

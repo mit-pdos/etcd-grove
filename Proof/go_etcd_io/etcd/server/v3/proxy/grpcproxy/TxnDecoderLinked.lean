@@ -29,9 +29,9 @@ theorem txnReqEncU_wire {m : TxnModel} {bs : List w8} {c : TxnReqC}
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [HeapGS HasLC.hasLC GF] [go.Semantics]
 
-/-- The U model with the decoder's empty unknown fields retained. -/
+/-- The U model with the decoder's empty unknown fields (and its `nil` empty bytes) retained. -/
 def txnReqRecv (l : Loc) (m : TxnModel) : IProp GF :=
-  iprop(∃ c : TxnReqC, txnReqRoC l c ∗ ⌜txnReqToM c = m ∧ txnReqUfNil c ∧
+  iprop(∃ c : TxnReqC, txnReqRoC l c ∗ txnReqBytesNil l c ∗ ⌜txnReqToM c = m ∧ txnReqUfNil c ∧
     txnReqOkM c ∧ txnReqDepth c ≤ pbRecursionLimit ∧ txnWireLen m < grpcMsgMax⌝)
 
 instance txnReqRecv_persistent (l : Loc) (m : TxnModel) : Persistent (txnReqRecv (GF := GF) l m) := by
@@ -41,11 +41,12 @@ theorem txnReqRecv_recvU (l : Loc) (m : TxnModel) :
     txnReqRecv (GF := GF) l m ⊢ txnReqRecvU l m := by
   unfold txnReqRecv txnReqRecvU
   simp only [pbTxnReqC_roC]
-  iintro ⟨%c, #H, %h⟩
+  iintro ⟨%c, #H, #HN, %h⟩
   iexists c
-  iframe H
+  iframe H HN
   ipureintro
-  exact ⟨h.1, h.2.2.1, h.2.2.2.2, h.2.2.2.1⟩
+  obtain ⟨rfl, hu, hok, hd, hw⟩ := h
+  exact ⟨rfl, hok, hw, hd, hu, Nat.lt_of_le_of_lt (txnReqSize_le_wire c hu hok hw) hw⟩
 
 theorem txnReqDecSt_recv (l : Loc) {m : TxnModel} {bs : List w8} {c : TxnReqC}
     (he : txnReqEncU m bs) (hd : txnReqDecodeC bs = some c) (E : CoPset) :
@@ -53,13 +54,11 @@ theorem txnReqDecSt_recv (l : Loc) {m : TxnModel} {bs : List w8} {c : TxnReqC}
   obtain ⟨c', hd', h⟩ := txnReqEncU_decoded he
   obtain rfl := Option.some.inj (hd'.symm.trans hd)
   iintro H
-  imod txnReqDecSt_freeze l c' (txnReqDecodeC_valid hd') E $$ H with Ho
-  have hf : txnReqOwnC (GF := GF) l c' ⊢ |={E}=> txnReqRoC l c' := txnReqOwnC_freeze l c' E
-  imod hf $$ Ho with Hr
+  imod txnReqDecSt_freezeNil l E c' (txnReqDecodeC_valid hd') $$ H with ⟨Hr, HN⟩
   imodintro
   unfold txnReqRecv
   iexists c'
-  iframe Hr
+  iframe Hr HN
   ipureintro; exact h
 
 variable [go_etcd_io.etcd.client.v3.Assumptions]
@@ -69,7 +68,7 @@ theorem txnReqRecv_txnAt (l : Loc) (m : TxnModel) :
       ⌜txnWireOk c ∧ (txnWire c).toModel = m ∧ txnReqDepth c ≤ pbRecursionLimit⌝ ∗
       txnAt (txnReqDepth c) l (txnWire c).cmps (txnWire c).thenOps (txnWire c).elseOps := by
   unfold txnReqRecv
-  iintro ⟨%c, #H, %h⟩
+  iintro ⟨%c, #H, -, %h⟩
   obtain ⟨hm, hu, hok, hd, -⟩ := h
   have hw := txnWireOk_of_valid c hok hu
   iexists c
@@ -84,21 +83,21 @@ def proxyTxnRequest : ProtoMsg GF :=
 theorem proxyTxnRequest_codecAt :
     (proxyTxnRequest (GF := GF)).CodecAtE txnReqEncU pbTxnReqC pbTxnReqO txnReqToM := by
   obtain ⟨ht, hs, hsend, hb, ho, -⟩ :=
-    pbTxnRequestU_codecAt (GF := GF) (fun l c => txnReqOwnC_freeze l c ⊤)
+    pbTxnRequestU_codecAt (GF := GF) (fun l c => txnReqDecC_freeze l c ⊤)
   refine ⟨ht, hs, hsend, hb, ho, ?_⟩
   intro l c _ huniq henc
   obtain ⟨c', _, ⟨hd, hu, hok, hw⟩, heq⟩ := henc
   have hcc : c' = c := huniq c' hd ((pbTxnReqC_ufValid c').2 (txnReqUfOk_of_nil hu)) heq.symm
   subst hcc
-  change txnReqOwnC l c' ⊢ |={⊤}=> iprop(txnReqRecv l (txnReqToM c') ∗ True)
-  have hf : txnReqOwnC (GF := GF) l c' ⊢ |={⊤}=> txnReqRoC l c' := txnReqOwnC_freeze l c' ⊤
+  change txnReqDecC l c' ⊢ |={⊤}=> iprop(txnReqRecv l (txnReqToM c') ∗ True)
+  have hf : txnReqDecC (GF := GF) l c' ⊢ |={⊤}=> txnReqRoC l c' ∗ txnReqBytesNil l c' := txnReqDecC_freeze l c' ⊤
   iintro H
-  imod hf $$ H with Hr
+  imod hf $$ H with ⟨Hr, HN⟩
   imodintro
   isplitl
   · unfold txnReqRecv
     iexists c'
-    iframe Hr
+    iframe Hr HN
     ipureintro; exact ⟨rfl, hu, hok, hd, hw⟩
   · ipureintro; trivial
 
@@ -147,8 +146,8 @@ theorem wp_txnReqUnmarshal [go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
   rw [hd]
   simp only
   icases H with ⟨%herr, Ho⟩
-  have hf : txnReqOwnC (GF := GF) l c ⊢ |={⊤}=> txnReqRoC l c := txnReqOwnC_freeze l c ⊤
-  imod hf $$ Ho with Hr
+  have hf : txnReqDecC (GF := GF) l c ⊢ |={⊤}=> txnReqRoC l c ∗ txnReqBytesNil l c := txnReqDecC_freeze l c ⊤
+  imod hf $$ Ho with ⟨Hr, HN⟩
   imodintro
   iapply HΦ
   iframe Hb
@@ -156,7 +155,7 @@ theorem wp_txnReqUnmarshal [go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
   · ipureintro; exact herr
   unfold txnReqRecv
   iexists c
-  iframe Hr
+  iframe Hr HN
   ipureintro; exact hc
 
 /- A client encoding decoded through proto.Unmarshal retains every modelled field.
@@ -188,8 +187,8 @@ theorem wp_proto_Unmarshal_txnAt [go_etcd_io.etcd.api.v3.etcdserverpb.Assumption
   have hdc : txnReqDecodeC bs = some d := h.1
   have heq : d = c := Option.some.inj (hdc.symm.trans hd)
   subst d
-  have hf : txnReqOwnC (GF := GF) l c ⊢ |={⊤}=> txnReqRoC l c := txnReqOwnC_freeze l c ⊤
-  imod hf $$ Ho with #Hr
+  have hf : txnReqDecC (GF := GF) l c ⊢ |={⊤}=> txnReqRoC l c ∗ txnReqBytesNil l c := txnReqDecC_freeze l c ⊤
+  imod hf $$ Ho with ⟨#Hr, -⟩
   imodintro
   iapply HΦ
   iframe Hb Hr

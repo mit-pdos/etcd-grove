@@ -6,6 +6,7 @@ package's `Requests.lean`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequest
 
 @[expose] public section
 
@@ -35,6 +36,18 @@ abbrev RequestOp.GetRequestTxn.spec : Prop :=
   {{ (r : Loc), RET #r;
       match op with
       | .txn cs ts es => txn.txnRequestIsW r { cmps := cs, thenOps := ts, elseOps := es }
+      | _ => ⌜r = null⌝ }}
+
+/-- **On a frozen operation holding exactly the content `c`** (`EtcdPb.reqOpRoC`, the codec's form, whose puts are
+not `txn.putRequestIs`): the same answer, its nested transaction frozen (`EtcdPb.txnReqRoC`). -/
+abbrev RequestOp.GetRequestTxn.specFrozen : Prop :=
+  ∀ (p : Loc) (c : EtcdPb.ReqOpC),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ EtcdPb.reqOpRoC p c }}
+    (App (Val (p @!! go.GoType.PointerType etcdserverpb.RequestOp.ty @!! go!"GetRequestTxn"))
+      (Val #()))
+  {{ (r : Loc), RET #r;
+      match c.req with
+      | some (.txn t) => EtcdPb.txnReqRoC r t
       | _ => ⌜r = null⌝ }}
 
 end spec

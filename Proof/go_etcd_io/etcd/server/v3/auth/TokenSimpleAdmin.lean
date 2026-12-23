@@ -58,10 +58,12 @@ other entries kept). -/
 def delfOk (p : Loc) (γt γf : GName) (df : GoFunc) : IProp GF :=
   iprop(□ (∀ (tk : GoString) (mp : Loc) (m : GMap GoString GoString),
     {{ tsF go!"simpleTokens" p ↦ mp ∗ mp ↦$ m ∗
-        ([∗map] t ↦ u ∈ m, ghostMapElem γt t DFrac.discard u ∗ ghostMapElem γf t DFrac.discard u) }}
+        ([∗map] t ↦ u ∈ m, ghostMapElem γt t DFrac.discard u ∗ ghostMapElem γf t DFrac.discard u) ∗
+        ⌜tokNamesOk m⌝ }}
       (App (Val #df) (Val #tk))
     {{ RET #(); ∃ m' : GMap GoString GoString, tsF go!"simpleTokens" p ↦ mp ∗ mp ↦$ m' ∗
-        ([∗map] t ↦ u ∈ m', ghostMapElem γt t DFrac.discard u ∗ ghostMapElem γf t DFrac.discard u) }}))
+        ([∗map] t ↦ u ∈ m', ghostMapElem γt t DFrac.discard u ∗ ghostMapElem γf t DFrac.discard u) ∗
+        ⌜tokNamesOk m'⌝ }}))
 
 /-- **What a keeper's goroutine `run` is given** (`enable`): the keeper's read-only fields, its
 stop channels with the right to close `donec`, the provider's mutex with its invariant, the
@@ -181,7 +183,7 @@ theorem tokenSimple.disable.wp_proof (p : Loc) (γt γf : GName) :
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HI⟩
   iunfold simpleLk at HI
-  icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos⟩
+  icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos, %Hnames⟩
   icombine Hka Hk gives %Heq
   subst Heq
   ihave Hkf := (typedPointsto_half_split _ _ (1 : Qp)).2 $$ [Hka Hk]
@@ -197,7 +199,7 @@ theorem tokenSimple.disable.wp_proof (p : Loc) (γt γf : GName) :
     isplitl []
     · iapply BigSepM.bigSepM_empty.2
       itrivial
-    ipureintro; exact ⟨Or.inl rfl, Httlpos⟩
+    ipureintro; exact ⟨Or.inl rfl, Httlpos, tokNamesOk_empty⟩
   (try wp_auto)
   wp_if_destruct
   · (try wp_auto)
@@ -234,7 +236,7 @@ theorem tokenSimple.invalidateUser.wp_proof (p : Loc) (γt γf : GName) (user : 
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HI⟩
   iunfold simpleLk at HI
-  icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos⟩
+  icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos, %Hnames⟩
   icombine Hka Hk gives %Heq
   subst Heq
   rcases Hkks with Hkn | Hkm
@@ -249,13 +251,15 @@ theorem tokenSimple.invalidateUser.wp_proof (p : Loc) (γt γf : GName) (user : 
         "Hkp" ∷ keeperMap ka ∗ "name" ∷ name_ptr ↦ nv ∗ "token" ∷ token_ptr ↦ tv ∗
         "t" ∷ t_ptr ↦ p ∗ "username" ∷ username_ptr ↦ user ∗
         "Hbig" ∷ ([∗map] t ↦ u ∈ m', iprop(ghostMapElem (GF := GF) γt t DFrac.discard u ∗
-          ghostMapElem γf t DFrac.discard u))))
+          ghostMapElem γf t DFrac.discard u)) ∗
+        "%Hnames'" ∷ ⌜tokNamesOk m'⌝))
     _ go.string go.string mp m $$ Hm
   iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
   isplitl [Hmp Hk Hkp name token t username Hbig]
   · iexists _, _
     simp only [named]
     iframe
+    ipureintro; exact Hnames
   isplitr
   · imodintro
     iintro %i %key %v %m' ⟨%Hki, %Hmv, %Hagree⟩ HP Hm
@@ -277,6 +281,9 @@ theorem tokenSimple.invalidateUser.wp_proof (p : Loc) (γt γf : GName) (user : 
       · iexists _, _
         simp only [named]
         iframe Hmp Hk Hkp name token t username
+        isplitl
+        rotate_left
+        · ipureintro; exact tokNamesOk_delete Hnames' key
         cases hl : m'.lookup key with
         | none => rw [GMap.delete_notin _ _ hl]; iexact Hbig
         | some u =>
@@ -296,6 +303,7 @@ theorem tokenSimple.invalidateUser.wp_proof (p : Loc) (γt γf : GName) (user : 
       · iexists _, _
         simp only [named]
         iframe
+        ipureintro; exact Hnames'
       ipureintro; intro k' _; rfl
   iintro %m' HP Hm
   iNamed HP
@@ -305,7 +313,7 @@ theorem tokenSimple.invalidateUser.wp_proof (p : Loc) (γt γf : GName) (user : 
   · iunfold simpleLk
     iexists mp, m', ka, ks, ttl, S
     iframe Hmp Hm Hbig Hauth Hk HKa Hks Httl
-    ipureintro; exact ⟨Or.inr Hkm, Httlpos⟩
+    ipureintro; exact ⟨Or.inr Hkm, Httlpos, Hnames'⟩
   (try wp_auto)
   iapply HΦ
   iunfold simpleAdmin; iexists ka; iframe Hka Hkst
@@ -340,7 +348,7 @@ theorem tokenSimple.enable.wp_proof (hRun : RunSpec (GF := GF) (hG := hG))
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HI⟩
   iunfold simpleLk at HI
-  icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos⟩
+  icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos, %Hnames⟩
   icombine Hka Hk gives %Heq
   subst Heq
   (try wp_auto)
@@ -352,7 +360,7 @@ theorem tokenSimple.enable.wp_proof (hRun : RunSpec (GF := GF) (hG := hG))
     · iunfold simpleLk
       iexists mp, m, ka, ks, ttl, S
       iframe Hmp Hm Hbig Hauth Hk HKa Hks Httl
-      ipureintro; exact ⟨Hkks, Httlpos⟩
+      ipureintro; exact ⟨Hkks, Httlpos, Hnames⟩
     (try wp_auto)
     iapply HΦ
     iunfold simpleAdmin; iexists ka; iframe Hka Hkst
@@ -419,7 +427,7 @@ theorem tokenSimple.enable.wp_proof (hRun : RunSpec (GF := GF) (hG := hG))
       iframe #
       iframe Hpend
       iunfold delfOk
-      iintro !> %tk %mp0 %m0 %Ψ !> ⟨Hmp0, Hm0, Hbig0⟩ HΨ
+      iintro !> %tk %mp0 %m0 %Ψ !> ⟨Hmp0, Hm0, Hbig0, %Hnames0⟩ HΨ
       (try wp_auto)
       wp_apply (wp_map_lookup2 go.string go.string mp0 m0 tk) $$ [$Hm0] as Hm0
       (try wp_auto)
@@ -445,6 +453,9 @@ theorem tokenSimple.enable.wp_proof (hRun : RunSpec (GF := GF) (hG := hG))
         iapply HΨ
         iexists _
         iframe Hmp0 Hm0
+        isplitl
+        rotate_left
+        · ipureintro; exact tokNamesOk_delete Hnames0 tk
         cases hl : m0.lookup tk with
         | none => rw [GMap.delete_notin _ _ hl]; iexact Hbig0
         | some u =>
@@ -454,6 +465,7 @@ theorem tokenSimple.enable.wp_proof (hRun : RunSpec (GF := GF) (hG := hG))
       iapply HΨ
       iexists _
       iframe Hmp0 Hm0 Hbig0
+      ipureintro; exact Hnames0
     ipureintro; exact isPanic_intoVal _
   (try wp_auto)
   ihave ⟨Hka, Hk⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ Hkf
@@ -463,7 +475,7 @@ theorem tokenSimple.enable.wp_proof (hRun : RunSpec (GF := GF) (hG := hG))
   · iunfold simpleLk
     iexists mp, m, «$r0_ptr», K', ttl, S
     iframe Hmp Hm Hbig Hauth Hk HKa Hks Httl
-    ipureintro; exact ⟨Or.inr HK', Httlpos⟩
+    ipureintro; exact ⟨Or.inr HK', Httlpos, Hnames⟩
   (try wp_auto)
   iapply HΦ
   iunfold simpleAdmin; iexists «$r0_ptr»; iframe Hka

@@ -5,6 +5,7 @@ takes the lock around it.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Proof.go_etcd_io.bbolt.Mmap.Alloc
 public import Proof.go_etcd_io.bbolt.Mmap.Munmap
 public import Proof.go_etcd_io.bbolt.Mmap.MunmapW
@@ -22,6 +23,10 @@ public import Spec.go_etcd_io.bbolt.internal.common.Meta__Validate
 public import Proof.go_etcd_io.bbolt.internal.common.Lemmas.Layout
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -8% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

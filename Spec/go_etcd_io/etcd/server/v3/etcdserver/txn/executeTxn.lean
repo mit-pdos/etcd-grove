@@ -7,6 +7,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvWarn
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnReplyRt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnPartRt
 
 @[expose] public section
 
@@ -70,7 +71,7 @@ abbrev txn.executeTxn.spec : Prop :=
         (⌜txn.MTxn.isRead k = true⌝ ∨ lease.leaseOwnW (mvccLeases γ) L
           (mvcc.pendItems k.state.log (k.pend ++ run.1)) w)) ∨
       (⌜nd = false⌝ ∗ txn.txnRangeErr err ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗
-        mvcc.api.mvccTxn tw γ trace k ∗ txn.roRespsRd tresp)) }}
+        mvcc.api.mvccTxn tw γ trace k ∗ txn.roRespsRd tresp ∗ txn.respsPartRt tresp)) }}
 
 end spec
 

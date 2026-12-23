@@ -238,7 +238,7 @@ theorem cacheHistory.wp_proof
           iexists x0, y, ym
           iframe Hx Hy
           ipureintro
-          exact ⟨rfl, rfl, rfl, hgen.1.2.2.2.2.2.1⟩
+          exact ⟨rfl, rfl, rfl, hgen.2.2.2.2.2.1⟩
         isplitl [Hused Hdone]
         · iunfold cacheQ
           iexists j, x0, cacheRangeM k

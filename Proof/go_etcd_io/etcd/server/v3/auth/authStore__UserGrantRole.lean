@@ -193,7 +193,8 @@ theorem auth.authStore.UserGrantRole.wp_proofBatch
   all_goals (
       -- the common tail
       iunfold ownUserX at Hu
-      icases Hu with ⟨%ums, %unm, %upw, %url, %uo, %usc, Hup, #Hunm, #Hupw, Hurl, Hurlc, #Huo⟩
+      icases Hu with ⟨%ums, %unm, %upw, %url, %uo, %usc, Hup, #Hunm, #Hupw, Hurl, Hurlc, Huo⟩
+      imod userOptsX_freeze ⊤ uo _ _ $$ Huo with #Huo
       ihave %Hrespnn := typedPointsto_not_null _ _ _ $$ Hup
       icases typedPointsto_split _ _ _ $$ Hup with Hup
       simp only [TypedPointsto.typedPointstoDef]

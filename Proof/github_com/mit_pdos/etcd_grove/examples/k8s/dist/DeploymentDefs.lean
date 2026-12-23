@@ -90,9 +90,10 @@ def Workload.StoreOk (w : Workload) : Prop :=
 def Workload.CompactorOk (w : Workload) : Prop :=
   w.kind = compactorKind ∧ 1 ≤ sint.Z w.rounds
 
-/-- The members' addresses (each member's peer, then client address). -/
+/-- The members' addresses (etcd-dist's `Member.addrs`: each member's peer, client and, if it serves its health
+endpoints, health address). -/
 def Deployment.memberAddrs (d : Deployment) : List GoString :=
-  d.cluster.members.flatMap (fun m => [m.peer, m.client])
+  d.cluster.members.flatMap etcd_dist.Member.addrs
 
 /-- **A well-formed deployment** (see the file header). -/
 def Deployment.WellFormed (d : Deployment) : Prop :=

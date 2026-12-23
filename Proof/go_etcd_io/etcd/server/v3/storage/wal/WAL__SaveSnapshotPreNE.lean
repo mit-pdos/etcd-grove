@@ -36,8 +36,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
-/-- **`specPreNES`**: the proof, over any snapshot predicate `Sv` meeting `WalSnapArgOk` (`SnapArg.lean`). -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNES
+/-- The same encoder and sync argument works before publication (nil
+pipeline) and after it whenever the offset stays below the cut threshold. -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofNoCut
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] (Mr : WalMarshal)
     (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF))
     (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specGNE (GF := GF) (hG := hG))
@@ -45,8 +46,34 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNES
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG)) :
-    go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNES (GF := GF) Mr Sv := by
-  intro w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
+    ∀ (fp : Loc) (w lg : Loc) (dir : GoString) (mds : GoSlice) (md : List w8) (e lt f : Loc) (snapi enti : w64)
+    (W : List w8 → IProp GF) (B : List w8 → List w8 → IProp GF) (S : List w8 → IProp GF)
+    (lim : Nat) (out pend : List w8) (c : w32) (sp : Loc) (sm : SnapshotMetadataM) (al cs : Bool),
+  fp = null ∨ lim < 64000000 →
+  sm.Index' = W64 0 ∨ cs = true → (out ++ pend ++ snapFrame Mr c sm al).length ≤ lim → lim < 2 ^ 47 →
+  walPreSyncOk f W S → walPreSeekOk f W lim →
+  ⊢ io.writerStreamPNE (wal.fileWi f) (fun ys => ys.length ≤ lim) W B -∗
+  {{ globalAddr go_etcd_io.etcd.server.v3.storage.wal.SegmentSizeBytes ↦□ (W64 64000000) ∗
+      structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ fp ∗
+      structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc) ∗
+      encEnv ∗ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.pbutil ∗
+      walPreIn w lg dir mds md e lt f snapi enti ∗ ownEncoder e (wal.fileWi f) c pend ∗
+      W out ∗ Sv sp sm al cs }}
+    (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!!
+      go!"SaveSnapshot")) (Val #sp))
+  {{ (err : GoInterface), RET #err; Sv sp sm al cs ∗
+      ∃ (snapi' enti' : w64), walPreIn w lg dir mds md e lt f snapi' enti' ∗
+      structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ fp ∗
+      structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc) ∗
+      ⌜(snapi' = snapi ∨ snapi' = sm.Index') ∧ (enti' = enti ∨ enti' = sm.Index')⌝ ∗
+      ((⌜err = GoInterface.nil⌝ ∗
+          ownEncoder e (wal.fileWi f) (hash.crc32.crc32c c (Mr.encSnap sm al)) [] ∗
+          S (out ++ pend ++ snapFrame Mr c sm al)) ∨
+       (⌜err ≠ GoInterface.nil⌝ ∗ ∃ (c' : w32) (pend' : List w8),
+          ownEncoder e (wal.fileWi f) c' pend' ∗
+          ((∃ a b : List w8, B a b) ∨ (⌜¬ Fs.FsNoErrIno⌝ ∗ ∃ o : List w8, W o)))) }} := by
+  intro fp w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hncut hcs hlim hlim47 hsync hseek
   iintro #Hw
   wp_start as ⟨#Hseg, Hfp, Hdrop, #Henv, #Hzap, #Hpb, Hpre, He, Hout, Hs⟩
   icases hSv.ne sp sm al cs $$ Hs with ⟨%Hspn, Hs⟩
@@ -175,8 +202,15 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNES
     wp_apply (hseek (out ++ ys) (by omega)) $$ [Hout] as Hout
     · iexact Hout
     (try wp_auto)
-    -- `curOff < SegmentSizeBytes || w.fp == nil`: `w.fp` is nil, so a `sync` either way
+    -- A large offset can only occur before the pipeline is installed.
     by_cases Hif : sint.Z (W64 ((out ++ ys).length : Int)) < sint.Z (W64 64000000)
+    case' neg =>
+      have hfp : fp = null := hncut.resolve_right (by
+        intro hsmall
+        have hlt : (out ++ ys).length < 64000000 := by omega
+        apply Hif
+        word)
+      subst fp
     all_goals (first | rw [decide_eq_true Hif] | rw [decide_eq_false Hif])
     all_goals (try wp_auto)
     all_goals (
@@ -224,6 +258,21 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNES
       · iright; isplitr
         · ipureintro; exact Hni
         iexists _; iexact Hw'))
+
+/-- **`specPreNES`**: the proof, over any snapshot predicate `Sv` meeting `WalSnapArgOk` (`SnapArg.lean`). -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNES
+    [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] (Mr : WalMarshal)
+    (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF))
+    (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specGNE (GF := GF) (hG := hG))
+    (Sv : Loc → SnapshotMetadataM → Bool → Bool → IProp GF) (hSv : WalSnapArgOk Mr Sv)
+    (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
+    (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
+    (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNES (GF := GF) Mr Sv := by
+  intro w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
+  exact go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofNoCut Mr wp_sync wp_encode
+    Sv hSv wp_Lock wp_Unlock wp_tail null w lg dir mds md e lt f snapi enti W B S lim out pend c sp
+    sm al cs (Or.inl rfl) hcs hlim hlim47 hsync hseek
 
 /-- See the file header. -/
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNE

@@ -4,6 +4,7 @@ Rocq counterpart).
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.client.v3.leasing.leasingKV__monitorLease
 public import Spec.go_etcd_io.etcd.client.v3.leasing.leasingKV__rescind
 public import Spec.go_etcd_io.etcd.client.v3.leasing.leasingKV__leaseID
@@ -13,6 +14,10 @@ public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvMutexLemmas
 public import Proof.go_etcd_io.raft.v3.FrameH
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

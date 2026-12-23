@@ -60,29 +60,11 @@ theorem v3rpc.maintenanceServer.Alarm.wp_proof
     v3rpc.maintenanceServer.Alarm.spec (GF := GF) := by
   intro ms s A cid mid ctx r P
   wp_start as ⟨#Ha, #Hhdr, #Hq, HP, HR, #Hcall⟩
-  iunfold alarmReqRoC at Hq
-  icases Hq with ⟨%Hrn, #Hc, #Hpb, -⟩
-  iunfold alarmReqCells, alarmReqFields at Hc
-  isimp only [v3rpc.alarmListReq] at Hc
-  icases Hc with ⟨#Hact, #Hmidr, #Halg⟩
-  ihave #Hreq : apply.alarmRequestIs r v3rpc.alarmListModel $$ []
-  · iunfold apply.alarmRequestIs
-    isplitr
-    · ipureintro; exact Hrn
-    simp only [v3rpc.alarmListModel]
-    isplitr
-    · iexact Hact
-    isplitr
-    · iexact Halg
-    iexact Hmidr
-  ihave #Huf : apply.ufRoIs etcdserverpb.AlarmRequest r $$ []
-  · iunfold apply.ufRoIs
-    iexists v3rpc.alarmListReq.uf
-    iapply pbMsg_ufRo _ _ _ $$ Hpb
   (try wp_auto)
   wp_apply (hAlarm s ctx r v3rpc.alarmListModel iprop(P ∗ A.revR)
     (v3rpc.alarmGetResult iprop(P ∗ A.revR))) $$ [$HP $HR] as %resp %err ⟨#He, Hres⟩
   · iframe #
+    ipureintro; exact ⟨rfl, rfl, rfl, by decide⟩
   iunfold authEntryOut at Hres
   icases Hres with (⟨%he, Hres⟩ | ⟨%he, Hres⟩)
   · subst err

@@ -201,7 +201,7 @@ theorem boundsOk.wp_proof :
       | (obtain rfl : d = false := by
           rw [← hd]; simp only [decide_eq_false_iff_not]; rintro ⟨h1, h2⟩; word
          wp_end)
-  by_cases h11 : kd = W64 11 ∨ kd = W64 14
+  by_cases h11 : kd = W64 11 ∨ kd = W64 14 ∨ kd = W64 17
   · have hiff : Workload.goBoundsOk ⟨kd, cl, op⟩ ↔ (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 31 ∧ 0 ≤ sint.Z op) := by
       unfold Workload.goBoundsOk; dsimp only
       rw [if_neg h0, if_neg (by rintro (h | h) <;> contradiction), if_neg h10, if_pos h11]
@@ -209,7 +209,7 @@ theorem boundsOk.wp_proof :
         decide_eq_decide.2 hiff]
     generalize hd : decide (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 31 ∧ 0 ≤ sint.Z op) = d
     clear hiff
-    rcases h11 with rfl | rfl <;>
+    rcases h11 with rfl | rfl | rfl <;>
     · wp_start
       wp_auto
       repeat (simp only [decide_false, Bool.not_false, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
@@ -225,9 +225,10 @@ theorem boundsOk.wp_proof :
     unfold Workload.goBoundsOk; dsimp only
     rw [if_neg h0, if_neg (by rintro (h | h) <;> contradiction), if_neg h10, if_neg h11]; trivial)]
   obtain ⟨h11, h12⟩ := not_or.1 h11
+  obtain ⟨h12, h13⟩ := not_or.1 h12
   wp_start
   wp_auto
-  repeat (simp only [h0, h1, h2, h10, h11, h12, decide_false, Bool.not_false, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
+  repeat (simp only [h0, h1, h2, h10, h11, h12, h13, decide_false, Bool.not_false, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
   wp_end
 end proof
 

@@ -262,7 +262,7 @@ theorem kind_cases (x : InM) (h : 0 ≤ sint.Z x.kind ∧ sint.Z x.kind < 4) :
 
 /-- On an input `Gen` returns, the model's reads are `isWriteL`'s. -/
 theorem isWriteK_gen (x : InM) (hg : GenIn x) : isWriteK x = isWriteL x := by
-  obtain ⟨⟨h0, h4, -, -, -, hw, -⟩, -⟩ := hg
+  obtain ⟨h0, h4, -, -, -, hw, -⟩ := hg
   have h01 : ¬ (W64 0 = W64 1) := by decide
   have h02 : ¬ (W64 0 = W64 2) := by decide
   have h03 : ¬ (W64 0 = W64 3) := by decide
@@ -581,7 +581,7 @@ theorem runTxL_vals (x : InM) (pre : List entry) (r : w64) (N : Nat)
 /-- **A step of an input `Gen` returns keeps a store good** (the far side's `kvGood`). -/
 theorem mrunL_kvGood (x : InM) (hx : GenIn x) (st : GSt) (hg : kvGood st) :
     kvGood (mrunL x st).1 := by
-  obtain ⟨⟨h0, h4, -, h1, -, hw, h3⟩, -⟩ := hx
+  obtain ⟨h0, h4, -, h1, -, hw, h3⟩ := hx
   refine ⟨mrunL_good x hw st hg.1, ?_⟩
   have hv : ValsLe valMax st.kvs := hg.2
   show ValsLe valMax (mrunL x st).1.kvs
@@ -605,7 +605,7 @@ theorem mrunL_kvGood (x : InM) (hx : GenIn x) (st : GSt) (hg : kvGood st) :
     · exact hv
     split
     · exact hv
-    · obtain ⟨-, -, -, -, -, hops, -⟩ := h3 hk
+    · obtain ⟨-, -, -, -, hops, -⟩ := h3 hk
       refine runTxL_vals x st.kvs _ valMax ?_ (topTxL x) (txOps_top x) st.kvs hv
       intro op hop hk1
       have := (hops op (by simpa [allOps, nodeOps] using hop)).2.2.2.1 hk1

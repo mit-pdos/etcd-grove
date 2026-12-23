@@ -128,8 +128,8 @@ theorem writeOps_linearizable {writes : GMap GoString WriteM} {ops : List TxnOp}
   obtain ⟨op, hop⟩ := List.exists_mem_of_ne_nil ops hne
   obtain ⟨k, w, -, rfl⟩ := writeOpsOk_mem h hop
   unfold TxnModel.linearizable
-  rw [List.any_eq_true]
-  refine ⟨w.op k, List.mem_append_left _ hop, ?_⟩
+  rw [Bool.or_eq_true, List.any_eq_true]
+  refine Or.inr ⟨w.op k, List.mem_append_left _ hop, ?_⟩
   cases w <;> rfl
 
 /-- The comparisons and writes of an attempt are under the prefix. -/

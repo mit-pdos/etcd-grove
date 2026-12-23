@@ -16,12 +16,17 @@ succeeds regardless of any stale child error in `rerr`. Untrusted.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Perennial.Proof.internal.gomodel.Link
 public import Proof.os.RemoveAllRec
 public import Proof.os.RemoveAllAbsentNE
 public import Spec.os.RemoveAllNE
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -4% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

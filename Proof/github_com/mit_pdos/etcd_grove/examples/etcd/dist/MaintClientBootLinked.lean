@@ -51,7 +51,7 @@ def mixedClientShare [GoGlobalContext] [GoLocalContext] [go.Semantics]
     [client.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (c : ClusterNames) (d : Deployment) :
     MixedClient → IProp etcdDistGF
-  | .maint _ _ => iprop([∗list] a ∈ d.members.map Member.client, ∃ mid : w64, maintAddrAt c a mid)
+  | .maint _ _ => iprop([∗list] a ∈ d.members.map Member.client, maintAddrAny c a)
   | .putget => maintWriterShare c putgetPfx (d.members.map Member.client)
   | .durable _ => maintWriterShare c durablePfx (d.members.map Member.client)
 
@@ -125,7 +125,7 @@ theorem mixedClientsBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     (loops rounds n : w64) (hn : 0 ≤ sint.Z n) (σm σp σd : state)
     (Hbl : ∀ σ ∈ [σm, σp, σd], (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] :
-    ([∗list] t ∈ cmsD d, maintAddrAt (G := G) c t.client t.id) ∗
+    ([∗list] t ∈ cmsD d, maintAddrAt (G := G) noFloor c t.client t.id) ∗
       etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) ⊢ |={⊤}=>
        ∃ Ps : Nat → IProp etcdDistGF,
          ⌜∀ (j : Nat) (m : Expr × state), (mixedClients d loops rounds n σm σp σd)[j]? = some m →

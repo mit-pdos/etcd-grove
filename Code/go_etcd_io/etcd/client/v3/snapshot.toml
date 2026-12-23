@@ -1,0 +1,4 @@
+# The snapshot save path and the length check that precedes Fsync.
+imports = ["!*", "context", "errors", "fmt", "io", "os", "time",
+  "github.com/dustin/go-humanize", "go.uber.org/zap",
+  "go.etcd.io/etcd/client/pkg/v3/fileutil", "go.etcd.io/etcd/client/v3"]

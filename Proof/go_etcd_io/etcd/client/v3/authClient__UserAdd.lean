@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.client.v3.authClient__UserAdd
 public import Spec.go_etcd_io.etcd.client.v3.retryAuthClient__UserAdd
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
 public import Proof.go_etcd_io.etcd.client.v3.AuthIface
+public import Proof.go_etcd_io.etcd.client.v3.AuthIfaceU
 
 @[expose] public section
 
@@ -35,9 +36,9 @@ theorem authClient.UserAdd.wp_proof
   icases Hapi with ⟨%rac, %sl, #Hremote, #Hrac, #Hconn, #Hcopts, #Hsl⟩
   wp_auto
   ihave %Hvn := typedPointsto_not_null _ _ _ $$ «$v2»
-  imod pbAuthUserAddRequest_send_intro (GF := GF) «$a1_ptr» _ _ name pw $$ [«$a1» «$v2»] with Hsend
+  imod pbAuthUserAddRequestU_send_intro (GF := GF) «$a1_ptr» _ _ name pw $$ [«$a1» «$v2»] with Hsend
   · iframe «$a1» «$v2»
-    ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+    ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, strsSizeOk.lt_2 Hsz⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, %Hvsc⟩
   ihave Hpre := adminReqPre_of (GF := GF) vs _ Hvsc $$ Hpre

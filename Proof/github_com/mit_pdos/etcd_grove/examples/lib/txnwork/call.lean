@@ -95,7 +95,7 @@ theorem call.wp_proof (wp_callRange : callRange.spec (GF := GF) (hG := hG))
   iunfold inOwn at Hin'
   icases Hin' with ⟨%hf, -⟩
   obtain ⟨hkx, hkey, hval, hend, hign, hopt, hprev⟩ := hf
-  have hkr : 0 ≤ sint.Z m.kind ∧ sint.Z m.kind < 4 := ⟨hg.1.1, hg.1.2.1⟩
+  have hkr : 0 ≤ sint.Z m.kind ∧ sint.Z m.kind < 4 := ⟨hg.1, hg.2.1⟩
   wp_auto
   unfold callUpdM callResM
   wp_if_destruct

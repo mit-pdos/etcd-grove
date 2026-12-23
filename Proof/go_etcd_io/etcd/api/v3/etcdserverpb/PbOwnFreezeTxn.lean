@@ -193,6 +193,57 @@ theorem txnReqOwnC_freeze (l : Loc) (t : TxnReqC) (E : CoPset) :
   ipureintro; exact hu0
 
 open Iris.ProofMode in
+/-- **A decoded `TxnRequest` freezes, every empty `Key` and `RangeEnd` in it `nil`** (`PbModelC`'s `decC` to its
+`roC` and `txnReqBytesNil`, any mask: what a server reads off a transaction it decoded). -/
+theorem txnReqDecC_freeze (l : Loc) (t : TxnReqC) (E : CoPset) :
+    (pbTxnReqC (GF := GF)).data.decC l t ⊢ |={E}=> (pbTxnReqC (GF := GF)).data.roC l t ∗ txnReqBytesNil l t := by
+  show txnReqDecC l t ⊢ |={E}=> txnReqRoC l t ∗ txnReqBytesNil l t
+  rw [txnReqRoC_eq, txnReqBytesNil_eq]
+  unfold txnReqDecC txnReqOwnP txnReqSubs
+  iintro ⟨%sc, %s1, %s2, %s3, %ps1, %ps2, %ps3, ⟨%v, Hl, %Hv, ⟨%d1, Hp1⟩, Hc, ⟨%d2, Hp2⟩, Hs, ⟨%d3, Hp3⟩, Hf, %du, HUs⟩,
+    #N1, #N2, #N3⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, s1', s2', s3', us, sc'⟩
+  simp only at Hv
+  obtain ⟨h1, h2, h3, h4, hu0⟩ := Hv
+  subst h1 h2 h3 h4
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Compare with #F1
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Success with #F2
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Failure with #F3
+  imod ownSlice_persist _ _ _ $$ Hp1 with #Hp1
+  imod ownSlice_persist _ _ _ $$ Hp2 with #Hp2
+  imod ownSlice_persist _ _ _ $$ Hp3 with #Hp3
+  imod pbMsg_alloc_frac etcdserverpb.TxnRequest l st _ us t.uf du E
+    (by show ufWire (pbSchemaOf etcdserverpb.TxnRequest.ty) t.uf
+        rw [pbSchemaOf_txnReq]; exact ufWire_nilSchema hu0) $$ [state sizeCache unknownFields HUs]
+    with #Hpb
+  · iframe
+  imodintro
+  isplitl
+  · isplitr
+    · ipureintro; exact Hl0
+    isplitl [Hc Hs Hf]
+    · isplitl [Hc]
+      · iexists s1', ps1
+        iframe F1 Hp1 Hc
+      isplitl [Hs]
+      · iexists s2', ps2
+        iframe F2 Hp2 Hs
+      iexists s3', ps3
+      iframe F3 Hp3 Hf
+    iframe Hpb
+    ipureintro; exact hu0
+  isplitr
+  · iexists s1', ps1
+    iframe F1 Hp1 N1
+  isplitr
+  · iexists s2', ps2
+    iframe F2 Hp2 N2
+  iexists s3', ps3
+  iframe F3 Hp3 N3
+
+open Iris.ProofMode in
 /-- **An owned `AuthUserAddRequest` freezes** (`PbOwned`'s `ownC` to `PbModelC`'s `roC`, any mask). -/
 theorem authUserAddReqOwnC_freeze (l : Loc) (c : AuthUserAddReqC) (E : CoPset) :
     (pbAuthUserAddReqO (GF := GF)).ownC l c ⊢ |={E}=> (pbAuthUserAddReqC (GF := GF)).data.roC l c := by

@@ -52,12 +52,12 @@ theorem Auth_RoleGrantPermission_dist.wp_proofO (wp_RoleGrantPermission : authCl
     isplitl []
     · ipureintro; exact Hp.2.1
     isplitl []
-    · iapply (isGrpcRpcsMd_on_any (Req := pbAuthRoleGrantPermissionRequest) (Rep := pbAuthRoleGrantPermissionResponse)
+    · iapply (isGrpcRpcsMd_on_any (Req := pbAuthRoleGrantPermissionRequestU) (Rep := pbAuthRoleGrantPermissionResponse)
         go!"/etcdserverpb.Auth/RoleGrantPermission" Γ hauth (fun _ => etcdRoleGrantPermissionSpecV (GF := GF) Γ) false
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl [Hau]
-    · iapply (adminPre_of_au (Req := pbAuthRoleGrantPermissionRequest) (Rep := pbAuthRoleGrantPermissionResponse) Γ conn (principalOf cfg) om ms
+    · iapply (adminPre_of_au (Req := pbAuthRoleGrantPermissionRequestU) (Rep := pbAuthRoleGrantPermissionResponse) Γ conn (principalOf cfg) om ms
         (etcdRoleGrantPermissionSpecV (GF := GF) Γ) (etcdRoleGrantPermissionSpecV_mono Γ) (name, (⟨permType, key, rangeEnd⟩ : auth.PermW))
         (fun (_ : Unit) => iprop(|={⊤}=> adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) (irrRoleGrantPermission name (some ⟨permType, key, rangeEnd⟩)) Q L₀))
         (fun (_ : Unit) => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) (irrRoleGrantPermission name (some ⟨permType, key, rangeEnd⟩)) Q L₀))

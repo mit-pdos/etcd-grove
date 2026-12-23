@@ -70,7 +70,7 @@ whole configuration read-only (`Config()` returns `s.Cfg`, a load of the whole s
 store with its lock (`Alarms()`, `server.go:2494`), and the cluster (`IsLearner()`, `GetDowngradeInfo()`). -/
 def srvStatusRO (s : Loc) : IProp GF :=
   iprop((∃ cfg : go_etcd_io.etcd.server.v3.config.ServerConfig, srvCfgAddr s ↦□ cfg) ∗
-    (∃ al : Loc, srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al) ∗
+    (∃ al : Loc, srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al (· = [])) ∗
     (∃ cl : Loc, srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl))
 
 instance srvStatusRO_persistent (s : Loc) : Persistent (srvStatusRO (GF := GF) s) := by
@@ -375,8 +375,8 @@ def txnReadOkM (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
-    (if txn.txnSerializable t then iprop(True) else readLogOk γr c log) ∗
-    (if txn.txnSerializable t then iprop(True) else
+    (if txn.txnServedLocally t then iprop(True) else readLogOk γr c log) ∗
+    (if txn.txnServedLocally t then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ∗
     txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) resp (W64 ((log.length : Int) - 1)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1

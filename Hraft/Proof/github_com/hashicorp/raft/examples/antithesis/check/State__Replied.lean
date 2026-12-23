@@ -5,6 +5,7 @@ the Go's two `if` chains joined (`wp_join`) at the copy holding the Lean's succe
 -/
 module
 
+public import Proof.AbstractBullets
 public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.check.State__Replied
 public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.check.State__clone
 public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.check.State__pos
@@ -30,6 +31,10 @@ public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.check.Tr
 public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.check.RaftOpLaws
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -13% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

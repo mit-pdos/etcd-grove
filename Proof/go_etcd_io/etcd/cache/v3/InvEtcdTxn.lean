@@ -47,8 +47,8 @@ the caller of a writing commit an exclusive token for the revision it made (`txn
 `putResult`); a read-only transaction makes no revision (etcd answers it at the current one) and
 gets no token.
 
-**Linearizability** holds for a transaction with an operation that is not a serializable get
-(`TxnModel.linearizable`); etcd answers one of serializable gets alone, or of no operation, from
+**Linearizability** holds for a transaction with an operation that is not a serializable get, or with
+no operation (`TxnModel.linearizable`); etcd answers one of serializable gets alone from
 the member's state, which may lag (`EtcdServer.Txn`, `IsTxnSerializable`).
 
 **Read transactions** (`isEtcdReadTxnKV`): a transaction of gets alone, each at the current
@@ -502,10 +502,11 @@ def TxnOp.linearizable : TxnOp → Bool
   | _ => true
 
 /-- **The transaction is linearizable**: one of its operations (either branch) is not a
-serializable get. etcd serves a transaction whose operations are all serializable gets (or
-which has none) from the member's own state, without the read barrier (`IsTxnSerializable`,
+serializable get, or it has none. etcd serves a transaction with operations, all serializable gets,
+from the member's own state, without the read barrier (`IsTxnSerializable`,
 `EtcdServer.Txn`): its revision may be behind one the caller has seen. -/
-def TxnModel.linearizable (t : TxnModel) : Bool := (t.thenOps ++ t.elseOps).any TxnOp.linearizable
+def TxnModel.linearizable (t : TxnModel) : Bool :=
+  (t.thenOps ++ t.elseOps).isEmpty || (t.thenOps ++ t.elseOps).any TxnOp.linearizable
 
 /-- The transaction wrote (so it has a revision of its own). -/
 def txnWrote (rs : List TxnOpResult) : Bool := rs.any TxnOpResult.wrote

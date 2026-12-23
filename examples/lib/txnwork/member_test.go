@@ -62,7 +62,7 @@ func triggers(in Input) []string {
 		if o.Limit > 0 {
 			add("range with a limit")
 		}
-		if o.Limit > 0 && effOrder(o) != OrderNone && !sortNoneLimit(o) {
+		if o.Limit > 0 && effOrder(o) != OrderNone {
 			add("range sorted with a limit")
 		}
 		if o.KeysOnly {
@@ -193,39 +193,18 @@ func logCounts(t *testing.T, counts map[string]int, n int) {
 	}
 }
 
-// genTriggers counts, over n inputs drawn with the sizes sz, the inputs holding each trigger; it
-// counts how often the exclusion (liveBugShape) draws again, and checks that genFrom never returns
-// an excluded shape. The triggers in want must occur.
+// genTriggers counts, over n inputs drawn with the sizes sz, the inputs holding each trigger. The
+// triggers in want must occur.
 func genTriggers(t *testing.T, name string, sz Sizes, n int, want []string) {
 	rng := rand.New(rand.NewSource(3))
-	pick := func(m uint64) uint64 { return rng.Uint64() % m }
-	excluded := 0
-	raw := 0
-	gen := func() Input {
-		for {
-			in := genAny(pick, sz)
-			raw++
-			if !liveBugShape(in) {
-				return in
-			}
-			excluded++
-		}
-	}
 	t0 := time.Now()
-	counts, kinds := countTriggers(n, gen)
-	t.Logf("%s sizes %+v: %d inputs in %v (%d drawn again by liveBugShape)", name, sz, n,
-		time.Since(t0).Round(time.Millisecond), excluded)
+	counts, kinds := countTriggers(n, func() Input { return genFrom(rng.Uint64, sz) })
+	t.Logf("%s sizes %+v: %d inputs in %v", name, sz, n, time.Since(t0).Round(time.Millisecond))
 	logCounts(t, counts, n)
 	t.Logf("kinds: range %d, put %d, del %d, txn %d", kinds[KRange], kinds[KPut], kinds[KDel], kinds[KTxn])
 	for _, s := range want {
 		if counts[s] == 0 {
 			t.Errorf("%s: never generated: %s", name, s)
-		}
-	}
-	rng2 := rand.New(rand.NewSource(4))
-	for i := 0; i < n/10; i++ {
-		if in := genFrom(rng2.Uint64, sz); liveBugShape(in) {
-			t.Fatalf("genFrom returned an excluded input: %+v", in)
 		}
 	}
 }
@@ -368,49 +347,52 @@ func TestMember(t *testing.T) {
 	}
 }
 
-// TestExcludedTriggers sends, at the pin, each trigger liveBugShape excludes because its bug is
-// live there, after the writes that set it up, one at a time through Call, and checks that
-// porcupine rejects the history: the workload would fail on it. When the fork pin includes the
-// fixes (#84 work item), liveBugShape goes and these cases become positive checks (the history
-// must be legal). (issues/etcd-txn-empty-serializable needs a member behind the others, as its own
-// test sets up: not here.)
-func TestExcludedTriggers(t *testing.T) {
-	cl := startMember(t, "txnexcl")
-	cli, err := etcdstart.NewClient(cl, zap.NewNop())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer cli.Close()
+// TestFixedTriggers sends the triggers of three KV bugs fixed in the etcd fork since 2026-12-05
+// (a86c6b486, b05777695, 35bf587b6; the issues' Proof sections), each after the writes that set it up,
+// one at a time through Call, and checks that porcupine accepts the history. Gen draws all three.
+// Each case has a member of its own: the model's store starts empty at revision 1.
+func TestFixedTriggers(t *testing.T) {
 	run := func(name string, ins ...Input) {
-		var hist []porcupine.Operation
-		for i, in := range ins {
-			out := Call(cli, in).(Output)
-			if i == len(ins)-1 {
-				if !liveBugShape(in) {
-					t.Errorf("%s: liveBugShape does not exclude the trigger", name)
-				}
-				t.Logf("%s: the trigger answered rev %d, fail %d, ok %v, %d results, key-values %+v",
-					name, out.Rev, out.Fail, out.Ok, len(out.Res), out.KVs)
+		t.Run(name, func(t *testing.T) {
+			cli, err := etcdstart.NewClient(startMember(t, "txnfixed"), zap.NewNop())
+			if err != nil {
+				t.Fatal(err)
 			}
-			hist = append(hist, porcupine.Operation{ClientId: 0, Input: in, Call: int64(2 * i), Output: out,
-				Return: int64(2*i + 1)})
-		}
-		if porcupine.CheckOperations(Model(), hist) {
-			t.Errorf("%s: the history is legal (fixed at the pin? then drop liveBugShape)", name)
-		}
+			defer cli.Close()
+			var hist []porcupine.Operation
+			for i, in := range ins {
+				out := Call(cli, in).(Output)
+				if out.Err {
+					t.Fatalf("operation %d failed", i) // an unknown outcome constrains nothing
+				}
+				hist = append(hist, porcupine.Operation{ClientId: 0, Input: in, Call: int64(2 * i), Output: out,
+					Return: int64(2*i + 1)})
+			}
+			out := hist[len(hist)-1].Output.(Output)
+			t.Logf("the trigger answered rev %d, fail %d, ok %v, %d results, key-values %+v",
+				out.Rev, out.Fail, out.Ok, len(out.Res), out.KVs)
+			if !porcupine.CheckOperations(Model(), hist) {
+				t.Errorf("the history is illegal: is the bug back at the pin?")
+			}
+		})
 	}
-	wipe := Input{Kind: KDel, Key: listFrom, End: FromKey}
 	k0, k1, k2 := keyName(0), keyName(1), keyName(2)
+	put := func(k string) Input { return Input{Kind: KPut, Key: k, Val: "a"} }
 	// issues/etcd-txn-check-intervals-sibling: a put of k1 in a nested transaction and a delete of k1
-	// in a later sibling one; etcd runs both, the model refuses it (FDupKey)
-	run("sibling", wipe, Input{Kind: KPut, Key: k1, Val: "a"},
+	// in a later sibling one is refused (FDupKey); before the fix etcd ran both
+	run("sibling", put(k1),
 		Input{Kind: KTxn, Then: []TOp{{Kind: TTxn, Sub: 0}, {Kind: TTxn, Sub: 1}},
 			Subs: []Node{{Then: []TOp{{Kind: TPut, Key: k1, Val: "b"}}},
 				{Then: []TOp{{Kind: TDel, Key: k1}}}}})
 	// issues/etcd-range-sort-none-limit: versions k0 3, k1 2, k2 1; the range sorted by version with
-	// no order and limit 1 is k2 (ascending), etcd answers k1 (the first two keys sorted)
-	put := func(k string) Input { return Input{Kind: KPut, Key: k, Val: "a"} }
-	run("sort-none-limit", wipe, put(k0), put(k0), put(k0), put(k1), put(k1), put(k2),
+	// no order and limit 1 is k2 (ascending); before the fix etcd answered k1 (the first two keys
+	// sorted)
+	run("sort-none-limit", put(k0), put(k0), put(k0), put(k1), put(k1), put(k2),
 		Input{Kind: KRange, Key: listFrom, End: listTo,
 			Opt: ROpt{Target: SortVersion, Order: OrderNone, Limit: 1}})
+	// issues/etcd-txn-empty-serializable: a transaction with a comparison and no operation. One member
+	// is never behind, so this checks its answer only, not the bug (a stale answer from a member
+	// behind the others: the issue's own test).
+	run("no-operation", put(k0),
+		Input{Kind: KTxn, Cmps: []Cmp{{Kind: CVersion, Result: REqual, Key: k0, Num: 1}}})
 }

@@ -282,7 +282,7 @@ theorem tbl_watch_stream [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (
     iintro #Hsv #Hup #Hbn
     ihave #Hs := isGrpcStreamMd_of_addr (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) (σ := σ)
       a go!"/etcdserverpb.Watch/Watch" Svc watchUpV (etcdWatchDnV Γ.kv mid) (etcdWatchSpecV Γ.kv mid)
-      (hentry _ _ (etcdSvc_watch_off Γ mid hauth)) $$ [Ha]
+      (hentry.ne (etcdSvc_watch_off Γ mid hauth) (by decide)) $$ [Ha]
     · iframe Ha
       iapply etcdWatchSpecV_own
     iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a _
@@ -298,7 +298,7 @@ theorem tbl_watch_stream [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (
     iintro #Hsv #Hup #Hbn
     ihave #Hs := isGrpcStreamMd_of_addr (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) (σ := σ)
       a go!"/etcdserverpb.Watch/Watch" Svc (authon.watchUpVOn Γ mid) (authon.etcdWatchDnVOn Γ mid)
-      (authon.etcdWatchSpecVOn Γ mid) (hentry _ _ (etcdSvc_watch_on Γ mid hauth)) $$ [Ha]
+      (authon.etcdWatchSpecVOn Γ mid) (hentry.ne (etcdSvc_watch_on Γ mid hauth) (by decide)) $$ [Ha]
     · iframe Ha
       iapply authon.etcdWatchSpecVOn_own
     iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a _
