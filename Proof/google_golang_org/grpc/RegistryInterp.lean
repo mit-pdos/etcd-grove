@@ -1502,6 +1502,11 @@ theorem etcd_dist.pbDowngradeRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthStatusRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeRequest.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
@@ -1602,6 +1607,11 @@ theorem etcd_dist.pbDowngradeResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthStatusResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeResponse.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
