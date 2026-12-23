@@ -48,7 +48,7 @@ theorem deleteRange_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗
-        txn.deleteRangeRequestIsU r o ∗
+        txn.deleteRangeRequestIsU r o ∗ pbHiddenOk etcdserverpb.DeleteRangeRequest EtcdPb.delRangeReqSchema r ∗
         kvDepOwnM ρ.kv.au s E ρ γr tok d ∗ ⌜kvDepPreM ρ.kv.au d (.deleteRange o)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜kvReqInWO wl (.deleteRange o)⌝ ∗

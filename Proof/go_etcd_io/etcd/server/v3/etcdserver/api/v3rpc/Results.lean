@@ -187,7 +187,7 @@ theorem put_end_to_endML [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
-        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.putRequestIsU r o ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
+        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.putRequestIsU r o ∗ pbUfValid etcdserverpb.PutRequest EtcdPb.putReqSchema r ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
         ⌜kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗ (match L₁ with | [] => iprop(True) | _ :: _ => srvReqLogLb ρ.raft L₁) }}
@@ -256,7 +256,7 @@ theorem put_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
-        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.putRequestIsU r o ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
+        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.putRequestIsU r o ∗ pbUfValid etcdserverpb.PutRequest EtcdPb.putReqSchema r ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
         ⌜kvDepPreM ρ.kv.au d (.put o)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜kvReqInWO wl (.put o)⌝ }}
@@ -290,7 +290,7 @@ theorem deleteRange_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
-        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.deleteRangeRequestIsU r o ∗
+        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.deleteRangeRequestIsU r o ∗ pbHiddenOk etcdserverpb.DeleteRangeRequest EtcdPb.delRangeReqSchema r ∗
         kvDepOwnM ρ.kv.au s E ρ γr tok d ∗ ⌜kvDepPreM ρ.kv.au d (.deleteRange o)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜kvReqInWO wl (.deleteRange o)⌝ }}
@@ -414,7 +414,7 @@ theorem txn_end_to_endML [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
-        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txnReqIsU r cs ts es ∗ txnReqWire r ts es ∗
+        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txnReqIsU r cs ts es ∗ txnReqHidden r cs ts es ∗ txnReqWire r ts es ∗
         ⌜txnAllCheck (sint.Z n) cs ts es = none → txnInModel cs ts es⌝ ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
         ⌜txnAllCheck (sint.Z n) cs ts es = none → kvDepPreML ρ.kv.au ρ.kv.lm wl d (.txn cs ts es)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
@@ -504,7 +504,7 @@ theorem txn_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
-        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txnReqIsU r cs ts es ∗ txnReqWire r ts es ∗
+        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txnReqIsU r cs ts es ∗ txnReqHidden r cs ts es ∗ txnReqWire r ts es ∗
         ⌜txnInModel cs ts es⌝ ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗ ⌜kvDepPreM ρ.kv.au d (.txn cs ts es)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜kvReqInWO wl (.txn cs ts es)⌝ }}

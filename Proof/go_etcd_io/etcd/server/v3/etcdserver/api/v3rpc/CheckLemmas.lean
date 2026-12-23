@@ -215,20 +215,6 @@ theorem v3rpc.txnModelDepthOk_of_check {n : Int} {cs : List CmpModel} {ts es : L
 /-! ## The wire fact of a checked request (kvscw P5, #84, 2026-12-06) -/
 
 mutual
-/-- **Every put of a request operation, at any depth, names the lease `0` under `IgnoreLease`**
-(`txn.putWireOk`: what `checkPutRequest` checks, `key.go:189`). -/
-def v3rpc.ReqOp.wireOk : v3rpc.ReqOp → Prop
-  | .put o => txn.putWireOk o
-  | .txn _ ts es => v3rpc.ReqOp.opsWireOk ts ∧ v3rpc.ReqOp.opsWireOk es
-  | _ => True
-
-/-- Every request operation `wireOk`. -/
-def v3rpc.ReqOp.opsWireOk : List v3rpc.ReqOp → Prop
-  | [] => True
-  | u :: us => u.wireOk ∧ v3rpc.ReqOp.opsWireOk us
-end
-
-mutual
 /-- **A request operation the gRPC layer's check passes is `wireOk`** (`checkPutRequest`'s
 `ErrGRPCLeaseProvided`, at every depth through `checkTxnRequest`). -/
 theorem v3rpc.opCheck_wireOk : ∀ (n : Int) (u : v3rpc.ReqOp), v3rpc.opCheck n u = none → u.wireOk

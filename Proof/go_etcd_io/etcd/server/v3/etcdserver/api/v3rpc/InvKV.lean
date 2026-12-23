@@ -53,6 +53,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ErrMsg
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.RecvLimit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.IrrDepth
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqFrozen
 
 @[expose] public section
 
@@ -92,6 +93,20 @@ def txnModelOf (cs : List CmpModel) (ts es : List ReqOp) : Option TxnModel :=
   match ReqOp.toTxnOps ts, ReqOp.toTxnOps es with
   | some ts', some es' => some { cmps := cs, thenOps := ts', elseOps := es' }
   | _, _ => none
+
+mutual
+/-- **Every put of a request operation, at any depth, names the lease `0` under `IgnoreLease`**
+(`txn.putWireOk`: what `checkPutRequest` checks, `key.go:189`). -/
+def ReqOp.wireOk : ReqOp → Prop
+  | .put o => txn.putWireOk o
+  | .txn _ ts es => ReqOp.opsWireOk ts ∧ ReqOp.opsWireOk es
+  | _ => True
+
+/-- Every request operation `wireOk`. -/
+def ReqOp.opsWireOk : List ReqOp → Prop
+  | [] => True
+  | u :: us => u.wireOk ∧ ReqOp.opsWireOk us
+end
 
 section srvM
 variable [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions]
@@ -192,6 +207,19 @@ instance txnReqIsU_persistent (rt : Loc) (cs : List CmpModel) (ts es : List ReqO
 theorem txnReqIsU_base (rt : Loc) (cs : List CmpModel) (ts es : List ReqOp) :
     txnReqIsU (GF := GF) rt cs ts es ⊢ txnReqIs rt cs ts es := by
   unfold txnReqIsU; iintro ⟨H, -⟩; iexact H
+
+/-- **What `proto.Marshal` needs of the `*pb.TxnRequest` `rt` besides its fields** (2026-12-23, #91): the codec's
+frozen message at every level (`EtcdPb.txnReqRoC`: the hidden cells in protobuf's invariant, the unknown fields
+valid), whose content holds the request's transaction (`txnCOk`). The content is constrained only when the request
+has a model (every operation has its request) and its puts' lease flags are ones `checkPutRequest` accepts: the
+handler takes a request before its checks, which refuse the others. -/
+def txnReqHidden (rt : Loc) (cs : List CmpModel) (ts es : List ReqOp) : IProp GF :=
+  iprop(∃ c : EtcdPb.TxnReqC, EtcdPb.txnReqRoC rt c ∗
+    ⌜∀ t, txnModelOf cs ts es = some t → ReqOp.opsWireOk ts ∧ ReqOp.opsWireOk es → txnCOk c t⌝)
+
+instance txnReqHidden_persistent (rt : Loc) (cs : List CmpModel) (ts es : List ReqOp) :
+    Persistent (txnReqHidden (GF := GF) rt cs ts es) := by
+  unfold txnReqHidden; infer_instance
 
 mutual
 /-- **The deletes' range ends are as decoded from the wire** (persistent): every delete of the
