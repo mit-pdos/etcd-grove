@@ -210,8 +210,8 @@ theorem corruptionChecker.InitialCheck.wp_proof
           wp_apply hZInt64 as %k2 -
           wp_apply hZInt64 as %k3 -
           wp_apply hZUint32 as %k4 -
-          wp_apply hIDStringP $$ [] as %s5 -
-          · iframe #
+          (try wp_auto)
+          wp_apply hIDStringP as %s5 -
           wp_apply hZString as %k5 -
           wp_apply hZStrings as %k6 -
           wp_apply hZError as %k7 -
@@ -242,8 +242,8 @@ theorem corruptionChecker.InitialCheck.wp_proof
             wp_apply hZInt64 as %k2 -
             wp_apply hZInt64 as %k3 -
             wp_apply hZUint32 as %k4 -
-            wp_apply hIDStringP $$ [] as %s5 -
-            · iframe #
+            (try wp_auto)
+            wp_apply hIDStringP as %s5 -
             wp_apply hZString as %k5 -
             wp_apply hZStrings as %k6 -
             wp_apply hZError as %k7 -
@@ -273,8 +273,8 @@ theorem corruptionChecker.InitialCheck.wp_proof
               wp_apply hZInt64 as %k2 -
               wp_apply hZInt64 as %k3 -
               wp_apply hZUint32 as %k4 -
-              wp_apply hIDStringP $$ [] as %s5 -
-              · iframe #
+              (try wp_auto)
+              wp_apply hIDStringP as %s5 -
               wp_apply hZString as %k5 -
               wp_apply hZStrings as %k6 -
               wp_apply hZError as %k7 -
@@ -315,8 +315,8 @@ theorem corruptionChecker.InitialCheck.wp_proof
       wp_apply hZInt64 as %g2 -
       wp_apply hZInt64 as %g3 -
       wp_apply hZUint32 as %g4 -
-      wp_apply hIDStringP $$ [peerID] as %s3 ⟨peerID, -⟩
-      · iframe #; iframe peerID
+      (try wp_auto)
+      wp_apply hIDStringP as %s3 -
       wp_apply hZString as %g5 -
       wp_apply hZStrings as %g6 -
       wp_apply hZInt64 as %g7 -

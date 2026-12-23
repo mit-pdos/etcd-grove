@@ -9,6 +9,8 @@ translation differs). So the hypothesis states what the Go code does, all of it,
 included, and the Perennial fix (`notes/perennial-changes.md`, "Goose: imports of packages whose
 types a body names, and same-named packages") turns it into the generated `RealPodControl.TypeAssumptions.DeletePod_unfold` instance.
 `?` in `etc/link-lean-first-k8sdaemon.txt`: a hypothesis of every result that reaches it.
+(2026-12-22) Since perennial#759 the translator calls a method on its own receiver: the calls of `Logger`'s methods (on the loaded `Logger`)
+below rewritten so, as in the generated code.
 -/
 module
 
@@ -117,7 +119,7 @@ noncomputable def RealPodControl.DeletePod.body [GooseExts] [GoGlobalContext] : 
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.klog.v2.KRef []))) (Val #())) (Var "$a0")) (Var "$a1")))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
   (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"Info"))) (Let "$a0" (Val #(W64 4))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.go_logr.logr.Logger.ty) go!"V"))) (Var "logger")) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"V"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.go_logr.logr.Logger.ty))) (Var "logger"))) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)
   (Val #()))))
   (App (Val doExecute)
@@ -134,7 +136,7 @@ noncomputable def RealPodControl.DeletePod.body [GooseExts] [GoGlobalContext] : 
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.klog.v2.KRef []))) (Val #())) (Var "$a0")) (Var "$a1")))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2"))), (KeyedElement none (ElementExpression go.any (Var "$sl3")))]))))))
   (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"Info"))) (Let "$a0" (Val #(W64 2))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.go_logr.logr.Logger.ty) go!"V"))) (Var "logger")) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"V"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.go_logr.logr.Logger.ty))) (Var "logger"))) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.k8s_io.klog.v2.Logger.ty))) (Pair (Var "logger") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))

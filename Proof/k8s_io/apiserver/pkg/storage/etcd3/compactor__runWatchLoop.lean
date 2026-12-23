@@ -91,9 +91,6 @@ theorem client_Watch_field
         spscConsumer γw.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
         monoListIdxOwn γw.cur 0 (rev - W64 1) }} := by
   iintro %Φ ⟨#P1, #Hwf, #Hw, #Hctx, #Hom, #Hopts, %Hpre, #Hau⟩ HΦ
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Watch_unfold.method_unfold]
-  wp_pures
-  wp_auto
   iunfold kvWatcherK at Hw
   ihave #HW := Hw $$ %ctx %cd %om %key %sl %opts %rev %Q
   iapply HW $$ [] [HΦ]

@@ -66,7 +66,10 @@ theorem state.Key.Marshal.wp_proofHolds : state.Key.Marshal.spec (GF := GF) := b
   · ipureintro; decide
   ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
   · iPkgInit
-  wp_apply encoding.binary.wp_LittleEndian_PutUint64 bs (List.replicate 8 (zero_val w8)) [] k rfl
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
+  wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint64 _ bs (List.replicate 8 (zero_val w8)) [] k rfl
     $$ [Hbs] as Hbs
   · rw [List.append_nil]; iframe Hbs
   rw [List.append_nil]
@@ -90,7 +93,10 @@ theorem state.Value.Marshal.wp_proofHolds : state.Value.Marshal.spec (GF := GF) 
   ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
   · iPkgInit
   rw [show List.replicate 4 (zero_val w8) = [W8 0, W8 0] ++ [W8 0, W8 0] from rfl]
-  wp_apply encoding.binary.wp_LittleEndian_PutUint16 bs [W8 0, W8 0] [W8 0, W8 0] _ rfl
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
+  wp_auto
+  wp_apply encoding.binary.littleEndian.PutUint16.wp_proof _ bs [W8 0, W8 0] [W8 0, W8 0] _ rfl
     $$ [Hbs] as Hbs
   · iexact Hbs
   have hx : u32Le (W32 (uint.Z (W16 (sint.Z sl.len)))) = u32Le (W32 (v.length % 2 ^ 16 : Nat)) := by

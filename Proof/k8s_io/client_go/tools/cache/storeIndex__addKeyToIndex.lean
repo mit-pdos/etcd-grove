@@ -5,7 +5,6 @@ module
 
 public import Spec.k8s_io.client_go.tools.cache.storeIndex__addKeyToIndex
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Insert
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 
 @[expose] public section
 
@@ -53,7 +52,7 @@ theorem storeIndex.addKeyToIndex.wp_proof
     iintro %l1 ⟨Hl1, -⟩
     simp only [go.arrayLiteralSize, List.foldl]
     (try wp_auto)
-    wp_apply (sets.Set.wp_ptr_Insert_of wp_Insert) $$ [$set $Hm $Hl1] as ⟨-, Hm, -⟩
+    wp_apply wp_Insert $$ [$Hm $Hl1] as ⟨Hm, -⟩
     (try wp_auto)
     iapply HΦ
     iexists <[v := (m, sets.insertAll ∅ [key])]> X
@@ -82,7 +81,7 @@ theorem storeIndex.addKeyToIndex.wp_proof
     iintro %l1 ⟨Hl1, -⟩
     simp only [go.arrayLiteralSize, List.foldl]
     (try wp_auto)
-    wp_apply (sets.Set.wp_ptr_Insert_of wp_Insert) $$ [$set $Hs $Hl1] as ⟨-, Hs, -⟩
+    wp_apply wp_Insert $$ [$Hs $Hl1] as ⟨Hs, -⟩
     (try wp_auto)
     iapply HΦ
     iexists <[v := (s, sets.insertAll S [key])]> X

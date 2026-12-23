@@ -101,7 +101,10 @@ theorem state.Key.Unmarshal.wp_proofHolds : state.Key.Unmarshal.spec (GF := GF) 
   ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
   · iPkgInit
   wp_auto
-  wp_apply encoding.binary.wp_LittleEndian_Uint64 bs data _ [] hd8 $$ [$Hbs] as Hbs
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
+  wp_auto
+  wp_apply encoding.binary.wp_littleEndian_Uint64 _ bs data [] _ hd8 $$ [$Hbs] as Hbs
   (try wp_auto)
   iapply HΦ
   ileft
@@ -141,7 +144,10 @@ theorem state.Value.Unmarshal.wp_proofHolds : state.Value.Unmarshal.spec (GF := 
   · iPkgInit
   rw [show [a, b, W8 0, W8 0] = [a, b] ++ [W8 0, W8 0] from rfl]
   wp_auto
-  wp_apply encoding.binary.wp_LittleEndian_Uint16 bs a b _ _ $$ [$Hbs] as %r ⟨%Hr, Hbs⟩
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
+  wp_auto
+  wp_apply encoding.binary.littleEndian.Uint16.wp_proof _ bs a b _ _ $$ [$Hbs] as %r ⟨%Hr, Hbs⟩
   rw [← show d1 = [a, b] ++ [W8 0, W8 0] from hab]
   (try wp_auto)
   wp_apply (wp_slice_make2 (V := w8)) as %bs2 ⟨Hbs2, -⟩

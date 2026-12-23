@@ -103,9 +103,6 @@ theorem wp_cliGetNR [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     iintro %i %f %g %Hf %Hg
     simp at Hf
   ihave #Hopts := optsAt_res slice.nil [] iprop(True) $$ Hnil
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (wp_Get api γk false ci cd key slice.nil [] iprop(True) Q) $$ [Hlt]
     as %resp %err ⟨Hlt, -, Hout⟩
   · (try iframe Hlt)

@@ -63,10 +63,6 @@ theorem WatchValidator.ValidateWatch.wp_proof
   icases Hreq0 with ⟨%p, %hreq, #Hsie⟩
   subst hreq
   wp_auto
-  rw [method_unfold (t := go.GoType.PointerType
-    github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.WatchValidator.ty) (m := go!"checkWatch")]
-  wp_call
-  (try wp_auto)
   wp_apply (wp_CW rp x _ hpre) $$ [] as %cerr %hcerr
   · iframe #
   subst hcerr
@@ -75,10 +71,6 @@ theorem WatchValidator.ValidateWatch.wp_proof
   · iframe #
   subst he1
   wp_auto
-  rw [method_unfold (t := go.GoType.PointerType
-    github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.WatchValidator.ty) (m := go!"validateBookmarks")]
-  wp_call
-  (try wp_auto)
   wp_apply (wp_VB rp sl rs hbm) $$ [] as %e2 %he2
   · iframe #
   subst he2
@@ -96,10 +88,6 @@ theorem WatchValidator.ValidateWatch.wp_proof
     | some ab =>
     obtain ⟨init, rb⟩ := ab
     rw [hsp] at hrest
-    rw [method_unfold (t := go.GoType.PointerType
-      github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.WatchValidator.ty) (m := go!"splitInitialEvents")]
-    wp_call
-    (try wp_auto)
     wp_apply (wp_SIE rp sl rs init rb hsp) $$ [] as %s1 %s2 %e3 ⟨%he3, #Hs1, #Hs2⟩
     · iframe #
     subst he3
@@ -148,10 +136,6 @@ theorem WatchValidator.ValidateWatch.wp_proof
     wp_apply (wp_ORV v0.Object' o) $$ []
     · iframe #
     rw [hbrv]
-    rw [method_unfold (t := go.GoType.PointerType
-      github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.WatchValidator.ty) (m := go!"validateInitialEvents")]
-    wp_call
-    (try wp_auto)
     wp_apply (wp_VIE rp R x _ s1 init brv hinit) $$ [] as %e4 %he4
     · iframe #
     subst he4
@@ -160,10 +144,6 @@ theorem WatchValidator.ValidateWatch.wp_proof
     · iunfold evsRO
       iexists vs2
       iframe Hs2sl Hvs2
-    rw [method_unfold (t := go.GoType.PointerType
-      github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.WatchValidator.ty) (m := go!"validateReliable")]
-    wp_call
-    (try wp_auto)
     wp_apply (wp_VR rp R x _ s2 (b :: rest) hrel) $$ [] as %e5 %he5
     · iframe #
     subst he5
@@ -177,10 +157,6 @@ theorem WatchValidator.ValidateWatch.wp_proof
       ihave %hpn := typedPointsto_not_null _ _ _ $$ Hsie
       simp only [decide_eq_false hpn]
       wp_auto
-      rw [method_unfold (t := go.GoType.PointerType
-        github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.WatchValidator.ty) (m := go!"validateReliable")]
-      wp_call
-      (try wp_auto)
       wp_apply (wp_VR rp R x _ sl rs hrest) $$ [] as %e5 %he5
       · iframe #
       subst he5
@@ -195,10 +171,6 @@ theorem WatchValidator.ValidateWatch.wp_proof
       subst hpn
       simp only [_root_.decide_true]
       wp_auto
-      rw [method_unfold (t := go.GoType.PointerType
-        github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.WatchValidator.ty) (m := go!"validateReliable")]
-      wp_call
-      (try wp_auto)
       wp_apply (wp_VR rp R x _ sl rs hrest) $$ [] as %e5 %he5
       · iframe #
       subst he5

@@ -589,7 +589,10 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
   · inext; iunfold swift.ballotLInv; iexists bl; iframe; ipureintro; exact hbl0
   try wp_auto
   -- `FQ := qs.AQ(ballot)` (`fixedMajority`)
-  wp_apply (wp_AQ qs N bl) as %aqp #Haq
+  iunfold replica.quorum.isQS at HQS
+  icases HQS with ⟨%qsv, #Hsv, #HQS⟩
+  wp_auto
+  wp_apply (wp_AQ (.mk qsv slice.nil) N bl) as %aqp #Haq
   · iframe #; ipureintro; exact hbl0
   -- round 23 (D18 G2): the new `FQ` is a fast quorum of `b'` (for `epFresh`)
   have hb'q : (sint.Z bl).toNat = b' := by rw [← hbl]; rfl

@@ -95,8 +95,6 @@ theorem Replica.replyRead1Replica.wp_proof (γ : GryffNames GF) (ρ : Repl2Names
       outs hdk
     simp only [msgKind, msgTy] at hsend
     wp_auto
-    wp_method_call
-    wp_auto
     wp_apply hsend $$ [$Hpg $Hgen $HgR $Hrc $Hm $Hpend] as ⟨-, Hpend⟩
     iapply HΦ; iexact Hpend
 
@@ -151,8 +149,6 @@ theorem Replica.replyRead2Replica.wp_proof (γ : GryffNames GF) (ρ : Repl2Names
     have hsend := Replica.SendMsg.wp γ ρ k d r gR h t (.read2Reply (read2ReplyOf g)) rp cR2R
       outs hdk
     simp only [msgKind, msgTy] at hsend
-    wp_auto
-    wp_method_call
     wp_auto
     wp_apply hsend $$ [$Hpg $Hgen $HgR $Hrc $Hm $Hpend] as ⟨-, Hpend⟩
     iapply HΦ; iexact Hpend
@@ -209,8 +205,6 @@ theorem Replica.replyWrite1Replica.wp_proof (γ : GryffNames GF) (ρ : Repl2Name
       outs hdk
     simp only [msgKind, msgTy] at hsend
     wp_auto
-    wp_method_call
-    wp_auto
     wp_apply hsend $$ [$Hpg $Hgen $HgR $Hrc $Hm $Hpend] as ⟨-, Hpend⟩
     iapply HΦ; iexact Hpend
 
@@ -265,8 +259,6 @@ theorem Replica.replyWrite2Replica.wp_proof (γ : GryffNames GF) (ρ : Repl2Name
     have hsend := Replica.SendMsg.wp γ ρ k d r gR h t (.write2Reply (write2ReplyOf g)) rp cW2R
       outs hdk
     simp only [msgKind, msgTy] at hsend
-    wp_auto
-    wp_method_call
     wp_auto
     wp_apply hsend $$ [$Hpg $Hgen $HgR $Hrc $Hm $Hpend] as ⟨-, Hpend⟩
     iapply HΦ; iexact Hpend

@@ -27,16 +27,15 @@ variable [reflect.Assumptions]
 
 theorem reflect.Value.Kind.wp_proof :
     reflect.Value.Kind.spec (GF := GF) (hG := hG) := by
-  intro vp dq v T p
-  wp_start as ⟨Hvp, %Hel⟩
-  wp_auto
+  intro v T p
+  iintro %Φ ⟨#Hpkg, %Hel⟩ HΦ
   obtain ⟨k, hk, rfl⟩ := Hel
   rw [go.is_underlying] at hk
   cases hk
   wp_apply _root_.Perennial.reflect.Value.wp_Kind
   rw [show (W64 ↑(23 : Nat) ||| W64 128 ||| W64 256) &&& W64 31 = W64 23 by decide]
   iapply HΦ
-  iexact Hvp
+  itrivial
 
 end proof
 

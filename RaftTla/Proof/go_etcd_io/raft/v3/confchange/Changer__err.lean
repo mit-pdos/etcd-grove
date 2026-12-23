@@ -24,14 +24,11 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 theorem confchange.Changer.err.wp_proof :
     confchange.Changer.err.spec (GF := GF) (hG := hG) := by
-  intro p chg err dq
-  wp_start as Hp
-  wp_auto
-  wp_method_call
-  wp_call
+  intro chg err
+  wp_start
   wp_auto
   iapply HΦ
-  iframe
+  ipureintro; trivial
 
 end proof
 

@@ -141,7 +141,7 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
     (hKIp : PbCodecOk (EtcdPb.pbLeaseIntRespC (GF := GF)))
     (hNR : bytes.NewReader.spec (GF := GF) (hG := hG))
     (hNewRequest : http.NewRequest_spec (GF := GF))
-    (hSet : http.HeaderSetPtr_spec (GF := GF))
+    (hSet : http.HeaderSet_spec (GF := GF))
     (hWithContext : http.WithContext_spec (GF := GF))
     (hDo : leasehttp.ClientDo.spec (GF := GF) (hG := hG))
     (hRR : leasehttp.readResponse.spec (GF := GF) (hG := hG))
@@ -184,7 +184,7 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
   icases Hreq with ⟨%hm, #Hhf, Hhm, Hrest, %Hcan0⟩
   ihave #Phttp : isPkgInit (PROP := IProp GF) pkg_id.net.http $$ []
   · iPkgInit
-  wp_apply (hSet _ hm _ _ _) $$ [Hhm] as Hhm
+  wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
   · iframe; iframe #
   try wp_auto
   ihave Hreq : http.reqOwn req (leasehttp.ttlHReq host

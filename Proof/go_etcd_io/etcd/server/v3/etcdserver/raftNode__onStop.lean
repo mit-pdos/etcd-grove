@@ -80,9 +80,7 @@ theorem raftNode.onStop.wp_proof :
   · iframe HisCl HrS
   imodintro
   iframe Hnc
-  rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Stop")]
   wp_auto
-  rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"Stop")]
   wp_auto
   wp_apply HStop $$ [$Hrun] as ⟨-, Hvac⟩
   wp_apply HtkStop

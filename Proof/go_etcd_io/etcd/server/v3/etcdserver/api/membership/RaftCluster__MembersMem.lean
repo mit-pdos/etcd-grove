@@ -46,8 +46,6 @@ theorem membership.RaftCluster.Members.wp_proofMem
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hrc with ⟨%γHrc, #Hrc⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInv at Hinv
@@ -151,8 +149,6 @@ theorem membership.RaftCluster.Members.wp_proofMem
     iframe
     ipureintro; exact Hdom
   icases membership.memAt_halve c ms mem $$ Hmem with ⟨Hmem, Hcm⟩
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrest]
   · inext
     iunfold membership.rcLockInv

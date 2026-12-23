@@ -5,6 +5,7 @@ The proof of `collectReasonsAndErrors.spec`
 -/
 module
 
+public import Spec.k8s_io.apimachinery.pkg.util.errors.aggregate__Error
 public import Proof.fmt.OutLemmas
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.collectReasonsAndErrors
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__IsAllow
@@ -19,8 +20,6 @@ public import Proof.k8s_io.apimachinery.pkg.util.errors.ErrTreeOk
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__IsUnion
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__UnionedDecisions
 public import Spec.slices.Concat
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethods
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethodsB3
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.ForRange
 public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.B3Lemmas
 
@@ -85,12 +84,9 @@ theorem collectReasonsAndErrors.wp_proof
         unconditionalDecisionToCollect_ptr ↦ k)) at (if: _ then #true else _)
       with [condAwareDecision unconditionalDecisionToCollect]
     · repeat' (first
-        | (wp_apply (ConditionsAwareDecision.wp_ptr_IsAllow_of wp_ConditionsAwareDecision_IsAllow _ _ d)
-            $$ [$condAwareDecision] as condAwareDecision)
-        | (wp_apply (ConditionsAwareDecision.wp_ptr_IsNoOpinion_of wp_ConditionsAwareDecision_IsNoOpinion
-            _ _ d) $$ [$condAwareDecision] as condAwareDecision)
-        | (wp_apply (ConditionsAwareDecision.wp_ptr_IsDeny_of wp_ConditionsAwareDecision_IsDeny _ _ d)
-            $$ [$condAwareDecision] as condAwareDecision)
+        | (wp_apply (wp_ConditionsAwareDecision_IsAllow d))
+        | (wp_apply (wp_ConditionsAwareDecision_IsNoOpinion d))
+        | (wp_apply (wp_ConditionsAwareDecision_IsDeny d))
         | wp_if_destruct)
       all_goals (iexists _; iframe; ipureintro; rfl)
     iintro ⟨%b, %Hb, condAwareDecision, unconditionalDecisionToCollect⟩
@@ -106,8 +102,7 @@ theorem collectReasonsAndErrors.wp_proof
     ihave #Hest : ([∗list] e ∈ ([] : List GoInterface), utilerrors.errTree (GF := GF) e) $$ []
     · iapply BigSepL.bigSepL_nil.2; itrivial
     wp_if_destruct
-    · wp_apply (ConditionsAwareDecision.wp_ptr_IsUnion_of wp_ConditionsAwareDecision_IsUnion _ _ d)
-        $$ [$condAwareDecision] as condAwareDecision
+    · wp_apply (wp_ConditionsAwareDecision_IsUnion d)
       rw [Htag, Dec.tag_union]
       cases hU : m.isUnion
       · wp_auto
@@ -119,9 +114,8 @@ theorem collectReasonsAndErrors.wp_proof
       cases m with
       | union ks =>
         icases isDecision_union_names N d ks $$ Hd Hdn with ⟨%nds, #Hinner, #HL, %Hnm, #HN⟩
-        wp_apply (ConditionsAwareDecision.wp_ptr_UnionedDecisions_of
-          wp_ConditionsAwareDecision_UnionedDecisions _ _ d nds) $$ [$condAwareDecision]
-          as %f ⟨condAwareDecision, #Hf⟩
+        wp_auto
+        wp_apply (wp_ConditionsAwareDecision_UnionedDecisions d nds) as %f #Hf
         · iexact Hinner
         wp_bind (App (App (Val (func.forRange 2)) _) _)
         iapply k8s.wp_forRange2 _ _ _ (by simp) rfl
@@ -260,8 +254,7 @@ theorem collectReasonsAndErrors.wp_proof
       | allow => simp [Dec.isUnion] at hU
       | noOpinion => simp [Dec.isUnion] at hU
       | cmap => simp [Dec.isUnion] at hU
-    · wp_apply (ConditionsAwareDecision.wp_ptr_Reason_of wp_ConditionsAwareDecision_Reason _ _ d)
-        $$ [$condAwareDecision] as condAwareDecision
+    · wp_apply (wp_ConditionsAwareDecision_Reason d)
       have HJ : pre.length * (N + (go!": ").length) < _root_.Perennial.strings.joinMax := by
         have := Nat.mul_le_mul_right (N + 2) (Nat.le_add_right pre.length m.depth)
         exact Nat.lt_of_le_of_lt this Hpre.2
@@ -279,7 +272,8 @@ theorem collectReasonsAndErrors.wp_proof
         wp_if_destruct
         · iframe
           ipureintro; simp
-        · wp_apply (_root_.Perennial.strings.Join_bounded_of wp_Join s pre dq _ N Hpre.1 HJ) $$ [$Hs] as Hs
+        · wp_apply (_root_.Perennial.strings.Join_bounded_of wp_Join s pre dq _ N Hpre.1 HJ)
+            $$ [$Hs] as Hs
           wp_apply (wp_slice_literal [interface.mkOk go.string #(go!": ".intercalate pre),
             interface.mkOk go.string #d.reason'])
           isplitr
@@ -306,8 +300,7 @@ theorem collectReasonsAndErrors.wp_proof
           simp only [_root_.Perennial.fmt.render, EtcdGrove.fmt.dirOutFn_str_s, List.length_append,
             List.append_nil, List.length_cons, List.length_nil]
           omega
-      wp_apply (ConditionsAwareDecision.wp_ptr_Error_of wp_ConditionsAwareDecision_Error _ _ d)
-        $$ [$condAwareDecision] as condAwareDecision
+      wp_apply (wp_ConditionsAwareDecision_Error d)
       ihave #Hde := isDecision_err d m $$ Hd
       wp_join iprop(∃ (sl : GoSlice) (ys : List GoInterface), aggregateErrors_ptr ↦ sl ∗ sl ↦* ys ∗
           ownSliceCap GoInterface sl (DFrac.own 1) ∗ s ↦*{dq} pre ∗ authorizerNamePrefix_ptr ↦ s ∗
@@ -322,7 +315,8 @@ theorem collectReasonsAndErrors.wp_proof
           try (iapply BigSepL.bigSepL_nil.2; itrivial)
         | ok ei =>
           wp_auto
-          wp_apply (_root_.Perennial.strings.Join_bounded_of wp_Join s pre dq _ N Hpre.1 HJ) $$ [$Hs] as Hs
+          wp_apply (_root_.Perennial.strings.Join_bounded_of wp_Join s pre dq _ N Hpre.1 HJ)
+            $$ [$Hs] as Hs
           wp_apply wp_slice_literal
           isplitr
           · ipureintro; rfl

@@ -210,8 +210,6 @@ theorem waitForConnections_of [hp : hyp.PrintlnHyp GF]
         · iPkgInit
         ihave #Hle := encoding.binary.isInit_access $$ Hbin
         icases Hle with ⟨#Hle, -⟩
-        wp_method_call
-        wp_call
         wp_auto
         wp_method_call
         wp_call

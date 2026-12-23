@@ -24,11 +24,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode
 
-/-- `wp_method_call` of the method `m` of type `t` (it rewrites the first `methods` of the goal,
-here the deferred `Unlock` in the `defer` cell), then the call step. -/
-local macro "wp_mcall " t:term:max m:term:max : tactic =>
-  `(tactic| (rw [method_unfold (t := $t) (m := $m)]; wp_call))
-
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -79,8 +74,7 @@ theorem rate.Limiter.reserveN.wp_proof
     -- `tokens < 0`: the wait is `durationFromTokens(-tokens)`
     all_goals try
       wp_apply wp_float64_neg as %nt -
-      wp_mcall (go.GoType.PointerType golang_org.x.time.rate.Limit.ty) go!"durationFromTokens"
-      wp_auto
+      (try wp_auto)
       wp_apply wp_durationFromTokens as %wd -
     all_goals
       wp_if_destruct
@@ -90,8 +84,7 @@ theorem rate.Limiter.reserveN.wp_proof
         all_goals
           (try wp_auto)
           -- `ok`: `timeToAct` is `t.Add(waitDuration)`, the limiter's fields are updated
-          (try (wp_mcall (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Add"
-                (try wp_auto)
+          (try ((try wp_auto)
                 wp_apply wp_Add as %tta -
                 (try wp_auto)))
           wp_apply sync.Mutex.wp_Unlock $$ [$Hl $Hlocked Hlimit Hburst Htokens Hlast HlastEvent]

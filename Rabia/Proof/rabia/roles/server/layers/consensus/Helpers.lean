@@ -177,7 +177,19 @@ theorem Consensus.QPop.wp_proof (hPop : heapPop.spec (GF := GF)) (hLen : PQueue.
   wp_apply sync.Mutex.wp_Lock $$ [$HQm] as ⟨Hlocked, Hinv⟩
   unfold pqInv
   icases Hinv with ⟨%xs, Hq, Hoks⟩
-  wp_apply hLen (structFieldRef Consensus go!"Queue" c) xs slice.nil $$ [$Hqpkg $Hq] as Hq
+  iunfold pqOwn at Hq
+  icases Hq with ⟨%qsl, %vs, Hq, Hqs, Hqcap, %Hqlen, #Hqr⟩
+  ihave %Hqvl := ownSlice_len _ _ _ $$ Hqs
+  wp_auto
+  wp_apply hLen qsl
+  have he : qsl.len = W64 xs.length := by
+    obtain ⟨h1, h2⟩ := Hqvl; rw [← Hqlen, h1]; word
+  rw [he]
+  ihave Hq : pqOwn (structFieldRef Consensus go!"Queue" c) xs $$ [Hq Hqs Hqcap]
+  · unfold pqOwn
+    iexists qsl, vs
+    iframe
+    iframe Hqr; ipureintro; exact Hqlen
   wp_if_destruct
   · wp_apply sync.Mutex.wp_Unlock $$ [$HQm $Hlocked Hq Hoks]
     · inext; iexists xs; iframe

@@ -169,7 +169,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.stream__pic
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.stream__receive
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.stream__recvOne
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.stream__watch
-public import Perennial.Proof.time.Link
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.TODO
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.walkKeys
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.watcher__matches
@@ -182,6 +181,7 @@ public import Proof.go_uber_org.zap.NewNop
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Perennial.Proof.sort.Link
+public import Perennial.Proof.time.Link
 public import Proof.sort.SortAnyLessLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChanResults
 public import Proof.errors.IsPathErrnoNotExist
@@ -380,13 +380,9 @@ theorem lease.LeaseExpiredNotifier.wp_RegisterOrUpdate :
     EtcdGrove.lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.LeaseExpiredNotifier.RegisterOrUpdate.wp_proof lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Fix heap.wp_Push
 
-theorem time.Time.wp_IsZero :
-    EtcdGrove.time.Time.IsZero.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Time.IsZero.wp_proof
-
 theorem lease.Lease.wp_Remaining [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic
+  EtcdGrove.lease.Lease.Remaining.wp_proof _root_.Perennial.time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic
 
 theorem lease.Lease.wp_expired [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lease.Lease.expired.spec (GF := GF) (hG := hG) :=
@@ -576,10 +572,6 @@ theorem schema.wp_MustUnsafePutLease :
     EtcdGrove.schema.MustUnsafePutLease.spec (GF := GF) (hG := hG) :=
   EtcdGrove.schema.MustUnsafePutLease.wp_proof schema.wp_leaseIDToBytes proto.wp_MarshalLease
 
-theorem time.Duration.wp_Seconds :
-    EtcdGrove.time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Duration.Seconds.wp_proof
-
 theorem zap.Logger.wp_check :
     EtcdGrove.zap.Logger.check.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.check.wp_proof
@@ -606,7 +598,7 @@ theorem zap.wp_Duration :
 
 theorem lease.lessor.wp_scheduleCheckpointIfNeeded [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.lessor.scheduleCheckpointIfNeeded.wp_proof lease.Lease.wp_getRemainingTTL time.Duration.wp_Seconds lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Push zap.Logger.wp_Debug zap.wp_Int64 zap.wp_Duration _root_.Perennial.time.wp_Now _root_.Perennial.time.Time.wp_Add
+  EtcdGrove.lease.lessor.scheduleCheckpointIfNeeded.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.time.Duration.wp_Seconds lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Push zap.Logger.wp_Debug zap.wp_Int64 zap.wp_Duration _root_.Perennial.time.wp_Now _root_.Perennial.time.Time.wp_Add
 
 theorem sort.StringSlice.wp_Sort :
     EtcdGrove.sort.StringSlice.Sort.spec (GF := GF) (hG := hG) :=

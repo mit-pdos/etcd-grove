@@ -69,13 +69,6 @@ set_option hygiene false in
 state the message's term and its last entry's index. -/
 local macro "enc_full" : tactic => `(tactic| (
   have Hfr := V2Frame.full (frm := frm) (to := to) cst Hw0 (by omega) ⟨c, hcm, Hu, hcu, rfl, hcsz⟩
-  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
-  · iPkgInit
-  ihave %Hbe := bigEndian_ne_null $$ Hbin
-  wp_apply (encoding.binary.wp_load_struct_nofields (V := encoding.binary.bigEndian)
-    (globalAddr encoding.binary.BigEndian) Hbe)
-  iintro -
-  (try wp_auto)
   simp only [go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.msgTypeApp]
   ihave Hbw := wp_WriteUint8 go.uint8 wi (W8 2) iprop(Wr h)
     (fun n err => iprop(∃ k : Nat, Wr (h ++ ([W8 2]).take k) ∗
@@ -97,13 +90,6 @@ local macro "enc_full" : tactic => `(tactic| (
   | nil =>
   have hk : k = 1 := Hk.2.2 rfl
   subst hk
-  (try wp_auto)
-  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
-  · iPkgInit
-  ihave %Hbe := bigEndian_ne_null $$ Hbin
-  wp_apply (encoding.binary.wp_load_struct_nofields (V := encoding.binary.bigEndian)
-    (globalAddr encoding.binary.BigEndian) Hbe)
-  iintro -
   (try wp_auto)
   have wpS := wp_Size pbMessageC hMsg ml c
   simp only [pbMessageC_ty, pbMessageC_roC, pbMessageC_size] at wpS
@@ -257,6 +243,10 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
     rafthttp.msgAppV2Encoder.encode.spec (GF := GF) (hG := hG) := by
   intro Sz enc wi fs cst frm to ml st Wr A h Hok
   wp_start as ⟨Henc, #Hwr, HWr, #Hm, #Hb, #HA⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #HbeI := encoding.binary.isInit_access $$ Hbin
+  icases HbeI with ⟨-, #Hbeg, -⟩
   imod machineClockLb_min with #Hmclk
   iunfold msgSzC at Hb
   icases Hb with ⟨%c, #Hc, %Hcb⟩
@@ -410,7 +400,7 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
           -- the count
           have hes : es.len = W64 st.ents.length := by
             have := Hesl.1; unfold sint.nat at this; rw [← Hel, this]; word
-          wp_apply encoding.binary.wp_BigEndian_PutUint64 s8 x8 [] es.len Hx8 $$ [Hs8s] as Hs8s
+          wp_apply encoding.binary.wp_bigEndian_PutUint64 _ s8 x8 [] es.len Hx8 $$ [Hs8s] as Hs8s
           · simp only [List.append_nil]; iexact Hs8s
           simp only [List.append_nil]
           rw [hes]
@@ -507,7 +497,7 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
             rw [HEj] at hEj
             have hsz : sz = W64 (entryEncC ec).length := by rw [Hecok.2]; word
             subst hsz
-            wp_apply encoding.binary.wp_BigEndian_PutUint64 s8 x8' [] _ Hx8' $$ [Hs8s] as Hs8s
+            wp_apply encoding.binary.wp_bigEndian_PutUint64 _ s8 x8' [] _ Hx8' $$ [Hs8s] as Hs8s
             · simp only [List.append_nil]; iexact Hs8s
             simp only [List.append_nil]
             (try wp_auto)
@@ -567,10 +557,10 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
                 $$ [Hes] as Hes
               · iframe; iframe #; ipureintro; rw [hjz]; exact Hp
               (try wp_auto)
-              have wpMA := wp_MarshalAppend pbEntryC hEnt opts_ptr (DFrac.own 1) p ec
+              have wpMA := wp_MarshalAppend pbEntryC hEnt p ec
                 (slice.slice buf w8 (W64 0) (W64 0)) [] trivial (by simp; omega)
               simp only [pbEntryC_ty, pbEntryC_roC, pbEncC_pbEntryC, List.nil_append] at wpMA
-              wp_apply wpMA $$ [$opts $Hb0 $Hb0c] as %b' ⟨opts, Hb', Hb'c, %Hb'⟩
+              wp_apply wpMA $$ [$Hb0 $Hb0c] as %b' ⟨Hb', Hb'c, %Hb'⟩
               · iexact Hepc
               (try wp_auto)
               ihave #HAe : □ A (h ++ [W8 1] ++ (u64Le (W64 st.ents.length)).reverse ++
@@ -709,7 +699,7 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
             wp_apply wp_GetCommit.1 ml DFrac.discard DFrac.discard false st $$ [] as -
             · iexact Hm
             (try wp_auto)
-            wp_apply encoding.binary.wp_BigEndian_PutUint64 s8 x8' [] st.msg.Commit' Hx8' $$ [Hs8s]
+            wp_apply encoding.binary.wp_bigEndian_PutUint64 _ s8 x8' [] st.msg.Commit' Hx8' $$ [Hs8s]
               as Hs8s
             · simp only [List.append_nil]; iexact Hs8s
             simp only [List.append_nil]

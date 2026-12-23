@@ -193,16 +193,12 @@ theorem State.Notes.wp_proof
     rotate_left
     · exact absurd (of_decide_eq_true h2) Hif
     try wp_auto
-    rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_has g.Tn' s.tn n $$ [HTn]
     · iexact HTn
     rcases trl_andM_pure hc2 with ⟨hb, hcf⟩ | ⟨hb, hc2⟩
     · rw [hb]
       nskip O1 hcf Hf
     rw [hb]
-    try wp_auto
-    rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
     try wp_auto
     wp_apply wp_has g.Ready' s.ready n $$ [HReady]
     · iexact HReady
@@ -377,8 +373,6 @@ theorem State.Notes.wp_proof
   · rcases trl_andM_pure hc6 with ⟨h1, -⟩ | ⟨-, hc6⟩
     · rw [trl_beq_str] at h1; simp at h1
     try wp_auto
-    rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_has g.Ready' s.ready n $$ [HReady]
     · iexact HReady
     rcases trl_andM_pure hc6 with ⟨hb2, hcf⟩ | ⟨hb2, hc6⟩
@@ -530,8 +524,6 @@ theorem State.Notes.wp_proof
   · rcases trl_andM_pure hc8 with ⟨h1, -⟩ | ⟨-, hc8⟩
     · rw [trl_beq_str] at h1; simp at h1
     try wp_auto
-    rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_has g.Ready' s.ready n $$ [HReady]
     · iexact HReady
     rcases trl_andM_pure hc8 with ⟨hb2, hcf⟩ | ⟨hb2, hc8⟩
@@ -597,8 +589,6 @@ theorem State.Notes.wp_proof
   try wp_auto
   cases y
   · try wp_auto
-    rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_has g.Ready' s.ready n $$ [HReady]
     · iexact HReady
     rcases hc9 with ⟨h3, -⟩ | ⟨-, hc9⟩

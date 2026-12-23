@@ -29,15 +29,12 @@ theorem confchange.Changer.makeVoter.wp_proof
     (wp_confchange_incoming : confchange.incoming.spec (GF := GF) (hG := hG))
     (wp_confchange_nilAwareDelete : confchange.nilAwareDelete.spec (GF := GF) (hG := hG)) :
     confchange.Changer.makeVoter.spec (GF := GF) (hG := hG) := by
-  intro p cfgp trk chg base s id dq A HA Hmi
-  wp_start as ⟨Hp, Hw⟩
+  intro cfgp trk chg base s id A HA Hmi
+  wp_start as Hw
   icases ownWork_elim _ _ _ _ _ $$ Hw with
     ⟨%cfg, %prs, %pvs, Hcfgp, Hc, Htrk, Hprs, %Hflags, Hnew⟩
   ihave %Hdom0 := BigSepM2.bigSepM2_lookup_iff $$ Hprs
   have Hdom : ∀ k, (prs !! k).isSome ↔ (pvs !! k).isSome := Hdom0
-  wp_auto
-  wp_method_call
-  wp_call
   wp_auto
   -- `pr := trk[id]`
   wp_apply wp_map_lookup1 $$ Htrk as Htrk
@@ -49,10 +46,9 @@ theorem confchange.Changer.makeVoter.wp_proof
       rw [← Hflags, flagsOf_mem]
       intro h; rw [← Hdom, Hlk] at h; cases h
     ihave Hw := ownWork_intro chg base cfgp trk s cfg prs pvs Hflags $$ Hcfgp Hc Htrk Hprs Hnew
-    wp_apply wp_Changer_initProgress c_ptr cfgp trk chg base s id false _ A Hid (HA Hid) Hmi
-      $$ [$c $Hw] as ⟨c, Hw⟩
+    wp_apply wp_Changer_initProgress cfgp trk chg base s id false A Hid (HA Hid) Hmi
+      $$ [$Hw] as Hw
     iapply HΦ
-    iframe Hp
     simp only [makeVoterM, ite_eq_right Hid]
     iexact Hw
   · -- a tracked id: marked a non-learner, out of the learner sets, an incoming voter
@@ -91,7 +87,6 @@ theorem confchange.Changer.makeVoter.wp_proof
       · iexact Hl
       · iexact Hln
     iapply HΦ
-    iframe Hp
     iapply ownWork_intro chg base cfgp trk (makeVoterM id s) _ prs _ ?_
       $$ Hcfgp Hc Htrk Hprs Hnew
     simp only [makeVoterM, ite_eq_left Hmem, flagsOf_insert, Hflags]

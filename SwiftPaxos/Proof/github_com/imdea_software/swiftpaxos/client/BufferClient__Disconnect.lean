@@ -34,15 +34,14 @@ theorem client.BufferClient.Disconnect.wp_proofG
     (wp_Close : net.rpc.Client.Close.spec (GF := netDistGF) (hG := hG))
     (wp_TCPClose : net.TCPConn.Close.spec (GF := netDistGF) (hG := hG)) :
     client.BufferClient.Disconnect.specG (hG := hG) := by
-  intro b
-  wp_start as Hf
+  intro b c
+  wp_start as ⟨#Hc0, Hf⟩
   ihave Hf := (client.failedG_unfold _).1 $$ Hf
   icases Hf with ⟨%bv, %v, #Hb, Hcl, #Hq, %Hnn, Hm, %srvs, Hsrvs, Hss⟩
   ihave #Hbf := Hb
   iStructNamed Hbf
-  wp_auto
-  wp_method_call
-  wp_call
+  icombine Hc0 Client gives %Hce
+  subst Hce
   wp_auto
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsrvs
   ihave HI : (∃ (i : w64) (sv : GoInterface), "i" ∷ i_ptr ↦ i ∗ "s" ∷ s_ptr ↦ sv ∗

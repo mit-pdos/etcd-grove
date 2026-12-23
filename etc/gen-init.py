@@ -6071,7 +6071,6 @@ their translated initializers (prove-k8s, 2026-11-20; until then the trust-bound
             'namespaceSubresources': _newstring_steps('3', '[go!"status", go!"finalize"]'),
             'verbsWithSelectors': _newstring_steps('4', '[go!"list", go!"watch", go!"deletecollection"]'),
             'NamespaceSubResourcesForTest': ['try wp_auto', 'wp_method_call', 'wp_call', 'try wp_auto',
-                'wp_method_call', 'wp_call', 'try wp_auto',
                 'wp_func_call', 'wp_call', 'try wp_auto',
                 'have hsz : GMap.size (EtcdGrove.sets.insertAll (∅ : GMap GoString EtcdGrove.sets.Elem) '
                 '[go!"status", go!"finalize"]) ≤ 2 ^ 62 := '

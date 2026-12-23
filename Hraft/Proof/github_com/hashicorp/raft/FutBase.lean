@@ -2,8 +2,8 @@
 Ported from dsverify-lab examples/hraft/proof/HrVerify/Proof/github_com/hashicorp/raft/FutBase.lean (241f27e).
 -/
 /-
-Stage 2 (API): `init` and `respond` promoted through `*verifyFuture` and `*leadershipTransferFuture`
-(as `deferError.init.spec`/`deferError.respond.spec` through `*logFuture`; same proofs).
+Stage 2 (API): `init` and `respond` on any `*deferError` (the futures' calls are promoted: made on
+the `deferError` they embed), with no callee's spec as a hypothesis.
 -/
 module
 
@@ -28,17 +28,16 @@ open github_com.hashicorp.raft proto
 
 namespace github_com.hashicorp.raft.futProof
 
-theorem wp_vf_init (f : Loc) (Q : GoInterface → IProp GF) (ch0 : Loc) :
+/-- `d.init()` on the `*deferError` `d`: makes the answer channel for an answer predicate `Q`. -/
+theorem wp_de_init (d : Loc) (Q : GoInterface → IProp GF) (ch0 : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-     (f.[verifyFuture, go!"deferError"]).[deferError, go!"errCh"] ↦ ch0 }}
-    (App (Val (f @!! go.GoType.PointerType verifyFuture.ty @!! go!"init")) (Val #()))
+     d.[deferError, go!"errCh"] ↦ ch0 }}
+    (App (Val (d @!! go.GoType.PointerType deferError.ty @!! go!"init")) (Val #()))
   {{ RET #(); ∃ (ch : Loc) (γe : SpscNames), ⌜ch ≠ chan.nil⌝ ∗
-      (f.[verifyFuture, go!"deferError"]).[deferError, go!"errCh"] ↦ ch ∗
+      d.[deferError, go!"errCh"] ↦ ch ∗
       isSpsc (V := GoInterface) γe ch (fun n v => iprop(⌜n = 0⌝ ∗ Q v)) (fun sent => iprop(⌜sent ≠ []⌝)) ∗
       spscProducer γe ([] : List GoInterface) ∗ spscConsumer γe ([] : List GoInterface) }} := by
   wp_start as Hch
-  wp_method_call
-  wp_call
   iapply wp_fupd
   wp_auto
   wp_apply (chan.wp_make2 (V := GoInterface) (W64 1)) as %ch %γc ⟨#Hisch, %Hcap, Hown⟩
@@ -54,15 +53,14 @@ theorem wp_vf_init (f : Loc) (Q : GoInterface → IProp GF) (ch0 : Loc) :
   iframe #
   ipureintro; exact Hnn
 
-theorem wp_vf_respond (f : Loc) (Q : GoInterface → IProp GF) (err : GoInterface) :
+/-- `d.respond(err)` on the `*deferError` `d` (as `deferError.respond.spec`). -/
+theorem wp_de_respond (d : Loc) (Q : GoInterface → IProp GF) (err : GoInterface) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-     ((deferResp (f.[verifyFuture, go!"deferError"]) Q ∗ Q err) ∨
-      deferDone (f.[verifyFuture, go!"deferError"])) }}
-    (App (Val (f @!! go.GoType.PointerType verifyFuture.ty @!! go!"respond")) (Val #err))
-  {{ RET #(); deferDone (f.[verifyFuture, go!"deferError"]) }} := by
+     ((deferResp d Q ∗ Q err) ∨
+      deferDone d) }}
+    (App (Val (d @!! go.GoType.PointerType deferError.ty @!! go!"respond")) (Val #err))
+  {{ RET #(); deferDone d }} := by
   wp_start as Hpre
-  wp_method_call
-  wp_call
   unfold deferDone
   icases Hpre with (⟨Hresp, HQ⟩ | Hdone)
   · unfold deferResp
@@ -91,165 +89,6 @@ theorem wp_vf_respond (f : Loc) (Q : GoInterface → IProp GF) (err : GoInterfac
         iexists _; iframe #; ileft; ipureintro; rfl
       · iapply HΦ
         iexists ch; iframe #; iright; iframe
-
-theorem wp_ltf_init (f : Loc) (Q : GoInterface → IProp GF) (ch0 : Loc) :
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-     (f.[leadershipTransferFuture, go!"deferError"]).[deferError, go!"errCh"] ↦ ch0 }}
-    (App (Val (f @!! go.GoType.PointerType leadershipTransferFuture.ty @!! go!"init")) (Val #()))
-  {{ RET #(); ∃ (ch : Loc) (γe : SpscNames), ⌜ch ≠ chan.nil⌝ ∗
-      (f.[leadershipTransferFuture, go!"deferError"]).[deferError, go!"errCh"] ↦ ch ∗
-      isSpsc (V := GoInterface) γe ch (fun n v => iprop(⌜n = 0⌝ ∗ Q v)) (fun sent => iprop(⌜sent ≠ []⌝)) ∗
-      spscProducer γe ([] : List GoInterface) ∗ spscConsumer γe ([] : List GoInterface) }} := by
-  wp_start as Hch
-  wp_method_call
-  wp_call
-  iapply wp_fupd
-  wp_auto
-  wp_apply (chan.wp_make2 (V := GoInterface) (W64 1)) as %ch %γc ⟨#Hisch, %Hcap, Hown⟩
-  · ipureintro; decide
-  ihave %Hnn := isChan_not_null (ch := ch) (γ := γc) (V := GoInterface) $$ Hisch
-  imod start_spsc ch (fun n v => iprop(⌜n = 0⌝ ∗ Q v)) (fun sent => iprop(⌜sent ≠ []⌝)) γc $$ Hisch [Hown]
-    with ⟨%γe, #Hspsc, Hprod, Hcons⟩
-  · iright; iexact Hown
-  imodintro
-  iapply HΦ
-  iexists ch, γe
-  iframe
-  iframe #
-  ipureintro; exact Hnn
-
-theorem wp_ltf_respond (f : Loc) (Q : GoInterface → IProp GF) (err : GoInterface) :
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-     ((deferResp (f.[leadershipTransferFuture, go!"deferError"]) Q ∗ Q err) ∨
-      deferDone (f.[leadershipTransferFuture, go!"deferError"])) }}
-    (App (Val (f @!! go.GoType.PointerType leadershipTransferFuture.ty @!! go!"respond")) (Val #err))
-  {{ RET #(); deferDone (f.[leadershipTransferFuture, go!"deferError"]) }} := by
-  wp_start as Hpre
-  wp_method_call
-  wp_call
-  unfold deferDone
-  icases Hpre with (⟨Hresp, HQ⟩ | Hdone)
-  · unfold deferResp
-    icases Hresp with ⟨%ch, #Hch, (%Hnil | ⟨%γe, %Hne, #Hspsc, Hprod, Hr⟩)⟩
-    · subst Hnil
-      wp_auto
-      iapply HΦ
-      iexists _; iframe #; ileft; ipureintro; rfl
-    · wp_auto
-      rw [show decide (ch = chan.nil) = false from decide_eq_false Hne]
-      wp_auto
-      wp_apply (wp_spsc_send γe ch _ _ [] err) $$ [$Hspsc $Hprod HQ] as Hprod
-      · iframe; ipureintro; rfl
-      wp_apply (wp_spsc_close γe ch _ _ ([] ++ [err])) $$ [$Hspsc $Hprod]
-      · ipureintro; simp
-      iapply HΦ
-      iexists ch; iframe #; iright; iframe
-  · icases Hdone with ⟨%ch, #Hch, (%Hnil | Hr)⟩
-    · subst Hnil
-      wp_auto
-      iapply HΦ
-      iexists _; iframe #; ileft; ipureintro; rfl
-    · wp_auto
-      wp_if_destruct
-      · iapply HΦ
-        iexists _; iframe #; ileft; ipureintro; rfl
-      · iapply HΦ
-        iexists ch; iframe #; iright; iframe
-
-/-- (stage 4) `init`/`respond` promoted through `*configurationsFuture` (`GetConfiguration`). -/
-theorem wp_cf_init (f : Loc) (Q : GoInterface → IProp GF) (ch0 : Loc) :
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-     (f.[configurationsFuture, go!"deferError"]).[deferError, go!"errCh"] ↦ ch0 }}
-    (App (Val (f @!! go.GoType.PointerType configurationsFuture.ty @!! go!"init")) (Val #()))
-  {{ RET #(); ∃ (ch : Loc) (γe : SpscNames), ⌜ch ≠ chan.nil⌝ ∗
-      (f.[configurationsFuture, go!"deferError"]).[deferError, go!"errCh"] ↦ ch ∗
-      isSpsc (V := GoInterface) γe ch (fun n v => iprop(⌜n = 0⌝ ∗ Q v)) (fun sent => iprop(⌜sent ≠ []⌝)) ∗
-      spscProducer γe ([] : List GoInterface) ∗ spscConsumer γe ([] : List GoInterface) }} := by
-  wp_start as Hch
-  wp_method_call
-  wp_call
-  iapply wp_fupd
-  wp_auto
-  wp_apply (chan.wp_make2 (V := GoInterface) (W64 1)) as %ch %γc ⟨#Hisch, %Hcap, Hown⟩
-  · ipureintro; decide
-  ihave %Hnn := isChan_not_null (ch := ch) (γ := γc) (V := GoInterface) $$ Hisch
-  imod start_spsc ch (fun n v => iprop(⌜n = 0⌝ ∗ Q v)) (fun sent => iprop(⌜sent ≠ []⌝)) γc $$ Hisch [Hown]
-    with ⟨%γe, #Hspsc, Hprod, Hcons⟩
-  · iright; iexact Hown
-  imodintro
-  iapply HΦ
-  iexists ch, γe
-  iframe
-  iframe #
-  ipureintro; exact Hnn
-
-theorem wp_cf_respond (f : Loc) (Q : GoInterface → IProp GF) (err : GoInterface) :
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-     ((deferResp (f.[configurationsFuture, go!"deferError"]) Q ∗ Q err) ∨
-      deferDone (f.[configurationsFuture, go!"deferError"])) }}
-    (App (Val (f @!! go.GoType.PointerType configurationsFuture.ty @!! go!"respond")) (Val #err))
-  {{ RET #(); deferDone (f.[configurationsFuture, go!"deferError"]) }} := by
-  wp_start as Hpre
-  wp_method_call
-  wp_call
-  unfold deferDone
-  icases Hpre with (⟨Hresp, HQ⟩ | Hdone)
-  · unfold deferResp
-    icases Hresp with ⟨%ch, #Hch, (%Hnil | ⟨%γe, %Hne, #Hspsc, Hprod, Hr⟩)⟩
-    · subst Hnil
-      wp_auto
-      iapply HΦ
-      iexists _; iframe #; ileft; ipureintro; rfl
-    · wp_auto
-      rw [show decide (ch = chan.nil) = false from decide_eq_false Hne]
-      wp_auto
-      wp_apply (wp_spsc_send γe ch _ _ [] err) $$ [$Hspsc $Hprod HQ] as Hprod
-      · iframe; ipureintro; rfl
-      wp_apply (wp_spsc_close γe ch _ _ ([] ++ [err])) $$ [$Hspsc $Hprod]
-      · ipureintro; simp
-      iapply HΦ
-      iexists ch; iframe #; iright; iframe
-  · icases Hdone with ⟨%ch, #Hch, (%Hnil | Hr)⟩
-    · subst Hnil
-      wp_auto
-      iapply HΦ
-      iexists _; iframe #; ileft; ipureintro; rfl
-    · wp_auto
-      wp_if_destruct
-      · iapply HΦ
-        iexists _; iframe #; ileft; ipureintro; rfl
-      · iapply HΦ
-        iexists ch; iframe #; iright; iframe
-
-/-- (stage 4) `init` promoted through `*configurationChangeFuture` (twice: its `logFuture`'s `deferError`;
-`requestConfigChange`). -/
-theorem wp_ccf_init (f : Loc) (Q : GoInterface → IProp GF) (ch0 : Loc) :
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-     ((f.[configurationChangeFuture, go!"logFuture"]).[logFuture, go!"deferError"]).[deferError, go!"errCh"] ↦ ch0 }}
-    (App (Val (f @!! go.GoType.PointerType configurationChangeFuture.ty @!! go!"init")) (Val #()))
-  {{ RET #(); ∃ (ch : Loc) (γe : SpscNames), ⌜ch ≠ chan.nil⌝ ∗
-      ((f.[configurationChangeFuture, go!"logFuture"]).[logFuture, go!"deferError"]).[deferError, go!"errCh"] ↦ ch ∗
-      isSpsc (V := GoInterface) γe ch (fun n v => iprop(⌜n = 0⌝ ∗ Q v)) (fun sent => iprop(⌜sent ≠ []⌝)) ∗
-      spscProducer γe ([] : List GoInterface) ∗ spscConsumer γe ([] : List GoInterface) }} := by
-  wp_start as Hch
-  wp_method_call
-  wp_call
-  wp_method_call
-  wp_call
-  iapply wp_fupd
-  wp_auto
-  wp_apply (chan.wp_make2 (V := GoInterface) (W64 1)) as %ch %γc ⟨#Hisch, %Hcap, Hown⟩
-  · ipureintro; decide
-  ihave %Hnn := isChan_not_null (ch := ch) (γ := γc) (V := GoInterface) $$ Hisch
-  imod start_spsc ch (fun n v => iprop(⌜n = 0⌝ ∗ Q v)) (fun sent => iprop(⌜sent ≠ []⌝)) γc $$ Hisch [Hown]
-    with ⟨%γe, #Hspsc, Hprod, Hcons⟩
-  · iright; iexact Hown
-  imodintro
-  iapply HΦ
-  iexists ch, γe
-  iframe
-  iframe #
-  ipureintro; exact Hnn
 
 /-- A non-blocking send on a bag channel (`select` with a `default`): the bag's predicate goes in
 when the send happens (as `bag_send_au`). -/

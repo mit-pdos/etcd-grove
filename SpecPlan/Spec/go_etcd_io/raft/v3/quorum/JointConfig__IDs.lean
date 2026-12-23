@@ -37,11 +37,11 @@ variable [package_sem : go_etcd_io.raft.v3.quorum.Assumptions]
 
 /-- Both halves' voters, in a fresh map. -/
 def JointConfig.IDs.spec : Prop :=
-  ∀ (p : Loc) (dqp : DFrac) (c : go_etcd_io.raft.v3.quorum.JointConfig) (dq : DFrac)
+  ∀ (c : go_etcd_io.raft.v3.quorum.JointConfig) (dq : DFrac)
     (s0 s1 : GSet w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ p ↦{dqp} c ∗ jointConfigOwn c dq s0 s1 }}
-    (App (Val (p @!! go.GoType.PointerType go_etcd_io.raft.v3.quorum.JointConfig.ty @!! go!"IDs")) (Val #()))
-  {{ (ids : GoMap), RET #ids; p ↦{dqp} c ∗ jointConfigOwn c dq s0 s1 ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ jointConfigOwn c dq s0 s1 }}
+    (App (Val (c @!! go_etcd_io.raft.v3.quorum.JointConfig.ty @!! go!"IDs")) (Val #()))
+  {{ (ids : GoMap), RET #ids; jointConfigOwn c dq s0 s1 ∗
       ownMap ids (DFrac.own 1) (s0 ∪ s1) }}
 
 end spec

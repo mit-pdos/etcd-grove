@@ -61,8 +61,6 @@ local macro "loop_tac" : tactic => `(tactic| (
     · iframe
     · iintro ⟨HΦ, c, ctx, Hbq, HI, Hub⟩ -
       (try wp_auto)
-      rw [method_unfold (t := go.GoType.PointerType Config.ty) (m := go!"Pop")]
-      (try wp_auto)
       ihave Hpd := Hstep $$ HI
       icases Hpd with ⟨Hpop, Hdn⟩
       wp_apply (wp_Pop f γ OK pf (fun d b => Ψ [d] b) (fun d e => Ψ' [d] e) (popDone I))

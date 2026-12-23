@@ -95,8 +95,6 @@ theorem EPaxosRMWHandler.replyPreAccept.wp_proofA (γ : GryffNames GF) (ρ : Rep
   have hsend := Replica.SendMsg.wp γ ρ k d r gR h t (.preAcceptReply (preAcceptReplyOf g)) p cPAR
     outs hdk
   simp only [msgKind, msgTy] at hsend
-  wp_method_call
-  wp_auto
   wp_apply hsend $$ [$Hgen $HgR $HrcPAR $Hm $Hpend] as ⟨-, Hpend⟩
   wp_end
 

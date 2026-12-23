@@ -314,9 +314,6 @@ theorem hashMap.Init.wp_proof (hSIS : _root_.Perennial.EtcdGrove.sort.SliceIsSor
   have Hok' := init_step Hk7 Hincr Hk3 (by omega) Hk4 Hk5 Hk6 HxlenB
   rw [Hkn, List.take_length] at Hok'
   try wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   iunfold ownShW at Hs
   icases Hs with ⟨%c, Hs, %Hok⟩
   wp_bind (App (Val #(methods (go.GoType.PointerType shared.ty) go!"reindex" #s)) (Val #()))

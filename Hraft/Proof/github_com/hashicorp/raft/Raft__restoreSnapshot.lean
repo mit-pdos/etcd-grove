@@ -137,7 +137,7 @@ theorem github_com.hashicorp.raft.Raft.restoreSnapshot.wp_proof
       · rfl
       · exact absurd (Hns h) (by simp)
     -- setLastApplied(m.Index): with the main goroutine's half, or (a discard pending) through the crash state
-    wp_bind (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setLastApplied")) _)
+    wp_bind (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"setLastApplied")) _)
     iapply (wp_wand (Φ := fun v => iprop(⌜v = #()⌝ ∗ bootV rc A (some (m, b)) ∗
         ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗ srvVP rc s tp dp ∗
         (monoNatAuthOwn rc.dur.applied (1 : Qp).half (uint.nat m.Index') ∨ ⌜∃ d, dp = some d⌝) ∗
@@ -176,8 +176,6 @@ theorem github_com.hashicorp.raft.Raft.restoreSnapshot.wp_proof
     icombine Hboot Hpe as HP
     wp_auto
     -- setLastSnapshot(m.Index, m.Term), inlined
-    rw [MethodUnfold.method_unfold (t := go.GoType.PointerType Raft.ty) (m := go!"setLastSnapshot")]
-    wp_call
     rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"setLastSnapshot")]
     wp_call
     wp_auto

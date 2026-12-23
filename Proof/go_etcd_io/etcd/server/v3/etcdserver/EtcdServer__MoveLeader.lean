@@ -11,7 +11,6 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MoveLeader
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Lead
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.raftNode__TransferLeadership
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Member
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_uber_org.zap.String
@@ -48,7 +47,6 @@ theorem EtcdServer.MoveLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
     (hIDS : types.ID.String.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
-    (hTL : raftNode.TransferLeadership.spec (GF := GF) (hG := hG))
     (hLead : EtcdServer.Lead.spec (GF := GF) (hG := hG))
     (hDur : zap.Duration.spec (GF := GF) (hG := hG)) :
     EtcdServer.MoveLeader.spec (GF := GF) (hG := hG) := by
@@ -70,6 +68,10 @@ theorem EtcdServer.MoveLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
   iunfold srvReadFieldsAtM at Hw
   icases Hw with ⟨-, -, -, -, -, -, -, -, -, #Hlgf, #Hlgok, -, -, -, -, -, -, -, -, -, -, -, -, -,
     #Hlck, -⟩
+  -- raft's `TransferLeadership`, called on the node the embedded configuration holds
+  iunfold srvLeadCheckOk at Hlck
+  icases Hlck with ⟨-, ⟨%nd, %ni, #Hnd, %Hni, -, #HTL⟩, -⟩
+  subst Hni
   ihave #HLI : srvLeadInv (GF := GF) s $$ []
   · iunfold srvAtomicU64 at Hlead; iunfold srvLeadInv; iexact Hlead
   ihave #Pmb : isPkgInit (PROP := IProp GF)
@@ -187,7 +189,7 @@ theorem EtcdServer.MoveLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
   wp_apply hInfo _ _ _ $$ []
   · iframe #
   (try wp_auto)
-  wp_apply hTL s ctx cd lead transferee $$ []
+  wp_apply HTL $$ %ctx %cd %lead %transferee []
   · iframe #
   (try wp_auto)
   -- `for s.Lead() != transferee { select { ... } }`

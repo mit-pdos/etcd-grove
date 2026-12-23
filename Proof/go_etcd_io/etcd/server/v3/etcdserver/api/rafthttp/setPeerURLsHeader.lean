@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assump
 theorem rafthttp.setPeerURLsHeader.wp_proof
     (hURLString : http.URLStringAny_spec (GF := GF))
     (hJoin : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG))
-    (hSet : http.HeaderSetPtr_spec (GF := GF)) :
+    (hSet : http.HeaderSet_spec (GF := GF)) :
     rafthttp.setPeerURLsHeader.spec (GF := GF) (hG := hG) := by
   intro r R urls uvs Hfit
   wp_start as ⟨Hreq, #Hurls⟩
@@ -54,9 +54,6 @@ theorem rafthttp.setPeerURLsHeader.wp_proof
     iexists hm
     iframe; iframe #
     iframe %Hcan0
-  wp_method_call
-  wp_call
-  (try wp_auto)
   wp_method_call
   wp_call
   (try wp_auto)
@@ -144,8 +141,8 @@ theorem rafthttp.setPeerURLsHeader.wp_proof
       (by unfold maxAddr _root_.Perennial.strings.joinMax etcdURLLenMax; simp)) $$ [Hpu] as Hpu
   · iframe; try iframe #
   (try wp_auto)
-  wp_apply (hSet _ hm R.hdr _ _) $$ [Hhm] as Hhm
-  · iframe; iframe #
+  wp_apply (hSet hm R.hdr _ _) $$ [Hhm] as Hhm
+  · iframe
   (try wp_auto)
   iapply HΦ
   iexists (http.hdrSet R.hdr go!"X-PeerURLs" (go!",".intercalate xs))

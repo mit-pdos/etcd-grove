@@ -82,9 +82,13 @@ theorem membership.computeMemberID.wp_proofOne
     membership.computeMemberID.specOne (GF := GF) (hG := hG) := by
   intro sl u token hfips hplain hlen
   wp_start as #Hsl
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #HbeI := encoding.binary.isInit_access $$ Hbin
+  icases HbeI with ⟨-, #Hbeg, -⟩
   wp_auto
-  wp_apply (hSS peerURLs_ptr (DFrac.own 1) sl [u]) $$ [peerURLs] as %out %ss ⟨peerURLs, Hout, %Hss⟩
-  · iframe; iframe #
+  wp_apply (hSS sl [u]) $$ [] as %out %ss ⟨Hout, %Hss⟩
+  · iframe #
   wp_apply (hSort out ss) $$ [Hout] as %ss' ⟨Hout, %Hperm, %Hsorted⟩
   · iframe; ipureintro; simp [Hss.1]
   have hss : ss = [go!"http://" ++ u.Host'] := by
@@ -113,7 +117,7 @@ theorem membership.computeMemberID.wp_proofOne
     ⟨by decide, by decide, by word⟩).1 $$ Hs
   have hl8 : (subslice (sint.nat (W64 0)) (sint.nat (W64 8)) H).length = 8 := by
     simp only [subslice, List.length_drop, List.length_take]; word
-  wp_apply (hU64 _ (subslice (sint.nat (W64 0)) (sint.nat (W64 8)) H) [] (DFrac.own 1) hl8) $$ [Hs8] as -
+  wp_apply (hU64 _ _ (subslice (sint.nat (W64 0)) (sint.nat (W64 8)) H) [] (DFrac.own 1) hl8) $$ [Hs8] as -
   · rw [List.append_nil]; iframe
   iapply HΦ
   ipureintro

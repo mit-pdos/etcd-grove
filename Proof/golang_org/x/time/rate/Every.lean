@@ -36,7 +36,8 @@ theorem rate.Every.wp_proof
   wp_auto
   wp_if_destruct
   · iapply HΦ; itrivial
-  · wp_apply wp_Seconds $$ [$interval] as %f interval
+  · (try wp_auto)
+    wp_apply wp_Seconds as %f -
     (try wp_auto)
     wp_apply wp_float64_div as %_ -
     (try wp_auto)

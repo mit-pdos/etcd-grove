@@ -289,10 +289,8 @@ theorem getLastSnapshot_release (r : Loc) (li lt si st : w64) (Φ : val → IPro
       (∃ γm, sync.isMutex γm (r.[Raft, go!"raftState"].[raftState, go!"lastLock"]) (lastLockInv r γ rc i)) ∗
       dghostVar rc.names.llb (DFrac.own (1 : Qp).half) (some (li, lt, si, st)) ∗
       (dghostVar rc.names.llb DFrac.discard (none : Option (w64 × w64 × w64 × w64)) -∗ Φ (PairV #si #st)) ⊢
-    WP (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"getLastSnapshot")) (Val #())) {{ Φ }} := by
+    WP (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"getLastSnapshot")) (Val #())) {{ Φ }} := by
   iintro ⟨#Hpkg, #HlastLock, Hllb, HK⟩
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType Raft.ty) (m := go!"getLastSnapshot")]
-  wp_call
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"getLastSnapshot")]
   wp_call
   wp_auto

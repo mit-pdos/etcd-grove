@@ -193,8 +193,13 @@ theorem replica.Replica.ConnectToPeers.wp_proof
       have hsub : subslice (sint.nat (W64 1)) (sint.nat (W64 5))
           ([x0, x1, x2, x3, x4].set 0 (W8 255)) = [x1, x2, x3, x4] ++ [] := rfl
       rw [hsub]
-      wp_apply encoding.binary.wp_LittleEndian_PutUint32 _ [x1, x2, x3, x4] [] me rfl
-        $$ [$Hpkg5 $Hs1] as Hs1
+      ihave #Hbin : isPkgInit (PROP := IProp netDistGF) pkg_id.encoding.binary $$ []
+      · iPkgInit
+      ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+      icases Hinit with ⟨#Hle, -⟩
+      wp_auto
+      wp_apply encoding.binary.wp_littleEndian_PutUint32 _ _ [x1, x2, x3, x4] [] me rfl
+        $$ [$Hs1] as Hs1
       have hl4 : (u32Le me).length = 4 := by simp [u32Le_length]
       ihave Hsl := (ownSlice_slice (W64 1) (W64 5) _ _ (sp.helloBytes me)
           ⟨by decide, by decide, by rw [hsl5]; decide⟩).2 $$ [Hs0 Hs1 Hs2]
@@ -235,7 +240,7 @@ theorem replica.Replica.ConnectToPeers.wp_proof
         · ipureintro; rfl
         iintro %s1 ⟨-, -⟩
         try wp_auto
-        wp_apply replica.wp_Println wp_Println $$ [$Hlg $Hq]
+        wp_apply wp_Println $$ [$Hq]
         wp_for_post
         iframe
         iexists _, _
@@ -292,7 +297,7 @@ theorem replica.Replica.ConnectToPeers.wp_proof
         · ipureintro; rfl
         iintro %s1 ⟨-, -⟩
         try wp_auto
-        wp_apply replica.wp_Printf wp_Printf $$ [$Hlg $Hq]
+        wp_apply wp_Printf $$ [$Hq]
         wp_for_post
         iframe
         iexists _, _
@@ -350,14 +355,14 @@ theorem replica.Replica.ConnectToPeers.wp_proof
   · ipureintro; rfl
   iintro %s1 ⟨-, -⟩
   try wp_auto
-  wp_apply replica.wp_Printf wp_Printf $$ [$Hlg $Hq]
+  wp_apply wp_Printf $$ [$Hq]
   try wp_auto
   wp_apply wp_slice_literal (V := GoInterface)
   isplitr
   · ipureintro; rfl
   iintro %s2 ⟨-, -⟩
   try wp_auto
-  wp_apply replica.wp_Printf wp_Printf $$ [$Hlg $Hq]
+  wp_apply wp_Printf $$ [$Hq]
   try wp_auto
   -- the slots back
   ihave Hall := (replica.range_split3

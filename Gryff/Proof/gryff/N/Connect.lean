@@ -545,7 +545,10 @@ theorem genericsmr.Replica.ConnectToPeers.wp_proof [HasExt reflectExt] (γ : Gry
   · iintro !>; rw [set_two]
     iapply (logArgs_of_wf _ (.cons_int _ _ _ (.int32 _) (.cons_int _ _ _ (.int _) .nil)))
   rw [show bb = bb ++ [] from (List.append_nil bb).symm]
-  wp_apply encoding.binary.wp_LittleEndian_PutUint32 _ bb [] _ Hbb $$ [$Hbin $Hb] as Hb
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
+  wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint32 _ _ bb [] _ Hbb $$ [$Hb] as Hb
   rw [show rid32 k ||| W32 2147483648 = peerHs k from rfl, List.append_nil]
   iunfold connEnd at Hend
   icases Hend with ⟨Hsend, Hrecv⟩

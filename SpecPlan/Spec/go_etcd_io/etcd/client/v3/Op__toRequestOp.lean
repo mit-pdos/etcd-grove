@@ -37,10 +37,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `op.toRequestOp()`: its `RequestOp`, owned (premise: no zero `Op` at any depth). -/
 def Op.toRequestOp.spec : Prop :=
-  ∀ (opp : Loc) (op : go_etcd_io.etcd.client.v3.Op) (o : OpM) (dq : DFrac) (r : RequestOp),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ opp ↦{dq} op ∗ opAt op o ∗ ⌜o.toReqOp = some r ∧ o.emptyEnd = false⌝ }}
-    (App (Val (opp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Op.ty @!! go!"toRequestOp")) (Val #()))
-  {{ (p : Loc), RET #p; opp ↦{dq} op ∗ requestOpOwn p (DFrac.own 1) r }}
+  ∀ (op : go_etcd_io.etcd.client.v3.Op) (o : OpM) (r : RequestOp),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ opAt op o ∗ ⌜o.toReqOp = some r ∧ o.emptyEnd = false⌝ }}
+    (App (Val (op @!! go_etcd_io.etcd.client.v3.Op.ty @!! go!"toRequestOp")) (Val #()))
+  {{ (p : Loc), RET #p; requestOpOwn p (DFrac.own 1) r }}
 
 end spec
 

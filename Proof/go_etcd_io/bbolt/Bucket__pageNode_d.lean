@@ -52,8 +52,6 @@ theorem Bucket.pageNode_d.wp_proofQ (hpage : Tx.page.spec (GF := GF) (hG := hG))
   simp only [objOwn]
   icases Hb with ⟨HIB, Htx, Hbks, Hpage, Hroot, Hnodes, Hib, Hnm, Hbm, Hpo⟩
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply hRP $$ [Hib] as Hib
   · iexact Hib
   rw [decide_eq_false h0]

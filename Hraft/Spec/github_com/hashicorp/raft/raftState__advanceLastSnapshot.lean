@@ -21,7 +21,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
-/-- `(*raftState).advanceLastSnapshot(si, st)`: Called through `*Raft` (promoted). Under `lastLock`,
+/-- `(*raftState).advanceLastSnapshot(si, st)`: On the `raftState` that the `*Raft` `r` embeds. Under `lastLock`,
 stores `(si, st)` as the last snapshot if `si` is above the stored index (else nothing), given
 `lastLockInv`'s facts for it (as `setLastSnapshot`). -/
 abbrev github_com.hashicorp.raft.raftState.advanceLastSnapshot.spec : Prop :=
@@ -30,7 +30,7 @@ abbrev github_com.hashicorp.raft.raftState.advanceLastSnapshot.spec : Prop :=
      (⌜si = W64 0⌝ ∨ ∃ e : Entry, CIdx γ (uint.nat si) e ∗ ⌜e.term = uint.nat st⌝ ∗
        applLb rc (uint.nat si) ∗
        (durLb γ i (uint.nat si) ∨ snapFollow γ i (uint.nat si) (uint.nat st))) }}
-    (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"advanceLastSnapshot")) (Val #si)) (Val #st))
+    (App (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"advanceLastSnapshot")) (Val #si)) (Val #st))
   {{ RET #(); True }}
 
 end spec

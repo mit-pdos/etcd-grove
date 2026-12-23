@@ -138,8 +138,6 @@ theorem State.CommitRecOf.wp_proof
         wp_apply wp_rt rp2 rq t $$ [Hrp2] as %wt2 %Hwt2
         · iframe Hrp2; ipureintro; exact ht
         wpx
-        wp_method_call
-        try wp_auto
         wp_apply wp_tlg g.LedLog' s.ledLog wt2 ll $$ [HLedLog] as %u #Hu
         · iframe HLedLog; ipureintro; rw [Hwt2]; exact hll
         wpx
@@ -238,8 +236,6 @@ theorem State.CommitRecOf.wp_proof
           wp_apply wp_rt rp2 rq t $$ [Hrp2] as %wt2 %Hwt2
           · iframe Hrp2; ipureintro; exact ht
           wpx
-          wp_method_call
-          try wp_auto
           wp_apply wp_tlg g.LedLog' s.ledLog wt2 ll $$ [HLedLog] as %u #Hu
           · iframe HLedLog; ipureintro; rw [Hwt2]; exact hll
           wpx
@@ -350,8 +346,6 @@ theorem State.CommitRecOf.wp_proof
             have hgT : sint.Z gr.Term' = rr.term := Hgrv.2.2.1
             have hgC : sint.Z gr.Commit' = rr.commit := Hgrv.2.2.2.2.2.2.2.1
             wpx
-            wp_method_call
-            try wp_auto
             wp_apply wp_tlg g.LedLog' s.ledLog gr.Term' ll $$ [HLedLog] as %u #Hu
             · iframe HLedLog; ipureintro; rw [hgT]; exact hll
             wpx
@@ -403,8 +397,6 @@ theorem State.CommitRecOf.wp_proof
     wp_if_destruct
     · simp only [beq_self_eq_true, ite_true] at hr
       wpx
-      wp_method_call
-      try wp_auto
       wp_apply wp_has g.Ready' s.ready n $$ [HReady]
       · iexact HReady
       wpx
@@ -665,8 +657,6 @@ theorem State.CommitRecOf.wp_proof
       wp_if_destruct
       · simp only [beq_self_eq_true, pure_ok, andM_ok_true] at hr
         wpx
-        wp_method_call
-        try wp_auto
         wp_apply wp_has g.Ready' s.ready n $$ [HReady]
         · iexact HReady
         generalize hrd : s.ready.has n = rd at hr ⊢

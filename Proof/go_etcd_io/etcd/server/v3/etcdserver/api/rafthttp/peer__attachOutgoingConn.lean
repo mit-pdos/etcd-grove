@@ -53,8 +53,6 @@ theorem rafthttp.peer.attachOutgoingConn.wp_proof
       icases Hclr with ⟨%ci, %Hci, Hclr⟩
       subst Hci
       (try wp_auto)
-      rw [method_unfold (t := go.GoType.PointerType rafthttp.outgoingConn.ty) (m := go!"Close")]
-      (try wp_auto)
       wp_apply Hclr $$ [$HQ]
       iintro %_
       (try wp_auto)

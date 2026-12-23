@@ -36,8 +36,10 @@ theorem schema.trimToMinor.wp_proof
   ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
   · iPkgInit
   wp_auto
-  wp_apply hMaj $$ [$ver] as ver
-  wp_apply hMin $$ [$ver] as ver
+  wp_apply hMaj
+  (try wp_auto)
+  wp_apply hMin
+  (try wp_auto)
   wp_apply hNew as %v ⟨%Hv, %o, #Hx⟩
   (try wp_auto)
   iapply HΦ; itrivial

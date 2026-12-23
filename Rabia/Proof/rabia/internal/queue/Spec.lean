@@ -73,12 +73,13 @@ abbrev heapPop.spec : Prop :=
   {{ (v : ConsensusObj), RET #(interface.mkOk ConsensusObj.ty #v);
       ∃ o xs', ⌜(o :: xs').Perm xs⌝ ∗ objRep v o ∗ pqOwn q xs' }}
 
-/-- `q.Len()` (read through `c.Queue.Len()` by `QPop`). -/
+/-- `pq.Len()` on the queue's slice `sl` (`QPop` calls it on `c.Queue`, `container/heap` on the
+`*PQueue` it is given): the slice's length. -/
 abbrev PQueue.Len.spec : Prop :=
-  ∀ (q : Loc) (xs : List ObjV) (sl : GoSlice),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.queue ∗ pqOwn q xs }}
-    (App (Val (q @!! go.GoType.PointerType PQueue.ty @!! go!"Len")) (Val #()))
-  {{ RET #(W64 xs.length); pqOwn q xs }}
+  ∀ (sl : GoSlice),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.queue }}
+    (App (Val (sl @!! PQueue.ty @!! go!"Len")) (Val #()))
+  {{ RET #sl.len; True }}
 
 end spec
 

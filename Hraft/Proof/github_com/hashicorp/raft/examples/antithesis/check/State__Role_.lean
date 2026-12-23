@@ -54,8 +54,6 @@ theorem State.Role_.wp_proof (wp_Has : Set.Has.spec (GF := GF) (hG := hG))
   iNamed Hf
   iStructNamed Hp
   wp_auto
-  rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
-  try wp_auto
   wp_apply wp_Has g.Ready' s.ready n $$ [HReady]
   · iexact HReady
   unfold State.role_ at hr
@@ -102,8 +100,6 @@ theorem State.Role_.wp_proof (wp_Has : Set.Has.spec (GF := GF) (hG := hG))
   try wp_auto
   wp_if_destruct
   · simp only [beq_self_eq_true, ite_true] at hr
-    try wp_auto
-    rw [github_com.hashicorp.raft.examples.antithesis.check.Set.TypeAssumptions.ptr_Has_unfold.method_unfold]
     try wp_auto
     wp_apply wp_Has g.Tn' s.tn n $$ [HTn]
     · iexact HTn

@@ -464,9 +464,6 @@ theorem checkSingle.wp_proof
         simp only [slotLoc]
         wp_auto
         ihave HG := HG $$ He
-        rw [method_unfold (t := go.GoType.PointerType bitset.ty) (m := go!"set")]
-        wp_call
-        wp_auto
         have hyb : uint.nat (W64 y) / 64 < ws.length := by
           rw [Hws1, show uint.nat (W64 y) = y by word]; exact bsChunks_gt _ _ hy
         wp_apply wp_set lsl ws (W64 y) hyb $$ [Hlin] as Hlin
@@ -495,9 +492,6 @@ theorem checkSingle.wp_proof
           by_cases hiy : i = y <;> simp [hiy]
         cases hit
         · -- not in the cache: push
-          wp_auto
-          rw [method_unfold (t := go.GoType.PointerType bitset.ty) (m := go!"clone")]
-          wp_call
           wp_auto
           wp_apply wp_clone lsl (bsSet ws (W64 y)) (DFrac.own 1) $$ [Hlin] as %lin2 ⟨Hlin, Hlin2⟩
           · iframe
@@ -595,9 +589,6 @@ theorem checkSingle.wp_proof
           simp only [slotLoc]
           wp_auto
           ihave HG := HG $$ He
-          rw [method_unfold (t := go.GoType.PointerType bitset.ty) (m := go!"clear")]
-          wp_call
-          wp_auto
           have hyb' : uint.nat (W64 y) / 64 < (bsSet ws (W64 y)).length := by rw [bsSet_length]; exact hyb
           wp_apply wp_clear lsl (bsSet ws (W64 y)) (W64 y) hyb' $$ [Hlin] as Hlin
           · iframe
@@ -799,9 +790,6 @@ theorem checkSingle.wp_proof
       wp_auto
       ihave HG := HG $$ Hc
       -- `linearized.clear(uint(entry.id))`
-      rw [method_unfold (t := go.GoType.PointerType bitset.ty) (m := go!"clear")]
-      wp_call
-      wp_auto
       have hfb : uint.nat (W64 f.id) / 64 < ws.length := by
         rw [Hws1, show uint.nat (W64 f.id) = f.id by word]; exact bsChunks_gt _ _ hfid
       wp_apply wp_clear lsl ws (W64 f.id) hfb $$ [Hlin] as Hlin

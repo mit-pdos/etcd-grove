@@ -1,8 +1,7 @@
 /-
 The trust boundary of `reflect.Value.Addr` (see its spec).
 (etcd-grove#94 pinP, 2026-12-16) Perennial pins the method table entry to an `opaque` body
-(`Perennial/TrustedCode/reflect.lean`, goose `trusted`; `Value.TypeAssumptions.Addr_unfold`, and goose's
-`ptr_Addr_unfold` wrapper, which loads the receiver and resolves `Value`'s `Addr`): the axiom is
+(`Perennial/TrustedCode/reflect.lean`, goose `trusted`; `Value.TypeAssumptions.Addr_unfold`): the axiom is
 `reflect.Value.Addr.implOk`, of that body, with the model witness `reflect.Value.Addr.implOk_witness`
 (`ValueOf` of the `Value`'s `ptr`, in the model's own `reflect`), and `reflect.Value.Addr.wp_proof` is a
 theorem from it. Until then the axiom was `reflect.Value.Addr.wp_proof` over the names-only entry.
@@ -79,16 +78,14 @@ variable [package_sem : _root_.Perennial.reflect.Assumptions]
 /-- `reflect.Value.Addr.spec` from the axiom on the body `reflect.Assumptions` pin the entry to. -/
 theorem reflect.Value.Addr.wp_proof [HasExt reflectExt] :
     reflect.Value.Addr.spec (GF := GF) (hG := hG) := by
-  intro vp dq v T p
-  wp_start as ⟨Hvp, %Hel⟩
-  wp_auto
+  intro v T p
+  iintro %Φ ⟨#Hpkg, %Hel⟩ HΦ
   rw [method_unfold]
   wp_pures
   wp_apply (reflect.Value.Addr.implOk v T p) $$ [$Hpkg]
   · ipureintro; exact Hel
   iintro %w %Hw
   iapply HΦ
-  iframe
   ipureintro
   exact Hw
 

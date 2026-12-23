@@ -60,7 +60,7 @@ theorem store.stateFromEtcdResponse.wp_proof
   ihave #Psg : isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage $$ []
   · iPkgInit
   (try wp_auto)
-  wp_apply +noauto wp_Addr v_ptr (DFrac.own 1) v c.S.objTy p $$ [$v] as %w ⟨Hvp, %Hw⟩
+  wp_apply +noauto wp_Addr v c.S.objTy p $$ [] as %w %Hw
   · iframe #
     ipureintro; exact Hv
   wp_apply wp_Interface w c.S.objTy p $$ []
@@ -69,7 +69,7 @@ theorem store.stateFromEtcdResponse.wp_proof
   obtain ⟨hObj, hUns, -⟩ := Hty
   simp only [hUns, Bool.false_eq_true, ↓reduceIte]
   (try wp_auto)
-  wp_apply wp_Type v_ptr (DFrac.own 1) v c.S.objTy p $$ [$Hvp] as %rt ⟨Hvp, %Hrt⟩
+  wp_apply wp_Type v c.S.objTy p $$ [] as %rt %Hrt
   · iframe #
     ipureintro; exact Hv
   (try wp_auto)

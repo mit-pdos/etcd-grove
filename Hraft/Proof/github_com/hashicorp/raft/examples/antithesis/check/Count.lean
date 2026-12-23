@@ -58,8 +58,6 @@ theorem Count.wp_proof (wp_Equal : Fact.Equal.spec (GF := GF) (hG := hG)) :
       · iexact Hgs
       ipureintro; exact Hy
     try wp_auto
-    rw [github_com.hashicorp.raft.examples.antithesis.check.Fact.TypeAssumptions.ptr_Equal_unfold.method_unfold]
-    try wp_auto
     wp_apply wp_Equal $$ [HyM Hm]
     · iframe HyM Hm
     iintro -

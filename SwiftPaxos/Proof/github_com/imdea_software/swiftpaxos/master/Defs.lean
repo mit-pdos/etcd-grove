@@ -296,34 +296,4 @@ theorem master.lists_read (m : Loc) (γm : GName) (N : Nat) (nl al pl : GoSlice)
 
 end defs
 
-section logger
-variable [go_gctx : GoGlobalContext]
-variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwCfg]
-variable [master.Assumptions] [dlog.Assumptions]
-
-/-- The promoted `m.Printf(...)` (the embedded quiet logger's). -/
-theorem master.wp_Printf (wp_Printf : dlog.Logger.Printf.spec (GF := netDistGF) (hG := hG))
-    (m lg : Loc) (f : GoString) (sl : GoSlice) :
-    {{ master.fld m go!"Logger" ↦□ lg ∗ dlog.quiet (GF := netDistGF) lg }}
-      (App (App (Val #(methods (go.GoType.PointerType master.Master.ty) go!"Printf" #m)) (Val #f))
-        (Val #sl))
-    {{ RET #(); True }} := by
-  wp_start as ⟨#Hlg, #Hq⟩
-  wp_auto
-  wp_apply wp_Printf $$ [$Hq]
-  wp_end
-
-/-- The promoted `m.Fatal(...)` (the embedded quiet logger's: it returns). -/
-theorem master.wp_Fatal (wp_Fatal : dlog.Logger.Fatal.spec (GF := netDistGF) (hG := hG))
-    (m lg : Loc) (sl : GoSlice) :
-    {{ master.fld m go!"Logger" ↦□ lg ∗ dlog.quiet (GF := netDistGF) lg }}
-      (App (Val #(methods (go.GoType.PointerType master.Master.ty) go!"Fatal" #m)) (Val #sl))
-    {{ RET #(); True }} := by
-  wp_start as ⟨#Hlg, #Hq⟩
-  wp_auto
-  wp_apply wp_Fatal $$ [$Hq]
-  wp_end
-
-end logger
-
 end Perennial.github_com.imdea_software.swiftpaxos

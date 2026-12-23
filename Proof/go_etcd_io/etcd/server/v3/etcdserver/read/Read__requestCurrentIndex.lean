@@ -108,6 +108,10 @@ theorem read.Read.requestCurrentIndex.wp_proof [ExtSemantics clockExt] [ClockSem
     read.Read.requestCurrentIndex.spec (GF := GF) (hG := hG) := by
   intro r γr RQ LR NR lcn n Qr F
   wp_start as ⟨#Hpre, HLR, #HNRu, #Hlcn, #Hc, #HRA⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #HbeI := encoding.binary.isInit_access $$ Hbin
+  icases HbeI with ⟨-, #Hbeg, -⟩
   ihave #Hpre' := Hpre
   iunfold isReadLoopPre at Hpre'
   icases Hpre' with ⟨%srv, %rf, %wc, %γw, #Hsf, #Hsrv, #Hrf, #Hraft, -, -, -, -, -, -, #Hmint⟩
@@ -234,7 +238,7 @@ theorem read.Read.requestCurrentIndex.wp_proof [ExtSemantics clockExt] [ClockSem
       wp_if_destruct
       rotate_left
       · exfalso; apply Hif; word
-      wp_apply encoding.binary.wp_BigEndian_Uint64 rs.RequestCtx' bs DFrac.discard [] Hbl $$ [] as -
+      wp_apply encoding.binary.wp_bigEndian_Uint64 _ rs.RequestCtx' bs [] DFrac.discard Hbl $$ [] as -
       · simp only [List.append_nil]; iexact Hbs
       wp_apply wp_map_lookup2 go.uint64 (go.StructType []) mref m (leToU64 bs.reverse) _ $$ [$Hm] as Hm
       cases hk : m !! leToU64 bs.reverse with

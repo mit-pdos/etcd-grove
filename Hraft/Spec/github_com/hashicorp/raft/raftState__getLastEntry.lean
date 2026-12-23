@@ -2,7 +2,7 @@
 Ported from dsverify-lab examples/hraft/proof/HrVerify/Spec/github_com/hashicorp/raft/raftState__getLastEntry.lean (241f27e).
 -/
 /-
-`raft.(*raftState).getLastEntry`'s spec (raft-internal interface, notes/raft-iface.md). Called through `*Raft` (promoted). No snapshot: the last log entry's index and term.
+`raft.(*raftState).getLastEntry`'s spec (raft-internal interface, notes/raft-iface.md). On the `raftState` that the `*Raft` `r` embeds. No snapshot: the last log entry's index and term.
 -/
 module
 
@@ -24,7 +24,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
-/-- `(*raftState).getLastEntry`: Called through `*Raft` (promoted), by the main goroutine. The last log
+/-- `(*raftState).getLastEntry`: On the `raftState` that the `*Raft` `r` embeds, by the main goroutine. The last log
 entry's index and term: (stage 3, review T1-1) the last snapshot is at most the last log index (it is
 durable at `i`, or at most `lastApplied`, and `lastApplied ≤ dur ≤ |log|`), so the `max` returns the
 log's. -/
@@ -33,7 +33,7 @@ abbrev github_com.hashicorp.raft.raftState.getLastEntry.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗ srvV rc s ∗
      monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ ⌜a ≤ s.dur.1⌝ }}
-    (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"getLastEntry")) (Val #()))
+    (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"getLastEntry")) (Val #()))
   {{ (x y : w64), RET (PairV #x #y); ⌜uint.nat x = s.log.length ∧ uint.nat y = lastTerm s.log⌝ ∗
       ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗ srvV rc s ∗
       monoNatAuthOwn rc.dur.applied (1 : Qp).half a }}

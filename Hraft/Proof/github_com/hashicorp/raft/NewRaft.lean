@@ -392,8 +392,6 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   unfold Follower
   wp_auto
   wp_apply Raft.setLeader.wp_proofInit $$ [$HllIs $HllSt $leaderAddr $leaderID] as ⟨HllSt, leaderAddr, leaderID⟩
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType Raft.ty) (m := go!"getState")]
-  wp_call
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"getState")]
   wp_call
   wp_auto
@@ -507,8 +505,6 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     · ileft; ipureintro; rfl
     iright; iexact Hllb'
   -- r.setLastLog(lastLog.Index, lastLog.Term), inlined (the fields pinned)
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType Raft.ty) (m := go!"setLastLog")]
-  wp_call
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"setLastLog")]
   wp_call
   wp_auto
@@ -599,7 +595,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   iframe Hnc
   imodintro
   -- fix 2: the latest snapshot
-  wp_bind (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"getLastSnapshot")) (Val #()))
+  wp_bind (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"getLastSnapshot")) (Val #()))
   iapply (getLastSnapshot_pinned (GF := GF) γ rc' i r lv.Index' lv.Term' (latIdxW X.lat) (latTermW X.lat))
   iframe Hllb
   iframe #
@@ -979,7 +975,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
           iintro %v ⟨Htok, %hv, %s', %hi', %a, Hpw, Hsv, HstV, Hpend, Hcomp, Happ, %ha, %Hs', Hboot⟩
           subst hv
           wp_auto
-          wp_bind (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setLastLog")) _) _)
+          wp_bind (App (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"setLastLog")) _) _)
           iapply (setLastLog_pinned (GF := GF) γ rc' i r lv.Index' lv.Term' m.Index' m.Term' m.Index' m.Term')
           iframe Hllb Hgll
           iframe #
@@ -1012,7 +1008,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   -- fix 4: lastLog raised to the snapshot's last entry when below
   iunfold fixPost at Hfix
   icases Hfix with ⟨%s1, %A1, %lv1, %c1, Hboot, Hsv, Hpend, Hpw, HstV, Hcomp, Happ, Hllb, Hgll, lastLog, %Hf1⟩
-  wp_bind (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"getLastSnapshot")) (Val #()))
+  wp_bind (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"getLastSnapshot")) (Val #()))
   iapply (getLastSnapshot_pinned (GF := GF) γ rc' i r lv1.Index' lv1.Term' (latIdxW X.lat) (latTermW X.lat))
   iframe Hllb
   iframe #
@@ -1031,7 +1027,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
         · exfalso; rw [← latIdxW_nat] at h; word
         · exact h
       try wp_auto
-      wp_bind (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setLastLog")) _) _)
+      wp_bind (App (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"setLastLog")) _) _)
       iapply (setLastLog_pinned (GF := GF) γ rc' i r lv1.Index' lv1.Term' (latIdxW X.lat) (latTermW X.lat)
         (latIdxW X.lat) (latTermW X.lat))
       iframe Hllb Hgll
@@ -1308,7 +1304,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   ihave Hsv : (srvVP rc' { s1 with cidx := k } none none : IProp GF) $$ [Hsv]
   · unfold srvVP; iunfold srvV at Hsv; iexact Hsv
   -- the last use of `lastLock` before `isRaft`: its pin discarded
-  wp_bind (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"getLastSnapshot")) (Val #()))
+  wp_bind (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"getLastSnapshot")) (Val #()))
   iapply (getLastSnapshot_release (GF := GF) γ rc' i r lv1.Index' lv1.Term' (latIdxW X.lat) (latTermW X.lat))
   iframe Hllb
   iframe #

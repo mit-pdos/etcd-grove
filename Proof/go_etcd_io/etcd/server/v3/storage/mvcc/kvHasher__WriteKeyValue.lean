@@ -42,9 +42,7 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
   · iPkgInit
   wp_auto
   wp_apply (hBR key r rest dk hrest hr1 hr2) $$ [$Hkey] as Hkey
-  -- `upper.GreaterThan(kr)`: the pointer wrapper, then the value method
-  rw [method_unfold (t := go.GoType.PointerType Revision.ty) (m := go!"GreaterThan")]
-  wp_auto
+  -- `upper.GreaterThan(kr)`
   wp_apply hGT
   cases hgU : (mvcc.revOf ({ Main' := h.revision' + W64 1, Sub' := 0 } : Revision)).gt (mvcc.revOf (mvcc.revVal r))
   · -- not above the hasher's revision: skipped
@@ -58,8 +56,6 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
     ipureintro; exact Hhash
   wp_auto
   wp_apply (hBK key r rest dk hrest hr1 hr2) $$ [$Hkey] as Hkey
-  rw [method_unfold (t := go.GoType.PointerType Revision.ty) (m := go!"GreaterThan")]
-  wp_auto
   wp_apply hGT
   generalize hgL : (mvcc.revOf ({ Main' := h.compactRevision' + W64 1, Sub' := 0 } : Revision)).gt
     (mvcc.revOf (mvcc.revVal r)) = g

@@ -89,9 +89,6 @@ theorem client.Client.dialMaster.wp_proof
       · ipureintro; rfl
       iintro %sl ⟨-, -⟩
       wp_auto
-      wp_method_call
-      wp_call
-      wp_auto
       wp_apply wp_Println $$ Hq
       wp_for_post
       iframe

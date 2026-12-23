@@ -2,7 +2,7 @@
 Ported from dsverify-lab examples/hraft/proof/HrVerify/Spec/github_com/hashicorp/raft/raftState__setLastApplied.lean (241f27e).
 -/
 /-
-`raft.(*raftState).setLastApplied`'s spec (raft-internal interface, notes/raft-iface.md). Called through `*Raft` (promoted), by the main goroutine.
+`raft.(*raftState).setLastApplied`'s spec (raft-internal interface, notes/raft-iface.md). On the `raftState` that the `*Raft` `r` embeds, by the main goroutine.
 -/
 module
 
@@ -24,7 +24,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
-/-- `(*raftState).setLastApplied(x)`: Called through `*Raft` (promoted), by the main goroutine.
+/-- `(*raftState).setLastApplied(x)`: On the `raftState` that the `*Raft` `r` embeds, by the main goroutine.
 (Stage 3, check N3) Logically atomic in the holder's half of `lastApplied`'s authority (a
 `mono_nat`, `x` not below it), committed at the atomic store: `processLogs` passes its own half; the
 install's update opens `snapCell`, takes the half lent there and ends the pending record. -/
@@ -35,7 +35,7 @@ abbrev github_com.hashicorp.raft.raftState.setLastApplied.spec : Prop :=
     (|NC={⊤ ∖ ↑appliedN, ∅}=> ▷ ∃ a : Nat, monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
       ⌜a ≤ uint.nat x⌝ ∗
       (monoNatAuthOwn rc.dur.applied (1 : Qp).half (uint.nat x) ={∅, ⊤ ∖ ↑appliedN}=∗ Φ #())) -∗
-    WP (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setLastApplied")) (Val #x)) {{ Φ }}
+    WP (App (Val (r.[Raft, go!"raftState"] @!! go.GoType.PointerType raftState.ty @!! go!"setLastApplied")) (Val #x)) {{ Φ }}
 
 end spec
 

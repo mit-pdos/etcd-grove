@@ -29,11 +29,10 @@ variable [package_sem : go_etcd_io.raft.v3.confchange.Assumptions]
 
 /-- (internal) The zero configuration, a `nil` map, and `e`. -/
 def Changer.err.spec : Prop :=
-  ∀ (p : Loc) (dqp : DFrac) (chg : go_etcd_io.raft.v3.confchange.Changer) (e : GoInterface),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dqp} chg }}
-    (App (Val (p @!! go.GoType.PointerType go_etcd_io.raft.v3.confchange.Changer.ty @!! go!"go.etcd.io/raft/v3/confchange.err")) (Val #e))
-  {{ RET (PairV (PairV #(zero_val go_etcd_io.raft.v3.tracker.Config) #map.nil) #e);
-      p ↦{dqp} chg }}
+  ∀ (chg : go_etcd_io.raft.v3.confchange.Changer) (e : GoInterface),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange }}
+    (App (Val (chg @!! go_etcd_io.raft.v3.confchange.Changer.ty @!! go!"go.etcd.io/raft/v3/confchange.err")) (Val #e))
+  {{ RET (PairV (PairV #(zero_val go_etcd_io.raft.v3.tracker.Config) #map.nil) #e); True }}
 
 end spec
 end ConfChange

@@ -42,18 +42,6 @@ instance leaseItem_safeMapKey (k : LeaseItem) : SafeMapKey (GF := GF) LeaseItem.
     rw [show decide (k.Key' = k'.Key') = decide (k = k') by cases k; cases k'; simp]
     iapply HΦ
 
-/-- `(*Time).Before` on a fractional points-to (2026-10-13, unit 9: the queue's `Less` reads the
-items' times at the lock's share; Perennial's `Time.wp_ptr_Before` takes the whole). -/
-theorem Time.wp_ptr_Before_dq (l : Loc) (t u : _root_.Perennial.time.Time) (dq : DFrac) :
-    {{ (l ↦{dq} t : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType _root_.Perennial.time.Time.ty @!! go!"Before"))
-        (Val #u))
-    {{ (b : Bool), RET #b; l ↦{dq} t }} := by
-  wp_start as Hl
-  wp_auto
-  wp_apply _root_.Perennial.time.Time.wp_Before
-  iapply HΦ $$ Hl
-
 /-- Two halves of a points-to agree and make the whole. -/
 theorem ptsto_halves_combine {V : Type} [TypedPointsto (GF := GF) V] (l : Loc) (v w : V) :
     typedPointsto (GF := GF) l v (DFrac.own (1 : Qp).half) ∗

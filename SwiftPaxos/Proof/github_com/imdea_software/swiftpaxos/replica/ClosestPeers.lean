@@ -637,7 +637,7 @@ theorem replica.Replica.ComputeClosestPeers.wp_proof
         · ipureintro; rfl
         iintro %s1 ⟨-, -⟩
         try wp_auto
-        wp_apply replica.wp_Println wp_Println $$ [$Hlg $Hquiet]
+        wp_apply wp_Println $$ [$Hquiet]
         try wp_auto
         rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨hk0, by omega⟩)]
         wp_apply wp_store_slice_index _ _ _ _ $$ [Hss] as Hss

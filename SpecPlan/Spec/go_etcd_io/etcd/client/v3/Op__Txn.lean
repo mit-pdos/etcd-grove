@@ -34,11 +34,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `op.Txn()`: the comparisons, the `Then` and the `Else` operations (read-only). -/
 def Op.Txn.spec : Prop :=
-  ∀ (opp : Loc) (op : go_etcd_io.etcd.client.v3.Op) (o : OpM) (dq : DFrac),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ opp ↦{dq} op ∗ opAt op o }}
-    (App (Val (opp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Op.ty @!! go!"Txn")) (Val #()))
-  {{ (cs ts es : GoSlice), RET (PairV (PairV #cs #ts) #es); opp ↦{dq} op ∗
-      cmpsAt cs o.cmps ∗ opsAt ts o.thenOps ∗ opsAt es o.elseOps }}
+  ∀ (op : go_etcd_io.etcd.client.v3.Op) (o : OpM),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ opAt op o }}
+    (App (Val (op @!! go_etcd_io.etcd.client.v3.Op.ty @!! go!"Txn")) (Val #()))
+  {{ (cs ts es : GoSlice), RET (PairV (PairV #cs #ts) #es); cmpsAt cs o.cmps ∗ opsAt ts o.thenOps ∗ opsAt es o.elseOps }}
 
 end spec
 
