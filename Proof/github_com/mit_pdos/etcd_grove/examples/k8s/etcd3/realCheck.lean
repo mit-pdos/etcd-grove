@@ -171,8 +171,6 @@ local macro "rc_tail" os2:term:max lin2:term:max : tactic => `(tactic| (
       have hresp : w.Response' = ⟨w.Response'.Events', GoInterface.nil⟩ := by
         rw [← hkv.2.2.2]
       rw [hresp]
-      wp_method_call
-      wp_auto
       wp_apply wp_ValidateWatch rp R v.1 w.Request' w.Response'.Events' _ hwin hwv $$ [Hrp Hwq Hev]
         as %err %herr
       · iframe Hrp Hwq Hev

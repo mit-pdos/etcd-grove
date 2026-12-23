@@ -14,6 +14,7 @@ The proof of `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/compactor/check.l
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.InvClientNewResult
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.compactor.check
 public import Spec.k8s_io.apiserver.pkg.storage.etcd3.compactor__CompactRevision
 public import Spec.k8s_io.apiserver.pkg.storage.etcd3.compactor__Stop
@@ -99,6 +100,7 @@ theorem check.wp_proof
     check.spec (GF := GF) (hG := hG) := by
   intro _ cl ms V γr γk γ c cl' γc hsame
   wp_start as ⟨Hlt, #Hcl, #Hone, #Hregs, #Hst, #Hko, #Hinv, #Hkvi, #Hc, #H0⟩
+  ihave ⟨%api, #HclKV, #HkvObj⟩ := EtcdGrove.isNewClient_kv cl _ V $$ Hcl
   rw [show github_com.mit_pdos.etcd_grove.examples.k8s.compactor.compactRevKey = #k8s.compactRevKey
     from rfl]
   ihave #Pe3 : isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 $$ []
@@ -181,7 +183,7 @@ theorem check.wp_proof
     (try wp_auto)
     ihave #Haus := readAus_check ms γk hsame γ (sint.Z r).toNat $$ [Hinv Hrlb]
     · iframe #
-    wp_apply (h_client_Get_st cl ms V ctx cd k8s.compactRevKey slice.nil
+    wp_apply (h_client_Get_st api ms ctx cd k8s.compactRevKey slice.nil
         (checkQ γk (sint.Z r).toNat)
         (opSizeOk_opGetModel (K := 15) (E := 0) (V := 0) (optsKeep_nil _ _ _) (by decide)
           (by decide))) $$ [$Hlt] as %resp %err ⟨Hlt, Hout⟩
@@ -265,7 +267,7 @@ theorem check.wp_proof
       (try wp_auto)
       ihave #Haus2 := readAus_check ms γk hsame γ (sint.Z v).toNat $$ [Hinv Hclb]
       · iframe #
-      wp_apply (h_client_Get_st cl ms V ctx2 cd2 k8s.compactRevKey slice.nil
+      wp_apply (h_client_Get_st api ms ctx2 cd2 k8s.compactRevKey slice.nil
           (checkQ γk (sint.Z v).toNat)
           (opSizeOk_opGetModel (K := 15) (E := 0) (V := 0) (optsKeep_nil _ _ _) (by decide)
             (by decide))) $$ [$Hlt] as %resp2 %err3 ⟨Hlt, Hout2⟩

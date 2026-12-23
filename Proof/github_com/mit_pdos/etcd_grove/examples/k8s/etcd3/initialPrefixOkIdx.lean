@@ -77,8 +77,6 @@ theorem initialPrefixOkIdx.wp_proof
       have hr1 : uint.nat (rr + W64 1) = uint.nat rr + 1 := by rw [Hstrv] at hle; word
       have hsnoc := range'_any_snoc (prefAt x (ws.map wevOf).length (ws.map wevOf) g.st)
         (max (uint.nat req) 1) (uint.nat rr) Hr.1
-      wp_method_call
-      (try wp_auto)
       wp_apply wp_at $$ [$Hv] as %sh #Hsh
       · ipureintro; exact Hhl
       (try wp_auto)

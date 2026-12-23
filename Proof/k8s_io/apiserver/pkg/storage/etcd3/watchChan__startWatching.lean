@@ -689,7 +689,8 @@ theorem watchChan.startWatching.wp_proof
   icases Hra' with ⟨#Hkr, -⟩
   obtain ⟨hrw, hnp, hsz, hnorm, hkey, hre, hpk, hfp, hfd⟩ := startOp_facts kp recur (r1 + W64 1) hkp hkpl
   have hrev1 : 1 ≤ sint.Z (r1 + W64 1) := by have := Hr1.2; word
-  wp_apply (client_Watch_field c.cl w γk ctx (kCdw γ cd) wom kp osl (startOps recur (r1 + W64 1)) (r1 + W64 1)
+  wp_auto
+  wp_apply (client_Watch_field w γk ctx (kCdw γ cd) wom kp osl (startOps recur (r1 + W64 1)) (r1 + W64 1)
       (Q 0)) $$ [] as %wch %γw ⟨%γ', %Rw, %Ew, -, #Hwsp, #HEw, Hcons, #Hcur0⟩
   · iunfold kvReadAu at Hkr
     iunfold kvAu at Hkr
