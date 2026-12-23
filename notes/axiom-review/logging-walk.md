@@ -196,7 +196,7 @@ Recommendation: keep only the new statements.
   where the derivation stopped.
 - **Upamanyu's question** stays at `v3rpc.client_port_mediated`, `CorruptionCheck.wp_Server_maintenance` and
   `CorruptionCheck.wp_ServeAt_maintenance`; not answered yet.
-- Still open besides that: E's OK on the final trust-base rows, recounted after the branches ahead of this one land.
+- Still open besides that: E's OK on the trust-base rows, recounted over lean 83ed618cb90 (`logging-walk/rows-83ed618.md`).
 
 ## The gRPC proxy's handlers (merge of lean 83ed618cb90, 2026-12-23)
 
