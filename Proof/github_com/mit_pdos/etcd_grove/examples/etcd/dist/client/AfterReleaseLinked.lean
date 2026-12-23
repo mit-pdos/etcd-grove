@@ -43,19 +43,23 @@ theorem unlock_retired (γ : KMNames) (pfx key : GoString) (c : w64) (m : HdrM) 
 
 variable [EM : EtcdModel GF]
 
-/-- Either the slice is empty or its only element has a different CreateRevision. -/
-def retiredReply (resp : Loc) (c : w64) : IProp GF :=
-  iprop(∃ sl : GoSlice,
+/-- Recover the header and the exact point-read alternatives once, for both
+the live and retired checks. The singleton retains the actual record. -/
+def pointReply (pfx key : GoString) (a : w64) (resp : Loc) : IProp GF :=
+  iprop(∃ (R : w64) (s : List EtcdKv) (sl : GoSlice),
+    getRespRev resp R ∗ etcdReached R ∗ □ etcdState R pfx s ∗
+    ⌜sint.Z a ≤ sint.Z R⌝ ∗
     structFieldRef go_etcd_io.etcd.client.v3.GetResponse go!"Kvs" resp ↦□ sl ∗
-      (⌜sl.len = W64 0⌝ ∨ ∃ (p : Loc) (v : EtcdKv),
-        ⌜sl.len = W64 1 ∧ v.createRev ≠ c⌝ ∗ sl ↦*□ [p] ∗ kvValAt p v))
+    (⌜sl.len = W64 0 ∧ ∀ v ∈ s, v.key ≠ key⌝ ∨
+      ∃ (p : Loc) (v : EtcdKv), ⌜sl.len = W64 1 ∧ v ∈ s ∧ v.key = key ∧
+        ∀ w ∈ s, w.key = key → v = w⌝ ∗ sl ↦*□ [p] ∗ kvValAt p v))
 
-theorem retiredReply_of_get (pfx key : GoString) (c r : w64) (resp : Loc)
-    (hp : pfx <+: key) (hc : sint.Z c ≤ sint.Z r) :
-    notLeaderAt (GF := GF) pfx key c r ∗
-      kvGetResultR pfx r (keyOp key) resp GoInterface.nil ⊢ retiredReply resp c := by
-  unfold notLeaderAt kvGetResultR
-  iintro ⟨⟨%t, #Ht, %Hno⟩, (%Hne | ⟨-, %R, -, -, %Hle, Hkvs⟩)⟩
+theorem pointReply_of_get (pfx key : GoString) (a : w64) (resp : Loc)
+    (hp : pfx <+: key) :
+    kvGetResultR (GF := GF) pfx a (keyOp key) resp GoInterface.nil ⊢
+      pointReply pfx key a resp := by
+  unfold kvGetResultR
+  iintro (%Hne | ⟨-, %R, #Hrev, #HR, %Hle, Hkvs⟩)
   · exact False.elim (Hne rfl)
   obtain ⟨-, hk, he, hr, hl⟩ := keyOp_t key
   rw [ite_eq_right (c := (keyOp key).isPrefixGet pfx = true)
@@ -69,16 +73,16 @@ theorem retiredReply_of_get (pfx key : GoString) (c r : w64) (resp : Loc)
   icases Hvals with ⟨%Hlen, #Hget⟩
   ihave %Hn := ownSlice_len $$ Hps
   obtain ⟨Ha, Hb⟩ := keyOp_kvs pfx key s kvs Hwf Hok
-  unfold retiredReply
-  iexists sl
-  iframe Hsl
+  unfold pointReply
+  iexists R, s, sl
+  iframe Hrev HR Hs Hsl
+  isplitr
+  · ipureintro; exact Hle.1 hl
   by_cases hex : ∃ v ∈ s, v.key = key
   · obtain ⟨v, hv, hvk⟩ := hex
-    ihave %Hback := etcdState_create_persist R r pfx s t $$ [$Hs $Ht]
-    have hne : v.createRev ≠ c := by
-      intro heq
-      obtain ⟨w, hw, hwk, hwc⟩ := Hback v hv (by rw [heq]; exact hc) (Hle.1 hl)
-      exact Hno ⟨w, hw, hwk.trans hvk, hwc.trans heq⟩
+    have hall : ∀ w ∈ s, w.key = key → v = w := by
+      intro w hw hwk
+      simpa using (Hb v hv hvk).symm.trans (Hb w hw hwk)
     have hs := Hb v hv hvk
     subst kvs
     have hps : ∃ p, ps = [p] := by
@@ -93,33 +97,32 @@ theorem retiredReply_of_get (pfx key : GoString) (c r : w64) (resp : Loc)
     iexists p, v
     iframe Hps
     isplitr
-    · ipureintro; refine ⟨?_, hne⟩; simp at Hn; word
+    · ipureintro; refine ⟨?_, hv, hvk, hall⟩; simp at Hn; word
     iapply Hget $$ %(0 : Nat) %p %v
     all_goals ipureintro; rfl
   · ileft
     ipureintro
-    rw [Ha (fun v hv h => hex ⟨v, hv, h⟩)] at Hlen
+    have h := fun v hv h => hex ⟨v, hv, h⟩
+    rw [Ha h] at Hlen
     rw [Hlen] at Hn
     simp at Hn
-    word
+    exact ⟨by word, h⟩
 
-/-- A linearizable point read with a release as its lower bound. The creation
-revision was observed by the time of the release. No quiescence is required. -/
-theorem wp_Get_after_release (kv ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF))
-    (pfx key : GoString) (c r : w64) (hp : pfx <+: key)
-    (hk : key.length ≤ 2 ^ 28) (hc : sint.Z c ≤ sint.Z r) :
+theorem wp_Get_point (kv ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF))
+    (pfx key : GoString) (r : w64) (hp : pfx <+: key)
+    (hk : key.length ≤ 2 ^ 28) :
   {{ levelTok 0 ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
-     isQueueKV kv pfx ∗ etcdReached r ∗ notLeaderAt pfx key c r }}
+     isQueueKV kv pfx ∗ etcdReached r }}
     (App (App (App (Val #(methods kv.ty go!"Get" kv.v))
       (Val #(GoInterface.ok ctx))) (Val #key)) (Val #slice.nil))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
-      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ retiredReply resp c) }} := by
-  iintro %Φ ⟨Hlt, #Hctx, #Hmd, #Hkv, #Hr, Hno⟩ HΦ
+      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ pointReply pfx key r resp) }} := by
+  iintro %Φ ⟨Hlt, #Hctx, #Hmd, #Hkv, #Hr⟩ HΦ
   iunfold isQueueKV at Hkv
   ihave #Hopts : optsAt (GF := GF) slice.nil ([] : List (OpFull → OpFull)) $$ []
   · iapply optsAt_nil
   ihave #HG := Hkv $$ %ctx %cs %key %slice.nil %([] : List (OpFull → OpFull)) %r
-  iapply HG $$ [Hlt] [Hno HΦ]
+  iapply HG $$ [Hlt] [HΦ]
   · iframe Hlt Hctx Hmd Hopts Hr
     ipureintro
     exact ⟨keyOp_not_panics, (keyOp_t key).1, keyOp_exact key,
@@ -133,7 +136,58 @@ theorem wp_Get_after_release (kv ctx : GoInterfaceOk) (cs : context.ContextDesc 
     iright
     isplitr
     · ipureintro; rfl
-    have hg := retiredReply_of_get (GF := GF) pfx key c r resp hp hc
+    have hg := pointReply_of_get (GF := GF) pfx key r resp hp
     unfold keyOp at hg
-    iapply hg $$ [$Hno $Hres]
+    iapply hg $$ Hres
   ileft; ipureintro; exact he
+
+/-- Either the slice is empty or its only element has a different CreateRevision. -/
+def retiredReply (resp : Loc) (c : w64) : IProp GF :=
+  iprop(∃ sl : GoSlice,
+    structFieldRef go_etcd_io.etcd.client.v3.GetResponse go!"Kvs" resp ↦□ sl ∗
+      (⌜sl.len = W64 0⌝ ∨ ∃ (p : Loc) (v : EtcdKv),
+        ⌜sl.len = W64 1 ∧ v.createRev ≠ c⌝ ∗ sl ↦*□ [p] ∗ kvValAt p v))
+
+theorem retiredReply_of_point (pfx key : GoString) (c r : w64) (resp : Loc)
+    (hc : sint.Z c ≤ sint.Z r) :
+    notLeaderAt (GF := GF) pfx key c r ∗ pointReply pfx key r resp ⊢ retiredReply resp c := by
+  unfold notLeaderAt pointReply retiredReply
+  iintro ⟨⟨%t, #Ht, %Hno⟩, %R, %s, %sl, -, -, #Hs, %Hle, #Hsl, Hdata⟩
+  iexists sl
+  iframe Hsl
+  icases Hdata with (%Hnil | ⟨%p, %v, %Hv, #Hps, #Hval⟩)
+  · ileft; ipureintro; exact Hnil.1
+  ihave %Hback := etcdState_create_persist R r pfx s t $$ [$Hs $Ht]
+  iright
+  iexists p, v
+  iframe Hps Hval
+  ipureintro
+  refine ⟨Hv.1, ?_⟩
+  intro heq
+  obtain ⟨w, hw, hwk, hwc⟩ := Hback v Hv.2.1 (by rw [heq]; exact hc) Hle
+  exact Hno ⟨w, hw, hwk.trans Hv.2.2.1, hwc.trans heq⟩
+
+/-- A linearizable point read with a release as its lower bound. The creation
+revision was observed by the time of the release. No quiescence is required. -/
+theorem wp_Get_after_release (kv ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF))
+    (pfx key : GoString) (c r : w64) (hp : pfx <+: key)
+    (hk : key.length ≤ 2 ^ 28) (hc : sint.Z c ≤ sint.Z r) :
+  {{ levelTok 0 ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
+     isQueueKV kv pfx ∗ etcdReached r ∗ notLeaderAt pfx key c r }}
+    (App (App (App (Val #(methods kv.ty go!"Get" kv.v))
+      (Val #(GoInterface.ok ctx))) (Val #key)) (Val #slice.nil))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
+      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ retiredReply resp c) }} := by
+  iintro %Φ ⟨Hlt, #Hctx, #Hmd, #Hkv, #Hr, Hno⟩ HΦ
+  iapply wp_Get_point kv ctx cs pfx key r hp hk $$ [Hlt] [Hno HΦ]
+  · iframe Hlt Hctx Hmd Hkv Hr
+  inext
+  iintro %resp %err ⟨Hlt, Hres⟩
+  iapply HΦ
+  iframe Hlt
+  icases Hres with (%Hne | ⟨%He, Hrsp⟩)
+  · ileft; ipureintro; exact Hne
+  iright
+  isplitr
+  · ipureintro; exact He
+  iapply retiredReply_of_point pfx key c r resp hc $$ [$Hno $Hrsp]

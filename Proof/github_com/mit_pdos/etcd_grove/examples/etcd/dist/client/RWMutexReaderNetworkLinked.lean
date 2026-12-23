@@ -2,6 +2,8 @@
 expire at any time. The condition below excludes a tombstone for this
 reader's key only until the revision of the check. -/
 module
+
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.CreationHistory
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RWMutexClearNetworkLinked
 
 @[expose] public section
@@ -11,46 +13,7 @@ namespace Perennial.EtcdGrove.recipes
 open Iris Iris.BI Iris.ProofMode Net client etcd_dist mvcc txn
 open go_etcd_io.etcd.cache.v3 (statusErrOk)
 
-private theorem key_present_step (k : GoString) (r : w64) :
-    ∀ (cs : List Change) (s : List EtcdKv), s.Pairwise etcdKvLess →
-      Change.del k ∉ cs → (findKey k s).isSome → (findKey k (applyChanges r s cs)).isSome
-  | [], _, _, _, hp => hp
-  | c :: cs, s, hs, hd, hp => by
-    rw [applyChanges_cons]
-    apply key_present_step k r cs _ (applyChange_sorted hs r c)
-      (fun h => hd (List.mem_cons_of_mem _ h))
-    cases c with
-    | del k' =>
-      have hn : k' ≠ k := by intro he; subst k'; exact hd List.mem_cons_self
-      simp only [applyChange]
-      rw [findKey_filter_ne]
-      simpa [hn] using hp
-    | put k' val l =>
-      by_cases he : k' = k
-      · subst k'
-        obtain ⟨v, hv, _⟩ := findKey_putKv_self hs r k val l
-        simp [applyChange, hv]
-      · simp only [applyChange, findKey_putKv_other hs r k k' val l he]
-        exact hp
-
-/-- Allow arbitrary puts and even deletions of other readers. -/
-def noReaderDelete (k : GoString) (h R : Nat) (L : Log) : Prop :=
-  ∀ i cs, h < i → i ≤ R → L[i]? = some cs → Change.del k ∉ cs
-
-theorem key_present_until (k : GoString) (L : Log) (h R : Nat) (hle : h ≤ R)
-    (hr : R < L.length) (hp : (findKey k (stateAt L h)).isSome)
-    (hd : noReaderDelete k h R L) : (findKey k (stateAt L R)).isSome := by
-  induction R with
-  | zero =>
-    obtain rfl : h = 0 := by omega
-    exact hp
-  | succ i ih =>
-    by_cases he : h = i + 1
-    · subst h; exact hp
-    rw [stateAt_succ L i hr]
-    apply key_present_step k _ _ _ (stateAt_sorted _ _)
-      (hd (i + 1) _ (by omega) (Nat.le_refl _) (List.getElem?_eq_getElem hr))
-    exact ih (by omega) (by omega) (fun j cs hj hji => hd j cs hj (by omega))
+open _root_.Perennial.EtcdGrove.concurrency (same_create_until noKeyDelete)
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
@@ -72,7 +35,7 @@ def readerPresence (γ : KMNames) (k : GoString) (h : w64) (resp : Loc) : IProp 
   iprop(∃ (R : w64) (sl : GoSlice), getRespRev resp R ∗
     structFieldRef go_etcd_io.etcd.client.v3.GetResponse go!"Kvs" resp ↦□ sl ∗
     □ ∀ U : Log, kmLog γ U -∗
-      ⌜(sint.Z R).toNat < U.length ∧ noReaderDelete k (sint.Z h).toNat (sint.Z R).toNat U⌝ -∗
+      ⌜(sint.Z R).toNat < U.length ∧ noKeyDelete k (sint.Z h).toNat (sint.Z R).toNat U⌝ -∗
       ⌜sl.len ≠ W64 0⌝)
 
 theorem readerPresence_of_get (γ : KMNames) (pfx k : GoString) (id h A : w64) (resp : Loc) :
@@ -94,9 +57,8 @@ theorem readerPresence_of_get (γ : KMNames) (pfx k : GoString) (id h A : w64) (
   ipureintro
   obtain ⟨v, hv, hk, -⟩ := Hcr.2.2
   rw [Hsu] at hv
-  have hp := (findKey_isSome_iff k _).2 ⟨v, (mem_underPfx.mp hv).1, hk⟩
-  obtain ⟨w, hw, hwk⟩ := (findKey_isSome_iff k _).1
-    (key_present_until k U _ _ hle Hquiet.1 hp Hquiet.2)
+  obtain ⟨w, hw, hwk, _⟩ := same_create_until k v.createRev U _ _ hle Hquiet.1
+    ⟨v, (mem_underPfx.mp hv).1, hk, rfl⟩ Hquiet.2
   have hm : w ∈ t := by
     rw [Htu]
     exact mem_underPfx.mpr ⟨hw, by rw [hwk]; exact Hheld.1⟩

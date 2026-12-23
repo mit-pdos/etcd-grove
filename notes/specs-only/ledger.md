@@ -66396,8 +66396,11 @@ Unlock and Resign accept a revision the caller has already observed.
 Their successful in-prefix results carry that lower bound through to the
 header. The next linearizable point read can find a new key at the same
 name, but cannot return the old creation if its revision was at or below
-that bound. This covers the negative check in the client. Showing the
-new key stays live additionally requires ruling out its deletion.
+that bound. For the positive check after acquisition, a successful point read
+returns one record with the same creation revision if no deletion of that
+key occurred in between. Puts may freely change its value or lease.
+A stale Resign transaction leaves the state untouched if the key exists
+with a newer creation revision when it runs.
 
 The constructors and original specifications stay available. These
 proofs do not cover a service constructed on the embedded client's
