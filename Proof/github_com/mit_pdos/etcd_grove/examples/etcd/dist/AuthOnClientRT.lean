@@ -143,9 +143,9 @@ theorem etcdTxnSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
     (mid : w64) (md : GrpcMd) (t : TxnModel) (L₀ : List EntryModel) (Q : KVState → IProp GF)
     (Ψe : GoString → IProp GF) (hin : txnModelIn t) :
     (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
-        ((⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
+        ((⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
           (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-              txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
+              txnNoZeroEnd t⌝ ∗
             writeAuD Γ.kv P (.txn t) L₀ Q)) ⊢
       etcdTxnSpecVOn Γ mid md t (fun m => iprop(|={⊤}=> txnPostD eps Γ γR P L₀ t Q mid m)) Ψe := by
   unfold etcdTxnSpecVOn
@@ -197,7 +197,7 @@ theorem etcdTxnSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
     isplitl [Hau]
     · iright; iright
       isplitr
-      · ipureintro; exact ⟨Hw.1, Hw.2.1, Hw.2.2.2⟩
+      · ipureintro; exact ⟨Hw.1, Hw.2.1⟩
       iunfold writeAuD at Hau
       icases Hau with #Hau
       iapply (kvAu1G_txn_of_Datt Γ P om ho conn md _ t L₀ Q)
@@ -224,15 +224,15 @@ theorem etcdTxnSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
 /-- `Txn_CommitOn_dist`'s update premise, as stated, is `etcdTxnSpecVOn_Datt`'s (persistently). -/
 theorem txnOnAu_datt (γk : KVNames) (P : Option GoString) (t : TxnModel) (L₀ : List EntryModel)
     (Q : KVState → IProp GF) :
-    ((⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+    ((⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
         □ AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γk σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
       (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)) ∧
-          txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
+          txnNoZeroEnd t⌝ ∗
         writeAuD γk P (.txn t) L₀ Q) : IProp GF) ⊢
-      □ ((⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γk Q) ∨
+      □ ((⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γk Q) ∨
         (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
+            txnNoZeroEnd t⌝ ∗
           writeAuD γk P (.txn t) L₀ Q)) := by
   iintro (⟨%h, #H⟩ | ⟨%h, #H⟩)
   · imodintro

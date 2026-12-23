@@ -569,21 +569,19 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
   cases hro : txn.txnReadonly t
   · -- a writing transaction: through raft, as `Put`
     have hdp' : (∃ Q, d = .op1 (.txn t) Q) ∧
-        (txn.txnPlain t ∨ (ρ.kv.au = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-        ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
-        txn.OpsNoCut t.elseOps := by
+        (txn.txnPlain t ∨ (ρ.kv.au = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) := by
       rcases Hro t hm with ⟨h, -⟩ | h
       · rw [hro] at h; cases h
       · exact h
-    obtain ⟨hq, hpl, hsT, hsE, hnT, hnE⟩ := hdp'
+    obtain ⟨hq, hpl⟩ := hdp'
     have hsh : txn.txnShape t := by
       subst ht
       exact txnShape_of_check n' cs ts es ts' es' hts hes Hck HivT HivE
-        ⟨hsT, hsE⟩ (hpl.elim (txn.txnLeased_of_plain _) (fun h => h.elim (fun h => txn.txnLeased_of_plainK _ h.2)
-          (fun h => h.2.1))) ⟨hnT, hnE⟩
+        (hpl.elim (txn.txnLeased_of_plain _) (fun h => h.elim (fun h => txn.txnLeased_of_plainK _ h.2)
+          (fun h => h.2.1)))
     have hkn : txn.txnKeysNodup t := by
       subst ht
-      exact txnKeysNodup_of_check n' cs ts es ts' es' hts hes Hck HivT HivE ⟨hsT, hsE⟩
+      exact txnKeysNodup_of_check n' cs ts es ts' es' hts hes Hck HivT HivE
     ihave Hdep := txnPermitM_of_dep ρ.kv.au s E ρ γr tok d t
       (hdrBoundM ρ.kv.au s E tok)
       (fun h hm => by rw [h]; exact hdrBoundM_tok s E _ hm)
@@ -712,7 +710,7 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
     · obtain ⟨rfl, Hrn⟩ := Herr
       iunfold txnReadOkM at Hok'
       icases Hok' with ⟨%log, #Hcert, Hcok, #Hrcp, %Hlen, Hlin, HQl, #Hresp, Hown, #Hrtc⟩
-      imod depQ_leases_none ρ.kv.au (txn.txnSerializable t) E γr log _ $$ Hcore HQl with HQl
+      imod depQ_leases_none ρ.kv.au (txn.txnServedLocally t) E γr log _ $$ Hcore HQl with HQl
       imodintro
       iapply HΦ
       iunfold kvAnswer

@@ -221,7 +221,7 @@ def rangeReadOk (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (
 /-- **A successful read-only `Txn` of `t`** (as `rangeReadOk`): the server's run of `t` on the
 state after a certified log `log` (`srvRunTxn`: its verdict and results, no change), the
 response's header revision `log`'s last, read after the read index unless every get is
-serializable (`txnSerializable`; `readLogOk`, as `rangeReadOk`'s), the header's id fields owned,
+serializable (`txnServedLocally`; `readLogOk`, as `rangeReadOk`'s), the header's id fields owned,
 `log` extending the floor `F` (unit V2, as `rangeReadOk`'s), the caller's certificate of `log`
 and, if linearizable, the read deposit's result at a committed raft log whose model is `log`
 (unit W-M3, as `rangeReadOk`'s; strict M1, as `rangeReadOk`'s; #81 D12kv, the reply's runtime cells,
@@ -230,8 +230,8 @@ def txnReadOk (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (t 
     (Q : List EntryModel → IProp GF) (resp : Loc) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
-    (if txn.txnSerializable t then iprop(True) else readLogOk γr c log) ∗
-    (if txn.txnSerializable t then iprop(True) else
+    (if txn.txnServedLocally t then iprop(True) else readLogOk γr c log) ∗
+    (if txn.txnServedLocally t then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ∗
     txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) resp (W64 ((log.length : Int) - 1)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1

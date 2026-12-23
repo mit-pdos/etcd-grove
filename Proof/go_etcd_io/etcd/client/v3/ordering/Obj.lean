@@ -224,7 +224,7 @@ theorem txnRevOf_fits (W : TxnModel) (σ : KVState) (h : kvRevFits σ.rev) (href
 read-only with the trivial update, read-only and linearizable, or writing. -/
 def commitArm (W : TxnModel) (Q : KVState → IProp GF) : Prop :=
   txnRefusal W ≠ none ∨ (txn.txnReadonly W = true ∧ Q = fun _ => iprop(True)) ∨
-    (txn.txnReadonly W = true ∧ txn.txnSerializable W = false) ∨ txn.txnReadonly W = false
+    (txn.txnReadonly W = true ∧ txn.txnServedLocally W = false) ∨ txn.txnReadonly W = false
 
 theorem commitPreV_arm (γ : KVNames) (wl : Option KVWl) (dup : Bool) (W : TxnModel) (Q : KVState → IProp GF) :
     commitPreV γ wl dup W Q ⊢ ⌜commitArm W Q⌝ ∗ commitPreV γ wl dup W Q := by
@@ -311,7 +311,7 @@ theorem txnOutV_ordQ (γ : KVNames) (dup : Bool) (pfx : GoString) (t : TxnModel)
       (fun hw => by rw [← Hsucc]; exact Hlease hw)
     -- the update at `σ`: the caller's `Q σ` and `ordQ`'s extras
     ihave HQ' : iprop((if txn.txnReadonly (txnWireOf (t.pfx pfx)) then
-          (if txn.txnSerializable (txnWireOf (t.pfx pfx)) then iprop(True) else iprop(□ Q σ))
+          (if txn.txnServedLocally (txnWireOf (t.pfx pfx)) then iprop(True) else iprop(□ Q σ))
          else Q σ) ∗ □ R (txnRevOf (txnWireOf (t.pfx pfx)) σ) ∗
         (⌜prev ≤ txnRevOf (txnWireOf (t.pfx pfx)) σ⌝ ∨ □ V)) $$ [HQ]
     · unfold commitArm at harm
@@ -324,7 +324,7 @@ theorem txnOutV_ordQ (γ : KVNames) (dup : Bool) (pfx : GoString) (t : TxnModel)
         unfold ordQ at *
         icases HO with ⟨#HQσ, #HRσ, #Horσ⟩
         simp only [hro, ↓reduceIte]
-        by_cases hs : txn.txnSerializable (txnWireOf (t.pfx pfx)) = true
+        by_cases hs : txn.txnServedLocally (txnWireOf (t.pfx pfx)) = true
         · simp only [hs, ↓reduceIte]
           iframe #
         · simp only [hs, Bool.false_eq_true, ↓reduceIte]

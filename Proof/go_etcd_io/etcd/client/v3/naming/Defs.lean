@@ -153,7 +153,7 @@ instance upsAt_persistent (sl : GoSlice) (us : List UpM) : Persistent (upsAt (GF
 its operations. -/
 def upsTxnOk (target : GoString) (us : List UpM) (ops : List TxnOp) : Prop :=
   (∀ u ∈ us, u.ok target) ∧ OpT.txnOps (us.map fun u => .leaf u.opM) = some ops ∧
-    txnDepthOk (txnWireOf (opsTxn ops)) ∧ txnNestOk (txnWireOf (opsTxn ops)) ∧
+    txnDepthOk (txnWireOf (opsTxn ops)) ∧
     txn.txnReadonly (txnWireOf (opsTxn ops)) = false ∧ txn.txnPlainK (txnWireOf (opsTxn ops)) ∧
     txnSizeOk (txnWireOf (opsTxn ops))
 

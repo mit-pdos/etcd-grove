@@ -111,10 +111,11 @@ theorem txnReadonly_pfx (p : GoString) (t : TxnModel) : txn.txnReadonly (t.pfx p
   simp only [txn.txnReadonly, TxnModel.pfx, TxnOp.pfxL_eq_map, ← List.map_append, List.all_map]
   congr 1; funext op; exact opIsGet_pfx p op
 
-theorem txnSerializable_pfx (p : GoString) (t : TxnModel) :
-    txn.txnSerializable (t.pfx p) = txn.txnSerializable t := by
-  simp only [txn.txnSerializable, TxnModel.pfx, TxnOp.pfxL_eq_map, ← List.map_append, List.all_map]
-  congr 1; funext op; exact opIsSerGet_pfx p op
+theorem txnServedLocally_pfx (p : GoString) (t : TxnModel) :
+    txn.txnServedLocally (t.pfx p) = txn.txnServedLocally t := by
+  simp only [txn.txnServedLocally, txn.txnSerializable, TxnModel.pfx, TxnOp.pfxL_eq_map, ← List.map_append,
+    List.all_map, List.isEmpty_map]
+  congr 2; funext op; exact opIsSerGet_pfx p op
 
 mutual
 theorem opPlainK_pfx (p : GoString) : ∀ op : TxnOp, txn.opPlainK (op.pfx p) ↔ txn.opPlainK op

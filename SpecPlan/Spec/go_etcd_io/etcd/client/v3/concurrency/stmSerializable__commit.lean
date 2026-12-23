@@ -8,7 +8,7 @@ Proof sketch: `stmSerializable.gets.spec`, the conflicts closure (`readSet.cmps.
 `writeSet.puts.spec`; the KV contract's transaction with `Else(gets...)` (with writes: an
 exclusive update from the lent permission, a succeeded step `stmCommitted` as in `stm.commit`, and at
 `SerializableSnapshot` the written keys' mod revisions at most every read's header; without
-writes, read-only, linearizable unless empty); failed: the else-branch's ranges (`respReads`, at
+writes, read-only and linearizable); failed: the else-branch's ranges (`respReads`, at
 `σ`) added to the read set (`readSet.add.spec`) and kept as the prefetch, the gets' options
 cleared. An error: `panic(stmError{err})`.
 
