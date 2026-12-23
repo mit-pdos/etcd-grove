@@ -1,7 +1,7 @@
 # The 11 request registrations: old and new texts (71f42a675e0)
 
 > Copy for the repository of a file given to coordinator-E on 2026-12-23. **The fingerprints are from before the lean merge**
-> (commit 0098be12131); the final ones follow in this note once they are approved.
+> (commit 0098be12131); the final ones are in `request-premises-list.md`, "Final fingerprints".
 
 FINAL (2026-12-23, d8f5efd632a on p2-marshalirr): DeleteRange's and Txn's receive sides also hold `delRangeReqBytesNil` / `txnReqBytesNil`
 (approved in #91 7983203967; codecs `pbDeleteRangeRequestU_codecOkE`, `pbTxnRequestU_codecOkE` proved with them). The other nine texts are unchanged.

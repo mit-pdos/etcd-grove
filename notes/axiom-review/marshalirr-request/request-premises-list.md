@@ -1,7 +1,7 @@
 # The request premises that change with `proto.MarshalIRR` (#91): every changed statement
 
 > Copy for the repository of a file given to coordinator-E on 2026-12-23. **The fingerprints are from before the lean merge**
-> (commit 0098be12131); the final ones follow in this note once they are approved.
+> (commit 0098be12131); the final ones are in "Final fingerprints" below.
 
 2026-12-23. Branch `p2-marshalirr/2026-12-23` at 0098be12131, p2-protosize merged in (old texts: 6620c42b29f). The full build is
 green there. Texts are provisional until E rules.
@@ -13,12 +13,66 @@ The walk (section 8) is of 0098be12131. The fingerprints in section 9 are not fi
 
 coordinator-E approved, on 2026-12-23 (#91 7988607820): the changed premise texts of sections 1 to 5; the kinds of change in the 20 rows of
 section 9; and landing with the 2^48 gap open in `MarshalIRR`, `MarshalUser` and `MarshalRole`, as recorded in
-[the audit table](../translated-bodies.md), to be closed when `MarshalIRR`'s axiom retires. None of the 271 theorems needs Upamanyu. The final
-fingerprints are approved separately.
+[the audit table](../translated-bodies.md), to be closed when `MarshalIRR`'s axiom retires. None of the 271 theorems needs Upamanyu. It
+approved the final fingerprints of the 20 rows, below, in #91 7989426334.
 
 **Left for the landing that closes the gap:** the docstrings of `proto.MarshalUser.spec` and `proto.MarshalRole.spec` do not mention it.
 `MarshalUser`'s says that no run at such a size gives a wrong result, since the allocation never fails; `MarshalRole`'s says memory bounds each
 permission. Both are to be corrected there, with the size premise.
+
+## Final fingerprints
+
+Trust report of the full build of 09e999a97a4, which has
+p2-protosize's ce566f221b5 and so lean's trim (29189857d4f). p2-protosize's b76b8e03a9b, merged after it, adds two proof files,
+notes and baselines, and no axiom row.
+
+**Against p2-protosize's committed baseline (b76b8e03a9b) exactly these 20 rows differ, and no row is added or removed.** 14 have the value E
+saw. Six moved since.
+
+| Axiom | E saw | p2-protosize | lean (29189857d4f) | Final | Moved since E saw it |
+|---|---|---|---|---|---|
+| `EtcdServer.leaseTimeToLive.implOk` | 15861160126710147075 | 14714033364426389512 | 10038684141497388991 | 13516589162779065155 | yes: `etcdserverpb.Assumptions`, `membershipBackend.TypeAssumptions` |
+| `EtcdServer.leaseTimeToLive.implOk_peerProto` | 653753589921691831 | 15927020608604521628 | 3820192826586976447 | 1674259393612216823 | yes: `etcdserverpb.Assumptions`, `membershipBackend.TypeAssumptions` |
+| `auth.authStore.AuthInfoFromTLS.implOk` | 13208392306634070065 | 17387164065731506187 | 17387164065731506187 | 11867142464502402268 | yes: `etcdserverpb.Assumptions` |
+| `pbAuthEnableRequestT_reg` | 17855438363279797062 | 18072858685710694539 | 18072858685710694539 | 17855438363279797062 | no |
+| `pbAuthRoleAddRequestT_reg` | 844471100889004432 | 8520900907821040180 | 8520900907821040180 | 844471100889004432 | no |
+| `pbAuthRoleGrantPermissionRequestT_reg` | 16444658820981134030 | 17602082544169584989 | 17602082544169584989 | 16444658820981134030 | no |
+| `pbAuthUserAddRequestT_reg` | 11814629043610490065 | 18028890361676713809 | 18028890361676713809 | 11814629043610490065 | no |
+| `pbAuthUserGrantRoleRequestT_reg` | 824976773579694289 | 7890139918857983917 | 7890139918857983917 | 824976773579694289 | no |
+| `pbCompactionRequestT_reg` | 7532001339126255811 | 12510154846888686234 | 12510154846888686234 | 7532001339126255811 | no |
+| `pbDeleteRangeRequestT_reg` | 17838183636263241550 | 10836479560183946450 | 10836479560183946450 | 17838183636263241550 | no |
+| `pbLeaseGrantRequestT_reg` | 12133910524582769217 | 11504986262412392970 | 11504986262412392970 | 12133910524582769217 | no |
+| `pbLeaseRevokeRequestT_reg` | 10100015883366845819 | 624920990870723410 | 624920990870723410 | 10100015883366845819 | no |
+| `pbPutRequestT_reg` | 1585971696848373244 | 8031648355973013154 | 3317330525982002370 | 1585971696848373244 | no |
+| `pbTxnRequestT_reg` | 9580310958223095987 | 1541048635875906793 | 16180692148616848045 | 11291060553934770918 | yes: `etcdserverpb.Assumptions` |
+| `proto.MarshalIRR.coreOk` | 159032482727278786 | 12876326179259059002 | 779946993762412696 | 159032482727278786 | no |
+| `proto.MarshalRole.wp_proof` | 7970636429014190863 | 2734048482369735691 | 2734048482369735691 | 7970636429014190863 | no |
+| `proto.MarshalUser.wp_proof` | 14439187906636291974 | 2558840232638244478 | 2558840232638244478 | 14439187906636291974 | no |
+| `proto.UnmarshalUser.wp_proof` | 2208847117055368097 | 7841462715864514622 | 7841462715864514622 | 2208847117055368097 | no |
+| `txn.WarnOfExpensiveRequest.implOk` | 16174415021228447074 | 8506122059270265116 | 18027748093319399879 | 7309335594205144926 | yes: `etcdserverpb.Assumptions`, `membershipBackend.TypeAssumptions` |
+| `txn.WarnOfFailedRequest.implOk` | 14956247751548208408 | 14454630711660692490 | 10818741210844933117 | 5360700560302851508 | yes: `etcdserverpb.Assumptions`, `membershipBackend.TypeAssumptions` |
+
+**What moved the six.** Only code Goose generated, under `Code/`, that came with lean: two classes each gained a field, and the new function
+bodies behind the fields are now reached.
+- `etcdserverpb.Assumptions` (`Code/go_etcd_io/etcd/api/v3/etcdserverpb.lean`): the field for `_Maintenance_Snapshot_Handler`, with its body and, for
+  `pbTxnRequestT_reg`, its name constant (handler102);
+- `membershipBackend.TypeAssumptions` (`Code/go_etcd_io/etcd/server/v3/storage/schema.lean`): the field for `TrimMembershipFromBackend`, with its body (trim).
+
+No definition of ours, and none under `Proof/`, `Spec/` or `TrustedCode/`, moved any of them since E saw them.
+
+**Against lean, once both branches are in: 22 rows differ and one is gone.** The 20 above; two that are p2-protosize's alone, at the values
+approved in #91 7988735202; and `proto.Size.wp_proof`, removed.
+
+| Axiom | lean | Final, the same as p2-protosize |
+|---|---|---|
+| `storage.NewBackendQuota.wp_proof` | 5410731506203989459 | 11023445869025116966 |
+| `txnRequestStringer.String.implOk` | 16588611557403378643 | 282561233162581339 |
+
+**The list still stands.** None of the 124 files that hold its definitions and theorems changed since 0098be12131.
+
+**How checked.** The first column is the saved trust report of 0098be12131, compared definition by definition with the final one. Section 9 says that
+the definitions that changed are all hand-written ones; the script behind that sentence could not tell files apart, so each was looked up:
+`Buckets.lean`, the `PerType*` files and `MarshalIRRCore.lean`, all under `Proof/`. The sentence is right.
 
 ## Summary
 

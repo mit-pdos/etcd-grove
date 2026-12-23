@@ -1,7 +1,7 @@
 # v3rpc and client/v3: every exported or contract statement that changes with #91 (MarshalIRR), with users and suppliers
 
 > Copy for the repository of a file given to coordinator-E on 2026-12-23. **The fingerprints are from before the lean merge**
-> (commit 0098be12131); the final ones follow in this note once they are approved.
+> (commit 0098be12131); the final ones are in `request-premises-list.md`, "Final fingerprints".
 
 Tree: 74a33ac8441 (p2-marshalirr-users/2026-12-23; users recomputed at 365963e80b0, which only deletes three unused definitions), against the merge base with `lean`, fdee370e0cd. Built: rc 0 over the 6132 modules that a changed file reaches. "Direct users" and "closed theorems reached" are computed from the built environment (the theorems in the 9 `TopLevelRobustness` modules and, below them, the example `Results` modules that import a changed file, whose proof reaches the statement; the sets R1, ... are listed at the end); "none" means none of those reaches it. No statement of a closed (`TopLevelRobustness`) theorem changes its text, and no `TopLevelRobustness` statement mentions a changed definition below (computed: 0).
 

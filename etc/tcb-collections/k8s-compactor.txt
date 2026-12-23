@@ -11,15 +11,15 @@ roots (k8s\.wp_Compact$|k8s\.compactor\.wp_|k8s\.wp_NewCompactor$)
 axiom grpc.ClientConn.Invoke.wp_proof 17932450857757085249
 axiom klog.Errorf.implOk 5390930982315585295
 axiom klog.Verbose.Infof.implOk 11012820727328690850
-axiom pbCompactionRequestT_reg 12510154846888686234
+axiom pbCompactionRequestT_reg 7532001339126255811
 axiom pbCompactionResponseT_reg 13889822365845910111
-axiom pbDeleteRangeRequestT_reg 10836479560183946450
+axiom pbDeleteRangeRequestT_reg 17838183636263241550
 axiom pbDeleteRangeResponseT_reg 8619083954558821747
-axiom pbPutRequestT_reg 8031648355973013154
+axiom pbPutRequestT_reg 1585971696848373244
 axiom pbPutResponseT_reg 4252572750464588996
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 6329640469136831618
-axiom pbTxnRequestT_reg 1541048635875906793
+axiom pbTxnRequestT_reg 11291060553934770918
 axiom pbTxnResponseT_reg 1762389727721305260
 axiom proto.EqualStatus.implOk 8659041911876047228
 opaque Perennial.compress.gzip.Reader.Close.impl
