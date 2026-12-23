@@ -47,7 +47,7 @@ theorem cmpCOk_of_okM (c : CmpC) (h : cmpOkM c) (hk : c.key.length < grpcMsgMax)
     rcases c.targetUnion with _ | (v | v | v | v | v) <;> cases T <;>
       simp only [apply.cmpTUCode, cmpTUFits, CmpTarget.code, Option.some.injEq, reduceCtorEq, false_implies,
         implies_true, true_implies, false_implies] <;> (intro h; exact h.symm)
-  · unfold apply.keyFits; unfold grpcMsgMax at hk; omega
+  · unfold apply.keyFits; have := lt_of_lt_grpcMsgMax hk; omega
 
 mutual
 /-- The server's reading of a transaction's content has the client's model. -/
@@ -89,19 +89,19 @@ theorem reqOpCOk_of_okM : ∀ c : ReqOpC, reqOpOkM c → (reqOpToM c).wireLen < 
     have := opWireLen_key (rangeReqToM r)
     have e : (rangeReqToM r).key = r.key := rfl
     rw [e] at this
-    simp only [apply.reqOpCOk, apply.keyFits]; unfold grpcMsgMax at hw; omega
+    simp only [apply.reqOpCOk, apply.keyFits]; have := lt_of_lt_grpcMsgMax hw; omega
   | ⟨some (.put r), _⟩, _, hw => by
     simp only [reqOpToM] at hw
     have := putTxnOp_key_le (putReqToM r)
     have e : (putReqToM r).key = r.key := rfl
     rw [e] at this
-    simp only [apply.reqOpCOk, apply.keyFits]; unfold grpcMsgMax at hw; omega
+    simp only [apply.reqOpCOk, apply.keyFits]; have := lt_of_lt_grpcMsgMax hw; omega
   | ⟨some (.delRange r), _⟩, _, hw => by
     simp only [reqOpToM, TxnOp.wireLen] at hw
     have := opWireLen_key (delRangeReqToM r)
     have e : (delRangeReqToM r).key = r.key := rfl
     rw [e] at this
-    simp only [apply.reqOpCOk, apply.keyFits]; unfold grpcMsgMax at hw; omega
+    simp only [apply.reqOpCOk, apply.keyFits]; have := lt_of_lt_grpcMsgMax hw; omega
   | ⟨some (.txn t), _⟩, h, hw => by
     simp only [reqOpOkM] at h
     simp only [reqOpToM] at hw

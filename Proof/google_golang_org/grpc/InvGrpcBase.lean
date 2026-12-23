@@ -103,6 +103,9 @@ platform; `notes/decisions.md`, "The encoded-size bound at grpc's send side";
 (`encode`'s `MaxUint32` check, an error), so no message at or above the bound is ever delivered. -/
 def grpcMsgMax : Nat := 2 ^ 32
 
+/-- The bound as a number, for `omega`. -/
+theorem lt_of_lt_grpcMsgMax {n : Nat} (h : n < grpcMsgMax) : n < 4294967296 := h
+
 /-- **A protobuf message type** (see the file header). -/
 structure ProtoMsg (GF : BundledGFunctors) where
   /-- The message's Go type `T` (the message is passed as `*T`). -/

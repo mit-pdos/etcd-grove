@@ -27,7 +27,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 EtcdPb
 
 theorem reqRecv_keyLen {s : GoSlice} {k : List w8} (h : k.length = sint.nat s.len ∧ 0 ≤ sint.Z s.len)
     (hk : k.length < grpcMsgMax) : sint.Z s.len < 2 ^ 63 - 1 := by
-  unfold grpcMsgMax at hk
+  have := lt_of_lt_grpcMsgMax hk
   have e : sint.nat s.len = (sint.Z s.len).toNat := rfl
   omega
 
@@ -54,6 +54,10 @@ theorem reqRecv_le_sum : ∀ {l : List Nat} {a : Nat}, a ∈ l → a ≤ l.sum
 
 theorem opWireLen_key (o : OpFull) : o.key.length ≤ opWireLen o := by unfold opWireLen; omega
 
+/-- An operation's bound is never 0: it has the fixed part. -/
+theorem opWireLen_pos (o : OpFull) : 1 ≤ opWireLen o :=
+  Nat.le_trans (by decide : 1 ≤ wireSlack) (Nat.le_add_left _ _)
+
 /-- A put's key fits in its operation's bound (whatever its value, which `putTxnOp` drops under `IgnoreValue`). -/
 theorem putTxnOp_key_le (o : OpFull) : o.key.length ≤ (txn.putTxnOp o).wireLen := by
   unfold txn.putTxnOp
@@ -68,7 +72,9 @@ theorem recvDelCountT_op_le : ∀ op : TxnOp, delCountT [op] ≤ op.wireLen
   | .put _ _ _ => by simp [delCountT]
   | .putKeep _ _ => by simp [delCountT]
   | .putIgnVal _ _ => by simp [delCountT]
-  | .delete o => by simp only [delCountT, TxnOp.wireLen, opWireLen, wireSlack]; omega
+  | .delete o => by
+    have := opWireLen_pos o
+    simp only [delCountT, TxnOp.wireLen]; omega
   | .txn cs ts es => by
     have h1 := recvDelCountT_le ts
     have h2 := recvDelCountT_le es
@@ -308,7 +314,7 @@ theorem reqOpRoC_is0 (p : Loc) : ∀ c : ReqOpC, reqOpOkM c →
     have hk : (r.key.length : Int) < 2 ^ 63 - 1 := by
       simp only [reqOpToM] at hw
       have := putTxnOp_key_le (putReqToM r)
-      unfold grpcMsgMax at hw
+      have hw := lt_of_lt_grpcMsgMax hw
       have e : (putReqToM r).key = r.key := rfl
       rw [e] at this
       omega
@@ -424,7 +430,7 @@ theorem txnReqRoC_is0 (l : Loc) : ∀ t : TxnReqC, txnReqOkM t →
     · unfold txnWireOk
       isplitr
       · ipureintro
-        simp only [grpcMsgMax] at hw
+        have hw := lt_of_lt_grpcMsgMax hw
         dsimp only
         constructor <;> omega
       imodintro
