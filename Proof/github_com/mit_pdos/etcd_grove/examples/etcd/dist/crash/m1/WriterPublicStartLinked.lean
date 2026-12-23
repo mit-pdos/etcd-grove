@@ -119,7 +119,7 @@ theorem isServerBuiltCL_startFactsF (lent : Option (SrvLent GF)) (C : AuthC) (s 
     [hMSP : Persistent MS] [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
     isServerBuiltCL lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo TMs HkS CIP MS Chan be TMh ⊢
       isServerBuiltCL lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo TMs HkS CIP MS Chan be TMh ∗
-      srvMemberIDAddr s ↦□ γn.id ∗ ⌜γn.id ∈ ρ.raft.raft.cfg⌝ ∗ isRaftNode Er γn (srvRAddr s) ∗
+      srvMemberIDAddr s ↦□ γn.id ∗ ⌜γn.id ∈ ρ.raft.raft.cfg ∧ ρ.rd = γr⌝ ∗ isRaftNode Er γn (srvRAddr s) ∗
       leadCell (srvLeadAddr s) ρ.raft.raft.cl γn.id ∗ kvInv γr.raft γr.kv ∗ clusterVersionOk s := by
   iintro H
   iunfold isServerBuiltCL at H
@@ -142,7 +142,7 @@ theorem isServerBuiltCL_startFactsF (lent : Option (SrvLent GF)) (C : AuthC) (s 
   ihave #Hli : leadCell (srvLeadAddr s) ρ.raft.raft.cl γn.id $$ []
   · rw [ReqNames.raft, Hρrd, HmidEq]; iexact Hli
   iframe Hmid Hrn Hli Hcv Hkv
-  ipureintro; exact hm
+  ipureintro; exact ⟨hm, Hρrd⟩
 
 set_option maxHeartbeats 0 in
 /-- Lift a verified internal start to public Start with the same families. -/
@@ -188,7 +188,8 @@ theorem EtcdServer.Start.wp_proofLinkF {pool : Bool} {lent : Option (SrvLent GF)
   icases isServerBuiltCL_startFactsF lent (.on γa) s γ ci TM E ρ γr (k0 := k0) Er γn b ai₀ at₀ c₀ x₀ N
     (rnWalTokLM K γn (srvRAddr s)) (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) qo
     (TMt γr.raft.raft.cl tag0) HkSp (CIPc γr.raft.raft.cl) (MSt γr.raft.raft.cl γ γn) Chan be
-    (TMht γr.raft.raft.cl tag0) $$ Hb with ⟨Hb, #HmidS, %HmidcS, #HrnS, #HleadI, -⟩
+    (TMht γr.raft.raft.cl tag0) $$ Hb with ⟨Hb, #HmidS, %HmidcR, #HrnS, #HleadI, -⟩
+  obtain ⟨HmidcS, Hρrd⟩ := HmidcR
   wp_auto
   wp_apply hStart K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb]
     as ⟨%γw, #Hreq, #Hrd, #Hlb, Hst, %γp, %γg, #Hwp, #Hreg, Hgo, Hright⟩
@@ -263,7 +264,7 @@ theorem EtcdServer.Start.wp_proofLinkF {pool : Bool} {lent : Option (SrvLent GF)
     · rw [show srvPublishResAfter s E { ρ with wait := γw } true = srvPublishResAfter s E ρ true from rfl]
       iframe #; iframe Hrc G1
       isplitr
-      · ipureintro; exact hau
+      · ipureintro; exact ⟨hau, Hρrd⟩
       iapply srvMonitorPermitM_of γr.kv.au s E { wait := γw, rd := ρ.rd, lw := ρ.lw } γn.id HmidcS; iframe Hreq HlgOk HmidS
     iapply HΦ'
     iframe Hrun

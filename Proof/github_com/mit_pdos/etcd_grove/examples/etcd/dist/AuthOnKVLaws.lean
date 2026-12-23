@@ -5,7 +5,7 @@ side (`AuthOn…`'s `…_M`, into the member's specs) needs of a member's handle
 `Serve_dist.kvNR.law` for the auth-off KV entries.
 
 * `Serve_dist.kvWriteC2.law` (group 2a/2b): `client.etcd_kvRunOksM`'s statement at an auth-on member
-  (`E.authOn = true`), for `Put`, `DeleteRange` and `Txn` at their auth-on specs (`client.etcd{Put,Delete,Txn}SpecOn`),
+  (`E.authOn = true`), for `Put`, `DeleteRange` and `Txn` at their auth-on specs (`client.etcdPutSpecOnWhy`, `client.etcd{Delete,Txn}SpecOn`),
   whose update is told the grant with the requested log's lower bound at the grant's prefix (`writeGrantG`, C2
   option (i), coordinator-E #84 7439488860). Proved: `Serve_dist.kvWriteC2_law_holds` (`AuthOnKVLawsLinked.lean`,
   #84 part 2 C2, 2026-12-07).
@@ -63,7 +63,7 @@ abbrev Serve_dist.kvWriteC2.law : Prop :=
       □ (grpcRunOkMd (Req := pbPutRequest) (Rep := pbPutResponse) (@! etcdserverpb._KV_Put_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdPutSpecOn (srvTLSId s) E ρ cid mid) ∗
+          (client.etcdPutSpecOnWhy (srvTLSId s) E ρ cid mid) ∗
         grpcRunOkMd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse)
           (@! etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType

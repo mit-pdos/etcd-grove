@@ -32,14 +32,16 @@ theorem Kind.String.wp_proof (hNames : etcd_dist.kindNames.spec (GF := GF) (hG :
   have hlen := kindNameList_length
   by_cases hk : kindKnown k
   · rw [show kindName k = kindNameList.getD (sint.nat k) [] from if_pos hk]
-    obtain ⟨hk0, hk1, hk13⟩ := hk
+    obtain ⟨hk0, hk1, hk13, hk15⟩ := hk
     have hlt : sint.nat k < kindNameList.length := by rw [hlen]; word
     obtain ⟨x, hx⟩ : ∃ x, kindNameList[sint.nat k]? = some x := ⟨_, List.getElem?_eq_getElem hlt⟩
     have hxne : x ≠ ([] : GoString) := by
       intro he; subst he
       have := (kindNameList_empty_iff ⟨sint.nat k, by rw [← hlen]; exact hlt⟩).1 hx
       simp only at this
-      exact hk13 (by word)
+      rcases this with h | h
+      · exact hk13 (by word)
+      · exact hk15 (by word)
     wp_start
     wp_auto
     wp_if_destruct
@@ -75,11 +77,13 @@ theorem Kind.String.wp_proof (hNames : etcd_dist.kindNames.spec (GF := GF) (hG :
       wp_if_destruct
       · wp_end
       · have hk0 : 0 ≤ sint.Z k := by word
-        have hlt : sint.nat k < 15 := by word
-        have hgap : sint.nat k = 13 := by
+        have hlt : sint.nat k < 17 := by word
+        have hgap : sint.nat k = 13 ∨ sint.nat k = 15 := by
           rcases Classical.em (sint.Z k = 13) with h' | h'
-          · word
-          · exact absurd ⟨hk0, by word, h'⟩ hk
+          · left; word
+          rcases Classical.em (sint.Z k = 15) with h2 | h2
+          · right; word
+          · exact absurd ⟨hk0, by word, h', h2⟩ hk
         have hx : kindNameList[sint.nat k]? = some ([] : GoString) :=
           (kindNameList_empty_iff ⟨sint.nat k, hlt⟩).2 hgap
         wp_apply hNames as %sl3 Hsl3

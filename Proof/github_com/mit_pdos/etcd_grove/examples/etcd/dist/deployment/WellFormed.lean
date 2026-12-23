@@ -144,10 +144,11 @@ theorem kind_known (k : w64) (s : GoSlice) (h1 : ¬ sint.Z k < sint.Z (W64 0))
     (x : GoString) (hx : kindNameList[sint.nat k]? = some x) (hne : x ≠ ([] : GoString)) :
     kindKnown k := by
   have hlen := kindNameList_length
-  have hlt : sint.nat k < 15 := by word
+  have hlt : sint.nat k < 17 := by word
   unfold kindKnown
-  refine ⟨by word, by word, fun he => ?_⟩
-  · have hc := (kindNameList_empty_iff ⟨sint.nat k, hlt⟩).2 (by word)
+  refine ⟨by word, by word, fun he => ?_, fun he => ?_⟩
+  all_goals
+    have hc := (kindNameList_empty_iff ⟨sint.nat k, hlt⟩).2 (by word)
     simp only at hc
     rw [hc] at hx
     exact hne (Option.some.inj hx).symm
@@ -341,7 +342,7 @@ theorem WellFormed.wp_proof
         ihave %Hkl := ownSlice_len _ _ _ $$ Hknl
         wp_if_destruct
         · err_exit
-        · -- (#101 item 10) the kind's name is not empty (12 and 13 are other items' kinds)
+        · -- (#101 item 10) the kind's name is not empty (13 and 15 are other items' kinds)
           have hlenIf := Hif
           wp_apply hNames as %knl2 Hknl2
           ihave %Hkl2 := ownSlice_len _ _ _ $$ Hknl2

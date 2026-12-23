@@ -8,6 +8,7 @@ module
 
 public import Proof.context.ReqKeys
 public import Proof.go_etcd_io.etcd.client.v3.ClientUser
+public import Proof.go_etcd_io.etcd.server.v3.auth.PasswordOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LoginFloor
 
 @[expose] public section
@@ -24,6 +25,30 @@ namespace client
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver
 
+section proofsHF
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **etcd's `Authenticate` with auth on at `γa`, at the call's metadata** (#84 part 2 (a3)): a reply's token was
+issued to the user named, whose password the store checked (`passwordOkV`, `passwordChecked … nil` without the heap, as
+a service table's entry must be, `etc/heapfree-check.py`: auth on, the user present at `rev`); an error's description
+is `ErrAuthNotEnabled`'s gRPC one (`authNotEnabledDesc`, the one `getToken` turns into a success with no token,
+`client.go:299`) only if auth was off at some recorded state of `γa`, and never a denial's or an empty user's
+(`authnNeverDescs`, 2026-12-22); other descriptions say nothing. -/
+def etcdAuthenticateSpecWMd (γa : auth.AuthNames) :
+    GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun _md m Φ Ψe => iprop(
+    (□ ∀ d, ⌜d ∉ authnNeverDescs⌝ -∗ (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict (.on γa) false) -∗ Ψe d) ∗
+    ∀ t, auth.tokIssued γa t m.1 -∗ (∃ rev : w64, etcd_dist.authon.passwordOkV γa m.1 rev) -∗ Φ t)
+
+end proofsHF
+
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
@@ -32,18 +57,6 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
-
-
-/-- **etcd's `Authenticate` with auth on at `γa`, at the call's metadata** (#84 part 2 (a3)): a reply's token was
-issued to the user named, whose password the store checked (`passwordChecked … nil`: auth on, the user present at
-`rev`); an error's description is `ErrAuthNotEnabled`'s gRPC one (`authNotEnabledDesc`, the one `getToken` turns
-into a success with no token, `client.go:299`) only if auth was off at some recorded state of `γa`, and never a
-denial's or an empty user's (`authnNeverDescs`, 2026-12-22); other descriptions say nothing. -/
-def etcdAuthenticateSpecWMd (γa : auth.AuthNames) :
-    GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun _md m Φ Ψe => iprop(
-    (□ ∀ d, ⌜d ∉ authnNeverDescs⌝ -∗ (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict (.on γa) false) -∗ Ψe d) ∗
-    ∀ t, auth.tokIssued γa t m.1 -∗ (∃ rev : w64, auth.passwordChecked (.on γa) m.1 rev GoInterface.nil) -∗ Φ t)
 
 /-- `etcdAuthenticateSpecWMd` at the messages' models. -/
 def etcdAuthenticateSpecMd (γa : auth.AuthNames) :
@@ -90,8 +103,10 @@ theorem etcdAuthenticateSpecWMd_P (γa : auth.AuthNames) (γr : ReadNames) (md :
     iintro %h
     ihave ⟨Hv, -⟩ := Hd $$ %h
     iexact Hv
-  iintro %t Hi Hp %- -
-  iapply H $$ %t Hi Hp
+  iintro %t Hi ⟨%rev, Hp⟩ %- -
+  iapply H $$ %t Hi
+  iexists rev
+  iapply (etcd_dist.authon.passwordOkV_iff _ _ _).1 $$ Hp
 
 end proofs
 

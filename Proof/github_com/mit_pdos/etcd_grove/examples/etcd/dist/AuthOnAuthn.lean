@@ -49,20 +49,6 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **`passwordOkV` is `passwordChecked … nil`** (the latter's error disjunct is false at `nil`). -/
-theorem passwordOkV_iff (γa : auth.AuthNames) (u : GoString) (rev : w64) :
-    auth.passwordChecked (GF := GF) (.on γa) u rev GoInterface.nil ⊣⊢ passwordOkV γa u rev := by
-  unfold auth.passwordChecked passwordOkV auth.authViewSnap auth.authViewSnapFrom
-  constructor
-  · iintro (⟨%h, -⟩ | ⟨-, Hv, Hs⟩)
-    · exact absurd rfl h
-    · iframe Hv Hs
-  · iintro ⟨Hv, Hs⟩
-    iright
-    isplitr
-    · ipureintro; rfl
-    iframe Hv Hs
-
 /-- **etcd's `Authenticate` with auth on at `γa`, at the call's metadata, strengthened**
 (`client.etcdAuthenticateSpecWMd`, the continuation also told that the reply's token has a positive index; see the
 file header; #84 part 2 (a3): until then the plain `etcdAuthenticateSpecWL`). -/

@@ -671,6 +671,13 @@ EtcdServer__StoppingNotify:
 # The stop (the restart plan's R2b-2, 2026-11-02): `HardStop` over the stop right
 # (`srvStopRight`, `InvRestart.lean`).
 EtcdServer__HardStop:
+# (#102 item 6, 2026-12-22) the graceful stop: the leadership transfer tried first (server.go:1347-1377),
+# then `HardStop` at any escrow and request (`EtcdServer.HardStop.specG`)
+membership_RaftCluster__VotingMemberIDs: sort_Sort types_IDSlice__Len types_IDSlice__Less types_IDSlice__Swap
+EtcdServer__hasMultipleVotingMembers: membership_RaftCluster__VotingMemberIDs
+longestConnected: time_Time__IsZero
+EtcdServer__TryTransferLeadershipOnShutdown: EtcdServer__Logger EtcdServer__isLeader EtcdServer__MemberID types_ID__String zap_String EtcdServer__Lead zap_Logger__Info EtcdServer__hasMultipleVotingMembers membership_RaftCluster__VotingMemberIDs longestConnected config_ServerConfig__ReqTimeout EtcdServer__MoveLeader
+EtcdServer__Stop: EtcdServer__Logger EtcdServer__TryTransferLeadershipOnShutdown EtcdServer__MemberID types_ID__String zap_String zap_Error zap_Logger__Warn =EtcdServer.HardStop.wp_proofG
 EtcdServer__Cleanup: lease_lessor__Stop =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_shapes_law backend__Close
 EtcdServer__LeaderChanged: Notifier__Receive
 EtcdServer__FirstCommitInTermNotify: Notifier__Receive
@@ -1463,7 +1470,6 @@ etcdserver_bootstrap+RestartContract: etcdserver_bootstrap+RestartBranchT etcdse
 # until then the trust boundary), the snapshotter's `DBFilePath`, `os.Rename` and the
 # configuration's `BackendPath`; raft's metadata getter and `fmt.Errorf` are linked elsewhere (`@`).
 fmt_Errorf: @
-snap_Snapshotter__DBFilePath:
 # (claim #34, 2026-11-23) the snapshotter's constructor, proved (`snapshotterRO` defined, the
 # `fsyncDir` field: axiom review in notes/axiom-review/)
 snap_New: zap_NewNop
@@ -1481,6 +1487,12 @@ filepathlite_Clean: filepathlite_lazybuf__index filepathlite_lazybuf__append fil
 filepath_Clean: filepathlite_Clean
 filepath_join: filepath_Clean
 filepath_Join: filepath_join
+filepathlite_Ext: filepathlite_IsPathSeparator
+filepath_Ext: filepathlite_Ext
+# (#102 item 12, 2026-12-22) proved over their bodies, with `dbFilePath` and `fsyncSnapDir` (the `fsyncDir` field's)
+snap_Snapshotter__dbFilePath: filepath_Join
+snap_Snapshotter__DBFilePath: snap_Snapshotter__dbFilePath =(go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof~_root_.Perennial.sort.wp_Strings~filepath.wp_Ext~errors.IsPathErrnoTerm.wp_proof) =go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.wp_proof
+snap_fsyncSnapDir: =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS
 datadir_ToMemberDir: filepath_Join
 datadir_ToSnapDir: filepath_Join datadir_ToMemberDir
 datadir_ToBackendFileName: filepath_Join datadir_ToSnapDir

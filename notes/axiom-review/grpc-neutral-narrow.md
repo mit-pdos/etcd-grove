@@ -1,5 +1,9 @@
 # Review: grpc's `.neutral` server option narrowed to a whitelist (2026-11-26; etcd-grove#60)
 
+**Corrected 2026-12-22** (`grpc-server-options.md`): `keepaliveParams`, `writeBufferSize` and `readBufferSize` do not only
+affect timing and failure, as this review said. Some of their values panic on a connection's goroutine, so they have
+left the whitelist. The table marks them.
+
 **Target.** Branch `grpc-neutral-narrow/2026-11-26` (off `lean` `820a287c3a`). The definition
 `srvOptFnOk` (`Proof/google_golang_org/grpc/InvGrpcServer.lean`), which says what the closure of a
 grpc server option of each kind (`SrvOptKind`) does to `serverOptions`, and through `grpcSrvOpt` the
@@ -59,9 +63,11 @@ specs allow):
 | `maxConcurrentStreams` | streams over the limit wait or are refused before dispatch (a refused, undispatched stream is the one transparent retry `Serve`'s argument allows) |
 | `maxReceiveMessageSize` | a request over it fails in `dec`/`RecvMsg` with a `status` error (`statusErrOk`), which both run contracts allow |
 | `maxSendMessageSize` | a reply over it is not sent: a `status` error for the client, no handler's description |
-| `keepaliveParams`, `keepalivePolicy` | connections are pinged or closed (GOAWAY): calls fail, as on any connection loss |
+| `keepalivePolicy` | connections are closed (GOAWAY): calls fail, as on any connection loss |
+| ~~`keepaliveParams`~~ | **wrong, removed 2026-12-22**: a `MaxConnectionAge` that is negative or 1 to 9ns panics |
 | `initialWindowSize`, `initialConnWindowSize`, `staticWindowSize` | HTTP/2 flow control: timing only |
-| `writeBufferSize`, `readBufferSize`, `sharedWriteBuffer` | the transport's buffering: timing only |
+| `sharedWriteBuffer` | the transport's buffering: timing only |
+| ~~`writeBufferSize`, `readBufferSize`~~ | **wrong, removed 2026-12-22**: a size over the largest slice panics |
 | `connectionTimeout` | the handshake deadline: a connection fails before any call |
 | `maxHeaderListSize`, `headerTableSize` | a call with headers over the limit is refused before dispatch |
 | `numServerWorkers` | workers run the same `handleStream`, falling back to a new goroutine when busy (the model has no workers, "invisible") |

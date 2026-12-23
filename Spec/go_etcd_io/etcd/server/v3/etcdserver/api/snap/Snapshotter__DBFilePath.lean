@@ -1,8 +1,9 @@
 /-
-`snap.Snapshotter.DBFilePath(id)` (`etcdserver/api/snap/db.go`; names only): the path of the
+`snap.Snapshotter.DBFilePath(id)` (`etcdserver/api/snap/db.go`): the path of the
 database snapshot of index `id` if the file exists, else an error (the snapshot directory
-unreadable, or no such file: `ErrNoDBSnapshot`, with a warning). The trust boundary (D22 S-f,
-2026-10-19; an axiom in `Proof/.../snap/Snapshotter__DBFilePath.lean`). Lean-first (no Rocq
+unreadable, or no such file: `ErrNoDBSnapshot`, with a warning). Proved over its body since 2026-12-22 (#102
+item 12; until then the trust boundary, D22 S-f, 2026-10-19), which needs the package initialized (`isPkgInit`:
+`fmt`'s and fileutil's). Lean-first (no Rocq
 counterpart); the vocabulary is `Proof/.../snap/Defs.lean`.
 -/
 module
@@ -10,6 +11,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Defs
 public import Spec.fmt.ErrorOk
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.snap
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvSnapshot
 
 @[expose] public section
@@ -45,7 +47,8 @@ the directory and stats the name, and never opens the file, so the file's conten
 caller (a durable or settled file, `backend.fileAtDurS`, keeps its crash facts across the call). -/
 abbrev snap.Snapshotter.DBFilePath.spec : Prop :=
   ∀ (ss : Loc) (sd : GoString) (id : w64) (q : Qp) (j : Fs.Ino) (b : GoString) (h : Fs.NamesH) (i : Fs.Ino),
-  {{ isSnapshotter (GF := GF) ss sd ∗ backend.onFs (backend.nameAtFQH (snapDBPath sd id) q j b h i) }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap ∗
+      isSnapshotter (GF := GF) ss sd ∗ backend.onFs (backend.nameAtFQH (snapDBPath sd id) q j b h i) }}
     (App (Val (ss @!! go.GoType.PointerType
         _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ty @!!
         go!"DBFilePath")) (Val #id))
