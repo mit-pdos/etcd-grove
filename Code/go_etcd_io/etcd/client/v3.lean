@@ -177,6 +177,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   WithCountOnly_unfold : FuncUnfold WithCountOnly [] WithCountOnly.impl
   WithMinModRev_unfold : FuncUnfold WithMinModRev [] WithMinModRev.impl
   WithMaxModRev_unfold : FuncUnfold WithMaxModRev [] WithMaxModRev.impl
+  WithMinCreateRev_unfold : FuncUnfold WithMinCreateRev [] WithMinCreateRev.impl
   WithMaxCreateRev_unfold : FuncUnfold WithMaxCreateRev [] WithMaxCreateRev.impl
   WithFirstCreate_unfold : FuncUnfold WithFirstCreate [] WithFirstCreate.impl
   WithLastCreate_unfold : FuncUnfold WithLastCreate [] WithLastCreate.impl
@@ -404,6 +405,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.WithCountOnly_unfold
   Assumptions.WithMinModRev_unfold
   Assumptions.WithMaxModRev_unfold
+  Assumptions.WithMinCreateRev_unfold
   Assumptions.WithMaxCreateRev_unfold
   Assumptions.WithFirstCreate_unfold
   Assumptions.WithLastCreate_unfold

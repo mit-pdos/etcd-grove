@@ -6,9 +6,9 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-robust.txt --check
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/Results\.lean$
 axiom AlarmMember.String.implOk 13826597926453672930
-axiom EtcdServer.leaseTimeToLive.implOk 9370150471786795571
-axiom EtcdServer.monitorClusterVersions.implOk 1816861291853201616
-axiom EtcdServer.monitorStorageVersion.implOk 5737064874948645671
+axiom EtcdServer.leaseTimeToLive.implOk 3240355270662062309
+axiom EtcdServer.monitorClusterVersions.implOk 4107381706042795134
+axiom EtcdServer.monitorStorageVersion.implOk 11884928995537856705
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -147,7 +147,7 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 4252572750464588996
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 6329640469136831618
-axiom pbTxnRequestT_reg 986891078739572444
+axiom pbTxnRequestT_reg 13735434974291138130
 axiom pbTxnResponseT_reg 1762389727721305260
 axiom probing.NewHandler.implOk 12577937698013809339
 axiom probing.NewProber.implOk 4917377101031939423
@@ -182,20 +182,20 @@ axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 1670551392025689941
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 7515816131988535067
 axiom snap.Snapshotter.SaveDBFrom.implOk 2843780110358453859
-axiom storage.NewBackendQuota.wp_proof 18161518159539542508
-axiom streamKeyFromCtx.implOk 252491680031806628
+axiom storage.NewBackendQuota.wp_proof 12351858625663115798
+axiom streamKeyFromCtx.implOk 3818592315122126122
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 6930342132296555228
 axiom transportErrEtcdTree_okP 12996622198390268771
-axiom txn.WarnOfExpensiveRequest.implOk 1071473408688468199
-axiom txn.WarnOfFailedRequest.implOk 17271183335677332909
+axiom txn.WarnOfExpensiveRequest.implOk 15531335691030131429
+axiom txn.WarnOfFailedRequest.implOk 12490772162433190199
 axiom txnRequestStringer.String.implOk 2651989279566411066
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 7349172113545535816
+axiom v3rpc.logUnaryRequestStats.implOk 4126585601368196186
 axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844

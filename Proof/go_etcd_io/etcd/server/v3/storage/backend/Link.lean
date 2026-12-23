@@ -893,6 +893,10 @@ theorem snapshot.wp_Size :
     EtcdGrove.backend.snapshot.Size.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.snapshot.Size.wp_proof bbolt.Tx.wp_Size
 
+theorem snapshot.wp_SizeExact :
+    EtcdGrove.backend.snapshot.Size.specExact (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.snapshot.Size.wp_proofExact _root_.Perennial.EtcdGrove.bbolt.Tx.wp_SizeExact
+
 theorem snapshot.wp_UnsafeForEach :
     EtcdGrove.backend.snapshot.UnsafeForEach.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.snapshot.UnsafeForEach.wp_proof wp_unsafeForEach
@@ -904,6 +908,10 @@ theorem snapshot.wp_UnsafeRange :
 theorem snapshot.wp_WriteTo :
     EtcdGrove.backend.snapshot.WriteTo.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.snapshot.WriteTo.wp_proof bbolt.Tx.wp_WriteTo
+
+theorem snapshot.wp_WriteToExact :
+    EtcdGrove.backend.snapshot.WriteTo.specExact (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.snapshot.WriteTo.wp_proofExact _root_.Perennial.EtcdGrove.bbolt.Tx.wp_WriteToExact
 
 end links_hasLC
 
