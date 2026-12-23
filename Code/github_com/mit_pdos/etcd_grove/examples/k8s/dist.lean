@@ -1042,8 +1042,12 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Val #true)
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
   (App (Val doExecute)
-  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "seen"))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member.ty go!"Client"))) (Var "m")))) (Var "$r0"))))))
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "seen"))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member.ty go!"Health"))) (Var "m")))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "seen"))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member.ty go!"Client"))) (Var "m")))) (Var "$r0")))))))
   (App (Val doExecute)
   (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "seen"))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member.ty go!"Peer"))) (Var "m")))) (Var "$r0")))))))
   (App (Val doExecute)
@@ -1128,7 +1132,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
     has a workload j, MainReady of that workload, the members' client endpoints and the workload's
     addresses; otherwise it returns at once. obs is MainReady's (an observer only).
 
-    go: deploy.go:116:6 -/
+    go: deploy.go:117:6 -/
 noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "j"
@@ -1197,7 +1201,7 @@ noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
     deployment names it: MainDeployment with no observer (the test's set-up signal, a file marker,
     and its history dump are the harness's), its result discarded (a failed check panics).
 
-    go: deploy.go:130:6 -/
+    go: deploy.go:131:6 -/
 noncomputable def Orchestrator.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "j"
@@ -1220,7 +1224,7 @@ noncomputable def Orchestrator.impl [GooseExts] [GoGlobalContext] : val :=
     formed and has an n-th client machine, NodeMain, client machine c of workload j over the
     workload's addresses; otherwise it returns at once.
 
-    go: deploy.go:137:6 -/
+    go: deploy.go:138:6 -/
 noncomputable def NodeDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "n"

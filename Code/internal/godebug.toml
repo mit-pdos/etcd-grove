@@ -8,6 +8,14 @@
 # `setUpdate(update)`, `setNewIncNonDefault(newIncNonDefault)`, `go:linkname`s with no Go body), which
 # importing it now runs, is trusted too: a model that does nothing (the same file says why that is faithful).
 # The package variables (`cache`, `empty`, `updateMu`, `stderr`) have no initializer.
-translate = ["!*"]
-imports = ["!*"]
-trusted = ["Setting.Value", "Setting.IncNonDefault", "init.0"]
+# (#102 item 9, 2026-12-22) `Setting.Value` and `Setting.IncNonDefault` from the Go model
+# models/internal/godebug (over `syscall.Getenv`), until then trusted `opaque` bodies nothing was claimed about;
+# `New` and the type `Setting` with their bodies: net/url's two settings. Differential test:
+# models/internal/godebugdifftest/run.sh.
+translate = ["!*", "New", "Setting", "Setting.Value", "Setting.IncNonDefault", "modelSetting"]
+imports = ["!*", "syscall", "internal/gomodel"]
+trusted = ["init.0"]
+
+[model]
+dir = "models/internal/godebug"
+replaces = ["Setting.Value", "Setting.IncNonDefault"]

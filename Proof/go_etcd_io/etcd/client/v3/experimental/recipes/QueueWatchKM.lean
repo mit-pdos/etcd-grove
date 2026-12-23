@@ -20,7 +20,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 def recipeSeen (γ : KMNames) (σ : KVState) : IProp GF :=
   iprop(monoListLbOwn γ.ch σ.changes ∗ ⌜recipeLog σ.changes⌝)
 
-omit [go.Semantics] in
 theorem recipe_read_au (γ : KMNames) (hW : γ.W = recipeLog) :
     kmInv (GF := GF) γ ⊢ kvReadAu γ.kv (recipeSeen γ) := by
   have Hm := kmN_mask
@@ -30,11 +29,13 @@ theorem recipe_read_au (γ : KMNames) (hW : γ.W = recipeLog) :
   iauintro
   unfold atomic_acc
   iunfold kmInv at Hinv
+  icases Hinv with ⟨%γs, #Hh, #Hinv⟩
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%σ, %m, Hσ, Hc, Ht, %Hm⟩
   ihave #Hlb := monoListLbOwn_get γ.ch 1 σ.changes $$ Hc
-  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑kmN from
-    Std.LawfulSet.empty_subset)
+  imod (kvHalfAt_accH γ.kv γs σ ((((⊤ : CoPset) \ ↑srvRaftN) \ ↑kvN) \ ↑kmN)
+    (kvHalfN_mask_ne "client_kv_model" (by decide))) $$ [$Hh $Hσ] with ⟨Hσ, Hback⟩
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hclose2
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iexists σ
@@ -42,12 +43,16 @@ theorem recipe_read_au (γ : KMNames) (hW : γ.W = recipeLog) :
   isplit
   · iintro Hσ
     imod Hclose2 with -
+    icases Hback with ⟨Hback, -⟩
+    imod Hback $$ Hσ with Hσ
     imod Hclose $$ [Hσ Hc Ht] with -
     · inext; iexists σ, m; iframe; ipureintro; exact Hm
     imodintro
     iempintro
   · iintro ⟨Hσ, -⟩
     imod Hclose2 with -
+    icases Hback with ⟨Hback, -⟩
+    imod Hback $$ Hσ with Hσ
     imod Hclose $$ [Hσ Hc Ht] with -
     · inext; iexists σ, m; iframe; ipureintro; exact Hm
     imodintro

@@ -46,8 +46,9 @@ structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (au : Bool := false) (lm : lease.Mode := .none)
-    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
-    (df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF) := none) : Prop where
+    (Addr : IProp etcdDistGF := memberAddrD c d i)
+    (df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF) := none)
+    (pub : Bool := decide (lm ≠ .none)) : Prop where
   specs : R.Specs
   cmp : Clb_cmp.law R.K.P R.K.Clb
   rel : ∀ x m, R.RecRel (.image x) m → ∃ σ D, m = .image σ D
@@ -58,7 +59,7 @@ structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   from `builtI`'s row, one row at every disk state (a first start's fresh keep's handover, `fresh_handover`, runs at
   the end of `NewServer`, before the raft loop's first `Ready`); `start_of_E` gives it from the crash-mode `Start`. -/
   -- (#102 item 6, 2026-12-22) at `wt = false`: the image realization's start is lent, its stop request `srvStopReq`
-  start : Robust.MemberDiskI.start.law (ImgR.IB R) c d bl i au lm df (wt := false)
+  start : Robust.MemberDiskI.start.law (ImgR.IB R) c d bl i au lm df pub (wt := false)
 
 /-- **The interface's laws for the realization** (`MemberDiskI.Laws`): (2) `imgR_boot`, (3) `imgR_crash`, (5)
 `imgR_restCrash` at the deployment's crash premise `etcdCQ`; (1) and (4) from the hypotheses. -/
@@ -70,9 +71,9 @@ theorem laws_imgR [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     {au : Bool} {lm : lease.Mode} {Addr : IProp etcdDistGF}
-    {df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF)}
-    (h : ImgR.Hyps R c d bl i au lm Addr df) :
-    Robust.MemberDiskI.Laws (ImgR.IB R) c d bl i au lm Addr df (wt := false) := by
+    {df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF)} {pub : Bool}
+    (h : ImgR.Hyps R c d bl i au lm Addr df pub) :
+    Robust.MemberDiskI.Laws (ImgR.IB R) c d bl i au lm Addr df pub (wt := false) := by
   exact {
     first := imgR_first R c d bl i h.fr Addr
     firstNames := fun _ => imgR_first_names R c d bl i h.fr Addr

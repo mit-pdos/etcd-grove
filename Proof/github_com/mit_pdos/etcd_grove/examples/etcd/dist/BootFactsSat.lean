@@ -36,7 +36,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
 /-- **The deployment**: `putget_safe`'s member, its token its name, the compactor off, snapshots every entry, no
 token provider, no workload. -/
 def satD : Deployment where
-  members := [⟨etcd_putget_dist.name, peerA, clientA, false⟩]
+  members := [⟨etcd_putget_dist.name, peerA, clientA, false, go!""⟩]
   token := etcd_putget_dist.name
   cfg := ⟨go!"", W64 0, W64 1, W64 1, false, W64 0, W64 0, false⟩
   workloads := []
@@ -56,7 +56,7 @@ theorem satD_wf : satD.WellFormed := by
     unfold typed.Deployment.WellFormed leaseIdsApart typed.maxMembers typed.maxLen typed.maxNameLen
     rw [e, ha]
     refine ⟨by simp [satD], by simp [satD], ?_, ?_, ?_, rfl, by simp, by simp, ?_, ?_, by simp, ?_, ?_, ?_,
-      by simp, by simp, by simp, by simp, by simp [satD], ?_, ?_, ?_⟩
+      by simp, by simp, by simp, by simp, by simp [satD], ?_, ?_, ?_, by simp⟩
     · intro m hm
       simp only [satD, List.mem_singleton] at hm
       subst hm

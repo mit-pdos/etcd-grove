@@ -58,12 +58,14 @@ statement's. -/
 its WAL area `/tmp/etcd-grove-wal/<name>.etcd`), its peer address (its one peer URL `http://peer`, served
 by its peer handler), its client address (served by etcd's gRPC API) and its defragmentation path
 (`blockingDefrag`: etcd's `NonBlockingDefrag` feature gate off at this member; `false`, etcd's default,
-the non-blocking path). -/
+the non-blocking path), and the address of its health endpoints (`health`: `/health`, `/livez`, `/readyz`, as at
+etcd's `--listen-metrics-urls`; empty, etcd's default: not served). -/
 structure Member where
   name : GoString
   peer : GoString
   client : GoString
   blockingDefrag : Bool
+  health : GoString
 
 /-- Go's `deployment.ServerCfg`: the auto-compactor's mode and retention (off when the retention is 0),
 the snapshot count, the catch-up entries, the simple token provider (in a well-formed deployment, on exactly when
@@ -169,7 +171,7 @@ variable [GooseExts] [GoGlobalContext]
 
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist in
 /-- **The deployment as a Go value**: the composite literal
-`deployment.Deployment{Members: []deployment.Member{{Name: …, Peer: …, Client: …, BlockingDefrag: …}, …}, Token: …,
+`deployment.Deployment{Members: []deployment.Member{{Name: …, Peer: …, Client: …, BlockingDefrag: …, Health: …}, …}, Token: …,
 Cfg: deployment.ServerCfg{…}, Workloads: []deployment.Workload{{Kind: …, Clients: …, Ops: …}, …},
 Nodes: [][]string{{…}, …}}`, field for field `d`. -/
 def deploymentLit (d : Deployment) : Expr :=
@@ -178,7 +180,8 @@ def deploymentLit (d : Deployment) : Expr :=
   let fld (n : GoString) (t : go.GoType) (e : Expr) := KeyedElement (some (KeyField n)) (ElementExpression t e)
   let memberE (m : Member) := KeyedElement none (ElementExpression deployment.Member.ty
     (lit deployment.Member.ty [fld go!"Name" go.string (Val #m.name), fld go!"Peer" go.string (Val #m.peer),
-      fld go!"Client" go.string (Val #m.client), fld go!"BlockingDefrag" go.bool (Val #m.blockingDefrag)]))
+      fld go!"Client" go.string (Val #m.client), fld go!"BlockingDefrag" go.bool (Val #m.blockingDefrag),
+      fld go!"Health" go.string (Val #m.health)]))
   let workloadE (w : Workload) := KeyedElement none (ElementExpression deployment.Workload.ty
     (lit deployment.Workload.ty [fld go!"Kind" deployment.Kind.ty (Val #w.kind),
       fld go!"Clients" go.int (Val #w.clients), fld go!"Ops" go.int (Val #w.ops)]))

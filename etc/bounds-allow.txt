@@ -239,6 +239,10 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunMa
 # for each endpoint (RunMoveLeader.wp_proof, as RunMaint). Boot fixes it from etcdThreads as above.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunMoveLeader\.lean$ decl=^RunMoveLeader\.spec$
 
+# (#102 item 9, 2026-12-22) RunHealth forwards the same machine bound to newClient.maintSpec
+# for each endpoint (RunHealth.wp_proof, as RunMaint). Boot fixes it from etcdThreads as above.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunHealth\.lean$ decl=^RunHealth\.spec$
+
 # (N10a, 2026-11-26) the watch workload's machine programs over the logic's thread bound
 # (`threadBound GF ≤ 2 ^ 30`): `newClient` (NewClients', the line above), `RunWatch` (the orchestrator), `remoteWriters`,
 # `reportAll` and `CallAll` (one goroutine per writer: `sync.tokJoinL`'s wait group counter). Discharged
@@ -316,6 +320,8 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(newC
 # (#102 item 8, 2026-12-22) the mirror workload, `RunMirror`: its `threadBound GF ≤ 2 ^ 30` is `newClient`'s, passed on, and
 # discharged by the client machine's boot, as the helpers above.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunMirror\.lean$
+# (#102 item 7, 2026-12-22) the naming workload, `RunNaming`: the same, `newClient`'s bound passed on.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunNaming\.lean$
 # (K12a-7 S5, 2026-11-29; allowed K12a-8) k8s-dist's client-machine helpers in `examples/etcd/dist/client`:
 # `ConnectRetry` (`newClient` until one succeeds) and `AwaitCluster` (`newClient`, then the reads of `dist/ready`).
 # Their `threadBound GF ≤ 2 ^ 30` is only `newClient`'s (`NewClients`' premise), passed on: the client machine's,

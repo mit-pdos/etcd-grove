@@ -2,17 +2,26 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.bytes
+public import Perennial.GeneratedProof.context
 public import GeneratedProof.encoding.json
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.prometheus.client_golang.prometheus
+public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb
 public import GeneratedProof.go_etcd_io.etcd.api.v3.version
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.types
+public import GeneratedProof.go_etcd_io.etcd.server.v3.auth
+public import GeneratedProof.go_etcd_io.etcd.server.v3.config
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp
 public import GeneratedProof.go_etcd_io.etcd.server.v3.lease.leasehttp
+public import GeneratedProof.go_etcd_io.raft.v3
 public import GeneratedProof.go_uber_org.zap
+public import Net.GeneratedProof.models_lab.jsoncodec
 public import GeneratedProof.net.http
+public import GeneratedProof.path
+public import Perennial.GeneratedProof.strings
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp
 
@@ -26,25 +35,6 @@ namespace Perennial
 open Iris Iris.BI
 noncomputable section
 namespace go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp
-
-namespace ServerHealth
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
-
-noncomputable instance ServerHealth_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.ServerHealth :=
-  sorry -- axiomatized type
-
-noncomputable instance ServerHealth_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.ServerHealth go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.ServerHealth.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end ServerHealth
 
 namespace Health
 section def_
@@ -159,25 +149,6 @@ noncomputable instance HealthStatus_access_store_Status (l : Loc) (v : go_etcd_i
 
 end def_
 end HealthStatus
-
-namespace HealthCheck
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
-
-noncomputable instance HealthCheck_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HealthCheck :=
-  sorry -- axiomatized type
-
-noncomputable instance HealthCheck_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HealthCheck go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HealthCheck.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end HealthCheck
 
 namespace CheckRegistry
 section def_

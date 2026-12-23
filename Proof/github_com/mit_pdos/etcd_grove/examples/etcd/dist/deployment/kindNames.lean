@@ -25,14 +25,14 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : deployment.Assumptions]
 
-set_option maxHeartbeats 4000000 in
 theorem kindNames.wp_proof :
     etcd_dist.kindNames.spec (GF := GF) (hG := hG) := by
   wp_start
   wp_auto
   wp_apply wp_slice_literal (V := GoString) kindNameList
   isplitr
-  · ipureintro; rfl
+  · -- the size first: `rfl` alone unfolds its nested `max` once per keyed element, twice each
+    ipureintro; simp [go.arrayLiteralSize, kindNameList]; rfl
   iintro %sl ⟨Hsl, -⟩
   wp_auto
   wp_end
