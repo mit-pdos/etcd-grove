@@ -66700,3 +66700,19 @@ A length of 32 modulo 512 certifies the image and trailer under a separate
 condition that the last frame reports zero remaining bytes. The copy proof
 does not establish that condition or treat an EOF as successful completion
 of the server handler. No workload, registration or trust change.
+
+### 2026-12-23, #102 item 2, snapshot file operations
+
+SnapshotPartLinked and SnapshotPartCloseLinked cover creation of an absent
+part file, its explicit close and the deferred second close. SnapshotSyncLinked
+and SnapshotRenameLinked carry the exact contents of a successful copy through
+file sync, rename to a fresh name on the no-error path, cleanup and reopening.
+The sync is on the file. Directory persistence is a separate question.
+
+On restore, SnapshotSourceLinked accounts for a single, possibly short read
+of the trailer into a zeroed buffer. SnapshotTruncateLinked uses the end
+offset of the copy to justify the signed remainder test and removal of the
+trailer. SnapshotRewindLinked relates the truncated file to the digest and
+the input expected by bbolt, given the hash operations' contracts. These
+lemmas cover the individual calls. The enclosing methods and the transport's
+successful termination still need proofs. No registration or trust changes.
