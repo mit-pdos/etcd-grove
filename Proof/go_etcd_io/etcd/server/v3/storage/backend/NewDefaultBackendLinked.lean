@@ -2,9 +2,8 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.WithMmapSize
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefaultBackendConfig
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.HooksLaws
-public import Spec.go_etcd_io.etcd.server.v3.storage.backend.newBackend
 
 @[expose] public section
 noncomputable section
