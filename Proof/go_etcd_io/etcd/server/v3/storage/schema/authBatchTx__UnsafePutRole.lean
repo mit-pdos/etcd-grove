@@ -35,7 +35,7 @@ theorem schema.authBatchTx.UnsafePutRole.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨-, -, -, -, -, -, -, -, -, ⟨%ub, #HB, -⟩, -⟩
   wp_auto
-  wp_apply (hM p x) $$ [$Hu] as %d ⟨Hu, Hd, -⟩
+  wp_apply (hM p x hsz) $$ [$Hu] as %d ⟨Hu, Hd, -⟩
   imod ownSlice_persist $$ Hd with #Hd
   (try wp_auto)
   iunfold auth.ownRole at Hu
