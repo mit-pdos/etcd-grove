@@ -49,8 +49,8 @@ set_option hygiene false in
 /-- A log call (`h.lg.Warn(...)` and the like): its fields' strings, the call. -/
 local macro "zap_log" : tactic => `(tactic| (
   repeat' (first_callee
-    | "*ID.String" => (wp_apply hIDStringPtr as %_ -)
-    | "*ID.String" => (wp_apply hIDStringPtr as %_ -)
+    | "ID.String" => (wp_apply hIDStringPtr as %_ -)
+    | "ID.String" => (wp_apply hIDStringPtr as %_ -)
     | "ID.String" => (wp_apply hIDString as %_ -)
     | "zap.String" => (wp_apply hZString as %_ -)
     | "zap.Error" => (wp_apply hZError as %_ -)

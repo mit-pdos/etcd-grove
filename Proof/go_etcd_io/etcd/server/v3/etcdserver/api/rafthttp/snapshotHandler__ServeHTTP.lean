@@ -202,7 +202,7 @@ set_option hygiene false in
 local macro "zap_log" : tactic => `(tactic| (
   repeat' (first_callee
     | "GetIndex" => (wp_apply hGetIndex pm (DFrac.own 1) sn.Metadata' $$ [Hsm] as Hsm; iframe; iframe #)
-    | "String" => (wp_apply hIDStringPtr _ DFrac.discard hv.localID' as %_ ⟨-, %_⟩; iframe #)
+    | "String" => (wp_apply hIDStringPtr as %_ -)
     | "zap.Uint64" => (wp_apply hZUint64 as %_ -)
     | (wp_apply hZInt as %_ -)
     | "zap.Int64" => (wp_apply hZInt64 as %_ -)

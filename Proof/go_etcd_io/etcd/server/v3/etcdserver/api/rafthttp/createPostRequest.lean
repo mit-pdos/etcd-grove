@@ -69,24 +69,25 @@ theorem rafthttp.createPostRequest.wp_proof
         (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av)) $$ []
   · iapply isPkgInit_access $$ Hpver
   icases Hvi with ⟨#HVer, -, #HMCV, -⟩
+  (try wp_auto)
   wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
-  · iframe; iframe #
+  · iframe
   (try wp_auto)
   wp_apply hIDStringPtr as %fs %Hfs
   (try wp_auto)
   wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
-  · iframe; iframe #
+  · iframe
   (try wp_auto)
   wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
-  · iframe; iframe #
+  · iframe
   (try wp_auto)
   wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
-  · iframe; iframe #
+  · iframe
   (try wp_auto)
   wp_apply hIDStringPtr as %cs %Hcs
   (try wp_auto)
   wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
-  · iframe; iframe #
+  · iframe
   (try wp_auto)
   -- the peer URLs' header, the others kept
   ihave Hreq : http.reqOwn req ⟨go!"POST", u.Host', path, _, K.bytes⟩ $$ [Hhm Hrest]

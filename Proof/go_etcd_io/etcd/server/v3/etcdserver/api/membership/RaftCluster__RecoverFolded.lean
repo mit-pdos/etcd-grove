@@ -114,9 +114,6 @@ set_option hygiene false in
 /-- The deferred `Unlock` of the owned mutex, and the owned case's post. -/
 local macro "finishO" : tactic => `(tactic| (
   (try wp_auto)
-  (try wp_method_call)
-  (try wp_call)
-  (try wp_auto)
   wp_apply sync.Mutex.wp_Unlock_owned $$ [Hmu] as Hmu
   · iexact Hmu
   (try wp_auto)

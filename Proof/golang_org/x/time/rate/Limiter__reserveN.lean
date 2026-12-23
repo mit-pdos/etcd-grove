@@ -74,7 +74,7 @@ theorem rate.Limiter.reserveN.wp_proof
     -- `tokens < 0`: the wait is `durationFromTokens(-tokens)`
     all_goals try
       wp_apply wp_float64_neg as %nt -
-      wp_auto
+      (try wp_auto)
       wp_apply wp_durationFromTokens as %wd -
     all_goals
       wp_if_destruct

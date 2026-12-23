@@ -41,7 +41,7 @@ theorem isConnectedSince.wp_proof
   iintro !> %tm HRd
   (try wp_auto)
   wp_apply hZ
-  generalize decide (_ ∧ _) = bz
+  generalize decide (tm.wall' = W64 0 ∧ tm.ext' = W64 0) = bz
   cases bz
   · (try wp_auto)
     wp_apply time.Time.wp_Before

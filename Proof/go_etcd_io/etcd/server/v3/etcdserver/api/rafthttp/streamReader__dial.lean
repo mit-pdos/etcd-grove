@@ -84,7 +84,8 @@ local macro "zap_log" : tactic => `(tactic| (
 set_option hygiene false in
 /-- `req.Header.Set(k, v)`, `v` an id's string or a loaded string. -/
 local macro "req_set" : tactic => `(tactic| (
-  (try (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #))
+  (try wp_auto)
+  (try wp_apply hIDStringPtr as %_ -)
   (try wp_auto)
   wp_apply hHeaderSet hm _ _ _ $$ [Hho] as Hho
   · iframe #; iframe Hho))

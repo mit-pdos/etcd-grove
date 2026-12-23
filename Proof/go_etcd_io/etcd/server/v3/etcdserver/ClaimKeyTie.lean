@@ -247,6 +247,7 @@ theorem UnsafeReadLeasePrimaryClaim_val (hU : binary.bigEndian.Uint64.spec (GF :
       have hl1 : (subslice 0 8 bs0).length = 8 := by simp [subslice, hbl]
       have hl2 : (bs0.drop 8).length = 8 := by simp [hbl]
       rw [← List.append_nil (subslice 0 8 bs0)]
+      (try wp_auto)
       wp_apply (hU _ (slice.slice s w8 (W64 0) (W64 8)) (subslice 0 8 bs0) [] dq hl1) $$ [$H1] as H1
       (try wp_auto)
       -- `vs[0][8:]`
@@ -258,6 +259,7 @@ theorem UnsafeReadLeasePrimaryClaim_val (hU : binary.bigEndian.Uint64.spec (GF :
         ⟨by decide, by rw [hlenZ, h8z]; decide, Hwf.2⟩
       rw [ite_eq_left_of_eq_true _ _ (eq_true Hsb8)]
       rw [← List.append_nil (bs0.drop 8)]
+      (try wp_auto)
       wp_apply (hU _ (slice.slice s w8 (W64 8) s.len) (bs0.drop 8) [] dq hl2) $$ [$H2] as H2
       (try wp_auto)
       simp only [List.append_nil]
@@ -270,7 +272,7 @@ theorem UnsafeReadLeasePrimaryClaim_val (hU : binary.bigEndian.Uint64.spec (GF :
       iframe HT
       ipureintro
       have hsub : subslice 0 8 bs0 = bs0.take 8 := by simp [subslice]
-      simp only [claimOf, claimNum, hbl, ↓reduceIte, hsub, and_self]
+      simp only [claimOf, claimNum, hbl, ↓reduceIte, hsub, _root_.and_self]
     · -- `len(vs[0]) != 16`: no claim
       (try wp_auto)
       iapply HΦ
@@ -281,7 +283,7 @@ theorem UnsafeReadLeasePrimaryClaim_val (hU : binary.bigEndian.Uint64.spec (GF :
         have h1 := Hsl0.1
         rw [h] at h1
         word
-      simp only [claimOf, claimNum, hne, ↓reduceIte, Bool.false_eq_true, and_self]
+      simp only [claimOf, claimNum, hne, ↓reduceIte, Bool.false_eq_true, _root_.and_self]
 
 end claimvalp
 

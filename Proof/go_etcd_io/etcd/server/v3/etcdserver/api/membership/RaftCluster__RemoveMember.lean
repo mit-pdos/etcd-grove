@@ -220,8 +220,6 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
       wp_apply wp_Info $$ []
       · iexact Hlgnn
       (try wp_auto)
-      wp_method_call
-      wp_call
       ihave Hmem : membership.memAt c 1 (GMap.delete id mm) (GMap.delete id mem)
         $$ [Hmf Hmap Hmems]
       · iunfold membership.memAt; iexists mp; iframe

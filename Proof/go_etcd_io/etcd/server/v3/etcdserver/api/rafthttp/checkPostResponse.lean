@@ -156,7 +156,7 @@ theorem rafthttp.checkPostResponse.wp_proof
       · iframe #
       zap_log
       wp_apply hHeaderGetOwn qhm _ _ $$ [Hqh] as Hqh
-      · iframe Hqh; iframe #
+      · iframe Hqh
       zap_log
       iapply HΦ
       iapply (postErr_errorString _ _ _ _ _ (by decide)) $$ HxCMM HcCM HxMRg HcMR

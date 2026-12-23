@@ -37,14 +37,12 @@ theorem rate.Limiter.advance.wp_proof
   haveI : go.NotInterface go.float64 := ⟨by simp [go.float64]⟩
   wp_start as ⟨Hlimit, Hburst, Htokens, Hlast⟩
   wp_auto
-  wp_auto
   wp_apply wp_Before
   generalize (_root_.Perennial.time.Time.before _ _) = bef
   cases bef <;> wp_auto
   all_goals
-    wp_auto
     wp_apply wp_Sub as %el -
-    wp_auto
+    (try wp_auto)
     wp_apply wp_tokensFromDuration as %delta -
     wp_apply wp_float64_add as %tokens -
     generalize (float64Leb (int64ToFloat64 b) tokens && !float64Eq tokens (int64ToFloat64 b)) = c

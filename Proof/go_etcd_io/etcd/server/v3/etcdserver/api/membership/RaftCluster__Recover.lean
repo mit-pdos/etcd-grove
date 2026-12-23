@@ -113,9 +113,6 @@ set_option hygiene false in
 /-- The deferred `Unlock` with the lock invariant at the image's members, and the post. -/
 local macro "finish" : tactic => `(tactic| (
   (try wp_auto)
-  (try wp_method_call)
-  (try wp_call)
-  (try wp_auto)
   ihave Hmem : membership.memAt (GF := GF) c 1 ms' mem' $$ [Hmf Hmap Hmems]
   · iunfold membership.memAt; iexists mp; iframe; ipureintro; exact Hdom'
   icases membership.memAt_halve c _ _ $$ Hmem with ⟨Hmem, Hcm⟩

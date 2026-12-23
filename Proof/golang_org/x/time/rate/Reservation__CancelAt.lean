@@ -90,7 +90,7 @@ theorem rate.Reservation.CancelAt.wp_proof
     · inext; iunfold rate.limiterFields; iexists _, _, _, _, _; iframe
     (try wp_auto)
     iapply HΦ; iframe
-  wp_auto
+  (try wp_auto)
   wp_apply wp_Before
   generalize (_root_.Perennial.time.Time.before _ _) = bef
   cases bef
@@ -102,9 +102,7 @@ theorem rate.Reservation.CancelAt.wp_proof
     iapply HΦ; iframe
   case false =>
   wp_auto
-  (try wp_auto)
   wp_apply wp_Sub as %el -
-  (try wp_auto)
   (try wp_auto)
   wp_apply wp_tokensFromDuration as %f -
   wp_apply wp_float64_sub as %rt -

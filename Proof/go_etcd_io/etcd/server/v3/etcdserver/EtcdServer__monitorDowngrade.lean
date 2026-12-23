@@ -36,6 +36,8 @@ theorem EtcdServer.monitorDowngrade.wp_proof :
   icases Hrd with ⟨%mu, #Hmu, Hh⟩
   wp_auto
   -- `s.Logger()`, stepped into (its spec asks for `zapLoggerOk l`, which this call does not need)
+  wp_method_call
+  wp_call
   (try wp_auto)
   wp_apply sync.RWMutex.wp_RLock $$ [$Hh] as ⟨Hlk, HP⟩
   (try wp_auto)

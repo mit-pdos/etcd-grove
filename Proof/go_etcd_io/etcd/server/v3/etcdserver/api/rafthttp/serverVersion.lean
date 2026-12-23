@@ -33,7 +33,6 @@ theorem rafthttp.serverVersion.wp_proof
   intro hm hs
   wp_start as #Hhs
   wp_auto
-  ipersist h
   wp_apply hHeaderGet hm hs _ $$ []
   · iframe #
   (try wp_auto)

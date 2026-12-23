@@ -57,9 +57,6 @@ theorem rafthttp.setPeerURLsHeader.wp_proof
   wp_method_call
   wp_call
   (try wp_auto)
-  wp_method_call
-  wp_call
-  (try wp_auto)
   wp_apply wp_slice_make2 (V := GoString) as %pu ⟨Hpu, Hpucap⟩
   · ipureintro; exact Hul.2
   (try wp_auto)
@@ -145,7 +142,7 @@ theorem rafthttp.setPeerURLsHeader.wp_proof
   · iframe; try iframe #
   (try wp_auto)
   wp_apply (hSet hm R.hdr _ _) $$ [Hhm] as Hhm
-  · iframe; iframe #
+  · iframe
   (try wp_auto)
   iapply HΦ
   iexists (http.hdrSet R.hdr go!"X-PeerURLs" (go!",".intercalate xs))

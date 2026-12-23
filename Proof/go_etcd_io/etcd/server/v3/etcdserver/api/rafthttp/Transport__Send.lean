@@ -206,7 +206,7 @@ theorem rafthttp.Transport.Send.wp_proof
              iunfold fmt.stringMethodSpec at HT
              wp_apply HT as %_)
           | "ID.String" => (wp_apply hIDString as %_ -)
-          | "*ID.String" => (wp_apply hIDStringPtr as %_ -)
+          | "ID.String" => (wp_apply hIDStringPtr as %_ -)
           | "zap.String" => (wp_apply hZString as %_ -)
           | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr;
               (ipureintro; rfl); iintro %_ ⟨-, -⟩)

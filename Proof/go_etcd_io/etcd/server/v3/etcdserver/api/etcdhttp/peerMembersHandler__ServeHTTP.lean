@@ -223,7 +223,7 @@ theorem etcdhttp.peerMembersHandler.ServeHTTP.wp_proof
   wp_apply hID l cid $$ []
   · iframe #
   try wp_auto
-  wp_apply hIDStr as %sid -
+  wp_apply hIDStr as %sid %Hsid
   try wp_auto
   wp_apply hRespHeader (GoInterface.ok wi) wi [] rfl $$ [$Hhd] as %hm ⟨Hhm, Hhback⟩
   try wp_auto
