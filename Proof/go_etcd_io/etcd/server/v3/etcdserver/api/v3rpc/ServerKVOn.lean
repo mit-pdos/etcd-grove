@@ -72,9 +72,7 @@ def kvDepPreL (kp lr : Prop) (d : KVDep GF) : KVReq → Prop
   | .deleteRange o => kvDepPre d (.deleteRange o)
   | .txn cs ts es => ∀ t, txnModelOf cs ts es = some t →
       (txn.txnReadonly t = true ∧ ∀ Q, d = .read Q → txn.txnServedLocally t = false) ∨
-      ((∃ Q, d = .op1 (.txn t) Q) ∧ (txn.txnPlain t ∨ (kp ∧ txn.txnPlainK t) ∨ (lr ∧ txnPlainL t)) ∧
-        txn.OpsNoCut t.thenOps ∧
-        txn.OpsNoCut t.elseOps)
+      ((∃ Q, d = .op1 (.txn t) Q) ∧ (txn.txnPlain t ∨ (kp ∧ txn.txnPlainK t) ∨ (lr ∧ txnPlainL t)))
 
 theorem kvDepPreL_mono (kp kp' lr lr' : Prop) (hk : kp → kp') (h : lr → lr') (d : KVDep GF) (q : KVReq)
     (hq : kvDepPreL kp lr d q) : kvDepPreL kp' lr' d q := by
@@ -3563,18 +3561,16 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
   cases hro : txn.txnReadonly t
   · -- a writing transaction: through raft, as `Put`
     have hdp' : (∃ Q, d = .op1 (.txn t) Q) ∧
-        (txn.txnPlain t ∨ (ρ.kv.au = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-        txn.OpsNoCut t.thenOps ∧
-        txn.OpsNoCut t.elseOps := by
+        (txn.txnPlain t ∨ (ρ.kv.au = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) := by
       rcases Hro t hm with ⟨h, -⟩ | h
       · rw [hro] at h; cases h
       · exact h
-    obtain ⟨hq, hpl, hnT, hnE⟩ := hdp'
+    obtain ⟨hq, hpl⟩ := hdp'
     have hsh : txn.txnShape t := by
       subst ht
       exact txnShape_of_check n' cs ts es ts' es' hts hes Hck HivT HivE
         (hpl.elim (txn.txnLeased_of_plain _) (fun h => h.elim (fun h => txn.txnLeased_of_plainK _ h.2)
-          (fun h => h.2.1))) ⟨hnT, hnE⟩
+          (fun h => h.2.1)))
     have hkn : txn.txnKeysNodup t := by
       subst ht
       exact txnKeysNodup_of_check n' cs ts es ts' es' hts hes Hck HivT HivE

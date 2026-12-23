@@ -168,7 +168,7 @@ theorem noCutL_pfx (p : GoString) : ∀ ops : List TxnOp, txn.OpsNoCut ops → t
 end
 
 theorem nestOk_pfx (p : GoString) (t : TxnModel) (h : txnNestOk t) : txnNestOk (t.pfx p) :=
-  ⟨noCutL_pfx p _ h.1, noCutL_pfx p _ h.2⟩
+  h
 
 theorem modelIn_pfx (p : GoString) (t : TxnModel) (h : txnModelIn t) : txnModelIn (t.pfx p) := by
   intro o ho

@@ -663,11 +663,11 @@ theorem respKv_map_kvRead (o : OpFull) (L : List EtcdKv) :
   simp [clientResp, respKv_kvRead]
 
 /-- **The server's range is the client's** (`rangeKvsOk` of `rangeSel`), up to the lease of a
-fast keys-only read (`leaseZ`), unless the sort is cut early (`cutEarly`); and `More` is the
+fast keys-only read (`leaseZ`); and `More` is the
 client's (`getRespMore`'s) below the largest limit. -/
 theorem srvRangeOk_rangeKvsOk (o : OpFull) (s : List EtcdKv) (kvs : List EtcdKv) (more : Bool)
     (hset : o.base.sortSet = decide (o.sortOrder ≠ W64 0 ∨ o.sortTarget ≠ W64 0))
-    (h : srvRangeOk o s kvs more) (hcut : ¬ cutEarly o) :
+    (h : srvRangeOk o s kvs more) :
     ∃ kvs', rangeKvsOk o (rangeSel s o) kvs' ∧ kvs = kvs'.map (leaseZ (fastKeysOnly o)) ∧
       (sint.Z o.base.limit < 2 ^ 63 - 1 →
         more = (!o.base.countOnly && srvMore o (rangeSel s o))) := by

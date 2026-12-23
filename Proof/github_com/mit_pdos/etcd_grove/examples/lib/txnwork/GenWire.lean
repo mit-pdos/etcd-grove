@@ -284,14 +284,14 @@ theorem wTop_get (m : InM) (hx : ChkOk m) (o : OpFull)
   · rw [h] at he; cases he
   · rw [h] at he; cases he; exact ⟨k0, rfl⟩
 
-/-- A top-level get of a generated transaction reads at revision `0` and is not cut early. -/
+/-- A top-level get of a generated transaction reads at revision `0`. -/
 theorem genIn_modelIn (m : InM) (hx : ChkOk m) : txnModelIn (txW m) := by
   intro o ho
   obtain ⟨op, hop, k0, rfl⟩ := wTop_get m hx o ho
   have hg := hx.ops op (top_ops_sub m op hop)
   obtain ⟨hkey, -, hopt⟩ := hg.2.2.1 k0
   have hne := wks_ne _ hkey
-  exact ⟨(rangeW_ok _ _ _ hne hopt).rev, rangeW_noCut _ _ _ hne hopt⟩
+  exact (rangeW_ok _ _ _ hne hopt).rev
 
 /-- A wire operation of a generated transaction's top level is not a serializable get. -/
 theorem genIn_serializable (m : InM) (hx : ChkOk m) (hne : m.thn ++ m.els ≠ []) :
@@ -686,7 +686,7 @@ theorem genIn_txn (m : InM) (h : GenIn m) (hk : m.kind = W64 3) :
     obtain ⟨⟨-, -, -, -, -, -, h3⟩, -⟩ := h
     exact (h3 hk).2.2.2.1
   refine ⟨hc, genIn_depth m h.1 hk, fun _ => ?_, genIn_size m h.1 hk, genIn_serializable m hc hne, htm⟩
-  exact ⟨genIn_noCut m hc, fun _ => genIn_modelIn m hc⟩
+  exact ⟨trivial, fun _ => genIn_modelIn m hc⟩
 
 end pure
 

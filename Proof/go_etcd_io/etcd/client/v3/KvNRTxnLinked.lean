@@ -322,7 +322,7 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       rw [Hmod] at ht'
       cases ht'
       right
-      exact ⟨⟨Q, rfl⟩, Hw.2⟩
+      exact ⟨⟨Q, rfl⟩, Hw.2.1⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none)
     (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl c F d na (auth.mdTokenOf md)) cid mid n rfl]
   iunfold etcdRunSlot at Hslot

@@ -79,8 +79,7 @@ theorem txn.readTxn_opsOk (t : TxnModel) (log : mvcc.Log)
   have hmem : TxnOp.get o ∈ t.thenOps ++ t.elseOps := by
     unfold TxnModel.branch at ho
     split at ho <;> simp [ho]
-  obtain ⟨h0, hcut, hv⟩ := hg o hmem
-  exact ⟨h0, hv, hcut⟩
+  exact hg o hmem
 
 /-- `Txn` at the sole writer (`specSole`). -/
 theorem txn.Txn_sole

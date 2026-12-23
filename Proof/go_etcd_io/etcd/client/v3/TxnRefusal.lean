@@ -53,8 +53,8 @@ no get at any depth a sort cut early by a limit (`txn.OpsNoCut`,
 nested transaction putting a key a later sibling deletes: the handler's check refuses that,
 `v3rpc.revOk`.) A transaction of plain operations within the model has it
 (`txnNestOk_of_plain`). -/
-def txnNestOk (t : TxnModel) : Prop :=
-  txn.OpsNoCut t.thenOps ∧ txn.OpsNoCut t.elseOps
+def txnNestOk (_t : TxnModel) : Prop :=
+  True
 
 /-! ### The handler's check on the model -/
 

@@ -160,8 +160,7 @@ theorem txnModelIn_txnOf (cs : List (linkv.MCmp GoString GoString))
   rcases ho with ⟨m, -, hm⟩ | ⟨m, -, hm⟩ <;>
   · cases m <;> simp only [linkv.tOpOf, reduceCtorEq, TxnOp.get.injEq] at hm
     subst hm
-    refine ⟨rfl, ?_⟩
-    simp [txn.cutEarly, OpFull.effSortOrder, txn.rangeOpOf, op_simps]
+    rfl
 
 /-! ## The inputs' sizes (2026-10-31, `notes/invoke-size.md`, pass 4) -/
 

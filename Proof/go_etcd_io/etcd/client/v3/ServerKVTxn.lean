@@ -847,8 +847,8 @@ theorem txnModelIn_wire_of_gets (t : TxnModel)
   | get o' =>
     simp only [opWire, TxnOp.get.injEq] at he
     subst he
-    obtain ⟨hr, hgx⟩ := hx o' hop
-    exact ⟨by rw [(wire_fields o').2.2.1]; exact hr, wire_not_cutEarly o' hgx⟩
+    have hr := (hx o' hop).1
+    rw [(wire_fields o').2.2.1]; exact hr
   | delete _ => simp [opWire] at he
   | txn _ _ _ => simp [opWire] at he
   | put _ _ _ => simp [opWire] at he

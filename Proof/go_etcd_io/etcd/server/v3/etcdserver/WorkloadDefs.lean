@@ -47,11 +47,11 @@ namespace txn
 open mvcc
 
 mutual
-/-- `OpOk` by the operation's shape: a get at revision `0`, with a valid sort target, its sort
-not cut by the limit; a put that needs the previous key-value finds it. (Until D19c's move,
+/-- `OpOk` by the operation's shape: a get at revision `0`, with a valid sort target;
+a put that needs the previous key-value finds it. (Until D19c's move,
 2026-10-18, `OpOk` also had the gets' sorted selections small, `OpSort`, the size part.) -/
 def OpIG (weak : Bool) (s0 : List EtcdKv) (r : w64) : List EtcdKv → TxnOp → Prop
-  | _, .get o => o.base.rev = W64 0 ∧ validSortTarget o ∧ ¬ cutEarly o
+  | _, .get o => o.base.rev = W64 0 ∧ validSortTarget o
   | _, .put _ _ _ => True
   | _, .delete _ => True
   | s, .putKeep k _ => IgnOk weak s0 s k
@@ -110,10 +110,9 @@ theorem TxnPre_of (log : Log) (t : TxnModel) (hs : txnShape t) (_hm : txnSmall l
 /-! ### A transaction's shape from its run's keys -/
 
 mutual
-/-- Every get of the operation, at any depth: revision `0`, a valid sort target, no sort cut by
-the limit. -/
+/-- Every get of the operation, at any depth: revision `0`, a valid sort target. -/
 def OpGetsOk : TxnOp → Prop
-  | .get o => o.base.rev = W64 0 ∧ validSortTarget o ∧ ¬ cutEarly o
+  | .get o => o.base.rev = W64 0 ∧ validSortTarget o
   | .txn _ ts es => OpsGetsOk ts ∧ OpsGetsOk es
   | _ => True
 

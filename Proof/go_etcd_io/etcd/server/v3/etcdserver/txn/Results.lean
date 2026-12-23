@@ -110,11 +110,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 /-- **`Range` in the client's terms**: `Range`'s spec (`txn.Range.spec`) with the success case
 stated over the client model's selection (`rangeResultClient`: `rangeKvsOk` of `rangeSel` of the
-state read, up to a fast keys-only read's zero lease), for a request whose sort is not cut early
-(`cutEarly`, `issues/etcd-range-sort-none-limit.md`). -/
+state read, up to a fast keys-only read's zero lease). -/
 theorem range_rangeSel [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (nd : Bool)
     (lg : Loc) (kv : GoInterface) (γ : MvccName) (r : Loc) (o : OpFull) (withTotal : Bool)
-    (ot : Option Loc) (te : Bool) (Q : MvccState → IProp GF) (hcut : ¬ cutEarly o) :
+    (ot : Option Loc) (te : Bool) (Q : MvccState → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗
         mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccReaders γ 1 ∗ rangeRequestIs r o ∗
         mvcc.txnCtx ctx cd ∗
@@ -143,7 +142,7 @@ theorem range_rangeSel [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] 
   iframe HQ
   isplitr
   · ipureintro; exact Hreach
-  iapply rangeResult_client resp err σ.log (W64 (σ.rev : Int)) σ.crev o withTotal Hset hcut $$ Hres
+  iapply rangeResult_client resp err σ.log (W64 (σ.rev : Int)) σ.crev o withTotal Hset $$ Hres
 
 end unit2
 

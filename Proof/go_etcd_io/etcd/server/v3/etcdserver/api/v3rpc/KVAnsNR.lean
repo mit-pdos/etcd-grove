@@ -568,18 +568,16 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
   cases hro : txn.txnReadonly t
   · -- a writing transaction: through raft, as `Put`
     have hdp' : (∃ Q, d = .op1 (.txn t) Q) ∧
-        (txn.txnPlain t ∨ (ρ.kv.au = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-        txn.OpsNoCut t.thenOps ∧
-        txn.OpsNoCut t.elseOps := by
+        (txn.txnPlain t ∨ (ρ.kv.au = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) := by
       rcases Hro t hm with ⟨h, -⟩ | h
       · rw [hro] at h; cases h
       · exact h
-    obtain ⟨hq, hpl, hnT, hnE⟩ := hdp'
+    obtain ⟨hq, hpl⟩ := hdp'
     have hsh : txn.txnShape t := by
       subst ht
       exact txnShape_of_check n' cs ts es ts' es' hts hes Hck HivT HivE
         (hpl.elim (txn.txnLeased_of_plain _) (fun h => h.elim (fun h => txn.txnLeased_of_plainK _ h.2)
-          (fun h => h.2.1))) ⟨hnT, hnE⟩
+          (fun h => h.2.1)))
     have hkn : txn.txnKeysNodup t := by
       subst ht
       exact txnKeysNodup_of_check n' cs ts es ts' es' hts hes Hck HivT HivE

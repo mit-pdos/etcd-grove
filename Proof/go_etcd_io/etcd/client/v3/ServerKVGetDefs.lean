@@ -150,7 +150,7 @@ theorem wire_answer (o : OpFull) (hx : o.getExact) (st kvs : List EtcdKv) (more 
         decide (sint.Z o.base.limit < ((rangeSel st o).length : Int))) := by
   obtain ⟨-, -, -, el, ec, -⟩ := wire_fields o
   obtain ⟨kvs', hok, hk, hm⟩ := txn.srvRangeOk_rangeKvsOk (rangeWireOf o) st kvs more
-    (wire_sort o hx).2.2 h (wire_not_cutEarly o hx)
+    (wire_sort o hx).2.2 h
   rw [wire_fastKeysOnly o hx] at hk
   have hk' : kvs = kvs' := by
     rw [hk]; conv => rhs; rw [← List.map_id kvs']

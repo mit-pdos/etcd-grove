@@ -125,7 +125,7 @@ premise): each of its gets reads the transaction's revision and is not a sort cu
 transaction only; a writing one's gets are its apply's premise (`txn.txnShape`), which the KV
 invariant now keeps of every committed entry. -/
 def txnModelIn (t : TxnModel) : Prop :=
-  ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.base.rev = W64 0 ∧ ¬ txn.cutEarly o
+  ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.base.rev = W64 0
 
 /-- **A read-only transaction is flat** (`notes/txn-nested.md`, L9: every operation a get). -/
 theorem txnReadonly_plain (t : TxnModel) (h : txn.txnReadonly t = true) : TxnModel.plain t := by
@@ -153,23 +153,8 @@ theorem txnWireOf_plain (t : TxnModel) (h : TxnModel.plain t) : TxnModel.plain (
 /-- **A transaction of plain operations within the model has the nested shape** (L8). This is the
 one place a writing transaction's caller still meets `txnModelIn`: the source of `OpsNoCut` for a
 plain transaction. -/
-theorem txnNestOk_of_plain (t : TxnModel) (hp : TxnModel.plain t) (hin : txnModelIn t) :
-    txnNestOk t := by
-  have hnc : ∀ ops : List TxnOp, (∀ op ∈ ops, TxnOp.plain op) →
-      (∀ o : OpFull, TxnOp.get o ∈ ops → ¬ txn.cutEarly o) → txn.OpsNoCut ops := by
-    intro ops hp hc
-    induction ops with
-    | nil => trivial
-    | cons op ops ih =>
-      refine ⟨?_, ih (fun op' h => hp op' (List.mem_cons_of_mem _ h))
-        (fun o h => hc o (List.mem_cons_of_mem _ h))⟩
-      cases op with
-      | get o => exact hc o List.mem_cons_self
-      | txn _ _ _ => exact (hp _ List.mem_cons_self).elim
-      | _ => trivial
-  exact ⟨hnc _ hp.1 (fun o h => (hin o (List.mem_append_left _ h)).2),
-    hnc _ hp.2 (fun o h => (hin o (List.mem_append_right _ h)).2)⟩
-
+theorem txnNestOk_of_plain (t : TxnModel) (_hp : TxnModel.plain t) (_hin : txnModelIn t) :
+    txnNestOk t := trivial
 
 /-- **A plain transaction is within protobuf's recursion limit** (`txnDepthOk`; kvscw T3, #84: the
 view's `Txn` takes it; `TxnDepthLemmas.txnModelDepth_plain`'s bound, three levels). -/
