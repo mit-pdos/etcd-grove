@@ -1,7 +1,7 @@
 # `authpb.User` and `authpb.Role`: four codec axioms proved, with a bound on stored records (#91, landing B2)
 
-**Status 2026-12-23: approved in kind (coordinator-E, #91 7992659175; the seven cached-size lines, 7993879213). Still to be approved: the
-rows of section 4.** It closes the gap `../marshalirr-size/` left: `proto.MarshalUser` and `proto.MarshalRole` promised a return with no
+**Status 2026-12-23: approved, landed with `p2-b2/2026-12-23`.** coordinator-E approved the changes in kind (#91 7992659175), the seven
+cached-size lines (7993879213), and the statements and rows (7997187312). It closes the gap `../marshalirr-size/` left: `proto.MarshalUser` and `proto.MarshalRole` promised a return with no
 premise on the size, and Go's `Marshal` panics from 2^48 bytes on (Go test `examples/axiomcx/marshaluserbig`).
 
 ## 1. What is proved
@@ -27,7 +27,8 @@ Its text is the same. It reaches `authBucketsAre` in two places:
   (`authBucketsAt_st0_empty`): the bound is about nothing there, and the premise means what it did.
 - **The snapshot directory's certificate** (`srvImageM`, at the log's auth state) is taken and given back. The axiom assumes the bound of the files
   it is given and promises it of those it leaves. `bootstrap` puts no new snapshot file there: its cleaner removes `db.tmp.*`, and the
-  recovery renames a `.snap.db` out to `db`. So the promise is about files the precondition covered. Read, not proved.
+  recovery renames a `.snap.db` out to `db`. So the promise is about files the precondition covered,
+  and the bound holds of any file bbolt wrote, since bbolt refuses a larger entry on `Put`. Read, not proved.
 
 ## 4. Trust rows and top-level statements
 
