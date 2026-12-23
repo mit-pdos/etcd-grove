@@ -213,6 +213,7 @@ translate = [
   # `retry.go`'s `retryKVClient.Compact`
   "kv.Compact",
   "OpCompact",
+  "WithCompactPhysical",
   "CompactOp.applyCompactOpts",
   "CompactOp.toRequest",
   "retryKVClient.Compact",

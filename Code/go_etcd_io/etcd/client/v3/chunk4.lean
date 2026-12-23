@@ -2425,6 +2425,28 @@ noncomputable def CompactOp.toRequest.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty)))) (Var "$res0"))))))
 
+/-- WithCompactPhysical makes Compact wait until all compacted entries are
+    removed from the etcd server's storage.
+
+    go: compact_op.go:49:6 -/
+noncomputable def WithCompactPhysical.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc CompactOption.ty))) (App (Val (GoInstruction (GoZeroVal CompactOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (Lam "op"
+  (Seq (App (Val exceptionDo)
+  (Let "op" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType CompactOp.ty)))) (Var "op"))
+  (Let "$r0" (Val #true)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef CompactOp.ty go!"physical"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CompactOp.ty)))) (Var "op"))) (Var "$r0")))))))
+  (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore CompactOption.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad CompactOption.ty))) (Var "$res0")))))
+
 /-- go: compare.go:41:6 -/
 noncomputable def FromCompare.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
