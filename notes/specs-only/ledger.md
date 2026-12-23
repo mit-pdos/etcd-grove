@@ -66850,3 +66850,11 @@ to the caller. The two getters supply the arguments to updateCIndex.
 This covers the one-voter case with a member encoding up to 1 MiB,
 fresh names, successful filesystem operations and no revision bump.
 It does not yet cover the outer Restore method or crashes during restore.
+
+The nested weakest preconditions in RestoreBodyLinked connect saveDB,
+saveWALAndSnap and the getter-fed updateCIndex. A saveDB error stops
+the sequence. Success yields exact Key history, index and term (1,1),
+a named WAL, and a separate permission share for reading it. The
+database can carry the same logical MVCC image. The source uses a
+separate filesystem call key from the prepared output parent. Creating
+that parent from an empty data directory is a separate obligation.

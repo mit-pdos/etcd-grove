@@ -92,6 +92,7 @@ theorem v3Manager.saveWALAndSnap.wp_proof
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"saveWALAndSnap")) (Val #()))
   {{ (h : Loc), RET (PairV #h #GoInterface.nil);
      ⌜apply.memberEnc mm ≠ []⌝ ∗ hsROC h (firstHardState mm.id) ∗ threadTok ∗
+     s.[v3Manager, go!"walDir"] ↦ (child parent name) ∗
      s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"snapDir"] ↦ sd ∗
      s.[v3Manager, go!"initialMmapSize"] ↦ size ∗
      loanFile R parent (child sd go!"db") (Restore.membership D [] [] [mm]) ∗
@@ -380,7 +381,7 @@ theorem v3Manager.saveWALAndSnap.wp_proof
   iapply HΦ
   isplit
   · ipureintro; exact hctx
-  iframe Hhs Htok Hlog Hsnap Hsize Hdb
+  iframe Hhs Htok Hlog Hsnap Hsize Hdb Hwal
   icases reclaimParent R jp J' parent name qp a x hname $$ [$Hclosed $Hp $Hpc]
     with ⟨Hp, Hpc, %hb, %h0, %seq, Hb, H0, -, %hh⟩
   iunfold restoredWal
