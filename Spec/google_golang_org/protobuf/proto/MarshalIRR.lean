@@ -39,7 +39,8 @@ never reaches this arm: gRPC's decoding validates every proto3 string, and the a
 come from such strings.
 
 **Proved since etcd-grove#94 pinE (2026-12-16)**: this statement is a theorem (`Proof/google_golang_org/protobuf/
-proto/MarshalIRR.lean`), from the narrowed trust boundary `proto.MarshalIRR.coreOk` (`MarshalIRRCore.lean`).
+proto/MarshalIRR.lean`), and since 2026-12-23 (#91) from the translated codec, on no axiom of this repository (`proto.MarshalIRR.core_law_holds`,
+`MarshalIRRCodecLinked.lean`).
 The Lean `proto.Marshal` is the protobuf model's (`models/protobuf-go`, trusted step D1: agreement with
 protobuf-go on the error's class, not its value), whose error is a fresh `*pbcodec.Error{Msg: "string field
 contains invalid UTF-8"}` (the generated `PbModelAppend` coders, `Code/go_etcd_io/etcd/api/v3/authpb.lean:2314`
@@ -87,8 +88,8 @@ History: until kvscw-r1 (2026-12-06) the premise was `apply.internalRaftRequestI
 7460644362): each time the statement was false for a cell the premise did not own, last `state` and `sizeCache`
 (`notes/axiom-review/marshalirr-errarm.md`, `notes/specs-only/ledger.md`).
 
-**The size** (interim): nothing bounds the encoding, and a request of 2^48 bytes or more makes `Marshal` panic: the trust
-boundary `proto.MarshalIRR.coreOk` is false there (`MarshalIRRCore.lean`).
+**The size**: a request whose encoding takes `2 ^ 48` bytes or more makes `Marshal` panic (Go's `make`), so the statement takes
+`irrSize c < 2 ^ 48` (2026-12-23, #91); the axiom it was proved from until then lacked it, and was false there.
 -/
 module
 

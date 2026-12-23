@@ -26,7 +26,11 @@ variable [sem : go.Semantics]
 /-- **`bcrypt.GenerateFromPassword(password, cost)`**: returns a fresh byte slice (the hash) and no
 error, or one of its two leaf errors; it reads the password and keeps it. The hash is a stored bcrypt
 hash of the password (`bcrypt.isHashOf`: at some cost and salt; 2026-12-21, #101; until then nothing was
-promised of its bytes, D-AU6). The package fact (`bcryptInit`) keeps the
+promised of its bytes, D-AU6), and is 60 bytes long (2026-12-23, #91: `EtcdServer.UserAdd` puts it in the request it
+marshals, whose size must be bounded): `Hash()` returns `$2a$`, two cost digits, `$`, 22 salt and 31 hash characters,
+3+1+2+1+22+31 bytes (bcrypt.go:243-263, x/crypto v0.57.0; `newFromPassword` always sets the minor version, :145), at every
+cost and password length. The Go test `examples/axiomcx/bcryptlen` measured 60 at cost 4 for password lengths 0 to 72, and
+for lengths 0, 1, 55 and 72 at costs 5 to 11 and at costs below the minimum, which run at 10. The package fact (`bcryptInit`) keeps the
 error variable the function returns from being reassigned to `nil`. Faithful to the Go code (v0.57.0, under go1.27.3): an error for a
 password longer than 72 bytes (`ErrPasswordTooLong`, an `errors.New` error: a pointer to an
 `errorString`) or for a cost above `MaxCost` (`InvalidCostError(cost)`, an `InvalidCostError`
@@ -84,7 +88,7 @@ abbrev bcrypt.GenerateFromPassword.spec : Prop :=
             WP (App (Val #(methods ei.ty go!"Error" ei.v)) (Val #())) {{ Φ }}) ∗ ⌜h = slice.nil⌝ ∗
           ⌜72 < p.length ∨ 31 < sint.Z cost⌝) ∨
         ⌜err = GoInterface.nil⌝ ∗ ⌜p.length ≤ 72 ∧ sint.Z cost ≤ 31⌝ ∗ ∃ hs : List w8, h ↦* hs ∗
-          ⌜bcrypt.isHashOf hs p⌝) }}
+          ⌜bcrypt.isHashOf hs p ∧ hs.length = 60⌝) }}
 
 end spec
 

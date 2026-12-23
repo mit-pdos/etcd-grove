@@ -55,7 +55,7 @@ theorem EtcdServer.DeleteRange.wp_proof
   · iframe #
   iunfold delRangeReqFrozen at HdelF
   icases HdelF with ⟨#Hdel, %cr, #HrF, %hcr⟩
-  obtain ⟨hop, hkF⟩ := hcr
+  obtain ⟨⟨hop, hkF⟩, hsz⟩ := hcr
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave Hinit : (srvInit : IProp GF) $$ []
@@ -107,7 +107,7 @@ theorem EtcdServer.DeleteRange.wp_proof
   subst Hsi
   (try wp_auto)
   ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with deleteRange := some cr } _ (irrDeleteRange op)
-    ⟨nofun, nofun, fun r h => by cases h; exact hkF, nofun, nofun, nofun⟩ (by rw [← hop]; rfl) $$ [«$a1»]
+    ⟨nofun, nofun, fun r h => by cases h; exact hkF, nofun, nofun, nofun⟩ (by rw [← hop]; rfl) (by irr_size hsz) $$ [«$a1»]
   · iframe «$a1»
     isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
     simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]

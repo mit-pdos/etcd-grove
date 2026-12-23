@@ -354,7 +354,7 @@ theorem MainLogger.wp_proof
             simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
           v3rpc.maxTxnOpsOk_default Hcmpcfg hNx Htb Hrb48 HrbN
           hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ idm m.peer Hdok Hdir)
-          (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf)
+          (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf) (nameFits_of m.name HnL)
           (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) Hbc'
           (memberCfg_tokenOk _ _ _ _ _ _)
           (lease.bootCfg_of_run hslg)
@@ -641,7 +641,7 @@ theorem MainLogger.wp_proof
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
         v3rpc.maxTxnOpsOk_default Hcmpcfg hNx Htb Hrb48 HrbN
         hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ idm m.peer Hdok Hdir)
-        (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf)
+        (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf) (nameFits_of m.name HnL)
         (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) Hbc'
         (memberCfg_tokenOk _ _ _ _ _ _)
         (lease.bootCfg_of_run hslg)

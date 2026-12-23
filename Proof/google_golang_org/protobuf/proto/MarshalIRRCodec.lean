@@ -1,16 +1,12 @@
 /-
-**`proto.MarshalIRR.coreSpec` proved, with two more premises** (#91, landing B, 2026-12-23): the statement of the axiom
-`proto.MarshalIRR.coreOk` (`MarshalIRRCore.lean`) for a request whose encoding is below `2^48` bytes, in a program that has
-`context` initialized, from the translated codec (the protobuf model's `Marshal` and the generated methods), with no axiom.
-
-- `irrSize c < 2 ^ 48`: without it the statement is false (`Marshal` panics allocating that many bytes: `MarshalIRRCore.lean`).
-- `isPkgInit context`: the error arm says that the error is neither context variable's value, which needs what they hold;
-  `isPkgInit` of `proto` does not give it (`proto` does not import `context`).
+**`proto.MarshalIRR.coreSpec` proved** (#91, landing B, 2026-12-23) from the translated codec (the protobuf model's `Marshal` and
+the generated methods). The statement is `MarshalIRRCore.lean`'s; until 2026-12-23 it was the axiom `proto.MarshalIRR.coreOk`,
+without the premises `irrSize c < 2 ^ 48` and `isPkgInit context`.
 
 Two arms, with nothing between them: a request with a string that is not valid UTF-8 (`irrRefused`) returns the error
 (`proto.MarshalPbErr.spec`), and any other marshals, its transaction being within the depth premise
 (`irrStrOk_of_not_refused`; `proto.MarshalPb.spec`). The success arm's facts of the bytes are `apply.irrEnc_post`.
-The axiom is still there: `proto.MarshalIRR.spec` has neither premise. Closed in `MarshalIRRCodecLinked.lean`.
+Closed in `MarshalIRRCodecLinked.lean`.
 -/
 module
 
@@ -28,34 +24,6 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 EtcdPb
-
-section spec
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
-
-/-- `proto.MarshalIRR.coreSpec` with the premises `irrSize c < 2 ^ 48` and `isPkgInit context` (see the file header). -/
-abbrev proto.MarshalIRR.coreSpecFits : Prop :=
-  ∀ (p : Loc) (c : EtcdPb.IrrC) (rq : apply.IRRModel),
-  apply.irrRepr c → apply.irrOfC c = rq → apply.irrDepthOk rq → irrSize c < 2 ^ 48 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
-      isPkgInit (PROP := IProp GF) pkg_id.context ∗ EtcdPb.irrRoC p c }}
-    (App (Val (@! google_golang_org.protobuf.proto.Marshal))
-      (Val #(interface.mkOk (go.GoType.PointerType etcdserverpb.InternalRaftRequest.ty) #p)))
-  {{ (d : GoSlice) (err : GoInterface), RET (PairV #d #err);
-      (⌜err = GoInterface.nil⌝ ∗ ∃ (bs : List w8),
-        d ↦* bs ∗ ownSliceCap w8 d (DFrac.own 1) ∗
-        ⌜apply.irrDecode bs = some rq ∧ (rq.header ≠ none → bs ≠ []) ∧
-          apply.irrPutsLe bs.length rq⌝) ∨
-      (⌜¬ apply.irrUtf8Ok rq⌝ ∗ ∃ l : Loc,
-        ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #l⌝ ∗
-        l ↦□ models_lab.pbcodec.Error.mk proto.utf8ErrMsg ∗
-        (□ ∀ c : GoInterface, globalAddr _root_.Perennial.context.Canceled ↦□ c -∗ ⌜c ≠ err⌝) ∗
-        (□ ∀ c : GoInterface, globalAddr _root_.Perennial.context.DeadlineExceeded ↦□ c -∗ ⌜c ≠ err⌝)) }}
-
-end spec
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -91,10 +59,10 @@ theorem proto.MarshalIRR.wp_ok (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG
   exact apply.irrEnc_post hr hu hm (by omega)
 
 /-- See the file header. -/
-theorem proto.MarshalIRR.coreFits (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG))
+theorem proto.MarshalIRR.coreOk_of_codec (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG))
     (wp_MarshalErr : proto.MarshalPbErr.spec (GF := GF) (hG := hG)) (hcod : PbCodecOk (pbIrrC (GF := GF)))
     (herr : PbMarshalErrOk (pbIrrC (GF := GF)) irrRefused) :
-    proto.MarshalIRR.coreSpecFits (GF := GF) (hG := hG) := by
+    proto.MarshalIRR.coreSpec (GF := GF) (hG := hG) := by
   intro p c rq hr hrq hd hs
   subst hrq
   iintro %Φ ⟨#Hp, #Hctx, #Hro⟩ HΦ

@@ -66,7 +66,7 @@ theorem auth.newTokenProviderSimple.wp_proof (h_NewNop : zap.NewNop.spec (GF := 
         · ipureintro; left; rfl
         isplitl []
         · iapply BigSepM.bigSepM_empty.2; itrivial
-        ipureintro; exact hpos
+        ipureintro; exact ⟨hpos, tokNamesOk_empty⟩
       (try wp_auto)
       imodintro
       iapply HΦ
@@ -113,7 +113,7 @@ theorem auth.newTokenProviderSimple.wp_proof (h_NewNop : zap.NewNop.spec (GF := 
         · ipureintro; left; rfl
         isplitl []
         · iapply BigSepM.bigSepM_empty.2; itrivial
-        ipureintro; exact hpos
+        ipureintro; exact ⟨hpos, tokNamesOk_empty⟩
       (try wp_auto)
       imodintro
       iapply HΦ
@@ -176,7 +176,7 @@ theorem auth.newTokenProviderSimple.wp_proofAt (h_NewNop : zap.NewNop.spec (GF :
         · ipureintro; left; rfl
         isplitl []
         · iapply BigSepM.bigSepM_empty.2; itrivial
-        ipureintro; exact hpos
+        ipureintro; exact ⟨hpos, tokNamesOk_empty⟩
       (try wp_auto)
       imodintro
       iapply HΦ
@@ -222,7 +222,7 @@ theorem auth.newTokenProviderSimple.wp_proofAt (h_NewNop : zap.NewNop.spec (GF :
         · ipureintro; left; rfl
         isplitl []
         · iapply BigSepM.bigSepM_empty.2; itrivial
-        ipureintro; exact hpos
+        ipureintro; exact ⟨hpos, tokNamesOk_empty⟩
       (try wp_auto)
       imodintro
       iapply HΦ

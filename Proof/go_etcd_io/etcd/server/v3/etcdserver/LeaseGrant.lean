@@ -36,9 +36,12 @@ def srvGrantsLeases (E : apply.AEnv GF) (ρ : ReqNames) : Prop :=
 
 /-- **A decoded `*pb.LeaseGrantRequest` `r`** of time to live `ttl` and lease `id`: the codec's owned message
 (`LeaseGrant` writes a fresh id there when it is `0`, `v3_server.go:436-439`, then hands the request to
-`proto.Marshal`, which writes its size cache; until 2026-12-23 its `TTL`, `ID` and unknown fields only). -/
+`proto.Marshal`, which writes its size cache; until 2026-12-23 its `TTL`, `ID` and unknown fields only). Its encoded size is below
+`EtcdPb.reqSizeMax` (2026-12-23, #91), a real restriction which `reqSizeMax`'s docstring describes: `proto.Marshal` allocates that
+size. -/
 def leaseGrantReqOwn (r : Loc) (ttl id : w64) : IProp GF :=
-  iprop(∃ c : EtcdPb.LeaseGrantReqC, EtcdPb.leaseGrantReqOwnC r c ∗ ⌜c.ttl = ttl ∧ c.id = id⌝)
+  iprop(∃ c : EtcdPb.LeaseGrantReqC, EtcdPb.leaseGrantReqOwnC r c ∗ ⌜c.ttl = ttl ∧ c.id = id ∧
+    EtcdPb.leaseGrantReqSize c < EtcdPb.reqSizeMax⌝)
 
 /-- **The server's grant response** `resp` (the apply thread's `LeaseGrant`, `backend.go`), as its
 receiver (the Lease service's handler, `v3rpc.leaseHdrAns`) needs it: its lease `id` (not `0`),

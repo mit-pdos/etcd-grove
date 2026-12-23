@@ -95,7 +95,7 @@ theorem v3rpc.serverWatchStream.isWatchPermitted.wp_proof
   (try wp_auto)
   ihave %Hksl := ownSlice_len _ _ _ $$ Hks
   iunfold authInfoOpt at Ha
-  icases Ha with (%Han | ⟨%user, %rev, #Hau⟩)
+  icases Ha with (%Han | ⟨%user, %rev, -, #Hau⟩)
   · subst Han
     (try wp_auto)
     wp_apply (hAS r.srv.s _)

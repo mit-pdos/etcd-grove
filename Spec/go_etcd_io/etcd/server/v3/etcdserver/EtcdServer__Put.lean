@@ -53,7 +53,10 @@ with none, `srvReqLogLb_nil`). Its clients take it at
 `E.authOn` (the auth component's stage 4 deleted the two modes' former specs, `specOff`/`specOn`).
 (#81 D12kv, 2026-12-05, ledger of that date) On success, also the reply's runtime cells (`txn.putRespRt`: both
 levels' `pbMsg`, its `PrevKv` frozen; `apply.putAnswerIs`'s), so that the handler's reply can be frozen for the
-wire. -/
+wire.
+The request's encoded size is below `EtcdPb.reqSizeMax` (`putReqMarshalOk`, 2026-12-23, #91): a real restriction, not a vacuous
+one. `proto.Marshal` allocates that size, and Go's `make` panics from `2 ^ 48` bytes on; this says nothing about a call with a
+larger request, which Go accepts. It excludes no request that arrives through gRPC (`grpcMsgMax`). -/
 abbrev EtcdServer.Put.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (wl : Option KVWl) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
@@ -62,7 +65,7 @@ abbrev EtcdServer.Put.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗
-      txn.putRequestIsU r op ∗ pbUfValid etcdserverpb.PutRequest EtcdPb.putReqSchema r ∗
+      txn.putRequestIsU r op ∗ putReqMarshalOk r op ∗
       -- (FIT (A) step 2, #81) the cluster's workload `wl` (auth off: its pin; on: `none`), the put within it
       kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜KVOp.inWO wl (.put op)⌝ ∗
       putPermitM ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) op Q ∗ srvApi.kvLogLb E.γs F ∗

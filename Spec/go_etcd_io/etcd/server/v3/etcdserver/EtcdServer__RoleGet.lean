@@ -33,13 +33,17 @@ only, `reqPropOk`), over the caller's `P` answering `Q`; the outcome `authEntryO
 response (typed) with `Q resp nil`, or `nil` and the error with `Q null err`. The admin check of
 this request is the apply layer's (`apply.adminPass`, for the header's principal).
 The request is the codec's frozen message (`EtcdPb.authRoleGetReqRoC`, 2026-12-23, #91): its hidden cells are in
-protobuf's invariant, which `proto.MarshalIRR` needs, since `Marshal` writes the size cache. -/
+protobuf's invariant, which `proto.MarshalIRR` needs, since `Marshal` writes the size cache.
+The request's encoded size is below `EtcdPb.reqSizeMax` (2026-12-23, #91): a real restriction, not a vacuous one. `Marshal`
+allocates that size, and Go's `make` panics from `2 ^ 48` bytes on; this says nothing about a call with a larger request, which
+Go accepts. It excludes no request that arrives through gRPC (`grpcMsgMax`). -/
 abbrev EtcdServer.RoleGet.spec : Prop :=
   ∀ (s : Loc) (ctx : GoInterfaceOk) (r : Loc) (name : GoString) (P : IProp GF)
     (Q : Loc → GoInterface → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       (∃ c, EtcdPb.authRoleGetReqRoC r c ∗
-        ⌜c.role = name⌝) ∗ P ∗
+        ⌜c.role = name ∧
+          EtcdPb.authRoleGetReqSize c < EtcdPb.reqSizeMax⌝) ∗ P ∗
       authRaftOk s ctx (irrRoleGet name) etcdserverpb.AuthRoleGetResponse.ty P Q }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RoleGet"))
       (Val #(GoInterface.ok ctx))) (Val #r))

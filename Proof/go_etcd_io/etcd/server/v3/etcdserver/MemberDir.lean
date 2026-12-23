@@ -260,7 +260,8 @@ def cfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (
       lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au⌝ ∗
     -- the deployment's and the names' ties
     ⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧ γ.rule = srvRule (W64 0) γ.boot ∧ γ.boot.length ≤ 2 ^ 60 ∧
-      peerURLsDir dir id U.peer ∧ etcdURLsFit U.peer ∧ etcdURLsFit U.client⌝ ∗
+      peerURLsDir dir id U.peer ∧ etcdURLsFit U.peer ∧ etcdURLsFit U.client ∧
+      cfg.Name'.length < 2 ^ 20⌝ ∗
     -- the write budget
     ⌜receiptBound GF ≤ N + 1 ∧ N + 7 + bootWB ≤ backend.wbInit⌝ ∗
     -- read-only cells

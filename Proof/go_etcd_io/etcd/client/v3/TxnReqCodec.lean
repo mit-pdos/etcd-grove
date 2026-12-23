@@ -386,10 +386,12 @@ def txnReqSendU (l : Loc) (t : TxnModel) : IProp GF :=
 
 /-- **A received `*TxnRequest` holding the transaction `t`** (restated): frozen, the old model's content
 facts, its encoding's bound below grpc's, its nesting within protobuf-go's recursion limit (the decoder's:
-every encoding the wire relates to `t` is of such a content). -/
+every encoding the wire relates to `t` is of such a content), no unknown fields at any level, and its own size below
+grpc's (as `putReqRecvU`). -/
 def txnReqRecvU (l : Loc) (t : TxnModel) : IProp GF :=
   iprop(∃ c : TxnReqC, (pbTxnReqC (GF := GF)).data.roC l c ∗ txnReqBytesNil l c ∗
-    ⌜txnReqToM c = t ∧ txnReqOkM c ∧ txnWireLen t < grpcMsgMax ∧ txnReqDepth c ≤ pbRecursionLimit⌝)
+    ⌜txnReqToM c = t ∧ txnReqOkM c ∧ txnWireLen t < grpcMsgMax ∧ txnReqDepth c ≤ pbRecursionLimit ∧
+      txnReqUfNil c ∧ txnReqSize c < grpcMsgMax⌝)
 
 instance txnReqRecvU_persistent (l : Loc) (t : TxnModel) : Persistent (txnReqRecvU (GF := GF) l t) := by
   unfold txnReqRecvU; simp only [pbTxnReqC_roC]; infer_instance
@@ -465,7 +467,7 @@ theorem pbTxnRequestU_codecAt (hfz : txnReqFreezeLaw (GF := GF)) :
       simp only [pbTxnReqC_roC]
       iexists c'
       iframe Hr Hn
-      ipureintro; exact ⟨rfl, hok', hw', hd'⟩
+      ipureintro; exact ⟨rfl, hok', hw', hd', hn', Nat.lt_of_le_of_lt (txnReqSize_le_wire c' hn' hok' hw') hw'⟩
     · ipureintro; trivial
 
 end defs
