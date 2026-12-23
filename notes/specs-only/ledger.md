@@ -66538,3 +66538,19 @@ SnapshotErrorsLinked derives the two pointer comparisons used by
 Maintenance.Snapshot and the input to togRPCError on a read failure.
 The contract still allows short reads. No statement about eventual
 progress of either goroutine, registration or trusted change is needed.
+
+### 2026-12-23 — Restore checksum input (#102 item 2)
+
+SnapshotHashLinked proves io.Copy from the rewound database file to a
+writer that accepts each chunk in full. The writer implements neither
+syscall.Conn nor io.ReaderFrom. File.WriteTo falls back to the ordinary
+copy loop. Each iteration returns the borrowed buffer for the next Read.
+Even a failed read leaves the offset, byte count and accumulated prefix
+in agreement.
+
+On success, the existing RestoreInput gives the exact trailer expected
+from Sum(nil). The original image and receipt separately recover the
+bbolt file predicate. Write and Sum remain explicit hypotheses. Neither
+the hash implementation nor a claim about collisions enters the proof.
+This does not prove that the initial read of the trailer returned all
+32 bytes. That read can be short.
