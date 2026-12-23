@@ -23,10 +23,10 @@ variable [sem : go.Semantics]
 
 /-- `v.Prerelease()` of a version `v` points to, at any fraction, kept, returns its `pre` field. -/
 abbrev semver.Version.Prerelease.spec : Prop :=
-  ∀ (v : Loc) (dq : DFrac) (x : github_com.Masterminds.semver.v3.Version),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 ∗ v ↦{dq} x }}
-    (App (Val (v @!! go.GoType.PointerType github_com.Masterminds.semver.v3.Version.ty @!! go!"Prerelease")) (Val #()))
-  {{ RET #x.pre'; v ↦{dq} x }}
+  ∀ (x : github_com.Masterminds.semver.v3.Version),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 }}
+    (App (Val (x @!! github_com.Masterminds.semver.v3.Version.ty @!! go!"Prerelease")) (Val #()))
+  {{ RET #x.pre'; True }}
 
 end spec
 

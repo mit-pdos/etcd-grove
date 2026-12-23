@@ -32,7 +32,7 @@ public import Spec.go_uber_org.zap.Duration
 public import Spec.go_uber_org.zap.Int64
 public import Spec.go_uber_org.zap.String
 public import Spec.github_com.dustin.go_humanize.Bytes
-public import Spec.time.Duration__Seconds_ptr
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Since
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BeginCtx
@@ -320,7 +320,7 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
     (hBSize : backend.backend.Size.spec (GF := GF) (hG := hG))
     (hBSizeInUse : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
     (hSince : _root_.Perennial.time.Since.spec (GF := GF) (hG := hG))
-    (hSeconds : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hZErr : zap.Error.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hLInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))

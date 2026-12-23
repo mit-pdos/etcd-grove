@@ -51,7 +51,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandleUnnamed
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Spec.path.filepath.Dir
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Proof.os.NsS

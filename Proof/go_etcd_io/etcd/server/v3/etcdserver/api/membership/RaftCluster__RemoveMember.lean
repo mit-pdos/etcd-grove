@@ -8,7 +8,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__RemoveMember
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__updateMembershipMetric
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.String
@@ -46,7 +46,7 @@ theorem membership.memberAt_log_acc (m : Loc) (q : Qp) (mm : apply.MemberM) :
 set_option maxHeartbeats 1000000 in
 theorem membership.RaftCluster.RemoveMember.wp_proof
     (wp_metric : membership.RaftCluster.updateMembershipMetric.spec (GF := GF) (hG := hG))
-    (wp_IDStr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (wp_IDStr : types.ID.String.spec (GF := GF) (hG := hG))
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG))

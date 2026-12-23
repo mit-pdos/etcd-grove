@@ -1,11 +1,11 @@
 /-
-Proof of `Spec/k8s_io/apimachinery/pkg/runtime/schema/GroupResource__String_ptr.lean`, over
-the translation of `GroupResource.String` (with its body since 2026-11-19, `schema.toml`; until
-then a trust-boundary axiom). Lean-first.
+Proof of `Spec/k8s_io/apimachinery/pkg/runtime/schema/GroupVersionResource__Empty.lean`, over
+the translation of `GroupVersionResource.Empty` (with its body since 2026-11-19, `schema.toml`;
+until then a trust-boundary axiom). Lean-first.
 -/
 module
 
-public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String_ptr
+public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource__Empty
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 
 @[expose] public section
@@ -26,9 +26,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apimachinery.pkg.runtime.schema.Assumptions]
 
-theorem schema.GroupResource.String_ptr.wp_proof :
-  schema.GroupResource.String_ptr.spec (GF := GF) (hG := hG) := by
-  intro l dq gr
+theorem schema.GroupVersionResource.Empty.wp_proof :
+  schema.GroupVersionResource.Empty.spec (GF := GF) (hG := hG) := by
+  intro l dq gvr
   wp_start as Hl
   wp_load
   wp_pures
@@ -37,8 +37,17 @@ theorem schema.GroupResource.String_ptr.wp_proof :
   wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
   wp_if_destruct
   · try wp_auto
-    iapply HΦ
-    iexact Hl
+    wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
+    try wp_auto
+    wp_if_destruct
+    · try wp_auto
+      wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
+      try wp_auto
+      iapply HΦ
+      iexact Hl
+    · try wp_auto
+      iapply HΦ
+      iexact Hl
   · try wp_auto
     iapply HΦ
     iexact Hl

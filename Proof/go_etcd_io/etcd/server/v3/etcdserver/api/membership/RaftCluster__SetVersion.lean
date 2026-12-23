@@ -9,7 +9,7 @@ gauges (`ClusterVersionMetrics`, membership's package fact), `Notify` (a notifie
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__SetVersion
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
 public import Spec.github_com.Masterminds.semver.v3.MustParse
@@ -99,7 +99,7 @@ local macro "sv_finish" : tactic => `(tactic| (
 
 set_option maxHeartbeats 2000000 in
 theorem membership.RaftCluster.SetVersion.wp_proof
-    (wp_IDStr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (wp_IDStr : types.ID.String.spec (GF := GF) (hG := hG))
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
     (hMP : semver.MustParse.spec (GF := GF) (hG := hG))

@@ -169,8 +169,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.stream__pic
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.stream__receive
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.stream__recvOne
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.stream__watch
-public import Proof.time.Duration__Seconds
-public import Proof.time.Time__IsZero
+public import Perennial.Proof.time.Link
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.TODO
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.walkKeys
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.watcher__matches
@@ -183,7 +182,6 @@ public import Proof.go_uber_org.zap.NewNop
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Perennial.Proof.sort.Link
-public import Perennial.Proof.time.Link
 public import Proof.sort.SortAnyLessLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChanResults
 public import Proof.errors.IsPathErrnoNotExist

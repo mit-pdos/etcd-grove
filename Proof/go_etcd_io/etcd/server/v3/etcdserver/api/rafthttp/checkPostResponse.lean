@@ -14,7 +14,7 @@ public import Spec.strings.TrimSuffix
 public import Spec.fmt.ErrorfPlain
 public import Spec.go_uber_org.zap.Logger__Error
 public import Spec.go_uber_org.zap.String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Codec
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
 
@@ -85,7 +85,7 @@ theorem rafthttp.checkPostResponse.wp_proof
     (hErrorf : fmt.ErrorfPlain.spec (GF := GF) (hG := hG))
     (hError : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hHeaderGetPtr : http.HeaderGetPtr_spec (GF := GF))
     (hHeaderGetOwnPtr : http.HeaderGetOwnPtr_spec (GF := GF))
     (hStatusText : http.StatusText_spec (GF := GF))

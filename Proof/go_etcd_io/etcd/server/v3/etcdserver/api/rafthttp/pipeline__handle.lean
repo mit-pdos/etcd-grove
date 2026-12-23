@@ -17,7 +17,7 @@ public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetTo
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
 public import Perennial.Spec.time.Now
-public import Perennial.Proof.time.PtrMethods
+public import Perennial.Proof.time.Link
 public import Perennial.Spec.sync.WaitGroup__Done
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 

@@ -23,10 +23,10 @@ variable [sem : go.Semantics]
 
 /-- `v.Patch()` of a version `v` points to, at any fraction, kept, returns its `patch` field. -/
 abbrev semver.Version.Patch.spec : Prop :=
-  ∀ (v : Loc) (dq : DFrac) (x : github_com.Masterminds.semver.v3.Version),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 ∗ v ↦{dq} x }}
-    (App (Val (v @!! go.GoType.PointerType github_com.Masterminds.semver.v3.Version.ty @!! go!"Patch")) (Val #()))
-  {{ RET #x.patch'; v ↦{dq} x }}
+  ∀ (x : github_com.Masterminds.semver.v3.Version),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 }}
+    (App (Val (x @!! github_com.Masterminds.semver.v3.Version.ty @!! go!"Patch")) (Val #()))
+  {{ RET #x.patch'; True }}
 
 end spec
 

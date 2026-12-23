@@ -575,7 +575,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLentG
       go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr)
     (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG))
     (hCU : bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG))
-    (hIDStrP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStrP : types.ID.String.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
     (hGCh : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))

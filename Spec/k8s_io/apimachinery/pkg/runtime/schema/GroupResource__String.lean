@@ -29,12 +29,11 @@ variable [package_sem : k8s_io.apimachinery.pkg.runtime.schema.Assumptions]
 
 /-- `(&gr).String()` of a group resource variable `l ↦{dq} gr`: some string; the variable is
 unchanged. -/
-abbrev schema.GroupResource.String_ptr.spec : Prop :=
-  ∀ (l : Loc) (dq : DFrac) (gr : k8s_io.apimachinery.pkg.runtime.schema.GroupResource),
-  {{ (l ↦{dq} gr : IProp GF) }}
-    (App (Val (l @!! go.GoType.PointerType
-      k8s_io.apimachinery.pkg.runtime.schema.GroupResource.ty @!! go!"String")) (Val #()))
-  {{ (s : GoString), RET #s; l ↦{dq} gr }}
+abbrev schema.GroupResource.String.spec : Prop :=
+  ∀ (gr : k8s_io.apimachinery.pkg.runtime.schema.GroupResource),
+  {{ (True : IProp GF) }}
+    (App (Val (gr @!! k8s_io.apimachinery.pkg.runtime.schema.GroupResource.ty @!! go!"String")) (Val #()))
+  {{ (s : GoString), RET #s; True }}
 
 end spec
 

@@ -153,7 +153,7 @@ theorem NewServer.wp_proofRCore
     (h4 : v2stats.NewServerStats.spec (GF := GF) (hG := hG))
     (h5 : membership.RaftCluster.String.spec (GF := GF) (hG := hG))
     (h6 : v2stats.NewLeaderStats.spec (GF := GF) (hG := hG))
-    (h7 : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (h7 : types.ID.String.spec (GF := GF) (hG := hG))
     -- (2026-10-27) the node API's node specs, at the cluster's storage model
     (h9 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Ready.spec (GF := GF) (hG := hG))
     (h10 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
@@ -173,7 +173,7 @@ theorem NewServer.wp_proofRCore
     (h19 : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (h20 : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (h21 : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
-    (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (h22 : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     (hTP : authSrvTPBuilt (GF := GF) (hG := hG))

@@ -323,8 +323,6 @@ public import Proof.path.filepath.join
 public import Proof.strings.HasSuffix
 public import Proof.syscall.Fdatasync
 public import Proof.syscall.Flock
-public import Proof.time.Duration__Seconds
-public import Proof.time.Duration__Seconds_ptr
 public import Proof.time.NowLoc
 public import Proof.time.Time__FormatBroken
 
@@ -1603,9 +1601,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushP :
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.wp_FlushNE
 
 omit W in
-theorem time.Duration.wp_Seconds_ptr :
-    _root_.Perennial.EtcdGrove.time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.time.Duration.Seconds_ptr.wp_proof
+theorem time.Duration.wp_Seconds :
+    _root_.Perennial.EtcdGrove.time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.time.Duration.Seconds.wp_proof
 
 omit W in
 theorem zap.wp_Duration :
@@ -1619,7 +1617,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncC [ExtSemantics clockEx
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushP
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd _root_.Perennial.time.wp_Now
-    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
+    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
@@ -1638,7 +1636,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncCNoErr [ExtSemantics cl
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushPNE
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd _root_.Perennial.time.wp_Now
-    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
+    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
@@ -1649,7 +1647,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncIdleF [ExtSemantics clo
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushPNE
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd _root_.Perennial.time.wp_Now
-    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
+    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
@@ -1660,7 +1658,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncLent [ExtSemantics cloc
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FdatasyncWalPend
     Mr) _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
     _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since
-    _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
+    _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
@@ -1671,7 +1669,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncLentE [ExtSemantics clo
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FdatasyncWalLentE
     Mr) _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
     _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since
-    _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
+    _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
@@ -1681,7 +1679,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncIdle [ExtSemantics cloc
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIdle Mr
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd _root_.Perennial.time.wp_Now
-    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
+    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
@@ -1905,7 +1903,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_sync [ExtSemantics clockExt
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushP
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd _root_.Perennial.time.wp_Now
-    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
+    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
@@ -2051,7 +2049,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncNoErr [ExtSemantics clo
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushPNE
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd _root_.Perennial.time.wp_Now
-    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
+    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
@@ -2105,7 +2103,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncCut [ExtSemantics clock
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushPNE
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd _root_.Perennial.time.wp_Now
-    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
+    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
@@ -2143,7 +2141,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncPreL [ExtSemantics cloc
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushPNE
     _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since
-    _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
+    _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
@@ -2154,7 +2152,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncPre [ExtSemantics clock
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushPNE
     _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since
-    _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
+    _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
@@ -2324,7 +2322,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncIn [ExtSemantics clockE
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushP
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd _root_.Perennial.time.wp_Now
-    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
+    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds
     _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 

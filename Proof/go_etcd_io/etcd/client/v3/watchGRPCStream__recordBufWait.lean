@@ -4,7 +4,7 @@ Proof of `Spec/go_etcd_io/etcd/client/v3/watchGRPCStream__recordBufWait.lean` (t
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__recordBufWait
-public import Spec.time.Time__IsZero
+public import Perennial.Spec.time.Time__IsZero
 public import Spec.go_etcd_io.etcd.client.v3.blockLogger__recordWait
 public import Spec.go_etcd_io.etcd.client.v3.watcherStream__resetBufWait
 public import Perennial.Proof.time

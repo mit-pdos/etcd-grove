@@ -4,7 +4,7 @@ Proof of `Spec/k8s_io/client_go/util/workqueue/TypedItemExponentialFailureRateLi
 module
 
 public import Spec.k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter__When
-public import Spec.time.Duration__Nanoseconds_ptr
+public import Perennial.Spec.time.Duration__Nanoseconds
 public import Spec.math.Pow
 import Perennial.Golang.Theory.FloatRound
 
@@ -28,7 +28,7 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.client_go.util.workqueue.Assumptions]
 
 theorem TypedItemExponentialFailureRateLimiter.When.wp_proof
-    (wp_Nanoseconds : time.Duration.Nanoseconds_ptr.spec (GF := GF) (hG := hG))
+    (wp_Nanoseconds : time.Duration.Nanoseconds.spec (GF := GF) (hG := hG))
     (wp_Pow : math.Pow.spec (GF := GF) (hG := hG)) :
     TypedItemExponentialFailureRateLimiter.When.spec (GF := GF) (hG := hG) := by
   intro K T _ r max k

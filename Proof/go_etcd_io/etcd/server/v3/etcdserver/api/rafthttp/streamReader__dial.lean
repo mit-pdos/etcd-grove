@@ -15,7 +15,6 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.setPeerURLs
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.serverVersion
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.compareMajorMinorVersion
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.checkStreamSupport
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose
 public import Spec.github_com.Masterminds.semver.v3.MustParse
@@ -294,7 +293,7 @@ theorem rafthttp.streamReader.dial.wp_proof
     (hUnreach : rafthttp.urlPicker.unreachable.spec (GF := GF) (hG := hG))
     (hEndpoint : rafthttp.streamType.endpoint.spec (GF := GF) (hG := hG))
     (hJoin : path.Join.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
     (hHeaderGetPtr : http.HeaderGetPtr_spec (GF := GF))
     (hURLString : http.URLString_spec (GF := GF))

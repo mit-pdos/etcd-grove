@@ -11,7 +11,6 @@ public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.repli
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Interface.LibDeps
 public import Net.Proof.net.AtAddr
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Dial
-public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.WaitClients
 
 @[expose] public section
 

@@ -34,7 +34,6 @@ public import RaftNoAx.Proof.internal.poll.Init
 public import RaftNoAx.Proof.io.fs.Init
 public import RaftNoAx.Proof.syscall.Init
 public import Proof.os.Models
-public import Perennial.Proof.sync.Link
 public import Perennial.Proof.errors.NewVar
 public import Proof.runtime.PkgInitExt
 

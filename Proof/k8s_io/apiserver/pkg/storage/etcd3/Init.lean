@@ -66,7 +66,6 @@ public import Proof.os.Init
 public import Proof.path.Init
 public import Perennial.Proof.context.NewErrorString
 public import Perennial.Proof.errors.NewVar
-public import Perennial.Proof.sync.atomic.Link
 public import Proof.os.PkgInit
 
 @[expose] public section

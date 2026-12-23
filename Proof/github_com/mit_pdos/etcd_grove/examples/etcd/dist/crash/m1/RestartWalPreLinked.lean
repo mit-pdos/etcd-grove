@@ -118,7 +118,7 @@ theorem etcdserver.bootstrapWALFromSnapshot.wp_proofWalFromSnapRQSPreH [go.Basic
     (hRows : walR.rows.law W WOc CU cfg id γ.cl)
     (hBCS : bcsSlotCallees (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
-    (hIDStrP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStrP : types.ID.String.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
     (hGCh : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))

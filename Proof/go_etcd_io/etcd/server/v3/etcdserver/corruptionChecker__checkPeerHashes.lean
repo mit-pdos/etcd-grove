@@ -14,7 +14,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__handl
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Int
 public import Spec.go_uber_org.zap.String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Proof.fmt.SprintfPure
 
 @[expose] public section
@@ -106,7 +106,7 @@ theorem corruptionChecker.checkPeerHashes.wp_proof
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
-    (hIDStringP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringP : types.ID.String.spec (GF := GF) (hG := hG))
     (wp_Sprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG)) :
     corruptionChecker.checkPeerHashes.spec (GF := GF) (hG := hG) := by
   intro V cm hz lh sl ps

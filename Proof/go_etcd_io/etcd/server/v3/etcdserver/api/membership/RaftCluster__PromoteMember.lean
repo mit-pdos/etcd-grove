@@ -7,7 +7,7 @@ then, without `shouldApplyV3`, a log line; the lock's invariant given back as it
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__PromoteMember
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 set_option maxHeartbeats 1000000 in
 theorem membership.RaftCluster.PromoteMember.wp_proof
-    (wp_IDStr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (wp_IDStr : types.ID.String.spec (GF := GF) (hG := hG))
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.PromoteMember.spec (GF := GF) (hG := hG) := by

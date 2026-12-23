@@ -11,7 +11,7 @@ public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Insert
 public import Spec.fmt.ErrorfLeaf
 public import Spec.k8s_io.apimachinery.pkg.util.validation.field.NewPath
 public import Spec.k8s_io.apimachinery.pkg.util.validation.IsDomainPrefixedKey
-public import Spec.k8s_io.apimachinery.pkg.util.validation.field.ErrorList__ToAggregate_ptr
+public import Spec.k8s_io.apimachinery.pkg.util.validation.field.ErrorList__ToAggregate
 public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.B2Lemmas
@@ -44,7 +44,7 @@ theorem validateConditions.wp_proof
     (wp_ErrorfLeaf : EtcdGrove.fmt.ErrorfLeaf.spec (GF := GF) (hG := hG))
     (wp_NewPath : EtcdGrove.field.NewPath.spec (GF := GF) (hG := hG))
     (wp_IsDomainPrefixedKey : EtcdGrove.validation.IsDomainPrefixedKey.spec (GF := GF) (hG := hG))
-    (wp_ErrorList_ToAggregate_ptr : EtcdGrove.field.ErrorList.ToAggregate_ptr.spec (GF := GF) (hG := hG))
+    (wp_ErrorList_ToAggregate_ptr : EtcdGrove.field.ErrorList.ToAggregate.spec (GF := GF) (hG := hG))
     (wp_aggregate_Error : EtcdGrove.utilerrors.aggregate.Error.spec (GF := GF) (hG := hG)) :
     validateConditions.spec (GF := GF) (hG := hG) := by
   intro seen S s dq cs

@@ -6,7 +6,6 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.UnlockBare
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__SetTxPostLockInsideApplyHook
-public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__SetTxPostLockInsideApplyHook
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTx__lock
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__Unlock
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CommitLemmas

@@ -76,7 +76,7 @@ public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.LockFile
 public import Spec.os.File__Close
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Perennial.GooseLang.NotCrashed

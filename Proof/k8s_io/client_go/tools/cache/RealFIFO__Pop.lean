@@ -7,9 +7,9 @@ public import Spec.k8s_io.client_go.tools.cache.RealFIFO__Pop
 public import Spec.k8s_io.client_go.tools.cache.RealFIFO__checkSynced_locked
 public import Spec.k8s_io.client_go.tools.cache.RealFIFO__hasSynced_locked
 public import Spec.k8s_io.client_go.tools.cache.RealFIFO__keyOf
-public import Spec.k8s_io.client_go.tools.cache.InformerNameAndResource__Name_ptr
-public import Spec.k8s_io.client_go.tools.cache.InformerNameAndResource__GroupVersionResource_ptr
-public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource__Empty_ptr
+public import Spec.k8s_io.client_go.tools.cache.InformerNameAndResource__Name
+public import Spec.k8s_io.client_go.tools.cache.InformerNameAndResource__GroupVersionResource
+public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource__Empty
 public import Spec.k8s_io.utils.trace.New
 public import Spec.k8s_io.utils.trace.Trace__LogIfLong
 public import Spec.k8s_io.client_go.tools.cache.RealFIFO__whileProcessing_locked
@@ -65,9 +65,9 @@ theorem RealFIFO.Pop.wp_proof
     (wp_check : RealFIFO.checkSynced_locked.spec (GF := GF) (hG := hG))
     (wp_hsl : RealFIFO.hasSynced_locked.spec (GF := GF) (hG := hG))
     (wp_keyOf : RealFIFO.keyOf.spec (GF := GF) (hG := hG))
-    (wp_iname : InformerNameAndResource.Name_ptr.spec (GF := GF) (hG := hG))
-    (wp_igvr : InformerNameAndResource.GroupVersionResource_ptr.spec (GF := GF) (hG := hG))
-    (wp_empty : EtcdGrove.schema.GroupVersionResource.Empty_ptr.spec (GF := GF) (hG := hG))
+    (wp_iname : InformerNameAndResource.Name.spec (GF := GF) (hG := hG))
+    (wp_igvr : InformerNameAndResource.GroupVersionResource.spec (GF := GF) (hG := hG))
+    (wp_empty : EtcdGrove.schema.GroupVersionResource.Empty.spec (GF := GF) (hG := hG))
     (wp_tnew : EtcdGrove.trace.New.spec (GF := GF) (hG := hG))
     (wp_tlog : EtcdGrove.trace.Trace.LogIfLong.spec (GF := GF) (hG := hG))
     (wp_wpl : RealFIFO.whileProcessing_locked.spec (GF := GF) (hG := hG)) :

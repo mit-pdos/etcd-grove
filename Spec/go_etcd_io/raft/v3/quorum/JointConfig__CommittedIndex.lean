@@ -42,17 +42,16 @@ configuration was simple (`a = [m0, nil]`); that statement was
 `quorum.JointConfig.CommittedIndex.spec_simple`; it had no caller and is gone (2026-10-17).
 (Until 2026-10-04 this was stated for the tracker's receiver and indexer only.) -/
 abbrev quorum.JointConfig.CommittedIndex.spec : Prop :=
-  ∀ (c : Loc) (dqc : DFrac) (a : quorum.JointConfig) (v0 v1 : Loc) (s0 s1 : GSet w64)
+  ∀ (a : quorum.JointConfig) (v0 v1 : Loc) (s0 s1 : GSet w64)
     (l : GoInterface) (P : IProp GF) (acked : w64 → Option w64),
   a.arr = [v0, v1] →
   (GMap.size s0 : Int) ≤ 2 ^ 62 → (GMap.size s1 : Int) ≤ 2 ^ 62 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗
-      c ↦{dqc} a ∗ ownIdsetQ v0 (DFrac.own 1) s0 ∗ ownIdsetQ v1 (DFrac.own 1) s1 ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ ownIdsetQ v0 (DFrac.own 1) s0 ∗ ownIdsetQ v1 (DFrac.own 1) s1 ∗
       isAckedIndexer l P acked ∗ P }}
-    (App (Val (c @!! go.GoType.PointerType quorum.JointConfig.ty @!! go!"CommittedIndex"))
+    (App (Val (a @!! quorum.JointConfig.ty @!! go!"CommittedIndex"))
       (Val #l))
   {{ (N : w64), RET #N;
-      c ↦{dqc} a ∗ ownIdsetQ v0 (DFrac.own 1) s0 ∗ ownIdsetQ v1 (DFrac.own 1) s1 ∗ P ∗
+      ownIdsetQ v0 (DFrac.own 1) s0 ∗ ownIdsetQ v1 (DFrac.own 1) s1 ∗ P ∗
       ⌜JCommittedIdx s0 s1 (fun v => (acked v).getD (W64 0)) N⌝ }}
 
 end spec

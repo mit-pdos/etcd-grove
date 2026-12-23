@@ -45,14 +45,13 @@ it on a local copy of a `Config`; the tracker form it used to state is derived.
 Generalized again 2026-10-12, for joint configurations: either half of the `JointConfig`
 may be `nil` or a map (`ownIdsetQ`), and the result is the union of the two sets. -/
 abbrev quorum.JointConfig.IDs.spec : Prop :=
-  ∀ (p : Loc) (jc : quorum.JointConfig) (v0 v1 : Loc) (s0 s1 : GMap w64 Unit)
-    (dq dq0 dq1 : DFrac),
+  ∀ (jc : quorum.JointConfig) (v0 v1 : Loc) (s0 s1 : GMap w64 Unit)
+    (dq0 dq1 : DFrac),
   jc.arr = [v0, v1] →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗
-      p ↦{dq} jc ∗ ownIdsetQ v0 dq0 s0 ∗ ownIdsetQ v1 dq1 s1 }}
-    (App (Val (p @!! go.GoType.PointerType quorum.JointConfig.ty @!! go!"IDs")) (Val #()))
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ ownIdsetQ v0 dq0 s0 ∗ ownIdsetQ v1 dq1 s1 }}
+    (App (Val (jc @!! quorum.JointConfig.ty @!! go!"IDs")) (Val #()))
   {{ (mref : Loc), RET #mref;
-      p ↦{dq} jc ∗ ownIdsetQ v0 dq0 s0 ∗ ownIdsetQ v1 dq1 s1 ∗ mref ↦$ (s0 ∪ s1) }}
+      ownIdsetQ v0 dq0 s0 ∗ ownIdsetQ v1 dq1 s1 ∗ mref ↦$ (s0 ∪ s1) }}
 
 /-- The tracker form at any configuration (2026-10-13, reconfiguration stage A1): `IDs` on
 `&trk.Config.Voters` with `ownTrackerC c` sealed returns the voters of both halves. -/

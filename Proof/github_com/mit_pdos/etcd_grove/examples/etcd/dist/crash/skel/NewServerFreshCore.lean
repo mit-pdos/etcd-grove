@@ -23,7 +23,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerStocks
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestMemId
 public import Spec.github_com.prometheus.client_golang.prometheus.GaugeVec__With
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.URLs__StringSlice
 public import Spec.go_etcd_io.etcd.pkg.v3.idutil.NewGenerator
 public import Spec.go_etcd_io.etcd.pkg.v3.notify.NewNotifier
@@ -76,7 +76,7 @@ public import Spec.go_uber_org.zap.Logger__Error
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.math.Ceil
-public import Spec.time.Duration__Seconds_ptr
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.go_etcd_io.etcd.server.v3.storage.BackendHooks__OnPreCommitUnsafe
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__UnsafeSave
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafePut
@@ -223,7 +223,7 @@ theorem NewServer.wp_proofFreshCore
     (h4 : v2stats.NewServerStats.spec (GF := GF) (hG := hG))
     (h5 : membership.RaftCluster.String.spec (GF := GF) (hG := hG))
     (h6 : v2stats.NewLeaderStats.spec (GF := GF) (hG := hG))
-    (h7 : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (h7 : types.ID.String.spec (GF := GF) (hG := hG))
     (h8 : bootstrappedRaft.newRaftNode.spec (GF := GF) (hG := hG))
     -- (2026-10-27) the node API's node specs, at the cluster's storage model
     (h9 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Ready.spec (GF := GF) (hG := hG))
@@ -244,7 +244,7 @@ theorem NewServer.wp_proofFreshCore
     (h19 : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (h20 : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (h21 : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
-    (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (h22 : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     (hTP : authSrvTPBuiltP (GF := GF) (hG := hG))

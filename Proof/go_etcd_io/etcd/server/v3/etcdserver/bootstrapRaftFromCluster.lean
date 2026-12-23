@@ -14,7 +14,6 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftClust
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__ID
 public import Spec.encoding.json.MarshalMemberPtr
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.Logger__Panic
 public import Spec.go_uber_org.zap.String
@@ -143,7 +142,7 @@ theorem bootstrapRaftFromCluster.wp_proof
     (hByName : membership.RaftCluster.MemberByName.specMem (GF := GF) (hG := hG))
     (hMember : membership.RaftCluster.Member.specMem (GF := GF) (hG := hG))
     (hMarshal : encoding.json.MarshalMemberPtr.spec (GF := GF) (hG := hG))
-    (hIDStrP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStrP : types.ID.String.spec (GF := GF) (hG := hG))
     (hIDStr : types.ID.String.spec (GF := GF) (hG := hG))
     (hClID : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))

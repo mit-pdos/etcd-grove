@@ -69,11 +69,6 @@ public import Proof.bufio.Writer__WriteByte
 public import Proof.bufio.Writer__Flush
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Link
 public import Proof.bufio.NewWriterSizeRep
-public import Net.Proof.net.rpc.Results
-public import Net.Proof.net.rpc.HandleHTTP
-public import Net.Proof.net.rpc.Server__HandleHTTP
-public import Net.Proof.net.http.Handle
-public import Net.Proof.net.http.Serve
 public import Net.Proof.net.http.Results
 
 @[expose] public section

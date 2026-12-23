@@ -12,7 +12,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Srv
 public import Proof.go_etcd_io.raft.v3.PbContent
 public import Spec.go_etcd_io.raft.v3.raftpb.HardState__GetCommit
 public import Spec.go_etcd_io.raft.v3.raftpb.HardState__GetTerm
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Uint64
 public import Spec.go_uber_org.zap.Logger__Info
@@ -102,7 +102,7 @@ private theorem walReopened_read [inj : go.BasicIntoValInj] (a : WalA GF) (id ci
 theorem bootstrapWALFromSnapshot.wp_proof
     (hOpen : openWALFromSnapshot.spec (GF := GF) (hG := hG))
     (hCU : bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG))
-    (hIDStrP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStrP : types.ID.String.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))

@@ -22,7 +22,7 @@ public import Spec.go_etcd_io.etcd.server.v3.lease.leasehttp.ClientDo
 public import Spec.encoding.json.MarshalHashKVRequestPtr
 public import Spec.encoding.json.UnmarshalHashKVResponsePtr
 public import Spec.bytes.NewReader
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Error
 public import Perennial.Spec.strings.Contains
 public import Perennial.Spec.io.ReadAll
@@ -56,7 +56,7 @@ theorem HashByRev.wp_proof
     (hNewRequest : http.NewRequest_spec (GF := GF))
     (hSet : http.HeaderSetPtr_spec (GF := GF))
     (hWithContext : http.WithContextCancel_spec (GF := GF))
-    (hIDString : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
     (hDo : leasehttp.ClientDo.spec (GF := GF) (hG := hG))
     (hRead : ∀ H : http.HttpNet GF, http.respRead_spec H)
     (hClose : ∀ H : http.HttpNet GF, http.RespClose_spec H)

@@ -5,10 +5,10 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.write
 public import Spec.go_etcd_io.etcd.pkg.v3.ioutil.PageWriter__Write
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
-public import Perennial.Proof.encoding.binary.PtrMethods
+public import Perennial.Proof.encoding.binary.Results
 
 @[expose] public section
 

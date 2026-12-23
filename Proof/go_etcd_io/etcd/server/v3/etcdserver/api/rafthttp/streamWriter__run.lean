@@ -9,7 +9,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamWrite
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamWriter__close
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamWriter__closeUnlocked
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.newMsgAppV2Encoder
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamType__String_ptr
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamType__String
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.peerStatus__activate
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.peerStatus__deactivate
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.WriterRun
@@ -17,7 +17,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport
 public import Spec.google_golang_org.protobuf.proto.SizePb
 public import Spec.google_golang_org.protobuf.proto.ClonePb
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetTo
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.Logger__Warn
@@ -508,13 +508,13 @@ theorem rafthttp.streamWriter.run.wp_proof
     (hV2Enc : rafthttp.msgAppV2Encoder.encode.spec (GF := GF) (hG := hG))
     (hWrite : ∀ H : http.HttpNet GF, http.respWrite_spec H)
     (hFlush : ∀ H : http.HttpNet GF, http.Flush_spec H)
-    (hTString : rafthttp.streamType.String_ptr.spec (GF := GF) (hG := hG))
+    (hTString : rafthttp.streamType.String.spec (GF := GF) (hG := hG))
     (hActivate : rafthttp.peerStatus.activate.spec (GF := GF) (hG := hG))
     (hDeactivate : rafthttp.peerStatus.deactivate.spec (GF := GF) (hG := hG))
     (hSize : proto.SizePb.spec (GF := GF) (hG := hG))
     (hClone : proto.ClonePb.spec (GF := GF) (hG := hG))
     (hGetTo : raftpb.Message.GetTo.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hWLV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))

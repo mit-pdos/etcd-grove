@@ -33,7 +33,7 @@ public import Proof.k8s_io.client_go.listers.core.v1.nodeLister__List
 public import Proof.k8s_io.client_go.listers.core.v1.podLister__Pods
 public import Proof.k8s_io.client_go.listers.core.v1.podNamespaceLister__Get
 public import Proof.k8s_io.client_go.listers.core.v1.podNamespaceLister__List
-public import Proof.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String_ptr
+public import Proof.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String
 public import Proof.k8s_io.apimachinery.pkg.apis.meta.v1.LabelSelectorAsSelector
 public import GeneratedProof.k8s_io.client_go.informers
 public import Proof.k8s_io.client_go.Base
@@ -95,13 +95,13 @@ theorem corelisters.wp_NewNodeLister :
     EtcdGrove.corelisters.NewNodeLister.spec (GF := GF) (hG := hG) :=
   EtcdGrove.corelisters.NewNodeLister.wp_proof corev1.wp_Resource listers.wp_New
 
-theorem schema.GroupResource.wp_String_ptr :
-    EtcdGrove.schema.GroupResource.String_ptr.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.schema.GroupResource.String_ptr.wp_proof
+theorem schema.GroupResource.wp_String :
+    EtcdGrove.schema.GroupResource.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.schema.GroupResource.String.wp_proof
 
 theorem apierrors.wp_NewNotFound [HasExt reflectExt] :
     EtcdGrove.apierrors.NewNotFound.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apierrors.NewNotFound.wp_proof schema.GroupResource.wp_String_ptr
+  EtcdGrove.apierrors.NewNotFound.wp_proof schema.GroupResource.wp_String
 
 theorem corelisters.wp_NewPodLister :
     EtcdGrove.corelisters.NewPodLister.spec (GF := GF) (hG := hG) :=

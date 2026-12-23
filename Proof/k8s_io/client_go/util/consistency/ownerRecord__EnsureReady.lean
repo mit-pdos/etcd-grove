@@ -5,7 +5,7 @@ module
 
 public import Spec.k8s_io.client_go.util.consistency.ownerRecord__EnsureReady
 public import Spec.k8s_io.apimachinery.pkg.util.resourceversion.CompareResourceVersion
-public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String_ptr
+public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String
 public import Perennial.Proof.fmt.Link
 public import Proof.k8s_io.client_go.util.consistency.InvLemmas
 
@@ -45,7 +45,7 @@ theorem mem_take_next {keys : List GR} {i : Int} {key : GR} (h : keys[i.toNat]? 
 
 theorem ownerRecord.EnsureReady.wp_proof
     (wp_Compare : resourceversion.CompareResourceVersion.spec (GF := GF) (hG := hG))
-    (wp_String : schema.GroupResource.String_ptr.spec (GF := GF) (hG := hG)) :
+    (wp_String : schema.GroupResource.String.spec (GF := GF) (hG := hG)) :
     ownerRecord.EnsureReady.spec (GF := GF) (hG := hG) := by
   intro c γ T S G r s V
   iintro %Φ ⟨#Hpkg, #Hc, #Hrec, Htok⟩ HAU

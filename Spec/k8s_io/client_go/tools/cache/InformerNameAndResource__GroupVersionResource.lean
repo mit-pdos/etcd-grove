@@ -23,11 +23,11 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.client_go.tools.cache.Assumptions]
 
 /-- **`(&n).GroupVersionResource()`** of a variable `l ↦{dq} n`: its resource. -/
-abbrev InformerNameAndResource.GroupVersionResource_ptr.spec : Prop :=
-  ∀ (l : Loc) (dq : DFrac) (n : InformerNameAndResource),
-  {{ (l ↦{dq} n : IProp GF) }}
-    (App (Val (l @!! go.GoType.PointerType InformerNameAndResource.ty @!! go!"GroupVersionResource")) (Val #()))
-  {{ RET #n.gvr'; l ↦{dq} n }}
+abbrev InformerNameAndResource.GroupVersionResource.spec : Prop :=
+  ∀ (n : InformerNameAndResource),
+  {{ (True : IProp GF) }}
+    (App (Val (n @!! InformerNameAndResource.ty @!! go!"GroupVersionResource")) (Val #()))
+  {{ RET #n.gvr'; True }}
 
 end spec
 

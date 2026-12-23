@@ -37,7 +37,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.IsTxnSerializable
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.CheckTxnAuth
 public import Spec.context.WithValue
 public import Spec.strconv.FormatBool
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVApplyErrOff

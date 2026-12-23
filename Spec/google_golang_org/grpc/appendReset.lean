@@ -5,7 +5,7 @@ error code `code` after it (`srvFrameBytes (.reset code)`).
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcWire
-public import Perennial.Proof.encoding.binary.PtrMethods
+public import Perennial.Proof.encoding.binary.Results
 
 @[expose] public section
 

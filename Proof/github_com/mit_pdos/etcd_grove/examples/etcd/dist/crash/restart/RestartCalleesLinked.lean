@@ -41,7 +41,7 @@ theorem walkR.callees_linked [HasExt reflectExt] : walkR.callees (GF := GF) (hG 
     config.ServerConfig.wp_MemberDir, config.ServerConfig.wp_WALDir, config.ServerConfig.wp_PeerDialTimeout,
     rafthttp.wp_NewRoundTripper, go_humanize.wp_Bytes, zap.Logger.wp_Warn, zap.Logger.wp_Info,
     zap.wp_Uint, zap.wp_Uint64, zap.wp_String, zap.wp_Int', zap.wp_Error, fmt.wp_ErrorfWrap,
-    types.ID.wp_String_ptr, raftpb.HardState.wp_GetCommit, raftpb.HardState.wp_GetTerm, consistentIndex.wp_SetRaftTerm,
+    types.ID.wp_String, raftpb.HardState.wp_GetCommit, raftpb.HardState.wp_GetTerm, consistentIndex.wp_SetRaftTerm,
     ⟨schema.wp_NewMembershipBackend, backend.backend.wp_ReadTx, backend.readTx.wp_RLock, backend.readTx.wp_RUnlock,
       backend.readTx.wp_UnsafeForEach, schema.wp_UnsafeReadMembers, schema.wp_mustParseMemberIDFromBytes,
       schema.bucket.wp_ID, schema.bucket.wp_Name, schema.bucket.wp_IsSafeRangeBucket⟩⟩

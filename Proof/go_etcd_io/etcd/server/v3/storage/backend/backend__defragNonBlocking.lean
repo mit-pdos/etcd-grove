@@ -40,7 +40,7 @@ public import Spec.go_uber_org.zap.Int64
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Duration
 public import Spec.github_com.dustin.go_humanize.Bytes
-public import Spec.time.Duration__Seconds_ptr
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SwapLaws
@@ -151,7 +151,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
     (hCatch : backend.catchUpDefrag.spec (GF := GF) (hG := hG))
     (hUB : backend.backend.unsafeBegin.spec (GF := GF) (hG := hG))
     (hFin : backend.backend.finishDefrag.spec (GF := GF) (hG := hG))
-    (hSeconds : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hDuration : zap.Duration.spec (GF := GF) (hG := hG))
     (hUnlock : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG)) :
     backend.backend.defragNonBlocking.spec (GF := GF) (hG := hG) := by

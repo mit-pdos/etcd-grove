@@ -13,7 +13,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.daemonset.apimod
 public import Proof.k8s_io.api.apps.v1.ControllerRevision__DeepCopyObject
 public import Proof.k8s_io.api.apps.v1.DaemonSet__DeepCopyObject
 public import Proof.strconv.FormatUint
-public import Proof.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String_ptr
+public import Proof.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String
 public import Proof.math.rand.Int63n
 public import Proof.k8s_io.apimachinery.pkg.api.errors.NewAlreadyExists
 public import Proof.k8s_io.apimachinery.pkg.api.errors.NewBadRequest
@@ -159,13 +159,13 @@ theorem appsv1.DaemonSet.wp_DeepCopyObject :
     EtcdGrove.appsv1.DaemonSet.DeepCopyObject.spec (GF := GF) (hG := hG) :=
   EtcdGrove.appsv1.DaemonSet.DeepCopyObject.wp_proof
 
-theorem schema.GroupResource.wp_String_ptr :
-    EtcdGrove.schema.GroupResource.String_ptr.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.schema.GroupResource.String_ptr.wp_proof
+theorem schema.GroupResource.wp_String :
+    EtcdGrove.schema.GroupResource.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.schema.GroupResource.String.wp_proof
 
 theorem apierrors.wp_NewAlreadyExists [HasExt reflectExt] :
     EtcdGrove.apierrors.NewAlreadyExists.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apierrors.NewAlreadyExists.wp_proof schema.GroupResource.wp_String_ptr
+  EtcdGrove.apierrors.NewAlreadyExists.wp_proof schema.GroupResource.wp_String
 
 theorem apierrors.wp_NewBadRequest :
     EtcdGrove.apierrors.NewBadRequest.spec (GF := GF) (hG := hG) :=
@@ -173,11 +173,11 @@ theorem apierrors.wp_NewBadRequest :
 
 theorem apierrors.wp_NewConflict [HasExt reflectExt] :
     EtcdGrove.apierrors.NewConflict.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apierrors.NewConflict.wp_proof schema.GroupResource.wp_String_ptr
+  EtcdGrove.apierrors.NewConflict.wp_proof schema.GroupResource.wp_String
 
 theorem apierrors.wp_NewNotFound [HasExt reflectExt] :
     EtcdGrove.apierrors.NewNotFound.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apierrors.NewNotFound.wp_proof schema.GroupResource.wp_String_ptr
+  EtcdGrove.apierrors.NewNotFound.wp_proof schema.GroupResource.wp_String
 
 theorem apierrors.wp_NewResourceExpired :
     EtcdGrove.apierrors.NewResourceExpired.spec (GF := GF) (hG := hG) :=

@@ -84,7 +84,6 @@ public import Proof.k8s_io.apimachinery.pkg.util.errors.NewAggregate
 public import Proof.k8s_io.apimachinery.pkg.util.errors.aggregate__Error
 public import Proof.k8s_io.apimachinery.pkg.util.errors.aggregate__visit
 public import Proof.k8s_io.apimachinery.pkg.util.validation.field.ErrorList__ToAggregate
-public import Proof.k8s_io.apimachinery.pkg.util.validation.field.ErrorList__ToAggregate_ptr
 public import Proof.k8s_io.apimachinery.pkg.util.validation.field.NewPath
 public import Proof.fmt.ErrorfLeaf
 public import Proof.fmt.SprintfArgs
@@ -236,9 +235,9 @@ theorem field.ErrorList.wp_ToAggregate [HasExt reflectExt] :
     EtcdGrove.field.ErrorList.ToAggregate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.field.ErrorList.ToAggregate.wp_proof fmt.wp_SprintfArgs sets.wp_New sets.Set.wp_Has sets.Set.wp_Insert utilerrors.wp_NewAggregate
 
-theorem field.ErrorList.wp_ToAggregate_ptr [HasExt reflectExt] :
-    EtcdGrove.field.ErrorList.ToAggregate_ptr.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.field.ErrorList.ToAggregate_ptr.wp_proof field.ErrorList.wp_ToAggregate
+theorem field.ErrorList.wp_ToAggregate [HasExt reflectExt] :
+    EtcdGrove.field.ErrorList.ToAggregate.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.field.ErrorList.ToAggregate.wp_proof field.ErrorList.wp_ToAggregate
 
 theorem utilerrors.aggregate.wp_visit :
     EtcdGrove.utilerrors.aggregate.visit.spec (GF := GF) (hG := hG) :=
@@ -250,7 +249,7 @@ theorem utilerrors.aggregate.wp_Error :
 
 theorem authorizer.wp_validateConditions [HasExt reflectExt] :
     EtcdGrove.authorizer.validateConditions.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.authorizer.validateConditions.wp_proof sets.Set.wp_Has sets.Set.wp_Insert fmt.wp_ErrorfLeaf field.wp_NewPath validation.wp_IsDomainPrefixedKey field.ErrorList.wp_ToAggregate_ptr utilerrors.aggregate.wp_Error
+  EtcdGrove.authorizer.validateConditions.wp_proof sets.Set.wp_Has sets.Set.wp_Insert fmt.wp_ErrorfLeaf field.wp_NewPath validation.wp_IsDomainPrefixedKey field.ErrorList.wp_ToAggregate utilerrors.aggregate.wp_Error
 
 theorem slices.wp_Clone :
     EtcdGrove.slices.Clone.spec (GF := GF) (hG := hG) :=

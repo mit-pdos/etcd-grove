@@ -21,7 +21,7 @@ public import Spec.github_com.go_logr.logr.Logger__Info_ptr
 public import Spec.k8s_io.utils.clock.RealClock__Now
 public import Spec.k8s_io.utils.clock.RealClock__After
 public import Spec.math.rand.Float64
-public import Spec.time.Duration__Seconds_ptr
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.k8s_io.apimachinery.pkg.api.errors.IsTooManyRequests
 public import Spec.k8s_io.apimachinery.pkg.api.errors.IsInternalError
 import Perennial.Golang.Theory.FloatRound
@@ -128,7 +128,7 @@ theorem Reflector.watch.wp_proof
     (wp_Now : clock.RealClock.Now.spec (GF := GF) (hG := hG))
     (wp_ClockAfter : clock.RealClock.After.spec (GF := GF) (hG := hG))
     (wp_Float64 : rand.Float64.spec (GF := GF) (hG := hG))
-    (wp_Seconds_ptr : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (wp_Seconds_ptr : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (wp_IsTooManyRequests : apierrors.IsTooManyRequests.spec (GF := GF) (hG := hG))
     (wp_IsInternalError : apierrors.IsInternalError.spec (GF := GF) (hG := hG)) :
     Reflector.watch.spec (GF := GF) (hG := hG) := by

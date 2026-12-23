@@ -10,7 +10,6 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.W
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Interface.LibDeps
 public import Net.Proof.net.AtAddr
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Dial
-public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.WaitClients
 
 @[expose] public section
 

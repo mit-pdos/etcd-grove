@@ -17,7 +17,6 @@ public import Perennial.Proof.errors.Link
 public import Perennial.Proof.sync.Link
 public import RaftWitness.Proof.internal.syscall.unix.Init
 public import RaftWitness.Proof.syscall.Init
-public import Perennial.Proof.sync.Link
 public import Perennial.Proof.errors.NewVar
 public import Proof.runtime.PkgInitExt
 

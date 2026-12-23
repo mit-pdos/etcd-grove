@@ -48,16 +48,16 @@ premise, nothing lost. (Until 2026-10-13 this was stated only for the tracker's 
 `ProgressTracker.TallyVotes` and `QuorumActive`, now go through the general statement.)
 The sizes bound `MajorityConfig.VoteResult`'s `int` counters. -/
 abbrev quorum.JointConfig.VoteResult.spec : Prop :=
-  ∀ (c : Loc) (dqc : DFrac) (a : quorum.JointConfig) (v0 v1 : Loc) (s0 s1 : GSet w64)
+  ∀ (a : quorum.JointConfig) (v0 v1 : Loc) (s0 s1 : GSet w64)
     (vm : Loc) (dqv : DFrac) (votes : GMap w64 Bool),
   a.arr = [v0, v1] →
   (GMap.size s0 : Int) < 2 ^ 63 → (GMap.size s1 : Int) < 2 ^ 63 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗ c ↦{dqc} a ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗
       ownIdsetQ v0 (DFrac.own 1) s0 ∗ ownIdsetQ v1 (DFrac.own 1) s1 ∗ vm ↦${dqv} votes }}
-    (App (Val (c @!! go.GoType.PointerType quorum.JointConfig.ty @!! go!"VoteResult"))
+    (App (Val (a @!! quorum.JointConfig.ty @!! go!"VoteResult"))
       (Val #vm))
   {{ (res : w8), RET #res;
-      c ↦{dqc} a ∗ ownIdsetQ v0 (DFrac.own 1) s0 ∗ ownIdsetQ v1 (DFrac.own 1) s1 ∗
+      ownIdsetQ v0 (DFrac.own 1) s0 ∗ ownIdsetQ v1 (DFrac.own 1) s1 ∗
       vm ↦${dqv} votes ∗
       ⌜res = VoteWon ∨ res = VoteLost ∨ res = VotePending⌝ ∗
       ⌜res = VoteWon ↔ MajQ s0 (granted votes) ∧ MajQ s1 (granted votes)⌝ ∗

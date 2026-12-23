@@ -25,12 +25,11 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apimachinery.pkg.runtime.schema.Assumptions]
 
 /-- `(&gvr).Empty()` of a variable `l ↦{dq} gvr`: some `bool`; the variable is unchanged. -/
-abbrev schema.GroupVersionResource.Empty_ptr.spec : Prop :=
-  ∀ (l : Loc) (dq : DFrac) (gvr : k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource),
-  {{ (l ↦{dq} gvr : IProp GF) }}
-    (App (Val (l @!! go.GoType.PointerType
-      k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource.ty @!! go!"Empty")) (Val #()))
-  {{ (b : Bool), RET #b; l ↦{dq} gvr }}
+abbrev schema.GroupVersionResource.Empty.spec : Prop :=
+  ∀ (gvr : k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource),
+  {{ (True : IProp GF) }}
+    (App (Val (gvr @!! k8s_io.apimachinery.pkg.runtime.schema.GroupVersionResource.ty @!! go!"Empty")) (Val #()))
+  {{ (b : Bool), RET #b; True }}
 
 end spec
 

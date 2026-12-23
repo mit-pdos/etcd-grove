@@ -728,7 +728,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamReader__start
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamReader__stop
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamType__String
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamType__String_ptr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamType__endpoint
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamWriter__attach
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamWriter__close
@@ -880,10 +879,8 @@ public import Proof.strconv.FormatUint
 public import Proof.strings.Contains
 public import Proof.strings.TrimSuffix
 public import Proof.syscall.Exit
-public import Proof.time.Duration__Seconds_ptr
-public import Proof.time.Duration__String_ptr
-public import Proof.time.Time__After
-public import Proof.time.Time__IsZero
+public import Perennial.Proof.time.Link
+public import Proof.time.Duration__String
 public import Proof.go_opentelemetry_io.otel.trace.WithAttributes
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Field__format
@@ -907,7 +904,6 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDSlice__Len
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDSlice__Less
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDSlice__Swap
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Proof.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLs
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLsMap__String
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLs__Len
@@ -995,7 +991,6 @@ public import Proof.go_uber_org.zap.Time
 public import Proof.go_uber_org.zap.Uint
 public import Proof.go_uber_org.zap.Uint64
 public import Proof.net.http.Axioms
-public import Perennial.Proof.time.Link
 public import Proof.net.http.WitTransport
 public import Proof.github_com.xiang90.probing.NewHandlerWit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.LessorDomainLinked
@@ -1571,9 +1566,9 @@ theorem semver.Version.wp_LessThan :
     semver.Version.LessThan.spec (GF := GF) (hG := hG) :=
   semver.Version.LessThan.wp_proof semver.Version.wp_Compare
 
-theorem types.ID.wp_String_ptr :
-    types.ID.String_ptr.spec (GF := GF) (hG := hG) :=
-  types.ID.String_ptr.wp_proof types.ID.wp_String
+theorem types.ID.wp_String :
+    types.ID.String.spec (GF := GF) (hG := hG) :=
+  types.ID.String.wp_proof types.ID.wp_String
 
 theorem context.wp_TODO :
     context.TODO.spec (GF := GF) (hG := hG) :=
@@ -1587,9 +1582,9 @@ theorem prometheus.GaugeVec.wp_WithLabelValues :
     prometheus.GaugeVec.WithLabelValues.spec (GF := GF) (hG := hG) :=
   prometheus.GaugeVec.WithLabelValues.wp_proof
 
-theorem time.Duration.wp_String_ptr :
-    time.Duration.String_ptr.spec (GF := GF) (hG := hG) :=
-  time.Duration.String_ptr.wp_proof
+theorem time.Duration.wp_String :
+    time.Duration.String.spec (GF := GF) (hG := hG) :=
+  time.Duration.String.wp_proof
 
 theorem types.wp_NewURLs :
     types.NewURLs.spec (GF := GF) (hG := hG) :=
@@ -1845,7 +1840,7 @@ theorem prometheus.gauge.wp_Set :
 
 theorem membership.RaftCluster.wp_buildMembershipMetric :
     membership.RaftCluster.buildMembershipMetric.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.buildMembershipMetric.wp_proof types.ID.wp_String_ptr prometheus.GaugeVec.wp_WithLabelValues prometheus.gauge.wp_Set
+  membership.RaftCluster.buildMembershipMetric.wp_proof types.ID.wp_String prometheus.GaugeVec.wp_WithLabelValues prometheus.gauge.wp_Set
 
 theorem semver.Version.wp_Equal :
     semver.Version.Equal.spec (GF := GF) (hG := hG) :=
@@ -1875,9 +1870,9 @@ theorem pbutil.wp_MustUnmarshalMessagePb :
     pbutil.MustUnmarshalMessagePb.spec (GF := GF) (hG := hG) :=
   pbutil.MustUnmarshalMessagePb.wp_proof proto.wp_UnmarshalPb
 
-theorem time.Duration.wp_Seconds_ptr :
-    time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG) :=
-  time.Duration.Seconds_ptr.wp_proof
+theorem time.Duration.wp_Seconds :
+    time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
+  time.Duration.Seconds.wp_proof
 
 theorem membership.MembersByID.wp_LessVals :
     membership.MembersByID.Less.specVals (GF := GF) (hG := hG) :=
@@ -2001,19 +1996,19 @@ theorem config.ServerConfig.wp_ElectionTimeout :
 
 theorem membership.RaftCluster.wp_updateMembershipMetric :
     membership.RaftCluster.updateMembershipMetric.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.updateMembershipMetric.wp_proof types.ID.wp_String_ptr prometheus.GaugeVec.wp_WithLabelValues prometheus.gauge.wp_Set
+  membership.RaftCluster.updateMembershipMetric.wp_proof types.ID.wp_String prometheus.GaugeVec.wp_WithLabelValues prometheus.gauge.wp_Set
 
 theorem membership.RaftCluster.wp_AddMember [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     membership.RaftCluster.AddMember.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.AddMember.wp_proof membership.RaftCluster.wp_updateMembershipMetric membership.wp_setIsLearnerMetric types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings zap.wp_Bool
+  membership.RaftCluster.AddMember.wp_proof membership.RaftCluster.wp_updateMembershipMetric membership.wp_setIsLearnerMetric types.ID.wp_String zap.Logger.wp_Info zap.wp_String zap.wp_Strings zap.wp_Bool
 
 theorem membership.RaftCluster.wp_PromoteMember [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     membership.RaftCluster.PromoteMember.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.PromoteMember.wp_proof types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String
+  membership.RaftCluster.PromoteMember.wp_proof types.ID.wp_String zap.Logger.wp_Info zap.wp_String
 
 theorem membership.RaftCluster.wp_RemoveMember [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     membership.RaftCluster.RemoveMember.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.RemoveMember.wp_proof membership.RaftCluster.wp_updateMembershipMetric types.ID.wp_String_ptr zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Strings zap.wp_Bool
+  membership.RaftCluster.RemoveMember.wp_proof membership.RaftCluster.wp_updateMembershipMetric types.ID.wp_String zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Strings zap.wp_Bool
 
 theorem membership.Member.wp_JSONModelMarshalPtr :
     membership.Member.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
@@ -3353,7 +3348,7 @@ theorem rafthttp.wp_checkVersionCompatibility :
 
 theorem rafthttp.wp_checkClusterCompatibilityFromHeader [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.checkClusterCompatibilityFromHeader.spec (GF := GF) (hG := hG) :=
-  rafthttp.checkClusterCompatibilityFromHeader.wp_proof http.Header.Get.wp_proofPtr rafthttp.wp_serverVersion rafthttp.wp_minClusterVersion rafthttp.wp_checkVersionCompatibility semver.Version.wp_String types.ID.wp_String_ptr zap.Logger.wp_Warn zap.wp_String zap.wp_Error
+  rafthttp.checkClusterCompatibilityFromHeader.wp_proof http.Header.Get.wp_proofPtr rafthttp.wp_serverVersion rafthttp.wp_minClusterVersion rafthttp.wp_checkVersionCompatibility semver.Version.wp_String types.ID.wp_String zap.Logger.wp_Warn zap.wp_String zap.wp_Error
 
 theorem ioutil.wp_NewLimitedBufferReader :
     ioutil.NewLimitedBufferReader.spec (GF := GF) (hG := hG) :=
@@ -3373,7 +3368,7 @@ theorem errors.wp_AsLeaf [HasExt reflectExt] :
 
 theorem rafthttp.pipelineHandler.wp_ServeHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.pipelineHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
-  rafthttp.pipelineHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Error_ok http.respWriteHeader_ok http.Flush_ok http.bodyRead_ok http.ReadAll_ok rafthttp.wp_checkClusterCompatibilityFromHeader ioutil.wp_NewLimitedBufferReader proto.wp_UnmarshalPb errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.wp_String zap.wp_Error types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues raftpb.Message.wp_GetFrom rafthttp_writerToResponse_asTarget pbMessageC_codecOk_linked
+  rafthttp.pipelineHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Error_ok http.respWriteHeader_ok http.Flush_ok http.bodyRead_ok http.ReadAll_ok rafthttp.wp_checkClusterCompatibilityFromHeader ioutil.wp_NewLimitedBufferReader proto.wp_UnmarshalPb errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.wp_String zap.wp_Error types.ID.wp_String types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues raftpb.Message.wp_GetFrom rafthttp_writerToResponse_asTarget pbMessageC_codecOk_linked
 
 theorem path.lazybuf.wp_index :
     path.lazybuf.index.spec (GF := GF) (hG := hG) :=
@@ -3437,7 +3432,7 @@ theorem rafthttp.peer.wp_attachOutgoingConn :
 
 theorem rafthttp.streamHandler.wp_ServeHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
-  rafthttp.streamHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Header.Get.wp_proofPtr http.Error_ok http.respWriteHeader_ok http.Flush_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.streamType.wp_endpoint path.wp_Dir path.wp_Base types.wp_IDFromString types.ID.wp_String types.ID.wp_String_ptr _root_.Perennial.strings.wp_Split rafthttp.wp_newCloseNotifier rafthttp.closeNotifier.wp_Close rafthttp.closeNotifier.wp_closeNotify rafthttp.peer.wp_attachOutgoingConn zap.Logger.wp_Warn zap.Logger.wp_Debug zap.wp_String zap.wp_Error
+  rafthttp.streamHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Header.Get.wp_proofPtr http.Error_ok http.respWriteHeader_ok http.Flush_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.streamType.wp_endpoint path.wp_Dir path.wp_Base types.wp_IDFromString types.ID.wp_String types.ID.wp_String _root_.Perennial.strings.wp_Split rafthttp.wp_newCloseNotifier rafthttp.closeNotifier.wp_Close rafthttp.closeNotifier.wp_closeNotify rafthttp.peer.wp_attachOutgoingConn zap.Logger.wp_Warn zap.Logger.wp_Debug zap.wp_String zap.wp_Error
 
 theorem rafthttp.messageDecoder.wp_decodeLimit :
     rafthttp.messageDecoder.decodeLimit.spec (GF := GF) (hG := hG) :=
@@ -3449,7 +3444,7 @@ theorem snap.Snapshotter.wp_SaveDBFrom :
 
 theorem rafthttp.snapshotHandler.wp_ServeHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
-  rafthttp.snapshotHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Error_ok http.respWriteHeader_ok http.bodyStreamRead_ok http.ReadFull_stream_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.messageDecoder.wp_decodeLimit snap.Snapshotter.wp_SaveDBFrom proto.wp_SizeMessage fmt.wp_SprintfArgs errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.wp_Uint64 zap.wp_Int' zap.wp_Int64 types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues go_humanize.wp_Bytes raftpb.Message.wp_GetFrom raftpb.Message.wp_GetType raftpb.SnapshotMetadata.wp_GetIndex _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since time.Duration.wp_String_ptr time.Duration.wp_Seconds rafthttp_writerToResponse_asTarget
+  rafthttp.snapshotHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Error_ok http.respWriteHeader_ok http.bodyStreamRead_ok http.ReadFull_stream_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.messageDecoder.wp_decodeLimit snap.Snapshotter.wp_SaveDBFrom proto.wp_SizeMessage fmt.wp_SprintfArgs errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.wp_Uint64 zap.wp_Int' zap.wp_Int64 types.ID.wp_String types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues go_humanize.wp_Bytes raftpb.Message.wp_GetFrom raftpb.Message.wp_GetType raftpb.SnapshotMetadata.wp_GetIndex _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since time.Duration.wp_String time.Duration.wp_Seconds rafthttp_writerToResponse_asTarget
 
 theorem rafthttp.wp_addRemoteFromRequest :
     rafthttp.addRemoteFromRequest.spec (GF := GF) (hG := hG) :=
@@ -3477,7 +3472,7 @@ theorem rafthttp.wp_setPeerURLsHeader :
 
 theorem rafthttp.wp_createPostRequest :
     rafthttp.createPostRequest.spec (GF := GF) (hG := hG) :=
-  rafthttp.createPostRequest.wp_proof http.URLString_ok http.NewRequest_ok http.Header.Set.wp_proofPtr types.ID.wp_String_ptr rafthttp.wp_setPeerURLsHeader
+  rafthttp.createPostRequest.wp_proof http.URLString_ok http.NewRequest_ok http.Header.Set.wp_proofPtr types.ID.wp_String rafthttp.wp_setPeerURLsHeader
 
 theorem strings.wp_TrimSuffix :
     strings.TrimSuffix.spec (GF := GF) (hG := hG) :=
@@ -3485,7 +3480,7 @@ theorem strings.wp_TrimSuffix :
 
 theorem rafthttp.wp_checkPostResponse [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.checkPostResponse.spec (GF := GF) (hG := hG) :=
-  rafthttp.checkPostResponse.wp_proof strings.wp_TrimSuffix fmt.wp_ErrorfPlain zap.Logger.wp_Error zap.wp_String types.ID.wp_String_ptr http.Header.Get.wp_proofPtr http.Header.Get.wp_proofOwnPtr http.StatusText.wp_proof http.URLStringAny_ok http.reqURL_ok
+  rafthttp.checkPostResponse.wp_proof strings.wp_TrimSuffix fmt.wp_ErrorfPlain zap.Logger.wp_Error zap.wp_String types.ID.wp_String http.Header.Get.wp_proofPtr http.Header.Get.wp_proofOwnPtr http.StatusText.wp_proof http.URLStringAny_ok http.reqURL_ok
 
 theorem rafthttp.wp_waitSchedule :
     rafthttp.waitSchedule.spec (GF := GF) (hG := hG) :=
@@ -3501,11 +3496,11 @@ theorem rafthttp.pipeline.wp_post [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 
 theorem rafthttp.peerStatus.wp_activate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.peerStatus.activate.spec (GF := GF) (hG := hG) :=
-  rafthttp.peerStatus.activate.wp_proof zap.Logger.wp_Info zap.wp_String types.ID.wp_String_ptr prometheus.GaugeVec.wp_WithLabelValues _root_.Perennial.time.wp_Now
+  rafthttp.peerStatus.activate.wp_proof zap.Logger.wp_Info zap.wp_String types.ID.wp_String prometheus.GaugeVec.wp_WithLabelValues _root_.Perennial.time.wp_Now
 
 theorem rafthttp.peerStatus.wp_deactivate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.peerStatus.deactivate.spec (GF := GF) (hG := hG) :=
-  rafthttp.peerStatus.deactivate.wp_proof zap.Logger.wp_Warn zap.Logger.wp_Debug zap.wp_String zap.wp_Error types.ID.wp_String_ptr prometheus.GaugeVec.wp_WithLabelValues prometheus.CounterVec.wp_WithLabelValues fmt.wp_SprintfArgs types.ID.wp_String
+  rafthttp.peerStatus.deactivate.wp_proof zap.Logger.wp_Warn zap.Logger.wp_Debug zap.wp_String zap.wp_Error types.ID.wp_String prometheus.GaugeVec.wp_WithLabelValues prometheus.CounterVec.wp_WithLabelValues fmt.wp_SprintfArgs types.ID.wp_String
 
 theorem rafthttp.wp_isMsgApp :
     rafthttp.isMsgApp.spec (GF := GF) (hG := hG) :=
@@ -3529,7 +3524,7 @@ theorem rafthttp.pipeline.wp_handle [ExtSemantics clockExt] [ClockSemOk] [HasExt
 
 theorem rafthttp.pipeline.wp_start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.pipeline.start.spec (GF := GF) (hG := hG) :=
-  rafthttp.pipeline.start.wp_proof rafthttp.pipeline.wp_handle zap.Logger.wp_Info zap.wp_String types.ID.wp_String_ptr _root_.Perennial.sync.WaitGroup.wp_Add
+  rafthttp.pipeline.start.wp_proof rafthttp.pipeline.wp_handle zap.Logger.wp_Info zap.wp_String types.ID.wp_String _root_.Perennial.sync.WaitGroup.wp_Add
 
 theorem rafthttp.wp_startRemote [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.startRemote.spec (GF := GF) (hG := hG) :=
@@ -3537,7 +3532,7 @@ theorem rafthttp.wp_startRemote [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
 
 theorem rafthttp.Transport.wp_Handler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.Transport.Handler.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.Handler.wp_proof rafthttp.wp_newPipelineHandler rafthttp.wp_newStreamHandler rafthttp.wp_newSnapshotHandler probing.wp_NewHandler rafthttp.Transport.wp_Get rafthttp.pipelineHandler.wp_ServeHTTP rafthttp.streamHandler.wp_ServeHTTP rafthttp.snapshotHandler.wp_ServeHTTP rafthttp.wp_addRemoteFromRequest types.wp_NewURLs rafthttp.wp_startRemote types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings
+  rafthttp.Transport.Handler.wp_proof rafthttp.wp_newPipelineHandler rafthttp.wp_newStreamHandler rafthttp.wp_newSnapshotHandler probing.wp_NewHandler rafthttp.Transport.wp_Get rafthttp.pipelineHandler.wp_ServeHTTP rafthttp.streamHandler.wp_ServeHTTP rafthttp.snapshotHandler.wp_ServeHTTP rafthttp.wp_addRemoteFromRequest types.wp_NewURLs rafthttp.wp_startRemote types.ID.wp_String zap.Logger.wp_Info zap.wp_String zap.wp_Strings
 
 theorem EtcdServer.wp_RaftHandler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.RaftHandler.spec (GF := GF) (hG := hG) :=
@@ -3757,7 +3752,7 @@ theorem api.wp_UpdateCapability [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
 
 theorem membership.RaftCluster.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     membership.RaftCluster.Recover.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.Recover.wp_proof membership.RaftCluster.wp_UnsafeLoad membership.RaftCluster.wp_buildMembershipMetric semver.wp_MustParse version.wp_MustDetectDowngrade api.wp_UpdateCapability membership.wp_setIsLearnerMetric types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings zap.wp_Bool semver.Version.wp_String version.wp_Cluster prometheus.GaugeVec.wp_With
+  membership.RaftCluster.Recover.wp_proof membership.RaftCluster.wp_UnsafeLoad membership.RaftCluster.wp_buildMembershipMetric semver.wp_MustParse version.wp_MustDetectDowngrade api.wp_UpdateCapability membership.wp_setIsLearnerMetric types.ID.wp_String zap.Logger.wp_Info zap.wp_String zap.wp_Strings zap.wp_Bool semver.Version.wp_String version.wp_Cluster prometheus.GaugeVec.wp_With
 
 theorem rafthttp.streamWriter.wp_stop :
     rafthttp.streamWriter.stop.spec (GF := GF) (hG := hG) :=
@@ -3765,11 +3760,11 @@ theorem rafthttp.streamWriter.wp_stop :
 
 theorem rafthttp.pipeline.wp_stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.pipeline.stop.spec (GF := GF) (hG := hG) :=
-  rafthttp.pipeline.stop.wp_proof zap.Logger.wp_Info zap.wp_String types.ID.wp_String_ptr _root_.Perennial.sync.WaitGroup.wp_Wait
+  rafthttp.pipeline.stop.wp_proof zap.Logger.wp_Info zap.wp_String types.ID.wp_String _root_.Perennial.sync.WaitGroup.wp_Wait
 
 theorem rafthttp.streamReader.wp_close [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamReader.close.spec (GF := GF) (hG := hG) :=
-  rafthttp.streamReader.close.wp_proof http.RespCloseAny_ok zap.Logger.wp_Warn zap.wp_String zap.wp_Error types.ID.wp_String_ptr
+  rafthttp.streamReader.close.wp_proof http.RespCloseAny_ok zap.Logger.wp_Warn zap.wp_String zap.wp_Error types.ID.wp_String
 
 theorem rafthttp.streamReader.wp_stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamReader.stop.spec (GF := GF) (hG := hG) :=
@@ -3781,11 +3776,11 @@ theorem rafthttp.snapshotSender.wp_stop :
 
 theorem rafthttp.peer.wp_stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.peer.stop.spec (GF := GF) (hG := hG) :=
-  rafthttp.peer.stop.wp_proof rafthttp.streamWriter.wp_stop rafthttp.pipeline.wp_stop rafthttp.streamReader.wp_stop rafthttp.snapshotSender.wp_stop types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String
+  rafthttp.peer.stop.wp_proof rafthttp.streamWriter.wp_stop rafthttp.pipeline.wp_stop rafthttp.streamReader.wp_stop rafthttp.snapshotSender.wp_stop types.ID.wp_String zap.Logger.wp_Info zap.wp_String
 
 theorem rafthttp.Transport.wp_RemoveAllPeers [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.Transport.RemoveAllPeers.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.RemoveAllPeers.wp_proof rafthttp.peer.wp_stop types.ID.wp_String_ptr zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String
+  rafthttp.Transport.RemoveAllPeers.wp_proof rafthttp.peer.wp_stop types.ID.wp_String zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String
 
 theorem v2stats.LeaderStats.wp_Follower :
     v2stats.LeaderStats.Follower.spec (GF := GF) (hG := hG) :=
@@ -3797,7 +3792,7 @@ theorem rafthttp.wp_newSnapshotSender :
 
 theorem rafthttp.streamWriter.wp_closeUnlocked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamWriter.closeUnlocked.spec (GF := GF) (hG := hG) :=
-  rafthttp.streamWriter.closeUnlocked.wp_proof zap.Logger.wp_Warn zap.wp_String zap.wp_Error types.ID.wp_String_ptr
+  rafthttp.streamWriter.closeUnlocked.wp_proof zap.Logger.wp_Warn zap.wp_String zap.wp_Error types.ID.wp_String
 
 theorem rafthttp.streamWriter.wp_close [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamWriter.close.spec (GF := GF) (hG := hG) :=
@@ -3823,13 +3818,13 @@ theorem rafthttp.streamType.wp_String :
     rafthttp.streamType.String.spec (GF := GF) (hG := hG) :=
   rafthttp.streamType.String.wp_proof
 
-theorem rafthttp.streamType.wp_String_ptr :
-    rafthttp.streamType.String_ptr.spec (GF := GF) (hG := hG) :=
-  rafthttp.streamType.String_ptr.wp_proof rafthttp.streamType.wp_String
+theorem rafthttp.streamType.wp_String :
+    rafthttp.streamType.String.spec (GF := GF) (hG := hG) :=
+  rafthttp.streamType.String.wp_proof rafthttp.streamType.wp_String
 
 theorem rafthttp.streamWriter.wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.streamWriter.run.spec (GF := GF) (hG := hG) :=
-  rafthttp.streamWriter.run.wp_proof rafthttp.streamWriter.wp_close rafthttp.streamWriter.wp_closeUnlocked rafthttp.wp_newMsgAppV2Encoder rafthttp.messageEncoder.wp_encode rafthttp.msgAppV2Encoder.wp_encode http.respWrite_ok http.Flush_ok rafthttp.streamType.wp_String_ptr rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate proto.wp_SizePb proto.wp_ClonePb raftpb.Message.wp_GetTo types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop pbMessageC_codecOk_linked
+  rafthttp.streamWriter.run.wp_proof rafthttp.streamWriter.wp_close rafthttp.streamWriter.wp_closeUnlocked rafthttp.wp_newMsgAppV2Encoder rafthttp.messageEncoder.wp_encode rafthttp.msgAppV2Encoder.wp_encode http.respWrite_ok http.Flush_ok rafthttp.streamType.wp_String rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate proto.wp_SizePb proto.wp_ClonePb raftpb.Message.wp_GetTo types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop pbMessageC_codecOk_linked
 
 theorem rafthttp.wp_startStreamWriter [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.startStreamWriter.spec (GF := GF) (hG := hG) :=
@@ -3841,7 +3836,7 @@ theorem rafthttp.wp_checkStreamSupport :
 
 theorem rafthttp.streamReader.wp_dial [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamReader.dial.spec (GF := GF) (hG := hG) :=
-  rafthttp.streamReader.dial.wp_proof rafthttp.urlPicker.wp_pick rafthttp.urlPicker.wp_unreachable rafthttp.streamType.wp_endpoint path.wp_Join types.ID.wp_String_ptr types.ID.wp_String http.Header.Get.wp_proofPtr http.URLString_ok http.NewRequest_ok http.readerHas_nil http.Header.Set.wp_proofPtr rafthttp.wp_setPeerURLsHeader http.WithContext_ok rafthttp.wp_serverVersion semver.wp_MustParse rafthttp.wp_compareMajorMinorVersion rafthttp.wp_checkStreamSupport httputil.wp_GracefulClose http.respReadAny_of_ok http.ReadAll_resp_ok http.RespClose_ok strings.wp_TrimSuffix fmt.wp_ErrorfPlain zap.Logger.wp_Debug zap.Logger.wp_Warn zap.wp_String zap.wp_Error
+  rafthttp.streamReader.dial.wp_proof rafthttp.urlPicker.wp_pick rafthttp.urlPicker.wp_unreachable rafthttp.streamType.wp_endpoint path.wp_Join types.ID.wp_String types.ID.wp_String http.Header.Get.wp_proofPtr http.URLString_ok http.NewRequest_ok http.readerHas_nil http.Header.Set.wp_proofPtr rafthttp.wp_setPeerURLsHeader http.WithContext_ok rafthttp.wp_serverVersion semver.wp_MustParse rafthttp.wp_compareMajorMinorVersion rafthttp.wp_checkStreamSupport httputil.wp_GracefulClose http.respReadAny_of_ok http.ReadAll_resp_ok http.RespClose_ok strings.wp_TrimSuffix fmt.wp_ErrorfPlain zap.Logger.wp_Debug zap.Logger.wp_Warn zap.wp_String zap.wp_Error
 
 theorem rafthttp.wp_newMsgAppV2Decoder :
     rafthttp.newMsgAppV2Decoder.spec (GF := GF) (hG := hG) :=
@@ -3861,7 +3856,7 @@ theorem rafthttp.peerStatus.wp_isActive :
 
 theorem rafthttp.streamReader.wp_decodeLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.streamReader.decodeLoop.spec (GF := GF) (hG := hG) :=
-  rafthttp.streamReader.decodeLoop.wp_proof rafthttp.streamReader.wp_close rafthttp.wp_newMsgAppV2Decoder rafthttp.messageDecoder.wp_decode rafthttp.msgAppV2Decoder.wp_decode http.ReadFull_resp_ok http.RespCloseAny_ok rafthttp.peerStatus.wp_isActive rafthttp.wp_isLinkHeartbeatMessage raftpb.MessageType.wp_String proto.wp_SizeMessage raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
+  rafthttp.streamReader.decodeLoop.wp_proof rafthttp.streamReader.wp_close rafthttp.wp_newMsgAppV2Decoder rafthttp.messageDecoder.wp_decode rafthttp.msgAppV2Decoder.wp_decode http.ReadFull_resp_ok http.RespCloseAny_ok rafthttp.peerStatus.wp_isActive rafthttp.wp_isLinkHeartbeatMessage raftpb.MessageType.wp_String proto.wp_SizeMessage raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
 
 theorem strings.wp_Contains :
     strings.Contains.spec (GF := GF) (hG := hG) :=
@@ -3873,7 +3868,7 @@ theorem transport.wp_IsClosedConnError :
 
 theorem rate.Limit.wp_tokensFromDuration :
     rate.Limit.tokensFromDuration.spec (GF := GF) (hG := hG) :=
-  rate.Limit.tokensFromDuration.wp_proof time.Duration.wp_Seconds_ptr
+  rate.Limit.tokensFromDuration.wp_proof time.Duration.wp_Seconds
 
 theorem rate.Limiter.wp_advance :
     rate.Limiter.advance.spec (GF := GF) (hG := hG) :=
@@ -3909,7 +3904,7 @@ theorem rate.Limiter.wp_Wait [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
 
 theorem rafthttp.streamReader.wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.streamReader.run.spec (GF := GF) (hG := hG) :=
-  rafthttp.streamReader.run.wp_proof rafthttp.streamReader.wp_dial rafthttp.streamReader.wp_decodeLoop rafthttp.streamType.wp_String_ptr rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate types.ID.wp_String_ptr errors.wp_Is transport.wp_IsClosedConnError rate.Limiter.wp_Wait zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Error
+  rafthttp.streamReader.run.wp_proof rafthttp.streamReader.wp_dial rafthttp.streamReader.wp_decodeLoop rafthttp.streamType.wp_String rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate types.ID.wp_String errors.wp_Is transport.wp_IsClosedConnError rate.Limiter.wp_Wait zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Error
 
 theorem rafthttp.streamReader.wp_start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.streamReader.start.spec (GF := GF) (hG := hG) :=
@@ -3921,7 +3916,7 @@ theorem rate.wp_NewLimiter :
 
 theorem rafthttp.wp_startPeer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.startPeer.spec (GF := GF) (hG := hG) :=
-  rafthttp.startPeer.wp_proof rafthttp.wp_newPeerStatus rafthttp.wp_newURLPicker rafthttp.wp_newSnapshotSender rafthttp.pipeline.wp_start rafthttp.wp_startStreamWriter rafthttp.streamReader.wp_start types.ID.wp_String_ptr rate.wp_NewLimiter zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Error context.wp_WithCancelBackground _root_.Perennial.context.wp_Background
+  rafthttp.startPeer.wp_proof rafthttp.wp_newPeerStatus rafthttp.wp_newURLPicker rafthttp.wp_newSnapshotSender rafthttp.pipeline.wp_start rafthttp.wp_startStreamWriter rafthttp.streamReader.wp_start types.ID.wp_String rate.wp_NewLimiter zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Error context.wp_WithCancelBackground _root_.Perennial.context.wp_Background
 
 theorem rafthttp.wp_addPeerToProber :
     rafthttp.addPeerToProber.spec (GF := GF) (hG := hG) :=
@@ -3929,7 +3924,7 @@ theorem rafthttp.wp_addPeerToProber :
 
 theorem rafthttp.Transport.wp_AddPeer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.Transport.AddPeer.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.AddPeer.wp_proof types.wp_NewURLs v2stats.LeaderStats.wp_Follower rafthttp.wp_startPeer rafthttp.wp_addPeerToProber types.ID.wp_String types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings
+  rafthttp.Transport.AddPeer.wp_proof types.wp_NewURLs v2stats.LeaderStats.wp_Follower rafthttp.wp_startPeer rafthttp.wp_addPeerToProber types.ID.wp_String types.ID.wp_String zap.Logger.wp_Info zap.wp_String zap.wp_Strings
 
 theorem lease.wp_NewLease :
     lease.NewLease.spec (GF := GF) (hG := hG) :=
@@ -3993,7 +3988,7 @@ theorem membership.RaftCluster.wp_ValidateConfigurationChange [HasExt reflectExt
 
 theorem schema.wp_BackendMemberKey :
     schema.BackendMemberKey.spec (GF := GF) (hG := hG) :=
-  schema.BackendMemberKey.wp_proof types.ID.wp_String_ptr
+  schema.BackendMemberKey.wp_proof types.ID.wp_String
 
 theorem encoding.json.wp_MarshalMemberPtr [HasExt reflectExt] :
     encoding.json.MarshalMemberPtr.spec (GF := GF) (hG := hG) :=
@@ -4009,7 +4004,7 @@ theorem schema.membershipBackend.wp_MustDeleteMemberFromBackend [ExtSemantics cl
 
 theorem rafthttp.Transport.wp_RemovePeer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.Transport.RemovePeer.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.RemovePeer.wp_proof rafthttp.peer.wp_stop types.ID.wp_String_ptr zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String
+  rafthttp.Transport.RemovePeer.wp_proof rafthttp.peer.wp_stop types.ID.wp_String zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String
 
 theorem EtcdServer.wp_applyConfChange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.applyConfChange.spec (GF := GF) (hG := hG) :=
@@ -4289,7 +4284,7 @@ theorem encoding.json.wp_MarshalHashKVRequestPtr [HasExt reflectExt] :
 
 theorem wp_HashByRev [HasExt reflectExt] :
     HashByRev.spec (GF := GF) (hG := hG) :=
-  HashByRev.wp_proof encoding.json.wp_MarshalHashKVRequestPtr encoding.json.wp_UnmarshalHashKVResponsePtr bytes.wp_NewReader http.NewRequest_ok http.Header.Set.wp_proofPtr http.WithContextCancel_ok types.ID.wp_String_ptr leasehttp.wp_ClientDo http.respRead_ok http.RespClose_ok _root_.Perennial.io.wp_ReadAll strings.wp_Contains fmt.wp_ErrorfPlainB rpctypes.EtcdError.Error.wp_proof transportErrEtcdTree_law_holds
+  HashByRev.wp_proof encoding.json.wp_MarshalHashKVRequestPtr encoding.json.wp_UnmarshalHashKVResponsePtr bytes.wp_NewReader http.NewRequest_ok http.Header.Set.wp_proofPtr http.WithContextCancel_ok types.ID.wp_String leasehttp.wp_ClientDo http.respRead_ok http.RespClose_ok _root_.Perennial.io.wp_ReadAll strings.wp_Contains fmt.wp_ErrorfPlainB rpctypes.EtcdError.Error.wp_proof transportErrEtcdTree_law_holds
 
 theorem EtcdServer.wp_getPeerHashKVs [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.getPeerHashKVs.spec (GF := GF) (hG := hG) :=
@@ -4329,7 +4324,7 @@ theorem wp_NewRaftLoggerZap :
 
 theorem membership.RaftCluster.wp_SetVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     membership.RaftCluster.SetVersion.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.SetVersion.wp_proof types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String semver.wp_MustParse semver.Version.wp_String version.wp_Cluster version.wp_MustDetectDowngrade prometheus.GaugeVec.wp_With notify.Notifier.wp_Notify
+  membership.RaftCluster.SetVersion.wp_proof types.ID.wp_String zap.Logger.wp_Info zap.wp_String semver.wp_MustParse semver.Version.wp_String version.wp_Cluster version.wp_MustDetectDowngrade prometheus.GaugeVec.wp_With notify.Notifier.wp_Notify
 
 theorem wp_addFeatureGateMetrics :
     addFeatureGateMetrics.spec (GF := GF) (hG := hG) :=
@@ -4453,7 +4448,7 @@ theorem wp_raftConfig :
 
 theorem wp_bootstrapRaftFromCluster [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [MemStorReg GF] :
     bootstrapRaftFromCluster.spec (GF := GF) (hG := hG) :=
-  bootstrapRaftFromCluster.wp_proof membership.RaftCluster.wp_MemberByNameMem membership.RaftCluster.wp_MemberMem encoding.json.wp_MarshalMemberPtr types.ID.wp_String_ptr types.ID.wp_String membership.RaftCluster.wp_ID zap.wp_String zap.Logger.wp_Info zap.Logger.wp_Panic zap.wp_Error bootstrappedWAL.wp_MemoryStorageFresh wp_raftConfig
+  bootstrapRaftFromCluster.wp_proof membership.RaftCluster.wp_MemberByNameMem membership.RaftCluster.wp_MemberMem encoding.json.wp_MarshalMemberPtr types.ID.wp_String types.ID.wp_String membership.RaftCluster.wp_ID zap.wp_String zap.Logger.wp_Info zap.Logger.wp_Panic zap.wp_Error bootstrappedWAL.wp_MemoryStorageFresh wp_raftConfig
 
 theorem bootstrappedWAL.wp_MemoryStorage :
     bootstrappedWAL.MemoryStorage.spec (GF := GF) (hG := hG) :=
@@ -4497,7 +4492,7 @@ theorem membership.RaftCluster.wp_UnsafeLoadTok [HasExt reflectExt] :
 
 theorem membership.RaftCluster.wp_RecoverFolded [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     membership.RaftCluster.Recover.specFolded (GF := GF) (hG := hG) :=
-  membership.RaftCluster.Recover.wp_proofFolded membership.RaftCluster.wp_Recover membership.RaftCluster.wp_UnsafeLoadTok membership.RaftCluster.wp_buildMembershipMetric semver.wp_MustParse version.wp_MustDetectDowngrade api.wp_UpdateCapability membership.wp_setIsLearnerMetric types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings zap.wp_Bool semver.Version.wp_String version.wp_Cluster prometheus.GaugeVec.wp_With
+  membership.RaftCluster.Recover.wp_proofFolded membership.RaftCluster.wp_Recover membership.RaftCluster.wp_UnsafeLoadTok membership.RaftCluster.wp_buildMembershipMetric semver.wp_MustParse version.wp_MustDetectDowngrade api.wp_UpdateCapability membership.wp_setIsLearnerMetric types.ID.wp_String zap.Logger.wp_Info zap.wp_String zap.wp_Strings zap.wp_Bool semver.Version.wp_String version.wp_Cluster prometheus.GaugeVec.wp_With
 
 theorem bootstrappedCluster.wp_databaseFileMissing :
     bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG) :=
@@ -4585,7 +4580,7 @@ theorem corruptionChecker.wp_handleConsistentHash [ExtSemantics clockExt] [Clock
 
 theorem corruptionChecker.wp_checkPeerHashes [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     corruptionChecker.checkPeerHashes.spec (GF := GF) (hG := hG) :=
-  corruptionChecker.checkPeerHashes.wp_proof corruptionChecker.wp_handleConsistentHash zap.Logger.wp_Warn zap.wp_Int' zap.wp_String types.ID.wp_String_ptr _root_.Perennial.fmt.wp_Sprintf
+  corruptionChecker.checkPeerHashes.wp_proof corruptionChecker.wp_handleConsistentHash zap.Logger.wp_Warn zap.wp_Int' zap.wp_String types.ID.wp_String _root_.Perennial.fmt.wp_Sprintf
 
 theorem corruptionChecker.wp_CompactHashCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG) :=
@@ -4593,7 +4588,7 @@ theorem corruptionChecker.wp_CompactHashCheck [ExtSemantics clockExt] [ClockSemO
 
 theorem corruptionChecker.wp_InitialCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     corruptionChecker.InitialCheck.spec (GF := GF) (hG := hG) :=
-  corruptionChecker.InitialCheck.wp_proof _root_.Perennial.errors.wp_Is zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Strings zap.wp_Int64 zap.wp_Uint32 zap.wp_Duration zap.wp_Error types.ID.wp_String types.ID.wp_String_ptr
+  corruptionChecker.InitialCheck.wp_proof _root_.Perennial.errors.wp_Is zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Strings zap.wp_Int64 zap.wp_Uint32 zap.wp_Duration zap.wp_Error types.ID.wp_String types.ID.wp_String
 
 theorem etcdhttp.wp_allowMethod [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.allowMethod.spec (GF := GF) (hG := hG) :=
@@ -4753,7 +4748,7 @@ theorem wp_openWALFromSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
 
 theorem wp_bootstrapWALFromSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     bootstrapWALFromSnapshot.spec (GF := GF) (hG := hG) :=
-  bootstrapWALFromSnapshot.wp_proof wp_openWALFromSnapshot bootstrappedWAL.wp_catchUpWithBackend types.ID.wp_String_ptr zap.wp_String zap.wp_Uint64 zap.Logger.wp_Info raftpb.HardState.wp_GetCommit raftpb.HardState.wp_GetTerm consistentIndex.wp_SetRaftTerm
+  bootstrapWALFromSnapshot.wp_proof wp_openWALFromSnapshot bootstrappedWAL.wp_catchUpWithBackend types.ID.wp_String zap.wp_String zap.wp_Uint64 zap.Logger.wp_Info raftpb.HardState.wp_GetCommit raftpb.HardState.wp_GetTerm consistentIndex.wp_SetRaftTerm
 
 theorem wp_bootstrapWALFromSnapshotTorn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG) :=
@@ -4917,7 +4912,7 @@ theorem rafthttp.Transport.wp_ActiveSince :
 
 theorem rafthttp.Transport.wp_AddRemote [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.Transport.AddRemote.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.AddRemote.wp_proof types.wp_NewURLs rafthttp.wp_startRemote types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings
+  rafthttp.Transport.AddRemote.wp_proof types.wp_NewURLs rafthttp.wp_startRemote types.ID.wp_String zap.Logger.wp_Info zap.wp_String zap.wp_Strings
 
 theorem rafthttp.streamWriter.wp_writec :
     rafthttp.streamWriter.writec.spec (GF := GF) (hG := hG) :=
@@ -4929,11 +4924,11 @@ theorem rafthttp.peer.wp_pick :
 
 theorem rafthttp.peer.wp_send [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.peer.send.spec (GF := GF) (hG := hG) :=
-  rafthttp.peer.send.wp_proof rafthttp.peer.wp_pick rafthttp.wp_isMsgSnap rafthttp.peerStatus.wp_isActive raftpb.MessageType.wp_String raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
+  rafthttp.peer.send.wp_proof rafthttp.peer.wp_pick rafthttp.wp_isMsgSnap rafthttp.peerStatus.wp_isActive raftpb.MessageType.wp_String raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
 
 theorem rafthttp.remote.wp_send [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.remote.send.spec (GF := GF) (hG := hG) :=
-  rafthttp.remote.send.wp_proof rafthttp.wp_isMsgSnap rafthttp.peerStatus.wp_isActive raftpb.MessageType.wp_String raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
+  rafthttp.remote.send.wp_proof rafthttp.wp_isMsgSnap rafthttp.peerStatus.wp_isActive raftpb.MessageType.wp_String raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
 
 theorem v2stats.ServerStats.wp_SendAppendReq [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v2stats.ServerStats.SendAppendReq.spec (GF := GF) (hG := hG) :=
@@ -4941,7 +4936,7 @@ theorem v2stats.ServerStats.wp_SendAppendReq [ExtSemantics clockExt] [ClockSemOk
 
 theorem rafthttp.Transport.wp_Send [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.Transport.Send.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.Send.wp_proof rafthttp.peer.wp_send rafthttp.remote.wp_send rafthttp.wp_isMsgApp v2stats.ServerStats.wp_SendAppendReq proto.wp_SizeMessage raftpb.Message.wp_GetTo raftpb.Message.wp_GetType raftpb.MessageType.wp_String types.ID.wp_String types.ID.wp_String_ptr zap.Logger.wp_Debug zap.wp_String
+  rafthttp.Transport.Send.wp_proof rafthttp.peer.wp_send rafthttp.remote.wp_send rafthttp.wp_isMsgApp v2stats.ServerStats.wp_SendAppendReq proto.wp_SizeMessage raftpb.Message.wp_GetTo raftpb.Message.wp_GetType raftpb.MessageType.wp_String types.ID.wp_String types.ID.wp_String zap.Logger.wp_Debug zap.wp_String
 
 theorem rafthttp.snapshotSender.wp_post [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.snapshotSender.post.spec (GF := GF) (hG := hG) :=
@@ -4977,7 +4972,7 @@ theorem rafthttp.wp_newStreamRoundTripper :
 
 theorem rate.wp_Every :
     rate.Every.spec (GF := GF) (hG := hG) :=
-  rate.Every.wp_proof time.Duration.wp_Seconds_ptr
+  rate.Every.wp_proof time.Duration.wp_Seconds
 
 theorem rafthttp.remote.wp_stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     rafthttp.remote.stop.spec (GF := GF) (hG := hG) :=

@@ -5,7 +5,7 @@ counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.BackendMemberKey
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 
 @[expose] public section
 
@@ -26,7 +26,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
 theorem schema.BackendMemberKey.wp_proof
-    (hS : types.ID.String_ptr.spec (GF := GF) (hG := hG)) :
+    (hS : types.ID.String.spec (GF := GF) (hG := hG)) :
     schema.BackendMemberKey.spec (GF := GF) (hG := hG) := by
   intro id
   wp_start

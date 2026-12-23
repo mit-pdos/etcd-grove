@@ -30,7 +30,7 @@ public import Proof.k8s_io.apiserver.pkg.storage.cacher.store.indexer__updateEle
 public import Proof.k8s_io.apiserver.pkg.storage.cacher.store.newBtreeStore
 public import Proof.k8s_io.apiserver.pkg.storage.cacher.store.snapshotter__Add
 public import Proof.k8s_io.apiserver.pkg.storage.cacher.store.snapshotter__UpdateResourceVersion
-public import Proof.time.Duration__Seconds
+public import Perennial.Proof.time.Link
 public import Proof.k8s_io.utils.trace.FromContext
 public import Proof.k8s_io.component_base.tracing.SpanFromContext
 public import Proof.k8s_io.apiserver.pkg.storage.cacher.watchCache__WaitUntilFreshAndGet

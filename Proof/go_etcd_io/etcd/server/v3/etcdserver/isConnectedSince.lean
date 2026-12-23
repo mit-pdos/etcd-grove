@@ -4,7 +4,7 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/isConnectedSince.lean`. Lean
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.isConnectedSince
-public import Spec.time.Time__IsZero
+public import Perennial.Spec.time.Time__IsZero
 
 @[expose] public section
 

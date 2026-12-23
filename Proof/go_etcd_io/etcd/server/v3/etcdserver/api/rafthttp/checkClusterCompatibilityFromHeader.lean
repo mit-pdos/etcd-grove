@@ -16,7 +16,7 @@ public import Spec.github_com.Masterminds.semver.v3.Version__String
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Error
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
 
 @[expose] public section
@@ -58,7 +58,7 @@ theorem rafthttp.checkClusterCompatibilityFromHeader.wp_proof
     (hMinCluster : rafthttp.minClusterVersion.spec (GF := GF) (hG := hG))
     (hCheckVC : rafthttp.checkVersionCompatibility.spec (GF := GF) (hG := hG))
     (hString : semver.Version.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
     (hZError : zap.Error.spec (GF := GF) (hG := hG)) :

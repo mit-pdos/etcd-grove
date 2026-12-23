@@ -1,9 +1,9 @@
 /-
-Proof of `Spec/k8s_io/client_go/tools/cache/InformerNameAndResource__GroupVersionResource_ptr.lean`. Lean-first.
+Proof of `Spec/k8s_io/client_go/tools/cache/InformerNameAndResource__Name.lean`. Lean-first.
 -/
 module
 
-public import Spec.k8s_io.client_go.tools.cache.InformerNameAndResource__GroupVersionResource_ptr
+public import Spec.k8s_io.client_go.tools.cache.InformerNameAndResource__Name
 
 @[expose] public section
 
@@ -25,8 +25,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.client_go.tools.cache.Assumptions]
 
-theorem InformerNameAndResource.GroupVersionResource_ptr.wp_proof :
-    InformerNameAndResource.GroupVersionResource_ptr.spec (GF := GF) (hG := hG) := by
+theorem InformerNameAndResource.Name.wp_proof :
+    InformerNameAndResource.Name.spec (GF := GF) (hG := hG) := by
   intro l dq n
   wp_start as Hl
   (try wp_auto)

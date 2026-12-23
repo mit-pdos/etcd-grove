@@ -137,7 +137,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__updateCompactR
 public import Proof.strings.ToLower
 public import Proof.syscall.Getenv
 public import Proof.syscall.envGet
-public import Proof.time.Duration__Seconds
+public import Perennial.Proof.time.Link
 public import Proof.time.Time__Unix
 public import Proof.go_opentelemetry_io.otel.trace.SpanFromContext
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.TODO

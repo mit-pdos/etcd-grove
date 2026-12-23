@@ -34,7 +34,7 @@ public import Spec.os.File__Name
 public import Spec.os.File__Close
 public import Spec.os.OpenFileTruncSN
 public import Spec.io.CopyFiles
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Proof.os.Off

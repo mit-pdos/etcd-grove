@@ -8,7 +8,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__h
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.WaitGroupAdd
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Perennial.Spec.sync.WaitGroup__Add
 
 @[expose] public section
@@ -34,7 +34,7 @@ theorem rafthttp.pipeline.start.wp_proof
     (hHandle : rafthttp.pipeline.handle.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (wp_Add : sync.WaitGroup.Add.spec (GF := GF) (hG := hG)) :
     rafthttp.pipeline.start.spec (GF := GF) (hG := hG) := by
   intro Rh p to R

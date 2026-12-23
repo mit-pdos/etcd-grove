@@ -237,10 +237,9 @@ isUnavailableErr: status_FromError
 watchGRPCStream__backoffIfUnavailable: isUnavailableErr
 newBlockLogger:
 blockLogger__recordWait:
-time_Time__IsZero:
 watcherStream__resetBufWait:
-watchGRPCStream__startBufWait: time_Time__IsZero
-watchGRPCStream__recordBufWait: time_Time__IsZero blockLogger__recordWait watcherStream__resetBufWait
+watchGRPCStream__startBufWait: =_root_.Perennial.time.Time.wp_IsZero
+watchGRPCStream__recordBufWait: =_root_.Perennial.time.Time.wp_IsZero blockLogger__recordWait watcherStream__resetBufWait
 zap_Int64:
 zap_Int:
 zap_Duration:

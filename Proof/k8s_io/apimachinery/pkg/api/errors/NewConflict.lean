@@ -6,7 +6,7 @@ body (prove-k8s2, 2026-11-21; until then a trust-boundary axiom: its message `Sp
 module
 
 public import Spec.k8s_io.apimachinery.pkg.api.errors.NewConflict
-public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String_ptr
+public import Spec.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String
 public import Perennial.Proof.fmt.Link
 public import Proof.fmt.SprintfPure
 
@@ -36,7 +36,7 @@ theorem argWf_string (x : GoString) :
     (List.mem_singleton_self _)
 
 theorem NewConflict.wp_proof [HasExt reflectExt]
-    (wp_String : schema.GroupResource.String_ptr.spec (GF := GF) (hG := hG)) :
+    (wp_String : schema.GroupResource.String.spec (GF := GF) (hG := hG)) :
     NewConflict.spec (GF := GF) (hG := hG) := by
   intro gr name err
   wp_start as #Herr

@@ -20,8 +20,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ReportEventReceived
 public import Spec.go_etcd_io.etcd.client.pkg.v3.verify.Assert
 public import Perennial.Spec.time.NewTicker
 public import Perennial.Spec.time.Ticker__Stop
-public import Spec.time.Duration__Seconds
-public import Spec.time.Duration__Seconds_ptr
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.go_uber_org.zap.Logger__Debug
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Error
@@ -2057,7 +2056,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [Clock
     (hNT : time.NewTicker.spec (GF := GF) (hG := hG))
     (hStop : time.Ticker.Stop.spec (GF := GF) (hG := hG))
     (hSec : time.Duration.Seconds.spec (GF := GF) (hG := hG))
-    (hSecP : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (hSecP : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hZD : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (hZW : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))

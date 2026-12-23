@@ -6,7 +6,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__stop
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Perennial.Spec.sync.WaitGroup__Wait
 
 @[expose] public section
@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assump
 theorem rafthttp.pipeline.stop.wp_proof
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (wp_Wait : sync.WaitGroup.Wait.spec (GF := GF) (hG := hG)) :
     rafthttp.pipeline.stop.spec (GF := GF) (hG := hG) := by
   intro Rh p to R

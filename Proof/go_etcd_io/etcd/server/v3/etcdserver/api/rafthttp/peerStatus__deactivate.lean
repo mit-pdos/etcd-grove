@@ -8,11 +8,10 @@ public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Logger__Debug
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Error
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
 public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
 public import Spec.fmt.SprintfArgs
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link
 public import Proof.fmt.SprintfPure
@@ -40,7 +39,7 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
     (hDebug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
     (hZError : zap.Error.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hGWLV : prometheus.GaugeVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hCWLV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hSprintf : fmt.SprintfArgs.spec (GF := GF) (hG := hG))

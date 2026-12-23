@@ -8,7 +8,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.createPostRequest
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.setPeerURLsHeader
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 
 @[expose] public section
 
@@ -32,7 +32,7 @@ theorem rafthttp.createPostRequest.wp_proof
     (hURLString : http.URLString_spec (GF := GF))
     (hNewRequest : http.NewRequest_spec (GF := GF))
     (hSet : http.HeaderSetPtr_spec (GF := GF))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hSetPeer : rafthttp.setPeerURLsHeader.spec (GF := GF) (hG := hG)) :
     rafthttp.createPostRequest.spec (GF := GF) (hG := hG) := by
   intro lg u path body K ct urls uvs fr cid Hlg Hu Hpath Hfit

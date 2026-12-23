@@ -14,7 +14,6 @@ public import Perennial.Proof.errors.Link
 public import Perennial.Proof.internal.oserror.Link
 public import Perennial.Proof.io.Link
 public import Perennial.Proof.time.Link
-public import Perennial.Proof.internal.oserror.Link
 public import Perennial.Proof.errors.NewVar
 public import Proof.errors.ErrorStringOk
 public import Proof.runtime.PkgInitExt

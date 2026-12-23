@@ -7,7 +7,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__parseProposeCtxErr
 public import Spec.errors.IsCtxErr
-public import Spec.time.Time__After
+public import Perennial.Spec.time.Time__After
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getLead
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Members

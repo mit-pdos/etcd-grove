@@ -67,7 +67,6 @@ public import Proof.os.Off
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreatePure
 public import Perennial.Proof.sync.Results
 public import Perennial.Proof.bytes.Equal
-public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecTerm
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllHard
 import all Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadDefs
 

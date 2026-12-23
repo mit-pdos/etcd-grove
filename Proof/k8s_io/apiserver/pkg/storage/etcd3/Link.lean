@@ -16,7 +16,7 @@ public import Proof.k8s_io.apiserver.pkg.storage.etcd3.Compact
 public import Proof.k8s_io.apimachinery.pkg.util.wait.ContextForChannel
 public import Proof.k8s_io.apiserver.pkg.storage.EncodeContinue
 public import Proof.k8s_io.apimachinery.pkg.conversion.EnforcePtr
-public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event_EventType__StringPtr
+public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event_EventType__String
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event__GetKv
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event__GetType
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event__IsCreate
@@ -189,7 +189,7 @@ public import Proof.strconv.FormatInt
 public import Proof.strconv.Itoa
 public import Proof.strconv.ParseInt
 public import Proof.strings.Contains
-public import Proof.time.Duration__Seconds
+public import Perennial.Proof.time.Link
 public import Proof.k8s_io.component_base.tracing.Start
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.transformErrorToEvent
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.txnError
@@ -215,7 +215,6 @@ public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watchChan__syncPaginated
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watchChan__transform
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watcher__createWatchChan
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watcher__getStartWatchResourceVersion
-public import Perennial.Proof.time.Link
 public import Proof.go_etcd_io.etcd.client.v3.ClientPutGet
 public import Proof.go_etcd_io.etcd.client.v3.LinkMembers
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked
@@ -473,9 +472,9 @@ theorem storage.wp_EncodeContinue :
     EtcdGrove.storage.EncodeContinue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.storage.EncodeContinue.wp_proof encoding.json.wp_Marshal
 
-theorem mvccpb.Event_EventType.wp_StringPtr :
-    EtcdGrove.mvccpb.Event_EventType.StringPtr.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.mvccpb.Event_EventType.StringPtr.wp_proof strconv.wp_Itoa
+theorem mvccpb.Event_EventType.wp_String :
+    EtcdGrove.mvccpb.Event_EventType.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.mvccpb.Event_EventType.String.wp_proof strconv.wp_Itoa
 
 theorem mvccpb.Event.wp_GetKv :
     EtcdGrove.mvccpb.Event.GetKv.spec (GF := GF) (hG := hG) :=
@@ -903,7 +902,7 @@ theorem store.wp_getResourceSizeEstimator :
 
 theorem wp_parseEvent [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.k8s.parseEvent.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s.parseEvent.wp_proof mvccpb.Event.wp_IsCreate mvccpb.Event_EventType.wp_StringPtr fmt.wp_ErrorfPlain
+  EtcdGrove.k8s.parseEvent.wp_proof mvccpb.Event.wp_IsCreate mvccpb.Event_EventType.wp_String fmt.wp_ErrorfPlain
 
 theorem klog.wp_Warningf :
     EtcdGrove.klog.Warningf.spec (GF := GF) (hG := hG) :=

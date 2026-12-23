@@ -5,7 +5,6 @@ module
 
 public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.service.API__done
 public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.service.waitFuture
-public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.service.waitFuture
 public import Hraft.Spec.github_com.hashicorp.raft.deferError__Error
 public import Hraft.Spec.github_com.hashicorp.raft.errorFuture__Error
 

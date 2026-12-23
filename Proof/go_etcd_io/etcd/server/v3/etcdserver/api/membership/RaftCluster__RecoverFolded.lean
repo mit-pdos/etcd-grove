@@ -22,7 +22,7 @@ public import Spec.github_com.Masterminds.semver.v3.MustParse
 public import Spec.github_com.Masterminds.semver.v3.Version__String
 public import Spec.go_etcd_io.etcd.api.v3.version.Cluster
 public import Spec.github_com.prometheus.client_golang.prometheus.GaugeVec__With
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Strings
@@ -164,7 +164,7 @@ theorem membership.RaftCluster.Recover.wp_proofFolded
     (hMDD : version.MustDetectDowngrade.spec (GF := GF) (hG := hG))
     (hUC : api.UpdateCapability.spec (GF := GF) (hG := hG))
     (wp_learner : membership.setIsLearnerMetric.spec (GF := GF) (hG := hG))
-    (wp_IDStr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (wp_IDStr : types.ID.String.spec (GF := GF) (hG := hG))
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
     (wp_Strings : zap.Strings.spec (GF := GF) (hG := hG))

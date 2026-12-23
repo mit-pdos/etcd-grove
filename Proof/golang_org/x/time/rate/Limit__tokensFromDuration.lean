@@ -6,7 +6,7 @@ file since rate-wait, 2026-11-23, for `CancelAt`).
 module
 
 public import Spec.golang_org.x.time.rate.Limit__tokensFromDuration
-public import Spec.time.Duration__Seconds_ptr
+public import Perennial.Spec.time.Duration__Seconds
 
 @[expose] public section
 
@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 variable [package_sem : golang_org.x.time.rate.Assumptions]
 
 theorem rate.Limit.tokensFromDuration.wp_proof
-    (wp_Seconds : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG)) :
+    (wp_Seconds : time.Duration.Seconds.spec (GF := GF) (hG := hG)) :
     rate.Limit.tokensFromDuration.spec (GF := GF) (hG := hG) := by
   intro l d
   haveI : go.NotInterface go.float64 := ⟨by simp [go.float64]⟩

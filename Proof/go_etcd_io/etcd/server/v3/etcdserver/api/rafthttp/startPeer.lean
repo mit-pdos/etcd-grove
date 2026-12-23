@@ -10,7 +10,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.newSnapshot
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__start
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.startStreamWriter
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamReader__start
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.golang_org.x.time.rate.NewLimiter
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.Logger__Warn
@@ -160,7 +160,7 @@ theorem rafthttp.startPeer.wp_proof
     (hPipeStart : rafthttp.pipeline.start.spec (GF := GF) (hG := hG))
     (hStartSW : rafthttp.startStreamWriter.spec (GF := GF) (hG := hG))
     (hReaderStart : rafthttp.streamReader.start.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hNewLimiter : rate.NewLimiter.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))

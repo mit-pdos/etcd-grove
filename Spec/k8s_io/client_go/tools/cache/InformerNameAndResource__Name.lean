@@ -23,11 +23,11 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.client_go.tools.cache.Assumptions]
 
 /-- **`(&n).Name()`** of a variable `l ↦{dq} n`: its name. -/
-abbrev InformerNameAndResource.Name_ptr.spec : Prop :=
-  ∀ (l : Loc) (dq : DFrac) (n : InformerNameAndResource),
-  {{ (l ↦{dq} n : IProp GF) }}
-    (App (Val (l @!! go.GoType.PointerType InformerNameAndResource.ty @!! go!"Name")) (Val #()))
-  {{ RET #n.name'; l ↦{dq} n }}
+abbrev InformerNameAndResource.Name.spec : Prop :=
+  ∀ (n : InformerNameAndResource),
+  {{ (True : IProp GF) }}
+    (App (Val (n @!! InformerNameAndResource.ty @!! go!"Name")) (Val #()))
+  {{ RET #n.name'; True }}
 
 end spec
 

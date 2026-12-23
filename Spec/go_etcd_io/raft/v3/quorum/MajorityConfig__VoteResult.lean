@@ -73,16 +73,15 @@ The size bound is needed because `len`, `votedCnt`, `missing` and `q` are `go.in
 `size s < 2^63` none of the additions wraps. Callers get it from `ownTracker`'s
 `Hcfg_size`. -/
 abbrev quorum.MajorityConfig.VoteResult.spec : Prop :=
-  ∀ (s : GSet w64) (cref mref votes_ref : Loc) (dq : DFrac) (votes : GMap w64 Bool),
+  ∀ (s : GSet w64) (mref votes_ref : Loc) (dq : DFrac) (votes : GMap w64 Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.quorum ∗
-      ⌜(GMap.size s : Int) < 2 ^ 63⌝ ∗
-      cref ↦ mref ∗ votes_ref ↦${dq} votes ∗
+      ⌜(GMap.size s : Int) < 2 ^ 63⌝ ∗ votes_ref ↦${dq} votes ∗
       (⌜mref = map.nil ∧ s = ∅⌝ ∨
        ∃ (ids : GMap w64 Unit), ⌜domSet ids = s⌝ ∗ mref ↦$ ids) }}
-    (App (Val (cref @!! go.GoType.PointerType quorum.MajorityConfig.ty @!! go!"VoteResult"))
+    (App (Val (mref @!! quorum.MajorityConfig.ty @!! go!"VoteResult"))
       (Val #votes_ref))
   {{ (res : w8), RET #res;
-      cref ↦ mref ∗ votes_ref ↦${dq} votes ∗
+      votes_ref ↦${dq} votes ∗
       (⌜mref = map.nil ∧ s = ∅⌝ ∨
        ∃ (ids : GMap w64 Unit), ⌜domSet ids = s⌝ ∗ mref ↦$ ids) ∗
       ⌜res = VoteWon ∨ res = VoteLost ∨ res = VotePending⌝ ∗

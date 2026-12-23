@@ -7,7 +7,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamReade
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Error
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 
 @[expose] public section
 
@@ -32,7 +32,7 @@ theorem rafthttp.streamReader.close.wp_proof
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
     (hZError : zap.Error.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG)) :
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG)) :
     rafthttp.streamReader.close.spec (GF := GF) (hG := hG) := by
   intro Rh lid pid γd cr c
   wp_start as ⟨#Hf, Hcl, Hc⟩

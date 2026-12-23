@@ -25,7 +25,6 @@ public import Spec.go_uber_org.zap.Uint64
 public import Spec.go_uber_org.zap.Int
 public import Spec.go_uber_org.zap.Int64
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
 public import Spec.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
 public import Spec.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
@@ -33,8 +32,8 @@ public import Spec.github_com.dustin.go_humanize.Bytes
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetFrom
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetType
 public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndex
-public import Spec.time.Duration__String_ptr
-public import Spec.time.Duration__Seconds
+public import Spec.time.Duration__String
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
@@ -267,7 +266,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
     (hZInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hZInt64 : zap.Int64.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hCWLV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hGWLV : prometheus.GaugeVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hHWLV : prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG))
@@ -277,7 +276,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
     (hGetIndex : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     (wp_Since : time.Since.spec (GF := GF) (hG := hG))
-    (hDurString : time.Duration.String_ptr.spec (GF := GF) (hG := hG))
+    (hDurString : time.Duration.String.spec (GF := GF) (hG := hG))
     (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hAsT : errors.AsTarget rafthttp.writerToResponse.ty) :
     rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by

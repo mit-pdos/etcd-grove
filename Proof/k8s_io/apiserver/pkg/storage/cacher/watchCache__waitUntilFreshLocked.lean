@@ -13,7 +13,7 @@ public import Spec.k8s_io.apiserver.pkg.storage.cacher.watchCache__waitUntilFres
 public import Spec.k8s_io.apiserver.pkg.storage.cacher.progress.ConditionalProgressRequester__Add
 public import Spec.k8s_io.apiserver.pkg.storage.cacher.progress.ConditionalProgressRequester__Remove
 public import Spec.k8s_io.component_base.metrics.HistogramVec__WithContext
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.k8s_io.apiserver.pkg.storage.NewTooLargeResourceVersionError
 
 @[expose] public section

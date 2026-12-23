@@ -8,7 +8,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamWrite
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__stop
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamReader__stop
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotSender__stop
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
@@ -49,7 +49,7 @@ theorem rafthttp.peer.stop.wp_proof
     (hPipeStop : rafthttp.pipeline.stop.spec (GF := GF) (hG := hG))
     (hSRStop : rafthttp.streamReader.stop.spec (GF := GF) (hG := hG))
     (hSnapStop : rafthttp.snapshotSender.stop.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG)) :
     rafthttp.peer.stop.spec (GF := GF) (hG := hG) := by

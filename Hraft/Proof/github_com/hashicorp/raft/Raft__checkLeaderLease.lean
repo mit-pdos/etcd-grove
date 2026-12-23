@@ -13,7 +13,7 @@ public import Hraft.Spec.github_com.hashicorp.raft.Raft__setState
 public import Hraft.Spec.github_com.hashicorp.raft.followerReplication__LastContact
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Time__Sub
-public import Perennial.Proof.time.PtrMethods
+public import Perennial.Proof.time.Link
 
 @[expose] public section
 

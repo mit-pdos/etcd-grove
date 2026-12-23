@@ -37,7 +37,7 @@ public import Spec.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordEtcdEvent
 public import Spec.k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordEtcdBookmark
 public import Spec.k8s_io.apiserver.pkg.storage.NewTooLargeResourceVersionError
 public import Spec.k8s_io.apimachinery.pkg.util.wait.Jitter
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.k8s_io.klog.v2.Errorf
 public import Spec.go_etcd_io.etcd.client.v3.WithRev
 public import Spec.go_etcd_io.etcd.client.v3.WithPrevKV

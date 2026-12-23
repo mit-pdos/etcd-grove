@@ -12,7 +12,7 @@ public import Spec.google_golang_org.grpc.clientTransportStream__handleRSTStream
 public import Spec.google_golang_org.grpc.clientTransportStream__closeStream
 public import Spec.google_golang_org.grpc.errCodeString
 public import Spec.google_golang_org.grpc.status.Newf
-public import Spec.time.Time__After
+public import Perennial.Spec.time.Time__After
 public import Perennial.Spec.time.Now
 public import Proof.fmt.SprintfPure
 

@@ -32,7 +32,6 @@ public import KvRaft.Proof.internal.poll.Init
 public import KvRaft.Proof.io.fs.Init
 public import KvRaft.Proof.syscall.Init
 public import Proof.os.Models
-public import Perennial.Proof.sync.Link
 public import Perennial.Proof.errors.NewVar
 public import Proof.runtime.PkgInitExt
 

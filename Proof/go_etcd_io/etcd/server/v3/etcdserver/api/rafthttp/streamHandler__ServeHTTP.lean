@@ -13,7 +13,6 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.closeNotifi
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.peer__attachOutgoingConn
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.IDFromString
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Logger__Debug
 public import Spec.go_uber_org.zap.String
@@ -225,7 +224,7 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
     (hBase : path.Base.spec (GF := GF) (hG := hG))
     (hIDFrom : types.IDFromString.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hSplit : _root_.Perennial.strings.Split.spec (GF := GF) (hG := hG))
     (hNewCN : rafthttp.newCloseNotifier.spec (GF := GF) (hG := hG))
     (hCNClose : rafthttp.closeNotifier.Close.spec (GF := GF) (hG := hG))

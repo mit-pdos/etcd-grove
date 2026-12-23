@@ -10,7 +10,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__AddMember
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__updateMembershipMetric
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.setIsLearnerMetric
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Strings
@@ -67,7 +67,7 @@ set_option maxHeartbeats 1000000 in
 theorem membership.RaftCluster.AddMember.wp_proof
     (wp_metric : membership.RaftCluster.updateMembershipMetric.spec (GF := GF) (hG := hG))
     (wp_learner : membership.setIsLearnerMetric.spec (GF := GF) (hG := hG))
-    (wp_IDStr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (wp_IDStr : types.ID.String.spec (GF := GF) (hG := hG))
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
     (wp_Strings : zap.Strings.spec (GF := GF) (hG := hG))

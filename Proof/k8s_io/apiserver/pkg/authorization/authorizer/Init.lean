@@ -27,7 +27,6 @@ public import Proof.k8s_io.apimachinery.pkg.util.validation.Init
 public import Proof.k8s_io.apimachinery.pkg.util.validation.field.Init
 public import Proof.k8s_io.apiserver.pkg.authentication.user.Init
 public import Proof.net.http.Init
-public import Perennial.Proof.errors.Link
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section

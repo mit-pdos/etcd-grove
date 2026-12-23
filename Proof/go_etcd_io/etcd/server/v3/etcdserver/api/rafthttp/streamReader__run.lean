@@ -7,10 +7,10 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamReader__run
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamReader__dial
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamReader__decodeLoop
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamType__String_ptr
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamType__String
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.peerStatus__activate
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.peerStatus__deactivate
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_etcd_io.etcd.client.pkg.v3.transport.IsClosedConnError
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.Logger__Warn
@@ -96,10 +96,10 @@ set_option maxHeartbeats 8000000 in
 theorem rafthttp.streamReader.run.wp_proof
     (hDial : rafthttp.streamReader.dial.spec (GF := GF) (hG := hG))
     (hDecodeLoop : rafthttp.streamReader.decodeLoop.spec (GF := GF) (hG := hG))
-    (hTString : rafthttp.streamType.String_ptr.spec (GF := GF) (hG := hG))
+    (hTString : rafthttp.streamType.String.spec (GF := GF) (hG := hG))
     (hActivate : rafthttp.peerStatus.activate.spec (GF := GF) (hG := hG))
     (hDeactivate : rafthttp.peerStatus.deactivate.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hIs : errors.Is.spec (GF := GF) (hG := hG))
     (hClosed : transport.IsClosedConnError.spec (GF := GF) (hG := hG))
     (hWait : rate.Limiter.Wait.spec (GF := GF) (hG := hG))

@@ -1,5 +1,5 @@
 /-
-Proof of `Spec/go_etcd_io/etcd/api/v3/mvccpb/Event_EventType__StringPtr.lean`, over the trusted model of
+Proof of `Spec/go_etcd_io/etcd/api/v3/mvccpb/Event_EventType__String.lean`, over the trusted model of
 protoc-gen-go's `Event_EventType.String` (`TrustedCode/go_etcd_io/etcd/api/v3/mvccpb.lean`,
 etcd-grove#39, 2026-11-23): the lookup in `Event_EventType_name`, which `mvccpb`'s package fact holds
 read-only (`mvccpb.eventTypeNames`), else `strconv.Itoa`; the call through the pointer reads `*l`
@@ -8,7 +8,7 @@ receiver, approved by the user 2026-11-15 via etcd-grove-81, `notes/k8s-7f5a-dra
 -/
 module
 
-public import Spec.go_etcd_io.etcd.api.v3.mvccpb.Event_EventType__StringPtr
+public import Spec.go_etcd_io.etcd.api.v3.mvccpb.Event_EventType__String
 public import Spec.strconv.Itoa
 
 @[expose] public section
@@ -27,9 +27,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.mvccpb.Assumptions]
 
-theorem mvccpb.Event_EventType.StringPtr.wp_proof
+theorem mvccpb.Event_EventType.String.wp_proof
     (hItoa : strconv.Itoa.spec (GF := GF) (hG := hG)) :
-    mvccpb.Event_EventType.StringPtr.spec (GF := GF) (hG := hG) := by
+    mvccpb.Event_EventType.String.spec (GF := GF) (hG := hG) := by
   intro l t
   wp_start as #Hl
   ihave #Hsc : isPkgInit (PROP := IProp GF) pkg_id.strconv $$ []
