@@ -37,4 +37,4 @@ with tempfile.TemporaryDirectory(dir=Path(".lake").resolve()) as tmp:
     check = Path(tmp) / "codec_test.go"
     shutil.copyfile(here / "codec_test.go.in", check)
     subprocess.run([*test, "-tags", "netmodel", check],
-                   cwd=src / "server", env=env, check=True)
+                   cwd=src / "server", env=dict(env, TZ="UTC"), check=True)

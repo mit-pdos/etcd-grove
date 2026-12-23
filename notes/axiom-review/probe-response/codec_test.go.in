@@ -29,3 +29,26 @@ func TestProbeCodec(t *testing.T) {
 		}
 	}
 }
+
+// Exercise the proof's local-location premise, including years on both
+// sides of the four-digit limit. The proof needs no exact date format.
+func TestLocalTimestamp(t *testing.T) {
+	for _, year := range []int{-1, 0, 1, 2026, 9999, 10000} {
+		v := time.Date(year, 3, 1, 12, 0, 0, 123456789, time.Local)
+		b, err := v.MarshalJSON()
+		if (err != nil) != (year < 0 || year > 9999) {
+			t.Fatalf("year %d: got %q, %v", year, b, err)
+		}
+		if err != nil {
+			continue
+		}
+		if len(b) < 2 || b[0] != '"' || b[len(b)-1] != '"' {
+			t.Fatalf("missing quotes in %q", b)
+		}
+		for _, c := range b[1 : len(b)-1] {
+			if c < 32 || c > 126 || bytes.IndexByte([]byte{'"', '\\', '<', '>', '&'}, c) >= 0 {
+				t.Fatalf("non-plain byte %d in %q", c, b)
+			}
+		}
+	}
+}

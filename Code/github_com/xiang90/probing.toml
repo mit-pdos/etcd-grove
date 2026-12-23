@@ -1,8 +1,5 @@
-# NewProber and the two methods used by Transport.Stop and removePeer.
+# The prober constructor, removal methods and server-side probe handler.
 translate = ["!*", "ErrNotFound", "ErrExist", "α", "NewProber", "prober.Remove", "prober.RemoveAll",
-  "Health.JSONModelMarshal", "jenc_Health", "jenc_p0_time_Time", "jencValue", "jsonDepthErr"]
-imports = ["!*", "time", "errors", "sync", "net/http", "models.lab/jsoncodec"]
+  "Health.JSONModelMarshal", "jenc_Health", "jenc_p0_time_Time", "jencValue", "jsonDepthErr", "NewHandler", "httpHealth.ServeHTTP"]
+imports = ["!*", "time", "errors", "sync", "net/http", "models.lab/jsoncodec", "encoding/json"]
 translate_types = true
-
-# The handler and its method are still covered by NewHandler.implOk.
-trusted = ["NewHandler", "httpHealth.ServeHTTP"]

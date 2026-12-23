@@ -3,11 +3,11 @@ module
 
 public import Net.Code.models_lab.jsoncodec
 public import Perennial.Code.time
+public import Code.encoding.json
 public import Perennial.Code.errors
 public import Code.net.http
 public import Perennial.Code.sync
 public import Perennial.Golang.Defn
-public import TrustedCode.github_com.xiang90.probing
 
 @[expose] public section
 
@@ -588,8 +588,48 @@ noncomputable def prober.RemoveAll.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef prober.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType prober.ty)))) (Var "p")))) (Val #())))))))
   (Val #()))))
 
+/-- go: server.go:9:6 -/
+noncomputable def NewHandler.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.Handler.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.http.Handler.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType httpHealth.ty) _root_.Perennial.net.http.Handler.ty))) (App (Val (GoInstruction (GoAlloc httpHealth.ty))) (App (Val (GoInstruction (CompositeLiteral httpHealth.ty))) (LiteralValue []))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.Handler.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Handler.ty))) (Var "$res0")))))
+
+/-- go: server.go:21:22 -/
+noncomputable def httpHealth.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "h"
+  (Lam "w"
+  (Lam "r"
+  (Seq (App (Val exceptionDo)
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType httpHealth.ty)))) (Var "h"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "r"))
+  (Let "w" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.ResponseWriter.ty))) (Var "w"))
+  (Let "$r0" (Let "$v0" (Val #true)
+  (Let "$v1" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral Health.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"OK")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"Now")) (ElementExpression _root_.Perennial.time.Time.ty (Var "$v1")))]))))
+  (Let "health" (App (Val (GoInstruction (GoAlloc Health.ty))) (App (Val (GoInstruction (GoZeroVal Health.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.net.http.ResponseWriter.ty _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.ResponseWriter.ty))) (Var "w")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.encoding.json.NewEncoder []))) (Val #())) (Var "$a0")))
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.encoding.json.Encoder.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.encoding.json.Encoder.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert Health.ty go.any))) (App (Val (GoInstruction (GoLoad Health.ty))) (Var "health")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.json.Encoder.ty) go!"Encode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.encoding.json.Encoder.ty)))) (Var "e"))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.encoding.json.Encoder.ty)))) (Pair (Var "e") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Health.ty))) (Pair (Var "health") (Var "$r0")))))))))))
+  (Val #())))))
+
 noncomputable instance info' : PkgInfo pkg_id.github_com.xiang90.probing where
-  pkgImportedPkgs := [pkg_id.models_lab.jsoncodec, pkg_id.time, pkg_id.errors, pkg_id.net.http, pkg_id.sync]
+  pkgImportedPkgs := [pkg_id.models_lab.jsoncodec, pkg_id.time, pkg_id.encoding.json, pkg_id.errors, pkg_id.net.http, pkg_id.sync]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -597,6 +637,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.xiang90.probing)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -622,6 +663,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.models_lab.jsoncodec.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.time.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.encoding.json.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -884,6 +927,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewHandler_unfold : FuncUnfold NewHandler [] NewHandler.impl
   import_jsoncodec_Assumption : _root_.Perennial.models_lab.jsoncodec.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_json_Assumption : _root_.Perennial.encoding.json.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_http_Assumption : _root_.Perennial.net.http.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
@@ -902,6 +946,7 @@ attribute [instance] Assumptions.Prober_instance
   Assumptions.NewHandler_unfold
   Assumptions.import_jsoncodec_Assumption
   Assumptions.import_time_Assumption
+  Assumptions.import_json_Assumption
   Assumptions.import_errors_Assumption
   Assumptions.import_http_Assumption
   Assumptions.import_sync_Assumption

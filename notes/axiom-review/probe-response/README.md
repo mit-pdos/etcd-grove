@@ -57,3 +57,30 @@ on output bytes and presence of errors, including both signs of 24
 hours. The test makes no claim about the error text. The generated
 encoder calls the timestamp's own MarshalJSON. The Go checks do not
 supply a Lean proof of that method.
+
+## Lean proof and remaining boundary
+
+`probing.NewHandler.wp_linked` checks the translated constructor,
+ServeHTTP and generated encoder, using `time.Now.wp_proofLoc`. On a
+marshal error, `Encoder.Encode_resp.wp_proofReady` returns the caller's
+precise header resource. The older version only guaranteed some
+admissible headers. The proof transfers ownership to the writer only
+once encoding has succeeded. Both outcomes of Write, including partial
+writes, return a committed writer.
+
+One explicit premise remains, `probing.timeMarshalSpec`. For a timestamp
+whose location equals the read-only time.Local pointer, a call may
+return a non-nil error. On success the result must own a slice containing
+a quoted string of plain JSON bytes. No requirement is placed on the
+exact value of the timestamp. In Go 1.27.3 see time/time.go lines
+1591–1599 and time/format_rfc3339.go lines 18–79. The encoder appends
+digits, date/time separators, T, Z and an optional signed offset, all
+plain bytes. It rejects unrepresentable years and offsets. In addition
+to the zone tests, TestLocalTimestamp checks years -1, 0, 1, 2026,
+9999 and 10000 at time.Local in UTC.
+
+Perennial bb63cbb4 lists the method in the method set without a body.
+The proof carries the premise explicitly until the method is pinned.
+This branch is for review of the intermediate lemmas. The generated
+server link still needs the implementation of that premise before the
+whole server can build.

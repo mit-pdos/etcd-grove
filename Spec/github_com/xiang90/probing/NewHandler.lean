@@ -1,6 +1,6 @@
 /-
-`probing.NewHandler()`: the trust boundary (`github.com/xiang90/probing` is names-only; rafthttp
-stage 6c, `Transport.Handler`'s prober handler, D39: the prober an axiom). Lean-first.
+The probe handler built by Transport.Handler. The constructor and ServeHTTP
+use their translated Go bodies. The encoder may fail before writing.
 -/
 module
 

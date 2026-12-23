@@ -31,10 +31,10 @@ variable [sem : go.Semantics] [package_sem : encoding.json.Assumptions]
 
 attribute [local instance] encRepModel
 
-theorem Encoder.Encode_resp.wp_proof (wp_marshalAny : marshalAny.spec (GF := GF) (hG := hG))
+theorem Encoder.Encode_resp.wp_proofReady (wp_marshalAny : marshalAny.spec (GF := GF) (hG := hG))
     (wp_Write : ∀ H : http.HttpNet GF, http.respWrite_spec H) :
-    Encoder.Encode_resp.spec (GF := GF) (hG := hG) := by
-  intro J F enc v H wi a R γk st W Ψ
+    Encoder.Encode_resp.specReady (GF := GF) (hG := hG) := by
+  intro J F enc v H wi a R γk st W Ψ Ready hready
   wp_start as ⟨Hvia, Henc, Hrw, Hrdy, Hj, Hfact⟩
   rw [encRepModel_encOk]
   unfold encOkModel
@@ -74,7 +74,8 @@ theorem Encoder.Encode_resp.wp_proof (wp_marshalAny : marshalAny.spec (GF := GF)
   rw [Hw]
   wp_auto
   icases Hfact $$ HΨ with ⟨#Hp0, HΨ⟩
-  wp_apply wp_Write H _ wi a R γk st W b1 _ _ rfl $$ [$Hrw $Hb1 $Hrdy] as %nw %werr
+  ihave Hrdy' := hready $$ Hrdy
+  wp_apply wp_Write H _ wi a R γk st W b1 _ _ rfl $$ [$Hrw $Hb1 $Hrdy'] as %nw %werr
     ⟨%k, Hb1, Hrw, %Hk, #HE⟩
   · iexact Hp0
   obtain ⟨-, hkl, hkn⟩ := Hk
@@ -100,6 +101,13 @@ theorem Encoder.Encode_resp.wp_proof (wp_marshalAny : marshalAny.spec (GF := GF)
     constructor
     · simp at hkl; omega
     · intro _; simp at hk; omega
+
+theorem Encoder.Encode_resp.wp_proof (wp_marshalAny : marshalAny.spec (GF := GF) (hG := hG))
+    (wp_Write : ∀ H : http.HttpNet GF, http.respWrite_spec H) :
+    Encoder.Encode_resp.spec (GF := GF) (hG := hG) := by
+  intro J F enc v H wi a R γk st W Ψ
+  exact Encoder.Encode_resp.wp_proofReady wp_marshalAny wp_Write J F enc v H wi a R γk st W Ψ _
+    (by iintro H; iexact H)
 
 end proof
 

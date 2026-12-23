@@ -9,7 +9,7 @@ Untrusted: nothing here enters the trust base.
 Under the reading no server accepts a connection: `Serve` returns its listener's `Accept` error (`serveModel`), so
 no handler ever gets a response writer, a request body or a request the server handed over. The writer's and
 body's methods and `Request.Context` are therefore witnessed vacuously (their preconditions read `False`), and so
-are the handler claims of `mux_handlerOk_okP` (and of `probing.NewHandler.implOk`, `NewHandlerWit.lean`), whose
+are the handler claims of `mux_handlerOk_okP`, whose
 handler triples assume a `reqAt`, which holds `srvHanded` (read `False`). `NewServeMux`, `Handle` and
 `HandleFunc` are witnessed over `muxOwn.interp` (`True`). The models are models only (never trusted, never run).
 -/

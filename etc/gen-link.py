@@ -798,10 +798,9 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                               "Proof.google_golang_org.protobuf.proto.MarshalPbOwnedM",
                               "Proof.google_golang_org.protobuf.proto.UnmarshalPbReuse",
                               # (#94 pinH H1v, 2026-12-16) the pin gate's witnesses of the axioms in
-                              # `NewTimeoutTransport`/`ClientDo`/`probing.NewHandler` (proof modules this
+                              # `NewTimeoutTransport`/`ClientDo` (proof modules this
                               # Link imports): every run walking those axioms sees them (G-6)
                               "Proof.net.http.WitTransport",
-                              "Proof.github_com.xiang90.probing.NewHandlerWit",
                               "Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.LessorDomainLinked",
                               "Perennial.Proof.sync.Link", "Perennial.Proof.context.Link",
                               "Perennial.Proof.strings.Link",
