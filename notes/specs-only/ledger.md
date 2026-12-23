@@ -67331,3 +67331,24 @@ The review and tests are in notes/axiom-review/grpc-snapshot-end.md.
 E approved the rule and amendment in #102 comments 7995416821 and
 7995957369. Frans deferred this review to E in 7998074953. No
 workload or Go model changed.
+
+### 2026-12-23, #102 item 12, `txn.WarnOfExpensiveRequest` and `WarnOfFailedRequest` proved over their bodies
+
+- **Goose configuration.** `server/etcdserver/txn`: the two functions move from `trusted` to `translate`.
+  `api/etcdserverpb`: `InternalRaftStringer.String` is translated; `RequestHeader.String` and
+  `InternalRaftRequest.String` become `trusted` (two opaque bodies, `RequestHeader.String.impl` and
+  `InternalRaftRequest.String.impl`; until then names-only).
+- **Axioms.** `txn.WarnOfExpensiveRequest.implOk` and `txn.WarnOfFailedRequest.implOk` go. In their place
+  `RequestHeader.String.implOk` and `InternalRaftRequest.String.implOk`, each on a generated one-line
+  `protoimpl.X.MessageStringOf(x)`. Agreed by coordinator-E, #102 comment 8007309076. Go test at the pin:
+  `notes/axiom-review/irr-stringer-gotest/`.
+- **The two warnings' specs** keep their text. `apply.irrUfIs`, which they name, gets one conjunct, `apply.irrTxnRo`: the
+  request's transaction, if any, is frozen (`EtcdPb.txnReqRoC`).
+  - **Why.** `NewLoggableTxnRequest` needs the frozen transaction: its visible fields and also its hidden cells, which
+    `String()` and `proto.Size` write atomically, in protobuf's invariant. The request's predicates held the hidden
+    cells of a put only.
+  - **Who proves it.** The decoder: `apply.irrDecSt_is` freezes the transaction it decoded instead of dropping those
+    cells, and `pbutil.MustUnmarshalMessage.wp_proofIRR` hands it on. No other function builds `irrUfIs`.
+  - **What it reaches.** `irrUfIs` is in `irrWrapperIs` and `irrWrapperFullIs`, so in the uber-applier's contracts, and in
+    the premise of `InternalRaftRequest.String.implOk`, which thereby claims less.
+- **New proved specs.** `InternalRaftStringer.String.spec`; `txn.isNil.specNil` (`isNil(nil)` is true).

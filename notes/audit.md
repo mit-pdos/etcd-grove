@@ -977,3 +977,13 @@ model brings them to the auth-off text.
 | `grpc.ClientConn.NewStream.wp_proof` (`grpcStreamerOk`, `cliStreamIs`; 2026-12-22, after the row above) | **ok; premise tightened** | Survives the open cases (`notes/axiom-review/newstream.md`, Go `examples/axiomcx/newstream`). Until 2026-12-22 `grpcConnCore` also covered a connection with `math.MaxInt` buffer sizes, or two or more credentials without a contract, on which Go panics; no proof reached one. It now has grpc's default sizes and every credential's contract; `grpc.ClientConn.Invoke.wp_proof` claims less in the same way. |
 | #102, opted-in stream completion only, `grpc.Server.Serve.wp_proof` with `grpc.ClientConn.NewStream.wp_proof` | **Additional EOF rule survives** (2026-12-23). Earlier findings about other cases still apply. | A successful receive commits the attempt. The whole intercepted run owes the sender token and boxed completion on nil. After a response, the paired error premises exclude direct and wrapped non-nil OK statuses. The alternative sender share at `[]` precludes any response. [Review](axiom-review/grpc-snapshot-end.md) |
 | `grpc.Server.Serve.wp_proof` with `grpc.NewServer.wp_proof` (`srvOptsSameBut`: what a server option may set) | **false; fixed** (2026-12-22, branch `d4-deccx-fix/2026-12-22`; weakening) | An option could set `keepaliveParams`, `writeBufferSize` and `readBufferSize` to anything; grpc-go v1.84.0 panics on a connection's goroutine for a `MaxConnectionAge` that is negative or 1 to 9ns and for a buffer size over the largest slice. Refuted in Lean (`Main` proved panic-free on `0a93fbe78e4`) and Go (`examples/axiomcx/srvwbuf`). Fix: the three fields leave the whitelist; no proof used them. `notes/axiom-review/grpc-server-options.md` |
+
+### Generated `String()` methods of etcd's messages (2026-12-23, #102; coordinator-E 8007309076)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `RequestHeader.String.implOk`, `InternalRaftRequest.String.implOk` | **ok** | On a decoded request (fields read-only, unknown fields read-only and well-formed at every level) `protoimpl.X.MessageStringOf` returns a string. Go test at the etcd pin: `notes/axiom-review/irr-stringer-gotest/`. They replace `txn.WarnOfExpensiveRequest.implOk` and `txn.WarnOfFailedRequest.implOk`, now proved. |
+
+**Follow-up, not started:** `RangeRequest`, `TxnRequest` (`txnRequestStringer`), `DeleteRangeRequest`, `loggablePutRequest`,
+`RequestHeader` and `InternalRaftRequest` each have a `String` axiom over protobuf's text format. One generic,
+schema-indexed axiom about `MessageStringOf` could replace the per-type ones.

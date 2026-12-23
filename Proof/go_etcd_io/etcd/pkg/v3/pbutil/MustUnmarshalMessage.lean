@@ -47,13 +47,13 @@ theorem pbutil.MustUnmarshalMessage.wp_proofIRR [go_etcd_io.etcd.pkg.v3.pbutil.A
   wp_apply (wp_Unmarshal d bs dq p x) $$ [$Hd $Hp] as %err ⟨Hd, Hr⟩
   rw [hc]
   icases Hr with ⟨%Herr, Hst⟩
-  imod (apply.irrDecSt_is p c hr (irrDecodeC_valid hc).1 hsz ⊤) $$ Hst with ⟨#Hst, #Huf⟩
+  imod (apply.irrDecSt_is p c hr (irrDecodeC_valid hc).1 hsz ⊤) $$ Hst with ⟨#Hst, #Huf, #Htx⟩
   subst Herr
   wp_auto
   ihave #Hu : iprop(apply.irrUfIs (GF := GF) p (apply.irrOfC c)) $$ []
   · iunfold apply.irrUfIs
     iexists c
-    iframe Huf
+    iframe Huf Htx
     ipureintro
     have hs := (irrDecodeC_valid hc).2
     unfold irrStrOk at hs

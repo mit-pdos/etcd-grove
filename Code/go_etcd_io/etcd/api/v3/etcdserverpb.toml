@@ -216,7 +216,11 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   # (as-stats, 2026-12-22) what v3rpc's `logUnaryRequestStats` reads of a KV reply, and the put's
   # redacting message (`raft_internal_stringer.go`, `NewLoggablePutRequest`)
   "RangeResponse.GetCount", "DeleteRangeResponse.GetDeleted", "TxnResponse.GetSucceeded",
-  "NewLoggablePutRequest", "loggablePutRequest"]
+  "NewLoggablePutRequest", "loggablePutRequest",
+  # (as-warnof, 2026-12-23, #102) the raft request's redacting stringer, with its body
+  # (`raft_internal_stringer.go:30-73`), over the trusted `RequestHeader.String` and `InternalRaftRequest.String`:
+  # txn's `WarnOfExpensiveRequest` and `WarnOfFailedRequest` log a request with it
+  "InternalRaftStringer.String"]
 imports = ["!*", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/membershippb",
   "go.etcd.io/etcd/api/v3/authpb",
   "google.golang.org/protobuf/runtime/protoimpl", "google.golang.org/grpc", "context",
@@ -249,9 +253,13 @@ imports = ["!*", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/member
 # (`opaque` bodies, the claims `DeleteRangeRequest.String.implOk` and `loggablePutRequest.String.implOk` with model
 # witnesses, Proof/go_etcd_io/etcd/api/v3/etcdserverpb/{DeleteRangeRequest,loggablePutRequest}__String.lean):
 # v3rpc's `logUnaryRequestStats` formats a delete and a put request with them. Until then names-only.
+# (as-warnof, 2026-12-23, #102) `RequestHeader.String` and `InternalRaftRequest.String` trusted the same way (`opaque`
+# bodies): `InternalRaftStringer.String` formats a request's header, and a request with nothing to redact, with them.
+# Until then names-only.
 trusted = ["init.0", "init.1", "init.2", "AlarmType.String",
   "RangeRequest.String", "txnRequestStringer.String", "AlarmMember.String",
-  "DeleteRangeRequest.String", "loggablePutRequest.String"]
+  "DeleteRangeRequest.String", "loggablePutRequest.String",
+  "RequestHeader.String", "InternalRaftRequest.String"]
 translate_types = true
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---

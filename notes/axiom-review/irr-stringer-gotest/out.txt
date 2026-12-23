@@ -1,0 +1,22 @@
+=== RUN   TestReturns
+    irrstr_test.go:140: 642 requests
+    irrstr_test.go:144: username:"\xff\xfe"
+    irrstr_test.go:145: authenticate:{name:"\xff"}
+--- PASS: TestReturns (0.09s)
+=== RUN   TestExcluded
+--- PASS: TestExcluded (0.00s)
+=== RUN   TestReadsOnly
+--- PASS: TestReadsOnly (0.46s)
+=== RUN   TestNilMembers
+    irrstr_test.go:202: op, nil put: txn:{success:{request_put:{}}}
+    irrstr_test.go:202: op, nil txn: txn:{success:{request_txn:{}}}
+    irrstr_test.go:202: nil op: txn:{success:{}}
+    irrstr_test.go:202: unset op: txn:{failure:{}}
+    irrstr_test.go:202: typed-nil member: txn:{success:{}}
+    irrstr_test.go:202: nil permission: auth_role_grant_permission:{}
+    irrstr_test.go:202: nil attributes: 
+    irrstr_test.go:202: nil checkpoint: lease_checkpoint:{checkpoints:{}}
+    irrstr_test.go:202: nil compare: txn:{compare:{}}
+--- PASS: TestNilMembers (0.00s)
+PASS
+ok  	go.etcd.io/etcd/server/v3/irrstrtest	1.584s

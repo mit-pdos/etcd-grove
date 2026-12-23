@@ -1,10 +1,8 @@
 # The server's Range, Put, DeleteRange and Txn over the mvcc core, with bodies: txn.go,
 # put.go, range.go (with kvSort and its five sorters), delete.go and util.go's read-only loggers
 # (unit P4: `WarnOfExpensiveReadOnly{Range,Txn}Request`, `warnOfExpensiveGenericRequest`, `isNil`
-# through reflect's names-only `ValueOf`/`IsNil`). Names only: util.go's `WarnOfExpensiveRequest`
-# and `WarnOfFailedRequest` (the apply thread's `dispatch` passes them a response whose fields no
-# predicate holds for most requests, so their specs cannot have the premise `proto.Size` needs:
-# notes/STATUS.md, "Units P1/P1b/P4"), and metrics.go (prometheus; a float division).
+# through reflect's names-only `ValueOf`/`IsNil`; since as-warnof, 2026-12-23, `WarnOfExpensiveRequest` and
+# `WarnOfFailedRequest` too). Names only: metrics.go (prometheus; a float division).
 translate = ["!*",
   # (metric-inits, 2026-11-19) metrics.go: metrics of an options literal, over prometheus's constructor specs
   "slowApplies",
@@ -35,6 +33,8 @@ translate = ["!*",
   # util.go
   "WarnOfExpensiveReadOnlyTxnRequest", "WarnOfExpensiveReadOnlyRangeRequest",
   "warnOfExpensiveGenericRequest", "isNil",
+  # (as-warnof, 2026-12-23, #102) the apply thread's loggers, until then `trusted`
+  "WarnOfExpensiveRequest", "WarnOfFailedRequest",
   # (prove-etcdserver, 2026-11-20) metrics.go's observers, over `WithLabelValues`' spec and the
   # vectors in the package's fact (until then names-only trust-boundary axioms)
   "ApplySecObserve", "RangeSecObserve"]
@@ -45,10 +45,5 @@ imports = ["!*", "bytes", "context", "fmt", "math", "reflect", "sort", "strings"
   "go.etcd.io/etcd/pkg/v3/traceutil", "go.etcd.io/etcd/server/v3/etcdserver/errors",
   "go.etcd.io/etcd/server/v3/lease", "go.etcd.io/etcd/server/v3/storage/mvcc"]
 
-# (etcd-grove#94 N8, 2026-12-15) `WarnOfExpensiveRequest`, `WarnOfFailedRequest` trusted: an `opaque` body (TrustedCode/go_etcd_io/etcd/server/v3/etcdserver/txn.lean), the same
-# in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
-# it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
-# (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
-trusted = ["WarnOfExpensiveRequest", "WarnOfFailedRequest"]
 # translate the definitions of all type declarations goose supports
 translate_types = true

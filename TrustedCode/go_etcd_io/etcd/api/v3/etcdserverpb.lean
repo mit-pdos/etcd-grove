@@ -217,6 +217,20 @@ trust-boundary axiom `loggablePutRequest.String.implOk`, which has a model witne
 `loggablePutRequest.String.implOk_witness` (in the axiom's file). -/
 opaque loggablePutRequest.String.impl [GooseExts] [GoGlobalContext] : val
 
+/-- `api/etcdserverpb/raft_internal.pb.go:45` (the fork's pin) `func (x *RequestHeader) String() string`:
+`protoimpl.X.MessageStringOf(x)`, protobuf-go's reflection-driven prototext formatting (v1.36.12
+`internal/impl/api_export.go:175-177`, `encoding/prototext/encode.go:92-101`: `"<nil>"` for a nil pointer).
+(as-warnof, 2026-12-23: `InternalRaftStringer.String`.)
+
+**An `opaque` body, not a model.** Nothing here says what it does. -/
+opaque RequestHeader.String.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `api/etcdserverpb/raft_internal.pb.go:136` (the fork's pin) `func (x *InternalRaftRequest) String() string`:
+`protoimpl.X.MessageStringOf(x)`, as `RequestHeader.String`'s. (as-warnof, 2026-12-23: `InternalRaftStringer.String`.)
+
+**An `opaque` body, not a model.** Nothing here says what it does. -/
+opaque InternalRaftRequest.String.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 

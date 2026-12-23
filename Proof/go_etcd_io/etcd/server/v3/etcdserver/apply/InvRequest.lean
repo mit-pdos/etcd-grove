@@ -17,6 +17,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
 public import Proof.go_etcd_io.etcd.server.v3.auth.Requests
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.IrrModel
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbIrrUf
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequest
 public import Proof.github_com.Masterminds.semver.v3.Parse
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Accepts
 
@@ -783,6 +784,19 @@ theorem optReqIs_txnW_null (l : Loc) (rq : IRRModel) :
     iintro ⟨%h, -⟩
     ipureintro; simp [h]
 
+/-- **The request's transaction, if it has one, frozen** (`txnReqRoC`: every level's fields read-only, and its
+hidden cells, which `proto.Size` and `String()` write atomically, in protobuf's own invariant). What the redacting
+stringer of a transaction needs (`NewLoggableTxnRequest`; as-warnof, 2026-12-23). -/
+def irrTxnRo (p : Loc) (c : EtcdPb.IrrC) : IProp GF :=
+  EtcdPb.irrUfField p go!"Txn"
+    (fun q => EtcdPb.optUfRo (fun q (x : EtcdPb.irrWTxn.C) => EtcdPb.txnReqRoC q x) q c.txn)
+
+instance irrTxnRo_persistent (p : Loc) (c : EtcdPb.IrrC) : Persistent (irrTxnRo (GF := GF) p c) := by
+  unfold irrTxnRo
+  have : ∀ q, Persistent (EtcdPb.optUfRo (GF := GF) (fun q (x : EtcdPb.irrWTxn.C) => EtcdPb.txnReqRoC q x) q c.txn) :=
+    fun q => EtcdPb.optUfRo_pers _ (fun p x => EtcdPb.txnReqRoC_persistent p x) q c.txn
+  infer_instance
+
 /-- **Every level's unknown fields of the request `rq` at `p`, read-only, as decoded** (#81 F7, 2026-12-05):
 the decoded content `c` of `rq` (`irrOfC c = rq`), each of its messages' unknown fields read-only at `c`'s bytes,
 following the pointers from `p` (`EtcdPb.irrUfRo`), and each level's bytes parse as protowire fields at its schema
@@ -792,9 +806,11 @@ decoder gives it (`apply.irrDecSt_is`, `irrDecodeC_valid`). Also (#81 F7 follow-
 bound on the transaction (`irrWTxn.marshals`: its nesting at most protobuf-go's recursion limit less one, as
 `Unmarshal` checks; `irrDecodeC_valid`'s `irrStrOk`): formatting recurses once per nested transaction level
 (`txnRequestStringer.String` ↔ `requestOpStringer.String`), and an unbounded nesting overflows Go's goroutine stack
-(≈ 1.9 M levels at the 1 GB default), which Perennial's semantics does not model. -/
+(≈ 1.9 M levels at the 1 GB default), which Perennial's semantics does not model.
+Also (as-warnof, 2026-12-23) the decoded transaction itself, frozen (`irrTxnRo`): the redacting stringer of a
+transaction is proved over the frozen message. -/
 def irrUfIs (p : Loc) (rq : IRRModel) : IProp GF :=
-  iprop(∃ c : EtcdPb.IrrC, EtcdPb.irrUfRo p c ∗
+  iprop(∃ c : EtcdPb.IrrC, EtcdPb.irrUfRo p c ∗ irrTxnRo p c ∗
     ⌜EtcdPb.irrUfValid c ∧ (∀ x, c.txn = some x → EtcdPb.irrWTxn.marshals x) ∧ irrOfC c = rq⌝)
 
 instance irrUfIs_persistent (p : Loc) (rq : IRRModel) : Persistent (irrUfIs (GF := GF) p rq) := by

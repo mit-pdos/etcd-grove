@@ -32,6 +32,12 @@ abbrev txn.isNil.spec : Prop :=
       (Val #(interface.mkOk (go.GoType.PointerType T) #p)))
   {{ RET #(decide (p = null)); True }}
 
+/-- `isNil(nil)`: true. -/
+abbrev txn.isNil.specNil : Prop :=
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn }}
+    (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.txn.isNil)) (Val #GoInterface.nil))
+  {{ RET #true; True }}
+
 end spec
 
 end EtcdGrove

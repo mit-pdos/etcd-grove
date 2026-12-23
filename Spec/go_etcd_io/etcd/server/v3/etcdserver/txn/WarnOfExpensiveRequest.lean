@@ -1,5 +1,6 @@
 /-
-`txn.WarnOfExpensiveRequest`: the trust boundary (the txn package's `util.go` is names-only (`isNil` uses reflect)). Lean-first (no Rocq counterpart).
+`txn.WarnOfExpensiveRequest` (`server/etcdserver/txn/util.go`), proved over the translated body since 2026-12-23 (as-warnof,
+#102; until then the trust boundary). Lean-first (no Rocq counterpart).
 -/
 module
 

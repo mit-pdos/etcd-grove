@@ -335,6 +335,106 @@ noncomputable def WatchResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType WatchResponse.ty)))) (Pair (Var "o") (Var "$r0")))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
+/-- go: raft_internal_stringer.go:30:33 -/
+noncomputable def InternalRaftStringer.String.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "as"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "as" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType InternalRaftRequest.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as"))))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$sw" (Val #true)
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeaseGrantRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseGrantRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseGrant"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as")))))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeaseGrantRequest.ty)))) (Val UntypedNil)))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"header:<%s> lease_grant:<ttl:%d-second id:%016x>"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RequestHeader.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RequestHeader.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as"))))))) (Val #())))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.int64 go.any))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef LeaseGrantRequest.ty go!"TTL"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseGrantRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseGrant"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as")))))))))
+  (Let "$sl2" (App (Val (GoInstruction (Convert go.int64 go.any))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef LeaseGrantRequest.ty go!"ID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseGrantRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseGrant"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as")))))))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2")))])))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeaseRevokeRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseRevokeRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseRevoke"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as")))))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeaseRevokeRequest.ty)))) (Val UntypedNil)))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"header:<%s> lease_revoke:<id:%016x>"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RequestHeader.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RequestHeader.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as"))))))) (Val #())))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.int64 go.any))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef LeaseRevokeRequest.ty go!"ID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseRevokeRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseRevoke"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as")))))))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType InternalAuthenticateRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalAuthenticateRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"Authenticate"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as")))))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType InternalAuthenticateRequest.ty)))) (Val UntypedNil)))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"header:<%s> authenticate:<name:%s simple_token:%s>"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RequestHeader.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RequestHeader.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as"))))))) (Val #())))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef InternalAuthenticateRequest.ty go!"Name"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalAuthenticateRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"Authenticate"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as")))))))))
+  (Let "$sl2" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef InternalAuthenticateRequest.ty go!"SimpleToken"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalAuthenticateRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"Authenticate"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as")))))))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2")))])))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType AuthUserAddRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthUserAddRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"AuthUserAdd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as")))))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType AuthUserAddRequest.ty)))) (Val UntypedNil)))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"header:<%s> auth_user_add:<name:%s>"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RequestHeader.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RequestHeader.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as"))))))) (Val #())))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef AuthUserAddRequest.ty go!"Name"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthUserAddRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"AuthUserAdd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as")))))))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType AuthUserChangePasswordRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthUserChangePasswordRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"AuthUserChangePassword"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as")))))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType AuthUserChangePasswordRequest.ty)))) (Val UntypedNil)))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"header:<%s> auth_user_change_password:<name:%s>"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RequestHeader.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RequestHeader.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as"))))))) (Val #())))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef AuthUserChangePasswordRequest.ty go!"Name"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthUserChangePasswordRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"AuthUserChangePassword"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as")))))))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType PutRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PutRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"Put"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as")))))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType PutRequest.ty)))) (Val UntypedNil)))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"header:<%s> put:<%s>"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RequestHeader.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RequestHeader.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as"))))))) (Val #())))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.golang.protobuf.proto.Message.ty go!"String"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PutRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"Put"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as"))))))
+  (App (App (Val (GoInstruction (FuncResolve NewLoggablePutRequest []))) (Val #())) (Var "$a0")))) (Val #())))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType TxnRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TxnRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"Txn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as")))))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType TxnRequest.ty)))) (Val UntypedNil)))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"header:<%s> txn:<%s>"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RequestHeader.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RequestHeader.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as"))))))) (Val #())))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.fmt.Stringer.ty go!"String"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TxnRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"Txn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftStringer.ty go!"Request"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftStringer.ty)))) (Var "as"))))))
+  (App (App (Val (GoInstruction (FuncResolve NewLoggableTxnRequest []))) (Val #())) (Var "$a0")))) (Val #())))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
 /-- go: raft_internal_stringer.go:81:6 -/
 noncomputable def NewLoggableTxnRequest.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "request"
@@ -5763,192 +5863,6 @@ noncomputable def authClient.RoleGet.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Pair (Var "cOpts") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthRoleGetResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
-
-/-- go: rpc_grpc.pb.go:1593:22 -/
-noncomputable def authClient.RoleList.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "c"
-  (Lam "ctx"
-  (Lam "in"
-  (Lam "opts"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType AuthRoleListResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType AuthRoleListResponse.ty)))) (Val #())))
-  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType authClient.ty)))) (Var "c"))
-  (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Var "opts"))
-  (Let "in" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType AuthRoleListRequest.ty)))) (Var "in"))
-  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
-  (Let "$r0" (Let "$a0" (Let "$v0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.grpc.StaticMethod []))) (Val #())) (Val #()))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.google_golang_org.grpc.CallOption.ty (Var "$v0")))])))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Var "opts"))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "cOpts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc AuthRoleListResponse.ty))) (App (Val (GoInstruction (GoZeroVal AuthRoleListResponse.ty))) (Val #())))
-  (Let "out" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType AuthRoleListResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType AuthRoleListResponse.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
-  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val Auth_RoleList_FullMethodName))
-  (Let "$a2" (App (Val (GoInstruction (Convert (go.GoType.PointerType AuthRoleListRequest.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthRoleListRequest.ty)))) (Var "in")))
-  (Let "$a3" (App (Val (GoInstruction (Convert (go.GoType.PointerType AuthRoleListResponse.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthRoleListResponse.ty)))) (Var "out")))
-  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Var "cOpts"))
-  (App (App (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.ClientConnInterface.ty go!"Invoke"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.ClientConnInterface.ty))) (App (Val (GoInstruction (StructFieldRef authClient.ty go!"cc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authClient.ty)))) (Var "c"))))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
-  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthRoleListResponse.ty)))) (Var "out"))
-  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType AuthRoleListResponse.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
-  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType AuthRoleListResponse.ty)))) (Val UntypedNil))
-  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType AuthRoleListResponse.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType AuthRoleListResponse.ty)))) (Pair (Var "out") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Pair (Var "cOpts") (Var "$r0"))))))))))))
-  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthRoleListResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
-
-/-- go: rpc_grpc.pb.go:1603:22 -/
-noncomputable def authClient.RoleDelete.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "c"
-  (Lam "ctx"
-  (Lam "in"
-  (Lam "opts"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType AuthRoleDeleteResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType AuthRoleDeleteResponse.ty)))) (Val #())))
-  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType authClient.ty)))) (Var "c"))
-  (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Var "opts"))
-  (Let "in" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType AuthRoleDeleteRequest.ty)))) (Var "in"))
-  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
-  (Let "$r0" (Let "$a0" (Let "$v0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.grpc.StaticMethod []))) (Val #())) (Val #()))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.google_golang_org.grpc.CallOption.ty (Var "$v0")))])))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Var "opts"))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "cOpts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc AuthRoleDeleteResponse.ty))) (App (Val (GoInstruction (GoZeroVal AuthRoleDeleteResponse.ty))) (Val #())))
-  (Let "out" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType AuthRoleDeleteResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType AuthRoleDeleteResponse.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
-  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val Auth_RoleDelete_FullMethodName))
-  (Let "$a2" (App (Val (GoInstruction (Convert (go.GoType.PointerType AuthRoleDeleteRequest.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthRoleDeleteRequest.ty)))) (Var "in")))
-  (Let "$a3" (App (Val (GoInstruction (Convert (go.GoType.PointerType AuthRoleDeleteResponse.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthRoleDeleteResponse.ty)))) (Var "out")))
-  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Var "cOpts"))
-  (App (App (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.ClientConnInterface.ty go!"Invoke"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.ClientConnInterface.ty))) (App (Val (GoInstruction (StructFieldRef authClient.ty go!"cc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authClient.ty)))) (Var "c"))))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
-  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthRoleDeleteResponse.ty)))) (Var "out"))
-  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType AuthRoleDeleteResponse.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
-  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType AuthRoleDeleteResponse.ty)))) (Val UntypedNil))
-  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType AuthRoleDeleteResponse.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType AuthRoleDeleteResponse.ty)))) (Pair (Var "out") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Pair (Var "cOpts") (Var "$r0"))))))))))))
-  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthRoleDeleteResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
-
-/-- go: rpc_grpc.pb.go:1613:22 -/
-noncomputable def authClient.RoleGrantPermission.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "c"
-  (Lam "ctx"
-  (Lam "in"
-  (Lam "opts"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType AuthRoleGrantPermissionResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType AuthRoleGrantPermissionResponse.ty)))) (Val #())))
-  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType authClient.ty)))) (Var "c"))
-  (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Var "opts"))
-  (Let "in" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty)))) (Var "in"))
-  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
-  (Let "$r0" (Let "$a0" (Let "$v0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.grpc.StaticMethod []))) (Val #())) (Val #()))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.google_golang_org.grpc.CallOption.ty (Var "$v0")))])))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Var "opts"))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "cOpts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc AuthRoleGrantPermissionResponse.ty))) (App (Val (GoInstruction (GoZeroVal AuthRoleGrantPermissionResponse.ty))) (Val #())))
-  (Let "out" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType AuthRoleGrantPermissionResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType AuthRoleGrantPermissionResponse.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
-  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val Auth_RoleGrantPermission_FullMethodName))
-  (Let "$a2" (App (Val (GoInstruction (Convert (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty)))) (Var "in")))
-  (Let "$a3" (App (Val (GoInstruction (Convert (go.GoType.PointerType AuthRoleGrantPermissionResponse.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthRoleGrantPermissionResponse.ty)))) (Var "out")))
-  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Var "cOpts"))
-  (App (App (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.ClientConnInterface.ty go!"Invoke"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.ClientConnInterface.ty))) (App (Val (GoInstruction (StructFieldRef authClient.ty go!"cc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authClient.ty)))) (Var "c"))))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
-  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthRoleGrantPermissionResponse.ty)))) (Var "out"))
-  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType AuthRoleGrantPermissionResponse.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
-  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType AuthRoleGrantPermissionResponse.ty)))) (Val UntypedNil))
-  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType AuthRoleGrantPermissionResponse.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType AuthRoleGrantPermissionResponse.ty)))) (Pair (Var "out") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Pair (Var "cOpts") (Var "$r0"))))))))))))
-  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthRoleGrantPermissionResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
 
 end go_etcd_io.etcd.api.v3.etcdserverpb
 

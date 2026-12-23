@@ -37,6 +37,12 @@ theorem txn.isNil.wp_proof [HasExt reflectExt] :
   iapply HΦ
   itrivial
 
+theorem txn.isNil.wp_proofNil : txn.isNil.specNil (GF := GF) (hG := hG) := by
+  wp_start
+  wp_auto
+  iapply HΦ
+  itrivial
+
 end proof
 
 end EtcdGrove

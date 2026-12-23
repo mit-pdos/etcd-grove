@@ -113,6 +113,7 @@ class RequestHeader.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType RequestHeader.ty) go!"PbModelSelf" RequestHeader.PbModelSelf.impl
   ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType RequestHeader.ty) go!"PbModelSize" RequestHeader.PbModelSize.impl
   ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType RequestHeader.ty) go!"PbModelUnmarshal" RequestHeader.PbModelUnmarshal.impl
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType RequestHeader.ty) go!"String" RequestHeader.String.impl
 
 attribute [instance] RequestHeader.TypeAssumptions.type_repr
   RequestHeader.TypeAssumptions.underlying
@@ -142,6 +143,7 @@ attribute [instance] RequestHeader.TypeAssumptions.type_repr
   RequestHeader.TypeAssumptions.ptr_PbModelSelf_unfold
   RequestHeader.TypeAssumptions.ptr_PbModelSize_unfold
   RequestHeader.TypeAssumptions.ptr_PbModelUnmarshal_unfold
+  RequestHeader.TypeAssumptions.ptr_String_unfold
 
 class InternalRaftRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying InternalRaftRequest.underlying InternalRaftRequest
@@ -234,6 +236,7 @@ class InternalRaftRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocal
   ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType InternalRaftRequest.ty) go!"PbModelSelf" InternalRaftRequest.PbModelSelf.impl
   ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType InternalRaftRequest.ty) go!"PbModelSize" InternalRaftRequest.PbModelSize.impl
   ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType InternalRaftRequest.ty) go!"PbModelUnmarshal" InternalRaftRequest.PbModelUnmarshal.impl
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType InternalRaftRequest.ty) go!"String" InternalRaftRequest.String.impl
 
 attribute [instance] InternalRaftRequest.TypeAssumptions.type_repr
   InternalRaftRequest.TypeAssumptions.underlying
@@ -325,6 +328,7 @@ attribute [instance] InternalRaftRequest.TypeAssumptions.type_repr
   InternalRaftRequest.TypeAssumptions.ptr_PbModelSelf_unfold
   InternalRaftRequest.TypeAssumptions.ptr_PbModelSize_unfold
   InternalRaftRequest.TypeAssumptions.ptr_PbModelUnmarshal_unfold
+  InternalRaftRequest.TypeAssumptions.ptr_String_unfold
 
 class EmptyResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying EmptyResponse.underlying EmptyResponse
@@ -480,6 +484,7 @@ class InternalRaftStringer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
   set_Request : ∀ (x : InternalRaftStringer) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet InternalRaftStringer.underlying go!"Request") (PairV #x #y) (Val #(({ x with Request' := y } : InternalRaftStringer)))
   method_set : go.MethodSetIs InternalRaftStringer.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType InternalRaftStringer.ty) [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType InternalRaftStringer.ty) go!"String" InternalRaftStringer.String.impl
 
 attribute [instance] InternalRaftStringer.TypeAssumptions.type_repr
   InternalRaftStringer.TypeAssumptions.underlying
@@ -487,6 +492,7 @@ attribute [instance] InternalRaftStringer.TypeAssumptions.type_repr
   InternalRaftStringer.TypeAssumptions.set_Request
   InternalRaftStringer.TypeAssumptions.method_set
   InternalRaftStringer.TypeAssumptions.ptr_method_set
+  InternalRaftStringer.TypeAssumptions.ptr_String_unfold
 
 class txnRequestStringer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying txnRequestStringer.underlying txnRequestStringer
