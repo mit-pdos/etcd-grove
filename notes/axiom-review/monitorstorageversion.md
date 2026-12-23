@@ -76,8 +76,11 @@ between that read and `UnsafeMigrate`'s: `applySnapshot` can swap in such a back
 and an unknown alarm type in the WAL panic; with `3.0.0` stored they do not.
 
 **The bound** (`storageVersionOk`, `version/StorageBound.lean`): a stored version that parses has patch 0, whatever its
-`major.minor`. True of etcd: `schema.UnsafeSetStorageVersion` is the only function that puts the key and it writes
-`major.minor.0` of whatever it is given. Its callers are the migration's steps (`migration.go`) and `etcdutl migrate --force`,
+`major.minor`. True of etcd: `schema.UnsafeSetStorageVersion` (`server/storage/schema/version.go:59-62`) is the only
+function that puts a version at the key, and it writes `major.minor.0` of whatever it is given; the migration step that adds
+the field (`schema.go:132`, `actions.go:37`) puts the empty string, which does not parse. A failed migration's rollback (`restoreFieldValueAction`, `actions.go:52-65`)
+would put back the value that was there before, which met the bound; it never runs: `setKeyAction` and `deleteKeyAction` always
+return a nil error, and the proof of `migrationStep.unsafeExecute` runs the action list with no failure possible. Its callers are the migration's steps (`migration.go`) and `etcdutl migrate --force`,
 which no deployment here runs (and which writes patch 0 too).
 
 **Where it is proved:**
@@ -88,6 +91,10 @@ which no deployment here runs (and which writes patch 0 too).
   image on disk (`dbImageOn`) and of an image sent (`StopImage`, `senderImage`);
 - a restart, from the kept `db` file or a `.snap.db` file: the certificate's row (`NewServerR`, `bootstrapRestartBranch`);
 - an installed snapshot: the received image's certificate, from the sender's backend (`applySnapshot`'s contracts).
+
+**`EtcdServer.leaseTimeToLive.implOk` and `implOk_peerProto`** have the bound at both signs, inside the server resources they
+are given: `leaseTimeToLive` reads the lessor or asks the primary over HTTP, and never opens, writes or commits a backend, so it
+never needs to meet the bound.
 
 **What is outside.** A database file that etcd did not write (edited by hand, or prepared) with a patch in the key. No new
 premise says so: the top-level statements already start every member with an empty data directory (`ServerStart`,

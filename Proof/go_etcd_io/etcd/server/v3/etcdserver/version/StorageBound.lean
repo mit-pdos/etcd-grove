@@ -26,8 +26,13 @@ migrate from it without `MinimalEtcdVersion`. `schema.UnsafeMigrate` is called w
 `MinimalEtcdVersion` only for an empty plan (the stored `major.minor` is the target's) at a target below the stored version,
 so only for a stored patch above `0` (`storageVersionOk.svAccepts`: at this server's version; the target can also be the
 `major.minor.0` of a `3.0.x` cluster version, `apply.clusterMMOk`, so the bound is not of the server's `major.minor` only).
-Bytes that do not parse are not bounded: `schema.UnsafeDetectSchemaVersion` reads them as no version. etcd writes only
-`major.minor.0` versions and the empty string there. -/
+Bytes that do not parse are not bounded: `schema.UnsafeDetectSchemaVersion` reads them as no version. The only code
+of etcd that writes a version there is `schema.UnsafeSetStorageVersion` (`server/storage/schema/version.go:59-62`), which writes
+`major.minor.0` of whatever it is given (`semver.New(v.Major(), v.Minor(), 0, "", "")`); the migration step that adds the field
+(`schema.go:132`, `actions.go:37`) writes the empty string, which is no version. A failed migration's rollback
+(`restoreFieldValueAction`, `actions.go:52-65`) would put back the value that was there before, which met the bound; it never
+runs, since neither of the two actions returns an error (proved: `schema.migrationStep.unsafeExecute.wp_proof` runs the action
+list with no failure possible). -/
 def storageVersionOk (v : GoString) : Prop :=
   ∀ f, semver.parseFields v = some f → f.2.2.1 = W64 0
 
