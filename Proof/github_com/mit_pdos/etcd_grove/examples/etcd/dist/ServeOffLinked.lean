@@ -1095,7 +1095,9 @@ def registrationAt (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
       v3rpc.serverRegsOk q pw ql pc pa pm c.regs c.sregs ∧ c.ics = [il, im, iu]⌝ ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
-    srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗ extra s C pm)
+    srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+    (∃ ims is : GoFunc, ⌜c.sics = [ims, is]⌝ ∗ srvStreamInterceptorOk ims iprop(True) ∗
+      srvStreamInterceptorWOk is (levelTok 0)) ∗ extra s C pm)
 
 theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt netExt] [HasExt reflectExt]
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
@@ -1211,7 +1213,10 @@ theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [Ha
     iframe Hextra
     isplitr; · iexact Hil
     isplitr; · iexact Him
-    iexact Hiu
+    isplitr; · iexact Hiu
+    iexists ims, is
+    iframe Hims His
+    ipureintro; rfl
   isplitr
   rotate_left
   · iintro !> %fl #Hfl

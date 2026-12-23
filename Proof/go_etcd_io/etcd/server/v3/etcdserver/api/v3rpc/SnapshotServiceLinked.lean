@@ -690,7 +690,6 @@ variable [go_etcd_io.etcd.client.v3.Assumptions]
 current backend share and registration. Each successful response
 sequence witnesses a valid MVCC history, including compaction state. -/
 theorem wp_snapshot_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTNames)
-    (γr : ReadNames) (c : w64)
     (A : v3rpc.KVAns GF) (cid mid : w64) (qo : Qp)
     (digest : List w8 → List w8)
     (hashState : GoInterfaceOk → List w8 → IProp GF)
@@ -715,7 +714,7 @@ theorem wp_snapshot_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (�
         srvBeRO d ∗ srvWTPool E γp ∗
         registeredBackend d ∗
         v3rpc.amsIs p ms aa ∗ v3rpc.authAdminIs aa s E ∗ □ auth.authPubLbM E.authMode n ∗
-        levelTok 0 ∗ mvcc.bkRT d.γB d.P d.be qo ∗ access s E d dq (srvRdCall s E γr c) ∗
+        levelTok 0 ∗ mvcc.bkRT d.γB d.P d.be qo ∗ access s E d dq E.RD ∗
         metadata.ctxInMD ci md ∗
         srvRawStreamIsW st sg pbSnapshotRequestT.toStreamMsg pbSnapshotResponseT.toStreamMsg
           (fun _ _ => iprop(True)) (delivery sg validImage digest) ci cd ∗
@@ -724,23 +723,23 @@ theorem wp_snapshot_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (�
       (streamHandlerCall (@! etcdserverpb._Maintenance_Snapshot_Handler)
         #(GoInterface.ok ⟨go.GoType.PointerType authMaintenanceServer.ty, #p⟩) #st)
     {{ (err : GoInterface), RET #err; srvErrOk err ∗ (levelTok 0 ∗ mvcc.bkRT d.γB d.P d.be qo ∗
-        access s E d dq (srvRdCall s E γr c)) ∗
+        access s E d dq E.RD) ∗
         ((⌜err ≠ GoInterface.nil⌝ ∗ failed sg err) ∨
           (⌜err = GoInterface.nil⌝ ∗ transferEnd sg cid mid validImage digest GoInterface.nil)) }} := by
   iintro %Φ ⟨#Hpb, #Hpkg, #Hbe, #Hsch, #Hio, #Hsrv, #Hlg, #Hok, #Hh, #Hbg, #Hro, #Hpool,
     #Hreg, #Hams, #Haa, #Hlb, Hth, Hrt, HR, Hmd, #Hraw, Hr, Hs, Ha⟩ HΦ
-  ihave #Hcost : (□ (⧗ 1 -∗ £ 1 -∗ access s E d dq (srvRdCall s E γr c) ={⊤}=∗
-      wbTok d.γB ∗ access s E d dq (srvRdCall s E γr c)) : IProp GF) $$ []
+  ihave #Hcost : (□ (⧗ 1 -∗ £ 1 -∗ access s E d dq E.RD ={⊤}=∗
+      wbTok d.γB ∗ access s E d dq E.RD) : IProp GF) $$ []
   · iintro !> Ht Hlc Hres
-    iapply access_pay s E d dq (srvRdCall s E γr c) γp $$ [Ht Hlc Hres]
+    iapply access_pay s E d dq E.RD γp $$ [Ht Hlc Hres]
     iframe Hpool Ht Hlc Hres
-  ihave #Hget := getBackend_etcdServer s E d dq (srvRdCall s E γr c) $$ Hsrv
+  ihave #Hget := getBackend_etcdServer s E d dq E.RD $$ Hsrv
   ihave ⟨%gx, %Pk0, %Pr0, -, #Hmeta⟩ := access_meta d qo $$ []
   · iframe #
   iunfold registeredBackend at Hreg
   icases Hreg with ⟨#Hreg, %Pk, %Pr, #HB⟩
   iapply (wp_authenticated_snapshot ms lg s d.be ⟨go.GoType.PointerType EtcdServer.ty, #s⟩
-    A cid mid d.γB d.P (mvcc.api.mvccW d.gx) Pk Pr qo (access s E d dq (srvRdCall s E γr c))
+    A cid mid d.γB d.P (mvcc.api.mvccW d.gx) Pk Pr qo (access s E d dq E.RD)
     (observesImage d) validImage digest hashState hNew hdigest (fun D T h => h D T rfl rfl) p aa E n sg ci cd st md)
     $$ [Hth Hrt HR Hmd Hr Hs Ha] HΦ
   iframe Hpb Hpkg Hbe Hsch Hio Hlg Hok Hh Hbg Hget Hcost HB Hmeta Hams Haa Hlb Hth Hrt HR Hmd Hraw Hr Hs Ha
@@ -750,13 +749,10 @@ theorem wp_snapshot_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (�
       $$ [$Hreg $Hw $Hva $Hdl $Hfk]
   iintro !> Hres
   iunfold access at Hres
-  icases Hres with ⟨Hbr, Hkey, Hcall⟩
-  ihave ⟨Hrd, Hback⟩ := srvRdCall_rd s E γr c $$ Hcall
+  icases Hres with ⟨Hbr, Hkey, Hrd⟩
   iframe Hrd
   iintro Hrd
   iunfold access
-  iframe Hbr Hkey
-  iapply Hback $$ Hrd
-
+  iframe Hbr Hkey Hrd
 
 end Perennial.EtcdGrove.backend.SnapshotPipe
