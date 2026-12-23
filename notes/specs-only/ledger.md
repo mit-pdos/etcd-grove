@@ -67159,3 +67159,21 @@ consistent index and term (1,1) and published WAL. The rule permits an
 error return. It still takes the same checksum implementation contracts
 as saveDB and a complete input image. It does not prove that a client EOF
 identifies a complete stream, or cover restart or crashes during restore.
+
+### 2026-12-23, `reflect.Zero` and `reflect.Value.Set` claimed types their bodies are stuck on
+
+- **Spec and defect.** `reflect.Zero.spec` and `reflect.Value.Set.spec` (axioms) took any `T`. Perennial's translated `Zero`
+  is stuck at a layout-modelled type (`reflect.Value`), and `Set` where equal type tokens do not decide Go's type
+  identity (`[]struct{}`): `directlyAssignable` is `gomodel.Stuck()` there. And no axiom about a translated `reflect` body
+  assumed the reflection extension, without which its operations have no step.
+- **Evidence.** In Lean, a program each: safe by the axioms, never returning without them (`False` itself not derived), at
+  Perennial `bb63cbb4a`. `notes/axiom-review/reflect-stuck.md`.
+- **Change.** `Set`: `go.layoutModelled T = false` and `go.identByName` of `T`, or of `E` for `T = []E`. `Zero`:
+  `directIfaceN n T = some b` for some `n`, `b`, and a Lean type representing `T`. `runtime.SetZeroValue.spec` takes them.
+  `[HasExt reflectExt]` on `New`, `MakeSlice`, `Append`, `Copy.implOk`, `Zero`, `Value.Set`. `k8s.listContractOk'` gains
+  `go.identByName S.objTy = true`, which narrows `store.GetList` and the list path's internal specs; `ObjSpec`, `store.Watch`
+  and `New` are unchanged. The driver proves the premises for its `Obj`.
+- **Decision.** coordinator-E approved `Set`'s text (#91, 7980768145) and `Zero`'s with `SetZeroValue`'s premise (#91,
+  7981630580), before the Perennial move; the trust rows at this pin are to be recounted.
+  Open: `store.GetList`'s contract asks one more fact of the objects' type (it is in neither etcd3 `Results` file); the
+  ruling is with the coordinator.

@@ -390,11 +390,11 @@ theorem reflect.Value.wp_Type :
     EtcdGrove.reflect.Value.Type.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Type.wp_proof
 
-theorem reflect.wp_Zero :
+theorem reflect.wp_Zero [HasExt reflectExt] :
     EtcdGrove.reflect.Zero.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Zero.wp_proof
 
-theorem reflect.Value.wp_Set :
+theorem reflect.Value.wp_Set [HasExt reflectExt] :
     EtcdGrove.reflect.Value.Set.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Set.wp_proof
 
@@ -446,15 +446,15 @@ theorem strconv.wp_FormatUint :
     EtcdGrove.strconv.FormatUint.spec (GF := GF) (hG := hG) :=
   EtcdGrove.strconv.FormatUint.wp_proof
 
-theorem reflect.wp_MakeSlice :
+theorem reflect.wp_MakeSlice [HasExt reflectExt] :
     EtcdGrove.reflect.MakeSlice.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.MakeSlice.wp_proof
 
-theorem reflect.wp_Copy :
+theorem reflect.wp_Copy [HasExt reflectExt] :
     EtcdGrove.reflect.Copy.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Copy.wp_proof
 
-theorem reflect.wp_Append :
+theorem reflect.wp_Append [HasExt reflectExt] :
     EtcdGrove.reflect.Append.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Append.wp_proof
 
