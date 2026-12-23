@@ -67455,3 +67455,14 @@ and `examples/premisefix/streamctx.TestRunCtxChainUnary`.
 and sort facts from the proxy package initialization and error target.
 The five unary registrations exclude RangeStream. The test and proofs
 leave the distributed workload unchanged.
+
+### 2026-12-23, #91, `bootstrapContract` asks for the package's initialization, for the Perennial pin `1d74e75ce` (PROPOSED; branch `p2-per767-bootpre/2026-12-23`)
+
+- **Defect.** `bootstrapContract` and `bootstrapContractF` (`InvBoot.lean`) have no `isPkgInit` in their precondition, while their
+  post `bootOk` holds `internal/strconv`'s (`bbolt.fileOwn`'s `syscall.errnoOk`). At the pin `1d74e75ce` that fact is no longer
+  `True`: it has `optimize`, `float64info` and `pow10Tab`. So `k8s_robust_single_process.spec`'s `Hprem₁` and `Hprem₂` assume
+  three facts more than at `bb63cbb4a`. No fingerprint shows it: they do not hash Perennial's definitions.
+- **Evidence.** The walk of the 59 top-level statements to the changed definitions; only this one reaches the fact.
+- **Change.** `isPkgInit` of `etcdserver` joins both preconditions, as in `bootstrap.spec*`. The text is that of commit
+  `99251f3a51e` of `p2-dgver-port-semver/2026-12-23`, which makes the same change for semver's error variables.
+- **Decision.** Coordinator-E's, pending.
