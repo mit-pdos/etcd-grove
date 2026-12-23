@@ -58,11 +58,11 @@ private theorem locks_watch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
 
 /-- The client created for the competition supplies every KV operation and the
 watch used to retry. The KV and watcher fields belong to that same client. -/
-theorem locksClient_of_new [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem locksClient_of_new_preserving [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [π : NetProtoGS] (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
     (cl : Loc) (eps : List GoString) (t : GName) (V : WEnv GF) (Γ : DistView)
     (hauth : Γ.auth = false) (γ : KMNames) (hγ : γ.kv = Γ.kv)
-    (P : GoString → Prop) (hW : γ.W = onePutLog P) (hl : γ.kv.lm = .revocable)
+    (hkeep : ContenderWrites γ) (hl : γ.kv.lm = .revocable)
     (pfx : GoString) (hp : pfx ≠ []) (hne : eps ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
@@ -97,14 +97,29 @@ theorem locksClient_of_new [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   · rw [show ctxErrClientAll (GF := GF) = ctxErrClientAllW by rfl]
     iexact Hall
   ihave #Hget := isQueueKV_of_km api γ pfx hp $$ [$Pc $HK $Hinv $Hce $Hsn]
-  ihave #Htxn := isContenderTxnKV_of_km api γ P hW hl pfx $$ [$Pc $HK $HL $Hinv $H1 $Hce]
-  ihave #Hdel := isContenderDeleteKV_of_km api γ P hW pfx $$ [$Pc $HK $Hinv $H1 $Hce]
+  ihave #Htxn := isContenderTxnKV_of_km_preserving api γ hkeep hl pfx $$ [$Pc $HK $HL $Hinv $H1 $Hce]
+  ihave #Hdel := isContenderDeleteKV_of_km_preserving api γ hkeep pfx $$ [$Pc $HK $Hinv $H1 $Hce]
   unfold locksClient contenderOps queueClient
   isplitl []
   · iexists kvIfaceOf api, cx, cd
     iframe HKV Hf Hctx Hmd Hget Htxn Hdel
   iexists kvIfaceOf api, w
   iframe HKV Hget HW Hw Hinv
+
+theorem locksClient_of_new [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [π : NetProtoGS] (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
+    (cl : Loc) (eps : List GoString) (t : GName) (V : WEnv GF) (Γ : DistView)
+    (hauth : Γ.auth = false) (γ : KMNames) (hγ : γ.kv = Γ.kv)
+    (P : GoString → Prop) (hW : γ.W = onePutLog P) (hl : γ.kv.lm = .revocable)
+    (pfx : GoString) (hp : pfx ≠ []) (hne : eps ≠ []) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ∗
+      isNewClient cl eps (tableWEnv Γ eps t V) ∗ clientNoProxy cl ∗
+      membersAt (Gg := hG.goose_globalGS) eps Γ ∗ auth.modeTag t auth.AuthMode.off ∗
+      kmInv γ ∗ kmReachedAt γ (W64 1) ⊢ locksClient γ cl pfx :=
+  locksClient_of_new_preserving hAs cl eps t V Γ hauth γ hγ (ContenderWrites.of_fence γ P hW) hl pfx hp hne
 
 end Perennial.EtcdGrove.etcd_dist_client
 

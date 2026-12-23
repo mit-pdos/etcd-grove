@@ -157,7 +157,10 @@ reflect_Value__Len:
 reflect_Value__Cap:
 reflect_Value__IsNil:
 reflect_Type__Elem:
-json_Marshal:
+# the continue token's generated JSON method (jsongen, `etc/goose.py`'s `jsonmodel_roots`)
+storage_jenc_continueToken: =_root_.Perennial.models_lab.jsoncodec.AppendString.wp =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp =_root_.Perennial.models_lab.jsoncodec.AppendInt.wp
+continueToken__JSONModelMarshalPtr: storage_jenc_continueToken
+json_Marshal: =_root_.Perennial.encoding.json.Marshal.wp continueToken__JSONModelMarshalPtr
 # (prove-k8s2, 2026-11-20) the APIStatus checks over their bodies, over errors.As's trust boundary
 errors_AsNoMatch:
 reasonAndCodeForError: errors_AsNoMatch

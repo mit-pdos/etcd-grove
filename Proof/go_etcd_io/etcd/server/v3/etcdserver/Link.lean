@@ -776,6 +776,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.NewMembershipBacken
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadConsistentIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadConsistentIndexRaftTerm
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadLeasePrimaryClaim
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeCreateLeaseBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDeleteLease
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDetectSchemaVersion
@@ -5020,6 +5021,10 @@ theorem rafthttp.wp_reportCriticalError :
 theorem schema.wp_ReadLeasePrimaryClaim :
     schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
   schema.ReadLeasePrimaryClaim.wp_proof schema.wp_UnsafeReadLeasePrimaryClaim
+
+theorem schema.wp_ReadStorageVersion :
+    schema.ReadStorageVersion.spec (GF := GF) (hG := hG) :=
+  schema.ReadStorageVersion.wp_proof schema.wp_UnsafeReadStorageVersion
 
 theorem serverVersionAdapter.wp_GetDowngradeInfo :
     serverVersionAdapter.GetDowngradeInfo.spec (GF := GF) (hG := hG) :=

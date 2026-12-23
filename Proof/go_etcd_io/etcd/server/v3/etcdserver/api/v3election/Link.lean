@@ -8,6 +8,7 @@ hand.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.NewElectionServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.electionServer__Campaign
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.electionServer__Leader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.electionServer__Proclaim
@@ -44,6 +45,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3election.Assumptions]
 variable [EM : EtcdModel GF]
+
+theorem wp_NewElectionServer :
+    EtcdGrove.v3election.NewElectionServer.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.v3election.NewElectionServer.wp_proof
 
 theorem electionServer.wp_session :
     EtcdGrove.v3election.electionServer.session.spec (GF := GF) (hG := hG) :=

@@ -1387,6 +1387,7 @@ schema_Validate: schema_unsafeValidate
 # (#85, 2026-12-04) `DetectSchemaVersion`, `UnsafeDetectSchemaVersion` under the reader's `RLock` (`EtcdServer.StorageVersion`'s
 # call; StorageVersion proved over the live-`bemu` reader loan, /version Stage C; linked above, 2026-12-21)
 schema_DetectSchemaVersion: schema_UnsafeDetectSchemaVersion
+schema_ReadStorageVersion: schema_UnsafeReadStorageVersion
 # (fsdir, 2026-12-09, the fork's ffcd2bf) `syncBackendDir` (bootstrap.go:289): the backend file's directory synced
 # on a first boot, `bootstrapBackend`'s `if !beExist`; `storage.syncDir`'s code over `filepath.Dir(cfg.BackendPath())`
 etcdserver_syncBackendDir: config_ServerConfig__BackendPath filepath_Dir =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS
