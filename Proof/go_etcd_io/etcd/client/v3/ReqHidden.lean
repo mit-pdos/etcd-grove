@@ -1,9 +1,10 @@
 /-
 **What the server's request premises add to the fields, from a request the gRPC runtime decoded** (2026-12-23, #91):
 `EtcdServer.Put`, `DeleteRange` and `Txn` marshal their request, so `kvServer`'s methods take, besides the fields
-(`txn.putRequestIsU`, `txn.deleteRangeRequestIsU`, `v3rpc.txnReqIsU`), the validity of its unknown fields
-(`pbUfValid`), its hidden cells in protobuf's invariant (`pbHiddenOk`), and for a transaction the codec's frozen
-message whose content holds it (`v3rpc.txnReqHidden`). The received models (`putReqRecvU`, `delRangeReqRecvU`,
+(`txn.putRequestIsU`, `txn.deleteRangeRequestIsU`, `v3rpc.txnReqIsU`), what `proto.Marshal` needs: its
+unknown fields valid, its hidden cells in protobuf's invariant and its encoded size below `reqSizeMax`
+(`putReqMarshalOk`, `delRangeReqMarshalOk`), and for a transaction the codec's frozen message whose content holds it
+(`v3rpc.txnReqHidden`). The received models (`putReqRecvU`, `delRangeReqRecvU`,
 `txnReqRecvU`) give them. A transaction's model forgets a put's lease under `IgnoreLease`, which the last needs:
 it comes from the agreement of the two readings of the same cells (`reqOpsRoC_wireOk`).
 -/
@@ -12,6 +13,7 @@ module
 public import Proof.go_etcd_io.etcd.client.v3.ReqRecv
 public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvKV
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ReqSizeGrpc
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRevoke
 
@@ -125,29 +127,27 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **A received put's unknown fields are valid.** -/
-theorem putReqRecvU_ufValid (l : Loc) (o : OpFull) :
-    putReqRecvU (GF := GF) l o ⊢ pbUfValid etcdserverpb.PutRequest putReqSchema l := by
+/-- **A received put is what `proto.Marshal` needs** (`putReqMarshalOk`): its unknown fields valid, its encoded size
+below grpc's bound, hence below `reqSizeMax`. -/
+theorem putReqRecvU_marshalOk (l : Loc) (o : OpFull) :
+    putReqRecvU (GF := GF) l o ⊢ putReqMarshalOk l o := by
   unfold putReqRecvU
   simp only [pbPutReqC_roC]
-  unfold putReqRoC pbUfValid
-  iintro ⟨%c, ⟨-, -, #HM, %hu⟩, -⟩
-  iexists c.uf
-  isplitr
-  · iapply pbMsg_ufRo $$ HM
-  ipureintro; exact hu
+  iintro ⟨%c, #H, %hc⟩
+  obtain ⟨rfl, -, -, hsz⟩ := hc
+  rw [show putReqToM c = apply.putOfC c from rfl]
+  iapply putReqMarshalOk_of_roC l c (v3rpc.reqSize_of_grpc hsz) $$ H
 
-/-- **A received delete's hidden cells are in protobuf's invariant**, its unknown fields valid. -/
-theorem delRangeReqRecvU_hiddenOk (l : Loc) (o : OpFull) :
-    delRangeReqRecvU (GF := GF) l o ⊢ pbHiddenOk etcdserverpb.DeleteRangeRequest delRangeReqSchema l := by
+/-- **A received delete is what `proto.Marshal` needs** (`delRangeReqMarshalOk`): as `putReqRecvU_marshalOk`, its hidden
+cells in protobuf's invariant. -/
+theorem delRangeReqRecvU_marshalOk (l : Loc) (o : OpFull) :
+    delRangeReqRecvU (GF := GF) l o ⊢ delRangeReqMarshalOk l o := by
   unfold delRangeReqRecvU
   simp only [pbDelRangeReqC_roC]
-  unfold delRangeReqRoC pbHiddenOk
-  iintro ⟨%c, ⟨-, -, #HM, %hu⟩, -⟩
-  iexists c.uf
-  isplitr
-  · iexact HM
-  ipureintro; exact hu
+  iintro ⟨%c, #H, -, %hc⟩
+  obtain ⟨rfl, -, -, hsz⟩ := hc
+  rw [show delRangeReqToM c = apply.delOfC c from rfl]
+  iapply delRangeReqMarshalOk_of_roC l c (v3rpc.reqSize_of_grpc hsz) $$ H
 
 /-- Two readings of a put's cells agree on its lease and `IgnoreLease`. -/
 theorem putReqRoC_wireOk (q : Loc) (r : PutReqC) (o : OpFull) (h : txn.putWireOk o) :
@@ -291,7 +291,7 @@ theorem txnReqRecvU_hidden (r : Loc) (t : TxnModel) (ts es : List v3rpc.ReqOp)
   unfold txnReqRecvU v3rpc.txnReqHidden
   simp only [pbTxnReqC_roC]
   iintro ⟨⟨%c, #H, -, %hc⟩, #HU⟩
-  obtain ⟨hct, hok, hw, -, -, -⟩ := hc
+  obtain ⟨hct, hok, hw, -, -, hsz⟩ := hc
   have hcok : apply.txnReqCOk c := txnReqCOk_of_okM c hok (by rw [hct]; exact hw)
   have hmod : (apply.txnOfC c).toModel = t := by rw [txnOfC_toModel, hct]
   have hts : v3rpc.ReqOp.toTxnOps ts = some (txnReqToM c).thenOps ∧
@@ -314,11 +314,13 @@ theorem txnReqRecvU_hidden (r : Loc) (t : TxnModel) (ts es : List v3rpc.ReqOp)
     · iexists ssl, fsl, sps, fps
       iframe B1 B2 B3 C1 C2 C3
     ipureintro
+    refine ⟨?_, v3rpc.reqSize_of_grpc hsz⟩
     intro t' ht' _
     rw [hm] at ht'
     obtain rfl := Option.some.inj ht'
     exact ⟨hcok, hmod, hwire⟩
   · ipureintro
+    refine ⟨?_, v3rpc.reqSize_of_grpc hsz⟩
     intro t' _ hz'
     exact absurd hz' hz
 
@@ -328,10 +330,10 @@ theorem leaseGrantReqRecvOwnU_own (l : Loc) (m : w64 × w64) :
   unfold leaseGrantReqRecvOwnU leaseGrantReqOwn
   simp only [pbLeaseGrantReqO_ownC_eq]
   iintro ⟨%c, H, %h⟩
-  obtain ⟨rfl, -, -⟩ := h
+  obtain ⟨rfl, -, hsz⟩ := h
   iexists c
   iframe H
-  ipureintro; exact ⟨rfl, rfl⟩
+  ipureintro; exact ⟨rfl, rfl, v3rpc.reqSize_of_grpc hsz⟩
 
 /-- **A received lease-revoke request is the server's** (`EtcdServer.LeaseRevoke`'s, frozen). -/
 theorem leaseRevokeReqRecvU_ro (l : Loc) (m : w64) :
@@ -341,7 +343,7 @@ theorem leaseRevokeReqRecvU_ro (l : Loc) (m : w64) :
   iintro ⟨%c, #H, %h⟩
   iexists c
   iframe H
-  ipureintro; exact h.1
+  ipureintro; exact ⟨h.1, v3rpc.reqSize_of_grpc h.2.2⟩
 
 /-- **A received compaction request is owned as the codec's message.** -/
 theorem compactReqRecvOwnU_own (l : Loc) (o : CompactReqM) :
