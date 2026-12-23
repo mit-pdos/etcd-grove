@@ -135,7 +135,8 @@ theorem pbAuthUserAddRequestT_reqSat : (pbAuthUserAddRequestT (GF := GF)).ReqSat
   isplitl
   · iexact Hc
   ipureintro
-  exact ⟨rfl, rfl, fun o h => by cases h; rfl⟩
+  exact ⟨rfl, ⟨rfl, fun o h => by cases h; rfl⟩, rfl, Nat.lt_of_le_of_lt
+    (authUserAddReqSize_le _ rfl rfl (fun o h => by cases h; rfl) Hw) Hw⟩
 
 /-- **`AuthUserGrantRoleRequest`'s model** (2026-12-23): `pbAuthUserGrantRoleRequestU`, the message held by its content through protobuf's instance
 (sent owned, received frozen), a proved codec, with its store. -/
@@ -192,7 +193,7 @@ theorem pbAuthUserGrantRoleRequestT_reqSat : (pbAuthUserGrantRoleRequestT (GF :=
     iexists _
     iframe Hc
     ipureintro
-    first | rfl | trivial | exact ⟨rfl, rfl⟩
+    exact ⟨rfl, rfl, Nat.lt_of_le_of_lt (authUserGrantRoleReqSize_le _ rfl Hw) Hw⟩
   · ipureintro; trivial
 
 /-- **`AuthRoleAddRequest`'s model** (2026-12-23): `pbAuthRoleAddRequestU`, the message held by its content through protobuf's instance
@@ -251,7 +252,7 @@ theorem pbAuthRoleAddRequestT_reqSat : (pbAuthRoleAddRequestT (GF := GF)).ReqSat
     iexists _
     iframe Hc
     ipureintro
-    first | rfl | trivial | exact ⟨rfl, rfl⟩
+    exact ⟨rfl, rfl, Nat.lt_of_le_of_lt (authRoleAddReqSize_le _ rfl Hw) Hw⟩
   · ipureintro; trivial
 
 set_option synthInstance.maxSize 4096 in
@@ -348,7 +349,8 @@ theorem pbAuthRoleGrantPermissionRequestT_reqSat : (pbAuthRoleGrantPermissionReq
     iexists _
     iframe Hc
     ipureintro
-    exact ⟨rfl, _, rfl, by simp only [grpcMsgMax] at Hw; show m.2.key.length < 2 ^ 63 - 1; omega⟩
+    refine ⟨rfl, ⟨_, rfl, ?_⟩, rfl, Nat.lt_of_le_of_lt (authRoleGrantPermissionReqSize_le _ _ rfl rfl rfl Hw) Hw⟩
+    simp only [grpcMsgMax] at Hw; show m.2.key.length < 2 ^ 63 - 1; omega
   · ipureintro; trivial
 
 /-- **`AuthEnableRequest`'s model** (2026-12-23): `pbAuthEnableRequestU`, the message held by its content through protobuf's instance
@@ -404,7 +406,8 @@ theorem pbAuthEnableRequestT_reqSat : (pbAuthEnableRequestT (GF := GF)).ReqSat :
     unfold authEnableReqRecvU
     simp only [pbAuthEnableReqC_roC]
     iexists _
-    iexact Hc
+    iframe Hc
+    ipureintro; exact ⟨rfl, Nat.lt_of_le_of_lt (authEnableReqSize_le _ rfl) (by decide)⟩
   · ipureintro; trivial
 
 /-- **`pbAuthenticateRequest` with its store.** -/
@@ -450,6 +453,7 @@ theorem pbAuthenticateRequestT_reqSat : (pbAuthenticateRequestT (GF := GF)).ReqS
   isplitr
   · ipureintro; exact Hnn
   iframe HN
+  ipureintro; exact Nat.lt_of_le_of_lt (authenticateReqSize_le _ rfl Hw) Hw
 
 theorem pbAuthenticateRequestT_wireLen_ok :
     ∃ m, (pbAuthenticateRequestT (GF := GF)).wireLen m < grpcMsgMax :=
@@ -673,34 +677,52 @@ theorem pbAuthenticateResponseT_repSat : (pbAuthenticateResponseT (GF := GF)).Re
 /-! ## Registrations -/
 
 /-- **`AuthUserAddRequest`'s registration** (stage A: the one model of the Go type
-`AuthUserAddRequest` as a method's request). -/
+`AuthUserAddRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthUserAddRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthUserAddRequest.ty = some (pbAuthUserAddRequestT (GF := GF))
 
 /-- **`AuthUserGrantRoleRequest`'s registration** (stage A: the one model of the Go type
-`AuthUserGrantRoleRequest` as a method's request). -/
+`AuthUserGrantRoleRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthUserGrantRoleRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthUserGrantRoleRequest.ty =
       some (pbAuthUserGrantRoleRequestT (GF := GF))
 
 /-- **`AuthRoleAddRequest`'s registration** (stage A: the one model of the Go type
-`AuthRoleAddRequest` as a method's request). -/
+`AuthRoleAddRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthRoleAddRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthRoleAddRequest.ty = some (pbAuthRoleAddRequestT (GF := GF))
 
 /-- **`AuthRoleGrantPermissionRequest`'s registration** (stage A: the one model of the Go type
-`AuthRoleGrantPermissionRequest` as a method's request). -/
+`AuthRoleGrantPermissionRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthRoleGrantPermissionRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthRoleGrantPermissionRequest.ty =
       some (pbAuthRoleGrantPermissionRequestT (GF := GF))
 
 /-- **`AuthEnableRequest`'s registration** (stage A: the one model of the Go type
-`AuthEnableRequest` as a method's request). -/
+`AuthEnableRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthEnableRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthEnableRequest.ty = some (pbAuthEnableRequestT (GF := GF))
 
 /-- **`AuthenticateRequest`'s registration** (stage A: the one model of the Go type
-`AuthenticateRequest` as a method's request). -/
+`AuthenticateRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthenticateRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthenticateRequest.ty = some (pbAuthenticateRequestT (GF := GF))
 
