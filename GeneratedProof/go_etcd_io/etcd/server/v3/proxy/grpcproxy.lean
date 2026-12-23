@@ -3,10 +3,12 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import Perennial.GeneratedProof.context
+public import GeneratedProof.github_com.prometheus.client_golang.prometheus
 public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb
 public import GeneratedProof.go_etcd_io.etcd.client.v3
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb
+public import GeneratedProof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.mvcc
 public import GeneratedProof.go_uber_org.zap
 public import Perennial.GeneratedProof.sync
@@ -166,12 +168,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
 
 noncomputable instance kvProxy_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy where
+  typedPointstoDef l v dq := iprop(
+    "kv" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"kv" l) v.kv' dq ∗
+    "cache" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"cache" l) v.cache' dq ∗
+    "UnsafeKVServer" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"UnsafeKVServer" l) v.UnsafeKVServer' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance kvProxy_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance kvProxy_access_load_kv (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"kv" l) v.kv' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"kv" l) v.kv' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kvProxy_access_store_kv (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy) (kv' : _root_.Perennial.go_etcd_io.etcd.client.v3.KV) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"kv" l) v.kv' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"kv" l) kv' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with kv' := kv' } : go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kvProxy_access_load_cache (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"cache" l) v.cache' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"cache" l) v.cache' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kvProxy_access_store_cache (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy) (cache' : _root_.Perennial.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache.Cache) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"cache" l) v.cache' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"cache" l) cache' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cache' := cache' } : go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kvProxy_access_load_UnsafeKVServer (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"UnsafeKVServer" l) v.UnsafeKVServer' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"UnsafeKVServer" l) v.UnsafeKVServer' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kvProxy_access_store_UnsafeKVServer (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy) (UnsafeKVServer' : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.UnsafeKVServer) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"UnsafeKVServer" l) v.UnsafeKVServer' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy go!"UnsafeKVServer" l) UnsafeKVServer' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with UnsafeKVServer' := UnsafeKVServer' } : go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end kvProxy

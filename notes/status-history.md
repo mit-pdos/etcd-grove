@@ -21998,3 +21998,4 @@ Until M0, theorem A still takes these named laws as hypotheses. None is an axiom
 - 2026-12-23 (**#102 item 2, restore bootstrap**. Proved single-member replacement, metadata and conf change encoding, and offline WAL preallocation. zeldovich-codex-1)
 - 2026-12-23 (**#102 item 2, one-voter WAL**. Linked saveDB, saveWALAndSnap and updateCIndex with a fresh member directory, with exact history and WAL readback. zeldovich-codex-1)
 - 2026-12-23 (**#102 item 2, Snapshot streams**. Added the two reviewed stream registrations and a local transport regression test. zeldovich-codex-1)
+- 2026-12-23 (**#102 item 2, outer Restore**. Proved the translated one-voter method through the directory check, database and WAL writes, index update and disabled storage verification. A nil return preserves exact Key history. zeldovich-codex-1)
