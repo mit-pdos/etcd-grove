@@ -14,7 +14,7 @@
 roots \bclient\.(client_lessor_isEtcdLease|client_new_isEtcdLeaseClient)$
 axiom context.WithValue.wp_core 8582682164233571869
 axiom grpc.ClientConn.Invoke.wp_proof 401283879025651907
-axiom grpc.ClientConn.NewStream.wp_proof 10969878082146099559
+axiom grpc.ClientConn.NewStream.wp_proof 4370636414175579680
 axiom pbLeaseGrantRequestT_reg 11504986262412392970
 axiom pbLeaseGrantResponseT_reg 4837653371430637960
 axiom pbLeaseKeepAliveRequestT_reg 15409450364083145867
