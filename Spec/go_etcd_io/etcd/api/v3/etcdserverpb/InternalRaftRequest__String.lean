@@ -1,5 +1,5 @@
 /-
-`etcdserverpb.InternalRaftRequest.String()`: the trust boundary (`api/etcdserverpb/raft_internal.pb.go:136`: protobuf's reflective text format,
+`etcdserverpb.InternalRaftRequest.String()`: the trust boundary (`api/etcdserverpb/raft_internal.pb.go:144`: protobuf's reflective text format,
 `protoimpl.X.MessageStringOf(x)`). Lean-first (no Rocq counterpart); as-warnof, 2026-12-23, for
 `InternalRaftStringer.String`.
 -/

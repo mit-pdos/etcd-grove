@@ -225,7 +225,7 @@ opaque loggablePutRequest.String.impl [GooseExts] [GoGlobalContext] : val
 **An `opaque` body, not a model.** Nothing here says what it does. -/
 opaque RequestHeader.String.impl [GooseExts] [GoGlobalContext] : val
 
-/-- `api/etcdserverpb/raft_internal.pb.go:136` (the fork's pin) `func (x *InternalRaftRequest) String() string`:
+/-- `api/etcdserverpb/raft_internal.pb.go:144` (the fork's pin) `func (x *InternalRaftRequest) String() string`:
 `protoimpl.X.MessageStringOf(x)`, as `RequestHeader.String`'s. (as-warnof, 2026-12-23: `InternalRaftStringer.String`.)
 
 **An `opaque` body, not a model.** Nothing here says what it does. -/
