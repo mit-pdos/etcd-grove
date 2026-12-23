@@ -66280,8 +66280,11 @@ absent object).
   `strings.SplitN.implOk` had no such premise, and after the move it was about that translated body.
 - **Change.** `plainEndpoint ep` also says `ep.length < 2 ^ 63 - 1`; every endpoint proves it. `strings.SplitN.implOk` is deleted
   (`authority` uses Perennial's proved spec).
-- **Decision.** coordinator-E: OK (#91, 7980407548), if no axiom or top-level statement reaches `plainEndpoint` and every caller
-  proves the bound in the build. Both checks are still to be done.
+- **Decision.** Accepted. coordinator-E: OK (#91, 7980407548) on two conditions, both checked: every caller proves the bound (the
+  green full build at `018f2a9beb4`), and a polarity walk of that build (every axiom, and every theorem of the `Results`, top-level and
+  adequacy modules, that can reach it) finds no axiom and no closed theorem. It finds four client theorems of `Results` modules
+  (`wp_newClientDist`, `wp_newMaintenanceClientDist`, `v3.maintenance.wp_Status`, `wp_RunMaint_of`) and five internal lemmas; for the
+  four, coordinator-E: the approval holds and they need no further sign-off (#91, 7982283725, 7982292290, 7982297176).
 
 ## 2026-12-23: the client port table names the embedded `AuthAdmin`'s specs (the move to Perennial `88778abb3`; branch `p2-perennial/2026-12-22`)
 
