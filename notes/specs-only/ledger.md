@@ -66905,3 +66905,17 @@ trailer. SnapshotRewindLinked relates the truncated file to the digest and
 the input expected by bbolt, given the hash operations' contracts. These
 lemmas cover the individual calls. The enclosing methods and the transport's
 successful termination still need proofs. No registration or trust changes.
+
+### 2026-12-23, #102 item 2, preparing the snapshot save method
+
+The generated snapshot package contains SaveWithVersion and hasChecksum.
+The initializer and hasChecksum proofs use the signed remainder on int64.
+SaveWithVersion needs the original name of the logger and a proof that
+the named clone fits the bound in clientCfgOk. NewNop and Logger.Named
+now also expose that information for a fresh logger. Their original
+contracts still hold.
+
+The copy and sync proofs retain the error method on failure for the
+caller's fmt.Errorf with %w. SnapshotCleanupLinked proves removal when
+the part file still exists. This change introduces no workload or stream
+registration. The enclosing method remains separate.
