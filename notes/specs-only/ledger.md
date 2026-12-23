@@ -66500,3 +66500,34 @@ prefix on the next read if there were no new reader puts through that read.
 The caller still has to establish these history conditions. The session
 proof covers context and TTL. Session.Close remains open. These are
 library results. They do not run or change a workload.
+
+### 2026-12-23, #102 item 2, snapshot transfer and restore
+
+The data frame that finishes a database and the checksum frame both report
+zero remaining bytes. SnapshotTransferLinked tracks the measured stream
+through each read and send. The checksum follows the loop exit. The complete
+file has 32 extra bytes and truncation leaves exactly the bbolt image.
+The digest is a parameter with 32-byte output.
+
+SnapshotCodecLinked retains both unknown-field lists. It proves the codec
+and uses the existing stream contracts conditionally. The current wire tree
+omits those fields. No registration or tree store is assumed for this method.
+SnapshotDeliveryLinked uses the stream's lower bound and receive token to
+identify the prefix before each response. The client allocates the pipe before
+the first receive, so this link uses a fixed byte bound. A nil save appends
+the blob exactly. A failed save can have transferred the entire blob.
+Closing passes the original error to CloseWithError. The pipe contract does
+not force a racing reader to observe that particular error.
+
+SnapshotRestoreLinked proves truncation of an exact copy and the bbolt
+open precondition given the time receipt and mapping bound. The source
+comparison needs a separate copy without the checksum because fileHoldsM
+requires whole pages. The restore model covers membership and index changes
+without a revision bump. SnapshotHistoryLinked uses Tx.Bucket and
+Bucket.ForEach with a visitor that appends one entry per successful call.
+Both successful reads return the same ordered Key bucket, including
+tombstones. The full server and client loops, checksum computation, file
+copy, membership visitor and restore body still need proofs. In particular
+the current backend UnsafeForEach contract requires unchanged writer state
+from the visitor, while membership trimming deletes visited keys.
+No workload, trusted specification or registration changed.

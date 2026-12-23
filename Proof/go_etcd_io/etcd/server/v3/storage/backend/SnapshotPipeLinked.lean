@@ -8,6 +8,8 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotExactLinked
 public import Proof.io.PipeExactLinked
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotBytes
+import Proof.go_etcd_io.bbolt.MeasuredAlignment
 
 @[expose] public section
 
@@ -23,10 +25,6 @@ open io.PipeExact
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [HeapGS HasLC.hasLC GF] [go.Semantics]
 variable [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
-
-/-- The promise on the offered bytes once they reach the reserved length. -/
-abbrev image (D : Data) (T : Nat) (bs : List w8) : Prop :=
-  boltImage bs D ∧ boltImageLe bs T
 
 /-- The reader's share after it has measured the snapshot. -/
 abbrev deposit (sp : Loc) (D : Data) (γ : GName) (T : Nat) : IProp GF :=
@@ -48,6 +46,18 @@ def forReader (sp pr : Loc) (D : Data) (γ : GName) (T size : Nat) (π : Names) 
   iprop(measuredShare sp D γ (1 : Qp).half T size ∗
     io.readerStream r (reader π R size (image D T)) (fun _ => http.errStrOk) ∗
     (R ={⊤}=∗ reader π R size (image D T) [] ∗ io.rcCloseOk (GoInterface.ok r)))
+
+omit [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] in
+theorem reader_aligned (sp pr : Loc) (D : Data) (γ : GName) (T size : Nat) (π : io.PipeExact.Names) :
+    forReader (GF := GF) sp pr D γ T size π ⊢
+      forReader sp pr D γ T size π ∗ ⌜size % 4096 = 0⌝ := by
+  unfold forReader measuredShare
+  iintro ⟨⟨%tx, %γd, Ha, Hg, Hl, Hm, Hle⟩, Hrest⟩
+  ihave ⟨Hm, %hs⟩ := bbolt.Tx.Size.specExact.measured.aligned tx size _ $$ Hm
+  iframe %hs
+  isplitl [Ha Hg Hl Hm Hle]
+  · iexists tx, γd; iframe Ha Hg Hl Hm Hle
+  iexact Hrest
 
 /-- Connect the measured shares to the concrete ends of the newly allocated pipe. -/
 theorem wp_measured (sp : Loc) (D : Data) (γ : GName) (T size : Nat) (hs : 0 < size) :
@@ -109,24 +119,6 @@ theorem wp_ReadFull (sp pr : Loc) (D : Data) (γ : GName) (T size : Nat) (π : N
         b ↦* (ys ++ xs.drop ys.length) ∗ reader π (deposit sp D γ T) size (image D T) (bs ++ ys) }} :=
   io.PipeExact.wp_readFull pr π (deposit sp D γ T) size (image D T) http.errStrOk
     bs b xs eof ueof (by unfold bbolt.boltMaxMapSize at hsize; omega)
-
-omit [GooseSemantics] [GooseInterp] [GoGlobalContext] in
-/-- The handler adds to sent and subtracts it from total without overflow. At loop exit
-the bytes form the promised image, even on a short final read. -/
-theorem sent_step (D : Data) (T size : Nat) (bs ys : List w8) (total sent n : w64)
-    (htotal : sint.Z total = size) (hsent : sint.Z sent = bs.length) (hn : sint.Z n = ys.length)
-    (hbound : bs.length + ys.length ≤ size) (himage : size ≤ bs.length + ys.length → image D T (bs ++ ys)) :
-    sint.Z (sent + n) = (bs ++ ys).length ∧
-      sint.Z (total - (sent + n)) = ((size - (bs ++ ys).length : Nat) : Int) ∧
-      (sint.Z (total - (sent + n)) ≤ 0 → image D T (bs ++ ys)) := by
-  have hsum : sint.Z (sent + n) = (bs ++ ys).length := by
-    rw [List.length_append]; word
-  have hleft : sint.Z (total - (sent + n)) = ((size - (bs ++ ys).length : Nat) : Int) := by
-    rw [List.length_append] at hsum ⊢
-    word
-  refine ⟨hsum, hleft, fun h => himage ?_⟩
-  rw [List.length_append] at hleft
-  omega
 
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 

@@ -345,6 +345,7 @@ translate = [
   # Maintenance interface. Defragment, Status and HashKV dial the given endpoint on each call.
   "Client.Defragment", "Client.HashKV", "Client.Status", "Client.AlarmList", "Client.Dial",
   "maintenance.Defragment", "maintenance.HashKV", "maintenance.Status", "maintenance.AlarmList",
+  "maintenance.save", "maintenance.logAndCloseWithError",
   "retryMaintenanceClient.Defragment", "retryMaintenanceClient.HashKV", "retryMaintenanceClient.Status", "retryMaintenanceClient.Alarm",
   # #101 item 10 (the moveLeader workload): MoveLeader, through the same three layers
   "Client.MoveLeader", "maintenance.MoveLeader", "retryMaintenanceClient.MoveLeader",
