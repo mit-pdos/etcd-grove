@@ -99,7 +99,7 @@ returns before allocating the two contests. In the distinct-ID branch both
 sessions race on each prefix. Each successful handoff checks both fences
 before releasing its own claim. If both sessions succeed, the first lease
 also drives the lock and election RPC checks before deferred cleanup. -/
-theorem wp_RunLocks_of_close [π : NetProtoGS] (Γ : DistView) (γ : KMNames)
+theorem RunLocks.wp_proofSessions [π : NetProtoGS] (Γ : DistView) (γ : KMNames)
     (eps : GoSlice) (addrs : List GoString) (V : WEnv GF)
     (Htb : threadBound GF ≤ 2 ^ 30) (hpl : plainEndpoints addrs) (hne : addrs ≠ [])
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
@@ -335,7 +335,7 @@ theorem wp_RunLocks :
     iexists σ.changes
     iframe Hlb
     ipureintro; rw [hc]; decide
-  iapply wp_RunLocks_of_close Γ γ eps addrs (Classical.choice hV) htb hpl hpl.1 hAs
+  iapply RunLocks.wp_proofSessions Γ γ eps addrs (Classical.choice hV) htb hpl hpl.1 hAs
     ha hl hi Hγ.1 contestKey Hγ.2 (fun _ => Or.inl) (fun _ => Or.inr)
     (wp_locksClose Γ γ addrs ha hl Hγ.1 Hγ.2 hAs) $$ [Hlt] HΦ
   iframe Hlt
