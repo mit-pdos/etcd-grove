@@ -29,7 +29,7 @@ deployment_memberIDs: membership_NewMember+One
 deployment_RaftIdOk:
 deployment_IdsOk: deployment_memberIDs deployment_grantsLeases deployment_RaftIdOk
 # the check
-deployment_WellFormed: deployment_nameOk deployment_kindNames deployment_boundsOk deployment_AddrOk deployment_NodeCount deployment_IdsOk deployment_compatible deployment_NeedsAuth =_root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof
+deployment_WellFormed: deployment_nameOk deployment_kindNames deployment_boundsOk deployment_AddrOk deployment_NodeCount deployment_IdsOk deployment_compatible deployment_NeedsAuth =(_root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof _root_.Perennial.EtcdGrove.fs.FileMode.String.wp_proof)
 # the dispatch's accessors (N7-kv)
 deployment_Deployment__Endpoints:
 deployment_Deployment__HealthEndpoints:
