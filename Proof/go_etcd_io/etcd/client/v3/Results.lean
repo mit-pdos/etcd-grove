@@ -964,7 +964,7 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   iclear Hr
   rw [show (pbPutRequestU (GF := GF)).recv r o = putReqRecvU r o from rfl]
   ihave #Hr := putReqRecvU_isU r o $$ Hrq
-  ihave #HrH := putReqRecvU_ufValid r o $$ Hrq
+  ihave #HrH := putReqRecvU_marshalOk r o $$ Hrq
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -1405,7 +1405,7 @@ theorem etcd_deleteHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   iclear Hr
   rw [show (pbDeleteRangeRequestU (GF := GF)).recv r o = delRangeReqRecvU r o from rfl]
   ihave #Hr := delRangeReqRecvU_isU r o $$ Hrq
-  ihave #HrH := delRangeReqRecvU_hiddenOk r o $$ Hrq
+  ihave #HrH := delRangeReqRecvU_marshalOk r o $$ Hrq
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -1554,7 +1554,7 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
   rw [show (pbCompactionRequestU (GF := GF)).recvOwn r o = compactReqRecvOwnU r o from rfl]
   icases compactReqRecvOwnU_own r o $$ Hown with ⟨%req, Hreq, %Ho⟩
-  subst Ho
+  obtain ⟨rfl, -, Hsz⟩ := Ho
   iunfold etcdCompactSpec, etcdCompactSpecW at Hspec
   icases Hspec with ⟨%Hpre, #Hrv, Hk⟩
   obtain ⟨Hr1, Hph⟩ := Hpre
@@ -1615,7 +1615,7 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       unfold compactReqIs
       iexists req
       iframe Hreq
-      ipureintro; exact ⟨rfl, Hph⟩
+      ipureintro; exact ⟨rfl, Hph, v3rpc.reqSize_of_grpc Hsz⟩
     inext
     iintro %resp %err ⟨Hlt, Hlg, Hrd, Hsr, Hout⟩
     irevert Hsr; rw [mvcc.api.revRd_false]; iintro Hsr

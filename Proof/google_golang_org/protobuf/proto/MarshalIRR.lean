@@ -1,9 +1,9 @@
 /-
-`proto.Marshal` of an `*etcdserverpb.InternalRaftRequest`: `proto.MarshalIRR.spec` from the narrowed trust
-boundary `proto.MarshalIRR.coreOk` (`MarshalIRRCore.lean`: the error is a fresh `*pbcodec.Error` with the
-model's invalid-UTF-8 message) and `pbcodec`'s translated `Error` (`models_lab.pbcodec.Error.Error.spec`).
-The error arm's facts of the error's tree are of that one leaf (etcd-grove#94 pinE, 2026-12-16; until then
-this theorem was the axiom).
+`proto.Marshal` of an `*etcdserverpb.InternalRaftRequest`: `proto.MarshalIRR.spec` from what the translated codec gives
+(`proto.MarshalIRR.coreSpec`, `MarshalIRRCore.lean`: the error is a `*pbcodec.Error` with the model's invalid-UTF-8 message;
+proved in `MarshalIRRCodec.lean`, passed by the `Link` as `proto.MarshalIRR.core_law_holds`) and `pbcodec`'s translated `Error`
+(`models_lab.pbcodec.Error.Error.spec`). The error arm's facts of the error's tree are of that one leaf (etcd-grove#94 pinE,
+2026-12-16). An axiom until then, and over the axiom `proto.MarshalIRR.coreOk` until 2026-12-23 (#91).
 -/
 module
 
@@ -23,17 +23,17 @@ open Iris Iris.BI Iris.ProofMode
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
-theorem proto.MarshalIRR.wp_proof [_root_.Perennial.google_golang_org.protobuf.proto.Assumptions]
-    [_root_.Perennial.errors.Assumptions]
+theorem proto.MarshalIRR.wp_proof [_root_.Perennial.errors.Assumptions]
+    (hcore : proto.MarshalIRR.coreSpec (GF := GF) (hG := hG))
     (wp_Error : models_lab.pbcodec.Error.Error.spec (GF := GF) (hG := hG)) :
     proto.MarshalIRR.spec (GF := GF) (hG := hG) := by
-  intro p c rq hr hrq hdepth
-  iintro %Φ Hpre HΦ
-  iapply (proto.MarshalIRR.coreOk p c rq hr hrq hdepth) $$ Hpre
+  intro p c rq hr hrq hdepth hsz
+  iintro %Φ ⟨Hp, Hctx, Hc⟩ HΦ
+  iapply (hcore p c rq hr hrq hdepth hsz) $$ [$Hp $Hctx $Hc]
   inext
   iintro %d %err Hor
   iapply HΦ

@@ -48,8 +48,6 @@ opaque Perennial.encoding.gob.init.«1».impl
 opaque Perennial.encoding.gob.init.«2».impl
 opaque Perennial.encoding.gob.wireBytes
 opaque Perennial.encoding.gob.wireFits
-opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
-opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl

@@ -210,7 +210,7 @@ theorem lin_opAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : VO
 
 /-- A range `Gen` returns is a read of the store. -/
 theorem isWriteK_range (x : VIn G) (hk : x.1.kind = W64 0) : isWriteK x.1 = false := by
-  have hw : WorkIn x.1 := x.2.1.1.2.2.2.2.2.1
+  have hw : WorkIn x.1 := x.2.1.2.2.2.2.2.1
   simp [isWriteK, hk, hw]
 
 /-- **A read's update** (see the file header): `lin` is opened at `gstOf σ` and committed there (a read

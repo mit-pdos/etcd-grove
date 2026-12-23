@@ -31,6 +31,7 @@ public import Proof.go_etcd_io.etcd.client.v3.AuthnSpec
 public import Proof.go_etcd_io.etcd.client.v3.ServeLaws
 public import Proof.go_etcd_io.etcd.client.v3.GrpcTys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthnErrDesc
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ReqSizeGrpc
 
 @[expose] public section
 
@@ -128,7 +129,7 @@ theorem etcd_authenticateHandlerOkMdP [ExtSemantics clockExt] [ClockSemOk] [HasE
   iunfold etcdAuthenticateSpecPMd, etcdAuthenticateSpecWPMd at Hspec
   imod Hspec with ⟨%c, #Hc, #HΨe, Hspec⟩
   simp only [pbAuthenticateRequest]
-  icases Hr with ⟨%Hrn, #HN⟩
+  icases Hr with ⟨%Hrn, #HN, %Hsz⟩
   iunfold authnSlot at Hslot
   icases Hslot with ⟨Hlt, Hlg, Hrr, Hrd⟩
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
@@ -144,7 +145,7 @@ theorem etcd_authenticateHandlerOkMdP [ExtSemantics clockExt] [ClockSemOk] [HasE
     iapply (server_authenticate_on s E ρ γr γa ci cd ast r m.1 m.2 [] c hγa)
       $$ [Hpw' Hlt' Hlg' Hrr' Hrd']
     · iframe Hpw' Hlt' Hlg' Hrr' Hrd'; iframe #
-      ipureintro; exact Hrn
+      ipureintro; exact ⟨Hrn, v3rpc.reqSize_of_grpc Hsz⟩
     inext
     iintro %resp %err ⟨Hlt', Hlg', Hrr', Hrd', ⟨%pw', Hpw', -⟩, #HaE, #HlF, Hout⟩
     iapply HΨ'

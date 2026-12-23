@@ -49,7 +49,10 @@ for the other Auth entry points (`EtcdServer.UserAdd.spec`); the outcome: the ha
 before any proposal (`nil`, the error, one the gRPC layer takes, `applyErrIs`, and `P` back), or
 `authEntryOut`. The request is owned as the codec's content (`EtcdPb.authUserChangePasswordReqOwnC`, 2026-12-23, #91): the server writes
 its password fields, then freezes it for the proposal; its hidden cells go to protobuf's invariant, which
-`proto.MarshalIRR` needs, since `Marshal` writes the size cache. -/
+`proto.MarshalIRR` needs, since `Marshal` writes the size cache.
+The request's encoded size is below `EtcdPb.reqSizeMax` (2026-12-23, #91): a real restriction, not a vacuous one. `Marshal`
+allocates that size, and Go's `make` panics from `2 ^ 48` bytes on; this says nothing about a call with a larger request, which
+Go accepts. It excludes no request that arrives through gRPC (`grpcMsgMax`). -/
 abbrev EtcdServer.UserChangePassword.spec : Prop :=
   ∀ (s : Loc) (ctx : GoInterfaceOk) (ast : GoInterfaceOk) (r : Loc) (name pw hpw : GoString)
     (P : IProp GF) (Q : Loc → GoInterface → IProp GF),
@@ -57,7 +60,8 @@ abbrev EtcdServer.UserChangePassword.spec : Prop :=
       structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
       bcryptCostOk ast ∗
       (∃ c, EtcdPb.authUserChangePasswordReqOwnC r c ∗
-        ⌜c.name = name ∧ c.password = pw ∧ c.hashedPassword = hpw⌝) ∗
+        ⌜c.name = name ∧ c.password = pw ∧ c.hashedPassword = hpw ∧
+          EtcdPb.authUserChangePasswordReqSize c < EtcdPb.reqSizeMax⌝) ∗
       P ∗
       □ (∀ m : apply.ChangePasswordModel, ⌜changePwProposed name pw hpw m⌝ →
           authRaftOk s ctx (irrUserChangePassword m) etcdserverpb.AuthUserChangePasswordResponse.ty

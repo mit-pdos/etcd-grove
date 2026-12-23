@@ -50,9 +50,11 @@ Why faithful (protobuf-go v1.36.12, the fork's `authpb` at the etcd pin 8c28a429
   `nonissues/etcd-auth-putuser-invalid-utf8-role.md`). Nothing else fails: no required fields
   (proto3), the only nested message (`Options`) is checked against its own size
   (`codec_field.go:163-173`), which Marshal has just recomputed and which only protobuf-go writes
-  (the next item); the top-level size only sizes the buffer (an `int` the code could wrap only for
-  an encoding of `2^63` bytes, which no memory holds: the model's allocation never fails, so any
-  such run ends in Go's out-of-memory exit, never a wrong result).
+  (the next item).
+- **the gap (#91): false of Go at an encoding of `2^48` bytes or more.** The computed size is the length of a `make`, and
+  Go's `make` panics from `2^48` on; this triple promises a return and has no size premise. Memory does not exclude it: a
+  shared role is encoded once per reference (`examples/axiomcx/marshaluserbig`). etcd marshals only users it stores, far
+  smaller. To be closed by a size premise, or by proving this axiom, in the next landing (`notes/axiom-review/marshalirr-size/`).
 - the writes: `User.ProtoReflect` stores the message info in the top message's `state` (once,
   atomically), and the `Size` pass stores `size + 1` (or `0` past `2^31 - 2`) in the size cache of
   the top message and of the `Options` (`internal/impl/encode.go:63-125`, `atomic.StoreInt32`); the

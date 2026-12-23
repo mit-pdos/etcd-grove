@@ -14,9 +14,9 @@ not compiled, unless a row says it is done.
 - **Two axioms were wrong about memory**: `proto.Size.wp_proof` and `proto.MarshalIRR.coreOk`. The body stores `sizeCache`
   cells the precondition does not own. Closed programs call both; none is known to go wrong because of it. The first is
   retired by this branch (`p2-protosize/2026-12-23`); the second is repaired by `p2-marshalirr/2026-12-23`.
-- **Three axioms are still false at an encoding of 2^48 bytes or more**: `proto.MarshalIRR.coreOk`, `proto.MarshalUser.wp_proof` and
-  `proto.MarshalRole.wp_proof` promise a return with no premise on the size, and Go's `Marshal` panics. coordinator-E approved landing
-  `p2-marshalirr/2026-12-23` with this open (#91 7988607820); the landing that retires `MarshalIRR`'s axiom closes it for all three.
+- **Two axioms are still false at an encoding of 2^48 bytes or more**: `proto.MarshalUser.wp_proof` and `proto.MarshalRole.wp_proof` promise a return with no premise on the size, and Go's `Marshal` panics. coordinator-E approved landing
+  `p2-marshalirr/2026-12-23` with this open (#91 7988607820); the third, `proto.MarshalIRR.coreOk`, is retired
+  with a size premise by `p2-marshalb/2026-12-23` ([marshalirr-size](marshalirr-size/README.md)); a second landing closes the two.
 - **Four rows allow an argument on which the body is stuck**: `http.URLStringAny_ok`, `fmt.ErrorfStrs`,
   `cache.wp_Errorf_setArgs`, `appslisters.wp_Errorf_labelArgs`. No closed program was found that passes one; no closed theorem
   rests on the last two.
@@ -38,7 +38,7 @@ duplicate is not counted).
 | Axiom | Closed theorems | Verdict | How known | Fix |
 |---|---|---|---|---|
 | `proto.Size` | 8 | **Wrong footprint.** The `RangeResponse` and `TxnResponse` clauses do not own the size caches the body stores, nor `unknownFields`; the `PutRequest` clause had the cache, not `unknownFields`. Called at `txn/util.go:35,43,75,86`, `v3_server.go:271`, `txn/put.go:33`, `txn/txn.go:171` | **Lean** for `RangeResponse`; the others read | **done**, F1 |
-| `proto.MarshalIRR.coreOk` | 8 | **Was wrong for three causes.** (1) The precondition did not own the size caches the body stores at every level and reads back. (2) It allowed unknown fields that encode one of the request's own fields, which change what is decoded ([request-unknown-known-field](request-unknown-known-field.md)). `p2-marshalirr/2026-12-23` repairs both: the precondition is the codec's frozen request. (3) An encoding of 2^48 bytes or more: `Marshal` panics, and nothing bounds the size. **Still false.** Called at `v3_server.go:1097` | (1) **Lean** for the top-level cache of an empty request, nested levels read; (2) Go, `examples/axiomcx/unknownknownfield`; (3) Go, `examples/axiomcx/marshaluserbig` | (1), (2) **done**; (3) F2, next landing |
+| `proto.MarshalIRR.coreOk` | 8 | **Was wrong for three causes.** (1) The precondition did not own the size caches the body stores at every level and reads back. (2) It allowed unknown fields that encode one of the request's own fields, which change what is decoded ([request-unknown-known-field](request-unknown-known-field.md)). `p2-marshalirr/2026-12-23` repairs both: the precondition is the codec's frozen request. (3) An encoding of 2^48 bytes or more: `Marshal` panics, and nothing bounds the size; **retired**: proved from the translated codec, below 2^48 (`p2-marshalb/2026-12-23`). Called at `v3_server.go:1097` | (1) **Lean** for the top-level cache of an empty request, nested levels read; (2) Go, `examples/axiomcx/unknownknownfield`; (3) Go, `examples/axiomcx/marshaluserbig` | (1), (2) **done**; (3) **done**, by the proof |
 | `http.URLStringAny_ok` | 8 | Allows a URL whose `User'` points at unallocated memory, or `net/url` not initialized. Not reachable: no URL literal sets `User` (`embed/config.go:524-527,1275,1285`, `srv.go:113`) | read | F3 |
 | `proto.Marshal`, `proto.Unmarshal` | 9: the 8, `mvccfull_robust` | None found. The encoders are `opaque`, so the wire results were not compared with the code | read | - |
 | `grpc.Server.Serve` | 9: the 8 less `etcd_restart_robust_single_process`; `grpcdriver_robust`, `quepaxa_robust` | Names no `isPkgInit grpc`, reflect or clock extension | read | F4 |
@@ -78,7 +78,7 @@ duplicate is not counted).
 In [translated-bodies/](translated-bodies/), each with its compiler output (`.out`); compiled at Perennial `5aeb94c0a`. They are
 not modules of the tree, since each uses an axiom that is or will be gone. To check one, `lake env lean FILE` at a commit that still
 has its axiom, after building its imports (`ProtoSizeFootprint.lean`: before `00afbb0ac60`; `ProtoMarshalIRRFootprint.lean` compiles at
-`7be124628ad` too). Each proves two triples about one program from one starting state, one from
+`7be124628ad` too; its axiom is gone since `p2-marshalb/2026-12-23`). Each proves two triples about one program from one starting state, one from
 the axiom, one over the translated body.
 
 | File | Program | From the axiom | From the body |

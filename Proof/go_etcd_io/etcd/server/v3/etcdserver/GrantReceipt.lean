@@ -96,9 +96,11 @@ theorem grantReceipt_of_pub (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (on : 
       ⌜e.typ = W32 0 ∧ e.data ≠ [] ∧ apply.irrDecode e.data = some (apply.withHeader (irrLeaseGrant id ttl) hm)⌝ ∗
       leasePublished E (kvLeases ρ.kv (L ++ [e])) (L ++ [e])) $$ []
   · cases on
-    · iunfold pubAfterM at Hpub; iexact Hpub
     · iunfold pubAfterM at Hpub
-      icases Hpub with ⟨%e, #HB, %he, -, #Hls⟩
+      icases Hpub with ⟨%e, #HB, %he, #Hls, -⟩
+      iexists e; iframe HB Hls; ipureintro; exact he
+    · iunfold pubAfterM at Hpub
+      icases Hpub with ⟨%e, #HB, %he, -, #Hls, -⟩
       iexists e; iframe HB Hls; ipureintro; exact he
   imod kv_log_plain_on ρ.raft ρ.kv (L ++ [e]) $$ Hkv Hr HB with %hp
   imod kv_grantLog_nodup_on ρ.raft ρ.kv (L ++ [e]) $$ Hkv Hr HB with %hn

@@ -10,6 +10,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Main
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MainReady
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.WellFormed
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__Endpoints
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment__HealthEndpoints
 
 @[expose] public section
 
@@ -34,6 +35,7 @@ variable [package_sem : client.Assumptions]
 theorem MainDeployment.wp_proofKv (OP : List GoString → List GoString → w64 → IProp GF)
     (hWF : WellFormed.spec (GF := GF) (hG := hG))
     (hEp : Deployment.Endpoints.spec (GF := GF) (hG := hG))
+    (hHep : Deployment.HealthEndpoints.spec (GF := GF) (hG := hG))
     (hMR : MainReady.specKv (GF := GF) (hG := hG) OP) :
     MainDeployment.specKv (GF := GF) (hG := hG) OP := by
   intro v d j ready
@@ -89,9 +91,17 @@ theorem MainDeployment.wp_proofKv (OP : List GoString → List GoString → w64 
     simp only [h0, hjn', and_self, ↓reduceIte]
     wp_apply (wp_load_slice_index v.Nodes' (sint.Z j) ss DFrac.discard s h0) $$ [] as -
     · iframe #; ipureintro; exact hs
+    wp_method_call
+    wp_call
+    wp_auto
+    wp_apply (hHep v d) as %heps Hheps
+    · iframe #
+    iapply fupd_wp
+    imod ownSlice_persist _ _ _ $$ Hheps with #Hheps
+    imodintro
     have hk : w.kind = W64 0 := hkv w (List.mem_of_getElem? hw)
     rw [orchShare_eq OP d j w ns h0 hw hns]
-    wp_apply (hMR w eps s (d.members.map Member.client) ns ready) $$ [Hsh] as %r -
+    wp_apply (hMR w eps s heps (d.members.map Member.client) ns (d.members.map Member.health) ready) $$ [Hsh] as %r -
     · iframe #
       iframe
       ipureintro; exact hk
@@ -116,6 +126,7 @@ set_option maxHeartbeats 800000 in
 theorem MainDeployment.wp_proof
     (hWF : WellFormed.spec (GF := GF) (hG := hG))
     (hEp : Deployment.Endpoints.spec (GF := GF) (hG := hG))
+    (hHep : Deployment.HealthEndpoints.spec (GF := GF) (hG := hG))
     (hMR : MainReady.spec (GF := GF) (hG := hG)) :
     MainDeployment.spec (GF := GF) (hG := hG) := by
   intro π ρ errA fmtA rpcA v d j ready
@@ -171,8 +182,16 @@ theorem MainDeployment.wp_proof
     simp only [h0, hjn', and_self, ↓reduceIte]
     wp_apply (wp_load_slice_index v.Nodes' (sint.Z j) ss DFrac.discard s h0) $$ [] as -
     · iframe #; ipureintro; exact hs
+    wp_method_call
+    wp_call
+    wp_auto
+    wp_apply (hHep v d) as %heps Hheps
+    · iframe #
+    iapply fupd_wp
+    imod ownSlice_persist _ _ _ $$ Hheps with #Hheps
+    imodintro
     rw [orchShareF_eq d j w ns h0 hw hns]
-    wp_apply (hMR w eps s (d.members.map Member.client) ns ready) $$ [Htok Hsh] as %r -
+    wp_apply (hMR w eps s heps (d.members.map Member.client) ns (d.members.map Member.health) ready) $$ [Htok Hsh] as %r -
     · iframe #
       iframe
       ipureintro

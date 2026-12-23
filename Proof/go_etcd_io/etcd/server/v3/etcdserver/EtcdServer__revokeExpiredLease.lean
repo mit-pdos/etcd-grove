@@ -140,7 +140,20 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
       unfold rqSmall at hs; rw [Hk] at hs; exact hs
     exact (apply.rqOk_leaseRevoke _ _ _ Hk).2 ⟨hlm, Hrk, hput.1, hput.2⟩
   ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with leaseRevoke := some ⟨lid, []⟩, leaseRevokeClaim := claim } _ rq
-    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl $$ [«$a1»]
+    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl (by
+      -- two numbers: at most 11 and 12 bytes, and the sub-message's tag and length
+      have h1 : varintSize (uint.nat lid) ≤ 9 + 1 :=
+        varintSize_le_of_lt128 9 _ (Nat.lt_of_lt_of_le (BitVec.isLt lid) (by decide))
+      have h2 : varintSize (uint.nat claim) ≤ 9 + 1 :=
+        varintSize_le_of_lt128 9 _ (Nat.lt_of_lt_of_le (BitVec.isLt claim) (by decide))
+      have h3 : EtcdPb.leaseRevokeReqSize ⟨lid, []⟩ < 2 ^ 10 := by
+        unfold EtcdPb.leaseRevokeReqSize; simp only [List.length_nil]; split <;> omega
+      have h4 := EtcdPb.varintSize_le_nine (Nat.lt_trans h3 (by decide))
+      unfold EtcdPb.irrSizeOk EtcdPb.irrHdrRoom EtcdPb.irrSize
+      simp only [EtcdPb.irrEmpty, Option.map_none, Option.map_some, EtcdPb.optLenSizeT, List.length_nil,
+        EtcdPb.varSize, ite_true]
+      dsimp only [EtcdPb.irrWLeaseRevoke, Option.map]
+      split <;> omega) $$ [«$a1»]
   · iframe «$a1»
     isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
     simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]

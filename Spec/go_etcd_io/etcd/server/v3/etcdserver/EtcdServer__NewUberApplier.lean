@@ -49,7 +49,7 @@ abbrev EtcdServer.NewUberApplier.spec : Prop :=
       srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ fg ∗ isFeatureGate fg ∗
       srvCfgFieldAddr s go!"QuotaBackendBytes" ↦□ quota ∗
       srvCfgFieldAddr s go!"WarningApplyDuration" ↦□ wad ∗
-      isAlarmStore a ∗ apply.alarmGetIs a T z ∗ T }}
+      isAlarmStore a (· = []) ∗ apply.alarmGetIs a T z ∗ T }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"NewUberApplier")) (Val #()))
   {{ (ua : GoInterface), RET #ua; srvBeAddr s ↦{dq} be ∗ T ∗ ∃ (p : Loc)
         (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions),

@@ -40,26 +40,22 @@ def cachePutM (k v : GoString) : InM :=
 /-- A reader's input is one `Gen` may return. -/
 theorem genIn_cacheRange {k : GoString} (hk : k ∈ wksL) : GenIn (cacheRangeM k) := by
   have e : (cacheRangeM k).kind = W64 0 := rfl
-  refine ⟨⟨?_, ?_, fun _ => ⟨hk, Or.inl rfl, ?_⟩, ?_, ?_, ⟨?_, ?_, ?_⟩, ?_⟩, ?_⟩
+  refine ⟨?_, ?_, fun _ => ⟨hk, Or.inl rfl, ?_⟩, ?_, ?_, ⟨?_, ?_, ?_⟩, ?_⟩
   · rw [e]; decide
   · rw [e]; decide
   · show optOkG ⟨W64 0, W64 0, W64 0, false⟩
-    unfold optOkG sortNoneLimitL; simp
+    unfold optOkG; simp
   · intro h; rw [e] at h; exact absurd h (by decide)
   · intro h; rw [e] at h; exact absurd h (by decide)
   · simp [allRefs, cacheRangeM]
   · simp [sizeIn, cacheRangeM]
   · simp [putKeys, cacheRangeM]
   · intro h; rw [e] at h; exact absurd h (by decide)
-  · unfold liveBugShapeL
-    rw [ite_eq_left e]
-    show sortNoneLimitL ⟨W64 0, W64 0, W64 0, false⟩ = false
-    unfold sortNoneLimitL; simp
 
 /-- A writer's input of a workload key and value is one `Gen` may return. -/
 theorem genIn_cachePut {k v : GoString} (hk : k ∈ wksL) (hv : v ∈ valsL) : GenIn (cachePutM k v) := by
   have e : (cachePutM k v).kind = W64 1 := rfl
-  refine ⟨⟨?_, ?_, ?_, fun _ => ⟨hk, ?_⟩, ?_, ⟨?_, ?_, ?_⟩, ?_⟩, ?_⟩
+  refine ⟨?_, ?_, ?_, fun _ => ⟨hk, ?_⟩, ?_, ⟨?_, ?_, ?_⟩, ?_⟩
   · rw [e]; decide
   · rw [e]; decide
   · intro h; rw [e] at h; exact absurd h (by decide)
@@ -74,8 +70,6 @@ theorem genIn_cachePut {k v : GoString} (hk : k ∈ wksL) (hv : v ∈ valsL) : G
     simp [putKeys, cachePutM] at hk'
     rw [hk']; exact hk
   · intro h; rw [e] at h; exact absurd h (by decide)
-  · unfold liveBugShapeL
-    rw [ite_eq_right (by rw [e]; decide), ite_eq_left (by rw [e]; decide)]
 
 end pure
 

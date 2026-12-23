@@ -28,9 +28,10 @@ import (
 // syscall.Getenv's Go model (models/syscall/model.go) and os.Getenv's real
 // body (translated). FsInit puts no condition on env: the semantics allows any
 // function, including ones no real envp produces, so a theorem over every env
-// covers every real one (GODEBUG apart: the runtime's settings, e.g.
-// crypto/fips140's, are read without Getenv and have their own opaque values and
-// premises, crypto.fips140.godebugFips140); a statement names a condition on a key as a premise
+// covers every real one (GODEBUG apart: the runtime's settings are read without
+// Getenv; e.g. crypto/fips140's has its own opaque value and premise,
+// crypto.fips140.godebugFips140, while net/url's two are read from env by
+// internal/godebug's Go model, models/internal/godebug); a statement names a condition on a key as a premise
 // on the machine's initial state, (extLocal Fs.fsExt σ.world).env K.
 //
 // Allowed: any value for any key at launch. Excluded: a read returning

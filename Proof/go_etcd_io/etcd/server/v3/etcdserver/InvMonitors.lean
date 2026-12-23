@@ -146,14 +146,16 @@ never written after), its `Name` and its `ClientURLs` slice with the slice's str
 request (`ClusterMemberAttrSetRequest`, whose `ClientUrls` shares the slice) and its log lines read;
 (fmt stage 1, 2026-11-24) at most `etcdURLCountMax` strings of at most `etcdURLLenMax` bytes each
 (`NewServer`'s `etcdURLsFit` of its client URLs), which keeps `publishV3`'s `strings.Join` of them
-below `Join`'s length bound. -/
+below `Join`'s length bound; the name of less than `2 ^ 20` bytes (landing B1, 2026-12-23; `NewServer`'s premise on
+`cfg.Name`), which with the URLs' bound keeps the request `publishV3` proposes below `EtcdPb.reqSizeMax`. -/
 def srvAttrsRO (s : Loc) : IProp GF :=
   iprop(∃ (name : GoString) (sl : GoSlice) (urls : List GoString),
     structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.membership.Attributes go!"Name"
       (structFieldRef EtcdServer go!"attributes" s) ↦□ name ∗
     structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.membership.Attributes go!"ClientURLs"
       (structFieldRef EtcdServer go!"attributes" s) ↦□ sl ∗
-    sl ↦*□ urls ∗ ⌜urls.length ≤ etcdURLCountMax ∧ ∀ u ∈ urls, u.length ≤ etcdURLLenMax⌝)
+    sl ↦*□ urls ∗
+    ⌜name.length < 2 ^ 20 ∧ urls.length ≤ etcdURLCountMax ∧ ∀ u ∈ urls, u.length ≤ etcdURLLenMax⌝)
 
 instance srvAttrsRO_persistent (s : Loc) : Persistent (srvAttrsRO (GF := GF) s) := by
   unfold srvAttrsRO; infer_instance

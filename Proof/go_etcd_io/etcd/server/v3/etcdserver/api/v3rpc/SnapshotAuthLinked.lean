@@ -107,7 +107,7 @@ theorem v3rpc.AuthAdmin.isPermitted.wp_proofStream
     iunfold authInfoOpt at Ha
     rcases (Bool.eq_false_or_eq_true E.authMode.isOn).symm with hon | hon
     · -- auth off: the store's contract; no reason to give
-      icases Ha with (%Han | ⟨%user, %rev, #Hau⟩)
+      icases Ha with (%Han | ⟨%user, %rev, -, #Hau⟩)
       · subst Han
         (try wp_auto)
         wp_apply HAdmNil $$ [$HRD] as %err2 ⟨HRD, #Herr2, %Hoff, #Hv⟩
@@ -150,7 +150,7 @@ theorem v3rpc.AuthAdmin.isPermitted.wp_proofStream
       · iapply Hreqb; ipureintro; exact hon
       ihave #HAdmLb := isReqAuthBound_adminLb (GoInterface.ok ai) E.RD E.authMode ai rfl $$ HreqB
       ihave #Hz' := Hz $$ %hon
-      icases Ha with (%Han | ⟨%user, %rev, #Hau⟩)
+      icases Ha with (%Han | ⟨%user, %rev, -, #Hau⟩)
       · subst Han
         (try wp_auto)
         ihave #HAdmN := HAdmLb $$ %n %null %(none : Option go_etcd_io.etcd.server.v3.auth.AuthInfo)

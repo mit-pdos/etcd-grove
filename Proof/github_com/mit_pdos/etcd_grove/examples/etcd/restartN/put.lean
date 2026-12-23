@@ -138,6 +138,7 @@ theorem put.wp_proof
     { state' := zeroValDef, Key' := ks, Value' := vs, Lease' := W64 0, PrevKv' := false,
       IgnoreValue' := false, IgnoreLease' := false, unknownFields' := slice.nil,
       sizeCache' := W32 0 } (keyOf i) (valOf i) hkl rfl
+    (show 2 + 2 < 2 ^ 32 by decide)
   imod Ha $$ [«$a1»] with ⟨#Hr, #HrV⟩
   · isplitl [«$a1»]
     · iExactEq «$a1»

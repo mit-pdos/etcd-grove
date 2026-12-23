@@ -515,7 +515,7 @@ theorem EtcdServer.Txn.wp_proof
   iunfold txnReqFrozen at HrtF
   icases HrtF with ⟨#HrtU, %cr, #HrF, %hcr⟩
   ihave #Hrt := txn.txnRequestIsU_base r t $$ HrtU
-  obtain ⟨hkF, hTm, hTw⟩ := hcr
+  obtain ⟨⟨hkF, hTm, hTw⟩, hsz⟩ := hcr
   -- (no-mode N3 m5a) the store runs (every built server is `.on γa`)
   ihave %hEon0 := isServerReqM_authOn _ s E ρ $$ Hsrv
   ihave #PkgAuth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
@@ -722,7 +722,7 @@ theorem EtcdServer.Txn.wp_proof
       obtain ⟨tw, htq, Htw, Htz⟩ : ∃ tw, apply.txnOfC cr = tw ∧ tw.toModel = t ∧ tw.wireOk := ⟨_, rfl, hTm, hTw⟩
       subst Htw
       ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with txn := some cr } _ (irrTxn tw)
-        ⟨nofun, nofun, nofun, fun r h => by cases h; exact hkF, nofun, nofun⟩ (by rw [← htq]; rfl) $$ [«$a1»]
+        ⟨nofun, nofun, nofun, fun r h => by cases h; exact hkF, nofun, nofun⟩ (by rw [← htq]; rfl) (by irr_size hsz) $$ [«$a1»]
       · iframe «$a1»
         isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
         simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
@@ -936,7 +936,7 @@ theorem EtcdServer.Txn.wp_proof
       obtain ⟨tw, htq, Htw, Htz⟩ : ∃ tw, apply.txnOfC cr = tw ∧ tw.toModel = t ∧ tw.wireOk := ⟨_, rfl, hTm, hTw⟩
       subst Htw
       ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with txn := some cr } _ (irrTxn tw)
-        ⟨nofun, nofun, nofun, fun r h => by cases h; exact hkF, nofun, nofun⟩ (by rw [← htq]; rfl) $$ [«$a1»]
+        ⟨nofun, nofun, nofun, fun r h => by cases h; exact hkF, nofun, nofun⟩ (by rw [← htq]; rfl) (by irr_size hsz) $$ [«$a1»]
       · iframe «$a1»
         isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
         simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]

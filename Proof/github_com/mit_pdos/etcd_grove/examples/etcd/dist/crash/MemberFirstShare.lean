@@ -113,7 +113,7 @@ theorem memberFirst_of_share_law_holds [GoGlobalContext] [lctx : GoLocalContext]
   obtain ⟨-, -, -, -, hnames⟩ := Hd.members
   have hnl : m.name.length ≤ 200 := by
     have := hnames m (List.mem_of_getElem? hm); unfold typed.maxNameLen at this; exact this
-  have hgetD : d.members.getD i ⟨go!"", go!"", go!"", false⟩ = m := by
+  have hgetD : d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩ = m := by
     rw [List.getD_eq_getElem?_getD, hm]; rfl
   -- the member's id among the deployment's, whose prefixes are distinct: its store index is its log name
   have hidmem : d.ids.getD i (W64 0) ∈ d.ids := by

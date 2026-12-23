@@ -36,6 +36,7 @@ public import Proof.go_etcd_io.etcd.client.v3.credentials.Defs
 public import Proof.go_etcd_io.etcd.client.v3.InvLessor
 public import Perennial.Ghost.DGhostVar
 public import Proof.go_etcd_io.etcd.client.v3.InvWatcherCore
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateResponse
 
 @[expose] public section
@@ -78,7 +79,8 @@ def authenticateRepTree (t : GoString) : VTree :=
 
 /-- **A `*pb.AuthenticateRequest`** on the wire: the user's name and password; a decoded copy's
 `Password` the handler's own (`EtcdServer.Authenticate` clears it when it returns, the fix of
-CVE-2021-28235; C1's review, F1). -/
+CVE-2021-28235; C1's review, F1); its encoding below `grpcMsgMax`, the bound the sender proves for `Invoke`
+(landing B1 of #91). -/
 def pbAuthenticateRequest : ProtoMsg GF where
   ty := etcdserverpb.AuthenticateRequest.ty
   M := GoString × GoString
@@ -87,7 +89,8 @@ def pbAuthenticateRequest : ProtoMsg GF where
     ⌜req.Name' = m.1 ∧ req.Password' = m.2 ∧ req.unknownFields' = slice.nil⌝)
   wireLen m := m.1.length + m.2.length + wireSlack
   recv r m := iprop(⌜r ≠ null⌝ ∗
-    structFieldRef etcdserverpb.AuthenticateRequest go!"Name" r ↦□ m.1)
+    structFieldRef etcdserverpb.AuthenticateRequest go!"Name" r ↦□ m.1 ∗
+    ⌜EtcdPb.authenticateReqSize ⟨m.1, m.2, []⟩ < grpcMsgMax⌝)
   recv_persistent _ _ := inferInstance
   recvOwn r m := iprop(structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ m.2)
   blank l := iprop(l ↦ (zero_val etcdserverpb.AuthenticateRequest))

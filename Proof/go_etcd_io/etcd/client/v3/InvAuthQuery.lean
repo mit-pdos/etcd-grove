@@ -130,7 +130,7 @@ def pbAuthUserGetRequest : ProtoMsg GF where
   send p m := iprop(∃ v : etcdserverpb.AuthUserGetRequest, p ↦ v ∗
     ⌜m = ⟨v.Name', []⟩ ∧ v.unknownFields' = slice.nil⌝)
   wireLen := authUserGetReqSize
-  recv := authUserGetReqRoC
+  recv p m := iprop(authUserGetReqRoC p m ∗ ⌜authUserGetReqSize m < grpcMsgMax⌝)
   recv_persistent _ _ := inferInstance
   blank p := iprop(p ↦ (zero_val etcdserverpb.AuthUserGetRequest))
   own p := iprop(∃ v : etcdserverpb.AuthUserGetRequest, p ↦ v)
@@ -144,7 +144,7 @@ def pbAuthUserListRequest : ProtoMsg GF where
   send p m := iprop(∃ v : etcdserverpb.AuthUserListRequest, p ↦ v ∗
     ⌜m = ⟨[]⟩ ∧ v.unknownFields' = slice.nil⌝)
   wireLen := authUserListReqSize
-  recv := authUserListReqRoC
+  recv p m := iprop(authUserListReqRoC p m ∗ ⌜authUserListReqSize m < grpcMsgMax⌝)
   recv_persistent _ _ := inferInstance
   blank p := iprop(p ↦ (zero_val etcdserverpb.AuthUserListRequest))
   own p := iprop(∃ v : etcdserverpb.AuthUserListRequest, p ↦ v)
@@ -158,7 +158,7 @@ def pbAuthRoleGetRequest : ProtoMsg GF where
   send p m := iprop(∃ v : etcdserverpb.AuthRoleGetRequest, p ↦ v ∗
     ⌜m = ⟨v.Role', []⟩ ∧ v.unknownFields' = slice.nil⌝)
   wireLen := authRoleGetReqSize
-  recv := authRoleGetReqRoC
+  recv p m := iprop(authRoleGetReqRoC p m ∗ ⌜authRoleGetReqSize m < grpcMsgMax⌝)
   recv_persistent _ _ := inferInstance
   blank p := iprop(p ↦ (zero_val etcdserverpb.AuthRoleGetRequest))
   own p := iprop(∃ v : etcdserverpb.AuthRoleGetRequest, p ↦ v)
@@ -172,7 +172,7 @@ def pbAuthRoleListRequest : ProtoMsg GF where
   send p m := iprop(∃ v : etcdserverpb.AuthRoleListRequest, p ↦ v ∗
     ⌜m = ⟨[]⟩ ∧ v.unknownFields' = slice.nil⌝)
   wireLen := authRoleListReqSize
-  recv := authRoleListReqRoC
+  recv p m := iprop(authRoleListReqRoC p m ∗ ⌜authRoleListReqSize m < grpcMsgMax⌝)
   recv_persistent _ _ := inferInstance
   blank p := iprop(p ↦ (zero_val etcdserverpb.AuthRoleListRequest))
   own p := iprop(∃ v : etcdserverpb.AuthRoleListRequest, p ↦ v)
@@ -186,7 +186,7 @@ def pbAuthStatusRequest : ProtoMsg GF where
   send p m := iprop(∃ v : etcdserverpb.AuthStatusRequest, p ↦ v ∗
     ⌜m = ⟨[]⟩ ∧ v.unknownFields' = slice.nil⌝)
   wireLen := authStatusReqSize
-  recv := authStatusReqRoC
+  recv p m := iprop(authStatusReqRoC p m ∗ ⌜authStatusReqSize m < grpcMsgMax⌝)
   recv_persistent _ _ := inferInstance
   blank p := iprop(p ↦ (zero_val etcdserverpb.AuthStatusRequest))
   own p := iprop(∃ v : etcdserverpb.AuthStatusRequest, p ↦ v)

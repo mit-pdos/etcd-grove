@@ -25,13 +25,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.Assumptions]
 
-theorem alarmGetIs_empty (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG)) (a be : Loc) :
+theorem alarmGetIs_empty (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG)) (a be : Loc)
+    (PA : AlarmSet → Prop) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
-      isAlarmStore a ⊢ apply.alarmGetIs a (alarmEmpty a be) true := by
+      isAlarmStore a PA ⊢ apply.alarmGetIs a (alarmEmpty a be) true := by
   iintro ⟨#Hpkg, #Ha⟩
   iunfold apply.alarmGetIs
   iintro !> %at' %Φ !> HT HΦ
-  iapply hAG a at' (some (be, [])) $$ [HT] [HΦ]
+  iapply hAG a PA at' (some (be, [])) $$ [HT] [HΦ]
   · iframe #; iunfold alarmEmpty at HT; iexact HT
   inext
   iintro %sl ⟨HT, %ps, %l, Hsl, Hps, %Hl⟩
@@ -56,13 +57,13 @@ contract under `alarmSt a be S`, returning no alarm when `S` is empty (`z = deci
 returns all of `S`, so no `z = true` for a non-empty `S`). The general form of `alarmGetIs_empty`, for an
 uber-applier built over a store restored from a non-empty bucket. -/
 theorem alarmGetIs_st (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG)) (a be : Loc)
-    (S : AlarmSet) :
+    (S : AlarmSet) (PA : AlarmSet → Prop) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
-      isAlarmStore a ⊢ apply.alarmGetIs a (alarmSt a be S) (decide (S = [])) := by
+      isAlarmStore a PA ⊢ apply.alarmGetIs a (alarmSt a be S) (decide (S = [])) := by
   iintro ⟨#Hpkg, #Ha⟩
   iunfold apply.alarmGetIs
   iintro !> %at' %Φ !> HT HΦ
-  iapply hAG a at' (some (be, S)) $$ [HT] [HΦ]
+  iapply hAG a PA at' (some (be, S)) $$ [HT] [HΦ]
   · iframe #; iexact HT
   inext
   iintro %sl ⟨HT, %ps, %l, Hsl, Hps, %Hl⟩

@@ -1,0 +1,2 @@
+imports = ["!*", "go.etcd.io/etcd/client/pkg/v3/verify", "go.uber.org/zap"]
+translate = ["!*", "Config", "envVerifyValueStorageWAL", "VerifyIfEnabled"]

@@ -45,6 +45,8 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DeleteKeyLinked
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.ForEachEmptyLinked
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.ForEachSoleLinked
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.NewDefaultBackendLinked
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.OfflineFile
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.OfflineOpenLinked
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.WithMmapSize
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DbOpts

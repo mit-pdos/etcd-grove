@@ -1,7 +1,11 @@
 # Backup and restore in etcdutl (#102). Copy, trim and reset the consistent index.
 imports = ["!*", "context", "crypto/sha256", "fmt", "io", "os", "path/filepath", "reflect",
+  "go.etcd.io/etcd/client/pkg/v3/types", "go.etcd.io/etcd/server/v3/config", "go.etcd.io/etcd/server/v3/verify",
   "go.uber.org/zap", "go.etcd.io/etcd/client/pkg/v3/fileutil", "go.etcd.io/etcd/client/v3",
   "go.etcd.io/etcd/client/v3/snapshot", "go.etcd.io/etcd/server/v3/etcdserver/api/membership",
   "go.etcd.io/etcd/server/v3/etcdserver/cindex",
-  "go.etcd.io/etcd/server/v3/storage/backend", "go.etcd.io/etcd/server/v3/storage/schema"]
-translate = ["!*", "v3Manager", "v3Manager.Save", "v3Manager.saveDB", "v3Manager.updateCIndex", "v3Manager.copyAndVerifyDB", "v3Manager.outDbPath", "hasChecksum"]
+  "go.etcd.io/etcd/server/v3/storage/backend", "go.etcd.io/etcd/server/v3/storage/schema",
+  "encoding/json", "google.golang.org/protobuf/proto", "go.etcd.io/etcd/api/v3/etcdserverpb",
+  "go.etcd.io/etcd/server/v3/storage/wal", "go.etcd.io/etcd/server/v3/storage/wal/walpb",
+  "go.etcd.io/raft/v3", "go.etcd.io/raft/v3/raftpb"]
+translate = ["!*", "RestoreConfig", "v3Manager.Restore", "v3Manager", "v3Manager.Save", "v3Manager.saveDB", "v3Manager.saveWALAndSnap", "v3Manager.updateCIndex", "v3Manager.copyAndVerifyDB", "v3Manager.outDbPath", "hasChecksum"]

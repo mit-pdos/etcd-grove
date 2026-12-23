@@ -30,10 +30,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem EtcdServer.RoleGrantPermission.wp_proof : EtcdServer.RoleGrantPermission.spec (GF := GF) (hG := hG) := by
   intro s ctx r name w P Q
   wp_start as ⟨⟨%cr, #Hr, %hcr⟩, HP, #Hraft⟩
-  obtain ⟨rfl, rfl, hkf⟩ := hcr
+  obtain ⟨rfl, rfl, hkf, hsz⟩ := hcr
   (try wp_auto)
   ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with authRoleGrantPermission := some cr } _ _
-    ⟨nofun, nofun, nofun, nofun, nofun, fun g p hg hp => by cases hg; exact hkf p hp⟩ rfl $$ [«$a1»]
+    ⟨nofun, nofun, nofun, nofun, nofun, fun g p hg hp => by cases hg; exact hkf p hp⟩ rfl (by irr_size hsz) $$ [«$a1»]
   · iframe «$a1»
     isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
     simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]

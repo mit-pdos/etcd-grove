@@ -667,7 +667,7 @@ theorem Run.wp_proof
       hγn1 hγn2 Hdok hd Hbc ⟨rfl, rfl, Hdom', rfl⟩
       (fun _ => etcdstart.advOk_iuOf_mem _ (members_names_nodup k hk) x hxm
         (etcdstart.membersOf_addrFits _ _ _ _ x hxm).1)
-      (etcdstart.membersOf_addrFits _ _ _ _ x hxm).1 (etcdstart.membersOf_addrFits _ _ _ _ x hxm).2
+      (etcdstart.membersOf_addrFits _ _ _ _ x hxm).1 (etcdstart.membersOf_addrFits _ _ _ _ x hxm).2 (members_names_len k x hxm)
       Hbuq Hdbo Hmux) $$ [Htok Hrec Hrr] as %sR %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %ρ', %E₀', %Hρ', HupR⟩)

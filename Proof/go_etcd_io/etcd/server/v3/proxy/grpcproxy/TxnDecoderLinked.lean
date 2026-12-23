@@ -45,7 +45,8 @@ theorem txnReqRecv_recvU (l : Loc) (m : TxnModel) :
   iexists c
   iframe H HN
   ipureintro
-  exact ⟨h.1, h.2.2.1, h.2.2.2.2, h.2.2.2.1⟩
+  obtain ⟨rfl, hu, hok, hd, hw⟩ := h
+  exact ⟨rfl, hok, hw, hd, hu, Nat.lt_of_le_of_lt (txnReqSize_le_wire c hu hok hw) hw⟩
 
 theorem txnReqDecSt_recv (l : Loc) {m : TxnModel} {bs : List w8} {c : TxnReqC}
     (he : txnReqEncU m bs) (hd : txnReqDecodeC bs = some c) (E : CoPset) :

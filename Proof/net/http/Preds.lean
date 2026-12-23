@@ -184,7 +184,7 @@ def srvHandedP (Q : HttpPreds GF) (r : Loc) : IProp GF := iprop(□ Q.srvHandedR
 def reqAtP (Q : HttpPreds GF) (r : Loc) (R : HReq) (rd : GoInterface) : IProp GF :=
   iprop(reqF go!"Method" r ↦□ R.meth ∗
     (∃ u : Loc, reqF go!"URL" r ↦□ u ∗
-      urlF go!"Path" u ↦□ R.path) ∗
+      urlF go!"Path" u ↦□ R.path ∗ urlF go!"RawQuery" u ↦□ go!"") ∗
     (∃ (hm : Loc) (hs : List (GoString × GoString)), reqF go!"Header" r ↦□ hm ∗ hdrAt hm hs ∗
       ⌜reqHdrView R.hdr hs⌝) ∗
     (∃ ra : GoString, reqF go!"RemoteAddr" r ↦□ ra ∗ ⌜asciiStr ra⌝) ∗

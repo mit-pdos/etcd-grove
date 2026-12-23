@@ -1091,6 +1091,8 @@ spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppen
 spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_Put 1
 spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_Range 1
 spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_ro_Txn 1
+# (landing B1 of #91, 2026-12-23) irrAp_ro_Txn without its nesting premise: the same append at the same witness (txnReqFresh)
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelAppend.lean irrAp_roAny_Txn 1
 # DowngradeRequest (enum Action, string Version): AuthenticateRequest's flat argument, unchanged (its files with the
 # first string an int32 enum; Append under the string's UTF-8 premise) (batch I).
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeRequest__PbModelAppend.lean DowngradeRequest.PbModelAppend.spec 1
@@ -1242,3 +1244,15 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppend
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelSize.lean RangeStreamResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelSize.lean RangeStreamResponse.PbModelSize.specOwned 1
 spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppend.lean rangeStreamResp_rrAppendRo 1
+# (landing B1 of #91, 2026-12-23) a marshal that fails on a string that is not UTF-8 (proto.MarshalPbErr): a cached PbModelAppend only
+# with the type's witness `fresh`, which PbMarshalErrOk requires its uncached PbModelSize(false) of the same root to give, just before
+# (a default marshal: PbCacheFresh.lean's list); the append stops at the bad string and stores no size of a level it did not refresh.
+spec Proof/google_golang_org/protobuf/proto/PbMarshalErrOk.lean PbAppendErr 1
+spec Proof/google_golang_org/protobuf/proto/PbMarshalErrOk.lean PbMarshalErrOk 1
+spec Proof/google_golang_org/protobuf/proto/PbMarshalErrWp.lean wp_modelMarshalErr_pb 1
+# #102 item 2. Size(false) stores the true size just before Append(true).
+# The restore caller owns both scalar fields throughout
+# Size(false) and Append(true). Metadata has no nested cache to read.
+# Both generated bodies are proved on these same two unchanged cells.
+spec Proof/go_etcd_io/etcd/etcdutl/v3/snapshot/RestoreMetadataLinked.lean etcdserverpb.Metadata.PbModelSize.wp_proofRestore 1
+spec Proof/go_etcd_io/etcd/etcdutl/v3/snapshot/RestoreMetadataLinked.lean etcdserverpb.Metadata.PbModelAppend.wp_proofRestore 1

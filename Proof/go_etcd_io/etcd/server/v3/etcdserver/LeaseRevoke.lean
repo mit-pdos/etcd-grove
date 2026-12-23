@@ -36,9 +36,11 @@ variable [sem : go.Semantics]
 
 /-- **A decoded `*pb.LeaseRevokeRequest` `r` naming the lease `id`**: the codec's frozen message (not `null`: Go's
 type assertion on the response panics on a nil request, which proposes an empty request), its hidden cells in
-protobuf's invariant (`proto.MarshalIRR`; until 2026-12-23 its `ID` and unknown fields only). -/
+protobuf's invariant (`proto.MarshalIRR`; until 2026-12-23 its `ID` and unknown fields only). Its encoded size is below
+`EtcdPb.reqSizeMax` (2026-12-23, #91), a real restriction which `reqSizeMax`'s docstring describes: `proto.Marshal` allocates that
+size. -/
 def leaseRevokeReqRO (r : Loc) (id : w64) : IProp GF :=
-  iprop(∃ c : EtcdPb.LeaseRevokeReqC, EtcdPb.leaseRevokeReqRoC r c ∗ ⌜c.id = id⌝)
+  iprop(∃ c : EtcdPb.LeaseRevokeReqC, EtcdPb.leaseRevokeReqRoC r c ∗ ⌜c.id = id ∧ EtcdPb.leaseRevokeReqSize c < EtcdPb.reqSizeMax⌝)
 
 instance leaseRevokeReqRO_persistent (r : Loc) (id : w64) :
     Persistent (leaseRevokeReqRO (GF := GF) r id) := by

@@ -37,7 +37,15 @@ theorem srvExpirySupport_on (hWR : auth.authStore.WithRoot.specOn (GF := GF) (hG
   iapply hWR st γa E.RD ctx cd $$ [HRD] [HΦ]
   · iframe #; iframe HRD
   inext
-  iintro %out ⟨HRD, %tok, Hctx', -⟩
+  iintro %out ⟨HRD, #Hc', Hout⟩
+  ihave #Hcp : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+  · iPkgInit
+  ihave ⟨%tok, Hctx'⟩ : ∃ tok, auth.rootCtx out cd tok $$ [Hout]
+  · icases Hout with (%he | ⟨%pre, %hpre, #Hch⟩)
+    · subst he; iexists none
+      iapply auth.rootCtx_bg out cd; iframe #
+    · iexists some (auth.simpleTok pre (W64 0))
+      iapply auth.rootCtx_of_child ctx out cd _ ⟨pre, W64 0, rfl, hpre⟩; iframe #
   iunfold auth.rootCtx at Hctx'
   icases Hctx' with ⟨Hc, Hl, Hs, Ht, -⟩
   iapply HΦ $$ %out [HRD Hc Hl Hs Ht]

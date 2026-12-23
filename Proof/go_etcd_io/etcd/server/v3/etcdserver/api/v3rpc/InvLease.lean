@@ -10,9 +10,9 @@ until then also the auth-off contracts `raftLessor`, `lessorGrantOk`, `lessorGra
 here, now its `on = false` instance): the triples of `*EtcdServer`'s `LeaseGrant(ctx, r)` and
 `LeaseRevoke(ctx, r)` (the `etcdserver.Lessor` interface value the `*LeaseServer` holds is the server
 `s`, `NewLeaseServer`'s `le: s`), called with the run's resource `S` (given back with every answer),
-the context of a gRPC run (`isContext`, `grpcRunCtx`) and the decoded request (its fields read-only,
-as the gRPC runtime hands it: `leaseGrantReqIs`, `leaseRevokeReqIs`, `pbLeaseGrantRequest.recv`'s
-form). This file has the requests and the answers: what the client's specs (`etcdLeaseGrantSpecAny`,
+the context of a gRPC run (`isContext`, `grpcRunCtx`) and the decoded request, as the server's methods
+take it (`leaseGrantReqOwn`, owned; `leaseRevokeReqRO`, frozen: 2026-12-23, #91). This file has the
+answers: what the client's specs (`etcdLeaseGrantSpecAny`,
 `etcdLeaseRevokeSpec`, `client/v3/InvLease.lean`) need and the server's applier gives
 (`leaseGrantAns`, `leaseRevokeAns`): an error `togRPCError` can take (`srvErrIs`), or a non-nil
 response whose header (`leaseHdrAns`) has its four id fields owned (`hdrW`: the handler's
@@ -33,8 +33,7 @@ handler cannot give it; it comes from the server: `EtcdServer.LeaseGrant` replac
 **What the server proof meets** (`raftLessorM E.authOn s E ρ S` of `*EtcdServer`, through
 `raftRequest`): the two triples at the run slot `S` it chooses (`client/v3/Results.lean`'s
 `etcd_kv_lease_served` takes `S := etcdRunSlot s E γr`, the KV handlers' slot). The decoded
-request's `ID` is owned (`leaseGrantReqIdOwn`, the wire model's `recvOwn` since 2026-11-02), as
-`EtcdServer.LeaseGrant` writes `r.ID` when it is `0`; its `TTL` read-only (`leaseGrantReqIs`).
+grant request is owned (`leaseGrantReqOwn`), as `EtcdServer.LeaseGrant` writes `r.ID` when it is `0`.
 
 **The objects** (persistent): `leaseServerAt p s A cid mid` (the `*LeaseServer` `p` that
 `NewLeaseServer(s)` builds: its header `hdrIs` at the KV parameters `A`, `le` the server `s`),
@@ -67,35 +66,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-
-/-! ## The requests, as the gRPC runtime hands them -/
-
-/-- **The decoded `*pb.LeaseGrantRequest` `r`** of `(TTL, ID)` `m`: its `TTL` (read-only;
-`pbLeaseGrantRequest.recv`). Its `ID` is owned (`leaseGrantReqIdOwn`, the wire model's `recvOwn`;
-the lease-grant plan, 2026-11-02: until then read-only here). Not `null` (amendment (H)). -/
-def leaseGrantReqIs (r : Loc) (m : w64 × w64) : IProp GF :=
-  iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseGrantRequest go!"TTL" r ↦□ m.1 ∗
-    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.LeaseGrantRequest r u)
-
-/-- **The decoded `*pb.LeaseGrantRequest` `r`'s `ID`, owned** at `id` (`pbLeaseGrantRequest.recvOwn`):
-the server's `LeaseGrant` writes a fresh id there when it is `0` (`v3_server.go:436-439`). -/
-def leaseGrantReqIdOwn (r : Loc) (id : w64) : IProp GF :=
-  iprop(structFieldRef etcdserverpb.LeaseGrantRequest go!"ID" r ↦ id)
-
-instance leaseGrantReqIs_persistent (r : Loc) (m : w64 × w64) :
-    Persistent (leaseGrantReqIs (GF := GF) r m) := by
-  unfold leaseGrantReqIs; infer_instance
-
-/-- **The decoded `*pb.LeaseRevokeRequest` `r`** of `ID` `id` (read-only;
-`pbLeaseRevokeRequest.recv`). Not `null` (the lease-expiry plan's X6, as amendment (H) for the
-grant: the generated handler decodes into its own fresh allocation). -/
-def leaseRevokeReqIs (r : Loc) (id : w64) : IProp GF :=
-  iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseRevokeRequest go!"ID" r ↦□ id ∗
-    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.LeaseRevokeRequest r u)
-
-instance leaseRevokeReqIs_persistent (r : Loc) (id : w64) :
-    Persistent (leaseRevokeReqIs (GF := GF) r id) := by
-  unfold leaseRevokeReqIs; infer_instance
 
 /-! ## The server's answers -/
 

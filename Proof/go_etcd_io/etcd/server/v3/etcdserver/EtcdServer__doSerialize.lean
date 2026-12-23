@@ -171,7 +171,7 @@ theorem EtcdServer.doSerialize.wp_proof
         · iapply Hz $$ %hon; exact ⟨rfl, rfl⟩
       · iintro !> - %h0; exact absurd rfl h0
     · iunfold authInfoOpt at Ha
-      icases Ha with (%Han | ⟨%user, %rev, #Hai0⟩)
+      icases Ha with (%Han | ⟨%user, %rev, -, #Hai0⟩)
       · exact absurd Han Hif
       ihave #Hp := authInfoIs_ptsto a user rev $$ Hai0
       ihave #Hib := infoBoundM_of_ctxBound ρ.kv.au s E _ a user rev $$ [Hab Hai0]

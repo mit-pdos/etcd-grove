@@ -106,7 +106,7 @@ theorem v3rpc.AuthAdmin.requireAuthInfo.wp_proof
         iframe Hit Htk
     · (try wp_auto)
       iunfold authInfoOpt at Ha
-      icases Ha with (%Han | ⟨%user, %rev, Hau⟩)
+      icases Ha with (%Han | ⟨%user, %rev, -, Hau⟩)
       · subst Han
         (try wp_auto)
         ihave #Hpauth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []

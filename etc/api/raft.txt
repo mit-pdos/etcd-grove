@@ -23,6 +23,8 @@ exempt (^|/)go_etcd_io/etcd/server/v3/etcdserver/RnNewStorageLinked\.lean$
 # (B1 bridge, 2026-12-04) the restart's WAL callees at the server's model, which pass the same closed
 # `pbEntryC_codecOk_linked` to the WAL's laws (`walSrvPb_laws`)
 exempt (^|/)go_etcd_io/etcd/server/v3/etcdserver/OpenWalLinked\.lean$
+# The offline restore linker supplies the same closed Entry codec, enum constructors and HardState getters.
+exempt (^|/)go_etcd_io/etcd/etcdutl/v3/snapshot/RestoreRaftLinked\.lean$
 # the Go package's module path: a spec's name is the file's path below it (`__` as `.`)
 root go_etcd_io.raft.v3
 

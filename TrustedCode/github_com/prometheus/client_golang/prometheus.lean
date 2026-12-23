@@ -189,6 +189,9 @@ opaque NewHistogramVec.impl [GooseExts] [GoGlobalContext] : val
 /-- client_golang v1.24.1 `counter.go:283` `(*CounterVec).WithLabelValues(lvs...)`: `GetMetricWithLabelValues`, `panic(err)` on an error, the vector's `*counter` for the values (created on first use). Not translated: see the file header of `ImplOk.lean`. -/
 opaque CounterVec.WithLabelValues.impl [GooseExts] [GoGlobalContext] : val
 
+/-- client_golang v1.24.1 `counter.go:295` `(*CounterVec).With(labels)`: `GetMetricWith`, `panic(err)` on an error, the vector's `*counter` for the label map (created on first use). Not translated: see the file header of `ImplOk.lean`. -/
+opaque CounterVec.With.impl [GooseExts] [GoGlobalContext] : val
+
 /-- client_golang v1.24.1 `gauge.go:237` `(*GaugeVec).WithLabelValues(lvs...)`: the vector's `*gauge` for the values. Not translated: see the file header of `ImplOk.lean`. -/
 opaque GaugeVec.WithLabelValues.impl [GooseExts] [GoGlobalContext] : val
 

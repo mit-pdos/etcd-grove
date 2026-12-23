@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 15 {
-		t.Errorf("random deployments covered %d kinds of workload, expected 15", len(kinds))
+	if len(kinds) != 17 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 17", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -318,7 +318,7 @@ func TestWellFormed(t *testing.T) {
 	}
 	for _, w := range []Workload{
 		{Kind: deployment.Maint, Clients: -1}, {Kind: deployment.Maint, Clients: 1 << 31},
-		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.AuthAdmin + 1}, {Kind: deployment.MoveLeader + 1}, {Kind: deployment.Mirror + 1},
+		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.AuthAdmin + 1}, {Kind: deployment.Health + 1},
 	} {
 		one.Workloads = []Workload{w}
 		if WellFormed(one) == nil {
@@ -327,7 +327,7 @@ func TestWellFormed(t *testing.T) {
 	}
 
 	// moveLeader writes no key: it runs beside every workload but the ones that run alone (and itself);
-	// the kind after it is refused, as are its negative bounds.
+	// the kind after mirror is refused, as are its negative bounds.
 	move := Workload{Kind: deployment.MoveLeader, Clients: 1, Ops: 5}
 	for _, x := range []Workload{
 		{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.Watch, Clients: 1, Ops: 3},
@@ -347,7 +347,7 @@ func TestWellFormed(t *testing.T) {
 		}
 	}
 	for _, w := range []Workload{
-		{Kind: deployment.MoveLeader + 1},
+		{Kind: deployment.Health + 1},
 		{Kind: deployment.MoveLeader, Clients: -1}, {Kind: deployment.MoveLeader, Ops: -1},
 	} {
 		one.Workloads = []Workload{w}
@@ -355,8 +355,71 @@ func TestWellFormed(t *testing.T) {
 			t.Errorf("invalid workload %+v passed", w)
 		}
 	}
-	if deployment.MoveLeader.String() != "moveLeader" || (deployment.MoveLeader+1).String() != "unknown" {
-		t.Error("moveLeader's name")
+
+	// health writes no key and asks every member: it runs beside every workload but the ones that run
+	// alone (and itself), where every member serves its health endpoints
+	health := Workload{Kind: deployment.Health, Clients: 1, Ops: 5}
+	for _, x := range []Workload{
+		{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.LeaseCatchup}, maint, move,
+	} {
+		ws := []Workload{x, health}
+		d, err := RandomDeployment("wfh", 3, addr, ws, testNodes(ws))
+		if err != nil {
+			t.Errorf("health beside %v failed: %v", x.Kind, err)
+			continue
+		}
+		ms := d.Members
+		d.Members = append([]Member(nil), ms...)
+		d.Members[1].Health = ""
+		if WellFormed(d) == nil {
+			t.Error("health with a member serving no health endpoint passed")
+		}
+		d.Workloads, d.Nodes = d.Workloads[:1], d.Nodes[:1]
+		if err := WellFormed(d); err != nil {
+			t.Errorf("a member serving no health endpoint, without the health workload, failed: %v", err)
+		}
+		d.Members[1].Health = d.Members[0].Client
+		if WellFormed(d) == nil {
+			t.Error("a health address that is another member's client address passed")
+		}
+	}
+	for _, k := range []deployment.Kind{deployment.Auth, deployment.AuthLease, deployment.AuthAdmin, deployment.Health} {
+		ws := []Workload{{Kind: k}, health}
+		if _, err := RandomDeployment("wfh", 3, addr, ws, testNodes(ws)); err == nil {
+			t.Errorf("health beside %v passed", k)
+		}
+	}
+	for _, w := range []Workload{
+		{Kind: deployment.Health + 1},
+		{Kind: deployment.Health, Clients: -1}, {Kind: deployment.Health, Ops: -1},
+	} {
+		one.Workloads = []Workload{w}
+		if WellFormed(one) == nil {
+			t.Errorf("invalid workload %+v passed", w)
+		}
+	}
+	if deployment.Health.String() != "health" {
+		t.Error("health's name")
+	}
+	if deployment.MoveLeader.String() != "moveLeader" || deployment.Naming.String() != "naming" || (deployment.Health+1).String() != "unknown" {
+		t.Error("moveLeader's or naming's name")
+	}
+	// naming writes keys of its own: beside the other workloads that do, not beside one that needs a sole
+	// writer or grants leases
+	naming := Workload{Kind: deployment.Naming}
+	for _, x := range []Workload{{Kind: deployment.Compact}, {Kind: deployment.PutGet},
+		{Kind: deployment.Durable, Clients: 1}, {Kind: deployment.LeaseRead}, {Kind: deployment.Mirror}, maint, move} {
+		ws := []Workload{x, naming}
+		if _, err := RandomDeployment("wfn", 3, addr, ws, testNodes(ws)); err != nil {
+			t.Errorf("naming beside %v failed: %v", x.Kind, err)
+		}
+	}
+	for _, x := range []Workload{{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.Watch, Clients: 1, Ops: 3},
+		{Kind: deployment.Cache, Clients: 1, Ops: 3}, {Kind: deployment.Auth}, {Kind: deployment.LeaseExpiry}, naming} {
+		ws := []Workload{x, naming}
+		if _, err := RandomDeployment("wfn", 3, addr, ws, testNodes(ws)); err == nil {
+			t.Errorf("naming beside %v passed", x.Kind)
+		}
 	}
 }
 
@@ -382,7 +445,7 @@ func TestWellFormedMirror(t *testing.T) {
 			t.Errorf("mirror beside %v: %v", c.w.Kind, err)
 		}
 	}
-	if m.Kind.String() != "mirror" || (m.Kind-1).String() != "unknown" {
+	if m.Kind.String() != "mirror" {
 		t.Error("mirror's name")
 	}
 }
@@ -416,7 +479,7 @@ func TestWellFormedMaxMembers(t *testing.T) {
 				continue
 			}
 			low16[a], low15[b] = true, true
-			d.Members = append(d.Members, Member{Name: name, Peer: p, Client: c})
+			d.Members = append(d.Members, Member{Name: name, Peer: p, Client: c, Health: host + ":2378"})
 			found = true
 		}
 		if !found {
@@ -670,6 +733,9 @@ func deployRoundOf(t *testing.T, round int, netns bool, crash string, sz Sizes, 
 		if err := cacheNonVacuous(l); err != nil {
 			t.Errorf("round %d: %v", round, err)
 		}
+		if err := healthNonVacuous(l); err != nil {
+			t.Errorf("round %d: %v", round, err)
+		}
 	}
 	os.RemoveAll(work)
 	return res.Lines
@@ -693,6 +759,23 @@ func cacheNonVacuous(l string) error {
 	}
 	if overlapping == 0 || found == 0 {
 		return fmt.Errorf("cache: vacuous linearizability check: %q", l)
+	}
+	return nil
+}
+
+// healthNonVacuous checks a checked health workload's result line (client.RunHealth's note): both of its
+// checks ran. Other lines pass.
+func healthNonVacuous(l string) error {
+	const pfx = "health: checked ("
+	if !strings.HasPrefix(l, pfx) {
+		return nil
+	}
+	var fresh, local int
+	if _, err := fmt.Sscanf(l[len(pfx):], "fresh after healthy %d, local checks %d", &fresh, &local); err != nil {
+		return fmt.Errorf("health: unreadable note in %q", l)
+	}
+	if fresh == 0 || local == 0 {
+		return fmt.Errorf("health: a check never ran: %q", l)
 	}
 	return nil
 }

@@ -94,7 +94,7 @@ theorem EtcdServer.checkLeaseLeases.wp_proof
     iintro %h; cases h
   (try wp_auto)
   iunfold authInfoOpt at Ha
-  icases Ha with (%Han | ⟨%user, %rev', #Hai0⟩)
+  icases Ha with (%Han | ⟨%user, %rev', -, #Hai0⟩)
   · -- `if authInfo == nil { return auth.ErrUserEmpty }`
     subst Han
     (try wp_auto)

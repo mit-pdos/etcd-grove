@@ -37,7 +37,7 @@ theorem authClient.RoleAdd.wp_proof
   wp_auto
   imod pbAuthRoleAddRequestU_send_intro (GF := GF) «$a1_ptr» _ name $$ [«$a1»] with Hsend
   · iframe «$a1»
-    ipureintro; exact ⟨rfl, rfl⟩
+    ipureintro; exact ⟨rfl, rfl, strsSizeOk.lt_1 Hsz⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, %Hvsc⟩
   ihave Hpre := adminReqPre_of (GF := GF) vs _ Hvsc $$ Hpre

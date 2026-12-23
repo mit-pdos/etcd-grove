@@ -345,6 +345,54 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.prometheus.client_golang.prometheus.Assumptions]
 
+/-- `CounterVec.With`'s model, as `CounterVec.WithLabelValues`'s: a fresh zero `counter`, as a `*counter`; its value cells
+go into invariants (`counterCells`), and `Inc`/`Add` (translated) return on them. -/
+theorem prometheus.CounterVec.With.implOk_witness
+    (wp_Inc : prometheus.counter.Inc.spec (GF := GF) (hG := hG))
+    (wp_Add : prometheus.counter.Add.spec (GF := GF) (hG := hG)) :
+    prometheus.CounterVec.With.implSpec (GF := GF) (hG := hG)
+      (λ: "cv", λ: "labels",
+        let: "c" := (GoAlloc counter.ty) (GoZeroVal counter.ty #()) in
+        (Convert (go.GoType.PointerType counter.ty) go.any) "c" : val)
+      prometheus.vecLabels.interp := by
+  intro cv labels ls M dq
+  wp_start as ⟨_, Hs⟩
+  iapply wp_fupd
+  wp_auto
+  iStructNamed c
+  imod inv_alloc prometheus.metric.metricN ⊤ (∃ b : w64, prometheus.metric.counterBits c_ptr ↦ b)
+    $$ [valBits] with #Hb
+  · inext; iexists _; iexact valBits
+  imod inv_alloc prometheus.metric.metricN ⊤ (∃ i : w64, prometheus.metric.counterInt c_ptr ↦ i)
+    $$ [valInt] with #Hi
+  · inext; iexists _; iexact valInt
+  ihave #Hcells : prometheus.metric.counterCells c_ptr $$ []
+  · iunfold prometheus.metric.counterCells; isplitl; iexact Hb; iexact Hi
+  imodintro
+  iapply HΦ
+  iexists ⟨go.GoType.PointerType counter.ty, #c_ptr⟩
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl⟩
+  iframe Hs
+  iunfold prometheus.counterSpec
+  isplitr
+  · imodintro
+    iintro %Φ'
+    imodintro
+    iintro _ HΦ'
+    dsimp only
+    wp_apply wp_Inc $$ [$Hcells]
+    iapply HΦ'
+    try itrivial
+  · imodintro
+    iintro %n %Hn %Φ'
+    imodintro
+    iintro _ HΦ'
+    dsimp only
+    wp_apply (wp_Add c_ptr _ (int64ToFloat64_sign_clear n Hn)) $$ [$Hcells]
+    iapply HΦ'
+    try itrivial
+
 /-- `GaugeVec.With`'s model: as `GaugeVec.WithLabelValues`'s, whose `Set` (translated) returns. -/
 theorem prometheus.GaugeVec.With.implOk_witness
     (wp_Set : prometheus.gauge.Set.spec (GF := GF) (hG := hG)) :

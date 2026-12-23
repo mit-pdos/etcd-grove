@@ -89,7 +89,10 @@ abbrev auth.authStore.AuthInfoFromTLS.implSpec (impl : val) : Prop :=
 include sem in
 /-- The trust boundary of `(*authStore).AuthInfoFromTLS` (until etcd-grove#94 N7 the axiom
 `auth.authStore.AuthInfoFromTLS.wp_proof`, over the table entry); see its spec's docstring
-(`Spec/go_etcd_io/etcd/server/v3/auth/authStore__AuthInfoFromTLS.lean`). -/
+(`Spec/go_etcd_io/etcd/server/v3/auth/authStore__AuthInfoFromTLS.lean`). Its post `authInfoRO` bounds the user name by
+`userNameMax` = `2 ^ 19` bytes (landing B1 of #91, 2026-12-23): a certificate message is at most `2 ^ 18` bytes (go1.27.3
+`crypto/tls`, `common.go:72`, `conn.go:1099-1113`), and decoding an old string type at most doubles a name (`crypto/x509`,
+`parser.go:61`); in our deployments the result is always `nil`. -/
 axiom auth.authStore.AuthInfoFromTLS.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.auth.Assumptions] :
     auth.authStore.AuthInfoFromTLS.implSpec (GF := GF) (hG := hG) authStore.AuthInfoFromTLS.impl
 
