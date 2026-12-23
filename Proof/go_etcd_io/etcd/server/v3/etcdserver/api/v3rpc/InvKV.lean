@@ -774,7 +774,7 @@ def kvRangeOk (s : Loc) (A : KVAns GF) : IProp GF :=
 /-- **The server's `Put`** on a checked request (one conjunct of `raftKV`). -/
 def kvPutOk (s : Loc) (A : KVAns GF) : IProp GF :=
   iprop(∀ (ctx : GoInterface) (r : Loc) (o : OpFull),
-      {{ A.call ctx ∗ txn.putRequestIsU r o ∗ ⌜putReqOk o ∧ A.pre (.put o)⌝ }}
+      {{ A.call ctx ∗ txn.putRequestIsU r o ∗ pbUfValid etcdserverpb.PutRequest EtcdPb.putReqSchema r ∗ ⌜putReqOk o ∧ A.pre (.put o)⌝ }}
         (App (App (Val (srvM s go!"Put")) (Val #ctx)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
           kvAnswer A (.put o) (structFieldRef etcdserverpb.PutResponse go!"Header" resp)
@@ -783,7 +783,7 @@ def kvPutOk (s : Loc) (A : KVAns GF) : IProp GF :=
 /-- **The server's `DeleteRange`** on a checked request (one conjunct of `raftKV`). -/
 def kvDeleteOk (s : Loc) (A : KVAns GF) : IProp GF :=
   iprop(∀ (ctx : GoInterface) (r : Loc) (o : OpFull),
-      {{ A.call ctx ∗ txn.deleteRangeRequestIsU r o ∗ ⌜deleteReqOk o ∧ A.pre (.deleteRange o)⌝ }}
+      {{ A.call ctx ∗ txn.deleteRangeRequestIsU r o ∗ pbHiddenOk etcdserverpb.DeleteRangeRequest EtcdPb.delRangeReqSchema r ∗ ⌜deleteReqOk o ∧ A.pre (.deleteRange o)⌝ }}
         (App (App (Val (srvM s go!"DeleteRange")) (Val #ctx)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
           kvAnswer A (.deleteRange o)
@@ -795,7 +795,7 @@ def kvDeleteOk (s : Loc) (A : KVAns GF) : IProp GF :=
 within `maxTxnOpsOk` gives it, `txnDepthOk_of_check`). -/
 def kvTxnOk (s : Loc) (A : KVAns GF) : IProp GF :=
   iprop(∀ (ctx : GoInterface) (r : Loc) (cs : List CmpModel) (ts es : List ReqOp) (n : Int),
-      {{ A.call ctx ∗ txnReqIsU r cs ts es ∗
+      {{ A.call ctx ∗ txnReqIsU r cs ts es ∗ txnReqHidden r cs ts es ∗
           ⌜txnReqOk n cs ts es ∧
             (∀ t, txnModelOf cs ts es = some t → apply.txnDepthOk t) ∧
             intervalsOk ts ∧ intervalsOk es ∧ A.pre (.txn cs ts es)⌝ }}

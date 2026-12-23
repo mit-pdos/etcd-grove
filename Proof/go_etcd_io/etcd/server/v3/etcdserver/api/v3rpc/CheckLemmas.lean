@@ -461,6 +461,24 @@ theorem v3rpc.txnReqIsU_txnRequestIsU (r : Loc) (cs : List CmpModel) (ts es : Li
   · iapply v3rpc.txnReqIs_txnRequestIs r cs ts es ts' es' hts hes hz $$ H
   · iexact Hu
 
+/-- **A checked transaction request is the server's frozen request** (`EtcdServer.Txn`'s premise): its fields, and
+the codec's message at a content of the same transaction. -/
+theorem v3rpc.txnReqHidden_frozen (r : Loc) (cs : List CmpModel) (ts es : List v3rpc.ReqOp)
+    (ts' es' : List TxnOp) (hts : v3rpc.ReqOp.toTxnOps ts = some ts')
+    (hes : v3rpc.ReqOp.toTxnOps es = some es')
+    (hz : v3rpc.ReqOp.opsWireOk ts ∧ v3rpc.ReqOp.opsWireOk es) :
+    v3rpc.txnReqIsU (GF := GF) r cs ts es ∗ v3rpc.txnReqHidden r cs ts es ⊢
+      txnReqFrozen r { cmps := cs, thenOps := ts', elseOps := es' } := by
+  unfold v3rpc.txnReqHidden txnReqFrozen
+  iintro ⟨#H, %c, #Hc, %hc⟩
+  isplitr
+  · iapply v3rpc.txnReqIsU_txnRequestIsU r cs ts es ts' es' hts hes hz $$ H
+  iexists c
+  isplitr
+  · iexact Hc
+  ipureintro
+  exact hc _ (by unfold v3rpc.txnModelOf; rw [hts, hes]) hz
+
 /-- `checkTxnRequest`'s triple, as a hypothesis (the Löb induction's). -/
 def v3rpc.txnChkT : IProp GF :=
   iprop(□ ∀ (r : Loc) (cs : List CmpModel) (ts es : List v3rpc.ReqOp) (n : w64)
