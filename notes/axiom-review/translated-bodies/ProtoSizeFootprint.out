@@ -1,0 +1,5 @@
+'Perennial.EtcdGrove.protoSizeCheck.by_axiom' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ Perennial.EtcdGrove.proto.Size.wp_proof]
+'Perennial.EtcdGrove.protoSizeCheck.by_body' depends on axioms: [propext, Classical.choice, Quot.sound]

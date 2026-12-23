@@ -1,0 +1,123 @@
+# Axioms about functions with translated bodies
+
+2026-12-23, lean `ce258b134ad`, etcd `7231ab3594c`. Perennial translates more bodies than when most of these axioms were
+written, so an axiom about such a function now claims something of a body one can read. Each was compared with its body for two
+defects: memory the body touches and the precondition does not own, and arguments on which the body is stuck.
+`reflect.*` is in `reflect-stuck.md` and `json.Marshal` in [json-marshal-token](json-marshal-token.md) (separate branches).
+
+**How known.** "Lean": checked by the kernel, file named. "read": from the Lean statements, the translated body and the Go
+source; nothing was proved. Only the first two rows are Lean. Every "not reachable" is read. The proposed texts at the end were
+not compiled, unless a row says it is done.
+
+## Result
+
+- **Two axioms were wrong about memory**: `proto.Size.wp_proof` and `proto.MarshalIRR.coreOk`. The body stores `sizeCache`
+  cells the precondition does not own. Closed programs call both; none is known to go wrong because of it. The first is
+  retired by this branch (`p2-protosize/2026-12-23`); the second is `p2-marshalirr/2026-12-23`'s.
+- **Four rows allow an argument on which the body is stuck**: `http.URLStringAny_ok`, `fmt.ErrorfStrs`,
+  `cache.wp_Errorf_setArgs`, `appslisters.wp_Errorf_labelArgs`. No closed program was found that passes one; no closed theorem
+  rests on the last two.
+- Ten rows lack a package-initialized or an extension premise, which every closed program meets.
+- `binary.WriteUint8` is wider than its evidence. The other rows show no problem.
+
+## Which theorems
+
+Closed theorems only: those of `TopLevelRobustness` files and the `*_safe*` ones they restate, once each (an execution-form
+duplicate is not counted).
+
+- **8** = `etcd_dist.{etcd_kv_safe_nocrash, etcd_safe, etcd_safe_nocrash}`, `etcd_restart_robust_single_process`,
+  `k8s_dist.{k8s_robust, k8s_safe_nocrash}`, `k8s_robust_single_process`, `etcd_putget_dist.putget_safe`.
+
+`etcd_safe` is `etcd_robust.spec`, the one with crashes; `etcd_safe_nocrash` is derived from it.
+
+## Table
+
+| Axiom | Closed theorems | Verdict | How known | Fix |
+|---|---|---|---|---|
+| `proto.Size` | 8 | **Wrong footprint.** The `RangeResponse` and `TxnResponse` clauses do not own the size caches the body stores, nor `unknownFields`; the `PutRequest` clause had the cache, not `unknownFields`. Called at `txn/util.go:35,43,75,86`, `v3_server.go:271`, `txn/put.go:33`, `txn/txn.go:171` | **Lean** for `RangeResponse`; the others read | **done**, F1 |
+| `proto.MarshalIRR.coreOk` | 8 | **Wrong footprint.** `internalRaftRequestFullIs` does not own `sizeCache`; the body stores it at every level and reads it back. Called at `v3_server.go:1097` | **Lean** for the top-level cache of an empty request; nested levels read | F2 |
+| `http.URLStringAny_ok` | 8 | Allows a URL whose `User'` points at unallocated memory, or `net/url` not initialized. Not reachable: no URL literal sets `User` (`embed/config.go:524-527,1275,1285`, `srv.go:113`) | read | F3 |
+| `proto.Marshal`, `proto.Unmarshal` | 9: the 8, `mvccfull_robust` | None found. The encoders are `opaque`, so the wire results were not compared with the code | read | - |
+| `grpc.Server.Serve` | 9: the 8 less `etcd_restart_robust_single_process`; `grpcdriver_robust`, `quepaxa_robust` | Names no `isPkgInit grpc`, reflect or clock extension | read | F4 |
+| `context.WithValue.wp_core` | 8 | Missing `[HasExt reflectExt]`: the body checks that the key is comparable | read | F5 |
+| `binary.WriteUint8` | 8 | Allows any type with underlying `uint8`; a named one goes to an opaque path. The only call passes a plain one (`msgappv2_codec.go:135`) | read | F6 |
+| `io.Pipe`, `io.PipeWriter.CloseWithError` | 8 | Missing `isPkgInit io`: the body loads `io.EOF` | read | F7 |
+| `io.MultiReader` | 8 | The same; also allows a component that is a `*multiReader`. The only call is `snapshot_sender.go:196` | read | F7 |
+| `http.ReadAll_any_okP`, `ReadAll_resp_okP` | 8 | Missing `isPkgInit io` and a body-length bound | read | F8 |
+| `http.ReadAll_ok` | 7: the 8 less `putget_safe` | No length bound: overflow only at an unphysical size | read | F8 |
+| `http.URLString_okP` | 8 | None found; `Q.urlOf` is opaque | read | - |
+| `rafthttp.netErrNotRemoved_okP` | 8 | None found; `netErrRaw` is opaque | read | - |
+| `fmt.ErrorfStrs` | 6: the 8 less `etcd_restart_robust_single_process`, `k8s_robust_single_process`, `putget_safe`; `etcd_wal_safe` | Allows stuck formats: `*`, `[n]`, a width or precision over 7 digits. Every call found uses a literal `%q`, `%s`, `%v` or `%d` (`fileutil.go:116,161,170,183,202`, `deployment.go:356-447`, `k8s/dist/deploy.go:82-105`) | read | F9 |
+| `rand.Int63n` | 8: the 8 less `etcd_restart_robust_single_process`; `k8s_authz_robust` | Missing `isPkgInit math/rand`, without which the body is stuck | read | F10 |
+| `proto.{Marshal,Unmarshal}{User,Role}` | 8 | None found | read | - |
+| `storage.NewBackendQuota` | 8 | None found; `humanize.Bytes` is opaque | read | - |
+| `v3rpc.wp_WithTimeout_weak` | 6: the 8 less `etcd_restart_robust_single_process`, `k8s_robust_single_process` | Missing the clock extension, without which the body is stuck | read | F11 |
+| `monitorClusterVersions.implOk`, `monitorStorageVersion.implOk` | 8 | Opaque bodies; see below | read, Go | - |
+| `grpc.ClientConn.Invoke` | 9, as `Serve` | Credentials, custom dialer, stats handler, compressor and service config are excluded by `connDialFactsOk`, `grpcScOk`, `grpcOptOk`. Extensions not named | read | F4 |
+| `grpc.ClientConn.NewStream` | 6: `etcd_safe`, `etcd_safe_nocrash`, `k8s_robust`, `k8s_safe_nocrash`, `k8s_robust_single_process`, `grpcdriver_robust` | As `Invoke`, with `streamCallOptsOk` | read | F4 |
+| `grpc.WithKeepaliveParams` | 7: the 8 less `etcd_restart_robust_single_process` | None found; looks provable | read | prove |
+| `context.WithCancelValCtx.wp_core` | 5: `NewStream`'s less `grpcdriver_robust` | None found; body partly read | read, partial | - |
+| `bootstrap.wp_proof_dist` | 2: `etcd_kv_safe_nocrash`, `k8s_safe_nocrash` | None found at its configuration; see below | read | B1 |
+| `bootstrap.wp_proofOne` | 2: `etcd_restart_robust_single_process`, `putget_safe` | the same | read | B1 |
+| `bootstrap.wp_proofRestart`, `wp_proofUnserved` | 1: `etcd_restart_robust_single_process` | the same | read | B1 |
+| `DescribeConfChange`; RaftWitness's `proto` group | 2: `kv_porcupine_robust`, `raft_kvwitness_porcupine_robust` | None found; Clone and Size sources keep their caches in an invariant (`pbMsg`) | read | - |
+| `redis.wp_initialize'` | 2: `rabia_robust`, `quepaxa_robust` | None found; the FIPS stuck point is excluded by its condition | read, partial | - |
+| `bridge.{New,Blackhole,Unblackhole,DropConnections}`, over `bridgeAt` | 1: `k8s_robust_single_process` | None found in `bridge.go` | read | - |
+| Net's `http.Serve`, `ServeMux.ServeHTTP`, `ReadResponse` | 1: `httpdriver_robust` | TLS, HTTP/2, chunked and malformed headers are excluded by `reqOk`, `junkOk`, `respOk`. Extensions not named | read | F4 |
+| zerolog `Event.{Bool,Float64,Int,Uint32,Msg}` | 1: `rabia_robust` | None found; look provable | read | prove |
+| `cache.wp_Errorf_setArgs` | 0 (roots `cache.AddIndexers`, `storeIndex.addIndexers`, `threadSafeMap.AddIndexers`) | **False of the model**: its map argument is stuck for every directive but `%T` and `%p` | read | F12 |
+| `appslisters.wp_Errorf_labelArgs` | 0 (`daemonSetLister.{GetHistoryDaemonSets,GetPodDaemonSets}`) | the same | read | F12 |
+| `proto.MarshalConfChange` | 0 | None found | read | - |
+
+## The two Lean checks
+
+In [translated-bodies/](translated-bodies/), each with its compiler output (`.out`); compiled at Perennial `5aeb94c0a`. They are
+not modules of the tree, since each uses an axiom that is or will be gone. To check one, `lake env lean FILE` at a commit that still
+has its axiom, after building its imports (`ProtoSizeFootprint.lean`: before `00afbb0ac60`). Each proves two triples about one program from one starting state, one from
+the axiom, one over the translated body.
+
+| File | Program | From the axiom | From the body |
+|---|---|---|---|
+| `ProtoSizeFootprint.lean` | `proto.Size(r); r.sizeCache`, the cache 7 at the start | safe, returns 7 | safe, returns 3 |
+| `ProtoMarshalIRRFootprint.lean` | `proto.Marshal(r); r.sizeCache`, `r` an empty request, the cache 7 at the start | safe, returns 7 | safe, returns 1 |
+
+The first depends on the audited axiom and Lean's three (`propext`, `Classical.choice`, `Quot.sound`), the second on Lean's three
+only. **Not proved: `False`.** The two results contradict each other for an execution that returns, and that one does was not
+proved. Why closed programs seem unaffected (read): the stores are atomic and concurrent writers store the same size. Not every
+reader of a cache was checked.
+
+## Crashes
+
+By reading, for the theorems with crashes: a restarted machine runs `server.initialize' #() ;; …` again, so the initialization
+premises hold after a restart; `etcd_safe` does not use the bootstrap axioms; the restart's `Errorf` calls use the literal
+directives above. No stuck argument reachable only after a crash was found.
+
+## Opaque bodies
+
+- **The two monitors** claim that the goroutine never panics and returns its tokens. One real panic exists: `semver.MustParse`
+  (`version/downgrade.go:32-33`, from `monitor.go:82-99`) on an enabled downgrade with an unparsable target. `clusterVerEntryOk`
+  keeps downgrade records out of the log; that the axioms' preconditions carry this was not traced.
+- **Bootstrap.** `Dist` names the net and reflect extensions; `One`, `Restart` and `Unserved` name none. Its JSON calls
+  (`bootstrap.go:625`, `cluster_util.go:98`, `snapshotmeta/read.go:45,59`) are on types with generated methods the repository has
+  proofs for. A `/members` answer with a null element panics (`nonissues/etcd-bootstrap-members-null-panic.md`); `bootRTOk`
+  excludes it. Nothing was checked inside its opaque callees.
+
+## Fixes
+
+- **F1** (done). `txn.Put` sizes its request by `PutRequest.wp_PbModelSizeShared`, over protobuf's cache invariant, which
+  `txn.putRequestIs` now holds ([putrequest-cacheinv](putrequest-cacheinv.md)); the replies by
+  `RangeResponse.wp_PbModelSizeHdrLent` and `TxnResponse.wp_PbModelSizeHdrLent`/`PartL`. `txn.Txn`, `txn.txn` and `txn.executeTxn`
+  return the partial reply's caches on a context error.
+- **F2.** Retire it for the proved `proto.MarshalPbOwned`, with callers holding `EtcdPb.irrOwnC`.
+- **F3.** Add `isPkgInit pkg_id.net.url ∗ ⌜u.User' = null⌝`, then prove it from `URL.String.spec`.
+- **F4.** Add `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]`; for `Serve` also `isPkgInit grpc`.
+- **F5.** Add `[HasExt reflectExt]`, or prove it from Perennial's `context.wp_WithValue`.
+- **F6.** Fix the type to `go.uint8`, then prove it as `Proof/encoding/binary/WriteUint64.lean` does.
+- **F7.** Add `isPkgInit io`; for `MultiReader`, no component of type `*io.multiReader`.
+- **F8.** Add `isPkgInit io` and `body.length < 2 ^ 60`, then prove from Perennial's `io.ReadAll.spec` (the reader predicates need
+  a law first).
+- **F9.** Add `fmtDirectives format = some ds`, then prove from Perennial's `fmt.Errorf.spec_bytes`.
+- **F10.** Add `isPkgInit math/rand`, then prove by `Perennial.math.rand.wp_Int63n`.
+- **F11.** Add `[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]`.
+- **F12.** Perennial's `fmt` model needs maps, its own change; until then restrict the axiom to `%T` and `%p`, or drop it.
+- **B1.** Name the extensions in the four statements.
