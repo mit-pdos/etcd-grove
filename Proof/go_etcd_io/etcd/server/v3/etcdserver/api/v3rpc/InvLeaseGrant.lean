@@ -3,8 +3,8 @@
 lease-grant plan's D4, 2026-11-02, `notes/lease-grant-plan.md`). Lean-first (no Rocq counterpart).
 
 `lessorGrantOkGM` (`LeaseOn.lean`, amendment (F2)) at the success fact that the response's lease
-was granted in the lessor's history (the request: its `TTL` read-only, `leaseGrantReqIs`, its `ID`
-owned, `leaseGrantReqIdOwn`: `LeaseGrant` writes it, `v3_server.go:436-439`). `lessorGrantOkLM_of_server`
+was granted in the lessor's history (the request owned, `leaseGrantReqOwn`: `LeaseGrant` writes its
+`ID`, `v3_server.go:436-439`). `lessorGrantOkLM_of_server`
 (`ServerLeaseGrant.lean`) derives it from `EtcdServer.LeaseGrant.spec` in a cluster that grants
 leases.
 -/
