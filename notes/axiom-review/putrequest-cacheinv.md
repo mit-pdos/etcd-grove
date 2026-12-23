@@ -94,8 +94,8 @@ library built. Nine axioms reach it; the first row's was the tenth, until this b
 | `txnRequestStringer.String.implOk` | premise (`txnRequestIs`) | asks more, per nested put | the same | unchanged: it stays false for malformed unknown fields, a separate fix |
 
 **The `leaseTimeToLive` pair.** They reach `putRequestIs` only through `isServerReadM`, and in it only through `srvUberOn`: with
-that definition cut, nothing is left (REACHCUT). That the function uses no applier contract is from this and from reading its Go body, not
-proved.
+that definition cut, nothing is left (`putrequest-cacheinv/reachcut.py`, on the trust report of `7be124628ad`; the same on
+`ce258b134ad`'s). That the function uses no applier contract is from this and from reading its Go body, not proved.
 
 ## The exported statements
 

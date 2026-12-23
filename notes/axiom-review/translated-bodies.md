@@ -73,7 +73,8 @@ duplicate is not counted).
 
 In [translated-bodies/](translated-bodies/), each with its compiler output (`.out`); compiled at Perennial `5aeb94c0a`. They are
 not modules of the tree, since each uses an axiom that is or will be gone. To check one, `lake env lean FILE` at a commit that still
-has its axiom, after building its imports (`ProtoSizeFootprint.lean`: before `00afbb0ac60`). Each proves two triples about one program from one starting state, one from
+has its axiom, after building its imports (`ProtoSizeFootprint.lean`: before `00afbb0ac60`; `ProtoMarshalIRRFootprint.lean` compiles at
+`7be124628ad` too). Each proves two triples about one program from one starting state, one from
 the axiom, one over the translated body.
 
 | File | Program | From the axiom | From the body |
