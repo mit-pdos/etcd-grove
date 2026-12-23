@@ -214,7 +214,6 @@ public import Proof.google_golang_org.grpc.status.Error
 public import Proof.google_golang_org.grpc.status.Errorf
 public import Proof.google_golang_org.grpc.status.FromError
 public import Proof.go_etcd_io.etcd.client.v3.streamKeyFromCtx
-public import Proof.strings.SplitN
 public import Proof.strings.ToLower
 public import Proof.go_etcd_io.etcd.client.v3.toLeaseTimeToLiveRequest
 public import Proof.go_etcd_io.etcd.client.v3.txn__Commit
@@ -778,13 +777,9 @@ theorem v3.Client.wp_dialSetupOpts [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     EtcdGrove.Client.dialSetupOpts.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.dialSetupOpts.wp_proof v3.Client.wp_roundRobinQuorumBackoff v3.wp_withBackoff v3.wp_withMax v3.Client.wp_streamClientInterceptor v3.Client.wp_unaryClientInterceptor insecure.wp_NewCredentials grpc.wp_WithKeepaliveParams grpc.wp_WithTransportCredentials grpc.wp_WithStreamInterceptor grpc.wp_WithUnaryInterceptor
 
-theorem strings.wp_SplitN :
-    EtcdGrove.strings.SplitN.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.strings.SplitN.wp_proof
-
 theorem v3.wp_authority :
     EtcdGrove.authority.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.authority.wp_proof strings.wp_SplitN
+  EtcdGrove.authority.wp_proof _root_.Perennial.strings.wp_SplitN
 
 theorem credentials.perRPCCredential.wp_GetRequestMetadata :
     EtcdGrove.credentials.perRPCCredential.GetRequestMetadata.spec (GF := GF) (hG := hG) :=
