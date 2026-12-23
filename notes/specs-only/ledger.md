@@ -66573,3 +66573,17 @@ server sends now consume the stream with this stronger sender condition.
 
 No registration or workload changed. The translated function adds one
 FuncUnfold field to etcdserverpb.Assumptions.
+
+### 2026-12-23, #102 item 2, maintenance snapshot authorization
+
+SnapshotAuthLinked uses the context available on an intercepted server
+stream. Its admin check needs Done and the token from incoming metadata.
+It retains the complete verdict and returns the read resource on either
+path. A denied request returns the translated gRPC error without calling
+the inner service. An allowed request passes the stream, request payment
+and original service resources to the inner Snapshot method.
+
+The theorem assumes an inner service and the ability to borrow the read
+resource from its reusable state. It proves the same service predicate
+for the wrapper, which implements MaintenanceServer. The translated
+inner method, registration and workload are separate work.
