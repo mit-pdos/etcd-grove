@@ -13,7 +13,6 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/Link\.lean$
-axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom time.Time.Format.implOkBroken 15260306610824272553
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl

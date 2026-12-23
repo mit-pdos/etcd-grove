@@ -27,7 +27,6 @@ axiom Perennial.github_com.gogo.protobuf.proto.init_0_implOk 1636548803202419430
 axiom Perennial.github_com.gogo.protobuf.proto.init_1_implOk 9177885442547303200
 axiom Perennial.github_com.gogo.protobuf.proto.init_2_implOk 672776906832058990
 axiom Perennial.github_com.gogo.protobuf.proto.opaqueInitsOk 4580581003674777832
-axiom Perennial.github_com.rs.zerolog.Event.Bool.wp_proof 13008120385960747153
 axiom Perennial.github_com.rs.zerolog.Event.Float64.wp_proof 10898794541789298131
 axiom Perennial.github_com.rs.zerolog.Event.Int.wp_proof 6151235147563094545
 axiom Perennial.github_com.rs.zerolog.Event.Msg.wp_proof 8694345507291156898

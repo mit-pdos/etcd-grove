@@ -37,7 +37,6 @@ axiom prometheus.CounterVec.WithLabelValues.implOk 13829217054615214557
 axiom proto.EqualStatus.implOk 10522554373769022884
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
-axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom streamKeyFromCtx.implOk 7897464185584981039
 axiom strings.ToLower.implOk 14179716517871294689

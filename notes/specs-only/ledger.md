@@ -8,6 +8,44 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-23: `rand.Int63n` runs after `math/rand` is initialized (#91, audit F10)
+
+- **Spec.** `rand.Int63n.spec`.
+- **Defect.** No package-initialization premise. The body reads `math/rand`'s package state, so without it the model is stuck; the statement was an
+  axiom that promised a return there.
+- **Evidence.** `notes/axiom-review/translated-bodies.md`, F10. With the premise the statement is Perennial's proved `math.rand.wp_Int63n`.
+- **Change.** `isPkgInit math/rand` in the precondition. The spec claims less. The axiom `rand.Int63n.wp_proof` becomes a theorem.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006103716.
+
+## 2026-12-23: `apimodel.Server.chance` runs after its package is initialized (#91, audit F10)
+
+- **Spec.** `apimodel.Server.chance.spec`.
+- **Defect.** It calls `rand.Int63n`, whose spec now asks for `math/rand`'s initialization, and its precondition (`isServer`) gives no package's.
+- **Evidence.** The entry above; `examples/k8s/daemonset/apimodel`'s `server.go:98` calls `rand.Int63n(100)`.
+- **Change.** `isPkgInit apimodel` in the precondition, as its callers' specs have it (`watch`, `list`, `get`, `create`, `update`, `remove`). The spec claims less.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006103716.
+
+## 2026-12-23: `binary.Write` of a byte is of a plain `uint8` (#91, audit F6)
+
+- **Spec.** `binary.WriteUint8.spec`.
+- **Defect.** It takes any type whose underlying type is `uint8`. `Write`'s type switch matches `uint8` alone; a named type goes to the reflection path, which
+  is not modelled. The statement was an axiom wider than its evidence.
+- **Evidence.** `notes/axiom-review/translated-bodies.md`, F6. The only call passes a plain `uint8` (`msgappv2_codec.go:135`).
+- **Change.** The type is `go.uint8`. The spec claims less. The axiom `binary.WriteUint8.wp_proof` becomes a theorem over the translated fast path.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006103716.
+
+## 2026-12-23: `fmt.Errorf` of strings and modes, for the formats the model follows (#91, audit F9)
+
+- **Spec.** `fmt.ErrorfStrs.spec`; its argument predicate `fmt.strArgOk` is replaced by `fmt.strArgsAt`.
+- **Defect.** It takes every format. The model of `fmt` is stuck on a `*`, an argument index or a width or precision of more than 7 digits, so the statement,
+  an axiom, promised a return there. It also took an `io/fs.FileMode` under any verb.
+- **Evidence.** `notes/axiom-review/translated-bodies.md`, F9. Every caller passes a literal format of `%q`, `%s`, `%v` or `%d`.
+- **Change.** The format must parse (`fmtDirectives format = some ds`) and each argument suit its directive (`fmt.strArgsAt`): `nil`, a basic value, a lent
+  slice, or a `FileMode` under `%v %s %x %X %q` without `#`. A slice is lent as Perennial's `Errorf` specs do (`bytesOwn`), all at one
+  fraction. On formats, on `FileMode`s and on the fractions the spec claims less. In two ways it claims more, which the proof covers: a
+  `[]byte` may be lent too, and a lent slice comes back with the same contents (before: some contents). The axiom `fmt.ErrorfStrs.wp_proof` becomes a theorem over Perennial's `fmt.wp_Errorf_bytes`.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006103716.
+
 ## 2026-12-23: a range request's `String()` needs well-formed unknown fields (#102 item 12, zeldovich-proving-2)
 
 - **Specs.** `RangeRequest.String.spec` and its axiom `RangeRequest.String.implOk`; `EtcdServer.Range.spec`; `v3rpc.kvServer.Range.spec`; `v3rpc.kvRangeOk`; the
