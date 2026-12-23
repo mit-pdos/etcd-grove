@@ -693,9 +693,6 @@ theorem _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.wp_proof (hNS : node.spill
     try wp_auto
     rw [decide_eq_false (by word)]
     try wp_auto
-    wp_method_call
-    try wp_call
-    try wp_auto
     wp_apply hSRP B1.bv.InBucket' B1.ib rr.nv.pgid' $$ [Hibv] as Hibv
     · iframe
     try wp_auto

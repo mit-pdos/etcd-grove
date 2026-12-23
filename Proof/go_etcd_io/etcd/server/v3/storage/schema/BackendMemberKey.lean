@@ -33,7 +33,7 @@ theorem schema.BackendMemberKey.wp_proof
   ihave #Htypes : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
   wp_auto
-  wp_apply hS $$ [$Htypes $id] as %s ⟨-, %Hs⟩
+  wp_apply hS $$ [$Htypes] as %s %Hs
   subst Hs
   (try wp_auto)
   wp_apply wp_string_to_bytes (types.idStr id) as %sl ⟨Hsl, -⟩

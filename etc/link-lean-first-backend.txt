@@ -139,11 +139,10 @@ readTx__RUnlock+Bare:
 readTx__Unlock: 
 readTx__UnsafeForEach: baseReadTx__UnsafeForEach
 readTx__UnsafeRange: baseReadTx__UnsafeRange
-readTx__reset: txReadBuffer__reset
+readTx__reset: txBuffer__reset
 txBuffer__reset: 
 txReadBuffer__ForEach: bucketBuffer__ForEach
 txReadBuffer__Range: bucketBuffer__Range
-txReadBuffer__reset: txBuffer__reset
 txReadBuffer__unsafeCopy: bucketBuffer__CopyUsed
 txWriteBuffer__put: txWriteBuffer__putInternal
 txWriteBuffer__putInternal: newBucketBuffer bucketBuffer__add

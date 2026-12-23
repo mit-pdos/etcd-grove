@@ -84,8 +84,8 @@ theorem lease.lessor.expireExists.wp_proof
   (try wp_auto)
   icases notifierAtM_time np N id p Hid $$ Hn with ⟨⟨%t, Ht⟩, Hback⟩
   (try wp_auto)
-  wp_apply _root_.Perennial.time.Time.wp_ptr_Before $$ [now] as %b now
-  · iexact now
+  wp_apply _root_.Perennial.time.Time.wp_Before
+  generalize _root_.Perennial.time.Time.before now t = b
   by_cases hb : b = true
   · subst hb
     (try wp_auto)
@@ -98,8 +98,7 @@ theorem lease.lessor.expireExists.wp_proof
   have hb' : b = false := by cases b <;> simp_all
   subst hb'
   (try wp_auto)
-  wp_apply _root_.Perennial.time.Time.wp_ptr_Add $$ [now] as %t' now
-  · iexact now
+  wp_apply _root_.Perennial.time.Time.wp_Add as %t' -
   (try wp_auto)
   ihave Hn := Hback $$ %t' Ht
   imod (preceipt_zero (GF := GF)) with #Hz0

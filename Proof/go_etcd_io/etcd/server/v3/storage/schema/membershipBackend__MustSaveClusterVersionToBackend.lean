@@ -77,7 +77,7 @@ theorem schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proofClose
     iexact Hrun
   (try wp_auto)
   -- `[]byte(ver.String())`
-  wp_apply (hStr ver dq x) $$ [$Hsvpkg $Hver] as Hver
+  wp_apply (hStr x) $$ [$Hsvpkg]
   wp_apply wp_string_to_bytes as %vs ⟨Hvs, -⟩
   ipersist Hvs
   (try wp_auto)

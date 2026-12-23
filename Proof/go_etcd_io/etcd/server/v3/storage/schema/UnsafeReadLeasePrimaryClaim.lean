@@ -6,6 +6,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadLeasePrimaryClaim
 public import Spec.encoding.binary.bigEndian__Uint64
+public import Perennial.Proof.encoding.binary.Base
 
 @[expose] public section
 
@@ -30,6 +31,10 @@ theorem schema.UnsafeReadLeasePrimaryClaim.wp_proof
     schema.UnsafeReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) := by
   intro r Tok
   wp_start as ⟨#Hcl, HT⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨-, #Hbe, -⟩
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨⟨%mb, #Hmb, -⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
@@ -88,7 +93,8 @@ theorem schema.UnsafeReadLeasePrimaryClaim.wp_proof
       have hl1 : (subslice 0 8 bs).length = 8 := by simp [subslice, hbl]
       have hl2 : (bs.drop 8).length = 8 := by simp [hbl]
       rw [← List.append_nil (subslice 0 8 bs)]
-      wp_apply (hU (slice.slice s w8 (W64 0) (W64 8)) (subslice 0 8 bs) [] dq hl1) $$ [$H1] as H1
+      (try wp_auto)
+      wp_apply (hU _ (slice.slice s w8 (W64 0) (W64 8)) (subslice 0 8 bs) [] dq hl1) $$ [$H1] as H1
       (try wp_auto)
       -- `vs[0][8:]`
       rw [ite_eq_left_of_eq_true _ _ (eq_true (⟨h0, hlt⟩ : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z vs.len))]
@@ -99,7 +105,8 @@ theorem schema.UnsafeReadLeasePrimaryClaim.wp_proof
         ⟨by decide, by rw [hlenZ, h8z]; decide, Hwf.2⟩
       rw [ite_eq_left_of_eq_true _ _ (eq_true Hsb8)]
       rw [← List.append_nil (bs.drop 8)]
-      wp_apply (hU (slice.slice s w8 (W64 8) s.len) (bs.drop 8) [] dq hl2) $$ [$H2] as H2
+      (try wp_auto)
+      wp_apply (hU _ (slice.slice s w8 (W64 8) s.len) (bs.drop 8) [] dq hl2) $$ [$H2] as H2
       (try wp_auto)
       simp only [List.append_nil]
       ihave Hs := (ownSlice_slice (W64 0) (W64 8) s dq bs ⟨by decide, by decide, by rw [hlenZ, h8z]; decide⟩).2

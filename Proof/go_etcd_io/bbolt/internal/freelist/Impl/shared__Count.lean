@@ -42,9 +42,6 @@ theorem shared.Count.wp_proof (I : FLImpl (GF := GF)) (hFC : I.FreeCountSpec) :
   iunfold ownShC at Hsh
   iNamed Hsh
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (hFC fl.free) $$ [Hown] as Hown
   · iframe
   ihave Hsh : ownShC s I.iface fl c $$ [Hif Hal Hallocs Hca Hcache Hpe Hpending Hpds]
