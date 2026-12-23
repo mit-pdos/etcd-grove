@@ -183,20 +183,6 @@ theorem wsetOwn_zero : ⊢ wsetOwn (GF := GF) (zero_val wset) zW := by
   · iapply ownSlice_nil
   · iapply ownSlice_nil
 
-/-- A `wset` literal of another's deleted ranges. -/
-theorem wsetOwn_dels (w : wset) (wm : WSetM) :
-    wsetOwn (GF := GF) w wm ⊢
-      wsetOwn ({ puts' := slice.nil, delKeys' := w.delKeys', delEnds' := w.delEnds' } : wset) ⟨[], wm.delKeys, wm.delEnds⟩ := by
-  iintro #H
-  iunfold wsetOwn at H
-  icases H with ⟨-, #Hk, #He⟩
-  iunfold wsetOwn
-  isplit
-  · iapply ownSlice_nil
-  isplit
-  · iexact Hk
-  · iexact He
-
 /-- An element of a read-only slice of `wset`s. -/
 theorem wset_elem_acc (sl : GoSlice) (ws : List wset) (i : Int) (a : wset)
     (hi : 0 ≤ i) (ha : ws[i.toNat]? = some a) :
