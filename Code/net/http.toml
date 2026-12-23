@@ -14,7 +14,7 @@
 # (`http.clientAt`). Also translates `Cookie`, `HTTP2Config`, `connOrError`, `connectMethod` (the only
 # other types whose reasons were only these imports).
 translate = ["!*", "Method*", "Status*", "Header.Set", "Header.Get", "NotFound", "HandlerFunc.ServeHTTP",
-  "ErrUseLastResponse", "noBody.Close", "MaxBytesReader", "maxBytesReader.Read", "maxBytesReader.Close",
+  "ErrUseLastResponse", "noBody.Close", "noBody.WriteTo", "MaxBytesReader", "maxBytesReader.Read", "maxBytesReader.Close",
   "MaxBytesError.Error"]
 # (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) `context`, `crypto/tls`, `io` and `mime/multipart`
 # imported, so that `Request`'s struct type is translated (its fields `ctx`, `TLS`, `Body`/`GetBody` and

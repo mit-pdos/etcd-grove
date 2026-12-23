@@ -16,6 +16,25 @@ noncomputable section
 
 namespace net.http
 
+class routingIndex.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying routingIndex.underlying routingIndex
+  underlying : go.UnderlyingDirectedEq routingIndex.ty routingIndex.underlying
+  get_segments : ∀ (x : routingIndex), go.IsGoStepPureDetTagged under (StructFieldGet routingIndex.underlying go!"segments") #x (Val #(x.segments'))
+  set_segments : ∀ (x : routingIndex) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet routingIndex.underlying go!"segments") (PairV #x #y) (Val #(({ x with segments' := y } : routingIndex)))
+  get_multis : ∀ (x : routingIndex), go.IsGoStepPureDetTagged under (StructFieldGet routingIndex.underlying go!"multis") #x (Val #(x.multis'))
+  set_multis : ∀ (x : routingIndex) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet routingIndex.underlying go!"multis") (PairV #x #y) (Val #(({ x with multis' := y } : routingIndex)))
+  method_set : go.MethodSetIs routingIndex.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType routingIndex.ty) [(go!"net/http.addPattern", (some (go.signature.Signature [(go.GoType.PointerType pattern.ty)] false []))), (go!"net/http.possiblyConflictingPatterns", (some (go.signature.Signature [(go.GoType.PointerType pattern.ty), (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType pattern.ty)] false [go.error]))] false [go.error])))]
+
+attribute [instance] routingIndex.TypeAssumptions.type_repr
+  routingIndex.TypeAssumptions.underlying
+  routingIndex.TypeAssumptions.get_segments
+  routingIndex.TypeAssumptions.set_segments
+  routingIndex.TypeAssumptions.get_multis
+  routingIndex.TypeAssumptions.set_multis
+  routingIndex.TypeAssumptions.method_set
+  routingIndex.TypeAssumptions.ptr_method_set
+
 class routingIndexKey.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying routingIndexKey.underlying routingIndexKey
   underlying : go.UnderlyingDirectedEq routingIndexKey.ty routingIndexKey.underlying

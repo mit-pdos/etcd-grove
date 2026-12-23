@@ -550,10 +550,13 @@ class noBody.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType noBody.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteTo", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.int64, go.error])))]
   Close_unfold : MethodUnfold noBody.ty go!"Close" noBody.Close.impl
   Read_unfold : MethodUnfold noBody.ty go!"Read" noBody.Read.impl
+  WriteTo_unfold : MethodUnfold noBody.ty go!"WriteTo" noBody.WriteTo.impl
   ptr_Close_unfold : MethodUnfold (go.GoType.PointerType noBody.ty) go!"Close" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve noBody.ty go!"Close"))) (App (Val (GoInstruction (GoLoad noBody.ty))) (Var "$r"))))
   ptr_Read_unfold : MethodUnfold (go.GoType.PointerType noBody.ty) go!"Read" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve noBody.ty go!"Read"))) (App (Val (GoInstruction (GoLoad noBody.ty))) (Var "$r"))))
+  ptr_WriteTo_unfold : MethodUnfold (go.GoType.PointerType noBody.ty) go!"WriteTo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve noBody.ty go!"WriteTo"))) (App (Val (GoInstruction (GoLoad noBody.ty))) (Var "$r"))))
 
 attribute [instance] noBody.TypeAssumptions.type_repr
   noBody.TypeAssumptions.underlying
@@ -561,8 +564,10 @@ attribute [instance] noBody.TypeAssumptions.type_repr
   noBody.TypeAssumptions.ptr_method_set
   noBody.TypeAssumptions.Close_unfold
   noBody.TypeAssumptions.Read_unfold
+  noBody.TypeAssumptions.WriteTo_unfold
   noBody.TypeAssumptions.ptr_Close_unfold
   noBody.TypeAssumptions.ptr_Read_unfold
+  noBody.TypeAssumptions.ptr_WriteTo_unfold
 
 class PushOptions.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying PushOptions.underlying PushOptions
@@ -1204,25 +1209,6 @@ class rwUnwrapper.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
 attribute [instance] rwUnwrapper.TypeAssumptions.underlying
   rwUnwrapper.TypeAssumptions.method_set
   rwUnwrapper.TypeAssumptions.ptr_method_set
-
-class routingIndex.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying routingIndex.underlying routingIndex
-  underlying : go.UnderlyingDirectedEq routingIndex.ty routingIndex.underlying
-  get_segments : ∀ (x : routingIndex), go.IsGoStepPureDetTagged under (StructFieldGet routingIndex.underlying go!"segments") #x (Val #(x.segments'))
-  set_segments : ∀ (x : routingIndex) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet routingIndex.underlying go!"segments") (PairV #x #y) (Val #(({ x with segments' := y } : routingIndex)))
-  get_multis : ∀ (x : routingIndex), go.IsGoStepPureDetTagged under (StructFieldGet routingIndex.underlying go!"multis") #x (Val #(x.multis'))
-  set_multis : ∀ (x : routingIndex) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet routingIndex.underlying go!"multis") (PairV #x #y) (Val #(({ x with multis' := y } : routingIndex)))
-  method_set : go.MethodSetIs routingIndex.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType routingIndex.ty) [(go!"net/http.addPattern", (some (go.signature.Signature [(go.GoType.PointerType pattern.ty)] false []))), (go!"net/http.possiblyConflictingPatterns", (some (go.signature.Signature [(go.GoType.PointerType pattern.ty), (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType pattern.ty)] false [go.error]))] false [go.error])))]
-
-attribute [instance] routingIndex.TypeAssumptions.type_repr
-  routingIndex.TypeAssumptions.underlying
-  routingIndex.TypeAssumptions.get_segments
-  routingIndex.TypeAssumptions.set_segments
-  routingIndex.TypeAssumptions.get_multis
-  routingIndex.TypeAssumptions.set_multis
-  routingIndex.TypeAssumptions.method_set
-  routingIndex.TypeAssumptions.ptr_method_set
 
 end net.http
 
