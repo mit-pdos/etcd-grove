@@ -4,7 +4,7 @@ including when the hook has taken the retired branch. -/
 module
 
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.ObserveOneVoterLinked
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.NewAlloc
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedNewSpecs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SaveRtCert
 
 @[expose] public section
@@ -117,51 +117,50 @@ theorem withMembers_observe (hcommit : mvccImage_commit.law (GF := GF))
   ipureintro
   exact ⟨hs, fun h T => ⟨h D T rfl rfl, hs⟩⟩
 
-variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [go_etcd_io.raft.v3.Assumptions]
+/-- The backend address is not available when fresh names are chosen.
+The observer is usable at the actual address once the MVCC store has
+registered there, with the same ghost names and bucket parameters. -/
+def snapshotAtOpen (d : mvcc.KBReal) (Pk : IProp GF) (Pr : Data → IProp GF) : IProp GF :=
+  iprop(□ ∀ b : Loc, □ mvccRegd {d with be := b} -∗
+    isBackend d.γB d.P (mvccW d.gx) Pk b Pr -∗
+    observedBackend {d with be := b} restore.oneVoterImage)
 
-/-- At positive restart, borrow the reader authority before handing it
-to the store. The existing payload, hook, held lock and public lock are
-all unchanged. This includes the restart gate's savedLast law. -/
-theorem withMembers_restart (hcommit : mvccImage_commit.law (GF := GF))
+/-- Supply the constructor's handoff directly from the normal opener
+law. K holds the caller's other resources. Nothing here requires the
+public lock to equal the stronger lock held by the commit hook. -/
+theorem withMembers_handoff (hcommit : mvccImage_commit.law (GF := GF))
     (d : mvcc.KBReal) (id : w64) (γr : ReadNames) (k0 : Nat) (ls : GName)
     (hc : γr.kv.c0 = W64 0) (hv : γr.raft.raft.vs = [id])
     (path : GoString) (hn : d.γB.db.ns = dbNs path)
-    (Pk Pkh : IProp GF) (KB : Data → Data → IProp GF) (Hk Last : Data → IProp GF)
-    (ht : ∀ D, Timeless (Last D)) (i0 : Fs.Ino) (γt : GName) (D : Data)
-    (j : w64) (hi : 0 < uint.nat j)
-    (hp : γr.raft.pre = []) (hz : γr.raft.ai0 = W64 0)
-    (ha : γr.kv.ch0 = apply.alarmChain true false false) (hl : γr.kv.log0 = [[], []]) :
+    (Pk Pkh K : IProp GF) (Hk : Data → IProp GF) (D : Data)
+    (i0 : Fs.Ino) (KB IC : Data → Data → IProp GF) (Out : Data → IProp GF)
+    (gic gout γt gq : GName) (ht : ∀ Dl Dn, Timeless (KB Dl Dn)) :
+    let md : BMode HasLC.hasLC GF := .crash i0 KB IC Out gic gout γt gq rfl ht
     let Pr := srvPrI (GF := GF) γr k0 ls
-    let W := mvccW (GF := GF) d.gx
-    srvRaftLogInv γr.raft ∗ srvImageM γr.raft.raft j D ∗ kvInv γr.raft γr.kv ∗
-      monoNatAuthOwn ls (1 : Qp).half (uint.nat j) ∗ Last D ∗
-      cmtLastLawRLC d.γB d.P W Pkh Pr KB Hk Last ∗
-      cmtFresh d.γB d.P D ∗ (▷ (inoCur d.γB.db (1 : Qp).half.half i0 ∗
-        dbCrashKeep d.γB.db i0 D D ∗ KB D D) ∨ ▷ (crashed ∗ token γt)) ⊢
-    |={⊤ ∖ ↑(bN.@"rec")}=> Pr (rbData d.P D) ∗ cmtInvLastR d.γB d.P W Pk Pkh Pr KB γt Hk ∗
-      □ (□ mvccRegd d -∗ isBackend d.γB d.P W Pk d.be Pr -∗
-        observedBackend d restore.oneVoterImage) := by
-  intro Pr W
-  have hL : (↑srvLogN : CoPset) ⊆ ⊤ ∖ ↑(bN.@"rec") := by
-    have hx : (↑srvRaftN : CoPset) ## ↑(bN.@"rec") :=
-      ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
-    intro p h
-    exact Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun e => hx p ⟨srvLogN_sub p h, e⟩⟩
-  iintro ⟨#Hlog, #Himg, #Hkv, Hls, HL, #Hlaw, Hf, Hb⟩
-  ihave #Hn := monoNatLbOwn_get ls (1 : Qp).half (uint.nat j) $$ Hls
-  ihave #Hlb := monoNatLbOwn_le 1 hi $$ Hn
-  ihave Hp := srvPrI_recv γr k0 d D j ls hp hz hc ha hl $$ [$Himg $Hlog $Hkv $Hls]
-  imod snapshotMembers_reader d D id γr k0 ls hc hv _ hL $$ [$Hlog $Hlb $Hp] with ⟨Hp, %hs⟩
-  ihave #Hnew := withMembers_commit d id γr k0 ls hc hv path hn W Pkh KB Hk Last
-    $$ [$Hlog $Hlb $Hlaw]
-  imod cmtInvLastR_allocNamed d.γB d.P W Pk Pkh Pr i0 KB γt Hk D (withMembers Last)
-    (withMembers_timeless Last ht) $$ [HL Hf Hb] with ⟨Hinv, #Hnamed⟩
-  · iframe Hnew Hf Hb
-    unfold withMembers
+    (K ∗ srvRaftLogInv γr.raft ∗ monoNatLbOwn ls 1 ∗ ⌜snapshotMembers D⌝) ∗
+      kbIcMRH d.P (fun _ => mvccW d.gx) (fun _ => Pk) (fun _ => Pkh) md d.γB D Pr Hk ⊢
+    commitHandoff d.γB d.P (mvccW d.gx) Pk Pkh Pr md Hk D iprop(K ∗ snapshotAtOpen d Pk Pr) := by
+  intro md Pr
+  simp only [kbIcMRH, kbIcMR, commitHandoff, md]
+  iintro ⟨⟨HK, #Hlog, #Hlb, %hs⟩, %Last, %hLt, HL, #Hlaw⟩
+  ihave #Hlc := Hlaw $$ %(⟨path, hn⟩ : ∃ p : GoString, d.γB.db.ns = dbNs p)
+  ihave #Hnew := withMembers_commit d id γr k0 ls hc hv path hn (mvccW d.gx) Pkh KB Hk Last
+    $$ [$Hlog $Hlb $Hlc]
+  iexists (withMembers Last)
+  isplitr
+  · ipureintro; exact withMembers_timeless Last hLt
+  isplitl [HL]
+  · unfold withMembers
     iframe HL
     ipureintro; exact hs
-  imodintro
-  iframe Hp Hinv
-  iapply withMembers_observe hcommit d Pk Pr KB γt Last ht $$ Hnamed
+  iframe Hnew
+  iintro #Hnamed
+  iframe HK
+  unfold snapshotAtOpen
+  iintro !> %b #Hr #HB
+  ihave #Hobs := withMembers_observe hcommit {d with be := b} Pk Pr KB γt Last hLt $$ []
+  · iExactEq Hnamed; rfl
+  iapply Hobs $$ Hr []
+  iExactEq HB; rfl
 
 end Perennial.EtcdGrove.etcd_dist.Skel

@@ -126,6 +126,33 @@ theorem backend.New.wp_proofInGH
     iright
     ipureintro; exact ⟨Hno, _, rfl⟩
 
+/-- Forward the allocation result along the success branch. -/
+theorem backend.New.wp_proofInGHWith
+    (hNB : backend.newBackend.specInGHWith (GF := GF) (hG := hG)) :
+    backend.New.specInGHWith (GF := GF) (hG := hG) := by
+  intro _ _ G cfg P D W Pk Pkh K md Qc Qo Pr Hk hrel K0 handoff
+  wp_start as ⟨#Hzl, Hfile, %HP, #Hhk, #Hvoff, Hmk, Htok⟩
+  wp_auto
+  wp_apply (hNB G cfg P D W Pk Pkh K md Qc Qo Pr Hk hrel K0
+    (fun i0 γ => kbIcMRH P W Pk Pkh (md.at i0) γ D (Pr γ) (Hk γ))
+    (fun i0 γ => handoff i0 γ cfg.Path')) $$ [Hfile Hmk Htok] as %r Hr
+  · iframe
+    iframe #
+    ipureintro; exact HP
+  icases Hr with (⟨%b, %γ, %i0, %Hr, Hp, #Hhka, #Hbf, Htok, Hout⟩ | %Hpan)
+  · subst Hr
+    wp_auto
+    iapply HΦ
+    ileft
+    iexists b, γ, i0
+    iframe Hp Hhka Hbf Htok Hout
+    ipureintro; rfl
+  · obtain ⟨Hno, pv, rfl⟩ := Hpan
+    wp_auto
+    iapply HΦ
+    iright
+    ipureintro; exact ⟨Hno, _, rfl⟩
+
 end proof
 
 end EtcdGrove

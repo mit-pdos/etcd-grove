@@ -67193,5 +67193,12 @@ at restart seeds the lower bound. Begin reads the membership and
 MVCC history for the same transaction. The proof returns the reader
 record and the commit invariant with the existing lock predicates.
 
-The constructor still needs to export the observer. This proof does
-not launch a new workload or cover an offline crash.
+The guarded constructor now accepts a continuation that takes the
+named commit invariant on either branch of the race with recovery.
+The original constructor theorem follows by ignoring that name.
+SnapshotOpenLinked specializes storage.OpenBackend to the restart
+reader and returns its ordinary postcondition plus the observer for
+the actual backend address. Bootstrap still needs to supply the log
+lower bound and release the guard. Serving needs the live MVCC
+registration and the RPC reader slots. This does not change the
+workload or cover offline crashes.
