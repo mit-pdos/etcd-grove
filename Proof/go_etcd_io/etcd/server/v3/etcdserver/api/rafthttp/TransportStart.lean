@@ -49,6 +49,15 @@ theorem rafthttp.rtProbeOk_of_peerRtOk (H : http.HttpNet GF) (rt : GoInterface) 
   · ipureintro; simp only at Htv; rw [Ht, Htv]
   · iexact Htok
 
+private theorem probeRT_nonNil (rt : GoInterface) :
+    probing.rtProbeOk (GF := GF) rt ⊢ ⌜rt ≠ interface.nil⌝ := by
+  iintro Hrt
+  iunfold probing.rtProbeOk at Hrt
+  icases Hrt with ⟨%_, %Hrt, -⟩
+  ipureintro
+  rw [Hrt]
+  exact fun h => nomatch h
+
 /-- **A prober `NewProber(rt)` returned, over a round tripper the probes may use, is a prober** (etcd-grove#94
 prober, 2026-12-18): `NewProber`'s post `probing.newProberOk p rt` with `probing.rtProbeOk rt` is the `probing.proberOk p`
 that `addPeerToProber` takes. -/
@@ -56,7 +65,7 @@ theorem rafthttp.proberOk_of_newProberOk (p rt : GoInterface) :
     probing.newProberOk p rt ∗ probing.rtProbeOk rt ⊢ probing.proberOk (GF := GF) p := by
   iintro ⟨#Hn, #Hrt⟩
   iunfold probing.newProberOk at Hn
-  icases Hn with ⟨%ti, %Hti, #Hra, #Hrm, %Hret⟩
+  icases Hn with ⟨%ti, %Hti, #Hra, #Hrm, #Hret⟩
   iunfold probing.proberOk
   iexists ti
   isplitr
@@ -67,7 +76,7 @@ theorem rafthttp.proberOk_of_newProberOk (p rt : GoInterface) :
   · iexact Hrm
   iexists rt
   isplitr
-  · ipureintro; exact Hret
+  · iexact Hret
   · iexact Hrt
 
 /-- **`t.Start()`** on the fields it reads (`TLSInfo`, with no certificate: `transport.tlsEmpty`;
@@ -158,13 +167,15 @@ theorem rafthttp.Transport.Start_core
   (try wp_auto)
   wp_apply (wp_map_make1 (K := w64) (V := GoInterface) _ _) as %pm Hpmm
   (try wp_auto)
-  wp_apply hNewProber prt as %pp #Hppn
+  ihave %Hpnn := probeRT_nonNil prt $$ Hprtp
+  wp_apply hNewProber prt Hpnn as %pp #Hppn
   ihave #Hppok := rafthttp.proberOk_of_newProberOk _ prt $$ [Hppn Hprtp]
   · isplitl
     · iexact Hppn
     · iexact Hprtp
   (try wp_auto)
-  wp_apply hNewProber srt as %sp #Hspn
+  ihave %Hsnn := probeRT_nonNil srt $$ Hsrtp
+  wp_apply hNewProber srt Hsnn as %sp #Hspn
   ihave #Hspok := rafthttp.proberOk_of_newProberOk _ srt $$ [Hspn Hsrtp]
   · isplitl
     · iexact Hspn

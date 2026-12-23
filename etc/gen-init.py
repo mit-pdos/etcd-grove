@@ -4885,9 +4885,11 @@ caches are zero (#101 item 7, 2026-12-21: the package is translated from its mod
                           'wp_apply (wp_slice_make3 (V := w8) (W64 0) (W64 0) (by decide)) as %_ ⟨-, -, -⟩']}),
     ['ErrNil', 'ErrTooLarge', 'ErrInternalBadWireType', 'ErrMissingExtension', 'errNotExtendable', 'errBadUTF8'])
 SPECIAL['github_com.xiang90.probing'] = newvars_cfg(dict(
-    doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
+    doc='''Its fact keeps `ErrNotFound` for `Remove`. Its initializer initializes its imports, allocates its variables and runs
 their translated initializers: `ErrNotFound`, `ErrExist` (`errors.New` calls) and `α` (a float
 constant) (prove-smallinits, 2026-11-20; until then the trust-boundary axiom `opaqueInitsOk`).''',
+    finish=['ipersist HErrNotFound'] + FIN_PRE + [
+        'unfold github_com.xiang90.probing.proberInit', 'iexists _', 'iexact HErrNotFound'],
     alloc_types={'«α»': 'w64'}), ['ErrNotFound', 'ErrExist'])
 _T = SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.txn']
 _T['doc'] = _T['doc'].replace("`opaqueInitsOk` states its other untranslated\ninitializers run.",
