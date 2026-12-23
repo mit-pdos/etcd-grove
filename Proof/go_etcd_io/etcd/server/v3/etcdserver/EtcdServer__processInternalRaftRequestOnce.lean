@@ -220,8 +220,10 @@ local macro "piro_tail" : tactic => `(tactic| (
     obtain ⟨Hdec, Hbsne, Hkeys⟩ := Hbsdec
     generalize HwireR : apply.withHeader rq ⟨id, hv.Username', hv.AuthRevision'⟩ = rq' at Hdec Hkeys
     have Hwire : rq' = apply.withHeader rq ⟨id, hv.Username', hv.AuthRevision'⟩ := HwireR.symm
-    have Hk : apply.irrPutsLe etcdKeyMax rq' := by
-      refine Hkeys.mono ?_
+    have Hk : reqDataOk bs rq' := by
+      refine ⟨?_, Hkeys.mono ?_⟩
+      · unfold v3rpc.etcdMaxRequestBytesOk v3rpc.etcdMaxRecvMsgSize v3rpc.grpcOverheadBytes at Hmrbv
+        word
       unfold v3rpc.etcdMaxRequestBytesOk v3rpc.etcdMaxRecvMsgSize v3rpc.grpcOverheadBytes at Hmrbv
       unfold etcdKeyMax
       word

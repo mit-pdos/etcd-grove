@@ -358,7 +358,7 @@ theorem entryOkOn_of_shape {lm : lease.Mode} (x : apply.ApplyKV) (m : EntryModel
     · exact Or.inl hdn
     refine Or.inr ⟨rq, hdec, hid, ?_⟩
     rcases hsh with hsh | hadm
-    · exact ⟨Or.inl (hsh.2 x.log (rqSmall_of_small x.log rq hl hc (hk ht hdn rq hdec))), hsh.1 _⟩
+    · exact ⟨Or.inl (hsh.2 x.log (rqSmall_of_small x.log rq hl hc ((hk ht hdn).2 rq hdec))), hsh.1 _⟩
     · refine ⟨Or.inr hadm, ?_, fun _ => ha⟩
       intro h
       rcases hadm with hadm | hq
