@@ -2,6 +2,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.SnapshotDeliveryLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotStoreLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotVersionLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.RangeStreamMethod
 
@@ -35,21 +36,27 @@ variable (accept : Data → Nat → Prop) (digest : List w8 → List w8)
 variable {D : Data} {T size : Nat} {ver : List w8} {total sent : w64} {xs : List SnapshotRespC}
 
 private theorem wp_sendProgress (l : Loc) (c : SnapshotRespC) {next : Prop} (hn : next)
-    (hp : Progress accept digest xs c) :
+    (hp : Progress accept digest xs c)
+    (hc : snapshotRespSend (GF := GF) l c ⊢ (pbSnapshotResponseT (GF := GF)).send l c) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗
-        srvStreamIs (GoInterface.ok si) γ Req pbSnapshotResponseS Up (delivery γ accept digest) ci cd ∗
+        srvStreamIs (GoInterface.ok si) γ Req pbSnapshotResponseT.toStreamMsg Up (delivery γ accept digest) ci cd ∗
         srvSendTok (Rep := pbSnapshotResponseS) γ xs ∗ snapshotRespSend l c }}
       (App (Val #(methods si.ty go!"Send" si.v)) (Val #l))
     {{ (err : GoInterface), RET #err; snapshotRespSend l c ∗ sendResult γ xs c next err }} := by
-  iintro %Φ ⟨#Hctx, #Hs, Htok, Hresp⟩ HΦ
+  iintro %Φ ⟨#Hctx, #Hs, Htok, #Hresp⟩ HΦ
   ihave ⟨Htok, Hd⟩ := delivery_send γ accept digest xs c hp $$ Htok
-  iapply wp_snapshot_Send (Req := Req) si γ Up (delivery γ accept digest) ci cd xs l c
-    $$ [Htok Hresp Hd]
-  · iframe Hs Htok Hresp Hd
-  iintro !> %err ⟨Hresp, Hr⟩
+  iunfold srvStreamIs at Hs
+  icases Hs with ⟨%si', %heq, -, #Hsend, -⟩
+  cases heq
+  isimp only [srvSendTok] at Hsend Htok
+  iapply Hsend $$ %xs %l %c [Htok Hd]
+  · iframe Htok Hd
+    iapply hc $$ Hresp
+  iintro !> %err Hr
   iapply HΦ
   iframe Hresp
   iunfold sendResult
+  isimp only [srvSendTok]
   icases Hr with (⟨%he, Htok⟩ | ⟨%hty, %he, He, Hstat, %ys, %hy, Htok⟩)
   · ileft; iframe Htok; ipureintro; exact ⟨he, hn⟩
   · iright
@@ -72,7 +79,7 @@ theorem Sent.wp_sendData (s : Sent D T size ver total sent xs)
     (hi : size ≤ (payload xs).length + ys.length → image D T (payload xs ++ ys)) :
     let c := frame cid mid term leader (total - (sent + n)) ys ver
     {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗
-        srvStreamIs (GoInterface.ok si) γ Req pbSnapshotResponseS Up (delivery γ accept digest) ci cd ∗
+        srvStreamIs (GoInterface.ok si) γ Req pbSnapshotResponseT.toStreamMsg Up (delivery γ accept digest) ci cd ∗
         srvSendTok (Rep := pbSnapshotResponseS) γ xs ∗ snapshotRespSend l c }}
       (App (Val #(methods si.ty go!"Send" si.v)) (Val #l))
     {{ (err : GoInterface), RET #err; snapshotRespSend l c ∗
@@ -80,6 +87,7 @@ theorem Sent.wp_sendData (s : Sent D T size ver total sent xs)
   intro c
   obtain ⟨hs, hl⟩ := s.push cid mid term leader n ys hv.1 hv.fits hn hb hle hi
   exact wp_sendProgress (Req := Req) si γ Up ci cd accept digest l c hs (hs.progress hl accept digest)
+    (pbSnapshotResponseT_send l cid mid term leader _ ys ver)
 
 /-- The checksum frame can be consumed before Send returns. The image
 evidence therefore enters the down queue at the call. -/
@@ -89,7 +97,7 @@ theorem Sent.wp_sendTrailer (s : Sent D T size ver total sent xs)
     (hv : versionOk ver) :
     let c := frame cid mid term leader (W64 0) (digest (payload xs)) ver
     {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗
-        srvStreamIs (GoInterface.ok si) γ Req pbSnapshotResponseS Up (delivery γ accept digest) ci cd ∗
+        srvStreamIs (GoInterface.ok si) γ Req pbSnapshotResponseT.toStreamMsg Up (delivery γ accept digest) ci cd ∗
         srvSendTok (Rep := pbSnapshotResponseS) γ xs ∗ snapshotRespSend l c }}
       (App (Val #(methods si.ty go!"Send" si.v)) (Val #l))
     {{ (err : GoInterface), RET #err; snapshotRespSend l c ∗
@@ -97,5 +105,6 @@ theorem Sent.wp_sendTrailer (s : Sent D T size ver total sent xs)
   intro c
   have hi := (s.finish hdone cid mid term leader digest hsize hv.1 hv.fits).2.2
   exact wp_sendProgress (Req := Req) si γ Up ci cd accept digest l c hi (trailer_progress ha hi)
+    (pbSnapshotResponseT_send l cid mid term leader _ _ ver)
 
 end Perennial.EtcdGrove.backend.SnapshotPipe
