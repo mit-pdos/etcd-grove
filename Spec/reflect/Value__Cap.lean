@@ -3,7 +3,7 @@
 
 Faithful: `Cap` of a slice reads its header (`reflect/value.go`).
 
-The trust boundary: an axiom, `Proof/reflect/Value__Cap.lean` (`reflect` is names-only; the reasoning principles of `Proof/reflect/Values.lean`; stage 7e-2, `notes/k8s-7e-2-draft.md` §5.2, attacked in `notes/k8s-7e-2-attack.md`). Lean-first (no Rocq counterpart).
+The trust boundary: an axiom, `Proof/reflect/Value__Cap.lean` (Perennial translates `reflect` with bodies, but this statement is still assumed, not proved; the reasoning principles of `Proof/reflect/Values.lean`; stage 7e-2, `notes/k8s-7e-2-draft.md` §5.2, attacked in `notes/k8s-7e-2-attack.md`). Lean-first (no Rocq counterpart).
 -/
 module
 
