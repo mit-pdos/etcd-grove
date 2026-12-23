@@ -17,6 +17,29 @@ noncomputable section
 
 namespace go_etcd_io.etcd.server.v3.etcdserver
 
+class confChangeResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying confChangeResponse.underlying confChangeResponse
+  underlying : go.UnderlyingDirectedEq confChangeResponse.ty confChangeResponse.underlying
+  get_membs : ∀ (x : confChangeResponse), go.IsGoStepPureDetTagged under (StructFieldGet confChangeResponse.underlying go!"membs") #x (Val #(x.membs'))
+  set_membs : ∀ (x : confChangeResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet confChangeResponse.underlying go!"membs") (PairV #x #y) (Val #(({ x with membs' := y } : confChangeResponse)))
+  get_raftAdvanceC : ∀ (x : confChangeResponse), go.IsGoStepPureDetTagged under (StructFieldGet confChangeResponse.underlying go!"raftAdvanceC") #x (Val #(x.raftAdvanceC'))
+  set_raftAdvanceC : ∀ (x : confChangeResponse) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet confChangeResponse.underlying go!"raftAdvanceC") (PairV #x #y) (Val #(({ x with raftAdvanceC' := y } : confChangeResponse)))
+  get_err : ∀ (x : confChangeResponse), go.IsGoStepPureDetTagged under (StructFieldGet confChangeResponse.underlying go!"err") #x (Val #(x.err'))
+  set_err : ∀ (x : confChangeResponse) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet confChangeResponse.underlying go!"err") (PairV #x #y) (Val #(({ x with err' := y } : confChangeResponse)))
+  method_set : go.MethodSetIs confChangeResponse.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType confChangeResponse.ty) []
+
+attribute [instance] confChangeResponse.TypeAssumptions.type_repr
+  confChangeResponse.TypeAssumptions.underlying
+  confChangeResponse.TypeAssumptions.get_membs
+  confChangeResponse.TypeAssumptions.set_membs
+  confChangeResponse.TypeAssumptions.get_raftAdvanceC
+  confChangeResponse.TypeAssumptions.set_raftAdvanceC
+  confChangeResponse.TypeAssumptions.get_err
+  confChangeResponse.TypeAssumptions.set_err
+  confChangeResponse.TypeAssumptions.method_set
+  confChangeResponse.TypeAssumptions.ptr_method_set
+
 class AccessController.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying AccessController.underlying AccessController
   underlying : go.UnderlyingDirectedEq AccessController.ty AccessController.underlying

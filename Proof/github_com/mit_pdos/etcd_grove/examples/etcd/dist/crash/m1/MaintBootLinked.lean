@@ -37,9 +37,9 @@ theorem Deployment.authOff_of_maint {d : Deployment} (Hd : d.WellFormed)
     rintro ⟨w, hw, he⟩
     have h : w.kind ∈ d.workloads.map (·.kind) := List.mem_map.mpr ⟨w, hw, rfl⟩
     rcases auth_class Hd ha with h5 | h6 | h12
-    · rw [h5] at h; rcases he with he | he | he <;> (rw [he] at h; exact absurd h (by decide))
-    · rw [h6] at h; rcases he with he | he | he <;> (rw [he] at h; exact absurd h (by decide))
-    · rw [h12] at h; rcases he with he | he | he <;> (rw [he] at h; exact absurd h (by decide))
+    · rw [h5] at h; rcases he with he | he | he | he <;> (rw [he] at h; exact absurd h (by decide))
+    · rw [h6] at h; rcases he with he | he | he | he <;> (rw [he] at h; exact absurd h (by decide))
+    · rw [h12] at h; rcases he with he | he | he | he <;> (rw [he] at h; exact absurd h (by decide))
 
 theorem etcdBootC_maint :
     EtcdBootCAt (fun d => ¬ d.NoMaint) := by

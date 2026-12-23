@@ -9,6 +9,7 @@ public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk11
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk12
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk13
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk20
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk22
 
 @[expose] public section
 
@@ -235,6 +236,7 @@ class DowngradeInfo.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_sizeCache : ∀ (x : DowngradeInfo) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet DowngradeInfo.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : DowngradeInfo)))
   method_set : go.MethodSetIs DowngradeInfo.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType DowngradeInfo.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetEnabled", (some (go.signature.Signature [] false [go.bool]))), (go!"GetTargetVersion", (some (go.signature.Signature [] false [go.string]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType DowngradeInfo.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_GetEnabled_unfold : MethodUnfold (go.GoType.PointerType DowngradeInfo.ty) go!"GetEnabled" DowngradeInfo.GetEnabled.impl
   ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType DowngradeInfo.ty) go!"PbModelAppend" DowngradeInfo.PbModelAppend.impl
   ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType DowngradeInfo.ty) go!"PbModelClone" DowngradeInfo.PbModelClone.impl
   ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType DowngradeInfo.ty) go!"PbModelDecode" DowngradeInfo.PbModelDecode.impl
@@ -262,6 +264,7 @@ attribute [instance] DowngradeInfo.TypeAssumptions.type_repr
   DowngradeInfo.TypeAssumptions.set_sizeCache
   DowngradeInfo.TypeAssumptions.method_set
   DowngradeInfo.TypeAssumptions.ptr_method_set
+  DowngradeInfo.TypeAssumptions.ptr_GetEnabled_unfold
   DowngradeInfo.TypeAssumptions.ptr_PbModelAppend_unfold
   DowngradeInfo.TypeAssumptions.ptr_PbModelClone_unfold
   DowngradeInfo.TypeAssumptions.ptr_PbModelDecode_unfold

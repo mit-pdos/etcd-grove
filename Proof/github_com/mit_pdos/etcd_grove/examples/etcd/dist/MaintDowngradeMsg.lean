@@ -16,29 +16,6 @@ namespace etcd_dist
 
 open Iris Iris.BI Iris.ProofMode Net EtcdPb go_etcd_io.etcd.api.v3
 
-instance DowngradeReqC.msgCountable : Pos.Countable DowngradeReqC :=
-  .ofInjective (fun r => Pos.Countable.encode (r.action, r.version, r.uf))
-    (fun a b h => by
-      have := Pos.encode_inj h
-      cases a; cases b; simp_all)
-
-instance DowngradeRespC.msgCountable : Pos.Countable DowngradeRespC :=
-  .ofInjective (fun r => Pos.Countable.encode (r.header, r.version, r.uf))
-    (fun a b h => by
-      have := Pos.encode_inj h
-      cases a; cases b; simp_all)
-
-section wire
-variable [GooseExts] [GoGlobalContext]
-
-abbrev downgradeReqWire : ProtoWire :=
-  ⟨etcdserverpb.DowngradeRequest.ty, DowngradeReqC, downgradeReqTree, inferInstance⟩
-
-abbrev downgradeRespWire : ProtoWire :=
-  ⟨etcdserverpb.DowngradeResponse.ty, DowngradeRespC, downgradeRespTree, inferInstance⟩
-
-end wire
-
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]

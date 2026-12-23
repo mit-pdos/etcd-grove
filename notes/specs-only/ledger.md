@@ -135,6 +135,33 @@ One entry per defect, newest first, in this format:
   is unchanged. Discharged by the only caller, `EtcdServer.createMergedSnapshotMessage`, whose proof already derives it.
 - **Decision.** Lead's; the axiom's text changes (it claims less), so coordinator-E's approval comes before landing.
 
+## 2026-12-22: a member serves `Downgrade`, and `Status` with no downgrade enabled (#102 item 10; branch `p2-dgwl/2026-12-22`)
+
+- **Specs.** `v3rpc.maintFields` (the post of `NewMaintenanceServer.hashSpec`) also gives the field `d`, the server: stronger.
+  `CorruptionCheck.statusWireSpec` and `etcd_dist.statusRpcs_of_addr` say `statusNoDowngrade` of the answer, where they said `True`:
+  stronger. `maintenance_served_at`, `Serve_dist.servesOff_maintenance` and `Serve_dist.wp_Serve_maintenance` take
+  `etcdhttp.verSrvOk s` (the cluster's `Version()`), which a started member has (`clusterVersionOk`).
+  `v3rpc.authMaintenanceServer.Downgrade` also says that a refusal is an error grpc's server takes (`srvErrOk`), as
+  `authMaintenanceServer.MoveLeader` does: stronger.
+- **New.** `etcd_dist_client.downgradeService`, `downgradeMember` (what a client may rely on at a member's address), with
+  `downgradeService_of_addr` and `downgradeMember_of_addr`.
+- **Evidence.** `Downgrade` calls `ms.d` and reads the cluster version; the constructor's spec did not mention the field.
+
+## 2026-12-22: new specs of the server side of `Downgrade` (#102 item 10; branch `p2-dgsrv/2026-12-22`)
+
+- **Specs.** New, none replaced: `version.NewManager`, `version.Manager.DowngradeValidate`, `.DowngradeEnable`, `.DowngradeCancel`
+  (over an abstract server, `version.managerServerOk`); `convertToClusterVersion`, `EtcdServer.Version`,
+  `serverVersionAdapter.LinearizableReadNotify`, `EtcdServer.Downgrade`, `.downgradeValidate`, `.downgradeEnable`,
+  `.downgradeCancel` (`InvDowngrade.lean`); `v3rpc.maintenanceServer.Downgrade`.
+- **Premise on the clients.** `srvDgReqOk`: an `ENABLE` does not name a version that a cluster at `3.0` or at the server's version
+  may be downgraded to (`srvDgAllowed`; at this pin `3.7`, and `3.0`'s wrapped minor). Nothing on a `VALIDATE`, a `CANCEL`, an
+  unknown action, or a version that does not parse. The log invariant has no `DowngradeInfoSet`, so an accepted one is excluded.
+- **What the proofs do not cover.** The response of a successful `downgradeEnable`, and `downgradeCancel`'s arm of a nil error:
+  unreachable under the premise and `version.dgRecOk`. `serverVersionAdapter.DowngradeEnable` and `DowngradeCancel` have no
+  spec: the server's instance of `managerServerOk` asks `False` for them (`srvManagerOk`).
+- **Evidence.** `srvDgAllowed_36`, `_37`, `_38`: `3.6` and `3.8` are outside the premise's exclusion and `3.7` is in it, by
+  computation, so a bump of etcd's version that changes this breaks the build.
+- **Decision.** The task's lead, 2026-12-22 (the shape, and no specs for the two adapter methods).
 ## 2026-12-22: `bootstrap`'s contract returns a cluster version of 3.0 or this build's and no enabled record -- `k8s_robust_single_process` assumes more (a top-level change, PENDING Upamanyu's answer, #102 7970390786, 7970745938; #102 items 10 and 11; zeldovich-proving-2, branch `p2-dgver/2026-12-22`)
 
 - **Spec.** `bootOkK` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`), through `membership.rcVerSlot` and `membership.rcDgSlot`, and so

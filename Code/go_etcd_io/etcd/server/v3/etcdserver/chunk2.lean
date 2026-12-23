@@ -5,6 +5,7 @@ public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk0
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk5
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk6
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk7
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk8
 
 @[expose] public section
 
@@ -610,6 +611,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Defragment" EtcdServer.Defragment.impl
   ptr_DeleteRange_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"DeleteRange" EtcdServer.DeleteRange.impl
   ptr_Done_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Done" EtcdServer.Done.impl
+  ptr_Downgrade_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Downgrade" EtcdServer.Downgrade.impl
   ptr_DowngradeEnabledHandler_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"DowngradeEnabledHandler" EtcdServer.DowngradeEnabledHandler.impl
   ptr_DowngradeInfo_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"DowngradeInfo" EtcdServer.DowngradeInfo.impl
   ptr_FeatureEnabled_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"FeatureEnabled" EtcdServer.FeatureEnabled.impl
@@ -673,6 +675,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_UserGrantRole_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"UserGrantRole" EtcdServer.UserGrantRole.impl
   ptr_UserList_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"UserList" EtcdServer.UserList.impl
   ptr_UserRevokeRole_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"UserRevokeRole" EtcdServer.UserRevokeRole.impl
+  ptr_Version_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Version" EtcdServer.Version.impl
   ptr_Watchable_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Watchable" EtcdServer.Watchable.impl
   ptr_adjustTicks_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"adjustTicks" EtcdServer.adjustTicks.impl
   ptr_apply_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"apply" EtcdServer.apply.impl
@@ -691,6 +694,9 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_confirmLeaseClaim_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"confirmLeaseClaim" EtcdServer.confirmLeaseClaim.impl
   ptr_createMergedSnapshotMessage_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage" EtcdServer.createMergedSnapshotMessage.impl
   ptr_doSerialize_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"doSerialize" EtcdServer.doSerialize.impl
+  ptr_downgradeCancel_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"downgradeCancel" EtcdServer.downgradeCancel.impl
+  ptr_downgradeEnable_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"downgradeEnable" EtcdServer.downgradeEnable.impl
+  ptr_downgradeValidate_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"downgradeValidate" EtcdServer.downgradeValidate.impl
   ptr_ensureLeadership_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"ensureLeadership" EtcdServer.ensureLeadership.impl
   ptr_getAppliedIndex_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"getAppliedIndex" EtcdServer.getAppliedIndex.impl
   ptr_getCommittedIndex_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"getCommittedIndex" EtcdServer.getCommittedIndex.impl
@@ -878,6 +884,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_Defragment_unfold
   EtcdServer.TypeAssumptions.ptr_DeleteRange_unfold
   EtcdServer.TypeAssumptions.ptr_Done_unfold
+  EtcdServer.TypeAssumptions.ptr_Downgrade_unfold
   EtcdServer.TypeAssumptions.ptr_DowngradeEnabledHandler_unfold
   EtcdServer.TypeAssumptions.ptr_DowngradeInfo_unfold
   EtcdServer.TypeAssumptions.ptr_FeatureEnabled_unfold
@@ -941,6 +948,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_UserGrantRole_unfold
   EtcdServer.TypeAssumptions.ptr_UserList_unfold
   EtcdServer.TypeAssumptions.ptr_UserRevokeRole_unfold
+  EtcdServer.TypeAssumptions.ptr_Version_unfold
   EtcdServer.TypeAssumptions.ptr_Watchable_unfold
   EtcdServer.TypeAssumptions.ptr_adjustTicks_unfold
   EtcdServer.TypeAssumptions.ptr_apply_unfold
@@ -959,6 +967,9 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_confirmLeaseClaim_unfold
   EtcdServer.TypeAssumptions.ptr_createMergedSnapshotMessage_unfold
   EtcdServer.TypeAssumptions.ptr_doSerialize_unfold
+  EtcdServer.TypeAssumptions.ptr_downgradeCancel_unfold
+  EtcdServer.TypeAssumptions.ptr_downgradeEnable_unfold
+  EtcdServer.TypeAssumptions.ptr_downgradeValidate_unfold
   EtcdServer.TypeAssumptions.ptr_ensureLeadership_unfold
   EtcdServer.TypeAssumptions.ptr_getAppliedIndex_unfold
   EtcdServer.TypeAssumptions.ptr_getCommittedIndex_unfold
@@ -1117,29 +1128,6 @@ attribute [instance] raftReadyHandler.TypeAssumptions.type_repr
   raftReadyHandler.TypeAssumptions.set_updateCommittedIndex
   raftReadyHandler.TypeAssumptions.method_set
   raftReadyHandler.TypeAssumptions.ptr_method_set
-
-class confChangeResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying confChangeResponse.underlying confChangeResponse
-  underlying : go.UnderlyingDirectedEq confChangeResponse.ty confChangeResponse.underlying
-  get_membs : ∀ (x : confChangeResponse), go.IsGoStepPureDetTagged under (StructFieldGet confChangeResponse.underlying go!"membs") #x (Val #(x.membs'))
-  set_membs : ∀ (x : confChangeResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet confChangeResponse.underlying go!"membs") (PairV #x #y) (Val #(({ x with membs' := y } : confChangeResponse)))
-  get_raftAdvanceC : ∀ (x : confChangeResponse), go.IsGoStepPureDetTagged under (StructFieldGet confChangeResponse.underlying go!"raftAdvanceC") #x (Val #(x.raftAdvanceC'))
-  set_raftAdvanceC : ∀ (x : confChangeResponse) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet confChangeResponse.underlying go!"raftAdvanceC") (PairV #x #y) (Val #(({ x with raftAdvanceC' := y } : confChangeResponse)))
-  get_err : ∀ (x : confChangeResponse), go.IsGoStepPureDetTagged under (StructFieldGet confChangeResponse.underlying go!"err") #x (Val #(x.err'))
-  set_err : ∀ (x : confChangeResponse) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet confChangeResponse.underlying go!"err") (PairV #x #y) (Val #(({ x with err' := y } : confChangeResponse)))
-  method_set : go.MethodSetIs confChangeResponse.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType confChangeResponse.ty) []
-
-attribute [instance] confChangeResponse.TypeAssumptions.type_repr
-  confChangeResponse.TypeAssumptions.underlying
-  confChangeResponse.TypeAssumptions.get_membs
-  confChangeResponse.TypeAssumptions.set_membs
-  confChangeResponse.TypeAssumptions.get_raftAdvanceC
-  confChangeResponse.TypeAssumptions.set_raftAdvanceC
-  confChangeResponse.TypeAssumptions.get_err
-  confChangeResponse.TypeAssumptions.set_err
-  confChangeResponse.TypeAssumptions.method_set
-  confChangeResponse.TypeAssumptions.ptr_method_set
 
 end go_etcd_io.etcd.server.v3.etcdserver
 

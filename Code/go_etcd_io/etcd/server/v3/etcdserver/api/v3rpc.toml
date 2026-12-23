@@ -95,6 +95,8 @@ translate = ["!*",
   "maintenanceServer.Status",
   # #101 item 10: the leader check and the transfer through the LeaderTransferrer
   "maintenanceServer.MoveLeader",
+  # #102 item 10 (2026-12-22): the server's Downgrade through the Downgrader, and the header
+  "maintenanceServer.Downgrade",
   # the auth plan's A3, the API layer (2026-10-24): auth.go's AuthServer wrappers (each calls
   # the server's method of the same name through the Authenticator interface, then togRPCError)
   "AuthServer.AuthEnable", "AuthServer.AuthDisable", "AuthServer.AuthStatus",

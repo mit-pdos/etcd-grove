@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbStatusResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderResponse
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintMoveLeader
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintDowngrade
 
 @[expose] public section
 
@@ -176,6 +177,29 @@ abbrev maintSpecMd {Q R : Type} (S : Q → (R → IProp GF) → IProp GF) :
     GrpcMd → Q → (R → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _ m Φ Ψ => iprop(S m Φ ∗ □ ∀ d, Ψ d)
 
+instance DowngradeReqC.msgCountable : Pos.Countable DowngradeReqC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.action, r.version, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance DowngradeRespC.msgCountable : Pos.Countable DowngradeRespC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.header, r.version, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+section wire
+variable [GooseExts] [GoGlobalContext]
+
+abbrev downgradeReqWire : ProtoWire :=
+  ⟨etcdserverpb.DowngradeRequest.ty, DowngradeReqC, downgradeReqTree, inferInstance⟩
+
+abbrev downgradeRespWire : ProtoWire :=
+  ⟨etcdserverpb.DowngradeResponse.ty, DowngradeRespC, downgradeRespTree, inferInstance⟩
+
+end wire
+
 end etcd_dist
 
 namespace etcd_dist_client
@@ -198,8 +222,8 @@ open Iris Iris.BI Net EtcdPb go_etcd_io.etcd.api.v3
 
 variable {GF : BundledGFunctors}
 
-/-- The five unary entries with auth off. All allow refusal. `Status` (d4-status-srv, #101 items 4
-and 10) at the trivial fact of the answer. -/
+/-- The six unary entries with auth off. All allow refusal. `Status` (d4-status-srv, #101 items 4
+and 10) at the fact that no downgrade is enabled (#102 item 10). -/
 def etcdMaintSvc [GooseExts] [GoGlobalContext] (H : w64 → w64 → w32 → IProp GF) : GrpcSvc GF :=
   fun name =>
     if name = go!"/etcdserverpb.Maintenance/Defragment" then
@@ -210,9 +234,11 @@ def etcdMaintSvc [GooseExts] [GoGlobalContext] (H : w64 → w64 → w32 → IPro
       some (.unary ⟨alarmReqWire, alarmRespWire, maintSpecMd etcdAlarmSpecV, false⟩)
     else if name = go!"/etcdserverpb.Maintenance/Status" then
       some (.unary ⟨statusReqWire, statusRespWire,
-        maintSpecMd (etcd_dist_client.etcdStatusSpecV (fun _ => iprop(True))), false⟩)
+        maintSpecMd (etcd_dist_client.etcdStatusSpecV (fun a => iprop(⌜statusNoDowngrade a⌝))), false⟩)
     else if name = go!"/etcdserverpb.Maintenance/MoveLeader" then
       some (.unary ⟨moveLeaderReqWire, moveLeaderRespWire, maintSpecMd etcdMoveLeaderSpecV, false⟩)
+    else if name = go!"/etcdserverpb.Maintenance/Downgrade" then
+      some (.unary ⟨downgradeReqWire, downgradeRespWire, maintSpecMd etcdDowngradeSpecV, false⟩)
     else none
 
 end etcd_dist

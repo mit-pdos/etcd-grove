@@ -25,6 +25,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.moveleader.Results
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.HealthLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.downgrade.Results
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusServe
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Link
@@ -111,7 +112,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         (by
           intro π Γ H ha eps addrs loops rounds hV htb hne hok
           iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
-          iapply (wp_RunMoveLeader (fun _ _ => iprop(True)) pbStatusRequestT_reg pbStatusResponseT_reg eps addrs loops rounds hV htb hne hok)
+          iapply (wp_RunMoveLeader (fun _ a => iprop(⌜statusNoDowngrade a⌝)) pbStatusRequestT_reg pbStatusResponseT_reg eps addrs loops rounds hV htb hne hok)
             $$ [$Hpkg $Hlt $Heps] HΦ
           iapply (BigSepL.bigSepL_mono (fun {_ ep} _ => ?_)) $$ Hmembers
           iintro ⟨-, %mid, %fl, #Ha⟩
@@ -120,7 +121,16 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           · iapply (statusRpcs_of_addr ep Γ none mid H fl ha) $$ Ha
           · iapply (moveLeaderService_of_addr _ Γ none mid H fl ha) $$ Ha)
         -- health (#102 item 9): `HealthLinked`
-        wp_RunHealth))
+        wp_RunHealth
+        -- downgrade (#102 item 10)
+        (by
+          intro π Γ H ha eps addrs rounds hV htb hne hok
+          iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
+          iapply (wp_RunDowngrade pbStatusRequestT_reg pbStatusResponseT_reg eps addrs rounds hV htb hne hok)
+            $$ [$Hpkg $Hlt $Heps] HΦ
+          iapply (BigSepL.bigSepL_mono (fun {_ ep} _ => ?_)) $$ Hmembers
+          iintro ⟨-, %mid, %fl, #Ha⟩
+          iapply (downgradeMember_of_addr ep Γ none mid H fl ha) $$ Ha)))
 
 /-- **The `n`-th client machine, of any workload** (`NodeDeployment.spec`; see the file header). -/
 theorem wp_NodeDeploymentFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : NodeDeployment.spec (GF := GF) (hG := hG) :=

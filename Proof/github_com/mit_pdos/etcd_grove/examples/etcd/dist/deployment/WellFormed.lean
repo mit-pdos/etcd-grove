@@ -144,7 +144,7 @@ theorem kind_known (k : w64) (s : GoSlice) (h1 : ¬ sint.Z k < sint.Z (W64 0))
     (x : GoString) (hx : kindNameList[sint.nat k]? = some x) (hne : x ≠ ([] : GoString)) :
     kindKnown k := by
   have hlen := kindNameList_length
-  have hlt : sint.nat k < 18 := by word
+  have hlt : sint.nat k < 19 := by word
   unfold kindKnown
   refine ⟨by word, by word, fun he => ?_⟩
   · have hc := (kindNameList_empty_iff ⟨sint.nat k, hlt⟩).2 (by word)

@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 17 {
-		t.Errorf("random deployments covered %d kinds of workload, expected 17", len(kinds))
+	if len(kinds) != 18 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 18", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -318,7 +318,7 @@ func TestWellFormed(t *testing.T) {
 	}
 	for _, w := range []Workload{
 		{Kind: deployment.Maint, Clients: -1}, {Kind: deployment.Maint, Clients: 1 << 31},
-		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.AuthAdmin + 1}, {Kind: deployment.Health + 1},
+		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.AuthAdmin + 1}, {Kind: deployment.Downgrade + 1},
 	} {
 		one.Workloads = []Workload{w}
 		if WellFormed(one) == nil {
@@ -347,7 +347,6 @@ func TestWellFormed(t *testing.T) {
 		}
 	}
 	for _, w := range []Workload{
-		{Kind: deployment.Health + 1},
 		{Kind: deployment.MoveLeader, Clients: -1}, {Kind: deployment.MoveLeader, Ops: -1},
 	} {
 		one.Workloads = []Workload{w}
@@ -390,7 +389,6 @@ func TestWellFormed(t *testing.T) {
 		}
 	}
 	for _, w := range []Workload{
-		{Kind: deployment.Health + 1},
 		{Kind: deployment.Health, Clients: -1}, {Kind: deployment.Health, Ops: -1},
 	} {
 		one.Workloads = []Workload{w}
@@ -401,7 +399,7 @@ func TestWellFormed(t *testing.T) {
 	if deployment.Health.String() != "health" {
 		t.Error("health's name")
 	}
-	if deployment.MoveLeader.String() != "moveLeader" || deployment.Naming.String() != "naming" || (deployment.Health+1).String() != "unknown" {
+	if deployment.MoveLeader.String() != "moveLeader" || deployment.Naming.String() != "naming" {
 		t.Error("moveLeader's or naming's name")
 	}
 	// naming writes keys of its own: beside the other workloads that do, not beside one that needs a sole
@@ -420,6 +418,35 @@ func TestWellFormed(t *testing.T) {
 		if _, err := RandomDeployment("wfn", 3, addr, ws, testNodes(ws)); err == nil {
 			t.Errorf("naming beside %v passed", x.Kind)
 		}
+	}
+
+	// downgrade, as moveLeader; the kind after it is unknown.
+	down := Workload{Kind: deployment.Downgrade, Ops: 5}
+	for _, x := range []Workload{
+		{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.Watch, Clients: 1, Ops: 3},
+		{Kind: deployment.Cache, Clients: 1, Ops: 3}, {Kind: deployment.Compact},
+		{Kind: deployment.PutGet}, {Kind: deployment.Durable, Clients: 1}, {Kind: deployment.LeaseRead},
+		{Kind: deployment.LeaseExpiry}, {Kind: deployment.LeaseCatchup}, maint, move,
+	} {
+		ws := []Workload{x, down}
+		if _, err := RandomDeployment("wfd", 3, addr, ws, testNodes(ws)); err != nil {
+			t.Errorf("downgrade beside %v failed: %v", x.Kind, err)
+		}
+	}
+	for _, k := range []deployment.Kind{deployment.Auth, deployment.AuthLease, deployment.AuthAdmin, deployment.Downgrade} {
+		ws := []Workload{{Kind: k}, down}
+		if _, err := RandomDeployment("wfd", 3, addr, ws, testNodes(ws)); err == nil {
+			t.Errorf("downgrade beside %v passed", k)
+		}
+	}
+	for _, w := range []Workload{{Kind: deployment.Downgrade + 1}, {Kind: deployment.Downgrade, Ops: -1}} {
+		one.Workloads = []Workload{w}
+		if WellFormed(one) == nil {
+			t.Errorf("invalid workload %+v passed", w)
+		}
+	}
+	if deployment.Downgrade.String() != "downgrade" || (deployment.Downgrade+1).String() != "unknown" {
+		t.Error("downgrade's name")
 	}
 }
 

@@ -36,13 +36,15 @@ const (
 	Naming       Kind = 15   // service endpoints registered, removed and resolved with client/v3/naming, checked against its writes (#102 item 7)
 	Mirror       Kind = 16   // client/v3/mirror's copy of a prefix, compared with Gets at its revisions (#102 item 8; 15 is naming's, item 7)
 	Health       Kind = 17   // the members' health endpoints: a healthy quorum check means a caught-up member, the local checks never fail (#102 item 9; 15 is naming's, item 7, and 16 mirror's, item 8)
+	Downgrade    Kind = 18   // the downgrade API: only one minor version down is accepted, none is ever enabled (#102 item 10)
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
 // package has no state to initialize).
 func kindNames() []string {
 	return []string{"kv", "watch", "cache", "compact", "putget", "auth", "authLease",
-		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin", MoveLeader: "moveLeader", Naming: "naming", Mirror: "mirror", Health: "health"}
+		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin", MoveLeader: "moveLeader", Naming: "naming", Mirror: "mirror", Health: "health",
+		Downgrade: "downgrade"}
 }
 
 // String is the kind's name (the Lean constructor's).
@@ -58,7 +60,7 @@ func (k Kind) String() string {
 type Workload struct {
 	Kind    Kind
 	Clients int // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable); Maint, MoveLeader, Health: concurrent loops
-	Ops     int // KV: operations per client; Watch, Cache: Puts per writer; Maint, MoveLeader, Health: rounds per loop
+	Ops     int // KV: operations per client; Watch, Cache: Puts per writer; Maint, MoveLeader, Health: rounds per loop; Downgrade: rounds
 }
 
 // MaxDurable bounds the durable workload's Puts (restartN's keys: one byte after the prefix).
@@ -199,7 +201,8 @@ func (d Deployment) Node(n int) (j int, c int, ok bool) {
 // The workload predicates (Lean: Workload.writesKeys, needsSoleWriter, alone, needsAuth,
 // grantsLeases).
 func writesKeys(k Kind) bool {
-	return k != LeaseRead && k != LeaseCatchup && k != LeaseExpiry && k != Maint && k != MoveLeader && k != Health
+	return k != LeaseRead && k != LeaseCatchup && k != LeaseExpiry && k != Maint && k != MoveLeader && k != Health &&
+		k != Downgrade
 }
 func needsSoleWriter(k Kind) bool {
 	return k == KV || k == Watch || k == Cache || k == Auth || k == AuthLease
@@ -254,6 +257,8 @@ func boundsOk(w Workload) bool {
 		return 0 <= c && c <= MaxDurable
 	case Maint, MoveLeader, Health:
 		return 0 <= c && c < 1<<31 && 0 <= o
+	case Downgrade:
+		return 0 <= o
 	}
 	return true
 }

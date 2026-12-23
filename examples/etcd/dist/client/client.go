@@ -189,6 +189,8 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, heps []strin
 		return RunMirror(eps)
 	case deployment.Health:
 		return RunHealth(eps, heps, w.Clients, w.Ops)
+	case deployment.Downgrade:
+		return RunDowngrade(eps, w.Ops)
 	}
 	return ended("unknown workload")
 }

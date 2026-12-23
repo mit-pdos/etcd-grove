@@ -26,6 +26,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunD
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunMaint
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunMoveLeader
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunHealth
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunDowngrade
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseRead
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseCatchup
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseExpiry
@@ -120,7 +121,11 @@ theorem MainReady.wp_proof
       Γ.auth = false → RunMoveLeader.spec (GF := GF) (hG := hG) (fun ep =>
         iprop(maintHashAgree H ∗ ∃ (mid : w64) (fl : Nat → IProp GF), etcdAddrAtMaintW ep Γ none mid H fl)))
     -- (#102 item 9) the health workload
-    (hHe : ∀ [_π : NetProtoGS], RunHealth.spec (GF := GF) (hG := hG)) :
+    (hHe : ∀ [_π : NetProtoGS], RunHealth.spec (GF := GF) (hG := hG))
+    -- (#102 item 10) the downgrade workload, at Maintenance's share
+    (hDg : ∀ [_π : NetProtoGS] (Γ : DistView) (H : w64 → w64 → w32 → IProp GF),
+      Γ.auth = false → RunDowngrade.spec (GF := GF) (hG := hG) (fun ep =>
+        iprop(maintHashAgree H ∗ ∃ (mid : w64) (fl : Nat → IProp GF), etcdAddrAtMaintW ep Γ none mid H fl))) :
     MainReady.spec (GF := GF) (hG := hG) := by
   intro π ρ errA fmtA rpcA w eps nodes heps epsL ns hepsL ready
   by_cases hk17 : w.kind = W64 17
@@ -200,6 +205,8 @@ theorem MainReady.wp_proof
       decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd16 : decide (w.kind = W64 16) = false :=
       decide_eq_false (fun he => hkn (by rw [he]; decide))
+    have hd18 : decide (w.kind = W64 18) = false :=
+      decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd17 : decide (w.kind = W64 17) = false := decide_eq_false hk17
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     wp_auto
@@ -212,12 +219,12 @@ theorem MainReady.wp_proof
       iterate 8 ((try simp only [hd1, hd2, hd5, hd6, hd8, hd12, hd15]); (try wp_auto))
       iunfold readySpec at Hready
       wp_apply Hready
-      iterate 18 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12, hd14, hd15, hd16, hd17]); (try wp_auto))
+      iterate 19 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12, hd14, hd15, hd16, hd17, hd18]); (try wp_auto))
       wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
-  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
+  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
   · exact absurd hk hk0
   · -- watch
     rw [wlShare_watch hk]
@@ -518,7 +525,7 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
 
   · -- moveLeader (#101 item 10)
-    rw [wlShare_maint (Or.inr hk)]
+    rw [wlShare_maint (Or.inr (Or.inl hk))]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
@@ -594,6 +601,38 @@ theorem MainReady.wp_proof
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
   · exact absurd hk hk17
+  · -- downgrade (#102 item 10)
+    rw [wlShare_maint (Or.inr (Or.inr hk))]
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    ihave %Hel := ownSlice_len _ _ _ $$ Heps
+    ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
+    wp_auto
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+    wp_apply hNC
+    wp_if_destruct
+    · have hlen : (ns.length : Int) = sint.Z w.goNodeCount := by word
+      wp_func_call; wp_call; wp_auto
+      simp only [Workload.val, hk]
+      wp_auto
+      iunfold readySpec at Hready
+      wp_apply Hready
+      icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
+      iunfold maintShare at Hsh
+      icases Hsh with ⟨%Γ, %H, %hp, #Hag, #Hms⟩
+      ihave #Hag := Hag $$ %hG.goose_localGS
+      wp_apply (hDg Γ H hp.1 eps epsL w.ops hV htb hp.2.1 hp.2.2) $$ [Hlt] as %r -
+      · iframe #; iframe
+        iapply (BigSepL.bigSepL_impl (Ψ := fun _ ep =>
+          iprop(maintHashAgree H ∗ ∃ (mid : w64) (fl : Nat → IProp GF), etcdAddrAtMaintW ep Γ none mid H fl))) $$ Hms
+        imodintro
+        iintro %k %ep %he Hm
+        iframe # Hm
+      iapply HΦ; ipureintro; trivial
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
 
 end proofFull
 

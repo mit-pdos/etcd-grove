@@ -349,6 +349,10 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   checkStream_unfold : FuncUnfold checkStream [] checkStream.impl
   checkCompactRev_unfold : FuncUnfold checkCompactRev [] checkCompactRev.impl
   RunPutGet_unfold : FuncUnfold RunPutGet [] RunPutGet.impl
+  RunDowngrade_unfold : FuncUnfold RunDowngrade [] RunDowngrade.impl
+  dgReq_unfold : FuncUnfold dgReq [] dgReq.impl
+  dgRefused_unfold : FuncUnfold dgRefused [] dgRefused.impl
+  dgNotEnabled_unfold : FuncUnfold dgNotEnabled [] dgNotEnabled.impl
   durableKey_unfold : FuncUnfold durableKey [] durableKey.impl
   durableValue_unfold : FuncUnfold durableValue [] durableValue.impl
   RunDurable_unfold : FuncUnfold RunDurable [] RunDurable.impl
@@ -519,6 +523,10 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.checkStream_unfold
   Assumptions.checkCompactRev_unfold
   Assumptions.RunPutGet_unfold
+  Assumptions.RunDowngrade_unfold
+  Assumptions.dgReq_unfold
+  Assumptions.dgRefused_unfold
+  Assumptions.dgNotEnabled_unfold
   Assumptions.durableKey_unfold
   Assumptions.durableValue_unfold
   Assumptions.RunDurable_unfold

@@ -1192,7 +1192,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h228 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h62, h148, h146, h149, h163, h198, h183, h6, h29, h12, h67, h43, h52, h25, h165, h57, h106, h168, h61, h161, h199, h190, h205, h200, h159, h206, h162, h208, h172, h197, h189, h185, h60, h24, h147, h30, h11, h215, h213, h171, h216, h88, h150, h217, h47, h7, h94, h218, h184, h194, h214, h211, h219, h182, h220, h201, h221, h223, h225, h226, h207, h227, h191, h132, h69, h75, h181, h224, True.intro⟩
+    exact ⟨h62, h148, h146, h144, h149, h163, h198, h183, h6, h29, h12, h67, h43, h52, h25, h165, h57, h106, h168, h61, h161, h199, h190, h205, h200, h159, h206, h162, h208, h172, h197, h189, h185, h60, h24, h147, h30, h11, h215, h213, h171, h216, h88, h150, h217, h47, h7, h94, h218, h184, h194, h214, h211, h219, h182, h220, h201, h221, h223, h225, h226, h207, h227, h191, h132, h69, h75, h181, h224, True.intro⟩
   have h229 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.reflection (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
