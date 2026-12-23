@@ -17,9 +17,7 @@ theorem txnReqEncU_decoded {m : TxnModel} {bs : List w8} (he : txnReqEncU m bs) 
     ∃ c : TxnReqC, txnReqDecodeC bs = some c ∧ txnReqToM c = m ∧
       txnReqUfNil c ∧ txnReqOkM c ∧ txnReqDepth c ≤ pbRecursionLimit ∧ txnWireLen m < grpcMsgMax := by
   obtain ⟨c, rfl, ⟨hd, hu, hok, hw⟩, rfl⟩ := he
-  have hs := txnReqSize_le_wire c hu hok hw
-  unfold grpcMsgMax at hw
-  exact ⟨c, txnReqDecodeC_enc c (txnReqUfOk_of_nil hu) (by omega) hd, rfl, hu, hok, hd, hw⟩
+  exact ⟨c, txnReqDecodeC_of_wire c hu hok hw hd, rfl, hu, hok, hd, hw⟩
 
 theorem txnReqEncU_wire {m : TxnModel} {bs : List w8} {c : TxnReqC}
     (he : txnReqEncU m bs) (hd : txnReqDecodeC bs = some c) :
@@ -125,14 +123,12 @@ theorem registered_send_content (l : Loc) (m : TxnModel) (hw : txnWireLen m < gr
   icases H with ⟨%c, Ho, %h⟩
   obtain ⟨rfl, hu, hok, hw', hd⟩ := h
   imodintro
-  have hs := txnReqSize_le_wire c hu hok hw'
-  unfold grpcMsgMax at hw
   iexists c
   isplitl [Ho]
   · iexact Ho
   ipureintro
   exact ⟨⟨c, rfl, ⟨hd, hu, hok, hw'⟩, rfl⟩,
-    txnReqDecodeC_enc c (txnReqUfOk_of_nil hu) (by omega) hd, hu,
+    txnReqDecodeC_of_wire c hu hok hw' hd, hu,
     txnWireOk_of_valid c hok hu, txnWire_toModel c⟩
 
 omit [go_etcd_io.etcd.client.v3.Assumptions] in
