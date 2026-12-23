@@ -84,7 +84,8 @@ abbrev auth.authStore.AuthInfoFromTLS.implSpec (impl : val) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
       peer.peerCtxOk ctx ∗ metadata.incomingCtxOk ctx }}
     (App (App (Val impl) (Val #st)) (Val #(GoInterface.ok ctx)))
-  {{ (a : Loc), RET #a; authInfoRO a }}
+  {{ (a : Loc), RET #a; authInfoRO a ∗
+      (⌜a = null⌝ ∨ ∃ user : GoString, aiF go!"Username" a ↦□ user ∗ ⌜user.length ≤ 2 ^ 19⌝) }}
 
 include sem in
 /-- The trust boundary of `(*authStore).AuthInfoFromTLS` (until etcd-grove#94 N7 the axiom

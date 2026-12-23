@@ -25,7 +25,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- `as.AuthInfoFromCtx(ctx)`, read by a reader with the lower bound `n` of the store's published index
-(`authPubLbM`): an auth info (`nil` if auth is disabled or the context has no token) and `nil` or
+(`authPubLbM`): an auth info (`nil` if auth is disabled or the context has no token; its user name of at most `userNameMax`
+bytes in every mode, `authInfoRO`) and `nil` or
 `ErrInvalidAuthToken`; the info is bound to the token `tok` the context carries (`ctxBound`; in `on γa`,
 its user is one the token was issued to; the auth plan's S5). The context's metadata is needed only when
 the flag has read `true` (`□ (∀ i, enabledVerdictFrom M i true ={⊤}=∗ ctxToken ctx tok)`: `store.go` reads it
