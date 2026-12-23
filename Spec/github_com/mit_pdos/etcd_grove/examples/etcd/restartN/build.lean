@@ -92,6 +92,8 @@ abbrev build.specRestart : Prop :=
   ((M.lookup name).isSome → config.advOk [etcdstart.httpURL peerAddr] (iu name)) →
   -- (fmt stage 1, 2026-11-24) the addresses within etcd's URL bounds (`NewServer`'s `etcdURLsFit`)
   etcdstart.addrFits peerAddr → etcdstart.addrFits client →
+  -- (landing B1, 2026-12-23) the member's name within `NewServer`'s bound, as at a first start
+  name.length ≤ 200 →
   apply.backendUnderQuota → storage.diskOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restartN ∗
       zapLoggerOk lg ∗ threadTok ∗

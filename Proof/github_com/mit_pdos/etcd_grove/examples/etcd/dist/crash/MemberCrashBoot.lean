@@ -648,7 +648,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                   (lease.bootCfg_of_run hslg)
                   hraft Hγb.2 (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl)
                   (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdir)
-                  (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) HrbN HwbN)
+                  (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) (nameFits_of m.name HnL) HrbN HwbN)
                 isplitr
                 · iExactEq Hfg; rfl
                 isplitr
@@ -1113,7 +1113,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                   (lease.bootCfg_of_run hslg)
                   hraft Hγb.2 (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl)
                   (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdir)
-                  (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) HrbN HwbN)
+                  (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) (nameFits_of m.name HnL) HrbN HwbN)
                 isplitr
                 · iExactEq Hfg; rfl
                 isplitr
