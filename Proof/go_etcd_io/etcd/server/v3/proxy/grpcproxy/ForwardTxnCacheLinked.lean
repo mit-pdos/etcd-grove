@@ -22,13 +22,15 @@ def txnCacheAligned (ts es : List txn.TxnOpW) (m : TxnRespM) : Prop :=
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [HeapGS HasLC.hasLC GF] [go.Semantics]
 
+/-- Size takes the cache and LRU reader locks. The handler lends the
+same thread permission that it uses separately for the member call. -/
 def txnInvalidator (c : GoInterfaceOk) : IProp GF :=
   iprop(□ ((∀ (k e : GoSlice) (key last : GoString),
     {{ k ↦*□ key ∗ e ↦*□ last }}
       (App (App (Val #(methods c.ty go!"Invalidate" c.v)) (Val #k)) (Val #e))
     {{ RET #(); True }}) ∗
-    ({{ True }} (App (Val #(methods c.ty go!"Size" c.v)) (Val #()))
-      {{ (n : w64), RET #n; True }})))
+    ({{ levelTok 0 }} (App (Val #(methods c.ty go!"Size" c.v)) (Val #()))
+      {{ (n : w64), RET #n; levelTok 0 }})))
 
 instance (c : GoInterfaceOk) : Persistent (txnInvalidator (GF := GF) c) := by
   unfold txnInvalidator
@@ -108,7 +110,8 @@ private theorem cacheStep_of_pair (c : GoInterfaceOk) (q s : Loc)
 write. Frame the caller's resource through the two loops and the Size call. -/
 theorem txnSuccess_of_send (p q : Loc) (c : GoInterfaceOk) (n : Nat)
     (cs : List CmpModel) (ts es : List txn.TxnOpW) (out : Loc) (m : TxnRespM)
-    (Q : IProp GF) (ha : txnCacheAligned ts es m) :
+    (Q : IProp GF) (ha : txnCacheAligned ts es m)
+    (hq : Q ⊢ levelTok 0 ∗ (levelTok 0 -∗ Q)) :
     p.[kvProxy, go!"cache"] ↦□ GoInterface.ok c ∗ txnInvalidator c ∗ txnRespSend out m ∗ Q ⊢
       txnSuccess p q c n cs ts es out Q := by
   iintro ⟨#Hcache, #Hinv, Hsend, HQ⟩
@@ -151,11 +154,11 @@ theorem txnSuccess_of_send (p q : Loc) (c : GoInterfaceOk) (n : Nat)
     iintro -
     iexact HQ
   iintro !> %Φ HQ HΦ
-  iapply Hsize $$ []
-  · itrivial
+  icases hq $$ HQ with ⟨Ht, Hrestore⟩
+  iapply Hsize $$ Ht
   inext
-  iintro %size -
+  iintro %size Ht
   iapply HΦ
-  iexact HQ
+  iapply Hrestore $$ Ht
 
 end Perennial.EtcdGrove.grpcproxy
