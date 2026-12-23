@@ -181,8 +181,6 @@ theorem compactableOk_server_of (hC : EtcdServer.Compact.spec (GF := GF) (hG := 
   have hfit : sint.Z (W64 (r + ρ.rd.kv.cret) : w64) = r + ρ.rd.kv.cret := by word
   -- (the client's `kv.Compact`, 2026-10-31) the store's certificate as the KV's revision reached
   -- (`kvRevLb_of_srvRevLb`, with the readers' view's invariants), at the request's revision
-  iunfold compactReqIs at Hreq
-  icases Hreq with ⟨%v, Hp, %Hv, Hvu⟩
   ihave #Hlbv : srvRevLb E (sint.Z (W64 (r + ρ.rd.kv.cret) : w64)) $$ []
   · rw [hfit]; iexact Hlb'
   imod (kvRevLb_of_srvRevLbM s E ρ.rd (W64 (r + ρ.rd.kv.cret))) $$ Hkvi Hlbv with #Hrev
@@ -195,12 +193,8 @@ theorem compactableOk_server_of (hC : EtcdServer.Compact.spec (GF := GF) (hG := 
   ihave Hrr : mvcc.api.revRd E.γ true $$ [Hmr Htt]
   · rw [show mvcc.api.revRd (GF := GF) E.γ true = iprop(mvcc.api.mvccRevTok E.γ ∗ threadTok) from rfl]
     iframe Hmr Htt
-  iapply (hC s E ρ ctx cd p r true (by omega)) $$ [Hlt Hlr Hrd Hrr Hp Hvu]
-  · iframe Hlt Hlr Hrd Hrr; iframe #
-    iunfold compactReqIs
-    iexists v
-    iframe Hp Hvu
-    ipureintro; exact Hv
+  iapply (hC s E ρ ctx cd p r true (by omega)) $$ [Hlt Hlr Hrd Hrr Hreq]
+  · iframe Hlt Hlr Hrd Hrr Hreq; iframe #
   inext
   iintro %resp %err ⟨Hlt, Hlr, Hrd, Hrr, Hout⟩
   rw [show mvcc.api.revRd (GF := GF) E.γ true = iprop(mvcc.api.mvccRevTok E.γ ∗ threadTok) from rfl]

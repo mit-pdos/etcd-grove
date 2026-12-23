@@ -47,17 +47,17 @@ hpw` describes. The proposal is the contract `authRaftOk` for the response type
 `*pb.AuthUserChangePasswordResponse`, for any such model of the request (the persistent `Hraft`), as
 for the other Auth entry points (`EtcdServer.UserAdd.spec`); the outcome: the hashing's error,
 before any proposal (`nil`, the error, one the gRPC layer takes, `applyErrIs`, and `P` back), or
-`authEntryOut`. Its own `unknownFields` read-only (`apply.ufRoIs`, as `UserAdd`'s). -/
+`authEntryOut`. The request is owned as the codec's content (`EtcdPb.authUserChangePasswordReqOwnC`, 2026-12-23, #91): the server writes
+its password fields, then freezes it for the proposal; its hidden cells go to protobuf's invariant, which
+`proto.MarshalIRR` needs, since `Marshal` writes the size cache. -/
 abbrev EtcdServer.UserChangePassword.spec : Prop :=
   ∀ (s : Loc) (ctx : GoInterfaceOk) (ast : GoInterfaceOk) (r : Loc) (name pw hpw : GoString)
     (P : IProp GF) (Q : Loc → GoInterface → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
       bcryptCostOk ast ∗
-      ⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Name" r ↦□ name ∗
-      apply.ufRoIs etcdserverpb.AuthUserChangePasswordRequest r ∗
-      structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Password" r ↦ pw ∗
-      structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"HashedPassword" r ↦ hpw ∗
+      (∃ c, EtcdPb.authUserChangePasswordReqOwnC r c ∗
+        ⌜c.name = name ∧ c.password = pw ∧ c.hashedPassword = hpw⌝) ∗
       P ∗
       □ (∀ m : apply.ChangePasswordModel, ⌜changePwProposed name pw hpw m⌝ →
           authRaftOk s ctx (irrUserChangePassword m) etcdserverpb.AuthUserChangePasswordResponse.ty
