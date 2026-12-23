@@ -87,6 +87,7 @@ macro "irr_size " h:term : tactic => `(tactic| (
     EtcdPb.irrWAuthRoleDelete, EtcdPb.irrWAuthRoleGet, EtcdPb.irrWAuthRoleGrantPermission,
     EtcdPb.irrWAuthRoleRevokePermission, EtcdPb.irrWClusterVersionSet, EtcdPb.irrWClusterMemberAttrSet,
     EtcdPb.irrWDowngradeInfoSet, EtcdPb.irrWDowngradeVersionTest]
+  try dsimp only [Option.map]
   have hvz := EtcdPb.varintSize_le_nine (Nat.lt_trans hsz (by decide))
   omega))
 

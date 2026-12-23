@@ -4,6 +4,7 @@ counterpart; the auth plan's E2x, 2026-10-26).
 -/
 module
 
+public import Proof.encoding.base64.EncLen
 public import Proof.go_etcd_io.etcd.server.v3.auth.RequestsIntro
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserAdd
@@ -40,9 +41,10 @@ theorem EtcdServer.UserAdd.wp_proof
   icases Hreq with ⟨%sc0, %o, %vr, Hreq, %hvr, #Ho, %dur, HU⟩
   obtain ⟨cn, cp, co, ch, cuf⟩ := c0
   obtain ⟨vst, vn, vp, vo, vh, vus, vsc⟩ := vr
-  obtain ⟨hc1, hc2, hc3, hb⟩ := hc0
+  obtain ⟨hc1, hc2, hc3, hb, hsz⟩ := hc0
   obtain ⟨hv1, hv2, hv3, hv4, -, hvu⟩ := hvr
   simp only at hc1 hc2 hc3 hb hv1 hv2 hv3 hv4 hvu
+  rw [hc1, hc2, hc3] at hsz
   have e1 : name = vn := (hv1.trans hc1).symm
   have e2 : pw = vp := (hv2.trans hc2).symm
   have e4 : hpw = vh := (hv4.trans hc3).symm
@@ -102,7 +104,7 @@ theorem EtcdServer.UserAdd.wp_proof
               (errReflOk_of_valKey _ (errKeyOk_invalidCost _ hic hc).2.1)
           iunfold errMsgOk; iexact Hm
       · cases Hnil
-    icases Hor with (⟨%ei', %Hei, -⟩ | ⟨-, -, %hs, Hh, %Hhash⟩)
+    icases Hor with (⟨%ei', %Hei, -⟩ | ⟨-, -, %hs, Hh, %Hhash, %Hlen⟩)
     · cases Hei.1
     wp_auto
     wp_apply Henc $$ [$Hh] as Hh
@@ -119,7 +121,19 @@ theorem EtcdServer.UserAdd.wp_proof
     · iframe Hreq HU; iexact Ho
     ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with authUserAdd := some ⟨name, [], co, (encoding.base64.stdEnc hs), cuf⟩ } _ (irrUserAdd ⟨name, [], (encoding.base64.stdEnc hs), false⟩)
       (irrRepr_of_none rfl rfl rfl rfl rfl rfl)
-      (by show ({ apply.irrEmpty with authUserAdd := some ⟨_, _, _, (co.map EtcdPb.UserAddOptsC.noPassword).getD false⟩ } : apply.IRRModel) = _; rw [hb]; rfl) $$ [«$a1»]
+      (by show ({ apply.irrEmpty with authUserAdd := some ⟨_, _, _, (co.map EtcdPb.UserAddOptsC.noPassword).getD false⟩ } : apply.IRRModel) = _; rw [hb]; rfl)
+      (by
+        have h1 := encoding.base64.stdEnc_length_le hs
+        rw [Hlen] at h1
+        have h2 := EtcdPb.varintSize_le_nine (n := (encoding.base64.stdEnc hs).length) (by omega)
+        irr_size (show EtcdPb.authUserAddReqSize ⟨name, [], co, encoding.base64.stdEnc hs, cuf⟩ < 2 ^ 48 - 2 ^ 20 + 2 ^ 10 by
+          have h3 : EtcdPb.lenSize (encoding.base64.stdEnc hs) ≤ 10 + (encoding.base64.stdEnc hs).length := by
+            unfold EtcdPb.lenSize; split <;> omega
+          have h4 : EtcdPb.lenSize [] = 0 := rfl
+          unfold EtcdPb.authUserAddReqSize EtcdPb.reqSizeMax at hsz
+          unfold EtcdPb.authUserAddReqSize
+          dsimp only at hsz ⊢
+          omega)) $$ [«$a1»]
     · iframe «$a1»
       isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
       simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
@@ -179,7 +193,7 @@ theorem EtcdServer.UserAdd.wp_proof
               (errReflOk_of_valKey _ (errKeyOk_invalidCost _ hic hc).2.1)
             iunfold errMsgOk; iexact Hm
         · cases Hnil
-      icases Hor with (⟨%ei', %Hei, -⟩ | ⟨-, -, %hs, Hh, %Hhash⟩)
+      icases Hor with (⟨%ei', %Hei, -⟩ | ⟨-, -, %hs, Hh, %Hhash, %Hlen⟩)
       · cases Hei.1
       wp_auto
       wp_apply Henc $$ [$Hh] as Hh
@@ -196,7 +210,19 @@ theorem EtcdServer.UserAdd.wp_proof
       · iframe Hreq HU; iexact Ho
       ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with authUserAdd := some ⟨name, [], co, (encoding.base64.stdEnc hs), cuf⟩ } _ (irrUserAdd ⟨name, [], (encoding.base64.stdEnc hs), false⟩)
         (irrRepr_of_none rfl rfl rfl rfl rfl rfl)
-        (by show ({ apply.irrEmpty with authUserAdd := some ⟨_, _, _, (co.map EtcdPb.UserAddOptsC.noPassword).getD false⟩ } : apply.IRRModel) = _; rw [hb]; rfl) $$ [«$a1»]
+        (by show ({ apply.irrEmpty with authUserAdd := some ⟨_, _, _, (co.map EtcdPb.UserAddOptsC.noPassword).getD false⟩ } : apply.IRRModel) = _; rw [hb]; rfl)
+      (by
+        have h1 := encoding.base64.stdEnc_length_le hs
+        rw [Hlen] at h1
+        have h2 := EtcdPb.varintSize_le_nine (n := (encoding.base64.stdEnc hs).length) (by omega)
+        irr_size (show EtcdPb.authUserAddReqSize ⟨name, [], co, encoding.base64.stdEnc hs, cuf⟩ < 2 ^ 48 - 2 ^ 20 + 2 ^ 10 by
+          have h3 : EtcdPb.lenSize (encoding.base64.stdEnc hs) ≤ 10 + (encoding.base64.stdEnc hs).length := by
+            unfold EtcdPb.lenSize; split <;> omega
+          have h4 : EtcdPb.lenSize [] = 0 := rfl
+          unfold EtcdPb.authUserAddReqSize EtcdPb.reqSizeMax at hsz
+          unfold EtcdPb.authUserAddReqSize
+          dsimp only at hsz ⊢
+          omega)) $$ [«$a1»]
       · iframe «$a1»
         isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
         simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
@@ -241,7 +267,7 @@ theorem EtcdServer.UserAdd.wp_proof
       · iframe Hreq HU; iexact Ho
       ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with authUserAdd := some ⟨name, pw, co, hpw, cuf⟩ } _ (irrUserAdd ⟨name, pw, hpw, true⟩)
         (irrRepr_of_none rfl rfl rfl rfl rfl rfl)
-        (by show ({ apply.irrEmpty with authUserAdd := some ⟨_, _, _, (co.map EtcdPb.UserAddOptsC.noPassword).getD false⟩ } : apply.IRRModel) = _; rw [hb]; rfl) $$ [«$a1»]
+        (by show ({ apply.irrEmpty with authUserAdd := some ⟨_, _, _, (co.map EtcdPb.UserAddOptsC.noPassword).getD false⟩ } : apply.IRRModel) = _; rw [hb]; rfl) (by irr_size hsz) $$ [«$a1»]
       · iframe «$a1»
         isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
         simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]

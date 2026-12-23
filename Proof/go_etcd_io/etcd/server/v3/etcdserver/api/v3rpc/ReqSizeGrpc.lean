@@ -17,7 +17,7 @@ namespace v3rpc
 
 /-- `grpcMsgMax` is below `reqSizeMax`. -/
 theorem reqSize_of_grpc {n : Nat} (h : n < grpcMsgMax) : n < EtcdPb.reqSizeMax :=
-  Nat.lt_of_lt_of_le h (by unfold grpcMsgMax EtcdPb.reqSizeMax; decide)
+  Nat.lt_of_lt_of_le h (by decide)
 
 end v3rpc
 end EtcdGrove

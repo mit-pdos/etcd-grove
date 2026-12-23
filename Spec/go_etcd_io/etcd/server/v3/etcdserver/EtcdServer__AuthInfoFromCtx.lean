@@ -27,7 +27,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- `s.AuthInfoFromCtx(ctx)` at a context, in the caller's auth mode `M`, read by a caller holding a
 lower bound `n` of the auth store's published index (`auth.authPubLbM`; a caller with none takes
-`n := 0`, `auth.authPubLbM_zero`): an auth info (`nil` or one with its fields, `authInfoOpt`) and an
+`n := 0`, `auth.authPubLbM_zero`): an auth info (`nil` or one with its fields, its user name of at most
+`auth.userNameMax` bytes in every auth mode, `authInfoOpt`) and an
 error (the auth store's request side, `isReqAuth`, with the caller's reader resource `RD`: 2026-10-14,
 unit A2). With auth on, over the store's request side with the token binding (`isReqAuthBound`), the
 auth info is moreover bound to the token `tok` the context carries (`□ (∀ i, auth.enabledVerdictFrom M i true ={⊤}=∗

@@ -87,9 +87,7 @@ theorem irrSizeOk_memberAttrs (lid : w64) (name : GoString) (urls : List GoStrin
         have h2 := ih fun u hu => h u (List.mem_cons_of_mem _ hu)
         simp only [List.map_cons, List.sum_cons, List.length_cons]
         omega
-    have h1 := hsum urls hl
-    have h2 : urls.length ≤ 64 := hc
-    omega
+    exact Nat.le_trans (hsum urls hl) (Nat.mul_le_mul_right 2050 hc)
   have hname : EtcdPb.lenSize name ≤ 10 + name.length := by
     unfold EtcdPb.lenSize
     split
@@ -101,7 +99,7 @@ theorem irrSizeOk_memberAttrs (lid : w64) (name : GoString) (urls : List GoStrin
     split
     · omega
     · have := varintSize_le_of_lt128 9 (uint.nat lid)
-        (Nat.lt_of_lt_of_le (show uint.nat lid < 2 ^ 64 by word) (by decide))
+        (Nat.lt_of_lt_of_le (BitVec.isLt lid) (by decide))
       omega
   have hat : EtcdPb.attrsSize ⟨name, urls, []⟩ < 2 ^ 21 := by
     unfold EtcdPb.attrsSize; simp only [List.length_nil]; omega
@@ -110,7 +108,9 @@ theorem irrSizeOk_memberAttrs (lid : w64) (name : GoString) (urls : List GoStrin
     unfold EtcdPb.clusterMemberAttrSetReqSize EtcdPb.reqSizeMax
     simp only [Option.map_some, EtcdPb.optLenSize, List.length_nil]
     omega
-  irr_size hsz
+  have key : ∀ c : EtcdPb.ClusterMemberAttrSetReqC, EtcdPb.clusterMemberAttrSetReqSize c < EtcdPb.reqSizeMax →
+      EtcdPb.irrSizeOk { EtcdPb.irrEmpty with clusterMemberAttrSet := some c } := fun c h => by irr_size h
+  exact key _ hsz
 
 /-- At most `etcdURLCountMax` strings of at most `etcdURLLenMax` bytes, joined by a separator of
 at most one byte, stay below `strings.Join`'s length bound. -/

@@ -8,6 +8,25 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-23: the size of the request `proto.Marshal` takes, on the server's methods (#91, landing B1)
+
+- **Specs.** `proto.MarshalIRR.spec`; the request premise of every `EtcdServer.<M>.spec` that calls `raftRequest`;
+  `bcrypt.GenerateFromPassword.spec`.
+- **Defect.** The axiom `proto.MarshalIRR.coreOk` was false for a request whose encoding takes 2^48 bytes or more: `Marshal`
+  allocates that size and Go's `make` panics (Go test `examples/axiomcx/marshaluserbig`). Its error arm also needs what the
+  two context error variables hold, and `proto` does not import `context`.
+- **Change.** `MarshalIRR.spec` takes `irrSize c < 2 ^ 48` and `isPkgInit context`; the axiom is deleted, the statement proved
+  from the translated codec (`proto.MarshalIRR.coreOk_of_codec`, linked as `proto.MarshalIRR.core_law_holds`). Each method takes
+  `<x>Size c < EtcdPb.reqSizeMax` (2^48 - 2^20) of its request's content: last in the pure fact, inside `leaseGrantReqOwn`,
+  `leaseRevokeReqRO`, `compactReqIs` and `txnReqFrozen`, and for `Put` and `DeleteRange` through `putReqMarshalOk` and
+  `delRangeReqMarshalOk`, which replace `pbUfValid` and `pbHiddenOk` there. The premise is a real restriction (`reqSizeMax`'s
+  docstring); no request that arrives through gRPC is excluded.
+- **bcrypt (trust boundary).** `UserAdd` and `UserChangePassword` put the password's hash in the request they marshal, and nothing
+  bounded it. The success arm of `bcrypt.GenerateFromPassword.spec` (axiom `implOk`) now also says `hs.length = 60`: x/crypto
+  v0.57.0 `bcrypt.go:243-263`, and the test `examples/axiomcx/bcryptlen`. The three witnesses are proved again, over a 31-byte
+  model hash.
+- **Decision.** Approved by coordinator-E: the size texts in substance (#91, 7990548900), the bcrypt text (#91, 7991223494).
+
 ## 2026-12-23: a proposed request is the codec's frozen message (`p2-marshalirr/2026-12-23`)
 
 - **Spec.** `proto.MarshalIRR.spec` and its axiom `proto.MarshalIRR.coreOk`; the request premises of the `EtcdServer` methods that propose

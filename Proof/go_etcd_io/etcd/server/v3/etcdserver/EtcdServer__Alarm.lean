@@ -30,10 +30,10 @@ theorem EtcdServer.Alarm.wp_proof : EtcdServer.Alarm.spec (GF := GF) (hG := hG) 
   intro s ctx r am P Q
   wp_start as ⟨⟨%cr, #Hr, %hcr⟩, HP, #Hraft⟩
   obtain ⟨act, alm, mid⟩ := am
-  obtain ⟨rfl, rfl, rfl⟩ := hcr
+  obtain ⟨rfl, rfl, rfl, hsz⟩ := hcr
   (try wp_auto)
   ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with alarm := some cr } _ _
-    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl $$ [«$a1»]
+    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl (by irr_size hsz) $$ [«$a1»]
   · iframe «$a1»
     isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
     simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]

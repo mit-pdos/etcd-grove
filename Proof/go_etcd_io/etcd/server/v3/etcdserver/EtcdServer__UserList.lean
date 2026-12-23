@@ -28,10 +28,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem EtcdServer.UserList.wp_proof : EtcdServer.UserList.spec (GF := GF) (hG := hG) := by
   intro s ctx r P Q
-  wp_start as ⟨⟨%cr, #Hr⟩, HP, #Hraft⟩
+  wp_start as ⟨⟨%cr, #Hr, %hsz⟩, HP, #Hraft⟩
   (try wp_auto)
   ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with authUserList := some cr } _ _
-    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl $$ [«$a1»]
+    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl (by irr_size hsz) $$ [«$a1»]
   · iframe «$a1»
     isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
     simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]

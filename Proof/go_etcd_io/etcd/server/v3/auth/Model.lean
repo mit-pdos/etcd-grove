@@ -194,6 +194,10 @@ def authInfoM [GooseExts] (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) : Aut
 `Authenticate` entries carry the prefix (`apply.adminKindOk`), whose proposer owes it. -/
 def tokPrefixOk (pre : GoString) : Prop := W8 32 ∉ pre
 
+/-- **The longest prefix a provider makes** (landing B1 of #91, 2026-12-23): the simple provider's 16 letters
+(`defaultSimpleTokenLength`, `simple_token.go`); what the token adds to an `Authenticate`'s request to raft. -/
+def tokPrefixMax : Nat := 16
+
 /-- The root role's name (`store.go`, `rootRole`). -/
 def rootRole : GoString := go!"root"
 
