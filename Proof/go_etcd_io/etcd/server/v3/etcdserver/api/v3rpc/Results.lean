@@ -1317,8 +1317,13 @@ theorem etcd_userAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR, #Hast, #Hcost⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Ho, Hspec⟩ HΨ
-  simp only [pbAuthUserAddRequestU]
-  icases Hr with ⟨%Hrn, #HN, #Hru, %o, #Ho', #Hopts⟩
+  rw [show (pbAuthUserAddRequestU (GF := GF)).recv r m = authUserAddReqRecvU r m from rfl,
+    show (pbAuthUserAddRequestU (GF := GF)).recvOwn r m = authUserAddReqRecvOwnU r m from rfl]
+  iapply fupd_wp
+  imod (authUserAddReq_recvU_recv r m) $$ [$Hr $Ho] with ⟨Hro, Ho⟩
+  imodintro
+  simp only [pbAuthUserAddRequest]
+  icases Hro with ⟨%Hrn, #HN, #Hru, %o, #Ho', #Hopts⟩
   ihave #Hruf : apply.ufRoIs etcdserverpb.AuthUserAddRequest r $$ []
   · iunfold apply.ufRoIs; iexact Hru
   iunfold userOptsFalse at Hopts
@@ -1381,7 +1386,11 @@ theorem etcd_roleAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
-  simp only [pbAuthRoleAddRequestU] at *
+  ihave #Hrq := Hr
+  iclear Hr
+  rw [show (pbAuthRoleAddRequestU (GF := GF)).recv r m = authRoleAddReqRecvU r m from rfl]
+  ihave #Hr := authRoleAddReq_recvU_recv r m $$ Hrq
+  simp only [pbAuthRoleAddRequest]
   icases Hr with ⟨#Hr, #Hru⟩
   ihave #Hruf : apply.ufRoIs etcdserverpb.AuthRoleAddRequest r $$ []
   · iunfold apply.ufRoIs; iexact Hru
@@ -1407,7 +1416,7 @@ theorem etcd_roleAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) (irrRoleAdd m) Qa L₀ U)
     (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
-    simp only [apply.authRoleAddIs, auth.roleAddReqIs, pbAuthRoleAddRequestU]
+    simp only [apply.authRoleAddIs, auth.roleAddReqIs]
     iframe; iframe #
     ipureintro; exact Hn
   inext
@@ -1443,7 +1452,11 @@ theorem etcd_userGrantRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
-  simp only [pbAuthUserGrantRoleRequestU] at *
+  ihave #Hrq := Hr
+  iclear Hr
+  rw [show (pbAuthUserGrantRoleRequestU (GF := GF)).recv r m = authUserGrantRoleReqRecvU r m from rfl]
+  ihave #Hr := authUserGrantRoleReq_recvU_recv r m $$ Hrq
+  simp only [pbAuthUserGrantRoleRequest]
   icases Hr with ⟨#Hr, #Hru⟩
   ihave #Hruf : apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r $$ []
   · iunfold apply.ufRoIs; iexact Hru
@@ -1469,7 +1482,7 @@ theorem etcd_userGrantRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa L₀ U)
     (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
-    simp only [apply.authUserGrantRoleIs, pbAuthUserGrantRoleRequestU]
+    simp only [apply.authUserGrantRoleIs]
     iframe; iframe #
     ipureintro; exact Hn
   inext
@@ -1505,7 +1518,11 @@ theorem etcd_roleGrantPermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] [
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
-  simp only [pbAuthRoleGrantPermissionRequestU] at *
+  ihave #Hrq := Hr
+  iclear Hr
+  rw [show (pbAuthRoleGrantPermissionRequestU (GF := GF)).recv r m = authRoleGrantPermissionReqRecvU r m from rfl]
+  ihave #Hr := authRoleGrantPermissionReq_recvU_recv r m $$ Hrq
+  simp only [pbAuthRoleGrantPermissionRequest]
   icases Hr with ⟨#Hr, #Hru⟩
   ihave #Hruf : apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r $$ []
   · iunfold apply.ufRoIs; iexact Hru
@@ -1531,7 +1548,7 @@ theorem etcd_roleGrantPermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] [
     (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa L₀ U)
     (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
-    simp only [apply.authRoleGrantPermissionIs, pbAuthRoleGrantPermissionRequestU]
+    simp only [apply.authRoleGrantPermissionIs]
     iframe; iframe #
     ipureintro; exact Hn
   inext
@@ -1567,7 +1584,6 @@ theorem etcd_authEnableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hk⟩ HΨ
-  simp only [pbAuthEnableRequestU] at *
   iunfold authSlot at Hslot
   icases Hslot with ⟨Hlt, Hrd⟩
   iunfold grpcSpecAt at Hk
@@ -1587,7 +1603,10 @@ theorem etcd_authEnableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
   -- (kvscw-r1d) the decoded request's unknown fields, read-only (`pbAuthEnableRequestU.recv`)
-  icases Hr with ⟨#Hrn, %u, %us, #Hu1, #Hu2⟩
+  rw [show (pbAuthEnableRequestU (GF := GF)).recv r m = authEnableReqRecvU r m from rfl]
+  ihave #Hro := authEnableReq_recvU_recv r m $$ Hr
+  simp only [pbAuthEnableRequest]
+  icases Hro with ⟨#Hrn, %u, %us, #Hu1, #Hu2⟩
   ihave #Huf : apply.ufRoIs etcdserverpb.AuthEnableRequest r $$ []
   · unfold apply.ufRoIs EtcdPb.pbUfRo; iexists u, us; iframe Hu1 Hu2
   iapply (authEnable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r [] _ U
@@ -1634,7 +1653,7 @@ theorem etcd_userAddMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUserA
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthUserAddRequest) -∗
       (pbAuthUserAddRequestU (GF := GF)).blank l) $$ []
-  · iintro !> %l Hl; simp only [pbAuthUserAddRequestU]; iexact Hl
+  · iintro !> %l Hl; simp only [pbAuthUserAddRequestU, pbAuthUserAddRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthUserAddRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserAddRequest.ty) #l)) $$ []
   · iintro !> %l -
@@ -1666,7 +1685,7 @@ theorem etcd_roleAddMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRoleA
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthRoleAddRequest) -∗
       (pbAuthRoleAddRequestU (GF := GF)).blank l) $$ []
-  · iintro !> %l Hl; simp only [pbAuthRoleAddRequestU]; iexact Hl
+  · iintro !> %l Hl; simp only [pbAuthRoleAddRequestU, pbAuthRoleAddRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthRoleAddRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleAddRequest.ty) #l)) $$ []
   · iintro !> %l -
@@ -1698,7 +1717,7 @@ theorem etcd_userGrantRoleMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAut
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthUserGrantRoleRequest) -∗
       (pbAuthUserGrantRoleRequestU (GF := GF)).blank l) $$ []
-  · iintro !> %l Hl; simp only [pbAuthUserGrantRoleRequestU]; iexact Hl
+  · iintro !> %l Hl; simp only [pbAuthUserGrantRoleRequestU, pbAuthUserGrantRoleRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthUserGrantRoleRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserGrantRoleRequest.ty) #l)) $$ []
   · iintro !> %l -
@@ -1730,7 +1749,7 @@ theorem etcd_roleGrantPermissionMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF)
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthRoleGrantPermissionRequest) -∗
       (pbAuthRoleGrantPermissionRequestU (GF := GF)).blank l) $$ []
-  · iintro !> %l Hl; simp only [pbAuthRoleGrantPermissionRequestU]; iexact Hl
+  · iintro !> %l Hl; simp only [pbAuthRoleGrantPermissionRequestU, pbAuthRoleGrantPermissionRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthRoleGrantPermissionRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleGrantPermissionRequest.ty) #l)) $$ []
   · iintro !> %l -
@@ -1762,7 +1781,7 @@ theorem etcd_authEnableMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthEn
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthEnableRequest) -∗
       (pbAuthEnableRequestU (GF := GF)).blank l) $$ []
-  · iintro !> %l Hl; simp only [pbAuthEnableRequestU]; iexact Hl
+  · iintro !> %l Hl; simp only [pbAuthEnableRequestU, pbAuthEnableRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthEnableRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthEnableRequest.ty) #l)) $$ []
   · iintro !> %l -
