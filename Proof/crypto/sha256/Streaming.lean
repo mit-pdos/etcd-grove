@@ -3,12 +3,13 @@ The three bodies are opaque. A caller must bind the actual function
 and method tables to them. The pinned Perennial package currently only
 pins Sum256 and package init. -/
 module
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotHashFactoryLinked
+public import Perennial.Proof.crypto.sha256.Base
+public import Perennial.GooseLang.Ext.Sha256.Impl
 
 @[expose] public section
 noncomputable section
 namespace Perennial.EtcdGrove.Sha256Stream
-open Iris Iris.BI Iris.ProofMode backend.SnapshotPipe
+open Iris Iris.BI
 
 variable [GooseExts] [GoGlobalContext]
 
@@ -50,28 +51,5 @@ axiom streaming :
          {{ state ⟨receiver, #p⟩ ws }}
            (App (Val (λ: "arg1", sumImpl #p "arg1")) (Val #slice.nil))
          {{ (sl : GoSlice), RET #sl; sl ↦* digest ws ∗ state ⟨receiver, #p⟩ ws }}) }}
-
-theorem factory
-    [FuncUnfold _root_.Perennial.crypto.sha256.New [] newImpl]
-    [MethodUnfold receiver go!"Write" writeImpl]
-    [MethodUnfold receiver go!"Sum" sumImpl]
-    (hconn : go.typeSetContains receiver _root_.Perennial.syscall.Conn.ty = false)
-    (hread : go.typeSetContains receiver _root_.Perennial.io.ReaderFrom.ty = false) :
-    ∃ state : GoInterfaceOk → List w8 → IProp GF, hashFactory state digest := by
-  obtain ⟨state, H⟩ := streaming (GF := GF)
-  refine ⟨state, ?_⟩
-  unfold hashFactory
-  simp only [func_unfold]
-  iintro %Φ Hp HΦ
-  iapply H $$ Hp
-  inext
-  iintro %p ⟨Hs, #Hw, #Hu⟩
-  iapply HΦ
-  iframe Hs
-  isplitr
-  · ipureintro; exact ⟨hconn, hread⟩
-  unfold hashWriteFull hashSum
-  simp only [method_unfold]
-  iframe Hw Hu
 
 end Perennial.EtcdGrove.Sha256Stream
