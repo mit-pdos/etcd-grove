@@ -4,6 +4,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb
 public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb
+public import GeneratedProof.google_golang_org.grpc
 public import GeneratedProof.google_golang_org.protobuf.reflect.protoreflect
 public import GeneratedProof.google_golang_org.protobuf.runtime.protoimpl
 public import Perennial.Golang.Theory
@@ -446,12 +447,33 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.Assumptions]
 
 noncomputable instance lockClient_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.lockClient :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.lockClient where
+  typedPointstoDef l v dq := iprop(
+    "cc" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.lockClient go!"cc" l) v.cc' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance lockClient_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.lockClient go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.lockClient.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.lockClient go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.lockClient.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance lockClient_access_load_cc (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.lockClient) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.lockClient go!"cc" l) v.cc' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.lockClient go!"cc" l) v.cc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance lockClient_access_store_cc (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.lockClient) (cc' : _root_.Perennial.google_golang_org.grpc.ClientConnInterface) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.lockClient go!"cc" l) v.cc' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.lockClient go!"cc" l) cc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cc' := cc' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.lockClient) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end lockClient
