@@ -77,7 +77,7 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- Linearizable Get(ctx, key, WithPrefix()) after Wait or Release succeeded at r.
 An error carries no observation of the prefix. -/
-theorem wp_Get_after_barrier [HasExt reflectExt]
+theorem wp_Get_after_barrier [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (api : Loc) (γ : KMNames) (key : GoString) (hp : key ≠ [])
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (sl : GoSlice) (r : w64) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗

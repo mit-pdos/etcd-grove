@@ -77,35 +77,39 @@ theorem argOkP_int (n : w64) : argOkP (interface.mkOk go.int #n) :=
 theorem argOkP_string (x : GoString) : argOkP (interface.mkOk go.string #x) :=
   Or.inr ⟨_, rfl, argWf_string (hG := hG) (sem := sem) x⟩
 
-/-- Arguments `fmt` formats safely. -/
-theorem strArgOk_list (args : List GoInterface) (h : ∀ a ∈ args, argOkP a) :
-    ⊢ ([∗list] a ∈ args, fmt.strArgOk (GF := GF) a) := by
-  induction args with
-  | nil => iintro; iapply BigSepL.bigSepL_nil.2; itrivial
-  | cons a args ih =>
-    iapply BigSepL.bigSepL_cons.2
-    isplitr
-    · rcases h a (List.mem_cons_self ..) with rfl | ⟨ii, rfl, hw⟩
-      · unfold fmt.strArgOk; itrivial
-      · unfold fmt.strArgOk; ileft; ipureintro; exact Or.inl hw
-    · iapply ih (fun a ha => h a (List.mem_cons_of_mem _ ha))
+/-- `fmt.Errorf` of a format the model follows, of `nil`s and basic values (`fmt.ErrorfStrs.spec`, nothing lent). -/
+theorem errorf_basic (hErrorf : fmt.ErrorfStrs.spec (GF := GF) (hG := hG)) (format : GoString) (args_sl : GoSlice)
+    (args : List GoInterface) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ args_sl ↦* args ∗
+        ⌜(_root_.Perennial.fmt.fmtDirectives format).isSome = true⌝ ∗ ⌜∀ a ∈ args, argOkP a⌝ }}
+      (App (App (Val (@! _root_.Perennial.fmt.Errorf)) (Val #format)) (Val #args_sl))
+    {{ (err : GoInterfaceOk), RET #(interface.ok err); True }} := by
+  wp_start_folded as ⟨Hsl, %hf, %ha⟩
+  obtain ⟨ds, hds⟩ := Option.isSome_iff_exists.1 hf
+  wp_apply hErrorf format args_sl args (DFrac.own 1) (DFrac.own 1) (fun _ => none) ds hds (fmt.strArgsAt_basic _ ds args ha)
+    $$ [Hsl] as %e -
+  · iframe Hsl
+    iapply fmt.bytesOwn_noLent
+  iapply HΦ
+  itrivial
 
 set_option hygiene false in
 /-- A check fails: `fmt.Errorf(format, args...)` (a fresh error, not `nil`) is returned. -/
 local macro "err_exit" : tactic => `(tactic| (
   (try wp_auto)
   first
-    | (wp_apply (hErrorf _ slice.nil [] (DFrac.own 1)) $$ [] as %e ⟨-, -, -⟩
-       · iframe; isplitl
+    | (wp_apply (errorf_basic hErrorf _ slice.nil []) $$ [] as %e -
+       · isplitl
          · iapply ownSlice_nil
-         · iapply BigSepL.bigSepL_nil.2; itrivial)
+         · ipureintro; exact ⟨by rfl, argOkP_nil⟩)
     | (wp_apply wp_slice_literal
        isplitr
        · ipureintro; rfl
        iintro %asl ⟨Hasl, -⟩
-       wp_apply (hErrorf _ _ _ (DFrac.own 1)) $$ [Hasl] as %e ⟨-, -, -⟩
-       · iframe
-         iapply strArgOk_list
+       wp_apply (errorf_basic hErrorf) $$ [Hasl] as %e -
+       · iframe Hasl
+         ipureintro
+         refine ⟨by rfl, ?_⟩
          repeat' (first
            | exact argOkP_nil
            | exact argOkP_nilv

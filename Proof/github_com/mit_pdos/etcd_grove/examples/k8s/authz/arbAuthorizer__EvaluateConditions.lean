@@ -60,7 +60,9 @@ theorem arbAuthorizer.EvaluateConditions.wp_proof
   icases Hwf with ⟨%m, #Hd, %Hm', #Hdn⟩
   have Hm := Hm'.1
   wp_auto
-  wp_apply wp_Int63n as %x %Hx
+  ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
+  · iPkgInit
+  wp_apply wp_Int63n $$ [$Hrand] as %x %Hx
   · ipureintro; decide
   rcases int63n_4_cases x Hx with rfl | rfl | rfl | rfl
   · -- a lying authorizer
