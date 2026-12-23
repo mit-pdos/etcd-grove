@@ -7,7 +7,7 @@ Lean-first, no Rocq counterpart.
   `kv.Do` sends (`rangeWireOf o`) has the `Op`'s key, range, revision, limit, filters, flags; its
   sort fields are the `int32` values of the `Op`'s, the `Op`'s own for the values `getExact`
   allows, so the effective order and target are the `Op`'s.
-* **The server answers as the model says** (`wire_not_cutEarly`, `wire_fastKeysOnly`,
+* **The server answers as the model says** (`wire_fastKeysOnly`,
   `wire_answer`): for a `getExact` get, `txn.srvRangeOk_rangeKvsOk` applies, the leases are not
   zeroed, and `More` is the model's.
 * **A prefix get lists the state under the prefix** (`prefix_answer`, for a non-empty prefix:
@@ -94,38 +94,6 @@ theorem wire_sort_fields (o : OpFull) (hx : o.getExact) (hs : o.base.sortSet = t
     simp only [sortOrderWire, hs, ↓reduceIte]; exact h1
   · show W64 (sint.Z (sortTargetWire o)) = _
     simp only [sortTargetWire, hs, ↓reduceIte]; exact h2
-
-theorem rangeLimit_nonpos (l : w64) (h : sint.Z l ≤ 0) :
-    sint.Z (if 0 < sint.Z l ∧ sint.Z l < 2 ^ 63 - 1 then l + W64 1 else l) ≤ 0 := by
-  rw [if_neg (by omega)]; exact h
-
-theorem wire_not_cutEarly (o : OpFull) (hx : o.getExact) : ¬ txn.cutEarly (rangeWireOf o) := by
-  rintro ⟨he, hlim⟩
-  rw [(wire_sort o hx).1] at he
-  have hc := hx.2.1
-  cases hs : o.base.sortSet
-  · simp [OpFull.effSortOrder, hs] at he
-  obtain ⟨eo, et⟩ := wire_sort_fields o hx hs
-  have el := (wire_fields o).2.2.2.1
-  have key : sint.Z (if txn.isDefaultOrd (rangeWireOf o).sortTarget (rangeWireOf o).sortOrder = false ∨
-      txn.hasRevFilters (rangeWireOf o) = true then W64 0 else (rangeWireOf o).base.limit) ≤ 0 := by
-    rw [eo, et, el]
-    unfold OpFull.effSortOrder at he
-    simp only [hs, Bool.true_eq_false, ↓reduceIte] at he
-    unfold txn.isDefaultOrd
-    by_cases a : o.sortOrder = W64 0 <;> by_cases b : o.sortTarget = W64 0
-    · simp [a, b] at he
-    · have hl : ¬ 0 < sint.Z o.base.limit := fun h => hc ⟨hs, b, a, h⟩
-      split
-      · simp
-      · omega
-    · by_cases c : o.sortOrder = W64 1
-      · simp [a, b, c] at he
-      · rw [if_pos (Or.inl (by simp; exact ⟨a, fun _ => c⟩))]; simp
-    · rw [if_pos (Or.inl (by simp; exact ⟨a, fun h => absurd h b⟩))]; simp
-  have := rangeLimit_nonpos _ key
-  unfold txn.rangeLimitOfOld at hlim
-  exact absurd hlim (by simp only [] at this ⊢; omega)
 
 theorem wire_fastKeysOnly (o : OpFull) (hx : o.getExact) : txn.fastKeysOnly (rangeWireOf o) = false := by
   simp [txn.fastKeysOnly, (wire_fields o).2.2.2.2.2.1, hx.1]

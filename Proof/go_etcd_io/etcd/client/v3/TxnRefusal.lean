@@ -2,8 +2,8 @@
 **What etcd's handler refuses of a transaction, on the model** (kvscw P4, #84; T3 of
 `/shared/tmp/zeldovich-coordinator/kvscw/post-s1.md`): the wire operations of a transaction model as
 the client's builder sends them (`txnReqOp`), the deployments' `--max-txn-ops` (`etcdMaxTxnOps`),
-the handler's check on them (`txnRefusal`); the depth bound and the nested shape the view's `Txn`
-spec takes (`txnDepthOk`, `txnNestOk`); and the tie to the check the handler runs on a decoded
+the handler's check on them (`txnRefusal`); the depth bound the view's `Txn`
+spec takes (`txnDepthOk`); and the tie to the check the handler runs on a decoded
 request (`txnAllCheck_refusal`: the same error, or a put's value/lease error the client's builder
 never sends). Heap-free; the view spec's vocabulary (a defs module).
 -/
@@ -45,16 +45,6 @@ def opsPutKeys : List TxnOp → List GoString
   | [] => []
   | op :: ops => opPutKeys op ++ opsPutKeys ops
 end
-
-/-- **A writing transaction's nested shape** (a premise; what the server's handler needs of a
-writing transaction beyond `txn.txnPlain`, inherited from its `kvDepPre`, D19c):
-no get at any depth a sort cut early by a limit (`txn.OpsNoCut`,
-`issues/etcd-range-sort-none-limit.md`). (Until stage 2 of the ledger entry of 2026-12-05 also no
-nested transaction putting a key a later sibling deletes: the handler's check refuses that,
-`v3rpc.revOk`.) A transaction of plain operations within the model has it
-(`txnNestOk_of_plain`). -/
-def txnNestOk (_t : TxnModel) : Prop :=
-  True
 
 /-! ### The handler's check on the model -/
 

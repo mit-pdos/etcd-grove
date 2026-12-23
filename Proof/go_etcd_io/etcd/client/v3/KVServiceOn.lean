@@ -228,11 +228,8 @@ def etcdRangeSpecOnWhy (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid
     GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse :=
   etcdRangeSpecOnWhyW T E γr cid mid
 
--- (kvscw P4, #84) The nested transactions' shape (`opPutKeys`, ..., `txnNestOk`) moved to
+-- (kvscw P4, #84) The nested transactions' puts (`opPutKeys`, `opsPutKeys`) moved to
 -- `TxnRefusal.lean`, the view spec's vocabulary.
-
-
--- (kvscw T3, #84) `txnNestOk_of_plain` moved to `KVService.lean` (the members' `etcdTxnSpec_E`).
 
 end defs
 
@@ -359,7 +356,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **etcd's `Txn` with auth on**: `etcdTxnSpec`'s (a writing transaction may nest transactions: plain, `txn.txnPlain`, at every
-depth; `txnNestOk`), with a lower bound `n` of the published auth index, the reply
+depth), with a lower bound `n` of the published auth index, the reply
 also with the transaction's auth facts (`txnAuthOn`), a writing one's update told its grant
 (`v3rpc.kvOpAuOn`). (DRAFT, k8s etcd3 7c-1b, HS-4: the caller's error outcome at every description, `□ ∀ d, Ψe d`: no information on an error) -/
 def etcdTxnSpecOnW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
@@ -369,8 +366,7 @@ def etcdTxnSpecOnW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
       ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γr.kv Q) ∨
-        (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNestOk t⌝ ∗
+        (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t))⌝ ∗
           v3rpc.kvOpAuOn T E ρ (auth.mdTokenOf md) (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log) (n : Nat), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
@@ -599,8 +595,7 @@ def etcdTxnSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
-            (txn.txnPlain t ∨ (on = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNestOk t⌝ ∗
+            (txn.txnPlain t ∨ (on = false ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t))⌝ ∗
           v3rpc.kvOpAuM on T E ρ (auth.mdTokenOf md) (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log) (n : Nat), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
@@ -814,7 +809,7 @@ theorem etcdTxnSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
       · ipureintro; exact H
       iexact Ha
     · iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, H.2.1.imp id Or.inr, H.2.2⟩
+      · ipureintro; exact ⟨H.1, H.2.imp id Or.inr⟩
       iapply (kvOpAuM_of_on T E ρ _ _ Q) $$ Ha
   iexists c, F, n
   iframe Hc HF Hn
@@ -1028,8 +1023,7 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
   ihave Hd : iprop(|==> ((⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
-            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNestOk t⌝ ∗
+            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t))⌝ ∗
           v3rpc.kvOpAuM false T E ρ (auth.mdTokenOf md) (.txn t) Q)))) $$ [Hd]
   · icases Hd with (%H | ⟨%H, Ha⟩ | ⟨%H, Ha⟩)
     · imodintro; ileft; ipureintro; exact H
@@ -1038,7 +1032,7 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
       iexact Ha
     · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
       imodintro; iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, Or.inr (H.2.1.imp (fun h => ⟨trivial, h⟩) id), H.2.2⟩
+      · ipureintro; exact ⟨H.1, Or.inr (H.2.imp (fun h => ⟨trivial, h⟩) id)⟩
       iexact Ha
   imod Hd with Hd
   imodintro
@@ -1085,8 +1079,7 @@ theorem etcdTxnSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   ihave Hd : iprop(|==> ((⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
-            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNestOk t⌝ ∗
+            (txn.txnPlain t ∨ (True ∧ txn.txnPlainK t) ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t))⌝ ∗
           v3rpc.kvOpAuM false T E ρ (auth.mdTokenOf md) (.txn t) Q)))) $$ [Hd]
   · icases Hd with (%H | ⟨%H, Ha⟩ | ⟨%H, Ha⟩)
     · imodintro; ileft; ipureintro; exact H
@@ -1095,7 +1088,7 @@ theorem etcdTxnSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
       iexact Ha
     · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
       imodintro; iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, Or.inr (H.2.1.imp (fun h => ⟨trivial, h⟩) id), H.2.2⟩
+      · ipureintro; exact ⟨H.1, Or.inr (H.2.imp (fun h => ⟨trivial, h⟩) id)⟩
       iexact Ha
   imod Hd with Hd
   imodintro
@@ -1237,21 +1230,19 @@ def txnUpdAtOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc) (
     (γr : ReadNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
     (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γr.kv Q) ∨
-    (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-        txnNestOk t⌝ ∗
+    (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t))⌝ ∗
       clientOpAuOn T E ρ conn om (.txn t) Q))
 
 /-- A writing transaction's update, from its shape and its update (L13). -/
 theorem txnUpdAtOn_write (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
     (om : GrpcMd) (γr : ReadNames) (t : TxnModel) (Q : KVState → IProp GF)
-    (h1 : txn.txnReadonly t = false) (h2 : txn.txnPlain t)
-    (h4 : txnNestOk t) :
+    (h1 : txn.txnReadonly t = false) (h2 : txn.txnPlain t) :
     clientOpAuOn (GF := GF) T E ρ conn om (.txn t) Q ⊢ txnUpdAtOn T E ρ conn om γr t Q := by
   iintro H
   unfold txnUpdAtOn
   iright; iright
   isplitl []
-  · ipureintro; exact ⟨h1, Or.inl h2, h4⟩
+  · ipureintro; exact ⟨h1, Or.inl h2⟩
   iexact H
 
 section monoT

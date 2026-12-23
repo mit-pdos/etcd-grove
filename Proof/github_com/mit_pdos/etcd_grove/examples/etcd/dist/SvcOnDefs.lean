@@ -294,8 +294,7 @@ def etcdTxnSpecVOn (Γ : DistView) (mid : w64) :
       ∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
-        (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNestOk t⌝ ∗
+        (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t))⌝ ∗
           kvAu1G Γ.kv (kvOpStep (.txn t)) (txnGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) t L₀) Q)) ∗
       ∀ m : TxnRespM, txnStOkVOn t Q m -∗ txnAuthVOn Γ mid L₀ (auth.mdTokenOf md) t -∗ Φ m)
 

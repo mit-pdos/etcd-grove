@@ -136,7 +136,7 @@ abbrev kv.Delete.specM : Prop :=
 
 /-- `t.Commit()` on a builder at `b` over a `*kv` of the members `ms` (its registrations
 `kvRegs`, D44): the request `&pb.TxnRequest{Compare: cmps, Success: sus, Failure: fas}` (the
-transaction `txnWireOf b.model` on the wire, of the nested shape, `txnNestOk`, within protobuf's
+transaction `txnWireOf b.model` on the wire, within protobuf's
 recursion limit, `txnDepthOk`, if read-only within the txn package's model; until 2026-12-06 of plain
 operations within the model, `notes/txn-nested.md`, Q2 lifted)
 through the `*kv`'s retry client's `Txn`, with the client's call options, by a caller that knows
@@ -149,7 +149,7 @@ abbrev txn.Commit.specM : Prop :=
   ∀ (tp : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (b : TxnBuild) (c : w64) (F : mvcc.Log) (Q : KVState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt tp (ms.map SrvAt.addr) ci cd b ∗ kvRegs ms ∗
-      ⌜txnNestOk (txnWireOf b.model) ∧ txnDepthOk (txnWireOf b.model) ∧
+      ⌜txnDepthOk (txnWireOf b.model) ∧
         (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model))⌝ ∗ knownAt ms c F ∗
       txnReqPre tp (ms.map SrvAt.addr) (txnUpd ms (txnWireOf b.model) Q) ∗
       ⌜txnSizeOk (txnWireOf b.model)⌝) }}
@@ -164,7 +164,7 @@ abbrev txn.Commit.specMW : Prop :=
   ∀ (tp : Loc) (ms : List (SrvAt GF)) (wl : Option KVWl) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (b : TxnBuild) (c : w64) (F : mvcc.Log) (Q : KVState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt tp (ms.map SrvAt.addr) ci cd b ∗ kvRegsW wl ms ∗
-      ⌜txnNestOk (txnWireOf b.model) ∧ txnDepthOk (txnWireOf b.model) ∧
+      ⌜txnDepthOk (txnWireOf b.model) ∧
         (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)) ∧
         (txn.txnReadonly (txnWireOf b.model) = false → KVOp.inWO wl (.txn (txnWireOf b.model)))⌝ ∗
       knownAt ms c F ∗

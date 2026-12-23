@@ -51,13 +51,13 @@ instance opTxnIs_persistent (op : go_etcd_io.etcd.client.v3.Op) (o : OpFull) (W 
 
 /-- **What a commit of the wire transaction `W` takes of the caller** on etcd's KV `γ` (`txn.Commit.spec`'s
 precondition but the builder and the leased writing arm): the transaction's shape (`txnDepthOk`, and if the
-handler's check accepts it `txnNestOk`, and a read-only one within the model), a writing one within the
+handler's check accepts it, a read-only one within the model), a writing one within the
 workload `wl`, and unless the handler's check refuses it, the caller's update: none or a persistent read if
 read-only, the update by the transaction if writing (persistent if `dup`); the request fits a gRPC message. -/
 def txnCommitPre (γ : KVNames) (wl : Option KVWl) (dup : Bool) (W : TxnModel) (Q : KVState → IProp GF) :
     IProp GF :=
   iprop(⌜txnDepthOk W ∧ (txnRefusal W = none →
-        txnNestOk W ∧ (txn.txnReadonly W = true → txnModelIn W))⌝ ∗
+        (txn.txnReadonly W = true → txnModelIn W))⌝ ∗
       ⌜txn.txnReadonly W = false → KVOp.inWO wl (.txn W)⌝ ∗
       (⌜txnRefusal W ≠ none⌝ ∨
       □?dup (⌜txn.txnReadonly W = true ∧ Q = fun _ => iprop(True)⌝ ∨

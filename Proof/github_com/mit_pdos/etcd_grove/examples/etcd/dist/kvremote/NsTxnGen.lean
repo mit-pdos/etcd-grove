@@ -4,7 +4,7 @@
 
 `genIn_txn`'s facts (`GenWire.lean`) of the prefixed wire transaction `(txW m).pfx nsPfx` the wrapper sends:
 its keys not empty (before prefixing), its nesting depth, its size (keys and ends at most `5 + 3` bytes), its
-nested shape and model facts; and the wrapper builder's size premises (`If`'s `cmpSizeOk`, `Then`'s and
+model facts; and the wrapper builder's size premises (`If`'s `cmpSizeOk`, `Then`'s and
 `Else`'s `OpT.pfxSizeOkL`) of the comparisons and operation trees `callTxn` builds.
 -/
 module
@@ -154,22 +154,6 @@ theorem txnBytes_pfx (N : Nat) (t : TxnModel) (h : t.bytesLe N) : (t.pfx nsPfx).
 
 /-! ## Nested shape and model facts -/
 
-mutual
-theorem noCut_pfx (p : GoString) : ∀ op : TxnOp, txn.OpNoCut op → txn.OpNoCut (op.pfx p)
-  | .get _, h => h
-  | .put _ _ _, h => h
-  | .delete _, h => h
-  | .putKeep _ _, h => h
-  | .putIgnVal _ _, h => h
-  | .txn _ ts es, h => ⟨noCutL_pfx p ts h.1, noCutL_pfx p es h.2⟩
-theorem noCutL_pfx (p : GoString) : ∀ ops : List TxnOp, txn.OpsNoCut ops → txn.OpsNoCut (TxnOp.pfxL p ops)
-  | [], h => h
-  | op :: ops, h => ⟨noCut_pfx p op h.1, noCutL_pfx p ops h.2⟩
-end
-
-theorem nestOk_pfx (p : GoString) (t : TxnModel) (h : txnNestOk t) : txnNestOk (t.pfx p) :=
-  h
-
 theorem modelIn_pfx (p : GoString) (t : TxnModel) (h : txnModelIn t) : txnModelIn (t.pfx p) := by
   intro o ho
   have ho' : TxnOp.get o ∈ TxnOp.pfxL p (t.thenOps ++ t.elseOps) := by
@@ -297,8 +281,7 @@ theorem cmpM_sizeOk (c : Cmp) (hc : cmpOkG c) : cmpSizeOk ((cmpM c).pfx nsPfx) :
 theorem genIn_txn_ns (m : InM) (h : GenIn m) (hk : m.kind = W64 3) :
     (txW m).keysNe ∧ txnDepthOk ((txW m).pfx nsPfx) ∧ txnSizeOk ((txW m).pfx nsPfx) ∧
     (txnRefusal (txW m) = none →
-      txnNestOk ((txW m).pfx nsPfx) ∧
-        (txn.txnReadonly ((txW m).pfx nsPfx) = true → txnModelIn ((txW m).pfx nsPfx))) ∧
+      (txn.txnReadonly ((txW m).pfx nsPfx) = true → txnModelIn ((txW m).pfx nsPfx))) ∧
     (∀ c ∈ m.cmps.map cmpM, cmpSizeOk (c.pfx nsPfx)) ∧
     OpT.pfxSizeOkL nsPfx (m.thn.map (opTL m (-1))) ∧ OpT.pfxSizeOkL nsPfx (m.els.map (opTL m (-1))) := by
   obtain ⟨hc, hdepth, hnest, hsz, -, -⟩ := genIn_txn m h hk
@@ -319,8 +302,8 @@ theorem genIn_txn_ns (m : InM) (h : GenIn m) (hk : m.kind = W64 3) :
   · have h2 := modelDepth_le_nodes ((txW m).pfx nsPfx)
     unfold txnDepthOk EtcdPb.pbRecursionLimit
     omega
-  · obtain ⟨hn, hm⟩ := hnest hr
-    refine ⟨nestOk_pfx nsPfx _ hn, fun hro => modelIn_pfx nsPfx _ (hm ?_)⟩
+  · have hm := hnest hr
+    refine fun hro => modelIn_pfx nsPfx _ (hm ?_)
     rwa [txnReadonly_pfx] at hro
   · intro c hc'
     obtain ⟨c', h1, rfl⟩ := List.mem_map.1 hc'

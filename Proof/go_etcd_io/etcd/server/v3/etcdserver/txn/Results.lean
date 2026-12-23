@@ -97,8 +97,7 @@ end unit1
 Every function of `range.go` has a `Spec`/`Proof` pair and a linked result (`Link.lean`).
 
 * **`Range` in the client's terms** (`range_rangeSel`): `rangeKvsOk` of the client model's
-  `rangeSel` at the state the read found, unless the sort is cut early
-  (`issues/etcd-range-sort-none-limit.md`).
+  `rangeSel` at the state the read found.
 -/
 
 section unit2

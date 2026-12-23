@@ -300,7 +300,7 @@ transaction fires), without the leased writing arm. -/
 def commitPreV (γ : KVNames) (wl : Option KVWl) (dup : Bool) (W : TxnModel) (Q : KVState → IProp GF) :
     IProp GF :=
   iprop(⌜txnDepthOk W ∧ (txnRefusal W = none →
-        txnNestOk W ∧ (txn.txnReadonly W = true → txnModelIn W))⌝ ∗
+        (txn.txnReadonly W = true → txnModelIn W))⌝ ∗
       ⌜txn.txnReadonly W = false → KVOp.inWO wl (.txn W)⌝ ∗
       (⌜txnRefusal W ≠ none⌝ ∨
       □?dup (⌜txn.txnReadonly W = true ∧ Q = fun _ => iprop(True)⌝ ∨

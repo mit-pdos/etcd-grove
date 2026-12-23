@@ -18,8 +18,8 @@ Since D19c it is split in two:
   as the run produces its changes, `mvcc.storeTxnWriteIs_small`.)
 * **the request's shape** (`rqShape rq`): the request meets its premise at every log at which the
   size clauses hold (for a transaction: every `IgnoreValue` put finds its key unless it was
-  missing at the start, every get reads revision `0` with a valid sort target and no sort cut by
-  the limit, `txn.OpsIG`), and `dispatchOk` whatever the auth mode. Every proposal carries it
+  missing at the start, every get reads revision `0` with a valid sort target,
+  `txn.OpsIG`), and `dispatchOk` whatever the auth mode. Every proposal carries it
   (`reqPropOk`), and the KV invariant keeps it of every committed entry (`entryShape`), with the
   conf changes' id `0` (`srvCCPolicy`).
 
@@ -119,19 +119,6 @@ def OpGetsOk : TxnOp → Prop
 def OpsGetsOk : List TxnOp → Prop
   | [] => True
   | op :: ops => OpGetsOk op ∧ OpsGetsOk ops
-end
-
-mutual
-/-- No get of the operation, at any depth, is a sort cut by the limit (`cutEarly`,
-`issues/etcd-range-sort-none-limit.md`): a client's premise. -/
-def OpNoCut : TxnOp → Prop
-  | .get o => ¬ cutEarly o
-  | .txn _ ts es => OpsNoCut ts ∧ OpsNoCut es
-  | _ => True
-
-def OpsNoCut : List TxnOp → Prop
-  | [] => True
-  | op :: ops => OpNoCut op ∧ OpsNoCut ops
 end
 
 /-- **A key present stays present** through changes that delete no key of its name. -/

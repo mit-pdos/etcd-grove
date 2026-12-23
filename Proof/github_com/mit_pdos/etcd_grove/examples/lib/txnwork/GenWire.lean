@@ -4,7 +4,7 @@ Lean-first (no Rocq counterpart).
 # txnwork: an input `Gen` returns meets what its call's request needs (kvscw-tw18, #84, 2026-12-06)
 
 The premises of `callRange`, `callPut`, `callDel` and `callTxn` (`opSizeOk`, `optOkG`, a key that is not
-empty; for a transaction `ChkOk`, `txnDepthOk`, `txnNestOk`, `txnModelIn`, `txnSizeOk`), discharged from
+empty; for a transaction `ChkOk`, `txnDepthOk`, `txnModelIn`, `txnSizeOk`), discharged from
 `GenIn` (`genIn_range`, `genIn_put`, `genIn_del`, `genIn_txn`): what `call`'s proof needs. Heap-free; a
 defs module.
 -/
@@ -222,37 +222,6 @@ theorem putTxnOp_not_get (o : OpFull) : ∀ g, txn.putTxnOp o ≠ .get g := by
 
 /-! ## A get's request -/
 
-theorem noCut_calc (key e : GoString) (T O L : w64) (K : Bool) (hT0 : 0 ≤ sint.Z T) (hT1 : sint.Z T < 5)
-    (hO0 : 0 ≤ sint.Z O) (hO1 : sint.Z O < 3) (hL1 : sint.Z L ≤ 1024)
-    (hsn : sortNoneLimitL { Target' := T, Order' := O, Limit' := L, KeysOnly' := K } = false) :
-    ¬ txn.cutEarly (txn.rangeOpOf key e (W64 0) L
-      (W32 (sint.Z (sortOrdM { Target' := T, Order' := O, Limit' := L, KeysOnly' := K })))
-      (W32 (sint.Z T)) false K false (W64 0) (W64 0) (W64 0) (W64 0)) := by
-  by_cases h0 : 0 < sint.Z L
-  · have h1 : sint.Z L < 9223372036854775807 := by omega
-    rcases small5 T hT0 hT1 with rfl | rfl | rfl | rfl | rfl <;>
-      rcases small3 O hO0 hO1 with rfl | rfl | rfl <;>
-      simp only [txn.cutEarly, OpFull.effSortOrder, txn.rangeLimitOfOld, txn.isDefaultOrd,
-        txn.hasRevFilters, txn.rangeOpOf, sortOrdM, zs0, zs1, zs2, zs3, zs4, zt0, zt1, zt2, zt3, zt4] at hsn ⊢ <;>
-      simp [h0, h1, zn0, zn1, zn2, zn3, zn4, zm0, zm1, zm2, zm3, zm4, sortNoneLimitL] at hsn ⊢
-  · rcases small5 T hT0 hT1 with rfl | rfl | rfl | rfl | rfl <;>
-      rcases small3 O hO0 hO1 with rfl | rfl | rfl <;>
-      simp only [txn.cutEarly, OpFull.effSortOrder, txn.rangeLimitOfOld, txn.isDefaultOrd,
-        txn.hasRevFilters, txn.rangeOpOf, sortOrdM, zs0, zs1, zs2, zs3, zs4, zt0, zt1, zt2, zt3, zt4] <;>
-      simp [h0, zn0, zn1, zn2, zn3, zn4, zm0, zm1, zm2, zm3, zm4]
-
-/-- **A range `Gen` draws is not a sort cut early** (`txn.cutEarly` is the excluded `sortNoneLimit`). -/
-theorem rangeW_noCut (key e : GoString) (o : ROpt) (hk : key ≠ []) (ho : optOkG o) :
-    ¬ txn.cutEarly (rangeW key e o) := by
-  obtain ⟨hT0, hT1, hO0, hO1, hL0, hL1, hsn⟩ := ho
-  have hlim : (if 0 < sint.Z o.Limit' then o.Limit' else W64 0) = o.Limit' := by
-    split
-    · rfl
-    · word
-  rw [rangeW_eq key e o hk, hlim]
-  obtain ⟨T, O, L, K⟩ := o
-  exact noCut_calc key e T O L K hT0 hT1 hO0 hO1 hL1 hsn
-
 /-! ## The transaction's flags -/
 
 theorem genIn_chk (m : InM) (h : GenIn m) (hk : m.kind = W64 3) :
@@ -376,34 +345,6 @@ theorem genIn_readonly_imp (m : InM) (hx : ChkOk m) (hk : m.kind = W64 3)
     simp
   rw [h0]
   simp
-
-/-! ## No sort cut early, at every depth -/
-
-theorem opsNoCut_iff : ∀ ops : List TxnOp, txn.OpsNoCut ops ↔ ∀ o ∈ ops, txn.OpNoCut o
-  | [] => by simp [txn.OpsNoCut]
-  | o :: ops => by simp [txn.OpsNoCut, opsNoCut_iff ops]
-
-theorem wOne_noCut (x : InM) (fr : Int) (op : TOp) (hg : opOkG op) (k3 : op.Kind' ≠ W64 3) :
-    txn.OpNoCut (wOne x fr op) := by
-  rcases wOne_leaf x fr op hg k3 with ⟨-, h⟩ | ⟨-, h⟩ | ⟨k0, h⟩
-  · rw [h]; unfold txn.putTxnOp; split
-    · simp [txn.OpNoCut]
-    · split <;> simp [txn.OpNoCut]
-  · rw [h]; simp [txn.OpNoCut]
-  · rw [h]
-    obtain ⟨hkey, -, hopt⟩ := hg.2.2.1 k0
-    exact rangeW_noCut _ _ _ (wks_ne _ hkey) hopt
-
-/-- **No get of a generated transaction, at any depth, is a sort cut early.** -/
-theorem genIn_noCut (m : InM) (hx : ChkOk m) :
-    txn.OpsNoCut (txW m).thenOps ∧ txn.OpsNoCut (txW m).elseOps := by
-  have h := wTop_all m hx txn.OpNoCut
-    (fun fr op hop k3 => wOne_noCut m fr op (hx.ops op hop) k3)
-    (fun cs ts es _ ht he => by
-      show txn.OpsNoCut ts ∧ txn.OpsNoCut es
-      exact ⟨(opsNoCut_iff ts).2 ht, (opsNoCut_iff es).2 he⟩)
-  rw [show txW m = _ from txnWireOf_txnOfIn m]
-  exact ⟨(opsNoCut_iff _).2 h.1, (opsNoCut_iff _).2 h.2⟩
 
 /-! ## Plain, keep-lease puts admitted, at every depth (kvscw P5, #84, 2026-12-06) -/
 
@@ -678,7 +619,7 @@ theorem genIn_size (m : InM) (hx : GenShape m) (hk : m.kind = W64 3) : txnSizeOk
 theorem genIn_txn (m : InM) (h : GenIn m) (hk : m.kind = W64 3) :
     ChkOk m ∧ txnDepthOk (txW m) ∧
     (txnRefusal (txW m) = none →
-      txnNestOk (txW m) ∧ (txn.txnReadonly (txW m) = true → txnModelIn (txW m))) ∧
+      (txn.txnReadonly (txW m) = true → txnModelIn (txW m))) ∧
     txnSizeOk (txW m) ∧ txn.txnServedLocally (txW m) = false ∧
     tooManyOpsL m (topTxL m) (W64 128) = false := by
   obtain ⟨hc, htm⟩ := genIn_chk m h hk
@@ -686,7 +627,7 @@ theorem genIn_txn (m : InM) (h : GenIn m) (hk : m.kind = W64 3) :
     obtain ⟨⟨-, -, -, -, -, -, h3⟩, -⟩ := h
     exact (h3 hk).2.2.2.1
   refine ⟨hc, genIn_depth m h.1 hk, fun _ => ?_, genIn_size m h.1 hk, genIn_serializable m hc hne, htm⟩
-  exact ⟨trivial, fun _ => genIn_modelIn m hc⟩
+  exact fun _ => genIn_modelIn m hc
 
 end pure
 

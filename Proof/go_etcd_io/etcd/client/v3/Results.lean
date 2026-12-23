@@ -1877,13 +1877,13 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         v3rpc.kvOpAuM ρ.kv.au (srvTLSId s) E ρ (auth.mdTokenOf md) (.txn t) Q from rfl]
       iframe Hau
       ipureintro
-      refine ⟨?_, Or.inr ⟨Hw.1, rfl⟩, fun _ _ => Hw.2.1.elim (fun h => Or.inl (txn.txnPlainK_of_plain t h))
+      refine ⟨?_, Or.inr ⟨Hw.1, rfl⟩, fun _ _ => Hw.2.elim (fun h => Or.inl (txn.txnPlainK_of_plain t h))
         (fun h => h.elim (fun h => Or.inl h.2) Or.inr)⟩
       intro t' ht'
       rw [Hmod] at ht'
       cases ht'
       right
-      exact ⟨⟨Q, rfl⟩, Hw.2.1⟩
+      exact ⟨⟨Q, rfl⟩, Hw.2⟩
   imod Hdx with ⟨%d, Hdep, %Hdp, %HdQ, %Hplain⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none)
     (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl c F d na (auth.mdTokenOf md)) cid mid n rfl]
@@ -3164,7 +3164,7 @@ theorem client_delete_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF))
 theorem client_txn_anyW [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (wl : Option KVWl) (c : w64)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (Q : KVState → IProp GF) (F : mvcc.Log)
-    (hok : txnNestOk (txnWireOf b.model) ∧ txnDepthOk (txnWireOf b.model) ∧
+    (hok : txnDepthOk (txnWireOf b.model) ∧
       (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))
     (hw : txn.txnReadonly (txnWireOf b.model) = false → KVOp.inWO wl (.txn (txnWireOf b.model)))
     (hsz : txnSizeOk (txnWireOf b.model)) :
@@ -3189,7 +3189,7 @@ theorem client_txn_anyW [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (w
     isplitl []
     · iunfold kvRegsW; iframe #
     isplitl []
-    · ipureintro; exact ⟨hok.1, hok.2.1, hok.2.2, hw⟩
+    · ipureintro; exact ⟨hok.1, hok.2, hw⟩
     isplitl []
     · iunfold knownAt; iframe #
     isplitl [Hnp]; rotate_left
@@ -3234,13 +3234,13 @@ theorem client_txn_anyW [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (w
 /-- **`Commit()` through a client of the members `ms`** (see the section header;
 `txn.Commit.spec`): etcd's KV specs registered at the members, their committed indices at least
 `c` and floor `F`, and the caller's update at each member's names (`[∧ list]`), persistent or on a
-builder that sends a write at most once, the transaction of the nested shape within protobuf's
+builder that sends a write at most once, the transaction within protobuf's
 recursion limit, if read-only within the model (until 2026-12-06 plain: `notes/txn-nested.md`, Q2
 lifted); `nil` with the reply's `txnReplied` of some member, or an error. -/
 theorem client_txn_any [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (c : w64)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (Q : KVState → IProp GF) (F : mvcc.Log)
-    (hok : txnNestOk (txnWireOf b.model) ∧ txnDepthOk (txnWireOf b.model) ∧
+    (hok : txnDepthOk (txnWireOf b.model) ∧
       (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))
     (hsz : txnSizeOk (txnWireOf b.model)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
@@ -3520,7 +3520,7 @@ theorem client_delete_end_to_end [HasExt reflectExt] (api : Loc) (addr : List Go
 
 /-- **`client_txn_end_to_end`** (the vertical slice's unit V2): `Commit()` of the client's
 transaction builder at the state `b` (`txnObjAt`: from `kv.Txn` on a `*kv` over a connection to
-the server at `addr`, then `If`/`Then`/`Else`), of the nested shape (`txnNestOk`) within protobuf's
+the server at `addr`, then `If`/`Then`/`Else`), within protobuf's
 recursion limit (`txnDepthOk`) and, if read-only, within the txn package's model (`txnModelIn`; until
 2026-12-06 of plain operations: `notes/txn-nested.md`, Q2 lifted), with `Txn` registered with etcd's spec, by a client that knows the committed index
 `c` and has the floor `F`: `nil` and the reply's message `m` with `txnReplied` at `c` and `F` for
@@ -3536,7 +3536,7 @@ path's and read loop's being the same, `ρ.rd = γr`), its update persistent. -/
 theorem client_txn_end_to_end [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E : apply.AEnv GF) (γr : ReadNames)
     (c cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (F : mvcc.Log) (Q : KVState → IProp GF)
-    (hok : txnNestOk (txnWireOf b.model) ∧ txnDepthOk (txnWireOf b.model) ∧
+    (hok : txnDepthOk (txnWireOf b.model) ∧
       (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))
     (hsz : txnSizeOk (txnWireOf b.model)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ txnObjAt tp addr ci cd b ∗

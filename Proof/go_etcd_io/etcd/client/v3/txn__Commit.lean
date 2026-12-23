@@ -156,9 +156,9 @@ theorem txn.Commit.wp_members (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) 
     isplitl []
     · iapply (isGrpcRpcs_md _ _ _).1; iapply (kvRegs_rpcTxn ms) $$ Hregs
     isplitl [Hu]; rotate_left
-    · ipureintro; exact ⟨Hsz, Hp.2.1⟩
+    · ipureintro; exact ⟨Hsz, Hp.1⟩
     iapply (txnReqPre_wand tp (ms.map SrvAt.addr) (knownAt ms c F) _ _
-      ((txnSpec_of ms c F (txnWireOf b.model) Q Hp.1 Hp.2.2).trans
+      ((txnSpec_of ms c F (txnWireOf b.model) Q Hp.2).trans
         (attemptPre_md conn om (kvTxnSpec ms) _ _)))
     iframe Hk Hu
   inext
@@ -183,9 +183,9 @@ theorem txn.Commit.wp_membersW (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF)
     isplitl []
     · iapply (isGrpcRpcs_md _ _ _).1; iapply (kvRegsW_rpcTxn wl ms) $$ Hregs
     isplitl [Hu]; rotate_left
-    · ipureintro; exact ⟨Hsz, Hp.2.1⟩
+    · ipureintro; exact ⟨Hsz, Hp.1⟩
     iapply (txnReqPre_wand tp (ms.map SrvAt.addr) (knownAt ms c F) _ _
-      ((txnSpecW_of ms wl c F (txnWireOf b.model) Q Hp.1 Hp.2.2.1 Hp.2.2.2).trans
+      ((txnSpecW_of ms wl c F (txnWireOf b.model) Q Hp.2.1 Hp.2.2).trans
         (attemptPre_md conn om (kvTxnSpecWl ms wl) _ _)))
     iframe Hk Hu
   inext

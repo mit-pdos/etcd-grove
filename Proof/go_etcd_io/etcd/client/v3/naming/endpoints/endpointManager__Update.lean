@@ -57,7 +57,7 @@ theorem endpointManager.Update.wp_proof (wp_Marshal : encoding.json.MarshalUpdat
     (wp_Commit : EtcdGrove.txn.Commit.spec (GF := GF) (hG := hG)) :
     endpointManager.Update.spec (GF := GF) (hG := hG) := by
   intro m cl api target γ dup ci cd sl us ops Q hok
-  obtain ⟨hus, hops, hdepth, hnest, hro, hplain, hsz⟩ := hok
+  obtain ⟨hus, hops, hdepth, hro, hplain, hsz⟩ := hok
   wp_start as ⟨Hlt, #Hm, #Hcli, #Hctx, #Hce, #Hups, HAU⟩
   ihave #Hcv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
@@ -192,7 +192,7 @@ theorem endpointManager.Update.wp_proof (wp_Marshal : encoding.json.MarshalUpdat
     · iframe Hlt Hobj
       iframe #
       isplitl []
-      · ipureintro; exact ⟨hdepth, fun _ => ⟨hnest, fun h => by rw [hro] at h; cases h⟩⟩
+      · ipureintro; exact ⟨hdepth, fun _ h => by rw [hro] at h; cases h⟩
       isplitl []
       · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl [HAU]

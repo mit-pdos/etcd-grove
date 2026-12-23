@@ -25,7 +25,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- `t.Commit()` on a builder at `b` made from a `*kv` of etcd's KV `γ` (`txnKvIs`, `isKv`, D44): the
 request `&pb.TxnRequest{Compare: cmps, Success: sus, Failure: fas}` (the transaction
 `txnWireOf b.model` on the wire, within protobuf's recursion limit, `txnDepthOk`; if the handler's check
-accepts it, of the nested shape, `txnNestOk`, and if read-only within the txn package's model: the view's
+accepts it, if read-only within the txn package's model: the view's
 premise, `etcdTxnSpecV`; until 2026-12-06 of plain operations within the model, `notes/txn-nested.md`,
 Q2 lifted) through the
 `*kv`'s retry client's `Txn`, with the client's call options, with the caller's update of `γ`'s
@@ -61,7 +61,6 @@ abbrev txn.Commit.spec : Prop :=
     (Q : KVState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt txn_ptr addr ctx ctx_desc b ∗ txnKvIs txn_ptr kv ∗ isKvW kv γ wl dup ∗
       ⌜txnDepthOk (txnWireOf b.model) ∧ (txnRefusal (txnWireOf b.model) = none →
-        txnNestOk (txnWireOf b.model) ∧
         (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))⌝ ∗
       ⌜txn.txnReadonly (txnWireOf b.model) = false → KVOp.inWO wl (.txn (txnWireOf b.model))⌝ ∗
       (⌜txnRefusal (txnWireOf b.model) ≠ none⌝ ∨

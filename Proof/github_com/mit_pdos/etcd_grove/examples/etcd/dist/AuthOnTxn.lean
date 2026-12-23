@@ -301,7 +301,7 @@ theorem etcdTxnSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR
     (□ ∀ d, Ψe d) ∗ tokAttV Γ.cl P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
         ((⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
           (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-              txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
+              txnNoZeroEnd t⌝ ∗
             writeAuD Γ.kv P (.txn t) L₀ Q)) ⊢
       etcdTxnSpecVOn Γ mid md t (txnPostD eps Γ γR P L₀ t Q mid) Ψe := by
   unfold etcdTxnSpecVOn
@@ -350,7 +350,7 @@ theorem etcdTxnSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR
     isplitl [Hau]
     · iright; iright
       isplitr
-      · ipureintro; exact ⟨Hw.1, Hw.2.1, Hw.2.2.2⟩
+      · ipureintro; exact ⟨Hw.1, Hw.2.1⟩
       iunfold writeAuD at Hau
       icases Hau with #Hau
       iapply (kvAu1G_stash Γ.kv _ _ _ Q _ _ (fun σ => txnGrantD_of_V Γ P om ho _ t L₀ σ))
