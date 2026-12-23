@@ -1,5 +1,7 @@
 /-
-The package-initialization instance of semver: fact `True` (its imports `strings` and `strconv` since 2026-11-22, prove-ps2-semver: `comparePrerelease`, `comparePrePart`). One home, shared by the server's
+The package-initialization instance of semver: fact `semverInit`, its error variables (`True` until 2026-12-22,
+when `StrictNewVersion`, which returns them, was proved over its body). Its imports `strings` and `strconv` since
+2026-11-22, prove-ps2-semver: `comparePrerelease`, `comparePrePart`. One home, shared by the server's
 `Base.lean` files and the WAL (until 2026-11-15 declared in the lease's `Base.lean` and the WAL's `DepsPkgInit.lean`; notes/wal-lean-integration.md).
 -/
 module
@@ -36,8 +38,20 @@ variable [sem : go.Semantics]
 
 namespace github_com.Masterminds.semver.v3
 
+/-- The package's facts: the error variables that `StrictNewVersion` and its helpers return
+(`version.go:42-66`) each hold a fixed non-nil error (`errors.New`; `ErrVersionTooLong`, `fmt.Errorf`),
+for good. -/
+abbrev semverInit : IProp GF :=
+  iprop((∃ e : GoInterfaceOk, globalAddr ErrInvalidSemVer ↦□ GoInterface.ok e) ∗
+    (∃ e : GoInterfaceOk, globalAddr ErrEmptyString ↦□ GoInterface.ok e) ∗
+    (∃ e : GoInterfaceOk, globalAddr ErrInvalidCharacters ↦□ GoInterface.ok e) ∗
+    (∃ e : GoInterfaceOk, globalAddr ErrSegmentStartsZero ↦□ GoInterface.ok e) ∗
+    (∃ e : GoInterfaceOk, globalAddr ErrInvalidMetadata ↦□ GoInterface.ok e) ∗
+    (∃ e : GoInterfaceOk, globalAddr ErrInvalidPrerelease ↦□ GoInterface.ok e) ∗
+    (∃ e : GoInterfaceOk, globalAddr ErrVersionTooLong ↦□ GoInterface.ok e))
+
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.github_com.Masterminds.semver.v3 :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init semverInit
 instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.github_com.Masterminds.semver.v3 :=
   build_get_is_pkg_init_wf
 

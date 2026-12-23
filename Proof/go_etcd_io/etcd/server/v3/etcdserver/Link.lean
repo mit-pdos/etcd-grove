@@ -921,6 +921,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.syncDir
 public import Proof.strconv.FormatBool
 public import Proof.strconv.FormatUint
 public import Proof.strings.Contains
+public import Proof.strings.ContainsRune
 public import Proof.strings.TrimSuffix
 public import Proof.syscall.Exit
 public import Proof.time.Duration__String
@@ -982,6 +983,9 @@ public import Proof.github_com.Masterminds.semver.v3.Version__Prerelease
 public import Proof.github_com.Masterminds.semver.v3.comparePrePart
 public import Proof.github_com.Masterminds.semver.v3.comparePrerelease
 public import Proof.github_com.Masterminds.semver.v3.compareSegment
+public import Proof.github_com.Masterminds.semver.v3.containsOnly
+public import Proof.github_com.Masterminds.semver.v3.validateMetadata
+public import Proof.github_com.Masterminds.semver.v3.validatePrerelease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.NewAlarmStore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.New
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic__Pause
@@ -2107,9 +2111,25 @@ theorem runtime.wp_FDLimit :
     runtime.FDLimit.spec (GF := GF) (hG := hG) :=
   runtime.FDLimit.wp_proof
 
+theorem strings.wp_ContainsRune :
+    strings.ContainsRune.spec (GF := GF) (hG := hG) :=
+  strings.ContainsRune.wp_proof _root_.Perennial.strings.wp_IndexRune
+
+theorem semver.wp_containsOnly :
+    semver.containsOnly.spec (GF := GF) (hG := hG) :=
+  semver.containsOnly.wp_proof _root_.Perennial.strings.wp_IndexFunc strings.wp_ContainsRune
+
+theorem semver.wp_validateMetadata :
+    semver.validateMetadata.spec (GF := GF) (hG := hG) :=
+  semver.validateMetadata.wp_proof _root_.Perennial.strings.wp_Split semver.wp_containsOnly
+
+theorem semver.wp_validatePrerelease :
+    semver.validatePrerelease.spec (GF := GF) (hG := hG) :=
+  semver.validatePrerelease.wp_proof _root_.Perennial.strings.wp_Split semver.wp_containsOnly
+
 theorem semver.wp_StrictNewVersion :
     semver.StrictNewVersion.spec (GF := GF) (hG := hG) :=
-  semver.StrictNewVersion.wp_proof
+  semver.StrictNewVersion.wp_proof _root_.Perennial.strings.wp_SplitN _root_.Perennial.strings.wp_Contains _root_.Perennial.strconv.wp_ParseUint semver.wp_containsOnly semver.wp_validateMetadata semver.wp_validatePrerelease
 
 theorem membership.RaftCluster.wp_Version :
     membership.RaftCluster.Version.spec (GF := GF) (hG := hG) :=

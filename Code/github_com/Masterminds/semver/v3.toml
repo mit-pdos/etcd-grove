@@ -14,10 +14,15 @@ translate = ["!*", "New", "Version.Major", "Version.Minor", "MustParse", "Versio
   "Version.Compare", "Version.Patch", "Version.Prerelease", "compareSegment", "comparePrerelease",
   "comparePrePart", "Version.String",
   # (bootstrap restart S4-A, 2026-12-02) `Version.Equal` (over `Compare`), which schema's `newPlan` calls
-  "Version.Equal"]
+  "Version.Equal",
+  # (2026-12-22) `StrictNewVersion` (etcdserver/version's `parseServerVersion`), its helpers, the constants and
+  # error variables they read (until then `trusted`: an opaque body, the axiom `semver.StrictNewVersion.implOk`)
+  "StrictNewVersion", "containsOnly", "validatePrerelease", "validateMetadata", "MaxVersionLen", "num", "allowed",
+  "ErrInvalidSemVer", "ErrEmptyString", "ErrInvalidCharacters", "ErrSegmentStartsZero",
+  "ErrInvalidMetadata", "ErrInvalidPrerelease", "ErrVersionTooLong"]
 # (prove-ps2-semver) the packages `comparePrerelease` and `comparePrePart` call; (prove-ps2-semstr,
 # 2026-11-23) `bytes` and `fmt`, which `Version.String` calls (`fmt.Fprintf` into a `bytes.Buffer`).
-imports = ["!*", "strings", "strconv", "bytes", "fmt"]
+imports = ["!*", "strings", "strconv", "bytes", "fmt", "errors"]
 
 # translate the definitions of all type declarations goose supports
 # (etcd-grove#32, 2026-11-22) the `init` functions trusted: a model that does nothing
@@ -28,10 +33,7 @@ trusted = ["init.0", "init.1",
   # is its trust-boundary axiom `semver.NewVersion.implOk` (notes/axiom-review/pinS-misc.md). Until then names-only,
   # the axiom `semver.NewVersion.wp_proof` over the table entry. Not translated with its body: it matches a `regexp`.
   "NewVersion",
- # (#102 item 11, 2026-12-22) `StrictNewVersion` (etcdserver/version's `parseServerVersion`), the same way: its one
- # claim is the trust-boundary axiom `semver.StrictNewVersion.implOk`. Not translated with its body: it calls
- # `strings.IndexFunc` (untranslated in Perennial) and needs `strings.SplitN`'s exact parts (an opaque body there).
- "StrictNewVersion"]
+]
 translate_types = true
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
@@ -40,7 +42,7 @@ translate_types = true
 # translated code, so no verified code reads them; each reason says why not running the
 # initializer is unobservable.
 [[skip]]
-names = ["ErrConstraintTooLong", "ErrTooManyConstraintGroups", "ErrVersionTooLong"]
+names = ["ErrConstraintTooLong", "ErrTooManyConstraintGroups"]
 reason = """
 Their initializers call, besides literals of constants and other variables' values: `fmt.Errorf` of
 a constant format and constant arguments allocates the formatted error (fmt recovers a panic of a
@@ -55,11 +57,4 @@ function values (built, not called) and other package variables' values or addre
 Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
 has no effect beyond its variable."""
 
-[[skip]]
-names = ["ErrInvalidSemVer", "ErrEmptyString", "ErrInvalidCharacters", "ErrSegmentStartsZero",
-  "ErrInvalidMetadata", "ErrInvalidPrerelease"]
-reason = """
-Their initializers call, besides literals of constants and other variables' values: `errors.New` of
-a constant allocates an `*errorString`. So each terminates, cannot panic and has no effect beyond
-its variable."""
 # --- end of skipped package variables ---

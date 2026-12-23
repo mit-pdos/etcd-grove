@@ -188,6 +188,18 @@ One entry per defect, newest first, in this format:
 - **Trust.** No axiom's text changes. The four `bootstrap.wp_proof*` axioms return the cluster's lock, so they claim more; the axioms
   that take the lock claim less. One top-level statement assumes more: the entry above.
 - **Decision.** The task's lead, 2026-12-22; coordinator-E approved it in principle (#102 7963972447) and its rows (#102 7965789417).
+## 2026-12-23: semver's package facts, for `StrictNewVersion` (#102 item 11; zeldovich-proving-2, branch `p2-dgver-port-semver/2026-12-23`)
+
+- **Spec.** `semver.StrictNewVersion.spec`: its text is unchanged, and it is a theorem over the translated body. Until then the axiom
+  `semver.StrictNewVersion.implOk` over an opaque body, which was only ever on the branch `p2-dgver/2026-12-22`, never on `lean`.
+- **Change.** semver's `isPkgInit` was `True`. It now holds the seven error variables `StrictNewVersion` and its helpers return, each a
+  fixed non-nil error (`semverInit`), proved by the package's initializer. semver's `Assumptions` covers the four new bodies.
+- **Trust.** No axiom is added and none changes in its own text; fingerprints move with the two definitions. In the axioms that
+  mention them they are premises, and what the `bootstrap` axioms return of `isPkgInit` (the WAL handle's) their own premise has.
+- **Top level.** `bootstrapContract`, which `k8s_robust_single_process.spec` assumes (`Hprem₁`, `Hprem₂`), returned `isPkgInit` facts without
+  asking for them. See "`bootstrapContract` asks for the package's initialization" (2026-12-22) below.
+- **Decision.** Pending coordinator-E.
+
 ## 2026-12-22: a set cluster version is 3.0 or this server's (#102 item 10, piece VER; zeldovich-proving-2, branch `p2-dgver/2026-12-22`)
 
 - **Spec.** `RaftCluster.Version.spec`, `EtcdServer.ClusterVersion.spec`, `serverVersionAdapter.GetClusterVersion.spec`,

@@ -17,6 +17,11 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### A spec of `strings.ContainsRune` (#102 item 11, 2026-12-23)
+
+Perennial translates `strings.ContainsRune` and has no spec of it. semver's `containsOnly` calls it, so
+`Spec/strings/ContainsRune.lean` here has one, proved over `strings.IndexRune`'s. It belongs in Perennial.
+
 ### A `sync.Mutex` at names chosen before it is initialized; a frame through a named existential (2026-12-15, the `sync.Mutex` port)
 
 - **Gap.** Since Perennial `b2c4e69a6` (`sync.Mutex` verified, ghost-name-indexed `isMutex γ m R`/`ownMutex γ m`),
