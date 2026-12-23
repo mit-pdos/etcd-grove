@@ -10,7 +10,7 @@ reading (`modelErr_deErr`). Untrusted; the models are never run.
 Go behaviours (go1.27.3, etcd `client/pkg/v3/transport`):
 * `NewTimeoutTransport` (`timeout_transport.go`) returns a fresh `*http.Transport` and no error (its `TLSInfo` is
   empty, `tlsEmpty`, so `info.ClientConfig()` does not fail, `transport.go:27-31`, `listener.go:562-573`); the model's pointer is `nil` in place of the
-  fresh one (`transport.NewTimeoutTransport.model`: `Transport` is an axiomatized type, which no model allocates);
+  fresh one in the consistency witness (`transport.NewTimeoutTransport.model`);
 * that transport's `RoundTrip` returns `(nil, err)` with the dial's error (`transport.go:714-718`, `getConn`; the
   dial's error unwrapped without a proxy, `dialConn`'s `wrapErr`, `transport.go:1871-1877`);
 * `Client.Do` returns `(nil, err)`, `err` the `*url.Error` wrapping the transport's error
@@ -41,11 +41,10 @@ variable [GooseExts] [GoGlobalContext]
 /-- `(*Transport).RoundTrip`'s model (receiver, request): the dial fails, `(nil, deErr)`. -/
 def http.rtModel : val := LamV "t" (Lam "r" (Val http.failedRespV))
 
-/-- `transport.NewTimeoutTransport(info, dt, rd, wr)`'s model: a transport pointer and no error. The pointer is
-`nil`, not a fresh allocation: `http.Transport` is an axiomatized type of the translation (its `TypedPointsto` is
-`sorry -- axiomatized type`, `GeneratedProof/net/http/chunk2.lean`), so a model cannot allocate one without
-`sorryAx`; the post claims nothing of the pointer but `transportRtOkP`, which the model's `RoundTrip` (`http.rtModel`,
-which ignores its receiver) meets for every receiver. -/
+/-- `transport.NewTimeoutTransport(info, dt, rd, wr)`'s consistency witness returns a nil transport
+pointer and no error. The post requires only `transportRtOkP`, which the model's `RoundTrip`
+(`http.rtModel`) meets for every receiver. The translated `DefaultTransport` initializer separately
+allocates a concrete `Transport` (`Proof/net/http/Init.lean`). -/
 def transport.NewTimeoutTransport.model : val :=
   LamV "info" (Lam "dt" (Lam "rd" (Lam "wr" (Val (PairV #(null : Loc) #GoInterface.nil)))))
 

@@ -3,12 +3,16 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.net.http
+public import GeneratedProof.container.list
 public import Perennial.GeneratedProof.context
 public import GeneratedProof.crypto.tls
 public import Perennial.GeneratedProof.io
 public import GeneratedProof.mime.multipart
+public import Net.GeneratedProof.net
 public import GeneratedProof.net.textproto
 public import GeneratedProof.net.url
+public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.net.http
@@ -18,6 +22,8 @@ public import GeneratedProof.net.http.chunk3
 public import GeneratedProof.net.http.chunk4
 public import GeneratedProof.net.http.chunk5
 public import GeneratedProof.net.http.chunk6
+public import GeneratedProof.net.http.chunk7
+public import GeneratedProof.net.http.chunk8
 
 @[expose] public section
 

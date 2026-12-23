@@ -13,7 +13,10 @@
 # a program's `&http.Client{...}` is then a points-to of the struct value, with no trusted text
 # (`http.clientAt`). Also translates `Cookie`, `HTTP2Config`, `connOrError`, `connectMethod` (the only
 # other types whose reasons were only these imports).
-translate = ["!*", "Method*", "Status*", "Header.Set", "Header.Get", "NotFound", "HandlerFunc.ServeHTTP",
+# (#102 probing, 2026-12-23) NewProber's nil branch reads DefaultTransport. Translate the
+# initializer and helper. They store ProxyFromEnvironment and a bound DialContext method.
+translate = ["!*", "DefaultTransport", "defaultTransportDialContext", "Method*", "Status*",
+  "Header.Set", "Header.Get", "NotFound", "HandlerFunc.ServeHTTP",
   "ErrUseLastResponse", "noBody.Close", "MaxBytesReader", "maxBytesReader.Read", "maxBytesReader.Close",
   "MaxBytesError.Error"]
 # (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) `context`, `crypto/tls`, `io` and `mime/multipart`
@@ -21,7 +24,10 @@ translate = ["!*", "Method*", "Status*", "Header.Set", "Header.Get", "NotFound",
 # `MultipartForm` name them; until then axiomatized, "needs import ...", its points-to a `sorry`): the witnesses of
 # `NewRequest_implOk`/`WithContext_implOk` allocate and copy a request. Also translates the other types whose
 # reasons were only these imports (`Response`, `cancelTimerBody`, `maxBytesReader`, `transferReader`, ...).
-imports = ["!*", "net/textproto", "time", "net/url", "context", "crypto/tls", "io", "mime/multipart"]
+# DefaultTransport allocates both net.Dialer and Transport. Transport embeds mutexes,
+# atomic.Value and connLRU, whose concrete type needs container/list.
+imports = ["!*", "container/list", "net", "sync", "sync/atomic", "net/textproto", "time", "net/url",
+  "context", "crypto/tls", "io", "mime/multipart"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
@@ -147,13 +153,6 @@ Their initializers call, besides literals of constants and other variables' valu
 `reflect.TypeOf`/`TypeFor` (and `Elem`) read the static type descriptor of a type; `io.NopCloser`
 wraps a reader in a new value. So each terminates, cannot panic and has no effect beyond its
 variable."""
-
-[[skip]]
-names = ["DefaultTransport"]
-reason = """
-Its initializer calls, besides literals of constants and other variables' values:
-`defaultTransportDialContext` returns the dialer's method value. So it terminates, cannot panic and
-has no effect beyond its variable."""
 
 [[skip]]
 names = ["_@http.go:200"]
