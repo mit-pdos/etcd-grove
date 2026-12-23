@@ -27,7 +27,7 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
 axiom AlarmMember.String.implOk 2882535673712071817
 axiom EtcdServer.monitorClusterVersions.implOk 10402198151983963731
-axiom EtcdServer.monitorStorageVersion.implOk 56638206489392693
+axiom EtcdServer.monitorStorageVersion.implOk 8180481902301157158
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811

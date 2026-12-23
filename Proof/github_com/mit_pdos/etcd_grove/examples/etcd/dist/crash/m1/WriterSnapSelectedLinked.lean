@@ -77,7 +77,7 @@ theorem applyAll_snapSelected [HasExt reflectExt] (fresh : Bool) (key : Option G
     (QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF)
     (hIr : ∀ j, IrB (some j) = fun _ => iprop(True))
     (hQ : ∀ j, QB (some j) = fun _ _ => iprop(True)),
-    ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin) (selCrLink γil)
+    ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) (some (1 : Qp).half.half) (incomingCIP fresh gBoot lw)
       (hookWithNames δ (crHookAt (incomingTrip fresh lw) (1 : Qp).half.half)) (incomingTMt fresh lw IrB QB) tag srvRtCert
       (crRestartRow p lw hSnap).be crRestartChan (incomingTMht fresh lw IrB QB) := by
@@ -86,6 +86,7 @@ theorem applyAll_snapSelected [HasExt reflectExt] (fresh : Bool) (key : Option G
   intro cn dep bl i γdPin γf p γil gBoot owner δ hSnap Mpin hLA hHn hreg lw IrB QB hIr hQ tag
   intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
     sa ag r0 rtm hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
+  obtain ⟨hMem, hremote⟩ := hMem
   obtain ⟨reg, hrPin⟩ := hreg s γr nid γn.commit0 hMem
   iintro %Φ ⟨Hpkg, Hrtm, #Hsrv, Hsa, Hnid, Hes, Hesl, Hsnf, Hsnv, Hcert, Hncf, Hnc2, Hnr0,
     Hracf, Hracc, Hrtf, HreplayField, Hrt, Hmerge, Hcursor, HbootField, Hai, Hat, Hcs, Hss, Hst, Hbe,
@@ -129,15 +130,17 @@ theorem applyAll_snapSelected [HasExt reflectExt] (fresh : Bool) (key : Option G
     mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_excl_law_holds
     storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_SetRaftTerm Mpin hLA hHn To Th
     s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa ag r0 rtm
-    reg hrPin hγPin hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
+    reg hrPin hγPin hMem hremote hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
   iapply hwp $$ [Hpkg Hrtm Hsrv0 Hsa Hnid Hes Hesl Hsnf Hsnv Hcert Hncf Hnc2 Hnr0 Hracf Hracc Hrtf
     HreplayField Hrt Hmerge Hcursor HbootField Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk Hbr HKV Hao
     Hlog HW HWA Hka HRS HAR Hkv HwalT Hso Hraise HRtC]
   · iframe Hpkg Hrtm Hsa Hnid Hes Hesl Hsnf Hsnv Hcert Hncf Hnc2 Hnr0 Hracf Hracc Hrtf
       HreplayField Hrt Hmerge Hcursor HbootField Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk Hbr Hao
-      Hlog HW HWA Hka HRS HAR Hkv HwalT Hso Hraise HRtC
+      Hlog HW HWA Hka HRS HAR Hkv Hraise HRtC
     isplitl [Hsrv0]; · iExactEq Hsrv0; rfl
-    iExactEq HKV; rfl
+    isplitl [HKV]; · iExactEq HKV; rfl
+    isplitl [HwalT]; · iExactEq HwalT; rfl
+    iExactEq Hso; rfl
   iintro !> ⟨%γ', %TM', %E', %b', %st', %A', %cs', %hsucc, Hrtm, Hcur, Hboot, Hsrv', Hrest⟩
   iapply HΦ
   iexists γ', TM', E', b', st', A', cs'
@@ -170,7 +173,7 @@ theorem applyAll_snapRestartPinned [HasExt reflectExt] [mvccSem : go_etcd_io.etc
     (hIr : ∀ j, IrB (some j) = fun _ => iprop(True))
     (hQ : ∀ j, QB (some j) = fun _ _ => iprop(True)),
     let Mpin := (memberRestartPinnedSeam cn dep bl i π a L γw γd γf δ ρw p).modeAt s c0
-    ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin) (selCrLink γil)
+    ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) (some (1 : Qp).half.half) (ciSavedAt gBoot)
       (hookWithNames δ (crHookAt srvCITriple (1 : Qp).half.half)) (crRestartTMt lw IrB QB) tag srvRtCert
       (crRestartRow p lw hSnap).be crRestartChan (crRestartTMht lw IrB QB) := by
@@ -196,7 +199,7 @@ theorem applyAll_snapFreshPinned [HasExt reflectExt] [mvccSem : go_etcd_io.etcd.
     (hIr : ∀ j, IrB (some j) = fun _ => iprop(True))
     (hQ : ∀ j, QB (some j) = fun _ _ => iprop(True)),
     let Mpin := (memberPinnedSeam cn dep bl i π a L γw γd γf δ p).modeAt s c0
-    ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin) (selCrLink γil)
+    ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) (some (1 : Qp).half.half) (ciSavedFreshAt gBoot lw)
       (hookWithNames δ (crHookAt (freshCITriple lw) (1 : Qp).half.half)) (crFreshTMt lw IrB QB) tag srvRtCert
       (crRestartRow p lw hSnap).be crRestartChan (crFreshTMht lw IrB QB) := by
@@ -222,7 +225,7 @@ theorem applyAll_snapRestartPinnedLive [HasExt reflectExt] [mvccSem : go_etcd_io
     (hIr : ∀ j, IrB (some j) = fun _ => iprop(True))
     (hQ : ∀ j, QB (some j) = fun _ _ => iprop(True)),
     let Mpin := memberPinModeFor cn dep bl i π a L γw γd γf (some ρw) δ p s c0 key (pinSlot L cn dep bl i γd γf key)
-    ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin) (selCrLink γil)
+    ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) (some (1 : Qp).half.half) (ciSavedAt gBoot)
       (hookWithNames δ (crHookAt srvCITriple (1 : Qp).half.half)) (crRestartTMt lw IrB QB) tag srvRtCert
       (crRestartRow p lw hSnap).be crRestartChan (crRestartTMht lw IrB QB) := by
@@ -247,7 +250,7 @@ theorem applyAll_snapFreshPinnedLive [HasExt reflectExt] [mvccSem : go_etcd_io.e
     (hIr : ∀ j, IrB (some j) = fun _ => iprop(True))
     (hQ : ∀ j, QB (some j) = fun _ _ => iprop(True)),
     let Mpin := memberPinModeFor cn dep bl i π a L γw γd γf none δ p s c0 key (pinSlot L cn dep bl i γd γf key)
-    ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin) (selCrLink γil)
+    ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) (some (1 : Qp).half.half) (ciSavedFreshAt gBoot lw)
       (hookWithNames δ (crHookAt (freshCITriple lw) (1 : Qp).half.half)) (crFreshTMt lw IrB QB) tag srvRtCert
       (crRestartRow p lw hSnap).be crRestartChan (crFreshTMht lw IrB QB) := by

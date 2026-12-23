@@ -1,4 +1,5 @@
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SnapshotPoolLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPublishModeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterSnapSelectedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStartLiveLinked
@@ -70,6 +71,7 @@ def builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEn
     dghostVar γil DFrac.discard true ∗
     (K γw γd γf γA ρw p).Qo γrn ∗ (K γw γd γf γA ρw p).Qs i0 h ∗
     srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
+    backend.SnapshotPipe.snapshotReady cn.γ E ∗
     srvBuiltRCLRt (some (memberPinModeFor cn dep bl i π a L γw γd γf (some ρw) γA p srv γrn.commit0 key
       (pinSlot L cn dep bl i γd γf key))) (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk) true)
@@ -108,14 +110,16 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     -- (#99 walx, 2026-12-19) `CompactHashCheck`'s spec: `Start` with the pool runs `monitorCompactHash`'s checks
     (hCHC : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       corruptionChecker.CompactHashCheck.spec (GF := etcdDistGF))
-    (Hrb48 : receiptBound etcdDistGF ≤ 2 ^ 48) (high : List EntryModel) (enabled : Bool := false)
-    (pub : Bool := decide (lm ≠ .none)) :
+    (Hrb48 : receiptBound etcdDistGF ≤ 2 ^ 48) (high : List EntryModel) (enabled : Bool)
+    (pub : Bool) (backup : Bool) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     etcd_dist.server.MainLogger.startBAt dep.cfg.auth (fun srv ρ E₀ γl =>
       iprop(builtRFRestartPinned L cn dep bl i π a srv ρ E₀ lg γn idm lm γl ∗
         monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap dep.cfg.auth ρ.kv))
-      true lg γn idm lm high (df := if enabled then some etcd_dist.server.srvLiveDf else none)
+      true lg γn idm lm high (df := if backup then some (fun s E =>
+        iprop(etcd_dist.server.srvLiveDf s E ∗ backend.SnapshotPipe.snapshotReady cn.γ E))
+        else if enabled then some etcd_dist.server.srvLiveDf else none)
       -- (#102 item 6, 2026-12-22) the stop right at exactly `srvStopReq`, what `HardStop` sends
       (pub := pub) (wt := false) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
@@ -124,7 +128,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
   iintro %Φ ⟨#Psrv, ⟨Hb, #Hhigh, #Hcap⟩, Htok⟩ HΦ
   iunfold builtRFRestartPinned at Hb
   icases Hb with ⟨%γw0, %γd, %γf, %cfg, %γa, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b,
-    %γk, %τ, %at₀, %A', %D', %i0, %h, %k0, %γil, %ρw, %p, %key, %HE, -, -, -, #Hwb, #Hdf, Hsb,
+    %γk, %τ, %at₀, %A', %D', %i0, %h, %k0, %γil, %ρw, %p, %key, %HE, -, -, -, #Hwb, #Hdf, #Hbackup, Hsb,
     Hserve, Hsv, Hmc, HmonR, Hrc, #Hnm, Htr, Hslots, Hlease, #Htag, #Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩
   obtain ⟨⟨hct, hcw, hmto, hcca⟩, hcl, hagree, hγa, hγl, -, hMem, hstage⟩ := HE
   have hau := hstage.2
@@ -231,11 +235,14 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
       simp only [Bool.cond_true, Bool.false_and]
       iexists _
       iexact Hright
-    cases enabled
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      iexact Hcca'
+    cases backup
+    · cases enabled
+      · simp only [Bool.false_eq_true, ↓reduceIte]
+        iexact Hcca'
+      · simp only [Bool.false_eq_true, ↓reduceIte]
+        iframe Hdf Hcca'
     · simp only [↓reduceIte]
-      iframe Hdf Hcca'
+      iframe Hdf Hbackup Hcca'
   isplitr
   · iframe Hrr
     iapply srvReadyBoot_intro srv ρ (readyPublished E ρ high) (readyPublished_boot E ρ high) $$ Hready

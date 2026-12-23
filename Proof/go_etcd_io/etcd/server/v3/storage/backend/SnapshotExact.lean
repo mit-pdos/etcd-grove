@@ -22,8 +22,9 @@ variable [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- A share of a snapshot with a fixed image size and transaction ID bound.
 Half of its read transaction is available to the method. The other half witnesses
 the size, and is returned when the measurements are compared. -/
-def measuredShare (sp : Loc) (D : Data) (γ : GName) (q : Qp) (T size : Nat) : IProp GF :=
-  iprop(∃ (tx : Loc) (γd : DBNames), snapAt sp γ tx γd ∗ ghostVar γ q (tx, γd) ∗
+def measuredShare (sp : Loc) (D : Data) (γ : GName) (q : Qp) (T size : Nat)
+    (F : IProp GF := threadTokFrom 1) : IProp GF :=
+  iprop(∃ (tx : Loc) (γd : DBNames), snapAt sp γ tx γd F ∗ ghostVar γ q (tx, γd) ∗
     txLive tx γd q.half (bbolt.TxView.ro D) ∗
     bbolt.Tx.Size.specExact.measured tx size (txLive tx γd q.half (bbolt.TxView.ro D)) ∗
     onFs (bbolt.boltTxLe tx γd T))

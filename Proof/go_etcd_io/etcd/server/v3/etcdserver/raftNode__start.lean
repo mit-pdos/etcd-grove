@@ -255,6 +255,14 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           #Hmsl, %HmsL, Hraw, ⟨%ss, #Hss, %Hr'⟩, #Hhs, #HhsC, %Hp', ⟨%rsL, #Hrs, #Hrsok⟩⟩
         subst HmsL
         obtain ⟨-, HLA, Hfit, Hlast, Horder⟩ := HA'
+        icases readySnap_other_leader γ.node.cl srvClusterN γ.id rd _ [] _ l $$ HrSn with ⟨%Hother, HrSn⟩
+        ihave %Hreceiver := enteredByCluster_mem γ.node.cl γ.id $$ Hentered
+        have Hremote : ∀ id, γ.node.cl.leaderIds ≠ GMap.listToSet [id] := by
+          intro id he
+          obtain ⟨sender, hm, hne⟩ := Hother
+          rw [he, GMap.elem_of_list_to_set, List.mem_singleton] at hm
+          rw [he, GMap.elem_of_list_to_set, List.mem_singleton] at Hreceiver
+          exact hne (hm.trans Hreceiver.symm)
         iunfold readySnap at HrSn
         icases HrSn with ⟨%Hl, Hsn, #HcL, #Hcert, ⟨%k, %old, %Hk, Hlog, Hend⟩, #Hgiven, #HcLbS,
           ⟨#HsnLoc, #HrestoreSrc, -⟩, -, %Hrns⟩
@@ -604,7 +612,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             isplitr
             · ipureintro
               exact ⟨HLA, hlenA, Hb61, Hbb, Hbwa.imp_right (fun h => by rw [hlenA]; exact h),
-                (by rw [hlenA]; exact Hbc0), Hrns⟩
+                (by rw [hlenA]; exact Hbc0), Hrns, Hremote⟩
             isplitr
             · ihave %HceL : iprop(⌜ceL.length = ([] : List EntryModel).length⌝) $$ []
               · iunfold entriesAt at Hcea; icases Hcea with ⟨%H, -⟩; ipureintro; exact H

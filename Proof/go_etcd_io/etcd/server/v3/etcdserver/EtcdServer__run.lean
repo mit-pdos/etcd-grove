@@ -588,7 +588,7 @@ theorem run_job_snapC (links : ReadNames → Nat → GName → TLink GF)
     -- (ledger "Amendment D1 held family") the stop channels' held-lock family
     {TMht : Cluster → Option Nat → ApplyNames → TMFam GF}
     (hAA : ∀ tag0 : Option Nat,
-      EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent links prs qo CIPc HkSp TMt tag0 RtC be Chan TMht)
+      EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (SrvLent.forInstallOpt lent) links prs qo CIPc HkSp TMt tag0 RtC be Chan TMht)
     (hKit : ∀ (γ : ApplyNames) (γn : RNNames GF) (rtm : w64) (n : Nat),
       MirK γn rtm n ⊢ ciTripKit (Tripc γn.node.cl) γn.node.cl γn rtm ∗ ciRaiseKit (CIPc γn.node.cl γ.reg γ.dn) γn rtm)
     (hNext : ∀ (γn : RNNames GF) (old r : w64) (m n : Nat),
@@ -606,7 +606,8 @@ theorem run_job_snapC (links : ReadNames → Nat → GName → TLink GF)
     (h61 : uint.Z sv.Metadata'.Index' < 2 ^ 61)
     (hboot : (γn.node.boot.length : Int) ≤ uint.Z sv.Metadata'.Index') (hrn : C.rn = γn)
     -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode (`readySnap_mode`)
-    (hns : ¬ clusterNoSnap γn.node.cl) (hbase : γn.snap0 ≤ rp.b)
+    (hns : ¬ clusterNoSnap γn.node.cl) (hremote : ∀ id, γn.node.cl.leaderIds ≠ GMap.listToSet [id])
+    (hbase : γn.snap0 ≤ rp.b)
     -- (P10) the member's guarantee at the mode, and the snapshot above raft's restart commit (`rnApSnap`'s)
     (hmem : SrvLent.memAt lent C.s C.γr γn.id γn.commit0) (hcm : γn.commit0 < (γn.pre ++ A').length) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -741,7 +742,7 @@ theorem run_job_snapC (links : ReadNames → Nat → GName → TLink GF)
   have hS := EtcdServer.applyAll.specSnapU_of_M lent links prs qo (hAA tag) C.s B.γ C.ci B.TM B.E C.ρ C.γr k0 B.b C.ep apL es sn sv rac nc
     st ai at' a t cs x
     (ghostOf rp A) C.ms C.γs C.wt γnc w γn.id γn.key (1 : Qp).half γn rt (rnLogOf γn A').length sa
-    g r0 rtm hmem (by rw [← hlen]; exact hcm) hmir hany hag hgi h61 (by rw [← hγn]; exact hboot) hAL hcia (by have := Hloop.2; omega) hids hraft (by rw [Hkc.1, hc00])
+    g r0 rtm hmem (by rw [← hγn]; exact hremote) (by rw [← hlen]; exact hcm) hmir hany hag hgi h61 (by rw [← hγn]; exact hboot) hAL hcia (by have := Hloop.2; omega) hids hraft (by rw [Hkc.1, hc00])
     (by rw [hon]; exact hch) Hlog0 hγn hn (by rw [← hn]; have := ghostOf_length rp A; omega) (by rw [← hγn]; exact hns)
   have hlenCursor : (rnLogOf γn A').length = A'.length := by simp [rnLogOf, hpre]
   imod mono_nat_own_update (rnLogOf γn A').length (by rw [hlenCursor]; omega)
@@ -1136,8 +1137,8 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (hAB : ∀ tag : Option Nat, EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent links prs qo CIPc Tripc HkSp
       (TMsc := fun cl => TMt cl tag) (be := be) (Chan := Chan) (TMsch := fun cl => SrvLent.tmhOpt lent (TMt cl tag) (TMht cl tag)) := by intro _; assumption)
     (hAS : ∀ tag : Option Nat,
-      EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent links prs qo CIPc HkSp TMt tag RtC be Chan TMht := by
-      intro _; assumption)
+      EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (SrvLent.forInstallOpt lent) links prs qo CIPc HkSp TMt tag RtC be Chan TMht := by
+      intro _; apply EtcdServer.applyAll.specSnapM_forInstall; assumption)
     -- (ledger "Amendment D1 stop path") the stop's cleanup at the families (until then positional, at the defaults
     -- through `runStopLaw`; callers pass it by name)
     (hCl : stopCleanupImage.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt Chan be TMht := by assumption)
@@ -1571,7 +1572,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
       -- the window or past it
       icases Hsnp with ⟨%A', %sv, Happly, %Hlen, #Hes, #Hsn, #Hcert, #Hloc, #HC, Hnc, #Hrac, #Hcl,
         #Hrtok⟩
-      obtain ⟨hlt, hlenA, h61, hboot, hwa, hcmS, hnsS⟩ := Hlen
+      obtain ⟨hlt, hlenA, h61, hboot, hwa, hcmS, hnsS, hremote⟩ := Hlen
       icases Hnc with ⟨%γnc, #Hncb, Hnrc⟩
       have hρ : ρ.raft = Er.γr.raft := by rw [HEγr, ← Hrd]
       have hρC : ρ.raft = γr.raft := by rw [hρ, HEγr]
@@ -1622,7 +1623,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
           (TMt := TMt) (RtC := RtC) (MirK := MirK)
           hAS hKit hNext hRtC ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ A A' ap_ptr apv.entries' apv.snapshot' sv
           apv.raftAdvancedC' apv.notifyc' γs γnc γn apv.raftTerm' C hM ha0 Hc0a.1 hp0 hgn hρC
-          (by rw [← hρC, hρ]; exact Hnm.2.1) rfl rfl hwin hlenA h61 hboot rfl hnsS HbootAtStart hmem hcmS) $$ [Hrun Hres Hnrc]
+          (by rw [← hρC, hρ]; exact Hnm.2.1) rfl rfl hwin hlenA h61 hboot rfl hnsS hremote HbootAtStart hmem hcmS) $$ [Hrun Hres Hnrc]
         · iframe #
           iframe Hrun Hres Hnrc
         inext

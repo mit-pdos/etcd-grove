@@ -47,17 +47,17 @@ open Perennial.EtcdGrove.Robust (atCtxD)
 
 theorem memberPinned_publish (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (δ : ApplyNames) (p : GName) (b : mvcc.KBReal) (I J : Ino) (a : w64)
-    (s : Loc) (γbe γlv : GName) (md : BMode .hasLC etcdDistGF) (hmd : md.tagOf.isSome) :
+    (s : Loc) (γbe γlv : GName) (md : BMode .hasLC etcdDistGF) (hmd : md.tagOf.isSome) (qd : Qp) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let dd := (memberDataNU c d bl i).dd;
     ⊢ memberPinnedTk c d bl i L γd γf δ p b.γB I J a ∗ runPermitB γf ∗
-        dghostVar γbe (.own (1 : Qp).half.half) (bkKey b) ∗ srvBeDfAt b (config.backendPathOf dd) md ∗
+        dghostVar γbe (.own qd) (bkKey b) ∗ srvBeDfAt b (config.backendPathOf dd) md ∗
         bPathQ b.γB.db (config.backendPathOf dd) (1 : Qp).half J ∗ tmpCell (atCtxD L) (config.snapDirOf dd) -∗
       |NC={⊤}=> ∃ key γs : GName,
         memberPinnedTk c d bl i L γd γf δ p b.γB I J a (some key) ∗
         □ SrvStore.snapDirPin dd J ∗ srvDfReady s γbe γlv ∗
-        srvDfCell s γbe γlv γs (config.backendPathOf dd) (tmpCell (atCtxD L) (config.snapDirOf dd))
-          (runDefragPermitB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf key (seamLbStar c d i L γf)) true := by
+        srvDfCellQ s γbe γlv γs (config.backendPathOf dd) (tmpCell (atCtxD L) (config.snapDirOf dd))
+          (runDefragPermitB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf key (seamLbStar c d i L γf)) true qd := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro dd
   simp only [memberPinnedTk, memberSelectedStoreAt, selectedActiveAt]
@@ -70,11 +70,12 @@ theorem memberPinned_publish (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     r ρ (image c d bl) u $$ [$Hs $Hv $Hpermit] Hnc with ⟨Hnc, %key, #Hstore, Hv, Hfree⟩
   isimp only [srvRowShare, dd] at Hpath HT Hbe
   imod bornDefrag_cell_alloc (memberDataNU c d bl i) (image c d bl) sameImage L g γd γf key
-    (seamLbStar c d i L γf) r ρ J s γbe γlv b md hmd ⊤
+    (seamLbStar c d i L γf) r ρ J s γbe γlv b md hmd ⊤ qd
     $$ [$Hg $Hbe $Hpath $HT $Hstore $Hwr $Hm $Hfree] with ⟨%γs, #Hcell⟩
   haveI : FsNoErrAll := etcdFsNoErr
+  ihave #Hread := srvDfCellQ_forget s γbe γlv γs _ _ _ true qd $$ Hcell
   ihave #Hready := bornDefrag_cell_ready (memberDataNU c d bl i) (image c d bl) sameImage L γd γf key
-    (seamLbStar c d i L γf) s γbe γlv γs $$ Hcell
+    (seamLbStar c d i L γf) s γbe γlv γs $$ Hread
   imodintro; iframe Hnc; iexists key, γs; iframe Hdir Hready Hcell
   iexists φ, ρ
   iframe Hp Hreg HB Hmem
@@ -84,24 +85,24 @@ theorem memberPinned_publish (L : GooseLocalGS etcdDistGF) (γd γf : GName)
 
 theorem memberRestartPinned_publish (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (δ : ApplyNames) (ρw p : GName) (b : mvcc.KBReal) (I J : Ino) (a : w64)
-    (s : Loc) (γbe γlv : GName) (md : BMode .hasLC etcdDistGF) (hmd : md.tagOf.isSome) :
+    (s : Loc) (γbe γlv : GName) (md : BMode .hasLC etcdDistGF) (hmd : md.tagOf.isSome) (qd : Qp) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let dd := (memberDataNU c d bl i).dd;
     ⊢ memberRestartPinnedTk c d bl i L γd γf δ ρw p b.γB I J a ∗ runPermitB γf ∗
-        dghostVar γbe (.own (1 : Qp).half.half) (bkKey b) ∗ srvBeDfAt b (config.backendPathOf dd) md ∗
+        dghostVar γbe (.own qd) (bkKey b) ∗ srvBeDfAt b (config.backendPathOf dd) md ∗
         bPathQ b.γB.db (config.backendPathOf dd) (1 : Qp).half J ∗ tmpCell (atCtxD L) (config.snapDirOf dd) -∗
       |NC={⊤}=> ∃ key γs : GName,
         memberRestartPinnedTk c d bl i L γd γf δ ρw p b.γB I J a (some key) ∗
         □ SrvStore.snapDirPin dd J ∗ srvDfReady s γbe γlv ∗
-        srvDfCell s γbe γlv γs (config.backendPathOf dd) (tmpCell (atCtxD L) (config.snapDirOf dd))
-          (runDefragPermitB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf key (seamLbStar c d i L γf)) true := by
+        srvDfCellQ s γbe γlv γs (config.backendPathOf dd) (tmpCell (atCtxD L) (config.snapDirOf dd))
+          (runDefragPermitB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf key (seamLbStar c d i L γf)) true qd := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro dd
   simp only [memberRestartPinnedTk, memberRestartTk, selectedRestartActiveAt]
   iintro ⟨Ht, Hpermit, Hg, #Hbe, Hpath, HT⟩ Hnc
   icases Ht with (⟨Hp, #Hreg, ⟨⟨%g, %u, %r, %hg, #Hs, Hv, #Hw, #Hm⟩, Hmem⟩, HB⟩ | Htk)
   rotate_left
-  · imod memberPinned_publish c d bl i L γd γf δ p b I J a s γbe γlv md hmd
+  · imod memberPinned_publish c d bl i L γd γf δ p b I J a s γbe γlv md hmd qd
       $$ [$Htk $Hpermit $Hg $Hbe $Hpath $HT] Hnc with ⟨Hnc, %key, %γs, Htk, #Hdir, #Hready, #Hcell⟩
     imodintro; iframe Hnc; iexists key, γs; iframe Hdir Hready Hcell
     iright; iexact Htk
@@ -112,11 +113,12 @@ theorem memberRestartPinned_publish (L : GooseLocalGS etcdDistGF) (γd γf : GNa
     r ρw (image c d bl) u $$ [$Hs $Hv $Hpermit] Hnc with ⟨Hnc, %key, #Hstore, Hv, Hfree⟩
   isimp only [srvRowShare, dd] at Hpath HT Hbe
   imod bornDefrag_cell_alloc (memberDataNU c d bl i) (image c d bl) sameImage L g γd γf key
-    (seamLbStar c d i L γf) r ρw J s γbe γlv b md hmd ⊤
+    (seamLbStar c d i L γf) r ρw J s γbe γlv b md hmd ⊤ qd
     $$ [$Hg $Hbe $Hpath $HT $Hstore $Hwr $Hm $Hfree] with ⟨%γs, #Hcell⟩
   haveI : FsNoErrAll := etcdFsNoErr
+  ihave #Hread := srvDfCellQ_forget s γbe γlv γs _ _ _ true qd $$ Hcell
   ihave #Hready := bornDefrag_cell_ready (memberDataNU c d bl i) (image c d bl) sameImage L γd γf key
-    (seamLbStar c d i L γf) s γbe γlv γs $$ Hcell
+    (seamLbStar c d i L γf) s γbe γlv γs $$ Hread
   imodintro; iframe Hnc; iexists key, γs; iframe Hdir Hready Hcell
   ileft
   iframe Hp Hreg HB Hmem

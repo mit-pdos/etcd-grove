@@ -67100,6 +67100,21 @@ lookups are explicit parameters. No registry or workload has changed.
 The length test and a zero final remaining count together imply an accepted
 restore input. The length test alone cannot certify the last response.
 
+### 2026-12-23, #102 item 2, Snapshot handler and offline restore
+
+The server Snapshot proof covers the maintenance handler and its
+authorization check. RestoreSavedLinked combines the server completion
+and client save for the same list of responses. For one voter with no
+removed IDs it carries the saved file through saveDB. The proof keeps
+the WAL step explicit and assumes the stream model lookups and the
+connection between completion and successful receipt. It makes no
+claim about a partial stream ending with EOF.
+
+The generated v3rpc package dependencies change the fingerprint of
+v3rpc.logUnaryRequestStats.implOk in the baseline and eight collections.
+The declaration and the three closed dependency sets are unchanged.
+Coordinator E confirmed coverage in #102 comment 7992734041.
+
 ### 2026-12-23, #102 item 2, Snapshot stream registrations
 
 PerTypeSnapshotLinked registers the existing request and response models.
@@ -67242,3 +67257,32 @@ The review and tests are in notes/axiom-review/grpc-snapshot-end.md.
 E approved the rule and amendment in #102 comments 7995416821 and
 7995957369. Frans deferred this review to E in 7998074953. No
 workload or Go model changed.
+
+### 2026-12-23, #102 item 2, serving and downloading a complete snapshot
+
+The server and client proofs now share a service table. Serve checks
+the installed handler and both interceptors. Save carries completion
+from a nonempty successful stream through retries, publication and the
+manager call. Restore takes exactly that published database. On success
+it compares the original and restored key histories and MVCC images.
+
+The member proof covers an auth-off deployment with one voter. Its
+election domain excludes an incoming Raft snapshot from another
+member. Both NewServer paths give Start a pool of readers for the
+backend they opened. The cluster theorem registers the Snapshot
+service once for all generations. It still takes the streaming hash
+contract at each local heap.
+
+The observation handles the empty log prefix before the initial
+membership entry. A later prefix gives the sole member. Neither case
+has removed members. The read transaction ties that evidence to the
+same image as the MVCC history. Restore can therefore leave an empty
+bucket alone or remove the one old record before installing the new
+member. The comparison concerns the downloaded image. It makes no
+claim about a particular client write or the latest cluster revision.
+
+The client proof uses the registered member address and an empty child
+of the work directory. It takes an initialized manager and contracts
+for the hash and byte comparison. It covers the two method calls,
+including errors. The Go workload, boot of the restored server and a
+crash during the offline operation remain outside this result.
