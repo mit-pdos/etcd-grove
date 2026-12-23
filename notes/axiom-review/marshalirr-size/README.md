@@ -67,8 +67,8 @@ lengths 0, 1, 55 and 72 at costs 5 to 11 and below the minimum (run at 10). E's 
 
 ## 7. Trust rows and top-level statements
 
-Measured on B1 merged with p3-wl2 `4f2d610ea63`, rows against its baselines, and again on the landing tree, which also has lean
-`564f952d047`, d4-kvstage2-txnwork `f346efe4a57` and codex1-durable102 `22377baa990`: the same rows and fingerprints, the same walk. Every changed statement is in
+Measured on B1 merged with p3-wl2 `4f2d610ea63`, rows against its baselines, and again on the landing tree (with lean
+`f5955011537`: 81877 jobs), with the same rows and fingerprints and the same walk. The baseline and 23 collections record them. Every changed statement is in
 [statements.md](statements.md); every row, with both fingerprints and the changed definitions it reaches, in [rows.txt](rows.txt).
 
 - **Gone:** `proto.MarshalIRR.coreOk`, now a theorem. **New:** none.

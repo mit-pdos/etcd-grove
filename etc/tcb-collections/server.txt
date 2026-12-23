@@ -25,17 +25,17 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
 axiom AlarmMember.String.implOk 14083895423893047592
-axiom EtcdServer.leaseTimeToLive.implOk 1824495947774685474
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 5776037451814516454
-axiom EtcdServer.monitorClusterVersions.implOk 9248040429802725516
-axiom EtcdServer.monitorStorageVersion.implOk 11367065841013810242
+axiom EtcdServer.leaseTimeToLive.implOk 12804390523276532324
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 199094823657538064
+axiom EtcdServer.monitorClusterVersions.implOk 6292142012794650162
+axiom EtcdServer.monitorStorageVersion.implOk 1501502437463248968
 axiom RangeRequest.String.implOk 17296011498905388219
-axiom auth.authStore.AuthInfoFromTLS.implOk 11748558836095663521
+axiom auth.authStore.AuthInfoFromTLS.implOk 862127502574028106
 axiom auth.newTokenProviderJWT.implOk 13985562435729812664
 axiom auth.redactToken.implOk 2287005553627485142
 axiom auth.tokenSimple.genTokenPrefix.implOk 9288236325517590625
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
-axiom bcrypt.GenerateFromPassword.implOk 10706046996366415799
+axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom binary.WriteUint8.wp_proof 11372365715591859142
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
@@ -86,7 +86,6 @@ axiom prometheus.GaugeVec.WithLabelValues.implOk 5465725833408397411
 axiom prometheus.HistogramVec.WithLabelValues.implOk 3837808699195105966
 axiom prometheus.histogram.Observe.implOk 11053790657033001837
 axiom proto.Marshal.wp_proof 12795628452534587706
-axiom proto.MarshalIRR.coreOk 159032482727278786
 axiom proto.MarshalRole.wp_proof 7970636429014190863
 axiom proto.MarshalUser.wp_proof 14439187906636291974
 axiom proto.Unmarshal.wp_proof 2647376851841538971
