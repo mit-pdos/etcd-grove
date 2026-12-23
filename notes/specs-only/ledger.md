@@ -67142,3 +67142,16 @@ On an error the handler preserves evidence of an empty response list,
 a nonzero status, or the actual entry found during error conversion.
 Merely having an error interface does not exclude an OK status. These
 proofs do not assume a new transport contract.
+
+### 2026-12-23, #102 item 2, reader slots and registration
+
+SnapshotSlotsLinked builds the bounded read pool for a single backend
+epoch from the backend's reader stock, open shares and a fraction of
+the current backend key. It leaves the existing backend reader pool
+available. This construction reserves its shares for the epoch and
+does not support reclaiming them to close or replace the backend.
+The authorization check takes just E.RD. The registration proof keeps
+the actual stream interceptors for use by additional handlers on the
+same address. wp_Serve_maintenance_with requires a proof of every
+entry on the requested table at that registration. The existing Serve
+proof specializes it to the original table with the same Range floor.
