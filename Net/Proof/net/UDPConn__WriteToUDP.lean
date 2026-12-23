@@ -44,7 +44,7 @@ theorem UDPConn.WriteToUDP.wp_proof : UDPConn.WriteToUDP.spec (GF := GF) (hG := 
   ihave #Hv2 := Hv
   iStructNamed Hv2
   wp_auto
-  wp_apply conn.wp_ok _ fd Hfdn $$ Hconn
+  wp_apply conn.ok.wp_proofNonnil _ fd Hfdn $$ Hconn
   (try wp_auto)
   wp_apply UDPConn.writeTo.wp_proof c s la b q bs p ip port a Q $$ Hc Hb Hp %Hv HAU
   iintro %r %n %e Hb HQ Hres

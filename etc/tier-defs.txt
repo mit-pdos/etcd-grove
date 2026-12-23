@@ -241,6 +241,7 @@ Gryff.Proof.gryff.X.Sort  # nodeArray.Len.wp_proof, nodeArray.Less.wp_proof, nod
 Gryff.Proof.gryff.X.Tag  # gryffproto.Tag.Compare.wp_proof, gryffproto.Tag.GreaterThan.wp_proof
 Gryff.Proof.gryff.examples.gryffnet.ModelDefs  # isWrite.wp_proof
 Gryff.Proof.gryff.examples.gryffnet.StrIndexHolds  # stringslite.Index.wp_proofByte, strings.Index.wp_proofHyp
+Hraft.Proof.github_com.hashicorp.raft.FutBase  # deferError.init.wp_proofQ, deferError.respond.wp_proofQ
 Hraft.Proof.github_com.hashicorp.raft.InitLemmas  # errors.New.wp_proofExcl
 Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.CodecApi  # rpcEnc_t37.wp_proof, rpcDec_t37.wp_proofEnc, rpcEnc_t39.wp_proof, ...
 Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.CodecDec  # rpcDec_t6.wp_proof, rpcDec_t4.wp_proof, rpcDec_t10.wp_proof, ...
@@ -307,6 +308,7 @@ KvRaft.Proof.go_etcd_io.raft.v3.raftpb.SizeVarint  # sizeVarint.wp_proof
 KvRaft.Proof.go_etcd_io.raft.v3.stepLeader.CheckQuorum  # stepLeader.wp_proofCheckQuorum
 KvRaft.Proof.go_etcd_io.raft.v3.stepLeader.MsgProp  # stepLeader.wp_proofProp
 KvRaft.Proof.go_etcd_io.raft.v3.stepLeader.Rest  # stepLeader.wp_proofNoop, stepLeader.wp_proofRest0, stepLeader.wp_proofReport, ...
+KvRaft.Proof.net.Base  # conn.ok.wp_proofNonnil (copy)
 KvRaft.Proof.net.Errors  # codeErr.wp_proof, anyTCPAddr.wp_proof, anyListenAddr.wp_proof, ...
 KvRaft.Proof.net.OpErrorMsg  # TCPAddr.String.wp_proof, OpError.Error.wp_proof
 KvRaft.Proof.net.UdpModels  # udpSysErr.wp_proof, anyUDPAddr.wp_proof, udpFD.wp_proof, ...
@@ -347,6 +349,7 @@ Net.Proof.models_lab.jsoncodec.DecBase  # noEscape.wp_proof
 Net.Proof.models_lab.jsoncodec.ScanNumber  # scanNumber.wp_proof
 Net.Proof.models_lab.jsoncodec.ScanScalar  # scanLiteral.wp_proof, scanScalar.wp_proof
 Net.Proof.models_lab.jsoncodec.ScanString  # isDigit.wp_proof, scanDigits.wp_proof, isHex.wp_proof, ...
+Net.Proof.net.Base  # conn.ok.wp_proofNonnil
 Net.Proof.net.Errors  # codeErr.wp_proof, anyTCPAddr.wp_proof, anyListenAddr.wp_proof, ...
 Net.Proof.net.OpErrorMsg  # TCPAddr.String.wp_proof, OpError.Error.wp_proof
 Net.Proof.net.UdpModels  # udpSysErr.wp_proof, anyUDPAddr.wp_proof, udpFD.wp_proof, ...
@@ -568,7 +571,7 @@ Proof.k8s_io.api.DeepCopy.L5_0  # kd.core.VolumeSource.DeepCopyInto.wp_proof, kd
 Proof.k8s_io.api.DeepCopy.L6_0  # kd.core.Volume.DeepCopyInto.wp_proof
 Proof.k8s_io.api.DeepCopyBase  # metav1Time.DeepCopyInto.wp_proof, metav1Time.DeepCopy.wp_proof
 Proof.k8s_io.apimachinery.pkg.util.sets.CloneB1  # Set.Insert.wp_proofB1
-Proof.k8s_io.apimachinery.pkg.util.sets.StringMethods  # NewString.wp_proofNilOf
+Proof.k8s_io.apimachinery.pkg.util.sets.StringMethods  # NewString.wp_proofNilOf, sets.String.Has.wp_proofOf, sets.String.Insert.wp_proofOf
 Proof.k8s_io.apimachinery.pkg.util.validation.field.ErrorMethods  # Error.ErrorBody.wp_proof
 Proof.k8s_io.apiserver.pkg.storage.InvalidMsg  # errors.New.wp_proofErrorStringRo
 Proof.k8s_io.apiserver.pkg.storage.etcd3.WatchCons  # SelectionPredicate.Empty.wp_proofEverything

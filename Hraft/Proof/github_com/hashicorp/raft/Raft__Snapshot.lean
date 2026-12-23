@@ -41,7 +41,7 @@ theorem github_com.hashicorp.raft.Raft.Snapshot.wp_proof :
   iStructNamed Hf
   try simp only [zeroValDef] at *
   iStructNamed deferError
-  wp_apply (lc := 2) futProof.wp_de_init (f.[userSnapshotFuture, go!"deferError"]) (fun _ => iprop(True)) null $$ [$errCh]
+  wp_apply (lc := 2) _root_.Perennial.github_com.hashicorp.raft.deferError.init.wp_proofQ (f.[userSnapshotFuture, go!"deferError"]) (fun _ => iprop(True)) null $$ [$errCh]
     as ⟨%ch, %γe, %Hne, HerrCh, #Hspsc, Hprod, Hcons⟩
   ipersist HerrCh
   ipersist ShutdownCh

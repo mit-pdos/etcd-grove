@@ -131,7 +131,7 @@ theorem aggregate.Error.wp_proofAt
         inext
         iintro %msg
         wp_auto
-        wp_apply (sets.String.wp_Has_of wp_Has m (DFrac.own 1) S msg) $$ [$Hm] as Hm
+        wp_apply (sets.String.Has.wp_proofOf wp_Has m (DFrac.own 1) S msg) $$ [$Hm] as Hm
         wp_if_destruct
         · iapply HΦ'
           iexists S, r
@@ -141,7 +141,7 @@ theorem aggregate.Error.wp_proofAt
           · ipureintro; rfl
           iintro %msl ⟨Hmsl, -⟩
           wp_auto
-          wp_apply (sets.String.wp_Insert_of wp_Insert m S _ (DFrac.own 1) [msg])
+          wp_apply (sets.String.Insert.wp_proofOf wp_Insert m S _ (DFrac.own 1) [msg])
             $$ [$Hm $Hmsl] as ⟨Hm, -⟩
           wp_apply wp_map_len (V := sets.Elem) m _ (DFrac.own 1) $$ Hm as Hm
           wp_if_destruct

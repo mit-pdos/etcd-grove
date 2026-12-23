@@ -105,7 +105,7 @@ theorem ErrorList.ToAggregate.wp_proof
           (by simpa [_root_.Perennial.fmt.noArgStringSig] using hE))
         iexact HxS
       · iapply BigSepL2.bigSepL2_nil.2; itrivial
-    wp_apply (sets.String.wp_Has_of wp_Has m (DFrac.own 1) ms msg) $$ [$Hm] as Hm
+    wp_apply (sets.String.Has.wp_proofOf wp_Has m (DFrac.own 1) ms msg) $$ [$Hm] as Hm
     wp_if_destruct
     · wp_for_post
       iframe
@@ -118,7 +118,7 @@ theorem ErrorList.ToAggregate.wp_proof
       · ipureintro; rfl
       iintro %msl ⟨Hmsl, -⟩
       wp_auto
-      wp_apply (sets.String.wp_Insert_of wp_Insert m ms _ (DFrac.own 1) [msg])
+      wp_apply (sets.String.Insert.wp_proofOf wp_Insert m ms _ (DFrac.own 1) [msg])
         $$ [$Hm $Hmsl] as ⟨Hm, -⟩
       wp_apply wp_slice_literal
       isplitr

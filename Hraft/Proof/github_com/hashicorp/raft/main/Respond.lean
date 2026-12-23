@@ -71,17 +71,17 @@ theorem github_com.hashicorp.raft.wp_verify_reject (γ : GNames) (rc : RCtx GF) 
   icases Hv with (Hn | Hvt)
   · unfold verifyNew
     icases Hn with ⟨%sc, -, -, -, -, -, Hde⟩
-    wp_apply (futProof.wp_de_respond (v.[verifyFuture, go!"deferError"]) (verifyQ γ rc i sc) err) $$ [Hde] as -
+    wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (v.[verifyFuture, go!"deferError"]) (verifyQ γ rc i sc) err) $$ [Hde] as -
     · ileft; iframe; unfold verifyQ; ileft; ipureintro; exact herr
     iapply HΦ; iexact Hreg
   · unfold verifyVoted
     icases Hvt with ⟨%T, %sv, %L, %n, %q, -, Hb, -, -, -⟩
     icases registry_voted γ rc i v $$ [$Hreg $Hb] with ⟨Hd, Hcl⟩
     icases Hd with (⟨%sc, Hd⟩ | Hd)
-    · wp_apply (futProof.wp_de_respond (v.[verifyFuture, go!"deferError"]) (verifyQ γ rc i sc) err) $$ [Hd] as Hd
+    · wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (v.[verifyFuture, go!"deferError"]) (verifyQ γ rc i sc) err) $$ [Hd] as Hd
       · ileft; iframe; unfold verifyQ; ileft; ipureintro; exact herr
       iapply HΦ; iapply Hcl $$ Hd
-    · wp_apply (futProof.wp_de_respond (v.[verifyFuture, go!"deferError"]) (fun _ => iprop(True)) err) $$ [Hd] as Hd
+    · wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (v.[verifyFuture, go!"deferError"]) (fun _ => iprop(True)) err) $$ [Hd] as Hd
       · iright; iexact Hd
       iapply HΦ; iapply Hcl $$ Hd
 
@@ -93,7 +93,7 @@ theorem github_com.hashicorp.raft.wp_lt_reject (γ : GNames) (i : SID) (f : Loc)
   wp_start_folded as Hf
   unfold ltfP
   icases Hf with ⟨%idp, %ap, -, -, -, Hde⟩
-  wp_apply (futProof.wp_de_respond (f.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) err) $$ [Hde] as -
+  wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (f.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) err) $$ [Hde] as -
   · ileft; iframe
   iapply HΦ; itrivial
 

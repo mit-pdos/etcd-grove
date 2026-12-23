@@ -304,7 +304,7 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
         · iexists (verifyQ γ rc i sc); ileft; iframe; unfold verifyQ; ileft; ipureintro; exact HeLLne
         · iexists (fun _ => iprop(True)); iright; iexact Hd
       wp_auto
-      wp_apply (futProof.wp_de_respond (w.[verifyFuture, go!"deferError"]) Q eLL) $$ [$HQ] as Hdone
+      wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (w.[verifyFuture, go!"deferError"]) Q eLL) $$ [$HQ] as Hdone
       ihave ⟨Hreg, HNMa⟩ := Hback $$ Hdone
       unfold forMapPostcondition
       iright; ileft

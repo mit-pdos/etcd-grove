@@ -551,7 +551,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
               · isplitr
                 · iapply ownSlice_nil
                 · iapply (_root_.Perennial.fmt.argsOk_of_argsWf (by intro ii h; simp at h))
-              wp_apply (futProof.wp_de_respond (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) (interface.ok e)) $$ [Hresp] as -
+              wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) (interface.ok e)) $$ [Hresp] as -
               · ileft; iframe
               wp_apply (wp_bag_receive γd dch (fun _ => iprop(True))) $$ [$Hdb] as %dv -
               wp_join_done
@@ -568,7 +568,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
               wp_auto
               wp_apply (wp_broadcast_chan_close stc γst iprop(True)) $$ [$Hstb] as -
               · imodintro; itrivial
-              wp_apply (futProof.wp_de_respond (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) interface.nil) $$ [Hresp] as -
+              wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) interface.nil) $$ [Hresp] as -
               · ileft; iframe
               wp_apply (wp_bag_receive γd dch (fun _ => iprop(True))) $$ [$Hdb] as %dv -
               wp_join_done
@@ -584,7 +584,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
               cases err with
               | ok e =>
                 wp_auto
-                wp_apply (futProof.wp_de_respond (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) (GoInterface.ok e)) $$ [Hresp]
+                wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) (GoInterface.ok e)) $$ [Hresp]
                   as -
                 · ileft; iframe
                 wp_join_done
@@ -609,7 +609,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
                   · isplitr
                     · iapply ownSlice_nil
                     · iapply (_root_.Perennial.fmt.argsOk_of_argsWf (by intro ii h; simp at h))
-                  wp_apply (futProof.wp_de_respond (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) (interface.ok e)) $$ [Hresp]
+                  wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) (interface.ok e)) $$ [Hresp]
                     as -
                   · ileft; iframe
                   wp_join_done
@@ -623,7 +623,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
                   iapply broadcast_chan_receive _ _ _ _ .Unknown $$ HllU
                   iintro -
                   wp_auto
-                  wp_apply (futProof.wp_de_respond (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) interface.nil) $$ [Hresp] as -
+                  wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) interface.nil) $$ [Hresp] as -
                   · ileft; iframe
                   wp_join_done
                   itrivial
@@ -765,7 +765,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
             iexists s'.log; iframe; ipureintro; intro _; exact ⟨rfl, Hlen⟩
 
       · -- a transfer is in progress
-        wp_apply (futProof.wp_de_respond (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) eTP) $$ [Hresp] as -
+        wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (fut.[leadershipTransferFuture, go!"deferError"]) (fun _ => iprop(True)) eTP) $$ [Hresp] as -
         · ileft; iframe
         wp_for_post
         iframe
@@ -1331,7 +1331,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
             · iexists (verifyQ γ rc i sc); ileft; iframe; unfold verifyQ; ileft; ipureintro
               exact HeNLne
             · iexists (fun _ => iprop(True)); iright; iexact Hd
-          wp_apply (futProof.wp_de_respond (v.[verifyFuture, go!"deferError"]) Q eNL) $$ [$HQ] as -
+          wp_apply (_root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (v.[verifyFuture, go!"deferError"]) Q eNL) $$ [$HQ] as -
           wp_for_post
           iframe
           ileft

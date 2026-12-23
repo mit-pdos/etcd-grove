@@ -39,7 +39,7 @@ theorem github_com.hashicorp.raft.Raft.VerifyLeader.wp_proof :
   iStructNamed Hf
   try simp only [zeroValDef] at *
   iStructNamed deferError
-  wp_apply (lc := 2) futProof.wp_de_init (f.[verifyFuture, go!"deferError"]) (verifyQ γ rc i sc) null $$ [$errCh]
+  wp_apply (lc := 2) _root_.Perennial.github_com.hashicorp.raft.deferError.init.wp_proofQ (f.[verifyFuture, go!"deferError"]) (verifyQ γ rc i sc) null $$ [$errCh]
     as ⟨%ch, %γe, %Hne, HerrCh, #Hspsc, Hprod, Hcons⟩
   ipersist HerrCh
   ipersist ShutdownCh

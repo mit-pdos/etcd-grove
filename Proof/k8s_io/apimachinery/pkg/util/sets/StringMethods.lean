@@ -45,7 +45,7 @@ theorem NewString.wp_proofNilOf (wp_New : New.spec (GF := GF) (hG := hG)) :
   iexact Hr
 
 /-- `String.Has`. -/
-theorem String.wp_Has_of (wp_Has : Set.Has.spec (GF := GF) (hG := hG))
+theorem String.Has.wp_proofOf (wp_Has : Set.Has.spec (GF := GF) (hG := hG))
     (m : Loc) (dq : DFrac) (s : GMap GoString Elem) (k : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.sets ∗ m ↦${dq} s }}
       (App (Val (m @!! String.ty @!! go!"Has")) (Val #k))
@@ -58,7 +58,7 @@ theorem String.wp_Has_of (wp_Has : Set.Has.spec (GF := GF) (hG := hG))
   iapply HΦ; iframe
 
 /-- `String.Insert`. -/
-theorem String.wp_Insert_of (wp_Insert : Set.Insert.spec (GF := GF) (hG := hG))
+theorem String.Insert.wp_proofOf (wp_Insert : Set.Insert.spec (GF := GF) (hG := hG))
     (m : Loc) (s : GMap GoString Elem) (sl : GoSlice) (dq : DFrac)
     (ks : List GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.sets ∗ m ↦$ s ∗ sl ↦*{dq} ks }}

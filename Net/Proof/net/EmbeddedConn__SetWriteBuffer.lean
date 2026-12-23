@@ -37,7 +37,7 @@ theorem conn.SetWriteBuffer.wp_proof : conn.SetWriteBuffer.spec (GF := GF) (hG :
   iStructNamed Ht2
   iStructNamed Hv
   wp_auto
-  wp_apply conn.wp_ok _ fd Hfdn $$ conn
+  wp_apply conn.ok.wp_proofNonnil _ fd Hfdn $$ conn
   iStructNamed conn
   wp_auto
   wp_apply setWriteBuffer.wp_proof fd cn s a _ _ _ n Q $$ Hfd Hat HAU as %res %e HQ #He

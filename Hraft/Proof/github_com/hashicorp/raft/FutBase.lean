@@ -29,7 +29,7 @@ open github_com.hashicorp.raft proto
 namespace github_com.hashicorp.raft.futProof
 
 /-- `d.init()` on the `*deferError` `d`: makes the answer channel for an answer predicate `Q`. -/
-theorem wp_de_init (d : Loc) (Q : GoInterface → IProp GF) (ch0 : Loc) :
+theorem _root_.Perennial.github_com.hashicorp.raft.deferError.init.wp_proofQ (d : Loc) (Q : GoInterface → IProp GF) (ch0 : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
      d.[deferError, go!"errCh"] ↦ ch0 }}
     (App (Val (d @!! go.GoType.PointerType deferError.ty @!! go!"init")) (Val #()))
@@ -54,7 +54,7 @@ theorem wp_de_init (d : Loc) (Q : GoInterface → IProp GF) (ch0 : Loc) :
   ipureintro; exact Hnn
 
 /-- `d.respond(err)` on the `*deferError` `d` (as `deferError.respond.spec`). -/
-theorem wp_de_respond (d : Loc) (Q : GoInterface → IProp GF) (err : GoInterface) :
+theorem _root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (d : Loc) (Q : GoInterface → IProp GF) (err : GoInterface) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
      ((deferResp d Q ∗ Q err) ∨
       deferDone d) }}

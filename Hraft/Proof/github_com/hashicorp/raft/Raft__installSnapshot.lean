@@ -542,7 +542,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
   iStructNamed deferError
   ipersist ID
   wp_auto
-  wp_apply (lc := 3) futProof.wp_de_init (f.[restoreFuture, go!"deferError"]) (restoreQ rc x stx sid) null $$ [$errCh]
+  wp_apply (lc := 3) _root_.Perennial.github_com.hashicorp.raft.deferError.init.wp_proofQ (f.[restoreFuture, go!"deferError"]) (restoreQ rc x stx sid) null $$ [$errCh]
     as ⟨%ech, %γe, %Hne, HerrCh, #Hspsc, HeP, HeC⟩
   ipersist HerrCh
   ipersist ShutdownCh

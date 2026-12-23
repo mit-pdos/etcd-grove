@@ -469,7 +469,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
       icases Hvf with (⟨%sc, %a, %Ha, #Hnca, #Hda, #Hvi, Hdr⟩ | Hdone)
       · ihave #Hnc2 := noCmdBetween_app γ k0 kb (a + 1) Hk0 (by omega) $$ [$Hnc $Hnca]
         ihave Hfa := fsmAt_of_lastR γ rc i k0 a (by omega) $$ [$HR $Hnc2 $Hda]
-        wp_apply futProof.wp_de_respond (vf.[verifyFuture, go!"deferError"]) (verifyQ γ rc i sc) interface.nil $$ [Hdr Hfa] as -
+        wp_apply _root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (vf.[verifyFuture, go!"deferError"]) (verifyQ γ rc i sc) interface.nil $$ [Hdr Hfa] as -
         · ileft; iframe Hdr
           unfold verifyQ; iright; isplitr
           · ipureintro; rfl
@@ -485,7 +485,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
         simp only [List.length_append, List.length_singleton, Nat.add_sub_cancel]
         iframe #
         ipureintro; simp
-      · wp_apply futProof.wp_de_respond (vf.[verifyFuture, go!"deferError"]) (fun _ => iprop(True)) interface.nil $$ [Hdone] as -
+      · wp_apply _root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (vf.[verifyFuture, go!"deferError"]) (fun _ => iprop(True)) interface.nil $$ [Hdone] as -
         · iright; iexact Hdone
         wp_for_post
         iframe

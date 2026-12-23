@@ -56,7 +56,7 @@ theorem github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof
   iStructNamed Hf
   try simp only [zeroValDef] at *
   iStructNamed deferError
-  wp_apply (lc := 2) futProof.wp_de_init (f.[reqSnapshotFuture, go!"deferError"]) (snapReqQ γ rc f) null $$ [$errCh]
+  wp_apply (lc := 2) _root_.Perennial.github_com.hashicorp.raft.deferError.init.wp_proofQ (f.[reqSnapshotFuture, go!"deferError"]) (snapReqQ γ rc f) null $$ [$errCh]
     as ⟨%ech, %γe, %Hne, HerrCh, #Hspsc, HeP, HeC⟩
   ipersist HerrCh
   ipersist ShutdownCh
@@ -105,7 +105,7 @@ theorem github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof
       iStructNamed Hcf
       try simp only [zeroValDef] at *
       iStructNamed deferError
-      wp_apply (lc := 2) futProof.wp_de_init (g.[configurationsFuture, go!"deferError"]) (cfgReqQ γ rc i g x) null $$ [$errCh]
+      wp_apply (lc := 2) _root_.Perennial.github_com.hashicorp.raft.deferError.init.wp_proofQ (g.[configurationsFuture, go!"deferError"]) (cfgReqQ γ rc i g x) null $$ [$errCh]
         as ⟨%gch, %γg, %Hgne, HgCh, #Hgspsc, HgP, HgC⟩
       ipersist HgCh
       ipersist ShutdownCh

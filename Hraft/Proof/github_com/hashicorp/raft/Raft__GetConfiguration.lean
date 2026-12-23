@@ -39,12 +39,12 @@ theorem github_com.hashicorp.raft.Raft.GetConfiguration.wp_proof
   iStructNamed Hf
   try simp only [zeroValDef] at *
   iStructNamed deferError
-  wp_apply (lc := 2) futProof.wp_de_init (f.[configurationsFuture, go!"deferError"]) (fun _ => iprop(True)) null $$ [$errCh]
+  wp_apply (lc := 2) _root_.Perennial.github_com.hashicorp.raft.deferError.init.wp_proofQ (f.[configurationsFuture, go!"deferError"]) (fun _ => iprop(True)) null $$ [$errCh]
     as ⟨%ch, %γe, %Hne, HerrCh, #Hspsc, Hprod, Hcons⟩
   wp_apply wp_getLatestConfiguration $$ [$Hr] as %c #Hc
   ipersist HerrCh
   ipersist ShutdownCh
-  wp_apply futProof.wp_de_respond (f.[configurationsFuture, go!"deferError"]) (fun _ => iprop(True)) interface.nil $$ [responded Hprod] as -
+  wp_apply _root_.Perennial.github_com.hashicorp.raft.deferError.respond.wp_proofQ (f.[configurationsFuture, go!"deferError"]) (fun _ => iprop(True)) interface.nil $$ [responded Hprod] as -
   · ileft
     isplitl
     · unfold deferResp

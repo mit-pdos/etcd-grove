@@ -42,7 +42,7 @@ theorem UDPConn.ReadFromUDP.wp_proof : UDPConn.ReadFromUDP.spec (GF := GF) (hG :
   wp_auto
   wp_method_call; wp_call
   wp_auto
-  wp_apply conn.wp_ok _ fd Hfdn $$ Hconn
+  wp_apply conn.ok.wp_proofNonnil _ fd Hfdn $$ Hconn
   (try wp_auto)
   wp_apply UDPConn.readFrom.wp_proof c s a b bs0 _ _ Q $$ Hc Hb [$] HAU
   iintro %od %n %ra %e HQ Hod
