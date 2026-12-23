@@ -118,11 +118,9 @@ def userEncode (x : UserRec) : GoString := EtcdPb.authUserEnc (userC x)
 theorem userEncode_length (x : UserRec) : (userEncode x).length = EtcdPb.authUserSize (userC x) :=
   EtcdPb.authUserEnc_length _
 
-/-- A stored permission as an `authpb.Permission`'s wire content, with no unknown field. -/
-def permC (w : PermW) : EtcdPb.PermC := ⟨w.ty, w.key, w.rangeEnd, []⟩
-
-/-- **A role record as an `authpb.Role`'s wire content**: its fields and no unknown field, at either level. -/
-def roleC (x : RoleRec) : EtcdPb.AuthRoleC := ⟨x.name, x.perms.map permC, []⟩
+/-- **A role record as an `authpb.Role`'s wire content**: its fields (each
+permission's `permCOf`) and no unknown field, at either level. -/
+def roleC (x : RoleRec) : EtcdPb.AuthRoleC := ⟨x.name, x.perms.map permCOf, []⟩
 
 /-- **The protobuf encoding of a role record** (`proto.Marshal`): the bytes the generated encoder writes for
 its content (`EtcdPb.authRoleEnc`; opaque until #91's landing B2, 2026-12-23). -/

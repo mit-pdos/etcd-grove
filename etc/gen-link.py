@@ -789,6 +789,9 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                               # (#91 landing B1) `proto.Marshal` of the raft request from the translated codec
                               # (`=proto.MarshalIRR.core_law_holds`)
                               "Proof.google_golang_org.protobuf.proto.MarshalIRRCodecLinked",
+                              # (#91 landing B2) `authpb.Role`'s codec, for `proto.MarshalRole`/`UnmarshalRole`
+                              # (`=Role.wp_PbModel*`)
+                              "Proof.go_etcd_io.etcd.api.v3.authpb.PbRoleLinked",
                               # (#94 pinH H1v, 2026-12-16) the pin gate's witnesses of the axioms in
                               # `NewTimeoutTransport`/`ClientDo`/`probing.NewHandler` (proof modules this
                               # Link imports): every run walking those axioms sees them (G-6)

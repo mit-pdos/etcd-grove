@@ -1250,3 +1250,8 @@ spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppen
 spec Proof/google_golang_org/protobuf/proto/PbMarshalErrOk.lean PbAppendErr 1
 spec Proof/google_golang_org/protobuf/proto/PbMarshalErrOk.lean PbMarshalErrOk 1
 spec Proof/google_golang_org/protobuf/proto/PbMarshalErrWp.lean wp_modelMarshalErr_pb 1
+# authpb.Role (bytes Name, repeated authpb.Permission; landing B2 of #91, 2026-12-23): AuthRoleGetResponse's nested argument on an
+# owned message. Its only caller, proto.MarshalRole, sizes it uncached just before the cached append, so the frozen permissions the
+# append reads are refreshed (their permFresh, the append's premise); a cached size has the same premise and its own cache fresh.
+spec Spec/go_etcd_io/etcd/api/v3/authpb/Role__PbModelAppend.lean Role.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/authpb/Role__PbModelSize.lean Role.PbModelSize.spec 1

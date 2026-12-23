@@ -1,6 +1,6 @@
 /-
 `schema.unsafeGetRole(lg, tx, roleName)` (`auth_roles.go`): the role's message, decoded from the
-`authRoles` bucket's value at its name (`proto.Unmarshal`, the trust boundary; every value an
+`authRoles` bucket's value at its name (`proto.Unmarshal`; every value an
 encoding, `rolesWf`, else the function panics), nil if none (`roleOutD`), read through the
 `UnsafeReader` `tx` over the snapshot `D` under the token `H`. The auth plan's S1 (2026-10-23; `notes/auth-plan.md`; the contracts: `Proof/go_etcd_io/etcd/server/v3/etcdserver/InvAuthBackend.lean`). Lean-first (no Rocq counterpart).
 -/
