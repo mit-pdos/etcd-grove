@@ -440,7 +440,7 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     (hQ : ∀ l err, adminOutOn s E ρ tok rq F (adminQhL ρ.raft.raft.log ρ.kv rq Qa L₀) Hh T l err ⊢ Q l err) :
     ⊢ authRaftOk (GF := GF) s ctx rq T (adminPreOn s E ρ ctx tok cd F Hh) Q := by
   iunfold authRaftOk
-  iintro %p !> %Φ ⟨HP, Hirr, Hh⟩ HΦ
+  iintro %p !> %Φ ⟨HP, Hirr⟩ HΦ
   iunfold adminPreOn at HP
   icases HP with ⟨#Hpkg, #Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #HF, Hhh⟩
   ihave %hon := isServerReqM_authOn true s E ρ $$ Hsrv
@@ -465,8 +465,8 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     iframe HL₀ Hc HU HUau
   wp_apply hRR ctx cd tok p rq (fun hm L => iprop(adminQhL ρ.raft.raft.log ρ.kv rq Qa L₀ hm L ∗
       adminRefundRes ρ.kv (apply.withHeader rq hm) γu U L)) Hh F hid (irrDepthOk_of_adminRespTy hT)
-      $$ [Hrd Hard Hcred Hirr Hh Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
-  · iframe # Hrd Hard Hcred Hirr Hperm Hh
+      $$ [Hrd Hard Hcred Hirr Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
+  · iframe # Hrd Hard Hcred Hirr Hperm
   icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, #HL, Hok, #HpAf, ⟨#HQh, -⟩, #Hhb⟩ | ⟨⟨%Hre, %Hne⟩, #HaE, Hfail⟩)
   · subst Herr
     iunfold appliedOkM at Hok
