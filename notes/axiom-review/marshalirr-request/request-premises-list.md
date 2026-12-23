@@ -9,6 +9,17 @@ Direction proofs, built on the VM at fc35c910fab, axioms `propext`, `Classical.c
 `notes/axiom-review/marshalirr-request/Directions.lean` (23 theorems `<x>_dir`) and `MixedDirection.lean` (`irrRoC_dir`, `irrRoC_nil_dir`).
 The walk (section 8) is of 0098be12131. The fingerprints in section 9 are not final: final values after the lean merge.
 
+## Decision
+
+coordinator-E approved, on 2026-12-23 (#91 7988607820): the changed premise texts of sections 1 to 5; the kinds of change in the 20 rows of
+section 9; and landing with the 2^48 gap open in `MarshalIRR`, `MarshalUser` and `MarshalRole`, as recorded in
+[the audit table](../translated-bodies.md), to be closed when `MarshalIRR`'s axiom retires. None of the 271 theorems needs Upamanyu. The final
+fingerprints are approved separately.
+
+**Left for the landing that closes the gap:** the docstrings of `proto.MarshalUser.spec` and `proto.MarshalRole.spec` do not mention it.
+`MarshalUser`'s says that no run at such a size gives a wrong result, since the allocation never fails; `MarshalRole`'s says memory bounds each
+permission. Both are to be corrected there, with the size premise.
+
 ## Summary
 
 - **Change:** `MarshalIRR.coreOk` was false in three ways. Two are fixed by asking for the codec's frozen request; the third, encodings of 2^48 bytes or more, stays open until landing B. The 11 gRPC registrations now give such a request, and etcd's request premises ask for it.

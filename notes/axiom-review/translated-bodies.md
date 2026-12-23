@@ -13,7 +13,10 @@ not compiled, unless a row says it is done.
 
 - **Two axioms were wrong about memory**: `proto.Size.wp_proof` and `proto.MarshalIRR.coreOk`. The body stores `sizeCache`
   cells the precondition does not own. Closed programs call both; none is known to go wrong because of it. The first is
-  retired by this branch (`p2-protosize/2026-12-23`); the second is `p2-marshalirr/2026-12-23`'s.
+  retired by this branch (`p2-protosize/2026-12-23`); the second is repaired by `p2-marshalirr/2026-12-23`.
+- **Three axioms are still false at an encoding of 2^48 bytes or more**: `proto.MarshalIRR.coreOk`, `proto.MarshalUser.wp_proof` and
+  `proto.MarshalRole.wp_proof` promise a return with no premise on the size, and Go's `Marshal` panics. coordinator-E approved landing
+  `p2-marshalirr/2026-12-23` with this open (#91 7988607820); the landing that retires `MarshalIRR`'s axiom closes it for all three.
 - **Four rows allow an argument on which the body is stuck**: `http.URLStringAny_ok`, `fmt.ErrorfStrs`,
   `cache.wp_Errorf_setArgs`, `appslisters.wp_Errorf_labelArgs`. No closed program was found that passes one; no closed theorem
   rests on the last two.
@@ -35,7 +38,7 @@ duplicate is not counted).
 | Axiom | Closed theorems | Verdict | How known | Fix |
 |---|---|---|---|---|
 | `proto.Size` | 8 | **Wrong footprint.** The `RangeResponse` and `TxnResponse` clauses do not own the size caches the body stores, nor `unknownFields`; the `PutRequest` clause had the cache, not `unknownFields`. Called at `txn/util.go:35,43,75,86`, `v3_server.go:271`, `txn/put.go:33`, `txn/txn.go:171` | **Lean** for `RangeResponse`; the others read | **done**, F1 |
-| `proto.MarshalIRR.coreOk` | 8 | **Wrong footprint.** `internalRaftRequestFullIs` does not own `sizeCache`; the body stores it at every level and reads it back. Called at `v3_server.go:1097` | **Lean** for the top-level cache of an empty request; nested levels read | F2 |
+| `proto.MarshalIRR.coreOk` | 8 | **Was wrong for three causes.** (1) The precondition did not own the size caches the body stores at every level and reads back. (2) It allowed unknown fields that encode one of the request's own fields, which change what is decoded ([request-unknown-known-field](request-unknown-known-field.md)). `p2-marshalirr/2026-12-23` repairs both: the precondition is the codec's frozen request. (3) An encoding of 2^48 bytes or more: `Marshal` panics, and nothing bounds the size. **Still false.** Called at `v3_server.go:1097` | (1) **Lean** for the top-level cache of an empty request, nested levels read; (2) Go, `examples/axiomcx/unknownknownfield`; (3) Go, `examples/axiomcx/marshaluserbig` | (1), (2) **done**; (3) F2, next landing |
 | `http.URLStringAny_ok` | 8 | Allows a URL whose `User'` points at unallocated memory, or `net/url` not initialized. Not reachable: no URL literal sets `User` (`embed/config.go:524-527,1275,1285`, `srv.go:113`) | read | F3 |
 | `proto.Marshal`, `proto.Unmarshal` | 9: the 8, `mvccfull_robust` | None found. The encoders are `opaque`, so the wire results were not compared with the code | read | - |
 | `grpc.Server.Serve` | 9: the 8 less `etcd_restart_robust_single_process`; `grpcdriver_robust`, `quepaxa_robust` | Names no `isPkgInit grpc`, reflect or clock extension | read | F4 |
@@ -49,7 +52,8 @@ duplicate is not counted).
 | `rafthttp.netErrNotRemoved_okP` | 8 | None found; `netErrRaw` is opaque | read | - |
 | `fmt.ErrorfStrs` | 6: the 8 less `etcd_restart_robust_single_process`, `k8s_robust_single_process`, `putget_safe`; `etcd_wal_safe` | Allows stuck formats: `*`, `[n]`, a width or precision over 7 digits. Every call found uses a literal `%q`, `%s`, `%v` or `%d` (`fileutil.go:116,161,170,183,202`, `deployment.go:356-447`, `k8s/dist/deploy.go:82-105`) | read | F9 |
 | `rand.Int63n` | 8: the 8 less `etcd_restart_robust_single_process`; `k8s_authz_robust` | Missing `isPkgInit math/rand`, without which the body is stuck | read | F10 |
-| `proto.{Marshal,Unmarshal}{User,Role}` | 8 | None found | read | - |
+| `proto.MarshalUser`, `proto.MarshalRole` | 8 | **False of Go at an encoding of 2^48 bytes or more**: `Marshal` makes a buffer of the computed size and panics; the axioms promise a return and have no size premise. A shared part is encoded once per reference, so memory does not bound the size. etcd marshals only users and roles it decoded or built, so it cannot reach this (read) | Go, `examples/axiomcx/marshaluserbig` | with `proto.MarshalIRR`'s, next landing |
+| `proto.UnmarshalUser`, `proto.UnmarshalRole` | 8 | None found. Since `p2-marshalirr/2026-12-23`, `UnmarshalUser`'s post returns the user's `Options` owned (until then frozen) | read; Go, `examples/axiomcx/unmarshaluserfresh` | - |
 | `storage.NewBackendQuota` | 8 | None found; `humanize.Bytes` is opaque | read | - |
 | `v3rpc.wp_WithTimeout_weak` | 6: the 8 less `etcd_restart_robust_single_process`, `k8s_robust_single_process` | Missing the clock extension, without which the body is stuck | read | F11 |
 | `monitorClusterVersions.implOk`, `monitorStorageVersion.implOk` | 8 | Opaque bodies; see below | read, Go | - |
