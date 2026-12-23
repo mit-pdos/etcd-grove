@@ -67286,3 +67286,24 @@ of the work directory. It takes an initialized manager and contracts
 for the hash and byte comparison. It covers the two method calls,
 including errors. The Go workload, boot of the restored server and a
 crash during the offline operation remain outside this result.
+
+### 2026-12-23, #102 item 2, Go backup checker (private workload proposal)
+
+The client starts with an empty package state and a private disk containing
+/work and /work/out. It calls Save on a registered member in a one-voter,
+auth-off deployment. It keeps the original file for Restore. To inspect
+the downloaded database before Restore it copies the file, measures the
+destination with Seek and strips the checksum only from the copy. A kernel
+copy that falls back to userspace can make io.Copy undercount the bytes.
+
+Both history calls open a private file with NoFreelistSync and issue a
+read transaction using View. ForEach on a read transaction gives a
+non-nil slice for an ordinary record even if the value has length zero.
+The callback copies the bytes before it returns. At checkHistory, bucket
+presence and the ordered lists of raw revision and value strings agree.
+The error paths may return false without performing the comparison.
+
+The client step assumes the registered Snapshot address, explicit digest
+bindings and a stable client. It says nothing about the freshness of the
+image relative to concurrent writes. It does not start the restored
+member or add the client to a top-level deployment.
