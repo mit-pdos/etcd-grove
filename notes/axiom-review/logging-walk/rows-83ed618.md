@@ -1,7 +1,12 @@
 # Trust-base rows of the logging branch over lean 83ed618cb90 (2026-12-23)
 
 From a full build of e7fa6e47eb0. `etc/tcb-baseline.txt` and the collections are not updated: they wait for coordinator-E's OK on these
-rows. One trusted opaque also goes: `Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl`.
+rows.
+
+Trusted opaques (names only, no fingerprint):
+- NEW `Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.String.impl` and `Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.loggablePutRequest.String.impl`:
+  the bodies the two NEW axioms below are about;
+- GONE `Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl`.
 
 "Before" is the value of the previous count (branch head b0561ee3ae5, over lean d1bbcbcbb4b). The 39 names and their kinds are the same as
 then. "Why" says what moved the value since; each cause is a change already on lean, none is this branch's (its own diff to lean is the
