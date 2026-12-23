@@ -66531,7 +66531,8 @@ absent object).
     depends only on `key` and `isPrefix`, which are equal.
   `#print axioms`: `propext`, `Classical.choice`, `Quot.sound`. Not attempted: old gives new, so the claim is "at least as strong", not
   "equivalent". The rows' other specs are the current ones on both sides of the comparison.
-- **Decision.** coordinator-E: OK for `clientPortTable_ok` given this check (#91, 7980460059); whether it covers `client_port_mediated` is asked.
+- **Decision.** coordinator-E: OK for `clientPortTable_ok` given this check (#91, 7980460059), and for `client_port_mediated`
+  (7980611642); "new gives old" is enough for both (7980714677).
 ### 2026-12-22, #102 items 1 and 2, range forwarding and snapshot delivery
 
 `RangeRequestToOp` always supplies a sort option. In particular, asking
