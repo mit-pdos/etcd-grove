@@ -5,6 +5,7 @@ Ported from dsverify-lab examples/gryff/proof/GryffProof/H2c/Accept.lean (run gr
 -/
 module
 
+public import Proof.AbstractBullets
 public import Gryff.Proof.gryff.H2.Env
 public import Gryff.Proof.gryff.H2c.SlotOpen
 public import Gryff.Proof.gryff.H2c.AcceptModel
@@ -12,6 +13,10 @@ public import Gryff.Proof.gryff.H2c.Base
 public import Gryff.GeneratedProof.gryff.examples.gryffnet
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

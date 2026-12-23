@@ -13,6 +13,7 @@ inserted or suspected.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Chord.Spec.github_com.armon.go_chord.localVnode__notifySuccessor
 public import Chord.Spec.github_com.armon.go_chord.localVnode__firstSuccessor
 public import Chord.Spec.github_com.armon.go_chord.LocalTransport__Notify
@@ -30,6 +31,10 @@ public import Perennial.Spec.sync.Mutex__Unlock
 import all Chord.Proof.github_com.armon.go_chord.Api
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -8% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 

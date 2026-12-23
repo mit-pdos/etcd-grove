@@ -122,7 +122,7 @@ mode, plain but for its puts' leases and keeping no key's lease (`txnPlainL`, th
 arm). -/
 def txnUpdKVL (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-    (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γ Q) ∨
+    (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γ Q) ∨
     (⌜txn.txnReadonly t = false ∧ (txn.txnPlainK t ∨ (γ.lm = .revocable ∧ txnPlainL t))⌝ ∗
       kvOpAu1 γ (.txn t) Q))
 
@@ -135,7 +135,7 @@ def etcdTxnSpecVL (γk : KVNames) :
   | some e => iprop((□ ∀ d, ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗ Ψe e.desc)
   | none =>
     iprop((□ ∀ d, ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
-      ⌜txnNestOk t ∧ txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t)⌝ ∗
+      ⌜txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t)⌝ ∗
       ∃ Q : KVState → IProp GF, txnUpdKVL γk t Q ∗
         ((∀ m : TxnRespM, txnStOkV γk t Q m -∗ Φ m) ∧
          ((∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝) -∗ Ψe go_etcd_io.etcd.cache.v3.keyNotFoundDesc)))
@@ -220,7 +220,7 @@ theorem isKvL_rpcTxn (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
 precondition at every attempt, with the error outcome `txnErrV` (as `txnPre_V`'s). -/
 theorem txnPre_VL (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF)
     (hok : txnRefusal t = none →
-      txnNestOk t ∧ txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
+      txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
     (hro : txn.txnReadonly t = false) (hl : γ.lm = .revocable ∧ txnPlainL t) :
     kvOpAu1 γ (.txn t) Q ⊢
       attemptPre (Req := pbTxnRequestU) (Rep := pbTxnResponse) conn om
@@ -286,7 +286,7 @@ theorem txnPre_VL (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : 
 theorem txnPre_VLW (conn : Loc) (om : GrpcMd) (γ : KVNames) (wl : Option KVWl) (t : TxnModel)
     (Q : KVState → IProp GF)
     (hok : txnRefusal t = none →
-      txnNestOk t ∧ txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
+      txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
     (hro : txn.txnReadonly t = false) (hl : γ.lm = .revocable ∧ txnPlainL t)
     (hw : KVOp.inWO wl (.txn t)) :
     kvOpAu1 γ (.txn t) Q ⊢ attemptPre (Req := pbTxnRequestU) (Rep := pbTxnResponse) conn om
@@ -305,7 +305,7 @@ leased arm's facts, its registration `isKvL` and its update by the client's kind
 theorem txnAuL_split (dup : Bool) (api : Loc) (γ : KVNames) (wl : Option KVWl) (t : TxnModel)
     (Q : KVState → IProp GF) :
     iprop(⌜txnRefusal t ≠ none⌝ ∨ □?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-      (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+      (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
         □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
       (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
@@ -315,7 +315,7 @@ theorem txnAuL_split (dup : Bool) (api : Loc) (γ : KVNames) (wl : Option KVWl) 
         AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ⊢
     iprop((⌜txnRefusal t ≠ none⌝ ∨ □?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
-      (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+      (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
         □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
       (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
@@ -520,7 +520,7 @@ theorem etcdTxnSpecVL_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (�
   isplitr
   · iexact HΨe
   isplitr
-  · ipureintro; exact Hpl.2.2
+  · ipureintro; exact Hpl.2
   iexists Q
   isplitl [Hd]
   · iunfold txnUpdKVL at Hd
@@ -533,7 +533,7 @@ theorem etcdTxnSpecVL_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (�
     · iright; iright
       isplitr
       · ipureintro
-        refine ⟨H.1, H.2.imp_right (fun h => ?_), Hpl.1⟩
+        refine ⟨H.1, H.2.imp_right (fun h => ?_)⟩
         have h2 := h.2
         unfold txnPlainL at h2
         exact ⟨hlm.trans h.1, h2.1, h2.2⟩

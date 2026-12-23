@@ -37,13 +37,10 @@ point: unit 1's specs take the request off the wire.
 **What the check is for** (`intervalsOkCheckStmt`, proved by unit 1): a branch that passes
 `checkRequestOp` (non-empty keys) and `checkIntervals` (`intervalsOk`), run by the server
 (`txn.srvOps`), writes each key at most once (the txn package's `keys_nodup_iff_check`
-condition, hence `NoDupKeysPerRev`), provided no nested transaction puts a key a later sibling
-nested transaction deletes (`siblingSafe`): upstream `checkIntervals` checks a nested transaction's puts
-against the deletes of its level and of the siblings *before* it, not after
-(`issues/etcd-txn-check-intervals-sibling.md`), a gap of the code. The fork's a86c6b486 closes it
-(the reverse loop, `revOk`); the premise stays until it is dropped (stage 2 of the ledger entry of
-2026-12-05, `notes/specs-only/ledger.md`). (A from-key delete was the other,
-`issues/etcd-txn-delete-then-ignore-put.md`, until the fork carried etcd-io/etcd#22395.)
+condition, hence `NoDupKeysPerRev`). It needs the fork's a86c6b486 (the reverse loop, `revOk`): upstream
+`checkIntervals` checks a nested transaction's puts against the deletes of its level and of the siblings
+*before* it, not after (`issues/etcd-txn-check-intervals-sibling.md`); and etcd-io/etcd#22395 for a
+from-key delete (`issues/etcd-txn-delete-then-ignore-put.md`).
 -/
 module
 
@@ -327,53 +324,6 @@ theorem revOk_of_ivFinish {ops : List ReqOp} {nest : List NestRes} {r}
 
 /-- **`checkIntervals(ops)` returns `nil`.** -/
 def intervalsOk (ops : List ReqOp) : Prop := (ivCheck ops).isSome
-
-/-! ## What the check is for (stated; unit 1) -/
-
-mutual
-/-- The put keys of an operation, at any depth, both branches. -/
-def ReqOp.allPuts : ReqOp → List GoString
-  | .put o => [o.key]
-  | .txn _ ts es => ReqOp.allPutsL ts ++ ReqOp.allPutsL es
-  | _ => []
-
-def ReqOp.allPutsL : List ReqOp → List GoString
-  | [] => []
-  | u :: us => ReqOp.allPuts u ++ ReqOp.allPutsL us
-end
-
-mutual
-/-- The deletes' intervals of an operation, at any depth, both branches. -/
-def ReqOp.allDels : ReqOp → List adt.IvlS
-  | .delete o => [delIvl o]
-  | .txn _ ts es => ReqOp.allDelsL ts ++ ReqOp.allDelsL es
-  | _ => []
-
-def ReqOp.allDelsL : List ReqOp → List adt.IvlS
-  | [] => []
-  | u :: us => ReqOp.allDels u ++ ReqOp.allDelsL us
-end
-
-/-- Two operations of a level, the first a nested transaction: no key it puts (at any depth)
-is in a delete of the second (at any depth). -/
-def sibOk (u v : ReqOp) : Prop :=
-  match u with
-  | .txn _ _ _ => ∀ k ∈ u.allPuts, hits v.allDels k = false
-  | _ => True
-
-mutual
-/-- **No nested transaction puts a key a later sibling nested transaction deletes**, at every
-level: the case upstream `checkIntervals` does not check (it checks a nested transaction's puts
-against the deletes of its level and of the earlier siblings only; the fork's reverse loop, `revOk`,
-checks it, and this premise is to be dropped: see the file header). -/
-def ReqOp.siblingSafe : ReqOp → Prop
-  | .txn _ ts es => ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es
-  | _ => True
-
-def ReqOp.siblingSafeL : List ReqOp → Prop
-  | [] => True
-  | u :: us => (∀ v ∈ us, sibOk u v) ∧ ReqOp.siblingSafe u ∧ ReqOp.siblingSafeL us
-end
 
 end v3rpc
 end EtcdGrove

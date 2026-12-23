@@ -8,6 +8,7 @@ carrier, `cbRoC_cells`, so the flag is then the size), and the messages' witness
 -/
 module
 
+public import Proof.AbstractBullets
 public import QuePaxa.Spec.raxos.proto.client.ClientBatch__PbModelSize
 public import QuePaxa.Spec.raxos.proto.client.ClientBatch_SingleMessage__PbModelSize
 public import Net.Spec.models_lab.pbcodec.SizeVarint
@@ -18,6 +19,10 @@ public import Perennial.Spec.sync.atomic.StoreInt32
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

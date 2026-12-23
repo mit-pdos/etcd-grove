@@ -3,12 +3,17 @@ Package `replica`: `Recorder.HandleESP` (the recorder's answer to an ESP request
 -/
 module
 
+public import Proof.AbstractBullets
 public import QuePaxa.Proof.raxos.Replica.Helpers
 public import QuePaxa.Proof.raxos.Replica.EspImpl
 public import QuePaxa.Proof.raxos.Replica.ReplySize
 public import QuePaxa.Proof.raxos.replica.src.ConsensusIface
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 variable [Perennial.raxos.QpCfg]
 

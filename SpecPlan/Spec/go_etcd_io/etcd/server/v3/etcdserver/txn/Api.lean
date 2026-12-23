@@ -132,10 +132,10 @@ open Classical
 (`lg.Panic`) on another, whatever the order. -/
 def targetOk (r : RangeReq) : Prop := targetKey ≤ r.sortTarget ∧ r.sortTarget ≤ targetValue
 
-/-- `rangeLimit(r)`: the limit mvcc is asked (`int64`): `0` with a non-default order or a revision
-filter, else the request's, plus one when positive and below `MaxInt64`. -/
+/-- `rangeLimit(r)`: the limit mvcc is asked (`int64`): `0` with a non-default order
+(`effOrder`, the one the answer is sorted in) or a revision filter, else the request's, plus one when positive and below `MaxInt64`. -/
 def rangeLimitZ (r : RangeReq) : Int :=
-  let l : Int := if ¬ isDefaultOrdering r.sortTarget r.sortOrder ∨ r.hasRevFilters then 0 else r.limit
+  let l : Int := if ¬ isDefaultOrdering r.sortTarget r.effOrder ∨ r.hasRevFilters then 0 else r.limit
   if 0 < l ∧ l < 2 ^ 63 - 1 then l + 1 else l
 
 /-- **Go's `sort.Sort` of the key-values `l`** by the sort target's order (`kvSortBy*.Less`),
@@ -152,10 +152,9 @@ def goSort_sorted.spec : Prop := ∀ (target : Int) (desc : Bool) (l : List KV),
 /-- **`sortRangeResults`**: a target other than the key with no order sorts ascending; the default
 ordering (and an unknown order: no `case` of the switch) leaves the list alone. -/
 def sortOut (r : RangeReq) (l : List KV) : List KV :=
-  let order := if r.sortTarget ≠ targetKey ∧ r.sortOrder = sortNone then sortAscend else r.sortOrder
-  if isDefaultOrdering r.sortTarget order then l
-  else if order = sortAscend then goSort r.sortTarget false l
-  else if order = sortDescend then goSort r.sortTarget true l
+  if isDefaultOrdering r.sortTarget r.effOrder then l
+  else if r.effOrder = sortAscend then goSort r.sortTarget false l
+  else if r.effOrder = sortDescend then goSort r.sortTarget true l
   else l
 
 /-- **`asembleRangeResponse`**'s key-values and `More`: cut at the request's positive limit, values

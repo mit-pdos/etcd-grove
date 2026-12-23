@@ -6,6 +6,7 @@ both meta pages read in place and validated before `validMetaOverPages`.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.bbolt.DB__needsInit
 public import Spec.go_etcd_io.bbolt.DB__validMetaOverPages
 public import Spec.go_etcd_io.bbolt.DB__pageInBuffer
@@ -15,6 +16,10 @@ public import Proof.go_etcd_io.bbolt.internal.common.Lemmas.Layout
 public import Perennial.Proof.io
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -4% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 set_option linter.unusedSimpArgs false

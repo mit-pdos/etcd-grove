@@ -13,6 +13,7 @@ pool's level 0 back (`giveBackL`), and `c.Close()` end it.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.server__serve
 public import Spec.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.server__serveSession
 public import Spec.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.server__oneShot
@@ -35,6 +36,10 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.SrvTxL
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.ServeLemmas
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -12% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false

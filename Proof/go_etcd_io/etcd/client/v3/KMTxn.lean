@@ -353,12 +353,12 @@ theorem kv_txn_commit_km_mode [HasExt reflectExt] (api tp : Loc) (addr : List Go
   have hz1 : sint.Z (W64 1) = 1 := by word
   have hl0 := p0.length_le
   have hl1 := p1.length_le
-  have hser := txnSerializable_wire b.model
+  have hser := txnServedLocally_wire b.model
   iunfold kmCommitMode at Hmode
   icases Hmode with (%Hread | ⟨%hro, #Hw⟩)
   · -- read-only, linearizable: the read update after the floor
     obtain ⟨hro, hlin⟩ := Hread
-    have hs : txn.txnSerializable (txnWireOf b.model) = false := by rw [hser, hlin]; rfl
+    have hs : txn.txnServedLocally (txnWireOf b.model) = false := by rw [hser, hlin]; rfl
     ihave #Hau := km_read_au γ lf $$ [$Hinv $Hlf]
     ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
     iapply (v3.txn.wp_Commit tp addr api γ.kv none false ci cd b (kmSeenQ γ lf)) $$ [Hlt Hobj]
@@ -523,7 +523,7 @@ theorem kv_txn_commit_any_km [HasExt reflectExt] (api tp : Loc) (addr : List GoS
   ihave Hupd : iprop(∃ Q : KVState → IProp GF,
       ⌜txn.txnReadonly (txnWireOf b.model) = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = true ∧
-          txn.txnSerializable (txnWireOf b.model) = false⌝ ∗
+          txn.txnServedLocally (txnWireOf b.model) = false⌝ ∗
           □ AU <{ ∃∃ (σ : KVState), etcdKV γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ.kv σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlainK (txnWireOf b.model)⌝ ∗

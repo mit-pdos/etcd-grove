@@ -10,9 +10,9 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/k8s-dist.txt --check    against the lines below
 #   etc/tcb-report.py --collection etc/tcb-collections/k8s-dist.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/TopLevelRobustness\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 4194703639975529642
-axiom EtcdServer.monitorClusterVersions.implOk 10089842544922459702
-axiom EtcdServer.monitorStorageVersion.implOk 9746015208108239580
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 8986679575194951810
+axiom EtcdServer.monitorClusterVersions.implOk 2642727881869545234
+axiom EtcdServer.monitorStorageVersion.implOk 12485335250764672300
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811

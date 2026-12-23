@@ -4,10 +4,15 @@ Lean-first (no Rocq counterpart). Trace-check's layer D (2026-11-09): the proof 
 -/
 module
 
+public import Proof.AbstractBullets
 public import RaftTla.Spec.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.ConvertEvents
 public import RaftTla.Proof.go_etcd_io.raft.v3.InvTraceLogger
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

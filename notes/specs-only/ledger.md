@@ -66518,6 +66518,34 @@ the current backend UnsafeForEach contract requires unchanged writer state
 from the visitor, while membership trimming deletes visited keys.
 No workload, trusted specification or registration changed.
 
+### 2026-12-23, stage 2 of the KV fixes: the premises the three bugs forced are dropped
+
+- **Spec.** Those the stage 1 entry of 2026-12-05 names: the KV handlers', server's and client's transaction specs
+  (`v3rpc.kvDepPre`/`kvDepPreL`, `EtcdServer__Txn`, `txn__Commit`, `txn__CommitO`, `TxnCommitOnDist`), `txn.GetOk`
+  and `txnGetsOk`, the client's `txnNestOk` and `txnModelIn`, `TxnModel.linearizable`; the spec plan's `rangeLimitZ`
+  (`etcdserver/txn/Api.lean`), `TxnReq.serializable` and `checkIntervals`.
+- **Defect.** They still exclude requests the fixed code serves correctly: an unsorted limited range with a non-key
+  sort target (`cutEarly`), a nested put that a later sibling deletes (`siblingSafeL`, which `checkIntervals` now
+  refuses itself), and they treat a transaction without operations as serializable though it is now linearizable.
+- **Evidence.** The fixes in the pinned fork (stage 1); `issues/etcd-range-sort-none-limit.md`,
+  `issues/etcd-txn-check-intervals-sibling.md`, `issues/etcd-txn-empty-serializable.md`.
+- **Proposed change.** (1) `GetOk` loses its conjunct `¬ cutEarly o`, and `OpNoCut`/`OpsNoCut`/`cutEarly` go;
+  (2) `txnServedLocally` in place of `txnSerializable` in the client and server specs, and `TxnModel.linearizable`
+  true of a transaction without operations; (3) `siblingSafeL` and the client's `txnSibSafeL` go; (4) the spec plan's
+  three statements follow. No axiom's own text changes; (1) reaches four axioms through `apply.rqOk`:
+  `EtcdServer.leaseTimeToLive.implOk`, `.implOk_peerProto`, `monitorClusterVersions.implOk`,
+  `monitorStorageVersion.implOk`.
+  The requirement snippet `ReqReadonlyKinds` (`examples/specreq/txn/helpers.go:16` before this change) required
+  `IsTxnSerializable` of a transaction without operations: wrong since stage 1, where the pinned code returns false
+  (`server/etcdserver/txn/txn.go:341` at 3a704941088), so it panicked when run. It now requires that such a
+  transaction is read-only and not served locally. No Go package imports it and it is not translated.
+  Follow-up, not in this change: the second conjunct of the client's `OpFull.getExact` (`cache/v3/InvEtcd.lean`: "not
+  sorted by a target other than the key with no order and a positive limit") comes from the same bug
+  (`issues/etcd-range-sort-none-limit.md`, fixed in the pinned fork) and is no longer needed. 85 linked results reach
+  it (none of the axioms does), 29 of them the cache's, whose contract on the KV it would strengthen.
+- **Decision.** The `GetOk` row, (1): OK coordinator-E, #101 7985756988. The example workloads' own exclusions are not
+  part of it.
+
 ### 2026-12-23, #102 item 2, restoring the copied bytes
 
 SnapshotCopyLinked proves the file operations in copyAndVerifyDB under
@@ -66714,3 +66742,18 @@ original contract.
 The package initializer now retains the stream retry limit it writes.
 NewMaintenance retains the logger field it sets. These are internal proof
 predicates. The public specs, workloads and registered methods are unchanged.
+### 2026-12-23, #102 item 2, snapshot file operations
+
+SnapshotPartLinked and SnapshotPartCloseLinked cover creation of an absent
+part file, its explicit close and the deferred second close. SnapshotSyncLinked
+and SnapshotRenameLinked carry the exact contents of a successful copy through
+file sync, rename to a fresh name on the no-error path, cleanup and reopening.
+The sync is on the file. Directory persistence is a separate question.
+
+On restore, SnapshotSourceLinked accounts for a single, possibly short read
+of the trailer into a zeroed buffer. SnapshotTruncateLinked uses the end
+offset of the copy to justify the signed remainder test and removal of the
+trailer. SnapshotRewindLinked relates the truncated file to the digest and
+the input expected by bbolt, given the hash operations' contracts. These
+lemmas cover the individual calls. The enclosing methods and the transport's
+successful termination still need proofs. No registration or trust changes.

@@ -261,7 +261,7 @@ theorem rangeResult_txn (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev :
     (o : OpFull)
     (hrev0 : o.base.rev = W64 0) (h0 : 0 ≤ sint.Z rev)
     (hset : o.base.sortSet = decide (o.sortOrder ≠ W64 0 ∨ o.sortTarget ≠ W64 0))
-    (hcut : ¬ cutEarly o) (herr : err = GoInterface.nil ∨ sint.Z rev < sint.Z o.base.rev) :
+    (herr : err = GoInterface.nil ∨ sint.Z rev < sint.Z o.base.rev) :
     rangeResult (GF := GF) resp err log rev crev o true ⊢ ⌜err = GoInterface.nil⌝ ∗
       ∃ (kvs : List EtcdKv) (more : Bool),
         rangeResponseIs resp rev kvs more
@@ -284,7 +284,7 @@ theorem rangeResult_txn (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev :
     exact absurd herr' Hne
   · rw [hRR] at Hok
     rw [hRR]
-    obtain ⟨kvs', h1, h2, h3⟩ := srvRangeOk_rangeKvsOk o _ kvs more hset Hok hcut
+    obtain ⟨kvs', h1, h2, h3⟩ := srvRangeOk_rangeKvsOk o _ kvs more hset Hok
     isplitl []; · ipureintro; exact herr'
     iexists kvs, more
     have hc : srvCount o (mvcc.stateAt log (sint.nat rev)) true =

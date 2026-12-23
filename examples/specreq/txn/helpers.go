@@ -6,15 +6,24 @@ import (
 )
 
 // REQ txn/readonly-kinds: a transaction of ranges only is read-only (and serializable if every
-// range is); the empty transaction is both (issues/etcd-txn-empty-serializable.md); one with a put,
-// a delete or a nested transaction is not read-only.
+// range is); a transaction without operations is read-only but not serializable: its comparisons
+// read keys, so EtcdServer.Txn must not answer it from the member's own state without the read
+// index (issues/etcd-txn-empty-serializable.md); one with a put, a delete or a nested transaction
+// is not read-only.
 // Users: v3_server.go:326,345 (EtcdServer.Txn's dispatch: local read or raft proposal).
 // Assumes: none.
 // Specs: IsTxnReadonly.spec, IsTxnSerializable.spec (W0's TxnReq.readonly, TxnReq.serializable).
 func ReqReadonlyKinds(k []byte) {
 	empty := &pb.TxnRequest{}
-	if !txn.IsTxnReadonly(empty) || !txn.IsTxnSerializable(empty) {
-		panic("readonly-kinds: the empty transaction")
+	if !txn.IsTxnReadonly(empty) {
+		panic("readonly-kinds: the empty transaction is not a read")
+	}
+	cmpOnly := &pb.TxnRequest{Compare: []*pb.Compare{{Key: k}}}
+	if !txn.IsTxnReadonly(cmpOnly) {
+		panic("readonly-kinds: a compare-only transaction is not a read")
+	}
+	if txn.IsTxnSerializable(empty) || txn.IsTxnSerializable(cmpOnly) {
+		panic("readonly-kinds: a transaction without operations served locally")
 	}
 	ser := &pb.TxnRequest{Failure: []*pb.RequestOp{
 		{Request: &pb.RequestOp_RequestRange{RequestRange: &pb.RangeRequest{Key: k, Serializable: true}}}}}

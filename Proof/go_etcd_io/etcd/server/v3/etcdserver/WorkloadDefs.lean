@@ -18,8 +18,8 @@ Since D19c it is split in two:
   as the run produces its changes, `mvcc.storeTxnWriteIs_small`.)
 * **the request's shape** (`rqShape rq`): the request meets its premise at every log at which the
   size clauses hold (for a transaction: every `IgnoreValue` put finds its key unless it was
-  missing at the start, every get reads revision `0` with a valid sort target and no sort cut by
-  the limit, `txn.OpsIG`), and `dispatchOk` whatever the auth mode. Every proposal carries it
+  missing at the start, every get reads revision `0` with a valid sort target,
+  `txn.OpsIG`), and `dispatchOk` whatever the auth mode. Every proposal carries it
   (`reqPropOk`), and the KV invariant keeps it of every committed entry (`entryShape`), with the
   conf changes' id `0` (`srvCCPolicy`).
 
@@ -47,11 +47,11 @@ namespace txn
 open mvcc
 
 mutual
-/-- `OpOk` by the operation's shape: a get at revision `0`, with a valid sort target, its sort
-not cut by the limit; a put that needs the previous key-value finds it. (Until D19c's move,
+/-- `OpOk` by the operation's shape: a get at revision `0`, with a valid sort target;
+a put that needs the previous key-value finds it. (Until D19c's move,
 2026-10-18, `OpOk` also had the gets' sorted selections small, `OpSort`, the size part.) -/
 def OpIG (weak : Bool) (s0 : List EtcdKv) (r : w64) : List EtcdKv → TxnOp → Prop
-  | _, .get o => o.base.rev = W64 0 ∧ validSortTarget o ∧ ¬ cutEarly o
+  | _, .get o => o.base.rev = W64 0 ∧ validSortTarget o
   | _, .put _ _ _ => True
   | _, .delete _ => True
   | s, .putKeep k _ => IgnOk weak s0 s k
@@ -110,29 +110,15 @@ theorem TxnPre_of (log : Log) (t : TxnModel) (hs : txnShape t) (_hm : txnSmall l
 /-! ### A transaction's shape from its run's keys -/
 
 mutual
-/-- Every get of the operation, at any depth: revision `0`, a valid sort target, no sort cut by
-the limit. -/
+/-- Every get of the operation, at any depth: revision `0`, a valid sort target. -/
 def OpGetsOk : TxnOp → Prop
-  | .get o => o.base.rev = W64 0 ∧ validSortTarget o ∧ ¬ cutEarly o
+  | .get o => o.base.rev = W64 0 ∧ validSortTarget o
   | .txn _ ts es => OpsGetsOk ts ∧ OpsGetsOk es
   | _ => True
 
 def OpsGetsOk : List TxnOp → Prop
   | [] => True
   | op :: ops => OpGetsOk op ∧ OpsGetsOk ops
-end
-
-mutual
-/-- No get of the operation, at any depth, is a sort cut by the limit (`cutEarly`,
-`issues/etcd-range-sort-none-limit.md`): a client's premise. -/
-def OpNoCut : TxnOp → Prop
-  | .get o => ¬ cutEarly o
-  | .txn _ ts es => OpsNoCut ts ∧ OpsNoCut es
-  | _ => True
-
-def OpsNoCut : List TxnOp → Prop
-  | [] => True
-  | op :: ops => OpNoCut op ∧ OpsNoCut ops
 end
 
 /-- **A key present stays present** through changes that delete no key of its name. -/
