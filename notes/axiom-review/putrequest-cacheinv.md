@@ -3,7 +3,8 @@
 Author's review (branch `p2-protosize/2026-12-23`), not an independent one. The text is commit `a9b680c9451`, the one of
 `p2-as-stats/2026-12-22` word for word. coordinator-E approved it on the condition that a frozen put gives it, ruled (#91,
 7983322343) that `v3rpc.clientPortTable_ok` and `v3rpc.client_port_mediated` need no further sign-off for it, and approved the
-directions of the axiom rows and of the exported theorems below (#91, 7984056758).
+directions of the axiom rows and of the exported theorems below (#91, 7984056758). It then approved the branch at `ad65183d7cc`:
+the rows at their fingerprints, the corrected groups, and the six uses in `etc/cachedsize-allow.txt` (#91, 7987147791).
 
 ## Changed since the version in #91 7984028868
 
