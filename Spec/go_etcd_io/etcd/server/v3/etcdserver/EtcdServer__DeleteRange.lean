@@ -34,7 +34,10 @@ cache's shape, the update told its grant); success, the apply package's answer t
 to the context and the grant at the committed log before the entry; failure, the apply's error (at the auth setting `false` no auth store's, `kvApplyErrAt`: hServe G3′,
 2026-12-12, ledger of that date) or the proposal's. Its clients take it at `E.authOn` (the auth component's stage 4 deleted the two
 modes' former specs). (#81 D12kv, 2026-12-05, ledger of that date) On success, also the reply's runtime cells
-(`txn.delRangeRespRt`, `apply.deleteAnswerIs`'s), as `Put.spec`'s. -/
+(`txn.delRangeRespRt`, `apply.deleteAnswerIs`'s), as `Put.spec`'s.
+The request's encoded size is below `EtcdPb.reqSizeMax` (`delRangeReqMarshalOk`, 2026-12-23, #91): a real restriction, not a vacuous
+one. `proto.Marshal` allocates that size, and Go's `make` panics from `2 ^ 48` bytes on; this says nothing about a call with a
+larger request, which Go accepts. It excludes no request that arrives through gRPC (`grpcMsgMax`). -/
 abbrev EtcdServer.DeleteRange.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (wl : Option KVWl) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
@@ -44,7 +47,7 @@ abbrev EtcdServer.DeleteRange.spec : Prop :=
       isServerReqM ρ.kv.au s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗
       context.startTimeOk ctx ∗
-      txn.deleteRangeRequestIsU r op ∗ pbHiddenOk etcdserverpb.DeleteRangeRequest EtcdPb.delRangeReqSchema r ∗
+      txn.deleteRangeRequestIsU r op ∗ delRangeReqMarshalOk r op ∗
       -- (FIT (A), #81 7457510385) the cluster's workload `wl` (auth off: its pin; on: `none`), the delete within it
       kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜KVOp.inWO wl (.deleteRange op)⌝ ∗
       deletePermitM ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) op Q ∗ srvApi.kvLogLb E.γs F }}

@@ -66,7 +66,10 @@ state no older than `n`, or a principal bound to the context).
 (every server runs its auth store, at `.on γa`); at `au = false` the spec also takes that the store
 never reads enabled (an `enabledVerdictFrom … true` is refuted), which `requireAuthInfo` needs of a
 disabled store and which the request view alone cannot give (it has no tie to the auth history; the
-read view has, and `revokeExpiredLeases` takes it from there). -/
+read view has, and `revokeExpiredLeases` takes it from there).
+The request's encoded size is below `EtcdPb.reqSizeMax` (`leaseRevokeReqRO`, 2026-12-23, #91): a real restriction, not a vacuous
+one. `proto.Marshal` allocates that size, and Go's `make` panics from `2 ^ 48` bytes on; this says nothing about a call with a
+larger request, which Go accepts. It excludes no request that arrives through gRPC (`grpcMsgMax`). -/
 abbrev EtcdServer.LeaseRevoke.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
