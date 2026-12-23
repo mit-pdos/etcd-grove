@@ -9,6 +9,7 @@ public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import GeneratedProof.go_etcd_io.etcd.client.v3
 public import GeneratedProof.go_etcd_io.etcd.client.v3.snapshot
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.membership
+public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.cindex
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.backend
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.schema
 public import GeneratedProof.go_uber_org.zap

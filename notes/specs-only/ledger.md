@@ -66787,3 +66787,24 @@ The proof takes explicit contracts for the hash implementation, comparison,
 Join and CreateDirAll. It assumes an existing parent, a fresh snapshot
 directory, error-free filesystem calls and checking enabled. The new package
 does not change a workload. Membership removal and WAL generation come later.
+
+### 2026-12-23, #102 item 2, the two database edits in offline restore
+
+The saveDB proof follows copyAndVerifyDB into a fresh backend with one
+mmap-size option. For a single member and no removed IDs, it returns on
+success with the members bucket empty and all other buckets unchanged.
+The batch lock carries the edited data into the deferred Close. The path
+and the closed file give one fileHolds claim on the trimmed data. The
+comparison lemmas preserve the history and MVCC image, including compaction.
+
+The updateCIndex proof starts with the file after the intervening WAL and
+membership work. For nonzero index and term it replaces both metadata fields
+under one batch lock and closes the file. The index need not exceed the old
+one. With the peer count and term one this agrees with Restore.rewritten.
+Both proofs use the plain backend with verification disabled, a bounded
+mapping size, and the existing filesystem and thread assumptions.
+
+The restore path makes an empty directory before wal.Create. The empty
+directory proofs cover the initial Exist test and removal before rename.
+Proving the intervening WAL creation, membership installation, publication
+and complete Restore call remains open.

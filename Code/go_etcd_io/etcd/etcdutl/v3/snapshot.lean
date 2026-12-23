@@ -13,6 +13,7 @@ public import Code.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import Code.go_etcd_io.etcd.client.v3
 public import Code.go_etcd_io.etcd.client.v3.snapshot
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api.membership
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.cindex
 public import Code.go_etcd_io.etcd.server.v3.storage.backend
 public import Code.go_etcd_io.etcd.server.v3.storage.schema
 public import Perennial.Golang.Defn
@@ -548,8 +549,50 @@ noncomputable def v3Manager.copyAndVerifyDB.impl [GooseExts] [GoGlobalContext] :
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (Pair (Var "srcf") (Var "$r0")))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
+/-- go: v3_snapshot.go:580:21 -/
+noncomputable def v3Manager.updateCIndex.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "commit"
+  (Lam "term"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType v3Manager.ty)))) (Var "s"))
+  (Let "term" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "term"))
+  (Let "commit" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "commit"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType v3Manager.ty) go!"outDbPath"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))) (Val #()))
+  (Let "$a2" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef v3Manager.ty go!"initialMmapSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType v3Manager.ty)))) (Var "s"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.WithMmapSize []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BackendConfigOption.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BackendConfigOption.ty (Var "$sl0")))])))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.NewDefaultBackend []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "be" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty go!"BatchTx"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty))) (Var "be"))) (Val #()))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "commit"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "term"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.cindex.UpdateConsistentIndexForce []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty))) (Var "be")))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty))) (Pair (Var "be") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
+
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.crypto.sha256, pkg_id.fmt, pkg_id.io, pkg_id.os, pkg_id.path.filepath, pkg_id.reflect, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.client.v3.snapshot, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership, pkg_id.go_etcd_io.etcd.server.v3.storage.backend, pkg_id.go_etcd_io.etcd.server.v3.storage.schema]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.crypto.sha256, pkg_id.fmt, pkg_id.io, pkg_id.os, pkg_id.path.filepath, pkg_id.reflect, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.client.v3.snapshot, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex, pkg_id.go_etcd_io.etcd.server.v3.storage.backend, pkg_id.go_etcd_io.etcd.server.v3.storage.schema]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -557,6 +600,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -594,6 +638,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.go_etcd_io.etcd.client.v3.snapshot.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.cindex.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -677,6 +723,7 @@ class v3Manager.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   ptr_copyAndVerifyDB_unfold : MethodUnfold (go.GoType.PointerType v3Manager.ty) go!"copyAndVerifyDB" v3Manager.copyAndVerifyDB.impl
   ptr_outDbPath_unfold : MethodUnfold (go.GoType.PointerType v3Manager.ty) go!"outDbPath" v3Manager.outDbPath.impl
   ptr_saveDB_unfold : MethodUnfold (go.GoType.PointerType v3Manager.ty) go!"saveDB" v3Manager.saveDB.impl
+  ptr_updateCIndex_unfold : MethodUnfold (go.GoType.PointerType v3Manager.ty) go!"updateCIndex" v3Manager.updateCIndex.impl
 
 attribute [instance] v3Manager.TypeAssumptions.type_repr
   v3Manager.TypeAssumptions.underlying
@@ -702,6 +749,7 @@ attribute [instance] v3Manager.TypeAssumptions.type_repr
   v3Manager.TypeAssumptions.ptr_copyAndVerifyDB_unfold
   v3Manager.TypeAssumptions.ptr_outDbPath_unfold
   v3Manager.TypeAssumptions.ptr_saveDB_unfold
+  v3Manager.TypeAssumptions.ptr_updateCIndex_unfold
 
 opaque Status.nonempty_type : NonemptyType.{0}
 def Status : Type := Status.nonempty_type.type
@@ -759,6 +807,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_clientv3_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions
   import_snapshot_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.snapshot.Assumptions
   import_membership_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions
+  import_cindex_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions
   import_backend_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Assumptions
   import_schema_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.schema.Assumptions
 
@@ -779,6 +828,7 @@ attribute [instance] Assumptions.Manager_instance
   Assumptions.import_clientv3_Assumption
   Assumptions.import_snapshot_Assumption
   Assumptions.import_membership_Assumption
+  Assumptions.import_cindex_Assumption
   Assumptions.import_backend_Assumption
   Assumptions.import_schema_Assumption
 
