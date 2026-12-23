@@ -2054,7 +2054,7 @@ def pbPutResponse : ProtoMsg GF where
   send := putRespSend
   recv l _ := iprop(⌜l ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  recvOwn := client.putRespMsgK
+  recvOwn := fun l m => iprop(client.putRespMsgK l m ∧ (|={⊤}=> putRespSend l m))
   blank l := iprop(l ↦ (zero_val etcdserverpb.PutResponse))
   own l := iprop(∃ v : etcdserverpb.PutResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
@@ -2072,7 +2072,7 @@ def pbRangeResponse : ProtoMsg GF where
   send := rangeRespSend
   recv := rangeRespRecv
   recv_persistent _ _ := inferInstance
-  recvOwn := rangeRespKvsOwn
+  recvOwn := fun l m => iprop(rangeRespKvsOwn l m ∧ (|={⊤}=> rangeRespSend l m))
   blank l := iprop(l ↦ (zero_val etcdserverpb.RangeResponse))
   own l := iprop(∃ v : etcdserverpb.RangeResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
@@ -2104,7 +2104,7 @@ def pbDeleteRangeResponse : ProtoMsg GF where
   send := delRespSend
   recv l _ := iprop(⌜l ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  recvOwn := client.delRespMsgK
+  recvOwn := fun l m => iprop(client.delRespMsgK l m ∧ (|={⊤}=> delRespSend l m))
   blank l := iprop(l ↦ (zero_val etcdserverpb.DeleteRangeResponse))
   own l := iprop(∃ v : etcdserverpb.DeleteRangeResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
@@ -2162,7 +2162,7 @@ def pbTxnResponse : ProtoMsg GF where
   send := txnRespSend
   recv l _ := iprop(⌜l ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  recvOwn := client.txnRespMsgK
+  recvOwn := fun l m => iprop(client.txnRespMsgK l m ∧ (|={⊤}=> txnRespSend l m))
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnResponse))
   own l := iprop(∃ v : etcdserverpb.TxnResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
@@ -2253,7 +2253,7 @@ def pbCompactionResponse : ProtoMsg GF where
   M := CompactRespM
   tree := compactRespTree
   send := compactRespSend
-  recv := compactRespMsg
+  recv := compactRespSend
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.CompactionResponse))
   own l := iprop(∃ v : etcdserverpb.CompactionResponse, l ↦ v)

@@ -2,11 +2,11 @@
 or be frozen for forwarding. The registered response model is unchanged. -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.RangeReplyLinked
+public import Proof.go_etcd_io.etcd.client.v3.Forward.RangeReply
 
 @[expose] public section
 noncomputable section
-namespace Perennial.EtcdGrove.grpcproxy
+namespace Perennial.EtcdGrove.Forward
 open Iris Iris.BI Iris.ProofMode EtcdPb go_etcd_io.etcd.api.v3
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -19,7 +19,7 @@ def proxyDeleteRangeResponseT : ProtoMsgT GF :=
 
 theorem proxyDeleteRangeResponseT_repSat :
     (proxyDeleteRangeResponseT (GF := GF)).RepSat := by
-  obtain ⟨hb, ho, hn, -⟩ := pbDeleteRangeResponseT_repSat (GF := GF)
+  obtain ⟨hb, ho, hn, -⟩ := pbDeleteRangeResponseLocalT_repSat (GF := GF)
   refine ⟨hb, ho, hn, ?_⟩
   intro ls l m
   simp only [proxyDeleteRangeResponseT, pbDeleteRangeResponse]
@@ -91,4 +91,4 @@ theorem proxyDeleteRangeResponseT_repSat :
   ipureintro
   exact ⟨by simp only [delRespToM, wireKvs_model]; rfl, rfl⟩
 
-end Perennial.EtcdGrove.grpcproxy
+end Perennial.EtcdGrove.Forward

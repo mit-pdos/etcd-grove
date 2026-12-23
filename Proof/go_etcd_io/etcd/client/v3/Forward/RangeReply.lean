@@ -2,12 +2,12 @@
    freeze them for forwarding. This candidate leaves registration unchanged. -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.PutReplyLinked
+public import Proof.go_etcd_io.etcd.client.v3.Forward.PutReply
 public import Proof.go_etcd_io.etcd.client.v3.RespCodecBase
 
 @[expose] public section
 noncomputable section
-namespace Perennial.EtcdGrove.grpcproxy
+namespace Perennial.EtcdGrove.Forward
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3
 open EtcdPb (kvRoC rangeRespRoC rangeRespSubs optHdr RangeRespC)
@@ -56,7 +56,7 @@ def proxyRangeResponseT : ProtoMsgT GF :=
 
 theorem proxyRangeResponseT_repSat :
     (proxyRangeResponseT (GF := GF)).RepSat := by
-  obtain ⟨hb, ho, hn, -⟩ := pbRangeResponseT_repSat (GF := GF)
+  obtain ⟨hb, ho, hn, -⟩ := pbRangeResponseLocalT_repSat (GF := GF)
   refine ⟨hb, ho, hn, ?_⟩
   intro ls l m
   simp only [proxyRangeResponseT, pbRangeResponse]
@@ -131,4 +131,4 @@ theorem proxyRangeResponseT_repSat :
     · ipureintro
       exact ⟨by simp only [rangeRespToM, wireKvs_model]; rfl, rfl⟩
 
-end Perennial.EtcdGrove.grpcproxy
+end Perennial.EtcdGrove.Forward

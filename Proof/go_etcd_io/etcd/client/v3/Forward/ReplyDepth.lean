@@ -5,7 +5,7 @@ module
 public import Proof.go_etcd_io.etcd.client.v3.TxnRespCodec
 
 @[expose] public section
-namespace Perennial.EtcdGrove.grpcproxy
+namespace Perennial.EtcdGrove.Forward
 open EtcdPb
 
 mutual
@@ -47,4 +47,4 @@ theorem replyDepth (t u : TxnRespC) (ht : txnRespOkM t) (hu : txnRespOkM u)
     (he : txnRespToM t = txnRespToM u) : txnRespDepth t = txnRespDepth u := by
   rw [replyDepth_model t ht, replyDepth_model u hu, he]
 
-end Perennial.EtcdGrove.grpcproxy
+end Perennial.EtcdGrove.Forward
