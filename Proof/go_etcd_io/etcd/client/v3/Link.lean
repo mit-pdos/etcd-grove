@@ -216,7 +216,6 @@ public import Proof.google_golang_org.grpc.status.FromError
 public import Proof.go_etcd_io.etcd.client.v3.streamKeyFromCtx
 public import Proof.strings.SplitN
 public import Proof.strings.ToLower
-public import Perennial.Proof.time.Link
 public import Proof.go_etcd_io.etcd.client.v3.toLeaseTimeToLiveRequest
 public import Proof.go_etcd_io.etcd.client.v3.txn__Commit
 public import Proof.go_etcd_io.etcd.client.v3.txn__Else
@@ -555,10 +554,6 @@ theorem context.wp_TODO :
 theorem v3.retryKVClient.wp_RangeStream :
     EtcdGrove.retryKVClient.RangeStream.spec (GF := GF) (hG := hG) :=
   EtcdGrove.retryKVClient.RangeStream.wp_proof
-
-theorem time.Time.wp_IsZero :
-    EtcdGrove.time.Time.IsZero.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Time.IsZero.wp_proof
 
 theorem zap.wp_Int' :
     EtcdGrove.zap.Int'.spec (GF := GF) (hG := hG) :=
@@ -1489,7 +1484,7 @@ theorem v3.watchGRPCStream.wp_serveWatchClient [go_etcd_io.etcd.server.v3.etcdse
 
 theorem v3.watchGRPCStream.wp_startBufWait [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watchGRPCStream.startBufWait.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.watchGRPCStream.startBufWait.wp_proof time.Time.wp_IsZero
+  EtcdGrove.watchGRPCStream.startBufWait.wp_proof _root_.Perennial.time.Time.wp_IsZero
 
 theorem v3.watcherStream.wp_resetBufWait [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watcherStream.resetBufWait.spec (GF := GF) (hG := hG) :=
@@ -1497,7 +1492,7 @@ theorem v3.watcherStream.wp_resetBufWait [go_etcd_io.etcd.server.v3.etcdserver.a
 
 theorem v3.watchGRPCStream.wp_recordBufWait [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watchGRPCStream.recordBufWait.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.watchGRPCStream.recordBufWait.wp_proof time.Time.wp_IsZero v3.blockLogger.wp_recordWait v3.watcherStream.wp_resetBufWait
+  EtcdGrove.watchGRPCStream.recordBufWait.wp_proof _root_.Perennial.time.Time.wp_IsZero v3.blockLogger.wp_recordWait v3.watcherStream.wp_resetBufWait
 
 theorem v3.watchGRPCStream.wp_serveSubstream [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watchGRPCStream.serveSubstream.spec (GF := GF) (hG := hG) :=

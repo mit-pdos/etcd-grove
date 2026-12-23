@@ -166,26 +166,6 @@ theorem udpFD.wp_proof (id : w64) (Φ : val → IProp GF) :
   ipureintro
   exact ⟨rfl, rfl, rfl, rfl⟩
 
-/-- `(*UDPConn).ok()` (`conn`'s, promoted) on a `UDPConn` holding a non-nil `fd`: `true`. -/
-theorem wp_UDPConn_ok (c fd : Loc) (hfd : fd ≠ null) (Φ : val → IProp GF) :
-    (c ↦□ (UDPConn.mk (conn.mk fd)) : IProp GF) -∗ Φ #true -∗
-    WP (App (Val #(methods (go.GoType.PointerType UDPConn.ty) go!"ok" #c)) (Val #())) {{ Φ }} := by
-  iintro #Hc HΦ
-  ihave #Hc2 := Hc
-  iStructNamed Hc2
-  ihave %hcn := typedPointsto_not_null _ _ _ $$ conn
-  iStructNamed conn
-  wp_method_call
-  (try wp_auto)
-  wp_method_call; wp_call
-  wp_auto
-  (try rw [show (!decide (structFieldRef UDPConn go!"conn" c = null)) = true by simp [hcn]])
-  (try wp_auto)
-  (try rw [show (!decide (fd = null)) = true by simp [hfd]])
-  (try simp only [hfd, decide_false, Bool.not_false])
-  (try wp_auto)
-  iexact HΦ
-
 /-- `(*UDPAddr).opAddr()` on a non-nil `*UDPAddr`: the address as an `Addr`. -/
 theorem UDPAddr.opAddr.wp_proof (p : Loc) (hp : p ≠ null) (Φ : val → IProp GF) :
     Φ #(interface.mkOk (go.GoType.PointerType UDPAddr.ty) #p) -∗

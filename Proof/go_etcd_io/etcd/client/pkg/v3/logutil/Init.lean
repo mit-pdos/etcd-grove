@@ -104,6 +104,9 @@ theorem EtcdGrove.logutil_wp_NewAtomicLevelAt (hStore : _root_.Perennial.sync.at
   wp_method_call
   wp_call
   wp_auto
+  wp_method_call
+  wp_call
+  wp_auto
   wp_apply_core hStore $$ [] [-]
   · iPkgInit
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
