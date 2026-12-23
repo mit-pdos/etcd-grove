@@ -66593,6 +66593,21 @@ bucket the ordinary contract suffices.
 TrimSessionLinked proves the resources for the lock and deferred unlock
 under these membership assumptions. The general API, workloads and
 trusted declarations are unchanged. The schema method itself is separate.
+
+### 2026-12-23 — Backup membership trim for one voter (#102 item 2)
+
+The translated schema method now has a linked proof in
+`TrimMembershipLinked`. It starts with one ID in members and none in
+members_removed. The callback deletes the member, parses the original
+key and logs the ID while the transaction still owns the bytes. The
+second visitor never runs. The deferred unlock returns the open backend
+share and both empty membership buckets. This is a statement about the
+batch view. It does not claim that the batch has already reached disk.
+
+The proof uses the existing API for locking outside apply. It neither
+requires nor establishes safe iteration after arbitrary cursor mutation
+on a multi-member bucket. No backup workload or SCW changes here.
+
 ### 2026-12-23 — Restore checksum input (#102 item 2)
 
 SnapshotHashLinked proves io.Copy from the rewound database file to a
@@ -66621,3 +66636,20 @@ An error during save cannot create an EOF receipt. The reader can recover
 the exact saved bytes without joining the goroutine. A complete restore
 still requires evidence of the trailer. The generated client loop and
 the workload are separate work. No trust change.
+
+### 2026-12-23, #102 item 2, backend lookup and restore trailer
+
+SnapshotAccessLinked instantiates the two lookups with EtcdServer.Backend.
+A named reader and a share of the current backend identify the same
+database across calls. The share also identifies the write budget that
+can pay for one forced commit. The metadata reader follows from the
+published backend facts. The admin check can borrow its reader from
+srvRdCall. Access can be borrowed while holding srvBeOwn. This leaves
+open how a concurrent handler obtains its own share during replacement.
+
+SnapshotTrailerLinked proves the buffer contents and new offset for
+the single read into a fresh checksum buffer. The file model permits a
+successful short read. The bytes after the prefix stay zero, so agreement
+with the expected digest then requires the omitted bytes to be zero.
+Neither the checksum implementation nor comparison is assumed correct
+by these lemmas. No registration, workload or trusted change.
