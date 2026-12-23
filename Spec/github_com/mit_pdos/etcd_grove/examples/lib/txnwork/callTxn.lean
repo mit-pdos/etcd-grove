@@ -3,7 +3,7 @@
 `callTxn(cli, in)` (txnwork.go): `in`'s top transaction, its nested ones at every depth (`opsOf`), sent
 through a KV client of `γ` (`kvCli`) as `cli.Txn(ctx).If(..).Then(..).Else(..).Commit()` in a context with
 the request timeout; the request `txW m` (`txnWireOf (txnOfIn m)`, `TxnCallDefs.lean`) within protobuf's
-depth and, if the handler's check accepts it, of the nested shape (`txn.Commit.spec`'s premise), fitting a
+depth and, if the handler's check accepts it and it is read-only, within the model (`txn.Commit.spec`'s premise), fitting a
 gRPC message, its operations and comparisons ones `Gen` draws (`ChkOk`), with the caller's update of
 `γ`'s state (`txnUpd`: none if the handler's check refuses the request). Its output: an unknown
 outcome's (`errOutM`); `Fail 1` with the update fired at a state where etcd's apply refuses it
@@ -41,7 +41,7 @@ abbrev callTxn.spec : Prop :=
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   ChkOk m → txnDepthOk (txW m) →
   (txnRefusal (txW m) = none →
-    txnNestOk (txW m) ∧ (txn.txnReadonly (txW m) = true → txnModelIn (txW m))) →
+    (txn.txnReadonly (txW m) = true → txnModelIn (txW m))) →
   txnSizeOk (txW m) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗

@@ -25,7 +25,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- `t.Commit()` on a builder at `b` made from a `*kv` of etcd's KV `γ` (`txnKvIs`, `isKv`, D44): the
 request `&pb.TxnRequest{Compare: cmps, Success: sus, Failure: fas}` (the transaction
 `txnWireOf b.model` on the wire, within protobuf's recursion limit, `txnDepthOk`; if the handler's check
-accepts it, of the nested shape, `txnNestOk`, and if read-only within the txn package's model: the view's
+accepts it, if read-only within the txn package's model: the view's
 premise, `etcdTxnSpecV`; until 2026-12-06 of plain operations within the model, `notes/txn-nested.md`,
 Q2 lifted) through the
 `*kv`'s retry client's `Txn`, with the client's call options, with the caller's update of `γ`'s
@@ -61,12 +61,11 @@ abbrev txn.Commit.spec : Prop :=
     (Q : KVState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt txn_ptr addr ctx ctx_desc b ∗ txnKvIs txn_ptr kv ∗ isKvW kv γ wl dup ∗
       ⌜txnDepthOk (txnWireOf b.model) ∧ (txnRefusal (txnWireOf b.model) = none →
-        txnNestOk (txnWireOf b.model) ∧
         (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))⌝ ∗
       ⌜txn.txnReadonly (txnWireOf b.model) = false → KVOp.inWO wl (.txn (txnWireOf b.model))⌝ ∗
       (⌜txnRefusal (txnWireOf b.model) ≠ none⌝ ∨
       □?dup (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ Q = fun _ => iprop(True)⌝ ∨
-        (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ txn.txnSerializable (txnWireOf b.model) = false⌝ ∗
+        (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ txn.txnServedLocally (txnWireOf b.model) = false⌝ ∗
           □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlainK (txnWireOf b.model)⌝ ∗
@@ -83,7 +82,7 @@ abbrev txn.Commit.spec : Prop :=
       (Val #()))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState), txnRespMsg resp m ∗
         (if txn.txnReadonly (txnWireOf b.model) then
-          (if txn.txnSerializable (txnWireOf b.model) then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+          (if txn.txnServedLocally (txnWireOf b.model) then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
         ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).1 ∧
           opRespsRel false ((txnWireOf b.model).branch m.succeeded) (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.2 m.resps ∧
           m.hdr.revision = W64 ((if txn.txnReadonly (txnWireOf b.model) then σ.rev else

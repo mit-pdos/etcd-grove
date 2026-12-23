@@ -34,7 +34,7 @@ axiom pbPutRequestT_reg 1585971696848373244
 axiom pbPutResponseT_reg 4252572750464588996
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 6329640469136831618
-axiom pbTxnRequestT_reg 11291060553934770918
+axiom pbTxnRequestT_reg 2279688085920271262
 axiom pbTxnResponseT_reg 1762389727721305260
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom rand.Float64.implOk 7655886293047999035

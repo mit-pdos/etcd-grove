@@ -151,7 +151,7 @@ theorem txn_Commit_stW [HasExt reflectExt] (tp : Loc)
   · -- read-only
     simp only [Bool.false_eq_true, ↓reduceIte]
     simp only [hwr, Bool.not_false] at hro
-    have hser := txnSerializable_txnOf cs t e hne
+    have hser := txnServedLocally_txnOf cs t e hne
     have hm : ∀ (k : Nat) (x : client.SrvAt GF), ms[k]? = some x →
         iprop(⌜Q = fun _ => iprop(True)⌝ ∨ kvReadAu x.γr.kv Q) ⊢
         client.txnUpdAt x.γr x.γr (txnWireOf b.model) Q :=

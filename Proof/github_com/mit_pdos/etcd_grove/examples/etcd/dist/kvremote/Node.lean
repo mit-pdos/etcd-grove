@@ -201,7 +201,7 @@ theorem Node.wp_proofT (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     · ------------------------------------------------------------------------------------------
       -- a read: the persistent read update
       have hrd' : x.1.kind = W64 0 ∨ (x.1.kind = W64 3 ∧ txn.txnReadonly (txW x.1) = true ∧
-          txn.txnSerializable (txW x.1) = false) := by
+          txn.txnServedLocally (txW x.1) = false) := by
         rcases hrd with h | ⟨hk, hro⟩
         · exact Or.inl h
         · exact Or.inr ⟨hk, hro, (genIn_txn x.1 hg hk).2.2.2.2.1⟩

@@ -1,18 +1,16 @@
 /-
 **What `checkIntervals` is for**, proved (unit 1 of the request path): a branch `ops` of a
 transaction that passes the gRPC layer's checks — `checkRequestOp` (`opsCheck n ops = none`: every
-put and delete has a non-empty key, at any depth) and `checkIntervals` (`intervalsOk`) — with no
-nested put that a later sibling nested transaction deletes (`ReqOp.siblingSafeL`), run by the server at any state (`txn.srvOps`, whatever
-its comparisons choose), puts distinct keys none of which it deletes: the condition of the txn
+put and delete has a non-empty key, at any depth) and `checkIntervals` (`intervalsOk`) — run by the
+server at any state (`txn.srvOps`, whatever its comparisons choose), puts distinct keys none of which it deletes: the condition of the txn
 package's `keys_nodup_iff_check`, hence `NoDupKeysPerRev` of the transaction's revision
 (`check_gives_nodup`). Lean-first (no Rocq counterpart).
 
-**The sibling exclusion is a finding of the code**, not of the proof; without it the statement is
-false: `checkIntervals` checks a nested transaction's puts against the deletes of its level and
-of the siblings *before* it, not after (`issues/etcd-txn-check-intervals-sibling.md`). From-key
-deletes need no exclusion: the verified fork carries etcd-io/etcd#22395, and `delIvl` reads a
-from-key delete (range end `"\x00"`) as `[k, +∞)` (the original code's empty interval:
-`issues/etcd-txn-delete-then-ignore-put.md`).
+**Two fixes of the fork make it true**: the reverse loop (`revOk`), which checks a nested
+transaction's puts against the deletes of the siblings after it (upstream checks those before it only:
+`issues/etcd-txn-check-intervals-sibling.md`; until stage 2 of the 2026-12-05 ledger entry a premise here,
+`siblingSafeL`), and etcd-io/etcd#22395, by which `delIvl` reads a from-key delete (range end `"\x00"`) as
+`[k, +∞)` (the original code's empty interval: `issues/etcd-txn-delete-then-ignore-put.md`).
 
 **The keys' check is needed too**: unit 0's statement without it (`intervalsOkNoKeysStmt`) is
 false (`intervalsOkNoKeysStmt_false`): `checkIntervals`' affine order reads the
@@ -276,54 +274,6 @@ theorem keysNEL_of_check : ∀ (us : List ReqOp) (n : Int), opsCheck n us = none
       exact ⟨keysNE_of_check u n h1, keysNEL_of_check us n h⟩
 end
 
-mutual
-theorem RunOp.sub : ∀ (u : ReqOp) (P : List GoString) (D : List OpFull), RunOp u P D →
-    (∀ k ∈ P, k ∈ u.allPuts) ∧ ∀ o ∈ D, delIvl o ∈ u.allDels
-  | .range _, P, D, h => by
-    simp only [RunOp] at h; obtain ⟨rfl, rfl⟩ := h; simp
-  | .put o, P, D, h => by
-    simp only [RunOp] at h; obtain ⟨rfl, rfl⟩ := h; simp [ReqOp.allPuts]
-  | .delete o, P, D, h => by
-    simp only [RunOp] at h; obtain ⟨rfl, rfl⟩ := h; simp [ReqOp.allDels]
-  | .txn cs ts es, P, D, h => by
-    simp only [RunOp] at h
-    simp only [ReqOp.allPuts, ReqOp.allDels, List.mem_append]
-    rcases h with h | h
-    · have := RunL.sub ts P D h
-      exact ⟨fun k hk => Or.inl (this.1 k hk), fun o ho => Or.inl (this.2 o ho)⟩
-    · have := RunL.sub es P D h
-      exact ⟨fun k hk => Or.inr (this.1 k hk), fun o ho => Or.inr (this.2 o ho)⟩
-  | .empty, _, _, h => by simp [RunOp] at h
-
-theorem RunL.sub : ∀ (us : List ReqOp) (P : List GoString) (D : List OpFull), RunL us P D →
-    (∀ k ∈ P, k ∈ ReqOp.allPutsL us) ∧ ∀ o ∈ D, delIvl o ∈ ReqOp.allDelsL us
-  | [], P, D, h => by
-    simp only [RunL] at h; obtain ⟨rfl, rfl⟩ := h; simp
-  | u :: us, P, D, h => by
-    simp only [RunL] at h
-    obtain ⟨P1, D1, P2, D2, rfl, rfl, h1, h2⟩ := h
-    have a := RunOp.sub u P1 D1 h1
-    have b := RunL.sub us P2 D2 h2
-    simp only [ReqOp.allPutsL, ReqOp.allDelsL, List.mem_append]
-    refine ⟨fun k hk => ?_, fun o ho => ?_⟩
-    · rcases hk with hk | hk
-      · exact Or.inl (a.1 k hk)
-      · exact Or.inr (b.1 k hk)
-    · rcases ho with ho | ho
-      · exact Or.inl (a.2 o ho)
-      · exact Or.inr (b.2 o ho)
-end
-
-theorem mem_allDelsL {x : adt.IvlS} : ∀ {us : List ReqOp}, x ∈ ReqOp.allDelsL us →
-    ∃ v ∈ us, x ∈ v.allDels
-  | [], h => by simp [ReqOp.allDelsL] at h
-  | u :: us, h => by
-    simp only [ReqOp.allDelsL, List.mem_append] at h
-    rcases h with h | h
-    · exact ⟨u, by simp, h⟩
-    · obtain ⟨v, hv, hx⟩ := mem_allDelsL h
-      exact ⟨v, by simp [hv], hx⟩
-
 /-! ## A server run is a run -/
 
 theorem putKeysOf_append (a b : List mvcc.Change) :
@@ -454,6 +404,23 @@ theorem nestFold_mono : ∀ (nest : List NestRes) (p0 pend : List GoString) (d0 
       have b := nestFold_mono nest p1 pend d1 dend h
       exact ⟨fun k hk => b.1 k (a.1 k hk), fun x hx => b.2 x (a.2.1 x hx)⟩
 
+/-- One nested transaction's step of the reverse loop, when it passes: its puts hit no delete of
+the nested transactions after it, and its deletes join them. -/
+theorem revStep_spec {r : NestRes} {x : Option (List adt.IvlS)} {l' : List adt.IvlS}
+    (h : revStep r x = some l') :
+    ∃ l, x = some l ∧ (∀ k ∈ r.putsThen, hits l k = false) ∧ (∀ k ∈ r.putsElse, hits l k = false) ∧
+      (∀ y ∈ l, y ∈ l') ∧ (∀ y ∈ unionSel r.delsThen, y ∈ l') ∧ (∀ y ∈ unionSel r.delsElse, y ∈ l') := by
+  cases x with
+  | none => simp [revStep] at h
+  | some l =>
+    simp only [revStep] at h
+    split at h
+    · cases h
+    rename_i hk
+    simp only [Option.some.injEq] at h; subst h
+    simp only [Bool.or_eq_true, List.any_eq_true, not_or, not_exists, not_and, Bool.not_eq_true] at hk
+    exact ⟨l, rfl, hk.1, hk.2, fun y hy => by simp [hy], fun y hy => by simp [hy], fun y hy => by simp [hy]⟩
+
 /-- The level's puts' loop, when it passes. -/
 theorem putFold_spec : ∀ (L : List GoString) (p puts : List GoString) (d ds : List adt.IvlS),
     L.foldl putStep (some (p, d)) = some (puts, ds) →
@@ -489,34 +456,36 @@ def Good (P : List GoString) (D : List OpFull) (puts : List GoString) (ds : List
 /-- Every run of the operations `ops` passing the check is `Good`. -/
 def GoodAll (ops : List ReqOp) : Prop :=
   ∀ puts ds, ivCheck ops = some (puts, ds) →
-    ReqOp.siblingSafeL ops → ReqOp.keysNEL ops → ∀ P D, RunL ops P D → Good P D puts ds
+    ReqOp.keysNEL ops → ∀ P D, RunL ops P D → Good P D puts ds
 
 set_option linter.unusedVariables false in
 /-- **One level** of `checkIntervals`, from the operation `ops` on (a suffix of the level): the
-nested transactions' loop from `(p0, d0)` to `(pend, dend)`, the level's puts checked against
-the latter, the level's deletes in `d0`; the nested transactions' branches `GoodAll`. -/
+nested transactions' loop from `(p0, d0)` to `(pend, dend)`, the reverse loop to `later`, the
+level's puts checked against `dend`, the level's deletes in `d0`; the nested transactions' branches
+`GoodAll`. -/
 theorem level : ∀ (ops : List ReqOp)
     (hnest : ∀ u ∈ ops, ∀ cs ts es, u = .txn cs ts es → GoodAll ts ∧ GoodAll es)
-    (hsib : ReqOp.siblingSafeL ops) (hkn : ReqOp.keysNEL ops)
+    (hkn : ReqOp.keysNEL ops)
     (p0 pend : List GoString) (d0 dend : List adt.IvlS) (nest : List NestRes)
     (hn : ivNest ops = some nest) (hfold : nest.foldl nestStep (some (p0, d0)) = some (pend, dend))
+    (later : List adt.IvlS) (hrev : nest.foldr revStep (some []) = some later)
     (hLP : ∀ k ∈ levelPuts ops, k ∉ pend ∧ hits dend k = false) (hLPnd : (levelPuts ops).Nodup)
     (hLD : ∀ x ∈ levelDels ops, x ∈ d0) (P : List GoString) (D : List OpFull),
     RunL ops P D →
     P.Nodup ∧ (∀ k ∈ P, k ∈ pend ∨ k ∈ levelPuts ops) ∧ (∀ k ∈ P, k ∉ p0) ∧
       (∀ k ∈ P, hits d0 k = false) ∧ (∀ o ∈ D, delIvl o ∈ dend) ∧
-      (∀ k ∈ P, ∀ o ∈ D, hits [delIvl o] k = false) ∧ (∀ k ∈ P, k ≠ []) ∧ (∀ o ∈ D, o.key ≠ [])
-  | [], _, _, _, p0, pend, d0, dend, nest, hn, hfold, _, _, _, P, D, hrun => by
+      (∀ k ∈ P, ∀ o ∈ D, hits [delIvl o] k = false) ∧ (∀ k ∈ P, k ≠ []) ∧ (∀ o ∈ D, o.key ≠ []) ∧
+      (∀ o ∈ D, delIvl o ∈ levelDels ops ∨ delIvl o ∈ later)
+  | [], _, _, p0, pend, d0, dend, nest, hn, hfold, _, _, _, _, _, P, D, hrun => by
     simp only [ivNest, Option.some.injEq] at hn; subst hn
     simp only [List.foldl_nil, Option.some.injEq, Prod.mk.injEq] at hfold
     obtain ⟨rfl, rfl⟩ := hfold
     simp only [RunL] at hrun; obtain ⟨rfl, rfl⟩ := hrun
     simp
-  | u :: rest, hnest, hsib, hkn, p0, pend, d0, dend, nest, hn, hfold, hLP, hLPnd, hLD,
+  | u :: rest, hnest, hkn, p0, pend, d0, dend, nest, hn, hfold, later, hrev, hLP, hLPnd, hLD,
       P, D, hrun => by
     simp only [RunL] at hrun
     obtain ⟨P1, D1, P2, D2, rfl, rfl, h1, h2⟩ := hrun
-    simp only [ReqOp.siblingSafeL] at hsib
     simp only [ReqOp.keysNEL] at hkn
     have hnest' : ∀ v ∈ rest, ∀ cs ts es, v = .txn cs ts es → GoodAll ts ∧ GoodAll es :=
       fun v hv => hnest v (by simp [hv])
@@ -525,27 +494,27 @@ theorem level : ∀ (ops : List ReqOp)
     | range o =>
       simp only [RunOp] at h1; obtain ⟨rfl, rfl⟩ := h1
       simp only [ivNest] at hn
-      have ih := level rest hnest' hsib.2.2 hkn.2 p0 pend d0 dend nest hn hfold
+      have ih := level rest hnest' hkn.2 p0 pend d0 dend nest hn hfold later hrev
         (by simpa [levelPuts] using hLP) (by simpa [levelPuts] using hLPnd)
         (by simpa [levelDels] using hLD) P2 D2 h2
-      simpa [levelPuts] using ih
+      simpa [levelPuts, levelDels] using ih
     | empty => simp [RunOp] at h1
     | put o =>
       simp only [RunOp] at h1; obtain ⟨rfl, rfl⟩ := h1
       simp only [ivNest] at hn
       simp only [levelPuts, List.mem_cons, List.nodup_cons, forall_eq_or_imp] at hLP hLPnd
-      have ih := level rest hnest' hsib.2.2 hkn.2 p0 pend d0 dend nest hn hfold
+      have ih := level rest hnest' hkn.2 p0 pend d0 dend nest hn hfold later hrev
         hLP.2 hLPnd.2 (by simpa [levelDels] using hLD) P2 D2 h2
-      obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8⟩ := ih
+      obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8, i9⟩ := ih
       have hko : o.key ∉ P2 := fun hk => by
         rcases i2 _ hk with h | h
         · exact hLP.1.1 h
         · exact hLPnd.1 h
       simp only [List.singleton_append, List.nil_append, List.nodup_cons, List.mem_cons,
-        forall_eq_or_imp, levelPuts]
+        forall_eq_or_imp, levelPuts, levelDels]
       refine ⟨⟨hko, i1⟩, ⟨by simp, fun k hk => ?_⟩,
         ⟨fun h => hLP.1.1 (hmono.1 _ h), i3⟩, ⟨hits_sub hmono.2 hLP.1.2, i4⟩, i5,
-        ⟨fun o' ho' => hits_single (i5 o' ho') hLP.1.2, i6⟩, ⟨hkn.1, i7⟩, i8⟩
+        ⟨fun o' ho' => hits_single (i5 o' ho') hLP.1.2, i6⟩, ⟨hkn.1, i7⟩, i8, i9⟩
       rcases i2 k hk with h | h
       · exact Or.inl h
       · exact Or.inr (Or.inr h)
@@ -553,20 +522,22 @@ theorem level : ∀ (ops : List ReqOp)
       simp only [RunOp] at h1; obtain ⟨rfl, rfl⟩ := h1
       simp only [ivNest] at hn
       simp only [levelDels, List.mem_cons, forall_eq_or_imp] at hLD
-      have ih := level rest hnest' hsib.2.2 hkn.2 p0 pend d0 dend nest hn hfold
+      have ih := level rest hnest' hkn.2 p0 pend d0 dend nest hn hfold later hrev
         (by simpa [levelPuts] using hLP) (by simpa [levelPuts] using hLPnd) hLD.2 P2 D2 h2
-      obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8⟩ := ih
+      obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8, i9⟩ := ih
       simp only [List.nil_append, List.singleton_append, List.mem_cons, forall_eq_or_imp,
-        levelPuts]
+        levelPuts, levelDels]
       refine ⟨i1, i2, i3, i4, ⟨hmono.2 _ hLD.1, i5⟩,
         fun k hk => ⟨hits_single hLD.1 (i4 k hk), i6 k hk⟩, i7,
-        ⟨hkn.1, i8⟩⟩
+        ⟨hkn.1, i8⟩, by simp, fun o' ho' => (i9 o' ho').imp Or.inr id⟩
     | txn cs ts es =>
       simp only [ivNest] at hn
       split at hn
       · rename_i pT dT pE dE nr hT hE hr
         simp only [Option.some.injEq] at hn; subst hn
         simp only [List.foldl_cons] at hfold
+        simp only [List.foldr_cons] at hrev
+        obtain ⟨later', hrev', c1, c2, c3, c4, c5⟩ := revStep_spec hrev
         cases hs : nestStep (some (p0, d0)) ⟨pT, dT, pE, dE⟩ with
         | none => rw [hs, nestFold_none] at hfold; cases hfold
         | some pd =>
@@ -574,31 +545,32 @@ theorem level : ∀ (ops : List ReqOp)
         rw [hs] at hfold
         obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8⟩ := nestStep_spec hs
         have hmono' := nestFold_mono nr p1 pend d1 dend hfold
-        have ih := level rest hnest' hsib.2.2 hkn.2 p1 pend d1 dend nr hr hfold
+        have ih := level rest hnest' hkn.2 p1 pend d1 dend nr hr hfold later' hrev'
           (by simpa [levelPuts] using hLP) (by simpa [levelPuts] using hLPnd)
           (fun x hx => a2 x (hLD x (by simpa [levelDels] using hx))) P2 D2 h2
-        obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8⟩ := ih
+        obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8, i9⟩ := ih
         obtain ⟨gT, gE⟩ := hnest _ (by simp) cs ts es rfl
-        simp only [ReqOp.siblingSafe] at hsib
         simp only [ReqOp.keysNE] at hkn
-        -- the branch run: `Good` against its own check, and its puts/deletes in the txn's
-        have hsub := RunOp.sub (.txn cs ts es) P1 D1 h1
-        obtain ⟨b1, b2, b3, b4, b5, b6, b7⟩ : P1.Nodup ∧ (∀ k ∈ P1, k ∈ p1) ∧
+        -- the branch run: `Good` against its own check, its puts in no later sibling's delete
+        obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9⟩ : P1.Nodup ∧ (∀ k ∈ P1, k ∈ p1) ∧
             (∀ k ∈ P1, k ∉ p0 ∧ hits d0 k = false) ∧ (∀ o ∈ D1, delIvl o ∈ d1) ∧
             (∀ k ∈ P1, ∀ o ∈ D1, hits [delIvl o] k = false) ∧ (∀ k ∈ P1, k ≠ []) ∧
-            (∀ o ∈ D1, o.key ≠ []) := by
+            (∀ o ∈ D1, o.key ≠ []) ∧ (∀ k ∈ P1, hits later' k = false) ∧
+            (∀ o ∈ D1, delIvl o ∈ later) := by
           simp only [RunOp] at h1
           rcases h1 with h1 | h1
           · obtain ⟨g1, g2, g3, g4, g5, g6⟩ :=
-              gT pT dT hT hsib.2.1.1 hkn.1.1 P1 D1 h1
+              gT pT dT hT hkn.1.1 P1 D1 h1
             exact ⟨g1, fun k hk => a3 k (g2 k hk), fun k hk => a7 k (g2 k hk),
-              fun o ho => a5 _ (unionSel_mem o _ (g6 o ho) (g3 o ho)), g4, g5, g6⟩
+              fun o ho => a5 _ (unionSel_mem o _ (g6 o ho) (g3 o ho)), g4, g5, g6,
+              fun k hk => c1 k (g2 k hk), fun o ho => c4 _ (unionSel_mem o _ (g6 o ho) (g3 o ho))⟩
           · obtain ⟨g1, g2, g3, g4, g5, g6⟩ :=
-              gE pE dE hE hsib.2.1.2 hkn.1.2 P1 D1 h1
+              gE pE dE hE hkn.1.2 P1 D1 h1
             refine ⟨g1, fun k hk => a4 k (g2 k hk), fun k hk => ⟨fun hp => ?_, (a8 k (g2 k hk)).2⟩,
-              fun o ho => a6 _ (unionSel_mem o _ (g6 o ho) (g3 o ho)), g4, g5, g6⟩
+              fun o ho => a6 _ (unionSel_mem o _ (g6 o ho) (g3 o ho)), g4, g5, g6,
+              fun k hk => c2 k (g2 k hk), fun o ho => c5 _ (unionSel_mem o _ (g6 o ho) (g3 o ho))⟩
             exact (a7 k ((a8 k (g2 k hk)).1 hp)).1 hp
-        refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+        refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
         · exact List.nodup_append.2 ⟨b1, i1, fun k hk k' hk' he => i3 k' hk' (he ▸ b2 k hk)⟩
         · intro k hk
           rcases List.mem_append.1 hk with hk | hk
@@ -619,11 +591,10 @@ theorem level : ∀ (ops : List ReqOp)
         · intro k hk o ho
           rcases List.mem_append.1 hk with hk | hk <;> rcases List.mem_append.1 ho with ho | ho
           · exact b5 k hk o ho
-          · -- a later sibling's delete: `siblingSafe`
-            obtain ⟨v, hv, hx⟩ := mem_allDelsL ((RunL.sub rest P2 D2 h2).2 o ho)
-            have hs := hsib.1 v hv
-            simp only [sibOk] at hs
-            exact hits_single hx (hs k (hsub.1 k hk))
+          · -- a delete of the level (all in `d0`), or of a later nested transaction (`revOk`)
+            rcases i9 o ho with h | h
+            · exact hits_single (hLD _ (by simpa [levelDels] using h)) (b3 k hk).2
+            · exact hits_single h (b8 k hk)
           · exact hits_single (b4 o ho) (i4 k hk)
           · exact i6 k hk o ho
         · intro k hk
@@ -634,13 +605,17 @@ theorem level : ∀ (ops : List ReqOp)
           rcases List.mem_append.1 ho with ho | ho
           · exact b7 o ho
           · exact i8 o ho
+        · intro o ho
+          rcases List.mem_append.1 ho with ho | ho
+          · exact Or.inr (b9 o ho)
+          · exact (i9 o ho).imp (fun h => by simpa [levelDels] using h) (c3 _)
       · cases hn
 
 /-- A level whose nested transactions' branches are `GoodAll` is `GoodAll`. -/
 theorem goodAll_of_nest (ops : List ReqOp)
     (hnest : ∀ u ∈ ops, ∀ cs ts es, u = .txn cs ts es → GoodAll ts ∧ GoodAll es) :
     GoodAll ops := by
-  intro puts ds hiv hsib hkn P D hrun
+  intro puts ds hiv hkn P D hrun
   unfold ivCheck at hiv
   cases hn : ivNest ops with
   | none => rw [hn] at hiv; cases hiv
@@ -648,6 +623,8 @@ theorem goodAll_of_nest (ops : List ReqOp)
   rw [hn] at hiv
   have hr : revOk nest = true := revOk_of_ivFinish hiv
   simp only [Option.bind_some, ivFinish, hr, ↓reduceIte] at hiv
+  unfold revOk at hr
+  obtain ⟨later, hrev⟩ := Option.isSome_iff_exists.1 hr
   cases hf : nest.foldl nestStep (some ([], levelDels ops)) with
   | none => rw [hf, putFold_none] at hiv; cases hiv
   | some pd =>
@@ -655,8 +632,8 @@ theorem goodAll_of_nest (ops : List ReqOp)
   rw [hf] at hiv
   obtain ⟨hds, hmem, hnd, hall⟩ := putFold_spec _ _ _ _ _ hiv
   subst hds
-  obtain ⟨i1, i2, -, -, i5, i6, i7, i8⟩ :=
-    level ops hnest hsib hkn [] pend (levelDels ops) ds nest hn hf hall hnd
+  obtain ⟨i1, i2, -, -, i5, i6, i7, i8, -⟩ :=
+    level ops hnest hkn [] pend (levelDels ops) ds nest hn hf later hrev hall hnd
       (fun _ h => h) P D hrun
   exact ⟨i1, fun k hk => (hmem k).2 (i2 k hk), i5, i6, i7, i8⟩
 
@@ -687,20 +664,17 @@ theorem goodAll : ∀ (n : Nat) (ops : List ReqOp), ReqOp.szL ops ≤ n → Good
       have := sz_le_szL hu; subst he; simp only [ReqOp.sz] at this
       exact ⟨goodAll n ts (by omega), goodAll n es (by omega)⟩)
 
-/-- **`check_gives_nodup`** (`intervalsOkCheckStmt`): see the file header. The exclusion
-`siblingSafeL` is a finding of the code (`issues/etcd-txn-check-intervals-sibling.md`): without it
-the statement is false. From-key deletes need none (etcd-io/etcd#22395: `delIvl` reads one as
-`[k, +∞)`). -/
+/-- **`check_gives_nodup`** (`intervalsOkCheckStmt`): see the file header. -/
 theorem check_gives_nodup (n : Int) (ops : List ReqOp) (tops : List TxnOp) (s0 s : List EtcdKv)
     (r : w64) (htx : ReqOp.toTxnOps ops = some tops) (hck : opsCheck n ops = none)
-    (hsib : ReqOp.siblingSafeL ops) (hiv : intervalsOk ops) :
+    (hiv : intervalsOk ops) :
     (txn.putKeysOf (txn.srvOps s0 r s tops).1).Nodup ∧
       ∀ k ∈ txn.putKeysOf (txn.srvOps s0 r s tops).1, k ∉ txn.delKeysOf (txn.srvOps s0 r s tops).1 := by
   obtain ⟨P, D, hrun, hp, hd⟩ := runL_of s0 r ops tops s htx
   unfold intervalsOk at hiv
   obtain ⟨⟨puts, ds⟩, hc⟩ := Option.isSome_iff_exists.1 hiv
   obtain ⟨g1, -, -, g4, g5, g6⟩ :=
-    goodAll _ ops (Nat.le_refl _) puts ds hc hsib (keysNEL_of_check ops n hck) P D hrun
+    goodAll _ ops (Nat.le_refl _) puts ds hc (keysNEL_of_check ops n hck) P D hrun
   rw [hp]
   refine ⟨g1, fun k hk hdel => ?_⟩
   obtain ⟨o, ho, hin⟩ := hd k hdel

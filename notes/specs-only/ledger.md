@@ -66518,6 +66518,34 @@ the current backend UnsafeForEach contract requires unchanged writer state
 from the visitor, while membership trimming deletes visited keys.
 No workload, trusted specification or registration changed.
 
+### 2026-12-23, stage 2 of the KV fixes: the premises the three bugs forced are dropped
+
+- **Spec.** Those the stage 1 entry of 2026-12-05 names: the KV handlers', server's and client's transaction specs
+  (`v3rpc.kvDepPre`/`kvDepPreL`, `EtcdServer__Txn`, `txn__Commit`, `txn__CommitO`, `TxnCommitOnDist`), `txn.GetOk`
+  and `txnGetsOk`, the client's `txnNestOk` and `txnModelIn`, `TxnModel.linearizable`; the spec plan's `rangeLimitZ`
+  (`etcdserver/txn/Api.lean`), `TxnReq.serializable` and `checkIntervals`.
+- **Defect.** They still exclude requests the fixed code serves correctly: an unsorted limited range with a non-key
+  sort target (`cutEarly`), a nested put that a later sibling deletes (`siblingSafeL`, which `checkIntervals` now
+  refuses itself), and they treat a transaction without operations as serializable though it is now linearizable.
+- **Evidence.** The fixes in the pinned fork (stage 1); `issues/etcd-range-sort-none-limit.md`,
+  `issues/etcd-txn-check-intervals-sibling.md`, `issues/etcd-txn-empty-serializable.md`.
+- **Proposed change.** (1) `GetOk` loses its conjunct `¬ cutEarly o`, and `OpNoCut`/`OpsNoCut`/`cutEarly` go;
+  (2) `txnServedLocally` in place of `txnSerializable` in the client and server specs, and `TxnModel.linearizable`
+  true of a transaction without operations; (3) `siblingSafeL` and the client's `txnSibSafeL` go; (4) the spec plan's
+  three statements follow. No axiom's own text changes; (1) reaches four axioms through `apply.rqOk`:
+  `EtcdServer.leaseTimeToLive.implOk`, `.implOk_peerProto`, `monitorClusterVersions.implOk`,
+  `monitorStorageVersion.implOk`.
+  The requirement snippet `ReqReadonlyKinds` (`examples/specreq/txn/helpers.go:16` before this change) required
+  `IsTxnSerializable` of a transaction without operations: wrong since stage 1, where the pinned code returns false
+  (`server/etcdserver/txn/txn.go:341` at 3a704941088), so it panicked when run. It now requires that such a
+  transaction is read-only and not served locally. No Go package imports it and it is not translated.
+  Follow-up, not in this change: the second conjunct of the client's `OpFull.getExact` (`cache/v3/InvEtcd.lean`: "not
+  sorted by a target other than the key with no order and a positive limit") comes from the same bug
+  (`issues/etcd-range-sort-none-limit.md`, fixed in the pinned fork) and is no longer needed. 85 linked results reach
+  it (none of the axioms does), 29 of them the cache's, whose contract on the KV it would strengthen.
+- **Decision.** The `GetOk` row, (1): OK coordinator-E, #101 7985756988. The example workloads' own exclusions are not
+  part of it.
+
 ### 2026-12-23, #102 item 2, restoring the copied bytes
 
 SnapshotCopyLinked proves the file operations in copyAndVerifyDB under
@@ -66701,6 +66729,19 @@ condition that the last frame reports zero remaining bytes. The copy proof
 does not establish that condition or treat an EOF as successful completion
 of the server handler. No workload, registration or trust change.
 
+### 2026-12-23, #102 item 2, preserve the dialed stream interceptor
+
+The Snapshot client passes retry options. With a positive limit the
+server-streaming path allocates a wrapper, even though the older contract
+only needed the direct call and the client-streaming rejection. Keep both
+contracts on the dialed interceptor. The new proof exposes the fresh
+wrapper's empty buffer, mutex and receive state and gives the caller the
+physical stream contract for reconnects. The older callers project their
+original contract.
+
+The package initializer now retains the stream retry limit it writes.
+NewMaintenance retains the logger field it sets. These are internal proof
+predicates. The public specs, workloads and registered methods are unchanged.
 ### 2026-12-23, #102 item 2, snapshot file operations
 
 SnapshotPartLinked and SnapshotPartCloseLinked cover creation of an absent
@@ -66746,3 +66787,16 @@ The proof takes explicit contracts for the hash implementation, comparison,
 Join and CreateDirAll. It assumes an existing parent, a fresh snapshot
 directory, error-free filesystem calls and checking enabled. The new package
 does not change a workload. Membership removal and WAL generation come later.
+### 2026-12-23, #102 item 2, SaveWithVersion
+
+The proof follows the generated Snapshot call through the single buffered
+request, including reconnects before the first response. Once the client
+has received a response it uses that physical stream. The success result
+identifies the new name, the synced bytes and the nonempty response list
+that supplied them. Rename does not sync the directory.
+
+This result uses one anonymous endpoint, a fresh logger, fresh destination
+and partial names, and error-free filesystem calls. The two stream model
+lookups are explicit parameters. No registry or workload has changed.
+The length test and a zero final remaining count together imply an accepted
+restore input. The length test alone cannot certify the last response.

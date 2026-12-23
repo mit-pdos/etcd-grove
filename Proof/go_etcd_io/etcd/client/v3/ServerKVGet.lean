@@ -16,7 +16,7 @@ linearizability. The reply's log is small by its receipt (`srvLogCert_logOk`, at
   `kv.Do` sends (`rangeWireOf o`) has the `Op`'s key, range, revision, limit, filters, flags; its
   sort fields are the `int32` values of the `Op`'s, the `Op`'s own for the values `getExact`
   allows, so the effective order and target are the `Op`'s.
-* **The server answers as the model says** (`wire_not_cutEarly`, `wire_fastKeysOnly`,
+* **The server answers as the model says** (`wire_fastKeysOnly`,
   `wire_answer`): for a `getExact` get, `txn.srvRangeOk_rangeKvsOk` applies, the leases are not
   zeroed, and `More` is the model's.
 * **A prefix get lists the state under the prefix** (`prefix_answer`, for a non-empty prefix:

@@ -57,20 +57,28 @@ def maintenanceDial (c : Loc) (f : GoFunc) : IProp GF :=
         go_etcd_io.etcd.client.v3.retryMaintenanceClient.ty) #r : GoInterface) #cancel)
         #GoInterface.nil)) -∗ WP (App (Val #f) (Val #ep)) {{ Φ }})
 
+/-- The logger captured by NewMaintenance, including its immutable field. -/
+def maintenanceLogger (m : Loc) : IProp GF :=
+  iprop(∃ lg : Loc, m.[go_etcd_io.etcd.client.v3.maintenance, go!"lg"] ↦□ lg ∗ zapLoggerOk lg)
+
+instance maintenanceLogger_persistent (m : Loc) : Persistent (maintenanceLogger (GF := GF) m) := by
+  unfold maintenanceLogger; infer_instance
+
 def maintenanceObjS (c mp conn : Loc) : IProp GF :=
   iprop(∃ (r : Loc) (sl : GoSlice) (f : GoFunc),
     structFieldRef go_etcd_io.etcd.client.v3.maintenance go!"remote" mp ↦□
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.retryMaintenanceClient.ty) #r :
         GoInterface) ∗ retryMaintenanceAt r conn ∗
     structFieldRef go_etcd_io.etcd.client.v3.maintenance go!"callOpts" mp ↦□ sl ∗ callOptsAt sl ∗
-    structFieldRef go_etcd_io.etcd.client.v3.maintenance go!"dial" mp ↦□ f ∗ maintenanceDial c f)
+    structFieldRef go_etcd_io.etcd.client.v3.maintenance go!"dial" mp ↦□ f ∗ maintenanceDial c f ∗
+    maintenanceLogger mp)
 
 instance maintenanceObjS_persistent (c mp conn : Loc) :
     Persistent (maintenanceObjS (GF := GF) c mp conn) := by
   unfold maintenanceObjS maintenanceDial; infer_instance
 
 /-- What a method on the client's own connection (`m.remote`, with `m.callOpts`) reads of a
-`*maintenance`: the part of `maintenanceObjS` without the dial. -/
+`*maintenance`: the part of `maintenanceObjS` without the dial or logger. -/
 def maintenanceRemoteAt (mp conn : Loc) : IProp GF :=
   iprop(∃ (r : Loc) (sl : GoSlice),
     structFieldRef go_etcd_io.etcd.client.v3.maintenance go!"remote" mp ↦□
@@ -86,9 +94,16 @@ open Iris.ProofMode in
 theorem maintenanceObjS_remote (c mp conn : Loc) :
     maintenanceObjS (GF := GF) c mp conn ⊢ maintenanceRemoteAt mp conn := by
   unfold maintenanceObjS maintenanceRemoteAt
-  iintro ⟨%r, %sl, %f, #Hremote, #Hrm, #Hopts, #Hco, -, -⟩
+  iintro ⟨%r, %sl, %f, #Hremote, #Hrm, #Hopts, #Hco, -, -, -⟩
   iexists r, sl
   iframe Hremote Hrm Hopts Hco
+
+open Iris.ProofMode in
+theorem maintenanceObjS_logger (c mp conn : Loc) :
+    maintenanceObjS (GF := GF) c mp conn ⊢ maintenanceLogger mp := by
+  unfold maintenanceObjS
+  iintro ⟨%r, %sl, %f, -, -, -, -, -, -, #Hlogger⟩
+  iexact Hlogger
 
 /-- Everything needed to use a singleton client's main and fresh connections.
 No service facts, which are supplied only when calling the methods. -/

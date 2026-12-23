@@ -235,8 +235,7 @@ theorem t1M_ok (k v : GoString) (hk : k ≠ []) : akTxnOk (t1M k v) := by
   · intro o ho
     simp [t1M, txnWireOf, opWire] at ho
     subst ho
-    simp [rangeWireOf, txn.rangeOpOf, opGetModel, opFold, OpFull.getInit, OpFull.newOp, OpModel.zero, withRangeM,
-      txn.cutEarly, OpFull.effSortOrder, sortOrderWire, sortTargetWire]
+    simp [rangeWireOf, txn.rangeOpOf, opGetModel, opFold, OpFull.getInit, OpFull.newOp, OpModel.zero, withRangeM]
   · intro tw htw
     refine kvShapeAll_irrTxn tw (by rw [htw]; simp [t1M, txnWireOf]) ?_
     rw [htw]
@@ -619,14 +618,10 @@ theorem t4M_ro (k v : GoString) : txn.txnReadonly (t4M k v) = false := by
 
 /-- T4 is a writing transaction of the shape the server's handler needs. -/
 theorem t4M_upd (k v : GoString) :
-    txn.txnPlain (t4M k v) ∧ txnNoZeroEnd (t4M k v) ∧ txnNestOk (t4M k v) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+    txn.txnPlain (t4M k v) ∧ txnNoZeroEnd (t4M k v) := by
+  refine ⟨?_, ?_⟩
   · simp [t4M, txn.txnPlain, txn.opsPlain, txn.opPlain]
   · simp [t4M, txnNoZeroEnd, txnOpsNoZeroEnd, txnOpNoZeroEnd]
-  · simp [t4M, txn.OpsNoCut, txn.OpNoCut]
-  · simp [t4M, txn.OpsNoCut]
-  · exact txnSibSafeL_of_noDel _ (by simp [t4M, opsDelOps, opDelOps])
-  · exact txnSibSafeL_of_noDel _ (by simp [t4M, opsDelOps])
 
 /-- **T4's request fits a gRPC message** (its key and value within `2 ^ 20`). -/
 theorem t4M_size (k v : GoString) (hk : k.length ≤ 2 ^ 20) (hv : v.length ≤ 2 ^ 20) :
