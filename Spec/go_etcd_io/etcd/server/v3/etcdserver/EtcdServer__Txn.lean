@@ -80,7 +80,10 @@ is wider than the code's.
 `Range.spec` states its restriction as a Lean premise `E.authMode ≠ .any →`
 (`Spec/.../EtcdServer__Range.lean:51`). `Txn.spec` states it in the precondition, guarded by
 `txnReadonly t` as the other read-only premises are. `Range.spec` converts when it next
-changes. -/
+changes.
+The request's encoded size is below `EtcdPb.reqSizeMax` (`txnReqFrozen`, 2026-12-23, #91): a real restriction, not a vacuous
+one. `proto.Marshal` allocates that size, and Go's `make` panics from `2 ^ 48` bytes on; this says nothing about a call with a
+larger request, which Go accepts. It excludes no request that arrives through gRPC (`grpcMsgMax`). -/
 abbrev EtcdServer.Txn.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))

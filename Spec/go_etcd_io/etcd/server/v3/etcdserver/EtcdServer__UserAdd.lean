@@ -53,7 +53,10 @@ the outcome: the hashing's error, before any proposal (`nil`, the error, one the
 takes, `applyErrIs`, and `P` back), or `authEntryOut`.
 The request is owned as the codec's content (`EtcdPb.authUserAddReqOwnC`, 2026-12-23, #91): the server writes
 its password fields, then freezes it for the proposal; its hidden cells go to protobuf's invariant, which
-`proto.MarshalIRR` needs, since `Marshal` writes the size cache. -/
+`proto.MarshalIRR` needs, since `Marshal` writes the size cache.
+The request's encoded size is below `EtcdPb.reqSizeMax` (2026-12-23, #91): a real restriction, not a vacuous one. `Marshal`
+allocates that size, and Go's `make` panics from `2 ^ 48` bytes on; this says nothing about a call with a larger request, which
+Go accepts. It excludes no request that arrives through gRPC (`grpcMsgMax`). -/
 abbrev EtcdServer.UserAdd.spec : Prop :=
   ∀ (s : Loc) (ctx : GoInterfaceOk) (ast : GoInterfaceOk) (r : Loc) (name pw hpw : GoString)
     (b : Bool) (P : IProp GF) (Q : Loc → GoInterface → IProp GF),
@@ -61,7 +64,8 @@ abbrev EtcdServer.UserAdd.spec : Prop :=
       structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
       bcryptCostOk ast ∗
       (∃ c, EtcdPb.authUserAddReqOwnC r c ∗ ⌜c.name = name ∧ c.password = pw ∧ c.hashedPassword = hpw ∧
-        (c.options.map EtcdPb.UserAddOptsC.noPassword).getD false = b⌝) ∗
+        (c.options.map EtcdPb.UserAddOptsC.noPassword).getD false = b ∧
+          EtcdPb.authUserAddReqSize c < EtcdPb.reqSizeMax⌝) ∗
       P ∗
       □ (∀ m : apply.UserAddModel, ⌜m.name = name ∧ m.noPassword = b ∧ m.pwSure⌝ →
           authRaftOk s ctx (irrUserAdd m) etcdserverpb.AuthUserAddResponse.ty P Q) }}

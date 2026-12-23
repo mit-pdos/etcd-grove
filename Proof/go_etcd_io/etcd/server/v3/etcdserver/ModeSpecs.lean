@@ -270,7 +270,7 @@ abbrev EtcdServer.AuthEnable.specOn : Prop :=
     (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (F : mvcc.Log)
     (Hh : IProp GF), (Hh ⊢ adminHistAuR s E ρ tok irrAuthEnable Q L₀ Hh) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      (∃ c, EtcdPb.authEnableReqRoC r c) ∗
+      (∃ c, EtcdPb.authEnableReqRoC r c ∗ ⌜EtcdPb.authEnableReqSize c < EtcdPb.reqSizeMax⌝) ∗
       adminPreOn s E ρ ctx tok cd F Hh }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"AuthEnable"))
       (Val #(GoInterface.ok ctx))) (Val #r))
@@ -318,7 +318,8 @@ abbrev EtcdServer.UserAdd.specOn : Prop :=
       structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
       bcryptCostOk ast ∗
       (∃ c, EtcdPb.authUserAddReqOwnC r c ∗ ⌜c.name = name ∧ c.password = pw ∧ c.hashedPassword = hpw ∧
-        (c.options.map EtcdPb.UserAddOptsC.noPassword).getD false = b⌝) ∗
+        (c.options.map EtcdPb.UserAddOptsC.noPassword).getD false = b ∧
+          EtcdPb.authUserAddReqSize c < EtcdPb.reqSizeMax⌝) ∗
       ⌜name.length ≤ backend.maxKeySize⌝ ∗
       adminPreOn s E ρ ctx tok cd F Hh }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"UserAdd"))
@@ -374,7 +375,8 @@ abbrev EtcdServer.RoleAdd.specOn : Prop :=
     (Hh : IProp GF), (Hh ⊢ adminHistAuR s E ρ tok (irrRoleAdd name) Q L₀ Hh) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       (∃ c, EtcdPb.authRoleAddReqRoC r c ∗
-        ⌜c.name = name⌝) ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
+        ⌜c.name = name ∧
+          EtcdPb.authRoleAddReqSize c < EtcdPb.reqSizeMax⌝) ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
       adminPreOn s E ρ ctx tok cd F Hh }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RoleAdd"))
       (Val #(GoInterface.ok ctx))) (Val #r))
@@ -417,7 +419,8 @@ abbrev EtcdServer.UserGrantRole.specOn : Prop :=
     (Hh : IProp GF), (Hh ⊢ adminHistAuR s E ρ tok (irrUserGrantRole user role) Q L₀ Hh) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       (∃ c, EtcdPb.authUserGrantRoleReqRoC r c ∗
-        ⌜c.user = user ∧ c.role = role⌝) ∗
+        ⌜c.user = user ∧ c.role = role ∧
+          EtcdPb.authUserGrantRoleReqSize c < EtcdPb.reqSizeMax⌝) ∗
       adminPreOn s E ρ ctx tok cd F Hh }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"UserGrantRole"))
       (Val #(GoInterface.ok ctx))) (Val #r))
@@ -461,7 +464,8 @@ abbrev EtcdServer.RoleGrantPermission.specOn : Prop :=
     (Hh : IProp GF), (Hh ⊢ adminHistAuR s E ρ tok (irrRoleGrantPermission name w) Q L₀ Hh) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       (∃ c, EtcdPb.authRoleGrantPermissionReqRoC r c ∗
-        ⌜c.name = name ∧ c.perm.map apply.permOfC = w ∧ ∀ p, c.perm = some p → apply.keyFits p.key⌝) ∗
+        ⌜c.name = name ∧ c.perm.map apply.permOfC = w ∧ (∀ p, c.perm = some p → apply.keyFits p.key) ∧
+          EtcdPb.authRoleGrantPermissionReqSize c < EtcdPb.reqSizeMax⌝) ∗
       adminPreOn s E ρ ctx tok cd F Hh }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RoleGrantPermission"))
       (Val #(GoInterface.ok ctx))) (Val #r))
@@ -500,7 +504,7 @@ abbrev EtcdServer.AuthDisable.specOn : Prop :=
     (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (F : mvcc.Log)
     (Hh : IProp GF), (Hh ⊢ adminHistAuR s E ρ tok irrAuthDisable Q L₀ Hh) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      (∃ c, EtcdPb.authDisableReqRoC r c) ∗
+      (∃ c, EtcdPb.authDisableReqRoC r c ∗ ⌜EtcdPb.authDisableReqSize c < EtcdPb.reqSizeMax⌝) ∗
       adminPreOn s E ρ ctx tok cd F Hh }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"AuthDisable"))
       (Val #(GoInterface.ok ctx))) (Val #r))
@@ -541,7 +545,8 @@ abbrev EtcdServer.UserDelete.specOn : Prop :=
     (Hh : IProp GF), (Hh ⊢ adminHistAuR s E ρ tok (irrUserDelete name) Q L₀ Hh) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       (∃ c, EtcdPb.authUserDeleteReqRoC r c ∗
-        ⌜c.name = name⌝) ∗
+        ⌜c.name = name ∧
+          EtcdPb.authUserDeleteReqSize c < EtcdPb.reqSizeMax⌝) ∗
       adminPreOn s E ρ ctx tok cd F Hh }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"UserDelete"))
       (Val #(GoInterface.ok ctx))) (Val #r))
@@ -582,7 +587,8 @@ abbrev EtcdServer.UserRevokeRole.specOn : Prop :=
     (Hh : IProp GF), (Hh ⊢ adminHistAuR s E ρ tok (irrUserRevokeRole name role) Q L₀ Hh) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       (∃ c, EtcdPb.authUserRevokeRoleReqRoC r c ∗
-        ⌜c.name = name ∧ c.role = role⌝) ∗
+        ⌜c.name = name ∧ c.role = role ∧
+          EtcdPb.authUserRevokeRoleReqSize c < EtcdPb.reqSizeMax⌝) ∗
       adminPreOn s E ρ ctx tok cd F Hh }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"UserRevokeRole"))
       (Val #(GoInterface.ok ctx))) (Val #r))
@@ -623,7 +629,8 @@ abbrev EtcdServer.RoleRevokePermission.specOn : Prop :=
     (Hh : IProp GF), (Hh ⊢ adminHistAuR s E ρ tok (irrRoleRevokePermission role key rangeEnd) Q L₀ Hh) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       (∃ c, EtcdPb.authRoleRevokePermissionReqRoC r c ∗
-        ⌜c.role = role ∧ c.key = key ∧ c.rangeEnd = rangeEnd⌝) ∗
+        ⌜c.role = role ∧ c.key = key ∧ c.rangeEnd = rangeEnd ∧
+          EtcdPb.authRoleRevokePermissionReqSize c < EtcdPb.reqSizeMax⌝) ∗
       adminPreOn s E ρ ctx tok cd F Hh }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RoleRevokePermission"))
       (Val #(GoInterface.ok ctx))) (Val #r))
@@ -664,7 +671,8 @@ abbrev EtcdServer.RoleDelete.specOn : Prop :=
     (Hh : IProp GF), (Hh ⊢ adminHistAuR s E ρ tok (irrRoleDelete role) Q L₀ Hh) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       (∃ c, EtcdPb.authRoleDeleteReqRoC r c ∗
-        ⌜c.role = role⌝) ∗
+        ⌜c.role = role ∧
+          EtcdPb.authRoleDeleteReqSize c < EtcdPb.reqSizeMax⌝) ∗
       adminPreOn s E ρ ctx tok cd F Hh }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RoleDelete"))
       (Val #(GoInterface.ok ctx))) (Val #r))
@@ -721,7 +729,8 @@ abbrev EtcdServer.UserChangePassword.specOn : Prop :=
       structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
       bcryptCostOk ast ∗
       (∃ c, EtcdPb.authUserChangePasswordReqOwnC r c ∗
-        ⌜c.name = name ∧ c.password = pw ∧ c.hashedPassword = hpw⌝) ∗
+        ⌜c.name = name ∧ c.password = pw ∧ c.hashedPassword = hpw ∧
+          EtcdPb.authUserChangePasswordReqSize c < EtcdPb.reqSizeMax⌝) ∗
       adminPreOn s E ρ ctx tok cd F Hh }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"UserChangePassword"))
       (Val #(GoInterface.ok ctx))) (Val #r))

@@ -37,13 +37,17 @@ contract's, the apply layer's (`uberApplier.Alarm`, `applierV3backend.Alarm`): t
 but the wrapping and the type assertion, which does not panic because the contract's success is a
 `*pb.AlarmResponse`.
 The request is the codec's frozen message (`EtcdPb.alarmReqRoC`, 2026-12-23, #91): its hidden cells are in
-protobuf's invariant, which `proto.MarshalIRR` needs, since `Marshal` writes the size cache. -/
+protobuf's invariant, which `proto.MarshalIRR` needs, since `Marshal` writes the size cache.
+The request's encoded size is below `EtcdPb.reqSizeMax` (2026-12-23, #91): a real restriction, not a vacuous one. `Marshal`
+allocates that size, and Go's `make` panics from `2 ^ 48` bytes on; this says nothing about a call with a larger request, which
+Go accepts. It excludes no request that arrives through gRPC (`grpcMsgMax`). -/
 abbrev EtcdServer.Alarm.spec : Prop :=
   ∀ (s : Loc) (ctx : GoInterfaceOk) (r : Loc) (am : apply.AlarmModel) (P : IProp GF)
     (Q : Loc → GoInterface → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       (∃ c, EtcdPb.alarmReqRoC r c ∗
-        ⌜c.action = am.action ∧ c.alarm = am.alarm ∧ c.memberID = am.memberID⌝) ∗ P ∗
+        ⌜c.action = am.action ∧ c.alarm = am.alarm ∧ c.memberID = am.memberID ∧
+          EtcdPb.alarmReqSize c < EtcdPb.reqSizeMax⌝) ∗ P ∗
       authRaftOk s ctx (irrAlarm am) etcdserverpb.AlarmResponse.ty P Q }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Alarm"))
       (Val #(GoInterface.ok ctx))) (Val #r))
