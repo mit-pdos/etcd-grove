@@ -249,6 +249,13 @@ instantiates them so, and the rows below do not count it. A missing premise on a
 (a nil logger, a malformed key) that every caller meets is recorded as **false (premise gap)**:
 literally false, harmless at every call site, fixed by stating the premise.
 
+### Snapshot export and restore (Go 1.27.3)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `Sha256Stream.streaming` | survives | Independent accumulators, full writes, fresh Sum(nil) results. The [review](axiom-review/snapshot-library.md) lists the remaining bindings. |
+| `reflect.DeepEqual.implOk_bytes32` | survives | Two read-only 32-byte slices, either Boolean result. [Alias and capacity checks](axiom-review/snapshot-library.md). |
+
 ### `etcdserver` (`EtcdServer.*`, the names-only methods; Go: `server/etcdserver/server.go` unless
 named; specs: `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__<m>.lean`)
 
