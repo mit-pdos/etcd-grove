@@ -60,7 +60,14 @@ func copyImage(src, dst string) bool {
 	if err != nil {
 		return false
 	}
-	n, err := io.Copy(out, in)
+	// Read the actual file size. A fallback after a partial kernel copy
+	// can make io.Copy report only the bytes transferred by the fallback.
+	_, err = io.Copy(out, in)
+	if err != nil {
+		out.Close()
+		return false
+	}
+	n, err := out.Seek(0, io.SeekEnd)
 	if err != nil || n <= sha256.Size || n%512 != sha256.Size {
 		out.Close()
 		return false
