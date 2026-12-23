@@ -66186,3 +66186,26 @@ assumption that the proxy metrics register successfully.
   pages may be answered by different members, so the caller's read must give states of one history
   (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
   request it makes, so it serves the single-process and the distributed watch.
+
+### 2026-12-22, #102 items 1 and 2, range forwarding and snapshot delivery
+
+`RangeRequestToOp` always supplies a sort option. In particular, asking
+for ascending key order causes `WithSort` to update the order captured in
+the closure. Thread its resource through all three passes of `OpGet`.
+The spec returns the actual operation with that sort normalization.
+`rangeForward` compares the two serialized requests using the server's
+validation and result predicates. It applies to requests sent on to a
+member. A cache hit still needs a separate argument.
+
+The maintenance handler stops reading when it has sent the size reported
+by the snapshot. The reader can have the final bytes before `Write`
+returns, and the handler ignores the result of `WriteTo`. The old
+success-only image guarantee cannot justify that stopping condition.
+
+`io.CopyN.specIf` supplies the section-byte relation at the start of every
+write. `Tx.WriteTo.specExact` supplies an image proof when the offered
+prefix reaches the measured size. `Tx.Size.specExact` keeps a share of the
+same metadata for comparing measurements across goroutines. The old
+caller interfaces remain available. The pipe must still establish that
+the bytes read form a prefix of the bytes offered and return the reader's
+snapshot share before the writer closes the snapshot.
