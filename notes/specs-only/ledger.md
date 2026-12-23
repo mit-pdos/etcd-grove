@@ -66378,3 +66378,81 @@ The session and authentication requirements stay unchanged.
   two sizes; that function is translated and its spec proved. Both axioms claim less. No client's spec changes, and no program of
   this repository or etcd at `7231ab3594c` sets either size, outside the counterexamples.
 - **Decision.** Asked for by the lead of the d4 work, 2026-12-22. The two rows wait for coordinator E.
+
+### 2026-12-23, #102 item 4, method contracts for the network client
+
+A caller of one Lock or Election method need only supply the operations
+that method can issue. The proofs in dist/client now instantiate all six
+unary calls through the returned service interfaces on a direct network
+client with authentication off. Lock and Campaign take the lease, KV
+and watch contracts for their own prefix. The acquisition evidence
+allows the key to change during a wait. Leader uses a session and a
+read of the oldest key. Unlock proves the key absent at the returned
+revision, including when the delete did nothing. Proclaim and Resign
+use the named leader's creation revision. With a leader key they require
+a nonempty name, and give the state guarantee for keys under that name.
+
+Unlock and Resign accept a revision the caller has already observed.
+Their successful in-prefix results carry that lower bound through to the
+header. The next linearizable point read can find a new key at the same
+name, but cannot return the old creation if its revision was at or below
+that bound. For the positive check after acquisition, a successful point read
+returns one record with the same creation revision if no deletion of that
+key occurred in between. Puts may freely change its value or lease.
+A stale Resign transaction leaves the state untouched if the key exists
+with a newer creation revision when it runs.
+
+The constructors and original specifications stay available. These
+proofs do not cover a service constructed on the embedded client's
+in-process adapters, or a gRPC registration for the service.
+
+### 2026-12-23, #102 items 1 and 2, decoding and snapshot chunks
+
+A registered transaction request hides information the proxy needs.
+The new proof follows a client encoding through proto.Unmarshal and
+keeps the concrete decoded content, including the comparison unknown
+fields and a put's PrevKv. A handler using the registered gRPC receive
+predicate still needs a connection to those bytes.
+
+ReadStorageVersion takes the read lock, reads the optional version and
+returns the token on deferred unlock. The read precedes Snapshot so it
+does not date the image. The snapshot response header keeps revision
+zero. After fillWithoutRevision the chunk owns the response and shares
+its immutable buffer with the checksum writer. For valid UTF-8 versions
+and messages within the size bound, protobuf encoding and decoding
+preserve the chunk, including its remaining byte count. This covers
+message construction and wire content. Stream delivery and restore
+remain open.
+
+### 2026-12-23, #102 item 3, sharing the recipes' network history
+
+The recipes need events tied to individual revisions. A history that only
+constrains the names of puts still permits a put and delete of the same
+key in one revision. In `recipeLog` each batch changes at most one record
+or consists entirely of deletions. Log well-formedness then rules out
+duplicate keys within a revision. This allows revocation of a lease with
+several attached keys. The recipe transactions, range deletes, lease
+operations and the lock and election transactions all preserve the rule.
+The original lock and election adapters remain available with their
+fencing premise. The new adapters take preservation for the operations
+they actually issue.
+
+The network constructors use a direct client with authentication off.
+Queue operations accept an initial cursor of zero. Enqueue returns a
+revision token. Dequeue records the observed state and the revision of
+the successful claim. A claim at the next revision has minimum
+modification revision in that state. For two enqueues and two successful
+claims, at most four changes under the queue prefix through the second
+claim imply both returned values in order. The analogous bound for the
+first claim is three. These counts include every change within a batch
+and ignore changes outside the prefix.
+
+The Barrier proof rules out the old barrier after Wait. If all puts under
+the prefix through the later read share the original Hold's key and
+revision, that read is empty. A successful RLock leaves a nonempty reader
+prefix through a later read if the reader key was never deleted in that
+interval. A writer taking the lock after that reader sees an empty reader
+prefix on the next read if there were no new reader puts through that read.
+The caller still has to establish these history conditions. The session
+proof covers context and TTL. Session.Close remains open. These are
+library results. They do not run or change a workload.
