@@ -734,7 +734,11 @@ PROJECTS = [
         # `Manager.DowngradeValidate`, `downgradeEnable` and `downgradeCancel` return `ErrClusterVersionUnavailable`
         # when the member has no cluster version yet, instead of dereferencing nil
         # (issues/etcd-downgrade-nil-cluster-version-panic.md). Package `version` now imports `etcdserver/errors`.
-        rev="7231ab3594cdfc0e4a3e00f7a16b993a48cfbdc1",
+        # Then (2026-12-22, #102 item 11, approved by zeldovich) 3a7049410, branch `goose-lean-enumfix/2026-12-22` (on
+        # 7231ab359): `visitEnumNumber` (server/storage/wal/version.go) looks an enum value up by its number and skips
+        # an unknown one, which made `MinimalEtcdVersion` panic at a later downgrade
+        # (issues/etcd-wal-minversion-unknown-enum-panic.md). No translated function changes.
+        rev="3a704941088113dcbdc130ea3df8e3058c868319",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
