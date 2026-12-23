@@ -69,12 +69,12 @@ public import Net.Proof.net.TCPConn__SetKeepAlive
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__call
 public import Chord.Proof.github_com.armon.go_chord.TCPTransport__callVnodes
 public import Chord.Proof.errors.NewOk
-public import Net.Proof.net.EmbeddedConn__Close
+public import Net.Proof.net.Conn__Close
 public import Perennial.Proof.time.Link
 public import Perennial.Proof.math.rand.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Net.Proof.net.Conn__Read
-public import Net.Proof.net.EmbeddedConn__Read
+public import Net.Proof.net.Conn__Read
 public import Net.Proof.net.Conn__Write
 public import Perennial.Proof.github_com.tchajed.marshal.Link
 public import Perennial.Proof.crypto.sha1.Link

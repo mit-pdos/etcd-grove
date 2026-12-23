@@ -3,7 +3,7 @@
 of type `*net.TCPConn` (the method is `conn`'s, promoted). The triple is `Conn.Read.specLc`'s
 (two later credits, the exact count)
 (`Net/Spec/net/Conn__Read.lean`, which describes it), whose receiver is the `*TCPConn` itself: a
-`net.Conn` interface value holds that. Proved in `Net/Proof/net/EmbeddedConn__Read.lean`.
+`net.Conn` interface value holds that. Proved in `Net/Proof/net/Conn__Read.lean`.
 
 File name: `EmbeddedConn__Read`, not `conn__Read`, which would differ from the exported `Conn__*`
 files beside it only by case (such a pair cannot be checked out on a case-insensitive file system).

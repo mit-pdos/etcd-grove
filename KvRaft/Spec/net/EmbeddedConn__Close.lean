@@ -3,7 +3,7 @@
 `c.Close` on the `*conn` that the `*TCPConn` `t` embeds: what Go calls for `t.Close(..)` on a variable
 of type `*net.TCPConn` (the method is `conn`'s, promoted). The triple is `Conn.Close.spec`'s
 (`Net/Spec/net/Conn__Close.lean`, which describes it), whose receiver is the `*TCPConn` itself: a
-`net.Conn` interface value holds that. Proved in `Net/Proof/net/EmbeddedConn__Close.lean`.
+`net.Conn` interface value holds that. Proved in `Net/Proof/net/Conn__Close.lean`.
 
 File name: `EmbeddedConn__Close`, not `conn__Close`, which would differ from the exported `Conn__*`
 files beside it only by case (such a pair cannot be checked out on a case-insensitive file system).
