@@ -80,6 +80,7 @@ theorem mirrorCheck.wp_proof
     mirrorCheck.spec (GF := GF) (hG := hG) := by
   intro cl api m Γ γh σ₀ M r hAs
   wp_start as ⟨Hlt, #Hkc, #Hmi, Hm, #Hat, %Hr⟩
+  ihave #HcliKV := kvCallsAt_kv cl api Γ $$ Hkc
   have hrZ : sint.Z (W64 (r : Int)) = r := by word
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit

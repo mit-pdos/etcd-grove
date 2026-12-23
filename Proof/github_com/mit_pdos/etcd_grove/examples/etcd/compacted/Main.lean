@@ -185,6 +185,8 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     wp_auto
     iapply HΦ; itrivial
   subst Hcerr
+  -- the client's `KV` field, its `*kv` `api`
+  ihave ⟨%api, #HcliKV, #Hapi⟩ := client.isNewClient_kv cl _ _ $$ Hnc
   wp_auto
   -- `pctx, pcancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)`
   wp_apply wp_Background
@@ -208,7 +210,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iintro %i %f %g %Hf %Hg
     simp at Hf
   -- `cli.Put(ctx, "k", "v")`
-  wp_apply (client.client_Put_own cl go!"127.0.0.1:23791" _ E ρ.rd γf cid mid
+  wp_apply (client.client_Put_own api go!"127.0.0.1:23791" E ρ.rd γf cid mid
       pctx pcd go!"k" go!"v" slice.nil []
       (opSizeOk_opPutModel (K := 1) (E := 0) (V := 1) (optsKeep_nil _ _ _) (by decide) (by decide)
         (by decide))) $$ [$Hlt] as %presp %perr ⟨Hlt, Hput⟩
@@ -234,7 +236,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   (try wp_auto)
   -- `cli.Get(gctx, "k")`
   imod monoNatLbOwn_0 (GF := GF) ρ.rd.committed with #Hc0
-  wp_apply (client.client_Get_own cl go!"127.0.0.1:23791" _ E ρ.rd γf (W64 0) cid mid
+  wp_apply (client.client_Get_own api go!"127.0.0.1:23791" E ρ.rd γf (W64 0) cid mid
       gctx gcd go!"k" go!"v" slice.nil []
       (opSizeOk_opGetModel (K := 1) (E := 0) (V := 0) (optsKeep_nil _ _ _) (by decide) (by decide))) $$ [$Hlt] as %gresp %gerr ⟨Hlt, Hget⟩
   · iframe #

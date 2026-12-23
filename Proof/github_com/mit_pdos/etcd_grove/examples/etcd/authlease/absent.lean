@@ -54,7 +54,7 @@ theorem absent.wp_proof [HasExt reflectExt]
   -- `g, err := root.Get(ctx, k)`
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave Hres := optsAt_res slice.nil [] iprop(True) $$ Hnil
-  wp_apply (client_Get_on root api conn addr s E γr cid mid c n ectx eom ecd k slice.nil []
+  wp_apply (client_Get_on api conn addr s E γr cid mid c n ectx eom ecd k slice.nil []
       iprop(True) Q F hsz) $$ [$Hlt Hres] as %resp %err ⟨Hlt, Hout⟩
   · iframe #
     isplitl []

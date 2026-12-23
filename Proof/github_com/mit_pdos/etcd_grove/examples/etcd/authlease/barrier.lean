@@ -118,7 +118,7 @@ theorem barrier.wp_proof [HasExt reflectExt]
   iunfold akKVOn at HKV
   icases HKV with ⟨-, #Hrange, -, -⟩
   iapply wp_fupd
-  wp_apply (client_Get_on rcl rapi rconn addr s E ρ.rd cid mid
+  wp_apply (client_Get_on rapi rconn addr s E ρ.rd cid mid
       (W64 (uint.Z ρ.raft.ai0 + Lc.length)) 0 ectx eom ecd go!"z/barrier" slice.nil []
       iprop(True) Q []
       (opSizeOk_opGetModel (K := 16) (E := 0) (V := 0) (optsKeep_nil _ _ _) (by decide)

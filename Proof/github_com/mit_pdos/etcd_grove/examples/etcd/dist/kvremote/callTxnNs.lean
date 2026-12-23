@@ -110,9 +110,6 @@ theorem callTxn_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
     iExactEq Htc; (try rfl)
   rw [hidx]
   (try wp_auto)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Txn_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply HTxn $$ %cctx %ccd [] as %tv ⟨%B, HB, #Hts⟩
   · iframe #
   iunfold txnOrdSpec at Hts

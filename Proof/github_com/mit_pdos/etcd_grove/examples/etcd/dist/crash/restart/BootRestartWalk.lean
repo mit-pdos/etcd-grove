@@ -349,13 +349,11 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
   iunfold walRecRows at HRR
   icases HRR with ⟨Hsn, #Hmeta, #Hst, #Hez⟩
   (try wp_auto)
-  wp_apply (hIDStrP _ DFrac.discard cid0) as %s1 -
-  · iframe MclusterID
+  wp_apply (hIDStrP cid0) as %s1 -
   wp_apply hStr as %f1 -
   try (· iframe #)
   try wp_auto
-  wp_apply (hIDStrP _ DFrac.discard id) as %s2 -
-  · iframe MnodeID
+  wp_apply (hIDStrP id) as %s2 -
   wp_apply hStr as %f2 -
   try (· iframe #)
   try wp_auto
@@ -566,13 +564,11 @@ theorem walFromSnapR_wpQ [inj : go.BasicIntoValInj]
   iunfold walRecRows at HRR
   icases HRR with ⟨Hsn, #Hmeta, #Hst, #Hez⟩
   (try wp_auto)
-  wp_apply (hIDStrP _ DFrac.discard cid0) as %s1 -
-  · iframe MclusterID
+  wp_apply (hIDStrP cid0) as %s1 -
   wp_apply hStr as %f1 -
   try (· iframe #)
   try wp_auto
-  wp_apply (hIDStrP _ DFrac.discard id) as %s2 -
-  · iframe MnodeID
+  wp_apply (hIDStrP id) as %s2 -
   wp_apply hStr as %f2 -
   try (· iframe #)
   try wp_auto
@@ -784,13 +780,11 @@ theorem walFromSnapR_wpQS [inj : go.BasicIntoValInj]
   iunfold walRecRows at HRR
   icases HRR with ⟨Hsn, #Hmeta, #Hst, #Hez⟩
   (try wp_auto)
-  wp_apply (hIDStrP _ DFrac.discard cid0) as %s1 -
-  · iframe MclusterID
+  wp_apply (hIDStrP cid0) as %s1 -
   wp_apply hStr as %f1 -
   try (· iframe #)
   try wp_auto
-  wp_apply (hIDStrP _ DFrac.discard id) as %s2 -
-  · iframe MnodeID
+  wp_apply (hIDStrP id) as %s2 -
   wp_apply hStr as %f2 -
   try (· iframe #)
   try wp_auto

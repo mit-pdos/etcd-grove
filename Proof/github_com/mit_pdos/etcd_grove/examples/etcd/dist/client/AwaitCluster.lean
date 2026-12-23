@@ -96,9 +96,6 @@ theorem AwaitCluster.wp_proof
     wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
       as %ectx %ecd %ecancel ⟨#Hecancel, #Hectx, #Hece, -⟩
     (try wp_auto)
-    rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-    wp_pures
-    wp_auto
     wp_apply (wp_KV_Get api Γ.kv false ectx ecd go!"dist/ready" slice.nil [] iprop(True)
         (fun _ => iprop(True))) $$ [Hlt]
       as %resp %err ⟨Hlt, -, Hout⟩

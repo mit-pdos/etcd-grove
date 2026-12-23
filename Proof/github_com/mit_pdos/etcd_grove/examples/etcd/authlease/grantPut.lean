@@ -118,9 +118,6 @@ theorem grantPut.wp_proof [HasExt reflectExt]
     · simp at Hf'
   (try wp_auto)
   -- `cli.Put(ctx, k, "v", opts...)`
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  (try wp_auto)
   have hok := opPutModel_lease_ok k mg.id
   wp_apply (client_put_on api conn addr (srvTLSId s) E ρ cid mid pctx none pcd k go!"v" _ [withLeaseM mg.id] (Qp mg.id) F
       (hsz mg.id) hok.1 hok.2 (Or.inr hrev)) $$ [$Hlt] as %presp %perr ⟨Hlt, Hp⟩

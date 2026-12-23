@@ -75,8 +75,6 @@ theorem defragOne.wp_proof (R : Loc → GoString → IProp GF)
   rw [ite_eq_left (show 0 ≤ sint.Z n ∧ sint.Z n < sint.Z clis.len from ⟨Hn.1, by word⟩)]
   wp_apply wp_load_slice_index clis (sint.Z n) cs DFrac.discard cl Hn.1 $$ [$Hsl] as -
   · ipureintro; exact hc
-  wp_method_call
-  (try wp_auto)
   wp_apply wp_Defragment mp ep ctx cd $$ [$Hlt] as %resp %err Hlt
   · iframe #
   wp_apply Hcancel

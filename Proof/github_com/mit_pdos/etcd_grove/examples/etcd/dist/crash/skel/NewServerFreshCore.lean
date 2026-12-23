@@ -705,7 +705,7 @@ theorem NewServer.wp_proofFreshCore
   · iexact Hrc
   wp_apply h4 as %sstats ⟨%Hssnn, #HssI⟩
   (try wp_auto)
-  wp_apply h7 $$ [$nodeID] as %ids ⟨nodeID, -⟩
+  wp_apply h7 as %ids -
   wp_apply h6 as %lstats ⟨%Hlsnn, #Hlsi, Hlsf⟩
   (try wp_auto)
   -- the server's literal: `readych`, `lgMu`, `errorc`, the raft wrapper

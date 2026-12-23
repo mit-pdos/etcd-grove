@@ -101,9 +101,6 @@ theorem callDel_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
   · iframe #; iexact Hsl0
   imod optsOwn_persist _ _ $$ Hsl with #Hopts
   (try wp_auto)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Delete_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply HDel $$ %cctx %ccd %key %sl %(prevOptsM (delOptsM e) prev) %Q [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt
     iframe #
