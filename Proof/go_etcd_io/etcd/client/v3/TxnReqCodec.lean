@@ -389,7 +389,7 @@ def txnReqSendU (l : Loc) (t : TxnModel) : IProp GF :=
 facts, its encoding's bound below grpc's, its nesting within protobuf-go's recursion limit (the decoder's:
 every encoding the wire relates to `t` is of such a content). -/
 def txnReqRecvU (l : Loc) (t : TxnModel) : IProp GF :=
-  iprop(∃ c : TxnReqC, (pbTxnReqC (GF := GF)).data.roC l c ∗
+  iprop(∃ c : TxnReqC, (pbTxnReqC (GF := GF)).data.roC l c ∗ txnReqBytesNil l c ∗
     ⌜txnReqToM c = t ∧ txnReqOkM c ∧ txnWireLen t < grpcMsgMax ∧ txnReqDepth c ≤ pbRecursionLimit⌝)
 
 instance txnReqRecvU_persistent (l : Loc) (t : TxnModel) : Persistent (txnReqRecvU (GF := GF) l t) := by
@@ -402,9 +402,11 @@ def pbTxnRequestU : ProtoMsg GF :=
 
 theorem pbTxnRequestU_send : (pbTxnRequestU (GF := GF)).send = txnReqSendU := rfl
 
-/-- **`TxnRequest`'s freeze law** (#37's, to come). -/
+/-- **`TxnRequest`'s decode law** (`txnReqDecC_freeze`): the decoded request freezes, its empty `Key` and `RangeEnd`
+fields `nil` at every depth. -/
 abbrev txnReqFreezeLaw : Prop :=
-  ∀ (l : Loc) (c : TxnReqC), (pbTxnReqO (GF := GF)).ownC l c ⊢ |={⊤}=> (pbTxnReqC (GF := GF)).data.roC l c
+  ∀ (l : Loc) (c : TxnReqC), (pbTxnReqC (GF := GF)).data.decC l c ⊢ |={⊤}=>
+    (pbTxnReqC (GF := GF)).data.roC l c ∗ txnReqBytesNil l c
 
 /-! ## The bridge -/
 
@@ -454,16 +456,16 @@ theorem pbTxnRequestU_codecAt (hfz : txnReqFreezeLaw (GF := GF)) :
     obtain ⟨c', hc', ⟨hd', hn', hok', hw'⟩, heq⟩ := henc
     have hcc : c' = c := huniq c' hd' ((pbTxnReqC_ufValid c').2 (txnReqUfOk_of_nil hn')) heq.symm
     subst hcc
-    have hf : txnReqOwnC (GF := GF) l c' ⊢ |={⊤}=> txnReqRoC l c' := hfz l c'
-    change txnReqOwnC l c' ⊢ |={⊤}=> iprop(txnReqRecvU l (txnReqToM c') ∗ True)
+    have hf : txnReqDecC (GF := GF) l c' ⊢ |={⊤}=> txnReqRoC l c' ∗ txnReqBytesNil l c' := hfz l c'
+    change txnReqDecC l c' ⊢ |={⊤}=> iprop(txnReqRecvU l (txnReqToM c') ∗ True)
     iintro H
-    imod hf $$ H with Hr
+    imod hf $$ H with ⟨Hr, Hn⟩
     imodintro
     isplitl
     · unfold txnReqRecvU
       simp only [pbTxnReqC_roC]
       iexists c'
-      iframe Hr
+      iframe Hr Hn
       ipureintro; exact ⟨rfl, hok', hw', hd'⟩
     · ipureintro; trivial
 

@@ -380,7 +380,7 @@ def delRangeReqSendU (l : Loc) (o : OpFull) : IProp GF :=
 
 /-- **A received `*DeleteRangeRequest` holding the delete `o`** (restated): frozen. -/
 def delRangeReqRecvU (l : Loc) (o : OpFull) : IProp GF :=
-  iprop(∃ c : DelRangeReqC, (pbDelRangeReqC (GF := GF)).data.roC l c ∗
+  iprop(∃ c : DelRangeReqC, (pbDelRangeReqC (GF := GF)).data.roC l c ∗ delRangeReqBytesNil l c ∗
     ⌜delRangeReqToM c = o ∧ opWireLen o < grpcMsgMax⌝)
 
 instance delRangeReqRecvU_persistent (l : Loc) (o : OpFull) :
@@ -397,7 +397,8 @@ theorem pbDeleteRangeRequestU_send : (pbDeleteRangeRequestU (GF := GF)).send = d
 /-- **`DeleteRangeRequest`'s freeze law** (#37's, to come). -/
 abbrev delRangeReqFreezeLaw : Prop :=
   ∀ (l : Loc) (c : DelRangeReqC),
-    (pbDelRangeReqO (GF := GF)).ownC l c ⊢ |={⊤}=> (pbDelRangeReqC (GF := GF)).data.roC l c
+    (pbDelRangeReqC (GF := GF)).data.decC l c ⊢ |={⊤}=>
+      (pbDelRangeReqC (GF := GF)).data.roC l c ∗ delRangeReqBytesNil l c
 
 open Iris.ProofMode in
 /-- **The old `send`, with the bound grpc's `Invoke` asks next to it, gives the restated one.** -/
@@ -460,12 +461,11 @@ theorem pbDeleteRangeRequestU_codecAt (hfz : delRangeReqFreezeLaw (GF := GF)) :
   · intro l c _ _ henc
     obtain ⟨c', hc', ⟨-, -, hw⟩, -⟩ := henc
     have hw' : opWireLen (delRangeReqToM c) < grpcMsgMax := by rw [← hc']; exact hw
-    have hfz' : delRangeReqOwnC l c ⊢ |={⊤}=> delRangeReqRoC l c := hfz l c
+    have hfz' : delRangeReqDecC l c ⊢ |={⊤}=> delRangeReqRoC l c ∗ delRangeReqBytesNil l c := hfz l c
     change delRangeReqDecC (GF := GF) l c ⊢ |={⊤}=> delRangeReqRecvU l (delRangeReqToM c) ∗ iprop(True)
     iintro H
-    ihave H := delRangeReqDecC_own l c $$ H
     ihave Hr := hfz' $$ H
-    imod Hr with Hr
+    imod Hr with ⟨Hr, Hn⟩
     imodintro
     isplitl
     · unfold delRangeReqRecvU
@@ -473,7 +473,8 @@ theorem pbDeleteRangeRequestU_codecAt (hfz : delRangeReqFreezeLaw (GF := GF)) :
       iexists c
       isplitl [Hr]
       · iexact Hr
-      · ipureintro; exact ⟨rfl, hw'⟩
+      · iframe Hn
+        ipureintro; exact ⟨rfl, hw'⟩
     · ipureintro; trivial
 
 /-! ## `Compact` (owned `recvOwn`) -/
