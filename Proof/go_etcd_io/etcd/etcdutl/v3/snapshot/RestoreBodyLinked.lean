@@ -1,4 +1,4 @@
-/- The no-bump restore calls, starting with a prepared parent directory.
+/- The no-bump restore calls, allowing creation of the parent directory.
 The nested WPs expose exactly which successful result feeds each call.
 The configuration checks and final logging in Restore are outside this rule. -/
 module
@@ -119,13 +119,19 @@ theorem v3Manager.saveWALAndSnap.wp_thenIndex
   iexists qp
   iexact Hnamed
 
+/-- These names must be fresh in the directory that saveDB actually used. -/
+def walNamesFree (wn : GoString) (jp : Ino) : IProp GF :=
+  iprop(∃ (hw hx : NamesH), osNames jp (.only [wn]) (DFrac.own 1) hw ∗
+    osNames jp (.only [tmpName wn]) (.own 1) hx ∗
+    ⌜hw.cur !! wn = none ∧ hx.cur !! tmpName wn = none⌝)
+
 theorem v3Manager.saveDB.wp_thenWalIndex
-    (s lg : Loc) (d b parent name : GoString) (R : Roots) (j i jp : Ino) (qd qc qp : Qp)
-    (ht hp : NamesH) (m : OsMeta) (file : List w8)
+    (s lg : Loc) (d b parent name : GoString) (R : Roots) (j i : Ino) (qd qc : Qp)
+    (ht : NamesH) (m : OsMeta) (file : List w8)
     (hb : NameOk b) (hi : ht.cur !! b = some (.file i)) (hlen : m.synced.size = file.length)
     (hne : FsNoErr) (hdb : PathFits (child d b))
-    (hname : NameOk name) (hsnap : (child parent name).length < 2 ^ 60) (hfresh : hp.cur !! name = none)
-    (hparent : PathFits parent) (hd : PathFits (child parent name))
+    (hsnap : (child parent name).length < 2 ^ 60)
+    (hparent : PathFits parent)
     (htouch : PathFits (child (child parent name) go!".touch"))
     (D : Data) (T : Nat) (digest : List w8 → List w8) (him : RestoreInput D T digest file)
     (hashState : GoInterfaceOk → List w8 → IProp GF)
@@ -141,15 +147,16 @@ theorem v3Manager.saveDB.wp_thenWalIndex
     (hrem : bktEnts (bktOf D mvcc.membersRemovedBI.name) = [])
     (ms : GMap w64 Loc) (mm : apply.MemberM) (hpeers : mm.peerURLs ≠ [])
     (cid lid : w64) (c : Loc) (oldv : GoInterface)
-    (wn : GoString) (hw hx : NamesH)
-    (hwn : NameOk wn) (hwf : hw.cur !! wn = none) (hxf : hx.cur !! tmpName wn = none)
+    (wn : GoString)
+    (hwn : NameOk wn)
     (hwd : PathFits (child parent wn)) (hwt : PathFits (child (child parent wn) go!".touch"))
     (hshort : (child parent wn).length < 2 ^ 59)
     (htmp : PathFits (child parent (tmpName wn)))
     (htt : PathFits (child (child parent (tmpName wn)) go!".touch"))
     (hts : PathFits (child (child parent (tmpName wn)) (walFileName 0 0)))
     (hpf : PathFits (child (child parent wn) (pipeTmp 0)))
-    (hctxlen : (apply.memberEnc mm).length ≤ 2 ^ 20) :
+    (hctxlen : (apply.memberEnc mm).length ≤ 2 ^ 20)
+    (P : IProp GF) (hcreate : createSpec lg R d parent name qc P (walNamesFree wn)) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot ∗
      s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
      s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗
@@ -158,37 +165,38 @@ theorem v3Manager.saveDB.wp_thenWalIndex
      osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) qc ∗
      osNames j (.only [b]) (DFrac.own 1) ht ∗
      osMeta i (DFrac.own 1) m.synced ∗ osBytes i 0 (DFrac.own 1) (file.map durB) ∗
-     osPathS R parent (DFrac.own qp) jp ∗ osCallPerm (callKey R parent) 1 ∗
-     osNames jp (.only [name]) (DFrac.own 1) hp ∗
+     P ∗
      s.[v3Manager, go!"walDir"] ↦ (child parent wn) ∗
      s.[v3Manager, go!"name"] ↦ mm.name ∗ s.[v3Manager, go!"cl"] ↦ c ∗
      c.[membership.RaftCluster, go!"be"] ↦ oldv ∗
      membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
      membership.memAt c 1 ms (membership.memOfList [mm]) ∗ membership.rcLgAddr c ↦□ lg ∗
-     membership.rcCidAddr c ↦□ cid ∗ membership.rcLocalIDAddr c ↦□ lid ∗
-     osNames jp (.only [wn]) (DFrac.own 1) hw ∗
-     osNames jp (.only [tmpName wn]) (.own 1) hx }}
+     membership.rcCidAddr c ↦□ cid ∗ membership.rcLocalIDAddr c ↦□ lid }}
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"saveDB")) (Val #()))
   {{ (err : GoInterface), RET #err;
       ⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗
         s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
-        WP (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"saveWALAndSnap")) (Val #()))
+        ∃ jp : Ino, WP (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"saveWALAndSnap")) (Val #()))
           {{ r, ∃ h : Loc, ⌜r = PairV #h #GoInterface.nil⌝ ∗
             WP (updateFromHardState s h) {{ e, ⌜e = #GoInterface.nil⌝ ∗
               restoreDone s lg (child parent name) (child parent wn) parent wn size R jp D id cid mm }} }}) }} := by
   iintro %Φ ⟨#Hpkg, Hlog, Hsrc, Hsnap, Hskip, Hsize, %hoff, Htok, #Hlg, #Hi, #Hsi, #Ha,
-    HT, Hd, Hc, Hn, Hm, Hb, Hp, Hpc, Hpn, Hwal, Hname, Hcl, Hbe, Hmu, Hmem, #Hclg, #Hcid, #Hlid, Hw, Hx⟩ HΦ
-  wp_apply (v3Manager.saveDB.wp_keepParent s lg d b parent name R j i jp qd qc qp ht hp m file
-    hb hi hlen hne hdb hname hsnap hfresh hparent hd htouch D T digest him hashState hcmp hNew
-    size id v hsize hmem hrem)
-    $$ [Hlog Hsrc Hsnap Hskip Hsize Htok HT Hd Hc Hn Hm Hb Hp Hpc Hpn] as %err Hres
+    HT, Hd, Hc, Hn, Hm, Hb, HP, Hwal, Hname, Hcl, Hbe, Hmu, Hmem, #Hclg, #Hcid, #Hlid⟩ HΦ
+  wp_apply (v3Manager.saveDB.wp_withDirectory s lg d b parent name R j i qd qc ht m file
+    hb hi hlen hne hdb hsnap htouch D T digest him hashState hcmp hNew
+    size id v hsize hmem hrem P (walNamesFree wn) hcreate)
+    $$ [Hlog Hsrc Hsnap Hskip Hsize Htok HT Hd Hc Hn Hm Hb HP] as %err Hres
   · iframe; iframe #
     ipureintro; exact hoff
   iapply HΦ
-  icases Hres with (Hbad | ⟨%he, %hc, Hlog, Hsnap, Hsize, -, Hsrc, Htok, %a, Hp, Hpc, Hfile⟩)
+  icases Hres with (Hbad | ⟨%he, %hc, Hlog, Hsnap, Hsize, -, Hsrc, Htok, %jp, HQ, %a, Hp, Hpc, Hfile⟩)
   · ileft; iexact Hbad
   iright
   iframe %he Hsrc
+  iexists jp
+  iunfold walNamesFree at HQ
+  icases HQ with ⟨%hw, %hx, Hw, Hx, %hwfree⟩
+  obtain ⟨hwf, hxf⟩ := hwfree
   wp_apply (v3Manager.saveWALAndSnap.wp_thenIndex ms mm hpeers cid lid s lg c (child parent name)
     D size oldv id v hmem hc hsnap hsize R parent wn jp a hw hwn hwf hne hparent hwd hwt hx
     hxf hshort htmp htt hts hpf hctxlen)
