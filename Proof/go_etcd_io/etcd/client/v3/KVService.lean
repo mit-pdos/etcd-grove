@@ -167,21 +167,8 @@ theorem txnNestOk_of_plain (t : TxnModel) (hp : TxnModel.plain t) (hin : txnMode
       | get o => exact hc o List.mem_cons_self
       | txn _ _ _ => exact (hp _ List.mem_cons_self).elim
       | _ => trivial
-  have hss : ∀ ops : List TxnOp, (∀ op ∈ ops, TxnOp.plain op) → txnSibSafeL ops := by
-    intro ops hp
-    induction ops with
-    | nil => trivial
-    | cons op ops ih =>
-      have h0 := hp op List.mem_cons_self
-      refine ⟨fun v _ => ?_, ?_, ih (fun op' h => hp op' (List.mem_cons_of_mem _ h))⟩
-      · cases op with
-        | txn _ _ _ => exact h0.elim
-        | _ => trivial
-      · cases op with
-        | txn _ _ _ => exact h0.elim
-        | _ => trivial
   exact ⟨hnc _ hp.1 (fun o h => (hin o (List.mem_append_left _ h)).2),
-    hnc _ hp.2 (fun o h => (hin o (List.mem_append_right _ h)).2), hss _ hp.1, hss _ hp.2⟩
+    hnc _ hp.2 (fun o h => (hin o (List.mem_append_right _ h)).2)⟩
 
 
 /-- **A plain transaction is within protobuf's recursion limit** (`txnDepthOk`; kvscw T3, #84: the

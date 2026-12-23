@@ -234,40 +234,6 @@ def etcdRangeSpecOnWhy (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid
 
 -- (kvscw T3, #84) `txnNestOk_of_plain` moved to `KVService.lean` (the members' `etcdTxnSpec_E`).
 
-theorem opDelOps_nil_of_mem : ∀ (us : List TxnOp), opsDelOps us = [] → ∀ v ∈ us, opDelOps v = []
-  | [], _, v, hv => by cases hv
-  | u :: us, h, v, hv => by
-    simp only [opsDelOps, List.append_eq_nil_iff] at h
-    rcases List.mem_cons.mp hv with rfl | hv
-    · exact h.1
-    · exact opDelOps_nil_of_mem us h.2 v hv
-
-mutual
-theorem txnSibSafe_noDel_aux : ∀ op : TxnOp, opDelOps op = [] → txnSibSafe op
-  | .txn _ ts es, h => by
-    simp only [opDelOps, List.append_eq_nil_iff] at h
-    exact ⟨txnSibSafeL_noDel_aux ts h.1, txnSibSafeL_noDel_aux es h.2⟩
-  | .get _, _ => trivial
-  | .put _ _ _, _ => trivial
-  | .delete _, _ => trivial
-  | .putKeep _ _, _ => trivial
-  | .putIgnVal _ _, _ => trivial
-
-theorem txnSibSafeL_noDel_aux : ∀ ops : List TxnOp, opsDelOps ops = [] → txnSibSafeL ops
-  | [], _ => trivial
-  | u :: us, h => by
-    simp only [opsDelOps, List.append_eq_nil_iff] at h
-    refine ⟨fun v hv => ?_, txnSibSafe_noDel_aux u h.1, txnSibSafeL_noDel_aux us h.2⟩
-    have hv' := opDelOps_nil_of_mem us h.2 v hv
-    cases u with
-    | txn _ _ _ => intro k _ o ho; rw [hv'] at ho; cases ho
-    | _ => trivial
-end
-
-/-- **Operations with no delete at any depth are sibling-safe** (L8). -/
-theorem txnSibSafeL_of_noDel (ops : List TxnOp) (h : opsDelOps ops = []) : txnSibSafeL ops := by
-  exact txnSibSafeL_noDel_aux ops h
-
 end defs
 
 section defsHF

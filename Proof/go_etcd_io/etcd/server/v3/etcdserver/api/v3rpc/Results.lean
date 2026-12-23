@@ -8,11 +8,10 @@ Unit 1 (2026-10-12): every function of `key.go` but `kvServer.RangeStream` and
 `kvServer.Compact`, of `header.go` and `util.go`'s `togRPCError` specified and proved
 (`Link.lean`). The results:
 * **`check_gives_nodup`** (`CheckNodup.lean`; `intervalsOkCheckStmt_holds`): a branch passing
-  `checkRequestOp` (non-empty keys) and `checkIntervals` with no nested put a later sibling deletes, run by the server, writes each key at most
+  `checkRequestOp` (non-empty keys) and `checkIntervals`, run by the server, writes each key at most
   once; with the txn package's `keys_nodup_iff_check`, `checkIntervals_nodup` below: the changes'
-  keys are distinct (`NoDupKeysPerRev`'s per-transaction part). The exclusion is the code's finding
-  (`issues/etcd-txn-check-intervals-sibling.md`); a from-key delete needs none since the fork carries
-  etcd-io/etcd#22395 (nomode N1b-4).
+  keys are distinct (`NoDupKeysPerRev`'s per-transaction part): the fork carries the fixes of
+  `issues/etcd-txn-check-intervals-sibling.md` and of from-key deletes (etcd-io/etcd#22395).
 * **`checkRequestOp_nonempty`**: a transaction passing `checkTxnRequest` has no empty
   operation at any depth (the txn package's `etcd-txn-empty-requestop` precondition discharged at
   the API).

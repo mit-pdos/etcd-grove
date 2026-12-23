@@ -78,7 +78,7 @@ theorem leaseTxn_ok (k : GoString) (L : w64) (hkl : k.length ≤ 2 ^ 20) :
       txn.opsNoKeep, txn.opNoKeep]
   · refine ⟨by simp [leaseTxn, txnWireOf], ?_, by simp [leaseTxn, txnWireOf, txnOpsNoZeroEnd]⟩
     simp [leaseTxn, txnWireOf, opWire, txnOpsNoZeroEnd, txnOpNoZeroEnd]
-  · simp [client.txnNestOk, leaseTxn, txnWireOf, opWire, txn.OpsNoCut, txn.OpNoCut, client.txnSibSafeL, client.txnSibSafe]
+  · simp [client.txnNestOk, leaseTxn, txnWireOf, opWire, txn.OpsNoCut, txn.OpNoCut]
 
 /-- `OpPut(k, "v", WithLease(L))`'s transaction operation. -/
 theorem txnOpOf_leasePut (k : GoString) (L : w64) :
