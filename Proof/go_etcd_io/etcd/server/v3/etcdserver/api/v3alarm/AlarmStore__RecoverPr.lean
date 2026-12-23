@@ -32,10 +32,10 @@ local instance (priority := high) alarmStore_typeRepr_recoverPr :
 abbrev v3alarm.AlarmStore.Recover.specPr : Prop :=
   ∀ (a be0 abl lg be : Loc) (γB : backend.BNames) (P : backend.BParams) (W Pk : IProp GF)
     (qo : Qp) (S : GoString → Prop) (r : GMap GoString backend.BktData) (Sb : AlarmSet)
-    (Pr : GMap GoString backend.BktData → IProp GF),
-  S go!"alarm" → P.RB go!"alarm" = true → P.has mvcc.alarmBI →
+    (Pr : GMap GoString backend.BktData → IProp GF) (PA : AlarmSet → Prop),
+  S go!"alarm" → P.RB go!"alarm" = true → P.has mvcc.alarmBI → PA Sb →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
-      isAlarmStore a ∗ alarmBeOn a be0 ∗
+      isAlarmStore a PA ∗ alarmBeOn a be0 ∗
       alarmBkBeAddr abl ↦□ (interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be :
           GoInterface) ∗
@@ -54,7 +54,7 @@ abbrev v3alarm.AlarmStore.Recover.specPr : Prop :=
 theorem v3alarm.AlarmStore.Recover.wp_proofPr
     (hR : v3alarm.AlarmStore.restore.specObs (GF := GF) (hG := hG)) :
     v3alarm.AlarmStore.Recover.specPr (GF := GF) (hG := hG) := by
-  intro a be0 abl lg be γB P W Pk qo S r Sb Pr hS hRB hhas
+  intro a be0 abl lg be γB P W Pk qo S r Sb Pr PA hS hRB hhas hPA
   wp_start as ⟨#Ha, Hon, #Hbb, #Hbl, %Hlgnn, %Hablnn, #HB, Ho, Hwb, Hwb', Hpl, Htk, Hrb, %Hr, Hct, Hupd⟩
   iunfold isAlarmStore at Ha
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -65,7 +65,7 @@ theorem v3alarm.AlarmStore.Recover.wp_proofPr
   icases Ha with ⟨%γHa, #Ha⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Ha] as ⟨Hlocked, HR⟩
   iunfold alarmLockInv at HR
-  icases HR with ⟨%tm, %S1, %ab, Htypes, -, Hbe⟩
+  icases HR with ⟨%tm, %S1, %ab, Htypes, -, Hbe, -⟩
   iunfold alarmBeOn at Hon
   icases Hon with ⟨%S0, Hon⟩
   iunfold alarmSt at Hon
@@ -111,6 +111,7 @@ theorem v3alarm.AlarmStore.Recover.wp_proofPr
     iunfold alarmLockInv
     iexists tm', Sb, alarmBkIface abl
     iframe Htypes Hm' Hbe
+    ipureintro; exact hPA
   (try wp_auto)
   iapply HΦ
   iframe Ho Hpl Htk Hrb Hct

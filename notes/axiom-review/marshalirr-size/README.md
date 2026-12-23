@@ -1,7 +1,7 @@
 # `proto.MarshalIRR` proved, with a size bound on requests (#91, landing B1)
 
-**Status 2026-12-23: in progress.** coordinator-E approved the plan (#91 7990292567) and the texts of sections 1 to 3 in substance
-(7990548900). Still to be approved: the compiled texts, and the final trust rows. The gap it closes: go's
+**Status 2026-12-23: approved, landed with `p2-marshalb/2026-12-23`.** coordinator-E approved the plan (#91 7990292567), the texts of
+sections 1 to 3 in substance (7990548900) and compiled (7992532374), and the trust rows of section 7 (7994603721). The gap it closes: go's
 `make([]byte, n)` panics from `n = 2^48` on, and `MarshalIRR`'s axiom had no size premise (`../translated-bodies.md`).
 `proto.MarshalUser` and `proto.MarshalRole` keep the gap until landing B2.
 
@@ -65,6 +65,16 @@ lengths 0, 1, 55 and 72 at costs 5 to 11 and below the minimum (run at 10). E's 
 - The token provider contract (`tokenProviderOk`, `tokenProviderOkF`, `tokenProviderOkA`): `assign` requires a name of at most 2^19 bytes; a generated prefix is at
   most 16 bytes (from the existing prefix axiom). `token_simple_ok` and `auth_store_new_on` speak through it.
 
-## 7. Still to be filled in from the final build
+## 7. Trust rows and top-level statements
 
-Every changed statement is in [statements.md](statements.md). To come: the final trust rows, and the walk of every `TopLevelRobustness` statement on the final texts.
+Measured on B1 merged with p3-wl2 `4f2d610ea63`, rows against its baselines, and again on the landing tree (with lean
+`f5955011537`: 81877 jobs), with the same rows and fingerprints and the same walk. The baseline and 23 collections record them. Every changed statement is in
+[statements.md](statements.md); every row, with both fingerprints and the changed definitions it reaches, in [rows.txt](rows.txt).
+
+- **Gone:** `proto.MarshalIRR.coreOk`, now a theorem. **New:** none.
+- **Changed: 30.** The 24 request registrations (section 2); `bcrypt.GenerateFromPassword.implOk` (section 4);
+  `auth.authStore.AuthInfoFromTLS.implOk` (section 3); and four server axioms whose own text is the same, moved through the server's
+  predicate: `EtcdServer.leaseTimeToLive.implOk` and `.implOk_peerProto` (`authInfoRO`, `authInfoOpt`, the token provider contract),
+  `EtcdServer.monitorClusterVersions.implOk` and `EtcdServer.monitorStorageVersion.implOk` (`authInfoOpt`).
+- **Top-level statements:** the `.spec` of every `TopLevelRobustness` module (51 modules, 59 statements, the number in the sources) was searched for the
+  124 changed definitions of [walk-targets.txt](walk-targets.txt): none reaches one. As a control the same search on `EtcdServer.Put`'s spec does find some.

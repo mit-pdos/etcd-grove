@@ -61,15 +61,6 @@ theorem txWritesL_unfold (x : InM) (t : TxM) :
     Bool.or (Bool.or (decide (op.Kind' = W64 1)) (decide (op.Kind' = W64 2)))
       (decide (op.Kind' = W64 3) && txWritesL x (nodeTxL x t.idx (sint.Z op.Sub'))))
 
-theorem txHasRangeL_unfold (x : InM) (t : TxM) (f : ROpt → Bool) :
-    txHasRangeL x t f = (t.thn ++ t.els).any fun op =>
-      Bool.or (decide (op.Kind' = W64 0) && f op.Opt')
-        (decide (op.Kind' = W64 3) && txHasRangeL x (nodeTxL x t.idx (sint.Z op.Sub')) f) := by
-  rw [txHasRangeL]
-  exact any_attach_val (t.thn ++ t.els) (fun op : TOp =>
-    Bool.or (decide (op.Kind' = W64 0) && f op.Opt')
-      (decide (op.Kind' = W64 3) && txHasRangeL x (nodeTxL x t.idx (sint.Z op.Sub')) f))
-
 theorem ignOkL_unfold (x : InM) (pre : List entry) (t : TxM) :
     ignOkL x pre t = (if holdsAllL pre t.cmps then t.thn else t.els).all fun op =>
       Bool.and (Bool.or (!(decide (op.Kind' = W64 1) && decide (op.Ign' ≠ W64 0))) (lookupL pre op.Key').2)

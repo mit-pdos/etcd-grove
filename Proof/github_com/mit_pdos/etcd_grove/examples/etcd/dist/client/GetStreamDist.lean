@@ -78,7 +78,7 @@ theorem rs_stream_at [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64
     a go!"/etcdserverpb.KV/RangeStream" Svc (fun _ _ => iprop(True))
     (fun _ => etcdRangeStreamDnUV (Gg := hG.goose_globalGS) Γ.kv)
     (fun _ => etcdRangeStreamSpecV (Gg := hG.goose_globalGS) Γ.kv)
-    (hentry _ _ (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_rangeStream Γ.kv)))) $$ [Ha]
+    (hentry.ne (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_rangeStream Γ.kv)) (by decide))) $$ [Ha]
   iframe Ha
   iintro !> %md %γs
   iapply (etcdRangeStreamSpecV_own (GF := GF) (Gg := hG.goose_globalGS) Γ.kv) $$ %γs

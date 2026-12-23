@@ -249,6 +249,23 @@ func TestWellFormed(t *testing.T) {
 	if _, _, ok := d.Node(NodeCount(d.StoreW) + NodeCount(d.CompW)); ok {
 		t.Error("a client machine past the last")
 	}
+	// a client machine at a member's health address
+	for _, comp := range []bool{false, true} {
+		bad = d
+		bad.Cluster.Members = append([]etcddist.Member{}, d.Cluster.Members...)
+		bad.Cluster.Members[0].Health = "10.1.0.77:2381"
+		if err := WellFormed(bad); err != nil {
+			t.Fatalf("a member with a health address: %v", err)
+		}
+		as := &bad.StoreAddrs
+		if comp {
+			as = &bad.CompAddrs
+		}
+		*as = append([]string{"10.1.0.77:2381"}, (*as)[1:]...)
+		if WellFormed(bad) == nil {
+			t.Fatalf("a client machine (compactor: %v) shares a member's health address", comp)
+		}
+	}
 }
 
 // writeArgs writes a's JSON file for the process named name, and returns its path.

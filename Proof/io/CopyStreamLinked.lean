@@ -19,22 +19,28 @@ variable [go.Semantics]
 variable [os.Assumptions]
 
 /-- On success, the reader's final state and EOF evidence refer to the bytes
-actually written to the destination. On failure retain the whole file. -/
+actually written to the destination. On failure retain the whole file
+and enough information to format the error returned by Read or Write. -/
 def io.streamCopied (bf : Loc) (i : Ino) (S : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (n : w64) (err : GoInterface) : IProp GF :=
   iprop((∃ bs : List w8, ⌜err = interface.nil ∧ sint.Z n = bs.length⌝ ∗
       os.ownOff bf (W64 bs.length) ∗ io.copyDst i (· = bs) ∗ S bs ∗
       ∃ eof : GoInterface, globalAddr _root_.Perennial.io.EOF ↦□ eof ∗ io.errAt E bs eof) ∨
-    (⌜err ≠ interface.nil⌝ ∗ ∃ o, os.ownOff bf o ∗ trFile i False))
+    (⌜err ≠ interface.nil⌝ ∗ fmtErrorOkOrNil err ∗ ∃ o, os.ownOff bf o ∗ trFile i False))
 
 omit [os.Assumptions] in
 theorem io.streamCopied_failed (bf : Loc) (i : Ino) (S : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (n o : w64) (err : GoInterface) (bs : List w8)
-    (he : err ≠ interface.nil) :
-    os.ownOff bf o ∗ io.copyDst i (· = bs) ⊢ io.streamCopied bf i S E n err := by
-  iintro ⟨Ho, Hd⟩
+    (hE : ∀ r e, E r e ⊢ fmtErrorOkOrNil e) (he : err ≠ interface.nil) :
+    io.errAt E bs err ∗ os.ownOff bf o ∗ io.copyDst i (· = bs) ⊢ io.streamCopied bf i S E n err := by
+  iintro ⟨#Her, Ho, Hd⟩
   unfold io.streamCopied
   iright; iframe %he
+  isplitr
+  · iunfold io.errAt at Her
+    icases Her with ⟨(%hnil | #He), -⟩
+    · exact absurd hnil he
+    iapply hE bs err $$ He
   iexists o; iframe Ho
   iapply io.copyDst_trFile $$ Hd
 
@@ -43,6 +49,7 @@ set_option maxRecDepth 8192
 
 theorem io.wp_copyGenericStream (bf : Loc) (fdd : w64) (nd : GoString) (dd : OsFd)
     (ri : GoInterfaceOk) (S : List w8 → IProp GF) (E : List w8 → GoInterface → IProp GF)
+    (hE : ∀ bs e, E bs e ⊢ fmtErrorOkOrNil e)
     (hfdd : 0 ≤ fdd.toInt) (hwr : dd.writable = true)
     (hwt : go.typeSetContains ri.ty _root_.Perennial.io.WriterTo.ty = false)
     (hlr : ri.ty ≠ go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty) :
@@ -134,7 +141,7 @@ theorem io.wp_copyGenericStream (bf : Loc) (fdd : w64) (nd : GoString) (dd : OsF
     rw [hdata]
     wp_apply (os.File.Write.wp_part bf fdd nd dd _ ys bs hfdd hwr (by omega) (by omega))
       $$ [$Hinv $Hbf $Hfdd $Hod $Hs1 $Hdst] as %nw %ew ⟨Hbf, Hfdd, Hs1, Hw⟩
-    icases Hw with (⟨%hs, Hod, Hdst⟩ | ⟨%hew, -, %o, Hod, Hf⟩)
+    icases Hw with (⟨%hs, Hod, Hdst⟩ | ⟨%hew, #Hew, %o, Hod, Hf⟩)
     · obtain ⟨rfl, rfl⟩ := hs
       rw [decide_eq_false (show ¬ sint.Z (W64 (ys.length : Int)) < sint.Z (W64 0) by omega)]
       wp_auto
@@ -169,13 +176,13 @@ theorem io.wp_copyGenericStream (bf : Loc) (fdd : w64) (nd : GoString) (dd : OsF
           · wp_for_post
             iapply HΦ
             iframe Hbf Hfdd
-            iapply io.streamCopied_failed _ _ _ _ _ _ _ _ (by intro h; cases h) $$ [$Hod $Hdst]
+            iapply io.streamCopied_failed _ _ _ _ _ _ _ _ hE (by intro h; cases h) $$ [$Her $Hod $Hdst]
         · simp only [hty, ↓reduceIte]
           wp_auto
           wp_for_post
           iapply HΦ
           iframe Hbf Hfdd
-          iapply io.streamCopied_failed _ _ _ _ _ _ _ _ (by intro h; cases h) $$ [$Hod $Hdst]
+          iapply io.streamCopied_failed _ _ _ _ _ _ _ _ hE (by intro h; cases h) $$ [$Her $Hod $Hdst]
       · wp_auto
         wp_for_post
         iframe
@@ -203,6 +210,8 @@ theorem io.wp_copyGenericStream (bf : Loc) (fdd : w64) (nd : GoString) (dd : OsF
         iright
         isplitr
         · ipureintro; intro h; cases h
+        isplitr
+        · iexact Hew
         iexists o
         iframe Hod Hf
   · rw [hz0, hkZ] at Hif
@@ -234,13 +243,13 @@ theorem io.wp_copyGenericStream (bf : Loc) (fdd : w64) (nd : GoString) (dd : OsF
         · wp_for_post
           iapply HΦ
           iframe Hbf Hfdd
-          iapply io.streamCopied_failed _ _ _ _ _ _ _ _ (by intro h; cases h) $$ [$Hod $Hdst]
+          iapply io.streamCopied_failed _ _ _ _ _ _ _ _ hE (by intro h; cases h) $$ [$Her $Hod $Hdst]
       · simp only [hty, ↓reduceIte]
         wp_auto
         wp_for_post
         iapply HΦ
         iframe Hbf Hfdd
-        iapply io.streamCopied_failed _ _ _ _ _ _ _ _ (by intro h; cases h) $$ [$Hod $Hdst]
+        iapply io.streamCopied_failed _ _ _ _ _ _ _ _ hE (by intro h; cases h) $$ [$Her $Hod $Hdst]
     · wp_auto
       wp_for_post
       iframe

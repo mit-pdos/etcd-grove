@@ -44,6 +44,10 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.backend.InvDeleteGen
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DeleteKeyLinked
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.ForEachEmptyLinked
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.ForEachSoleLinked
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.NewDefaultBackendLinked
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.OfflineFile
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.OfflineOpenLinked
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.WithMmapSize
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.DbOpts
 # (C-I1, 2026-11-27) the crash record and its laws, for the member's crash proof (`MemberCrash`)

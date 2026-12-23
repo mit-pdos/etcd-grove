@@ -219,7 +219,7 @@ abbrev snapPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage
          go_etcd_io.etcd.server.v3.storage.storage.ty) #stp : GoInterface) ∗
        (∃ h : WalH etcdDistGF, isWalStorage (interface.mkOk (go.GoType.PointerType
          go_etcd_io.etcd.server.v3.storage.storage.ty) #stp) h ss) ∗
-       srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al ∗
+       srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al (· = []) ∗
        srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvClusterAddr s ↦□ cl ∗
        membership.isRaftCluster cl ∗
        (∃ lgc : Loc, membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc) ∗
@@ -234,7 +234,7 @@ abbrev snapPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage
        srvCfgFieldAddr s go!"WarningApplyDuration" ↦□ wad ∗
        srvStopChansM (some i0) γr.raft.raft.cl γ d (TMo) (TMoh) ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
        snapAuthResM E.authMode s ast E.RD γr A' ∗
-       alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
+       alarmApplyOk al (· = []) ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
        lease.lessorCfg lp ∗
        lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
        (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) }}

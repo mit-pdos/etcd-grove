@@ -1269,3 +1269,9 @@ spec Proof/go_etcd_io/etcd/api/v3/authpb/User__PbModelSize.lean User.PbModelSize
 spec Spec/go_etcd_io/etcd/api/v3/authpb/User__PbModelAppend.lean User.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/authpb/User__PbModelSize.lean User.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/authpb/User__PbModelSize.lean User.PbModelSize.specOwned 1
+# #102 item 2. Size(false) stores the true size just before Append(true).
+# The restore caller owns both scalar fields throughout
+# Size(false) and Append(true). Metadata has no nested cache to read.
+# Both generated bodies are proved on these same two unchanged cells.
+spec Proof/go_etcd_io/etcd/etcdutl/v3/snapshot/RestoreMetadataLinked.lean etcdserverpb.Metadata.PbModelSize.wp_proofRestore 1
+spec Proof/go_etcd_io/etcd/etcdutl/v3/snapshot/RestoreMetadataLinked.lean etcdserverpb.Metadata.PbModelAppend.wp_proofRestore 1

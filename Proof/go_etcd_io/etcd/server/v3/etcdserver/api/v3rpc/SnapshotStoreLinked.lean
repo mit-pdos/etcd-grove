@@ -15,17 +15,6 @@ open Iris Iris.BI Iris.ProofMode EtcdPb go_etcd_io.etcd.api.v3
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 
-abbrev pbSnapshotRequestT : StreamMsgT GF where
-  ty := etcdserverpb.SnapshotRequest.ty
-  M := SnapshotReqC
-  cnt := .ofInjective (fun c => Pos.Countable.encode c.uf)
-    (fun a b h => by have := Pos.encode_inj h; cases a; cases b; simp_all)
-  tree := snapshotReqTree
-  send l c := iprop(snapshotReqOwnC l c ∗ ⌜c.uf = []⌝)
-  wireLen := snapshotReqSize
-  recv := snapshotReqOwnC
-  own := snapshotReqAny
-
 def snapshotRequestEnc (c : SnapshotReqC) (bs : List w8) : Prop :=
   c.uf = [] ∧ bs = snapshotReqEnc c
 
@@ -99,13 +88,6 @@ theorem pbSnapshotRequestT_reqSat [go_etcd_io.etcd.api.v3.etcdserverpb.Assumptio
     iapply snapshotReqOwnC_intro l (zero_val etcdserverpb.SnapshotRequest) (DFrac.own 1) [] (ufWire_nil _)
     iframe H
     iapply ownSlice_nil
-
-/-- The response tree omits unknown fields at both levels. The sender
-constructs fresh literals, so the decoder can retain its full content model. -/
-abbrev pbSnapshotResponseT : StreamMsgT GF :=
-  { pbSnapshotResponseS with
-    send := fun l c => iprop(snapshotRespSend l c ∗
-      ⌜c.uf = [] ∧ ∀ h, c.header = some h → h.uf = []⌝) }
 
 theorem pbSnapshotResponseT_send (l : Loc) (cid mid term leader left : w64) (bs ver : List w8) :
     let c : SnapshotRespC := ⟨some ⟨cid, mid, W64 0, term, leader, []⟩, left, bs, ver, []⟩

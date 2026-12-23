@@ -3,6 +3,7 @@ The sender freezes each new response. The receiver owns a separate copy.
 No registration is needed for the codec or its round trip. -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotModels
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbSnapshotResponseCodecOkLinked
 public import Proof.google_golang_org.grpc.InvGrpcCodec
 public import Proof.google_golang_org.protobuf.proto.PbMsgAllocFrac
@@ -15,25 +16,6 @@ noncomputable section
 namespace Perennial.EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode EtcdPb go_etcd_io.etcd.api.v3
-
-@[instance_reducible] def snapshotHeaderCountable : Pos.Countable HdrC :=
-  .ofInjective (fun h => Pos.Countable.encode
-    (h.clusterId, h.memberId, h.revision, h.raftTerm, h.leaderId, h.uf))
-    (fun a b h => by
-      have := Pos.encode_inj h
-      cases a; cases b; simp_all)
-
-@[instance_reducible] def snapshotResponseCountable : Pos.Countable SnapshotRespC := by
-  letI := snapshotHeaderCountable
-  exact .ofInjective (fun c => Pos.Countable.encode
-    (c.header, c.remainingBytes, c.blob, c.version, c.uf))
-    (fun a b h => by
-      have := Pos.encode_inj h
-      cases a; cases b; simp_all)
-
-/-- Version is a proto3 string. Blob and the unknown fields are bytes. -/
-def snapshotFrameOk (c : SnapshotRespC) : Prop :=
-  models_lab.pbcodec.utf8Valid c.version = true ∧ snapshotRespSize c < grpcMsgMax
 
 def snapshotRepEnc (c : SnapshotRespC) (bs : List w8) : Prop :=
   snapshotFrameOk c ∧ snapshotRespUfValid c ∧ bs = snapshotRespEnc c
@@ -81,28 +63,6 @@ theorem EtcdPb.snapshotRespOwnC_freeze (l : Loc) (c : SnapshotRespC) (E : CoPset
     iframe Header RemainingBytes Blob Hb Version Hh
   iframe Hpb
   ipureintro; exact huf
-
-def snapshotRespSend (l : Loc) (c : SnapshotRespC) : IProp GF :=
-  iprop(snapshotRespRoC l c ∗ ⌜snapshotFrameOk c⌝)
-
-instance snapshotRespSend_persistent (l : Loc) (c : SnapshotRespC) :
-    Persistent (snapshotRespSend (GF := GF) l c) := by
-  unfold snapshotRespSend; infer_instance
-
-def snapshotRespRecv (l : Loc) (c : SnapshotRespC) : IProp GF :=
-  iprop(snapshotRespOwnC l c ∗ ⌜snapshotFrameOk c⌝)
-
-/-- The message is the entire wire content, including header presence and
-the unknown fields at both levels. The wire length is exact. -/
-abbrev pbSnapshotResponseS : StreamMsg GF where
-  ty := etcdserverpb.SnapshotResponse.ty
-  M := SnapshotRespC
-  cnt := snapshotResponseCountable
-  tree := snapshotRespTree
-  send := snapshotRespSend
-  wireLen := snapshotRespSize
-  recv := snapshotRespRecv
-  own := snapshotRespAny
 
 theorem snapshotRespRecv_freeze (l : Loc) (c : SnapshotRespC) (E : CoPset) :
     snapshotRespRecv (GF := GF) l c ⊢ |={E}=> snapshotRespSend l c := by

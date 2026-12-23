@@ -77,7 +77,7 @@ theorem RestoreInput.wp_readTrailerExact (s : RestoreInput D T digest file)
     (src : Loc) (fd : w64) (path : GoString) (r : OsFd) (sl : GoSlice)
     (qm qb : DFrac) (m : OsMeta) (bs : List ByteG) (o : w64)
     (hfd : 0 ≤ fd.toInt) (hrd : r.readable = true)
-    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file) (hfit : file.length ≤ 0xffffffff000)
+    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file)
     (ho : o = W64 ((file.length - 32 : Nat) : Int)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ osInv (GF := GF) ∗
        os.ownFile src fd path (DFrac.own 1) ∗ os.ownOff src o ∗
@@ -92,9 +92,12 @@ theorem RestoreInput.wp_readTrailerExact (s : RestoreInput D T digest file)
   have hl := congrArg List.length he
   simp only [List.length_map] at hl
   have h32 : 32 ≤ file.length := by have := s.hasChecksum; omega
+  iintro %Φ ⟨#Hio, #Hinv, Hs, Ho, Hsl, Hfd, Hm, Hb⟩ HΦ
+  iapply Fs.wp_osMeta_size _ _ rfl r.ino qm m $$ Hm
+  iintro %hmax Hm
+  have hfit : file.length ≤ 0xffffffff000 := by rw [← hl, hbs]; exact hmax
   have hn : o.toNat = file.length - 32 := by word
   have hb : 0 ≤ o.toInt := by word
-  iintro %Φ ⟨#Hio, #Hinv, Hs, Ho, Hsl, Hfd, Hm, Hb⟩ HΦ
   ihave Hi := _root_.Perennial.io.isInit_access $$ Hio
   icases Hi with ⟨-, -, -, -, #HEOF, -⟩
   iunfold errors.newVar at HEOF
