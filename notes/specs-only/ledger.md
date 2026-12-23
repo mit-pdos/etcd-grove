@@ -67435,3 +67435,23 @@ must have revision zero and canonical sort. The member result determines
 the tags on the selected branch. The server's context chain for outgoing
 metadata, cache operations, listener, metric and reply bounds remain
 premises. This does not add a workload or change a top-level theorem.
+
+### 2026-12-23 Outgoing metadata in the server context (#102 item 1)
+
+The proxy forwards a unary run context through the regular client. A retry
+wrapper can use Go's direct traversal of the context chain. The server
+now supplies `metadata.outgoingCtxOkC ci` in `grpcRunCtx` for the context
+it hands to the chain. An interceptor remains responsible for its own
+changes. The caller can use any outgoing metadata model. No equality
+with incoming metadata is assumed.
+
+This affects `grpc.Server.Serve.wp_proof`, the three ServerMetrics rows
+(InitializeMetrics, UnaryServerInterceptor and StreamServerInterceptor)
+and `otelgrpc.NewServerHandler.implOk`. See [approval](https://github.com/mit-pdos/etcd-grove/issues/102#issuecomment-8008083320),
+[transport argument and test](../axiom-review/pinS-srvctx.md#forwarded-unary-calls-102-2026-12-23)
+and `examples/premisefix/streamctx.TestRunCtxChainUnary`.
+
+`wp_RegisterKVServer_at_members` now derives the outgoing context, error
+and sort facts from the proxy package initialization and error target.
+The five unary registrations exclude RangeStream. The test and proofs
+leave the distributed workload unchanged.
