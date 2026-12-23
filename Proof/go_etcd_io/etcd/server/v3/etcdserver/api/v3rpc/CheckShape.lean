@@ -9,10 +9,8 @@ carries it (`txnPermit`), and the gRPC layer gives it (`txnShape_of_check`): `ch
 (`opsCheck`: keys not empty, sort targets valid) and `checkIntervals` (`intervalsOk`: no put of a
 key a delete of the transaction removes, by `check_gives_nodup`, a from-key delete included: the
 fork carries etcd-io/etcd#22395, `issues/etcd-txn-delete-then-ignore-put.md`), the
-plainness the server's permit takes (`txn.txnLeased`, which `txn.txnPlain` gives: gets at revision `0`), and two client
-premises: no nested transaction puts a key a later sibling deletes (`ReqOp.siblingSafeL`,
-`check_gives_nodup`'s; stronger than the `IgnoreValue` puts need, which only meet earlier
-deletes: `issues/etcd-txn-check-intervals-sibling.md`), and no get, at any depth, is a sort cut by
+plainness the server's permit takes (`txn.txnLeased`, which `txn.txnPlain` gives: gets at revision `0`), and one client
+premise: no get, at any depth, is a sort cut by
 a limit (`txn.OpsNoCut`, `issues/etcd-range-sort-none-limit.md`; until D19c a read-only
 transaction's premise only, `txnInModel`).
 -/
@@ -100,10 +98,10 @@ end
 /-- **One branch's shape** from its checks (see the file header). -/
 theorem branchIG_of_check (n : Int) (ops : List ReqOp) (tops : List TxnOp) (s0 : List EtcdKv)
     (r : w64) (hs : s0.Pairwise etcdKvLess) (htx : ReqOp.toTxnOps ops = some tops)
-    (hck : opsCheck n ops = none) (hsib : ReqOp.siblingSafeL ops)
+    (hck : opsCheck n ops = none)
     (hiv : intervalsOk ops) (hg : txn.OpsGetsOk tops) :
     txn.OpsIG true s0 r s0 tops := by
-  have hnd := check_gives_nodup n ops tops s0 s0 r htx hck hsib hiv
+  have hnd := check_gives_nodup n ops tops s0 s0 r htx hck hiv
   exact txn.opsIG_of s0 r tops s0 hs hg fun k hk => ⟨hnd.2 k hk, id⟩
 
 /-- **A checked writing transaction has the shape its apply needs** (see the file header): its
@@ -111,7 +109,6 @@ branches' models `ts'`, `es'`. -/
 theorem txnShape_of_check (n : Int) (cs : List CmpModel) (ts es : List ReqOp)
     (ts' es' : List TxnOp) (hts : ReqOp.toTxnOps ts = some ts') (hes : ReqOp.toTxnOps es = some es')
     (hck : txnReqOk n cs ts es) (hivT : intervalsOk ts) (hivE : intervalsOk es)
-    (hsib : ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es)
     (hpl : txn.txnLeased { cmps := cs, thenOps := ts', elseOps := es' })
     (hnc : txn.OpsNoCut ts' ∧ txn.OpsNoCut es') :
     txn.txnShape { cmps := cs, thenOps := ts', elseOps := es' } := by
@@ -121,19 +118,17 @@ theorem txnShape_of_check (n : Int) (cs : List CmpModel) (ts es : List ReqOp)
   intro s0 r hs
   unfold TxnModel.branch
   split
-  · exact branchIG_of_check _ ts ts' s0 r hs hts hcT hsib.1
+  · exact branchIG_of_check _ ts ts' s0 r hs hts hcT
       hivT (opsGets_of_check _ ts ts' hcT hts hpl.1 hnc.1)
-  · exact branchIG_of_check _ es es' s0 r hs hes hcE hsib.2
+  · exact branchIG_of_check _ es es' s0 r hs hes hcE
       hivE (opsGets_of_check _ es es' hcE hes hpl.2 hnc.2)
 
 /-- **The gRPC layer's checks give a transaction's distinct keys** (`txn.txnKeysNodup`; auth-lease S4 item 7b step 6):
-`checkRequestOp` and `checkIntervals` of each branch, with the client's
-`siblingSafeL` (`check_gives_nodup`, `keys_nodup_iff_check`; the server's run deletes present keys,
+`checkRequestOp` and `checkIntervals` of each branch (`check_gives_nodup`, `keys_nodup_iff_check`; the server's run deletes present keys,
 `txn.delsPresent_srvOps`). -/
 theorem txnKeysNodup_of_check (n : Int) (cs : List CmpModel) (ts es : List ReqOp)
     (ts' es' : List TxnOp) (hts : ReqOp.toTxnOps ts = some ts') (hes : ReqOp.toTxnOps es = some es')
-    (hck : txnReqOk n cs ts es) (hivT : intervalsOk ts) (hivE : intervalsOk es)
-    (hsib : ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es) :
+    (hck : txnReqOk n cs ts es) (hivT : intervalsOk ts) (hivE : intervalsOk es) :
     txn.txnKeysNodup { cmps := cs, thenOps := ts', elseOps := es' } := by
   have hok := (txnCheck_ok_iff n cs ts es).1 hck
   have hcT : opsCheck (n - txnWidth cs ts es) ts = none := (opsCheck_none_iff _ ts).2 hok.2.2.1
@@ -142,9 +137,9 @@ theorem txnKeysNodup_of_check (n : Int) (cs : List CmpModel) (ts es : List ReqOp
   unfold TxnModel.branch
   split
   · exact (txn.keys_nodup_iff_check _ s0 (txn.delsPresent_srvOps s0 r s0 ts' hs)).2
-      (check_gives_nodup _ ts ts' s0 s0 r hts hcT hsib.1 hivT)
+      (check_gives_nodup _ ts ts' s0 s0 r hts hcT hivT)
   · exact (txn.keys_nodup_iff_check _ s0 (txn.delsPresent_srvOps s0 r s0 es' hs)).2
-      (check_gives_nodup _ es es' s0 s0 r hes hcE hsib.2 hivE)
+      (check_gives_nodup _ es es' s0 s0 r hes hcE hivE)
 
 end v3rpc
 end EtcdGrove

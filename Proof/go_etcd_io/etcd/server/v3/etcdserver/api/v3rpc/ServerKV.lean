@@ -301,8 +301,7 @@ abbrev rangeDepQ (γk : KVNames) : KVDep GF → List EntryModel → IProp GF :=
 writing transaction the deposited write's operation (a put with no lease; a delete; a plain
 transaction, `txn.txnPlain`; until N1b-4 no range end `[0]` of either); a range
 linearizable if a read is deposited. Since D19c (2026-10-18) a writing transaction also has no
-nested transaction putting a key a later sibling deletes (`ReqOp.siblingSafeL`) and no get, at any
-depth, sorting cut by a limit (`txn.OpsNoCut`): with the checks they give its apply's shape
+get, at any depth, sorting cut by a limit (`txn.OpsNoCut`): with the checks they give its apply's shape
 (`txnShape_of_check`, `CheckShape.lean`). -/
 def kvDepPre (d : KVDep GF) : KVReq → Prop
   | .put o => (∃ Q, d = .op1 (.put o) Q) ∧ o.leaseID = W64 0
@@ -311,7 +310,7 @@ def kvDepPre (d : KVDep GF) : KVReq → Prop
   | .txn cs ts es => ∀ t, txnModelOf cs ts es = some t →
       (txn.txnReadonly t = true ∧ ∀ Q, d = .read Q → txn.txnSerializable t = false) ∨
       ((∃ Q, d = .op1 (.txn t) Q) ∧ txn.txnPlainK t ∧
-        ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
+        txn.OpsNoCut t.thenOps ∧
         txn.OpsNoCut t.elseOps)
 
 /-- **A request's writes within the cluster's workload `wl`** (FIT (A) step 2, #81): a put's, a delete's

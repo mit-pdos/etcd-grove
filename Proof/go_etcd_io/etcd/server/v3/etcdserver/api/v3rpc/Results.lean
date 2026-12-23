@@ -87,15 +87,15 @@ namespace v3rpc
 open Iris Iris.BI
 
 /-- **`checkIntervals` gives distinct keys** (see `check_gives_nodup`): a branch `ops` passing
-`checkRequestOp` and `checkIntervals`, with no nested put a later sibling deletes, run by the
+`checkRequestOp` and `checkIntervals`, run by the
 server whose deletes are of present keys (`DelsPresent`, which a run gives), changes each key at
 most once. -/
 theorem checkIntervals_nodup (n : Int) (ops : List ReqOp) (tops : List TxnOp) (s0 s : List EtcdKv)
     (r : w64) (hops : ReqOp.toTxnOps ops = some tops) (hck : opsCheck n ops = none)
-    (hsib : ReqOp.siblingSafeL ops) (hiv : intervalsOk ops)
+    (hiv : intervalsOk ops)
     (hdel : txn.DelsPresent r s (txn.srvOps s0 r s tops).1) :
     ((txn.srvOps s0 r s tops).1.map mvcc.Change.key).Nodup :=
-  (txn.keys_nodup_iff_check _ s hdel).2 (check_gives_nodup n ops tops s0 s r hops hck hsib hiv)
+  (txn.keys_nodup_iff_check _ s hdel).2 (check_gives_nodup n ops tops s0 s r hops hck hiv)
 
 /-- **An empty operation is rejected** at any depth: a transaction passing `checkTxnRequest`
 has the txn package's model (no empty `RequestOp`, the `etcd-txn-empty-requestop` precondition). -/
