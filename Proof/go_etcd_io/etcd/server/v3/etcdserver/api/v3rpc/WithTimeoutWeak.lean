@@ -116,8 +116,11 @@ claimed nil (its timer or a cancel may have stored the error first).
 For the literal Background parent (#92), there is no parent Done
 channel or deadline. The child can only time out or be canceled by
 the returned function. Background has no values. Neither lending
-nor returning the weak parent's error token is needed in that case. -/
-axiom v3rpc.wp_WithTimeout_weak [_root_.Perennial.context.Assumptions] (parent : GoInterfaceOk) (pd : context.ContextDesc (IProp GF))
+nor returning the weak parent's error token is needed in that case.
+
+(2026-12-23, #91) The clock instances: the body reads the clock and arms a timer. -/
+axiom v3rpc.wp_WithTimeout_weak [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [_root_.Perennial.context.Assumptions] (parent : GoInterfaceOk) (pd : context.ContextDesc (IProp GF))
     (timeout : time.Duration) (bg : Bool) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗
        (if bg then iprop(⌜parent = _root_.Perennial.context.backgroundCtxVal ∧ pd.Values = ∅⌝)
@@ -141,7 +144,8 @@ axiom v3rpc.wp_WithTimeout_weak [_root_.Perennial.context.Assumptions] (parent :
         v3rpc.ctxCauseOk ctx' }}
 
 /-- The original weak-parent rule used by lease renewal. -/
-theorem v3rpc.wp_WithTimeout_parent [_root_.Perennial.context.Assumptions] (parent : GoInterfaceOk) (pd : context.ContextDesc (IProp GF))
+theorem v3rpc.wp_WithTimeout_parent [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [_root_.Perennial.context.Assumptions] (parent : GoInterfaceOk) (pd : context.ContextDesc (IProp GF))
     (timeout : time.Duration) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗ srvCtxWeak parent pd ∗
         levelTok v3rpc.ctxErrLvl ∗ v3rpc.ctxCauseOk parent }}

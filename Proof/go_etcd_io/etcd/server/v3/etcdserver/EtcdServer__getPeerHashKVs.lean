@@ -132,7 +132,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 attribute [-instance] pure_wp_slice_for_range in
-theorem EtcdServer.getPeerHashKVs.wp_proof
+theorem EtcdServer.getPeerHashKVs.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hMembers : membership.RaftCluster.Members.specU (GF := GF) (hG := hG))
     (hMemberID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hLogger : EtcdServer.Logger.spec (GF := GF) (hG := hG))

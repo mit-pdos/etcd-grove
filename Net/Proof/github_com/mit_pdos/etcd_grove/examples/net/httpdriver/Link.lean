@@ -68,14 +68,16 @@ theorem wp_randomRequest : randomRequest.spec (GF := GF) (hG := hG) :=
 
 theorem wp_check : check.spec (GF := GF) (hG := hG) := check.wp_proof net.http.Header.Get.wp
 
-theorem wp_session : session.spec (GF := GF) (hG := hG) :=
+theorem wp_session [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    session.spec (GF := GF) (hG := hG) :=
   session.wp_proof wp_below wp_randomRequest wp_check net.Dial.wp_proof net.Conn.Write.wp_proof
     net.Conn.Close.wp_proof net.Conn.Read.wp_proofLc
     (EtcdGrove.bufio.NewReader.wp_proof
       (EtcdGrove.bufio.NewReader.wp_proofE EtcdGrove.bufio.NewReaderSize.wp_proofE))
     net.http.ReadResponse.wp_proof_resp io.wp_ReadAll
 
-theorem wp_Client : Client.spec (GF := GF) (hG := hG) := Client.wp_proof wp_below wp_session
+theorem wp_Client [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    Client.spec (GF := GF) (hG := hG) := Client.wp_proof wp_below wp_session
 
 theorem wp_echo : echo.spec (GF := GF) (hG := hG) :=
   echo.wp_proof io.wp_ReadAll
@@ -83,7 +85,8 @@ theorem wp_echo : echo.spec (GF := GF) (hG := hG) :=
 
 theorem wp_teapot : teapotHandler.spec (GF := GF) (hG := hG) := teapotHandler.wp_proof
 
-theorem wp_Server [HasExt reflectExt] : Server.spec (GF := GF) (hG := hG) :=
+theorem wp_Server [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    Server.spec (GF := GF) (hG := hG) :=
   Server.wp_proof net.http.NewServeMux.wp net.http.ServeMux.HandleFunc.wp
     net.http.HandlerFunc.ServeHTTP.wp net.http.ServeMux.ServeHTTP.wp_proof net.Listen.wp_proof
     net.http.Serve.wp_proof wp_echo wp_teapot
