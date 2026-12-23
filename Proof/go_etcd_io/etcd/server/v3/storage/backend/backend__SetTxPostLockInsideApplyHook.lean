@@ -41,8 +41,6 @@ theorem backend.backend.SetTxPostLockInsideApplyHook.wp_proof
     ⟨%t, %rt, %db1, %lg2, #Ht, #-, #-, #-, #-, #-, #-, #-, #-, #-, #-, %HP⟩
   wp_apply wp_with_defer as %defer defer
   try wp_auto
-  wp_method_call
-  wp_call
   wp_apply (hlock γ P W Pk Pr b t qo.half) $$ [$Ho] as ⟨%st, Hl, %Hfo, ⟨HWv, HWR, HPr⟩, Ho⟩
   · iframe #
   unfold batchLocked batchLockedAt batchPhys

@@ -153,7 +153,6 @@ theorem Cursor.Last.wp_proofWriterW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt
     simp [subslice]
   rw [hsub]
   wp_auto
-  wp_method_call; wp_call
   icases wtxWQ_bkt_acc K tx r true q X b B hB $$ Hw with ⟨Ho, Hback⟩
   isimp only [objOwn] at Ho
   icases Ho with ⟨HIB, Htx, Hbks, Hpage, Hroot, Hnodes, Hib, Hnm, Hbm, Hpo⟩

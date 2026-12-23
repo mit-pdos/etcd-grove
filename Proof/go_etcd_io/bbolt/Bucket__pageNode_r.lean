@@ -35,8 +35,6 @@ theorem Bucket.pageNode_r.wp_proof (hpr : Tx.page_r.spec (GF := GF) (hG := hG))
   unfold rBktP
   wp_start as ⟨Hk, HIB, Htx, Hbks, Hpage, Hroot, Hnodes, Hhdr, Hil⟩
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply wp_rd_rootPage hRP K tx src q T v bv ibp hbv $$ [Hk Hhdr] as ⟨Hk, Hhdr⟩
   · iframe
   rw [show (decode (List.take 8 (bytesAt bv 0 16)) : w64) = (inBucketOf bv).root' from rfl]
