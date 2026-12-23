@@ -123,7 +123,7 @@ theorem wp_saveMemberStore (γ : BNames) (b mb m : Loc) (D : Data) (mm : apply.M
     (fun h => absurd h (by decide)) (fun h => absurd h hfk)
     (fun h => False.elim (Bool.false_ne_true h)) (fun h => False.elim (Bool.false_ne_true h))
     false false (_hkc := by decide)) $$ [$Hbpkg $HB $Ht $Hl $Hbm $Hks $Hvs' $Hhkp $Hm $Hfkp]
-    as ⟨Hl, -, Hm, -⟩
+    as ⟨-, Hl, -, Hm, -⟩
   let s1 := st.put mvcc.membersBI (types.idStr mm.id) (apply.memberEnc mm) false
   have hsame : ∀ n, n ≠ mvcc.membersBI.name → s1.S.lookup n = st.S.lookup n := by
     intro n hn
