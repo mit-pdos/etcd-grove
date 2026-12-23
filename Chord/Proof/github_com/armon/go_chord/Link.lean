@@ -389,7 +389,7 @@ theorem wp_localVnode_stabilize [HasExt reflectExt] : localVnode.stabilize.spec 
     iapply (localVnode.schedule.wp_proofI sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_randStabilize
       wp_time_AfterFuncTok wp_localVnode_stabilizeL ok)
   iapply H $$ Hpre HΦ
-theorem wp_localVnode_leave : localVnode.leave.spec (GF := GF) (hG := hG) :=
+theorem wp_localVnode_leave [HasExt reflectExt] : localVnode.leave.spec (GF := GF) (hG := hG) :=
   localVnode.leave.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_Ring_invokeDelegate
     wp_mergeErrors wp_LocalTransport_SkipSuccessor wp_LocalTransport_ClearPredecessor
 theorem wp_TCPTransport_ListVnodes : TCPTransport.ListVnodes.spec (GF := GF) (hG := hG) :=

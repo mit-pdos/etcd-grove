@@ -82,19 +82,19 @@ theorem nodeLaws : NodeP.Laws (GF := GF) :=
     roleHalf_update.holds, nlog_covers.holds, nlog_covers_le.holds, nlog_append.holds,
     covers_mono.holds, cvOf_append.holds, cvOf_commit.holds⟩
 
-theorem wp_NewNodeClient : netrpc.wp_NewNodeClient.spec (GF := GF) (hG := hG) :=
+theorem wp_NewNodeClient [HasExt reflectExt] : netrpc.wp_NewNodeClient.spec (GF := GF) (hG := hG) :=
   let L := craqCodecLaws (GF := GF) (hG := hG)
   netrpcP.netrpc.NewNodeClient.wp_proof L.enc_EmptyArgs L.enc_WriteArgs L.enc_CommitArgs L.enc_string
     L.enc_NodeMeta L.enc_PropagateRequest L.dec_EmptyReply L.dec_VersionResponse L.dec_Item
     L.dec_PropagateResponse
 
-theorem factory : netrpc.factory.spec (GF := GF) (hG := hG) :=
+theorem factory [HasExt reflectExt] : netrpc.factory.spec (GF := GF) (hG := hG) :=
   let L := craqCodecLaws (GF := GF) (hG := hG)
   netrpcP.factory L.enc_EmptyArgs L.enc_WriteArgs L.enc_CommitArgs L.enc_string
     L.enc_NodeMeta L.enc_PropagateRequest L.dec_EmptyReply L.dec_VersionResponse L.dec_Item
     L.dec_PropagateResponse
 
-theorem wp_NewCoordinatorClient : netrpc.wp_NewCoordinatorClient.spec (GF := GF) (hG := hG) :=
+theorem wp_NewCoordinatorClient [HasExt reflectExt] : netrpc.wp_NewCoordinatorClient.spec (GF := GF) (hG := hG) :=
   let L := craqCodecLaws (GF := GF) (hG := hG)
   netrpcP.netrpc.NewCoordinatorClient.wp_proof L.enc_string L.enc_ClientWriteArgs L.dec_NodeMeta
     L.dec_EmptyReply
