@@ -5,16 +5,26 @@ public import GeneratedProof.go_etcd_io.etcd.etcdutl.v3.snapshot
 public import SpecPlan.Spec.PkgInit.Base
 public import Perennial.Proof.context.Base
 public import Perennial.Proof.crypto.sha256.Base
+public import SpecPlan.Spec.PkgInit.encoding.json
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.io.Base
 public import SpecPlan.Spec.PkgInit.os
 public import SpecPlan.Spec.PkgInit.path.filepath
 public import Perennial.Proof.reflect.Base
 public import SpecPlan.Spec.PkgInit.go_uber_org.zap
+public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.proto
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.etcdserverpb
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.snapshot
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.membership
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.cindex
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage.backend
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage.schema
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage.wal
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage.wal.walpb
+public import SpecPlan.Spec.PkgInit.go_etcd_io.raft.v3
+public import SpecPlan.Spec.PkgInit.go_etcd_io.raft.v3.raftpb
 
 @[expose] public section
 noncomputable section
