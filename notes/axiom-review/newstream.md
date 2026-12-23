@@ -54,6 +54,15 @@ constant under the 295 root modules for direct uses of its definitions; the othe
 **Both axioms claim less.** `newstream/Weaker.lean` proves that the new predicate implies the old one, and that each
 new spec follows from the old spec. Of the axioms the results rest on, only these two reach the predicate, on the premise side.
 
+**Trust-base rows** (counted against lean `7ccb147c2a1`; they wait for coordinator E, and no baseline is updated). In both, the
+changed definitions are `connDialFactsOk` and `grpcConnCore`, each on the premise side only. No theorem of a
+`TopLevelRobustness` module (227) reaches a change.
+
+| axiom | fingerprint | collections |
+|---|---|---|
+| `grpc.ClientConn.NewStream.wp_proof` | 4370636414175579680 -> 5109100130101005466 | main and 15 |
+| `grpc.ClientConn.Invoke.wp_proof` | 401283879025651907 -> 17932450857757085249 | main and 20 |
+
 **No verified program sets either size**, and neither does etcd at `7231ab3594c`; only the counterexamples in
 `examples/axiomcx` do (a text search).
 
