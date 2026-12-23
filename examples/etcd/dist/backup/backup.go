@@ -86,7 +86,7 @@ type bucket struct {
 }
 
 func history(path string) (bucket, bool) {
-	db, err := bolt.Open(path, 0400, &bolt.Options{ReadOnly: true})
+	db, err := bolt.Open(path, 0600, &bolt.Options{NoFreelistSync: true})
 	if err != nil {
 		return bucket{}, false
 	}
