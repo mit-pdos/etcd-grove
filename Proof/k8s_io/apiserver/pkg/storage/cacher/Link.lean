@@ -30,7 +30,6 @@ public import Proof.k8s_io.apiserver.pkg.storage.cacher.store.indexer__updateEle
 public import Proof.k8s_io.apiserver.pkg.storage.cacher.store.newBtreeStore
 public import Proof.k8s_io.apiserver.pkg.storage.cacher.store.snapshotter__Add
 public import Proof.k8s_io.apiserver.pkg.storage.cacher.store.snapshotter__UpdateResourceVersion
-public import Perennial.Proof.time.Link
 public import Proof.k8s_io.utils.trace.FromContext
 public import Proof.k8s_io.component_base.tracing.SpanFromContext
 public import Proof.k8s_io.apiserver.pkg.storage.cacher.watchCache__WaitUntilFreshAndGet
@@ -56,10 +55,6 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apiserver.pkg.storage.cacher.Assumptions]
-
-theorem time.Duration.wp_Seconds :
-    EtcdGrove.time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Duration.Seconds.wp_proof
 
 end links
 
@@ -170,7 +165,7 @@ theorem tracing.wp_SpanFromContext :
 
 theorem watchCache.wp_waitUntilFreshLocked [HasExt reflectExt] :
     EtcdGrove.cacher.watchCache.waitUntilFreshLocked.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cacher.watchCache.waitUntilFreshLocked.wp_proof ConditionalProgressRequester.wp_Add ConditionalProgressRequester.wp_Remove kmetrics.HistogramVec.wp_WithContext time.Duration.wp_Seconds storage.wp_NewTooLargeResourceVersionError
+  EtcdGrove.cacher.watchCache.waitUntilFreshLocked.wp_proof ConditionalProgressRequester.wp_Add ConditionalProgressRequester.wp_Remove kmetrics.HistogramVec.wp_WithContext _root_.Perennial.time.Duration.wp_Seconds storage.wp_NewTooLargeResourceVersionError
 
 theorem watchCache.wp_checkSnapshotResourceVersion :
     EtcdGrove.cacher.watchCache.checkSnapshotResourceVersion.spec (GF := GF) (hG := hG) :=

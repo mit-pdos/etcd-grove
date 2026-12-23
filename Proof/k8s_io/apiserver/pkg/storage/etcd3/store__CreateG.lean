@@ -183,10 +183,6 @@ theorem store.CreateG.wp_proof
             (fun σ => iprop(Ψ σ ∗ ⌜kvWf c σ ∧ σ.rev + 2 < 2 ^ 63⌝ ∗ kvSeen c.γh σ)) :=
         fun i x hx => hU v x (List.mem_of_getElem? hx) hdv
       ihave Hau' := (BigAndL.bigAndL_mono hm) $$ Hau
-      rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty)
-        (m := go!"OptimisticPut")]
-      wp_call
-      (try wp_auto)
       wp_apply (hK.optimisticPut (go_etcd_io.etcd.client.v3.kubernetes.Client.mk c.cl
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty)
             #c.kc)) ci' cd (c.pathPrefix ++ k) vsl v (W64 0)

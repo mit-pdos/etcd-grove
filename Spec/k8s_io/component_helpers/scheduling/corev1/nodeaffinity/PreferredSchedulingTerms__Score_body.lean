@@ -9,6 +9,8 @@ translation differs). So the hypothesis states what the Go code does, all of it,
 included, and the Perennial fix (`notes/perennial-changes.md`, "Goose: imports of packages whose
 types a body names, and same-named packages") turns it into the generated `PreferredSchedulingTerms.TypeAssumptions.ptr_Score_unfold` instance.
 `?` in `etc/link-lean-first-k8sdaemon.txt`: a hypothesis of every result that reaches it.
+(2026-12-22) Since perennial#759 the translator calls a method on its own receiver: the call of the promoted `match` (on the embedded `nodeSelectorTerm`)
+below rewritten so, as in the generated code.
 -/
 module
 
@@ -58,7 +60,7 @@ noncomputable def PreferredSchedulingTerms.Score.body [GooseExts] [GoGlobalConte
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.labels.Set'.ty))) (Var "nodeLabels"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.fields.Set'.ty))) (Var "nodeFields"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType preferredSchedulingTerm.ty) go!"match"))) (Var "term")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType nodeSelectorTerm.ty) go!"match"))) (App (Val (GoInstruction (StructFieldRef preferredSchedulingTerm.ty go!"nodeSelectorTerm"))) (Var "term"))) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")

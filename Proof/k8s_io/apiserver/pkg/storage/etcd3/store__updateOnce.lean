@@ -129,10 +129,6 @@ theorem store.updateOnce.wp_proof
       (fun σ hw => keysIn_optPut _ _ _ _ _ hk σ hw.1),
       (fun σ _ => kvOne_optPut _ _ _ _ σ)⟩) $$ [HW Hau]
     · iframe HW HA Hau
-    rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty)
-      (m := go!"OptimisticPut")]
-    wp_call
-    (try wp_auto)
     wp_apply (hK.optimisticPut (go_etcd_io.etcd.client.v3.kubernetes.Client.mk c.cl
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty)
           #c.kc)) ci cd key vsl val s.rev ⟨true, zero_val _⟩ _ rfl hkl (hosz val Hval)) $$ [Hlt Hau']

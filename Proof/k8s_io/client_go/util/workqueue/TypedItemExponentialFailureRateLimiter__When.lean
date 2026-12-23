@@ -52,7 +52,7 @@ theorem TypedItemExponentialFailureRateLimiter.When.wp_proof
   wp_apply wp_map_lookup1 (V := w64) T go.int fm mv k _ $$ Hm as Hm
   wp_apply wp_map_lookup1 (V := w64) T go.int fm mv k _ $$ Hm as Hm
   wp_apply wp_mapInsert $$ Hm as Hm
-  wp_apply wp_Nanoseconds $$ [$Hbase] as -
+  wp_apply wp_Nanoseconds
   wp_apply wp_Pow as %p -
   (try wp_auto)
   wp_apply wp_float64_mul as %bf -

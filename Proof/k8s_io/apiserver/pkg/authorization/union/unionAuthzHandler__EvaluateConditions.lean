@@ -5,6 +5,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.Decision__String
 public import Proof.fmt.OutLemmas
 public import Spec.k8s_io.apiserver.pkg.authorization.union.unionAuthzHandler__EvaluateConditions
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__IsUnion
@@ -23,14 +24,12 @@ public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Has
 public import Spec.k8s_io.apimachinery.pkg.util.sets.ListW
 public import Spec.fmt.ErrorfLeaf
 public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.SliceRange
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethodsB1
 public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.FmtArgs
 public import Perennial.Spec.fmt.Sprintf
 public import Perennial.Spec.strings.Join
 public import Spec.k8s_io.apimachinery.pkg.util.errors.NewAggregate
 public import Proof.k8s_io.apiserver.pkg.authorization.union.B5Lemmas
 public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.B1Lemmas
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethods
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.ForRange
 
 @[expose] public section
@@ -83,7 +82,7 @@ theorem unionAuthzHandler.EvaluateConditions.wp_proof
   have Hwf := Hwf'.1
   have Hfit := Hwf'.2
   wp_auto
-  wp_apply (wp_ptr_IsUnion_of wp_ConditionsAwareDecision_IsUnion) $$ [$unevaluatedDecision] as unevaluatedDecision
+  wp_apply wp_ConditionsAwareDecision_IsUnion
   icases isDecision_tag d m $$ Hd with %Htag
   rw [Htag, Dec.tag_union]
   cases m with
@@ -91,8 +90,7 @@ theorem unionAuthzHandler.EvaluateConditions.wp_proof
     simp only [Dec.isUnion]
     icases isDecision_union_names authzNameMax d ks $$ Hd Hdn with ⟨%nds, #Hnds, #HL, %Hnm, #HN⟩
     wp_auto
-    wp_apply (wp_ptr_UnionedDecisions_of wp_ConditionsAwareDecision_UnionedDecisions)
-      $$ [$unevaluatedDecision] as %f ⟨#Hf, unevaluatedDecision⟩
+    wp_apply wp_ConditionsAwareDecision_UnionedDecisions as %f #Hf
     · iexact Hnds
     (try wp_auto)
     wp_bind (App (App (Val (func.forRange 2)) _) _)
@@ -147,17 +145,14 @@ theorem unionAuthzHandler.EvaluateConditions.wp_proof
       iapply Hy $$ %_ %_ %_ [] HTok
       · ipureintro; exact ⟨by simp, by simp⟩
       wp_auto
-      wp_apply (wp_ptr_IsDeny_of wp_ConditionsAwareDecision_IsDeny) $$ [$unevaluatedSubDecision]
-        as unevaluatedSubDecision
+      wp_apply wp_ConditionsAwareDecision_IsDeny
       rw [Hvtag, Dec.tag_deny]
       cases mk
       case deny =>
         simp only [Dec.isDeny]
         wp_auto
-        wp_apply (wp_ptr_Reason_of wp_ConditionsAwareDecision_Reason) $$ [$unevaluatedSubDecision]
-          as unevaluatedSubDecision
-        wp_apply (wp_ptr_Error_of wp_ConditionsAwareDecision_Error) $$ [$unevaluatedSubDecision]
-          as unevaluatedSubDecision
+        wp_apply wp_ConditionsAwareDecision_Reason
+        wp_apply wp_ConditionsAwareDecision_Error
         (try wp_auto)
         unfold k8s.forRangePost
         iright
@@ -174,15 +169,12 @@ theorem unionAuthzHandler.EvaluateConditions.wp_proof
       case allow =>
         simp only [Dec.isDeny]
         wp_auto
-        wp_apply (ConditionsAwareDecision.wp_ptr_IsAllow_of wp_ConditionsAwareDecision_IsAllow) $$ [$unevaluatedSubDecision]
-          as unevaluatedSubDecision
+        wp_apply wp_ConditionsAwareDecision_IsAllow
         rw [Hvtag, Dec.tag_allow]
         simp only [Dec.isAllow]
         wp_auto
-        wp_apply (wp_ptr_Reason_of wp_ConditionsAwareDecision_Reason) $$ [$unevaluatedSubDecision]
-          as unevaluatedSubDecision
-        wp_apply (wp_ptr_Error_of wp_ConditionsAwareDecision_Error) $$ [$unevaluatedSubDecision]
-          as unevaluatedSubDecision
+        wp_apply wp_ConditionsAwareDecision_Reason
+        wp_apply wp_ConditionsAwareDecision_Error
         (try wp_auto)
         unfold k8s.forRangePost
         iright
@@ -199,50 +191,41 @@ theorem unionAuthzHandler.EvaluateConditions.wp_proof
       case' noOpinion =>
         simp only [Dec.isDeny]
         wp_auto
-        wp_apply (ConditionsAwareDecision.wp_ptr_IsAllow_of wp_ConditionsAwareDecision_IsAllow) $$ [$unevaluatedSubDecision]
-          as unevaluatedSubDecision
+        wp_apply wp_ConditionsAwareDecision_IsAllow
         rw [Hvtag, Dec.tag_allow]
         simp only [Dec.isAllow]
         wp_auto
-        wp_apply (wp_ptr_IsNoOpinion_of wp_ConditionsAwareDecision_IsNoOpinion) $$ [$unevaluatedSubDecision]
-          as unevaluatedSubDecision
+        wp_apply wp_ConditionsAwareDecision_IsNoOpinion
         rw [Hvtag, Dec.tag_noOpinion]
         simp only [Dec.isNoOpinion]
         wp_auto
-        wp_apply (wp_ptr_Reason_of wp_ConditionsAwareDecision_Reason) $$ [$unevaluatedSubDecision]
-          as unevaluatedSubDecision
-        wp_apply (wp_ptr_Error_of wp_ConditionsAwareDecision_Error) $$ [$unevaluatedSubDecision]
-          as unevaluatedSubDecision
+        wp_apply wp_ConditionsAwareDecision_Reason
+        wp_apply wp_ConditionsAwareDecision_Error
         (try wp_auto)
         generalize v.err' = e0
         generalize v.reason' = r0
       case' cmap | union =>
         simp only [Dec.isDeny]
         wp_auto
-        wp_apply (ConditionsAwareDecision.wp_ptr_IsAllow_of wp_ConditionsAwareDecision_IsAllow) $$ [$unevaluatedSubDecision]
-          as unevaluatedSubDecision
+        wp_apply wp_ConditionsAwareDecision_IsAllow
         rw [Hvtag, Dec.tag_allow]
         simp only [Dec.isAllow]
         wp_auto
-        wp_apply (wp_ptr_IsNoOpinion_of wp_ConditionsAwareDecision_IsNoOpinion) $$ [$unevaluatedSubDecision]
-          as unevaluatedSubDecision
+        wp_apply wp_ConditionsAwareDecision_IsNoOpinion
         rw [Hvtag, Dec.tag_noOpinion]
         simp only [Dec.isNoOpinion]
         wp_auto
-        wp_apply (wp_ptr_IsUnion_of wp_ConditionsAwareDecision_IsUnion) $$ [$unevaluatedSubDecision]
-          as unevaluatedSubDecision
+        wp_apply wp_ConditionsAwareDecision_IsUnion
         rw [Hvtag, Dec.tag_union]
         simp only [Dec.isUnion]
         wp_auto
       case' cmap =>
-        wp_apply (wp_ptr_IsConditionsMap_of wp_ConditionsAwareDecision_IsConditionsMap) $$ [$unevaluatedSubDecision]
-          as unevaluatedSubDecision
+        wp_apply wp_ConditionsAwareDecision_IsConditionsMap
         rw [Hvtag, Dec.tag_cmap]
         simp only [Dec.isCMap]
         wp_auto
       case' cmap | union =>
-        wp_apply (wp_ptr_evaluateConditions_of wp_unionAuthzHandler_evaluateConditions) $$ [$authzHandler]
-          as %dw %rr %ee authzHandler
+        wp_apply wp_unionAuthzHandler_evaluateConditions as %dw %rr %ee -
         · iframe #
           unfold isWFDecisionFit
           iexists _
@@ -257,8 +240,7 @@ theorem unionAuthzHandler.EvaluateConditions.wp_proof
         iapply (wp_wand (Φ := fun bv => iprop(⌜bv = executeVal⌝ ∗ ∃ (dw' : w64) (r' : GoString) (e' : GoInterface),
             decision_ptr ↦ dw' ∗ reason_ptr ↦ r' ∗ err_ptr ↦ e' ∗ unevaluatedSubDecision_ptr ↦ v ∗
             ⌜∀ m' : Dec, ks[i]? = some m' → m'.pd.has dw' = true⌝))) $$ [decision reason err unevaluatedSubDecision]
-        · wp_apply (ConditionsAwareDecision.wp_ptr_PossibleDecisions_of wp_ConditionsAwareDecision_PossibleDecisions)
-            $$ [$unevaluatedSubDecision] as %s ⟨⟨%S, HS, %HSm⟩, unevaluatedSubDecision⟩
+        · wp_apply wp_ConditionsAwareDecision_PossibleDecisions as %s ⟨%S, HS, %HSm⟩
           · iexact Hv
           (try wp_auto)
           wp_apply (wp_Set__Has s (DFrac.own 1) S dw) $$ [$HS] as HS
@@ -266,11 +248,11 @@ theorem unionAuthzHandler.EvaluateConditions.wp_proof
           cases Hhas : (Dec.pd _).has dw
           · wp_auto
             -- the possible decisions spelled out, as `%v` prints a `[]Decision` (without its brackets)
-            wp_apply (ConditionsAwareDecision.wp_ptr_PossibleDecisions_of wp_ConditionsAwareDecision_PossibleDecisions)
-              $$ [$unevaluatedSubDecision] as %s2 ⟨⟨%S2, HS2, %HSm2⟩, unevaluatedSubDecision⟩
+            wp_apply wp_ConditionsAwareDecision_PossibleDecisions as %s2 ⟨%S2, HS2, %HSm2⟩
             · iexact Hv
             (try wp_auto)
-            wp_apply (wp_List s2 (DFrac.own 1) S2 (EtcdGrove.authorizer.setIs_size_le_b1 HSm2)) $$ [$HS2] as %sl %dws ⟨HS2, Hsl, -⟩
+            wp_apply (wp_List s2 (DFrac.own 1) S2 (EtcdGrove.authorizer.setIs_size_le_b1 HSm2))
+              $$ [$HS2] as %sl %dws ⟨HS2, Hsl, -⟩
             (try wp_auto)
             wp_apply (wp_slice_for_range_ro (V := w64) _ sl dws (DFrac.own 1) _
               (fun _ => iprop(∃ (ps : GoString), possible_ptr ↦ ps ∗ (∃ x : w64, p_ptr ↦ x) ∗
@@ -280,20 +262,19 @@ theorem unionAuthzHandler.EvaluateConditions.wp_proof
               iintro %j %x %hx ⟨%ps, possible, ⟨%x0, p⟩, %j0, i⟩ Hsl
               wp_auto
               wp_if_destruct
-              · wp_apply (EtcdGrove.authorizer.Decision.wp_ptr_String_of wp_Decision_String p_ptr (DFrac.own 1) _) $$ [$p] as %str Hp
+              · wp_apply (wp_Decision_String _) as %str -
                 try wp_auto
                 isplitr
                 · ipureintro; rfl
                 iframe
-              · wp_apply (EtcdGrove.authorizer.Decision.wp_ptr_String_of wp_Decision_String p_ptr (DFrac.own 1) _) $$ [$p] as %str Hp
+              · wp_apply (wp_Decision_String _) as %str -
                 try wp_auto
                 isplitr
                 · ipureintro; rfl
                 iframe
             iintro ⟨%ps, possible, ⟨%x0, p⟩, %j0, i⟩ Hsl
             (try wp_auto)
-            wp_apply (ConditionsAwareDecision.wp_ptr_FailureDecision_of wp_ConditionsAwareDecision_FailureDecision)
-              $$ [$unevaluatedSubDecision] as unevaluatedSubDecision
+            wp_apply wp_ConditionsAwareDecision_FailureDecision as -
             · iexact Hv
             (try wp_auto)
             wp_apply wp_slice_literal
@@ -496,8 +477,7 @@ theorem unionAuthzHandler.EvaluateConditions.wp_proof
   | _ =>
     simp only [Dec.isUnion]
     wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_FailureDecision_of wp_ConditionsAwareDecision_FailureDecision)
-      $$ [$unevaluatedDecision] as unevaluatedDecision
+    wp_apply wp_ConditionsAwareDecision_FailureDecision as -
     · iexact Hd
     (try wp_auto)
     wp_apply wp_errors_New as %err -

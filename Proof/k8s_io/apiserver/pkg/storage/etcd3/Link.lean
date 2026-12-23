@@ -189,7 +189,6 @@ public import Proof.strconv.FormatInt
 public import Proof.strconv.Itoa
 public import Proof.strconv.ParseInt
 public import Proof.strings.Contains
-public import Perennial.Proof.time.Link
 public import Proof.k8s_io.component_base.tracing.Start
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.transformErrorToEvent
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.txnError
@@ -215,6 +214,7 @@ public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watchChan__syncPaginated
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watchChan__transform
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watcher__createWatchChan
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watcher__getStartWatchResourceVersion
+public import Perennial.Proof.time.Link
 public import Proof.go_etcd_io.etcd.client.v3.ClientPutGet
 public import Proof.go_etcd_io.etcd.client.v3.LinkMembers
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked
@@ -363,10 +363,6 @@ theorem «attribute».wp_String :
 theorem rpctypes.EtcdError.wp_Code :
     EtcdGrove.rpctypes.EtcdError.Code.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rpctypes.EtcdError.Code.wp_proof
-
-theorem time.Duration.wp_Seconds :
-    EtcdGrove.time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Duration.Seconds.wp_proof
 
 theorem reflect.Value.wp_Type :
     EtcdGrove.reflect.Value.Type.spec (GF := GF) (hG := hG) :=
@@ -914,7 +910,7 @@ theorem wp_logWatchChannelErr :
 
 theorem watchChan.wp_startWatching [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s.watchChan.startWatching.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s.watchChan.startWatching.wp_proof errors.wp_AsLeafTy rpctypes.EtcdError.wp_Code status.Status.wp_Code store.wp_GetCurrentResourceVersion storage.wp_NewTooLargeResourceVersionError wait.wp_Jitter time.Duration.wp_Seconds watchChan.wp_sendError watchChan.wp_sync klog.wp_Errorf wp_progressNotifyEvent watchChan.wp_queueEvent v3.wp_WithRev v3.wp_WithPrevKV v3.wp_WithPrefix store.wp_getResourceSizeEstimator client.v3.WatchResponse.wp_Err v3.WatchResponse.wp_IsProgressNotify ResponseHeader.wp_GetRevision metrics.wp_RecordEtcdBookmark metrics.wp_RecordEtcdEvent wp_parseEvent wp_logWatchChannelErr
+  EtcdGrove.k8s.watchChan.startWatching.wp_proof errors.wp_AsLeafTy rpctypes.EtcdError.wp_Code status.Status.wp_Code store.wp_GetCurrentResourceVersion storage.wp_NewTooLargeResourceVersionError wait.wp_Jitter _root_.Perennial.time.Duration.wp_Seconds watchChan.wp_sendError watchChan.wp_sync klog.wp_Errorf wp_progressNotifyEvent watchChan.wp_queueEvent v3.wp_WithRev v3.wp_WithPrevKV v3.wp_WithPrefix store.wp_getResourceSizeEstimator client.v3.WatchResponse.wp_Err v3.WatchResponse.wp_IsProgressNotify ResponseHeader.wp_GetRevision metrics.wp_RecordEtcdBookmark metrics.wp_RecordEtcdEvent wp_parseEvent wp_logWatchChannelErr
 
 theorem watchChan.wp_concurrentProcessEvents [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.k8s.watchChan.concurrentProcessEvents.spec (GF := GF) (hG := hG) :=

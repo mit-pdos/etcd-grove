@@ -235,10 +235,6 @@ theorem field.ErrorList.wp_ToAggregate [HasExt reflectExt] :
     EtcdGrove.field.ErrorList.ToAggregate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.field.ErrorList.ToAggregate.wp_proof fmt.wp_SprintfArgs sets.wp_New sets.Set.wp_Has sets.Set.wp_Insert utilerrors.wp_NewAggregate
 
-theorem field.ErrorList.wp_ToAggregate [HasExt reflectExt] :
-    EtcdGrove.field.ErrorList.ToAggregate.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.field.ErrorList.ToAggregate.wp_proof field.ErrorList.wp_ToAggregate
-
 theorem utilerrors.aggregate.wp_visit :
     EtcdGrove.utilerrors.aggregate.visit.spec (GF := GF) (hG := hG) :=
   EtcdGrove.utilerrors.aggregate.visit.wp_proof

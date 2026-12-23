@@ -6,7 +6,7 @@ module
 public import Spec.k8s_io.client_go.tools.cache.Reflector__ListAndWatchWithContext
 public import Spec.k8s_io.client_go.tools.cache.Reflector__watchWithResync
 public import Spec.k8s_io.klog.v2.FromContext
-public import Spec.github_com.go_logr.logr.Logger__V_ptr
+public import Spec.github_com.go_logr.logr.Logger__V
 public import Spec.github_com.go_logr.logr.Logger__Info
 
 @[expose] public section
@@ -32,7 +32,7 @@ theorem Reflector.ListAndWatchWithContext.wp_proof
     (wp_list : Reflector.list.spec (GF := GF) (hG := hG))
     (wp_watchWithResync : Reflector.watchWithResync.spec (GF := GF) (hG := hG))
     (wp_FromContext : klog.FromContext.spec (GF := GF) (hG := hG))
-    (wp_V_ptr : logr.Logger.V_ptr.spec (GF := GF) (hG := hG))
+    (wp_V : logr.Logger.V.spec (GF := GF) (hG := hG))
     (wp_Info : logr.Logger.Info.spec (GF := GF) (hG := hG)) :
     Reflector.ListAndWatchWithContext.spec (GF := GF) (hG := hG) := by
   intro r f lw et dh ctx cs dch γd γa cfg res γf γt γi n hrvu hbm
@@ -59,7 +59,7 @@ theorem Reflector.ListAndWatchWithContext.wp_proof
   · ipureintro; rfl
   iintro %sl ⟨Hsl, -⟩
   (try wp_auto)
-  wp_apply (wp_V_ptr logger_ptr lg _ _) $$ [$Hlogr $logger] as %lg' logger
+  wp_apply (wp_V lg _) $$ [$Hlogr] as %lg' -
   (try wp_auto)
   wp_apply (wp_Info lg' _ _ _ _) $$ [$Hlogr $Hsl] as -
   (try wp_auto)
@@ -74,7 +74,7 @@ theorem Reflector.ListAndWatchWithContext.wp_proof
     · ipureintro; rfl
     iintro %sl ⟨Hsl, -⟩
     (try wp_auto)
-    wp_apply (wp_V_ptr logger_ptr lg _ _) $$ [$Hlogr $logger] as %lg' logger
+    wp_apply (wp_V lg _) $$ [$Hlogr] as %lg' -
     (try wp_auto)
     wp_apply (wp_Info lg' _ _ _ _) $$ [$Hlogr $Hsl] as -
     (try wp_auto)
@@ -101,7 +101,7 @@ theorem Reflector.ListAndWatchWithContext.wp_proof
     · ipureintro; rfl
     iintro %sl ⟨Hsl, -⟩
     (try wp_auto)
-    wp_apply (wp_V_ptr logger_ptr lg _ _) $$ [$Hlogr $logger] as %lg' logger
+    wp_apply (wp_V lg _) $$ [$Hlogr] as %lg' -
     (try wp_auto)
     wp_apply (wp_Info lg' _ _ _ _) $$ [$Hlogr $Hsl] as -
     (try wp_auto)
