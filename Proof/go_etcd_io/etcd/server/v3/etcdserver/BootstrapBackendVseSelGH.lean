@@ -282,6 +282,57 @@ abbrev recoverSnapshot.specVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.Se
                 renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') p.1)
                   (config.backendPathOf cfg.DataDir'))))) }}
 
+/-- At the first open, let the creator use the seeded reader and its
+initial lower bound. The output is available to the caller even if
+recovery takes the alternate backend and retires this one. -/
+def bootstrapBackend.firstOpen (P : BParams) (D : Data) (m0 : MetaCI)
+    (G : ApplyNames → ApplyPhys → BNames → Data → IProp GF)
+    (TM : ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (TMh : ApplyNames → ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
+    (Pr : ApplyNames → Data → IProp GF)
+    (md : ApplyNames → ApplyPhys → BModeF HasLC.hasLC GF)
+    (Before After : ApplyNames → ApplyPhys → GName → BNames → IProp GF) : Prop :=
+  ∀ (γA : ApplyNames) (π : ApplyPhys) (gx : GName) (Hk : BNames → Data → IProp GF),
+    π.m0 = m0 →
+    let read := fun γ => Pr (γA.withPh (futPhys π γ))
+    let pack := snapOpenKR_TMGH (G γA π) TM γA π P D Ir Q read
+    ∃ Seed : BNames → IProp GF,
+      (∀ γ, monoNatLbOwn π.ls (uint.nat m0.1) ∗ Before γA π gx γ ∗ read γ (rbData P D) ⊢
+        |={⊤}=> read γ (rbData P D) ∗ Seed γ) ∧
+      handsOffCommit P (fun _ => mvcc.api.mvccW gx)
+        (fun γ => batchLockInv (γA.withPh (futPhys π γ)) (TM (futPhys π γ) γ P (Ir γ) (Q γ)))
+        (fun γ => batchLockInv (γA.withPh (futPhys π γ))
+          (TMh (γA.withPh (futPhys π γ)) (futPhys π γ) γ P (Ir γ) (Q γ)))
+        (pack Seed) (pack (After γA π gx)) (md γA π) D read Hk
+
+theorem bootstrapBackend.firstOpen_same (P : BParams) (D : Data) (m0 : MetaCI)
+    (G : ApplyNames → ApplyPhys → BNames → Data → IProp GF)
+    (TM : ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (TMh : ApplyNames → ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
+    (Pr : ApplyNames → Data → IProp GF)
+    (md : ApplyNames → ApplyPhys → BModeF HasLC.hasLC GF)
+    (Ex : ApplyNames → ApplyPhys → GName → BNames → IProp GF) :
+    bootstrapBackend.firstOpen P D m0 G TM TMh Ir Q Pr md Ex Ex := by
+  intro γA π gx Hk _ read pack
+  refine ⟨Ex γA π gx, ?_, ?_⟩
+  · intro γ
+    iintro ⟨-, HK, Hr⟩
+    imodintro
+    iframe Hr HK
+  intro i0 γ path hns
+  cases md γA π <;> simp only [BModeF.at, kbIcMRH, kbIcMR, commitHandoff]
+  · iintro ⟨HK, -⟩; iexact HK
+  iintro ⟨HK, %Last, %ht, HL, #Hlaw⟩
+  ihave #Hc := Hlaw $$ %(⟨path, hns⟩ : ∃ p : GoString, γ.db.ns = dbNs p)
+  iexists Last
+  iframe HL Hc
+  isplitr
+  · ipureintro; exact ht
+  iintro -
+  iexact HK
+
 /-- Guarded + distinct-`Pkh` selected-owner `bootstrapBackend(cfg, true)` contract over
 `restartPendingGuard`, `OpenBackend.specInGH`, `RecoverSnapshotBackend.specPrInGH`, `bootCursor`/`ciSaved`,
 and linear `ExOut0` / `ExOutJ`. -/
@@ -313,7 +364,9 @@ abbrev bootstrapBackend.specVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.S
     (QrJ : w64 → Data → Fs.Ino → IProp GF)
     (Pr1 : ApplyNames → GMap GoString backend.BktData → IProp GF)
     (HkOk1 : w64 → (backend.BNames → backend.Data → IProp GF) → Prop)
-    (RecPost : w64 → Data → IProp GF),
+    (RecPost : w64 → Data → IProp GF)
+    (ExIn0 : ApplyNames → ApplyPhys → GName → BNames → IProp GF),
+  bootstrapBackend.firstOpen (bootP (storage.openLimit cfg)) D m0 G0 TM0 TM0h Ir Q Pr0 md0 ExIn0 ExOut0 →
   cfg.DataDir'.length < 2 ^ 60 →
   cfg.DedicatedWALDir' ≠ [] →
   bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
@@ -344,7 +397,7 @@ abbrev bootstrapBackend.specVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.S
           newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D (Qu0 γ0 π0) (Qc0 γ0 π0)
             P W Pk (md0 γ0 π0)) ∗
       bootOpenLawRPTMGH R cl (fun gBoot γA => ciSaved gBoot cl γA) G0 TM0 TM0h
-        (bootP (storage.openLimit cfg)) md0 D Lk Ir Q Pr0 HkOk0 ExOut0 ∗
+        (bootP (storage.openLimit cfg)) md0 D Lk Ir Q Pr0 HkOk0 ExIn0 ∗
       □ (∀ (γ0 : ApplyNames) (π0 : ApplyPhys) (W : IProp GF),
           ⌜metaIs D π0.m0 ∧ metaRaftTermOf D = π0.rk0 ∧ π0.rs = γ0.ci.rs⌝ -∗
           batchWrites lw π0.q π0.m0.1 -∗
@@ -1391,7 +1444,7 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
     (hNBH : storage.NewBackendHooks.specG (GF := GF) (hG := hG))
-    (hOB : storage.OpenBackend.specInGH (GF := GF) (hG := hG))
+    (hOB : storage.OpenBackend.specInGHWith (GF := GF) (hG := hG))
     (hSBNC : consistentIndex.SetBackend.specNC (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.specG (GF := GF) (hG := hG))
     (hCMB : schema.CreateMetaBucket.specG (GF := GF) (hG := hG))
@@ -1415,7 +1468,7 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specVseSelTMGH (GF := GF) (hG := hG) cfg E_swap WPre WPost PostEmpty PostPair Tk XE rd := by
   intro _ _ N cl lw R D m0 Rk Lk Ir Q G0 GJ TM0 TM0h TMJ TMJh ExOut0 ExOutJ Pr0 HkOk0 Fx md0
-    Qu0 Qc0 QcS Qc0Out QcSOut Qs Kp xb c2 s2 bmJ QuJ QcJ QcJOut QrJ Pr1 HkOk1 RecPost
+    Qu0 Qc0 QcS Qc0Out QcSOut Qs Kp xb c2 s2 bmJ QuJ QcJ QcJOut QrJ Pr1 HkOk1 RecPost ExIn0 hOpen
     hdd hdne hcfg hN hdbo hfr hrel0 hrelJ hG0Cr hMetaTM0 hExH
   wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hm0, HWpre, Hfile, HnewF, HolL0, #Hcr0, Hlaw, #Hstop, #HstopS, #Hswap0, HKp, #Hpr0, HRk, Htw, HLB, HIr, HQ⟩
   wp_auto
@@ -1496,6 +1549,8 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
   icases Hst with ⟨Hs0, Hcu0⟩
   iunfold curOwn at Hcu0
   iunfold bootTok at Hbtok
+  obtain ⟨Seed, hseed, hpass⟩ := hOpen γ0 π0 gx Hk0 rfl
+  ihave #HlsLb := monoNatLbOwn_get γls0 (1 : Qp).half (uint.nat m0.1) $$ Hls0P
   wp_apply (hOB (G0 γ0 π0) cfg (storage.hooksIface bh) (bootP (storage.openLimit cfg)) D
       (fun _ => mvcc.api.mvccW gx)
       (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
@@ -1506,7 +1561,9 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
         (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))) (ExOut0 γ0 π0 gx))
       (md0 γ0 π0) (Qu0 γ0 π0) (Qc0 γ0 π0)
       (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))) Hk0
-      (fun γB => selGH_batchLockInv_mono _ _ _ (hrel0 _ _ _ _ _ _)))
+      (fun γB => selGH_batchLockInv_mono _ _ _ (hrel0 _ _ _ _ _ _))
+      (snapOpenKR_TMGH (G0 γ0 π0) TM0 γ0 π0 (bootP (storage.openLimit cfg)) D Ir Q
+        (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))) Seed) hpass)
       $$ [Hfile HnewF Hlc1 Hcu0 Hwr0 Hbtok HmtBb1 Hcert0 Hcreate Hq0 Hls0P]
     as %b %γB %io ⟨Hnew, #HhkAt, #Hbfile, Hpath⟩
   · isplitl [Hfile HnewF Hlc1 Hcu0 Hwr0 Hbtok HmtBb1]
@@ -1524,6 +1581,10 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
     · iframe Hhk Hhc Hbf
     ihave HPr0 := Hseed0 $$ %γ [Hls0P]
     · iExactEq Hls0P; rfl
+    imod hseed γ $$ [HEx0 HPr0] with ⟨HPr0, HEx0⟩
+    · isplitr
+      · iExactEq HlsLb; rfl
+      iframe HEx0 HPr0
     imodintro
     iframe HW HPk Hic0 HPr0 HG0 Hlaw
     iunfold snapOpenKR_TMGH

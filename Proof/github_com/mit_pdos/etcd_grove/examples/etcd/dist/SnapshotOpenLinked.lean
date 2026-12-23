@@ -38,18 +38,6 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 variable [HasExt reflectExt] [HasExt idIssueExt]
 
-/-- Carry the handoff through the constructor and the opening goroutine. -/
-theorem storage.wp_OpenBackendInGHWith :
-    storage.OpenBackend.specInGHWith (GF := GF) (hG := hG) :=
-  storage.OpenBackend.wp_proofInGHWith config.ServerConfig.wp_BackendPath _root_.Perennial.time.wp_Now
-    _root_.Perennial.time.wp_Since _root_.Perennial.time.wp_After zap.wp_String zap.wp_Duration zap.Logger.wp_Info
-    (storage.newBackend.wp_proofInGHWith backend.wp_DefaultBackendConfig config.ServerConfig.wp_BackendPath
-      zap.Logger.wp_Info zap.wp_Int' zap.wp_Duration
-      (backend.New.wp_proofInGHWith (backend.newBackend.wp_proofInGHWith
-        backend.wp_newBoltLoggerZap backend.BackendConfig.wp_mmapSize backend.zap.wp_NewNop
-        backend.zap.wp_String backend.zap.wp_Error backend.zap.Logger.wp_Panic
-        backend.wp_newBatchTxBuffered backend.backend.wp_runG bbolt.wp_Open)))
-
 open backend.SnapshotPipe
 
 /-- Retain exactly the original opener post, plus a persistent observer

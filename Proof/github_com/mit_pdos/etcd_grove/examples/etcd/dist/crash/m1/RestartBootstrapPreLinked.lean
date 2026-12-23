@@ -295,7 +295,7 @@ theorem bootstrap.wp_proofRestartWalkPreH [HasExt reflectExt]
   icases Hb with ⟨%Heq, Hcw, %gBoot, %bk, %γA, %π0, %cil, %d, %Dn, %i0, %r, %so, %A, %u,
     %Hk, %ρw, %γpre, %γcl, %Rhk, Hbk, %Hbk0, Hsnap, %Hshape, Hrec, %HsoLe, Hwbt, Hlast,
     #Hgate, Hpre, Hcl, #Hrhk, Hlw1, Hlw2, Hlw3, HrowsG, HnewG, %hHkOk, HMR,
-    #Hdb, #Hprov, HSD, %Himg, #HLb, #Hmv, #Hpair, Hconf, HQd⟩
+    #Hdb, #Hprov, HSD, %Himg, #HLb, #Hmv, #Hpair, Hconf, -, HQd⟩
   subst Heq
   obtain ⟨HbeT, HbD, Hm0eq, hγA⟩ := Hbk0
   obtain ⟨HiA, HI, HstOk, Hclaim, Hst, Hvot, Hcvl, Hcvi, Hrm⟩ := Himg
