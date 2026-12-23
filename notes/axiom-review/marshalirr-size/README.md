@@ -39,8 +39,8 @@ For a foreign client's gzip request, etcd's limit bounds the decompressed length
 The request header carries the caller's name. go1.27.3's `crypto/tls` refuses a certificate message over 2^18 bytes (`common.go:72`,
 `conn.go:1099-1113`). The name is the leaf's `Subject.CommonName` (`auth/store.go:1041`), decoded by `parseASN1String` (`crypto/x509/parser.go:61`): UTF8String and
 PrintableString keep the length, T61String at most doubles it, BMPString adds at most half. In our deployments the result is always nil:
-transport credentials other than insecure are outside the model. The conjunct repeats what `authInfoRO` now says, so the row moves through that
-definition too. A token's name needs no assumption: it is a stored user's.
+transport credentials other than insecure are outside the model. The bound is stated in `authInfoRO`, which the axiom's post already gave, so the
+axiom's words do not change and its row moves through that definition. A token's name needs no assumption: it is a stored user's.
 
 ## 4. `bcrypt.GenerateFromPassword.implOk`: a hash is 60 bytes (approved, #91 7991223494)
 
