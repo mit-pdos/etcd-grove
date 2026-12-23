@@ -68,7 +68,7 @@ theorem kvPrefix.Do.wp_proof
     wp_method_call
     wp_call
     wp_auto
-    wp_apply wp_KeyBytes $$ [$op $Hat] as %ksl ⟨op, #Hk⟩
+    wp_apply wp_KeyBytes $$$$ [$Hat] as %ksl #Hk
     ihave %Hkl := ownSlice_len _ _ _ $$ Hk
     have hk0 : decide (ksl.len = W64 0) = false := by
       have := List.length_pos_iff.2 Hk
@@ -295,13 +295,13 @@ theorem kvPrefix.Do.wp_proof
   wp_method_call
   wp_call
   wp_auto
-  wp_apply wp_KeyBytes $$ [$op $Hat] as %ksl ⟨op, #Hk⟩
+  wp_apply wp_KeyBytes $$$$ [$Hat] as %ksl #Hk
   by_cases hk : ksl.len = W64 0
   case' pos =>
     have hk1 : decide (ksl.len = W64 0) = true := decide_eq_true hk
     simp only [hk1]
     try wp_auto
-    wp_apply wp_IsTxn $$ [$op $Hat] as op
+    wp_apply wp_IsTxn $$$$ [$Hat] as -
     simp only [show decide (o.t = W64 4) = true from decide_eq_true ht4]
     try simp only [decide_true, decide_false, Bool.not_true, Bool.not_false, Bool.true_eq_false, ↓reduceIte]
     try wp_auto

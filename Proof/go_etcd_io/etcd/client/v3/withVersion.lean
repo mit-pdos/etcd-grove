@@ -141,16 +141,16 @@ theorem withVersion.wp_proof [_root_.Perennial.context.Assumptions]
   · -- `md.Copy()`, `Set(k, APIVersion)`
     obtain ⟨rfl, rfl, Hlow⟩ := Hp
     wp_auto
-    wp_apply (metadata.MD.Copy.wp_ptr wp_Copy md_ptr _ out m (DFrac.own 1) V (DFrac.own 1))
-      $$ [$Pmd $md $Hm $Hvs] as %cp ⟨md, -, -, %m', Hcp, %Hdom, Hvs'⟩
+    wp_apply (wp_Copy out m (DFrac.own 1) V (DFrac.own 1))
+      $$ [$Pmd $Hm $Hvs] as %cp ⟨-, -, %m', Hcp, %Hdom, Hvs'⟩
     try wp_auto
     wp_apply wp_slice_literal (V := GoString) [av]
     isplitr
     · ipureintro; rfl
     iintro %vsl ⟨Hvsl, -⟩
     wp_auto
-    wp_apply (wp_Set copied_ptr _ cp m' go!"client-api-version" _ _ [av] lowerKey_clientAPIVersion
-      (by simp)) $$ [$Pmd $copied $Hcp $Hvsl] as ⟨copied, Hcp, Hvsl⟩
+    wp_apply (wp_Set cp m' go!"client-api-version" _ _ [av] lowerKey_clientAPIVersion
+      (by simp)) $$ [$Pmd $Hcp $Hvsl] as ⟨Hcp, Hvsl⟩
     try wp_auto
     imod (ownMap_persist cp _ _) $$ Hcp with #Hcp
     imod (ownSlice_persist _ _ _) $$ Hvsl with #Hvsl

@@ -113,7 +113,7 @@ theorem txnLeasing.guardRanges.wp_proof
     ihave #Hat' := Hat
     iunfold opFullAt at Hat'
     icases Hat' with ⟨#Hbase, -⟩
-    wp_apply hIsGet $$ [$op $Hat] as op
+    wp_apply hIsGet $$ [$Hat] as -
     wp_if_destruct
     · (try wp_auto)
       wp_for_post
@@ -125,7 +125,7 @@ theorem txnLeasing.guardRanges.wp_proof
       isplitr
       · ipureintro; constructor <;> word
       ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
-    · wp_apply hRange $$ [$op $Hbase] as %esl ⟨op, #He⟩
+    · wp_apply hRange $$ [$Hbase] as %esl #He
       ihave %Hel := ownSlice_len _ _ _ $$ He
       (try wp_auto)
       wp_if_destruct
@@ -140,9 +140,9 @@ theorem txnLeasing.guardRanges.wp_proof
         · ipureintro; constructor <;> word
         ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
       · (try wp_auto)
-        wp_apply hKey $$ [$op $Hat] as %ksl ⟨op, #Hk⟩
+        wp_apply hKey $$ [$Hat] as %ksl #Hk
         wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
-        wp_apply hRange $$ [$op $Hbase] as %esl2 ⟨op, #He2⟩
+        wp_apply hRange $$ [$Hbase] as %esl2 #He2
         wp_apply wp_bytes_to_string esl2 o.base.rangeEnd DFrac.discard $$ [$He2] as -
         (try wp_auto)
         have Hob := Hos o (List.mem_of_getElem? Hoi)

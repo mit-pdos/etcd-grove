@@ -60,9 +60,6 @@ theorem syncer.SyncUpdates.wp_proof (wp_WithPrefix : WithPrefix.spec (GF := GF) 
     · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at Hf Hg
       subst Hf Hg; iexact H1
     · simp at Hf
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Watch_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply Hwatch $$ %_ [] as %ch HPost
   · iexact Hopts
   iapply HΦ

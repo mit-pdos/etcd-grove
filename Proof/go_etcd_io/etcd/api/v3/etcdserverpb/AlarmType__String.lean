@@ -55,8 +55,8 @@ private theorem fmtInt10_ascii (n : w64) : asciiStr (fmtInt n (W64 10)) := by
 theorem etcdserverpb.AlarmType.String.wp_proof
     (hItoa : strconv.Itoa.spec (GF := GF) (hG := hG)) :
     etcdserverpb.AlarmType.String.spec (GF := GF) (hG := hG) := by
-  intro p a dq
-  wp_start as Hp
+  intro a
+  wp_start
   ihave #Hsc : isPkgInit (PROP := IProp GF) pkg_id.strconv $$ []
   · iPkgInit
   ihave Hfact : (go_etcd_io.etcd.cache.v3.etcdserverpbInit : IProp GF) $$ []
@@ -67,9 +67,6 @@ theorem etcdserverpb.AlarmType.String.wp_proof
       go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty := by with_unfolding_all rfl
   have hnm : (go_etcd_io.etcd.api.v3.etcdserverpb.model.AlarmType_name : GoString) =
       go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType_name := by with_unfolding_all rfl
-  wp_auto
-  wp_method_call
-  wp_call
   unfold go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.String.impl
   simp only [hty, hnm]
   wp_auto
@@ -83,7 +80,7 @@ theorem etcdserverpb.AlarmType.String.wp_proof
     rw [hk]
     simp only [Option.isSome_some, Option.getD_some, _root_.decide_true]
     wp_auto
-    iapply HΦ; iframe Hp; ipureintro; exact hA s hk
+    iapply HΦ; ipureintro; exact hA s hk
   | none =>
     wp_apply (wp_map_lookup2 (K := w32) (V := GoString) go.int32 go.string m M a DFrac.discard)
       $$ Hm as -
@@ -92,7 +89,7 @@ theorem etcdserverpb.AlarmType.String.wp_proof
     wp_auto
     wp_apply hItoa $$ Hsc as %str %Hstr
     rw [Hstr]
-    iapply HΦ; iframe Hp; ipureintro; exact fmtInt10_ascii _
+    iapply HΦ; ipureintro; exact fmtInt10_ascii _
 
 end proof
 

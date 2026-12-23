@@ -102,9 +102,6 @@ theorem grpc.ccResolverWrapper.update.wp_proof
       wp_apply wp_load_slice_index slc (sint.Z m) _ (DFrac.own 1) h2 Hm.1 $$ [$Hsl0] as Hsl0
       · ipureintro; rw [show (sint.Z m).toNat = sint.nat m by rfl]; exact Hh2
       have Hh2_in : grpcAddrIn addrs h2 := Hn.2.2 h2 (List.mem_of_getElem? Hh2)
-      rw [MethodUnfold.method_unfold (t := go.GoType.PointerType google_golang_org.grpc.resolver.Address.ty)
-        (m := go!"Equal")]
-      wp_auto
       wp_apply wp_AddrEqual
       · ipureintro
         exact ⟨Hh_in.2.1, Hh2_in.2.1, Hh_in.2.2.1, Hh2_in.2.2.1, Hh_in.2.2.2, Hh2_in.2.2.2⟩

@@ -30,13 +30,11 @@ variable [md_sem : google_golang_org.grpc.metadata.Assumptions]
 theorem metadata.MD.Set.wp_proof
     (wp_ToLower : strings.ToLower.spec (GF := GF) (hG := hG)) :
     metadata.MD.Set.spec (GF := GF) (hG := hG) := by
-  intro l dl md m k vals dq vs hk hne
-  wp_start as ⟨Hl, Hm, Hvals⟩
+  intro md m k vals dq vs hk hne
+  wp_start as ⟨Hm, Hvals⟩
   ihave %Hvl := ownSlice_len _ _ _ $$ Hvals
   haveI : go.NotInterface (go.GoType.MapType go.string (go.GoType.SliceType go.string)) :=
     ⟨trivial⟩
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   have hz : vals.len ≠ W64 0 := by
     intro h

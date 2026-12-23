@@ -45,8 +45,6 @@ theorem grpc.ClientConn.initAuthority.wp_proof
   wp_method_call
   unfold google_golang_org.grpc.credentials.insecure.insecureTC.Info.impl
   wp_auto
-  wp_method_call
-  wp_auto
   wp_apply wp_Endpoint
   rw [hau]
   wp_auto
