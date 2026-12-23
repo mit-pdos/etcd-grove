@@ -97,6 +97,7 @@ theorem lessor.deadlineLoop.wp_proof (wp_close : keepAlive.close.spec (GF := GF)
         Hctxs, Hctxsl, Hctxscap, %Hlen, Hdl, Hnk, #Hkd, Hpend, Htoks, #Hctxok, #Hpair⟩
       (try wp_auto)
       wp_apply time.Time.wp_Before
+      generalize time.Time.before _ _ = bb
       wp_if_destruct
       · unfold forMapPostcondition
         iright; ileft

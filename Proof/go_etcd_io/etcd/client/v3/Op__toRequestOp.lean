@@ -154,8 +154,6 @@ theorem Op.toRequestOp.wp_proof (wp_toRangeRequest : Op.toRangeRequest.spec (GF 
         · have := List.sizeOf_lt_of_mem h; simp only [OpT.txn.sizeOf_spec]; omega
         · have := List.sizeOf_lt_of_mem h; simp only [OpT.txn.sizeOf_spec]; omega
       exact ih (sizeOf t) hsz v t rfl
-    wp_method_call
-    wp_auto
     wp_apply (toTxnRequest_core wp_Clone wp_GetCompare opv o cs ts es hrec) $$ [] as %r ⟨%Hrn, #Hr⟩
     · iframe #; ipureintro; exact Hlv
     irename «$r0» => Hp

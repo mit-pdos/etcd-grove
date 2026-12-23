@@ -143,8 +143,8 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
     · obtain ⟨-, Herr⟩ := Hok
       subst Herr
       wp_auto
-      wp_apply EtcdGrove.semver.Version.Major.wp_proof $$ [$Hx] as -
-      wp_apply EtcdGrove.semver.Version.Minor.wp_proof $$ [$Hx] as -
+      wp_apply EtcdGrove.semver.Version.Major.wp_proof
+      wp_apply EtcdGrove.semver.Version.Minor.wp_proof
       wp_apply (wp_slice_literal (l := [_, _]))
       try (isplitr; (ipureintro; rfl))
       iintro %sla ⟨Hargs, -⟩

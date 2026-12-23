@@ -97,6 +97,7 @@ theorem txnLeasing.commitToCache.wp_proof
     icases Hat' with ⟨#Hbase, -⟩
     by_cases h3 : o.t = W64 3
     · rw [decide_eq_true h3]
+      wp_auto
       wp_apply hRange $$ [$Hbase] as %esl #He
       ihave %Helen := ownSlice_len _ _ _ $$ He
       by_cases hr : o.base.rangeEnd = []

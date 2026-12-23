@@ -62,9 +62,6 @@ theorem resolver.EtcdManualResolver.SetEndpoints.wp_proof :
   wp_apply wp_with_defer_recover as %defer %pnc defer pnc
   wp_method_call
   wp_auto
-  dsimp only
-  wp_method_call
-  wp_auto
   wp_apply wp_with_defer as %defer2 defer2
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩

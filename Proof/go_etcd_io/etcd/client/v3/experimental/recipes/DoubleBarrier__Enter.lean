@@ -224,7 +224,7 @@ theorem DoubleBarrier.Enter.wp_proof
     wp_auto
     wp_if_destruct
     · -- too late: delete the key (its error ignored), `ErrTooManyClients`
-      wp_auto
+      (try wp_auto)
       wp_apply wp_Delete (structFieldRef EphemeralKV go!"RemoteKV" ek) ⟨GoInterface.ok kv, k, r, []⟩
         (key ++ go!"/") r $$ [Hlt Hek] as %derr ⟨Hlt, Hek, -⟩
       · unfold ownRemoteKV RemoteKVSt.val'

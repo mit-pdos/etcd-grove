@@ -8,6 +8,7 @@ pinEr, 2026-12-16: until then from the trust-boundary axiom `withVersion.implOk`
 -/
 module
 
+public import Spec.google_golang_org.grpc.metadata.MD__Copy
 public import Spec.go_etcd_io.etcd.client.v3.withVersion
 public import Spec.google_golang_org.grpc.metadata.FromOutgoingContext
 public import Spec.google_golang_org.grpc.metadata.MD__Set

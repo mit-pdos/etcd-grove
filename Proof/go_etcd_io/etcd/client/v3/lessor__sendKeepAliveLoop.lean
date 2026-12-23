@@ -89,6 +89,7 @@ theorem lessor.sendKeepAliveLoop.wp_proof
       Hctxs, Hctxsl, Hctxscap, %Hlen, Hdl, Hnk, #Hkd, Hpend, Htoks, #Hctxok, #Hpair⟩
     (try wp_auto)
     wp_apply time.Time.wp_Before
+    generalize time.Time.before _ _ = bb
     ihave HM : iprop([∗map] kid ↦ ka ∈ mm, kaOwn (GF := GF) γr kid ka) $$ [HMback Hchs Hchsl Hchscap Hctxs
         Hctxsl Hctxscap Hdl Hnk Hpend Htoks]
     · iapply HMback

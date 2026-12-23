@@ -139,6 +139,7 @@ theorem grpc.readHeaderBlock.wp_proof (wp_readFull : grpc.readFull.spec (GF := G
   have e04 : subslice (sint.nat (W64 0)) (sint.nat (W64 4)) q = q.take 4 ++ [] := by
     simp only [subslice]; rw [e0, e4]; simp
   rw [e04]
+  wp_auto
   wp_apply _root_.Perennial.encoding.binary.wp_bigEndian_Uint32 _ _ (q.take 4) [] _ (by simp; omega)
     $$ [$Hs] as -
   have hcnt : (be32v q : Int) = uint.Z (leToU32 (List.take 4 q).reverse) := by

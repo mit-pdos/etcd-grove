@@ -460,22 +460,6 @@ theorem newConn.wp_proof (cn : Nat) (s : Bool) (a nw : GoString) (Φ : val → I
 
 /-! ### `ok()`: Go's `c != nil && c.fd != nil` -/
 
-/-- `(*conn).ok()` on a `conn` holding a non-nil `fd`: `true`. -/
-theorem conn.ok.wp_proof (c fd : Loc) (hfd : fd ≠ null) (Φ : val → IProp GF) :
-    (c ↦□ (conn.mk fd) : IProp GF) -∗ Φ #true -∗
-    WP (App (Val #(methods (go.GoType.PointerType conn.ty) go!"ok" #c)) (Val #())) {{ Φ }} := by
-  iintro #Hc HΦ
-  ihave %hc := typedPointsto_not_null _ _ _ $$ Hc
-  iStructNamed Hc
-  wp_method_call; wp_call
-  wp_auto
-  rw [show (!decide (c = null)) = true by simp [hc]]
-  wp_auto
-  (try rw [show (!decide (fd = null)) = true by simp [hfd]])
-  (try simp only [hfd, decide_false, Bool.not_false])
-  (try wp_auto)
-  iexact HΦ
-
 /-- `(*TCPListener).ok()` on a listener holding a non-nil `fd`: `true`. -/
 theorem TCPListener.ok.wp_proof (t fd : Loc) (lc : ListenConfig) (hfd : fd ≠ null) (Φ : val → IProp GF) :
     (t ↦□ (TCPListener.mk fd lc) : IProp GF) -∗ Φ #true -∗

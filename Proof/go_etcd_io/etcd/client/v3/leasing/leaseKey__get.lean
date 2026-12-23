@@ -76,7 +76,7 @@ local macro "get_one" : tactic => `(tactic| (
     wp_apply wp_load_slice_index e.kvsSl (sint.Z (W64 0)) ((c :: cs).map CachedKv.p) dq2 c.p
       hb0.1 $$ [HKs] as HKs
     · iframe; ipureintro; rfl
-    wp_apply hkeys
+    wp_apply hkeys $$ [] as -
     · unfold opFullAt; iframe #; ipureintro; exact Hf
     wp_apply (hkv c dq2 o.keysOnly) $$ [$(frameH `Hc)] as %p' ⟨Hc, %c', %Hc', Hc'⟩
     wp_apply wp_slice_literal (l := [p'])

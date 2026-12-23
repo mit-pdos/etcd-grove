@@ -56,6 +56,8 @@ theorem grpc.encoding.proto.codecV2__Marshal.wp_proof
   icases Hdeps with ⟨-, -, #Hmem, #Hproto, -, -⟩
   icases (pbHeld_ufValid_keep I O hO h l c) $$ Hheld with ⟨Hheld, %Huf⟩
   have hlen := pbEncC_length_of_ufValid I c hm Huf (by omega)
+  have hco : ({ NoUnkeyedLiterals' := zeroValDef, AllowPartial' := false, Deterministic' := false,
+      UseCachedSize' := true } : google_golang_org.protobuf.proto.MarshalOptions) = cachedSizeOpts := rfl
   wp_auto
   wp_apply wp_messageV2Of I hok l $$ Hpkg
   cases h
