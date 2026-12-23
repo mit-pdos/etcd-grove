@@ -448,7 +448,7 @@ theorem NewServer.wp_proofFreshCore
       (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) →
     netDirOk dir →
     peerURLsDir dir id U.peer →
-    etcdURLsFit U.peer → etcdURLsFit U.client →
+    etcdURLsFit U.peer → etcdURLsFit U.client → cfg.Name'.length < 2 ^ 20 →
     raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
     cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
     lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
@@ -563,7 +563,7 @@ theorem NewServer.wp_proofFreshCore
   haveI := Hp.1
   letI : GooseLocalGS GF := hG.goose_localGS
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Ko Sd γf HSdL HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hau Hlg Hcbl Hmrb Hmto Hcb HNx0
-    Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok Hid0 Hctx0 Hdir0 Hmem0
+    Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok Hid0 Hctx0 Hdir0 Hmem0
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   replace Hbnd : threadBound GF ≤ 2 ^ 28 := Hbnd
@@ -2786,7 +2786,7 @@ theorem NewServer.wp_proofFreshCore
     iunfold srvAttrsRO
     iexists _, _, _
     iframe NameA ClientURLsA Hcus
-    ipureintro; exact HfC.strings Hcuss.1 Hcuss.2
+    ipureintro; exact ⟨HnmF, HfC.strings Hcuss.1 Hcuss.2⟩
   ihave #Hrvkb : srvRevokeBuilt s (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMs γ.cl ρ.lw γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpAt ρ.rd, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls } : apply.AEnv GF) : apply.AEnv GF) $$ []
   · iapply srvRevokeBuilt_intro s _ astl
     isplitr

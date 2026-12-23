@@ -255,7 +255,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
         (lease.bootCfg_of_run hslg)
         hraft' hrule hbootl
         (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdirm)
-        (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) HrbN HwbN)
+        (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) (nameFits_of m.name HnL) HrbN HwbN)
       isplitr
       · iExactEq Hfg; rfl
       isplitr
@@ -630,7 +630,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
         (lease.bootCfg_of_run hslg)
         hraft' hrule hbootl
         (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdirm)
-        (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) HrbN HwbN)
+        (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) (nameFits_of m.name HnL) HrbN HwbN)
       isplitr
       · iExactEq Hfg; rfl
       isplitr

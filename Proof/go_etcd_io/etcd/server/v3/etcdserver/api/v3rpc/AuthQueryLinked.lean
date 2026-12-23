@@ -5,6 +5,7 @@
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ReqSizeGrpc
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthQueryService
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results
 
@@ -31,24 +32,29 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-! The decoded requests, as `EtcdServer`'s queries take them. -/
 
 theorem authUserGetRecv_ro (r : Loc) (x : AuthUserGetReqC) :
-    authUserGetReqRoC (GF := GF) r x ⊢ ∃ c, authUserGetReqRoC r c ∗ ⌜c.name = x.name⌝ := by
-  iintro #H; iexists x; iframe H; ipureintro; rfl
+    authUserGetReqRoC (GF := GF) r x ∗ ⌜authUserGetReqSize x < grpcMsgMax⌝ ⊢
+      ∃ c, authUserGetReqRoC r c ∗ ⌜c.name = x.name ∧ authUserGetReqSize c < reqSizeMax⌝ := by
+  iintro ⟨#H, %h⟩; iexists x; iframe H; ipureintro; exact ⟨rfl, v3rpc.reqSize_of_grpc h⟩
 
 theorem authUserListRecv_ro (r : Loc) (x : AuthUserListReqC) :
-    authUserListReqRoC (GF := GF) r x ⊢ ∃ c, authUserListReqRoC r c := by
-  iintro #H; iexists x; iexact H
+    authUserListReqRoC (GF := GF) r x ∗ ⌜authUserListReqSize x < grpcMsgMax⌝ ⊢
+      ∃ c, authUserListReqRoC r c ∗ ⌜authUserListReqSize c < reqSizeMax⌝ := by
+  iintro ⟨#H, %h⟩; iexists x; iframe H; ipureintro; exact v3rpc.reqSize_of_grpc h
 
 theorem authRoleGetRecv_ro (r : Loc) (x : AuthRoleGetReqC) :
-    authRoleGetReqRoC (GF := GF) r x ⊢ ∃ c, authRoleGetReqRoC r c ∗ ⌜c.role = x.role⌝ := by
-  iintro #H; iexists x; iframe H; ipureintro; rfl
+    authRoleGetReqRoC (GF := GF) r x ∗ ⌜authRoleGetReqSize x < grpcMsgMax⌝ ⊢
+      ∃ c, authRoleGetReqRoC r c ∗ ⌜c.role = x.role ∧ authRoleGetReqSize c < reqSizeMax⌝ := by
+  iintro ⟨#H, %h⟩; iexists x; iframe H; ipureintro; exact ⟨rfl, v3rpc.reqSize_of_grpc h⟩
 
 theorem authRoleListRecv_ro (r : Loc) (x : AuthRoleListReqC) :
-    authRoleListReqRoC (GF := GF) r x ⊢ ∃ c, authRoleListReqRoC r c := by
-  iintro #H; iexists x; iexact H
+    authRoleListReqRoC (GF := GF) r x ∗ ⌜authRoleListReqSize x < grpcMsgMax⌝ ⊢
+      ∃ c, authRoleListReqRoC r c ∗ ⌜authRoleListReqSize c < reqSizeMax⌝ := by
+  iintro ⟨#H, %h⟩; iexists x; iframe H; ipureintro; exact v3rpc.reqSize_of_grpc h
 
 theorem authStatusRecv_ro (r : Loc) (x : AuthStatusReqC) :
-    authStatusReqRoC (GF := GF) r x ⊢ ∃ c, authStatusReqRoC r c := by
-  iintro #H; iexists x; iexact H
+    authStatusReqRoC (GF := GF) r x ∗ ⌜authStatusReqSize x < grpcMsgMax⌝ ⊢
+      ∃ c, authStatusReqRoC r c ∗ ⌜authStatusReqSize c < reqSizeMax⌝ := by
+  iintro ⟨#H, %h⟩; iexists x; iframe H; ipureintro; exact v3rpc.reqSize_of_grpc h
 
 /-- **etcd's `UserGet`, as the service runs it** (#102 item 5). -/
 theorem etcd_userGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
@@ -59,7 +65,7 @@ theorem etcd_userGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserGet")
         (authSlot s E) (etcdAuthQuerySpecW authQUserGet (srvTLSId s) E ρ) := by
   refine authQueryHandlerOk (Req := pbAuthUserGetRequest) (Rep := pbAuthUserGetResponse) go!"UserGet" authQUserGet (fun x => irrUserGet x.name)
-    (fun r x => iprop(∃ c, EtcdPb.authUserGetReqRoC r c ∗ ⌜c.name = x.name⌝))
+    (fun r x => iprop(∃ c, EtcdPb.authUserGetReqRoC r c ∗ ⌜c.name = x.name ∧ EtcdPb.authUserGetReqSize c < EtcdPb.reqSizeMax⌝))
     AuthServer.wp_UserGet ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
     iintro %Φ ⟨#Ps, #Hr, HP, #Hra⟩ HΦ
@@ -117,7 +123,7 @@ theorem etcd_userListHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserList")
         (authSlot s E) (etcdAuthQuerySpecW authQUserList (srvTLSId s) E ρ) := by
   refine authQueryHandlerOk (Req := pbAuthUserListRequest) (Rep := pbAuthUserListResponse) go!"UserList" authQUserList (fun _ => irrUserList)
-    (fun r x => iprop(∃ c, EtcdPb.authUserListReqRoC r c))
+    (fun r x => iprop(∃ c, EtcdPb.authUserListReqRoC r c ∗ ⌜EtcdPb.authUserListReqSize c < EtcdPb.reqSizeMax⌝))
     AuthServer.wp_UserList ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
     iintro %Φ ⟨#Ps, #Hr, HP, #Hra⟩ HΦ
@@ -175,7 +181,7 @@ theorem etcd_roleGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleGet")
         (authSlot s E) (etcdAuthQuerySpecW authQRoleGet (srvTLSId s) E ρ) := by
   refine authQueryHandlerOk (Req := pbAuthRoleGetRequest) (Rep := pbAuthRoleGetResponse) go!"RoleGet" authQRoleGet (fun x => irrRoleGet x.role)
-    (fun r x => iprop(∃ c, EtcdPb.authRoleGetReqRoC r c ∗ ⌜c.role = x.role⌝))
+    (fun r x => iprop(∃ c, EtcdPb.authRoleGetReqRoC r c ∗ ⌜c.role = x.role ∧ EtcdPb.authRoleGetReqSize c < EtcdPb.reqSizeMax⌝))
     AuthServer.wp_RoleGet ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
     iintro %Φ ⟨#Ps, #Hr, HP, #Hra⟩ HΦ
@@ -233,7 +239,7 @@ theorem etcd_roleListHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleList")
         (authSlot s E) (etcdAuthQuerySpecW authQRoleList (srvTLSId s) E ρ) := by
   refine authQueryHandlerOk (Req := pbAuthRoleListRequest) (Rep := pbAuthRoleListResponse) go!"RoleList" authQRoleList (fun _ => irrRoleList)
-    (fun r x => iprop(∃ c, EtcdPb.authRoleListReqRoC r c))
+    (fun r x => iprop(∃ c, EtcdPb.authRoleListReqRoC r c ∗ ⌜EtcdPb.authRoleListReqSize c < EtcdPb.reqSizeMax⌝))
     AuthServer.wp_RoleList ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
     iintro %Φ ⟨#Ps, #Hr, HP, #Hra⟩ HΦ
@@ -291,7 +297,7 @@ theorem etcd_authStatusHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"AuthStatus")
         (authSlot s E) (etcdAuthQuerySpecW authQAuthStatus (srvTLSId s) E ρ) := by
   refine authQueryHandlerOk (Req := pbAuthStatusRequest) (Rep := pbAuthStatusResponse) go!"AuthStatus" authQAuthStatus (fun _ => irrAuthStatus)
-    (fun r x => iprop(∃ c, EtcdPb.authStatusReqRoC r c))
+    (fun r x => iprop(∃ c, EtcdPb.authStatusReqRoC r c ∗ ⌜EtcdPb.authStatusReqSize c < EtcdPb.reqSizeMax⌝))
     AuthServer.wp_AuthStatus ?_ server_raft_request ?_ (fun _ => rfl) ?_ (fun _ => rfl) ?_ p s E ρ
   · intro s ctx r x P Q
     iintro %Φ ⟨#Ps, #Hr, HP, #Hra⟩ HΦ

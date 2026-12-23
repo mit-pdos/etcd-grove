@@ -69,6 +69,49 @@ theorem monitorReq_irrMemberAttrSet (lid : w64) (name : GoString) (urls : List G
 
 end defs
 
+/-- **The request `publishV3` proposes leaves room for its header** (landing B1, #91): the member's name is below
+`2 ^ 20` bytes, its client URLs at most `etcdURLCountMax` of at most `etcdURLLenMax` bytes (`srvAttrsRO`). -/
+theorem irrSizeOk_memberAttrs (lid : w64) (name : GoString) (urls : List GoString) (hn : name.length < 2 ^ 20)
+    (hc : urls.length ≤ etcdURLCountMax) (hl : ∀ u ∈ urls, u.length ≤ etcdURLLenMax) :
+    EtcdPb.irrSizeOk { EtcdPb.irrEmpty with clusterMemberAttrSet := some ⟨lid, some ⟨name, urls, []⟩, []⟩ } := by
+  have hrep : EtcdPb.bytesRepSize urls ≤ 64 * 2050 := by
+    refine Nat.le_trans (EtcdPb.bytesRepSize_le_costs urls) ?_
+    have hsum : ∀ l : List GoString, (∀ u ∈ l, u.length ≤ 1024) →
+        (l.map fun k => 2 + 2 * k.length).sum ≤ l.length * 2050 := by
+      intro l
+      induction l with
+      | nil => intro _; simp
+      | cons a t ih =>
+        intro h
+        have h1 := h a List.mem_cons_self
+        have h2 := ih fun u hu => h u (List.mem_cons_of_mem _ hu)
+        simp only [List.map_cons, List.sum_cons, List.length_cons]
+        omega
+    have h1 := hsum urls hl
+    have h2 : urls.length ≤ 64 := hc
+    omega
+  have hname : EtcdPb.lenSize name ≤ 10 + name.length := by
+    unfold EtcdPb.lenSize
+    split
+    · omega
+    · have := EtcdPb.varintSize_le_nine (n := name.length) (by omega)
+      omega
+  have hid : EtcdPb.varSize lid ≤ 11 := by
+    unfold EtcdPb.varSize
+    split
+    · omega
+    · have := varintSize_le_of_lt128 9 (uint.nat lid)
+        (Nat.lt_of_lt_of_le (show uint.nat lid < 2 ^ 64 by word) (by decide))
+      omega
+  have hat : EtcdPb.attrsSize ⟨name, urls, []⟩ < 2 ^ 21 := by
+    unfold EtcdPb.attrsSize; simp only [List.length_nil]; omega
+  have hv := EtcdPb.varintSize_le_nine (n := EtcdPb.attrsSize ⟨name, urls, []⟩) (by omega)
+  have hsz : EtcdPb.clusterMemberAttrSetReqSize ⟨lid, some ⟨name, urls, []⟩, []⟩ < EtcdPb.reqSizeMax := by
+    unfold EtcdPb.clusterMemberAttrSetReqSize EtcdPb.reqSizeMax
+    simp only [Option.map_some, EtcdPb.optLenSize, List.length_nil]
+    omega
+  irr_size hsz
+
 /-- At most `etcdURLCountMax` strings of at most `etcdURLLenMax` bytes, joined by a separator of
 at most one byte, stay below `strings.Join`'s length bound. -/
 theorem urlsJoin_fits {n : Nat} {sep : GoString} (h : n ≤ etcdURLCountMax) (hs : sep.length ≤ 1) :
@@ -141,6 +184,7 @@ theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt
   icases Hrc with ⟨%H, %hH, #Hhigh, Hch, #Hattr, Hlt, HRD⟩
   iunfold srvAttrsRO at Hattr
   icases Hattr with ⟨%name, %sl, %urls, #Hname, #Hcu, #Hsl, %Hufit⟩
+  obtain ⟨Hnfit, Hufit⟩ := Hufit
   iunfold isServerReadM at Hrd
   icases Hrd with ⟨%vd, #Hvd⟩
   iunfold srvReadFieldsAtM at Hvd
@@ -271,7 +315,7 @@ theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt
   (try wp_auto)
   -- `&pb.InternalRaftRequest{ClusterMemberAttrSet: req}`, every field but `Header` read-only
   ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with clusterMemberAttrSet := some ⟨lid, some ⟨name, urls, []⟩, []⟩ } _ (irrMemberAttrSet ⟨lid, name, urls⟩)
-    ⟨nofun, nofun, nofun, nofun, fun m h => by cases h; rfl, nofun⟩ rfl $$ [«$a1»]
+    ⟨nofun, nofun, nofun, nofun, fun m h => by cases h; rfl, nofun⟩ rfl (irrSizeOk_memberAttrs lid name urls Hnfit Hufit.1 Hufit.2) $$ [«$a1»]
   · iframe «$a1»
     isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
     simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
