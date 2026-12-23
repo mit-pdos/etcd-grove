@@ -41,8 +41,6 @@ theorem membership.RaftCluster.Members.wp_proofOwned
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Lock_owned $$ [$Hmu] as Hmu
   icases membership.memAt_open c _ mm mem $$ Hmem with ⟨%mp, Hfl, Hmap, Hmems, Hmf⟩
   wp_auto
@@ -127,8 +125,6 @@ theorem membership.RaftCluster.Members.wp_proofOwned
     have := Hi.2
     omega
   (try wp_auto)
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock_owned $$ [$Hmu] as Hmu
   (try wp_auto)
   iapply HΦ

@@ -247,8 +247,8 @@ theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
       case true =>
         -- an output that is an unknown one: returned as unknown
         wp_auto
-        wp_apply (EtcdGrove.linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 p_ptr _ p xs _) $$ [p Hp]
-          as %xs' ⟨%Hxs, -, -⟩
+        wp_apply (EtcdGrove.linkv.wp_ResolveU64_typed wp_ResolveU64 p xs _) $$ [Hp]
+          as %xs' ⟨%Hxs, -⟩
         · iframe
         cases known
         · have he := hΦa.2 rfl
@@ -272,8 +272,8 @@ theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
             exact this
           omega
       wp_auto
-      wp_apply (EtcdGrove.linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 p_ptr _ p xs _) $$ [p Hp]
-        as %xs' ⟨%Hxs, -, -⟩
+      wp_apply (EtcdGrove.linkv.wp_ResolveU64_typed wp_ResolveU64 p xs _) $$ [Hp]
+        as %xs' ⟨%Hxs, -⟩
       · iframe
       cases known
       · exfalso
@@ -287,8 +287,8 @@ theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
         -- the answer's bytes: the second prophecy; the choice's update is eliminated at the end
         iapply wp_fupd
         ihave %Hrl := ownSlice_len $$ Hrep
-        wp_apply (EtcdGrove.linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 q_ptr _ q ys _) $$ [q Hq]
-          as %ys0 ⟨%Hys, q, Hq⟩
+        wp_apply (EtcdGrove.linkv.wp_ResolveU64_typed wp_ResolveU64 q ys _) $$ [Hq]
+          as %ys0 ⟨%Hys, Hq⟩
         · iframe
         ihave HJ : (∃ (j : w64) (ysj : List w64), "j" ∷ j_ptr ↦ j ∗ "q" ∷ q_ptr ↦ q ∗
             "Hq" ∷ EtcdGrove.linkv.typedProph w64 q ysj ∗
@@ -312,8 +312,8 @@ theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
           · iframe Hrep
             ipureintro
             rw [byteLoop_toNat (S.encOut_len _) Hj.1 Hrl]; exact hb
-          wp_apply (EtcdGrove.linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 q_ptr _ q ysj _) $$ [q Hq]
-            as %ysj' ⟨%Hysj, q, Hq⟩
+          wp_apply (EtcdGrove.linkv.wp_ResolveU64_typed wp_ResolveU64 q ysj _) $$ [Hq]
+            as %ysj' ⟨%Hysj, Hq⟩
           · iframe
           wp_for_post
           iframe
@@ -354,8 +354,8 @@ theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
       wp_auto
       wp_apply HIsUnkU $$ %i %xd [Hxr]
       · iright; iexact Hxr
-      wp_apply (EtcdGrove.linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 p_ptr _ p xs _) $$ [p Hp]
-        as %xs' ⟨%Hxs, -, -⟩
+      wp_apply (EtcdGrove.linkv.wp_ResolveU64_typed wp_ResolveU64 p xs _) $$ [Hp]
+        as %xs' ⟨%Hxs, -⟩
       · iframe
       cases known
       · wp_for_post
@@ -375,8 +375,8 @@ theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
           exact this
         omega
   · -- no attempt answered
-    wp_apply (EtcdGrove.linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 p_ptr _ p xs _) $$ [p Hp]
-      as %xs' ⟨%Hxs, -, -⟩
+    wp_apply (EtcdGrove.linkv.wp_ResolveU64_typed wp_ResolveU64 p xs _) $$ [Hp]
+      as %xs' ⟨%Hxs, -⟩
     · iframe
     cases known
     · wp_apply HUnk $$ %x %i Hx as %v %Hv

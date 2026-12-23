@@ -102,9 +102,6 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   wp_method_call
   wp_call
   try wp_auto
-  wp_method_call
-  wp_call
-  try wp_auto
   wp_func_call
   wp_call
   try wp_auto

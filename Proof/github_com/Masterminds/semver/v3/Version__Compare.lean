@@ -43,10 +43,9 @@ theorem semver.Version.Compare.wp_proof
   intro v o dv dw x y
   wp_start as ⟨Hv, Ho⟩
   wp_auto
-  wp_apply wp_Major v dv x $$ [Hv] as Hv
-  · iframe
-  wp_apply wp_Major o dw y $$ [Ho] as Ho
-  · iframe
+  wp_apply wp_Major
+  (try wp_auto)
+  wp_apply wp_Major
   wp_apply wp_compareSegment
   unfold semver.compare
   wp_if_destruct
@@ -54,20 +53,20 @@ theorem semver.Version.Compare.wp_proof
   · rw [ite_eq_left (by simpa using Hif)]
     iapply HΦ; iframe
   rw [ite_eq_right (by simpa using Hif)]
-  wp_apply wp_Minor v dv x $$ [Hv] as Hv
-  · iframe
-  wp_apply wp_Minor o dw y $$ [Ho] as Ho
-  · iframe
+  (try wp_auto)
+  wp_apply wp_Minor
+  (try wp_auto)
+  wp_apply wp_Minor
   wp_apply wp_compareSegment
   wp_if_destruct
   rotate_left
   · rw [ite_eq_left (by simpa using Hif)]
     iapply HΦ; iframe
   rw [ite_eq_right (by simpa using Hif)]
-  wp_apply wp_Patch v dv x $$ [Hv] as Hv
-  · iframe
-  wp_apply wp_Patch o dw y $$ [Ho] as Ho
-  · iframe
+  (try wp_auto)
+  wp_apply wp_Patch
+  (try wp_auto)
+  wp_apply wp_Patch
   wp_apply wp_compareSegment
   wp_if_destruct
   rotate_left
@@ -81,8 +80,8 @@ theorem semver.Version.Compare.wp_proof
   · iapply typedPointsto_combine _ _ _ Hvnn
     simp only [TypedPointsto.typedPointstoDef]
     iframe
-  wp_apply wp_Prerelease o dw y $$ [Ho] as Ho
-  · iframe
+  (try wp_auto)
+  wp_apply wp_Prerelease
   by_cases hx : x.pre' = [] <;> by_cases hy : y.pre' = [] <;>
     simp only [hx, hy, decide_true, decide_false, and_self, and_true, true_and, and_false,
       false_and, ↓reduceIte] <;> wp_auto

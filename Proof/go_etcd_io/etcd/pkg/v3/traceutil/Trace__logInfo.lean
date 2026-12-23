@@ -97,7 +97,7 @@ theorem traceutil.Trace.logInfo.wp_proof [HasExt reflectExt] [ExtSemantics clock
   wp_auto
   wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
   (try wp_auto)
-  wp_apply _root_.Perennial.time.Time.wp_ptr_Sub $$ endTime as %tot endTime
+  wp_apply _root_.Perennial.time.Time.wp_Sub as %tot -
   (try wp_auto)
   wp_apply hRand $$ Prand as %tn -
   (try wp_auto)
@@ -287,7 +287,7 @@ theorem traceutil.Trace.logInfo.wp_proof [HasExt reflectExt] [ExtSemantics clock
         cases he : tst.isSubTraceEnd'
         · (try wp_auto)
           iStructNamed tstep
-          wp_apply _root_.Perennial.time.Time.wp_ptr_Sub $$ time as %dur time
+          wp_apply _root_.Perennial.time.Time.wp_Sub as %dur -
           (try wp_auto)
           wp_if_destruct
           · icases traceutil.region_read regs' tst.fields' HtIn $$ Hregs with ⟨%fs, Hf, %Hfwf, Hfb⟩

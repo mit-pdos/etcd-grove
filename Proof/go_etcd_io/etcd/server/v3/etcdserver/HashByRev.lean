@@ -54,7 +54,7 @@ theorem HashByRev.wp_proof
     (hUnm : encoding.json.UnmarshalHashKVResponsePtr.spec (GF := GF) (hG := hG))
     (hNR : bytes.NewReader.spec (GF := GF) (hG := hG))
     (hNewRequest : http.NewRequest_spec (GF := GF))
-    (hSet : http.HeaderSetPtr_spec (GF := GF))
+    (hSet : http.HeaderSet_spec (GF := GF))
     (hWithContext : http.WithContextCancel_spec (GF := GF))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
     (hDo : leasehttp.ClientDo.spec (GF := GF) (hG := hG))
@@ -102,12 +102,12 @@ theorem HashByRev.wp_proof
   wp_apply hWithContext req _ (.fixed _) ctx $$ [$Hreq $Hstr] as %req' ⟨Hstr, #Hrctx, %hm, %old, #Hhf, Hhm, %Hcan0, Hcan, Hclose⟩
   try wp_auto
   -- `req.Header.Set("Content-Type", "application/json")`, `req.Header.Set("X-Etcd-Cluster-ID", cid.String())`
-  wp_apply (hSet _ hm [] _ _) $$ [Hhm] as Hhm
+  wp_apply (hSet hm [] _ _) $$ [Hhm] as Hhm
   · iframe; iframe #
   try wp_auto
-  wp_apply (hIDString cid_ptr (DFrac.own 1) cid) $$ [$cid] as %cs ⟨cid, %Hcs⟩
+  wp_apply hIDString as %cs %Hcs
   try wp_auto
-  wp_apply (hSet _ hm _ _ _) $$ [Hhm] as Hhm
+  wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
   · iframe; iframe #
   try wp_auto
   -- `req.Cancel = ctx.Done()`

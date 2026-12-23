@@ -33,14 +33,14 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 /-- `remove` on the whole working state: an untracked id's `Progress` is dropped. -/
 theorem wp_remove_work
     (wp_Changer_remove : confchange.Changer.remove.spec (GF := GF) (hG := hG))
-    (p cfgp trk : Loc) (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
-    (s : CCState) (id : w64) (dq : DFrac) {A : w64 → Prop} :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗
+    (cfgp trk : Loc) (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
+    (s : CCState) (id : w64) {A : w64 → Prop} :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗
         ownWork chg base cfgp trk s A }}
-      (App (App (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"remove"))
+      (App (App (App (Val (chg @!! confchange.Changer.ty @!! go!"remove"))
         (Val #cfgp)) (Val #trk)) (Val #id))
-    {{ RET #(); p ↦{dq} chg ∗ ownWork chg base cfgp trk (removeM id s) A }} := by
-  iintro %Φ ⟨#Hpkg, Hp, Hw⟩ HΦ
+    {{ RET #(); ownWork chg base cfgp trk (removeM id s) A }} := by
+  iintro %Φ ⟨#Hpkg, Hw⟩ HΦ
   icases ownWork_elim _ _ _ _ _ $$ Hw with
     ⟨%cfg, %prs, %pvs, Hcfgp, Hc, Htrk, Hprs, %Hflags, Hnew⟩
   ihave %Hdom0 := BigSepM2.bigSepM2_lookup_iff $$ Hprs
@@ -50,11 +50,10 @@ theorem wp_remove_work
     exact Hdom0 k
   ihave Hcw : ownCfgAt cfgp s.cfg $$ [Hcfgp Hc]
   · unfold ownCfgAt; iexists cfg; iframe
-  iapply wp_Changer_remove p cfgp trk chg s prs id dq Hdomeq $$ [$Hpkg $Hp $Hcw $Htrk]
+  iapply wp_Changer_remove cfgp trk chg s prs id Hdomeq $$ [$Hpkg $Hcw $Htrk]
   inext
-  iintro ⟨Hp, Hcw, Htrk⟩
+  iintro ⟨Hcw, Htrk⟩
   iapply HΦ
-  iframe Hp
   unfold ownCfgAt
   icases Hcw with ⟨%cfg', Hcfgp, Hc⟩
   by_cases hc : id ∈ s.prs ∧ id ∉ s.cfg.outgoing
@@ -80,11 +79,8 @@ theorem confchange.Changer.apply.wp_proof
     (wp_ConfChangeSingle_GetNodeId : raftpb.ConfChangeSingle.GetNodeId.spec (GF := GF) (hG := hG))
     (wp_ConfChangeSingle_GetType : raftpb.ConfChangeSingle.GetType.spec (GF := GF) (hG := hG)) :
     confchange.Changer.apply.spec (GF := GF) (hG := hG) := by
-  intro p cfgp trk chg base s ccs ls l dq dqs A HA Hmi
-  wp_start as ⟨Hp, Hccs, #Hcl, Hw⟩
-  wp_auto
-  wp_method_call
-  wp_call
+  intro cfgp trk chg base s ccs ls l dqs A HA Hmi
+  wp_start as ⟨Hccs, #Hcl, Hw⟩
   wp_auto
   ihave %Hclen := ownSlice_len $$ Hccs
   ihave %Hll := BigSepL2.bigSepL2_length $$ Hcl
@@ -138,8 +134,8 @@ theorem confchange.Changer.apply.wp_proof
     · -- `AddNode`
       wp_apply wp_ConfChangeSingle_GetNodeId.1 q DFrac.discard cc $$ [Hcq] as -
       · iexact Hcq
-      wp_apply wp_Changer_makeVoter c_ptr cfgp trk chg base s' cc.NodeId' _ A (HA' _) Hmi $$ [$c $Hw]
-        as ⟨c, Hw⟩
+      wp_apply wp_Changer_makeVoter cfgp trk chg base s' cc.NodeId' A (HA' _) Hmi $$ [$Hw]
+        as Hw
       wp_for_post
       iframe
       iexists n + W64 1, q, _
@@ -152,8 +148,8 @@ theorem confchange.Changer.apply.wp_proof
     · -- `AddLearnerNode`
       wp_apply wp_ConfChangeSingle_GetNodeId.1 q DFrac.discard cc $$ [Hcq] as -
       · iexact Hcq
-      wp_apply wp_Changer_makeLearner c_ptr cfgp trk chg base s' cc.NodeId' _ A (HA' _) Hmi $$ [$c $Hw]
-        as ⟨c, Hw⟩
+      wp_apply wp_Changer_makeLearner cfgp trk chg base s' cc.NodeId' A (HA' _) Hmi $$ [$Hw]
+        as Hw
       wp_for_post
       iframe
       iexists n + W64 1, q, _
@@ -166,8 +162,8 @@ theorem confchange.Changer.apply.wp_proof
     · -- `RemoveNode`
       wp_apply wp_ConfChangeSingle_GetNodeId.1 q DFrac.discard cc $$ [Hcq] as -
       · iexact Hcq
-      wp_apply wp_remove_work wp_Changer_remove c_ptr cfgp trk chg base s' cc.NodeId' _
-        $$ [$c $Hw] as ⟨c, Hw⟩
+      wp_apply wp_remove_work wp_Changer_remove cfgp trk chg base s' cc.NodeId'
+        $$ [$Hw] as Hw
       wp_for_post
       iframe
       iexists n + W64 1, q, _

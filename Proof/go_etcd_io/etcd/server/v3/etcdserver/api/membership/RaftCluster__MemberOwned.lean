@@ -40,8 +40,6 @@ theorem membership.RaftCluster.Member.wp_proofOwned
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Lock_owned $$ [$Hmu] as Hmu
   (try wp_auto)
   wp_apply wp_map_lookup1 _ _ mp ms id (DFrac.own q) $$ [$Hmap] as Hmap
@@ -54,8 +52,6 @@ theorem membership.RaftCluster.Member.wp_proofOwned
       (t := go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member.ty)
       (m := go!"Clone")]
     wp_auto
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock_owned $$ [$Hmu] as Hmu
     (try wp_auto)
     iapply HΦ
@@ -86,8 +82,6 @@ theorem membership.RaftCluster.Member.wp_proofOwned
     ihave Hmems := Hmclose $$ [Hown]
     · iexact Hown
     (try wp_auto)
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock_owned $$ [$Hmu] as Hmu
     (try wp_auto)
     iapply HΦ

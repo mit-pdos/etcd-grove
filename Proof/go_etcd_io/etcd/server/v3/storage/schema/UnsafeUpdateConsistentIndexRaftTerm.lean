@@ -6,6 +6,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndexRaftTerm
 public import Spec.encoding.binary.bigEndian__PutUint64
+public import Perennial.Proof.encoding.binary.Base
 
 @[expose] public section
 
@@ -31,6 +32,10 @@ theorem schema.UnsafeUpdateConsistentIndexRaftTerm.wp_proof
     schema.UnsafeUpdateConsistentIndexRaftTerm.spec (GF := GF) (hG := hG) := by
   intro tx TMx PTr m r idx rft
   wp_start as ⟨#Hw, HTM, HPr⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨-, #Hbe, -⟩
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨⟨%mb, #Hmb, -⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
@@ -70,14 +75,14 @@ theorem schema.UnsafeUpdateConsistentIndexRaftTerm.wp_proof
   wp_auto
   have hl1 : (List.take (sint.nat (W64 8)) (List.replicate 16 (zero_val w8))).length = 8 := by
     rw [hn8]; simp
-  wp_apply wp_bePutUint64 hP _ _ idx hl1 $$ [$H1] as H1
+  wp_apply wp_bePutUint64 hP _ _ _ idx hl1 $$ [$H1] as H1
   (try wp_auto)
   rw [if_pos (show 0 ≤ sint.Z (W64 8) ∧ sint.Z (W64 8) ≤ sint.Z bs.len ∧ sint.Z bs.len ≤ sint.Z bs.cap from
     ⟨by decide, by omega, by omega⟩)]
   wp_auto
   have hl2 : (List.drop (sint.nat (W64 8)) (List.replicate 16 (zero_val w8))).length = 8 := by
     rw [hn8]; simp
-  wp_apply wp_bePutUint64 hP _ _ rft hl2 $$ [$H2] as H2
+  wp_apply wp_bePutUint64 hP _ _ _ rft hl2 $$ [$H2] as H2
   ihave Hbs := (ownSlice_split_all (V := w8) (W64 8) bs (DFrac.own 1) (u64Be idx ++ u64Be rft)
     ⟨by decide, by omega⟩).2 $$ [H1 H2]
   · rw [hn8, List.take_left' (u64Be_length idx), List.drop_left' (u64Be_length idx)]

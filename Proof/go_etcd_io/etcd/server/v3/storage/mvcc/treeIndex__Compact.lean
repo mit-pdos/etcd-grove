@@ -104,8 +104,6 @@ theorem mvcc.treeIndex.Compact.wp_proof
   · iexact Hlgnn
   (try wp_auto)
   -- `ti.Lock()`: the promoted method, through the guard
-  rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"Lock")]
-  wp_call
   (try wp_auto)
   wp_apply +noauto sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hlk, HP⟩
   wp_auto_lc 1
@@ -144,8 +142,6 @@ theorem mvcc.treeIndex.Compact.wp_proof
   · iframe Ht0; ipureintro; exact mvcc.kiItemLess_swo
   (try wp_auto)
   -- `ti.Unlock()`: the levels are now at most `rev`
-  rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"Unlock")]
-  wp_call
   (try wp_auto)
   ihave #HlogLb : monoListLbOwn γ.log log $$ []
   · iunfold mvcc.idxCert at Hcert; icases Hcert with ⟨-, -, #H, -⟩; iexact H
@@ -213,8 +209,6 @@ theorem mvcc.treeIndex.Compact.wp_proof
     have HziE : L0[i] = zi := (List.getElem?_eq_some_iff.1 hzi).2
     wp_auto
     -- `ti.Lock()`
-    rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"Lock")]
-    wp_call
     (try wp_auto)
     wp_apply +noauto sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hlk, HP⟩
     wp_auto_lc 1
@@ -297,9 +291,6 @@ theorem mvcc.treeIndex.Compact.wp_proof
     · -- not emptied: the key index stays, compacted
       wp_pures
       (try wp_auto)
-      rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"Unlock")]
-      wp_call
-      (try wp_auto)
       have hset := mvcc.itemsOfEntries_set L j z (z.1, z.2.1, mvcc.kiCompact rev z.2.2) hj rfl rfl
       have hidx : mvcc.IdxCRepN (sint.Z rev) (mvcc.evsOf (ilog ++ [pend]))
           (mvcc.idxOfEntries (L.set j (z.1, z.2.1, mvcc.kiCompact rev z.2.2))) := by
@@ -363,9 +354,6 @@ theorem mvcc.treeIndex.Compact.wp_proof
       icases Hres with ⟨%Hok, -⟩
       subst Hok
       wp_auto
-      rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"Unlock")]
-      wp_call
-      (try wp_auto)
       have hdel := mvcc.btDelete_items_eraseIdx L HsE j z z.1 hj
       have hidx : mvcc.IdxCRepN (sint.Z rev) (mvcc.evsOf (ilog ++ [pend])) (mvcc.idxOfEntries (L.eraseIdx j)) := by
         have := mvcc.IdxCRepN.compactAt HbL HLL.1 HcmL Hrz j z.2.1 z.2.2 HzI

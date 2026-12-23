@@ -51,10 +51,6 @@ theorem rate.Reservation.Delay.wp_proof
     ipureintro
     decide
   wp_auto
-  -- `(*Time).Sub` of `&r.timeToAct`: the value method on the field's (read-only) value
-  wp_method_call
-  wp_call
-  wp_load
   wp_apply wp_Sub as %d -
   wp_if_destruct
   · iapply HΦ

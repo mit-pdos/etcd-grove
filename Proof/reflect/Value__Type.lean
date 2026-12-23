@@ -27,14 +27,12 @@ variable [reflect.Assumptions]
 
 theorem reflect.Value.Type.wp_proof :
     reflect.Value.Type.spec (GF := GF) (hG := hG) := by
-  intro vp dq v T p
-  wp_start as ⟨Hvp, %Hel⟩
-  wp_auto
+  intro v T p
+  iintro %Φ ⟨#Hpkg, %Hel⟩ HΦ
   obtain ⟨k, hk, rfl⟩ := Hel
   have hb := reflectM.elemFlag_bits k (reflectM.kindOf_lt hk)
   wp_apply _root_.Perennial.reflect.Value.wp_Type _ hb.2.1 hb.2.2.1
   iapply HΦ
-  iframe
   ipureintro
   rfl
 

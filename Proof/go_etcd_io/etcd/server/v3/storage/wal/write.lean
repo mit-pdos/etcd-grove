@@ -41,10 +41,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.write.wp_proofNE
   imod machineClockLb_min with #Hmclk
   iunfold encEnv at Henv
   icases Henv with ⟨#Hproto, #Hbin, #Hsync, #Htime, #Hmet⟩
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨#Hle, -⟩
   iunfold wal.metricsInit at Hmet
   icases Hmet with ⟨-, ⟨%hs, #Hhs, #Hhspec⟩, ⟨%g, #Hg, #Hgspec⟩⟩
   wp_auto
-  wp_apply (encoding.binary.wp_LittleEndian_PutUint64_of wp_Put u us [] lenField hus) $$ [Hu] as Hu
+  wp_apply (wp_Put _ u us [] lenField hus) $$ [Hu] as Hu
   · rw [List.append_nil]; iexact Hu
   rw [List.append_nil]
   wp_apply (wp_Now _) $$ [$Hmclk] as %t -

@@ -45,9 +45,6 @@ theorem shared.reindex.wp_proof (I : FLImpl (GF := GF)) (hF : I.FreePageIdsSpec)
   iNamed Hsh
   ihave %Hdom := BigSepM2.bigSepM2_lookup_iff $$ Hpds
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (hF fl.free) $$ [Hown] as %r ⟨Hr, Hback⟩
   · iframe
   wp_method_call

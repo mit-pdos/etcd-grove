@@ -38,7 +38,7 @@ theorem ConsistencyError.Error.wp_proof [HasExt reflectExt]
   iStructNamed He
   wp_auto
   wp_if_destruct
-  · wp_apply (wp_String _ dq e.GroupResource') $$ [$GroupResource] as %str GroupResource
+  · wp_apply (wp_String e.GroupResource') as %str -
     wp_apply wp_slice_literal
     isplitr
     · ipureintro; rfl
@@ -55,7 +55,7 @@ theorem ConsistencyError.Error.wp_proof [HasExt reflectExt]
     iapply typedPointsto_combine _ _ _ Hnn
     simp only [TypedPointsto.typedPointstoDef]
     iframe
-  · wp_apply (wp_String _ dq e.GroupResource') $$ [$GroupResource] as %str GroupResource
+  · wp_apply (wp_String e.GroupResource') as %str -
     wp_apply wp_slice_literal
     isplitr
     · ipureintro; rfl

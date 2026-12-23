@@ -60,8 +60,9 @@ theorem lease.Lease.Remaining.wp_proof
   icases HR with ⟨%e, He⟩
   -- the caller's share of `l.expiry`, if lent, is at the value read
   icases expiryFrag_agree l oe _ e $$ [$Hfrag $He] with ⟨%Htie, Hfrag, He⟩
-  wp_apply hIZ $$ [$He] as %b ⟨%Hbz, He⟩
-  subst Hbz
+  (try wp_auto)
+  wp_apply hIZ
+  (try wp_auto)
   wp_if_destruct
   · -- the expiry unset: `MaxInt64`
     iapply wp_fupd

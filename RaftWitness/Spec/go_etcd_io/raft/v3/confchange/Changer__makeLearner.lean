@@ -26,13 +26,12 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 change witness to non-witness learner") and clear `IsWitness` when it makes a voter a learner:
 on a witness-free configuration it is `nil`, and the rest is as before. -/
 abbrev confchange.Changer.makeLearner.spec : Prop :=
-  ∀ (p cfgp trk : Loc) (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
-    (s : CCState) (id : w64) (dq : DFrac),
+  ∀ (cfgp trk : Loc) (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
+    (s : CCState) (id : w64),
   (0 ≤ sint.Z chg.Tracker'.MaxInflight' ∧ sint.Z chg.Tracker'.MaxInflight' < 2 ^ 62) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗ ownWork chg base cfgp trk s }}
-    (App (App (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"makeLearner")) (Val #cfgp)) (Val #trk)) (Val #id))
-  {{ (err : GoInterface), RET #err; p ↦{dq} chg ∗
-      ownWorkO chg base cfgp trk (makeLearnerO id s) err }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ ownWork chg base cfgp trk s }}
+    (App (App (App (Val (chg @!! confchange.Changer.ty @!! go!"makeLearner")) (Val #cfgp)) (Val #trk)) (Val #id))
+  {{ (err : GoInterface), RET #err; ownWorkO chg base cfgp trk (makeLearnerO id s) err }}
 
 end spec
 

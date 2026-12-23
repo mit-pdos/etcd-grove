@@ -44,7 +44,7 @@ theorem idutil.NewGenerator.wp_proof (hL : idutil.lowbit.spec (GF := GF) (hG := 
   · iPkgInit
   iapply wp_fupd
   wp_auto
-  wp_apply time.Time.wp_ptr_UnixNano now_ptr now $$ [$now] as %ns now
+  wp_apply time.Time.wp_UnixNano as %ns -
   wp_apply hL _ (W64 40) (by word)
   irename «$r0» => Hgp
   generalize «$r0_ptr» = gp at *

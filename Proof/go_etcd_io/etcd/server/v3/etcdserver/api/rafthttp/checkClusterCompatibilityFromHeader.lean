@@ -41,8 +41,8 @@ set_option hygiene false in
 /-- A log call (`lg.Warn(...)`): its fields' strings, the call. -/
 local macro "zap_log" : tactic => `(tactic| (
   repeat' (first_callee
-    | "String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #)
-    | "String" => (wp_apply hString _ DFrac.discard _ $$ [] as -; iframe #)
+    | "String" => (wp_apply hIDStringPtr as %_ -)
+    | "String" => (wp_apply hString)
     | "zap.String" => (wp_apply hZString as %_ -)
     | "zap.Error" => (wp_apply hZError as %_ -)
     | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr; (ipureintro; rfl);
@@ -53,7 +53,7 @@ local macro "zap_log" : tactic => `(tactic| (
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 8000000 in
 theorem rafthttp.checkClusterCompatibilityFromHeader.wp_proof
-    (hHeaderGetPtr : http.HeaderGetPtr_spec (GF := GF))
+    (hHeaderGet : http.HeaderGet_spec (GF := GF))
     (hServerVersion : rafthttp.serverVersion.spec (GF := GF) (hG := hG))
     (hMinCluster : rafthttp.minClusterVersion.spec (GF := GF) (hG := hG))
     (hCheckVC : rafthttp.checkVersionCompatibility.spec (GF := GF) (hG := hG))
@@ -82,7 +82,7 @@ theorem rafthttp.checkClusterCompatibilityFromHeader.wp_proof
   ipersist header
   ipersist «localID»
   ipersist «cid»
-  wp_apply hHeaderGetPtr _ hm hs _ $$ []
+  wp_apply hHeaderGet hm hs _ $$ []
   · iframe #
   (try wp_auto)
   -- the peer's server version, or a panic
@@ -97,8 +97,7 @@ theorem rafthttp.checkClusterCompatibilityFromHeader.wp_proof
   (try wp_auto)
   rw [_root_.decide_eq_false Hrsnn]
   (try wp_auto)
-  wp_apply hString rs DFrac.discard _ $$ [] as -
-  · iframe #
+  wp_apply hString
   (try wp_auto)
   -- the peer's minimum cluster version, or a panic
   wp_apply hMinCluster hm hs $$ [] as %rmv Hrmv
@@ -112,21 +111,18 @@ theorem rafthttp.checkClusterCompatibilityFromHeader.wp_proof
   (try wp_auto)
   rw [_root_.decide_eq_false Hrmnn]
   (try wp_auto)
-  wp_apply hString rm DFrac.discard _ $$ [] as -
-  · iframe #
+  wp_apply hString
   (try wp_auto)
   wp_apply hCheckVC _ rs rm xrs xrm Hrsnn Hrmnn $$ [] as %ls %lm %verr ⟨⟨%Hlsnn, %Hlmnn⟩, ⟨%xls, #Hxls⟩, ⟨%xlm, #Hxlm⟩⟩
   · iframe #
   (try wp_auto)
   rw [_root_.decide_eq_false Hlsnn]
   (try wp_auto)
-  wp_apply hString ls DFrac.discard _ $$ [] as -
-  · iframe #
+  wp_apply hString
   (try wp_auto)
   rw [_root_.decide_eq_false Hlmnn]
   (try wp_auto)
-  wp_apply hString lm DFrac.discard _ $$ [] as -
-  · iframe #
+  wp_apply hString
   (try wp_auto)
   cases verr with
   | ok ve =>
@@ -141,11 +137,10 @@ theorem rafthttp.checkClusterCompatibilityFromHeader.wp_proof
     ileft; iexact HxIVg
   | nil =>
     (try wp_auto)
-    wp_apply hHeaderGetPtr _ hm hs _ $$ []
+    wp_apply hHeaderGet hm hs _ $$ []
     · iframe #
     (try wp_auto)
-    wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %cs ⟨-, %Hcs⟩
-    · iframe #
+    wp_apply hIDStringPtr as %cs %Hcs
     (try wp_auto)
     wp_if_destruct
     · -- the cluster's id: `nil`

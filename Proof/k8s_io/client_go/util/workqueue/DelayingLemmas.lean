@@ -110,45 +110,24 @@ theorem wq_heapPopIface
   · ipureintro; rfl
   iexists _; iexact Ha
 
-/-- `pq.Len()` through the pointer, on the heap: its number of entries. -/
-theorem wqHeap_Len_of
+/-- `pq.Len()` of a heap's slice: its number of entries. -/
+theorem wqAt_Len_of
     (hLen : waitForPriorityQueue.Len.spec (GF := GF) (hG := hG))
-    (pq : Loc) (ws : List (Loc × K)) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.client_go.util.workqueue ∗ wqHeap (K := K) pq ws }}
-      (App (Val (pq @!! go.GoType.PointerType (waitForPriorityQueue.ty T) @!! go!"Len")) (Val #()))
-    {{ RET #(W64 (ws.length : Int)); wqHeap (K := K) pq ws ∗ ⌜ws.length < 2 ^ 63⌝ }} := by
-  wp_start as Hq
-  iunfold wqHeap at Hq
-  icases Hq with ⟨%s, Hqf, Hq⟩
+    (s : GoSlice) (ws : List (Loc × K)) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.client_go.util.workqueue ∗ wqAt (K := K) s ws }}
+      (App (Val (s @!! waitForPriorityQueue.ty T @!! go!"Len")) (Val #()))
+    {{ RET #(W64 (ws.length : Int)); wqAt (K := K) s ws ∗ ⌜ws.length < 2 ^ 63⌝ }} := by
+  iintro %Φ ⟨#Hpkg, Hq⟩ HΦ
   ihave %Hlen : ⌜ws.length = sint.nat s.len ∧ 0 ≤ sint.Z s.len⌝ $$ [Hq]
   · iunfold wqAt at Hq
     icases Hq with ⟨Hs, -, -⟩
     ihave %H := ownSlice_len s _ _ $$ Hs
     ipureintro; simp only [List.length_map] at H; exact H
-  wp_auto
   wp_apply (hLen (T := T) s)
   rw [show s.len = W64 (ws.length : Int) by rw [Hlen.1]; word]
   iapply HΦ
-  isplitl
-  · iunfold wqHeap; iexists s; iframe
+  iframe
   ipureintro; rw [Hlen.1]; word
-
-/-- `pq.Peek()` through the pointer, on a non-empty heap: its first entry. -/
-theorem wqHeap_Peek_of
-    (hPeek : waitForPriorityQueue.Peek.spec (GF := GF) (hG := hG))
-    (pq : Loc) (a : Loc × K) (ws : List (Loc × K)) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.client_go.util.workqueue ∗
-        wqHeap (K := K) pq (a :: ws) }}
-      (App (Val (pq @!! go.GoType.PointerType (waitForPriorityQueue.ty T) @!! go!"Peek")) (Val #()))
-    {{ RET #(interface.mkOk (go.GoType.PointerType (waitFor.ty T)) #a.1 : GoInterface);
-        wqHeap (K := K) pq (a :: ws) }} := by
-  wp_start as Hq
-  iunfold wqHeap at Hq
-  icases Hq with ⟨%s, Hqf, Hq⟩
-  wp_auto
-  wp_apply (hPeek (K := K) (T := T) s a ws) $$ [$Hq] as Hq
-  iapply HΦ
-  iunfold wqHeap; iexists s; iframe
 
 /-- The first entry's `readyAt`, borrowed from the heap. -/
 theorem wqHeap_first_readyAt (pq : Loc) (a : Loc × K) (ws : List (Loc × K)) :

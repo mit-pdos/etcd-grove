@@ -57,9 +57,6 @@ theorem endpointManager.NewWatchChannel.wp_proof (wp_Prefix : EtcdGrove.WithPref
   ipersist Hosl
   (try wp_auto)
   ihave #Hopts := optsAt_two _ f1 f2 _ _ $$ [$Hosl $Hf1 $Hf2]
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (wp_Get api γ dup ci cd (epDir target) _ epGetOps iprop(True) (fun _ => iprop(True))) $$ [Hlt]
     as %resp %err ⟨Hlt, -, Hout⟩
   · iframe Hlt

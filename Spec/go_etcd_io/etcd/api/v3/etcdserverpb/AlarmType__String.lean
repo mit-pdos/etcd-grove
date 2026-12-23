@@ -21,15 +21,14 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- `(*p).String()` (`m.Alarm.String()`, through the field's address) returns an ASCII
+/-- `a.String()` (`m.Alarm.String()`) returns an ASCII
 string (`protoimpl.X.EnumStringOf`: the value's name in the enum's descriptor, else its number in
-decimal; D19l (iii), 2026-10-18: until then some string), reading `*p`. -/
+decimal; D19l (iii), 2026-10-18: until then some string). -/
 abbrev etcdserverpb.AlarmType.String.spec : Prop :=
-  ∀ (p : Loc) (a : w32) (dq : DFrac),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ p ↦{dq} a }}
-    (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty
-      @!! go!"String")) (Val #()))
-  {{ (s : GoString), RET #s; p ↦{dq} a ∗ ⌜asciiStr s⌝ }}
+  ∀ (a : w32),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb }}
+    (App (Val (a @!! go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty @!! go!"String")) (Val #()))
+  {{ (s : GoString), RET #s; ⌜asciiStr s⌝ }}
 
 end spec
 

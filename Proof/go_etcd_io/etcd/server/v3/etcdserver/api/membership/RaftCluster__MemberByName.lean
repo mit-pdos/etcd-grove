@@ -58,8 +58,6 @@ theorem membership.RaftCluster.MemberByName.wp_proof
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Lock_owned $$ [$Hmu] as Hmu
   (try wp_auto)
   wp_func_lits
@@ -162,8 +160,6 @@ theorem membership.RaftCluster.MemberByName.wp_proof
   · iframe #; iframe
   ihave Hmems := Hmclose $$ Hown
   (try wp_auto)
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock_owned $$ [$Hmu] as Hmu
   (try wp_auto)
   iapply HΦ

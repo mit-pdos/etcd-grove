@@ -32,36 +32,34 @@ theorem quorum.JointConfig.CommittedIndex.wp_proof
     (wp_MajorityConfig_CommittedIndex :
       quorum.MajorityConfig.CommittedIndex.spec (GF := GF) (hG := hG)) :
     quorum.JointConfig.CommittedIndex.spec (GF := GF) (hG := hG) := by
-  intro cp dqc a v0 v1 s0 s1 l PP acked Harr Hsz0 Hsz1
-  wp_start as ⟨Hc, Hv0, Hv1, #Hidx, HP⟩
-  wp_auto
-  wp_method_call
-  wp_call
-  wp_call
+  intro a v0 v1 s0 s1 l PP acked Harr Hsz0 Hsz1
+  wp_start as ⟨Hv0, Hv1, #Hidx, HP⟩
   wp_auto
   icases array_acc_same (GF := GF) _ (sint.Z (W64 0)) _ _ _ v0 (by decide) (by simp [Harr])
     $$ c with ⟨Hc0, Hcback⟩
-  ihave Hv0 := ownIdsetQ_toMaj _ _ $$ Hv0
-  wp_apply wp_MajorityConfig_CommittedIndex s0 $$ [$Hc0 $Hidx $HP $Hv0]
-    as %N0 ⟨Hc0, Hv0, HP, %Hemp0, %Hq0⟩
-  · ipureintro; exact Hsz0
+  wp_auto
   ihave c := Hcback $$ Hc0
+  ihave Hv0 := ownIdsetQ_toMaj _ _ $$ Hv0
+  wp_apply wp_MajorityConfig_CommittedIndex s0 $$ [$Hidx $HP $Hv0]
+    as %N0 ⟨Hv0, HP, %Hemp0, %Hq0⟩
+  · ipureintro; exact Hsz0
   icases array_acc_same (GF := GF) _ (sint.Z (W64 1)) _ _ _ v1 (by decide) (by simp [Harr])
     $$ c with ⟨Hc1, Hcback⟩
-  ihave Hv1 := ownIdsetQ_toMaj _ _ $$ Hv1
-  wp_apply wp_MajorityConfig_CommittedIndex s1 $$ [$Hc1 $Hidx $HP $Hv1]
-    as %N1 ⟨Hc1, Hv1, HP, %Hemp1, %Hq1⟩
-  · ipureintro; exact Hsz1
+  wp_auto
   ihave c := Hcback $$ Hc1
+  ihave Hv1 := ownIdsetQ_toMaj _ _ $$ Hv1
+  wp_apply wp_MajorityConfig_CommittedIndex s1 $$ [$Hidx $HP $Hv1]
+    as %N1 ⟨Hv1, HP, %Hemp1, %Hq1⟩
+  · ipureintro; exact Hsz1
   ihave Hv0 := ownIdsetQ_ofMaj _ _ $$ Hv0
   ihave Hv1 := ownIdsetQ_ofMaj _ _ $$ Hv1
   wp_if_destruct
   · iapply HΦ
-    iframe Hc Hv0 Hv1 HP
+    iframe Hv0 Hv1 HP
     ipureintro
     exact ⟨N0, N1, ⟨Hemp0, Hq0⟩, ⟨Hemp1, Hq1⟩, by rw [ite_eq_left (by word)]⟩
   · iapply HΦ
-    iframe Hc Hv0 Hv1 HP
+    iframe Hv0 Hv1 HP
     ipureintro
     exact ⟨N0, N1, ⟨Hemp0, Hq0⟩, ⟨Hemp1, Hq1⟩, by rw [ite_eq_right (by word)]⟩
 

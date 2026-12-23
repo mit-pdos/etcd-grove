@@ -92,16 +92,12 @@ theorem Server.equal.wp_proof (wp_EntriesEqual : EntriesEqual.spec (GF := GF) (h
   · rw [decide_eq_false h7]; eq_fail h7
   rw [decide_eq_true h7]
   wp_auto
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set.TypeAssumptions.ptr_Equal_unfold.method_unfold]
-  wp_auto
   wp_apply wp_SetEqual _ _ _ _ $$ [Hrv Hrw] as -
   · iframe Hrv Hrw
   by_cases h8 : v.votesResponded = w.votesResponded
   rotate_left
   · rw [decide_eq_false h8]; eq_fail h8
   rw [decide_eq_true h8]
-  wp_auto
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Set.TypeAssumptions.ptr_Equal_unfold.method_unfold]
   wp_auto
   wp_apply wp_SetEqual _ _ _ _ $$ [Hgv Hgw] as -
   · iframe Hgv Hgw
@@ -110,16 +106,12 @@ theorem Server.equal.wp_proof (wp_EntriesEqual : EntriesEqual.spec (GF := GF) (h
   · rw [decide_eq_false h9]; eq_fail h9
   rw [decide_eq_true h9]
   wp_auto
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Config.TypeAssumptions.ptr_Equal_unfold.method_unfold]
-  wp_auto
   wp_apply wp_ConfigEqual _ _ _ _ $$ [Hcv Hcw] as -
   · iframe Hcv Hcw
   by_cases h10 : v.config = w.config
   rotate_left
   · rw [decide_eq_false h10]; eq_fail h10
   rw [decide_eq_true h10]
-  wp_auto
-  rw [github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Durable.TypeAssumptions.ptr_equal_unfold.method_unfold]
   wp_auto
   wp_apply wp_DurableEqual _ _ _ _ $$ [Hdv Hdw] as -
   · iframe Hdv Hdw

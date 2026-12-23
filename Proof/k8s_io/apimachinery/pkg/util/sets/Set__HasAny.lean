@@ -3,8 +3,8 @@ Proof of `Spec/k8s_io/apimachinery/pkg/util/sets/Set__HasAny.lean`. Lean-first.
 -/
 module
 
+public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Has
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__HasAny
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 
 @[expose] public section
 
@@ -47,7 +47,7 @@ theorem Set.HasAny.wp_proof (wp_Has : Set.Has.spec (GF := GF) (hG := hG)) :
     simp only [show 0 ≤ sint.Z n ∧ sint.Z n < sint.Z sl.len from ⟨Hn.1, Hif⟩, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index sl (sint.Z n) ks dl e Hn.1 $$ [Hsl] as Hsl
     · iframe; ipureintro; exact He
-    wp_apply (Set.wp_ptr_Has_of wp_Has) $$ [$s $Hm] as ⟨s, Hm⟩
+    wp_apply wp_Has $$ [$Hm] as Hm
     have hmem : e ∈ ks := List.mem_of_getElem? He
     cases hk : (s !! e).isSome with
     | true =>

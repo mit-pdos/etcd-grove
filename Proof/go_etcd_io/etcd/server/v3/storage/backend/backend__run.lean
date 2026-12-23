@@ -70,8 +70,6 @@ theorem backend.backend.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasE
     inext
     iintro %v -
     wp_auto
-    rw [method_unfold (t := go.GoType.PointerType batchTxBuffered.ty) (m := go!"safePending") #t]
-    wp_call
     wp_apply (lc := 2) (hSP G γ P W Pk Pr b t u) $$ [$Hq $Hus] as %p ⟨Hq, Hus, Hp⟩
     · iframe #
     by_cases hp : p = W64 0
@@ -89,8 +87,6 @@ theorem backend.backend.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasE
       rw [method_unfold (t := go.GoType.PointerType batchTxBuffered.ty) (m := go!"Commit") #t]
       wp_call
       wp_auto
-      rw [method_unfold (t := go.GoType.PointerType batchTxBuffered.ty) (m := go!"lock") #t]
-      wp_call
       wp_apply (hlock G γ P W Pk Pr b t (1 : Qp).half.half) $$ [$Hq] as ⟨%st, Hl, %Hfo, ⟨HG, HWv, HWR, HPr⟩, Hq⟩
       · iframe #
       ihave Hl := batchLocked_W γ P b st $$ Hl
@@ -227,8 +223,6 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
     inext
     iintro %v -
     wp_auto
-    rw [method_unfold (t := go.GoType.PointerType batchTxBuffered.ty) (m := go!"safePending") #t]
-    wp_call
     wp_apply (lc := 2) (hSP γ P W Pk Pr b t u) $$ [$Hq $Hus] as %p ⟨Hq, Hus, Hp⟩
     · iframe #
     by_cases hp : p = W64 0
@@ -246,8 +240,6 @@ theorem backend.backend.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
       rw [method_unfold (t := go.GoType.PointerType batchTxBuffered.ty) (m := go!"Commit") #t]
       wp_call
       wp_auto
-      rw [method_unfold (t := go.GoType.PointerType batchTxBuffered.ty) (m := go!"lock") #t]
-      wp_call
       wp_apply (hlock γ P W Pk Pr b t (1 : Qp).half.half) $$ [$Hq] as ⟨%st, Hl, %Hfo, ⟨HWv, HWR, HPr⟩, Hq⟩
       · iframe #
       ihave Hl := batchLocked_W γ P b st $$ Hl

@@ -8,7 +8,6 @@ module
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsMap__PossibleDecisions
 public import Spec.k8s_io.apimachinery.pkg.util.sets.New
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Insert
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.B1Lemmas
 
 @[expose] public section
@@ -63,8 +62,7 @@ theorem ConditionsMap.PossibleDecisions.wp_proof
     · ipureintro; rfl
     iintro %asl ⟨Hasl, -⟩
     try wp_auto
-    wp_apply (Set.wp_ptr_Insert_of wp_Set__Insert possibleDecisions_ptr (DFrac.own 1) m _ _ _ [W64 1])
-      $$ [$possibleDecisions $Hm $Hasl] as ⟨possibleDecisions, Hm, -⟩
+    wp_apply (wp_Set__Insert m _ _ _ [W64 1]) $$ [$Hm $Hasl] as ⟨Hm, -⟩
     ihave HS2 : (∃ S', m ↦$ S' ∗ ⌜setIs S' ⟨false, !al.isEmpty, true⟩⌝ : IProp GF) $$ [Hm]
     · iexists _; iframe Hm; ipureintro
       rw [hA]; exact setIs_congr (setIs_insertAll S _ [W64 1] HS (by simp)) (by decide)
@@ -84,8 +82,7 @@ theorem ConditionsMap.PossibleDecisions.wp_proof
       · ipureintro; rfl
       iintro %dsl ⟨Hdsl, -⟩
       try wp_auto
-      wp_apply (Set.wp_ptr_Insert_of wp_Set__Insert possibleDecisions_ptr (DFrac.own 1) m _ _ _ [W64 0])
-        $$ [$possibleDecisions $Hm $Hdsl] as ⟨possibleDecisions, Hm, -⟩
+      wp_apply (wp_Set__Insert m _ _ _ [W64 0]) $$ [$Hm $Hdsl] as ⟨Hm, -⟩
       iapply HΦ
       iframe
       ipureintro

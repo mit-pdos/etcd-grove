@@ -47,7 +47,7 @@ theorem growSlice.wp_proof
   icases persistent_entails_left (L.itemsAt_wf s os) $$ Hit with ⟨Hit, %Hwf⟩
   icases persistent_entails_left (L.itemsAt_len s os) $$ Hit with ⟨Hit, %Hlen⟩
   wp_auto
-  wp_apply (wp_Cap v_ptr _ _ v S.objTy p s) $$ [$v $Hp] as ⟨v, Hp⟩
+  wp_apply (wp_Cap _ v S.objTy p s) $$ [$Hp] as Hp
   · ipureintro; exact hv
   ihave %Hzl := ownSlice_len szs DFrac.discard zs $$ Hz
   -- the loop keeps `max ≥ cap`
@@ -99,13 +99,13 @@ theorem growSlice.wp_proof
       · iapply HΦ
         iexists s
         iframe
-      · wp_apply (wp_Len v_ptr _ _ v S.objTy p s) $$ [$v $Hp] as ⟨v, Hp⟩
+      · wp_apply (wp_Len _ v S.objTy p s) $$ [$Hp] as Hp
         · ipureintro; exact hv
         wp_if_destruct
         · -- items: a new slice of capacity `max`, the items copied
-          wp_apply (wp_Type v_ptr _ v _ _) $$ [$v] as %rt ⟨v, %hrt⟩
+          wp_apply (wp_Type v _ _) as %rt %hrt
           · ipureintro; exact hv
-          wp_apply (wp_Len v_ptr _ _ v S.objTy p s) $$ [$v $Hp] as ⟨v, Hp⟩
+          wp_apply (wp_Len _ v S.objTy p s) $$ [$Hp] as Hp
           · ipureintro; exact hv
           wp_bind
           ihave Hmk := HMn $$ %rt %s.len %_ %os
@@ -120,8 +120,8 @@ theorem growSlice.wp_proof
           inext
           iintro %r Hp Hit'
           (try wp_auto)
-          wp_apply (wp_Set v_ptr _ v w (go.GoType.SliceType S.objTy) p GoSlice s s') $$ [$v $Hp]
-            as ⟨v, Hp⟩
+          wp_apply (wp_Set v w (go.GoType.SliceType S.objTy) p GoSlice s s') $$ [$Hp]
+            as Hp
           · ipureintro; exact ⟨hv, Or.inr ⟨S.objTy, s', rfl, hw, HEq.rfl⟩⟩
           iapply HΦ
           iexists s'
@@ -129,7 +129,7 @@ theorem growSlice.wp_proof
         · -- no items: a new empty slice of capacity `max`
           have hos : os = [] := List.eq_nil_of_length_eq_zero (by rw [← Hlen]; word)
           subst hos
-          wp_apply (wp_Type v_ptr _ v _ _) $$ [$v] as %rt ⟨v, %hrt⟩
+          wp_apply (wp_Type v _ _) as %rt %hrt
           · ipureintro; exact hv
           (try wp_auto)
           wp_bind
@@ -140,8 +140,8 @@ theorem growSlice.wp_proof
           inext
           iintro %w %s' %hw %_ Hit'
           (try wp_auto)
-          wp_apply (wp_Set v_ptr _ v w (go.GoType.SliceType S.objTy) p GoSlice s s') $$ [$v $Hp]
-            as ⟨v, Hp⟩
+          wp_apply (wp_Set v w (go.GoType.SliceType S.objTy) p GoSlice s s') $$ [$Hp]
+            as Hp
           · ipureintro; exact ⟨hv, Or.inr ⟨S.objTy, s', rfl, hw, HEq.rfl⟩⟩
           iapply HΦ
           iexists s'

@@ -91,8 +91,6 @@ theorem Cursor.Last.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     simp [subslice]
   rw [hsub]
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply wp_rd_rootPage hRP K tx .loan qk T v bv ibp hok.1 $$ [Hk Hhdr] as ⟨Hk, -⟩
   · iframe; iframe #
   rw [show (decode (List.take 8 (bytesAt bv 0 16)) : w64) = (inBucketOf bv).root' from rfl]

@@ -41,9 +41,6 @@ theorem Msg.commit.wp_proof (wp_need : Msg.need.spec (GF := GF) (hG := hG)) :
   have ho := Msg.commit.field (o := m.commit) Hx
   obtain ⟨hb, hr⟩ := Msg.commit.rel Hf.2.2.2.2.2.2.1 ho
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply wp_need g (W32 128) $$ []
   · ipureintro; exact hb
   iapply HΦ

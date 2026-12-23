@@ -37,23 +37,20 @@ theorem confchange.Changer.Simple.wp_proof
     (wp_confchange_symdiff : confchange.symdiff.spec (GF := GF) (hG := hG))
     (wp_confchange_checkAndReturn : confchange.checkAndReturn.spec (GF := GF) (hG := hG)) :
     confchange.Changer.Simple.spec (GF := GF) (hG := hG) := by
-  intro p chg c prs pvs ccs ls l dq dqs dqc dqm dqp Hmi
-  wp_start as ⟨Hp, Hccs, #Hcl, Htc⟩
+  intro chg c prs pvs ccs ls l dqs dqc dqm dqp Hmi
+  wp_start as ⟨Hccs, #Hcl, Htc⟩
   icases ownTrackerCC_witT _ _ _ _ _ _ _ $$ Htc with ⟨Htc, %Hnw⟩
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   -- `cfg, trk, err := c.checkAndCopy()`
-  wp_apply wp_Changer_checkAndCopy c_ptr chg c prs pvs _ dqc dqm dqp $$ [$c $Htc]
-    as %cfg' %trk %err ⟨c, Htc, Hres⟩
+  wp_apply wp_Changer_checkAndCopy chg c prs pvs dqc dqm dqp $$ [$Htc]
+    as %cfg' %trk %err ⟨Htc, Hres⟩
   icases Hres with (⟨%Hninv, %Herr⟩ | ⟨⟨%Hinv, %Herr⟩, Hc', ⟨%prs', Htrk, Hcopies⟩⟩)
   · -- the tracker fails `checkInvariants`
     cases err with
     | nil => exact absurd rfl Herr
     | ok e =>
       wp_auto
-      wp_apply wp_Changer_err $$ [$c] as %cfg0 c
+      wp_apply wp_Changer_err as %cfg0 -
       iapply HΦ
       iframe
       simp only [simpleM, ite_eq_left Hninv, ownResult]
@@ -69,7 +66,7 @@ theorem confchange.Changer.Simple.wp_proof
     have Hj : c.outgoing ≠ ∅ := by
       intro h; rw [h, GMap.map_size_empty] at Hif; exact absurd Hif (by decide)
     wp_apply errors.wp_New as %e #He
-    wp_apply wp_Changer_err $$ [$c] as %cfg0 c
+    wp_apply wp_Changer_err as %cfg0 -
     iapply HΦ
     iframe
     simp only [simpleM, ite_eq_right Hs0, ite_eq_left Hj, ownResult]
@@ -93,8 +90,8 @@ theorem confchange.Changer.Simple.wp_proof
       ((clearAutoLeave { cfg := c, prs := flagsOf pvs }).cfg.wit = W64 0 ∧
         ∀ c ∈ l, c.NodeId' ≠ W64 0 → c.Type' ≠ W32 4) :=
     .inl (Classical.byContradiction Hj)
-  wp_apply wp_Changer_apply c_ptr cfg_ptr trk chg pvs _ ccs ls l _ _ Hmi Hnow $$ [$c $Hccs $Hcl $Hw]
-    as %err2 ⟨c, Hccs, Hres⟩
+  wp_apply wp_Changer_apply cfg_ptr trk chg pvs _ ccs ls l _ Hmi Hnow $$ [$Hccs $Hcl $Hw]
+    as %err2 ⟨Hccs, Hres⟩
   rcases Happ : applyM l (clearAutoLeave { cfg := c, prs := flagsOf pvs }) with _ | s1
   · -- `apply` fails
     icases Hres with %Herr2
@@ -102,7 +99,7 @@ theorem confchange.Changer.Simple.wp_proof
     | nil => exact absurd rfl Herr2
     | ok e =>
       wp_auto
-      wp_apply wp_Changer_err $$ [$c] as %cfg0 c
+      wp_apply wp_Changer_err as %cfg0 -
       iapply HΦ
       iframe
       simp only [simpleM, ite_eq_right Hs0, ite_eq_right Hj, Happ, ownResult]

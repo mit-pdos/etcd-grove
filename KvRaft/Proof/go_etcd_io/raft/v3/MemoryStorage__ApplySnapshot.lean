@@ -99,8 +99,6 @@ private theorem MemoryStorage.ApplySnapshot.wp_proofGen
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold memstorageInv at Hinv
@@ -273,8 +271,6 @@ private theorem MemoryStorage.ApplySnapshot.wp_proofGen
       · exact Nat.le_refl _
       · simp only [List.length_nil]; omega
       · intro j e h; simp at h
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked HhardState Hents_f Hsl_cap Hcs_firstIndex
       Hcs_lastIndex Hcs_entries Hcs_term Hcs_snapshot Hlog Hen_inv Hcp Hsx_inv Hsl_inv Hsn' Hlk]
     · unfold memstorageInv

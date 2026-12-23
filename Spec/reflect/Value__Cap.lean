@@ -30,11 +30,11 @@ variable [reflect.Assumptions]
 
 /-- See the file header. -/
 abbrev reflect.Value.Cap.spec : Prop :=
-  ∀ (vp : Loc) (dq dq' : DFrac) (v : _root_.Perennial.reflect.Value) (T : go.GoType) (p : Loc) (s : GoSlice),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.reflect ∗ vp ↦{dq} v ∗
-      ⌜reflElem v (go.GoType.SliceType T) p⌝ ∗ p ↦{dq'} s }}
-    (App (Val #(methods (go.GoType.PointerType _root_.Perennial.reflect.Value.ty) go!"Cap" #vp)) (Val #()))
-  {{ RET #s.cap; vp ↦{dq} v ∗ p ↦{dq'} s }}
+  ∀ (dq : DFrac) (v : _root_.Perennial.reflect.Value) (T : go.GoType) (p : Loc) (s : GoSlice),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.reflect ∗
+      ⌜reflElem v (go.GoType.SliceType T) p⌝ ∗ p ↦{dq} s }}
+    (App (Val #(methods _root_.Perennial.reflect.Value.ty go!"Cap" #v)) (Val #()))
+  {{ RET #s.cap; p ↦{dq} s }}
 
 end spec
 

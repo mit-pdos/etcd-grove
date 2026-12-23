@@ -14,7 +14,6 @@ public import Spec.google_golang_org.grpc.serverTransport__writeHeaderBlock
 public import Spec.google_golang_org.grpc.serverTransportStream__closeStream
 public import Spec.google_golang_org.grpc.contextErr
 public import Spec.google_golang_org.grpc.serverTransportStream__Context
-public import Proof.google_golang_org.grpc.metadata.CopyPtr
 
 @[expose] public section
 
@@ -108,11 +107,8 @@ theorem grpc.serverTransportStream.writeHeaderLocked.wp_proof
       wp_auto
       wp_apply (wp_Context s (GoInterface.ok ci) dq) $$ [Hctx] as Hctx
       · iexact Hctx
-      wp_apply (metadata.MD.Copy.wp_ptr wp_Copy
-          (structFieldRef google_golang_org.grpc.serverTransportStream go!"header" s) dqh
-          map.nil ∅ dq (fun _ => []) dq) $$ [Hhd] as %out ⟨Hhd, -, -, %m', Hout, %Hk, Hvs⟩
-      · iframe Hhd
-        isplitl []
+      wp_apply (wp_Copy map.nil ∅ dq (fun _ => []) dq) $$ [] as %out ⟨-, -, %m', Hout, %Hk, Hvs⟩
+      · isplitl []
         · ileft; ipureintro; exact ⟨rfl, rfl⟩
         iapply BigSepM.bigSepM_empty.2
         iempintro

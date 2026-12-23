@@ -57,9 +57,12 @@ theorem membership.computeMemberID.wp_proof
   · iPkgInit
   ihave #Hbpk : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
   · iPkgInit
+  ihave #HbeI := encoding.binary.isInit_access $$ Hbpk
+  icases HbeI with ⟨-, #Hbeg, -⟩
   -- `peerURLs.StringSlice()`
-  wp_apply (hSS peerURLs_ptr (DFrac.own 1) sl us Hplain) $$ [peerURLs] as %out ⟨-, Hout, -⟩
-  · iframe #; iframe peerURLs
+  (try wp_auto)
+  wp_apply (hSS sl us Hplain) $$ [] as %out ⟨Hout, -⟩
+  · iframe #
   (try wp_auto)
   -- `sort.Strings(peerURLstrs)`
   wp_apply (hSort out (us.map fun u => go!"http://" ++ u.Host')) $$ [Hout] as %xs' ⟨Hout, %Hperm, %Hsorted⟩
@@ -100,7 +103,7 @@ theorem membership.computeMemberID.wp_proof
   ihave Hmid' : (slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) hash_ptr) (W64 8 - W64 0) (W64 20 - W64 0) ↦*
       ((crypto.sha1.sha1 (([] : GoString).intercalate xs' ++ token)).take 8 ++ []) : IProp GF) $$ [Hmid]
   · rw [hsl, ← hsub]; iexact Hmid
-  wp_apply (hU64 _ ((crypto.sha1.sha1 (([] : GoString).intercalate xs' ++ token)).take 8) []
+  wp_apply (hU64 _ _ ((crypto.sha1.sha1 (([] : GoString).intercalate xs' ++ token)).take 8) []
     (DFrac.own 1) (by simp [membership.sha1_length])) $$ [Hmid'] as Hmid
   · iframe #; iexact Hmid'
   (try wp_auto)

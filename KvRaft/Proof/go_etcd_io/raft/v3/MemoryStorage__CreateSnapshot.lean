@@ -58,8 +58,6 @@ theorem MemoryStorage.CreateSnapshot.wp_proof
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply +noauto sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold memstorageInv at Hinv
@@ -96,8 +94,6 @@ theorem MemoryStorage.CreateSnapshot.wp_proof
     imod memSnap_put_at ms γs J o _ ⊤ HN sv0 sp0 $$ Hjc Hlko Hhk Hsnapshot Hsnap0 Hsxh [] with
       ⟨Hjc, Hlk, Hho⟩
     · iapply memValAt_new $$ Hval
-    wp_method_call
-    wp_call
     ihave #Hsl := monoNatLbOwn_get γs.sl 1 _ $$ Hsl_inv
     icases Hsn_inv with ⟨%s1, Hs1, #Hor⟩
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked HhardState Hents_f Hents Hents_cap
@@ -248,8 +244,6 @@ theorem MemoryStorage.CreateSnapshot.wp_proof
     $$ Hjc Hlko Hhk Hsnapshot Hsnap Hsxh Hvn with ⟨Hjc, Hlk, Hho⟩
   -- the stored snapshot is open for writes (`memSnapLb γs 0`)
   icases Hsn_inv with ⟨%s1, Hs1, -⟩
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked HhardState_1
     Hents_f_1 Hents_1 Hents_cap_1 Hcs_firstIndex_1 Hcs_lastIndex_1 Hcs_entries_1 Hcs_term_1
     Hcs_snapshot_1 Hlog_inv Hen_inv Hcp_inv Hsx_inv Hsl_inv Hs1 Hlk]

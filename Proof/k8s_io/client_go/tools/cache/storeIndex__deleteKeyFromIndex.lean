@@ -5,7 +5,6 @@ module
 
 public import Spec.k8s_io.client_go.tools.cache.storeIndex__deleteKeyFromIndex
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Delete
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 public import Proof.k8s_io.apimachinery.pkg.util.sets.DeleteNamed
 
 @[expose] public section
@@ -67,7 +66,7 @@ theorem storeIndex.deleteKeyFromIndex.wp_proof
     iintro %l1 ⟨Hl1, -⟩
     simp only [go.arrayLiteralSize, List.foldl]
     (try wp_auto)
-    wp_apply (sets.Set.wp_ptr_Delete_of wp_Delete) $$ [$set $Hs $Hl1] as ⟨Hset, Hs, -⟩
+    wp_apply wp_Delete $$ [$Hs $Hl1] as ⟨Hs, -⟩
     (try wp_auto)
     wp_apply (wp_map_len_lt (t := k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string)
       s (sets.deleteAll S [key]) _) $$ [$Hs] as ⟨Hs, %hlt⟩
