@@ -10,7 +10,9 @@ public import Proof.go_etcd_io.etcd.client.v3.ReqRecv
 /-! **What the frozen request (`irrRoC`, the new premise of `proto.MarshalIRR`) lacks of the old one** (#91, 2026-12-23):
 given the old predicates of the request's `Range`, `DeleteRange` and `Txn` alone, it gives the whole old premise
 (`apply.internalRaftRequestFullIs`). So all the old one had more is in those three: that a range end is nil or not
-empty (each `RangeRequest`, `DeleteRangeRequest` and `Compare`), which the codec's message does not say. Not part of the development; from the repository's root:
+empty (each `RangeRequest`, `DeleteRangeRequest` and `Compare`), which the codec's message does not say.
+`irrRoC_nil_dir` proves that: the frozen request, with the fact that every empty `Key` and `RangeEnd` below those three is
+`nil` (what the decoder gives; of it the proofs use only the `RangeEnd` half), gives the whole old premise. Not part of the development; from the repository's root:
   lake env lean notes/axiom-review/marshalirr-request/MixedDirection.lean -/
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -457,8 +459,256 @@ theorem irrRoC_dir (l : Loc) (c : IrrC) (hr : irrRepr c) (E : CoPset) :
   · iexact Hnh1
   iexact Hnh2
 
+
+/-! ## Within the three: the range-end fact is all -/
+
+theorem range_ro (l : Loc) (r : RangeReqC) (hk : keyFits r.key) :
+    rangeReqRoC (GF := GF) l r ∗ rangeReqBytesNil l r ⊢ txn.rangeRequestIs l (rangeOfC r) := by
+  unfold rangeReqRoC rangeReqCells rangeReqFields rangeReqBytesNil
+  iintro ⟨⟨%Hl0, ⟨%s1, %s2, ⟨#F1, #F2, #F3, #F4, #F5, #F6, #F7, #F8, #F9, #F10, #F11, #F12, #F13⟩, #HK, #HE⟩, -, -⟩,
+    %t1, %t2, #N1, #N2, %Hn⟩
+  ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ F2 N2
+  subst h1
+  ihave %Hkl := ownSlice_len _ _ _ $$ HK
+  ihave %Hel := ownSlice_len _ _ _ $$ HE
+  iapply txn.rangeRequestIs_intro
+  isplitr
+  · ipureintro; exact Hl0
+  iexists s1, s2, r.key, r.rangeEnd, r.revision, r.limit, r.sortOrder, r.sortTarget, r.serializable,
+    r.keysOnly, r.countOnly, r.minModRevision, r.maxModRevision, r.minCreateRevision, r.maxCreateRevision
+  iframe F1 HK F2 HE F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13
+  ipureintro
+  refine ⟨?_, keyLen_ok Hkl hk, nil_or_ne Hn.2⟩
+  rw [rangeOfC_eq, rangeEndOf_dec Hel Hn.2]
+
+theorem del_ro (l : Loc) (r : DelRangeReqC) (hk : keyFits r.key) :
+    delRangeReqRoC (GF := GF) l r ∗ delRangeReqBytesNil l r ⊢ txn.deleteRangeRequestIs l (delOfC r) := by
+  unfold delRangeReqRoC delRangeReqCells delRangeReqFields delRangeReqBytesNil
+  iintro ⟨⟨%Hl0, ⟨%s1, %s2, ⟨#F1, #F2, #F3⟩, #HK, #HE⟩, -, -⟩, %t1, %t2, #N1, #N2, %Hn⟩
+  ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ F2 N2
+  subst h1
+  ihave %Hkl := ownSlice_len _ _ _ $$ HK
+  ihave %Hel := ownSlice_len _ _ _ $$ HE
+  iapply txn.deleteRangeRequestIs_intro
+  isplitr
+  · ipureintro; exact Hl0
+  iexists s1, s2, r.key, r.rangeEnd, r.prevKv
+  iframe F1 HK F2 HE F3
+  ipureintro
+  refine ⟨?_, keyLen_ok Hkl hk, nil_or_ne Hn.2⟩
+  rw [delOfC_eq, rangeEndOf_dec Hel Hn.2]
+
+theorem cmp_ro (l : Loc) (c : CmpC) (hc : cmpCOk c) :
+    cmpRoC (GF := GF) l c ∗ cmpBytesNil l c ⊢ txn.compareIs l (cmpOfC c) := by
+  obtain ⟨hr, ht, hm, hk⟩ := (cmpCOk_iff c).1 hc
+  unfold cmpRoC cmpCells cmpFields cmpBytesNil
+  iintro ⟨⟨%Hl0, ⟨%s3, %s4, %iv, ⟨#HR, #HT, #F1, #F2, #HU⟩, #HK, #HE, #Htu⟩, -, -⟩, %t1, %t2, #N1, #N2, %Hn⟩
+  ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ F2 N2
+  subst h1
+  ihave %Hkl := ownSlice_len _ _ _ $$ HK
+  ihave %Hel := ownSlice_len _ _ _ $$ HE
+  ihave ⟨#HV, %HU0⟩ := cmpTU_is c iv hm $$ Htu
+  iapply txn.compareIs_intro
+  isplitr
+  · ipureintro; exact Hl0
+  iexists s3, s4, c.rangeEnd, iv
+  have e1 : (cmpOfC c).op.code = c.result := by rw [cmpOfC_op]; exact cmpOpOfCode_code _ hr
+  have e2 : (cmpOfC c).target.code = c.target := by rw [cmpOfC_target]; exact cmpTargetOfCode_code _ ht
+  rw [e1, e2, cmpOfC_key, cmpOfC_rangeEnd]
+  iframe HR HT F1 HK F2 HE HU HV
+  ipureintro
+  exact ⟨(rangeEndOf_dec Hel Hn.2).symm, HU0, keyLen_ok Hkl hk, nil_or_ne Hn.2⟩
+
+theorem cmps_ro (ps : List Loc) (cs : List CmpC) (h : ∀ x ∈ cs, cmpCOk x) :
+    ([∗list] q;x ∈ ps;cs, cmpRoC (GF := GF) q x) ∗ ([∗list] q;x ∈ ps;cs, cmpBytesNil q x) ⊢
+      txn.comparesIs ps (cs.map cmpOfC) := by
+  unfold txn.comparesIs
+  iintro ⟨#H, #N⟩
+  ihave %hl := BigSepL2.bigSepL2_length $$ H
+  isplitl []
+  · ipureintro; simpa using hl
+  imodintro
+  iintro %i %p %m %h1 %h2
+  rw [List.getElem?_map] at h2
+  cases hx : cs[i]? with
+  | none => rw [hx] at h2; cases h2
+  | some x =>
+    rw [hx] at h2
+    simp only [Option.map_some, Option.some.injEq] at h2
+    subst h2
+    iapply cmp_ro p x (h x (List.mem_of_getElem? hx))
+    isplitl []
+    · iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ q x => cmpRoC (GF := GF) q x) h1 hx)
+      iexact H
+    · iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ q x => cmpBytesNil (GF := GF) q x) h1 hx)
+      iexact N
+
+mutual
+theorem reqOp_ro (p : Loc) : ∀ c : ReqOpC, reqOpCOk c →
+    reqOpRoC (GF := GF) p c ∗ reqOpBytesNil p c ⊢ txn.requestOpIsW p (reqOpOfC c)
+  | ⟨none, uf⟩, h => absurd h (reqOpCOk_none uf)
+  | ⟨some (.range r), uf⟩, h => by
+    rw [reqOpOfC_range]
+    simp only [reqOpRoC, reqOpURo, reqOpBytesNil, reqOpUBytesNil]
+    iintro ⟨⟨%hp, ⟨%iv, #HR, %w, %q, %hiv, #HW, HQ⟩, -, -⟩, %iv', #HR', %w', %q', %hiv', #HW', #HN⟩
+    ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ HR HR'
+    subst h1
+    obtain ⟨hiv, -⟩ := hiv
+    obtain ⟨-, rfl⟩ := mkOk_inj (sem := sem) (hiv.symm.trans hiv'.1)
+    ihave %h2 := typedPointsto_agree_wand _ _ _ _ _ $$ HW HW'
+    subst hiv h2
+    iapply (txn.requestOpIsW_get_intro p w q _ hp)
+    iframe HR HW
+    iapply range_ro q r ((reqOpCOk_range r uf).1 h)
+    iframe HQ HN
+  | ⟨some (.put r), uf⟩, h => by
+    rw [reqOpOfC_put]
+    simp only [reqOpRoC, reqOpURo]
+    iintro ⟨⟨%hp, ⟨%iv, #HR, %w, %q, %hiv, #HW, #HQ⟩, -, -⟩, -⟩
+    obtain ⟨hiv, -⟩ := hiv
+    subst hiv
+    ihave ⟨#HQ', -⟩ := put_ro q r ((reqOpCOk_put r uf).1 h) $$ HQ
+    iapply (txn.requestOpIsW_put_intro p w q _ hp)
+    iframe HR HW HQ'
+  | ⟨some (.delRange r), uf⟩, h => by
+    rw [reqOpOfC_delRange]
+    simp only [reqOpRoC, reqOpURo, reqOpBytesNil, reqOpUBytesNil]
+    iintro ⟨⟨%hp, ⟨%iv, #HR, %w, %q, %hiv, #HW, HQ⟩, -, -⟩, %iv', #HR', %w', %q', %hiv', #HW', #HN⟩
+    ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ HR HR'
+    subst h1
+    obtain ⟨hiv, -⟩ := hiv
+    obtain ⟨-, rfl⟩ := mkOk_inj (sem := sem) (hiv.symm.trans hiv'.1)
+    ihave %h2 := typedPointsto_agree_wand _ _ _ _ _ $$ HW HW'
+    subst hiv h2
+    iapply (txn.requestOpIsW_delete_intro p w q _ hp)
+    iframe HR HW
+    iapply del_ro q r ((reqOpCOk_delRange r uf).1 h)
+    iframe HQ HN
+  | ⟨some (.txn t), uf⟩, h => by
+    rw [reqOpOfC_txn]
+    simp only [reqOpRoC, reqOpURo, reqOpBytesNil, reqOpUBytesNil]
+    iintro ⟨⟨%hp, ⟨%iv, #HR, %w, %q, %hiv, #HW, HQ⟩, -, -⟩, %iv', #HR', %w', %q', %hiv', #HW', #HN⟩
+    ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ HR HR'
+    subst h1
+    obtain ⟨hiv, -⟩ := hiv
+    obtain ⟨-, rfl⟩ := mkOk_inj (sem := sem) (hiv.symm.trans hiv'.1)
+    ihave %h2 := typedPointsto_agree_wand _ _ _ _ _ $$ HW HW'
+    subst hiv h2
+    iapply (txn.requestOpIsW_txn_intro p w q (txnOfC t) hp)
+    iframe HR HW
+    iapply txnReq_ro q t ((reqOpCOk_txn t uf).1 h)
+    iframe HQ HN
+theorem txnReq_ro (l : Loc) : ∀ t : TxnReqC, txnReqCOk t →
+    txnReqRoC (GF := GF) l t ∗ txnReqBytesNil l t ⊢ txn.txnRequestIsW l (txnOfC t)
+  | .mk cs ss fs uf, h => by
+    have h' := (txnReqCOk_mk cs ss fs uf).1 h
+    rw [txnOfC_mk]
+    simp only [txnReqRoC, txnReqBytesNil]
+    iintro ⟨⟨%hl, ⟨⟨%s1, %ps1, #A1, #A2, #A3⟩, ⟨%s2, %ps2, #B1, #B2, B3⟩, ⟨%s3, %ps3, #C1, #C2, C3⟩⟩, -, -⟩,
+      ⟨%s1', %ps1', #A1', #A2', #A3'⟩, ⟨%s2', %ps2', #B1', #B2', #B3'⟩, ⟨%s3', %ps3', #C1', #C2', #C3'⟩⟩
+    ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ A1 A1'
+    ihave %h2 := typedPointsto_agree_wand _ _ _ _ _ $$ B1 B1'
+    ihave %h3 := typedPointsto_agree_wand _ _ _ _ _ $$ C1 C1'
+    subst h1 h2 h3
+    ihave %h1 := ownSlice_agree _ _ _ _ _ $$ A2 A2'
+    ihave %h2 := ownSlice_agree _ _ _ _ _ $$ B2 B2'
+    ihave %h3 := ownSlice_agree _ _ _ _ _ $$ C2 C2'
+    subst h1 h2 h3
+    ihave #A := cmps_ro ps1 cs h'.1 $$ [$A3 $A3']
+    ihave #B := reqOps_ro ps2 ss h'.2.1 $$ [$B3 $B3']
+    ihave #C := reqOps_ro ps3 fs h'.2.2 $$ [$C3 $C3']
+    iapply txn.txnRequestIsW_intro
+    isplitr
+    · ipureintro; exact hl
+    iexists s1, s2, s3, ps1, ps2, ps3
+    iframe A1 A2 A B1 B2 B C1 C2 C
+theorem reqOps_ro : ∀ (ps : List Loc) (cs : List ReqOpC), reqOpsCOk cs →
+    reqOpsRoC (GF := GF) ps cs ∗ reqOpsBytesNil ps cs ⊢ txn.requestOpsIsW ps (reqOpsOfC cs)
+  | [], [], _ => by
+    rw [reqOpsOfC_nil]
+    iintro -
+    iapply txn.requestOpsIsW_nil_intro
+  | q :: qs, c :: cs, h => by
+    have h' := (reqOpsCOk_cons c cs).1 h
+    rw [reqOpsOfC_cons]
+    simp only [reqOpsRoC, reqOpsBytesNil]
+    iintro ⟨⟨A, B⟩, #NA, #NB⟩
+    ihave A := reqOp_ro q c h'.1 $$ [$A $NA]
+    ihave B := reqOps_ro qs cs h'.2 $$ [$B $NB]
+    iapply txn.requestOpsIsW_cons_intro
+    iframe A B
+  | [], _ :: _, _ => by simp only [reqOpsRoC]; iintro ⟨%h, -⟩; exact h.elim
+  | _ :: _, [], _ => by simp only [reqOpsRoC]; iintro ⟨%h, -⟩; exact h.elim
+end
+
+/-- A present request's `P`, nothing of an absent one. -/
+def optNil {C : Type} (o : Option C) (P : Loc → C → IProp GF) (q : Loc) : IProp GF :=
+  match o with | none => iprop(True) | some x => P q x
+
+/-- A field of the frozen request, with the nil fact, holds the old predicate. -/
+theorem optNil_req {W : SubW} (S : SubO (GF := GF) W) (l : Loc) (F : GoString) (o : Option W.C) {α : Type}
+    (f : W.C → α) (P : Loc → α → IProp GF) (N : Loc → W.C → IProp GF)
+    (h : ∀ q x, o = some x → S.roC q x ∗ N q x ⊢ P q (f x)) :
+    (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, F] ↦□ p ∗ optRo S p o) ∗ irrField l F (optNil o N) ⊢
+      irrField l F (fun q => optReqIs q (o.map f) P) := by
+  unfold irrField
+  iintro ⟨⟨%p, #Hp, H⟩, ⟨%p', #Hp', HN⟩⟩
+  ihave %h1 := typedPointsto_agree_wand _ _ _ _ _ $$ Hp Hp'
+  subst h1
+  iexists p
+  iframe Hp
+  cases o with
+  | none =>
+    simp only [optRo, Option.map_none]
+    ihave %hp := H
+    iapply optReqIs_none_intro
+    ipureintro; exact hp
+  | some x =>
+    simp only [optRo, optNil, Option.map_some]
+    iapply optReqIs_some_intro
+    iapply (h p x rfl)
+    iframe H HN
+
+set_option maxHeartbeats 4000000 in
+/-- **The new premise with the fact that every empty `Key` and `RangeEnd` below it is nil gives the old premise.** -/
+theorem irrRoC_nil_dir (l : Loc) (c : IrrC) (hr : irrRepr c) (E : CoPset) :
+    irrRoC (GF := GF) l c ∗ irrField l go!"Range" (optNil c.range rangeReqBytesNil) ∗
+      irrField l go!"DeleteRange" (optNil c.deleteRange delRangeReqBytesNil) ∗
+      irrField l go!"Txn" (optNil c.txn txnReqBytesNil) ⊢ |={E}=>
+    internalRaftRequestFullIs l (irrOfC c) := by
+  iintro ⟨#H, NR, ND, NT⟩
+  iapply irrRoC_dir l c hr E
+  iframe H
+  iunfold irrRoC at H
+  iunfold irrSubs at H
+  icases H with ⟨-, ⟨-, #HR, -, #HD, #HT, -⟩, -⟩
+  isplitl [NR]
+  · have h : (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, go!"Range"] ↦□ p ∗ optRo irrORange p c.range) ∗
+        irrField (GF := GF) l go!"Range" (optNil c.range rangeReqBytesNil) ⊢
+        irrField l go!"Range" (fun q => optReqIs q (c.range.map rangeOfC) txn.rangeRequestIs) :=
+      (optNil_req irrORange l go!"Range" c.range rangeOfC txn.rangeRequestIs rangeReqBytesNil (fun q x hx => by
+      rw [irrORange_roC]; exact range_ro q x (irrRepr_range hr x hx)))
+    iapply h
+    iframe HR NR
+  isplitl [ND]
+  · have h : (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, go!"DeleteRange"] ↦□ p ∗ optRo irrODeleteRange p c.deleteRange) ∗
+        irrField (GF := GF) l go!"DeleteRange" (optNil c.deleteRange delRangeReqBytesNil) ⊢
+        irrField l go!"DeleteRange" (fun q => optReqIs q (c.deleteRange.map delOfC) txn.deleteRangeRequestIs) :=
+      (optNil_req irrODeleteRange l go!"DeleteRange" c.deleteRange delOfC txn.deleteRangeRequestIs delRangeReqBytesNil (fun q x hx => by
+      rw [irrODeleteRange_roC]; exact del_ro q x (irrRepr_deleteRange hr x hx)))
+    iapply h
+    iframe HD ND
+  · have h : (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, go!"Txn"] ↦□ p ∗ optRo irrOTxn p c.txn) ∗
+        irrField (GF := GF) l go!"Txn" (optNil c.txn txnReqBytesNil) ⊢
+        irrField l go!"Txn" (fun q => optReqIs q (c.txn.map txnOfC) txn.txnRequestIsW) :=
+      (optNil_req irrOTxn l go!"Txn" c.txn txnOfC txn.txnRequestIsW txnReqBytesNil (fun q x hx => by
+      rw [irrOTxn_roC]; exact txnReq_ro q x (irrRepr_txn hr x hx)))
+    iapply h
+    iframe HT NT
+
 end
 end irrDir
 end EtcdGrove
 end Perennial
 #print axioms Perennial.EtcdGrove.irrDir.irrRoC_dir
+#print axioms Perennial.EtcdGrove.irrDir.irrRoC_nil_dir
