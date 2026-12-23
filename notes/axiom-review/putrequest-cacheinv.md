@@ -5,6 +5,9 @@ Author's review (branch `p2-protosize/2026-12-23`), not an independent one. The 
 7983322343) that `v3rpc.clientPortTable_ok` and `v3rpc.client_port_mediated` need no further sign-off for it, and approved the
 directions of the axiom rows and of the exported theorems below (#91, 7984056758). It then approved the branch at `ad65183d7cc`:
 the rows at their fingerprints, the corrected groups, and the six uses in `etc/cachedsize-allow.txt` (#91, 7987147791).
+After the merge of lean `29189857d4f` it approved the ten final rows at `ce566f221b5` (#91, 7988735202): seven had moved since, only
+by generated code (the `Assumptions` fields and translated bodies of `_Maintenance_Snapshot_Handler` and
+`membershipBackend.TrimMembershipFromBackend`).
 
 ## Changed since the version in #91 7984028868
 

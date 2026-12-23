@@ -20,7 +20,8 @@ One entry per defect, newest first, in this format:
 - **Change.** `putRequestIs`'s invariant is protobuf's (`pbCacheInv`), with the unknown fields read-only: no order with the old one
   (`Proof/go_etcd_io/etcd/client/v3/PutRequestOld.lean`). The posts gain `txn.respsPartRt` / `txn.txnRespPartRt` on the context-error arm
   (stronger). `proto.Size`'s axiom and spec are deleted; its callers use the proved size walks.
-- **Decision.** coordinator-E, #91 7983322343 and 7984056758, on `notes/axiom-review/putrequest-cacheinv.md`.
+- **Decision.** coordinator-E, #91 7983322343 and 7984056758, on `notes/axiom-review/putrequest-cacheinv.md`; the trust rows and the
+  `cachedsize` uses 7987147791, the rows' final fingerprints 7988735202.
 
 ## 2026-12-22: `snap.Snapshotter.DBFilePath` needs its package initialized (#102 item 12; zeldovich-proving-2, branch `p2-as-snap/2026-12-22`)
 
@@ -66637,6 +66638,19 @@ bbolt file predicate. Write and Sum remain explicit hypotheses. Neither
 the hash implementation nor a claim about collisions enters the proof.
 This does not prove that the initial read of the trailer returned all
 32 bytes. That read can be short.
+
+### 2026-12-23, #102 item 2, passing the snapshot prefix to the pipe reader
+
+SnapshotEndLinked tracks each received frame through save. The transport
+can return a stream error that looks like EOF. Only its normal EOF branch
+supplies evidence that the server closed the stream at that exact prefix.
+
+SnapshotPublishLinked passes the history of successful saves through the
+pipe close error. It ties the receipt to the fresh pipe before forking.
+An error during save cannot create an EOF receipt. The reader can recover
+the exact saved bytes without joining the goroutine. A complete restore
+still requires evidence of the trailer. The generated client loop and
+the workload are separate work. No trust change.
 
 ### 2026-12-23, #102 item 2, backend lookup and restore trailer
 
