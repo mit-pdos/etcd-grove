@@ -29,7 +29,7 @@ variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions]
 
 /-- The ghost update and the pending-delete counter are independent of
 which generations the underlying batch writer exposes. -/
-private theorem wp_delete_with (A : Loc → DBNames → Data → Data → IProp GF) (secured : Bool)
+private theorem backend.batchTxBuffered.UnsafeDelete.wp_proofWith (A : Loc → DBNames → Data → Data → IProp GF) (secured : Bool)
     (hBT : backend.batchTx.UnsafeDelete.specWith (GF := GF) (hG := hG) A) :
     backend.batchTxBuffered.UnsafeDelete.specCellWith (GF := GF) (hG := hG) A secured := by
   intro γ P W Pk Pr b t st bk bi key kb dk own q Hhas Hp Hhk Hfk Hsb c k Hkc
@@ -88,12 +88,12 @@ private theorem wp_delete_with (A : Loc → DBNames → Data → Data → IProp 
 theorem backend.batchTxBuffered.UnsafeDelete.wp_proofCellG (secured : Bool)
     (hBT : backend.batchTx.UnsafeDelete.specG (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.UnsafeDelete.specCellG (GF := GF) (hG := hG) secured :=
-  fun G => wp_delete_with (writerG G) secured (hBT G)
+  fun G => backend.batchTxBuffered.UnsafeDelete.wp_proofWith (writerG G) secured (hBT G)
 
 theorem backend.batchTxBuffered.UnsafeDelete.wp_proofCell (secured : Bool)
     (hBT : backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.UnsafeDelete.specCell (GF := GF) (hG := hG) secured :=
-  wp_delete_with ownWTx secured hBT
+  backend.batchTxBuffered.UnsafeDelete.wp_proofWith ownWTx secured hBT
 
 theorem backend.batchTxBuffered.UnsafeDelete.wp_proof
     (hBT : backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG)) :
