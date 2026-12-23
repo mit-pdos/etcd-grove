@@ -30,7 +30,7 @@ theorem resumedClient_of_new [π : NetProtoGS]
     (Γ : DistView) (γ : KMNames) (hγ : γ.kv = Γ.kv)
     (hauth : Γ.auth = false) (hlm : Γ.kv.lm = .revocable)
     (hls : ∀ a b : w64, Γ.ls a = Γ.ls b → a = b)
-    (P : GoString → Prop) (hW : γ.W = onePutLog P) (name : GoString) :
+    (hkeep : ContenderWrites γ) (name : GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election ∗
       isNewClient c eps V ∗ clientNoProxy c ∗ membersAt (Gg := hG.goose_globalGS) eps Γ ∗
       kvLeaseRight Γ.kv ∗ kmInv γ ∗ kmReachedAt γ (W64 1) ⊢
@@ -76,8 +76,8 @@ theorem resumedClient_of_new [π : NetProtoGS]
   icases Hkv with ⟨-, -, #HKV, -⟩
   have hl : γ.kv.lm = .revocable := by rw [hγ]; exact hlm
   ihave #Hg := isQueueKV_of_km api γ name hp $$ [$Pc $HK $Hinv $Hce $Hsn]
-  ihave #Ht := isContenderTxnKV_of_km api γ P hW hl name $$ [$Pc $HK $HL $Hinv $H1 $Hce]
-  ihave #Hd := isContenderDeleteKV_of_km api γ P hW name $$ [$Pc $HK $Hinv $H1 $Hce]
+  ihave #Ht := isContenderTxnKV_of_km_preserving api γ hkeep hl name $$ [$Pc $HK $HL $Hinv $H1 $Hce]
+  ihave #Hd := isContenderDeleteKV_of_km_preserving api γ hkeep name $$ [$Pc $HK $Hinv $H1 $Hce]
   ihave ⟨%cc, %cd, #Hf, #Hctx, #Hmd⟩ := isNewClient_context c eps V $$ Hcl
   unfold resumedClient contenderOps
   iexists kvIfaceOf api, cc, cd
@@ -89,7 +89,7 @@ theorem ElectionServer.wp_Proclaim_network [π : NetProtoGS]
     (Γ : DistView) (γ : KMNames) (hγ : γ.kv = Γ.kv)
     (hauth : Γ.auth = false) (hlm : Γ.kv.lm = .revocable)
     (hls : ∀ a b : w64, Γ.ls a = Γ.ls b → a = b)
-    (P : GoString → Prop) (hW : γ.W = onePutLog P)
+    (hkeep : ContenderWrites γ)
     (vsl : GoSlice) (name key val : GoString) (rev lease : w64)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (maxReq : Nat) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election ∗
@@ -111,7 +111,7 @@ theorem ElectionServer.wp_Proclaim_network [π : NetProtoGS]
   letI : EtcdModel GF := etcdModelOfKV γ
   iintro %Φ ⟨#Hpkg, Hlt, #Hs, #Hcl, #Hnp, #Hm, #HKR, #Hinv, #H1, Hreq⟩ HΦ
   ihave ⟨%cx, #Hsc, #Hready, #Hops⟩ :=
-    resumedClient_of_new c eps V Γ γ hγ hauth hlm hls P hW name
+    resumedClient_of_new c eps V Γ γ hγ hauth hlm hls hkeep name
       $$ [$Hpkg $Hcl $Hnp $Hm $HKR $Hinv $H1]
   iapply ElectionServer.wp_Proclaim_resumed sv c req lk cx vsl name key val rev lease ctx cs maxReq
     $$ [$Hpkg $Hlt $Hs $Hsc $Hready $Hops $Hreq] HΦ
@@ -122,7 +122,7 @@ theorem ElectionServer.wp_Resign_network [π : NetProtoGS]
     (Γ : DistView) (γ : KMNames) (hγ : γ.kv = Γ.kv)
     (hauth : Γ.auth = false) (hlm : Γ.kv.lm = .revocable)
     (hls : ∀ a b : w64, Γ.ls a = Γ.ls b → a = b)
-    (P : GoString → Prop) (hW : γ.W = onePutLog P)
+    (hkeep : ContenderWrites γ)
     (name key : GoString) (rev lease : w64)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (maxReq : Nat) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election ∗
@@ -142,7 +142,7 @@ theorem ElectionServer.wp_Resign_network [π : NetProtoGS]
   letI : EtcdModel GF := etcdModelOfKV γ
   iintro %Φ ⟨#Hpkg, Hlt, #Hs, #Hcl, #Hnp, #Hm, #HKR, #Hinv, #H1, Hreq⟩ HΦ
   ihave ⟨%cx, #Hsc, #Hready, #Hops⟩ :=
-    resumedClient_of_new c eps V Γ γ hγ hauth hlm hls P hW name
+    resumedClient_of_new c eps V Γ γ hγ hauth hlm hls hkeep name
       $$ [$Hpkg $Hcl $Hnp $Hm $HKR $Hinv $H1]
   iapply ElectionServer.wp_Resign_resumed sv c req lk cx name key rev lease ctx cs maxReq
     $$ [$Hpkg $Hlt $Hs $Hsc $Hready $Hops $Hreq] HΦ

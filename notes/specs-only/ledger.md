@@ -66413,3 +66413,29 @@ and messages within the size bound, protobuf encoding and decoding
 preserve the chunk, including its remaining byte count. This covers
 message construction and wire content. Stream delivery and restore
 remain open.
+
+### 2026-12-23, #102 item 3, sharing the recipes' network history
+
+The recipes need events tied to individual revisions. A history that only
+constrains the names of puts still permits a put and delete of the same
+key in one revision. In `recipeLog` each batch changes at most one record
+or consists entirely of deletions. Log well-formedness then rules out
+duplicate keys within a revision. This allows revocation of a lease with
+several attached keys. The recipe transactions, range deletes, lease
+operations and the lock and election transactions all preserve the rule.
+The original lock and election adapters remain available with their
+fencing premise. The new adapters take preservation for the operations
+they actually issue.
+
+The network constructors use a direct client with authentication off.
+Queue operations accept an initial cursor of zero. Enqueue returns a
+revision token. Dequeue records the observed state and the revision of
+the successful claim. When the claim is the next revision we prove the item belonged to the earlier
+state and had minimum modification revision. A
+concurrent writer can change what the next dequeue observes.
+
+The Barrier proof rules out the old barrier after Wait. An empty prefix
+read also requires ruling out other keys and recreation. The read-write
+mutex proof starts a session with context and TTL and covers acquisition
+and release in both modes. It leaves Session.Close open. These are library
+results. They do not run or change a workload.

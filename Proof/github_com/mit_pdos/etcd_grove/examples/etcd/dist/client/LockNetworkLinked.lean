@@ -31,7 +31,7 @@ theorem LockServer.wp_LockNetwork [π : NetProtoGS]
     (Γ : DistView) (γ : KMNames) (hγ : γ.kv = Γ.kv)
     (hauth : Γ.auth = false) (hlm : Γ.kv.lm = .revocable)
     (hls : ∀ a b : w64, Γ.ls a = Γ.ls b → a = b)
-    (P : GoString → Prop) (hW : γ.W = onePutLog P) (hne : eps ≠ [])
+    (hkeep : ContenderWrites γ) (hne : eps ≠ [])
     (nsl : GoSlice) (name : GoString) (lease : w64) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (maxReq : Nat) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock ∗
@@ -65,7 +65,7 @@ theorem LockServer.wp_LockNetwork [π : NetProtoGS]
     $$ [$Pc $Pio $Pctx $Hcl $Hnp $Hm $HKR]
   have hp : name ++ go!"/" ≠ [] := by simp
   have hl : γ.kv.lm = .revocable := by rw [hγ]; exact hlm
-  ihave #Hmc := locksClient_of_new hAs c eps t V Γ hauth γ hγ P hW hl _ hp hne
+  ihave #Hmc := locksClient_of_new_preserving hAs c eps t V Γ hauth γ hγ hkeep hl _ hp hne
     $$ [$Pc $Ppb $Pctx $Prpc $Hcl $Hnp $Hm $Ht $Hinv $H1]
   iunfold isLockService at Hs
   icases Hs with ⟨%ls, %h, #Hls⟩
