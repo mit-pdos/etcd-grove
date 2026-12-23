@@ -66608,3 +66608,16 @@ bbolt file predicate. Write and Sum remain explicit hypotheses. Neither
 the hash implementation nor a claim about collisions enters the proof.
 This does not prove that the initial read of the trailer returned all
 32 bytes. That read can be short.
+
+### 2026-12-23, #102 item 2, passing the snapshot prefix to the pipe reader
+
+SnapshotEndLinked tracks each received frame through save. The transport
+can return a stream error that looks like EOF. Only its normal EOF branch
+supplies evidence that the server closed the stream at that exact prefix.
+
+SnapshotPublishLinked passes the history of successful saves through the
+pipe close error. It ties the receipt to the fresh pipe before forking.
+An error during save cannot create an EOF receipt. The reader can recover
+the exact saved bytes without joining the goroutine. A complete restore
+still requires evidence of the trailer. The generated client loop and
+the workload are separate work. No trust change.
