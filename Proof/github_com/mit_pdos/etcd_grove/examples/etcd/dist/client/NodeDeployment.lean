@@ -90,9 +90,6 @@ theorem NodeDeployment.wp_proofKv (NP : w64 → GoString → List GoString → I
       simp only [hc0, hcl, and_self, ↓reduceIte]
       wp_apply (wp_load_slice_index s (sint.Z c) ns DFrac.discard a hc0) $$ [] as -
       · iframe #; ipureintro; exact ha
-      wp_method_call
-      wp_call
-      wp_auto
       wp_apply (hEp v d) as %eps Heps
       · iframe #
       imod ownSlice_persist _ _ _ $$ Heps with #Heps
@@ -182,9 +179,6 @@ theorem NodeDeployment.wp_proof
       simp only [hc0, hcl, and_self, ↓reduceIte]
       wp_apply (wp_load_slice_index s (sint.Z c) ns DFrac.discard a hc0) $$ [] as -
       · iframe #; ipureintro; exact ha
-      wp_method_call
-      wp_call
-      wp_auto
       wp_apply (hEp v d) as %eps Heps
       · iframe #
       imod ownSlice_persist _ _ _ $$ Heps with #Heps

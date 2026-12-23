@@ -670,7 +670,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
   · iexact Hrc
   wp_apply h4 as %sstats ⟨%Hssnn, #HssI⟩
   (try wp_auto)
-  wp_apply h7 $$ [$nodeID] as %ids ⟨nodeID, -⟩
+  wp_apply h7 as %ids -
   wp_apply h6 as %lstats ⟨%Hlsnn, #Hlsi, Hlsf⟩
   (try wp_auto)
   -- the server's literal: `readych`, `lgMu`, `errorc`, the raft wrapper
@@ -781,8 +781,8 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
   · iunfold bootCfgRO at Hcfgro
     icases Hcfgro with ⟨-, #H, -⟩
     iexact H
-  wp_apply h13 $$ [ClientURLs] as %cus ⟨ClientURLs, ⟨%cuss, Hcus, %Hcuss⟩⟩
-  · iframe ClientURLs; iframe #
+  wp_apply (h13 cfg.ClientURLs' U.client) as %cus ⟨%cuss, Hcus, %Hcuss⟩
+  · iframe #
   -- (prove-ps2-srvgoroutines, 2026-11-24) the attributes' URLs, read-only for good (`srvAttrsRO`)
   ipersist Hcus
   (try wp_auto)

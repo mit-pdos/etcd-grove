@@ -157,7 +157,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iapply HΦ; itrivial
   subst Hcerr
   -- the client's `KV` field, its `*kv` `api`
-  ihave ⟨%api, #HcliKV, #Hapi⟩ := client.isNewClient_kv cl _ _ $$ Hnc
+  ihave ⟨%api, #HcliKV, #Hapi⟩ := isNewClient_kv cl _ _ $$ Hnc
   wp_auto
   -- `pctx, pcancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)`
   wp_apply wp_Background

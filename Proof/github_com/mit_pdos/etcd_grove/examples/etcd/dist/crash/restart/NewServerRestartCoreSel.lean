@@ -628,8 +628,8 @@ theorem NewServer.wp_proofRCoreSel
   · iunfold bootCfgRO at Hcfgro
     icases Hcfgro with ⟨-, #H, -⟩
     iexact H
-  wp_apply h13 $$ [ClientURLs] as %cus ⟨ClientURLs, ⟨%cuss, Hcus, %Hcuss⟩⟩
-  · iframe ClientURLs; iframe #
+  wp_apply (h13 cfg.ClientURLs' U.client) as %cus ⟨%cuss, Hcus, %Hcuss⟩
+  · iframe #
   -- (prove-ps2-srvgoroutines, 2026-11-24) the attributes' URLs, read-only for good (`srvAttrsRO`)
   ipersist Hcus
   (try wp_auto)

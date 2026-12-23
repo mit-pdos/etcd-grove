@@ -36,7 +36,7 @@ abbrev client_Put_km.law : Prop :=
       (γk : KVNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
       (key val : GoString) (sl : GoSlice) (Q : KVState → IProp GF)
       (hsz : opSizeOk (opPutModel key val [])),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (client.kvObjAt api (ms.map client.SrvAt.addr) ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAt api (ms.map client.SrvAt.addr) ∗
           client.writeOnce api (ms.map client.SrvAt.addr) ∗
           ([∗list] x ∈ ms, memberPut γk x) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
