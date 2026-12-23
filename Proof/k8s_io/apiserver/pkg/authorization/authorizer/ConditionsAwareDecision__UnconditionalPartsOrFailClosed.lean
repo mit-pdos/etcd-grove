@@ -84,7 +84,7 @@ theorem ConditionsAwareDecision.UnconditionalPartsOrFailClosed.wp_proof
     wp_apply (wp_ConditionsAwareDecision_Error d)
     iapply HΦ; itrivial
   wp_auto
-  wp_apply (wp_ConditionsAwareDecision_FailureDecision d m) as -
+  wp_apply (wp_ConditionsAwareDecision_FailureDecision d m)
   · iexact Hd
   wp_apply (wp_ConditionsAwareDecision_PossibleDecisions d m) as %s ⟨%S, HS, %HSm⟩
   · iexact Hd

@@ -68,7 +68,6 @@ theorem ControllerExpectations.SetExpectations.wp_proof
   (try wp_auto)
   wp_apply wp_V as %_l' -
   wp_apply wp_Info $$ [$Hsl] as -
-  wp_auto
   ihave #HkeyOk := ceD_keyOk γe.kf «$r0_ptr» key $$ Hkf
   ihave #Hacc := ceD_rvAcc wp_Acc «$r0_ptr» key
   wp_bind

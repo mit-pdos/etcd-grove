@@ -181,7 +181,7 @@ theorem PartiallyEvaluateConditionsAwareDecision.wp_proof
         · iframe #
           ipureintro; exact ⟨hwf''.1, by have := hwf''.2.1; omega, hkN⟩
         (try wp_auto)
-        wp_apply (wp_ConditionsAwareDecision_ContainsUnconditionalAllowOrDeny d' m'') as -
+        wp_apply (wp_ConditionsAwareDecision_ContainsUnconditionalAllowOrDeny d' m'')
         · iexact Hd''
         cases hcu : m''.cuad
         · wp_auto

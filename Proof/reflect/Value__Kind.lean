@@ -28,7 +28,7 @@ variable [reflect.Assumptions]
 theorem reflect.Value.Kind.wp_proof :
     reflect.Value.Kind.spec (GF := GF) (hG := hG) := by
   intro v T p
-  wp_start as %Hel
+  iintro %Φ ⟨#Hpkg, %Hel⟩ HΦ
   obtain ⟨k, hk, rfl⟩ := Hel
   rw [go.is_underlying] at hk
   cases hk

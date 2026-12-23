@@ -104,7 +104,7 @@ theorem arbAuthorizer.EvaluateConditions.wp_proof
     rw [Htag, Dec.tag_cmap]
     cases hC : m.isCMap
     · wp_auto
-      wp_apply (wp_ConditionsAwareDecision_FailureDecision d m) as -
+      wp_apply (wp_ConditionsAwareDecision_FailureDecision d m)
       · iexact Hd
       ihave #Hapkg : isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.authorization.authorizer $$ []
       · iPkgInit

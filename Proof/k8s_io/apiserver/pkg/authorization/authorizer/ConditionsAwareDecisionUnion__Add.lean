@@ -61,7 +61,7 @@ theorem ConditionsAwareDecisionUnion.Add.wp_proof
   icases Hb with ⟨%u, %nds, %es, %Hwn, Hp, Hin, Hinc, #HL, Hes, Hesc, #Hest, Hsub, #HN⟩
   obtain ⟨Hwfl, Hnm⟩ := Hwn
   wp_auto
-  wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny p (DFrac.own 1) u) as -
+  wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny p (DFrac.own 1) u)
     $$ [$Hp] as Hp
   iunfold subOk at Hsub
   icases Hsub with ⟨%Hflag, Hset⟩
@@ -194,7 +194,7 @@ theorem ConditionsAwareDecisionUnion.Add.wp_proof
     obtain ⟨h1, h2, h3⟩ := Hu3
     rw [← h1, ← h3]
     rw [← h2] at Hflag
-    wp_apply (wp_ConditionsAwareDecision_ContainsUnconditionalAllowOrDeny d m) as -
+    wp_apply (wp_ConditionsAwareDecision_ContainsUnconditionalAllowOrDeny d m)
     · iexact Hd
     wp_join iprop(∃ (u' : ConditionsAwareDecisionUnion), p ↦ u' ∗
         ⌜u'.inner' = u3.inner' ∧ u'.errs' = u3.errs' ∧

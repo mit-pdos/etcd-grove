@@ -304,10 +304,6 @@ theorem Typed.wp_Add :
     EtcdGrove.workqueue.Typed.Add.spec (GF := GF) (hG := hG) :=
   EtcdGrove.workqueue.Typed.Add.wp_proof sets.Set.wp_Has sets.Set.wp_Insert queue.wp_Push queue.wp_Touch noMetrics.wp_add
 
-theorem delayingType.wp_Add :
-    EtcdGrove.workqueue.delayingType.Add.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.workqueue.delayingType.Add.wp_proof Typed.wp_Add
-
 theorem Typed.wp_ShuttingDown :
     EtcdGrove.workqueue.Typed.ShuttingDown.spec (GF := GF) (hG := hG) :=
   EtcdGrove.workqueue.Typed.ShuttingDown.wp_proof
@@ -354,7 +350,7 @@ theorem waitForPriorityQueue.wp_Peek :
 
 theorem delayingType.wp_waitingLoop :
     EtcdGrove.workqueue.delayingType.waitingLoop.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.workqueue.delayingType.waitingLoop.wp_proof delayingType.wp_Add Typed.wp_ShuttingDown wp_insert heap.wp_Init_ heap.wp_Pop utilruntime.wp_HandleCrashWithLogger waitForPriorityQueue.wp_Len waitForPriorityQueue.wp_Less waitForPriorityQueue.wp_Swap waitForPriorityQueue.wp_Push waitForPriorityQueue.wp_Pop waitForPriorityQueue.wp_Peek
+  EtcdGrove.workqueue.delayingType.waitingLoop.wp_proof Typed.wp_Add Typed.wp_ShuttingDown wp_insert heap.wp_Init_ heap.wp_Pop utilruntime.wp_HandleCrashWithLogger waitForPriorityQueue.wp_Len waitForPriorityQueue.wp_Less waitForPriorityQueue.wp_Swap waitForPriorityQueue.wp_Push waitForPriorityQueue.wp_Pop waitForPriorityQueue.wp_Peek
 
 theorem wp_newDelayingQueue :
     EtcdGrove.workqueue.newDelayingQueue.spec (GF := GF) (hG := hG) :=
@@ -455,6 +451,10 @@ theorem Typed.wp_ShutDown :
 theorem Typed.wp_ShutDownWithDrain :
     EtcdGrove.workqueue.Typed.ShutDownWithDrain.spec (GF := GF) (hG := hG) :=
   EtcdGrove.workqueue.Typed.ShutDownWithDrain.wp_proof sets.Set.wp_Len
+
+theorem delayingType.wp_Add :
+    EtcdGrove.workqueue.delayingType.Add.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.workqueue.delayingType.Add.wp_proof Typed.wp_Add
 
 theorem delayingType.wp_AddAfter :
     EtcdGrove.workqueue.delayingType.AddAfter.spec (GF := GF) (hG := hG) :=

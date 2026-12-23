@@ -35,7 +35,7 @@ theorem NewNotFound.wp_proof [HasExt reflectExt]
   ihave #Pf : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_String as %str
+  wp_apply wp_String as %str -
   wp_apply wp_slice_literal
   isplitr
   · ipureintro; rfl

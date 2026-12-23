@@ -28,7 +28,7 @@ variable [reflect.Assumptions]
 theorem reflect.Value.Type.wp_proof :
     reflect.Value.Type.spec (GF := GF) (hG := hG) := by
   intro v T p
-  wp_start as %Hel
+  iintro %Φ ⟨#Hpkg, %Hel⟩ HΦ
   obtain ⟨k, hk, rfl⟩ := Hel
   have hb := reflectM.elemFlag_bits k (reflectM.kindOf_lt hk)
   wp_apply _root_.Perennial.reflect.Value.wp_Type _ hb.2.1 hb.2.2.1

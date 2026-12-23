@@ -63,7 +63,7 @@ theorem ConditionsAwareDecisionUnion.PossibleDecisions.wp_proof
     rw [Hnil]
     wp_auto
     ihave Hp := Hclose $$ Hf
-    wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny p dq u) as -
+    wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny p dq u)
       $$ [$Hp] as Hp
     rw [Hc]
     simp only [Dec.cuadL]
@@ -83,7 +83,7 @@ theorem ConditionsAwareDecisionUnion.PossibleDecisions.wp_proof
     wp_apply (wp_Set__Insert (T := Decision.ty) m _ _ _ ks') $$ [$Hm $Hsl] as ⟨Hm, -⟩
     have HS1 := setIs_insertAll_set _ S _ _ ks' Hs0 HSm Hks'.1
     ihave Hp := Hclose $$ Hf
-    wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny p dq u) as -
+    wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny p dq u)
       $$ [$Hp] as Hp
     rw [Hc]
     cases hcu : Dec.cuadL ks

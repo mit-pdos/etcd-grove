@@ -97,7 +97,7 @@ theorem ConditionsAwareDecision.ContainsUnconditionalAllowOrDeny.wp_proof
     ihave #Hsub := isDecision_union_subOk d ks $$ Hd
     unfold subOk
     icases Hsub with ⟨%Hc, -⟩
-    wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny _ (DFrac.own 1) d.union') as -
+    wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny _ (DFrac.own 1) d.union')
       $$ [$Hu] as Hu
     rw [Hc]
     iapply HΦ; itrivial

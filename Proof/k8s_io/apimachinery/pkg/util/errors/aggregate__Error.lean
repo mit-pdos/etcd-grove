@@ -109,7 +109,6 @@ theorem aggregate.Error.wp_proofAt
     wp_auto
     iapply HΦ; itrivial
   wp_apply (sets.NewString.wp_proofNilOf wp_New) as %m Hm
-  wp_auto
   wp_apply (wp_visit n sl ys _ iprop(∃ (S : GMap GoString sets.Elem) (r : GoString),
     seenerrs_ptr ↦ (m : k8s_io.apimachinery.pkg.util.sets.String) ∗ m ↦$ S ∗ result_ptr ↦ r))
     $$ [seenerrs Hm result] as ⟨%S, %r, seenerrs, Hm, result⟩
@@ -141,6 +140,7 @@ theorem aggregate.Error.wp_proofAt
           isplitr
           · ipureintro; rfl
           iintro %msl ⟨Hmsl, -⟩
+          wp_auto
           wp_apply (sets.String.wp_Insert_of wp_Insert m S _ (DFrac.own 1) [msg])
             $$ [$Hm $Hmsl] as ⟨Hm, -⟩
           wp_apply wp_map_len (V := sets.Elem) m _ (DFrac.own 1) $$ Hm as Hm

@@ -53,7 +53,7 @@ theorem twoPhase.wp_proof
   rw [Htag, Dec.tag_allow]
   cases hA : m.isAllow
   · wp_auto
-    wp_apply (wp_ConditionsAwareDecision_FailureDecision d m) as -
+    wp_apply (wp_ConditionsAwareDecision_FailureDecision d m)
     · iexact Hd
     (try wp_auto)
     wp_apply (wp_Set__Has s (DFrac.own 1) S m.pd.failure) $$ [$HS] as HS

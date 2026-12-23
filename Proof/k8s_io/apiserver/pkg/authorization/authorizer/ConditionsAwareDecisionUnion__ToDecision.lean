@@ -73,7 +73,7 @@ theorem ConditionsAwareDecisionUnion.ToDecision.wp_proof
     · isplitr
       · iexact Hest
       · iexact Hagg
-    wp_apply (wp_ConditionsAwareDecisionUnion_FailureDecision p (DFrac.own 1) u (DFrac.own 1) ks) as -
+    wp_apply (wp_ConditionsAwareDecisionUnion_FailureDecision p (DFrac.own 1) u (DFrac.own 1) ks)
       $$ [$Hp $Hsub] as ⟨Hp, Hsub⟩
     wp_apply (wp_ConditionsAwareDecisionFromParts _ _ _) $$ [] as %dd #Hdd
     · first | iassumption | iapply utilerrors.errTreeOrNil_nil

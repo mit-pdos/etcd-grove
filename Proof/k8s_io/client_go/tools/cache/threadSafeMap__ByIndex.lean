@@ -112,7 +112,7 @@ theorem threadSafeMap.ByIndex.wp_proof
     · -- no set: no keys
       obtain ⟨hsl, hsv⟩ := hsn
       rw [hsl]
-      wp_apply set_Len_nil $$ [$Hsets] as -
+      wp_apply set_Len_nil $$ [$Hsets]
       wp_apply (wp_slice_make3 (V := GoInterface) (W64 0) (W64 0) ⟨by word, by word⟩)
         as %sl0 ⟨Hsl0, Hcap0, -⟩
       (try wp_auto)

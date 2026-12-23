@@ -71,7 +71,7 @@ theorem ConditionsAwareDecision.UnconditionalPartsOrError.wp_proof
     wp_apply (wp_ConditionsAwareDecision_Error d)
     iapply HΦ; itrivial
   wp_auto
-  wp_apply (wp_ConditionsAwareDecision_FailureDecision d m) as -
+  wp_apply (wp_ConditionsAwareDecision_FailureDecision d m)
   · iexact Hd
   wp_apply (wp_ErrorfLeaf _ slice.nil ([] : List GoInterface) (DFrac.own 1)) as %e -
   · isplitr; · iapply ownSlice_nil

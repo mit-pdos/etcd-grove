@@ -85,6 +85,7 @@ theorem insert.wp_proof
     icases (BigSepL.bigSepL_lookup_acc hpl).1 $$ Hits with ⟨He, Hits⟩
     iunfold wfAt at He
     icases He with ⟨#Hed, ⟨%te, Het⟩, Hei⟩
+    wp_auto
     wp_apply time.Time.wp_After
     cases time.Time.after _ _
     · -- not later: nothing changes

@@ -249,7 +249,7 @@ theorem RealFIFO.Pop.wp_proof
       iintro %v1 ⟨%hv1, Hfields⟩
       subst hv1
       (try wp_auto)
-      wp_apply (wp_igvr (f.[RealFIFO, go!"identifier"]) DFrac.discard idn) $$ [$Hid] as -
+      wp_apply (wp_igvr idn)
       (try wp_auto)
       wp_bind (If _ _ _)
       iapply (wp_wand_r (Φ := fun v => iprop(⌜v = executeVal⌝ ∗
@@ -257,7 +257,7 @@ theorem RealFIFO.Pop.wp_proof
           fields_ptr ↦ fs ∗ fs ↦* fv ∗ ownSliceCap k8s_io.utils.trace.Field fs (DFrac.own 1))))
       isplitl [Hfields gvr]
       · (try wp_auto)
-        wp_apply (wp_empty gvr_ptr (DFrac.own 1) idn.gvr') $$ [$gvr] as %be gvr
+        wp_apply (wp_empty idn.gvr') as %be -
         (try wp_auto)
         icases Hfields with ⟨%fs, %fv, Hfp, Hfs, Hfc⟩
         generalize (!be) = c
