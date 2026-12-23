@@ -1,16 +1,16 @@
 /-
-`RealPodControl.DeletePod` (`controller_utils.go:619:25`): **a named hypothesis, gap D2** (`notes/k8s-daemonset-goose.md`): the pinned
-Goose names a type of a package the file does not import through an imported package of the same
-name (`pkgRef`'s substitution), so `RealPodControl.DeletePod` is names only. The hypothesis is that it unfolds to
-**its body as the translator emits it without that substitution** (`RealPodControl.DeletePod.body`, below: the
-output of the pinned translator with the substitution loop of `goose/goose.go:2979` removed, run
-on ``k8s.io/kubernetes/pkg/controller`` at the pin, 2026-10-28; byte for byte its `RealPodControl.DeletePod.impl`; nothing else in the
-translation differs). So the hypothesis states what the Go code does, all of it, error paths
-included, and the Perennial fix (`notes/perennial-changes.md`, "Goose: imports of packages whose
-types a body names, and same-named packages") turns it into the generated `RealPodControl.TypeAssumptions.DeletePod_unfold` instance.
+`RealPodControl.DeletePod` (`controller_utils.go:619:25`): **a named hypothesis, gap D2** (`notes/k8s-daemonset-goose.md`): `RealPodControl.DeletePod`
+is names only in this repository's translation (`Code/k8s_io/kubernetes/pkg/controller.toml` excludes it: when it was added,
+Goose named a type of a package the file does not import through an imported package of the same
+name). The hypothesis is that it unfolds to **its body as the pinned translator emits it**
+(`RealPodControl.DeletePod.body`, below: `RealPodControl.DeletePod.impl`, line for line, of project
+`k8s-daemonset` (`etc/goose.py`) run on `k8s.io/kubernetes/pkg/controller` with that exclusion
+removed; Perennial `5aeb94c0a`, 2026-12-23; the translator is unmodified, Perennial `e5e31069a`
+having fixed the naming). So the hypothesis states what the Go code does, all of it, error paths
+included, and removing the exclusion from the configuration turns it into the generated
+`RealPodControl.TypeAssumptions.DeletePod_unfold` instance (`notes/perennial-changes.md`, "Goose: imports of
+packages whose types a body names, and same-named packages").
 `?` in `etc/link-lean-first-k8sdaemon.txt`: a hypothesis of every result that reaches it.
-(2026-12-22) Since perennial#759 the translator calls a method on its own receiver: the calls of `Logger`'s methods (on the loaded `Logger`)
-below rewritten so, as in the generated code.
 -/
 module
 
@@ -69,7 +69,7 @@ noncomputable def RealPodControl.DeletePod.body [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.runtime.Object.ty))) (Var "object"))
-  (Let "$a1" (Val _root_.Perennial.k8s_io.api.core.v1.EventTypeNormal)
+  (Let "$a1" (Val #(go!"Normal"))
   (Let "$a2" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val SuccessfulDeletePodReason))
   (Let "$a3" (Val #(go!"Deleted pod: %v"))
   (Let "$a4" (Let "$sl0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.string))) (Var "podID")))
@@ -96,7 +96,7 @@ noncomputable def RealPodControl.DeletePod.body [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.runtime.Object.ty))) (Var "object"))
-  (Let "$a1" (Val _root_.Perennial.k8s_io.api.core.v1.EventTypeWarning)
+  (Let "$a1" (Val #(go!"Warning"))
   (Let "$a2" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val FailedDeletePodReason))
   (Let "$a3" (Val #(go!"Error deleting: %v"))
   (Let "$a4" (Let "$sl0" (App (Val (GoInstruction (Convert go.error (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
@@ -119,7 +119,7 @@ noncomputable def RealPodControl.DeletePod.body [GooseExts] [GoGlobalContext] : 
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.klog.v2.KRef []))) (Val #())) (Var "$a0")) (Var "$a1")))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
   (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"Info"))) (Let "$a0" (Val #(W64 4))
-  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"V"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.go_logr.logr.Logger.ty))) (Var "logger"))) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.klog.v2.Logger.ty go!"V"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.Logger.ty))) (Var "logger"))) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)
   (Val #()))))
   (App (Val doExecute)
@@ -136,7 +136,7 @@ noncomputable def RealPodControl.DeletePod.body [GooseExts] [GoGlobalContext] : 
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.klog.v2.KRef []))) (Val #())) (Var "$a0")) (Var "$a1")))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2"))), (KeyedElement none (ElementExpression go.any (Var "$sl3")))]))))))
   (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"Info"))) (Let "$a0" (Val #(W64 2))
-  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"V"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.go_logr.logr.Logger.ty))) (Var "logger"))) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.klog.v2.Logger.ty go!"V"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.Logger.ty))) (Var "logger"))) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.k8s_io.klog.v2.Logger.ty))) (Pair (Var "logger") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
