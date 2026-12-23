@@ -8,7 +8,6 @@ public import Code.k8s_io.utils.clock
 public import Perennial.Code.errors
 public import Perennial.Code.math.rand
 public import Perennial.Golang.Defn
-public import TrustedCode.k8s_io.apimachinery.pkg.util.wait
 
 @[expose] public section
 
@@ -347,6 +346,40 @@ noncomputable def ErrorInterrupted.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+
+/-- Jitter returns a time.Duration between duration and duration + maxFactor *
+    duration.
+
+    This allows clients to avoid converging on periodic behavior. If maxFactor
+    is 0.0, a suggested default value will be chosen.
+
+    go: wait.go:92:6 -/
+noncomputable def Jitter.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "duration"
+  (Lam "maxFactor"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "maxFactor" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "maxFactor"))
+  (Let "duration" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "duration"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "duration")) (App (Val (GoInstruction (Convert go.float64 _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoOp GoMul go.float64))) (Pair (App (Val (GoInstruction (GoOp GoMul go.float64))) (Pair (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false [go.float64]))))) (App (Val (GoInstruction (GlobalVarAddr jitterRand))) (Val #()))) (Val #())) (App (Val (GoInstruction (GoLoad go.float64))) (Var "maxFactor")))) (App (Val (GoInstruction (Convert _root_.Perennial.time.Duration.ty go.float64))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "duration"))))))))
+  (Let "wait" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "wait"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "wait") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (Var "maxFactor")) (Val #(W64 0)))))
+  (Let "$r0" (Val #(W64 4607182418800017408))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "maxFactor") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
 /-- ContextForChannel provides a context that will be treated as cancelled
     when the provided parentCh is closed. The implementation returns
