@@ -106,7 +106,7 @@ def srvBuiltRCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNa
     "#HmetaSnap" ∷ MS ∗
     "HBr" ∷ srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ ρ.lw qo TMs Chan be TMh ∗
     "Hsend" ∷ Er.S ∗
-    "Hrdone" ∷ rnWorkerStartTok γn (srvRAddr s) ∗
+    "Hrdone" ∷ rnWorkerStartTok Er γn (srvRAddr s) ∗
     "#HNR" ∷ □ (|==> idCred ρ.ids 1) ∗
     "#Hcv" ∷ clusterVersionOk s ∗
     "#Hcci" ∷ context.isClosedchanInit ∗
@@ -252,7 +252,7 @@ def isServerRunCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     "#Hkvf" ∷ (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗
     "#Hrf" ∷ srvRunFieldsAt s γr γg γcx v SP ∗
     "#Hrvk" ∷ srvRevokeCtx s E ρ γr γg ∗
-    "Hsend" ∷ Er.S ∗ "Hrdone" ∷ rnWorkerStartTok γn (srvRAddr s) ∗
+    "Hsend" ∷ Er.S ∗ "Hrdone" ∷ rnWorkerStartTok Er γn (srvRAddr s) ∗
     "Hcomm" ∷ (∃ c : w64, srvCommittedOwn γr c) ∗
     "Hdc" ∷ ownBroadcastChan v.done γd DQ .Pending ∗
     "Hclose" ∷ token γg.close ∗
@@ -418,6 +418,22 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
   iframe Hrdone HNR Hcv Hcci Hwci Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu
   iframe Hcomm Hnot Hlr Hlrl Hfcr HWB Hwtok
   iframe %
+
+/-- (#102 item 6, 2026-12-22) The request names of a built server are its read names. -/
+theorem isServerBuiltCL_rd (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) {k0 : Nat} (Er : RNEnv GF)
+    (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s))
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (qo : Option Qp := none) :
+    isServerBuiltCL (GF := GF) lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo ⊢ ⌜ρ.rd = γr⌝ := by
+  iintro H
+  iunfold isServerBuiltCL at H
+  icases H with ⟨H, -⟩
+  iunfold srvBuiltRCL at H
+  iNamed H
+  ipureintro; exact Hρrd
 
 /-- `isServerBuiltC_mid` at the mode. -/
 theorem isServerBuiltCL_mid (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)

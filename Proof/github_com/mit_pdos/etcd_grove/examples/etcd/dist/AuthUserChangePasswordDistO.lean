@@ -1,9 +1,8 @@
 /-
-`(*authClient).UserChangePassword` across machines, auth on, its history update persistent or fired at most once on a one-attempt
-client (`Auth_UserChangePassword_dist.specO`, #101 item 6, option 2, stage (D), 2026-12-21): proved over the client's
-`authClient.UserChangePassword.spec`, as `AuthUserChangePasswordDist.lean` for the persistent form, the update's once arm the call's ordinary
-precondition on the client's one-attempt connection (`adminPre_of_au`, `authClientAt_connO`), the reply above the
-caller's `L₀` (`etcdUserChangePasswordSpecV_DattL`). Lean-first (no Rocq counterpart).
+`(*authClient).UserChangePassword` across machines, auth on, its history update fired at most once
+(`Auth_UserChangePassword_dist.specO`, #101 item 6, option 2, stage (D), 2026-12-21): proved over the client's
+`authClient.UserChangePassword.spec`, the update the call's ordinary precondition,
+given back after a refusal (`adminPre_of_au`; S12, 2026-12-22), the reply above the caller's `L₀` (`etcdUserChangePasswordSpecV_DattL`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -34,20 +33,13 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 open Iris.ProofMode authon in
 /-- **`Auth_UserChangePassword_dist.specO`** (#101 item 6 D): the client's `authClient.UserChangePassword` at the members' conjunction of
-`etcdSvcOn`'s `UserChangePassword` entry, its precondition from the update (`adminPre_of_au`: persistent, or ordinary on the
-one-attempt connection `onceClient cl` gives), each attempt's entry the `_DattL` direction (the reply above `L₀`). -/
+`etcdSvcOn`'s `UserChangePassword` entry, its precondition from the update (`adminPre_of_au`: ordinary, given back
+after a refusal), each attempt's entry the `_DattL` direction (the reply above `L₀`). -/
 theorem Auth_UserChangePassword_dist.wp_proofO (wp_UserChangePassword : authClient.UserChangePassword.spec (GF := GF) (hG := hG)) :
     Auth_UserChangePassword_dist.specO (GF := GF) (hG := hG) := by
   intro π cl ap eps V Γ cfg γR ctx cd om name pw Q L₀ hauth hr ho
   iintro %Φ ⟨#Pc, Hlt, #Hac, Hom, Hctx, Hce, #HL0, %Hp, Hau⟩ HΦ
-  ihave ⟨%conn, #Hobj, #Hat, #Hms, Hau⟩ := authClientAt_connO cl ap eps V Γ cfg
-    (iprop(□ (∀ cm : apply.ChangePasswordModel, ⌜changePwProposed name pw [] cm⌝ →
-        histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-          (irrUserChangePassword cm) Q)))
-    (iprop(∀ cm : apply.ChangePasswordModel, ⌜changePwProposed name pw [] cm⌝ →
-        histAu1 γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-          (irrUserChangePassword cm) Q)) $$ [Hau]
-  · iframe Hac Hau
+  ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := authClientAt_conn cl ap eps V Γ cfg $$ Hac
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ hauth eps $$ Hms
   subst hms
   iapply wp_fupd
@@ -76,19 +68,12 @@ theorem Auth_UserChangePassword_dist.wp_proofO (wp_UserChangePassword : authClie
                 adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserChangePassword cm) Q L₀))
         (iprop(∀ cm : apply.ChangePasswordModel, ⌜changePwProposed name pw [] cm⌝ →
               histAu1 γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-                (irrUserChangePassword cm) Q))
-        (iprop(□ (∀ cm : apply.ChangePasswordModel, ⌜changePwProposed name pw [] cm⌝ →
-              histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
                 (irrUserChangePassword cm) Q)))
-        (by iintro #H %cm %hcm; iapply histAu1_of_histAu; iapply H; ipureintro; exact hcm))
       isplitl []
       · iexact Hat
       isplitl []
       · iintro !> %md #Hmd HR
-        iapply (etcdUserChangePasswordSpecV_DattL (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md name pw Q L₀
-          (fun _ => iprop(True)))
-        isplitl []
-        · iintro !> %_; itrivial
+        iapply (etcdUserChangePasswordSpecV_DattL (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md name pw Q L₀)
         isplitl []
         · iexact Hmd
         isplitl []

@@ -146,8 +146,8 @@ theorem memberBoth_alloc (au : Bool) (Γ : DistView) (mid : w64) :
 theorem readyPublished_weaken (E : apply.AEnv GF) (ρ : ReqNames) {A H : List EntryModel} (h : A <+: H) :
     readyPublished E ρ H ⊢ readyPublished E ρ A := by
   unfold readyPublished srvReqLogLb
-  iintro ⟨%rq, %L, #Hr, #Hp, #H, %hf⟩
-  iexists rq, L; iframe Hr Hp
+  iintro ⟨%rq, %L, #Hr, #Hp, #H, %hf, #Hb⟩
+  iexists rq, L; iframe Hr Hp Hb
   isplitr
   · iapply monoListLbOwn_le _ h $$ H
   ipureintro; exact (opsOf_prefix (h.map EntryModel.toLE)).trans hf
@@ -265,9 +265,9 @@ theorem memberUpAt_ready [HasExt idIssueExt]
     (au K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (mid : w64) (lm : lease.Mode) (γl : GName) (Γ : DistView) (high : List EntryModel)
     (hcg : kvCongr ρ.rd.kv Γ.kv) (hlm : Γ.kv.lm = lm)
-    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) :
-    server.memberUpAt au K s ρ E₀ lg γn mid lm γl true high (df := df) ∗ startBoth au Γ mid high ∗ notCrashed ⊢
-      |={⊤}=> notCrashed ∗ server.memberUpAt au K s ρ E₀ lg γn mid lm γl true [] (serveLink au Γ mid) df := by
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool) :
+    server.memberUpAt au K s ρ E₀ lg γn mid lm γl true high (df := df) (wt := wt) ∗ startBoth au Γ mid high ∗ notCrashed ⊢
+      |={⊤}=> notCrashed ∗ server.memberUpAt au K s ρ E₀ lg γn mid lm γl true [] (serveLink au Γ mid) df wt := by
   cases au
   · by_cases hm : lm = .none
     · iintro ⟨Hup, -, Hnc⟩; imodintro; iframe Hnc

@@ -224,7 +224,8 @@ theorem putRejTie_ne (ar : Loc) (rq : apply.IRRModel) (st : auth.AuthState) (out
 /-- **The result `ar` of applying `rq`, with its witness, in the mode `on`** (`resultIsW`'s, with
 the auth layer's verdict the model's at the auth state `st` the entry met, `authTie`; and (E3x) an
 admin request's result without error the model's step from `st` succeeding, `adminTieAr`; (2026-12-22) a rejected
-put's error, why, `putRejTie`; and (C1's
+put's error, why, `putRejTie`; (#102 item 5) an
+auth query's reply, `st`'s answer to it, `apply.authQueryAr`; and (C1's
 A3) an `Authenticate`'s response, owned, `authnArM`; the lease-grant plan's 2.6, a grant's answer,
 `grantArM`; the lease-expiry plan's X6, a revocation's, `revokeArM`). -/
 def resultIsWOn (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F : mvcc.Log)
@@ -237,7 +238,7 @@ def resultIsWOn (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F :
       apply.applyResultIs rq true y.log ar out ∗
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ appliedWit γr y'.log ∗
       E.Nx y'.log ∗ adminTieAr ar rq st (adminNext rq st) out ∗ putRejTie ar rq st out ∗
-      authnArM true E ar rq out ∗
+      apply.authQueryAr ar rq st out ∗ authnArM true E ar rq out ∗
       ⧖ (mvcc.logCh y'.log) ∗ ⌜mvcc.LogWf' y'.log ∧ y'.log.length + 3 ≤ 2 ^ 63⌝ ∗
       grantArM E ar rq out ∗ revokeArM E lt.ids ar rq out)
 
@@ -247,7 +248,7 @@ theorem resultIsW_of_on (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRMod
     resultIsWOn (GF := GF) E γr rq F ar lb st lt cl ⊢ resultIsW E γr rq F ar lb cl := by
   iunfold resultIsWOn
   iunfold resultIsW
-  iintro ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hr, Hc, Hm, Hw, Hk, -, -, -, #Hrc, %Hwf, Hg, Hv⟩
+  iintro ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hr, Hc, Hm, Hw, Hk, -, -, -, -, #Hrc, %Hwf, Hg, Hv⟩
   isplitr
   · ipureintro; exact Hnn
   iexists y, y', out
@@ -352,7 +353,8 @@ def resPostM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRMode
       apply.applyResultIs rq true y.log ar out ∗
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ appliedWit ρ.rd y'.log ∗
       E.Nx y'.log ∗ adminTieM on ρ.kv rq L ar out ∗
-      putRejTie ar rq (kvAuth ρ.kv L) out ∗ authnArM on E ar rq out ∗
+      putRejTie ar rq (kvAuth ρ.kv L) out ∗ apply.authQueryAr ar rq (kvAuth ρ.kv L) out ∗
+      authnArM on E ar rq out ∗
       ⧖ (mvcc.logCh y'.log) ∗ ⌜mvcc.LogWf' y'.log ∧ y'.log.length + 3 ≤ 2 ^ 63⌝ ∗
       grantArM E ar rq out ∗ revokeArM E (kvLeases ρ.kv L).ids ar rq out)
 
@@ -458,7 +460,7 @@ at the committed prefix `L` before the entry, with `modelOutM`; and (E3x) an adm
 succeeded, `adminDoneM`; (C1's A3) an `Authenticate`'s response and its token's issue,
 `authnAnsM`); (strict M1, 2026-11-06) the log after's receipt, well formed and short (`resPostM`'s);
 (the lease-grant plan's 2.6) a grant's answer, `grantAnsM`; (the lease-expiry plan's X6) a
-revocation's, `revokeAnsM`. -/
+revocation's, `revokeAnsM`; (#102 item 5) an auth query's, `apply.authQueryAnsIs`. -/
 def appliedOkM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel) (F : mvcc.Log)
     (resp : GoInterface) (L : List EntryModel) : IProp GF :=
   iprop(∃ (x x' : apply.ApplyKV) (o : apply.Outcome) (skip : Bool),
@@ -468,7 +470,8 @@ def appliedOkM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRM
     revMinted E x.log x'.log ∗ appliedWit ρ.rd x'.log ∗ E.Nx x'.log ∗
     authnAnsM on E rq' resp ∗
     ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-    grantAnsM E rq' resp ∗ revokeAnsM E (kvLeases ρ.kv L).ids rq' resp)
+    grantAnsM E rq' resp ∗ revokeAnsM E (kvLeases ρ.kv L).ids rq' resp ∗
+    apply.authQueryAnsIs resp rq' (kvAuth ρ.kv L))
 
 /-- **The apply thread's result `ar` of `rq` at the committed prefix `L`, in the auth mode `on`**
 (auth-mediation M4, 2026-11-21): `resultIs`'s, with the outcome not waived, what the proposer learns

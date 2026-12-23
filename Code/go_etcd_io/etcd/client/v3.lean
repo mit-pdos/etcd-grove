@@ -140,6 +140,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   canceledByCaller_unfold : FuncUnfold canceledByCaller [] canceledByCaller.impl
   NewCluster_unfold : FuncUnfold NewCluster [] NewCluster.impl
   OpCompact_unfold : FuncUnfold OpCompact [] OpCompact.impl
+  FromCompare_unfold : FuncUnfold FromCompare [] FromCompare.impl
   Compare_unfold : FuncUnfold Compare [] Compare.impl
   Value_unfold : FuncUnfold Value [] Value.impl
   Version_unfold : FuncUnfold Version [] Version.impl
@@ -177,6 +178,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   WithCountOnly_unfold : FuncUnfold WithCountOnly [] WithCountOnly.impl
   WithMinModRev_unfold : FuncUnfold WithMinModRev [] WithMinModRev.impl
   WithMaxModRev_unfold : FuncUnfold WithMaxModRev [] WithMaxModRev.impl
+  WithMinCreateRev_unfold : FuncUnfold WithMinCreateRev [] WithMinCreateRev.impl
   WithMaxCreateRev_unfold : FuncUnfold WithMaxCreateRev [] WithMaxCreateRev.impl
   WithFirstCreate_unfold : FuncUnfold WithFirstCreate [] WithFirstCreate.impl
   WithLastCreate_unfold : FuncUnfold WithLastCreate [] WithLastCreate.impl
@@ -367,6 +369,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.canceledByCaller_unfold
   Assumptions.NewCluster_unfold
   Assumptions.OpCompact_unfold
+  Assumptions.FromCompare_unfold
   Assumptions.Compare_unfold
   Assumptions.Value_unfold
   Assumptions.Version_unfold
@@ -404,6 +407,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.WithCountOnly_unfold
   Assumptions.WithMinModRev_unfold
   Assumptions.WithMaxModRev_unfold
+  Assumptions.WithMinCreateRev_unfold
   Assumptions.WithMaxCreateRev_unfold
   Assumptions.WithFirstCreate_unfold
   Assumptions.WithLastCreate_unfold

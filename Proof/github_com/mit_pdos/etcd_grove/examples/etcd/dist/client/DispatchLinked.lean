@@ -12,7 +12,7 @@ kind, their callees' proofs linked:
   `Results`), auth `wp_MainReadyAuth` (F7 S14, `RunAuthLinked`: `RunAuth` over the authd interim contracts and the
   `Auth_*` admin axioms), authLease `wp_RunAuthLease` (F7 fork, `RunAuthLeaseLinked`: `RunAuthLease` over the
   authd interim contracts, the `Lease_*On_dist` ones among them), authAdmin `wp_RunAuthAdmin` (#101 item 6,
-  `RunAuthAdminLinked`: `RunAuthAdmin` over the admin calls' one-attempt `.specO`), and Maintenance
+  `RunAuthAdminLinked`: `RunAuthAdmin` over the admin calls' `.specO`), and Maintenance
   `wp_RunMaint` at the shared member addresses.
 - `wp_NodeDeploymentFull : NodeDeployment.spec`: `NodeDeployment`, `NodeMain` (F8's proofs) with the kv arm M1's
   (`NodeMain.wp_proofKv`, `kvremote.wp_NodeT`, at `kvAll` with no extension for kv and at `cacheG` with the change

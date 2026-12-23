@@ -1,10 +1,10 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
-axiom AlarmMember.String.implOk 5376131336028643964
+axiom AlarmMember.String.implOk 13826597926453672930
 axiom DescribeConfChange.wp_proof 9458903389260638110
-axiom EtcdServer.leaseTimeToLive.implOk 16321830596109873278
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 4410280191268594738
-axiom EtcdServer.monitorClusterVersions.implOk 7987211953942114269
-axiom EtcdServer.monitorStorageVersion.implOk 3950146250918848526
+axiom EtcdServer.leaseTimeToLive.implOk 15983902703431438001
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 17097684564540864117
+axiom EtcdServer.monitorClusterVersions.implOk 13098679728538619749
+axiom EtcdServer.monitorStorageVersion.implOk 15327756864679271007
 axiom Perennial.encoding.gob.Decoder.Decode.implOk 3711808155742290124
 axiom Perennial.encoding.gob.Encoder.EncodeW.implOk 4686629985992730027
 axiom Perennial.encoding.gob.NewDecoder.implOk 8880311021165707057
@@ -78,7 +78,7 @@ axiom Perennial.runtime.init_5_implOk 11435477804841140132
 axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
-axiom RangeRequest.String.implOk 9540996943303048083
+axiom RangeRequest.String.implOk 8341465480305683749
 axiom addrClaim 2856782305012976628
 axiom addrUnclaimed 2113359852581772199
 axiom apimeta.GetItemsPtr.implOk 1115638559231312814
@@ -86,18 +86,18 @@ axiom appslisters.wp_Errorf_labelArgs 17547201888613142947
 axiom appsv1.DaemonSet.DeepCopyObject.implOk 16202875141330789141
 axiom appsv1.Resource.implOk 7885823859934622506
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
-axiom auth.authStore.AuthInfoFromTLS.implOk 7499026971960878677
-axiom auth.newTokenProviderJWT.implOk 3325941485739883367
-axiom auth.redactToken.implOk 16407312459374397837
-axiom auth.tokenSimple.genTokenPrefix.implOk 12954618409366249064
+axiom auth.authStore.AuthInfoFromTLS.implOk 11748689420694492150
+axiom auth.newTokenProviderJWT.implOk 11370079453935126760
+axiom auth.redactToken.implOk 3262202234311833198
+axiom auth.tokenSimple.genTokenPrefix.implOk 916713774326016444
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 10706046996366415799
 axiom bcrypt.noCollision_aaPw 2036927048460340664
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom bootstrap.wp_proofOne 13305501953315260106
-axiom bootstrap.wp_proofRestart 16462955207563186325
-axiom bootstrap.wp_proofUnserved 9889086416874685612
-axiom bootstrap.wp_proof_dist 12200041843796499961
+axiom bootstrap.wp_proofOne 6688702009471215540
+axiom bootstrap.wp_proofRestart 1897940444631896480
+axiom bootstrap.wp_proofUnserved 3132411251012627082
+axiom bootstrap.wp_proof_dist 13124721061785772715
 axiom bridge.New.wp_proof 17136378958166586917
 axiom bridge.bridge.Blackhole.wp_proof 115480245996299538
 axiom bridge.bridge.DropConnections.wp_proof 16486541216883164272
@@ -105,7 +105,7 @@ axiom bridge.bridge.Unblackhole.wp_proof 3814353461156526078
 axiom bridge.bridgeAt 15049005131196096463
 axiom cache.wp_Errorf_setArgs 1289193606912384819
 axiom cmp.Diff.implOk_eventRefs 5338217514209847196
-axiom context.WithCancelValCtx.wp_core 4934954205042491726
+axiom context.WithCancelValCtx.wp_core 17732724871857256374
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom conversion.EnforcePtr.implOk 1219099963937768149
@@ -115,7 +115,6 @@ axiom corev1.Resource.implOk 2417886620718223606
 axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580
 axiom dataDirsApart 12264265454781452595
-axiom encoding.json.Marshal.wp_proof 9974667096114911751
 axiom etcd_dist.pbAlarmRequestT_reg 1645397944828746436
 axiom etcd_dist.pbAlarmResponseT_reg 3990240633437712146
 axiom etcd_dist.pbDefragmentRequestT_reg 6309780460287985853
@@ -133,8 +132,8 @@ axiom fmt.Sscanf.implOk 11943292000790109661
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom goose_adequacy_start 15823962743124818454
-axiom grpc.ClientConn.Invoke.wp_proof 401283879025651907
-axiom grpc.ClientConn.NewStream.wp_proof 4370636414175579680
+axiom grpc.ClientConn.Invoke.wp_proof 17932450857757085249
+axiom grpc.ClientConn.NewStream.wp_proof 5109100130101005466
 axiom grpc.Server.Serve.wp_proof 14354366055172512975
 axiom grpc.WithKeepaliveParams.wp_proof 3991991151607945493
 axiom grpcCliPI_preface 8398850085999165189
@@ -185,7 +184,7 @@ axiom labels.LabelSelectorAsSelector.implOk 5632883824795583616
 axiom labels.reqsValid 9108706694665027454
 axiom leasehttp.ClientDo.implOk 4659560664117553649
 axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
-axiom membership.RaftCluster.String.implOk 16893399730653334544
+axiom membership.RaftCluster.String.implOk 7959926429421058160
 axiom meta.SetList.implOk_objList 9289636551630037730
 axiom metrics.NewEtcdMetricsTracker.implOk 13829064310854150926
 axiom metrics.OperationLatencyTracker.Record.implOk 2846014092780483992
@@ -205,18 +204,28 @@ axiom pbAuthRoleAddRequestT_reg 8520900907821040180
 axiom pbAuthRoleAddResponseT_reg 5206969451912089902
 axiom pbAuthRoleDeleteRequestT_reg 12833916584100063000
 axiom pbAuthRoleDeleteResponseT_reg 13066120531687215219
+axiom pbAuthRoleGetRequestT_reg 1435463921874344313
+axiom pbAuthRoleGetResponseT_reg 15181300809451528691
 axiom pbAuthRoleGrantPermissionRequestT_reg 17602082544169584989
 axiom pbAuthRoleGrantPermissionResponseT_reg 10705283729944551849
+axiom pbAuthRoleListRequestT_reg 11155140677717318775
+axiom pbAuthRoleListResponseT_reg 11596583302889925552
 axiom pbAuthRoleRevokePermissionRequestT_reg 13247149498006261402
 axiom pbAuthRoleRevokePermissionResponseT_reg 15069031131512614000
+axiom pbAuthStatusRequestT_reg 266671682600685168
+axiom pbAuthStatusResponseT_reg 7739052764464239411
 axiom pbAuthUserAddRequestT_reg 18028890361676713809
 axiom pbAuthUserAddResponseT_reg 17165033598435268061
 axiom pbAuthUserChangePasswordRequestT_reg 12876168381565548302
 axiom pbAuthUserChangePasswordResponseT_reg 10629965732840605406
 axiom pbAuthUserDeleteRequestT_reg 4297749828284279796
 axiom pbAuthUserDeleteResponseT_reg 6011447442508688852
+axiom pbAuthUserGetRequestT_reg 860844562748472300
+axiom pbAuthUserGetResponseT_reg 14255860246229323350
 axiom pbAuthUserGrantRoleRequestT_reg 7890139918857983917
 axiom pbAuthUserGrantRoleResponseT_reg 482309433445580234
+axiom pbAuthUserListRequestT_reg 5475152237201057704
+axiom pbAuthUserListResponseT_reg 1025548686576705131
 axiom pbAuthUserRevokeRoleRequestT_reg 4067957010807807537
 axiom pbAuthUserRevokeRoleResponseT_reg 11661744427694648954
 axiom pbAuthenticateRequestT_reg 12876605510699822821
@@ -243,7 +252,7 @@ axiom pbStringValueRT_repReg 14540562640815308740
 axiom pbStringValueST_repReg 2953156185523705157
 axiom pbStringValueST_reqReg 300267207319182426
 axiom pbStringValueT_reqReg 11464589301866510295
-axiom pbTxnRequestT_reg 5459842887022239002
+axiom pbTxnRequestT_reg 16077184248443960001
 axiom pbTxnResponseT_reg 1762389727721305260
 axiom probing.NewHandler.implOk 12577937698013809339
 axiom probing.NewProber.implOk 4917377101031939423
@@ -296,9 +305,9 @@ axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 1670551392025689941
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 7515816131988535067
 axiom snap.Snapshotter.SaveDBFrom.implOk 2843780110358453859
-axiom storage.NewBackendQuota.wp_proof 420175503309720355
-axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 6794272667027360973
-axiom streamKeyFromCtx.implOk 13152797269179844090
+axiom storage.NewBackendQuota.wp_proof 6423563713792855597
+axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 3588932718687572277
+axiom streamKeyFromCtx.implOk 3319114723799509777
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
 axiom time.Time.Format.implOkBroken 15260306610824272553
@@ -309,14 +318,14 @@ axiom tracing.Span.End.implOk 2165501765544262579
 axiom tracing.Start.implOk 4985454044508198116
 axiom transport.NewTimeoutTransport.implOk 6930342132296555228
 axiom transportErrEtcdTree_okP 12996622198390268771
-axiom txn.WarnOfExpensiveRequest.implOk 14293687935083939468
-axiom txn.WarnOfFailedRequest.implOk 4744257647445804558
-axiom txnRequestStringer.String.implOk 2762153426158527316
+axiom txn.WarnOfExpensiveRequest.implOk 12964121344598631769
+axiom txn.WarnOfFailedRequest.implOk 13653465420402750563
+axiom txnRequestStringer.String.implOk 2651989279566411066
 axiom types.NewURLs.implOk 1051303207176556324
 axiom utilruntime.HandleCrashWithLogger.implOk 12288886137990176242
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 14878839303654300679
+axiom v3rpc.logUnaryRequestStats.implOk 9493447119278945857
 axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
@@ -339,7 +348,6 @@ opaque Perennial.encoding.gob.init.«1».impl
 opaque Perennial.encoding.gob.init.«2».impl
 opaque Perennial.encoding.gob.wireBytes
 opaque Perennial.encoding.gob.wireFits
-opaque Perennial.encoding.json.tokJson
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.despreston.go_craq.StdLogger
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl

@@ -2,7 +2,7 @@
 # The checks a branch passes before it lands on `lean`, in one run (the ones CI runs, plus the
 # trust base's and every generator's): the full build, every generated Link.lean, the trust base
 # and every collection, the axiom-tok gate, the translations (and the examples' go.mod pins), the generated
-# initializers, the issues' front matter, the bounds, auth-mode and client-port mediation checks, the unknown-fields writers' check, the packages' imports and the import tiers. Prints one line per check and exits 1 if any fails.
+# initializers, the issues' front matter, the bounds, auth-mode and client-port mediation checks, the unknown-fields writers' check, the wire trees' fields, the packages' imports and the import tiers. Prints one line per check and exits 1 if any fails.
 #
 #   etc/gates.sh                     in a checkout whose .lake/packages holds the pinned Perennial
 #   LAKE_PACKAGES=.lake/manifest-stdinit.json PERENNIAL_CHECKOUT=/shared/perennial-std-init \
@@ -305,6 +305,14 @@ if python3 etc/gen-pbschema.py --check > "$tmp/pbschemagen.log" 2>&1; then
 else
   echo "gen-pbschema: FAILED"; tail -10 "$tmp/pbschemagen.log"; fail=1
 fi
+# the hand-written wire trees (`VTree`s, proto/Store.lean) have the fields of the generated Go structs,
+# by name, order and type (etc/pbtree-check.py, about 5 s; it fails on a tree it cannot parse). The
+# trees listed in etc/pbtree-known.txt differ, leaving fields out (notes/axiom-review/wire-trees-trace.md); the list only shrinks
+if python3 etc/pbtree-check.py --check > "$tmp/pbtree.log" 2>&1; then
+  echo "$(tail -1 "$tmp/pbtree.log")"
+else
+  echo "pbtree-check: FAILED"; tail -30 "$tmp/pbtree.log"; fail=1
+fi
 # every axiom returning holding an RWMutex reader slot charges a token (begin-tok; reads the sources,
 # and the Go sources in .lake/goose that goose.py above clones: so after it, in this section)
 python3 etc/reader-slot-check.py || fail=1
@@ -453,6 +461,8 @@ fi
 (cd models && GOWORK=off gotest -race -tags netmodel -run '^TestJSONReads' ./internal/jsonpkgtest/) \
   >> "$tmp/nm.log" 2>&1 || nmfail 'models jsonpkgtest TestJSONReads -race'
 python3 examples/models/jsonetcd/jsonmodel_forks.py >> "$tmp/nm.log" 2>&1 || nmfail 'python3 examples/models/jsonetcd/jsonmodel_forks.py'
+# (the k8s module's roots, project k8s-apiserver: the continue token, at its own apiserver pin)
+python3 examples/models/jsonetcd/jsonmodel_forks.py --module examples/k8s/etcd3 >> "$tmp/nm.log" 2>&1 || nmfail 'python3 examples/models/jsonetcd/jsonmodel_forks.py --module examples/k8s/etcd3'
 # (swiftpaxos-plain, craq-plain, epaxos-plain, gryff-plain, hraft-plain, 2026-12-01) net/rpc codecs of the
 # plain examples (the kits' are kitgen's `codecs`; hraft's driver and its traced deployment: until
 # 2026-12-01 kit hraft's `codecs`)

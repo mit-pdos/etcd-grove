@@ -46,7 +46,7 @@ theorem aaGrant.wp_proof
     (wp_RGP : Auth_RoleGrantPermission_dist.specO (GF := GF) (hG := hG)) :
     aaGrant.spec (GF := GF) (hG := hG) := by
   intro π _ _ _ root a0 V Γ cfg γR γp γf newRole k Lc hAs hauth hlog hk1 hk2
-  wp_start as ⟨Hlt, #Hu, #Hms, #Honce, Hs⟩
+  wp_start as ⟨Hlt, #Hu, #Hms, Hs⟩
   ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   ihave ⟨%ap, #Hac⟩ := authClientAt_of_userCli root a0 V cfg Γ $$ [Hu Hms]
@@ -74,7 +74,6 @@ theorem aaGrant.wp_proof
       · iframe #
         isplitr
         · ipureintro; decide
-        iright
         iapply (aaUpd_at Γ γR k _ _ (by rw [hk2]; rfl)) $$ Hau
       (try wp_auto)
       iapply HΦ
@@ -126,7 +125,6 @@ theorem aaGrant.wp_proof
       · iframe #
         isplitr
         · ipureintro; decide
-        iright
         iapply (aaUpd_at Γ γR k _ _ (by rw [hk1'])) $$ Hau
       (try wp_auto)
       iapply HΦ
@@ -170,7 +168,6 @@ theorem aaGrant.wp_proof
       · iframe #
         isplitr
         · ipureintro; decide
-        iright
         iapply (aaUpd_at Γ γR (k + 1) _ _ (by rw [hk2]; rfl)) $$ Hau
       (try wp_auto)
       iapply HΦ

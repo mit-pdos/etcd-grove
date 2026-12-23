@@ -120,4 +120,7 @@ require (
 	k8s.io/apimachinery v0.0.0-20261021173754-0b7d352f711c
 	k8s.io/apiserver v0.0.0-20261021221356-9c4ec15b8038
 	k8s.io/component-base v0.0.0-20261018214756-cd2c1afd246a
+	models.lab v0.0.0-00010101000000-000000000000
 )
+
+replace models.lab => ../../models

@@ -103,7 +103,7 @@ abbrev MainLogger.serveStepC [π : NetProtoGS] (K : Bool) (γl : GName) (lg : Lo
     (lm : lease.Mode) (Γ : DistView) : Prop :=
   ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF), kvCongr ρ.rd.kv Γ.kv →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
-        zapLoggerOk lg ∗ etcdstart.memberUpLK K s ρ E₀ lg γn idm lm γl ∗
+        zapLoggerOk lg ∗ etcdstart.memberUpLK K s ρ E₀ lg γn idm lm γl true ∗
         -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
         kvWlIs Γ.kv none ∗
         etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm }}
@@ -283,7 +283,7 @@ theorem MainLogger.wp_proofRunC
   (try wp_auto)
   -- `s.Start()`
   wp_apply (wp_Start_builtLK wp_Start K srv ρ E₀ lg γn idm (2 ^ 48 - 1) true HrbN lm γl Hrb48) $$ [Hmb Htok]
-    as Hup
+    as ⟨Hup, -⟩
   · isplitl [Hmb]
     · iexact Hmb
     iexact Htok

@@ -865,8 +865,13 @@ EXTRA_IMPORTS["--etcdapi"] = EXTRA_IMPORTS.get("--etcdapi", []) + ["Net.Proof.ne
 EXTS["--etcdapi"] = "[HasExt Net.netExt]"
 PKG_ASMS["--etcdapi"] = "[π : Net.NetProtoGS] [package_sem_net : net.Assumptions] [eg : EtcdGrove.bbolt_etcdapi.EtcdapiGS] [σ : Net.NetSlotGS]"
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
+# (#102 item 5) the auth queries' entry contract (`=server_query_entry_on`, a callee of `applyEntryNormal`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.QueryEntryLinked"]
 # (#102 item 7, 2026-12-22) the encoding/json model's `Marshal`/`Unmarshal` (`=` callees)
 EXTRA_IMPORTS["--naming"] = ["Proof.encoding.json.Results"]
+# (the continue token's `json.Marshal`, storage.EncodeContinue)
+EXTRA_IMPORTS["--k8s-etcd3"] = EXTRA_IMPORTS.get("--k8s-etcd3", []) + [
+    "Proof.encoding.json.Results", "Net.Proof.models_lab.jsoncodec.Linked"]
 # (m1-adv, 2026-12-11) `netutil.stringsToURLs`' `url.Parse` (`=_root_.Perennial.net.url.Parse.wp`)
 EXTRA_IMPORTS["--server"] += ["Proof.net.url.Results"]
 # The lessor reads time through the linked clock primitives.

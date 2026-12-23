@@ -59,7 +59,7 @@ theorem Serve_dist.kvWriteC2_law_holds [HasExt reflectExt] : Serve_dist.kvWriteC
   · iframe #
     ipureintro; exact Hany
   ihave #H1' := grpcRunOkMd_mono _ _ _ _ _ (fun md o Φ Ψe =>
-    (client.etcdPutSpecM_true (srvTLSId s) E ρ cid mid md o Φ Ψe).trans
+    (client.etcdPutSpecM_ofWhy (srvTLSId s) E ρ cid mid md o Φ Ψe).trans
       (client.etcdPutSpecMWl_none true (srvTLSId s) E ρ cid mid md o Φ Ψe)) $$ H1
   ihave #H3' := grpcRunOkMd_mono _ _ _ _ _ (fun md o Φ Ψe =>
     (client.etcdDeleteSpecM_true (srvTLSId s) E ρ cid mid md o Φ Ψe).trans

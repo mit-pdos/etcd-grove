@@ -66156,6 +66156,41 @@ both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
 
+### 2026-12-22, #102 item 5: the auth queries' store reads and their entry contract (branch `d4-authq-p2/2026-12-22`)
+
+`UserGet`, `UserList`, `RoleGet`, `RoleList` and `AuthStatus` through the apply thread with auth on. No existing spec was
+false; each was too weak, or asked for more than its caller has. Go lines are `server/auth/store.go`'s unless named.
+
+- **`authStore.RoleGet.spec`, `roleGetOut`, `authQueryIs`.** The spec took the whole write contract (`authWR`), which the
+  apply thread has only under the admin gate, gave the write resource back at some other flag and cached state, and left open
+  what `root` answers and whether the permissions can be frozen. Go: `GetRole` is a read transaction
+  (`schema/auth_roles.go:29-34`); the reply for `root` is `&rootPerm`, else the stored permissions (661-674). Now over
+  `authWRxU` (the read transactions alone) at the caller's own values; each permission a frozen message (`EtcdPb.permRoC`);
+  for `root` exactly `rootPermC`. The role must exist for `root` too: `GetRole` comes first and an absent role is
+  `ErrRoleNotFound` (664-667). A cluster can have auth on with no role `root` (`AuthEnable`, 284-291, asks only that the user
+  `root` have it; `UserGrantRole`, 554-559, does not look `root` up), so `∃ r, st.roles !! role = some r` stays.
+- **`authInit`** gains `rootPermOk`: the package variable `rootPerm` (44) holds `rootPermC`, frozen. Without it nothing says
+  what `RoleGet` answers for `root`. Proved by the generated initializer.
+- **`authStore.RoleList.spec`, `authStore.HasRole.spec`.** The same loss of the caller's flag, cached state and backend, and
+  a write contract at the default `RbA`. Both take the batch lock (`GetAllRoles`, `schema/auth_roles.go:40-45`; `HasRole`'s
+  read of the user) and write nothing. Now over `authWRxB` at the caller's values and any `RbA`.
+- **`authBackend.GetRole.spec`** gives the decoded message whole (`roleOutDX`, for `roleOutD`), which `RoleGet` freezes into
+  its reply; `roleOutD` drops the messages' `state`.
+- **`authGetUserOk`** (`authWRxU`, `authGetUserAt`) held `GetUser` alone; now also `GetRole` and `GetAllUsers`, read
+  transactions too, so available at any installed backend predicate and with the admin gate closed. The name is unchanged.
+- **`authWAtHook`** gains a last clause: at any installed predicate, a batch transaction that only reads (`RbA` false). The
+  crash writer installs a predicate of its own, where the first clause (at `True`) does not apply, and `RoleList` and
+  `RoleGet`'s check (`apply/auth.go`, `HasRole`) run there. One projection law per clause (`authWAtHook_write`, ...).
+- **`queryEntryOn.spec`** (new): `adminEntryOn.spec`'s counterpart for the queries, giving `authQueryAr` at the auth state the
+  entry met. The gate and the read lent to the hook are asked only of the two queries that may take the batch lock.
+
+**Decision.** `rootPermOk` in `authInit`: approved by the coordinator. The definitions the 16 changed axioms reach: approved by coordinator E,
+#102 7969361095.
+
+**Open improvements**, not done: a contract for reads under the batch lock in place of `RbA := False`; one general clause of
+`authWAtHook` for its first and last; one name for the read transactions' triples (`authReadTxReads`), shared by
+`authBackendReads` and `authGetUserOk`; an error arm of `authQueryAr` and `queryOut` that says why (a refused principal or an
+absent object).
 ### 2026-12-22, #101, `grpcDecOk` is for one call, and a stream's receive token ends at a non-EOF error
 
 - **Spec and defect.** `grpcDecOk` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) was persistent: a unary handler could
@@ -66228,6 +66263,38 @@ assumption that the proxy metrics register successfully.
   (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
   request it makes, so it serves the single-process and the distributed watch.
 
+### 2026-12-22, #102 items 1 and 2, range forwarding and snapshot delivery
+
+`RangeRequestToOp` always supplies a sort option. In particular, asking
+for ascending key order causes `WithSort` to update the order captured in
+the closure. Thread its resource through all three passes of `OpGet`.
+The spec returns the actual operation with that sort normalization.
+`rangeForward` compares the two serialized requests using the server's
+validation and result predicates. It applies to requests sent on to a
+member. A cache hit still needs a separate argument.
+
+The maintenance handler stops reading when it has sent the size reported
+by the snapshot. The reader can have the final bytes before `Write`
+returns, and the handler ignores the result of `WriteTo`. The old
+success-only image guarantee cannot justify that stopping condition.
+
+`io.CopyN.specIf` supplies the section-byte relation at the start of every
+write. `Tx.WriteTo.specExact` supplies an image proof when the offered
+prefix reaches the measured size. `Tx.Size.specExact` keeps a share of the
+same metadata for comparing measurements across goroutines. The old
+caller interfaces remain available. The pipe must still establish that
+the bytes read form a prefix of the bytes offered and return the reader's
+snapshot share before the writer closes the snapshot.
+
+`backend.snapOpenQ_measure` splits the open snapshot before the fork.
+Both halves name one size and transaction bound, so either goroutine
+can start first. The linked `snapshot.wp_SizeExact` and
+`snapshot.wp_WriteToExact` return the corresponding open shares.
+Since the writer calls `snap.Close()` before `pw.Close()`, waiting for
+EOF to hand the reader's share back would be too late. The pipe should
+transfer that share on the first read acknowledgement. An early EOF can
+[leave the loop running](../../nonissues/etcd-maintenance-snapshot-short-read.md)
+without reaching the handler's success path.
 ### 2026-12-22, #102 item 5, a gRPC message model's `send` must hold the message
 
 - **Spec and defect.** `send` of `pbAuth{Enable,UserAdd,UserGrantRole,RoleAdd,RoleGrantPermission}Response`
@@ -66241,3 +66308,73 @@ assumption that the proxy metrics register successfully.
   (`pbMsg`). `apply.adminRespRo` also says that the reply has no unknown fields (`apply.topUfNil`). New gate:
   `etc/send-check.py`.
 - **Decision.** The repair was assigned by #102's lead; whoever lands it gets the rows approved.
+
+### 2026-12-23, #102 item 1, proxy transaction conversion
+
+The three proxy converters used the server apply predicates. Those ask for
+a put size-cache invariant, a key length bound and a nil or nonempty range
+end. The proxy reads the request fields and uses the length of the range
+end. It neither sizes the put nor examines the slice pointer. Use the
+existing client field views `putReqAt`, `rangeReqAt` and `deleteReqAt` so
+a frozen protobuf request supplies exactly the inputs the converters need.
+These are local proved specs. The client and server specs are unchanged.
+
+The proxy visits both branches recursively and calls `FromCompare` before
+`OpTxn` clones the comparisons again. Use `compareFrozenAt` for this
+first clone and `opTAtC false` for the result. The induction index counts
+available levels of nested transactions. It imposes no fixed depth limit.
+
+The linked result `wp_TxnRequestToOp_frozen` uses the decoder's depth and
+requires a populated oneof and a valid comparison with no unknown fields
+at each occurrence. The field views use the same later credits as the
+client's transaction model. `wp_TxnRequestToOp_do` additionally supplies
+`opFullAt` and `client.opTxnIs` for the current-revision fragment with
+canonical sort orders and supported ignore flags. The caller still owes
+the commit update and the client connection.
+
+### 2026-12-23, #102 item 2, the measured snapshot pipe
+
+A reader can stop at the advertised size before the final Write returns.
+Waiting for a clean EOF to certify the bytes would miss this case. Use
+`io.PipeExact` to prove the reader's prefix guarantee at each copy, before
+the acknowledgement. The writer lends the slice over wrCh and gets it
+back over rdCh. A reader that calls Size deposits its open share before
+reading or closing. The first acknowledgement or observation of done
+lets the writer take that share once. The writer needs it to close the
+snapshot before closing the pipe.
+
+The linked constructor, read, write and close proofs use Go's translated
+pipe bodies. They leave the older general-purpose pipe specification
+unchanged. `backend.SnapshotPipe` connects them to Size, WriteTo and
+ReadFull. The buffer premise is at most 32 KiB, matching the constant
+in maintenance.go. A short transfer or an early close need not deliver
+an image. The guarantee is conditional on the bytes reaching the measured
+size, even if the writer later reports an error.
+
+### 2026-12-23, #102 item 4, constructing Lock and Election services
+
+The new specs for `NewLockServer` and `NewElectionServer` keep the client
+address in the returned interface. The proofs dispatch Lock, Unlock,
+Campaign, Resign, Leader and Proclaim through those interfaces with the
+existing method preconditions. Both services use the same client fields.
+
+Given the lease contract, `electionClientOk_of_new` obtains the context,
+logger and concrete KV and Watcher addresses from the network client's
+constructor result. It leaves the caller to prove the KV, transaction,
+delete and range watch contracts for every prefix on those objects.
+The service constructors alone do not establish these contracts.
+The session and authentication requirements stay unchanged.
+
+### 2026-12-22, `grpc.ClientConn.NewStream` and `Invoke` cover connections on which grpc panics
+
+- **Spec and defect.** The connection predicate `grpcConnCore` (`Proof/google_golang_org/grpc/InvDial.lean`), a premise of both
+  axioms, says nothing of the client's two buffer sizes, and nothing of its per-RPC credentials when there are two or more. The
+  axioms promise no panic on such connections.
+- **Evidence.** grpc-go v1.84.0 panics with `WithWriteBufferSize(math.MaxInt)`, with `WithReadBufferSize(math.MaxInt)`, and with
+  credentials that panic (`examples/axiomcx/newstream`, `TestOutsideNewClient`). No proof reaches such a connection: only
+  `grpc.NewClient` makes the predicate, its options set neither size, and it asks for the contract of every credential.
+- **Change.** `connDialFactsOk` also says that both sizes are grpc's default, 32768 bytes. With two or more credentials
+  `grpcConnCore` keeps the contract of each (`perRPCCredsOk`). `dialOptsDefault`, the result of `defaultDialOptions`, also gives the
+  two sizes; that function is translated and its spec proved. Both axioms claim less. No client's spec changes, and no program of
+  this repository or etcd at `7231ab3594c` sets either size, outside the counterexamples.
+- **Decision.** Asked for by the lead of the d4 work, 2026-12-22. The two rows wait for coordinator E.

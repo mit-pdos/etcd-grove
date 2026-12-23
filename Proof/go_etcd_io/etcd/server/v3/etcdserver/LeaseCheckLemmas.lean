@@ -131,7 +131,7 @@ theorem authErrVarIs_not_leaseNotFound (err : GoInterface) (e : GoInterfaceOk) :
   subst He1
   ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hap
-  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #AUC⟩
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #AUC, -⟩
   ihave Hli : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hlp
   icases Hli with ⟨-, -, -, -, -, -, -, #CLNF, -⟩

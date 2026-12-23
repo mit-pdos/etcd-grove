@@ -91,7 +91,7 @@ theorem authKVRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     (P : IProp GF) [Persistent P]
     (hW : P ⊢ memberWV (srvTLSId s) (memberView Γ γa) mid')
     (hR : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
-      P ∗ grpcRunOkMd mh srv ics (client.etcdRangeSpecOn (srvTLSId s) E ρ.rd cid mid') ⊢
+      P ∗ grpcRunOkMd mh srv ics (client.etcdRangeSpecOnWhy (srvTLSId s) E ρ.rd cid mid') ⊢
         grpcRunOkMd (Req := pbRangeRequest) (Rep := pbRangeResponse) mh srv ics (etcdRangeSpecVOn Γ mid))
     (hT : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
       P ∗ grpcRunOkMd mh srv ics (client.etcdTxnSpecOn (srvTLSId s) E ρ ρ.rd cid mid') ⊢
@@ -120,20 +120,20 @@ theorem authKVRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   · iapply hW; iexact HP
   imodintro
   iunfold authKVRuns
-  ihave HpOn := grpcRunOkMd_mono _ _ _ _ (client.etcdPutSpecOn T E ρ cid mid')
+  ihave HpOn := grpcRunOkMd_mono _ _ _ _ (client.etcdPutSpecOnWhy T E ρ cid mid')
     (by
       intro md o Φ Ψ
       refine .trans ?_ (client.etcdPutSpecMWl_none true T E ρ cid mid' md o Φ Ψ)
-      exact client.etcdPutSpecM_true T E ρ cid mid' md o Φ Ψ) $$ Hp
+      exact client.etcdPutSpecM_ofWhy T E ρ cid mid' md o Φ Ψ) $$ Hp
   isplitl [HpOn]
   · iapply (grpcRunOkMd_reply (Req := pbPutRequest) (Rep := pbPutResponse) _ _ _
-      (memberWV T (memberView Γ γa) mid') (client.etcdPutSpecOn T E ρ cid mid') (etcdPutSpecVOn Γ) false
+      (memberWV T (memberView Γ γa) mid') (client.etcdPutSpecOnWhy T E ρ cid mid') (etcdPutSpecVOn Γ) true
       (etcdPutSpecVOn_M hrb T E ρ cid mid' (memberView Γ γa) hM hk hh hr))
     iframe Hw HpOn
-  ihave HrOn := grpcRunOkMd_mono _ _ _ _ (client.etcdRangeSpecOn T E ρ.rd cid mid')
+  ihave HrOn := grpcRunOkMd_mono _ _ _ _ (client.etcdRangeSpecOnWhy T E ρ.rd cid mid')
     (by
       intro md o Φ Ψ
-      exact client.etcdRangeSpecM_true T E ρ.rd cid mid' md o Φ Ψ) $$ Hr
+      exact client.etcdRangeSpecM_ofWhy T E ρ.rd cid mid' md o Φ Ψ) $$ Hr
   isplitl [HrOn]
   · iapply hR
     iframe HP HrOn

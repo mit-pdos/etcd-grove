@@ -91,7 +91,7 @@ theorem writerLink_lbRead (γil : GName) (γ : ApplyNames) (γr : ReadNames) (γ
 theorem ilModel_keepsRestE (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (m : EntryModel) (hk : keepsRestE m) :
     ilModel γr k0 (A ++ [m]) = ilModel γr k0 A := by
   obtain ⟨ht, hd, rq, hdec, h1, h2, h3, h4, h5⟩ := hk
-  exact noRestChange γr k0 A m rq ht hd hdec ⟨h1, h2, h3, h4, h5⟩
+  exact noRestChangeE γr k0 A m rq ht hd hdec ⟨h1, h2, h3, h4, h5⟩
 
 /-- (2026-12-14, #92 7705547907) **The lease-primary claim put at the installed writer's link**: `srvLink_lpPut`
 inside the writer link (the rest link untouched; the state does not move). -/
@@ -432,7 +432,7 @@ theorem EtcdServer.wp_applyEntryNormalWriterPart (γil : GName) :
     EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is
     v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes
     zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds
-    mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
+    mvcc.api.mvccApi_mvccState_reachable_law_holds server_query_entry_on apply_auth_query_laws _ _
     (writerNormalOps γil) (writerClusterOps γil)
     (fun γ s i γr γw E k0 A m hp hi hlt hlen ht hd => skip_nodata_writer γil γ s i γr γw E k0 A m hp hi hlt hlen ht hd)
     (hcmp := normalCmpOps_plain (writerNormalOps γil) (ciKitOk_default _))
@@ -448,7 +448,7 @@ theorem EtcdServer.wp_applyEntryNormalWriterBoot (γil : GName) :
     EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is
     v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes
     zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds
-    mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
+    mvcc.api.mvccApi_mvccState_reachable_law_holds server_query_entry_on apply_auth_query_laws _ _
     (writerNormalOpsBoot γil) (writerClusterOpsBoot γil)
     (fun γ s i γr γw E _ A m hp hi hlt hlen ht hd =>
       skip_nodata_writer γil γ s i γr γw E γr.raft.raft.boot.length A m hp hi hlt hlen ht hd)
@@ -466,7 +466,7 @@ theorem EtcdServer.wp_applyEntryNormalWriterBootOpt (γil : GName) (qo : Option 
     EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is
     v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes
     zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds
-    mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
+    mvcc.api.mvccApi_mvccState_reachable_law_holds server_query_entry_on apply_auth_query_laws _ _
     (writerNormalOpsBootOpt γil qo) (writerClusterOpsBootOpt γil qo W)
     (fun γ s i γr γw E _ A m hp hi hlt hlen ht hd =>
       skip_nodata_writerOpt γil qo γ s i γr γw E γr.raft.raft.boot.length A m hp hi hlt hlen ht hd)
@@ -498,7 +498,7 @@ theorem EtcdServer.wp_applyEntryNormalCrBootOpt [HasExt reflectExt] (γil : GNam
     EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is
     v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes
     zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds
-    mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
+    mvcc.api.mvccApi_mvccState_reachable_law_holds server_query_entry_on apply_auth_query_laws _ _
     (writerNormalOpsCrBootOpt γil qo) (writerClusterOpsCrBootOpt γil qo W)
     (fun γ s i γr γw E _ A m hp hi hlt hlen ht hd =>
       skip_nodata_crOpt γil qo γ s i γr γw E γr.raft.raft.boot.length A m hp hi hlt hlen ht hd)

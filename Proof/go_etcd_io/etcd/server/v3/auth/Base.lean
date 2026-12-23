@@ -23,6 +23,8 @@ public import Code.google_golang_org.grpc.metadata
 public import GeneratedProof.google_golang_org.grpc.metadata
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Proof.go_etcd_io.etcd.pkg.v3.adt.Base
+public import Proof.go_etcd_io.etcd.api.v3.authpb.PbOwnFreeze
+public import Proof.go_etcd_io.etcd.server.v3.auth.Model
 public import Perennial.Proof.sync
 public import Perennial.Proof.sync.RWMutexGuard
 public import Perennial.Proof.strings
@@ -46,6 +48,9 @@ noncomputable section
 namespace Perennial
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+
+/-- A wire permission as a message's content, with no unknown fields. -/
+def EtcdGrove.auth.permCOf (w : EtcdGrove.auth.PermW) : EtcdGrove.EtcdPb.PermC := ⟨w.ty, w.key, w.rangeEnd, []⟩
 
 section init
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -176,6 +181,44 @@ theorem authErrMsgs_ne_of (m : GoString) (h : m ∉ authErrTexts) :
   rw [← authErrMsgs_snd, ← heq]
   exact List.mem_map_of_mem hp
 
+/-- **`rootPerm`** (`store.go:44`: the permission `RoleGet` answers for the role `root`): a frozen protobuf message with the
+declared fields its initializer writes (`auth.rootPermC`: `READWRITE` on every key, as its range end `"\x00"` is
+open-ended) and no unknown fields.
+
+What the fact leaves out: the message's hidden `state` and `sizeCache`, which may change when gRPC marshals a reply that
+points to it (`RoleGet` appends `&rootPerm`, `store.go:669`); `permRoC` keeps those cells in protobuf's invariant (`pbMsg`)
+and says nothing of their values.
+
+In Go, a holder of the reply in the same process could write the declared fields through the pointer. The in-process route
+is `v3client.New`, whose `Auth` client calls the server's `AuthServer` directly (`adapter.AuthServerToAuthClient`); a call
+of its `RoleGet` for `root` gets `&rootPerm` itself. No verified code writes it (the reply is handed out read-only), and
+etcd's own code has no other use of `rootPerm`. -/
+def rootPermOk : IProp GF :=
+  EtcdGrove.EtcdPb.permRoC (globalAddr rootPerm) (EtcdGrove.auth.permCOf EtcdGrove.auth.rootPermC)
+
+instance rootPermOk_persistent : Persistent (rootPermOk (GF := GF)) := by unfold rootPermOk; infer_instance
+
+/-- `rootPerm` as its initializer leaves it, frozen. -/
+theorem rootPermOk_alloc (E : CoPset) (st : google_golang_org.protobuf.internal.impl.MessageState) (k re : GoSlice)
+    (sc : w32) :
+    globalAddr rootPerm ↦ ({
+      state' := st, PermType' := W32 2, Key' := k, RangeEnd' := re, unknownFields' := slice.nil,
+      sizeCache' := sc } : go_etcd_io.etcd.api.v3.authpb.Permission) ∗
+    k ↦* ([] : List w8) ∗ re ↦* [W8 0] ⊢ |={E}=> rootPermOk (GF := GF) := by
+  have hf : EtcdGrove.EtcdPb.permOwnC (GF := GF) (globalAddr rootPerm) (EtcdGrove.auth.permCOf EtcdGrove.auth.rootPermC) ⊢ |={E}=> EtcdGrove.EtcdPb.permRoC (globalAddr rootPerm) (EtcdGrove.auth.permCOf EtcdGrove.auth.rootPermC) :=
+    EtcdGrove.EtcdPb.permOwnC_freeze (GF := GF) (globalAddr rootPerm) (EtcdGrove.auth.permCOf EtcdGrove.auth.rootPermC) E
+  have hi := EtcdGrove.EtcdPb.permOwnC_intro (GF := GF) (globalAddr rootPerm)
+    ({ state' := st, PermType' := W32 2, Key' := k, RangeEnd' := re, unknownFields' := slice.nil,
+       sizeCache' := sc } : go_etcd_io.etcd.api.v3.authpb.Permission) (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
+    [] [W8 0] [] (EtcdGrove.ufWire_nil _)
+  replace hi : _ ⊢ EtcdGrove.EtcdPb.permOwnC (GF := GF) (globalAddr rootPerm) (EtcdGrove.auth.permCOf EtcdGrove.auth.rootPermC) := hi
+  iintro ⟨Hl, Hk, Hr⟩
+  unfold rootPermOk
+  iapply hf
+  iapply hi
+  iframe Hl Hk Hr
+  iapply ownSlice_nil
+
 /-- The auth package's facts: its error variables the request side returns (`authErrVar`), and
 `rpctypes`' token keys (fixed read-only strings). -/
 abbrev authInit : IProp GF :=
@@ -200,7 +243,9 @@ abbrev authInit : IProp GF :=
     -- the token provider's constructor's error (the auth plan's E2g, 2026-10-25), appended
     authErrVar ErrInvalidAuthOpts ∗
     -- the error variables' message cells (the auth plan's E3i, 2026-10-27), appended
-    EtcdGrove.errVarCells authErrMsgs)
+    EtcdGrove.errVarCells authErrMsgs ∗
+    -- (#102 item 5, 2026-12-22) `rootPerm`, which `RoleGet` answers for the role `root`, appended
+    rootPermOk)
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth :=
   define_is_pkg_init authInit

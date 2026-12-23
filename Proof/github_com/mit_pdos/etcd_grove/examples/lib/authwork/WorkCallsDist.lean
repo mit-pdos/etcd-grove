@@ -232,7 +232,7 @@ theorem work_putD (wp_Put : KV_PutOn_dist.spec (GF := GF) (hG := hG)) [NetProtoG
     ipureintro; exact hsz
   iapply HΦ
   iframe Hlt
-  icases Hout with (⟨%Herr, %m, %σ, -, %HQ, -⟩ | %Herr)
+  icases Hout with (⟨%Herr, %m, %σ, -, %HQ, -⟩ | ⟨%Herr, -⟩)
   · ipureintro; intro _; exact HQ
   · ipureintro; intro h; exact absurd h Herr.1
 
@@ -344,7 +344,7 @@ theorem work_getD (wp_Get : KV_GetOn_dist.spec (GF := GF) (hG := hG)) [NetProtoG
       ileft
       ipureintro; rfl
     ipureintro; exact hsz
-  icases Hout with (⟨%Herr, %m, %σ, #Hm, -, %Hs, Hck⟩ | %Herr)
+  icases Hout with (⟨%Herr, %m, %σ, #Hm, -, %Hs, Hck⟩ | ⟨%Herr, -⟩)
   · imod (readCheckedD_granted [a] Γ γR who (principalOf cfg) Lset γz hs r _ hadm hst (akPrin_user hP) ⊤
       (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ HkvI Hfz Hck with %Hg
     imodintro

@@ -10,7 +10,7 @@ public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
 public import Proof.go_etcd_io.etcd.client.v3.AuthIface
-public import Proof.go_etcd_io.etcd.client.v3.InvOnce
+public import Proof.go_etcd_io.etcd.client.v3.InvRefund
 
 @[expose] public section
 
@@ -54,7 +54,7 @@ theorem etcdserverpb.authClient.UserAdd.wp_proof
   simp only [pbAuthUserAddRequestT, pbAuthUserAddResponseT] at hI
   rw [show (pbAuthUserAddRequest (GF := GF)).ty = etcdserverpb.AuthUserAddRequest.ty from rfl,
     show (pbAuthUserAddResponse (GF := GF)).ty = etcdserverpb.AuthUserAddResponse.ty from rfl] at hI
-  ihave Hpre' := adminReqPre_scalar_app (GF := GF) conn addr [sm] vs _ Hsms $$ Hpre
+  ihave Hpre' := adminReqPre_scalar_app (GF := GF) [sm] vs _ Hsms $$ Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe

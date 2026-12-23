@@ -2680,9 +2680,13 @@ instance appliedMono_persistent (γr : ReadNames) : Persistent (appliedMono (GF 
 the log applied through an index `i` of the cluster's committed log (`committedAtLeast γr i`: the
 raft loop raised the committed index past the entry before the apply thread applied it), and the
 applied logs grow with the index (`appliedMono`). A linearizable read at `i` (`readLogOk γr i`)
-reads a log that extends `log`. -/
+reads a log that extends `log`. (#102 item 6, 2026-12-22) The index is past the cluster's bootstrap log: the
+entry is a client's or a monitor's request, a normal entry, and the bootstrap entries, all conf changes, are
+the first of the raft log. So by the time the write's waiter runs, the server has applied the bootstrap log
+(`appliedWit_boot`). -/
 def appliedWit (γr : ReadNames) (log : mvcc.Log) : IProp GF :=
-  iprop(∃ i : w64, committedAtLeast γr i ∗ appliedLogAt γr i log ∗ appliedMono γr)
+  iprop(∃ i : w64, committedAtLeast γr i ∗ appliedLogAt γr i log ∗ appliedMono γr ∗
+    ⌜γr.raft.raft.boot.length < uint.nat i⌝)
 
 instance appliedWit_persistent (γr : ReadNames) (log : mvcc.Log) :
     Persistent (appliedWit (GF := GF) γr log) := by
@@ -4216,7 +4220,7 @@ theorem authErrVarIs_ne_keyNotFound (e kn : GoInterface) (hne : e ≠ GoInterfac
   subst He
   ihave #Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pa
-  icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
+  icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC, -⟩
   obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 (authErrVarNames_sub Hg.1)
   ihave #Cg := EtcdGrove.errVarCells_mem hmem $$ HAC
   iapply errVarCell_val_ne _ _ _ _ (fun h => go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _

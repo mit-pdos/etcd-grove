@@ -83,7 +83,7 @@ theorem absent.wp_proof
       iapply sortNamesIf_false
     ipureintro
     exact ⟨⟨by simp [opGetPanics, opFold, OpFull.newOp, OpModel.zero], rfl, rfl⟩, hsz⟩
-  icases Hout with (⟨%Herr, %m, %σ, Hm, #HQσ, %Hs, -⟩ | %Herr)
+  icases Hout with (⟨%Herr, %m, %σ, Hm, #HQσ, %Hs, -⟩ | ⟨%Herr, -⟩)
   rotate_left
   · (try wp_auto)
     wp_apply Hecancel

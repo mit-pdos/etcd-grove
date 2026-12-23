@@ -647,7 +647,11 @@ end wps
 
 /-- **`bs` is a wire encoding of the `*ty` message stored as `t`** (opaque, no law; phase 7 S2, O7):
 protobuf-go v1.36's `proto.Marshal` (grpc's codec) of a `*ty` that `storeInto ty l t` wrote may return
-`bs`, and `proto.Unmarshal(bs)` into a zero `*ty` writes what `storeInto ty l t` writes. Trusted text
+`bs`, and `proto.Unmarshal(bs)` into a zero `*ty` writes a message with the fields that `t` holds. A
+model's tree (`ProtoMsg.tree`) holds only the fields its model describes, and a real message may carry
+others: etcd's six auth replies have a `Header`, which their trees leave out
+(`notes/axiom-review/wire-trees-trace.md`). So this must not become a law of exact decoding ("the decoded
+store is `storeInto ty l t`'s") at those trees: it would be false of them. Trusted text
 (`notes/audit.md`); nothing in S2's interface uses it (the protocols that do, `grpcCliP`/`grpcSrvP`,
 are a library no address uses until S2 proves the transport). -/
 opaque protoEncodes [GooseExts] (ty : go.GoType) (t : VTree) (bs : List w8) : Prop
