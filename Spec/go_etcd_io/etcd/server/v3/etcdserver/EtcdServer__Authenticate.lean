@@ -8,6 +8,8 @@ Lean-first (no Rocq counterpart); C1's A4 (2026-10-31, `notes/c1-plan.md`).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateRequestWire
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReqSize
 public import Proof.go_opentelemetry_io.otel.trace.Defs
 public import Proof.context.ReqKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminOn
@@ -57,7 +59,9 @@ round's `CheckPassword`); on an error, `ErrAuthNotEnabled` only with auth off at
 (S2) and which error (`authnErrIs`: the read index's, an auth error variable's, the proposal's).
 (#101 item 6, 2026-12-21) For a caller's read-index bound `c`, on success and on `ErrAuthNotEnabled` the login was
 good (`auth.loginOk`) at a state no older than the committed log through `c` left (`loginFloorIf`): the read
-index comes before the check. -/
+index comes before the check.
+(Landing B1 of #91, 2026-12-23) The request's encoding is below `EtcdPb.reqSizeMax`, a real restriction on in-process
+callers, whose docstring says what it excludes (no request that arrives through gRPC). -/
 abbrev EtcdServer.Authenticate.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γa : auth.AuthNames)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ast : GoInterfaceOk)
@@ -71,7 +75,8 @@ abbrev EtcdServer.Authenticate.spec : Prop :=
       context.startTimeOk ctx ∗
       ⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthenticateRequest go!"Name" r ↦□ name ∗
       structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ pw ∗
-      srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD }}
+      srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD ∗
+      ⌜EtcdPb.authenticateReqSize ⟨name, pw, []⟩ < EtcdPb.reqSizeMax⌝ }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Authenticate"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);

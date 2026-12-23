@@ -592,13 +592,15 @@ reader slot (`enabledRd`), given back; its error is one of the package's (`ErrAu
 reads the latest state's, `b0`; `authenticated` says only that some recorded state is enabled.) (D67, 2026-12-13) With
 the no-write continuation: the caller's `Pre` alone, given back (no hook run, no close: ledger, "D67 4b+3c: the mode
 is the request restriction `au`"). (zeldovich-4, codex-1 #92 7688440732) Over `authWRxU`: of the backend's
-contract only `GetUser` (`authGetUserOk`), so that the apply thread's `Authenticate` needs no write contract. -/
+contract only `GetUser` (`authGetUserOk`), so that the apply thread's `Authenticate` needs no write contract.
+Every stored user's name is a bbolt key (`userKeysOk`; landing B1 of #91, 2026-12-23), as in `spec`. -/
 abbrev auth.authStore.Authenticate.specTB : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (T : IProp GF)
     (hs : List AuthState) (Pre : IProp GF) (ctx : GoInterface) (username password : GoString)
     (b0 : Bool) (sc0 : AuthState) (be : AuthBackend),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      enabledRd st M ∗ authOwn M hs ∗ authWRxU st M T b0 sc0 be ∗ Pre ∗ authnCtx M ctx username }}
+      enabledRd st M ∗ authOwn M hs ∗ authWRxU st M T b0 sc0 be ∗ Pre ∗ authnCtx M ctx username ∗
+      ⌜userKeysOk M hs⌝ }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"Authenticate"))
       (Val #ctx)) (Val #username)) (Val #password))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); Pre ∗ enabledRd st M ∗

@@ -150,7 +150,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
     □ (∀ (hs : List auth.AuthState) (Pre : IProp GF) (ctx : GoInterface)
         (name pw : GoString),
       {{ ⌜M.isOn = true⌝ ∗ RD ∗ auth.authOwn M hs ∗ X hs ∗ W ∗ Pre ∗
-          auth.authnCtx M ctx name }}
+          auth.authnCtx M ctx name ∗ ⌜auth.userKeysOk M hs⌝ }}
         (App (App (App (Val #(methods ai.ty go!"Authenticate" ai.v)) (Val #ctx)) (Val #name))
           (Val #pw))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); Pre ∗ RD ∗
@@ -823,7 +823,7 @@ theorem isAuthStepsX_of_authInvTB
     iexact Hout
   -- (C1's A2) `Authenticate`: the store's `specTB`, which keeps the backend and the halves
   isplitr
-  · iintro !> %hs %Pre %ctx %name %pw %Φ !> ⟨%Hon, HRD, Ho, HX, ⟨⟨%be, ⟨⟨Hbe, #Hok⟩, HT⟩, #HΨ⟩, HA⟩, Hcs, Hctx⟩ HΦ
+  · iintro !> %hs %Pre %ctx %name %pw %Φ !> ⟨%Hon, HRD, Ho, HX, ⟨⟨%be, ⟨⟨Hbe, #Hok⟩, HT⟩, #HΨ⟩, HA⟩, Hcs, Hctx, %Hkeys⟩ HΦ
     ihave #Hgu := auth.authGetUserOk_of_wbackendOk be M P f T Wb _ _ $$ Hok
     iunfold auth.authRd at HRD
     icases HRD with ⟨Hen, HRD'⟩
@@ -832,7 +832,7 @@ theorem isAuthStepsX_of_authInvTB
     ihave HWR : auth.authWRxU st M T b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxU; iframe; iframe #
     iapply (hAuthn st R M T hs Pre ctx name pw b0 sc0 be) $$ [Hen Ho HWR Hcs Hctx]
-    · iframe; iframe #
+    · iframe; iframe #; ipureintro; exact Hkeys
     iintro !> %resp %err ⟨HPP, Hen, Ho, HWR, Hau, #He⟩
     iunfold auth.authWRxU at HWR
     icases HWR with ⟨⟨Hbe, -⟩, HT, Hfl, -, Hca, -⟩
@@ -1092,7 +1092,7 @@ theorem isAuthStepsX_of_authInvTBU
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %ctx %name %pw %Φ !> ⟨%Hon, HRD, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hcs, Hctx⟩ HΦ
+  · iintro !> %hs %Pre %ctx %name %pw %Φ !> ⟨%Hon, HRD, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hcs, Hctx, %Hkeys⟩ HΦ
     ihave #Hgu := Hgu $$ %be HΨ
     iunfold auth.authRd at HRD
     icases HRD with ⟨Hen, HRD'⟩
@@ -1101,7 +1101,7 @@ theorem isAuthStepsX_of_authInvTBU
     ihave HWR : auth.authWRxU st M T b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxU; iframe; iframe #
     iapply (hAuthn st R M T hs Pre ctx name pw b0 sc0 be) $$ [Hen Ho HWR Hcs Hctx]
-    · iframe; iframe #
+    · iframe; iframe #; ipureintro; exact Hkeys
     iintro !> %resp %err ⟨HPP, Hen, Ho, HWR, Hau, #He⟩
     iunfold auth.authWRxU at HWR
     icases HWR with ⟨⟨Hbe, -⟩, HT, Hfl, -, Hca, -⟩
@@ -1762,13 +1762,14 @@ def authnOut (γa : auth.AuthNames) (name : GoString) (resp : Loc) (err : GoInte
 (`auth.tokFresh`), the prefix one the provider makes (`auth.tokPrefixOk`, 2026-10-30), `x` positive
 (`1 ≤ x`: after the bootstrap conf change, P1 of #84 part 2 authnPos, 2026-12-08); the
 authority, `X` and `W` back as they were (it writes nothing), the result `authnOut`. (D67, 2026-12-13) At any read
-`BLf` the caller's contract lends the hook (the KV arm's `bkRd` included): the hook is not run. -/
+`BLf` the caller's contract lends the hook (the KV arm's `bkRd` included): the hook is not run. Every stored user's
+name a bbolt key (`auth.userKeysOk`, from the fuel; landing B1 of #91, 2026-12-23). -/
 abbrev applierV3backend.Authenticate.specX : Prop :=
   ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (am : AuthenticateModel) (x : w64)
     (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF),
-    E.authMode = .on γa → auth.tokPrefixOk am.simpleToken → 1 ≤ uint.Z x →
+    E.authMode = .on γa → auth.tokPrefixOk am.simpleToken → 1 ≤ uint.Z x → auth.userKeysOk E.authMode hs →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ authenticateIs r am ∗
         ciSplitAt E Pre x ∗ auth.tokFresh γa (auth.simpleTok am.simpleToken x) am.name ∗
@@ -2211,7 +2212,7 @@ theorem applierV3backend.Authenticate.wp_proofSpecX
     (hWV : context.WithValue.spec (GF := GF) (hG := hG))
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.Authenticate.specX (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W p r log Pre Q Post info hs am x BLf hM hpre hx1
+  intro G E Ch γa X W p r log Pre Q Post info hs am x BLf hM hpre hx1 hkeys
   wp_start as ⟨#Hb, #Hs, #Hr, #HSplit, Hfr, Ho, HX, HW, Htt, Hpre⟩
   iunfold apply.mPre at Hpre
   icases Hpre with ⟨⟨%cr, Hsw⟩, Hll, HRD, Hres, %B, Hbk, Htk, #Hhook, Htie, Hcs⟩
@@ -2296,7 +2297,7 @@ theorem applierV3backend.Authenticate.wp_proofSpecX
   rw [Hai]
   wp_apply HA $$ %hs %Pre %(GoInterface.ok c2') %am.name %am.password
       [$HRD $Ho $HX $HW $HPre $Hctx] as %resp %err ⟨HPP, HRD, Ho, HX, HW, Hau, #He⟩
-  · ipureintro; rw [hM]; rfl
+  · ipureintro; exact ⟨by rw [hM]; rfl, hkeys⟩
   ihave HPP : iprop(Post ∨ Pre) $$ [HPP]
   · iright; iexact HPP
   ihave #HeI : applyErrIs err $$ []
