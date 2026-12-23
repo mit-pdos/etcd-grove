@@ -25,7 +25,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- `us.StringSlice()` through a pointer `p` to the `URLs` value `sl` (read at any fraction, kept), the
+/-- `us.StringSlice()` on the `URLs` value `sl` (read at any fraction, kept), the
 URLs read-only (`sl ↦*□ us`): a fresh slice of as many strings, the string of a URL of only the scheme
 `http` and a plain host (`http.urlRootPlain`) being `http://` and the host. -/
 abbrev types.URLs.StringSlicePlain.spec : Prop :=
