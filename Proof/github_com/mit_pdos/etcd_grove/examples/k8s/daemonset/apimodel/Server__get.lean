@@ -67,7 +67,7 @@ theorem Server.get.wp_proof
   iNamed Hcfg
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  wp_apply wp_chance $$ [$Hsrv] as %b %Hb
+  wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b %Hb
   cases b
   · wp_auto
     wp_apply wp_Lock $$ [$Hmu] as ⟨Hown, Hinv⟩

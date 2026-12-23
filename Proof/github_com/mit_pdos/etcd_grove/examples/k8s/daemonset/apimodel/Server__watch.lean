@@ -130,7 +130,7 @@ theorem Server.watch.wp_proof
         have hns : ¬ (lo.LabelSelector' ≠ go!"" ∨ lo.FieldSelector' ≠ go!"" ∨
             lo.SendInitialEvents'.isSome) := by
           rw [← Hlo.1, ← Hlo.2.1, hsie]; simp_all
-        wp_apply wp_chance $$ [$Hsrv] as %b %Hb
+        wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b %Hb
         cases b
         · (try wp_auto)
           wp_apply chan.wp_make1 (V := k8s_io.apimachinery.pkg.watch.Event) as %ch %γc ⟨#Hch, %_, Hoc⟩
@@ -954,7 +954,7 @@ theorem Server.watch.wp_proof
                 wp_if_destruct
                 · -- an old version: expired if flagged
                   have hlt := Hif
-                  wp_apply wp_chance $$ [$Hsrv] as %b2 %Hb2
+                  wp_apply wp_chance $$ [$Hpkg $Hsrv] as %b2 %Hb2
                   cases b2
                   · (try wp_auto)
                     ihave Hxs := (BigSepL2.bigSepL2_nil (PROP := IProp GF) (Φ := fun _ x o => objAt (GF := GF) x (DFrac.own 1) o)).2 $$ []
