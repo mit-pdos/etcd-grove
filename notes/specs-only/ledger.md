@@ -66821,3 +66821,20 @@ and partial names, and error-free filesystem calls. The two stream model
 lookups are explicit parameters. No registry or workload has changed.
 The length test and a zero final remaining count together imply an accepted
 restore input. The length test alone cannot certify the last response.
+
+### 2026-12-23, #102 item 2, saveWALAndSnap in offline restore
+
+Proved the translated method for a single new voter with peer URLs and
+at most one MiB of encoded member data, error-free filesystem calls and
+fresh WAL and temporary directory names. The offline Create rule starts
+with the empty directory CreateDirAll just created. The ordinary server
+rule expects that directory to be absent, so the proof uses the owned
+file directly while the restore process is its only writer.
+
+The two loops produce the member JSON and AddNode entry. The entry,
+hard state and snapshot fit in the initial segment. The successful
+postcondition gives the rewritten membership, the returned hard state
+at term and commit one and the exact durable WAL prefix after both
+deferred closes. It does not yet link the inode to a recovery lookup,
+constrain the suffix or cover a crash during restore. The server WAL
+specification is unchanged.
