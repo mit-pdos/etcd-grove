@@ -1,6 +1,7 @@
 # NewProber and the two methods used by Transport.Stop and removePeer.
-translate = ["!*", "ErrNotFound", "ErrExist", "α", "NewProber", "prober.Remove", "prober.RemoveAll"]
-imports = ["!*", "time", "errors", "sync", "net/http"]
+translate = ["!*", "ErrNotFound", "ErrExist", "α", "NewProber", "prober.Remove", "prober.RemoveAll",
+  "Health.JSONModelMarshal", "jenc_Health", "jenc_p0_time_Time", "jencValue", "jsonDepthErr"]
+imports = ["!*", "time", "errors", "sync", "net/http", "models.lab/jsoncodec"]
 translate_types = true
 
 # The handler and its method are still covered by NewHandler.implOk.

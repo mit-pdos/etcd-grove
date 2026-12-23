@@ -786,6 +786,7 @@ PROJECTS = [
         + ["go.etcd.io/etcd/api/v3/version.Versions"]
         # (#102 item 9, 2026-12-22) `NewHealthHandler`'s `json.Marshal(h)` of a `Health` (two strings), as `Versions`
         + ["go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp.Health"]
+        + ["github.com/xiang90/probing.Health"]
         # (cluster-writers, 2026-12-08) `MustSaveDowngradeToBackend`'s `json.Marshal(downgrade)` of a
         # `*version.DowngradeInfo` (the server's), the `Versions` precedent
         + ["go.etcd.io/etcd/server/v3/etcdserver/version.DowngradeInfo"]
@@ -3744,8 +3745,8 @@ def writable_module_copies(proj, src, env, tmp, paths):
     `ConfState`, walpb.Snapshot's field, in project etcd; translated by project raft) or of a module
     it takes from the module cache (genproto's `status.Status`) are still needed to type-check the
     methods that call them; so are the JSONModel methods of a type of such a module (apiserver's
-    `continueToken`, project k8s-apiserver). The copy is the module's files, unchanged: what goose
-    reads of it is the same."""
+    `continueToken`, project k8s-apiserver). The Go sources are unchanged. For pre-module probing,
+    the copy also needs a local module manifest for the generated methods."""
     cache = subprocess.run(["go", "env", "GOMODCACHE"], cwd=src, env=env, check=True,
                            capture_output=True, text=True).stdout.strip()
     r = subprocess.run(["go", "list", "-f", "{{.Module.Path}} {{.Module.Dir}}"] + paths, cwd=src,
@@ -3766,6 +3767,11 @@ def writable_module_copies(proj, src, env, tmp, paths):
                 for f in fs:
                     if not os.path.islink(os.path.join(dp, f)):
                         os.chmod(os.path.join(dp, f), 0o644)
+            # The pinned probing predates modules. A local replace requires go.mod,
+            # and jsongen uses the Go 1.18 spelling `any`. Only edit the scratch copy.
+            if m == "github.com/xiang90/probing" and not os.path.exists(os.path.join(cp, "go.mod")):
+                with open(os.path.join(cp, "go.mod"), "x") as f:
+                    f.write(f"module {m}\n\ngo 1.18\n")
         if env.get("GOWORK"):
             with open(env["GOWORK"]) as f:
                 if re.search(r"^\s*replace\s+" + re.escape(m) + r"\s", f.read(), re.M):
