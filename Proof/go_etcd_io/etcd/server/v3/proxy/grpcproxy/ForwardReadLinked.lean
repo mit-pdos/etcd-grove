@@ -90,7 +90,7 @@ theorem wp_Get_routes (api : Loc) (addr : GoString)
     (hser : (rangeWireOf (opGetModel key gs)).base.serializable = false)
     (hsz : opSizeOk (opGetModel key gs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-       kvObjAt api [addr] ∗ metadata.outgoingCtxOkC ci ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
+       kvObjAt api [addr] ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
        optsAtRes sl gs R ∗ R ∗ sortNamesIf (opGetModel key gs).base.sortSet ∗
        isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) [addr]
          go!"/etcdserverpb.KV/Range" (proxyReadSpec γ) ∗
@@ -99,8 +99,9 @@ theorem wp_Get_routes (api : Loc) (addr : GoString)
         go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ R ∗
        rangeCallOutP (rangeStOk γ (rangeWireOf (opGetModel key gs)) Q) resp err }} := by
-  wp_start_folded as ⟨Ht, #Hobj, Hom, #Hctx, #Hce, Hopts, HR, Hsn, Hregs, Hu⟩
+  wp_start_folded as ⟨Ht, #Hobj, #Hctx, #Hce, Hopts, HR, Hsn, Hregs, Hu⟩
   icases (kvObjAt_conn api [addr]).1 $$ Hobj with ⟨%conn, #Hconn⟩
+  ihave Hom := ctxOk_outgoingC ci cd $$ Hctx
   iunfold metadata.outgoingCtxOkC at Hom
   icases Hom with ⟨%om, Hom⟩
   ihave Hpre := rangePre_routes conn om γ (opGetModel key gs) Q hser hsz $$ Hu
@@ -124,7 +125,7 @@ theorem wp_Get_routes_plain (api : Loc) (addr : GoString)
     (key : GoString) (sl : GoSlice) (Q : KVState → IProp GF)
     (hsz : opSizeOk (opGetModel key [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-       kvObjAt api [addr] ∗ metadata.outgoingCtxOkC ci ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
+       kvObjAt api [addr] ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
        optsAt sl [] ∗
        isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) [addr]
          go!"/etcdserverpb.KV/Range" (proxyReadSpec γ) ∗
@@ -136,12 +137,12 @@ theorem wp_Get_routes_plain (api : Loc) (addr : GoString)
          □ Q σ ∗ ⌜m.kvs = σ.kvs.filter (fun v => decide (v.key = key)) ∧
            m.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev⌝) ∨
          ⌜err ≠ GoInterface.nil⌝) }} := by
-  wp_start_folded as ⟨Ht, Hobj, Hom, Hctx, Hce, Hopts, Hregs, #Hu⟩
+  wp_start_folded as ⟨Ht, Hobj, Hctx, Hce, Hopts, Hregs, #Hu⟩
   have hnp : ¬ opGetPanics [] := by unfold opGetPanics opFold OpFull.newOp; simp
   ihave Hopts := optsAt_res sl [] iprop(True) $$ Hopts
   iapply (wp_Get_routes api addr γ ci cd key sl [] iprop(True) Q
-    ⟨hnp, rfl⟩ rfl hsz) $$ [Ht Hobj Hom Hctx Hce Hopts Hregs]
-  · iframe Hpkg Ht Hobj Hom Hctx Hce Hopts Hregs
+    ⟨hnp, rfl⟩ rfl hsz) $$ [Ht Hobj Hctx Hce Hopts Hregs]
+  · iframe Hpkg Ht Hobj Hctx Hce Hopts Hregs
     isplitr
     · rw [show (opGetModel key []).base.sortSet = false from rfl]
       iapply sortNamesIf_false

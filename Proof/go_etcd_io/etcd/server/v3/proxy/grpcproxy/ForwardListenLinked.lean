@@ -4,7 +4,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.ForwardReadTableLinked
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.ForwardRegisterLinked
-public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.ForwardServerLinked
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.server.Link
 public import Proof.net.ListenProto
 public import Net.Proof.net.Listen
 
@@ -78,7 +78,7 @@ theorem wp_Serve_proxy [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
     {{ (err : GoInterface), RET #err; True }} := by
   iintro %Φ ⟨#Hp, Hcalls, Hnew, Hl, Ha⟩ HΦ
   ihave Htok := proxyReadToken p gs api members γ wl lis addr hfit $$ [$Hp $Hcalls $Hnew $Hl $Ha]
-  iapply (grpc.Server.Serve.wp_proof gs lis addr (proxyReadSvc γ)) $$ [Htok] HΦ
+  iapply (wp_Serve gs lis addr (proxyReadSvc γ)) $$ [Htok] HΦ
   iframe Htok
   iPkgInit
 

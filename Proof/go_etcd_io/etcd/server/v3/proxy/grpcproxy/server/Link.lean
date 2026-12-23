@@ -2,7 +2,6 @@
 unary KV table after registration. Transport uses the existing Serve law. -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.ServeLinked
 public import Proof.google_golang_org.grpc.NewServer
 public import Proof.google_golang_org.grpc.chainUnaryInterceptors
 public import Proof.google_golang_org.grpc.chainStreamInterceptors
@@ -40,20 +39,13 @@ theorem wp_NewServer :
   · iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).mpr
     iempintro
 
-/-- Serve consumes the token for this particular proxy, listener and address.
-The token records which methods, if any, have a no-refusal guarantee. -/
+/-- The serving thread spends the right to serve its own table. -/
 theorem wp_Serve [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    [ThreadBoundLe GF (2 ^ 30)] (p gs : Loc) (lis : GoInterface) (addr : GoString)
-    (nr : GoString → Bool := fun _ => false) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗
-       grpcServeTok gs lis addr (grpcStartSvc [] (kvRegs p) etcdTys [] nr) }}
+    [ThreadBoundLe GF (2 ^ 30)] (gs : Loc) (lis : GoInterface) (addr : GoString) (svc : GrpcSvc GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ grpcServeTok gs lis addr svc }}
       (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"Serve"))
         (Val #lis))
-    {{ (err : GoInterface), RET #err; True }} := by
-  iintro %Φ ⟨#Hpkg, Htok⟩ HΦ
-  iapply (grpc.Server.Serve.wp_proof gs lis addr (grpcStartSvc [] (kvRegs p) etcdTys [] nr))
-    $$ [Htok] HΦ
-  iframe
-  all_goals iframe #
+    {{ (err : GoInterface), RET #err; True }} :=
+  grpc.Server.Serve.wp_proof gs lis addr svc
 
 end Perennial.EtcdGrove.grpcproxy
