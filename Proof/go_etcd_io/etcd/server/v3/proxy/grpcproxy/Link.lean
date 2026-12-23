@@ -1,6 +1,8 @@
-/- Link the proxy's request converters to the actual client option and operation builders. -/
+/- Link the proxy converters and write handlers to the client builders and response accessors. -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy__Put
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy__DeleteRange
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.DelRequestToOp
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.PutRequestToOp
 public import Proof.go_etcd_io.etcd.client.v3.Link
@@ -43,6 +45,12 @@ theorem wp_DelRequestToOp : DelRequestToOp.spec (GF := GF) (hG := hG) :=
 theorem wp_PutRequestToOp : PutRequestToOp.spec (GF := GF) (hG := hG) :=
   PutRequestToOp.wp_proof WithLease.wp_proof WithIgnoreValue.wp_proof WithIgnoreLease.wp_proof
     WithPrevKV.wp_proof client.v3.wp_OpPut
+
+theorem kvProxy.wp_Put : kvProxy.Put.spec (GF := GF) (hG := hG) :=
+  kvProxy.Put.wp_proof wp_PutRequestToOp client.v3.OpResponse.wp_Put
+
+theorem kvProxy.wp_DeleteRange : kvProxy.DeleteRange.spec (GF := GF) (hG := hG) :=
+  kvProxy.DeleteRange.wp_proof wp_DelRequestToOp client.v3.OpResponse.wp_Del
 
 theorem wp_RangeRequestToOp : RangeRequestToOp.spec (GF := GF) (hG := hG) :=
   RangeRequestToOp.wp_proof WithRange.wp_proof WithRev.wp_proof WithLimit.wp_proof

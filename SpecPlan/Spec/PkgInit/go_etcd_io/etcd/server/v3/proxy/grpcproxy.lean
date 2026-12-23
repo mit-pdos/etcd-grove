@@ -9,7 +9,9 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3
 public import Perennial.Proof.sync.Base
 public import SpecPlan.Spec.PkgInit.go_uber_org.zap
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb
+public import SpecPlan.Spec.PkgInit.github_com.prometheus.client_golang.prometheus
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage.mvcc
 
 @[expose] public section
