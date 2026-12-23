@@ -45,7 +45,7 @@ theorem RestoreInput.wp_makeReadRewind (s : RestoreInput D T digest file)
     (src : Loc) (fd : w64) (path : GoString) (r : OsFd) (off : w64)
     (qm qb : DFrac) (m : OsMeta) (bs : List ByteG)
     (hfd : 0 ≤ fd.toInt) (hrd : r.readable = true)
-    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file) (hfit : file.length ≤ 0xffffffff000)
+    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file)
     (ho : off = W64 ((file.length - 32 : Nat) : Int)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ osInv (GF := GF) ∗
        os.ownFile src fd path (DFrac.own 1) ∗ os.ownOff src off ∗ osFd fd (DFrac.own 1) r ∗
@@ -58,7 +58,7 @@ theorem RestoreInput.wp_makeReadRewind (s : RestoreInput D T digest file)
   iapply HΨ
   iunfold readSourceAt
   iintro %Φ HΦ
-  wp_apply (s.wp_readTrailerExact src fd path r sl qm qb m bs off hfd hrd hbs he hfit ho)
+  wp_apply (s.wp_readTrailerExact src fd path r sl qm qb m bs off hfd hrd hbs he ho)
     $$ [Hs Ho Hsl Hfd Hm Hb] as %n %err ⟨Hs, Hfd, Hm, Hb, Herr, %k, %hk, Ho, Hsl⟩
   · iframe; iframe #
   iapply HΦ
@@ -95,7 +95,7 @@ theorem RestoreInput.wp_seekReadRewind (s : RestoreInput D T digest file)
     (src : Loc) (fd : w64) (path : GoString) (r : OsFd) (o : w64)
     (qm qb : DFrac) (m : OsMeta) (bs : List ByteG)
     (hfd : 0 ≤ fd.toInt) (hrd : r.readable = true)
-    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file) (hfit : file.length ≤ 0xffffffff000) :
+    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ osInv (GF := GF) ∗
        os.ownFile src fd path (DFrac.own 1) ∗ os.ownOff src o ∗ osFd fd (DFrac.own 1) r ∗
        osMeta r.ino qm m ∗ osBytes r.ino 0 qb bs }}
@@ -112,7 +112,7 @@ theorem RestoreInput.wp_seekReadRewind (s : RestoreInput D T digest file)
   have hl := congrArg List.length he
   simp only [List.length_map] at hl
   iintro %Φ ⟨#Hio, #Hinv, Hs, Ho, Hfd, Hm, Hb⟩ HΦ
-  wp_apply (s.wp_seekTrailer src fd path r o qm m hfd (hbs.symm.trans hl) hfit)
+  wp_apply (s.wp_seekTrailer src fd path r o qm m hfd (hbs.symm.trans hl))
     $$ [Hs Ho Hfd Hm] as %off %err ⟨Hs, Hfd, Hm, Hr⟩
   · iframe Hinv Hs Ho Hfd Hm
   iapply HΦ
@@ -122,7 +122,7 @@ theorem RestoreInput.wp_seekReadRewind (s : RestoreInput D T digest file)
   iright
   iframe %herr
   iintro %Ψ HΨ
-  iapply (s.wp_makeReadRewind src fd path r off qm qb m bs hfd hrd hbs he hfit herr.2)
+  iapply (s.wp_makeReadRewind src fd path r off qm qb m bs hfd hrd hbs he herr.2)
     $$ [Hs Ho Hfd Hm Hb] HΨ
   iframe; iframe #
 
