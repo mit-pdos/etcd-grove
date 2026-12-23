@@ -54,7 +54,8 @@ theorem EtcdServer.LeaseRevoke.wp_proof
   iunfold leaseRevokeReqRO at Hreq
   icases Hreq with ⟨%cr, #HrF, %hcr⟩
   obtain ⟨cid, cuf⟩ := cr
-  obtain rfl : id = cid := hcr.symm
+  obtain ⟨hcid, hsz⟩ := hcr
+  obtain rfl : id = cid := hcid.symm
   ihave #HrF' := HrF
   iunfold EtcdPb.leaseRevokeReqRoC at HrF'
   iunfold EtcdPb.leaseRevokeReqCells at HrF'
@@ -131,7 +132,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       unfold rqSmall at hs; rw [Hk] at hs; exact hs
     exact (apply.rqOk_leaseRevoke _ _ _ Hk).2 ⟨hlm, Hrk, hput.1, hput.2⟩
   ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with leaseRevoke := some ⟨id, cuf⟩ } _ rq
-    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl $$ [«$a1»]
+    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl (by irr_size hsz) $$ [«$a1»]
   · iframe «$a1»
     isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
     simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]

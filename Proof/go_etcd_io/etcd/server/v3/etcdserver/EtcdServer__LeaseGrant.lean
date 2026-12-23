@@ -110,7 +110,7 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
   obtain ⟨hlg, hrev⟩ := hg
   iunfold leaseGrantReqOwn at Hreq
   icases Hreq with ⟨%c0, Hreq, %hc0⟩
-  obtain ⟨rfl, rfl⟩ := hc0
+  obtain ⟨rfl, rfl, hsz⟩ := hc0
   iunfold EtcdPb.leaseGrantReqOwnC at Hreq
   iunfold EtcdPb.leaseGrantReqOwnAt at Hreq
   iunfold EtcdPb.leaseGrantReqOwnV at Hreq
@@ -258,7 +258,15 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
   imod EtcdPb.leaseGrantReq_freeze r { vr with ID' := i } dur cuf hvu ⊤ $$ [Hreq HLU] with #HrF
   · iframe Hreq HLU
   ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with leaseGrant := some ⟨vr.TTL', i, cuf⟩ } _ rq
-    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl $$ [«$a1»]
+    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl (by
+      -- the id chosen when the request's is `0` adds at most 11 bytes
+      have hv : varintSize (uint.nat i) ≤ 9 + 1 :=
+        varintSize_le_of_lt128 9 _ (Nat.lt_of_lt_of_le (BitVec.isLt i) (by decide))
+      irr_size (show EtcdPb.leaseGrantReqSize ⟨vr.TTL', i, cuf⟩ < 2 ^ 48 - 2 ^ 20 + 2 ^ 10 by
+        unfold EtcdPb.leaseGrantReqSize EtcdPb.reqSizeMax at *
+        dsimp only at *
+        by_cases h1 : vr.TTL' = 0 <;> by_cases h2 : vr.ID' = 0 <;> by_cases h3 : i = 0 <;>
+          simp only [h1, h2, h3, ite_true, ite_false] at hsz ⊢ <;> omega)) $$ [«$a1»]
   · iframe «$a1»
     isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
     simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]

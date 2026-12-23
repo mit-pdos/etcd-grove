@@ -29,10 +29,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem EtcdServer.RoleDelete.wp_proof : EtcdServer.RoleDelete.spec (GF := GF) (hG := hG) := by
   intro s ctx r role P Q
   wp_start as ⟨⟨%cr, #Hr, %hcr⟩, HP, #Hraft⟩
-  obtain rfl := hcr
+  obtain ⟨rfl, hsz⟩ := hcr
   (try wp_auto)
   ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with authRoleDelete := some cr } _ _
-    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl $$ [«$a1»]
+    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl (by irr_size hsz) $$ [«$a1»]
   · iframe «$a1»
     isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
     simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]

@@ -4,6 +4,7 @@ counterpart; #101 item 6, 2026-12-21, as `EtcdServer__UserAdd.lean`).
 -/
 module
 
+public import Proof.encoding.base64.EncLen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserChangePassword
 public import Spec.golang_org.x.crypto.bcrypt.GenerateFromPassword
@@ -40,9 +41,10 @@ theorem EtcdServer.UserChangePassword.wp_proof
   icases Hreq with ⟨%sc0, %vr, Hreq, ⟨⟨%dur, HU⟩, %hvr⟩, -⟩
   obtain ⟨cn, cp, ch, cuf⟩ := c0
   obtain ⟨vst, vn, vp, vh, vus, vsc⟩ := vr
-  obtain ⟨hc1, hc2, hc3⟩ := hc0
+  obtain ⟨hc1, hc2, hc3, hsz⟩ := hc0
   obtain ⟨hv1, hv2, hv4, hvu⟩ := hvr
   simp only at hc1 hc2 hc3 hv1 hv2 hv4 hvu
+  rw [hc1, hc2, hc3] at hsz
   have e1 : name = vn := (hv1.trans hc1).symm
   have e2 : pw = vp := (hv2.trans hc2).symm
   have e4 : hpw = vh := (hv4.trans hc3).symm
@@ -69,7 +71,7 @@ theorem EtcdServer.UserChangePassword.wp_proof
     imod EtcdPb.authUserChangePasswordReq_freeze r _ dur cuf hvu ⊤ $$ [Hreq HU] with #HrF
     · iframe Hreq HU
     ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with authUserChangePassword := some ⟨name, [], hpw, cuf⟩ } _ (irrUserChangePassword ⟨name, [], hpw⟩)
-      (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl $$ [«$a1»]
+      (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl (by irr_size hsz) $$ [«$a1»]
     · iframe «$a1»
       isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
       simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
@@ -128,7 +130,7 @@ theorem EtcdServer.UserChangePassword.wp_proof
               (errReflOk_of_valKey _ (errKeyOk_invalidCost _ hic hc).2.1)
           iunfold errMsgOk; iexact Hm
       · cases Hnil
-    icases Hor with (⟨%ei', %Hei, -⟩ | ⟨-, -, %hs, Hh, %Hhash⟩)
+    icases Hor with (⟨%ei', %Hei, -⟩ | ⟨-, -, %hs, Hh, %Hhash, %Hlen⟩)
     · cases Hei.1
     wp_auto
     wp_apply Henc $$ [$Hh] as Hh
@@ -144,7 +146,18 @@ theorem EtcdServer.UserChangePassword.wp_proof
     imod EtcdPb.authUserChangePasswordReq_freeze r _ dur cuf hvu ⊤ $$ [Hreq HU] with #HrF
     · iframe Hreq HU
     ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with authUserChangePassword := some ⟨name, [], (encoding.base64.stdEnc hs), cuf⟩ } _ (irrUserChangePassword ⟨name, [], (encoding.base64.stdEnc hs)⟩)
-      (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl $$ [«$a1»]
+      (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl (by
+        have h1 := encoding.base64.stdEnc_length_le hs
+        rw [Hlen] at h1
+        have h2 := EtcdPb.varintSize_le_nine (n := (encoding.base64.stdEnc hs).length) (by omega)
+        irr_size (show EtcdPb.authUserChangePasswordReqSize ⟨name, [], encoding.base64.stdEnc hs, cuf⟩ < 2 ^ 48 - 2 ^ 20 + 2 ^ 10 by
+          have h3 : EtcdPb.lenSize (encoding.base64.stdEnc hs) ≤ 10 + (encoding.base64.stdEnc hs).length := by
+            unfold EtcdPb.lenSize; split <;> omega
+          have h4 : EtcdPb.lenSize [] = 0 := rfl
+          unfold EtcdPb.authUserChangePasswordReqSize EtcdPb.reqSizeMax at hsz
+          unfold EtcdPb.authUserChangePasswordReqSize
+          dsimp only at hsz ⊢
+          omega)) $$ [«$a1»]
     · iframe «$a1»
       isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
       simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]

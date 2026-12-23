@@ -56,7 +56,7 @@ theorem EtcdServer.Put.wp_proof
   ihave #Hput := putReqFrozen_is _ _ $$ HputF
   iunfold putReqFrozen at HputF
   icases HputF with ⟨%cr, #HrF, %hcr⟩
-  obtain ⟨hop, hkF⟩ := hcr
+  obtain ⟨⟨hop, hkF⟩, hsz⟩ := hcr
   ihave #PkgAuth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
   · iPkgInit
   ihave #PkgErrors : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
@@ -147,7 +147,7 @@ theorem EtcdServer.Put.wp_proof
     iapply auth.ctxToken_transfer_gate ρ.kv.au ctx1 c2' tok $$ [$Hmd2 $Htok1]
   (try wp_auto)
   ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with put := some cr } _ (irrPut op)
-    ⟨nofun, fun r h => by cases h; exact hkF, nofun, nofun, nofun, nofun⟩ (by rw [← hop]; rfl) $$ [«$a1»]
+    ⟨nofun, fun r h => by cases h; exact hkF, nofun, nofun, nofun, nofun⟩ (by rw [← hop]; rfl) (by irr_size hsz) $$ [«$a1»]
   · iframe «$a1»
     isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
     simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
