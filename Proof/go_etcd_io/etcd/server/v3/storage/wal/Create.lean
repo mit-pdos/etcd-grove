@@ -94,7 +94,7 @@ segment's claim merged back, the abort), at the deferred calls; unhygienic: it n
 hypotheses. -/
 macro "create_seg_exit" : tactic => `(tactic| (
     ihave Hlks := fdLocksW_locks _ _ $$ Hlks
-    wp_apply wp_lockedClose wp_Close lf f fd _ _ $$ [Hf Hfd Hlks] as %cerr -
+    wp_apply wp_closeLocks wp_Close f fd _ _ $$ [Hf Hfd Hlks] as %cerr -
     · iframe; iframe #
     imod segClaim_back R J (walFileName 0 0) hJ (some (x0, s0, i)) hJs.2 CoPset.subseteq_top
       $$ Hsi HJr Ho with ⟨%hJ', %hJf, HJ⟩
@@ -840,9 +840,6 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     ihave #Hlt0 := Hlf
     iunfold fileutil.lockedFile at Hlt0
     iStructNamed Hlt0
-    rw [MethodUnfold.method_unfold
-      (t := go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty) (m := go!"Seek")]
-    wp_call
     try wp_auto
     have hnsz : Fs.newMeta.size ≤ 0xffffffff000 := by simp [Fs.newMeta, initMeta, newFile, OsFile.ofBytes, OsFile.ofDisk]
     have hino : (⟨i, false, true, lo, lk⟩ : OsFd).ino = i := rfl
@@ -1340,14 +1337,14 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       rw [show (createHS md i (createStream Mr md).length γt (createSeg i mS ysS).om.size ic d).inc = ic
         from rfl]
       create_named_cont wl f
-        (wp_apply wp_lockedCloseLeft wp_Close wp_CloseC lf f fd' nmf d' $$ [Hf' Hfd' Hlks'] as %cerr' -
+        (wp_apply wp_closeLeft wp_Close wp_CloseC f fd' nmf d' $$ [Hf' Hfd' Hlks'] as %cerr' -
          · iframe; iframe #
            iunfold walLockLeft; ileft; iframe)
-        (wp_apply wp_lockedCloseLeft wp_Close wp_CloseC lf f (-1 : w64) nmf ⟨0, false, false, none, none⟩ $$ [Hf']
+        (wp_apply wp_closeLeft wp_Close wp_CloseC f (-1 : w64) nmf ⟨0, false, false, none, none⟩ $$ [Hf']
            as %cerr' -
          · iframe; iframe #
            iunfold walLockLeft; iright; iframe)
-        (wp_apply wp_lockedCloseLeft wp_Close wp_CloseC lf f (-1 : w64) nmf ⟨0, false, false, none, none⟩ $$ [Hf']
+        (wp_apply wp_closeLeft wp_Close wp_CloseC f (-1 : w64) nmf ⟨0, false, false, none, none⟩ $$ [Hf']
            as %cerr' -
          · iframe; iframe #
            iunfold walLockLeft; iright; iframe)
@@ -1391,7 +1388,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       wp_apply wp_Warn lg _ _ $$ []
       · iframe #
       try wp_auto
-      wp_apply wp_lockedCloseLeft wp_Close wp_CloseC lf f fd _ _ $$ [Hll] as %cerr -
+      wp_apply wp_closeLeft wp_Close wp_CloseC f fd _ _ $$ [Hll] as %cerr -
       · iframe; iframe #
       try wp_auto
       ihave Ht := tmpDirH_any jr (tmpName nm) hT' $$ Ht
@@ -1429,7 +1426,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     wp_apply wp_Warn lg _ _ $$ []
     · iframe #
     try wp_auto
-    wp_apply wp_lockedCloseLeft wp_Close wp_CloseC lf f fd _ _ $$ [Hll] as %cerr -
+    wp_apply wp_closeLeft wp_Close wp_CloseC f fd _ _ $$ [Hll] as %cerr -
     · iframe; iframe #
     iunfold createSpR at HSpR
     icases HSpR with ⟨%hn, %ht, Hnm, Htmp, %hnt, -, -⟩
