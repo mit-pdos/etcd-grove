@@ -27,8 +27,6 @@ public import Perennial.Proof.unicode.utf8.Link
 public import Perennial.Proof.strconv.Link
 public import Perennial.Proof.math.Link
 public import Perennial.Proof.sync.Link
-public import Proof.strconv.AppendInt
-public import Proof.strconv.AppendUint
 
 @[expose] public section
 
@@ -46,9 +44,9 @@ variable [sem : go.Semantics] [package_sem : github_com.rs.zerolog.Assumptions]
 /-- **`zerolog.Hyps` holds** (a theorem, not an instance): the file header. -/
 theorem hyps_holds : Hyps GF := by
   refine ⟨⟨eventTok, ?_⟩, ParseLevel.wp_proofWarn, SetGlobalLevel.wp_proof, New.wp_proof⟩
-  refine ⟨?_, Event.Str.wp_proof unicode.utf8.wp_DecodeRuneInString, Event.Int.wp_proof unicode.utf8.wp_DecodeRuneInString EtcdGrove.strconv.AppendInt.wp_proof,
-    Event.Uint32.wp_proof unicode.utf8.wp_DecodeRuneInString EtcdGrove.strconv.AppendUint.wp_proof,
-    Event.Bool.wp_proof unicode.utf8.wp_DecodeRuneInString strconv.wp_AppendBool, 
+  refine ⟨?_, Event.Str.wp_proof unicode.utf8.wp_DecodeRuneInString, Event.Int.wp_proof unicode.utf8.wp_DecodeRuneInString strconv.wp_AppendInt,
+    Event.Uint32.wp_proof unicode.utf8.wp_DecodeRuneInString strconv.wp_AppendUint,
+    Event.Bool.wp_proof unicode.utf8.wp_DecodeRuneInString strconv.wp_AppendBool,
     Event.Float64.wp_proof unicode.utf8.wp_DecodeRuneInString math.wp_IsNaN math.wp_IsInf strconv.wp_AppendFloat,
     Event.Msg.wp_proof unicode.utf8.wp_DecodeRuneInString sync.Pool.wp_Put⟩
   have wp_Str := Event.Str.wp_proof (GF := GF) unicode.utf8.wp_DecodeRuneInString
