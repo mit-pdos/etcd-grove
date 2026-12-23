@@ -195,7 +195,7 @@ theorem auth.authStore.UserRevokeRole.wp_proofBatch
     iexists eUNF; iframe HeUNF; ipureintro; rfl
   ihave Hu' := auth.userOut_some_named _ st0 name Hif $$ Hu
   icases Hu' with ⟨%roles, %ur, %Hur, Hu⟩
-  obtain ⟨Hlook, Hurn, Hurr, Hsorted, Hunp, Hukn⟩ := Hur
+  obtain ⟨Hlook, Hurn, Hurr, Hsorted, Hunp, Hukn, Hule⟩ := Hur
   iunfold ownUser at Hu
   icases Hu with ⟨%ums, %unm, %upw, %url, %uo, %usc, Hup, #Hunm, #Hupw, #Hurl, #Huo⟩
   ihave %Hrespnn := typedPointsto_not_null _ _ _ $$ Hup

@@ -3205,7 +3205,8 @@ theorem roleOut_null (st : AuthState) (name : GoString) :
 /-- `UnsafeGetRole(name)` returned a message: the state's role. -/
 theorem roleOut_some (r : Loc) (st : AuthState) (name : GoString) (hnn : r ≠ null) :
     roleOut (GF := GF) r st name ⊢ ∃ (ps : Role) (rr : RoleRec),
-      ⌜st.roles !! name = some ps ∧ rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt⌝ ∗
+      ⌜st.roles !! name = some ps ∧ rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt ∧
+        (roleEncode rr).length ≤ bbolt.bboltEntryMax⌝ ∗
         ownRole r rr := by
   unfold roleOut
   cases h : st.roles !! name with

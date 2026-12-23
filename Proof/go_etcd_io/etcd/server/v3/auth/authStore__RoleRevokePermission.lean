@@ -203,7 +203,7 @@ theorem auth.authStore.RoleRevokePermission.wp_proofBatch
     iexists eRNF; iframe HeRNF; ipureintro; rfl
   ihave Hrole' := roleOut_some _ st0 role Hif $$ Hrole
   icases Hrole' with ⟨%ps, %rr, %Hrr, Hrole⟩
-  obtain ⟨Hlook, Hrrn, Hrrps, Hsrt0⟩ := Hrr
+  obtain ⟨Hlook, Hrrn, Hrrps, Hsrt0, Hrle⟩ := Hrr
   iunfold ownRole at Hrole
   icases Hrole with ⟨%rms, %rnm, %rkp, %pps, %rsc, Hrp, #Hrnm, #Hrkp, %Hplen, #Hperms⟩
   ihave %Hrespnn := typedPointsto_not_null _ _ _ $$ Hrp

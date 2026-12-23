@@ -27,6 +27,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.auth.Model
 public import Proof.go_etcd_io.etcd.server.v3.auth.Base
 public import Proof.google_golang_org.protobuf.proto.UfWire
+public import Spec.go_etcd_io.bbolt.Data
 
 @[expose] public section
 
@@ -409,23 +410,25 @@ theorem pwKnown_none (ur : UserRec) : pwKnown none ur := fun _ h => by cases h
 /-- What `UnsafeGetUser(name)` returns of the state `st`: nil if `st` has no such user, else a
 message holding a record of that name whose roles are the state's, sorted, and whose `NoPassword` is
 the state's (`AuthState.noPw`; nomode D3 follow-up (a), 2026-11-28) and whose password is the one the state
-knows, if any (`AuthState.pws`). -/
+knows, if any (`AuthState.pws`); its encoding is a stored value, so within bbolt's entry bound. -/
 def userOut (u : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   match st.users.lookup name with
   | none => iprop(⌜u = null⌝)
   | some roles => iprop(∃ ur : UserRec,
       ⌜ur.name = name ∧ ur.roles = roles ∧ roles.Pairwise go.GoStringLt ∧
-        ur.noPassword = st.noPw name ∧ pwKnown (st.pws !! name) ur⌝ ∗ ownUser u ur)
+        ur.noPassword = st.noPw name ∧ pwKnown (st.pws !! name) ur ∧
+        (userEncode ur).length ≤ bbolt.bboltEntryMax⌝ ∗ ownUser u ur)
 
 /-- What `UnsafeGetRole(name)` returns of the state `st`: nil if `st` has no such role, else a
 message holding a record of that name whose permissions of a known type are the state's, which are
 sorted by (key, range end) (`permLt`, strictly: distinct ranges; `RoleGrantPermission` sorts by
-`permSlice.Less`, nomode X-a1). -/
+`permSlice.Less`, nomode X-a1); its encoding within bbolt's entry bound, as `userOut`'s. -/
 def roleOut (r : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   match st.roles.lookup name with
   | none => iprop(⌜r = null⌝)
   | some ps => iprop(∃ rr : RoleRec,
-      ⌜rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt⌝ ∗ ownRole r rr)
+      ⌜rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt ∧
+        (roleEncode rr).length ≤ bbolt.bboltEntryMax⌝ ∗ ownRole r rr)
 
 /-- `userOut` with the message as `proto.Unmarshal` returns it (`ownUserX`): what a batch
 transaction's `UnsafeGetUser` returns (the auth plan's S4c). -/
@@ -434,14 +437,16 @@ def userOutX (u : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   | none => iprop(⌜u = null⌝)
   | some roles => iprop(∃ ur : UserRec,
       ⌜ur.name = name ∧ ur.roles = roles ∧ roles.Pairwise go.GoStringLt ∧
-        ur.noPassword = st.noPw name ∧ pwKnown (st.pws !! name) ur⌝ ∗ ownUserX u ur)
+        ur.noPassword = st.noPw name ∧ pwKnown (st.pws !! name) ur ∧
+        (userEncode ur).length ≤ bbolt.bboltEntryMax⌝ ∗ ownUserX u ur)
 
 /-- `roleOut` with the message as `proto.Unmarshal` returns it (`ownRoleX`). -/
 def roleOutX (r : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   match st.roles.lookup name with
   | none => iprop(⌜r = null⌝)
   | some ps => iprop(∃ rr : RoleRec,
-      ⌜rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt⌝ ∗ ownRoleX r rr)
+      ⌜rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt ∧
+        (roleEncode rr).length ≤ bbolt.bboltEntryMax⌝ ∗ ownRoleX r rr)
 
 theorem userOutX_persist (E : CoPset) (u : Loc) (st : AuthState) (name : GoString) :
     userOutX (GF := GF) u st name ⊢ |={E}=> userOut u st name := by

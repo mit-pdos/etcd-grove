@@ -311,7 +311,7 @@ theorem auth.authStore.RoleGrantPermission.wp_proofBatch
       iexists eRNF; iframe HeRNF; ipureintro; rfl
     ihave Hrl' := auth.roleOutX_some rl st0 name Hif $$ Hrl
     icases Hrl' with ⟨%ps, %rr, %Hrr, Hrm⟩
-    obtain ⟨Hlook, Hrrn, Hrrp, Hsrt0⟩ := Hrr
+    obtain ⟨Hlook, Hrrn, Hrrp, Hsrt0, Hrle⟩ := Hrr
     iunfold ownRoleX at Hrm
     icases Hrm with ⟨%rst, %rnm, %kp, %locs, %rsc, Hrp, #Hrnm, Hkp, Hkpc, %Hlocs, Hperms⟩
     ihave %Hrespnn := typedPointsto_not_null _ _ _ $$ Hrp

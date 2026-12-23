@@ -135,7 +135,7 @@ theorem auth.authStore.UserGrantRole.wp_proofBatch
   have hunn : u ≠ null := Hif
   ihave Hu' := auth.userOutX_some_named _ st0 user Hif $$ Hu
   icases Hu' with ⟨%roles, %ur, %Hur, Hu⟩
-  obtain ⟨Hlook, Hurn, Hurr, Hsorted, Hunp, Hukn⟩ := Hur
+  obtain ⟨Hlook, Hurn, Hurr, Hsorted, Hunp, Hukn, Hule⟩ := Hur
   (try wp_auto)
   obtain ⟨rn0, hrn0⟩ : ∃ x, x = rn := ⟨_, rfl⟩
   obtain ⟨rt, hrt⟩ : ∃ x : GoString, x = go!"root" := ⟨_, rfl⟩

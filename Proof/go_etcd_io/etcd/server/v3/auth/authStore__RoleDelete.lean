@@ -330,7 +330,7 @@ theorem auth.authStore.RoleDelete.wp_proofBatch
     iunfold userOut at Hu
     simp only [hlook']
     icases Hu with ⟨%ur, %Hur, Hu⟩
-    obtain ⟨Hurn, Hurr, Hsorted, Hunp, Hukn⟩ := Hur
+    obtain ⟨Hurn, Hurr, Hsorted, Hunp, Hukn, Hule⟩ := Hur
     iunfold ownUser at Hu
     icases Hu with ⟨%ums, %unm, %upw, %url, %uo, %usc, Hup, #Hunm, #Hupw, #Hurl, #Huo⟩
     ihave %Hrespnn := typedPointsto_not_null _ _ _ $$ Hup
