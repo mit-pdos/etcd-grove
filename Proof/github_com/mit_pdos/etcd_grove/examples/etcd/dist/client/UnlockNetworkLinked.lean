@@ -88,16 +88,34 @@ instance unlockResult_persistent (γ : KMNames) (key : GoString) (m : HdrM) :
   unfold unlockResult
   infer_instance
 
+/-- A successful Unlock returns a revision at least as high as any previously
+observed revision supplied by its caller, including on a no-op deletion. -/
+def unlockAfter (γ : KMNames) (key : GoString) (lo : w64) (m : HdrM) : IProp GF :=
+  iprop(⌜sint.Z lo ≤ sint.Z m.revision⌝ ∗ unlockResult γ key m)
+
+open mvcc txn in
+omit [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] in
+private theorem unlock_floor (key : GoString) (σ : KVState) (r lo : w64)
+    (hle : sint.Z lo ≤ σ.rev) (h63 : kvRevFits (σ.rev + 1))
+    (hr : r = W64 ((kvOpStep (.deleteRange (deleteWireOf (opDeleteModel key []))) σ).rev : Int)) :
+    sint.Z lo ≤ sint.Z r := by
+  have h := h63.lt
+  rw [hr]
+  simp only [kvOpStep, KVState.commit]
+  split <;> simp only [KVState.rev, List.length_append, List.length_cons, List.length_nil] at *
+    <;> word
+
 variable [HasExt reflectExt]
 variable [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.Assumptions]
 
 /-- The delete with this context and key. No option, so no panic and a one-key range. -/
 theorem unlockDeleteAt_of_km (api : Loc) (γ : KMNames) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (key : GoString) (hsize : key.length ≤ 2 ^ 28)
-    (hkeep : unlockPreserves γ key) :
+    (hkeep : unlockPreserves γ key)
+    (lo : w64) (hpos : 1 ≤ sint.Z lo) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv false ∗
-      kmInv γ ∗ kmReachedAt γ (W64 1) ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ⊢
-      unlockDeleteAt (kvIfaceOf api) ctx key (unlockResult γ key) := by
+      kmInv γ ∗ kmReachedAt γ lo ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ⊢
+      unlockDeleteAt (kvIfaceOf api) ctx key (unlockAfter γ key lo) := by
   iintro ⟨#Pc, #Hkv, #Hinv, #H1, #Hctx, #Hmd⟩
   have hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty :=
     Or.inr (by go_type_set)
@@ -109,9 +127,7 @@ theorem unlockDeleteAt_of_km (api : Loc) (γ : KMNames) (ctx : GoInterfaceOk)
   ihave #Hok := ctxOk_of_isContext ctx cs $$ [$Hctx $Hmd]
   iunfold kmReachedAt at H1
   icases H1 with ⟨%L, #HL, %H1l⟩
-  have h1 : 1 ≤ L.length := by
-    have hz : sint.Z (W64 1) = 1 := by decide
-    omega
+  have h1 : 1 ≤ L.length := by omega
   have hlo : sint.Z (W64 0) ≤ L.length := by
     have hz : sint.Z (W64 0) = 0 := by decide
     omega
@@ -147,9 +163,13 @@ theorem unlockDeleteAt_of_km (api : Loc) (γ : KMNames) (ctx : GoInterfaceOk)
     · ipureintro; rfl
     iexists hdr, m.hdr
     iframe Hhdr Hfull
-    unfold unlockResult
+    unfold unlockAfter unlockResult
     iunfold kmWriteQ at HQ
     icases HQ with ⟨#Hpost, #Hpre, %hp, Htok⟩
+    isplitr
+    · ipureintro
+      exact unlock_floor key σ m.hdr.revision lo
+        (by have := hp.length_le; have := kvLogOk_rev σ hok; omega) h63 hr
     isplitl [Htok]
     · iapply (deleteResult_of_km γ [] (W64 0) _ hu L hlo h1 σ hok h63 hpost)
       iunfold kmWriteQ
@@ -168,10 +188,11 @@ The receive limit bounds the forwarded key. The history premise follows from eit
 theorem LockServer.wp_UnlockNetwork (sv : GoInterfaceOk) (c req : Loc)
     (ksl : GoSlice) (key : GoString) (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF))
     (maxReq : Nat) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (hauth : Γ.auth = false)
-    (γ : KMNames) (hγ : γ.kv = Γ.kv) (hkeep : unlockPreserves γ key) :
+    (γ : KMNames) (hγ : γ.kv = Γ.kv) (hkeep : unlockPreserves γ key)
+    (lo : w64) (hpos : 1 ≤ sint.Z lo) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock ∗
       levelTok 0 ∗ isLockService sv c ∗ isNewClient c eps V ∗ clientNoProxy c ∗
-      membersAt (Gg := hG.goose_globalGS) eps Γ ∗ kmInv γ ∗ kmReachedAt γ (W64 1) ∗
+      membersAt (Gg := hG.goose_globalGS) eps Γ ∗ kmInv γ ∗ kmReachedAt γ lo ∗
       structFieldRef v3lockpb.UnlockRequest go!"Key" req ↦□ ksl ∗ ksl ↦*□ key ∗
       ⌜v3rpc.etcdMaxRequestBytesOk maxReq ∧
         v3rpc.grpcRecvBytesOk (v3rpc.etcdMaxRecvMsgSize maxReq) key⌝ ∗
@@ -179,7 +200,7 @@ theorem LockServer.wp_UnlockNetwork (sv : GoInterfaceOk) (c req : Loc)
     (App (App (Val #(methods sv.ty go!"Unlock" sv.v)) (Val #(GoInterface.ok ctx))) (Val #req))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hdr : Loc) (v : v3lockpb.UnlockResponse) (m : HdrM),
-        resp ↦ v ∗ ⌜v.Header' = hdr⌝ ∗ hdrFull hdr m ∗ unlockResult γ key m) ∨
+        resp ↦ v ∗ ⌜v.Header' = hdr⌝ ∗ hdrFull hdr m ∗ unlockAfter γ key lo m) ∨
       ⌜resp = null ∧ err ≠ GoInterface.nil⌝) }} := by
   iintro %Φ ⟨#Hpkg, Hlt, #Hsv, #Hcl, #Hnp, #Hms, #Hinv, #H1, #Hkf, #Hks, %hsz, #Hctx, #Hmd⟩ HΦ
   iunfold isLockService at Hsv
@@ -194,9 +215,9 @@ theorem LockServer.wp_UnlockNetwork (sv : GoInterfaceOk) (c req : Loc)
   iunfold kvClientAt at Hclient
   icases Hclient with ⟨-, -, #HKV, -⟩
   have hl := v3rpc.grpcRecvBytesOk.lt hsz.1 hsz.2
-  ihave HDel := unlockDeleteAt_of_km api γ ctx cs key (by omega) hkeep
+  ihave HDel := unlockDeleteAt_of_km api γ ctx cs key (by omega) hkeep lo hpos
     $$ [$Pc $Hkv $Hinv $H1 $Hctx $Hmd]
-  iapply lockServer.Unlock.wp_proofCall ls c req ksl key (kvIfaceOf api) ctx (unlockResult γ key)
+  iapply lockServer.Unlock.wp_proofCall ls c req ksl key (kvIfaceOf api) ctx (unlockAfter γ key lo)
     $$ [$Hpkg $Hlt $Hls $HKV $Hkf $Hks $HDel]
   iexact HΦ
 
