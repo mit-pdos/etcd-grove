@@ -31,7 +31,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assump
 theorem rafthttp.createPostRequest.wp_proof
     (hURLString : http.URLString_spec (GF := GF))
     (hNewRequest : http.NewRequest_spec (GF := GF))
-    (hSet : http.HeaderSetPtr_spec (GF := GF))
+    (hSet : http.HeaderSet_spec (GF := GF))
     (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hSetPeer : rafthttp.setPeerURLsHeader.spec (GF := GF) (hG := hG)) :
     rafthttp.createPostRequest.spec (GF := GF) (hG := hG) := by
@@ -69,25 +69,23 @@ theorem rafthttp.createPostRequest.wp_proof
         (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av)) $$ []
   · iapply isPkgInit_access $$ Hpver
   icases Hvi with ⟨#HVer, -, #HMCV, -⟩
-  wp_apply (hSet _ hm _ _ _) $$ [Hhm] as Hhm
+  wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
   · iframe; iframe #
   (try wp_auto)
-  wp_apply (hIDStringPtr from_ptr (DFrac.own 1) fr) $$ [«from»] as %fs ⟨«from», %Hfs⟩
-  · iframe; try iframe #
+  wp_apply hIDStringPtr as %fs %Hfs
   (try wp_auto)
-  wp_apply (hSet _ hm _ _ _) $$ [Hhm] as Hhm
+  wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
   · iframe; iframe #
   (try wp_auto)
-  wp_apply (hSet _ hm _ _ _) $$ [Hhm] as Hhm
+  wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
   · iframe; iframe #
   (try wp_auto)
-  wp_apply (hSet _ hm _ _ _) $$ [Hhm] as Hhm
+  wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
   · iframe; iframe #
   (try wp_auto)
-  wp_apply (hIDStringPtr cid_ptr (DFrac.own 1) cid) $$ [cid] as %cs ⟨cid, %Hcs⟩
-  · iframe; try iframe #
+  wp_apply hIDStringPtr as %cs %Hcs
   (try wp_auto)
-  wp_apply (hSet _ hm _ _ _) $$ [Hhm] as Hhm
+  wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
   · iframe; iframe #
   (try wp_auto)
   -- the peer URLs' header, the others kept

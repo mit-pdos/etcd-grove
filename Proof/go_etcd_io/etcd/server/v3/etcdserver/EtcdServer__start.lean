@@ -473,8 +473,8 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     icases Hcv1 with ⟨Hcv1, Htok, %Hret1⟩
     icases Hcv1 with (%Hcv1 | ⟨%Hcv1, ⟨%xv1, #Hxv1⟩⟩)
     · exact absurd ((Hret1 _ _ rfl).1 Hcv1) (by simp [hbv])
-    wp_apply hVS cv1 DFrac.discard xv1 $$ [] as -
-    · iframe #
+    (try wp_auto)
+    wp_apply hVS
     wp_apply hVC as %cvs1 -
     wp_apply hZS as %f3 -
     start_info
@@ -487,8 +487,8 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     icases Hcv2 with ⟨Hcv2, Htok, %Hret2⟩
     icases Hcv2 with (%Hcv2 | ⟨%Hcv2, ⟨%xv2, #Hxv2⟩⟩)
     · exact absurd ((Hret2 _ _ rfl).1 Hcv2) (by simp [hbv])
-    wp_apply hVS cv2 DFrac.discard xv2 $$ [] as -
-    · iframe #
+    (try wp_auto)
+    wp_apply hVS
     have Hvs2 := semver.semverStr_render xv2
     wp_apply hVC as %cvs2 %Hcvs2
     wp_apply wp_map_make1 (K := GoString) (V := GoString) as %lm Hlm

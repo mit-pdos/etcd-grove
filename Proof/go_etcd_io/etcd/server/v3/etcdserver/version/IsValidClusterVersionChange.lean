@@ -41,15 +41,15 @@ theorem version.IsValidClusterVersionChange.wp_proof
   ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
   · iPkgInit
   wp_auto
-  wp_apply (hMaj vf df x) $$ [$Hsp $Hf] as Hf
+  wp_apply hMaj
   (try wp_auto)
-  wp_apply (hMin vf df x) $$ [$Hsp $Hf] as Hf
+  wp_apply hMin
   (try wp_auto)
   wp_apply (hNew _ _ _ _ _) $$ [$Hsp] as %nf ⟨%Hnf, %origf, #Hnfx⟩
   (try wp_auto)
-  wp_apply (hMaj vt dt y) $$ [$Hsp $Ht] as Ht
+  wp_apply hMaj
   (try wp_auto)
-  wp_apply (hMin vt dt y) $$ [$Hsp $Ht] as Ht
+  wp_apply hMin
   (try wp_auto)
   wp_apply (hNew _ _ _ _ _) $$ [$Hsp] as %nt ⟨%Hnt, %origt, #Hntx⟩
   (try wp_auto)
@@ -57,9 +57,10 @@ theorem version.IsValidClusterVersionChange.wp_proof
   (try wp_auto)
   wp_if_destruct
   all_goals (try (iapply HΦ; iframe; done))
-  wp_apply (hMaj nf DFrac.discard _) $$ [$Hsp $Hnfx] as -
   (try wp_auto)
-  wp_apply (hMaj nt DFrac.discard _) $$ [$Hsp $Hntx] as -
+  wp_apply hMaj
+  (try wp_auto)
+  wp_apply hMaj
   (try wp_auto)
   wp_if_destruct
   all_goals (try (iapply HΦ; iframe; done))

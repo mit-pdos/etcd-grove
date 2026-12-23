@@ -45,8 +45,6 @@ theorem membership.RaftCluster.Members.wp_proof
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hrc with ⟨%γHrc, #Hrc⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
@@ -135,8 +133,6 @@ theorem membership.RaftCluster.Members.wp_proof
     have := Hi.2
     omega
   (try wp_auto)
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmf Hfl Hmap Hmems Hrem]
   · inext
     iunfold membership.rcLockInvG

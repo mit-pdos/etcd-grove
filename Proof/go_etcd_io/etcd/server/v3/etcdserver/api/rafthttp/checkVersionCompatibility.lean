@@ -39,10 +39,10 @@ theorem semver_stringMethodSpec (hString : semver.Version.String.spec (GF := GF)
   iintro ⟨#Hp, #Hv⟩
   rw [fmt.stringMethodSpec_unfold]
   iintro !> %Φ HΦ
-  iapply hString v DFrac.discard x $$ []
-  · iframe #
-  inext
-  iintro -
+  wp_method_call
+  wp_call
+  wp_auto
+  wp_apply hString
   iapply HΦ
 
 theorem rafthttp.checkVersionCompatibility.wp_proof

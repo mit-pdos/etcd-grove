@@ -27,11 +27,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode
 
-/-- `wp_method_call` of the method `m` of type `t` (it rewrites the first `methods` of the goal),
-then the call step. -/
-local macro "wp_mcall " t:term:max m:term:max : tactic =>
-  `(tactic| (rw [method_unfold (t := $t) (m := $m)]; wp_call))
-
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -95,7 +90,6 @@ theorem rate.Reservation.CancelAt.wp_proof
     · inext; iunfold rate.limiterFields; iexists _, _, _, _, _; iframe
     (try wp_auto)
     iapply HΦ; iframe
-  wp_mcall (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Before"
   wp_auto
   wp_apply wp_Before
   generalize (_root_.Perennial.time.Time.before _ _) = bef
@@ -108,11 +102,9 @@ theorem rate.Reservation.CancelAt.wp_proof
     iapply HΦ; iframe
   case false =>
   wp_auto
-  wp_mcall (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Sub"
   (try wp_auto)
   wp_apply wp_Sub as %el -
   (try wp_auto)
-  wp_mcall (go.GoType.PointerType golang_org.x.time.rate.Limit.ty) go!"tokensFromDuration"
   (try wp_auto)
   wp_apply wp_tokensFromDuration as %f -
   wp_apply wp_float64_sub as %rt -
@@ -132,7 +124,6 @@ theorem rate.Reservation.CancelAt.wp_proof
   generalize (float64Leb (int64ToFloat64 b) tokens' && !float64Eq tokens' (int64ToFloat64 b)) = c
   cases c <;> wp_auto
   all_goals
-    wp_mcall (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Equal"
     (try wp_auto)
     wp_apply wp_Equal
     generalize (_root_.Perennial.time.Time.equal _ _) = eq
@@ -145,14 +136,11 @@ theorem rate.Reservation.CancelAt.wp_proof
       iapply HΦ; iframe
     case true =>
       wp_auto
-      wp_mcall (go.GoType.PointerType golang_org.x.time.rate.Limit.ty) go!"durationFromTokens"
       (try wp_auto)
       wp_apply wp_durationFromTokens as %dd -
-      wp_mcall (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Add"
       (try wp_auto)
       wp_apply wp_Add as %pe -
       (try wp_auto)
-      wp_mcall (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Before"
       (try wp_auto)
       wp_apply wp_Before
       generalize (_root_.Perennial.time.Time.before _ _) = bef'

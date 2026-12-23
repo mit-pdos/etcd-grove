@@ -71,7 +71,7 @@ set_option hygiene false in
 /-- A log call (`lg.Error(...)`): its fields' strings, the call. -/
 local macro "zap_log" : tactic => `(tactic| (
   repeat' (first_callee
-    | "String" => (wp_apply hIDStringPtr _ (DFrac.own 1) _ $$ [«to»] as %_ ⟨«to», -⟩; iframe; iframe #)
+    | "String" => (wp_apply hIDStringPtr as %_ -)
     | "zap.String" => (wp_apply hZString as %_ -)
     | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr; (ipureintro; rfl);
        iintro %_ ⟨-, -⟩)
@@ -86,8 +86,8 @@ theorem rafthttp.checkPostResponse.wp_proof
     (hError : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
     (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
-    (hHeaderGetPtr : http.HeaderGetPtr_spec (GF := GF))
-    (hHeaderGetOwnPtr : http.HeaderGetOwnPtr_spec (GF := GF))
+    (hHeaderGet : http.HeaderGet_spec (GF := GF))
+    (hHeaderGetOwn : http.HeaderGetOwn_spec (GF := GF))
     (hStatusText : http.StatusText_spec (GF := GF))
     (hURLString : http.URLStringAny_spec (GF := GF))
     (hReqURL : http.reqURL_spec (GF := GF)) :
@@ -152,10 +152,10 @@ theorem rafthttp.checkPostResponse.wp_proof
       (try wp_auto)
       rw [_root_.decide_eq_false (show ¬ lg = null from Hlgnn)]
       zap_log
-      wp_apply hHeaderGetPtr _ rhm rhs _ $$ []
+      wp_apply hHeaderGet rhm rhs _ $$ []
       · iframe #
       zap_log
-      wp_apply hHeaderGetOwnPtr _ qhm _ _ $$ [Hqh] as Hqh
+      wp_apply hHeaderGetOwn qhm _ _ $$ [Hqh] as Hqh
       · iframe Hqh; iframe #
       zap_log
       iapply HΦ

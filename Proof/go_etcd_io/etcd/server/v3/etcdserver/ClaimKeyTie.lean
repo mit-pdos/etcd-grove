@@ -189,6 +189,8 @@ theorem UnsafeReadLeasePrimaryClaim_val (hU : binary.bigEndian.Uint64.spec (GF :
     ⟨%lk, #Hlk, #Hlkb⟩⟩
   ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
   · iPkgInit
+  ihave #HbeI := encoding.binary.isInit_access $$ Hbin
+  icases HbeI with ⟨-, #Hbeg, -⟩
   unfold claimRangeSpecV
   wp_auto
   wp_bind (App (App (App (App (Val #(methods r.ty go!"UnsafeRange" r.v)) (Val #mb)) (Val #lk))
@@ -245,7 +247,7 @@ theorem UnsafeReadLeasePrimaryClaim_val (hU : binary.bigEndian.Uint64.spec (GF :
       have hl1 : (subslice 0 8 bs0).length = 8 := by simp [subslice, hbl]
       have hl2 : (bs0.drop 8).length = 8 := by simp [hbl]
       rw [← List.append_nil (subslice 0 8 bs0)]
-      wp_apply (hU (slice.slice s w8 (W64 0) (W64 8)) (subslice 0 8 bs0) [] dq hl1) $$ [$H1] as H1
+      wp_apply (hU _ (slice.slice s w8 (W64 0) (W64 8)) (subslice 0 8 bs0) [] dq hl1) $$ [$H1] as H1
       (try wp_auto)
       -- `vs[0][8:]`
       rw [ite_eq_left_of_eq_true _ _ (eq_true (⟨h0, hlt⟩ : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z vs.len))]
@@ -256,7 +258,7 @@ theorem UnsafeReadLeasePrimaryClaim_val (hU : binary.bigEndian.Uint64.spec (GF :
         ⟨by decide, by rw [hlenZ, h8z]; decide, Hwf.2⟩
       rw [ite_eq_left_of_eq_true _ _ (eq_true Hsb8)]
       rw [← List.append_nil (bs0.drop 8)]
-      wp_apply (hU (slice.slice s w8 (W64 8) s.len) (bs0.drop 8) [] dq hl2) $$ [$H2] as H2
+      wp_apply (hU _ (slice.slice s w8 (W64 8) s.len) (bs0.drop 8) [] dq hl2) $$ [$H2] as H2
       (try wp_auto)
       simp only [List.append_nil]
       ihave Hs := (ownSlice_slice (W64 0) (W64 8) s dq bs0 ⟨by decide, by decide, by rw [hlenZ, h8z]; decide⟩).2

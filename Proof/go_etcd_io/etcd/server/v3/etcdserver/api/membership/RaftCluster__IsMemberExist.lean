@@ -35,8 +35,6 @@ theorem membership.RaftCluster.IsMemberExist.wp_proof :
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   (try wp_auto)
-  wp_method_call
-  wp_call
   icases Hrc with ⟨%γHrc, #Hrc⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
@@ -47,8 +45,6 @@ theorem membership.RaftCluster.IsMemberExist.wp_proof :
   (try wp_auto)
   wp_apply wp_map_lookup2 _ _ mp mm id (DFrac.own (1 : Qp).half) $$ [$Hmap] as Hmap
   (try wp_auto)
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmf Hfl Hmap Hmems Hrf Hrm HRM Hver Hdg]
   · inext
     iunfold membership.rcLockInvG

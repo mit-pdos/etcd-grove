@@ -95,11 +95,11 @@ theorem apply.applierV3backend.ClusterVersionSet.wp_proof
   -- a downgrade: logged, a snapshot forced
   wp_if_destruct
   · exact absurd Hif Hlgn
-  wp_apply hVS prev DFrac.discard px $$ [] as -
-  · iframe #
+  (try wp_auto)
+  wp_apply hVS
   wp_apply hZS as %f1 -
-  wp_apply hVS nv DFrac.discard nx $$ [] as -
-  · iframe #
+  (try wp_auto)
+  wp_apply hVS
   wp_apply hZS as %f2 -
   wp_apply wp_slice_literal (l := [f1, f2])
   isplitr

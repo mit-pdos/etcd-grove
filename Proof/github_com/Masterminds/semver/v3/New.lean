@@ -32,8 +32,8 @@ theorem semver.New.wp_proof (hString : semver.Version.String.spec (GF := GF) (hG
   iapply wp_fupd
   wp_auto
   icases typedPointsto_not_null_dup _ _ _ $$ v with ⟨v, %Hnn⟩
-  wp_apply hString v_ptr (DFrac.own 1) _ $$ [v] as v
-  · iframe #; iframe v
+  (try wp_auto)
+  wp_apply hString
   ipersist v
   imodintro
   iapply HΦ

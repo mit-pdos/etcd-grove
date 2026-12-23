@@ -36,7 +36,8 @@ theorem zap.Time.wp_proof : zap.Time.spec (GF := GF) (hG := hG) := by
   ihave #Ptime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   wp_auto
-  wp_apply _root_.Perennial.time.Time.wp_ptr_Before $$ [$val] as %b1 val
+  wp_apply _root_.Perennial.time.Time.wp_Before
+  generalize _root_.Perennial.time.Time.before _ _ = b1
   cases b1
   · wp_auto
     wp_method_call
@@ -47,7 +48,7 @@ theorem zap.Time.wp_proof : zap.Time.spec (GF := GF) (hG := hG) := by
     (try wp_auto)
     cases b2
     · wp_auto
-      wp_apply (_root_.Perennial.time.Time.wp_ptr_UnixNano val_ptr v) $$ [$val] as %ns val
+      wp_apply _root_.Perennial.time.Time.wp_UnixNano as %ns -
       (try wp_auto)
       wp_method_call
       wp_call

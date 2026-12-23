@@ -37,9 +37,9 @@ theorem version.allowedDowngradeVersion.wp_proof
   ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
   · iPkgInit
   wp_auto
-  wp_apply (hMaj ver dq x) $$ [$Hsp $Hv] as Hv
+  wp_apply hMaj
   (try wp_auto)
-  wp_apply (hMin ver dq x) $$ [$Hsp $Hv] as Hv
+  wp_apply hMin
   (try wp_auto)
   wp_apply (hNew _ _ _ _ _) $$ [$Hsp] as %nv ⟨%Hnv, %orig, #Hnx⟩
   (try wp_auto)

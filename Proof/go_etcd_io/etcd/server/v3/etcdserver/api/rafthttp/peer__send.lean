@@ -58,7 +58,7 @@ local macro "send_drop" : tactic => `(tactic| (
        iunfold fmt.stringMethodSpec at HT
        wp_apply HT as %_)
     | "ID.String" => (wp_apply hIDString as %_ -)
-    | "*ID.String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #)
+    | "*ID.String" => (wp_apply hIDStringPtr as %_ -)
     | "isActive" => (wp_apply hIsActive ps $$ [] as %_ -; iframe #)
     | "zap.String" => (wp_apply hZString as %_ -)
     | "zap.Bool" => (wp_apply hZBool as %_ -)

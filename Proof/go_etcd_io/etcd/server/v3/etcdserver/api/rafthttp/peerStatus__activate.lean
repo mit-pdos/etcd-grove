@@ -55,7 +55,7 @@ theorem rafthttp.peerStatus.activate.wp_proof
   wp_auto
   cases a
   · wp_auto
-    wp_apply hIDStringPtr _ DFrac.discard id $$ [$Hid] as %ids ⟨-, %Hids⟩
+    wp_apply hIDStringPtr as %ids %Hids
     wp_apply hZString as %f1 -
     wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1]
     isplitr
@@ -66,8 +66,9 @@ theorem rafthttp.peerStatus.activate.wp_proof
     · iframe #
     wp_apply (wp_Now _) $$ [$Hmclk] as %t' -
     (try wp_auto)
-    wp_apply hIDStringPtr _ DFrac.discard lid $$ [$Hlid] as %ls ⟨-, %Hls⟩
-    wp_apply hIDStringPtr _ DFrac.discard id $$ [$Hid] as %ids' ⟨-, %Hids'⟩
+    wp_apply hIDStringPtr as %ls %Hls
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ids' %Hids'
     wp_apply wp_slice_literal (V := GoString) [ls, ids']
     isplitr
     · ipureintro; rfl

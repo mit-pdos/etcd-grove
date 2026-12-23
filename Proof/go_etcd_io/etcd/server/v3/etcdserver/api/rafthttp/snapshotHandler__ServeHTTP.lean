@@ -305,7 +305,8 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
   (try wp_auto)
   wp_if_destruct
   · -- a `POST`: `w.Header().Set("X-Etcd-Cluster-ID", h.cid.String())`
-    wp_apply hIDStringPtr _ DFrac.discard hv.cid' $$ [$cid] as %cs ⟨-, %Hcs⟩
+    (try wp_auto)
+    wp_apply hIDStringPtr as %cs %Hcs
     wp_apply hRespHeader _ wi [] rfl $$ [$Hhd] as %hm' ⟨Hhm', Hhcl⟩
     wp_apply hHeaderSet hm' [] $$ [$Hhm'] as Hhm'
     ihave Hhd := Hhcl $$ Hhm'
@@ -468,7 +469,8 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
             imod machineClockLb_min with #Hmclk
             wp_apply (lc := 1) (wp_Since _) $$ [$Hmclk] as %dd -
             zap_log
-            wp_apply hDurString downloadTook_ptr dd $$ [$downloadTook] as %ds downloadTook
+            (try wp_auto)
+            wp_apply hDurString as %ds -
             zap_log
             -- `h.r.Process(context.TODO(), m)`: the decoded message, with its bundle
             ihave Hm := Hclose $$ Hmsn Hmmd Hsm
