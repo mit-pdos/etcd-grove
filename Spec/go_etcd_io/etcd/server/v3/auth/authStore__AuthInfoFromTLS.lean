@@ -25,7 +25,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- `as.AuthInfoFromTLS(ctx)`: an auth info (`nil`, or a fresh one of the first verified chain's common name and the store's revision). The trust boundary (names only): the peer's `credentials.TLSInfo` and its x509 chains are axiomatized types. For a context whose peer and incoming metadata are the transport's (`peer.peerCtxOk`, `metadata.incomingCtxOk`; premise-fixes-8 S2: a context whose `Value` panics refuted the old text, `examples/premisefix/ctxvalue`): a peer whose `AuthInfo` is not a `TLSInfo` gets `nil` (the fork's checked assertion `tlsInfo, ok := peer.AuthInfo.(credentials.TLSInfo)`, D19l; at upstream's pin the one-result assertion panics, `nonissues/etcd-auth-tls-info-assert.md`). `peer.peerHeld` (#81 S2, 2026-12-02; until then the opaque `transportPeer`, which also admitted a `TLSInfo` whose verified chains hold no nil certificate) makes the peer non-nil, frozen, with `AuthInfo` `nil` or insecure's `info`, never a `TLSInfo`: grpc's server here has no transport credentials (`grpcSrvNew`), so the result is `nil` whenever a peer is present.
 
-**The name's bound**, `2 ^ 19` bytes (landing B1 of #91, 2026-12-23; go1.27.3): `crypto/tls` refuses a certificate message over
+**The name's bound**, `2 ^ 19` bytes, is `authInfoRO`'s (`userNameMax`; landing B1 of #91, 2026-12-23; go1.27.3): `crypto/tls` refuses a certificate message over
 262144 = `2 ^ 18` bytes (`common.go:72`, `conn.go:1099-1113`), and the name is the `Subject.CommonName` of the first verified
 chain's leaf (`auth/store.go:1041`), which `crypto/x509`'s `parseASN1String` decodes (`parser.go:61`): a UTF8String or
 PrintableString keeps its length, a T61String (an old string type, each byte a rune) at most doubles it, a BMPString grows by at
@@ -38,8 +38,7 @@ abbrev auth.authStore.AuthInfoFromTLS.spec : Prop :=
       peer.peerCtxOk ctx ∗ metadata.incomingCtxOk ctx }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"AuthInfoFromTLS"))
       (Val #(GoInterface.ok ctx)))
-  {{ (a : Loc), RET #a; authInfoRO a ∗
-      (⌜a = null⌝ ∨ ∃ user : GoString, aiF go!"Username" a ↦□ user ∗ ⌜user.length ≤ 2 ^ 19⌝) }}
+  {{ (a : Loc), RET #a; authInfoRO a }}
 
 end spec
 
