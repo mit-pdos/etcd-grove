@@ -32,7 +32,7 @@ variable [v3_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 local macro "mem_tac" : tactic =>
   `(tactic| repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
 
-local macro "p2_tac" : tactic => `(tactic| ((try unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc); (try unfold go_etcd_io.etcd.cache.v3.refusalDescs); decide))
+local macro "p2_tac" : tactic => `(tactic| ((try unfold kvMsgOk authnNeverDescs go_etcd_io.etcd.cache.v3.permissionDeniedDesc go_etcd_io.etcd.cache.v3.userEmptyDesc); (try unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc); (try unfold go_etcd_io.etcd.cache.v3.refusalDescs); decide))
 
 /-- **An auth variable's `Error()`** returns a message of `auth.authErrTexts` (its cell). -/
 theorem errMsgP_of_authErrVarIsP (P : GoString → Prop)
@@ -61,10 +61,10 @@ variable is no marshal error. -/
 theorem unl_errVarIs (X m : GoString) (err : GoInterface)
     (hmem : (X, m) ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
     (h2 : m ∉ go_etcd_io.etcd.cache.v3.refusalDescs)
-    (h3 : m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs) :
+    (h3 : kvMsgOk m) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
       txn.errVarIs X err -∗
-      errMsgUnlisted err (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+      errMsgUnlisted err (fun m => kvMsgOk m ∧
         m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) ∗
         □ (⌜proto.marshalErrIs err⌝ -∗ notCtxTree err) := by
   iintro #Pe #H
@@ -89,7 +89,7 @@ theorem propFailIs_unlisted (M : auth.AuthMode) (err : GoInterface) (hne : err �
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth -∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
       propFailIs M err -∗
-      errMsgUnlisted err (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+      errMsgUnlisted err (fun m => kvMsgOk m ∧
           m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) ∗
         □ (⌜proto.marshalErrIs err⌝ -∗ notCtxTree err) := by
   iintro #Pr #Pa #Pe #H
@@ -113,7 +113,7 @@ theorem propFailIs_unlisted (M : auth.AuthMode) (err : GoInterface) (hne : err �
     intro m hm
     rcases hm with rfl | ⟨s, rfl⟩
     · exact ⟨by p2_tac, by p2_tac⟩
-    · exact ⟨notMem_of_prefix _ _ _ (by p2_tac), notMem_of_prefix _ _ _ (by p2_tac)⟩
+    · exact ⟨kvMsgOk_of_prefix _ _ (by p2_tac), notMem_of_prefix _ _ _ (by p2_tac)⟩
   · iapply unl_errVarIs _ go!"etcdserver: request is too large" err
       (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
       (by p2_tac) (by p2_tac) $$ Pe H
@@ -168,7 +168,7 @@ theorem cmpErrIs_unlisted (M : auth.AuthMode) (err : GoInterface) (hne : err ≠
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc -∗
       cmpErrIs M err -∗
-      errMsgUnlisted err (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+      errMsgUnlisted err (fun m => kvMsgOk m ∧
           m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) ∗
         □ (⌜proto.marshalErrIs err⌝ -∗ notCtxTree err) := by
   iintro #Pr #Pa #Pe #Pm #H

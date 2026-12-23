@@ -2090,6 +2090,14 @@ _G['finish'] = (['ipersist HEnableTracing', 'ipersist HmetadataFromOutgoingConte
                  '  iframe HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle '
                  'HerrTransportCredentialsMissing',
                  'iexists _; iframe HdefaultServerOptions', 'ipureintro',
+                 # (d4-deccx, 2026-12-22) a check, not part of the fact: `srvOptsIs` names the variable
+                 '-- its buffer sizes are 32 KiB and its keepalive parameters zero (what `srvOptsIs` relies on;',
+                 '-- checked here, not stated by the package fact)',
+                 'refine (fun (so : google_golang_org.grpc.serverOptions)',
+                 f'    (h : {_CB}.grpcDefaultSrvOpts so ∧',
+                 "      so.writeBufferSize' = W64 32768 ∧ so.readBufferSize' = W64 32768 ∧",
+                 "      so.keepaliveParams' = zero_val _) => h.1) _ ?_",
+                 'refine ⟨?_, rfl, rfl, rfl⟩',
                  f'unfold {_CB}.grpcDefaultSrvOpts',
                  'refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rfl'])
 
@@ -3062,6 +3070,8 @@ initializers (`error.go`, `metadatafields.go`) are untranslated: the trust-bound
             'ipersist HErrInvalidSortOption',
             # (#90 E3, ledger Session 56) `ErrLeaseNotFound`, an `EtcdError` (the client's `KeepAliveOnce`)
             'ipersist HErrLeaseNotFound',
+            # (#101 item 6, error reasons S13, 2026-12-22) `ErrPermissionDenied`, an `EtcdError` with its description
+            'ipersist HErrPermissionDenied',
             'ihave #HISO : iprop(∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,',
             '    globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrInvalidSortOption ↦□',
             '      interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗',

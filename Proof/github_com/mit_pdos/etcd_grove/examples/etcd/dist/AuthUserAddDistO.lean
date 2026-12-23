@@ -1,9 +1,8 @@
 /-
-`(*authClient).UserAdd` across machines, auth on, its history update persistent or fired at most once on a one-attempt
-client (`Auth_UserAdd_dist.specO`, #101 item 6, option 2, stage (D), 2026-12-21): proved over the client's
-`authClient.UserAdd.spec`, as `AuthUserAddDist.lean` for the persistent form, the update's once arm the call's ordinary
-precondition on the client's one-attempt connection (`adminPre_of_au`, `authClientAt_connO`), the reply above the
-caller's `L₀` (`etcdUserAddSpecV_DattL`). Lean-first (no Rocq counterpart).
+`(*authClient).UserAdd` across machines, auth on, its history update fired at most once
+(`Auth_UserAdd_dist.specO`, #101 item 6, option 2, stage (D), 2026-12-21): proved over the client's
+`authClient.UserAdd.spec`, the update the call's ordinary precondition,
+given back after a refusal (`adminPre_of_au`; S12, 2026-12-22), the reply above the caller's `L₀` (`etcdUserAddSpecV_DattL`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -34,20 +33,13 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 open Iris.ProofMode authon in
 /-- **`Auth_UserAdd_dist.specO`** (#101 item 6 D): the client's `authClient.UserAdd` at the members' conjunction of
-`etcdSvcOn`'s `UserAdd` entry, its precondition from the update (`adminPre_of_au`: persistent, or ordinary on the
-one-attempt connection `onceClient cl` gives), each attempt's entry the `_DattL` direction (the reply above `L₀`). -/
+`etcdSvcOn`'s `UserAdd` entry, its precondition from the update (`adminPre_of_au`: ordinary, given back
+after a refusal), each attempt's entry the `_DattL` direction (the reply above `L₀`). -/
 theorem Auth_UserAdd_dist.wp_proofO (wp_UserAdd : authClient.UserAdd.spec (GF := GF) (hG := hG)) :
     Auth_UserAdd_dist.specO (GF := GF) (hG := hG) := by
   intro π cl ap eps V Γ cfg γR ctx cd om name pw Q L₀ hauth hr ho
   iintro %Φ ⟨#Pc, Hlt, #Hac, Hom, Hctx, Hce, #HL0, %Hp, Hau⟩ HΦ
-  ihave ⟨%conn, #Hobj, #Hat, #Hms, Hau⟩ := authClientAt_connO cl ap eps V Γ cfg
-    (iprop(□ (∀ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false⌝ →
-        histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-          (irrUserAdd um) Q)))
-    (iprop(∀ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false⌝ →
-        histAu1 γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-          (irrUserAdd um) Q)) $$ [Hau]
-  · iframe Hac Hau
+  ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := authClientAt_conn cl ap eps V Γ cfg $$ Hac
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ hauth eps $$ Hms
   subst hms
   iapply wp_fupd
@@ -74,19 +66,12 @@ theorem Auth_UserAdd_dist.wp_proofO (wp_UserAdd : authClient.UserAdd.spec (GF :=
                 adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserAdd um) Q L₀))
         (iprop(∀ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false⌝ →
               histAu1 γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-                (irrUserAdd um) Q))
-        (iprop(□ (∀ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false⌝ →
-              histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
                 (irrUserAdd um) Q)))
-        (by iintro #H %um %hum; iapply histAu1_of_histAu; iapply H; ipureintro; exact hum))
       isplitl []
       · iexact Hat
       isplitl []
       · iintro !> %md #Hmd HR
-        iapply (etcdUserAddSpecV_DattL (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md (⟨name, pw⟩ : UserAddW) Q L₀
-          (fun _ => iprop(True)) Hp.2)
-        isplitl []
-        · iintro !> %_; itrivial
+        iapply (etcdUserAddSpecV_DattL (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md (⟨name, pw⟩ : UserAddW) Q L₀ Hp.2)
         isplitl []
         · iexact Hmd
         isplitl []

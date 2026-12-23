@@ -55,7 +55,7 @@ theorem server.Bidi.wp_proof : server.Bidi.spec (GF := GF) (hG := hG) := by
   · iexact HRt
   iintro !> %req %err Hres
   icases Hres with (⟨%Herr, %m, Hm, -, HRt⟩ | ⟨#Heof, %Hne, HRt, -⟩ |
-    ⟨%Hne, #Hse, #Hso, HRt, -⟩)
+    ⟨%Hne, #Hse, #Hso, -⟩)
   · -- a request: sent back
     subst Herr
     wp_auto

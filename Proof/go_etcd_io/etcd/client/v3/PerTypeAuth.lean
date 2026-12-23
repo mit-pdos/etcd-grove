@@ -436,7 +436,7 @@ theorem pbAuthenticateRequestT_wireLen_ok :
 
 /-! ## Replies -/
 
-/-- **`pbAuthUserAddResponse` with its store** (its `send` is the sender's `⌜l ≠ null⌝`, which
+/-- **`pbAuthUserAddResponse` with its store** (its `send` is the frozen reply, not at `null`, which
 `RepSat`'s `send null m ⊢ False` needs). -/
 def pbAuthUserAddResponseT : ProtoMsgT GF :=
   { pbAuthUserAddResponse with }
@@ -452,7 +452,8 @@ theorem pbAuthUserAddResponseT_repSat : (pbAuthUserAddResponseT (GF := GF)).RepS
     ?_, ?_⟩
   · intro m
     simp only [pbAuthUserAddResponseT, pbAuthUserAddResponse]
-    iintro %H
+    unfold EtcdPb.authUserAddRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthUserAddResponseT, pbAuthUserAddResponse]
@@ -484,7 +485,8 @@ theorem pbAuthUserGrantRoleResponseT_repSat : (pbAuthUserGrantRoleResponseT (GF 
     ?_, ?_⟩
   · intro m
     simp only [pbAuthUserGrantRoleResponseT, pbAuthUserGrantRoleResponse]
-    iintro %H
+    unfold EtcdPb.authUserGrantRoleRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthUserGrantRoleResponseT, pbAuthUserGrantRoleResponse]
@@ -516,7 +518,8 @@ theorem pbAuthRoleAddResponseT_repSat : (pbAuthRoleAddResponseT (GF := GF)).RepS
     ?_, ?_⟩
   · intro m
     simp only [pbAuthRoleAddResponseT, pbAuthRoleAddResponse]
-    iintro %H
+    unfold EtcdPb.authRoleAddRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthRoleAddResponseT, pbAuthRoleAddResponse]
@@ -549,7 +552,8 @@ theorem pbAuthRoleGrantPermissionResponseT_repSat :
     ?_, ?_⟩
   · intro m
     simp only [pbAuthRoleGrantPermissionResponseT, pbAuthRoleGrantPermissionResponse]
-    iintro %H
+    unfold EtcdPb.authRoleGrantPermissionRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthRoleGrantPermissionResponseT, pbAuthRoleGrantPermissionResponse]
@@ -581,7 +585,8 @@ theorem pbAuthEnableResponseT_repSat : (pbAuthEnableResponseT (GF := GF)).RepSat
     ?_, ?_⟩
   · intro m
     simp only [pbAuthEnableResponseT, pbAuthEnableResponse]
-    iintro %H
+    unfold EtcdPb.authEnableRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthEnableResponseT, pbAuthEnableResponse]

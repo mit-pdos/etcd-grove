@@ -44,7 +44,7 @@ theorem statusMethod_of_handler (p : Loc) (ics : List GoFunc) (S : IProp GF)
         iprop(S ∗ [∗list] R ∈ Rs, R) spec := by
   iintro ⟨#Ppb, #Hh, #Hics⟩
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨Hs, Hrs⟩, #Hctx, #Hrc, #Hdec, #Hch, Hspec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨Hs, Hrs⟩, #Hctx, #Hrc, Hdec, #Hch, Hspec⟩ HΨ
   ihave #Hblank : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.StatusRequest) -∗
       (pbStatusRequest (GF := GF)).blank l) $$ []
   · iintro !> %l H; simp only [pbStatusRequest]; iexact H

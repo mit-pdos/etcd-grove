@@ -1,7 +1,10 @@
 /-
-`aaUse(cli, key)` (`examples/etcd/dist/client/authadmin.go`): a Put of `au/`+`key` and a linearizable Get of
-`[au/, au0)` through the principal's client `cli`, checked by nothing: its writes' updates offered from the KV
-state's invariant (`aaKV`), its result a count only. Lean-first (no Rocq counterpart).
+`aaUse(cli, who, anon, key)` (`examples/etcd/dist/client/authadmin.go`): a Put of `au/`+`key` and a linearizable Get
+of `[au/, au0)` through the principal's client `cli`, neither of which may be refused for lack of permission (a panic
+otherwise, `aaPermitted`), between the workload's administration requests (the session `aaSess` after `k` of them), when
+every state of view `aaV k` permits the client's principal (`aaOpen`): the reason a refusal gives is refuted at the
+session's lower bound (`aaSess_not_refused`). Its result is the count of the requests that returned with no error.
+Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -35,15 +38,17 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 abbrev aaUse.spec : Prop :=
   ∀ [π : NetProtoGS] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
-    (cl : Loc) (addr key : GoString) (V : WEnv GF) (Γ : DistView) (cfg : go_etcd_io.etcd.client.v3.Config)
-    (γR : ServerRaftNames) (L₀ : List EntryModel),
+    (cl : Loc) (addr who key : GoString) (anon : Bool) (V : WEnv GF) (Γ : DistView)
+    (cfg : go_etcd_io.etcd.client.v3.Config) (γR : ServerRaftNames) (γp γf : GName) (k : Nat)
+    (Lc : List EntryModel),
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   Γ.auth = true → γR.raft.log = Γ.kv.rlog → key.length ≤ 2 ^ 20 →
+  (∀ st, aaFits (aaV k) st → aaOpen anon (principalOf cfg) st) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ userCli cl addr V Γ cfg ∗ membersAt (Gg := hG.goose_globalGS) [addr] Γ ∗ aaKV Γ ∗
-      srvReqLogLb γR L₀ }}
-    (App (App (Val (@! client.aaUse)) (Val #cl)) (Val #key))
-  {{ (n : w64), RET #n; levelTok 0 }}
+      aaSess Γ γR γp γf k Lc }}
+    (App (App (App (App (Val (@! client.aaUse)) (Val #cl)) (Val #who)) (Val #anon)) (Val #key))
+  {{ (n : w64), RET #n; levelTok 0 ∗ aaSess Γ γR γp γf k Lc }}
 
 end spec
 

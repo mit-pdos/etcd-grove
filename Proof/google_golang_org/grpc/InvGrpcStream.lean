@@ -24,7 +24,8 @@ loss or duplication; a receive returns `io.EOF` only when the other side closed 
 and everything it sent before was received (2026-11-14: was "exactly when"; the posts claim only
 this direction: a client's receive gets `io.EOF` only once the handler returned `nil`); a send that fails may or may not have delivered its
 message (the sender's token is at the old or the new list, which one being the transport's
-knowledge, so the two ends never disagree); after an error nothing more is promised. The server's
+knowledge, so the two ends never disagree); after a receive's error other than `io.EOF` nothing more is
+promised: the receiver's token is gone (`srvRawStreamIs`, `cliStreamIs`). The server's
 run starts when the client's `NewStream` returns (the handler may be entered later; no message is
 lost in between).
 
@@ -577,7 +578,7 @@ def rawStreamKey (si : GoInterfaceOk) : Prop :=
 passes to a stream handler. `RecvMsg(&out)` into an owned message (`Req.own out`) decodes the next
 request into it (`Req.recv out m`, owned) with the client's content `Up i m` for its position `i`
 (the receiver's token grown), or returns `io.EOF` once the client closed the up queue after the
-requests received (`upClosed`), or another error (`out` back owned), a status error
+requests received (`upClosed`), or another error (`out` back owned, the receiver's token not: below), a status error
 (`statusErrOk`: grpc's `serverStream.RecvMsg` returns `io.EOF` or `toRPCErr`'s, a `*status.Error`;
 premise fixes 7, `examples/premisefix/ctxvalue` `TestRealStreamErrors`); `SendMsg(&l)` of a message
 `Rep.send l m` (given back) with the handler's content `Dn j m` for its position `j` grows the
@@ -625,7 +626,19 @@ otelgrpc build the run context (grpc-go v1.84.0 `internal/transport/http2_server
 `server.go:1072-1075,1306,1429,1538-1590`) and none stores under that key (etcd stores one only after
 the handler starts); `TestRunCtxChain` and `TestRunCtxChainEtcdInterceptor` check `Value(TraceKey{})`
 is `nil` at a real handler's context, raw and through etcd's stream interceptor
-(`srvRawStreamIs_trace` gives it). -/
+(`srvRawStreamIs_trace` gives it).
+
+**No receive after an error** (d4-deccx, 2026-12-22): a `RecvMsg` that fails with anything but `io.EOF`
+does not give the receiver's token back; until then it did, which was false of grpc-go (`examples/
+axiomcx/deccx`, `TestServerStreamRecvAgain`). For a message over `MaxRecvMsgSize`, `parser.recvMsg`
+(grpc-go v1.84.0 `rpc_util.go:797`) returns its error after reading the 5-byte header only, so the next
+receive parses the body, bytes the peer chose, as a header and a message. After an error found once the
+message is read (its payload format, its unmarshaling: `rpc_util.go:952,1064`) the next receive is at a
+message boundary, but the failed message is consumed, so a token at `L` would give the next one the
+wrong position. grpc's interface says the stream is aborted (`stream.go:1706-1708`). After `io.EOF` the
+token stays: the end is sticky (`internal/transport/transport.go:240,465`), so every later receive
+returns `io.EOF` (`TestServerRecvAfterEOF`). The token being exclusive, two goroutines cannot receive at once, which grpc forbids
+(`stream.go:1710-1712`). `notes/axiom-review/grpc-dec-reuse.md`. -/
 def srvRawStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) : IProp GF :=
@@ -640,7 +653,7 @@ def srvRawStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF
             upClosed (Req := Req) γ L ∗ Req.own out) ∨
           (⌜srvStreamErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
             go_etcd_io.etcd.cache.v3.statusErrOk err ∗
-            srvRecvTok (Req := Req) γ L ∗ Req.own out ∗ srvNotEof err) }}) ∗
+            Req.own out ∗ srvNotEof err) }}) ∗
     □ (∀ (L : List Rep.M) (l : Loc) (m : Rep.M),
       {{ srvSendTok (Rep := Rep) γ L ∗ Rep.send l m ∗ Dn L.length m }}
         (App (Val #(methods si.ty go!"SendMsg" si.v)) (Val #(msgAny Rep.ty l)))
@@ -676,7 +689,7 @@ theorem srvRawStreamIs_old (st : GoInterface) (γ : StreamNames) (Req Rep : Stre
           (eofIs err ∗ ⌜err ≠ GoInterface.nil⌝ ∗ srvRecvTok (Req := Req) γ L ∗
             upClosed (Req := Req) γ L ∗ Req.own out) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
-            srvRecvTok (Req := Req) γ L ∗ Req.own out ∗ srvNotEof err) }}) ∗
+            Req.own out ∗ srvNotEof err) }}) ∗
     □ (∀ (L : List Rep.M) (l : Loc) (m : Rep.M),
       {{ srvSendTok (Rep := Rep) γ L ∗ Rep.send l m ∗ Dn L.length m }}
         (App (Val #(methods si.ty go!"SendMsg" si.v)) (Val #(msgAny Rep.ty l)))
@@ -774,7 +787,7 @@ def srvRawStreamIsW (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg G
           (eofIs err ∗ ⌜err ≠ GoInterface.nil⌝ ∗ srvRecvTok (Req := Req) γ L ∗
             upClosed (Req := Req) γ L ∗ Req.own out) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
-            srvRecvTok (Req := Req) γ L ∗ Req.own out ∗ srvNotEof err) }}) ∗
+            Req.own out ∗ srvNotEof err) }}) ∗
     □ (∀ (L : List Rep.M) (l : Loc) (m : Rep.M),
       {{ srvSendTok (Rep := Rep) γ L ∗ Rep.send l m ∗ Dn L.length m }}
         (App (Val #(methods si.ty go!"SendMsg" si.v)) (Val #(msgAny Rep.ty l)))
@@ -831,7 +844,7 @@ interface, `notes/grpc-stream-spec.md` §2a): the interface value `st` (the gene
 `*GenericServerStream[Req, Res]`), whose `Recv()` returns the next request (`Req.recv`, owned)
 with the client's content `Up i m` and the receiver's token grown, or `io.EOF` once the client
 closed the up queue after the requests received (`upClosed`), or another error, a status error
-(`statusErrOk`, the raw end's); whose `Send(l)` of
+(`statusErrOk`, the raw end's), after which there is no receiver's token (as the raw end's); whose `Send(l)` of
 a message `Rep.send l m` with the handler's content `Dn j m` for its position `j` grows the
 sender's token (or fails, the message delivered or not: the token at the old or the new list);
 and whose `Context()` returns the run's context `ci`, a weak one (`srvCtxWeak ci cd`, k8s 7f-4 item
@@ -854,7 +867,7 @@ def srvStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
           (eofIs err ∗ ⌜err ≠ GoInterface.nil⌝ ∗ srvRecvTok (Req := Req) γ L ∗
             upClosed (Req := Req) γ L) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
-            srvRecvTok (Req := Req) γ L ∗ srvNotEof err) }}) ∗
+            srvNotEof err) }}) ∗
     □ (∀ (L : List Rep.M) (l : Loc) (m : Rep.M),
       {{ srvSendTok (Rep := Rep) γ L ∗ Rep.send l m ∗ Dn L.length m }}
         (App (Val #(methods si.ty go!"Send" si.v)) (Val #l))
@@ -894,9 +907,8 @@ client's content `Up i m` for its position `i` grows the sender's token, or fail
 delivered or not (the token at the old or the new list); `RecvMsg(&out)` into an owned message
 (`Rep.own out`) decodes the next response into it (`Rep.recv out m`) with the server's content
 `Dn j m` for its position `j`, or returns `io.EOF` once the server's handler returned after the
-responses received (`downClosed`), or another error (`out` back owned, the receiver's token at a list
-extending the old one: #94 7753660214, 2026-12-15, the wrapper `defaultStreamInterceptor` makes may have
-received one or two responses before failing on a client-streaming descriptor, `grpcStreamerOk`); `CloseSend()` closes the
+responses received (`downClosed`), or another error (`out` back owned, the receiver's token not: below);
+`CloseSend()` closes the
 up queue after the requests sent (`upClosed`); `Context()` returns the stream's context, of the
 descriptor `cd` (derived from the caller's: done when it is, or when the stream ends).
 
@@ -914,7 +926,17 @@ retried transparently (`stream.go:800-819`) by a new attempt whose transport str
 credentials synchronously, on the caller's goroutine (`models/grpc/model_transport.go:242,277-345`).
 `Context()` makes no attempt. (#94 pinS, 2026-12-16) `Cx` refines the dynamic type of the context
 `Context()` returns (`True` by default; grpc's streamer states `cliStreamCtxTy`, `InvGrpcStreamer.lean`);
-`cliStreamIs_forgetCx` drops it. -/
+`cliStreamIs_forgetCx` drops it.
+
+**No receive after an error** (d4-deccx, 2026-12-22), as `srvRawStreamIs`'s: a `RecvMsg` that fails with
+anything but `io.EOF` does not give the receiver's token back; until then it did, at a list extending the
+old one, which was false of grpc-go (`examples/axiomcx/deccx`, `TestClientStreamRecvAgain`): over
+`MaxCallRecvMsgSize` the next receive parses the refused response's body as a message (v1.84.0
+`rpc_util.go:797`), and grpc's interface says the stream is aborted (`stream.go:141-144`). After the
+stream's end (`io.EOF` with `downClosed`) the token stays: the transport's end is sticky
+(`internal/transport/transport.go:240,465`) and the stream's status stays OK (`stream.go:1290-1298`), so
+every later receive returns `io.EOF` (`TestClientRecvAfterEOF`). The bare `io.EOF` of a failed replay
+(above) is an error here, and gives no token. -/
 def cliStreamIs (cs : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Md : GoString → GrpcMd → IProp GF)
     (Dn : GoString → GrpcMd → Nat → Rep.M → IProp GF)
@@ -939,8 +961,7 @@ def cliStreamIs (cs : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
             cliRecvTok (Rep := Rep) γ (L ++ [m])) ∨
           (eofIs err ∗ ⌜err ≠ GoInterface.nil⌝ ∗ cliRecvTok (Rep := Rep) γ L ∗
             downClosed (Rep := Rep) γ L ∗ Rep.own out) ∨
-          (cliStreamErr err E ∗ (∃ L' : List Rep.M, ⌜L <+: L'⌝ ∗ cliRecvTok (Rep := Rep) γ L') ∗
-            Rep.own out)) }}) ∗
+          (cliStreamErr err E ∗ Rep.own out)) }}) ∗
     □ (∀ (L : List Req.M) (R : IProp GF),
       {{ ⌜Ok R⌝ ∗ R ∗ cliSendTok (Req := Req) γ L }}
         (App (Val #(methods ci.ty go!"CloseSend" ci.v)) (Val #()))
@@ -1013,8 +1034,7 @@ def cliBidiStreamIs (cs : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg G
             cliRecvTok (Rep := Rep) γ (L ++ [m])) ∨
           (⌜resp = null⌝ ∗ eofIs err ∗ ⌜err ≠ GoInterface.nil⌝ ∗ cliRecvTok (Rep := Rep) γ L ∗
             downClosed (Rep := Rep) γ L) ∨
-          (⌜resp = null⌝ ∗ cliStreamErr err E ∗
-            ∃ L' : List Rep.M, ⌜L <+: L'⌝ ∗ cliRecvTok (Rep := Rep) γ L')) }}) ∗
+          (⌜resp = null⌝ ∗ cliStreamErr err E)) }}) ∗
     □ (∀ (L : List Req.M) (R : IProp GF),
       {{ ⌜Ok R⌝ ∗ R ∗ cliSendTok (Req := Req) γ L }}
         (App (Val #(methods ci.ty go!"CloseSend" ci.v)) (Val #()))
@@ -1071,7 +1091,7 @@ theorem srvStreamIs_of_raw {Req Rep : StreamMsg GF} (V W : Type) [ZeroVal V]
     isplitr
     · ipureintro; rfl
     icases Hres with (⟨%Herr, %mm, Hr, HUp, Htok⟩ | ⟨#Heof, %Hne, Htok, #Hcl, -⟩ |
-      ⟨%Hne, #Hse, #Hso, Htok, -, #Hnee⟩)
+      ⟨%Hne, #Hse, #Hso, -, #Hnee⟩)
     · subst Herr
       simp only [↓reduceIte]
       iapply HΦ
@@ -1170,7 +1190,7 @@ theorem cliBidiStreamIs_of_raw {Req Rep : StreamMsg GF} (V W : Type) [ZeroVal W]
     isplitr
     · ipureintro; rfl
     icases Hres with (⟨%Herr, %a, %md, %mm, HMd, #Hmd, Hr, HDn, Htok⟩ | ⟨#Heof, %Hne, Htok, #Hcl, -⟩ |
-      ⟨#Hse, Htok, -⟩)
+      ⟨#Hse, -⟩)
     · subst Herr
       simp only [↓reduceIte]
       iapply HΦ
