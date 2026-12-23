@@ -2071,7 +2071,7 @@ PROJECTS = [
                     "os=", "io/fs="],
         # (etcd-dist D2, 2026-11-24) etcd_safe's programs: the deployment and its check, the member
         # machine's server, the orchestrators' and client machines' client, kvremote, enc
-        packages=["./putget", "./deployment", "./enc", "./kvremote", "./server", "./client", "./releasecheck", "./recipecheck"],
+        packages=["./putget", "./deployment", "./enc", "./kvremote", "./server", "./client", "./releasecheck", "./recipecheck", "./readproxy", "./readlaunch"],
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "etcd", "dist")],
     ),
     Project(
