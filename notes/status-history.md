@@ -21995,3 +21995,4 @@ Until M0, theorem A still takes these named laws as hypotheses. None is an axiom
 - 2026-12-23 (**Perennial pin at `bb63cbb4a`** (`p2-perennial-764/2026-12-23`): #764, `==` of interfaces checks that the dynamic type is comparable, on top of #763. Regeneration changes no file; four proof files edited, no statement of a spec or axiom; full build green, no trust row beyond the move's, pin check 0 new)
 - 2026-12-23 (**#102 item 2, restore file**. The translated copyAndVerifyDB now checks with a complete input, including both closes. zeldovich-codex-1)
 - 2026-12-23 (**#102 item 2, offline restore**. Proved saveDB for one voter and no removed IDs and updateCIndex for a nonzero index and term through deferred Close. WAL creation and membership installation remain separate. zeldovich-codex-1)
+- 2026-12-23 (**#102 item 2, restore bootstrap**. Proved single-member replacement, metadata and conf change encoding, and offline WAL preallocation. zeldovich-codex-1)

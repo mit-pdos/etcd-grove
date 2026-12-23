@@ -67159,3 +67159,13 @@ consistent index and term (1,1) and published WAL. The rule permits an
 error return. It still takes the same checksum implementation contracts
 as saveDB and a complete input image. It does not prove that a client EOF
 identifies a complete stream, or cover restart or crashes during restore.
+
+### 2026-12-23, #102 item 2, Snapshot package initialization
+
+The generated descriptor proof retains the non-client-streaming flag
+for Maintenance. The generated status error proofs keep a nonzero
+gRPC code for each value in the error map. ErrMapInit proves the same
+property for every lookup in the initialized map. The server can now
+exclude an OK code when the handler uses a mapped error. The three
+stronger premises were approved in #102 comment 7997257997. There is
+no new transport rule in this change.
