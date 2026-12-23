@@ -22,7 +22,7 @@ not compiled, unless a row says it is done.
   `cache.wp_Errorf_setArgs`, `appslisters.wp_Errorf_labelArgs`. No closed program was found that passes one; no closed theorem
   rests on the last two. `fmt.ErrorfStrs` is repaired by `p2-axthm/2026-12-23`.
 - Ten rows lacked a package-initialized or an extension premise, which every closed program meets. `p2-axinst/2026-12-23` adds it
-  where the Fix column says **done**; `grpc`'s three, `ReadAll_resp_okP` and `rand.Int63n` (`p2-axthm/2026-12-23`) are not in that branch.
+  where the Fix column says **done**; `grpc`'s three (`p2-axgrpc/2026-12-23`), `ReadAll_resp_okP` (open) and `rand.Int63n` (`p2-axthm/2026-12-23`) are not in that branch.
 - `binary.WriteUint8` was wider than its evidence (repaired by `p2-axthm/2026-12-23`). The other rows show no problem.
 
 ## Which theorems
@@ -43,7 +43,7 @@ duplicate is not counted).
 | `proto.MarshalIRR.coreOk` | 8 | **Was wrong for three causes.** (1) The precondition did not own the size caches the body stores at every level and reads back. (2) It allowed unknown fields that encode one of the request's own fields, which change what is decoded ([request-unknown-known-field](request-unknown-known-field.md)). `p2-marshalirr/2026-12-23` repairs both: the precondition is the codec's frozen request. (3) An encoding of 2^48 bytes or more: `Marshal` panics, and nothing bounds the size; **retired**: proved from the translated codec, below 2^48 (`p2-marshalb/2026-12-23`). Called at `v3_server.go:1097` | (1) **Lean** for the top-level cache of an empty request, nested levels read; (2) Go, `examples/axiomcx/unknownknownfield`; (3) Go, `examples/axiomcx/marshaluserbig` | (1), (2) **done**; (3) **done**, by the proof |
 | `http.URLStringAny_ok` | 8 | Allows a URL whose `User'` points at unallocated memory, or `net/url` not initialized. Not reachable: no URL literal sets `User` (`embed/config.go:524-527,1275,1285`, `srv.go:113`) | read | F3 |
 | `proto.Marshal`, `proto.Unmarshal` | 9: the 8, `mvccfull_robust` | None found. The encoders are `opaque`, so the wire results were not compared with the code | read | - |
-| `grpc.Server.Serve` | 9: the 8 less `etcd_restart_robust_single_process`; `grpcdriver_robust`, `quepaxa_robust` | Names no `isPkgInit grpc`, reflect or clock extension | read | F4 |
+| `grpc.Server.Serve` | 9: the 8 less `etcd_restart_robust_single_process`; `grpcdriver_robust`, `quepaxa_robust` | Named no `isPkgInit grpc`, reflect or clock extension | read | **done** (`p2-axgrpc/2026-12-23`), F4 |
 | `context.WithValue.wp_core` | 8 | Was missing `[HasExt reflectExt]`: the body checks that the key is comparable | read | **done**, F5 |
 | `binary.WriteUint8` | 8 | Allows any type with underlying `uint8`; a named one goes to an opaque path. The only call passes a plain one (`msgappv2_codec.go:135`) | read | F6; done by `p2-axthm/2026-12-23`: a theorem at `go.uint8` |
 | `io.Pipe`, `io.PipeWriter.CloseWithError` | 8 | Was missing `isPkgInit io`: the ends' methods load `io.EOF` | read | **done**, F7 |
@@ -59,8 +59,8 @@ duplicate is not counted).
 | `storage.NewBackendQuota` | 8 | None found; `humanize.Bytes` is opaque | read | - |
 | `v3rpc.wp_WithTimeout_weak` | 6: the 8 less `etcd_restart_robust_single_process`, `k8s_robust_single_process` | Was missing the clock extension, without which the body is stuck | read | **done**, F11 |
 | `monitorClusterVersions.implOk`, `monitorStorageVersion.implOk` | 8 | Opaque bodies; see below | read, Go | - |
-| `grpc.ClientConn.Invoke` | 9, as `Serve` | Credentials, custom dialer, stats handler, compressor and service config are excluded by `connDialFactsOk`, `grpcScOk`, `grpcOptOk`. Extensions not named | read | F4 |
-| `grpc.ClientConn.NewStream` | 6: `etcd_safe`, `etcd_safe_nocrash`, `k8s_robust`, `k8s_safe_nocrash`, `k8s_robust_single_process`, `grpcdriver_robust` | As `Invoke`, with `streamCallOptsOk` | read | F4 |
+| `grpc.ClientConn.Invoke` | 9, as `Serve` | Credentials, custom dialer, stats handler, compressor and service config are excluded by `connDialFactsOk`, `grpcScOk`, `grpcOptOk`. Extensions were not named | read | **done** (`p2-axgrpc/2026-12-23`), F4 |
+| `grpc.ClientConn.NewStream` | 6: `etcd_safe`, `etcd_safe_nocrash`, `k8s_robust`, `k8s_safe_nocrash`, `k8s_robust_single_process`, `grpcdriver_robust` | As `Invoke`, with `streamCallOptsOk` | read | **done** (`p2-axgrpc/2026-12-23`), F4 |
 | `grpc.WithKeepaliveParams` | 7: the 8 less `etcd_restart_robust_single_process` | None found; looks provable | read | prove |
 | `context.WithCancelValCtx.wp_core` | 5: `NewStream`'s less `grpcdriver_robust` | None found; body partly read | read, partial | - |
 | `bootstrap.wp_proof_dist` | 2: `etcd_kv_safe_nocrash`, `k8s_safe_nocrash` | None found at its configuration; see below | read | **done**, B1 |
@@ -119,7 +119,7 @@ directives above. No stuck argument reachable only after a crash was found.
 - **F2.** Retire it for the proved `proto.MarshalPbOwned`, with callers holding `EtcdPb.irrOwnC`.
 - **F3.** Add `isPkgInit pkg_id.net.url ∗ ⌜u.User' = null⌝`, then prove it from `URL.String.spec`.
 - **F4.** Add `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]`; for `Serve` also `isPkgInit grpc`.
-  Done for Net's three; `grpc`'s open.
+  Done: Net's three in `p2-axinst/2026-12-23`, `grpc`'s in `p2-axgrpc/2026-12-23`.
 - **F5** (done: the instance). Add `[HasExt reflectExt]`, or prove it from Perennial's `context.wp_WithValue`.
 - **F6.** (Done, `p2-axthm/2026-12-23`.) Fix the type to `go.uint8`, then prove it as `Proof/encoding/binary/WriteUint64.lean` does.
 - **F7.** Add `isPkgInit io`; for `MultiReader`, no component of type `*io.multiReader`. The first is
