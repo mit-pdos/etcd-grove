@@ -5,6 +5,7 @@ through the client at `RandomUint64() % len(clis)`, with the writer's update at 
 put's result gives `okFactK` (`okFactK_of_put`), logged under the lock. -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.ClientCallLaws
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.partition.writer
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.sync.Link

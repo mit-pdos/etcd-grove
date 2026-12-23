@@ -950,7 +950,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
       pkg_id.github_com.prometheus.client_golang.prometheus $$ []
   · iPkgInit
   (try wp_auto)
-  wp_apply h7 $$ [$nodeID] as %ids2 ⟨nodeID, %Hids2⟩
+  wp_apply h7 as %ids2 %Hids2
   (try wp_auto)
   wp_apply wp_map_make1 (K := GoString) (V := GoString) as %lbl Hlbl
   wp_apply wp_mapInsert go.string lbl _ _ _ $$ [$Hlbl] as Hlbl
@@ -1012,7 +1012,8 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   · iPkgInit
   ihave #Hmapkg : isPkgInit (PROP := IProp etcdDistGF) pkg_id.math $$ []
   · iPkgInit
-  wp_apply h22 $$ [$minTTL] as %secs ⟨minTTL, %Hsecs⟩
+  (try wp_auto)
+  wp_apply h22 as %secs %Hsecs
   wp_apply h23 as %ceil %Hceil
   (try wp_auto)
   -- `int64(math.Ceil(...))`: the truncation, which fits (`wp_float64_to_int64`)
