@@ -39,7 +39,7 @@ theorem grpc.serverTransportStream.ReadMessageHeader.wp_proof
     (wp_contextErr : grpc.contextErr.spec (GF := GF) (hG := hG))
     (wp_modelChoose : grpc.modelChoose.spec (GF := GF) (hG := hG)) :
     grpc.serverTransportStream.ReadMessageHeader.spec (GF := GF) (hG := hG) := by
-  intro s q I Q ci cd dq hs h0 pm hp
+  intro s q I Q ci cd dq hs h0 pm
   wp_start as ⟨#Hrecv, #Hq, Hctx, #Hci, Hh, %hlen, Hpend, Hhp, HU⟩
   wp_auto
   wp_for

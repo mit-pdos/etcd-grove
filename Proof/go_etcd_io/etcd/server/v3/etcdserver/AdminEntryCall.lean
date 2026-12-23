@@ -43,7 +43,7 @@ abbrev adminEntryCall.spec : Prop :=
           apply.adminReady E p rq v3 x.log Pre Post (adminWC stl bel γa Pk E.f T Wb) γa hs
             (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h)) AG ∗
           apply.cmpOwn E x.crev Ch.loan) ∗ apply.applyTok E ∗
-        ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
+        ⌜apply.irrDecodeLe m.data rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
           apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48 ∧
           (apply.needAdminPermission rq = true → AG)⌝ ∗
         ⌜x.chain = apply.baseChain E.authOn⌝ ∗

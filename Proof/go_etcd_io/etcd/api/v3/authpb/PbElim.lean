@@ -52,6 +52,7 @@ theorem permDecSt_elim (l : Loc) (c : PermC) :
   unfold permDecSt
   iintro ⟨%v, Hl, Hk, Hre, %hv, Hu, -⟩
   rcases v with ⟨st, pt, k, re, uf, sc⟩
+  obtain ⟨hv, -⟩ := hv
   simp only at hv ⊢
   subst hv
   iexists st, k, re, uf, sc

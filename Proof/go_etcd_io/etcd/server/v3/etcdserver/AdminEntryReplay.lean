@@ -38,7 +38,7 @@ theorem adminEntryReplay (au : Bool)
         waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
         apply.bkToks false E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post cl BLf ∗ Pre ∗
         apply.applyKV { E with win := wn } Ch ua x ∗ apply.applyTok E ∗
-        ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
+        ⌜apply.irrDecodeLe m.data rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
           apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48 ∧
           (apply.needAdminPermission rq = true → au = true)⌝ ∗
         ⌜x.chain = apply.baseChain E.authOn⌝ ∗

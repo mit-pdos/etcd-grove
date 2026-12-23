@@ -3,6 +3,7 @@ Proof of the spec of the same name (the auth plan's S4, 2026-10-24). Lean-first 
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.auth.RecSize
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__RoleAdd
 public import Proof.go_etcd_io.etcd.server.v3.auth.AdminBatch
 public import Proof.go_etcd_io.etcd.server.v3.auth.VerdictLemmas
@@ -175,7 +176,8 @@ theorem auth.authStore.RoleAdd.wp_proofBatch
   wp_bind (App (Val #(methods ti.ty go!"UnsafePutRole" ti.v)) (Val #«$r0_ptr»))
   iapply HPutR $$ %st0 %X %«$r0_ptr» %rrN %rrN.toRole %AuthSess.init [$HL $Hrc $Hsw $Hnr]
   · ipureintro; exact ⟨trivial, by decide, (List.length_pos_iff.2 hname), Hlen, rfl,
-      by first | exact List.Pairwise.nil | simp [rrN, RoleRec.toRole]⟩
+      by first | exact List.Pairwise.nil | simp [rrN, RoleRec.toRole],
+      roleEncode_lt_nil name (by unfold backend.maxKeySize at Hlen; omega)⟩
   inext
   iintro ⟨HL, Hsw, -⟩
   (try wp_auto)

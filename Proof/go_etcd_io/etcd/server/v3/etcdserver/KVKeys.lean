@@ -26,11 +26,18 @@ open go_etcd_io.etcd.server.v3.etcdserver
 
 /-! ## The invariant's fact -/
 
-/-- **A committed entry's keys are short**: a normal entry's non-empty data decode to a request
-whose put keys are at most `etcdKeyMax` bytes (a conf change and an empty entry carry no
-request). -/
+/-- **What the size check of a proposal gives** (`processInternalRaftRequestOnce`: the marshalled
+request `d` is at most `MaxRequestBytes` long): `d` is short, and so are the put keys of the request
+`rq` it decodes to. -/
+def reqDataOk [GooseExts] (d : List w8) (rq : apply.IRRModel) : Prop :=
+  d.length ≤ 2 ^ 27 ∧ apply.irrPutsLe etcdKeyMax rq
+
+/-- **A committed entry's data and keys are short**: a normal entry's non-empty data are at most
+`2 ^ 27` bytes (whole, the unknown fields the model does not keep included: B2, 2026-12-23, the size of
+the auth store's records), and decode to a request whose put keys are at most `etcdKeyMax` bytes (a conf
+change and an empty entry carry no request). -/
 def entryPutsOk [GooseExts] (m : EntryModel) : Prop :=
-  m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
+  m.typ = W32 0 → m.data ≠ [] → m.data.length ≤ 2 ^ 27 ∧ ∀ rq, apply.irrDecode m.data = some rq →
     apply.irrPutsLe etcdKeyMax rq
 
 /-- Every entry of the log has short keys. -/
@@ -53,11 +60,12 @@ theorem logPutsOk_snoc [GooseExts] (L : List EntryModel) (e : EntryModel) (hL : 
 /-- An entry with data that decode to a request with short keys has short keys. -/
 theorem entryPutsOk_of_data [GooseExts] (e : EntryModel) (d : List w8) (rq : apply.IRRModel)
     (hd : e.data = d) (hdec : apply.irrDecode d = some rq)
-    (hk : apply.irrPutsLe etcdKeyMax rq) : entryPutsOk e := by
-  intro _ _ rq' h
+    (hk : reqDataOk d rq) : entryPutsOk e := by
+  intro _ _
+  refine ⟨by rw [hd]; exact hk.1, fun rq' h => ?_⟩
   rw [hd, hdec] at h
   cases h
-  exact hk
+  exact hk.2
 
 /-- A conf change has short keys (it carries no request). -/
 theorem entryPutsOk_conf [GooseExts] (e : EntryModel) (h : e.typ ≠ W32 0) : entryPutsOk e :=
@@ -208,7 +216,7 @@ theorem kvEntry_keys [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : LeaseTabl
     · rename_i hd
       split
       · rename_i rq hdec
-        have hk := hm ht hd rq hdec
+        have hk := (hm ht hd).2 rq hdec
         unfold dispatchLog
         split
         · exact hl

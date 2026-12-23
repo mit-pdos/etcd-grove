@@ -24,13 +24,14 @@ variable [go_etcd_io.etcd.client.v3.Assumptions] [HasExt reflectExt]
 /-- The fields of the returned object correspond to the first decoded
 response. Its snapshot reader starts at byte zero, including that first blob. -/
 def versionedPipe (out : Loc) (ci : GoInterfaceOk) (accept : Data → Nat → Prop)
-    (digest : List w8 → List w8) (E : GoInterface → IProp GF) : IProp GF :=
+    (digest : List w8 → List w8) (E : GoInterface → IProp GF)
+    (finish : Completion GF := none) : IProp GF :=
   iprop(∃ (rc first ph : Loc) (c : SnapshotRespC),
     out ↦ go_etcd_io.etcd.client.v3.SnapshotResponse.mk ph
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.snapshotReadCloser.ty) #rc)
       c.version ∗
     optHdr ph c.header ∗ snapshotRespSend first c ∗
-    ⌜Progress accept digest [] c⌝ ∗ clientPipe rc ci accept digest E)
+    ⌜Progress accept digest [] c⌝ ∗ clientPipe rc ci accept digest E finish)
 
 omit [HasExt reflectExt] in
 theorem recvEnd_clientErr (γ : StreamNames) (E : GoInterface → IProp GF)
@@ -52,6 +53,7 @@ theorem recvEnd_clientErr (γ : StreamNames) (E : GoInterface → IProp GF)
 theorem maintenance.SnapshotWithVersion.wp_proofStream (mp conn : Loc) (nr : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
     (E : GoInterface → IProp GF) (R : IProp GF)
+    (finish : Completion GF)
     (hopen : ∀ (r l : Loc) (sl : GoSlice) (vs : List GoInterface),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
         retryMaintenanceAt r conn ∗ levelTok 0 ∗ R ∗
@@ -60,7 +62,7 @@ theorem maintenance.SnapshotWithVersion.wp_proofStream (mp conn : Loc) (nr : w64
         (App (App (App (Val (r @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryMaintenanceClient.ty
           @!! go!"Snapshot")) (Val #(GoInterface.ok ci))) (Val #l)) (Val #sl))
       {{ (st err : GoInterface), RET (PairV #st #err); levelTok 0 ∗
-          ((⌜err = GoInterface.nil⌝ ∗ opened st accept digest E) ∨
+          ((⌜err = GoInterface.nil⌝ ∗ opened st accept digest E finish) ∨
            (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }}) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       globalAddr go_etcd_io.etcd.client.v3.defaultStreamMaxRetries ↦□ nr ∗
@@ -68,7 +70,7 @@ theorem maintenance.SnapshotWithVersion.wp_proofStream (mp conn : Loc) (nr : w64
     (App (Val (mp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty @!!
       go!"SnapshotWithVersion")) (Val #(GoInterface.ok ci)))
   {{ (out : Loc) (err : GoInterface), RET (PairV #out #err); levelTok 0 ∗
-    ((⌜err = GoInterface.nil⌝ ∗ versionedPipe out ci accept digest E) ∨
+    ((⌜err = GoInterface.nil⌝ ∗ versionedPipe out ci accept digest E finish) ∨
     (⌜out = null ∧ err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }} := by
   wp_start as ⟨Hlt, #Hnr, #Hrm, #Hml, #Hce, HR⟩
   iunfold maintenanceRemoteAt at Hrm
@@ -133,7 +135,7 @@ theorem maintenance.SnapshotWithVersion.wp_proofStream (mp conn : Loc) (nr : w64
   iunfold receives at Hs
   icases Hs with #Hs
   subst st
-  wp_apply wp_pipe_receipt E accept digest iprop(True) $$ [$Hio] as %pr %pw
+  wp_apply wp_pipe_receipt (finish := finish) E accept digest iprop(True) $$ [$Hio] as %pr %pw
     ⟨%π, %δ, #Hname, #Hpipe, Hw, #Hclose, #Hread, Hpos, #Hrc⟩
   ihave Hw : writer π iprop(True) false (payload []) $$ [Hw]
   · simp only [payload, List.flatMap_nil]; iexact Hw
@@ -141,15 +143,15 @@ theorem maintenance.SnapshotWithVersion.wp_proofStream (mp conn : Loc) (nr : w64
   wp_apply Hs $$ [$Hio $Hlt $Htok] as %first %er ⟨Hlt, Hres⟩
   icases Hres with (⟨%he, %c0, Htok, %hp0, Hfirst⟩ | ⟨%γ, #Hend⟩)
   rotate_left
-  · ihave %hc := recvEnd_clientErr γ E [] er $$ [$Hio $Hend]
-    ihave #Hend' := Hend
+  · ihave #Hend' := recvEndWith.base finish γ E [] er $$ Hend
+    ihave %hc := recvEnd_clientErr γ E [] er $$ [$Hio $Hend']
     iunfold recvEnd at Hend'
     icases Hend' with ⟨%hne, #Hstatus, -⟩
     cases er
     case nil => exact (hne rfl).elim
     rename_i ei
     try wp_auto
-    wp_apply wp_publish_recvEnd δ γ E accept digest π iprop(True) [] false mp pw
+    wp_apply wp_publish_recvEnd (finish := finish) δ γ E accept digest π iprop(True) [] false mp pw
       (GoInterface.ok ei) .nil $$ [$Hpkg $Hml $Hname $Hclose $Hw $Hend]
     try wp_auto
     iapply HΦ
@@ -182,7 +184,7 @@ theorem maintenance.SnapshotWithVersion.wp_proofStream (mp conn : Loc) (nr : w64
     cases e
     case ok e =>
       try wp_auto
-      wp_apply wp_publish_save_error π iprop(True) (receipt δ E accept digest) [] c0 mp pw
+      wp_apply wp_publish_save_error π iprop(True) (receipt δ E accept digest finish) [] c0 mp pw
         (GoInterface.ok e) (by simp) $$ [$Hpkg $Hml $Hclose $Hsaved]
       try wp_auto
       iframe Hl
@@ -218,20 +220,20 @@ theorem maintenance.SnapshotWithVersion.wp_proofStream (mp conn : Loc) (nr : w64
         iframe %hs' Hl Htok Hw
       | ok e =>
         try wp_auto
-        wp_apply wp_publish_save_error π iprop(True) (receipt δ E accept digest) xs c mp pw
+        wp_apply wp_publish_save_error π iprop(True) (receipt δ E accept digest finish) xs c mp pw
           (GoInterface.ok e) (by simp) $$ [$Hpkg $Hml $Hclose $Hsaved]
         try wp_auto
         wp_for_post
         try wp_auto
         iframe Hl
-    · ihave #Hend' := Hend
+    · ihave #Hend' := recvEndWith.base finish _ E _ _ $$ Hend
       iunfold recvEnd at Hend'
       icases Hend' with ⟨%hne, -⟩
       cases err
       case nil => exact (hne rfl).elim
       rename_i ei
       try wp_auto
-      wp_apply wp_publish_recvEnd δ γ E accept digest π iprop(True) xs started mp pw (GoInterface.ok ei) hs
+      wp_apply wp_publish_recvEnd (finish := finish) δ γ E accept digest π iprop(True) xs started mp pw (GoInterface.ok ei) hs
         $$ [$Hpkg $Hml $Hname $Hclose $Hw $Hend]
       try wp_auto
       wp_for_post

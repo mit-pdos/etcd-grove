@@ -14,9 +14,10 @@ not compiled, unless a row says it is done.
 - **Two axioms were wrong about memory**: `proto.Size.wp_proof` and `proto.MarshalIRR.coreOk`. The body stores `sizeCache`
   cells the precondition does not own. Closed programs call both; none is known to go wrong because of it. The first is
   retired by this branch (`p2-protosize/2026-12-23`); the second is repaired by `p2-marshalirr/2026-12-23`.
-- **Two axioms are still false at an encoding of 2^48 bytes or more**: `proto.MarshalUser.wp_proof` and `proto.MarshalRole.wp_proof` promise a return with no premise on the size, and Go's `Marshal` panics. coordinator-E approved landing
+- **Two more were false at an encoding of 2^48 bytes or more**: `proto.MarshalUser.wp_proof` and `proto.MarshalRole.wp_proof` promised a return with no premise on the size, and Go's `Marshal` panics. coordinator-E approved landing
   `p2-marshalirr/2026-12-23` with this open (#91 7988607820); the third, `proto.MarshalIRR.coreOk`, is retired
-  with a size premise by `p2-marshalb/2026-12-23` ([marshalirr-size](marshalirr-size/README.md)); a second landing closes the two.
+  with a size premise by `p2-marshalb/2026-12-23` ([marshalirr-size](marshalirr-size/README.md)); the two are theorems with a size
+  premise since `p2-b2/2026-12-23` ([user-role-codec](user-role-codec/README.md)).
 - **Four rows allow an argument on which the body is stuck**: `http.URLStringAny_ok`, `fmt.ErrorfStrs`,
   `cache.wp_Errorf_setArgs`, `appslisters.wp_Errorf_labelArgs`. No closed program was found that passes one; no closed theorem
   rests on the last two.
@@ -52,7 +53,7 @@ duplicate is not counted).
 | `rafthttp.netErrNotRemoved_okP` | 8 | None found; `netErrRaw` is opaque | read | - |
 | `fmt.ErrorfStrs` | 6: the 8 less `etcd_restart_robust_single_process`, `k8s_robust_single_process`, `putget_safe`; `etcd_wal_safe` | Allows stuck formats: `*`, `[n]`, a width or precision over 7 digits. Every call found uses a literal `%q`, `%s`, `%v` or `%d` (`fileutil.go:116,161,170,183,202`, `deployment.go:356-447`, `k8s/dist/deploy.go:82-105`) | read | F9 |
 | `rand.Int63n` | 8: the 8 less `etcd_restart_robust_single_process`; `k8s_authz_robust` | Missing `isPkgInit math/rand`, without which the body is stuck | read | F10 |
-| `proto.MarshalUser`, `proto.MarshalRole` | 8 | **False of Go at an encoding of 2^48 bytes or more**: `Marshal` makes a buffer of the computed size and panics; the axioms promise a return and have no size premise. A shared part is encoded once per reference, so memory does not bound the size. etcd marshals only users and roles it decoded or built, so it cannot reach this (read) | Go, `examples/axiomcx/marshaluserbig` | with `proto.MarshalIRR`'s, next landing |
+| `proto.MarshalUser`, `proto.MarshalRole` | 8 | **False of Go at an encoding of 2^48 bytes or more**: `Marshal` makes a buffer of the computed size and panics; the axioms promise a return and have no size premise. A shared part is encoded once per reference, so memory does not bound the size. etcd marshals only users and roles it decoded or built, so it cannot reach this (read) | Go, `examples/axiomcx/marshaluserbig` | **proved**, with a size premise (`p2-b2/2026-12-23`, [user-role-codec](user-role-codec/README.md)) |
 | `proto.UnmarshalUser`, `proto.UnmarshalRole` | 8 | None found. Since `p2-marshalirr/2026-12-23`, `UnmarshalUser`'s post returns the user's `Options` owned (until then frozen) | read; Go, `examples/axiomcx/unmarshaluserfresh` | - |
 | `storage.NewBackendQuota` | 8 | None found; `humanize.Bytes` is opaque | read | - |
 | `v3rpc.wp_WithTimeout_weak` | 6: the 8 less `etcd_restart_robust_single_process`, `k8s_robust_single_process` | Missing the clock extension, without which the body is stuck | read | F11 |

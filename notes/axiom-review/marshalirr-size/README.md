@@ -3,7 +3,7 @@
 **Status 2026-12-23: approved, landed with `p2-marshalb/2026-12-23`.** coordinator-E approved the plan (#91 7990292567), the texts of
 sections 1 to 3 in substance (7990548900) and compiled (7992532374), and the trust rows of section 7 (7994603721). The gap it closes: go's
 `make([]byte, n)` panics from `n = 2^48` on, and `MarshalIRR`'s axiom had no size premise (`../translated-bodies.md`).
-`proto.MarshalUser` and `proto.MarshalRole` keep the gap until landing B2.
+`proto.MarshalUser` and `proto.MarshalRole` kept the gap until landing B2 (`../user-role-codec/`).
 
 ## 1. What the results lose
 

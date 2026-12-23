@@ -43,7 +43,8 @@ abbrev pbutil.MustUnmarshalMessage.specCC : Prop :=
       d ↦*{dq} bs }}
 
 /-- **`MustUnmarshalMessage(&raftReq, data)` of an `InternalRaftRequest`** (the bytes of a committed
-normal entry, which decode to `rq`: `apply.irrDecode`): it does not panic, and the struct holds `rq`
+normal entry, at most `2 ^ 27` of them, which decode to `rq`: `apply.irrDecodeLe`; the length bounds the auth
+requests' fields, `auth.reqFieldMax`, B2 2026-12-23): it does not panic, and the struct holds `rq`
 (`internalRaftRequestFullIs`, every exported field read-only from then on; kvscw-r1a, 2026-12-06: until then
 `internalRaftRequestIs`, without `CompactionRequest.Physical`, `DowngradeVersionTestRequest.Ver` and the presence-only
 sub-messages' `unknownFields`), its unknown fields at every level read-only and well-formed
@@ -52,7 +53,7 @@ abbrev pbutil.MustUnmarshalMessage.specIRR : Prop :=
   ∀ (p : Loc) (x : etcdserverpb.InternalRaftRequest) (d : GoSlice) (bs : List w8) (dq : DFrac)
     (rq : apply.IRRModel),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.pbutil ∗ p ↦ x ∗ d ↦*{dq} bs ∗
-      ⌜apply.irrDecode bs = some rq⌝ }}
+      ⌜apply.irrDecodeLe bs rq⌝ }}
     (App (App (Val (@! pbutil.MustUnmarshalMessage))
       (Val #(interface.mkOk (go.GoType.PointerType etcdserverpb.InternalRaftRequest.ty) #p)))
       (Val #d))

@@ -61,7 +61,8 @@ theorem auth.userOutX_some_named (u : Loc) (st : AuthState) (name : GoString) (h
     userOutX (GF := GF) u st name ⊢ ∃ (roles : User) (ur : UserRec),
       ⌜st.users !! name = some roles ∧ ur.name = name ∧ ur.roles = roles ∧
         roles.Pairwise go.GoStringLt ∧ ur.noPassword = st.noPw name ∧
-        pwKnown (st.pws !! name) ur⌝ ∗ ownUserX u ur := by
+        pwKnown (st.pws !! name) ur ∧
+        (userEncode ur).length ≤ bbolt.bboltEntryMax⌝ ∗ ownUserX u ur := by
   unfold userOutX
   cases h : st.users !! name with
   | none =>
