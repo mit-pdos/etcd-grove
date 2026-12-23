@@ -135,6 +135,7 @@ theorem grPermDecSt_freeze (l : Loc) (c : PermC) (hu : ufWire permSchema c.uf) (
   iintro ⟨%v, Hl, HB2, HB3, %Hv, HUs, -⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
   rcases v with ⟨st, a1, s2, s3, us, sc⟩
+  obtain ⟨Hv, -⟩ := Hv
   simp only at Hv ⊢
   subst Hv
   iStructNamed Hl

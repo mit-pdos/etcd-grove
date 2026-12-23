@@ -1,7 +1,7 @@
 /-
-`proto.Unmarshal` on an `authpb.Role`: the trust boundary (`google.golang.org/protobuf` is
-names-only; the encoding `auth.roleEncode` is opaque, `auth/Buckets.lean`), as `proto.Unmarshal` on
-`mvccpb.KeyValue` (`Unmarshal.lean`). The auth plan's S1 (2026-10-23). Lean-first.
+`proto.Unmarshal` on an `authpb.Role`, of a record's encoding (`auth.roleEncode`, `auth/Buckets.lean`), as
+`proto.Unmarshal` on `mvccpb.KeyValue` (`Unmarshal.lean`). The auth plan's S1 (2026-10-23); proved over the protobuf
+model's code and the type's generated codec since #91's landing B2 (2026-12-23), an axiom until then. Lean-first.
 -/
 module
 

@@ -1002,6 +1002,7 @@ public import Proof.go_uber_org.zap.Uint64
 public import Proof.net.http.Axioms
 public import Perennial.Proof.time.Link
 public import Proof.google_golang_org.protobuf.proto.MarshalIRRCodecLinked
+public import Proof.go_etcd_io.etcd.api.v3.authpb.PbRoleLinked
 public import Proof.net.http.WitTransport
 public import Proof.github_com.xiang90.probing.NewHandlerWit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.LessorDomainLinked
@@ -2592,7 +2593,7 @@ theorem math.wp_Ceil :
 
 theorem proto.wp_MarshalRole :
     proto.MarshalRole.spec (GF := GF) (hG := hG) :=
-  proto.MarshalRole.wp_proof
+  proto.MarshalRole.wp_proof proto.wp_modelOfTyped proto.growcap.wp_proof Role.wp_PbModelSize Role.wp_PbModelAppend Role.wp_PbModelIsInit Role.wp_PbModelIsNil
 
 theorem proto.wp_MarshalUser :
     proto.MarshalUser.spec (GF := GF) (hG := hG) :=
@@ -2600,7 +2601,7 @@ theorem proto.wp_MarshalUser :
 
 theorem proto.wp_UnmarshalRole :
     proto.UnmarshalRole.spec (GF := GF) (hG := hG) :=
-  proto.UnmarshalRole.wp_proof
+  proto.UnmarshalRole.wp_proof proto.wp_modelOfTyped Role.wp_PbModelUnmarshal
 
 theorem proto.wp_UnmarshalUser :
     proto.UnmarshalUser.spec (GF := GF) (hG := hG) :=
