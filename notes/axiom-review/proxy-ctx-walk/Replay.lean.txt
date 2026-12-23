@@ -1,0 +1,96 @@
+import Lean
+-- AUTO_IMPORTS
+/- Adapted from p2-as-strfix notes/axiom-review/logging-walk/OldNew.lean.txt.
+   Read the original types and affected definitions from the old .oleans,
+   accounting for module and helper moves. Only closed proofs are added. -/
+open Lean Meta Elab Command
+set_option maxHeartbeats 0
+set_option Elab.async false
+set_option maxRecDepth 100000
+
+structure St where
+  old : NameMap Name := {}
+  locs : Std.HashMap String Name := {}
+  cache : Std.HashMap Name (Std.HashMap Name ConstantInfo) := {}
+abbrev M := StateRefT St MetaM
+
+def loadOld (root : String) (m : Name) : IO (Std.HashMap Name ConstantInfo) := do
+  let f := System.FilePath.mk root / System.FilePath.mk ((m.toString (escape := false)).replace "." "/" ++ ".olean")
+  let mut f := f
+  unless ← f.pathExists do
+    f := (m.components.foldl (fun p c => p / (c.toString (escape := false))) (System.FilePath.mk root)).addExtension "olean"
+  unless ← f.pathExists do return {}
+  let extra ← [".server", ".private"].filterMapM fun s => do
+    let p : System.FilePath := System.FilePath.mk (f.toString ++ s)
+    return if ← p.pathExists then some p else none
+  let parts ← readModuleDataParts (#[f] ++ extra.toArray)
+  let some (d, _) := parts.back? | return {}
+  return d.constants.foldl (fun s c => s.insert c.name c) {}
+
+def oldInfo (root : String) (c : Name) : M (Option ConstantInfo) := do
+  let some m := (← get).locs[c.toString (escape := false)]? | return none
+  unless (← get).cache.contains m do
+    let t ← loadOld root m
+    modify fun s => { s with cache := s.cache.insert m t }
+  return ((← get).cache[m]!)[c]?
+
+mutual
+partial def mapE (root : String) (changed : Std.HashSet String) (e : Expr) : M Expr := do
+  let mut m0 : NameMap Name := {}
+  for x in e.getUsedConstants do
+    if changed.contains (x.toString (escape := false)) then
+      if let some o ← oldOf root changed x then m0 := m0.insert x o
+  let m := m0
+  return e.replace fun | .const n ls => (m.find? n).map (.const · ls) | _ => none
+partial def oldOf (root : String) (changed : Std.HashSet String) (c : Name) : M (Option Name) := do
+  if let some o := (← get).old.find? c then return some o
+  if (← getEnv).contains (`Old ++ c) then
+    modify fun s => { s with old := s.old.insert c (`Old ++ c) }
+    return some (`Old ++ c)
+  let some i ← oldInfo root c | throwError "no old {c}"
+  let o := `Old ++ c
+  let t ← mapE root changed i.type
+  match i with
+  | .defnInfo d =>
+    let v ← mapE root changed d.value
+    if v.hasSorry || v.hasExprMVar then throwError "open definition {c}"
+    addDecl <| .defnDecl { d with name := o, type := t, value := v, all := [o] }
+  | .thmInfo d =>
+    let .thmInfo _ ← getConstInfo c | throwError "missing new proof {c}"
+    let v ← mapE root changed d.value
+    if v.hasSorry || v.hasExprMVar then throwError "open proof {c}"
+    addDecl <| .thmDecl { d with name := o, type := t, value := v }
+  | .axiomInfo _ => throwError "AXIOM {c}"
+  | _ => throwError "cannot copy {c}"
+  modify fun s => { s with old := s.old.insert c o }
+  return some o
+end
+
+
+run_cmd liftTermElabM do
+  let some root ← IO.getEnv "OLDNEW_ROOT" | throwError "root"
+  let some dir ← IO.getEnv "OLDNEW_DIR" | throwError "dir"
+  let some tf ← IO.getEnv "OLDNEW_TARGETS" | throwError "targets"
+  let mut changed : Std.HashSet String := {}
+  let mut locs : Std.HashMap String Name := {}
+  for row in ← IO.FS.lines (dir ++ "/replay-locations.txt") do
+    let [m, n] := row.splitOn " " | throwError "bad location: {row}"
+    locs := locs.insert n m.toName
+    changed := changed.insert n
+  let mut st : St := { locs }
+  for row in ← IO.FS.lines tf do
+    let [_, n, _] := row.splitOn " " | throwError "bad target: {row}"
+    let env0 ← getEnv
+    let res : Except String (Option Name × St) ← tryCatchRuntimeEx (do
+      return .ok (← withCurrHeartbeats <| withTheReader Core.Context (fun c => { c with maxRecDepth := 10000, maxHeartbeats := 500000000 }) ((oldOf root changed n.toName).run st)))
+      (fun e => do return .error s!"{((← e.toMessageData.toString).take 260).toString}")
+    match res with
+    | .ok (some _, s) =>
+      st := s
+      IO.println s!"REPLAY {n}"
+    | .ok (none, _) => throwError "no old type"
+    | .error e =>
+      setEnv env0
+      unless e.startsWith "AXIOM " do throwError "error checking {n}: {e}"
+      IO.println s!"BLOCKED {n} {e}"
+  IO.println s!"SUMMARY {st.old.toList.length} copied"

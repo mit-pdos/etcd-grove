@@ -145,23 +145,44 @@ theorem rBktP_pp (v : View) (tx b : Loc) (dq : DFrac) (bv : List w8) (ibp pp : L
   · iframe; ipureintro; exact Hpp
   · ipureintro; exact Hpp
 
+/-- A cursor from Bucket.Cursor cannot be a cursor over the root.
+With plain = false the origin is unrestricted, as in boltCurDef. -/
+def rdCursor (plain : Bool) (B : BNs) (tx c : Loc) (T : TxView)
+    (es : List BoltEnt) (pos : Option Nat) : IProp GF :=
+  iprop(boltCurBktDef B tx c T es pos ∨
+    (if plain then iprop(False) else boltCurRootDef B tx c T es pos))
+
+def plainLeaves (v : View) (bv : List w8) : Prop :=
+  ∀ pg ∈ bktLeaves v.pages bv, ∀ i < pageCount pg, leafFlags pg i % 2 = 0
+
+/-- A read-only cursor over a plain bucket returns a non-nil value
+slice at every entry, including entries containing zero bytes. -/
+def rdAt (plain : Bool) (tx : Loc) (γ : BoltName) (es : List BoltEnt) (i : Nat)
+    (k vl : GoSlice) : IProp GF :=
+  if plain then iprop(curAt tx γ es i k vl ∗ ⌜i < es.length → vl ≠ slice.nil⌝)
+  else curAt tx γ es i k vl
+
+instance rdAt_persistent (plain : Bool) (tx : Loc) (γ : BoltName) (es : List BoltEnt) (i : Nat)
+    (k vl : GoSlice) : Persistent (rdAt (GF := GF) plain tx γ es i k vl) := by
+  cases plain <;> simp only [rdAt, Bool.false_eq_true, ↓reduceIte] <;> infer_instance
+
 /-- **A reader's transaction and cursor, opened** (the public reader cursor triples' frame): the
 reader's `rdTxK` (at `qk`), the cursor's bucket at `dq` and stack at `rCurPos … pos`, the
 registration and view (for `curAt`); closed at any new position of the same bucket. A bucket's
 cursor: `rdTxK` whole and the handle's persistent bucket; the root's (B3): half of `rdTxK` and
 half of its root bucket (`rdTxK_root_split`). -/
-theorem rdCur_open (B : BNs) (N : Namespace) (tx c : Loc) (q : Qp) (T : TxView)
-    (es : List BoltEnt) (pos : Option Nat) (hro : T.rw = false) :
-    boltTxDef (GF := GF) B N tx q T ∗ boltCurDef B tx c T es pos ⊢
+theorem rdCur_openWith (B : BNs) (N : Namespace) (tx c : Loc) (q : Qp) (T : TxView)
+    (es : List BoltEnt) (pos : Option Nat) (hro : T.rw = false) (plain : Bool) :
+    boltTxDef (GF := GF) B N tx q T ∗ rdCursor plain B tx c T es pos ⊢
     ∃ (K : BC) (v : View) (r : TxReg) (b : Loc) (stk : GoSlice) (els : List elemRef)
       (bv : List w8) (ibp pp : Loc) (qk : Qp) (dq : DFrac),
       rdTxK K tx .loan qk T v ∗ rBktP v tx b dq bv ibp pp ∗ c ↦ Cursor.mk b stk ∗
       stk ↦* els ∗ ownSliceCap elemRef stk (DFrac.own 1) ∗ reg tx B r ∗ viewOf r v ∗
-      ⌜r.rw = false ∧ rdCurFacts v bv es ∧ rCurPos v bv pp els pos⌝ ∗
+      ⌜(r.rw = false ∧ (plain = true → plainLeaves v bv)) ∧ rdCurFacts v bv es ∧ rCurPos v bv pp els pos⌝ ∗
       (∀ (stk' : GoSlice) (els' : List elemRef) (pos' : Option Nat),
         rdTxK K tx .loan qk T v -∗ rBktP v tx b dq bv ibp pp -∗ c ↦ Cursor.mk b stk' -∗
         stk' ↦* els' -∗ ownSliceCap elemRef stk' (DFrac.own 1) -∗ ⌜rCurPos v bv pp els' pos'⌝ -∗
-        boltTxDef B N tx q T ∗ boltCurDef B tx c T es pos') := by
+        boltTxDef B N tx q T ∗ rdCursor plain B tx c T es pos') := by
   iintro ⟨Ht, Hc⟩
   ihave Ht := (boltTx_rdTx B N tx q T hro).1 $$ Ht
   icases Ht with ⟨%db, Hr, #Hdb⟩
@@ -173,7 +194,7 @@ theorem rdCur_open (B : BNs) (N : Namespace) (tx c : Loc) (q : Qp) (T : TxView)
   obtain ⟨hKB, hKN⟩ := HK
   rw [hKB]
   obtain ⟨hT, hvwf⟩ := Hvw
-  unfold boltCurDef
+  unfold rdCursor
   icases Hc with (Hc | Hc)
   · unfold boltCurBktDef
     icases Hc with ⟨%r, %b, %n, %g, %stk, %els, %v', #Hreg, Hh, Hc, Hs, Hcap, #Hvo', %Hes, Hbr⟩
@@ -204,7 +225,8 @@ theorem rdCur_open (B : BNs) (N : Namespace) (tx c : Loc) (q : Qp) (T : TxView)
     iframe; iframe #
     isplitr
     · ipureintro
-      exact ⟨Hro, ⟨hvwf, rBktOK_of v hvwf bv (Or.inr ⟨n, hn⟩), Or.inl ⟨hes,
+      exact ⟨⟨Hro, fun _ pg hpg i hi => rd_top_plain v hvwf n bv hn pg hpg i hi⟩,
+        ⟨hvwf, rBktOK_of v hvwf bv (Or.inr ⟨n, hn⟩), Or.inl ⟨hes,
         fun pg hpg i hi => rd_top_plain v hvwf n bv hn pg hpg i hi⟩⟩, Hpos⟩
     iintro %stk' %els' %pos' Hk - Hc Hs Hcap %Hpos'
     isplitl [Hk]
@@ -223,7 +245,13 @@ theorem rdCur_open (B : BNs) (N : Namespace) (tx c : Loc) (q : Qp) (T : TxView)
     isplitr
     · ipureintro; exact Hes
     ipureintro; exact ⟨Hbe, Hpos'⟩
-  · unfold boltCurRootDef
+  · cases plain
+    case true =>
+      isimp only [↓reduceIte] at Hc
+      icases Hc with %h
+      exact h.elim
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    unfold boltCurRootDef
     icases Hc with ⟨%r, %stk, %els, %v', #Hreg, Hc, Hs, Hcap, #Hvo', %Hes, Hbr⟩
     iunfold reg at Hreg Hreg0
     icases Hreg with ⟨#Hreg, #Hreg_x⟩
@@ -246,7 +274,7 @@ theorem rdCur_open (B : BNs) (N : Namespace) (tx c : Loc) (q : Qp) (T : TxView)
     iframe; iframe #
     isplitr
     · ipureintro
-      exact ⟨Hro, ⟨hvwf, rBktOK_of v hvwf _ (Or.inl rfl), Or.inr ⟨hes, rd_root_flagged v hvwf⟩⟩,
+      exact ⟨⟨Hro, by simp⟩, ⟨hvwf, rBktOK_of v hvwf _ (Or.inl rfl), Or.inr ⟨hes, rd_root_flagged v hvwf⟩⟩,
         Hpos⟩
     iintro %stk' %els' %pos' Hk Hb Hc Hs Hcap %Hpos'
     ihave Hk := Hrcl $$ Hk Hb
@@ -261,6 +289,22 @@ theorem rdCur_open (B : BNs) (N : Namespace) (tx c : Loc) (q : Qp) (T : TxView)
     simp only [Hro, Bool.false_eq_true, ite_false]
     iframe; iframe #
     ipureintro; exact ⟨Hes, Hpos'⟩
+
+/-- Open a cursor of either origin, without recording the bucket flags. -/
+theorem rdCur_open (B : BNs) (N : Namespace) (tx c : Loc) (q : Qp) (T : TxView)
+    (es : List BoltEnt) (pos : Option Nat) (hro : T.rw = false) :
+    boltTxDef (GF := GF) B N tx q T ∗ boltCurDef B tx c T es pos ⊢
+    ∃ (K : BC) (v : View) (r : TxReg) (b : Loc) (stk : GoSlice) (els : List elemRef)
+      (bv : List w8) (ibp pp : Loc) (qk : Qp) (dq : DFrac),
+      rdTxK K tx .loan qk T v ∗ rBktP v tx b dq bv ibp pp ∗ c ↦ Cursor.mk b stk ∗
+      stk ↦* els ∗ ownSliceCap elemRef stk (DFrac.own 1) ∗ reg tx B r ∗ viewOf r v ∗
+      ⌜r.rw = false ∧ rdCurFacts v bv es ∧ rCurPos v bv pp els pos⌝ ∗
+      (∀ (stk' : GoSlice) (els' : List elemRef) (pos' : Option Nat),
+        rdTxK K tx .loan qk T v -∗ rBktP v tx b dq bv ibp pp -∗ c ↦ Cursor.mk b stk' -∗
+        stk' ↦* els' -∗ ownSliceCap elemRef stk' (DFrac.own 1) -∗ ⌜rCurPos v bv pp els' pos'⌝ -∗
+        boltTxDef B N tx q T ∗ boltCurDef B tx c T es pos') := by
+  simpa only [rdCursor, boltCurDef, Bool.false_eq_true, ↓reduceIte, false_implies, and_true]
+    using rdCur_openWith B N tx c q T es pos hro false
 
 /-- **A reader's entry as the public `curAt`**: the entry at a cursor position `i` (the leaf
 element `(pg, idx)` of `rEnts`), read by `keyValue`, is the bucket's entry `i` (its key non-nil,
@@ -284,7 +328,7 @@ theorem rKV_curAt (γ : BoltName) (tx : Loc) (r : TxReg) (v : View) (bv : List w
     rw [hes]; exact rEnts_get v bv i pg idx hget
   unfold curAt txBytes txBytesDef rKV
   rw [hes']; simp only [hidx, ite_true]
-  iintro ⟨#Hreg, #Hvo, ⟨%ks, %vs, ⟨%hk, %hks, %hvs, %hfl⟩, #Hks, #Hvs⟩⟩
+  iintro ⟨#Hreg, #Hvo, ⟨%ks, %vs, ⟨%hk, -, %hks, %hvs, %hfl⟩, #Hks, #Hvs⟩⟩
   isplitl
   · isplitr
     · ipureintro; exact hk
@@ -348,7 +392,7 @@ theorem rKV_pub (γ : BoltName) (tx : Loc) (r : TxReg) (v : View) (bv : List w8)
       rw [hes, List.getElem?_map, rEnts_get v bv i pg idx hget]; rfl
     unfold rKV curAt txBytes txBytesDef
     rw [hes']; simp only [hidx, ite_true]
-    iintro ⟨#Hreg, #Hvo, ⟨%ks, %vs, ⟨%hk, %hks, %hvs, %hfl⟩, #Hks, -⟩⟩
+    iintro ⟨#Hreg, #Hvo, ⟨%ks, %vs, ⟨%hk, -, %hks, %hvs, %hfl⟩, #Hks, -⟩⟩
     have h1 : ¬ fl &&& W32 1 = W32 0 := by
       rw [w32_and_one]
       have := hflg pg hpgm idx hidx
@@ -397,6 +441,44 @@ theorem curAt_past (γ : BoltName) (tx : Loc) (es : List BoltEnt) (i j : Nat) (k
     curAt (GF := GF) tx γ es i k vl ⊢ curAt tx γ es j k vl := by
   unfold curAt
   rw [List.getElem?_eq_none hi, List.getElem?_eq_none hj]
+
+/-- Keep the non-nil value fact for a plain reader alongside curAt. -/
+theorem rCurKV_rdAt (γ : BoltName) (tx : Loc) (r : TxReg) (v : View) (bv : List w8) (pp : Loc)
+    (els : List elemRef) (s : Nat) (k vl : GoSlice) (fl : w32) (es : List BoltEnt)
+    (hf : rdCurFacts v bv es) (plain : Bool) (hp : plain = true → plainLeaves v bv) :
+    reg tx (bnsOf γ.gs γ.lvl) r ∗ viewOf r v ∗ rCurKV (GF := GF) v bv pp els s k vl fl ⊢
+      rdAt plain tx γ es s k (if fl &&& W32 1 = W32 0 then vl else slice.nil) ∗
+      ⌜rPosAt v bv pp els s (s + 1) ∨ (s = (rEnts v bv).length ∧ ∃ i, rPosAt v bv pp els i s)⌝ := by
+  cases plain with
+  | false => exact rCurKV_pub γ tx r v bv pp els s k vl fl es hf
+  | true =>
+    have hval : rCurKV (GF := GF) v bv pp els s k vl fl ⊢
+        ⌜s < es.length → (if fl &&& W32 1 = W32 0 then vl else slice.nil) ≠ slice.nil⌝ := by
+      unfold rCurKV
+      iintro (⟨%pg, %idx, ⟨-, -, %hg⟩, Hkv⟩ | %hn)
+      · obtain ⟨hpg, hidx⟩ := rEnts_mem v bv s pg idx hg
+        unfold rKV
+        rw [ite_eq_left hidx]
+        icases Hkv with ⟨%ks, %vs, ⟨-, %hne, -, -, %hf'⟩, -⟩
+        have hclear : fl &&& W32 1 = W32 0 := by
+          rw [w32_and_one, hf']
+          exact hp rfl pg hpg idx hidx
+        ipureintro; rw [ite_eq_left hclear]; exact fun _ => hne
+      · ipureintro; rw [rdCurFacts_len v bv es hf, hn.1]; simp
+    iintro ⟨#Hr, #Hv, Hc⟩
+    icases (persistent_entails_left hval) $$ Hc with ⟨Hc, %hn⟩
+    icases rCurKV_pub γ tx r v bv pp els s k vl fl es hf $$ [$Hr $Hv $Hc] with ⟨Hc, Hpos⟩
+    unfold rdAt
+    simp only [↓reduceIte]
+    iframe Hc Hpos %hn
+
+theorem rdAt_past (plain : Bool) (γ : BoltName) (tx : Loc) (es : List BoltEnt) (i j : Nat)
+    (k vl : GoSlice) (hi : es.length ≤ i) (hj : es.length ≤ j) :
+    rdAt (GF := GF) plain tx γ es i k vl ⊢ rdAt plain tx γ es j k vl := by
+  unfold rdAt curAt
+  simp only [List.getElem?_eq_none hi, List.getElem?_eq_none hj,
+    Nat.not_lt.mpr hi, Nat.not_lt.mpr hj]
+  exact .rfl
 
 end pubR
 

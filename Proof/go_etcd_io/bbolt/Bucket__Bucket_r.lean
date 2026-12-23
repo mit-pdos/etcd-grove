@@ -118,7 +118,7 @@ theorem Bucket.Bucket_r.wp_proof
   unfold rKV
   by_cases hic : pageSeekIdx pg2 nb < pageCount pg2
   · rw [if_pos hic]
-    icases Hkv with ⟨%ks', %vs', ⟨-, %hks', %hvs', %hfl'⟩, #Hks, #Hvs⟩
+    icases Hkv with ⟨%ks', %vs', ⟨-, -, %hks', %hvs', %hfl'⟩, #Hks, #Hvs⟩
     icases rd_keyR_src_acc K tx src q T v name kr nb k ks' (leafKey pg2 (pageSeekIdx pg2 nb))
       hks' hkp $$ [Hk Hn] with ⟨%d1, %d2, Hnm, Hkk, Hback⟩
     · iframe; iframe #
