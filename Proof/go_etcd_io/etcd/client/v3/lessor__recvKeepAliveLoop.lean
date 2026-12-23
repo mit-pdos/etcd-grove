@@ -98,7 +98,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
       · iexact Hlt
       iframe
     (try wp_auto)
-    icases Hres with (⟨%Herr, %a, %md, %m, -, -, Hm, -, HRt⟩ | ⟨%Hresp, #Heofe, %Hne, HRt, -⟩ | ⟨%Hresp, #Hse0, HRt⟩)
+    icases Hres with (⟨%Herr, %a, %md, %m, -, -, Hm, -, HRt⟩ | ⟨%Hresp, #Heofe, %Hne, HRt, -⟩ | ⟨%Hresp, #Hse0⟩)
     · subst Herr
       imod pbLeaseKeepAliveResponse_recv_view (GF := GF) resp m $$ Hm with #Hm
       (try wp_auto)

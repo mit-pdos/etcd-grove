@@ -2296,7 +2296,7 @@ theorem etcd_compactMethodOk (q : Loc) (E : apply.AEnv GF)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) (etcdCompactSpec E γr cid mid) := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOk
-  iintro %m %Φ %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.CompactionRequest) -∗
       (pbCompactionRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbCompactionRequest]; iexact Hl
@@ -2309,7 +2309,7 @@ theorem etcd_compactMethodOk (q : Loc) (E : apply.AEnv GF)
     (GrpcSpec.md (etcdCompactSpec E γr cid mid))
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ (fun _ => iprop(True)) ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
     iapply (grpcSpecAt_md_intro _ ci m Φ (fun _ => iprop(True)))
     iframe HSpec Hrc
@@ -2337,7 +2337,7 @@ theorem etcd_putMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.PutRequest) -∗
       (pbPutRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbPutRequest]; iexact Hl
@@ -2348,7 +2348,7 @@ theorem etcd_putMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List
   iapply (v3rpc.etcdserverpb.wp__KV_Put_Handler pbPutRequest pbPutResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -2366,7 +2366,7 @@ theorem etcd_rangeMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : Li
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.RangeRequest) -∗
       (pbRangeRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbRangeRequest]; iexact Hl
@@ -2379,7 +2379,7 @@ theorem etcd_rangeMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : Li
   iapply (v3rpc.etcdserverpb.wp__KV_Range_Handler pbRangeRequest pbRangeResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -2397,7 +2397,7 @@ theorem etcd_deleteMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : L
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.DeleteRangeRequest) -∗
       (pbDeleteRangeRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbDeleteRangeRequest]; iexact Hl
@@ -2408,7 +2408,7 @@ theorem etcd_deleteMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : L
   iapply (v3rpc.etcdserverpb.wp__KV_DeleteRange_Handler pbDeleteRangeRequest pbDeleteRangeResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -2426,7 +2426,7 @@ theorem etcd_txnMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.TxnRequest) -∗
       (pbTxnRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbTxnRequest]; iexact Hl
@@ -2437,7 +2437,7 @@ theorem etcd_txnMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List
   iapply (v3rpc.etcdserverpb.wp__KV_Txn_Handler pbTxnRequest pbTxnResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -4398,7 +4398,7 @@ theorem etcd_leaseGrantMethodOk (q : Loc)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOk
-  iintro %m %Φ %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.LeaseGrantRequest) -∗
       (pbLeaseGrantRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbLeaseGrantRequest]; iexact Hl
@@ -4412,7 +4412,7 @@ theorem etcd_leaseGrantMethodOk (q : Loc)
     (GrpcSpec.md Spec) ⟨go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ (fun _ => iprop(True)) ci cd dec ui rfl rfl v3rpc.ServerMethodSets.lease_impl)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
     iapply (grpcSpecAt_md_intro _ ci m Φ (fun _ => iprop(True)))
     iframe HSpec Hrc
@@ -4439,7 +4439,7 @@ theorem etcd_leaseRevokeMethodOkMd (q : Loc)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.LeaseRevokeRequest) -∗
       (pbLeaseRevokeRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbLeaseRevokeRequest]; iexact Hl
@@ -4452,7 +4452,7 @@ theorem etcd_leaseRevokeMethodOkMd (q : Loc)
     pbLeaseRevokeResponse Spec ⟨go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.ServerMethodSets.lease_impl)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres⟩
@@ -4494,7 +4494,7 @@ theorem etcd_leaseGrantMethodOkMd (q : Loc)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.LeaseGrantRequest) -∗
       (pbLeaseGrantRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbLeaseGrantRequest]; iexact Hl
@@ -4507,7 +4507,7 @@ theorem etcd_leaseGrantMethodOkMd (q : Loc)
     Spec ⟨go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.ServerMethodSets.lease_impl)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres⟩

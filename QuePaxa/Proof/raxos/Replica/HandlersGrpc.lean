@@ -220,13 +220,13 @@ theorem esp_runOkG (γ : QNames) (k : Nat) (gc re : Loc) :
     $$ [$Hpkg $Hgc $Hre]
   ihave #Hh' := grpcHandlerOkMd_own _ _ _ $$ Hh
   unfold grpcRunOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, #Hd, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, Hd, #Hch, HSpec⟩ HΨ
   iapply (wp_unaryHandlerOwnMdC (V := ProposerMessage) (pkg := pkg_id.raxos.replica.src)
     _Consensus_ESP_Handler ConsensusServer.ty ProposerMessage.ty RecorderResponse.ty go!"ESP"
     go!"/Consensus/ESP" (by decide) (pbProposerMessageT (GF := GF)).toProtoMsg
     (pbRecorderResponseT (GF := GF)).toProtoMsg (espSpecH γ k)
     ⟨go.GoType.PointerType GRPCConnection.ty, #gc⟩ iprop(True) [] [] (fun _ => iprop(True))
-    m Φ Ψe ci cd dec ui rfl rfl conn_isConsensusServer) $$ [HSpec]
+    m Φ Ψe ci cd dec ui rfl rfl conn_isConsensusServer) $$ [HSpec Hd]
   · isplitr
     · iexact Hpkg
     isplitr
@@ -266,13 +266,13 @@ theorem fetch_runOkG (γ : QNames) (k : Nat) (gc re : Loc) :
     $$ [$Hpkg $Hgc $Hre]
   ihave #Hh' := grpcHandlerOkMd_own _ _ _ $$ Hh
   unfold grpcRunOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, #Hd, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, Hd, #Hch, HSpec⟩ HΨ
   iapply (wp_unaryHandlerOwnMdC (V := DecideRequest) (pkg := pkg_id.raxos.replica.src)
     _Consensus_FetchBatches_Handler ConsensusServer.ty DecideRequest.ty DecideResponse.ty
     go!"FetchBatches" go!"/Consensus/FetchBatches" (by decide) (pbDecideRequestT (GF := GF)).toProtoMsg
     (pbDecideResponseT (GF := GF)).toProtoMsg (fetchSpecH γ)
     ⟨go.GoType.PointerType GRPCConnection.ty, #gc⟩ iprop(True) [] [] (fun _ => iprop(True))
-    m Φ Ψe ci cd dec ui rfl rfl conn_isConsensusServer) $$ [HSpec]
+    m Φ Ψe ci cd dec ui rfl rfl conn_isConsensusServer) $$ [HSpec Hd]
   · isplitr
     · iexact Hpkg
     isplitr
@@ -312,13 +312,13 @@ theorem inform_runOkG (γ : QNames) (k : Nat) (gc re : Loc) :
     $$ [$Hpkg $Hgc $Hre]
   ihave #Hh' := grpcHandlerOkMd_own _ _ _ $$ Hh
   unfold grpcRunOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, #Hd, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, Hd, #Hch, HSpec⟩ HΨ
   iapply (wp_unaryHandlerOwnMdC (V := Decisions) (pkg := pkg_id.raxos.replica.src)
     _Consensus_InformDecision_Handler ConsensusServer.ty Decisions.ty raxos.replica.src.Empty.ty
     go!"InformDecision" go!"/Consensus/InformDecision" (by decide) (pbDecisionsT (GF := GF)).toProtoMsg
     (pbEmptyT (GF := GF)).toProtoMsg (informSpecH γ)
     ⟨go.GoType.PointerType GRPCConnection.ty, #gc⟩ iprop(True) [] [] (fun _ => iprop(True))
-    m Φ Ψe ci cd dec ui rfl rfl conn_isConsensusServer) $$ [HSpec]
+    m Φ Ψe ci cd dec ui rfl rfl conn_isConsensusServer) $$ [HSpec Hd]
   · isplitr
     · iexact Hpkg
     isplitr

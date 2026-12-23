@@ -160,10 +160,10 @@ theorem echo_runOk (wp_Echo : server.Echo.spec (GF := GF) (hG := hG))
   ihave #Hh := echo_handlerOk wp_Echo γid s iprop((True : IProp GF) ∗ [∗list] R ∈ ([] : List (IProp GF)), R) $$ Hs
   ihave #Hh' := grpcHandlerOkMd_own _ _ _ $$ Hh
   unfold grpcRunOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, #Hd, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, Hd, #Hch, HSpec⟩ HΨ
   iapply (wp_H (pbStringValueT (GF := GF)).toProtoMsg (pbStringValueRT (GF := GF)).toProtoMsg
     (echoSpec γid) ⟨go.GoType.PointerType server.ty, #s⟩ iprop(True) [] [] (fun _ => iprop(True))
-    m Φ Ψe ci cd dec ui rfl rfl server_isDriverServer) $$ [HSpec]
+    m Φ Ψe ci cd dec ui rfl rfl server_isDriverServer) $$ [HSpec Hd]
   · isplitr
     · iexact Hsvc
     isplitr
@@ -205,10 +205,10 @@ theorem fail_runOk (wp_Fail : server.Fail.spec (GF := GF) (hG := hG))
   ihave #Hh := fail_handlerOk wp_Fail s iprop((True : IProp GF) ∗ [∗list] R ∈ ([] : List (IProp GF)), R) $$ Hpkg
   ihave #Hh' := grpcHandlerOkMd_own _ _ _ $$ Hh
   unfold grpcRunOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, #Hd, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, Hd, #Hch, HSpec⟩ HΨ
   iapply (wp_H (pbStringValueT (GF := GF)).toProtoMsg (pbStringValueRT (GF := GF)).toProtoMsg
     failSpec ⟨go.GoType.PointerType server.ty, #s⟩ iprop(True) [] [] (fun _ => iprop(True))
-    m Φ Ψe ci cd dec ui rfl rfl server_isDriverServer) $$ [HSpec]
+    m Φ Ψe ci cd dec ui rfl rfl server_isDriverServer) $$ [HSpec Hd]
   · isplitr
     · iexact Hsvc
     isplitr
@@ -307,10 +307,10 @@ theorem meta_runOk (wp_Meta : server.Meta.spec (GF := GF) (hG := hG))
   ihave #Hh := meta_handlerOk wp_Meta s iprop((True : IProp GF) ∗ [∗list] R ∈ ([] : List (IProp GF)), R) $$ Hpkg
   ihave #Hh' := grpcHandlerOkMd_own _ _ _ $$ Hh
   unfold grpcRunOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, #Hd, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, #Hctx, #Hrc, Hd, #Hch, HSpec⟩ HΨ
   iapply (wp_H (pbStringValueT (GF := GF)).toProtoMsg (pbStringValueRT (GF := GF)).toProtoMsg
     metaSpec ⟨go.GoType.PointerType server.ty, #s⟩ iprop(True) [] [] (fun _ => iprop(True))
-    m Φ Ψe ci cd dec ui rfl rfl server_isDriverServer) $$ [HSpec]
+    m Φ Ψe ci cd dec ui rfl rfl server_isDriverServer) $$ [HSpec Hd]
   · isplitr
     · iexact Hsvc
     isplitr

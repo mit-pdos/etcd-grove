@@ -74,6 +74,16 @@ theorem grpcNS_hooks_step {so so' : google_golang_org.grpc.serverOptions}
     · rw [hc]; exact h8
     · exact Or.inr hc
 
+/-- **An option keeps the keepalive parameters and the buffer sizes** (`srvOptsSameBut`). -/
+theorem grpcNS_connOpts_step {so so' dso : google_golang_org.grpc.serverOptions}
+    (h : srvOptsSameBut so so') (H : srvConnOptsAs so dso) : srvConnOptsAs so' dso := by
+  unfold srvOptsSameBut at h
+  obtain ⟨h1, h2, h3⟩ := H
+  refine ⟨?_, ?_, ?_⟩
+  · rw [h]; exact h1
+  · rw [h]; exact h2
+  · rw [h]; exact h3
+
 theorem grpcNS_unary_snoc (l : List SrvOptKind) (k : SrvOptKind) :
     srvOptsUnary (l ++ [k]) = srvOptsUnary l ++ k.unary := by
   simp [srvOptsUnary]
@@ -231,7 +241,8 @@ theorem grpc.NewServer.wp_proof
       "Hown" ∷ grpcNS_optsOwn (GF := GF) so (srvOptsUnary (ks.take (sint.nat n)))
         (srvOptsStream (ks.take (sint.nat n))) hs ∗
       "#Hhs" ∷ □ ([∗list] h ∈ hs, grpcStatsHandlerOk h) ∗
-      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.nat n ≤ vs.length ∧ grpcNS_hooksOk so⌝) $$ [i o opts]
+      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.nat n ≤ vs.length ∧ grpcNS_hooksOk so ∧
+        srvConnOptsAs so dso⌝) $$ [i o opts]
   · obtain ⟨hcr, hcod, hcp, hdc, hui, hsi, hcu, hcs, hsh, husd, hsw⟩ := Hdef
     iexists W64 0, _, dso, []
     simp only [named]
@@ -257,11 +268,11 @@ theorem grpc.NewServer.wp_proof
       iapply BigSepL.bigSepL_nil.2
       itrivial
     ipureintro
-    exact ⟨by decide, by word, ⟨hcr, hcp, hdc, hui, hsi, husd, hsw, Or.inl hcod⟩⟩
+    exact ⟨by decide, by word, ⟨hcr, hcp, hdc, hui, hsi, husd, hsw, Or.inl hcod⟩, ⟨rfl, rfl, rfl⟩⟩
   wp_for IH
   wp_if_destruct
   · -- an iteration: `o.apply(&opts)`
-    obtain ⟨Hn0, Hnle, Hhk⟩ := Hn
+    obtain ⟨Hn0, Hnle, Hhk, Hco⟩ := Hn
     have Hif : sint.Z n < sint.Z sl.len
       := by first | exact Hif | (have := go.intoVal_inj Hif; simpa using this)
     have Hlt : sint.nat n < vs.length := by rw [Hvl]; word
@@ -300,9 +311,10 @@ theorem grpc.NewServer.wp_proof
       · iexact Hhs
       iexact Hk
     ipureintro
-    exact ⟨by word, by omega, grpcNS_hooks_step Hso'.1 Hso'.2 Hhk⟩
+    exact ⟨by word, by omega, grpcNS_hooks_step Hso'.1 Hso'.2 Hhk,
+      grpcNS_connOpts_step Hso'.1 Hco⟩
   -- every option applied: the chains are the options' (`srvOptsUnary ks`, `srvOptsStream ks`)
-  obtain ⟨Hn0, Hnle, Hhk⟩ := Hn
+  obtain ⟨Hn0, Hnle, Hhk, Hco⟩ := Hn
   have Hif : ¬ sint.Z n < sint.Z sl.len
       := by first | exact Hif | exact fun h => Hif (by rw [decide_eq_true h]) | (intro h; apply Hif; simp [h])
   have Hnl : sint.nat n = ks.length := by rw [← Hvk]; rw [Hvl] at Hnle ⊢; word
@@ -360,6 +372,11 @@ theorem grpc.NewServer.wp_proof
       isplitr
       · iexact Hhs
       iexact Hsh
+    isplitr
+    · iexists dso
+      isplitr
+      · iexact Hdso
+      · ipureintro; exact Hco
     ipureintro
     exact ⟨hcr, hcp, hdc, husd, hsw, hcod⟩
   isplitl [SstatsHandler]
