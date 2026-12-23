@@ -169,6 +169,34 @@ private theorem compactAtMembers (addr : List GoString) (γ : KVNames) (wl : Opt
 
 /-- An ordinary member registration on every endpoint suffices. This
 includes the branch and reply-tag relation used by the transaction cache. -/
+theorem calls_at_members [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p : Loc) (api : Loc) (members : List GoString) (cache g : GoInterfaceOk)
+    (γ : KVNames) (wl : Option KVWl) (ht : 2 ≤ threadBound GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
+    p.[kvProxy, go!"kv"] ↦□ GoInterface.ok (kvIfaceOf api) ∗
+    p.[kvProxy, go!"cache"] ↦□ GoInterface.ok cache ∗
+    globalAddr cacheKeys ↦□ GoInterface.ok g ∗ prometheus.metric.gaugeSetSpec g ∗
+    cacheCalls cache ∗ sortNamesOk ∗ proxyContexts ∗ kvObjAt api members ∗
+    ([∗list] a ∈ members, kvRegsVW a γ wl) ⊢
+    serviceCalls p (routes api members (memberView (GF := GF) γ wl)) := by
+  iintro ⟨#Hp, #Hkv, #Hcache, #Hg, #Hset, Hcc, #Hsort, Hctx, #Hobj, #Hregs⟩
+  icases (kvObjAt_conn api members).1 $$ Hobj with ⟨%conn, #Hconn⟩
+  ihave Hr := kvRegsVW_rpcRange members γ wl $$ Hregs
+  ihave Hw := kvRegsVW_rpcPut members γ wl $$ Hregs
+  ihave Hd := kvRegsVW_rpcDelete members γ wl $$ Hregs
+  ihave Ht := kvRegsVW_rpcTxn members γ wl $$ Hregs
+  ihave Hk := compactAtMembers members γ wl $$ Hregs
+  ihave Hroute := routes_pre api conn members (memberView (GF := GF) γ wl) (txnMemberAligned_VW γ wl) $$ Hctx
+  iapply serviceCalls_of_client p api conn members cache g
+    (routes api members (memberView (GF := GF) γ wl)) (memberView (GF := GF) γ wl) ht
+  iframe Hp
+  unfold forwarder
+  iframe Hkv Hcache Hg Hset Hcc Hsort Hconn
+  simp only [memberView]
+  iframe Hr Hw Hd Ht Hk
+  iexact Hroute
+
+/-- An ordinary member registration on every endpoint suffices. This
+includes the branch and reply-tag relation used by the transaction cache. -/
 theorem started_at_members [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p gs : Loc) (lis : GoInterface)
     (addr : GoString) (api : Loc) (members : List GoString) (cache g : GoInterfaceOk)
     (γ : KVNames) (wl : Option KVWl) (ht : 2 ≤ threadBound GF) (hfit : grpcRepliesFit) :
@@ -182,21 +210,9 @@ theorem started_at_members [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     netListenerAt lis addr ∗ netAddrLeft addr ⊢ |={⊤}=>
       ([∗list] m ∈ kvMethods p (routes api members (memberView (GF := GF) γ wl)), isGrpcRpcMd addr m.name m.spec) ∗
       grpcServeTok gs lis addr (grpcStartSvc [] (kvRegs p) etcdTys [] (fun _ => false)) := by
-  iintro ⟨#Hp, #Hkv, #Hcache, #Hg, #Hset, Hcc, #Hsort, Hctx, #Hobj, #Hregs, Hsrv, Hl, Ha⟩
-  icases (kvObjAt_conn api members).1 $$ Hobj with ⟨%conn, #Hconn⟩
-  ihave Hr := kvRegsVW_rpcRange members γ wl $$ Hregs
-  ihave Hw := kvRegsVW_rpcPut members γ wl $$ Hregs
-  ihave Hd := kvRegsVW_rpcDelete members γ wl $$ Hregs
-  ihave Ht := kvRegsVW_rpcTxn members γ wl $$ Hregs
-  ihave Hk := compactAtMembers members γ wl $$ Hregs
-  ihave Hroute := routes_pre api conn members (memberView (GF := GF) γ wl) (txnMemberAligned_VW γ wl) $$ Hctx
-  iapply started_of_client p gs lis addr api conn members cache g
-    (routes api members (memberView (GF := GF) γ wl)) (memberView (GF := GF) γ wl) ht hfit
-  iframe Hp Hsrv Hl Ha
-  unfold forwarder
-  iframe Hkv Hcache Hg Hset Hcc Hsort Hconn
-  simp only [memberView]
-  iframe Hr Hw Hd Ht Hk
-  iexact Hroute
+  iintro ⟨#Hp, Hkv, Hcache, Hg, Hset, Hcc, Hsort, Hctx, Hobj, Hregs, Hsrv, Hl, Ha⟩
+  ihave Hcalls := calls_at_members p api members cache g γ wl ht
+    $$ [$Hp $Hkv $Hcache $Hg $Hset $Hcc $Hsort $Hctx $Hobj $Hregs]
+  iapply started p gs lis addr _ hfit $$ [$Hp $Hcalls $Hsrv $Hl $Ha]
 
 end Perennial.EtcdGrove.grpcproxy
