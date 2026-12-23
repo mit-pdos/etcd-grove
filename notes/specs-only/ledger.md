@@ -66509,5 +66509,9 @@ No workload, trusted specification or registration changed.
   `IsTxnSerializable` of a transaction without operations: wrong since stage 1, where the pinned code returns false
   (`server/etcdserver/txn/txn.go:341` at 3a704941088), so it panicked when run. It now requires that such a
   transaction is read-only and not served locally. No Go package imports it and it is not translated.
+  Follow-up, not in this change: the second conjunct of the client's `OpFull.getExact` (`cache/v3/InvEtcd.lean`: "not
+  sorted by a target other than the key with no order and a positive limit") comes from the same bug
+  (`issues/etcd-range-sort-none-limit.md`, fixed in the pinned fork) and is no longer needed. 85 linked results reach
+  it (none of the axioms does), 29 of them the cache's, whose contract on the KV it would strengthen.
 - **Decision.** The `GetOk` row, (1): OK coordinator-E, #101 7985756988. The example workloads' own exclusions are not
   part of it.
