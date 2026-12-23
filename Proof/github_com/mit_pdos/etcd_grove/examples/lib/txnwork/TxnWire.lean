@@ -8,7 +8,7 @@ The server's model of the transaction `callTxn` builds for a generated input `x`
 `wOne` (a put's `putTxnOp`, a delete's `delW`, a range's `rangeW`, a nested transaction's
 comparisons and branches at its node's place; `wOpsL_cons`), and the handler's check reads them as
 `reqL` (`txnReqOp`). Here: the check's first part (`checkTxnRequest` at `--max-txn-ops`) passes on
-every generated input (`txnCheck_genIn`: `GenShape` has the model's `tooManyOps` false, and the
+every generated input (`txnCheck_genIn`: `GenIn` has the model's `tooManyOps` false, and the
 workload's keys are not empty), so the handler refuses a generated input only for a key written twice
 (`txnRefusal_genIn`). Heap-free; a defs module.
 -/
@@ -163,7 +163,7 @@ theorem opCheck_wOne_leaf (x : InM) (fr : Int) (op : TOp) (hg : opOkG op) (n : I
   · rw [if_pos k0]
     simp only [txnReqOp, v3rpc.opCheck]
     have hkne := wks_ne _ (hr k0).1
-    obtain ⟨hT0, hT1, hO0, hO1, -, -, -⟩ := (hr k0).2.2
+    obtain ⟨hT0, hT1, hO0, hO1, -, -⟩ := (hr k0).2.2
     rw [rangeW_eq _ _ _ hkne]
     have hs0 : 0 ≤ sint.Z (sortOrdM op.Opt') ∧ sint.Z (sortOrdM op.Opt') < 3 := by
       unfold sortOrdM; split
@@ -210,9 +210,9 @@ structure ChkOk (x : InM) : Prop where
   cmps : ∀ c ∈ allCmpsL x, c.Key' ≠ []
 
 /-- A generated transaction has what the check needs. -/
-theorem chkOk_of_gen (x : InM) (h : GenShape x) (hk : x.kind = W64 3) : ChkOk x := by
+theorem chkOk_of_gen (x : InM) (h : GenIn x) (hk : x.kind = W64 3) : ChkOk x := by
   obtain ⟨-, -, -, -, -, -, h3⟩ := h
-  obtain ⟨-, -, -, -, hc, ho, -, -⟩ := h3 hk
+  obtain ⟨-, -, -, hc, ho, -, -⟩ := h3 hk
   exact ⟨fun op hop => ho op hop, fun c hcm => wks_ne _ (hc c hcm).2.2.2.2.1⟩
 
 theorem any_false_of {α : Type} (l : List α) (f : α → Bool) (h : l.any f = false) :

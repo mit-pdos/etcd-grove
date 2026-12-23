@@ -77,7 +77,7 @@ theorem getModel_size (k e : GoString) (o : ROpt) (hk : k ≠ []) :
 
 theorem genIn_range (m : InM) (h : GenIn m) (hk : m.kind = W64 0) :
     m.key ≠ [] ∧ optOkG m.opt ∧ opSizeOk (opGetModel m.key (rangeOptsM m.end_ m.opt)) := by
-  obtain ⟨⟨-, -, hr, -⟩, -⟩ := h
+  obtain ⟨-, -, hr, -⟩ := h
   obtain ⟨hkey, he, ho⟩ := hr hk
   have hne := wks_ne _ hkey
   refine ⟨hne, ho, ?_⟩
@@ -90,7 +90,7 @@ theorem genIn_range (m : InM) (h : GenIn m) (hk : m.kind = W64 0) :
 
 theorem genIn_put (m : InM) (h : GenIn m) (hk : m.kind = W64 1) :
     (0 ≤ sint.Z m.ign ∧ sint.Z m.ign < 4) ∧ opSizeOk (opPutModel m.key m.val (putOptsM m.ign)) := by
-  obtain ⟨⟨-, -, -, hp, -⟩, -⟩ := h
+  obtain ⟨-, -, -, hp, -⟩ := h
   obtain ⟨hkey, hiv⟩ := hp hk
   refine ⟨⟨hiv.1, hiv.2.1⟩, ?_⟩
   have hv := ignVal_len hiv
@@ -103,7 +103,7 @@ theorem genIn_put (m : InM) (h : GenIn m) (hk : m.kind = W64 1) :
 
 theorem genIn_del (m : InM) (h : GenIn m) (hk : m.kind = W64 2) :
     m.key ≠ [] ∧ opSizeOk (opDeleteModel m.key (delOptsM m.end_)) := by
-  obtain ⟨⟨-, -, -, -, hd, -⟩, -⟩ := h
+  obtain ⟨-, -, -, -, hd, -⟩ := h
   obtain ⟨hkey, he⟩ := hd hk
   have hne := wks_ne _ hkey
   refine ⟨hne, ?_⟩
@@ -226,9 +226,9 @@ theorem putTxnOp_not_get (o : OpFull) : ∀ g, txn.putTxnOp o ≠ .get g := by
 
 theorem genIn_chk (m : InM) (h : GenIn m) (hk : m.kind = W64 3) :
     ChkOk m ∧ tooManyOpsL m (topTxL m) (W64 128) = false := by
-  refine ⟨chkOk_of_gen m h.1 hk, ?_⟩
-  obtain ⟨⟨-, -, -, -, -, -, h3⟩, -⟩ := h
-  exact (h3 hk).2.2.2.2.2.2.2
+  refine ⟨chkOk_of_gen m h hk, ?_⟩
+  obtain ⟨-, -, -, -, -, -, h3⟩ := h
+  exact (h3 hk).2.2.2.2.2.2
 
 /-- A top-level operation of a generated transaction that is a get is a range's. -/
 theorem wTop_get (m : InM) (hx : ChkOk m) (o : OpFull)
@@ -263,8 +263,10 @@ theorem genIn_modelIn (m : InM) (hx : ChkOk m) : txnModelIn (txW m) := by
   exact (rangeW_ok _ _ _ hne hopt).rev
 
 /-- A wire operation of a generated transaction's top level is not a serializable get. -/
-theorem genIn_serializable (m : InM) (hx : ChkOk m) (hne : m.thn ++ m.els ≠ []) :
+theorem genIn_serializable (m : InM) (hx : ChkOk m) :
     txn.txnServedLocally (txW m) = false := by
+  by_cases hne : (txW m).thenOps ++ (txW m).elseOps = []
+  · rw [txn.txnServedLocally, hne]; rfl
   refine txn.txnServedLocally_false ?_
   unfold txn.txnSerializable
   rw [Bool.eq_false_iff]
@@ -279,15 +281,7 @@ theorem genIn_serializable (m : InM) (hx : ChkOk m) (hne : m.thn ++ m.els ≠ []
       simp only [txn.opIsSerGet]
       exact (rangeW_ok _ _ _ (wks_ne _ hkey) hopt).serializable
     | _ => rfl
-  have hlen : ((txW m).thenOps ++ (txW m).elseOps).length = (m.thn ++ m.els).length := by
-    rw [show txW m = _ from txnWireOf_txnOfIn m]
-    simp only [List.length_append]
-    rw [wOpsL_length m hx.ops _ _ (fun o h => top_ops_sub m o (List.mem_append_left _ h)),
-      wOpsL_length m hx.ops _ _ (fun o h => top_ops_sub m o (List.mem_append_right _ h))]
-  obtain ⟨w, hw⟩ : ∃ w, w ∈ (txW m).thenOps ++ (txW m).elseOps := by
-    cases hl : (txW m).thenOps ++ (txW m).elseOps with
-    | nil => rw [hl] at hlen; exact absurd (List.length_eq_zero_iff.1 hlen.symm) hne
-    | cons w _ => exact ⟨w, List.mem_cons_self⟩
+  obtain ⟨w, hw⟩ := List.exists_mem_of_ne_nil _ hne
   have h1 := hall w hw
   rw [hnot w hw] at h1
   cases h1
@@ -426,10 +420,10 @@ theorem wOne_bytes (x : InM) (fr : Int) (op : TOp) (hg : opOkG op) (k3 : op.Kind
     omega
 
 /-- **Every key, range end, operand and value of a generated transaction is at most 5 bytes.** -/
-theorem genIn_bytes (m : InM) (hx : GenShape m) (hk : m.kind = W64 3) : (txW m).bytesLe 5 := by
+theorem genIn_bytes (m : InM) (hx : GenIn m) (hk : m.kind = W64 3) : (txW m).bytesLe 5 := by
   have hc := chkOk_of_gen m hx hk
   obtain ⟨-, -, -, -, -, -, h3⟩ := hx
-  obtain ⟨-, -, -, -, hcs, -, -, -⟩ := h3 hk
+  obtain ⟨-, -, -, hcs, -, -, -⟩ := h3 hk
   have h := wTop_all m hc (TxnOp.bytesLe 5)
     (fun fr op hop k3 => wOne_bytes m fr op (hc.ops op hop) k3)
     (fun cs ts es hcs' ht he => (TxnOp.bytesLe_txn 5 _ ts es).2
@@ -555,10 +549,10 @@ theorem vTot_top_le (x : InM) (hnd : (allRefs x).Nodup) :
   omega
 
 /-- **A generated transaction has at most `1408` comparisons and operations, at every depth.** -/
-theorem genIn_nodes (m : InM) (hx : GenShape m) (hk : m.kind = W64 3) : (txW m).nodes ≤ 1408 := by
+theorem genIn_nodes (m : InM) (hx : GenIn m) (hk : m.kind = W64 3) : (txW m).nodes ≤ 1408 := by
   have hc := chkOk_of_gen m hx hk
   obtain ⟨-, -, -, -, -, ⟨hnd, -⟩, h3⟩ := hx
-  obtain ⟨hc1, ht1, he1, -, -, -, hsum, -⟩ := h3 hk
+  obtain ⟨hc1, ht1, he1, -, -, hsum, -⟩ := h3 hk
   have hv := vTot_top_le m hnd
   have hw := vTot_unfold m (-1)
   have ha : vAt m (-1) = m.cmps.length + (m.thn ++ m.els).length := by
@@ -603,14 +597,14 @@ theorem modelDepth_le_nodes (t : TxnModel) : txnModelDepth t ≤ 2 + 2 * t.nodes
   unfold txnModelDepth TxnModel.nodes
   split <;> omega
 
-theorem genIn_depth (m : InM) (hx : GenShape m) (hk : m.kind = W64 3) : txnDepthOk (txW m) := by
+theorem genIn_depth (m : InM) (hx : GenIn m) (hk : m.kind = W64 3) : txnDepthOk (txW m) := by
   have h1 := genIn_nodes m hx hk
   have h2 := modelDepth_le_nodes (txW m)
   unfold txnDepthOk EtcdPb.pbRecursionLimit
   omega
 
 /-- **A generated transaction fits a gRPC message.** -/
-theorem genIn_size (m : InM) (hx : GenShape m) (hk : m.kind = W64 3) : txnSizeOk (txW m) :=
+theorem genIn_size (m : InM) (hx : GenIn m) (hk : m.kind = W64 3) : txnSizeOk (txW m) :=
   txnSizeOk_of_bounds (genIn_bytes m hx hk) (genIn_nodes m hx hk) (by omega)
 
 /-! ## A generated transaction -/
@@ -623,10 +617,7 @@ theorem genIn_txn (m : InM) (h : GenIn m) (hk : m.kind = W64 3) :
     txnSizeOk (txW m) ∧ txn.txnServedLocally (txW m) = false ∧
     tooManyOpsL m (topTxL m) (W64 128) = false := by
   obtain ⟨hc, htm⟩ := genIn_chk m h hk
-  have hne : m.thn ++ m.els ≠ [] := by
-    obtain ⟨⟨-, -, -, -, -, -, h3⟩, -⟩ := h
-    exact (h3 hk).2.2.2.1
-  refine ⟨hc, genIn_depth m h.1 hk, fun _ => ?_, genIn_size m h.1 hk, genIn_serializable m hc hne, htm⟩
+  refine ⟨hc, genIn_depth m h hk, fun _ => ?_, genIn_size m h hk, genIn_serializable m hc, htm⟩
   exact fun _ => genIn_modelIn m hc
 
 end pure

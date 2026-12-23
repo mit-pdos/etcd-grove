@@ -621,10 +621,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   genAny_unfold : FuncUnfold genAny [] genAny.impl
   genFrom_unfold : FuncUnfold genFrom [] genFrom.impl
   Gen_unfold : FuncUnfold Gen [] Gen.impl
-  liveBugShape_unfold : FuncUnfold liveBugShape [] liveBugShape.impl
-  sortNoneLimit_unfold : FuncUnfold sortNoneLimit [] sortNoneLimit.impl
-  txHasRange_unfold : FuncUnfold txHasRange [] txHasRange.impl
-  etcdIntervals_unfold : FuncUnfold etcdIntervals [] etcdIntervals.impl
   vrOf_unfold : FuncUnfold vrOf [] vrOf.impl
   resultOp_unfold : FuncUnfold resultOp [] resultOp.impl
   cmpOf_unfold : FuncUnfold cmpOf [] cmpOf.impl
@@ -739,10 +735,6 @@ attribute [instance] Assumptions.Sizes_instance
   Assumptions.genAny_unfold
   Assumptions.genFrom_unfold
   Assumptions.Gen_unfold
-  Assumptions.liveBugShape_unfold
-  Assumptions.sortNoneLimit_unfold
-  Assumptions.txHasRange_unfold
-  Assumptions.etcdIntervals_unfold
   Assumptions.vrOf_unfold
   Assumptions.resultOp_unfold
   Assumptions.cmpOf_unfold

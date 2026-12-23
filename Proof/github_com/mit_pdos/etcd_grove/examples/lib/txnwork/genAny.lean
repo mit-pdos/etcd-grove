@@ -152,42 +152,14 @@ theorem genAny.wp_proof (wp_key : gen.key.spec (GF := GF) (hG := hG))
   (try wp_auto)
   wp_apply wp_cmps $$ [$Hg] as %scs %cs ⟨Hg, Hcs, %Hcsok⟩
   (try wp_auto)
-  wp_apply wp_upTo $$ [$Hg] as %nt0 ⟨Hg, %Hnt0⟩
+  wp_apply wp_upTo $$ [$Hg] as %a ⟨Hg, %Hnt0⟩
   · ipureintro; constructor <;> decide
   (try wp_auto)
-  wp_apply wp_upTo $$ [$Hg] as %ne0 ⟨Hg, %Hne0⟩
+  wp_apply wp_upTo $$ [$Hg] as %c ⟨Hg, %Hne0⟩
   · ipureintro; constructor <;> decide
   (try wp_auto)
-  ihave HI : (∃ (a c : w64), "nt" ∷ nt_ptr ↦ a ∗ "ne" ∷ ne_ptr ↦ c ∗ "Hg" ∷ genOwn «$r0_ptr» 1024 [] ∗
-      "%Hac" ∷ ⌜0 ≤ sint.Z a ∧ sint.Z a ≤ 128 ∧ 0 ≤ sint.Z c ∧ sint.Z c ≤ 128⌝ : IProp GF) $$ [nt ne Hg]
-  · iexists nt0, ne0
-    iframe
-    ipureintro
-    exact ⟨Hnt0.1, by have := Hnt0.2; word, Hne0.1, by have := Hne0.2; word⟩
-  wp_for HI
-  rcases Classical.em (a + c = W64 0) with hc | hc
-  · simp only [hc, _root_.decide_true, ↓reduceIte]
-    (try wp_auto)
-    wp_apply wp_upTo $$ [$Hg] as %a' ⟨Hg, %Ha'⟩
-    · ipureintro; constructor <;> decide
-    (try wp_auto)
-    wp_apply wp_upTo $$ [$Hg] as %c' ⟨Hg, %Hc'⟩
-    · ipureintro; constructor <;> decide
-    (try wp_auto)
-    wp_for_post
-    iframe
-    iexists a', c'
-    iframe
-    ipureintro
-    exact ⟨Ha'.1, by have := Ha'.2; word, Hc'.1, by have := Hc'.2; word⟩
-  simp only [hc, _root_.decide_false, ↓reduceIte, Bool.false_eq_true]
-  have hac : 0 < sint.Z a + sint.Z c := by
-    rcases Hac with ⟨h1, h2, h3, h4⟩
-    rcases Int.lt_or_eq_of_le h1 with h | h
-    · omega
-    rcases Int.lt_or_eq_of_le h3 with h' | h'
-    · omega
-    exfalso; apply hc; word
+  have Hac : 0 ≤ sint.Z a ∧ sint.Z a ≤ 128 ∧ 0 ≤ sint.Z c ∧ sint.Z c ≤ 128 :=
+    ⟨Hnt0.1, by have := Hnt0.2; word, Hne0.1, by have := Hne0.2; word⟩
   (try wp_auto)
   wp_apply wp_slice_make2 (V := TOp) a as %st ⟨Hst, -⟩
   · ipureintro; word
@@ -241,11 +213,7 @@ theorem genAny.wp_proof (wp_key : gen.key.spec (GF := GF) (hG := hG))
   ipureintro
   have hthl : (th.length : Int) = sint.Z a := by rw [Hth.1]; word
   have hell : (el.length : Int) = sint.Z c := by rw [Hel.1]; word
-  refine genShape_txn _ rfl hcsl (by simp only; omega) (by simp only; omega) ?_ Hcsok.2 ?_ bud5 ?_
-  · intro h
-    have := congrArg List.length h
-    simp only [List.length_append, List.length_nil] at this
-    omega
+  refine genShape_txn _ rfl hcsl (by simp only; omega) (by simp only; omega) Hcsok.2 ?_ bud5 ?_
   · intro op hop
     rcases List.mem_append.1 hop with h | h
     · exact Hth.2.1 op h

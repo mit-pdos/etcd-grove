@@ -12,7 +12,7 @@ The pure lemmas the proofs of `gen.op`/`gen.ops`/`gen.node` and `genAny` take `G
   `len(subs)` replaced by the node its comparisons and branches make);
 - **`genShape_txn`**: a transaction `genAny` builds (its comparisons and branches `Gen`'s shapes, its
   nested transactions `Ext [] subs` of its branches' references within `128` less its count) is
-  `GenShape`.
+  `GenIn`.
 -/
 module
 
@@ -267,10 +267,9 @@ theorem allRefs_eq_refs (x : InM) : allRefs x = refsOps x.thn ++ refsOps x.els +
 
 theorem genShape_txn (x : InM) (hk : x.kind = W64 3)
     (hc : x.cmps.length ≤ 128) (ht : x.thn.length ≤ 128) (he : x.els.length ≤ 128)
-    (hne : x.thn ++ x.els ≠ [])
     (hcs : ∀ c ∈ x.cmps, cmpOkG c) (hops : ∀ op ∈ x.thn ++ x.els, opOkG op) (bud' : Int)
     (hx : Ext [] x.subs (refsOps x.thn ++ refsOps x.els) 1024 bud' (128 - opcN ⟨x.cmps, x.thn, x.els⟩)) :
-    GenShape x := by
+    GenIn x := by
   have hnd := hx.nodup
   have hct := hx.count
   have hsz := hx.size
@@ -302,7 +301,7 @@ theorem genShape_txn (x : InM) (hk : x.kind = W64 3)
       exact ((hops' op hop).2.2.2.1 (of_decide_eq_true hk1)).1
   refine ⟨by rw [hk]; decide, by rw [hk]; decide, fun h => absurd (hk.symm.trans h) (by decide),
     fun h => absurd (hk.symm.trans h) (by decide), fun h => absurd (hk.symm.trans h) (by decide),
-    hwork, fun _ => ⟨hc, ht, he, hne, ?_, hops', ?_, ?_⟩⟩
+    hwork, fun _ => ⟨hc, ht, he, ?_, hops', ?_, ?_⟩⟩
   · intro c hc'
     rcases List.mem_append.1 hc' with hc' | hc'
     · exact hcs c hc'
@@ -337,7 +336,7 @@ theorem genShape_leaf (x : InM) (hc : x.cmps = []) (ht : x.thn = []) (he : x.els
     (hs : x.subs = [])
     (hk : (x.kind = W64 0 ∧ x.key ∈ wksL ∧ endOkG x.end_ ∧ optOkG x.opt) ∨
       (x.kind = W64 1 ∧ x.key ∈ wksL ∧ ignValOkG x.ign x.val) ∨
-      (x.kind = W64 2 ∧ x.key ∈ wksL ∧ endOkG x.end_)) : GenShape x := by
+      (x.kind = W64 2 ∧ x.key ∈ wksL ∧ endOkG x.end_)) : GenIn x := by
   have hwork : WorkIn x := by
     refine ⟨by simp [allRefs, ht, he, hs], by simp [sizeIn, hc, ht, he, hs], ?_⟩
     intro k hkp

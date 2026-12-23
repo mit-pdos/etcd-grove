@@ -62,7 +62,7 @@ func triggers(in Input) []string {
 		if o.Limit > 0 {
 			add("range with a limit")
 		}
-		if o.Limit > 0 && effOrder(o) != OrderNone && !sortNoneLimit(o) {
+		if o.Limit > 0 && effOrder(o) != OrderNone {
 			add("range sorted with a limit")
 		}
 		if o.KeysOnly {
@@ -193,39 +193,18 @@ func logCounts(t *testing.T, counts map[string]int, n int) {
 	}
 }
 
-// genTriggers counts, over n inputs drawn with the sizes sz, the inputs holding each trigger; it
-// counts how often the exclusion (liveBugShape) draws again, and checks that genFrom never returns
-// an excluded shape. The triggers in want must occur.
+// genTriggers counts, over n inputs drawn with the sizes sz, the inputs holding each trigger. The
+// triggers in want must occur.
 func genTriggers(t *testing.T, name string, sz Sizes, n int, want []string) {
 	rng := rand.New(rand.NewSource(3))
-	pick := func(m uint64) uint64 { return rng.Uint64() % m }
-	excluded := 0
-	raw := 0
-	gen := func() Input {
-		for {
-			in := genAny(pick, sz)
-			raw++
-			if !liveBugShape(in) {
-				return in
-			}
-			excluded++
-		}
-	}
 	t0 := time.Now()
-	counts, kinds := countTriggers(n, gen)
-	t.Logf("%s sizes %+v: %d inputs in %v (%d drawn again by liveBugShape)", name, sz, n,
-		time.Since(t0).Round(time.Millisecond), excluded)
+	counts, kinds := countTriggers(n, func() Input { return genFrom(rng.Uint64, sz) })
+	t.Logf("%s sizes %+v: %d inputs in %v", name, sz, n, time.Since(t0).Round(time.Millisecond))
 	logCounts(t, counts, n)
 	t.Logf("kinds: range %d, put %d, del %d, txn %d", kinds[KRange], kinds[KPut], kinds[KDel], kinds[KTxn])
 	for _, s := range want {
 		if counts[s] == 0 {
 			t.Errorf("%s: never generated: %s", name, s)
-		}
-	}
-	rng2 := rand.New(rand.NewSource(4))
-	for i := 0; i < n/10; i++ {
-		if in := genFrom(rng2.Uint64, sz); liveBugShape(in) {
-			t.Fatalf("genFrom returned an excluded input: %+v", in)
 		}
 	}
 }
@@ -368,22 +347,18 @@ func TestMember(t *testing.T) {
 	}
 }
 
-// TestExcludedTriggers sends each trigger liveBugShape excludes, after the writes that set it up, one
-// at a time through Call, and checks that porcupine accepts the history: the three bugs are fixed in
-// the etcd fork since 2026-12-05 (a86c6b486, b05777695, 35bf587b6; the issues' Proof sections), so the
-// exclusion is no longer needed. While it exists, each case also checks that it excludes the trigger.
+// TestFixedTriggers sends the triggers of three KV bugs fixed in the etcd fork since 2026-12-05
+// (a86c6b486, b05777695, 35bf587b6; the issues' Proof sections), each after the writes that set it up,
+// one at a time through Call, and checks that porcupine accepts the history. Gen draws all three.
 // Each case has a member of its own: the model's store starts empty at revision 1.
-func TestExcludedTriggers(t *testing.T) {
+func TestFixedTriggers(t *testing.T) {
 	run := func(name string, ins ...Input) {
 		t.Run(name, func(t *testing.T) {
-			cli, err := etcdstart.NewClient(startMember(t, "txnexcl"), zap.NewNop())
+			cli, err := etcdstart.NewClient(startMember(t, "txnfixed"), zap.NewNop())
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer cli.Close()
-			if !liveBugShape(ins[len(ins)-1]) {
-				t.Errorf("liveBugShape does not exclude the trigger")
-			}
 			var hist []porcupine.Operation
 			for i, in := range ins {
 				out := Call(cli, in).(Output)
