@@ -69,7 +69,7 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 4252572750464588996
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 6329640469136831618
-axiom pbTxnRequestT_reg 16077184248443960001
+axiom pbTxnRequestT_reg 8169988173282335472
 axiom pbTxnResponseT_reg 1762389727721305260
 axiom prometheus.HistogramVec.WithLabelValues.implOk 82071405907544612
 axiom prometheus.histogram.Observe.implOk 4316732424193412503
@@ -80,8 +80,8 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 16905521351038662250
-axiom streamKeyFromCtx.implOk 3319114723799509777
+axiom storage.NewBackendQuota.wp_proof 12519071338898812931
+axiom streamKeyFromCtx.implOk 500912198315289852
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
