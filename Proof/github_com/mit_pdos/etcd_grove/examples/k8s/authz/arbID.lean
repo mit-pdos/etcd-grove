@@ -37,7 +37,9 @@ theorem arbID.wp_proof
   · ipureintro; rfl
   iintro %sp ⟨Hs, -⟩
   (try wp_auto)
-  wp_apply wp_Int63n as %x %Hx
+  ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
+  · iPkgInit
+  wp_apply wp_Int63n $$ [$Hrand] as %x %Hx
   · ipureintro; decide
   (try wp_auto)
   rw [ite_eq_left ⟨Hx.1, lt_of_lt_of_eq Hx.2 (by rfl)⟩]

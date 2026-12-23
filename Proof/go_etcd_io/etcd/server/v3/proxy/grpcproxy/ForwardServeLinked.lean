@@ -75,7 +75,7 @@ def forwarder (p api conn : Loc) (addr : List GoString) (cache g : GoInterfaceOk
     deleteRangeForwardPre api conn addr C.deleteRange B.deleteRange ∗
     txnForwardPre api conn addr C.txn B.txn ∗ compactForwardPre conn C.compact B.compact)
 
-variable [HasExt reflectExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
 theorem serviceCalls_of_client (p api conn : Loc) (addr : List GoString)
     (cache g : GoInterfaceOk) (C : Contracts (GF := GF)) (B : MemberSpecs (GF := GF))

@@ -109,7 +109,7 @@ variable [HasExt reflectExt]
 variable [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.Assumptions]
 
 /-- The delete with this context and key. No option, so no panic and a one-key range. -/
-theorem unlockDeleteAt_of_km (api : Loc) (γ : KMNames) (ctx : GoInterfaceOk)
+theorem unlockDeleteAt_of_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (api : Loc) (γ : KMNames) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (key : GoString) (hsize : key.length ≤ 2 ^ 28)
     (hkeep : unlockPreserves γ key)
     (lo : w64) (hpos : 1 ≤ sint.Z lo) :
@@ -185,7 +185,7 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 /-- Unlock over a client returned by New, connected directly to the members with auth off.
 The receive limit bounds the forwarded key. The history premise follows from either
 `unlockPreserves_of_fence` or `unlockPreserves_of_writable`. -/
-theorem LockServer.wp_UnlockNetwork (sv : GoInterfaceOk) (c req : Loc)
+theorem LockServer.wp_UnlockNetwork [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (sv : GoInterfaceOk) (c req : Loc)
     (ksl : GoSlice) (key : GoString) (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF))
     (maxReq : Nat) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (hauth : Γ.auth = false)
     (γ : KMNames) (hγ : γ.kv = Γ.kv) (hkeep : unlockPreserves γ key)

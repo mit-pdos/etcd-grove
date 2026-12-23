@@ -73,7 +73,7 @@ theorem clientDo_of_specP (wp_Do : kv.Do.specP (GF := GF)) :
 
 /-- Link the proxy call to the client implementation and its retry RPCs. -/
 theorem clientDo [go_etcd_io.etcd.client.v3.Assumptions]
-    [HasExt reflectExt] : clientDoSpec (GF := GF) :=
+    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : clientDoSpec (GF := GF) :=
   clientDo_of_specP (kv.Do.specP_of client.v3.kv.wp_Do)
 
 end Perennial.EtcdGrove.grpcproxy

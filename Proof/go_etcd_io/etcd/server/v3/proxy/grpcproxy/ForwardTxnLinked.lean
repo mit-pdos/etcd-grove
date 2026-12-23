@@ -37,7 +37,7 @@ def txnForwardPre (api conn : Loc) (addr : List GoString)
       ∃ om : GrpcMd, metadata.outMD ci om ∗
         kvReqPre api addr (attemptPre conn om back m (txnForwardAnswer t Φ)))
 
-theorem txnServiceCalls_of_client [HasExt reflectExt]
+theorem txnServiceCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (p api conn : Loc) (addr : List GoString) (cache g : GoInterfaceOk)
     (front : GrpcSpecMd (GF := GF) txnHandlerRequest pbTxnResponse)
     (back : GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse)

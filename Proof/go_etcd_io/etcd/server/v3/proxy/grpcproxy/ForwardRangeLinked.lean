@@ -32,7 +32,7 @@ def rangeCacheCalls (c : GoInterfaceOk) (r : RangeReqC) : IProp GF :=
 /-- Supply the proxy's Do call using the concrete KV implementation.
 The outgoing Range spec is instantiated at the normalized wire request.
 On success the cache and the caller can both use the same frozen reply. -/
-theorem rangeCalls_of_client [HasExt reflectExt]
+theorem rangeCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (p api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (r : RangeReqC)
     (c g : GoInterfaceOk) (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse)
@@ -140,7 +140,7 @@ theorem rangeCalls_of_client [HasExt reflectExt]
     · iapply srvErrOk_nil
 
 /-- A level-zero token suffices for the concrete client call. -/
-theorem rangeCalls_forward [HasExt reflectExt]
+theorem rangeCalls_forward [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (p api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (r : RangeReqC)
     (c g : GoInterfaceOk) (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse)
@@ -177,7 +177,7 @@ def rangeForwardPre (conn : Loc)
       ∃ om : GrpcMd, metadata.outMD ci om ∗ □ ▷ attemptPre conn om back (rangeWireOf (proxyRange m)) Φ)
 
 /-- Recover the handler resource after forwarding through the concrete client. -/
-theorem rangeServiceCalls_of_client [HasExt reflectExt] (p api conn : Loc) (addr : List GoString)
+theorem rangeServiceCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p api conn : Loc) (addr : List GoString)
     (cache g : GoInterfaceOk)
     (front back : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse)
     (S : IProp GF) (hs : S ⊢ levelTok 0 ∗ (levelTok 0 -∗ S)) :

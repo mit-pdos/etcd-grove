@@ -127,7 +127,7 @@ theorem endpointManager.wp_watch [HasExt reflectExt] :
     EtcdGrove.naming.endpointManager.watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.naming.endpointManager.watch.wp_proof v3.wp_WithPrefix v3.wp_WithRev client.v3.Client.wp_GetLogger client.v3.WatchResponse.wp_Err client.zap.Logger.wp_Warn client.zap.wp_String client.zap.wp_Error encoding.json.wp_UnmarshalUpdatePtr
 
-theorem endpointManager.wp_NewWatchChannel [HasExt reflectExt] :
+theorem endpointManager.wp_NewWatchChannel [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.naming.endpointManager.NewWatchChannel.spec (GF := GF) (hG := hG) :=
   EtcdGrove.naming.endpointManager.NewWatchChannel.wp_proof v3.wp_WithPrefix v3.wp_WithSerializable client.v3.kv.wp_Get client.v3.Client.wp_GetLogger encoding.json.wp_UnmarshalUpdatePtr endpointManager.wp_watch
 
@@ -139,7 +139,7 @@ theorem resolver.wp_watch :
     EtcdGrove.naming.resolver.watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.naming.resolver.watch.wp_proof wp_convertToGRPCEndpoint
 
-theorem builder.wp_Build [HasExt reflectExt] :
+theorem builder.wp_Build [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.naming.builder.Build.spec (GF := GF) (hG := hG) :=
   EtcdGrove.naming.builder.Build.wp_proof _root_.Perennial.strings.wp_TrimPrefix wp_NewManager endpointManager.wp_NewWatchChannel (EtcdGrove.status.Errorf.wp_proof_args _root_.Perennial.fmt.wp_Sprintf client.status.wp_Error) resolver.wp_watch
 
@@ -151,19 +151,19 @@ theorem encoding.json.wp_MarshalUpdatePtr [HasExt reflectExt] :
     EtcdGrove.encoding.json.MarshalUpdatePtr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.encoding.json.MarshalUpdatePtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp internal.Update.wp_JSONModelMarshalPtr
 
-theorem endpointManager.wp_Update [HasExt reflectExt] :
+theorem endpointManager.wp_Update [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.naming.endpointManager.Update.spec (GF := GF) (hG := hG) :=
   EtcdGrove.naming.endpointManager.Update.wp_proof encoding.json.wp_MarshalUpdatePtr _root_.Perennial.strings.wp_HasPrefix client.v3.wp_OpPut client.v3.wp_OpDelete client.v3.kv.wp_Txn client.v3.txn.wp_Then client.v3.txn.wp_Commit
 
-theorem endpointManager.wp_AddEndpoint [HasExt reflectExt] :
+theorem endpointManager.wp_AddEndpoint [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.naming.endpointManager.AddEndpoint.spec (GF := GF) (hG := hG) :=
   EtcdGrove.naming.endpointManager.AddEndpoint.wp_proof wp_NewAddUpdateOpts endpointManager.wp_Update
 
-theorem endpointManager.wp_DeleteEndpoint [HasExt reflectExt] :
+theorem endpointManager.wp_DeleteEndpoint [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.naming.endpointManager.DeleteEndpoint.spec (GF := GF) (hG := hG) :=
   EtcdGrove.naming.endpointManager.DeleteEndpoint.wp_proof wp_NewDeleteUpdateOpts endpointManager.wp_Update
 
-theorem endpointManager.wp_List [HasExt reflectExt] :
+theorem endpointManager.wp_List [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.naming.endpointManager.List.spec (GF := GF) (hG := hG) :=
   EtcdGrove.naming.endpointManager.List.wp_proof v3.wp_WithPrefix v3.wp_WithSerializable client.v3.kv.wp_Get encoding.json.wp_UnmarshalUpdatePtr
 
