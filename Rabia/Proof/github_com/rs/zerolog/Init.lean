@@ -3,8 +3,8 @@ Package initialization of `github_com.rs.zerolog`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
 Its fact (`zerologInit`, `Base.lean`): `gLevel`'s cell in an invariant, `LevelFieldName`,
-`LevelFieldMarshalFunc` with its spec on the five levels, `enc`, `eventPool`'s `sync.Pool` of events and
-`ioutil.Discard`'s value, read-only for good. Its initializer allocates its translated variables, initializes its imports,
+`LevelFieldMarshalFunc` with its spec on the five levels, `enc`, `eventPool`'s `sync.Pool` of events,
+`ioutil.Discard`'s value and `MessageFieldName`, read-only for good. Its initializer allocates its translated variables, initializes its imports,
 runs their translated initializers (constants, function literals, `sync.Pool` literals, `new(int32)`)
 and its two translated `init`s: `init.0` (`ctx.go`: `SetGlobalLevel(TraceLevel)`, `disabledLogger =
 &Nop()`) and `init.1` (`encoder_json.go`), which stores a closure in `internal/json`'s
@@ -202,10 +202,9 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   imodintro
   try wp_auto
   -- `Nop()`: `New(nil).Level(Disabled)`; `New(nil)` reads `ioutil.Discard` (io/ioutil's fact)
-  ihave #ID : (∃ w : GoInterface, globalAddr _root_.Perennial.io.ioutil.Discard ↦□ w : IProp GF) $$ []
+  ihave #HDis : (globalAddr _root_.Perennial.io.ioutil.Discard ↦□ interface.mkOk _root_.Perennial.io.discard.ty #_root_.Perennial.io.discard.mk : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hd13
-  icases ID with ⟨%wdis, #HDis⟩
-  wp_apply (Nop.wp_proof wdis) $$ HDis as %lnop -
+  wp_apply (Nop.wp_proof _) $$ HDis as %lnop -
   try wp_auto
   -- the fact (`zerologInit`, `Base.lean`)
   imod inv_alloc _root_.Perennial.github_com.rs.zerolog.gLevelN ⊤ (iprop(∃ v : w32, pgl ↦ v)) $$ [HgCell] with #IgCell
@@ -230,6 +229,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     iframe
   ipersist HgLevel
   ipersist HLevelFieldName
+  ipersist HMessageFieldName
   ipersist HLevelTraceValue
   ipersist HLevelDebugValue
   ipersist HLevelInfoValue
@@ -278,7 +278,9 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · iexact Henc
   isplitl []
   · iexists pep, _; iframe #; ipureintro; simp [func.nil]
-  iexists wdis; iexact HDis
+  isplitl []
+  · iexact HDis
+  iexact HMessageFieldName
   rfl
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
