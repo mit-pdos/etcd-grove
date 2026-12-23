@@ -253,18 +253,16 @@ func TestAtRemoveAllModel(t *testing.T) {
 		top[len(dir):], len(deep)+251)
 }
 
-// TestAtRemoveAllChunks: Go's RemoveAll of a directory of 2000 files reads it in chunks of 1024
-// names (Readdirnames(1024)), removes each chunk's names and closes and reopens the directory before
-// the next chunk. Another thread creates x as soon as f0 is gone. In the trials where f0 was in the
-// first chunk, the second pass reads x among the old names left, in hash order, and removes x
-// before at least one old name: the run the model allows since its passes read any prefix of the
-// directory (models/os/model.go, modelRemoveAllFrom; notes/axiom-review/fs-r2-pathfits.md, F1),
-// and which it excluded under NoIoErr when a pass read the whole directory. The test counts the
-// trials of each outcome and requires at least one of that run. Whether f0 is in the first chunk
-// is fixed per file system (ext4's hash order, seeded by the superblock's hash seed, random at
-// mkfs), not per trial: on an image where it is not, every trial ends with x left and the test
-// fails without any outcome outside the model; rerun on a fresh image (2026-12-13:
-// notes/axiom-review/fs-config/README.md, "The #92 os-model change on the stock-ext4 configuration").
+// TestAtRemoveAllChunks exercises Go's RemoveAll on a directory of 2000 files. It reads
+// 1024 names at a time and reopens the directory after removing a full chunk. Another
+// thread creates a new file x as soon as the first old name disappears. Require at least
+// one trial where RemoveAll removes x before an old name, as the chunked model allows
+// (models/os/model.go, modelRemoveAllFrom, notes/axiom-review/fs-r2-pathfits.md, F1).
+//
+// On ext4 the hash seed is fixed at mkfs. A fixed trigger like f0 can be in the last
+// chunk for every trial on a given filesystem (notes/axiom-review/fs-config/README.md,
+// the #92 measurements). Observe the directory's own order before starting RemoveAll
+// and vary x's name across trials so it too can land early in the remaining entries.
 func TestAtRemoveAllChunks(t *testing.T) {
 	dir, err := filepath.Abs(extDir(t))
 	if err != nil {
@@ -284,10 +282,21 @@ func TestAtRemoveAllChunks(t *testing.T) {
 			}
 			f.Close()
 		}
+		f, err := os.Open(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		names, err := f.Readdirnames(1)
+		f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		first := d + "/" + names[0]
+		x := fmt.Sprintf("%s/x%d", d, tr)
 		done := make(chan error, 1)
 		go func() { done <- os.RemoveAll(d) }()
-		for { // wait for f0 to go
-			_, err := os.Lstat(d + "/f0")
+		for { // wait for the first old name to go
+			_, err := os.Lstat(first)
 			if err == nil {
 				continue
 			}
@@ -296,7 +305,7 @@ func TestAtRemoveAllChunks(t *testing.T) {
 			}
 			break
 		}
-		if err := os.WriteFile(d+"/x", nil, 0o600); err != nil {
+		if err := os.WriteFile(x, nil, 0o600); err != nil {
 			if !os.IsNotExist(err) {
 				t.Fatal(err)
 			}
@@ -307,7 +316,7 @@ func TestAtRemoveAllChunks(t *testing.T) {
 		var rerr error
 		ended := false
 		for { // wait for x to go, or RemoveAll to end with it there
-			_, err := os.Lstat(d + "/x")
+			_, err := os.Lstat(x)
 			if os.IsNotExist(err) {
 				break
 			}
@@ -324,7 +333,7 @@ func TestAtRemoveAllChunks(t *testing.T) {
 			}
 		}
 		if ended {
-			if _, err := os.Lstat(d + "/x"); err == nil {
+			if _, err := os.Lstat(x); err == nil {
 				xLeft++ // x created after the last pass's read: rmdir failed, x left
 				t.Logf("trial %d: x created after the last read; RemoveAll: %v", tr, rerr)
 				if err := os.RemoveAll(d); err != nil {
