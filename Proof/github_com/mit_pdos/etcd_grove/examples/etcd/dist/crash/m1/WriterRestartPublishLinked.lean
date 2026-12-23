@@ -1,6 +1,7 @@
 /- Restart binds the snapshot ticket to the actual recovered writer before
 publishing the backend for concurrent defrag. -/
 module
+public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.ObserveOneVoterLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPublishModeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornDefragSupply
 
@@ -50,13 +51,15 @@ theorem memberRestart_publishMode (π : NetProtoGS) (a : Inputs) (L : GooseLocal
     (⊢ ghostVar p (1 : Qp).half ρw ∗ applyRegd δ ∗
       (memberRestartSeam c d bl i π a L γw γd γf δ ρw).TkS s k b.γB I J idx ∗
       bootDf L γf (memberDataNU c d bl i).dd ∗ dghostVar γbe (.own (1 : Qp).half.half) (bkKey b) ∗
-      srvBeDf b (config.backendPathOf dd) true ∗ bPathQ b.γB.db (config.backendPathOf dd) srvRowShare J -∗
+      srvBeDf b (config.backendPathOf dd) true ∗ bPathQ b.γB.db (config.backendPathOf dd) srvRowShare J ∗
+      (⌜1 ≤ uint.nat idx ∧ ∃ voter, c.γ.vs = [voter]⌝ -∗
+        backend.SnapshotPipe.observedBackend b restore.oneVoterImage) -∗
       |NC={⊤}=> ∃ key : GName,
         (memberPinSeamFor c d bl i π a L γw γd γf (some ρw) δ p (some key)).TkS s k b.γB I J idx ∗
         srvDfReady s γbe γlv ∗ pinSlot L c d bl i γd γf key s γbe γlv dd J) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   subst dd
-  iintro ⟨Hp, #Hreg, Htk, Hdf, Hg, Hbe, Hpath⟩
+  iintro ⟨Hp, #Hreg, Htk, Hdf, Hg, Hbe, Hpath, -⟩
   ihave Htk := (memberRestartPinned_seed c d bl i π a L γw γd γf δ ρw p s k b.γB I J idx) $$ [$Hp $Hreg $Htk]
   iapply memberPin_publishMode c d bl i π a L γw γd γf (some ρw) δ p s k b I J idx γbe γlv
   iunfold bootDf at Hdf

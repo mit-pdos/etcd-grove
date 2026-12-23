@@ -101,7 +101,9 @@ abbrev NewServer.specRCoreGuarded [HasExt reflectExt] : Prop :=
     ⊢ ghostVar p (1 : Qp).half ρw ∗ applyRegd γA ∗ (tickets γA ρw).TkS s c0 b.γB I J idx ∗
       df ∗ dghostVar γbe (.own (1 : Qp).half.half) (bkKey b) ∗
       srvBeDf b (config.backendPathOf cfg.DataDir') true ∗
-      backend.bPathQ b.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J -∗
+      backend.bPathQ b.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J ∗
+      (⌜1 ≤ uint.nat idx ∧ ∃ voter, γ.vs = [voter]⌝ -∗
+        backend.SnapshotPipe.observedBackend b restore.oneVoterImage) -∗
       |NC={⊤}=> ∃ key : GName, (pinned γA ρw p key).TkS s c0 b.γB I J idx ∗
         srvDfReady s γbe γlv ∗ slot key s γbe γlv cfg.DataDir' J) →
   (∀ γA ρw s c0 γB I J idx (A : List EntryModel), uint.nat idx = A.length →
@@ -1485,13 +1487,17 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
   rw [show (2 : Nat) = 1 + 1 from rfl]
   icases (ownToks_add 1 1 d.γB.wb).1 $$ Hwb with ⟨Hwb, Hwal⟩
   ihave Hrbo := backend.rbOwnIn_part (GF := GF) _ _ _ $$ Hrbo
+  -- The store exists now. The real alarm commit lends us the writer
+  -- under the batch lock, so we can register that store before serving.
+  let regPost := iprop(mvcc.api.mvccBackend (GF := GF) γm mvcc.api.TimerSlot.callerShare
+    (mvcc.api.etcdStorage bkR) PkMV ∗ □ mvcc.api.mvccRegd bkR)
   wp_apply (h32 s cfg.Logger' d (mvcc.api.mvccW d.gx) (batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) (srvOpenQ M) _
       (DFrac.own 1) (fun n => kitSet M n ∧ n ≠ mvcc.leaseName) (((((backend.rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅)).insert
         go!"auth" authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅)
-      (etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls) iprop(True)
+      (etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls) regPost
       ⟨kitSet_of M _ (by simp [authBkts, auth.authBkts]), by decide⟩ HalB)
-    $$ [Hopen Hwal Hwal2 HtokAl alarmStore be Hrbo HbkP Htok]
-    as %aerr ⟨%Haerr, Hopen, HbkP, Htok, Hrbo, -, HtokAl, be, %alst, %Halnn, alarmStore, #HalS, HalOn, #HalA⟩
+    $$ [Hopen Hwal Hwal2 HtokAl alarmStore be Hrbo HbkP Htok HmB]
+    as %aerr ⟨%Haerr, Hopen, HbkP, Htok, Hrbo, HregPost, HtokAl, be, %alst, %Halnn, alarmStore, #HalS, HalOn, #HalA⟩
   · iframe #
     unfold backend.wbTok
     rw [← Hbe0]
@@ -1512,7 +1518,17 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     isplitr
     · iapply srvPrI_rbUpdS_alarm ρ.rd γ.boot.length γA.ph.ls _ _
         ⟨kitSet_of M _ (by simp [authBkts, auth.authBkts]), by decide⟩ hal
-    iapply backend.alarmSyncObs_true
+    iunfold backend.alarmSyncObs
+    iintro Hidle
+    iunfold backend.batchSyncObs
+    iintro %st %tx %db %_ Hphys Hghost HW HPk HPr Ho Hnc
+    imod mvcc.api.mvccApi_mvccRegd_open_law_holds
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws)
+      γm mvcc.api.TimerSlot.callerShare bkR PkMV $$ [$HisKV $HmB $HW] with ⟨HmB, HW, #Hreg⟩
+    imodintro
+    unfold regPost
+    iframe Hphys Hghost HW HPk HPr Ho Hnc Hidle HmB Hreg
+  icases HregPost with ⟨HmB, #HregSnapshot⟩
   ihave HleaseCell := (backend.rbCell_congr true d.γB mvcc.leaseName
       (authBucketsAfter ((backend.rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅)))
       ((authBucketsAfter ((backend.rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅))).insert go!"alarm" ∅)
@@ -2487,8 +2503,10 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
   imod hSpend γA ρw s γrn.commit0 d.γB i0 J i A HiA $$ [$HTki $HAr $Hsp] Hnc
     with ⟨Hnc, HTki, Hspw⟩
   imod hSeedPin γA ρw p s γrn.commit0 bkR i0 J i γbe γlv
-      $$ [$HpinTicket $HregPin $HTki $Hdf $HγbD $HbdDf $Hpath] Hnc with
+      $$ [$HpinTicket $HregPin $HTki $Hdf $HγbD $HbdDf $Hpath Hsnapshot] Hnc with
       ⟨Hnc, %key, HTki, #HreadyDf, HslotDf⟩
+  · iintro %hok
+    iapply Hsnapshot $$ %hok HregSnapshot
   imodintro; iframe Hnc
   iapply fupd_wp
   let ThR := etcd_dist.Skel.heldClaimRow (etcd_dist.Skel.rtMeta γ.cl tag) ρ.lw IrR QR
