@@ -228,10 +228,21 @@ def ownRole (p : Loc) (r : RoleRec) : IProp GF :=
 
 /-! ## The messages as `proto.Unmarshal` returns them: owned (the auth plan's S4c) -/
 
+/-- The `*authpb.UserAddOptions` `o` as `proto.Unmarshal` returns it inside a user: as `userOptsIs`, but the
+message owned whole (the decoder allocates it), its hidden cells at any value; no invariant, so that
+the trust boundary claims only what the decoder leaves in memory (`userOptsX_freeze` freezes it). -/
+def userOptsX (o : Loc) (b : Bool) (ou : Option GoString) : IProp GF :=
+  iprop(⌜o = null ∧ b = false ∧ ou = none⌝ ∨
+    ∃ (st : google_golang_org.protobuf.internal.impl.MessageState) (uf : GoSlice) (u : GoString) (sc : w32),
+      ⌜ou = some u⌝ ∗
+      o ↦ ({ state' := st, NoPassword' := b, unknownFields' := uf, sizeCache' := sc } :
+        authpb.UserAddOptions) ∗ uf ↦*□ u)
+
 /-- The `*authpb.User` at `p` as `proto.Unmarshal` returns it (the auth plan's S4c, 2026-10-24):
 as `ownUser`, but its `Roles` slice owned with its capacity (Go's decoder allocates it for the
 caller: `UserGrantRole` appends to it and sorts it in place); no unknown fields, as `ownUser`
-(`proto.Unmarshal` resets the message, and `userEncode` bytes carry none). -/
+(`proto.Unmarshal` resets the message, and `userEncode` bytes carry none); its `Options` owned
+(`userOptsX`; frozen until 2026-12-23). -/
 def ownUserX (p : Loc) (u : UserRec) : IProp GF :=
   iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState) (name pw roles : GoSlice)
     (o : Loc) (sc : w32),
@@ -239,7 +250,7 @@ def ownUserX (p : Loc) (u : UserRec) : IProp GF :=
       state' := st, Name' := name, Password' := pw, Roles' := roles, Options' := o,
       unknownFields' := slice.nil, sizeCache' := sc } : authpb.User) ∗
     name ↦*□ u.name ∗ pw ↦*□ u.password ∗ roles ↦* u.roles ∗
-    ownSliceCap GoString roles (DFrac.own 1) ∗ userOptsIs o u.noPassword u.optsUF)
+    ownSliceCap GoString roles (DFrac.own 1) ∗ userOptsX o u.noPassword u.optsUF)
 
 /-- The `*authpb.Permission` at `p` as `proto.Unmarshal` returns it: as `ownPermS` (a stored
 role's permission, no unknown fields), but owned (as the decoder leaves it; `RoleGrantPermission`
@@ -354,10 +365,22 @@ theorem ownPermX_persist (E : CoPset) (p : Loc) (w : PermW) :
   iframe Hm Hk Hre
   ipureintro; exact Hp
 
-theorem ownUserX_persist (p : Loc) (u : UserRec) : ownUserX (GF := GF) p u ⊢ |==> ownUser p u := by
+/-- A decoded user's `Options`, frozen. -/
+theorem userOptsX_freeze (E : CoPset) (o : Loc) (b : Bool) (ou : Option GoString) :
+    userOptsX (GF := GF) o b ou ⊢ |={E}=> userOptsIs o b ou := by
+  unfold userOptsX
+  iintro (%h | ⟨%st, %uf, %u, %sc, %e, Hm, #Hu⟩)
+  · imodintro; unfold userOptsIs; ileft; ipureintro; exact h
+  · subst e
+    iapply userOptsIs_freeze E o st b uf u sc
+    iframe Hm Hu
+
+theorem ownUserX_persist (E : CoPset) (p : Loc) (u : UserRec) :
+    ownUserX (GF := GF) p u ⊢ |={E}=> ownUser p u := by
   unfold ownUserX ownUser
-  iintro ⟨%st, %name, %pw, %roles, %o, %sc, Hm, #Hn, #Hpw, Hr, -, #Ho⟩
+  iintro ⟨%st, %name, %pw, %roles, %o, %sc, Hm, #Hn, #Hpw, Hr, -, Ho⟩
   ipersist Hr
+  imod userOptsX_freeze E o _ _ $$ Ho with #Ho
   imodintro
   iexists st, name, pw, roles, o, sc
   iframe Hm Hn Hpw Hr Ho
@@ -420,14 +443,14 @@ def roleOutX (r : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   | some ps => iprop(∃ rr : RoleRec,
       ⌜rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt⌝ ∗ ownRoleX r rr)
 
-theorem userOutX_persist (u : Loc) (st : AuthState) (name : GoString) :
-    userOutX (GF := GF) u st name ⊢ |==> userOut u st name := by
+theorem userOutX_persist (E : CoPset) (u : Loc) (st : AuthState) (name : GoString) :
+    userOutX (GF := GF) u st name ⊢ |={E}=> userOut u st name := by
   unfold userOutX userOut
   cases st.users.lookup name with
   | none => iintro H; imodintro; iexact H
   | some roles =>
     iintro ⟨%ur, %H, Hu⟩
-    imod ownUserX_persist u ur $$ Hu with Hu
+    imod ownUserX_persist E u ur $$ Hu with Hu
     imodintro; iexists ur; iframe Hu; ipureintro; exact H
 
 theorem roleOutX_persist (E : CoPset) (r : Loc) (st : AuthState) (name : GoString) :

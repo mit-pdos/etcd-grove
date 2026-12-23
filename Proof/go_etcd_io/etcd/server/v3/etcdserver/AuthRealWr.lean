@@ -1829,7 +1829,7 @@ theorem lk_reads (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG 
       wp_apply (hGU l (btIface t) lg name (iprop(batchLocked d.γB d.P d.be bs true ∗ lkR γ d q0 W Pk Hk Pr bs st X)) (authD bs.S) dU (schema.usersAt_dec hu))
         $$ [$Hp2 $Htx $Hlg $Hrd Hl HR] as %u ⟨⟨Hl, HR⟩, Hu⟩
       · iframe Hl HR
-      imod schema.userOutDX_persist u _ name dU $$ Hu with Hu
+      imod schema.userOutDX_persist ⊤ u _ name dU $$ Hu with Hu
       imodintro
       iapply HΦ
       isplitl [Hl HR]
