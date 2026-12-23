@@ -42,11 +42,9 @@ theorem etcdRangeSpecVOn_mono (Γ : DistView) (mid : w64) :
     postMonoMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (etcdRangeSpecVOn (GF := GF) Γ mid) := by
   intro md o Φ Φ' Ψe
   unfold etcdRangeSpecVOn
-  iintro ⟨⟨#HΨ, %Q, %L₀, HL, Hu, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
+  iintro ⟨⟨%Q, %L₀, HL, #HΨ, Hu, Hk⟩, #Hw⟩
   iexists Q, L₀
-  iframe HL Hu
+  iframe HL HΨ Hu
   iintro %r H1 H2
   ihave Hr := Hk $$ H1 H2
   ispecialize Hw $$ %r Hr
@@ -54,7 +52,7 @@ theorem etcdRangeSpecVOn_mono (Γ : DistView) (mid : w64) :
 
 /-- `Txn`'s entry is monotone in its reply. -/
 theorem etcdTxnSpecVOn_mono (Γ : DistView) (mid : w64) :
-    postMonoMd (Req := pbTxnRequest) (Rep := pbTxnResponse) (etcdTxnSpecVOn (GF := GF) Γ mid) := by
+    postMonoMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) (etcdTxnSpecVOn (GF := GF) Γ mid) := by
   intro md t Φ Φ' Ψe
   unfold etcdTxnSpecVOn
   iintro ⟨⟨#HΨ, %Hin, %Q, %L₀, HL, Hu, Hk⟩, #Hw⟩
@@ -74,17 +72,21 @@ continuation, which is under `|={⊤}=>`. -/
 theorem etcdRangeSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
     (mid : w64) (md : GrpcMd) (o : OpFull) (hser : o.base.serializable = false) (L₀ : List EntryModel)
-    (Q : KVState → IProp GF) (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
-        (⌜Q = fun _ => iprop(True)⌝ ∨ kvReadAu Γ.kv Q) ⊢
-      etcdRangeSpecVOn Γ mid md o (fun m => iprop(|={⊤}=> rangePostD eps Γ γR P L₀ o Q mid m)) Ψe := by
+    (Q : KVState → IProp GF) :
+    attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗ (⌜Q = fun _ => iprop(True)⌝ ∨ kvReadAu Γ.kv Q) ⊢
+      etcdRangeSpecVOn Γ mid md o (fun m => iprop(|={⊤}=> rangePostD eps Γ γR P L₀ o Q mid m))
+        (refusedΨ Γ γR P L₀ [(o.key, o.base.rangeEnd, .read)] True) := by
   unfold etcdRangeSpecVOn
-  iintro ⟨#HΨe, #Hat, #HL0, Hu⟩
-  isplitr
-  · iexact HΨe
+  iintro ⟨#Hat, #HL0, Hu⟩
   iexists Q, L₀
   isplitr
   · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
+  isplitr
+  · iintro !> %d Hw
+    iapply (refusedΨ_of_V Γ γR hr P om ho conn md L₀ _ _ d)
+    iframe Hat
+    iintro -
+    iapply Hw; ipureintro; exact hser
   isplitl [Hu]
   · icases Hu with (%H | #Hau)
     · ileft; ipureintro; exact H
@@ -141,9 +143,9 @@ theorem etcdTxnSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
     (mid : w64) (md : GrpcMd) (t : TxnModel) (L₀ : List EntryModel) (Q : KVState → IProp GF)
     (Ψe : GoString → IProp GF) (hin : txnModelIn t) :
     (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
-        ((⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
+        ((⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
           (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-              txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
+              txnNoZeroEnd t⌝ ∗
             writeAuD Γ.kv P (.txn t) L₀ Q)) ⊢
       etcdTxnSpecVOn Γ mid md t (fun m => iprop(|={⊤}=> txnPostD eps Γ γR P L₀ t Q mid m)) Ψe := by
   unfold etcdTxnSpecVOn
@@ -195,7 +197,7 @@ theorem etcdTxnSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
     isplitl [Hau]
     · iright; iright
       isplitr
-      · ipureintro; exact ⟨Hw.1, Hw.2.1, Hw.2.2.2⟩
+      · ipureintro; exact ⟨Hw.1, Hw.2.1⟩
       iunfold writeAuD at Hau
       icases Hau with #Hau
       iapply (kvAu1G_txn_of_Datt Γ P om ho conn md _ t L₀ Q)
@@ -222,15 +224,15 @@ theorem etcdTxnSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
 /-- `Txn_CommitOn_dist`'s update premise, as stated, is `etcdTxnSpecVOn_Datt`'s (persistently). -/
 theorem txnOnAu_datt (γk : KVNames) (P : Option GoString) (t : TxnModel) (L₀ : List EntryModel)
     (Q : KVState → IProp GF) :
-    ((⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+    ((⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗
         □ AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γk σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
       (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)) ∧
-          txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
+          txnNoZeroEnd t⌝ ∗
         writeAuD γk P (.txn t) L₀ Q) : IProp GF) ⊢
-      □ ((⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γk Q) ∨
+      □ ((⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu γk Q) ∨
         (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
+            txnNoZeroEnd t⌝ ∗
           writeAuD γk P (.txn t) L₀ Q)) := by
   iintro (⟨%h, #H⟩ | ⟨%h, #H⟩)
   · imodintro

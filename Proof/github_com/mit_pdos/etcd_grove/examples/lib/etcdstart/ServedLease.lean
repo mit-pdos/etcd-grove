@@ -113,7 +113,7 @@ instance etcdLeaseGrantLiveAt_persistent (addr : GoString) (s : Loc) (E : apply.
 /-- Revocable grants support the ordinary lower bound and a log prefix
 that orders later observations at a second member. -/
 def grantPastSpec (E : apply.AEnv GF) (γr : ReadNames) :
-    GrpcSpec (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse :=
+    GrpcSpec (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse :=
   fun req Φ => iprop(leaseRightPre γr.kv
     (etcdLeaseGrantSpecLive (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ))
     req Φ ∨ etcd_dist.leaseGrantBarrierV (mvcc.api.mvccLeases E.γ) γr.kv req Φ)

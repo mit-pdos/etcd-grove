@@ -58,28 +58,6 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-! ## The lease check: both directions -/
 
-/-- The reply update binds the member's principal at the view's committed log. -/
-theorem principalBindV_of_T (T : IProp GF) (γa : auth.AuthNames) (cl : Option Cluster) (tok : Option GoString)
-    (u : GoString) :
-    (□ (T -∗ False) ∗ R1Upd γa cl) ∗
-        ((∃ token : GoString, ⌜tok = some token⌝ ∗ auth.tokOk (.on γa) token u) ∨ T) ⊢
-      |={⊤}=> principalBindV cl tok u := by
-  unfold principalBindV R1Upd
-  simp only [auth.tokOk]
-  iintro ⟨⟨#HT, #HR⟩, (⟨%tk, %ht, #Hk⟩ | HTt)⟩
-  · ihave %Hsh := auth.tokIssued_shape γa tk u $$ Hk
-    by_cases hpos : auth.tokIdxPos tk
-    · imod HR $$ %⊤ %tk %u %CoPset.subseteq_top Hk %hpos with #Hc
-      imodintro; iexists tk
-      isplitr
-      · ipureintro; exact ht
-      iright; iexact Hc
-    imodintro; iexists tk
-    isplitr
-    · ipureintro; exact ht
-    ileft; ipureintro; exact ⟨Hsh, hpos⟩
-  · iexfalso; iapply HT $$ HTt
-
 /-- **A member's passed lease check gives the view's**, at a member whose auth mode is `.on γa`. -/
 theorem leaseCheckV_M (T : IProp GF) (E : apply.AEnv GF) (γa : auth.AuthNames) (hM : E.authMode = .on γa)
     (cl : Option Cluster) (tok : Option GoString) (n : Nat) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) :
@@ -94,29 +72,6 @@ theorem leaseCheckV_M (T : IProp GF) (E : apply.AEnv GF) (γa : auth.AuthNames) 
   iunfold principalBound at Hpb
   imod principalBindV_of_T T γa cl tok info.Username' $$ [$HW $Hpb] with #Hbind
   imodintro; iright; iexists info; iframe Hbind Hk
-
-/-- **An attempt's token fact fixes a bound principal's user** (`userOk_of_bindV`'s argument; no empty user here). -/
-theorem principal_of_bindV (cl : Option Cluster) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om)
-    (tok : Option GoString) (u : GoString) :
-    tokAttV (GF := GF) cl P om tok ∗ principalBindV cl tok u ⊢ (⌜P = some u⌝ : IProp GF) := by
-  unfold tokAttV principalBindV userTokP
-  iintro ⟨Ha, ⟨%tk, %htk, Hb⟩⟩
-  icases Ha with (⟨%t, %ht, %u', %hPu, #HL⟩ | %ht)
-  · ihave %Hs := tokShape_of_tokCmtV cl t u' $$ HL
-    rw [auth.tokShape_trimBearer t Hs, htk] at ht
-    obtain rfl := Option.some.inj ht
-    icases Hb with (%Hn | #Hb)
-    · ihave %Hp := tokIdxPos_of_tokCmtV cl tk u' $$ HL
-      exact absurd Hp Hn.2
-    · ihave %Heq := tokCmtV_agree cl tk u u' $$ [Hb HL]
-      · iframe Hb HL
-      ipureintro; rw [Heq]; exact hPu
-  · rw [htk] at ht
-    obtain ⟨-, hns⟩ := mdTokenOf_outTokOk P om ho tk ht.symm
-    icases Hb with (%Hn | #Hb)
-    · exact absurd Hn.1 hns
-    · ihave %Hs := tokShape_of_tokCmtV cl tk u $$ Hb
-      exact absurd Hs hns
 
 /-- **The view's lease check is `authd`'s** (`leaseCheckD`), at an attempt's token fact. -/
 theorem leaseCheckD_of_V (γa : auth.AuthNames) (cl : Option Cluster) (P : Option GoString) (om : GrpcMd)

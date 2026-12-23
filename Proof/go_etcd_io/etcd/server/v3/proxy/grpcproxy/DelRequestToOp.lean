@@ -12,7 +12,7 @@ namespace Perennial.EtcdGrove.grpcproxy
 open Iris Iris.BI Iris.ProgramLogic Iris.ProofMode
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
 
@@ -37,10 +37,9 @@ theorem DelRequestToOp.wp_proof
     DelRequestToOp.spec (GF := GF) (hG := hG) := by
   intro r o
   wp_start as #Hr
-  iunfold txn.deleteRangeRequestIs at Hr
-  icases Hr with ⟨%_, %ksl, %esl, %k, %e, %prev, #Hk, #Hks, #He, #Hes, #Hp, %ho, -, %hen⟩
+  iunfold deleteReqAt at Hr
+  icases Hr with ⟨%_, %ksl, %esl, %k, %e, %prev, #Hk, #Hks, #He, #Hes, #Hp, %ho⟩
   ihave %hlen := ownSlice_len _ _ _ $$ Hes
-  rw [txn.rangeEndOf_ok esl e hlen.1 hen] at ho
   subst o
   wp_auto
   ihave Hnil := ownSlice_nil (V := GoFunc) (GF := GF) (DFrac.own 1)

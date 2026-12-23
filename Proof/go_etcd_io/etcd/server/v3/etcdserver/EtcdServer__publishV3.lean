@@ -33,6 +33,7 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Perennial.Proof.fmt.Link
 public import Proof.fmt.SprintfPure
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadyPublished
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyNormalOn
 
 @[expose] public section
 
@@ -129,7 +130,8 @@ theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt
     (wp_Join : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG)) :
     EtcdServer.publishV3.specAfter (GF := GF) (hG := hG) floor := by
   intro on s d E ρ γr
-  wp_start as ⟨%Hon, Hperm, Hrc, #HrP, G1, #Hrd, #HNR⟩
+  wp_start as ⟨%HonR, Hperm, Hrc, #HrP, G1, #Hrd, #HNR⟩
+  obtain ⟨Hon, Hrr⟩ := HonR
   subst Hon
   iunfold srvMonitorPermitM at Hperm
   icases Hperm with ⟨#Hreq, #HlgOk, ⟨%lid, #Hmid, #Hprop⟩⟩
@@ -142,7 +144,7 @@ theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt
   iunfold isServerReadM at Hrd
   icases Hrd with ⟨%vd, #Hvd⟩
   iunfold srvReadFieldsAtM at Hvd
-  icases Hvd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%log₀, #Hlb, -⟩, -, -, -, -, -, -, -,
+  icases Hvd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%log₀, #Hlb, -⟩, #Hai, -, -, -, -, -, -,
     #Hstpf, #Hstpc, -, #Hlck, -⟩
   wp_auto
   wp_apply +noauto hMID s lid
@@ -150,31 +152,12 @@ theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt
   wp_auto_lc 1
   -- the request `&ClusterMemberAttrSetRequest{Member_ID: lid, MemberAttributes: &Attributes{name, sl}}`,
   -- read-only
-  ihave ⟨Hv1, %Hv1nn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$v1»
-  ihave ⟨Hr0, %Hr0nn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$r0»
-  iStructNamedSuffix Hv1 "A"
-  iStructNamedSuffix Hr0 "R"
-  ipersist NameA
-  ipersist ClientUrlsA
-  ipersist Member_IDR
-  ipersist MemberAttributesR
-  ipersist unknownFieldsA
-  ipersist unknownFieldsR
-  ihave #HufA := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.membershippb.Attributes _ _ rfl $$ unknownFieldsA
-  ihave #HufR := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.membershippb.ClusterMemberAttrSetRequest _ _ rfl $$ unknownFieldsR
-  ihave #Hmuf : apply.memberAttrUfIs «$r0_ptr» $$ []
-  · iunfold apply.memberAttrUfIs
-    iframe HufR
-    iexists _
-    iframe MemberAttributesR HufA
-  iclear unknownFieldsA unknownFieldsR
-  ihave #Hmas : apply.memberAttrSetIs «$r0_ptr» ⟨lid, name, urls⟩ $$ []
-  · iunfold apply.memberAttrSetIs
-    isplitr
-    · ipureintro; exact Hr0nn
-    iexists «$v1_ptr», sl
-    iframe #
-    ipureintro; exact Hv1nn
+  imod EtcdPb.attrs_freeze_lit _ _ DFrac.discard urls ⊤ $$ [«$v1»] with #HaF
+  · iframe «$v1»; isplitr; · ipureintro; rfl
+    iexact Hsl
+  imod EtcdPb.clusterMemberAttrSetReq_freeze_lit _ _ ⟨name, urls, []⟩ ⊤ $$ [«$r0»] with #HrF
+  · iframe «$r0»; isplitr; · ipureintro; rfl
+    iexact HaF
   -- `lg := s.Logger()`, with a slot of `lgMu`'s pool
   imod raftPool_borrowL (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hlc1 G1] with ⟨Hlr, Hloan⟩
   · iframe Hlc1 G1; iexact HrP
@@ -287,65 +270,17 @@ theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt
   · iintro !> -; iexact Htk
   (try wp_auto)
   -- `&pb.InternalRaftRequest{ClusterMemberAttrSet: req}`, every field but `Header` read-only
-  ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
-  iStructNamed Hirr
-  ipersist ID
-  ipersist Range
-  ipersist Put
-  ipersist DeleteRange
-  ipersist Txn
-  ipersist Compaction
-  ipersist LeaseGrant
-  ipersist LeaseRevoke
-  ipersist Alarm
-  ipersist LeaseCheckpoint
-  ipersist LeaseRevokeClaim
-  ipersist LeasePrimary
-  ipersist AuthEnable
-  ipersist AuthDisable
-  ipersist AuthStatus
-  ipersist Authenticate
-  ipersist AuthUserAdd
-  ipersist AuthUserDelete
-  ipersist AuthUserGet
-  ipersist AuthUserChangePassword
-  ipersist AuthUserGrantRole
-  ipersist AuthUserRevokeRole
-  ipersist AuthUserList
-  ipersist AuthRoleList
-  ipersist AuthRoleAdd
-  ipersist AuthRoleDelete
-  ipersist AuthRoleGet
-  ipersist AuthRoleGrantPermission
-  ipersist AuthRoleRevokePermission
-  ipersist ClusterVersionSet
-  ipersist ClusterMemberAttrSet
-  ipersist DowngradeInfoSet
-  ipersist DowngradeVersionTest
-  ipersist unknownFields
-  ihave #Hpu0 := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
-  ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) $$ []
-  · iunfold irrNoHdrIs
-    isplitr
-    · simp only [irrMemberAttrSet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-      isplitr
-      · ipureintro; exact Hirrn
-      isplitr
-      · have h0 : (W64 0 : w64) = 0 := by decide
-        rw [h0]; iexact ID
-      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-      iexists _; iframe #; try (ipureintro; simp)
-    -- every `unknownFields` (F1's fix): the request's own, then each field's
-    iunfold apply.irrUfNoHdrIs
-    simp only [irrMemberAttrSet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-    isplitr
-    · iexact Hpu0
-    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-    iexists _; iframe #; try (ipureintro; simp)
+  ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with clusterMemberAttrSet := some ⟨lid, some ⟨name, urls, []⟩, []⟩ } _ (irrMemberAttrSet ⟨lid, name, urls⟩)
+    ⟨nofun, nofun, nofun, nofun, fun m h => by cases h; rfl, nofun⟩ rfl $$ [«$a1»]
+  · iframe «$a1»
+    isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+    simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
+    repeat (isplitr; · first | (ipureintro; trivial) | (iExactEq HrF; rfl))
+    first | (ipureintro; trivial) | (iExactEq HrF; rfl)
   imod HNR with Hid
   -- `s.raftRequest(ctx, …)`, with the monitors' permission for the request
   wp_apply hRR s E ρ cctx { cd with Deadline := some dl, PDone := iprop(True), Done_gn := γc } tok «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) (fun _ => publishResult floor H) iprop(True)
-      log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Header]
+      log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Hirr]
     as %resp %err ⟨Hlt, HRD, Hpub⟩
   · iframe; iframe #
     isplit
@@ -362,15 +297,22 @@ theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt
   · -- published: `close(s.readych)`, a log line, return
     subst he
     (try wp_auto)
-    icases Hpub with (⟨-, %hm, %rq, %L, -, #HL, -, #Hafter, #Hmark, -⟩ | ⟨%hbad, -⟩)
+    icases Hpub with (⟨-, %hm, %rq, %L, -, #HL, Hokw, #Hafter, #Hmark, -⟩ | ⟨%hbad, -⟩)
     rotate_left
     · exact absurd rfl hbad.2
+    iunfold appliedOkM at Hokw
+    icases Hokw with ⟨%x, %x', %o, %skip, -, -, -, -, #Hwit, -⟩
     iapply fupd_wp
+    -- (#102 item 6) the entry the apply thread triggered is past the bootstrap log
+    imod appliedWit_boot s E γr x'.log $$ [Hai Hwit] with #Hboot
+    · iframe Hai; rw [← Hrr]; iexact Hwit
     imod Hch $$ [] with Hch
     · iunfold readyPublished
       iexists rq, L
       iframe HL Hafter Hhigh
-      iapply publishResult_floor floor H L hH $$ Hmark
+      isplitr
+      · iapply publishResult_floor floor H L hH $$ Hmark
+      iunfold srvBootApplied; rw [Hrr]; iexact Hboot
     imodintro
     iunfold srvReadyCh at Hch
     icases Hch with ⟨%rdc, %γy, #Hrdf, Hown⟩
@@ -470,8 +412,7 @@ theorem EtcdServer.publishV3.wp_proofAfter (floor : Bool) [ExtSemantics clockExt
     wp_for_post
     iframe
 
-/-- The original publisher already holds the close right, so it can ignore
-the publication witness. -/
+/-- The plain publisher keeps of the publication only that the bootstrap log is applied. -/
 theorem EtcdServer.publishV3.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
@@ -505,8 +446,9 @@ theorem EtcdServer.publishV3.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasE
   · ipureintro; exact fun _ => rfl
   isplitr
   · iunfold srvReqLogLb; iexact Hnil
-  iintro -
-  imodintro; iexact Hch
+  iintro Hpub
+  iapply Hch
+  iapply readyPublished_boot $$ Hpub
 
 end proof
 

@@ -7,6 +7,7 @@ passes; then the unknown fields; `qpDrBatchEnc_unfold`.
 -/
 module
 
+public import Proof.AbstractBullets
 public import QuePaxa.Spec.raxos.replica.src.DecideResponse_ClientBatch__PbModelAppend
 public import Net.Spec.models_lab.pbcodec.AppendTag
 public import Net.Spec.models_lab.pbcodec.AppendVarint
@@ -20,6 +21,10 @@ public import Proof.go_etcd_io.raft.v3.PbEncLoop
 public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

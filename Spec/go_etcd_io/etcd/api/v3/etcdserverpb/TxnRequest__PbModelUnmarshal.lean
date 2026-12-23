@@ -34,7 +34,7 @@ abbrev TxnRequest.PbModelUnmarshal.spec : Prop :=
           ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
           e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)) ∗
           txnReqAny l
-      | some t => ⌜err = GoInterface.nil⌝ ∗ txnReqOwnC l t }}
+      | some t => ⌜err = GoInterface.nil⌝ ∗ txnReqDecC l t }}
 
 end spec
 

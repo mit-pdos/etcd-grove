@@ -18,6 +18,7 @@ clients of every bridge (`etcdstart.NewClients`).
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.txnlinfaultsN.startCluster
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.txnlinfaultsN.bridgeAddr
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.txnlinfaultsN.holdToken
@@ -33,6 +34,10 @@ public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLinked
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -4% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 set_option synthInstance.maxSize 4096

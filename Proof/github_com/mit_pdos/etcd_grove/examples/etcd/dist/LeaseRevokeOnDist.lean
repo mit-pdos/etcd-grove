@@ -51,7 +51,7 @@ theorem Lease_RevokeOn_dist.wp_proof (wp_Revoke : lessor.Revoke.spec (GF := GF) 
   · iframe Hlt Hrem Hom Hctx Hce
     (try iframe Pc)
     isplitl []
-    · iapply (isGrpcRpcsMd_oneW (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse) ep
+    · iapply (isGrpcRpcsMd_oneW (Req := pbLeaseRevokeRequestU) (Rep := pbLeaseRevokeResponse) ep
         go!"/etcdserverpb.Lease/LeaseRevoke" Γ mid hauth _ false (etcdSvcOn_leaseRevokeW Γ mid hlm))
       iexact Ha
     imodintro

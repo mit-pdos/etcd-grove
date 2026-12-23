@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.client.v3.authClient__RoleGrantPermission
 public import Spec.go_etcd_io.etcd.client.v3.retryAuthClient__RoleGrantPermission
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
 public import Proof.go_etcd_io.etcd.client.v3.AuthIface
+public import Proof.go_etcd_io.etcd.client.v3.AuthIfaceU
 
 @[expose] public section
 
@@ -40,13 +41,13 @@ theorem authClient.RoleGrantPermission.wp_proof
   try wp_auto
   ipersist Hksl
   ipersist Hrsl
-  imod pbAuthRoleGrantPermissionRequest_send_intro (GF := GF) «$a1_ptr» _ _ name permType key rangeEnd
+  imod pbAuthRoleGrantPermissionRequestU_send_intro (GF := GF) «$a1_ptr» _ _ name permType key rangeEnd
     $$ [«$a1» «$r0» Hksl Hrsl] with Hsend
   · iframe «$a1» «$r0» Hksl Hrsl
     ipureintro; exact ⟨rfl, rfl, rfl, rfl, Hkl⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, %Hvsc⟩
-  ihave Hpre := adminReqPre_of (GF := GF) conn addr vs _ Hvsc $$ Hpre
+  ihave Hpre := adminReqPre_of (GF := GF) vs _ Hvsc $$ Hpre
   wp_apply wp_retry rac conn addr Spec Q ci om cd «$a1_ptr» (name, ⟨permType, key, rangeEnd⟩) sl vs
     $$ [Hlt Hsend Hpre] as %resp %err ⟨Hlt, -, Hres⟩
   · iframe #

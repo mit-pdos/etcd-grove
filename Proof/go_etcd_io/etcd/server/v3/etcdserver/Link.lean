@@ -93,10 +93,12 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RoleGrantPe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RoleList
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RoleRevokePermission
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Start
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Stop
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Stopping
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__StoppingNotify
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__StorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Term
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__TryTransferLeadershipOnShutdown
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Txn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UpdateMember
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserAdd
@@ -131,6 +133,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getLead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getPeerHashKVs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getTerm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getTxPostLockInsideApplyHook
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__hasMultipleVotingMembers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__isActive
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__isLeader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__kickLeasePrimary
@@ -404,10 +407,12 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jsonSetErr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.exceedsRequestLimit
 public import Proof.path.filepath.Clean
 public import Proof.path.filepath.Dir
+public import Proof.path.filepath.Ext
 public import Proof.path.filepath.Join
 public import Proof.path.filepath.join
 public import Proof.internal.filepathlite.Clean
 public import Proof.internal.filepathlite.Dir
+public import Proof.internal.filepathlite.Ext
 public import Proof.internal.filepathlite.FromSlash
 public import Proof.internal.filepathlite.IsPathSeparator
 public import Proof.internal.filepathlite.VolumeName
@@ -529,6 +534,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelIsInit
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelIsNil
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelSize
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelUnmarshal
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.longestConnected
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.marshalWALMetadata
 public import Proof.math.Ceil
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ClusterOptions__applyOpts
@@ -560,6 +566,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftClus
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__String
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__UnsafeLoad
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__UnsafeLoadTok
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__VotingMemberIDs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__buildMembershipMetric
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__genID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ValidateMaxLearnerConfig
@@ -617,7 +624,6 @@ public import Proof.google_golang_org.protobuf.proto.MarshalLease
 public import Proof.google_golang_org.protobuf.proto.MarshalPb
 public import Proof.google_golang_org.protobuf.proto.MarshalRole
 public import Proof.google_golang_org.protobuf.proto.MarshalUser
-public import Proof.google_golang_org.protobuf.proto.Size
 public import Proof.google_golang_org.protobuf.proto.UnmarshalIRR
 public import Proof.google_golang_org.protobuf.proto.UnmarshalKeepAliveResp
 public import Proof.google_golang_org.protobuf.proto.UnmarshalLease
@@ -769,6 +775,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.NewMembershipBacken
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadConsistentIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadConsistentIndexRaftTerm
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadLeasePrimaryClaim
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeCreateLeaseBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDeleteLease
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDetectSchemaVersion
@@ -859,6 +866,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.New
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__DBFilePath
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__SaveDBFrom
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__dbFilePath
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.fsyncSnapDir
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.MustParseMemberID
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.ReadMembers
 public import Proof.sort.Sort
@@ -1017,6 +1026,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TransportErrEtcd
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Error
 public import Proof.net.http.WithContextCancel
 public import Proof.bytes.BufferLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.QueryEntryLinked
 public import Proof.net.url.Results
 public import Proof.time.ClockAtomicLinked
 public import Proof.time.AddMonoInterim
@@ -1623,10 +1633,6 @@ theorem RangeRequest.wp_String :
     RangeRequest.String.spec (GF := GF) (hG := hG) :=
   RangeRequest.String.wp_proof
 
-theorem proto.wp_Size :
-    proto.Size.spec (GF := GF) (hG := hG) :=
-  proto.Size.wp_proof
-
 theorem schema.wp_UnsafeReadConsistentIndex :
     schema.UnsafeReadConsistentIndex.spec (GF := GF) (hG := hG) :=
   schema.UnsafeReadConsistentIndex.wp_proof binary.bigEndian.wp_Uint64
@@ -1650,14 +1656,6 @@ theorem consistentIndex.wp_UnsafeSave :
 theorem raftpb.SnapshotMetadata.wp_GetIndexCC :
     raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG) :=
   raftpb.SnapshotMetadata.GetIndex.wp_proofCC
-
-theorem snap.Snapshotter.wp_DBFilePath :
-    snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG) :=
-  snap.Snapshotter.DBFilePath.wp_proof
-
-theorem os.wp_Rename :
-    os.Rename.spec (GF := GF) (hG := hG) :=
-  os.Rename.wp_proof
 
 theorem filepathlite.lazybuf.wp_index :
     filepathlite.lazybuf.index.spec (GF := GF) (hG := hG) :=
@@ -1702,6 +1700,26 @@ theorem filepath.wp_join :
 theorem filepath.wp_Join :
     filepath.Join.spec (GF := GF) (hG := hG) :=
   filepath.Join.wp_proof filepath.wp_join
+
+theorem snap.Snapshotter.wp_dbFilePath :
+    snap.Snapshotter.dbFilePath.spec (GF := GF) (hG := hG) :=
+  snap.Snapshotter.dbFilePath.wp_proof filepath.wp_Join
+
+theorem filepathlite.wp_Ext :
+    filepathlite.Ext.spec (GF := GF) (hG := hG) :=
+  filepathlite.Ext.wp_proof filepathlite.wp_IsPathSeparator
+
+theorem filepath.wp_Ext :
+    filepath.Ext.spec (GF := GF) (hG := hG) :=
+  filepath.Ext.wp_proof filepathlite.wp_Ext
+
+theorem snap.Snapshotter.wp_DBFilePath :
+    snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG) :=
+  snap.Snapshotter.DBFilePath.wp_proof snap.Snapshotter.wp_dbFilePath ((go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof _root_.Perennial.sort.wp_Strings filepath.wp_Ext errors.IsPathErrnoTerm.wp_proof)) go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.wp_proof
+
+theorem os.wp_Rename :
+    os.Rename.spec (GF := GF) (hG := hG) :=
+  os.Rename.wp_proof
 
 theorem datadir.wp_ToMemberDir :
     datadir.ToMemberDir.spec (GF := GF) (hG := hG) :=
@@ -2055,6 +2073,26 @@ theorem runtime.wp_FDLimit :
     runtime.FDLimit.spec (GF := GF) (hG := hG) :=
   runtime.FDLimit.wp_proof
 
+theorem types.IDSlice.wp_Len :
+    types.IDSlice.Len.spec (GF := GF) (hG := hG) :=
+  types.IDSlice.Len.wp_proof
+
+theorem types.IDSlice.wp_Less :
+    types.IDSlice.Less.spec (GF := GF) (hG := hG) :=
+  types.IDSlice.Less.wp_proof
+
+theorem types.IDSlice.wp_Swap :
+    types.IDSlice.Swap.spec (GF := GF) (hG := hG) :=
+  types.IDSlice.Swap.wp_proof
+
+theorem membership.RaftCluster.wp_VotingMemberIDs :
+    membership.RaftCluster.VotingMemberIDs.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.VotingMemberIDs.wp_proof sort.wp_Sort types.IDSlice.wp_Len types.IDSlice.wp_Less types.IDSlice.wp_Swap
+
+theorem wp_longestConnected :
+    longestConnected.spec (GF := GF) (hG := hG) :=
+  longestConnected.wp_proof time.Time.wp_IsZero
+
 theorem TxnRequest.wp_GetCompare :
     TxnRequest.GetCompare.spec (GF := GF) (hG := hG) :=
   TxnRequest.GetCompare.wp_proof
@@ -2346,18 +2384,6 @@ theorem membership.RaftCluster.wp_IDFrac :
 theorem config.ServerConfig.wp_WALDir :
     config.ServerConfig.WALDir.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.WALDir.wp_proof
-
-theorem types.IDSlice.wp_Len :
-    types.IDSlice.Len.spec (GF := GF) (hG := hG) :=
-  types.IDSlice.Len.wp_proof
-
-theorem types.IDSlice.wp_Less :
-    types.IDSlice.Less.spec (GF := GF) (hG := hG) :=
-  types.IDSlice.Less.wp_proof
-
-theorem types.IDSlice.wp_Swap :
-    types.IDSlice.Swap.spec (GF := GF) (hG := hG) :=
-  types.IDSlice.Swap.wp_proof
 
 theorem membership.RaftCluster.wp_MemberIDsMem :
     membership.RaftCluster.MemberIDs.specMem (GF := GF) (hG := hG) :=
@@ -2734,6 +2760,10 @@ theorem schema.authReadTx.wp_UnsafeReadAuthEnabled :
 theorem schema.authReadTx.wp_UnsafeReadAuthRevision :
     schema.authReadTx.UnsafeReadAuthRevision.spec (GF := GF) (hG := hG) :=
   schema.authReadTx.UnsafeReadAuthRevision.wp_proof schema.wp_unsafeReadAuthRevision
+
+theorem snap.wp_fsyncSnapDir :
+    snap.fsyncSnapDir.spec (GF := GF) (hG := hG) :=
+  snap.fsyncSnapDir.wp_proof go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE (go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS os.File.Sync.wp_proofDirS)
 
 theorem storage.wp_NewBackendHooksG :
     storage.NewBackendHooks.specG (GF := GF) (hG := hG) :=
@@ -3529,7 +3559,7 @@ theorem EtcdServer.wp_doSerialize [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 
 theorem EtcdServer.wp_Range [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.Range.spec (GF := GF) (hG := hG) :=
-  EtcdServer.Range.wp_proof traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String «attribute».wp_Int64 «attribute».wp_Bool RangeRequest.wp_GetKey RangeRequest.wp_GetRangeEnd RangeRequest.wp_GetRevision RangeRequest.wp_GetLimit RangeRequest.wp_GetCountOnly RangeRequest.wp_GetKeysOnly EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_WarnOfExpensiveReadOnlyRangeRequest traceutil.Trace.wp_AddField traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues traceutil.Trace.wp_Step EtcdServer.wp_KV txn.wp_Range mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize RangeRequest.wp_String proto.wp_Size
+  EtcdServer.Range.wp_proof traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String «attribute».wp_Int64 «attribute».wp_Bool RangeRequest.wp_GetKey RangeRequest.wp_GetRangeEnd RangeRequest.wp_GetRevision RangeRequest.wp_GetLimit RangeRequest.wp_GetCountOnly RangeRequest.wp_GetKeysOnly EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_WarnOfExpensiveReadOnlyRangeRequest traceutil.Trace.wp_AddField traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues traceutil.Trace.wp_Step EtcdServer.wp_KV txn.wp_Range mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize RangeRequest.wp_String RangeResponse.wp_PbModelSizeHdrLent
 
 theorem wp_adjustChunkLimit :
     adjustChunkLimit.spec (GF := GF) (hG := hG) :=
@@ -3537,7 +3567,7 @@ theorem wp_adjustChunkLimit :
 
 theorem EtcdServer.wp_rangeStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.rangeStream.spec (GF := GF) (hG := hG) :=
-  EtcdServer.rangeStream.wp_proof EtcdServer.wp_Logger EtcdServer.wp_KV txn.wp_Range txn.wp_Count proto.wp_Size _root_.Perennial.bytes.wp_Clone wp_adjustChunkLimit mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+  EtcdServer.rangeStream.wp_proof EtcdServer.wp_Logger EtcdServer.wp_KV txn.wp_Range txn.wp_Count RangeResponse.wp_PbModelSizeHdrLent _root_.Perennial.bytes.wp_Clone wp_adjustChunkLimit mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
 
 theorem EtcdServer.wp_RangeStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.RangeStream.spec (GF := GF) (hG := hG) :=
@@ -3943,9 +3973,9 @@ theorem notify.Notifier.wp_Notify :
     notify.Notifier.Notify.spec (GF := GF) (hG := hG) :=
   notify.Notifier.Notify.wp_proof
 
-theorem EtcdServer.wp_applyEntryNormal [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem EtcdServer.wp_applyEntryNormal [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.applyEntryNormal.spec (GF := GF) (hG := hG) :=
-  EtcdServer.applyEntryNormal.wp_proof raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex notify.Notifier.wp_Notify EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+  EtcdServer.applyEntryNormal.wp_proof raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex notify.Notifier.wp_Notify EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds server_query_entry_on
 
 theorem EtcdServer.wp_setAppliedIndex :
     EtcdServer.setAppliedIndex.spec (GF := GF) (hG := hG) :=
@@ -4187,6 +4217,18 @@ theorem EtcdServer.wp_Start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     EtcdServer.Start.spec (GF := GF) (hG := hG) :=
   EtcdServer.Start.wp_proof EtcdServer.wp_start EtcdServer.wp_GoAttach EtcdServer.wp_Logger EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop corruptionChecker.wp_PeriodicCheck nofun
 
+theorem EtcdServer.wp_hasMultipleVotingMembers :
+    EtcdServer.hasMultipleVotingMembers.spec (GF := GF) (hG := hG) :=
+  EtcdServer.hasMultipleVotingMembers.wp_proof membership.RaftCluster.wp_VotingMemberIDs
+
+theorem EtcdServer.wp_TryTransferLeadershipOnShutdown [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.TryTransferLeadershipOnShutdown.spec (GF := GF) (hG := hG) :=
+  EtcdServer.TryTransferLeadershipOnShutdown.wp_proof EtcdServer.wp_Logger EtcdServer.wp_isLeader EtcdServer.wp_MemberID types.ID.wp_String zap.wp_String EtcdServer.wp_Lead zap.Logger.wp_Info EtcdServer.wp_hasMultipleVotingMembers membership.RaftCluster.wp_VotingMemberIDs wp_longestConnected config.ServerConfig.wp_ReqTimeout EtcdServer.wp_MoveLeader
+
+theorem EtcdServer.wp_Stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.Stop.spec (GF := GF) (hG := hG) :=
+  EtcdServer.Stop.wp_proof EtcdServer.wp_Logger EtcdServer.wp_TryTransferLeadershipOnShutdown EtcdServer.wp_MemberID types.ID.wp_String zap.wp_String zap.wp_Error zap.Logger.wp_Warn EtcdServer.HardStop.wp_proofG
+
 theorem EtcdServer.wp_StoppingNotify :
     EtcdServer.StoppingNotify.spec (GF := GF) (hG := hG) :=
   EtcdServer.StoppingNotify.wp_proof
@@ -4225,7 +4267,7 @@ theorem wp_firstOpLease :
 
 theorem EtcdServer.wp_Txn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.Txn.spec (GF := GF) (hG := hG) :=
-  EtcdServer.Txn.wp_proof txn.wp_IsTxnReadonly traceutil.Tracer.wp_Start trace.wp_WithAttributes TxnRequest.wp_GetCompare wp_firstCompareKey «attribute».wp_String TxnRequest.wp_GetSuccess wp_firstOpKey wp_firstOpType wp_firstOpLease «attribute».wp_Int64 «attribute».wp_Int TxnRequest.wp_GetFailure «attribute».wp_Bool EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_IsTxnSerializable traceutil.Trace.wp_Step apply.wp_CheckTxnAuth txn.wp_WarnOfExpensiveReadOnlyTxnRequest traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues EtcdServer.wp_KV txn.wp_Txn mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize context.wp_WithValue EtcdServer.wp_raftRequest proto.wp_Size apply.CheckTxnAuth.wp_lbW_linked
+  EtcdServer.Txn.wp_proof txn.wp_IsTxnReadonly traceutil.Tracer.wp_Start trace.wp_WithAttributes TxnRequest.wp_GetCompare wp_firstCompareKey «attribute».wp_String TxnRequest.wp_GetSuccess wp_firstOpKey wp_firstOpType wp_firstOpLease «attribute».wp_Int64 «attribute».wp_Int TxnRequest.wp_GetFailure «attribute».wp_Bool EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_IsTxnSerializable traceutil.Trace.wp_Step apply.wp_CheckTxnAuth txn.wp_WarnOfExpensiveReadOnlyTxnRequest traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues EtcdServer.wp_KV txn.wp_Txn mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize context.wp_WithValue EtcdServer.wp_raftRequest TxnResponse.wp_PbModelSizeHdrLent TxnResponse.wp_PbModelSizePart apply.CheckTxnAuth.wp_lbW_linked
 
 theorem EtcdServer.wp_UpdateMember [HasExt reflectExt] :
     EtcdServer.UpdateMember.spec (GF := GF) (hG := hG) :=
@@ -4974,6 +5016,10 @@ theorem rafthttp.wp_reportCriticalError :
 theorem schema.wp_ReadLeasePrimaryClaim :
     schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
   schema.ReadLeasePrimaryClaim.wp_proof schema.wp_UnsafeReadLeasePrimaryClaim
+
+theorem schema.wp_ReadStorageVersion :
+    schema.ReadStorageVersion.spec (GF := GF) (hG := hG) :=
+  schema.ReadStorageVersion.wp_proof schema.wp_UnsafeReadStorageVersion
 
 theorem serverVersionAdapter.wp_GetDowngradeInfo :
     serverVersionAdapter.GetDowngradeInfo.spec (GF := GF) (hG := hG) :=

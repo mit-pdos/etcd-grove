@@ -5,7 +5,6 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer__UserRevokeRole
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.togRPCError
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.TogRPCErrorPlain
 
 @[expose] public section
 
@@ -31,8 +30,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 theorem v3rpc.AuthServer.UserRevokeRole.wp_proof
     (hTog : v3rpc.togRPCError.spec (GF := GF) (hG := hG)) :
     v3rpc.AuthServer.UserRevokeRole.spec (GF := GF) (hG := hG) := by
-  intro p s ctx r P Q
-  wp_start as ⟨#Has, HP, #Hin⟩
+  intro p s ctx r P Q Qe
+  wp_start as ⟨#Has, HP, #Hin, #Hg⟩
   iunfold v3rpc.authServerIs at Has
   icases Has with ⟨%Hpn, #Hauth⟩
   (try wp_auto)
@@ -43,26 +42,26 @@ theorem v3rpc.AuthServer.UserRevokeRole.wp_proof
   · subst He
     (try wp_auto)
     iapply HΦ
-    iunfold v3rpc.authWrapOut
+    iunfold v3rpc.authWrapOutW
     ileft
     iframe HQ
     ipureintro; rfl
   · subst Hres
     rcases err with ei | _
     · (try wp_auto)
-      wp_apply (v3rpc.togRPCError_plain hTog) $$ [] as %e ⟨%Hne, #HSe⟩
+      ihave #Hsi := v3rpc.srvErrIs_applyErrIs (GoInterface.ok ei) (by intro h; cases h) $$ Herr
+      iunfold v3rpc.authErrGives at Hg
+      ihave ⟨%Pm, %L, #HMs, #HL, HQe⟩ := Hg $$ %(GoInterface.ok ei) %He Hsi HQ
+      wp_apply hTog Pm L (GoInterface.ok ei) $$ [] as %e ⟨%Hne, #HSe, #Hgo⟩
       · iframe #
-        iapply (v3rpc.srvErrIs_applyErrIs (GoInterface.ok ei) (by intro h; cases h)) $$ Herr
       (try wp_auto)
       iapply HΦ
-      iunfold v3rpc.authWrapOut
+      iunfold v3rpc.authWrapOutW
       iright
       isplitr
       · ipureintro; exact ⟨rfl, Hne⟩
       iframe HSe
-      iexists (GoInterface.ok ei)
-      iframe HQ
-      ipureintro; exact He
+      iapply HQe $$ %e %Hne Hgo
     · exact absurd rfl He
 
 end proof

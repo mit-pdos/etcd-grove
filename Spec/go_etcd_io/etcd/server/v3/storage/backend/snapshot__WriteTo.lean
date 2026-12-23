@@ -23,7 +23,8 @@ pipe's reader's contract carries `T` (`newSnapshotReaderCloser`).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvSnapshot
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotExact
+public import Spec.io.CopyNIf
 public import Proof.errors.ErrStr
 
 @[expose] public section
@@ -56,6 +57,26 @@ abbrev backend.snapshot.WriteTo.spec : Prop :=
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
       ∃ bs : List w8, snapOpenLe sp D γ q T ∗ Wr true (bs₀ ++ bs) ∗
         ⌜err = GoInterface.nil → boltImage bs D ∧ boltImageLe bs T⌝ ∗ http.errStrOk err }}
+
+/-- The maintenance RPC starts with an empty pipe. Before each Write the offered
+prefix fits in the reserved size. If it reaches that size, it is already the image.
+An error either leaves the writer strictly short or returns its failed-write state. -/
+abbrev backend.snapshot.WriteTo.specExact : Prop :=
+  ∀ (sp : Loc) (D : Data) (γ : GName) (q : Qp) (T size : Nat) (w : GoInterfaceOk)
+    (Wr : Bool → List w8 → IProp GF) (B : List w8 → List w8 → IProp GF),
+  io.writerPlain w →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      measuredShare sp D γ q T size ∗
+      io.writerOkLeIf w size Wr B http.errStrOk
+        (fun bs => bs.length = size → boltImage bs D ∧ boltImageLe bs T) ∗ Wr false [] }}
+    (App (Val (sp @!! go.GoType.PointerType snapshot.ty @!! go!"WriteTo")) (Val #(GoInterface.ok w)))
+  {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+      snapOpenLe sp D γ q T ∗
+        ((∃ bs : List w8, Wr true bs ∗
+            ⌜err = GoInterface.nil ∧ boltImage bs D ∧ boltImageLe bs T ∧ bs.length = size⌝) ∨
+          (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err ∗
+            ((∃ bs : List w8, Wr true bs ∗ ⌜bs.length < size⌝) ∨
+              (∃ out xs : List w8, B out xs ∗ ⌜out.length + xs.length ≤ size⌝)))) }}
 
 end spec
 

@@ -10,9 +10,6 @@ theorem (coordinator-E 7742304004, 7742502006).
 - `ReleaseSnapDBs`: the model returns `nil`, having removed nothing (the post says nothing of removals).
 - `SaveDBFrom`: the model returns `(0, errors.New(..))`, having read nothing (Go returns an error when the
   temporary file cannot be created, `db.go:42-45`); the post's success clause is vacuous.
-`DBFilePath` has none (`notes/axiom-review/pinN4-snap.md`): its post's only failure needs `¬ dirReadOk ss`,
-an opaque premise, so a model must return `snapDBPath sd id`, `%016x` of the index computed in GooseLang
-with no `isPkgInit` of `fmt` in the precondition.
 -/
 module
 
@@ -61,7 +58,7 @@ def snap.NewMessage.implModel : val :=
 theorem snap.NewMessage.implOk_witness :
     snap.NewMessage.implSpec (GF := GF) (hG := hG) snap.NewMessage.implModel := by
   intro ml st rc sz
-  wp_start as ⟨#Hml, #Hrc, %Hsz⟩
+  wp_start as ⟨#Hml, -, #Hrc, %Hsz⟩
   iapply wp_fupd
   wp_apply chan.wp_make2 (V := Bool) (W64 1) as %c %γc ⟨#Hch, %Hcap, Hoc⟩
   · ipureintro; word

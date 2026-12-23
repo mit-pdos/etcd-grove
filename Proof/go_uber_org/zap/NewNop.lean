@@ -27,7 +27,11 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.go_uber_org.zap.Assumptions]
 
-theorem zap.NewNop.wp_proof : zap.NewNop.spec (GF := GF) (hG := hG) := by
+/-- The empty initial name leaves room for the caller's first Named segment. -/
+theorem zap.NewNop.wp_proofEmpty :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap }}
+      (App (Val (@! zap.NewNop)) (Val #()))
+    {{ (l : Loc), RET #l; zapLoggerOk l ∗ l.[go_uber_org.zap.Logger, go!"name"] ↦□ go!"" }} := by
   iintro %Φ #Hpkg HΦ
   ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
   · iPkgInit
@@ -55,6 +59,7 @@ theorem zap.NewNop.wp_proof : zap.NewNop.spec (GF := GF) (hG := hG) := by
   ipersist callerSkip
   imodintro
   iapply HΦ
+  isplitr
   unfold zapLoggerOk zap.nopLogger zap.nopLoggerB
   isplitr
   · ipureintro
@@ -87,6 +92,13 @@ theorem zap.NewNop.wp_proof : zap.NewNop.spec (GF := GF) (hG := hG) := by
     iexact addStack
   iexists _
   iexact callerSkip
+  rw [hn] at *; iexact name
+
+theorem zap.NewNop.wp_proof : zap.NewNop.spec (GF := GF) (hG := hG) := by
+  iintro %Φ #Hpkg HΦ
+  wp_apply zap.NewNop.wp_proofEmpty $$ Hpkg as %l ⟨Hl, -⟩
+  iapply HΦ
+  iexact Hl
 
 end proof
 

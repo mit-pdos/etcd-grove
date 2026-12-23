@@ -215,7 +215,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
     K.Qo γrn ∗ K.Qs i0 h ∗
       srvWatchBuilt srv E ∗
       srvBuiltGF (some i0) K.Rm srv γA ci TM E ρ ρ.rd
-        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn idm (srvTrKey γn γk) (srvTrStopK γk)) γrn b (W64 0) (W64 0) bootKVOn
+        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn idm (srvTrKey γn γk) (srvTrStopK γk) true) γrn b (W64 0) (W64 0) bootKVOn
         (2 ^ 48 - 1) K.Sd K.Cb K.Hn (links ρ.rd ρ.rd.raft.raft.boot.length ρ.lw) (prs ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) qo ∗
       srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
       rnWalViewKF γrn.walK rnViewK0 f ∗

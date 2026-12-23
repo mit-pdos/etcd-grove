@@ -55,7 +55,6 @@ private def loopRes (md : AttemptMode) (P : IProp GF) (Eo : GoInterface → IPro
   match md with
   | .any => iprop(□ laterHid P ∗ (⌜a = W64 0⌝ ∨ Eo le))
   | .write => iprop(⌜a = W64 0⌝ ∗ laterHid P)
-  | .once => iprop((⌜a = W64 0⌝ ∗ laterHid P) ∨ (⌜a ≠ W64 0⌝ ∗ Eo le))
   | .refund => iprop((⌜a = W64 0⌝ ∗ laterHid P) ∨
       ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs le d ∗
         ⌜d ∈ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∗ Ψe d)
@@ -100,15 +99,6 @@ private theorem loopRes_init (md : AttemptMode) (method : GoString) (addr : List
     isplitl []
     · iintro !> -; iexact Hn
     · iintro !> %h; try cases h
-  · iintro ⟨H, %Hs⟩
-    simp only
-    isplitl [H]
-    · ileft; iframe H
-    isplitl []
-    · ipureintro; intro _; exact Hs
-    isplitl []
-    · iintro !> %h; try cases h
-    · iintro !> %h; try cases h
   · iintro ⟨H, %Hs, #Hr⟩
     simp only
     isplitl [H]
@@ -121,7 +111,7 @@ private theorem loopRes_init (md : AttemptMode) (method : GoString) (addr : List
 
 /-- An attempt starts: the precondition, a refused attempt's refunded. -/
 private theorem loopRes_start (md : AttemptMode) (P : IProp GF) (Eo : GoInterface → IProp GF)
-    (Ψe : GoString → IProp GF) (a : w64) (le : GoInterface) (h1 : md = AttemptMode.once → a = W64 0) :
+    (Ψe : GoString → IProp GF) (a : w64) (le : GoInterface) :
     refundW md P Ψe ⊢ loopRes md P Eo Ψe a le ={⊤}=∗ ▷ P ∗ loopSpent md P := by
   unfold loopRes loopSpent refundW laterHid
   iintro #Hr H
@@ -135,11 +125,6 @@ private theorem loopRes_start (md : AttemptMode) (P : IProp GF) (Eo : GoInterfac
     imodintro
     iframe H
   · simp only
-    icases H with (⟨-, H⟩ | ⟨%h, -⟩)
-    · imodintro
-      iframe H
-    · exact absurd (h1 rfl) h
-  · simp only
     icases H with (⟨-, H⟩ | ⟨%d, -, %hd, H⟩)
     · imodintro
       iframe H
@@ -152,8 +137,7 @@ private theorem loopRes_start (md : AttemptMode) (P : IProp GF) (Eo : GoInterfac
 private theorem loopRes_next (md : AttemptMode) (method : GoString) (addr : List GoString) (P : IProp GF)
     (Ψe : GoString → IProp GF) (a : w64) (err : GoInterface) (d : GoString)
     (hw : md = AttemptMode.write → d ∉ go_etcd_io.etcd.cache.v3.refusalDescs)
-    (hr : md ≠ AttemptMode.any → d ∈ go_etcd_io.etcd.cache.v3.refusalDescs)
-    (h1 : md = AttemptMode.once → a = W64 0) :
+    (hr : md ≠ AttemptMode.any → d ∈ go_etcd_io.etcd.cache.v3.refusalDescs) :
     go_etcd_io.etcd.cache.v3.descIs (GF := GF) err d ⊢ loopSpent md P -∗ (⌜d ∈ handlerDescs⌝ -∗ Ψe d) -∗
       loopRes md P (ifcErrOutA method addr Ψe) Ψe (a + W64 1) err := by
   unfold loopRes loopSpent
@@ -163,11 +147,6 @@ private theorem loopRes_next (md : AttemptMode) (method : GoString) (addr : List
     iframe Hs
     iright; iapply ifcErrOutA_of_attempt $$ Hd Ho
   · exact absurd (hr nofun) (hw rfl)
-  · simp only
-    iright
-    isplitl []
-    · ipureintro; rw [h1 rfl]; decide
-    · iapply ifcErrOutA_of_attempt $$ Hd Ho
   · simp only
     have hd := hr nofun
     iright
@@ -189,9 +168,6 @@ private theorem loopRes_end (md : AttemptMode) (method : GoString) (addr : List 
     · iexact H
   · iintro ⟨%h, -⟩
     exact absurd h ha
-  · iintro (⟨%h, -⟩ | ⟨-, H⟩)
-    · exact absurd h ha
-    · iexact H
   · iintro (⟨%h, -⟩ | ⟨%d, #Hd, -, H⟩)
     · exact absurd h ha
     · iapply ifcErrOutA_of_attempt $$ Hd [H]
@@ -219,27 +195,23 @@ theorem Client.unaryClientInterceptor.wp_proof
     (wp_refresh : Client.refreshToken.spec (GF := GF) (hG := hG))
     (wp_isSafeRetry : isSafeRetry.spec (GF := GF) (hG := hG)) :
     Client.unaryClientInterceptor.spec (GF := GF) (hG := hG) := by
-  intro c sl ros mxs
+  intro c sl ros
   wp_start as ⟨#Hc, #Hsl, #Hros⟩
   ihave Hci : (go_etcd_io.etcd.cache.v3.clientv3Init : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hci with ⟨-, ⟨%dp, %dov, #Hdp, #Hdov, #Hdbf, %Hdpol⟩, -⟩
   wp_auto
   ipersist c
-  wp_apply_raw wp_reuse dp sl ros true mxs $$ []
-  · iframe Hros Hsl Hpkg
+  ihave #Hros0 := optApplyKeeps_nil ros true $$ Hros
+  wp_apply_raw wp_reuse dp sl ros true [] $$ []
+  · iframe Hros0 Hsl Hpkg
     unfold retryOptsAt
     iexists dov
     iframe Hdov
     unfold optionsOk
     iapply backoffOkT_of $$ Hdbf
   inext
-  iintro %io ⟨#Hio, %-, #Hiopol, #Hiomax⟩
-  -- (#101 item 6) the interceptor's retry bound, with one entry per option
-  ihave #Hmx : iprop(□ (⌜mxs.length = ros.length⌝ -∗ retryOptsMax io (mxAfter mxs dov.max'))) $$ []
-  · iintro !> %hl
-    iapply Hiomax $$ %hl
-    unfold retryOptsMax; iexists dov; iframe Hdov; ipureintro; rfl
+  iintro %io ⟨#Hio, %-, #Hiopol, -⟩
   -- (D29) the interceptor's options keep the default policy, `nonRepeatable`
   ihave #Hiop : retryOptsPol io (W8 1) $$ []
   · iapply Hiopol $$ %rfl
@@ -257,10 +229,9 @@ theorem Client.unaryClientInterceptor.wp_proof
   -- The refresh path's `getToken` calls `Authenticate` on the client's original connection.
   iclear «$res0»
   -- (D29) the modes: any precondition persistent, or an ordinary one for a write on a
-  -- refusal-free connection, or (#101 item 6) for any call with scalar options, on an interceptor whose
-  -- bound is at most one, or with its refusals refunded
-  iapply etcdInterceptorOk_combine
-  iintro !> %cconn %ceps %md #Hready #Hcg %Hmd1
+  -- refusal-free connection, or (#101 item 6) for any call with scalar options, its refusals refunded
+  iapply etcdInterceptorOkG_of
+  iintro !> %cconn %ceps %md #Hready #Hcg
   unfold etcdInterceptorOkM
   iintro !> %conn %addr %ics %dopts %inv %method %Req %Rep %hreq %hrep %Spec %m %Φ' %Ψe %ctx %cd %om %inp %out %opts
     %vs %Ψ !> ⟨Htok, #Hgc, #Hinv, #Hrpc, Hpre, #Hctx, #Hom, Hsend, Hblank, #Hopts, #Hok, #Hsz⟩ HΨ
@@ -315,21 +286,6 @@ theorem Client.unaryClientInterceptor.wp_proof
       icombine Hcov Hov2 gives %Heq
       subst Heq
       ipureintro; intro _; exact Hp2
-  -- (#101 item 6) a one-attempt call's options are the interceptor's, of bound at most one
-  ihave %Hcovmax : ⌜md = AttemptMode.once → uint.nat cov.max' ≤ 1⌝ $$ []
-  · cases md
-    · ipureintro; intro h; cases h
-    · ipureintro; intro h; cases h
-    · have Hcoio : co = io := Hco0 (Hnone (Hso nofun))
-      subst Hcoio
-      obtain ⟨hl, hle⟩ := Hmd1 rfl
-      ihave Hm := Hmx $$ %hl
-      iunfold retryOptsMax at Hm
-      icases Hm with ⟨%ov2, #Hov2, %Hm2⟩
-      icombine Hcov Hov2 gives %Heq
-      subst Heq
-      ipureintro; intro _; rw [Hm2]; exact hle _
-    · ipureintro; intro h; cases h
   ihave #Hcop : retryOptsPol co cov.retryPolicy' $$ []
   · unfold retryOptsPol; iexists cov; iframe Hcov; ipureintro; first | rfl | trivial
   icases options_fields_ro co cov $$ Hcov with ⟨#Hrp, #Hmax, #Hbf, #Hra⟩
@@ -338,7 +294,7 @@ theorem Client.unaryClientInterceptor.wp_proof
   (try wp_auto)
   wp_if_destruct
   · -- `callOpts.max == 0`: one attempt
-    imod (loopRes_start md _ _ Ψe (W64 0) _ (fun _ => rfl)) $$ Hrf Hpre with ⟨Hsp, -⟩
+    imod (loopRes_start md _ _ Ψe (W64 0) _) $$ Hrf Hpre with ⟨Hsp, -⟩
     ihave Hsp : ▷ (∀ md, grpcAttemptMd conn (metadata.mdSet om go!"client-api-version" [vver]) md -∗ Spec md m Φ' Ψe)
       $$ [Hsp]
     · inext; iapply (attemptPre_attempt conn om vver) $$ Hsp
@@ -417,12 +373,8 @@ theorem Client.unaryClientInterceptor.wp_proof
       wp_apply wp_GetLogger c $$ [$Hlg] as %lg #Hlgn
       wp_apply wp_Debug lg _ _ $$ []
       · iexact Hlgn
-      -- the attempt: a one-attempt call's is the first; a refused one's precondition is refunded
-      have Hlt1 : md = AttemptMode.once → a = W64 0 := fun h => by
-        have h1 := Hcovmax h
-        have h2 := Hif
-        word
-      imod (loopRes_start md _ _ Ψe a _ Hlt1) $$ Hrf Hp with ⟨Hsp, Hp⟩
+      -- the attempt: a refused one's precondition is refunded
+      imod (loopRes_start md _ _ Ψe a _) $$ Hrf Hp with ⟨Hsp, Hp⟩
       ihave Hsp : ▷ (∀ md, grpcAttemptMd conn (metadata.mdSet om go!"client-api-version" [vver]) md -∗ Spec md m Φ' Ψe)
         $$ [Hsp]
       · inext; iapply (attemptPre_attempt conn om vver) $$ Hsp
@@ -525,7 +477,7 @@ theorem Client.unaryClientInterceptor.wp_proof
           iframe Htok Hsend Hout Hpb attempt lastErr
           isplitl []
           · iright; iframe Hcl Hse; ipureintro; exact ⟨Hne, Hce⟩
-          · iapply (loopRes_next md method addr _ Ψe a _ d Hnd (fun h => absurd hany h) Hlt1) $$ Hd Hp Heo'
+          · iapply (loopRes_next md method addr _ Ψe a _ d Hnd (fun h => absurd hany h)) $$ Hd Hp Heo'
         · -- (2026-11-04) a context whose `Err()` follows Go's contract (`ctxErrs`: k8s's
           -- `wait.ContextForChannel`), as an `isContext`'s
           (try wp_auto)
@@ -568,7 +520,7 @@ theorem Client.unaryClientInterceptor.wp_proof
             iframe Htok Hsend Hout Hpb attempt lastErr
             isplitl []
             · iright; iframe Hcl Hse; ipureintro; exact ⟨Hne, Hce⟩
-            · iapply (loopRes_next md method addr _ Ψe a _ d Hnd (fun h => absurd hany h) Hlt1) $$ Hd Hp Heo'
+            · iapply (loopRes_next md method addr _ Ψe a _ d Hnd (fun h => absurd hany h)) $$ Hd Hp Heo'
         iunfold _root_.Perennial.context.isContext at HC
         iunfold _root_.Perennial.context.isContextDef at HC
         iNamed HC
@@ -609,7 +561,7 @@ theorem Client.unaryClientInterceptor.wp_proof
           iframe Htok Hsend Hout Hpb attempt lastErr
           isplitl []
           · iright; iframe Hcl Hse; ipureintro; exact ⟨Hne, Hce⟩
-          · iapply (loopRes_next md method addr _ Ψe a _ d Hnd (fun h => absurd hany h) Hlt1) $$ Hd Hp Heo'
+          · iapply (loopRes_next md method addr _ Ψe a _ d Hnd (fun h => absurd hany h)) $$ Hd Hp Heo'
       (try wp_auto)
       wp_apply wp_shouldRefresh c (GoInterface.ok ei) co d $$ [$Hc $Hco $Hse $Hd] as %b2 %Hb2
       · ipureintro; exact ⟨Hne, Hce⟩
@@ -659,7 +611,7 @@ theorem Client.unaryClientInterceptor.wp_proof
           isplitl []
           · iright; iframe Hcl Hse; ipureintro; exact ⟨Hne, Hce⟩
           · -- (D29) a refresh follows an auth refusal
-            iapply (loopRes_next md method addr _ Ψe a _ d Hnd (fun _ => Hb2 rfl) Hlt1) $$ Hd Hp Heo'
+            iapply (loopRes_next md method addr _ Ψe a _ d Hnd (fun _ => Hb2 rfl)) $$ Hd Hp Heo'
       (try wp_auto)
       wp_apply wp_isSafeRetry c (GoInterface.ok ei) co cov.retryPolicy' d $$ [$Hc $Hco $Hse $Hcop $Hd $Hnl $Htok] as %b3 ⟨Htok, %Hb3⟩
       · ipureintro; exact ⟨Hne, Hce⟩
@@ -687,7 +639,7 @@ theorem Client.unaryClientInterceptor.wp_proof
         iframe Htok Hsend Hout Hpb attempt lastErr
         isplitl []
         · iright; iframe Hcl Hse; ipureintro; exact ⟨Hne, Hce⟩
-        · iapply (loopRes_next md method addr _ Ψe a _ d Hnd hrd Hlt1) $$ Hd Hp Heo'
+        · iapply (loopRes_next md method addr _ Ψe a _ d Hnd hrd) $$ Hd Hp Heo'
   · iapply HΨ
     iframe
     iright

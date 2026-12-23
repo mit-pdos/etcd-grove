@@ -22,8 +22,7 @@ no nested transaction (`opsFlat`); they differ otherwise (`nonissues/etcd-txn-ne
 snapshot.md`).
 
 **The premises of a run** (`OpsOk`): every get reads the transaction's state (revision `0`), with
-a valid sort target, a sort not cut by its limit (`¬ cutEarly`: the client's `rangeKvsOk`
-otherwise fails, `issues/etcd-range-sort-none-limit.md`) and, if it sorts, a small selection
+a valid sort target and, if it sorts, a small selection
 (`sortSmall`, `sortRangeResults`' premise); every put that needs the previous key-value
 (`IgnoreValue`/`IgnoreLease`) finds it at the state it runs at, unless (`weak`) it was already
 missing at `s0` (then `checkTxn` fails first): a delete earlier in the same transaction can
@@ -314,12 +313,12 @@ def sortSmall (o : OpFull) (s : List EtcdKv) : Prop :=
     (srvPre o s).length ≤ 2 ^ 62 ∧ ∀ v ∈ srvPre o s, mvcc.api.kvSortOk v
 
 /-- **A get in a transaction** reads the transaction's state (revision `0`, as the client's
-`txnOpOf`), with a valid sort target and a sort not cut by the limit. (Its sorted selection is
+`txnOpOf`), with a valid sort target. (Its sorted selection is
 small at the state it reads, `sortSmall`: until D19c, 2026-10-18, a premise here; since strict M1,
 2026-11-05, `executeRange` derives it from its range's `stateOk`, `srvPre_stateOk`.) The state `s` is unused, kept for the shape of
 `OpOk`. -/
 def GetOk (_s : List EtcdKv) (o : OpFull) : Prop :=
-  o.base.rev = W64 0 ∧ validSortTarget o ∧ ¬ cutEarly o
+  o.base.rev = W64 0 ∧ validSortTarget o
 
 /-- A put that needs the previous key-value finds it at `s`, or (`weak`) did not at `s0`. -/
 def IgnOk (weak : Bool) (s0 s : List EtcdKv) (k : GoString) : Prop :=
@@ -479,33 +478,28 @@ def opIsSerGet : TxnOp → Bool
 not). -/
 def txnReadonly (t : TxnModel) : Bool := (t.thenOps ++ t.elseOps).all opIsGet
 
-/-- Every operation of both branches is a serializable get (the client's "not linearizable":
-`serializable_linearizable`). What `IsTxnSerializable` returned before the fork's `35bf587b6`, true
-also of a transaction without operations (`issues/etcd-txn-empty-serializable.md`); the specs of
-`EtcdServer.Txn` and `txn.Commit` are still written over it (ledger 2026-12-05, stage 2). -/
+/-- Every operation of both branches is a serializable get: also of a transaction without operations, which
+`IsTxnSerializable` does not count (`txnServedLocally`). -/
 def txnSerializable (t : TxnModel) : Bool := (t.thenOps ++ t.elseOps).all opIsSerGet
 
 /-- **`IsTxnSerializable`** (the fork's `35bf587b6`): the transaction has an operation, and every
-operation of both branches is a serializable get; a transaction without operations (compare-only)
-is served linearizably, through the read index. -/
+operation of both branches is a serializable get (the client's "not linearizable":
+`servedLocally_linearizable`); a transaction without operations (compare-only) is served linearizably,
+through the read index. -/
 def txnServedLocally (t : TxnModel) : Bool := !(t.thenOps ++ t.elseOps).isEmpty && txnSerializable t
 
-/-- A transaction served locally is serializable. -/
-theorem txnSerializable_of_servedLocally (t : TxnModel) (h : txnServedLocally t = true) :
-    txnSerializable t = true := by
-  unfold txnServedLocally at h
-  simp only [Bool.and_eq_true] at h
-  exact h.2
+/-- A transaction with an operation that is not a serializable get is not served locally. -/
+theorem txnServedLocally_false {t : TxnModel} (h : txnSerializable t = false) : txnServedLocally t = false := by
+  rw [txnServedLocally, h, Bool.and_false]
 
 /-- **The gets of a transaction are within the model** (pure; the premise of `Txn` at a reader,
 the server's read-only transaction: 2026-10-12, the request path's unit 3b): every get of either
 branch reads the transaction's revision (`0`: the model's gets in a transaction are the client's
-`txnOpOf`), its sort is not cut early by a limit (`cutEarly`,
-`issues/etcd-range-sort-none-limit.md`), and its sort target is valid (what the gRPC layer's
+`txnOpOf`), and its sort target is valid (what the gRPC layer's
 `checkRangeRequest` checks). The apply thread's `Txn` has the same premises through `TxnPreA`. -/
 def txnGetsOk (t : TxnModel) : Prop :=
   ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps →
-    o.base.rev = W64 0 ∧ ¬ cutEarly o ∧ validSortTarget o
+    o.base.rev = W64 0 ∧ validSortTarget o
 
 theorem opIsSerGet_linearizable (op : TxnOp) : opIsSerGet op = !op.linearizable := by
   cases op <;> simp [opIsSerGet, TxnOp.linearizable]
@@ -516,9 +510,9 @@ theorem all_serGet (l : List TxnOp) : l.all opIsSerGet = !l.any TxnOp.linearizab
   | cons x l ih => simp [opIsSerGet_linearizable, ih]
 
 /-- **`IsTxnSerializable` is the client's "not linearizable"** (`TxnModel.linearizable`). -/
-theorem serializable_linearizable (t : TxnModel) : txnSerializable t = !t.linearizable := by
-  unfold txnSerializable TxnModel.linearizable
-  exact all_serGet _
+theorem servedLocally_linearizable (t : TxnModel) : txnServedLocally t = !t.linearizable := by
+  unfold txnServedLocally txnSerializable TxnModel.linearizable
+  rw [all_serGet, Bool.not_or]
 
 /-- The chosen branch of a read-only transaction has only gets. -/
 theorem readonly_branch (t : TxnModel) (h : txnReadonly t = true) (ok : Bool) :

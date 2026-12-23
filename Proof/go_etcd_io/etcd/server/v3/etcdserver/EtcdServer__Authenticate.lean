@@ -233,80 +233,20 @@ theorem EtcdServer.Authenticate.wp_proof
         iright; ileft; iframe Hvar; iexists .authFailed; iframe Hfailed0; ipureintro; decide
       obtain ⟨rfl, Hpre⟩ := Hok
       wp_auto
-      ihave ⟨Hr0, %Hr0n⟩ := typedPointsto_not_null_dup _ _ _ $$ «$r0»
-      iStructNamed Hr0
-      ipersist Name
-      ipersist Password
-      ipersist SimpleToken
-      ipersist unknownFields
-      ihave #Hauf := apply.ufRoIs_of_eq_nil etcdserverpb.InternalAuthenticateRequest _ _ rfl $$ unknownFields
-      iclear state unknownFields sizeCache
-      ihave #Hau : apply.authenticateIs «$r0_ptr» ⟨name, [], pre⟩ $$ []
-      · iunfold apply.authenticateIs
-        iframe #
-        ipureintro; exact Hr0n
-      iclear Name Password SimpleToken
-      ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
-      iStructNamed Hirr
-      ipersist ID
-      ipersist Range
-      ipersist Put
-      ipersist DeleteRange
-      ipersist Txn
-      ipersist Compaction
-      ipersist LeaseGrant
-      ipersist LeaseRevoke
-      ipersist Alarm
-      ipersist LeaseCheckpoint
-      ipersist LeaseRevokeClaim
-      ipersist LeasePrimary
-      ipersist AuthEnable
-      ipersist AuthDisable
-      ipersist AuthStatus
-      ipersist Authenticate
-      ipersist AuthUserAdd
-      ipersist AuthUserDelete
-      ipersist AuthUserGet
-      ipersist AuthUserChangePassword
-      ipersist AuthUserGrantRole
-      ipersist AuthUserRevokeRole
-      ipersist AuthUserList
-      ipersist AuthRoleList
-      ipersist AuthRoleAdd
-      ipersist AuthRoleDelete
-      ipersist AuthRoleGet
-      ipersist AuthRoleGrantPermission
-      ipersist AuthRoleRevokePermission
-      ipersist ClusterVersionSet
-      ipersist ClusterMemberAttrSet
-      ipersist DowngradeInfoSet
-      ipersist DowngradeVersionTest
-      ipersist unknownFields
-      ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
-      ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrAuthenticate ⟨name, [], pre⟩) $$ []
-      · iunfold irrNoHdrIs
-        isplitr
-        · simp only [irrAuthenticate, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-          isplitr
-          · ipureintro; exact Hirrn
-          isplitr
-          · have h0 : (W64 0 : w64) = 0 := by decide
-            rw [h0]; iexact ID
-          repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-          iexists _; iframe #; try (ipureintro; simp)
-        -- every `unknownFields` (F1's fix): the request's own, then each field's
-        iunfold apply.irrUfNoHdrIs
-        simp only [irrAuthenticate, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-        isplitr
-        · iexact Hpu0
-        repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-        iexists _; iframe #; try (ipureintro; simp)
+      imod EtcdPb.internalAuthReq_freeze_lit _ _ ⊤ $$ [«$r0»] with #HrF
+      · iframe «$r0»; ipureintro; rfl
+      ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with authenticate := some ⟨name, [], pre, []⟩ } _ (irrAuthenticate ⟨name, [], pre⟩)
+        (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl $$ [«$a1»]
+      · iframe «$a1»
+        isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+        simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
+        repeat (isplitr; · first | (ipureintro; trivial) | (iExactEq HrF; rfl))
+        first | (ipureintro; trivial) | (iExactEq HrF; rfl)
       ihave Hid := HNR
       imod Hid
-      wp_apply authnRaft_on hRR s E ρ γa hγa ctx cd «$a1_ptr» name pre Hpre F $$ [Hlt Hrd Hid Header]
+      wp_apply authnRaft_on hRR s E ρ γa hγa ctx cd «$a1_ptr» name pre Hpre F $$ [Hlt Hrd Hid Hirr]
         as %resp %rerr ⟨Hlt, Hrd, #HrE, Hout⟩
-      · iframe #; iframe Hlt Hrd Hid
-        iexists _; iexact Header
+      · iframe #; iframe Hlt Hrd Hid Hirr
       (try wp_auto)
       icases Hout with (⟨%He, %rp, %v, %Hresp, Hrp, %Hvu, #Ht, %Htip⟩ | ⟨⟨%Hre, %Hne⟩, #HnER, #HaIR⟩)
       · subst He

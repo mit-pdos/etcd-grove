@@ -417,8 +417,7 @@ theorem RunAuthLease.wp_proof
     isplitl []
     · iright
       isplitl []
-      · ipureintro; exact ⟨hro, Or.inr ⟨hlm, htpl⟩, htnz,
-          txnNestOk_of_plain _ (txnWireOf_plain _ htpm) htin⟩
+      · ipureintro; exact ⟨hro, Or.inr ⟨hlm, htpl⟩, htnz⟩
       iunfold writeAuD
       ihave #Htx := cell_txnTAu Γ.kv γc lz lu ps2 hps2 (opGrantD Γ.kv (principalOf ucfg)
         (.txn (txnWireOf (leaseTxn tK lu))) Lset) $$ []
@@ -535,7 +534,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   wp_apply Hpcancel
   (try wp_auto)
-  icases Hp with (⟨%Hperr, %mp, %σp, -, Hf, %HpOk, -⟩ | %Hperr)
+  icases Hp with (⟨%Hperr, %mp, %σp, -, Hf, %HpOk, -⟩ | ⟨%Hperr, -⟩)
   · icases Hf with (%Hmissing | Hf)
     · exact absurd ⟨hlz0, Hmissing⟩ HpOk.2.2.2
     iexfalso; iexact Hf
@@ -598,8 +597,7 @@ theorem RunAuthLease.wp_proof
     isplitl []
     · iright
       isplitl []
-      · ipureintro; exact ⟨hro', Or.inr ⟨hlm, htpl'⟩, htnz',
-          txnNestOk_of_plain _ (txnWireOf_plain _ htpm') htin'⟩
+      · ipureintro; exact ⟨hro', Or.inr ⟨hlm, htpl'⟩, htnz'⟩
       rw [hPu]
       iexact Hrft
     ipureintro; exact ⟨htsz', by simp [leaseTxn, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit]⟩
@@ -736,7 +734,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   wp_apply Hgcancel
   (try wp_auto)
-  icases Hgo with (⟨%Hgerr, %mg, %σg, Hmg, #HQg, %Hs, -⟩ | %Hgerr)
+  icases Hgo with (⟨%Hgerr, %mg, %σg, Hmg, #HQg, %Hs, -⟩ | ⟨%Hgerr, -⟩)
   rotate_left
   · cases gerr with
     | nil => exact absurd rfl Hgerr.1

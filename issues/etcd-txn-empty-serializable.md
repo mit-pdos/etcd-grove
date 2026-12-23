@@ -47,8 +47,8 @@ so it is true for a txn with no operations.
 
 ## Proof
 
-yes: the proof needed the fork fix 35bf587b6 (branch `goose-lean-kvfixes/2026-12-05` of upamanyus/etcd, on d60ae0595; etc/goose.py's etcd pin since 2026-12-05): `IsTxnSerializable` is false for a txn without operations. No upstream fix exists. Before the fix, the proof sidestepped the bug: the server's model has the same rule, so a compare-only txn's reply carries no linearization
-point, and the linearizability result of `examples/etcd/txnlin` takes the premise that the workload
+yes: the proof needed the fork fix 35bf587b6 (branch `goose-lean-kvfixes/2026-12-05` of upamanyus/etcd, on d60ae0595; etc/goose.py's etcd pin since 2026-12-05): `IsTxnSerializable` is false for a txn without operations. No upstream fix exists. Before the fix, the proof sidestepped the bug: the server's model had the same rule, so a compare-only txn's reply carried no linearization
+point (it does since 2026-12-23), and the linearizability result of `examples/etcd/txnlin` takes the premise that the workload
 sends none (`GenIn`, `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/txnlin/Calls.lean`).
 
 ## Fix

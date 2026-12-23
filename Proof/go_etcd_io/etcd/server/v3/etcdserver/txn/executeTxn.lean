@@ -12,7 +12,7 @@ public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Get
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__StartSubTrace
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.executeRange
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__StopSubTrace
-public import Spec.google_golang_org.protobuf.proto.Size
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnSizeOk
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.getPrevKV
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.put
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.deleteRange
@@ -157,8 +157,7 @@ the context's error (`fmt.Errorf`'s, `mvcc.ctxErrorf`). -/
 theorem txn.rangeResult_txn_or_err_et (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev : w64)
     (crev : Int) (o : OpFull) (hrev0 : o.base.rev = W64 0) (h0 : 0 ≤ sint.Z rev)
     (hcrev : crev ≤ sint.Z rev)
-    (hset : o.base.sortSet = decide (o.sortOrder ≠ W64 0 ∨ o.sortTarget ≠ W64 0))
-    (hcut : ¬ cutEarly o) :
+    (hset : o.base.sortSet = decide (o.sortOrder ≠ W64 0 ∨ o.sortTarget ≠ W64 0)) :
     rangeResult (GF := GF) resp err log rev crev o true ⊢
       (⌜err = GoInterface.nil⌝ ∗
         ∃ (kvs : List EtcdKv) (more : Bool),
@@ -177,7 +176,7 @@ theorem txn.rangeResult_txn_or_err_et (resp : Loc) (err : GoInterface) (log : mv
     rw [hrev0, h00] at Hf; omega
   · iright; iapply mvcc.rangeKeysErr_ctxErrorf _ $$ He
   · ileft
-    iapply rangeResult_txn resp err log rev crev o hrev0 h0 hset hcut (Or.inl Hok.2.1) $$ H
+    iapply rangeResult_txn resp err log rev crev o hrev0 h0 hset (Or.inl Hok.2.1) $$ H
   · -- (M2, S1) a latest read is never compacted
     exfalso
     have h00 : sint.Z (W64 0 : w64) = 0 := by decide
@@ -191,7 +190,7 @@ theorem txn.executeTxn.wp_proof
     (hStart : traceutil.Trace.StartSubTrace.spec (GF := GF) (hG := hG))
     (hExec : txn.executeRange.spec (GF := GF) (hG := hG))
     (hStop : traceutil.Trace.StopSubTrace.spec (GF := GF) (hG := hG))
-    (hSize : proto.Size.spec (GF := GF) (hG := hG))
+    (hSize : PutRequest.PbModelSize.specShared (GF := GF) (hG := hG))
     (hPrev : txn.getPrevKV.spec (GF := GF) (hG := hG))
     (hPut : txn.put.spec (GF := GF) (hG := hG))
     (hDel : txn.deleteRange.spec (GF := GF) (hG := hG))
@@ -386,8 +385,8 @@ theorem txn.executeTxn.wp_proof
             (txn.MTxn.append kt (srvOps s0 r st (ops.take (sint.nat n))).1) rr DFrac.discard o true)
           $$ [$Htw $Htrc $Hctx $Hct $Hnd $HrrAt] as %resp %err ⟨Htw, Htrc, -, #Hres, Hrh, #Hrti, %Hnd'⟩
         · ipureintro
-          exact ⟨hreach', hget.2.1⟩
-        icases txn.rangeResult_txn_or_err_et resp err _ _ _ o hget.1 h0r Hcr Hset hget.2.2 $$ Hres
+          exact ⟨hreach', hget.2⟩
+        icases txn.rangeResult_txn_or_err_et resp err _ _ _ o hget.1 h0r Hcr Hset $$ Hres
           with (⟨%Herr, %kvs, %more, #Hresp, %Hkvs⟩ | #He)
         rotate_left
         · -- the context done: `fmt.Errorf`'s error, returned
@@ -532,7 +531,7 @@ theorem txn.executeTxn.wp_proof
           iexists w
           isplitl []; · ipureintro; exact Hwn
           iframe Hpw Hw
-        imod roOps_split skip s0 r st rps ops _ (sint.nat n) hg $$ Hdone Hsk with #Hro
+        imod txn.roOps_splitPart skip s0 r st rps ops _ cs0 (sint.nat n) hg $$ Hdone Hroc Hsk with ⟨#Hro, #Hprt⟩
         wp_auto
         wp_for_post
         iapply HΦ
@@ -543,9 +542,13 @@ theorem txn.executeTxn.wp_proof
         · ipureintro; exact Hndf
         isplitl [Htw]
         · iexact Htw
-        iunfold roRespsRd
-        iexists rsl, rps
-        iframe Hrsp Hrsl Hro
+        isplitl
+        · iunfold roRespsRd
+          iexists rsl, rps
+          iframe Hrsp Hrsl Hro
+        · iunfold txn.respsPartRt
+          iexists rsl, rps
+          iframe Hrsp Hrsl Hprt
       subst Hv0
       wp_auto
       ipersist Hw
@@ -861,7 +864,10 @@ theorem txn.executeTxn.wp_proof
       icases Hpr2 with ⟨%Hprn, %ksl, %vsl, %k, %v0, %lease, %pk, %iv0, %il, #Hk, #Hks, -, -, -, -, -, -, -, %Ho, -⟩
       wp_auto
       wp_apply wp_bytes_to_string ksl k DFrac.discard $$ [$Hks] as -
-      wp_apply (hSize.1 pr o) $$ [$Hpr] as %sz -
+      ihave #Hsz := txn.sizeOk_putReq hSize pr o $$ Hpr
+      iunfold txn.sizeOk at Hsz
+      wp_apply Hsz $$ [] as %sz -
+      · itrivial
       wp_apply wp_slice_literal
       isplitr
       · ipureintro; rfl

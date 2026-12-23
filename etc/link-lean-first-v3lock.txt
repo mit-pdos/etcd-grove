@@ -14,3 +14,4 @@ Mutex__Header: @
 Mutex__Key: @
 lockServer__Lock: NewSession WithLease WithContext Session__Orphan NewMutex Mutex__Lock Mutex__Header Mutex__Key
 lockServer__Unlock:
+NewLockServer:

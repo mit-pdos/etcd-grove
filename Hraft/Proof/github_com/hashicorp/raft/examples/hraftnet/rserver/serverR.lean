@@ -10,6 +10,7 @@ generation's names (`marked`/`rst` → `armed`), the FSM, `NewRaft` over the sto
 -/
 module
 
+public import Proof.AbstractBullets
 public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.rserver.serverR
 public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.rserver.readN0
 public import Hraft.Spec.github_com.hashicorp.raft.examples.hraftnet.rserver.awaitConfDurable
@@ -49,6 +50,10 @@ public import Perennial.Proof.time.Link
 public import Perennial.Golang.Theory.Chan.Idioms.Broadcast
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -4% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

@@ -10,7 +10,8 @@ public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
 public import Proof.go_etcd_io.etcd.client.v3.AuthIface
-public import Proof.go_etcd_io.etcd.client.v3.InvOnce
+public import Proof.go_etcd_io.etcd.client.v3.InvRefund
+public import Proof.go_etcd_io.etcd.client.v3.AuthIfaceU
 
 @[expose] public section
 
@@ -52,9 +53,9 @@ theorem etcdserverpb.authClient.UserAdd.wp_proof
   have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/UserAdd" pbAuthUserAddRequestT pbAuthUserAddResponseT pbAuthUserAddRequestT_reg pbAuthUserAddResponseT_reg Spec m Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthUserAddRequestT, pbAuthUserAddResponseT] at hI
-  rw [show (pbAuthUserAddRequest (GF := GF)).ty = etcdserverpb.AuthUserAddRequest.ty from rfl,
+  rw [show (pbAuthUserAddRequestU (GF := GF)).ty = etcdserverpb.AuthUserAddRequest.ty from rfl,
     show (pbAuthUserAddResponse (GF := GF)).ty = etcdserverpb.AuthUserAddResponse.ty from rfl] at hI
-  ihave Hpre' := adminReqPre_scalar_app (GF := GF) conn addr [sm] vs _ Hsms $$ Hpre
+  ihave Hpre' := adminReqPre_scalar_app (GF := GF) [sm] vs _ Hsms $$ Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe

@@ -599,7 +599,7 @@ theorem Stage1.liveLaws [π : NetProtoGS] (c : ClusterNames) (d : Deployment)
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     Robust.MemberDiskI.Laws (ImgR.IB (Stage1.realRGuarded (G := G) d π bl c i))
-      c d bl i d.cfg.auth lm Addr (some etcd_dist.server.liveDfAt) := by
+      c d bl i d.cfg.auth lm Addr (some etcd_dist.server.liveDfAt) (wt := false) := by
   let a := Stage1.inputs Stage1.seamsX π bl c d i
   apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
   exact X04.hypsGuarded_lx c d bl i a Hd hcret hb Henv hlx hprefix hs hCL Addr true
@@ -642,7 +642,7 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
   have he : EtcdEnv d := by
     obtain ⟨_, _, h, _⟩ := Hp
     exact h
-  refine etcdBootCMode_R_retention d Hd hlegacy Hcls.2 σs σc σn Hp Hfips Hmux hb
+  refine etcdBootCMode_R_retention (wt := false) d Hd hlegacy Hcls.2 σs σc σn Hp Hfips Hmux hb
     (fun π boot c i => ImgR.IB (Stage1.realRGuarded (G := G) d π boot c i))
     ?_ ?_ (hCL (G := G))
   · intro π bl c i hcret hprefix hs

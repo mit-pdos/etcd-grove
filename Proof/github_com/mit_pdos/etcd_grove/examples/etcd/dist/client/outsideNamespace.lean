@@ -70,8 +70,7 @@ theorem outsideNamespace.wp_proof
     iapply HΦ; iframe Hlt
     ipureintro; intro h; cases h
   subst Hcerr
-  ihave #Hcore := clientCoreAt_of_new cl addrs (Classical.choice hV) $$ [Hnc Hnp]
-  · iframe #
+  ihave #Hcore := isNewClient_close cl addrs (Classical.choice hV) $$ Hnc
   ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl addrs (Classical.choice hV) Γ $$ [Hnc Hnp Hms]
   · iframe #
   (try wp_auto)

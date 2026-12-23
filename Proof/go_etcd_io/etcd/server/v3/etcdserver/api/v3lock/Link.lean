@@ -8,6 +8,7 @@ hand.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.NewLockServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.lockServer__Lock
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.lockServer__Unlock
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.Link
@@ -41,6 +42,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.Assumptions]
 variable [EM : EtcdModel GF]
+
+theorem wp_NewLockServer :
+    EtcdGrove.v3lock.NewLockServer.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.v3lock.NewLockServer.wp_proof
 
 theorem lockServer.wp_Lock [HasExt reflectExt] :
     EtcdGrove.v3lock.lockServer.Lock.spec (GF := GF) (hG := hG) :=

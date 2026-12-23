@@ -25,9 +25,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 lease. -/
 abbrev isPriorityRequest.spec : Prop :=
   ∀ (p : Loc) (rq : apply.IRRModel),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ irrNoHdrIs p rq }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ irrReqOwn p rq }}
     (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.isPriorityRequest)) (Val #p))
-  {{ RET #rq.leaseRevoke.isSome; True }}
+  {{ RET #rq.leaseRevoke.isSome; irrReqOwn p rq }}
 
 end spec
 

@@ -34,11 +34,11 @@ open go_etcd_io.etcd.api.v3 authon
 set_option maxHeartbeats 2200000
 
 abbrev localLeaseRuns (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ql : Loc) (ics : List GoFunc) : IProp GF :=
-  iprop(grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+  iprop(grpcRunOkMd (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse)
       (@! etcdserverpb._Lease_LeaseGrant_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
       ics (client.etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) ∗
-    grpcRunOkMd (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse)
+    grpcRunOkMd (Req := pbLeaseRevokeRequestU) (Rep := pbLeaseRevokeResponse)
       (@! etcdserverpb._Lease_LeaseRevoke_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
       ics (client.etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) ∗
@@ -396,10 +396,10 @@ theorem authLeaseRuns_of_convP [HasExt reflectExt]
     (P : IProp GF) [Persistent P]
     (hGr : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
       P ∗ grpcRunOkMd mh srv ics (client.etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) ⊢
-        grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse) mh srv ics (etcdLeaseGrantSpecVOn Γ mid))
+        grpcRunOkMd (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse) mh srv ics (etcdLeaseGrantSpecVOn Γ mid))
     (hRv : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
       P ∗ grpcRunOkMd mh srv ics (client.etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) ⊢
-        grpcRunOkMd (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse) mh srv ics
+        grpcRunOkMd (Req := pbLeaseRevokeRequestU) (Rep := pbLeaseRevokeResponse) mh srv ics
           (etcdLeaseRevokeSpecVOn Γ mid))
     (hLs : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
       P ∗ grpcRunOkMd mh srv ics (client.etcdLeaseLeasesSpecMd (srvTLSId s) E (mvcc.api.mvccLeases E.γ)) ⊢
@@ -451,10 +451,10 @@ theorem authLeaseRuns_of_conv [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.KVA
     (P : IProp GF) [Persistent P]
     (hGr : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
       P ∗ grpcRunOkMd mh srv ics (client.etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) ⊢
-        grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse) mh srv ics (etcdLeaseGrantSpecVOn Γ mid))
+        grpcRunOkMd (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse) mh srv ics (etcdLeaseGrantSpecVOn Γ mid))
     (hRv : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
       P ∗ grpcRunOkMd mh srv ics (client.etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) ⊢
-        grpcRunOkMd (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse) mh srv ics
+        grpcRunOkMd (Req := pbLeaseRevokeRequestU) (Rep := pbLeaseRevokeResponse) mh srv ics
           (etcdLeaseRevokeSpecVOn Γ mid))
     (hLs : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
       P ∗ grpcRunOkMd mh srv ics (client.etcdLeaseLeasesSpecMd (srvTLSId s) E (mvcc.api.mvccLeases E.γ)) ⊢
@@ -521,10 +521,10 @@ theorem authLeaseRuns_of_server [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.K
     iframe Hmem Hri
   iapply (authLeaseRuns_of_conv ql pl s A lcid lmid E ρ il im iu γa Γ mid hk hM HL hau hA HT Hrb hP
     (leaseReadMember T s E ρ.rd Γ mid γa)
-    (fun _ _ _ => grpcRunOkMd_lease (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse) _ _ _ _ _ _
+    (fun _ _ _ => grpcRunOkMd_lease (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse) _ _ _ _ _ _
       (fun md id Φ Ψe => (Iris.BI.sep_mono_left hrm).trans
         (etcdLeaseGrantSpecVOn_live T s E ρ Γ mid γa hM hau hk hh hr md id Φ Ψe)))
-    (fun _ _ _ => grpcRunOkMd_lease (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse) _ _ _ _ _ _
+    (fun _ _ _ => grpcRunOkMd_lease (Req := pbLeaseRevokeRequestU) (Rep := pbLeaseRevokeResponse) _ _ _ _ _ _
       (fun md id Φ Ψe => (Iris.BI.sep_mono_left hrm).trans
         (etcdLeaseRevokeSpecVOn_live T s E ρ Γ mid γa hM hau hk hh hr md id Φ Ψe)))
     (fun _ _ _ => grpcRunOkMd_lease (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse) _ _ _ _ _ _

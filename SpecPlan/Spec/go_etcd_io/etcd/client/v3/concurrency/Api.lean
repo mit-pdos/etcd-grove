@@ -41,8 +41,9 @@ revisions**, not of time. The guarantees are:
 * **STM** (`stmCommitted`): the committed attempt's writes were applied in one revision at a state
   `σ`, and (`SerializableSnapshot`, `Serializable`, `RepeatableReads`) every read of the attempt is
   `σ`'s key-value of its key: the attempt ran atomically at `σ` (serializability). A
-  `RepeatableReads` attempt that wrote nothing is checked by a serializable transaction, so `σ` is
-  then a past revision (`issues/etcd-txn-empty-serializable.md`). `SerializableSnapshot` also: no
+  `RepeatableReads` attempt that wrote nothing is checked by an empty transaction: the statement still
+  allows `σ` to be a past revision then, weaker than the code since the fork's fix of
+  `issues/etcd-txn-empty-serializable.md` (the transaction is linearizable). `SerializableSnapshot` also: no
   written key was modified after the attempt's first read. `ReadCommitted`: each read is some
   revision's. A failed attempt's reads promise nothing (`issues/stm-serializable-snapshot.md`);
   during an attempt, each read is some reached revision's (`stmAt_reads`).

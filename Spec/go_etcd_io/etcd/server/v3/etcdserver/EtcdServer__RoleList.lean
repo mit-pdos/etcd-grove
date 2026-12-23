@@ -26,19 +26,19 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`s.RoleList(ctx, r)`** for a non-nil request `r`, its hidden `unknownFields` read-only
-(`apply.ufRoIs`; kvscw-r1d, 2026-12-06: `proto.Marshal` copies them, and a concurrent writer faults it,
-`notes/axiom-review/marshalirr-uf-gotest/`; gRPC's decoder leaves them and nothing writes them after): `raftRequest` on the request
+/-- **`s.RoleList(ctx, r)`** for a non-nil request `r`: `raftRequest` on the request
 `irrRoleList` (`&pb.InternalRaftRequest{AuthRoleList: r}`), taken as the contract `authRaftOk` for the
 response type `*pb.AuthRoleListResponse` (`AuthEntry.lean`: the proposal path is proved for the KV requests
 only, `reqPropOk`), over the caller's `P` answering `Q`; the outcome `authEntryOut`: the applied
 response (typed) with `Q resp nil`, or `nil` and the error with `Q null err`. The admin check of
-this request is the apply layer's (`apply.adminPass`, for the header's principal). -/
+this request is the apply layer's (`apply.adminPass`, for the header's principal).
+The request is the codec's frozen message (`EtcdPb.authRoleListReqRoC`, 2026-12-23, #91): its hidden cells are in
+protobuf's invariant, which `proto.MarshalIRR` needs, since `Marshal` writes the size cache. -/
 abbrev EtcdServer.RoleList.spec : Prop :=
   ∀ (s : Loc) (ctx : GoInterfaceOk) (r : Loc) (P : IProp GF)
     (Q : Loc → GoInterface → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜r ≠ null⌝ ∗
-      apply.ufRoIs etcdserverpb.AuthRoleListRequest r ∗ P ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      (∃ c, EtcdPb.authRoleListReqRoC r c) ∗ P ∗
       authRaftOk s ctx (irrRoleList) etcdserverpb.AuthRoleListResponse.ty P Q }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RoleList"))
       (Val #(GoInterface.ok ctx))) (Val #r))

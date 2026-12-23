@@ -4,7 +4,7 @@
 
 `genIn_txn`'s facts (`GenWire.lean`) of the prefixed wire transaction `(txW m).pfx nsPfx` the wrapper sends:
 its keys not empty (before prefixing), its nesting depth, its size (keys and ends at most `5 + 3` bytes), its
-nested shape and model facts; and the wrapper builder's size premises (`If`'s `cmpSizeOk`, `Then`'s and
+model facts; and the wrapper builder's size premises (`If`'s `cmpSizeOk`, `Then`'s and
 `Else`'s `OpT.pfxSizeOkL`) of the comparisons and operation trees `callTxn` builds.
 -/
 module
@@ -154,87 +154,6 @@ theorem txnBytes_pfx (N : Nat) (t : TxnModel) (h : t.bytesLe N) : (t.pfx nsPfx).
 
 /-! ## Nested shape and model facts -/
 
-mutual
-theorem noCut_pfx (p : GoString) : ∀ op : TxnOp, txn.OpNoCut op → txn.OpNoCut (op.pfx p)
-  | .get _, h => h
-  | .put _ _ _, h => h
-  | .delete _, h => h
-  | .putKeep _ _, h => h
-  | .putIgnVal _ _, h => h
-  | .txn _ ts es, h => ⟨noCutL_pfx p ts h.1, noCutL_pfx p es h.2⟩
-theorem noCutL_pfx (p : GoString) : ∀ ops : List TxnOp, txn.OpsNoCut ops → txn.OpsNoCut (TxnOp.pfxL p ops)
-  | [], h => h
-  | op :: ops, h => ⟨noCut_pfx p op h.1, noCutL_pfx p ops h.2⟩
-end
-
-mutual
-theorem putKeys_pfx (p : GoString) : ∀ op : TxnOp, opPutKeys (op.pfx p) = (opPutKeys op).map (p ++ ·)
-  | .get _ => rfl
-  | .put _ _ _ => rfl
-  | .delete _ => rfl
-  | .putKeep _ _ => rfl
-  | .putIgnVal _ _ => rfl
-  | .txn _ ts es => by
-    simp only [TxnOp.pfx, opPutKeys, putKeysL_pfx p ts, putKeysL_pfx p es, List.map_append]
-theorem putKeysL_pfx (p : GoString) :
-    ∀ ops : List TxnOp, opsPutKeys (TxnOp.pfxL p ops) = (opsPutKeys ops).map (p ++ ·)
-  | [] => rfl
-  | op :: ops => by simp only [TxnOp.pfxL, opsPutKeys, putKeys_pfx p op, putKeysL_pfx p ops, List.map_append]
-end
-
-mutual
-theorem delOps_pfx (p : GoString) : ∀ op : TxnOp, opDelOps (op.pfx p) = (opDelOps op).map (OpFull.pfx p)
-  | .get _ => rfl
-  | .put _ _ _ => rfl
-  | .delete _ => rfl
-  | .putKeep _ _ => rfl
-  | .putIgnVal _ _ => rfl
-  | .txn _ ts es => by
-    simp only [TxnOp.pfx, opDelOps, delOpsL_pfx p ts, delOpsL_pfx p es, List.map_append]
-theorem delOpsL_pfx (p : GoString) :
-    ∀ ops : List TxnOp, opsDelOps (TxnOp.pfxL p ops) = (opsDelOps ops).map (OpFull.pfx p)
-  | [] => rfl
-  | op :: ops => by simp only [TxnOp.pfxL, opsDelOps, delOps_pfx p op, delOpsL_pfx p ops, List.map_append]
-end
-
-theorem sibOkT_pfx (p : GoString) (hp : PfxGood p) (u v : TxnOp) (h : sibOkT u v) :
-    sibOkT (u.pfx p) (v.pfx p) := by
-  cases u with
-  | txn cs ts es =>
-    simp only [sibOkT] at h
-    simp only [TxnOp.pfx, sibOkT]
-    intro k hk o ho
-    have hk' : k ∈ opPutKeys ((TxnOp.txn cs ts es).pfx p) := by simpa [TxnOp.pfx] using hk
-    rw [putKeys_pfx, List.mem_map] at hk'
-    obtain ⟨k', hk', rfl⟩ := hk'
-    rw [delOps_pfx, List.mem_map] at ho
-    obtain ⟨o', ho', rfl⟩ := ho
-    simp only [OpFull.pfx]
-    rw [inRange_pfx p hp]
-    exact h k' hk' o' ho'
-  | _ => simp [TxnOp.pfx, sibOkT]
-
-mutual
-theorem sibSafe_pfx (p : GoString) (hp : PfxGood p) : ∀ op : TxnOp, txnSibSafe op → txnSibSafe (op.pfx p)
-  | .get _, h => h
-  | .put _ _ _, h => h
-  | .delete _, h => h
-  | .putKeep _ _, h => h
-  | .putIgnVal _ _, h => h
-  | .txn _ ts es, h => ⟨sibSafeL_pfx p hp ts h.1, sibSafeL_pfx p hp es h.2⟩
-theorem sibSafeL_pfx (p : GoString) (hp : PfxGood p) :
-    ∀ ops : List TxnOp, txnSibSafeL ops → txnSibSafeL (TxnOp.pfxL p ops)
-  | [], h => h
-  | op :: ops, h => by
-    obtain ⟨h1, h2, h3⟩ := h
-    refine ⟨fun v hv => ?_, sibSafe_pfx p hp op h2, sibSafeL_pfx p hp ops h3⟩
-    obtain ⟨v', hv', rfl⟩ := mem_pfxL hv
-    exact sibOkT_pfx p hp op v' (h1 v' hv')
-end
-
-theorem nestOk_pfx (p : GoString) (hp : PfxGood p) (t : TxnModel) (h : txnNestOk t) : txnNestOk (t.pfx p) :=
-  ⟨noCutL_pfx p _ h.1, noCutL_pfx p _ h.2.1, sibSafeL_pfx p hp _ h.2.2.1, sibSafeL_pfx p hp _ h.2.2.2⟩
-
 theorem modelIn_pfx (p : GoString) (t : TxnModel) (h : txnModelIn t) : txnModelIn (t.pfx p) := by
   intro o ho
   have ho' : TxnOp.get o ∈ TxnOp.pfxL p (t.thenOps ++ t.elseOps) := by
@@ -362,8 +281,7 @@ theorem cmpM_sizeOk (c : Cmp) (hc : cmpOkG c) : cmpSizeOk ((cmpM c).pfx nsPfx) :
 theorem genIn_txn_ns (m : InM) (h : GenIn m) (hk : m.kind = W64 3) :
     (txW m).keysNe ∧ txnDepthOk ((txW m).pfx nsPfx) ∧ txnSizeOk ((txW m).pfx nsPfx) ∧
     (txnRefusal (txW m) = none →
-      txnNestOk ((txW m).pfx nsPfx) ∧
-        (txn.txnReadonly ((txW m).pfx nsPfx) = true → txnModelIn ((txW m).pfx nsPfx))) ∧
+      (txn.txnReadonly ((txW m).pfx nsPfx) = true → txnModelIn ((txW m).pfx nsPfx))) ∧
     (∀ c ∈ m.cmps.map cmpM, cmpSizeOk (c.pfx nsPfx)) ∧
     OpT.pfxSizeOkL nsPfx (m.thn.map (opTL m (-1))) ∧ OpT.pfxSizeOkL nsPfx (m.els.map (opTL m (-1))) := by
   obtain ⟨hc, hdepth, hnest, hsz, -, -⟩ := genIn_txn m h hk
@@ -384,8 +302,8 @@ theorem genIn_txn_ns (m : InM) (h : GenIn m) (hk : m.kind = W64 3) :
   · have h2 := modelDepth_le_nodes ((txW m).pfx nsPfx)
     unfold txnDepthOk EtcdPb.pbRecursionLimit
     omega
-  · obtain ⟨hn, hm⟩ := hnest hr
-    refine ⟨nestOk_pfx nsPfx pfxGood_nsPfx _ hn, fun hro => modelIn_pfx nsPfx _ (hm ?_)⟩
+  · have hm := hnest hr
+    refine fun hro => modelIn_pfx nsPfx _ (hm ?_)
     rwa [txnReadonly_pfx] at hro
   · intro c hc'
     obtain ⟨c', h1, rfl⟩ := List.mem_map.1 hc'

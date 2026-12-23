@@ -137,11 +137,11 @@ resources: the HTTP server's `httpProcSlots` stock, named once by its owner, `sr
 `notes/bounds-plan.md`). At the plain row it is `wp_Start_builtLK` after the split (`MainLogger.startB_builtLK`, the
 facade). -/
 abbrev MainLogger.startB (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (K : Bool) (lg : Loc)
-    (γn : NetNames GF) (idm : w64) (lm : lease.Mode) : Prop :=
+    (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (wt : Bool) : Prop :=
   ∀ (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ Bt srv ρ E₀ γl ∗ threadTok }}
       (App (Val (srv @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
-    {{ RET #(); memberUpLK K srv ρ E₀ lg γn idm lm γl ∗ srvReadyRecv srv ∗
+    {{ RET #(); memberUpLK K srv ρ E₀ lg γn idm lm γl wt ∗ (srvReadyRecv srv ∗ srvReadyBoot srv ρ) ∗
         ∃ τ : SrvTr GF, srvNetMember γn srv idm τ ∗
           srvServeSlots γn τ }}
 
@@ -149,13 +149,13 @@ abbrev MainLogger.startB (Bt : Loc → ReqNames → apply.AEnv GF → GName → 
 theorem MainLogger.startB_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG) (pool := true)) (K : Bool) (lg : Loc)
     (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (Hrb48 : receiptBound GF ≤ 2 ^ 48) :
     MainLogger.startB (fun srv ρ E₀ γl => memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl) K lg γn idm
-      lm := by
+      lm true := by
   have HrbN : receiptBound GF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
   intro srv ρ E₀ γl
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
   icases memberBuiltLK_split K srv ρ E₀ lg γn idm (2 ^ 48 - 1) lm γl $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
   wp_apply (wp_Start_builtLK wp_Start K srv ρ E₀ lg γn idm (2 ^ 48 - 1) true HrbN lm γl Hrb48) $$ [Hmb Htok]
-    as Hup
+    as ⟨Hup, #Hrboot⟩
   · isplitl [Hmb]
     · iexact Hmb
     iexact Htok
@@ -163,7 +163,7 @@ theorem MainLogger.startB_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (
   isplitl [Hup]
   · iexact Hup
   isplitr
-  · iexact Hrr
+  · iframe Hrr Hrboot
   iexists τ'
   isplitr
   · iexact Hnm'
@@ -173,9 +173,9 @@ theorem MainLogger.startB_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (
 /-- **The start law at an existential row** (a member built at some names `x`, as a caller's `NewServer` step that opens
 the names inside an invariant gives it): from the start law at each `x`. -/
 theorem MainLogger.startB_exists {α : Type} (Bt : α → Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (K : Bool)
-    (lg : Loc) (γn : NetNames GF) (idm : w64) (lm : lease.Mode)
-    (h : ∀ x, MainLogger.startB (GF := GF) (hG := hG) (Bt x) K lg γn idm lm) :
-    MainLogger.startB (GF := GF) (hG := hG) (fun s ρ E₀ γl => iprop(∃ x, Bt x s ρ E₀ γl)) K lg γn idm lm := by
+    (lg : Loc) (γn : NetNames GF) (idm : w64) (lm : lease.Mode) {wt : Bool}
+    (h : ∀ x, MainLogger.startB (GF := GF) (hG := hG) (Bt x) K lg γn idm lm wt) :
+    MainLogger.startB (GF := GF) (hG := hG) (fun s ρ E₀ γl => iprop(∃ x, Bt x s ρ E₀ γl)) K lg γn idm lm wt := by
   intro srv ρ E₀ γl
   iintro %Φ ⟨#Psrv, ⟨%x, Hb⟩, Htok⟩ HΦ
   iapply (h x srv ρ E₀ γl) $$ [Hb Htok] HΦ
@@ -260,11 +260,11 @@ theorem memberRegistry_intro (E : apply.AEnv GF) (r : ServerRaftNames) (γa : au
 
 /-- A started member keeps its own auth store through peer startup and the
 wait for readiness. The store belongs to this incarnation. With auth and leases off the
-resource reduces to `memberUpLK` definitionally. -/
+resource reduces to `memberUpLK` definitionally. `wt` is `lent.isNone` of the member's start (`memberUpLK`'s; no default). -/
 def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode) (γl : GName) (ready : Bool := true) (high : List EntryModel := [])
     (Ready : apply.AEnv GF → IProp GF := fun E => readyPublished E ρ high)
-    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) : IProp GF :=
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ ρ.kv.au = au ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
       (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
@@ -283,17 +283,46 @@ def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AE
     -- (restart walk G5, ledger 2026-12-11) at `K = true` the stop right at some escrow `Img`: a crash-mode `Start`
     -- escrows the stop's leftovers (`stopCleanupImage.specCrash`), not the stopped member's image
     (∃ (dd : GoString) (w : GName),
-      bif K then iprop(∃ Img : IProp GF, srvStopRightG s E ρ dd Img (srvStopReqK K s E ρ dd w))
-      else srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK K s E ρ dd w)) ∗
+      bif K then iprop(∃ Img : IProp GF, srvStopRightG s E ρ dd Img (srvStopReqK (wt && K) s E ρ dd w))
+      else srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK (wt && K) s E ρ dd w)) ∗
     (match df with
       | none => iprop(srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
       | some D => iprop(D s E ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)))
 
+/-- (#102 item 6, 2026-12-22) **What a member started at a lent `NewServer` stops with** (`wt = false`: the crash
+boot's; `memberUp_splitStop`'s shape), at one apply environment `E`: the request and read sides, the run pools, the
+revocation's built part (from which `Stop` borrows the transport's reader slot), the `GoAttach` resources, the logger's
+reader slot, and the stop right at exactly the request `srvStopReq`. The rest of the row is dropped.
+
+To call `HardStop` or `Stop` the caller also needs that request, none of whose parts is here: the boot evidence
+`srvBootApplied ρ`, auth off (`srvStop.scope`: at `au = true` the right is unusable), the data directory `srvDataDir s dd`
+and the serving readers `srvStopReaders E`, which this member's row holds only inside the persistent `srvRunPool`. The
+escrow `Img` is unnamed (`memberUpAt`'s): the caller learns nothing of what the stop left; a crash finds raft's records in
+`rnDurInvK`. -/
+theorem memberUpAt_stopRight (au : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (lm : lease.Mode) (γl : GName) (ready : Bool) (high : List EntryModel) (Ready : apply.AEnv GF → IProp GF)
+    (df : Option (Loc → apply.AEnv GF → IProp GF)) :
+    memberUpAt (GF := GF) au true s ρ E₀ lg γn id lm γl ready high Ready df (wt := false) ⊢
+      ∃ (E : apply.AEnv GF) (γw : GName) (dd : GoString) (Img : IProp GF), ⌜envAgree E E₀ ∧ ρ.kv.au = au⌝ ∗
+        isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗
+        srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ srvRevokeBuilt s E ∗ srvGoRes s ∗ srvLgReader s ∗
+        srvStopRightG s E ρ dd Img (srvStopReq s E ρ dd) := by
+  iintro H
+  iunfold memberUpAt at H
+  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, -, #Hreq, #Hrd, -, Hgo, Hlg, -, -, -, -, -, -,
+    ⟨%dd, %w, Hright⟩, -⟩
+  simp only [Bool.and_true, srvStopReqK, Bool.cond_false, Bool.cond_true]
+  icases Hright with ⟨%Img, Hright⟩
+  iexists E, γw, dd, Img
+  isplitr
+  · ipureintro; exact ⟨HE.1, HE.2.1⟩
+  iframe Hreq Hrd Hpool Hvp Hrs Hgo Hlg Hright
+
 theorem memberUpAt_req (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (lm : lease.Mode) (γl : GName) (high : List EntryModel)
-    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) :
-    memberUpAt (GF := GF) au K s ρ E₀ lg γn id lm γl false high (df := df) ⊢
-      (srvLgReader s -∗ memberUpAt au K s ρ E₀ lg γn id lm γl false high (df := df)) ∗ srvLgReader s ∗
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool) :
+    memberUpAt (GF := GF) au K s ρ E₀ lg γn id lm γl false high (df := df) (wt := wt) ⊢
+      (srvLgReader s -∗ memberUpAt au K s ρ E₀ lg γn id lm γl false high (df := df) (wt := wt)) ∗ srvLgReader s ∗
       ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
   iintro H
   iunfold memberUpAt at H
@@ -332,9 +361,9 @@ theorem memberUpAt_req (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : 
 /-- `memberUpAt_req` with the request names' read names those of the row (`ρ'` is `ρ` up to its wait registry; #99 boot8). -/
 theorem memberUpAt_reqRd (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (lm : lease.Mode) (γl : GName) (high : List EntryModel)
-    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) :
-    memberUpAt (GF := GF) au K s ρ E₀ lg γn id lm γl false high (df := df) ⊢
-      (srvLgReader s -∗ memberUpAt au K s ρ E₀ lg γn id lm γl false high (df := df)) ∗ srvLgReader s ∗
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool) :
+    memberUpAt (GF := GF) au K s ρ E₀ lg γn id lm γl false high (df := df) (wt := wt) ⊢
+      (srvLgReader s -∗ memberUpAt au K s ρ E₀ lg γn id lm γl false high (df := df) (wt := wt)) ∗ srvLgReader s ∗
       ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), ⌜ρ'.rd = ρ.rd⌝ ∗ isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
   iintro H
   iunfold memberUpAt at H
@@ -373,24 +402,29 @@ theorem memberUpAt_reqRd (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ 
   iexact Hcvo
 
 /-- A receive on the readiness channel gives the publication from the
-same server whose request and read handles will be handed to Serve. -/
-theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
+same server whose request and read handles will be handed to Serve, and (#102 item 6, 2026-12-22) that this
+server applied the cluster's bootstrap log, which a stop request needs. -/
+theorem readyForServe
     (au K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (lm : lease.Mode) (γl : GName) (high : List EntryModel)
-    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) :
-    {{ memberUpAt au K s ρ E₀ lg γn id lm γl false high (df := df) ∗ srvReadyRecv s }}
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool) :
+    {{ memberUpAt au K s ρ E₀ lg γn id lm γl false high (df := df) (wt := wt) ∗ srvReadyBoot s ρ }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ReadyNotify")) (Val #()))
     {{ (rdc : GoChan), RET #rdc; ∃ (γ : ChanNames) (P : IProp GF),
-        ownBroadcastChan rdc γ P .Unknown ∗ (P ={⊤}=∗ memberUpAt au K s ρ E₀ lg γn id lm γl true high (df := df)) }} := by
+        ownBroadcastChan rdc γ P .Unknown ∗ (P ={⊤}=∗ memberUpAt au K s ρ E₀ lg γn id lm γl true high (df := df) (wt := wt) ∗
+          srvBootApplied ρ) }} := by
   iintro %Φ ⟨Hup, #Hr⟩ HΦ
   by_cases hold : au = false ∧ lm = .none
   · obtain ⟨rfl, rfl⟩ := hold
-    wp_apply (wp_ReadyNotify s) $$ [] as %rdc ⟨%γ, #Hc⟩
+    wp_apply (EtcdServer.ReadyNotify.wp_proofBoot s ρ) $$ [] as %rdc ⟨%γ, %P, #Hc, #HP⟩
     · iexact Hr
     iapply HΦ
-    iexists γ, iprop(True)
+    iexists γ, P
     iframe Hc
-    iintro -; imodintro
+    iintro Hp
+    imod HP $$ Hp with #Hboot
+    imodintro
+    iframe Hboot
     simp only [memberUpAt, Bool.cond_false, Bool.cond_true, ↓reduceIte]
     iexact Hup
   iunfold memberUpAt at Hup
@@ -418,7 +452,9 @@ theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (
   iexists γ, iprop(|={⊤}=> readyPublished E ρ high)
   iframe Hc
   iintro Hpub; imod Hpub with #Hpub; imodintro
+  ihave #Hboot := readyPublished_boot E ρ high $$ Hpub
   ihave Hauth := Hnext $$ Hpub
+  iframe Hboot
   iunfold memberUpAt
   iexists E, cfg, γw
   isplitr
@@ -428,11 +464,11 @@ theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (
 
 abbrev MainLogger.startBAt (au : Bool) (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (K : Bool) (lg : Loc)
     (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (high : List EntryModel := [])
-    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) : Prop :=
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool) : Prop :=
   ∀ (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ Bt srv ρ E₀ γl ∗ threadTok }}
       (App (Val (srv @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
-    {{ RET #(); memberUpAt au K srv ρ E₀ lg γn idm lm γl false high (df := df) ∗ srvReadyRecv srv ∗
+    {{ RET #(); memberUpAt au K srv ρ E₀ lg γn idm lm γl false high (df := df) (wt := wt) ∗ (srvReadyRecv srv ∗ srvReadyBoot srv ρ) ∗
         ∃ τ : SrvTr GF, srvNetMember γn srv idm τ ∗
           srvServeSlots γn τ }}
 
@@ -440,10 +476,10 @@ abbrev MainLogger.serveAt [π : NetProtoGS] (au : Bool) (K : Bool) (γl : GName)
     (lm : lease.Mode) (Γ : DistView) (high : List EntryModel) (R : IProp GF)
     (df : Option (Loc → apply.AEnv GF → IProp GF) := none)
     (Addr : IProp GF := etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm)
-    (ReqOK : ReqNames → Prop := fun ρ => kvServeCongr au ρ Γ) : Prop :=
+    (ReqOK : ReqNames → Prop := fun ρ => kvServeCongr au ρ Γ) (wt : Bool) : Prop :=
   ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF), ReqOK ρ →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
-        zapLoggerOk lg ∗ memberUpAt au K s ρ E₀ lg γn idm lm γl true high (df := df) ∗ R ∗
+        zapLoggerOk lg ∗ memberUpAt au K s ρ E₀ lg γn idm lm γl true high (df := df) (wt := wt) ∗ R ∗
         -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
         kvWlIs Γ.kv none ∗
         Addr }}
@@ -453,21 +489,21 @@ abbrev MainLogger.serveAt [π : NetProtoGS] (au : Bool) (K : Bool) (γl : GName)
 
 /-- A start without authentication needs no information about earlier publications. -/
 theorem MainLogger.startBAt_of_off (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (K : Bool)
-    (lg : Loc) (γn : NetNames GF) (idm : w64)
-    (h : MainLogger.startB (GF := GF) (hG := hG) Bt K lg γn idm .none) (high : List EntryModel) :
+    (lg : Loc) (γn : NetNames GF) (idm : w64) {wt : Bool}
+    (h : MainLogger.startB (GF := GF) (hG := hG) Bt K lg γn idm .none wt) (high : List EntryModel) :
     MainLogger.startBAt (GF := GF) (hG := hG) false
-      (fun s ρ E γl => iprop(Bt s ρ E γl ∗ monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap false ρ.kv)) K lg γn idm .none high := by
+      (fun s ρ E γl => iprop(Bt s ρ E γl ∗ monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap false ρ.kv)) K lg γn idm .none high (wt := wt) := by
   intro srv ρ E₀ γl
   iintro %Φ ⟨#Hpkg, ⟨Hb, -⟩, Htok⟩ HΦ
-  have h' : MainLogger.startBAt (GF := GF) (hG := hG) false Bt K lg γn idm .none high := h
+  have h' : MainLogger.startBAt (GF := GF) (hG := hG) false Bt K lg γn idm .none high (wt := wt) := h
   iapply (h' srv ρ E₀ γl) $$ [Hb Htok] HΦ
   iframe Hpkg Hb Htok
 
 theorem MainLogger.startBAt_exists (au : Bool) {α : Type} (Bt : α → Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (K : Bool)
     (lg : Loc) (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (high : List EntryModel)
-    (df : Option (Loc → apply.AEnv GF → IProp GF) := none)
-    (h : ∀ x, MainLogger.startBAt (GF := GF) (hG := hG) au (Bt x) K lg γn idm lm high df) :
-    MainLogger.startBAt (GF := GF) (hG := hG) au (fun s ρ E₀ γl => iprop(∃ x, Bt x s ρ E₀ γl)) K lg γn idm lm high df := by
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) {wt : Bool}
+    (h : ∀ x, MainLogger.startBAt (GF := GF) (hG := hG) au (Bt x) K lg γn idm lm high df wt) :
+    MainLogger.startBAt (GF := GF) (hG := hG) au (fun s ρ E₀ γl => iprop(∃ x, Bt x s ρ E₀ γl)) K lg γn idm lm high df wt := by
   intro srv ρ E₀ γl
   iintro %Φ ⟨#Psrv, ⟨%x, Hb⟩, Htok⟩ HΦ
   iapply (h x srv ρ E₀ γl) $$ [Hb Htok] HΦ
@@ -479,7 +515,7 @@ theorem MainLogger.startBAt_exists (au : Bool) {α : Type} (Bt : α → Loc → 
 set_option maxHeartbeats 6400000 in
 /-- **`MainLogger`'s run over a built row `Bt`** (`MainLogger.wp_proofRunC` over `nsStepB`; its split and `Start` replaced by
 the start law `hStart` at `Bt`). -/
-theorem MainLogger.wp_proofRunB {au : Bool}
+theorem MainLogger.wp_proofRunB {au wt : Bool}
     (wp_proxyEnvSet : proxyEnvSet.spec (GF := GF) (hG := hG))
     (wp_inCluster : inCluster.spec (GF := GF) (hG := hG))
     (wp_serverConfig : serverConfig.spec (GF := GF) (hG := hG))
@@ -488,7 +524,6 @@ theorem MainLogger.wp_proofRunB {au : Bool}
     (wp_ListenProto : net.Listen.specProto (GF := GF) (hG := hG))
     (wp_NewPeerHandler_dist : NewPeerHandler_dist.spec (GF := GF) (hG := hG))
     (wp_PeerServe_dist : PeerServe_dist.specG (GF := GF) (hG := hG))
-    (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
     (wp_holdForever : holdForever.spec (GF := GF) (hG := hG))
     [π : NetProtoGS] [ThreadBoundLe GF (2 ^ 28)] (HLv : srvLevels (GF := GF))
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (K : Bool) (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF)
@@ -499,8 +534,8 @@ theorem MainLogger.wp_proofRunB {au : Bool}
     (df : Option (Loc → apply.AEnv GF → IProp GF) := none)
     (Addr : IProp GF := etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm)
     (ReqOK : ReqNames → Prop := fun ρ => kvServeCongr au ρ Γ)
-    (hStart : MainLogger.startBAt (GF := GF) (hG := hG) au Bt K lg γn idm lm high df)
-    (hServe : ∀ γl, Pl γl → MainLogger.serveAt (GF := GF) (hG := hG) au K γl lg m idm lm Γ high R df Addr ReqOK)
+    (hStart : MainLogger.startBAt (GF := GF) (hG := hG) au Bt K lg γn idm lm high df wt)
+    (hServe : ∀ γl, Pl γl → MainLogger.serveAt (GF := GF) (hG := hG) au K γl lg m idm lm Γ high R df Addr ReqOK wt)
     -- (#99, helper "http", 2026-12-19) the peer hashKV route's answer contract `Hk` (default: none), its content
     -- implying the network's `hkv` claim (default: `γn` is `memberNet …`, which claims nothing), and its source at
     -- every started member (default: `hkvAnsSrc_trivial`)
@@ -638,7 +673,7 @@ theorem MainLogger.wp_proofRunB {au : Bool}
   -- `s.Start()`: the start law `hStart` (at the built row `Bt`), which also gives what `memberBuiltLK_split` gives
   -- before `Start` at the plain row: the ready channel's receiver share, the peer handler's server's resources
   (try wp_auto)
-  wp_apply (hStart srv ρ E₀ γl) $$ [Hmb Htok] as ⟨Hup, #Hrr, %τ', #Hnm', Hsr⟩
+  wp_apply (hStart srv ρ E₀ γl) $$ [Hmb Htok] as ⟨Hup, ⟨-, #Hrboot⟩, %τ', #Hnm', Hsr⟩
   · isplitl [Hmb]
     · iexact Hmb
     iexact Htok
@@ -662,7 +697,7 @@ theorem MainLogger.wp_proofRunB {au : Bool}
   subst Hle
   (try wp_auto)
   -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`
-  icases memberUpAt_reqRd au K srv ρ E₀ lg γn idm lm γl high df $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, %Hρr, #Hreq, #Hpso⟩
+  icases memberUpAt_reqRd au K srv ρ E₀ lg γn idm lm γl high df wt $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, %Hρr, #Hreq, #Hpso⟩
   -- (#85 h39) the thread bound `2 ^ 29` from the dist line's `2 ^ 28` (`ThreadBoundLe.pow_succ`), `srvLevels`, and the
   -- directory's distinct hosts (`dirD_ok`)
   ihave #Hsrc := hSrc srv Er ρr ρ Hcg Hρr $$ Hpso
@@ -694,15 +729,15 @@ theorem MainLogger.wp_proofRunB {au : Bool}
     ipureintro; exact isPanic_intoVal perr
   (try wp_auto)
   -- `<-s.ReadyNotify()`
-  wp_apply (readyForServe wp_ReadyNotify au K srv ρ E₀ lg γn idm lm γl high df) $$ [Hup] as %rdc ⟨%γrd, %P, #Hbc, Hready⟩
-  · iframe Hup Hrr
+  wp_apply (readyForServe au K srv ρ E₀ lg γn idm lm γl high df wt) $$ [Hup] as %rdc ⟨%γrd, %P, #Hbc, Hready⟩
+  · iframe Hup Hrboot
   ihave #Hich := ownBroadcastChan_is_chan _ _ _ _ $$ Hbc
   wp_apply_core chan.wp_receive (V := Unit) rdc γrd $$ Hich
   iintro ⟨-, -, -, -⟩
   iapply broadcast_chan_receive _ _ _ _ _ $$ Hbc
   iintro ⟨Hpub, -⟩
   iapply fupd_wp
-  imod Hready $$ Hpub with Hup
+  imod Hready $$ Hpub with ⟨Hup, -⟩
   imodintro
   (try wp_auto)
   -- `etcdstart.Serve(s, c.Client)`: the `Serve` step

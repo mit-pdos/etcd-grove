@@ -36,9 +36,9 @@ FAIL
 
 ## Proof
 
-yes: the proof needed the fork fix b05777695 (branch `goose-lean-kvfixes/2026-12-05` of upamanyus/etcd, on d60ae0595; etc/goose.py's etcd pin since 2026-12-05), the cherry-pick of our fix 6cb3f6108 (#22616, open): `rangeLimit` reads the range whole when `sortRangeResults` will sort it ascending. #22615 (open) would instead change `IsDefaultOrdering`, which `RangeStream` calls too. Before the fix, the proof sidestepped the bug: the txn run and the client's get model take the premise that a get's sort is not cut early by
-its limit (`cutEarly`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/TxnRun.lean`), which etcd does
-not enforce.
+yes: the proof needed the fork fix b05777695 (branch `goose-lean-kvfixes/2026-12-05` of upamanyus/etcd, on d60ae0595; etc/goose.py's etcd pin since 2026-12-05), the cherry-pick of our fix 6cb3f6108 (#22616, open): `rangeLimit` reads the range whole when `sortRangeResults` will sort it ascending. #22615 (open) would instead change `IsDefaultOrdering`, which `RangeStream` calls too. Before the fix, the proof sidestepped the bug: the txn run and the client's get model took the premise that a get's sort is not cut early by
+its limit (`cutEarly`), which etcd does not enforce. That premise is gone since 2026-12-23. What remains of it: a
+conjunct of `OpFull.getExact` (`Proof/go_etcd_io/etcd/cache/v3/InvEtcd.lean`) and the example workloads' generators.
 
 ## Fix
 

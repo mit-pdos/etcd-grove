@@ -21,6 +21,7 @@ public import SpecPlan.Spec.PkgInit.k8s_io.apimachinery.pkg.fields
 public import SpecPlan.Spec.PkgInit.k8s_io.apimachinery.pkg.labels
 public import SpecPlan.Spec.PkgInit.k8s_io.apimachinery.pkg.types
 public import SpecPlan.Spec.PkgInit.k8s_io.apimachinery.pkg.watch
+public import SpecPlan.Spec.PkgInit.models_lab.jsoncodec
 public import SpecPlan.Spec.PkgInit.k8s_io.apimachinery.pkg.sharding
 public import SpecPlan.Spec.PkgInit.k8s_io.apiserver.pkg.features
 public import SpecPlan.Spec.PkgInit.k8s_io.apiserver.pkg.util.feature

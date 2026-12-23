@@ -14,6 +14,7 @@ and `assertConfStatesEquivalent`; the halves are put back together at the end.
 -/
 module
 
+public import Proof.AbstractBullets
 public import RaftWitness.Spec.go_etcd_io.raft.v3.raft__restore
 public import RaftWitness.Proof.go_etcd_io.raft.v3.LemmasConfState
 public import RaftWitness.Spec.go_etcd_io.raft.v3.raftLog__matchTerm
@@ -31,6 +32,10 @@ public import RaftWitness.Spec.go_etcd_io.raft.v3.raftpb.EnsureConfState
 public import RaftWitness.Proof.go_etcd_io.raft.v3.InvRestoreC
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

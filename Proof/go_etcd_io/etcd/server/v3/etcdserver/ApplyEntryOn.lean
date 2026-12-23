@@ -202,7 +202,7 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
   -- (auth-lease S3a2) a KV request of the auth-on log at its lease mode (a leased put or transaction too;
   -- N3 m3a-ii: a compaction is no KV request)
   have hp : plainReqL γr.kv.lm rq := by
-    rcases Hpl ht hd rq hdec with ((h1 | h | h | h | h) | h) | h
+    rcases Hpl ht hd rq hdec with ((h1 | h | h | h | h) | h) | h | h
     · exact h1
     · exfalso; rw [h.2.1] at hk; simp [apply.isKVKind] at hk
     · exfalso; rw [h.2.1] at hk; simp [apply.isKVKind] at hk
@@ -213,6 +213,10 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
       unfold apply.adminKindOk at h
       split at h <;> rename_i hkd <;> simp_all [apply.isKVKind]
     · exfalso; rw [h.1.1] at hk; simp [apply.isKVKind] at hk
+    · exfalso
+      have h' := (authQueryOk_other rq h).2.2.2.2.2
+      unfold apply.authKVKind at h'
+      rw [hk] at h'; simp at h'
   have hna : apply.needAdminPermission rq = false := (plainReqL_facts _ rq hp).2.1
   have hlm : E.lg = false → γr.kv.lm = .none := fun hg => by
     rw [Hrows.1]; exact apply.AEnv.lm_of_lg_false hg

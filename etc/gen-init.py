@@ -169,13 +169,12 @@ ROOTS.append('github_com.mit_pdos.etcd_grove.examples.mvccfull')
 # (#101 item 8, 2026-12-21) the ordering KV (`client/v3/ordering`), until a root's program imports it
 # (etcd_safe's kv workload, examples/etcd/dist/kvremote's `Ordered`)
 ROOTS.append('go_etcd_io.etcd.client.v3.ordering')
+# Standalone snapshot library proofs (#102 item 2).
+ROOTS.append('go_etcd_io.etcd.client.v3.snapshot')
 # (#102 item 7, 2026-12-22) the naming packages (`client/v3/naming/endpoints`, `.../resolver`), until a
 # root's program imports them: no package variables, their facts `True` (`Base.lean`)
 ROOTS.append('go_etcd_io.etcd.client.v3.naming.endpoints')
 ROOTS.append('go_etcd_io.etcd.client.v3.naming.resolver')
-# (#102 item 8, 2026-12-22) the prefix syncer (`client/v3/mirror`), until a root's program imports it
-# (etcd_robust's mirror workload): no package variables, its fact `True` (`mirror/Base.lean`)
-ROOTS.append('go_etcd_io.etcd.client.v3.mirror')
 # (2026-11-19) Kubernetes' conditional authorization's driver (examples/k8s/authz), for its closed
 # theorem: it brings in `authorization/{authorizer,union}` (`SPECIAL` below), `authentication/user`
 # and `util/validation` (names only, facts `True`, `authorizer/Base.lean`)
@@ -2093,6 +2092,14 @@ _G['finish'] = (['ipersist HEnableTracing', 'ipersist HmetadataFromOutgoingConte
                  '  iframe HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle '
                  'HerrTransportCredentialsMissing',
                  'iexists _; iframe HdefaultServerOptions', 'ipureintro',
+                 # (d4-deccx, 2026-12-22) a check, not part of the fact: `srvOptsIs` names the variable
+                 '-- its buffer sizes are 32 KiB and its keepalive parameters zero (what `srvOptsIs` relies on;',
+                 '-- checked here, not stated by the package fact)',
+                 'refine (fun (so : google_golang_org.grpc.serverOptions)',
+                 f'    (h : {_CB}.grpcDefaultSrvOpts so ∧',
+                 "      so.writeBufferSize' = W64 32768 ∧ so.readBufferSize' = W64 32768 ∧",
+                 "      so.keepaliveParams' = zero_val _) => h.1) _ ?_",
+                 'refine ⟨?_, rfl, rfl, rfl⟩',
                  f'unfold {_CB}.grpcDefaultSrvOpts',
                  'refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rfl'])
 
@@ -3065,6 +3072,8 @@ initializers (`error.go`, `metadatafields.go`) are untranslated: the trust-bound
             'ipersist HErrInvalidSortOption',
             # (#90 E3, ledger Session 56) `ErrLeaseNotFound`, an `EtcdError` (the client's `KeepAliveOnce`)
             'ipersist HErrLeaseNotFound',
+            # (#101 item 6, error reasons S13, 2026-12-22) `ErrPermissionDenied`, an `EtcdError` with its description
+            'ipersist HErrPermissionDenied',
             'ihave #HISO : iprop(∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,',
             '    globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrInvalidSortOption ↦□',
             '      interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗',
@@ -3244,7 +3253,12 @@ AuthStore = (*authStore)(nil)`), `rootPerm` (an `authpb.Permission` literal) and
             '· inext',
             '  unfold go_etcd_io.etcd.server.v3.auth.reportP',
             '  iexists _; iframe HreportCurrentAuthRev',
-            'ihave ⟨-, #GRP⟩ := sync.ownRWMutex_slots_guard _ _ $$ HRP'] + FIN_PRE[:6] + [
+            'ihave ⟨-, #GRP⟩ := sync.ownRWMutex_slots_guard _ _ $$ HRP',
+            # `rootPerm`, frozen (#102 item 5)
+            'have hrp0 : ∀ x : w8, List.replicate (go.arrayLiteralSize []).toNat x = [] := fun _ => rfl',
+            'simp only [hrp0]',
+            'imod rootPermOk_alloc ⊤ _ _ _ _ $$ [HrootPerm Srp0 Srp1] with #HrootOk',
+            '· iframe HrootPerm Srp0 Srp1'] + FIN_PRE[:6] + [
             'imodintro', 'unfold authInit authErrVar', 'iframe #', 'dsimp only', 'iframe #',
             'repeat (first | (isplitl []; · (ipureintro; first | exact EtcdGrove.errorString_errLeaf _ | exact EtcdGrove.errorString_leaf _)) | (ipureintro; first | exact EtcdGrove.errorString_errLeaf _ | exact EtcdGrove.errorString_leaf _))',
             # the keeper's tick (S5e): `1 * time.Second`, read-only; then E2g's error variable
@@ -3701,7 +3715,7 @@ _C['alloc_types'].update({'clientTargetSeq': '_root_.Perennial.sync.atomic.Uint6
                           'defaultMaxCallRecvMsgSize': 'GoInterface', 'defaultCallOpts': 'GoSlice',
                           'defaultBackoffJitterFraction': 'w64'})
 _C['finish'] = (['ipersist Hsnp', 'ipersist HnoPrefixEnd', 'ipersist HdefaultOptions', 'ipersist «$r0»', 'ipersist HdefaultCallOpts',
-                 'ipersist HdefaultUnaryMaxRetries', 'ipersist HdefaultBackoffWaitBetween',
+                 'ipersist HdefaultUnaryMaxRetries', 'ipersist HdefaultStreamMaxRetries', 'ipersist HdefaultBackoffWaitBetween',
                  'ipersist HdefaultBackoffJitterFraction', 'ipersist HvalCtxCh', 'ipersist HzeroTime',
                  'ipersist HmaxBackoff', 'ipersist HLeaseResponseChSize', 'ipersist Sco'] +
                 # (real fmt stage 1, 2026-11-24) `clientTargetSeq`'s invariant (`Client.dial`'s counter)
@@ -3942,10 +3956,10 @@ errors by `EtcdGrove.ErrorStringLeaf`.""",
              ' go_etcd_io.etcd.server.v3.lease.ErrNotPrimary go!"etcdserver: no space" go!"not a primary lessor"'
              ' (by decide) $$ CNSP CLNP'] +
             # (the auth plan's E3i, 2026-10-27) `ErrNoSpace` apart from the auth package's error
-            # variables, from their message cells (`authInit`'s last conjunct)
+            # variables, from their message cells (`authInit`'s last conjunct but one)
             ['ihave Hau : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.auth}',
-             'icases Hau with ⟨' + '-, ' * 23 + '#AUC⟩',
+             'icases Hau with ⟨' + '-, ' * 23 + '#AUC, -⟩',
              'ihave #AAU := EtcdGrove.errVarApart_cells go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace'
              ' go!"etcdserver: no space" go_etcd_io.etcd.server.v3.auth.authErrMsgs'
              ' (go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _ (by decide)) $$ CNSP AUC'] +
@@ -4406,7 +4420,7 @@ _EMK_ONE = {f'{_MV}.ErrCompacted': (30, 'mvcc: required revision has been compac
             f'{_LE}.ErrLeaseExists': (8, 'lease already exists'),
             f'{_LE}.ErrLeaseTTLTooLarge': (9, 'too large lease TTL')}
 _EMK_FACT = {_MB: (f'{_MB}.membershipInit', 4, 1), _ER: (f'{_ER}.errorsInit', 3, 1),
-             _AU: (f'{_AU}.authInit', 24, 23), _MV: (f'{_MV}.mvccInit', 43, None),
+             _AU: (f'{_AU}.authInit', 25, 23), _MV: (f'{_MV}.mvccInit', 43, None),
              _LE: (f'{_LE}.leaseInit', 12, None)}
 def _mem_term(i):
     t = 'List.Mem.head _'
@@ -6269,7 +6283,7 @@ _G['finish'][_i:_i] = ['isplitl []', '· iexists _; iframe Hhttp2ErrCodeNames Sh
 # (#81 group C, helper c7, 2026-12-04, fourth; approved by the grpc lead; ledger) and, read-only for good,
 # `errConnClosing`'s `*errorString` (with its message field, which tells it apart from a fresh `errors.New`) and
 # `ErrClientConnClosing`'s `*status.Error` (its `status.Error` post's pure part), which `exitIdleMode` and
-# `onCallBegin` return
+# `onCallBegin` return; (#102 item 12, 2026-12-22) with its `statusErrOk`, for `ClientConn.Close`'s caller
 _G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 group C, 2026-12-04,
 fourth) `errConnClosing` holds its `*errorString` (with its message) and `ErrClientConnClosing` a non-nil
 `*status.Error` with a gRPC status, read-only for good; `resolver`'s registry is frozen''')
@@ -6280,14 +6294,14 @@ _G['before']['errConnClosing'] = [
 _G['before']['ErrClientConnClosing'] = [
     'try wp_auto',
     'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrClientConnClosing '
-    '⟨%HneCCC, -, -, %HtyCCC, %HlCCC, -, %HgsCCC⟩',
+    '⟨%HneCCC, #HsokCCC, -, %HtyCCC, %HlCCC, -, %HgsCCC⟩',
     '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)']
 _j = _G['finish'].index('ipersist HEnableTracing')
 _G['finish'][_j + 1:_j + 1] = ['ipersist HerrConnClosing', 'ipersist HErrClientConnClosing']
 _i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
 _G['finish'][_i:_i] = ['isplitl []', '· iexists xerrConnClosing; iframe HerrConnClosing FerrConnClosing',
                        'isplitl []',
-                       '· iexists _; iframe HErrClientConnClosing; ipureintro; '
+                       '· iexists _; iframe HErrClientConnClosing HsokCCC; ipureintro; '
                        'exact ⟨HneCCC, HgsCCC, fun ii h => ⟨HtyCCC ii h, HlCCC ii h⟩⟩']
 
 _GIC = SPECIAL['google_golang_org.grpc.internal']

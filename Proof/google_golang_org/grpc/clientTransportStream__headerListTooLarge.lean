@@ -85,7 +85,7 @@ theorem grpc.clientTransportStream.headerListTooLarge.wp_proof
     (try wp_auto)
     wp_apply wp_New (W32 13) _ as %st #Hst
     (try wp_auto)
-    wp_apply status.wp_Status_Err_ro st (W32 13) _ (by decide) $$ Hst as %e ⟨%ei, %he, #Hg⟩
+    wp_apply status.Status.Err.wp_proofRo st (W32 13) _ (by decide) $$ Hst as %e ⟨%ei, %he, #Hg⟩
     subst he
     (try wp_auto)
     ihave #Hmd := cliMdOk_nil (GF := GF)

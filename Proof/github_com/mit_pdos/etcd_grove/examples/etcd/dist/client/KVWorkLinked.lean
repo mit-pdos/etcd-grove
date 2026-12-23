@@ -58,13 +58,13 @@ theorem wp_newClientKVW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
 theorem wp_RunPutGet [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RunPutGet.spec (GF := GF) (hG := hG) :=
   RunPutGet.wp_proof wp_newClientKVW checked.wp_proof ended.wp_proof EtcdGrove.strconv.Itoa.wp_proof
     context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
-    EtcdGrove.Client.Close.wp_proof client.v3.kv.wp_Put client.v3.kv.wp_Get
+    client.v3.Client.wp_Close client.v3.kv.wp_Put client.v3.kv.wp_Get
 
 /-- **durable's orchestrator, linked.** -/
 theorem wp_RunDurable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RunDurable.spec (GF := GF) (hG := hG) :=
   RunDurable.wp_proof wp_newClientKVW checked.wp_proof ended.wp_proof durableKey.wp_proof
     durableValue.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
-    (EtcdGrove.WithPrefix.wp_proof EtcdGrove.getPrefix.wp_proof) EtcdGrove.Client.Close.wp_proof
+    (EtcdGrove.WithPrefix.wp_proof EtcdGrove.getPrefix.wp_proof) client.v3.Client.wp_Close
     client.v3.kv.wp_Put client.v3.kv.wp_Get
 
 end linked

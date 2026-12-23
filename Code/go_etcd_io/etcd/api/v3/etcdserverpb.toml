@@ -105,6 +105,7 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "kVClient.RangeStream", "KV_RangeStream_FullMethodName", "KV_RangeStreamClient",
   # (#101 item 7) the generated server-side handler of `RangeStream`
   "_KV_RangeStream_Handler",
+  "_Maintenance_Snapshot_Handler", "SnapshotResponse.GetHeader", "SnapshotResponse.GetVersion", "maintenanceClient.Snapshot", "Maintenance_Snapshot_FullMethodName",
   # unit P3b (the server end of the gRPC boundary): the generated server-side handlers of the KV
   # service's unary methods (`rpc_grpc.pb.go`: decode, then the interceptor or the service's
   # method) and their method names; the registration `RegisterKVServer` and its `ServiceDesc`
@@ -161,6 +162,13 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "Auth_RoleRevokePermission_FullMethodName", "Auth_RoleDelete_FullMethodName",
   "_Auth_AuthDisable_Handler", "_Auth_UserDelete_Handler", "_Auth_UserChangePassword_Handler",
   "_Auth_UserRevokeRole_Handler", "_Auth_RoleRevokePermission_Handler", "_Auth_RoleDelete_Handler",
+  # #102 item 5 (2026-12-22, the auth queries): the stub's five queries, their method names and the
+  # generated server-side handlers
+  "authClient.UserGet", "authClient.UserList", "authClient.RoleGet", "authClient.RoleList",
+  "authClient.AuthStatus", "Auth_UserGet_FullMethodName", "Auth_UserList_FullMethodName",
+  "Auth_RoleGet_FullMethodName", "Auth_RoleList_FullMethodName", "Auth_AuthStatus_FullMethodName",
+  "_Auth_UserGet_Handler", "_Auth_UserList_Handler", "_Auth_RoleGet_Handler",
+  "_Auth_RoleList_Handler", "_Auth_AuthStatus_Handler",
   # (prove-ps2-client2, 2026-11-22) the generated Cluster and Maintenance stubs' constructors
   # (`clientv3.RetryClusterClient`/`RetryMaintenanceClient` call them)
   "NewClusterClient", "NewMaintenanceClient",
@@ -171,6 +179,8 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "maintenanceClient.Alarm", "Maintenance_Alarm_FullMethodName", "_Maintenance_Alarm_Handler",
   # #101 item 10 (the moveLeader workload): the stub, the method name and the handler of MoveLeader
   "maintenanceClient.MoveLeader", "Maintenance_MoveLeader_FullMethodName", "_Maintenance_MoveLeader_Handler",
+  # #102 item 10 (the downgrade workload): the stub, the method name and the handler of Downgrade
+  "maintenanceClient.Downgrade", "Maintenance_Downgrade_FullMethodName", "_Maintenance_Downgrade_Handler",
   # the closed lease example (2026-11-02): the Lease stub's two reads, their method names and
   # handlers, the request of `Leases` and the getters the client reads
   "leaseClient.LeaseTimeToLive", "leaseClient.LeaseLeases", "Lease_LeaseTimeToLive_FullMethodName",

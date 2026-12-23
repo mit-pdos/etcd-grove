@@ -233,21 +233,23 @@ the raft wrapper's names `γrn`, at some configuration `cfg` and transport key `
 the raft environment's transport stop right `Er.ST` names (a fact of the construction, `srvErM`'s:
 D1, until then `run.specStop`'s premise). A conjunct of `start`'s construction premise
 (`isServerBuiltC`) and, R2c-4, of `run`'s (`isServerRunC`), so that no caller of `Start` hands it
-separately. -/
+separately. (#102 item 6, 2026-12-22) And the environment's mode `Er.keep = false`: the stop takes raft's records out,
+for the image. -/
 def srvStop.slot (s : Loc) (E : apply.AEnv GF) (γrn : RNNames GF) (Er : RNEnv GF) : IProp GF :=
   iprop(∃ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γk : GName),
-    srvStop.keep s cfg E γrn γk ∗ ⌜Er.ST = srvTrStopK γk⌝)
+    srvStop.keep s cfg E γrn γk ∗ ⌜Er.ST = srvTrStopK γk ∧ Er.keep = false⌝)
 
 /-- **The slot from what `NewServer` kept** (R2c review F4): its `srvStop.keep`, at the transport
 key the raft environment's stop right names. -/
 theorem srvStop.slot_intro (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) (Er : RNEnv GF) (h : Er.ST = srvTrStopK γk) :
+    (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) (Er : RNEnv GF) (h : Er.ST = srvTrStopK γk)
+    (hk : Er.keep = false := by rfl) :
     srvStop.keep s cfg E γrn γk ⊢ srvStop.slot (GF := GF) s E γrn Er := by
   iintro H
   iunfold srvStop.slot
   iexists cfg, γk
   iframe H
-  ipureintro; exact h
+  ipureintro; exact ⟨h, hk⟩
 
 /-- **The configuration's data directory field** (persistent; R2c-4): the slot's `DataDir`, which
 `start` records in the stop right (`srvStopRight`) so that the stop's image names it. -/

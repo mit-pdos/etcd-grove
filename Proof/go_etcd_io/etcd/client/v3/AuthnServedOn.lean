@@ -302,7 +302,7 @@ theorem etcd_authenticateMethodOk (p : Loc)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthenticateRequest) -∗
       (pbAuthenticateRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbAuthenticateRequest]; iexact Hl
@@ -313,7 +313,7 @@ theorem etcd_authenticateMethodOk (p : Loc)
   iapply (v3rpc.etcdserverpb.wp__Auth_Authenticate_Handler pbAuthenticateRequest pbAuthenticateResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.authServer_isAuthServer)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -489,35 +489,35 @@ theorem etcd_kv_auth_served_on [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     simp only [List.cons_append, List.nil_append]
     iapply bigSepL_cons_intro'
     isplitl []
-    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbAuthUserAddRequest)
+    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbAuthUserAddRequestU)
         (Rep := pbAuthUserAddResponse) (@! etcdserverpb._Auth_UserAdd_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
         [il, im, iu] (etcdGrpcSlot s E γr) (v3rpc.etcdUserAddSpec (srvTLSId s) E ρ))
       iexact Hmu'
     iapply bigSepL_cons_intro'
     isplitl []
-    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbAuthUserGrantRoleRequest)
+    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbAuthUserGrantRoleRequestU)
         (Rep := pbAuthUserGrantRoleResponse) (@! etcdserverpb._Auth_UserGrantRole_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
         [il, im, iu] (etcdGrpcSlot s E γr) (v3rpc.etcdUserGrantRoleSpec (srvTLSId s) E ρ))
       iexact Hmg'
     iapply bigSepL_cons_intro'
     isplitl []
-    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbAuthRoleAddRequest)
+    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbAuthRoleAddRequestU)
         (Rep := pbAuthRoleAddResponse) (@! etcdserverpb._Auth_RoleAdd_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
         [il, im, iu] (etcdGrpcSlot s E γr) (v3rpc.etcdRoleAddSpec (srvTLSId s) E ρ))
       iexact Hmra'
     iapply bigSepL_cons_intro'
     isplitl []
-    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbAuthRoleGrantPermissionRequest)
+    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbAuthRoleGrantPermissionRequestU)
         (Rep := pbAuthRoleGrantPermissionResponse) (@! etcdserverpb._Auth_RoleGrantPermission_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
         [il, im, iu] (etcdGrpcSlot s E γr) (v3rpc.etcdRoleGrantPermissionSpec (srvTLSId s) E ρ))
       iexact Hmrp'
     iapply bigSepL_cons_intro'
     isplitl []
-    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbAuthEnableRequest)
+    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbAuthEnableRequestU)
         (Rep := pbAuthEnableResponse) (@! etcdserverpb._Auth_AuthEnable_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
         [il, im, iu] (etcdGrpcSlot s E γr) (v3rpc.etcdAuthEnableSpec (srvTLSId s) E ρ))
@@ -681,7 +681,7 @@ theorem etcd_leaseRunOks_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     unfold etcdLeaseMethodsOn etcdGrpcSlot
     iapply bigSepL_cons_intro'
     isplitl []
-    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbLeaseGrantRequest)
+    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbLeaseGrantRequestU)
           (Rep := pbLeaseGrantResponse) (@! etcdserverpb._Lease_LeaseGrant_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql) [il, im, iu]
@@ -690,7 +690,7 @@ theorem etcd_leaseRunOks_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iexact Hmg
     iapply bigSepL_cons_intro'
     isplitl []
-    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbLeaseRevokeRequest)
+    · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbLeaseRevokeRequestU)
           (Rep := pbLeaseRevokeResponse) (@! etcdserverpb._Lease_LeaseRevoke_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql) [il, im, iu]

@@ -261,7 +261,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   wp_auto
   wp_apply chan.wp_make1 (V := Unit) as %stc %γst ⟨#Hstc, %Hstcap, Hsto⟩
   -- `stop`: the stop requests (`srvStopReq`, what `HardStop` sends; R2c-4: until then `False`)
-  imod start_bag (V := Unit) (fun _ => srvStopReqK K s E ρ cfgk.DataDir' γn.wal.stop) _ stc γst (by trivial)
+  imod start_bag (V := Unit) (fun _ => srvStopReqK (lent.isNone && K) s E ρ cfgk.DataDir' γn.wal.stop) _ stc γst (by trivial)
     $$ Hstc Hsto with #Hstb
   icases Hstop with ⟨%st0, Hstop⟩
   wp_auto
@@ -296,7 +296,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   ihave Hdc := ownBroadcastChan_close _ _ _ .Pending γdi $$ [$Hdint $Hdtok]
   -- (R2c-4) the right to stop the server: the channels, the claim, the data directory's field
   ihave Hright : iprop(∃ dd : GoString, srvStopRightG (GF := GF) s E ρ dd (srvStopImgL IL lent ρ γn dd)
-      (srvStopReqK K s E ρ dd γn.wal.stop))
+      (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop))
       $$ [Hcs]
   · iexists cfgk.DataDir'
     iunfold srvStopRightG
@@ -597,7 +597,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   iunfold srvRunBuilt at Hvr
   icases Hvr with ⟨#Herf, #Herb, #Hcpf, #Hcpo, #Hstf, #Hssi, #Hltg⟩
   ihave #Hrf : srvRunFieldsAt s γr γg γcx ⟨vr.errorc, stc, dch, cancel, vr.compactor, vr.stats, lcn⟩
-      (srvStopReqK K s E ρ cfgk.DataDir' γn.wal.stop) $$ []
+      (srvStopReqK (lent.isNone && K) s E ρ cfgk.DataDir' γn.wal.stop) $$ []
   · iunfold srvRunFieldsAt
     iframe Hltg Hstf Hssi Hcpo Hcpf Herb Herf Hgok Hlc Hlcn Hcancel0 Hstop Hdone Hstb Hci' Hlcf
     iunfold context.cancelSpec
@@ -884,7 +884,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   ihave HWBx : iprop(∃ (γp : WTNames) (γg : GoNames), srvWTPool (GF := GF) E γp ∗
       dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWgReaderAt s γg ∗
       ∃ dd : GoString, srvStopRightG (GF := GF) s E ρ dd (srvStopImgL IL lent ρ γn dd)
-        (srvStopReqK K s E ρ dd γn.wal.stop)) $$ [Hwg2 Hright]
+        (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop)) $$ [Hwg2 Hright]
   · iexists γp, γg; iframe HWB HWreg Hwg2 Hright
   iapply HΦ
   iexists γw

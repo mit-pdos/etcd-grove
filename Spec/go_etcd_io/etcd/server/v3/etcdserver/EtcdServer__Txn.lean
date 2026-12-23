@@ -92,7 +92,7 @@ abbrev EtcdServer.Txn.spec : Prop :=
       srvLeadTimeReader s ∗ idCred ρ.ids 1 ∗
       srvRdCall s E γr c ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx ot ∗
-      traceutil.ownTraceOpt ot te ∗ txn.txnRequestIsU r t ∗
+      traceutil.ownTraceOpt ot te ∗ txnReqFrozen r t ∗
       ⌜txn.txnReadonly t = true → txn.txnGetsOk t ∧ E.authMode ≠ .any⌝ ∗
       ⌜txn.txnReadonly t = false → apply.txnDepthOk t⌝ ∗ srvApi.kvLogLb E.γs F ∗
       (if txn.txnReadonly t then
@@ -109,7 +109,7 @@ abbrev EtcdServer.Txn.spec : Prop :=
               (∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat), ⌜n ≤ m⌝ ∗
                 txnClassFrom E.authMode m info t ∗ infoBoundM ρ.kv.au s E tok info ∗
                 auth.authPubLbM E.authMode m ∗
-                (if txn.txnSerializable t then iprop(True) else authFloorAt E.authMode γr c m)) ∗
+                (if txn.txnServedLocally t then iprop(True) else authFloorAt E.authMode γr c m)) ∗
               txnReadOkM E γr c F t Qr resp) ∨
            (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
               txnWhyOut s E.authMode n tok t err ∗ txnRoErrIs err)))

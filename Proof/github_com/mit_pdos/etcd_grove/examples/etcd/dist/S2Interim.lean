@@ -15,6 +15,7 @@ theorem); the server side's axiom is `ServeDist.lean`. Every declaration is a de
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.InvAuthQuery
 public import GooseLang.Ext.Net.Proto
 public import Proof.google_golang_org.grpc.InvGrpcWire
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
@@ -26,6 +27,11 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveMsg
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SvcOnDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantBarrier
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.RangeStreamSpec
+public import Proof.go_etcd_io.etcd.client.v3.AuthGrantPermCodec
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
+public import Proof.go_etcd_io.etcd.client.v3.AuthUserAddCodec
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 
 @[expose] public section
 
@@ -52,7 +58,7 @@ section leasewire
 variable [GooseExts] [go_gctx : GoGlobalContext]
 open go_etcd_io.etcd.api.v3
 
-/-- A `LeaseGrantRequest`'s wire part (`pbLeaseGrantRequest.wire`). -/
+/-- A `LeaseGrantRequest`'s wire part (`pbLeaseGrantRequestU.wire`). -/
 abbrev leaseGrantReqWire : ProtoWire :=
   ⟨etcdserverpb.LeaseGrantRequest.ty, w64 × w64, leaseGrantReqTree, inferInstance⟩
 /-- A `LeaseGrantResponse`'s wire part (`pbLeaseGrantResponse.wire`). -/
@@ -64,7 +70,7 @@ abbrev leaseLeasesReqWire : ProtoWire :=
 /-- A `LeaseLeasesResponse`'s wire part (`pbLeaseLeasesResponse.wire`). -/
 abbrev leaseLeasesRespWire : ProtoWire :=
   ⟨etcdserverpb.LeaseLeasesResponse.ty, LeaseLeasesRespM, leaseLeasesRespTree, inferInstance⟩
-/-- A `LeaseRevokeRequest`'s wire part (`pbLeaseRevokeRequest.wire`; #84 part 2 AO3, the auth-on table). -/
+/-- A `LeaseRevokeRequest`'s wire part (`pbLeaseRevokeRequestU.wire`; #84 part 2 AO3, the auth-on table). -/
 abbrev leaseRevokeReqWire : ProtoWire :=
   ⟨etcdserverpb.LeaseRevokeRequest.ty, w64, EtcdGrove.leaseRevokeReqTree, inferInstance⟩
 /-- A `LeaseRevokeResponse`'s wire part (`pbLeaseRevokeResponse.wire`; AO3). -/
@@ -92,20 +98,20 @@ abbrev authenticateReqWire : ProtoWire :=
 /-- An `AuthenticateResponse`'s wire part (`pbAuthenticateResponse.wire`). -/
 abbrev authenticateRespWire : ProtoWire :=
   ⟨etcdserverpb.AuthenticateResponse.ty, GoString, EtcdGrove.authenticateRepTree, inferInstance⟩
-/-- An `AuthUserAddRequest`'s wire part (`pbAuthUserAddRequest.wire`). -/
+/-- An `AuthUserAddRequest`'s wire part (`pbAuthUserAddRequestU.wire`). -/
 abbrev userAddReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthUserAddRequest.ty, UserAddW, EtcdGrove.userAddReqTree, inferInstance⟩
-/-- An `AuthUserGrantRoleRequest`'s wire part (`pbAuthUserGrantRoleRequest.wire`). -/
+/-- An `AuthUserGrantRoleRequest`'s wire part (`pbAuthUserGrantRoleRequestU.wire`). -/
 abbrev userGrantRoleReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthUserGrantRoleRequest.ty, GoString × GoString, EtcdGrove.userGrantRoleReqTree, inferInstance⟩
-/-- An `AuthRoleAddRequest`'s wire part (`pbAuthRoleAddRequest.wire`). -/
+/-- An `AuthRoleAddRequest`'s wire part (`pbAuthRoleAddRequestU.wire`). -/
 abbrev roleAddReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthRoleAddRequest.ty, GoString, EtcdGrove.roleAddReqTree, inferInstance⟩
-/-- An `AuthRoleGrantPermissionRequest`'s wire part (`pbAuthRoleGrantPermissionRequest.wire`). -/
+/-- An `AuthRoleGrantPermissionRequest`'s wire part (`pbAuthRoleGrantPermissionRequestU.wire`). -/
 abbrev roleGrantPermissionReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthRoleGrantPermissionRequest.ty, GoString × auth.PermW, EtcdGrove.roleGrantPermissionReqTree,
     inferInstance⟩
-/-- An `AuthEnableRequest`'s wire part (`pbAuthEnableRequest.wire`). -/
+/-- An `AuthEnableRequest`'s wire part (`pbAuthEnableRequestU.wire`). -/
 abbrev authEnableReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthEnableRequest.ty, Unit, EtcdGrove.authEnableReqTree, inferInstance⟩
 /-- An `AuthDisableRequest`'s wire part (`pbAuthDisableRequest.wire`; #101 item 6). -/
@@ -144,6 +150,36 @@ abbrev authUserChangePasswordReqWire : ProtoWire :=
 /-- An `AuthUserChangePasswordResponse`'s wire part (`pbAuthUserChangePasswordResponse.wire`; #101 item 6). -/
 abbrev authUserChangePasswordRespWire : ProtoWire :=
   ⟨etcdserverpb.AuthUserChangePasswordResponse.ty, EtcdPb.AuthUserChangePasswordRespC, EtcdPb.authUserChangePasswordRespTree, inferInstance⟩
+/-- An `AuthUserGetRequest`'s wire part (`pbAuthUserGetRequest.wire`; #102 item 5). -/
+abbrev authUserGetReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserGetRequest.ty, EtcdPb.AuthUserGetReqC, EtcdPb.authUserGetReqTree, inferInstance⟩
+/-- An `AuthUserGetResponse`'s wire part (`pbAuthUserGetResponse.wire`; #102 item 5). -/
+abbrev authUserGetRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserGetResponse.ty, EtcdPb.AuthUserGetRespC, EtcdPb.authUserGetRespTree, inferInstance⟩
+/-- An `AuthUserListRequest`'s wire part (`pbAuthUserListRequest.wire`; #102 item 5). -/
+abbrev authUserListReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserListRequest.ty, EtcdPb.AuthUserListReqC, EtcdPb.authUserListReqTree, inferInstance⟩
+/-- An `AuthUserListResponse`'s wire part (`pbAuthUserListResponse.wire`; #102 item 5). -/
+abbrev authUserListRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserListResponse.ty, EtcdPb.AuthUserListRespC, EtcdPb.authUserListRespTree, inferInstance⟩
+/-- An `AuthRoleGetRequest`'s wire part (`pbAuthRoleGetRequest.wire`; #102 item 5). -/
+abbrev authRoleGetReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthRoleGetRequest.ty, EtcdPb.AuthRoleGetReqC, EtcdPb.authRoleGetReqTree, inferInstance⟩
+/-- An `AuthRoleGetResponse`'s wire part (`pbAuthRoleGetResponse.wire`; #102 item 5). -/
+abbrev authRoleGetRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthRoleGetResponse.ty, EtcdPb.AuthRoleGetRespC, EtcdPb.authRoleGetRespTree, inferInstance⟩
+/-- An `AuthRoleListRequest`'s wire part (`pbAuthRoleListRequest.wire`; #102 item 5). -/
+abbrev authRoleListReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthRoleListRequest.ty, EtcdPb.AuthRoleListReqC, EtcdPb.authRoleListReqTree, inferInstance⟩
+/-- An `AuthRoleListResponse`'s wire part (`pbAuthRoleListResponse.wire`; #102 item 5). -/
+abbrev authRoleListRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthRoleListResponse.ty, EtcdPb.AuthRoleListRespC, EtcdPb.authRoleListRespTree, inferInstance⟩
+/-- An `AuthStatusRequest`'s wire part (`pbAuthStatusRequest.wire`; #102 item 5). -/
+abbrev authStatusReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthStatusRequest.ty, EtcdPb.AuthStatusReqC, EtcdPb.authStatusReqTree, inferInstance⟩
+/-- An `AuthStatusResponse`'s wire part (`pbAuthStatusResponse.wire`; #102 item 5). -/
+abbrev authStatusRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthStatusResponse.ty, EtcdPb.AuthStatusRespC, EtcdPb.authStatusRespTree, inferInstance⟩
 /-- An empty auth response's wire part (`pbAuthUserAddResponse.wire`, ...: no field the client reads), at its
 message type `ty`. -/
 abbrev authEmptyRespWire (ty : go.GoType) : ProtoWire :=
@@ -460,6 +496,71 @@ theorem etcdWatchDnV_of (γk : KVNames) (mid : w64) (md : GrpcMd) (γs : StreamN
 
 end watchsvc
 
+section rangestream
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] [GoLocalContext] [go.Semantics]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+open go_etcd_io.etcd.api.v3 EtcdPb
+
+/-- A `RangeStreamResponse`'s wire part (`v3rpc.pbRangeStreamResponse.wire`; #101 item 7). -/
+abbrev rangeStreamRespWire : ProtoWire :=
+  ⟨etcdserverpb.RangeStreamResponse.ty, RangeStreamRespC, v3rpc.rangeStreamRespTreeD,
+    v3rpc.RangeStreamRespC.msgCountable⟩
+
+/-- **The `j`th message `m` of a range stream `γs` at the view** (persistent; #101 item 7, 2026-12-22): for the
+stream's request `o` and the `j` messages `L` before `m`, `m` carries a chunk `c` (`rangeChunkMsgOk`, the header at
+some cluster and member ids), its keys in `o`'s range, served from a read `sv` whose log is the KV model of a
+lower bound `A` of the cluster's requested-entry log (`γk.rlog`, as `kvRevLbZ`), well formed and small (fewer than
+`2 ^ 62` changes: the member's receipt), `o`'s
+revision not after its header's and `sv.rv` the revision a `Range` of `o` reads there; and when `o` is served
+exactly at `sv` (`rangeExact`), the key-values sent before `m` are a prefix of the range's result at `sv` and `c`
+its slice at their count (`rangeChunkAt`). The member's `v3rpc.rangeDn` with its store's facts read on the
+cluster (`monoListIdxOwn γs.up 0 o`, `monoListLbOwn γs.down L` are `upAt`'s, `downLb`'s bodies). -/
+def etcdRangeStreamDnV (γk : KVNames) (γs : StreamNames) (j : Nat) (m : RangeStreamRespC) : IProp GF :=
+  iprop(∃ (o : OpFull) (L : List RangeStreamRespC) (A : List EntryModel) (sv : RangeRead)
+      (c : RangeChunkM) (cid mid : w64),
+    monoListIdxOwn γs.up 0 o ∗ monoListLbOwn γs.down L ∗ monoListLbOwn γk.rlog A ∗
+    ⌜L.length = j ∧ rangeChunkMsgOk c cid mid m ∧
+      (∀ kv ∈ c.kvs, auth.inRange o.key o.base.rangeEnd kv.key) ∧
+      sv.log = kvModel γk A ∧ mvcc.LogWf' sv.log ∧ 2 ≤ sv.log.length ∧ sv.log.length + 3 ≤ 2 ^ 63 ∧
+      mvcc.logCh sv.log < 2 ^ 62 ∧
+      sint.Z o.base.rev ≤ sint.Z sv.hdr ∧ sv.rv = sint.nat (mvcc.rangeRev sv.hdr o.base.rev) ∧
+      (rangeExact o sv → rsKvs L = (rstream.streamKvs o sv.st).take (rsKvsLen L) ∧
+        rangeChunkAt o sv (rsKvsLen L) c)⌝)
+
+instance etcdRangeStreamDnV_persistent (γk : KVNames) (γs : StreamNames) (j : Nat) (m : RangeStreamRespC) :
+    Persistent (etcdRangeStreamDnV (GF := GF) γk γs j m) := by
+  unfold etcdRangeStreamDnV; infer_instance
+
+/-- **The view entry's content of a range stream's message**: `etcdRangeStreamDnV` after an update
+(persistent; reading a member's committed bound on the cluster's log takes the member's invariants). -/
+def etcdRangeStreamDnUV (γk : KVNames) (γs : StreamNames) (j : Nat) (m : RangeStreamRespC) : IProp GF :=
+  iprop(□ |={⊤}=> etcdRangeStreamDnV γk γs j m)
+
+instance etcdRangeStreamDnUV_persistent (γk : KVNames) (γs : StreamNames) (j : Nat) (m : RangeStreamRespC) :
+    Persistent (etcdRangeStreamDnUV (GF := GF) γk γs j m) := by
+  unfold etcdRangeStreamDnUV; infer_instance
+
+/-- **What a client learns of a range stream at the view** (persistent): every message's content gives
+`etcdRangeStreamDnUV`. It names no metadata (auth off). -/
+def etcdRangeStreamSpecV (γk : KVNames) (γs : StreamNames)
+    (Dn : Nat → RangeStreamRespC → IProp GF) : IProp GF :=
+  iprop(□ ∀ (j : Nat) (m : RangeStreamRespC), Dn j m -∗ etcdRangeStreamDnUV γk γs j m)
+
+instance etcdRangeStreamSpecV_persistent (γk : KVNames) (γs : StreamNames)
+    (Dn : Nat → RangeStreamRespC → IProp GF) : Persistent (etcdRangeStreamSpecV (GF := GF) γk γs Dn) := by
+  unfold etcdRangeStreamSpecV; infer_instance
+
+/-- The view entry's specification holds of every stream at its own content. -/
+theorem etcdRangeStreamSpecV_own (γk : KVNames) :
+    ⊢ (□ ∀ (γs : StreamNames), etcdRangeStreamSpecV (GF := GF) γk γs (etcdRangeStreamDnUV γk γs) : IProp GF) := by
+  iintro !> %γs
+  unfold etcdRangeStreamSpecV
+  iintro !> %j %m H
+  iexact H
+
+end rangestream
+
 section table
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
 variable [GoLocalContext] [go.Semantics] [go_etcd_io.etcd.client.v3.Assumptions]
@@ -469,7 +570,7 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF]
 `Compact` at their messages' wire parts and the view specs `client.etcdPutSpecV γk`, ... (the specs
 naming no member, which the client's `isKv` registers; `Txn`'s the wider `client.etcdTxnSpecVLW`, which also
 admits a leased transaction at the revocable lease mode, #90 step 2 (c), 2026-12-08), each flagged as never
-refusing (`nr`); no other method. -/
+refusing (`nr`); and (#101 item 7, 2026-12-22) the `RangeStream` stream (`etcdRangeStreamSpecV γk`); no other method. -/
 def etcdKvSvcW (γk : KVNames) (wl : Option KVWl) : GrpcSvc GF := fun name =>
   if name = go!"/etcdserverpb.KV/Put" then
     some (.unary ⟨client.putReqWire, client.putRespWire, client.etcdPutSpecVW γk wl, true⟩)
@@ -481,6 +582,9 @@ def etcdKvSvcW (γk : KVNames) (wl : Option KVWl) : GrpcSvc GF := fun name =>
     some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecVLW γk wl, true⟩)
   else if name = go!"/etcdserverpb.KV/Compact" then
     some (.unary ⟨client.compactReqWire, client.compactRespWire, client.etcdCompactSpecV γk, true⟩)
+  else if name = go!"/etcdserverpb.KV/RangeStream" then
+    some (.stream ⟨client.rangeReqWire, rangeStreamRespWire, fun _ _ => iprop(True),
+      fun _ => etcdRangeStreamDnUV γk, fun _ => etcdRangeStreamSpecV γk⟩)
   else none
 
 /-- **`etcdKvSvcW` at no workload restriction** (FIT (A) step 2, #81): the table every caller before FIT (A)
@@ -572,6 +676,16 @@ def etcdSvcOn (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
     some (.unary ⟨authRoleDeleteReqWire, authRoleDeleteRespWire, authon.etcdRoleDeleteSpecV Γ, false⟩)
   else if name = go!"/etcdserverpb.Auth/UserChangePassword" then
     some (.unary ⟨authUserChangePasswordReqWire, authUserChangePasswordRespWire, authon.etcdUserChangePasswordSpecV Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/UserGet" then
+    some (.unary ⟨authUserGetReqWire, authUserGetRespWire, authon.etcdAuthQuerySpecV authQUserGet Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/UserList" then
+    some (.unary ⟨authUserListReqWire, authUserListRespWire, authon.etcdAuthQuerySpecV authQUserList Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/RoleGet" then
+    some (.unary ⟨authRoleGetReqWire, authRoleGetRespWire, authon.etcdAuthQuerySpecV authQRoleGet Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/RoleList" then
+    some (.unary ⟨authRoleListReqWire, authRoleListRespWire, authon.etcdAuthQuerySpecV authQRoleList Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/AuthStatus" then
+    some (.unary ⟨authStatusReqWire, authStatusRespWire, authon.etcdAuthQuerySpecV authQAuthStatus Γ, false⟩)
   else none
 
 /-- **etcd's service table for the member `mid` of the cluster view `Γ`** (heap-free: every machine

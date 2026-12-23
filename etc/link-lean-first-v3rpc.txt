@@ -98,6 +98,12 @@ _Auth_UserChangePassword_Handler:
 _Auth_UserRevokeRole_Handler:
 _Auth_RoleRevokePermission_Handler:
 _Auth_RoleDelete_Handler:
+# #102 item 5: the auth queries' handlers.
+_Auth_UserGet_Handler:
+_Auth_UserList_Handler:
+_Auth_RoleGet_Handler:
+_Auth_RoleList_Handler:
+_Auth_AuthStatus_Handler:
 # Unit W-W (the gRPC stream wire): the generated stream handler of the Watch service
 # (rpc_grpc.pb.go: `srv.(WatchServer).Watch(&grpc.GenericServerStream{ServerStream: stream})`),
 # over the generic server-stream wrapper's methods (stream_interfaces.go), axioms: Goose does not
@@ -109,6 +115,8 @@ _Watch_Watch_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__S
 # (#101 item 7) the generated handler of the KV service's server-streaming `RangeStream` (rpc_grpc.pb.go:
 # `RecvMsg` of the one request, then `srv.(KVServer).RangeStream(m, &grpc.GenericServerStream{...})`)
 _KV_RangeStream_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
+# #102 Snapshot receives one request on the raw stream before calling the service.
+_Maintenance_Snapshot_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
 _Lease_LeaseKeepAlive_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
 EtcdServer__Logger: @
 EtcdServer__Backend: @

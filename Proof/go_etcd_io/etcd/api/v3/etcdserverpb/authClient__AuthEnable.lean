@@ -10,7 +10,8 @@ public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
 public import Proof.go_etcd_io.etcd.client.v3.AuthIface
-public import Proof.go_etcd_io.etcd.client.v3.InvOnce
+public import Proof.go_etcd_io.etcd.client.v3.InvRefund
+public import Proof.go_etcd_io.etcd.client.v3.AuthIfaceU
 
 @[expose] public section
 
@@ -52,13 +53,13 @@ theorem etcdserverpb.authClient.AuthEnable.wp_proof
   have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/AuthEnable" pbAuthEnableRequestT pbAuthEnableResponseT pbAuthEnableRequestT_reg pbAuthEnableResponseT_reg Spec m Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthEnableRequestT, pbAuthEnableResponseT] at hI
-  rw [show (pbAuthEnableRequest (GF := GF)).ty = etcdserverpb.AuthEnableRequest.ty from rfl,
+  rw [show (pbAuthEnableRequestU (GF := GF)).ty = etcdserverpb.AuthEnableRequest.ty from rfl,
     show (pbAuthEnableResponse (GF := GF)).ty = etcdserverpb.AuthEnableResponse.ty from rfl] at hI
-  ihave Hpre' := adminReqPre_scalar_app (GF := GF) conn addr [sm] vs _ Hsms $$ Hpre
+  ihave Hpre' := adminReqPre_scalar_app (GF := GF) [sm] vs _ Hsms $$ Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe
-    ipureintro; exact (pbAuthEnableRequest_wireLen (GF := GF) _) ▸ (by decide : wireSlack < grpcMsgMax)
+    ipureintro; exact (pbAuthEnableRequestU_wireLen (GF := GF) _) ▸ (by decide : wireSlack < grpcMsgMax)
   iintro %err ⟨Hlt, Hin', Hres⟩
   icases Hres with (⟨%Herr, %m', -, -, Hq⟩ | ⟨%Herr, #Hse⟩)
   · subst Herr

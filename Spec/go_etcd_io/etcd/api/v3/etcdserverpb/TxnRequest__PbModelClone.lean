@@ -1,6 +1,6 @@
 /-
 `(*etcdserverpb.TxnRequest).PbModelClone()` (#37 S4.3 batch E): a frozen `TxnRequest` (or nil) cloned: a new
-owned one holding its content (`txnReqOwnC`), its sub-messages frozen. Lean-first.
+owned one holding its content (`txnReqDecC`), its sub-messages frozen. Lean-first.
 -/
 module
 
@@ -29,7 +29,7 @@ abbrev TxnRequest.PbModelClone.spec : Prop :=
   {{ (i : GoInterface), RET #i;
       if l = null then ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l⌝
       else ∃ l' : Loc, ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l'⌝ ∗
-        txnReqOwnC l' t }}
+        txnReqDecC l' t }}
 
 end spec
 

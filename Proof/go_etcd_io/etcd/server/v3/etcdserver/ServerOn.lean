@@ -71,11 +71,13 @@ instance srvCM_persistent (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64)
     Persistent (srvCM (GF := GF) ρ E ai₀ c₀ x₀ L) := by
   unfold srvCM; infer_instance
 
-/-- **The server's raft environment in the auth mode `on`** (`srvEr` with `srvCM`). -/
+/-- **The server's raft environment in the auth mode `on`** (`srvEr` with `srvCM`). (#102 item 6, 2026-12-22) `keep`:
+whether the crash side keeps raft's records at the stop (`RNEnv.keep`), chosen by `NewServer` for the start it builds:
+`true` for a lent start, `false` (the default) for a start whose stop gives the stopped member's image. -/
 def srvErM (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV)
-    (id : w64) (S ST : IProp GF) : RNEnv GF :=
+    (id : w64) (S ST : IProp GF) (keep : Bool := false) : RNEnv GF :=
   ⟨srvCM ρ E ai₀ c₀ x₀, fun m => iprop(srvMsgNet ρ.raft.raft id m ∗ srvMsgNoSnap m),
-    iprop(True), ρ.rd, srvRQ ρ.rd.raft, S, ST⟩
+    iprop(True), ρ.rd, srvRQ ρ.rd.raft, S, ST, keep⟩
 
 /-- **The cluster's workload in the auth mode `on`** (`clusterWorkloadOk` with the mode's
 shapes). -/
@@ -191,7 +193,7 @@ def srvBuiltG (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     "%Hmidc" ∷ ⌜γn.id ∈ γr.raft.raft.cfg⌝ ∗
     -- (J8b, 2026-11-01) the meta reads of the backends a snapshot opens (`bootOk`'s `#HmetaSnap`)
     "#HmetaSnap" ∷ srvMetaSnap γr.raft.raft.cl γ ∗
-    "Hloop" ∷ rnLoopTok γn [] ∗ "Hsend" ∷ Er.S ∗ "Happly" ∷ rnApplyTok γn [] ∗ "Hrdone" ∷ rnWorkerStartTok γn (srvRAddr s) ∗
+    "Hloop" ∷ rnLoopTok γn [] ∗ "Hsend" ∷ Er.S ∗ "Happly" ∷ rnApplyTok γn [] ∗ "Hrdone" ∷ rnWorkerStartTok Er γn (srvRAddr s) ∗
     "#Hcci" ∷ context.isClosedchanInit ∗
     "#Hwci" ∷ waitClosecInit ∗
     "Hw" ∷ (∃ w : GoInterface, srvWAddr s ↦ w) ∗
@@ -506,9 +508,9 @@ theorem rnEnvOk_of_clusterOn (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w
     -- (2026-10-30, the repair) the cluster at the server's rule (until then, in a dynamic
     -- cluster, its decoder; and the storage's cap)
     (hdec : γw.node.rule = srvRule ρ.rd.kv.c0 γw.node.boot)
-    (id : w64) (S ST : IProp GF) (hid : γw.id = id) :
+    (id : w64) (S ST : IProp GF) (hid : γw.id = id) {keep : Bool} :
     kvInv (GF := GF) ρ.raft ρ.kv ∗ srvRaftLogInv ρ.raft ∗ clusterWorkloadOkM ρ E ⊢
-      rnEnvOk (srvErM ρ E ai₀ c₀ x₀ id S ST) γw := by
+      rnEnvOk (srvErM ρ E ai₀ c₀ x₀ id S ST keep) γw := by
   iintro ⟨#Hkv, #Hr, #Hwl⟩
   unfold rnEnvOk srvErM
   simp only
@@ -570,10 +572,10 @@ theorem rnEnvOk_of_clusterM (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w6
     -- (2026-10-30, the repair) the cluster at the server's rule (until then, in a dynamic
     -- cluster, its decoder; and the storage's cap)
     (hdec : γw.node.rule = srvRule ρ.rd.kv.c0 γw.node.boot)
-    (id : w64) (S ST : IProp GF) (hid : γw.id = id) :
+    (id : w64) (S ST : IProp GF) (hid : γw.id = id) {keep : Bool} :
     kvInv (GF := GF) ρ.raft ρ.kv ∗ srvRaftLogInv ρ.raft ∗
         clusterWorkloadOkM ρ E ⊢
-      rnEnvOk (srvErM ρ E ai₀ c₀ x₀ id S ST) γw :=
+      rnEnvOk (srvErM ρ E ai₀ c₀ x₀ id S ST keep) γw :=
   rnEnvOk_of_clusterOn ρ E ai₀ c₀ x₀ γw hraft hpre hai hai0 hdec id S ST hid
 
 /-- **The certificates' invariant in the mode `on`** (`kvCertInv_alloc`'s). -/

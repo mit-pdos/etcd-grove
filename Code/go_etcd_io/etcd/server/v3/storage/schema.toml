@@ -65,7 +65,7 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # `newMigrationStep`, schema.go's `schemaChangesForVersion`)
   "Validate", "unsafeValidate", "UnsafeDetectSchemaVersion", "UnsafeReadStorageVersion",
   # (#85, 2026-12-04) the version handler's `StorageVersion`'s call: the read lock around it
-  "DetectSchemaVersion",
+  "DetectSchemaVersion", "ReadStorageVersion",
   "localBinaryVersion", "newPlan", "trimToMinor", "newMigrationStep", "schemaChangesForVersion",
   # (b1-schema, 2026-12-04) the two methods `newMigrationStep` calls on `schemaChanges`' values
   # (changes.go), with their bodies, for `schema.Validate`'s proof
@@ -86,6 +86,7 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # encoding/json model's `Marshal` (dispatching to membership's generated `Member.JSONModelMarshalPtr`)
   # and the backend's batch-tx specs instead of a trust-boundary axiom
   "membershipBackend.MustSaveMemberToBackend",
+  "membershipBackend.TrimMembershipFromBackend",
   # (mrm-noax, 2026-12-05) the member backend's read (membership.go: `MustReadMembersFromBackend`,
   # `readMembersFromBackend`; member.go: `UnsafeReadMembers`, `mustParseMemberIDFromBytes`), with bodies: proved
   # over the backend's read-tx specs, snapshotmeta's `ReadMembers` and the encoding/json model's decode of a

@@ -29,7 +29,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchu
 
 /-- The revocable registration also accepts a log prefix and orders its reply after that prefix. -/
 def catchupGrant (E : apply.AEnv GF) (ρ : ReqNames) :
-    GrpcSpec (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse :=
+    GrpcSpec (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse :=
   fun req Φ => iprop(leaseRightPre ρ.kv
     (etcdLeaseGrantSpecLive (EM := v3rpc.etcdModelOfServer E ρ.rd false) (mvcc.api.mvccLeases E.γ))
     req Φ ∨ etcd_dist.leaseGrantBarrierV (mvcc.api.mvccLeases E.γ) ρ.kv req Φ)
