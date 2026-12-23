@@ -46,6 +46,7 @@ structure Sent [GooseExts] (D : Data) (T size : Nat) (ver : List w8)
   align : size % 4096 = 0
   count : sint.Z sent = (payload xs).length
   bound : (payload xs).length ≤ size
+  advertised : ∀ y ys, xs = y :: ys → (y.blob.length : Int) + sint.Z y.remainingBytes = size
   exactAtEnd : size ≤ (payload xs).length → image D T (payload xs)
   wire : delivered xs = xs.map some
   version : ∀ x ∈ xs, x.version = ver
@@ -55,7 +56,7 @@ variable [GooseExts]
 theorem Sent.start (D : Data) (T size : Nat) (ver : List w8) (total : w64)
     (ht : sint.Z total = size) (ha : size % 4096 = 0) (hs : 0 < size) :
     Sent D T size ver total (W64 0) [] := by
-  refine ⟨ht, ha, by decide, Nat.zero_le _, ?_, rfl, ?_⟩
+  refine ⟨ht, ha, by decide, Nat.zero_le _, by simp, ?_, rfl, ?_⟩
   · intro h; change size ≤ 0 at h; omega
   · simp
 
@@ -75,8 +76,21 @@ theorem Sent.push {D : Data} {T size : Nat} {ver : List w8} {total sent : w64}
   intro left y
   obtain ⟨hc, hl, -⟩ := sent_step D T size (payload xs) ys total sent n s.measured s.count hn hle hi
   have he : payload (xs ++ [y]) = payload xs ++ ys := by simp [payload, y, frame]
-  refine ⟨⟨s.measured, s.align, he.symm ▸ hc, ?_, ?_, ?_, ?_⟩, by rw [he]; exact hl⟩
+  refine ⟨⟨s.measured, s.align, he.symm ▸ hc, ?_, ?_, ?_, ?_, ?_⟩, by rw [he]; exact hl⟩
   · rw [he, List.length_append]; exact hle
+  · intro z zs hz
+    cases xs with
+    | nil =>
+      simp only [List.nil_append, List.cons.injEq] at hz
+      rw [← hz.1]
+      change (ys.length : Int) + sint.Z (total - (sent + n)) = size
+      change (payload []).length + ys.length ≤ size at hle
+      rw [hl]
+      simp [payload] at hle ⊢
+      omega
+    | cons a tail =>
+      obtain ⟨rfl, -⟩ := List.cons.inj hz
+      exact s.advertised _ _ rfl
   · rw [he, List.length_append]; exact hi
   · have hy : snapshotRespDecodeC (snapshotRespEnc y) = some y :=
       (snapshotChunk_wire cid mid term leader left ys ver hb hv (by omega)).2
@@ -142,3 +156,43 @@ theorem Sent.finish {D : Data} {T size : Nat} {ver : List w8} {total sent : w64}
     · rw [hm, List.take_left]
       exact s.exactAtEnd (by omega)
     · rw [hm, List.take_left, List.drop_left]
+
+/-- Before the trailer the client can write any decoded data frame without
+knowing the rest of the database. Even the last such frame leaves 32 bytes
+outstanding on the client pipe. -/
+theorem Sent.data_offer {D : Data} {T size : Nat} {ver : List w8} {total sent : w64}
+    {xs : List SnapshotRespC} {y : SnapshotRespC} (s : Sent D T size ver total sent (xs ++ [y]))
+    (digest : List w8 → List w8) :
+    io.PipeExact.offered (size + 32) (RestoreInput D T digest) (payload xs ++ y.blob) := by
+  have h := s.bound
+  rw [show payload (xs ++ [y]) = payload xs ++ y.blob by simp [payload]] at h
+  exact ⟨by omega, by intro; omega⟩
+
+/-- At successful stream completion, dispense with both the decoder and
+the server's frame list. This is the promise passed to the client pipe on
+the final save, with exactly the concatenation of the received Blobs. -/
+theorem Sent.complete_offer {D : Data} {T size : Nat} {ver : List w8} {total sent : w64}
+    {xs : List SnapshotRespC} (s : Sent D T size ver total sent xs)
+    (hdone : sint.Z (total - sent) ≤ 0)
+    (cid mid term leader : w64) (digest : List w8 → List w8)
+    (hsize : ∀ bs, (digest bs).length = 32)
+    (hv : models_lab.pbcodec.utf8Valid ver = true)
+    (hfit : 72 + 32 * 1024 + EtcdPb.lenSize ver < 2 ^ 63)
+    (received : List SnapshotRespC) (last : SnapshotRespC)
+    (hr : delivered (xs ++ [frame cid mid term leader (W64 0) (digest (payload xs)) ver]) =
+      (received ++ [last]).map some) :
+    (payload received ++ last.blob).length = size + 32 ∧
+      io.PipeExact.offered (size + 32) (RestoreInput D T digest) (payload received ++ last.blob) := by
+  obtain ⟨hw, -, hi⟩ := s.finish hdone cid mid term leader digest hsize hv hfit
+  have eq := congrArg (List.filterMap id) (hw.symm.trans hr)
+  simp only [List.filterMap_map, Function.id_comp, List.filterMap_some] at eq
+  have ht := s.measured
+  have hc := s.count
+  have hb := s.bound
+  have he : (payload xs).length = size := by word
+  rw [← show payload (received ++ [last]) = payload received ++ last.blob by simp [payload], ← eq]
+  have hl : (payload (xs ++ [frame cid mid term leader (W64 0) (digest (payload xs)) ver])).length =
+      size + 32 := by
+    rw [show payload (xs ++ [frame cid mid term leader (W64 0) (digest (payload xs)) ver]) =
+      payload xs ++ digest (payload xs) by simp [payload, frame], List.length_append, hsize, he]
+  exact ⟨hl, Nat.le_of_eq hl, fun _ => hi⟩
