@@ -56,14 +56,14 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
     isplitl []
     · ipureintro; exact ⟨Hp.1, Hp.2.1⟩
     isplitl []
-    · iapply (isGrpcRpcsMd_on_any (Req := pbPutRequest) (Rep := pbPutResponse) go!"/etcdserverpb.KV/Put" Γ hauth (fun _ => etcdPutSpecVOn (GF := GF) Γ) false
+    · iapply (isGrpcRpcsMd_on_any (Req := pbPutRequestU) (Rep := pbPutResponse) go!"/etcdserverpb.KV/Put" Γ hauth (fun _ => etcdPutSpecVOn (GF := GF) Γ) false
         (fun mid => by unfold etcdSvcOn; rw [if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl []
     · iapply kvReqPre_box
       imodintro
       inext
-      iapply (attemptPre_any (Req := pbPutRequest) (Rep := pbPutResponse) Γ conn om ms (fun _ => etcdPutSpecVOn (GF := GF) Γ)
+      iapply (attemptPre_any (Req := pbPutRequestU) (Rep := pbPutResponse) Γ conn om ms (fun _ => etcdPutSpecVOn (GF := GF) Γ)
         (fun _ => etcdPutSpecVOn_mono Γ) (putWireOf (opPutModel key val gs))
         (fun (r : PutRespM) => iprop(∃ σ : KVState, Q σ ∗
       ⌜r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧

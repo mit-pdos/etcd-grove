@@ -22,7 +22,7 @@ protobuf instances (`etcdserverpb/PbLease*Request.lean`), with the bridge `Codec
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcCodec
-public import Proof.go_etcd_io.etcd.client.v3.PerTypeLease
+public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseGrantRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseRevokeRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseTimeToLiveRequest

@@ -26,18 +26,20 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`s.UserGet(ctx, r)`** for the request `r` holding the name `name` (`apply.authUserGetIs`, what the apply package's request model records of it): `raftRequest` on the request
+/-- **`s.UserGet(ctx, r)`** for the request `r` holding the name `name` (what the apply package's request model records of it): `raftRequest` on the request
 `irrUserGet name` (`&pb.InternalRaftRequest{AuthUserGet: r}`), taken as the contract `authRaftOk` for the
 response type `*pb.AuthUserGetResponse` (`AuthEntry.lean`: the proposal path is proved for the KV requests
 only, `reqPropOk`), over the caller's `P` answering `Q`; the outcome `authEntryOut`: the applied
 response (typed) with `Q resp nil`, or `nil` and the error with `Q null err`. The admin check of
 this request is the apply layer's (`apply.adminPass`, for the header's principal).
-Its own `unknownFields` read-only (`apply.ufRoIs`; F1's fix, 2026-12-06, `notes/specs-only/ledger.md`: `proto.MarshalIRR` copies them when the request is proposed; its nested messages' are its predicate's). -/
+The request is the codec's frozen message (`EtcdPb.authUserGetReqRoC`, 2026-12-23, #91): its hidden cells are in
+protobuf's invariant, which `proto.MarshalIRR` needs, since `Marshal` writes the size cache. -/
 abbrev EtcdServer.UserGet.spec : Prop :=
   ∀ (s : Loc) (ctx : GoInterfaceOk) (r : Loc) (name : GoString) (P : IProp GF)
     (Q : Loc → GoInterface → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.authUserGetIs r name ∗
-      apply.ufRoIs etcdserverpb.AuthUserGetRequest r ∗ P ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      (∃ c, EtcdPb.authUserGetReqRoC r c ∗
+        ⌜c.name = name⌝) ∗ P ∗
       authRaftOk s ctx (irrUserGet name) etcdserverpb.AuthUserGetResponse.ty P Q }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"UserGet"))
       (Val #(GoInterface.ok ctx))) (Val #r))

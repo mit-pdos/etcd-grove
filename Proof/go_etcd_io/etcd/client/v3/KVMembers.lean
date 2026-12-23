@@ -185,9 +185,9 @@ call on the `*kv`'s connection `conn` with a context of outgoing metadata `om` m
 with the caller's error outcome `Ψr` (k8s 7e-1; none by default), a put's with `Ψp` (kvscw, #84,
 2026-12-06; none by default). -/
 def doRunGen (api conn : Loc) (addr : List GoString) (om : GrpcMd) (o : OpFull)
-    (Sp : GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse) (Qp : PutRespM → IProp GF)
+    (Sp : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse) (Qp : PutRespM → IProp GF)
     (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) (Qr : RangeRespM → IProp GF)
-    (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse)
+    (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse)
     (Qd : DelRespM → IProp GF) (Ψr : GoString → IProp GF := fun _ => iprop(True))
     (Ψp : GoString → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop((⌜o.t = W64 1⌝ ∗ sortNamesIf o.base.sortSet ∗
@@ -204,7 +204,7 @@ item 8, 2026-12-21; `txn.Commit.specG`'s, the request `op.toTxnRequest()` of the
 wire transaction `txnWireOf W` (`kvReqPre`, as a put's), with its answer `Qt` and error outcome `Ψt`; the request
 fits a gRPC message and protobuf-go's recursion limit. -/
 def doRunTxnGen (api conn : Loc) (addr : List GoString) (om : GrpcMd) (W : TxnModel)
-    (St : GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse) (Qt : TxnRespM → IProp GF)
+    (St : GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse) (Qt : TxnRespM → IProp GF)
     (Ψt : GoString → IProp GF) : IProp GF :=
   iprop(isGrpcRpcsMd addr go!"/etcdserverpb.KV/Txn" St ∗
     kvReqPre api addr (attemptPre conn om St (txnWireOf W) Qt Ψt) ∗
@@ -222,11 +222,11 @@ nil), an error with the caller's error outcome `Ψt` or the context's (`txn.Comm
 abbrev kv.Do.specG : Prop :=
     ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
       (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull)
-      (Sp : GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse) (Qp : PutRespM → IProp GF)
+      (Sp : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse) (Qp : PutRespM → IProp GF)
       (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) (Qr : RangeRespM → IProp GF)
-      (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse)
+      (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse)
       (Qd : DelRespM → IProp GF) (Ψr Ψp : GoString → IProp GF)
-      (St : GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse) (Qt : TxnRespM → IProp GF)
+      (St : GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse) (Qt : TxnRespM → IProp GF)
       (Ψt : GoString → IProp GF) (W : TxnModel),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
         metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ opFullAt opv o ∗
@@ -253,7 +253,7 @@ or the context's error (`ctxErrIs`: its message a context message, no handler's)
 abbrev kv.Put.specG : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
     (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
-    (gs : List (OpFull → OpFull)) (Sp : GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse)
+    (gs : List (OpFull → OpFull)) (Sp : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse)
     (Qp : PutRespM → IProp GF) (Ψp : GoString → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
       metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl gs ∗
@@ -299,7 +299,7 @@ abbrev kv.Delete.specG : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
     (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull))
-    (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse)
+    (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse)
     (Qd : DelRespM → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
       metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl gs ∗
@@ -322,7 +322,7 @@ description, as `kv.Get.specG`'s), or is the context's (`ctxErrIs`). -/
 abbrev txn.Commit.specG : Prop :=
     ∀ (tp api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
       (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
-      (b : TxnBuild) (Spec : GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse)
+      (b : TxnBuild) (Spec : GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse)
       (Q : TxnRespM → IProp GF) (Ψe : GoString → IProp GF),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt tp addr ci cd b ∗
         metadata.outMD ci om ∗
@@ -344,7 +344,7 @@ delivered more than once): `compactCallOut Qc` (the error through `ContextError`
 abbrev kv.Compact.specG : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
     (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (rev : w64)
-    (Sc : GrpcSpecMd (GF := GF) pbCompactionRequest pbCompactionResponse)
+    (Sc : GrpcSpecMd (GF := GF) pbCompactionRequestU pbCompactionResponse)
     (Qc : CompactRespM → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
       metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗

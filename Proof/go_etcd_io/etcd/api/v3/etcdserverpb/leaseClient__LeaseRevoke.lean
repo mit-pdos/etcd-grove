@@ -10,6 +10,7 @@ public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
 public import Proof.go_etcd_io.etcd.client.v3.LeaseIface
+public import Proof.go_etcd_io.etcd.client.v3.LeaseIfaceU
 
 @[expose] public section
 
@@ -51,20 +52,20 @@ theorem leaseClient.LeaseRevoke.wp_proof
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
-  imod pbLeaseRevokeRequest_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
+  imod pbLeaseRevokeRequestU_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
   ihave Hblank := pbLeaseRevokeResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Lease/LeaseRevoke" pbLeaseRevokeRequestT
     pbLeaseRevokeResponseT pbLeaseRevokeRequestT_reg pbLeaseRevokeResponseT_reg Spec req.ID' Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
   simp only [pbLeaseRevokeRequestT, pbLeaseRevokeResponseT] at hI
-  rw [show (pbLeaseRevokeRequest (GF := GF)).ty = etcdserverpb.LeaseRevokeRequest.ty from rfl,
+  rw [show (pbLeaseRevokeRequestU (GF := GF)).ty = etcdserverpb.LeaseRevokeRequest.ty from rfl,
     show (pbLeaseRevokeResponse (GF := GF)).ty = etcdserverpb.LeaseRevokeResponse.ty from rfl] at hI
   ihave Hpre' := reqPre_box conn _ addr ([sm] ++ vs) _ $$ Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe
-    ipureintro; exact (pbLeaseRevokeRequest_wireLen (GF := GF) _) ▸ (by decide : wireSlack < grpcMsgMax)
+    ipureintro; exact (pbLeaseRevokeRequestU_wireLen (GF := GF) _) ▸ (by decide : wireSlack < grpcMsgMax)
   iintro %err ⟨Hlt, Hin', Hres⟩
-  ihave Hin' := pbLeaseRevokeRequest_send_own inp _ $$ Hin'
+  ihave Hin' := pbLeaseRevokeRequestU_send_own inp _ $$ Hin'
   icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, -⟩)
   · subst Herr
     imod pbLeaseRevokeResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm

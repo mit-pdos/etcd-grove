@@ -92,7 +92,7 @@ theorem isGrpcRpcsMd_oneW [π : NetProtoGS] {Req Rep : ProtoMsg GF} (ep name : G
 /-- `Lease/LeaseGrant`'s entry in an auth-on view, revocable mode. -/
 theorem etcdSvcOn_leaseGrantW (Γ : DistView) (mid : w64) (hlm : Γ.kv.lm = .revocable) :
     etcdSvcOn (GF := GF) Γ mid go!"/etcdserverpb.Lease/LeaseGrant" =
-      some (.unary ⟨(pbLeaseGrantRequest (GF := GF)).wire, (pbLeaseGrantResponse (GF := GF)).wire,
+      some (.unary ⟨(pbLeaseGrantRequestU (GF := GF)).wire, (pbLeaseGrantResponse (GF := GF)).wire,
         etcdLeaseGrantSpecVOn (GF := GF) Γ mid, false⟩) := by
   unfold etcdSvcOn
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl, if_pos hlm]
@@ -101,7 +101,7 @@ theorem etcdSvcOn_leaseGrantW (Γ : DistView) (mid : w64) (hlm : Γ.kv.lm = .rev
 /-- `Lease/LeaseRevoke`'s entry in an auth-on view, revocable mode. -/
 theorem etcdSvcOn_leaseRevokeW (Γ : DistView) (mid : w64) (hlm : Γ.kv.lm = .revocable) :
     etcdSvcOn (GF := GF) Γ mid go!"/etcdserverpb.Lease/LeaseRevoke" =
-      some (.unary ⟨(pbLeaseRevokeRequest (GF := GF)).wire, (pbLeaseRevokeResponse (GF := GF)).wire,
+      some (.unary ⟨(pbLeaseRevokeRequestU (GF := GF)).wire, (pbLeaseRevokeResponse (GF := GF)).wire,
         etcdLeaseRevokeSpecVOn (GF := GF) Γ mid, false⟩) := by
   unfold etcdSvcOn
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide),

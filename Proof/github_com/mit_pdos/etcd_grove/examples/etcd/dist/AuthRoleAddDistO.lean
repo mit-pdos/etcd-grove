@@ -50,12 +50,12 @@ theorem Auth_RoleAdd_dist.wp_proofO (wp_RoleAdd : authClient.RoleAdd.spec (GF :=
   · iframe Hlt Hobj Hom Hctx Hce
     (try iframe Pc)
     isplitl []
-    · iapply (isGrpcRpcsMd_on_any (Req := pbAuthRoleAddRequest) (Rep := pbAuthRoleAddResponse)
+    · iapply (isGrpcRpcsMd_on_any (Req := pbAuthRoleAddRequestU) (Rep := pbAuthRoleAddResponse)
         go!"/etcdserverpb.Auth/RoleAdd" Γ hauth (fun _ => etcdRoleAddSpecV (GF := GF) Γ) false
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl [Hau]
-    · iapply (adminPre_of_au (Req := pbAuthRoleAddRequest) (Rep := pbAuthRoleAddResponse) Γ conn (principalOf cfg) om ms
+    · iapply (adminPre_of_au (Req := pbAuthRoleAddRequestU) (Rep := pbAuthRoleAddResponse) Γ conn (principalOf cfg) om ms
         (etcdRoleAddSpecV (GF := GF) Γ) (etcdRoleAddSpecV_mono Γ) name
         (fun (_ : Unit) => iprop(|={⊤}=> adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) (irrRoleAdd name) Q L₀))
         (fun (_ : Unit) => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) (irrRoleAdd name) Q L₀))
