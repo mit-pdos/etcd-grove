@@ -67016,3 +67016,43 @@ and partial names, and error-free filesystem calls. The two stream model
 lookups are explicit parameters. No registry or workload has changed.
 The length test and a zero final remaining count together imply an accepted
 restore input. The length test alone cannot certify the last response.
+
+### 2026-12-23, #102 item 2, saveWALAndSnap in offline restore
+
+Proved the translated method for a single new voter with peer URLs and
+at most one MiB of encoded member data, error-free filesystem calls and
+fresh WAL and temporary directory names. The offline Create rule starts
+with the empty directory CreateDirAll just created. The ordinary server
+rule expects that directory to be absent, so the proof uses the owned
+file directly while the restore process is its only writer.
+
+The two loops produce the member JSON and AddNode entry. The entry,
+hard state and snapshot fit in the initial segment. The successful
+postcondition gives the rewritten membership, the returned hard state
+at term and commit one and the exact synced contents of the first
+segment after both deferred closes. The parent directory names the
+replacement directory and its first file names the same inode that
+owns those bytes. The unused suffix of the 64 MB segment is zero.
+This does not prove restart or a crash during restore. The server WAL
+specification is unchanged.
+
+The restore proof now keeps the parent call permission separate from
+the database across copy, trim and offline reopen. This lets WAL creation
+take the whole permission even for sibling snap and wal directories.
+After WAL close, the named inode has the layout read by recovery. Its
+records at snapshot (1,1) give the same hard state as the one returned
+to the caller. The two getters supply the arguments to updateCIndex.
+This covers the one-voter case with a member encoding up to 1 MiB,
+fresh names, successful filesystem operations and no revision bump.
+It does not yet cover the outer Restore method or crashes during restore.
+
+The nested weakest preconditions in RestoreBodyLinked connect saveDB,
+saveWALAndSnap and the getter-fed updateCIndex. A saveDB error stops
+the sequence. Success yields exact Key history, index and term (1,1),
+a named WAL, and a separate permission share for reading it. The
+database can carry the same logical MVCC image. RestoreFreshBodyLinked
+starts from an existing data directory without a member entry. The
+source and output can use the same filesystem call key. After opening
+the source, copyAndVerifyDB uses that permission to create both missing
+directories with one call. The new member directory supplies the two
+fresh WAL names. The outer directory check is a separate obligation.

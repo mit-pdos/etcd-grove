@@ -1,6 +1,8 @@
 /- Copy a complete saved image into a new restore directory with the
 integrity check enabled. -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.OfflineFile
+public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.CopiedDB
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.v3Manager__outDbPath
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.hasChecksum
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotRewindLinked
@@ -26,7 +28,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 variable [go_etcd_io.etcd.etcdutl.v3.snapshot.Assumptions]
 variable [go.BasicIntoValInj] [ExtSemantics Fs.fsExt] [FsSemOk] [HasExt Fs.fsExt]
 
-theorem v3Manager.copyAndVerifyDB.wp_proof
+section copy
+variable
     (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
     (wp_CreateDirAll : fileutil.CreateDirAll.specNE (GF := GF) (hG := hG))
     (s lg : Loc) (d b parent name : GoString) (R : Roots) (j i jp : Ino) (qd qc qp : Qp)
@@ -44,7 +47,26 @@ theorem v3Manager.copyAndVerifyDB.wp_proof
       {{ (h : GoInterfaceOk), RET #(GoInterface.ok h);
           ⌜go.typeSetContains h.ty _root_.Perennial.syscall.Conn.ty = false ∧
             go.typeSetContains h.ty _root_.Perennial.io.ReaderFrom.ty = false⌝ ∗
-          hashState h [] ∗ hashWrite h hashState ∗ hashSum h hashState digest }}) :
+          hashState h [] ∗ hashWrite h hashState ∗ hashSum h hashState digest }})
+
+/-- Directory creation happens after the source descriptor is open.
+It can reuse the source call permission and discover a new parent inode.
+Q keeps the sibling names tied to that inode across the database copy. -/
+def createSpec (lg : Loc) (R : Roots) (d parent name : GoString) (qc : Qp)
+    (P : IProp GF) (Q : Ino → IProp GF) : Prop :=
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+     zapLoggerOk lg ∗ osInv ∗ osSharedInv R ∗ osAboveInv ∗
+     osCallPerm (callKey R d) qc ∗ P }}
+    (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.CreateDirAll)) (Val #lg))
+      (Val #(child parent name)))
+  {{ RET #interface.nil; ∃ (jp : Ino) (qp : Qp), restoreDirReady R jp parent name qp ∗ Q jp }}
+
+section create
+variable (P : IProp GF) (Q : Ino → IProp GF)
+  (hcreate : createSpec lg R d parent name qc P Q)
+include wp_Join hb hi hlen hne hdb hsnap him hcmp hNew hcreate
+
+private theorem v3Manager.copyAndVerifyDB.wp_proofPaths :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot ∗
      s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
      s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗
@@ -52,17 +74,18 @@ theorem v3Manager.copyAndVerifyDB.wp_proof
      osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) qc ∗
      osNames j (.only [b]) (DFrac.own 1) ht ∗
      osMeta i (DFrac.own 1) m.synced ∗ osBytes i 0 (DFrac.own 1) (file.map durB) ∗
-     osPathS R parent (DFrac.own qp) jp ∗ osCallPerm (callKey R parent) 1 ∗
-     osNames jp (.only [name]) (DFrac.own 1) hp }}
+     P }}
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"copyAndVerifyDB")) (Val #()))
   {{ (err : GoInterface), RET #err;
       ⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗
        s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
-       s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗ ∃ (dir ino : Ino) (e : Qp) (dd : NamesH),
-       osPathS R (child parent name) (DFrac.own e) dir ∗ osCallPerm (callKey R (child parent name)) 1 ∗
+       s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗
+       osInv ∗ osSharedInv R ∗ ∃ (jp : Ino), Q jp ∗ ∃ (dir ino : Ino) (e a : Qp) (dd : NamesH),
+       osPathS R parent (DFrac.own a) jp ∗ osCallPerm (callKey R parent) 1 ∗
+       osPathS R (child parent name) (DFrac.own e) dir ∗
        osNames dir (.only [go!"db"]) (DFrac.own 1) dd ∗
        ⌜dd.cur !! go!"db" = some (.file ino)⌝ ∗ bbolt.fileHoldsM ino D) }} := by
-  wp_start as ⟨Hlog, Hpath, Hsnap, Hskip, #Hlg, #Hi, #Hsi, #Ha, HT, Hd, Hc, Hn, Hm, Hb, Hp, Hpc, Hpn⟩
+  wp_start as ⟨Hlog, Hpath, Hsnap, Hskip, #Hlg, #Hi, #Hsi, #Ha, HT, Hd, Hc, Hn, Hm, Hb, HP⟩
   ihave #Hos : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
   · iPkgInit
   wp_auto
@@ -90,11 +113,11 @@ theorem v3Manager.copyAndVerifyDB.wp_proof
   try wp_auto
   wp_apply Hrewind as ⟨Hsrc, Hso⟩
   try wp_auto
-  wp_apply wp_createRestoreDirectoryNE wp_CreateDirAll lg R jp parent name qp hp hname hsnap hfresh hne hparent hd htouch
-    $$ [Hp Hpc Hpn] as Hdir
-  · iframe Hlg Hi Hsi Ha Hp Hpc Hpn
+  unfold createSpec at hcreate
+  wp_apply hcreate $$ [HP Hc] as ⟨%jp, %qp, Hdir, HQ⟩
+  · iframe Hlg Hi Hsi Ha Hc HP
   iunfold restoreDirReady at Hdir
-  icases Hdir with ⟨%dir, %hpar, %hdir, %hx, %e, %a, %b', %stamp, %hdirOk, -, -, -, -, Hdir, Hcall, Hempty⟩
+  icases Hdir with ⟨%dir, %hpar, %hdir, %hx, %e, %a, %b', %stamp, %hdirOk, -, Hparent, -, -, Hdir, Hcall, Hempty⟩
   try wp_auto
   icases osPathS_cleanAbs_keep R _ _ dir $$ Hdir with ⟨Hdir, %hc⟩
   wp_apply v3Manager.outDbPath.wp_proof wp_Join s (child parent name) hc hsnap $$ [$Hpkg $Hsnap] as Hsnap
@@ -180,8 +203,14 @@ theorem v3Manager.copyAndVerifyDB.wp_proof
   isplitr
   · ipureintro; rfl
   iframe Hlog Hpath Hsnap Hskip
-  iexists dir, ino, e, dd
-  iframe Hdir Hcall Hdd Hfile
+  -- The child and its parent use the same root key. Return the whole call
+  -- permission here so the caller can decide how much to lend the backend.
+  icases osCallPerm_unchild R parent name _ jp 1 $$ Hparent Hcall with ⟨Hparent, Hcall⟩
+  iframe Hi Hsi
+  iexists jp
+  iframe HQ
+  iexists dir, ino, e, a, dd
+  iframe Hparent Hcall Hdir Hdd Hfile
   ipureintro; exact hnameok
   all_goals
     first
@@ -220,4 +249,145 @@ theorem v3Manager.copyAndVerifyDB.wp_proof
     ileft
     ipureintro; exact herr
 
+include htouch in
+/-- Keep the parent path and its full permission available for creating
+the WAL directory. The database file borrows that permission when opened. -/
+theorem v3Manager.copyAndVerifyDB.wp_withDirectory :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot ∗
+     s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
+     s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗
+     zapLoggerOk lg ∗ osInv ∗ osSharedInv R ∗ osAboveInv ∗ ⧖ T ∗
+     osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) qc ∗
+     osNames j (.only [b]) (DFrac.own 1) ht ∗
+     osMeta i (DFrac.own 1) m.synced ∗ osBytes i 0 (DFrac.own 1) (file.map durB) ∗
+     P }}
+    (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"copyAndVerifyDB")) (Val #()))
+  {{ (err : GoInterface), RET #err;
+      ⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗
+       s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
+       s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗
+       ⌜filepath.CleanAbs (child parent name)⌝ ∗
+       ∃ jp : Ino, Q jp ∗ ∃ a : Qp, osPathS R parent (DFrac.own a) jp ∗ osCallPerm (callKey R parent) 1 ∗
+         loanFile R parent (child (child parent name) go!"db") D) }} := by
+  iintro %Φ Hpre HΦ
+  wp_apply (v3Manager.copyAndVerifyDB.wp_proofPaths wp_Join s lg d b parent name R j i
+    qd qc ht m file hb hi hlen hne hdb hsnap D T digest
+    him hashState hcmp hNew P Q hcreate) $$ Hpre as %err Hpost
+  iapply HΦ
+  icases Hpost with (%he | ⟨%he, Hlog, Hpath, Hsnap, Hskip, #Hi, #Hsi, %jp, HQ, %dir, %ino, %e, %a, %dd,
+    Hparent, Hcall, Hdir, Hdd, %hino, Hfile⟩)
+  · ileft; ipureintro; exact he
+  iright
+  iframe Hlog Hpath Hsnap Hskip
+  isplitr
+  · ipureintro; exact he
+  icases osPathS_cleanAbs_keep R _ _ dir $$ Hdir with ⟨Hdir, %hc⟩
+  icases osPathS_callKey R parent _ jp $$ Hparent with ⟨Hparent, %hk⟩
+  isplitr
+  · ipureintro; exact hc
+  iexists jp
+  iframe HQ
+  iexists a
+  iframe Hparent Hcall
+  iunfold loanFile
+  iexists child parent name, go!"db", DFrac.own e, dir, dd
+  iframe Hi Hsi Hdir Hdd
+  isplitr
+  · ipureintro; exact ⟨rfl, by decide, dbPathFits _ htouch, hk name⟩
+  iunfold bbolt.nameHolds
+  ileft
+  iexists ino
+  iframe Hfile
+  ipureintro; exact hino
+
+
+end create
+
+include wp_CreateDirAll hname hsnap hfresh hne hparent hd htouch in
+omit [go_etcd_io.etcd.etcdutl.v3.snapshot.Assumptions] in
+theorem createPrepared : createSpec (GF := GF) lg R d parent name qc
+    (iprop(osPathS R parent (DFrac.own qp) jp ∗ osCallPerm (callKey R parent) 1 ∗
+       osNames jp (.only [name]) (DFrac.own 1) hp)) (fun k => iprop(⌜k = jp⌝)) := by
+  unfold createSpec
+  iintro %Φ ⟨#Hpkg, #Hlg, #Hi, #Hsi, #Ha, -, Hp, Hpc, Hpn⟩ HΦ
+  wp_apply wp_createRestoreDirectoryNE wp_CreateDirAll lg R jp parent name qp hp hname hsnap hfresh hne hparent hd htouch
+    $$ [Hp Hpc Hpn] as Hdir
+  · iframe; iframe #
+  iapply HΦ
+  iexists jp, qp
+  iframe Hdir
+  ipureintro; rfl
+
+include wp_Join wp_CreateDirAll hb hi hlen hne hdb hname hsnap hfresh hparent hd htouch him hcmp hNew
+
+/-- Keep the parent path and its full permission available for creating
+the WAL directory. The database file borrows that permission when opened. -/
+theorem v3Manager.copyAndVerifyDB.wp_proofKeepParent :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot ∗
+     s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
+     s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗
+     zapLoggerOk lg ∗ osInv ∗ osSharedInv R ∗ osAboveInv ∗ ⧖ T ∗
+     osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) qc ∗
+     osNames j (.only [b]) (DFrac.own 1) ht ∗
+     osMeta i (DFrac.own 1) m.synced ∗ osBytes i 0 (DFrac.own 1) (file.map durB) ∗
+     osPathS R parent (DFrac.own qp) jp ∗ osCallPerm (callKey R parent) 1 ∗
+     osNames jp (.only [name]) (DFrac.own 1) hp }}
+    (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"copyAndVerifyDB")) (Val #()))
+  {{ (err : GoInterface), RET #err;
+      ⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗
+       s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
+       s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗
+       ⌜filepath.CleanAbs (child parent name)⌝ ∗
+       ∃ a : Qp, osPathS R parent (DFrac.own a) jp ∗ osCallPerm (callKey R parent) 1 ∗
+         loanFile R parent (child (child parent name) go!"db") D) }} := by
+  iintro %Φ Hpre HΦ
+  wp_apply (v3Manager.copyAndVerifyDB.wp_withDirectory wp_Join s lg d b parent name R j i
+    qd qc ht m file hb hi hlen hne hdb hsnap htouch D T digest him hashState hcmp hNew _ _
+    (createPrepared wp_CreateDirAll lg d parent name R jp qc qp hp hne hname hsnap hfresh hparent hd htouch)) $$ Hpre as %err Hpost
+  iapply HΦ
+  icases Hpost with (Hbad | ⟨%he, Hlog, Hpath, Hsnap, Hskip, %hc, %k, %hk, Hrest⟩)
+  · ileft; iexact Hbad
+  subst k
+  iright
+  iframe %he Hlog Hpath Hsnap Hskip %hc Hrest
+
+/-- The original interface returns the call permission on the child. -/
+theorem v3Manager.copyAndVerifyDB.wp_proof :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot ∗
+     s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
+     s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗
+     zapLoggerOk lg ∗ osInv ∗ osSharedInv R ∗ osAboveInv ∗ ⧖ T ∗
+     osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) qc ∗
+     osNames j (.only [b]) (DFrac.own 1) ht ∗
+     osMeta i (DFrac.own 1) m.synced ∗ osBytes i 0 (DFrac.own 1) (file.map durB) ∗
+     osPathS R parent (DFrac.own qp) jp ∗ osCallPerm (callKey R parent) 1 ∗
+     osNames jp (.only [name]) (DFrac.own 1) hp }}
+    (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"copyAndVerifyDB")) (Val #()))
+  {{ (err : GoInterface), RET #err;
+      ⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗
+       s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
+       s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗
+       ∃ (dir ino : Ino) (e : Qp) (dd : NamesH),
+       osPathS R (child parent name) (DFrac.own e) dir ∗ osCallPerm (callKey R (child parent name)) 1 ∗
+       osNames dir (.only [go!"db"]) (DFrac.own 1) dd ∗
+       ⌜dd.cur !! go!"db" = some (.file ino)⌝ ∗ bbolt.fileHoldsM ino D) }} := by
+  iintro %Φ Hpre HΦ
+  wp_apply (v3Manager.copyAndVerifyDB.wp_proofPaths wp_Join s lg d b parent name R j i
+    qd qc ht m file hb hi hlen hne hdb hsnap D T digest him hashState hcmp hNew _ _
+    (createPrepared wp_CreateDirAll lg d parent name R jp qc qp hp hne hname hsnap hfresh hparent hd htouch)) $$ Hpre as %err Hpost
+  iapply HΦ
+  icases Hpost with (%he | ⟨%he, Hlog, Hpath, Hsnap, Hskip, #Hi, #Hsi, %k, %hk, %dir, %ino, %e, %a, %dd,
+    Hparent, Hcall, Hdir, Hdd, %hino, Hfile⟩)
+  · ileft; ipureintro; exact he
+  iright
+  iframe Hlog Hpath Hsnap Hskip
+  isplitr
+  · ipureintro; exact he
+  subst k
+  icases osCallPerm_child R parent name _ jp 1 $$ Hparent Hcall with ⟨-, Hcall⟩
+  iexists dir, ino, e, dd
+  iframe Hdir Hcall Hdd Hfile
+  ipureintro; exact hino
+
+end copy
 end Perennial.EtcdGrove.restore
