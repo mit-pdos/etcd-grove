@@ -36,8 +36,8 @@ theorem snapshotReadCloser_close (rc : Loc) (r : GoInterface) :
 /-- A deferred close uses a persistent permission. Reading still has the
 entire pipe cursor and the receipt for a successful end of stream. -/
 theorem clientPipe.close (rc : Loc) (ci : GoInterfaceOk) (accept : Data → Nat → Prop)
-    (digest : List w8 → List w8) (E : GoInterface → IProp GF) :
-    clientPipe rc ci accept digest E ⊢ clientPipe rc ci accept digest E ∗
+    (digest : List w8 → List w8) (E : GoInterface → IProp GF) (finish : Completion GF := none) :
+    clientPipe rc ci accept digest E finish ⊢ clientPipe rc ci accept digest E finish ∗
       io.rcCloseOk (interface.mkOk (go.GoType.PointerType snapshotReadCloser.ty) #rc) := by
   iintro H
   iunfold clientPipe at H
