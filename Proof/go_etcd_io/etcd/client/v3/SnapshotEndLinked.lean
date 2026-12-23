@@ -49,11 +49,13 @@ theorem save_advance {E : GoInterface → IProp GF} (π : Names) (T : IProp GF) 
   exact absurd rfl hne
 
 /-- Only grpc's genuine EOF arm returns downClosed. On any error we retain the
-lower bound obtained before Recv, including when no frame has arrived. -/
+lower bound obtained before Recv. A failed backoff or replay can also
+end a receive, but only before the first response. -/
 def recvEnd (γ : StreamNames) (E : GoInterface → IProp GF) (xs : List SnapshotRespC)
     (err : GoInterface) : IProp GF :=
   iprop(⌜err ≠ GoInterface.nil⌝ ∗ statusErrOk err ∗ downLb (Rep := pbSnapshotResponseS) γ xs ∗
-    ((eofIs err ∗ downClosed (Rep := pbSnapshotResponseS) γ xs) ∨ cliStreamErr err E))
+    ((eofIs err ∗ downClosed (Rep := pbSnapshotResponseS) γ xs) ∨ cliStreamErr err E ∨
+      (⌜xs = []⌝ ∗ cliOpenErr err ∗ □ E err)))
 
 instance recvEnd_persistent (γ : StreamNames) (E : GoInterface → IProp GF)
     (xs : List SnapshotRespC) (err : GoInterface) :
@@ -106,7 +108,7 @@ theorem wp_snapshot_recv {Req : StreamMsg GF} (si : GoInterfaceOk) (γ : StreamN
     iframe %hn Hstatus Hlb
     isplitr
     · ipureintro; exact hne.1
-    iright; iexact Herr
+    iright; ileft; iexact Herr
 
 /-- A receipt can be shared after closing. The writer's cursor is locked away
 so that it can be compared with the reader's half, even on the empty stream. -/
