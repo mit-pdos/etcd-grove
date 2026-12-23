@@ -53,8 +53,8 @@ axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 5223664327862034717
-axiom grpc.Server.Serve.wp_proof 5797216949804366771
+axiom grpc.ClientConn.Invoke.wp_proof 17869572215704190961
+axiom grpc.Server.Serve.wp_proof 2969359671162062674
 axiom grpc.WithKeepaliveParams.wp_proof 11562920695385510441
 axiom grpc_prometheus.NewServerMetrics.implOk 3990489214078996658
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 680267406275867068
@@ -167,7 +167,7 @@ axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 397333732645622095
 axiom txn.WarnOfExpensiveRequest.implOk 17672517012414214473
 axiom txn.WarnOfFailedRequest.implOk 7896941811013295159
-axiom txnRequestStringer.String.implOk 12866005414093814514
+axiom txnRequestStringer.String.implOk 11947497170324450542
 axiom types.NewURLs.implOk 3786061628326164446
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344

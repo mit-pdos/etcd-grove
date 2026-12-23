@@ -1,0 +1,369 @@
+// The two String axioms and the server paths that reach them, on malformed unknown fields (etcd a6650bcb13a0).
+package strfixtest
+
+import (
+	"context"
+	"encoding/hex"
+	"fmt"
+	"net/url"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+	"go.uber.org/zap/zaptest/observer"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"go.etcd.io/etcd/server/v3/embed"
+	"go.etcd.io/etcd/server/v3/etcdserver/txn"
+)
+
+func catch(f func()) (p any) {
+	defer func() { p = recover() }()
+	f()
+	return nil
+}
+
+func mustPanic(t *testing.T, name string, f func()) {
+	t.Helper()
+	p := catch(f)
+	if p == nil {
+		t.Errorf("%s: no panic", name)
+		return
+	}
+	t.Logf("%s: PANIC %v", name, p)
+}
+
+func mustReturn(t *testing.T, name string, f func()) {
+	t.Helper()
+	if p := catch(f); p != nil {
+		t.Errorf("%s: PANIC %v", name, p)
+		return
+	}
+	t.Logf("%s: returns", name)
+}
+
+// Byte strings no decoder leaves as unknown fields.
+var malformed = map[string][]byte{
+	"truncated tag":      {0x80},
+	"field number 0":     {0x00, 0x01},
+	"wire type 6":        {0xa6, 0x06},
+	"stray end group":    {0xa4, 0x06},
+	"truncated varint":   {0xa0, 0x06, 0x80},
+	"bytes past the end": {0xa2, 0x06, 0x05, 'x'},
+	"unclosed group":     {0xa3, 0x06},
+}
+
+func bad[M proto.Message](m M, b []byte) M { m.ProtoReflect().SetUnknown(b); return m }
+
+func getOp(r *pb.RangeRequest) *pb.RequestOp {
+	return &pb.RequestOp{Request: &pb.RequestOp_RequestRange{RequestRange: r}}
+}
+
+var cut = []byte{0x80}
+
+func rng() *pb.RangeRequest { return &pb.RangeRequest{Key: []byte("k"), Serializable: true} }
+
+// Read-only transactions with malformed unknown fields at one level.
+func badTxns() map[string]*pb.TxnRequest {
+	return map[string]*pb.TxnRequest{
+		"in a compare": {Compare: []*pb.Compare{bad(&pb.Compare{Key: []byte("k"), Target: pb.Compare_MOD, TargetUnion: &pb.Compare_ModRevision{}}, cut)},
+			Success: []*pb.RequestOp{getOp(rng())}, Failure: []*pb.RequestOp{getOp(rng())}},
+		"in a range op": {Success: []*pb.RequestOp{getOp(bad(rng(), cut))}},
+		"in a nested txn's range op": {Success: []*pb.RequestOp{{Request: &pb.RequestOp_RequestTxn{
+			RequestTxn: &pb.TxnRequest{Success: []*pb.RequestOp{getOp(bad(rng(), cut))}}}}}},
+	}
+}
+
+func TestStringRange(t *testing.T) {
+	for n, b := range malformed {
+		r := bad(rng(), b)
+		p := catch(func() { _ = r.String() })
+		t.Logf("RangeRequest.String, %s: panic=%v", n, p)
+		if n == "truncated tag" && p == nil {
+			t.Error("no panic")
+		}
+	}
+}
+
+func TestStringTxn(t *testing.T) {
+	for n, r := range badTxns() {
+		mustPanic(t, "txnRequestStringer.String, malformed "+n, func() { _ = pb.NewLoggableTxnRequest(r).String() })
+	}
+	d := &pb.TxnRequest{Success: []*pb.RequestOp{{Request: &pb.RequestOp_RequestDeleteRange{
+		RequestDeleteRange: bad(&pb.DeleteRangeRequest{Key: []byte("k")}, cut)}}}}
+	mustPanic(t, "txnRequestStringer.String, malformed in a delete op", func() { _ = pb.NewLoggableTxnRequest(d).String() })
+	mustPanic(t, "txnRequestStringer.String, malformed in a RequestOp holding a range", func() {
+		_ = pb.NewLoggableTxnRequest(&pb.TxnRequest{Success: []*pb.RequestOp{bad(getOp(rng()), cut)}}).String()
+	})
+	// levels the stringer never hands to prototext
+	mustReturn(t, "malformed in the txn itself", func() {
+		_ = pb.NewLoggableTxnRequest(bad(&pb.TxnRequest{Success: []*pb.RequestOp{getOp(rng())}}, cut)).String()
+	})
+	put := &pb.TxnRequest{Success: []*pb.RequestOp{{Request: &pb.RequestOp_RequestPut{RequestPut: bad(&pb.PutRequest{Key: []byte("k")}, cut)}}}}
+	mustReturn(t, "malformed in a put op", func() { _ = pb.NewLoggableTxnRequest(put).String() })
+	val := &pb.TxnRequest{Compare: []*pb.Compare{bad(&pb.Compare{Key: []byte("k"), Target: pb.Compare_VALUE, TargetUnion: &pb.Compare_Value{Value: []byte("v")}}, cut)}}
+	mustReturn(t, "malformed in a value compare", func() { _ = pb.NewLoggableTxnRequest(val).String() })
+}
+
+func TestWarn(t *testing.T) {
+	slow := time.Now().Add(-time.Hour)
+	for name, lg := range map[string]*zap.Logger{"NewNop": zap.NewNop(), "NewExample": zap.NewExample(zap.IncreaseLevel(zap.ErrorLevel))} {
+		mustPanic(t, "WarnOfExpensiveReadOnlyRangeRequest, slow, "+name, func() {
+			txn.WarnOfExpensiveReadOnlyRangeRequest(lg, time.Millisecond, slow, bad(rng(), cut), nil, nil)
+		})
+		for n, r := range badTxns() {
+			mustPanic(t, "WarnOfExpensiveReadOnlyTxnRequest, slow, "+name+", "+n, func() {
+				txn.WarnOfExpensiveReadOnlyTxnRequest(lg, time.Millisecond, slow, r, nil, nil)
+			})
+		}
+	}
+	mustReturn(t, "WarnOfExpensiveReadOnlyRangeRequest, fast", func() {
+		txn.WarnOfExpensiveReadOnlyRangeRequest(zap.NewNop(), time.Hour, time.Now(), bad(rng(), cut), nil, nil)
+	})
+	mustReturn(t, "WarnOfExpensiveReadOnlyRangeRequest, slow, well-formed unknown", func() {
+		txn.WarnOfExpensiveReadOnlyRangeRequest(zap.NewNop(), 0, slow, bad(rng(), []byte{0xa0, 0x06, 0x01}), nil, nil)
+	})
+}
+
+func start(t *testing.T, warn time.Duration, opts ...grpc.ServerOption) *embed.Etcd {
+	t.Helper()
+	return startAt(t, t.TempDir(), warn, opts...)
+}
+
+func startAt(t *testing.T, dir string, warn time.Duration, opts ...grpc.ServerOption) *embed.Etcd {
+	t.Helper()
+	cfg := embed.NewConfig()
+	cfg.Dir = dir
+	cfg.LogLevel = "fatal"
+	loop, _ := url.Parse("http://127.0.0.1:0")
+	cfg.ListenClientUrls, cfg.AdvertiseClientUrls = []url.URL{*loop}, []url.URL{*loop}
+	cfg.ListenPeerUrls, cfg.AdvertisePeerUrls = []url.URL{*loop}, []url.URL{*loop}
+	cfg.InitialCluster = cfg.InitialClusterFromName(cfg.Name)
+	cfg.WarningApplyDuration = warn
+	cfg.GRPCAdditionalServerOptions = opts
+	e, err := embed.StartEtcd(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(e.Close)
+	select {
+	case <-e.Server.ReadyNotify():
+	case <-time.After(60 * time.Second):
+		t.Fatal("not ready")
+	}
+	return e
+}
+
+// The real EtcdServer.Range and Txn, called in process.
+func TestServer(t *testing.T) {
+	e := start(t, time.Nanosecond)
+	ctx := context.Background()
+	mustReturn(t, "EtcdServer.Range, well-formed unknown", func() {
+		if _, err := e.Server.Range(ctx, bad(rng(), []byte{0xa0, 0x06, 0x01})); err != nil {
+			t.Error(err)
+		}
+	})
+	for _, ser := range []bool{true, false} {
+		mustPanic(t, fmt.Sprintf("EtcdServer.Range, serializable=%v", ser), func() {
+			r := bad(rng(), cut)
+			r.Serializable = ser
+			e.Server.Range(ctx, r)
+		})
+	}
+	for n, r := range badTxns() {
+		if !txn.IsTxnReadonly(r) {
+			t.Logf("%s: not read-only, see TestWrite", n)
+			continue
+		}
+		mustPanic(t, "EtcdServer.Txn, "+n, func() { e.Server.Txn(ctx, r) })
+	}
+}
+
+// With the default threshold a fast call does not format the request.
+func TestServerDefaultThreshold(t *testing.T) {
+	e := start(t, embed.DefaultWarningApplyDuration)
+	p := catch(func() { _, err := e.Server.Range(context.Background(), bad(rng(), cut)); t.Log("err", err) })
+	t.Logf("EtcdServer.Range, default 100ms threshold: panic=%v", p)
+}
+
+// A write request is proposed with its unknown fields copied verbatim; the committed entry does not decode, so
+// apply panics, and again after a restart. In a child process: the panic is in the apply goroutine.
+func TestWrite(t *testing.T) {
+	if d := os.Getenv("STRFIX_DIR"); d != "" {
+		e := startAt(t, d, embed.DefaultWarningApplyDuration)
+		if os.Getenv("STRFIX_PUT") != "" {
+			u, _ := hex.DecodeString(os.Getenv("STRFIX_PUT"))
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_, err := e.Server.Put(ctx, bad(&pb.PutRequest{Key: []byte("k"), Value: []byte("v")}, u))
+			r, rerr := e.Server.Range(ctx, &pb.RangeRequest{Key: []byte("k")})
+			fmt.Println("PUT err", err, "then get k:", r.GetCount(), rerr)
+		}
+		time.Sleep(time.Second)
+		fmt.Println("CHILD ALIVE")
+		return
+	}
+	child := func(dir, put string) (string, bool) {
+		c := exec.Command(os.Args[0], "-test.run=^TestWrite$", "-test.count=1")
+		c.Env = append(os.Environ(), "STRFIX_DIR="+dir, "STRFIX_PUT="+put)
+		out, _ := c.CombinedOutput()
+		return string(out), strings.Contains(string(out), "CHILD ALIVE")
+	}
+	line := func(s string) string {
+		for _, l := range strings.Split(s, "\n") {
+			if strings.HasPrefix(l, "panic:") || strings.HasPrefix(l, "PUT") {
+				return l
+			}
+		}
+		return s
+	}
+	dir := t.TempDir()
+	out, alive := child(dir, "80")
+	t.Logf("EtcdServer.Put, truncated tag: alive=%v %s", alive, line(out))
+	if alive {
+		t.Error("survived")
+	}
+	out, alive = child(dir, "")
+	t.Logf("restarted on the same data directory: alive=%v %s", alive, line(out))
+	if alive {
+		t.Error("survived the restart")
+	}
+	out, alive = child(t.TempDir(), "a00601")
+	t.Logf("EtcdServer.Put, well-formed unknown: alive=%v %s", alive, line(out))
+	if !alive {
+		t.Error("died")
+	}
+	out, alive = child(t.TempDir(), "0a017a") // PutRequest.key = "z"
+	t.Logf("EtcdServer.Put of k, unknown fields holding field 1 (key) = z: alive=%v %s", alive, line(out))
+}
+
+type raw struct{}
+
+func (raw) Marshal(v any) ([]byte, error)   { return v.([]byte), nil }
+func (raw) Unmarshal(b []byte, v any) error { *v.(*[]byte) = b; return nil }
+func (raw) Name() string                    { return "proto" }
+
+func wellFormed(b []byte) bool {
+	for len(b) > 0 {
+		n, _, l := protowire.ConsumeField(b)
+		if l < 0 || n <= 0 {
+			return false
+		}
+		b = b[l:]
+	}
+	return true
+}
+
+func groups(d int) []byte {
+	var b []byte
+	for i := 0; i < d; i++ {
+		b = protowire.AppendTag(b, 100, protowire.StartGroupType)
+	}
+	for i := 0; i < d; i++ {
+		b = protowire.AppendTag(b, 100, protowire.EndGroupType)
+	}
+	return b
+}
+
+// Over real gRPC, with every request formatted (threshold 1ns): refused by the decoder, or well formed.
+func TestWire(t *testing.T) {
+	var got []proto.Message
+	e := start(t, time.Nanosecond, grpc.ChainUnaryInterceptor(func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, h grpc.UnaryHandler) (any, error) {
+		got = append(got, req.(proto.Message))
+		return h(ctx, req)
+	}))
+	c, err := grpc.NewClient(e.Clients[0].Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	send := func(method string, b []byte) error {
+		var out []byte
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		return c.Invoke(ctx, "/etcdserverpb.KV/"+method, b, &out, grpc.ForceCodec(raw{}))
+	}
+	try := func(name, method string, m proto.Message, inner proto.Message, u []byte, wantRefused bool) {
+		inner.ProtoReflect().SetUnknown(u)
+		b, err := proto.Marshal(m)
+		if err != nil {
+			t.Errorf("%s: marshal %v", name, err)
+			return
+		}
+		got = nil
+		err = send(method, b)
+		msg := fmt.Sprint(err)
+		if len(msg) > 160 {
+			msg = msg[:160]
+		}
+		t.Logf("%s %s: reached a handler=%v err=%s", method, name, len(got) > 0, msg)
+		if wantRefused && len(got) > 0 {
+			t.Errorf("%s: arrived", name)
+		}
+		if err != nil && strings.Contains(msg, "Unavailable") {
+			t.Errorf("%s: server gone", name)
+		}
+		for _, g := range got {
+			var u []byte
+			if r, ok := g.(*pb.RangeRequest); ok {
+				u = r.ProtoReflect().GetUnknown()
+			} else {
+				tr := g.(*pb.TxnRequest)
+				for _, o := range tr.Success {
+					u = append(u, o.GetRequestRange().ProtoReflect().GetUnknown()...)
+				}
+				for _, c := range tr.Compare {
+					u = append(u, c.ProtoReflect().GetUnknown()...)
+				}
+			}
+			if !wellFormed(u) {
+				t.Errorf("%s: arrived malformed", name)
+			}
+		}
+	}
+	for n, b := range malformed {
+		r := rng()
+		try(n, "Range", r, r, b, true)
+		r2 := rng()
+		try(n+" in an op", "Txn", &pb.TxnRequest{Success: []*pb.RequestOp{getOp(r2)}}, r2, b, true)
+		cm := &pb.Compare{Key: []byte("k"), Target: pb.Compare_MOD, TargetUnion: &pb.Compare_ModRevision{}}
+		try(n+" in a compare", "Txn", &pb.TxnRequest{Compare: []*pb.Compare{cm}, Success: []*pb.RequestOp{getOp(rng())}}, cm, b, true)
+	}
+	r := rng()
+	try("well-formed unknown", "Range", r, r, []byte{0xa0, 0x06, 0x01}, false)
+	if len(got) != 1 {
+		t.Error("the well-formed one did not arrive")
+	}
+	for _, d := range []int{1, 9999, 10000, 10001, 10002} {
+		r := rng()
+		try(fmt.Sprintf("groups %d deep", d), "Range", r, r, groups(d), false)
+	}
+}
+
+type boom struct{ r *pb.RangeRequest }
+
+func (b boom) String() string { return b.r.String() }
+
+// zap runs a Stringer field's String only when the entry is written, and recovers its panic.
+func TestZapStringer(t *testing.T) {
+	r := bad(rng(), cut)
+	mustReturn(t, "NewNop Debug", func() { zap.NewNop().Debug("m", zap.Stringer("r", r)) })
+	core, logs := observer.New(zapcore.DebugLevel)
+	mustReturn(t, "observer Debug+Warn", func() {
+		zap.New(core).Debug("m", zap.Stringer("r", r))
+		zap.New(core).Warn("m", zap.Stringer("r", boom{r}))
+	})
+	for _, l := range logs.All() {
+		t.Logf("fields: %v", l.ContextMap())
+	}
+	mustReturn(t, "NewExample Debug (JSON)", func() { zap.NewExample().Debug("m", zap.Stringer("r", r)) })
+	mustPanic(t, "zap.String of r.String(), as the Warn functions do", func() { zap.NewNop().Warn("m", zap.String("r", r.String())) })
+}
