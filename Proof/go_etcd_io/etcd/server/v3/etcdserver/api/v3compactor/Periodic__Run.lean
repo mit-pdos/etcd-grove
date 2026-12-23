@@ -5,6 +5,7 @@ the proof is phase 3's hard full proof.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic__Run
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.PeriodicWindow
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic__getCompactInterval
@@ -19,6 +20,10 @@ public import Spec.errors.Is
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ErrLaws
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -8% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 

@@ -6,6 +6,7 @@ The proof of `raft.(*Raft).startStopReplication`.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__startStopReplication
 public import Hraft.Spec.github_com.hashicorp.raft.raftState__getLastIndex
 public import Hraft.Spec.github_com.hashicorp.raft.raftState__getCurrentTerm
@@ -21,6 +22,10 @@ public import Hraft.Proof.github_com.hashicorp.raft.core.CrashLaws
 public import Perennial.Spec.time.Now
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -8% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

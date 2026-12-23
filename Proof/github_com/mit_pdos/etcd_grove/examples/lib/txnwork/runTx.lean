@@ -7,6 +7,7 @@ most one entry per result (`runTxL_inv`), so the spec's bound covers every write
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.runTx
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.nodeTx
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.holdsAll
@@ -17,6 +18,10 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.more
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.RunLemmas
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

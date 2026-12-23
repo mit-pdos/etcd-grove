@@ -3,6 +3,7 @@ Proof of `Spec/.../mvcc/restoreIntoIndex.lean`. Lean-first (no Rocq counterpart)
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.restoreIntoIndex
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex__put
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex__tombstone
@@ -18,6 +19,10 @@ public import Spec.go_uber_org.zap.Logger__Warn
 public import Proof.ReceiptTactics
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -8% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 
