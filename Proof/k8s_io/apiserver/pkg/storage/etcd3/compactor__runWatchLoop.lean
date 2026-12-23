@@ -66,22 +66,20 @@ theorem keyWatchOp_rangeEnd (cur : w64) : (keyWatchOp cur).base.rangeEnd = [] :=
   simp [keyWatchOp, OpFull.watchNorm, opWatchModel, opFold, OpFull.getInit, withRevM,
     OpFull.newOp, OpModel.zero, compactRevKey]
 
-/-- **`cl.Watch(ctx, key, opts...)` by a client whose `Watcher` field is the `*watcher` `w`**
-(`kvWatcherK`'s triple through the field). -/
+/-- **`cl.Watch(ctx, key, opts...)`, on the client's `Watcher` field, the `*watcher` `w`**
+(`kvWatcherK`'s triple). -/
 theorem client_Watch_field
-    (cl w : Loc) (γ : KVNames) (ctx : GoInterfaceOk)
+    (w : Loc) (γ : KVNames) (ctx : GoInterfaceOk)
     (cd : _root_.Perennial.context.ContextDesc (IProp GF)) (om : GrpcMd) (key : GoString) (sl : GoSlice)
     (opts : List (OpFull → OpFull)) (rev : w64) (Q : KVState → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
-        structFieldRef go_etcd_io.etcd.client.v3.Client go!"Watcher" cl ↦□
-          GoInterface.ok (client.watcherIfaceOf w) ∗
         kvWatcherK w γ ∗
         EtcdGrove.context.watchCtx ctx cd ∗ metadata.outMD ctx om ∗ optsAt sl opts ∗
         ⌜(opWatchModel key opts).isRangeWatchP rev = true ∧ ¬ opWatchPanics key opts ∧
           1 ≤ sint.Z rev ∧ watchSizeOk (opWatchModel key opts)⌝ ∗
         □ (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!!
           go!"Watch")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #sl))
     {{ (ch : Loc) (γw : EtcdWatchNames), RET #ch;
         ∃ (γ' : KVNames) (R : IProp GF) (E : Int → go_etcd_io.etcd.client.v3.WatchResponse → IProp GF),
@@ -90,7 +88,7 @@ theorem client_Watch_field
           E i v -∗ watchStateElemPD γ' γw (opWatchModel key opts).watchNorm Q R i v) ∗
         spscConsumer γw.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
         monoListIdxOwn γw.cur 0 (rev - W64 1) }} := by
-  iintro %Φ ⟨#P1, #Hwf, #Hw, #Hctx, #Hom, #Hopts, %Hpre, #Hau⟩ HΦ
+  iintro %Φ ⟨#P1, #Hw, #Hctx, #Hom, #Hopts, %Hpre, #Hau⟩ HΦ
   iunfold kvWatcherK at Hw
   ihave #HW := Hw $$ %ctx %cd %om %key %sl %opts %rev %Q
   iapply HW $$ [] [HΦ]
@@ -218,7 +216,7 @@ theorem compactor.runWatchLoop.wp_proof
     iunfold keyReadOk at Hkr
     iunfold kvReadAu at Hkr
     iunfold kvAu at Hkr
-    wp_apply (client_Watch_field cl w γk (chanCtxVal sc)
+    wp_apply (client_Watch_field w γk (chanCtxVal sc)
         (_root_.Perennial.context.cdesc ⟨γdn, γi.doneGn⟩ iprop(True)) wom compactRevKey optsSl
         [withRevM cur] cur (keyHistOk γk recorded)) $$ [] as %wch %γw ⟨%γ', %R, %E, -, #Hsp, #HE, Hcons, -⟩
     · iframe #

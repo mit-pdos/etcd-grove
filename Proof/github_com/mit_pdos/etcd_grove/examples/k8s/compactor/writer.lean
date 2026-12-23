@@ -78,7 +78,7 @@ theorem writer.wp_proof
     wp_apply (wp_Itoa n) as %str %Hstr
     subst Hstr
     (try wp_auto)
-    wp_apply (h_client_Put_kv cl api γk dup ctx cd writeKeyS (fmtInt n (W64 10)) slice.nil
+    wp_apply (h_client_Put_kv api γk dup ctx cd writeKeyS (fmtInt n (W64 10)) slice.nil
         (fun _ => iprop(True))
         (opSizeOk_opPutModel (K := 16) (E := 0) (V := 66) (optsKeep_nil _ _ _) (by decide)
           (fmtInt_length_le _ _) (by decide))) $$ [$Hlt] as %resp %err ⟨Hlt, -⟩

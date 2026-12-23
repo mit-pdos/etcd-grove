@@ -81,12 +81,8 @@ theorem wantEventsIdx.wp_proof
         unfold evAtL
         simp only [hr2, ↓reduceIte, histAtL_eq_histN, hrm1]
       have hsnoc := eventsInL_snoc x g.st.hist (max (uint.nat lo) 2) (uint.nat rr) Hr.1
-      wp_method_call
-      (try wp_auto)
       wp_apply wp_at $$ [$Hv] as %sp #Hsp
       · ipureintro; exact Hhl
-      (try wp_auto)
-      wp_method_call
       (try wp_auto)
       wp_apply wp_at $$ [$Hv] as %sc #Hsc
       · ipureintro; exact Hhl
