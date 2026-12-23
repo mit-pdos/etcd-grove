@@ -1,7 +1,7 @@
 # `proto.MarshalIRR` proved, with a size bound on requests (#91, landing B1)
 
-**Status 2026-12-23: in progress.** coordinator-E approved the plan (#91 7990292567) and the texts of sections 1 to 3 in substance
-(7990548900). Still to be approved: the compiled texts, and the final trust rows. The gap it closes: go's
+**Status 2026-12-23: approved, landed with `p2-marshalb/2026-12-23`.** coordinator-E approved the plan (#91 7990292567), the texts of
+sections 1 to 3 in substance (7990548900) and compiled (7992532374), and the trust rows of section 7 (7994603721). The gap it closes: go's
 `make([]byte, n)` panics from `n = 2^48` on, and `MarshalIRR`'s axiom had no size premise (`../translated-bodies.md`).
 `proto.MarshalUser` and `proto.MarshalRole` keep the gap until landing B2.
 
@@ -67,7 +67,8 @@ lengths 0, 1, 55 and 72 at costs 5 to 11 and below the minimum (run at 10). E's 
 
 ## 7. Trust rows and top-level statements
 
-Measured on B1 merged with lean `96d85514f8d` and p3-wl2 `4f2d610ea63`, rows against p3-wl2's baselines. Every changed statement is in
+Measured on B1 merged with p3-wl2 `4f2d610ea63`, rows against its baselines, and again on the landing tree, which also has lean
+`564f952d047`, d4-kvstage2-txnwork `f346efe4a57` and codex1-durable102 `22377baa990`: the same rows and fingerprints, the same walk. Every changed statement is in
 [statements.md](statements.md); every row, with both fingerprints and the changed definitions it reaches, in [rows.txt](rows.txt).
 
 - **Gone:** `proto.MarshalIRR.coreOk`, now a theorem. **New:** none.

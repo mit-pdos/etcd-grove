@@ -25,7 +25,8 @@ One entry per defect, newest first, in this format:
   bounded it. The success arm of `bcrypt.GenerateFromPassword.spec` (axiom `implOk`) now also says `hs.length = 60`: x/crypto
   v0.57.0 `bcrypt.go:243-263`, and the test `examples/axiomcx/bcryptlen`. The three witnesses are proved again, over a 31-byte
   model hash.
-- **Decision.** Approved by coordinator-E: the size texts in substance (#91, 7990548900), the bcrypt text (#91, 7991223494).
+- **Decision.** Approved by coordinator-E: the size texts in substance (#91, 7990548900) and compiled (7992532374), the bcrypt text
+  (7991223494), the trust rows (7994603721: 1 axiom gone, none new, 30 changed; `notes/axiom-review/marshalirr-size/rows.txt`).
 
 ## 2026-12-22: the alarm store's lock keeps a predicate of its set (#102 item 9, `/health` and `/readyz`; zeldovich-proving-3, branch `p3-health-alarms/2026-12-22`)
 
