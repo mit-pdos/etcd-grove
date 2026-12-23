@@ -8,8 +8,8 @@ contract's `Txn(...).If(cmps...).Then(puts...).Commit()`: with writes, an exclus
 from the lent permission (`P` given up, back at the commit): a succeeded step is the writes applied at `σ` (`applied`) with every
 comparison true there (each read key at its read mod revision: `readsAgree` at `σ`, with
 `etcdLb_init` for the absent ones and W0's history for the present ones), a failed one or an
-error no change; without writes, a read-only transaction (serializable if empty: answered at a
-view, `RepeatableReads`' stale case of `stmCommitted`) with the persistent read update. An error:
+error no change; without writes, the empty transaction (read-only and linearizable, more than
+`RepeatableReads`' case of `stmCommitted` asks) with the persistent read update. An error:
 `panic(stmError{err})`.
 
 Changes: from `specs-ref`'s `stm__commit.lean`: restated over `stmCoreAt` and the `Attempt` model.

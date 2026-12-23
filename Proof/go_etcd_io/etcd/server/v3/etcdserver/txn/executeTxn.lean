@@ -157,8 +157,7 @@ the context's error (`fmt.Errorf`'s, `mvcc.ctxErrorf`). -/
 theorem txn.rangeResult_txn_or_err_et (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev : w64)
     (crev : Int) (o : OpFull) (hrev0 : o.base.rev = W64 0) (h0 : 0 ≤ sint.Z rev)
     (hcrev : crev ≤ sint.Z rev)
-    (hset : o.base.sortSet = decide (o.sortOrder ≠ W64 0 ∨ o.sortTarget ≠ W64 0))
-    (hcut : ¬ cutEarly o) :
+    (hset : o.base.sortSet = decide (o.sortOrder ≠ W64 0 ∨ o.sortTarget ≠ W64 0)) :
     rangeResult (GF := GF) resp err log rev crev o true ⊢
       (⌜err = GoInterface.nil⌝ ∗
         ∃ (kvs : List EtcdKv) (more : Bool),
@@ -177,7 +176,7 @@ theorem txn.rangeResult_txn_or_err_et (resp : Loc) (err : GoInterface) (log : mv
     rw [hrev0, h00] at Hf; omega
   · iright; iapply mvcc.rangeKeysErr_ctxErrorf _ $$ He
   · ileft
-    iapply rangeResult_txn resp err log rev crev o hrev0 h0 hset hcut (Or.inl Hok.2.1) $$ H
+    iapply rangeResult_txn resp err log rev crev o hrev0 h0 hset (Or.inl Hok.2.1) $$ H
   · -- (M2, S1) a latest read is never compacted
     exfalso
     have h00 : sint.Z (W64 0 : w64) = 0 := by decide
@@ -386,8 +385,8 @@ theorem txn.executeTxn.wp_proof
             (txn.MTxn.append kt (srvOps s0 r st (ops.take (sint.nat n))).1) rr DFrac.discard o true)
           $$ [$Htw $Htrc $Hctx $Hct $Hnd $HrrAt] as %resp %err ⟨Htw, Htrc, -, #Hres, Hrh, #Hrti, %Hnd'⟩
         · ipureintro
-          exact ⟨hreach', hget.2.1⟩
-        icases txn.rangeResult_txn_or_err_et resp err _ _ _ o hget.1 h0r Hcr Hset hget.2.2 $$ Hres
+          exact ⟨hreach', hget.2⟩
+        icases txn.rangeResult_txn_or_err_et resp err _ _ _ o hget.1 h0r Hcr Hset $$ Hres
           with (⟨%Herr, %kvs, %more, #Hresp, %Hkvs⟩ | #He)
         rotate_left
         · -- the context done: `fmt.Errorf`'s error, returned

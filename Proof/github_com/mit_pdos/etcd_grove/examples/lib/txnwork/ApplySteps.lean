@@ -979,7 +979,7 @@ theorem callUpd_write (γk : KVNames) (m : InM) (Q : KVState → IProp GF) (hg :
 /-- A read's persistent update is `call`'s. -/
 theorem callUpd_read (γk : KVNames) (m : InM) (Q : KVState → IProp GF)
     (hrd : m.kind = W64 0 ∨
-      (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnSerializable (txW m) = false)) :
+      (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnServedLocally (txW m) = false)) :
     kvReadAu γk Q ⊢ callUpdM γk m Q := by
   unfold kvReadAu kvAu callUpdM
   rcases hrd with hk | ⟨hk, hro, hser⟩
@@ -1031,7 +1031,7 @@ theorem callUpd_ref (γk : KVNames) (m : InM) (Q : KVState → IProp GF) (hs : s
 /-- A read's result is its persistent `Q`. -/
 theorem callRes_read (m : InM) (Q : KVState → IProp GF) (σ : KVState)
     (hrd : m.kind = W64 0 ∨
-      (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnSerializable (txW m) = false)) :
+      (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnServedLocally (txW m) = false)) :
     callResM (GF := GF) m Q σ ⊢ □ Q σ := by
   unfold callResM
   rcases hrd with hk | ⟨hk, hro, hser⟩
@@ -1056,7 +1056,7 @@ theorem callRes_write (m : InM) (Q : KVState → IProp GF) (σ : KVState) (hg : 
 
 /-- A refused transaction's call, given `Q` false, cannot have fired an update. -/
 theorem callRes_false (m : InM) (σ : KVState) (hs : staticRef m)
-    (hser : txn.txnSerializable (txW m) = false) :
+    (hser : txn.txnServedLocally (txW m) = false) :
     callResM (GF := GF) m (fun _ => iprop(False)) σ ⊢ False := by
   unfold callResM
   rw [if_neg (by rw [hs.1]; decide), if_neg (by rw [hs.1]; decide)]

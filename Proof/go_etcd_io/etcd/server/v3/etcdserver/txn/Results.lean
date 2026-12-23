@@ -97,8 +97,7 @@ end unit1
 Every function of `range.go` has a `Spec`/`Proof` pair and a linked result (`Link.lean`).
 
 * **`Range` in the client's terms** (`range_rangeSel`): `rangeKvsOk` of the client model's
-  `rangeSel` at the state the read found, unless the sort is cut early
-  (`issues/etcd-range-sort-none-limit.md`).
+  `rangeSel` at the state the read found.
 -/
 
 section unit2
@@ -110,11 +109,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 /-- **`Range` in the client's terms**: `Range`'s spec (`txn.Range.spec`) with the success case
 stated over the client model's selection (`rangeResultClient`: `rangeKvsOk` of `rangeSel` of the
-state read, up to a fast keys-only read's zero lease), for a request whose sort is not cut early
-(`cutEarly`, `issues/etcd-range-sort-none-limit.md`). -/
+state read, up to a fast keys-only read's zero lease). -/
 theorem range_rangeSel [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (nd : Bool)
     (lg : Loc) (kv : GoInterface) (γ : MvccName) (r : Loc) (o : OpFull) (withTotal : Bool)
-    (ot : Option Loc) (te : Bool) (Q : MvccState → IProp GF) (hcut : ¬ cutEarly o) :
+    (ot : Option Loc) (te : Bool) (Q : MvccState → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗
         mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccReaders γ 1 ∗ rangeRequestIs r o ∗
         mvcc.txnCtx ctx cd ∗
@@ -143,7 +141,7 @@ theorem range_rangeSel [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] 
   iframe HQ
   isplitr
   · ipureintro; exact Hreach
-  iapply rangeResult_client resp err σ.log (W64 (σ.rev : Int)) σ.crev o withTotal Hset hcut $$ Hres
+  iapply rangeResult_client resp err σ.log (W64 (σ.rev : Int)) σ.crev o withTotal Hset $$ Hres
 
 end unit2
 
@@ -282,15 +280,14 @@ pre-order, all at the read state; its length is one plus the number of nested tr
 (`txnPath_length`). -/
 theorem compareToPath_txnPath [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : compareToPath.spec (GF := GF) (hG := hG) := wp_compareToPath
 
-/-- **`IsTxnSerializable` is the client's "not linearizable"** (`TxnModel.linearizable`), for a
-transaction with an operation: one without is served linearizably (the fork's `35bf587b6`,
-`issues/etcd-txn-empty-serializable.md`; `txnServedLocally`). -/
+/-- **`IsTxnSerializable` is the client's "not linearizable"** (`TxnModel.linearizable`): a transaction
+without operations is served linearizably (the fork's `35bf587b6`, `issues/etcd-txn-empty-serializable.md`). -/
 theorem txn_serializable_iff (rt : Loc) (t : TxnModel) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗
         txnRequestIs rt t }}
       (App (Val (@! txn.IsTxnSerializable)) (Val #rt))
-    {{ RET #(!(t.thenOps ++ t.elseOps).isEmpty && !t.linearizable); True }} := by
-  rw [← serializable_linearizable]
+    {{ RET #(!t.linearizable); True }} := by
+  rw [← servedLocally_linearizable]
   exact wp_IsTxnSerializable rt t
 
 /-- Without nested transactions, the server's transaction is the client's (`srvRunTxn_runTxn`). -/

@@ -236,7 +236,7 @@ theorem work_commit [HasExt reflectExt] (cl api conn tp : Loc) (addr : GoString)
     iright
     iright
     isplitl []
-    · ipureintro; exact ⟨hro, Or.inl hpl, txnNestOk_of_plain _ hp hin⟩
+    · ipureintro; exact ⟨hro, Or.inl hpl⟩
     iexact Hau
   iapply HΦ
   iframe Hlt
@@ -308,8 +308,7 @@ theorem then_commit_nested_refused [HasExt reflectExt] (cl api conn tp : Loc) (a
   have hng : ¬ akOpGranted who (.txn (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt"))) := by
     rw [hw]; exact t4M_not_granted who go!"t3" go!"vt"
   have hupd : txn.txnPlain (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")) ∧
-      txnNoZeroEnd (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")) ∧
-      txnNestOk (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")) := by
+      txnNoZeroEnd (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")) := by
     rw [hw]; exact t4M_upd _ _
   ihave #Hau := akWriteAu s E γa ρ Lset n who conn
     (.txn (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt"))) hγa
@@ -342,7 +341,7 @@ theorem then_commit_nested_refused [HasExt reflectExt] (cl api conn tp : Loc) (a
     iright
     isplitl []
     · ipureintro
-      exact ⟨hro, Or.inl hupd.1, hupd.2.2⟩
+      exact ⟨hro, Or.inl hupd.1⟩
     iexact Hau
   icases Hout with (⟨%Herr, %m, #Hm, Hr, -⟩ | ⟨%Herr, -⟩)
   · ihave %Hq := txnReplied_Q _ _ _ _ _ _ _ _ _ _ hro $$ Hr
