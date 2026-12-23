@@ -5,7 +5,7 @@ module
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.v3Manager__outDbPath
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.IndexStoreLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.TrimCloseLinked
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.NewDefaultBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.NewDefaultBackendLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotRestoreLinked
 
