@@ -1231,4 +1231,5 @@ spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppen
 # can make it reallocate, never change the bytes. proto.MarshalAppendCachedRecord.spec, which it applies, is proved and
 # asks for no freshness; Record has no message field, so there is no nested cache to read. The line is new because
 # #759's translation passes the options by value, so the proof now names cachedSizeOpts to match the call.
+# Approved by coordinator-E: #91 7987340244.
 spec Proof/go_etcd_io/etcd/server/v3/storage/wal/encoder__encode.lean go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofGNE 1
