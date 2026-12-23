@@ -19,6 +19,7 @@ Linking tier (`*Linked`). -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartStartBridgeLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SnapshotRestartLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartBootPoolLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterSnapshotName
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreezeHeld
@@ -155,6 +156,9 @@ def bootOkRKPreH (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : Srv
     "HpreW" ∷ mvccPreOpenWand { d with cm := true }
       (batchLockInv γA (TM γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
       D (kvModel γr.kv A) (crevOf γr.kv A) u (Pr γA) ∗
+    "Hsnapshot" ∷ (⌜1 ≤ uint.nat i ∧ ∃ voter, γ.vs = [voter]⌝ -∗
+      □ mvccRegd {d with cm := true} -∗
+      SnapshotPipe.observedBackend {d with cm := true} restore.oneVoterImage) ∗
     "HgateL" ∷ restartGateLive γr γA { d with cm := true } D A ρ lw γs ∗
     "%Hm0" ∷ ⌜metaIs D γA.m0 ∧ γA.m0.1 = i ∧ metaRaftTermOf D = γA.rk0⌝ ∗
     "Hlate" ∷ mvcc.api.mvccWReg d.gx ∗
@@ -382,6 +386,9 @@ theorem bootRestartG.okRKPreH [HasExt reflectExt] [go_etcd_io.etcd.server.v3.sto
       mvccPreOpenWand { d with cm := true }
         (batchLockInv γA (TM γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
         D (kvModel γr.kv A) (crevOf γr.kv A) u (Pr γA) ∗
+      (⌜1 ≤ uint.nat i ∧ ∃ voter, γ.vs = [voter]⌝ -∗
+        □ mvccRegd {d with cm := true} -∗
+        SnapshotPipe.observedBackend {d with cm := true} restore.oneVoterImage) ∗
       restartGateLive γr γA { d with cm := true } D A ρ lw γsNew ∗
       ⌜cfg.DataDir'.length < 2 ^ 60⌝ ⊢
     |={⊤}=> bootSeal gBoot i ∗ monoNatLbOwn gBoot 0 ∗
@@ -392,7 +399,7 @@ theorem bootRestartG.okRKPreH [HasExt reflectExt] [go_etcd_io.etcd.server.v3.sto
   obtain ⟨hne, hnd, hnz, hin, hvs, hlog⟩ := hps
   obtain ⟨hm0, hrk0⟩ := hD
   iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, #Hseal0,
-    Hpool, HpreW, HgateL, %Hdirs⟩
+    Hpool, HpreW, Hsnapshot, HgateL, %Hdirs⟩
   iunfold bootClusterDoneR at Hcl
   iNamed Hcl
   ihave ⟨Hmem, #Hmembers⟩ := hRows bc.cl' cid _ _ dir hsort (restModelAt_memIdsOk _ _ _ _) hdir $$ [Hmem]
@@ -415,7 +422,7 @@ theorem bootRestartG.okRKPreH [HasExt reflectExt] [go_etcd_io.etcd.server.v3.sto
   iunfold bootPathRow at Hpath
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hcid Hclg Hvcn
     Hrms Hmembers HclBe Hmem HisCI HbtEnd Hseal Hseal0 Hcons Hbh Hthr Happ Hown Hrt HmetaB HhkAt
-    HpreW HgateL Hlate Hpath Hbfile Hrcd
+    HpreW Hsnapshot HgateL Hlate Hpath Hbfile Hrcd
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr; · iexact Hprt
   isplitl [Hwal Harea]

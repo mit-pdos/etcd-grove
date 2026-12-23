@@ -4,7 +4,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.storage.GuardedSnapshotSpecs
+public import Proof.go_etcd_io.etcd.server.v3.storage.GuardedRecoverSpecs
 public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndexCC
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__DBFilePath
 public import Spec.fmt.Errorf
@@ -369,6 +369,33 @@ theorem storage.OpenSnapshotBackend.wp_proofInGH
     (fun γ b is i0 => newPostKMGInH G γ P W Pk Pkh K b D ((bm is).at i0).tagOf Pr Hk)
     (fun γ is i0 => openOutMH (config.backendPathOf cfg.DataDir') γ P W Pk Pkh cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk)
     (fun h is => wp_OpenBackend G cfg h P D W Pk Pkh K (bm is) Qc Qo Pr Hk hrel)
+
+/-- Use the selected inode’s seed when opening the renamed snapshot. -/
+theorem storage.OpenSnapshotBackend.wp_proofInGHWith
+    (wp_GetIndex : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (wp_DBFilePath : snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG))
+    (wp_Errorf : EtcdGrove.fmt.Errorf.spec (GF := GF) (hG := hG))
+    (wp_Rename : os.Rename.spec (GF := GF) (hG := hG))
+    (wp_BackendPath : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (wp_Dir : filepath.Dir.spec (GF := GF) (hG := hG))
+    (wp_syncDir : storage.syncDir.spec (GF := GF) (hG := hG))
+    (wp_OpenBackend : storage.OpenBackend.specInGHWith (GF := GF) (hG := hG)) :
+    storage.OpenSnapshotBackend.specInGHWith (GF := GF) (hG := hG) := by
+  intro _ _ G cfg ss sn mp hk dq dq' md o P D W Pk Pkh K γo R' c1 s1 js F c2 s2 J bm Qc Qo Qr Pr Hk hrel
+  refine storage.OpenSnapshotBackend.wp_proofAt
+    wp_GetIndex wp_DBFilePath wp_Errorf wp_Rename wp_BackendPath wp_Dir wp_syncDir
+    cfg ss sn mp hk dq dq' md o P D W Pk γo R' c1 s1 js F c2 s2 J bm Qc Qo Qr
+    (fun h is => iprop(∃ K0 : BNames → IProp GF,
+      ⌜handsOffCommit P W Pk Pkh K0 K (bm is) D Pr Hk⌝ ∗
+      openPreRGH G cfg h P D W Pk Pkh K0 (bm is) Pr Hk))
+    (fun γ b is i0 => newPostKMGInH G γ P W Pk Pkh K b D ((bm is).at i0).tagOf Pr Hk)
+    (fun γ is i0 => openOutMH (config.backendPathOf cfg.DataDir') γ P W Pk Pkh cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk)
+    ?_
+  intro h is
+  iintro %Φ ⟨Hpkg, Hfile, %K0, %handoff, Hpre⟩ HΦ
+  iapply (wp_OpenBackend G cfg h P D W Pk Pkh K (bm is) Qc Qo Pr Hk hrel K0 handoff)
+    $$ [Hpkg Hfile Hpre] HΦ
+  iframe Hpkg Hfile Hpre
 
 end proof
 

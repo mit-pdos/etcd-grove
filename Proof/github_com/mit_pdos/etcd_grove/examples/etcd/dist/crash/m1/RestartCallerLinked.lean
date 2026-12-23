@@ -1070,6 +1070,18 @@ theorem storage.wp_RecoverSnapshotBackendPrInGH [HasExt reflectExt] :
     raftpb.SnapshotMetadata.wp_GetIndexCC zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close
     config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackendInGH
 
+theorem storage.wp_OpenSnapshotBackendInGHWith [HasExt reflectExt] :
+    storage.OpenSnapshotBackend.specInGHWith (GF := GF) (hG := hG) :=
+  storage.OpenSnapshotBackend.wp_proofInGHWith raftpb.SnapshotMetadata.wp_GetIndexCC
+    snap.Snapshotter.wp_DBFilePath fmt.wp_Errorf os.wp_Rename config.ServerConfig.wp_BackendPath
+    filepath.wp_Dir storage.wp_syncDir storage.wp_OpenBackendInGHWith
+
+theorem storage.wp_RecoverSnapshotBackendPrInGHWith [HasExt reflectExt] :
+    storage.RecoverSnapshotBackend.specPrInGHWith (GF := GF) (hG := hG) :=
+  storage.RecoverSnapshotBackend.wp_proofPrInGHWith schema.wp_ReadConsistentIndex
+    raftpb.SnapshotMetadata.wp_GetIndexCC zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close
+    config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackendInGHWith
+
 /-- Linked `bootstrapBackend.specVseSelTMGH` at `E_swap = ((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN` and `rd = true`. -/
 theorem wp_bootstrapBackendVseSelTMGH [HasExt reflectExt] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF)
@@ -1098,7 +1110,7 @@ theorem wp_bootstrapBackendVseSelTMGH [HasExt reflectExt] (cfg : go_etcd_io.etcd
       go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof
       proto.CloneWalCs.wp_proof_linked raftpb.SnapshotMetadata.wp_GetIndexCC
       proto.SizeSnapshot.wp_proof_linked raftpb.ConfState.wp_String zap.wp_Uint64 zap.wp_Int'
-      zap.wp_String zap.Logger.wp_Info storage.wp_RecoverSnapshotBackendPrInGH
+      zap.wp_String zap.Logger.wp_Info storage.wp_RecoverSnapshotBackendPrInGHWith
       consistentIndex.wp_SetBackend consistentIndex.SetBackend.wp_proofNC consistentIndex.wp_ConsistentIndex
   exact bootstrapBackend.wp_proofVseSelTMGH cfg (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN) hE
     WPre WPost PostEmpty PostPair Tk XE true
@@ -1516,7 +1528,7 @@ abbrev dataR.bootstrapBackend.specRtWired
             (Hk : backend.Data → IProp GF)
             (ρ γpre γcl : GName) (Rhk : IProp GF),
             bkl ↦ bk ∗ ⌜bk.beExist' = true ∧ bootBackendDataR γA Dn ∧ γA.m0.1 = metaIdx Dn ∧
-              γA.ph = futPhys π0 d.γB⌝ ∗
+              γA.ph = futPhys π0 d.γB ∧ d.P = bootP (storage.openLimit cfg)⌝ ∗
             snapOptCC bk.snapshot' (DFrac.own 1) so ∗ ⌜recoveredSnapShape so⌝ ∗
             □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) ∗
             ⌜uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (metaIdx Dn)⌝ ∗
@@ -1563,7 +1575,7 @@ abbrev dataR.bootstrapBackend.specRtWired
             mvcc.api.mvccImage Dn (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
             (⌜metaIdx Dn = W64 0⌝ ∨ srvCIPair γ.cl (metaIdx Dn) (metaTermOf Dn)) ∗
             (∃ mb, confAt γ.cl (uint.nat (metaIdx Dn)) mb ∗ confRowW γ.cl (metaIdx Dn) Dn mb) ∗
-            (⌜uint.nat (snapPairOf (so.map SnapC.model)).1 < uint.nat (metaIdx Dn) ∧
+            (⌜1 ≤ uint.nat (metaIdx Dn) ∧
                   ∃ id, γ.vs = [id]⌝ -∗
               snapshotAtOpen {bootKB d.γB null d.gx (storage.openLimit cfg) with cm := true}
                 (batchLockInv γA (rtMeta γ.cl r γA.ph d.γB (bootP (storage.openLimit cfg))
@@ -1929,6 +1941,28 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     exact bootstrapBackend.firstOpen_same _ _ _ _ _ _ _ _ _ _ ExIn
   let bmJ : w64 → Data → ApplyNames → ApplyPhys → Fs.Ino → BModeF HasLC.hasLC GF := fun j _ γA πJ _ =>
     restartPendingMd c γc' g.γb ρ1 (some (uint.nat j)) γA πJ (1 : Qp).half.half gic' gout' γo'
+  let ExInJ := fun j Dj γA π gx γB => iprop(ExOutJ j Dj γA π gx γB ∗ srvRaftLogInv γr.raft)
+  let eligibleJ := fun j : w64 => 1 ≤ uint.nat j ∧ ∃ id, γ.vs = [id]
+  letI : DecidablePred eligibleJ := fun _ => Classical.propDecidable _
+  let ExAfterJ := fun j Dj γA π gx γB => iprop(ExOutJ j Dj γA π gx γB ∗
+    (if eligibleJ j then
+      snapshotAtOpen {bootKB γB null gx (storage.openLimit cfg) with cm := true}
+        (batchLockInv (γA.withPh (futPhys π γB))
+          (TMJ j (futPhys π γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (fun _ => iprop(True))))
+        (srvPrI γr k0 π.ls)
+    else srvRaftLogInv γr.raft))
+  have hOpenJ : ∀ j Dj is, bootstrapBackend.firstOpen (bootP (storage.openLimit cfg)) Dj (j, metaTermOf Dj)
+      (GJ j Dj) (TMJ j) (TMJh j) Ir (fun _ _ => iprop(True)) PrI
+      (fun ga π => bmJ j Dj ga π is) (ExInJ j Dj) (ExAfterJ j Dj) := by
+    intro j Dj is
+    by_cases he : eligibleJ j
+    · simp only [ExAfterJ, ite_eq_left he]
+      obtain ⟨hi, id, hv⟩ := he
+      exact firstOpen_snapshot _ Dj (j, metaTermOf Dj) hi id γr k0 hPin.1 hv
+        (GJ j Dj) (TMJ j) (TMJh j) Ir (fun _ _ => iprop(True)) c γc' g.γb ρ1 (some (uint.nat j))
+        (1 : Qp).half.half gic' gout' γo' (ExOutJ j Dj)
+    simp only [ExAfterJ, ite_eq_right he]
+    exact bootstrapBackend.firstOpen_same _ _ _ _ _ _ _ _ _ _ (ExInJ j Dj)
   let QuJ : w64 → ApplyNames → ApplyPhys → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF := fun j γA _ y =>
     iprop(⌜y.1 = none⌝ ∗
       ghostVar g.γv (1 : Qp).half (BornPh.running none none (uint.nat j) (γo', y.2, some (uint.nat j), γc') false (some ρ1)) ∗
@@ -2020,14 +2054,14 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
         rw [hd]; exact heq.2.2
     · iright; iexact Hrel
   have hS := hSpecVseTMGH γw γd γf N γ.cl lw Rhk D0 (metaIdx D0, metaTermOf D0) Rk Lk Ir
-    (fun _ _ => iprop(True)) G0 GJ TM0 TM0h TMJ TMJh ExAfter ExOutJ PrI
+    (fun _ _ => iprop(True)) G0 GJ TM0 TM0h TMJ TMJh ExAfter ExAfterJ PrI
     (fun Hk => ∀ γB, srvHkRowPropIG (GF := GF) (bootP (storage.openLimit cfg)) γr k0 (metaIdx D0) γpre0 (Hk γB))
     (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
     md0 Qu0 Qc0 QcS Qc0Out QcSOut Qs Kp ((some D0 : Option Data) ≠ none)
     srvRowShare (some (1 : Qp).half)
     bmJ QuJ QcJ QcJOut QrJ PrI
     (fun j Hk => ∀ γB, srvHkRowPropIG (GF := GF) (bootP (storage.openLimit cfg)) γr k0 j γpre1 (Hk γB))
-    RecPost ExIn hOpen
+    RecPost ExIn ExInJ hOpen hOpenJ
     hlen hwne hcfg.1 hwb trivial (by unfold fracRest srvRowShare; exact Qp.half_add_half 1)
     (fun γA' π γB P Ir' Q' m => rtMeta_held_to_bw γ.cl r0 lw γA' π γB P Ir' Q' m)
     (fun j γA' π γB P Ir' Q' m => rtMeta_held_to_bw γ.cl (some (uint.nat j)) lw γA' π γB P Ir' Q' m)
@@ -2177,7 +2211,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       ihave HlawJ : bootOpenLawRFPTMGH Rhk γ.cl (fun gBoot γA => ciSaved gBoot γ.cl γA) (GJ p.1 Dj) (TMJ p.1) (TMJh p.1)
           (bootP (storage.openLimit cfg)) (bmJ p.1 Dj) Dj Lk Ir (fun _ _ => iprop(True)) PrI
           (fun Hk => ∀ γB, srvHkRowPropIG (GF := GF) (bootP (storage.openLimit cfg)) γr k0 p.1 γpre1 (Hk γB))
-          (ExOutJ p.1 Dj) $$ [HlawJ']
+          (ExInJ p.1 Dj) $$ [HlawJ']
       · have hclEq : c.cl = γ.cl := hγcl
         iunfold bootOpenLawRFPTMGH at HlawJ'
         iunfold bootOpenLawRFPTMGH
@@ -2197,6 +2231,10 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
           imodintro; iframe Hq HG
           isplitl [Hic]
           · iExactEq Hic; dsimp only [TMJ, TMJh, PrI]; rw [hclEq, htagJ]; rfl
+          unfold ExInJ
+          isplitl [HEx]
+          rotate_left
+          · iExactEq Hsrl; rfl
           dsimp only [ExOutJ]; iexists AJ; iframe HLbJ' HEx; ipureintro; exact hLenJ
         · imodintro; iExactEq Hseed; rfl
       isimp only [hdd] at Hheld
@@ -2348,7 +2386,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
   icases Hbranch with (⟨⟨%hle, %hDn, %hγm0⟩, ⟨Hlc1, HlcPin, -, -⟩, ⟨-, -, -, -, -, Hpre0b, Hcl0b, Hpre1Full, -, -, Hlw2⟩,
       %γ0, %π0, %i0, %Hk0, %hγA, Hlwh0, ⟨#Hgate0, Hobs0⟩, Hrows, Hnew⟩ |
       ⟨⟨%hlt, %hγm0⟩, ⟨Htmp, #Hcert1, #Hpre0Disc, Hpre1b, Hcl1b, ⟨%γ0old, %π0old, %gx0old, %γoold, #Hgate0old, Hcl0b⟩⟩, -,
-      %γA0, %πJ, %Hk1, %is, %i1, %hγA, Hlwh1, ⟨%A1g, %hA1gLen, #HA1gLb, #Hgate1⟩, Hrows, Hnew⟩)
+      %γA0, %πJ, %Hk1, %is, %i1, %hγA, Hlwh1, ⟨⟨%A1g, %hA1gLen, #HA1gLb, #Hgate1⟩, HobsJ⟩, Hrows, Hnew⟩)
   · -- Kept arm (`uint.Z p.1 ≤ uint.Z (metaIdx D0)`, `Dn = D0`, `tag = r0`)
     subst Dn
     iintro Hnc
@@ -2402,7 +2440,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     iexists gBoot, bk, γA, π0, cil, d, D0, i0, r0, so, A0, u0, Hk0 d.γB, ρ0, γpre0, γcl0, Rhk
     iframe Hbk HsnapOpt Hwb Hlwh0 Hpre0b Hcl0b Hlw2 Hlw3 Hlw4 Hdb0' HbootRT0 HLb0 Hmv0 Hpair0 Hconf0
     isplitr
-    · ipureintro; exact ⟨hbeTrue, hbd, by rw [hγm0], by rw [hγA.1]⟩
+    · ipureintro; exact ⟨hbeTrue, hbd, by rw [hγm0], by rw [hγA.1], hdP⟩
     isplitr; · ipureintro; exact hshape_so
     isplitr; · rw [hpair_so]; iexact Hpp
     isplitr
@@ -2446,7 +2484,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     · ipureintro; exact ⟨hLen0, hRest0, hSt0, hClm0, hAtP0, hAtV0, hCvl0, hCio0, hPurl0⟩
     isplitl [Hobs0]
     · iintro %hkept
-      have he : eligible := ⟨Nat.lt_of_le_of_lt (Nat.zero_le _) hkept.1, hkept.2⟩
+      have he : eligible := hkept
       isimp only [ite_eq_left he] at Hobs0
       rw [hγA.1]
       iExactEq Hobs0; rfl
@@ -2506,7 +2544,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     iexists gBoot, bk, γA, πJ, cil, d, Dn, i1, some (uint.nat p.1), so, A1g, u1, Hk1 d.γB, ρ1, γpre1, γcl1, Rhk
     iframe Hbk HsnapOpt Hwb Hlwh1 Hpre1b Hcl1b Hlw1 Hlw3 Hlw4 Hdb1 HbootRT0 HLb1 Hmv1 Hpair1 Hconf1
     isplitr
-    · ipureintro; exact ⟨hbeTrue, hbd, by rw [hγm0, hidx1], by rw [hγA.1]⟩
+    · ipureintro; exact ⟨hbeTrue, hbd, by rw [hγm0, hidx1], by rw [hγA.1], hdP⟩
     isplitr; · ipureintro; exact hshape_so
     isplitr; · rw [hpair_so]; iexact Hpp
     isplitr; · ipureintro; rw [hpair_so, hidx1]; exact Nat.le_refl _
@@ -2539,10 +2577,13 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       iintro !>; iunfold bkImage.srvSnapSd; iright; rw [hidx1]; iexact Hfl1
     isplitr
     · ipureintro; exact ⟨hLen1, hRest1, hSt1, hClm1, hAtP1, hAtV1, hCvl1, hCio1, hPurl1⟩
-    isplitr
-    · iintro %hkept
-      rw [hpair_so, hidx1] at hkept
-      exact (Nat.lt_irrefl _ hkept.1).elim
+    isplitl [HobsJ]
+    · iintro %hnew
+      rw [hidx1] at hnew
+      have he : eligibleJ p.1 := hnew
+      isimp only [ite_eq_left he] at HobsJ
+      rw [hγA.1]
+      iExactEq HobsJ; rfl
     iunfold selectedRestartQdDf
     isplitl [Hpermit Htmp]
     · iunfold bootDf; iframe Hpermit Htmp
