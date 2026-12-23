@@ -67351,7 +67351,7 @@ workload or Go model changed.
   results mostly), so those say less; no closed theorem's statement changes.
 - **Open.** `Serve`'s spec does not ask for `isPkgInit grpc` either, which its body needs too. Not changed: coordinator-E
   has not ruled on it. (Ruled later the same day: the next entry.)
-- **Decision.** kind approved, #91 8004250852; texts and rows not yet.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006993819.
 
 ### 2026-12-23, `grpc.Server.Serve.spec` asks for grpc's package initialization
 
@@ -67363,4 +67363,4 @@ workload or Go model changed.
   `cluster3.StartMember`, `grpcdriver.Server`, QuePaxa's `Recorder.serve`) prove it from their own package's
   initialization; their specs stay as they are. `Serve`'s spec is a field of QuePaxa's class `hyp.GrpcSpecs`, so the
   results that take the class assume less.
-- **Decision.** kind approved, #91 8005270462; texts and rows not yet.
+- **Decision.** approved: the kind, #91 8005270462; the text and the row, #91 8006993819.
