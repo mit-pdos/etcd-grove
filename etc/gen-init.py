@@ -3396,6 +3396,16 @@ for x, (c, m) in _RWERRS.items():
 _R['finish'] = [f'ipersist H{x}' for x in _RERRS + list(_RKEYS) + list(_RWERRS)] + _R['finish']
 _R['doc'] = _R['doc'].replace("the pointer error `ErrGRPCNotSupportedForLearner`.", "the pointer error `ErrGRPCNotSupportedForLearner`, the token keys, the `ErrGRPC*` errors\n`v3rpc`'s checks and interceptors return and its metadata keys, and (D19j) the `ErrGRPC*` errors its\nwatch server returns, whose `Error()` returns.")
 
+# The status variables whose codes the final map needs.
+def _rpc_map_vals():
+    s = open('Proof/go_etcd_io/etcd/cache/v3/Base.lean').read()
+    i = s.index('abbrev rpctypesMapVals : IProp GF :=')
+    body = s[i:s.index('\n\n', i)]
+    return re.findall(r'statusErrVar go_etcd_io\.etcd\.api\.v3\.v3rpc\.rpctypes\.(\w+) go!"([^"]*)"', body)
+_RPC_MAPVALS = _rpc_map_vals()
+assert len(_RPC_MAPVALS) == 51, len(_RPC_MAPVALS)
+_RPC_MAP_NAMES = {x for x, _ in _RPC_MAPVALS}
+
 # (prove-rpctypes, 2026-11-20) the `ErrGRPC* = status.Error(codes.X, "...")` variables the fact reads are
 # translated: the steps of each initializer (`before`, keyed by the variable), `status.Error`'s spec
 # (`EtcdGrove.status.Error.wp_proof`; the code is not `OK`), then the error is an interface value
@@ -3405,7 +3415,9 @@ _R['doc'] = _R['doc'].replace("the pointer error `ErrGRPCNotSupportedForLearner`
 # `ErrGRPCNotSupportedForLearner`, whose fact says its value is a pointer (`errors.IsPointerError`,
 # `ptr`: from the spec's dynamic type and pointer value).
 def status_steps(x, desc=None, ptr=False):
-    pat = f'⟨%N{x}, #O{x}, #DR{x}, %T{x}, %L{x}, -⟩' if ptr else f'⟨%N{x}, #O{x}, #DR{x}, -⟩'
+    ty = f'%T{x}, %L{x}, ' if ptr else '-, -, '
+    tail = ty + f'#C{x}, -' if x in _RPC_MAP_NAMES else (ty + '-' if ptr else '-')
+    pat = f'⟨%N{x}, #O{x}, #DR{x}, {tail}⟩'
     return (['try wp_auto',
              f'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %r{x} {pat}',
              '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)',
@@ -3527,14 +3539,8 @@ _R['finish'].remove('ipersist HerrStringToError')
 # (grpcerrmap, 2026-11-26) `rpctypesInit`'s last conjunct, `rpctypesMapVals` (`cache/v3/Base.lean`): the
 # values of `v3rpc`'s error map `toGRPCErrorMap`, each one grpc's `status` accepts with its description
 # (`status_steps`' `#O<x>`, `#DR<x>`; `ErrTooManyRequests` and `ErrMemberNotEnoughStarted`: `EtcdError`
-# values, `rpctypes_etcdError_statusErrOk` and `Error.wp_initErr`'s description), read off its definition.
-def _rpc_map_vals():
-    s = open('Proof/go_etcd_io/etcd/cache/v3/Base.lean').read()
-    i = s.index('abbrev rpctypesMapVals : IProp GF :=')
-    body = s[i:s.index('\n\n', i)]
-    return re.findall(r'statusErrVar go_etcd_io\.etcd\.api\.v3\.v3rpc\.rpctypes\.(\w+) go!"([^"]*)"', body)
-_RPC_MAPVALS = _rpc_map_vals()
-assert len(_RPC_MAPVALS) == 51, len(_RPC_MAPVALS)
+# values, `rpctypes_etcdError_statusErrOk` and `Error.wp_initErr`'s description). A gRPC error
+# retains status.Error's nonzero code. An EtcdError has no GRPCStatus method, hence code Unknown (2).
 _rmv = [f'ipersist H{x}' for x, _ in _RPC_MAPVALS if f'ipersist H{x}' not in _R['finish']]
 _rmv += ['-- (grpcerrmap) the values of `v3rpc`\'s error map, with their descriptions',
          'ihave #RMV : (go_etcd_io.etcd.cache.v3.rpctypesMapVals : IProp GF) $$ []']
@@ -3546,9 +3552,18 @@ for _i, (x, m) in enumerate(_RPC_MAPVALS):
                  f'  iframe H{x}',
                  '  isplitl []',
                  f'  · iapply (EtcdGrove.rpctypes_etcdError_statusErrOk EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc x{x})',
-                 f'  · iapply (go_etcd_io.etcd.cache.v3.descIs_etcdError_of _ _ X{x})']
+                 '  isplitl []',
+                 f'  · iapply (go_etcd_io.etcd.cache.v3.descIs_etcdError_of _ _ X{x})',
+                 '  iexists W32 2',
+                 '  isplitl []',
+                 '  · ipureintro; decide',
+                 '  unfold go_etcd_io.etcd.cache.v3.statusCodeIs',
+                 '  iright; ileft',
+                 f'  iexists ⟨go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty, #x{x}⟩',
+                 '  ipureintro; exact ⟨rfl, (fun hg => by cases HtyRpc.2.1.symm.trans hg), rfl⟩']
     else:
-        _rmv += [f'· iexists e{x}; iframe H{x} O{x} DR{x}']
+        _rmv += [f'· iexists e{x}; iframe H{x} O{x} DR{x}',
+                 f'  iexists _; iframe C{x}; ipureintro; decide']
 _R['finish'][_R['finish'].index('iframe Hown'):_R['finish'].index('iframe Hown')] = _rmv
 
 _R['rec_depth'] = 200000
@@ -4328,16 +4343,20 @@ specs; until 2026-11-19 the trust-boundary axioms `<X>_init`),
              '  iunfold _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.regKeys at HRK',
              '  iframe HRK', '  iexact {Hd:github_com.prometheus.client_golang.prometheus}',
              '-- the six `ServiceDesc`s, from `etcdserverpb`\'s fact',
-             'icases HDescs with ⟨#HK, ⟨%wm, %ws, #HW, %HWp⟩, #HL, #HC, #HA, #HM, -⟩',
+             'icases HDescs with ⟨#HK, ⟨%wm, %ws, #HW, %HWp⟩, #HL, #HC, #HA, ⟨%mm, %ms, #HM, %HMp⟩, -⟩',
              'obtain ⟨rfl, HWp, HWc⟩ := HWp',
              'ihave #HSD : (EtcdGrove.v3rpc.svcDescsOk : IProp GF) $$ []',
              '· unfold EtcdGrove.v3rpc.svcDescsOk EtcdGrove.v3rpc.handlerTy EtcdGrove.v3rpc.kvDescMethods EtcdGrove.v3rpc.authDescMethods EtcdGrove.v3rpc.leaseDescMethods EtcdGrove.v3rpc.clusterDescMethods EtcdGrove.v3rpc.maintDescMethods',
             
             
-             '  iframe HK HL HC HA HM',
-             '  iexists ws',
-             '  iframe HW',
-             '  ipureintro; exact ⟨HWp, HWc⟩',
+             '  iframe HK HL HC HA',
+             '  isplitr',
+             '  · iexists ws',
+             '    iframe HW',
+             '    ipureintro; exact ⟨HWp, HWc⟩',
+             '  iexists mm, ms',
+             '  iframe HM',
+             '  ipureintro; exact ⟨HMp.1, HMp.2.1, HMp.2.2.2⟩',
              '-- (D19j) what `watch.go` reads but `io.EOF` (`watchPkgVars`): `auth`\'s errors',
              'ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hd3',
@@ -4513,7 +4532,7 @@ _st += ['-- the values, from `rpctypes`\' fact',
         '  · iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.v3rpc.rpctypes}',
         '  icases Hri with ⟨' + '-, ' * 45 + '#R, -⟩',
         '  iexact R',
-        'icases Hrmv with ⟨' + ', '.join(f'⟨%v{j}, #VP{j}, #VS{j}, #VD{j}⟩' for j in range(len(_RPC_MAPVALS))) + '⟩',
+        'icases Hrmv with ⟨' + ', '.join(f'⟨%v{j}, #VP{j}, #VS{j}, #VD{j}, #VN{j}⟩' for j in range(len(_RPC_MAPVALS))) + '⟩',
         '-- the loads, then the map',
         'try wp_auto',
         f'wp_apply (EtcdGrove.v3rpc.wp_errMap_make k{_ifr} k{_icp} k{_ian}) as %mpE HmE',
@@ -4563,10 +4582,10 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
     _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} k{_ian} {_i} {_xg} k{_i} v{_j}',
             f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv}',
             f'    ⟨by {_UNFD}, by {_UNFT}⟩ ⟨by {_UNFD}, by {_UNFT}⟩ ({_hkk}) ({_hkv}) {_hau}(by {_UNFA}) ({_hmvA}) {_hr})',
-            f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j}] as HmE',
+            f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j} $VN{_j}] as HmE',
             'try wp_auto']
 _st += ['-- the map built: the fact\'s pieces',
-        f'ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap, #AtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ _ 53 (Nat.le_of_eq rfl) $$ HmE KP{_ifr} KP{_icp}',
+        f'ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap, #AtoGRPCErrorMap, #NtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ _ 53 (Nat.le_of_eq rfl) $$ HmE KP{_ifr} KP{_icp}',
         'ipersist StoGRPCErrorMap']
 _V['before']['toGRPCErrorMap'] = _st
 _V['rec_depth'] = 200000

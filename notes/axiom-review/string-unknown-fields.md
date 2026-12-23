@@ -7,8 +7,8 @@
 - `txnRequestStringer.String.implOk`: **fixed on this branch**; approved by coordinator-E (#102, 8003388412). No exported theorem changes: since landing B1 (#91) the server's `Txn` takes the
   frozen request (`txnReqFrozen`, `txnReqHidden`), which gives the new premise.
 - `RangeRequest.String.implOk`: **fixed** on `p2-as-rangestr/2026-12-23`. Eight exported theorems gain the premise; coordinator-E (#102, 8003457023):
-  the B1 ruling (#91, 7988607820) covers them. The rows await its approval; the statements, old
-  and new, and the walk: `string-unknown-fields-range.md`.
+  the B1 ruling (#91, 7988607820) covers them. The three rows are approved (#102 8004514291); the
+  statements, old and new, and the walk: `string-unknown-fields-range.md`.
 - `proto.MarshalIRR.coreOk`: gone (landing B1: a theorem, over well-formed unknown fields).
 
 Tests: `string-unknown-fields-gotest/`. `strfix_test.go.txt` goes to `server/strfixtest/strfix_test.go` of an etcd checkout at the

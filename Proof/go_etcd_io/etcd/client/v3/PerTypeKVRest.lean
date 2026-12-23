@@ -1153,7 +1153,12 @@ theorem pbTxnResponseT_repSat : (pbTxnResponseT (GF := GF)).RepSat := by
 /-! ## Registrations -/
 
 /-- **`RangeRequest`'s registration** (stage A: the one model of the Go type `RangeRequest` as a
-method's request). -/
+method's request).
+**Its unknown fields** (#102 8004514291; the evidence accepted for `PutRequest`, `DeleteRangeRequest` and `TxnRequest`): the
+received message's are well-formed (`recv`'s `EtcdPb.rangeReqRoC`). protobuf's decoder puts there exactly the bytes it parsed
+and skipped as fields, copied into the message's own slice, which nothing writes afterwards
+(`notes/axiom-review/marshalirr-uf-recv.md`); malformed ones are refused before any handler (tested:
+`notes/axiom-review/string-unknown-fields.md`). `RangeRequest` has no message-typed field, so there is no deeper level. -/
 axiom pbRangeRequestT_reg :
     grpcReqModelOf GF etcdserverpb.RangeRequest.ty = some (pbRangeRequestT (GF := GF))
 
