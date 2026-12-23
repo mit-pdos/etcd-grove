@@ -222,7 +222,9 @@ def respWriterP (Q : HttpPreds GF) (H : HttpNet GF) (wr : GoInterface) (a : GoSt
 def handlerDoneP (Q : HttpPreds GF) (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName)
     (v : val) : IProp GF :=
   iprop((∃ st w, respWriterP Q H wr a R γk (some st) w) ∨
-    ⌜v.isPanic = true⌝ ∗ respWriterP Q H wr a R γk none [])
+    ⌜v.isPanic = true⌝ ∗ respWriterP Q H wr a R γk none [] ∨
+    ⌜v.isPanic = false⌝ ∗ respWriterP Q H wr a R γk none [] ∗ respHdrsP Q wr [] ∗
+      ⌜(H.proto a).rhdr R []⌝ ∗ □ (H.proto a).resp R γk (W64 200) [])
 
 /-- `handlerOk` over `Q`. -/
 def handlerOkP (Q : HttpPreds GF) (H : HttpNet GF) (a : GoString) (Rs : IProp GF) (h : GoInterface) :

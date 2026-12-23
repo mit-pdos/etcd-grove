@@ -6,6 +6,12 @@ axioms, 12 `sorry`s) has grown one names-only spec at a time. An axiom here is a
 code that nobody checked mechanically; a false one can make the closed theorem prove something
 false of Go. This file records each axiom's verdict, the reason, and the fix.
 
+**#102, 2026-12-23.** The old `probing.NewHandler.implOk` was false of Go.
+A time encoding failure allows a normal return with an untouched writer.
+The [reproducer and correction](axiom-review/probe-response/README.md)
+separate that case from the empty 200 supplied by the server in
+`http.Serve_implOk`. HTTP/1.1 and TLS HTTP/2 both exhibited it.
+
 **D19p carried out (2026-10-18):** `EtcdServer.createMergedSnapshotMessage` and
 `EtcdServer.sendMergedSnap` removed (two axioms fewer): raft's tracked bound (`RaftNames.reTracked`)
 puts a `MsgSnap`'s sender and receiver in it (`isMessage`), the server is a one-member cluster

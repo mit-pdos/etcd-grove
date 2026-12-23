@@ -578,13 +578,13 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
       · -- a panic, before any write: the writer given back uncommitted
         cases hp : p.isPanic
         · wp_auto
-          iframe HRs; unfold http.handlerDone; iright
+          iframe HRs; unfold http.handlerDone; iright; ileft
           isplitr
           · ipureintro; rfl
           iexact Hw
         · obtain ⟨q, rfl⟩ : ∃ q, p = PanicV q := by cases p <;> simp_all
           wp_auto
-          iframe HRs; unfold http.handlerDone; iright
+          iframe HRs; unfold http.handlerDone; iright; ileft
           isplitr
           · ipureintro; rfl
           iexact Hw

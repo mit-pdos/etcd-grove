@@ -82,9 +82,10 @@ theorem raftSwap.ServeHTTP.wp_proof
     iframe Htok
     iunfold http.handlerDone at Hdone
     iunfold http.handlerDone
-    icases Hdone with (H | ⟨%Hp, -⟩)
+    icases Hdone with (H | ⟨%Hp, -⟩ | ⟨-, Hw⟩)
     · ileft; iexact H
     · rw [hp] at Hp; cases Hp
+    · iright; iright; iframe Hw; ipureintro; exact isPanic_intoVal _
   · -- the handler panicked: the panic unwinds `ServeHTTP` (`http.Serve` recovers it)
     obtain ⟨p, rfl⟩ := val.isPanic_eq_true hp
     wp_auto

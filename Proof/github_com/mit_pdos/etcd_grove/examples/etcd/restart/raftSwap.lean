@@ -131,9 +131,10 @@ theorem raftSwap.ServeHTTP.wp_proof
     iframe Htok
     iunfold http.handlerDone at Hdone
     iunfold http.handlerDone
-    icases Hdone with (H | ⟨%Hp, -⟩)
+    icases Hdone with (H | ⟨%Hp, -⟩ | ⟨-, Hw⟩)
     · ileft; iexact H
     · rw [hp] at Hp; cases Hp
+    · iright; iright; iframe Hw; ipureintro; exact isPanic_intoVal _
   · -- the handler panicked: the deferred `sw.leave()`, and the panic unwinds `ServeHTTP` (`http.Serve`
     -- recovers it)
     obtain ⟨p, rfl⟩ := val.isPanic_eq_true hp
@@ -159,9 +160,10 @@ theorem raftSwap.ServeHTTP.wp_proof
       iframe Htok
       iunfold http.handlerDone at Hdone
       iunfold http.handlerDone
-      icases Hdone with (H | ⟨-, H⟩)
+      icases Hdone with (H | ⟨-, H⟩ | ⟨%h, -⟩)
       · ileft; iexact H
-      · iright; iframe H; ipureintro; rfl
+      · iright; ileft; iframe H; ipureintro; rfl
+      · cases h
 
 theorem raftSwap.leave.wp_proof
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))

@@ -117,9 +117,10 @@ theorem handlerFor_HandlerFunc (H : HttpNet GF) (a : GoString) (Rs : IProp GF)
   · wp_auto
     iframe HRs
     unfold handlerDone
-    icases Hd with (Hd | ⟨%hp', -⟩)
+    icases Hd with (Hd | ⟨%hp', -⟩ | ⟨-, Hw⟩)
     · ileft; iexact Hd
     · rw [hp] at hp'; cases hp'
+    · iright; iright; iframe Hw; ipureintro; exact isPanic_intoVal _
   · obtain ⟨p, rfl⟩ := val.isPanic_eq_true hp
     wp_auto
     iframe

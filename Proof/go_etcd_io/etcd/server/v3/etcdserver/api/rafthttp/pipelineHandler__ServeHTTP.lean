@@ -306,7 +306,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
             iexact Hf
       · -- a panic, before any write: the writer given back uncommitted
         wp_auto
-        iframe HRs; unfold http.handlerDone; iright
+        iframe HRs; unfold http.handlerDone; iright; ileft
         isplitr
         · ipureintro; rfl
         iexact Hw

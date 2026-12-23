@@ -1,0 +1,31 @@
+//go:build netmodel
+
+package probe_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/xiang90/probing"
+)
+
+// The generated model only promises error presence for this call.
+// Successful encodings must agree byte for byte, including offset and fraction.
+func TestProbeCodec(t *testing.T) {
+	for _, off := range []int{0, 60, -34200, 23*3600 + 59*60, -24 * 3600, 24 * 3600} {
+		for _, ok := range []bool{false, true} {
+			for _, ns := range []int{0, 123456789} {
+				tm := time.Date(2026, 12, 23, 13, 22, 4, ns, time.FixedZone("zone", off))
+				v := probing.Health{OK: ok, Now: tm}
+				got, e := v.JSONModelMarshal(v)
+				want, werr := json.Marshal(v)
+				out := off <= -24*3600 || off >= 24*3600
+				if (werr != nil) != out || (e != nil) != out || !bytes.Equal(got, want) {
+					t.Fatalf("offset %d ok=%v ns=%d: got %q, %v, want %q, %v", off, ok, ns, got, e, want, werr)
+				}
+			}
+		}
+	}
+}

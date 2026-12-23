@@ -1,5 +1,7 @@
 /-
-The trust boundary: `probing.NewHandler` (`github.com/xiang90/probing` is names-only).
+The trust boundary: `probing.NewHandler` (the handler is still opaque).
+(#102) Its old post was false of Go. A time encoding error leaves the writer untouched on
+normal return. See `notes/axiom-review/probe-response/` and `http.Serve_implOk`.
 
 (etcd-grove#94 batch S, 2026-12-16) The table entry is pinned by the package's `Assumptions` to an `opaque`
 body (`TrustedCode/`, goose `trusted`): the axiom is `probing.NewHandler.implOk`, of that body, and
@@ -66,7 +68,9 @@ package's `Assumptions` pin the table entry, the returned `*httpHealth`'s `Serve
 `ServeHTTP(w, r)` reads nothing of the request, sets no header and JSON-encodes
 `Health{OK: true, Now: time.Now()}` to `w` (`json.NewEncoder(w).Encode`): the first write commits
 the response with status `200` and the handler's (empty) header map, and a failed write only ends
-the encoding. It does not panic, keeps no resource and returns the writer committed.
+the encoding. If the timestamp fails to marshal, Encode returns before writing. The handler
+discards that error and returns the untouched writer and headers. The protocol permits the
+empty 200 that the server supplies in this case (see `notes/axiom-review/probe-response/`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`http.httpPredsLit`), so that
 the statement names each opaque it speaks of (pin gate G-6); the old statement is the theorem `probing.NewHandler.implOk_lit`. -/
 axiom probing.NewHandler.implOk [_root_.Perennial.github_com.xiang90.probing.Assumptions] :

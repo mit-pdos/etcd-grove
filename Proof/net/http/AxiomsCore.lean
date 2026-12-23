@@ -613,7 +613,11 @@ registration's (`httpListenerAt`, over `httpProtoAtG`; until 2026-12-04 the axio
 (`netOwner`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
 the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `Serve_implOk_lit`. -/
+theorem `Serve_implOk_lit`.
+(#102) On a normal unwritten return in `handlerDoneP`, `Serve_implOk` covers completion of
+the empty 200 by the server. The handler gives back the untouched writer, empty headers and
+protocol permission for that response. See `notes/axiom-review/probe-response/` for the
+Go 1.27.3 HTTP/1.1 and HTTP/2 reproducer. -/
 axiom Serve_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
     Serve_implSpecP _root_.Perennial.net.http.Serve.impl (httpPredsLit : HttpPreds GF) H
 

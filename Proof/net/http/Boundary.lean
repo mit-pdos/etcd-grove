@@ -1401,11 +1401,15 @@ theorem respWriter_ty (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HR
 
 /-- **A handler's response writer when it returns** (2026-10-23, rafthttp stage 5e): given back
 (Go: "A ResponseWriter may not be used after the Handler.ServeHTTP method has returned"),
-committed, or not if the handler panics (`Serve` recovers the panic and drops the connection). -/
+committed, uncommitted on panic, or untouched on normal return with permission
+for the server to complete the request with an empty 200. In the last case the writer
+and its empty headers must both be returned to the server. -/
 def handlerDone (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName)
     (v : val) : IProp GF :=
   iprop((∃ st w, respWriter H wr a R γk (some st) w) ∨
-    ⌜v.isPanic = true⌝ ∗ respWriter H wr a R γk none [])
+    ⌜v.isPanic = true⌝ ∗ respWriter H wr a R γk none [] ∨
+    ⌜v.isPanic = false⌝ ∗ respWriter H wr a R γk none [] ∗ respHdrs wr [] ∗
+      ⌜(H.proto a).rhdr R []⌝ ∗ □ (H.proto a).resp R γk (W64 200) [])
 
 /-- **A handler of the address `a`** (persistent), lending each invocation the resource `Rs`:
 `ServeHTTP` of any request the network delivers to `a`, with its ticket if the request is never

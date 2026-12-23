@@ -1,42 +1,59 @@
 # Probe response on a time encoding error
 
-The proof of `probing.NewHandler` needs to distinguish the handler returning
-from net/http finishing a request. `(*httpHealth).ServeHTTP` ignores the
-result of `json.NewEncoder(w).Encode(Health{OK: true, Now: time.Now()})`.
-The encoder can fail before it calls the writer. The handler then returns
-normally with an untouched response writer. Go 1.27.3's HTTP/1.1 server
-calls `WriteHeader(StatusOK)` in `(*response).finishRequest` if the
-handler has not already committed a response.
+**Finding on 2026-12-23 (#102).** The old `probing.NewHandler.implOk` was
+false of Go. It required every normal return to give back a committed
+writer. That conflated the handler returning with the server finishing
+the response.
 
-The test uses the actual handler and an HTTP/1.1 server. It counts calls
-at the handler boundary and reads the final client response. The second
-run uses a synthetic local zone with a 24-hour offset. This is outside
-the range representable in RFC 3339. Go reads it from TZ at startup.
-The test never writes the Go `time.Local` variable.
+At probing a49e3df8f510, `(*httpHealth).ServeHTTP` discards the error from
+`json.NewEncoder(w).Encode(Health{OK: true, Now: time.Now()})`.
+A local time zone offset of +24 hours is outside the range of RFC 3339.
+`time.Time.MarshalJSON` fails before the encoder calls the writer, so
+the handler returns normally with the writer and header map untouched.
+This is a mismatch in the assumed handler behavior. It does not show an
+etcd crash or a contradiction in Lean.
 
-Run from the repository root on the VM after generating the etcd translation.
+## Responsibility for the response
+
+The third case of `handlerDoneP` and its concrete counterpart `handlerDone`
+requires normal return, an uncommitted writer with no bytes, the empty
+header map and protocol permission for both those headers and an empty
+200. The probe protocol accepts any body at status 200. A handler whose
+protocol requires a particular nonempty response cannot use this case.
+The committed and panic cases remain available.
+
+The server assumption `http.Serve_implOk` now has to accept that case.
+On Go 1.27.3 the server supplies the missing status on completion.
+
+* HTTP/1.1 uses `(*response).finishRequest` in `net/http/server.go`.
+* HTTP/2 uses `(*responseWriter).handlerDone` in
+  `net/http/internal/http2/server.go`. It sets the done flag and flushes.
+  `writeChunk` supplies 200 when the header has not been written and
+  sets END_STREAM for this empty response without trailers.
+
+## Reproduction
+
+Run on the VM at the repository root after generating the etcd translation.
 
 ```sh
-set -eu
-f=$PWD/notes/axiom-review/probe-response/probe_test.go
-d=$(mktemp -d)
-printf '%s\n' 'Zone Test/Offset 24:00 - MAX' > "$d/zone"
-zic -d "$d" "$d/zone"
-cd .lake/goose/etcd/server
-for zone in UTC "$d/Test/Offset"; do
-  TZ="$zone" GOTOOLCHAIN=go1.27.3 go test -v -count=1 "$f"
-done
+python3 notes/axiom-review/probe-response/check.py
 ```
 
-On 2026-12-23 with probing a49e3df8f510, the UTC run had one handler
-write and 51 bytes. The offset run had zero writes and zero bytes.
-Both returned HTTP 200. The exact length of the timestamp can vary.
+`probe_test.go` runs the pinned handler against real HTTP/1.1 and TLS
+HTTP/2 servers. It checks the negotiated version, counts handler calls
+to Write and WriteHeader, and reads the response to EOF. The second run
+uses a synthetic TZ file built with zic. Neither run writes time.Local.
 
-`http.handlerDoneP` currently permits an uncommitted writer only on panic.
-A proof for the real handler should account for normal return without a
-write, retaining the empty headers and permission for the server to send
-the empty 200. The probe protocol accepts every byte sequence at status
-200. The handler also needs a codec for `probing.Health` that handles
-`time.Time` and can report a marshal failure. This case is evidence about
-the Go boundary. It does not establish a contradiction in Lean or a crash
-in etcd.
+| TZ | Protocols | Handler writes | Client status | Body bytes |
+| --- | --- | ---: | ---: | ---: |
+| UTC | HTTP/1.1 and HTTP/2 | 1 | 200 | 51 in this run |
+| +24 hours | HTTP/1.1 and HTTP/2 | 0 | 200 | 0 |
+
+The control length depends on the fractional seconds. The codec check
+builds the same jsongen methods as goose in a temporary module copy and
+compares them with the real encoding/json. All 24 combinations of two
+boolean values, two fractional seconds and six timezone offsets agreed
+on output bytes and presence of errors, including both signs of 24
+hours. The test makes no claim about the error text. The generated
+encoder calls the timestamp's own MarshalJSON. The Go checks do not
+supply a Lean proof of that method.
