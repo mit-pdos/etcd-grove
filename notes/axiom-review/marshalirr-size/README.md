@@ -58,6 +58,13 @@ lengths 0, 1, 55 and 72 at costs 5 to 11 and below the minimum (run at 10). E's 
 | `proto/PbMarshalErrWp.lean`, `wp_modelMarshalErr_pb` | `modelMarshal`'s append on the failing path | its `PbModelSize(false)` of the same message, just before |
 | `etcdserverpb/InternalRaftRequest__PbModelAppend.lean`, `irrAp_roAny_Txn` | the nested transaction's append (`irrAp_ro_Txn`, already listed, without its nesting premise) | the whole request's, which refreshed the transaction's levels |
 
-## 6. Still to be filled in from the final build
+## 6. Changed auth statements beyond sections 1 to 3 (put to coordinator-E 2026-12-23, not yet approved)
+
+- `auth.authStore.Authenticate.spec` takes `userKeysOk M hs` (every stored name fits a bbolt key), as `UserGrantRole`, `UserRevokeRole` and `UserChangePassword`
+  already did. Its linked form has no user; etcd's server uses `specTB`, whose premise `AdminChain` discharges.
+- The token provider contract (`tokenProviderOk`, `tokenProviderOkF`, `tokenProviderOkA`): `assign` requires a name of at most 2^19 bytes; a generated prefix is at
+  most 16 bytes (from the existing prefix axiom). `token_simple_ok` and `auth_store_new_on` speak through it.
+
+## 7. Still to be filled in from the final build
 
 The final trust rows, the exported statements that change, and the walk of every `TopLevelRobustness` statement on the final texts.
