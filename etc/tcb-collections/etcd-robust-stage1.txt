@@ -12,10 +12,10 @@
 # (2026-12-12, z4-land-prep) written at robust-int's fingerprints: the axioms among robust-int's 19 CHANGED rows
 # (etc/tcb-baseline.txt, pending approval) carry their new fingerprint here; every entry is in the top-level baseline.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/Results\.lean$
-axiom AlarmMember.String.implOk 246140150045403955
-axiom EtcdServer.leaseTimeToLive.implOk 4019913452642297271
-axiom EtcdServer.monitorClusterVersions.implOk 17302832843825262553
-axiom EtcdServer.monitorStorageVersion.implOk 13605010476483215343
+axiom AlarmMember.String.implOk 16595241253415132524
+axiom EtcdServer.leaseTimeToLive.implOk 18122488351544918449
+axiom EtcdServer.monitorClusterVersions.implOk 16443880456225421103
+axiom EtcdServer.monitorStorageVersion.implOk 549011256031288025
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -40,16 +40,16 @@ axiom Perennial.runtime.init_5_implOk 11435477804841140132
 axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
-axiom RangeRequest.String.implOk 8207773531709814608
-axiom auth.authStore.AuthInfoFromTLS.implOk 10553460667806718641
-axiom auth.newTokenProviderJWT.implOk 13834129908052333327
-axiom auth.redactToken.implOk 4393880463630528189
-axiom auth.tokenSimple.genTokenPrefix.implOk 9288236325517590625
+axiom RangeRequest.String.implOk 1451454332319665555
+axiom auth.authStore.AuthInfoFromTLS.implOk 27747121329997647
+axiom auth.newTokenProviderJWT.implOk 7078471794440372993
+axiom auth.redactToken.implOk 17624571997825087055
+axiom auth.tokenSimple.genTokenPrefix.implOk 5136025868003666351
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom bcrypt.noCollision_aaPw 2036927048460340664
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom context.WithCancelValCtx.wp_core 14803333247105278254
+axiom context.WithCancelValCtx.wp_core 8547304752827444716
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom etcd_dist.pbAlarmRequestT_reg 16557160050828674868
@@ -198,19 +198,19 @@ axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 10964781209075767469
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 11335363867742936751
 axiom snap.Snapshotter.SaveDBFrom.implOk 9732598918473037103
-axiom storage.NewBackendQuota.wp_proof 344246909408383986
+axiom storage.NewBackendQuota.wp_proof 5854247408963544028
 axiom streamKeyFromCtx.implOk 5744301240911441476
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 8129011444739722674
-axiom txn.WarnOfExpensiveRequest.implOk 16214032695003281374
-axiom txn.WarnOfFailedRequest.implOk 685863746565926796
-axiom txnRequestStringer.String.implOk 8736017491912396199
+axiom txn.WarnOfExpensiveRequest.implOk 6379031931573162620
+axiom txn.WarnOfFailedRequest.implOk 7575777836138628438
+axiom txnRequestStringer.String.implOk 13671983644801294948
 axiom types.NewURLs.implOk 8762101664285236871
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 4717078729514833691
+axiom v3rpc.logUnaryRequestStats.implOk 15372219683461455769
 axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844

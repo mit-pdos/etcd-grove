@@ -123,7 +123,7 @@ theorem v3rpc.togRPCError.wp_proofCode
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨#Hmap, -, -, #Hcanc, -⟩
   iunfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMap at Hmap
-  icases Hmap with ⟨%mp, %Mg, %kf, %kc, %ka, #Hmp, #HM, #HF, #HC, #HMS, #HMK, #HMv, #HKa, #HMA⟩
+  icases Hmap with ⟨%mp, %Mg, %kf, %kc, %ka, #Hmp, #HM, #HF, #HC, #HMS, #HMK, #HMv, #HKa, #HMA, -⟩
   ihave #Hctx : (_root_.Perennial.context.isInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pctx
   icases Hctx with ⟨-, -, -, ⟨%de, #Hde, -⟩, -⟩

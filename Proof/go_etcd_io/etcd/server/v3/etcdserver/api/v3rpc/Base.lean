@@ -194,7 +194,7 @@ instance grpcErrMapAuthOk_persistent (M : GMap GoInterface GoInterface) (kf kc k
 gRPC errors (each an `rpctypes.ErrGRPC*`/`ErrTooManyRequests`/`ErrMemberNotEnoughStarted`, all
 `status` errors), as `grpcErrMapOk` says: non-nil values, and mvcc's two read errors (the cells of
 `mvcc.ErrFutureRev` and `mvcc.ErrCompacted`) the only keys mapped to the read errors'
-descriptions (k8s etcd3 7c), and every value one grpc's `status.FromError` accepts (`statusErrOk`;
+descriptions (k8s etcd3 7c), and every value one grpc's `status.FromError` accepts with a nonzero code (`statusErrOk`, `statusCodeIs`;
 k8s etcd3 7c, HS-6: `ErrTooManyRequests` and `ErrMemberNotEnoughStarted` are `EtcdError`s, leaves
 with only `Code` and `Error`; `notes/axiom-review/hs6.md`). Which other keys it has is left open:
 `togRPCError` returns the mapped error for a key, or `status.Error(codes.Unknown, err.Error())`; the
@@ -209,7 +209,9 @@ def grpcErrMap : IProp GF :=
     globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ kc ∗
     □ (∀ (k v : GoInterface), ⌜M !! k = some v⌝ → go_etcd_io.etcd.cache.v3.statusErrOk v) ∗
     □ (∀ (g : GoString) (k : GoInterface), ⌜g ∈ grpcErrKeyGlobals⌝ → globalAddr g ↦□ k -∗ ⌜(M !! k).isSome⌝) ∗ grpcErrMapOk M kf kc ∗
-    globalAddr go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled ↦□ ka ∗ grpcErrMapAuthOk M kf kc ka)
+    globalAddr go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled ↦□ ka ∗ grpcErrMapAuthOk M kf kc ka ∗
+    (□ ∀ (k v : GoInterface), ⌜M !! k = some v⌝ -∗
+      ∃ c : w32, ⌜c ≠ W32 0⌝ ∗ go_etcd_io.etcd.cache.v3.statusCodeIs v c))
 
 /-- The values of the gRPC error map are non-nil (`grpcErrMapOk`'s first part). -/
 theorem grpcErrMapOk_ne {M : GMap GoInterface GoInterface} {kf kc : GoInterface} :
