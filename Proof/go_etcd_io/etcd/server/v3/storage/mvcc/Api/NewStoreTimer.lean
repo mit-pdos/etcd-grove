@@ -19,6 +19,7 @@ Additive timer-handoff path for `NewStore` (Interval 2, #92 7705340581):
 -/
 module
 
+public import Proof.AbstractBullets
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.NewStoreTimerDefs
 import all Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.NewStoreTimerDefs
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
@@ -52,6 +53,10 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderLate
 import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ResumeCheck
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 set_option linter.unusedVariables false

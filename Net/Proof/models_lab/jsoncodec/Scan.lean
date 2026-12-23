@@ -5,11 +5,16 @@ The proof of `jsoncodec.Scan` (`Net/Spec/models_lab/jsoncodec/Scan.lean`): the l
 -/
 module
 
+public import Proof.AbstractBullets
 public import Net.Spec.models_lab.jsoncodec.Scan
 public import Net.Spec.models_lab.jsoncodec.SkipSpace
 public import Net.Proof.models_lab.jsoncodec.ScanScalar
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -8% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

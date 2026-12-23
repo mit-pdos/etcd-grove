@@ -8,6 +8,7 @@ triple, run at the caller's end update; the lessor's half as before.)
 -/
 module
 
+public import Proof.AbstractBullets
 public import Proof.go_etcd_io.etcd.server.v3.lease.RevokeAt
 
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Revoke
@@ -24,6 +25,10 @@ public import Batteries.Data.List.Perm
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 

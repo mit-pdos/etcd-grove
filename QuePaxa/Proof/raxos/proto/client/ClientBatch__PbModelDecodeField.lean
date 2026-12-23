@@ -7,6 +7,7 @@ bytes checked for UTF-8 and copied (as the single message's string).
 -/
 module
 
+public import Proof.AbstractBullets
 public import QuePaxa.Spec.raxos.proto.client.ClientBatch__PbModelDecodeField
 public import QuePaxa.Spec.raxos.proto.client.ClientBatch_SingleMessage__PbModelDecode
 public import Net.Spec.models_lab.pbcodec.ConsumeVarint
@@ -16,6 +17,10 @@ public import Net.Spec.models_lab.pbcodec.SkipField
 public import Net.Spec.models_lab.pbcodec.AppendTag
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

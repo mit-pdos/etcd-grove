@@ -30,6 +30,7 @@ range's resource, `rem_step`); `debugLog` is `false`.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Net.Spec.net.rpc.Client__input
 public import Net.Spec.net.rpc.Call__done
 public import Net.Spec.net.rpc.clientCodec__ReadResponseHeader
@@ -42,6 +43,10 @@ public import Perennial.Spec.sync.Mutex__Unlock
 public import Perennial.Proof.errors.Base
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -10% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

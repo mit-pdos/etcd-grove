@@ -66683,3 +66683,20 @@ successful short read. The bytes after the prefix stay zero, so agreement
 with the expected digest then requires the omitted bytes to be zero.
 Neither the checksum implementation nor comparison is assumed correct
 by these lemmas. No registration, workload or trusted change.
+
+### 2026-12-23, #102 item 2, copying the snapshot stream into a file
+
+CopyPart, CopyStreamLinked and CopyToFileLinked follow io.Copy into File.ReadFrom
+and the generic copy loop. The current file size bounds the next read.
+The proof does not have to predict the size of a snapshot at open time.
+
+SnapshotCopyLinked proves that a successful copy from the client reader
+leaves the file contents, offset and byte count equal to the saved prefix.
+The stream in the receipt is chosen at close because retries can replace
+the stream before the first frame. The reader can compare its offset
+with the sealed cursor without spending a later credit.
+
+A length of 32 modulo 512 certifies the image and trailer under a separate
+condition that the last frame reports zero remaining bytes. The copy proof
+does not establish that condition or treat an EOF as successful completion
+of the server handler. No workload, registration or trust change.

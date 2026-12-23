@@ -3,6 +3,7 @@
 -/
 module
 
+public import Proof.AbstractBullets
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.BcastOthers
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.UpdateCommitted
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.PARModel
@@ -13,6 +14,10 @@ public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Bc
 public import Perennial.Proof.time.Results
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

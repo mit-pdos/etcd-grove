@@ -25,6 +25,7 @@ trace's `2^60` follows from `receiptBound GF ≤ 2^56`.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunCache
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.cacheHistory
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checkCacheLin
@@ -58,6 +59,10 @@ public import Perennial.Proof.context.Results
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -4% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 set_option synthInstance.maxSize 4096

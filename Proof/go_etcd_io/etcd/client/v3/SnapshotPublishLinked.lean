@@ -309,33 +309,36 @@ def boundPipe (δ : GName) (π : Names) : IProp GF :=
 instance boundPipe_persistent (δ : GName) (π : Names) :
     Persistent (boundPipe (GF := GF) δ π) := by unfold boundPipe; infer_instance
 
-def receipt (δ : GName) (γ : StreamNames) (E : GoInterface → IProp GF)
+/-- The pipe exists before the first successful Recv. The retry interceptor
+may still replace the stream then. Name the stream that supplied the prefix
+at close, when the writer can identify it. -/
+def receipt (δ : GName) (E : GoInterface → IProp GF)
     (accept : Data → Nat → Prop) (digest : List w8 → List w8) : IProp GF :=
-  iprop(∃ (π : Names) (xs : List SnapshotRespC) (err : GoInterface),
+  iprop(∃ (γ : StreamNames) (π : Names) (xs : List SnapshotRespC) (err : GoInterface),
     boundPipe δ π ∗ ⌜Saved accept digest xs⌝ ∗ recvEnd γ E xs err ∗ eofIs err ∗ sealed π (payload xs))
 
-instance receipt_persistent (δ : GName) (γ : StreamNames) (E : GoInterface → IProp GF)
+instance receipt_persistent (δ : GName) (E : GoInterface → IProp GF)
     (accept : Data → Nat → Prop) (digest : List w8 → List w8) :
-    Persistent (receipt δ γ E accept digest) := by unfold receipt; infer_instance
+    Persistent (receipt δ E accept digest) := by unfold receipt; infer_instance
 
 /-- The initial resources split directly across the fork. The goroutine takes
 the pipe writer, its empty cursor and explicitClose. The reading client keeps
 readerStream, its own empty cursor and Close. Both can retain boundPipe. -/
-theorem wp_pipe_receipt (γ : StreamNames) (E : GoInterface → IProp GF)
+theorem wp_pipe_receipt (E : GoInterface → IProp GF)
     (accept : Data → Nat → Prop) (digest : List w8 → List w8) (T : IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ T }}
     (App (Val (@! _root_.Perennial.io.Pipe)) (Val #()))
   {{ (pr pw : Loc), RET (PairV #pr #pw); ∃ (π : Names) (δ : GName),
       boundPipe δ π ∗ maintenance.save.pipe pw π T (2 ^ 63) (fun _ => True) (onEOF iprop(False)) ∗
-      writer π T false [] ∗ explicitClose pw (receipt δ γ E accept digest) ∗
+      writer π T false [] ∗ explicitClose pw (receipt δ E accept digest) ∗
       io.readerStream ⟨go.GoType.PointerType PipeReader.ty, #pr⟩
-        (reader π T (2 ^ 63) (fun _ => True)) (fun _ => onEOF (receipt δ γ E accept digest)) ∗
+        (reader π T (2 ^ 63) (fun _ => True)) (fun _ => onEOF (receipt δ E accept digest)) ∗
       reader π T (2 ^ 63) (fun _ => True) [] ∗
       io.rcCloseOk (interface.mkOk (go.GoType.PointerType PipeReader.ty) #pr) }} := by
   iintro %Φ ⟨#Hio, HT⟩ HΦ
   imod dghostVar_alloc (none : Option (GName × GName × GName)) with ⟨%δ, Hname⟩
   iapply wp_fupd
-  wp_apply wp_pipe_publish T (receipt δ γ E accept digest) $$ [$Hio $HT] as %pr %pw ⟨%π, Hends⟩
+  wp_apply wp_pipe_publish T (receipt δ E accept digest) $$ [$Hio $HT] as %pr %pw ⟨%π, Hends⟩
   imod dghostVar_update (some (π.bytes, π.loan, π.ticket)) δ none $$ Hname with Hname
   imod dghostVar_persist δ 1 (some (π.bytes, π.loan, π.ticket)) $$ Hname with #Hname
   imodintro
@@ -351,7 +354,7 @@ theorem wp_publish_recvEnd (δ : GName) (γ : StreamNames) (E : GoInterface → 
     (xs : List SnapshotRespC) (started : Bool) (m pw : Loc) (err : GoInterface)
     (hs : Saved accept digest xs) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ maintenanceLogger m ∗
-    boundPipe δ π ∗ explicitClose pw (receipt δ γ E accept digest) ∗
+    boundPipe δ π ∗ explicitClose pw (receipt δ E accept digest) ∗
     writer π T started (payload xs) ∗ recvEnd γ E xs err }}
     (App (App (Val (m @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty @!!
       go!"logAndCloseWithError")) (Val #err)) (Val #pw))
@@ -364,13 +367,13 @@ theorem wp_publish_recvEnd (δ : GName) (γ : StreamNames) (E : GoInterface → 
   | nil => exact absurd rfl hne
   | ok e =>
     imod seal_writer π T started (payload xs) $$ Hw with #Hsealed
-    iapply (wp_log_explicit m pw e (receipt δ γ E accept digest)) $$ [] HΦ
+    iapply (wp_log_explicit m pw e (receipt δ E accept digest)) $$ [] HΦ
     iframe Hpkg Hm Hclose
     unfold onEOF
     iframe He
     iintro !> #Heof
     unfold receipt
-    iexists π, xs, (GoInterface.ok e)
+    iexists γ, π, xs, (GoInterface.ok e)
     iframe Hbound %hs Hend Heof Hsealed
 
 /-- Even an error after all bytes of a blob were copied is not a completed
@@ -401,16 +404,16 @@ theorem wp_publish_save_error (π : Names) (T P : IProp GF) (xs : List SnapshotR
 
 /-- On the reader side, compare the sealed writer cursor with the reader's
 current cursor. This proof uses no state from the fork's continuation. -/
-theorem receipt_agree (δ : GName) (γ : StreamNames) (E : GoInterface → IProp GF)
+theorem receipt_agree (δ : GName) (E : GoInterface → IProp GF)
     (accept : Data → Nat → Prop) (digest : List w8 → List w8) (π : Names) (T : IProp GF)
     (file : List w8) (err : GoInterface) :
-    ⊢ £ 1 -∗ isPkgInit (PROP := IProp GF) pkg_id.io -∗ boundPipe δ π -∗ eofIs err -∗
-      io.errAt (fun _ => onEOF (receipt δ γ E accept digest)) file err -∗
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.io -∗ boundPipe δ π -∗ eofIs err -∗
+      io.errAt (fun _ => onEOF (receipt δ E accept digest)) file err -∗
       reader π T (2 ^ 63) (fun _ => True) file ={⊤}=∗
       reader π T (2 ^ 63) (fun _ => True) file ∗
-        ∃ xs : List SnapshotRespC, recvEnd γ E xs err ∗
+        ∃ (γ : StreamNames) (xs : List SnapshotRespC), recvEnd γ E xs err ∗
           ⌜file = payload xs ∧ Saved accept digest xs⌝ := by
-  iintro Hlc #Hio #Hname #Heof #Herr Hr
+  iintro #Hio #Hname #Heof #Herr Hr
   iunfold io.errAt at Herr
   icases Herr with ⟨(%hn | #Hok), -⟩
   · ihave #Ha := _root_.Perennial.io.eof_of_init $$ Hio
@@ -424,7 +427,7 @@ theorem receipt_agree (δ : GName) (γ : StreamNames) (E : GoInterface → IProp
   icases Hok with ⟨-, #Hreceipt⟩
   ihave #Hres := Hreceipt $$ Heof
   iunfold receipt at Hres
-  icases Hres with ⟨%π', %xs, %e, #Hname', %hs, #Hend, #Heof', #Hseal⟩
+  icases Hres with ⟨%γ, %π', %xs, %e, #Hname', %hs, #Hend, #Heof', #Hseal⟩
   iunfold boundPipe at Hname Hname'
   ihave %hname := dghostVar_agree _ _ _ _ _ $$ Hname Hname'
   have heq : π = π' := by
@@ -437,10 +440,10 @@ theorem receipt_agree (δ : GName) (γ : StreamNames) (E : GoInterface → IProp
   iunfold eofIs at Heof Heof'
   icombine Heof Heof' gives %he
   subst e
-  imod sealed_agree π T (payload xs) file $$ Hlc Hseal Hr with ⟨Hr, %hfile⟩
+  imod sealed_agree π T (payload xs) file $$ Hseal Hr with ⟨Hr, %hfile⟩
   imodintro
   iframe Hr
-  iexists xs
+  iexists γ, xs
   iframe Hend
   ipureintro; exact ⟨hfile, hs⟩
 

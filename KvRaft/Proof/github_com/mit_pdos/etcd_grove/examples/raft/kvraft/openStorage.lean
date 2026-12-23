@@ -17,6 +17,7 @@ Rocq counterpart).
 -/
 module
 
+public import Proof.AbstractBullets
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.openStorage
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.getUint64
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.getSnapshot
@@ -35,6 +36,10 @@ public import KvRaft.Spec.go_etcd_io.raft.v3.raftpb.Entry__GetTerm
 public import KvRaft.Proof.go_etcd_io.raft.v3.LemmasEnts
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -9% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

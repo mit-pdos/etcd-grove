@@ -12,11 +12,16 @@ fields are put back together (`typedPointsto_combine`) into the merged message's
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelMergeFrom
 public import Spec.go_etcd_io.raft.v3.raftpb.Entry__PbModelMergeFrom
 public import Spec.go_etcd_io.raft.v3.raftpb.Snapshot__PbModelMergeFrom
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 
