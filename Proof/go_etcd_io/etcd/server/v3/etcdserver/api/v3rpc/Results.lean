@@ -597,7 +597,7 @@ theorem authEnable_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok irrAuthEnable Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ ⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
+        v3rpc.authServerIs p s ∗ (∃ c, EtcdPb.authEnableReqRoC r c) ∗
         adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"AuthEnable"))
         (Val #(GoInterface.ok ctx))) (Val #r))
@@ -644,7 +644,7 @@ theorem roleAdd_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrRoleAdd name) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ apply.authRoleAddIs r name ∗ apply.ufRoIs etcdserverpb.AuthRoleAddRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh }}
+        v3rpc.authServerIs p s ∗ (∃ c, EtcdPb.authRoleAddReqRoC r c ∗ ⌜c.name = name⌝) ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleAdd"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
@@ -690,7 +690,7 @@ theorem userGrantRole_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrUserGrantRole user role) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ apply.authUserGrantRoleIs r (user, role) ∗ apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh }}
+        v3rpc.authServerIs p s ∗ (∃ c, EtcdPb.authUserGrantRoleReqRoC r c ∗ ⌜c.user = user ∧ c.role = role⌝) ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserGrantRole"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
@@ -734,7 +734,7 @@ theorem roleGrantPermission_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrRoleGrantPermission name w) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ apply.authRoleGrantPermissionIs r (name, w) ∗ apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh }}
+        v3rpc.authServerIs p s ∗ (∃ c, EtcdPb.authRoleGrantPermissionReqRoC r c ∗ ⌜c.name = name ∧ c.perm.map apply.permOfC = w ∧ ∀ p, c.perm = some p → apply.keyFits p.key⌝) ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleGrantPermission"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
@@ -775,7 +775,7 @@ theorem authDisable_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt c
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok irrAuthDisable Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ ⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthDisableRequest r ∗
+        v3rpc.authServerIs p s ∗ (∃ c, EtcdPb.authDisableReqRoC r c) ∗
         adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"AuthDisable"))
         (Val #(GoInterface.ok ctx))) (Val #r))
@@ -817,7 +817,7 @@ theorem userDelete_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrUserDelete name) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ apply.authUserDeleteIs r name ∗ apply.ufRoIs etcdserverpb.AuthUserDeleteRequest r ∗
+        v3rpc.authServerIs p s ∗ (∃ c, EtcdPb.authUserDeleteReqRoC r c ∗ ⌜c.name = name⌝) ∗
         adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserDelete"))
         (Val #(GoInterface.ok ctx))) (Val #r))
@@ -859,7 +859,7 @@ theorem userRevokeRole_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasEx
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrUserRevokeRole name role) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ apply.authUserRevokeRoleIs r (name, role) ∗ apply.ufRoIs etcdserverpb.AuthUserRevokeRoleRequest r ∗
+        v3rpc.authServerIs p s ∗ (∃ c, EtcdPb.authUserRevokeRoleReqRoC r c ∗ ⌜c.name = name ∧ c.role = role⌝) ∗
         adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserRevokeRole"))
         (Val #(GoInterface.ok ctx))) (Val #r))
@@ -901,7 +901,7 @@ theorem roleRevokePermission_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] 
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrRoleRevokePermission role key rangeEnd) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ apply.authRoleRevokePermissionIs r (role, key, rangeEnd) ∗ apply.ufRoIs etcdserverpb.AuthRoleRevokePermissionRequest r ∗
+        v3rpc.authServerIs p s ∗ (∃ c, EtcdPb.authRoleRevokePermissionReqRoC r c ∗ ⌜c.role = role ∧ c.key = key ∧ c.rangeEnd = rangeEnd⌝) ∗
         adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleRevokePermission"))
         (Val #(GoInterface.ok ctx))) (Val #r))
@@ -943,7 +943,7 @@ theorem roleDelete_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrRoleDelete role) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ apply.authRoleDeleteIs r role ∗ apply.ufRoIs etcdserverpb.AuthRoleDeleteRequest r ∗
+        v3rpc.authServerIs p s ∗ (∃ c, EtcdPb.authRoleDeleteReqRoC r c ∗ ⌜c.role = role⌝) ∗
         adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleDelete"))
         (Val #(GoInterface.ok ctx))) (Val #r))
@@ -1023,10 +1023,8 @@ theorem userChangePassword_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [H
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗
         structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗ bcryptCostOk ast ∗
-        ⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Name" r ↦□ name ∗
-        apply.ufRoIs etcdserverpb.AuthUserChangePasswordRequest r ∗
-        structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Password" r ↦ pw ∗
-        structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"HashedPassword" r ↦ hpw ∗
+        (∃ c, EtcdPb.authUserChangePasswordReqOwnC r c ∗
+          ⌜c.name = name ∧ c.password = pw ∧ c.hashedPassword = hpw⌝) ∗
         adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserChangePassword"))
         (Val #(GoInterface.ok ctx))) (Val #r))
@@ -1144,17 +1142,14 @@ or the proposal's (`authWrapOutW`, `userAddAnsOn`), and with it the client's upd
 theorem userAdd_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (ast : GoInterfaceOk) (r : Loc) (name pw hpw : GoString)
-    (o : Loc) (b : Bool) (F : mvcc.Log) (Hh U : IProp GF)
+    (b : Bool) (F : mvcc.Log) (Hh U : IProp GF)
     (hh : ∀ m : apply.UserAddModel, m.name = name ∧ m.noPassword = b ∧ m.pwSure → (Hh ⊢ adminHistAuR s E ρ tok (irrUserAdd m) Qa L₀ Hh)) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗
         structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗ bcryptCostOk ast ∗
-        ⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthUserAddRequest go!"Name" r ↦□ name ∗
-        apply.ufRoIs etcdserverpb.AuthUserAddRequest r ∗
-        structFieldRef etcdserverpb.AuthUserAddRequest go!"Password" r ↦ pw ∗
-        structFieldRef etcdserverpb.AuthUserAddRequest go!"HashedPassword" r ↦ hpw ∗
-        structFieldRef etcdserverpb.AuthUserAddRequest go!"Options" r ↦□ o ∗ auth.userOptsAt o b ∗
+        (∃ c, EtcdPb.authUserAddReqOwnC r c ∗ ⌜c.name = name ∧ c.password = pw ∧ c.hashedPassword = hpw ∧
+          (c.options.map EtcdPb.UserAddOptsC.noPassword).getD false = b⌝) ∗
         ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserAdd"))
         (Val #(GoInterface.ok ctx))) (Val #r))
