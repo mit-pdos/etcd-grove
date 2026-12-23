@@ -1,6 +1,7 @@
 # The range request's premise: what changes, statement by statement (2026-12-23)
 
-For the review of `p2-as-rangestr/2026-12-23` (#102 item 12; ruling 8003457023). Compared: the full builds of `0968f922040` (the base) and
+For the review of `p2-as-rangestr/2026-12-23` (#102 item 12; rulings 8003457023 and 8004514291: **approved**,
+the whole list, the helper lemma and the three rows). Compared: the full builds of `0968f922040` (the base) and
 `2e036c9e1d5`. `C` below is the conjunct `(∃ rc : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC r rc)`.
 
 ## Method
@@ -122,4 +123,5 @@ not all that reach a changed definition.
 | `pbRangeRequestT_reg` | 12617113888110351836 | 510104307286044570 | its text is unchanged; the model's `recv` gives `C`: it claims more, that a decoded request's unknown fields are well-formed (tested: `notes/axiom-review/string-unknown-fields.md`), as the other KV requests' do since B1 |
 | `v3rpc.pbRangeRequestST_reg` | 16874518065227793199 | 13860007225111897965 | it claims what it did: the stream's model has its own `recv` (`txn.rangeRequestAt`), and takes only `send`, unchanged, from `pbRangeRequest`; the fingerprint moves because it names that definition |
 
-No axiom is added or removed. The baseline and 19 collections hold these rows; none is updated.
+No axiom is added or removed. The baseline and 19 collections hold these rows. The numbers are those of the build compared above; a merge with a lean that
+changes a definition they reach moves them.
