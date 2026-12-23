@@ -16,6 +16,295 @@ noncomputable section
 
 namespace raxos.replica.src
 
+/-- PbModelUnmarshal is proto.Unmarshal(b, m): *m reset (the generated Reset, `*m = RecorderResponse{}`,
+    a nil m panicking: proto/decode.go:95, reset.go:17-19), b decoded into it with the
+    recursion limit 10000 (proto/decode.go:62), then its required fields checked
+    (proto/decode.go:132-135).
+
+    go: pbmodel_gen.go:2906:28 -/
+noncomputable def RecorderResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "b"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType RecorderResponse.ty)))) (Var "m"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral RecorderResponse.ty))) (LiteralValue []))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Val #(W64 10000))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RecorderResponse.ty) go!"PbModelDecode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse.ty)))) (Var "m"))) (Var "$a0")) (Var "$a1")))))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.models_lab.pbcodec.Error.ty) go.error))) (App (Val (GoInstruction (GoAlloc _root_.Perennial.models_lab.pbcodec.Error.ty))) (Let "$v0" (Val #(go!"cannot parse invalid wire-format data"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.models_lab.pbcodec.Error.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Msg")) (ElementExpression go.string (Var "$v0")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore RecorderResponse.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse.ty)))) (Var "m")) (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
+    else a new message with *m merged into it (the size cache not copied).
+
+    go: pbmodel_gen.go:2916:28 -/
+noncomputable def RecorderResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoZeroVal (go.GoType.InterfaceType [])))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType RecorderResponse.ty)))) (Var "m"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc RecorderResponse.ty))) (App (Val (GoInstruction (CompositeLiteral RecorderResponse.ty))) (LiteralValue [])))
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType RecorderResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType RecorderResponse.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType RecorderResponse.ty) (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse.ty)))) (Var "c")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse.ty)))) (Var "m"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RecorderResponse.ty) go!"PbModelMergeFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse.ty)))) (Var "c"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType RecorderResponse.ty)))) (Pair (Var "c") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType RecorderResponse.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType RecorderResponse.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType RecorderResponse.ty) (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse.ty)))) (Var "m")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "$res0"))))))
+
+/-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
+    a nil *T is not a valid message).
+
+    go: pbmodel_gen.go:2927:28 -/
+noncomputable def RecorderResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType RecorderResponse.ty)))) (Var "m"))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType RecorderResponse.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType RecorderResponse.ty)))) (Val UntypedNil))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- PbModelReset is proto.Reset(m) (proto/reset.go:16-22): protoc-gen-go's generated Reset,
+    `*m = RecorderResponse{}` (a nil m panicking, a nil dereference), the size cache and unknown fields
+    included; what it stores besides (the message state's MessageInfo, internal/impl) is not
+    a field of the model.
+
+    go: pbmodel_gen.go:2935:28 -/
+noncomputable def RecorderResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType RecorderResponse.ty)))) (Var "m"))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral RecorderResponse.ty))) (LiteralValue []))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore RecorderResponse.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse.ty)))) (Var "m")) (Var "$r0")))))))
+  (Val #()))))
+
+/-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
+    promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
+
+    go: pbmodel_gen.go:2941:28 -/
+noncomputable def RecorderResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoZeroVal (go.GoType.InterfaceType [])))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType RecorderResponse.ty)))) (Var "m"))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType RecorderResponse.ty) (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse.ty)))) (Var "m")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "$res0"))))))
+
+/-- PbModelMerge is proto.Merge(m, src) (proto/merge.go:25-37, then mergeMessage's
+    internal/impl merge, merge.go:23-34) for src another message's PbModelSelf: false, and
+    nothing changed, if src is not a *RecorderResponse (protobuf-go panics there, a descriptor mismatch;
+    the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
+    changes nothing).
+
+    go: pbmodel_gen.go:2950:28 -/
+noncomputable def RecorderResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "src"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType RecorderResponse.ty)))) (Var "m"))
+  (Let "src" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (Var "src"))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType RecorderResponse.ty)))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "src")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "o" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType RecorderResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType RecorderResponse.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse.ty)))) (Var "o"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType RecorderResponse.ty) go!"PbModelMergeFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse.ty)))) (Var "m"))) (Var "$a0")))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType RecorderResponse.ty)))) (Pair (Var "o") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- PbModelSize is the size of *m's encoding, as protobuf-go's sizePointer
+    (internal/impl/encode.go:47-132): 0 for a nil m; under cached, the size cache minus one
+    if the cache is above 0 (encode.go:52-58); otherwise the fields' sizes (a message field's
+    by its own PbModelSize, with the same cached) and the unknown fields', stored into the
+    size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
+
+    go: pbmodel_gen.go:2966:37 -/
+noncomputable def RecorderResponse_Proposal.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "cached"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Var "m"))
+  (Let "cached" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "cached"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (App (Val (GoInstruction (StructFieldRef RecorderResponse_Proposal.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Var "m"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [_root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty]))) (Val #())) (Var "$a0")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 2147483646)))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (StructFieldRef RecorderResponse_Proposal.ty go!"sizeCache"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Var "m")))
+  (Let "$a1" (Val #(W32 0))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.StoreInt32 []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (StructFieldRef RecorderResponse_Proposal.ty go!"sizeCache"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Var "m")))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.int go.int32))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1)))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.StoreInt32 []))) (Val #())) (Var "$a0")) (Var "$a1")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef RecorderResponse_Proposal.ty go!"Ids"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Var "m"))))
+  (Let "e" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (slice.forRange go.string)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1)))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "e"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.SizeVarint []))) (Val #())) (Var "$a0")))))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "e"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$a0")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "e") (Var "$value")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef RecorderResponse_Proposal.ty go!"ThreadId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Var "m")))) (Val #(W64 0))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1)))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (Let "$a0" (App (Val (GoInstruction (Convert go.int64 go.uint64))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef RecorderResponse_Proposal.ty go!"ThreadId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Var "m")))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.SizeVarint []))) (Val #())) (Var "$a0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef RecorderResponse_Proposal.ty go!"ProposerId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Var "m")))) (Val #(W64 0))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1)))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (Let "$a0" (App (Val (GoInstruction (Convert go.int64 go.uint64))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef RecorderResponse_Proposal.ty go!"ProposerId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Var "m")))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.SizeVarint []))) (Val #())) (Var "$a0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef RecorderResponse_Proposal.ty go!"Priority"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Var "m")))) (Val #(W64 0))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1)))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (Let "$a0" (App (Val (GoInstruction (Convert go.int64 go.uint64))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef RecorderResponse_Proposal.ty go!"Priority"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Var "m")))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.SizeVarint []))) (Val #())) (Var "$a0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "cached"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (StructFieldRef RecorderResponse_Proposal.ty go!"sizeCache"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Var "m")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.LoadInt32 []))) (Val #())) (Var "$a0")))
+  (Let "c" (App (Val (GoInstruction (GoAlloc go.int32))) (App (Val (GoInstruction (GoZeroVal go.int32))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "c")) (Val #(W32 0)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoOp GoSub go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "c")) (Val #(W32 1)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "c") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType RecorderResponse_Proposal.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (Val #(W64 0))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
+
 /-- PbModelAppend appends *m's encoding to b, as protobuf-go's marshalAppendPointer
     (internal/impl/encode.go:148-226): nothing for a nil m; the fields in no oneof in number
     order, then the oneofs in declaration order (codec_message.go:158, 177-184), then the
@@ -4409,7 +4698,7 @@ noncomputable def Proxy.calculateSequence.impl [GooseExts] [GoGlobalContext] : v
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.int64)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.SliceType go.int64))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.int64))))) (Var "times")) (App (Val (GoInstruction (Convert go.int64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "ld")) (Val #(W64 1))))))))
   (Let "$a1" (Let "$sl0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Duration.ty go!"Microseconds"))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef EpochTime.ty go!"startTime"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType EpochTime.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType EpochTime.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"epochTimes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Sub"))) (App (Val (GoInstruction (StructFieldRef EpochTime.ty go!"endTime"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType EpochTime.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType EpochTime.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"epochTimes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (Var "$a0")))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Sub"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef EpochTime.ty go!"endTime"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType EpochTime.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType EpochTime.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"epochTimes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))) (Var "$a0")))) (Val #()))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.int64)))) (LiteralValue [(KeyedElement none (ElementExpression go.int64 (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.int64)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
@@ -4541,7 +4830,7 @@ noncomputable def Proxy.waitForConnections.impl [GooseExts] [GoGlobalContext] : 
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.uint16 go.int32))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "bs"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"Uint16"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"Uint16"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0"))))
   (Let "id" (App (Val (GoInstruction (GoAlloc go.int32))) (App (Val (GoInstruction (GoZeroVal go.int32))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.net.Conn.ty _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "conn")))
@@ -4778,7 +5067,7 @@ noncomputable def Proxy.connectToClient.impl [GooseExts] [GoGlobalContext] : val
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "bs"))
   (Let "$a1" (App (Val (GoInstruction (Convert go.int64 go.uint16))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"name"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"PutUint16"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"PutUint16"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -5023,259 +5312,6 @@ noncomputable def Proxy.hasSameBatches.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
-
-/-- go: proxysmrhandler.go:27:18 -/
-noncomputable def Proxy.decidedTheProposedValue.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "pr"
-  (Lam "index"
-  (Lam "decisions"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "pr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Proxy.ty)))) (Var "pr"))
-  (Let "decisions" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "decisions"))
-  (Let "index" (App (Val (GoInstruction (GoAlloc go.int))) (Var "index"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Val #false)
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Slot.ty go!"proposedBatch"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Slot.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Slot.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"replicatedLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "index"))))))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "decisions"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Proxy.ty) go!"hasSameBatches"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))) (Var "$a0")) (Var "$a1"))))
-  (Let "$r0" (Val #true)
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Slot.ty go!"proposedBatch"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Slot.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Slot.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"replicatedLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "index")))))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.string)))) (Val UntypedNil)))))
-  (Let "$r0" (Val #true)
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #()))))))))
-  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
-
-/-- go: proxysmrhandler.go:40:18 -/
-noncomputable def Proxy.removeDecidedItemsFromFutureProposals.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "pr"
-  (Lam "array"
-  (Seq (App (Val exceptionDo)
-  (Let "pr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Proxy.ty)))) (Var "pr"))
-  (Let "array" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "array"))
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string go.bool)]))) (Val #())) (Val #()))
-  (Let "set" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string go.bool)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType go.string go.bool)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Val #(W64 0))
-  (Let "j" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.string)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))) (Var "$r0")))))))
-  (Let "$r0" (Val #(W64 0))
-  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (App (Val doFor) (Lam BAnon
-  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (map.lookup1 go.string go.bool)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "set"))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Val #(W64 1)))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))) (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #())))))
-  (Lam BAnon
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (Var "$r0")))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "array"))
-  (Let "elem" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
-  (App (App (Val (slice.forRange go.string)) (Var "$range"))
-  (Lam "$key"
-  (Lam "$value"
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Val #true)
-  (App (Val doExecute)
-  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "set"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "elem"))) (Var "$r0"))))))
-  (App (Val doExecute)
-  (Var "$key")))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "elem") (Var "$value")))))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string go.bool)))) (Pair (Var "set") (Var "$r0"))))))))))
-  (Val #()))))
-
-/-- go: proxysmrhandler.go:65:18 -/
-noncomputable def Proxy.putBackProposedBatches.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "pr"
-  (Lam "index"
-  (Seq (App (Val exceptionDo)
-  (Let "pr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Proxy.ty)))) (Var "pr"))
-  (Let "index" (App (Val (GoInstruction (GoAlloc go.int))) (Var "index"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Slot.ty go!"proposedBatch"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Slot.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Slot.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"replicatedLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "index"))))))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"toBeProposed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))) (Var "$r0")))))))
-  (If (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"leaderMode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (Val #(W64 2)))) (Let "$a0" (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "index")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Proxy.ty) go!"isBeginningOfEpoch"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))) (Var "$a0"))) (Val #false))
-  (App (Val doReturn)
-  (Val #()))
-  (App (Val doExecute)
-  (Val #())))))))
-  (Val #()))))
-
-/-- go: proxysmrhandler.go:74:18 -/
-noncomputable def Proxy.applySMRLogic.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "pr"
-  (Lam "batches"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "pr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Proxy.ty)))) (Var "pr"))
-  (Let "batches" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Benchmark.ty) go!"Execute"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Benchmark.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"benchmark"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))) (Var "$a0")))
-  (Let "responses" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "responses"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (Var "responses") (Var "$r0"))))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "$res0"))))))
-
-/-- go: proxysmrhandler.go:81:18 -/
-noncomputable def Proxy.executeClientBatches.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "pr"
-  (Lam "s"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "pr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Proxy.ty)))) (Var "pr"))
-  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "s"))
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)]))) (Val #())) (Val #(W64 0)))
-  (Let "batches" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Proxy.ty) go!"applySMRLogic"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))) (Var "$a0")))
-  (Let "outputBatch" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "outputBatch"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (Var "outputBatch") (Var "$r0")))))))))
-  (Let "$r0" (Val #(W64 0))
-  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (App (Val doFor) (Lam BAnon
-  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "s"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ClientBatchStore.ty) go!"Get"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ClientBatchStore.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"clientBatchStore"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))) (Var "$a0")))
-  (Let "$ret0" (Fst (Var "__p"))
-  (Let "$ret1" (Snd (Var "__p"))
-  (Let "$r0" (Var "$ret0")
-  (Let "$r1" (Var "$ret1")
-  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
-  (Let "batch" (App (Val (GoInstruction (GoAlloc _root_.Perennial.raxos.proto.client.ClientBatch.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.raxos.proto.client.ClientBatch.ty))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Val #true)
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad _root_.Perennial.raxos.proto.client.ClientBatch.ty))) (Var "batch"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.raxos.proto.client.ClientBatch.ty (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (Var "batches") (Var "$r0")))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.raxos.proto.client.ClientBatch.ty go!"Sender"))) (Var "batch"))) (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (App (Val (GoInstruction (GoUnOp GoNeg go.untypedInt))) (Val #(1 : Int)))))))
-  (App (Val doContinue) (Val #()))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"executedBatches"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (Var "$r0")))))))
-  (If (App (App (Val (map.lookup1 go.string go.bool)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"executedBatches"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
-  (App (Val doContinue) (Val #()))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"should not happen")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.raxos.proto.client.ClientBatch.ty))) (Pair (Var "batch") (Var "$r0"))))))))))))))
-  (Lam BAnon
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (Var "batches") (Var "$r0"))))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "$res0"))))))
-
-/-- go: proxysmrhandler.go:109:18 -/
-noncomputable def Proxy.sendClientResponse.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "pr"
-  (Lam "batches"
-  (Seq (App (Val exceptionDo)
-  (Let "pr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Proxy.ty)))) (Var "pr"))
-  (Let "batches" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches"))
-  (Let "$r0" (Val #(W64 0))
-  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (App (Val doFor) (Lam BAnon
-  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.raxos.proto.client.ClientBatch.ty go!"Sender"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
-  (Let "$a1" (Let "$v0" (App (Val (GoInstruction (GoLoad go.uint8))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"clientBatchRpc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))))
-  (Let "$v1" (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))
-  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.raxos.common.RPCPair.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Code")) (ElementExpression go.uint8 (Var "$v0"))), (KeyedElement (some (KeyField go!"Obj")) (ElementExpression (go.GoType.PointerType _root_.Perennial.raxos.proto.client.ClientBatch.ty) (Var "$v1")))]))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Proxy.ty) go!"sendMessage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))) (Var "$a0")) (Var "$a1")))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.raxos.proto.client.ClientBatch.ty go!"Sender"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.raxos.proto.client.ClientBatch.ty)))) (Var "batches")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (App (Val (GoInstruction (GoUnOp GoNeg go.untypedInt))) (Val #(1 : Int)))))))
-  (App (Val doContinue) (Val #()))
-  (App (Val doExecute)
-  (Val #()))))))
-  (Lam BAnon
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
-  (Val #()))))
 
 end raxos.replica.src
 

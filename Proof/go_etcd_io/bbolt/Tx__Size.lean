@@ -7,7 +7,9 @@ module
 public import Spec.go_etcd_io.bbolt.Tx__Size
 public import Spec.go_etcd_io.bbolt.internal.common.Meta__Pgid
 public import Proof.go_etcd_io.bbolt.Inv.Tx
+import Proof.go_etcd_io.bbolt.Read.WriteTo
 import all Spec.go_etcd_io.bbolt.Api
+import all Spec.go_etcd_io.bbolt.Tx__Size
 
 @[expose] public section
 
@@ -132,6 +134,64 @@ theorem Tx.Size.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF) (h
   have hlt : mv.pgid'.toNat * 4096 < 2 ^ 63 := by omega
   simp only [sint.Z] at *
   constructor <;> word
+
+theorem Tx.Size.wp_proofExact (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF) (hG := hG)) :
+    Tx.Size.specExact (GF := GF) (hG := hG) := by
+  intro _ _ _ tx γ q D
+  wp_start as Ht
+  unfold boltTx
+  icases boltTxDef_size_acc _ _ tx q (TxView.ro D) $$ Ht with
+    ⟨%m, %mv, %db, %dq, %dq', Hm, Hmv, Hdb, #Hps, #Hpk, %Hpg, Hcl⟩
+  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
+  · iPkgInit
+  wp_auto
+  wp_apply wp_Pgid $$ [$Hpkg $Hmv] as Hmv
+  have h := Hpg rfl
+  iapply HΦ
+  isplitl [Hcl Hm Hmv Hdb]
+  · unfold Tx.Size.specExact.measured
+    iexists m, mv, dq
+    iframe Hm Hmv
+    isplitr
+    · ipureintro; word
+    iintro Hm Hmv
+    iapply Hcl $$ Hm Hmv Hdb
+  ipureintro
+  simp only [sint.Z] at *
+  constructor <;> word
+
+/-- Measure a share without executing any Go code. A caller can reserve shares before
+forking the two goroutines, so that the pipe contract can name the size in advance. -/
+theorem Tx.Size.specExact.reserve [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+    (tx : Loc) (γ : BoltName) (q : Qp) (D : Data) :
+    boltTx (GF := GF) tx γ q (TxView.ro D) ⊢
+      ∃ size : Nat, ⌜0 < size ∧ size ≤ boltMaxMapSize⌝ ∗ Tx.Size.specExact.measured tx size (boltTx tx γ q (TxView.ro D)) := by
+  unfold boltTx
+  iintro Ht
+  icases (boltTx_rdTx _ _ tx _ _ rfl).1 $$ Ht with ⟨%db, Hr, #Hdb⟩
+  icases rdTx_wt_acc _ _ tx _ _ $$ Hr with
+    ⟨%K, %v, %mv, %k, %m, %l, %fx, -, -, -, Hwf, Hm, Hmv, Hd, #HC, Hk, Hf, Hmap, Hcl⟩
+  iexists (mv.pgid'.toNat * 4096)
+  isplitr
+  · iunfold rdxC at HC
+    icases HC with ⟨%C, -, %HC⟩
+    obtain ⟨hCok, hCtree, -, hChwm, hmvC, -⟩ := HC
+    have hpg : mv.pgid'.toNat = C.hwm := by rw [hmvC]; exact hCok.2.2.2.2.2.2.1.2.2.1
+    have h2 : 3 ≤ C.hwm := by
+      obtain ⟨⟨hwf, -⟩, -⟩ := hCtree
+      cases hwf with
+      | page _ _ h2 h3 _ _ _ _ => omega
+    ipureintro; rw [hpg]; exact ⟨by omega, hChwm⟩
+  unfold Tx.Size.specExact.measured
+  iexists m, mv, DFrac.own q
+  iframe Hm Hmv
+  isplitr
+  · ipureintro; rfl
+  iintro Hm Hmv
+  iapply (boltTx_rdTx _ _ tx _ _ rfl).2
+  iexists db
+  iframe Hdb
+  iapply Hcl $$ Hwf Hm Hmv Hd Hk Hf Hmap
 
 end proof
 

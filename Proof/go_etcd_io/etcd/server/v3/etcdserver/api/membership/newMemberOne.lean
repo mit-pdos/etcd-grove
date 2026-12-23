@@ -32,8 +32,8 @@ theorem membership.newMember.wp_proofOne
   intro name sl us id l
   wp_start as #Hsl
   wp_auto
-  wp_apply (hSS peerURLs_ptr (DFrac.own 1) sl us) $$ [peerURLs] as %out ⟨peerURLs, %ss, Hout, %Hss⟩
-  · iframe; iframe #
+  wp_apply (hSS sl us) $$ [] as %out ⟨%ss, Hout, %Hss⟩
+  · iframe #
   iapply HΦ
   iframe
   ipureintro; rfl

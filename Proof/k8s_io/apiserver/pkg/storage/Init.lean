@@ -39,6 +39,7 @@ public import Proof.k8s_io.apimachinery.pkg.util.validation.field.Init
 public import Proof.k8s_io.apimachinery.pkg.watch.Init
 public import Proof.k8s_io.apiserver.pkg.features.Init
 public import Proof.k8s_io.apiserver.pkg.util.feature.Init
+public import Proof.models_lab.jsoncodec.Init
 public import Proof.path.Init
 public import Perennial.Proof.context.NewErrorString
 public import Perennial.Proof.errors.NewVar

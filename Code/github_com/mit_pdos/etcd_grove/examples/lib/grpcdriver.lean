@@ -254,7 +254,7 @@ noncomputable def server.Meta.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val mdKey))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.metadata.MD.ty) go!"Get"))) (Var "md")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.metadata.MD.ty go!"Get"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.metadata.MD.ty))) (Var "md"))) (Var "$a0")))
   (Let "$a1" (Val #(go!","))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.Join []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.protobuf.types.known.wrapperspb.String []))) (Val #())) (Var "$a0")))

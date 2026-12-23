@@ -75,7 +75,7 @@ theorem Kind.String.wp_proof (hNames : etcd_dist.kindNames.spec (GF := GF) (hG :
       wp_if_destruct
       · wp_end
       · have hk0 : 0 ≤ sint.Z k := by word
-        have hlt : sint.nat k < 15 := by word
+        have hlt : sint.nat k < 18 := by word
         have hgap : sint.nat k = 13 := by
           rcases Classical.em (sint.Z k = 13) with h' | h'
           · word

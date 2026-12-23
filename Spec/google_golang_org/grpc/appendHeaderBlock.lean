@@ -7,7 +7,7 @@ fits its `uint32` (F1 of `notes/phase7-plan.md` §0a).
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcWire
-public import Perennial.Proof.encoding.binary.PtrMethods
+public import Perennial.Proof.encoding.binary.Results
 
 @[expose] public section
 

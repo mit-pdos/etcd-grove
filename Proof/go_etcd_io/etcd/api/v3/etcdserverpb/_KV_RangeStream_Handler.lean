@@ -53,7 +53,7 @@ theorem etcdserverpb._KV_RangeStream_Handler.wp_proof
   · iframe
   iintro !> %err Hres
   icases Hres with (⟨%Herr, %v, Hrv, HUp, HRt⟩ | ⟨#Heof, %Hne, HRt, -, -⟩ |
-    ⟨%Hne, #Hse, #Hso, HRt, -, -⟩)
+    ⟨%Hne, #Hse, #Hso, -, -⟩)
   · subst Herr
     wp_auto
     wp_alloc p as Hp

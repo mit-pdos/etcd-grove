@@ -203,10 +203,10 @@ theorem raft.applyConfChange.spec_proof
     rw [decide_eq_true Hlj]
     rw [ite_eq_left Hlj] at Happ
     wp_auto
-    wp_apply wp_Changer_LeaveJoint _ { Tracker' := tv, LastIndex' := li } c s.progress pvs
-        (DFrac.own 1) (DFrac.own 1) DFrac.discard (DFrac.own 1)
-      $$ [$Htc $changer]
-      as %cfgv %trk %err ⟨-, Hotc, Hres⟩
+    wp_apply wp_Changer_LeaveJoint { Tracker' := tv, LastIndex' := li } c s.progress pvs
+        (DFrac.own 1) DFrac.discard (DFrac.own 1)
+      $$ [$Htc]
+      as %cfgv %trk %err ⟨Hotc, Hres⟩
     rw [Hst, Happ]
     simp only [ownResult]
     icases Hres with ⟨%Herr, Hc, Hw⟩
@@ -256,10 +256,10 @@ theorem raft.applyConfChange.spec_proof
         iunfold ownConfChangeV2 at Hcc
         icases Hcc with ⟨%pt, %chs, %ls, %cs, %uf, %Hnn, HT0, #cT, HCh, Hch, #Hccs, HC0, #Hcs, #Hpb⟩
         wp_auto
-        wp_apply wp_Changer_Simple _ { Tracker' := tv, LastIndex' := li } c s.progress pvs
-            chs ls ccm.changes (DFrac.own 1) dq (DFrac.own 1) DFrac.discard (DFrac.own 1) Hmi
-          $$ [$Hch $Htc $changer]
-          as %cfgv %trk %err ⟨-, Hch, Hotc, Hres⟩
+        wp_apply wp_Changer_Simple { Tracker' := tv, LastIndex' := li } c s.progress pvs
+            chs ls ccm.changes dq (DFrac.own 1) DFrac.discard (DFrac.own 1) Hmi
+          $$ [$Hch $Htc]
+          as %cfgv %trk %err ⟨Hch, Hotc, Hres⟩
         · iexact Hccs
         ihave Hcc : ownConfChangeV2 cc dq ccm $$ [HT0 HCh Hch HC0]
         · iunfold ownConfChangeV2
@@ -303,10 +303,10 @@ theorem raft.applyConfChange.spec_proof
         iunfold ownConfChangeV2 at Hcc
         icases Hcc with ⟨%pt, %chs, %ls, %cs, %uf, %Hnn, HT0, #cT, HCh, Hch, #Hccs, HC0, #Hcs, #Hpb⟩
         wp_auto
-        wp_apply wp_Changer_EnterJoint _ { Tracker' := tv, LastIndex' := li } c s.progress pvs al
-            chs ls ccm.changes (DFrac.own 1) dq (DFrac.own 1) DFrac.discard (DFrac.own 1) Hmi
-          $$ [$Hch $Htc $changer]
-          as %cfgv %trk %err ⟨-, Hch, Hotc, Hres⟩
+        wp_apply wp_Changer_EnterJoint { Tracker' := tv, LastIndex' := li } c s.progress pvs al
+            chs ls ccm.changes dq (DFrac.own 1) DFrac.discard (DFrac.own 1) Hmi
+          $$ [$Hch $Htc]
+          as %cfgv %trk %err ⟨Hch, Hotc, Hres⟩
         · iexact Hccs
         ihave Hcc : ownConfChangeV2 cc dq ccm $$ [HT0 HCh Hch HC0]
         · iunfold ownConfChangeV2

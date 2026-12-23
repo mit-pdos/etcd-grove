@@ -364,7 +364,7 @@ theorem Replica_icoordOk (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.n
 `k`'s id), accepts the higher ones (`waitForPeerConnections`, which also hands client
 connections to `serveClient`), starts one `replicaListener` per peer; returns the run goroutine's
 token with the connected writers (`loopTok`). -/
-theorem Replica.ConnectToPeers.wp (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
+theorem Replica.ConnectToPeers.wp [HasExt reflectExt] (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
     (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ connectRes γ ρ k r gR }} -- N1-2
@@ -514,7 +514,7 @@ theorem Loop.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : Gry
 
 /-- **`run()`** (the goroutine `NewReplica` starts): `ConnectToPeers`, the `SetForceWrite` and
 `WaitForClientConnections` goroutines, then `Loop` forever (`Shutdown` is false for good). -/
-theorem run.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG)) (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc) :
+theorem run.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG)) (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ connectRes γ ρ k r gR }}
       (App (repM r go!"run") (Val #()))

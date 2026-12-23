@@ -7,6 +7,7 @@ size check passes; then the unknown fields; `alarmRespEnc_unfold`.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse__PbModelAppend
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader__PbModelAppend
@@ -19,6 +20,10 @@ public import Proof.go_etcd_io.raft.v3.PbEncLoop
 public import Proof.github_com.mit_pdos.etcd_grove.ClearPropsLenient
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

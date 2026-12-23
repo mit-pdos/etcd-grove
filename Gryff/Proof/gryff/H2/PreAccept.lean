@@ -757,8 +757,6 @@ theorem EPaxosRMWHandler.handlePreAccept.wp_proof' (γ : GryffNames GF) (ρ : Re
               (.preAcceptOK ⟨g.Instance⟩) «$r0_ptr» cPAO [] hdk
             simp only [msgKind, msgTy] at hsend'
             rw [hld]
-            wp_method_call
-            wp_auto
             wp_apply hsend' $$ [$Hgen $HgR $HrcPAO $Hm $Hpend] as ⟨-, Hpend⟩
             ihave Hep := (epaxosOwn_open ..).2 $$ [Hcu Hcrt HM HMe Hrows Hinsts Hmono Hconfs Hms Hpm Hrest]
             · iexists ispS, crtS3, c1S3, isp, msR3, pvtR3, cfs3, M3, cu3, pm3; iframe # ∗; ipureintro; exact Hf3

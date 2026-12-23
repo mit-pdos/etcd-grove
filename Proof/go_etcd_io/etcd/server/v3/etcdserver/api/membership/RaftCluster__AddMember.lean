@@ -10,7 +10,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__AddMember
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__updateMembershipMetric
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.setIsLearnerMetric
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Strings
@@ -53,8 +53,7 @@ set_option hygiene false in
 /-- A log line of the added member: the field strings, the slice literal, `Info`. -/
 local macro "log_line" : tactic => `(tactic| (
   repeat' (first_callee
-    | "String" => (wp_apply wp_IDStr _ _ _ $$ [Hid] as %_ ⟨Hid, -⟩; iframe #; iexact Hid)
-    | "String" => (wp_apply wp_IDStr $$ [] as %_ ⟨-, -⟩; iframe #)
+    | "String" => (wp_apply wp_IDStr as %_ -)
     | "zap.String" => (wp_apply wp_String as %_ -)
     | "zap.Strings" => (wp_apply wp_Strings as %_ -)
     | "zap.Bool" => (wp_apply wp_Bool as %_ -)
@@ -67,7 +66,7 @@ set_option maxHeartbeats 1000000 in
 theorem membership.RaftCluster.AddMember.wp_proof
     (wp_metric : membership.RaftCluster.updateMembershipMetric.spec (GF := GF) (hG := hG))
     (wp_learner : membership.setIsLearnerMetric.spec (GF := GF) (hG := hG))
-    (wp_IDStr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (wp_IDStr : types.ID.String.spec (GF := GF) (hG := hG))
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
     (wp_Strings : zap.Strings.spec (GF := GF) (hG := hG))
@@ -86,8 +85,6 @@ theorem membership.RaftCluster.AddMember.wp_proof
   · iPkgInit
   ihave #Htypes : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hrc with ⟨%γHrc, #Hrc⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
@@ -107,8 +104,6 @@ theorem membership.RaftCluster.AddMember.wp_proof
     · -- without `shouldApplyV3`: a log line
       (try wp_auto)
       log_line
-      wp_method_call
-      wp_call
       wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRMi Hver Hdg]
       · inext
         iunfold membership.rcLockInvG
@@ -166,8 +161,6 @@ theorem membership.RaftCluster.AddMember.wp_proof
         iapply membership.memMembers_insert $$ [Hmems Hm]
         iframe
       icases membership.memAt_halve c _ _ $$ Hmem with ⟨Hmem, Hcm⟩
-      wp_method_call
-      wp_call
       wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm HRMi Hver Hdg]
       · inext
         iunfold membership.rcLockInvG

@@ -32,7 +32,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apiserver.pkg.storage.Assumptions]
 
-theorem storage.NewTooLargeResourceVersionError.wp_proof
+theorem storage.NewTooLargeResourceVersionError.wp_proof [HasExt reflectExt]
     (wp_NewTimeoutError : apierrors.NewTimeoutError.spec (GF := GF) (hG := hG)) :
     storage.NewTooLargeResourceVersionError.spec (GF := GF) (hG := hG) := by
   intro minRV curRV retry

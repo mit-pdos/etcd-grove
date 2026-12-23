@@ -38,11 +38,8 @@ private theorem array_acc_same' {V : Type} [ZeroVal V] [TypedPointsto (GF := GF)
 
 theorem quorum.MajorityConfig.VoteResultWithDifference.wp_proof :
     quorum.MajorityConfig.VoteResultWithDifference.spec (GF := GF) (hG := hG) := by
-  intro s cref mref votes_ref dq votes
-  wp_start as ⟨%Hsz, Hc, Hvotes, Hm⟩
-  wp_auto
-  wp_method_call
-  wp_call
+  intro s mref votes_ref dq votes
+  wp_start as ⟨%Hsz, Hvotes, Hm⟩
   wp_auto
   icases Hm with (⟨%Hnil, %Hs⟩ | ⟨%ids, %Hids, Hids⟩)
   · subst Hnil Hs
@@ -50,7 +47,7 @@ theorem quorum.MajorityConfig.VoteResultWithDifference.wp_proof :
     rw [show quorum.VoteWon = #VoteWon from rfl]
     wp_auto
     iapply HΦ $$ %VoteWon %(W64 0)
-    iframe Hc Hvotes
+    iframe Hvotes
     isplitr
     · ileft; ipureintro; exact ⟨rfl, rfl⟩
     ipureintro
@@ -66,7 +63,7 @@ theorem quorum.MajorityConfig.VoteResultWithDifference.wp_proof :
     rw [show quorum.VoteWon = #VoteWon from rfl]
     wp_auto
     iapply HΦ $$ %VoteWon %(W64 0)
-    iframe Hc Hvotes
+    iframe Hvotes
     isplitl [Hids]
     · iright
       iexists ids
@@ -203,7 +200,7 @@ theorem quorum.MajorityConfig.VoteResultWithDifference.wp_proof :
     rw [show quorum.VoteWon = #VoteWon from rfl]
     wp_auto
     iapply HΦ $$ %VoteWon %(W64 0)
-    iframe Hc Hvotes
+    iframe Hvotes
     isplitl [Hids]
     · iright; iexists ids; iframe Hids; ipureintro; exact Hids
     ipureintro
@@ -221,7 +218,7 @@ theorem quorum.MajorityConfig.VoteResultWithDifference.wp_proof :
     rw [show quorum.VotePending = #VotePending from rfl]
     wp_auto
     iapply HΦ $$ %VotePending
-    iframe Hc Hvotes
+    iframe Hvotes
     isplitl [Hids]
     · iright; iexists ids; iframe Hids; ipureintro; exact Hids
     ipureintro
@@ -238,7 +235,7 @@ theorem quorum.MajorityConfig.VoteResultWithDifference.wp_proof :
   rw [show quorum.VoteLost = #VoteLost from rfl]
   wp_auto
   iapply HΦ $$ %VoteLost %(W64 0)
-  iframe Hc Hvotes
+  iframe Hvotes
   isplitl [Hids]
   · iright; iexists ids; iframe Hids; ipureintro; exact Hids
   ipureintro

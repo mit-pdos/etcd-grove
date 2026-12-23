@@ -22,6 +22,7 @@ public import Code.syscall
 public import Code.github_com.prometheus.client_golang.prometheus
 public import Code.encoding.hex
 public import Perennial.Code.sort
+public import Perennial.Code.hash
 public import Perennial.Golang.Defn
 
 @[expose] public section

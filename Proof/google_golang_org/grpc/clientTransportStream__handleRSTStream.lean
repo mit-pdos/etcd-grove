@@ -3,7 +3,7 @@ The proof of `grpc.clientTransportStream.handleRSTStream`
 (`Spec/google_golang_org/grpc/clientTransportStream__handleRSTStream.lean`): for a `REFUSED_STREAM`,
 `unprocessed` set under `s.mu` with the caller's update; the code from `http2ErrConvTab`'s slice (grpc's
 package fact) or `Unknown`; for `Canceled`, the context's `Deadline()` (`isContext`), `time.Now()` and
-`Time.After`; `errCodeString`'s name, `status.Newf`'s status, its `Err()` (`status.wp_Status_Err_ro`), then
+`Time.After`; `errCodeString`'s name, `status.Newf`'s status, its `Err()` (`status.Status.Err.wp_proofRo`), then
 `closeStream`'s spec at the nil metadata, without a cancel.
 -/
 module
@@ -12,7 +12,7 @@ public import Spec.google_golang_org.grpc.clientTransportStream__handleRSTStream
 public import Spec.google_golang_org.grpc.clientTransportStream__closeStream
 public import Spec.google_golang_org.grpc.errCodeString
 public import Spec.google_golang_org.grpc.status.Newf
-public import Spec.time.Time__After
+public import Perennial.Spec.time.Time__After
 public import Perennial.Spec.time.Now
 public import Proof.fmt.SprintfPure
 
@@ -141,7 +141,8 @@ theorem grpc.clientTransportStream.handleRSTStream.wp_proof
          | ((try wp_auto)
             wp_apply (wp_Now _) $$ [$Hmclk] as %tn -
             (try wp_auto)
-            wp_apply wp_After $$ [$d] as %b Hd
+            wp_apply wp_After
+            generalize time.Time.after _ _ = b
             cases hb : b
             all_goals first
               | (guard_hyp hb : b = true
@@ -167,10 +168,10 @@ theorem grpc.clientTransportStream.handleRSTStream.wp_proof
     · iapply BigSepL2.bigSepL2_cons.2
       isplitl []
       · unfold _root_.Perennial.fmt.isArg
-        ipureintro; rfl
+        ipureintro; exact _root_.Perennial.fmt.StrArg.str nm
       · iapply BigSepL2.bigSepL2_nil.2; itrivial
     (try wp_auto)
-    wp_apply status.wp_Status_Err_ro st c0 m hc0 $$ Hst as %e ⟨%ei, %he, #Hgs⟩
+    wp_apply status.Status.Err.wp_proofRo st c0 m hc0 $$ Hst as %e ⟨%ei, %he, #Hgs⟩
     subst he
     (try wp_auto)
     ihave #Hmd := cliMdOk_nil (GF := GF)

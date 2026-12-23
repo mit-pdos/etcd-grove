@@ -438,76 +438,6 @@ def isWriteL (x : InM) : Bool :=
   Bool.or (Bool.or (decide (x.kind = W64 1)) (decide (x.kind = W64 2)))
     (decide (x.kind = W64 3) && txWritesL x (topTxL x))
 
-/-! ## The generator's one exclusion (`liveBugShape`) -/
-
-/-- `sortNoneLimit(o)`: a target other than the key, no order, a limit. -/
-def sortNoneLimitL (o : ROpt) : Bool :=
-  decide (o.Order' = W64 0) && decide (o.Target' ≠ W64 0) && decide (0 < sint.Z o.Limit')
-
-/-- `txHasRange(in, t, f)`: a range of the transaction, at any depth, with options `f` holds of. -/
-def txHasRangeL (x : InM) (t : TxM) (f : ROpt → Bool) : Bool :=
-  (t.thn ++ t.els).attach.any fun ⟨op, _⟩ =>
-    Bool.or (decide (op.Kind' = W64 0) && f op.Opt')
-      (decide (op.Kind' = W64 3) && txHasRangeL x (nodeTxL x t.idx (sint.Z op.Sub')) f)
-termination_by txMeasure x t
-decreasing_by exact txMeasure_lt x t _ (ne_of_mem_app ‹_›)
-
-/-- `ks`'s keys appended in order, refused (`none`) at the first that `bad` rejects. -/
-def addKeys (bad : List GoString → GoString → Bool) (ks : List GoString) (puts : List GoString) :
-    Option (List GoString) :=
-  ks.foldl (fun acc k => acc.bind fun ps => if bad ps k then none else some (ps ++ [k])) (some puts)
-
-/-- `etcdIntervals(in, from, ops)`: etcd's `checkIntervals` at the pin on a branch (this level's
-deletes first; each nested transaction's puts against the puts and deletes so far, its else-puts
-may repeat its then-puts, then its deletes added; then this level's puts): the puts, the deletes
-(so far, on a refusal), and whether it accepts. -/
-def etcdIntervalsL (x : InM) (fr : Int) (ops : List TOp) : List GoString × WSetM × Bool :=
-  let dl := ops.filter (fun op => decide (op.Kind' = W64 2))
-  let dels0 : WSetM := ⟨[], dl.map TOp.Key', dl.map TOp.End'⟩
-  let st : Sum WSetM (List GoString × WSetM) := ops.attach.foldl (fun acc ⟨op, _⟩ =>
-    match acc with
-    | .inl d => .inl d
-    | .inr (puts, dels) =>
-      if op.Kind' ≠ W64 3 then .inr (puts, dels)
-      else
-        let t := nodeTxL x fr (sint.Z op.Sub')
-        let a := etcdIntervalsL x t.idx t.thn
-        if !a.2.2 then .inl dels
-        else
-          let b := etcdIntervalsL x t.idx t.els
-          if !b.2.2 then .inl dels
-          else match addKeys (fun ps k => Bool.or (decide (k ∈ ps)) (coversL dels k)) a.1 puts with
-            | none => .inl dels
-            | some ps =>
-              match addKeys (fun ps k => Bool.or (decide (k ∈ ps ∧ k ∉ a.1)) (coversL dels k)) b.1 ps with
-              | none => .inl dels
-              | some ps => .inr (ps, unionL (unionL dels ⟨[], a.2.1.delKeys, a.2.1.delEnds⟩)
-                  ⟨[], b.2.1.delKeys, b.2.1.delEnds⟩)) (.inr ([], dels0))
-  match st with
-  | .inl d => ([], d, false)
-  | .inr (puts, dels) =>
-    match addKeys (fun ps k => Bool.or (decide (k ∈ ps)) (coversL dels k))
-        ((ops.filter fun op => decide (op.Kind' = W64 1)).map TOp.Key') puts with
-    | none => ([], dels, false)
-    | some ps => (ps, dels, true)
-termination_by brMeasure x fr ops
-decreasing_by
-  all_goals first
-    | exact brMeasure_lt x fr _ ops (List.ne_nil_of_mem ‹_›) _ (Or.inl rfl)
-    | exact brMeasure_lt x fr _ ops (List.ne_nil_of_mem ‹_›) _ (Or.inr rfl)
-
-/-- `liveBugShape(in)`: an input that triggers a KV bug live at the etcd fork's pin, unless etcd
-refuses it first for too many operations. -/
-def liveBugShapeL (x : InM) : Bool :=
-  if x.kind = W64 0 then sortNoneLimitL x.opt
-  else if x.kind ≠ W64 3 then false
-  else
-    let t := topTxL x
-    if tooManyOpsL x t (W64 128) then false
-    else if t.thn.length + t.els.length = 0 then true
-    else if txHasRangeL x t sortNoneLimitL then true
-    else [t.thn, t.els].any fun ops => (etcdIntervalsL x t.idx ops).2.2 && !(branchOkL x t.idx ops).2
-
 /-! ## The workload's names and the generator's inputs -/
 
 /-- `keyName(i)`: `k` and `i`'s last four decimal digits (`k0000` to `k1023` for the workload). -/
@@ -552,10 +482,10 @@ def WorkIn (x : InM) : Prop := (allRefs x).Nodup ∧ sizeIn x < 2 ^ 32 ∧ ∀ k
 /-- A range end `Gen` draws: the key alone, from the key on, or a workload key. -/
 def endOkG (e : GoString) : Prop := e = [] ∨ e = fromKeyS ∨ e ∈ wksL
 
-/-- A range's options `Gen` draws (`gen.opt`: not the excluded `sortNoneLimit`). -/
+/-- A range's options `Gen` draws (`gen.opt`). -/
 def optOkG (o : ROpt) : Prop :=
   0 ≤ sint.Z o.Target' ∧ sint.Z o.Target' < 5 ∧ 0 ≤ sint.Z o.Order' ∧ sint.Z o.Order' < 3 ∧
-    0 ≤ sint.Z o.Limit' ∧ sint.Z o.Limit' ≤ 1024 ∧ sortNoneLimitL o = false
+    0 ≤ sint.Z o.Limit' ∧ sint.Z o.Limit' ≤ 1024
 
 /-- A put's flags and value `Gen` draws (`gen.ign`: no value with `IgnValue`). -/
 def ignValOkG (ign : w64) (v : GoString) : Prop :=
@@ -574,24 +504,20 @@ def opOkG (op : TOp) : Prop :=
     (op.Kind' = W64 1 → op.Key' ∈ wksL ∧ ignValOkG op.Ign' op.Val') ∧
     (op.Kind' = W64 2 → op.Key' ∈ wksL ∧ endOkG op.End')
 
-/-- **An input `genAny` may return**: the shapes it draws (a transaction: at most `MaxTxnOps`
-comparisons and operations per branch, at least one operation, its nested transactions' at most
-`MaxNested` in all, never refused for too many operations). -/
-def GenShape (x : InM) : Prop :=
+/-- **An input `Gen` may return** (`genFrom`: `genAny`'s): the shapes it draws (a transaction: at most
+`MaxTxnOps` comparisons and operations per branch, its nested transactions' at most `MaxNested` in
+all, never refused for too many operations). -/
+def GenIn (x : InM) : Prop :=
   0 ≤ sint.Z x.kind ∧ sint.Z x.kind < 4 ∧
     (x.kind = W64 0 → x.key ∈ wksL ∧ endOkG x.end_ ∧ optOkG x.opt) ∧
     (x.kind = W64 1 → x.key ∈ wksL ∧ ignValOkG x.ign x.val) ∧
     (x.kind = W64 2 → x.key ∈ wksL ∧ endOkG x.end_) ∧
     WorkIn x ∧
     (x.kind = W64 3 → x.cmps.length ≤ 128 ∧ x.thn.length ≤ 128 ∧ x.els.length ≤ 128 ∧
-      x.thn ++ x.els ≠ [] ∧
       (∀ c ∈ x.cmps ++ x.subs.flatMap NodeM.cmps, cmpOkG c) ∧
       (∀ op ∈ x.thn ++ x.els ++ x.subs.flatMap (fun n => n.thn ++ n.els), opOkG op) ∧
       (x.subs.map fun n => n.cmps.length + n.thn.length + n.els.length).sum ≤ 1024 ∧
       tooManyOpsL x (topTxL x) (W64 128) = false)
-
-/-- **An input `Gen` may return** (`genFrom`: `genAny`'s, not an excluded shape). -/
-def GenIn (x : InM) : Prop := GenShape x ∧ liveBugShapeL x = false
 
 /-! ## Answers -/
 

@@ -26,7 +26,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TailWriterW
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TailFdatasync
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Duration
-public import Spec.time.Duration__Seconds_ptr
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.WAL__syncLemmas
@@ -60,7 +60,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIn
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     (wp_Since : time.Since.spec (GF := GF) (hG := hG))
-    (wp_Seconds_ptr : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (wp_Seconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specIn (W := W) P Mr := by
@@ -133,8 +133,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIn
     wp_apply wp_Warn lg _ _ $$ []
     · iframe #
     try wp_auto
-    wp_apply (wp_Seconds_ptr _ dur) $$ [took] as %fl took
-    · iframe
+    wp_apply (wp_Seconds dur) as %fl -
     try wp_auto
     wp_apply Hhspec
     try wp_auto
@@ -157,8 +156,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIn
         simp only [List.length_append, List.length_nil] <;> omega
     · iright; ipureintro; unfold errnoErr; simp; exact H0
   · try wp_auto
-    wp_apply (wp_Seconds_ptr _ dur) $$ [took] as %fl took
-    · iframe
+    wp_apply (wp_Seconds dur) as %fl -
     try wp_auto
     wp_apply Hhspec
     try wp_auto
@@ -193,7 +191,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCore
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     (wp_Since : time.Since.spec (GF := GF) (hG := hG))
-    (wp_Seconds_ptr : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (wp_Seconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (h : WalHS)
@@ -313,8 +311,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCore
     wp_apply wp_Warn lg _ _ $$ []
     · iframe #
     try wp_auto
-    wp_apply (wp_Seconds_ptr _ dur) $$ [took] as %fl took
-    · iframe
+    wp_apply (wp_Seconds dur) as %fl -
     try wp_auto
     wp_apply Hhspec
     try wp_auto
@@ -340,8 +337,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCore
       ihave Hlkt := fdLocksW_locks _ _ $$ Hlkt
       iexists rd, lo, lk; iframe Hf Hfd Hlkt
   · try wp_auto
-    wp_apply (wp_Seconds_ptr _ dur) $$ [took] as %fl took
-    · iframe
+    wp_apply (wp_Seconds dur) as %fl -
     try wp_auto
     wp_apply Hhspec
     try wp_auto
@@ -376,7 +372,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proof
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     (wp_Since : time.Since.spec (GF := GF) (hG := hG))
-    (wp_Seconds_ptr : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (wp_Seconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.spec (W := W) P Mr := by
@@ -388,7 +384,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proof
     He, %Hen, Henc, Htw, Hdh, Hlocks, Hls, Hcap, %Hlt, Hlks, #Hltf, Hfp, Hpipe, #Henv, #Hcrc, #Hwpk, Hopen, %Hpure⟩
   obtain ⟨hsplit, hfd, hoff, hsz, hidx, hidx1⟩ := Hpure
   wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCore Mr wp_tail wp_flush wp_Fd wp_Now
-      wp_Since wp_Seconds_ptr wp_Duration wp_Warn R jr r w dir h lg e lt f locks lfs fd name hrest
+      wp_Since wp_Seconds wp_Duration wp_Warn R jr r w dir h lg e lt f locks lfs fd name hrest
       hsplit hoff hsz Hen Hlt) $$ [Hlg Hns He Henc Htw Hlocks Hls Hopen] as %err Hr
   · iframe; iframe #
   iapply HΦ
@@ -419,7 +415,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofC
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     (wp_Since : time.Since.spec (GF := GF) (hG := hG))
-    (wp_Seconds_ptr : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (wp_Seconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specC (W := W) P Mr := by
@@ -431,7 +427,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofC
     He, %Hen, Henc, Htw, Hdh, Hlocks, Hls, Hcap, %Hlt, Hlks, #Hltf, Hfp, #Henv, #Hcrc, #Hwpk, Hopen, %Hpure⟩
   obtain ⟨hsplit, hfd, hoff, hsz, hidx, hidx1⟩ := Hpure
   wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCore Mr wp_tail wp_flush wp_Fd wp_Now
-      wp_Since wp_Seconds_ptr wp_Duration wp_Warn R jr r w dir h lg e lt f locks lfs fd name hrest
+      wp_Since wp_Seconds wp_Duration wp_Warn R jr r w dir h lg e lt f locks lfs fd name hrest
       hsplit hoff hsz Hen Hlt) $$ [Hlg Hns He Henc Htw Hlocks Hls Hopen] as %err Hr
   · iframe; iframe #
   iapply HΦ

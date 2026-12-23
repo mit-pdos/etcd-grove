@@ -5,6 +5,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTx__UnsafeDelete
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvDeleteGen
 public import Spec.go_uber_org.zap.Stringer
 public import Spec.go_uber_org.zap.Stack
 public import Spec.go_uber_org.zap.Error
@@ -92,7 +93,8 @@ private theorem bbolt.kvGlue_Bucket__Delete_kv (h : ∀ [ExtSemantics Fs.fsExt] 
     · ipureintro; exact ⟨trivial, hm⟩
     iapply HΦ; iframe
 
-theorem backend.batchTx.UnsafeDelete.wp_proof
+/-- A key deletion leaves all bucket generations intact. -/
+theorem backend.batchTx.UnsafeDelete.wp_proofG
     (hBucket : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Bucket.spec (GF := GF) (hG := hG))
     (hStringer : zap.Stringer.spec (GF := GF) (hG := hG))
@@ -100,17 +102,17 @@ theorem backend.batchTx.UnsafeDelete.wp_proof
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hDelete : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Bucket.Delete.spec (GF := GF) (hG := hG))
-    (hError : zap.Error.spec (GF := GF) (hG := hG)) :
-    backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG) := by
+    (_hError : zap.Error.spec (GF := GF) (hG := hG)) :
+    backend.batchTx.UnsafeDelete.specG (GF := GF) (hG := hG) := by
   replace hBucket := bbolt.kvGlue_Tx__Bucket_kvw hBucket
   replace hDelete := bbolt.kvGlue_Bucket__Delete_kv hDelete
-  intro γ P W Pk Pr b t st bk bi key kb dk own q
+  intro G γ P W Pk Pr b t st bk bi key kb dk own q
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk, Hkey, Hsrd⟩
   icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db, %lg, %h, %Pkh, %Sv, %HkC, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
-  unfold btW
-  icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx, #Hwr⟩⟩
+  unfold btWWith writerG
+  icases Hw with ⟨Htx, Hpend, ⟨Hwtx, #Hwr⟩⟩
   unfold isBucket
   icases Hbk with ⟨%bo, %Hbo, #-, #HName, #-⟩
   subst Hbo
@@ -142,9 +144,37 @@ theorem backend.batchTx.UnsafeDelete.wp_proof
   unfold BSess.del bktOf
   rw [Hm]
   iframe
-  iexists G
-  iframe
   with_unfolding_all iexact Hwr
+
+theorem backend.batchTx.UnsafeDelete.wp_proof
+    (hBucket : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+, bbolt.Tx.Bucket.spec (GF := GF) (hG := hG))
+    (hStringer : zap.Stringer.spec (GF := GF) (hG := hG))
+    (hStack : zap.Stack.spec (GF := GF) (hG := hG))
+    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
+    (hDelete : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+, bbolt.Bucket.Delete.spec (GF := GF) (hG := hG))
+    (hError : zap.Error.spec (GF := GF) (hG := hG)) :
+    backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG) := by
+  intro γ P W Pk Pr b t st bk bi key kb dk own q
+  iintro %Φ ⟨#Hpkg, #Hb, #Ht, Hw, #Hbk, Hkey, Hsrd⟩ HΦ
+  iunfold btW at Hw
+  icases Hw with ⟨Htx, Hpend, %G, Hwtx, #Hwr⟩
+  iapply backend.batchTx.UnsafeDelete.wp_proofG hBucket hStringer hStack hFatal hDelete hError
+    G γ P W Pk Pr b t st bk bi key kb dk own q
+    $$ [$Hpkg $Hb $Ht $Hbk $Hkey $Hsrd Htx Hpend Hwtx]
+  · unfold btWWith writerG
+    iframe Htx Hpend Hwtx Hwr
+  inext
+  iintro ⟨Hw, Hkey, Hsrd⟩
+  iunfold btWWith at Hw
+  icases Hw with ⟨Htx, Hpend, Hwtx⟩
+  iapply HΦ
+  iframe Hkey Hsrd
+  unfold btW
+  iframe Htx Hpend
+  iexists G
+  iexact Hwtx
 
 end proof
 

@@ -155,6 +155,9 @@ theorem Work.wp_proof_dist
   ihave #Huc' := Huc
   iunfold etcd_dist.authd.userClientAt at Huc'
   icases Huc' with ⟨#Hkc, #Hcfg, %Hcfgtok, #Hut⟩
+  ihave #Hkc' := Hkc
+  iunfold kvClientAt at Hkc'
+  icases Hkc' with ⟨-, -, #HkvF, -⟩
   ihave #Hnil := optsAt_nil (GF := GF)
   wp_auto
   wp_apply wp_keyOf go!"a" who go!"0"

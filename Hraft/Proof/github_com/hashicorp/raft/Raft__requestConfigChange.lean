@@ -55,7 +55,7 @@ theorem github_com.hashicorp.raft.Raft.requestConfigChange.wp_proof
     simp only [zeroValDef] at *
     iStructNamed logFuture
     iStructNamed deferError
-    wp_apply (lc := 2) futProof.wp_ccf_init f cfgChangeQ null $$ [$errCh]
+    wp_apply (lc := 2) _root_.Perennial.github_com.hashicorp.raft.deferError.init.wp_proofQ ((f.[configurationChangeFuture, go!"logFuture"]).[logFuture, go!"deferError"]) cfgChangeQ null $$ [$errCh]
       as ⟨%ch, %γe, %Hne, HerrCh, #Hspsc, Hprod, Hcons⟩
     ipersist HerrCh
     ipersist ShutdownCh

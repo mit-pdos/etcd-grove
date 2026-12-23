@@ -6,6 +6,7 @@ child returned early (its handle from `gensOK`) and an existing bucket entry ope
 -/
 module
 
+public import Proof.AbstractBullets
 public import Proof.go_etcd_io.bbolt.Write.WrCur
 public import Proof.go_etcd_io.bbolt.Write.CreateBktWp
 public import Proof.go_etcd_io.bbolt.Read.WOpenWOK
@@ -14,6 +15,10 @@ public import Proof.go_etcd_io.bbolt.Rebalance.BktRbl
 public import Spec.go_etcd_io.bbolt.Bucket__openBucket_w
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

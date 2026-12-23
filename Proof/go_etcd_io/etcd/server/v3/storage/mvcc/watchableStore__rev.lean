@@ -40,8 +40,6 @@ theorem mvcc.watchableStore.rev.wp_proof
   ihave #Htu : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.traceutil $$ []
   · iPkgInit
   (try wp_auto)
-  rw [method_unfold (t := go.GoType.PointerType store.ty) (m := go!"Rev")]; wp_call
-  (try wp_auto)
   rw [method_unfold (t := go.GoType.PointerType readView.ty) (m := go!"Rev")]
   wp_auto
   wp_bind (App (Val wrapDefer) _)

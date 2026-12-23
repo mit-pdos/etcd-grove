@@ -49,7 +49,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandleUnnamed
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Spec.path.filepath.Dir
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Proof.os.NsS
@@ -441,9 +441,6 @@ theorem wal.Create.wp_proofNE (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn
     ihave #Hlt0 := Hlf
     iunfold fileutil.lockedFile at Hlt0
     iStructNamed Hlt0
-    rw [MethodUnfold.method_unfold
-      (t := go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty) (m := go!"Seek")]
-    wp_call
     try wp_auto
     have hnsz : Fs.newMeta.size ≤ 0xffffffff000 := by simp [Fs.newMeta, initMeta, newFile, OsFile.ofBytes, OsFile.ofDisk]
     have hino : (⟨i, false, true, lo, lk⟩ : OsFd).ino = i := rfl

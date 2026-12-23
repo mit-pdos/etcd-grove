@@ -211,6 +211,10 @@ def adminWC (stl bel : Loc) (γa : auth.AuthNames) (P : IProp GF) (f : GoFunc) (
     (Wb : IProp GF) : IProp GF :=
   iprop(adminW stl bel (.on γa) P f (auth.authWTok γc) Wb ∗ auth.authBkCur γa (1 : Qp).half γc)
 
+/-- `adminWC` ignores its hook predicate and its write-back token. -/
+theorem adminWC_params (stl bel : Loc) (γa : auth.AuthNames) (P : IProp GF) (f : GoFunc) (γc : auth.AuthBkNames)
+    (Wb : IProp GF) : adminWC stl bel γa P f γc Wb = adminWC stl bel γa iprop(True) f γc iprop(True) := rfl
+
 /-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **The store's admin steps at `adminW`**
 (`apply.isAuthStepsX_of_authInvTBU` at `beOn bel`): from the backend's `GetUser` on `bel`, and its write
 contract there under the gate. -/
@@ -227,6 +231,7 @@ theorem authStepsX_adminW [go_etcd_io.etcd.server.v3.auth.Assumptions] [go_etcd_
     (hUserRevokeRole : auth.authStore.UserRevokeRole.specTB (GF := GF) (hG := hG))
     (hRoleDelete : auth.authStore.RoleDelete.specTB (GF := GF) (hG := hG))
     (hRoleRevokePermission : auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG))
+    (hQueries : apply.authQueryLaws (GF := GF) (hG := hG))
     (stl : Loc) (R : IProp GF) (M : auth.AuthMode) (bel : Loc) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
     {G : Prop} :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ auth.authInv stl R M ∗
@@ -236,7 +241,7 @@ theorem authStepsX_adminW [go_etcd_io.etcd.server.v3.auth.Assumptions] [go_etcd_
   iintro ⟨#Hpkg, #Hinv, #Hgu, #Hwr⟩
   unfold adminW
   iapply (apply.isAuthStepsX_of_authInvTBU hEnable hUserAdd hRoleAdd hUserGrantRole hRoleGrantPermission hAuthn
-    hDisable hUserDelete hChangePassword hUserRevokeRole hRoleDelete hRoleRevokePermission stl R M P f T Wb
+    hDisable hUserDelete hChangePassword hUserRevokeRole hRoleDelete hRoleRevokePermission hQueries stl R M P f T Wb
     (beOn bel) (G := G))
   iframe Hpkg Hinv
   isplitr
@@ -261,9 +266,10 @@ P6.2, 2026-11-03): what the store's construction gives from the admin steps' spe
 `authApplyResB`'s hook facts at the new backend. (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) At any gate `G'`
 stronger than `G`, given the backend's `GetUser` on `bel` and, under `G'`, its write contract
 (`apply.isAuthStepsX_of_authInvTBU`). Keep the store invariant for the session-based
-methods on this same store. -/
+methods on this same store, whose reader ticket `RD` is (#102 item 5: the queries that lock,
+`authQueriesX_of_installPre`). -/
 def authStepsAny (stl : Loc) (γa : auth.AuthNames) (RD : IProp GF) (G : Prop := True) : IProp GF :=
-  iprop((∃ R : IProp GF, auth.authInv stl R (.on γa)) ∗
+  iprop((∃ R : IProp GF, ⌜RD = auth.authRd stl R (.on γa)⌝ ∗ auth.authInv stl R (.on γa)) ∗
     □ ∀ (G' : Prop) (bel : Loc) (Pk : IProp GF) (f : GoFunc) (T Wb : IProp GF),
     ⌜G' → G⌝ -∗ authGetUserAt bel (.on γa) T -∗ □ (⌜G'⌝ -∗ authWBackendAt bel (.on γa) Pk f T Wb) -∗
     apply.isAuthStepsX (auth.authIface stl) Pk f (.on γa) (auth.tieRes stl (.on γa))
@@ -685,8 +691,7 @@ theorem authApplyResB_noAdmin (M : auth.AuthMode) (stl : Loc) (st : auth.AuthSta
     iunfold authInstallPre at Hj
     icases Hj with ⟨-, #HwAt, #Hsteps, -⟩
     -- (I-A, I-L) the backend's `GetUser` at the real backend, whatever the gate (`authWAtHook`'s second clause)
-    iunfold authWAtHook at HwAt
-    icases HwAt with ⟨-, #Hgu, -⟩
+    ihave #Hgu := authWAtHook_getUser _ _ _ $$ HwAt
     ihave #Hgu := Hgu $$ %W' %Pk' %Pr' HB
     iunfold authStepsAny at Hsteps
     icases Hsteps with ⟨-, #Hsteps⟩

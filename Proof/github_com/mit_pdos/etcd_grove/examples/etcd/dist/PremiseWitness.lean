@@ -62,7 +62,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 
 /-- The witness member: `putget_safe`'s witness member `putgetd`. -/
 def witnessMember : Member :=
-  ⟨etcd_putget_dist.name, etcd_putget_dist.peerA, etcd_putget_dist.clientA, false⟩
+  ⟨etcd_putget_dist.name, etcd_putget_dist.peerA, etcd_putget_dist.clientA, false, go!""⟩
 
 /-- The witness cluster's token, `putgetd` (the token `etcd_putget_dist.pgId` is computed in). -/
 def witnessToken : GoString := etcd_putget_dist.name
@@ -370,9 +370,9 @@ theorem fsOneRoot_env_unset (r : GoString) (k : GoString) : (fsOneRoot r).env k 
 `10.77.{1,2,3}.1` (peer port `2380`, client port `2379`), the token `wf-0`, the compactor off, auth
 off, one KV workload of two clients, its client machines at `10.78.0.{1,2}`. -/
 def pwDeployment : Deployment where
-  members := [⟨go!"wf-0", go!"10.77.1.1:2380", go!"10.77.1.1:2379", false⟩,
-    ⟨go!"wf-1", go!"10.77.2.1:2380", go!"10.77.2.1:2379", false⟩,
-    ⟨go!"wf-2", go!"10.77.3.1:2380", go!"10.77.3.1:2379", false⟩]
+  members := [⟨go!"wf-0", go!"10.77.1.1:2380", go!"10.77.1.1:2379", false, go!""⟩,
+    ⟨go!"wf-1", go!"10.77.2.1:2380", go!"10.77.2.1:2379", false, go!""⟩,
+    ⟨go!"wf-2", go!"10.77.3.1:2380", go!"10.77.3.1:2379", false, go!""⟩]
   token := go!"wf-0"
   cfg := ⟨go!"periodic", W64 0, W64 10000, W64 5000, false, W64 0, W64 0, false⟩
   workloads := [⟨W64 0, W64 2, W64 20⟩]

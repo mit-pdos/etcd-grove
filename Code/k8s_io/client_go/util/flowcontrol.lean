@@ -280,13 +280,13 @@ noncomputable def Backoff.Get.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType backoffEntry.ty)))) (Pair (Var "entry") (Var "$r0")))))))))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Backoff.ty) go!"RUnlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef Backoff.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Backoff.ty) go!"RLock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p"))) (Val #()))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef Backoff.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
 /-- Reset forces clearing of all backoff data for a given key.
@@ -306,13 +306,13 @@ noncomputable def Backoff.Reset.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "id"))
   (App (App (App (Val (GoInstruction (FuncResolve go.delete [(go.GoType.MapType go.string (go.GoType.PointerType backoffEntry.ty))]))) (Val #())) (Var "$a0")) (Var "$a1")))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Backoff.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef Backoff.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Backoff.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p"))) (Val #()))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Backoff.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p")))) (Val #()))))))))
   (Val #()))))
 
 /-- Returns True if the elapsed time since eventTime is smaller than the current backoff window
@@ -374,13 +374,13 @@ noncomputable def Backoff.IsInBackOffSince.impl [GooseExts] [GoGlobalContext] : 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType backoffEntry.ty)))) (Pair (Var "entry") (Var "$r0"))))))))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Backoff.ty) go!"RUnlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef Backoff.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Backoff.ty) go!"RLock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p"))) (Val #())))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef Backoff.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p")))) (Val #())))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
 /-- Returns True if time since lastupdate is less than the current backoff window.
@@ -410,7 +410,7 @@ noncomputable def Backoff.IsInBackOffSinceUpdate.impl [GooseExts] [GoGlobalConte
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoLt _root_.Perennial.time.Duration.ty))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef backoffEntry.ty go!"lastUpdate"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backoffEntry.ty)))) (Var "entry"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Sub"))) (Var "eventTime")) (Var "$a0"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef backoffEntry.ty go!"backoff"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backoffEntry.ty)))) (Var "entry"))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Sub"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "eventTime"))) (Var "$a0"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef backoffEntry.ty go!"backoff"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backoffEntry.ty)))) (Var "entry"))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -442,13 +442,13 @@ noncomputable def Backoff.IsInBackOffSinceUpdate.impl [GooseExts] [GoGlobalConte
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType backoffEntry.ty)))) (Pair (Var "entry") (Var "$r0"))))))))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Backoff.ty) go!"RUnlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef Backoff.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Backoff.ty) go!"RLock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p"))) (Val #())))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef Backoff.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p")))) (Val #())))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
 /-- Garbage collect records that have aged past their expiration, which defaults
@@ -492,13 +492,13 @@ noncomputable def Backoff.GC.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "now") (Var "$r0")))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Backoff.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef Backoff.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Backoff.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p"))) (Val #())))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Backoff.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p")))) (Val #())))))))
   (Val #()))))
 
 /-- go: backoff.go:160:19 -/
@@ -516,13 +516,13 @@ noncomputable def Backoff.DeleteEntry.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "id"))
   (App (App (App (Val (GoInstruction (FuncResolve go.delete [(go.GoType.MapType go.string (go.GoType.PointerType backoffEntry.ty))]))) (Val #())) (Var "$a0")) (Var "$a1")))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Backoff.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef Backoff.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Backoff.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p"))) (Val #()))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Backoff.ty go!"RWMutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Backoff.ty)))) (Var "p")))) (Val #()))))))))
   (Val #()))))
 
 /-- Take a lock on *Backoff, before calling initEntryUnsafe
@@ -595,7 +595,7 @@ noncomputable def Backoff.hasExpired.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "eventTime" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (Var "eventTime"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "lastUpdate"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Sub"))) (Var "eventTime")) (Var "$a0"))) (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "maxDuration")) (Val #(W64 2))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Sub"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "eventTime"))) (Var "$a0"))) (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "maxDuration")) (Val #(W64 2))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))

@@ -766,7 +766,9 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                              "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponseCodecOkLinked"],
                  # mvcc's API results the txn proofs take as terms (`=mvcc.api.*` callees: the
                  # API's laws, `NewReadOnlyTxnWrite`'s API spec; the `origin/lean` merge, 2026-11-06)
-                 "--txn": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults"],
+                 "--txn": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults",
+                           # the size walks of the KV messages (`proto.Size`, 2026-12-23)
+                           "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReplyLentLinked"],
                  # the same for the apply proofs (`newHeader`'s and `Compaction`'s `shapes.law`;
                  # the reader tokens, 2026-11-06); (#81 F1, 2026-12-05) `dispatch`'s size law
                  # (`=apply.warnLend_law_holds`)
@@ -784,6 +786,17 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  # (rafthttp stage 6f) the HTTP boundary's axioms and Perennial's linked results
                  # rafthttp's proofs take as terms (`=` callees)
                  "--server": ["Proof.net.http.Axioms", "Perennial.Proof.time.Link",
+                              # (#91 landing B1) `proto.Marshal` of the raft request from the translated codec
+                              # (`=proto.MarshalIRR.core_law_holds`)
+                              "Proof.google_golang_org.protobuf.proto.MarshalIRRCodecLinked",
+                              # (#91 landing B2) `authpb.Role`'s codec, for `proto.MarshalRole`/`UnmarshalRole`
+                              # (`=Role.wp_PbModel*`)
+                              "Proof.go_etcd_io.etcd.api.v3.authpb.PbRoleLinked",
+                              # (#91 landing B2) `authpb.User`'s codec, for `proto.MarshalUser`/`UnmarshalUser`
+                              # (`=pbAuthUserC_codecOk_linked`, ...) and the generic proofs they apply
+                              "Proof.go_etcd_io.etcd.api.v3.authpb.PbUserCodecOkLinked",
+                              "Proof.google_golang_org.protobuf.proto.MarshalPbOwnedM",
+                              "Proof.google_golang_org.protobuf.proto.UnmarshalPbReuse",
                               # (#94 pinH H1v, 2026-12-16) the pin gate's witnesses of the axioms in
                               # `NewTimeoutTransport`/`ClientDo`/`probing.NewHandler` (proof modules this
                               # Link imports): every run walking those axioms sees them (G-6)
@@ -865,8 +878,13 @@ EXTRA_IMPORTS["--etcdapi"] = EXTRA_IMPORTS.get("--etcdapi", []) + ["Net.Proof.ne
 EXTS["--etcdapi"] = "[HasExt Net.netExt]"
 PKG_ASMS["--etcdapi"] = "[π : Net.NetProtoGS] [package_sem_net : net.Assumptions] [eg : EtcdGrove.bbolt_etcdapi.EtcdapiGS] [σ : Net.NetSlotGS]"
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
+# (#102 item 5) the auth queries' entry contract (`=server_query_entry_on`, a callee of `applyEntryNormal`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.QueryEntryLinked"]
 # (#102 item 7, 2026-12-22) the encoding/json model's `Marshal`/`Unmarshal` (`=` callees)
 EXTRA_IMPORTS["--naming"] = ["Proof.encoding.json.Results"]
+# (the continue token's `json.Marshal`, storage.EncodeContinue)
+EXTRA_IMPORTS["--k8s-etcd3"] = EXTRA_IMPORTS.get("--k8s-etcd3", []) + [
+    "Proof.encoding.json.Results", "Net.Proof.models_lab.jsoncodec.Linked"]
 # (m1-adv, 2026-12-11) `netutil.stringsToURLs`' `url.Parse` (`=_root_.Perennial.net.url.Parse.wp`)
 EXTRA_IMPORTS["--server"] += ["Proof.net.url.Results"]
 # The lessor reads time through the linked clock primitives.
@@ -925,6 +943,10 @@ for _m in ["--apply", "--server"]:
         "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked")
 # (#81 nc2, 2026-12-03) grpc's `NewClient`, proved (`=EtcdGrove.grpc.wp_NewClient`)
 EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.NewClientLinked"]
+# (#102 item 12, 2026-12-22) `Client.Close` over grpc's `ClientConn.Close`, proved, and a context's `Err()`
+EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.CloseLinked", "Proof.context.Link"]
+# (perennial#759, 2026-12-23) `Duration.String` (`=` callee: the server's Link defines the linked name)
+EXTRA_IMPORTS.setdefault("--cache", []).append("Proof.time.Duration__String")
 # (net-swap, etcd-dist D2, 2026-11-22) `net.Listen`'s proof takes the part `Net/`'s `Listen` spec, its
 # proof over the net extension
 for _m in ["--common", "--cluster3"]:

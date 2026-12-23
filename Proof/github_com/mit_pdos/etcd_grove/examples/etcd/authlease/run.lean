@@ -59,12 +59,11 @@ variable [GooseExts]
 
 /-- **u's leased transaction's shape** (`client_txn_on`'s and `txnUpdAtOn`'s side conditions):
 `Txn().Then(OpPut(k, "v", WithLease(L)))` writes, fits a gRPC message, a leased (not plain)
-transaction, no zero range end, the nested shape. -/
+transaction, no zero range end. -/
 theorem leaseTxn_ok (k : GoString) (L : w64) (hkl : k.length ≤ 2 ^ 20) :
     txn.txnReadonly (txnWireOf (leaseTxn k L)) = false ∧ txnSizeOk (txnWireOf (leaseTxn k L)) ∧
-    txnPlainL (txnWireOf (leaseTxn k L)) ∧ txnNoZeroEnd (txnWireOf (leaseTxn k L)) ∧
-    client.txnNestOk (txnWireOf (leaseTxn k L)) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    txnPlainL (txnWireOf (leaseTxn k L)) ∧ txnNoZeroEnd (txnWireOf (leaseTxn k L)) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
   · simp [leaseTxn, txnWireOf, opWire, txn.txnReadonly, txn.opIsGet]
   · refine txnSizeOk_of_bounds (N := 2 ^ 20) (M := 3) ⟨?_, ?_, ?_⟩ ?_ (by decide)
     · intro c hc; simp [leaseTxn, txnWireOf] at hc
@@ -78,7 +77,6 @@ theorem leaseTxn_ok (k : GoString) (L : w64) (hkl : k.length ≤ 2 ^ 20) :
       txn.opsNoKeep, txn.opNoKeep]
   · refine ⟨by simp [leaseTxn, txnWireOf], ?_, by simp [leaseTxn, txnWireOf, txnOpsNoZeroEnd]⟩
     simp [leaseTxn, txnWireOf, opWire, txnOpsNoZeroEnd, txnOpNoZeroEnd]
-  · simp [client.txnNestOk, leaseTxn, txnWireOf, opWire, txn.OpsNoCut, txn.OpNoCut, client.txnSibSafeL, client.txnSibSafe]
 
 /-- `OpPut(k, "v", WithLease(L))`'s transaction operation. -/
 theorem txnOpOf_leasePut (k : GoString) (L : w64) :
@@ -858,7 +856,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hc₂ : committedAtLeast xu.2.ρ.rd (W64 0) $$ []
   · iapply (committedAtLeast_of_rlog xu.2.ρ.rd (W64 0) Lc (by word))
     iexact HLc₂
-  obtain ⟨hro, htsz, htpl, -, htnest⟩ := leaseTxn_ok tK lu (by decide)
+  obtain ⟨hro, htsz, htpl, -⟩ := leaseTxn_ok tK lu (by decide)
   ihave #HTx₂ : isGrpcRpcMd xu.1.Client' go!"/etcdserverpb.KV/Txn"
       (client.etcdTxnSpecOn (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } xu.2.ρ.rd wu.cid wu.mid) $$ []
   · iunfold akKVOn at HKV₂
@@ -892,7 +890,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hops := etcd_auth.opsAt_one (GF := GF) _ op1 (opPutModel tK go!"v" [withLeaseM lu]) $$ [Htsl Hop1]
   · iframe #
   (try wp_auto)
-  wp_apply (etcd_auth.client_Txn_on ucl uapi uconn xu.1.Client' tctx tcd) as %tv ⟨%tp, %Htv, Hobj, #Hkt⟩
+  wp_apply (etcd_auth.client_Txn_on uapi uconn xu.1.Client' tctx tcd) as %tv ⟨%tp, %Htv, Hobj, #Hkt⟩
   · iframe #
   subst Htv
   (try wp_auto)
@@ -914,7 +912,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     iunfold client.txnUpdAtOn
     iright; iright
     isplitl []
-    · ipureintro; exact ⟨hro, Or.inr ⟨hlm xu hxum, htpl⟩, htnest⟩
+    · ipureintro; exact ⟨hro, Or.inr ⟨hlm xu hxum, htpl⟩⟩
     iunfold client.clientOpAuOn
     iexists Lset
     iframe Hll₂
@@ -1069,9 +1067,6 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hopts2 := etcd_auth.optsAt_one (GF := GF) _ f2 (withLeaseM lz) $$ [Hslo2 Hf2]
   · iframe #
   (try wp_auto)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  (try wp_auto)
   have hokx : ¬ (opPutModel xK go!"v" [withLeaseM lz]).putPanics ∧
       (opPutModel xK go!"v" [withLeaseM lz]).t = W64 2 :=
     ⟨by simp [opPutModel, OpFull.putPanics, opFold, withLeaseM, OpFull.putInit, OpFull.newOp, OpModel.zero],
@@ -1105,7 +1100,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
       (Or.inr (Or.inr (Or.inr ⟨rfl, not_inRangeK_zK⟩)))
       (step_leaseTxn_missing xK lz · hlz0) $$ [Hinvu HlbZ Hps1 Hfix₂ Htls₂]
   · iframe #
-  obtain ⟨hro', htsz', htpl', -, htnest'⟩ := leaseTxn_ok xK lz (by decide)
+  obtain ⟨hro', htsz', htpl', -⟩ := leaseTxn_ok xK lz (by decide)
   wp_apply context.wp_Background
   (try wp_auto)
   wp_apply (client.wp_WithTimeout_bgMd wp_WithTimeout wp_ErrAny hAs _)
@@ -1134,7 +1129,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hops3 := etcd_auth.opsAt_one (GF := GF) _ op3 (opPutModel xK go!"v" [withLeaseM lz]) $$ [Htsl3 Hop3]
   · iframe #
   (try wp_auto)
-  wp_apply (etcd_auth.client_Txn_on ucl uapi uconn xu.1.Client' xctx xcd) as %tv3 ⟨%tp3, %Htv3, Hobj3, #Hkt3⟩
+  wp_apply (etcd_auth.client_Txn_on uapi uconn xu.1.Client' xctx xcd) as %tv3 ⟨%tp3, %Htv3, Hobj3, #Hkt3⟩
   · iframe #
   subst Htv3
   (try wp_auto)
@@ -1157,7 +1152,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     iunfold client.txnUpdAtOn
     iright; iright
     isplitl []
-    · ipureintro; exact ⟨hro', Or.inr ⟨hlm xu hxum, htpl'⟩, htnest'⟩
+    · ipureintro; exact ⟨hro', Or.inr ⟨hlm xu hxum, htpl'⟩⟩
     iapply Hrft
     · iexact Hutok
     · ipureintro; exact hau.symm
@@ -1267,7 +1262,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   (try wp_auto)
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave Hres := optsAt_res slice.nil [] iprop(True) $$ Hnil
-  wp_apply (etcd_auth.client_Get_on rcl rapi rconn x0.1.Client' s0 w0.E x0.2.ρ.rd w0.cid w0.mid (W64 0) i₁
+  wp_apply (etcd_auth.client_Get_on rapi rconn x0.1.Client' s0 w0.E x0.2.ρ.rd w0.cid w0.mid (W64 0) i₁
       gctx none gcd zK slice.nil [] iprop(True) (cellSeen γc ps1 0) F0₂ (hszG zK (by decide))) $$ [$Hlt Hres]
     as %gresp %gerr ⟨Hlt, Hgout⟩
   · iframe #

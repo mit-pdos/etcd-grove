@@ -83,9 +83,8 @@ theorem swift.Replica.getCmdDescWith.wp_proofCoreO (γ0 : sp.Names) (γc γm : G
   wp_method_call
   wp_auto
   simp only [swift.ctx_dcK, swift.dcK_rp, swift.dcK_γdl, swift.dcK_γe, swift.dcK_γxe, swift.dcK_rr]
-  wp_apply wp_Str $$ [$cmdId] as cmdId
-  wp_method_call
-  wp_auto
+  try wp_auto
+  wp_apply wp_Str
   ihave #Hctx0 := Hctx
   ihave #Hctx2 := Hctx0
   iunfold swift.DC.ctx at Hctx2
@@ -107,9 +106,7 @@ theorem swift.Replica.getCmdDescWith.wp_proofCoreO (γ0 : sp.Names) (γc γm : G
     imodintro
     itrivial
   cases dl
-  · wp_auto
-    wp_method_call
-    wp_auto_lc 3
+  · wp_auto_lc 3
     -- T2's `FQ` (round O1): the owner's share is the epoch's
     iapply fupd_wp
     imod swift.descInv_fqAgree γ0 x.γd x.γn x.γout g (x.epN rp) (x.DR γ0 g.ev.b)

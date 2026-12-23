@@ -33,13 +33,11 @@ the ledger's entry of that date.) (fmt stage 1, 2026-11-24) Each URL of only the
 plain host (`http.urlRootPlain`) gives `http://host` (`url.URL.String`'s spec): `NewServer` bounds the
 strings' lengths from its URLs' (`etcdURLsFit`, for `publishV3`'s `strings.Join` of them). -/
 abbrev types.URLs.StringSlice.spec : Prop :=
-  ∀ (p : Loc) (dq : DFrac) (sl : GoSlice) (us : List _root_.Perennial.net.url.URL),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types ∗
-      p ↦{dq} sl ∗ sl ↦*□ us }}
-    (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.types.URLs.ty @!!
+  ∀ (sl : GoSlice) (us : List _root_.Perennial.net.url.URL),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types ∗ sl ↦*□ us }}
+    (App (Val (sl @!! go_etcd_io.etcd.client.pkg.v3.types.URLs.ty @!!
       go!"StringSlice")) (Val #()))
-  {{ (out : GoSlice), RET #out; p ↦{dq} sl ∗
-      ∃ ss : List GoString, out ↦* ss ∗ ⌜ss.length = us.length ∧
+  {{ (out : GoSlice), RET #out; ∃ ss : List GoString, out ↦* ss ∗ ⌜ss.length = us.length ∧
         ∀ (j : Nat) (u : _root_.Perennial.net.url.URL), us[j]? = some u → http.urlRootPlain u →
           ss[j]? = some (go!"http://" ++ u.Host')⌝ }}
 
@@ -48,14 +46,12 @@ abbrev types.URLs.StringSlice.spec : Prop :=
 URL's host (`url.URL.String`'s of a plain URL, `http.urlRootPlain`), and not the nil slice (B3,
 2026-12-04: `make([]string, len(us))`; `newMember`'s member is not `peerNil`). -/
 abbrev types.URLs.StringSlice.specP : Prop :=
-  ∀ (p : Loc) (dq : DFrac) (sl : GoSlice) (us : List _root_.Perennial.net.url.URL),
+  ∀ (sl : GoSlice) (us : List _root_.Perennial.net.url.URL),
   (∀ u ∈ us, http.urlRootPlain u) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types ∗
-      p ↦{dq} sl ∗ sl ↦*□ us }}
-    (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.types.URLs.ty @!!
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types ∗ sl ↦*□ us }}
+    (App (Val (sl @!! go_etcd_io.etcd.client.pkg.v3.types.URLs.ty @!!
       go!"StringSlice")) (Val #()))
-  {{ (out : GoSlice), RET #out; p ↦{dq} sl ∗
-      out ↦* us.map (fun u => go!"http://" ++ u.Host') ∗ ⌜out ≠ slice.nil⌝ }}
+  {{ (out : GoSlice), RET #out; out ↦* us.map (fun u => go!"http://" ++ u.Host') ∗ ⌜out ≠ slice.nil⌝ }}
 
 end spec
 

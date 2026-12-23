@@ -1,52 +1,27 @@
 /-
-**The trust boundary of `proto.Marshal` of an `*etcdserverpb.InternalRaftRequest`**, narrowed (etcd-grove#94
-pinE, helper marshal, 2026-12-16): `proto.MarshalIRR.coreSpec` is `proto.MarshalIRR.spec` with an error arm that
-says only what the error is, a fresh `*pbcodec.Error` kept for good with the model's message, and none of
-`applyErrIs`, `notCtxTree`, `marshalErrIs`, `errMsgP` (facts of the methods of the error's tree), which
-`proto.MarshalIRR.wp_proof` (`MarshalIRR.lean`) now proves from it and from `pbcodec`'s translated `Error`.
-Until then the axiom was `proto.MarshalIRR.wp_proof` itself (pin gate rows `dyn proto.MarshalIRR.wp_proof
-.Error .Is .Unwrap`: its post claimed methods of the nodes of an existential error tree).
+**`proto.Marshal` of an `*etcdserverpb.InternalRaftRequest`, the post the codec gives** (etcd-grove#94 pinE, 2026-12-16; #91
+landing B1, 2026-12-23): `proto.MarshalIRR.coreSpec` is `proto.MarshalIRR.spec` with an error arm that says only what the
+error is, a `*pbcodec.Error` kept for good with the model's message, and none of `applyErrIs`, `notCtxTree`, `marshalErrIs`,
+`errMsgP` (facts of the methods of the error's tree), which `proto.MarshalIRR.wp_proof` (`MarshalIRR.lean`) proves from it and
+from `pbcodec`'s translated `Error`. It was the axiom `proto.MarshalIRR.coreOk`, without the size premise and without
+`isPkgInit context`, until 2026-12-23; it is now proved from the translated codec (`proto.MarshalIRR.coreOk_of_codec`,
+`MarshalIRRCodec.lean`; closed in `MarshalIRRCodecLinked.lean`), on no axiom of this repository.
 
 **What `proto.Marshal` is here.** Not protobuf-go's code but the protobuf model's (`models/protobuf-go`, the
 etcd project's `module_models`, #37 S3b; the one trusted step D1, `models/protobuf-go/proto/model.go`: the
-model agrees with protobuf-go on the bytes and on the error's class, not on the error's value). Its error, on
-every path, is a `*pbcodec.Error` (`models/pbcodec/pbcodec.go:54-61`, translated with its body,
-`Net/Code/models_lab/pbcodec.lean:132`, pinned by `pbcodec.Assumptions`, which `etcdserverpb.Assumptions`
-imports, `Code/go_etcd_io/etcd/api/v3/etcdserverpb.lean:267`):
-- `Marshal` (`models/protobuf-go/proto/encode.go:105-118`): a non-`nil` message (here a non-`nil`
-  `*InternalRaftRequest` interface) goes to `modelOf(m)` (`model.go`, a type assertion to the methods'
-  interface, which `*InternalRaftRequest` has) and `MarshalOptions{}.modelMarshal(nil, x)`, whose error it
-  returns as is (`modelEmptyBytes` returns no error).
-- `modelMarshal` (`model.go`): returns `x.PbModelAppend(b, true)`'s error as is, else `errRequiredNotSet`
-  only if `!x.PbModelIsInit()`; `InternalRaftRequest.PbModelIsInit` returns `true` (proto3: every generated
-  `PbModelIsInit` of etcd's API packages is `return true`), so that error is never returned.
-- `PbModelAppend` of `InternalRaftRequest` and of every message it reaches (pbgen's pbmodel mode,
-  translated: `Code/go_etcd_io/etcd/api/v3/etcdserverpb/chunk0.lean:48434`, `ptr_PbModelAppend_unfold` in
-  `etcdserverpb.Assumptions`, `chunk1.lean:216`; the sub-messages' in `authpb.lean`, `membershippb.lean`,
-  `mvccpb.lean`) has exactly three kinds of error return: a sub-message's `PbModelAppend` error passed up as
-  is (`b2, err := m.F.PbModelAppend(b, cached); if err != nil { return b2, err }`); `&pbcodec.Error{Msg:
-  "string field contains invalid UTF-8"}` (`if !pbcodec.ValidString(m.F)`: 42 sites in `etcdserverpb`'s
-  `chunk0.lean`, 1 in `authpb.lean` (2314), 5 in `membershippb.lean` (233, 267, ...), none in `mvccpb`); and
-  `&pbcodec.Error{Msg: "size mismatch"}` (a sub-message whose append length differs from its cached size:
-  107 sites in `etcdserverpb`, 2 in `authpb`, 3 in `membershippb`, 2 in `mvccpb`). (The third message, `"cannot
-  parse invalid wire-format data"`, is `PbModelUnmarshal`'s, not reached here.) So every error is a fresh
-  `*pbcodec.Error` with one of two messages.
-- The size mismatch is excluded as before (`Spec/.../proto/MarshalIRR.lean`, "What the precondition owns" and
-  F2): `modelMarshal` computes the sizes (`PbModelSize(false)`, which stores every level's size cache) and then
-  appends with the cached sizes, so a mismatch needs a write of the content (owned read-only by the
-  precondition) or of a size cache to a value other than the content's size (a concurrent `Marshal`/`Size`
-  stores the same value). The invalid-UTF-8 error is returned exactly when a proto3 string field of the
-  request is not valid UTF-8 (`apply.irrUtf8Ok`), as before.
+model agrees with protobuf-go on the bytes and on the error's class, not on the error's value). Its error is a
+`*pbcodec.Error` (`models/pbcodec/pbcodec.go:54-61`), returned exactly when a proto3 string field of the request is not
+valid UTF-8 (`EtcdPb.irrRefused`, so not `apply.irrUtf8Ok`). The codec's other error, a sub-message whose append length
+differs from its cached size, is proved impossible: `modelMarshal` computes the sizes, then appends with them, and the
+frozen message has every size cache in protobuf's invariant (`pbCacheInv`).
 
-**The context variables** (what `notCtxTree` needs of the error, besides its methods): the error is not the
-value of `context.Canceled` (an `errors.New` `*errorString`, go1.27.3 `src/context/context.go:168`) nor of
-`context.DeadlineExceeded` (`deadlineExceededError{}`, `context.go:172`): both are set by `context`'s
-initializer, before any call, and kept for good (`↦□`), and neither is of type `*pbcodec.Error` (the error is
-allocated by this call in any case). The statement before the narrowing claimed this already, inside
-`notCtxTree` (`errors.Is` against both answers `false`).
-
-The axiom claims no method of any value: its post has the error's dynamic type, a points-to and the two
-inequalities only.
+**The premises.**
+- `irrSize c < 2 ^ 48`: `Marshal` allocates the encoded size, and `make` panics from `2 ^ 48` bytes on (Go test
+  `examples/axiomcx/marshaluserbig`); the axiom lacked it, and was false.
+- `isPkgInit context`: the error arm says that the error is neither context variable's value, which needs what they hold;
+  `proto` does not import `context`.
+- the frozen message (`irrRoC`), hidden cells included: it has `ufWire` at every level, so the unknown fields cannot encode a
+  field the message declares (`notes/axiom-review/request-unknown-known-field.md`).
 -/
 module
 
@@ -62,7 +37,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 EtcdPb
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -75,13 +50,13 @@ variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 invalid UTF-8"}`). -/
 abbrev proto.utf8ErrMsg : GoString := go!"string field contains invalid UTF-8"
 
-/-- See the file header: `proto.MarshalIRR.spec` whose error arm is a fresh `*pbcodec.Error` holding
-`proto.utf8ErrMsg`, kept for good, that is neither context variable's value. -/
+/-- See the file header: `proto.MarshalIRR.spec` whose error arm is a `*pbcodec.Error` holding `proto.utf8ErrMsg`, kept for
+good, that is neither context variable's value. -/
 abbrev proto.MarshalIRR.coreSpec : Prop :=
-  ∀ (p : Loc) (rq : apply.IRRModel),
-  apply.irrDepthOk rq →
+  ∀ (p : Loc) (c : EtcdPb.IrrC) (rq : apply.IRRModel),
+  apply.irrRepr c → apply.irrOfC c = rq → apply.irrDepthOk rq → irrSize c < 2 ^ 48 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
-      apply.internalRaftRequestFullIs p rq }}
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗ EtcdPb.irrRoC p c }}
     (App (Val (@! google_golang_org.protobuf.proto.Marshal))
       (Val #(interface.mkOk (go.GoType.PointerType etcdserverpb.InternalRaftRequest.ty) #p)))
   {{ (d : GoSlice) (err : GoInterface), RET (PairV #d #err);
@@ -94,12 +69,6 @@ abbrev proto.MarshalIRR.coreSpec : Prop :=
         l ↦□ models_lab.pbcodec.Error.mk proto.utf8ErrMsg ∗
         (□ ∀ c : GoInterface, globalAddr _root_.Perennial.context.Canceled ↦□ c -∗ ⌜c ≠ err⌝) ∗
         (□ ∀ c : GoInterface, globalAddr _root_.Perennial.context.DeadlineExceeded ↦□ c -∗ ⌜c ≠ err⌝)) }}
-
-/-- The trust boundary of `proto.Marshal` of an `*InternalRaftRequest` (see the file header and
-`Spec/google_golang_org/protobuf/proto/MarshalIRR.lean`'s; until etcd-grove#94 pinE the axiom
-`proto.MarshalIRR.wp_proof`, now a theorem from this one). -/
-axiom proto.MarshalIRR.coreOk [_root_.Perennial.google_golang_org.protobuf.proto.Assumptions] :
-  proto.MarshalIRR.coreSpec (GF := GF) (hG := hG)
 
 end spec
 

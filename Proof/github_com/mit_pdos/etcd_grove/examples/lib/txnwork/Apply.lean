@@ -112,18 +112,13 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
       cases isWriteL m
       all_goals
         wp_auto
-        wp_apply (linkv.wp_ptr_ResolveBool_typed
-          github_com.goose_lang.primitive.ProphId.wp_ResolveBool p_ptr _ p xs _) $$ [p Hp]
-          as %xs' ⟨%Hxs, -, -⟩
-        · iframe
+        wp_apply (linkv.wp_ResolveBool_typed
+          github_com.goose_lang.primitive.ProphId.wp_ResolveBool p xs _) $$ Hp
+          as %xs' ⟨%Hxs, -⟩
         simp [Hxs, he] at Hok
     · wp_auto
-      wp_apply (linkv.wp_ptr_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool
-        p_ptr _ p xs _) $$ [p Hp] as %xs' ⟨%Hxs, -, -⟩
-      · iframe
-      wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
-        rp_ptr _ rp rs _) $$ [rp Hrp] as %rs' ⟨%Hrs, -, -⟩
-      · iframe
+      wp_apply (linkv.wp_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool p xs _) $$ Hp as %xs' ⟨%Hxs, -⟩
+      wp_apply (linkv.wp_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64 rp rs _) $$ Hrp as %rs' ⟨%Hrs, -⟩
       ihave #Hd : txnDOk (boxIn x) (boxOut y) (m, .err) $$ []
       · iapply txnDOk_intro x y m ym _ (ansOf_errT ym (by rw [← hye.1, he])) hw4
         isplitl []
@@ -154,9 +149,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
       have he : y.Err' = true := by rw [Hy]; rfl
       simp only [he]
       wp_auto
-      wp_apply (linkv.wp_ptr_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool
-        p_ptr _ p xs _) $$ [p Hp] as %xs' ⟨%Hxs, -, -⟩
-      · iframe
+      wp_apply (linkv.wp_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool p xs _) $$ Hp as %xs' ⟨%Hxs, -⟩
       simp [Hxs, he] at Hok
     ihave %hye := outOwn_fields y ym $$ Hym
     icases Hy with (%Hst | ⟨%σ, HQ, -⟩)
@@ -174,14 +167,12 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
       cases isWriteL m
       all_goals
         wp_auto
-        wp_apply (linkv.wp_ptr_ResolveBool_typed
-          github_com.goose_lang.primitive.ProphId.wp_ResolveBool p_ptr _ p xs _) $$ [p Hp]
-          as %xs' ⟨%Hxs, -, -⟩
-        · iframe
-        wp_apply (linkv.wp_ptr_ResolveU64_typed
-          github_com.goose_lang.primitive.ProphId.wp_ResolveU64 rp_ptr _ rp rs _) $$ [rp Hrp]
-          as %rs' ⟨%Hrs, -, -⟩
-        · iframe
+        wp_apply (linkv.wp_ResolveBool_typed
+          github_com.goose_lang.primitive.ProphId.wp_ResolveBool p xs _) $$ Hp
+          as %xs' ⟨%Hxs, -⟩
+        wp_apply (linkv.wp_ResolveU64_typed
+          github_com.goose_lang.primitive.ProphId.wp_ResolveU64 rp rs _) $$ Hrp
+          as %rs' ⟨%Hrs, -⟩
         ihave #Hd : txnDOk (boxIn x) (boxOut y) (m, .ok ym) $$ []
         · iapply txnDOk_intro x y m ym _ (ansOf_okT ym (by rw [← hye.1, he])) hw4
           isplitl []
@@ -190,16 +181,14 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         iunfold contOk at HK
         iapply HK $$ %(boxOut y) %ym Hd %ho Hlt
     · wp_auto
-      wp_apply (linkv.wp_ptr_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool
-        p_ptr _ p xs _) $$ [p Hp] as %xs' ⟨%Hxs, -, -⟩
-      · iframe
+      wp_apply (linkv.wp_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool p xs _) $$ Hp as %xs' ⟨%Hxs, -⟩
       simp [Hxs, he] at Hok
   by_cases hrd : m.kind = W64 0 ∨ (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true)
   · -------------------------------------------------------------------------------------------
     -- a read, prophecies `ok` at revision `R`: commit at the first firing at revision `R`
     have hro_all : ∀ st, (mrunL m st).1 = st := fun st => (mrunL_read m hg hs hrd st).1
     have hrd' : m.kind = W64 0 ∨
-        (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnSerializable (txW m) = false) := by
+        (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnServedLocally (txW m) = false) := by
       rcases hrd with h | ⟨hk, hro⟩
       · exact Or.inl h
       · exact Or.inr ⟨hk, hro, (genIn_txn m hg hk).2.2.2.2.1⟩
@@ -238,9 +227,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
       have he : y.Err' = true := by rw [Hy]; rfl
       simp only [he]
       wp_auto
-      wp_apply (linkv.wp_ptr_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool
-        p_ptr _ p xs _) $$ [p Hp] as %xs' ⟨%Hxs, -, -⟩
-      · iframe
+      wp_apply (linkv.wp_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool p xs _) $$ Hp as %xs' ⟨%Hxs, -⟩
       simp [Hxs, he] at Hok
     ihave %hye := outOwn_fields y ym $$ Hym
     icases Hy with (%Hst | ⟨%σ, HQ, %Hσ⟩)
@@ -259,14 +246,10 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
       · iexact Hx
       rw [hwr]
       wp_auto
-      wp_apply (linkv.wp_ptr_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool
-        p_ptr _ p xs _) $$ [p Hp] as %xs' ⟨%Hxs, -, -⟩
-      · iframe
+      wp_apply (linkv.wp_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool p xs _) $$ Hp as %xs' ⟨%Hxs, -⟩
       by_cases HR : rs.headD (W64 0) = y.Rev'
       rotate_left
-      · wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
-          rp_ptr _ rp rs _) $$ [rp Hrp] as %rs' ⟨%Hrs, -, -⟩
-        · iframe
+      · wp_apply (linkv.wp_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64 rp rs _) $$ Hrp as %rs' ⟨%Hrs, -⟩
         exact absurd (by rw [Hrs]; rfl) HR
       have Hσr : σ.rev = uint.nat (rs.headD (W64 0)) := by
         unfold kvRoom at hroom
@@ -277,9 +260,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
       imod (callInv_take γ γc γt (boxIn x) m (rs.headD (W64 0)) Φ σ) $$ [Htok Hlc2] with HK
       · iframe Hc Hv Htok Hlc2
       imodintro
-      wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
-        rp_ptr _ rp rs _) $$ [rp Hrp] as %rs' ⟨%Hrs, -, -⟩
-      · iframe
+      wp_apply (linkv.wp_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64 rp rs _) $$ Hrp as %rs' ⟨%Hrs, -⟩
       ihave #Hd : txnDOk (boxIn x) (boxOut y) (m, .ok ym) $$ []
       · iapply txnDOk_intro x y m ym _ (ansOf_okT ym (by rw [← hye.1, he])) hw4
         isplitl []
@@ -288,9 +269,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
       iunfold contOk at HK
       iapply HK $$ %(boxOut y) %ym Hd %ho Hlt
     · wp_auto
-      wp_apply (linkv.wp_ptr_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool
-        p_ptr _ p xs _) $$ [p Hp] as %xs' ⟨%Hxs, -, -⟩
-      · iframe
+      wp_apply (linkv.wp_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool p xs _) $$ Hp as %xs' ⟨%Hxs, -⟩
       simp [Hxs, he] at Hok
   · -------------------------------------------------------------------------------------------
     -- a write, prophecy `ok`: the update the server fires commits
@@ -320,9 +299,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
       have he : y.Err' = true := by rw [Hy]; rfl
       simp only [he]
       wp_auto
-      wp_apply (linkv.wp_ptr_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool
-        p_ptr _ p xs _) $$ [p Hp] as %xs' ⟨%Hxs, -, -⟩
-      · iframe
+      wp_apply (linkv.wp_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool p xs _) $$ Hp as %xs' ⟨%Hxs, -⟩
       simp [Hxs, he] at Hok
     ihave %hye := outOwn_fields y ym $$ Hym
     icases Hy with (%Hst | ⟨%σ, HQ, %Hσ⟩)
@@ -340,14 +317,12 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
       cases isWriteL m
       all_goals
         wp_auto
-        wp_apply (linkv.wp_ptr_ResolveBool_typed
-          github_com.goose_lang.primitive.ProphId.wp_ResolveBool p_ptr _ p xs _) $$ [p Hp]
-          as %xs' ⟨%Hxs, -, -⟩
-        · iframe
-        wp_apply (linkv.wp_ptr_ResolveU64_typed
-          github_com.goose_lang.primitive.ProphId.wp_ResolveU64 rp_ptr _ rp rs _) $$ [rp Hrp]
-          as %rs' ⟨%Hrs, -, -⟩
-        · iframe
+        wp_apply (linkv.wp_ResolveBool_typed
+          github_com.goose_lang.primitive.ProphId.wp_ResolveBool p xs _) $$ Hp
+          as %xs' ⟨%Hxs, -⟩
+        wp_apply (linkv.wp_ResolveU64_typed
+          github_com.goose_lang.primitive.ProphId.wp_ResolveU64 rp rs _) $$ Hrp
+          as %rs' ⟨%Hrs, -⟩
         ihave #Hd : txnDOk (boxIn x) (boxOut y) (m, .ok ym) $$ []
         · iapply txnDOk_intro x y m ym _ (ansOf_okT ym (by rw [← hye.1, he])) hw4
           isplitl []
@@ -356,9 +331,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         iunfold contOk at HK
         iapply HK $$ %(boxOut y) %ym Hd %ho Hlt
     · wp_auto
-      wp_apply (linkv.wp_ptr_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool
-        p_ptr _ p xs _) $$ [p Hp] as %xs' ⟨%Hxs, -, -⟩
-      · iframe
+      wp_apply (linkv.wp_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool p xs _) $$ Hp as %xs' ⟨%Hxs, -⟩
       simp [Hxs, he] at Hok
 
 end proof

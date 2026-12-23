@@ -6,6 +6,7 @@ A context with the request timeout (`client.wp_WithTimeout_bg`), a latest `Get` 
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.InvClientNewResult
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.compactor.ready
 public import Perennial.Spec.context.Background
 public import Proof.go_etcd_io.etcd.client.v3.ClientCallLaws
@@ -44,6 +45,7 @@ theorem ready.wp_proof
   · iPkgInit
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
+  ihave ⟨%api, #Hkvf, #Hkvo⟩ := EtcdGrove.isNewClient_kv cl _ V $$ Hcl
   wp_auto
   wp_apply wp_Background
   (try wp_auto)
@@ -60,7 +62,7 @@ theorem ready.wp_proof
     imodintro
     iintro %i %f %g %Hf %Hg
     simp at Hf
-  wp_apply (h_client_Get_st cl ms V ctx cd k8s.compactRevKey slice.nil (fun _ => iprop(True))
+  wp_apply (h_client_Get_st api ms ctx cd k8s.compactRevKey slice.nil (fun _ => iprop(True))
       (opSizeOk_opGetModel (K := 15) (E := 0) (V := 0) (optsKeep_nil _ _ _) (by decide) (by decide)))
     $$ [$Hlt] as %resp %err ⟨Hlt, -⟩
   · iframe #

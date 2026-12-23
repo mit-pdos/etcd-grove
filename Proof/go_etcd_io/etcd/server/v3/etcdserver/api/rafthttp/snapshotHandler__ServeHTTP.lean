@@ -25,7 +25,6 @@ public import Spec.go_uber_org.zap.Uint64
 public import Spec.go_uber_org.zap.Int
 public import Spec.go_uber_org.zap.Int64
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
 public import Spec.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
 public import Spec.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
@@ -33,8 +32,8 @@ public import Spec.github_com.dustin.go_humanize.Bytes
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetFrom
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetType
 public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndex
-public import Spec.time.Duration__String_ptr
-public import Spec.time.Duration__Seconds
+public import Spec.time.Duration__String
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
@@ -203,7 +202,7 @@ set_option hygiene false in
 local macro "zap_log" : tactic => `(tactic| (
   repeat' (first_callee
     | "GetIndex" => (wp_apply hGetIndex pm (DFrac.own 1) sn.Metadata' $$ [Hsm] as Hsm; iframe; iframe #)
-    | "String" => (wp_apply hIDStringPtr _ DFrac.discard hv.localID' as %_ ⟨-, %_⟩; iframe #)
+    | "String" => (wp_apply hIDStringPtr as %_ -)
     | "zap.Uint64" => (wp_apply hZUint64 as %_ -)
     | (wp_apply hZInt as %_ -)
     | "zap.Int64" => (wp_apply hZInt64 as %_ -)
@@ -267,7 +266,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
     (hZInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hZInt64 : zap.Int64.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hCWLV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hGWLV : prometheus.GaugeVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hHWLV : prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG))
@@ -277,7 +276,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
     (hGetIndex : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     (wp_Since : time.Since.spec (GF := GF) (hG := hG))
-    (hDurString : time.Duration.String_ptr.spec (GF := GF) (hG := hG))
+    (hDurString : time.Duration.String.spec (GF := GF) (hG := hG))
     (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hAsT : errors.AsTarget rafthttp.writerToResponse.ty) :
     rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
@@ -291,7 +290,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
   wp_auto
   ihave #HR0 := HR
   iunfold http.reqAt at HR
-  icases HR with ⟨#HMeth, ⟨%u, #HU, #HUP⟩, ⟨%hm, %hs, #HHm, #Hhs, %Hview⟩, ⟨%ra, #HRA, %Hra⟩, #HB, %Hrdnn, -⟩
+  icases HR with ⟨#HMeth, ⟨%u, #HU, #HUP, -⟩, ⟨%hm, %hs, #HHm, #Hhs, %Hview⟩, ⟨%ra, #HRA, %Hra⟩, #HB, %Hrdnn, -⟩
   iStructNamed Hhv
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -306,7 +305,8 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
   (try wp_auto)
   wp_if_destruct
   · -- a `POST`: `w.Header().Set("X-Etcd-Cluster-ID", h.cid.String())`
-    wp_apply hIDStringPtr _ DFrac.discard hv.cid' $$ [$cid] as %cs ⟨-, %Hcs⟩
+    (try wp_auto)
+    wp_apply hIDStringPtr as %cs %Hcs
     wp_apply hRespHeader _ wi [] rfl $$ [$Hhd] as %hm' ⟨Hhm', Hhcl⟩
     wp_apply hHeaderSet hm' [] $$ [$Hhm'] as Hhm'
     ihave Hhd := Hhcl $$ Hhm'
@@ -469,7 +469,8 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
             imod machineClockLb_min with #Hmclk
             wp_apply (lc := 1) (wp_Since _) $$ [$Hmclk] as %dd -
             zap_log
-            wp_apply hDurString downloadTook_ptr dd $$ [$downloadTook] as %ds downloadTook
+            (try wp_auto)
+            wp_apply hDurString as %ds -
             zap_log
             -- `h.r.Process(context.TODO(), m)`: the decoded message, with its bundle
             ihave Hm := Hclose $$ Hmsn Hmmd Hsm

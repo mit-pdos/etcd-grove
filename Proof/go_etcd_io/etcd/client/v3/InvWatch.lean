@@ -1965,14 +1965,47 @@ instance isWGS_persistent (V : WEnv GF) (G : WgsPrm GF) (callSl : GoSlice) :
     Persistent (isWGS V G callSl) := by
   unfold isWGS; infer_instance
 
+/-- **What closing the gRPC watch stream `G.wgs` needs** (persistent; #102 item 12, 2026-12-22:
+`watchGRPCStream.close`), no fact about a server: its context and `cancel`, `donec` (closed by `run`), `errc`
+(the receive errors) with what they are client errors by (`eofOk`), and the errors of contexts
+(`ctxErrClientAllW`). -/
+def wgsCloseAt (G : WgsPrm GF) : IProp GF :=
+  iprop(⌜G.wgs ≠ null⌝ ∗
+    wgsF G.wgs go!"ctx" ↦□ (interface.ok G.ctx : GoInterface) ∗
+    wgsF G.wgs go!"cancel" ↦□ G.cancel ∗ wgsF G.wgs go!"donec" ↦□ G.donec ∗
+    wgsF G.wgs go!"errc" ↦□ G.errc ∗
+    context.isContext G.ctx G.cd ∗ context.cancelSpec G.cancel G.γctx iprop(True) ∗
+    isChanBag G.γerr G.errc (errP G.γr G.γep) ∗
+    ownBroadcastChan G.donec G.γdone (closeErrPub G.wgs) .Unknown ∗
+    eofOk ∗ ctxErrClientAllW)
+
+instance wgsCloseAt_persistent (G : WgsPrm GF) : Persistent (wgsCloseAt G) := by
+  unfold wgsCloseAt; infer_instance
+
+/-- A stream's invariants give what closing it needs. -/
+theorem wgsCloseAt_of (V : WEnv GF) (G : WgsPrm GF) (callSl : GoSlice) :
+    isWGS V G callSl ⊢ wgsCloseAt G := by
+  iintro #Hg
+  iunfold isWGS at Hg
+  icases Hg with ⟨%Hgnn, -, #Hsf, -, -, -, -, #Hctx, -, #Hcancel, -, -, #Hdonec, #Herrc, -, -, #HisCtx,
+    #Hcspec, -, #Hberr, -, #Hbdone, -⟩
+  iunfold watchSrvFacts at Hsf
+  icases Hsf with ⟨-, #Hcf⟩
+  iunfold watchConnFacts at Hcf
+  icases Hcf with ⟨-, -, -, -, #Heof, -, #Hcea, -, -⟩
+  unfold wgsCloseAt
+  iframe #
+  ipureintro; exact Hgnn
+
 /-- **A gRPC watch stream as the watcher's lock keeps it** (persistent; the watcher-environment
 refactor, `notes/etcd-dist-plan.md` §25, 2026-11-26): its invariants (`isWGS`) for whoever presents
 the facts of the servers the watcher is over (`watchSrvFacts V`). The lock holds no fact about the
 servers: a spec that reads a stream from the map presents them at the call (every such spec takes
 `isClientWatcher V w`, which has them), and the lock's invariant at an environment `V` whose facts
-do not hold (e.g. `V.nm = 0`, where `watchSrvFacts V ⊢ False`) asks nothing of a stream. -/
+do not hold (e.g. `V.nm = 0`, where `watchSrvFacts V ⊢ False`) asks nothing of a stream but that it can be
+closed (`wgsCloseAt`, #102 item 12, 2026-12-22: a client is closed by who holds no server's facts). -/
 def wgsGuard (V : WEnv GF) (G : WgsPrm GF) (callSl : GoSlice) : IProp GF :=
-  iprop(□ (watchSrvFacts V -∗ isWGS V G callSl))
+  iprop(□ (watchSrvFacts V -∗ isWGS V G callSl) ∗ wgsCloseAt G)
 
 instance wgsGuard_persistent (V : WEnv GF) (G : WgsPrm GF) (callSl : GoSlice) :
     Persistent (wgsGuard V G callSl) := by
@@ -1983,16 +2016,28 @@ theorem wgsGuard_intro (V : WEnv GF) (G : WgsPrm GF) (callSl : GoSlice) :
     isWGS V G callSl ⊢ wgsGuard V G callSl := by
   iintro #H
   unfold wgsGuard
-  iintro !> -
+  isplitl
+  · iintro !> -
+    iexact H
+  iapply wgsCloseAt_of V G callSl
   iexact H
 
 /-- The guarded form, with the servers' facts, gives the stream's invariants. -/
 theorem wgsGuard_elim (V : WEnv GF) (G : WgsPrm GF) (callSl : GoSlice) :
     watchSrvFacts V ∗ wgsGuard V G callSl ⊢ isWGS V G callSl := by
   iintro ⟨#Hf, #H⟩
-  unfold wgsGuard
+  iunfold wgsGuard at H
+  icases H with ⟨#H, -⟩
   iapply H
   iexact Hf
+
+/-- The guarded form gives what closing the stream needs, with no server's facts. -/
+theorem wgsGuard_close (V : WEnv GF) (G : WgsPrm GF) (callSl : GoSlice) :
+    wgsGuard V G callSl ⊢ wgsCloseAt G := by
+  iintro #H
+  iunfold wgsGuard at H
+  icases H with ⟨-, #H⟩
+  iexact H
 
 /-! ## The watcher -/
 

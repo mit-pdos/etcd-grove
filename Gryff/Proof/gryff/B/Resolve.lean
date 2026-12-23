@@ -44,15 +44,12 @@ variable [gA : examples.gryffnet.Assumptions] [wire.BufioSpecs GF]
 /-- One `traceProph.ResolveU64(x)`. -/
 theorem wp_resolveU64 (γ : ProtoNames) (k : Fin nR) (p : ProphId) (t : List Ev)
     (ws : List w64) (x : w64) :
-    {{ globalAddr src.gryff.traceProph ↦□ p ∗ replicaProph (GF := GF) γ k p t ws }}
-      (App (Val ((globalAddr src.gryff.traceProph : Loc) @!!
-        go.PointerType github_com.goose_lang.primitive.ProphId.ty @!! go!"ResolveU64")) (Val #x))
+    {{ replicaProph (GF := GF) γ k p t ws }}
+      (App (Val (p @!! github_com.goose_lang.primitive.ProphId.ty @!! go!"ResolveU64")) (Val #x))
     {{ RET #(); replicaProph (GF := GF) γ k p t (ws ++ [x]) }} := by
-  iintro %Φ ⟨#Hl, Hp⟩ HΦ
+  iintro %Φ Hp HΦ
   icases replicaProph_resolve γ k p t ws $$ Hp with ⟨%pvs, Hp, Hk⟩
-  wp_apply (gryff.lib.ProphId.wp_ResolveU64_ptr _ DFrac.discard) $$ [Hl Hp] as
-    %pvs' ⟨-, %Heq, Hp⟩
-  · iframe; iframe #
+  wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveU64 $$ Hp as %pvs' ⟨%Heq, Hp⟩
   iapply HΦ
   iapply Hk $$ %x %pvs' %Heq Hp
 
@@ -61,7 +58,7 @@ set_option hygiene false in
 macro "rp_step" : tactic => `(tactic| (
   try wp_auto
   wp_apply +noauto wp_resolveU64 $$ [Hp] as Hp
-  · iframe; iframe #
+  · iexact Hp
   try wp_auto))
 
 theorem replicaProph_congr {γ : ProtoNames} {k : Fin nR} {p : ProphId} {tr : List Ev}

@@ -134,7 +134,7 @@ theorem wp_registerCall : registerCall.spec (GF := GF) :=
   registerCall_holds epCodecLaws net.rpc.Client.Call.wp
 
 /-- The master's receiver (`NetRpc/Bindings.lean`), from its method bodies. -/
-theorem wp_masterRcv (γ : EpNames) : masterRcv.spec (GF := GF) γ (isMaster γ) :=
+theorem wp_masterRcv [HasExt reflectExt] (γ : EpNames) : masterRcv.spec (GF := GF) γ (isMaster γ) :=
   epaxosnet.rpcReceiver.wp_proofMasterRcv epSrvCodecLaws epArgFacts epDecLen γ (isMaster γ) (master.wp_Register γ)
     (master.wp_GetLeader γ) (master.wp_GetReplicaList γ)
 
@@ -159,7 +159,7 @@ theorem wp_register : register.spec (GF := GF) (hG := hG) :=
   register.wp_proof wp_registerCall net.rpc.Client.Close.wp
 
 /-- The master's machine. -/
-theorem wp_Master [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Master.spec (GF := GF) (hG := hG) :=
+theorem wp_Master [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : Master.spec (GF := GF) (hG := hG) :=
   Master.wp_proof wp_WellFormed wp_port net.rpc.SetCodec.wp wp_nodeConfig master.wp_New
     (fun γ W => master.wp_Run wp_btlCall wp_pingCall γ W (wp_masterRcv γ))
 

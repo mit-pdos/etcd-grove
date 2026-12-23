@@ -35,17 +35,11 @@ theorem proto.MarshalAppendCachedRecord.wp_proof
     (wp_modelOf : proto.modelOfRecord.spec (GF := GF) (hG := hG))
     (wp_modelMarshal : proto.modelMarshalCachedRecord.spec (GF := GF) (hG := hG)) :
     proto.MarshalAppendCachedRecord.spec (GF := GF) (hG := hG) := by
-  intro o dq l c b xs _ hs
+  intro l c b xs _ hs
   simp only [pbRecordC_ty, pbRecordC_roC, pbRecordC_size] at hs ⊢
-  wp_start as ⟨Ho, Hro, Hb, Hcap⟩
-  wp_auto
-  wp_method_call
-  wp_call
+  wp_start as ⟨Hro, Hb, Hcap⟩
   wp_auto
   wp_apply wp_modelOf
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (wp_modelMarshal l c b xs hs) $$ [$Hro $Hb $Hcap] as %b' ⟨Hb', Hcap', Hk⟩
   iapply HΦ
   iframe

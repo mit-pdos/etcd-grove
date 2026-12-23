@@ -13,7 +13,7 @@ public import Hraft.Spec.github_com.hashicorp.raft.Raft__setState
 public import Hraft.Spec.github_com.hashicorp.raft.followerReplication__LastContact
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Time__Sub
-public import Perennial.Proof.time.PtrMethods
+public import Perennial.Proof.time.Link
 
 @[expose] public section
 
@@ -104,7 +104,7 @@ theorem github_com.hashicorp.raft.Raft.checkLeaderLease.wp_proof
       ihave #Hsh := BigSepM.bigSepM_lookup hsj $$ Hshared
       simp only [Option.getD_some]
       wp_apply (wp_LastContact r γ rc i s.term sv.ID' sj tid) $$ [$Hsh $Htok] as %lct Htok
-      wp_apply (time.Time.wp_ptr_Sub_of wp_Sub now_ptr now lct) $$ [$now] as %diff now
+      wp_apply (wp_Sub now lct) as %diff -
       wp_if_destruct
       · wp_if_destruct
         · wp_for_post

@@ -30,23 +30,44 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem membership.NewClusterFromURLsMap.wp_proof
-    (hNC : membership.NewCluster.spec (GF := GF) (hG := hG))
+/-- Fill the members and compute the cluster ID. The constructor determines
+the options and the remaining fields that are returned unchanged in Q. -/
+theorem membership.NewClusterFromURLsMap.wp_proofCore
     (hNM : membership.NewMember.spec (GF := GF) (hG := hG))
-    (hGen : membership.RaftCluster.genID.spec (GF := GF) (hG := hG)) :
-    membership.NewClusterFromURLsMap.spec (GF := GF) (hG := hG) := by
-  intro lg token mp m urls opts f ml Hfips Hplain Hnd Hnz Hsz Hulen Hubytes
+    (hGen : membership.RaftCluster.genID.spec (GF := GF) (hG := hG))
+    (lg : Loc) (token : GoString) (mp : Loc) (m : GMap GoString GoSlice)
+    (urls : GoString → List _root_.Perennial.net.url.URL) (opts : GoSlice)
+    (P : IProp GF) (Q : Loc → IProp GF)
+    (hNC : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗ P }}
+      (App (App (Val (@! membership.NewCluster)) (Val #lg)) (Val #opts))
+      {{ (c : Loc), RET #c; ⌜c ≠ null⌝ ∗ Q c ∗
+        membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
+        membership.memAt c 1 ∅ ∅ ∗ membership.rcCidAddr c ↦ (W64 0 : w64) }}) :
+  crypto.fips140.GodebugFips140Off → (∀ k, (m.lookup k).isSome → ∀ u ∈ urls k, http.urlRootPlain u) →
+  (m.domList.map (fun k => (membership.memberOfURLs k (urls k) token).id)).Nodup →
+  W64 0 ∉ m.domList.map (fun k => (membership.memberOfURLs k (urls k) token).id) →
+  GMap.size m ≤ 2 ^ 58 → (∀ k, (m.lookup k).isSome → (urls k).length ≤ 2 ^ 62) →
+  (∀ k, (m.lookup k).isSome → (((urls k).map membership.urlStrOf).map List.length).sum < 2 ^ 61) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
+      P ∗ mp ↦$□ m ∗ ([∗map] k ↦ sl ∈ m, sl ↦*□ urls k) }}
+    (App (App (App (App (Val (@! membership.NewClusterFromURLsMap))
+      (Val #lg)) (Val #token)) (Val #mp)) (Val #opts))
+  {{ (c : Loc), RET (PairV #c #GoInterface.nil); ⌜c ≠ null⌝ ∗ Q c ∗
+      ∃ (ms : GMap w64 Loc) (ids : List w64),
+        ⌜membership.idsSorted (membership.memOfList
+          (m.domList.map (fun k => membership.memberOfURLs k (urls k) token))) ids⌝ ∗
+        membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
+        membership.memAt c 1 ms
+          (membership.memOfList (m.domList.map (fun k => membership.memberOfURLs k (urls k) token))) ∗
+        membership.rcCidAddr c ↦ membership.clusterIdOf ids }} := by
+  intro Hfips Hplain Hnd Hnz Hsz Hulen Hubytes
   -- the entries' members
   let fm : GoString → apply.MemberM := fun k => membership.memberOfURLs k (urls k) token
   have hfm : ∀ k, (fm k).id = (membership.memberOfURLs k (urls k) token).id := fun _ => rfl
-  wp_start as ⟨#Hlg, #Hm, #Hurls, #Hopts, #Hf⟩
+  wp_start as ⟨HP, #Hm, #Hurls⟩
   try wp_auto
-  wp_apply hNC lg opts f ml $$ [] as %c ⟨%Hcnn, Hcl⟩
-  · iframe #
+  wp_apply hNC $$ [$Hpkg $HP] as %c ⟨%Hcnn, HQ, Hmu, Hmem, Hcid⟩
   try wp_auto
-  iunfold membership.clusterOwned at Hcl
-  icases Hcl with ⟨%lgc, %rp, %dp, Hclg, #Hlgc, Hlid, Hcid, Hbe, Hmu, Hver, Hmem, Hrf, Hrm, Hdg,
-    Hdgv, Hml, Hvc⟩
   wp_func_lits
   wp_bind (App (App (Val (map.forRange _ _)) _) _)
   iapply (wp_map_for_range (K := GoString) (V := GoSlice) (fun keys i => iprop(
@@ -106,7 +127,7 @@ theorem membership.NewClusterFromURLsMap.wp_proof
     wp_apply (wp_map_lookup2 (K := w64) (V := Loc) _ _ mpm ms (fm key).id (DFrac.own 1)) $$ [Hmap]
       as Hmap
     · iframe
-    simp only [habs, Option.isSome_none, decide_false, Option.getD_none]
+    simp only [habs, Option.isSome_none]
     (try wp_auto)
     -- the id is not `0`
     have hnz : (fm key).id ≠ W64 0 := by
@@ -115,7 +136,7 @@ theorem membership.NewClusterFromURLsMap.wp_proof
       rw [List.mem_map]
       exact ⟨key, hkdom, h⟩
     try rw [show membership.memberIDOf ((urls key).map membership.urlStrOf) token = (fm key).id from rfl]
-    try simp only [hnz, decide_false, Bool.false_eq_true, ↓reduceIte]
+    try simp only [hnz, decide_false]
     try wp_auto
     (try wp_auto)
     try rw [show membership.memberIDOf ((urls key).map membership.urlStrOf) token = (fm key).id from rfl]
@@ -170,13 +191,53 @@ theorem membership.NewClusterFromURLsMap.wp_proof
   iapply HΦ
   isplitr
   · ipureintro; exact Hcnn
+  iframe HQ
+  iexists ms, ids
+  iframe Hmu Hmem Hcid
+  ipureintro; exact Hids
+
+theorem membership.NewClusterFromURLsMap.wp_proof
+    (hNC : membership.NewCluster.spec (GF := GF) (hG := hG))
+    (hNM : membership.NewMember.spec (GF := GF) (hG := hG))
+    (hGen : membership.RaftCluster.genID.spec (GF := GF) (hG := hG)) :
+    membership.NewClusterFromURLsMap.spec (GF := GF) (hG := hG) := by
+  intro lg token mp m urls opts f ml Hfips Hplain Hnd Hnz Hsz Hulen Hubytes
+  let P : IProp GF := iprop(zapLoggerOk lg ∗ opts ↦*□ [f] ∗ membership.clusterOptMax f ml)
+  let Q : Loc → IProp GF := fun c => iprop(∀ (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM)
+      (cid : w64), membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) -∗
+      membership.memAt c 1 ms mem -∗ membership.rcCidAddr c ↦ cid -∗ membership.clusterOwned c ml ms mem cid)
+  have hNew : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗ P }}
+      (App (App (Val (@! membership.NewCluster)) (Val #lg)) (Val #opts))
+      {{ (c : Loc), RET #c; ⌜c ≠ null⌝ ∗ Q c ∗
+        membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
+        membership.memAt c 1 ∅ ∅ ∗ membership.rcCidAddr c ↦ (W64 0 : w64) }} := by
+    unfold P Q
+    iintro %Φ ⟨#Hpkg, #Hlg, #Hopts, #Hf⟩ HΦ
+    wp_apply hNC lg opts f ml $$ [$Hpkg $Hlg $Hopts $Hf] as %c ⟨%Hcnn, Hcl⟩
+    iunfold membership.clusterOwned at Hcl
+    icases Hcl with ⟨%lgc, %rp, %dp, Hclg, #Hlgc, Hlid, Hcid, Hbe, Hmu, Hver, Hmem, Hrf, Hrm, Hdg,
+      Hdgv, Hml, Hvc⟩
+    iapply HΦ
+    isplitr
+    · ipureintro; exact Hcnn
+    iframe Hmu Hmem Hcid
+    iintro %ms %mem %cid Hmu Hmem Hcid
+    iunfold membership.clusterOwned
+    iexists lgc, rp, dp
+    iframe
+    iframe #
+  iintro %Φ ⟨#Hpkg, #Hlg, #Hm, #Hurls, #Hopts, #Hf⟩ HΦ
+  wp_apply membership.NewClusterFromURLsMap.wp_proofCore hNM hGen lg token mp m urls opts P Q
+    hNew Hfips Hplain Hnd Hnz Hsz Hulen Hubytes $$ [] as %c ⟨%Hcnn, HQ, %ms, %ids, %Hids, Hmu, Hmem, Hcid⟩
+  · unfold P; iframe #
+  iapply HΦ
+  isplitr
+  · ipureintro; exact Hcnn
   iexists ms, ids
   isplitr
   · ipureintro; exact Hids
-  iunfold membership.clusterOwned
-  iexists lgc, rp, dp
-  iframe
-  iframe #
+  unfold Q
+  iapply HQ $$ Hmu Hmem Hcid
 
 end proof
 

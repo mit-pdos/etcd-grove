@@ -99,6 +99,12 @@ _Auth_UserChangePassword_Handler:
 _Auth_UserRevokeRole_Handler:
 _Auth_RoleRevokePermission_Handler:
 _Auth_RoleDelete_Handler:
+# #102 item 5: the auth queries' handlers.
+_Auth_UserGet_Handler:
+_Auth_UserList_Handler:
+_Auth_RoleGet_Handler:
+_Auth_RoleList_Handler:
+_Auth_AuthStatus_Handler:
 # Unit W-W (the gRPC stream wire): the generated stream handler of the Watch service
 # (rpc_grpc.pb.go: `srv.(WatchServer).Watch(&grpc.GenericServerStream{ServerStream: stream})`),
 # over the generic server-stream wrapper's methods (stream_interfaces.go), axioms: Goose does not
@@ -110,6 +116,8 @@ _Watch_Watch_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__S
 # (#101 item 7) the generated handler of the KV service's server-streaming `RangeStream` (rpc_grpc.pb.go:
 # `RecvMsg` of the one request, then `srv.(KVServer).RangeStream(m, &grpc.GenericServerStream{...})`)
 _KV_RangeStream_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
+# #102 Snapshot receives one request on the raw stream before calling the service.
+_Maintenance_Snapshot_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
 _Lease_LeaseKeepAlive_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
 EtcdServer__Logger: @
 EtcdServer__Backend: @
@@ -188,8 +196,6 @@ zap_Logger__Debug: zap_Logger__check zapcore_CheckedEntry__Write
 zap_Logger__Error: zap_Logger__check zapcore_CheckedEntry__Write
 zap_NewNop:
 zap_Duration:
-time_Duration__Seconds:
-time_Duration__Seconds_ptr:
 verify_Assert:
 rand_Int63n:
 isClientCtxErr: status_FromError strings_HasSuffix
@@ -207,7 +213,7 @@ serverWatchStream__newResponseHeader:
 serverWatchStream__isWatchPermitted: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore
 NewWatchServer: zap_NewNop zap_Logger__Warn zap_Duration config_ServerConfig__MaxRequestBytesWithOverhead EtcdServer__Watchable SetProgressReportInterval
 serverWatchStream__recvLoop: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds serverWatchStream__isWatchPermitted serverWatchStream__newResponseHeader FiltersFromRequest filterNoPut filterNoDelete errors_Is traceutil_Tracer__Start trace_WithAttributes attribute_String attribute_Int64 attribute_Bool zap_Logger__Error zap_Error rpctypes_EtcdError__Error =_root_.Perennial.fmt.wp_Sprintf codes_Code__String
-serverWatchStream__sendLoop: serverWatchStream__newResponseHeader GetProgressReportInterval isClientCtxErr =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds IsCreateEvent context_TODO =mvcc.api.mvccApi_wsChan_recv_law_holds =mvcc.api.mvccApi_wsRecv_ok_law_holds =mvcc.api.mvccApi_wsSentLb_zero_law_holds verify_Assert =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop time_Duration__Seconds time_Duration__Seconds_ptr zap_Logger__Debug zap_Logger__Warn zap_Error prometheus_CounterVec__WithLabelValues mvcc_ReportEventReceived sendFragments
+serverWatchStream__sendLoop: serverWatchStream__newResponseHeader GetProgressReportInterval isClientCtxErr =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds IsCreateEvent context_TODO =mvcc.api.mvccApi_wsChan_recv_law_holds =mvcc.api.mvccApi_wsRecv_ok_law_holds =mvcc.api.mvccApi_wsSentLb_zero_law_holds verify_Assert =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop =_root_.Perennial.time.Duration.wp_Seconds =_root_.Perennial.time.Duration.wp_Seconds zap_Logger__Debug zap_Logger__Warn zap_Error prometheus_CounterVec__WithLabelValues mvcc_ReportEventReceived sendFragments
 serverWatchStream__close: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds
 watchServer__Watch: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccReaders_split_law_holds serverWatchStream__recvLoop serverWatchStream__sendLoop serverWatchStream__close isClientCtxErr errors_IsCtxErr errors_Is errors_IsStatusErr zap_Logger__Debug zap_Logger__Warn zap_Error prometheus_CounterVec__WithLabelValues
 #
@@ -303,16 +309,14 @@ NewQuotaLeaseServer: NewLeaseServer
 # kvServer.Compact (`InvAuthAdmin.lean`)
 AuthAdmin__isPermitted: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore
 AuthAdmin__requireAuthInfo: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore
-authMaintenanceServer__isPermitted: AuthAdmin__isPermitted
-authMaintenanceServer__requireAuthInfo: AuthAdmin__requireAuthInfo
-authMaintenanceServer__Defragment: authMaintenanceServer__isPermitted togRPCError
-authMaintenanceServer__Hash: authMaintenanceServer__isPermitted togRPCError
-authMaintenanceServer__HashKV: authMaintenanceServer__isPermitted togRPCError
-authMaintenanceServer__MoveLeader: authMaintenanceServer__isPermitted togRPCError
-authMaintenanceServer__Downgrade: authMaintenanceServer__isPermitted togRPCError
-authMaintenanceServer__Status: authMaintenanceServer__requireAuthInfo togRPCError
-authMaintenanceServer__Alarm: authMaintenanceServer__isPermitted authMaintenanceServer__requireAuthInfo togRPCError
-authMaintenanceServer__Snapshot: authMaintenanceServer__isPermitted togRPCError
+authMaintenanceServer__Defragment: AuthAdmin__isPermitted togRPCError
+authMaintenanceServer__Hash: AuthAdmin__isPermitted togRPCError
+authMaintenanceServer__HashKV: AuthAdmin__isPermitted togRPCError
+authMaintenanceServer__MoveLeader: AuthAdmin__isPermitted togRPCError
+authMaintenanceServer__Downgrade: AuthAdmin__isPermitted togRPCError
+authMaintenanceServer__Status: AuthAdmin__requireAuthInfo togRPCError
+authMaintenanceServer__Alarm: AuthAdmin__isPermitted AuthAdmin__requireAuthInfo togRPCError
+authMaintenanceServer__Snapshot: AuthAdmin__isPermitted togRPCError
 kvServer__Compact: AuthAdmin__isPermitted togRPCError header__fill
 LeaseServer__LeaseGrant: togRPCError header__fill
 LeaseServer__LeaseRevoke: togRPCError header__fill

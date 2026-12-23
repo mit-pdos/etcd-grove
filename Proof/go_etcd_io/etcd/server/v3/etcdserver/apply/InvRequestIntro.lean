@@ -129,8 +129,9 @@ theorem authUserAddIs_intro (u : Loc) (m : UserAddModel) :
     iprop(⌜u ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthUserAddRequest go!"Name" u ↦□ m.name ∗
       structFieldRef etcdserverpb.AuthUserAddRequest go!"Password" u ↦□ m.password ∗
       structFieldRef etcdserverpb.AuthUserAddRequest go!"HashedPassword" u ↦□ m.hashed ∗
+      ⌜m.hashed.length ≤ auth.reqFieldMax⌝ ∗
       ∃ o : Loc, structFieldRef etcdserverpb.AuthUserAddRequest go!"Options" u ↦□ o ∗
-        auth.userOptsAt o m.noPassword) ⊢ authUserAddIs (GF := GF) u m := by
+        auth.userOptsLe o m.noPassword) ⊢ authUserAddIs (GF := GF) u m := by
   unfold authUserAddIs; iintro H; iexact H
 
 open Iris.ProofMode in
@@ -163,7 +164,8 @@ theorem authUserChangePasswordIs_intro (u : Loc) (m : ChangePasswordModel) :
     iprop(⌜u ≠ null⌝ ∗
       structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Name" u ↦□ m.name ∗
       structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Password" u ↦□ m.password ∗
-      structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"HashedPassword" u ↦□ m.hashed) ⊢ authUserChangePasswordIs (GF := GF) u m := by
+      structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"HashedPassword" u ↦□ m.hashed ∗
+      ⌜m.hashed.length ≤ auth.reqFieldMax⌝) ⊢ authUserChangePasswordIs (GF := GF) u m := by
   unfold authUserChangePasswordIs; iintro H; iexact H
 
 open Iris.ProofMode in

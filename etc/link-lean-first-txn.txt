@@ -15,7 +15,6 @@ traceutil_Trace__StepWithFunction: traceutil_Trace__disableStep traceutil_Trace_
 traceutil_Trace__AddField: traceutil_Trace__updateFieldIfExist
 traceutil_Trace__StartSubTrace:
 traceutil_Trace__StopSubTrace:
-proto_Size:
 zap_Error:
 zap_Int32:
 # (2026-11-20) zap's leveled methods are proved over the unexported `Logger.check` (the trust boundary)
@@ -43,7 +42,7 @@ getPrevKV: =mvcc.api.mvccApi_shapes_law traceutil_Trace__StepWithFunction contex
 checkAndGetPrevKV: getPrevKV
 checkPut: checkLease checkAndGetPrevKV
 put: =mvcc.api.mvccApi_shapes_law traceutil_Get traceutil_Trace__AddField
-Put: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds traceutil_EnsureTrace proto_Size checkLease checkAndGetPrevKV put
+Put: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds traceutil_EnsureTrace =PutRequest.wp_PbModelSizeShared checkLease checkAndGetPrevKV put
 #
 # Unit 2: range.go.
 IsDefaultOrdering:
@@ -80,7 +79,7 @@ checkTxn: checkRange checkPut
 newTxnResp:
 # `fmt.Errorf`'s `%w` of `rangeKeys`' error (errorf-wrap, 2026-11-06): the trust boundary.
 fmt_ErrorfWrap:
-executeTxn: =mvcc.api.mvccApi_shapes_law traceutil_Get traceutil_Trace__StartSubTrace executeRange traceutil_Trace__StopSubTrace proto_Size getPrevKV put deleteRange fmt_ErrorfWrap
+executeTxn: =mvcc.api.mvccApi_shapes_law traceutil_Get traceutil_Trace__StartSubTrace executeRange traceutil_Trace__StopSubTrace =PutRequest.wp_PbModelSizeShared getPrevKV put deleteRange fmt_ErrorfWrap
 txn: =mvcc.api.mvccApi_shapes_law newTxnResp executeTxn zap_Error zap_Logger__Error
 Txn: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds traceutil_EnsureTrace IsTxnReadonly traceutil_Trace__StepWithFunction compareToPath traceutil_Trace__AddField checkTxn traceutil_Trace__Step =mvcc.api.mvccApi_NewReadOnlyTxnWrite_wp_api txn
 #
@@ -95,7 +94,7 @@ context_WithValue:
 #
 # util.go's read-only loggers, proved (unit P4, 2026-10-14; they were trust-boundary axioms, linked
 # in the server's Link.lean): their callees, and the trust boundary they reach (etcdserverpb's
-# `NewLoggableTxnRequest`; `proto.Size` above). `isNil` is proved over Perennial's model of
+# `NewLoggableTxnRequest`). `isNil` is proved over Perennial's model of
 # `reflect` (reflect S0, 2026-11-24), without hypotheses.
 etcdserverpb_NewLoggableTxnRequest:
 etcdserverpb_ResponseOp__GetResponseRange:

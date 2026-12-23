@@ -39,12 +39,12 @@ open mvcc.api (MvccReachable)
 section pure
 variable [GooseExts]
 
-/-- **An entry's premise in the auth mode `on`** (`entryOk`'s): no data, or data decoding to a
+/-- **An entry's premise in the auth mode `on`** (`entryOk`'s): no data, or data of at most `2 ^ 27` bytes decoding to a
 request with an id that `rqOk` admits at the apply thread's log or an admitted admin request
-(`adminKindOk`), dispatchable on the apply thread's chain; (auth-lease S3a) `rqOk` at the lease mode. -/
+(`adminKindOk`) or auth query (`authQueryOk`), dispatchable on the apply thread's chain; (auth-lease S3a) `rqOk` at the lease mode. -/
 def entryOkOn (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) : Prop :=
-  m.data = [] ∨ ∃ rq, apply.irrDecode m.data = some rq ∧ (∃ id, apply.irrId rq = some id) ∧
-    (apply.rqOk lm x.log rq ∨ apply.adminKindOk rq) ∧ apply.dispatchOk x.chain.authOn rq
+  m.data = [] ∨ ∃ rq, apply.irrDecodeLe m.data rq ∧ (∃ id, apply.irrId rq = some id) ∧
+    (apply.rqOk lm x.log rq ∨ apply.adminKindOk rq ∨ apply.authQueryOk rq) ∧ apply.dispatchOk x.chain.authOn rq
 
 /-- **An entry's premise in the mode `on`** (the auth-mode merge's step 1, 2026-10-29): `entryOk`
 off, `entryOkOn` on; off, in a cluster that grants leases or not (`lg`, the lease-grant stage's
@@ -164,11 +164,11 @@ theorem kvEntryOn_len (c₀ : w64) (ch : apply.Chain) (st : auth.AuthState) (x :
     (m : EntryModel) (hok : entryOkOn lm x m) (hl : x.log.length + 3 ≤ 2 ^ 63) :
     (kvEntryOn c₀ ch (st, x.log, lt) m).2.1.length < 2 ^ 63 := by
   have hk : (kvEntry c₀ ch lt x.log m).length < 2 ^ 63 := by
-    rcases hok with hd | ⟨rq, hdec, hid, hrq | hadm, hdk⟩
+    rcases hok with hd | ⟨rq, ⟨hdec, -⟩, hid, hrq | hadm, hdk⟩
     · exact kvEntry_len c₀ ch lt x m (lm := lm) (Or.inl hd) hl
     · exact kvEntry_len c₀ ch lt x m (Or.inr ⟨rq, hdec, hid, hrq, hdk⟩) hl
     · rw [kvEntry_nonwrite c₀ ch lt x.log m (Or.inr (Or.inr (fun rq' h => by
-        rw [hdec] at h; cases h; exact adminKindOk_nonwrite rq hadm)))]
+        rw [hdec] at h; cases h; exact hadm.elim (adminKindOk_nonwrite rq) (fun hq => (authQueryOk_other rq hq).1))))]
       omega
   unfold kvEntryOn
   split
@@ -356,11 +356,14 @@ theorem entryOkOn_of_shape {lm : lease.Mode} (x : apply.ApplyKV) (m : EntryModel
   · exact Or.inl hd
   · by_cases hdn : m.data = []
     · exact Or.inl hdn
-    refine Or.inr ⟨rq, hdec, hid, ?_⟩
+    refine Or.inr ⟨rq, ⟨hdec, (hk ht hdn).1⟩, hid, ?_⟩
     rcases hsh with hsh | hadm
-    · exact ⟨Or.inl (hsh.2 x.log (rqSmall_of_small x.log rq hl hc (hk ht hdn rq hdec))), hsh.1 _⟩
+    · exact ⟨Or.inl (hsh.2 x.log (rqSmall_of_small x.log rq hl hc ((hk ht hdn).2 rq hdec))), hsh.1 _⟩
     · refine ⟨Or.inr hadm, ?_, fun _ => ha⟩
-      intro h; unfold apply.adminKindOk at hadm; rw [h] at hadm; exact hadm
+      intro h
+      rcases hadm with hadm | hq
+      · unfold apply.adminKindOk at hadm; rw [h] at hadm; exact hadm
+      · have h' := hq.1; unfold apply.authQueryOf at h'; rw [h] at h'; simp at h'
 
 
 /-- A conf change leaves the mode-`on` model's state. -/
@@ -405,6 +408,37 @@ theorem appliedMono_of_invM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
   imodintro
   ipureintro
   exact HMk.2.2 i j L1 L2 Hm1 Hm2 hij
+
+/-- **A write's witness gives the server's boot evidence** (#102 item 6, 2026-12-22): the applied index is at least the
+bootstrap log's length. The witness's log is one of the applied index's invariant's, whose keys are at most the
+applied index, or one past it while an entry's result is out and `setAppliedIndex` has not run yet
+(`server.go`'s `apply`: `applyEntryNormal`, then `setAppliedIndex`), and the witness's index is past the bootstrap log. -/
+theorem appliedWit_boot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (log : mvcc.Log) :
+    srvAppliedInvM (GF := GF) s E γr ∗ appliedWit γr log ⊢ |={⊤}=>
+      ∃ v : w64, appliedAtLeast γr v ∗ ⌜γr.raft.raft.boot.length ≤ uint.nat v⌝ := by
+  iintro ⟨#Hinv, #Hwit⟩
+  iunfold appliedWit at Hwit
+  icases Hwit with ⟨%i, -, #H1, -, %hi⟩
+  iunfold srvAppliedInvM at Hinv
+  iinv Hinv with Hi Hclose
+  iunfold srvAppliedBodyM at Hi
+  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl, >Hfl⟩
+  ihave %Hm1 : iprop(⌜M.lookup i = some log⌝) $$ [HM]
+  · iunfold appliedLogAt at H1
+    iapply ghost_map_lookup $$ HM H1
+  ihave #Hlb := monoNatLbOwn_get γr.applied _ _ $$ Hauth
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
+  · inext
+    iunfold srvAppliedBodyM
+    iexists vat, v, L, M, p
+    iframe Hat Hauth HM Hp HL Hc Hkl Hfl
+    ipureintro; exact HMk
+  imodintro
+  iexists v
+  iunfold appliedAtLeast
+  iframe Hlb
+  ipureintro
+  rcases HMk.2.1 i log Hm1 with h | ⟨-, h⟩ <;> word
 
 open Iris.ProofMode in
 /-- **An admin entry leaves the rest buckets** (`restAfter_other`: it sets no cluster field). -/

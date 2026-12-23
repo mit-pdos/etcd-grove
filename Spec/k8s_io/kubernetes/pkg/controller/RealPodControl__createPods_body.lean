@@ -1,13 +1,15 @@
 /-
-`RealPodControl.createPods` (`controller_utils.go:592:25`): **a named hypothesis, gap D2** (`notes/k8s-daemonset-goose.md`): the pinned
-Goose names a type of a package the file does not import through an imported package of the same
-name (`pkgRef`'s substitution), so `RealPodControl.createPods` is names only. The hypothesis is that it unfolds to
-**its body as the translator emits it without that substitution** (`RealPodControl.createPods.body`, below: the
-output of the pinned translator with the substitution loop of `goose/goose.go:2979` removed, run
-on ``k8s.io/kubernetes/pkg/controller`` at the pin, 2026-10-28; byte for byte its `RealPodControl.createPods.impl`; nothing else in the
-translation differs). So the hypothesis states what the Go code does, all of it, error paths
-included, and the Perennial fix (`notes/perennial-changes.md`, "Goose: imports of packages whose
-types a body names, and same-named packages") turns it into the generated `RealPodControl.TypeAssumptions.createPods_unfold` instance.
+`RealPodControl.createPods` (`controller_utils.go:592:25`): **a named hypothesis, gap D2** (`notes/k8s-daemonset-goose.md`): `RealPodControl.createPods`
+is names only in this repository's translation (`Code/k8s_io/kubernetes/pkg/controller.toml` excludes it: when it was added,
+Goose named a type of a package the file does not import through an imported package of the same
+name). The hypothesis is that it unfolds to **its body as the pinned translator emits it**
+(`RealPodControl.createPods.body`, below: `RealPodControl.createPods.impl`, line for line, of project
+`k8s-daemonset` (`etc/goose.py`) run on `k8s.io/kubernetes/pkg/controller` with that exclusion
+removed; Perennial `5aeb94c0a`, 2026-12-23; the translator is unmodified, Perennial `e5e31069a`
+having fixed the naming). So the hypothesis states what the Go code does, all of it, error paths
+included, and removing the exclusion from the configuration turns it into the generated
+`RealPodControl.TypeAssumptions.createPods_unfold` instance (`notes/perennial-changes.md`, "Goose: imports of
+packages whose types a body names, and same-named packages").
 `?` in `etc/link-lean-first-k8sdaemon.txt`: a hypothesis of every result that reaches it.
 -/
 module
@@ -83,7 +85,7 @@ noncomputable def RealPodControl.createPods.body [GooseExts] [GoGlobalContext] :
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.runtime.Object.ty))) (Var "object"))
-  (Let "$a1" (Val _root_.Perennial.k8s_io.api.core.v1.EventTypeNormal)
+  (Let "$a1" (Val #(go!"Normal"))
   (Let "$a2" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val SuccessfulCreatePodReason))
   (Let "$a3" (Val #(go!"Created pod: %v"))
   (Let "$a4" (Let "$sl0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.ObjectMeta.ty go!"Name"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.api.core.v1.Pod.ty go!"ObjectMeta"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.Pod.ty)))) (Var "newPod"))))))
@@ -98,7 +100,7 @@ noncomputable def RealPodControl.createPods.body [GooseExts] [GoGlobalContext] :
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.klog.v2.KObj []))) (Val #())) (Var "$a0"))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2"))), (KeyedElement none (ElementExpression go.any (Var "$sl3")))]))))))
   (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"Info"))) (Let "$a0" (Val #(W64 4))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.go_logr.logr.Logger.ty) go!"V"))) (Var "logger")) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.klog.v2.Logger.ty go!"V"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.Logger.ty))) (Var "logger"))) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
@@ -111,7 +113,7 @@ noncomputable def RealPodControl.createPods.body [GooseExts] [GoGlobalContext] :
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (Let "$a1" (Val #(go!"parentObject does not have ObjectMeta"))
   (Let "$a2" (Val #slice.nil)
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.go_logr.logr.Logger.ty) go!"Error"))) (Var "logger")) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.klog.v2.Logger.ty go!"Error"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.Logger.ty))) (Var "logger"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -136,11 +138,11 @@ noncomputable def RealPodControl.createPods.body [GooseExts] [GoGlobalContext] :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (Let "$a1" (Val _root_.Perennial.k8s_io.api.core.v1.NamespaceTerminatingCause)
+  (Let "$a1" (Val #(go!"NamespaceTerminating"))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.apimachinery.pkg.api.errors.HasStatusCause []))) (Val #())) (Var "$a0")) (Var "$a1")))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.runtime.Object.ty))) (Var "object"))
-  (Let "$a1" (Val _root_.Perennial.k8s_io.api.core.v1.EventTypeWarning)
+  (Let "$a1" (Val #(go!"Warning"))
   (Let "$a2" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val FailedCreatePodReason))
   (Let "$a3" (Val #(go!"Error creating: %v"))
   (Let "$a4" (Let "$sl0" (App (Val (GoInstruction (Convert go.error (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))

@@ -39,7 +39,8 @@ never reaches this arm: gRPC's decoding validates every proto3 string, and the a
 come from such strings.
 
 **Proved since etcd-grove#94 pinE (2026-12-16)**: this statement is a theorem (`Proof/google_golang_org/protobuf/
-proto/MarshalIRR.lean`), from the narrowed trust boundary `proto.MarshalIRR.coreOk` (`MarshalIRRCore.lean`).
+proto/MarshalIRR.lean`), and since 2026-12-23 (#91) from the translated codec, on no axiom of this repository (`proto.MarshalIRR.core_law_holds`,
+`MarshalIRRCodecLinked.lean`).
 The Lean `proto.Marshal` is the protobuf model's (`models/protobuf-go`, trusted step D1: agreement with
 protobuf-go on the error's class, not its value), whose error is a fresh `*pbcodec.Error{Msg: "string field
 contains invalid UTF-8"}` (the generated `PbModelAppend` coders, `Code/go_etcd_io/etcd/api/v3/authpb.lean:2314`
@@ -71,44 +72,30 @@ Go wrapper, no message) cost no level; unknown fields are skipped against a fres
 (`TxnRequest`/`RequestOp`): every other field is a non-recursive message at most two levels deep
 (`AuthUserAddRequest` with its `UserAddOptions`, ...), so the request is at most 3 deep without a
 transaction, and with one its transaction's depth plus one (`TxnModel.msgDepth`;
-`internalRaftRequestIs` and `txnRequestIsW` own every field of the messages, so the model's tree
-has the heap's shape). Marshalling has no depth check: the code also returns bytes for a deeper
+`EtcdPb.irrRoC` owns every field of the messages, so the model's tree has the heap's shape). Marshalling has no depth check: the code also returns bytes for a deeper
 request (up to Go's stack), which then do not decode; this statement claims nothing of it (no
 caller has a use for such bytes).
 
-**What the precondition owns** (kvscw-r1, 2026-12-06; kvscw-r1d, the same day; F1's fix, the same day,
-coordinator-E #84 7460644362, `notes/specs-only/ledger.md`), read-only (`apply.internalRaftRequestFullIs`): every
-exported field `proto.Marshal` reads, and the hidden `unknownFields` of every message the request reaches (its own,
-its header's, every sub-message's at any depth: `apply.presentUfIs` for the five presence-only ones, `AuthEnable`,
-`AuthDisable`, `AuthStatus`, `AuthUserList`, `AuthRoleList`, `apply.irrUfNoHdrIs` for the rest). So no spec that
-writes any cell `Marshal` reads but `state` and `sizeCache`, a message whole (`proto.UnmarshalPbReuse`, proved, the
-`PbModel*` specs) or its `unknownFields` alone (protobuf-go's `proto.Merge(dst, src)` with a `src` holding only
-unknown fields, `internal/impl/merge.go:106-112`: audit row `notes/axiom-review/README.md`, "marshalirr-walk",
-F1), can run on the request concurrently. The mechanical spec check `etc/ufwrite-check.py` (`etc/gates.sh`, section
-`ufwrite`, kvscw-ufcheck) still guards the footprint of the writers of `unknownFields`, with its reviewed exceptions
-in `etc/ufwrite-allow.txt`.
+**What the precondition owns** (2026-12-23, #91): the codec's frozen message (`EtcdPb.irrRoC`), whole: every
+exported field and every `unknownFields` read-only, at any depth, and each message's hidden cells (`state` and
+`sizeCache`, which `Marshal` writes, atomically) in protobuf's invariant (`pbCacheInv`), which says that a set cache is
+the content's size. So no spec that writes a cell `Marshal` reads can run on the request concurrently but `Marshal`
+and `proto.Size`, whose stores the invariant admits (a 4×2-goroutine test is clean under `-race`,
+`notes/axiom-review/marshalirr-walk.md`, F2). It is the premise of the translated body's own proof
+(`proto.MarshalPb.wp_proof`).
+History: until kvscw-r1 (2026-12-06) the premise was `apply.internalRaftRequestIs`, then
+`apply.internalRaftRequestFullIs` (every exported field; then every `unknownFields`, F1's fix, coordinator-E #84
+7460644362): each time the statement was false for a cell the premise did not own, last `state` and `sizeCache`
+(`notes/axiom-review/marshalirr-errarm.md`, `notes/specs-only/ledger.md`).
 
-**Benign exception (F2):** `sizeCache` and `state` are not owned either; a concurrent `Marshal` or `proto.Size` of the
-same request (allowed: the precondition is persistent) writes them, atomically and to a value fixed by the content
-(`internal/impl/encode.go:56,67,123,128`, `pointer_unsafe.go:204-208`), so no fault: a 4×2-goroutine
-`Marshal`/`Size` test is clean under `-race` and every output equals the sequential encoding (`marshalirr-walk.md`, F2).
-History: until kvscw-r1 it was `apply.internalRaftRequestIs`, which owns neither `CompactionRequest.Physical` nor
-`DowngradeVersionTestRequest.Ver`, and the statement was false: a torn concurrent write of `Ver` faults `Marshal`,
-which it said returns (`notes/axiom-review/marshalirr-errarm.md`, `notes/specs-only/ledger.md`); kvscw-r1 added
-both (`apply.irrMarshalExtraIs`), at some value, since the model keeps neither. That was still false: a
-concurrent `proto.Unmarshal` into an `AuthEnableRequest` (whose cells nothing in the precondition owned) faults
-`Marshal` copying its unknown bytes from a torn slice header (`notes/axiom-review/marshalirr-uf-gotest/`); kvscw-r1d
-added their `unknownFields`, at some value.
-
-The size caches protobuf-go stores in the messages (atomically) are outside the model:
-`internalRaftRequestIs` and the KV requests' predicates do not own them; except a user addition's
-`Options`, a permission grant's `Permission` and a `PutRequest`'s, whose caches are in invariants (`auth.userOptsIs`,
-`auth.ownPermW`; auth-schema-srv A3; `txn.putRequestIs`'s `putSizeCacheInv`), which this call stores.
+**The size**: a request whose encoding takes `2 ^ 48` bytes or more makes `Marshal` panic (Go's `make`), so the statement takes
+`irrSize c < 2 ^ 48` (2026-12-23, #91); the axiom it was proved from until then lacked it, and was false there.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.IrrDepth
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequest
 public import GeneratedProof.google_golang_org.protobuf.proto
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ErrMsg
 
@@ -184,12 +171,18 @@ error in either error's unwrap tree, plain nodes, fixed `Error()`), so that `tog
 passed-through branch is refuted for it.
 -/
 abbrev proto.MarshalIRR.spec : Prop :=
-  ∀ (p : Loc) (rq : apply.IRRModel),
+  ∀ (p : Loc) (c : EtcdPb.IrrC) (rq : apply.IRRModel),
+  -- the content `c` is one the model holds, and reads as `rq`
+  apply.irrRepr c → apply.irrOfC c = rq →
   -- (2026-10-31, `axiom/txn-nested-wire`'s attack 9) the request within protobuf-go's recursion
   -- limit (`apply.irrDepthOk`): a deeper one is encoded but does not decode
   apply.irrDepthOk rq →
+  -- (landing B1 of #91, 2026-12-23) the encoding below Go's largest allocation (linux/amd64): `Marshal` allocates its
+  -- size, and `make` panics from `2 ^ 48` bytes on (as `proto.MarshalPb.spec`)
+  EtcdPb.irrSize c < 2 ^ 48 →
+  -- `context` initialized: the error is neither of its two error values, and `proto` does not import it
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
-      apply.internalRaftRequestFullIs p rq }}
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗ EtcdPb.irrRoC p c }}
     (App (Val (@! google_golang_org.protobuf.proto.Marshal))
       (Val #(interface.mkOk (go.GoType.PointerType etcdserverpb.InternalRaftRequest.ty) #p)))
   {{ (d : GoSlice) (err : GoInterface), RET (PairV #d #err);

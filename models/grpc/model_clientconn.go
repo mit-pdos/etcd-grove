@@ -64,7 +64,7 @@ type ccResolverWrapper struct {
 
 	mu     sync.Mutex
 	closed bool
-	addrs  []resolver.Address // every address reported since the build
+	addrs  []resolver.Address // every address reported since the build; nil until a state is reported
 	err    error              // the resolver's error, while it reported no address
 	notify chan struct{}      // closed and replaced at each update
 }
@@ -74,6 +74,9 @@ func newCCResolverWrapper(cc *ClientConn) *ccResolverWrapper {
 }
 
 // update records an update's addresses (or the resolver's error) and wakes the waiting attempts.
+// addrs is nil for an error (ReportError, a failed Build) and not nil for a state, even an empty
+// one: grpc-go builds its balancer at the first state, and what an RPC is told of a resolver's
+// error depends on whether there is one (getTransportConn).
 func (ccr *ccResolverWrapper) update(addrs []resolver.Address, err error) {
 	ccr.mu.Lock()
 	defer ccr.mu.Unlock()
@@ -91,6 +94,9 @@ func (ccr *ccResolverWrapper) update(addrs []resolver.Address, err error) {
 			ccr.addrs = append(ccr.addrs, a)
 			go ccr.eagerDial(a)
 		}
+	}
+	if ccr.addrs == nil && addrs != nil {
+		ccr.addrs = []resolver.Address{}
 	}
 	if len(ccr.addrs) == 0 {
 		ccr.err = err
@@ -156,13 +162,15 @@ func (ccr *ccResolverWrapper) UpdateState(s resolver.State) error {
 			stuck() // MODEL: not modelled (stuck): grpc: a service config not parsed by the ClientConn
 		}
 	}
-	addrs := append([]resolver.Address(nil), s.Addresses...)
+	addrs := append([]resolver.Address{}, s.Addresses...) // not nil: a state (update)
 	for _, ep := range s.Endpoints {
 		addrs = append(addrs, ep.Addresses...)
 	}
 	var err error
 	if len(addrs) == 0 {
-		// round_robin's response to an update without addresses (UpdateClientConnState).
+		// pick_first's response to a state without addresses (UpdateClientConnState). MODEL: with
+		// round_robin grpc-go's text is "no children to pick from", of this and of a later
+		// ReportError's or failed Build's error.
 		err = errors.New("produced zero addresses")
 	}
 	ccr.update(addrs, err)
@@ -176,6 +184,9 @@ func (ccr *ccResolverWrapper) ReportError(err error) {
 
 // NewAddress is resolver.ClientConn.NewAddress.
 func (ccr *ccResolverWrapper) NewAddress(addrs []resolver.Address) {
+	if addrs == nil {
+		addrs = []resolver.Address{} // a state (update)
+	}
 	ccr.update(addrs, errors.New("produced zero addresses"))
 }
 
@@ -348,14 +359,38 @@ func (cc *ClientConn) getTransportConn(ctx context.Context, failFast bool) (net.
 			continue
 		}
 		if len(addrs) == 0 {
-			if failFast && rerr != nil {
-				return nil, nil, status.Errorf(codes.Unavailable, "name resolver error: %v", rerr)
+			if rerr != nil && addrs != nil {
+				// The balancer's picker: the resolver's error as its text (pickfirst.go:206).
+				rerr = errors.New("name resolver error: " + rerr.Error())
+			}
+			if rerr != nil {
+				// pickerWrapper.pick, of a picker that fails with rerr. With no balancer yet (a failed
+				// Build, or ReportError before any state) the picker's error is the resolver's own, with
+				// no prefix (gracefulswitch.Balancer.ResolverError: base.NewErrPicker(err)).
+				if st, ok := status.FromError(rerr); ok {
+					// Status error: end the RPC unconditionally with this status.
+					// Restrict the code to the list allowed by gRFC A54
+					// (istatus.IsRestrictedControlPlaneCode, inline).
+					switch st.Code() {
+					case codes.InvalidArgument, codes.NotFound, codes.AlreadyExists, codes.FailedPrecondition,
+						codes.Aborted, codes.OutOfRange, codes.DataLoss:
+						rerr = status.Errorf(codes.Internal, "received picker error with illegal status: %v", rerr)
+					}
+					return nil, nil, rerr
+				}
+				if failFast {
+					return nil, nil, status.Error(codes.Unavailable, rerr.Error())
+				}
 			}
 			select {
 			case <-notify:
 				continue
 			case <-ctx.Done():
-				return nil, nil, status.FromContextError(ctx.Err()).Err()
+				err := status.FromContextError(ctx.Err()).Err()
+				if rerr != nil {
+					err = status.Error(status.Code(err), "latest balancer error: "+rerr.Error())
+				}
+				return nil, nil, err
 			case <-cc.ctx.Done():
 				return nil, nil, ErrClientConnClosing
 			}

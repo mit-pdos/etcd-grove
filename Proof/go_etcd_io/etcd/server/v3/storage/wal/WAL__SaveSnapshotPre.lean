@@ -15,7 +15,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotF
 public import Spec.go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessageWalSnap
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Duration
-public import Spec.time.Duration__Seconds_ptr
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Perennial.Spec.sync.Mutex__Lock
@@ -45,7 +45,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL
     (wp_flush : go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.specPNE (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     (wp_Since : time.Since.spec (GF := GF) (hG := hG))
-    (wp_Seconds_ptr : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (wp_Seconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF) := by
@@ -116,8 +116,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL
     wp_apply wp_Warn lg _ _ $$ []
     · iframe #
     try wp_auto
-    wp_apply (wp_Seconds_ptr _ dur) $$ [took] as %fl took
-    · iframe
+    wp_apply (wp_Seconds dur) as %fl -
     try wp_auto
     wp_apply Hhspec
     try wp_auto
@@ -134,8 +133,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL
       · ipureintro; unfold errnoErr; simp; exact H0.1
       iright; iframe HW; ipureintro; exact H0.2
   · try wp_auto
-    wp_apply (wp_Seconds_ptr _ dur) $$ [took] as %fl took
-    · iframe
+    wp_apply (wp_Seconds dur) as %fl -
     try wp_auto
     wp_apply Hhspec
     try wp_auto
@@ -158,12 +156,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPre
     (wp_flush : go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.specPNE (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     (wp_Since : time.Since.spec (GF := GF) (hG := hG))
-    (wp_Seconds_ptr : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (wp_Seconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPre (GF := GF) :=
   go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPre_of_L
-    (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL wp_tail wp_flush wp_Now wp_Since wp_Seconds_ptr wp_Duration wp_Warn)
+    (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL wp_tail wp_flush wp_Now wp_Since wp_Seconds wp_Duration wp_Warn)
 
 end proof
 

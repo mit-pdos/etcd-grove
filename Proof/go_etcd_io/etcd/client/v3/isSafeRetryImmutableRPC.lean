@@ -64,8 +64,6 @@ theorem isSafeRetryImmutableRPC.wp_proof
       wp_apply HCode
       iapply HΦ; itrivial
   · wp_auto
-    wp_method_call
-    wp_auto
     wp_apply wp_ECode v'
     wp_if_destruct
     · ihave ⟨%mF, #HmF⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hse

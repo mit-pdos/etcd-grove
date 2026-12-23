@@ -36,12 +36,5 @@ theorem ipv4port.IPv4Port.String.wp_proof : ipv4port.IPv4Port.String.spec (GF :=
   wp_auto
   wp_end
 
-theorem ipv4port.IPv4Port.String_ptr.wp_proof : ipv4port.IPv4Port.String_ptr.spec (GF := GF) (hG := hG) :=
-    fun p dq v => by
-  wp_start as Hp
-  wp_auto
-  wp_apply ipv4port.IPv4Port.String.wp_proof
-  iapply HΦ $$ Hp
-
 end proofs
 end Perennial.github_com.tangledbytes.go_vsr.pkg

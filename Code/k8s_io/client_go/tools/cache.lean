@@ -318,6 +318,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_slices_Assumption : _root_.Perennial.slices.Assumptions
   import_synctrack_Assumption : _root_.Perennial.k8s_io.client_go.tools.cache.synctrack.Assumptions
   import_buffer_Assumption : _root_.Perennial.k8s_io.utils.buffer.Assumptions
+  import_logr_Assumption : _root_.Perennial.github_com.go_logr.logr.Assumptions
 
 attribute [instance] Assumptions.Config_instance
   Assumptions.ShouldResyncFunc_instance
@@ -612,6 +613,7 @@ attribute [instance] Assumptions.Config_instance
   Assumptions.import_slices_Assumption
   Assumptions.import_synctrack_Assumption
   Assumptions.import_buffer_Assumption
+  Assumptions.import_logr_Assumption
 
 end k8s_io.client_go.tools.cache
 

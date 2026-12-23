@@ -9,7 +9,7 @@ public import Spec.context.TODO
 public import Spec.context.WithCancelTodo
 public import Spec.go_etcd_io.etcd.client.v3.internal.resolver.New
 public import Spec.go_etcd_io.etcd.client.v3.Client__SetEndpoints
-public import Spec.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Close
+public import Spec.google_golang_org.grpc.resolver.manual.Resolver__Close
 public import Spec.go_etcd_io.etcd.client.v3.Client__dialWithBalancer
 public import Spec.go_etcd_io.etcd.client.v3.NewCluster
 public import Spec.go_etcd_io.etcd.client.v3.NewKV
@@ -52,7 +52,7 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     (wp_WithCancelTodo : context.WithCancelTodo.spec (GF := GF) (hG := hG))
     (wp_resolverNew : resolver.New.spec (GF := GF) (hG := hG))
     (wp_SetEndpoints : Client.SetEndpoints.spec (GF := GF) (hG := hG))
-    (wp_rClose : resolver.EtcdManualResolver.Close.spec (GF := GF) (hG := hG))
+    (wp_rClose : manual.Resolver.Close.spec (GF := GF) (hG := hG))
     (wp_dialWithBalancer : Client.dialWithBalancer.spec (GF := GF) (hG := hG))
     (wp_NewCluster : NewCluster.spec (GF := GF) (hG := hG))
     (wp_NewKV : NewKV.spec (GF := GF) (hG := hG))
@@ -236,6 +236,7 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   · subst Hderr
     wp_auto
     ipersist conn
+    ipersist cancel
     ihave #HconnG' := HconnG
     iunfold isEtcdConnG at HconnG'
     icases HconnG' with ⟨%ic, #Hgc, -, -⟩
@@ -258,7 +259,7 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iframe conn callOpts Hdslok
     wp_apply wp_NewCluster «$r0_ptr» $$ [$Hcore] as %vc -
     wp_apply wp_NewKV «$r0_ptr» conn $$ [$HkvS] as %vkv ⟨%api, %Hvkv, #HapiS⟩
-    wp_apply wp_NewLease «$r0_ptr» conn $$ [$Hcore $HkvS] as %vl ⟨%lp, %Hvl, #HlpS⟩
+    wp_apply wp_NewLease «$r0_ptr» conn $$ [$Hcore $HkvS] as %vl ⟨%lp, %Hvl, #HlpS, #HlpC⟩
     iunfold callOptsAt at Hdslok
     icases Hdslok with ⟨%cvs, #Hcvs, -, #Hcvok, -⟩
     wp_apply wp_NewWatcher { V.atEps eps with conn := conn, ics := [ic] } «$r0_ptr» dsl cvs
@@ -272,6 +273,32 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     ipersist Watcher
     ipersist Lease
     ipersist Auth
+    -- (#102 item 12) the client can be closed: by `newClient` when the token's fetch fails, and by its owner
+    ihave #Hclose : clientCloseAt (GF := GF) «$r0_ptr» $$ []
+    · iunfold clientCloseAt
+      isplitr
+      · ipureintro; exact Hcnn
+      isplitl []
+      · iexists cancel
+        iframe cancel
+        unfold cancelAny
+        iexists _
+        iexact Hcancel
+      isplitl []
+      · iexists ctx', _
+        iframe HcliCtx
+        iexact Hctx'
+      isplitl []
+      · iexists w, _
+        subst Hwi
+        iframe Watcher
+        iexact Hcw
+      isplitl []
+      · iexists lp
+        iframe Lease HlpC
+      iexists conn, _, _, _, _
+      iframe conn
+      iexact Hgc
     -- (C1) the client is ready: its `Auth` set, and what the token fetch needs
     ihave #Hca : clientAuthAt (GF := GF) «$r0_ptr» eps P $$ []
     · unfold clientAuthAt
@@ -363,7 +390,7 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     cases terr with
     | ok e =>
       wp_auto
-      wp_apply wp_Close «$r0_ptr» $$ [$Hcore] as %cerr -
+      wp_apply wp_Close «$r0_ptr» $$ [$Hclose] as %cerr -
       wp_bind (App (Val #cf) (Val #()))
       iapply Hcf
       inext
@@ -440,18 +467,15 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         isplitl []
         · iexists mp; iframe Maintenance; ipureintro; exact Hmpn
         iexists _; iframe epMu; ipureintro; exact Hv5nn
-      -- (#101 item 6) one attempt per call, at the client's configuration
-      isplitl []
-      · iintro !> %cfg' #Hcfg' %h1
-        iapply (onceClient_of «$r0_ptr» conn eps cfg' h1)
-        iframe HkvS HconnG Hready Hcfg'
       -- (#101 item 6 D) its `Auth` over its `conn` field
-      iexists conn, ap
-      iunfold clientKVAtS at HkvS
-      icases HkvS with ⟨-, %slS, #HcS, -⟩
-      iframe HcS Auth
-      iapply authObjAtC_of
-      iframe HapS Hconn
+      isplitl []
+      · iexists conn, ap
+        iunfold clientKVAtS at HkvS
+        icases HkvS with ⟨-, %slS, #HcS, -⟩
+        iframe HcS Auth
+        iapply authObjAtC_of
+        iframe HapS Hconn
+      iexact Hclose
     isplitl []; rotate_left
     · iunfold clientMaintenance
       iintro !> %ep %Hep
@@ -505,8 +529,11 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       · itrivial
       inext
       iintro -
+      iunfold etcdResolverCloser at Hcloser
+      icases Hcloser with ⟨%mr, %f, HR, #Hcb, #Hf⟩
       wp_auto
-      wp_apply wp_rClose r $$ [$Hcloser]
+      wp_apply wp_rClose mr f $$ []
+      · iframe #
       iapply HΦ
       iframe Hlt
       iright
@@ -518,7 +545,7 @@ theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     (wp_WithCancelTodo : context.WithCancelTodo.spec (GF := GF) (hG := hG))
     (wp_resolverNew : resolver.New.spec (GF := GF) (hG := hG))
     (wp_SetEndpoints : Client.SetEndpoints.spec (GF := GF) (hG := hG))
-    (wp_rClose : resolver.EtcdManualResolver.Close.spec (GF := GF) (hG := hG))
+    (wp_rClose : manual.Resolver.Close.spec (GF := GF) (hG := hG))
     (wp_dialWithBalancer : Client.dialWithBalancer.spec (GF := GF) (hG := hG))
     (wp_NewCluster : NewCluster.spec (GF := GF) (hG := hG))
     (wp_NewKV : NewKV.spec (GF := GF) (hG := hG))
@@ -551,7 +578,7 @@ theorem newClient.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     (wp_WithCancelTodo : context.WithCancelTodo.spec (GF := GF) (hG := hG))
     (wp_resolverNew : resolver.New.spec (GF := GF) (hG := hG))
     (wp_SetEndpoints : Client.SetEndpoints.spec (GF := GF) (hG := hG))
-    (wp_rClose : resolver.EtcdManualResolver.Close.spec (GF := GF) (hG := hG))
+    (wp_rClose : manual.Resolver.Close.spec (GF := GF) (hG := hG))
     (wp_dialWithBalancer : Client.dialWithBalancer.spec (GF := GF) (hG := hG))
     (wp_NewCluster : NewCluster.spec (GF := GF) (hG := hG))
     (wp_NewKV : NewKV.spec (GF := GF) (hG := hG))

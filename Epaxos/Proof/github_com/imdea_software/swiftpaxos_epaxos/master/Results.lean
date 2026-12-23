@@ -38,7 +38,7 @@ variable [master.Assumptions] [examples.epaxosnet.Assumptions] [epaxos.Assumptio
 
 theorem master.wp_New : master.New.specM (GF := GF) := master.New.wp_proof
 
-theorem master.wp_Register (γ : EpNames) : masterRegister.spec (GF := GF) γ (isMaster γ) :=
+theorem master.wp_Register [HasExt reflectExt] (γ : EpNames) : masterRegister.spec (GF := GF) γ (isMaster γ) :=
   masterRegister.wp_proof γ
 
 theorem master.wp_GetLeader (γ : EpNames) : masterGetLeader.spec (GF := GF) (isMaster γ) :=
@@ -50,7 +50,7 @@ theorem master.wp_GetReplicaList (γ : EpNames) :
 
 variable [log.Assumptions] [net.http.Assumptions] [RA : RpcHttpAddr GF] [RH : RpcHttpHyp GF]
 
-theorem master.wp_run (hBtl : btlCall.spec (GF := GF)) (hPing : pingCall.spec (GF := GF))
+theorem master.wp_run [HasExt reflectExt] (hBtl : btlCall.spec (GF := GF)) (hPing : pingCall.spec (GF := GF))
     (γ : EpNames) (W : net.rpc.RpcWorld GF) : Master.run.specM (GF := GF) γ W :=
   Master.run.wp_proof dlog.Logger.Printf.wp_proofHolds dlog.Logger.Fatal.wp_proofHolds
     replica.defs.NewBeTheLeaderReply.wp_proof replica.defs.UpdateBeTheLeaderReply.wp_proof
@@ -58,7 +58,7 @@ theorem master.wp_run (hBtl : btlCall.spec (GF := GF)) (hPing : pingCall.spec (G
 
 /-- `Master.Run`'s spec, from the master package's proofs; the RPC layer's call and receiver
 specs and net/rpc over HTTP (`RpcHttpHyp`) are its premises. -/
-theorem master.wp_Run (hBtl : btlCall.spec (GF := GF)) (hPing : pingCall.spec (GF := GF))
+theorem master.wp_Run [HasExt reflectExt] (hBtl : btlCall.spec (GF := GF)) (hPing : pingCall.spec (GF := GF))
     (γ : EpNames) (W : net.rpc.RpcWorld GF) (hRcv : masterRcv.spec (GF := GF) γ (isMaster γ)) :
     Master.Run.specM (GF := GF) γ W :=
   Master.Run.wp_proof dlog.Logger.Printf.wp_proofHolds dlog.Logger.Fatal.wp_proofHolds

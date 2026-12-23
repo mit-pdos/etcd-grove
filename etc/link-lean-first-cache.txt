@@ -133,11 +133,11 @@ WatchResponse__Err: rpctypes_Error status_Error rpctypes_EtcdError__Error
 # requestor and of the watch loop.
 fmt_Errorf: @
 fmt_Printf: @
-# The trust boundary (etcd-grove axioms): `time.Duration.String` (the watch loop's `%v` of its
-# backoff) and the `Error()` of a context's `Err()` (`Spec/context/Err.lean`, linked in
+# `time.Duration.String` (the watch loop's `%v` of its backoff) is an `=` callee: the server's Link
+# defines `time.Duration.wp_String`, and `Results.lean` imports both Links.
+# The trust boundary (etcd-grove axioms): the `Error()` of a context's `Err()` (`Spec/context/Err.lean`, linked in
 # `Proof/context/Link.lean`, `@`; the watch loop
 # prints the internal context's error).
-time_Duration__String:
 context_Err: @
 # Key predicates (cache/predicate.go) and the Cache's request validation and delegations
 # (cache/cache.go), see InvCache.lean.
@@ -168,7 +168,7 @@ Cache__watchEvents: WithPrefix WithRev WithProgressNotify WithCreatedNotify read
 Cache__watch: demux__Init newWatcher demux__Register Cache__applyStorage Cache__watchEvents demux__Unregister
 Cache__getWatch: Cache__get Cache__watch
 defaultConfig:
-Cache__getWatchLoop: defaultConfig Cache__getWatch fmt_Printf time_Duration__String
+Cache__getWatchLoop: defaultConfig Cache__getWatch fmt_Printf =EtcdGrove.time.Duration.String.wp_proof
 Cache__Watch: Cache__WaitReady OpWatch Op__Rev Cache__validateWatch newWatcher demux__Register Op__IsProgressNotify demux__BroadcastProgressTo demux__Unregister
 # The rest of the package (2026-10-09): the configuration's options (cache/config.go, see
 # InvConfig.lean), the real clock (cache/clock.go; Perennial's time.NewTimer, Timer.Stop,

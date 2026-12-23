@@ -14,7 +14,6 @@ public import Hraft.Proof.github_com.hashicorp.raft.InstallBase
 public import Hraft.Proof.github_com.hashicorp.raft.DurHelpers
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__config
 public import Hraft.Spec.github_com.hashicorp.raft.deferError__respond
-public import Hraft.Proof.github_com.hashicorp.raft.DeferRespond
 public import Hraft.Proof.github_com.hashicorp.raft.FsmBase
 public import Hraft.Proof.github_com.hashicorp.raft.ChanLemmas
 
@@ -339,7 +338,7 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
       · icases Hdr with (%Hf | Hdr)
         · exfalso; revert Hf; simp
         wp_auto
-        wp_apply (deferError.respond_logFuture wp_respond) ((M !! x).getD null) (fun _ => iprop(True)) interface.nil $$ [Hdr] as -
+        wp_apply wp_respond (((M !! x).getD null).[logFuture, go!"deferError"]) (fun _ => iprop(True)) interface.nil $$ [Hdr] as -
         · ileft; iframe
         wp_for_post
         iframe

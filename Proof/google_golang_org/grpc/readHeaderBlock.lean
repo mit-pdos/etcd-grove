@@ -48,6 +48,8 @@ theorem grpc.readHeaderBlock.wp_proof (wp_readFull : grpc.readFull.spec (GF := G
     grpc.readHeaderBlock.spec (GF := GF) (hG := hG) := by
   intro t cn s a la ra P F eof ueof ed em el
   wp_start as ⟨#Hc, #Hio, #Hbin, #Heof, #Hueof, #Hed, #Hem, #Hel, HP, #Hacc⟩
+  ihave #Hbini := _root_.Perennial.encoding.binary.isInit_access $$ Hbin
+  icases Hbini with ⟨#Hle, #Hbe, -⟩
   wp_auto
   ihave Hlb := grpcArray_slice0 lb_ptr 4 _ (by decide) $$ lb
   wp_apply wp_readFull t cn s a la ra _ _ P F eof ueof ed $$ [$Hc $Hlb $Hio $Heof $Hueof $Hed $HP $Hacc]
@@ -67,7 +69,7 @@ theorem grpc.readHeaderBlock.wp_proof (wp_readFull : grpc.readFull.spec (GF := G
   obtain ⟨rfl, rfl⟩ := Hok
   have hl : got.length = 4 := by rw [Hbs.1]; rfl
   wp_auto
-  wp_apply _root_.Perennial.encoding.binary.wp_BigEndian_Uint32 _ got _ [] hl $$ [$Hbin Hlb] as Hlb
+  wp_apply _root_.Perennial.encoding.binary.wp_bigEndian_Uint32 _ _ got [] _ hl $$ [Hlb] as Hlb
   · simp only [List.append_nil]; iexact Hlb
   have hbe : (be32v got : Int) = uint.Z (leToU32 (List.take 4 got).reverse) := by
     unfold be32v; simp [uint.nat]
@@ -137,8 +139,9 @@ theorem grpc.readHeaderBlock.wp_proof (wp_readFull : grpc.readFull.spec (GF := G
   have e04 : subslice (sint.nat (W64 0)) (sint.nat (W64 4)) q = q.take 4 ++ [] := by
     simp only [subslice]; rw [e0, e4]; simp
   rw [e04]
-  wp_apply _root_.Perennial.encoding.binary.wp_BigEndian_Uint32 _ (q.take 4) _ [] (by simp; omega)
-    $$ [$Hbin $Hs] as -
+  wp_auto
+  wp_apply _root_.Perennial.encoding.binary.wp_bigEndian_Uint32 _ _ (q.take 4) [] _ (by simp; omega)
+    $$ [$Hs] as -
   have hcnt : (be32v q : Int) = uint.Z (leToU32 (List.take 4 q).reverse) := by
     unfold be32v; simp [uint.nat]
   have hcl := be32v_lt q

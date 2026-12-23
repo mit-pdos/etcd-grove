@@ -10,6 +10,7 @@ public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
 public import Proof.go_etcd_io.etcd.client.v3.KVIface
+public import Proof.go_etcd_io.etcd.client.v3.KVIfaceU
 
 @[expose] public section
 
@@ -47,13 +48,13 @@ theorem kVClient.Put.wp_proof
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
-  imod pbPutRequest_send_intro (GF := GF) inp req k v Hsz.1 Hsz.2 $$ [Hin] with Hsend
+  imod pbPutRequestU_send_intro (GF := GF) inp req k v Hsz.1 Hsz.2 $$ [Hin] with Hsend
   · iframe Hin Hk Hv
   ihave Hblank := pbPutResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/Put" pbPutRequestT pbPutResponseT pbPutRequestT_reg pbPutResponseT_reg Spec (putReqOp req k v) Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbPutRequestT, pbPutResponseT] at hI
-  rw [show (pbPutRequest (GF := GF)).ty = etcdserverpb.PutRequest.ty from rfl,
+  rw [show (pbPutRequestU (GF := GF)).ty = etcdserverpb.PutRequest.ty from rfl,
     show (pbPutResponse (GF := GF)).ty = etcdserverpb.PutResponse.ty from rfl] at hI
   ihave Hpre := reqPre_scalar_app conn _ addr [sm] vs _ Hsms $$ Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre]
@@ -61,7 +62,7 @@ theorem kVClient.Put.wp_proof
     iframe
     ipureintro; exact Hsz.2
   iintro %err ⟨Hlt, Hin', Hres⟩
-  ihave Hin' := pbPutRequest_send_own inp _ $$ Hin'
+  ihave Hin' := pbPutRequestU_send_own inp _ $$ Hin'
   icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, #Hcl, Heo⟩)
   · subst Herr
     imod pbPutResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm

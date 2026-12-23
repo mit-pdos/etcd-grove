@@ -42,7 +42,7 @@ theorem work_put [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : 
     (hsz : opSizeOk (opPutModel k v [])) :
     {{ levelTok 0 ∗ akCallEnv cl api conn addr s E ρ cid mid γa Lset n who ∗ metadata.outMD ci (akOut who) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd }}
-      (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Put")) (Val #(GoInterface.ok ci))) (Val #k)) (Val #v)) (Val #slice.nil))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         ⌜err = GoInterface.nil → akOpGranted who (.put (putKeyOp k v))⌝) }} := by
@@ -54,7 +54,7 @@ theorem work_put [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : 
   · iframe #
   iunfold akKVOn at Hkv
   icases Hkv with ⟨#Hput, -, -, -⟩
-  wp_apply (client_Put_onG cl api conn _ s E ρ cid mid ci (akOut who) cd k v slice.nil _ [] hsz) $$ [$Hlt]
+  wp_apply (client_Put_onG api conn _ s E ρ cid mid ci (akOut who) cd k v slice.nil _ [] hsz) $$ [$Hlt]
     as %resp %err ⟨Hlt, Hout⟩
   · iframe #
   iapply HΦ
@@ -77,7 +77,7 @@ theorem work_delete [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s
     (hsz : opSizeOk (opDeleteModel k [])) :
     {{ levelTok 0 ∗ akCallEnv cl api conn addr s E ρ cid mid γa Lset n who ∗ metadata.outMD ci (akOut who) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Delete")) (Val #(GoInterface.ok ci))) (Val #k)) (Val #slice.nil))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         ⌜err = GoInterface.nil → akOpGranted who (.deleteRange (txn.deleteOpOf k [] false))⌝) }} := by
@@ -89,7 +89,7 @@ theorem work_delete [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s
   · iframe #
   iunfold akKVOn at Hkv
   icases Hkv with ⟨-, -, #Hdel, -⟩
-  wp_apply (client_Delete_on cl api conn _ s E ρ cid mid ci (akOut who) cd k slice.nil _ [] hsz) $$ [$Hlt]
+  wp_apply (client_Delete_on api conn _ s E ρ cid mid ci (akOut who) cd k slice.nil _ [] hsz) $$ [$Hlt]
     as %resp %err ⟨Hlt, Hout⟩
   · iframe #
   iapply HΦ
@@ -114,7 +114,7 @@ theorem work_get [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : 
     {{ levelTok 0 ∗ akCallEnv cl api conn addr s E ρ cid mid γa Lset n who ∗ metadata.outMD ci (akOut who) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd ∗
         optsAt sl gs }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         ⌜err ≠ GoInterface.nil⌝ ∨
@@ -144,7 +144,7 @@ theorem work_get [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : 
     iexact H0
   ihave Hres := optsAt_res sl gs iprop(True) $$ Hopts
   iapply wp_fupd
-  wp_apply (client_Get_on cl api conn _ s E ρ.rd cid mid (W64 0) n ci (akOut who) cd key sl gs iprop(True)
+  wp_apply (client_Get_on api conn _ s E ρ.rd cid mid (W64 0) n ci (akOut who) cd key sl gs iprop(True)
       (fun _ => iprop(True)) [] hsz) $$ [$Hlt Hres] as %resp %err ⟨Hlt, Hout⟩
   · iframe #
     isplitl []
@@ -236,7 +236,7 @@ theorem work_commit [HasExt reflectExt] (cl api conn tp : Loc) (addr : GoString)
     iright
     iright
     isplitl []
-    · ipureintro; exact ⟨hro, Or.inl hpl, txnNestOk_of_plain _ hp hin⟩
+    · ipureintro; exact ⟨hro, Or.inl hpl⟩
     iexact Hau
   iapply HΦ
   iframe Hlt
@@ -308,8 +308,7 @@ theorem then_commit_nested_refused [HasExt reflectExt] (cl api conn tp : Loc) (a
   have hng : ¬ akOpGranted who (.txn (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt"))) := by
     rw [hw]; exact t4M_not_granted who go!"t3" go!"vt"
   have hupd : txn.txnPlain (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")) ∧
-      txnNoZeroEnd (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")) ∧
-      txnNestOk (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")) := by
+      txnNoZeroEnd (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")) := by
     rw [hw]; exact t4M_upd _ _
   ihave #Hau := akWriteAu s E γa ρ Lset n who conn
     (.txn (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt"))) hγa
@@ -342,7 +341,7 @@ theorem then_commit_nested_refused [HasExt reflectExt] (cl api conn tp : Loc) (a
     iright
     isplitl []
     · ipureintro
-      exact ⟨hro, Or.inl hupd.1, hupd.2.2⟩
+      exact ⟨hro, Or.inl hupd.1⟩
     iexact Hau
   icases Hout with (⟨%Herr, %m, #Hm, Hr, -⟩ | ⟨%Herr, -⟩)
   · ihave %Hq := txnReplied_Q _ _ _ _ _ _ _ _ _ _ hro $$ Hr

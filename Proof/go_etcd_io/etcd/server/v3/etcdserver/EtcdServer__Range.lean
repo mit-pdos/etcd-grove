@@ -29,10 +29,10 @@ public import Spec.go_opentelemetry_io.otel.«attribute».Int64
 public import Spec.go_opentelemetry_io.otel.«attribute».Bool
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveReadOnlyRangeRequest
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__String
-public import Spec.google_golang_org.protobuf.proto.Size
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnSizeOk
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.Range
 public import Spec.strconv.FormatBool
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
@@ -92,16 +92,16 @@ theorem rangeResult_show (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev 
 /-- What `WarnOfExpensiveReadOnlyRangeRequest` needs of a range's answer (unit P4, 2026-10-14):
 no response, or one whose `Kvs` it reads and whose `proto.Size` returns lent the header's id
 fields (`rangeHdr`: a response comes with no error). -/
-theorem rangeResult_warn (hSize : proto.Size.spec (GF := GF) (hG := hG))
+theorem rangeResult_warn (hSize : RangeResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG))
     (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev : w64) (crev : Int) (o : OpFull)
     (wt : Bool) :
-    txn.rangeResult (GF := GF) resp err log rev crev o wt ⊢
+    txn.rangeResult (GF := GF) resp err log rev crev o wt ∗ txn.rangeRtIf resp err ⊢
       ⌜resp = null⌝ ∨
         (∃ sl : GoSlice, structFieldRef etcdserverpb.RangeResponse go!"Kvs" resp ↦□ sl) ∗
         txn.sizeOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeResponse.ty) #resp)
           (txn.rangeHdr resp err) := by
   iunfold txn.rangeResult
-  iintro (⟨%H, -⟩ | ⟨%H, -⟩ | ⟨%H, %kvs, %more, #Hr, -⟩ | ⟨%H, -⟩)
+  iintro ⟨(⟨%H, -⟩ | ⟨%H, -⟩ | ⟨%H, %kvs, %more, #Hr, -⟩ | ⟨%H, -⟩), #Hrti⟩
   · ileft; ipureintro; exact H.2
   · ileft; ipureintro; exact H.2.2.2.1
   · iright
@@ -110,11 +110,16 @@ theorem rangeResult_warn (hSize : proto.Size.spec (GF := GF) (hG := hG))
     icases Hr' with ⟨-, %h, %sl, %ps, -, -, -, #Hk, -⟩
     isplitl []
     · iexists sl; iexact Hk
+    iunfold txn.rangeRtIf at Hrti
+    icases Hrti with (%He | #Hrt)
+    · exact absurd H.2.1 He
+    ihave #Hsz := txn.sizeOk_rangeRespRt hSize resp _ kvs more _ $$ [$Hr $Hrt]
+    iunfold txn.sizeOk at Hsz
     iunfold txn.sizeOk
     iintro !> %Φ !> ⟨#Hp, HP⟩ HΦ
     iunfold txn.rangeHdr at HP
     ihave Hh := HP $$ %H.2.1
-    wp_apply (hSize.2.1 resp _ kvs more _) $$ [$Hp $Hr $Hh] as %n Hh
+    wp_apply Hsz $$ [$Hp $Hh] as %n Hh
     iapply HΦ
     iunfold txn.rangeHdr
     iintro -
@@ -266,7 +271,8 @@ local macro "range_defer" : tactic => `(tactic| (
   · isplitr; · iexact Hlgn
     isplitr; · iexact Hstr
     iframe Hhdr
-    iapply rangeResult_warn hSize _ _ _ _ _ _ _ $$ Hres
+    iapply rangeResult_warn hSize _ _ _ _ _ _ _
+    iframe Hres Hrti
   (try wp_auto)
   range_defer_b))
 
@@ -408,9 +414,11 @@ local macro "range_tailOn" : tactic => `(tactic| (
       · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
       iright
       ihave #HeW := rangeWhyOut_of_result s E.authMode n tok o respv ei log _ crev $$ Hres
+      ihave #HeX := rangeIndexWhy_of_result s E.authMode n tok o respv ei log crev
+        ⟨by have := hlL.2.1; omega, hlL.2.2.1, hlL.2.2.2.2.2⟩ $$ Hres
       ihave #HeR := rangeRefuseWhy_of_result s E.authMode γr c n tok o respv ei log _ crev $$ [] Hres
       · iframe #
-      iframe HeE HeO HeW HeR
+      iframe HeE HeO HeW HeX HeR
       ipureintro; exact ⟨Hrn0, by intro h; cases h⟩
     · wp_auto_lc 6
       ihave HQf : iprop(|={⊤}=> (if o.base.serializable then iprop(True) else
@@ -480,6 +488,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
       ihave #HsW1 := rangeWhy_mono s E.authMode n nA HnA _ o _ $$ HsWA
       ihave #HsW : rangeWhyOut (GF := GF) s E.authMode n tok o (GoInterface.ok sei) $$ []
       · unfold rangeWhyOut; ileft; iexact HsW1
+      ihave #HsX := rangeIndexWhy_of_why s E.authMode n tok o _ $$ HsW1
       icases Hg with (⟨⟨resp, err, Hsr, Hlr⟩, Hown0⟩ |
         ⟨%respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, #Hrti, Hown⟩)
       · wp_auto
@@ -501,7 +510,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         iright
         ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
         ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
-        iframe HsE1 HsO HsW HsR
+        iframe HsE1 HsO HsW HsX HsR
         ipureintro; exact ⟨rfl, by intro h; cases h⟩
       · ihave #Hshow := rangeResult_show _ _ _ _ _ _ _ $$ Hres
         wp_auto
@@ -512,7 +521,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         iright
         ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
         ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
-        iframe HsE1 HsO HsW HsR
+        iframe HsE1 HsO HsW HsX HsR
         ipureintro; exact ⟨rfl, by intro h; cases h⟩))
 
 set_option maxRecDepth 20000 in
@@ -543,7 +552,7 @@ theorem EtcdServer.Range.wp_proof
     (HpL : mvcc.api.persistent.law (GF := GF)) (HrL : mvcc.api.mvccState_reachable.law (GF := GF))
     (hDS : EtcdServer.doSerialize.spec (GF := GF) (hG := hG))
     (hRStr : RangeRequest.String.spec (GF := GF) (hG := hG))
-    (hSize : proto.Size.spec (GF := GF) (hG := hG)) :
+    (hSize : RangeResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG)) :
     EtcdServer.Range.spec (GF := GF) (hG := hG) := by
   have hRange := txn.Range.spec_ctx hRange
   intro s E ρ γr c ctx cd tok r o ot te Q F n hany
@@ -739,7 +748,7 @@ theorem EtcdServer.Range.wp_proof
         (∃ nA : Nat, ⌜n ≤ nA⌝ ∗ auth.authPubLbM (.on γa) nA ∗
           (if o.base.serializable then iprop(True) else authFloorAt (.on γa) γr c nA)) ∗
         «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ GoInterface.nil) ∨
-      (∃ rei : GoInterfaceOk, ⌜v = returnVal #()⌝ ∗
+      (∃ rei : GoInterfaceOk, ⌜v = returnVal #() ∧ o.base.serializable = false⌝ ∗
         err_ptr ↦ GoInterface.ok rei ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗
         traceutil.ownTrace trc false ∗ applyErrIs (GoInterface.ok rei) ∗
         readErrIs (GoInterface.ok rei) ∗
@@ -767,7 +776,7 @@ theorem EtcdServer.Range.wp_proof
         iright
         iexists rei
         isplitr
-        · ipureintro; rfl
+        · ipureintro; exact ⟨rfl, Hser⟩
         iframe err trace Hrr Hown0 HrE HrdE «$res0» «$res1»
       | nil =>
         ihave #Hri' := Hri $$ %rfl
@@ -824,6 +833,7 @@ theorem EtcdServer.Range.wp_proof
     wp_auto
     range_tailOn
   · -- the read index's error: return
+    obtain ⟨Hv, Hlin⟩ := Hv
     subst Hv
     wp_auto
     ihave Hown : iprop(∃ te, traceutil.ownTrace trc te) $$ [Hown0]
@@ -844,8 +854,9 @@ theorem EtcdServer.Range.wp_proof
     iright
     ihave #HrO := rangeErrOut_read E γr c F o Q _ $$ HrdE
     ihave #HrW := rangeWhyOut_read s E.authMode n tok o _ $$ HrdE
+    ihave #HrX := rangeIndexWhy_of_read s E.authMode n tok o (GoInterface.ok rei) Hlin $$ HrdE
     ihave #HrR := rangeRefuseWhy_read s E.authMode γr c n tok o _ (by intro h; cases h) $$ [$HpkA $HpkE] HrdE
-    iframe HrE HrO HrW HrR
+    iframe HrE HrO HrW HrX HrR
     ipureintro; exact ⟨rfl, by intro h; cases h⟩
 
 end proof

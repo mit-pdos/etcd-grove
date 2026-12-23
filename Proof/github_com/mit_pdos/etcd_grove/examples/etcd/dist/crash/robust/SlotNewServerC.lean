@@ -200,14 +200,14 @@ theorem slotNS_crashed
       (.crashed w) :=
     hNSC ⟨fl, lctx, nh, gs, th, cr⟩ γph γt kr w
   try rw [show memberCfg
-        { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
+        { Name' := m.name, Peer' := m.peer, Client' := m.client, Health' := m.health, Cluster' := cl, Token' := d.token,
           CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
           CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime,
           CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag } lg cluster pu cu
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) =
       memberCfg
         { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-          Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+          Client' := (configOf d m cl).Client', Health' := (configOf d m cl).Health', Cluster' := (configOf d m cl).Cluster',
           Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
           CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
@@ -219,7 +219,7 @@ theorem slotNS_crashed
   imod (auth.namesFresh_alloc (GF := etcdDistGF)) with ⟨%γa, Hγa⟩
   have wpNS2 := hNSa (memberCfg
         { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-          Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+          Client' := (configOf d m cl).Client', Health' := (configOf d m cl).Health', Cluster' := (configOf d m cl).Cluster',
           Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
           CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
@@ -232,7 +232,7 @@ theorem slotNS_crashed
       γn (dirD d) .none γl γa iprop(emp) Hmode
   generalize hcfgv : memberCfg
           { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-            Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+            Client' := (configOf d m cl).Client', Health' := (configOf d m cl).Health', Cluster' := (configOf d m cl).Cluster',
             Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
             Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
             CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
@@ -317,7 +317,7 @@ theorem slotNS_crashed
         (lease.bootCfg_of_run hslg)
         hraft Hγb.2 (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl)
         (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdir)
-        (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) HrbN HwbN)
+        (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) (nameFits_of m.name HnL) HrbN HwbN)
       isplitr
       · iExactEq Hfg; rfl
       isplitr

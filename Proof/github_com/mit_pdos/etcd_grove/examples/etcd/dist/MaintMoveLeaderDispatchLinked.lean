@@ -62,7 +62,7 @@ theorem moveLeaderRun_of_handler
   iapply srvRunOk_of_pools s E γr _ _ _ _ HL $$ [$Hb $Hr]
   imodintro
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨Hbundle, #Hctx, #Hrc, #Hdec, #Hch, Hspec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨Hbundle, #Hctx, #Hrc, Hdec, #Hch, Hspec⟩ HΨ
   iunfold srvRunBundle at Hbundle
   icases Hbundle with ⟨Ht, Hl, ⟨Hlead, Hd⟩, Ha, Hread, Hbe⟩
   ihave #Hblank : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.MoveLeaderRequest) -∗
@@ -129,7 +129,7 @@ theorem moveLeaderServed_of_run
 etcdMoveLeaderSpecV`, through the registered `*authMaintenanceServer` (auth off in the deployments
 that use it: the guard passes for every caller), the inner `maintenanceServer.MoveLeader` and the
 server's `MoveLeader`, with the same interceptor chain and pools as the other Maintenance methods. -/
-theorem moveLeader_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem moveLeader_served_at [HasExt reflectExt] [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     (ρ : ReqNames) (s pm : Loc) (C : v3rpc.GrpcCfg GF)
     (E : apply.AEnv GF) (wl : Option KVWl)

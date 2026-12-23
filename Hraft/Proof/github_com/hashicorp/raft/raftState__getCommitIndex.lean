@@ -35,7 +35,6 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
   refine ⟨?_, ?_, ?_⟩
   · intro r γ rc i s
     wp_start as ⟨#HInv, #Hcell, #Hdur, Hs⟩
-    wp_method_call; wp_call
     wp_auto
     wp_apply_core sync.atomic.wp_LoadUint64_nc _ (DFrac.own 1) $$ [] [-]
     · iPkgInit
@@ -70,7 +69,6 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     iapply HΦ $$ Hs
   · intro r γ rc i T
     wp_start as ⟨#HInv, #Hcell, #Hdur, #Hl, #Hlb⟩
-    wp_method_call; wp_call
     wp_auto
     wp_apply_core sync.atomic.wp_LoadUint64_nc _ (DFrac.own 1) $$ [] [-]
     · iPkgInit
@@ -107,7 +105,6 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     iexact Hp
   · intro r γ rc i k
     wp_start as ⟨#Hcell, #Hlb⟩
-    wp_method_call; wp_call
     wp_auto
     wp_apply_core sync.atomic.wp_LoadUint64_nc _ (DFrac.own 1) $$ [] [-]
     · iPkgInit

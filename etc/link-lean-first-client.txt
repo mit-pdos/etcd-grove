@@ -119,6 +119,22 @@ v3_authClient__UserChangePassword: retryAuthClient__UserChangePassword ContextEr
 v3_authClient__UserRevokeRole: retryAuthClient__UserRevokeRole ContextError
 v3_authClient__RoleRevokePermission: retryAuthClient__RoleRevokePermission ContextError
 v3_authClient__RoleDelete: retryAuthClient__RoleDelete ContextError
+# (#102 item 5, 2026-12-22) the auth queries (InvAuthQuery.lean's messages); AuthStatus with no retry option (retry.go)
+etcdserverpb_authClient__UserGet: grpc_StaticMethod grpc_ClientConn__Invoke
+etcdserverpb_authClient__UserList: grpc_StaticMethod grpc_ClientConn__Invoke
+etcdserverpb_authClient__RoleGet: grpc_StaticMethod grpc_ClientConn__Invoke
+etcdserverpb_authClient__RoleList: grpc_StaticMethod grpc_ClientConn__Invoke
+etcdserverpb_authClient__AuthStatus: grpc_StaticMethod grpc_ClientConn__Invoke
+retryAuthClient__UserGet: withRepeatablePolicy etcdserverpb_authClient__UserGet
+retryAuthClient__UserList: withRepeatablePolicy etcdserverpb_authClient__UserList
+retryAuthClient__RoleGet: withRepeatablePolicy etcdserverpb_authClient__RoleGet
+retryAuthClient__RoleList: withRepeatablePolicy etcdserverpb_authClient__RoleList
+retryAuthClient__AuthStatus: etcdserverpb_authClient__AuthStatus
+v3_authClient__UserGet: retryAuthClient__UserGet ContextError
+v3_authClient__UserList: retryAuthClient__UserList ContextError
+v3_authClient__RoleGet: retryAuthClient__RoleGet ContextError
+v3_authClient__RoleList: retryAuthClient__RoleList ContextError
+v3_authClient__AuthStatus: retryAuthClient__AuthStatus ContextError
 # The KV (client/v3/kv.go, client.go's `ContextError`); grpc's `status.FromError` is an axiom
 # (not translated); `rpctypes.Error`, `ErrorDesc`, `EtcdError.Error` are proved (unit P3a).
 v3_NewKV: RetryKVClient
@@ -133,6 +149,7 @@ kv__Do: Op__IsSortOptionValid Op__toRangeRequest retryKVClient__Range retryKVCli
 kv__Put: OpPut kv__Do ContextError
 kv__Compact: OpCompact CompactOp__toRequest retryKVClient__Compact ContextError
 kv__Get: NewOp kv__Do ContextError
+kv__GetStream: NewOp Op__toRangeRequest retryKVClient__RangeStream kVClient__RangeStream ContextError errors_Is
 kv__Delete: OpDelete kv__Do ContextError
 # the transaction builder (client/v3/txn.go; the operations' requests, op.go), unit V2
 kv__Txn:
@@ -236,10 +253,9 @@ isUnavailableErr: status_FromError
 watchGRPCStream__backoffIfUnavailable: isUnavailableErr
 newBlockLogger:
 blockLogger__recordWait:
-time_Time__IsZero:
 watcherStream__resetBufWait:
-watchGRPCStream__startBufWait: time_Time__IsZero
-watchGRPCStream__recordBufWait: time_Time__IsZero blockLogger__recordWait watcherStream__resetBufWait
+watchGRPCStream__startBufWait: =_root_.Perennial.time.Time.wp_IsZero
+watchGRPCStream__recordBufWait: =_root_.Perennial.time.Time.wp_IsZero blockLogger__recordWait watcherStream__resetBufWait
 zap_Int64:
 zap_Int:
 zap_Duration:
@@ -315,6 +331,8 @@ v3_lessor__KeepAlive: context_WithValue v3_lessor__keepAliveCtxCloser v3_lessor_
 # #90 E3 (lease-timing): one keep-alive round trip, and its retry loop
 v3_lessor__keepAliveOnce: retryLeaseClient__LeaseKeepAlive LeaseKeepAliveResponse__GetHeader ContextError
 v3_lessor__KeepAliveOnce: v3_lessor__keepAliveOnce isHaltErr ContextError
+# (#102 item 12, 2026-12-22) `Close`: `donec` closed once, through `firstKeepAliveOnce`
+v3_lessor__Close:
 WithRequireLeader: metadata_FromOutgoingContext metadata_MD__Copy metadata_MD__Set metadata_Pairs metadata_NewOutgoingContext
 NewLeaseFromLeaseClient: WithRequireLeader Client__GetLogger
 # (#101 item 11, 2026-12-21) the watch options `WithFilterPut`, `WithFilterDelete`, `WithFragment` (op.go)
@@ -329,7 +347,7 @@ WithFragment:
 # 2026-11-21) and the names-only `internal/endpoint`
 # (`RequiresCredentials`), `streamClientInterceptor` (the API
 # constructors proved: `NewLease` since item 1, `NewAuth` since E2h, `NewCluster`/`NewMaintenance` since
-# 2026-11-22, over the generated stubs' constructors), `strings.SplitN`,
+# 2026-11-22, over the generated stubs' constructors), `strings.SplitN` (until 2026-12-22: Perennial's spec now),
 # `context.WithCancel(TODO())`, `fmt.Sprintf` with a `*Client`. (#81 nc2, 2026-12-03) grpc's `NewClient` is
 # proved, linked in `Proof/google_golang_org/grpc/NewClientLinked.lean` (`=EtcdGrove.grpc.wp_NewClient`).
 grpc_WithUnaryInterceptor:
@@ -339,14 +357,14 @@ grpc_WithKeepaliveParams:
 grpc_WithResolvers:
 # (2026-10-25, the auth plan's E2d) a client with a user name and password: the token bundle
 # (`client/v3/credentials`, with bodies) as grpc's per-RPC credentials (an axiom), and `Close`
-# (names only, an axiom) when the token's fetch fails
+# (proved over its body since #102 item 12, 2026-12-22, until then an axiom) when the token's fetch fails
 grpc_WithPerRPCCredentials:
 credentials_NewPerRPCCredentialBundle:
-Client__Close:
+Client__Close: =EtcdGrove.context.wp_ErrAny ContextError watcher__Close v3_lessor__Close =EtcdGrove.grpc.ClientConn.wp_Close
 insecure_NewCredentials:
 resolver_New:
 resolver_EtcdManualResolver__SetEndpoints:
-resolver_EtcdManualResolver__Close:
+manual_Resolver__Close:
 # (rc-noax, 2026-12-05) proved over its body, as `Interpret` (until then an axiom)
 endpoint_RequiresCredentials: =_root_.Perennial.strings.wp_HasPrefix =_root_.Perennial.strings.wp_Contains
 # (#81 group D, 2026-12-03) what grpc runs of etcd's resolver once dialed: `Build` (and its `state`,
@@ -354,7 +372,6 @@ endpoint_RequiresCredentials: =_root_.Perennial.strings.wp_HasPrefix =_root_.Per
 endpoint_Interpret: =_root_.Perennial.strings.wp_HasPrefix =_root_.Perennial.strings.wp_Contains
 resolver_EtcdManualResolver__state: endpoint_Interpret
 resolver_EtcdManualResolver__Build: resolver_EtcdManualResolver__state
-strings_SplitN:
 fmt_SprintfArgs:
 context_TODO:
 context_WithCancelTodo: =_root_.Perennial.context.wp_withCancel =_root_.Perennial.context.cancelCtx.wp_cancel =_root_.Perennial.context.cancelCtx.wp_propagateCancel =_root_.Perennial.context.cancelCtx.wp_Done =_root_.Perennial.context.cancelCtx.wp_Err =_root_.Perennial.context.cancelCtx.wp_Value =_root_.Perennial.sync.atomic.Value.wp_Load
@@ -381,19 +398,19 @@ RetryMaintenanceClient: NewMaintenanceClient
 v3_NewMaintenance: Client__GetLogger Client__Dial RetryMaintenanceClient
 Client__SetEndpoints: resolver_EtcdManualResolver__SetEndpoints
 Client__credentialsForEndpoint: endpoint_RequiresCredentials
-authority: strings_SplitN
+authority: =_root_.Perennial.strings.wp_SplitN
 Client__dialSetupOpts: Client__roundRobinQuorumBackoff withBackoff withMax Client__streamClientInterceptor Client__unaryClientInterceptor insecure_NewCredentials grpc_WithKeepaliveParams grpc_WithTransportCredentials grpc_WithStreamInterceptor grpc_WithUnaryInterceptor
 Client__dial: Client__dialSetupOpts authority =EtcdGrove.grpc.wp_NewClient fmt_SprintfArgs credentials_perRPCCredentialBundle__PerRPCCredentials grpc_WithPerRPCCredentials
 Client__dialWithBalancer: Client__Endpoints Client__credentialsForEndpoint grpc_WithResolvers Client__dial resolver_EtcdManualResolver__Build
 Client__Dial: resolver_New Client__credentialsForEndpoint grpc_WithResolvers Client__dial resolver_EtcdManualResolver__Build
 Client__autoSync:
-newClient: context_TODO context_WithCancelTodo resolver_New Client__SetEndpoints resolver_EtcdManualResolver__Close Client__dialWithBalancer v3_NewCluster v3_NewKV v3_NewLease NewWatcher v3_NewAuth v3_NewMaintenance Client__getToken+F Client__autoSync Client__Close credentials_NewPerRPCCredentialBundle
+newClient: context_TODO context_WithCancelTodo resolver_New Client__SetEndpoints manual_Resolver__Close Client__dialWithBalancer v3_NewCluster v3_NewKV v3_NewLease NewWatcher v3_NewAuth v3_NewMaintenance Client__getToken+F Client__autoSync Client__Close credentials_NewPerRPCCredentialBundle
 client_v3_New: newClient
 # (#100, 2026-12-19) the same with the client's `KV` field owned (`kvFieldO`), for `cli.KV = namespace.NewKV(...)`
-newClient+O: context_TODO context_WithCancelTodo resolver_New Client__SetEndpoints resolver_EtcdManualResolver__Close Client__dialWithBalancer v3_NewCluster v3_NewKV v3_NewLease NewWatcher v3_NewAuth v3_NewMaintenance Client__getToken+F Client__autoSync Client__Close credentials_NewPerRPCCredentialBundle
+newClient+O: context_TODO context_WithCancelTodo resolver_New Client__SetEndpoints manual_Resolver__Close Client__dialWithBalancer v3_NewCluster v3_NewKV v3_NewLease NewWatcher v3_NewAuth v3_NewMaintenance Client__getToken+F Client__autoSync Client__Close credentials_NewPerRPCCredentialBundle
 client_v3_New+O: newClient+O
 # (#101 item 6) with the fact `Authenticate` gives
-newClient+F: context_TODO context_WithCancelTodo resolver_New Client__SetEndpoints resolver_EtcdManualResolver__Close Client__dialWithBalancer v3_NewCluster v3_NewKV v3_NewLease NewWatcher v3_NewAuth v3_NewMaintenance Client__getToken+F Client__autoSync Client__Close credentials_NewPerRPCCredentialBundle
+newClient+F: context_TODO context_WithCancelTodo resolver_New Client__SetEndpoints manual_Resolver__Close Client__dialWithBalancer v3_NewCluster v3_NewKV v3_NewLease NewWatcher v3_NewAuth v3_NewMaintenance Client__getToken+F Client__autoSync Client__Close credentials_NewPerRPCCredentialBundle
 client_v3_New+F: newClient+F
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)

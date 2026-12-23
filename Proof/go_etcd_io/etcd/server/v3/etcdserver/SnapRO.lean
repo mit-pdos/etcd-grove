@@ -95,15 +95,19 @@ one names the new backend; until S7c the contract was for `NewAlarmStore`'s back
 once `Recover` runs). (alarm-noax, 2026-12-05, coordinator-E's OK on #50 7430006769) At a backend
 whose table has the alarm bucket (`d.P.has mvcc.alarmBI`: schema's `Alarm`, id 4), which the writes'
 puts and deletes take (`MustPutAlarm`/`MustDeleteAlarm`); every backend the server builds has it
-(`bootOk`'s, `applySnapshot`'s `halbi`). -/
-def alarmApplyOk (a : Loc) : IProp GF :=
+(`bootOk`'s, `applySnapshot`'s `halbi`). (#102 item 9, 2026-12-22) For a store whose set satisfies `PA`
+(`isAlarmStore a PA`), and only if `PA` admits every write: at `(· = [])`, every server's, it says that `a` is not
+nil. -/
+def alarmApplyOk (a : Loc) (PA : AlarmSet → Prop) : IProp GF :=
   -- The pointer survives replacement independently of the installed backend writer.
-  iprop(⌜a ≠ null⌝ ∗ □ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
+  iprop(⌜a ≠ null⌝ ∗ □ ∀ (_ : ∀ S p, PA (alarmRaise S p) ∧ PA (alarmClear S p))
+      (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.alarmBI⌝ -∗ rwLens RW iprop(srvRestRW d.γB ∗ alarmBeOn a d.be) -∗
     apply.isAlarmStore a (fun _ => Pk) f (srvBkTie d) RW)
 
-instance alarmApplyOk_persistent (a : Loc) : Persistent (alarmApplyOk (GF := GF) a) := by
+instance alarmApplyOk_persistent (a : Loc) (PA : AlarmSet → Prop) :
+    Persistent (alarmApplyOk (GF := GF) a PA) := by
   unfold alarmApplyOk; infer_instance
 
 /-- **The auth store `stl`'s apply contract on whichever backend it is on, in the auth mode
@@ -577,7 +581,7 @@ def srvSnapRO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
     -- the stores and their contracts on whichever backend
     srvAlarmStoreAddr s ↦□ al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
     srvLessorAddr s ↦□ lease.lessorIface lp ∗ srvClusterAddr s ↦□ cl ∗
-    isAlarmStore al ∗ alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗
+    isAlarmStore al (· = []) ∗ alarmApplyOk al (· = []) ∗ authApplyOkM E.authMode ast E.RD ∗
     □ (⌜E.authMode = auth.AuthMode.off⌝ → authRecoverOk ast) ∗
     -- (the auth-on snapshot plan's decision 8) with auth on, the store's invariant and snapshot
     -- clause at the server's `E.RD` (`authSnapKitM`)

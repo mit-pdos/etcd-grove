@@ -6,7 +6,6 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.UnlockBare
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__SetTxPostLockInsideApplyHook
-public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__SetTxPostLockInsideApplyHook
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTx__lock
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__Unlock
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CommitLemmas
@@ -42,8 +41,6 @@ theorem backend.backend.SetTxPostLockInsideApplyHook.wp_proof
     ⟨%t, %rt, %db1, %lg2, #Ht, #-, #-, #-, #-, #-, #-, #-, #-, #-, #-, %HP⟩
   wp_apply wp_with_defer as %defer defer
   try wp_auto
-  wp_method_call
-  wp_call
   wp_apply (hlock γ P W Pk Pr b t qo.half) $$ [$Ho] as ⟨%st, Hl, %Hfo, ⟨HWv, HWR, HPr⟩, Ho⟩
   · iframe #
   unfold batchLocked batchLockedAt batchPhys

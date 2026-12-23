@@ -69,7 +69,7 @@ abbrev adminEntryOn.spec : Prop :=
         waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
         apply.bkToks v3 E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post cl BLf ∗ Pre ∗
         apply.applyKV E Ch ua x ∗ apply.applyTok E ∗
-        ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
+        ⌜apply.irrDecodeLe m.data rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
           apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48 ∧
           (apply.needAdminPermission rq = true → AG) ∧ (apply.needAdminPermission rq = true → BLf = apply.noRd)⌝ ∗
         ⌜x.chain = apply.baseChain E.authOn⌝ ∗
@@ -258,7 +258,7 @@ theorem adminEntryOn.finish (ua : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (
     -- the result's error is not `ErrNoSpace`'s, read off the outcome before it is consumed
     ihave ⟨Hres, Hout, #Hnn⟩ := applyResultIs_notNoSpaceAdmin
       (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h)) γa (.on γa) hs rq
-      x.log ar k out $$ [] Hres Hout HRE
+      x.log ar k out Hadm $$ [] Hres Hout HRE
     · iframe Pauth Hev
     have hrj := Hlat.1
     have hps := Hlat.2

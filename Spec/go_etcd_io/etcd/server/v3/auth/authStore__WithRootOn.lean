@@ -1,4 +1,6 @@
-/- Internal lease expiry with the simple provider. -/
+/-
+`WithRoot` with the simple provider: the lease expiry's revocations and the health endpoints' reads.
+-/
 module
 public import Proof.go_etcd_io.etcd.server.v3.auth.RootContext
 public import Proof.go_etcd_io.etcd.server.v3.auth.RootSource
@@ -8,7 +10,9 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.TokenSimple
 set_option linter.unusedSectionVars false
 noncomputable section
 
-namespace Perennial.EtcdGrove.auth
+namespace Perennial
+namespace EtcdGrove
+namespace auth
 open Iris Iris.BI go_etcd_io.etcd.server.v3.auth
 
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -26,22 +30,24 @@ def rootStore (st : Loc) (γa : AuthNames) : IProp GF :=
 instance (st : Loc) (γa : AuthNames) : Persistent (rootStore (GF := GF) st γa) := by
   unfold rootStore; infer_instance
 
-/-- The input context is a child of Background. On disabled authentication
-or a prefix error the same context carries no token. Otherwise the new
-context carries the internal token, with index zero. -/
+/-- On any context. On disabled authentication or a prefix error it returns
+the same context. Otherwise the new context carries the internal token, with
+index zero, and has every other value of the old one (`rootChild`). Its
+cancellation is the old one's. Nothing says that the token stays valid. -/
 abbrev authStore.WithRoot.specOn : Prop :=
   ∀ (st : Loc) (γa : AuthNames) (RD : IProp GF) (ctx : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ RD ∗
       rootStore st γa ∗ rootSource γa.tok ∗ context.isContext ctx cd ∗
-      context.ctxValueFrom context.backgroundCtxVal ctx ∗
       □ ({{ RD }} (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsAuthEnabled"))
           (Val #()))
         {{ (b : Bool), RET #b; RD ∗ enabledVerdict (.on γa) b }}) }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"WithRoot"))
       (Val #(GoInterface.ok ctx)))
   {{ (ctx' : GoInterfaceOk), RET #(GoInterface.ok ctx');
-      RD ∗ ∃ tok, rootCtx ctx' cd tok ∗
-        ⌜tok = none ∨ ∃ pre, tok = some (simpleTok pre (W64 0))⌝ }}
+      RD ∗ context.isContext ctx' cd ∗
+        (⌜ctx' = ctx⌝ ∨ ∃ pre, ⌜tokPrefixOk pre⌝ ∗ rootChild ctx ctx' (simpleTok pre (W64 0))) }}
 
-end Perennial.EtcdGrove.auth
+end auth
+end EtcdGrove
+end Perennial

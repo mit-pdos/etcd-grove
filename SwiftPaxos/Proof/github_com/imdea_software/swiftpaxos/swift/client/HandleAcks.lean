@@ -106,9 +106,6 @@ theorem handleFastAndSlowAcks.wp_proof
     fresh_seq H D Dn fa.CmdId' HokD HokDn hDx Hcl
   imod mint H.γd Dn fa.CmdId'.SeqNum'.toNat hfresh $$ HDn with ⟨HDn, Htok⟩
   imodintro
-  wp_method_call
-  wp_call
-  wp_auto
   ihave #Htm := swift.time_init $$ Hpkg
   wp_apply wp_RegisterReply H.b H.bv H.γ H.cid H.γd H.γch vsl v fa.CmdId'.SeqNum' $$ [Htok]
   · iframe #
@@ -123,16 +120,8 @@ theorem handleFastAndSlowAcks.wp_proof
   · ipureintro; rfl
   iintro %psl ⟨-, -⟩
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   ihave #Hbf := Hb
   iStructNamed Hbf
-  wp_method_call
-  wp_call
-  wp_auto
-  wp_method_call
-  wp_call
   wp_auto
   wp_apply wp_Println $$ Hq
   iapply HΦ

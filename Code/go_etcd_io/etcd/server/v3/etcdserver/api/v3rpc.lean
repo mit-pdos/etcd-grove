@@ -1014,6 +1014,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_verify_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.verify.Assumptions
   import_clientv3_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions
   import_traceutil_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Assumptions
+  import_net_Assumption : _root_.Perennial.net.Assumptions
 
 attribute [instance] Assumptions.AuthServer_instance
   Assumptions.AuthGetter_instance
@@ -1133,6 +1134,7 @@ attribute [instance] Assumptions.AuthServer_instance
   Assumptions.import_verify_Assumption
   Assumptions.import_clientv3_Assumption
   Assumptions.import_traceutil_Assumption
+  Assumptions.import_net_Assumption
 
 end go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc
 

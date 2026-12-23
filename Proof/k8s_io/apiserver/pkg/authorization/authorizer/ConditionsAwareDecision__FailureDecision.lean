@@ -7,7 +7,6 @@ module
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__FailureDecision
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__PossibleDecisions
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Has
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethods
 
 @[expose] public section
 
@@ -37,8 +36,7 @@ theorem ConditionsAwareDecision.FailureDecision.wp_proof
   wp_start as #Hd
   simp only [DecisionDeny, DecisionNoOpinion]
   wp_auto
-  wp_apply (ConditionsAwareDecision.wp_ptr_PossibleDecisions_of wp_ConditionsAwareDecision_PossibleDecisions
-    d_ptr (DFrac.own 1) d m) $$ [$d] as %s ⟨⟨%S, HS, %HSm⟩, Hdp⟩
+  wp_apply (wp_ConditionsAwareDecision_PossibleDecisions d m) as %s ⟨%S, HS, %HSm⟩
   · iexact Hd
   wp_apply (wp_Set__Has (K := w64) (T := Decision.ty) s (DFrac.own 1) S (W64 0)) $$ [$HS] as HS
   have hd : (S !! W64 0).isSome = m.pd.deny := by

@@ -187,15 +187,18 @@ def authWRx (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp 
 /-- **`authWRx` at the backend `be`** (the auth plan's E3l, 2026-10-27): the store's half of its
 `be` field at `be`, with the backend's write contract there. The admin operations that do not
 replace the store's backend (all but `Recover`) keep it (`X.specTB`), so a caller that lent the
-field's half (the server's rest, `authBeOn`) gets the same value back. -/
+field's half (the server's rest, `authBeOn`) gets the same value back. (#102 item 5) `RbA`: what a write of the batch
+transaction asks (`authWBackendOk`'s); an operation that only reads under the lock takes any. -/
 def authWRxB (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF) (b : Bool)
-    (sc : AuthState) (be : AuthBackend) (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
-  iprop((aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb (BL := BL)) ∗
+    (sc : AuthState) (be : AuthBackend) (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True))
+    (RbA : AuthState → AuthWr → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop((aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb (RbA := RbA) (BL := BL)) ∗
     T ∗ flagAt st M b ∗ enabledVerdict M b ∗ cacheAt st M sc ∗ authSnap M sc)
 
-/-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **`authWRxB` with only the backend's `GetUser`**
-(`authGetUserOk`): what `Authenticate` reads of the write resource (`Authenticate.specTB`), so that its
-caller needs no write contract (the server's apply thread, whose write contract is under the admin gate). -/
+/-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **`authWRxB` with only the backend's read
+transactions** (`authGetUserOk`: `GetUser`, `GetRole`, `GetAllUsers`): what `Authenticate` (`Authenticate.specTB`) and the
+queries `UserGet`, `RoleGet` and `UserList` read of the write resource, so that their caller needs no write contract
+(the server's apply thread, whose write contract is under the admin gate). -/
 def authWRxU (st : Loc) (M : AuthMode) (T : IProp GF) (b : Bool) (sc : AuthState) (be : AuthBackend) : IProp GF :=
   iprop((aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authGetUserOk be M T) ∗
     T ∗ flagAt st M b ∗ enabledVerdict M b ∗ cacheAt st M sc ∗ authSnap M sc)
@@ -589,13 +592,15 @@ reader slot (`enabledRd`), given back; its error is one of the package's (`ErrAu
 reads the latest state's, `b0`; `authenticated` says only that some recorded state is enabled.) (D67, 2026-12-13) With
 the no-write continuation: the caller's `Pre` alone, given back (no hook run, no close: ledger, "D67 4b+3c: the mode
 is the request restriction `au`"). (zeldovich-4, codex-1 #92 7688440732) Over `authWRxU`: of the backend's
-contract only `GetUser` (`authGetUserOk`), so that the apply thread's `Authenticate` needs no write contract. -/
+contract only `GetUser` (`authGetUserOk`), so that the apply thread's `Authenticate` needs no write contract.
+Every stored user's name is a bbolt key (`userKeysOk`; landing B1 of #91, 2026-12-23), as in `spec`. -/
 abbrev auth.authStore.Authenticate.specTB : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (T : IProp GF)
     (hs : List AuthState) (Pre : IProp GF) (ctx : GoInterface) (username password : GoString)
     (b0 : Bool) (sc0 : AuthState) (be : AuthBackend),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      enabledRd st M ∗ authOwn M hs ∗ authWRxU st M T b0 sc0 be ∗ Pre ∗ authnCtx M ctx username }}
+      enabledRd st M ∗ authOwn M hs ∗ authWRxU st M T b0 sc0 be ∗ Pre ∗ authnCtx M ctx username ∗
+      ⌜userKeysOk M hs⌝ }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"Authenticate"))
       (Val #ctx)) (Val #username)) (Val #password))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); Pre ∗ enabledRd st M ∗

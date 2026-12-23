@@ -8,13 +8,13 @@
 Clientset__AppsV1:
 Clientset__CoreV1:
 FormatUint:
-GroupResource__String_ptr:
+GroupResource__String:
 Int63n:
-NewAlreadyExists: GroupResource__String_ptr
+NewAlreadyExists: GroupResource__String
 NewBadRequest:
-NewNotFound: GroupResource__String_ptr
+NewNotFound: GroupResource__String
 # (prove-k8s2, 2026-11-21) over its body: Perennial's Sprintf formats its %v of an error
-NewConflict: GroupResource__String_ptr
+NewConflict: GroupResource__String
 NewResourceExpired:
 NewTimeoutError:
 Now: =_root_.Perennial.time.wp_Now

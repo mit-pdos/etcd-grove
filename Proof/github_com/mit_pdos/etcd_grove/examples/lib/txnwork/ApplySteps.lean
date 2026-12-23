@@ -79,11 +79,11 @@ theorem not_txnKeepW (m : InM) (h : GenIn m) : ¬ txnKeepW m := by
   rintro ⟨hk, -, -, hp⟩
   exact hp (genIn_plainK m (genIn_chk m h hk).1)
 
-theorem genIn_workIn (m : InM) (h : GenIn m) : WorkIn m := h.1.2.2.2.2.2.1
+theorem genIn_workIn (m : InM) (h : GenIn m) : WorkIn m := h.2.2.2.2.2.1
 
 theorem genIn_kinds (m : InM) (h : GenIn m) :
     m.kind = W64 0 ∨ m.kind = W64 1 ∨ m.kind = W64 2 ∨ m.kind = W64 3 :=
-  ign_cases m.kind ⟨h.1.1, h.1.2.1⟩
+  ign_cases m.kind ⟨h.1, h.2.1⟩
 
 theorem isWriteL_k0 (m : InM) (hk : m.kind = W64 0) : isWriteL m = false := by
   have e1 : decide (m.kind = W64 1) = false := by rw [hk]; decide
@@ -979,7 +979,7 @@ theorem callUpd_write (γk : KVNames) (m : InM) (Q : KVState → IProp GF) (hg :
 /-- A read's persistent update is `call`'s. -/
 theorem callUpd_read (γk : KVNames) (m : InM) (Q : KVState → IProp GF)
     (hrd : m.kind = W64 0 ∨
-      (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnSerializable (txW m) = false)) :
+      (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnServedLocally (txW m) = false)) :
     kvReadAu γk Q ⊢ callUpdM γk m Q := by
   unfold kvReadAu kvAu callUpdM
   rcases hrd with hk | ⟨hk, hro, hser⟩
@@ -1031,7 +1031,7 @@ theorem callUpd_ref (γk : KVNames) (m : InM) (Q : KVState → IProp GF) (hs : s
 /-- A read's result is its persistent `Q`. -/
 theorem callRes_read (m : InM) (Q : KVState → IProp GF) (σ : KVState)
     (hrd : m.kind = W64 0 ∨
-      (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnSerializable (txW m) = false)) :
+      (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnServedLocally (txW m) = false)) :
     callResM (GF := GF) m Q σ ⊢ □ Q σ := by
   unfold callResM
   rcases hrd with hk | ⟨hk, hro, hser⟩
@@ -1056,7 +1056,7 @@ theorem callRes_write (m : InM) (Q : KVState → IProp GF) (σ : KVState) (hg : 
 
 /-- A refused transaction's call, given `Q` false, cannot have fired an update. -/
 theorem callRes_false (m : InM) (σ : KVState) (hs : staticRef m)
-    (hser : txn.txnSerializable (txW m) = false) :
+    (hser : txn.txnServedLocally (txW m) = false) :
     callResM (GF := GF) m (fun _ => iprop(False)) σ ⊢ False := by
   unfold callResM
   rw [if_neg (by rw [hs.1]; decide), if_neg (by rw [hs.1]; decide)]

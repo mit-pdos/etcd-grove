@@ -3,9 +3,9 @@
 
 **Users.** `peer.stop`, `remote.stop`.
 
-**Proof sketch.** `close(stopc)` (the stop right), `wg.Wait()`. `types.ID`'s `String()` on an addressable `ID` (log fields, headers) is 1c's `Types.ID.String_ptr.spec` (Goose's pointer receiver).
+**Proof sketch.** `close(stopc)` (the stop right), `wg.Wait()`. `types.ID`'s `String()` on an `ID` (log fields, headers) is 1c's `Types.ID.String.spec`.
 
-**Changes.** Restated over the new vocabulary (was over `specs-ref`'s `TransportState`/`TransportInv` records, `NetNames`, `netBundle`); same behaviour. verify-round (second pass): the sketch cites `Types.ID.String_ptr.spec`.
+**Changes.** Restated over the new vocabulary (was over `specs-ref`'s `TransportState`/`TransportInv` records, `NetNames`, `netBundle`); same behaviour. verify-round (second pass): the sketch cites `Types.ID.String.spec`.
 
 **Margin.** None.
 -/

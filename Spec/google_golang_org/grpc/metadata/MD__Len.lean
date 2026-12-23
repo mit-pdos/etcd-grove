@@ -26,12 +26,12 @@ variable [sem : go.Semantics]
 /-- `l.Len()` (`l` a `*MD`, at any fraction, holding `md`): the number of `md`'s entries, `0` for a
 `nil` `md`. -/
 abbrev metadata.MD.Len.spec : Prop :=
-  ∀ (l : Loc) (dl : DFrac) (md : GoMap) (m : GMap GoString GoSlice) (dq : DFrac),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata ∗ l ↦{dl} md ∗
+  ∀ (md : GoMap) (m : GMap GoString GoSlice) (dq : DFrac),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata ∗
       (⌜md = map.nil ∧ m = ∅⌝ ∨ md ↦${dq} m) }}
-    (App (Val (l @!! go.GoType.PointerType google_golang_org.grpc.metadata.MD.ty @!! go!"Len"))
+    (App (Val (md @!! google_golang_org.grpc.metadata.MD.ty @!! go!"Len"))
       (Val #()))
-  {{ RET #(W64 (GMap.size m)); l ↦{dl} md ∗ (⌜md = map.nil ∧ m = ∅⌝ ∨ md ↦${dq} m) }}
+  {{ RET #(W64 (GMap.size m)); (⌜md = map.nil ∧ m = ∅⌝ ∨ md ↦${dq} m) }}
 
 end spec
 

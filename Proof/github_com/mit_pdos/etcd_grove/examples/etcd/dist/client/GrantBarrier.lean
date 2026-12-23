@@ -13,6 +13,7 @@ public import Spec.context.WithTimeoutBackground
 public import Spec.context.ErrAny
 public import Proof.go_etcd_io.etcd.client.v3.TimeoutCtx
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 
 @[expose] public section
 
@@ -71,7 +72,7 @@ theorem leaseGrant.wp_proofBarrier
     (view.etcdSvc_leaseGrant_live Γ mid hauth hlm) $$ Hlc
   icases view.outMD_of_ctxOk ctx cd $$ Hctx with ⟨%om, #Hom⟩
   wp_apply (wp_Grant lp conn [ep]
-      (GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+      (GrpcSpec.md (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse)
         (etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv))
       (fun m => grantPast (Γ.ls mid) Γ.kv P m.id) ctx om cd ttl) $$ [$Hlt]
     as %resp %err ⟨Hlt, Hres⟩

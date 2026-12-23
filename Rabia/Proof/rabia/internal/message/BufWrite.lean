@@ -59,7 +59,12 @@ theorem BufWrite.wp_proof (wp_Write : EtcdGrove.bufio.Writer.Write.spec (GF := G
     have h1 : sint.Z sl.len = (bs.length : Int) := by rw [Hlen.1]; exact (Int.toNat_of_nonneg Hlen.2).symm
     rw [h1]; simp [W32]; omega
   have hfr := u32Le_frame bs _ hn
-  wp_apply encoding.binary.wp_LittleEndian_PutUint32 lb (List.replicate 4 (zero_val w8)) [] _ (by simp) $$ [Hlb] as Hlb
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+  icases Hinit with ⟨#Hle, -⟩
+  wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint32 _ lb (List.replicate 4 (zero_val w8)) [] _ (by simp) $$ [Hlb] as Hlb
   · simp only [List.append_nil]; iexact Hlb
   ihave #Hpc := EtcdGrove.io.streamWriterOk_prefixClosed wi J Q Ew $$ Hwr
   ihave #HQ1 := Q_of_prefix Q (sent ++ pend ++ u32Le (W32 (sint.Z sl.len))) _

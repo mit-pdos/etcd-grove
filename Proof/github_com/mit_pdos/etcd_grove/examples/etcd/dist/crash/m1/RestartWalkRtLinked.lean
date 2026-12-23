@@ -99,11 +99,11 @@ theorem coreSelRt [HasExt reflectExt] (L : GooseLocalGS etcdDistGF) :
     NewServer.specRCoreSelRt (GF := etcdDistGF) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   exact NewServer.wp_proofRCoreSelRt zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
-    v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr
+    v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String
     srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice
     idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With
     membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout
-    EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_onP
+    EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_onP
     srv_uber_kit_on mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds
     mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law
     mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_openM_law_holds
@@ -328,7 +328,7 @@ theorem hypsSelRtW [HasExt reflectExt] (a : Inputs) (hKS : a.seams = seams G π 
     (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hf : newServerFresh.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i)
-    (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i)
+    (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i (wt := false))
     (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
     ImgR.Hyps (member c d bl i (pinInputs a)) c d bl i where
   specs := specs c d bl i (pinInputs a) h

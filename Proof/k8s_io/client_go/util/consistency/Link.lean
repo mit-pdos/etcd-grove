@@ -26,7 +26,7 @@ public import Proof.k8s_io.client_go.util.consistency.ownerRecord__WroteAt
 public import Proof.k8s_io.apimachinery.pkg.util.resourceversion.CompareResourceVersion
 public import Proof.k8s_io.apimachinery.pkg.util.resourceversion.isDigit
 public import Proof.k8s_io.apimachinery.pkg.util.resourceversion.isWellFormed
-public import Proof.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String_ptr
+public import Proof.k8s_io.apimachinery.pkg.runtime.schema.GroupResource__String
 public import Perennial.Proof.strings.Link
 
 @[expose] public section
@@ -57,13 +57,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.client_go.util.consistency.Assumptions]
 
-theorem schema.GroupResource.wp_String_ptr :
-    EtcdGrove.schema.GroupResource.String_ptr.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.schema.GroupResource.String_ptr.wp_proof
+theorem schema.GroupResource.wp_String :
+    EtcdGrove.schema.GroupResource.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.schema.GroupResource.String.wp_proof
 
-theorem ConsistencyError.wp_Error :
+theorem ConsistencyError.wp_Error [HasExt reflectExt] :
     EtcdGrove.consistency.ConsistencyError.Error.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.consistency.ConsistencyError.Error.wp_proof schema.GroupResource.wp_String_ptr
+  EtcdGrove.consistency.ConsistencyError.Error.wp_proof schema.GroupResource.wp_String
 
 theorem wp_newConsistencyStore :
     EtcdGrove.consistency.newConsistencyStore.spec (GF := GF) (hG := hG) :=
@@ -99,7 +99,7 @@ theorem resourceversion.wp_CompareResourceVersion :
 
 theorem ownerRecord.wp_EnsureReady :
     EtcdGrove.consistency.ownerRecord.EnsureReady.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.consistency.ownerRecord.EnsureReady.wp_proof resourceversion.wp_CompareResourceVersion schema.GroupResource.wp_String_ptr
+  EtcdGrove.consistency.ownerRecord.EnsureReady.wp_proof resourceversion.wp_CompareResourceVersion schema.GroupResource.wp_String
 
 theorem consistencyStore.wp_EnsureReady :
     EtcdGrove.consistency.consistencyStore.EnsureReady.spec (GF := GF) (hG := hG) :=

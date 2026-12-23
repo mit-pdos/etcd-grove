@@ -10,7 +10,6 @@ public import QuePaxa.Proof.raxos.Proxy.Defs
 public import QuePaxa.Proof.raxos.Hyp
 public import Perennial.Proof.time.Link
 public import Perennial.Proof.time.Results
-public import QuePaxa.Proof.raxos.Hyp
 
 @[expose] public section
 

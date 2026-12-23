@@ -1,6 +1,6 @@
 /-
-`binary.bigEndian.PutUint64` through the global `BigEndian`: Perennial's
-`encoding.binary.wp_BigEndian_PutUint64` (the big-endian encoding is the little-endian one
+`binary.bigEndian.PutUint64`: Perennial's
+`encoding.binary.wp_bigEndian_PutUint64` (the big-endian encoding is the little-endian one
 reversed, as `u64Be`/`beToU64`).
 -/
 module
@@ -25,7 +25,7 @@ variable [sem : go.Semantics]
 variable [package_sem : encoding.binary.Assumptions]
 
 theorem binary.bigEndian.PutUint64.wp_proof : binary.bigEndian.PutUint64.spec (GF := GF) (hG := hG) :=
-  fun b space rem v hl => encoding.binary.wp_BigEndian_PutUint64 b space rem v hl
+  fun be b space rem v hl => encoding.binary.wp_bigEndian_PutUint64 be b space rem v hl
 
 end proof
 

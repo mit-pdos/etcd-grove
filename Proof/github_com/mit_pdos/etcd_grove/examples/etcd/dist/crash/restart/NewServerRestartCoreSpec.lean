@@ -19,7 +19,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerStocks
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestMemId
 public import Spec.github_com.prometheus.client_golang.prometheus.GaugeVec__With
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.URLs__StringSlice
 public import Spec.go_etcd_io.etcd.pkg.v3.idutil.NewGenerator
 public import Spec.go_etcd_io.etcd.pkg.v3.notify.NewNotifier
@@ -67,7 +67,7 @@ public import Spec.go_uber_org.zap.Logger__Error
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.math.Ceil
-public import Spec.time.Duration__Seconds_ptr
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.go_etcd_io.etcd.server.v3.storage.BackendHooks__OnPreCommitUnsafe
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__UnsafeSave
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafePut
@@ -187,7 +187,7 @@ abbrev NewServer.specRCore : Prop :=
     (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) →
   netDirOk dir →
   peerURLsDir dir id U.peer →
-  etcdURLsFit U.peer → etcdURLsFit U.client →
+  etcdURLsFit U.peer → etcdURLsFit U.client → cfg.Name'.length < 2 ^ 20 →
   raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
   -- (no-mode N3 m5a) the auth store's token configuration, as `NewServer.specGAt`'s with auth on (every server
   -- runs the auth applier); `time.Duration(cfg.TokenTTL) * time.Second`
@@ -262,7 +262,7 @@ abbrev NewServer.specRCore : Prop :=
           -- the built part at the crash-aware start mode, the loop's WAL share in keep mode
           srvBuiltRCL (some (K.modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
-              (srvTrStopK γk))
+              (srvTrStopK γk) true)
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N (rnWalTokLK γrn (srvRAddr srv)) ∗
           srvServeBuilt srv E cfg ∗
           srvSVRes srv E ∗
@@ -313,7 +313,7 @@ abbrev NewServer.specRCoreSel : Prop :=
     (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) →
   netDirOk dir →
   peerURLsDir dir id U.peer →
-  etcdURLsFit U.peer → etcdURLsFit U.client →
+  etcdURLsFit U.peer → etcdURLsFit U.client → cfg.Name'.length < 2 ^ 20 →
   raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
   cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
   lease.bootCfg (GF := GF) ρ.rd.kv.lm m false →
@@ -382,7 +382,7 @@ abbrev NewServer.specRCoreSel : Prop :=
           srvWatchBuilt srv E ∗
           srvBuiltRCL (some ((K.withTickets (tickets γA)).modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
-              (srvTrStopK γk))
+              (srvTrStopK γk) true)
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N (rnWalTokLK γrn (srvRAddr srv))
             (etcd_dist.Skel.writerLink (srvLink γ ρ.lw) ρ.rd γ.boot.length γil)
             (srvPr ρ.rd γ.boot.length γA.ph.ls)

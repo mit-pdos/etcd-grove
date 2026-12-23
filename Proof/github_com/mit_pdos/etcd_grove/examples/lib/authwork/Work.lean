@@ -319,7 +319,7 @@ theorem Work.wp_proof
     $$ [Htsl Hop1 Hop2]
   · iframe #
   (try wp_auto)
-  wp_apply (h_client_Txn_on cl api conn _ ci cd) as %tv ⟨%tp, %Htv, Hobj, #Hkt⟩
+  wp_apply (h_client_Txn_on api conn _ ci cd) as %tv ⟨%tp, %Htv, Hobj, #Hkt⟩
   · iframe #
   subst Htv
   (try wp_auto)
@@ -414,7 +414,7 @@ theorem Work.wp_proof
     $$ [Htsl Hop1 Hop2]
   · iframe #
   (try wp_auto)
-  wp_apply (h_client_Txn_on cl api conn _ ci cd) as %tv ⟨%tp, %Htv, Hobj, #Hkt⟩
+  wp_apply (h_client_Txn_on api conn _ ci cd) as %tv ⟨%tp, %Htv, Hobj, #Hkt⟩
   · iframe #
   subst Htv
   (try wp_auto)
@@ -505,7 +505,7 @@ theorem Work.wp_proof
   ihave #Hcmps := cmpsAt_one (GF := GF) _ cc _ $$ [Hcsl Hcc]
   · iframe #
   (try wp_auto)
-  wp_apply (h_client_Txn_on cl api conn _ ci cd) as %tv ⟨%tp, %Htv, Hobj, #Hkt⟩
+  wp_apply (h_client_Txn_on api conn _ ci cd) as %tv ⟨%tp, %Htv, Hobj, #Hkt⟩
   · iframe #
   subst Htv
   (try wp_auto)
@@ -594,7 +594,7 @@ theorem Work.wp_proof
   iintro %sl ⟨Hsl, -⟩
   ipersist Hsl
   (try wp_auto)
-  wp_apply (h_client_Txn_on cl api conn _ ci cd) as %tv ⟨%tp, %Htv, Hobj, #Hkt⟩
+  wp_apply (h_client_Txn_on api conn _ ci cd) as %tv ⟨%tp, %Htv, Hobj, #Hkt⟩
   · iframe #
   subst Htv
   (try wp_auto)

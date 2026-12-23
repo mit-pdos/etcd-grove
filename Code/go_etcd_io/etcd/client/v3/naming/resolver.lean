@@ -9,6 +9,7 @@ public import Code.google_golang_org.grpc.resolver
 public import Code.google_golang_org.grpc.status
 public import Code.go_etcd_io.etcd.client.v3
 public import Code.go_etcd_io.etcd.client.v3.naming.endpoints
+public import Code.net.url
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -537,6 +538,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_status_Assumption : _root_.Perennial.google_golang_org.grpc.status.Assumptions
   import_clientv3_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions
   import_endpoints_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.naming.endpoints.Assumptions
+  import_url_Assumption : _root_.Perennial.net.url.Assumptions
 
 attribute [instance] Assumptions.builder_instance
   Assumptions.resolver_instance
@@ -550,6 +552,7 @@ attribute [instance] Assumptions.builder_instance
   Assumptions.import_status_Assumption
   Assumptions.import_clientv3_Assumption
   Assumptions.import_endpoints_Assumption
+  Assumptions.import_url_Assumption
 
 end go_etcd_io.etcd.client.v3.naming.resolver
 

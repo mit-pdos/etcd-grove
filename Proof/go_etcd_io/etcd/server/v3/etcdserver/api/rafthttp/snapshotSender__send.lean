@@ -29,7 +29,7 @@ public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__Wi
 public import Spec.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
 public import Spec.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
 public import Spec.errors.Is
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee

@@ -126,44 +126,8 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   -- expired: `_, err := s.raftRequest(ctx, &pb.InternalRaftRequest{LeaseRevoke: ..., LeaseRevokeClaim: claim})`,
   -- using the nonzero claim and proof that the lease expired. The stamped header may still be refused.
   (try wp_auto)
-  ihave ⟨Hv0, %Hv0nn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$v0»
-  iStructNamedSuffix Hv0 "A"
-  ipersist IDA
-  ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
-  iStructNamed Hirr
-  ipersist ID
-  ipersist Range
-  ipersist Put
-  ipersist DeleteRange
-  ipersist Txn
-  ipersist Compaction
-  ipersist LeaseGrant
-  ipersist LeaseRevoke
-  ipersist Alarm
-  ipersist LeaseCheckpoint
-  ipersist LeaseRevokeClaim
-  ipersist LeasePrimary
-  ipersist AuthEnable
-  ipersist AuthDisable
-  ipersist AuthStatus
-  ipersist Authenticate
-  ipersist AuthUserAdd
-  ipersist AuthUserDelete
-  ipersist AuthUserGet
-  ipersist AuthUserChangePassword
-  ipersist AuthUserGrantRole
-  ipersist AuthUserRevokeRole
-  ipersist AuthUserList
-  ipersist AuthRoleList
-  ipersist AuthRoleAdd
-  ipersist AuthRoleDelete
-  ipersist AuthRoleGet
-  ipersist AuthRoleGrantPermission
-  ipersist AuthRoleRevokePermission
-  ipersist ClusterVersionSet
-  ipersist ClusterMemberAttrSet
-  ipersist DowngradeInfoSet
-  ipersist DowngradeVersionTest
+  imod EtcdPb.leaseRevokeReq_freeze_lit _ _ ⊤ $$ [«$v0»] with #HrF
+  · iframe «$v0»; ipureintro; rfl
   let rq : apply.IRRModel := { irrLeaseRevoke lid with leaseRevokeClaim := claim }
   have Hk : apply.dispatchKind rq = .leaseRevoke := by
     simp [rq, irrLeaseRevoke, apply.dispatchKind, apply.irrEmpty]
@@ -175,28 +139,26 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
     have hput : apply.putOk log ∧ (mvcc.stateAfter log).length ≤ 2 ^ 62 := by
       unfold rqSmall at hs; rw [Hk] at hs; exact hs
     exact (apply.rqOk_leaseRevoke _ _ _ Hk).2 ⟨hlm, Hrk, hput.1, hput.2⟩
-  ipersist unknownFields
-  ihave #Hpu0 := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
-  ipersist unknownFieldsA
-  ihave #HpuA := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest _ _ rfl $$ unknownFieldsA
-  ihave #HirrNo : irrNoHdrIs «$a1_ptr» rq $$ []
-  · iunfold irrNoHdrIs
-    isplitr
-    · simp only [rq, irrLeaseRevoke, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leaseRevokeIs]
-      isplitr
-      · ipureintro; exact Hirrn
-      isplitr
-      · have h0 : (W64 0 : w64) = 0 := by decide
-        rw [h0]; iexact ID
-      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)) | iexact LeaseRevokeClaim)
-      iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)
-    -- every `unknownFields` (F1's fix): the request's own, then each field's
-    iunfold apply.irrUfNoHdrIs
-    simp only [rq, irrLeaseRevoke, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leaseRevokeIs]
-    isplitr
-    · iexact Hpu0
-    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)) | iexact LeaseRevokeClaim)
-    iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)
+  ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with leaseRevoke := some ⟨lid, []⟩, leaseRevokeClaim := claim } _ rq
+    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl (by
+      -- two numbers: at most 11 and 12 bytes, and the sub-message's tag and length
+      have h1 : varintSize (uint.nat lid) ≤ 9 + 1 :=
+        varintSize_le_of_lt128 9 _ (Nat.lt_of_lt_of_le (BitVec.isLt lid) (by decide))
+      have h2 : varintSize (uint.nat claim) ≤ 9 + 1 :=
+        varintSize_le_of_lt128 9 _ (Nat.lt_of_lt_of_le (BitVec.isLt claim) (by decide))
+      have h3 : EtcdPb.leaseRevokeReqSize ⟨lid, []⟩ < 2 ^ 10 := by
+        unfold EtcdPb.leaseRevokeReqSize; simp only [List.length_nil]; split <;> omega
+      have h4 := EtcdPb.varintSize_le_nine (Nat.lt_trans h3 (by decide))
+      unfold EtcdPb.irrSizeOk EtcdPb.irrHdrRoom EtcdPb.irrSize
+      simp only [EtcdPb.irrEmpty, Option.map_none, Option.map_some, EtcdPb.optLenSizeT, List.length_nil,
+        EtcdPb.varSize, ite_true]
+      dsimp only [EtcdPb.irrWLeaseRevoke, Option.map]
+      split <;> omega) $$ [«$a1»]
+  · iframe «$a1»
+    isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+    simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
+    repeat (isplitr; · first | (ipureintro; trivial) | (iExactEq HrF; rfl))
+    first | (ipureintro; trivial) | (iExactEq HrF; rfl)
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HF0
   ihave #HF : srvApi.kvLogLb E.γs [] $$ []
   · iunfold srvApi.kvLogLb; iexact HF0
@@ -245,9 +207,10 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
     iframe Hlc2 HGe
   wp_apply hRR ctx cd tok «$a1_ptr» rq (fun _ _ => iprop(True)) iprop(True) [] rfl
       (apply.irrDepthOk_of_txnW_none rfl)
-      $$ [Hltr HRD Hc Hctx Hlib Htk Hspan Hst Header Hev Hupdate] as %resp %err ⟨Hltr, HRD, Hres⟩
+      $$ [Hltr HRD Hc Hctx Hlib Htk Hspan Hst Hirr Hev Hupdate] as %resp %err ⟨Hltr, HRD, Hres⟩
   · iframe # Hltr HRD Hc Hctx Hlib Htk Hspan Hst
-    isplitl [Hev Hupdate]
+    isplitl [Hirr]
+    · iexact Hirr
     · isplit
       · itrivial
       iunfold reqPropOkMC
@@ -260,7 +223,6 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
       have heq : lid = target := Option.some.inj ht
       subst target
       iapply Hupdate $$ %hon
-    iexists _; iexact Header
   (try wp_auto)
   icases Hres with (⟨%Herr, -⟩ | ⟨%Hre, #HaE, -⟩)
   · iapply HΦ

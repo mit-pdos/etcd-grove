@@ -127,9 +127,6 @@ theorem shared.Copyall.wp_proof (I : FLImpl (GF := GF)) (hF : I.FreePageIdsSpec)
   have Hys' := sort_post_eq Hp' Hsorted
   subst Hys'
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (hF fl.free) $$ [Hown] as %r ⟨Hr, Hback⟩
   · iframe
   have Hyl : (sortPgids (keys.flatMap (fun t => (fl.pendingOf t).ids))).length =

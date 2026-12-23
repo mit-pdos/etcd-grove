@@ -67,7 +67,7 @@ theorem range_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
               (⌜ρ.kv.au = true⌝ → rangeAuthed (srvTLSId s) E γr c na tok o)) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗
             srvRdCall s E γr c ∗ idCred ρ.ids 1 ∗ srvLeadTimeReader s ∗
-            rangeErrDesc E γr c F o (rangeDepQM ρ.kv.au γr.kv d) err)) ∗
+            rangeErrDesc E γr c F o (rangeDepQM ρ.kv.au γr.kv d) (fun _ => iprop(True)) err)) ∗
         errNR err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #HrC, Hdep, %Hpre, #HtokC, #Hpin, #Hcca⟩ HΦ
   ihave #HKV := raftKV_of_serverNR EtcdServer.wp_Put EtcdServer.wp_DeleteRange EtcdServer.wp_Range
@@ -119,8 +119,13 @@ theorem range_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     · iPkgInit
     ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
     · iPkgInit
-    ihave #Hgo' := grpcErrOut_mono _ rangeErrMsgOk (fun m h => h.1) e err _ $$ Hgo
-    iapply rangeErrDesc_of_grpcErrOut _ _ _ _ _ _ e err Hne $$ Pv Pm Pa Pe HrO Hgo'
+    ihave #Hgo' := grpcErrOut_mono _ rangeMsgOk (fun m h => h.1) e err _ $$ Hgo
+    ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+    · iPkgInit
+    iapply rangeErrDesc_mono _ _ _ _ _ _ (permDescOf e)
+    isplitl []
+    · iintro !> %m -; itrivial
+    iapply rangeErrDesc_of_grpcErrOut _ _ _ _ _ _ e err Hne $$ Pc Pm Pa Pe HrO Hgo'
 
 end endToEnd
 
@@ -217,11 +222,20 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
     icases Hco with ⟨%Hrnil, #Hev⟩
+    ihave #Hev0 := Hev
     iunfold txn.errVarIs at Hev
     icases Hev with ⟨%e', -, %He'⟩
     imodintro
-    ihave HΨa := HΨc $$ %(by simp)
-    ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨa HSe
+    ihave #HΨa := HΨc $$ %(by simp)
+    ihave #Prt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
+    · iPkgInit
+    ihave #Hdesc := v3rpc.checkErr_descIs e err $$ Prt Hev0
+    ihave Hed : iprop(handlerErrOut Ψe err) $$ []
+    · unfold handlerErrOut
+      iexists e.desc
+      iframe Hdesc
+      iintro -
+      iapply HΨa $$ %_ %(v3rpc.checkErr_descNever e)
     iapply HΨ $$ %_ %_ %(Or.inr Hrnil)
     iframe Hed HSe Hnr
     isplitl [Hlt Hcr]
@@ -291,21 +305,22 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         exact ⟨Hlog.2.1, Hlog.2.2.1, rfl, rfl, rfl, Hx.1, rfl, Hsel, Hlog.2.2.2.2⟩
     · ihave #Hcore := srvKVCoreM_of_readM ρ.kv.au s E γr $$ Hsrd
       iunfold rangeErrDesc at HrD
-      icases HrD with ⟨%md, #Hmd, Hfu, Hcp, %Hkv⟩
+      icases HrD with ⟨%md', #Hmd', Hfu, Hcp, %Hkv, #Wm⟩
       imod rangeErrReply_of_errAt ρ.kv.au E γr c F o d Q _ _ Hdd hEon $$ Hcore Hfu with Hfu
       imod rangeErrReply_of_errAt ρ.kv.au E γr c F o d Q _ _ Hdd hEon $$ Hcore Hcp with Hcp
       imodintro
       ihave Hed : iprop(handlerErrOut Ψe err) $$ [HΨr Hfu Hcp]
       · unfold handlerErrOut
-        iexists md
-        iframe Hmd
+        iexists md'
+        iframe Hmd'
         iintro %Hm
-        -- (#101 item 6) the denial's or a refusal's description: no information
-        by_cases hnew : md ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs
+        -- (#101 item 6) the denial's or a refusal's description, with what it says (`v3rpc.rangeRefusedD`)
+        by_cases hnew : md' ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs
         · have hall : ∀ x ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs,
               x ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ x ≠ go_etcd_io.etcd.cache.v3.compactedDesc ∧
                 x ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs := by decide
-          iapply HΨo $$ %md %(hall md hnew).1 %(hall md hnew).2.1 %(hall md hnew).2.2
+          iapply HΨo $$ %md' %(hall md' hnew).1 %(hall md' hnew).2.1 %(hall md' hnew).2.2
+          iintro %ha; rw [hau] at ha; cases ha
         have hm := handlerDescs_cases Hm.2 hnew
         rcases hm with hm | hm | hm | hm | hm | hm
         rotate_left 2
@@ -382,7 +397,7 @@ theorem etcd_rangeMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : 
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodNRMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.RangeRequest) -∗
       (pbRangeRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbRangeRequest]; iexact Hl
@@ -396,7 +411,7 @@ theorem etcd_rangeMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : 
     go!"/etcdserverpb.KV/Range" (by decide) pbRangeRequest pbRangeResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -488,12 +503,14 @@ theorem etcd_rangeRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   iexact Hmr'
 
 /-- **`etcd_rangeRunNRM` at the view spec** (`etcd_kvRunOksV`'s `Range` conjunct, at
-`grpcRunNRMd`): at KV names `γk` of the same KV as the member's read names, the receipts bounded. -/
+`grpcRunNRMd`): at KV names `γk` of the same KV as the member's read names, the receipts bounded. (#102 item 9,
+2026-12-22) At any floor `fl` the member keeps (`rangeFloorOk`), which the caller's `fl n` is turned into a lower
+bound of the store's log at, before the handler runs. -/
 theorem etcd_rangeRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
-    (cid mid n : w64) (il im iu : GoFunc) (γk : KVNames) (hau : ρ.kv.au = false)
+    (cid mid n : w64) (il im iu : GoFunc) (γk : KVNames) (fl : Nat → IProp GF) (hau : ρ.kv.au = false)
     (hk : kvSame γr.kv γk) (hrb : receiptBound GF ≤ 2 ^ 62) (HL : srvLevels (GF := GF)) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+    rangeFloorOk E fl ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
         srvAuthLb s E ∗
@@ -508,15 +525,42 @@ theorem etcd_rangeRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
       □ grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
-          [il, im, iu] (etcdRangeSpecV (GF := GF) γk) := by
-  have hR : ∀ md o Φ Ψe, etcdRangeSpecV (GF := GF) γk md o Φ Ψe ⊢
-      |==> etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid md o Φ Ψe := by
-    exact etcdRangeSpecV_M ρ.kv.au (srvTLSId s) E γr cid mid γk hk hrb
-  iintro H
+          [il, im, iu] (etcdRangeSpecVF (GF := GF) γk fl) := by
+  iintro ⟨#Hfl, H⟩
   ihave #Hm := etcd_rangeRunNRM p q s E ρ γr wl cid mid n il im iu hau HL $$ H
   imodintro
-  iapply (grpcRunNRMd_mono_upd (Req := pbRangeRequest) (Rep := pbRangeResponse) _ _ _ _ _ hR)
-  iexact Hm
+  unfold grpcRunNRMd
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, Hctx, Hrc, Hd, Hch, HSpec⟩ HΨ
+  iunfold grpcSpecAt at HSpec
+  icases HSpec with ⟨%md, #Hmd, Hspec⟩
+  ihave ⟨%k, Hk, Hspec⟩ : iprop(∃ n : Nat, (⌜n = 0⌝ ∨ fl n) ∗ etcdRangeSpecV γk md m
+      (fun r => iprop(⌜(n : Int) ≤ sint.Z r.hdr.revision + 1⌝ -∗ Φ r)) Ψe) $$ [Hspec]
+  · iExactEq Hspec; rfl
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  ihave Hk : iprop(|={⊤}=> notCrashed ∗ ∃ F : mvcc.Log, ⌜k ≤ F.length⌝ ∗ srvApi.kvLogLb E.γs F) $$ [Hk Hnc]
+  · icases Hk with (%hk0 | Hk)
+    · imod (srvStart_free (GF := GF) E γr) with ⟨-, #HF⟩
+      imodintro; iframe Hnc
+      iexists []; iframe HF
+      ipureintro; rw [hk0]; exact Nat.zero_le _
+    · iunfold rangeFloorOk at Hfl
+      iapply Hfl $$ Hk Hnc
+  imod Hk with ⟨Hnc, %F, %hF, #HF⟩
+  imod (etcdRangeSpecV_MF ρ.kv.au (srvTLSId s) E γr cid mid γk hk hrb F md m Φ Ψe) $$ [Hspec] with Hspec
+  · iframe HF
+    iapply (etcdRangeSpecV_mono γk md m _ _ Ψe) $$ [] Hspec
+    iintro %r Hr %hr
+    iapply Hr
+    ipureintro; omega
+  imodintro
+  isplitl [Hnc]
+  · iexact Hnc
+  iapply Hm $$ %m %Φ %Ψe %ci %cd %dec %ui [HT Hlc Hctx Hrc Hd Hch Hspec] HΨ
+  iframe HT Hlc Hctx Hrc Hd Hch
+  iunfold grpcSpecAt
+  iexists md
+  iframe Hmd Hspec
 
 end proofs
 

@@ -32,7 +32,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Srv
 public import Proof.go_etcd_io.raft.v3.PbContent
 public import Spec.go_etcd_io.raft.v3.raftpb.HardState__GetCommit
 public import Spec.go_etcd_io.raft.v3.raftpb.HardState__GetTerm
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Uint64
 
@@ -606,7 +606,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLent
     (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG))
     (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
     (hCU : bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG))
-    (hIDStrP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStrP : types.ID.String.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
     (hGCh : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
@@ -691,13 +691,11 @@ theorem bootstrapWALFromSnapshot.wp_filesLent
   icases typedPointsto_not_null_dup _ _ _ $$ Hbw with ⟨Hbw, %Hbwnn⟩
   iStructNamedPrefix Hbw "W"
   (try wp_auto)
-  wp_apply (hIDStrP _ (DFrac.own 1) B.cid) $$ [MclusterID] as %s1 ⟨MclusterID, -⟩
-  · iframe MclusterID
+  wp_apply hIDStrP as %s1 -
   wp_apply hStr as %f1 -
   try (· iframe #)
   try wp_auto
-  wp_apply (hIDStrP _ (DFrac.own 1) id) $$ [MnodeID] as %s2 ⟨MnodeID, -⟩
-  · iframe MnodeID
+  wp_apply hIDStrP as %s2 -
   wp_apply hStr as %f2 -
   try (· iframe #)
   try wp_auto

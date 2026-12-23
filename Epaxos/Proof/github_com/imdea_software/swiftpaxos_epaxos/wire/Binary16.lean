@@ -1,5 +1,5 @@
 /-
-`encoding/binary`'s `(*littleEndian).PutUint16` / `Uint16` on the global `LittleEndian` (Perennial
+`encoding/binary`'s `littleEndian.PutUint16` / `Uint16`, called on the global `LittleEndian` (Perennial
 has the code but no spec; `state.Value`'s marshalers use them). Internal to the wire package.
 -/
 module
@@ -102,38 +102,6 @@ theorem littleEndian.Uint16.wp_proof (le : littleEndian) (b : GoSlice) (w0 w1 : 
   have h := toNat_or_shl (w0.setWidth 16) w1 8 (by simp; omega) (by omega)
   simp only [uint.Z]
   rw [h]; simp; omega
-
-/-- `(*littleEndian).PutUint16` on the global `LittleEndian`. -/
-theorem wp_LittleEndian_PutUint16 (b : GoSlice) (space rem : List w8) (v : w16)
-    (Hlen : space.length = 2) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ b ↦* (space ++ rem) }}
-      (App (App (Val ((globalAddr LittleEndian) @!! go.GoType.PointerType littleEndian.ty @!! go!"PutUint16"))
-        (Val #b)) (Val #v))
-    {{ RET #(); b ↦* (u16Le v ++ rem) }} := by
-  wp_start as Hb
-  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
-  · iPkgInit
-  ihave #Hinit := isInit_access $$ Hpkg
-  icases Hinit with ⟨#Hle, -⟩
-  wp_auto
-  wp_apply littleEndian.PutUint16.wp_proof _ b space rem v Hlen $$ [$Hb] as Hb
-  iapply HΦ $$ Hb
-
-/-- `(*littleEndian).Uint16` on the global `LittleEndian`. -/
-theorem wp_LittleEndian_Uint16 (b : GoSlice) (w0 w1 : w8) (rem : List w8) (dq : DFrac) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ b ↦*{dq} ([w0, w1] ++ rem) }}
-      (App (Val ((globalAddr LittleEndian) @!! go.GoType.PointerType littleEndian.ty @!! go!"Uint16"))
-        (Val #b))
-    {{ (r : w16), RET #r; ⌜uint.Z r = uint.Z w0 + 256 * uint.Z w1⌝ ∗ b ↦*{dq} ([w0, w1] ++ rem) }} := by
-  wp_start as Hb
-  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
-  · iPkgInit
-  ihave #Hinit := isInit_access $$ Hpkg
-  icases Hinit with ⟨#Hle, -⟩
-  wp_auto
-  wp_apply littleEndian.Uint16.wp_proof _ b w0 w1 rem dq $$ [$Hb] as %r ⟨%Hr, Hb⟩
-  iapply HΦ
-  iframe Hb; ipureintro; exact Hr
 
 end wps
 

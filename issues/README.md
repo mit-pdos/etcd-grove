@@ -42,8 +42,7 @@ blocks-proof: no
   panic, durability) for a workload and configuration such a test may use. Either the proof
   needed a fix on the goosed fork (the branches `etc/goose.py` pins, whose comments list the
   fixes), or no fix is there yet and the proof sidesteps the bug with a weaker spec of the code or
-  a premise excluding valid requests (the leasing KV's divergences, a workload premise like
-  `cutEarly`). `no` otherwise: liveness, performance and metrics; a precondition on an absurd
+  a premise excluding valid requests (the leasing KV's divergences, a workload premise). `no` otherwise: liveness, performance and metrics; a precondition on an absurd
   configuration; a precondition etcd and the documented uses meet; input only an untrusted or
   non-member peer sends; code outside the top-level results (bbolt's and Kubernetes' own proofs);
   a fix the fork carries that the proof does not need. The `## Proof` section says which (the

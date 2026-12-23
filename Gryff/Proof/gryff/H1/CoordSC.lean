@@ -7,6 +7,7 @@ loop over the sorted `ShortReads`, the empty `ShortWrites` loop).
 
 module
 
+public import Proof.AbstractBullets
 public import Gryff.Proof.gryff.H1.CoordSCDefs
 public import Gryff.GeneratedProof.gryff.examples.gryffnet
 public import Spec.cmp.Less
@@ -14,6 +15,10 @@ public import Perennial.Proof.slices.Link
 public import Gryff.Proof.gryff.Replica2.Specs
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -8% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

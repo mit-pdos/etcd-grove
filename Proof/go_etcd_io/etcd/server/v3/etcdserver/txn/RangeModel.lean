@@ -22,16 +22,11 @@ relates it to the client model's `rangeSel`/`rangeKvsOk` (`InvEtcd.lean`).
 * **Limited and assembled** (`srvTrunc`, `srvMore`, `respKv`): the first `limit`, `More` when
   more remained, values dropped if keys-only.
 
-**Where the server and the client model differ** (`srvRangeOk_rangeKvsOk`): (1) a fast keys-only
-response's key-values have lease `0` (`leaseZ`); (2) a sort by a target other than the key with
-no order (`SortOrder = NONE`: the server sorts ascending) and a positive limit (no revision
-filter) sorted only the first `limit + 1` keys of the range before the fork's fix (`b05777695`),
-since `rangeLimit` tested the request's raw order (`IsDefaultOrdering(target, NONE)` is true)
-while `sortRangeResults` tested the adjusted one (`cutEarly`, over `rangeLimitOfOld`): the
-response was not the first `limit` of the sorted range (`issues/etcd-range-sort-none-limit.md`).
-Both now test `rangeSortOrder(r)`, so a sorted range is read whole (`rangeLimitOf_sorted`); the
-premise `¬ cutEarly` stays until the specs drop it (ledger 2026-12-05, stage 2). Outside these,
-the response is `rangeKvsOk` of `rangeSel`.
+**Where the server and the client model differ** (`srvRangeOk_rangeKvsOk`): a fast keys-only
+response's key-values have lease `0` (`leaseZ`); otherwise the response is `rangeKvsOk` of
+`rangeSel`. `rangeLimit` and `sortRangeResults` test the same order, `rangeSortOrder(r)` (the fork's
+fix `b05777695`, `issues/etcd-range-sort-none-limit.md`), so a sorted range is read whole
+(`rangeLimitOf_sorted`).
 
 **The sort's premises**: `sort.Sort`'s axiom wants at most `2 ^ 62` elements and a strict weak
 order; the comparators `(a - b) < 0` on versions and revisions are the signed order only for
@@ -118,14 +113,6 @@ def rangeLimitOf (o : OpFull) : w64 :=
     else o.base.limit
   if 0 < sint.Z l ∧ sint.Z l < 2 ^ 63 - 1 then l + W64 1 else l
 
-/-- The limit `rangeLimit(r)` read with before the fork's fix (`b05777695`), which tested the
-request's raw order: what `cutEarly` is written over (`issues/etcd-range-sort-none-limit.md`),
-kept so that `cutEarly`, and the premises over it, keep their meaning. -/
-def rangeLimitOfOld (o : OpFull) : w64 :=
-  let l := if isDefaultOrd o.sortTarget o.sortOrder = false ∨ hasRevFilters o = true then W64 0
-    else o.base.limit
-  if 0 < sint.Z l ∧ sint.Z l < 2 ^ 63 - 1 then l + W64 1 else l
-
 /-- mvcc reads keys and revisions only (`FastKeysOnly`): keys-only, not sorted by value. -/
 def fastKeysOnly (o : OpFull) : Bool := o.keysOnly && decide (o.sortTarget ≠ W64 4)
 
@@ -174,12 +161,6 @@ def srvCount (o : OpFull) (s : List EtcdKv) (withTotal : Bool) : w64 :=
 /-- The count-only request `Count` makes (key, range end, revision). -/
 def countOp (k re : GoString) (rev : w64) : OpFull :=
   rangeOpOf k re rev (W64 0) (W32 0) (W32 0) false false true (W64 0) (W64 0) (W64 0) (W64 0)
-
-/-- A sort that is cut early (`issues/etcd-range-sort-none-limit.md`): the server sorts and mvcc
-read with a positive limit (the request's target is not the key, its order `NONE`, its limit
-positive, no revision filter). -/
-def cutEarly (o : OpFull) : Prop :=
-  (o.effSortOrder = W64 1 ∨ o.effSortOrder = W64 2) ∧ 0 < sint.Z (rangeLimitOfOld o)
 
 /-- A fast keys-only read zeroes the lease. -/
 def leaseZ (fast : Bool) (v : EtcdKv) : EtcdKv := if fast then { v with lease := W64 0 } else v
@@ -663,11 +644,11 @@ theorem respKv_map_kvRead (o : OpFull) (L : List EtcdKv) :
   simp [clientResp, respKv_kvRead]
 
 /-- **The server's range is the client's** (`rangeKvsOk` of `rangeSel`), up to the lease of a
-fast keys-only read (`leaseZ`), unless the sort is cut early (`cutEarly`); and `More` is the
+fast keys-only read (`leaseZ`); and `More` is the
 client's (`getRespMore`'s) below the largest limit. -/
 theorem srvRangeOk_rangeKvsOk (o : OpFull) (s : List EtcdKv) (kvs : List EtcdKv) (more : Bool)
     (hset : o.base.sortSet = decide (o.sortOrder ≠ W64 0 ∨ o.sortTarget ≠ W64 0))
-    (h : srvRangeOk o s kvs more) (hcut : ¬ cutEarly o) :
+    (h : srvRangeOk o s kvs more) :
     ∃ kvs', rangeKvsOk o (rangeSel s o) kvs' ∧ kvs = kvs'.map (leaseZ (fastKeysOnly o)) ∧
       (sint.Z o.base.limit < 2 ^ 63 - 1 →
         more = (!o.base.countOnly && srvMore o (rangeSel s o))) := by

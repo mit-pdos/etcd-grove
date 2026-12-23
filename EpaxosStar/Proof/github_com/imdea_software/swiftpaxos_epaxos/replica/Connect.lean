@@ -8,6 +8,7 @@ started, the readers slice deposited (phase 2).
 -/
 module
 
+public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Log
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.WaitPeers
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.ServeConn
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Interface.LibDeps
@@ -247,7 +248,12 @@ theorem replica.Replica.ConnectToPeers.wp_proofHolds
     wp_auto
     wp_for_post
     icases Hb with ⟨%bv, Hb, %Hbv⟩
-    wp_apply (encoding.binary.wp_LittleEndian_PutUint32 _ bv [] (W32 (id : Int)) (by simpa using Hbv))
+    ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+    · iPkgInit
+    ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+    icases Hinit with ⟨#Hle, -⟩
+    wp_auto
+    wp_apply (encoding.binary.wp_littleEndian_PutUint32 _ _ bv [] (W32 (id : Int)) (by simpa using Hbv))
       $$ [Hb] as Hb
     · simp only [List.append_nil]; iframe
     -- register the connection as `peer id`

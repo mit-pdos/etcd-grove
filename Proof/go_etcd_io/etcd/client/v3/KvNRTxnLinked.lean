@@ -9,6 +9,7 @@ counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.ReqHidden
 public import Proof.go_etcd_io.etcd.client.v3.KvNRRangeLinked
 
 @[expose] public section
@@ -46,8 +47,7 @@ theorem txn_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
-        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txnReqIsU r cs ts es ∗ txnReqWire r ts es ∗
-        (∃ rc : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r rc) ∗
+        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txnReqIsU r cs ts es ∗ txnReqHidden r cs ts es ∗ txnReqWire r ts es ∗
         ⌜txnAllCheck (sint.Z n) cs ts es = none → txnInModel cs ts es⌝ ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
         ⌜txnAllCheck (sint.Z n) cs ts es = none → kvDepPreML ρ.kv.au ρ.kv.lm wl d (.txn cs ts es)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
@@ -78,7 +78,7 @@ theorem txn_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
                     ⌜m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝) else
                 iprop(txnErrOk E ρ F t e ∗ txnErrDesc t (opDepQ d) err))) ∗
         errNR err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
-  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #Hw, #HrC, %Hin, Hdep, %Hpre, #HtokC, #Hpin, #Hcca⟩ HΦ
+  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #HrH, #Hw, %Hin, Hdep, %Hpre, #HtokC, #Hpin, #Hcca⟩ HΦ
   ihave #HKV := raftKV_of_serverNR EtcdServer.wp_Put EtcdServer.wp_DeleteRange EtcdServer.wp_Range
     EtcdServer.wp_Txn EtcdServer.wp_KV mvcc.api.mvccApi_shapes_law
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
@@ -193,8 +193,11 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iintro %t %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave HΨ := srvOut_kvNR pbTxnResponse pbTxnResponse_show (srvRespShow_null _) $$ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbTxnRequest (GF := GF)).recv r t = iprop(txn.txnRequestIs0U r t ∗ txnWireOk r t ∗
-    ∃ c : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r c) from rfl]
+  -- the frozen request gives the handler's spec's `txn.txnRequestIs0U`; `Hrq` keeps it
+  ihave #Hrq := Hr
+  iclear Hr
+  rw [show (pbTxnRequestU (GF := GF)).recv r t = txnReqRecvU r t from rfl]
+  ihave #Hr := txnReqRecvU_is0U r t $$ Hrq
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -205,6 +208,7 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iunfold etcdTxnSpecM, etcdTxnSpecMW at Hspec
   icases Hr with ⟨#Hreq, #Hw, #HrC⟩
   ihave ⟨%ts, %es, #Htq, #Htw, %Hmod⟩ := txnReq_of_requestIs r t $$ [$Hreq $Hw]
+  ihave #HrH := txnReqRecvU_hidden r t ts es Hmod $$ [$Hrq $Htq]
   -- (kvscw P4, #84) the handler's check is the model's refusal but for a put's value or lease error
   cases hr : txnRefusalM ρ.kv.au t with
   | some e0 =>
@@ -318,17 +322,13 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         v3rpc.kvOpAuM ρ.kv.au (srvTLSId s) E ρ (auth.mdTokenOf md) (.txn t) Q from rfl]
       iframe Hau
       ipureintro
-      refine ⟨?_, Or.inr ⟨Hw.1, rfl⟩, fun _ _ => Hw.2.1.elim (fun h => Or.inl (txn.txnPlainK_of_plain t h))
+      refine ⟨?_, Or.inr ⟨Hw.1, rfl⟩, fun _ _ => Hw.2.elim (fun h => Or.inl (txn.txnPlainK_of_plain t h))
         (fun h => h.elim (fun h => Or.inl h.2) Or.inr)⟩
       intro t' ht'
       rw [Hmod] at ht'
       cases ht'
       right
-      have hfl := v3rpc.txnModelOf_ops Hmod
-      obtain ⟨-, hpl, hn1, hn2, hs1, hs2⟩ := Hw
-      exact ⟨⟨Q, rfl⟩, hpl,
-        siblingSafeL_of_model ts t.thenOps hfl.1 hs1,
-        siblingSafeL_of_model es t.elseOps hfl.2 hs2, hn1, hn2⟩
+      exact ⟨⟨Q, rfl⟩, Hw.2⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none)
     (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl c F d na (auth.mdTokenOf md)) cid mid n rfl]
   iunfold etcdRunSlot at Hslot
@@ -421,7 +421,7 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
           rcases HdQ with ⟨-, h⟩ | ⟨h, -⟩
           · exact h
           · rw [hro] at h; cases h
-        ihave #HQl' := readQ_of_ansM ρ.kv.au γr d Q (txn.txnSerializable t) log hdq $$ HQl
+        ihave #HQl' := readQ_of_ansM ρ.kv.au γr d Q (txn.txnServedLocally t) log hdq $$ HQl
         ihave Ha : iprop(⌜ρ.kv.au = true⌝ → txnAuthOn (srvTLSId s) E ρ γr c na (auth.mdTokenOf md) t)
             $$ [Hau]
         · iintro %hon
@@ -675,7 +675,7 @@ theorem quotaKV_txnHandlerNRMd {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Re
 /-- **A `Txn`, as grpc runs it, returns no refusal** (`etcd_txnMethodMd`'s, through
 `wp_unaryHandlerNRMd`). -/
 theorem etcd_txnMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))
-    (Spec : GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse) :
+    (Spec : GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse) :
     grpcHandlerNRMd (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"Txn")
         iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
         srvInterceptorsNR v3rpc.learnerReqOk ics Rs ⊢
@@ -684,21 +684,21 @@ theorem etcd_txnMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : Li
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodNRMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.TxnRequest) -∗
-      (pbTxnRequest (GF := GF)).blank l) $$ []
-  · iintro !> %l Hl; simp only [pbTxnRequest]; iexact Hl
-  ihave #HQr : iprop(□ ∀ l : Loc, (pbTxnRequest (GF := GF)).recv l m -∗
+      (pbTxnRequestU (GF := GF)).blank l) $$ []
+  · iintro !> %l Hl; simp only [pbTxnRequestU, pbTxnRequest]; iexact Hl
+  ihave #HQr : iprop(□ ∀ l : Loc, (pbTxnRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l)) $$ []
   · iintro !> %l #Hr
     iapply txnReq_learnerOk $$ Hr
   iapply (wp_unaryHandlerNRMd (V := etcdserverpb.TxnRequest)
     (pkg := pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb) etcdserverpb._KV_Txn_Handler
     etcdserverpb.KVServer.ty etcdserverpb.TxnRequest.ty etcdserverpb.TxnResponse.ty go!"Txn"
-    go!"/etcdserverpb.KV/Txn" (by decide) pbTxnRequest pbTxnResponse Spec
+    go!"/etcdserverpb.KV/Txn" (by decide) pbTxnRequestU pbTxnResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -724,7 +724,7 @@ theorem etcd_txnRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗
         (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
-      □ grpcRunNRMd (Req := pbTxnRequest) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
+      □ grpcRunNRMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
           [il, im, iu] (etcdTxnSpecMWl ρ.kv.au (srvTLSId s) E ρ γr wl cid mid) := by
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, #Hb, #Hrp, #Hpin, #Hcca⟩
@@ -739,7 +739,8 @@ theorem etcd_txnRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   ihave #Hqt := quotaKV_txnHandlerNRMd (etcdTxnSpecMWl ρ.kv.au (srvTLSId s) E ρ γr wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
-        change iprop(txn.txnRequestIs0U (GF := GF) r m ∗ txnWireOk r m ∗ ∃ c : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r c) ⊢ _
+        change txnReqRecvU (GF := GF) r m ⊢ _
+        refine (txnReqRecvU_is0U r m).trans ?_
         iintro ⟨Hr, -⟩
         iunfold apply.quotaReqOk
         iright; ileft
@@ -784,7 +785,7 @@ theorem etcd_txnRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗
         (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
-      □ grpcRunNRMd (Req := pbTxnRequest) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
+      □ grpcRunNRMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
           [il, im, iu] (etcdTxnSpecVW (GF := GF) γk wl) := by
   have hT0 : ∀ md t Φ Ψe, etcdTxnSpecV (GF := GF) γk md t Φ Ψe ⊢
@@ -797,7 +798,7 @@ theorem etcd_txnRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   iintro H
   ihave #Hm := etcd_txnRunNRM p q s E ρ γr wl cid mid n il im iu hau hρ HL hn $$ H
   imodintro
-  iapply (grpcRunNRMd_mono_upd (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _ _ hT)
+  iapply (grpcRunNRMd_mono_upd (Req := pbTxnRequestU) (Rep := pbTxnResponse) _ _ _ _ _ hT)
   iexact Hm
 
 /-- **`etcd_txnRunNRM` at the wide view spec** (rpc-serve, 2026-12-12; `Serve_dist.kvNR.law`'s `Txn` conjunct, I-N):
@@ -821,7 +822,7 @@ theorem etcd_txnRunNRVL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗
         (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
-      □ grpcRunNRMd (Req := pbTxnRequest) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
+      □ grpcRunNRMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
           [il, im, iu] (etcdTxnSpecVLW (GF := GF) γk wl) := by
   have hT0 : ∀ md t Φ Ψe, etcdTxnSpecVL (GF := GF) γk md t Φ Ψe ⊢
@@ -834,7 +835,7 @@ theorem etcd_txnRunNRVL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
   iintro H
   ihave #Hm := etcd_txnRunNRM p q s E ρ γr wl cid mid n il im iu hau hρ HL hn $$ H
   imodintro
-  iapply (grpcRunNRMd_mono_upd (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _ _ hT)
+  iapply (grpcRunNRMd_mono_upd (Req := pbTxnRequestU) (Rep := pbTxnResponse) _ _ _ _ _ hT)
   iexact Hm
 
 end proofs

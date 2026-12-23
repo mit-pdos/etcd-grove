@@ -138,16 +138,16 @@ theorem alarmListRaft (hRR : EtcdServer.raftRequest.spec (GF := GF))
   ihave #HtokR : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) $$ []
   · iintro !> -; iexact Htok
   iunfold authRaftOk
-  iintro %p !> %Φ ⟨⟨⟨Hrd, Hard⟩, HR⟩, Hirr, Hh⟩ HΦ
+  iintro %p !> %Φ ⟨⟨⟨Hrd, Hard⟩, HR⟩, Hirr⟩ HΦ
   imod Hid with Hcred
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave Hperm := hprop true tok
   ihave Hperm := and_intro (PROP := IProp GF) true_intro .rfl $$ Hperm
   iapply wp_fupd
   wp_apply hRR s E ρ ci cd tok p alarmListRQ (fun _ _ => iprop(True)) iprop(True) [] rfl
-    (apply.irrDepthOk_of_txn_none rfl) $$ [Hrd Hard Hcred Hirr Hh Hperm]
+    (apply.irrDepthOk_of_txn_none rfl) $$ [Hrd Hard Hcred Hirr Hperm]
       as %resp %err ⟨Hrd, Hard, Hres⟩
-  · iframe # Hrd Hard Hcred Hirr Hh
+  · iframe # Hrd Hard Hcred Hirr
   icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, -, Hok, -⟩ | ⟨⟨%Hre, %Hne⟩, #HaE, -⟩)
   · subst err; subst rq'
     imod happly hm resp L $$ Hok with ⟨%l, %Hl, Hreply⟩

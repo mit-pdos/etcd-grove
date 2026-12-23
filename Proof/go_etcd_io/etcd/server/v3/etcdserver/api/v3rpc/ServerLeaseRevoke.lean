@@ -36,8 +36,8 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- **The server's `LeaseRevoke` meets the revoke contract** (`lessorRevokeOkM`) in a cluster that
 revokes leases (`srvRevokesLeases`), given the run's resource `S` lending the request path's readers
-(`EtcdServer.LeaseRevoke.spec`'s), with the auth store's contract (`srvAuthAt`). The request's
-`leaseRevokeReqIs` is the spec's `leaseRevokeReqRO`; the header's answer (`leaseHdrAns`): the
+(`EtcdServer.LeaseRevoke.spec`'s), with the auth store's contract (`srvAuthAt`). The request is
+the spec's (`leaseRevokeReqRO`); the header's answer (`leaseHdrAns`): the
 revision reached (`leaseRevokedResp`'s `srvRevLb`), the four id fields
 from its `txn.respHdrOwn`; the error one the gRPC layer can take (`srvErrIs_of_applyErrIs`).
 Mode-gated: the ungated contract (`raftLessorM`'s conjunct, any lease mode) stays an
@@ -67,10 +67,6 @@ theorem lessorRevokeOk_of_server (hLR : EtcdServer.LeaseRevoke.spec (GF := GF) (
   · iframe # Hlt HRD
     isplitr
     · ipureintro; exact h
-    isplitr
-    · iunfold leaseRevokeReqRO
-      iunfold leaseRevokeReqIs at Hreq
-      iexact Hreq
     iexact Hp
   ihave HSr := Hback $$ [Hlt HRD]
   · iframe Hlt HRD

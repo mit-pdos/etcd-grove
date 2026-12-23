@@ -11,11 +11,16 @@ translate = ["!*", "New", "Message.GetTo", "Message.CloseNotify", "Message.Close
   "snapDBFsyncSec",
   # (mustreg, 2026-11-20) metrics.go's `init.0` (`prometheus.MustRegister` of the metrics), translated:
   # proved by `etc/gen-init.py` over `MustRegister`'s spec with the names' registration rights
-  "init.0"]
+  "init.0",
+  # (#102 item 12, 2026-12-22) proved over their bodies: `DBFilePath` and the helpers `dbFilePath` and
+  # `fsyncSnapDir` (over fileutil's, `os`'s and `filepath`'s specs of the Linux file extension)
+  "Snapshotter.DBFilePath", "Snapshotter.dbFilePath", "fsyncSnapDir"]
 imports = ["!*", "errors", "io", "github.com/prometheus/client_golang/prometheus",
   "go.etcd.io/raft/v3/raftpb",
   # (claim #34 stage 4) `New`'s `zap.NewNop`
-  "go.uber.org/zap"]
+  "go.uber.org/zap",
+  # (#102 item 12) what `DBFilePath`, `dbFilePath` and `fsyncSnapDir` call
+  "fmt", "path/filepath", "go.etcd.io/etcd/client/pkg/v3/fileutil"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
@@ -23,11 +28,10 @@ translate_types = true
 # (etcd-grove#94 N4, 2026-12-15) the names-only functions and methods the proofs name, trusted: each an
 # `opaque X.impl` (TrustedCode/go_etcd_io/etcd/server/v3/etcdserver/api/snap.lean) to which the
 # `Assumptions` pin the entry (`FuncUnfold`, `MethodUnfold (ptr Snapshotter)`). The trust-boundary axioms of
-# `NewMessage`, `DBFilePath`, `ReleaseSnapDBs` and `SaveDBFrom` are restated over the bodies (`X.implOk`,
-# Proof/go_etcd_io/etcd/server/v3/etcdserver/api/snap/ImplOk.lean); `fsyncSnapDir` has no axiom (the
-# snapshotter's `fsyncDir` field holds it, `snapshotterRO`), pinned so that the statements naming it
-# (`bootstrap`'s) are about one body. None translates cheaply with its body: all but `NewMessage` act on the
-# file system (`os.CreateTemp`, `os.Link`, `fileutil.ReadDir`/`Exist`/`OpenDir`), and `NewMessage` calls
-# `proto.Size` of a raft message, which has no spec
-trusted = ["fsyncSnapDir", "NewMessage", "Snapshotter.DBFilePath", "Snapshotter.ReleaseSnapDBs",
-  "Snapshotter.SaveDBFrom"]
+# `NewMessage`, `ReleaseSnapDBs` and `SaveDBFrom` are restated over the bodies (`X.implOk`,
+# Proof/go_etcd_io/etcd/server/v3/etcdserver/api/snap/ImplOk.lean). What stops their proofs (#102 item 12,
+# 2026-12-22): `ReleaseSnapDBs` and `SaveDBFrom` unlink or link canonical `.snap.db` names whose claims the
+# directory's invariant drops once their index is saved and gone (`snapDirBody`), and `SaveDBFrom` calls
+# `os.Link`, which the file extension has not; `NewMessage`'s exact reader is claimed over the opaque
+# `backend.readerStreams`
+trusted = ["NewMessage", "Snapshotter.ReleaseSnapDBs", "Snapshotter.SaveDBFrom"]

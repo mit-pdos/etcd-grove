@@ -50,8 +50,7 @@ theorem replica.Replica.onStartViewChange.wp_proof (H : replica.Hyps (GF := GF) 
   unfold replica.repInv
   iNamed Hinv
   wp_auto
-  wp_apply (H.wp_String_ptr src_ptr (DFrac.own 1) src) $$ [src] as src
-  · iexact src
+  wp_apply (H.wp_String src)
   wp_log
   wp_apply H.wp_Reset $$ [Hvct] as Hvct
   · iexact Hvct

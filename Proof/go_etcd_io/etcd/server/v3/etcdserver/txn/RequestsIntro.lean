@@ -131,6 +131,31 @@ theorem putRequestIs_alloc (E : CoPset) (p : Loc) (o : OpFull) (ksl vsl : GoSlic
   · iexists uf; iframe U; iexists γ; iexact Hi
   ipureintro; exact ⟨ho, hk⟩
 
+open Iris.ProofMode EtcdPb in
+/-- **A frozen `PutRequest` denotes its put**, its key below Go's length bound (which the wire's bound on a
+received request gives). -/
+theorem putRequestIs_of_roC (p : Loc) (c : PutReqC) (hk : (c.key.length : Int) < 2 ^ 63 - 1) :
+    putReqRoC (GF := GF) p c ⊢
+      putRequestIs p (putOpOf c.key c.value c.lease c.prevKv c.ignoreValue c.ignoreLease) := by
+  unfold putReqRoC putReqCells putReqFields putRequestIs pbMsg
+  iintro ⟨%Hnn, ⟨%ks, %vs, ⟨#H1, #H2, #H3, #H4, #H5, #H6⟩, #Hk, #Hv⟩, ⟨⟨%γ, #Hinv⟩, #HU, -⟩, -⟩
+  ihave %Hkl := ownSlice_len _ _ _ $$ Hk
+  isplitr
+  · ipureintro; exact Hnn
+  iexists ks, vs, c.key, c.value, c.lease, c.prevKv, c.ignoreValue, c.ignoreLease
+  iframe H1 Hk H2 Hv H3 H4 H5 H6
+  isplitr
+  · iexists c.uf
+    isplitr
+    · iexists γ; unfold pbCacheInv; iexact Hinv
+    · unfold pbUfRo; iexact HU
+  ipureintro
+  refine ⟨rfl, ?_⟩
+  have h1 := Hkl.1
+  have h2 := Hkl.2
+  have e : sint.nat ks.len = (sint.Z ks.len).toNat := rfl
+  omega
+
 open Iris.ProofMode in
 /-- **Comparisons held in order**, from each one held. -/
 theorem comparesIs_of_sepL2 (cs : List CmpModel) (ps : List Loc) :

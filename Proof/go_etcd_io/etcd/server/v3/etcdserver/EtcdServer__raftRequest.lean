@@ -62,7 +62,9 @@ local macro "rr_ok" : tactic => `(tactic| (
     · ipureintro; exact Hlwf
     isplitl [Hga']
     · iexact Hga'
-    iexact Hva'
+    isplitl [Hva']
+    · iexact Hva'
+    iexact Hqa'
   iexact HQL))
 
 set_option maxRecDepth 20000 in
@@ -78,20 +80,20 @@ theorem EtcdServer.raftRequest.wp_proofFloor (floor : Bool)
     (hLL : traceutil.Trace.LogIfLong.spec (GF := GF) (hG := hG)) :
     EtcdServer.raftRequest.specFloor (GF := GF) (hG := hG) floor := by
   intro s E ρ ctx cd tok p rq Qh P F Hid0 Hdpt
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #Htok, #Hspc, #Hst, #Hirr, Hok, Hhdr, #HF⟩
+  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #Htok, #Hspc, #Hst, Hirr, Hok, #HF⟩
   ihave #Ptrace : isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.trace $$ []
   · iPkgInit
   ihave #Ptu : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.traceutil $$ []
   · iPkgInit
   wp_auto
-  wp_apply hP s E ρ ctx cd tok p rq Qh P F Hid0 Hdpt $$ [Hrd Hard Hcred Hhdr Hok] as %res %err ⟨Hrd, Hard, Hres⟩
-  · iframe # Hrd Hard Hcred Hhdr Hok
+  wp_apply hP s E ρ ctx cd tok p rq Qh P F Hid0 Hdpt $$ [Hrd Hard Hcred Hirr Hok] as %res %err ⟨Hrd, Hard, Hres⟩
+  · iframe # Hrd Hard Hcred Hirr Hok
   (try wp_auto)
   icases Hres with (⟨%Herr, %hm, %rq', %Hwire, HTr, %L, #HL, Hri, #HpAf, HQL, #Hhb⟩ | ⟨%Hres, #HaE, #HpE, #HpF, Hdep, #HnA, Hback⟩)
   · subst Herr
     (try wp_auto)
     iunfold resPostM at Hri
-    icases Hri with ⟨%Hnn, %y, %y', %out, %Hstep, %Hao, Hres, #Hcert, HMint, #Hwit, Hok, #HtM, #HrP, Hau, #Hrcp, %Hlwf, Hga, Hva⟩
+    icases Hri with ⟨%Hnn, %y, %y', %out, %Hstep, %Hao, Hres, #Hcert, HMint, #Hwit, Hok, #HtM, #HrP, #Hqa, Hau, #Hrcp, %Hlwf, Hga, Hva⟩
     rcases out with _ | _ | ⟨o, skip⟩
     · simp only [apply.applyResultIs]
       icases Hres with %Hn
@@ -168,6 +170,8 @@ theorem EtcdServer.raftRequest.wp_proofFloor (floor : Bool)
         ihave %Hadm := adminDoneM_of_tie ρ.kv.au ρ.kv rq' L res o skip v hve $$ HtM Hv
         -- (C1's A3) an `Authenticate`'s response
         ihave Hau' := authnAnsM_of_ar ρ.kv.au E res rq' o skip v hve $$ Hau Hv
+        -- (#102 item 5) an auth query's reply
+        ihave #Hqa' := apply.authQueryAnsIs_of_ar res rq' _ o skip v hve $$ Hqa Hv
         ihave Hga' := grantAnsM_of_ar E res rq' o skip v hve $$ Hga Hv
         ihave Hva' := revokeAnsM_of_ar E (kvLeases ρ.kv L).ids res rq' o skip v hve $$ Hva Hv
         (try wp_auto)

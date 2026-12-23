@@ -73,13 +73,14 @@ package semantics
 // replays the model's RemoveAll (its calls, in its order, through the stubs'
 // system calls) on a directory holding a file at a 4116-byte path: it returns
 // nil and removes it, as Go's RemoveAll does (TestPathTooLongRemoveAll).
-// TestAtRemoveAllChunks: Go's RemoveAll of a directory of 2000 files, with
-// another thread creating x as soon as f0 is gone, removes x while old names
-// are still there in some trials (those where f0 was in the first 1024-name
-// chunk): the run the chunked passes allow (measured on the stock-ext4 configuration 2026-12-06, same
-// configuration: 32 of 40 trials, x removed while 485 to 755 old names were
-// still there; 1 after every old name; 6 with x left, created after the last
-// read; notes/axiom-review/fs-r2-pathfits/measure-chunks-dirread.txt).
+// TestAtRemoveAllChunks measures whether Go's RemoveAll of a directory of
+// 2000 files can remove a newly created file x while old names remain, as
+// the chunked passes allow. It creates x when the first name observed in
+// directory order disappears. The original stock-ext4 measurement on
+// 2026-12-06 used f0 as the trigger. In 32 of 40 trials x was removed with
+// 485 to 755 old names still there, in 1 after every old name, and in 6 it
+// was created after the last read and left in place
+// (notes/axiom-review/fs-r2-pathfits/measure-chunks-dirread.txt).
 // Documented: do_unlinkat and do_rmdir (fs/namei.c) look the last component up
 // in the directory of the fd (filename_parentat from the fd, LOOKUP_PARENT,
 // no further walk), after getname's PATH_MAX check of the string passed,

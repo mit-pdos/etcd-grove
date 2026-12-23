@@ -56,7 +56,7 @@ theorem github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof
   iStructNamed Hf
   try simp only [zeroValDef] at *
   iStructNamed deferError
-  wp_apply (lc := 2) snapFut.wp_sf_init f (snapReqQ γ rc f) null $$ [$errCh]
+  wp_apply (lc := 2) _root_.Perennial.github_com.hashicorp.raft.deferError.init.wp_proofQ (f.[reqSnapshotFuture, go!"deferError"]) (snapReqQ γ rc f) null $$ [$errCh]
     as ⟨%ech, %γe, %Hne, HerrCh, #Hspsc, HeP, HeC⟩
   ipersist HerrCh
   ipersist ShutdownCh
@@ -88,7 +88,7 @@ theorem github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof
       ipureintro; exact Hne
     inext
     wp_auto
-    wp_apply snapFut.wp_sf_Error wp_Error f (snapReqQ γ rc f) $$ [HeC err] as %serr Hq
+    wp_apply wp_Error.2.2.2.2.2 (f.[reqSnapshotFuture, go!"deferError"]) (snapReqQ γ rc f) $$ [HeC err] as %serr Hq
     · unfold deferWait
       iexists ech, γe
       iframe HerrCh Hspsc HeC err
@@ -105,7 +105,7 @@ theorem github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof
       iStructNamed Hcf
       try simp only [zeroValDef] at *
       iStructNamed deferError
-      wp_apply (lc := 2) snapFut.wp_cf_init g (cfgReqQ γ rc i g x) null $$ [$errCh]
+      wp_apply (lc := 2) _root_.Perennial.github_com.hashicorp.raft.deferError.init.wp_proofQ (g.[configurationsFuture, go!"deferError"]) (cfgReqQ γ rc i g x) null $$ [$errCh]
         as ⟨%gch, %γg, %Hgne, HgCh, #Hgspsc, HgP, HgC⟩
       ipersist HgCh
       ipersist ShutdownCh
@@ -139,7 +139,7 @@ theorem github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof
           ipureintro; exact Hgne
         inext
         wp_auto
-        wp_apply snapFut.wp_cf_Error wp_Error g (cfgReqQ γ rc i g x) $$ [HgC err] as %cerr Hq
+        wp_apply wp_Error.2.2.2.2.2 (g.[configurationsFuture, go!"deferError"]) (cfgReqQ γ rc i g x) $$ [HgC err] as %cerr Hq
         · unfold deferWait
           iexists gch, γg
           iframe HgCh Hgspsc HgC err

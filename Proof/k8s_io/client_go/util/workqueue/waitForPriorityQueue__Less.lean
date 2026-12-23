@@ -54,7 +54,7 @@ theorem waitForPriorityQueue.Less.wp_proof : waitForPriorityQueue.Less.spec (GF 
   icases Hxi with ⟨#Hid', ⟨%t', Ht'⟩, Hix'⟩
   wp_apply wp_load_slice_index s (sint.Z i) (ws.map Prod.fst) _ xi.1 hi0 $$ [Hs] as Hs
   · iframe; ipureintro; simp [hxi]
-  wp_apply Time.wp_ptr_Before_dq' $$ [$Ht'] as %b Ht'
+  wp_apply time.Time.wp_Before
   iapply HΦ
   ihave Hits := Hits $$ [Hid' Ht' Hix']
   · iunfold wfAt; iframe Hid' Hix'; iexists t'; iexact Ht'

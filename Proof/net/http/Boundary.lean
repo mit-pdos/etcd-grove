@@ -48,8 +48,8 @@ The model (the note's points 1-6):
   server answers some requests itself (`srvStatuses`: `400`, `417`, `431`, `501`, `505`), and every
   registered protocol admits those answers (`Proto.srvOk`).
 * (renewhttp-fix, 2026-12-03) **Every registered protocol admits etcd's names-only clients' requests**
-  (`Proto.namesOnlyOk`): `leasehttp.RenewHTTP` and the other names-only peer clients may send to any URL,
-  with no protocol fact of its host, so a server's handler is promised `req` of their requests only if
+  (`Proto.namesOnlyOk`): `leasehttp.RenewHTTP` and the other names-only peer clients may send to any peer URL
+  (`http://` and a host, then the endpoint's fixed path: never a query, `reqAt`), with no protocol fact of its host, so a server's handler is promised `req` of their requests only if
   every protocol admits them (`namesOnlyReq`; `notes/axiom-review/renewhttp-anyurl.md`). (lease 7(b), 2026-12-09)
   A `POST` to `/leases/internal` only with a time-to-live request in its body (`leaseTTLReqOk`, `LeaseIntBody.lean`).
 * (2026-10-24, D42, rafthttp stage 7b) **A request's body is fixed or streamed.** A fixed body's
@@ -1258,7 +1258,11 @@ instance srvHanded_persistent (r : Loc) : Persistent (srvHanded (GF := GF) r) :=
   unfold srvHanded; infer_instance
 
 /-- **A received request** at `r` (persistent field facts): its `Method`, `URL` (a `*url.URL` whose
-`Path` is `R.path`), `Header` (`hdrAt` of headers that are `R.hdr`'s at every key but the ones Go's
+`Path` is `R.path` and whose `RawQuery` is empty, #102 item 9: every modelled sender's URL is `urlOf host path`
+(whose `String` escapes a `?` of `path`), `http://` and a host followed by a path with no `?`, or gRPC's `PRI *`; and
+none follows a redirect (`redirLastOk`, or `RoundTrip` called directly), since a followed `Location` can carry a
+query: a new sender spec must keep both, or `HReq` must record the query; not claimed: `ForceQuery`, or
+requests from outside the program; every sender listed in `notes/axiom-review/http-reqat-no-query.md`; `examples/axiomcx/httpreqquery`), `Header` (`hdrAt` of headers that are `R.hdr`'s at every key but the ones Go's
 client sets itself, values trimmed: `reqHdrView`; http-boundary-fix, independent review,
 2026-11-14: until then `R.hdr` itself, false of `Accept-Encoding`, `User-Agent`, `Content-Length`
 and of padded values, `examples/premisefix/httpreqhdr`), `RemoteAddr` (some ASCII string: the server
@@ -1269,7 +1273,7 @@ program allocates could give). -/
 def reqAt (r : Loc) (R : HReq) (rd : GoInterface) : IProp GF :=
   iprop(reqF go!"Method" r ↦□ R.meth ∗
     (∃ u : Loc, reqF go!"URL" r ↦□ u ∗
-      urlF go!"Path" u ↦□ R.path) ∗
+      urlF go!"Path" u ↦□ R.path ∗ urlF go!"RawQuery" u ↦□ go!"") ∗
     (∃ (hm : Loc) (hs : List (GoString × GoString)), reqF go!"Header" r ↦□ hm ∗ hdrAt hm hs ∗
       ⌜reqHdrView R.hdr hs⌝) ∗
     (∃ ra : GoString, reqF go!"RemoteAddr" r ↦□ ra ∗ ⌜asciiStr ra⌝) ∗
@@ -1752,29 +1756,11 @@ def HeaderSet_spec : Prop :=
           (Val #v))
       {{ RET #(); hdrOwn hm (hdrSet hs k v) }}
 
-/-- `(&hm).Set(k, v)`, through a pointer to a header map being built (Go's pointer-method wrapper of
-`Set`, as `req.Header.Set(k, v)` compiles): the map's `Set`. (2026-10-23, rafthttp stage 5e-3.) -/
-def HeaderSetPtr_spec : Prop :=
-  ∀ (p hm : Loc) (hs : List (GoString × GoString)) (k v : GoString),
-    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ p ↦□ hm ∗ hdrOwn hm hs }}
-        (App (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.http.Header.ty @!! go!"Set"))
-          (Val #k)) (Val #v))
-      {{ RET #(); hdrOwn hm (hdrSet hs k v) }}
-
 /-- `hm.Get(k)` on a received request's header map. -/
 def HeaderGet_spec : Prop :=
   ∀ (hm : Loc) (hs : List (GoString × GoString)) (k : GoString),
     ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ hdrAt hm hs }}
         (App (Val (hm @!! _root_.Perennial.net.http.Header.ty @!! go!"Get")) (Val #k))
-      {{ RET #(hdrGet hs k); True }}
-
-/-- `(&hm).Get(k)`, through a pointer to a header map (Go's pointer-method wrapper of `Get`, as
-`r.Header.Get(k)` compiles): the map's `Get`. (2026-10-23, rafthttp stage 5e-2.) -/
-def HeaderGetPtr_spec : Prop :=
-  ∀ (p hm : Loc) (hs : List (GoString × GoString)) (k : GoString),
-    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ p ↦□ hm ∗ hdrAt hm hs }}
-        (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.http.Header.ty @!! go!"Get"))
-          (Val #k))
       {{ RET #(hdrGet hs k); True }}
 
 /-- `w.Header()` of a response writer before its commit: its header map, lent to be `Set` (2026-10-23,
@@ -2054,10 +2040,13 @@ def litPathPat (pat : GoString) : Prop :=
   pat.head? = some (W8 47) ∧ (∀ c ∈ pat, c ≠ W8 32 ∧ c ≠ W8 9 ∧ c ≠ W8 123 ∧ c ≠ W8 37) ∧
     ¬ ([W8 47, W8 47] : List w8) <:+: pat
 
-/-- **A handler `Handle` accepts** (sweep repairs 1, B3): not `nil`, and not a `HandlerFunc` (whose
-`nil` value `register` refuses; the callers' handlers are pointers). -/
+/-- **A handler `Handle` accepts** (sweep repairs 1, B3): not `nil`, and if a `HandlerFunc`, one of a
+non-nil function (`register` refuses a `HandlerFunc`'s `nil` value, `server.go`; `HandleFunc_spec`'s
+`f ≠ func.nil`). (#102 item 9, 2026-12-22: until then no `HandlerFunc` at all; etcd's `HandleHealth` registers
+its handlers so.) -/
 def handlerRegOk (h : GoInterface) : Prop :=
-  ∃ hi : GoInterfaceOk, h = GoInterface.ok hi ∧ hi.ty ≠ _root_.Perennial.net.http.HandlerFunc.ty
+  ∃ hi : GoInterfaceOk, h = GoInterface.ok hi ∧
+    (hi.ty = _root_.Perennial.net.http.HandlerFunc.ty → ∃ f : GoFunc, f ≠ func.nil ∧ hi.v = #f)
 
 /-- A pointer handler is one `Handle` accepts. -/
 theorem handlerRegOk_ptr (t : go.GoType) (l : Loc) :
@@ -2065,6 +2054,11 @@ theorem handlerRegOk_ptr (t : go.GoType) (l : Loc) :
   refine ⟨_, rfl, ?_⟩
   unfold _root_.Perennial.net.http.HandlerFunc.ty
   intro h; cases h
+
+/-- A `HandlerFunc` of a non-nil function is one `Handle` accepts. -/
+theorem handlerRegOk_func (f : GoFunc) (hf : f ≠ func.nil) :
+    handlerRegOk (interface.mkOk _root_.Perennial.net.http.HandlerFunc.ty #f) :=
+  ⟨_, rfl, fun _ => ⟨f, hf, rfl⟩⟩
 
 /-- `m.Handle(pat, h)`: the registration appended, for a literal path pattern not yet registered
 and a handler `Handle` accepts. (Sweep repairs 1, B3, 2026-11-08: until then any pattern and
@@ -2180,14 +2174,12 @@ def URLString_spec : Prop :=
           (Val #()))
       {{ RET #(urlOf u.Host' u.Path'); p ↦{dq} u }}
 
-/-- `(&hm).Get(k)` on a request's header map being built (2026-10-24, rafthttp stage 6e:
-`checkPostResponse` logs the request's `X-Etcd-Cluster-ID`): the map's `Get`, through the
-request's `Header` field. -/
-def HeaderGetOwnPtr_spec : Prop :=
-  ∀ (p hm : Loc) (hs : List (GoString × GoString)) (k : GoString),
-    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ p ↦□ hm ∗ hdrOwn hm hs }}
-        (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.http.Header.ty @!! go!"Get"))
-          (Val #k))
+/-- `hm.Get(k)` on a request's header map being built (2026-10-24, rafthttp stage 6e:
+`checkPostResponse` logs the request's `X-Etcd-Cluster-ID`). -/
+def HeaderGetOwn_spec : Prop :=
+  ∀ (hm : Loc) (hs : List (GoString × GoString)) (k : GoString),
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ hdrOwn hm hs }}
+        (App (Val (hm @!! _root_.Perennial.net.http.Header.ty @!! go!"Get")) (Val #k))
       {{ RET #(hdrGet hs k); hdrOwn hm hs }}
 
 /-- **A request's `URL` field** (2026-10-24, rafthttp stage 6e): `NewRequest` sets it to the

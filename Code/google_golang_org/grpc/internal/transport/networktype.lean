@@ -2,6 +2,7 @@
 module
 
 public import Code.google_golang_org.grpc.resolver
+public import Code.google_golang_org.grpc.attributes
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -107,10 +108,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   keyType_instance : keyType.TypeAssumptions
   Get_unfold : FuncUnfold Get [] Get.impl
   import_resolver_Assumption : _root_.Perennial.google_golang_org.grpc.resolver.Assumptions
+  import_attributes_Assumption : _root_.Perennial.google_golang_org.grpc.attributes.Assumptions
 
 attribute [instance] Assumptions.keyType_instance
   Assumptions.Get_unfold
   Assumptions.import_resolver_Assumption
+  Assumptions.import_attributes_Assumption
 
 end google_golang_org.grpc.internal.transport.networktype
 

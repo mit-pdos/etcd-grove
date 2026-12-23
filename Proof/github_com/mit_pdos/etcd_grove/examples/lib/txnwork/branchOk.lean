@@ -379,8 +379,6 @@ theorem branchOk.wp_proof (wp_nodeTx : nodeTx.spec (GF := GF) (hG := hG))
           · ipureintro; exact Hpk_lookup
         simp only [Hbl, _root_.and_self, ↓reduceIte]
         wp_auto
-        wp_method_call
-        wp_auto
         wp_apply wp_covers v vm pk $$ []
         · isplit
           · iexact Hvm

@@ -52,9 +52,6 @@ theorem client_Put_dist_law_holds (hPut : kv.Put.spec (GF := GF) (hG := hG)) : c
   iunfold kvClientAt at Hkc'
   icases Hkc' with ⟨-, -, #Hkvf, -⟩
   ihave #Hkv := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkc
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  wp_auto
   ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
   wp_apply (hPut api Γ.kv none false ci cd key val sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt
@@ -94,9 +91,6 @@ theorem client_Get_dist_law_holds (hGet : kv.Get.spec (GF := GF) (hG := hG)) : c
   icases Hkc' with ⟨-, -, #Hkvf, -⟩
   ihave #Hopts' := optsAt_res sl [] iprop(True) $$ Hopts
   ihave #Hkv := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkc
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (hGet api Γ.kv false ci cd key sl [] iprop(True) Q) $$ [Hlt]
     as %resp %err ⟨Hlt, -, Hout⟩
   · iframe Hlt
@@ -144,9 +138,6 @@ theorem client_List_dist_law_holds (hGet : kv.Get.spec (GF := GF) (hG := hG)) : 
   icases Hkc' with ⟨-, -, #Hkvf, -⟩
   ihave #Hopts' := optsAt_res sl [withRangeM listTo] iprop(True) $$ Hopts
   ihave #Hkv := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkc
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (hGet api Γ.kv false ci cd listFrom sl [withRangeM listTo] iprop(True) Q) $$ [Hlt]
     as %resp %err ⟨Hlt, -, Hout⟩
   · iframe Hlt
@@ -194,9 +185,6 @@ theorem client_Delete_dist_law_holds (hDel : kv.Delete.spec (GF := GF) (hG := hG
   iunfold kvClientAt at Hkc'
   icases Hkc' with ⟨-, -, #Hkvf, -⟩
   ihave #Hkv := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkc
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Delete_unfold.method_unfold]
-  wp_pures
-  wp_auto
   ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
   wp_apply (hDel api Γ.kv none false ci cd key sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt
@@ -237,9 +225,6 @@ theorem client_Txn_dist_law_holds [HasExt reflectExt] [ExtSemantics clockExt] [C
     have h := ((interface_mkOk_inj _ _ _ _).1 Hag).2
     exact (go.intoVal_inj h).symm
   subst hapi
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Txn_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (wp_Txn api' eps ci cd) as %t ⟨%tp, %Ht, Hobj, #Hkt⟩
   · iframe #
   iapply HΦ
@@ -255,7 +240,7 @@ theorem txn_Commit_dist_law_holds (hCommit : txn.Commit.spec (GF := GF) (hG := h
   have hp : TxnModel.plain b.model := by rw [hb]; exact clientTxn_plain cs t e
   have hin : txnModelIn (txnWireOf b.model) := by rw [hw]; exact txnModelIn_txnOf cs t e
   have hro := txnReadonly_txnOf cs t e
-  have hser := txnSerializable_txnOf cs t e hne
+  have hser := txnServedLocally_txnOf cs t e hne
   ihave #Hkv := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkc
   ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
   wp_apply (hCommit tp eps api Γ.kv none false ci cd b Q) $$ [Hlt Hobj Hau]

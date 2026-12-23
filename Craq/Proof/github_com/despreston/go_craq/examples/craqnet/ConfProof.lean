@@ -18,8 +18,7 @@ address-protocol laws of `GooseLang/Ext/Net/Proto.lean` (`dial_au`, `listen_au`,
   it never returns; `wp_recv_msg`: what `<-ch` receives from such a channel is `msgOk`;
   `wp_make_conf_chan`: `make(chan msg, 1)` gives such a channel.
 * Helpers: `kit_net_init` (the package facts the net specs name, from the kit's
-  initialization), `close_upd` (`Close`'s update), `confAddrs_proto`, the pointer-receiver
-  forms `wp_Conf_String_ptr`, `wp_Conf_encode_ptr`.
+  initialization), `close_upd` (`Close`'s update), `confAddrs_proto`.
 
 `io.ReadFull` over a connection: Perennial's `io.ReadFull.spec` (at the pin `7b2259a12`) asks the
 reader's condition of an empty read (`notes/perennial-changes.md`, 2026-11-23, "ReadAtLeast's
@@ -576,31 +575,6 @@ theorem Conf.encode.wp_proof (conf : Conf) (rs : GoSlice) (rl : List removal) (d
     iframe
     ipureintro; exact Hj.2.2
 
-/-- `c.String()` through a pointer. -/
-theorem wp_Conf_String_ptr (l : Loc) (conf : Conf) (dq : DFrac) :
-    {{ (l ↦{dq} conf : IProp GF) }}
-      (App (Val #(methods (go.GoType.PointerType Conf.ty) go!"String" #l)) (Val #()))
-    {{ (s : GoString), RET #s; l ↦{dq} conf }} := by
-  wp_start as Hl
-  wp_auto
-  wp_apply Conf.String.wp_proof conf as %s -
-  iapply HΦ $$ Hl
-
-/-- `c.encode(rs)` through a pointer. -/
-theorem wp_Conf_encode_ptr (l : Loc) (conf : Conf) (dq' : DFrac) (rs : GoSlice)
-    (rl : List removal) (dq : DFrac) (hl : rl.length ≤ 2) :
-    {{ (l ↦{dq'} conf ∗ rs ↦*{dq} rl : IProp GF) }}
-      (App (Val #(methods (go.GoType.PointerType Conf.ty) go!"encode" #l)) (Val #rs))
-    {{ (b : GoSlice), RET #b; ∃ bs : List w8, b ↦* bs ∗ ⌜bs.length = 8⌝ ∗ l ↦{dq'} conf ∗
-        rs ↦*{dq} rl }} := by
-  wp_start as ⟨Hl, Hrs⟩
-  wp_auto
-  wp_apply Conf.encode.wp_proof conf rs rl dq hl $$ [$Hrs] as %b ⟨%bs, Hb, %Hbl, Hrs⟩
-  iapply HΦ
-  iexists bs
-  iframe
-  ipureintro; exact Hbl
-
 /-- A byte's load, curried (for the macro below). -/
 theorem wp_ld_byte (b : GoSlice) (vs : List w8) (dq : DFrac) (i : Int) (v : w8) (hi : 0 ≤ i)
     (hv : vs[i.toNat]? = some v) (Φ : val → IProp GF) :
@@ -904,7 +878,7 @@ theorem configure.wp_proof [LogSpecs GF]
   ihave #Hlog : (isPkgInit (PROP := IProp GF) pkg_id.log) $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_Conf_String_ptr conf_ptr conf _ $$ [$conf] as %s1 conf
+  wp_apply Conf.String.wp_proof conf as %s1 -
   wp_apply wp_digits as %ds -
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType (go.InterfaceType [])))))
     (Val (LiteralValueV _)))
@@ -936,8 +910,8 @@ theorem configure.wp_proof [LogSpecs GF]
       $$ Hca with ⟨Hf, -⟩
     wp_auto
     wp_apply mine.wp_proof rs rl dq c $$ [$Hrs] as %m ⟨%ml, Hm, %Hml, Hrs⟩
-    wp_apply wp_Conf_encode_ptr conf_ptr conf _ m ml _ (by have := Hml.length_le; omega)
-      $$ [$conf $Hm] as %b ⟨%bs, Hb, -, conf, -⟩
+    wp_apply Conf.encode.wp_proof conf m ml _ (by have := Hml.length_le; omega)
+      $$ [$Hm] as %b ⟨%bs, Hb, -, -⟩
     ihave #Hp := BigSepL.bigSepL_lookup (cfgAddrs_client D _ ca hca) $$ Hpr
     wp_apply sendConf.wp_proof wp_Dial wp_Write wp_Read wp_Close ca.conf b bs _ $$ [$Hpkg $Hp $Hb] as %ok -
     cases ok
@@ -972,8 +946,8 @@ theorem configure.wp_proof [LogSpecs GF]
       $$ Hna with ⟨Hf, -⟩
     wp_auto
     ihave Hnil := ownSlice_nil (V := removal) (GF := GF) (DFrac.own 1)
-    wp_apply wp_Conf_encode_ptr conf_ptr conf _ slice.nil [] _ (by simp) $$ [$conf $Hnil]
-      as %b ⟨%bs, Hb, -, conf, -⟩
+    wp_apply Conf.encode.wp_proof conf slice.nil [] _ (by simp) $$ [$Hnil]
+      as %b ⟨%bs, Hb, -, -⟩
     ihave #Hp := BigSepL.bigSepL_lookup (cfgAddrs_node D _ na hna) $$ Hpr
     wp_apply sendConf.wp_proof wp_Dial wp_Write wp_Read wp_Close na.conf b bs _ $$ [$Hpkg $Hp $Hb] as %ok -
     cases ok

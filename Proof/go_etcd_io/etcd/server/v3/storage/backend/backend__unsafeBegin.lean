@@ -5,7 +5,6 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__unsafeBegin
-public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__unsafeBegin
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Fatal
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt

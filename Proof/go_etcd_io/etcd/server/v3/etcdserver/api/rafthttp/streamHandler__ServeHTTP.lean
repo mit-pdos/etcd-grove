@@ -13,7 +13,6 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.closeNotifi
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.peer__attachOutgoingConn
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.IDFromString
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Logger__Debug
 public import Spec.go_uber_org.zap.String
@@ -50,8 +49,8 @@ set_option hygiene false in
 /-- A log call (`h.lg.Warn(...)` and the like): its fields' strings, the call. -/
 local macro "zap_log" : tactic => `(tactic| (
   repeat' (first_callee
-    | "*ID.String" => (wp_apply hIDStringPtr _ _ _ $$ [«from»] as %_ ⟨«from», -⟩; iexact «from»)
-    | "*ID.String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #)
+    | "ID.String" => (wp_apply hIDStringPtr as %_ -)
+    | "ID.String" => (wp_apply hIDStringPtr as %_ -)
     | "ID.String" => (wp_apply hIDString as %_ -)
     | "zap.String" => (wp_apply hZString as %_ -)
     | "zap.Error" => (wp_apply hZError as %_ -)
@@ -108,7 +107,7 @@ local macro "stream_rest" : tactic => `(tactic| (
     · -- no peer: `AddRemote` with the request's `X-PeerURLs`, if any; `404`
       subst Hnil
       (try wp_auto)
-      wp_apply hHeaderGetPtr _ hm hs _ $$ []
+      wp_apply hHeaderGet hm hs _ $$ []
       · iframe #
       (try wp_auto)
       by_cases hu : http.hdrGet hs go!"X-PeerURLs" = []
@@ -137,10 +136,9 @@ local macro "stream_rest" : tactic => `(tactic| (
     · -- a peer: `X-Raft-To` must be this member, `412` if not
       subst Hpl
       (try wp_auto)
-      wp_apply hIDStringPtr _ DFrac.discard hid $$ [] as %ws ⟨-, %Hws⟩
-      · iframe #
+      wp_apply hIDStringPtr as %ws %Hws
       (try wp_auto)
-      wp_apply hHeaderGetPtr _ hm hs _ $$ []
+      wp_apply hHeaderGet hm hs _ $$ []
       · iframe #
       (try wp_auto)
       by_cases hto : http.hdrGet hs go!"X-Raft-To" = ws
@@ -215,7 +213,7 @@ set_option maxHeartbeats 8000000 in
 theorem rafthttp.streamHandler.ServeHTTP.wp_proof
     (hRespHeader : http.RespHeader_spec (GF := GF))
     (hHeaderSet : http.HeaderSet_spec (GF := GF))
-    (hHeaderGetPtr : http.HeaderGetPtr_spec (GF := GF))
+    (hHeaderGet : http.HeaderGet_spec (GF := GF))
     (hError : ∀ H : http.HttpNet GF, http.Error_spec H)
     (hWriteHeader : ∀ H : http.HttpNet GF, http.respWriteHeader_spec H)
     (hFlush : ∀ H : http.HttpNet GF, http.Flush_spec H)
@@ -225,7 +223,7 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
     (hBase : path.Base.spec (GF := GF) (hG := hG))
     (hIDFrom : types.IDFromString.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hSplit : _root_.Perennial.strings.Split.spec (GF := GF) (hG := hG))
     (hNewCN : rafthttp.newCloseNotifier.spec (GF := GF) (hG := hG))
     (hCNClose : rafthttp.closeNotifier.Close.spec (GF := GF) (hG := hG))
@@ -253,7 +251,7 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
   wp_pures
   ihave #HR0 := HR
   iunfold http.reqAt at HR
-  icases HR with ⟨#HMeth, ⟨%u, #HU, #HUP⟩, ⟨%hm, %hs, #HHm, #Hhs, %Hview⟩, ⟨%ra, #HRA, %Hra⟩, #HB, %Hrdnn, -⟩
+  icases HR with ⟨#HMeth, ⟨%u, #HU, #HUP, -⟩, ⟨%hm, %hs, #HHm, #Hhs, %Hview⟩, ⟨%ra, #HRA, %Hra⟩, #HB, %Hrdnn, -⟩
   iStructNamed Hhv
   wp_auto
   wp_if_destruct
@@ -300,7 +298,8 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
   ihave Hhd := Hhcl $$ Hhm'
   (try wp_auto)
   -- `w.Header().Set("X-Etcd-Cluster-ID", h.cid.String())`
-  wp_apply hIDStringPtr _ DFrac.discard hcid $$ [$cid] as %cs ⟨-, %Hcs⟩
+  (try wp_auto)
+  wp_apply hIDStringPtr as %cs %Hcs
   wp_apply hRespHeader _ wi _ rfl $$ [$Hhd] as %hm2 ⟨Hhm', Hhcl⟩
   wp_apply hHeaderSet hm2 _ $$ [$Hhm'] as Hhm'
   ihave Hhd := Hhcl $$ Hhm'

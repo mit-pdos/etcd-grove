@@ -200,17 +200,15 @@ variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wi
 
 set_option goose.wp.extras true
 
-/-- `r.NeedsWaitForExecute(&cmd)` on a CAS (`Dreply` set): true. -/
-theorem wp_NeedsWait (r gR cp : Loc) (cmd : src.state.Command) (hop : cmd.Op' = W8 6) :
+/-- `r.NeedsWaitForExecute(&cmd)` on a CAS (`Dreply` set), on the `genericsmr.Replica` `gR` that
+`r` embeds: true. -/
+theorem wp_NeedsWait (gR cp : Loc) (cmd : src.state.Command) (hop : cmd.Op' = W8 6) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
-        r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
         gR.[src.genericsmr.Replica, go!"Dreply"] ↦□ true ∗ cp ↦□ cmd }}
-      (App (Val (r @!! go.GoType.PointerType src.gryff.Replica.ty @!! go!"NeedsWaitForExecute"))
+      (App (Val (gR @!! go.GoType.PointerType src.genericsmr.Replica.ty @!! go!"NeedsWaitForExecute"))
         (Val #cp))
     {{ RET #true; True }} := by
-  wp_start as ⟨#HgR, #HD, #Hc⟩
-  wp_auto
-  wp_method_call
+  wp_start as ⟨#HD, #Hc⟩
   wp_auto
   wp_method_call
   wp_auto

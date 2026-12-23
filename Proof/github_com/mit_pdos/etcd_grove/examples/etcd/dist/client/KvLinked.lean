@@ -81,7 +81,7 @@ theorem wp_RunKVNs [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasEx
     (outsideNamespace.wp_proof wp_newClientDist
       (countRange.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
         EtcdGrove.WithRange.wp_proof EtcdGrove.WithCountOnly.wp_proof EtcdGrove.client.v3.kv.wp_Get)
-      Client.Close.wp_proof)
+      client.v3.Client.wp_Close)
     checked.wp_proof ended.wp_proof
 
 /-- **Workload `j`'s orchestrator machine of a `kv`-only deployment** (`Orchestrator.specKv` at
@@ -90,7 +90,7 @@ theorem wp_OrchestratorKv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [π : NetProtoGS] [ρ : RemoteGS] :
     Orchestrator.specKv (GF := GF) (hG := hG) (kvOrchRunPre (GF := GF) (ρ := ρ)) :=
   Orchestrator.wp_proofKv _
-    (MainDeployment.wp_proofKv _ wp_WellFormed Deployment.wp_Endpoints
+    (MainDeployment.wp_proofKv _ wp_WellFormed Deployment.wp_Endpoints Deployment.wp_HealthEndpoints
       (MainReady.wp_proofKv _ wp_NodeCount wp_RunKVNs))
 
 /-- `Node` from `False`: a kv-only deployment's client machines are `NodeNS` (`NodeMain`'s plain `Node` arm is

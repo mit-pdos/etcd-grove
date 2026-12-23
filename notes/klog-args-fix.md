@@ -75,9 +75,9 @@ not modeled.)
 | `k8s_io.apiserver.pkg.storage.etcd3.klogWrapper_toLoggerV2` (the conversion returns some interface) | true: a struct converted to an interface; it formats nothing. grpc's later calls of the wrapper's `Infof`/... (`logger.go:35-48`) run in grpc's code, which the model does not run |
 | `k8s_io.klog.v2.initFuncsOk`, `opaqueInitsOk` | package initialization, no arguments: not affected |
 
-`klog.FromContext.spec`, `klog.KObj.spec` and `logr.Logger.{Info,Info_ptr,Error_ptr,V_ptr}.spec`
-are named hypotheses (not axioms, `?` in their link files). **`logr.Logger.Info`/`Info_ptr`/
-`Error_ptr` have the same "any arguments" form** (`kvs ↦*{dq} xs` and nothing on the values);
+`klog.FromContext.spec`, `klog.KObj.spec` and `logr.Logger.{Info,Error,V}.spec`
+are named hypotheses (not axioms, `?` in their link files). **`logr.Logger.Info`/
+`Error` have the same "any arguments" form** (`kvs ↦*{dq} xs` and nothing on the values);
 klog's text logger formats the values (their `String`/`Error`/`MarshalLog`), and a map written
 concurrently throws there too. Not fixed here (outside the trust base); to fix before they become
 axioms (phase 4/5 of `notes/k8s-daemonset-plan.md`), with a `klog.argsOk`-like condition on the

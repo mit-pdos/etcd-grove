@@ -38,7 +38,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchu
 abbrev grant.spec : Prop :=
   ∀
     (cl : Loc) (ttl : w64) (eps : List GoString) (V : client.WEnv GF)
-    (Spec : GrpcSpec (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse)
+    (Spec : GrpcSpec (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse)
     (Q : LeaseGrantRespM → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup ∗ levelTok 0 ∗ (isNewClient cl eps V ∗
       isGrpcRpcs eps go!"/etcdserverpb.Lease/LeaseGrant" Spec ∗ □ ▷ Spec (ttl, W64 0) Q ∗

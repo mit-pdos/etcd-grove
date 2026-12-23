@@ -417,8 +417,7 @@ theorem RunAuthLease.wp_proof
     isplitl []
     · iright
       isplitl []
-      · ipureintro; exact ⟨hro, Or.inr ⟨hlm, htpl⟩, htnz,
-          txnNestOk_of_plain _ (txnWireOf_plain _ htpm) htin⟩
+      · ipureintro; exact ⟨hro, Or.inr ⟨hlm, htpl⟩, htnz⟩
       iunfold writeAuD
       ihave #Htx := cell_txnTAu Γ.kv γc lz lu ps2 hps2 (opGrantD Γ.kv (principalOf ucfg)
         (.txn (txnWireOf (leaseTxn tK lu))) Lset) $$ []
@@ -519,9 +518,6 @@ theorem RunAuthLease.wp_proof
   ihave #Hopts2 := etcd_auth.optsAt_one (GF := GF) _ f2 (withLeaseM lz) $$ [Hslo2 Hf2]
   · iframe #
   (try wp_auto)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  (try wp_auto)
   have hokx : ¬ (opPutModel xK go!"v" [withLeaseM lz]).putPanics ∧
       (opPutModel xK go!"v" [withLeaseM lz]).t = W64 2 :=
     ⟨by simp [opPutModel, OpFull.putPanics, opFold, withLeaseM, OpFull.putInit, OpFull.newOp, OpModel.zero],
@@ -535,7 +531,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   wp_apply Hpcancel
   (try wp_auto)
-  icases Hp with (⟨%Hperr, %mp, %σp, -, Hf, %HpOk, -⟩ | %Hperr)
+  icases Hp with (⟨%Hperr, %mp, %σp, -, Hf, %HpOk, -⟩ | ⟨%Hperr, -⟩)
   · icases Hf with (%Hmissing | Hf)
     · exact absurd ⟨hlz0, Hmissing⟩ HpOk.2.2.2
     iexfalso; iexact Hf
@@ -598,8 +594,7 @@ theorem RunAuthLease.wp_proof
     isplitl []
     · iright
       isplitl []
-      · ipureintro; exact ⟨hro', Or.inr ⟨hlm, htpl'⟩, htnz',
-          txnNestOk_of_plain _ (txnWireOf_plain _ htpm') htin'⟩
+      · ipureintro; exact ⟨hro', Or.inr ⟨hlm, htpl'⟩, htnz'⟩
       rw [hPu]
       iexact Hrft
     ipureintro; exact ⟨htsz', by simp [leaseTxn, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit]⟩
@@ -707,9 +702,6 @@ theorem RunAuthLease.wp_proof
   wp_apply (client.wp_WithTimeout_bgMd hWT wp_ErrAny hAs _) $$ []
     as %gctx %gcd %gcancel ⟨#Hgcancel, #Hgctx, #Hgce, -, #Hgout, -⟩
   (try wp_auto)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  (try wp_auto)
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave Hres := optsAt_res slice.nil [] iprop(True) $$ Hnil
   wp_apply (wp_Get rcl rapi [a0] V Γ rcfg γR Lset gctx gcd none zK slice.nil [] iprop(True) (cellSeen γc ps1 0)
@@ -736,7 +728,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   wp_apply Hgcancel
   (try wp_auto)
-  icases Hgo with (⟨%Hgerr, %mg, %σg, Hmg, #HQg, %Hs, -⟩ | %Hgerr)
+  icases Hgo with (⟨%Hgerr, %mg, %σg, Hmg, #HQg, %Hs, -⟩ | ⟨%Hgerr, -⟩)
   rotate_left
   · cases gerr with
     | nil => exact absurd rfl Hgerr.1

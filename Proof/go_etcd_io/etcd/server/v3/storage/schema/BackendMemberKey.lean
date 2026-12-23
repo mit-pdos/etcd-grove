@@ -5,7 +5,7 @@ counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.BackendMemberKey
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 
 @[expose] public section
 
@@ -26,14 +26,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
 theorem schema.BackendMemberKey.wp_proof
-    (hS : types.ID.String_ptr.spec (GF := GF) (hG := hG)) :
+    (hS : types.ID.String.spec (GF := GF) (hG := hG)) :
     schema.BackendMemberKey.spec (GF := GF) (hG := hG) := by
   intro id
   wp_start
   ihave #Htypes : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
   wp_auto
-  wp_apply hS $$ [$Htypes $id] as %s ⟨-, %Hs⟩
+  wp_apply hS $$ [$Htypes] as %s %Hs
   subst Hs
   (try wp_auto)
   wp_apply wp_string_to_bytes (types.idStr id) as %sl ⟨Hsl, -⟩

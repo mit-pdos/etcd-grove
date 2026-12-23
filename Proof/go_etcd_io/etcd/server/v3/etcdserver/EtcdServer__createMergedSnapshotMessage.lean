@@ -155,8 +155,6 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
           (try wp_auto)
           (try simp only [hb, decide_false, Bool.not_false, intoVal_eq_iff, ↓reduceIte])
           (try wp_auto)
-          rw [replayTerms.TypeAssumptions.ptr_covers_unfold.method_unfold]
-          (try wp_auto)
           wp_apply hCovers terms runs ci $$ [$Hpkg $Hruns]
           (try wp_auto)
           ipureintro; rw [hbool]
@@ -169,8 +167,6 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
         iunfold replaySnapshotTerm at Ht
         simp only [↓reduceIte]
         icases Ht with ⟨%runs, %run, #Hruns, %hfound⟩
-        (try wp_auto)
-        rw [replayTerms.TypeAssumptions.ptr_termAt_unfold.method_unfold]
         (try wp_auto)
         wp_apply hTermAt terms runs ci run hfound.1 $$ [$Hpkg $Hruns]
         (try wp_auto)
@@ -188,8 +184,6 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
           · iunfold replaySnapshotTerm at Ht
             simp only [↓reduceIte]
             icases Ht with ⟨%runs, %run, #Hruns, %hfound⟩
-            (try wp_auto)
-            rw [replayTerms.TypeAssumptions.ptr_termAt_unfold.method_unfold]
             (try wp_auto)
             wp_apply hTermAt terms runs ci run hfound.1 $$ [$Hpkg $Hruns]
             (try wp_auto)
@@ -349,7 +343,7 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
   ihave ⟨Hrs, #Hrcc⟩ := Hrc $$ Hsn2
   -- `snap.NewMessage(m, rc, size)`, with the reader's close contract (sweep repairs 1, S1)
   wp_apply hNM ml (mergedSt st c (if uint.Z snapi < uint.Z ci then ci else snapi) (if uint.Z snapi < uint.Z ci then backendTerm else snapt)) rc n $$ [] as %mg ⟨#Hmi, %tsz, %cc, %γc, #Htsz, #Hcc, #Hccb⟩
-  · simp only [mergedSt]; iframe Hm Hrcc; ipureintro; exact Hsz
+  · simp only [mergedSt]; iframe Hm HszC Hrcc; ipureintro; exact Hsz
   (try wp_auto)
   iapply HΦ
   simp only [mergedSt]

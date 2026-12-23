@@ -50,6 +50,25 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.auth auth
 
 namespace auth
 
+/-- **Every user in the token map has a name of at most `userNameMax` bytes** (landing B1 of #91, 2026-12-23): a token is
+issued only to a stored user; what `info` says of the auth info it returns. -/
+def tokNamesOk (m : GMap GoString GoString) : Prop :=
+  ∀ t u : GoString, m !! t = some u → u.length ≤ userNameMax
+
+theorem tokNamesOk_empty : tokNamesOk ∅ := by
+  intro t u h; simp at h
+
+theorem tokNamesOk_insert {m : GMap GoString GoString} (h : tokNamesOk m) (t u : GoString) (hu : u.length ≤ userNameMax) :
+    tokNamesOk (<[t := u]> m) := by
+  intro t' u' h'
+  rcases (GMap.lookup_insert_Some m t t' u u').1 h' with ⟨_, rfl⟩ | ⟨_, h'⟩
+  · exact hu
+  · exact h t' u' h'
+
+theorem tokNamesOk_delete {m : GMap GoString GoString} (h : tokNamesOk m) (t : GoString) : tokNamesOk (GMap.delete t m) := by
+  intro t' u' h'
+  exact h t' u' ((GMap.lookup_delete_Some m t t' u').1 h').2
+
 section defs
 variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 
@@ -80,7 +99,7 @@ def keeperMap (k : Loc) : IProp GF :=
 /-- The provider's mutex guards the physical token map, the authority for the local map
 `γf`, and persistent elements of both `γt` and `γf` for each entry. It also guards half
 the keeper field (the admin side reads the other half outside the lock), the keeper
-maps indexed by the ghost set `γk`, and the positive TTL. -/
+maps indexed by the ghost set `γk`, the positive TTL, and the bound on the users' names (`tokNamesOk`). -/
 def simpleLk (p : Loc) (γt γf γk : GName) : IProp GF :=
   iprop(∃ (mp : Loc) (m : GMap GoString GoString) (k : Loc) (K : GMap Loc Unit) (ttl : time.Duration)
       (S : GMap GoString GoString),
@@ -89,7 +108,7 @@ def simpleLk (p : Loc) (γt γf γk : GName) : IProp GF :=
     tokAuth γt γf S ∗
     tsF go!"simpleTokenKeeper" p ↦{DFrac.own (1 : Qp).half} k ∗ ⌜k = null ∨ K.lookup k = some ()⌝ ∗
     ghostMapAuth γk 1 K ∗ ([∗map] k' ↦ _u ∈ K, keeperMap k' ∗ ghostMapElem γk k' DFrac.discard ()) ∗
-    tsF go!"simpleTokenTTL" p ↦ ttl ∗ ⌜0 < sint.Z ttl⌝)
+    tsF go!"simpleTokenTTL" p ↦ ttl ∗ ⌜0 < sint.Z ttl⌝ ∗ ⌜tokNamesOk m⌝)
 
 /-- The provider's read-only fields and its mutex (persistent). -/
 def simpleOk (p : Loc) (γt γf : GName) : IProp GF :=
@@ -256,7 +275,7 @@ theorem tokenSimple.info.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt c
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HI⟩
   iunfold simpleLk at HI
-  icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos⟩
+  icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos, %Hnames⟩
   (try wp_auto)
   wp_apply (wp_map_lookup2 go.string go.string mp m token) $$ [$Hm] as Hm
   (try wp_auto)
@@ -282,7 +301,7 @@ theorem tokenSimple.info.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt c
   · iunfold simpleLk
     iexists mp, m, k, ks, ttl, S
     iframe Hmp Hm Hbig Hauth Hk HKa Hks Httl
-    ipureintro; exact ⟨Hkks, Httlpos⟩
+    ipureintro; exact ⟨Hkks, Httlpos, Hnames⟩
   (try wp_auto)
   irename «$r0» => Ha
   generalize «$r0_ptr» = a at *
@@ -296,8 +315,13 @@ theorem tokenSimple.info.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt c
   iapply HΦ
   isplitr
   · iunfold authInfoRO; iright
-    iexists _, rev; isplitr
+    iexists ((m !! token).getD (zero_val GoString)), rev; isplitr
     · ipureintro; exact Hann
+    isplitr
+    · ipureintro
+      cases hlk : m !! token with
+      | none => exact Nat.zero_le _
+      | some u => exact Hnames token u hlk
     iframe Username Revision
   cases hlk : m !! token with
   | none => simp only [Option.isSome_none, Bool.false_eq_true, decide_false, ite_false]; itrivial
@@ -314,7 +338,7 @@ theorem tokenSimple.info.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 
 /-- **`assignSimpleTokenToUser`**, with the right to issue `tok`: `tok` issued to `user`. -/
 theorem tokenSimple.assignSimpleTokenToUser.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
-    (hγf : γa.fresh = γf) (user tok : GoString) (hsh : tokShape tok) :
+    (hγf : γa.fresh = γf) (user tok : GoString) (hsh : tokShape tok) (hu : user.length ≤ userNameMax) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γt γf ∗
         tokFresh γa tok user }}
       (App (App (Val #(methods (go.GoType.PointerType tokenSimple.ty) go!"assignSimpleTokenToUser" #p))
@@ -330,7 +354,7 @@ theorem tokenSimple.assignSimpleTokenToUser.wp_proof [ExtSemantics clockExt] [Cl
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HI⟩
   iunfold simpleLk at HI
-  icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos⟩
+  icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos, %Hnames⟩
   -- the token is not in the map (its right is held), then issued (whichever branch is taken)
   icases big_fresh_none γa.tok γa.fresh m tok user $$ [Hbig Hfr] with ⟨Hbig, Hfr, %Hnone⟩
   · iframe Hbig; iunfold tokFresh at Hfr; iexact Hfr
@@ -344,7 +368,7 @@ theorem tokenSimple.assignSimpleTokenToUser.wp_proof [ExtSemantics clockExt] [Cl
     · iunfold simpleLk
       iexists mp, m, null, ks, ttl, S'
       iframe Hmp Hm Hbig Hauth Hk HKa Hks Httl
-      ipureintro; exact ⟨Or.inl rfl, Httlpos⟩
+      ipureintro; exact ⟨Or.inl rfl, Httlpos, Hnames⟩
     (try wp_auto)
     iapply HΦ
     iexact Hiss
@@ -376,7 +400,7 @@ theorem tokenSimple.assignSimpleTokenToUser.wp_proof [ExtSemantics clockExt] [Cl
   · iunfold simpleLk
     iexists mp, _, k, ks, ttl, S'
     iframe Hmp Hm Hbig Hauth Hk HKa Hks Httl
-    ipureintro; exact ⟨Or.inr Hkm, Httlpos⟩
+    ipureintro; exact ⟨Or.inr Hkm, Httlpos, tokNamesOk_insert Hnames tok user hu⟩
   (try wp_auto)
   iapply HΦ
   iexact Hiss
@@ -396,9 +420,9 @@ def assignValues (ci : GoInterfaceOk) (idx : w64) (pre : GoString) : IProp GF :=
 
 /-- The simple provider uses the two supplied keys exactly. The authority for
 the resulting token must already have been issued to this caller. -/
-theorem tokenSimple.assign.wp_proofAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem tokenSimple.assign.wp_proofAt [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (p : Loc) (γa : AuthNames) (ci : GoInterfaceOk) (user : GoString) (rev idx : w64)
-    (pre : GoString) (Hpre : tokPrefixOk pre) :
+    (pre : GoString) (Hpre : tokPrefixOk pre) (hu : user.length ≤ userNameMax) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
         simpleOk p γa.tok γa.fresh ∗ assignValues ci idx pre ∗
         tokFresh γa (simpleTok pre idx) user }}
@@ -433,28 +457,28 @@ theorem tokenSimple.assign.wp_proofAt [ExtSemantics clockExt] [ClockSemOk] [HasE
     simp (config := { decide := true }) [Htok, simpleTok, fmt.render, fmt.dirOutFn, fmt.decimalPad_zero]
   subst htok
   (try wp_auto)
-  wp_apply (tokenSimple.assignSimpleTokenToUser.wp_proof p γa.tok γa.fresh γa rfl rfl user (simpleTok pre idx) ⟨pre, idx, rfl, Hpre⟩)
+  wp_apply (tokenSimple.assignSimpleTokenToUser.wp_proof p γa.tok γa.fresh γa rfl rfl user (simpleTok pre idx) ⟨pre, idx, rfl, Hpre⟩ hu)
     $$ [Hfr] as #Hiss
   · iframe #; iexact Hfr
   (try wp_auto)
   iapply HΦ; iexact Hiss
 
 /-- **`assign`**, on an `Authenticate` context: a token issued to the user, or an error. -/
-theorem tokenSimple_assign [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
+theorem tokenSimple_assign [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
     (hγf : γa.fresh = γf) (ctx : GoInterface) (user : GoString) (rev : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γt γf ∗
-        authnCtx (.on γa) ctx user }}
+        authnCtx (.on γa) ctx user ∗ ⌜user.length ≤ userNameMax⌝ }}
       (App (App (App (Val #(methods (go.GoType.PointerType tokenSimple.ty) go!"assign" #p))
         (Val #ctx)) (Val #user)) (Val #rev))
     {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
         (⌜err = GoInterface.nil⌝ ∗ tokOk (.on γa) t user ∗ ⌜tokIdxPos t⌝) ∨
             (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled ∧ e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ authErrOf e err) }} := by
   subst hγt hγf
-  iintro %Φ ⟨#Hpkg, #Hok, Hctx⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hok, Hctx, %hu⟩ HΦ
   iunfold authnCtx at Hctx
   icases Hctx with ⟨%ci, %idx, %pre, %Hci, #HVi, #HVp, Hfr, %Hpre, %Hidx⟩
   subst Hci
-  iapply tokenSimple.assign.wp_proofAt p γa ci user rev idx pre Hpre $$ [Hfr] [HΦ]
+  iapply tokenSimple.assign.wp_proofAt p γa ci user rev idx pre Hpre hu $$ [Hfr] [HΦ]
   · iframe Hpkg Hok
     isplitl []
     · iunfold assignValues; iframe HVi HVp

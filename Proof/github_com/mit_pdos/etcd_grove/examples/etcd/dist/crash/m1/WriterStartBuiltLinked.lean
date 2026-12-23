@@ -72,7 +72,7 @@ def builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEn
     srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
     srvBuiltRCLRt (some (memberPinModeFor cn dep bl i π a L γw γd γf (some ρw) γA p srv γrn.commit0 key
       (pinSlot L cn dep bl i γd γf key))) (.on γa) srv γA ci TM E ρ ρ.rd k0
-      (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
+      (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk) true)
       γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLK γrn (srvRAddr srv))
       (crLink ρ.rd ρ.lw ρ.rd.raft.raft.boot.length γil)
       (savedWriterPr.P ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (some (1 : Qp).half.half)
@@ -108,13 +108,16 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     -- (#99 walx, 2026-12-19) `CompactHashCheck`'s spec: `Start` with the pool runs `monitorCompactHash`'s checks
     (hCHC : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       corruptionChecker.CompactHashCheck.spec (GF := etcdDistGF))
-    (Hrb48 : receiptBound etcdDistGF ≤ 2 ^ 48) (high : List EntryModel) (enabled : Bool := false) :
+    (Hrb48 : receiptBound etcdDistGF ≤ 2 ^ 48) (high : List EntryModel) (enabled : Bool := false)
+    (pub : Bool := decide (lm ≠ .none)) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     etcd_dist.server.MainLogger.startBAt dep.cfg.auth (fun srv ρ E₀ γl =>
       iprop(builtRFRestartPinned L cn dep bl i π a srv ρ E₀ lg γn idm lm γl ∗
         monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap dep.cfg.auth ρ.kv))
-      true lg γn idm lm high (df := if enabled then some etcd_dist.server.srvLiveDf else none) := by
+      true lg γn idm lm high (df := if enabled then some etcd_dist.server.srvLiveDf else none)
+      -- (#102 item 6, 2026-12-22) the stop right at exactly `srvStopReq`, what `HardStop` sends
+      (pub := pub) (wt := false) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro srv ρ E₀ γl
@@ -130,7 +133,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
   let Mpin := memberPinModeFor cn dep bl i π a L γw0 γd γf (some ρw) γA p srv γrn.commit0 key slot
   let IrB : Option Nat → backend.BNames → IProp etcdDistGF := fun _ _ => iprop(True)
   let QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF := fun _ _ _ => iprop(True)
-  let Er := srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk)
+  let Er := srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk) true
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   iunfold srvMonitorCfg at Hmc
@@ -140,7 +143,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
   icases Hrc with ⟨Hrch, Hrc⟩
   icases srvReadyCh_recv srv $$ Hrch with ⟨Hrch, #Hrr⟩
   have hslot : srvStop.keepL srv cfg E γrn γk K.RD ⊢ srvStop.slotL (some Mpin) srv E γrn Er :=
-    srvStop.slot_introL Mpin srv cfg E γrn γk Er rfl ⟨rfl, rfl, hMem⟩
+    srvStop.slot_introL Mpin srv cfg E γrn γk Er rfl rfl ⟨rfl, rfl, hMem⟩
   ihave Hslot := hslot $$ Hkeep
   ihave Hsb : isServerBuiltCL (some Mpin) (.on γa) srv γA ci TM E ρ ρ.rd k0 Er
       γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
@@ -173,7 +176,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     (applyAll_snapRestartPinnedLive L cn dep bl i π a γw0 γd γf p γil gBoot ρw γA srv γrn.commit0 key
       backend.backend.wp_Snapshot ρ.lw IrB QB (fun _ => rfl) (fun _ => rfl))
     true srv γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
-  simp only [readyCloserFrom, readyPrefix] at h'
+  simp only [readyCloserFrom, readyPrefix, Option.isNone_some, Bool.false_and] at h'
   iapply wp_fupd
   imod etcd_dist.server.kvInv_startLog ρ.raft ρ.kv $$ Hkv with %hrl
   ihave #HreqHigh : srvReqLogLb ρ.raft high $$ []
@@ -209,15 +212,14 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     isplitr
     · ipureintro; exact ⟨hagree, hau, ⟨γa, hγa⟩, hcl, hct, hcw, hγl, hmto⟩
     ihave #HrToken := etcd_dist.server.memberRegistry_intro E ρ.rd.raft γa hγa $$ HtokReg
-    ihave Hlogin : (bif dep.cfg.auth then iprop(srvAuthLb srv E ∗ srvAuthStoreOn srv E.authMode E.RD ∗ etcd_dist.server.memberRegistry E ρ.rd.raft ∗ srvReadyRecvAt srv (readyPublished E ρ high)) else
-        if lm = .none then srvAuthLb srv E else
-          iprop(srvAuthLb srv E ∗ srvReadyRecvAt srv (readyPublished E ρ high))) $$ []
+    ihave #HrootAt := srvRootAuthAt_intro srv E.authMode γa hγa $$ Hroot
+    ihave Hlogin : (bif dep.cfg.auth then iprop(srvAuthLb srv E ∗ srvAuthStoreOn srv E.authMode E.RD ∗ etcd_dist.server.memberRegistry E ρ.rd.raft ∗ srvRootAuthAt srv E.authMode ∗ srvReadyRecvAt srv (readyPublished E ρ high)) else
+          bif pub then iprop(srvAuthLb srv E ∗ srvReadyRecvAt srv (readyPublished E ρ high)) else srvAuthLb srv E) $$ []
     · cases dep.cfg.auth
-      · simp only [Bool.cond_false]
-        split
+      · cases pub <;> simp only [Bool.cond_false, Bool.cond_true]
         · iexact Hlb
         · iframe Hlb Hready
-      · simp only [Bool.cond_true]; iframe Hlb Hauth HrToken Hready
+      · simp only [Bool.cond_true]; iframe Hlb Hauth HrToken HrootAt Hready
     simp only [Bool.cond_false]
     iframe Hrp Hvp Hrvb Hcvo Hreq Hrd Hlogin Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr
     isplitl [Htr]
@@ -226,7 +228,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
       iframe Hnm Htr
     isplitl [Hright]
     · iexists dd, γrn.wal.stop
-      simp only [Bool.cond_true]
+      simp only [Bool.cond_true, Bool.false_and]
       iexists _
       iexact Hright
     cases enabled
@@ -235,7 +237,8 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     · simp only [↓reduceIte]
       iframe Hdf Hcca'
   isplitr
-  · iexact Hrr
+  · iframe Hrr
+    iapply srvReadyBoot_intro srv ρ (readyPublished E ρ high) (readyPublished_boot E ρ high) $$ Hready
   iexists τ
   iframe Hnm Hslots
 

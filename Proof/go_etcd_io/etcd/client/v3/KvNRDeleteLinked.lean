@@ -10,6 +10,7 @@ counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.ReqHidden
 public import Proof.go_etcd_io.etcd.client.v3.KvNRRangeLinked
 
 @[expose] public section
@@ -48,7 +49,7 @@ theorem deleteRange_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗
-        txn.deleteRangeRequestIsU r o ∗
+        txn.deleteRangeRequestIsU r o ∗ delRangeReqMarshalOk r o ∗
         kvDepOwnM ρ.kv.au s E ρ γr tok d ∗ ⌜kvDepPreM ρ.kv.au d (.deleteRange o)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜kvReqInWO wl (.deleteRange o)⌝ ∗
@@ -67,7 +68,7 @@ theorem deleteRange_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ deleteErrOk s E ρ F o e)) ∗
         errNR err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
-  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin, %Hwl, #Hcca⟩ HΦ
+  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #HrH, Hdep, %Hpre, #HtokC, #Hpin, %Hwl, #Hcca⟩ HΦ
   ihave #HKV := raftKV_of_serverNR EtcdServer.wp_Put EtcdServer.wp_DeleteRange EtcdServer.wp_Range
     EtcdServer.wp_Txn EtcdServer.wp_KV mvcc.api.mvccApi_shapes_law
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
@@ -150,9 +151,12 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave HΨ := srvOut_kvNR pbDeleteRangeResponse pbDeleteRangeResponse_show (srvRespShow_null _) $$ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbDeleteRangeRequest (GF := GF)).recv r o = iprop(txn.deleteRangeRequestIsU r o ∗
-    ∃ c : EtcdPb.DelRangeReqC, EtcdPb.delRangeReqRoC r c) from rfl]
-  icases Hr with ⟨#Hr, -⟩
+  -- the frozen request gives `txn.deleteRangeRequestIsU`, which the handler's spec takes; `Hrq` keeps it
+  ihave #Hrq := Hr
+  iclear Hr
+  rw [show (pbDeleteRangeRequestU (GF := GF)).recv r o = delRangeReqRecvU r o from rfl]
+  ihave #Hr := delRangeReqRecvU_isU r o $$ Hrq
+  ihave #HrH := delRangeReqRecvU_marshalOk r o $$ Hrq
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -282,7 +286,7 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
 /-- **A `DeleteRange`, as grpc runs it, returns no refusal** (`etcd_deleteMethodMd`'s, through
 `wp_unaryHandlerNRMd`). -/
 theorem etcd_deleteMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))
-    (Spec : GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse) :
+    (Spec : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse) :
     grpcHandlerNRMd (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"DeleteRange")
         iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
         srvInterceptorsNR v3rpc.learnerReqOk ics Rs ⊢
@@ -291,22 +295,22 @@ theorem etcd_deleteMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs :
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodNRMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.DeleteRangeRequest) -∗
-      (pbDeleteRangeRequest (GF := GF)).blank l) $$ []
-  · iintro !> %l Hl; simp only [pbDeleteRangeRequest]; iexact Hl
-  ihave #HQr : iprop(□ ∀ l : Loc, (pbDeleteRangeRequest (GF := GF)).recv l m -∗
+      (pbDeleteRangeRequestU (GF := GF)).blank l) $$ []
+  · iintro !> %l Hl; simp only [pbDeleteRangeRequestU, pbDeleteRangeRequest]; iexact Hl
+  ihave #HQr : iprop(□ ∀ l : Loc, (pbDeleteRangeRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l)) $$ []
   · iintro !> %l #Hr
     iapply deleteReq_learnerOk $$ Hr
   iapply (wp_unaryHandlerNRMd (V := etcdserverpb.DeleteRangeRequest)
     (pkg := pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb) etcdserverpb._KV_DeleteRange_Handler
     etcdserverpb.KVServer.ty etcdserverpb.DeleteRangeRequest.ty etcdserverpb.DeleteRangeResponse.ty
-    go!"DeleteRange" go!"/etcdserverpb.KV/DeleteRange" (by decide) pbDeleteRangeRequest
+    go!"DeleteRange" go!"/etcdserverpb.KV/DeleteRange" (by decide) pbDeleteRangeRequestU
     pbDeleteRangeResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -331,7 +335,7 @@ theorem etcd_deleteRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗
         (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
-      □ grpcRunNRMd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse)
+      □ grpcRunNRMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
           (@! etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
           [il, im, iu] (etcdDeleteSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) := by
@@ -384,7 +388,7 @@ theorem etcd_deleteRunNRVW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗
         (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
-      □ grpcRunNRMd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse)
+      □ grpcRunNRMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
           (@! etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
           [il, im, iu] (etcdDeleteSpecVW (GF := GF) γk wl) := by
@@ -398,7 +402,7 @@ theorem etcd_deleteRunNRVW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   iintro H
   ihave #Hm := etcd_deleteRunNRM p q s E ρ γr wl cid mid n il im iu hau HL $$ H
   imodintro
-  iapply (grpcRunNRMd_mono_upd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse)
+  iapply (grpcRunNRMd_mono_upd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
     _ _ _ _ _ hD)
   iexact Hm
 

@@ -5,7 +5,8 @@
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
-public import Proof.go_etcd_io.etcd.client.v3.InvOnce
+public import Proof.go_etcd_io.etcd.client.v3.InvRefund
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
 
 @[expose] public section
 
@@ -27,15 +28,15 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 (`authObjAtC`): `auth.remote.UserGrantRole(ctx, &pb.AuthUserGrantRoleRequest{User: user, Role: role},
 auth.callOpts...)`, the error through `ContextError`: the call's answer (`authCallOut`), for
 a spec `Spec` the server registered for the method and the caller's
-`adminPre conn addr (attemptPre conn om Spec m Q)` (persistent, or ordinary on a one-attempt connection) (`metadata.outMD ci om`) at the request's model `m`. The strings it sends total at most `2 ^ 30`
+`adminPre (fun Ψ => attemptPre conn om Spec m Q Ψ)` (persistent, or ordinary and given back after a refusal) (`metadata.outMD ci om`) at the request's model `m`. The strings it sends total at most `2 ^ 30`
 bytes (`strsSizeOk`; 2026-10-30: the request's encoding is below `grpcMsgMax`). -/
 abbrev authClient.UserGrantRole.spec : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (user role : GoString)
-    (Spec : GrpcSpecMd (GF := GF) pbAuthUserGrantRoleRequest pbAuthUserGrantRoleResponse) (Q : Unit → IProp GF),
+    (Spec : GrpcSpecMd (GF := GF) pbAuthUserGrantRoleRequestU pbAuthUserGrantRoleResponse) (Q : Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (authObjAtC api conn addr ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/UserGrantRole" Spec ∗
-      metadata.outMD ci om ∗ adminPre conn addr (attemptPre conn om Spec (user, role) Q) ∗
+      metadata.outMD ci om ∗ adminPre (fun Ψ => attemptPre conn om Spec (user, role) Q Ψ) ∗
       ⌜strsSizeOk [user, role]⌝) }}
     (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!! go!"UserGrantRole")) (Val #(GoInterface.ok ci))) (Val #user)) (Val #role))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (authCallOut Q resp err) }}

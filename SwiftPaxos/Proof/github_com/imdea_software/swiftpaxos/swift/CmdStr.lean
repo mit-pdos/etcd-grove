@@ -28,7 +28,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasReflect netShaExts_hasClock
 
 /-! ## The function and its injectivity (pure) -/
 
@@ -45,11 +45,8 @@ variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgSt
 variable [swift.Assumptions]
 
 theorem swift.CommandId.String.wp_proof : swift.CommandId.String.specS swift.cmdStr := by
-  intro p dq x
-  wp_start as Hp
-  wp_auto
-  wp_method_call
-  wp_call
+  intro x
+  wp_start
   wp_auto
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.any))))
     (Val (LiteralValueV _)))
@@ -70,34 +67,15 @@ theorem swift.CommandId.String.wp_proof : swift.CommandId.String.specS swift.cmd
   rw [swift.SprintfOut_v_comma_v _ _ _ Hout,
     show fmt.decimal (sint.Z x.ClientId') ++ W8 44 :: fmt.decimal (sint.Z x.SeqNum') =
       swift.cmdStr x from rfl]
-  iapply HΦ
-  iframe
+  iapply HΦ; itrivial
 
 theorem swift.CommandId.String.wp_proofI : swift.CommandId.String.specI := by
-  intro p x
-  wp_start as Hp
-  wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
-  wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.any))))
-    (Val (LiteralValueV _)))
-  iapply wp_slice_literal (V := GoInterface) (t := go.any)
-    [interface.mkOk go.int32 #x.ClientId', interface.mkOk go.int32 #x.SeqNum']
-  wp_auto
-  isplitl []
-  · ipureintro; rfl
-  iintro %lit ⟨Hlit, -⟩
-  wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.fmt.wp_Sprintf_pure _root_.Perennial.fmt.wp_Sprintf go!"%v,%v"
-      [.dir none _root_.Perennial.fmt.verb_v, .lit go!",", .dir none _root_.Perennial.fmt.verb_v]
-      _ _ _ _ (by fmt_encode) (by fmt_fits)
-      (.int _ _ _ _ (.int32 _)
-      (.int _ _ _ _ (.int32 _) .nil))
-      $$ [Hlit] as %s ⟨-, -⟩
-  · iexact Hlit
-  iapply HΦ
-  iframe
+  intro x
+  iintro %Φ Hpkg HΦ
+  iapply swift.CommandId.String.wp_proof x $$ Hpkg
+  inext
+  iintro -
+  iapply HΦ; itrivial
 
 end proof
 

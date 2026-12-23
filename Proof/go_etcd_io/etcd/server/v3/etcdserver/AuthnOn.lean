@@ -17,6 +17,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateRequestWire
 public import Proof.go_opentelemetry_io.otel.trace.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthWhy
@@ -40,6 +41,28 @@ variable [GooseExts] [go_gctx : GoGlobalContext]
 theorem dispatchKind_irrAuthenticate (name pre : GoString) (hm : apply.HeaderModel) :
     apply.dispatchKind (apply.withHeader (irrAuthenticate ⟨name, [], pre⟩) hm) = .authenticate := by
   simp [apply.dispatchKind, apply.withHeader, irrAuthenticate, apply.irrEmpty]
+
+/-- **An `Authenticate`'s request to raft leaves room for its header** (landing B1 of #91, 2026-12-23): the name from the
+client's request `⟨name, pw, []⟩`, below `EtcdPb.reqSizeMax`, no password, and the provider's prefix. -/
+theorem irrSizeOk_authenticate (name pw pre : GoString)
+    (h : EtcdPb.authenticateReqSize ⟨name, pw, []⟩ < EtcdPb.reqSizeMax) (hp : pre.length ≤ auth.tokPrefixMax) :
+    EtcdPb.irrSizeOk { EtcdPb.irrEmpty with authenticate := some ⟨name, [], pre, []⟩ } := by
+  have hpre : EtcdPb.lenSize pre ≤ 26 := by
+    unfold auth.tokPrefixMax at hp
+    have := EtcdPb.varintSize_le_nine (n := pre.length) (by omega)
+    unfold EtcdPb.lenSize; split <;> omega
+  have hsz : EtcdPb.internalAuthReqSize ⟨name, [], pre, []⟩ < 2 ^ 48 - 2 ^ 20 + 32 := by
+    unfold EtcdPb.authenticateReqSize EtcdPb.reqSizeMax at h
+    have h0 : EtcdPb.lenSize [] = 0 := rfl
+    unfold EtcdPb.internalAuthReqSize
+    simp only [List.length_nil, h0] at h ⊢
+    omega
+  have hvz := EtcdPb.varintSize_le_nine (Nat.lt_trans hsz (by decide))
+  unfold EtcdPb.irrSizeOk EtcdPb.irrHdrRoom EtcdPb.irrSize
+  simp only [EtcdPb.irrEmpty, Option.map_none, EtcdPb.optLenSizeT, List.length_nil, EtcdPb.varSize,
+    ite_true]
+  dsimp only [EtcdPb.irrWAuthenticate, Option.map_some]
+  omega
 
 /-- **The request is admitted**, for a prefix the provider makes. -/
 theorem adminPropOk_authenticate (name pre : GoString) (h : auth.tokPrefixOk pre) :
@@ -152,8 +175,7 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM true s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
         context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗
-        context.startTimeOk ctx ∗ irrNoHdrIs p (irrAuthenticate ⟨name, [], pre⟩) ∗
-        (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
+        context.startTimeOk ctx ∗ irrReqOwn p (irrAuthenticate ⟨name, [], pre⟩) ∗
         srvApi.kvLogLb E.γs F }}
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"raftRequest"))
         (Val #(GoInterface.ok ctx))) (Val #p))
@@ -165,7 +187,7 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
             ⌜auth.tokIdxPos c.token⌝) ∨
          ⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ auth.notEnabled (.on γa) err ∗
            authnErrIs err) }} := by
-  iintro %Φ ⟨#Hpkg, #Hsrv, Hlt, Hrd, Hid, #Hctx, #Hlib, #Hspc, #Hst, #Hirr, Hhdr, #HF⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hsrv, Hlt, Hrd, Hid, #Hctx, #Hlib, #Hspc, #Hst, Hirr, #HF⟩ HΦ
   -- (perheap C1a) some token of the context (`libCtxOk`'s incoming part): `Authenticate` reads none
   -- (`processInternalRaftRequestOnce` skips `AuthInfoFromCtx`), its header's user empty
   ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk ctx $$ Hlib
@@ -178,7 +200,7 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     (hdrBoundM true s E tok) name pre hpre
   ihave Hperm := reqPropOkMC_intro _ _ _ _ _ _ $$ Hperm0
   ihave Hperm := and_intro (PROP := IProp GF) true_intro .rfl $$ Hperm
-  wp_apply hRR ctx cd tok p (irrAuthenticate ⟨name, [], pre⟩) _ iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt Hrd Hid Hhdr Hperm]
+  wp_apply hRR ctx cd tok p (irrAuthenticate ⟨name, [], pre⟩) _ iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt Hrd Hid Hirr Hperm]
     as %resp %err ⟨Hlt, Hrd, Hres⟩
   · iframe; iframe #
   icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, -, Hok, -, -, -⟩ | ⟨%Hre, #HaE, Hx⟩)

@@ -8,6 +8,7 @@ every file back from the decoder's streams (`walTie_files`, `wal.walClosable`). 
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.readWALNames
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.openWALFiles
@@ -33,6 +34,10 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CloseOpeningFiles
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.VseAttemptLemmas
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

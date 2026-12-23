@@ -209,11 +209,11 @@ type clientTransportStream struct {
 	conn    net.Conn
 	ctx     context.Context // the attempt's context, with the peer
 	method  string
-	maxRecv int // the call's receive limit (checked by the reader before reading a message)
+	maxRecv int // the call's receive limit (rpc_util.go's parser checks it)
 
 	wmu         sync.Mutex // serializes the writes on conn
 	recv        *recvQueue
-	pending     recvMsg // the message whose header the parser read, its payload not yet
+	pending     recvMsg // the message whose header the parser read, its payload not yet (or refused: readUnread)
 	havePending bool
 
 	mu               sync.Mutex
@@ -472,7 +472,7 @@ func (s *clientTransportStream) reader() {
 				return
 			}
 		case frameData:
-			m, err := readData(s.conn, s.maxRecv)
+			m, err := readData(s.conn)
 			if err != nil {
 				s.readFailed(err)
 				return
@@ -800,6 +800,15 @@ func (s *clientTransportStream) BytesReceived() bool {
 // ReadMessageHeader reads the next message's 5-byte header (recvBufferReader.readMessageHeader for
 // the client: a done context ends the stream first, and its error is read after what is queued).
 func (s *clientTransportStream) ReadMessageHeader(header []byte) error {
+	if s.havePending {
+		// the last message's payload was not read: it was over the limit (readUnread)
+		b, err := s.readUnread(len(header))
+		if err != nil {
+			return err
+		}
+		copy(header, b)
+		return nil
+	}
 	for {
 		m, ok, ch := s.recv.take()
 		if ok {
@@ -823,10 +832,44 @@ func (s *clientTransportStream) gotMessage(m recvMsg, header []byte) error {
 	return nil
 }
 
-// Read returns the payload of the message whose header ReadMessageHeader read.
+// readUnread is serverTransportStream's readUnread, for the client.
+func (s *clientTransportStream) readUnread(n int) ([]byte, error) {
+	for s.pending.err == nil && len(s.pending.data) < n {
+		b := s.pending.data
+		var hdr [5]byte
+		s.havePending = false
+		err := s.ReadMessageHeader(hdr[:])
+		if err != nil {
+			if err == io.EOF && len(b) > 0 {
+				err = io.ErrUnexpectedEOF
+			}
+			s.pending = recvMsg{err: err}
+		} else {
+			b = append(b, hdr[:]...)
+			s.pending.data = append(b, s.pending.data...)
+		}
+		s.havePending = true
+	}
+	if s.pending.err != nil {
+		return nil, s.pending.err
+	}
+	d := s.pending.data[:n:n]
+	s.pending.data = s.pending.data[n:]
+	return d, nil
+}
+
+// Read returns the payload of the message whose header ReadMessageHeader read (after
+// a refused message, the next n bytes: readUnread).
 func (s *clientTransportStream) Read(n int) (mem.BufferSlice, error) {
-	if !s.havePending || len(s.pending.data) != n {
+	if !s.havePending {
 		return nil, io.ErrUnexpectedEOF
+	}
+	if s.pending.err != nil || len(s.pending.data) != n {
+		b, err := s.readUnread(n)
+		if err != nil {
+			return nil, err
+		}
+		return mem.BufferSlice{mem.SliceBuffer(b)}, nil
 	}
 	d := s.pending.data
 	s.pending = recvMsg{}
@@ -959,7 +1002,7 @@ func (t *serverTransport) HandleStreams(ctx context.Context, handle func(*server
 		}
 		switch kind {
 		case frameData:
-			m, err := readData(t.conn, t.maxRecv)
+			m, err := readData(t.conn)
 			if err != nil {
 				// MODEL: canceled, as by grpc-go's Close (see Close).
 				s.closeStream(contextErr(context.Canceled))
@@ -1489,6 +1532,15 @@ func (s *serverTransportStream) Write(hdr []byte, data mem.BufferSlice, _ *write
 // queued. Until 2026-12-16 the model returned every queued item first.
 // internal/grpcdifftest/servercancel_test.go, TestServerRecvCanceledWithQueued.
 func (s *serverTransportStream) ReadMessageHeader(header []byte) error {
+	if s.havePending {
+		// the last message's payload was not read: it was over the limit (readUnread)
+		b, err := s.readUnread(len(header))
+		if err != nil {
+			return err
+		}
+		copy(header, b)
+		return nil
+	}
 	for {
 		select {
 		case <-s.ctx.Done():
@@ -1515,10 +1567,53 @@ func (s *serverTransportStream) ReadMessageHeader(header []byte) error {
 	}
 }
 
-// Read returns the payload of the message whose header ReadMessageHeader read.
+// readUnread reads the next n bytes of the stream after a message whose payload was not read: what is
+// left of that payload, then the queue's items.
+//
+// MODEL: grpc-go's receive is over the stream's bytes (transport.Stream.ReadMessageHeader and read),
+// and its parser refuses a message over the receive limit after its 5-byte header only
+// (rpc_util.go:796-798, grpc-go v1.84.0), so the next receive takes the refused payload's bytes for a
+// header and a message: the receiver may get a message the peer never sent. While havePending, the
+// stream's next bytes are pending.data's, before the queue's; pending.err is an error met on this
+// path, returned from then on (recvBufferReader.err, transportReader.er).
+// internal/grpcdifftest/refused_test.go.
+func (s *serverTransportStream) readUnread(n int) ([]byte, error) {
+	for s.pending.err == nil && len(s.pending.data) < n {
+		b := s.pending.data
+		var hdr [5]byte
+		s.havePending = false
+		err := s.ReadMessageHeader(hdr[:])
+		if err != nil {
+			if err == io.EOF && len(b) > 0 {
+				err = io.ErrUnexpectedEOF
+			}
+			s.pending = recvMsg{err: err}
+		} else {
+			b = append(b, hdr[:]...)
+			s.pending.data = append(b, s.pending.data...)
+		}
+		s.havePending = true
+	}
+	if s.pending.err != nil {
+		return nil, s.pending.err
+	}
+	d := s.pending.data[:n:n]
+	s.pending.data = s.pending.data[n:]
+	return d, nil
+}
+
+// Read returns the payload of the message whose header ReadMessageHeader read (after
+// a refused message, the next n bytes: readUnread).
 func (s *serverTransportStream) Read(n int) (mem.BufferSlice, error) {
-	if !s.havePending || len(s.pending.data) != n {
+	if !s.havePending {
 		return nil, io.ErrUnexpectedEOF
+	}
+	if s.pending.err != nil || len(s.pending.data) != n {
+		b, err := s.readUnread(n)
+		if err != nil {
+			return nil, err
+		}
+		return mem.BufferSlice{mem.SliceBuffer(b)}, nil
 	}
 	d := s.pending.data
 	s.pending = recvMsg{}

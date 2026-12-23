@@ -111,8 +111,11 @@ structure ProtoMsg (GF : BundledGFunctors) where
   /-- The model of the message's wire content. -/
   M : Type
   /-- **The message's stored form** (phase 7 S2's interface, O3, 2026-11-23: moved here from
-  `ProtoMsgT`, unchanged): the tree of values (`Store.lean`) that `storeInto ty l` writes for a `*T`
-  holding `m`. With `ty` and `M` it is the message's wire part (`ProtoMsg.wire`, no heap). -/
+  `ProtoMsgT`, unchanged): a tree of values (`Store.lean`), which `storeInto ty l` writes, with the
+  fields of a `*T` that the model describes, at `m`. A real `*T` holding `m` may carry other fields: the
+  trees of etcd's six auth replies leave out the `Header` the server sends (`etc/pbtree-known.txt` lists
+  the trees that leave fields out, `notes/axiom-review/wire-trees-trace.md`), so a law that decoding
+  writes exactly this tree would be false of them. With `ty` and `M` it is the message's wire part (`ProtoMsg.wire`, no heap). -/
   tree : M → VTree
   /-- **The model is countable** (phase 7, SW1, 2026-11-24, `notes/phase7-endstate.md` §1.2): a
   call's queues are ghost lists of models (`ProtoWire.cnt`). Filled by instance resolution at the
@@ -122,14 +125,13 @@ structure ProtoMsg (GF : BundledGFunctors) where
   send : Loc → M → IProp GF
   /-- **An upper bound on the length of the encoding** (`proto.Size`) of every message `send`
   holds at `m`, counting a submessage at each reference (as protobuf-go's `Size` does). Read it
-  against `send`: every wire field must be pinned by `send`, unknown fields included. **Known false
+  against `send`: every wire field must be pinned by `send`, unknown fields included. **False
   where `send` leaves a level's unknown fields free** (F10 sweep, 2026-12-05,
   `notes/axiom-review/f10-sweep.md`; `notes/audit.md`, `grpc.ClientConn.Invoke` (the size), "false
-  again"). The bounded request models that do: `pbAuthUserAddRequest` (`userOptsAt`) and
-  `pbAuthRoleGrantPermissionRequest` (`ownPermW`), whose `ufWire` bytes are not counted. There the
-  bound is false of a message with unknown fields (set only with `SetUnknown`, which is not
-  translated: Go-side), but each holds one slice in a message that is not repeated: past `2 ^ 32`
-  grpc refuses with an error. (`pbWatchRequest` was one until 2026-12-05, its `send` now pins them
+  again"). Two unregistered models do: `pbAuthUserAddRequest` (`userOptsAt`) and
+  `pbAuthRoleGrantPermissionRequest` (`ownPermW`), whose `ufWire` bytes are not counted; the ones
+  registered since 2026-12-23 (#91), `pbAuthUserAddRequestU` and `pbAuthRoleGrantPermissionRequestU`,
+  pin them nil at both levels. (`pbWatchRequest` was one until 2026-12-05, its `send` now pins them
   nil at every level, #81 lead 12; `pbTxnRequest` until 2026-12-05, its `send` now holds every nested
   comparison and operation frozen with no unknown fields (`txnReqFrozenAt`), and the bound is proved
   of every message it holds, per reference (`pbTxnRequest_send_U`, `txnReqSize_le_wire`); before,
@@ -1012,8 +1014,8 @@ def srvSendErrTy (err : GoInterface) : Prop :=
 theorem srvStreamErrTy_of_send (err : GoInterface) (h : srvSendErrTy err) : srvStreamErrTy err :=
   Or.inl h
 
-/-- **grpc's `dec` for a call whose request is at `m`** (persistent; part of the trusted
-runtime: the codec's unmarshaling of the request's bytes): called on a zero `*T` the caller owns
+/-- **grpc's `dec` for a call whose request is at `m`** (one-shot: a call consumes it, whatever its
+result; part of the trusted runtime: the codec's unmarshaling of the request's bytes): called on a zero `*T` the caller owns
 (`Req.blank`) of the method's request type, it decodes the request into it (`Req.recv l m`: the
 decoded copy, read-only; `Req.recvOwn l m`: what the caller still owns of it) or fails, with an
 error `status.FromError` accepts (`statusErrOk`; k8s etcd3 7c, HS-6: `serverStream.RecvMsg`'s
@@ -1031,30 +1033,37 @@ text (`"EOF"`, a `net.OpError`'s `"read tcp …"`), likewise none of them. (pinE
 2026-12-16, #94) The error's dynamic type is one of `srvStreamErrTy`'s, stated first: `dec` is
 `wrapUnaryHandler`'s `stream.RecvMsg` (`models/grpc/server.go:1165-1168`) on grpc's own `*serverStream`
 (`processRPC`, `server.go:1188`; `streamWrapper` is the xDS-only hook, never set by etcd), whose
-errors `srvStreamErrTy` lists with the model's file:line. -/
+errors `srvStreamErrTy` lists with the model's file:line.
+
+**One-shot** (d4-deccx, 2026-12-22; until then persistent, which was false of grpc-go: `examples/
+axiomcx/deccx`). A second call may decode a message the client never sent: for a message over
+`MaxRecvMsgSize`, `parser.recvMsg` (grpc-go v1.84.0 `rpc_util.go:797`) returns its error after reading
+the 5-byte header only, so the next call parses the message's body, bytes the peer chose, as a header
+and a message. Nor may two goroutines call `dec` at once: they would share the parser's header buffer
+(`rpc_util.go:765`). A second call after a success has nothing to decode (the first read the stream's
+end, `stream.go:1964`), and no generated handler makes one. `notes/axiom-review/grpc-dec-reuse.md`. -/
 def grpcDecOk (dec : GoFunc) (Req : ProtoMsg GF) (m : Req.M) : IProp GF :=
-  iprop(∀ l : Loc, {{ Req.blank l }}
-      (App (Val #dec) (Val #(interface.mkOk (go.GoType.PointerType Req.ty) #l : GoInterface)))
-    {{ (err : GoInterface), RET #err;
-        (⌜err = GoInterface.nil⌝ ∗ Req.recv l m ∗ Req.recvOwn l m) ∨
+  iprop(∀ (l : Loc) (Ψ : val → IProp GF), Req.blank l -∗
+    ▷ (∀ err : GoInterface,
+        ((⌜err = GoInterface.nil⌝ ∗ Req.recv l m ∗ Req.recvOwn l m) ∨
           (⌜srvStreamErrTy err⌝ ∗ notHandlerErr err ∗
             go_etcd_io.etcd.cache.v3.statusErrOk err ∗
-            go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err) }})
-
-instance grpcDecOk_persistent (dec : GoFunc) (Req : ProtoMsg GF) (m : Req.M) :
-    Persistent (grpcDecOk dec Req m) := by
-  unfold grpcDecOk; infer_instance
+            go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err)) -∗
+        Ψ #err) -∗
+    WP (App (Val #dec) (Val #(interface.mkOk (go.GoType.PointerType Req.ty) #l : GoInterface))) {{ Ψ }})
 
 /-- grpc's `dec`, at the Go type `T` of the request (`Req.ty = T`). -/
 theorem grpcDecOk_ty (dec : GoFunc) (Req : ProtoMsg GF) (m : Req.M) (T : go.GoType)
     (hT : Req.ty = T) :
-    grpcDecOk (GF := GF) dec Req m ⊢ iprop(∀ l : Loc, {{ Req.blank l }}
-      (App (Val #dec) (Val #(interface.mkOk (go.GoType.PointerType T) #l : GoInterface)))
-    {{ (err : GoInterface), RET #err;
-        (⌜err = GoInterface.nil⌝ ∗ Req.recv l m ∗ Req.recvOwn l m) ∨
+    grpcDecOk (GF := GF) dec Req m ⊢
+  iprop(∀ (l : Loc) (Ψ : val → IProp GF), Req.blank l -∗
+    ▷ (∀ err : GoInterface,
+        ((⌜err = GoInterface.nil⌝ ∗ Req.recv l m ∗ Req.recvOwn l m) ∨
           (⌜srvStreamErrTy err⌝ ∗ notHandlerErr err ∗
             go_etcd_io.etcd.cache.v3.statusErrOk err ∗
-            go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err) }}) := by
+            go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err)) -∗
+        Ψ #err) -∗
+    WP (App (Val #dec) (Val #(interface.mkOk (go.GoType.PointerType T) #l : GoInterface))) {{ Ψ }}) := by
   subst hT; unfold grpcDecOk; exact .rfl
 
 /-- **The method handler `mh` with the service `srv`, under the chain `ics`, meets `Spec` with

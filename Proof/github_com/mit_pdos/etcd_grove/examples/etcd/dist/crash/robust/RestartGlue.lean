@@ -210,7 +210,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   -- `ρ.rd.raft.raft`, as `member_crash_boot`'s use of `hNSC` (the configuration explicit, then `generalize`)
   have wpNS2 := hSC ⟨fl, lctx, nh, gs, th, cr⟩ N.c n w' (memberCfg
         { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-          Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+          Client' := (configOf d m cl).Client', Health' := (configOf d m cl).Health', Cluster' := (configOf d m cl).Cluster',
           Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
           CatchUp' := (configOf d m cl).CatchUp', CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
@@ -222,7 +222,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
       (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (dirD d) .none γl γa iprop(emp) hmode
   generalize hcfgv : memberCfg
           { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-            Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+            Client' := (configOf d m cl).Client', Health' := (configOf d m cl).Health', Cluster' := (configOf d m cl).Cluster',
             Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
             Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
             CatchUp' := (configOf d m cl).CatchUp', CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
@@ -255,7 +255,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
         (lease.bootCfg_of_run hslg)
         hraft' hrule hbootl
         (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdirm)
-        (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) HrbN HwbN)
+        (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) (nameFits_of m.name HnL) HrbN HwbN)
       isplitr
       · iExactEq Hfg; rfl
       isplitr
@@ -585,7 +585,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   -- `ρ.rd.raft.raft`, as `member_crash_boot`'s use of `hNSC` (the configuration explicit, then `generalize`)
   have wpNS2 := hSCF ⟨fl, lctx, nh, gs, th, cr⟩ N.c n cs (memberCfg
         { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-          Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+          Client' := (configOf d m cl).Client', Health' := (configOf d m cl).Health', Cluster' := (configOf d m cl).Cluster',
           Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
           CatchUp' := (configOf d m cl).CatchUp', CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
@@ -597,7 +597,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
       (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (dirD d) .none γl γa iprop(emp) hmode
   generalize hcfgv : memberCfg
           { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-            Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+            Client' := (configOf d m cl).Client', Health' := (configOf d m cl).Health', Cluster' := (configOf d m cl).Cluster',
             Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
             Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
             CatchUp' := (configOf d m cl).CatchUp', CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
@@ -630,7 +630,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
         (lease.bootCfg_of_run hslg)
         hraft' hrule hbootl
         (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdirm)
-        (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) HrbN HwbN)
+        (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) (nameFits_of m.name HnL) HrbN HwbN)
       isplitr
       · iExactEq Hfg; rfl
       isplitr
@@ -921,7 +921,7 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Pe
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW')) :
     MemberDiskI.Laws
       (I_compD c d boot i (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
-      c d boot i :=
+      c d boot i (wt := true) :=
   I_comp_laws Wc Dc c d boot i _ hW hD hM
     (newServerR_of_specCaseComp (compRP Wc Dc) c d boot i cl walA rows Bt BtF srvK SW SW' hok.1 hok.2.1 Hd Hcls
       hok.2.2 Henv Hfips hb hSC hBt hCK)

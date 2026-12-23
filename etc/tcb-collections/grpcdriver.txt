@@ -21,15 +21,14 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp_ini
 axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp_initOk 6308255292063390230
 axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 16196000088235491397
 axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 10988575341731611558
-axiom grpc.ClientConn.Close.wp_proof 12264827333167999736
-axiom grpc.ClientConn.Invoke.wp_proof 7610253276956001521
-axiom grpc.ClientConn.NewStream.wp_proof 13721529060228190949
-axiom grpc.Server.Serve.wp_proof 9658265210958762895
+axiom grpc.ClientConn.Invoke.wp_proof 5223664327862034717
+axiom grpc.ClientConn.NewStream.wp_proof 13808651386002871754
+axiom grpc.Server.Serve.wp_proof 5797216949804366771
 axiom pbStringValueRT_repReg 14540562640815308740
 axiom pbStringValueST_repReg 2953156185523705157
 axiom pbStringValueST_reqReg 300267207319182426
 axiom pbStringValueT_reqReg 11464589301866510295
-axiom proto.EqualStatus.implOk 8659041911876047228
+axiom proto.EqualStatus.implOk 10522554373769022884
 axiom strings.ToLower.implOk 14179716517871294689
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
@@ -44,8 +43,6 @@ opaque Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRe
 opaque Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp.init
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
-opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
-opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl

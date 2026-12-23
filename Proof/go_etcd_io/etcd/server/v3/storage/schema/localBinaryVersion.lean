@@ -52,8 +52,10 @@ theorem schema.localBinaryVersion.wp_proof
   wp_auto
   wp_apply (semver.MustParse.valid hMP _ (by decide)) as %v %x ⟨%Hv, #Hx⟩
   (try wp_auto)
-  wp_apply hMaj $$ [$Hx] as -
-  wp_apply hMin $$ [$Hx] as -
+  wp_apply hMaj
+  (try wp_auto)
+  wp_apply hMin
+  (try wp_auto)
   wp_apply hNew as %p ⟨%Hp, %o, #Hpx⟩
   (try wp_auto)
   iapply HΦ; itrivial

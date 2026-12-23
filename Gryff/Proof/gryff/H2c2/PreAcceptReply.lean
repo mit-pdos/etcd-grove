@@ -561,7 +561,7 @@ theorem EPaxosRMWHandler.handlePreAcceptReply.wp_proof' (γ : GryffNames GF) (ρ
           rw [ite_eq_left hjb]
           wp_auto
           ihave #HDr := h2Fixed_dreply k gR h $$ Hfix
-          wp_apply (wp_NeedsWait r gR _ cm hcok.2) $$ [$HgR $HDr $Hc0]
+          wp_apply (wp_NeedsWait gR _ cm hcok.2) $$ [$HDr $Hc0]
           wp_for_post
           iframe
           iexists j + W64 1

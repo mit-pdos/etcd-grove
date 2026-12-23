@@ -115,9 +115,10 @@ variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [W : WalGS GF]
 variable [sem : go.Semantics]
 """
-# instance binders not collected (the section's own)
+# Skip the section's own instances and reflection. link_exts adds reflection to
+# individual results, so pure WAL codecs can still be used without it.
 OWN_INSTS = {"GooseExts", "GooseSemantics", "GooseInterp", "ExtSemantics Fs.fsExt", "Fs.FsSemOk",
-             "HasExt Fs.fsExt", "GoGlobalContext", "go.BasicIntoValInj", "HeapGS HasLC.hasLC GF",
+             "HasExt Fs.fsExt", "HasExt reflectExt", "GoGlobalContext", "go.BasicIntoValInj", "HeapGS HasLC.hasLC GF",
              "HeapGS hlc GF", "WalGS GF", "go.Semantics", "ExtSemantics fsExt", "FsSemOk", "HasExt fsExt"}
 # instance binders of the modules' other sections (the laws', at a program step), not the proofs'
 OTHER_INSTS = re.compile(r"\bhlc\b|GooseGlobalGS|GooseLocalGS")

@@ -165,7 +165,7 @@ theorem entryOk_of_shape [GooseExts] (lm : lease.Mode) (x : apply.ApplyKV) (m : 
   · by_cases hdn : m.data = []
     · exact Or.inl hdn
     exact Or.inr ⟨rq, hdec, hid,
-      hsh.2 x.log (rqSmall_of_small x.log rq hl hc (hk ht hdn rq hdec)), hsh.1 _⟩
+      hsh.2 x.log (rqSmall_of_small x.log rq hl hc ((hk ht hdn).2 rq hdec)), hsh.1 _⟩
 
 /-- **The apply thread's claims through a batch** after the applied log `A`: before the batch's entries `p`,
 `srvClaimM` of `A ++ p` (`entriesStep`'s claims in `apply`'s, `applyEntries`' and `applyAll`'s specs). -/
@@ -1606,7 +1606,7 @@ def srvFieldsAt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Meta
       srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ leadCell (srvLeadAddr s) cl v.memberID ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E Pf ∗
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore (· = []) ∗ srvBeHooked s γ ci cl E Pf ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`InvLeasePrimary.lean`)
       srvLeaseClaimInv s E.γcl ρ.kv)
 

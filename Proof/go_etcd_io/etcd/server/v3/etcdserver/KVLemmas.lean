@@ -765,7 +765,7 @@ The entry leaves the model (a compaction is no write: `kvModelSt_snoc_nonwrite`)
 mode (`plainLogM`), and its claim (`cmpEntryOk`) is the leading step's bound, placed below the
 committed log. The result is `True`. -/
 theorem kv_prop_au_cmp (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
-    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
+    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : reqDataOk d rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (ha : attrIdOk γ.raft.cfg rq) (E : CoPset) (hE1 : ↑kvcN ⊆ E) (hE2 : ↑srvRaftN ⊆ E)
     (r : w64) (hr : rq.compaction = some r)
@@ -869,7 +869,7 @@ theorem kv_prop_au_cmp (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
 the request's shape (`reqPropOkW`'s `rqShape`). -/
 theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : apply.IRRModel)
     (Qr : List EntryModel → IProp GF) (hd : d ≠ []) (hdec : apply.irrDecode d = some rq)
-    (hk : apply.irrPutsLe etcdKeyMax rq)
+    (hk : reqDataOk d rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (ha : attrIdOk γ.raft.cfg rq) (E : CoPset) (hE : ↑kvN ⊆ E) :
     ⊢ kvInvOff (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ reqPropOkW γk rq Qr ={E}=∗
@@ -1107,7 +1107,7 @@ keeps the KV state's ghost variable (`kvModelSt_snoc_nonwrite`) and needs no cli
 the entry is plain in every mode (`plainEntryM`'s claim disjunct), of a good shape, claims nothing. The
 result is `True`. -/
 theorem kv_prop_au_primary (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
-    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
+    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : reqDataOk d rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (E : CoPset) (hE : ↑kvN ⊆ E)
     (hform : (primaryPropOk rq ∨ alarmGetPropOk rq) ∧ rqShape γk.lm rq) :
@@ -1206,7 +1206,7 @@ the deposits (`kvDep_client`: a revocable-mode grant that succeeds deposits its 
 the lease's); the entry is plain in the modes, of a good shape, claims nothing, and the grant's generated id's claim
 right goes to `kvGrantIds`. -/
 theorem kv_prop_au_leaseC (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : apply.IRRModel)
-    (hd : d ≠ []) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
+    (hd : d ≠ []) (hdec : apply.irrDecode d = some rq) (hk : reqDataOk d rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id) (E : CoPset) (hE : ↑kvN ⊆ E)
     (op : KVOp) (Q : KVState → IProp GF) (γc : GName)
     (hform : (grantPropOk γk.lm rq ∨ (revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim = W64 0)) ∧

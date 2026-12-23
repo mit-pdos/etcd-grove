@@ -158,7 +158,7 @@ cluster's view `Γ` (auth off), its KV at the boot state (`kvSys Γ.kv` at the m
 abbrev member_boot_dist.law (sys : KVNames → GSt → IProp GF) (d : Deployment)
     (MS : DistView → IProp GF) : Prop :=
   ⊢ regCtx (Gg := Gg) -∗
-    ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset (Gg := Gg) a)
+    ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset (Gg := Gg) a)
     ={⊤}=∗ ∃ (Γ : DistView), ⌜Γ.auth = false⌝ ∗
       (kvRG (GF := GF) kvAll (sys Γ.kv) kvEop).sysState
         (kvRG (GF := GF) kvAll (sys Γ.kv) kvEop).B.init ∗

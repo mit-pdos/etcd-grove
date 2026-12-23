@@ -51,21 +51,21 @@ private theorem pg_du_apart : ∀ (i j : Nat) (a b : GoString), i ≠ j →
   | i + 2, _, ha, _ => simp at ha
   | _, j + 2, _, hb => simp at hb
 
-/-- Split the two resources returned by `clusterStartDC_maint` into
+/-- Split the two resources returned by `clusterStartDCC_maint` into
 the three workloads' inputs. The first line of the result is exactly
 `RunMaint`'s registration precondition. -/
 theorem maintMixed_start (c : ClusterNames) (d : Deployment) (boot : List LogEntry)
     (hlog : c.γk.log0 = [[], []]) (Hbf : BootFacts d boot) :
-    ([∗list] n ∈ cmsD d, maintAddrAt (G := G) c n.client n.id) ∗
+    ([∗list] n ∈ cmsD d, maintAddrAt (G := G) noFloor c n.client n.id) ∗
       etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) ⊢ |={⊤}=>
-      ([∗list] a ∈ d.members.map Member.client, ∃ mid : w64, maintAddrAt c a mid) ∗
+      ([∗list] a ∈ d.members.map Member.client, maintAddrAny c a) ∗
       maintWriterShare c putgetPfx (d.members.map Member.client) ∗
       maintWriterShare c durablePfx (d.members.map Member.client) := by
   have Hbc : BootCore (distPs d) (distCtxs d) boot := Hbf
   have hbl := srvBootLogOk_of_BootLog _ _ _ Hbc.boot
   obtain ⟨hkvs, hch, -⟩ := bootSt_facts c.γk hlog (distPs d) _ hbl
   iintro ⟨#Hreg, Hkv⟩
-  ihave #Hms := maintClientsAt_callers c d $$ Hreg
+  ihave #Hms := maintClientsAt_callers noFloor c d $$ Hreg
   imod (kvPfx_alloc (GF := GF) c.γk _ hkvs (fun cs h => by rw [hch] at h; simpa using h)
       [putgetPfx, durablePfx] pg_du_apart (fun _ _ => True) ⊤) $$ Hkv with ⟨%γh, %γs, %hl, -, H⟩
   rcases γs with _ | ⟨g1, _ | ⟨g2, _ | ⟨g3, γs⟩⟩⟩ <;> try (simp at hl; done)
@@ -74,7 +74,7 @@ theorem maintMixed_start (c : ClusterNames) (d : Deployment) (boot : List LogEnt
   icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H2, G2⟩, -⟩
   imodintro
   isplitl []
-  · iapply maintClientsAt_eps c d $$ Hreg
+  · iapply maintClientsAt_eps noFloor c d $$ Hreg
   unfold maintWriterShare
   isplitl [G1]
   · iframe Hms
@@ -132,7 +132,7 @@ abbrev RunDurable.mixedSpec (c : ClusterNames) : Prop :=
 /-- The client WPs are separate so each can be instantiated on its
 own machine. The service at every address comes from the same cluster. -/
 theorem wp_mixedClients (c : ClusterNames) :
-    RunMaint.spec (GF := GF) (hG := hG) (fun a => iprop(∃ mid : w64, maintAddrAt c a mid)) ∧
+    RunMaint.spec (GF := GF) (hG := hG) (fun a => iprop(maintAddrAny c a)) ∧
     RunPutGet.mixedSpec (hG := hG) c ∧ RunDurable.mixedSpec (hG := hG) c := by
   refine ⟨wp_RunMaint_at ⟨c.γ, [], W64 0⟩ c.view none rfl, ?_, ?_⟩
   · intro eps addrs hV Htb hpl hAs
@@ -140,14 +140,14 @@ theorem wp_mixedClients (c : ClusterNames) :
     ihave Hsh := maintWriterShare_calls c putgetPfx addrs $$ Hsh
     iapply (RunPutGet.wp_proofCalls wp_newClientKVW checked.wp_proof ended.wp_proof EtcdGrove.strconv.Itoa.wp_proof
       context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
-      EtcdGrove.Client.Close.wp_proof client.v3.kv.wp_Put client.v3.kv.wp_Get
+      client.v3.Client.wp_Close client.v3.kv.wp_Put client.v3.kv.wp_Get
       eps addrs hV Htb hpl hAs) $$ [$Hp $Hlt $Heps $Hsh] HΦ
   · intro eps addrs n hn hV Htb hpl hAs
     iintro %Φ ⟨#Hp, Hlt, #Heps, Hsh⟩ HΦ
     ihave Hsh := maintWriterShare_calls c durablePfx addrs $$ Hsh
     iapply (RunDurable.wp_proofCalls wp_newClientKVW checked.wp_proof ended.wp_proof durableKey.wp_proof
       durableValue.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
-      (EtcdGrove.WithPrefix.wp_proof EtcdGrove.getPrefix.wp_proof) EtcdGrove.Client.Close.wp_proof
+      (EtcdGrove.WithPrefix.wp_proof EtcdGrove.getPrefix.wp_proof) client.v3.Client.wp_Close
       client.v3.kv.wp_Put client.v3.kv.wp_Get
       eps addrs n hn hV Htb hpl hAs) $$ [$Hp $Hlt $Heps $Hsh] HΦ
 

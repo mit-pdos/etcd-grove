@@ -26,7 +26,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
   Perennial.fmt
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasReflect netShaExts_hasClock
 
 section spec
 variable [go_gctx : GoGlobalContext]
@@ -221,7 +221,7 @@ theorem master.Master.Register.wp_proof
     iintro %psl ⟨-, -⟩
     wp_auto
     iapply wp_fupd
-    wp_apply master.wp_Printf wp_Printf $$ [$Hlg $Hquiet]
+    wp_apply wp_Printf $$ [$Hquiet]
     have hpure : master.regOk N (nodes ++ [sp.addrPort ip port]) (addrs ++ [ip]) (ports ++ [port]) ∧
         (leaders.set (sint.Z nl.len).toNat false).length = N ∧
         (lats.set (sint.Z nl.len).toNat (W64 0)).length = N ∧

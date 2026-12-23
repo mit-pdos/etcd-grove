@@ -41,7 +41,7 @@ theorem Serve_dist.specAtOn_live [HasExt reflectExt] (lm : lease.Mode) :
     etcdstart.Serve.wp_proofAt etcdstart.grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server
       (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof) etcdstart.grpc.Server.wp_Serve
       client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds
-  intro hTB hRB π s a ρ E₀ lg γn mid Γ γl K hA hlmN hlp _
+  intro hTB hRB π s a ρ E₀ lg γn mid Γ γl K wt hA hlmN hlp _
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
   obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
   have ⟨hkv, hh, hai, hr, hc, hcl⟩ := Hcg
@@ -50,7 +50,7 @@ theorem Serve_dist.specAtOn_live [HasExt reflectExt] (lm : lease.Mode) :
   icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
     Hpc, #Hlr, -, #Hcca⟩
   simp only [Bool.cond_true, serveLink, serveAuthLink]
-  icases Hauth with ⟨#Hlb, #Hstore, #Hreg, ⟨%γa, %HEa, #Hhist, #Hlive⟩, -⟩
+  icases Hauth with ⟨#Hlb, #Hstore, #Hreg, -, ⟨%γa, %HEa, #Hhist, #Hlive⟩, -, -⟩
   obtain ⟨-, Hau, -, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
   iunfold server.memberRegistry at Hreg
   ihave #Hregistry := Hreg $$ %γa %HEa

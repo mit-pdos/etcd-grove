@@ -54,7 +54,6 @@ public import Proof.go_etcd_io.raft.v3.DurableLogView
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerRestartCoreSpec
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadAnyBackend
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__loadLeaseClaim
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootStoreM
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalViewKF
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWindow
@@ -204,7 +203,7 @@ theorem NewServer.wp_proofRCoreSel
     (h4 : v2stats.NewServerStats.spec (GF := GF) (hG := hG))
     (h5 : membership.RaftCluster.String.spec (GF := GF) (hG := hG))
     (h6 : v2stats.NewLeaderStats.spec (GF := GF) (hG := hG))
-    (h7 : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (h7 : types.ID.String.spec (GF := GF) (hG := hG))
     -- (2026-10-27) the node API's node specs, at the cluster's storage model
     (h9 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Ready.spec (GF := GF) (hG := hG))
     (h10 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
@@ -224,7 +223,7 @@ theorem NewServer.wp_proofRCoreSel
     (h19 : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (h20 : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (h21 : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
-    (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (h22 : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     (hTP : authSrvTPBuiltP (GF := GF) (hG := hG))
@@ -354,7 +353,7 @@ theorem NewServer.wp_proofRCoreSel
     NewServer.specRCoreSel (GF := GF) (hG := hG) := by
   haveI := Hp.1
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlg Hlmr Hlog0 Hcbl
-    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
+    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
     Hdwd Hbwb Hbind Hcbw Hhnl hNS
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   -- (m5a) the lease premise at the deployment's auth setting (`Hau`), the lessor's grant guard's key
@@ -518,7 +517,7 @@ theorem NewServer.wp_proofRCoreSel
   · iexact Hrc
   wp_apply h4 as %sstats ⟨%Hssnn, #HssI⟩
   (try wp_auto)
-  wp_apply h7 $$ [$nodeID] as %ids ⟨nodeID, -⟩
+  wp_apply h7 as %ids -
   wp_apply h6 as %lstats ⟨%Hlsnn, #Hlsi, Hlsf⟩
   (try wp_auto)
   -- the server's literal: `readych`, `lgMu`, `errorc`, the raft wrapper
@@ -607,7 +606,7 @@ theorem NewServer.wp_proofRCoreSel
   -- (member-start lead 22) raft's node at the seam's snapshot hook `KL.Sd` (`specRCore`'s premise), the server's own
   -- snapshot evidence the same hook (the start mode's `Own`); the hook's evidence is the prover's, in the seam's `KL.Pr`
   wp_apply (hNS (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
-      (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
+      (srvTrStopK γk) true) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
       σ cs S (Membership.simple (srvMemIds (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A)) A
       (min (uint.nat i) γ.boot.length) KL.Sd)
     $$ [Hbv Hc Hrest Hpeers Hpr]
@@ -629,8 +628,8 @@ theorem NewServer.wp_proofRCoreSel
   · iunfold bootCfgRO at Hcfgro
     icases Hcfgro with ⟨-, #H, -⟩
     iexact H
-  wp_apply h13 $$ [ClientURLs] as %cus ⟨ClientURLs, ⟨%cuss, Hcus, %Hcuss⟩⟩
-  · iframe ClientURLs; iframe #
+  wp_apply (h13 cfg.ClientURLs' U.client) as %cus ⟨%cuss, Hcus, %Hcuss⟩
+  · iframe #
   -- (prove-ps2-srvgoroutines, 2026-11-24) the attributes' URLs, read-only for good (`srvAttrsRO`)
   ipersist Hcus
   (try wp_auto)
@@ -672,7 +671,7 @@ theorem NewServer.wp_proofRCoreSel
       pkg_id.github_com.prometheus.client_golang.prometheus $$ []
   · iPkgInit
   (try wp_auto)
-  wp_apply h7 $$ [$nodeID] as %ids2 ⟨nodeID, %Hids2⟩
+  wp_apply h7 as %ids2 %Hids2
   (try wp_auto)
   wp_apply wp_map_make1 (K := GoString) (V := GoString) as %lbl Hlbl
   wp_apply wp_mapInsert go.string lbl _ _ _ $$ [$Hlbl] as Hlbl
@@ -734,7 +733,8 @@ theorem NewServer.wp_proofRCoreSel
   · iPkgInit
   ihave #Hmapkg : isPkgInit (PROP := IProp GF) pkg_id.math $$ []
   · iPkgInit
-  wp_apply h22 $$ [$minTTL] as %secs ⟨minTTL, %Hsecs⟩
+  (try wp_auto)
+  wp_apply h22 as %secs %Hsecs
   wp_apply h23 as %ceil %Hceil
   (try wp_auto)
   -- `int64(math.Ceil(...))`: the truncation, which fits (`wp_float64_to_int64`)
@@ -2069,7 +2069,7 @@ theorem NewServer.wp_proofRCoreSel
   -- (#99 boot5) `monitorKVHash`'s (`srvCorruptRaw`)
   icases replicate_take1 _ _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmK, -⟩
   -- the raft node, its transport installed
-  ihave #Henv : rnEnvOk (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)) γrn $$ []
+  ihave #Henv : rnEnvOk (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true) γrn $$ []
   · iapply (rnEnvOk_of_clusterM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) γrn
       (by rw [Hrn1, hργ]) (by rw [Hrn6]; simp only [ReqNames.raft, HρRaft])
       (by rw [Hrn6]; simp [ReqNames.raft, HρRaft]) (by simp only [ReqNames.raft, HρRaft])
@@ -2092,11 +2092,11 @@ theorem NewServer.wp_proofRCoreSel
   · iexact Hreplay
   · -- (D21 M2) the raft wrapper's messages carry their bundle into the network
     ihave #Htrall' : netTransport γn id (transportIface t)
-        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)).S
-        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)).ST $$ []
-    · rw [show (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)).S = srvTrKey γn γk
+        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true).S
+        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true).ST $$ []
+    · rw [show (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true).S = srvTrKey γn γk
         from rfl,
-        show (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)).ST = srvTrStopK γk
+        show (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true).ST = srvTrStopK γk
         from rfl]
       -- (R2b-3d stage 5c) its `Stop` at the server's stop right (`srvTrStop`), the apply thread's
       -- live transport (until then `False`, `Htrall`'s)
@@ -2645,7 +2645,7 @@ theorem NewServer.wp_proofRCoreSel
     iunfold srvAttrsRO
     iexists _, _, _
     iframe NameA ClientURLsA Hcus
-    ipureintro; exact HfC.strings Hcuss.1 Hcuss.2
+    ipureintro; exact ⟨HnmF, HfC.strings Hcuss.1 Hcuss.2⟩
   ihave #Hrvkb : srvRevokeBuilt s (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpAt ρ.rd, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => srvPr ρ.rd γ.boot.length γA.ph.ls } : apply.AEnv GF) : apply.AEnv GF) $$ []
   · iapply srvRevokeBuilt_intro s _ astl
     isplitr

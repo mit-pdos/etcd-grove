@@ -125,7 +125,7 @@ def pbAlarmRequest : ProtoMsg GF where
   send p m := iprop(∃ v : etcdserverpb.AlarmRequest, p ↦ v ∗
     ⌜m = ⟨v.Action', v.MemberID', v.Alarm', []⟩ ∧ v.unknownFields' = slice.nil⌝)
   wireLen := alarmReqSize
-  recv := alarmReqRoC
+  recv p m := iprop(alarmReqRoC p m ∗ ⌜alarmReqSize m < grpcMsgMax⌝)
   recv_persistent _ _ := inferInstance
   blank p := iprop(p ↦ (zero_val etcdserverpb.AlarmRequest))
   own p := iprop(∃ v : etcdserverpb.AlarmRequest, p ↦ v)

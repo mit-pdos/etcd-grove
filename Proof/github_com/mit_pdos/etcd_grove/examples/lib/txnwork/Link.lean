@@ -64,7 +64,6 @@ public import Proof.context.WithTimeoutBackground
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.delOpts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.delRange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.effOrder
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.etcdIntervals
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.failOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.find
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.genAny
@@ -94,7 +93,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.keyName
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvEqual
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvsEqual
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvsFrom
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.liveBugShape
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.lookup
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.maxRev
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.more
@@ -122,13 +120,11 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.resultOp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.runTx
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.setKey
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.sortKVs
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.sortNoneLimit
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.step
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.storeEqual
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.tgtCmp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.tooManyOps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.topTx
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.txHasRange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.txWrites
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.txnRes
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Apply
@@ -499,10 +495,6 @@ theorem wp_configEqual :
     EtcdGrove.etcd_txnlin.configEqual.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.configEqual.wp_proof wp_storeEqual wp_inputEqual
 
-theorem wp_etcdIntervals :
-    EtcdGrove.etcd_txnlin.etcdIntervals.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.etcdIntervals.wp_proof wp_nodeTx wp_union wset.wp_covers wp_hasKey
-
 theorem wp_keyName :
     EtcdGrove.etcd_txnlin.keyName.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.keyName.wp_proof
@@ -531,13 +523,9 @@ theorem gen.wp_upTo :
     EtcdGrove.etcd_txnlin.gen.upTo.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.gen.upTo.wp_proof
 
-theorem wp_sortNoneLimit :
-    EtcdGrove.etcd_txnlin.sortNoneLimit.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.sortNoneLimit.wp_proof
-
 theorem gen.wp_opt :
     EtcdGrove.etcd_txnlin.gen.opt.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.gen.opt.wp_proof gen.wp_upTo wp_sortNoneLimit
+  EtcdGrove.etcd_txnlin.gen.opt.wp_proof gen.wp_upTo
 
 theorem gen.wp_cmp :
     EtcdGrove.etcd_txnlin.gen.cmp.spec (GF := GF) (hG := hG) :=
@@ -571,17 +559,9 @@ theorem wp_genAny :
     EtcdGrove.etcd_txnlin.genAny.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.genAny.wp_proof gen.wp_key gen.wp_end gen.wp_ign gen.wp_opt gen.wp_upTo gen.wp_cmps gen.wp_ops wp_opCount
 
-theorem wp_txHasRange :
-    EtcdGrove.etcd_txnlin.txHasRange.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.txHasRange.wp_proof wp_nodeTx
-
-theorem wp_liveBugShape :
-    EtcdGrove.etcd_txnlin.liveBugShape.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.liveBugShape.wp_proof wp_sortNoneLimit wp_topTx wp_tooManyOps wp_txHasRange wp_branchOk wp_etcdIntervals
-
 theorem wp_genFrom :
     EtcdGrove.etcd_txnlin.genFrom.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.genFrom.wp_proof wp_genAny wp_liveBugShape
+  EtcdGrove.etcd_txnlin.genFrom.wp_proof wp_genAny
 
 theorem wp_insertPend :
     EtcdGrove.etcd_txnlin.insertPend.spec (GF := GF) (hG := hG) :=

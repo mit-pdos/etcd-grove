@@ -3,6 +3,7 @@ module
 
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk0
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk22
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk23
 
 @[expose] public section
 
@@ -197,8 +198,10 @@ class maintenanceClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCo
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType maintenanceClient.ty) [(go!"Alarm", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AlarmRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AlarmResponse.ty), go.error]))), (go!"Defragment", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType DefragmentRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType DefragmentResponse.ty), go.error]))), (go!"Downgrade", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType DowngradeRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType DowngradeResponse.ty), go.error]))), (go!"Hash", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType HashRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType HashResponse.ty), go.error]))), (go!"HashKV", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType HashKVRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType HashKVResponse.ty), go.error]))), (go!"MoveLeader", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType MoveLeaderRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType MoveLeaderResponse.ty), go.error]))), (go!"Snapshot", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType SnapshotRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(_root_.Perennial.google_golang_org.grpc.ServerStreamingClient.ty SnapshotResponse.ty), go.error]))), (go!"Status", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType StatusRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType StatusResponse.ty), go.error])))]
   ptr_Alarm_unfold : MethodUnfold (go.GoType.PointerType maintenanceClient.ty) go!"Alarm" maintenanceClient.Alarm.impl
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType maintenanceClient.ty) go!"Defragment" maintenanceClient.Defragment.impl
+  ptr_Downgrade_unfold : MethodUnfold (go.GoType.PointerType maintenanceClient.ty) go!"Downgrade" maintenanceClient.Downgrade.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType maintenanceClient.ty) go!"HashKV" maintenanceClient.HashKV.impl
   ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType maintenanceClient.ty) go!"MoveLeader" maintenanceClient.MoveLeader.impl
+  ptr_Snapshot_unfold : MethodUnfold (go.GoType.PointerType maintenanceClient.ty) go!"Snapshot" maintenanceClient.Snapshot.impl
   ptr_Status_unfold : MethodUnfold (go.GoType.PointerType maintenanceClient.ty) go!"Status" maintenanceClient.Status.impl
 
 attribute [instance] maintenanceClient.TypeAssumptions.type_repr
@@ -209,8 +212,10 @@ attribute [instance] maintenanceClient.TypeAssumptions.type_repr
   maintenanceClient.TypeAssumptions.ptr_method_set
   maintenanceClient.TypeAssumptions.ptr_Alarm_unfold
   maintenanceClient.TypeAssumptions.ptr_Defragment_unfold
+  maintenanceClient.TypeAssumptions.ptr_Downgrade_unfold
   maintenanceClient.TypeAssumptions.ptr_HashKV_unfold
   maintenanceClient.TypeAssumptions.ptr_MoveLeader_unfold
+  maintenanceClient.TypeAssumptions.ptr_Snapshot_unfold
   maintenanceClient.TypeAssumptions.ptr_Status_unfold
 
 class MaintenanceServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
@@ -260,15 +265,20 @@ class authClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType authClient.ty) [(go!"AuthDisable", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthDisableRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthDisableResponse.ty), go.error]))), (go!"AuthEnable", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthEnableRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthEnableResponse.ty), go.error]))), (go!"AuthStatus", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthStatusRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthStatusResponse.ty), go.error]))), (go!"Authenticate", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthenticateRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthenticateResponse.ty), go.error]))), (go!"RoleAdd", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthRoleAddRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthRoleAddResponse.ty), go.error]))), (go!"RoleDelete", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthRoleDeleteRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthRoleDeleteResponse.ty), go.error]))), (go!"RoleGet", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthRoleGetRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthRoleGetResponse.ty), go.error]))), (go!"RoleGrantPermission", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthRoleGrantPermissionResponse.ty), go.error]))), (go!"RoleList", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthRoleListRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthRoleListResponse.ty), go.error]))), (go!"RoleRevokePermission", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthRoleRevokePermissionRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthRoleRevokePermissionResponse.ty), go.error]))), (go!"UserAdd", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthUserAddRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthUserAddResponse.ty), go.error]))), (go!"UserChangePassword", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthUserChangePasswordRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthUserChangePasswordResponse.ty), go.error]))), (go!"UserDelete", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthUserDeleteRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthUserDeleteResponse.ty), go.error]))), (go!"UserGet", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthUserGetRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthUserGetResponse.ty), go.error]))), (go!"UserGrantRole", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthUserGrantRoleRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthUserGrantRoleResponse.ty), go.error]))), (go!"UserList", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthUserListRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthUserListResponse.ty), go.error]))), (go!"UserRevokeRole", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType AuthUserRevokeRoleRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType AuthUserRevokeRoleResponse.ty), go.error])))]
   ptr_AuthDisable_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"AuthDisable" authClient.AuthDisable.impl
   ptr_AuthEnable_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"AuthEnable" authClient.AuthEnable.impl
+  ptr_AuthStatus_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"AuthStatus" authClient.AuthStatus.impl
   ptr_Authenticate_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"Authenticate" authClient.Authenticate.impl
   ptr_RoleAdd_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"RoleAdd" authClient.RoleAdd.impl
   ptr_RoleDelete_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"RoleDelete" authClient.RoleDelete.impl
+  ptr_RoleGet_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"RoleGet" authClient.RoleGet.impl
   ptr_RoleGrantPermission_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"RoleGrantPermission" authClient.RoleGrantPermission.impl
+  ptr_RoleList_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"RoleList" authClient.RoleList.impl
   ptr_RoleRevokePermission_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"RoleRevokePermission" authClient.RoleRevokePermission.impl
   ptr_UserAdd_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"UserAdd" authClient.UserAdd.impl
   ptr_UserChangePassword_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"UserChangePassword" authClient.UserChangePassword.impl
   ptr_UserDelete_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"UserDelete" authClient.UserDelete.impl
+  ptr_UserGet_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"UserGet" authClient.UserGet.impl
   ptr_UserGrantRole_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"UserGrantRole" authClient.UserGrantRole.impl
+  ptr_UserList_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"UserList" authClient.UserList.impl
   ptr_UserRevokeRole_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"UserRevokeRole" authClient.UserRevokeRole.impl
 
 attribute [instance] authClient.TypeAssumptions.type_repr
@@ -279,15 +289,20 @@ attribute [instance] authClient.TypeAssumptions.type_repr
   authClient.TypeAssumptions.ptr_method_set
   authClient.TypeAssumptions.ptr_AuthDisable_unfold
   authClient.TypeAssumptions.ptr_AuthEnable_unfold
+  authClient.TypeAssumptions.ptr_AuthStatus_unfold
   authClient.TypeAssumptions.ptr_Authenticate_unfold
   authClient.TypeAssumptions.ptr_RoleAdd_unfold
   authClient.TypeAssumptions.ptr_RoleDelete_unfold
+  authClient.TypeAssumptions.ptr_RoleGet_unfold
   authClient.TypeAssumptions.ptr_RoleGrantPermission_unfold
+  authClient.TypeAssumptions.ptr_RoleList_unfold
   authClient.TypeAssumptions.ptr_RoleRevokePermission_unfold
   authClient.TypeAssumptions.ptr_UserAdd_unfold
   authClient.TypeAssumptions.ptr_UserChangePassword_unfold
   authClient.TypeAssumptions.ptr_UserDelete_unfold
+  authClient.TypeAssumptions.ptr_UserGet_unfold
   authClient.TypeAssumptions.ptr_UserGrantRole_unfold
+  authClient.TypeAssumptions.ptr_UserList_unfold
   authClient.TypeAssumptions.ptr_UserRevokeRole_unfold
 
 class AuthServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where

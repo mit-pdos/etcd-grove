@@ -52,14 +52,14 @@ theorem auth.authStore.Authenticate.wp_proofCore
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
         enabledRd st M ∗ authOwn M hs ∗
         (aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authGetUserOk be M T) ∗ T ∗ F ∗
-        Pre ∗ authnCtx M ctx username }}
+        Pre ∗ authnCtx M ctx username ∗ ⌜userKeysOk M hs⌝ }}
       (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"Authenticate"))
         (Val #ctx)) (Val #username)) (Val #password))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ enabledRd st M ∗
         authOwn M hs ∗ (aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authGetUserOk be M T) ∗
         T ∗ F ∗ (⌜err = GoInterface.nil⌝ ∨ ∃ e : AuthErr, ⌜e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ authErrOf e err) ∗
         authenticated M hs username resp err }} := by
-  wp_start as ⟨#Hinv, Hen, Hown, ⟨Hbe, #Hbeok⟩, HT, HF, Hcs, Hctx⟩
+  wp_start as ⟨#Hinv, Hen, Hown, ⟨Hbe, #Hbeok⟩, HT, HF, Hcs, Hctx, %Hkeys⟩
   icases authErrVar_of_init .authNotEnabled $$ Hpkg with ⟨%eNE, #HeNE⟩
   icases authErrVar_of_init .authFailed $$ Hpkg with ⟨%eAF, #HeAF⟩
   ihave #HfNE := authErrOf_intro .authNotEnabled eNE $$ HeNE
@@ -74,7 +74,7 @@ theorem auth.authStore.Authenticate.wp_proofCore
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, ⟨%tp, #Htp, #Htpok⟩, -, -⟩
   ihave #Hbeok' := Hbeok
   iunfold authGetUserOk at Hbeok'
-  icases Hbeok' with ⟨%bi, %Hbi, #HGetUser⟩
+  icases Hbeok' with ⟨%bi, %Hbi, #HGetUser, -⟩
   subst Hbi
   (try wp_auto)
   wp_apply (h_IsAuthEnabled st R M) $$ [$Hinv $Hen] as %en ⟨Hen, #Hev⟩
@@ -125,6 +125,8 @@ theorem auth.authStore.Authenticate.wp_proofCore
     iapply (auth.notEnabled_of_authErr_ne M .authFailed (by decide) _) $$ Hpkg HfAF
   ihave Hu' := userOut_some u sta username Hif $$ Hu
   icases Hu' with ⟨%roles, %ur, %Hur, Hu⟩
+  have Hule : username.length ≤ userNameMax :=
+    Nat.le_trans (Hkeys sta Hl username (by simp [Hur.1])) maxKeySize_le_userNameMax
   iunfold ownUser at Hu
   icases Hu with ⟨%s1, %n, %pw, %rl, %o, %sc, Hp, #Hn, #Hpw, #Hrl, #Ho⟩
   iunfold userOptsIs at Ho
@@ -139,7 +141,7 @@ theorem auth.authStore.Authenticate.wp_proofCore
     (try wp_auto)
     wp_bind (App (App (App (Val #(methods tpi.ty go!"assign" tpi.v)) (Val #ctx)) (Val #username)) (Val #rev))
     iapply HAssign $$ %ctx %username %rev [Hctx]
-    · iexact Hctx
+    · iframe Hctx; ipureintro; exact Hule
     inext
     iintro %tok %err Htok
     (try wp_auto)
@@ -258,7 +260,7 @@ theorem auth.authStore.Authenticate.wp_proofCore
     (try wp_auto)
     wp_bind (App (App (App (Val #(methods tpi.ty go!"assign" tpi.v)) (Val #ctx)) (Val #username)) (Val #rev))
     iapply HAssign $$ %ctx %username %rev [Hctx]
-    · iexact Hctx
+    · iframe Hctx; ipureintro; exact Hule
     inext
     iintro %tok %err Htok
     (try wp_auto)
@@ -359,7 +361,7 @@ theorem auth.authStore.Authenticate.wp_proof
     (h_Write : zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG)) :
     auth.authStore.Authenticate.spec (GF := GF) (hG := hG) := by
   intro st R M P f T Wb hs Pre Q Post ctx username password BL
-  iintro %Φ ⟨#Hpkg, #Hinv, Hen, Hown, HWR, Hcs, Hctx⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hinv, Hen, Hown, HWR, Hcs, Hctx, %Hkeys⟩ HΦ
   iunfold authWR at HWR
   icases HWR with ⟨⟨%be, Hbe⟩, HT, Henh, Hca⟩
   -- the no-write core: the hook's run and the close are not needed
@@ -370,7 +372,7 @@ theorem auth.authStore.Authenticate.wp_proof
   iapply (auth.authStore.Authenticate.wp_proofCore h_IsAuthEnabled h_Revision h_redactToken h_String
       h_Check h_Write st R M T iprop(enabledHalf st M ∗ cacheHalf st M) hs Pre Post ctx
       username password be) $$ [$Hpkg $Hinv $Hen $Hown $Hbe $HT $Hcs $Hctx Henh Hca]
-  · iframe Henh Hca Hgu
+  · iframe Henh Hca Hgu; ipureintro; exact Hkeys
   inext
   iintro %resp %err ⟨HPP, Hen, Hown, ⟨Hbe, -⟩, HT, ⟨Henh, Hca⟩, -, Hau⟩
   iapply HΦ
@@ -387,13 +389,13 @@ theorem auth.authStore.Authenticate.wp_tieB
     (h_Write : zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG)) :
     auth.authStore.Authenticate.specTB (GF := GF) (hG := hG) := by
   intro st R M T hs Pre ctx username password b0 sc0 be
-  iintro %Φ ⟨#Hpkg, #Hinv, Hen, Hown, HWR, Hcs, Hctx⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hinv, Hen, Hown, HWR, Hcs, Hctx, %Hkeys⟩ HΦ
   iunfold authWRxU at HWR
   icases HWR with ⟨Hbe, HT, Hfl, #Hev, Hca, #Hsn⟩
   iapply (auth.authStore.Authenticate.wp_proofCore h_IsAuthEnabled h_Revision h_redactToken h_String
       h_Check h_Write st R M T iprop(flagAt st M b0 ∗ cacheAt st M sc0) hs Pre Pre ctx
       username password be) $$ [$Hpkg $Hinv $Hen $Hown $Hbe $HT $Hcs $Hctx Hfl Hca]
-  · iframe Hfl Hca
+  · iframe Hfl Hca; ipureintro; exact Hkeys
   inext
   iintro %resp %err ⟨HPP, Hen, Hown, Hbe, HT, ⟨Hfl, Hca⟩, #He, Hau⟩
   iapply HΦ

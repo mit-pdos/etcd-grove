@@ -223,7 +223,7 @@ theorem etcdhttp.peerMembersHandler.ServeHTTP.wp_proof
   wp_apply hID l cid $$ []
   · iframe #
   try wp_auto
-  wp_apply hIDStr cid $$ [] as %sid %Hsid
+  wp_apply hIDStr as %sid %Hsid
   try wp_auto
   wp_apply hRespHeader (GoInterface.ok wi) wi [] rfl $$ [$Hhd] as %hm ⟨Hhm, Hhback⟩
   try wp_auto
@@ -233,7 +233,7 @@ theorem etcdhttp.peerMembersHandler.ServeHTTP.wp_proof
   -- `if r.URL.Path != peerMembersPath { http.Error(w, "bad path", 400); return }`
   ihave #HR' := HR
   iunfold http.reqAt at HR'
-  icases HR' with ⟨#HMeth, ⟨%u, #HU, #HUP⟩, -, -, #HB, %Hrdnn, -⟩
+  icases HR' with ⟨#HMeth, ⟨%u, #HU, #HUP, -⟩, -, -, #HB, %Hrdnn, -⟩
   wp_auto
   have Hhs1 : (H.proto a).rhdr R (http.hdrSet [] go!"X-Etcd-Cluster-ID" sid) ∧
       http.respHdrsOk (http.hdrSet [] go!"X-Etcd-Cluster-ID" sid) :=

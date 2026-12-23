@@ -15,7 +15,6 @@ public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetFrom
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetTo
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetType
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.String
@@ -76,7 +75,7 @@ local macro "dl_dropped" : tactic => `(tactic| (
        iunfold fmt.stringMethodSpec at HT
        wp_apply HT as %_)
     | "ID.String" => (wp_apply hIDString as %ids %Hids)
-    | "*ID.String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #)
+    | "ID.String" => (wp_apply hIDStringPtr as %_ -)
     | "isActive" => (wp_apply hIsActive ps $$ [] as %_ -; iframe #)
     | "zap.String" => (wp_apply hZString as %_ -)
     | "zap.Bool" => (wp_apply hZBool as %_ -)
@@ -371,7 +370,7 @@ theorem rafthttp.streamReader.decodeLoop.wp_proof
     (hGetTo : raftpb.Message.GetTo.spec (GF := GF) (hG := hG))
     (hGetType : raftpb.Message.GetType.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hWLV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))

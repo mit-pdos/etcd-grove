@@ -2094,12 +2094,12 @@ noncomputable def client.lift.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType bitset.ty) go!"hash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bitset.ty)))) (Var "serialized"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve bitset.ty go!"hash"))) (App (Val (GoInstruction (GoLoad bitset.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bitset.ty)))) (Var "serialized")))) (Val #()))
   (Let "hash" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (App (Val (map.lookup1 go.uint64 (go.GoType.SliceType cacheEntry.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.uint64 (go.GoType.SliceType cacheEntry.ty))))) (Var "cache"))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "hash")))
-  (Let "$a1" (Let "$sl0" (Let "$v0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType bitset.ty) go!"clone"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bitset.ty)))) (Var "serialized"))) (Val #()))
+  (Let "$a1" (Let "$sl0" (Let "$v0" (App (App (Val (GoInstruction (MethodResolve bitset.ty go!"clone"))) (App (Val (GoInstruction (GoLoad bitset.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bitset.ty)))) (Var "serialized")))) (Val #()))
   (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "newState"))
   (App (Val (GoInstruction (CompositeLiteral cacheEntry.ty))) (LiteralValue [(KeyedElement none (ElementExpression bitset.ty (Var "$v0"))), (KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$v1")))]))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType cacheEntry.ty)))) (LiteralValue [(KeyedElement none (ElementExpression cacheEntry.ty (Var "$sl0")))])))
@@ -2138,7 +2138,7 @@ noncomputable def client.lift.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (If (Let "$a0" (App (Val (GoInstruction (GoLoad bitset.ty))) (App (Val (GoInstruction (StructFieldRef cacheEntry.ty go!"linearized"))) (Var "elem")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType bitset.ty) go!"equal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bitset.ty)))) (Var "serialized"))) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "newState"))
+  (App (App (Val (GoInstruction (MethodResolve bitset.ty go!"equal"))) (App (Val (GoInstruction (GoLoad bitset.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bitset.ty)))) (Var "serialized")))) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "newState"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (StructFieldRef cacheEntry.ty go!"state"))) (Var "elem")))
   (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType []), (go.GoType.InterfaceType [])] false [go.bool]))))) (App (Val (GoInstruction (StructFieldRef Model.ty go!"Equal"))) (Var "model"))) (Var "$a0")) (Var "$a1")))) (Val #false))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2154,7 +2154,7 @@ noncomputable def client.lift.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef clientOperation.ty go!"id"))) (Var "cltOp"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType bitset.ty) go!"clear"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bitset.ty)))) (Var "serialized"))) (Var "$a0")))))
+  (App (App (Val (GoInstruction (MethodResolve bitset.ty go!"clear"))) (App (Val (GoInstruction (GoLoad bitset.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bitset.ty)))) (Var "serialized")))) (Var "$a0")))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -2171,7 +2171,7 @@ noncomputable def client.lift.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "hash") (Var "$r0")))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef clientOperation.ty go!"id"))) (Var "cltOp"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType bitset.ty) go!"set"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bitset.ty)))) (Var "serialized"))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve bitset.ty go!"set"))) (App (Val (GoInstruction (GoLoad bitset.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bitset.ty)))) (Var "serialized")))) (Var "$a0")))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "newState"))
   (Let "$r1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
@@ -2208,7 +2208,7 @@ noncomputable def client.unlift.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef stackEntry.ty go!"opId"))) (Var "top"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType bitset.ty) go!"clear"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bitset.ty)))) (Var "serialized"))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve bitset.ty go!"clear"))) (App (Val (GoInstruction (GoLoad bitset.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bitset.ty)))) (Var "serialized")))) (Var "$a0"))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef client.ty go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "c"))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef client.ty go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "c")))) (Val #(W64 1))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef client.ty go!"id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "c")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef stackEntry.ty go!"clientId"))) (Var "top")))))))

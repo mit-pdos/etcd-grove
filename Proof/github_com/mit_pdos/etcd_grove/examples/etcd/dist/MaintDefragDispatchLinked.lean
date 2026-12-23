@@ -60,7 +60,7 @@ theorem defragRun_of_handler
   iapply defragRunOk_of_pools s E γr _ _ _ _ HL $$ [$Hb $Hr $Hv]
   imodintro
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨Hbundle, #Hctx, #Hrc, #Hdec, #Hch, Hspec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨Hbundle, #Hctx, #Hrc, Hdec, #Hch, Hspec⟩ HΨ
   iunfold defragBundle at Hbundle
   icases Hbundle with ⟨Ht, Hl, ⟨Hlead, Hd⟩, ⟨Ha, Hread, Hbe⟩, Hlive⟩
   ihave #Hblank : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.DefragmentRequest) -∗
@@ -124,7 +124,7 @@ theorem defragServed_of_run
 
 /-- The server uses the same interceptor chain and live receiver as HashKV.
 The backend call uses a reader with the live flag from the version pool. -/
-theorem defrag_served_at [ErrorStringLeaf]
+theorem defrag_served_at [HasExt reflectExt] [ErrorStringLeaf]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     (ρ : ReqNames) (s pm : Loc) (C : v3rpc.GrpcCfg GF)
     (E : apply.AEnv GF) (wl : Option KVWl)

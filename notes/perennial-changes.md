@@ -17,18 +17,6 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
-### Translate strings.SplitN and genSplit (#98, 2026-12-19)
-
-The Maintenance client's per-member dial needs the endpoint unchanged when
-`strings.SplitN(ep, "://", 2)` finds no separator. Perennial pins an opaque
-`SplitN.impl`. The local `strings.SplitN.implOk` gives an owned result and now
-rules out a second part for an absent nonempty separator and a limit of two.
-
-Translate `SplitN` and `genSplit` over the existing Index model, following the
-Fields work in perennial#748. Account for `len(s)+1` at MaxInt in the unbounded
-string model, as well as the empty separator's UTF-8 path and negative limits.
-Prove the owned-slice post and bound, then retire the local axiom.
-
 ### A `sync.Mutex` at names chosen before it is initialized; a frame through a named existential (2026-12-15, the `sync.Mutex` port)
 
 - **Gap.** Since Perennial `b2c4e69a6` (`sync.Mutex` verified, ghost-name-indexed `isMutex γ m R`/`ownMutex γ m`),
@@ -3010,6 +2998,27 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 - **Status.** Recorded only.
 
 ## Landed
+
+### Method values save their receiver; one receiver rule for calls, method values, `defer` and `go` (2026-12-22; perennial#759, issue #758)
+
+A call of a value or promoted method now goes to the method's own receiver, not through a generated pointer wrapper. Here: value-method
+specs are stated on the value, promoted calls take the embedded object's spec, and the wrappers' lemmas are deleted.
+
+### Pin the callees of `fmt.pp.printValue` and `fmt.getField` (2026-12-21, #94, #101; perennial#761, `5aeb94c0a`)
+
+Perennial `3da114f01` translated `printValue`, whose calls to `reflect.Value.{Bytes,Complex,Field,Float,NumField}` and
+`internal/fmtsort.Sort` reached entries with no body fixed: 6 entries for each of 14 axioms (84 pin findings). They are pinned now,
+and the pin check has no new finding.
+
+### Translate `strings.SplitN` and `genSplit` (2026-12-22, #98; perennial#760)
+
+Translated and proved, so the axiom `strings.SplitN.implOk` is deleted. `genSplit` computes `len(s)+1`, so a plain endpoint is
+shorter than `2^63-1` bytes (`notes/specs-only/ledger.md`).
+
+### `==` of two interfaces checks that the dynamic type is comparable (2026-12-23; perennial#764, issue #762)
+
+Two interfaces of the same uncomparable type now get stuck where Go panics. No axiom about a translated body allows such a comparison
+(`notes/axiom-review/translated-bodies.md`, read, not proved).
 
 ### Standard-library pins for the translate-closure rows (2026-12-16, #94 batch C; landed `9e6ea567a`, perennial#754)
 

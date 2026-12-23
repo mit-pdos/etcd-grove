@@ -1058,6 +1058,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_taints_Assumption : _root_.Perennial.k8s_io.kubernetes.pkg.util.taints.Assumptions
   import_clock_Assumption : _root_.Perennial.k8s_io.utils.clock.Assumptions
   import_ptr_Assumption : _root_.Perennial.k8s_io.utils.ptr.Assumptions
+  import_logr_Assumption : _root_.Perennial.github_com.go_logr.logr.Assumptions
+  import_featuregate_Assumption : _root_.Perennial.k8s_io.component_base.featuregate.Assumptions
 
 attribute [instance] Assumptions.BaseControllerRefManager_instance
   Assumptions.PodControllerRefManager_instance
@@ -1166,6 +1168,8 @@ attribute [instance] Assumptions.BaseControllerRefManager_instance
   Assumptions.import_taints_Assumption
   Assumptions.import_clock_Assumption
   Assumptions.import_ptr_Assumption
+  Assumptions.import_logr_Assumption
+  Assumptions.import_featuregate_Assumption
 
 end k8s_io.kubernetes.pkg.controller
 

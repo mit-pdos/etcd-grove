@@ -11,6 +11,7 @@ public import Code.go_etcd_io.etcd.api.v3.etcdserverpb
 public import Code.go_etcd_io.etcd.client.pkg.v3.types
 public import Code.go_etcd_io.etcd.server.v3.etcdserver
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
+public import Code.go_etcd_io.etcd.api.v3.mvccpb
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -1159,6 +1160,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_types_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.Assumptions
   import_etcdserver_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions
   import_etcdstart_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions
+  import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
 
 attribute [instance] Assumptions.raftSwap_instance
   Assumptions.member_instance
@@ -1182,6 +1184,7 @@ attribute [instance] Assumptions.raftSwap_instance
   Assumptions.import_types_Assumption
   Assumptions.import_etcdserver_Assumption
   Assumptions.import_etcdstart_Assumption
+  Assumptions.import_mvccpb_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.etcd.restart
 

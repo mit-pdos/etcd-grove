@@ -75,6 +75,8 @@ theorem backend.batchTxBuffered.UnsafePut.wp_proofCell (secured : Bool)
   wp_apply (hBuf (wbOf t) st.W bk bi key value kb vb Hlen) $$ [$HW] as HW
   · iframe #
   iapply HΦ
+  isplitr
+  · ipureintro; exact Hkv
   iframe Hhkp Hrbp Hfkp
   iexists t, db
   iframe Ht' Hown

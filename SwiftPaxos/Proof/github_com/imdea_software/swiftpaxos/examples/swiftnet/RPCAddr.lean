@@ -44,7 +44,7 @@ private theorem sprintf_str_colon_d (x : GoString) (n : w64) (out : GoString)
   rw [h]; simp (config := { decide := true }) [_root_.Perennial.fmt.dirOutFn, _root_.Perennial.fmt.render,
     _root_.Perennial.fmt.decimalPad_zero]
 
-theorem RPCAddr.wp_proof (wp_host : host.spec (GF := GF) (hG := hG))
+theorem RPCAddr.wp_proof [HasExt reflectExt] (wp_host : host.spec (GF := GF) (hG := hG))
     (wp_port : port.spec (GF := GF) (hG := hG)) : RPCAddr.spec (GF := GF) (hG := hG) := by
   intro a ha
   have hle := portNat_le ha

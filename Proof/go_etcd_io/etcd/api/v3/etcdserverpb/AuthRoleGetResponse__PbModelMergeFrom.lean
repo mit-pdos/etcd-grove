@@ -168,7 +168,7 @@ theorem AuthRoleGetResponse.PbModelMergeFrom.wp_proof
         isplitr
         · iapply ownSlice_nil
         isplitr
-        · ipureintro; rfl
+        · ipureintro; exact ⟨rfl, fun _ => rfl⟩
         isplitr
         · iapply ownSlice_nil
         · iapply ownSliceCap_nil

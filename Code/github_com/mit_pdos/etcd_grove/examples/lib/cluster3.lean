@@ -13,6 +13,7 @@ public import Code.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
 public import Code.github_com.mit_pdos.etcd_grove.third_party.bridge
 public import Perennial.Code.github_com.goose_lang.primitive
+public import Code.crypto.tls
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -1069,6 +1070,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_etcdstart_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions
   import_bridge_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.third_party.bridge.Assumptions
   import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
+  import_tls_Assumption : _root_.Perennial.crypto.tls.Assumptions
 
 attribute [instance] Assumptions.Config_instance
   Assumptions.Step_instance
@@ -1094,6 +1096,7 @@ attribute [instance] Assumptions.Config_instance
   Assumptions.import_etcdstart_Assumption
   Assumptions.import_bridge_Assumption
   Assumptions.import_primitive_Assumption
+  Assumptions.import_tls_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.lib.cluster3
 

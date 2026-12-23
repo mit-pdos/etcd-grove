@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
 `Gen(id)` (txnwork.go): `lintest`'s generator spec at `Apply`'s input (`genInOk`: a boxed `Input`
-holding an input `GenIn`: `genAny`'s shapes, not `liveBugShape`). Changed: `GenIn` is over the new
+holding an input `GenIn`: `genAny`'s shapes). Changed: `GenIn` is over the new
 inputs (`ModelLemmas.lean`), and the spec holds once the package is initialized (`isPkgInit`, what
 `genFrom`'s spec takes: `Gen` calls `genFrom` and `Full`).
 -/

@@ -63,9 +63,6 @@ theorem NodeDeployment.wp_proofKv (NP : w64 → GoString → List GoString → I
     ihave %Hnl := ownSlice_len _ _ _ $$ Hn
     ihave %Hssl := BigSepL2.bigSepL2_length $$ Hns
     rw [List.length_map] at Hwl
-    wp_method_call
-    wp_call
-    wp_auto
     wp_apply (hNd v d n) as %j %c %ok %Hok
     · iframe #
     cases ok with
@@ -93,9 +90,6 @@ theorem NodeDeployment.wp_proofKv (NP : w64 → GoString → List GoString → I
       simp only [hc0, hcl, and_self, ↓reduceIte]
       wp_apply (wp_load_slice_index s (sint.Z c) ns DFrac.discard a hc0) $$ [] as -
       · iframe #; ipureintro; exact ha
-      wp_method_call
-      wp_call
-      wp_auto
       wp_apply (hEp v d) as %eps Heps
       · iframe #
       imod ownSlice_persist _ _ _ $$ Heps with #Heps
@@ -158,9 +152,6 @@ theorem NodeDeployment.wp_proof
     ihave %Hnl := ownSlice_len _ _ _ $$ Hn
     ihave %Hssl := BigSepL2.bigSepL2_length $$ Hns
     rw [List.length_map] at Hwl
-    wp_method_call
-    wp_call
-    wp_auto
     wp_apply (hNd v d n) as %j %c %ok %Hok
     · iframe #
     cases ok with
@@ -188,9 +179,6 @@ theorem NodeDeployment.wp_proof
       simp only [hc0, hcl, and_self, ↓reduceIte]
       wp_apply (wp_load_slice_index s (sint.Z c) ns DFrac.discard a hc0) $$ [] as -
       · iframe #; ipureintro; exact ha
-      wp_method_call
-      wp_call
-      wp_auto
       wp_apply (hEp v d) as %eps Heps
       · iframe #
       imod ownSlice_persist _ _ _ $$ Heps with #Heps

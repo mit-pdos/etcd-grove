@@ -28,13 +28,18 @@ theorem putUint32.wp_proof :
     putUint32.spec (GF := GF) (hG := hG) := by
   intro buf B x
   wp_start as ⟨HB, Hcap⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨#Hle, -⟩
   try wp_auto
   ihave Hn := slice_array (GF := GF) n_ptr _ _ (by decide) $$ n
   rw [show (zero_val (GoArray w8 4)).arr = List.replicate 4 (W8 0) ++ [] from rfl,
     show W64 (4 : Int) = W64 4 from rfl] at *
   simp only [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,
     show W64 4 - W64 0 = W64 4 from rfl]
-  wp_apply encoding.binary.wp_LittleEndian_PutUint32 _ (List.replicate 4 (W8 0)) [] x rfl
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint32 _ _ (List.replicate 4 (W8 0)) [] x rfl
     $$ [$Hn] as Hn
   try wp_auto
   simp only [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,

@@ -4,6 +4,7 @@ module
 public import Perennial.Code.fmt
 public import Perennial.Code.hash
 public import Code.k8s_io.utils.dump
+public import Perennial.Code.io
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -70,11 +71,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_hash_Assumption : _root_.Perennial.hash.Assumptions
   import_dump_Assumption : _root_.Perennial.k8s_io.utils.dump.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
 
 attribute [instance] Assumptions.DeepHashObject_unfold
   Assumptions.import_fmt_Assumption
   Assumptions.import_hash_Assumption
   Assumptions.import_dump_Assumption
+  Assumptions.import_io_Assumption
 
 end k8s_io.kubernetes.pkg.util.hash
 

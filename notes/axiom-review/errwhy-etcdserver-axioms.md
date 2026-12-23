@@ -13,7 +13,7 @@ clause that an admin request's error left the state as it was, and by `authnOut`
 `wait.Wait.Register` promises on its channel and what `Wait.Trigger` asks of a non-nil value (`waitTrig`). In the
 precondition of `Trigger`'s triple a stronger predicate asks more of the function, so there the axiom claims more than
 before. It stays true because none of the four functions triggers a waiter with a value. Every call of `s.w.Trigger`
-at the pin (`a6650bcb13a0`, paths below `server/etcdserver/`): `configure` (`server.go:1827, 1851`), the apply thread
+at the pin (`a6650bcb13a0`, and unchanged at `7231ab3594cd`; paths below `server/etcdserver/`): `configure` (`server.go:1827, 1851`), the apply thread
 (`server.go:1996, 2044, 2063`), `processInternalRaftRequestOnce` (`v3_server.go:1120, 1132`, both with `nil`).
 
 | axiom | what the Go function reaches | `Trigger` |
@@ -28,6 +28,28 @@ A `nil` trigger does not owe `resultIsWOn`: `Trigger`'s precondition has a disju
 
 This is by reading the Go, not proved in Lean. coordinator-E accepted it (#101 7959523635). **Recheck it if any of
 these bodies changes.**
+
+## Mixed-sign facts in the wait registry's result
+
+Each fact below is reached by what a waiting request is handed (`resultΨOn`: `resultIsWOn` for the first four, and
+`entryWitOn` beside it), so it is on both sides of the four axioms: given to a function that receives
+from its registered channel, owed by one that triggers a waiter with a value. When one of them gets stronger, or a new one
+is added, check again that none of the four functions triggers with a value (the table above), and add a row here.
+
+| fact | what got stronger | who proves it, for the triggers with a value | approved |
+|---|---|---|---|
+| `putRejTie` | why a put was refused | the apply thread (`applyEntryNormal`) | #101 7963370450 |
+| `adminTieAr` | an admin request's error left the state as it was | the apply thread | #101 7963370450 |
+| `apply.authnOut` | `Authenticate`'s error is neither `permissionDenied` nor `userEmpty` (below) | the apply's auth layer | #101 7963370450 |
+| `appliedWit` (`#102` item 6) | the entry's index is above the bootstrap log: `boot.length < i` | `applyEntryNormal`, by `boot_lt_index_inv` (`ApplyRDefs.lean`): the bootstrap entries are all configuration changes, and this entry is a normal one | #102 7965720550 |
+| `entryWitOn` (`#102` item 9) | this store's log has reached the model's through the entry (`srvApi.kvLogLb E.γs`) | `applyEntryNormal` | #102 7971207627 |
+
+The configuration-change trigger (`server.go:1996`) owes none of them: it is proved from "no request waiter is registered
+under a configuration change's id" (`EtcdServer__apply.lean`).
+
+For `entryWitOn` the signs are from the mechanical walk (PolVar, #102 7971172388): it is reached only through
+`isServerReqM`, itself only in preconditions, and its wait (`waitInvM` → `isWait`), at `-` through `Register`'s promise and
+at `+` through `waitTrig`, `Trigger`'s precondition. The walk does not discharge the `+`; the table of the `Trigger` calls does.
 
 ## `authnOut`: `Authenticate`'s error is neither of the two
 
@@ -77,6 +99,35 @@ This rests on reading the Go. The new `leaseTimeToLive` axioms could not be deri
 old and new are equivalent only through proofs that need instances the axioms do not have (`HasExt` of `reflectExt`,
 `clockExt`, `Fs.fsExt` and `idIssueExt`), and those were not added.
 
+## `adminRespRo`: the reply of an admin request has no unknown fields (#102 item 5)
+
+`apply.adminRespRo` (`apply/Chain.lean`: the frozen reply of an admin request that did not fail) now also says that the
+reply has no unknown fields at its top level (`apply.topUfNil`). It is what lets etcd's handlers give `grpc.Server.Serve`
+the stronger `send` of `send-weak.md`. All four axioms reach it, and nothing else that changed on that branch. By the mechanical
+walk, at both signs:
+
+| axioms | reached through | sign |
+|---|---|---|
+| all four | the wait registry: `waitInvM` → `resultΨM` → `resultIsWOn` → `apply.applyResultIs` → `apply.dispatchAnswer` | both |
+| `leaseTimeToLive.implOk`, `implOk_peerProto` | also `srvUberOn`: the uber-applier's contracts (`apply.applierTriples`) and answers (`apply.dispatchAnswer`) | both |
+
+At the premise side the axioms claim less. At the claim side they claim more, and the two arguments above cover it:
+none of the four functions triggers a waiter with a value, and `leaseTimeToLive` never uses the uber-applier. The etcd
+pin moved on 2026-12-22 (`7231ab3594cd`); it changes only the downgrade requests (`v3_server.go:1267-1285`,
+`version/version.go`), so no body in the first table changed, and its line numbers are still right.
+
+Who gives the stronger fact, all proved:
+
+| reply | Go (below `server/`) | proof |
+|---|---|---|
+| `UserAdd`, `RoleAdd`, `UserGrantRole`, `RoleGrantPermission`, `UserDelete`, `UserChangePassword`, `UserRevokeRole`, `RoleDelete`, `RoleRevokePermission` | a fresh literal in the store (`auth/store.go:470-865`), the header set by the applier (`etcdserver/apply/backend.go:161-265`) | `applierV3backend.<M>.wp_stepX` (`apply/AuthStepsX.lean`) |
+| `AuthEnable`, `AuthDisable` | a fresh literal in the applier (`etcdserver/apply/backend.go:143, 148`) | the same, same file |
+| `AuthStatus` | the same (`:154`) | `apply.applierV3backend.AuthStatus.wp_proof` |
+
+Each gets it from the freeze lemma of its reply (`apply/AdminReplyRo.lean`): the unknown fields of a fresh struct are nil.
+
+The rows, with their approval, are in `grpc-dec-reuse.md`.
+
 ## Known gap: JWT with auth on is covered by no proof
 
 This was so before this change and is so after it. Only `tokenProviderOff_jwt` (`auth/TokenOff.lean`: the provider with
@@ -84,3 +135,6 @@ auth off) is proved, and `newTokenProviderJWT.implOk` has postcondition `True`. 
 auth on and the JWT provider, so none relies on its `assign` meeting the contract above.
 
 **Approved:** coordinator-E, 2026-12-22: the eight rows (#101 7963370450), the mode baseline (#101 7963499715).
+
+`EtcdServer.monitorStorageVersion.implOk` was found false as stated for a reason unrelated to this change (an unknown enum in the log and a
+cluster version lowered to 3.7, #102 7964333324); the fix is on `p2-dgver/2026-12-22`.

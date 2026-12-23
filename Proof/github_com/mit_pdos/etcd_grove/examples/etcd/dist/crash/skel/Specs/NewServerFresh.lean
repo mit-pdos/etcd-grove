@@ -135,7 +135,7 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
       (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) →
     netDirOk dir →
     peerURLsDir dir id U.peer →
-    etcdURLsFit U.peer → etcdURLsFit U.client →
+    etcdURLsFit U.peer → etcdURLsFit U.client → cfg.Name'.length < 2 ^ 20 →
     raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
     cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
     lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
@@ -229,7 +229,7 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
             -- (P0) the floor the store pins; the snapshot rows at the store's removal facts there
             (∃ γf : GName, (R.FD L).pinF γds γf ∗ dghostVar γil DFrac.discard true ∗
             SelG (fun gBoot =>
-              Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+              Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk) true)
                 γrn b (W64 0)
                 (W64 0) bootKVOn N Sd (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
                 (PrW := srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (qo := qo)

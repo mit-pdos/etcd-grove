@@ -1,13 +1,12 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of `genFrom`: `genAny` with the pick `rnd() % m`, until `liveBugShape` passes (`GenIn`).
+The proof of `genFrom`: `genAny` with the pick `rnd() % m`.
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.genFrom
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.genAny
-public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.liveBugShape
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.GenRec
 
 @[expose] public section
@@ -30,8 +29,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
-theorem genFrom.wp_proof (wp_genAny : genAny.spec (GF := GF) (hG := hG))
-    (wp_liveBugShape : liveBugShape.spec (GF := GF) (hG := hG)) :
+theorem genFrom.wp_proof (wp_genAny : genAny.spec (GF := GF) (hG := hG)) :
     genFrom.spec (GF := GF) (hG := hG) := by
   intro rnd
   wp_start as #Hrnd
@@ -59,24 +57,13 @@ theorem genFrom.wp_proof (wp_genAny : genAny.spec (GF := GF) (hG := hG))
     have : uint.Z (n % m) = uint.Z n % uint.Z m := by word
     rw [this]
     exact Int.emod_lt_of_pos _ hm0
-  wp_for
   wp_apply wp_genAny $$ [] as %x %m ⟨#Hx, %Hm⟩
   · iexact Hpk
   (try wp_auto)
-  wp_apply wp_liveBugShape x m $$ []
-  · isplitl []
-    · iexact Hx
-    · ipureintro; exact Hm.2.2.2.2.2.1
-  cases hl : liveBugShapeL m
-  · (try wp_auto)
-    wp_for_post
-    iapply HΦ
-    isplitl []
-    · iexact Hx
-    · ipureintro; exact ⟨Hm, hl⟩
-  · (try wp_auto)
-    wp_for_post
-    iframe
+  iapply HΦ
+  isplitl []
+  · iexact Hx
+  · ipureintro; exact Hm
 
 end proof
 

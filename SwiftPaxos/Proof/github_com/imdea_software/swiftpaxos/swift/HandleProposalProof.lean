@@ -100,14 +100,13 @@ theorem swift.Replica.handleProposal.wp_proofN
       · iexact Hlb
       · ipureintro; exact Hok
     · ipureintro; exact ⟨rfl, rfl, Hnorm⟩
-  · wp_apply wp_String $$ [$cmdId] as %str cmdId
+  · try wp_auto
+    wp_apply wp_String as %str -
     iunfold swift.runReader at Hrdr
     icases Hrdr with ⟨%dm', #Hdm', Hrd⟩
     ihave %Hdmeq : ⌜dm' = dm⌝ $$ [Hdm Hdm']
     · iapply typedPointsto_agree_wand _ _ _ _ _ $$ Hdm' Hdm
     subst Hdmeq
-    wp_method_call
-    wp_auto
     wp_apply (wp_HasV _ γdl _ ((⊤ \ ↑github_com.orcaman.concurrent_map.cmapN) \ (↑swift.delivN : CoPset))
         (fun _ => iprop(True))) $$ [$Hrd] as %dl ⟨Hrd, -⟩
     · imod (inv_acc (E := ⊤ \ ↑github_com.orcaman.concurrent_map.cmapN) (N := swift.delivN)
@@ -436,10 +435,6 @@ theorem swift.Replica.handleProposal.wp_proofN
         isplitl []
         · ipureintro; rfl
         iintro %lsl ⟨Hlsl, -⟩
-        wp_auto
-        wp_method_call
-        wp_auto
-        wp_method_call
         wp_auto
         wp_apply wp_Fatal $$ [$Hq]
         wp_join_done

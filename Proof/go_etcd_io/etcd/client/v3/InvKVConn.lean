@@ -1980,11 +1980,7 @@ def txnRespTree (m : TxnRespM) : VTree :=
   txnRespStrct m.hdr m.succeeded
     (sliceTree (go.GoType.PointerType etcdserverpb.ResponseOp.ty) (respOpsTree m.resps))
 
-/-- **A `*pb.PutRequest`** on the wire (see the file header). Its `recv` (as the three other KV requests') also gives
-the decoded message frozen as protobuf's own (`EtcdPb.putReqRoC` at some wire content: every field read-only, the
-hidden cells in `pbMsg`), since 2026-12-22: grpc decodes into a fresh message (`blank`) that nothing writes after but
-protobuf's runtime (its size cache and `state`, atomically), so the server may size and print it at any time
-(`v3rpc.logUnaryRequestStats`, after the handler). -/
+/-- **A `*pb.PutRequest`** on the wire (see the file header). -/
 def pbPutRequest : ProtoMsg GF where
   ty := etcdserverpb.PutRequest.ty
   M := OpFull
@@ -1992,13 +1988,17 @@ def pbPutRequest : ProtoMsg GF where
   send inp o := iprop(∃ (req : etcdserverpb.PutRequest) (k v : GoString), inp ↦ req ∗
     req.Key' ↦*□ k ∗ req.Value' ↦*□ v ∗ ⌜o = putReqOp req k v ∧ req.unknownFields' = slice.nil⌝)
   wireLen := opWireLen
-  recv r o := iprop(txn.putRequestIsU r o ∗ ∃ c : EtcdPb.PutReqC, EtcdPb.putReqRoC r c)
+  recv r o := txn.putRequestIsU r o
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.PutRequest))
   own l := iprop(∃ v : etcdserverpb.PutRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.RangeRequest`** on the wire (see the file header). -/
+/-- **A `*pb.RangeRequest`** on the wire (see the file header). Its `recv` also gives the decoded message frozen as
+protobuf's own (`EtcdPb.rangeReqRoC` at some wire content: every field read-only, the hidden cells in `pbMsg`), as the
+restated models of the other KV requests do (`pbPutRequestU`, ...): grpc decodes into a fresh message (`blank`) that
+nothing writes after but protobuf's runtime (its size cache and `state`, atomically), so the server may size and print
+it at any time (`EtcdServer.Range`'s slow-call warning; `v3rpc.logUnaryRequestStats`, after the handler). -/
 def pbRangeRequest : ProtoMsg GF where
   ty := etcdserverpb.RangeRequest.ty
   M := OpFull
@@ -2121,7 +2121,7 @@ def pbDeleteRangeRequest : ProtoMsg GF where
     req.Key' ↦*□ k ∗ req.RangeEnd' ↦*□ e ∗
     ⌜o = deleteReqOp req k e ∧ req.unknownFields' = slice.nil⌝)
   wireLen := opWireLen
-  recv r o := iprop(txn.deleteRangeRequestIsU r o ∗ ∃ c : EtcdPb.DelRangeReqC, EtcdPb.delRangeReqRoC r c)
+  recv r o := txn.deleteRangeRequestIsU r o
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.DeleteRangeRequest))
   own l := iprop(∃ v : etcdserverpb.DeleteRangeRequest, l ↦ v)
@@ -2182,7 +2182,7 @@ def pbTxnRequest : ProtoMsg GF where
   send inp t := iprop(∃ req : etcdserverpb.TxnRequest, inp ↦ req ∗ txnReqFrozenAt req t ∗
     ⌜req.unknownFields' = slice.nil ∧ txnModelDepth t ≤ EtcdPb.pbRecursionLimit⌝)
   wireLen := txnWireLen
-  recv r t := iprop(txn.txnRequestIs0U r t ∗ txnWireOk r t ∗ ∃ c : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r c)
+  recv r t := iprop(txn.txnRequestIs0U r t ∗ txnWireOk r t)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnRequest))
   own l := iprop(∃ v : etcdserverpb.TxnRequest, l ↦ v)
@@ -2761,16 +2761,13 @@ instance etcdInterceptorOk_persistent (ic : GoFunc) : Persistent (etcdIntercepto
 /-- **The attempt modes of the retry interceptor's contract**: any number of attempts (a
 persistent precondition), or a write that is never retried (D29: a refusal-free connection and
 no retry option, so the call's policy is the default `nonRepeatable`, which the interceptor
-retries only after a refusal), or (#101 item 6, 2026-12-21) any call with no retry option on an
-interceptor whose retry bound is at most one (`MaxUnaryRetries: 1`: one attempt; only such an
-interceptor meets the mode, `etcdInterceptorOk1`), or (`refund`, 2026-12-22) any call with no retry option,
+retries only after a refusal), or (`refund`, #101 item 6, 2026-12-22) any call with no retry option,
 whatever the retry bound, for a caller that gets its precondition back from a refusal: such a call is sent
 again only after a refusal (`refusalDescs`: `shouldRefreshToken`, the learner's and the old balancer's in
 `isSafeRetry`), a context error being returned (the fork's `8a24be2a3`). -/
 inductive AttemptMode where
   | any
   | write
-  | once
   | refund
   deriving DecidableEq
 
@@ -2811,7 +2808,6 @@ def modePre (md : AttemptMode) (method : GoString) (addr : List GoString) (vs : 
   match md with
   | .any => iprop(□ ▷ P)
   | .write => iprop(▷ P ∗ ⌜kvMethod method ∧ scalarOpts vs⌝ ∗ noRefusalFor method addr)
-  | .once => iprop(▷ P ∗ ⌜scalarOpts vs⌝)
   | .refund => iprop(▷ P ∗ ⌜scalarOpts vs⌝ ∗
       □ (∀ d : GoString, ⌜d ∈ go_etcd_io.etcd.cache.v3.refusalDescs⌝ -∗ Ψe d ={⊤}=∗ ▷ P))
 
@@ -2864,11 +2860,11 @@ instance etcdInterceptorOkR_persistent (ic : GoFunc) :
 
 /-- The modes of the contract an etcd client's connection has (D29; `.refund` since 2026-12-22). -/
 theorem etcdInterceptorOkM_split (ic : GoFunc) :
-    (□ ∀ md : AttemptMode, ⌜md ≠ .once⌝ → etcdInterceptorOkM (GF := GF) md ic) ⊢
+    (□ ∀ md : AttemptMode, etcdInterceptorOkM (GF := GF) md ic) ⊢
       etcdInterceptorOk ic ∗ etcdInterceptorOkW ic ∗ etcdInterceptorOkR ic := by
   iintro #H
   isplitl []
-  · ihave #H0 := H $$ %AttemptMode.any %(by decide)
+  · ihave #H0 := H $$ %AttemptMode.any
     unfold etcdInterceptorOkM etcdInterceptorOk
     iintro !> %conn %addr %ics %dopts %inv %method %Req %Rep %hreq %hrep %Spec %m %Φ %Ψe %ctx %cd %om
       %inp %out %opts %vs %Ψ !> ⟨Htok, #Hgc, #Hinv, #Hrpc, #Hpre, #Hctx, #Hom, Hsend, Hblank, #Hopts, #Hok, #Hsz⟩ HΨ
@@ -2878,10 +2874,10 @@ theorem etcdInterceptorOkM_split (ic : GoFunc) :
     iframe #
     iframe
   isplitl []
-  · ihave #H2 := H $$ %AttemptMode.write %(by decide)
+  · ihave #H2 := H $$ %AttemptMode.write
     unfold etcdInterceptorOkW
     iexact H2
-  · ihave #H2 := H $$ %AttemptMode.refund %(by decide)
+  · ihave #H2 := H $$ %AttemptMode.refund
     unfold etcdInterceptorOkR
     iexact H2
 

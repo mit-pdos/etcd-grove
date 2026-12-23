@@ -28,10 +28,10 @@ starts with the major and minor versions in decimal, each followed by a dot
 a trust-boundary axiom of any `v` not nil, which a concurrent writer races, returning some string
 with `semverStr`; D19l (iii), 2026-10-18: until then some string.) -/
 abbrev semver.Version.String.spec : Prop :=
-  ∀ (v : Loc) (dq : DFrac) (x : github_com.Masterminds.semver.v3.Version),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 ∗ v ↦{dq} x }}
-    (App (Val (v @!! go.GoType.PointerType github_com.Masterminds.semver.v3.Version.ty @!! go!"String")) (Val #()))
-  {{ RET #(semver.render x); v ↦{dq} x }}
+  ∀ (x : github_com.Masterminds.semver.v3.Version),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 }}
+    (App (Val (x @!! github_com.Masterminds.semver.v3.Version.ty @!! go!"String")) (Val #()))
+  {{ RET #(semver.render x); True }}
 
 end spec
 

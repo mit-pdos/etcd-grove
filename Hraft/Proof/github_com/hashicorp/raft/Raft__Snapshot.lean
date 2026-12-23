@@ -7,7 +7,9 @@ The proof of `raft.(*Raft).Snapshot` (stage 3, the user snapshot API).
 module
 
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__Snapshot
-public import Hraft.Proof.github_com.hashicorp.raft.SnapFut
+public import Hraft.Proof.github_com.hashicorp.raft.FutBase
+public import Hraft.Spec.github_com.hashicorp.raft.deferError__respond
+public import Hraft.Spec.github_com.hashicorp.raft.deferError__Error
 
 @[expose] public section
 
@@ -39,7 +41,7 @@ theorem github_com.hashicorp.raft.Raft.Snapshot.wp_proof :
   iStructNamed Hf
   try simp only [zeroValDef] at *
   iStructNamed deferError
-  wp_apply (lc := 2) snapFut.wp_uf_init f (fun _ => iprop(True)) null $$ [$errCh]
+  wp_apply (lc := 2) _root_.Perennial.github_com.hashicorp.raft.deferError.init.wp_proofQ (f.[userSnapshotFuture, go!"deferError"]) (fun _ => iprop(True)) null $$ [$errCh]
     as ⟨%ch, %γe, %Hne, HerrCh, #Hspsc, Hprod, Hcons⟩
   ipersist HerrCh
   ipersist ShutdownCh

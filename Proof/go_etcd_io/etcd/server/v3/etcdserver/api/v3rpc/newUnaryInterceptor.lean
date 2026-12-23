@@ -211,7 +211,7 @@ theorem v3rpc.newUnaryInterceptor.wp_proof
   ipersist Hmdp
   ipersist Hm
   wp_auto
-  wp_apply wp_MDGet md_ptr md m kv $$ [] as %vsl %Hvs
+  wp_apply wp_MDGet md m kv $$ [] as %vsl %Hvs
   · iframe #
   irename : (vs_ptr ↦ vsl : IProp GF) => Hvsp
   ipersist Hvsp

@@ -27,7 +27,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 
-theorem traceutil.Field.format.wp_proof : traceutil.Field.format.spec (GF := GF) (hG := hG) := by
+theorem traceutil.Field.format.wp_proof [HasExt reflectExt] : traceutil.Field.format.spec (GF := GF) (hG := hG) := by
   intro l f
   wp_start as ⟨Hl, %Hwf⟩
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []

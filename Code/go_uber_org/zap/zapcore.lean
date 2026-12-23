@@ -1308,11 +1308,11 @@ noncomputable def init.«0».impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Level.ty) go!"String"))) (Var "level")) (Val #()))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.internal.color.Color.ty) go!"Add"))) (Var "color")) (Var "$a0")))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve Level.ty go!"String"))) (App (Val (GoInstruction (GoLoad Level.ty))) (Var "level"))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_uber_org.zap.internal.color.Color.ty go!"Add"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.internal.color.Color.ty))) (Var "color"))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Level.ty) go!"CapitalString"))) (Var "level")) (Val #()))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.internal.color.Color.ty) go!"Add"))) (Var "color")) (Var "$a0")))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve Level.ty go!"CapitalString"))) (App (Val (GoInstruction (GoLoad Level.ty))) (Var "level"))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_uber_org.zap.internal.color.Color.ty go!"Add"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.internal.color.Color.ty))) (Var "color"))) (Var "$a0")))
   (App (Val doExecute)
   (App (App (App (Val (map.insert Level.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType Level.ty go.string)))) (App (Val (GoInstruction (GlobalVarAddr _levelToCapitalColorString))) (Val #())))) (App (Val (GoInstruction (GoLoad Level.ty))) (Var "level"))) (Var "$r0"))))))
   (App (Val doExecute)

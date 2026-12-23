@@ -5,6 +5,7 @@ KV stub; translated for the client's `kv.Compact`, 2026-11-01). Lean-first (no R
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodec
 
 @[expose] public section
 
@@ -30,7 +31,7 @@ every metadata an attempt may deliver (`attemptPre`), as `kVClient.Put`: `Invoke
 `kv.Compact`, 2026-11-01.) -/
 abbrev kVClient.Compact.spec : Prop :=
   ∀ (kc conn : Loc) (addr : List GoString)
-    (Spec : GrpcSpecMd (GF := GF) pbCompactionRequest pbCompactionResponse)
+    (Spec : GrpcSpecMd (GF := GF) pbCompactionRequestU pbCompactionResponse)
     (Φ : CompactRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (inp : Loc) (req : etcdserverpb.CompactionRequest) (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗ (kvStubAt kc conn ∗

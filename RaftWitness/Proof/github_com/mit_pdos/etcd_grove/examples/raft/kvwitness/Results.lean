@@ -160,7 +160,7 @@ theorem kv_wstore_isWitnessStorage (s : Loc) (N : Namespace) (P : WHS → IProp 
     raft_kvwitness.witnessRead.wp_GetState raft_kvwitness.witnessRead.wp_Update s N P
 
 /-- `StartCluster(ids)` (`Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvwitness/StartCluster.lean`). -/
-theorem kv_StartCluster : raft_kvwitness.StartCluster.spec (GF := GF) (hG := hG) :=
+theorem kv_StartCluster [HasExt reflectExt] : raft_kvwitness.StartCluster.spec (GF := GF) (hG := hG) :=
   raft_kvwitness.wp_StartCluster
 
 /-- **The randomized linearizability test** `Check(kvs, clock, clients, ops)`
@@ -171,7 +171,7 @@ theorem kv_Check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : raft_k
 /-- `StartClusterWitness(voters, witness)` at the voters `[1, 2]` and the witness `3`
 (`Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvwitness/StartClusterWitness.lean`): two replicas of
 one store, from the empty store. -/
-theorem kv_StartClusterWitness : raft_kvwitness.StartClusterWitness.spec (GF := GF) (hG := hG) :=
+theorem kv_StartClusterWitness [HasExt reflectExt] : raft_kvwitness.StartClusterWitness.spec (GF := GF) (hG := hG) :=
   raft_kvwitness.wp_StartClusterWitness
 
 end results
@@ -189,13 +189,13 @@ variable [NaInvG GF]
 from package initialization (with `context`'s `isClosedchanInit`), for executions of fewer
 than `2^63` steps, it returns: porcupine accepts the test's trace. Stated at no storage
 registry: the proof allocates one. -/
-theorem kv_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : raft_kvwitness.Main.spec (GF := GF) (hG := hG) :=
+theorem kv_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : raft_kvwitness.Main.spec (GF := GF) (hG := hG) :=
   raft_kvwitness.wp_Main
 
 /-- **The top-level driver with a witness** `MainWitness()`
 (`Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvwitness/MainWitness.lean`): as `kv_Main`, on the
 cluster of `StartClusterWitness([]uint64{1, 2}, 3)`. -/
-theorem kv_MainWitness [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : raft_kvwitness.MainWitness.spec (GF := GF) (hG := hG) :=
+theorem kv_MainWitness [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : raft_kvwitness.MainWitness.spec (GF := GF) (hG := hG) :=
   raft_kvwitness.wp_MainWitness
 
 end main

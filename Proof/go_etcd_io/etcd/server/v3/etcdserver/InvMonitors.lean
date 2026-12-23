@@ -146,25 +146,19 @@ never written after), its `Name` and its `ClientURLs` slice with the slice's str
 request (`ClusterMemberAttrSetRequest`, whose `ClientUrls` shares the slice) and its log lines read;
 (fmt stage 1, 2026-11-24) at most `etcdURLCountMax` strings of at most `etcdURLLenMax` bytes each
 (`NewServer`'s `etcdURLsFit` of its client URLs), which keeps `publishV3`'s `strings.Join` of them
-below `Join`'s length bound. -/
+below `Join`'s length bound; the name of less than `2 ^ 20` bytes (landing B1, 2026-12-23; `NewServer`'s premise on
+`cfg.Name`), which with the URLs' bound keeps the request `publishV3` proposes below `EtcdPb.reqSizeMax`. -/
 def srvAttrsRO (s : Loc) : IProp GF :=
   iprop(∃ (name : GoString) (sl : GoSlice) (urls : List GoString),
     structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.membership.Attributes go!"Name"
       (structFieldRef EtcdServer go!"attributes" s) ↦□ name ∗
     structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.membership.Attributes go!"ClientURLs"
       (structFieldRef EtcdServer go!"attributes" s) ↦□ sl ∗
-    sl ↦*□ urls ∗ ⌜urls.length ≤ etcdURLCountMax ∧ ∀ u ∈ urls, u.length ≤ etcdURLLenMax⌝)
+    sl ↦*□ urls ∗
+    ⌜name.length < 2 ^ 20 ∧ urls.length ≤ etcdURLCountMax ∧ ∀ u ∈ urls, u.length ≤ etcdURLLenMax⌝)
 
 instance srvAttrsRO_persistent (s : Loc) : Persistent (srvAttrsRO (GF := GF) s) := by
   unfold srvAttrsRO; infer_instance
-
-/-- **`publishV3`'s resources** (2026-10-23; prove-ps2-srvgoroutines, 2026-11-24, with its body): the right
-to close `s.readych` (`srvReadyCh`), the server's attributes (`srvAttrsRO`), and the reader slots its
-proposals take (`raftRequest`'s, given back by each: one of `leadTimeMu` with one of the transport,
-`srvLeadTimeReader`, and the auth store's reader resource `E.RD`), which `NewServer` carves from the
-stocks it leaves after the revocation's pool. -/
-def srvPublishRes (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  iprop(srvReadyCh s ∗ srvAttrsRO s ∗ srvLeadTimeReader s ∗ E.RD)
 
 /-- **`leasePrimaryLoop`'s slots** (lease timing S5 stage B, 2026-12-07; ledger "`srvReadyCloser`,
 `srvStarted`: the lease-primary loop's slots"): one of `leadTimeMu`'s with one of the transport's
@@ -174,7 +168,8 @@ def srvLeaseLoopRes (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(srvLeadTimeReader s ∗ E.RD ∗ srvLgReader s)
 
 /-- **What `NewServer` hands `Start` for its goroutines' slots** (2026-10-23; lease timing S5 stage B,
-2026-12-07: with `leasePrimaryLoop`'s): `publishV3`'s (`srvPublishRes`, flattened, the channel first) and
+2026-12-07: with `leasePrimaryLoop`'s): `publishV3`'s (`srvReadyCh`, from which `Start` makes `srvPublishRes`, `srvAttrsRO` and the
+reader slots its proposals take, one of `leadTimeMu` with one of the transport and the auth store's `E.RD`) and
 `leasePrimaryLoop`'s (`srvLeaseLoopRes`). -/
 def srvReadyCloser (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(srvReadyCh s ∗ srvAttrsRO s ∗ srvLeadTimeReader s ∗ E.RD ∗ srvLeaseLoopRes s E)

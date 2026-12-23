@@ -169,13 +169,13 @@ noncomputable def LeaderStats.Follower.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType FollowerStats.ty)))) (Pair (Var "fs") (Var "$r0"))))))))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeaderStats.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderStats.ty)))) (Var "ls")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef LeaderStats.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderStats.ty)))) (Var "ls"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeaderStats.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderStats.ty)))) (Var "ls"))) (Val #()))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef LeaderStats.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderStats.ty)))) (Var "ls")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FollowerStats.ty)))) (Var "$res0"))))))
 
 /-- Succ updates the FollowerStats with a successful send
@@ -234,13 +234,13 @@ noncomputable def FollowerStats.Succ.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "total") (Var "$r0")))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType FollowerStats.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FollowerStats.ty)))) (Var "fs")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef FollowerStats.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FollowerStats.ty)))) (Var "fs"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType FollowerStats.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FollowerStats.ty)))) (Var "fs"))) (Val #()))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef FollowerStats.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FollowerStats.ty)))) (Var "fs")))) (Val #()))))))))
   (Val #()))))
 
 /-- Fail updates the FollowerStats with an unsuccessful send
@@ -257,13 +257,13 @@ noncomputable def FollowerStats.Fail.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef CountsStats.ty go!"Fail"))) (App (Val (GoInstruction (StructFieldRef FollowerStats.ty go!"Counts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FollowerStats.ty)))) (Var "fs")))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef CountsStats.ty go!"Fail"))) (App (Val (GoInstruction (StructFieldRef FollowerStats.ty go!"Counts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FollowerStats.ty)))) (Var "fs"))))) (Val #(W64 1)))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType FollowerStats.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FollowerStats.ty)))) (Var "fs")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef FollowerStats.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FollowerStats.ty)))) (Var "fs"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType FollowerStats.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FollowerStats.ty)))) (Var "fs"))) (Val #())))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef FollowerStats.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FollowerStats.ty)))) (Var "fs")))) (Val #())))))))
   (Val #()))))
 
 /-- Insert function insert a RequestStats into the queue and update the records
@@ -399,13 +399,13 @@ noncomputable def ServerStats.RecvAppendReq.impl [GooseExts] [GoGlobalContext] :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "now") (Var "$r0")))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ServerStats.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerStats.ty)))) (Var "ss")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef ServerStats.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerStats.ty)))) (Var "ss"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ServerStats.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerStats.ty)))) (Var "ss"))) (Val #())))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef ServerStats.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerStats.ty)))) (Var "ss")))) (Val #())))))))))
   (Val #())))))
 
 /-- SendAppendReq updates the ServerStats in response to an AppendRequest
@@ -433,13 +433,13 @@ noncomputable def ServerStats.SendAppendReq.impl [GooseExts] [GoGlobalContext] :
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ServerStats.ty) go!"becomeLeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerStats.ty)))) (Var "ss"))) (Val #()))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ServerStats.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerStats.ty)))) (Var "ss")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef ServerStats.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerStats.ty)))) (Var "ss"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ServerStats.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerStats.ty)))) (Var "ss"))) (Val #()))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef ServerStats.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerStats.ty)))) (Var "ss")))) (Val #()))))))))
   (Val #()))))
 
 /-- go: server.go:130:24 -/
@@ -454,13 +454,13 @@ noncomputable def ServerStats.BecomeLeader.impl [GooseExts] [GoGlobalContext] : 
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ServerStats.ty) go!"becomeLeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerStats.ty)))) (Var "ss"))) (Val #())))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ServerStats.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerStats.ty)))) (Var "ss")))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef ServerStats.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerStats.ty)))) (Var "ss"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
   (Seq (App (Var "$f") (Val #()))
   (App (Var "$oldf") (Val #()))))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ServerStats.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerStats.ty)))) (Var "ss"))) (Val #())))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef ServerStats.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerStats.ty)))) (Var "ss")))) (Val #())))))))
   (Val #()))))
 
 /-- go: server.go:136:24 -/

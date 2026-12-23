@@ -3923,7 +3923,7 @@ noncomputable def IP.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.IP.ty) go!"String"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.UDPAddr.ty go!"IP"))) (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType _root_.Perennial.net.UDPAddr.ty)))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"LocalAddr"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "conn"))) (Val #()))))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.IP.ty go!"String"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.IP.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.UDPAddr.ty go!"IP"))) (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType _root_.Perennial.net.UDPAddr.ty)))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"LocalAddr"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "conn"))) (Val #())))))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))

@@ -377,7 +377,6 @@ theorem k8s_startG [G : GooseGlobalGS HasLC.hasLC GF] (L₀ : GooseLocalGS GF)
       iintro H
       iexists c
       iexact H
-    simp only [hauth] at hm
     iapply hm $$ Hms
   iframe HO HN
 

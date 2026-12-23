@@ -345,23 +345,6 @@ def etcdLeaseGrantSpecAnyW : w64 × w64 → (LeaseGrantRespM → IProp GF) → I
 
 end specsHF
 
-section specs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [EM : EtcdModel GF]
-
-
-/-- **`etcdLeaseGrantSpecAnyW` at the messages' models** (S2, heap-free vocabulary, 2026-11-23: the
-spec is `etcdLeaseGrantSpecAnyW`, over the models alone, what a service table holds; this is its
-form at the message types). -/
-def etcdLeaseGrantSpecAny :
-    GrpcSpec (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse :=
-  etcdLeaseGrantSpecAnyW
-
-end specs
-
 section specsHF
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -378,23 +361,6 @@ def etcdLeaseRevokeSpecW : w64 → (LeaseRevokeRespM → IProp GF) → IProp GF 
     iprop(etcdRevokeOk id ∗ ∀ m : LeaseRevokeRespM, etcdReached m.hdr.revision -∗ Φ m)
 
 end specsHF
-
-section specs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [EM : EtcdModel GF]
-
-
-/-- **`etcdLeaseRevokeSpecW` at the messages' models** (S2, heap-free vocabulary, 2026-11-23: the
-spec is `etcdLeaseRevokeSpecW`, over the models alone, what a service table holds; this is its form
-at the message types). -/
-def etcdLeaseRevokeSpec :
-    GrpcSpec (GF := GF) pbLeaseRevokeRequest pbLeaseRevokeResponse :=
-  etcdLeaseRevokeSpecW
-
-end specs
 
 end EtcdGrove
 end Perennial

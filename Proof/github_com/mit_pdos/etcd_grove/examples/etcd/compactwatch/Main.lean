@@ -364,7 +364,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     -- `presp, err := cli.Put(pctx, k, value)`: round `i`'s put
     ihave #Hau := putAu_round ρ.rd γf γl γv keysL go!"v" (sint.nat n) kk hk $$ [Hinv Hlb]
     · iframe #
-    wp_apply (client.client_Put_kv cl api ρ.rd.kv true pctx pcd kk go!"v" slice.nil
+    wp_apply (client.client_Put_kv api ρ.rd.kv true pctx pcd kk go!"v" slice.nil
         (fun σ => iprop(□ (monoNatLbOwn γf (sint.nat n + 1) ∗
           (∃ r0, monoListIdxOwn γl (sint.nat n) r0 ∗ ⌜r0 ≤ σ.rev + 1⌝) ∗ ⌜1 ≤ σ.rev⌝)))
         (opSizeOk_opPutModel (K := 2) (E := 0) (V := 1) (optsKeep_nil _ _ _) hkl (by decide)
@@ -418,7 +418,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
       as %cctx %ccd %ccancel ⟨#Hccancel, #Hcctx, #Hcce, -⟩
     (try wp_auto)
-    wp_apply (client.client_Compact_kv cl api ρ.rd.kv true cctx ccd (m.hdr.revision - W64 1) Hr1) $$ [$Hlt] as %cresp %cerr ⟨Hlt, -⟩
+    wp_apply (client.client_Compact_kv api ρ.rd.kv true cctx ccd (m.hdr.revision - W64 1) Hr1) $$ [$Hlt] as %cresp %cerr ⟨Hlt, -⟩
     · iframe #
     (try wp_auto)
     wp_apply Hccancel
@@ -430,7 +430,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
       as %gctx %gcd %gcancel ⟨#Hgcancel, #Hgctx, #Hgce, -⟩
     (try wp_auto)
     imod monoNatLbOwn_0 (GF := GF) ρ.rd.committed with #Hc0
-    wp_apply (client_Get_round cl go!"127.0.0.1:23794" _ E ρ.rd γf γl γv keysL go!"v" (sint.nat n) kk hk
+    wp_apply (client_Get_round api go!"127.0.0.1:23794" E ρ.rd γf γl γv keysL go!"v" (sint.nat n) kk hk
         (sint.nat m.hdr.revision) (W64 0) cid mid gctx gcd slice.nil []
         (opSizeOk_opGetModel (K := 2) (E := 0) (V := 0) (optsKeep_nil _ _ _) hkl (by decide)))
         $$ [$Hlt] as %gresp %gerr ⟨Hlt, Hget⟩
@@ -557,7 +557,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
       · simp at Hf
     ihave #Hau' := getAtAu_round ρ.rd γf γl γv keysL go!"v" j rj pk Hjk $$ [Hinv Hidxj]
     · iframe #
-    wp_apply (client.client_Get_kv cl api ρ.rd.kv true octx ocd pk pr optsSl
+    wp_apply (client.client_Get_kv api ρ.rd.kv true octx ocd pk pr optsSl
         (fun σ => iprop(⌜∀ r, rj ≤ r → r ≤ σ.rev →
           (mvcc.findKey pk (σ.at r).kvs).map EtcdKv.value = some go!"v"⌝))
         (opSizeOk_opGetModel (K := 2) (E := 0) (V := 0)

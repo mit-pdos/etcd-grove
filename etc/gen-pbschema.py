@@ -195,6 +195,9 @@ TYPES_ETCD = [
     ("etcdserverpb.InternalRaftRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.InternalRaftRequest", "EtcdPb.irrSchema"),
     # (#101 item 7, 2026-12-21) the streamed range's reply (`KV/RangeStream`)
     ("etcdserverpb.RangeStreamResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.RangeStreamResponse", "EtcdPb.rangeStreamRespSchema"),
+    # (#91 landing B2, 2026-12-23) the auth backend's stored records
+    ("authpb.User", "go.etcd.io/etcd/api/v3/authpb.User", "EtcdPb.authUserSchema"),
+    ("authpb.Role", "go.etcd.io/etcd/api/v3/authpb.Role", "EtcdPb.authRoleSchema"),
 ]
 
 # (#37 S4.3, 2026-12-04) protobuf's own well-known `wrapperspb` types: their schemas only (as TYPES_ETCD's, no

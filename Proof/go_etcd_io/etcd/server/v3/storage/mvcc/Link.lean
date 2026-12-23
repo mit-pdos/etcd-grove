@@ -137,7 +137,6 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__updateCompactR
 public import Proof.strings.ToLower
 public import Proof.syscall.Getenv
 public import Proof.syscall.envGet
-public import Proof.time.Duration__Seconds
 public import Proof.time.Time__Unix
 public import Proof.go_opentelemetry_io.otel.trace.SpanFromContext
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.TODO
@@ -659,10 +658,6 @@ theorem mvcc.wp_unsafeHashByRev :
     mvcc.unsafeHashByRev.spec (GF := GF) (hG := hG) :=
   mvcc.unsafeHashByRev.wp_proof mvcc.wp_newKVHasher mvcc.kvHasher.wp_WriteKeyValue mvcc.kvHasher.wp_Hash
 
-theorem time.Duration.wp_Seconds :
-    time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
-  time.Duration.Seconds.wp_proof
-
 end links
 
 /-! The specs stated at `HeapGS HasLC.hasLC GF`: those using channels, `sync.Once` or
@@ -1000,7 +995,7 @@ theorem mvcc.store.wp_Rev :
 
 theorem mvcc.store.wp_hashByRev [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.store.hashByRev.spec (GF := GF) (hG := hG) :=
-  mvcc.store.hashByRev.wp_proof mvcc.treeIndex.wp_Keep mvcc.wp_unsafeHashByRev time.Duration.wp_Seconds
+  mvcc.store.hashByRev.wp_proof mvcc.treeIndex.wp_Keep mvcc.wp_unsafeHashByRev _root_.Perennial.time.Duration.wp_Seconds
 
 theorem trace.wp_SpanFromContext :
     trace.SpanFromContext.spec (GF := GF) (hG := hG) :=

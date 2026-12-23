@@ -49,6 +49,7 @@ public import Code.go_etcd_io.etcd.api.v3.mvccpb
 public import Code.go_etcd_io.etcd.client.pkg.v3.verify
 public import Code.go_etcd_io.etcd.client.v3
 public import Code.go_etcd_io.etcd.pkg.v3.traceutil
+public import Net.Code.net
 public import Perennial.Golang.Defn
 
 @[expose] public section

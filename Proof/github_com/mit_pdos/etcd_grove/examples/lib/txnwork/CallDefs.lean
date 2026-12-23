@@ -6,7 +6,7 @@ Lean-first (no Rocq counterpart).
 `kvCli cl api γ`: the `*Client` `cl` whose `KV` field is the `*kv` `api` of etcd's KV `γ` (`isKv`), a client
 that sends each write once (`dup = false`: what the refusal outcomes of `kv.Put.spec`/`txn.Commit.spec`
 need). What `callRange`, `callPut`, `callDel`, `callTxn`, `call` take of the client; `cl.Put` (and the
-others) is `(*kv).Put` through that field (`ptr_Put_unfold`).
+others) is `(*kv).Put` through that field.
 -/
 module
 

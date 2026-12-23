@@ -24,10 +24,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `r.Put()`: the `OpResponse`'s `put` field (a `*PutResponse`). -/
 abbrev OpResponse.Put.spec : Prop :=
-  ∀ (rp : Loc) (r : go_etcd_io.etcd.client.v3.OpResponse) (dq : DFrac),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ rp ↦{dq} r }}
-    (App (Val (rp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.OpResponse.ty @!! go!"Put")) (Val #()))
-  {{ RET #r.put'; rp ↦{dq} r }}
+  ∀ (r : go_etcd_io.etcd.client.v3.OpResponse),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
+    (App (Val (r @!! go_etcd_io.etcd.client.v3.OpResponse.ty @!! go!"Put")) (Val #()))
+  {{ RET #r.put'; True }}
 
 end spec
 

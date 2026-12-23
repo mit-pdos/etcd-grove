@@ -410,6 +410,58 @@ theorem txn.rangeRespFz_lent (resp : Loc) (rev : w64) (kvs : List EtcdKv) (more 
   · iexact Hpb
   · ipureintro; exact ufWire_nil _
 
+/-- **A range's reply, lent** (as `txn.putRespRt_lent`: `rangeRespLent`), with the way back to the ids. -/
+theorem txn.rangeRespRt_lent (resp : Loc) (rev : w64) (kvs : List EtcdKv) (more : Bool) (count : w64) :
+    txn.rangeResponseIs (GF := GF) resp rev kvs more count ∗ txn.rangeRespRt resp ∗
+      txn.respHdrOwn (resp.[etcdserverpb.RangeResponse, go!"Header"]) ⊢
+    ∃ c : RangeRespC, rangeRespLent resp (DFrac.own 1) DFrac.discard c ∗
+      (rangeRespLent resp (DFrac.own 1) DFrac.discard c -∗
+        txn.respHdrOwn (resp.[etcdserverpb.RangeResponse, go!"Header"])) := by
+  iintro ⟨#Hv, #Hrt, Hown⟩
+  iunfold txn.rangeResponseIs at Hv
+  icases Hv with ⟨%Hn, %h, %sl, %ps, #HH, %Hhn, #HR, #HS, #HL, -, #HM, #HC⟩
+  iunfold txn.rangeRespRt at Hrt
+  icases Hrt with ⟨#Hpb, %h2, %sl2, %ps2, %cs, #HH2, #Hpbh, #HS2, #HL2, #Hok, -⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH2
+  ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HS HS2
+  subst e1 e2
+  ihave %e4 := ownSlice_agree _ _ _ _ _ $$ HL HL2
+  subst e4
+  iunfold txn.respHdrOwn at Hown
+  icases Hown with ⟨%h3, #HH3, -, %c0, %m0, %t0, %l0, H1, H2, H3, H4⟩
+  ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH3
+  subst e3
+  iexists ⟨some ⟨c0, m0, rev, t0, l0, []⟩, cs, more, count, []⟩
+  isplitl [H1 H2 H3 H4]
+  · iunfold rangeRespLent
+    iunfold rangeRespSubsLent
+    isplitr
+    · ipureintro; exact Hn
+    isplitl
+    · iexists h, sl, ps
+      iframe HH HS HL HM HC Hok
+      simp only [optHdrLent, hdrLent, hdrFieldsQ]
+      iframe Hpbh H1 H2 H3 H4 HR
+      ipureintro; exact ⟨Hhn, ufWire_nil _⟩
+    isplitr
+    · iexact Hpb
+    · ipureintro; exact ufWire_nil _
+  · iintro Hl
+    iunfold rangeRespLent at Hl
+    iunfold rangeRespSubsLent at Hl
+    icases Hl with ⟨-, ⟨%ph, %ss, %ps3, #HH', -, -, -, -, Hh, -⟩, -, -⟩
+    ihave %e' := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH'
+    subst e'
+    simp only [optHdrLent, hdrLent, hdrFieldsQ]
+    icases Hh with ⟨-, ⟨H1, H2, -, H4, H5⟩, -, -⟩
+    iunfold txn.respHdrOwn
+    iexists h
+    iframe HH
+    isplitr
+    · ipureintro; exact Hhn
+    iexists _, _, _, _
+    iframe H1 H2 H4 H5
+
 end lemmas
 
 end EtcdGrove

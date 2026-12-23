@@ -16,6 +16,188 @@ noncomputable section
 
 namespace gryff.src.gryff
 
+/-- handlePreAccept is EPaxos*'s "when received PreAccept(id, c, D)" (Fig. 3 l. 11-18): pre the
+    message's ballot is the initial one, bal[id] = 0 and phase[id] = initial; it records c as cmd
+    and initCmd, D as initDep, and as dep its own attributes: D plus the conflicting instances it
+    knows (seq, deps), the base raised to its store if newer. The raised base is recorded in its
+    copy and its reply (the obligation of the plan's §9.2, review h132: else l. 57's equality would
+    hold vacuously).
+
+    go: epaxosrmwhandler.go:1197:28 -/
+noncomputable def EPaxosRMWHandler.handlePreAccept.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Lam "preAccept"
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))
+  (Let "preAccept" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Instance.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Instance.ty))))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.SliceType (go.GoType.PointerType Instance.ty)))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType (go.GoType.PointerType Instance.ty)))))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"InstanceSpace"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e")))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept")))))))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Instance"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))))))
+  (Let "inst" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Instance.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Instance.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.gryff.src.state.Command.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Command"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 5 go.int32)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Deps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Instance"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (App (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EPaxosRMWHandler.ty) go!"updateAttributes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (Let "deps" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 5 go.int32)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 5 go.int32)))) (Val #())))
+  (Let "seq" (App (Val (GoInstruction (GoAlloc go.int32))) (App (Val (GoInstruction (GoZeroVal go.int32))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.gryff.src.state.Command.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Command"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Base"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EPaxosRMWHandler.ty) go!"storeBase"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))) (Var "$a0")) (Var "$a1"))))
+  (Let "base" (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W8 1))
+  (Let "status" (App (Val (GoInstruction (GoAlloc go.int8))) (App (Val (GoInstruction (GoZeroVal go.int8))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.gryff.src.state.Command.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Command"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.gryff.src.state.Command.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Command"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 5 go.int32)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Deps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (Let "gooseCopy35" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 5 go.int32)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 5 go.int32)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 5 go.int32)))) (Var "gooseCopy35"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Base"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (Let "gooseCopy30" (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (Var "gooseCopy30"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int32))) (Var "seq"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 5 go.int32)))) (Var "deps"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (Var "base"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Ballot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Ballot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int8))) (Var "status"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"LeaderId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (Let "$a1" (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.gryffproto.PreAcceptReply.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Instance"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (Let "$v2" (Val TRUE)
+  (Let "$v3" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Instance.ty go!"ballot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))))
+  (Let "$v4" (App (Val (GoInstruction (GoLoad go.int32))) (Var "seq"))
+  (Let "$v5" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 5 go.int32)))) (Var "deps"))
+  (Let "$v6" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 5 go.int32)))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"CommittedUpTo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))))
+  (Let "$v7" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (Var "base"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.gryff.src.gryffproto.PreAcceptReply.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.int32 (Var "$v0"))), (KeyedElement none (ElementExpression go.int32 (Var "$v1"))), (KeyedElement none (ElementExpression go.uint8 (Var "$v2"))), (KeyedElement none (ElementExpression go.int32 (Var "$v3"))), (KeyedElement none (ElementExpression go.int32 (Var "$v4"))), (KeyedElement none (ElementExpression (go.GoType.ArrayType 5 go.int32) (Var "$v5"))), (KeyedElement none (ElementExpression (go.GoType.ArrayType 5 go.int32) (Var "$v6"))), (KeyedElement none (ElementExpression _root_.Perennial.gryff.src.gryffproto.ValTag.ty (Var "$v7")))])))))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EPaxosRMWHandler.ty) go!"replyPreAccept"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))) (Var "$a0")) (Var "$a1")))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EPaxosRMWHandler.ty) go!"sync"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))) (Val #()))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.gryff.src.state.Command.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Command"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EPaxosRMWHandler.ty) go!"recordCommands"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EPaxosRMWHandler.ty) go!"recordInstanceMetadata"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.gryff.src.state.Command.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Command"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Instance"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EPaxosRMWHandler.ty) go!"updateConflicts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int8))) (Pair (App (Val (GoInstruction (StructFieldRef Instance.ty go!"Status"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef Instance.ty go!"vbal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef Instance.ty go!"ballot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Instance.ty go!"Base"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 5 go.int32)))) (Pair (App (Val (GoInstruction (StructFieldRef Instance.ty go!"Deps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef Instance.ty go!"Seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Instance.ty go!"initBase"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (Pair (Var "gooseCopy30") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 5 go.int32)))) (Pair (App (Val (GoInstruction (StructFieldRef Instance.ty go!"initDeps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 5 go.int32)))) (Pair (Var "gooseCopy35") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef Instance.ty go!"initSeq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.gryff.src.state.Command.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Instance.ty go!"initCmds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.gryff.src.state.Command.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Instance.ty go!"Cmds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (If (App (Val (GoInstruction (GoOp GoEquals go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "seq")) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept")))))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.ArrayType 5 go.int32)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 5 go.int32)))) (Var "deps")) (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 5 go.int32)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Deps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept")))))) (Val #false)) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (Var "base")) (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Base"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept")))))) (Val #false)))
+  (Let "$r0" (Val #(W8 2))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int8))) (Pair (Var "status") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int8))) (Pair (Var "status") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (Pair (Var "base") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Var "$r2")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 5 go.int32)))) (Pair (Var "deps") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "seq") (Var "$r0"))))))))))))))))
+  (If (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Ballot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (App (App (Val (GoInstruction (FuncResolve isInitialBallot []))) (Val #())) (Var "$a0")))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Instance.ty go!"ballot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))))
+  (App (App (Val (GoInstruction (FuncResolve isInitialBallot []))) (Val #())) (Var "$a0"))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int8))) (Pair (App (Val (GoInstruction (GoLoad go.int8))) (App (Val (GoInstruction (StructFieldRef Instance.ty go!"Status"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst")))) (Val #(W8 0))))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Instance.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Instance.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Instance"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EPaxosRMWHandler.ty) go!"newInstanceDefault"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Instance.ty)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Instance.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Instance.ty))))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.SliceType (go.GoType.PointerType Instance.ty)))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType (go.GoType.PointerType Instance.ty)))))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"InstanceSpace"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e")))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept")))))))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Instance"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))))) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Instance.ty)))) (Pair (Var "inst") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Instance.ty)))) (Pair (Var "inst") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Instance"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept")))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.int32)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.int32)))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"crtInstance"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e")))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept")))))))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Instance"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept")))) (Val #(W32 1))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.int32)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.int32)))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"crtInstance"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e")))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept"))))))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept")))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"maxSeq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e")))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.PreAccept.ty go!"Seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.PreAccept.ty)))) (Var "preAccept")))) (Val #(W32 1))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"maxSeq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Val #()))))
+
 /-- handlePreAcceptReply is EPaxos*'s "when received PreAcceptOK(id, D_q) from all q in Q" (Fig. 3
     l. 19-25): pre bal[id] = 0 (a leader that joined a recovery ballot never takes the fast path:
     l. 56's premise), phase[id] = preaccepted. Fast path (l. 22-23): n - e votes, the leader's
@@ -403,7 +585,7 @@ noncomputable def EPaxosRMWHandler.commitAsLeader.impl [GooseExts] [GoGlobalCont
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Propose.ty))]))) (Val #())) (Var "$a0"))))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.gryff.src.state.Command.ty)))) (App (Val (GoInstruction (StructFieldRef Instance.ty go!"Cmds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.gryff.src.state.Command.ty)]))) (Val #())) (Var "$a0"))))) (Val #false)))) (Lam BAnon
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.gryff.src.state.Command.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.gryff.src.state.Command.ty)))) (App (Val (GoInstruction (StructFieldRef Instance.ty go!"Cmds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"NeedsWaitForExecute"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"R"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))))) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty) go!"NeedsWaitForExecute"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"R"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))))))) (Var "$a0"))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.genericsmrproto.ProposeReplyTS.ty))) (Let "$v0" (Val TRUE)
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.genericsmrproto.Propose.ty go!"CommandId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.Propose.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.genericsmr.Propose.ty go!"Propose"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Propose.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Propose.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Propose.ty))))) (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"clientProposals"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))))))
@@ -411,7 +593,7 @@ noncomputable def EPaxosRMWHandler.commitAsLeader.impl [GooseExts] [GoGlobalCont
   (Let "$v3" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.genericsmrproto.Propose.ty go!"Timestamp"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmrproto.Propose.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.genericsmr.Propose.ty go!"Propose"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Propose.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Propose.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Propose.ty))))) (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"clientProposals"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))))))
   (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.gryff.src.genericsmrproto.ProposeReplyTS.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.uint8 (Var "$v0"))), (KeyedElement none (ElementExpression go.int32 (Var "$v1"))), (KeyedElement none (ElementExpression _root_.Perennial.gryff.src.state.Value.ty (Var "$v2"))), (KeyedElement none (ElementExpression go.int64 (Var "$v3")))])))))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.bufio.Writer.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.genericsmr.Propose.ty go!"Reply"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Propose.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Propose.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Propose.ty))))) (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"clientProposals"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"ReplyProposeTS"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"R"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))))) (Var "$a0")) (Var "$a1")))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty) go!"ReplyProposeTS"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"R"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))))))) (Var "$a0")) (Var "$a1")))))
   (App (Val doExecute)
   (Val #())))))
   (Lam BAnon
@@ -1421,7 +1603,7 @@ noncomputable def EPaxosRMWHandler.recoverFromQuorum.impl [GooseExts] [GoGlobalC
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (Var "q"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint8))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"validateRPC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))))
   (Let "$a2" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Validate.ty) _root_.Perennial.gryff.src.fastrpc.Serializable.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Validate.ty)))) (Var "v")))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"SendMsg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"R"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty) go!"SendMsg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"R"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))))))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -1849,7 +2031,7 @@ noncomputable def EPaxosRMWHandler.handleValidate.impl [GooseExts] [GoGlobalCont
   (Let "$a6" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 5 go.int32)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.Validate.ty go!"Deps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Validate.ty)))) (Var "v"))))
   (Let "$a7" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.gryffproto.ValTag.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.Validate.ty go!"Base"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Validate.ty)))) (Var "v"))))
   (App (App (App (App (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EPaxosRMWHandler.ty) go!"validateHere"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")) (Var "$a6")) (Var "$a7")))))))))))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"SendMsg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"R"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty) go!"SendMsg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"R"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))))))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Instance.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Instance.ty)))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Instance.ty go!"ballot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst")))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.Validate.ty go!"Ballot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Validate.ty)))) (Var "v")))))))))
   (App (Val doReturn)
   (Val #()))
@@ -1924,7 +2106,7 @@ noncomputable def EPaxosRMWHandler.handleValidateOK.impl [GooseExts] [GoGlobalCo
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (Var "q"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint8))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"waitingRPC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))))
   (Let "$a2" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Waiting.ty) _root_.Perennial.gryff.src.fastrpc.Serializable.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Waiting.ty)))) (Var "w")))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"SendMsg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"R"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty) go!"SendMsg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef EPaxosRMWHandler.ty go!"R"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EPaxosRMWHandler.ty)))) (Var "e"))))))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
   (App (Val doExecute)
   (Val #())))))
   (Lam BAnon
@@ -2690,27 +2872,27 @@ noncomputable def NewSDPRMWHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Prepare.ty) _root_.Perennial.gryff.src.fastrpc.Serializable.ty))) (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.gryffproto.Prepare.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.gryff.src.gryffproto.Prepare.ty))) (Val #()))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv _root_.Perennial.gryff.src.fastrpc.Serializable.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"prepareChan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"RegisterRPC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty) go!"RegisterRPC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Promise.ty) _root_.Perennial.gryff.src.fastrpc.Serializable.ty))) (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.gryffproto.Promise.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.gryff.src.gryffproto.Promise.ty))) (Val #()))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv _root_.Perennial.gryff.src.fastrpc.Serializable.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"promiseChan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"RegisterRPC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty) go!"RegisterRPC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Propose.ty) _root_.Perennial.gryff.src.fastrpc.Serializable.ty))) (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.gryffproto.Propose.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.gryff.src.gryffproto.Propose.ty))) (Val #()))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv _root_.Perennial.gryff.src.fastrpc.Serializable.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"proposeChan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"RegisterRPC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty) go!"RegisterRPC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Accept.ty) _root_.Perennial.gryff.src.fastrpc.Serializable.ty))) (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.gryffproto.Accept.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.gryff.src.gryffproto.Accept.ty))) (Val #()))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv _root_.Perennial.gryff.src.fastrpc.Serializable.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"acceptChan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"RegisterRPC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty) go!"RegisterRPC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Commit.ty) _root_.Perennial.gryff.src.fastrpc.Serializable.ty))) (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.gryffproto.Commit.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.gryff.src.gryffproto.Commit.ty))) (Val #()))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv _root_.Perennial.gryff.src.fastrpc.Serializable.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"commitChan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"RegisterRPC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty) go!"RegisterRPC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.CommitReply.ty) _root_.Perennial.gryff.src.fastrpc.Serializable.ty))) (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.gryffproto.CommitReply.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.gryff.src.gryffproto.CommitReply.ty))) (Val #()))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv _root_.Perennial.gryff.src.fastrpc.Serializable.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"commitReplyChan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"RegisterRPC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty) go!"RegisterRPC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2776,7 +2958,7 @@ noncomputable def SDPRMWHandler.Loop.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (Var "q"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"SendBeacon"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty) go!"SendBeacon"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))))) (Var "$a0"))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "q")) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.genericsmr.Replica.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s")))))))))))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
@@ -2797,7 +2979,7 @@ noncomputable def SDPRMWHandler.Loop.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doBreak) (Val #()))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Beacon.ty)))) (Var "beacon"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"ReplyBeacon"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty) go!"ReplyBeacon"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))))) (Var "$a0")))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"Received Beacon from replica %d with timestamp %d\n"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int32 (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.genericsmr.Beacon.ty go!"Rid"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Beacon.ty)))) (Var "beacon")))))
@@ -3369,211 +3551,6 @@ noncomputable def SDPRMWHandler.Loop.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType RMWInfo.ty)))) (Pair (Var "currRMW") (Var "$r0")))))))))]))))))))))))))))))))
   (Val #()))))
-
-/-- go: sdprmwhandler.go:330:25 -/
-noncomputable def SDPRMWHandler.HandleRMW.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "s"
-  (Lam "rmw"
-  (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))
-  (Let "rmw" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw"))
-  (Let "__p" (App (App (Val (map.lookup2 _root_.Perennial.gryff.src.state.Key.ty (go.GoType.PointerType RMWInfo.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType _root_.Perennial.gryff.src.state.Key.ty (go.GoType.PointerType RMWInfo.ty))))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"currRMW"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))) (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Key.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.RMW.ty go!"K"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw")))))
-  (Let "$ret0" (Fst (Var "__p"))
-  (Let "$ret1" (Snd (Var "__p"))
-  (Let "$r0" (Var "$ret0")
-  (Let "$r1" (Var "$ret1")
-  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
-  (Let "currRMW" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType RMWInfo.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType RMWInfo.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType RMWInfo.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RMWInfo.ty)))) (Var "currRMW")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType RMWInfo.ty)))) (Val UntypedNil)))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.RMW.ty go!"RequestId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw"))))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.RMW.ty go!"ClientId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw"))))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Key.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.RMW.ty go!"K"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw"))))
-  (Let "$a3" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Value.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.RMW.ty go!"OldValue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw"))))
-  (Let "$a4" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Value.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.RMW.ty go!"NewValue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw"))))
-  (Let "$a5" (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.RMW.ty go!"D"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw")))
-  (Let "$a6" (Val #(W32 0))
-  (Let "$a7" (Val #(W32 0))
-  (App (App (App (App (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType SDPRMWHandler.ty) go!"startRMW"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")) (Var "$a6")) (Var "$a7")))))))))))))
-  (App (Val doExecute)
-  (Let "$a0" (Val #(go!"Starting RMW(%d,%d).\n"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int32 (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.RMW.ty go!"RequestId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw")))))
-  (Let "$sl1" (App (Val (GoInstruction (Convert go.int32 (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.RMW.ty go!"ClientId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw")))))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.InterfaceType []))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl0"))), (KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl1")))]))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1"))))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (App (App (Val (map.lookup2 _root_.Perennial.gryff.src.state.Key.ty (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType _root_.Perennial.gryff.src.state.Key.ty (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"rmwQueue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))) (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Key.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.RMW.ty go!"K"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw")))))
-  (Let "$ret0" (Fst (Var "__p"))
-  (Let "$ret1" (Snd (Var "__p"))
-  (Let "$r0" (Var "$ret0")
-  (Let "$r1" (Var "$ret1")
-  (Let "ook" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
-  (Let "queue" (App (Val (GoInstruction (GoAlloc (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty))))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doExecute)
-  (Let "$a0" (Val #(go!"RMW queue length: %d.\n"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int (go.GoType.InterfaceType [])))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty))))) (Var "queue"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty))]))) (Val #())) (Var "$a0"))))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.InterfaceType []))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1")))))))
-  (App (Val doExecute)
-  (Let "$a0" (Val #(go!"rmw_queue_length"))
-  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty))))) (Var "queue"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty))]))) (Val #())) (Var "$a0")))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.stats.StatsMap.ty) go!"Max"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.stats.StatsMap.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.genericsmr.Replica.ty go!"Stats"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))))))) (Var "$a0")) (Var "$a1"))))))))
-  (App (Val doExecute)
-  (Let "$chan" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty))))) (Var "queue"))
-  (Let "$v" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw"))
-  (App (App (Val (chan.send (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty))) (Var "$chan")) (Var "$v"))))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ook")))
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty))]))) (Val #())) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val CHAN_BUFFER_SIZE)))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty))))) (Var "queue"))
-  (App (Val doExecute)
-  (App (App (App (Val (map.insert _root_.Perennial.gryff.src.state.Key.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType _root_.Perennial.gryff.src.state.Key.ty (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"rmwQueue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))) (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Key.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.RMW.ty go!"K"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw"))))) (Var "$r0"))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty))))) (Pair (Var "queue") (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ook") (Var "$r1")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty))))) (Pair (Var "queue") (Var "$r0"))))))))))))))
-  (App (Val doExecute)
-  (Let "$a0" (Val #(go!"Queueing RMW(%d,%d).\n"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int32 (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.RMW.ty go!"RequestId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw")))))
-  (Let "$sl1" (App (Val (GoInstruction (Convert go.int32 (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.gryffproto.RMW.ty go!"ClientId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.RMW.ty)))) (Var "rmw")))))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.InterfaceType []))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl0"))), (KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl1")))]))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType RMWInfo.ty)))) (Pair (Var "currRMW") (Var "$r0")))))))))))))))
-  (Val #()))))
-
-/-- go: sdprmwhandler.go:352:25 -/
-noncomputable def SDPRMWHandler.startRMW.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "s"
-  (Lam "rid"
-  (Lam "cid"
-  (Lam "k"
-  (Lam "oldVal"
-  (Lam "newVal"
-  (Lam "dep"
-  (Lam "retries"
-  (Lam "prevAcceptedBallot"
-  (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))
-  (Let "prevAcceptedBallot" (App (Val (GoInstruction (GoAlloc go.int32))) (Var "prevAcceptedBallot"))
-  (Let "retries" (App (Val (GoInstruction (GoAlloc go.int32))) (Var "retries"))
-  (Let "dep" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Dep.ty)))) (Var "dep"))
-  (Let "newVal" (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.state.Value.ty))) (Var "newVal"))
-  (Let "oldVal" (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.state.Value.ty))) (Var "oldVal"))
-  (Let "k" (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.state.Key.ty))) (Var "k"))
-  (Let "cid" (App (Val (GoInstruction (GoAlloc go.int32))) (Var "cid"))
-  (Let "rid" (App (Val (GoInstruction (GoAlloc go.int32))) (Var "rid"))
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoOr go.int64))) (Pair (App (Val (GoInstruction (GoOp GoShiftl go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"rmwCounter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s")))) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(4 : Int))))) (App (Val (GoInstruction (Convert go.int32 go.int64))) (App (Val (GoInstruction (GoOp GoAnd go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.genericsmr.Replica.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s")))))))) (Val #(W32 15)))))))
-  (Let "coordinatorRequestId" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoOr go.int64))) (Pair (App (Val (GoInstruction (GoOp GoShiftl go.int64))) (Pair (App (Val (GoInstruction (Convert go.int32 go.int64))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "rid"))) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(32 : Int))))) (App (Val (GoInstruction (Convert go.int32 go.int64))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "cid")))))
-  (Let "clientRequestId" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "coordinatorRequestId"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (Var "clientRequestId"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int32))) (Var "rid"))
-  (Let "$a3" (App (Val (GoInstruction (GoLoad go.int32))) (Var "cid"))
-  (Let "$a4" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Key.ty))) (Var "k"))
-  (Let "$a5" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Value.ty))) (Var "oldVal"))
-  (Let "$a6" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Value.ty))) (Var "newVal"))
-  (Let "$a7" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Dep.ty)))) (Var "dep"))
-  (Let "$a8" (App (Val (GoInstruction (GoLoad go.int32))) (Var "retries"))
-  (Let "$a9" (App (Val (GoInstruction (GoLoad go.int32))) (Var "prevAcceptedBallot"))
-  (App (App (App (App (App (App (App (App (App (App (App (Val (GoInstruction (FuncResolve newRMW []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")) (Var "$a6")) (Var "$a7")) (Var "$a8")) (Var "$a9"))))))))))))
-  (Let "currRMW" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType RMWInfo.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType RMWInfo.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RMWInfo.ty)))) (Var "currRMW"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType SDPRMWHandler.ty) go!"nextBallot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))) (Val #()))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.gryff.src.gryffproto.Prepare.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef RMWInfo.ty go!"clientRequestId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RMWInfo.ty)))) (Var "currRMW"))))
-  (Let "$v1" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef RMWInfo.ty go!"coordinatorRequestId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RMWInfo.ty)))) (Var "currRMW"))))
-  (Let "$v2" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.genericsmr.Replica.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))))))
-  (Let "$v3" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Key.ty))) (App (Val (GoInstruction (StructFieldRef RMWInfo.ty go!"key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RMWInfo.ty)))) (Var "currRMW"))))
-  (Let "$v4" (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.gryffproto.Dep.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Dep.ty)))) (App (Val (GoInstruction (StructFieldRef RMWInfo.ty go!"dep"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RMWInfo.ty)))) (Var "currRMW")))))
-  (Let "$v5" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef RMWInfo.ty go!"preparedBallot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RMWInfo.ty)))) (Var "currRMW"))))
-  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.gryff.src.gryffproto.Prepare.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.int64 (Var "$v0"))), (KeyedElement none (ElementExpression go.int64 (Var "$v1"))), (KeyedElement none (ElementExpression go.int32 (Var "$v2"))), (KeyedElement none (ElementExpression _root_.Perennial.gryff.src.state.Key.ty (Var "$v3"))), (KeyedElement none (ElementExpression _root_.Perennial.gryff.src.gryffproto.Dep.ty (Var "$v4"))), (KeyedElement none (ElementExpression go.int32 (Var "$v5")))])))))))))
-  (Let "prepare" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Prepare.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Prepare.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Prepare.ty)))) (Var "prepare"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType SDPRMWHandler.ty) go!"sendPrepareToAll"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))) (Var "$a0"))))))
-  (App (Val doExecute)
-  (Let "$a0" (Val #(go!"Sending Prepare to all.\n"))
-  (Let "$a1" (Val #slice.nil)
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1"))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.gryff.src.gryffproto.Prepare.ty)))) (Pair (Var "prepare") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef RMWInfo.ty go!"preparedBallot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RMWInfo.ty)))) (Var "currRMW"))) (Var "$r0"))))))))
-  (App (Val doExecute)
-  (App (App (App (Val (map.insert _root_.Perennial.gryff.src.state.Key.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType _root_.Perennial.gryff.src.state.Key.ty (go.GoType.PointerType RMWInfo.ty))))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"currRMW"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))) (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Key.ty))) (Var "k"))) (Var "$r0")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType RMWInfo.ty)))) (Pair (Var "currRMW") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (Let "$a0" (Val #(go!"[RMW][rid=%d][cid=%d] starting (%d,%d,%d)\n"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int32 (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "rid")))
-  (Let "$sl1" (App (Val (GoInstruction (Convert go.int32 (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "cid")))
-  (Let "$sl2" (App (Val (GoInstruction (Convert _root_.Perennial.gryff.src.state.Key.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Key.ty))) (Var "k")))
-  (Let "$sl3" (App (Val (GoInstruction (Convert _root_.Perennial.gryff.src.state.Value.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Value.ty))) (Var "oldVal")))
-  (Let "$sl4" (App (Val (GoInstruction (Convert _root_.Perennial.gryff.src.state.Value.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.state.Value.ty))) (Var "newVal")))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.InterfaceType []))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl0"))), (KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl1"))), (KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl2"))), (KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl3"))), (KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl4")))])))))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1"))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "clientRequestId") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"rmwCounter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"rmwCounter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s")))) (Val #(W64 1))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "coordinatorRequestId") (Var "$r0")))))))))))))))))
-  (Val #())))))))))))
-
-/-- go: sdprmwhandler.go:371:25 -/
-noncomputable def SDPRMWHandler.nextBallot.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "s"
-  (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int32))) (App (Val (GoInstruction (GoZeroVal go.int32))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoOr go.int32))) (Pair (App (Val (GoInstruction (GoOp GoShiftl go.int32))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"highestSeenBallot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s")))) (Val #(W32 1)))) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(4 : Int))))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.gryff.src.genericsmr.Replica.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.gryff.src.genericsmr.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))))))))
-  (Let "b" (App (Val (GoInstruction (GoAlloc go.int32))) (App (Val (GoInstruction (GoZeroVal go.int32))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int32))) (Var "b"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"highestSeenBallot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"highestSeenBallot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s")))) (Val #(W32 1))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "b") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (Let "$a0" (Val #(go!"Getting next ballot with hsb=%d.\n"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int32 (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"highestSeenBallot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s")))))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.InterfaceType []))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"Printf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (App (Val (GoInstruction (StructFieldRef SDPRMWHandler.ty go!"r"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SDPRMWHandler.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1"))))))))
-  (App (Val (GoInstruction (GoLoad go.int32))) (Var "$res0"))))))
 
 end gryff.src.gryff
 

@@ -20,9 +20,6 @@ here is reached by a result. The deployment-specific statements (`memberDistFact
 * `memberKeepS`: `memberKeep` (T7) or the stopped keep. `memberKeepInv`: the generation's keep slot, an invariant
   holding `memberKeepS` at every step of the run (design §4.3, "a slot allocated at boot"), which the crash
   obligation opens with its later credit.
-* `memberStop.law` (P5): `HardStop` on a started server, with the stop's request, keeps the slot valid: the
-  crash-aware stop (design §4.3, row P3′). Its post is `True`: under R-A the process exits after the stop and the
-  image comes back through the crash (`memberGenS_crash_law_holds`).
 * `memberKeepR_crash_law_holds`: the restart case of the crash law at any backend keep with T10's
   `memberBackend.law`; `memberGen_crash_law_holds` (T7, moved here from `MemberCrash.lean` by K-2) and
   `memberGenS_crash_law_holds` (P6) apply it at `KeepB` and at `KeepBc`.
@@ -188,27 +185,6 @@ def memberKeepInv (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   inv memberKeepN (memberKeepS C cfg id KeepF KeepB KeepBc L)
-
-/-- **P5: the crash-aware stop** (design §4.3, row P3′; `HardStop.specK`): in a generation `L` whose keep slot
-holds `memberKeepS`, `s.HardStop()` with the right to stop `s` (`srvStopRight`, `Start`'s) and the stop's request
-(`srvStopReq`: the boot evidence, the scope `srvStop.scope`, the data directory and the serving readers, which
-`GracefulStop_dist` gives back) returns, and the slot stays valid at every step: the shutdown keeps raft's records
-inside `rnDurInvK` (`InvWalCrash.lean:256`) and the WAL area's `walInv` across `WAL.Close`, and the backend's close
-moves the slot from the open keep (`KeepB`) to the stopped one (`KeepBc`) at `DB.Close`'s commit point (bbolt-crash's
-crash-mode `DB.Close`, `<<dbCrashKeep γ i0 Dl Dn>> db.Close() <<fileHoldsMDur i0 Dn>>`: before it the open record
-and `dbCrash`, after it the durable file). To be proved over `StopApi`/`StopShutdown`/`StopImage`
-(the in-process shutdown) with the crash-aware invariants. The post is `True`: the member's process exits after
-the stop (R-A), and the next generation gets the image through the crash (`memberGenS_crash_law_holds`). -/
-abbrev memberStop.law (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
-    (KeepF : GooseLocalGS GF → IProp GF) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) : Prop :=
-  ∀ (L : GooseLocalGS GF) (s : Loc) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNames) (dd : GoString),
-    L.goose_go_local_context = lctx →
-    letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        srvStopRight s E γ ρ id dd ∗ srvStopReq s E ρ dd ∗
-        memberKeepInv C cfg id KeepF KeepB KeepBc L }}
-      (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"HardStop")) (Val #()))
-    {{ RET #(); True }}
 
 end keep
 

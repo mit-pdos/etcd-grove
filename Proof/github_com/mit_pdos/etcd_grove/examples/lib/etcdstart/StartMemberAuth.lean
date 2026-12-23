@@ -91,7 +91,7 @@ theorem StartMemberAuth.wp_proof
       hNx Htb Hrb48 HrbN
       hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdirok
       (peerURLsDir_httpURL dir id peerAddr Hdirok Hdir)
-      (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
+      (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf) (nameFits_of name HnL)
       -- (2026-11-03, the final whole-`bootOk` review) the raft node's and the transport's slots: the
       -- literal's clock, the directory of the peers
       (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (by rw [hvs]; exact Hdirps)
@@ -199,7 +199,7 @@ theorem StartMemberAuth.wp_proof
     (W64 0) x₀ N (hC := hγa)
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
-    iapply (srvStop.slot_intro (γk := γk) (Er := Er) (h := by rw [hEr]; rfl)) $$ Hkeep
+    iapply (srvStop.slot_intro (γk := γk) (Er := Er) (h := by rw [hEr]; rfl) (hk := by rw [hEr]; rfl)) $$ Hkeep
   iunfold srvRootAuthAt at Hroot
   ihave #Hrt := Hroot $$ %γa %hγa
   ihave #HexReady := srvExpiryReady_of_root hWR srv E ρ γa hγa $$ []
@@ -211,10 +211,10 @@ theorem StartMemberAuth.wp_proof
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
   -- (no-mode N3 m5a) the views at the deployment's auth setting, on (`memberBootOn`'s)
-  simp only [srvStopReqK, rnWalTokLM, cond_false, hau] at h'
+  simp only [Option.isNone_none, Bool.true_and, srvStopReqK, rnWalTokLM, cond_false, hau] at h'
   -- (#99 boot2) the hash monitors off: `Start`'s run configuration
   ihave HoffR := srvMonitorsRun_of_off srv E ρ.rd $$ Hoff
-  wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -⟩
+  wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, ⟨#Hlb, -⟩, Hgo, Hlg3, Hsr, -⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
   subst hEr hx₀

@@ -1,6 +1,7 @@
 /- Lean-first (no Rocq counterpart). The proof of `walReadFrom`. -/
 module
 
+public import Proof.AbstractBullets
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.walReadFrom
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.walLastHS
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.walSaveSnap
@@ -11,6 +12,10 @@ public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.dr
 public import WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.RefLemmas
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false

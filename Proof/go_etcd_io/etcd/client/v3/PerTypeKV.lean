@@ -1,7 +1,7 @@
 /-
 **Per-type prototype: the KV service's messages at registered types** (stage A prototype; the
-Scope's V for `ProtoMsg`): `PutRequest` (`ReqSat`; its `recv` holds the size cache's invariant,
-allocated in the store's WP at mask `⊤`) and `RangeResponse` (`RepSat`; a repeated message field,
+Scope's V for `ProtoMsg`): `PutRequest` (`ReqSat`; the codec's model `pbPutRequestU`,
+`KVRequestCodec.lean`) and `RangeResponse` (`RepSat`; a repeated message field,
 `Kvs`, through `treeWp_sliceTree`), with their registrations. Each instance is today's
 `ProtoMsg` (`InvKVConn.lean`) with its normalizing store (`tree`).
 -/
@@ -9,7 +9,8 @@ module
 
 public import Proof.google_golang_org.grpc.InvGrpcStream
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
-public import Proof.go_etcd_io.etcd.client.v3.ReqFrozen
+public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodec
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreezeReq
 
 @[expose] public section
 
@@ -29,106 +30,77 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **`pbPutRequest` with its store.** -/
+/-- **`PutRequest`'s model** (2026-12-23): `pbPutRequestU`, the message held by its content through protobuf's instance
+(sent owned, received frozen), a proved codec, with its store. -/
 def pbPutRequestT : ProtoMsgT GF :=
-  { pbPutRequest with }
+  { pbPutRequestU with }
 
 /-- **A put request fits a gRPC message** (rule 7's witness that `wireLen` is not the default). -/
 theorem pbPutRequestT_wireLen_ok : ∃ m, (pbPutRequestT (GF := GF)).wireLen m < grpcMsgMax :=
   ⟨putReqOp (zero_val _) [] [], by
-    simp [pbPutRequestT, pbPutRequest, opWireLen, wireSlack, grpcMsgMax, putReqOp,
+    simp [pbPutRequestT, pbPutRequestU, pbPutRequest, opWireLen, wireSlack, grpcMsgMax, putReqOp,
       txn.putOpOf, OpFull.newOp, OpModel.zero]⟩
 
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
 /-- **`pbPutRequestT`'s request model is satisfiable.** -/
 theorem pbPutRequestT_reqSat : (pbPutRequestT (GF := GF)).ReqSat := by
-  refine ⟨⟨etcdserverpb.PutRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.PutRequest etcdserverpb.PutRequest.ty), fun l => .rfl⟩,
-    ⟨etcdserverpb.PutRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.PutRequest etcdserverpb.PutRequest.ty), fun l => .rfl⟩,
-    ?_, ?_⟩
+  refine ⟨⟨etcdserverpb.PutRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.PutRequest etcdserverpb.PutRequest.ty), fun l => .rfl⟩,
+    ⟨etcdserverpb.PutRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.PutRequest etcdserverpb.PutRequest.ty), fun l => .rfl⟩, ?_, ?_⟩
   · intro m
-    simp only [pbPutRequestT, pbPutRequest]
-    iintro ⟨%req, %k, %v, Hp, -⟩
+    show putReqSendU (GF := GF) null m ⊢ False
+    unfold putReqSendU
+    simp only [pbPutReqO_ownC_eq]
+    iintro ⟨%c, Hc, -⟩
+    ihave Ha := putReqOwnC_any null c $$ Hc
+    unfold putReqAny
+    icases Ha with ⟨%v, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
-  simp only [pbPutRequestT, pbPutRequest]
-  iintro ⟨⟨%req, %k, %v, Hp, #Hk, #Hv, %Hm⟩, %Hw, Hl⟩
-  obtain ⟨rfl, Hu⟩ := Hm
+  simp only [pbPutRequestT, pbPutRequestU, pbPutRequest]
+  iintro ⟨Hs, %Hw, Hl⟩
+  ihave %Hm : ⌜∃ c, putReqToM c = m⌝ $$ [Hs]
+  · unfold putReqSendU
+    icases Hs with ⟨%c, -, %h⟩
+    ipureintro; exact ⟨c, h.1⟩
   iapply wp_fupd
-  iapply (storeInto_wp_typed (V := etcdserverpb.PutRequest) (ty := etcdserverpb.PutRequest.ty) l
-    (zero_val etcdserverpb.PutRequest))
+  iapply (storeInto_wp_typed (V := etcdserverpb.PutRequest) (ty := etcdserverpb.PutRequest.ty) l (zero_val etcdserverpb.PutRequest))
   simp only [putReqTree, treeWp, treeWpL]
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
   iapply treeWp_bytes
-  iintro %ksl %Hks Hks -
+  iintro %s1 %Hn1 Hb1 -
   isplitr
-  · ipureintro; exact isPanic_intoVal ksl
+  · ipureintro; exact isPanic_intoVal s1
   iapply treeWp_bytes
-  iintro %vsl %Hvs Hvs -
+  iintro %s2 %Hn2 Hb2 -
   isplitr
-  · ipureintro; exact isPanic_intoVal vsl
-  simp only [isPanic_intoVal]
-  simp [litBody, strctKes, kesσ, envσ]
-  isplitr; · ipureintro; trivial
-  isplitr; · ipureintro; trivial
-  isplitr; · ipureintro; trivial
-  isplitr; · ipureintro; trivial
+  · ipureintro; exact isPanic_intoVal s2
+  simp [litBody, strctKes, kesσ, envσ, isPanic_intoVal]
+  repeat (isplitr; · ipureintro; trivial)
   wp_auto
   iexists _
   isplitr
   · ipureintro; rfl
   iframe Hl
   iintro Hl
-  isplitl [Hp]
-  · iexists req, k, v
-    iframe Hp Hk Hv
-    ipureintro; exact ⟨rfl, Hu⟩
-  ihave %Hkl := ownSlice_len _ _ _ $$ Hks
   ihave %Hnn := typedPointsto_not_null $$ Hl
-  icases typedPointsto_split _ _ _ $$ Hl with Hl
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨HMS, HK, HV, HL, HP, HIV, HIL, HU, HSC, -⟩
-  imod pbMsg_alloc_nil etcdserverpb.PutRequest l _ _ ⊤ $$ [HMS HSC HU] with #Hm
-  · iframe HMS HSC HU
-  ihave #Hpu := pbMsg_ufRo etcdserverpb.PutRequest l [] $$ Hm
-  icases pbMsg_cacheInv etcdserverpb.PutRequest l [] $$ Hm with ⟨%γ, #Hinv⟩
-  imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
-  imod (typedPointsto_dfractional (GF := GF) _ vsl).dfractional_persist _ $$ HV with #HV
-  imod (typedPointsto_dfractional (GF := GF) _ req.Lease').dfractional_persist _ $$ HL with #HL
-  imod (typedPointsto_dfractional (GF := GF) _ req.PrevKv').dfractional_persist _ $$ HP with #HP
-  imod (typedPointsto_dfractional (GF := GF) _ req.IgnoreValue').dfractional_persist _ $$ HIV with #HIV
-  imod (typedPointsto_dfractional (GF := GF) _ req.IgnoreLease').dfractional_persist _ $$ HIL with #HIL
-  imod ownSlice_persist _ _ _ $$ Hks with #Hks
-  imod ownSlice_persist _ _ _ $$ Hvs with #Hvs
-  ihave #His : txn.putRequestIs (GF := GF) l (putReqOp req k v) $$ []
-  · unfold txn.putRequestIs
-    isplitr
-    · ipureintro; exact Hnn
-    iexists ksl, vsl, (putReqOp req k v).key, (putReqOp req k v).val, req.Lease', req.PrevKv',
-      req.IgnoreValue', req.IgnoreLease'
-    iframe HK Hks HV Hvs HL HP HIV HIL
-    isplitr
-    · iexists []; iframe Hpu; iexists γ; iexact Hinv
-    ipureintro
-    refine ⟨by simp [putReqOp, txn.putOpOf], ?_⟩
-    have : (putReqOp req k v).key.length < 2 ^ 32 := by
-      have := Hw; simp only [opWireLen, grpcMsgMax] at this; omega
-    have hfin : sint.Z ksl.len < 2 ^ 63 - 1 := by
-      obtain ⟨h1, h2⟩ := Hkl
-      have e : sint.nat ksl.len = (sint.Z ksl.len).toNat := rfl
-      rw [e] at h1
-      generalize sint.Z ksl.len = n at h1 h2 ⊢
-      omega
-    exact hfin
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Hc := putReqOwnC_intro l _ (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) _ _ [] (ufWire_nil _) $$ [Hl Hb1 Hb2 Hu]
+  · iframe Hl Hb1 Hb2; iexact Hu
+  imod ((show putReqOwnC l _ ⊢ |={⊤}=> putReqRoC l _ from putReqOwnC_freeze l _ ⊤)) $$ Hc with #Hc
   imodintro
+  iframe Hs
   isplitl
-  · isplitr
-    · unfold txn.putRequestIsU
-      iframe His
-      iexists []
-      iexact Hpu
-    · iapply (putReqRoC_of_is l (putReqOp req k v))
-      iframe His Hm
+  · try dsimp only
+    unfold putReqRecvU
+    simp only [pbPutReqC_roC]
+    iexists _
+    iframe Hc
+    ipureintro
+    obtain ⟨c, rfl⟩ := Hm
+    exact ⟨rfl, Hw, rfl, Nat.lt_of_le_of_lt (putReqSize_le _ rfl Hw) Hw⟩
   · ipureintro; trivial
 
 /-- **`pbRangeResponse` with its store.** -/
@@ -319,7 +291,10 @@ theorem pbRangeResponseT_repSat : (pbRangeResponseT (GF := GF)).RepSat := by
   iexists sl, ps
   iframe HK Hsl Hkvs
 
-/-- **`PutRequest`'s registration** (the Scope's R, `[v5]`'s split registries: a method's request). -/
+/-- **`PutRequest`'s registration** (the Scope's R, `[v5]`'s split registries: a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbPutRequestT_reg :
     grpcReqModelOf GF etcdserverpb.PutRequest.ty = some (pbPutRequestT (GF := GF))
 

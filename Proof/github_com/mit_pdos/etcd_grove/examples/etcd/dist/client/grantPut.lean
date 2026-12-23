@@ -123,9 +123,6 @@ theorem grantPut.wp_proof
     · simp only [List.getElem?_cons_zero, Option.some.injEq] at Hf' Hg'; subst Hf' Hg'; iexact Hf
     · simp at Hf'
   (try wp_auto)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  (try wp_auto)
   have hok := opPutModel_lease_ok' k mg.id
   wp_apply (wp_Put cl api [addr] V Γ cfg γR L₀ pctx pcd none k go!"v" _ [withLeaseM mg.id] (Qp mg.id)
       Hauth HγR (outTokOk_none _)) $$ [$Hlt] as %presp %perr ⟨Hlt, Hp⟩
@@ -135,7 +132,7 @@ theorem grantPut.wp_proof
   (try wp_auto)
   wp_apply Hpcancel
   (try wp_auto)
-  icases Hp with (⟨%Hperr, %mp, %σ, -, HQp, %Hlive, #Hck⟩ | %Hperr)
+  icases Hp with (⟨%Hperr, %mp, %σ, -, HQp, %Hlive, #Hck⟩ | ⟨%Hperr, -⟩)
   · subst Hperr
     (try wp_auto)
     iapply HΦ

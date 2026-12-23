@@ -102,9 +102,6 @@ theorem grpc.ccResolverWrapper.update.wp_proof
       wp_apply wp_load_slice_index slc (sint.Z m) _ (DFrac.own 1) h2 Hm.1 $$ [$Hsl0] as Hsl0
       · ipureintro; rw [show (sint.Z m).toNat = sint.nat m by rfl]; exact Hh2
       have Hh2_in : grpcAddrIn addrs h2 := Hn.2.2 h2 (List.mem_of_getElem? Hh2)
-      rw [MethodUnfold.method_unfold (t := go.GoType.PointerType google_golang_org.grpc.resolver.Address.ty)
-        (m := go!"Equal")]
-      wp_auto
       wp_apply wp_AddrEqual
       · ipureintro
         exact ⟨Hh_in.2.1, Hh2_in.2.1, Hh_in.2.2.1, Hh2_in.2.2.1, Hh_in.2.2.2, Hh2_in.2.2.2⟩
@@ -159,7 +156,17 @@ theorem grpc.ccResolverWrapper.update.wp_proof
         ipureintro
         rw [hn1]
         exact ⟨by word, by omega, Hn.2.2⟩
-  · wp_if_destruct
+  · -- `ccr.addrs` is no longer nil once a state is reported
+    wp_if_destruct
+    all_goals try wp_if_destruct
+    all_goals try
+      (wp_apply wp_slice_literal (V := google_golang_org.grpc.resolver.Address) []
+       isplitr
+       · ipureintro; rfl
+       iclear Hsl0 Hcap0
+       iintro %sl1 ⟨Hsl0, Hcap0⟩
+       wp_auto)
+    all_goals try wp_if_destruct
     all_goals
       wp_apply wp_broadcast_chan_close ch γc _ $$ [$Hbc] as -
       · imodintro; itrivial
@@ -168,7 +175,8 @@ theorem grpc.ccResolverWrapper.update.wp_proof
       imod alloc_broadcast_chan (E := ⊤) (iprop(True) : IProp GF) γch' ch' $$ Hch' Hoc with Hbc'
       try wp_auto
       wp_apply wp_Unlock $$ [$Hmu $Hlk Hclosed Haddrs Hsl0 Hcap0 Herr Hnotify Hbc']
-      · inext; iunfold ccrLockInv; iexists false, slc, adsc, _, ch', γch'; iframe; ipureintro; exact Hn.2.2
+      · inext; iunfold ccrLockInv; iexists false, _, _, _, ch', γch'; iframe; ipureintro
+        first | exact Hn.2.2 | (intro a ha; cases ha)
       try wp_auto
       iapply HΦ; iexact Hsl
 

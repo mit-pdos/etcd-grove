@@ -12,21 +12,17 @@ name and the permission's type, key and range end).
 - `recv`: frozen (the instance's `roC`), with a `Perm` whose key is below `2 ^ 63 - 1`; the decoded message
   is frozen by the request's freeze law (a hypothesis, `authRoleGrantPermissionReqFreezeLaw`, #37's to come).
 
-**Neither compat lemma holds.** The old `send` and `recv` hold the permission as `auth.ownPermW`, whose
-size cache is in an invariant of its own (`inv pbSizeCacheN (∃ sc, sizeCache ↦ sc)`) and whose unknown
-fields are any valid bytes; the instance's frozen `Permission` (`permRoC`) holds them in protobuf's runtime
-invariant (`pbMsg`: `inv pbN (state, sizeCache, pbCacheSt)`). One invariant cannot be turned into the other,
-so the old `send` does not give the restated one, and the restated `recv` does not give the old one. The
-producer's route instead (`authRoleGrantPermissionReqSendU_of_lit`) is the instance's intro law on the
-client's literal, its `Perm` an owned `Permission` frozen by `Permission`'s freeze law (a hypothesis,
-`permFreezeLaw`, #37's to come); the consumers of the old `recv` (the server's `RoleGrantPermission`
-handler and auth store: `auth.roleGrantPermissionReqIs`) must be rebased on the instance's `permRoC` at the
-switch.
+No law gives the old `recv` (`auth.roleGrantPermissionReqIs`) from the new one: since #91's landing B2 (2026-12-23) that
+predicate bounds the permission's key and range end (`auth.reqFieldMax`), which only a committed log entry's decoded
+request has. The producer's route is
+`authRoleGrantPermissionReqSendU_of_lit`: the instance's intro law on the client's literal, its `Perm` an owned
+`Permission` frozen by `Permission`'s freeze law.
 -/
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcCodec
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
+public import Proof.go_etcd_io.etcd.server.v3.auth.RequestsIntro
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleGrantPermissionRequest
 public import Proof.google_golang_org.protobuf.proto.WireSize
 
@@ -60,13 +56,18 @@ def authRoleGrantPermissionReqToM (c : AuthRoleGrantPermissionReqC) : GoString �
 def grPermReqOk (c : AuthRoleGrantPermissionReqC) : Prop :=
   ∃ p, c.perm = some p ∧ p.key.length < 2 ^ 63 - 1
 
+/-- **Its strings' bound is below grpc's** (the model's `wireLen`, which `Invoke` asks). -/
+def grPermReqBound (c : AuthRoleGrantPermissionReqC) : Prop :=
+  (authRoleGrantPermissionReqToM c).1.length + (authRoleGrantPermissionReqToM c).2.key.length +
+    (authRoleGrantPermissionReqToM c).2.rangeEnd.length + wireSlack < grpcMsgMax
+
 /-- **The encodings of a permission grant to a role** (heap-free): `authRoleGrantPermissionReqEnc` of a
 content whose model is `m`, whose name is valid UTF-8 (it marshals), with no unknown fields at either level
-and a `Perm` (`grPermReqOk`). -/
+and a `Perm` (`grPermReqOk`), its strings' bound below grpc's (`grPermReqBound`). -/
 def authRoleGrantPermissionReqEncU : GoString × auth.PermW → List w8 → Prop :=
   wireEncRel authRoleGrantPermissionReqToM
     (fun c => authRoleGrantPermissionReqStrOk c ∧ authRoleGrantPermissionReqUfValid c ∧ c.uf = [] ∧
-      grPermReqOk c ∧ (∀ p, c.perm = some p → p.uf = []))
+      grPermReqOk c ∧ (∀ p, c.perm = some p → p.uf = []) ∧ grPermReqBound c)
     authRoleGrantPermissionReqEnc
 
 theorem grPerm_lenSize_le (bs : List w8) (h : bs.length < 2 ^ 64) : EtcdPb.lenSize bs ≤ bs.length + 11 := by
@@ -119,15 +120,18 @@ theorem pbHeld_authRoleGrantPermissionReq_own (l : Loc) (c : AuthRoleGrantPermis
       authRoleGrantPermissionReqOwnC l c := rfl
 
 /-- **A sender's `*pb.AuthRoleGrantPermissionRequest` holding `m`** (restated): owned, with a `Perm`, no
-unknown fields at either level. -/
+unknown fields at either level, its strings' bound below grpc's. -/
 def authRoleGrantPermissionReqSendU (l : Loc) (m : GoString × auth.PermW) : IProp GF :=
   iprop(∃ c : AuthRoleGrantPermissionReqC, (pbAuthRoleGrantPermissionReqO (GF := GF)).ownC l c ∗
-    ⌜authRoleGrantPermissionReqToM c = m ∧ c.uf = [] ∧ grPermReqOk c ∧ (∀ p, c.perm = some p → p.uf = [])⌝)
+    ⌜authRoleGrantPermissionReqToM c = m ∧ c.uf = [] ∧ grPermReqOk c ∧ (∀ p, c.perm = some p → p.uf = []) ∧
+      grPermReqBound c⌝)
 
-/-- **A received `*pb.AuthRoleGrantPermissionRequest` holding `m`** (restated): frozen, with a `Perm`. -/
+/-- **A received `*pb.AuthRoleGrantPermissionRequest` holding `m`** (restated): frozen, with a `Perm`, no
+unknown fields at its level, its encoding below grpc's. -/
 def authRoleGrantPermissionReqRecvU (l : Loc) (m : GoString × auth.PermW) : IProp GF :=
   iprop(∃ c : AuthRoleGrantPermissionReqC, (pbAuthRoleGrantPermissionReqC (GF := GF)).data.roC l c ∗
-    ⌜authRoleGrantPermissionReqToM c = m ∧ grPermReqOk c⌝)
+    ⌜authRoleGrantPermissionReqToM c = m ∧ grPermReqOk c ∧ c.uf = [] ∧
+      authRoleGrantPermissionReqSize c < grpcMsgMax⌝)
 
 instance authRoleGrantPermissionReqRecvU_persistent (l : Loc) (m : GoString × auth.PermW) :
     Persistent (authRoleGrantPermissionReqRecvU (GF := GF) l m) := by
@@ -159,7 +163,8 @@ client's literal, its `Perm` an owned `Permission` with no unknown fields, froze
 law, and the request's intro law. -/
 theorem authRoleGrantPermissionReqSendU_of_lit (hpf : permFreezeLaw (GF := GF)) (l : Loc)
     (v : etcdserverpb.AuthRoleGrantPermissionRequest) (p : PermC) (du : DFrac)
-    (hpu : p.uf = []) (hk : p.key.length < 2 ^ 63 - 1) :
+    (hpu : p.uf = []) (hk : p.key.length < 2 ^ 63 - 1)
+    (hw : v.Name'.length + p.key.length + p.rangeEnd.length + wireSlack < grpcMsgMax) :
     l ↦ v ∗ (pbPermO (GF := GF)).ownC v.Perm' p ∗ v.unknownFields' ↦*{du} ([] : List w8) ⊢
       |={⊤}=> authRoleGrantPermissionReqSendU (GF := GF) l (v.Name', ⟨p.permType, p.key, p.rangeEnd⟩) := by
   have hf : (pbPermO (GF := GF)).ownC v.Perm' p ⊢ |={⊤}=> optGrPerm (GF := GF) v.Perm' (some p) := hpf _ _
@@ -174,7 +179,7 @@ theorem authRoleGrantPermissionReqSendU_of_lit (hpf : permFreezeLaw (GF := GF)) 
   iexists (⟨v.Name', some p, []⟩ : AuthRoleGrantPermissionReqC)
   iframe Ho
   ipureintro
-  refine ⟨rfl, rfl, ⟨p, rfl, hk⟩, ?_⟩
+  refine ⟨rfl, rfl, ⟨p, rfl, hk⟩, ?_, hw⟩
   intro p' hp'
   simp only [Option.some.injEq] at hp'
   rw [← hp']; exact hpu
@@ -195,7 +200,7 @@ theorem pbAuthRoleGrantPermissionRequestU_codecAt (hfz : authRoleGrantPermission
     unfold authRoleGrantPermissionReqSendU
     simp only [pbAuthRoleGrantPermissionReqO_ownC_eq]
     iintro ⟨%c, Hc, %Hv⟩
-    obtain ⟨rfl, huf, hok, hpu⟩ := Hv
+    obtain ⟨rfl, huf, hok, hpu, hb⟩ := Hv
     rcases id hok with ⟨p, hp, -⟩
     have hval : authRoleGrantPermissionReqUfValid c := by
       refine ⟨by rw [huf]; exact ufWire_nil _, fun o ho => ?_⟩
@@ -204,7 +209,7 @@ theorem pbAuthRoleGrantPermissionRequestU_codecAt (hfz : authRoleGrantPermission
     rw [pbHeld_authRoleGrantPermissionReq_own]
     isplitr
     · ipureintro
-      exact ⟨rfl, fun hm => ⟨c, rfl, ⟨hm, hval, huf, hok, hpu⟩, rfl⟩,
+      exact ⟨rfl, fun hm => ⟨c, rfl, ⟨hm, hval, huf, hok, hpu, hb⟩, rfl⟩,
         fun hw => authRoleGrantPermissionReqSize_le c p hp huf (hpu p hp) hw⟩
     isplitl [Hc]
     · iexact Hc
@@ -212,7 +217,7 @@ theorem pbAuthRoleGrantPermissionRequestU_codecAt (hfz : authRoleGrantPermission
       iexists c
       isplitl [H]
       · iexact H
-      · ipureintro; exact ⟨rfl, huf, hok, hpu⟩
+      · ipureintro; exact ⟨rfl, huf, hok, hpu, hb⟩
   · -- a blank message is any owned message
     intro l
     change iprop(l ↦ (zero_val etcdserverpb.AuthRoleGrantPermissionRequest)) ⊢
@@ -224,9 +229,12 @@ theorem pbAuthRoleGrantPermissionRequestU_codecAt (hfz : authRoleGrantPermission
     exact .rfl
   · -- the decoded message: owned, frozen by the request's freeze law
     intro l c _ huniq henc
-    obtain ⟨c', hc', ⟨h8', hu', -, hok', -⟩, heq⟩ := henc
+    obtain ⟨c', hc', ⟨h8', hu', huf, hok', hpu, hb⟩, heq⟩ := henc
     have hcc : c' = c := huniq c' h8' ((pbAuthRoleGrantPermissionReqC_ufValid c').2 hu') heq.symm
     subst hcc
+    have hsz : authRoleGrantPermissionReqSize c' < grpcMsgMax := by
+      obtain ⟨p, hp, -⟩ := hok'
+      exact Nat.lt_of_le_of_lt (authRoleGrantPermissionReqSize_le c' p hp huf (hpu p hp) hb) hb
     have hfz' : authRoleGrantPermissionReqOwnC l c' ⊢ |={⊤}=> authRoleGrantPermissionReqRoC (GF := GF) l c' :=
       hfz l c'
     change authRoleGrantPermissionReqOwnC l c' ⊢
@@ -241,7 +249,7 @@ theorem pbAuthRoleGrantPermissionRequestU_codecAt (hfz : authRoleGrantPermission
       iexists c'
       isplitl [Hr]
       · iexact Hr
-      · ipureintro; exact ⟨rfl, hok'⟩
+      · ipureintro; exact ⟨rfl, hok', huf, hsz⟩
     · ipureintro; trivial
 
 end defs

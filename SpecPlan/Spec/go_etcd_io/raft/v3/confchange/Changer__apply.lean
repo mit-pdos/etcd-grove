@@ -44,11 +44,11 @@ variable [package_sem : go_etcd_io.raft.v3.confchange.Assumptions]
 
 /-- (internal) The changes on the working copy: the model's `apply`. -/
 def Changer.apply.spec : Prop :=
-  ∀ (p : Loc) (dqp : DFrac) (chg : go_etcd_io.raft.v3.confchange.Changer) (B : Base)
+  ∀ (chg : go_etcd_io.raft.v3.confchange.Changer) (B : Base)
     (cfgp : Loc) (trk : GoMap) (m : Membership) (sl : GoSlice) (dqs : DFrac) (cs : List Single),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dqp} chg ∗ ccWork B cfgp trk m ∗ ⌜BaseOf chg B⌝ ∗ ccsPts sl dqs cs }}
-    (App (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.raft.v3.confchange.Changer.ty @!! go!"go.etcd.io/raft/v3/confchange.apply")) (Val #cfgp)) (Val #trk)) (Val #sl))
-  {{ (err : GoInterface), RET #err; p ↦{dqp} chg ∗ ccsPts sl dqs cs ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ ccWork B cfgp trk m ∗ ⌜BaseOf chg B⌝ ∗ ccsPts sl dqs cs }}
+    (App (App (App (Val (chg @!! go_etcd_io.raft.v3.confchange.Changer.ty @!! go!"go.etcd.io/raft/v3/confchange.apply")) (Val #cfgp)) (Val #trk)) (Val #sl))
+  {{ (err : GoInterface), RET #err; ccsPts sl dqs cs ∗
       match apply cs m with
       | some m1 => ⌜err = interface.nil⌝ ∗ ccWork B cfgp trk m1
       | none => ⌜err ≠ interface.nil⌝ ∗ ∃ m1, ccWork B cfgp trk m1 }}

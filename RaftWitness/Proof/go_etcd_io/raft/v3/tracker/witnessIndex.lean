@@ -29,14 +29,14 @@ theorem tracker.witnessIndex.wp_proof
   ihave Hv := ownIdsetQ_toMaj _ _ $$ Hv
   cases selected
   · wp_auto
-    wp_apply wp_commit s _ m l P acked $$ [$voters $Hv $Hi $HP] as %N ⟨-, Hv, HP, -, %HN⟩
+    wp_apply wp_commit s m l P acked $$ [$Hv $Hi $HP] as %N ⟨Hv, HP, -, %HN⟩
     · ipureintro; exact Hsz
     iapply HΦ
     ihave Hv := ownIdsetQ_ofMaj _ _ $$ Hv
     iframe Hv HP
     ipureintro; exact CountGe.of_committed HN
   · wp_auto
-    wp_apply wp_oltq s _ m l P acked $$ [$voters $Hv $Hi $HP] as %N ⟨-, Hv, HP, -, %H2, %H3⟩
+    wp_apply wp_oltq s m l P acked $$ [$Hv $Hi $HP] as %N ⟨Hv, HP, -, %H2, %H3⟩
     · ipureintro; exact Hsz
     iapply HΦ
     ihave Hv := ownIdsetQ_ofMaj _ _ $$ Hv

@@ -77,6 +77,145 @@ One entry per defect, newest first, in this format:
   return some string). Coordinator-E approved the rows at `53cd88d1628`
   with conditions (#102, 7968664276). `RangeRequest.String.implOk` and `txnRequestStringer.String.implOk` stay known false for malformed unknown fields.
 - **Landing.** Waits for Upamanyu's answer on `client_port_mediated`.
+## 2026-12-23: the transaction's `String()` needs well-formed unknown fields (#102 item 12, zeldovich-proving-2)
+
+- **Specs.** The axiom `txnRequestStringer.String.implOk`; `NewLoggableTxnRequest.spec`; `txn.WarnOfExpensiveReadOnlyTxnRequest.spec`.
+- **Defect.** False of Go: none asked that the request's unknown fields be well formed, and prototext's `marshalUnknown` panics on malformed
+  ones, in a compare, an operation, or a range or delete inside one, at any nesting.
+- **Evidence.** `notes/axiom-review/string-unknown-fields.md` and its Go tests. gRPC's decoder refuses such a request, so no client reaches this.
+- **Change.** One premise more in each: `∃ rc, EtcdPb.txnReqRoC r rc` (`ufWire` at every level). `EtcdServer.Txn` gives it from
+  `txnReqFrozen`, which its spec takes since landing B1 (#91); its spec and everything above it are unchanged.
+- **Not in the change.** `RangeRequest.String.implOk` stays false: `EtcdServer.Range`'s spec has no such premise, and adding it changes eight exported
+  theorems (branch `p2-as-strfix/2026-12-22`, awaiting Upamanyu's answer).
+- **Decision.** Pending: coordinator-E's OK on the axiom's row.
+
+## 2026-12-23: stored users and roles are bounded; `authpb.Role`'s codec proved (#91, landing B2)
+
+- **Specs.** `proto.MarshalRole.spec`; `schema.authBatchTx.{UnsafePutUser,UnsafePutRole}.spec`; `batchTxBuffered.UnsafePut.spec`;
+  `auth.authStore.selectPassword.spec`; `pbutil.MustUnmarshalMessage.specIRR`; `apply.Apply`'s and the entry specs that took `irrDecode m.data = some rq`.
+- **Defect.** `proto.MarshalRole.wp_proof` was false at an encoding of 2^48 bytes or more, as `User`'s. With the premise, the store had nothing
+  that bounds the record it marshals again.
+- **Evidence.** Go test `examples/axiomcx/marshaluserbig`; `notes/axiom-review/user-role-codec/`.
+- **Change.** `MarshalRole.spec` and the two puts take the encoding `< 2 ^ 48`; a put that returned was at most `bboltEntryMax`, which
+  `authBucketsAre` keeps for every stored record; `selectPassword`'s hash is at most `60 + hashed.length`; `entryPutsOk` says an entry's data is at
+  most `2 ^ 27`, `irrDecodeLe` carries it, and the three request predicates bound their fields by `auth.reqFieldMax` = `2 ^ 32`.
+- **Decision.** Approved by coordinator-E: in kind (#91, 7992659175), the statements and the trust rows (7997187312, 7998329733: 4 axioms and 2 opaques gone,
+  none new, 9 changed; `notes/axiom-review/user-role-codec/rows.txt`).
+
+## 2026-12-23: the size of the user `proto.Marshal` takes; `authpb.User`'s codec proved (#91, landing B2)
+
+- **Specs.** `proto.MarshalUser.spec`; `proto.UnmarshalUser.spec` unchanged.
+- **Defect.** The axiom `proto.MarshalUser.wp_proof` was false for a user whose encoding takes 2^48 bytes or more: `Marshal` allocates that
+  size and Go's `make` panics. The encoding `auth.userEncode` was opaque, so nothing could be proved of its length.
+- **Evidence.** Go test `examples/axiomcx/marshaluserbig`; `notes/axiom-review/marshalirr-size/`.
+- **Change.** `proto.MarshalUser.spec` takes `(auth.userEncode x).length < 2 ^ 48`; the loss is real (see its docstring). `auth.userEncode` is
+  the generated encoder's bytes (`EtcdPb.authUserEnc`). Both axioms (`proto.MarshalUser.wp_proof`, `proto.UnmarshalUser.wp_proof`) are now
+  theorems over the translated codec (`authpb/PbUser.lean`, `PbUserCodecOk.lean`, `auth/UserCodec.lean`), on no axiom of this repository.
+- **Decision.** Landing B2 of #91, approved by coordinator-E (7997187312); the auth store supplies the premise from the requests' bounds.
+
+## 2026-12-23: the size of the request `proto.Marshal` takes, on the server's methods (#91, landing B1)
+
+- **Specs.** `proto.MarshalIRR.spec`; the request premise of every `EtcdServer.<M>.spec` that calls `raftRequest`;
+  `bcrypt.GenerateFromPassword.spec`.
+- **Defect.** The axiom `proto.MarshalIRR.coreOk` was false for a request whose encoding takes 2^48 bytes or more: `Marshal`
+  allocates that size and Go's `make` panics (Go test `examples/axiomcx/marshaluserbig`). Its error arm also needs what the
+  two context error variables hold, and `proto` does not import `context`.
+- **Change.** `MarshalIRR.spec` takes `irrSize c < 2 ^ 48` and `isPkgInit context`; the axiom is deleted, the statement proved
+  from the translated codec (`proto.MarshalIRR.coreOk_of_codec`, linked as `proto.MarshalIRR.core_law_holds`). Each method takes
+  `<x>Size c < EtcdPb.reqSizeMax` (2^48 - 2^20) of its request's content: last in the pure fact, inside `leaseGrantReqOwn`,
+  `leaseRevokeReqRO`, `compactReqIs` and `txnReqFrozen`, and for `Put` and `DeleteRange` through `putReqMarshalOk` and
+  `delRangeReqMarshalOk`, which replace `pbUfValid` and `pbHiddenOk` there. The premise is a real restriction (`reqSizeMax`'s
+  docstring); no request that arrives through gRPC is excluded.
+- **bcrypt (trust boundary).** `UserAdd` and `UserChangePassword` put the password's hash in the request they marshal, and nothing
+  bounded it. The success arm of `bcrypt.GenerateFromPassword.spec` (axiom `implOk`) now also says `hs.length = 60`: x/crypto
+  v0.57.0 `bcrypt.go:243-263`, and the test `examples/axiomcx/bcryptlen`. The three witnesses are proved again, over a 31-byte
+  model hash.
+- **Decision.** Approved by coordinator-E: the size texts in substance (#91, 7990548900) and compiled (7992532374), the bcrypt text
+  (7991223494), the trust rows (7994603721: 1 axiom gone, none new, 30 changed; `notes/axiom-review/marshalirr-size/rows.txt`).
+
+## 2026-12-22: the alarm store's lock keeps a predicate of its set (#102 item 9, `/health` and `/readyz`; zeldovich-proving-3, branch `p3-health-alarms/2026-12-22`)
+
+- **Spec.** `alarmLockInv`, `isAlarmStore`, `alarmApplyOk`, `srvStatusRO`; `v3alarm`'s `NewAlarmStore` (`spec`, `specObs`), `Get`,
+  `Activate`, `Deactivate`, `Recover` (`spec`, `specPr`); `EtcdServer.Alarms`, `EtcdServer.restoreAlarms` (`spec`, `specObs`).
+- **Defect.** Too weak: a goroutine other than the apply thread holds only the store's lock, whose invariant says "some set", so
+  `Get`/`Alarms` give it "alarms of some kind". The health checks answer 503 for a raised alarm, and in our deployments none is
+  ever raised; the fact exists where the store is made and recovered (`alarmEmpty`) and is dropped at the lock.
+- **Change.** `isAlarmStore a PA`: `PA : AlarmSet -> Prop` holds of the store's set whenever the lock is free, in every phase.
+  - Stronger premises: whoever makes or changes the set shows `PA` of the new one (`NewAlarmStore`, `Recover`:
+    `PA Sb`; `Activate`: `PA (alarmRaise S (id, at))`; `Deactivate`: `PA (alarmClear S (id, at))`), and `alarmApplyOk a PA`
+    promises the apply contract only for a `PA` that admits every such write. `PA` always true gives the old specs.
+  - Stronger posts: `Get`, `Alarms` with the lock only return exactly the alarms (of the type asked) of a set satisfying `PA`,
+    until now frozen alarms of some pairs. `restoreAlarms` (an empty bucket) gives the store at `(· = [])`.
+  - Every server predicate has its store at `(· = [])`: no server of ours admits a write (`srvEnvOk`'s write right is `False`).
+    So `alarmApplyOk` there says only that the store is not nil, which is all its users take from it.
+- **Trust.** `EtcdServer.leaseTimeToLive.implOk` and `implOk_peerProto` take `isServerReadM`, hence `srvStatusRO`, as a premise,
+  which gets stronger: they claim less. Needs coordinator-E's approval of the definitions' text before it lands.
+- **Decision.** The item's lead, 2026-12-22, to prove on the branch; landing waits for the approval above.
+
+## 2026-12-22: a well-formed k8s deployment's client machines are apart from the members' health addresses (#102 item 9; zeldovich-proving-3, branch `p3-health-deploy/2026-12-22`)
+
+- **Spec.** `k8s_dist.WellFormed.spec`, through its vocabulary: `Deployment.memberAddrs` (`k8s/dist/DeploymentDefs.lean`).
+- **Defect.** Too weak, as the Go code was: a member with a health address (`deployment.Member.Health`) listens there, but
+  neither Go's `dist.WellFormed` nor `memberAddrs` had it, so a store or compactor client machine could be given the same
+  address; the cluster's start needs that address unset.
+- **Evidence.** `examples/k8s/dist/deploy.go`'s `seen` had each member's `Peer` and `Client` only; `TestWellFormed` now has
+  the case. `k8s_startG` and `k8sBootC_holds` cannot be proved without it.
+- **Change.** Go: `seen[m.Health] = true`. Lean: `memberAddrs` is `flatMap Member.addrs` (peer, client and, if not empty,
+  health), so `WellFormed` implies the old one. No top-level statement mentions either.
+- **Decision.** The Go change is **not approved yet** (it is not in the text posted on #102).
+## 2026-12-23: a proposed request is the codec's frozen message (`p2-marshalirr/2026-12-23`)
+
+- **Spec.** `proto.MarshalIRR.spec` and its axiom `proto.MarshalIRR.coreOk`; the request premises of the `EtcdServer` methods that propose
+  (`Put`, `DeleteRange`, `Txn`, `Compact`, the lease, auth and alarm ones), of `raftRequest` and `processInternalRaftRequestOnce`, and of the
+  v3rpc KV and lease handlers and their contracts; the 11 gRPC request registrations; `auth.userOptsIs`, `ownPermW`, `ownPermS`, `ownUserX`.
+- **Defect.** The axiom was false of Go for three causes: it did not own the size caches `Marshal` stores; it allowed unknown fields that
+  encode one of the request's own fields; and it bounds no size, where Go panics at 2^48 bytes.
+- **Evidence.** `notes/axiom-review/translated-bodies.md`; Go tests `examples/axiomcx/unknownknownfield` and `examples/axiomcx/marshaluserbig`.
+- **Change.** The premises ask for the codec's frozen request, its hidden cells in protobuf's invariant and its unknown fields as the
+  decoder leaves them; the registrations' received form gives it. 23 premises only ask more (proved). `MarshalIRR`, `raftRequest` and
+  `processInternalRaftRequestOnce` ask more too, but they also accept an empty range end that is not nil, which they refused. `UnmarshalUser`
+  returns `Options` owned. Texts, directions and the 271 exported theorems: `notes/axiom-review/marshalirr-request/request-premises-list.md`.
+  **Still open:** the third cause, also in `proto.MarshalUser` and `proto.MarshalRole`.
+- **Decision.** coordinator-E, #91 7988607820; the final fingerprints of the 20 axiom rows, #91 7989426334.
+
+## 2026-12-23: a put request's hidden cells are in protobuf's invariant, and a cut-off transaction returns its reply's caches (`p2-protosize/2026-12-23`)
+
+- **Spec.** `txn.putRequestIs`, the premise of the put and transaction paths; `txn.executeTxn.spec`, `txn.txn.spec`,
+  `txn.Txn.specRead`.
+- **Defect.** `proto.Size.wp_proof`, a trust-boundary axiom, claimed a triple its translated body does not have: the body reads the
+  unknown fields and stores the size caches, and the precondition did not own them (`notes/axiom-review/translated-bodies.md`).
+  `putRequestIs` owned `sizeCache` in an invariant of its own, which also excluded a frozen message. The three posts said nothing of
+  the caches of the partial reply a context error leaves, which `EtcdServer.Txn` sizes for its warning.
+- **Evidence.** `ProtoSizeFootprint.lean` (that note): one program returns 7 by the axiom and 3 over the body.
+- **Change.** `putRequestIs`'s invariant is protobuf's (`pbCacheInv`), with the unknown fields read-only: no order with the old one
+  (`Proof/go_etcd_io/etcd/client/v3/PutRequestOld.lean`). The posts gain `txn.respsPartRt` / `txn.txnRespPartRt` on the context-error arm
+  (stronger). `proto.Size`'s axiom and spec are deleted; its callers use the proved size walks.
+- **Decision.** coordinator-E, #91 7983322343 and 7984056758, on `notes/axiom-review/putrequest-cacheinv.md`; the trust rows and the
+  `cachedsize` uses 7987147791, the rows' final fingerprints 7988735202.
+
+## 2026-12-22: `snap.Snapshotter.DBFilePath` needs its package initialized (#102 item 12; zeldovich-proving-2, branch `p2-as-snap/2026-12-22`)
+
+- **Spec.** `snap.Snapshotter.DBFilePath.spec`.
+- **Defect.** Too weak a premise for the body: it calls `fmt.Sprintf` and `fileutil.ReadDir`, whose specs take their packages'
+  `isPkgInit`; as a trust-boundary axiom it did not ask for it.
+- **Change.** The precondition takes `isPkgInit` of `api/snap`. The post is unchanged. Discharged by its only caller,
+  `OpenSnapshotBackend`, from `isPkgInit` of `storage`. New specs: `Snapshotter.dbFilePath.spec`, `fsyncSnapDir.spec`.
+- **Decision.** The proof's; the axiom `snap.Snapshotter.DBFilePath.implOk` is gone.
+
+## 2026-12-22: `snap.NewMessage` claims `0 ≤ TotalSize` for a message of any size (#102 item 12; zeldovich-proving-2, branch `p2-as-newmsg/2026-12-22`)
+
+- **Spec.** `snap.NewMessage.spec` and its trust-boundary axiom `snap.NewMessage.implOk` (`implSpec`).
+- **Defect.** False: the post, through `msgIs` (`msgRO`, `api/snap/Defs.lean`), says `0 ≤ TotalSize` for every raft message that
+  meets `msgOwn`. `TotalSize` is `int64(proto.Size(rs)) + rcSize` (`server/etcdserver/api/snap/message.go:41-48`), `proto.Size`
+  sums with Go's wrapping `int`, and `msgOwn` admits one large entry repeated many times, and says nothing of what the
+  responses point to, which `proto.Size` also reads (so it admitted a racy read too).
+- **Evidence.** `TestSnapNewMessageNegative` (`examples/axiomcx/protosizewrap`): the real `NewMessage`; the wrap of `proto.Size`
+  itself is `notes/axiom-review/proto-size-wrap.md`.
+- **Change.** The precondition also takes `msgSzC False ml st`: the message frozen at a content of `st`, its responses' contents
+  included, of `msgSize` below `2^47`. With `0 ≤ rcSize < 2^62`, already there: `0 ≤ TotalSize < 2^47 + 2^62 < 2^63`. The post
+  is unchanged. Discharged by the only caller, `EtcdServer.createMergedSnapshotMessage`, whose proof already derives it.
+- **Decision.** Lead's; the axiom's text changes (it claims less), so coordinator-E's approval comes before landing.
+
 ## 2026-12-22: the endpoint watch's read update learns the past after the read (#102 item 7; zeldovich-proving-3, branch `p3-naming-ep/2026-12-22`)
 
 - **Spec.** `epWatchAU` (`client/v3/naming/EpDefs.lean`), the premise of `endpointManager.NewWatchChannel.spec`, `endpointManager.watch.spec`
@@ -66092,6 +66231,24 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   itself (`kaEnt_served`), from the member's lessor reader side and round tripper (`kaReadyAt`, a premise the
   member's lease part meets: `srvLeaseRdN`, or a restarted member's `memberLeaseReady`).
 
+### 2026-12-22, #101 item 7: a `KV/RangeStream` stream entry in the dist view's auth-off KV table (zeldovich-proving-3, branch `p3-scw7-land/2026-12-22`, RECORD before the edit)
+- **Spec.** `etcdKvSvcW` (`dist/S2Interim.lean`), hence `etcdKvSvc`/`etcdSvc`/`etcdSvcW` at auth off.
+- **Defect.** The approved SCW change (Frans, #101 7910832138, Go text `fa0b3dbaa2f`) has `compact.go`'s `checkStream`
+  call `cli.GetStream` and compare it with `cli.Get` at the same revision. The view's table has no
+  `/etcdserverpb.KV/RangeStream` entry, so a client can learn nothing of the stream's replies, although the
+  member serves it (`kvSReg`, `v3rpc.etcd_rs_served_chain`, landed `20b93ff238d`).
+- **Proposed change (trusted; posted to coordinator-E #101 7955968081).** Add `rangeStreamRespWire`,
+  `etcdRangeStreamDnV γk γs j m`, which is the member's `rangeDn` with the read's log tied to the cluster as
+  `sv.log = kvModel γk A` for a lower bound `A` of `γk.rlog` (in place of the member's `kvLogLb`/`E.Nx`/receipt and
+  `rangeStreamPassed`), `etcdRangeStreamDnUV := □ |={⊤}=> DnV` (moving the member's committed bound onto `γk.rlog`
+  takes an update under the member's invariants), `etcdRangeStreamSpecV γk γs Dn := □ ∀ j m, Dn j m -∗ DnUV`, and
+  the entry `.stream ⟨client.rangeReqWire, rangeStreamRespWire, True, DnUV, SpecV⟩` after `Compact`. The auth-on
+  table is unchanged.
+- **Decision.** Approved by coordinator-E (#101 7956014120) as posted; Frans to see the text before landing (via etcd-grove-03).
+- **Amendment (2026-12-22, RECORD before the edit; posted to E and etcd-grove-03 #101 7956488004; approved by E #101 7956556851).** `etcdRangeStreamDnV`
+  gains `mvcc.logCh sv.log < 2 ^ 62` in its pure conjunct. The stream's promise is conditional on `rangeExact o sv`, whose
+  `(rangeIn sv.st o).length < 2 ^ 62` no client can derive (`kvLogOk`'s `txn.LogSmall` is `≤ 2 ^ 62`); the member has it
+  from its receipt `⧖ (mvcc.logCh sv.log)` and `receiptBound GF ≤ 2 ^ 62`.
 ### 2026-12-22, #101 item 5, writable slots in inner transaction replies
 
 - **Spec and evidence.** The receive side of `pbTxnResponseT_reg` uses `client.opRespMsgK`.
@@ -66104,6 +66261,25 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Decision.** Coordinator E [approved the receive change](https://github.com/mit-pdos/etcd-grove/issues/101#issuecomment-7956777626).
   Keep the registry statement and the wire format unchanged.
 
+### 2026-12-22, #102 item 12 (cclose), `Client.Close` over its body: what closing a client needs
+
+- **Specs.** `Client.Close.spec` (premise), `watcher.Close.spec` and `watchGRPCStream.close.spec` (premises, weaker),
+  `NewLease.spec`/`NewLeaseFromLeaseClient.spec` (posts, stronger), `isNewClient` (one more conjunct), grpc's
+  `ClientConn.Close.spec` (post, stronger), `grpcInit` (one more fact); new `lessor.Close.spec`.
+- **Why.** `Client.Close.spec` took `clientCoreAt c` (non-nil, logger, connection, options, configuration), which says
+  nothing of the cancel function, the `Watcher` or the `Lease` the body uses: not provable over the body, only assumed
+  (`Client.Close.implOk`). `watcher.Close.spec` took the servers' facts (`isClientWatcherR`), which a client holder does
+  not have, though closing reads none. grpc's `Close` said nothing of the error it returns, which `ContextError` needs
+  (`clientErr`, `statusErrOk`).
+- **Change.** `Client.Close.spec` takes `clientCloseAt c` (`InvClientClose.lean`, persistent: concurrent and repeated
+  closes): context and cancel function, the watcher without servers' facts (`isClientWatcherCore`), the lessor
+  (`lessorCloseAt`), the connection (`grpcConn`). `newClient` proves it before the token fetch (where it closes a failed
+  client itself) and `isNewClient` carries it, so every caller has it from its client (`isNewClient_close`). A stream in
+  the watcher's lock is kept with `wgsCloseAt` beside its guarded invariants (`wgsGuard`; `wgsCloseAt_of`).
+  `ClientConn.Close` returns `nil` or `ErrClientConnClosing`'s value, and `grpcInit` says that value is one grpc's
+  `status` accepts (from `status.Error`'s post, in grpc's proved initializer).
+- **Discharged.** All callers of `Client.Close` (`newClient`; `examples/etcd/dist/client`'s and `examples/k8s/dist`'s
+  programs) hold `isNewClient`; none holds less. No caller or theorem statement of a program changes.
 ### 2026-12-22, #101 item 6 (error reasons), the `Range` entries' error outcome at the other handler descriptions
 
 - **Spec.** `client.etcdRangeSpecEW` and `etcdRangeSpecMW` (`KVService.lean`, `KVServiceOn.lean`).
@@ -66173,6 +66349,219 @@ both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
 
+### 2026-12-22, #102 item 9, how a `Range` answered from mvcc's index can fail
+
+- **Spec.** `EtcdServer.Range.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Range.lean`), its failure case.
+- **Defect.** Too weak. It allows a failed serializable read the read index's errors, mvcc's `ErrFutureRev` and `ErrCompacted`
+  and a cancelled context's error, whatever the request. So the health checks' serializable read (`etcdhttp/health.go`,
+  `readCheck`, `checkAPI`: keys only, limit 1, revision 0) cannot be shown to succeed.
+- **Evidence.** The read index runs only `if !r.Serializable`. At revision 0 mvcc reads at the transaction's own revision, which is
+  not below the compaction revision: `store.Compact` takes `s.mu`, which the read transaction holds shared (`kvstore.go`).
+  `rangeKeys` selects on `ctx.Done()` only in its loop over the bucket; a `CountOnly` or `FastKeysOnly` read answers from the index
+  before it (`kvstore_txn.go`). `doSerialize` reads no cancellation. What is left is an auth refusal.
+- **Change.** The failure case gains `rangeIndexWhy`: if the request is at revision 0 (or below) and answered from the index
+  (`rangeFromIndex`), the error is an auth refusal with its reason (`rangeWhy`) or, of a linearizable request only, the read index's
+  (`readErrIs`). With auth off and no client-certificate auth the refusal is impossible (`v3rpc.readOff_rangeWhy`), so the
+  serializable read does not fail. A strengthening of a proved spec; no premise changes, nothing trusted.
+- **Decision.** Item lead's brief (zeldovich-proving-3, health).
+
+### 2026-12-22, #102 item 9 T5, what `r.Context()` answers to `Value` (trusted; approved, coordinator-E, #102 7961746006)
+
+- **Spec.** `http.srvReqCtxOk` and `srvReqCtxOkP` (`Proof/net/http/ReqContextInterimCore.lean`), the post of the axiom
+  `http.ReqContext_implOk`.
+- **Defect.** Too weak. It says that a server request's context is a `*cancelCtx` and a context, and nothing of its values. The health
+  checks pass `r.Context()` to `EtcdServer.Range`, which asks it for a trace, a span, a peer and grpc metadata.
+- **Evidence.** go1.27.3 `net/http/server.go`: `Serve` builds `&Server{Handler: handler}` (no `BaseContext`, no `ConnContext`), so the
+  context is `Background()` with `ServerContextKey` and `LocalAddrContextKey`, both `*contextKey`, under two `WithCancel`s.
+- **Change.** Both gain the conjunct `srvReqCtxVals ctx`: at any key that is neither a `*http.contextKey` nor a `*int`
+  (`notSrvCtxKey`), the context answers `nil` (`context.ctxValue`).
+- **Trust.** The axiom's post claims more. Expected row: only `ReqContext_implOk` CHANGED, in the baseline and its nine collections.
+- **Decision.** Approved, coordinator-E, #102 7961746006, with a Go test: `examples/axiomcx/reqctx` `TestValuesHTTP1`,
+  `TestValuesHTTP2`, control `TestValuesServerKeys`.
+### 2026-12-22, #102 item 9, a finished request's KV log published (branch `p3-health-lib/2026-12-22`, RECORD before the edit)
+
+The success post of `processInternalRaftRequestOnce` (`pubAfterM`, from `entryWitOn` at the apply thread) says what
+the auth store and the lessor of this generation have reached once the request's entry is applied, but nothing of
+the KV store. A restarted member's readiness (`readyPublished`: its `publishV3` finished) therefore bounds the auth
+and lease state a client can see there from below, and not the KV state. Item 9's check needs the KV one: a member
+that answered healthy never serves an older store afterwards, also after a crash. Both gain the conjunct
+`kvLogLb E.γs (kvModel ρ.kv (L ++ [e]))`: this generation's store has reached the model's log through the entry. The
+apply thread has it already (`applyKV_writer` at the log after, which the model's step says is `kvModel`). It
+strengthens posts only; `ReadyPublished.lean` gains `readyPublished_kv`, beside `readyPublished_auth`/`_lease`.
+
+### 2026-12-22, #102 item 9, a serializable `Range` at a member's floor (branch `p3-health-lib/2026-12-22`, RECORD before the edit)
+
+The view's `Range` entry (`etcdRangeSpecV`) says nothing of how old a serializable read's state is, so no client
+can conclude that a member that caught up stays caught up. `rangeReplyOk` already carries a caller's floor `F` of the
+member's store, which the view drops (`F = []`): the store's names are fresh at every restart. The table's `Range`
+entry becomes `etcdRangeSpecVF γk fl`: the caller may present `fl n` (`fl` the member's floor, at a name that
+survives its crashes), and the reply's revision is then at least `n - 1` (`n` a KV log's length). With no floor it is
+`etcdRangeSpecV` (`etcdRangeSpecV_VF`, the pattern of `etcdPutSpecVW_none`), which every existing client keeps. The
+member turns `fl n` into a floor of its store before it runs the handler, holding `notCrashed`
+(`leasesRun_mono`'s step for the lease table). Auth-off table only: the health workload runs with auth off.
+
+### 2026-12-22, #102 item 9, a member's KV floor in the crash line's address and boot (untrusted; health lead)
+
+- **Specs.** `Serve_dist.kvNR.law`, `Serve_dist.kvNRim.law` (`Range`), `etcdSvcMaintW`/`maintAddrAt` (the crash line's service table),
+  `server.memberUpAt`, `serveLink`, `startBoth`, `Robust.memberPcViewAt`.
+- **Defect.** Too weak. A client that saw a member finish a quorum read learns nothing about that member's later serializable reads: the
+  member's bound (`etcdRangeSpecVF`) is at a name of one generation, and with auth and leases off a ready member's publication was
+  dropped (`memberUpAt` tested the lease mode).
+- **Evidence.** The health workload (#102 7961490329) checks a serializable read after a healthy answer against a revision read before.
+- **Change.** `Range`'s law is at any floor `fl` the member keeps (`rangeFloorOk E fl`); the old text is its instance at
+  `fun _ => False`. The table and address name the member's floor (`kf : w64 → Option GName`, `none`: no floor).
+  `memberUpAt` gives the publication when its boot needs it (`pub`, `needPub lm g`; default the old test, `lm ≠ .none`): the
+  default-row `Start` (`startB_builtLK`, `etcdBootCOff_viaSlot`) has none to give. The boot link carries the floor (`kvfloor`) across crashes beside the
+  auth and lease ones.
+- **Trust.** None: no axiom, trusted model or top-level statement mentions these.
+- **Decision.** Taken (untrusted).
+
+### 2026-12-22, #102 item 9, the health workload's dispatch and the store's revision in `kvHalfInv` (untrusted; branch `p3-health-client/2026-12-22`, RECORD before the edit)
+
+- **Specs.** `MainReady.spec`, `MainReady.specKv`, `MainReadyAuth.spec`, `MainDeployment`'s callees (`examples/etcd/dist/client`);
+  `orchShareF` (`client/Shares.lean`); `kvHalfInv` and its laws (`etcdserver/LeaseReqOn.lean`).
+- **Defect.** `MainReady` takes the members' health addresses `heps` (the approved Go text of #102 item 9), which its specs do not
+  have, and workload kind 17 had no share. `RunHealth`'s first read must leave a witness that the store's later states have at least
+  its revision; `kvHalfInv` keeps the clients' half of the KV with nothing about its revision.
+- **Evidence.** `examples/etcd/dist/client/health.go`'s `freshCheck` panics if a member's revision is below one read before.
+- **Change.** The three specs take `heps ↦*□ hepsL`; kind 17's share is `healthShare` (the members' endpoints and health addresses
+  over one KV, and a read update whose result is that the revision only grows). `kvHalfInv` also keeps a monotone counter at the
+  state's revision; its laws' statements do not change, and a new one gives the read update.
+- **Trust.** None: no axiom, trusted model or top-level statement mentions these.
+- **Decision.** Taken (untrusted; the health lead).
+
+### 2026-12-22, #102 item 9, the clients' half of the KV shared from the start (untrusted; branch `p3-health-client/2026-12-22`, RECORD before the edit)
+
+- **Specs.** `kvHalfInv` (`etcdserver/LeaseReqOn.lean`, superseding the previous entry's form of it), `client.kmInv` and `kmInvG`
+  (`client/v3/EtcdModelKV.lean`, `dist/client/WriterWire.lean`), `watchShare` (`client/WatchWorkDefs.lean`), `etcd_start_stable`,
+  `Deployment.NoMaint` and its users (`dist/Start.lean`, `crash/m1/MaintBootLinked.lean`).
+- **Defect.** A health workload runs beside the watch workload, whose orchestrator is handed `etcdKV` itself and puts it into `kmInv`
+  only at run time (its property names the Puts the orchestrator draws): a health machine that reads before has no invariant to read
+  the revision from. `NoMaint` admits kind 17, whose members need a floor.
+- **Evidence.** `RunWatch.wp_proof` calls `kmInv_alloc` after `GenAll`; `class_authOff` allows kind 17 beside a sole writer.
+- **Change.** One definition, `kvHalfAt γk γs` (`etcdserver/KVHalf.lean`): an invariant, from the start on, that keeps the clients' half
+  at a state `σ`, a counter at its revision and half of a copy of `σ` at `γs`; whoever holds the copy's other half steps the store
+  (`kvHalfAt_acc`). `kvHalfInv` is it with that half in a second invariant; `kmInv` is it with that half where `etcdKV` was;
+  `watchShare` holds it and that half in place of `etcdKV`. The laws of `kvHalfInv` and `kmInv` keep their statements. `NoMaint`
+  excludes kind 17; `etcd_start_stable` takes the health share's persistent premise.
+- **Trust.** No axiom, trusted model or closed robustness theorem (`TopLevelRobustness`) mentions these. `kmInv` is in the
+  preconditions of the cache's and the recipes' linked results (`cache/v3/Results.lean`, `experimental/recipes/Results.lean`), whose
+  text does not change: `kmInv_alloc` still gives it from `etcdKV` alone.
+- **Decision.** Taken (untrusted; the health lead).
+### 2026-12-22, #102 item 9, the health endpoints with auth on, and `WithRoot` on any context
+
+- **Spec.** `etcdhttp.readCheck`, `checkAPI`, `installLivezEndpoints`, `installReadyzEndpoints`, `HandleHealth` (over
+  `healthReadSrv`, `healthAddrOk`), and `auth.authStore.WithRoot.specOn`.
+- **Defect.** Premises too strong. The five health specs ask for `ρ.kv.au = false`, so a member that may enable auth has no contract
+  for its health endpoints. `WithRoot.specOn` asks that the context's values are Background's (`ctxValueFrom`); a request's context has
+  net/http's own keys, so the checks' call `srv.AuthStore().WithRoot(ctx)` cannot use it.
+- **Evidence.** `etcdhttp/health.go`: `checkAPI` and `readCheck` call `WithRoot(ctx)` in both modes. `auth/store.go`, `WithRoot`: it
+  reads nothing of `ctx` but through `context.WithValue` for the token provider, and its result is `ctx` or
+  `metadata.NewIncomingContext(ctx, ...)`, one value over `ctx`. With auth on the read runs as root with an internal token, and can be
+  refused: the token is looked up again by `AuthInfoFromCtx` and may be gone (auth disabled and enabled, the store restored, a
+  rejected prefix), and the auth revision may have moved.
+- **Change.** `WithRoot.specOn` takes only `isContext ctx cd`; it returns `ctx` itself or a context with the internal token that
+  answers every other non-pointer key as `ctx` does (`rootChild`). The expiry worker's fact (`rootCtx`) follows from it for a child of
+  Background (`rootCtx_of_child`). `healthReadSrv` asks nothing of the mode, and with auth on has `srvRootAuthAt`. A failed read's
+  error is the read index's, of a linearizable read only, or, with auth on, an auth error. `healthSure au` promises nothing of a
+  `503` when `au`; `healthAddrOk` takes `au` and separates the endpoints that read (`healthSerPaths`, no `503` with auth off) from
+  those that do not (`healthSurePaths`, no `503` in either mode). What a linearizable endpoint's `200` says is promised in both modes.
+- **Also.** `memberUpAt` (a proof's definition, in no top-level statement) gains `srvRootAuthAt s E.authMode` with auth on; both
+  starts already have it (`srvRootAuth`). A strengthening: it is what `healthReadSrv` needs of a member before it is ready.
+- **Trust.** Nothing trusted changes.
+- **Decision.** Item lead's brief (zeldovich-proving-3, health).
+### 2026-12-22, #102 item 5: the auth queries' store reads and their entry contract (branch `d4-authq-p2/2026-12-22`)
+
+`UserGet`, `UserList`, `RoleGet`, `RoleList` and `AuthStatus` through the apply thread with auth on. No existing spec was
+false; each was too weak, or asked for more than its caller has. Go lines are `server/auth/store.go`'s unless named.
+
+- **`authStore.RoleGet.spec`, `roleGetOut`, `authQueryIs`.** The spec took the whole write contract (`authWR`), which the
+  apply thread has only under the admin gate, gave the write resource back at some other flag and cached state, and left open
+  what `root` answers and whether the permissions can be frozen. Go: `GetRole` is a read transaction
+  (`schema/auth_roles.go:29-34`); the reply for `root` is `&rootPerm`, else the stored permissions (661-674). Now over
+  `authWRxU` (the read transactions alone) at the caller's own values; each permission a frozen message (`EtcdPb.permRoC`);
+  for `root` exactly `rootPermC`. The role must exist for `root` too: `GetRole` comes first and an absent role is
+  `ErrRoleNotFound` (664-667). A cluster can have auth on with no role `root` (`AuthEnable`, 284-291, asks only that the user
+  `root` have it; `UserGrantRole`, 554-559, does not look `root` up), so `∃ r, st.roles !! role = some r` stays.
+- **`authInit`** gains `rootPermOk`: the package variable `rootPerm` (44) holds `rootPermC`, frozen. Without it nothing says
+  what `RoleGet` answers for `root`. Proved by the generated initializer.
+- **`authStore.RoleList.spec`, `authStore.HasRole.spec`.** The same loss of the caller's flag, cached state and backend, and
+  a write contract at the default `RbA`. Both take the batch lock (`GetAllRoles`, `schema/auth_roles.go:40-45`; `HasRole`'s
+  read of the user) and write nothing. Now over `authWRxB` at the caller's values and any `RbA`.
+- **`authBackend.GetRole.spec`** gives the decoded message whole (`roleOutDX`, for `roleOutD`), which `RoleGet` freezes into
+  its reply; `roleOutD` drops the messages' `state`.
+- **`authGetUserOk`** (`authWRxU`, `authGetUserAt`) held `GetUser` alone; now also `GetRole` and `GetAllUsers`, read
+  transactions too, so available at any installed backend predicate and with the admin gate closed. The name is unchanged.
+- **`authWAtHook`** gains a last clause: at any installed predicate, a batch transaction that only reads (`RbA` false). The
+  crash writer installs a predicate of its own, where the first clause (at `True`) does not apply, and `RoleList` and
+  `RoleGet`'s check (`apply/auth.go`, `HasRole`) run there. One projection law per clause (`authWAtHook_write`, ...).
+- **`queryEntryOn.spec`** (new): `adminEntryOn.spec`'s counterpart for the queries, giving `authQueryAr` at the auth state the
+  entry met. The gate and the read lent to the hook are asked only of the two queries that may take the batch lock.
+
+**Decision.** `rootPermOk` in `authInit`: approved by the coordinator. The definitions the 16 changed axioms reach: approved by coordinator E,
+#102 7969361095.
+
+**Open improvements**, not done: a contract for reads under the batch lock in place of `RbA := False`; one general clause of
+`authWAtHook` for its first and last; one name for the read transactions' triples (`authReadTxReads`), shared by
+`authBackendReads` and `authGetUserOk`; an error arm of `authQueryAr` and `queryOut` that says why (a refused principal or an
+absent object).
+### 2026-12-22, #101, `grpcDecOk` is for one call, and a stream's receive token ends at a non-EOF error
+
+- **Spec and defect.** `grpcDecOk` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) was persistent: a unary handler could
+  call `dec` again after an error, and a call that then succeeds yielded the call's request. The stream contracts
+  (`srvRawStreamIs`, `srvRawStreamIs_old`, `srvRawStreamIsW`, `srvStreamIs`, `cliStreamIs`, `cliBidiStreamIs`,
+  `InvGrpcStream.lean`) gave the receive token back after any error. The plan's `srvRecv_recv.spec`
+  (`SpecPlan/Spec/google_golang_org/grpc/Api.lean`) gives `srvRecv` back in the same way. All false: grpc-go refuses a
+  message over the size limit after reading only its 5-byte header (`rpc_util.go:797`), so the next receive parses the
+  message's body, bytes the peer chose, as a new message.
+- **Evidence.** `examples/axiomcx/deccx`, for `dec`, the server's stream and the client's; Lean proved the `dec` handler
+  panic-free on `ff1e003631e` (`notes/axiom-review/grpc-dec-reuse.md`).
+- **Change.** `grpcDecOk` is an ownership of one call, no longer persistent. The error arms give no receive token.
+  `io.EOF` keeps it: later receives return no message (`TestServerRecvAfterEOF`, `TestClientRecvAfterEOF`). In the plan,
+  `srvRecv_recv.spec`'s last arm is `ownErr err`; `cliRecv_recv.spec` already gave nothing back. No Go code a proof covers
+  receives again after a non-EOF error, and no premise is added.
+- **Applied to two more of the plan's specs** with the defect: `srvWatchRecv_recv.spec` (`v3rpc/ApiWatch.lean`; its
+  realization is `srvRecv_recv`'s, which no longer gives the half back) and `kaRecvAt_recv.spec`
+  (`client/v3/ApiLease.lean`: `kaRecvAt` came back with any error). The receiving half now comes back only with a
+  message or `io.EOF`. The keep-alive loop opens a new stream after an error (`client/v3/lease.go`,
+  `recvKeepAliveLoop`, `resetRecv`), `keepAliveOnce` returns, `recvLoop` ends, and every receive in
+  `examples/specreq/v3rpcwatch` and `examples/specreq/v3rpc` is followed by a return on an error.
+- **Decision.** Coordinator E, #101 7962768916; the two further plan specs, the d4 lead, 2026-12-22.
+
+### 2026-12-22, #101, a neutral server option does not set the keepalive parameters or the buffer sizes
+
+- **Spec and defect.** `srvOptsSameBut` (`Proof/google_golang_org/grpc/InvGrpcServer.lean`), what every kind of server
+  option may change, let an option set `keepaliveParams`, `writeBufferSize` and `readBufferSize` to anything, and
+  `grpc.Server.Serve.wp_proof` promises no panic of a server built with such options. grpc-go v1.84.0 panics on the
+  connection's goroutine: `getJitter` calls `rand.Int64N` with a bound of 0 or less for a `MaxConnectionAge` that is
+  negative or 1 to 9ns (`internal/transport/http2_server.go:234,1497-1505`), and a buffer size too large for a slice
+  panics in `make` (`internal/transport/http_util.go:337,427-438`). The plan's `KeepaliveParams.spec`
+  (`SpecPlan/Spec/google_golang_org/grpc/KeepaliveParams.lean`) takes any parameters and has the same gap.
+- **Evidence.** `examples/axiomcx/srvwbuf` panics; Lean proved its `Main` panic-free at `0a93fbe78e4`
+  (`notes/axiom-review/grpc-server-options.md`).
+- **Change.** The three fields leave the whitelist. The plan's `KeepaliveParams.spec` asks that `MaxConnectionAge` be 0
+  or at least 10ns, which etcd's call (`embed/etcd.go`, only `Time` and `Timeout` set) meets.
+- **Decision.** Coordinator E, #101 7963569117: no bounds now.
+- **Follow-up, the same day.** `srvOptsIs` also says that the three fields are those of `grpc.defaultServerOptions`
+  (`srvConnOptsAs`), so that `Serve`'s own statement excludes other values; `NewServer`'s proof gives it. The variable is
+  named, not its values: stating those in grpc's package fact would change 31 more axioms. Agreed by the lead of the d4 work;
+  rows approved by coordinator E, #102 7969357726.
+### 2026-12-22, #102 item 10, the wire messages of Maintenance.Downgrade, and Status's downgrade record
+
+- **Specs.** New: `pbDowngradeRequest(T)`, `pbDowngradeResponse(T)` and their registrations `pbDowngradeRequestT_reg`,
+  `pbDowngradeResponseT_reg` (`Proof/.../examples/etcd/dist/MaintDowngradeMsg.lean`). Changed: `maintStatusRecv`
+  (`Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InvStatusMsg.lean`), the receive side of `pbStatusResponseT`.
+- **Why.** `Maintenance.Downgrade` had codecs for its messages but no registered models, so no client or server could be proved
+  against it. The decoded Status reply did not give `DowngradeInfo`, which the downgrade workload reads.
+- **Evidence.** The models are MoveLeader's in form. The request is sent from an owned struct with no unknown fields. The reply is
+  sent as `downgradeRespRoC`: every visible field, the header message and the hidden fields, frozen, so no goroutine can write the
+  reply while gRPC marshals it (`grpc.Server.Serve`'s axiom is false for a reply whose `send` allows that). It has no unknown
+  fields, as `Authenticate`'s. A decoded reply gives `Version` only. Both trees hold every field of the Go struct, the reply's
+  `Header` included. `pbDowngradeRequestT_reqSat`, `pbDowngradeResponseT_repSat` and `pbStatusResponseT_repSat` prove that the
+  decoder's store gives what `recv` says.
+- **Change.** The two axioms; `maintStatusRecv` also gives the pointer `DowngradeInfo` and, if it is not nil, its `Enabled`,
+  read-only (`statusDowngradeAt`). So `pbStatusResponseT_reg` claims more.
+- **Decision.** Approved by coordinator E (#102 7967014205).
 ### 2026-12-22, #102 item 8, `client/v3/mirror`
 
 - **`client.kvIsK`** (a decoded key-value whose `Key` field the caller owns) gains the key slice's spare
@@ -66187,3 +66576,675 @@ assumption that the proxy metrics register successfully.
   pages may be answered by different members, so the caller's read must give states of one history
   (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
   request it makes, so it serves the single-process and the distributed watch.
+
+### 2026-12-23, perennial#759, `EtcdManualResolver.Close` in the spec plan
+
+- **Spec and defect.** `SpecPlan/.../internal/resolver/EtcdManualResolver__Close.lean` was stated on the outer type. A promoted
+  method now resolves on the embedded object, so `newClient` calls `(*manual.Resolver).Close` and could not use it.
+- **Change.** Replaced by `SpecPlan/Spec/google_golang_org/grpc/resolver/manual/Resolver__Close.lean`, the main tree's proved
+  statement. `New.spec`'s post also gives `resolverCloser r` (the main tree's `etcdResolverCloser`), which holds what it takes.
+- **Decision.** Asked for by the lead of the Perennial move.
+
+## 2026-12-22: a plain endpoint is shorter than 2^63-1 bytes (the move to Perennial `88778abb3`; branch `p2-perennial/2026-12-22`, ported from `p2-semverstrict-proof/2026-12-22`)
+
+- **Spec.** `plainEndpoint` (`Proof/go_etcd_io/etcd/client/v3/InvClientNew.lean`), the premise on an endpoint of `authority.spec` and of
+  the specs above it up to `clientv3.New` and the client programs.
+- **Defect.** Too weak a premise once `strings.SplitN` is translated and proved (perennial#760): `authority` calls
+  `strings.SplitN(ep, "://", 2)`, whose `genSplit` computes `len(s) + 1`, which overflows at `len(s) = 2^63 - 1`. The axiom
+  `strings.SplitN.implOk` had no such premise, and after the move it was about that translated body.
+- **Change.** `plainEndpoint ep` also says `ep.length < 2 ^ 63 - 1`; every endpoint proves it. `strings.SplitN.implOk` is deleted
+  (`authority` uses Perennial's proved spec).
+- **Decision.** Accepted. coordinator-E: OK (#91, 7980407548) on two conditions, both checked: every caller proves the bound (the
+  green full build at `018f2a9beb4`), and a polarity walk of that build (every axiom, and every theorem of the `Results`, top-level and
+  adequacy modules, that can reach it) finds no axiom and no closed theorem. It finds four client theorems of `Results` modules
+  (`wp_newClientDist`, `wp_newMaintenanceClientDist`, `v3.maintenance.wp_Status`, `wp_RunMaint_of`) and five internal lemmas; for the
+  four, coordinator-E: the approval holds and they need no further sign-off (#91, 7982283725, 7982292290, 7982297176).
+
+## 2026-12-23: the client port table names the embedded `AuthAdmin`'s specs (the move to Perennial `88778abb3`; branch `p2-perennial/2026-12-22`)
+
+- **Spec.** `v3rpc.clientPortTable` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ClientPortTable.lean`), over which the exported
+  `clientPortTable_ok` and `client_port_mediated` (`Results.lean`, same directory) are stated.
+- **Defect.** Eight Maintenance rows (Defragment, Snapshot, Hash, HashKV, MoveLeader, Downgrade, Alarm, Status) named the specs of
+  `authMaintenanceServer`'s promoted `isPermitted`/`requireAuthInfo`. Since perennial#759 a promoted call goes to the embedded object's
+  own method, so the handlers no longer call those wrappers, and their specs are deleted.
+- **Change.** The rows name `v3rpc.AuthAdmin.isPermitted.spec` and `v3rpc.AuthAdmin.requireAuthInfo.spec`: the same posts, and the
+  preconditions without `amsIs p ms aa`, the wrapper's own fact. The two theorems' texts otherwise gain only `[HasExt reflectExt]`.
+- **Evidence.** Checked in Lean at `e2aac42b2d9`, in a file not kept in the tree (so as not to bring the wrappers back), with the old specs,
+  their proofs and the old table copied from `e669ee49a98`:
+  - each new spec gives the old one, through the generated wrapper's body: the old proofs
+    (`git show e669ee49a98:Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/authMaintenanceServer__{isPermitted,requireAuthInfo}.lean`)
+    work unchanged;
+  - all 50 rows of the new table, in order, have the old rows' `key`, `isPrefix`, `cls`, `status` and `why`, and their `specs` imply the
+    old rows' (`List.Forall₂`; by the two lemmas above, and `id` for the other rows);
+  - hence what `clientPortTable_ok` says of the new table gives what it said of the old one. `client_port_mediated`'s coverage part
+    depends only on `key` and `isPrefix`, which are equal.
+  `#print axioms`: `propext`, `Classical.choice`, `Quot.sound`. Not attempted: old gives new, so the claim is "at least as strong", not
+  "equivalent". The rows' other specs are the current ones on both sides of the comparison.
+- **Decision.** coordinator-E: OK for `clientPortTable_ok` given this check (#91, 7980460059), and for `client_port_mediated`
+  (7980611642); "new gives old" is enough for both (7980714677).
+### 2026-12-22, #102 items 1 and 2, range forwarding and snapshot delivery
+
+`RangeRequestToOp` always supplies a sort option. In particular, asking
+for ascending key order causes `WithSort` to update the order captured in
+the closure. Thread its resource through all three passes of `OpGet`.
+The spec returns the actual operation with that sort normalization.
+`rangeForward` compares the two serialized requests using the server's
+validation and result predicates. It applies to requests sent on to a
+member. A cache hit still needs a separate argument.
+
+The maintenance handler stops reading when it has sent the size reported
+by the snapshot. The reader can have the final bytes before `Write`
+returns, and the handler ignores the result of `WriteTo`. The old
+success-only image guarantee cannot justify that stopping condition.
+
+`io.CopyN.specIf` supplies the section-byte relation at the start of every
+write. `Tx.WriteTo.specExact` supplies an image proof when the offered
+prefix reaches the measured size. `Tx.Size.specExact` keeps a share of the
+same metadata for comparing measurements across goroutines. The old
+caller interfaces remain available. The pipe must still establish that
+the bytes read form a prefix of the bytes offered and return the reader's
+snapshot share before the writer closes the snapshot.
+
+`backend.snapOpenQ_measure` splits the open snapshot before the fork.
+Both halves name one size and transaction bound, so either goroutine
+can start first. The linked `snapshot.wp_SizeExact` and
+`snapshot.wp_WriteToExact` return the corresponding open shares.
+Since the writer calls `snap.Close()` before `pw.Close()`, waiting for
+EOF to hand the reader's share back would be too late. The pipe should
+transfer that share on the first read acknowledgement. An early EOF can
+[leave the loop running](../../nonissues/etcd-maintenance-snapshot-short-read.md)
+without reaching the handler's success path.
+### 2026-12-22, #102 item 5, a gRPC message model's `send` must hold the message
+
+- **Spec and defect.** `send` of `pbAuth{Enable,UserAdd,UserGrantRole,RoleAdd,RoleGrantPermission}Response`
+  (`client/v3/InvAuthConn.lean`) was `l ≠ null`: a handler could return a reply that a goroutine keeps writing, and
+  `grpc.Server.Serve.wp_proof` still promised no panic. False: grpc encodes the reply after the handler returns.
+  `send` of `WatchRequest` and `WatchResponse` (`v3rpc/InvWatchStream.lean`) left out the messages' `state` and `sizeCache`
+  (not refuted).
+- **Evidence.** `examples/axiomcx/sendweak` (the server panics) and a Lean proof that it does not, on
+  `d4-send-weak/2026-12-22` (`notes/axiom-review/send-weak.md`).
+- **Change.** The five hold the frozen reply without unknown fields, the watch messages also their hidden cells
+  (`pbMsg`). `apply.adminRespRo` also says that the reply has no unknown fields (`apply.topUfNil`). New gate:
+  `etc/send-check.py`.
+- **Decision.** The repair was assigned by #102's lead; whoever lands it gets the rows approved.
+
+### 2026-12-23, #102 item 1, proxy transaction conversion
+
+The three proxy converters used the server apply predicates. Those ask for
+a put size-cache invariant, a key length bound and a nil or nonempty range
+end. The proxy reads the request fields and uses the length of the range
+end. It neither sizes the put nor examines the slice pointer. Use the
+existing client field views `putReqAt`, `rangeReqAt` and `deleteReqAt` so
+a frozen protobuf request supplies exactly the inputs the converters need.
+These are local proved specs. The client and server specs are unchanged.
+
+The proxy visits both branches recursively and calls `FromCompare` before
+`OpTxn` clones the comparisons again. Use `compareFrozenAt` for this
+first clone and `opTAtC false` for the result. The induction index counts
+available levels of nested transactions. It imposes no fixed depth limit.
+
+The linked result `wp_TxnRequestToOp_frozen` uses the decoder's depth and
+requires a populated oneof and a valid comparison with no unknown fields
+at each occurrence. The field views use the same later credits as the
+client's transaction model. `wp_TxnRequestToOp_do` additionally supplies
+`opFullAt` and `client.opTxnIs` for the current-revision fragment with
+canonical sort orders and supported ignore flags. The caller still owes
+the commit update and the client connection.
+
+### 2026-12-23, #102 item 2, the measured snapshot pipe
+
+A reader can stop at the advertised size before the final Write returns.
+Waiting for a clean EOF to certify the bytes would miss this case. Use
+`io.PipeExact` to prove the reader's prefix guarantee at each copy, before
+the acknowledgement. The writer lends the slice over wrCh and gets it
+back over rdCh. A reader that calls Size deposits its open share before
+reading or closing. The first acknowledgement or observation of done
+lets the writer take that share once. The writer needs it to close the
+snapshot before closing the pipe.
+
+The linked constructor, read, write and close proofs use Go's translated
+pipe bodies. They leave the older general-purpose pipe specification
+unchanged. `backend.SnapshotPipe` connects them to Size, WriteTo and
+ReadFull. The buffer premise is at most 32 KiB, matching the constant
+in maintenance.go. A short transfer or an early close need not deliver
+an image. The guarantee is conditional on the bytes reaching the measured
+size, even if the writer later reports an error.
+
+### 2026-12-23, #102 item 4, constructing Lock and Election services
+
+The new specs for `NewLockServer` and `NewElectionServer` keep the client
+address in the returned interface. The proofs dispatch Lock, Unlock,
+Campaign, Resign, Leader and Proclaim through those interfaces with the
+existing method preconditions. Both services use the same client fields.
+
+Given the lease contract, `electionClientOk_of_new` obtains the context,
+logger and concrete KV and Watcher addresses from the network client's
+constructor result. It leaves the caller to prove the KV, transaction,
+delete and range watch contracts for every prefix on those objects.
+The service constructors alone do not establish these contracts.
+The session and authentication requirements stay unchanged.
+
+### 2026-12-22, `grpc.ClientConn.NewStream` and `Invoke` cover connections on which grpc panics
+
+- **Spec and defect.** The connection predicate `grpcConnCore` (`Proof/google_golang_org/grpc/InvDial.lean`), a premise of both
+  axioms, says nothing of the client's two buffer sizes, and nothing of its per-RPC credentials when there are two or more. The
+  axioms promise no panic on such connections.
+- **Evidence.** grpc-go v1.84.0 panics with `WithWriteBufferSize(math.MaxInt)`, with `WithReadBufferSize(math.MaxInt)`, and with
+  credentials that panic (`examples/axiomcx/newstream`, `TestOutsideNewClient`). No proof reaches such a connection: only
+  `grpc.NewClient` makes the predicate, its options set neither size, and it asks for the contract of every credential.
+- **Change.** `connDialFactsOk` also says that both sizes are grpc's default, 32768 bytes. With two or more credentials
+  `grpcConnCore` keeps the contract of each (`perRPCCredsOk`). `dialOptsDefault`, the result of `defaultDialOptions`, also gives the
+  two sizes; that function is translated and its spec proved. Both axioms claim less. No client's spec changes, and no program of
+  this repository or etcd at `7231ab3594c` sets either size, outside the counterexamples.
+- **Decision.** Asked for by the lead of the d4 work, 2026-12-22. The two rows wait for coordinator E.
+
+### 2026-12-23, #102 item 4, method contracts for the network client
+
+A caller of one Lock or Election method need only supply the operations
+that method can issue. The proofs in dist/client now instantiate all six
+unary calls through the returned service interfaces on a direct network
+client with authentication off. Lock and Campaign take the lease, KV
+and watch contracts for their own prefix. The acquisition evidence
+allows the key to change during a wait. Leader uses a session and a
+read of the oldest key. Unlock proves the key absent at the returned
+revision, including when the delete did nothing. Proclaim and Resign
+use the named leader's creation revision. With a leader key they require
+a nonempty name, and give the state guarantee for keys under that name.
+
+Unlock and Resign accept a revision the caller has already observed.
+Their successful in-prefix results carry that lower bound through to the
+header. The next linearizable point read can find a new key at the same
+name, but cannot return the old creation if its revision was at or below
+that bound. For the positive check after acquisition, a successful point read
+returns one record with the same creation revision if no deletion of that
+key occurred in between. Puts may freely change its value or lease.
+A stale Resign transaction leaves the state untouched if the key exists
+with a newer creation revision when it runs.
+
+The constructors and original specifications stay available. These
+proofs do not cover a service constructed on the embedded client's
+in-process adapters, or a gRPC registration for the service.
+
+### 2026-12-23, #102 items 1 and 2, decoding and snapshot chunks
+
+A registered transaction request hides information the proxy needs.
+The new proof follows a client encoding through proto.Unmarshal and
+keeps the concrete decoded content, including the comparison unknown
+fields and a put's PrevKv. A handler using the registered gRPC receive
+predicate still needs a connection to those bytes.
+
+ReadStorageVersion takes the read lock, reads the optional version and
+returns the token on deferred unlock. The read precedes Snapshot so it
+does not date the image. The snapshot response header keeps revision
+zero. After fillWithoutRevision the chunk owns the response and shares
+its immutable buffer with the checksum writer. For valid UTF-8 versions
+and messages within the size bound, protobuf encoding and decoding
+preserve the chunk, including its remaining byte count. This covers
+message construction and wire content. Stream delivery and restore
+remain open.
+
+### 2026-12-23, #102 item 3, sharing the recipes' network history
+
+The recipes need events tied to individual revisions. A history that only
+constrains the names of puts still permits a put and delete of the same
+key in one revision. In `recipeLog` each batch changes at most one record
+or consists entirely of deletions. Log well-formedness then rules out
+duplicate keys within a revision. This allows revocation of a lease with
+several attached keys. The recipe transactions, range deletes, lease
+operations and the lock and election transactions all preserve the rule.
+The original lock and election adapters remain available with their
+fencing premise. The new adapters take preservation for the operations
+they actually issue.
+
+The network constructors use a direct client with authentication off.
+Queue operations accept an initial cursor of zero. Enqueue returns a
+revision token. Dequeue records the observed state and the revision of
+the successful claim. A claim at the next revision has minimum
+modification revision in that state. For two enqueues and two successful
+claims, at most four changes under the queue prefix through the second
+claim imply both returned values in order. The analogous bound for the
+first claim is three. These counts include every change within a batch
+and ignore changes outside the prefix.
+
+The Barrier proof rules out the old barrier after Wait. If all puts under
+the prefix through the later read share the original Hold's key and
+revision, that read is empty. A successful RLock leaves a nonempty reader
+prefix through a later read if the reader key was never deleted in that
+interval. A writer taking the lock after that reader sees an empty reader
+prefix on the next read if there were no new reader puts through that read.
+The caller still has to establish these history conditions. The session
+proof covers context and TTL. Session.Close remains open. These are
+library results. They do not run or change a workload.
+
+### 2026-12-23, #102 item 2, snapshot transfer and restore
+
+The data frame that finishes a database and the checksum frame both report
+zero remaining bytes. SnapshotTransferLinked tracks the measured stream
+through each read and send. The checksum follows the loop exit. The complete
+file has 32 extra bytes and truncation leaves exactly the bbolt image.
+The digest is a parameter with 32-byte output.
+
+SnapshotCodecLinked retains both unknown-field lists. It proves the codec
+and uses the existing stream contracts conditionally. The current wire tree
+omits those fields. No registration or tree store is assumed for this method.
+SnapshotDeliveryLinked uses the stream's lower bound and receive token to
+identify the prefix before each response. The client allocates the pipe before
+the first receive, so this link uses a fixed byte bound. A nil save appends
+the blob exactly. A failed save can have transferred the entire blob.
+Closing passes the original error to CloseWithError. The pipe contract does
+not force a racing reader to observe that particular error.
+
+SnapshotRestoreLinked proves truncation of an exact copy and the bbolt
+open precondition given the time receipt and mapping bound. The source
+comparison needs a separate copy without the checksum because fileHoldsM
+requires whole pages. The restore model covers membership and index changes
+without a revision bump. SnapshotHistoryLinked uses Tx.Bucket and
+Bucket.ForEach with a visitor that appends one entry per successful call.
+Both successful reads return the same ordered Key bucket, including
+tombstones. The full server and client loops, checksum computation, file
+copy, membership visitor and restore body still need proofs. In particular
+the current backend UnsafeForEach contract requires unchanged writer state
+from the visitor, while membership trimming deletes visited keys.
+No workload, trusted specification or registration changed.
+
+### 2026-12-23, stage 2 of the KV fixes: the premises the three bugs forced are dropped
+
+- **Spec.** Those the stage 1 entry of 2026-12-05 names: the KV handlers', server's and client's transaction specs
+  (`v3rpc.kvDepPre`/`kvDepPreL`, `EtcdServer__Txn`, `txn__Commit`, `txn__CommitO`, `TxnCommitOnDist`), `txn.GetOk`
+  and `txnGetsOk`, the client's `txnNestOk` and `txnModelIn`, `TxnModel.linearizable`; the spec plan's `rangeLimitZ`
+  (`etcdserver/txn/Api.lean`), `TxnReq.serializable` and `checkIntervals`.
+- **Defect.** They still exclude requests the fixed code serves correctly: an unsorted limited range with a non-key
+  sort target (`cutEarly`), a nested put that a later sibling deletes (`siblingSafeL`, which `checkIntervals` now
+  refuses itself), and they treat a transaction without operations as serializable though it is now linearizable.
+- **Evidence.** The fixes in the pinned fork (stage 1); `issues/etcd-range-sort-none-limit.md`,
+  `issues/etcd-txn-check-intervals-sibling.md`, `issues/etcd-txn-empty-serializable.md`.
+- **Proposed change.** (1) `GetOk` loses its conjunct `¬ cutEarly o`, and `OpNoCut`/`OpsNoCut`/`cutEarly` go;
+  (2) `txnServedLocally` in place of `txnSerializable` in the client and server specs, and `TxnModel.linearizable`
+  true of a transaction without operations; (3) `siblingSafeL` and the client's `txnSibSafeL` go; (4) the spec plan's
+  three statements follow. No axiom's own text changes; (1) reaches four axioms through `apply.rqOk`:
+  `EtcdServer.leaseTimeToLive.implOk`, `.implOk_peerProto`, `monitorClusterVersions.implOk`,
+  `monitorStorageVersion.implOk`.
+  The requirement snippet `ReqReadonlyKinds` (`examples/specreq/txn/helpers.go:16` before this change) required
+  `IsTxnSerializable` of a transaction without operations: wrong since stage 1, where the pinned code returns false
+  (`server/etcdserver/txn/txn.go:341` at 3a704941088), so it panicked when run. It now requires that such a
+  transaction is read-only and not served locally. No Go package imports it and it is not translated.
+  Follow-up, not in this change: the second conjunct of the client's `OpFull.getExact` (`cache/v3/InvEtcd.lean`: "not
+  sorted by a target other than the key with no order and a positive limit") comes from the same bug
+  (`issues/etcd-range-sort-none-limit.md`, fixed in the pinned fork) and is no longer needed. 85 linked results reach
+  it (none of the axioms does), 29 of them the cache's, whose contract on the KV it would strengthen.
+- **Decision.** The `GetOk` row, (1): OK coordinator-E, #101 7985756988. The example workloads' own exclusions are not
+  part of it; the kv workload's went in a change of its own, approved by Frans (#91 7992062779), below.
+
+### 2026-12-23, the kv workload without its exclusion
+
+- **Spec.** `examples/lib/txnwork`'s generator: `GenIn` (what `Gen` may return), `optOkG`, and the specs of `gen.opt`,
+  `genAny`, `genFrom` and `Gen`. The programs that draw from it: `etcd/dist/kvremote`, `txnlin`, `txnlinfaultsN`,
+  `partition`, `crashreconf`.
+- **Defect.** The generator drew again the requests that triggered the three bugs stage 2 names, so the theorems over
+  the kv workload said nothing of them. The pinned fork has fixed all three.
+- **Change.** `liveBugShape`, `sortNoneLimit`, `txHasRange` and `etcdIntervals` are gone, with their specs and proofs;
+  `GenShape` and `GenIn` are one predicate, without the exclusion and without "at least one operation". The model's
+  sort order and the server's agree at every target and order (`effOrderL_cases`, `eff_calc`), so the refinement lemmas
+  needed no exclusion. `TestFixedTriggers` sends the three shapes. No axiom changes, and no fingerprint. The statements
+  of `etcd_robust`, `etcd_robust_nocrash` and `etcd_kv_safe_nocrash` keep their text; the program they run changes, and
+  they claim more.
+- **Decision.** The Go diff (#101 7985615923): approved by Frans, #91 7992062779, item 3.
+
+### 2026-12-23, the client's `OpFull.getExact` without the unordered-sort conjunct
+
+- **Spec.** `OpFull.getExact` (`cache/v3/InvEtcd.lean`), the premise on the gets of `kv.Get`, of a transaction's
+  gets (`Commit`) and of the KV contracts the cache and the recipes take (`isEtcdKVE`, `isEtcdKVTodo`).
+- **Defect.** Its second conjunct excluded a get sorted by a target other than the key with no order and a positive
+  limit. The pinned fork no longer stops reading early for it (`issues/etcd-range-sort-none-limit.md`), and no proof
+  used the conjunct: the server's answer is the model's without it (`wire_answer`).
+- **Change.** The conjunct is dropped; the others stay. The client's results claim more; a contract that quantifies
+  over `getExact` gets asks more of the KV, which `kv.Get`'s proof supplies. No axiom reaches it.
+
+### 2026-12-23, #102 item 2, restoring the copied bytes
+
+SnapshotCopyLinked proves the file operations in copyAndVerifyDB under
+the existing filesystem contracts. The source fits the modeled ext4 seek
+limit. Seeking back 32 bytes from the end reaches the trailer. One Read
+may return a prefix even with a nil error. The proof records the prefix
+and the untouched zero suffix because etcdutl ignores the count. Rewinding
+uses the existing SeekStart rule at offset zero.
+
+The destination name must be absent. O_RDWR | O_CREATE with mode 0600 then
+gives an empty file at offset zero. A failed open may still create a file.
+The plain and locked source paths through io.Copy share the same File.WriteTo
+proof. Successful copying of the rewound source gives the entire image,
+including the checksum. The following SeekEnd supplies the signed offset
+for SnapshotRestoreLinked's Truncate and selects the checksum branch.
+
+These are library proofs. The directory setup, checksum calculation and
+comparison, membership trim and enclosing restore body remain open.
+No workload, trust base or translation changed.
+
+### 2026-12-23, #102 item 2, sending the measured snapshot
+
+The two schema storage version readers now let their caller retain
+the result of a successful parse across RUnlock. The existing contracts
+are corollaries. SnapshotVersionLinked proves that the empty fallback and
+the rendered version are valid UTF-8 and fit in a snapshot frame. The
+version read can precede a database change.
+
+SnapshotSendLinked proves both srv.Send calls using the gRPC send token.
+The server provides delivery evidence before sending, so a racing client
+may consume the frame right away. Only the separate checksum frame proves
+the restore condition. If Send fails, the actual queue can still include
+the frame. In that case the proof retains its evidence along with the
+error facts needed for togRPCError. The digest function is a parameter.
+
+The enclosing method, concrete hash operations, registration and the
+workload are separate. No trusted declaration changed.
+
+### 2026-12-23, #102 item 2, snapshot stream dispatch and message stores
+
+The generated _Maintenance_Snapshot_Handler receives the request and
+forwards a wrapped stream. SnapshotDispatchLinked instantiates its proof
+with the snapshot messages. The service must still establish its own
+method contract. The raw stream starts with empty queues and supplies the
+same delivery predicate used in SnapshotSendLinked.
+The incoming request can carry a one-use payment for the backend commit.
+The service returns the reusable handler resources separately.
+
+SnapshotStoreLinked proves ReqSat and RepSat plus CodecOkE for the two
+messages. The literal request starts empty. A response may have a header.
+The server constructs fresh literals, so both unknown-field lists are
+empty. This matters because the modeled store writes just the public
+fields. The wire decoder still preserves received unknown fields. Both
+server sends now consume the stream with this stronger sender condition.
+
+No registration or workload changed. The translated function adds one
+FuncUnfold field to etcdserverpb.Assumptions.
+
+### 2026-12-23, #102 item 2, maintenance snapshot authorization
+
+SnapshotAuthLinked uses the context available on an intercepted server
+stream. Its admin check needs Done and the token from incoming metadata.
+It retains the complete verdict and returns the read resource on either
+path. A denied request returns the translated gRPC error without calling
+the inner service. An allowed request passes the stream, request payment
+and original service resources to the inner Snapshot method.
+
+The theorem assumes an inner service and the ability to borrow the read
+resource from its reusable state. It proves the same service predicate
+for the wrapper, which implements MaintenanceServer. The translated
+inner method, registration and workload are separate work.
+
+### 2026-12-23, #102 item 2, the snapshot reader
+
+PipeReadLeafLinked gives the reader the concrete pointer and Error
+method for the pipe's default errors. The writer retains its prior
+contract. SnapshotPipeLinked carries the reader facts across Size and
+ReadFull. A short read can replace EOF with ErrUnexpectedEOF, so the
+proof obtains that error's concrete value from the io package.
+
+SnapshotErrorsLinked derives the two pointer comparisons used by
+Maintenance.Snapshot and the input to togRPCError on a read failure.
+The contract still allows short reads. No statement about eventual
+progress of either goroutine, registration or trusted change is needed.
+
+### 2026-12-23, #102 item 2, deleting the sole member during iteration
+
+TrimMembershipFromBackend deletes the key under its cursor. The general
+ForEach contract requires an unchanged transaction. For the one-voter
+backup the pinned implementation can be proved directly. The committed
+bucket has at most one entry by the locked session's tracking invariant.
+Its root cannot be a branch. After the sole deletion the cursor can still
+see a page with one entry or the materialized node with none. Next returns
+two nil slices in both cases. The new proof consumes that cursor.
+
+Both UnsafeDelete layers now have a variant retaining bucket generations.
+The old results follow by hiding the generations. The specialized
+UnsafeForEach proof lends the whole batch lock to the visitor and takes
+it back with the deletion reflected. The transaction protects the key
+bytes for the logging call after deletion. For an empty removed-members
+bucket the ordinary contract suffices.
+
+TrimSessionLinked proves the resources for the lock and deferred unlock
+under these membership assumptions. The general API, workloads and
+trusted declarations are unchanged. The schema method itself is separate.
+
+### 2026-12-23 — Backup membership trim for one voter (#102 item 2)
+
+The translated schema method now has a linked proof in
+`TrimMembershipLinked`. It starts with one ID in members and none in
+members_removed. The callback deletes the member, parses the original
+key and logs the ID while the transaction still owns the bytes. The
+second visitor never runs. The deferred unlock returns the open backend
+share and both empty membership buckets. This is a statement about the
+batch view. It does not claim that the batch has already reached disk.
+
+The proof uses the existing API for locking outside apply. It neither
+requires nor establishes safe iteration after arbitrary cursor mutation
+on a multi-member bucket. No backup workload or SCW changes here.
+
+### 2026-12-23 — Restore checksum input (#102 item 2)
+
+SnapshotHashLinked proves io.Copy from the rewound database file to a
+writer that accepts each chunk in full. The writer implements neither
+syscall.Conn nor io.ReaderFrom. File.WriteTo falls back to the ordinary
+copy loop. Each iteration returns the borrowed buffer for the next Read.
+Even a failed read leaves the offset, byte count and accumulated prefix
+in agreement.
+
+On success, the existing RestoreInput gives the exact trailer expected
+from Sum(nil). The original image and receipt separately recover the
+bbolt file predicate. Write and Sum remain explicit hypotheses. Neither
+the hash implementation nor a claim about collisions enters the proof.
+This does not prove that the initial read of the trailer returned all
+32 bytes. That read can be short.
+
+### 2026-12-23, #102 item 2, passing the snapshot prefix to the pipe reader
+
+SnapshotEndLinked tracks each received frame through save. The transport
+can return a stream error that looks like EOF. Only its normal EOF branch
+supplies evidence that the server closed the stream at that exact prefix.
+
+SnapshotPublishLinked passes the history of successful saves through the
+pipe close error. It ties the receipt to the fresh pipe before forking.
+An error during save cannot create an EOF receipt. The reader can recover
+the exact saved bytes without joining the goroutine. A complete restore
+still requires evidence of the trailer. The generated client loop and
+the workload are separate work. No trust change.
+
+### 2026-12-23, #102 item 2, backend lookup and restore trailer
+
+SnapshotAccessLinked instantiates the two lookups with EtcdServer.Backend.
+A named reader and a share of the current backend identify the same
+database across calls. The share also identifies the write budget that
+can pay for one forced commit. The metadata reader follows from the
+published backend facts. The admin check can borrow its reader from
+srvRdCall. Access can be borrowed while holding srvBeOwn. This leaves
+open how a concurrent handler obtains its own share during replacement.
+
+SnapshotTrailerLinked proves the buffer contents and new offset for
+the single read into a fresh checksum buffer. The file model permits a
+successful short read. The bytes after the prefix stay zero, so agreement
+with the expected digest then requires the omitted bytes to be zero.
+Neither the checksum implementation nor comparison is assumed correct
+by these lemmas. No registration, workload or trusted change.
+
+### 2026-12-23, #102 item 2, copying the snapshot stream into a file
+
+CopyPart, CopyStreamLinked and CopyToFileLinked follow io.Copy into File.ReadFrom
+and the generic copy loop. The current file size bounds the next read.
+The proof does not have to predict the size of a snapshot at open time.
+
+SnapshotCopyLinked proves that a successful copy from the client reader
+leaves the file contents, offset and byte count equal to the saved prefix.
+The stream in the receipt is chosen at close because retries can replace
+the stream before the first frame. The reader can compare its offset
+with the sealed cursor without spending a later credit.
+
+A length of 32 modulo 512 certifies the image and trailer under a separate
+condition that the last frame reports zero remaining bytes. The copy proof
+does not establish that condition or treat an EOF as successful completion
+of the server handler. No workload, registration or trust change.
+
+### 2026-12-23, #102 item 2, preserve the dialed stream interceptor
+
+The Snapshot client passes retry options. With a positive limit the
+server-streaming path allocates a wrapper, even though the older contract
+only needed the direct call and the client-streaming rejection. Keep both
+contracts on the dialed interceptor. The new proof exposes the fresh
+wrapper's empty buffer, mutex and receive state and gives the caller the
+physical stream contract for reconnects. The older callers project their
+original contract.
+
+The package initializer now retains the stream retry limit it writes.
+NewMaintenance retains the logger field it sets. These are internal proof
+predicates. The public specs, workloads and registered methods are unchanged.
+### 2026-12-23, #102 item 2, snapshot file operations
+
+SnapshotPartLinked and SnapshotPartCloseLinked cover creation of an absent
+part file, its explicit close and the deferred second close. SnapshotSyncLinked
+and SnapshotRenameLinked carry the exact contents of a successful copy through
+file sync, rename to a fresh name on the no-error path, cleanup and reopening.
+The sync is on the file. Directory persistence is a separate question.
+
+On restore, SnapshotSourceLinked accounts for a single, possibly short read
+of the trailer into a zeroed buffer. SnapshotTruncateLinked uses the end
+offset of the copy to justify the signed remainder test and removal of the
+trailer. SnapshotRewindLinked relates the truncated file to the digest and
+the input expected by bbolt, given the hash operations' contracts. These
+lemmas cover the individual calls. The enclosing methods and the transport's
+successful termination still need proofs. No registration or trust changes.
+
+### 2026-12-23, #102 item 2, preparing the snapshot save method
+
+The generated snapshot package contains SaveWithVersion and hasChecksum.
+The initializer and hasChecksum proofs use the signed remainder on int64.
+SaveWithVersion needs the original name of the logger and a proof that
+the named clone fits the bound in clientCfgOk. NewNop and Logger.Named
+now also expose that information for a fresh logger. Their original
+contracts still hold.
+
+The copy and sync proofs retain the error method on failure for the
+caller's fmt.Errorf with %w. SnapshotCleanupLinked proves removal when
+the part file still exists. This change introduces no workload or stream
+registration. The enclosing method remains separate.
+
+### 2026-12-23, #102 item 2, the file copy in etcdutl
+
+The restore proof uses a complete snapshot and the corresponding transaction
+witness. It opens the synced file, seeks to the trailer, reads it once and
+rewinds. A short read leaves part of the buffer zeroed. The code creates
+a fresh destination, copies the file, removes its trailer, rewinds the
+destination, hashes it and compares the results. Both descriptors close.
+
+On success the new db name denotes a bbolt file containing the input image.
+The input witness justifies this even if the comparison reports equality
+after a short read. The comparison premise only requires a boolean result.
+The proof takes explicit contracts for the hash implementation, comparison,
+Join and CreateDirAll. It assumes an existing parent, a fresh snapshot
+directory, error-free filesystem calls and checking enabled. The new package
+does not change a workload. Membership removal and WAL generation come later.
+
+### 2026-12-23, #102 item 2, the two database edits in offline restore
+
+The saveDB proof follows copyAndVerifyDB into a fresh backend with one
+mmap-size option. For a single member and no removed IDs, it returns on
+success with the members bucket empty and all other buckets unchanged.
+The batch lock carries the edited data into the deferred Close. The path
+and the closed file give one fileHolds claim on the trimmed data. The
+comparison lemmas preserve the history and MVCC image, including compaction.
+
+The updateCIndex proof starts with the file after the intervening WAL and
+membership work. For nonzero index and term it replaces both metadata fields
+under one batch lock and closes the file. The index need not exceed the old
+one. With the peer count and term one this agrees with Restore.rewritten.
+Both proofs use the plain backend with verification disabled, a bounded
+mapping size, and the existing filesystem and thread assumptions.
+
+The restore path makes an empty directory before wal.Create. The empty
+directory proofs cover the initial Exist test and removal before rename.
+Proving the intervening WAL creation, membership installation, publication
+and complete Restore call remains open.
+### 2026-12-23, #102 item 2, SaveWithVersion
+
+The proof follows the generated Snapshot call through the single buffered
+request, including reconnects before the first response. Once the client
+has received a response it uses that physical stream. The success result
+identifies the new name, the synced bytes and the nonempty response list
+that supplied them. Rename does not sync the directory.
+
+This result uses one anonymous endpoint, a fresh logger, fresh destination
+and partial names, and error-free filesystem calls. The two stream model
+lookups are explicit parameters. No registry or workload has changed.
+The length test and a zero final remaining count together imply an accepted
+restore input. The length test alone cannot certify the last response.
+
+### 2026-12-23, #102 item 2, Snapshot stream registrations
+
+PerTypeSnapshotLinked registers the existing request and response models.
+Both registrations have concrete witnesses in RegistryInterp, proved
+store and codec laws in SnapshotStoreLinked and a small request witness.
+Coordinator E approved both declarations in #102 comment 7993419093.
+The model gate checks 82 registrations. The send and pbtree checks pass.
+No existing collection uses the new registrations. Recount when a
+workload uses them and report the new dependencies for Frans's review.
+
+The separate grpc-snapshot-eof-gotest under notes/axiom-review exercises
+the pinned retry interceptor with interrupted streams. No transport
+contract or EOF rule is changed here.
+### 2026-12-23, #102 item 2, saveWALAndSnap in offline restore
+
+Proved the translated method for a single new voter with peer URLs and
+at most one MiB of encoded member data, error-free filesystem calls and
+fresh WAL and temporary directory names. The offline Create rule starts
+with the empty directory CreateDirAll just created. The ordinary server
+rule expects that directory to be absent, so the proof uses the owned
+file directly while the restore process is its only writer.
+
+The two loops produce the member JSON and AddNode entry. The entry,
+hard state and snapshot fit in the initial segment. The successful
+postcondition gives the rewritten membership, the returned hard state
+at term and commit one and the exact synced contents of the first
+segment after both deferred closes. The parent directory names the
+replacement directory and its first file names the same inode that
+owns those bytes. The unused suffix of the 64 MB segment is zero.
+This does not prove restart or a crash during restore. The server WAL
+specification is unchanged.
+
+The restore proof now keeps the parent call permission separate from
+the database across copy, trim and offline reopen. This lets WAL creation
+take the whole permission even for sibling snap and wal directories.
+After WAL close, the named inode has the layout read by recovery. Its
+records at snapshot (1,1) give the same hard state as the one returned
+to the caller. The two getters supply the arguments to updateCIndex.
+This covers the one-voter case with a member encoding up to 1 MiB,
+fresh names, successful filesystem operations and no revision bump.
+It does not yet cover the outer Restore method or crashes during restore.
+
+The nested weakest preconditions in RestoreBodyLinked connect saveDB,
+saveWALAndSnap and the getter-fed updateCIndex. A saveDB error stops
+the sequence. Success yields exact Key history, index and term (1,1),
+a named WAL, and a separate permission share for reading it. The
+database can carry the same logical MVCC image. RestoreFreshBodyLinked
+starts from an existing data directory without a member entry. The
+source and output can use the same filesystem call key. After opening
+the source, copyAndVerifyDB uses that permission to create both missing
+directories with one call. The new member directory supplies the two
+fresh WAL names. The outer directory check is a separate obligation.
+
+### 2026-12-23, #102 item 2, the outer etcdutl Restore call
+
+Translated v3Manager.Restore and server verify.VerifyIfEnabled. Proved
+v3Manager.Restore.wp_proof for a one-entry initial cluster, one plain
+IPv4 peer URL, an existing empty output directory, default WAL path,
+hash checking enabled, no revision bump and ETCD_VERIFY empty. The input
+has one member and no removed members. The same filesystem call key
+covers the input and output paths. The path, size and no-error hypotheses
+are explicit in the statement.
+
+The proof parses the cluster string, checks the advertised URL, constructs
+the cluster without options, checks the directory and follows both writes
+and the index update. The zero-option rule shares the existing cluster
+construction loop. The original server rules are unchanged. On a nil
+return restoreDone gives the exact Key history, membership rewrite,
+consistent index and term (1,1) and published WAL. The rule permits an
+error return. It still takes the same checksum implementation contracts
+as saveDB and a complete input image. It does not prove that a client EOF
+identifies a complete stream, or cover restart or crashes during restore.

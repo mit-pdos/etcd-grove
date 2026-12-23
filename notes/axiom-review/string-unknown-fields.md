@@ -1,9 +1,14 @@
 # Malformed unknown fields: `RangeRequest.String.implOk`, `txnRequestStringer.String.implOk`, and `proto.MarshalIRR.coreOk`
 
-2026-12-22, zeldovich-proving-2, branch `p2-as-strfix/2026-12-22`. Author's review, with Go tests on the real code: etcd fork
-`a6650bcb13a0` (`etc/goose.py`'s pin), protobuf-go v1.36.12, zap v1.28.0, go1.27.3, `-race`. The verdicts are of the axioms as on `lean`.
-The fix of the first two is prepared on this branch and must not land before Upamanyu's sign-off (it adds a premise to exported theorems;
-`notes/specs-only/ledger.md`, 2026-12-22). `proto.MarshalIRR.coreOk` is not changed.
+2026-12-22, zeldovich-proving-2. Author's review, with Go tests on the real code: etcd fork
+`a6650bcb13a0` (the pin at the time), protobuf-go v1.36.12, zap v1.28.0, go1.27.3, `-race`. The verdicts are of the axioms as on `lean` that day.
+
+**State, 2026-12-23** (branch `p2-as-stats-land/2026-12-23`):
+- `txnRequestStringer.String.implOk`: **fixed on this branch**. No exported theorem changes: since landing B1 (#91) the server's `Txn` takes the
+  frozen request (`txnReqFrozen`, `txnReqHidden`), which gives the new premise.
+- `RangeRequest.String.implOk`: still false. Its fix is prepared on `p2-as-strfix/2026-12-22`; it adds a premise to eight exported theorems, so it
+  waits for Upamanyu.
+- `proto.MarshalIRR.coreOk`: gone (landing B1: a theorem, over well-formed unknown fields).
 
 Tests: `string-unknown-fields-gotest/`. `strfix_test.go.txt` goes to `server/strfixtest/strfix_test.go` of an etcd checkout at the
 pin, `trace_test.go.txt` with `trace-go.mod.txt` to a module beside it; output `out.txt`.
@@ -43,26 +48,15 @@ So the premise `ufWire` is what a decoded request meets.
 - `zap.Stringer`: no over-claim. `zapLoggerOk` is a `zap.NewNop()` logger only, which writes no entry, so the field's `String()` never runs; and with
   a real core zap recovers the panic and logs `PANIC=...` (`TestZapStringer`).
 
-## The fix of the two `String` axioms
+## The fix
 
-Both take one more premise, the frozen message: `∃ rc, EtcdPb.rangeReqRoC r rc`, `∃ rc, EtcdPb.txnReqRoC r rc`. It has `ufWire` of the unknown fields at every
-level, which is what the decoder leaves and what `marshalUnknown` needs. It asks a little more than the stringer reads: a transaction's own unknown
-fields and a put's are not formatted. Each axiom claims less than before.
+Each axiom takes one more premise, the frozen message: `∃ rc, EtcdPb.txnReqRoC r rc` (here), `∃ rc, EtcdPb.rangeReqRoC r rc` (the other branch). It has `ufWire`
+of the unknown fields at every level, which is what the decoder leaves and what `marshalUnknown` needs. It asks a little more than the stringer
+reads: a transaction's own unknown fields and a put's are not formatted. Each axiom claims less than before.
 
-## Which exported theorems the fix changes
+**The transaction's path.** `NewLoggableTxnRequest.spec` and `txn.WarnOfExpensiveReadOnlyTxnRequest.spec` take the premise; their only caller,
+`EtcdServer.Txn`, has it from `txnReqFrozen`. Nothing above `EtcdServer.Txn.spec` changes.
 
-Polarity walk (`p2-as-stats/2026-12-22` at `5d57dfbc1cd`, before any edit) of where each statement has `kvRangeOk`/`kvTxnOk`, the server's `Range` and `Txn`
-contracts inside `raftKV`, which would gain the premise.
-
-| Theorem | Position | With the fix |
-|---|---|---|
-| the eight of the ledger entry | their own caller supplies the request | ask more |
-| `v3rpc.raftKV_serverM` | conclusion only | **claims less: the ninth**. It is false of Go today for the same reason, so no fix leaves it as it is |
-| `CorruptionCheck.wp_Server_maintenance`, `CorruptionCheck.wp_ServeAt_maintenance` (linked, `examples/etcd/dist`) | conclusion only | **claim less**; found on the prepared branch, over all linked modules |
-| `CorruptionCheck.new_hash_handler`, `constructMaintenance_of_hash` | hypothesis `hashSpec`, and `raftKV` as their own | ask more of `hashSpec`, less of `raftKV`; `wp_NewMaintenanceServer_hash_handler` proves `hashSpec` |
-| `etcd_rsMethodOk`, `etcd_rs_served`, `etcd_rs_served_chain` | hypothesis only (`kvServerIs`) | assume less, so claim no less |
-| `put_handler`, `deleteRange_handler`, `client.kvServerAt_of_is` | hypothesis only (`kvServerIs`) | assume less, so claim no less |
-| `wp_NewMaintenanceServer_hash_handler` | hypothesis (`raftKV` in its precondition; read, not walked) | assumes less, so claims no less |
-
-The first and last rows were walked before the edit, the `CorruptionCheck` ones after it. No `TopLevelRobustness` statement reaches these contracts. `raftKV_serverM` is used inside the four `*_end_to_endM{,L}` theorems, `client/v3`'s
-`Results.lean` and `KvNRCompactLinked.lean`, and, as the hypothesis `raftKV_serverM.law`, by `examples/lib/{etcdstart,cluster3}`.
+**The range's path.** `EtcdServer.Range` takes only the visible fields (`txn.rangeRequestIs`), and so do `kvRangeOk` and the theorems that state it:
+`v3rpc.{range_end_to_endM, range_end_to_endNR, range_handler, clientPortTable_ok, client_port_mediated, raftKV_serverM}` and
+`CorruptionCheck.{wp_Server_maintenance, wp_ServeAt_maintenance}`. They are false of Go for the reason above, so no true axiom leaves them as they are.

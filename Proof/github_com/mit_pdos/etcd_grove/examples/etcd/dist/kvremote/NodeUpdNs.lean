@@ -459,7 +459,7 @@ theorem callUpdNs_txnW (γk : KVNames) (R : Int → IProp GF) (m : InM) (Q : KVS
 /-- A read's checked update is `call_ns`'s. -/
 theorem callUpdNs_read (γk : KVNames) (R : Int → IProp GF) (m : InM) (Q : KVState → IProp GF)
     (hrd : m.kind = W64 0 ∨
-      (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnSerializable (txW m) = false)) :
+      (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnServedLocally (txW m) = false)) :
     getUpdO γk R Q ⊢ callUpdNs γk R m Q := by
   rcases hrd with hk | ⟨hk, hro, hser⟩
   · unfold callUpdNs
@@ -479,7 +479,7 @@ theorem callUpdNs_read (γk : KVNames) (R : Int → IProp GF) (m : InM) (Q : KVS
     ileft
     isplitr
     · ipureintro
-      rw [txnW_ns, txnReadonly_pfx, txnSerializable_pfx]
+      rw [txnW_ns, txnReadonly_pfx, txnServedLocally_pfx]
       exact ⟨hro, hser⟩
     imodintro
     ihave H2 := H $$ %prev Hp
@@ -501,14 +501,14 @@ theorem callUpdNs_ref (γk : KVNames) (R : Int → IProp GF) (m : InM) (Q : KVSt
 /-- A read's result through the wrapper is its persistent `Q`. -/
 theorem callResNs_read (m : InM) (Q : KVState → IProp GF) (σ : KVState)
     (hrd : m.kind = W64 0 ∨
-      (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnSerializable (txW m) = false)) :
+      (m.kind = W64 3 ∧ txn.txnReadonly (txW m) = true ∧ txn.txnServedLocally (txW m) = false)) :
     callResNs (GF := GF) m Q σ ⊢ □ Q σ := by
   unfold callResNs
   rcases hrd with hk | ⟨hk, hro, hser⟩
   · rw [if_pos hk]
   · rw [if_neg (by rw [hk]; decide), if_neg (by rw [hk]; decide)]
     unfold txnResAt
-    rw [txnW_ns, txnReadonly_pfx, txnSerializable_pfx, if_pos hro, if_neg (by rw [hser]; decide)]
+    rw [txnW_ns, txnReadonly_pfx, txnServedLocally_pfx, if_pos hro, if_neg (by rw [hser]; decide)]
 
 /-- A write's result through the wrapper is its `Q`. -/
 theorem callResNs_write (m : InM) (Q : KVState → IProp GF) (σ : KVState) (hg : GenIn m)
@@ -526,12 +526,12 @@ theorem callResNs_write (m : InM) (Q : KVState → IProp GF) (σ : KVState) (hg 
 
 /-- A refused transaction's call through the wrapper, given `Q` false, cannot have fired an update. -/
 theorem callResNs_false (m : InM) (σ : KVState) (hs : staticRef m)
-    (hser : txn.txnSerializable (txW m) = false) :
+    (hser : txn.txnServedLocally (txW m) = false) :
     callResNs (GF := GF) m (fun _ => iprop(False)) σ ⊢ False := by
   unfold callResNs
   rw [if_neg (by rw [hs.1]; decide), if_neg (by rw [hs.1]; decide)]
   unfold txnResAt
-  rw [txnW_ns, txnReadonly_pfx, txnSerializable_pfx]
+  rw [txnW_ns, txnReadonly_pfx, txnServedLocally_pfx]
   by_cases hro : txn.txnReadonly (txW m) = true
   · rw [if_pos hro, if_neg (by rw [hser]; decide)]
     iintro #H

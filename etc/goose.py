@@ -734,7 +734,11 @@ PROJECTS = [
         # `Manager.DowngradeValidate`, `downgradeEnable` and `downgradeCancel` return `ErrClusterVersionUnavailable`
         # when the member has no cluster version yet, instead of dereferencing nil
         # (issues/etcd-downgrade-nil-cluster-version-panic.md). Package `version` now imports `etcdserver/errors`.
-        rev="7231ab3594cdfc0e4a3e00f7a16b993a48cfbdc1",
+        # Then (2026-12-22, #102 item 11, approved by zeldovich) 3a7049410, branch `goose-lean-enumfix/2026-12-22` (on
+        # 7231ab359): `visitEnumNumber` (server/storage/wal/version.go) looks an enum value up by its number and skips
+        # an unknown one, which made `MinimalEtcdVersion` panic at a later downgrade
+        # (issues/etcd-wal-minversion-unknown-enum-panic.md). No translated function changes.
+        rev="3a704941088113dcbdc130ea3df8e3058c868319",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
@@ -780,6 +784,8 @@ PROJECTS = [
         # `json.Unmarshal` into a `*HashKVRequest` and `json.Marshal` of a `*HashKVResponse` (whose
         # `Header *ResponseHeader` joins the closure); notes/json-codecs-85.md
         + ["go.etcd.io/etcd/api/v3/version.Versions"]
+        # (#102 item 9, 2026-12-22) `NewHealthHandler`'s `json.Marshal(h)` of a `Health` (two strings), as `Versions`
+        + ["go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp.Health"]
         # (cluster-writers, 2026-12-08) `MustSaveDowngradeToBackend`'s `json.Marshal(downgrade)` of a
         # `*version.DowngradeInfo` (the server's), the `Versions` precedent
         + ["go.etcd.io/etcd/server/v3/etcdserver/version.DowngradeInfo"]
@@ -853,6 +859,10 @@ PROJECTS = [
             # (#102 item 8, 2026-12-22) with bodies (client/v3/mirror.toml): the prefix copier etcd_robust's
             # mirror workload runs
             "go.etcd.io/etcd/client/v3/mirror",
+            # Snapshot download and publication (#102 item 2).
+            "go.etcd.io/etcd/client/v3/snapshot",
+            "go.etcd.io/etcd/etcdutl/v3/snapshot",
+            "go.etcd.io/etcd/server/v3/verify",
             # #102 item 1. KV request conversions in the gRPC proxy.
             "go.etcd.io/etcd/server/v3/proxy/grpcproxy",
             # with bodies (client/v3/experimental/recipes.toml): barrier, double barrier, queue,
@@ -2001,7 +2011,7 @@ PROJECTS = [
         rev=None,
         local=os.path.join("examples", "lib", "etcdstart"),
         lean_roots=["github.com/mit-pdos/etcd-grove=", "go.etcd.io/etcd=", "go.etcd.io/raft/v3=",
-                    "go.uber.org=", "google.golang.org=", "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "mime/multipart=", "net=Net"],
+                    "go.uber.org=", "google.golang.org=", "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "mime/multipart=", "crypto/tls=", "net=Net"],
         packages=["."],
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "lib", "etcdstart")],
     ),
@@ -2018,7 +2028,7 @@ PROJECTS = [
         rev=None,
         local=os.path.join("examples", "lib", "cluster3"),
         lean_roots=["github.com/mit-pdos/etcd-grove=", "go.etcd.io/etcd=", "go.etcd.io/raft/v3=",
-                    "go.uber.org=", "google.golang.org=", "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "mime/multipart=", "net=Net"],
+                    "go.uber.org=", "google.golang.org=", "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "mime/multipart=", "crypto/tls=", "net=Net"],
         packages=["."],
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "lib", "cluster3")],
     ),
@@ -2628,7 +2638,9 @@ PROJECTS = [
                     "runtime/trace=",
                     # (k8s 7g) go-cmp, names only, which the driver's copy of Kubernetes'
                     # checker calls (its .toml); `maps` is Perennial's (2026-11-23)
-                    "github.com/google="],
+                    "github.com/google=",
+                    # the codec helpers continueToken's JSON methods call (jsonmodel_roots below)
+                    "models.lab=Net"],
         packages=[
             ".",
             # (k8s 7g, notes/k8s-7g-scope.md §1.1) the driver's copy of Kubernetes' checker
@@ -2737,6 +2749,8 @@ PROJECTS = [
             "k8s.io/apimachinery/pkg/apis/meta/v1",
             "k8s.io/apimachinery/pkg/apis/meta/v1/unstructured",
             "k8s.io/apimachinery/pkg/conversion",
+            # with bodies: `conversion.Equalities`'s embedded field (perennial#759)
+            "k8s.io/apimachinery/third_party/forked/golang/reflect",
             "k8s.io/apimachinery/pkg/fields",
             "k8s.io/apimachinery/pkg/labels",
             "k8s.io/apimachinery/pkg/runtime",
@@ -2839,6 +2853,11 @@ PROJECTS = [
         # (models/encoding/json): the names the main tree's `Code/encoding/json.lean` declares
         # (project k8s-apiserver's, names only) are the model's
         std_models=["encoding/json"],
+        # `EncodeContinue`'s `json.Marshal(&continueToken{...})`: the token with the encoding/json
+        # model's same-package methods (`JSONModel*`, over models.lab/jsoncodec: the part Net/'s
+        # translation, `models.lab=Net`), as the etcd project's records; without them the model is
+        # stuck on this call, which every List with more items than its Limit makes
+        jsonmodel_roots=["k8s.io/apiserver/pkg/storage.continueToken"],
     ),
     Project(
         name="k8s-daemonset",
@@ -3310,6 +3329,45 @@ def go_mod_requires(f):
     return reqs
 
 
+def go_mod_godebug_errors():
+    """What could build a non-empty default of one of net/url's two GODEBUG settings into a verified program of this
+    repository (a project's `local` packages, GO_MOD_PINS's and CLIENT_GO_PINS's modules): a go line below 1.26 in its
+    module's go.mod or go.work (urlstrictcolons changed there, urlmaxqueryparams in 1.24: internal/godebugs/table.go), a godebug
+    line there, a //go:debug line. (Only examples/ has main modules.) internal/godebug's Go model (models/internal/godebug/model.go) reads the
+    $GODEBUG variable only, so it is right only without them. Not checked: build flags (-ldflags=-X)."""
+    errors, mods = [], {os.path.join(ROOT, f) for f in {**GO_MOD_PINS, **CLIENT_GO_PINS}}
+    locals_ = {os.path.join(ROOT, p.local) for p in PROJECTS
+               if p.local and p.local.split(os.sep)[0] == "examples"}
+    for d in locals_:
+        while d != ROOT and not os.path.isfile(os.path.join(d, "go.mod")):
+            d = os.path.dirname(d)
+        if d != ROOT:
+            mods.add(os.path.join(d, "go.mod"))
+    for f in list(mods):
+        d = os.path.dirname(f)
+        while d != ROOT:
+            if os.path.isfile(os.path.join(d, "go.work")):
+                mods.add(os.path.join(d, "go.work"))
+            d = os.path.dirname(d)
+    see = "revisit models/internal/godebug/model.go"
+    for f in sorted(mods):
+        text = open(f, encoding="utf-8").read()
+        rel = os.path.relpath(f, ROOT)
+        m = re.search(r"^\s*go\s+(\d+)\.(\d+)", text, re.M)
+        if not m or (int(m.group(1)), int(m.group(2))) < (1, 26):
+            errors.append(f"{rel}: its go line is below 1.26: {see}")
+        if re.search(r"^\s*godebug\b", text, re.M):
+            errors.append(f"{rel}: a godebug line: {see}")
+    for d in sorted(locals_ | {os.path.dirname(f) for f in mods}):
+        for dp, _, fs in os.walk(d):
+            for n in fs:
+                if n.endswith(".go") and not n.endswith("_test.go"):
+                    g = os.path.join(dp, n)
+                    if re.search(rb"^//go:debug\b", open(g, "rb").read(), re.M):
+                        errors.append(f"{os.path.relpath(g, ROOT)}: a //go:debug line: {see}")
+    return sorted(set(errors))
+
+
 def go_mod_pin_errors():
     """The replaces of GO_MOD_PINS's go.mod files not at their project's pinned revision, and the
     requirements of CLIENT_GO_PINS's that differ from their reference's."""
@@ -3642,6 +3700,12 @@ def jsonmodel_entries(proj, src, env, tmp):
     # stuck, a `select {}`, in `protodesc`'s init, which etcdserverpb's imports reach: the dump of
     # `HashKVRequest` hung); models.lab is still added (model_files_roots)
     denv = module_models_env(dataclasses.replace(proj, module_models=None), src, None, dtmp)
+    # a root of a module in the module cache (k8s.io/apiserver's `continueToken`, project
+    # k8s-apiserver): the dump of an unexported type and goose both take an -overlay of the package,
+    # which go refuses beneath GOMODCACHE: a writable copy of the module in each environment
+    homes = sorted({r.rpartition(".")[0] for r in proj.jsonmodel_roots})
+    writable_module_copies(proj, src, denv, dtmp, homes)
+    writable_module_copies(proj, src, env, tmp, homes)
     try:
         out = jsongen.pkgmodel_files(proj.jsonmodel_roots, src, header, denv, test=False)
     except jsongen.InputError as e:
@@ -3649,7 +3713,10 @@ def jsonmodel_entries(proj, src, env, tmp):
     except jsongen.jsongen_core.JsonRefused as e:
         sys.exit(f"goose.py: {proj.name}: jsongen refused: {e.reasons}")
     rep = {}
-    for home, (pdir, fs) in sorted(out.items()):
+    for home, (_, fs) in sorted(out.items()):
+        # the package's directory in goose's environment (the dump's has its own copy)
+        pdir = subprocess.run(["go", "list", "-f", "{{.Dir}}", home], cwd=src, env=env, check=True,
+                              capture_output=True, text=True).stdout.strip()
         for f, c in fs.items():
             target = os.path.join(pdir, f)
             if os.path.exists(target):
@@ -3670,14 +3737,15 @@ def writable_module_copies(proj, src, env, tmp, paths):
     beneath GOMODCACHE, and the pbmodel methods of a type a project does not translate (raftpb's
     `ConfState`, walpb.Snapshot's field, in project etcd; translated by project raft) or of a module
     it takes from the module cache (genproto's `status.Status`) are still needed to type-check the
-    methods that call them. The copy is the module's files, unchanged: what goose reads of it is the
-    same."""
+    methods that call them; so are the JSONModel methods of a type of such a module (apiserver's
+    `continueToken`, project k8s-apiserver). The copy is the module's files, unchanged: what goose
+    reads of it is the same."""
     cache = subprocess.run(["go", "env", "GOMODCACHE"], cwd=src, env=env, check=True,
                            capture_output=True, text=True).stdout.strip()
     r = subprocess.run(["go", "list", "-f", "{{.Module.Path}} {{.Module.Dir}}"] + paths, cwd=src,
                        env=env, capture_output=True, text=True)
     if r.returncode != 0:
-        sys.exit(f"goose.py: {proj.name}: go list of the pbmodel packages failed:\n{r.stderr}")
+        sys.exit(f"goose.py: {proj.name}: go list of the model files' packages failed:\n{r.stderr}")
     mods = {}
     for line in r.stdout.splitlines():
         m, d = line.split(" ")
@@ -4042,7 +4110,7 @@ def main():
     jobs = max(1, int(os.environ.get("GOOSE_JOBS") or 4))
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as ex:
         ok = list(ex.map(lambda a: translate(a[0], a[1], bindir, rev, a[2], args.check), sources))
-    pin_errors = go_mod_pin_errors()
+    pin_errors = go_mod_pin_errors() + go_mod_godebug_errors()
     for e in pin_errors:
         print("goose.py: " + e, file=sys.stderr)
     if not all(ok) or (args.check and pin_errors):

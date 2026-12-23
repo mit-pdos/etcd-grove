@@ -37,6 +37,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryCap
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DeploymentClass
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Shares
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.HealthRevStore
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.MembersStart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NsStart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.ClusterStartClock
@@ -143,9 +144,18 @@ theorem changesPut_boot (σ : KVState) (h : σ.changes = [[]]) : ChangesPut σ :
     rfl
   exact fun i hi => Or.inl (hl _ h i hi)
 
-/-- The shared KV's disciplines (F5): compact's (`cwOk`) at `cw/`, none elsewhere. -/
+/-- The shared KV's disciplines (F5): compact's (`cwOk`) at `cw/`, naming's (`nmChOk`) at `nm/svc/`, none elsewhere. -/
 def pfxOk (p : GoString) : mvcc.Change → Prop :=
-  if p = compactPfx then cwOk else fun _ => True
+  if p = compactPfx then cwOk else if p = nmDir then nmChOk else fun _ => True
+
+/-- **The boot state has no store and no compaction** (naming's start, `nmStart`). -/
+theorem bootSt_nmStart (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w64) (bl : List EntryM)
+    (hb : srvBootLogOk ps bl) : nmStart (kvModelSt γk (bootEntries bl)) := by
+  have h : kvModel γk (bootEntries bl) = [[], []] := by
+    rw [kvModel_bootE _ ps bl hb, hlog]
+  unfold kvModelSt
+  rw [h]
+  exact ⟨rfl, (kvs_storeOf _ (mvcc.stateAt_sorted _ 0)).trans rfl, fun cs hcs => by simpa using (show cs ∈ [[]] from hcs)⟩
 
 end pure
 
@@ -159,11 +169,11 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] [go_etcd_i
 variable [github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [ρ : RemoteGS]
 
-/-- **Orchestrator `j`'s share**: its workload's `wlShare` at the members' client addresses and its client
+/-- **Orchestrator `j`'s share**: its workload's `wlShareH` at the members' client and health addresses and its client
 machines (`orchShareF d (W64 j)` for `j < 2 ^ 63`). -/
 def orchAt (d : Deployment) (j : Nat) : IProp GF :=
   match d.workloads[j]?, d.nodes[j]? with
-  | some w, some ns => wlShare (Gg := Gg) w (d.members.map Member.client) ns
+  | some w, some ns => wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health) ns
   | _, _ => iprop(True)
 
 /-- **Client machine `n`'s share**: its `wlNodeShare` at its index `c` in its workload, its address, and the
@@ -183,7 +193,8 @@ def startShares (d : Deployment) (boot : List LogEntry) (i : Nat) : IProp GF :=
 
 theorem orchAt_eq {d : Deployment} {j : Nat} {w : Workload} {ns : List GoString}
     (hw : d.workloads[j]? = some w) (hns : d.nodes[j]? = some ns) :
-    orchAt (Gg := Gg) d j = wlShare (Gg := Gg) w (d.members.map Member.client) ns := by
+    orchAt (Gg := Gg) d j =
+      wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health) ns := by
   unfold orchAt; rw [hw, hns]
 
 theorem nodeAt_eq {d : Deployment} {n : Nat} {w : Workload} {c : Nat} {a : GoString}
@@ -232,7 +243,7 @@ theorem startShares_node {d : Deployment} {boot : List LogEntry} (n : Nat) :
 theorem startShares_orch' {d : Deployment} (Hd : d.WellFormed) {boot : List LogEntry} {j : Nat} {w : Workload}
     (hw : d.workloads[j]? = some w) : ∃ ns, d.nodes[j]? = some ns ∧
       startShares (Gg := Gg) d boot (d.members.length + j) =
-        wlShare (Gg := Gg) w (d.members.map Member.client) ns := by
+        wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health) ns := by
   have hj : j < d.workloads.length := (List.getElem?_eq_some_iff.1 hw).1
   have hjn : j < d.nodes.length := by rw [wellFormed_nodes_length Hd]; exact hj
   refine ⟨d.nodes[j], List.getElem?_eq_getElem hjn, ?_⟩
@@ -395,19 +406,22 @@ theorem budUnits_one [ρ : RemoteGS] (a : GoString) : budUnits (Gg := Gg) a 1 �
 
 /-- **The watch (or cache) workload's start** (§24.3, §29.4): the KV half whole at a state with no change after
 the boot's, the writers' slot map with one call per writer machine, and every writer machine's address set to the
-writer service at the view: the orchestrator's `watchShare writersShare eps ns`, every writer address's `svcAddr`. -/
+writer service at the view: the health workload's read update, the orchestrator's `watchShare writersShare eps ns`, every writer address's `svcAddr`. -/
 theorem watch_start (Γ : DistView) (σ₀ : KVState) (hσ : σ₀.changes = [[]]) (hauth : Γ.auth = false)
     (eps ns : List GoString) (hnd : ns.Nodup) :
     ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ ns, addrUnset (Gg := Gg) a) -∗ membersAt (Gg := Gg) eps Γ -∗
       etcdKV (GF := GF) Γ.kv σ₀ ={⊤}=∗
-      ∃ ρ : RemoteGS, watchShare (Gg := Gg) (writersShare (Gg := Gg) (ρ := ρ)) eps ns ∗
+      ∃ ρ : RemoteGS, healthRevUpd Γ.kv ∗ watchShare (Gg := Gg) (writersShare (Gg := Gg) (ρ := ρ)) eps ns ∗
         [∗list] a ∈ ns, svcAddr (Gg := Gg) (ρ := ρ) (writerSvcG (Gg := Gg) Γ) a := by
   iintro #Hreg Hs #Hm Hkv
   imod mapCtx_alloc (Gg := Gg) (I := WN × List etcdstart.wkv) ⊤ ns 1 hnd with ⟨%ρ, -, #Hmc, Hu⟩
   imod addrs_set_proto (Gg := Gg) ⊤ (fun a => reqP (Gg := Gg) (ρ := ρ) (writerSvcG (Gg := Gg) Γ) a)
       (fun _ => repP (Gg := Gg) (ρ := ρ) (writerSvcG (Gg := Gg) Γ)) ns $$ Hreg Hs with #Ha
+  imod (kvHalfAt_alloc Γ.kv σ₀ ⊤) $$ Hkv with ⟨%γs, #Hhalf, Hkv⟩
   imodintro
   iexists ρ
+  isplitr
+  · iapply healthRevUpd_of_half Γ.kv γs; iexact Hhalf
   isplitl [Hkv Hu]
   · iunfold watchShare
     iexists Γ, σ₀
@@ -417,7 +431,8 @@ theorem watch_start (Γ : DistView) (σ₀ : KVState) (hσ : σ₀.changes = [[]
     · ipureintro; exact hauth
     isplitr
     · iexact Hm
-    iframe Hkv
+    isplitl [Hkv]
+    · iexists γs; iframe Hhalf Hkv
     iunfold writersShare
     isplitr
     · iexact Hmc
@@ -441,7 +456,7 @@ theorem cache_start (Γ : DistView) (hauth : Γ.auth = false) (σ₀ : KVState)
     (hnd : ns.Nodup) (hrb : receiptBound GF ≤ 2 ^ 63) :
     ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ ns, addrUnset (Gg := Gg) a) -∗ membersAt (Gg := Gg) eps Γ -∗
       etcdKV (GF := GF) Γ.kv σ₀ ={⊤}=∗
-      ∃ (ρ : RemoteGS) (γc : GName), cacheShare (Gg := Gg) (ρ := ρ) eps ns nops ∗
+      ∃ (ρ : RemoteGS) (γc : GName), healthRevUpd Γ.kv ∗ cacheShare (Gg := Gg) (ρ := ρ) eps ns nops ∗
         [∗list] a ∈ ns,
           remoteAddr (Gg := Gg) (ρ := ρ) (kvRG (GF := GF) cacheG (kvSysT (Gg := Gg) Γ.kv (cacheT γc)) kvEop) a := by
   obtain ⟨hch, hbf, hgst, hl0⟩ := hσ
@@ -478,6 +493,8 @@ theorem cache_start (Γ : DistView) (hauth : Γ.auth = false) (σ₀ : KVState)
       ns $$ Hreg Hs with #Ha
   imodintro
   iexists ρ, γc
+  isplitr
+  · iapply healthRevUpd_of_pendCtxH γkm γ; iexact Hp
   isplitl [Hl Ht Hu]
   · iunfold cacheShare
     iexists Γ, γkm, γ
@@ -504,11 +521,14 @@ theorem cache_start (Γ : DistView) (hauth : Γ.auth = false) (σ₀ : KVState)
   · unfold remoteAddr svcAddr; iexact Ha
 
 /-- **The shared KV's resources at a kind** (class P): putget's `kvPfxShare pg/` (kind 4), durable's
-`kvPfxShare du/` (kind 10), compact's `compactShare` once the cluster's retention is `1` (kind 3). -/
+`kvPfxShare du/` (kind 10), compact's `compactShare` once the cluster's retention is `1` (kind 3), mirror's `mirrorShare`
+(kind 16), naming's `namingShare` (kind 15). -/
 def pRes [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) (k : w64) : IProp GF :=
   if k = W64 4 then kvPfxShare (Gg := Gg) putgetPfx eps
   else if k = W64 10 then kvPfxShare (Gg := Gg) durablePfx eps
   else if k = W64 3 then iprop(⌜Γ.kv.cret = 1⌝ -∗ compactShare (Gg := Gg) eps)
+  else if k = W64 16 then mirrorShare (Gg := Gg) eps
+  else if k = W64 15 then namingShare (Gg := Gg) eps
   else iprop(True)
 
 theorem pRes_4 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
@@ -523,24 +543,42 @@ theorem pRes_3 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
     pRes (Gg := Gg) eps Γ (W64 3) = iprop(⌜Γ.kv.cret = 1⌝ -∗ compactShare (Gg := Gg) eps) := by
   unfold pRes; rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
 
+theorem pRes_16 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
+    pRes (Gg := Gg) eps Γ (W64 16) = mirrorShare (Gg := Gg) eps := by
+  unfold pRes; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
+
+theorem pRes_15 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
+    pRes (Gg := Gg) eps Γ (W64 15) = namingShare (Gg := Gg) eps := by
+  unfold pRes
+  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
+
 /-- **The shared KV's start** (class P; §23.4, §26.4): from the KV half at a state with no key-value and no
-change, `kvPfx_alloc` over `pg/`, `du/`, `cw/` (compact's discipline `cwOk`), and the members' facts and the KV
-invariant for compact: the resources of the kinds 4, 10, 3 (`pRes`). -/
+change, `kvPfx_allocV` over `pg/`, `du/`, `cw/` (compact's discipline `cwOk`), `mi/` and, with its history, `nm/svc/`
+(naming's `nmChOk`), and the members' facts and the KV invariant for compact and naming: the resources of the kinds
+4, 10, 3, 16, 15 (`pRes`). -/
 theorem pfx_start [ρ : RemoteGS] (Γ : DistView) (σ₀ : KVState) (h0 : σ₀.kvs = []) (hc0 : σ₀.changes = [[]])
-    (hrev : 1 ≤ σ₀.rev) (γr : ServerRaftNames) (hauth : Γ.auth = false) (eps : List GoString) :
+    (hrev : 1 ≤ σ₀.rev) (hnm : nmStart σ₀) (γr : ServerRaftNames) (hauth : Γ.auth = false) (eps : List GoString) :
     ⊢ membersAt (Gg := Gg) eps Γ -∗ kvInv (GF := GF) γr Γ.kv -∗ etcdKV (GF := GF) Γ.kv σ₀ ={⊤}=∗
-      [∗list] k ∈ [W64 4, W64 10, W64 3], pRes (Gg := Gg) eps Γ k := by
+      healthRevUpd Γ.kv ∗
+      [∗list] k ∈ [W64 4, W64 10, W64 3, W64 16, W64 15], pRes (Gg := Gg) eps Γ k := by
   iintro #Hm #Hi Hkv
-  imod (kvPfx_alloc (GF := GF) Γ.kv σ₀ h0 (fun cs h => by rw [hc0] at h; simpa using h)
-      [go!"pg/", go!"du/", go!"cw/"] pfxs_apart pfxOk ⊤) $$ Hkv with ⟨%γh, %γs, %hl, -, H⟩
-  rcases γs with _ | ⟨g1, _ | ⟨g2, _ | ⟨g3, _ | ⟨g4, γs⟩⟩⟩⟩ <;> try (simp at hl; done)
+  imod (kvPfx_allocV (GF := GF) Γ.kv σ₀ h0 (fun cs h => by rw [hc0] at h; simpa using h)
+      [go!"pg/", go!"du/", go!"cw/", go!"mi/"] [go!"nm/svc/"] pfxs_apart pfxOk ⊤) $$ Hkv
+    with ⟨%γh, %γs, %γs', %hl2, #Hlb, H, H'⟩
+  obtain ⟨hl, hl'⟩ := hl2
+  rcases γs with _ | ⟨g1, _ | ⟨g2, _ | ⟨g3, _ | ⟨g4, _ | ⟨g5, γs⟩⟩⟩⟩⟩ <;> try (simp at hl; done)
+  rcases γs' with _ | ⟨g5, _ | ⟨g6, γs'⟩⟩ <;> try (simp at hl'; done)
   simp only [List.zip_cons_cons, List.zip_nil_right]
+  icases BigSepL.bigSepL_cons.1 $$ H' with ⟨⟨#H5, G5⟩, -⟩
   icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H1, G1⟩, H⟩
   icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H2, G2⟩, H⟩
-  icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H3, G3⟩, -⟩
-  have hok : ∀ p, p ≠ compactPfx → ∀ c, pfxOk p c := fun p hp c => by
-    unfold pfxOk; rw [if_neg hp]; trivial
+  icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H3, G3⟩, H⟩
+  icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H4, G4⟩, -⟩
+  have hok : ∀ p, p ≠ compactPfx → p ≠ nmDir → ∀ c, pfxOk p c := fun p hp hp' c => by
+    unfold pfxOk; rw [if_neg hp, if_neg hp']; trivial
   imodintro
+  isplitr
+  · iapply healthRevUpd_of_pfx Γ.kv go!"pg/" g1 _ γh σ₀; iexact H1
   iapply BigSepL.bigSepL_cons.2
   isplitl [G1]
   · rw [pRes_4]
@@ -551,7 +589,7 @@ theorem pfx_start [ρ : RemoteGS] (Γ : DistView) (σ₀ : KVState) (h0 : σ₀.
     isplitr
     · iexact Hm
     isplitr
-    · iapply (kvPfx_of_H (GF := GF) Γ.kv go!"pg/" g1 _ γh σ₀ (hok go!"pg/" (by decide))) $$ H1
+    · iapply (kvPfx_of_H (GF := GF) Γ.kv go!"pg/" g1 _ γh σ₀ (hok go!"pg/" (by decide) (by decide))) $$ H1
     · iexact G1
   iapply BigSepL.bigSepL_cons.2
   isplitl [G2]
@@ -563,7 +601,7 @@ theorem pfx_start [ρ : RemoteGS] (Γ : DistView) (σ₀ : KVState) (h0 : σ₀.
     isplitr
     · iexact Hm
     isplitr
-    · iapply (kvPfx_of_H (GF := GF) Γ.kv go!"du/" g2 _ γh σ₀ (hok go!"du/" (by decide))) $$ H2
+    · iapply (kvPfx_of_H (GF := GF) Γ.kv go!"du/" g2 _ γh σ₀ (hok go!"du/" (by decide) (by decide))) $$ H2
     · iexact G2
   iapply BigSepL.bigSepL_cons.2
   isplitl [G3]
@@ -582,6 +620,37 @@ theorem pfx_start [ρ : RemoteGS] (Γ : DistView) (σ₀ : KVState) (h0 : σ₀.
       unfold pfxOk
       rw [if_pos rfl]
     · iexact G3
+  iapply BigSepL.bigSepL_cons.2
+  isplitl [G4]
+  · rw [pRes_16]
+    iunfold mirrorShare
+    iexists Γ, g4, γh, σ₀
+    isplitr
+    · ipureintro; exact ⟨hauth, hrev⟩
+    isplitr
+    · iexact Hm
+    isplitr
+    · iExactEq H4
+      rw [show pfxOk go!"mi/" = fun _ => True from (if_neg (by decide)).trans (if_neg (by decide))]
+    · iexact G4
+  iapply BigSepL.bigSepL_cons.2
+  isplitl [G5]
+  · rw [pRes_15]
+    iunfold namingShare
+    iexists Γ, γr, g5, γh, σ₀
+    isplitr
+    · ipureintro; exact ⟨hauth, hnm⟩
+    isplitr
+    · iexact Hm
+    isplitr
+    · iexact Hi
+    isplitr
+    · iExactEq H5
+      rw [show pfxOk go!"nm/svc/" = nmChOk from (if_neg (by decide)).trans (if_pos (by decide))]
+      rfl
+    isplitr
+    · iapply (monoListLbOwn_le _ (List.nil_prefix)) $$ Hlb
+    · iexact G5
   iapply BigSepL.bigSepL_nil.2
   iempintro
 
@@ -626,6 +695,15 @@ def maintCalls (d : Deployment) : IProp GF :=
 instance maintCalls_persistent (d : Deployment) : Persistent (maintCalls (Gg := Gg) d) := by
   unfold maintCalls; infer_instance
 
+/-- **What the health workload (kind 17) needs of the members' addresses**, at the KV `γk` (persistent; vacuous without
+it): every member's client endpoint and health address at one floor. -/
+def healthCalls (d : Deployment) (γk : KVNames) : IProp GF :=
+  iprop(□ (⌜∃ w ∈ d.workloads, w.kind = W64 17⌝ →
+    [∗list] ep;hep ∈ d.members.map Member.client;d.members.map Member.health, healthPeer (Gg := Gg) γk ep hep))
+
+instance healthCalls_persistent (d : Deployment) (γk : KVNames) : Persistent (healthCalls (Gg := Gg) d γk) := by
+  unfold healthCalls; infer_instance
+
 /-- **The stable machines' part of the full start** (`etcd_start` after `clusterStartDC`, for any members' part:
 also the crash start's, `etcdBootCOff_holds`): for a well-formed deployment with auth off at the bootstrap log
 `boot`, from the registry, the cluster's names `c` with `clusterStartDC`'s facts at lease mode `lmOf d` and the
@@ -640,6 +718,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       membersAt (Gg := Gg) (d.members.map Member.client) c.view -∗
       ([∗list] ep ∈ d.members.map Member.client, leaseMember (Gg := Gg) c.view ep) -∗
       maintCalls (Gg := Gg) d -∗
+      healthCalls (Gg := Gg) d c.γk -∗
       ([∗list] a ∈ d.nodes.flatten, addrUnset (Gg := Gg) a) ={⊤}=∗
       ∃ ρ : RemoteGS,
         ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
@@ -653,9 +732,10 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
   have hfnd : d.nodes.flatten.Nodup := (List.nodup_append.1 hnd).2.1
   let eps := d.members.map Member.client
   let ρ0 : RemoteGS := ⟨0, fun _ => none, fun _ _ => 0⟩
-  iintro #Hreg #Hcf Hetcd #Hmem #Hlm #Hmaint Hn
+  iintro #Hreg #Hcf Hetcd #Hmem #Hlm #Hmaint #Hhealth Hn
   obtain ⟨hlog, hlm, hcret, hinj⟩ := Hc
   obtain ⟨hkvs, hch, hrev⟩ := bootSt_facts c.γk hlog (distPs d) _ hbl
+  have hnm := bootSt_nmStart c.γk hlog (distPs d) _ hbl
   ihave #Hkvi := kvInv_of_clusterFacts (G := Gg) c $$ Hcf
   -- the lease workloads' arm, in every class
   have hlease : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w →
@@ -665,7 +745,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         startShares (Gg := Gg) d boot (d.members.length + j) := by
     intro ρ j w hj hk
     obtain ⟨ns, -, he⟩ := startShares_orch' (Gg := Gg) Hd (boot := boot) hj
-    rw [he]
+    rw [he, wlShareH_ne (by rcases hk with h | h | h <;> rw [h] <;> decide)]
     exact lease_arm c.view hk
       (fun h8 => by show c.γk.lm = _; rw [hlm]; exact lmOf_catchup Hd ⟨w, List.mem_of_getElem? hj, h8⟩)
       (fun h9 => by show c.γk.lm = _; rw [hlm]; exact lmOf_expiry ⟨w, List.mem_of_getElem? hj, h9⟩)
@@ -682,28 +762,44 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     · imodintro
       iintro %h
       rcases h with h | h <;> (rw [hk] at h; exact absurd h (by decide))
-  let reads := iprop(maintCalls (Gg := Gg) d ∗
+  -- what the workloads beside a class's writers read with; its health update comes from each class's invariant of the
+  -- clients' KV half
+  let reads := iprop((maintCalls (Gg := Gg) d ∗ healthCalls (Gg := Gg) d c.γk ∗ healthRevUpd c.γk) ∗
     [∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a)
-  ihave #Hreads : reads $$ []
-  · unfold reads; iframe Hmaint Hlm
+  ihave #Hreads : iprop(□ (healthRevUpd c.γk -∗ reads)) $$ []
+  · unfold reads; iintro !> #Hru; iframe Hmaint Hhealth Hru Hlm
   have hmaint : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w → (w.kind = W64 11 ∨ w.kind = W64 14) →
       reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
     intro ρ j w hj hk
     obtain ⟨ns, -, he⟩ := startShares_orch' (Gg := Gg) Hd (boot := boot) hj
-    rw [he, wlShare_maint hk]
+    rw [he, wlShareH_ne (by rcases hk with h | h <;> rw [h] <;> decide), wlShare_maint hk]
     unfold reads maintCalls
-    iintro ⟨#Hm, -⟩
+    iintro ⟨⟨#Hm, -⟩, -⟩
     iapply Hm
     ipureintro; exact ⟨w, List.mem_of_getElem? hj, hk⟩
-  have hread : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w →
-      (w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14) →
+  -- (#102 item 9) the health workload (kind 17)
+  have hhealth : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w → w.kind = W64 17 →
       reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
     intro ρ j w hj hk
-    rcases hk with hk | hk
+    obtain ⟨ns, -, he⟩ := startShares_orch' (Gg := Gg) Hd (boot := boot) hj
+    rw [he, wlShareH_health hk]
+    unfold reads healthCalls healthShare
+    iintro ⟨⟨-, #Hh, #Hru⟩, -⟩
+    iexists c.γk
+    iframe Hru
+    iapply Hh
+    ipureintro; exact ⟨w, List.mem_of_getElem? hj, hk⟩
+  have hread : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w →
+      (w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17) →
+      reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
+    intro ρ j w hj hk
+    rcases hk with hk | hk | hk | hk
     · unfold reads
       iintro ⟨-, H⟩
       iapply hlease7 j w hj hk $$ H
-    · exact hmaint j w hj hk
+    · exact hmaint j w hj (Or.inl hk)
+    · exact hmaint j w hj (Or.inr hk)
+    · exact hhealth j w hj hk
   rcases class_authOff Hd ha with ⟨hw0, hn0⟩ | ⟨-, hls, hn0⟩ |
       ⟨j, s, ns, hj, hns, hsk, hoth, hnoth, hsb, hlmn⟩ | ⟨-, hpk, hn0, hlmn⟩
   · -- E: the members only
@@ -718,6 +814,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     -- updates are the granting workloads' lease right
     have hnl : d.nodeList = [] := nodeList_nil hn0
     imod (kvHalfInv_allocG c.γk _ ⊤) $$ Hetcd with #Hci
+    ihave #Hru := healthRevUpd_of_halfInv c.γk $$ Hci
     ihave #HKR : kvLeaseRight c.view.kv $$ []
     · rw [show c.view.kv = c.γk from rfl]
       iapply kvLeaseRight_of_inv; iexact Hci
@@ -728,8 +825,11 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       by_cases hm : x.kind = W64 11 ∨ x.kind = W64 14
       · iintro ⟨H, -⟩
         iapply hmaint (ρ := ρ0) k x hx hm $$ H
+      by_cases hh : x.kind = W64 17
+      · iintro ⟨H, -⟩
+        iapply hhealth (ρ := ρ0) k x hx hh $$ H
       have hk := hls x (List.mem_of_getElem? hx)
-      refine .trans ?_ (hlease (ρ := ρ0) k x hx (by rcases hk with h | h | h | h | h; exact Or.inl h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr h); exact absurd (Or.inl h) hm; exact absurd (Or.inr h) hm))
+      refine .trans ?_ (hlease (ρ := ρ0) k x hx (by rcases hk with h | h | h | h | h | h; exact Or.inl h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr h); exact absurd (Or.inl h) hm; exact absurd (Or.inr h) hm; exact absurd h hh))
       unfold reads
       iintro ⟨⟨-, #H⟩, #HR⟩
       isplitl []
@@ -748,7 +848,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         (fun k x hx _ => hleaseR k x hx))
       isplitl []
       · isplitl []
-        · iexact Hreads
+        · iapply Hreads; iexact Hru
         · iexact HKR
       · iapply BigSepL.bigSepL_nil.2; iempintro
     · iapply BigSepL.bigSepL_nil.2; iempintro
@@ -763,7 +863,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         rw [hj] at hx
         exact ⟨rfl, (Option.some.inj hx).symm⟩
       · have h7 := hoth k x hx hkj
-        rcases h7 with h7 | h7 | h7 <;> rw [h7] at hk <;>
+        rcases h7 with h7 | h7 | h7 | h7 <;> rw [h7] at hk <;>
           rcases hsk with h | h | h <;> rw [h] at hk <;> exact absurd hk (by decide)
     -- the orchestrators: the sole writer's share to `j`, the lease shares to the others
     have hS1 : ∀ [ρ : RemoteGS] (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [s.kind] →
@@ -773,7 +873,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       obtain ⟨ns', hns', he⟩ := startShares_orch' (Gg := Gg) Hd (boot := boot) hx
       rw [hns] at hns'
       cases hns'
-      rw [he]
+      rw [he, wlShareH_ne (by rcases hsk with h | h | h <;> rw [h] <;> decide)]
     have hS2 : ∀ [ρ : RemoteGS] (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [s.kind] →
         reads ⊢
           startShares (Gg := Gg) d boot (d.members.length + k) := by
@@ -791,6 +891,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       imod (kv_startS (Gg := Gg) (kvSysNs (Gg := Gg) c.γk γr gstOfNs) ns s.ops hnsnd
           ⟨by omega, hsb.1, hsb.2.2.1, hsb.2.2.2.2 hk0⟩) $$ Hreg Hn Hsys
         with ⟨%ρ, Ho, #Ha⟩
+      icases (persistent_entails_right (healthRevUpd_of_kvOrch (Gg := Gg) (ρ := ρ) c.γk γr ns s.ops)) $$ Ho with ⟨#Hru, Ho⟩
       imodintro
       iexists ρ
       isplitl [Ho]
@@ -798,7 +899,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
           (reads) d.workloads [s.kind] _
           (by simp) hknd (hS1 (ρ := ρ)) (hS2 (ρ := ρ)))
         isplitl []
-        · iexact Hreads
+        · iapply Hreads; iexact Hru
         iapply BigSepL.bigSepL_singleton.2
         rw [wlShare_kv hk0]
         iunfold kvOrchPreNs
@@ -833,7 +934,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       · -- watch: the KV half whole, the writers' service
         have hws := watch_start (Gg := Gg) c.view _ hch rfl eps ns hnsnd
         rw [show c.view.kv = c.γk from rfl] at hws
-        imod hws $$ Hreg Hn Hmem Hetcd with ⟨%ρ, Hw, #Ha⟩
+        imod hws $$ Hreg Hn Hmem Hetcd with ⟨%ρ, #Hru, Hw, #Ha⟩
         imodintro
         iexists ρ
         isplitl [Hw]
@@ -841,7 +942,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
             (reads) d.workloads [s.kind] _
             (by simp) hknd (hS1 (ρ := ρ)) (hS2 (ρ := ρ)))
           isplitl []
-          · iexact Hreads
+          · iapply Hreads; iexact Hru
           iapply BigSepL.bigSepL_singleton.2
           rw [wlShare_watch hk1]
           iexact Hw
@@ -869,7 +970,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         have hcs := cache_start (Gg := Gg) c.view rfl _ ⟨hch, hbf, hgst, hl0⟩ eps ns s.ops hnsnd
           (by omega)
         rw [show c.view.kv = c.γk from rfl] at hcs
-        imod hcs $$ Hreg Hn Hmem Hetcd with ⟨%ρ, %γc, Ho, #Ha⟩
+        imod hcs $$ Hreg Hn Hmem Hetcd with ⟨%ρ, %γc, #Hru, Ho, #Ha⟩
         imodintro
         iexists ρ
         isplitl [Ho]
@@ -877,7 +978,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
             (reads) d.workloads [s.kind] _
             (by simp) hknd (hS1 (ρ := ρ)) (hS2 (ρ := ρ)))
           isplitl []
-          · iexact Hreads
+          · iapply Hreads; iexact Hru
           iapply BigSepL.bigSepL_singleton.2
           rw [wlShare_cache hk2]
           iexact Ho
@@ -905,18 +1006,18 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
           · iexact Hmem
           · iexact Ha
   · -- P: putget, durable and compact share the KV
-    have hps := pfx_start (Gg := Gg) (ρ := ρ0) c.view _ hkvs hch (by omega) ⟨c.γ, [], W64 0⟩ rfl eps
+    have hps := pfx_start (Gg := Gg) (ρ := ρ0) c.view _ hkvs hch (by omega) hnm ⟨c.γ, [], W64 0⟩ rfl eps
     rw [show c.view.kv = c.γk from rfl] at hps
     imod hps $$ Hmem Hkvi Hetcd
-      with HP
-    have hP1 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [W64 4, W64 10, W64 3] →
+      with ⟨#Hru, HP⟩
+    have hP1 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [W64 4, W64 10, W64 3, W64 16, W64 15] →
         pRes (Gg := Gg) (ρ := ρ0) eps c.view x.kind ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx hk
       obtain ⟨ns', -, he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ0) Hd (boot := boot) hx
-      rw [he]
       simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hk
-      rcases hk with h | h | h
+      rw [he, wlShareH_ne (by rcases hk with h | h | h | h | h <;> rw [h] <;> decide)]
+      rcases hk with h | h | h | h | h
       · rw [h, pRes_4, wlShare_putget h]
       · rw [h, pRes_10, wlShare_durable h]
       · rw [h, pRes_3, wlShare_compact h]
@@ -925,32 +1026,39 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         ipureintro
         show c.γk.cret = 1
         rw [hcret, cretOf_compact ⟨x, List.mem_of_getElem? hx, h⟩]
-    have hP2 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [W64 4, W64 10, W64 3] →
+      · rw [h, pRes_16, wlShare_mirror h]
+      · rw [h, pRes_15, wlShare_naming h]
+    have hP2 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [W64 4, W64 10, W64 3, W64 16, W64 15] →
         reads ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx hk
-      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h | h
+      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h | h | h | h | h
       · exact absurd (by rw [h]; decide) hk
       · exact absurd (by rw [h]; decide) hk
       · exact hread (ρ := ρ0) k x hx (Or.inl h)
       · exact absurd (by rw [h]; decide) hk
+      · exact absurd (by rw [h]; decide) hk
+      · exact absurd (by rw [h]; decide) hk
       · exact hmaint (ρ := ρ0) k x hx (Or.inl h)
       · exact hmaint (ρ := ρ0) k x hx (Or.inr h)
+      · exact hhealth (ρ := ρ0) k x hx h
     imodintro
     iexists ρ0
     rw [nodeList_nil hn0]
     isplitl [HP]
     · iapply (distribute (·.kind) (pRes (Gg := Gg) (ρ := ρ0) eps c.view)
-        (reads) d.workloads [W64 4, W64 10, W64 3] _
+        (reads) d.workloads [W64 4, W64 10, W64 3, W64 16, W64 15] _
         (by decide) hknd hP1 hP2)
       isplitl []
-      · iexact Hreads
+      · iapply Hreads; iexact Hru
       · iexact HP
     · iapply BigSepL.bigSepL_nil.2; iempintro
 
 /-- The original service table suffices when no orchestrator invokes Maintenance (nor moves the leader: #101
-item 10's `moveLeader` calls the Maintenance table's `Status` and `MoveLeader`). -/
-def Deployment.NoMaint (d : Deployment) : Prop := ¬ ∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14
+item 10's `moveLeader` calls the Maintenance table's `Status` and `MoveLeader`), nor asks the members' health endpoints
+(#102 item 9: kind 17 needs every member's `Range` at its floor, the Maintenance start's). -/
+def Deployment.NoMaint (d : Deployment) : Prop :=
+  ¬ ∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17
 
 theorem etcd_start_stable_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
@@ -977,8 +1085,14 @@ theorem etcd_start_stable_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.
   ihave #Hm0 : maintCalls (Gg := Gg) d $$ []
   · iunfold maintCalls
     iintro !> %hw
-    exact absurd hw hlegacy
-  iapply (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hmem Hlm Hm0 Hn
+    obtain ⟨w, hm, hk⟩ := hw
+    exact absurd ⟨w, hm, hk.imp_right Or.inl⟩ hlegacy
+  ihave #Hh0 : healthCalls (Gg := Gg) d c.γk $$ []
+  · iunfold healthCalls
+    iintro !> %hw
+    obtain ⟨w, hm, hk⟩ := hw
+    exact absurd ⟨w, hm, Or.inr (Or.inr hk)⟩ hlegacy
+  iapply (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hmem Hlm Hm0 Hh0 Hn
 
 -- (#90 pg26, S7a) the start allocates the clock tie's mirror (`clusterStartDC_tie`: the lease mode is revocable)
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in

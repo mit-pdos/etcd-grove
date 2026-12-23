@@ -281,7 +281,7 @@ noncomputable def Conflict.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoLoad Key.ty))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"K"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "gamma"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus Key.ty))) (Pair (App (Val (GoInstruction (GoLoad Key.ty))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"K"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "gamma")))) (App (Val (GoInstruction (Convert go.uint64 Key.ty))) (Let "$a0" (App (Val (GoInstruction (GoLoad Value.ty))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"V"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "gamma"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"Uint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"Uint64"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0"))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Key.ty))) (Pair (Var "ub") (Var "$r0")))))))
   (App (Val doExecute)
@@ -290,7 +290,7 @@ noncomputable def Conflict.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Key.ty))) (Pair (Var "key") (Var "$r0"))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals Operation.ty))) (Pair (App (Val (GoInstruction (GoLoad Operation.ty))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"Op"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "delta")))) (Val SCAN))))
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus Key.ty))) (Pair (App (Val (GoInstruction (GoLoad Key.ty))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"K"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "delta")))) (App (Val (GoInstruction (Convert go.uint64 Key.ty))) (Let "$a0" (App (Val (GoInstruction (GoLoad Value.ty))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"V"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "delta"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"Uint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"Uint64"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0"))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Key.ty))) (Pair (Var "ub") (Var "$r0")))))
   (App (Val doExecute)
@@ -434,7 +434,7 @@ noncomputable def Command.Execute.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "found" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Value.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType Value.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Value.ty))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"V"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"Uint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"Uint64"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0")))
   (Let "count" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.emirpasic.gods.maps.treemap.Map.ty) go!"Iterator"))) (Let "$a0" (Lam "index"
@@ -575,7 +575,7 @@ noncomputable def Command.String.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "ret") (Var "$r0")))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals Operation.ty))) (Pair (App (Val (GoInstruction (GoLoad Operation.ty))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"Op"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "t")))) (Val SCAN))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Value.ty))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"V"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "t"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"Uint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"Uint64"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0")))
   (Let "count" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"SCAN( ")) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Key.ty) go!"String"))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"K"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "t")))) (Val #())))) (Val #(go!" , ")))) (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert go.uint64 go.any))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "count")))
@@ -761,7 +761,7 @@ noncomputable def Key.Marshal.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "bs"))
   (Let "$a1" (App (Val (GoInstruction (Convert Key.ty go.uint64))) (App (Val (GoInstruction (GoLoad Key.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Key.ty)))) (Var "t"))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"PutUint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"PutUint64"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "bs") (Var "$r0"))))))))))
   (Val #()))))
@@ -779,7 +779,7 @@ noncomputable def Key.Unmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.uint64 Key.ty))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "bs"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"Uint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"Uint64"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -834,7 +834,7 @@ noncomputable def Value.Marshal.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "bs"))
   (Let "$a1" (Val #(W16 0))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"PutUint16"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"PutUint16"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0")) (Var "$a1"))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
@@ -847,7 +847,7 @@ noncomputable def Value.Marshal.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "bs"))
   (Let "$a1" (App (Val (GoInstruction (Convert go.int go.uint16))) (Let "$a0" (App (Val (GoInstruction (GoLoad Value.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Value.ty)))) (Var "t")))
   (App (App (Val (GoInstruction (FuncResolve go.len [Value.ty]))) (Val #())) (Var "$a0"))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"PutUint16"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0")) (Var "$a1")))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"PutUint16"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0")) (Var "$a1")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "bs") (Var "$r0"))))))))))
   (Val #()))))
@@ -865,7 +865,7 @@ noncomputable def Value.Unmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "bs"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.littleEndian.ty) go!"Uint16"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #()))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.encoding.binary.littleEndian.ty go!"Uint16"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.encoding.binary.littleEndian.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.LittleEndian))) (Val #())))) (Var "$a0")))
   (Let "len" (App (Val (GoInstruction (GoAlloc go.uint16))) (App (Val (GoInstruction (GoZeroVal go.uint16))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (App (Val (GoInstruction (Convert go.uint16 go.int))) (App (Val (GoInstruction (GoLoad go.uint16))) (Var "len"))))

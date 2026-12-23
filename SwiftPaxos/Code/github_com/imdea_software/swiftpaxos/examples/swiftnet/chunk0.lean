@@ -23,6 +23,7 @@ public import SwiftPaxos.Code.github_com.imdea_software.swiftpaxos.client
 public import SwiftPaxos.Code.github_com.imdea_software.swiftpaxos.config
 public import SwiftPaxos.Code.github_com.imdea_software.swiftpaxos.dlog
 public import Net.Code.github_com.mit_pdos.etcd_grove.examples.lib.remote
+public import SwiftPaxos.Code.github_com.imdea_software.swiftpaxos.replica
 public import Perennial.Golang.Defn
 
 @[expose] public section

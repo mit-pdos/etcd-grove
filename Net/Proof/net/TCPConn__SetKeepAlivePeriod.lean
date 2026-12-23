@@ -37,9 +37,8 @@ theorem TCPConn.SetKeepAlivePeriod.wp_proof : TCPConn.SetKeepAlivePeriod.spec (G
   ihave #Ht2 := Ht
   iStructNamed Ht2
   iStructNamed Hv
-  (try wp_method_call)
   wp_auto
-  wp_apply wp_TCPConn_ok _ fd Hfdn $$ Ht
+  wp_apply conn.ok.wp_proofNonnil _ fd Hfdn $$ conn
   iStructNamed conn
   wp_auto
   wp_apply setKeepAliveIdle.wp_proof fd cn s a _ _ _ d Q $$ Hfd Hat HAU as %res %e HQ #He

@@ -39,6 +39,10 @@ theorem putgetKind_ne_authEnable (k : apply.ReqKind) (h : putgetKind k) : k ≠ 
 theorem putgetKind_noAdmin (k : apply.ReqKind) (h : putgetKind k) : adminDispatchKind k = false := by
   rcases h with h | h | h | h | h <;> rw [h] <;> rfl
 
+/-- ... and no auth query. -/
+theorem putgetKind_noAuth (k : apply.ReqKind) (h : putgetKind k) : authOffKind k = false := by
+  rcases h with h | h | h | h | h <;> rw [h] <;> rfl
+
 /-- **With no `AuthEnable` committed, every request is granted** (the fold's auth state disabled,
 `kvFold_off`). -/
 theorem grantedAt_of_noAE (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel)
@@ -106,7 +110,7 @@ theorem kvGrantDepM_snoc_off (γk : KVNames) (hau : γk.au = false) (L : List En
 /-- **A write proposal's update at `au = false`** (`kv_prop_auW`'s, over the merged `kvInv`). -/
 theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : apply.IRRModel)
     (Qr : List EntryModel → IProp GF) (hd : d ≠ []) (hdec : apply.irrDecode d = some rq)
-    (hk : apply.irrPutsLe etcdKeyMax rq)
+    (hk : reqDataOk d rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (ha : attrIdOk γ.raft.cfg rq) (E : CoPset) (hE : ↑kvN ⊆ E) (hau : γk.au = false) :
     ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ reqPropOkW γk rq Qr ={E}=∗
@@ -131,9 +135,9 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
   have HkvM' := kvMainN_sub_of kvN_raftN
   -- the appended entry is no `AuthEnable` (the off permits propose plain or leased requests)
   have hae : ∀ (e : EntryModel), e.data = d → putgetKind (apply.dispatchKind rq) → γk.au = false → ∀ rq',
-      apply.irrDecode e.data = some rq' → adminDispatchKind (apply.dispatchKind rq') = false :=
+      apply.irrDecode e.data = some rq' → authOffKind (apply.dispatchKind rq') = false :=
     fun e hed hp _ rq' h' => by
-      rw [hed, hdec] at h'; cases h'; exact putgetKind_noAdmin _ hp
+      rw [hed, hdec] at h'; cases h'; exact putgetKind_noAuth _ hp
   iunfold reqPropOkW at Hok
   icases Hok with (%Hno | ⟨%op, %Q, %Hop, ⟨%wl, #Hpin, %Hwl⟩, #Hau⟩ | ⟨%op, %Q, %γc, %Hop, ⟨%wl, #Hpin, %Hwl⟩, Hau⟩)
   · -- no KV write
@@ -418,7 +422,7 @@ deposits (`kvDep_client`); the entry is admitted (`commitOkOn_L`), of a good sha
 step, and the grant's generated id's claim right goes to `kvGrantIds`. (Until then `kv_prop_au_grant_off`: the
 invariant stepped the state whole through the share invariant, no client's update.) -/
 theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : apply.IRRModel)
-    (hd : d ≠ []) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
+    (hd : d ≠ []) (hdec : apply.irrDecode d = some rq) (hk : reqDataOk d rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id) (E : CoPset) (hE : ↑kvN ⊆ E)
     (hau : γk.au = false) (op : KVOp) (Q : KVState → IProp GF) (γc γg : GName) (τ0 : Rat)
     (hform : (grantPropOk γk.lm rq ∨ (revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim = W64 0)) ∧
@@ -582,7 +586,7 @@ def expiryUpdateOn (γk : KVNames) (rq : apply.IRRModel) : IProp GF :=
 /-- Commit an expiry revocation in either auth mode. Only the live, accepted case spends
 an update. Its evidence combines the original expiry observation and the log at commit. -/
 theorem kv_prop_au_expiry (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : apply.IRRModel)
-    (hd : d ≠ []) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
+    (hd : d ≠ []) (hdec : apply.irrDecode d = some rq) (hk : reqDataOk d rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id) (E : CoPset) (hE : ↑kvN ⊆ E)
     (hform : revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim ≠ W64 0 ∧ rqShape γk.lm rq) :
     ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ revokeEvOwn γk rq -∗
@@ -761,7 +765,7 @@ theorem kv_prop_au_expiry (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (
 `kvInv`; lease timing S5 stage B): no write, so the commit keeps the model and its table and needs no
 client's update nor the share; the entry is admitted (`commitOkOn_plainP`) and claims nothing. -/
 theorem kv_prop_au_primary_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
-    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
+    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : reqDataOk d rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (E : CoPset) (hE : ↑kvN ⊆ E)
     (hform : (primaryPropOk rq ∨ alarmGetPropOk rq) ∧ rqShape γk.lm rq) :
@@ -848,7 +852,7 @@ compaction form is `reqPropOkOn`'s), a client's grant or revocation (`kv_prop_au
 server's expiry revocation (`kv_prop_au_expiry_off`; #90, ported from `lease-kvswitch`). -/
 theorem kv_prop_au_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : apply.IRRModel)
     (Qr : List EntryModel → IProp GF) (hd : d ≠ []) (hdec : apply.irrDecode d = some rq)
-    (hk : apply.irrPutsLe etcdKeyMax rq) (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
+    (hk : reqDataOk d rq) (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (ha : attrIdOk γ.raft.cfg rq) (E : CoPset) (hE : ↑kvN ⊆ E) (hau : γk.au = false) :
     ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗
       idRegd γk.ids id -∗ primaryStamp γ.raft.cl rq -∗ reqPropOk γk rq Qr ={E}=∗ srvPropAu1 γ d Qr := by

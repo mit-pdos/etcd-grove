@@ -200,13 +200,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofGNE
     icases ownSlice_slice_with_cap (W64 0) (W64 0) b bs ⟨by rw [h0]; exact Int.le_refl 0,
       by rw [h0]; exact Int.le_refl 0, by rw [h0, hbl]; unfold encBufBytes; omega⟩ $$ [Hbs Hbc] with ⟨-, Hb0, Hc0⟩
     · iframe
-    have wpA := wp_MarshalAppend opts_ptr (DFrac.own 1) rp
+    have wpA := wp_MarshalAppend rp
       (recOf ⟨t, hash.crc32.crc32c c d, d⟩) (slice.slice b w8 (W64 0) (W64 0))
       (subslice (sint.nat (W64 0)) (sint.nat (W64 0)) bs) trivial
       (by simp only [pbRecordC_size, subslice, sint.nat, h0]; simp; omega)
-    simp only [pbRecordC_ty, pbRecordC_roC, pbEncC_pbRecordC] at wpA
+    simp only [pbRecordC_ty, pbRecordC_roC, pbEncC_pbRecordC, cachedSizeOpts] at wpA
     try wp_auto
-    wp_apply wpA $$ [opts Hb0 Hc0] as %b' ⟨Hopts, Hb', Hc', Hor⟩
+    wp_apply wpA $$ [Hb0 Hc0] as %b' ⟨Hb', Hc', Hor⟩
     · iframe
       iframe #
     have hsub : subslice 0 0 bs = [] := by simp [subslice]

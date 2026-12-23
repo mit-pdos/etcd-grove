@@ -77,7 +77,7 @@ theorem schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proofClose
     iexact Hrun
   (try wp_auto)
   -- `[]byte(ver.String())`
-  wp_apply (hStr ver dq x) $$ [$Hsvpkg $Hver] as Hver
+  wp_apply (hStr x) $$ [$Hsvpkg]
   wp_apply wp_string_to_bytes as %vs ⟨Hvs, -⟩
   ipersist Hvs
   (try wp_auto)
@@ -106,7 +106,7 @@ theorem schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proofClose
       (mvcc.KBReal.P_hv_of_ne d (by decide))
       (mvcc.KBReal.P_hw_of_ne d (by decide)) false false
       (_hkc := by decide))
-    $$ [$Hbpkg $HB $Ht $Hl $Hbc $Hkeyb' $Hvs $Hhkp $Hr $Hfkp] as ⟨Hl, -, Hr, -⟩
+    $$ [$Hbpkg $HB $Ht $Hl $Hbc $Hkeyb' $Hvs $Hhkp $Hr $Hfkp] as ⟨-, Hl, -, Hr, -⟩
   -- the part of `cluster`, at the entry put
   let st1 := st.put mvcc.clusterBI apply.clusterVersionKey (semver.render x) false false
   have hl1 : ∀ n, n = mvcc.clusterBI.name →

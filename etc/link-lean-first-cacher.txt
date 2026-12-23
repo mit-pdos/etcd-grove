@@ -10,7 +10,6 @@ tracing_SpanFromContext: trace_FromContext
 # the trust boundary: names-only functions (axioms)
 Span__AddEvent:
 HistogramVec__WithContext:
-time_Duration__Seconds:
 # k8s.io/apimachinery/pkg/api/errors (`NewTimeoutError` translated with its body; it and
 # `NewTooLargeResourceVersionError` call Perennial's `fmt.wp_Sprintf`)
 NewTimeoutError:
@@ -49,7 +48,7 @@ ConditionalProgressRequester__Remove:
 # k8s.io/apiserver/pkg/storage/cacher (`watch_cache.go`)
 watchCache__checkSnapshotResourceVersion: btreeStore__ResourceVersion
 watchCache__getLatestSnapshotLocked: watchCache__checkSnapshotResourceVersion WatchCacheStorage__LatestSnapshot tracing_SpanFromContext Span__AddEvent
-watchCache__waitUntilFreshLocked: ConditionalProgressRequester__Add ConditionalProgressRequester__Remove HistogramVec__WithContext time_Duration__Seconds NewTooLargeResourceVersionError
+watchCache__waitUntilFreshLocked: ConditionalProgressRequester__Add ConditionalProgressRequester__Remove HistogramVec__WithContext =_root_.Perennial.time.Duration.wp_Seconds NewTooLargeResourceVersionError
 watchCache__waitAndGetLatestSnapshot: watchCache__waitUntilFreshLocked watchCache__getLatestSnapshotLocked tracing_SpanFromContext Span__AddEvent
 watchCache__WaitUntilFreshAndGet: watchCache__waitAndGetLatestSnapshot WatchCacheStorage__LatestSnapshot btreeStore__ResourceVersion btreeStore__GetByKey tracing_SpanFromContext Span__AddEvent
 # (not linked: `Cacher.get`'s spec names a field of `Cacher`, a type Goose axiomatizes, whose

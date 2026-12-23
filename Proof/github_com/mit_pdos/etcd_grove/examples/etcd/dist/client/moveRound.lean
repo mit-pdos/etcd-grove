@@ -124,8 +124,7 @@ theorem moveRound.wp_proof
     ihave #Hcli := BigSepL2.bigSepL2_lookup (Φ := fun _ c ep => maintClient R c ep) hcli ha $$ Hready
     iunfold maintClient at Hcli
     icases Hcli with ⟨%m, #Hm, #Hrm⟩
-    wp_method_call
-    (try wp_auto)
+    wp_auto
     wp_apply wp_Status m a ctx' cd' $$ [$Hlt $Pcli $Hrm $Hctx' $Hce'] as %resp %e ⟨Hlt, Hres⟩
     wp_apply Hcancel'
     icases Hres with (⟨%He, %sm, #Hrecv, -⟩ | %Hfail)
@@ -144,7 +143,7 @@ theorem moveRound.wp_proof
     subst e
     (try wp_auto)
     iunfold maintStatusRecv at Hrecv
-    icases Hrecv with ⟨-, %ph, #Hhdr, #Hmem, #Hlead, #Hlearner⟩
+    icases Hrecv with ⟨-, %ph, %pd, #Hhdr, #Hmem, #Hlead, #Hlearner, -, -⟩
     (try wp_auto)
     wp_apply wp_GetMemberId ph sm.header $$ []
     · iframe #
@@ -368,8 +367,7 @@ theorem moveRound.wp_proof
   ihave #Hcl := BigSepL2.bigSepL2_lookup (Φ := fun _ c ep => maintClient R c ep) hcl hep $$ Hready
   iunfold maintClient at Hcl
   icases Hcl with ⟨%m, #Hm, #Hrm⟩
-  wp_method_call
-  (try wp_auto)
+  wp_auto
   wp_apply wp_MoveLeader m ep ctx cd tg $$ [$Hlt $Pcli $Hrm $Hctx $Hce] as %resp %err Hlt
   wp_apply Hcancel
   cases err with

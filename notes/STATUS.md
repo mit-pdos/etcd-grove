@@ -16,7 +16,7 @@ The replay repair landed at `2c47b4340a9b`. The VM built all 22,932 jobs.
 The global trust check matched 502 axioms and zero sorries. All 51
 collections matched, including the MVCC workload after sharing the metadata readers. [Snapshot proof and regression](snapguard-removal-plan.md).
 
-**Last updated:** 2026-12-22 (**`logUnaryRequestStats` over its real body** (`p2-as-stats/2026-12-22`). The axiom `v3rpc.logUnaryRequestStats.implOk` is retired: `logUnaryRequestStats`, `logGenericRequestStats` and `logExpensiveRequestStats` are proved. A KV request reaches the interceptors frozen (`kvReqLogOk`, from the wire models' `recv`) and a KV response leaves its handler nil or frozen (`srvOutOk`). Two new axioms, `DeleteRangeRequest.String.implOk` and `loggablePutRequest.String.implOk` (some string), and `txnRequestStringer.String.implOk` claims more; `notes/axiom-review/log-unary-stringers.md`, approved by coordinator-E with conditions (#102). `v3rpc.client_port_mediated` is weaker, so landing waits for Upamanyu. `RangeRequest.String.implOk` and `txnRequestStringer.String.implOk` are known false for malformed unknown fields, older than this, to be fixed next); 2026-12-22 (**Proof names** (`p2-wpnames/2026-12-22`): every theorem that steps into a Go function's body as its proof is named `<F>.wp_proof<Variant>`, so that the verified-code scripts count it; 2,722 theorems renamed, no statement changed; lemma modules stay defs by `etc/tier-defs.txt`. New gate `etc/proof-names-check.py`, from the proof terms; its baseline lists 131, of which the last section is follow-up renames. `notes/decisions.md`, "Proof names". p2); 2026-12-22 (**etcd pin 7231ab359: a downgrade request before the cluster version is known is refused** (`p2-dgpin/2026-12-22`, #102 item 10, approved by Frans): upstream PR 22589 on `a6650bcb1`; `Manager.DowngradeValidate`, `downgradeEnable` and `downgradeCancel` return `ErrClusterVersionUnavailable` instead of crashing the member (`issues/etcd-downgrade-nil-cluster-version-panic.md`). None of the three is translated yet, so the translations change in one line number and no proof changes); 2026-12-22 (**#102 item 7, naming: `client/v3/naming` proved**. The endpoint manager (`NewManager`, `Update`, `AddEndpoint`, `DeleteEndpoint`, `List`, `NewWatchChannel` and its `watch`) and the gRPC resolver (`NewBuilder`, `Build` with its error case, `watch`, `Close`, `ResolveNow`), linked in `Proof/go_etcd_io/etcd/client/v3/naming/Link.lean`. Reads are states etcd's KV has been in: `kv.Get`'s serializable case now gives `client.kvPast` (`List`, and the state a watch channel opens at), and the channel's values are the service's events since, in order (`isEpChan`, `epStep`); the resolver reports the addresses they leave (`connOk`). The endpoints' JSON is decoded by the generated codec (`jsongen`: `null` into a nil `any`). No axiom added. Two bugs found, with failing Go tests: `issues/etcd-naming-watch-channel-leak.md`, `issues/etcd-naming-resolver-stops-after-compaction.md`. Not done: the `naming` workload of `examples/etcd/dist` and its proof; the workload's text (#102 7958703717) waits for a person's approval. p3); 2026-12-22 (**#101 item 6: why a request was refused, the server and client function proofs** (`d4-errwhy/2026-12-22`, no workload change). A refused put or linearizable range says which check refused it and at what state (`putRejTie`, `putWhy`, `rangeRefuseWhy`), a refused or unapplied admin update is given back (`adminRefundRes`, the interceptor's `.refund` mode), `Authenticate`'s errors are never the denial or the empty user (`authnOut`), and `handlerDescs` gains the denial and `refusalDescs`. Eight axioms' rows change (coordinator-E, #101 7963370450); `notes/axiom-review/errwhy-etcdserver-axioms.md`, `handlerdescs-permdenied-refusals.md`); 2026-12-22 (**#102 item 8, `client/v3/mirror`**. `NewSyncer`, `syncer.SyncBase` and `syncer.SyncUpdates` are translated, proved and linked (`Proof/go_etcd_io/etcd/client/v3/mirror/`): the pages `SyncBase` sends are the prefix at one revision, and `SyncUpdates` watches from the revision after it. A decoded reply's keys now come with their spare capacity (`client.kvIsK`; `SyncBase` appends to the last key of a page it has sent, `nonissues/client-mirror-syncbase-appends-to-sent-response.md`); E approved the 4 response registrations that move (#102 7960240944). No workload change: the mirror workload waits for a person's approval of its Go text. (zeldovich-proving-3)); 2026-12-22 (**`grpcResolverAt`: a resolver's `Build` does not fail** (`d4-resolverbuild/2026-12-22`). `Build` could return any error, and grpc-go fails the RPC with its text unprefixed, so a program's own resolver chose a description that `grpc.ClientConn.Invoke.wp_proof` says only the handler makes: false on `lean`, refuted in Lean and by `examples/axiomcx/resolverbuild`. `grpcResolverAt` and `connBuilderOk` now say no error (coordinator-E, #101 7958663069, 7958734360). `notes/axiom-review/resolver-build-error.md`; next: the grpc model's prefix on this path. d4); 2026-12-22 (**#102 item 1, proxy conversion**. The linked Put and DeleteRange proofs preserve the decoded operation through the client option builders, including PrevKV and range ends. These proofs assume package initialization. Cache operations, startup, forwarding and the second RPC still need proofs. No workload change. (zeldovich-codex-1)); 2026-12-22 (**#101 item 5, guard read errors**. For a valid Range request the distributed proof excludes the three transaction refusal descriptions. The new `kv.Get.wp_genericCtx` retains context error evidence and implies the original `wp_generic`. No workload changes. (zeldovich-codex-1)); 2026-12-22 (**#101 item 5, inner reply headers**. Leasing replaces the Header pointer on delete and nested transaction replies. The proof now retains ownership of those two slots through decoding and namespace unprefixing. E approved the receive change under `pbTxnResponseT_reg` in [#101](https://github.com/mit-pdos/etcd-grove/issues/101#issuecomment-7956777626). (zeldovich-codex-1))
+**Last updated:** 2026-12-23 (**the transaction's `String()` needs well-formed unknown fields** (`p2-as-stats-land/2026-12-23`, #102 item 12). `txnRequestStringer.String.implOk` was false of Go for a transaction with malformed unknown fields; it takes the frozen request now, which `EtcdServer.Txn` has from `txnReqFrozen`. One axiom's row changes; no spec from `EtcdServer.Txn` up does. `RangeRequest.String.implOk` has the same flaw and waits for a sign-off: `notes/axiom-review/string-unknown-fields.md`); 2026-12-23 (**Perennial pin at `bb63cbb4a`** (`p2-perennial-merge/2026-12-23`, from `9ee4e13407b`). A value method is called on the value and a promoted one on the embedded object (#759); `strings.SplitN` is proved (#760); the formatter's callees are pinned (#761); `==` of interfaces checks comparability (#764). Four axioms are gone: `reflect.Value.{Addr,Cap,Len}`, `strings.SplitN`; 118 changed: 113 through generated code only, 4 through `fmt.PureArgs`, and `reflect.Value.Set`, restated on the value. No top-level statement changes. Pin check: 0 new. Approved by coordinator-E, #91 7999314448. See `notes/decisions.md`, "A value method's spec is on the value"); 2026-12-23 (**axioms against #764's `==`** (`p2-perennial-764/2026-12-23`): no axiom about a translated body lets two interfaces of an equal, uncomparable type be compared; 12 comparisons excluded by the statement, 31 always comparable, 0 findings; read, not proved: `notes/axiom-review/translated-bodies.md`); 2026-12-23 (**The `authpb.User` and `authpb.Role` codecs are proved** (`p2-b2/2026-12-23`, #91 landing B2). Four axioms are gone: `proto.{MarshalUser,UnmarshalUser,MarshalRole,UnmarshalRole}.wp_proof`; `auth.userEncode` and `auth.roleEncode` are the real encoders. The two marshals take an encoding below 2^48 bytes, which the auth store proves: a stored record is within bbolt's entry limit, a committed entry within 2^27 bytes. Approved by coordinator-E, #91 7997187312, 7998329733. See `notes/axiom-review/user-role-codec/`); 2026-12-23 (**#102 item 2, Snapshot receipt**. The client pipe and SaveWithVersion now preserve an optional proof for the exact response list after the first receive. The ordinary stream uses none. The retry interceptor accepts the same opening proof on every attempt. This does not assume that EOF certifies the server result. zeldovich-codex-1); 2026-12-23 (**the grpc model follows grpc-go on two error paths** (`d4-resolverbuild-model/2026-12-22`; Go diff approved by Frans, #91 7992062779; rows by coordinator-E, #101 7965241831). A resolver's error before its first state is the RPC's own, with no prefix; a receive after a message over the limit reads on in its payload (`readUnread`). Tests on both sides: `TestResolverError*`, `TestRefused*`, `examples/axiomcx/resolverbuild` (`models/internal/grpcdifftest/run.sh`). Gaps: `models/README.md`. d4); 2026-12-23 (**The kv workload's exclusion is gone** (`d4-kvstage2-txnwork/2026-12-23`, no axiom). `examples/lib/txnwork` now also generates the requests that triggered three etcd bugs the fork has fixed: a range sorted by a non-key target with a limit and no order, a transaction without operations, and a nested put that a later sibling deletes. `liveBugShape` and its three helpers are gone, with their specs and proofs. The statements of `etcd_robust`, `etcd_robust_nocrash` and `etcd_kv_safe_nocrash` keep their text; the program they run changes. Approved by Frans, #91 7992062779. See [the ledger](specs-only/ledger.md), "the kv workload without its exclusion".); 2026-12-23 (**#102 item 2, outer Restore**. Proved the translated one-voter method through the directory check, database and WAL writes, index update and disabled storage verification. A nil return preserves exact Key history. zeldovich-codex-1); 2026-12-23 (**#102 item 2, Snapshot streams**. Added the two reviewed stream registrations and a local transport regression test. zeldovich-codex-1); 2026-12-23 (**#102 item 2, one-voter WAL**. Linked saveDB, saveWALAndSnap and updateCIndex with a fresh member directory, with exact history and WAL readback. zeldovich-codex-1)
 This file is where the port is now: a summary checked against the repository, then the
 sections that still describe the current design or state, by area. Its history -- the
 sections of states since superseded, stage-by-stage logs of finished tracks, the full "Last
@@ -25,6 +25,17 @@ move it there whole and leave a pointer; the index at the end of this file lists
 that moved, so a reference `notes/STATUS.md, "..."` to one of them resolves there. The design
 record is `notes/decisions.md`; the Rocq development's notes are on branch `main`
 (`git show main:notes/STATUS.md`).
+
+## Wire trees that leave fields out: the repair (2026-12-22, #102, open)
+
+`etc/pbtree-known.txt` lists 18 rows, nine tree definitions, whose wire tree lacks a field of its Go struct. No axiom was
+found false for it (`notes/axiom-review/wire-trees-trace.md`), but the trees cannot carry a law of exact decoding. One later
+branch repairs them all, and empties the list:
+- complete reply trees, with the `Header`, for the five empty admin replies (`emptyRepTree`) and `authenticateRepTree`;
+- `HashedPassword` in `userAddReqTree`, `NoPassword` in `userOptsTree`;
+- the union in v3rpc's `watchReqTree` (its case `.other`);
+- the oneofs of `EtcdPb`'s `cmpTree`, `reqOpTree`, `respOpTree` and `watchReqTree` (`VTree` has no node for a conversion to
+  an interface).
 
 ## `Serve_dist` proved (2026-12-19, #98)
 
@@ -98,34 +109,6 @@ The four trusted specifications still assume the following steps of the Go execu
 3. **Restart.** Derive `walReopened` and its directory, read, area and clean facts from
    the real restart calls. The inputs in `InvRestart.lean:1175,1235` provide the area
    share. `WalReopenLawHolds.lean:48–86` uses the reopened history to produce `wal.restartOk`.
-
-## Theorem A's open laws (`etcdBootCOff_holds`, `Proof/.../dist/crash/EtcdBootCOff.lean`)
-
-**Plan of record since 2026-12-09: `notes/etcd-robust-plan.md` (issue #92).** Theorem A will be restated over a sealed
-member-disk interface with four laws: first generation, boot, crash, and one `NewServer.spec` over
-`MemberDur = fresh | image`. That restatement is M0, which needs a ruling before its statement edit. Below the
-interface sit two storage components: the WAL directory and the data directory with the backend. The milestones are
-M0-M7 (§4); M1's first check is R1, whether the components' updates nest under two crash tokens.
-
-Until M0, theorem A still takes these named laws as hypotheses. None is an axiom, and no top-level statement takes them.
-- `hF0e` (`memberCrash.memberFirstCrashF0e.law`), `hNSF`/`hNSC` (`NewServer.arm.law`) and `hBK`
-  (`bootstrap.firstK.law`, hNS H3):
-  - they are retired with the keep slot as theorem A's surface (plan §3, "Retire");
-  - their content becomes M1-M3 (the first start, closed first as `etcd_bootonly_robust`);
-  - H6/H8 are paused.
-  - H7, which was to discharge `hBK`, is frozen at `nomode-n3-h7/2026-12-08` `8fb9ef9a07`. It holds B1 (the lent
-    `TouchDirAll.spec`) and step lemmas 5-10, all proved, with the trust base unchanged against `lean` apart from its
-    37 approved fingerprint moves. It is not landed as `hBK`; its lemmas are M1/M2 material.
-- `hR` (`memberCrash.memberFirstCrashR.law`): M4 (the restart). B4-R's remaining keep-form steps are paused.
-- `hServe` (`Serve_dist.specCanonOffNone`, `specCanon`'s instance at auth off, `.none`, no workload; 2026-12-10): proved
-  over `Serve_dist.kvNR.law` (`Serve_dist.specCanonOffNone_of_kvNR`); `kvNR.law` is the hServe lead's H4 (#92). Its
-  `il` half is carried (G1a-c: `srvInterceptorNR il` from `Server.spec`, 2026-12-10), and `Serve_dist.kvNRim_law_of`
-  (`ServeKvNRLinked.lean`) proves `kvNRim.law` (`kvNR.law` with `srvInterceptorNR im`) with `Range`, `Txn` (a
-  writing one's error since 2026-12-12, G3′), `Put` and `DeleteRange` proved (`client/v3/KvNR{Range,Txn,Put,Delete}Linked.lean`),
-  over the one named gap `Serve_dist.kvNR_compact.gap` (its chain needs `compactOutC`'s server arm to keep `togRPCError`'s
-  fallback message and marshal hint, and owning forms of `UnaryHandlerNR`'s contracts); `im`'s premise waits on G1d
-  (its axiom review).
-(`hCrashC` is proved: the server Link's `wp_bootstrapCrashContract`.)
 
 ## No-mode N3 m5a: one KV invariant, the auth setting a deployment fact (2026-12-06, branch `nomode-n3-5a-req/2026-12-06`)
 
@@ -6720,6 +6703,24 @@ Using the first run's module times for both import graphs gives a longest chain 
 their new cores, plus measured times for the new modules and final specializations.
 The proof fingerprint matched, including every root theorem, reachable definition and axiom.
 
+## Build performance (2026-12-23, branch `perf/2026-12-23`)
+
+The branch is off lean `71f42a675e0`. Base: a cold `etc/timed-build.py` on the VM (40 jobs, artifact cache off, a fresh sync dir), VM load 35-130: 40m57s wall, 19h04m CPU, 40063 modules. Critical path 21m38s of compiles and 19m19s idle, bound 23m55s; Perennial's `strconv.initialize` 8m45s, then the bbolt `Read`/`Api` chain and the crash `NewServer*` tail.
+
+### The change: `set_option abstractBullets 20` in 84 more proofs
+
+As 2026-12-21's and 12-22's. Measured: the 554 proof modules of 7-27s CPU in the base build not swept before, not generated, not linking, and idle (no change on an origin branch active since 12-21; on lean in two days only the landed `wpnames` rename), outside k8s storage, grpc, `encoding/json`, `reflect` and `proto`; each as built and with the option, side by side (`lean -j4`, the module's `.setup.json`, user+sys). The 111 at -5% or better ran twice more; kept the 84 faster in all three pairs by -3% or more on average: summed means 808.2 -> 749.5s (**-58.7s, -7.3%**). Largest: `EtcdServer.snapshot` -16%, `backend.catchUpDefrag` -14%, Hraft `check/State__Replied` -13%, `antithesis/check/State__Boot` -12%, `etcdapi/server__serve` -12%. The RaftTla, RaftNoAx and KvRaft copies regenerated.
+
+- **Cold branch build:** passed, but ran while the VM was overloaded (load 80-175, and for a while a runaway sweep process of this run, below): the untouched modules took 34.9h against 18.8h (ratio 1.86), so its wall and CPU totals do not compare with the base; the edited modules, corrected by that ratio, 1151 -> 971s.
+- **Fingerprint:** identical (153668 lines).
+- **Incident:** the sweep also ran `dist/crash/skel/NewServerFreshHandover` with the option, which grew to 568 GB and stalled the shared VM. Later sweeps must skip the crash `NewServer*` chain, run one Lean process at a time under `ulimit -v` (64 GB), and only modules that compiled under 20 GB in the base build.
+
+### Tried and dropped
+
+- `linter.unusedVariables` off: a profile of 40 sampled modules (all sizes) spends at most 2% in linting; not worth an option.
+- Craq's `fld_step` + `wp_join`: `rpcDec_t28` is 24s of `CodecProof`'s 85s and `t28V` about 18s of `CodecSrvProof`'s; joining needs a `(Q := ...)` join with the early `return`s and a per-decoder continuation of the pure decoder (`decMetaV` carries values), about 40s of CPU for a rewrite of two macros: left as a proposal.
+- `TracedHooksGlobal` fails with the option.
+
 ## Build performance (2026-12-22, branch `perf/2026-12-22`)
 
 The branch is off lean `b8f33fe41a0`. Both builds were cold `etc/timed-build.py` runs on the VM (192 cores, 40 jobs, artifact cache off: the base in a fresh sync dir, the branch after `lake clean` of the root and the four packages), 39778 modules each, the VM otherwise quiet (load 1-3 before each).
@@ -7972,6 +7973,7 @@ Every heading of this file that moved to `notes/status-history.md` (2026-10-22, 
 in the file's order (mostly newest first): a reference `notes/STATUS.md, "..."` to one of them
 resolves there.
 
+- Theorem A's open laws (`etcdBootCOff_holds`, `Proof/.../dist/crash/EtcdBootCOff.lean`)
 - #92 stage 1: theorem A closed over the real member, X04's holes named (2026-12-12, branch `z4-land-prep/2026-12-12`)
 - Durability stage II (p): the restart path (2026-11-02, branch `worktree-agent-raftrestart`)
 - Durability stage II (s): kvdurable merged, its stand-ins replaced (2026-11-02, branch `worktree-kvdurable`)

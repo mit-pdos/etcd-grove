@@ -1134,7 +1134,7 @@ theorem wp_kErrOk_eq_ptr (e : GoInterfaceOk) (l : Loc) (Φ : val → IProp GF)
     (h : e.ty = go.GoType.PointerType _root_.Perennial.errors.errorString.ty → ∃ x : Loc, e.v = #x) :
     ⊢ (∀ b : Bool, Φ #b) -∗
       WP (if e.ty = go.GoType.PointerType _root_.Perennial.errors.errorString.ty then
-        gl(CheckComparable e.ty ;; GoOp GoEquals e.ty glv((e.v, #l))) else Val #false) {{ Φ }} := by
+        gl(CheckComparable e.ty #() ;; GoOp GoEquals e.ty glv((e.v, #l))) else Val #false) {{ Φ }} := by
   iintro HΦ
   obtain ⟨t, v⟩ := e
   split
@@ -1155,7 +1155,7 @@ theorem wp_kErrOk_eq_etcd [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] (e
       ∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError, e.v = #x) :
     ⊢ (∀ b : Bool, Φ #b) -∗
       WP (if e.ty = go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty then
-        gl(CheckComparable e.ty ;; GoOp GoEquals e.ty glv((e.v, #y))) else Val #false) {{ Φ }} := by
+        gl(CheckComparable e.ty #() ;; GoOp GoEquals e.ty glv((e.v, #y))) else Val #false) {{ Φ }} := by
   iintro HΦ
   obtain ⟨t, v⟩ := e
   split

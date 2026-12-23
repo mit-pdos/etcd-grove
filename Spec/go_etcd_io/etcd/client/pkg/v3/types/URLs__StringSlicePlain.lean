@@ -25,16 +25,15 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- `us.StringSlice()` through a pointer `p` to the `URLs` value `sl` (read at any fraction, kept), the
+/-- `us.StringSlice()` on the `URLs` value `sl` (read at any fraction, kept), the
 URLs read-only (`sl ↦*□ us`): a fresh slice of as many strings, the string of a URL of only the scheme
 `http` and a plain host (`http.urlRootPlain`) being `http://` and the host. -/
 abbrev types.URLs.StringSlicePlain.spec : Prop :=
-  ∀ (p : Loc) (dq : DFrac) (sl : GoSlice) (us : List _root_.Perennial.net.url.URL),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types ∗
-      p ↦{dq} sl ∗ sl ↦*□ us }}
-    (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.types.URLs.ty @!!
+  ∀ (sl : GoSlice) (us : List _root_.Perennial.net.url.URL),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types ∗ sl ↦*□ us }}
+    (App (Val (sl @!! go_etcd_io.etcd.client.pkg.v3.types.URLs.ty @!!
       go!"StringSlice")) (Val #()))
-  {{ (out : GoSlice) (ss : List GoString), RET #out; p ↦{dq} sl ∗ out ↦* ss ∗
+  {{ (out : GoSlice) (ss : List GoString), RET #out; out ↦* ss ∗
       ⌜ss.length = us.length ∧ ∀ (i : Nat) (u : _root_.Perennial.net.url.URL), us[i]? = some u →
         http.urlRootPlain u → ss[i]? = some (go!"http://" ++ u.Host')⌝ }}
 

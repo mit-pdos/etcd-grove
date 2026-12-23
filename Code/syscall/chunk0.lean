@@ -5942,7 +5942,7 @@ noncomputable def Errno.Temporary.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "e" (App (Val (GoInstruction (GoAlloc Errno.ty))) (Var "e"))
-  (Let "$r0" (If (If (If (App (Val (GoInstruction (GoOp GoEquals Errno.ty))) (Pair (App (Val (GoInstruction (GoLoad Errno.ty))) (Var "e")) (Val EINTR))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals Errno.ty))) (Pair (App (Val (GoInstruction (GoLoad Errno.ty))) (Var "e")) (Val EMFILE)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals Errno.ty))) (Pair (App (Val (GoInstruction (GoLoad Errno.ty))) (Var "e")) (Val ENFILE)))) (Val #true) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Errno.ty) go!"Timeout"))) (Var "e")) (Val #())))
+  (Let "$r0" (If (If (If (App (Val (GoInstruction (GoOp GoEquals Errno.ty))) (Pair (App (Val (GoInstruction (GoLoad Errno.ty))) (Var "e")) (Val EINTR))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals Errno.ty))) (Pair (App (Val (GoInstruction (GoLoad Errno.ty))) (Var "e")) (Val EMFILE)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals Errno.ty))) (Pair (App (Val (GoInstruction (GoLoad Errno.ty))) (Var "e")) (Val ENFILE)))) (Val #true) (App (App (Val (GoInstruction (MethodResolve Errno.ty go!"Timeout"))) (App (Val (GoInstruction (GoLoad Errno.ty))) (Var "e"))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))

@@ -351,24 +351,34 @@ def authUserGetIs (u : Loc) (name : GoString) : IProp GF :=
 def authRoleGetIs (r : Loc) (role : GoString) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthRoleGetRequest go!"Role" r ↦□ role)
 
+/-- **The bytes `bs` of a committed entry decode to the request `rq`**, and are at most `2 ^ 27` of them (what the
+proposer's size check gives, the log invariant's `entryPutsOk`): the length bounds every field of the decoded request,
+the unknown ones included, which the auth store's records keep (`auth.reqFieldMax`; #91, landing B2, 2026-12-23). -/
+def irrDecodeLe (bs : List w8) (rq : IRRModel) : Prop := irrDecode bs = some rq ∧ bs.length ≤ 2 ^ 27
+
 /-- The `*pb.AuthUserAddRequest` `u` (not nil): its `Name` (unit N4, 2026-10-17), its passwords
-and its options' `NoPassword` (the auth plan's E2n and E2t, 2026-10-26), read-only. It gives the
+and its options' `NoPassword` (the auth plan's E2n and E2t, 2026-10-26), read-only, the hash's text and the
+options' unknown fields at most `auth.reqFieldMax` bytes (what the store keeps of them, B2 2026-12-23). It gives the
 auth store's request model (`auth.userAddReqIs`, `authUserAddIs_req`), which its `UserAdd` reads. -/
 def authUserAddIs (u : Loc) (m : UserAddModel) : IProp GF :=
   iprop(⌜u ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthUserAddRequest go!"Name" u ↦□ m.name ∗
     structFieldRef etcdserverpb.AuthUserAddRequest go!"Password" u ↦□ m.password ∗
     structFieldRef etcdserverpb.AuthUserAddRequest go!"HashedPassword" u ↦□ m.hashed ∗
+    ⌜m.hashed.length ≤ auth.reqFieldMax⌝ ∗
     ∃ o : Loc, structFieldRef etcdserverpb.AuthUserAddRequest go!"Options" u ↦□ o ∗
-      auth.userOptsAt o m.noPassword)
+      auth.userOptsLe o m.noPassword)
 
 /-- The request model gives the auth store's (`auth.userAddReqIs`). -/
 theorem authUserAddIs_req (u : Loc) (m : UserAddModel) :
     authUserAddIs (GF := GF) u m ⊢ auth.userAddReqIs u m.name m.noPassword := by
   unfold authUserAddIs auth.userAddReqIs
-  iintro ⟨%hu, #Hn, #Hp, #Hh, %o, #Ho, #Hb⟩
+  iintro ⟨%hu, #Hn, #Hp, #Hh, %hle, %o, #Ho, #Hb⟩
   isplit; · ipureintro; exact hu
   isplit; · iexact Hn
-  isplit; · iexists m.password, m.hashed; isplit <;> iassumption
+  isplit
+  · iexists m.password, m.hashed
+    iframe Hp Hh
+    ipureintro; exact hle
   iexists o; isplit <;> iassumption
 
 /-- A request whose model's password choice cannot fail gives the auth store's `userAddSure`
@@ -376,7 +386,8 @@ theorem authUserAddIs_req (u : Loc) (m : UserAddModel) :
 theorem authUserAddIs_sure (u : Loc) (m : UserAddModel) (h : m.pwSure) :
     authUserAddIs (GF := GF) u m ⊢ auth.userAddSure u := by
   unfold authUserAddIs auth.userAddSure
-  iintro ⟨%hu, #Hn, #Hp, #Hh, %o, #Ho, #Hb⟩
+  iintro ⟨%hu, #Hn, #Hp, #Hh, %hle, %o, #Ho, #Hb'⟩
+  ihave #Hb := auth.userOptsLe_at _ _ $$ Hb'
   iexists m.password, m.hashed, o, m.noPassword
   iframe Hp Hh Ho Hb
   ipureintro; exact h
@@ -417,13 +428,14 @@ def authUserDeleteIs (r : Loc) (name : GoString) : IProp GF :=
   auth.userDeleteReqIs r name
 
 /-- The `*pb.AuthUserChangePasswordRequest` `u` (not nil): its `Name`, `Password` and
-`HashedPassword`, read-only. It gives the auth store's request model
+`HashedPassword`, read-only, the hash's text at most `auth.reqFieldMax` bytes. It gives the auth store's request model
 (`auth.userChangePasswordReqIs`, `authUserChangePasswordIs_req`). -/
 def authUserChangePasswordIs (u : Loc) (m : ChangePasswordModel) : IProp GF :=
   iprop(⌜u ≠ null⌝ ∗
     structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Name" u ↦□ m.name ∗
     structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Password" u ↦□ m.password ∗
-    structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"HashedPassword" u ↦□ m.hashed)
+    structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"HashedPassword" u ↦□ m.hashed ∗
+    ⌜m.hashed.length ≤ auth.reqFieldMax⌝)
 
 /-- The `*pb.AuthUserRevokeRoleRequest` `r` (not nil): its `Name` and `Role`, read-only
 (`auth.userRevokeRoleReqIs`). -/
@@ -648,7 +660,7 @@ set sub-request its own and its nested messages' (the transaction's every level,
 checkpoint's checkpoints, `EtcdPb.leaseCheckpointReqUfRo`; a lease-primary claim's own, since 2026-12-08, coordinator-E #90
 7511145239; a member's attributes, `memberAttrUfIs`; a user addition's
 options and a permission grant's permission are their requests' predicates', `auth.userOptsAt`, `auth.ownPermW`), and
-`DowngradeVersionTest`'s (`presentUfIs`); the five presence-only sub-messages' are `irrNoHdrIs`'s already. What `proto.Marshal`
+`DowngradeVersionTest`'s (`presentUfIs`); the five presence-only sub-messages' are `internalRaftRequestIs`'s already. What `proto.Marshal`
 reads (and copies) of every reachable message beyond its exported fields; with it no spec writing a lone
 `unknownFields` can run concurrently with `proto.MarshalIRR`. The proposer allocates the request and owns its own
 cell; each sub-request's come from the gRPC request model (`recv`) or from the proposer's own allocation. -/
@@ -731,8 +743,8 @@ instance irrMarshalExtraIs_persistent (p : Loc) (rq : IRRModel) :
 the presence-only sub-messages' `unknownFields`** (kvscw-r1, 2026-12-06, R1 narrowed, coordinator-E #84 7457326070
 option (b′); kvscw-r1d the same day, the `unknownFields`; kvscw-r1a, option (a′), the applier side):
 `internalRaftRequestIs` and `irrMarshalExtraIs` (which says what it leaves unowned). The precondition of
-`proto.MarshalIRR` and of the warnings `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest` (whose `String()` formats
-the whole request); the proposers build it (`irrNoHdrIs`, `irrIs_of_noHdr`) and the decoder gives it
+the warnings `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest` (whose `String()` formats
+the whole request); the decoder gives it
 (`MustUnmarshalMessage.specIRR`), through the uber-applier's `Apply`/`dispatch` (`irrWrapperFullIs`) and the server
 state's packaged contracts `uberKVC`/`uberAdmC`. The chain's view (`irrWrapperIs`, `applierTriples`/`cmpTriple`)
 keeps `internalRaftRequestIs`: this predicate gives it (`internalRaftRequestFullIs_weak`). -/

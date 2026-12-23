@@ -607,6 +607,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_sort_Assumption : _root_.Perennial.sort.Assumptions
   import_rand_Assumption : _root_.Perennial.math.rand.Assumptions
   import_binary_Assumption : _root_.Perennial.encoding.binary.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
 
 attribute [instance] Assumptions.Transport_instance
   Assumptions.VnodeRPC_instance
@@ -667,6 +668,7 @@ attribute [instance] Assumptions.Transport_instance
   Assumptions.import_sort_Assumption
   Assumptions.import_rand_Assumption
   Assumptions.import_binary_Assumption
+  Assumptions.import_io_Assumption
 
 end github_com.armon.go_chord
 

@@ -70,7 +70,6 @@ theorem stmSerializable.Get.wp_proof (hWG : writeSet.get.spec (GF := GF) (hG := 
     simp only [sint.nat, sint.Z] at h1 h2 h3; omega
   unfold stmWsetOwn
   icases Hws with ⟨%wm, %wsMap, Hwf, Hwm, #Hwat⟩
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType writeSet.ty) (m := go!"get")]
   wp_auto
   wp_apply hWG wm (DFrac.own 1) pfx wsMap st.writes ksl ks $$ [$Hpkg $Hwm $Hwat $Hks] as %wp ⟨Hwm, Hwp⟩
   icases Hwp with (⟨%Hpn, %Hnw⟩ | ⟨%k, %w, %sp, %Hw, Hwp⟩)

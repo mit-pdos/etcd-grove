@@ -1,7 +1,7 @@
 /-
 The proof of `grpc.clientTransportStream.readFailed`
 (`Spec/google_golang_org/grpc/clientTransportStream__readFailed.lean`): `fmt.Sprintf`'s message,
-`transportFailure`'s status (a code other than `OK`), its `Err()` (`status.wp_Status_Err_ro`: a fresh
+`transportFailure`'s status (a code other than `OK`), its `Err()` (`status.Status.Err.wp_proofRo`: a fresh
 `*status.Error` holding it), then `closeStream`'s spec at the nil metadata, without a cancel.
 -/
 module
@@ -58,7 +58,7 @@ theorem grpc.clientTransportStream.readFailed.wp_proof
   wp_apply wp_transportFailure msg as %st ⟨%c, #Hst, %hc⟩
   have hc0 : c ≠ W32 0 := fun h => hc (by subst h; rfl)
   (try wp_auto)
-  wp_apply status.wp_Status_Err_ro st c msg hc0 $$ Hst as %e ⟨%ei, %he, #Hg⟩
+  wp_apply status.Status.Err.wp_proofRo st c msg hc0 $$ Hst as %e ⟨%ei, %he, #Hg⟩
   subst he
   (try wp_auto)
   wp_apply wp_closeStream s cs Svc Pc fs κ ent γ E I (GoInterface.ok ei) false st map.nil ∅ $$ [HU]

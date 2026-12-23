@@ -26,6 +26,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Assu
 theorem putBytes.wp_proof : putBytes.spec (GF := GF) (hG := hG) := by
   intro buf b B bs dq
   wp_start as ⟨HB, Hcap, Hb⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨#Hle, -⟩
   try wp_auto
   ihave %Hbl := ownSlice_len _ _ _ $$ Hb
   ihave Hn := slice_array (GF := GF) n_ptr _ _ (by decide) $$ n
@@ -33,7 +37,8 @@ theorem putBytes.wp_proof : putBytes.spec (GF := GF) (hG := hG) := by
     show W64 (8 : Int) = W64 8 from rfl] at *
   simp only [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,
     show W64 8 - W64 0 = W64 8 from rfl]
-  wp_apply encoding.binary.wp_LittleEndian_PutUint64 _ (List.replicate 8 (W8 0)) [] b.len rfl
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint64 _ _ (List.replicate 8 (W8 0)) [] b.len rfl
     $$ [$Hn] as Hn
   try wp_auto
   simp only [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,

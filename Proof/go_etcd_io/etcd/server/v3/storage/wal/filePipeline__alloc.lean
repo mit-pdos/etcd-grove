@@ -37,7 +37,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [os_sem : os.Assumptions]
 variable [fu_sem : go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 
-theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.alloc.wp_proof
+theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.alloc.wp_proof [HasExt reflectExt]
     (wp_create : go_etcd_io.etcd.server.v3.storage.wal.createNewWALFile.specLocked (GF := GF)
       (hG := hG))
     (wp_open : os.OpenFile.specCreateTruncSnc (GF := GF) (hG := hG))
@@ -145,8 +145,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.alloc.wp_proof
       · iexact Hlgok
       (try wp_auto)
       iStructNamed Hlf
-      wp_method_call
-      wp_call
       (try wp_auto)
       ihave Hlt := fdLocks_toks fd _ $$ Hlks
       wp_apply wp_Close f fd _ _ $$ [$Hos $Hf $Hfd $Hlt] as %ce -

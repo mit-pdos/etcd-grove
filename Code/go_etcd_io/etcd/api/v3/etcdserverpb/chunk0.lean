@@ -1048,12 +1048,14 @@ opaque Maintenance_Hash_FullMethodName [GooseExts] [GoGlobalContext] : val
 @[reducible] noncomputable def Maintenance_HashKV_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Maintenance/HashKV")
 
-opaque Maintenance_Snapshot_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Maintenance_Snapshot_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.Maintenance/Snapshot")
 
 @[reducible] noncomputable def Maintenance_MoveLeader_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Maintenance/MoveLeader")
 
-opaque Maintenance_Downgrade_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Maintenance_Downgrade_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.Maintenance/Downgrade")
 
 @[reducible] noncomputable def Auth_AuthEnable_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Auth/AuthEnable")
@@ -1061,7 +1063,8 @@ opaque Maintenance_Downgrade_FullMethodName [GooseExts] [GoGlobalContext] : val
 @[reducible] noncomputable def Auth_AuthDisable_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Auth/AuthDisable")
 
-opaque Auth_AuthStatus_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Auth_AuthStatus_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.Auth/AuthStatus")
 
 @[reducible] noncomputable def Auth_Authenticate_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Auth/Authenticate")
@@ -1069,9 +1072,11 @@ opaque Auth_AuthStatus_FullMethodName [GooseExts] [GoGlobalContext] : val
 @[reducible] noncomputable def Auth_UserAdd_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Auth/UserAdd")
 
-opaque Auth_UserGet_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Auth_UserGet_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.Auth/UserGet")
 
-opaque Auth_UserList_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Auth_UserList_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.Auth/UserList")
 
 @[reducible] noncomputable def Auth_UserDelete_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Auth/UserDelete")
@@ -1088,9 +1093,11 @@ opaque Auth_UserList_FullMethodName [GooseExts] [GoGlobalContext] : val
 @[reducible] noncomputable def Auth_RoleAdd_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Auth/RoleAdd")
 
-opaque Auth_RoleGet_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Auth_RoleGet_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.Auth/RoleGet")
 
-opaque Auth_RoleList_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Auth_RoleList_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.Auth/RoleList")
 
 @[reducible] noncomputable def Auth_RoleDelete_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Auth/RoleDelete")

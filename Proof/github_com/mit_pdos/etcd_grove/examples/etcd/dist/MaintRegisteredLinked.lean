@@ -48,7 +48,7 @@ theorem wp_ServeAt_maintenance [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
 
 /-- Use the actual Server configuration and the fields preserved at
 ServeAt. This entry has no abstract hash-agreement or guarded-call premise. -/
-theorem hashKV_served_at [ErrorStringLeaf]
+theorem hashKV_served_at [HasExt reflectExt] [ErrorStringLeaf]
     (γ : ServerRaftNames) (γk : KVNames) (ρ : ReqNames) (hm : v3rpc.memberOf γ γk ρ.rd)
     (hc : apply.chainCompacts ρ.rd.kv.ch0 = true) (s pm : Loc) (C : v3rpc.GrpcCfg GF)
     (E : apply.AEnv GF) (wl : Option KVWl)

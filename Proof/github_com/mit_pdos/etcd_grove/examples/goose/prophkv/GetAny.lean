@@ -48,21 +48,6 @@ predeclared types, so it is stated here, as in `examples/linkvtxn`'s `Proph.lean
 gap, `notes/perennial-changes.md`). The value method's `MethodResolve ProphId.ty` needs it. -/
 instance notInterface_prophId : go.NotInterface go.prophId := ⟨by unfold go.prophId; trivial⟩
 
-/-- `l.ResolveBool(b)` on a `*ProphId` `l` holding `p` (as goose calls the value method on the
-patch's variable): the next of the prophesied values is `#b`. -/
-theorem wp_ptr_ResolveBool (l : Loc) (dq : DFrac) (p : github_com.goose_lang.primitive.ProphId)
-    (pvs : List val) (b : Bool) :
-    {{ typedPointsto (GF := GF) l p dq ∗ proph p pvs }}
-      (App (Val (l @!! go.GoType.PointerType github_com.goose_lang.primitive.ProphId.ty @!!
-        go!"ResolveBool")) (Val #b))
-    {{ (pvs' : List val), RET #(); ⌜pvs = #b :: pvs'⌝ ∗ typedPointsto l p dq ∗ proph p pvs' }} := by
-  wp_start as ⟨Hl, Hp⟩
-  wp_auto
-  wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveBool $$ Hp as %pvs' ⟨%Hpvs, Hp⟩
-  iapply HΦ
-  iframe
-  ipureintro; exact Hpvs
-
 theorem GetAny.wp_proof (wp_Get : KV__Get.spec (GF := GF)) : GetAny.spec (GF := GF) := by
   intro kv γ k Q
   wp_start as ⟨#Hkv, HAU⟩
@@ -100,7 +85,7 @@ theorem GetAny.wp_proof (wp_Get : KV__Get.spec (GF := GF)) : GetAny.spec (GF := 
     wp_apply (wp_Get kv γ k (fun _ => iprop(True))) $$ [$Hkv] as %v2 _
     · iintro %m Hst; imodintro; iframe
     wp_apply github_com.goose_lang.primitive.wp_RandomUint64 as %x _
-    wp_apply wp_ptr_ResolveBool $$ [$prophFirst $Hp] as %pvs' ⟨%Hpvs, -, -⟩
+    wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveBool $$ Hp as %pvs' ⟨%Hpvs, -⟩
     have hb : decide (x % W64 2 = W64 0) = true := by
       rw [firstWins, Hpvs] at hw
       simp only [List.head?_cons, Option.some.injEq] at hw
@@ -125,7 +110,7 @@ theorem GetAny.wp_proof (wp_Get : KV__Get.spec (GF := GF)) : GetAny.spec (GF := 
       unfold kvState
       iframe
     wp_apply github_com.goose_lang.primitive.wp_RandomUint64 as %x _
-    wp_apply wp_ptr_ResolveBool $$ [$prophFirst $Hp] as %pvs' ⟨%Hpvs, -, -⟩
+    wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveBool $$ Hp as %pvs' ⟨%Hpvs, -⟩
     have hb : decide (x % W64 2 = W64 0) = false := by
       rw [firstWins, Hpvs] at hw
       simp only [List.head?_cons, Option.some.injEq] at hw

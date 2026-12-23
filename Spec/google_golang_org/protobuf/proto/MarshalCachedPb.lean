@@ -52,15 +52,12 @@ two roots sharing a sub-message, concurrently; `TestCachedStaleNestedFails`: wit
 fails). The size bound is `proto.MarshalPb.spec`'s. -/
 abbrev proto.MarshalCachedPb.spec : Prop :=
   ∀ (I : PbTypeC GF), PbCodecOk I →
-  ∀ (o : Loc) (dq : DFrac) (l : Loc) (c : I.data.C),
+  ∀ (l : Loc) (c : I.data.C),
   I.data.marshals (I.data.modelOf c) → I.data.size c < 2 ^ 48 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
-      o ↦{dq} cachedSizeOpts ∗ I.data.roC l c ∗ pbCacheFresh I l c }}
-    (App (Val (o @!! go.GoType.PointerType google_golang_org.protobuf.proto.MarshalOptions.ty
-      @!! go!"Marshal"))
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ I.data.roC l c ∗ pbCacheFresh I l c }}
+    (App (Val (cachedSizeOpts @!! google_golang_org.protobuf.proto.MarshalOptions.ty @!! go!"Marshal"))
       (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
   {{ (d : GoSlice), RET (PairV #d #(GoInterface.nil));
-      o ↦{dq} cachedSizeOpts ∗
       d ↦* pbEncC I c ∗ ownSliceCap w8 d (DFrac.own 1) ∗ ⌜l ≠ null → d ≠ slice.nil⌝ }}
 
 end spec

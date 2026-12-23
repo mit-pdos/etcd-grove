@@ -1,9 +1,9 @@
 /-
-`client.MainReady(w, eps, nodes, ready)`: workload `w`'s orchestrator, against the members' client
-endpoints `eps` and its client machines `nodes` (Lean-first, no Rocq counterpart).
+`client.MainReady(w, eps, nodes, heps, ready)`: workload `w`'s orchestrator, against the members' client
+endpoints `eps`, its client machines `nodes` and the members' health addresses `heps` (Lean-first, no Rocq counterpart).
 
 - `MainReady.spec` (F8, `notes/etcd-dist-plan.md` §27.3): **every arm**. From the orchestrator's share
-  `wlShare w epsL ns` (`client/Shares.lean`), the machine's thread token (`RunCache` takes it whole, every other
+  `wlShareH w epsL hepsL ns` (`client/Shares.lean`), the machine's thread token (`RunCache` takes it whole, every other
   arm its level-`0` token), and the pure facts the dispatch and the boot give (`wlPure w`: the workload's bounds;
   plain endpoints; a watch environment; the thread and receipt bounds (`RunWatch`, `RunCache`: `GenAll`'s receipts); `EtcdError` an `errors.As` target),
   `MainReady` does not panic. The `authAdmin` arm (kind 12, #101 item 6) calls `RunAuthAdmin` at `authAdminShare`.
@@ -39,10 +39,11 @@ variable [package_sem : client.Assumptions]
 /-- Of a `kv` workload, from `RunKV`'s precondition at `epsL`, `nodes` and `w.ops`, `MainReady` does not
 panic. -/
 abbrev MainReady.specKv (OP : List GoString → List GoString → w64 → IProp GF) : Prop :=
-  ∀ (w : Workload) (eps nodes : GoSlice) (epsL ns : List GoString) (ready : GoFunc),
+  ∀ (w : Workload) (eps nodes heps : GoSlice) (epsL ns hepsL : List GoString) (ready : GoFunc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      ⌜w.kind = W64 0⌝ ∗ eps ↦*□ epsL ∗ nodes ↦*□ ns ∗ readySpec ready ∗ OP epsL ns w.ops }}
-    (App (App (App (App (Val (@! client.MainReady)) (Val #w.val)) (Val #eps)) (Val #nodes)) (Val #ready))
+      ⌜w.kind = W64 0⌝ ∗ eps ↦*□ epsL ∗ nodes ↦*□ ns ∗ heps ↦*□ hepsL ∗ readySpec ready ∗ OP epsL ns w.ops }}
+    (App (App (App (App (App (Val (@! client.MainReady)) (Val #w.val)) (Val #eps)) (Val #nodes)) (Val #heps))
+      (Val #ready))
   {{ (r : client.Result), RET #r; True }}
 
 end spec
@@ -73,11 +74,12 @@ abbrev MainReady.spec : Prop :=
     -- (F7 S13) the auth arm's (`MainReadyAuth.spec`, `RunAuth.spec`) instances, the boot's (`EtcdBootNCAt`)
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
-    (w : Workload) (eps nodes : GoSlice) (epsL ns : List GoString) (ready : GoFunc),
+    (w : Workload) (eps nodes heps : GoSlice) (epsL ns hepsL : List GoString) (ready : GoFunc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       ⌜wlPure w ∧ plainEndpoints epsL ∧ orchMachinePure (GF := GF)⌝ ∗ threadTok ∗ eps ↦*□ epsL ∗ nodes ↦*□ ns ∗
-      readySpec ready ∗ wlShare (Gg := hG.goose_globalGS) w epsL ns }}
-    (App (App (App (App (Val (@! client.MainReady)) (Val #w.val)) (Val #eps)) (Val #nodes)) (Val #ready))
+      heps ↦*□ hepsL ∗ readySpec ready ∗ wlShareH (Gg := hG.goose_globalGS) w epsL hepsL ns }}
+    (App (App (App (App (App (Val (@! client.MainReady)) (Val #w.val)) (Val #eps)) (Val #nodes)) (Val #heps))
+      (Val #ready))
   {{ (r : client.Result), RET #r; True }}
 
 end specFull

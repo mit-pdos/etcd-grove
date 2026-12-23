@@ -1282,10 +1282,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve NewEncoding []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val NoPadding)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoding.ty) go!"WithPadding"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Encoding.ty)))) (App (Val (GoInstruction (GlobalVarAddr StdEncoding))) (Val #())))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Encoding.ty go!"WithPadding"))) (App (Val (GoInstruction (GoLoad Encoding.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Encoding.ty)))) (App (Val (GoInstruction (GlobalVarAddr StdEncoding))) (Val #()))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val NoPadding)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoding.ty) go!"WithPadding"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Encoding.ty)))) (App (Val (GoInstruction (GlobalVarAddr URLEncoding))) (Val #())))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Encoding.ty go!"WithPadding"))) (App (Val (GoInstruction (GoLoad Encoding.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Encoding.ty)))) (App (Val (GoInstruction (GlobalVarAddr URLEncoding))) (Val #()))))) (Var "$a0")))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Encoding.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr RawURLEncoding))) (Val #())) (Var "$r0")))))))
   (App (Val doExecute)

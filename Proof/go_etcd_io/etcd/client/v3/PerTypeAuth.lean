@@ -19,6 +19,12 @@ module
 
 public import Proof.google_golang_org.grpc.InvGrpcStream
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
+public import Proof.go_etcd_io.etcd.client.v3.AuthUserAddCodec
+public import Proof.go_etcd_io.etcd.client.v3.AuthGrantPermCodec
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreezeReq
+public import Proof.go_etcd_io.etcd.api.v3.authpb.PbOwnFreeze
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreezeTxn
 
 @[expose] public section
 
@@ -40,8 +46,11 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-! ## Requests -/
 
-theorem treeWp_userOpts (Φ : val → IProp GF) :
-    (∀ o : Loc, userOptsFalse o -∗ Φ #o) ⊢ treeWp userOptsTree Φ := by
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
+theorem treeWp_userOptsRo (Φ : val → IProp GF) :
+    (∀ o : Loc, userAddOptsRoC o ⟨false, []⟩ -∗ Φ #o) ⊢ treeWp userOptsTree Φ := by
   iintro H
   unfold userOptsTree
   iapply (treeWp_ptr_fupd (V := authpb.UserAddOptions))
@@ -52,103 +61,51 @@ theorem treeWp_userOpts (Φ : val → IProp GF) :
   isplitr
   · ipureintro; rfl
   iintro %p Hp
-  imod auth.userOptsIs_freeze _ p _ false _ [] _ $$ [Hp] with #Hoi
-  · iframe Hp; iapply ownSlice_nil
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Ho := userAddOptsOwnC_intro p _ (DFrac.own 1) [] (ufWire_nil _) $$ [Hp Hu]
+  · iframe Hp; iexact Hu
+  imod ((show userAddOptsOwnC p _ ⊢ |={⊤}=> userAddOptsRoC p _ from userAddOptsOwnC_freeze p _ ⊤)) $$ Ho with Ho
   imodintro
   iapply H
-  unfold userOptsFalse auth.userOptsAt
-  iexists some []
-  iframe Hoi
-  ipureintro; exact auth.userOptsUfOk_empty
+  iexact Ho
 
-/-- **`pbAuthUserAddRequest` with its store.** -/
+/-- **`AuthUserAddRequest`'s model** (2026-12-23): `pbAuthUserAddRequestU`, the message held by its content through protobuf's instance
+(sent owned, received owned), a proved codec, with its store. -/
 def pbAuthUserAddRequestT : ProtoMsgT GF :=
-  { pbAuthUserAddRequest with }
-
-theorem pbAuthUserAddRequestT_reqSat : (pbAuthUserAddRequestT (GF := GF)).ReqSat := by
-  refine ⟨⟨etcdserverpb.AuthUserAddRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.AuthUserAddRequest etcdserverpb.AuthUserAddRequest.ty),
-      fun l => .rfl⟩,
-    ⟨etcdserverpb.AuthUserAddRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.AuthUserAddRequest etcdserverpb.AuthUserAddRequest.ty),
-      fun l => .rfl⟩,
-    ?_, ?_⟩
-  · intro m
-    simp only [pbAuthUserAddRequestT, pbAuthUserAddRequest]
-    iintro ⟨%req, Hp, -⟩
-    ihave %H := typedPointsto_not_null $$ Hp
-    exact absurd rfl H
-  intro ls l m
-  simp only [pbAuthUserAddRequestT, pbAuthUserAddRequest]
-  iintro ⟨Hs, %Hw, Hl⟩
-  iapply wp_fupd
-  iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserAddRequest)
-    (ty := etcdserverpb.AuthUserAddRequest.ty) l (zero_val etcdserverpb.AuthUserAddRequest))
-  simp only [userAddReqTree, treeWp, treeWpL]
-  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
-  iapply treeWp_userOpts
-  iintro %o #Ho
-  isplitr
-  · ipureintro; exact isPanic_intoVal o
-  simp [litBody, strctKes, kesσ, envσ]
-  repeat (isplitr; · ipureintro; trivial)
-  wp_auto
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iframe Hl
-  iintro Hl
-  ihave %Hnn := typedPointsto_not_null $$ Hl
-  icases typedPointsto_split _ _ _ $$ Hl with Hl
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HN, HP, HO, HH, HUf, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ m.name).dfractional_persist _ $$ HN with #HN
-  imod (typedPointsto_dfractional (GF := GF) _ o).dfractional_persist _ $$ HO with #HO
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HUf with #HUf
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.AuthUserAddRequest l $$ HUf
-  imodintro
-  iframe Hs
-  isplitr [HP HH]
-  · isplitr
-    · ipureintro; exact Hnn
-    iframe HN
-    isplitr
-    · iexists []; iexact Hpu
-    iexists o
-    iframe HO Ho
-  iframe HP
-  iexact HH
+  { pbAuthUserAddRequestU with }
 
 theorem pbAuthUserAddRequestT_wireLen_ok :
     ∃ m, (pbAuthUserAddRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨⟨[], []⟩, by simp [pbAuthUserAddRequestT, pbAuthUserAddRequest, wireSlack, grpcMsgMax]⟩
+  ⟨⟨[], []⟩, by simp [pbAuthUserAddRequestT, pbAuthUserAddRequestU, pbAuthUserAddRequest, wireSlack, grpcMsgMax]⟩
 
-/-- **`pbAuthUserGrantRoleRequest` with its store.** -/
-def pbAuthUserGrantRoleRequestT : ProtoMsgT GF :=
-  { pbAuthUserGrantRoleRequest with }
-
-theorem pbAuthUserGrantRoleRequestT_reqSat : (pbAuthUserGrantRoleRequestT (GF := GF)).ReqSat := by
-  refine ⟨⟨etcdserverpb.AuthUserGrantRoleRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.AuthUserGrantRoleRequest
-        etcdserverpb.AuthUserGrantRoleRequest.ty), fun l => .rfl⟩,
-    ⟨etcdserverpb.AuthUserGrantRoleRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.AuthUserGrantRoleRequest
-        etcdserverpb.AuthUserGrantRoleRequest.ty), fun l => .rfl⟩,
-    ?_, ?_⟩
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
+/-- **`pbAuthUserAddRequestT`'s request model is satisfiable.** -/
+theorem pbAuthUserAddRequestT_reqSat : (pbAuthUserAddRequestT (GF := GF)).ReqSat := by
+  refine ⟨⟨etcdserverpb.AuthUserAddRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.AuthUserAddRequest etcdserverpb.AuthUserAddRequest.ty), fun l => .rfl⟩,
+    ⟨etcdserverpb.AuthUserAddRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.AuthUserAddRequest etcdserverpb.AuthUserAddRequest.ty), fun l => .rfl⟩, ?_, ?_⟩
   · intro m
-    simp only [pbAuthUserGrantRoleRequestT, pbAuthUserGrantRoleRequest]
-    iintro ⟨%req, Hp, -⟩
+    show authUserAddReqSendU (GF := GF) null m ⊢ False
+    unfold authUserAddReqSendU
+    simp only [pbAuthUserAddReqO_ownC_eq]
+    iintro ⟨%c, Hc, -⟩
+    unfold authUserAddReqOwnC authUserAddReqOwnP
+    icases Hc with ⟨%x, %y, %v, Hp, -⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
-  simp only [pbAuthUserGrantRoleRequestT, pbAuthUserGrantRoleRequest]
+  simp only [pbAuthUserAddRequestT, pbAuthUserAddRequestU, pbAuthUserAddRequest]
   iintro ⟨Hs, %Hw, Hl⟩
   iapply wp_fupd
-  iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserGrantRoleRequest)
-    (ty := etcdserverpb.AuthUserGrantRoleRequest.ty) l (zero_val etcdserverpb.AuthUserGrantRoleRequest))
-  simp only [userGrantRoleReqTree, treeWp, treeWpL]
+  iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserAddRequest) (ty := etcdserverpb.AuthUserAddRequest.ty) l (zero_val etcdserverpb.AuthUserAddRequest))
+  simp only [userAddReqTree, treeWp, treeWpL]
   repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
-  simp [litBody, strctKes, kesσ, envσ]
+  iapply treeWp_userOptsRo
+  iintro %o #Ho
+  isplitr
+  · ipureintro; exact isPanic_intoVal o
+  simp [litBody, strctKes, kesσ, envσ, isPanic_intoVal]
   repeat (isplitr; · ipureintro; trivial)
   wp_auto
   iexists _
@@ -157,55 +114,123 @@ theorem pbAuthUserGrantRoleRequestT_reqSat : (pbAuthUserGrantRoleRequestT (GF :=
   iframe Hl
   iintro Hl
   ihave %Hnn := typedPointsto_not_null $$ Hl
-  icases typedPointsto_split _ _ _ $$ Hl with Hl
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HU, HR, HUf, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ m.1).dfractional_persist _ $$ HU with #HU
-  imod (typedPointsto_dfractional (GF := GF) _ m.2).dfractional_persist _ $$ HR with #HR
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HUf with #HUf
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.AuthUserGrantRoleRequest l $$ HUf
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Hc := authUserAddReqOwnC_intro l _ (some ⟨false, []⟩) (DFrac.own 1) [] (ufWire_nil _) $$ [Hl  Hu]
+  · iframe Hl
+    isplitr
+    · first | iexact Ho | (unfold optUao; iexact Ho) | (unfold optGrPerm; iexact Ho)
+    · iexact Hu
   imodintro
   iframe Hs
   isplitr
-  · isplitr
-    · unfold auth.userGrantRoleReqIs
-      isplitr
-      · ipureintro; exact Hnn
-      iframe HU HR
-    iexists []; iexact Hpu
-  · ipureintro; trivial
+  · first
+    | (ipureintro; trivial)
+    | (ipureintro; exact Hnn)
+    | (unfold leaseGrantReqRecvU; ipureintro; exact Hnn)
+    | (unfold authUserAddReqRecvU; ipureintro; exact Hnn)
+  try dsimp only
+  unfold authUserAddReqRecvOwnU
+  simp only [pbAuthUserAddReqO_ownC_eq]
+  iexists _
+  isplitl
+  · iexact Hc
+  ipureintro
+  exact ⟨rfl, ⟨rfl, fun o h => by cases h; rfl⟩, rfl, Nat.lt_of_le_of_lt
+    (authUserAddReqSize_le _ rfl rfl (fun o h => by cases h; rfl) Hw) Hw⟩
+
+/-- **`AuthUserGrantRoleRequest`'s model** (2026-12-23): `pbAuthUserGrantRoleRequestU`, the message held by its content through protobuf's instance
+(sent owned, received frozen), a proved codec, with its store. -/
+def pbAuthUserGrantRoleRequestT : ProtoMsgT GF :=
+  { pbAuthUserGrantRoleRequestU with }
 
 theorem pbAuthUserGrantRoleRequestT_wireLen_ok :
     ∃ m, (pbAuthUserGrantRoleRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨([], []), by simp [pbAuthUserGrantRoleRequestT, pbAuthUserGrantRoleRequest, wireSlack, grpcMsgMax]⟩
+  ⟨([], []), by simp [pbAuthUserGrantRoleRequestT, pbAuthUserGrantRoleRequestU, pbAuthUserGrantRoleRequest, wireSlack, grpcMsgMax]⟩
 
-/-- **`pbAuthRoleAddRequest` with its store.** -/
-def pbAuthRoleAddRequestT : ProtoMsgT GF :=
-  { pbAuthRoleAddRequest with }
-
-theorem pbAuthRoleAddRequestT_reqSat : (pbAuthRoleAddRequestT (GF := GF)).ReqSat := by
-  refine ⟨⟨etcdserverpb.AuthRoleAddRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.AuthRoleAddRequest etcdserverpb.AuthRoleAddRequest.ty),
-      fun l => .rfl⟩,
-    ⟨etcdserverpb.AuthRoleAddRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.AuthRoleAddRequest etcdserverpb.AuthRoleAddRequest.ty),
-      fun l => .rfl⟩,
-    ?_, ?_⟩
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
+/-- **`pbAuthUserGrantRoleRequestT`'s request model is satisfiable.** -/
+theorem pbAuthUserGrantRoleRequestT_reqSat : (pbAuthUserGrantRoleRequestT (GF := GF)).ReqSat := by
+  refine ⟨⟨etcdserverpb.AuthUserGrantRoleRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.AuthUserGrantRoleRequest etcdserverpb.AuthUserGrantRoleRequest.ty), fun l => .rfl⟩,
+    ⟨etcdserverpb.AuthUserGrantRoleRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.AuthUserGrantRoleRequest etcdserverpb.AuthUserGrantRoleRequest.ty), fun l => .rfl⟩, ?_, ?_⟩
   · intro m
-    simp only [pbAuthRoleAddRequestT, pbAuthRoleAddRequest]
-    iintro ⟨%req, Hp, -⟩
+    show authUserGrantRoleReqSendU (GF := GF) null m ⊢ False
+    unfold authUserGrantRoleReqSendU
+    simp only [pbAuthUserGrantRoleReqO_ownC_eq]
+    iintro ⟨%c, Hc, -⟩
+    ihave Ha := authUserGrantRoleReqOwnC_any null c $$ Hc
+    unfold authUserGrantRoleReqAny
+    icases Ha with ⟨%v, Hp⟩
+    ihave %H := typedPointsto_not_null $$ Hp
+    exact absurd rfl H
+  intro ls l m
+  simp only [pbAuthUserGrantRoleRequestT, pbAuthUserGrantRoleRequestU, pbAuthUserGrantRoleRequest]
+  iintro ⟨Hs, %Hw, Hl⟩
+  iapply wp_fupd
+  iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserGrantRoleRequest) (ty := etcdserverpb.AuthUserGrantRoleRequest.ty) l (zero_val etcdserverpb.AuthUserGrantRoleRequest))
+  simp only [userGrantRoleReqTree, treeWp, treeWpL]
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  simp [litBody, strctKes, kesσ, envσ, isPanic_intoVal]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe Hl
+  iintro Hl
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Hc := authUserGrantRoleReqOwnC_intro l _ (DFrac.own 1) [] (ufWire_nil _) $$ [Hl  Hu]
+  · iframe Hl ; iexact Hu
+  imod ((show authUserGrantRoleReqOwnC l _ ⊢ |={⊤}=> authUserGrantRoleReqRoC l _ from authUserGrantRoleReqOwnC_freeze l _ ⊤)) $$ Hc with #Hc
+  imodintro
+  iframe Hs
+  isplitl
+  · try dsimp only
+    unfold authUserGrantRoleReqRecvU
+    simp only [pbAuthUserGrantRoleReqC_roC]
+    iexists _
+    iframe Hc
+    ipureintro
+    exact ⟨rfl, rfl, Nat.lt_of_le_of_lt (authUserGrantRoleReqSize_le _ rfl Hw) Hw⟩
+  · ipureintro; trivial
+
+/-- **`AuthRoleAddRequest`'s model** (2026-12-23): `pbAuthRoleAddRequestU`, the message held by its content through protobuf's instance
+(sent owned, received frozen), a proved codec, with its store. -/
+def pbAuthRoleAddRequestT : ProtoMsgT GF :=
+  { pbAuthRoleAddRequestU with }
+
+theorem pbAuthRoleAddRequestT_wireLen_ok :
+    ∃ m, (pbAuthRoleAddRequestT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨[], by simp [pbAuthRoleAddRequestT, pbAuthRoleAddRequestU, pbAuthRoleAddRequest, wireSlack, grpcMsgMax]⟩
+
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
+/-- **`pbAuthRoleAddRequestT`'s request model is satisfiable.** -/
+theorem pbAuthRoleAddRequestT_reqSat : (pbAuthRoleAddRequestT (GF := GF)).ReqSat := by
+  refine ⟨⟨etcdserverpb.AuthRoleAddRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.AuthRoleAddRequest etcdserverpb.AuthRoleAddRequest.ty), fun l => .rfl⟩,
+    ⟨etcdserverpb.AuthRoleAddRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.AuthRoleAddRequest etcdserverpb.AuthRoleAddRequest.ty), fun l => .rfl⟩, ?_, ?_⟩
+  · intro m
+    show authRoleAddReqSendU (GF := GF) null m ⊢ False
+    unfold authRoleAddReqSendU
+    simp only [pbAuthRoleAddReqO_ownC_eq]
+    iintro ⟨%c, Hc, -⟩
+    ihave Ha := authRoleAddReqOwnC_any null c $$ Hc
+    unfold authRoleAddReqAny
+    icases Ha with ⟨%v, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
   change GoString at m
-  simp only [pbAuthRoleAddRequestT, pbAuthRoleAddRequest]
+  simp only [pbAuthRoleAddRequestT, pbAuthRoleAddRequestU, pbAuthRoleAddRequest]
   iintro ⟨Hs, %Hw, Hl⟩
   iapply wp_fupd
-  iapply (storeInto_wp_typed (V := etcdserverpb.AuthRoleAddRequest)
-    (ty := etcdserverpb.AuthRoleAddRequest.ty) l (zero_val etcdserverpb.AuthRoleAddRequest))
+  iapply (storeInto_wp_typed (V := etcdserverpb.AuthRoleAddRequest) (ty := etcdserverpb.AuthRoleAddRequest.ty) l (zero_val etcdserverpb.AuthRoleAddRequest))
   simp only [roleAddReqTree, treeWp, treeWpL]
   repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
-  simp [litBody, strctKes, kesσ, envσ]
+  simp [litBody, strctKes, kesσ, envσ, isPanic_intoVal]
   repeat (isplitr; · ipureintro; trivial)
   wp_auto
   iexists _
@@ -214,29 +239,27 @@ theorem pbAuthRoleAddRequestT_reqSat : (pbAuthRoleAddRequestT (GF := GF)).ReqSat
   iframe Hl
   iintro Hl
   ihave %Hnn := typedPointsto_not_null $$ Hl
-  icases typedPointsto_split _ _ _ $$ Hl with Hl
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HN, HUf, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ m).dfractional_persist _ $$ HN with #HN
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HUf with #HUf
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.AuthRoleAddRequest l $$ HUf
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Hc := authRoleAddReqOwnC_intro l _ (DFrac.own 1) [] (ufWire_nil _) $$ [Hl  Hu]
+  · iframe Hl ; iexact Hu
+  imod ((show authRoleAddReqOwnC l _ ⊢ |={⊤}=> authRoleAddReqRoC l _ from authRoleAddReqOwnC_freeze l _ ⊤)) $$ Hc with #Hc
   imodintro
   iframe Hs
-  isplitr
-  · isplitr
-    · unfold auth.roleAddReqIs
-      isplitr
-      · ipureintro; exact Hnn
-      iframe HN
-    iexists []; iexact Hpu
+  isplitl
+  · try dsimp only
+    unfold authRoleAddReqRecvU
+    simp only [pbAuthRoleAddReqC_roC]
+    iexists _
+    iframe Hc
+    ipureintro
+    exact ⟨rfl, rfl, Nat.lt_of_le_of_lt (authRoleAddReqSize_le _ rfl Hw) Hw⟩
   · ipureintro; trivial
 
-theorem pbAuthRoleAddRequestT_wireLen_ok :
-    ∃ m, (pbAuthRoleAddRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨[], by simp [pbAuthRoleAddRequestT, pbAuthRoleAddRequest, wireSlack, grpcMsgMax]⟩
-
-theorem treeWp_permW (w : auth.PermW) (Hk : w.key.length < 2 ^ 63 - 1) (Φ : val → IProp GF) :
-    (∀ p : Loc, auth.ownPermW p w -∗ Φ #p) ⊢ treeWp (permWTree w) Φ := by
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
+theorem treeWp_permRo (w : auth.PermW) (Φ : val → IProp GF) :
+    (∀ p : Loc, permRoC p ⟨w.ty, w.key, w.rangeEnd, []⟩ -∗ Φ #p) ⊢ treeWp (permWTree w) Φ := by
   iintro H
   unfold permWTree
   iapply (treeWp_ptr_fupd (V := authpb.Permission))
@@ -255,54 +278,53 @@ theorem treeWp_permW (w : auth.PermW) (Hk : w.key.length < 2 ^ 63 - 1) (Φ : val
   isplitr
   · ipureintro; rfl
   iintro %p Hp
-  ihave %Hnn := typedPointsto_not_null $$ Hp
-  imod ownSlice_persist _ _ _ $$ Hks with #Hks
-  imod ownSlice_persist _ _ _ $$ Hrs with #Hrs
-  imod auth.ownPermW_freeze _ p w _ ksl rsl _ [] _ $$ [Hp] with #Hpw
-  · iframe Hp Hks Hrs
-    isplitr
-    · ipureintro; exact ⟨Hnn, Hk⟩
-    isplitl
-    · iapply ownSlice_nil
-    ipureintro; exact ufWire_nil _
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Ho := permOwnC_intro p _ (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) w.key w.rangeEnd [] (ufWire_nil _)
+    $$ [Hp Hks Hrs Hu]
+  · iframe Hp Hks Hrs; iexact Hu
+  imod ((show permOwnC p _ ⊢ |={⊤}=> permRoC p _ from permOwnC_freeze p _ ⊤)) $$ Ho with Ho
   imodintro
   iapply H
-  iexact Hpw
+  iexact Ho
 
-/-- **`pbAuthRoleGrantPermissionRequest` with its store.** -/
+/-- **`AuthRoleGrantPermissionRequest`'s model** (2026-12-23): `pbAuthRoleGrantPermissionRequestU`, the message held by its content through protobuf's instance
+(sent owned, received frozen), a proved codec, with its store. -/
 def pbAuthRoleGrantPermissionRequestT : ProtoMsgT GF :=
-  { pbAuthRoleGrantPermissionRequest with }
+  { pbAuthRoleGrantPermissionRequestU with }
 
-theorem pbAuthRoleGrantPermissionRequestT_reqSat :
-    (pbAuthRoleGrantPermissionRequestT (GF := GF)).ReqSat := by
-  refine ⟨⟨etcdserverpb.AuthRoleGrantPermissionRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.AuthRoleGrantPermissionRequest
-        etcdserverpb.AuthRoleGrantPermissionRequest.ty), fun l => .rfl⟩,
-    ⟨etcdserverpb.AuthRoleGrantPermissionRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.AuthRoleGrantPermissionRequest
-        etcdserverpb.AuthRoleGrantPermissionRequest.ty), fun l => .rfl⟩,
-    ?_, ?_⟩
+theorem pbAuthRoleGrantPermissionRequestT_wireLen_ok :
+    ∃ m, (pbAuthRoleGrantPermissionRequestT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨([], ⟨W32 0, [], []⟩), by
+    simp [pbAuthRoleGrantPermissionRequestT, pbAuthRoleGrantPermissionRequestU, pbAuthRoleGrantPermissionRequest, wireSlack, grpcMsgMax]⟩
+
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
+/-- **`pbAuthRoleGrantPermissionRequestT`'s request model is satisfiable.** -/
+theorem pbAuthRoleGrantPermissionRequestT_reqSat : (pbAuthRoleGrantPermissionRequestT (GF := GF)).ReqSat := by
+  refine ⟨⟨etcdserverpb.AuthRoleGrantPermissionRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.AuthRoleGrantPermissionRequest etcdserverpb.AuthRoleGrantPermissionRequest.ty), fun l => .rfl⟩,
+    ⟨etcdserverpb.AuthRoleGrantPermissionRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.AuthRoleGrantPermissionRequest etcdserverpb.AuthRoleGrantPermissionRequest.ty), fun l => .rfl⟩, ?_, ?_⟩
   · intro m
-    simp only [pbAuthRoleGrantPermissionRequestT, pbAuthRoleGrantPermissionRequest]
-    iintro ⟨%req, Hp, -⟩
+    show authRoleGrantPermissionReqSendU (GF := GF) null m ⊢ False
+    unfold authRoleGrantPermissionReqSendU
+    simp only [pbAuthRoleGrantPermissionReqO_ownC_eq]
+    iintro ⟨%c, Hc, -⟩
+    unfold authRoleGrantPermissionReqOwnC authRoleGrantPermissionReqOwnP
+    icases Hc with ⟨%x, %y, %v, Hp, -⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
-  simp only [pbAuthRoleGrantPermissionRequestT, pbAuthRoleGrantPermissionRequest]
+  simp only [pbAuthRoleGrantPermissionRequestT, pbAuthRoleGrantPermissionRequestU, pbAuthRoleGrantPermissionRequest]
   iintro ⟨Hs, %Hw, Hl⟩
-  have Hk : m.2.key.length < 2 ^ 63 - 1 := by
-    simp only [grpcMsgMax] at Hw; omega
   iapply wp_fupd
-  iapply (storeInto_wp_typed (V := etcdserverpb.AuthRoleGrantPermissionRequest)
-    (ty := etcdserverpb.AuthRoleGrantPermissionRequest.ty) l
-    (zero_val etcdserverpb.AuthRoleGrantPermissionRequest))
+  iapply (storeInto_wp_typed (V := etcdserverpb.AuthRoleGrantPermissionRequest) (ty := etcdserverpb.AuthRoleGrantPermissionRequest.ty) l (zero_val etcdserverpb.AuthRoleGrantPermissionRequest))
   simp only [roleGrantPermissionReqTree, treeWp, treeWpL]
   repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
-  iapply treeWp_permW m.2 Hk
-  iintro %p #Hp
+  iapply treeWp_permRo
+  iintro %o #Ho
   isplitr
-  · ipureintro; exact isPanic_intoVal p
-  simp [litBody, strctKes, kesσ, envσ]
+  · ipureintro; exact isPanic_intoVal o
+  simp [litBody, strctKes, kesσ, envσ, isPanic_intoVal]
   repeat (isplitr; · ipureintro; trivial)
   wp_auto
   iexists _
@@ -311,56 +333,61 @@ theorem pbAuthRoleGrantPermissionRequestT_reqSat :
   iframe Hl
   iintro Hl
   ihave %Hnn := typedPointsto_not_null $$ Hl
-  icases typedPointsto_split _ _ _ $$ Hl with Hl
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HN, HP, HUf, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ m.1).dfractional_persist _ $$ HN with #HN
-  imod (typedPointsto_dfractional (GF := GF) _ p).dfractional_persist _ $$ HP with #HP
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HUf with #HUf
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.AuthRoleGrantPermissionRequest l $$ HUf
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Hc := authRoleGrantPermissionReqOwnC_intro l _ (some ⟨m.2.ty, m.2.key, m.2.rangeEnd, []⟩) (DFrac.own 1) [] (ufWire_nil _) $$ [Hl  Hu]
+  · iframe Hl
+    isplitr
+    · first | iexact Ho | (unfold optUao; iexact Ho) | (unfold optGrPerm; iexact Ho)
+    · iexact Hu
+  imod ((show authRoleGrantPermissionReqOwnC l _ ⊢ |={⊤}=> authRoleGrantPermissionReqRoC l _ from authRoleGrantPermissionReqOwnC_freeze l _ ⊤)) $$ Hc with #Hc
   imodintro
   iframe Hs
-  isplitr
-  · isplitr
-    · unfold auth.roleGrantPermissionReqIs
-      isplitr
-      · ipureintro; exact Hnn
-      iframe HN
-      iexists p
-      iframe HP Hp
-    iexists []; iexact Hpu
+  isplitl
+  · try dsimp only
+    unfold authRoleGrantPermissionReqRecvU
+    simp only [pbAuthRoleGrantPermissionReqC_roC]
+    iexists _
+    iframe Hc
+    ipureintro
+    refine ⟨rfl, ⟨_, rfl, ?_⟩, rfl, Nat.lt_of_le_of_lt (authRoleGrantPermissionReqSize_le _ _ rfl rfl rfl Hw) Hw⟩
+    simp only [grpcMsgMax] at Hw; show m.2.key.length < 2 ^ 63 - 1; omega
   · ipureintro; trivial
 
-theorem pbAuthRoleGrantPermissionRequestT_wireLen_ok :
-    ∃ m, (pbAuthRoleGrantPermissionRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨([], ⟨W32 0, [], []⟩), by
-    simp [pbAuthRoleGrantPermissionRequestT, pbAuthRoleGrantPermissionRequest, wireSlack, grpcMsgMax]⟩
-
-/-- **`pbAuthEnableRequest` with its store.** -/
+/-- **`AuthEnableRequest`'s model** (2026-12-23): `pbAuthEnableRequestU`, the message held by its content through protobuf's instance
+(sent owned, received frozen), a proved codec, with its store. -/
 def pbAuthEnableRequestT : ProtoMsgT GF :=
-  { pbAuthEnableRequest with }
+  { pbAuthEnableRequestU with }
 
+theorem pbAuthEnableRequestT_wireLen_ok :
+    ∃ m, (pbAuthEnableRequestT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨(), by simp [pbAuthEnableRequestT, pbAuthEnableRequestU, pbAuthEnableRequest, wireSlack, grpcMsgMax]⟩
+
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
+/-- **`pbAuthEnableRequestT`'s request model is satisfiable.** -/
 theorem pbAuthEnableRequestT_reqSat : (pbAuthEnableRequestT (GF := GF)).ReqSat := by
-  refine ⟨⟨etcdserverpb.AuthEnableRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.AuthEnableRequest etcdserverpb.AuthEnableRequest.ty),
-      fun l => .rfl⟩,
-    ⟨etcdserverpb.AuthEnableRequest, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped etcdserverpb.AuthEnableRequest etcdserverpb.AuthEnableRequest.ty),
-      fun l => .rfl⟩,
-    ?_, ?_⟩
+  refine ⟨⟨etcdserverpb.AuthEnableRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.AuthEnableRequest etcdserverpb.AuthEnableRequest.ty), fun l => .rfl⟩,
+    ⟨etcdserverpb.AuthEnableRequest, inferInstance, inferInstance, (inferInstance : IntoValTyped etcdserverpb.AuthEnableRequest etcdserverpb.AuthEnableRequest.ty), fun l => .rfl⟩, ?_, ?_⟩
   · intro m
-    simp only [pbAuthEnableRequestT, pbAuthEnableRequest]
-    iintro ⟨%req, Hp, -⟩
+    show authEnableReqSendU (GF := GF) null m ⊢ False
+    unfold authEnableReqSendU
+    simp only [pbAuthEnableReqO_ownC_eq]
+    iintro ⟨%c, Hc, -⟩
+    ihave Ha := authEnableReqOwnC_any null c $$ Hc
+    unfold authEnableReqAny
+    icases Ha with ⟨%v, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
-  simp only [pbAuthEnableRequestT, pbAuthEnableRequest]
+  simp only [pbAuthEnableRequestT, pbAuthEnableRequestU, pbAuthEnableRequest]
   iintro ⟨Hs, %Hw, Hl⟩
   iapply wp_fupd
-  iapply (storeInto_wp_typed (V := etcdserverpb.AuthEnableRequest)
-    (ty := etcdserverpb.AuthEnableRequest.ty) l (zero_val etcdserverpb.AuthEnableRequest))
+  iapply (storeInto_wp_typed (V := etcdserverpb.AuthEnableRequest) (ty := etcdserverpb.AuthEnableRequest.ty) l (zero_val etcdserverpb.AuthEnableRequest))
   simp only [authEnableReqTree, treeWp, treeWpL]
-  simp [litBody, strctKes, kesσ]
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  simp [litBody, strctKes, kesσ, envσ, isPanic_intoVal]
+  repeat (isplitr; · ipureintro; trivial)
   wp_auto
   iexists _
   isplitr
@@ -368,23 +395,20 @@ theorem pbAuthEnableRequestT_reqSat : (pbAuthEnableRequestT (GF := GF)).ReqSat :
   iframe Hl
   iintro Hl
   ihave %Hnn := typedPointsto_not_null $$ Hl
-  icases typedPointsto_split _ _ _ $$ Hl with Hl
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, Hu, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hu with #Hu
-  ihave #Hn := ownSlice_nil (V := w8) (GF := GF) DfracDiscarded
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Hc := authEnableReqOwnC_intro l _ (DFrac.own 1) [] (ufWire_nil _) $$ [Hl  Hu]
+  · iframe Hl ; iexact Hu
+  imod ((show authEnableReqOwnC l _ ⊢ |={⊤}=> authEnableReqRoC l _ from authEnableReqOwnC_freeze l _ ⊤)) $$ Hc with #Hc
   imodintro
   iframe Hs
-  isplitr
-  · isplitr
-    · ipureintro; exact Hnn
-    iexists [], _
-    iframe Hu Hn
+  isplitl
+  · try dsimp only
+    unfold authEnableReqRecvU
+    simp only [pbAuthEnableReqC_roC]
+    iexists _
+    iframe Hc
+    ipureintro; exact ⟨rfl, Nat.lt_of_le_of_lt (authEnableReqSize_le _ rfl) (by decide)⟩
   · ipureintro; trivial
-
-theorem pbAuthEnableRequestT_wireLen_ok :
-    ∃ m, (pbAuthEnableRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨(), by simp [pbAuthEnableRequestT, pbAuthEnableRequest, wireSlack, grpcMsgMax]⟩
 
 /-- **`pbAuthenticateRequest` with its store.** -/
 def pbAuthenticateRequestT : ProtoMsgT GF :=
@@ -429,6 +453,7 @@ theorem pbAuthenticateRequestT_reqSat : (pbAuthenticateRequestT (GF := GF)).ReqS
   isplitr
   · ipureintro; exact Hnn
   iframe HN
+  ipureintro; exact Nat.lt_of_le_of_lt (authenticateReqSize_le _ rfl Hw) Hw
 
 theorem pbAuthenticateRequestT_wireLen_ok :
     ∃ m, (pbAuthenticateRequestT (GF := GF)).wireLen m < grpcMsgMax :=
@@ -436,7 +461,7 @@ theorem pbAuthenticateRequestT_wireLen_ok :
 
 /-! ## Replies -/
 
-/-- **`pbAuthUserAddResponse` with its store** (its `send` is the sender's `⌜l ≠ null⌝`, which
+/-- **`pbAuthUserAddResponse` with its store** (its `send` is the frozen reply, not at `null`, which
 `RepSat`'s `send null m ⊢ False` needs). -/
 def pbAuthUserAddResponseT : ProtoMsgT GF :=
   { pbAuthUserAddResponse with }
@@ -452,7 +477,8 @@ theorem pbAuthUserAddResponseT_repSat : (pbAuthUserAddResponseT (GF := GF)).RepS
     ?_, ?_⟩
   · intro m
     simp only [pbAuthUserAddResponseT, pbAuthUserAddResponse]
-    iintro %H
+    unfold EtcdPb.authUserAddRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthUserAddResponseT, pbAuthUserAddResponse]
@@ -484,7 +510,8 @@ theorem pbAuthUserGrantRoleResponseT_repSat : (pbAuthUserGrantRoleResponseT (GF 
     ?_, ?_⟩
   · intro m
     simp only [pbAuthUserGrantRoleResponseT, pbAuthUserGrantRoleResponse]
-    iintro %H
+    unfold EtcdPb.authUserGrantRoleRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthUserGrantRoleResponseT, pbAuthUserGrantRoleResponse]
@@ -516,7 +543,8 @@ theorem pbAuthRoleAddResponseT_repSat : (pbAuthRoleAddResponseT (GF := GF)).RepS
     ?_, ?_⟩
   · intro m
     simp only [pbAuthRoleAddResponseT, pbAuthRoleAddResponse]
-    iintro %H
+    unfold EtcdPb.authRoleAddRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthRoleAddResponseT, pbAuthRoleAddResponse]
@@ -549,7 +577,8 @@ theorem pbAuthRoleGrantPermissionResponseT_repSat :
     ?_, ?_⟩
   · intro m
     simp only [pbAuthRoleGrantPermissionResponseT, pbAuthRoleGrantPermissionResponse]
-    iintro %H
+    unfold EtcdPb.authRoleGrantPermissionRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthRoleGrantPermissionResponseT, pbAuthRoleGrantPermissionResponse]
@@ -581,7 +610,8 @@ theorem pbAuthEnableResponseT_repSat : (pbAuthEnableResponseT (GF := GF)).RepSat
     ?_, ?_⟩
   · intro m
     simp only [pbAuthEnableResponseT, pbAuthEnableResponse]
-    iintro %H
+    unfold EtcdPb.authEnableRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthEnableResponseT, pbAuthEnableResponse]
@@ -647,34 +677,52 @@ theorem pbAuthenticateResponseT_repSat : (pbAuthenticateResponseT (GF := GF)).Re
 /-! ## Registrations -/
 
 /-- **`AuthUserAddRequest`'s registration** (stage A: the one model of the Go type
-`AuthUserAddRequest` as a method's request). -/
+`AuthUserAddRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthUserAddRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthUserAddRequest.ty = some (pbAuthUserAddRequestT (GF := GF))
 
 /-- **`AuthUserGrantRoleRequest`'s registration** (stage A: the one model of the Go type
-`AuthUserGrantRoleRequest` as a method's request). -/
+`AuthUserGrantRoleRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthUserGrantRoleRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthUserGrantRoleRequest.ty =
       some (pbAuthUserGrantRoleRequestT (GF := GF))
 
 /-- **`AuthRoleAddRequest`'s registration** (stage A: the one model of the Go type
-`AuthRoleAddRequest` as a method's request). -/
+`AuthRoleAddRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthRoleAddRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthRoleAddRequest.ty = some (pbAuthRoleAddRequestT (GF := GF))
 
 /-- **`AuthRoleGrantPermissionRequest`'s registration** (stage A: the one model of the Go type
-`AuthRoleGrantPermissionRequest` as a method's request). -/
+`AuthRoleGrantPermissionRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthRoleGrantPermissionRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthRoleGrantPermissionRequest.ty =
       some (pbAuthRoleGrantPermissionRequestT (GF := GF))
 
 /-- **`AuthEnableRequest`'s registration** (stage A: the one model of the Go type
-`AuthEnableRequest` as a method's request). -/
+`AuthEnableRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthEnableRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthEnableRequest.ty = some (pbAuthEnableRequestT (GF := GF))
 
 /-- **`AuthenticateRequest`'s registration** (stage A: the one model of the Go type
-`AuthenticateRequest` as a method's request). -/
+`AuthenticateRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbAuthenticateRequestT_reg :
     grpcReqModelOf GF etcdserverpb.AuthenticateRequest.ty = some (pbAuthenticateRequestT (GF := GF))
 

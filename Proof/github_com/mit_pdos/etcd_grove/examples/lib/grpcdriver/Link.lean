@@ -54,7 +54,7 @@ public import Proof.context.WithCancelBackgroundCanceled
 public import Proof.google_golang_org.grpc.StaticMethod
 public import Proof.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.google_golang_org.grpc.ClientConn__NewStream
-public import Proof.google_golang_org.grpc.ClientConn__Close
+public import Proof.google_golang_org.grpc.CloseLinked
 public import Proof.google_golang_org.grpc.GenericClientStream__Send
 public import Proof.google_golang_org.grpc.GenericClientStream__Recv
 public import Proof.google_golang_org.grpc.GenericClientStream__CloseSend
@@ -201,12 +201,12 @@ theorem wp_Client [HasExt reflectExt] : Client.spec (GF := GF) (hG := hG) :=
   Client.wp_proof github_com.goose_lang.primitive.wp_RandomUint64 wp_below wp_work wp_freshValue
     wp_EchoStub_done svc.NewDriverClient.wp_proof wp_String _root_.Perennial.context.wp_Background
     insecure.NewCredentials.wp_proof grpc.WithTransportCredentials.wp_proof grpc.wp_NewClient
-    grpc.ClientConn.Close.wp_proof (status.Code.wp_proofNE status.FromError.wp_proofNE)
+    grpc.ClientConn.wp_Close (status.Code.wp_proofNE status.FromError.wp_proofNE)
 
 theorem wp_sEcho : server.Echo.spec (GF := GF) (hG := hG) :=
   server.Echo.wp_proof _root_.Perennial.strconv.wp_FormatUint wp_String
 
-theorem wp_sFail : server.Fail.spec (GF := GF) (hG := hG) :=
+theorem wp_sFail [HasExt reflectExt] : server.Fail.spec (GF := GF) (hG := hG) :=
   server.Fail.wp_proof _root_.Perennial.strings.wp_HasPrefix status.Error.wp_linked
 
 theorem wp_sMeta : server.Meta.spec (GF := GF) (hG := hG) :=
@@ -223,7 +223,7 @@ theorem wp_sClientStream : server.ClientStream.spec (GF := GF) (hG := hG) :=
 
 theorem wp_sBidi : server.Bidi.spec (GF := GF) (hG := hG) := server.Bidi.wp_proof
 
-theorem wp_Server : Server.spec (GF := GF) (hG := hG) :=
+theorem wp_Server [HasExt reflectExt] : Server.spec (GF := GF) (hG := hG) :=
   Server.wp_proof
     (grpc.NewServer.wp_proof istats.NewCombinedHandler.wp_proof grpcsync.NewEvent.wp_proof
       (grpc.chainUnaryServerInterceptors.wp_proof grpc.chainUnaryInterceptors.wp_proof)

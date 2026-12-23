@@ -87,48 +87,8 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
   (try wp_auto)
   -- `&pb.InternalRaftRequest{LeasePrimary: &pb.LeasePrimaryRequest{MemberId: id}}`, read-only but for
   -- its header
-  ihave ⟨Hv0, %Hv0nn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$v0»
-  iStructNamedSuffix Hv0 "A"
-  ipersist MemberIdA
-  ipersist unknownFieldsA
-  ihave #HpuA := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.LeasePrimaryRequest _ _ rfl $$ unknownFieldsA
-  ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
-  iStructNamed Hirr
-  ipersist ID
-  ipersist Range
-  ipersist Put
-  ipersist DeleteRange
-  ipersist Txn
-  ipersist Compaction
-  ipersist LeaseGrant
-  ipersist LeaseRevoke
-  ipersist Alarm
-  ipersist LeaseCheckpoint
-  ipersist LeaseRevokeClaim
-  ipersist LeasePrimary
-  ipersist AuthEnable
-  ipersist AuthDisable
-  ipersist AuthStatus
-  ipersist Authenticate
-  ipersist AuthUserAdd
-  ipersist AuthUserDelete
-  ipersist AuthUserGet
-  ipersist AuthUserChangePassword
-  ipersist AuthUserGrantRole
-  ipersist AuthUserRevokeRole
-  ipersist AuthUserList
-  ipersist AuthRoleList
-  ipersist AuthRoleAdd
-  ipersist AuthRoleDelete
-  ipersist AuthRoleGet
-  ipersist AuthRoleGrantPermission
-  ipersist AuthRoleRevokePermission
-  ipersist ClusterVersionSet
-  ipersist ClusterMemberAttrSet
-  ipersist DowngradeInfoSet
-  ipersist DowngradeVersionTest
-  ipersist unknownFields
-  ihave #Hpu0 := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
+  imod EtcdPb.leasePrimaryReq_freeze_lit _ _ ⊤ $$ [«$v0»] with #HrF
+  · iframe «$v0»; ipureintro; rfl
   let rq : apply.IRRModel := { apply.irrEmpty with leasePrimary := some id }
   have Hk : apply.dispatchKind rq = .leasePrimary := by
     simp [rq, apply.dispatchKind, apply.irrEmpty]
@@ -145,34 +105,28 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
   have Hshape : ∀ lm, rqShape lm rq := fun lm =>
     ⟨fun on => ⟨by rw [Hk]; decide, by rw [Hk]; intro h; cases h⟩,
       fun log _ => by unfold apply.rqOk; rw [Hk]; exact hprim⟩
-  ihave #HirrNo : irrNoHdrIs «$a1_ptr» rq $$ []
-  · iunfold irrNoHdrIs
-    isplitr
-    · simp only [rq, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leasePrimaryIs]
-      isplitr
-      · ipureintro; exact Hirrn
-      isplitr
-      · have h0 : (W64 0 : w64) = 0 := by decide
-        rw [h0]; iexact ID
-      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-      iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)
-    -- every `unknownFields` (F1's fix): the request's own, then each field's
-    iunfold apply.irrUfNoHdrIs
-    simp only [rq, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leasePrimaryIs]
-    isplitr
-    · iexact Hpu0
-    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-    iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)
+  ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with leasePrimary := some ⟨id, []⟩ } _ rq
+    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl (by
+      have hv : varintSize (uint.nat id) ≤ 9 + 1 :=
+        varintSize_le_of_lt128 9 _ (Nat.lt_of_lt_of_le (BitVec.isLt id) (by decide))
+      irr_size (show EtcdPb.leasePrimaryReqSize ⟨id, []⟩ < 2 ^ 10 by
+        unfold EtcdPb.leasePrimaryReqSize EtcdPb.varSize; simp only [List.length_nil]; split <;> omega)) $$ [«$a1»]
+  · iframe «$a1»
+    isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+    simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
+    repeat (isplitr; · first | (ipureintro; trivial) | (iExactEq HrF; rfl))
+    first | (ipureintro; trivial) | (iExactEq HrF; rfl)
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HF0
   ihave #HF : srvApi.kvLogLb E.γs [] $$ []
   · iunfold srvApi.kvLogLb; iexact HF0
   imod Hidc with Hc
   -- `s.raftRequest(ctx, …)`: the claim, no KV effect, its result trivial
   wp_apply hRR s E ρ cctx { cd with Deadline := some dl, PDone := iprop(True), Done_gn := γc } tok «$a1_ptr» rq
-      (fun _ _ => iprop(True)) iprop(True) [] rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hltr HRD Hc Header]
+      (fun _ _ => iprop(True)) iprop(True) [] rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hltr HRD Hc Hirr]
     as %resp %err ⟨Hltr, HRD, -⟩
   · iframe # Hltr HRD Hc
-    isplitr
+    isplitl [Hirr]
+    · iexact Hirr
     · isplit
       · itrivial
       iapply reqPropOkMC_intro
@@ -200,7 +154,6 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
         ileft
         ipureintro
         exact ⟨Or.inr hprim, primaryPropOk_nonwrite _ hprim, Hshape .none, rfl⟩
-    iexists _; iexact Header
   (try wp_auto)
   by_cases he : err = GoInterface.nil
   · subst he

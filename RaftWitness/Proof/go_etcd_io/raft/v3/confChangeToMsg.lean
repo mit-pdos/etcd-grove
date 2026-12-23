@@ -42,8 +42,6 @@ theorem confChangeToMsg.wp_proof
   wp_apply wp_raftpb_MarshalConfChange c o dq Hv1 $$ [$Hc] as %data %bs ⟨Hc, Hdata, %Hbs⟩
   haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
   wp_apply wp_MessageType_Enum (W32 2) as %pty Hpty
-  wp_method_call
-  wp_auto
   wp_apply wp_EntryType_Enum as %pety Hpety
   wp_apply wp_slice_literal_ex (V := Loc)
   wp_alloc l0 as Hl0

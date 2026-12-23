@@ -331,7 +331,7 @@ def grpcResolverAt (rb : GoInterface) (scheme : GoString) (addrs : List GoString
 2026-12-03; `dialoptions.go:727-741`): no interceptor, no chained interceptors, no (de)compressor, not
 blocking, no authority, no call options, no default service config, no resolvers, the default scheme
 `"dns"`; in `copts`, no transport credentials, credentials bundle, dialer, stats handlers or per-RPC
-credentials. -/
+credentials, and buffers of 32768 bytes (`dialoptions.go:722-723`, `clientconn.go:142-143`; 2026-12-22). -/
 def dialOptsDefault (d : google_golang_org.grpc.dialOptions) : Prop :=
   d.unaryInt' = zero_val GoFunc ∧ d.streamInt' = zero_val GoFunc ∧ d.chainUnaryInts' = slice.nil ∧
     d.chainStreamInts' = slice.nil ∧ d.compressorV0' = GoInterface.nil ∧ d.dc' = GoInterface.nil ∧
@@ -339,7 +339,8 @@ def dialOptsDefault (d : google_golang_org.grpc.dialOptions) : Prop :=
     d.defaultServiceConfigRawJSON' = null ∧ d.resolvers' = slice.nil ∧ d.defaultScheme' = go!"dns" ∧
     d.copts'.TransportCredentials' = GoInterface.nil ∧ d.copts'.CredsBundle' = GoInterface.nil ∧
     d.copts'.Dialer' = zero_val GoFunc ∧ d.copts'.StatsHandlers' = slice.nil ∧
-    d.copts'.PerRPCCredentials' = slice.nil
+    d.copts'.PerRPCCredentials' = slice.nil ∧
+    d.copts'.WriteBufferSize' = W64 32768 ∧ d.copts'.ReadBufferSize' = W64 32768
 
 /-- **The per-RPC credentials `pc`'s `RequireTransportSecurity()` returns** (persistent; #81 group D stage 3,
 2026-12-03): `pc` is not `nil`, and the call of its dynamic type's method returns. Stated over the method
@@ -884,21 +885,25 @@ instance connCtxOk_persistent (ctx : GoInterface) (cancel : GoFunc) :
 descriptor sets a credentials bundle, a dialer, a stats handler or a (de)compressor, so they keep
 `defaultDialOptions`' zero values (and `NewClient` is stuck on a stats handler or a compressor):
 `dialAddr` is stuck on other credentials, and with a custom dialer the peer would not be the
-`*net.TCPAddr` `grpcWrotePeer` states. -/
+`*net.TCPAddr` `grpcWrotePeer` states. Its two buffer sizes are grpc's defaults (2026-12-22, ledger): no
+descriptor sets them, and `math.MaxInt` panics in the transport (`examples/axiomcx/newstream`). -/
 def connDialFactsOk (d : dialOptions) : Prop :=
   insecureCredsIs d.copts'.TransportCredentials' ∧ d.copts'.CredsBundle' = GoInterface.nil ∧
     d.copts'.Dialer' = zero_val GoFunc ∧ d.copts'.StatsHandlers'.len = 0 ∧
-    d.compressorV0' = GoInterface.nil ∧ d.dc' = GoInterface.nil
+    d.compressorV0' = GoInterface.nil ∧ d.dc' = GoInterface.nil ∧
+    d.copts'.WriteBufferSize' = W64 32768 ∧ d.copts'.ReadBufferSize' = W64 32768
 
 /-- **The client connection `conn` at the names `γ`** (persistent): the fields `NewClient` writes and
 nothing writes after (`↦□`: the target, of which the pin holds the rest, the parsed target, the
 authority, the options, the resolver builder, the context and its cancel function, the state manager,
 the keepalive parameters); the options' unary chain (`ics`, at most one), call options (`dopts`) and
 per-RPC credentials (`pcs`: with one, `pc`, its contract `Q` for `Ok`, saved at `γ.creds` as a
-predicate of the credentials' code, `credsYieldRaw`); the pin (`grpcConnPin`); the builder's contract
+predicate of the credentials' code, `credsYieldRaw`; with more, the contract of each, 2026-12-22, ledger: until
+then nothing, so the axioms on a connection covered credentials that panic); the pin (`grpcConnPin`); the builder's contract
 at the parsed target with its state `S` (`connBuilderOk`); the state manager (`csMgrOk`); `cc.idleMu`
 (`connIdleInv`), `cc.mu` (`connMuInv`) and `cc.lceMu` (the last connection error); the dial facts
-(`connDialFactsOk`: insecure transport credentials, no bundle, dialer, stats handler or compressor),
+(`connDialFactsOk`: insecure transport credentials, no bundle, dialer, stats handler or compressor, grpc's
+default buffer sizes),
 the context with its cancel function (`connCtxOk`), and grpc's package initialization (`isPkgInit`, which
 `NewClient` takes: the connection's methods call the package's functions and `sync`'s; #81 group D stage 2,
 2026-12-03, ledger).
@@ -932,7 +937,7 @@ def grpcConnCore (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) (ics 
     (⌜pcs = []⌝ ∨
       (∃ (pc : GoInterface) (Q : GrpcMd → IProp GF), ⌜pcs = [pc]⌝ ∗ perRPCCredsOk pc Ok Q ∗
         savedPredOwn γ.creds DFrac.discard (fun c => Q (credsMdOf c))) ∨
-      ⌜2 ≤ pcs.length⌝) ∗
+      (⌜2 ≤ pcs.length⌝ ∗ ∃ Q : GrpcMd → IProp GF, [∗list] pc ∈ pcs, perRPCCredsOk pc Ok Q)) ∗
     grpcConnPin conn γ ∗ connBuilderOk rb pt addrs S ∗ csMgrOk csm ∗
     (∃ γm, sync.isMutex γm (structFieldRef ClientConn go!"idleMu" conn) (connIdleInv conn γ addrs S)) ∗
     connMuInv conn γ addrs ∗

@@ -26,7 +26,6 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.auth.TokenSimpleAdmin
 public import Perennial.Proof.time.Link
-public import Perennial.Proof.time.PtrMethods
 public import Spec.go_uber_org.zap.NewNop
 public import Proof.go_etcd_io.etcd.server.v3.auth.newTokenProviderSimple
 
@@ -60,17 +59,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
-
-/-- `(*Time).After`: the value method on `*l` (the method set of `*Time`), some boolean. A local
-copy of the shape of Perennial's `Time.wp_ptr_Before_of` (`notes/perennial-changes.md`). -/
-theorem time_wp_ptr_After (l : Loc) (t u : time.Time) :
-    {{ (l ↦ t : IProp GF) }}
-      (App (Val (l @!! go.GoType.PointerType time.Time.ty @!! go!"After")) (Val #u))
-    {{ (b : Bool), RET #b; l ↦ t }} := by
-  wp_start as Hl
-  wp_auto
-  wp_apply time.Time.wp_After
-  iapply HΦ $$ Hl
 
 /-- **The keeper's goroutine `run`** (see the file header): S5d's `RunSpec`. -/
 theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : RunSpec (GF := GF) (hG := hG) := by
@@ -114,7 +102,7 @@ theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
     icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HI⟩
     iunfold simpleLk at HI
-    icases HI with ⟨%mp, %m, %kc, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos⟩
+    icases HI with ⟨%mp, %m, %kc, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos, %Hnames⟩
     icombine HKa Hel gives %Hkin
     icases keepers_acc γk ks k Hkin $$ Hks with ⟨Hkp, Hback⟩
     iunfold keeperMap at Hkp
@@ -127,6 +115,7 @@ theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
           "Hmp" ∷ tsF go!"simpleTokens" p ↦ mp ∗ "Hm" ∷ mp ↦$ pm ∗
           "Hbig" ∷ ([∗map] t ↦ u ∈ pm, iprop(ghostMapElem (GF := GF) γt t DFrac.discard u ∗
             ghostMapElem γf t DFrac.discard u)) ∗
+          "%Hnames'" ∷ ⌜tokNamesOk pm⌝ ∗
           "t" ∷ t_ptr ↦ tv ∗ "tokenendtime" ∷ tokenendtime_ptr ↦ ev ∗ "nowtime" ∷ nowtime_ptr ↦ now))
       _ go.string time.Time.ty km tmap $$ Htm
     iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
@@ -134,12 +123,15 @@ theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
     · iexists _, _, m
       simp only [named]
       iframe
+      ipureintro; exact Hnames
     isplitr
     · imodintro
       iintro %i %key %v %m' ⟨%Hki, %Hmv, %Hagree⟩ HP Htm
       iNamed HP
       (try wp_auto)
-      wp_apply (time_wp_ptr_After nowtime_ptr now v) $$ [$nowtime] as %b nowtime
+      wp_apply time.Time.wp_After now v
+      (try wp_auto)
+      generalize _root_.Perennial.time.Time.after _ _ = b
       wp_if_destruct
       · (try wp_auto)
         unfold forMapPostcondition
@@ -152,9 +144,11 @@ theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
         · iexists _, _, _
           simp only [named]
           iframe
+          ipureintro; exact Hnames'
         ipureintro; intro k' _; rfl
       · (try wp_auto)
-        wp_apply Hdelf $$ [$Hmp $Hm $Hbig] as ⟨%pm'', Hmp, Hm, Hbig⟩
+        wp_apply Hdelf $$ [$Hmp $Hm $Hbig] as ⟨%pm'', Hmp, Hm, Hbig, %Hnames''⟩
+        · ipureintro; exact Hnames'
         (try wp_auto)
         wp_apply (wp_mapDelete km m' key go.string time.Time.ty) $$ [$Htm] as Htm
         (try wp_auto)
@@ -168,6 +162,7 @@ theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
         · iexists _, _, pm''
           simp only [named]
           iframe
+          ipureintro; exact Hnames''
         ipureintro
         intro k' hk
         rw [GMap.lookup_delete_ne _ (Ne.symm hk)]
@@ -180,7 +175,7 @@ theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
     · iunfold simpleLk
       iexists mp, _, kc, ks, ttl, S
       iframe Hmp Hm Hbig Hauth Hk HKa Hks Httl
-      ipureintro; exact ⟨Hkks, Httlpos⟩
+      ipureintro; exact ⟨Hkks, Httlpos, Hnames'⟩
     wp_for_post
     iframe
   iapply BigAndL.bigAndL_cons.2
@@ -213,7 +208,7 @@ theorem simpleTokenTTLKeeper.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
 /-- **The simple provider meets the token provider's contract** in the mode `on γa` with the admin
 side's resource (S5d's `tokenSimple_okA`, its keeper hypothesis `RunSpec` discharged by
 `simpleTokenTTLKeeper.run.wp_proof`). -/
-theorem tokenSimple_okA_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem tokenSimple_okA_run [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (h_Debug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_GTP : tokenSimple.genTokenPrefix.spec (GF := GF) (hG := hG)) (p : Loc) (γa : AuthNames) :

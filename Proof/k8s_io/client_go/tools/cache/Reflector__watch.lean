@@ -15,13 +15,12 @@ public import Spec.k8s_io.client_go.tools.cache.retryWithDeadlineImpl__ShouldRet
 public import Spec.k8s_io.client_go.tools.cache.isExpiredError
 public import Spec.k8s_io.client_go.tools.cache.isWatchErrorRetriable
 public import Spec.k8s_io.klog.v2.FromContext
-public import Spec.github_com.go_logr.logr.Logger__V_ptr
+public import Spec.github_com.go_logr.logr.Logger__V
 public import Spec.github_com.go_logr.logr.Logger__Info
-public import Spec.github_com.go_logr.logr.Logger__Info_ptr
 public import Spec.k8s_io.utils.clock.RealClock__Now
 public import Spec.k8s_io.utils.clock.RealClock__After
 public import Spec.math.rand.Float64
-public import Spec.time.Duration__Seconds_ptr
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.k8s_io.apimachinery.pkg.api.errors.IsTooManyRequests
 public import Spec.k8s_io.apimachinery.pkg.api.errors.IsInternalError
 import Perennial.Golang.Theory.FloatRound
@@ -54,8 +53,7 @@ local macro "log_tac" : tactic => `(tactic| (
     · ipureintro; rfl
     iintro %sl ⟨Hsl, -⟩
     (try wp_auto)
-    wp_apply (wp_V_ptr logger_ptr lg _ _) $$ [logger] as %lg' logger
-    · iframe
+    wp_apply (wp_V lg _) as %lg' -
     (try wp_auto)
     wp_apply (wp_Info lg' _ _ _ _) $$ [Hsl] as -
     · iframe
@@ -69,7 +67,7 @@ local macro "warn_tac" : tactic => `(tactic| (
     · ipureintro; rfl
     iintro %sl ⟨Hsl, -⟩
     (try wp_auto)
-    wp_apply (wp_Info_ptr logger_ptr lg _ _ _ _ _) $$ [logger Hsl] as ⟨logger, -⟩
+    wp_apply (wp_Info lg _ _ _ _) $$ [Hsl] as -
     · iframe
     (try wp_auto)))
 
@@ -122,13 +120,12 @@ theorem Reflector.watch.wp_proof
     (wp_isExpiredError : isExpiredError.spec (GF := GF) (hG := hG))
     (wp_isWatchErrorRetriable : isWatchErrorRetriable.spec (GF := GF) (hG := hG))
     (wp_FromContext : klog.FromContext.spec (GF := GF) (hG := hG))
-    (wp_V_ptr : logr.Logger.V_ptr.spec (GF := GF) (hG := hG))
+    (wp_V : logr.Logger.V.spec (GF := GF) (hG := hG))
     (wp_Info : logr.Logger.Info.spec (GF := GF) (hG := hG))
-    (wp_Info_ptr : logr.Logger.Info_ptr.spec (GF := GF) (hG := hG))
     (wp_Now : clock.RealClock.Now.spec (GF := GF) (hG := hG))
     (wp_ClockAfter : clock.RealClock.After.spec (GF := GF) (hG := hG))
     (wp_Float64 : rand.Float64.spec (GF := GF) (hG := hG))
-    (wp_Seconds_ptr : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (wp_Seconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (wp_IsTooManyRequests : apierrors.IsTooManyRequests.spec (GF := GF) (hG := hG))
     (wp_IsInternalError : apierrors.IsInternalError.spec (GF := GF) (hG := hG)) :
     Reflector.watch.spec (GF := GF) (hG := hG) := by
@@ -199,13 +196,13 @@ theorem Reflector.watch.wp_proof
     wp_auto
     wp_apply (wp_Now c) $$ [$Hclk] as %t -
     (try wp_auto)
-    wp_apply (wp_Seconds_ptr _ mn) $$ [$Htime $Hmn] as %f1 ⟨Hmn, -⟩
+    wp_apply (wp_Seconds mn) as %f1 -
     (try wp_auto)
     wp_apply wp_Float64 as %f2 -
     (try wp_auto)
-    wp_apply (wp_Seconds_ptr _ mx) $$ [$Htime $Hmx] as %f3 ⟨Hmx, -⟩
+    wp_apply (wp_Seconds mx) as %f3 -
     (try wp_auto)
-    wp_apply (wp_Seconds_ptr _ mn) $$ [$Htime $Hmn] as %f4 ⟨Hmn, -⟩
+    wp_apply (wp_Seconds mn) as %f4 -
     (try wp_auto)
     -- the timeout's `int64(...)` of a `float64`: an arbitrary `int64` (Perennial's
     -- `Float64Semantics.convert_float64_to_integer`), after the float steps
@@ -264,7 +261,7 @@ theorem Reflector.watch.wp_proof
         · ipureintro; rfl
         iintro %sl ⟨Hsl, -⟩
         (try wp_auto)
-        wp_apply (wp_V_ptr logger_ptr lg _ _) $$ [$Hlogr $logger] as %lg' logger
+        wp_apply (wp_V lg _) $$ [$Hlogr] as %lg' -
         (try wp_auto)
         wp_apply (wp_Info lg' _ _ _ _) $$ [$Hlogr $Hsl] as -
         (try wp_auto)

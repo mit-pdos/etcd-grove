@@ -396,6 +396,7 @@ theorem walClose_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (sized : B
   iunfold walPurgeRight at Hpr
   ihave HAU := walHistH_closeAU h σ Hs sized id cid hfold hcl hb $$ [Hr]
   · iframe Hr Hmd
+  ihave HAU := go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.au_nc (W := h.W) h.dir h.γ.inc _ $$ HAU
   wp_apply (hClose p ss h.R h.jr h.r h.w h.dir h.γ _) $$ [Hws Hpr HAU] as %err Hpost
   · iframe Hover Harea Hws Hpr HAU
   icases Hpost with (⟨%he, %d, Hf, #Hsy, Hu, Hp⟩ | %Hbad)
@@ -411,8 +412,9 @@ update over the history turned into layer 1's (`walHistH_closeAUK`); no error un
 theorem walCloseK_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (Q : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ storage.storageOver p h.w ss ⊢
       {{ storage.walOpen h 1 ∗ walPurgeRight h ∗
-          AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
-            <{ walHistH h Hs s, COMM Q }> }}
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+            AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+              <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }>) }}
         (App (Val #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty) go!"Close" #p))
           (Val #()))
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q }} := by
@@ -423,7 +425,13 @@ theorem walCloseK_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (Q : IPro
   iunfold storage.walOpen at Ho
   icases Ho with ⟨Hws, #Harea, -⟩
   iunfold walPurgeRight at Hpr
-  ihave HAU := walHistH_closeAUK h Q $$ HAU
+  ihave HAU : (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d }> @ WalFs.walAuMask, ∅
+        <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d,
+          COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }>) $$ [HAU]
+  · iintro Hnc
+    iapply walHistH_closeAUK h iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q)
+    iapply HAU $$ Hnc
   wp_apply (hClose p ss h.R h.jr h.r h.w h.dir h.γ (fun _ => Q)) $$ [Hws Hpr HAU] as %err Hpost
   · iframe Hover Harea Hws Hpr HAU
   icases Hpost with (⟨%he, %d, HQ, -, -, -⟩ | %Hbad)

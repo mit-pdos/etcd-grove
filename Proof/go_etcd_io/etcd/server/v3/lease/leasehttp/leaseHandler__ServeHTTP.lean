@@ -120,7 +120,7 @@ theorem leasehttp.intResp_freeze (l p : Loc) (o : EtcdPb.LeaseTTLRespC)
   ipureintro; exact ufWire_nil _
 
 set_option maxHeartbeats 4000000 in
-theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hRespHeader : http.RespHeader_spec (GF := GF))
     (hHeaderSet : http.HeaderSet_spec (GF := GF))
     (hError : ∀ H : http.HttpNet GF, http.Error_spec H)
@@ -151,7 +151,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
   wp_pures
   ihave #HR0 := HR
   iunfold http.reqAt at HR
-  icases HR with ⟨#HMeth, ⟨%u, #HU, #HUP⟩, -, -, #HB, %Hrdnn, -⟩
+  icases HR with ⟨#HMeth, ⟨%u, #HU, #HUP, -⟩, -, -, #HB, %Hrdnn, -⟩
   iStructNamed Hhv
   wp_auto
   wp_apply wp_with_defer as %defer defer

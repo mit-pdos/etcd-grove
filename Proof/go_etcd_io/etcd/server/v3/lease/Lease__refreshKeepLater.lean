@@ -34,21 +34,6 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 variable [time_sem : _root_.Perennial.time.Assumptions]
 
-/-- `(*Time).After` (goose's pointer wrapper: load `*p`, call the value method), from Perennial's exact
-spec of the value method, as Perennial's `Time.wp_ptr_Before_of`. -/
-theorem refreshKeepLater.wp_ptr_After
-    (hAfter : _root_.Perennial.time.Time.After.spec (GF := GF) (hG := hG))
-    (p : Loc) (t u : _root_.Perennial.time.Time) (dq : DFrac) :
-    {{ (p ↦{dq} t : IProp GF) }}
-      (App (Val (p @!! go.GoType.PointerType _root_.Perennial.time.Time.ty @!! go!"After")) (Val #u))
-    {{ (b : Bool), RET #b; ⌜b = _root_.Perennial.time.Time.after t u⌝ ∗ p ↦{dq} t }} := by
-  wp_start as Hp
-  wp_auto
-  wp_apply hAfter
-  iapply HΦ
-  iframe Hp
-  ipureintro; rfl
-
 /-- The caller's read update at the least bound serves a read at any bound (`refresh`'s `readAU_from_min`). -/
 theorem refreshKeepLater.readAU_from_min (r : w64) (Q : Nat → w64 → IProp GF) :
     Clock.readAU (GF := GF) (hG := hG) clockMinReading Q ⊢ Clock.readAU r Q := by
@@ -172,9 +157,8 @@ theorem lease.Lease.refreshKeepLater.wp_proof
   icases HR with ⟨%e2, He2⟩
   icases ptsto_halves_combine _ _ _ $$ [$He $He2] with ⟨%Heq, He⟩
   (try wp_auto)
-  wp_apply (refreshKeepLater.wp_ptr_After hAfter) $$ [$newExpiry] as %b ⟨%hb, newExpiry⟩
+  wp_apply hAfter
   (try wp_auto)
-  try subst hb
   try subst Heq
   cases hlt : _root_.Perennial.time.Time.after ne e
   · (try wp_auto)

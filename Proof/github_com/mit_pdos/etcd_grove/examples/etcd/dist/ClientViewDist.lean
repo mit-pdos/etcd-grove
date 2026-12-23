@@ -16,6 +16,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvClientNew
 public import Proof.go_etcd_io.etcd.client.v3.InvLease
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseGrant
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 
 @[expose] public section
 
@@ -79,20 +80,21 @@ theorem lessorRemote_of_leaseClientAt [π : NetProtoGS] (cl lp : Loc) (ep : GoSt
 theorem leaseReg_of_leaseClientAt {Req Rep : ProtoMsg GF} [π : NetProtoGS] (cl lp : Loc) (ep : GoString)
     (V : WEnv GF) (Γ : DistView) (mid : w64) (name : GoString) (S : GrpcSpec Req Rep)
     (h : etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid name =
-      some (.unary ⟨Req.wire, Rep.wire, GrpcSpec.md S, false⟩)) :
+      some (.unary ⟨Req.wire, Rep.wire, GrpcSpec.md S, false⟩))
+    (hn : name ≠ go!"/etcdserverpb.KV/Range" := by decide) :
     leaseClientAt cl lp ep V Γ mid ⊢ isGrpcRpcMd ep name (GrpcSpec.md S) := by
   iintro #H
   iunfold leaseClientAt at H
   icases H with ⟨-, -, -, #Ha⟩
   iunfold callerAddrAt at Ha
   icases Ha with ⟨%σ, %Svc, #Ha, %hpres, -⟩
-  iapply (isGrpcRpcMd_of_addr (σ := σ) ep name _ (GrpcSpec.md S) false (hpres _ _ h)) $$ Ha
+  iapply (isGrpcRpcMd_of_addr (σ := σ) ep name _ (GrpcSpec.md S) false (hpres.ne h hn)) $$ Ha
 
 theorem etcdSvc_leaseGrant_mono (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
     (hlm : Γ.kv.lm = .mono) :
     etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseGrant" =
-      some (.unary ⟨(pbLeaseGrantRequest (GF := GF)).wire, (pbLeaseGrantResponse (GF := GF)).wire,
-        GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+      some (.unary ⟨(pbLeaseGrantRequestU (GF := GF)).wire, (pbLeaseGrantResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse)
           (etcdLeaseGrantSpecV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv), false⟩) := by
   apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inl rfl))
   unfold etcdLeaseSvc
@@ -102,8 +104,8 @@ theorem etcdSvc_leaseGrant_mono (Γ : DistView) (mid : w64) (hauth : Γ.auth = f
 theorem etcdSvc_leaseGrant_live (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
     (hlm : Γ.kv.lm = .revocable) :
     etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseGrant" =
-      some (.unary ⟨(pbLeaseGrantRequest (GF := GF)).wire, (pbLeaseGrantResponse (GF := GF)).wire,
-        GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+      some (.unary ⟨(pbLeaseGrantRequestU (GF := GF)).wire, (pbLeaseGrantResponse (GF := GF)).wire,
+        GrpcSpec.md (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse)
           (etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv), false⟩) := by
   apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_lease _ _ (Or.inl rfl))
   unfold etcdLeaseSvc
@@ -248,13 +250,14 @@ theorem leaseReg_of_member {Req Rep : ProtoMsg GF} [π : NetProtoGS] (a : GoStri
     (M : w64 → Prop) (name : GoString) (S : w64 → GrpcSpec Req Rep) (S' : GrpcSpec Req Rep)
     (h : ∀ mid, M mid → etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid name =
       some (.unary ⟨Req.wire, Rep.wire, GrpcSpec.md (S mid), false⟩))
-    (hw : ∀ mid, M mid → ∀ m Φ, S' m Φ ⊢ S mid m Φ) :
+    (hw : ∀ mid, M mid → ∀ m Φ, S' m Φ ⊢ S mid m Φ)
+    (hn : name ≠ go!"/etcdserverpb.KV/Range" := by decide) :
     (∃ mid : w64, ⌜M mid⌝ ∗ callerAddrAt (Gg := hG.goose_globalGS) a Γ mid) ⊢
       isGrpcRpcMd a name (GrpcSpec.md S') := by
   iintro ⟨%mid, %hM, #Ha⟩
   iunfold callerAddrAt at Ha
   icases Ha with ⟨%σ, %Svc, #Ha, %hpres, -⟩
-  ihave #Hr := (isGrpcRpcMd_of_addr (σ := σ) a name _ (GrpcSpec.md (S mid)) false (hpres _ _ (h mid hM))) $$ Ha
+  ihave #Hr := (isGrpcRpcMd_of_addr (σ := σ) a name _ (GrpcSpec.md (S mid)) false (hpres.ne (h mid hM) hn)) $$ Ha
   iapply (isGrpcRpcMd_mono a name (GrpcSpec.md (S mid)) (GrpcSpec.md S') (fun md m Φ Ψe => by
     iintro ⟨H, #H'⟩
     isplitl [H]
@@ -268,7 +271,8 @@ theorem leaseRegs_of_members {Req Rep : ProtoMsg GF} [π : NetProtoGS] (eps : Li
     (S' : GrpcSpec Req Rep)
     (h : ∀ mid, M mid → etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid name =
       some (.unary ⟨Req.wire, Rep.wire, GrpcSpec.md (S mid), false⟩))
-    (hw : ∀ mid, M mid → ∀ m Φ, S' m Φ ⊢ S mid m Φ) :
+    (hw : ∀ mid, M mid → ∀ m Φ, S' m Φ ⊢ S mid m Φ)
+    (hn : name ≠ go!"/etcdserverpb.KV/Range" := by decide) :
     ([∗list] a ∈ eps, ∃ mid : w64, ⌜M mid⌝ ∗ callerAddrAt (Gg := hG.goose_globalGS) a Γ mid) ⊢
       isGrpcRpcsMd eps name (GrpcSpec.md S') := by
   induction eps with
@@ -281,13 +285,13 @@ theorem leaseRegs_of_members {Req Rep : ProtoMsg GF} [π : NetProtoGS] (eps : Li
         (Φ := fun _ (a : GoString) =>
           iprop(∃ mid : w64, ⌜M mid⌝ ∗ callerAddrAt (Gg := hG.goose_globalGS) a Γ mid))).1 $$ H
       unfold isGrpcRpcsMd
-      iapply (leaseReg_of_member a Γ M name S S' h hw) $$ Ha
+      iapply (leaseReg_of_member a Γ M name S S' h hw hn) $$ Ha
     | cons b bs =>
       iintro H
       icases BigSepL.bigSepL_cons.1 $$ H with ⟨Ha, Hr⟩
       unfold isGrpcRpcsMd
       isplitl [Ha]
-      · iapply (leaseReg_of_member a Γ M name S S' h hw) $$ Ha
+      · iapply (leaseReg_of_member a Γ M name S S' h hw hn) $$ Ha
       · iapply ih $$ Hr
 
 /-- **`LeaseGrant`, revocable mode, at any admitted member** (a client of several endpoints does not

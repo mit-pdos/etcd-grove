@@ -29,16 +29,13 @@ theorem confchange.Changer.makeWitness.wp_proof
     (wp_confchange_incoming : confchange.incoming.spec (GF := GF) (hG := hG))
     (wp_fmt_Errorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
     confchange.Changer.makeWitness.spec (GF := GF) (hG := hG) := by
-  intro p cfgp trk chg base s id dq Hid0 Hmi
-  wp_start as ⟨Hp, Hw⟩
+  intro cfgp trk chg base s id Hid0 Hmi
+  wp_start as Hw
   icases ownWork_elim _ _ _ _ _ $$ Hw with
     ⟨%cfg, %prs, %pvs, Hcfgp, Hc, Htrk, Hprs, %Hflags, %Hwt, Hnew⟩
   ihave %Hdom0 := BigSepM2.bigSepM2_lookup_iff $$ Hprs
   have Hdom : ∀ k, (prs !! k).isSome ↔ (pvs !! k).isSome := Hdom0
   icases ownCfgCC_elim _ _ _ $$ Hc with ⟨%vin, %vout, %Harr, Hin, Hout, Hl, Hln, %Hal, %Hwit⟩
-  wp_auto
-  wp_method_call
-  wp_call
   wp_auto
   -- `if cfg.Witnesses[0] > 0 && cfg.Witnesses[0] != id`
   icases typedPointsto_not_null_dup _ _ _ $$ Hcfgp with ⟨Hcfgp, %Hcnn⟩
@@ -60,7 +57,6 @@ theorem confchange.Changer.makeWitness.wp_proof
     wp_apply wp_fmt_Errorf $$ [$Hnil] as %e -
     · fmt_args_ok
     iapply HΦ
-    iframe Hp
     simp only [makeWitnessM, if_pos Hother, ownWorkO]
     ipureintro; intro h; cases h
   have Hwid : s.cfg.wit = W64 0 ∨ s.cfg.wit = id := by
@@ -106,11 +102,10 @@ theorem confchange.Changer.makeWitness.wp_proof
           rw [← h, ← Hflags, flagsOf_mem]; exact this
       ihave Hc := ownCfgCC_intro cfg (DFrac.own 1) s.cfg vin vout Harr Hal Hwit $$ Hin Hout Hl Hln
       ihave Hw := ownWork_intro chg base cfgp trk s cfg prs pvs Hflags Hwt $$ Hcfgp Hc Htrk Hprs Hnew
-      wp_apply wp_Changer_initProgress c_ptr cfgp trk chg base s id false true _ Hid
+      wp_apply wp_Changer_initProgress cfgp trk chg base s id false true Hid
         (fun _ => ⟨rfl, Hid0, Hw0⟩) Hmi
-        $$ [$c $Hw] as ⟨c, Hw⟩
+        $$ [$Hw] as Hw
       iapply HΦ
-      iframe Hp
       simp only [makeWitnessM, if_neg Hother, if_pos Hid, ownWorkO]
       isplitr; · itrivial
       iexact Hw
@@ -147,7 +142,6 @@ theorem confchange.Changer.makeWitness.wp_proof
           simp only [TypedPointsto.typedPointstoDef]
           iframe
         iapply HΦ
-        iframe Hp
         simp only [makeWitnessM, if_neg Hother, if_neg Hnm, if_pos Hiw, ownWorkO]
         isplitr; · itrivial
         -- the witness is an incoming voter already (`ownCfgCCw`)
@@ -164,7 +158,6 @@ theorem confchange.Changer.makeWitness.wp_proof
         wp_apply wp_fmt_Errorf $$ [$Hnil] as %e -
         · fmt_args_ok
         iapply HΦ
-        iframe Hp
         simp only [makeWitnessM, if_neg Hother, if_neg Hnm, if_neg Hiw, ownWorkO]
         ipureintro; intro h; cases h
 

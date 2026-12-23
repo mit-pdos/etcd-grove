@@ -14,6 +14,7 @@ the non-blocking one (`recvAu_nonblocking`); a timeout answers nothing.
 -/
 module
 
+public import Proof.AbstractBullets
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Replica__propose
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Facts
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.withTimeout
@@ -21,6 +22,10 @@ public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.C
 public import KvRaft.Proof.go_etcd_io.raft.v3.InvNodeCtx
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -8% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

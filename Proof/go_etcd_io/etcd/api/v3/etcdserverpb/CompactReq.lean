@@ -6,7 +6,8 @@ pilot's freeze, 2026-10-27; it was the compactor's, `v3compactor.compactReqIs`).
 -/
 module
 
-public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompactionRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReqSize
 
 @[expose] public section
 
@@ -23,36 +24,33 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- A non-physical compaction request at revision `r`, owned, with its unknown fields' bytes (at some fraction:
-F1's fix, 2026-12-06, `notes/specs-only/ledger.md`; the proposal reads them, `proto.MarshalIRR`). -/
+/-- A non-physical compaction request at revision `r`: the codec's owned message (the proposal hands it to
+`proto.Marshal`, which reads its unknown fields and writes its size cache). Its encoded size is below
+`EtcdPb.reqSizeMax` (2026-12-23, #91), a real restriction which `reqSizeMax`'s docstring describes: `proto.Marshal` allocates that
+size. -/
 def compactReqIs (p : Loc) (r : Int) : IProp GF :=
-  iprop(∃ v : etcdserverpb.CompactionRequest, p ↦ v ∗ ⌜sint.Z v.Revision' = r ∧ v.Physical' = false⌝ ∗
-    ∃ (du : DFrac) (u : List w8), v.unknownFields' ↦*{du} u)
+  iprop(∃ c : EtcdPb.CompactReqC, EtcdPb.compactReqOwnC p c ∗ ⌜sint.Z c.revision = r ∧ c.physical = false ∧
+    EtcdPb.compactReqSize c < EtcdPb.reqSizeMax⌝)
 
-/-- A points-to of a request with that revision, not physical, and its unknown fields' bytes. -/
-theorem compactReqIs_of (p : Loc) (v : etcdserverpb.CompactionRequest) (r : Int)
-    (h : sint.Z v.Revision' = r ∧ v.Physical' = false) :
-    p ↦ v ∗ (∃ (du : DFrac) (u : List w8), v.unknownFields' ↦*{du} u) ⊢ compactReqIs (GF := GF) p r := by
-  unfold compactReqIs
-  iintro ⟨H, Hu⟩
-  iexists v
-  iframe H Hu
-  ipureintro; exact h
-
-/-- The request a client builds: a points-to of a request with that revision, not physical, no unknown fields. -/
+/-- A client's literal (no unknown fields) with that revision, not physical. -/
 theorem compactReqIs_of_nil (p : Loc) (v : etcdserverpb.CompactionRequest) (r : Int)
     (h : sint.Z v.Revision' = r ∧ v.Physical' = false) (hu : v.unknownFields' = slice.nil) :
     p ↦ v ⊢ compactReqIs (GF := GF) p r := by
   unfold compactReqIs
   iintro H
   ihave Hn := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
-  iexists v
-  iframe H
-  isplitr
-  · ipureintro; exact h
-  iexists (DFrac.own 1), []
-  rw [hu]
-  iexact Hn
+  iexists ⟨v.Revision', v.Physical', []⟩
+  isplitl
+  · iapply EtcdPb.compactReqOwnC_intro p v (DFrac.own 1) [] (ufWire_nil _)
+    rw [hu]
+    iframe H Hn
+  · ipureintro
+    refine ⟨h.1, h.2, ?_⟩
+    have hv : varintSize (uint.nat v.Revision') ≤ 9 + 1 :=
+      varintSize_le_of_lt128 9 _ (Nat.lt_of_lt_of_le (BitVec.isLt v.Revision') (by decide))
+    unfold EtcdPb.compactReqSize EtcdPb.reqSizeMax
+    simp only [h.2, List.length_nil]
+    split <;> simp <;> omega
 
 end defs
 

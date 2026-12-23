@@ -6,7 +6,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.peerStatus__activate
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
 public import Perennial.Spec.time.Now
 
@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assump
 theorem rafthttp.peerStatus.activate.wp_proof
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hWLV : prometheus.GaugeVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG)) :
     rafthttp.peerStatus.activate.spec (GF := GF) (hG := hG) := by
@@ -55,7 +55,7 @@ theorem rafthttp.peerStatus.activate.wp_proof
   wp_auto
   cases a
   · wp_auto
-    wp_apply hIDStringPtr _ DFrac.discard id $$ [$Hid] as %ids ⟨-, %Hids⟩
+    wp_apply hIDStringPtr as %ids %Hids
     wp_apply hZString as %f1 -
     wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1]
     isplitr
@@ -66,8 +66,9 @@ theorem rafthttp.peerStatus.activate.wp_proof
     · iframe #
     wp_apply (wp_Now _) $$ [$Hmclk] as %t' -
     (try wp_auto)
-    wp_apply hIDStringPtr _ DFrac.discard lid $$ [$Hlid] as %ls ⟨-, %Hls⟩
-    wp_apply hIDStringPtr _ DFrac.discard id $$ [$Hid] as %ids' ⟨-, %Hids'⟩
+    wp_apply hIDStringPtr as %ls %Hls
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ids' %Hids'
     wp_apply wp_slice_literal (V := GoString) [ls, ids']
     isplitr
     · ipureintro; rfl

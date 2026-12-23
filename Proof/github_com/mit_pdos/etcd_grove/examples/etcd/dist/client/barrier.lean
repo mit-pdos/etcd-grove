@@ -78,8 +78,7 @@ theorem barrier.wp_proof
   ihave #Hu' := Hu
   iunfold userCli at Hu'
   icases Hu' with ⟨#Hnc, #Hnp, -, -, -⟩
-  ihave #Hcore := clientCoreAt_of_new rcl [addr] V $$ [Hnc Hnp]
-  · iframe #
+  ihave #Hcore := isNewClient_close rcl [addr] V $$ Hnc
   ihave #Huc' := Huc
   iunfold userClientAt at Huc'
   icases Huc' with ⟨#Hkc, -⟩
@@ -91,9 +90,6 @@ theorem barrier.wp_proof
   wp_apply (client.wp_WithTimeout_bgMd hWT wp_ErrAny hAs _) $$ []
     as %ectx %ecd %ecancel ⟨#Hecancel, #Hectx, #Hece, -, #Hnone, -⟩
   (try wp_auto)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave Hres := optsAt_res slice.nil [] iprop(True) $$ Hnil
   wp_apply (wp_Get rcl api [addr] V Γ cfg γR L₀ ectx ecd none go!"z/barrier" slice.nil [] iprop(True)
@@ -111,7 +107,7 @@ theorem barrier.wp_proof
     · imodintro; ileft; ipureintro; rfl
     ipureintro
     exact opSizeOk_opGetModel (K := 16) (E := 0) (V := 0) (optsKeep_nil _ _ _) (by decide) (by decide)
-  icases Hout with (⟨%Herr, %m, %σ, -, -, -, Hck⟩ | %Herr)
+  icases Hout with (⟨%Herr, %m, %σ, -, -, -, Hck⟩ | ⟨%Herr, -⟩)
   · (try wp_auto)
     wp_apply Hecancel
     subst Herr

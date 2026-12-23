@@ -104,7 +104,7 @@ theorem resErr_errAny_m [net.Assumptions] (k : NetErr) (op : GoString) (src addr
 set_option goose.wp.extras true
 
 include L RL wp_Call wp_DialHTTP wp_NewServer wp_SRegister wp_SHandleHTTP in
-theorem masterlib.NewMaster.wp_proof' (γ : GryffNames GF) :
+theorem masterlib.NewMaster.wp_proof' [HasExt reflectExt] (γ : GryffNames GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.masterlib ∗
         net.rpc.codecSet gryffCodec ∗ net.rpc.srvEnv ∗
         net.http.muxOwn (GF := GF) (hG := hG) (globalAddr net.http.defaultServeMux) [] ∗

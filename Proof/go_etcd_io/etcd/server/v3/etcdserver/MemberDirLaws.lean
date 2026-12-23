@@ -79,7 +79,7 @@ theorem cfgOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : B
     -- the deployment's and the names' ties
     (hraft : ρ.rd.raft = ⟨γ, [], W64 0⟩) (hrule : γ.rule = srvRule (W64 0) γ.boot)
     (hbootl : γ.boot.length ≤ 2 ^ 60) (hpd : peerURLsDir dir id U.peer) (hpf : etcdURLsFit U.peer)
-    (hcf : etcdURLsFit U.client)
+    (hcf : etcdURLsFit U.client) (hnm : cfg.Name'.length < 2 ^ 20)
     -- the write budget
     (hrbN : receiptBound GF ≤ N + 1) (hwb : N + 7 + bootWB ≤ backend.wbInit) :
     isFeatureGate cfg.ServerFeatureGate' ∗ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
@@ -95,7 +95,7 @@ theorem cfgOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : B
     exact ⟨hcmpc, hauth, hlease⟩
   isplitr
   · ipureintro
-    exact ⟨hraft, hrule, hbootl, hpd, hpf, hcf⟩
+    exact ⟨hraft, hrule, hbootl, hpd, hpf, hcf, hnm⟩
   isplitr
   · ipureintro
     exact ⟨hrbN, hwb⟩

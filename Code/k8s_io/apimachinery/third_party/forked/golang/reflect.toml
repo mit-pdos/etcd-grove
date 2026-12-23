@@ -1,0 +1,6 @@
+# With bodies (project k8s-apiserver): the package of `conversion.Equalities`'s embedded field, whose
+# methods goose calls on the field itself (perennial#759), so that a caller of `Semantic.DeepEqual`
+# names this package. No proof uses it.
+translate = ["*"]
+imports = ["*"]
+translate_types = true

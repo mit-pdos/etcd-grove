@@ -58,6 +58,8 @@ theorem swift.Replica.aliveQuorumBallot.wp_proof
   obtain ⟨-, hme0, hmeN, hN7⟩ := Hlen
   have hN1 := Hb.2.1
   have hme : sint.Z me < N := by simp only [sint.Z]; omega
+  iunfold replica.quorum.isQS at Hisq
+  icases Hisq with ⟨%qsv, #Hsv, #Hisq⟩
   wp_auto
   ihave HL : (∃ (bv : w32) (tr : w64) (qa : Bool),
       "b" ∷ b_ptr ↦ bv ∗ "tries" ∷ tries_ptr ↦ tr ∗ "qa" ∷ quorumIsAlive_ptr ↦ qa ∗
@@ -71,10 +73,10 @@ theorem swift.Replica.aliveQuorumBallot.wp_proof
   cases qa
   · simp only [Bool.not_false]
     wp_auto
-    wp_apply (wp_NumAQ qs N me) $$ [$Hisq]
+    wp_apply (wp_NumAQ (.mk qsv slice.nil) N me) $$ [$Hisq]
     · ipureintro; exact ⟨hme0, hme⟩
     wp_if_destruct
-    · wp_apply (wp_AQ qs N bv) $$ [$Hisq] as %q #Hq
+    · wp_apply (wp_AQ (.mk qsv slice.nil) N bv) $$ [$Hisq] as %q #Hq
       · ipureintro; exact Hi.1
       iunfold replica.quorum.qOwn at Hq
       icases Hq with ⟨%qm, #Hqm, %Hqr⟩

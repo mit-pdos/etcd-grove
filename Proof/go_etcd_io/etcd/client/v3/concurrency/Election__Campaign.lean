@@ -205,7 +205,7 @@ local macro "campaign_wait" lr:term:max wr:term:max hd:term:max Hr:ident : tacti
     exact ⟨Hpk, HREV.1, HREV.2.1, Hlo_r, HREV.2.2, Hw.1⟩
   ))
 
-theorem Election.Campaign.wp_proof_at (C : Loc → GoString → IProp GF) [∀ cl pfx, Persistent (C cl pfx)]
+theorem Election.Campaign.wp_proof_at [HasExt reflectExt] (C : Loc → GoString → IProp GF) [∀ cl pfx, Persistent (C cl pfx)]
     (getOps : ∀ cl pfx, C cl pfx ⊢ contenderOps cl pfx)
     (hCl : Session.Client.spec (GF := GF) (hG := hG))
     (hLe : Session.Lease.spec (GF := GF) (hG := hG))
@@ -545,7 +545,7 @@ theorem Election.Campaign.wp_proof_at (C : Loc → GoString → IProp GF) [∀ c
     (try wp_auto)
     campaign_wait r r st.hdr Hr
 
-theorem Election.Campaign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG))
+theorem Election.Campaign.wp_proof [HasExt reflectExt] (hCl : Session.Client.spec (GF := GF) (hG := hG))
     (hLe : Session.Lease.spec (GF := GF) (hG := hG))
     (hCR : EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG))
     (hCmp : EtcdGrove.Compare.spec (GF := GF) (hG := hG))

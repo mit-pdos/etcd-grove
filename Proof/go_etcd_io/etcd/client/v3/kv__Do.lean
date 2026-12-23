@@ -62,9 +62,6 @@ theorem kv.Do.wp_proofGeneric
     iunfold doRunTxnGen at Hrun
     icases Hrun with ⟨#Hrpc, Hpre, %Hsz⟩
     wp_auto
-    try wp_method_call
-    try wp_call
-    wp_auto
     wp_apply wp_toTxnRequest opv o W.cmps ts es $$ [Hot] as %r ⟨%v, Hr, #Hfr, %Huf⟩
     · iframe #
       iframe Hot
@@ -137,9 +134,6 @@ theorem kv.Do.wp_proofGeneric
   · -- a range
     rw [Ht]
     wp_auto
-    wp_method_call
-    wp_call
-    wp_auto
     wp_apply wp_IsSortOptionValid opv o $$ []
     · iframe #
     cases hsv : sortValid o
@@ -175,9 +169,6 @@ theorem kv.Do.wp_proofGeneric
       iframe #
       ipureintro
       exact ⟨(Herr'.2 Hev.1).1, (Herr'.2 Hev.1).2, rfl⟩
-    wp_auto
-    try wp_method_call
-    try wp_call
     wp_auto
     wp_apply wp_toRangeRequest opv o $$ [] as %r ⟨%req, Hr, #Hk, #He, %Hreq⟩
     · iframe #; ipureintro; exact Ht
@@ -529,7 +520,7 @@ theorem kv.Do.wp_proof
       · iapply (kvRegsVW_rpcTxn addrs γ wl) $$ Hregs
       isplitl [Hu]
       · iapply (kvReqPre_of_upd api addrs dup _ _
-          (txnPre_VW conn om γ wl (txnWireOf W) Q (fun hr => ⟨(Hp.2 hr).1, Hp.1, (Hp.2 hr).2⟩) Hw))
+          (txnPre_VW conn om γ wl (txnWireOf W) Q (fun hr => ⟨Hp.1, Hp.2 hr⟩) Hw))
         isplitl []
         · iexact Hnr
         · iexact Hu

@@ -21,7 +21,11 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 9 `leaseExpiry` | the same at `.revocable` |
   | 11 `maint` | `maintShare eps` (the three registered calls with one hash relation) |
   | 10 `durable` | `durableShare eps` (N9a) |
+  | 17 `health` | `healthShare eps heps`, `heps` the members' health addresses (`client/HealthDefs.lean`; #102 item 9; |
+  | | in `wlShareH`, not in `wlShare`: only it reads `heps`) |
   | 12 `authAdmin` | `authAdminShare eps` (`client/AuthShares.lean`; #101 item 6) |
+  | 15 `naming` | `namingShare eps` (`client/NamingRunDefs.lean`; #102 item 7) |
+  | 16 `mirror` | `mirrorShare eps` (`client/MirrorWorkDefs.lean`; #102 item 8) |
   | other | `True` |
 
 - `wlNodeShare w c addr eps`: client machine `c` of workload `w`, at `addr`, `eps` the members' client addresses
@@ -48,9 +52,12 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Wat
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheShareH
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CompactWorkDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MirrorWorkDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.NamingRunDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KVWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.LeaseDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthShares
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.HealthDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Orch
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Node
@@ -123,6 +130,12 @@ theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (h
     · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
   | moveLeader c o =>
+    obtain ⟨hk, -, -⟩ := henc
+    have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
+    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
+    · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
+    · rw [hk] at h; exact absurd h (by decide)
+  | health c o =>
     obtain ⟨hk, -, -⟩ := henc
     have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
     refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
@@ -219,7 +232,7 @@ each endpoint. Each concurrent loop can borrow the same registrations. -/
 def maintShare (eps : List GoString) : IProp GF :=
   iprop(∃ (Γ : DistView) (H : w64 → w64 → w32 → IProp GF),
     ⌜Γ.auth = false ∧ eps ≠ [] ∧ ∀ ep ∈ eps, addrOk ep = true⌝ ∗
-    (∀ _ : GooseLocalGS GF, maintHashAgree H) ∗ [∗list] ep ∈ eps, ∃ mid : w64, etcdAddrAtMaintW ep Γ none mid H)
+    (∀ _ : GooseLocalGS GF, maintHashAgree H) ∗ [∗list] ep ∈ eps, ∃ (mid : w64) (fl : Nat → IProp GF), etcdAddrAtMaintW ep Γ none mid H fl)
 
 /-- **Workload `w`'s orchestrator share** (see the file header). -/
 def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
@@ -240,7 +253,22 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   -- table, which serves `Status` and `MoveLeader` too
   else if w.kind = W64 11 ∨ w.kind = W64 14 then maintShare (Gg := Gg) eps
   else if w.kind = W64 12 then authAdminShare (Gg := Gg) eps
+  else if w.kind = W64 16 then mirrorShare (Gg := Gg) eps
+  else if w.kind = W64 15 then namingShare (Gg := Gg) eps
   else iprop(True)
+
+/-- **Workload `w`'s orchestrator share at the members' health addresses `heps`** too (in the members' order; #102
+item 9): the health workload's `healthShare`, every other's `wlShare`. -/
+def wlShareH (w : Workload) (eps heps ns : List GoString) : IProp GF :=
+  if w.kind = W64 17 then healthShare (Gg := Gg) eps heps else wlShare (Gg := Gg) w eps ns
+
+theorem wlShareH_health {w : Workload} {eps heps ns : List GoString} (h : w.kind = W64 17) :
+    wlShareH (Gg := Gg) w eps heps ns = healthShare (Gg := Gg) eps heps := by
+  unfold wlShareH; rw [if_pos h]
+
+theorem wlShareH_ne {w : Workload} {eps heps ns : List GoString} (h : w.kind ≠ W64 17) :
+    wlShareH (Gg := Gg) w eps heps ns = wlShare (Gg := Gg) w eps ns := by
+  unfold wlShareH; rw [if_neg h]
 
 /-- **Client machine `c`'s share in workload `w`** (see the file header), at the members' client addresses `eps`
 **not rotated** (F7 S13, W-6's rotation gap): the kv and writer arms at `eps` rotated by `c` (what `NodeMain` hands
@@ -307,9 +335,15 @@ theorem wlShare_authAdmin (h : w.kind = W64 12) :
     wlShare (Gg := Gg) w eps ns = authAdminShare (Gg := Gg) eps := by
   simp [wlShare, h]
 
+theorem wlShare_mirror (h : w.kind = W64 16) : wlShare (Gg := Gg) w eps ns = mirrorShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
+theorem wlShare_naming (h : w.kind = W64 15) : wlShare (Gg := Gg) w eps ns = namingShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
 theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
   unfold wlShare
-  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide))), if_neg (fun he => h (by rw [he]; decide))]
+  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide))), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
 
 variable {c : w64} {addr : GoString}
 
@@ -339,12 +373,12 @@ theorem wlNodeShare_other (h0 : w.kind ≠ W64 0) (h1 : w.kind ≠ W64 1) (h2 : 
 
 end arms
 
-/-- **The orchestrator machine `j`'s share**: `wlShare` of workload `j` at the members' client addresses and the
+/-- **The orchestrator machine `j`'s share**: `wlShareH` of workload `j` at the members' client and health addresses and the
 workload's client machines, when the deployment has a workload `j` (otherwise the program returns at once). -/
 def orchShareF (d : Deployment) (j : w64) : IProp GF :=
   if 0 ≤ sint.Z j then
     match d.workloads[sint.nat j]?, d.nodes[sint.nat j]? with
-    | some w, some ns => wlShare (Gg := Gg) w (d.members.map Member.client) ns
+    | some w, some ns => wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health) ns
     | _, _ => iprop(True)
   else iprop(True)
 
@@ -361,7 +395,8 @@ def nodeShareF (d : Deployment) (n : w64) : IProp GF :=
 /-- **Law**: workload `j`'s share, when the deployment has a workload `j`. -/
 theorem orchShareF_eq (d : Deployment) (j : w64) (w : Workload) (ns : List GoString) (h0 : 0 ≤ sint.Z j)
     (hw : d.workloads[sint.nat j]? = some w) (hns : d.nodes[sint.nat j]? = some ns) :
-    orchShareF (Gg := Gg) d j = wlShare (Gg := Gg) w (d.members.map Member.client) ns := by
+    orchShareF (Gg := Gg) d j =
+      wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health) ns := by
   unfold orchShareF; rw [if_pos h0, hw, hns]
 
 /-- **Law**: the `n`-th client machine's share, when the deployment has an `n`-th client machine. -/

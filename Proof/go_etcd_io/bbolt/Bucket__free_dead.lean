@@ -74,8 +74,6 @@ theorem Bucket.free_dead.wp_proof (hpnd : Bucket.pageNode_d.spec (GF := GF) (hG 
   isimp only [objOwn] at Ho
   icases Ho with ⟨HIB, Htx, Hbks, Hpage, Hroot, Hnodes, Hib, Hnm, Hbm, Hpo⟩
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply hRP $$ [Hib] as Hib
   · iframe
   by_cases h0 : B.ib.root' = W64 0
@@ -207,9 +205,6 @@ theorem Bucket.free_dead.wp_proof (hpnd : Bucket.pageNode_d.spec (GF := GF) (hG 
   isimp only [objOwn] at Ho
   icases Ho with ⟨HIB, Htx, Hbks, Hpage, Hroot, Hnodes, Hib, Hnm, Hbm, Hpo⟩
   wp_auto
-  wp_method_call
-  try wp_call
-  try wp_auto
   wp_apply hSRP $$ [Hib] as Hib
   · iframe
   ihave Hw := Hwb $$ %({ B with ib := { B.ib with root' := W64 0 } } : BRec)

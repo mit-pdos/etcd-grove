@@ -197,7 +197,7 @@ theorem work_putD (wp_Put : KV_PutOn_dist.spec (GF := GF) (hG := hG)) [NetProtoG
     (hsz : opSizeOk (opPutModel k v [])) :
     {{ levelTok 0 ∗ akCallEnvD cl api a V Γ cfg γR who γz hs Lset r ∗ metadata.outMD ci (akOut who) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd }}
-      (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Put")) (Val #(GoInterface.ok ci))) (Val #k)) (Val #v)) (Val #slice.nil))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
         ⌜err = GoInterface.nil → akOpGranted who (.put (putKeyOp k v))⌝ }} := by
@@ -214,9 +214,6 @@ theorem work_putD (wp_Put : KV_PutOn_dist.spec (GF := GF) (hG := hG)) [NetProtoG
     (List.prefix_refl _) hadm hst (akPrin_user hP) hop $$ [Hinv Hfz]
   · iframe #
   ihave #Hnil := optsAt_nil (GF := GF)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (wp_Put cl api [a] V Γ cfg γR Lset ci cd (akOut who) k v slice.nil []
       (fun _ => iprop(⌜akOpGranted who (.put (putKeyOp k v))⌝)) hauth hγR
       (outTokOk_reqMd _ who (akPrin_bad hP))) $$ [Hlt] as %resp %err ⟨Hlt, Hout⟩
@@ -232,7 +229,7 @@ theorem work_putD (wp_Put : KV_PutOn_dist.spec (GF := GF) (hG := hG)) [NetProtoG
     ipureintro; exact hsz
   iapply HΦ
   iframe Hlt
-  icases Hout with (⟨%Herr, %m, %σ, -, %HQ, -⟩ | %Herr)
+  icases Hout with (⟨%Herr, %m, %σ, -, %HQ, -⟩ | ⟨%Herr, -⟩)
   · ipureintro; intro _; exact HQ
   · ipureintro; intro h; exact absurd h Herr.1
 
@@ -247,7 +244,7 @@ theorem work_deleteD (wp_Delete : KV_DeleteOn_dist.spec (GF := GF) (hG := hG)) [
     (hsz : opSizeOk (opDeleteModel k [])) :
     {{ levelTok 0 ∗ akCallEnvD cl api a V Γ cfg γR who γz hs Lset r ∗ metadata.outMD ci (akOut who) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Delete")) (Val #(GoInterface.ok ci))) (Val #k)) (Val #slice.nil))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
         ⌜err = GoInterface.nil → akOpGranted who (.deleteRange (txn.deleteOpOf k [] false))⌝ }} := by
@@ -265,9 +262,6 @@ theorem work_deleteD (wp_Delete : KV_DeleteOn_dist.spec (GF := GF) (hG := hG)) [
     $$ [Hinv Hfz]
   · iframe #
   ihave #Hnil := optsAt_nil (GF := GF)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Delete_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (wp_Delete cl api [a] V Γ cfg γR Lset ci cd (akOut who) k slice.nil []
       (fun _ => iprop(⌜akOpGranted who (.deleteRange (txn.deleteOpOf k [] false))⌝)) hauth hγR
       (outTokOk_reqMd _ who (akPrin_bad hP))) $$ [Hlt] as %resp %err ⟨Hlt, Hout⟩
@@ -303,7 +297,7 @@ theorem work_getD (wp_Get : KV_GetOn_dist.spec (GF := GF) (hG := hG)) [NetProtoG
     (hsz : opSizeOk (opGetModel key gs)) :
     {{ levelTok 0 ∗ akCallEnvD cl api a V Γ cfg γR who γz hs Lset r ∗ metadata.outMD ci (akOut who) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl gs }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         ⌜err ≠ GoInterface.nil⌝ ∨
@@ -323,9 +317,6 @@ theorem work_getD (wp_Get : KV_GetOn_dist.spec (GF := GF) (hG := hG)) [NetProtoG
   iunfold kvClientAt at Hkc
   icases Hkc with ⟨-, -, #Hkvf, -⟩
   ihave Hres := optsAt_res sl gs iprop(True) $$ Hopts
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   iapply wp_fupd
   wp_apply (wp_Get cl api [a] V Γ cfg γR Lset ci cd (akOut who) key sl gs iprop(True)
       (fun _ => iprop(True)) hauth hγR (outTokOk_reqMd _ who (akPrin_bad hP)))
@@ -344,7 +335,7 @@ theorem work_getD (wp_Get : KV_GetOn_dist.spec (GF := GF) (hG := hG)) [NetProtoG
       ileft
       ipureintro; rfl
     ipureintro; exact hsz
-  icases Hout with (⟨%Herr, %m, %σ, #Hm, -, %Hs, Hck⟩ | %Herr)
+  icases Hout with (⟨%Herr, %m, %σ, #Hm, -, %Hs, Hck⟩ | ⟨%Herr, -⟩)
   · imod (readCheckedD_granted [a] Γ γR who (principalOf cfg) Lset γz hs r _ hadm hst (akPrin_user hP) ⊤
       (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full)) $$ HkvI Hfz Hck with %Hg
     imodintro
@@ -403,7 +394,7 @@ theorem work_commitD (wp_Commit : Txn_CommitOn_dist.spec (GF := GF) (hG := hG)) 
     isplitl []
     · iright
       ipureintro
-      exact ⟨hro, Or.inl hpl.1, hpl.2, txnNestOk_of_plain _ (txnWireOf_plain _ hp0) hin⟩
+      exact ⟨hro, Or.inl hpl.1, hpl.2⟩
     ipureintro; exact ⟨hsz, txnModelDepth_wire_plain_limit _ hp0⟩
   iapply HΦ
   iframe Hlt
@@ -435,7 +426,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **T4 at the cluster view, refused** (`then_commit_nested_refused.law` at `akCallEnvD`): `t.Then(OpTxn(nil,
 [OpPut(c/who/t3, "vt")], nil))` returns the builder, whose `Commit` replies with an error (no principal may
 write `c/...`: `t4M_not_granted`). Proved by `then_commit_nested_refusedD` over `Txn_CommitOn_dist`'s write arm,
-which admits nested transactions (`txnNestOk`, F7 S11). -/
+which admits nested transactions (F7 S11). -/
 abbrev then_commit_nested_refusedD.law : Prop :=
   ∀ [NetProtoGS] (cl api tp : Loc) (a : GoString) (V : WEnv GF) (Γ : DistView)
       (cfg : go_etcd_io.etcd.client.v3.Config) (γR : ServerRaftNames) (who : GoString) (γz : GName)
@@ -498,8 +489,7 @@ theorem then_commit_nested_refusedD (wp_Then : EtcdGrove.txn.Then.spec (GF := GF
   have hng : ¬ akOpGranted who (.txn (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt"))) := by
     rw [hw]; exact t4M_not_granted who go!"t3" go!"vt"
   have hupd : txn.txnPlain (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")) ∧
-      txnNoZeroEnd (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")) ∧
-      txnNestOk (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")) := by
+      txnNoZeroEnd (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")) := by
     rw [hw]; exact t4M_upd _ _
   ihave #Hw := akWriteAuD Γ.kv γz hs Lset Lset r (principalOf cfg) who
     (.txn (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")))

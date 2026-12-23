@@ -23,7 +23,8 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- An `authBatchTx` whose `tx` is `t`: with the message at `p` holding the record `x` (`ownRole`), it
+/-- An `authBatchTx` whose `tx` is `t`: with the message at `p` holding the record `x` (`ownRole`),
+whose encoding is below `2 ^ 48` bytes (`proto.Marshal`'s premise, #91, landing B2), it
 makes one call of `t`, `UnsafePut` into the bucket `bk` the variable `schema.AuthRoles` holds of the
 key the record's name (the message's `Name` slice) and the value the record's encoding
 (`auth.roleEncode x`, a fresh slice the method does not touch again), both read-only for good: given
@@ -31,6 +32,7 @@ that put's triple from `R` to `Q`, it goes from `R` to `Q`, the message still ho
 (`proto.Marshal` of a role does not fail, `proto.MarshalRole`). -/
 abbrev schema.authBatchTx.UnsafePutRole.spec : Prop :=
   ∀ (atx : Loc) (t : GoInterfaceOk) (lg : Loc) (p : Loc) (x : auth.RoleRec) (R Q : IProp GF),
+  (auth.roleEncode x).length < 2 ^ 48 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗ schema.abtF go!"tx" atx ↦□ (GoInterface.ok t : GoInterface) ∗ schema.abtF go!"lg" atx ↦□ lg ∗ auth.ownRole p x ∗ R ∗
       □ (∀ (bk : GoInterface) (key val : GoSlice),
         {{ globalAddr go_etcd_io.etcd.server.v3.storage.schema.AuthRoles ↦□ bk ∗ key ↦*□ x.name ∗ val ↦*□ auth.roleEncode x ∗ R }}

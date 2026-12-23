@@ -5,13 +5,14 @@ Package initialization of `net.url`
 Its fact (`urlInit`, `url/PkgInit.lean`): `table` holds `encTableList`, the entries
 `gen_encoding_table.go` computes, read-only for good. Its initializer allocates `table`, initializes
 `strings` and stores the table's literal (phase 7 S5, 2026-11-24: translated, with `shouldEscape`,
-`unescape`, `escape`, `EscapedPath`).
+`unescape`, `escape`, `EscapedPath`) and the two settings `godebug.New` makes (#102 item 9, 2026-12-22).
 -/
 module
 
 public import Proof.net.url.PkgInit
 public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link
+public import Perennial.Proof.strconv.Link
 public import Perennial.Proof.strings.Link
 public import Proof.internal.godebug.Init
 public import Proof.net.netip.Init
@@ -55,9 +56,13 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iintro Hown
   wp_auto
   iapply wp_fupd
+  wp_apply wp_GlobalAlloc (V := Loc) urlmaxqueryparams _ as Hurlmaxqueryparams
+  wp_apply wp_GlobalAlloc (V := Loc) urlstrictcolons _ as Hurlstrictcolons
   wp_apply wp_GlobalAlloc (V := GoArray w8 256) table _ as Htable
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.strings _root_.Perennial.strings.initialize'
-      EtcdGrove.ExternalInit.strings _root_.Perennial.strings.wp_initialize' _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
+      EtcdGrove.ExternalInit.strings _root_.Perennial.strings.wp_initialize' _ Hinit.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd6⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.strconv _root_.Perennial.strconv.initialize'
+      EtcdGrove.ExternalInit.strconv _root_.Perennial.strconv.wp_initialize' _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
   wp_apply (_root_.Perennial.net.netip.wp_initialize'_lb _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
   wp_apply (_root_.Perennial.internal.godebug.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.fmt _root_.Perennial.fmt.initialize'
@@ -66,8 +71,21 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
       EtcdGrove.ExternalInit.errors _root_.Perennial.errors.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of table))
   try wp_auto
-  wp_call  -- urlstrictcolons: its trusted initializer does nothing
+  -- translated initializer of urlstrictcolons))
+  wp_func_call
+  wp_call
+  wp_auto
+  irename «$r0» => HcolonsSetting
+  -- translated initializer of urlmaxqueryparams))
+  wp_func_call
+  wp_call
+  wp_auto
+  irename «$r0» => HmaxSetting
   ipersist Htable
+  ipersist Hurlmaxqueryparams
+  ipersist Hurlstrictcolons
+  ipersist HmaxSetting
+  ipersist HcolonsSetting
   iframe Hown
   imodintro
   isplitr
@@ -76,10 +94,14 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   is_pkg_init_finish
   try (isplitl []; · (imodintro; itrivial))
   imodintro
-  unfold urlInit
-  iexists _; iframe Htable
-  ipureintro
-  set_option maxRecDepth 100000 in decide
+  unfold urlInit urlSetting
+  isplitl []
+  · iexists _; iframe Htable
+    ipureintro
+    set_option maxRecDepth 100000 in decide
+  isplitl []
+  · iexists _; iframe Hurlmaxqueryparams; iStructNamed HmaxSetting; iexact name
+  · iexists _; iframe Hurlstrictcolons; iStructNamed HcolonsSetting; iexact name
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

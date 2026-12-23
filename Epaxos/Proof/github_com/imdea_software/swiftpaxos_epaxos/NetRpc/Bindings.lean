@@ -454,6 +454,7 @@ theorem newArg_Ping (L : SrvCodecLaws (GF := GF)) (isR : Loc → IProp GF)
   rw [replicaSvc_Ping]
   unfold pingSpec
   icases HS with ⟨-, HS⟩
+  icases HP.1 r $$ HR with ⟨%rr, #Hrr⟩
   unfold net.rpc.callObl
   wp_func_call
   wp_call
@@ -467,8 +468,7 @@ theorem newArg_Ping (L : SrvCodecLaws (GF := GF)) (isR : Loc → IProp GF)
   ihave Hr : «$r0_ptr» ↦ replica.defs.PingReply.mk $$ [«$r0»]
   · rw [show replica.defs.PingReply.mk = zero_val replica.defs.PingReply from rfl]
     iexact «$r0»
-  wp_apply (HP r p «$r0_ptr» (W8 0)) $$ [Hp Hr] as Hr
-  · iframe; iexact HR
+  wp_apply (HP.2 rr p «$r0_ptr»)
   (try wp_auto)
   iexists _
   isplitr

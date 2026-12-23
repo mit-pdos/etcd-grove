@@ -89,7 +89,7 @@ theorem wp_RunLeaseRead [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
       (leaseList.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
         (view.Client_LeaseLeases_dist.wp_proof client.v3.lessor.wp_Leases))
       context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
-      (view.Client_LeaseTimeToLive_dist.wp_proof client.v3.lessor.wp_TimeToLive) Client.Close.wp_proof)
+      (view.Client_LeaseTimeToLive_dist.wp_proof client.v3.lessor.wp_TimeToLive) client.v3.Client.wp_Close)
     checked.wp_proof ended.wp_proof
 
 /-- The revocable catch-up driver with the log-ordered grant registered by its deployment. -/
@@ -107,7 +107,7 @@ theorem wp_RunLeaseCatchup [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       (view.Lease_GrantLive_dist.wp_proof client.v3.lessor.wp_Grant))
     wpL listed.wp_proof (catchupMissing.wp_proof wpB wpL listed.wp_proof)
     (catchupResult.wp_proof checked.wp_proof (gone.wp_proof wpL listed.wp_proof time.wp_Sleep))
-    ended.wp_proof time.wp_Sleep Client.Close.wp_proof
+    ended.wp_proof time.wp_Sleep client.v3.Client.wp_Close
 
 /-- **`RunLeaseExpiry`, linked** (lease mode `revocable`), at `Lease_GrantLive_dist` and
 `Lease_LeasesLive_dist`. -/
@@ -122,7 +122,7 @@ theorem wp_RunLeaseExpiry [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     listed.wp_proof
     (keepAliveCheck.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
       (view.Lease_KeepAliveOnce_dist.wp_proof client.v3.lessor.wp_KeepAliveOnce) client.v3.lessor.wp_KeepAlive)
-    (keepAliveResult.wp_proof checked.wp_proof) ended.wp_proof Client.Close.wp_proof
+    (keepAliveResult.wp_proof checked.wp_proof) ended.wp_proof client.v3.Client.wp_Close
 
 end links
 

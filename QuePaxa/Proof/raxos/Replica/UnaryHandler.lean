@@ -182,11 +182,11 @@ theorem wp_unaryHandlerOwnMdC (h : GoString) (srvTy reqTy repTy : go.GoType) (me
         ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
       handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   intro Req Rep Spec srv S ics Rs Q m Φ' Ψe ci cd dec ui hReq hRep hsrv
-  wp_start as ⟨#Hblank, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, #Hdec, #Hchain, HSpec⟩
+  wp_start as ⟨#Hblank, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, Hdec, #Hchain, HSpec⟩
   wp_auto
   ihave Hb := Hblank $$ %«$r0_ptr» «$r0»
-  ihave #Hdec' := grpcDecOk_ty dec Req m _ hReq $$ Hdec
-  ihave #Hd2 := Hdec' $$ %«$r0_ptr»
+  ihave Hdec' := grpcDecOk_ty dec Req m _ hReq $$ Hdec
+  ihave Hd2 := Hdec' $$ %«$r0_ptr»
   wp_bind (App (Val #dec) _)
   iapply Hd2 $$ Hb
   inext

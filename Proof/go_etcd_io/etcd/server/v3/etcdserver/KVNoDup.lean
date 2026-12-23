@@ -54,12 +54,12 @@ theorem entryTxnNodup_of (lm : lease.Mode) (m : EntryModel) (hs : entryShapeOn l
   · exact absurd h hd
   rw [hdec] at hdec'
   cases hdec'
-  rcases hsh with hsh | had
+  rcases hsh with hsh | had | hq
   · have hsm : rqSmall [] rq := by
       unfold rqSmall
       simp only [hk]
       intro t' ht'
-      refine ⟨?_, (hp ht hd rq hdec).2 t' ht'⟩
+      refine ⟨?_, ((hp ht hd).2 rq hdec).2 t' ht'⟩
       unfold txn.txnSmall
       exact ⟨by simp, by simp [txn.LogSmall, txn.logChanges]⟩
     have hok := hsh.2 [] hsm
@@ -68,6 +68,7 @@ theorem entryTxnNodup_of (lm : lease.Mode) (m : EntryModel) (hs : entryShapeOn l
     exact (hok.1 t htx).2.2.1
   · unfold apply.adminKindOk at had
     simp only [hk] at had
+  · exact absurd (Or.inr (Or.inr (Or.inl hk))) (authQueryOk_other rq hq).1
 
 /-- A commit of changes with distinct keys keeps `NoDupKeysPerRev`. -/
 theorem commitLog_noDup {log : mvcc.Log} {pend : List mvcc.Change} (hl : txn.NoDupKeysPerRev log)

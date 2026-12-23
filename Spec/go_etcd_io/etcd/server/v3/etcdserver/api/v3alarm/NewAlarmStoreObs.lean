@@ -27,8 +27,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 abbrev v3alarm.NewAlarmStore.specObs : Prop :=
   ∀ (lg : Loc) (ab : GoInterface) (abl : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
     (S : GoString → Prop) (r : GMap GoString backend.BktData) (Sb : AlarmSet)
-    (Pr : GMap GoString backend.BktData → IProp GF) (Q : IProp GF),
-  S go!"alarm" → d.P.has mvcc.alarmBI →
+    (Pr : GMap GoString backend.BktData → IProp GF) (Q : IProp GF)
+    (PA : AlarmSet → Prop),
+  S go!"alarm" → d.P.has mvcc.alarmBI → PA Sb →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
       ⌜lg ≠ null⌝ ∗
       ⌜ab = interface.mkOk
@@ -50,7 +51,7 @@ abbrev v3alarm.NewAlarmStore.specObs : Prop :=
       backend.bOpen d.γB qo ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbOwnIn d.γB S (r.insert go!"alarm" (alarmBk Sb)) ∗ Q ∗
       backend.rbClaimToks d.γB d.P (· = go!"alarm") ∗
-      isAlarmStore a ∗ alarmSt a d.be Sb ∗ alarmApplyOk a }}
+      isAlarmStore a PA ∗ alarmSt a d.be Sb ∗ alarmApplyOk a PA }}
 
 end spec
 

@@ -41,8 +41,8 @@ local instance grantPast_persistent (γ : GName) (k : KVNames) (P : List EntryMo
   infer_instance
 
 private abbrev grantRun (ql : Loc) (ics : List GoFunc)
-    (S : GrpcSpecMd (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse) : IProp GF :=
-  grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+    (S : GrpcSpecMd (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse) : IProp GF :=
+  grpcRunOkMd (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse)
     (@! go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseGrant_Handler)
     (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql) ics S

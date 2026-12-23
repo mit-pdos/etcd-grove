@@ -46,34 +46,25 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 set_option maxHeartbeats 800000 in
 /-- **putget's `cli.Put(ctx, key, val)` across machines** (see the file header); on `nil`, the put's flag. -/
 theorem wp_pgPut (wp_KV_Put : kv.Put.spec (GF := GF) (hG := hG)) :
-  ∀ [π : NetProtoGS] (cl : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64)
+  ∀ [π : NetProtoGS] (cl api : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView)
     (γf : GName) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key val : GoString) (sl : GoSlice),
   opSizeOk (opPutModel key val []) → Γ.auth = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-      isNewClient cl [ep] V ∗ clientNoProxy cl ∗ etcdAddrAt (Gg := hG.goose_globalGS) ep Γ mid ∗
+      kvClientAt cl api [ep] V Γ ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗ putGetInvK Γ.kv γf key val }}
-    (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+    (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
         go!"Put")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #val)) (Val #sl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗ monoNatLbOwn γf 1) ∨ ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }} := by
-  intro π cl ep V Γ mid γf ci cd key val sl hsz hauth
-  iintro %Φ ⟨#Pc, Hlt, #Hcl, #Hnp, #Hat, #Hctx, #Hce, #Hopts, #Hinv⟩ HΦ
-  ihave #Hms := membersAt_one (Gg := hG.goose_globalGS) ep Γ mid $$ Hat
-  ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl [ep] V Γ $$ [Hcl Hnp Hms]
-  · iframe #
-  ihave #Hkc' := Hkc
-  iunfold kvClientAt at Hkc'
-  icases Hkc' with ⟨-, -, #Hkvf, -⟩
+  intro π cl api ep V Γ γf ci cd key val sl hsz hauth
+  iintro %Φ ⟨#Pc, Hlt, #Hkc, #Hctx, #Hce, #Hopts, #Hinv⟩ HΦ
   ihave #Hkv := isKv_of_kvClientAt cl api [ep] V Γ hauth $$ Hkc
   -- putget's put update, fired at most once (`Γ.auth = false`: the put is sent at most once)
   ihave #Hau := putAu_of_putGetInvK Γ.kv γf key val $$ Hinv
   ihave Hau1 := kvOpAu_one Γ.kv (.put (putKeyOp key val)) (fun _ => monoNatLbOwn γf 1) $$ Hau
   iunfold kvOpAu1 at Hau1
   iunfold kvAu1 at Hau1
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  wp_auto
   ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
   wp_apply (wp_KV_Put api Γ.kv none false ci cd key val sl [] (fun _ => iprop(□ monoNatLbOwn γf 1)))
     $$ [Hlt Hau1] as %resp %err ⟨Hlt, Hout⟩
@@ -102,36 +93,27 @@ set_option maxHeartbeats 800000 in
 /-- **putget's `cli.Get(ctx, key)` across machines** (see the file header); on `nil`, the reply's first
 key-value holds `val`. -/
 theorem wp_pgGet (wp_KV_Get : kv.Get.spec (GF := GF) (hG := hG)) :
-  ∀ [π : NetProtoGS] (cl : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64)
+  ∀ [π : NetProtoGS] (cl api : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView)
     (γf : GName) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key val : GoString) (sl : GoSlice),
   opSizeOk (opGetModel key []) → Γ.auth = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-      isNewClient cl [ep] V ∗ clientNoProxy cl ∗ etcdAddrAt (Gg := hG.goose_globalGS) ep Γ mid ∗
+      kvClientAt cl api [ep] V Γ ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
       putGetInvK Γ.kv γf key val ∗ monoNatLbOwn γf 1 }}
-    (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+    (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
         go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ m : RangeRespM, rangeRespMsg resp m ∗
           ⌜m.kvs.head?.map EtcdKv.value = some val⌝) ∨
         ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }} := by
-  intro π cl ep V Γ mid γf ci cd key val sl hsz hauth
-  iintro %Φ ⟨#Pc, Hlt, #Hcl, #Hnp, #Hat, #Hctx, #Hce, #Hopts, #Hinv, #Hlb⟩ HΦ
-  ihave #Hms := membersAt_one (Gg := hG.goose_globalGS) ep Γ mid $$ Hat
-  ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl [ep] V Γ $$ [Hcl Hnp Hms]
-  · iframe #
-  ihave #Hkc' := Hkc
-  iunfold kvClientAt at Hkc'
-  icases Hkc' with ⟨-, -, #Hkvf, -⟩
+  intro π cl api ep V Γ γf ci cd key val sl hsz hauth
+  iintro %Φ ⟨#Pc, Hlt, #Hkc, #Hctx, #Hce, #Hopts, #Hinv, #Hlb⟩ HΦ
   ihave #Hkv := isKv_of_kvClientAt cl api [ep] V Γ hauth $$ Hkc
   ihave #Hopts' := optsAt_res sl [] iprop(True) $$ Hopts
   -- putget's read update: the state's value of `key` is `val`
   ihave #Hau := getAu_of_putGetInvK Γ.kv γf key val $$ [Hinv Hlb]
   · iframe #
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (wp_KV_Get api Γ.kv false ci cd key sl [] iprop(True)
       (fun σ => iprop(⌜(mvcc.findKey key σ.kvs).map EtcdKv.value = some val⌝))) $$ [Hlt]
     as %resp %err ⟨Hlt, -, Hout⟩

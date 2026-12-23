@@ -8,7 +8,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__scheduleCheckpointIfNeeded
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__getRemainingTTL
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.container.heap.Push
 public import Spec.go_uber_org.zap.Logger__Debug
 public import Spec.go_uber_org.zap.Int64
@@ -73,8 +73,6 @@ theorem lease.lessor.scheduleCheckpointIfNeeded.wp_proof [ExtSemantics clockExt]
   rw [decide_eq_false hcp]
   wp_auto
   wp_apply (hRem l r t dq2 dq3) $$ [$Hpkg $Hrem $Httl] as ⟨Hrem, Httl⟩
-  wp_method_call
-  wp_auto
   wp_apply hSec as %f -
   wp_apply wp_float64_to_int64 as %x -
   try wp_auto

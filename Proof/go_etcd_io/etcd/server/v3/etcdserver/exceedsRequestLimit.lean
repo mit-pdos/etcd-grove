@@ -27,14 +27,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem exceedsRequestLimit.wp_proof (hP : isPriorityRequest.spec (GF := GF) (hG := hG)) :
     exceedsRequestLimit.spec (GF := GF) (hG := hG) := by
   intro ai ci p rq enable
-  wp_start as #Hirr
+  wp_start as Hirr
   wp_auto
   wp_if_destruct
   · have h : exceedsLimit ai ci rq.leaseRevoke.isSome enable = false := by
       unfold exceedsLimit; rw [if_pos Hif]
     rw [h]
     iapply HΦ
-    itrivial
+    iexact Hirr
   · have hn : ¬ uint.Z ci ≤ uint.Z (ai + W64 5000) := by simpa using Hif
     cases enable
     · (try wp_auto)
@@ -42,17 +42,17 @@ theorem exceedsRequestLimit.wp_proof (hP : isPriorityRequest.spec (GF := GF) (hG
         unfold exceedsLimit; rw [ite_eq_right_iff.mpr (fun h => absurd h hn)]; simp
       rw [h]
       iapply HΦ
-      itrivial
+      iexact Hirr
     · (try wp_auto)
-      wp_apply hP p rq $$ []
-      · iframe #
+      wp_apply hP p rq $$ [Hirr] as Hirr
+      · iframe # Hirr
       cases hlr : rq.leaseRevoke.isSome
       · (try wp_auto)
         have h : exceedsLimit ai ci false true = true := by
           unfold exceedsLimit; rw [ite_eq_right_iff.mpr (fun h => absurd h hn)]; simp
         rw [h]
         iapply HΦ
-        itrivial
+        iexact Hirr
       · (try wp_auto)
         wp_if_destruct
         · have h : exceedsLimit ai ci true true = false := by
@@ -60,14 +60,14 @@ theorem exceedsRequestLimit.wp_proof (hP : isPriorityRequest.spec (GF := GF) (hG
             simp only [Bool.true_and, decide_eq_true_eq]; rw [if_pos Hif]
           rw [h]
           iapply HΦ
-          itrivial
+          iexact Hirr
         · (try wp_auto)
           have h : exceedsLimit ai ci true true = true := by
             unfold exceedsLimit; rw [ite_eq_right_iff.mpr (fun h => absurd h hn)]; simp only [Bool.and_true, Bool.true_and]
             rw [if_neg (by simpa using Hif)]
           rw [h]
           iapply HΦ
-          itrivial
+          iexact Hirr
 
 end proof
 

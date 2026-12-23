@@ -35,7 +35,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 /-- `WarnOfExpensiveReadOnlyTxnRequest(lg, d, now, r, resp, err)`, with a logger, the request `r`
-(`txnRequestIs`), frozen (`txnReqRoC`: its `String()` reads the unknown fields), and a nil response or one whose responses it can read (`txnRespShow`) and
+(`txnRequestIs`), frozen, its unknown fields well formed at every level (`txnReqRoC`: its `String()` formats
+them; 2026-12-23), and a nil response or one whose responses it can read (`txnRespShow`) and
 `proto.Size` of which returns lent `P`: it returns, `P` given back. -/
 abbrev txn.WarnOfExpensiveReadOnlyTxnRequest.spec : Prop :=
   ∀ (lg : Loc) (d : time.Duration) (now : time.Time) (r : Loc) (t : TxnModel) (resp : Loc)

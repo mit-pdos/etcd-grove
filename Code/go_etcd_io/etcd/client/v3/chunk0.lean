@@ -610,11 +610,14 @@ opaque CompareValue [GooseExts] [GoGlobalContext] : val
 @[reducible] noncomputable def retryConnWait [GooseExts] [GoGlobalContext] : val :=
   #(W64 500000000)
 
-opaque DowngradeValidate [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def DowngradeValidate [GooseExts] [GoGlobalContext] : val :=
+  #(W32 0)
 
-opaque DowngradeEnable [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def DowngradeEnable [GooseExts] [GoGlobalContext] : val :=
+  #(W32 1)
 
-opaque DowngradeCancel [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def DowngradeCancel [GooseExts] [GoGlobalContext] : val :=
+  #(W32 2)
 
 @[reducible] noncomputable def tRange [GooseExts] [GoGlobalContext] : val :=
   #(W64 1)

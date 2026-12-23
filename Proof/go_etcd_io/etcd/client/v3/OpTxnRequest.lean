@@ -46,7 +46,7 @@ theorem set_append_replicate {α : Type} (ps : List α) (m : Nat) (z p : α) (hm
 /-- **The `*pb.TxnRequest` literal `l`** (`&pb.TxnRequest{Compare: cmps, Success: thenOps, Failure: elseOps}`, what
 `toTxnRequest` returns): owned, its three slices owned at frozen comparisons `cs` and operations `ts`, `es`, no
 unknown fields. Frozen as a whole (`txnReqLitAt_frozen`: a nested transaction's request), or kept owned with its
-elements frozen (`txnReqLitAt_own`: the request `kv.Do` sends, `pbTxnRequest`'s `send`). -/
+elements frozen (`txnReqLitAt_own`: the request `kv.Do` sends, `pbTxnRequestU`'s `send`). -/
 def txnReqLitAt (l : Loc) (cs : List CmpModel) (ts es : List TxnOp) : IProp GF :=
   iprop(∃ (v : etcdserverpb.TxnRequest) (cps sps fps : List Loc), l ↦ v ∗ v.Compare' ↦* cps ∗
     cmpsFrozenAt cps cs ∗ v.Success' ↦* sps ∗ reqOpsFrozenAt sps ts ∗ v.Failure' ↦* fps ∗
@@ -140,8 +140,6 @@ theorem toTxnRequest_coreL (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
     ihave ⟨#Hvt, -⟩ := opListAtC_get false tvs ts _ v t Hvi Hti $$ Htl
     simp only [Hbnd, _root_.and_self, ↓reduceIte]
     wp_auto
-    wp_method_call
-    wp_auto
     have htm : t ∈ ts := List.mem_of_getElem? Hti
     wp_apply (hrec t (List.mem_append_left _ htm) v) $$ [] as %p #Hp
     · iframe #
@@ -205,8 +203,6 @@ theorem toTxnRequest_coreL (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
         with ⟨#Hve0, -⟩
       ihave ⟨#Hvt, -⟩ := opListAtC_get false evs es _ v t Hvi Hei $$ Hel
       simp only [Hbnd, _root_.and_self, ↓reduceIte]
-      wp_auto
-      wp_method_call
       wp_auto
       have hem : t ∈ es := List.mem_of_getElem? Hei
       wp_apply (hrec t (List.mem_append_right _ hem) v) $$ [] as %p #Hp

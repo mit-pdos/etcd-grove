@@ -100,12 +100,16 @@ local macro "trig_on" : tactic => `(tactic| (
     · iexact HtA
     isplitr
     · iexact HpR
+    isplitr
+    · iexact HqA
     iframe HAu
     ipureintro; exact Hwfl
   iunfold appliedWit
   iexists m.index
   rw [Hrd]
-  iframe Hcm HLpre Hmono))
+  iframe Hcm HLpre Hmono
+  iapply boot_lt_index_inv γr.raft A m Htyp hiA
+  iframe HrIg HAm))
 
 
 set_option hygiene false in
@@ -214,7 +218,7 @@ theorem Apply_revokeSpecL_win (h : apply.Apply.kvSpecL (GF := GF) (hG := hG) tru
         apply.cmpOwn { E with win := wn } x.crev Ch.loan) ∗
       apply.certPreVW v3 E x.chain rq x.log (fun oc => And (Not (apply.claimSkips cl rq v3))
         (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T oc)) ∗
-      ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
+      ⌜apply.irrDecodeLe m.data rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
         apply.dispatchOk E.authOn rq⌝ ∗ ⌜(E.lg = true → ¬ apply.claimSkips cl rq v3 → apply.winTgtL E.authMode hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log wn T) ∧
           (E.lg = false → wn = none)⌝ ∗
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
@@ -382,7 +386,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofApplyEntryRevokeCrBootOpt [HasExt re
         have h1' : (sint.Z d.len).toNat = 0 := h1.symm
         have h3 : sint.Z d.len = 0 := by omega
         word
-      obtain ⟨rq, hdec, ⟨id0, hid⟩, hrq, hdk⟩ := Hok.resolve_left hdata
+      obtain ⟨rq, hdecL, ⟨id0, hid⟩, hrq, hdk⟩ := Hok.resolve_left hdata
+      have hdec := hdecL.1
       icombine Hw Hw' gives %Hweq
       subst Hweq
       imod (srvApplyKVW_push hPers hReach E _ HEo.2.2.1.2.1 HwOk ua x _
@@ -458,7 +463,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofApplyEntryRevokeCrBootOpt [HasExt re
       have hpG : plainOrCmpG E.lm rq := Or.inr (Or.inr (Or.inl hgr))
       icases HtokA with ⟨Htok, -⟩
       have hrq' : apply.rqOk E.lm x.log rq :=
-        hrq.resolve_right (fun h => adminKindOk_nonRevoke rq h hk)
+        hrq.resolve_right (not_or.2 ⟨fun h => adminKindOk_nonRevoke rq h hk, fun h => (authQueryOk_other rq h).2.2.2.1 hk⟩)
       -- D14i: the snapshot right and the consistent index's resources, lent out of `Pre`
       ihave HFSE : E.FS $$ [HFS]
       · rw [HEo.1]; iexact HFS
@@ -642,7 +647,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofApplyEntryRevokeCrBootOpt [HasExt re
         · iexact Hlgnn
         iframe HcF
         isplitr
-        · ipureintro; exact ⟨hdec, hid, hrq', HaOn ▸ hdk⟩
+        · ipureintro; exact ⟨hdecL, hid, hrq', HaOn ▸ hdk⟩
         ipureintro
         refine ⟨⟨fun hlg _ ⟨oc, hX, hne⟩ => winTgt_of_log wn rq x.log _ _ (Hwn2 hlg) (fun oc' hb _ => by
             have h1 : apply.kvOutL (.on γa) hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log oc' := by
@@ -668,6 +673,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofApplyEntryRevokeCrBootOpt [HasExt re
       have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
         authTie_of_kvOutL γa hs sa Hhl rq x.log _ out HXo'
           (fun o _ _ => leaseExact_revoke rq hk _ x.log o)
+      ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+      · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_eq rq hk (by decide)))
       ihave #HpR : putRejTie ar rq sa out $$ []
       · iapply (putRejTie_nonPut ar rq sa out (by rw [hk]; decide))
       ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
@@ -811,8 +818,10 @@ theorem EtcdServer.applyEntryNormal.wp_proofApplyEntryRevokeCrBootOpt [HasExt re
           rw [List.take_left' rfl, ← Hxl]
         have htk : (A ++ [m]).take (A.length + 1) = A ++ [m] := List.take_of_length_le (by simp)
         rw [htk]; iframe HleasePub
-        rw [← Hafter]
-        iexact HpA
+        isplitl
+        · rw [← Hafter]
+          iexact HpA
+        unfold kvModel; rw [← Hafter]; iexact Hcert
       (try wp_auto)
       rw [Hwi]
       (try wp_auto)

@@ -16,6 +16,7 @@ public import Code.go_uber_org.zap.internal
 public import Perennial.Code.strings
 public import Code.go_uber_org.zap.internal.bufferpool
 public import Code.net.url
+public import Code.go_uber_org.zap.buffer
 public import Perennial.Golang.Defn
 public import TrustedCode.go_uber_org.zap
 
@@ -1088,8 +1089,8 @@ noncomputable def Time.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
   (Let "$v1" (Val #(W8 16))
-  (Let "$v2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"UnixNano"))) (Var "val")) (Val #()))
-  (Let "$v3" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Location"))) (Var "val")) (Val #()))
+  (Let "$v2" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"UnixNano"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "val"))) (Val #()))
+  (Let "$v3" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Location"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "val"))) (Val #()))
   (App (Val (GoInstruction (CompositeLiteral Field.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Type")) (ElementExpression _root_.Perennial.go_uber_org.zap.zapcore.FieldType.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"Integer")) (ElementExpression go.int64 (Var "$v2"))), (KeyedElement (some (KeyField go!"Interface")) (ElementExpression (go.GoType.PointerType _root_.Perennial.time.Location.ty) (Var "$v3")))]))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -1097,8 +1098,8 @@ noncomputable def Time.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Field.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (If (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GlobalVarAddr _minTimeInt64))) (Val #())))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Before"))) (Var "val")) (Var "$a0"))) (Val #true) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GlobalVarAddr _maxTimeInt64))) (Val #())))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"After"))) (Var "val")) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Before"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "val"))) (Var "$a0"))) (Val #true) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GlobalVarAddr _maxTimeInt64))) (Val #())))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"After"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "val"))) (Var "$a0"))))
   (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
   (Let "$v1" (Val #(W8 17))
   (Let "$v2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "val"))
@@ -1181,7 +1182,7 @@ noncomputable def NewAtomicLevelAt.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore AtomicLevel.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Var "l"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType AtomicLevel.ty) go!"SetLevel"))) (Var "a")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve AtomicLevel.ty go!"SetLevel"))) (App (Val (GoInstruction (GoLoad AtomicLevel.ty))) (Var "a"))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore AtomicLevel.ty))) (Pair (Var "a") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad AtomicLevel.ty))) (Var "$res0")))))
@@ -1692,7 +1693,7 @@ noncomputable def Logger.check.impl [GooseExts] [GoGlobalContext] : val :=
   (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Logger.ty go!"addCaller"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (App (Val (GoInstruction (StructFieldRef Logger.ty go!"errorOutput"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log")))))
   (Let "$a1" (Val #(go!"%v Logger.check error: failed to get caller\n"))
-  (Let "$a2" (Let "$sl0" (App (Val (GoInstruction (Convert _root_.Perennial.time.Time.ty go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"UTC"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_uber_org.zap.zapcore.Entry.ty go!"Time"))) (Var "ent"))) (Val #())))
+  (Let "$a2" (Let "$sl0" (App (Val (GoInstruction (Convert _root_.Perennial.time.Time.ty go.any))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"UTC"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_uber_org.zap.zapcore.Entry.ty go!"Time"))) (Var "ent")))) (Val #())))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
   (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Fprintf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "$ret0" (Fst (Var "__p"))
@@ -3464,6 +3465,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_bufferpool_Assumption : _root_.Perennial.go_uber_org.zap.internal.bufferpool.Assumptions
   import_url_Assumption : _root_.Perennial.net.url.Assumptions
+  import_buffer_Assumption : _root_.Perennial.go_uber_org.zap.buffer.Assumptions
 
 attribute [instance] Assumptions.objects_instance
   Assumptions.ObjectMarshalerPtr_instance
@@ -3549,6 +3551,7 @@ attribute [instance] Assumptions.objects_instance
   Assumptions.import_strings_Assumption
   Assumptions.import_bufferpool_Assumption
   Assumptions.import_url_Assumption
+  Assumptions.import_buffer_Assumption
 
 end go_uber_org.zap
 

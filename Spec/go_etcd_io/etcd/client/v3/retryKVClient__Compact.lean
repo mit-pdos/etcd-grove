@@ -4,6 +4,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodec
 
 @[expose] public section
 
@@ -26,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 `nonRepeatable`), as `retryKVClient.Put`. (The client's `kv.Compact`, 2026-11-01.) -/
 abbrev retryKVClient.Compact.spec : Prop :=
   ∀ (rkv conn : Loc) (addr : List GoString)
-    (Spec : GrpcSpecMd (GF := GF) pbCompactionRequest pbCompactionResponse)
+    (Spec : GrpcSpecMd (GF := GF) pbCompactionRequestU pbCompactionResponse)
     (Q : CompactRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (inp : Loc) (req : etcdserverpb.CompactionRequest) (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryKVAt rkv conn ∗

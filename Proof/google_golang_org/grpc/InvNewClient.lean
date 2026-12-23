@@ -49,23 +49,24 @@ def dialOptsAfter (ds : List GrpcDialOpt) (d : google_golang_org.grpc.dialOption
   d.compressorV0' = GoInterface.nil ∧ d.dc' = GoInterface.nil ∧ d.block' = false ∧ d.authority' = [] ∧
   d.callOptions' = slice.nil ∧ d.defaultServiceConfigRawJSON' = null ∧
   d.copts'.CredsBundle' = GoInterface.nil ∧ d.copts'.Dialer' = zero_val GoFunc ∧
-  d.copts'.StatsHandlers' = slice.nil
+  d.copts'.StatsHandlers' = slice.nil ∧
+  d.copts'.WriteBufferSize' = W64 32768 ∧ d.copts'.ReadBufferSize' = W64 32768
 
 theorem dialOptsAfter_nil (d : google_golang_org.grpc.dialOptions) (h : dialOptsDefault d) :
     dialOptsAfter [] d := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, _, h12, h13, h14, h15, h16, _⟩ := h
-  exact ⟨h1, h2, h13, h12, h3, h4, h5, h6, h7, h8, h9, h10, h14, h15, h16⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, _, h12, h13, h14, h15, h16, _, h18, h19⟩ := h
+  exact ⟨h1, h2, h13, h12, h3, h4, h5, h6, h7, h8, h9, h10, h14, h15, h16, h18, h19⟩
 
 /-- One more option's closure. -/
 theorem dialOptsAfter_snoc (ds : List GrpcDialOpt) (x : GrpcDialOpt)
     (d d' : google_golang_org.grpc.dialOptions) (h : dialOptsAfter ds d)
     (hs : dialOptSets x d') (hk : dialOptsKeep x d d') : dialOptsAfter (ds ++ [x]) d' := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩ := h
   unfold dialOptsKeep at hk
   cases x <;> rw [hk] <;> simp only [dialOptsFrom, dialOptSets] at hs ⊢ <;>
     simp [dialOptsAfter, List.filterMap_append, GrpcDialOpt.unaryOf, GrpcDialOpt.streamOf,
       GrpcDialOpt.credsSetOf, GrpcDialOpt.schemeOf, credsAfter, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10,
-      h11, h12, h13, h14, h15, hs] <;>
+      h11, h12, h13, h14, h15, h16, h17, hs] <;>
     simpa [credsAfter] using h3
 
 theorem rbsOfDial_append (ds ds' : List GrpcDialOpt) :

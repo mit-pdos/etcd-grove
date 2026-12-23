@@ -54,9 +54,6 @@ local macro "postloop" : tactic => `(tactic| (
   · ipureintro; rfl
   iintro %sl3 ⟨-, -⟩
   try wp_auto
-  wp_method_call
-  wp_call
-  try wp_auto
   wp_apply wp_Println $$ Hquiet
   try wp_auto
   iapply HΦ; itrivial))
@@ -178,9 +175,6 @@ theorem replica.Replica.clientListener.wp_proof
   isplitr
   · ipureintro; rfl
   iintro %sl ⟨-, -⟩
-  try wp_auto
-  wp_method_call
-  wp_call
   try wp_auto
   wp_apply wp_Println $$ Hquiet
   try wp_auto

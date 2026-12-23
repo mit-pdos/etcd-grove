@@ -14,7 +14,7 @@ public import Spec.strings.TrimSuffix
 public import Spec.fmt.ErrorfPlain
 public import Spec.go_uber_org.zap.Logger__Error
 public import Spec.go_uber_org.zap.String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Codec
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
 
@@ -71,7 +71,7 @@ set_option hygiene false in
 /-- A log call (`lg.Error(...)`): its fields' strings, the call. -/
 local macro "zap_log" : tactic => `(tactic| (
   repeat' (first_callee
-    | "String" => (wp_apply hIDStringPtr _ (DFrac.own 1) _ $$ [«to»] as %_ ⟨«to», -⟩; iframe; iframe #)
+    | "String" => (wp_apply hIDStringPtr as %_ -)
     | "zap.String" => (wp_apply hZString as %_ -)
     | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr; (ipureintro; rfl);
        iintro %_ ⟨-, -⟩)
@@ -85,9 +85,9 @@ theorem rafthttp.checkPostResponse.wp_proof
     (hErrorf : fmt.ErrorfPlain.spec (GF := GF) (hG := hG))
     (hError : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
-    (hHeaderGetPtr : http.HeaderGetPtr_spec (GF := GF))
-    (hHeaderGetOwnPtr : http.HeaderGetOwnPtr_spec (GF := GF))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
+    (hHeaderGet : http.HeaderGet_spec (GF := GF))
+    (hHeaderGetOwn : http.HeaderGetOwn_spec (GF := GF))
     (hStatusText : http.StatusText_spec (GF := GF))
     (hURLString : http.URLStringAny_spec (GF := GF))
     (hReqURL : http.reqURL_spec (GF := GF)) :
@@ -152,11 +152,11 @@ theorem rafthttp.checkPostResponse.wp_proof
       (try wp_auto)
       rw [_root_.decide_eq_false (show ¬ lg = null from Hlgnn)]
       zap_log
-      wp_apply hHeaderGetPtr _ rhm rhs _ $$ []
+      wp_apply hHeaderGet rhm rhs _ $$ []
       · iframe #
       zap_log
-      wp_apply hHeaderGetOwnPtr _ qhm _ _ $$ [Hqh] as Hqh
-      · iframe Hqh; iframe #
+      wp_apply hHeaderGetOwn qhm _ _ $$ [Hqh] as Hqh
+      · iframe Hqh
       zap_log
       iapply HΦ
       iapply (postErr_errorString _ _ _ _ _ (by decide)) $$ HxCMM HcCM HxMRg HcMR

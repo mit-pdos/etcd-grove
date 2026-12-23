@@ -86,7 +86,7 @@ noncomputable def codecV2.Marshal.impl [GooseExts] [GoGlobalContext] : val :=
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "size"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.grpc.mem.IsBelowBufferPoolingThreshold []))) (Val #())) (Var "$a0")))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.proto.Message.ty))) (Var "vv"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.proto.MarshalOptions.ty) go!"Marshal"))) (Var "marshalOptions")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.protobuf.proto.MarshalOptions.ty go!"Marshal"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.proto.MarshalOptions.ty))) (Var "marshalOptions"))) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -138,7 +138,7 @@ noncomputable def codecV2.Marshal.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "__p" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (go.GoType.SliceType go.byte))))) (Var "buf")))
   (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 0)))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.proto.Message.ty))) (Var "vv"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.proto.MarshalOptions.ty) go!"MarshalAppend"))) (Var "marshalOptions")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.protobuf.proto.MarshalOptions.ty go!"MarshalAppend"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.proto.MarshalOptions.ty))) (Var "marshalOptions"))) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -213,7 +213,7 @@ noncomputable def codecV2.Unmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.grpc.mem.DefaultBufferPool []))) (Val #())) (Val #()))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty) go!"MaterializeToBuffer"))) (Var "data")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty go!"MaterializeToBuffer"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.mem.BufferSlice.ty))) (Var "data"))) (Var "$a0")))
   (Let "buf" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.mem.Buffer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.mem.Buffer.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon

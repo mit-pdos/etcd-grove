@@ -305,7 +305,10 @@ theorem swift.Replica.recoveredSync.wp_proof
       have hmc0 : 0 ≤ sint.Z mc := by rw [hmc]; omega
       wp_apply (wp_Leader mc (W64 N))
       · ipureintro; have := Hok.hN; constructor <;> word
-      wp_apply (wp_AQ qs N mc) as %aqp #Haq
+      iunfold replica.quorum.isQS at HQS
+      icases HQS with ⟨%qsv, #Hsv, #HQS⟩
+      wp_auto
+      wp_apply (wp_AQ (.mk qsv slice.nil) N mc) as %aqp #Haq
       · iframe #; ipureintro; exact hmc0
       wp_apply (wp_map_make1 (K := swift.CommandId) (V := Loc)) as %km0 Hkm
       obtain ⟨oldL, hoLd⟩ : ∃ l, l = sp.leaderOf N maxC := ⟨_, rfl⟩
@@ -670,9 +673,6 @@ theorem swift.Replica.recoveredSync.wp_proof
             icases Hq with ⟨%rep, %bl, %cb, %ids, %ph, %cm, %dp, %cmL, %dpL, #Hp, -, -, -, -, %Hqf, -⟩
             iStructNamed Hp
             wp_auto
-            wp_method_call
-            wp_call
-            wp_auto
             wp_apply (wp_qContains aqp DFrac.discard _ rep) $$ [Haq] as -
             · iexact Haq
             have hqP : q ∈ prs := hAperm.mem_iff.mp hqA
@@ -976,8 +976,8 @@ theorem swift.Replica.recoveredSync.wp_proof
                                         wp_auto
                                         have hnd' := (Hok.ents q.2 (List.mem_map_of_mem hqP) e'
                                           (List.mem_of_getElem? he')).2.2 hph1'
-                                        wp_apply (wp_Equals dep_ptr sd.Dep' sd'.Dep' (DFrac.own 1) DFrac.discard
-                                          DFrac.discard (e.dep.map ofCmdId) (e'.dep.map ofCmdId)) $$ [dep] as ⟨dep, -, -⟩
+                                        wp_apply (wp_Equals sd.Dep' sd'.Dep' DFrac.discard
+                                          DFrac.discard (e.dep.map ofCmdId) (e'.dep.map ofCmdId)) $$ [] as -
                                         · iframe #
                                           iframe
                                           ipureintro
@@ -2444,8 +2444,9 @@ theorem swift.Replica.recoveredSync.wp_proof
                                 icases Hre with ⟨%phc2, %clsc2, %vsc2, %dslc2, Hpc2, #Hvsc2, ⟨Hdl2, Hdcap2⟩, %Hphc2⟩
                                 ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hpc2
                                 iStructNamed Hpc2
-                                wp_apply (wp_Contains _ dslc2 (DFrac.own 1) (DFrac.own 1) (ecw.dep.map ofCmdId) w) $$ [dep Hdl2]
-                                  as ⟨dep, Hdl2⟩
+                                wp_auto
+                                wp_apply (wp_Contains dslc2 (DFrac.own 1) (ecw.dep.map ofCmdId) w) $$ [Hdl2]
+                                  as Hdl2
                                 · iframe
                                 ihave Hpc2 : pc0 ↦ swift.recEntry.mk phc2 (state.Command.mk ecw.cmd.op ecw.cmd.key vsc2) dslc2 clsc2
                                   $$ [phase cmd dep class']

@@ -44,7 +44,7 @@ theorem regReply_combine (pr : Loc) (h : pr ≠ null) (a : w64) (b : GoSlice) (c
 set_option goose.wp.extras true in
 set_option maxHeartbeats 1600000 in
 open replica.defs in
-theorem masterRegister.wp_proof (γ : EpNames) : masterRegister.spec (GF := GF) γ (isMaster γ) := by
+theorem masterRegister.wp_proof [HasExt reflectExt] (γ : EpNames) : masterRegister.spec (GF := GF) γ (isMaster γ) := by
   intro m k pa pr hk
   wp_start as ⟨#Hm, Hpa, Hpr⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hpr with ⟨Hpr, %hprnn⟩
