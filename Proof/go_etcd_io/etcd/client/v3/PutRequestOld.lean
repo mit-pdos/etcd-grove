@@ -110,7 +110,7 @@ theorem putRequestIsU_iff (p : Loc) (o : OpFull) :
 neither implies the other. -/
 theorem putRequestIsOld_new_false (p : Loc) (o o' : OpFull) :
     putRequestIsOld (GF := GF) p o ∗ putRequestIs p o' ⊢ |={⊤}=> False := by
-  iintro ⟨#H1, #H⟩
+  iintro ⟨H1, #H⟩
   iunfold putRequestIsOld at H1
   icases H1 with ⟨-, %ksl', %vsl', %k', %v', %l', %pk', %iv', %il', -, -, -, -, -, -, -, -, #Hi1, -⟩
   iunfold putRequestIs at H
