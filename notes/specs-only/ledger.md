@@ -66351,6 +66351,20 @@ in maintenance.go. A short transfer or an early close need not deliver
 an image. The guarantee is conditional on the bytes reaching the measured
 size, even if the writer later reports an error.
 
+### 2026-12-23, #102 item 4, constructing Lock and Election services
+
+The new specs for `NewLockServer` and `NewElectionServer` keep the client
+address in the returned interface. The proofs dispatch Lock, Unlock,
+Campaign, Resign, Leader and Proclaim through those interfaces with the
+existing method preconditions. Both services use the same client fields.
+
+Given the lease contract, `electionClientOk_of_new` obtains the context,
+logger and concrete KV and Watcher addresses from the network client's
+constructor result. It leaves the caller to prove the KV, transaction,
+delete and range watch contracts for every prefix on those objects.
+The service constructors alone do not establish these contracts.
+The session and authentication requirements stay unchanged.
+
 ### 2026-12-22, `grpc.ClientConn.NewStream` and `Invoke` cover connections on which grpc panics
 
 - **Spec and defect.** The connection predicate `grpcConnCore` (`Proof/google_golang_org/grpc/InvDial.lean`), a premise of both

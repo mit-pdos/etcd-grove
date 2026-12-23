@@ -46,6 +46,40 @@ def reqOpsWireOk : List ReqOpC → Prop
 end
 
 mutual
+/-- The content facts on the client's encoded request suffice at every depth. -/
+theorem txnWireOk_of_valid : ∀ t : TxnReqC, txnReqOkM t → txnReqUfNil t → txnWireOk t
+  | .mk cs ss fs uf, h, hu => by
+    simp only [txnReqOkM] at h
+    simp only [txnReqUfNil, txnReqLevels, List.mem_append, List.mem_cons] at hu
+    simp only [txnWireOk]
+    refine ⟨fun c hc => ⟨h.1 c hc, ?_⟩, reqOpsWireOk_of_valid ss h.2.1 ?_,
+      reqOpsWireOk_of_valid fs h.2.2 ?_⟩
+    · exact hu (cmpSchema, c.uf) (.inl (.inl (.inr (List.mem_map.mpr ⟨c, hc, rfl⟩))))
+    · exact fun p hp => hu p (.inl (.inr hp))
+    · exact fun p hp => hu p (.inr hp)
+
+theorem reqOpWireOk_of_valid : ∀ c : ReqOpC, reqOpOkM c →
+    (∀ p ∈ reqOpLevels c, p.2 = []) → reqOpWireOk c
+  | ⟨none, _⟩, h, _ => by simp only [reqOpOkM] at h
+  | ⟨some (.txn t), _⟩, h, hu => by
+    simp only [reqOpLevels, List.mem_cons] at hu
+    simp only [reqOpOkM] at h
+    exact txnWireOk_of_valid t h (fun p hp => hu p (.inr hp))
+  | ⟨some (.put _), _⟩, _, _ => trivial
+  | ⟨some (.range _), _⟩, _, _ => trivial
+  | ⟨some (.delRange _), _⟩, _, _ => trivial
+
+theorem reqOpsWireOk_of_valid : ∀ cs : List ReqOpC, reqOpsOkM cs →
+    (∀ p ∈ reqOpsLevels cs, p.2 = []) → reqOpsWireOk cs
+  | [], _, _ => trivial
+  | c :: cs, h, hu => by
+    simp only [reqOpsLevels, List.mem_append] at hu
+    simp only [reqOpsOkM] at h
+    exact ⟨reqOpWireOk_of_valid c h.1 (fun p hp => hu p (.inl hp)),
+      reqOpsWireOk_of_valid cs h.2 (fun p hp => hu p (.inr hp))⟩
+end
+
+mutual
 /-- Forgetting the extra wire fields recovers the client's transaction model. -/
 theorem txnWire_toModel : ∀ t : TxnReqC, (txnWire t).toModel = txnReqToM t
   | .mk cs ss fs _ => by
