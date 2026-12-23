@@ -82,21 +82,21 @@ def proxyTxnRequest : ProtoMsg GF :=
 theorem proxyTxnRequest_codecAt :
     (proxyTxnRequest (GF := GF)).CodecAtE txnReqEncU pbTxnReqC pbTxnReqO txnReqToM := by
   obtain ⟨ht, hs, hsend, hb, ho, -⟩ :=
-    pbTxnRequestU_codecAt (GF := GF) (fun l c => txnReqOwnC_freeze l c ⊤)
+    pbTxnRequestU_codecAt (GF := GF) (fun l c => txnReqDecC_freeze l c ⊤)
   refine ⟨ht, hs, hsend, hb, ho, ?_⟩
   intro l c _ huniq henc
   obtain ⟨c', _, ⟨hd, hu, hok, hw⟩, heq⟩ := henc
   have hcc : c' = c := huniq c' hd ((pbTxnReqC_ufValid c').2 (txnReqUfOk_of_nil hu)) heq.symm
   subst hcc
-  change txnReqOwnC l c' ⊢ |={⊤}=> iprop(txnReqRecv l (txnReqToM c') ∗ True)
-  have hf : txnReqOwnC (GF := GF) l c' ⊢ |={⊤}=> txnReqRoC l c' := txnReqOwnC_freeze l c' ⊤
+  change txnReqDecC l c' ⊢ |={⊤}=> iprop(txnReqRecv l (txnReqToM c') ∗ True)
+  have hf : txnReqDecC (GF := GF) l c' ⊢ |={⊤}=> txnReqRoC l c' ∗ txnReqBytesNil l c' := txnReqDecC_freeze l c' ⊤
   iintro H
-  imod hf $$ H with Hr
+  imod hf $$ H with ⟨Hr, HN⟩
   imodintro
   isplitl
   · unfold txnReqRecv
     iexists c'
-    iframe Hr
+    iframe Hr HN
     ipureintro; exact ⟨rfl, hu, hok, hd, hw⟩
   · ipureintro; trivial
 
@@ -145,8 +145,8 @@ theorem wp_txnReqUnmarshal [go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
   rw [hd]
   simp only
   icases H with ⟨%herr, Ho⟩
-  have hf : txnReqOwnC (GF := GF) l c ⊢ |={⊤}=> txnReqRoC l c := txnReqOwnC_freeze l c ⊤
-  imod hf $$ Ho with Hr
+  have hf : txnReqDecC (GF := GF) l c ⊢ |={⊤}=> txnReqRoC l c ∗ txnReqBytesNil l c := txnReqDecC_freeze l c ⊤
+  imod hf $$ Ho with ⟨Hr, HN⟩
   imodintro
   iapply HΦ
   iframe Hb
@@ -154,7 +154,7 @@ theorem wp_txnReqUnmarshal [go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
   · ipureintro; exact herr
   unfold txnReqRecv
   iexists c
-  iframe Hr
+  iframe Hr HN
   ipureintro; exact hc
 
 /- A client encoding decoded through proto.Unmarshal retains every modelled field.
@@ -186,8 +186,8 @@ theorem wp_proto_Unmarshal_txnAt [go_etcd_io.etcd.api.v3.etcdserverpb.Assumption
   have hdc : txnReqDecodeC bs = some d := h.1
   have heq : d = c := Option.some.inj (hdc.symm.trans hd)
   subst d
-  have hf : txnReqOwnC (GF := GF) l c ⊢ |={⊤}=> txnReqRoC l c := txnReqOwnC_freeze l c ⊤
-  imod hf $$ Ho with #Hr
+  have hf : txnReqDecC (GF := GF) l c ⊢ |={⊤}=> txnReqRoC l c ∗ txnReqBytesNil l c := txnReqDecC_freeze l c ⊤
+  imod hf $$ Ho with ⟨#Hr, -⟩
   imodintro
   iapply HΦ
   iframe Hb Hr

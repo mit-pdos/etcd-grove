@@ -3,13 +3,14 @@
 registrations"): the codec registry's receive side of a DeleteRange and a Txn request is the frozen message
 (`delRangeReqRecvU`, `txnReqRecvU`: every level's `…RoC`, its empty `Key` and `RangeEnd` fields `nil`), which
 gives the server's predicates (`txn.deleteRangeRequestIsU`, `txn.txnRequestIs0U`) and the wire facts of its
-deletes (`txnWireOk`), as plain entailments. A nested put is taken as a hypothesis (`putRecvLaw`).
+deletes (`txnWireOk`), as plain entailments. A nested put's is `txn.putRequestIs_of_roC`.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.TxnReqCodec
 public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodec
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbIrrElim
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RequestsIntro
 
 @[expose] public section
 
@@ -62,22 +63,22 @@ theorem putTxnOp_key_le (o : OpFull) : o.key.length ≤ (txn.putTxnOp o).wireLen
 
 mutual
 /-- The deletes of an operation, at every depth, are at most its bytes. -/
-theorem delCountT_op_le : ∀ op : TxnOp, delCountT [op] ≤ op.wireLen
+theorem recvDelCountT_op_le : ∀ op : TxnOp, delCountT [op] ≤ op.wireLen
   | .get o => by simp [delCountT]
   | .put _ _ _ => by simp [delCountT]
   | .putKeep _ _ => by simp [delCountT]
   | .putIgnVal _ _ => by simp [delCountT]
   | .delete o => by simp only [delCountT, TxnOp.wireLen, opWireLen, wireSlack]; omega
   | .txn cs ts es => by
-    have h1 := delCountT_le ts
-    have h2 := delCountT_le es
+    have h1 := recvDelCountT_le ts
+    have h2 := recvDelCountT_le es
     rw [TxnOp.wireLen_txn]
     simp only [delCountT]; omega
-theorem delCountT_le : ∀ ops : List TxnOp, delCountT ops ≤ (ops.map TxnOp.wireLen).sum
+theorem recvDelCountT_le : ∀ ops : List TxnOp, delCountT ops ≤ (ops.map TxnOp.wireLen).sum
   | [] => by simp [delCountT]
   | op :: ops => by
-    have h1 := delCountT_op_le op
-    have h2 := delCountT_le ops
+    have h1 := recvDelCountT_op_le op
+    have h2 := recvDelCountT_le ops
     have h3 : delCountT (op :: ops) = delCountT [op] + delCountT ops := by
       cases op <;> simp only [delCountT] <;> omega
     rw [h3, List.map_cons, List.sum_cons]; omega
@@ -225,11 +226,6 @@ theorem cmpsRoC_is (ps : List Loc) (cs : List CmpC) (h : ∀ x ∈ cs, cmpOkM x)
 
 /-! ## Operations and transactions -/
 
-/-- **What a received put gives** (`txn.putReqRoC_is`, over `txn.putRequestIs`). -/
-abbrev putRecvLaw : Prop :=
-  ∀ (p : Loc) (x : PutReqC), (x.key.length : Int) < 2 ^ 63 - 1 →
-    putReqRoC (GF := GF) p x ⊢ txn.putRequestIs p (putReqToM x)
-
 /-- `requestOpIs0` of a put (its definition's second case, whichever operation `putTxnOp` gives). -/
 theorem requestOpIs0_put_intro (p w r : Loc) (o : OpFull) (hp : p ≠ null) :
     structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□
@@ -278,7 +274,7 @@ attribute [local instance] delWireAtT_pers delWiresAtT_pers
 
 mutual
 /-- **A received `RequestOp` holds its operation, its deletes as decoded** (by structural recursion). -/
-theorem reqOpRoC_is0 (hput : putRecvLaw (GF := GF)) (p : Loc) : ∀ c : ReqOpC, reqOpOkM c →
+theorem reqOpRoC_is0 (p : Loc) : ∀ c : ReqOpC, reqOpOkM c →
     (reqOpToM c).wireLen < grpcMsgMax →
     reqOpRoC (GF := GF) p c ∗ reqOpBytesNil p c ⊢ txn.requestOpIs0 p (reqOpToM c) ∗ delWireAtT p (reqOpToM c)
   | ⟨none, _⟩, h, _ => by simp only [reqOpOkM] at h
@@ -323,7 +319,7 @@ theorem reqOpRoC_is0 (hput : putRecvLaw (GF := GF)) (p : Loc) : ∀ c : ReqOpC, 
     isplitl
     · iapply requestOpIs0_put_intro p w q (putReqToM r) hp
       iframe HR HW
-      iapply hput q r hk $$ HQ
+      iapply (show putReqRoC (GF := GF) q r ⊢ txn.putRequestIs q (putReqToM r) from txn.putRequestIs_of_roC q r hk) $$ HQ
     · iapply delWireAtT_put
   | ⟨some (.delRange r), _⟩, _, hw => by
     have hk : r.key.length < grpcMsgMax := by
@@ -372,7 +368,7 @@ theorem reqOpRoC_is0 (hput : putRecvLaw (GF := GF)) (p : Loc) : ∀ c : ReqOpC, 
     obtain ⟨-, rfl⟩ := mkOk_inj (sem := sem) (hiv.symm.trans hiv'.1)
     ihave %h2 := typedPointsto_agree_wand _ _ _ _ _ $$ HW HW'
     subst hiv h2
-    ihave ⟨#HT, #HD⟩ := txnReqRoC_is0 hput q t h hw' $$ [$HQ $HN]
+    ihave ⟨#HT, #HD⟩ := txnReqRoC_is0 q t h hw' $$ [$HQ $HN]
     iunfold txn.txnRequestIs0 at HT
     icases HT with ⟨%hq, #HT⟩
     isplitl
@@ -396,15 +392,15 @@ theorem reqOpRoC_is0 (hput : putRecvLaw (GF := GF)) (p : Loc) : ∀ c : ReqOpC, 
       subst h4
       iapply HD $$ G3 G4 G5 G6
 /-- **A received `TxnRequest` holds its transaction, its deletes as decoded.** -/
-theorem txnReqRoC_is0 (hput : putRecvLaw (GF := GF)) (l : Loc) : ∀ t : TxnReqC, txnReqOkM t →
+theorem txnReqRoC_is0 (l : Loc) : ∀ t : TxnReqC, txnReqOkM t →
     txnWireLen (txnReqToM t) < grpcMsgMax →
     txnReqRoC (GF := GF) l t ∗ txnReqBytesNil l t ⊢ txn.txnRequestIs0 l (txnReqToM t) ∗ txnWireOk l (txnReqToM t)
   | .mk cs ss fs _, h, hw => by
     simp only [txnReqOkM] at h
     obtain ⟨hc, hs, hf⟩ := h
     simp only [txnReqToM, txnWireLen] at hw
-    have d1 := delCountT_le (reqOpsToM ss)
-    have d2 := delCountT_le (reqOpsToM fs)
+    have d1 := recvDelCountT_le (reqOpsToM ss)
+    have d2 := recvDelCountT_le (reqOpsToM fs)
     simp only [txnReqRoC, txnReqBytesNil, txnReqToM]
     iintro ⟨⟨%hl, ⟨⟨%s1, %ps1, #A1, #A2, #A3⟩, ⟨%s2, %ps2, #B1, #B2, B3⟩, ⟨%s3, %ps3, #C1, #C2, C3⟩⟩, -, -⟩,
       ⟨%s1', %ps1', #A1', #A2', #A3'⟩, ⟨%s2', %ps2', #B1', #B2', #B3'⟩, ⟨%s3', %ps3', #C1', #C2', #C3'⟩⟩
@@ -417,8 +413,8 @@ theorem txnReqRoC_is0 (hput : putRecvLaw (GF := GF)) (l : Loc) : ∀ t : TxnReqC
     ihave %h3 := ownSlice_agree _ _ _ _ _ $$ C2 C2'
     subst h1 h2 h3
     ihave #A := cmpsRoC_is ps1 cs hc (by omega) $$ [$A3 $A3']
-    ihave ⟨#B, #BD⟩ := reqOpsRoC_is0 hput ps2 ss hs (by omega) $$ [$B3 $B3']
-    ihave ⟨#C, #CD⟩ := reqOpsRoC_is0 hput ps3 fs hf (by omega) $$ [$C3 $C3']
+    ihave ⟨#B, #BD⟩ := reqOpsRoC_is0 ps2 ss hs (by omega) $$ [$B3 $B3']
+    ihave ⟨#C, #CD⟩ := reqOpsRoC_is0 ps3 fs hf (by omega) $$ [$C3 $C3']
     isplitl
     · unfold txn.txnRequestIs0 txn.txnFieldsIs0
       isplitr
@@ -440,7 +436,7 @@ theorem txnReqRoC_is0 (hput : putRecvLaw (GF := GF)) (l : Loc) : ∀ t : TxnReqC
       ihave %h2 := ownSlice_agree _ _ _ _ _ $$ C2 G6
       subst h1 h2
       iframe BD CD
-theorem reqOpsRoC_is0 (hput : putRecvLaw (GF := GF)) : ∀ (ps : List Loc) (cs : List ReqOpC), reqOpsOkM cs →
+theorem reqOpsRoC_is0 : ∀ (ps : List Loc) (cs : List ReqOpC), reqOpsOkM cs →
     ((reqOpsToM cs).map TxnOp.wireLen).sum < grpcMsgMax →
     reqOpsRoC (GF := GF) ps cs ∗ reqOpsBytesNil ps cs ⊢
       txn.requestOpsIs0 ps (reqOpsToM cs) ∗ delWiresAtT ps (reqOpsToM cs)
@@ -452,8 +448,8 @@ theorem reqOpsRoC_is0 (hput : putRecvLaw (GF := GF)) : ∀ (ps : List Loc) (cs :
     simp only [reqOpsToM, List.map_cons, List.sum_cons] at hw
     simp only [reqOpsRoC, reqOpsBytesNil, reqOpsToM, txn.requestOpsIs0, delWiresAtT]
     iintro ⟨⟨A, B⟩, #NA, #NB⟩
-    ihave ⟨#A, #DA⟩ := reqOpRoC_is0 hput q c h.1 (by omega) $$ [$A $NA]
-    ihave ⟨#B, #DB⟩ := reqOpsRoC_is0 hput qs cs h.2 (by omega) $$ [$B $NB]
+    ihave ⟨#A, #DA⟩ := reqOpRoC_is0 q c h.1 (by omega) $$ [$A $NA]
+    ihave ⟨#B, #DB⟩ := reqOpsRoC_is0 qs cs h.2 (by omega) $$ [$B $NB]
     iframe A B DA DB
   | [], _ :: _, _, _ => by simp only [reqOpsRoC]; iintro ⟨%h, -⟩; exact h.elim
   | _ :: _, [], _, _ => by simp only [reqOpsRoC]; iintro ⟨%h, -⟩; exact h.elim
@@ -560,13 +556,13 @@ theorem reqOpsRoC_ufRo : ∀ (ps : List Loc) (cs : List ReqOpC), reqOpsRoC (GF :
 end
 
 /-- **A received transaction request gives the server's predicate and its deletes' wire facts.** -/
-theorem txnReqRecvU_is0U (hput : putRecvLaw (GF := GF)) (r : Loc) (t : TxnModel) :
+theorem txnReqRecvU_is0U (r : Loc) (t : TxnModel) :
     txnReqRecvU (GF := GF) r t ⊢ txn.txnRequestIs0U r t ∗ txnWireOk r t := by
   unfold txnReqRecvU txn.txnRequestIs0U
   simp only [pbTxnReqC_roC]
   iintro ⟨%c, #H, #N, %hc⟩
   obtain ⟨rfl, hok, hw, -⟩ := hc
-  ihave ⟨#HT, #HD⟩ := txnReqRoC_is0 hput r c hok hw $$ [$H $N]
+  ihave ⟨#HT, #HD⟩ := txnReqRoC_is0 r c hok hw $$ [$H $N]
   iframe HT HD
   iexists c
   iapply txnReqRoC_ufRo r c $$ H
