@@ -1,5 +1,3 @@
 # Registered gRPC message models whose `send` holds a message field by field without one of its hidden cells
 # (etc/send-check.py): `REGISTRATION MESSAGE: CELLS`. Only shrinks: a new model holds them all.
 # Not refuted: notes/axiom-review/send-weak.md, "Only hidden cells missing".
-pbAuthRoleGrantPermissionRequestT_reg Permission: state
-pbAuthUserAddRequestT_reg UserAddOptions: state
