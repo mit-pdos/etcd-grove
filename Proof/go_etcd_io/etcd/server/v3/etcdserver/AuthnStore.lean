@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 `EtcdServer.Authenticate` calls on it. `CheckPassword(name, pw)`, with the caller's reader resource
 `RD` (held and given back: the real method read-locks `enabledMu` and the backend), returns some
 revision and an error one the gRPC layer can take (`applyErrIs`). `GenTokenPrefix()` returns a prefix
-without spaces (`auth.tokPrefixOk`, required for an `Authenticate` entry) or `ErrAuthFailed`.
+without spaces (`auth.tokPrefixOk`; at most `auth.tokPrefixMax` bytes; required for an `Authenticate` entry) or `ErrAuthFailed`.
 `Revision()` returns. In the store's mode `M` (#84 part 2, (a1)/(a2), 2026-12-06), `CheckPassword`'s
 answer (`auth.passwordChecked`: on success auth enabled, the user present at the revision) and
 `auth.notEnabled` (its `ErrAuthNotEnabled` only with auth off at a recorded state); until then nothing of
@@ -45,7 +45,7 @@ def authnStoreOk (M : auth.AuthMode) (st : GoInterface) (RD : IProp GF) : IProp 
         auth.loginOkIf M n name pw err }}) ∗
     □ ({{ True }} (App (Val #(methods ai.ty go!"GenTokenPrefix" ai.v)) (Val #()))
       {{ (pre : GoString) (err : GoInterface), RET (PairV #pre #err);
-          ⌜err = GoInterface.nil ∧ auth.tokPrefixOk pre⌝ ∨ auth.authErrOf .authFailed err }}) ∗
+          ⌜err = GoInterface.nil ∧ auth.tokPrefixOk pre ∧ pre.length ≤ auth.tokPrefixMax⌝ ∨ auth.authErrOf .authFailed err }}) ∗
     □ ({{ True }} (App (Val #(methods ai.ty go!"Revision" ai.v)) (Val #()))
       {{ (x : w64), RET #x; True }}))
 

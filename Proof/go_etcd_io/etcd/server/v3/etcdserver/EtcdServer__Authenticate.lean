@@ -52,7 +52,7 @@ theorem EtcdServer.Authenticate.wp_proof
     (hIs : errors.Is.spec (GF := GF) (hG := hG)) :
     EtcdServer.Authenticate.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr γa ctx cd ast r name pw F c hγa
-  wp_start as ⟨#Hsrv, #Hrdv, #Hast, #Hauthn, #HNR, #Hc0, #HF, #Hctx, #Hlib, #Hspc, #Hst, %Hrn, #HN, Hpw, Hlt, Hlg, Hrr, Hrd⟩
+  wp_start as ⟨#Hsrv, #Hrdv, #Hast, #Hauthn, #HNR, #Hc0, #HF, #Hctx, #Hlib, #Hspc, #Hst, %Hrn, #HN, Hpw, Hlt, Hlg, Hrr, Hrd, %Hsz⟩
   ihave #Hrd' := Hrdv
   iunfold isServerReadM at Hrd'
   icases Hrd' with ⟨%w, #Hw⟩
@@ -231,12 +231,12 @@ theorem EtcdServer.Authenticate.wp_proof
         iframe Hne
         unfold authnErrIs
         iright; ileft; iframe Hvar; iexists .authFailed; iframe Hfailed0; ipureintro; decide
-      obtain ⟨rfl, Hpre⟩ := Hok
+      obtain ⟨rfl, Hpre, Hplen⟩ := Hok
       wp_auto
       imod EtcdPb.internalAuthReq_freeze_lit _ _ ⊤ $$ [«$r0»] with #HrF
       · iframe «$r0»; ipureintro; rfl
       ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with authenticate := some ⟨name, [], pre, []⟩ } _ (irrAuthenticate ⟨name, [], pre⟩)
-        (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl $$ [«$a1»]
+        (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl (irrSizeOk_authenticate name pw pre Hsz Hplen) $$ [«$a1»]
       · iframe «$a1»
         isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
         simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]

@@ -957,8 +957,9 @@ admin side's resource `A` (the auth plan's S5d, 2026-10-25):
   token was issued to `username` (`tokOk`) and is of the simple shape at a positive index (`tokIdxPos`,
   #84 part 2 authnPos A′, 2026-12-08: the simple provider's `<prefix>.<index>` at the context's index), else the error is one of the package's (`authErrOf`,
   C1's A2: `Authenticate` returns it as its own); on an `Authenticate` context (`authnCtx`: its
-  index and prefix, and the right to issue the token; S5b).
-- `genTokenPrefix()` returns a prefix with no space (`tokPrefixOk`) on success or
+  index and prefix, and the right to issue the token; S5b), for a user whose name is at most `userNameMax`
+  bytes (landing B1 of #91, 2026-12-23: a stored user's, `userKeysOk`; what `info`'s bound rests on).
+- `genTokenPrefix()` returns a prefix with no space (`tokPrefixOk`), of at most `tokPrefixMax` bytes, on success or
   `ErrAuthFailed` (the simple provider model's error branch, #89).
 `info` is called on a context whose `Done()` returns nil or a channel a receive may complete on
 (`auth.ctxDoneRecv`, which a request context's `auth.ctxDoneAny` gives; auth-schema-fix S1,
@@ -986,7 +987,7 @@ def tokenProviderOkA (tp : GoInterface) (M : AuthMode) (A : IProp GF) : IProp GF
     □ (∀ name : GoString,
       {{ A }} (App (Val #(methods ti.ty go!"invalidateUser" ti.v)) (Val #name)) {{ RET #(); A }}) ∗
     □ (∀ (ctx : GoInterface) (user : GoString) (rev : w64),
-      {{ authnCtx M ctx user }}
+      {{ authnCtx M ctx user ∗ ⌜user.length ≤ userNameMax⌝ }}
         (App (App (App (Val #(methods ti.ty go!"assign" ti.v)) (Val #ctx))
           (Val #user)) (Val #rev))
       {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
@@ -994,7 +995,7 @@ def tokenProviderOkA (tp : GoInterface) (M : AuthMode) (A : IProp GF) : IProp GF
             (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled ∧ e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ authErrOf e err) }}) ∗
     □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
       {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
-          (⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ ∨ authErrOf .authFailed err) }}))
+          (⌜err = GoInterface.nil ∧ tokPrefixOk s ∧ s.length ≤ tokPrefixMax⌝ ∨ authErrOf .authFailed err) }}))
 
 instance tokenProviderOkA_persistent (tp : GoInterface) (M : AuthMode) (A : IProp GF) :
     Persistent (tokenProviderOkA (GF := GF) tp M A) := by
@@ -1016,7 +1017,7 @@ def tokenProviderOkF (tp : GoInterface) (M : AuthMode) : IProp GF :=
     □ (∀ name : GoString,
       {{ A }} (App (Val #(methods ti.ty go!"invalidateUser" ti.v)) (Val #name)) {{ RET #(); A }}) ∗
     □ (∀ (ctx : GoInterface) (user : GoString) (rev : w64),
-      {{ authnCtx M ctx user }}
+      {{ authnCtx M ctx user ∗ ⌜user.length ≤ userNameMax⌝ }}
         (App (App (App (Val #(methods ti.ty go!"assign" ti.v)) (Val #ctx))
           (Val #user)) (Val #rev))
       {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
@@ -1024,7 +1025,7 @@ def tokenProviderOkF (tp : GoInterface) (M : AuthMode) : IProp GF :=
             (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled ∧ e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ authErrOf e err) }}) ∗
     □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
       {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
-          (⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ ∨ authErrOf .authFailed err) }}))
+          (⌜err = GoInterface.nil ∧ tokPrefixOk s ∧ s.length ≤ tokPrefixMax⌝ ∨ authErrOf .authFailed err) }}))
 
 instance tokenProviderOkF_persistent (tp : GoInterface) (M : AuthMode) :
     Persistent (tokenProviderOkF (GF := GF) tp M) := by
@@ -1050,7 +1051,7 @@ def tokenProviderOk (tp : GoInterface) (M : AuthMode) : IProp GF :=
       □ (∀ name : GoString,
         {{ A }} (App (Val #(methods ti.ty go!"invalidateUser" ti.v)) (Val #name)) {{ RET #(); A }}) ∗
       □ (∀ (ctx : GoInterface) (user : GoString) (rev : w64),
-        {{ authnCtx M ctx user }}
+        {{ authnCtx M ctx user ∗ ⌜user.length ≤ userNameMax⌝ }}
           (App (App (App (Val #(methods ti.ty go!"assign" ti.v)) (Val #ctx))
             (Val #user)) (Val #rev))
         {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
@@ -1058,7 +1059,7 @@ def tokenProviderOk (tp : GoInterface) (M : AuthMode) : IProp GF :=
               (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled ∧ e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ authErrOf e err) }}) ∗
       □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
         {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
-            (⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ ∨ authErrOf .authFailed err) }}))
+            (⌜err = GoInterface.nil ∧ tokPrefixOk s ∧ s.length ≤ tokPrefixMax⌝ ∨ authErrOf .authFailed err) }}))
 
 instance tokenProviderOk_persistent (tp : GoInterface) (M : AuthMode) :
     Persistent (tokenProviderOk (GF := GF) tp M) := by

@@ -33,7 +33,7 @@ theorem auth.tokenSimple.genTokenPrefix.wp_proof :
   inext; iintro %s %err Hres
   iapply HΦ
   icases Hres with (⟨%h, -⟩ | %h)
-  · ileft; ipureintro; exact ⟨h.2, (auth.prefix.words_ok s 16 h.1).2⟩
+  · ileft; ipureintro; exact ⟨h.2, (auth.prefix.words_ok s 16 h.1).2, Nat.le_of_eq (auth.prefix.words_ok s 16 h.1).1⟩
   · iright; iunfold auth.authErrOf; iexists e
     simp only [auth.AuthErr.var]; iframe He
     ipureintro; exact h.2
