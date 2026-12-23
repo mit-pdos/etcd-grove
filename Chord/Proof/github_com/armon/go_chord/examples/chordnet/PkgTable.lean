@@ -259,7 +259,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.armon.go_chord.exam
   have h41 : GetIsPkgInitProp pkg_id.net (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h32, h5, h40, h39, h36, h22, h11, True.intro⟩
+    exact ⟨h32, h5, h23, h40, h39, h36, h22, h11, True.intro⟩
   have h42 : GetIsPkgInitProp pkg_id.math (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

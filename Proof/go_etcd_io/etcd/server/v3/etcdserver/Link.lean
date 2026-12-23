@@ -1053,6 +1053,7 @@ public import Proof.bytes.Buffer__Write
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.NetErr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeApiLink
 public import Proof.sort.SortAnyLessLinked
+public import Net.Proof.net.SplitHostPortLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStartLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RnNewStorageLinked
@@ -1617,9 +1618,13 @@ theorem time.Duration.wp_String :
     time.Duration.String.spec (GF := GF) (hG := hG) :=
   time.Duration.String.wp_proof
 
+theorem types.URLs.wp_Len :
+    types.URLs.Len.spec (GF := GF) (hG := hG) :=
+  types.URLs.Len.wp_proof
+
 theorem types.wp_NewURLs :
     types.NewURLs.spec (GF := GF) (hG := hG) :=
-  types.NewURLs.wp_proof
+  types.NewURLs.wp_proof _root_.Perennial.strings.wp_TrimSpace _root_.Perennial.net.url.Parse.wp _root_.Perennial.net.SplitHostPort.wp_linked sort.«Sort».wp_gapLess types.URLs.wp_Len _root_.Perennial.net.url.URL.String.wp
 
 theorem pbutil.wp_MustMarshalMessage :
     pbutil.MustMarshalMessage.spec (GF := GF) (hG := hG) :=
@@ -2456,10 +2461,6 @@ theorem config.ServerConfig.wp_hasLocalMember :
 theorem sort.wp_SortShort :
     sort.«Sort».specShort (GF := GF) (hG := hG) :=
   sort.«Sort».wp_proofShort
-
-theorem types.URLs.wp_Len :
-    types.URLs.Len.spec (GF := GF) (hG := hG) :=
-  types.URLs.Len.wp_proof
 
 theorem types.URLs.wp_Sort :
     types.URLs.Sort.spec (GF := GF) (hG := hG) :=

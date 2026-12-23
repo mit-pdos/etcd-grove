@@ -828,6 +828,8 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                               # `lessor.Leases` takes (`=EtcdGrove.sort.«Sort».wp_anyLess`; an axiom
                               # until 2026-11-21)
                               "Proof.sort.SortAnyLessLinked",
+                              # (#102 item 12, 2026-12-23) `types.NewURLs`' `net.SplitHostPort`
+                              "Net.Proof.net.SplitHostPortLinked",
                               # (the `lean` merge, R6/R8, 2026-11-07) mvcc's API laws the server's
                               # proofs take as terms (`=mvcc.api.*` callees)
                               "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults",

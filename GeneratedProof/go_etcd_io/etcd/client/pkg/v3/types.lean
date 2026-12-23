@@ -2,8 +2,9 @@
 module
 
 public import Perennial.Proof.ProofPrelude
-public import ManualProof.go_etcd_io.etcd.client.pkg.v3.types
+public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
+public import Net.GeneratedProof.net
 public import GeneratedProof.net.url
 public import Perennial.GeneratedProof.sort
 public import Perennial.GeneratedProof.strconv

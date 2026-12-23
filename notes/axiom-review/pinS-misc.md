@@ -116,3 +116,7 @@ entry; the six registrations' witnesses valid (`grpcReqModelOf := consensusReqMo
 consensusRepModel`, no extra class), which clears their `.Error`/`.Get`/`.Put` rows. The Links that apply
 `types.NewURLs.wp_proof` (now taking `types.Assumptions`) and `semver.NewVersion.wp_proof` are left to the lead's
 full build.
+
+**2026-12-23 (#102 item 12, coordinator-E #91 8012782627):** `types.NewURLs` is translated with its body and proved with the same
+statement, over `strings.TrimSpace`, `url.Parse`, `net.SplitHostPort` (translated and proved with it), `URL.String` and `sort.Sort`;
+its axiom, witness and opaque body are gone.
