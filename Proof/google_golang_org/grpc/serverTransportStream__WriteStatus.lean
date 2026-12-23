@@ -8,6 +8,7 @@ stats handler's `HandleRPC` on the persisted `OutTrailer` event.
 -/
 module
 
+public import Spec.google_golang_org.grpc.metadata.MD__Copy
 public import Spec.google_golang_org.grpc.serverTransportStream__WriteStatus
 public import Spec.google_golang_org.grpc.serverTransportStream__getState
 public import Spec.google_golang_org.grpc.serverTransportStream__closeStream

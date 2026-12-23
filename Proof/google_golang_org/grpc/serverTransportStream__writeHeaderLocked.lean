@@ -7,6 +7,7 @@ persisted (`rpcEvIs`), whose header is the `nil` header's `Copy()`: an empty, re
 -/
 module
 
+public import Spec.google_golang_org.grpc.metadata.MD__Copy
 public import Spec.google_golang_org.grpc.serverTransportStream__writeHeaderLocked
 public import Spec.google_golang_org.grpc.internal.grpcutil.ContentType
 public import Spec.google_golang_org.grpc.appendHeaderFieldsFromMD

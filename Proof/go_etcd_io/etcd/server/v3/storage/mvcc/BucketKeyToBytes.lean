@@ -26,7 +26,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 theorem mvcc.BucketKeyToBytes.wp_proof
-    (hPut _ : binary.bigEndian.PutUint64.spec (GF := GF) (hG := hG)) :
+    (hPut : binary.bigEndian.PutUint64.spec (GF := GF) (hG := hG)) :
     mvcc.BucketKeyToBytes.spec (GF := GF) (hG := hG) := by
   intro bk s bs hlen
   wp_start as ⟨Hs, Hcap⟩

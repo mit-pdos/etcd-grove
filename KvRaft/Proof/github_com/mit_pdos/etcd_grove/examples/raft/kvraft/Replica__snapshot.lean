@@ -251,7 +251,12 @@ theorem Replica.snapshot.wp_proof
     · exfalso; simp_all
     ihave #Hfz : raft_kvreconf.frozenTo ρ.γs cp D $$ []
     · unfold raft_kvreconf.frozenTo; iexact Hfz0
-    wp_apply Storage.wp_FirstIndex wp_FirstIndex st ρ.ms ρ.γs cp $$ [$Hrec $Hraft $Hlock $Hcp]
+    -- `FirstIndex` is the embedded `MemoryStorage`'s
+    ihave #Hrec2 := Hrec
+    iunfold kdStorRec at Hrec2
+    icases Hrec2 with ⟨#Hmsf, -⟩
+    try wp_auto
+    wp_apply wp_FirstIndex ρ.ms ρ.γs cp $$ [$Hraft $Hlock $Hcp]
       as %fi ⟨%Hfi, -⟩
     try wp_auto
     wp_if_destruct

@@ -517,7 +517,7 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
     -- the histogram, the log
     wp_apply (hSince _) $$ [$Hmclk] as %dur -
     try wp_auto
-    wp_apply (hSeconds _ dur) $$ [$took] as %secs ⟨took, -⟩
+    wp_apply (hSeconds dur) as %secs -
     -- (2a-bis B4) `defragSec`: a package fact
     ihave Hi : (backendInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hpkg
@@ -852,7 +852,7 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
     -- the histogram, the log
     wp_apply (hSince _) $$ [$Hmclk] as %dur -
     try wp_auto
-    wp_apply (hSeconds _ dur) $$ [$took] as %secs ⟨took, -⟩
+    wp_apply (hSeconds dur) as %secs -
     -- (2a-bis B4) `defragSec`: a package fact
     ihave Hi : (backendInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hpkg

@@ -145,8 +145,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.alloc.wp_proof [HasEx
       · iexact Hlgok
       (try wp_auto)
       iStructNamed Hlf
-      wp_method_call
-      wp_call
       (try wp_auto)
       ihave Hlt := fdLocks_toks fd _ $$ Hlks
       wp_apply wp_Close f fd _ _ $$ [$Hos $Hf $Hfd $Hlt] as %ce -

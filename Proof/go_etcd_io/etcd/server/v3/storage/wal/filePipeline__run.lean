@@ -102,8 +102,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.run.wp_proof
       obtain ⟨hfd, hmaps, hcur, hcut, hlo, -, -, hzp⟩ := hpf
       iunfold fileutil.lockedFile at Hlf
       iStructNamed Hlf
-      wp_method_call
-      wp_call
       (try wp_auto)
       wp_apply wp_Name f fd _ _ $$ [$Hf] as Hf
       (try wp_auto)
@@ -114,9 +112,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.run.wp_proof
       · iPkgInit
       wp_apply wp_removeTmp wp_Remove C Mr jr r R dir dq j (pipeTmp n) i h _ (pipeTmp_nameOk n)
         (pipeTmp_mem n) hcur $$ [$Hpko $Hos $Hsi $Hwi $Hkey $Hp $Hperm $Hn $Ht] as %re ⟨Hkey, Hp, Hperm, Hc⟩
-      (try wp_auto)
-      wp_method_call
-      wp_call
       (try wp_auto)
       ihave Hlt := fdLocks_toks fd _ $$ Hlks
       wp_apply wp_Close f fd _ _ $$ [$Hos $Hf $Hfd $Hlt] as %ce -

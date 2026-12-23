@@ -43,7 +43,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIdle
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     (wp_Since : time.Since.spec (GF := GF) (hG := hG))
-    (wp_Seconds_ptr : time.Duration.Seconds.spec (GF := GF) (hG := hG))
+    (wp_Seconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specIdle (W := W) Mr := by
@@ -88,8 +88,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIdle
     wp_apply wp_Warn lg _ _ $$ []
     · iframe #
     try wp_auto
-    wp_apply (wp_Seconds_ptr _ dur) $$ [took] as %fl' took
-    · iframe
+    wp_apply (wp_Seconds dur) as %fl' -
     try wp_auto
     wp_apply Hhspec
     try wp_auto
@@ -101,8 +100,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIdle
     · ileft; iframe Hm Hb; ipureintro; subst H0; rfl
     · iright; iframe Hm Hb; ipureintro; unfold errnoErr; simp; exact H0
   · try wp_auto
-    wp_apply (wp_Seconds_ptr _ dur) $$ [took] as %fl' took
-    · iframe
+    wp_apply (wp_Seconds dur) as %fl' -
     try wp_auto
     wp_apply Hhspec
     try wp_auto

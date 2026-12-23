@@ -175,8 +175,8 @@ theorem etcdResolverSt_of_own (r : Loc) (eps : List GoString) :
 /-- **The right to close etcd's resolver `r`** (exclusive; prove-grpc3, 2026-11-21): the other half
 of its `Resolver` field and that manual resolver's `CloseCallback`, never written after
 `NewBuilderWithScheme` (grpc v1.84.0 `manual.go:53-55`: "Must not be changed after the resolver may
-be built"), a function that returns (`func() {}`, `manual.go:37`). What `r.Close()` (promoted from
-`*manual.Resolver`, `manual.go:103-105`) needs; `New` gives it. (#81 group D, 2026-12-03) The
+be built"), a function that returns (`func() {}`, `manual.go:37`). What `r.Close()` (its
+`*manual.Resolver`'s, `manual.go:103-105`) needs; `New` gives it. (#81 group D, 2026-12-03) The
 callback read-only: grpc's `Close` of the built resolver reads it too. -/
 def etcdResolverCloser (r : Loc) : IProp GF :=
   iprop(∃ (mr : Loc) (f : GoFunc),

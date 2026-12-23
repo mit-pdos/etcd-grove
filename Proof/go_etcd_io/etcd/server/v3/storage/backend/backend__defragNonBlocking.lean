@@ -19,7 +19,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__defragNonBlocking
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ForceCommitObs
-public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__LockOutsideApply
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTx__LockOutsideApply
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__unsafeCommit
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__Unlock
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.readTx__Lock
@@ -144,7 +144,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
     (hBegin : bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG))
     (hBulk : backend.defragdbAndTrackLastKeys.spec (GF := GF) (hG := hG))
     (hCleanup : backend.backend.cleanupTmpDB.spec (GF := GF) (hG := hG))
-    (hLockOA : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
+    (hLockOA : backend.batchTx.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hRLock : backend.readTx.Lock.spec (GF := GF) (hG := hG))
     (hRUnlock : backend.readTx.Unlock.spec (GF := GF) (hG := hG))
     (hUC : backend.batchTxBuffered.unsafeCommit.spec (GF := GF) (hG := hG))
@@ -692,7 +692,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
   -- the histogram, the log
   wp_apply (hSince _) $$ [$Hmclk] as %dur3 -
   try wp_auto
-  wp_apply (hSeconds _ _) $$ [$stopTheWorldDuration] as %secs ⟨stopTheWorldDuration, -⟩
+  wp_apply (hSeconds _) as %secs -
   unfold histSpec
   try wp_auto
   wp_apply Hbss

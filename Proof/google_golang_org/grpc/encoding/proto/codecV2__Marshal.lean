@@ -56,8 +56,8 @@ theorem grpc.encoding.proto.codecV2__Marshal.wp_proof
   icases Hdeps with ⟨-, -, #Hmem, #Hproto, -, -⟩
   icases (pbHeld_ufValid_keep I O hO h l c) $$ Hheld with ⟨Hheld, %Huf⟩
   have hlen := pbEncC_length_of_ufValid I c hm Huf (by omega)
-  have hco : ({ NoUnkeyedLiterals' := zeroValDef, AllowPartial' := false, Deterministic' := false,
-      UseCachedSize' := true } : google_golang_org.protobuf.proto.MarshalOptions) = cachedSizeOpts := rfl
+  have hco : (⟨zeroValDef, false, false, true⟩ :
+      google_golang_org.protobuf.proto.MarshalOptions) = cachedSizeOpts := rfl
   wp_auto
   wp_apply wp_messageV2Of I hok l $$ Hpkg
   cases h
@@ -68,8 +68,9 @@ theorem grpc.encoding.proto.codecV2__Marshal.wp_proof
     try wp_auto
     wp_apply wp_IsBelowBufferPoolingThreshold n $$ Hmem
     by_cases hb : sint.Z n ≤ 1024
-    · simp only [hb, decide_true]
+    · simp only [hb, _root_.decide_true]
       wp_auto
+      rw [hco]
       wp_apply wp_MarshalCachedPbOwned I hok O hO l c hm (by omega)
         $$ [$Hproto $Hfr] as %d ⟨Hfr, Hd, Hdc, %Hdn⟩
       try wp_auto
@@ -126,6 +127,7 @@ theorem grpc.encoding.proto.codecV2__Marshal.wp_proof
         by rw [h00]; omega⟩) $$ [Hsl Hcap] with ⟨-, H0, Hcap0⟩
       · iframe
       wp_auto
+      rw [hco]
       wp_apply wp_MarshalAppendCachedPbOwned I hok O hO l c
         (slice.slice sl w8 (W64 0) (W64 0)) [] hm (by simp only [List.length_nil]; omega)
         $$ [$Hproto $Hfr H0 $Hcap0] as %b' ⟨Hfr, Hb', Hcapb', Hfit⟩
@@ -201,8 +203,9 @@ theorem grpc.encoding.proto.codecV2__Marshal.wp_proof
     try wp_auto
     wp_apply wp_IsBelowBufferPoolingThreshold n $$ Hmem
     by_cases hb : sint.Z n ≤ 1024
-    · simp only [hb, decide_true]
+    · simp only [hb, _root_.decide_true]
       wp_auto
+      rw [hco]
       wp_apply wp_MarshalCachedPb I hok l c hm (by omega)
         $$ [$Hproto $Hro $Hfr] as %d ⟨Hd, Hdc, %Hdn⟩
       try wp_auto
@@ -258,6 +261,7 @@ theorem grpc.encoding.proto.codecV2__Marshal.wp_proof
         by rw [h00]; omega⟩) $$ [Hsl Hcap] with ⟨-, H0, Hcap0⟩
       · iframe
       wp_auto
+      rw [hco]
       wp_apply wp_MarshalAppendCachedPb I hok l c
         (slice.slice sl w8 (W64 0) (W64 0)) [] hm (by simp only [List.length_nil]; omega)
         $$ [$Hproto $Hro $Hfr H0 $Hcap0] as %b' ⟨Hb', Hcapb', Hfit⟩

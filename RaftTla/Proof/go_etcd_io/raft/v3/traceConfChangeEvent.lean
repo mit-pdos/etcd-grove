@@ -67,9 +67,6 @@ theorem traceConfChangeEvent.wp_proof
     · ipureintro; rfl
     iintro %sl0 Hsl0
     wp_auto
-    rw [method_unfold (t := go.GoType.PointerType quorum.MajorityConfig.ty)]
-    wp_call
-    wp_auto
     have Hsz : (GMap.size cn.incoming : Int) ≤ 2 ^ 62 := by
       have := size_le_of_sub_dom cn.incoming prs (by rw [Hdom]; exact incoming_sub_ids cn)
       omega
