@@ -11,6 +11,9 @@ public import Perennial.Proof.internal.bytealg.Link
 noncomputable section
 
 namespace Perennial
+
+open Iris
+
 namespace net
 
 section link
