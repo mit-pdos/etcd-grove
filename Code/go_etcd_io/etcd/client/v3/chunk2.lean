@@ -270,6 +270,7 @@ class maintenance.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"HashKV" maintenance.HashKV.impl
   ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"MoveLeader" maintenance.MoveLeader.impl
   ptr_Status_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"Status" maintenance.Status.impl
+  ptr_save_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"save" maintenance.save.impl
 
 attribute [instance] maintenance.TypeAssumptions.type_repr
   maintenance.TypeAssumptions.underlying
@@ -289,6 +290,7 @@ attribute [instance] maintenance.TypeAssumptions.type_repr
   maintenance.TypeAssumptions.ptr_HashKV_unfold
   maintenance.TypeAssumptions.ptr_MoveLeader_unfold
   maintenance.TypeAssumptions.ptr_Status_unfold
+  maintenance.TypeAssumptions.ptr_save_unfold
 
 class snapshotReadCloser.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying snapshotReadCloser.underlying snapshotReadCloser
