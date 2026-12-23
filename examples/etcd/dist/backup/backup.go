@@ -1,0 +1,118 @@
+// Package backup checks a single voter's snapshot against its offline restore.
+package backup
+
+import (
+	"context"
+	"crypto/sha256"
+	"io"
+	"os"
+	"time"
+
+	bolt "go.etcd.io/bbolt"
+	clientv3 "go.etcd.io/etcd/client/v3"
+	"go.etcd.io/etcd/etcdutl/v3/snapshot"
+	"go.etcd.io/etcd/server/v3/storage/schema"
+	"go.uber.org/zap"
+)
+
+// Run needs a private directory containing only an empty subdirectory out.
+// False means that a call failed and the comparison did not run.
+func Run(addr, dir string) bool {
+	lg := zap.NewNop()
+	m := snapshot.NewV3(lg)
+	src := dir + "/db"
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	_, err := m.Save(ctx, clientv3.Config{Endpoints: []string{addr}, Logger: lg}, src)
+	cancel()
+	if err != nil || !copyImage(src, dir+"/before") {
+		return false
+	}
+	before, ok := history(dir + "/before")
+	if !ok {
+		return false
+	}
+	const peer = "http://127.0.0.1:2381"
+	err = m.Restore(snapshot.RestoreConfig{
+		SnapshotPath: src, OutputDataDir: dir + "/out",
+		Name: "copy", InitialClusterToken: "copy",
+		PeerURLs: []string{peer}, InitialCluster: "copy=" + peer,
+	})
+	if err != nil {
+		return false
+	}
+	after, ok := history(dir + "/out/member/snap/db")
+	if !ok {
+		return false
+	}
+	checkHistory(before, after)
+	return true
+}
+
+// Leave the checksum on the original for Restore. Only the whole-page
+// database image is opened by the checker.
+func copyImage(src, dst string) bool {
+	in, err := os.Open(src)
+	if err != nil {
+		return false
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return false
+	}
+	n, err := io.Copy(out, in)
+	if err != nil || n <= sha256.Size || n%512 != sha256.Size {
+		out.Close()
+		return false
+	}
+	err = out.Truncate(n - sha256.Size)
+	closeErr := out.Close()
+	return err == nil && closeErr == nil
+}
+
+// Membership and consistent index change on restore. Compare the ordered
+// raw MVCC records, including revisions that no longer have a live key.
+type record struct{ revision, value string }
+type bucket struct {
+	present bool
+	rows    []record
+}
+
+func history(path string) (bucket, bool) {
+	db, err := bolt.Open(path, 0400, &bolt.Options{ReadOnly: true})
+	if err != nil {
+		return bucket{}, false
+	}
+	defer db.Close()
+	var result bucket
+	err = db.View(func(tx *bolt.Tx) error {
+		b := tx.Bucket(schema.Key.Name())
+		if b == nil {
+			return nil
+		}
+		result.present = true
+		return b.ForEach(func(k, v []byte) error {
+			if v == nil {
+				panic("nested MVCC bucket")
+			}
+			result.rows = append(result.rows, record{string(k), string(v)})
+			return nil
+		})
+	})
+	return result, err == nil
+}
+
+func checkHistory(a, b bucket) {
+	if a.present != b.present {
+		panic("restore changed MVCC bucket presence")
+	}
+	before, after := a.rows, b.rows
+	if len(before) != len(after) {
+		panic("restore changed MVCC record count")
+	}
+	for i, r := range before {
+		if r.revision != after[i].revision || r.value != after[i].value {
+			panic("restore changed MVCC record")
+		}
+	}
+}
