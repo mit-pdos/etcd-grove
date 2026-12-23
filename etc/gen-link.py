@@ -927,6 +927,8 @@ for _m in ["--apply", "--server"]:
 EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.NewClientLinked"]
 # (#102 item 12, 2026-12-22) `Client.Close` over grpc's `ClientConn.Close`, proved, and a context's `Err()`
 EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.CloseLinked", "Proof.context.Link"]
+# (perennial#759, 2026-12-23) `Duration.String` (`=` callee: the server's Link defines the linked name)
+EXTRA_IMPORTS.setdefault("--cache", []).append("Proof.time.Duration__String")
 # (net-swap, etcd-dist D2, 2026-11-22) `net.Listen`'s proof takes the part `Net/`'s `Listen` spec, its
 # proof over the net extension
 for _m in ["--common", "--cluster3"]:
