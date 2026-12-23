@@ -1,0 +1,27 @@
+import Lean
+/-! Uses.lean ROOT NAMES: for each listed theorem, the theorems whose statements or proofs mention it (compiled files, private part). -/
+open Lean
+partial def walk (d : System.FilePath) (m : Name) (acc : Array (System.FilePath × Name)) : IO (Array (System.FilePath × Name)) := do
+  let mut acc := acc
+  for e in ← d.readDir do
+    if ← e.path.isDir then acc ← walk e.path (m ++ Name.mkSimple e.fileName) acc
+    else if e.fileName.endsWith ".olean" then acc := acc.push (e.path, m ++ Name.mkSimple (e.fileName.dropEnd 6).toString)
+  return acc
+def load (f : System.FilePath) : IO (Array ConstantInfo) := do
+  let extra ← [".server", ".private"].filterMapM fun s => do
+    let p : System.FilePath := System.FilePath.mk (f.toString ++ s)
+    return if ← p.pathExists then some p else none
+  let parts ← readModuleDataParts (#[f] ++ extra.toArray)
+  let some (d, _) := parts.back? | return #[]
+  return d.constants
+def main (args : List String) : IO Unit := do
+  let names := (← IO.FS.lines args[1]!).toList.foldl (fun s l => s.insert l.toName) ({} : NameSet)
+  let ns ← walk args[0]! .anonymous #[]
+  for gi in [0:(ns.size + 199) / 200] do
+    let ts ← (ns.extract (gi*200) ((gi+1)*200)).mapM fun (f, m) => IO.asTask do
+      let mut out := ""
+      for c in ← load f do
+        let used := (c.type.getUsedConstants ++ (c.value? (allowOpaque := true)).elim #[] (·.getUsedConstants)).toList.eraseDups
+        for u in used do if names.contains u then out := out ++ s!"USE {u} {m} {c.name}\n"
+      return out
+    for t in ts do IO.print (← IO.ofExcept t.get)

@@ -1,0 +1,457 @@
+OK CorruptionCheck.alarmHandler_of_registered
+FAIL CorruptionCheck.alarmRun_of_handler 1
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcdserverpb._Maintenance_Alarm_Handler.spec > post > srvInterceptorsOk > Old.srvInterceptorOk (from new)
+OK CorruptionCheck.alarm_served_at
+FAIL CorruptionCheck.defragRun_of_handler 1
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcdserverpb._Maintenance_Defragment_Handler.spec > post > srvInterceptorsOk > Old.srvInterceptorOk (from new)
+OK CorruptionCheck.defrag_served_at
+OK CorruptionCheck.hashKV_served
+OK CorruptionCheck.hashKV_served_at
+OK CorruptionCheck.maintenance_served_at
+FAIL CorruptionCheck.moveLeaderRun_of_handler 1
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcdserverpb._Maintenance_MoveLeader_Handler.spec > post > srvInterceptorsOk > Old.srvInterceptorOk (from new)
+OK CorruptionCheck.moveLeader_served_at
+OK CorruptionCheck.statusMethod_of_handler
+OK CorruptionCheck.statusRun_of_handler
+OK CorruptionCheck.status_served_at
+OK CorruptionCheck.wp_NewMaintenanceServer_hash_handler
+FAIL CorruptionCheck.wp_ServeAt_maintenance 8
+   LEAF no rule: srvInterceptorOk[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via etcdstart.Serve.specAtWith > post > Old.etcdstart.grpcUpMAt (from new)
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdstart.Serve.specAtWith > post > Old.etcdstart.grpcUpMAt (from new) > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via etcdstart.Serve.specAtWith > post > Old.etcdstart.grpcUpMAt (from new) > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via etcdstart.Serve.specAtWith > post > Old.etcdstart.grpcUpMAt (from new) > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdstart.Serve.specAtWith > post > Old.etcdstart.grpcUpMAt (from new) > Old.srvInterceptorNR (from new)
+   LEAF no rule: srvInterceptorNR[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via etcdstart.Serve.specAtWith > post > Old.etcdstart.grpcUpMAt (from new)
+FAIL CorruptionCheck.wp_Server_maintenance 9
+   LEAF new instance: [Perennial.HasExt Perennial.Net.net_interp]
+   LEAF no rule: srvInterceptorOk[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via v3rpc.Server.withMaintenance > v3rpc.Server.specCore > post
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via v3rpc.Server.withMaintenance > v3rpc.Server.specCore > post > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via v3rpc.Server.withMaintenance > v3rpc.Server.specCore > post > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via v3rpc.Server.withMaintenance > v3rpc.Server.specCore > post > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via v3rpc.Server.withMaintenance > v3rpc.Server.specCore > post > Old.srvInterceptorNR (from new)
+   LEAF no rule: srvInterceptorNR[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via v3rpc.Server.withMaintenance > v3rpc.Server.specCore > post
+OK client.client_lessor_isEtcdLease_served
+OK client.client_new_isEtcdLeaseClient_served
+FAIL client.deleteReq_learnerOk 1
+   LEAF no rule (Prop): UPred.instBIBaseUPred.1 iprop(emp)
+OK client.etcd_compactHandlerNR
+OK client.etcd_compactHandlerOk
+OK client.etcd_compactMethodM
+OK client.etcd_compactMethodNRMd
+OK client.etcd_compactMethodOk
+OK client.etcd_compactRunNRM
+OK client.etcd_compactRunNRV
+OK client.etcd_deleteHandlerM
+OK client.etcd_deleteHandlerNR
+FAIL client.etcd_deleteMethodMd 1
+   LEAF response of type ProtoMsg.ty[pbDeleteRangeResponse]: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerOkMd |- new
+FAIL client.etcd_deleteMethodNRMd 1
+   LEAF response of type ProtoMsg.ty[pbDeleteRangeResponse]: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerNRMd |- new
+OK client.etcd_deleteRunNRM
+OK client.etcd_deleteRunNRVW
+OK client.etcd_kvRunOksM
+OK client.etcd_kvRunOksV
+OK client.etcd_kv_lease_served
+OK client.etcd_kv_served
+OK client.etcd_kv_servedM_with
+OK client.etcd_kv_served_with
+OK client.etcd_kv_served_withNR
+OK client.etcd_kv_started
+OK client.etcd_kv_startedNR
+OK client.etcd_kv_started_with
+OK client.etcd_kv_started_withNR
+OK client.etcd_leaseGrantHandlerOk
+OK client.etcd_leaseGrantMethodOk
+OK client.etcd_leaseGrantMethodOkMd
+OK client.etcd_leaseMethodsOk
+OK client.etcd_leaseRevokeHandlerOk
+OK client.etcd_leaseRevokeHandlerOk_of_revoke
+OK client.etcd_leaseRevokeMethodOk
+OK client.etcd_leaseRevokeMethodOkMd
+OK client.etcd_leaseRevokeRun
+OK client.etcd_lease_served
+OK client.etcd_putHandlerM
+OK client.etcd_putHandlerNR
+FAIL client.etcd_putMethodMd 1
+   LEAF response of type ProtoMsg.ty[pbPutResponse]: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerOkMd |- new
+FAIL client.etcd_putMethodNRMd 1
+   LEAF response of type ProtoMsg.ty[pbPutResponse]: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerNRMd |- new
+OK client.etcd_putRunNRM
+OK client.etcd_putRunNRVW
+FAIL client.etcd_quotaHandlerNR_lent 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerNRMd |- new
+FAIL client.etcd_quotaHandlerOwn_lent 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerOwnOk |- new
+FAIL client.etcd_quotaHandlerOwn_lent0 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerOwnOk |- new
+FAIL client.etcd_quotaHandlerPlain_lent 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerOk |- new
+FAIL client.etcd_quotaHandler_lent 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerOkMd |- new
+OK client.etcd_rangeHandlerM
+OK client.etcd_rangeHandlerNR
+FAIL client.etcd_rangeMethodMd 1
+   LEAF response of type ProtoMsg.ty[pbRangeResponse]: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerOkMd |- new
+FAIL client.etcd_rangeMethodNRMd 1
+   LEAF response of type ProtoMsg.ty[pbRangeResponse]: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerNRMd |- new
+OK client.etcd_rangeRunNRM
+OK client.etcd_rangeRunNRV
+OK client.etcd_txnHandlerM
+OK client.etcd_txnHandlerNR
+FAIL client.etcd_txnMethodMd 1
+   LEAF response of type ProtoMsg.ty[pbTxnResponse]: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerOkMd |- new
+FAIL client.etcd_txnMethodNRMd 1
+   LEAF response of type ProtoMsg.ty[pbTxnResponse]: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerNRMd |- new
+OK client.etcd_txnRunNRM
+OK client.etcd_txnRunNRV
+OK client.etcd_txnRunNRVL
+OK client.leaseGrantReq_learnerOk
+OK client.leaseRevokeReq_learnerOk
+FAIL client.putReq_learnerOk 1
+   LEAF no rule (Prop): UPred.instBIBaseUPred.1 iprop(emp)
+FAIL client.quotaKV_promotedHandlerNRMd 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerNRMd |- new
+FAIL client.quotaKV_promotedHandlerOwnNRMd 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerOwnNRMd |- new
+FAIL client.quotaKV_putHandlerNRMd 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerNRMd |- new
+FAIL client.quotaKV_txnHandlerNRMd 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerNRMd |- new
+ERROR client.rangeReq_learnerOk not in the old build after client.rangeReq_learnerOk
+FAIL client.txnReq_learnerOk 1
+   LEAF no rule (Prop): UPred.instBIBaseUPred.1 iprop(emp)
+FAIL client.v3rpc.quotaKVServer.Put.wp_proofNR 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via post > Old.grpcHandlerNRMd |- new
+FAIL client.v3rpc.quotaKVServer.Txn.wp_proofNR 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via post > Old.grpcHandlerNRMd |- new
+OK etcd_cache_served
+OK etcd_dist.Serve_dist.authnPos_law_holds
+OK etcd_dist.Serve_dist.kvNRim_law_of
+OK etcd_dist.Serve_dist.kvWriteC2_law_holds
+OK etcd_dist.Serve_dist.leaseWriteC2_law_holds
+FAIL etcd_dist.Serve_dist.servesOff_law_holds 12
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via etcd_dist.Serve_dist.servesOff.law > hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcd_dist.Serve_dist.servesOff.law > hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via etcd_dist.Serve_dist.servesOff.law > hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcd_dist.Serve_dist.servesOff.law > hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new)
+FAIL etcd_dist.Serve_dist.servesOff_law_holdsP 12
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via etcd_dist.Serve_dist.servesOff.lawP > hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcd_dist.Serve_dist.servesOff.lawP > hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via etcd_dist.Serve_dist.servesOff.lawP > hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcd_dist.Serve_dist.servesOff.lawP > hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new)
+FAIL etcd_dist.Serve_dist.servesOff_maintenance 16
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new)
+   LEAF no rule: srvInterceptorOk[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via hypothesis > Old.etcd_dist.ServesLeaseAt > Old.etcd_dist.ServesLeaseEntries > pre
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.ServesLeaseAt > Old.etcd_dist.ServesLeaseEntries > pre > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.ServesLeaseAt > Old.etcd_dist.ServesLeaseEntries > pre > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+FAIL etcd_dist.Serve_dist.servesOff_registered 20
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new)
+   LEAF no rule: srvInterceptorOk[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via hypothesis > Old.etcd_dist.ServesLeaseAt > Old.etcd_dist.ServesLeaseEntries > pre
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.ServesLeaseAt > Old.etcd_dist.ServesLeaseEntries > pre > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.ServesLeaseAt > Old.etcd_dist.ServesLeaseEntries > pre > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF no rule: srvInterceptorOk[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via post > Old.etcd_dist.registrationAt (from new)
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via post > Old.etcd_dist.registrationAt (from new) > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via post > Old.etcd_dist.registrationAt (from new) > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+FAIL etcd_dist.Serve_dist.servesOff_with 16
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new)
+   LEAF no rule: srvInterceptorOk[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via hypothesis > Old.etcd_dist.ServesLeaseAt > Old.etcd_dist.ServesLeaseEntries > pre
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.ServesLeaseAt > Old.etcd_dist.ServesLeaseEntries > pre > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.ServesLeaseAt > Old.etcd_dist.ServesLeaseEntries > pre > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+OK etcd_dist.Serve_dist.servesOnAt
+OK etcd_dist.Serve_dist.servesOnNC
+FAIL etcd_dist.Serve_dist.specCanonOffNone_of_kvNR 12
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new)
+FAIL etcd_dist.Serve_dist.specOffN_of_kvNR 12
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new)
+FAIL etcd_dist.Serve_dist.specOff_of_kvNR 12
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.Serve_dist.kvNR.law > pre > Old.srvInterceptorNR (from new)
+FAIL etcd_dist.Serve_dist.wp_Serve_maintenance 4
+   LEAF no rule: srvInterceptorOk[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via hypothesis > Old.etcd_dist.ServesLeaseAt > Old.etcd_dist.ServesLeaseEntries > pre
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via hypothesis > Old.etcd_dist.ServesLeaseAt > Old.etcd_dist.ServesLeaseEntries > pre > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via hypothesis > Old.etcd_dist.ServesLeaseAt > Old.etcd_dist.ServesLeaseEntries > pre > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+OK etcd_dist.authAdminRuns_of_conv
+OK etcd_dist.authAdminRuns_of_server
+OK etcd_dist.authKVRuns_of_conv
+OK etcd_dist.authKVRuns_of_server
+OK etcd_dist.authLeaseRuns_of_conv
+OK etcd_dist.authLeaseRuns_of_convP
+OK etcd_dist.authLeaseRuns_of_server
+OK etcd_dist.leaseEnts_active_at
+OK etcd_dist.leaseEnts_served
+OK etcd_dist.leaseEnts_servedP
+OK etcd_dist.localLeaseRuns_of_rd
+OK etcd_dist.localLeaseRuns_of_rdP
+OK etcd_dist.localLeaseRuns_of_server
+FAIL etcd_dist_client.etcdserverpb.wp__Maintenance_Downgrade_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Maintenance_Downgrade_Handler.spec > post > Old.grpcHandlerOkMd |- new
+FAIL etcd_dist_client.etcdserverpb.wp__Maintenance_MoveLeader_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Maintenance_MoveLeader_Handler.spec > post > Old.grpcHandlerOkMd |- new
+FAIL etcd_dist_client.etcdserverpb.wp__Maintenance_Status_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Maintenance_Status_Handler.spec > post > Old.grpcHandlerOkMd |- new
+OK etcdstart.kvWatch_served
+OK etcdstart.kvWatch_served0
+OK etcdstart.kvWatch_servedNR0
+OK etcdstart.kvWatch_served_tbl
+OK etcdstart.kvWatch_served_tbl0
+OK etcdstart.kvWatch_served_tblNR
+OK etcdstart.kvWatch_served_tblNR0
+OK etcdstart.kv_lease_served
+OK etcdstart.kv_lease_served_false
+OK etcdstart.kv_lease_served_go
+OK etcdstart.kv_lease_served_go0
+OK etcdstart.kv_lease_served_watch
+OK etcdstart.kv_served
+OK etcdstart.kv_served0
+OK etcdstart.kv_servedNR
+OK etcdstart.kv_servedNR_go
+OK etcdstart.kv_servedNR_go0
+OK etcdstart.kv_served_go
+OK etcdstart.kv_served_go0
+OK etcdstart.kv_served_tbl
+OK etcdstart.kv_served_tbl0
+OK etcdstart.kv_served_tblNR
+OK etcdstart.kv_served_tblNR0
+OK etcdstart.kv_served_tblNR_go
+OK etcdstart.kv_served_tbl_go
+OK etcdstart.lease_served_on
+FAIL etcdstart.wp_Serve 8
+   LEAF no rule: srvInterceptorOk[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via etcdstart.Serve.spec > post > Old.etcdstart.grpcUpM (from new)
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdstart.Serve.spec > post > Old.etcdstart.grpcUpM (from new) > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via etcdstart.Serve.spec > post > Old.etcdstart.grpcUpM (from new) > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via etcdstart.Serve.spec > post > Old.etcdstart.grpcUpM (from new) > Old.etcdstart.srvUnaryNR (from new) > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdstart.Serve.spec > post > Old.etcdstart.grpcUpM (from new) > Old.etcdstart.srvUnaryNR (from new) > Old.srvInterceptorNR (from new)
+   LEAF no rule: srvInterceptorNR[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via etcdstart.Serve.spec > post > Old.etcdstart.grpcUpM (from new) > Old.etcdstart.srvUnaryNR (from new)
+OK txn.wp_NewLoggableTxnRequest
+FAIL v3rpc.client_port_mediated 9
+   LEAF new instance: [Perennial.HasExt Perennial.Net.net_interp]
+   LEAF no rule: srvInterceptorOk[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via v3rpc.Server.spec > v3rpc.Server.specCore > post
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via v3rpc.Server.spec > v3rpc.Server.specCore > post > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via v3rpc.Server.spec > v3rpc.Server.specCore > post > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via v3rpc.Server.spec > v3rpc.Server.specCore > post > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via v3rpc.Server.spec > v3rpc.Server.specCore > post > Old.srvInterceptorNR (from new)
+   LEAF no rule: srvInterceptorNR[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via v3rpc.Server.spec > v3rpc.Server.specCore > post
+OK v3rpc.etcd_authDisableHandlerOk
+OK v3rpc.etcd_authDisableMethodOk
+OK v3rpc.etcd_authEnableHandlerOk
+OK v3rpc.etcd_authEnableMethodOk
+OK v3rpc.etcd_authStatusHandlerOk
+OK v3rpc.etcd_authStatusMethodOk
+OK v3rpc.etcd_auth_served
+OK v3rpc.etcd_roleAddHandlerOk
+OK v3rpc.etcd_roleAddMethodOk
+OK v3rpc.etcd_roleDeleteHandlerOk
+OK v3rpc.etcd_roleDeleteMethodOk
+OK v3rpc.etcd_roleGetHandlerOk
+OK v3rpc.etcd_roleGetMethodOk
+OK v3rpc.etcd_roleGrantPermissionHandlerOk
+OK v3rpc.etcd_roleGrantPermissionMethodOk
+OK v3rpc.etcd_roleListHandlerOk
+OK v3rpc.etcd_roleListMethodOk
+OK v3rpc.etcd_roleRevokePermissionHandlerOk
+OK v3rpc.etcd_roleRevokePermissionMethodOk
+OK v3rpc.etcd_userAddHandlerOk
+OK v3rpc.etcd_userAddMethodOk
+OK v3rpc.etcd_userChangePasswordHandlerOk
+OK v3rpc.etcd_userChangePasswordMethodOk
+OK v3rpc.etcd_userDeleteHandlerOk
+OK v3rpc.etcd_userDeleteMethodOk
+OK v3rpc.etcd_userGetHandlerOk
+OK v3rpc.etcd_userGetMethodOk
+OK v3rpc.etcd_userGrantRoleHandlerOk
+OK v3rpc.etcd_userGrantRoleMethodOk
+OK v3rpc.etcd_userListHandlerOk
+OK v3rpc.etcd_userListMethodOk
+OK v3rpc.etcd_userRevokeRoleHandlerOk
+OK v3rpc.etcd_userRevokeRoleMethodOk
+FAIL v3rpc.etcdserverpb.wp__Auth_AuthDisable_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_AuthDisable_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_AuthEnable_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_AuthEnable_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_AuthStatus_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_AuthStatus_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_Authenticate_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_Authenticate_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_RoleAdd_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_RoleAdd_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_RoleDelete_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_RoleDelete_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_RoleGet_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_RoleGet_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_RoleGrantPermission_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_RoleGrantPermission_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_RoleList_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_RoleList_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_RoleRevokePermission_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_RoleRevokePermission_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_UserAdd_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_UserAdd_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_UserChangePassword_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_UserChangePassword_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_UserDelete_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_UserDelete_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_UserGet_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_UserGet_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_UserGrantRole_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_UserGrantRole_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_UserList_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_UserList_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Auth_UserRevokeRole_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Auth_UserRevokeRole_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__KV_Compact_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._KV_Compact_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__KV_DeleteRange_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._KV_DeleteRange_Handler.spec > post > Old.grpcHandlerOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__KV_Put_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._KV_Put_Handler.spec > post > Old.grpcHandlerOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__KV_Range_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._KV_Range_Handler.spec > post > Old.grpcHandlerOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__KV_Txn_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._KV_Txn_Handler.spec > post > Old.grpcHandlerOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Lease_LeaseGrant_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Lease_LeaseGrant_Handler.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Lease_LeaseLeases_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Lease_LeaseLeases_Handler.spec > post > Old.grpcHandlerOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Lease_LeaseRevoke_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Lease_LeaseRevoke_Handler.spec > post > Old.grpcHandlerOkMd |- new
+FAIL v3rpc.etcdserverpb.wp__Lease_LeaseTimeToLive_Handler 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via etcdserverpb._Lease_LeaseTimeToLive_Handler.spec > post > Old.grpcHandlerOkMd |- new
+FAIL v3rpc.grpcHandlerOwnOkMd_frame 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.grpcHandlerOwnOkMd_spec_mono 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via pre > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.grpc_prometheus.ServerMetrics.wp_UnaryServerInterceptor 2
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec > post > Old.srvInterceptorOk (from new)
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec > post > Old.srvInterceptorNR (from new)
+FAIL v3rpc.quotaKVServer.wp_Put 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via v3rpc.quotaKVServer.Put.spec > post > Old.grpcHandlerOkMd |- new
+FAIL v3rpc.quotaKVServer.wp_Txn 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via v3rpc.quotaKVServer.Txn.spec > post > Old.grpcHandlerOkMd |- new
+FAIL v3rpc.quotaLeaseServer.wp_LeaseGrant 1
+   LEAF response of type ProtoMsg.ty: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via v3rpc.quotaLeaseServer.LeaseGrant.spec > post > Old.grpcHandlerOwnOkMd |- new
+FAIL v3rpc.wp_Server 9
+   LEAF new instance: [Perennial.HasExt Perennial.Net.net_interp]
+   LEAF no rule: srvInterceptorOk[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via v3rpc.Server.spec > v3rpc.Server.specCore > post
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via v3rpc.Server.spec > v3rpc.Server.specCore > post > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via v3rpc.Server.spec > v3rpc.Server.specCore > post > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via v3rpc.Server.spec > v3rpc.Server.specCore > post > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via v3rpc.Server.spec > v3rpc.Server.specCore > post > Old.srvInterceptorNR (from new)
+   LEAF no rule: srvInterceptorNR[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via v3rpc.Server.spec > v3rpc.Server.specCore > post
+FAIL v3rpc.wp_Server_withMaintenance 9
+   LEAF new instance: [Perennial.HasExt Perennial.Net.net_interp]
+   LEAF no rule: srvInterceptorOk[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via v3rpc.Server.withMaintenance > v3rpc.Server.specCore > post
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via v3rpc.Server.withMaintenance > v3rpc.Server.specCore > post > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via v3rpc.Server.withMaintenance > v3rpc.Server.specCore > post > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via v3rpc.Server.withMaintenance > v3rpc.Server.specCore > post > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via v3rpc.Server.withMaintenance > v3rpc.Server.specCore > post > Old.srvInterceptorNR (from new)
+   LEAF no rule: srvInterceptorNR[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via v3rpc.Server.withMaintenance > v3rpc.Server.specCore > post
+FAIL v3rpc.wp_isRPCSupportedForLearner 1
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via v3rpc.isRPCSupportedForLearner.spec > post > Old.v3rpc.learnerReqOk |- new
+FAIL v3rpc.wp_logUnaryRequestStats 5
+   LEAF new instance: [Perennial.HasExt Perennial.Net.net_interp]
+   LEAF new instance: [Perennial.ExtSemantics Perennial.clockExt]
+   LEAF new instance: [Perennial.ClockSemOk sorryAx]
+   LEAF new instance: [Perennial.HasExt Perennial.clock_interp]
+   LEAF no rule: peer.peerCtxOk |- Iris.BI.BIBase.sep[peer.peerCtxOk]  via v3rpc.logUnaryRequestStats.spec > post
+FAIL v3rpc.wp_newLogUnaryInterceptor 3
+   LEAF new instance: [Perennial.HasExt Perennial.Net.net_interp]
+   LEAF no rule: srvInterceptorOk[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via v3rpc.newLogUnaryInterceptor.spec > post
+   LEAF no rule: srvInterceptorNR[srvLgReader,v3rpc.learnerReqOk] |- Iris.BI.BIBase.intuitionistically  via v3rpc.newLogUnaryInterceptor.spec > post
+FAIL v3rpc.wp_newUnaryInterceptor 4
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via v3rpc.newUnaryInterceptor.spec > post > Old.srvInterceptorOk (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via v3rpc.newUnaryInterceptor.spec > post > Old.srvInterceptorOk (from new)
+   LEAF no rule: Iris.BI.BIBase.forall |- Iris.BI.BIBase.sep[kvReqLogOk]  via v3rpc.newUnaryInterceptor.spec > post > Old.srvInterceptorNR (from new) > Old.v3rpc.learnerReqOk |- new
+   LEAF response of an unknown type: Perennial.go_etcd_io.etcd.cache.v3.srvErrOk |- srvOutOk  via v3rpc.newUnaryInterceptor.spec > post > Old.srvInterceptorNR (from new)
+SUMMARY ok 140 of 220; old definitions 75
+OLDDEF copied etcdserverpb._Auth_RoleList_Handler.spec
+OLDDEF copied etcdserverpb._Auth_AuthEnable_Handler.spec
+OLDDEF changed etcd_dist.ServesLeaseEntries
+OLDDEF copied etcdserverpb._KV_Txn_Handler.spec
+OLDDEF copied etcdstart.Serve.specAtWith
+OLDDEF copied etcdserverpb._Auth_RoleGet_Handler.spec
+OLDDEF copied etcdserverpb._KV_Range_Handler.spec
+OLDDEF changed v3rpc.learnerReqOk
+OLDDEF copied etcdserverpb._Auth_UserList_Handler.spec
+OLDDEF copied etcdserverpb._Auth_RoleAdd_Handler.spec
+OLDDEF changed etcdstart.grpcUpMAt
+OLDDEF copied etcdserverpb._Maintenance_Downgrade_Handler.spec
+OLDDEF copied etcdserverpb._KV_Compact_Handler.spec
+OLDDEF copied etcdserverpb._Auth_RoleDelete_Handler.spec
+OLDDEF copied etcdserverpb._KV_DeleteRange_Handler.spec
+OLDDEF changed grpcHandlerNRMd
+OLDDEF copied etcdserverpb._Auth_Authenticate_Handler.spec
+OLDDEF copied etcdserverpb._Auth_AuthDisable_Handler.spec
+OLDDEF changed v3rpc.newUnaryInterceptor.spec
+OLDDEF changed etcd_dist.Serve_dist.kvNRim.law
+OLDDEF copied etcdserverpb._Lease_LeaseGrant_Handler.spec
+OLDDEF changed etcdstart.grpcUpM
+OLDDEF changed etcd_dist.Serve_dist.leaseWriteC2.law
+OLDDEF changed v3rpc.quotaKVServer.Txn.spec
+OLDDEF copied etcdserverpb._Maintenance_Status_Handler.spec
+OLDDEF copied etcdserverpb._Maintenance_Defragment_Handler.spec
+OLDDEF copied v3rpc.Server.spec
+OLDDEF copied etcdserverpb._Auth_RoleGrantPermission_Handler.spec
+OLDDEF changed etcd_dist.Serve_dist.kvWriteC2.law
+OLDDEF copied etcd_dist.Serve_dist.authnPos.law
+OLDDEF copied etcdstart.Serve.spec
+OLDDEF changed v3rpc.newLogUnaryInterceptor.spec
+OLDDEF copied etcdserverpb._Auth_AuthStatus_Handler.spec
+OLDDEF copied etcdserverpb._Maintenance_MoveLeader_Handler.spec
+OLDDEF copied srvInterceptorsOk
+OLDDEF copied etcd_dist.ServesLeaseAt
+OLDDEF changed srvInterceptorNR
+OLDDEF copied etcdserverpb._KV_Put_Handler.spec
+OLDDEF copied grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec
+OLDDEF changed v3rpc.quotaLeaseServer.LeaseGrant.spec
+OLDDEF copied etcdserverpb._Auth_UserDelete_Handler.spec
+OLDDEF copied etcdserverpb._Lease_LeaseRevoke_Handler.spec
+OLDDEF copied etcdserverpb._Auth_UserChangePassword_Handler.spec
+OLDDEF copied etcdserverpb._Auth_RoleRevokePermission_Handler.spec
+OLDDEF changed etcdstart.srvUnaryNR
+OLDDEF copied v3rpc.Server.withMaintenance
+OLDDEF copied etcdserverpb._Auth_UserAdd_Handler.spec
+OLDDEF changed srvInterceptorOk
+OLDDEF copied CorruptionCheck.defragHandler
+OLDDEF copied srvInterceptorsNR
+OLDDEF changed v3rpc.isRPCSupportedForLearner.spec
+OLDDEF changed v3rpc.quotaKVServer.Put.spec
+OLDDEF copied etcdserverpb._Auth_UserGrantRole_Handler.spec
+OLDDEF changed etcd_dist.registrationAt
+OLDDEF changed grpcHandlerOk
+OLDDEF changed etcd_dist.Serve_dist.kvNR.law
+OLDDEF changed etcdstart.grpcUp
+OLDDEF changed grpcHandlerOwnOk
+OLDDEF copied CorruptionCheck.hashHandler
+OLDDEF copied etcdserverpb._Lease_LeaseTimeToLive_Handler.spec
+OLDDEF copied CorruptionCheck.alarmHandler
+OLDDEF copied etcdserverpb._Auth_UserRevokeRole_Handler.spec
+OLDDEF copied etcd_dist.Serve_dist.servesOff.lawP
+OLDDEF copied etcdserverpb._Maintenance_Alarm_Handler.spec
+OLDDEF changed NewLoggableTxnRequest.spec
+OLDDEF copied etcdserverpb._Auth_UserGet_Handler.spec
+OLDDEF copied CorruptionCheck.statusHandler
+OLDDEF copied etcdserverpb._Lease_LeaseLeases_Handler.spec
+OLDDEF changed grpcHandlerOwnOkMd
+OLDDEF changed v3rpc.Server.specCore
+OLDDEF changed grpcHandlerOwnNRMd
+OLDDEF changed grpcHandlerOkMd
+OLDDEF copied etcd_dist.Serve_dist.servesOff.law
+OLDDEF changed v3rpc.logUnaryRequestStats.spec
+OLDDEF copied CorruptionCheck.moveLeaderHandler

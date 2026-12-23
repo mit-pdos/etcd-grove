@@ -1,0 +1,481 @@
+import Lean
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnKVLawsLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintAlarmDispatchLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintAlarmRPCLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintDefragDispatchLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintHashDispatchLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMoveLeaderDispatchLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintRegisteredLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintServedLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintServiceCallsLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintServiceLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusDispatchLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistOffLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeKvNRLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOffLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOnNCLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.downgrade.Results
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.moveleader.Results
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.status.Results
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.AuthRegistrationLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.AuthServeAdminLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.AuthServeKVLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.AuthServeLeaseLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseServeAtLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
+import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLeaseLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLeaseOnLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WatchServedLinked
+import Proof.go_etcd_io.etcd.cache.v3.Results
+import Proof.go_etcd_io.etcd.client.v3.KvNRCompactLinked
+import Proof.go_etcd_io.etcd.client.v3.KvNRDeleteLinked
+import Proof.go_etcd_io.etcd.client.v3.KvNRPutLinked
+import Proof.go_etcd_io.etcd.client.v3.KvNRRangeLinked
+import Proof.go_etcd_io.etcd.client.v3.KvNRTxnLinked
+import Proof.go_etcd_io.etcd.client.v3.KvStartedNRLinked
+import Proof.go_etcd_io.etcd.client.v3.Results
+import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthQueryLinked
+import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Link
+import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results
+import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Link
+/-! OldNew: for every listed theorem, derive the statement it had in another build (OLDROOT) from the theorem of this build,
+kernel-checked. The old statement and the old bodies of the changed definitions are read from OLDROOT's compiled files; a definition
+between the theorem and a changed one is copied over the old bodies. Only the translated packages (`Perennial.go_*`, ...) are this
+build's on both sides. What cannot be derived is printed as LEAF: the entailment that fails and the definitions it was reached through.
+With OLDNEW_NONKV, a statement about any response type `Rep` is derived for `¬ kvRespTy Rep.ty`.
+Usage: `lake env lean .lake/x/OldNew.lean` with OLDNEW_ROOT, OLDNEW_CHANGED (the changed definitions), OLDNEW_TARGETS (module, theorem). -/
+open Lean Meta Elab Command
+set_option maxHeartbeats 0
+set_option maxRecDepth 100000
+
+def lst (n : Name) : String := match n with | .str _ s => s | _ => ""
+
+structure St where
+  old : NameMap Name := {}
+  no : NameSet := {}
+  cache : Std.HashMap Name (Std.HashMap Name ConstantInfo) := {}
+  leaves : Array String := #[]
+  path : List String := []
+  extra : Array String := #[]
+abbrev M := StateRefT St MetaM
+
+def loadOld (root : String) (m : Name) : IO (Std.HashMap Name ConstantInfo) := do
+  let f := System.FilePath.mk root / System.FilePath.mk ((m.toString (escape := false)).replace "." "/" ++ ".olean")
+  let mut f := f
+  unless ← f.pathExists do
+    f := (m.components.foldl (fun p c => p / (c.toString (escape := false))) (System.FilePath.mk root)).addExtension "olean"
+  unless ← f.pathExists do return {}
+  let extra ← [".server", ".private"].filterMapM fun s => do
+    let p : System.FilePath := System.FilePath.mk (f.toString ++ s)
+    return if ← p.pathExists then some p else none
+  let parts ← readModuleDataParts (#[f] ++ extra.toArray)
+  let some (d, _) := parts.back? | return {}
+  return d.constants.foldl (fun s c => s.insert c.name c) {}
+
+def oldInfo (root : String) (c : Name) : M (Option ConstantInfo) := do
+  let env ← getEnv
+  let some i := env.getModuleIdxFor? c | return none
+  let m := env.header.moduleNames[i.toNat]!
+  unless (← get).cache.contains m do
+    let t ← loadOld root m
+    modify fun s => { s with cache := s.cache.insert m t }
+  return ((← get).cache[m]!)[c]?
+
+def ours (n : Name) : Bool := (`Perennial.EtcdGrove).isPrefixOf n
+
+partial def reaches (changed : NameSet) (c : Name) : M Bool := do
+  if changed.contains c then return true
+  unless ours c do return false
+  let s ← get
+  if s.old.contains c then return true
+  if s.no.contains c then return false
+  let some (.defnInfo d) := (← getEnv).find? c | return false
+  modify fun s => { s with no := s.no.insert c }
+  for x in d.value.getUsedConstants do
+    if ← reaches changed x then
+      modify fun s => { s with no := s.no.erase c }
+      return true
+  return false
+
+mutual
+partial def mapE (root : String) (changed : NameSet) (e : Expr) : M Expr := do
+  let mut m0 : NameMap Name := {}
+  for x in e.getUsedConstants do
+    if ← reaches changed x then
+      if let some o ← oldOf root changed x then m0 := m0.insert x o
+  let m := m0
+  return e.replace fun | .const n ls => (m.find? n).map (.const · ls) | _ => none
+partial def oldOf (root : String) (changed : NameSet) (c : Name) : M (Option Name) := do
+  if let some o := (← get).old.find? c then return some o
+  if (← getEnv).contains (`Old ++ c) then
+    modify fun s => { s with old := s.old.insert c (`Old ++ c) }
+    return some (`Old ++ c)
+  let some i ← oldInfo root c | throwError "no old {c}"
+  let .defnInfo d := i | return none
+  let o := `Old ++ c
+  let t ← mapE root changed d.type
+  let v ← mapE root changed d.value
+  addDecl <| .defnDecl { d with name := o, type := t, value := v, all := [o] }
+  modify fun s => { s with old := s.old.insert c o }
+  return some o
+end
+
+def hd (e : Expr) : Name := match e.getAppFn with | .const n _ => n | _ => .anonymous
+def isOld (n : Name) : Bool := (`Old).isPrefixOf n
+def hasOld (e : Expr) : Bool := e.getUsedConstants.any isOld
+
+def nm (n : Name) : String := ((n.toString (escape := false)).replace "Perennial.EtcdGrove." "")
+def short (e : Expr) : MetaM String := do
+  let e := e.headBeta
+  let args ← e.getAppArgs.toList.filterMapM fun a => do
+    let h := hd a
+    return if h.isAnonymous then none else if ours h || isOld h then some (nm h) else none
+  return nm (hd e) ++ (if args.isEmpty then "" else "[" ++ ",".intercalate args ++ "]")
+
+def leaf (g : MVarId) (why : String) : M Unit := do
+  let t ← instantiateMVars (← g.getType)
+  let s ← match t.getAppFn.constName?.map lst with
+    | some "Entails" => pure s!"{← short t.appFn!.appArg!} |- {← short t.appArg!}"
+    | _ => pure s!"{(toString (← ppExpr t)).take 160}"
+  let p := (← get).path
+  modify fun st => { st with leaves := st.leaves.push s!"{why}: {s}  via {" > ".intercalate p.reverse}" }
+  g.admit
+
+def under {α} (n : String) (k : M α) : M α := do
+  let p := (← get).path
+  modify fun s => { s with path := n :: p }
+  let r ← k
+  modify fun s => { s with path := p }
+  return r
+
+/-- Lemma `n` applied reducibly; the new goals. -/
+def app (g : MVarId) (n : Name) : MetaM (List MVarId) := g.withContext do
+  let c ← mkConstWithFreshMVarLevels n
+  withReducible <| g.apply c { synthAssignedInstances := false, newGoals := .nonDependentOnly }
+
+def att {α} (x : MetaM α) : MetaM (Option α) := observing? x
+
+def setEnt (t A B : Expr) : Expr := mkApp2 t.appFn!.appFn! A B
+
+def tryRfl (g : MVarId) (t : Expr) : M Bool := do
+  let s ← (Meta.saveState : MetaM _)
+  let r : MetaM Bool := tryCatchRuntimeEx (do
+      let ok ← withCurrHeartbeats <| withTheReader Core.Context (fun c => { c with maxHeartbeats := 40000 * 1000 }) <| isDefEq t.appFn!.appArg! t.appArg!
+      if ok then
+        let [] ← app g ``Iris.BI.BIBase.Entails.rfl | throwError "rfl"
+        return true
+      return false) (fun _ => return false)
+  if ← r then return true
+  (s.restore : MetaM Unit); return false
+
+partial def ent (g0 : MVarId) (sepTry : Bool := true) : M Unit := g0.withContext do
+  let t ← instantiateMVars (← g0.getType)
+  let A := t.appFn!.appArg!.headBeta
+  let B := t.appArg!.headBeta
+  let g ← g0.change (setEnt t A B)
+  let t := setEnt t A B
+  if A == B then
+    g.assign (← mkAppOptM ``Iris.BI.BIBase.Entails.rfl #[none, none, A]); return
+  let a := hd A; let b := hd B
+  let la := lst a; let lb := lst b
+  let all (gs : List MVarId) : M Unit := gs.forM fun g => ent g
+  let intros (gs : List MVarId) : M Unit := gs.forM fun g => do let (_, g) ← g.intros; ent g
+  if a == b && !isOld a then
+    match la with
+    | "sep" => all (← app g ``Iris.BI.sep_mono); return
+    | "and" => all (← app g ``Iris.BI.and_mono); return
+    | "or" => all (← app g ``Iris.BI.or_mono); return
+    | "wand" => all (← app g ``Iris.BI.wand_mono); return
+    | "imp" => all (← app g ``Iris.BI.imp_mono); return
+    | "later" => all (← app g ``Iris.BI.later_mono); return
+    | "intuitionistically" => all (← app g ``Iris.BI.intuitionistically_mono); return
+    | "forall" => 
+      if ← withReducible (isDefEq A.appArg!.bindingDomain! B.appArg!.bindingDomain!) then
+        intros (← app g ``Iris.BI.forall_mono); return
+      leaf g "forall over different types"; return
+    | "exists" =>
+      if ← withReducible (isDefEq A.appArg!.bindingDomain! B.appArg!.bindingDomain!) then
+        intros (← app g ``Iris.BI.exists_mono); return
+      leaf g "exists over different types"; return
+    | "wp" => 
+      match ← att (app g ``Iris.wp_mono) with
+      | some gs => intros gs; return
+      | none => pure ()
+    | "bupd" => all (← app g ``Iris.bupd_mono); return
+    | "fupd" => all (← app g ``Iris.fupd_mono); return
+    | "bigOpL" => 
+      match ← att (app g ``Iris.BI.BigSepL.bigSepL_mono) with
+      | some gs => intros gs; return
+      | none => pure ()
+    | _ => pure ()
+  -- the response of a handler
+  if la == "srvOutOk" && lb == "srvErrOk" then
+    let [] ← app g ``Perennial.EtcdGrove.srvOutOk_err | leaf g "srvOutOk"; return
+    return
+  if la == "txnRequestIs" && lb == "txnRequestIs0" then
+    let [] ← app g ``Perennial.EtcdGrove.txn.txnRequestIs_weak | leaf g "txnRequestIs"; return
+    return
+  if la == "srvErrOk" && lb == "srvOutOk" then
+    let s ← (Meta.saveState : MetaM _)
+    match ← att (app g ``Perennial.EtcdGrove.srvOutOk_other) with
+    | some [h] =>
+      let ty ← instantiateMVars (← h.getType)      -- ¬ kvRespTy T
+      let T := ty.appArg!.appArg!
+      if ← h.assumptionCore then return
+      let mut T' ← whnfD T
+      for _ in [0:5] do
+        unless lst (hd T') == "Named" do
+          if let some x ← delta? T' then T' := x.headBeta
+      let ok ← try
+          let h ← h.change (mkApp ty.appFn! (mkApp ty.appArg!.appFn! T')) (checkDefEq := false)
+          let (gs, _) ← Elab.runTactic h (← `(tactic| (unfold Perennial.EtcdGrove.kvRespTy; simp [Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty, Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty, Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty, Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty])))
+          pure gs.isEmpty
+        catch _ => pure false
+      if ok then return
+      (s.restore : MetaM Unit); leaf g s!"response of type {← short T}"; return
+    | _ => (s.restore : MetaM Unit); leaf g "response of an unknown type"; return
+  -- a promise for every request gives one for `Q'`
+  if la == "intuitionistically" && !isOld b && b != a then
+    let X := A.appArg!
+    if lst (hd X) == "forall" then
+      let F := X.appArg!
+      if F.isLambda && hd F.bindingBody! == (`Old ++ b) then
+        let q ← mkFreshExprMVar F.bindingDomain!
+        let mid := (F.beta #[q])
+        let g1 ← mkFreshExprSyntheticOpaqueMVar (setEnt t A X)
+        let g2 ← mkFreshExprSyntheticOpaqueMVar (setEnt t X mid)
+        let g3 ← mkFreshExprSyntheticOpaqueMVar (setEnt t mid B)
+        q.mvarId!.assign B.appArg!
+        g.assign (← mkAppM ``Iris.BI.BIBase.Entails.trans #[← mkAppM ``Iris.BI.BIBase.Entails.trans #[g1, g2], g3])
+        let [] ← app g1.mvarId! ``Iris.BI.intuitionistically_elim | leaf g "elim"
+        g2.mvarId!.assign (← mkAppOptM ``Iris.BI.forall_elim #[none, none, none, F, B.appArg!])
+        ent g3.mvarId!; return
+  if la == "sep" && lb != "sep" && sepTry then
+    let s ← (Meta.saveState : MetaM _); let st ← get
+    let X := A.appFn!.appArg!
+    let gm ← mkFreshExprSyntheticOpaqueMVar (setEnt t X B)
+    let n0 := (← get).leaves.size
+    ent gm.mvarId!
+    if (← get).leaves.size.beq n0 then
+      let gl ← mkFreshExprSyntheticOpaqueMVar (setEnt t A X)
+      g.assign (← mkAppM ``Iris.BI.BIBase.Entails.trans #[gl, gm])
+      let [] ← app gl.mvarId! ``Iris.BI.sep_elim_left | leaf g "sep_elim_left"
+      return
+    (s.restore : MetaM Unit); set st
+    leaf g "missing conjunct"; return
+  -- a chain of interceptors, by induction on the list (`chainOk`, `chainNR` below)
+  if ["srvInterceptorsOk", "srvInterceptorsNR"].contains la then
+    let n := (if la == "srvInterceptorsOk" then `chainOk else `chainNR) ++ (if isOld a then `fromOld else `fromNew)
+    match ← att (app g n) with
+    | some gs => under (nm a) (intros gs); return
+    | none => pure ()
+  -- a changed definition: compare the bodies
+  if isOld a || isOld b then
+    let must (e : Expr) : Bool := or (isOld (hd e)) (or (Name.beq (`Old ++ hd e) a) (Name.beq (`Old ++ hd e) b))
+    let u (e : Expr) : MetaM (Option Expr) := do
+      if must e then
+        let r ← delta? e
+        return r.map (fun x => x.headBeta)
+      else return some e
+    let some A' ← u A | leaf g "unfold"; return
+    let some B' ← u B | leaf g "unfold"; return
+    unless A' == A && B' == B do
+      let g ← g.change (setEnt t A' B') (checkDefEq := false)
+      under (nm (if isOld a then a else b) ++ (if isOld a then " |- new" else " (from new)")) (ent g); return
+  if ← tryRfl g t then return
+  leaf g "no rule"
+
+/-- The statement for the response types that no interceptor reads: `¬ kvRespTy Rep.ty` after the binder `Rep`. -/
+partial def nonKV (e : Expr) (xs : Array Expr := #[]) : MetaM (Option Expr) := do
+  match e.headBeta with
+  | .forallE n d b bi =>
+    withLocalDecl n bi (d.instantiateRev xs) fun x => do
+      let xs := xs.push x
+      if n.eraseMacroScopes == `Rep then
+        let t ← mkAppM ``Perennial.EtcdGrove.kvRespTy #[← mkAppM ``Perennial.EtcdGrove.ProtoMsg.ty #[x]]
+        let r ← mkArrow (mkNot t) (b.instantiateRev xs)
+        return some (← mkForallFVars #[x] r)
+      let some r ← nonKV b xs | return none
+      return some (← mkForallFVars #[x] r)
+  | e =>
+    let e := e.instantiateRev xs
+    match ← delta? e with
+    | some e' => nonKV e'
+    | none => return none
+
+partial def prove (h : Expr) (g : MVarId) : M Unit := g.withContext do
+  let tn := (← instantiateMVars (← inferType h)).headBeta
+  let to := (← instantiateMVars (← g.getType)).headBeta
+  if tn == to then g.assign h; return
+  let sameInst (x y : Expr) : MetaM Bool := withReducible (isDefEq x y)
+  if let .forallE _ d2 _ _ := to then
+    if d2.isAppOfArity ``Not 1 then
+      if lst (hd d2.appArg!) == "kvRespTy" then
+        let new := match tn with | .forallE _ dn _ _ => dn != d2 | _ => true
+        if new then
+          let (_, g) ← g.intro1P
+          prove h g; return
+  match tn, to with
+  | .forallE _ dn bn bi, .forallE _ d2 _ _ =>
+    if ← sameInst dn d2 then
+      let (x, g) ← g.intro1P
+      g.withContext <| prove (.app h (.fvar x)) g
+    else if bi.isInstImplicit then
+      let m ← mkFreshExprSyntheticOpaqueMVar dn
+      modify fun s => { s with extra := s.extra.push s!"[{nm (hd dn)} {nm (hd dn.appArg!)}]" }
+      match ← att (synthInstance dn) with
+      | some i => m.mvarId!.assign i
+      | none => modify (fun s => { s with leaves := s.leaves.push s!"new instance: [{nm (hd dn)} {nm (hd dn.appArg!)}]" }); m.mvarId!.admit
+      prove (.app h m) g
+    else if ← isProp dn then
+      let (x, g) ← g.intro1P
+      g.withContext do
+        let m ← mkFreshExprSyntheticOpaqueMVar dn
+        let ds ← d2 |> inferType
+        if ds.isProp then
+          under "hypothesis" (prove (.fvar x) m.mvarId!)
+          prove (.app h m) g
+        else leaf g "binder"
+    else leaf g s!"binder {(toString (← ppExpr dn)).take 60}"; let _ := bn
+  | .forallE _ dn _ bi, _ =>
+    if bi.isInstImplicit then
+      let m ← mkFreshExprSyntheticOpaqueMVar dn
+      modify (fun s => { s with leaves := s.leaves.push s!"new instance: [{nm (hd dn)} {nm (hd dn.appArg!)}]" }); m.mvarId!.admit
+      prove (.app h m) g
+    else unf tn to
+  | _, _ => 
+    let a := hd tn; let b := hd to
+    if a == b && lst a == "Entails" then
+      let Po := to.appFn!.appArg!; let Qo := to.appArg!
+      let Pn := tn.appFn!.appArg!; let Qn := tn.appArg!
+      let g1 ← mkFreshExprSyntheticOpaqueMVar (setEnt to Po Pn)
+      let g2 ← mkFreshExprSyntheticOpaqueMVar (setEnt to Qn Qo)
+      g.assign (← mkAppM ``Iris.BI.BIBase.Entails.trans #[← mkAppM ``Iris.BI.BIBase.Entails.trans #[g1, h], g2])
+      under "pre" (ent g1.mvarId!); under "post" (ent g2.mvarId!)
+    else if a == b && lst a == "EmpValid" then
+      let g2 ← mkFreshExprSyntheticOpaqueMVar (mkApp2 (← mkAppOptM ``Iris.BI.BIBase.Entails #[tn.getAppArgs[0]!, none]) tn.appArg! to.appArg!)
+      g.assign (← mkAppM ``Iris.BI.BIBase.Entails.trans #[h, g2])
+      under "post" (ent g2.mvarId!)
+    else if a == ``And && b == ``And then
+      let g1 ← mkFreshExprSyntheticOpaqueMVar to.appFn!.appArg!
+      let g2 ← mkFreshExprSyntheticOpaqueMVar to.appArg!
+      g.assign (← mkAppM ``And.intro #[g1, g2])
+      prove (← mkAppM ``And.left #[h]) g1.mvarId!
+      prove (← mkAppM ``And.right #[h]) g2.mvarId!
+    else if a == ``Exists && b == ``Exists then
+      let (#[⟨x, hx⟩], _) := (← att (do
+          let g' ← g.assert `hn tn h
+          let (f, g') ← g'.intro1P
+          let r ← g'.cases f
+          pure (r.map (fun s => (s.fields[0]!.fvarId!, s.fields[1]!.fvarId!)), r.map (·.mvarId)))).getD (#[], #[]) | leaf g "exists"
+      let _ := (x, hx); leaf g "exists"
+    else unf tn to
+where unf (tn to : Expr) : M Unit := do
+    let a := hd tn; let b := hd to
+    let s ← (Meta.saveState : MetaM _)
+    match ← delta? tn, ← delta? to with
+    | some x, some y =>
+      if or (Name.beq a (`Old ++ b)) (or (Name.beq b (`Old ++ a)) (Name.beq a b)) then
+        let g ← g.change y.headBeta (checkDefEq := false)
+        g.withContext do under (nm a) (prove (← mkExpectedTypeHint h x.headBeta) g)
+      else leaf g "different heads"
+    | some x, none => g.withContext do under (nm a) (prove (← mkExpectedTypeHint h x.headBeta) g)
+    | none, some y => let g ← g.change y.headBeta (checkDefEq := false); under (nm b) (prove h g)
+    | _, _ => (s.restore : MetaM Unit); if ← isDefEq tn to then g.assign h else leaf g "no rule (Prop)"
+
+elab "#old " n:ident : command => liftTermElabM do
+  let some root ← IO.getEnv "OLDNEW_ROOT" | throwError "root"
+  let some cf ← IO.getEnv "OLDNEW_CHANGED" | throwError "changed"
+  let changed : NameSet := ((← IO.FS.lines cf).toList.filter (· ≠ "")).foldl (fun s l => s.insert l.toName) {}
+  let _ ← (oldOf root changed n.getId).run {}
+
+#old Perennial.EtcdGrove.srvInterceptorsOk
+#old Perennial.EtcdGrove.srvInterceptorsNR
+
+section chain
+open Iris Iris.BI Perennial Perennial.EtcdGrove
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+theorem chainOk.fromOld (Q Q' : GoInterface → IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))
+    (h : ∀ ic R, Old.Perennial.EtcdGrove.srvInterceptorOk (GF := GF) ic R Q ⊢ Perennial.EtcdGrove.srvInterceptorOk (GF := GF) ic R Q') :
+    Old.Perennial.EtcdGrove.srvInterceptorsOk (GF := GF) Q ics Rs ⊢ Perennial.EtcdGrove.srvInterceptorsOk (GF := GF) Q' ics Rs := by
+  induction ics generalizing Rs with
+  | nil => cases Rs <;> exact .rfl
+  | cons ic ics ih => 
+    cases Rs with
+    | nil => exact .rfl
+    | cons R Rs => exact sep_mono (h ic R) (ih Rs)
+theorem chainOk.fromNew (Q Q' : GoInterface → IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))
+    (h : ∀ ic R, Perennial.EtcdGrove.srvInterceptorOk (GF := GF) ic R Q ⊢ Old.Perennial.EtcdGrove.srvInterceptorOk (GF := GF) ic R Q') :
+    Perennial.EtcdGrove.srvInterceptorsOk (GF := GF) Q ics Rs ⊢ Old.Perennial.EtcdGrove.srvInterceptorsOk (GF := GF) Q' ics Rs := by
+  induction ics generalizing Rs with
+  | nil => cases Rs <;> exact .rfl
+  | cons ic ics ih => 
+    cases Rs with
+    | nil => exact .rfl
+    | cons R Rs => exact sep_mono (h ic R) (ih Rs)
+theorem chainNR.fromOld (Q Q' : GoInterface → IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))
+    (h : ∀ ic R, Old.Perennial.EtcdGrove.srvInterceptorNR (GF := GF) ic R Q ⊢ Perennial.EtcdGrove.srvInterceptorNR (GF := GF) ic R Q') :
+    Old.Perennial.EtcdGrove.srvInterceptorsNR (GF := GF) Q ics Rs ⊢ Perennial.EtcdGrove.srvInterceptorsNR (GF := GF) Q' ics Rs := by
+  induction ics generalizing Rs with
+  | nil => cases Rs <;> exact .rfl
+  | cons ic ics ih => 
+    cases Rs with
+    | nil => exact .rfl
+    | cons R Rs => exact sep_mono (h ic R) (ih Rs)
+theorem chainNR.fromNew (Q Q' : GoInterface → IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))
+    (h : ∀ ic R, Perennial.EtcdGrove.srvInterceptorNR (GF := GF) ic R Q ⊢ Old.Perennial.EtcdGrove.srvInterceptorNR (GF := GF) ic R Q') :
+    Perennial.EtcdGrove.srvInterceptorsNR (GF := GF) Q ics Rs ⊢ Old.Perennial.EtcdGrove.srvInterceptorsNR (GF := GF) Q' ics Rs := by
+  induction ics generalizing Rs with
+  | nil => cases Rs <;> exact .rfl
+  | cons ic ics ih => 
+    cases Rs with
+    | nil => exact .rfl
+    | cons R Rs => exact sep_mono (h ic R) (ih Rs)
+
+end chain
+
+run_cmd liftTermElabM do
+  let some root ← IO.getEnv "OLDNEW_ROOT" | throwError "root"
+  let some cf ← IO.getEnv "OLDNEW_CHANGED" | throwError "changed"
+  let some tf ← IO.getEnv "OLDNEW_TARGETS" | throwError "targets"
+  let changed : NameSet := ((← IO.FS.lines cf).toList.filter (· ≠ "")).foldl (fun s l => s.insert l.toName) {}
+  let targets := (← IO.FS.lines tf).toList.filterMap fun l => match l.splitOn " " with | [_, n] => some n.toName | _ => none
+  let mut st : St := {}
+  let mut ok := 0
+  for n in targets do
+    let env0 ← getEnv
+    let act : M (Array String) := do
+      let some ci := (← getEnv).find? n | throwError "missing"
+      let some oi ← oldInfo root n | throwError "not in the old build"
+      let to ← mapE root changed oi.type
+      let to ← if (← IO.getEnv "OLDNEW_NONKV").isSome then
+          match ← nonKV to with
+          | some t => pure t
+          | none => throwError "no response type `Rep` in the statement"
+        else pure to
+      modify fun s => { s with leaves := #[], path := [] }
+      let us := oi.levelParams.map Level.param
+      let g ← mkFreshExprSyntheticOpaqueMVar to
+      prove (.const n (ci.levelParams.zipIdx.map fun (_, i) => us.getD i Level.zero)) g.mvarId!
+          let ls := (← get).leaves
+      let p ← instantiateMVars g
+      if ls.isEmpty then
+        if p.hasSyntheticSorry || p.hasExprMVar then return #["not closed"]
+        addDecl <| .thmDecl { name := `OldThm ++ n, levelParams := oi.levelParams, type := to, value := p }
+      return ls
+    let res : Except String (Array String × St) ← tryCatchRuntimeEx (do return .ok (← withTheReader Core.Context (fun c => { c with maxRecDepth := 100000, maxHeartbeats := 0 }) (act.run st)))
+      (fun e => do return .error s!"{((← e.toMessageData.toString).take 400).toString} after {nm n}")
+    match res with
+    | .ok (r, s) =>
+      st := s
+      if r.isEmpty then ok := ok + 1; IO.println s!"OK {nm n}"
+      else
+        IO.println s!"FAIL {nm n} {r.size}"
+        for l in r.toList.eraseDups do IO.println s!"   LEAF {l}"
+    | .error e => 
+      setEnv env0
+      IO.println s!"ERROR {nm n} {e}"
+  IO.println s!"SUMMARY ok {ok} of {targets.length}; old definitions {st.old.toList.length}"
+  for (a, _) in st.old.toList do IO.println s!"OLDDEF {if changed.contains a then "changed" else "copied"} {nm a}"

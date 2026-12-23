@@ -1,0 +1,1215 @@
+diff --git a/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Server.lean b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Server.lean
+index 02ec15b189d..bdf7f974e19 100644
+--- a/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Server.lean
++++ b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Server.lean
+@@ -77,13 +77,13 @@ abbrev v3rpc.Server.specCore
+       v3rpc.quotaKVServerAt q ⟨go.GoType.PointerType v3rpc.kvServer.ty, #p⟩ s ∗
+       v3rpc.kvServerIs p s C.A cid mid C.n ∗
+       v3rpc.isWatchServer pw R ∗ ⌜R.s = s ∧ R.E = C.E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧ R.mid = C.mid⌝ ∗
+-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
++      srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
+       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
+       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+       -- (#84 (ii) S9, 2026-12-05) its own errors are no refusals (`newUnaryInterceptor.spec`)
+       srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
+       -- (kvnr G1b, 2026-12-10) nor are the log interceptor's: it has none (`newLogUnaryInterceptor.spec`)
+-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR il (srvLgReader s) Q) ∗
++      srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk ∗
+       -- (G1d) nor are grpc-prometheus's: it has none (`ServerMetrics.UnaryServerInterceptor.spec`)
+       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR im iprop(True) Q) ∗
+       srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
+diff --git a/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logExpensiveRequestStats.lean b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logExpensiveRequestStats.lean
+new file mode 100644
+index 00000000000..b3227c7297c
+--- /dev/null
++++ b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logExpensiveRequestStats.lean
+@@ -0,0 +1,44 @@
++/-
++`v3rpc.logExpensiveRequestStats` (`v3rpc/interceptor.go`): the last step of `logUnaryRequestStats`. Lean-first (no Rocq
++counterpart); 2026-12-22.
++-/
++module
++
++public import Spec.go_uber_org.zap.Defs
++public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvQuota
++
++@[expose] public section
++
++set_option linter.unusedSectionVars false
++set_option synthInstance.maxSize 4096
++set_option synthInstance.maxHeartbeats 400000
++
++noncomputable section
++
++namespace Perennial
++namespace EtcdGrove
++
++open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver.api
++
++section spec
++variable [GooseExts] [GooseSemantics] [GooseInterp]
++variable [go_gctx : GoGlobalContext]
++variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
++variable [sem : go.Semantics]
++variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
++
++/-- **`logExpensiveRequestStats(lg, start, d, remote, method, reqCount, reqSize, respCount, respSize, content)`** logs the
++nine values with `lg.Warn` (a slow call, the debug level disabled) and returns: any values, a zap logger. -/
++abbrev v3rpc.logExpensiveRequestStats.spec : Prop :=
++  ∀ (lg : Loc) (start : time.Time) (d : w64) (remote method : GoString)
++    (reqCount reqSize respCount respSize : w64) (content : GoString),
++  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗ zapLoggerOk lg }}
++    (App (App (App (App (App (App (App (App (App (App (Val (@! v3rpc.logExpensiveRequestStats))
++      (Val #lg)) (Val #start)) (Val #d)) (Val #remote)) (Val #method)) (Val #reqCount)) (Val #reqSize))
++      (Val #respCount)) (Val #respSize)) (Val #content))
++  {{ RET #(); True }}
++
++end spec
++
++end EtcdGrove
++end Perennial
+diff --git a/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logGenericRequestStats.lean b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logGenericRequestStats.lean
+new file mode 100644
+index 00000000000..b60d1c0a1d8
+--- /dev/null
++++ b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logGenericRequestStats.lean
+@@ -0,0 +1,44 @@
++/-
++`v3rpc.logGenericRequestStats` (`v3rpc/interceptor.go`): the last step of `logUnaryRequestStats`. Lean-first (no Rocq
++counterpart); 2026-12-22.
++-/
++module
++
++public import Spec.go_uber_org.zap.Defs
++public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvQuota
++
++@[expose] public section
++
++set_option linter.unusedSectionVars false
++set_option synthInstance.maxSize 4096
++set_option synthInstance.maxHeartbeats 400000
++
++noncomputable section
++
++namespace Perennial
++namespace EtcdGrove
++
++open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver.api
++
++section spec
++variable [GooseExts] [GooseSemantics] [GooseInterp]
++variable [go_gctx : GoGlobalContext]
++variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
++variable [sem : go.Semantics]
++variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
++
++/-- **`logGenericRequestStats(lg, start, d, remote, method, reqCount, reqSize, respCount, respSize, content)`** logs the
++nine values with `lg.Debug` (the debug level enabled) and returns: any values, a zap logger. -/
++abbrev v3rpc.logGenericRequestStats.spec : Prop :=
++  ∀ (lg : Loc) (start : time.Time) (d : w64) (remote method : GoString)
++    (reqCount reqSize respCount respSize : w64) (content : GoString),
++  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗ zapLoggerOk lg }}
++    (App (App (App (App (App (App (App (App (App (App (Val (@! v3rpc.logGenericRequestStats))
++      (Val #lg)) (Val #start)) (Val #d)) (Val #remote)) (Val #method)) (Val #reqCount)) (Val #reqSize))
++      (Val #respCount)) (Val #respSize)) (Val #content))
++  {{ RET #(); True }}
++
++end spec
++
++end EtcdGrove
++end Perennial
+diff --git a/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logUnaryRequestStats.lean b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logUnaryRequestStats.lean
+index 0c4aad5a553..8540349cc44 100644
+--- a/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logUnaryRequestStats.lean
++++ b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logUnaryRequestStats.lean
+@@ -1,6 +1,5 @@
+ /-
+-`v3rpc.logUnaryRequestStats` (`v3rpc/interceptor.go`, names-only: the trust boundary of unit
+-P3b). Lean-first (no Rocq counterpart); the vocabulary is
++`v3rpc.logUnaryRequestStats` (`v3rpc/interceptor.go`; until 2026-12-22 the trust boundary of unit P3b). Lean-first (no Rocq counterpart); the vocabulary is
+ `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvQuota.lean`.
+ -/
+ module
+@@ -29,23 +28,24 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+ variable [sem : go.Semantics]
+ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+ 
+-/-- **`logUnaryRequestStats(ctx, lg, warn, info, start, req, resp)` returns** (the log
+-interceptor's deferred call): with a non-nil logger (`lg.Core().Enabled`, `lg.Debug`/`Warn`) and
+-the call's `info` (`FullMethod`, read-only), it measures the call's duration, and if the logger
+-is at debug level or the call was slow, logs the peer (`peer.FromContext`), the method and the
+-request's and response's sizes and contents (`proto.Size`, the messages' stringers). It reads
+-`req` and `resp` (a decoded request, the response the handler returned, as `any`), which the
+-messages' predicates do not cover field by field (the protobuf runtime's reflection, the size
+-cache): after the handler both are read-only, which the wire models trust (as the runtime's own
+-marshaling of the response, `notes/decisions.md`, "A generic gRPC specification").
+-(premise-fixes-7) `peer.FromContext(ctx)` reads `ctx.Value(peerKey{})`, and the log calls
+-`peerInfo.Addr.String()`: the context is not nil and its peer is the transport's
+-(`peer.peerCtxOk`: a typed nil `*Peer`, or one with a nil `Addr`, would panic). -/
++/-- **`logUnaryRequestStats(ctx, lg, warn, info, start, req, resp)` returns** (the log interceptor's
++deferred call): it measures the call's duration and, if the logger is at debug level or the call was slower
++than `warn`, logs the peer, the method and the request's and response's counts, sizes and contents. What it
++reads:
++- the logger, a zap logger; the call's `info` (`FullMethod`, read-only);
++- `ctx.Value(peerKey{})`, whose `Addr.String()` it calls: the transport's peer (`peer.peerCtxOk`: a typed nil
++  `*Peer`, or one with a nil `Addr`, would panic);
++- `resp`, if a response of the KV service's `Range`, `Put`, `DeleteRange` or `Txn`: nil or frozen
++  (`srvRespShow`), as the handler returns it to grpc, which marshals it after;
++- `req`, for such a response: frozen since it was decoded (`learnerReqOk`'s `kvReqLogOk`). It reads both after the
++  handler, while the applied request may still be read elsewhere, so a handler that wrote one would race with it.
++
++(2026-12-22) Until then an axiom without the last two premises, which the body needs. -/
+ abbrev v3rpc.logUnaryRequestStats.spec : Prop :=
+   ∀ (ctx : GoInterfaceOk) (lg : Loc) (warn : w64) (info : Loc) (start : time.Time)
+     (req resp : GoInterface),
+   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+-      zapLoggerOk lg ∗ srvInfoIs info ∗ peer.peerCtxOk ctx }}
++      zapLoggerOk lg ∗ srvInfoIs info ∗ peer.peerCtxOk ctx ∗ v3rpc.learnerReqOk req ∗ srvRespShow resp }}
+     (App (App (App (App (App (App (App (Val (@! v3rpc.logUnaryRequestStats))
+       (Val #(GoInterface.ok ctx)))
+       (Val #lg)) (Val #warn)) (Val #info)) (Val #start)) (Val #req)) (Val #resp))
+diff --git a/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean
+index 3a2b1cd14e6..018ffdc08b3 100644
+--- a/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean
++++ b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean
+@@ -29,8 +29,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+ variable [sem : go.Semantics]
+ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+ 
+-/-- **`newLogUnaryInterceptor(s)`** returns a transparent interceptor (`srvInterceptorOk`, for any
+-requests), whose run holds a reader slot of `s.lgMu` (`s.Logger()`, after the handler): it calls
++/-- **`newLogUnaryInterceptor(s)`** returns a transparent interceptor (`srvInterceptorOk`, for
++requests the interceptors may read, `v3rpc.learnerReqOk`; until 2026-12-22 for any), whose run holds a reader slot of `s.lgMu` (`s.Logger()`, after the handler): it calls
+ the handler and, the logger a zap logger (premise fixes 6), logs the call in a deferred `logUnaryRequestStats`
+ with `s.Cfg.WarningUnaryRequestDuration`. (kvnr G1c, 2026-12-10) It refuses nothing
+ (`srvInterceptorNR`): it has no error of its own (`interceptor.go:79-89`, `resp, err := handler(ctx,
+@@ -44,9 +44,8 @@ abbrev v3rpc.newLogUnaryInterceptor.spec : Prop :=
+       srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗
+       srvCfgFieldAddr s go!"WarningUnaryRequestDuration" ↦□ wd }}
+     (App (Val (@! v3rpc.newLogUnaryInterceptor)) (Val #s))
+-  {{ (ic : GoFunc), RET #ic; (□ ∀ Q : GoInterface → IProp GF,
+-      srvInterceptorOk ic (srvLgReader s) Q) ∗
+-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR ic (srvLgReader s) Q) ∗
++  {{ (ic : GoFunc), RET #ic; srvInterceptorOk ic (srvLgReader s) v3rpc.learnerReqOk ∗
++      srvInterceptorNR ic (srvLgReader s) v3rpc.learnerReqOk ∗
+       v3rpc.isLogUnaryIc ic s }}
+ 
+ end spec
+diff --git a/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/quotaKVServer__Put.lean b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/quotaKVServer__Put.lean
+index 15bd48eb446..8ea420ac5cb 100644
+--- a/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/quotaKVServer__Put.lean
++++ b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/quotaKVServer__Put.lean
+@@ -47,7 +47,8 @@ abbrev v3rpc.quotaKVServer.Put.spec : Prop :=
+       (Val #(GoInterface.ok ci))) (Val #r))
+   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); S ∗ v3rpc.quotaRd s ∗
+       (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
+-      handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }}
++      handlerErrOut Ψe err ∗
++        srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err }}
+ 
+ end spec
+ 
+diff --git a/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/quotaKVServer__Txn.lean b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/quotaKVServer__Txn.lean
+index 073dc330414..853d3a3e10e 100644
+--- a/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/quotaKVServer__Txn.lean
++++ b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/quotaKVServer__Txn.lean
+@@ -45,7 +45,8 @@ abbrev v3rpc.quotaKVServer.Txn.spec : Prop :=
+       (Val #(GoInterface.ok ci))) (Val #r))
+   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); S ∗ v3rpc.quotaRd s ∗
+       (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
+-      handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }}
++      handlerErrOut Ψe err ∗
++        srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err }}
+ 
+ end spec
+ 
+diff --git a/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/quotaLeaseServer__LeaseGrant.lean b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/quotaLeaseServer__LeaseGrant.lean
+index 4b7512ef0cf..9f7b1b7f0a1 100644
+--- a/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/quotaLeaseServer__LeaseGrant.lean
++++ b/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/quotaLeaseServer__LeaseGrant.lean
+@@ -51,7 +51,8 @@ abbrev v3rpc.quotaLeaseServer.LeaseGrant.spec : Prop :=
+       (Val #(GoInterface.ok ci))) (Val #r))
+   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); S ∗ v3rpc.quotaRd s ∗
+       (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
+-      handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }}
++      handlerErrOut Ψe err ∗
++        srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err }}
+ 
+ end spec
+ 
+diff --git a/Spec/go_etcd_io/etcd/api/v3/etcdserverpb/NewLoggableTxnRequest.lean b/Spec/go_etcd_io/etcd/api/v3/etcdserverpb/NewLoggableTxnRequest.lean
+index 43c93e87e39..10d9a5c7ab0 100644
+--- a/Spec/go_etcd_io/etcd/api/v3/etcdserverpb/NewLoggableTxnRequest.lean
++++ b/Spec/go_etcd_io/etcd/api/v3/etcdserverpb/NewLoggableTxnRequest.lean
+@@ -6,13 +6,14 @@ batch S, 2026-12-16, its stringer's `String` the trust boundary: `txnRequestStri
+ `NewLoggableTxnRequest(r)` returns `&txnRequestStringer{r}` as a `fmt.Stringer`, whose `String()`
+ formats the request's comparisons and operations (values redacted: `newLoggableValueCompare`,
+ `newLoggablePutRequest`; the others by protobuf's `String()`), reading the request
+-(`txnRequestIs`, read-only) and the unknown fields of the messages it formats, which must be well formed
+-(`txnReqRoC`: what the decoder leaves; prototext's `marshalUnknown` panics on malformed ones).
++(`txnRequestIs0`, read-only, any sender's request, no wire fact) and, through protobuf's `String()`, the unknown fields of the
++messages it formats, which must be well-formed (`EtcdPb.txnReqRoC`: at every level; prototext panics on others,
++`notes/axiom-review/string-unknown-fields.md`).
+ -/
+ module
+ 
+-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvWarn
+ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequest
++public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvWarn
+ 
+ @[expose] public section
+ 
+@@ -32,15 +33,14 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+ variable [sem : go.Semantics]
+ variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
+ 
+-/-- `NewLoggableTxnRequest(r)` of the transaction request `r` (`txnRequestIs`), frozen, its unknown fields well
+-formed at every level (`txnReqRoC`, 2026-12-23): a stringer whose
++/-- `NewLoggableTxnRequest(r)` of the transaction request `r` (`txnRequestIs0`), frozen (`txnReqRoC`): a stringer whose
+ `String()` returns (`stringerOk`), a `*txnRequestStringer` (`return &txnRequestStringer{request}`,
+ `api/etcdserverpb/raft_internal_stringer.go:81-83` at etcd `8b012706e`; the dynamic type pinned since
+ etcd-grove#94 dyn, 2026-12-15, so that `stringerOk`'s `String` is that type's method). -/
+ abbrev NewLoggableTxnRequest.spec : Prop :=
+   ∀ (r : Loc) (t : TxnModel),
+   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+-      txn.txnRequestIs r t ∗ (∃ rc : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r rc) }}
++      txn.txnRequestIs0 r t ∗ (∃ rc : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r rc) }}
+     (App (Val (@! etcdserverpb.NewLoggableTxnRequest)) (Val #r))
+   {{ (p : Loc), RET #(interface.mkOk (go.GoType.PointerType etcdserverpb.txnRequestStringer.ty) #p);
+       txn.stringerOk (interface.mkOk (go.GoType.PointerType etcdserverpb.txnRequestStringer.ty) #p) }}
+diff --git a/Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvQuota.lean b/Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvQuota.lean
+index 5647f8a59cf..9ae257b573f 100644
+--- a/Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvQuota.lean
++++ b/Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvQuota.lean
+@@ -31,14 +31,15 @@ slots `quotaRd` carries.
+   the model leaves uninterpreted: `methodSet`; Go's type checker establishes it,
+   `NewQuotaKVServer` converts a `*quotaKVServer` to `pb.KVServer`), as context's
+   `ErrorStringIsError`: an assumption about the semantics.
+-* `learnerReqOk req` (persistent): what the unary interceptor's learner check
+-  (`isRPCSupportedForLearner`) reads of a request: an interface holding a pointer (or `nil`),
+-  and, for a `*RangeRequest`, its `Serializable` read-only.
++* `learnerReqOk req` (persistent): what the server's unary interceptors read of a request: the learner check
++  (`isRPCSupportedForLearner`) an interface holding a pointer (or `nil`) and, for a `*RangeRequest`, its
++  `Serializable` read-only; the log interceptor (2026-12-22) a KV request's content (`kvReqLogOk`, `InvLog.lean`).
+ -/
+ module
+ 
+ public import Perennial.Golang.Theory.TypeSet
+ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvKV
++public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvLog
+ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
+ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
+ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplyAll
+@@ -101,11 +102,11 @@ instance v3rpc.quotaKVServerAt_persistent (q : Loc) (kv : GoInterfaceOk) (s : Lo
+     Persistent (v3rpc.quotaKVServerAt (GF := GF) q kv s) := by
+   unfold v3rpc.quotaKVServerAt; infer_instance
+ 
+-/-- **What the learner check reads of a request** (persistent; see the file header). -/
++/-- **What the server's interceptors read of a request** (persistent; see the file header). -/
+ def v3rpc.learnerReqOk (req : GoInterface) : IProp GF :=
+   iprop(⌜req = GoInterface.nil ∨ ∃ (t : go.GoType) (l : Loc), req = interface.mkOk t #l⌝ ∗
+-    ∀ r : Loc, ⌜req = interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #r⌝ →
+-      ∃ b : Bool, structFieldRef etcdserverpb.RangeRequest go!"Serializable" r ↦□ b)
++    (∀ r : Loc, ⌜req = interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #r⌝ →
++      ∃ b : Bool, structFieldRef etcdserverpb.RangeRequest go!"Serializable" r ↦□ b) ∗ kvReqLogOk req)
+ 
+ end defs
+ 
+diff --git a/Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Defs.lean b/Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Defs.lean
+index 0012ceb80f3..ec5a77af3b4 100644
+--- a/Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Defs.lean
++++ b/Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Defs.lean
+@@ -645,7 +645,7 @@ interceptors' `srvInterceptorNR`, which `v3rpc.Server.spec`'s post gives (the (i
+ (`client.etcd_kv_startedNR`). -/
+ def srvUnaryNR (s : Loc) (il im iu : GoFunc) : IProp GF :=
+   iprop(srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
+-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR il (srvLgReader s) Q) ∗
++    srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk ∗
+     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR im iprop(True) Q))
+ 
+ instance srvUnaryNR_persistent (s : Loc) (il im iu : GoFunc) :
+@@ -674,7 +674,7 @@ def grpcUp (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl :
+       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
+     v3rpc.kvServerIs p s C.A cid mid C.n ∗
+     v3rpc.isWatchServer pw R ∗
+-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
++    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
+     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
+     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
+@@ -828,7 +828,7 @@ def grpcUpOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (gs
+     v3rpc.kvServerIs p s C.A cid mid C.n ∗
+     v3rpc.authServerIs pa s ∗
+     v3rpc.isWatchServer pw R ∗
+-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
++    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
+     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
+     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
+@@ -856,7 +856,7 @@ def grpcUpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
+     v3rpc.kvServerIs p s C.A cid mid C.n ∗
+     v3rpc.authServerIs pa s ∗
+     v3rpc.isWatchServer pw R ∗
+-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
++    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
+     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
+     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
+@@ -886,11 +886,11 @@ def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
+     v3rpc.kvServerIs p s C.A cid mid C.n ∗
+     v3rpc.authServerIs pa s ∗
+     v3rpc.isWatchServer pw R ∗
+-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
++    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
+     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
+     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+     srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
+-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR il (srvLgReader s) Q) ∗
++    srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk ∗
+     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR im iprop(True) Q) ∗
+     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
+     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
+diff --git a/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeOffLinked.lean b/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeOffLinked.lean
+index 6ff83af5eff..8a8d2437d10 100644
+--- a/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeOffLinked.lean
++++ b/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeOffLinked.lean
+@@ -814,7 +814,7 @@ theorem leaseEnts_servedP [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemO
+         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ etcdstart.srvLeaseRdN s E lm ∗
+         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗ etcdstart.grpcLeaseUp s A regs ∗
+-        (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
++        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
+         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
+         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
+       |={⊤}=> □ ∀ (name : GoString) (ent : GrpcSvcEntry GF),
+@@ -866,7 +866,7 @@ theorem leaseEnts_servedP [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemO
+   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hpub
+   iunfold etcdstart.grpcLeaseUp at Hlu
+   icases Hlu with ⟨%ql, %pl, %lcid, %lmid, %HLr, #Hql, #Hlat⟩
+-  ihave #Hil' := Hil $$ %v3rpc.learnerReqOk
++  ihave #Hil' := Hil
+   ihave #Him' := Him $$ %v3rpc.learnerReqOk
+   cases lm with
+   | none =>
+@@ -1026,7 +1026,7 @@ theorem leaseEnts_served [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk
+         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ etcdstart.srvLeaseRdN s E lm ∗
+         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗ etcdstart.grpcLeaseUp s A regs ∗
+-        (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
++        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
+         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
+         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
+       |={⊤}=> □ ∀ (name : GoString) (ent : GrpcSvcEntry GF),
+@@ -1057,7 +1057,7 @@ abbrev ServesLeaseEntries (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (L : IPr
+         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗ L ∗
+         srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ∗ etcdstart.grpcLeaseUp s A regs ∗
+-        (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
++        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
+         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
+         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
+       |={⊤}=> □ ∀ (name : GoString) (ent : GrpcSvcEntry GF),
+@@ -1093,7 +1093,7 @@ def registrationAt (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
+   iprop(∃ (C : v3rpc.GrpcCfg GF) (q pw ql pc pa pm : Loc) (il im iu : GoFunc),
+     ⌜C.A = v3rpc.srvKVAnsM ρ.kv.au s E ρ ρ.rd wl (W64 0) [] .none 0 none ∧ C.E = E ∧
+       v3rpc.serverRegsOk q pw ql pc pa pm c.regs c.sregs ∧ c.ics = [il, im, iu]⌝ ∗
+-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
++    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
+     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
+     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗ extra s C pm)
+ 
+@@ -1167,11 +1167,7 @@ theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [Ha
+       iunfold idCred
+       ipureintro; exact Hrb48
+     isplitr
+-    · iexact Hil
+-    isplitr
+     · iexact Him
+-    isplitr
+-    · iexact HilNR
+     iexact HimNR
+   -- the Lease entries
+   imod leaseEntries C.A [ims, is] regs sregs il im iu (by rw [hA]; rfl) Hrb48 HT hnd $$ [] with #Hlse
+diff --git a/Proof/google_golang_org/grpc/InvGrpcBase.lean b/Proof/google_golang_org/grpc/InvGrpcBase.lean
+index d5f44cfe95e..b43a20e0456 100644
+--- a/Proof/google_golang_org/grpc/InvGrpcBase.lean
++++ b/Proof/google_golang_org/grpc/InvGrpcBase.lean
+@@ -77,6 +77,7 @@ public import GooseLang.Ext.Net.Ghost
+ public import Proof.google_golang_org.protobuf.proto.Store
+ public import Proof.google_golang_org.grpc.ThreadTokTop
+ public import Proof.unicode.utf8.Valid
++public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RespShow
+ 
+ @[expose] public section
+ 
+@@ -469,6 +470,180 @@ theorem grpcSrvCtxTy_of_runCtx (ci : GoInterfaceOk) :
+   ipureintro
+   exact h
+ 
++/-- **What a handler's call returns, whatever it answers** (persistent; 2026-12-22): an error grpc's server handles
++(`srvErrOk`) and a response an interceptor may still read (`srvRespShow`: a KV response is nil or frozen; etcd's log
++interceptor reads it after the handler, on an error too). -/
++def srvOutOk (resp err : GoInterface) : IProp GF :=
++  iprop(go_etcd_io.etcd.cache.v3.srvErrOk err ∗ srvRespShow resp)
++
++instance srvOutOk_persistent (resp err : GoInterface) : Persistent (srvOutOk (GF := GF) resp err) := by
++  unfold srvOutOk; infer_instance
++
++theorem srvOutOk_err (resp err : GoInterface) :
++    srvOutOk (GF := GF) resp err ⊢ go_etcd_io.etcd.cache.v3.srvErrOk err := by
++  unfold srvOutOk; iintro ⟨H, -⟩; iexact H
++
++theorem srvOutOk_show (resp err : GoInterface) : srvOutOk (GF := GF) resp err ⊢ srvRespShow resp := by
++  unfold srvOutOk; iintro ⟨-, H⟩; iexact H
++
++/-- An early refusal's `(nil, err)`. -/
++theorem srvOutOk_nil (err : GoInterface) :
++    go_etcd_io.etcd.cache.v3.srvErrOk err ⊢ srvOutOk (GF := GF) GoInterface.nil err := by
++  unfold srvOutOk
++  iintro H
++  iframe H
++  iapply srvRespShow_nil
++
++/-- A response of a type no interceptor reads. -/
++theorem srvOutOk_other (T : go.GoType) (l : Loc) (err : GoInterface) (h : ¬ kvRespTy T) :
++    go_etcd_io.etcd.cache.v3.srvErrOk err ⊢
++      srvOutOk (GF := GF) (interface.mkOk (go.GoType.PointerType T) #l) err := by
++  unfold srvOutOk
++  iintro H
++  iframe H
++  iapply (srvRespShow_other T l h)
++
++/-- A handler's continuation, for a response type no interceptor reads. -/
++theorem srvOut_other3 (T : go.GoType) (hT : ¬ kvRespTy T) {A B : Loc → GoInterface → IProp GF}
++    {Ψ : Loc → GoInterface → IProp GF} :
++    ▷ (∀ (resp : Loc) (err : GoInterface),
++        (A resp err ∗ B resp err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType T) #resp) err) -∗
++          Ψ resp err) ⊢
++      ▷ (∀ (resp : Loc) (err : GoInterface), 
++        (A resp err ∗ B resp err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err) -∗ Ψ resp err) := by
++  iintro H
++  inext
++  iintro %resp %err ⟨HA, HB, #HE⟩
++  iapply H
++  iframe HB HA
++  iapply (srvOutOk_other T resp err hT) $$ HE
++
++/-- A handler's continuation, for a response type no interceptor reads. -/
++theorem srvOut_other4 (T : go.GoType) (hT : ¬ kvRespTy T) {A B C : Loc → GoInterface → IProp GF}
++    {Ψ : Loc → GoInterface → IProp GF} :
++    ▷ (∀ (resp : Loc) (err : GoInterface),
++        (A resp err ∗ B resp err ∗ C resp err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType T) #resp) err) -∗
++          Ψ resp err) ⊢
++      ▷ (∀ (resp : Loc) (err : GoInterface), 
++        (A resp err ∗ B resp err ∗ C resp err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err) -∗ Ψ resp err) := by
++  iintro H
++  inext
++  iintro %resp %err ⟨HA, HB, HC, #HE⟩
++  iapply H
++  iframe HB HA HC
++  iapply (srvOutOk_other T resp err hT) $$ HE
++
++/-- A handler's continuation, for a response type no interceptor reads. -/
++theorem srvOut_otherNR (T : go.GoType) (hT : ¬ kvRespTy T) {A B C N : Loc → GoInterface → IProp GF}
++    {Ψ : Loc → GoInterface → IProp GF} :
++    ▷ (∀ (resp : Loc) (err : GoInterface),
++        (A resp err ∗ B resp err ∗ C resp err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType T) #resp) err ∗ N resp err) -∗
++          Ψ resp err) ⊢
++      ▷ (∀ (resp : Loc) (err : GoInterface), 
++        (A resp err ∗ B resp err ∗ C resp err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ N resp err) -∗ Ψ resp err) := by
++  iintro H
++  inext
++  iintro %resp %err ⟨HA, HB, HC, #HE, HN⟩
++  iapply H
++  iframe HB HA HC HN
++  iapply (srvOutOk_other T resp err hT) $$ HE
++
++/-- A KV handler's continuation: the method answers `null` with an error, and a frozen message without one
++(`send`), so the response is as `srvRespShow` says. -/
++theorem srvOut_kv3 (Rep : ProtoMsg GF) [∀ l m, Persistent (Rep.send l m)]
++    (hs : ∀ l m, Rep.send l m ⊢ srvRespShow (interface.mkOk (go.GoType.PointerType Rep.ty) #l))
++    (hn : ⊢ srvRespShow (GF := GF) (interface.mkOk (go.GoType.PointerType Rep.ty) #null))
++    {A : Loc → GoInterface → IProp GF} {Φ : Rep.M → IProp GF} {Ψ : Loc → GoInterface → IProp GF} :
++    ▷ (∀ (resp : Loc) (err : GoInterface),
++        (A resp err ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m : Rep.M, Rep.send resp m ∗ Φ m) ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err) -∗
++          Ψ resp err) ⊢
++      ▷ (∀ (resp : Loc) (err : GoInterface), ⌜err = GoInterface.nil ∨ resp = null⌝ -∗ 
++        (A resp err ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m : Rep.M, Rep.send resp m ∗ Φ m) ∗ go_etcd_io.etcd.cache.v3.srvErrOk err) -∗ Ψ resp err) := by
++  iintro H
++  inext
++  iintro %resp %err %Hn ⟨HA, HB, #HE⟩
++  rcases Hn with rfl | rfl
++  · ihave ⟨%m, #Hm, HB⟩ := HB $$ %rfl
++    ihave #Hsh := hs resp m $$ Hm
++    iapply H
++    iframe HA
++    isplitl [HB]
++    · iintro -
++      iexists m
++      iframe Hm HB
++    unfold srvOutOk
++    iframe HE Hsh
++  · ihave #Hsh := hn
++    iapply H
++    iframe HA
++    iframe HB
++    unfold srvOutOk
++    iframe HE Hsh
++
++/-- A KV handler's continuation: the method answers `null` with an error, and a frozen message without one
++(`send`), so the response is as `srvRespShow` says. -/
++theorem srvOut_kv4 (Rep : ProtoMsg GF) [∀ l m, Persistent (Rep.send l m)]
++    (hs : ∀ l m, Rep.send l m ⊢ srvRespShow (interface.mkOk (go.GoType.PointerType Rep.ty) #l))
++    (hn : ⊢ srvRespShow (GF := GF) (interface.mkOk (go.GoType.PointerType Rep.ty) #null))
++    {A C : Loc → GoInterface → IProp GF} {Φ : Rep.M → IProp GF} {Ψ : Loc → GoInterface → IProp GF} :
++    ▷ (∀ (resp : Loc) (err : GoInterface),
++        (A resp err ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m : Rep.M, Rep.send resp m ∗ Φ m) ∗ C resp err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err) -∗
++          Ψ resp err) ⊢
++      ▷ (∀ (resp : Loc) (err : GoInterface), ⌜err = GoInterface.nil ∨ resp = null⌝ -∗ 
++        (A resp err ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m : Rep.M, Rep.send resp m ∗ Φ m) ∗ C resp err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err) -∗ Ψ resp err) := by
++  iintro H
++  inext
++  iintro %resp %err %Hn ⟨HA, HB, HC, #HE⟩
++  rcases Hn with rfl | rfl
++  · ihave ⟨%m, #Hm, HB⟩ := HB $$ %rfl
++    ihave #Hsh := hs resp m $$ Hm
++    iapply H
++    iframe HA HC
++    isplitl [HB]
++    · iintro -
++      iexists m
++      iframe Hm HB
++    unfold srvOutOk
++    iframe HE Hsh
++  · ihave #Hsh := hn
++    iapply H
++    iframe HA HC
++    iframe HB
++    unfold srvOutOk
++    iframe HE Hsh
++
++/-- A KV handler's continuation: the method answers `null` with an error, and a frozen message without one
++(`send`), so the response is as `srvRespShow` says. -/
++theorem srvOut_kvNR (Rep : ProtoMsg GF) [∀ l m, Persistent (Rep.send l m)]
++    (hs : ∀ l m, Rep.send l m ⊢ srvRespShow (interface.mkOk (go.GoType.PointerType Rep.ty) #l))
++    (hn : ⊢ srvRespShow (GF := GF) (interface.mkOk (go.GoType.PointerType Rep.ty) #null))
++    {A C N : Loc → GoInterface → IProp GF} {Φ : Rep.M → IProp GF} {Ψ : Loc → GoInterface → IProp GF} :
++    ▷ (∀ (resp : Loc) (err : GoInterface),
++        (A resp err ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m : Rep.M, Rep.send resp m ∗ Φ m) ∗ C resp err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err ∗ N resp err) -∗
++          Ψ resp err) ⊢
++      ▷ (∀ (resp : Loc) (err : GoInterface), ⌜err = GoInterface.nil ∨ resp = null⌝ -∗ 
++        (A resp err ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m : Rep.M, Rep.send resp m ∗ Φ m) ∗ C resp err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ N resp err) -∗ Ψ resp err) := by
++  iintro H
++  inext
++  iintro %resp %err %Hn ⟨HA, HB, HC, #HE, HN⟩
++  rcases Hn with rfl | rfl
++  · ihave ⟨%m, #Hm, HB⟩ := HB $$ %rfl
++    ihave #Hsh := hs resp m $$ Hm
++    iapply H
++    iframe HA HC HN
++    isplitl [HB]
++    · iintro -
++      iexists m
++      iframe Hm HB
++    unfold srvOutOk
++    iframe HE Hsh
++  · ihave #Hsh := hn
++    iapply H
++    iframe HA HC HN
++    iframe HB
++    unfold srvOutOk
++    iframe HE Hsh
++
+ /-- **A service method `h` meets `Spec` with the per-run resource `S`** (persistent; see the file
+ header; unit P3b: the registered service's method, which the generated handler calls below the
+ interceptors, `grpcMethodOk`; until P3b it was what grpc ran): a call, given `S`, the context the
+@@ -484,7 +659,7 @@ def grpcHandlerOk {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : GrpcS
+       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
+     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
+-        go_etcd_io.etcd.cache.v3.srvErrOk err }})
++        srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err }})
+ 
+ instance grpcHandlerOk_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
+     (Spec : GrpcSpec Req Rep) : Persistent (grpcHandlerOk h S Spec) := by
+@@ -502,7 +677,7 @@ def grpcHandlerOkMd {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : Grp
+       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
+     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
+-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }})
++        handlerErrOut Ψe err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err }})
+ 
+ instance grpcHandlerOkMd_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
+     (Spec : GrpcSpecMd Req Rep) : Persistent (grpcHandlerOkMd h S Spec) := by
+@@ -523,7 +698,8 @@ theorem grpcHandlerOk_md [EtcdGrove.ErrorStringLeaf] {Req Rep : ProtoMsg GF} (h
+     iapply HΨ
+     iframe
+     isplitl
+-    · iapply (handlerErrOut_allSrv _ err) $$ Hall Hse
++    · ihave #Hse' := srvOutOk_err _ _ $$ Hse
++      iapply (handlerErrOut_allSrv _ err) $$ Hall Hse'
+     · iexact Hse
+   · iintro #Hh
+     unfold grpcHandlerOk
+@@ -555,7 +731,7 @@ def grpcHandlerOwnOk {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : Gr
+       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
+     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
+-        go_etcd_io.etcd.cache.v3.srvErrOk err }})
++        srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err }})
+ 
+ instance grpcHandlerOwnOk_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
+     (Spec : GrpcSpec Req Rep) : Persistent (grpcHandlerOwnOk h S Spec) := by
+@@ -572,7 +748,7 @@ def grpcHandlerOwnOkMd {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
+       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
+     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
+-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }})
++        handlerErrOut Ψe err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err }})
+ 
+ instance grpcHandlerOwnOkMd_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
+     (Spec : GrpcSpecMd Req Rep) : Persistent (grpcHandlerOwnOkMd h S Spec) := by
+@@ -618,7 +794,8 @@ theorem grpcHandlerOwnOk_md [EtcdGrove.ErrorStringLeaf] {Req Rep : ProtoMsg GF}
+     iapply HΨ
+     iframe
+     isplitl
+-    · iapply (handlerErrOut_allSrv _ err) $$ Hall Hse
++    · ihave #Hse' := srvOutOk_err _ _ $$ Hse
++      iapply (handlerErrOut_allSrv _ err) $$ Hall Hse'
+     · iexact Hse
+   · iintro #Hh
+     unfold grpcHandlerOwnOk
+@@ -986,7 +1163,7 @@ def srvInterceptorOk (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF)
+     R -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ srvInfoIs info -∗ srvInfoUtf8 info -∗ □ Q req -∗
+     ((R -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
+         {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+-          go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R ∗ (R -∗ Ψ v) }}) ∧
++          srvOutOk resp err ∗ R ∗ (R -∗ Ψ v) }}) ∧
+       (R -∗ ∀ err : GoInterface,
+         notHandlerErr err -∗
+         go_etcd_io.etcd.cache.v3.srvErrOk err -∗ Ψ (PairV #GoInterface.nil #err))) -∗
+@@ -1006,7 +1183,7 @@ def srvInterceptorNR (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF)
+     R -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ srvInfoIs info -∗ srvInfoUtf8 info -∗ □ Q req -∗
+     ((R -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
+         {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+-          go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R ∗ (R -∗ Ψ v) }}) ∧
++          srvOutOk resp err ∗ R ∗ (R -∗ Ψ v) }}) ∧
+       (R -∗ ∀ err : GoInterface,
+         notHandlerErr err -∗
+         go_etcd_io.etcd.cache.v3.srvErrOk err -∗
+@@ -1070,7 +1247,7 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
+     srvInterceptorsOk Q ics Rs ∗ ([∗list] R ∈ Rs, R) ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗
+       srvInfoIs info ∗ srvInfoUtf8 info ∗ □ Q req ∗
+       ((([∗list] R ∈ Rs, R) -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
+-          {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
++          {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗ srvOutOk resp err ∗
+             ([∗list] R ∈ Rs, R) ∗ (([∗list] R ∈ Rs, R) -∗ Ψ v) }}) ∧
+         (([∗list] R ∈ Rs, R) -∗ ∀ err : GoInterface,
+           notHandlerErr err -∗
+@@ -1114,9 +1291,9 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
+         iapply wp_wand_r
+         isplitl [H HRs HR0' HR]
+         · iapply Hh' $$ %_ %_ %(fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+-            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R0 ∗ (R0 -∗ Ψ v))) [H HRs HR0'] HR
++            srvOutOk resp err ∗ R0 ∗ (R0 -∗ Ψ v))) [H HRs HR0'] HR
+           iapply (ih Rs (fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+-            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R0 ∗ (R0 -∗ Ψ v))))
++            srvOutOk resp err ∗ R0 ∗ (R0 -∗ Ψ v))))
+           iframe #
+           iframe HRs
+           isplit
+@@ -1127,7 +1304,7 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
+             · iframe
+             ispecialize H $$ HRR
+             iapply (wp_mono (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+-              go_etcd_io.etcd.cache.v3.srvErrOk err ∗ ([∗list] R ∈ R0 :: Rs, R) ∗
++              srvOutOk resp err ∗ ([∗list] R ∈ R0 :: Rs, R) ∗
+               (([∗list] R ∈ R0 :: Rs, R) -∗ Ψ v)))) $$ H
+             iintro %v ⟨%resp, %err, %Hv, #Hse, HRR, HΨ⟩
+             ihave ⟨HR2, HRs2⟩ := (BigSepL.bigSepL_cons (PROP := IProp GF) (Φ := fun _ R => R) (x := R0)
+@@ -1152,7 +1329,8 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
+             iexists GoInterface.nil, err
+             isplitr
+             · ipureintro; rfl
+-            iframe Hse
++            isplitr
++            · iapply srvOutOk_nil $$ Hse
+             iframe HR0'
+             iintro HR3
+             iapply H $$ [HR3 HRs'] %err Herr Hse
+diff --git a/Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerNR.lean b/Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerNR.lean
+index 2ee147f7aae..128a568b999 100644
+--- a/Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerNR.lean
++++ b/Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerNR.lean
+@@ -45,7 +45,7 @@ def grpcHandlerNRMd {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : Grp
+       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
+     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
+-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ errNR err }})
++        handlerErrOut Ψe err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err ∗ errNR err }})
+ 
+ instance grpcHandlerNRMd_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
+     (Spec : GrpcSpecMd Req Rep) : Persistent (grpcHandlerNRMd h S Spec) := by
+@@ -94,7 +94,7 @@ def grpcHandlerOwnNRMd {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec :
+       (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
+     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+         S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
+-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ errNR err }})
++        handlerErrOut Ψe err ∗ srvOutOk (interface.mkOk (go.GoType.PointerType Rep.ty) #resp) err ∗ errNR err }})
+ 
+ instance grpcHandlerOwnNRMd_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
+     (Spec : GrpcSpecMd Req Rep) : Persistent (grpcHandlerOwnNRMd h S Spec) := by
+@@ -188,7 +188,7 @@ theorem srvChainWP_of_nr (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
+     srvInterceptorsNR Q ics Rs ∗ ([∗list] R ∈ Rs, R) ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗
+       srvInfoIs info ∗ srvInfoUtf8 info ∗ □ Q req ∗
+       ((([∗list] R ∈ Rs, R) -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
+-          {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
++          {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗ srvOutOk resp err ∗
+             ([∗list] R ∈ Rs, R) ∗ (([∗list] R ∈ Rs, R) -∗ Ψ v) }}) ∧
+         (([∗list] R ∈ Rs, R) -∗ ∀ err : GoInterface,
+           notHandlerErr err -∗
+@@ -234,9 +234,9 @@ theorem srvChainWP_of_nr (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
+         iapply wp_wand_r
+         isplitl [H HRs HR0' HR]
+         · iapply Hh' $$ %_ %_ %(fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+-            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R0 ∗ (R0 -∗ Ψ v))) [H HRs HR0'] HR
++            srvOutOk resp err ∗ R0 ∗ (R0 -∗ Ψ v))) [H HRs HR0'] HR
+           iapply (ih Rs (fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+-            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R0 ∗ (R0 -∗ Ψ v))))
++            srvOutOk resp err ∗ R0 ∗ (R0 -∗ Ψ v))))
+           iframe #
+           iframe HRs
+           isplit
+@@ -247,7 +247,7 @@ theorem srvChainWP_of_nr (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
+             · iframe
+             ispecialize H $$ HRR
+             iapply (wp_mono (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+-              go_etcd_io.etcd.cache.v3.srvErrOk err ∗ ([∗list] R ∈ R0 :: Rs, R) ∗
++              srvOutOk resp err ∗ ([∗list] R ∈ R0 :: Rs, R) ∗
+               (([∗list] R ∈ R0 :: Rs, R) -∗ Ψ v)))) $$ H
+             iintro %v ⟨%resp, %err, %Hv, #Hse, HRR, HΨ⟩
+             ihave ⟨HR2, HRs2⟩ := (BigSepL.bigSepL_cons (PROP := IProp GF) (Φ := fun _ R => R) (x := R0)
+@@ -272,7 +272,8 @@ theorem srvChainWP_of_nr (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
+             iexists GoInterface.nil, err
+             isplitr
+             · ipureintro; rfl
+-            iframe Hse
++            isplitr
++            · iapply srvOutOk_nil $$ Hse
+             iframe HR0'
+             iintro HR3
+             iapply H $$ [HR3 HRs'] %err Herr Hse Hnr
+@@ -406,7 +407,8 @@ theorem wp_unaryHandlerOwnNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (m
+       iapply Hh $$ %m %Φ' %Ψe %ci %cd %«$r0_ptr» [HS HRs HSpec Ho]
+       · iframe; iframe #
+       inext
+-      iintro %resp %err' ⟨⟨HS, HRs⟩, Hres, Herrd, #Hse, #Hnr⟩
++      iintro %resp %err' ⟨⟨HS, HRs⟩, Hres, Herrd, #Hou, #Hnr⟩
++      ihave #Hse := srvOutOk_err _ _ $$ Hou
+       wp_auto
+       iapply HΦ
+       iframe
+@@ -460,12 +462,14 @@ theorem wp_unaryHandlerOwnNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (m
+           iapply Hh $$ %m %Φ' %Ψe %ci %cd %_ [HS HRs HSpec Ho]
+           · iframe; iframe #
+           inext
+-          iintro %resp %err' ⟨⟨HS, HRs⟩, Hres, Herrd, #Hse, #Hnr⟩
++          iintro %resp %err' ⟨⟨HS, HRs⟩, Hres, Herrd, #Hou, #Hnr⟩
++          ihave #Hse := srvOutOk_err _ _ $$ Hou
+           wp_auto
+           iexists _, _
+           isplitr
+           · ipureintro; rfl
+-          iframe Hse
++          isplitr
++          · rw [← hRep]; iexact Hou
+           isplitl [HRs]
+           · iexact HRs
+           iintro HRs
+diff --git a/Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvLog.lean b/Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvLog.lean
+new file mode 100644
+index 00000000000..f5d4fa53060
+--- /dev/null
++++ b/Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvLog.lean
+@@ -0,0 +1,159 @@
++/-
++**What the log interceptor reads of a request** (`v3rpc.logUnaryRequestStats`, `v3rpc/interceptor.go:91-182`;
++2026-12-22). After the handler it switches on the response's type and, for the KV service's `Range`, `Put`,
++`DeleteRange` and `Txn`, takes the request's `proto.Size` and text. `kvReqLogOk req`: a request of one of the four
++types is frozen (`EtcdPb.*ReqRoC`: its fields read-only for good, its hidden cells in protobuf's invariant), as grpc's
++decode leaves it (`InvKVConn.lean`'s `recv`), and has the content the redacting stringers' trusted specs take; nothing of
++another type. A race would show here: a handler that wrote its request could not give it back frozen. Lean-first.
++-/
++module
++
++public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
++public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequest
++public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RespShow
++
++@[expose] public section
++
++set_option linter.unusedSectionVars false
++
++noncomputable section
++
++namespace Perennial
++namespace EtcdGrove
++
++open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3 EtcdPb
++
++/-- The Go types of the KV service's four requests that the log interceptor reads. -/
++def kvReqTy [GooseExts] [GoGlobalContext] (T : go.GoType) : Prop :=
++  T = etcdserverpb.RangeRequest.ty ∨ T = etcdserverpb.PutRequest.ty ∨
++    T = etcdserverpb.DeleteRangeRequest.ty ∨ T = etcdserverpb.TxnRequest.ty
++
++section defs
++variable [GooseExts] [GooseSemantics] [GooseInterp]
++variable [go_gctx : GoGlobalContext]
++variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
++variable [sem : go.Semantics]
++
++/-- `req`, if a `*T`, is as `P` says at its address. -/
++def reqLogAt (req : GoInterface) (T : go.GoType) (P : Loc → IProp GF) : IProp GF :=
++  iprop(□ ∀ l : Loc, ⌜req = interface.mkOk (go.GoType.PointerType T) #l⌝ -∗ P l)
++
++/-- **What the log interceptor reads of a request** (persistent; see the file header). -/
++def kvReqLogOk (req : GoInterface) : IProp GF :=
++  iprop(reqLogAt req etcdserverpb.RangeRequest.ty (fun l =>
++      iprop((∃ o : OpFull, txn.rangeRequestIs l o) ∗ ∃ c : RangeReqC, rangeReqRoC l c)) ∗
++    reqLogAt req etcdserverpb.PutRequest.ty (fun l => iprop(∃ c : PutReqC, putReqRoC l c)) ∗
++    reqLogAt req etcdserverpb.DeleteRangeRequest.ty (fun l => iprop(∃ c : DelRangeReqC, delRangeReqRoC l c)) ∗
++    reqLogAt req etcdserverpb.TxnRequest.ty (fun l =>
++      iprop((∃ t : TxnModel, txn.txnRequestIs0 l t) ∗ ∃ c : TxnReqC, txnReqRoC l c)))
++
++instance reqLogAt_persistent (req : GoInterface) (T : go.GoType) (P : Loc → IProp GF) :
++    Persistent (reqLogAt (GF := GF) req T P) := by
++  unfold reqLogAt; infer_instance
++
++instance kvReqLogOk_persistent (req : GoInterface) : Persistent (kvReqLogOk (GF := GF) req) := by
++  unfold kvReqLogOk; infer_instance
++
++open Iris.ProofMode in
++include sem in
++theorem reqLogAt_other (req : GoInterface) (T : go.GoType) (P : Loc → IProp GF)
++    (h : ∀ l : Loc, req ≠ interface.mkOk (go.GoType.PointerType T) #l) : ⊢ reqLogAt (GF := GF) req T P := by
++  unfold reqLogAt
++  iintro !> %l %e
++  exact absurd e (h l)
++
++open Iris.ProofMode in
++include sem in
++theorem reqLogAt_intro (T : go.GoType) (P : Loc → IProp GF) (l : Loc) [Persistent (P l)] :
++    P l ⊢ reqLogAt (GF := GF) (interface.mkOk (go.GoType.PointerType T) #l) T P := by
++  unfold reqLogAt
++  iintro #H !> %l' %e
++  simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at e
++  have := go.intoVal_inj e.2
++  subst this
++  iexact H
++
++open Iris.ProofMode in
++include sem in
++/-- **A request of a type the log interceptor does not read.** -/
++theorem kvReqLogOk_other (T : go.GoType) (l : Loc) (h : ¬ kvReqTy T) :
++    ⊢ kvReqLogOk (GF := GF) (interface.mkOk (go.GoType.PointerType T) #l) := by
++  unfold kvReqTy at h
++  simp only [not_or] at h
++  unfold kvReqLogOk
++  isplitr
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) h.1 l))
++  isplitr
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) h.2.1 l))
++  isplitr
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) h.2.2.1 l))
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) h.2.2.2 l))
++
++open Iris.ProofMode in
++include sem in
++/-- **A `*RangeRequest`.** -/
++theorem kvReqLogOk_range (l : Loc) :
++    iprop((∃ o : OpFull, txn.rangeRequestIs l o) ∗ ∃ c : RangeReqC, rangeReqRoC l c) ⊢
++      kvReqLogOk (GF := GF) (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l) := by
++  iintro #H
++  unfold kvReqLogOk
++  isplitr
++  · iapply (reqLogAt_intro etcdserverpb.RangeRequest.ty (fun l => iprop((∃ o : OpFull, txn.rangeRequestIs l o) ∗ ∃ c : RangeReqC, rangeReqRoC l c)) l) $$ H
++  isplitr
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.RangeRequest.ty, etcdserverpb.PutRequest.ty]) l))
++  isplitr
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty]) l))
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.RangeRequest.ty, etcdserverpb.TxnRequest.ty]) l))
++
++open Iris.ProofMode in
++include sem in
++/-- **A `*PutRequest`.** -/
++theorem kvReqLogOk_put (l : Loc) :
++    iprop(∃ c : PutReqC, putReqRoC l c) ⊢
++      kvReqLogOk (GF := GF) (interface.mkOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) #l) := by
++  iintro #H
++  unfold kvReqLogOk
++  isplitr
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty]) l))
++  isplitr
++  · iapply (reqLogAt_intro etcdserverpb.PutRequest.ty (fun l => iprop(∃ c : PutReqC, putReqRoC l c)) l) $$ H
++  isplitr
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty]) l))
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.PutRequest.ty, etcdserverpb.TxnRequest.ty]) l))
++
++open Iris.ProofMode in
++include sem in
++/-- **A `*DeleteRangeRequest`.** -/
++theorem kvReqLogOk_delRange (l : Loc) :
++    iprop(∃ c : DelRangeReqC, delRangeReqRoC l c) ⊢
++      kvReqLogOk (GF := GF) (interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l) := by
++  iintro #H
++  unfold kvReqLogOk
++  isplitr
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.RangeRequest.ty]) l))
++  isplitr
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.PutRequest.ty]) l))
++  isplitr
++  · iapply (reqLogAt_intro etcdserverpb.DeleteRangeRequest.ty (fun l => iprop(∃ c : DelRangeReqC, delRangeReqRoC l c)) l) $$ H
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]) l))
++
++open Iris.ProofMode in
++include sem in
++/-- **A `*TxnRequest`.** -/
++theorem kvReqLogOk_txn (l : Loc) :
++    iprop((∃ t : TxnModel, txn.txnRequestIs0 l t) ∗ ∃ c : TxnReqC, txnReqRoC l c) ⊢
++      kvReqLogOk (GF := GF) (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l) := by
++  iintro #H
++  unfold kvReqLogOk
++  isplitr
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.TxnRequest.ty, etcdserverpb.RangeRequest.ty]) l))
++  isplitr
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.TxnRequest.ty, etcdserverpb.PutRequest.ty]) l))
++  isplitr
++  · iapply (reqLogAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.TxnRequest.ty, etcdserverpb.DeleteRangeRequest.ty]) l))
++  · iapply (reqLogAt_intro etcdserverpb.TxnRequest.ty (fun l => iprop((∃ t : TxnModel, txn.txnRequestIs0 l t) ∗ ∃ c : TxnReqC, txnReqRoC l c)) l) $$ H
++
++end defs
++
++end EtcdGrove
++end Perennial
+diff --git a/Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RespShow.lean b/Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RespShow.lean
+new file mode 100644
+index 00000000000..79dd3008746
+--- /dev/null
++++ b/Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RespShow.lean
+@@ -0,0 +1,216 @@
++/-
++**A unary response an interceptor may read after the handler** (2026-12-22): what etcd's log interceptor
++(`v3rpc.logUnaryRequestStats`) reads of the `any` a generated handler returned. It switches on the response's type
++and reads the four KV responses (`GetCount`, `GetDeleted`, `GetSucceeded`, `proto.Size`), whether or not the handler
++returned an error; every other type it leaves alone. `srvRespShow resp`: a KV response is a nil pointer or a frozen
++message (`rangeRespRoC`, ...: every field read-only, the hidden cells in protobuf's invariant), as the services give
++them to grpc (`InvKVConn.lean`'s `send`), and nothing of another type (a pointer, or nil). Lean-first.
++-/
++module
++
++public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeResponse
++public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnResponse
++
++@[expose] public section
++
++set_option linter.unusedSectionVars false
++
++noncomputable section
++
++namespace Perennial
++namespace EtcdGrove
++
++open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
++
++/-- The Go types of the KV service's four responses that the log interceptor reads. -/
++def kvRespTy [GooseExts] [GoGlobalContext] (T : go.GoType) : Prop :=
++  T = etcdserverpb.RangeResponse.ty ∨ T = etcdserverpb.PutResponse.ty ∨
++    T = etcdserverpb.DeleteRangeResponse.ty ∨ T = etcdserverpb.TxnResponse.ty
++
++section defs
++variable [GooseExts] [GooseSemantics] [GooseInterp]
++variable [go_gctx : GoGlobalContext]
++variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
++variable [sem : go.Semantics]
++
++/-- `resp`, if a `*T`, is a nil pointer or frozen (`P` at its address). -/
++def respShowAt (resp : GoInterface) (T : go.GoType) (P : Loc → IProp GF) : IProp GF :=
++  iprop(□ ∀ l : Loc, ⌜resp = interface.mkOk (go.GoType.PointerType T) #l⌝ -∗ ⌜l = null⌝ ∨ P l)
++
++/-- **A handler's response, as an interceptor may read it** (persistent; see the file header). -/
++def srvRespShow (resp : GoInterface) : IProp GF :=
++  iprop(⌜resp = GoInterface.nil ∨ ∃ (t : go.GoType) (l : Loc), resp = interface.mkOk t #l⌝ ∗
++    respShowAt resp etcdserverpb.RangeResponse.ty (fun l => iprop(∃ c : RangeRespC, rangeRespRoC l c)) ∗
++    respShowAt resp etcdserverpb.PutResponse.ty (fun l => iprop(∃ c : PutRespC, putRespRoC l c)) ∗
++    respShowAt resp etcdserverpb.DeleteRangeResponse.ty (fun l => iprop(∃ c : DelRangeRespC, delRangeRespRoC l c)) ∗
++    respShowAt resp etcdserverpb.TxnResponse.ty (fun l => iprop(∃ c : TxnRespC, txnRespRoC l c)))
++
++instance respShowAt_persistent (resp : GoInterface) (T : go.GoType) (P : Loc → IProp GF) :
++    Persistent (respShowAt (GF := GF) resp T P) := by
++  unfold respShowAt; infer_instance
++
++instance srvRespShow_persistent (resp : GoInterface) : Persistent (srvRespShow (GF := GF) resp) := by
++  unfold srvRespShow; infer_instance
++
++open Iris.ProofMode in
++include sem in
++/-- A response that is no `*T`. -/
++theorem respShowAt_other (resp : GoInterface) (T : go.GoType) (P : Loc → IProp GF)
++    (h : ∀ l : Loc, resp ≠ interface.mkOk (go.GoType.PointerType T) #l) : ⊢ respShowAt (GF := GF) resp T P := by
++  unfold respShowAt
++  iintro !> %l %e
++  exact absurd e (h l)
++
++include sem in
++theorem mkOk_ptr_ne {S T : go.GoType} (h : S ≠ T) (l l' : Loc) :
++    interface.mkOk (go.GoType.PointerType S) #l ≠ interface.mkOk (go.GoType.PointerType T) #l' := by
++  intro e
++  simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq, go.GoType.PointerType.injEq] at e
++  exact h e.1
++
++open Iris.ProofMode in
++include sem in
++/-- The `*T` at `l`, nil or as `P` says. -/
++theorem respShowAt_intro (T : go.GoType) (P : Loc → IProp GF) (l : Loc) [Persistent (P l)] :
++    ⌜l = null⌝ ∨ P l ⊢ respShowAt (GF := GF) (interface.mkOk (go.GoType.PointerType T) #l) T P := by
++  unfold respShowAt
++  iintro #H !> %l' %e
++  simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at e
++  have := go.intoVal_inj e.2
++  subst this
++  iexact H
++
++open Iris.ProofMode in
++include sem in
++/-- **No response** (an early refusal's `nil`). -/
++theorem srvRespShow_nil : ⊢ srvRespShow (GF := GF) GoInterface.nil := by
++  unfold srvRespShow
++  isplitr
++  · ipureintro; left; rfl
++  isplitr
++  · iapply (respShowAt_other _ _ _ (fun l e => by cases e))
++  isplitr
++  · iapply (respShowAt_other _ _ _ (fun l e => by cases e))
++  isplitr
++  · iapply (respShowAt_other _ _ _ (fun l e => by cases e))
++  · iapply (respShowAt_other _ _ _ (fun l e => by cases e))
++
++open Iris.ProofMode in
++include sem in
++/-- **A response of a type the log interceptor does not read.** -/
++theorem srvRespShow_other (T : go.GoType) (l : Loc) (h : ¬ kvRespTy T) :
++    ⊢ srvRespShow (GF := GF) (interface.mkOk (go.GoType.PointerType T) #l) := by
++  unfold kvRespTy at h
++  simp only [not_or] at h
++  unfold srvRespShow
++  isplitr
++  · ipureintro; right; exact ⟨_, _, rfl⟩
++  isplitr
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) h.1 l))
++  isplitr
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) h.2.1 l))
++  isplitr
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) h.2.2.1 l))
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) h.2.2.2 l))
++
++open Iris.ProofMode in
++include sem in
++/-- **A `*RangeResponse`**: nil, or frozen. -/
++theorem srvRespShow_range (l : Loc) :
++    ⌜l = null⌝ ∨ (∃ c : RangeRespC, rangeRespRoC l c) ⊢
++      srvRespShow (GF := GF) (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeResponse.ty) #l) := by
++  iintro #H
++  unfold srvRespShow
++  isplitr
++  · ipureintro; right; exact ⟨_, _, rfl⟩
++  isplitr
++  · iapply (respShowAt_intro etcdserverpb.RangeResponse.ty (fun l => iprop(∃ c : RangeRespC, rangeRespRoC l c)) l) $$ H
++  isplitr
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.RangeResponse.ty, etcdserverpb.PutResponse.ty]) l))
++  isplitr
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.RangeResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) l))
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.RangeResponse.ty, etcdserverpb.TxnResponse.ty]) l))
++
++open Iris.ProofMode in
++include sem in
++/-- **A `*PutResponse`**: nil, or frozen. -/
++theorem srvRespShow_put (l : Loc) :
++    ⌜l = null⌝ ∨ (∃ c : PutRespC, putRespRoC l c) ⊢
++      srvRespShow (GF := GF) (interface.mkOk (go.GoType.PointerType etcdserverpb.PutResponse.ty) #l) := by
++  iintro #H
++  unfold srvRespShow
++  isplitr
++  · ipureintro; right; exact ⟨_, _, rfl⟩
++  isplitr
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.PutResponse.ty, etcdserverpb.RangeResponse.ty]) l))
++  isplitr
++  · iapply (respShowAt_intro etcdserverpb.PutResponse.ty (fun l => iprop(∃ c : PutRespC, putRespRoC l c)) l) $$ H
++  isplitr
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.PutResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) l))
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.PutResponse.ty, etcdserverpb.TxnResponse.ty]) l))
++
++open Iris.ProofMode in
++include sem in
++/-- **A `*DeleteRangeResponse`**: nil, or frozen. -/
++theorem srvRespShow_delRange (l : Loc) :
++    ⌜l = null⌝ ∨ (∃ c : DelRangeRespC, delRangeRespRoC l c) ⊢
++      srvRespShow (GF := GF) (interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeResponse.ty) #l) := by
++  iintro #H
++  unfold srvRespShow
++  isplitr
++  · ipureintro; right; exact ⟨_, _, rfl⟩
++  isplitr
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.RangeResponse.ty]) l))
++  isplitr
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.PutResponse.ty]) l))
++  isplitr
++  · iapply (respShowAt_intro etcdserverpb.DeleteRangeResponse.ty (fun l => iprop(∃ c : DelRangeRespC, delRangeRespRoC l c)) l) $$ H
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.DeleteRangeResponse.ty, etcdserverpb.TxnResponse.ty]) l))
++
++open Iris.ProofMode in
++include sem in
++/-- **A `*TxnResponse`**: nil, or frozen. -/
++theorem srvRespShow_txn (l : Loc) :
++    ⌜l = null⌝ ∨ (∃ c : TxnRespC, txnRespRoC l c) ⊢
++      srvRespShow (GF := GF) (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnResponse.ty) #l) := by
++  iintro #H
++  unfold srvRespShow
++  isplitr
++  · ipureintro; right; exact ⟨_, _, rfl⟩
++  isplitr
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.TxnResponse.ty, etcdserverpb.RangeResponse.ty]) l))
++  isplitr
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.TxnResponse.ty, etcdserverpb.PutResponse.ty]) l))
++  isplitr
++  · iapply (respShowAt_other _ _ _ (mkOk_ptr_ne (sem := sem) (by simp [etcdserverpb.TxnResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) l))
++  · iapply (respShowAt_intro etcdserverpb.TxnResponse.ty (fun l => iprop(∃ c : TxnRespC, txnRespRoC l c)) l) $$ H
++
++open Iris.ProofMode in
++include sem in
++/-- **A nil response pointer**, of any type (a KV handler's error answer). -/
++theorem srvRespShow_null (T : go.GoType) :
++    ⊢ srvRespShow (GF := GF) (interface.mkOk (go.GoType.PointerType T) #null) := by
++  have h : ∀ (S : go.GoType) (P : Loc → IProp GF),
++      ⊢ respShowAt (interface.mkOk (go.GoType.PointerType T) #null) S P := by
++    intro S P
++    unfold respShowAt
++    iintro !> %l' %e
++    simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at e
++    have := go.intoVal_inj e.2
++    ileft
++    ipureintro; exact this.symm
++  unfold srvRespShow
++  isplitr
++  · ipureintro; right; exact ⟨_, _, rfl⟩
++  isplitr
++  · iapply h
++  isplitr
++  · iapply h
++  isplitr
++  · iapply h
++  · iapply h
++
++end defs
++
++end EtcdGrove
++end Perennial
