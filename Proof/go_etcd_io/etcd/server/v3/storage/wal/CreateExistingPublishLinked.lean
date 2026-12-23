@@ -194,7 +194,7 @@ macro "create_sync_offline" w:term:max : tactic => `(tactic| (
     try wp_auto
     haveI _hni : go.NotInterface go.int64 := ⟨by unfold go.int64; trivial⟩
     wp_pures
-    wp_apply (walfs.time.Duration.wp_Seconds dur) as %fl -
+    wp_apply (_root_.Perennial.time.Duration.wp_Seconds dur) as %fl -
     try wp_auto
     wp_apply Hhspec
     iclear Hhspec Hhs
