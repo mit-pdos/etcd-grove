@@ -29,6 +29,7 @@ nothing in `ownRawNodeAt` says the queue has none at a node with pre-vote off; t
 -/
 module
 
+public import Proof.AbstractBullets
 public import RaftTla.Proof.go_etcd_io.raft.v3.AdvanceAbsStep
 public import RaftTla.Proof.go_etcd_io.raft.v3.RawNodeAbsSpecs
 public import RaftTla.Proof.go_etcd_io.raft.v3.RawNodeAtLemmas
@@ -37,6 +38,10 @@ public import RaftTla.Proof.go_etcd_io.raft.v3.StepEndIp
 public import RaftTla.Proof.go_etcd_io.raft.v3.StepEndRole
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 

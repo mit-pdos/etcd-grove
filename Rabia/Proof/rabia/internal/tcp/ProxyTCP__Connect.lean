@@ -13,6 +13,7 @@ routines).
 -/
 module
 
+public import Proof.AbstractBullets
 public import Rabia.Proof.rabia.internal.tcp.ProxyTCP__sendLoop
 public import Rabia.Proof.rabia.internal.tcp.ProxyTCP__recvLoop
 public import Net.Spec.net.Listener__Accept
@@ -20,6 +21,10 @@ public import Net.Proof.net.AtAddr
 public import Net.Spec.net.Conn__Close
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -10% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 variable [Perennial.rabia.RbCfg]
 

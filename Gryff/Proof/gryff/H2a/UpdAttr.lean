@@ -5,11 +5,16 @@ Ported from dsverify-lab examples/gryff/proof/GryffProof/H2a/UpdAttr.lean (run g
 -/
 module
 
+public import Proof.AbstractBullets
 public import Gryff.Proof.gryff.H2a.Conf
 public import Gryff.Proof.gryff.H2a.EpAt
 public import Gryff.GeneratedProof.gryff.examples.gryffnet
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 noncomputable section
 

@@ -3,6 +3,7 @@ Proof of `Spec/.../mvcc/watcher__send.lean`. Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watcher__send
 public import Spec.go_etcd_io.etcd.client.pkg.v3.verify.Verify
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchSendLemmas
@@ -10,6 +11,10 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchSendApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchBatchCap
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 
