@@ -2090,7 +2090,7 @@ theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proofFk
       wp_apply (hPut γ P W Pk Pr b t st1 bk mvcc.metaBI key val Perennial.EtcdGrove.schema.confStateKeyBytes vb hP.1
           (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
           (fun h => by rw [hhk] at h; cases h) (fun h => by rw [hhk] at h; cases h) false false)
-        $$ [$Hact $Ht $Hl $Hbk $Hkey $Hval] as ⟨Hl, -, -, -⟩
+        $$ [$Hact $Ht $Hl $Hbk $Hkey $Hval] as ⟨-, Hl, -, -, -⟩
       · iframe #
         rw [fkPut_eq γ _ _ (by decide)]
         simp only [hkPut, hkPutH, BParams.ok_of_hk hhk, hhk, rbPut, hP.2.2.2.2, Bool.false_eq_true, ↓reduceIte]

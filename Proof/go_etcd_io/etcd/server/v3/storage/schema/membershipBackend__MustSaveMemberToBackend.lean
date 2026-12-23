@@ -200,7 +200,7 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClose
       (mvcc.KBReal.P_hv_of_ne d (by decide))
       (mvcc.KBReal.P_hw_of_ne d (by decide)) false false
       (_hkc := by decide))
-    $$ [$Hbpkg $HB $Ht $Hl $Hbm $Hks $Hvs' $Hhkp $Hr $Hfkp] as ⟨Hl, -, Hr, -⟩
+    $$ [$Hbpkg $HB $Ht $Hl $Hbm $Hks $Hvs' $Hhkp $Hr $Hfkp] as ⟨-, Hl, -, Hr, -⟩
   -- the part of `members`, at the entry put
   let st1 := st.put mvcc.membersBI (types.idStr mm.id) (apply.memberEnc mm) false false
   have hl1 : ∀ n, n = mvcc.membersBI.name →
