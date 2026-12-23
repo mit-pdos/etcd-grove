@@ -32,7 +32,9 @@ Its text is the same. It reaches `authBucketsAre` in two places:
 
 ## 4. Trust rows and top-level statements
 
-Measured on B2 merged with lean `2c9e496a2e3` (81965 jobs). Fingerprints and the changed definitions each row reaches: [rows.txt](rows.txt); every changed
+Measured on B2 merged with lean `2c9e496a2e3`, and again on d4-resolverbuild-model `7047b6e7216` (81965 jobs each): the same rows, reaching the same
+definitions of B2, and the same walk. Eight fingerprints differ between the two, only through 15 definitions of the grpc model's translation that d4's
+branch regenerated ([rows-rebase.txt](rows-rebase.txt)). Fingerprints and the changed definitions each row reaches: [rows.txt](rows.txt); every changed
 statement: [statements.md](statements.md). The directions are read from the statements, not proved.
 
 - **Gone: 4 axioms**, now theorems (section 1), **and 2 opaques**, `auth.userEncode` and `auth.roleEncode`, now definitions. **New: none.**
