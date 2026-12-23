@@ -54,7 +54,8 @@ constant under the 295 root modules for direct uses of its definitions; the othe
 **Both axioms claim less.** `newstream/Weaker.lean` proves that the new predicate implies the old one, and that each
 new spec follows from the old spec. Of the axioms the results rest on, only these two reach the predicate, on the premise side.
 
-**Trust-base rows** (counted against lean `7ccb147c2a1`; they wait for coordinator E, and no baseline is updated). In both, the
+**Trust-base rows** (counted against `d4-authq-land` `dd52a11b386`, which contains lean `14cb55d9b16`; approved by coordinator E, #102 7979562859, and
+updated in the baseline and the collections in the landing of `d4-oncecleanup/2026-12-22`). In both, the
 changed definitions are `connDialFactsOk` and `grpcConnCore`, each on the premise side only. No theorem of a
 `TopLevelRobustness` module (227) reaches a change.
 
