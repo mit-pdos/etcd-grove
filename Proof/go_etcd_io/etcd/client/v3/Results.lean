@@ -1780,7 +1780,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   iunfold etcdTxnSpecMWl at Hspec
   icases Hspec with ⟨%Hwl, Hspec⟩
   iunfold etcdTxnSpecM, etcdTxnSpecMW at Hspec
-  icases Hr with ⟨#Hreq, #Hw, #HrC⟩
+  icases Hr with ⟨#Hreq, #Hw⟩
   ihave ⟨%ts, %es, #Htq, #Htw, %Hmod⟩ := txnReq_of_requestIs r t $$ [$Hreq $Hw]
   ihave #HrH := txnReqRecvU_hidden r t ts es Hmod $$ [$Hrq $Htq]
   -- (kvscw P4, #84) the handler's check is the model's refusal but for a put's value or lease error
@@ -2197,7 +2197,7 @@ theorem putReq_learnerOk (l : Loc) (m : (pbPutRequestU (GF := GF)).M) :
       (interface.mkOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) #l) := by
   change putReqRecvU l m ⊢ _
   unfold putReqRecvU
-  simp only [pbPutReqC_roC]
+  simp only [EtcdPb.pbPutReqC_roC]
   iintro ⟨%c, #Hc, -⟩
   iapply v3rpc.learnerReqOk_put $$ Hc
 
@@ -2206,7 +2206,7 @@ theorem deleteReq_learnerOk (l : Loc) (m : (pbDeleteRangeRequestU (GF := GF)).M)
       (interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l) := by
   change delRangeReqRecvU l m ⊢ _
   unfold delRangeReqRecvU
-  simp only [pbDelRangeReqC_roC]
+  simp only [EtcdPb.pbDelRangeReqC_roC]
   iintro ⟨%c, #Hc, -⟩
   iapply v3rpc.learnerReqOk_delRange $$ Hc
 
@@ -2261,10 +2261,11 @@ theorem txnReq_learnerOk (l : Loc) (m : (pbTxnRequestU (GF := GF)).M) :
     (pbTxnRequestU (GF := GF)).recv l m ⊢ v3rpc.learnerReqOk
       (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l) := by
   change txnReqRecvU l m ⊢ _
+  haveI : Persistent (txnReqRecvU (GF := GF) l m) := txnReqRecvU_persistent l m
   iintro #H
   ihave #H0 := txnReqRecvU_is0U l m $$ H
   unfold txnReqRecvU txn.txnRequestIs0U
-  simp only [pbTxnReqC_roC]
+  simp only [EtcdPb.pbTxnReqC_roC]
   icases H with ⟨%c, #Hc, -⟩
   icases H0 with ⟨#Hr, -⟩
   iapply (v3rpc.learnerReqOk_txn l m c)
