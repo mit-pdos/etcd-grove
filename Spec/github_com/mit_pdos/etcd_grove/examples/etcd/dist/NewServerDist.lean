@@ -141,7 +141,7 @@ abbrev NewServer.specG_dist [π : Net.NetProtoGS] (on : Bool) : Prop :=
   -- bytes, each `http://host`), for the `strings.Join`s of their strings (`publishV3`'s log lines,
   -- the transport's `X-PeerURLs`); (M1 and F7, 2026-11-26) restored here: this statement was copied from
   -- `specG` before `specG` took the premise (`notes/axiom-review/dist-axiom-diff.md`, `f7-diff-vs-inprocess.md`)
-  etcdURLsFit U.peer → etcdURLsFit U.client →
+  etcdURLsFit U.peer → etcdURLsFit U.client → cfg.Name'.length < 2 ^ 20 →
   -- (2026-11-03, the final whole-`bootOk` review's S2 and M2; slots of the slot convention,
   -- `notes/spec-first-plan.md`) the raft node's condition on the configuration (a positive
   -- heartbeat, a scope restriction: `raftNode.bootCfg`), and the transport's on its directory, of

@@ -98,7 +98,7 @@ theorem startMember.wp_proof
       hNx Htb Hrb48 HrbN
       hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdirok
       (etcdstart.peerURLsDir_httpURL dir id peerAddr Hdirok Hdir)
-      (etcdstart.etcdURLsFit_httpURL peerAddr Hpf) (etcdstart.etcdURLsFit_httpURL client Hcf)
+      (etcdstart.etcdURLsFit_httpURL peerAddr Hpf) (etcdstart.etcdURLsFit_httpURL client Hcf) (etcdstart.nameFits_of name HnL)
       -- (2026-11-03, the final whole-`bootOk` review) the raft node's and the transport's slots: the
       -- literal's clock, the directory of the peers
       (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (by rw [hvs]; exact Hdirps)

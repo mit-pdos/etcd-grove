@@ -784,13 +784,38 @@ theorem treeWpS_wrapTxn (inner : VTree) (P : TxnReqC → Prop)
   · ipureintro; exact hc
 
 
+/-! ### No unknown fields, level by level -/
+
+/-- No unknown fields at any level of an operation (`txnReqUfNil`'s part). -/
+def reqOpUfNil (c : ReqOpC) : Prop := ∀ p ∈ reqOpLevels c, p.2 = []
+
+theorem reqOpUfNil_iff (c : ReqOpC) : reqOpUfNil c ↔ c.uf = [] ∧ ∀ p ∈ reqOpULevels c.req, p.2 = [] := by
+  simp only [reqOpUfNil, reqOpLevels_eq, List.forall_mem_cons]
+
+theorem txnReqUfNil_iff (t : TxnReqC) : txnReqUfNil t ↔ t.uf = [] ∧ (∀ c ∈ t.compare, c.uf = []) ∧
+    (∀ c ∈ t.success, reqOpUfNil c) ∧ (∀ c ∈ t.failure, reqOpUfNil c) := by
+  simp only [txnReqUfNil, txnReqLevels_eq, List.forall_mem_cons, List.forall_mem_append, List.forall_mem_map,
+    reqOpUfNil, and_assoc]
+  refine and_congr_right fun _ => and_congr_right fun _ => and_congr ?_ ?_ <;>
+    exact ⟨fun h c hc p hp => h p (reqOpsLevels_mem.2 ⟨c, hc, hp⟩), fun h p hp => by
+      obtain ⟨c, hc, hp⟩ := reqOpsLevels_mem.1 hp
+      exact h c hc p hp⟩
+
+theorem reqOpUUfNil_range (r : RangeReqC) (h : r.uf = []) : ∀ p ∈ reqOpULevels (some (.range r)), p.2 = [] := by
+  simp [reqOpULevels, h]
+theorem reqOpUUfNil_put (r : PutReqC) (h : r.uf = []) : ∀ p ∈ reqOpULevels (some (.put r)), p.2 = [] := by
+  simp [reqOpULevels, h]
+theorem reqOpUUfNil_delRange (r : DelRangeReqC) (h : r.uf = []) :
+    ∀ p ∈ reqOpULevels (some (.delRange r)), p.2 = [] := by
+  simp [reqOpULevels, h]
+
 /-- What an operation's store gives: a decoded operation reading back as `op`, no unknown fields. -/
 def opS (op : TxnOp) (x : Loc) : IProp GF :=
-  iprop(∃ c : ReqOpC, reqOpDecSt x c ∗ ⌜reqOpToM c = op ∧ reqOpOkM c ∧ reqOpUfOk c⌝)
+  iprop(∃ c : ReqOpC, reqOpDecSt x c ∗ ⌜reqOpToM c = op ∧ reqOpOkM c ∧ reqOpUfNil c⌝)
 
 theorem opsS_join : ∀ (ops : List TxnOp) (ps : List Loc),
     ([∗list] op;p ∈ ops;ps, opS (GF := GF) op p) ⊢
-      ∃ cs : List ReqOpC, reqOpsDecSt ps cs ∗ ⌜reqOpsToM cs = ops ∧ reqOpsOkM cs ∧ ∀ c ∈ cs, reqOpUfOk c⌝
+      ∃ cs : List ReqOpC, reqOpsDecSt ps cs ∗ ⌜reqOpsToM cs = ops ∧ reqOpsOkM cs ∧ ∀ c ∈ cs, reqOpUfNil c⌝
   | [], [] => by
     iintro -; iexists []
     simp only [reqOpsDecSt, reqOpsToM, reqOpsOkM]
@@ -834,7 +859,7 @@ theorem cmpsS_join : ∀ (cs : List CmpModel) (ps : List Loc),
 
 /-- What a transaction's store gives. -/
 def txnS (cs : List CmpModel) (ts es : List TxnOp) (x : Loc) : IProp GF :=
-  iprop(∃ t : TxnReqC, txnReqDecSt x t ∗ ⌜txnReqToM t = ⟨cs, ts, es⟩ ∧ txnReqOkM t ∧ txnReqUfOk t⌝)
+  iprop(∃ t : TxnReqC, txnReqDecSt x t ∗ ⌜txnReqToM t = ⟨cs, ts, es⟩ ∧ txnReqOkM t ∧ txnReqUfNil t⌝)
 
 def BranchWpS (ops : List TxnOp) (bt : VTree) : Prop :=
   ∀ Φ : val → IProp GF,
@@ -897,9 +922,9 @@ theorem treeWp_txnStrctS (cs : List CmpModel) (ts es : List TxnOp) (tsT esT : VT
     refine ⟨fun x hx => ?_, hs.2.1, hf.2.1⟩
     obtain ⟨c, -, rfl⟩ := List.mem_map.1 hx
     exact cmpOfM_ok c
-  · refine (txnReqUfOk_iff _).2 ⟨ufWire_nil _, fun x hx => ?_, hs.2.2, hf.2.2⟩
+  · refine (txnReqUfNil_iff _).2 ⟨rfl, fun x hx => ?_, hs.2.2, hf.2.2⟩
     obtain ⟨c, -, rfl⟩ := List.mem_map.1 (show x ∈ cs.map cmpOfM from hx)
-    exact ufWire_nil _
+    rfl
 
 theorem opS_put (op : TxnOp) (h1 : ∀ o, op ≠ .get o) (h2 : ∀ o, op ≠ .delete o) (h3 : ∀ cs ts es, op ≠ .txn cs ts es)
     (Φ : val → IProp GF) :
@@ -920,7 +945,7 @@ theorem opS_put (op : TxnOp) (h1 : ∀ o, op ≠ .get o) (h2 : ∀ o, op ≠ .de
   iexists _
   iframe Hc
   ipureintro
-  refine ⟨?_, ?_, (reqOpUfOk_iff _).2 ⟨ufWire_nil _, (reqOpUUfOk_put _).2 (ufWire_nil _)⟩⟩
+  refine ⟨?_, ?_, (reqOpUfNil_iff _).2 ⟨rfl, reqOpUUfNil_put _ rfl⟩⟩
   · simp only [reqOpToM, putOfM_toM]
     exact putTxnOp_putOfOp op h1 h2 h3
   · simp only [reqOpOkM]; exact putOfM_ok op
@@ -947,7 +972,7 @@ theorem treeWp_reqOpS : ∀ (op : TxnOp), OpOk op → ∀ Φ : val → IProp GF,
     iframe Hc
     ipureintro
     exact ⟨by simp only [reqOpToM, rangeOfM_toM o hok.1], by simp only [reqOpOkM],
-      (reqOpUfOk_iff _).2 ⟨ufWire_nil _, (reqOpUUfOk_range _).2 (ufWire_nil _)⟩⟩
+      (reqOpUfNil_iff _).2 ⟨rfl, reqOpUUfNil_range _ rfl⟩⟩
   | .delete o, hok, Φ => by
     simp only [OpOk] at hok
     iintro H
@@ -966,13 +991,13 @@ theorem treeWp_reqOpS : ∀ (op : TxnOp), OpOk op → ∀ Φ : val → IProp GF,
     iframe Hc
     ipureintro
     exact ⟨by simp only [reqOpToM, delOfM_toM o hok.1], by simp only [reqOpOkM],
-      (reqOpUfOk_iff _).2 ⟨ufWire_nil _, (reqOpUUfOk_delRange _).2 (ufWire_nil _)⟩⟩
+      (reqOpUfNil_iff _).2 ⟨rfl, reqOpUUfNil_delRange _ rfl⟩⟩
   | .txn cs ts es, hok, Φ => by
     simp only [OpOk] at hok
     obtain ⟨hcs, hts, hes⟩ := hok
     iintro H
     simp only [reqOpTree]
-    iapply (treeWpS_wrapTxn _ (fun t => txnReqToM t = ⟨cs, ts, es⟩ ∧ txnReqOkM t ∧ txnReqUfOk t)
+    iapply (treeWpS_wrapTxn _ (fun t => txnReqToM t = ⟨cs, ts, es⟩ ∧ txnReqOkM t ∧ txnReqUfNil t)
       (fun Ψ => by
         iintro HΨ
         iapply (treeWp_ptr_fupd (V := etcdserverpb.TxnRequest))
@@ -998,7 +1023,7 @@ theorem treeWp_reqOpS : ∀ (op : TxnOp), OpOk op → ∀ Φ : val → IProp GF,
     iframe Hc
     ipureintro
     exact ⟨by simp only [reqOpToM, ht.1], by simp only [reqOpOkM]; exact ht.2.1,
-      (reqOpUfOk_iff _).2 ⟨ufWire_nil _, (reqOpUUfOk_txn _).2 ht.2.2⟩⟩
+      (reqOpUfNil_iff _).2 ⟨rfl, ht.2.2⟩⟩
   | .put k v l, _, Φ => by
     simp only [reqOpTree]
     exact opS_put (.put k v l) (fun _ h => by cases h) (fun _ h => by cases h) (fun _ _ _ h => by cases h) Φ
@@ -1098,7 +1123,7 @@ theorem pbTxnRequestT_reqSat : (pbTxnRequestT (GF := GF)).ReqSat := by
   ihave HQ := Hx $$ Hl
   unfold txnS
   icases HQ with ⟨%t, Ht, %ht⟩
-  imod (txnReqDecSt_dec l t ht.2.2 ⊤) $$ Ht with Ht
+  imod (txnReqDecSt_dec l t (txnReqUfOk_of_nil ht.2.2) ⊤) $$ Ht with Ht
   imod ((show txnReqDecC l t ⊢ |={⊤}=> txnReqRoC l t ∗ txnReqBytesNil l t from txnReqDecC_freeze l t ⊤)) $$ Ht with ⟨Hc, HN⟩
   imodintro
   iframe Hs
@@ -1111,7 +1136,8 @@ theorem pbTxnRequestT_reqSat : (pbTxnRequestT (GF := GF)).ReqSat := by
     iframe HN
     ipureintro
     have ht1 : txnReqToM t = m := ht.1
-    refine ⟨ht1, ht.2.1, Hw, ?_⟩
+    refine ⟨ht1, ht.2.1, Hw, ?_, ht.2.2, Nat.lt_of_le_of_lt
+      (txnReqSize_le_wire t ht.2.2 ht.2.1 (by rw [ht1]; exact Hw)) (by rw [ht1]; exact Hw)⟩
     rw [txnReqDepth_eq_model t ht.2.1, ht1, ← hm, ← txnReqDepth_eq_model _ hok]
     exact hd
   · ipureintro; trivial
@@ -1120,7 +1146,10 @@ end wpsDec
 end stores
 
 /-- **`TxnRequest`'s registration** (prototype-only axiom; the Scope's R, `[v5]`'s split
-registries: a method's request). -/
+registries: a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbTxnRequestT_reg {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] [HeapGS HasLC.hasLC GF] [go.Semantics] [go_etcd_io.etcd.client.v3.Assumptions] :
     grpcReqModelOf GF etcdserverpb.TxnRequest.ty = some (pbTxnRequestT (GF := GF))

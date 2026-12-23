@@ -42,7 +42,7 @@ private theorem mixedClientShares [GoGlobalContext] [GoLocalContext] [go.Semanti
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (c : ClusterNames) (d : Deployment) (xs : List (MixedClient × state))
     (hu : (mixedPrefixes xs).Nodup) :
-    ([∗list] a ∈ d.members.map Member.client, ∃ mid : w64, maintAddrAt (G := G) c a mid) ∗
+    ([∗list] a ∈ d.members.map Member.client, maintAddrAny (G := G) c a) ∗
       (⌜putgetPfx ∈ mixedPrefixes xs⌝ -∗ maintWriterShare c putgetPfx (d.members.map Member.client)) ∗
       (⌜durablePfx ∈ mixedPrefixes xs⌝ -∗ maintWriterShare c durablePfx (d.members.map Member.client)) ⊢
     [∗list] x ∈ xs, mixedClientShare c d x.1 := by
@@ -105,7 +105,7 @@ theorem mixedClientListBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
     (hn : ∀ n σ, (MixedClient.durable n, σ) ∈ xs → 0 ≤ sint.Z n)
     (Hbl : ∀ x ∈ xs, (extLocal Fs.fsExt x.2.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] :
-    ([∗list] t ∈ cmsD d, maintAddrAt (G := G) c t.client t.id) ∗
+    ([∗list] t ∈ cmsD d, maintAddrAt (G := G) noFloor c t.client t.id) ∗
       etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) ⊢ |={⊤}=>
        ∃ Ps : Nat → IProp etcdDistGF,
          ⌜∀ (j : Nat) (m : Expr × state), (mixedClientList d xs)[j]? = some m →

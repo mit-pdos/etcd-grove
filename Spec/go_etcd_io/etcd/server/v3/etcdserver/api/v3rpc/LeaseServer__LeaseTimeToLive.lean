@@ -41,7 +41,7 @@ then the header filled. Everything back, and `leaseTTLOut`: on success the respo
 asked lease (its `ID` the request's), with its header filled and the server's verdict (the request
 authenticated and the check passed relative to `n`, with `r.Keys` the key check's), on the server's
 response or the not-found response alike (auth-lease S4, Freeze §4.4 F4, §10 T1); on an error `nil`. The request is owned (`r ↦{dq} v`), not the gRPC
-wire model's persistent fields (`pbLeaseGrantRequest.recv`'s form): the stage that links the
+wire model's persistent fields (`pbLeaseTimeToLiveRequest.recv`): the stage that links the
 handler to the gRPC server reconciles them. (k8s 7f-4, T-h6) The context holds nothing at net/http's
 keys (`http.netCtxOk`, which grpc's run context gives: `netCtxOk_of_runCtx`). (k8s 7f-4, Addendum T-k)
 Its causes are context errors or etcd's no-leader error (`v3rpc.ctxCauseOk`: `ctxCauseOk_of_runCtx`). -/

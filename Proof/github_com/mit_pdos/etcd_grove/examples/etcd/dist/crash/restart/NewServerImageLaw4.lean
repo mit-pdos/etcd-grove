@@ -114,7 +114,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 `newServer_law_image` takes as given. -/
 abbrev newServerFresh.law (I : Robust.MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment)
     (boot : List LogEntry) (i : Nat) (lm : lease.Mode := .none) (au : Bool := false)
-    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
+    (Addr : IProp etcdDistGF := memberAddrD c d i)
     (withRaft : Bool := false) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γm : GName)
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc),
@@ -347,7 +347,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       v3rpc.maxTxnOpsOk_default (v3compactor.bootCfg_off _ _ _ Hret) hNx Htb Hrb48 HrbN
       (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl) hpfx hΦs ⟨fgp, Hfgp, rfl⟩
       Hdok (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdirm) (etcdURLsFit_httpURL m.peer Hpf)
-      (etcdURLsFit_httpURL m.client Hcfit) (raftNode.bootCfg_of _ rfl)
+      (etcdURLsFit_httpURL m.client Hcfit) (nameFits_of m.name (Hnlen m (List.mem_of_getElem? hm))) (raftNode.bootCfg_of _ rfl)
       (lease.minTTLCfg_of _ rfl rfl rfl (etcdstart.memberLtOk_of_kvCongr hcg hlt).1
         (etcdstart.memberLtOk_of_kvCongr hcg hlt).2) (by rw [hvsγ]; exact Hbc)
       (memberCfg_tokenOk _ _ _ _ _ _)

@@ -49,7 +49,7 @@ theorem deleteRange_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗
-        txn.deleteRangeRequestIsU r o ∗ pbHiddenOk etcdserverpb.DeleteRangeRequest EtcdPb.delRangeReqSchema r ∗
+        txn.deleteRangeRequestIsU r o ∗ delRangeReqMarshalOk r o ∗
         kvDepOwnM ρ.kv.au s E ρ γr tok d ∗ ⌜kvDepPreM ρ.kv.au d (.deleteRange o)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜kvReqInWO wl (.deleteRange o)⌝ ∗
@@ -155,7 +155,7 @@ theorem etcd_deleteHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   iclear Hr
   rw [show (pbDeleteRangeRequestU (GF := GF)).recv r o = delRangeReqRecvU r o from rfl]
   ihave #Hr := delRangeReqRecvU_isU r o $$ Hrq
-  ihave #HrH := delRangeReqRecvU_hiddenOk r o $$ Hrq
+  ihave #HrH := delRangeReqRecvU_marshalOk r o $$ Hrq
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd

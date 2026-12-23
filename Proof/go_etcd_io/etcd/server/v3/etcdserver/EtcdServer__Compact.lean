@@ -271,6 +271,7 @@ theorem EtcdServer.Compact.wp_proof
   obtain ⟨hvt, hvi, hvu⟩ := hvr
   simp only at hvt hvi hvu Hrv
   subst hvt hvi
+  have hsz := Hrv.2.2
   ihave ⟨Hreq, %Hpnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hreq
   iStructNamedSuffix Hreq "Q"
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
@@ -354,7 +355,7 @@ theorem EtcdServer.Compact.wp_proof
   iunfold EtcdPb.compactReqFields at HrF'
   icases HrF' with ⟨-, ⟨#RevisionQ, #PhysicalQ⟩, -⟩
   ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with compaction := some ⟨rv.Revision', rv.Physical', cuf⟩ } _ (irrCompaction rv.Revision')
-    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl $$ [«$a1»]
+    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl (by irr_size hsz) $$ [«$a1»]
   · iframe «$a1»
     isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
     simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
@@ -439,7 +440,7 @@ theorem EtcdServer.Compact.wp_proof
     (try wp_auto)
     wp_if_destruct
     · -- no trace from the apply thread: the request's own (`EnsureTrace`'s)
-      rw [Hrv.2]
+      rw [Hrv.2.1]
       (try wp_auto)
       icases Hbr with (⟨%Haerr, Hresp⟩ | ⟨%Haerr, #HaE, #HcId⟩)
       · -- the compaction's response
@@ -490,7 +491,7 @@ theorem EtcdServer.Compact.wp_proof
         ipureintro; decide
       iclear Hown0
       irename : (traceutil.ownTrace av.Trace' te : IProp GF) => Hown0
-      rw [Hrv.2]
+      rw [Hrv.2.1]
       (try wp_auto)
       icases Hbr with (⟨%Haerr, Hresp⟩ | ⟨%Haerr, #HaE, #HcId⟩)
       · -- the compaction's response
@@ -532,7 +533,7 @@ theorem EtcdServer.Compact.wp_proof
         · exact absurd hae Haerr
   · -- not proposed, or no result: the error
     subst Hrn
-    rw [Hrv.2]
+    rw [Hrv.2.1]
     (try wp_auto)
     rcases err with ei | _
     · (try wp_auto)

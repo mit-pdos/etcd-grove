@@ -472,7 +472,7 @@ theorem delRangeReqRecvU_isU (r : Loc) (o : OpFull) :
   unfold delRangeReqRecvU txn.deleteRangeRequestIsU
   simp only [pbDelRangeReqC_roC]
   iintro ⟨%c, #H, #N, %hc⟩
-  obtain ⟨rfl, hw⟩ := hc
+  obtain ⟨rfl, hw, -, -⟩ := hc
   have hk : c.key.length < grpcMsgMax := by rw [opWireLen_delRangeReqToM] at hw; omega
   isplitl
   · iapply delRangeReqRoC_is r c hk

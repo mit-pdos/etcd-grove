@@ -46,7 +46,7 @@ theorem urlInit_table_get (c : w8) :
   ihave #Hu : (urlInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   iunfold urlInit at Hu
-  icases Hu with ⟨%t, #Ht, %Htv⟩
+  icases Hu with ⟨⟨%t, #Ht, %Htv⟩, -⟩
   iexists t
   iframe Ht
   ipureintro

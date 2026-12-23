@@ -9,6 +9,7 @@ exported fields, and no message's hidden cells, which `Marshal` writes.
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReqSize
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqFrozen
 public import Proof.google_golang_org.protobuf.proto.PbMsgAllocFrac
 public import Spec.google_golang_org.protobuf.proto.MarshalIRR
@@ -157,21 +158,23 @@ theorem irrOwnC_freeze (E : CoPset) (l : Loc) (c : IrrC) : irrOwnC (GF := GF) l 
   · iexact Hpb
   ipureintro; exact hu
 
-/-- **The whole `*pb.InternalRaftRequest` `p` holds `rq`, owned**, its header too: what `proto.Marshal` takes. -/
+/-- **The whole `*pb.InternalRaftRequest` `p` holds `rq`, owned**, its header too, its encoding below `proto.Marshal`'s
+`2 ^ 48` bytes: what `proto.Marshal` takes. -/
 def irrReqFull (p : Loc) (rq : apply.IRRModel) : IProp GF :=
-  iprop(∃ c : IrrC, ⌜apply.irrRepr c ∧ apply.irrOfC c = rq⌝ ∗ irrOwnC p c)
+  iprop(∃ c : IrrC, ⌜apply.irrRepr c ∧ apply.irrOfC c = rq⌝ ∗ ⌜irrSize c < 2 ^ 48⌝ ∗ irrOwnC p c)
 
 /-- **The `*pb.InternalRaftRequest` `p` holds `rq` but for its `Header`, owned** (see the file header): the codec's
-owned message at a content without a header, the struct's `Header` any pointer (the proposer overwrites it). -/
+owned message at a content without a header, the struct's `Header` any pointer (the proposer overwrites it). Its encoding leaves room for the header below
+`proto.Marshal`'s bound (`irrSizeOk`; `reqSizeMax`'s docstring says what this excludes). -/
 def irrReqOwn (p : Loc) (rq : apply.IRRModel) : IProp GF :=
   iprop(∃ (c : IrrC) (v : etcdserverpb.InternalRaftRequest),
-    ⌜apply.irrRepr c ∧ apply.irrOfC c = { rq with header := none }⌝ ∗ p ↦ v ∗
+    ⌜apply.irrRepr c ∧ apply.irrOfC c = { rq with header := none }⌝ ∗ ⌜irrSizeOk c⌝ ∗ p ↦ v ∗
     ⌜v.ID' = c.id ∧ v.LeaseRevokeClaim' = c.leaseRevokeClaim ∧ ufWire irrSchema c.uf⌝ ∗
     irrOptsRo { v with Header' := null } c ∗ (∃ du, v.unknownFields' ↦*{du} c.uf))
 
 /-- **A literal holds the request** `rq` its fields' frozen messages say. -/
 theorem irrReqOwn_lit (p : Loc) (c : IrrC) (v : etcdserverpb.InternalRaftRequest) (rq : apply.IRRModel)
-    (hr : apply.irrRepr c) (hrq : apply.irrOfC c = rq) :
+    (hr : apply.irrRepr c) (hrq : apply.irrOfC c = rq) (hs : irrSizeOk c) :
     p ↦ v ∗ ⌜v.ID' = c.id ∧ v.LeaseRevokeClaim' = c.leaseRevokeClaim ∧ v.unknownFields' = slice.nil ∧ c.uf = []⌝ ∗
       irrOptsRo v c ⊢ irrReqOwn (GF := GF) p rq := by
   subst hrq
@@ -182,6 +185,8 @@ theorem irrReqOwn_lit (p : Loc) (c : IrrC) (v : etcdserverpb.InternalRaftRequest
   iframe Hp O0 O1 O2 O3 O4 O5 O6 O7 O8 O10 O11 O12 O13 O14 O15 O16 O17 O18 O19 O20 O21 O22 O23 O24 O25 O26 O27 O28 O29 O30 O31
   isplitr
   · ipureintro; exact ⟨hr, rfl⟩
+  isplitr
+  · ipureintro; exact irrSizeOk_noHdr hs
   isplitr
   · ipureintro
     show _ ∧ _ ∧ ufWire irrSchema c.uf
@@ -222,11 +227,11 @@ theorem irrReqOwn_header (p : Loc) (rq : apply.IRRModel) :
       structFieldRef etcdserverpb.InternalRaftRequest go!"Authenticate" p ↦ la ∗
       ⌜la = null ↔ rq.authenticate = none⌝ ∗
       structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0 ∗
-      (∀ (h : Loc) (hc : ReqHeaderC), structFieldRef etcdserverpb.InternalRaftRequest go!"Authenticate" p ↦ la -∗
+      (∀ (h : Loc) (hc : ReqHeaderC), ⌜hdrSizeOk hc⌝ -∗ structFieldRef etcdserverpb.InternalRaftRequest go!"Authenticate" p ↦ la -∗
         structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h -∗ reqHeaderRoC h hc -∗
         irrReqFull p (apply.withHeader rq (apply.headerOfC hc))) := by
   unfold irrReqOwn irrReqFull irrOwnC irrOwnP irrOptsRo
-  iintro ⟨%c, %v, %hc, Hl, %Hv, ⟨#O0, #O1, #O2, #O3, #O4, #O5, #O6, #O7, #O8, -, #O10, #O11, #O12, #O13, #O14, #O15, #O16, #O17, #O18, #O19, #O20, #O21, #O22, #O23, #O24, #O25, #O26, #O27, #O28, #O29, #O30, #O31⟩, HUs⟩
+  iintro ⟨%c, %v, %hc, %hs, Hl, %Hv, ⟨#O0, #O1, #O2, #O3, #O4, #O5, #O6, #O7, #O8, -, #O10, #O11, #O12, #O13, #O14, #O15, #O16, #O17, #O18, #O19, #O20, #O21, #O22, #O23, #O24, #O25, #O26, #O27, #O28, #O29, #O30, #O31⟩, HUs⟩
   obtain ⟨hr, hrq⟩ := hc
   ihave %ha : ⌜v.Authenticate' = null ↔ rq.authenticate = none⌝ $$ []
   · ihave %hh := optRo_isSome _ _ _ $$ O12
@@ -242,13 +247,15 @@ theorem irrReqOwn_header (p : Loc) (rq : apply.IRRModel) :
   iframe Authenticate Header
   isplitr
   · ipureintro; exact ha
-  iintro %h %hd Authenticate Header #Hh
+  iintro %h %hd %hhd Authenticate Header #Hh
   iexists { c with header := some hd }
   isplitr
   · ipureintro
     refine ⟨hr, ?_⟩
     show ({ apply.irrOfC c with header := some (apply.headerOfC hd) } : apply.IRRModel) = _
     rw [hrq]; rfl
+  isplitr
+  · ipureintro; exact irrSize_header_lt hs hhd
   iexists { v with Header' := h }
   isplitr [HUs]
   · iapply typedPointsto_combine _ _ _ Hnn
@@ -372,7 +379,7 @@ theorem irrReqOwn_struct (p : Loc) (rq : apply.IRRModel) :
     irrReqOwn (GF := GF) p rq ⊢ ∃ v : etcdserverpb.InternalRaftRequest,
       p ↦ v ∗ ⌜p ≠ null ∧ irrPtrsOf v rq⌝ ∗ (p ↦ v -∗ irrReqOwn p rq) := by
   unfold irrReqOwn
-  iintro ⟨%c, %v, %hc, Hl, %Hv, #Hos, HUs⟩
+  iintro ⟨%c, %v, %hc, %hsz, Hl, %Hv, #Hos, HUs⟩
   ihave %hp := irrOptsRo_ptrs _ _ $$ Hos
   rw [hc.2] at hp
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hnn⟩
@@ -383,14 +390,14 @@ theorem irrReqOwn_struct (p : Loc) (rq : apply.IRRModel) :
   iintro Hl
   iexists c, v
   iframe Hl Hos HUs
-  ipureintro; exact ⟨hc, Hv⟩
+  ipureintro; exact ⟨hc, hsz, Hv⟩
 
 /-- **The whole request's struct, to read and give back.** -/
 theorem irrReqFull_struct (p : Loc) (rq : apply.IRRModel) :
     irrReqFull (GF := GF) p rq ⊢ ∃ v : etcdserverpb.InternalRaftRequest,
       p ↦ v ∗ ⌜p ≠ null ∧ irrPtrsOf v rq⌝ ∗ (p ↦ v -∗ irrReqFull p rq) := by
   unfold irrReqFull irrOwnC irrOwnP
-  iintro ⟨%c, %hc, %v, Hl, %Hv, #Hos, HUs⟩
+  iintro ⟨%c, %hc, %hsz, %v, Hl, %Hv, #Hos, HUs⟩
   ihave %hp := irrOptsRo_ptrs _ _ $$ Hos
   rw [hc.2] at hp
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hnn⟩
@@ -402,20 +409,22 @@ theorem irrReqFull_struct (p : Loc) (rq : apply.IRRModel) :
   iexists c
   isplitr
   · ipureintro; exact hc
+  isplitr
+  · ipureintro; exact hsz
   iexists v
   iframe Hl Hos HUs
   ipureintro; exact Hv
 
 /-- **The request frozen for `proto.Marshal`.** -/
 theorem irrReqFull_freeze (E : CoPset) (p : Loc) (rq : apply.IRRModel) :
-    irrReqFull (GF := GF) p rq ⊢ |={E}=> ∃ c : IrrC, ⌜apply.irrRepr c ∧ apply.irrOfC c = rq⌝ ∗ irrRoC p c := by
+    irrReqFull (GF := GF) p rq ⊢ |={E}=> ∃ c : IrrC, ⌜(apply.irrRepr c ∧ apply.irrOfC c = rq) ∧ irrSize c < 2 ^ 48⌝ ∗ irrRoC p c := by
   unfold irrReqFull
-  iintro ⟨%c, %h, H⟩
+  iintro ⟨%c, %h, %hs, H⟩
   imod irrOwnC_freeze E p c $$ H with #H
   imodintro
   iexists c
   iframe H
-  ipureintro; exact h
+  ipureintro; exact ⟨h, hs⟩
 
 theorem irrOHeader_of_roC (q : Loc) (x : ReqHeaderC) :
     (irrOHeader (GF := GF)).roC q x ⊢ reqHeaderRoC q x := BIBase.Entails.rfl

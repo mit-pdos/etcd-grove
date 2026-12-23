@@ -300,7 +300,11 @@ when the peer advertised it). *Outside
 the model* (stuck, `stuck()`): transport credentials other than insecure, a
 service config other than `{"loadBalancingPolicy": "round_robin"}`, compression, client stats
 handlers, binary logging, `InTapHandle`, a server buffer pool other than the default,
-`Server.ServeHTTP`, a unix address with a custom dialer. *Server stats handlers* (2026-11-22, for
+`Server.ServeHTTP`, a unix address with a custom dialer. Compression is on in the real etcd binary:
+`server/embed` links `google.golang.org/grpc/encoding/gzip`, which registers gzip when loaded, through
+`go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc`. So it accepts gzip-compressed requests, which the model
+excludes and no client spec here can send; etcd's configured receive limit (`MaxRequestBytes` + 512 KiB) bounds
+their decompressed length (grpc-go v1.84.0 `rpc_util.go`, `decompress`). *Server stats handlers* (2026-11-22, for
 etcd's otelgrpc handler) get grpc-go's events in grpc-go's order (`TagConn`/`ConnBegin`/`ConnEnd` per
 connection; per call `TagRPC`, `InHeader`, `Begin`, `InPayload`, `OutHeader`, `OutPayload`,
 `OutTrailer`, `End`, with grpc-go's fields but `InHeader.WireLength`, the model's choice:

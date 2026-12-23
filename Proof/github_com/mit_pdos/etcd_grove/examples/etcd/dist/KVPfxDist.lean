@@ -8,7 +8,7 @@ half of the KV state (`etcdKV γk σ`, which the start has after the members' bo
 `kvPfxInv γk ps`, with, for each owned prefix `p` of `ps` (at the ghost name `γ`), half of a ghost variable
 holding `pfxView p σ`, the state's key-values under `p`. The owner of `p` holds the other half, so only it
 changes them; a write of the owner of `p` leaves every other prefix's key-values as they were when no prefix
-is a prefix of another (`PfxsApart`; the deployment's are `pg/`, `du/`, `cw/`, `wk/`, `ck/`).
+is a prefix of another (`PfxsApart`; the deployment's are `pg/`, `du/`, `cw/`, `wk/`, `ck/`, `mi/`, `nm/svc/`).
 
 - `pfxView`, `PfxsApart`, `PfxLocal` (an update of the state that changes no key-value of a prefix apart
   from `p`), `pfxLocal_putKey` (a put of a key under `p` is local to `p`);
@@ -128,6 +128,87 @@ theorem pfxChOk_step (ps : List (GoString × GName)) (ok : GoString → mvcc.Cha
       rcases List.prefix_or_prefix_of_prefix hec hpc with h1 | h1
       · exact absurd h1 (hap k i e (p, γ) hki hk hi)
       · exact absurd h1 (hap i k (p, γ) e (Ne.symm hki) hi hk)
+
+/-- The changes of `cs` of a key under `p`. -/
+def pfxOf (p : GoString) (cs : List mvcc.Change) : List mvcc.Change :=
+  cs.filter (fun c => decide (p <+: c.key))
+
+/-- **The revisions of `l` with a change under `p`**, the first of `l` revision `n + 1`: each such
+revision with its changes under `p`. -/
+def chsFrom (p : GoString) : Nat → List (List mvcc.Change) → List (Nat × List mvcc.Change)
+  | _, [] => []
+  | n, cs :: l => (if pfxOf p cs = [] then [] else [(n + 1, pfxOf p cs)]) ++ chsFrom p (n + 1) l
+
+/-- **The prefix's history**: the state's revisions with a change of a key under `p`, with those changes. -/
+def pfxChs (p : GoString) (σ : KVState) : List (Nat × List mvcc.Change) :=
+  chsFrom p σ.compacted σ.changes
+
+/-- A prefix's ghost value: its key-values and its history. -/
+abbrev PfxV : Type := List EtcdKv × List (Nat × List mvcc.Change)
+
+/-- The ghost value of a prefix with no key-value and no change. -/
+def pfxV0 : PfxV := ([], [])
+
+/-- **The prefix's view with its history.** -/
+def pfxVH (p : GoString) (σ : KVState) : PfxV := (pfxView p σ, pfxChs p σ)
+
+theorem chsFrom_append (p : GoString) :
+    ∀ (n : Nat) (l m : List (List mvcc.Change)),
+      chsFrom p n (l ++ m) = chsFrom p n l ++ chsFrom p (n + l.length) m
+  | n, [], m => by simp [chsFrom]
+  | n, cs :: l, m => by
+    simp only [List.cons_append, chsFrom, chsFrom_append p (n + 1) l m, List.append_assoc,
+      List.length_cons]
+    rw [show n + 1 + l.length = n + (l.length + 1) by omega]
+
+/-- No change under `p`: no revision in the history. -/
+theorem chsFrom_nil (p : GoString) :
+    ∀ (n : Nat) (l : List (List mvcc.Change)), (∀ cs ∈ l, ∀ c ∈ cs, ¬ p <+: c.key) → chsFrom p n l = []
+  | _, [], _ => rfl
+  | n, cs :: l, h => by
+    have h1 : pfxOf p cs = [] :=
+      List.filter_eq_nil_iff.2 (fun c hc => by simpa using h cs List.mem_cons_self c hc)
+    simp only [chsFrom, h1, ite_true, List.nil_append]
+    exact chsFrom_nil p (n + 1) l (fun cs' hcs' => h cs' (List.mem_cons_of_mem _ hcs'))
+
+/-- No revision in the history: no change under `p`. -/
+theorem chsFrom_eq_nil (p : GoString) :
+    ∀ (n : Nat) (l : List (List mvcc.Change)), chsFrom p n l = [] → ∀ cs ∈ l, ∀ c ∈ cs, ¬ p <+: c.key
+  | _, [], _ => by simp
+  | n, cs :: l, h => by
+    intro cs' hcs' c hc hpc
+    simp only [chsFrom] at h
+    split at h
+    · rename_i h1
+      rcases List.mem_cons.1 hcs' with rfl | hcs'
+      · exact (List.filter_eq_nil_iff.1 h1 c hc) (by simpa using hpc)
+      · exact chsFrom_eq_nil p (n + 1) l (by simpa using h) cs' hcs' c hc hpc
+    · simp at h
+
+/-- **An update local to `p` keeps the view and the history of every prefix apart from `p`.** -/
+theorem pfxVH_local {p : GoString} {f : KVState → KVState} (hf : PfxLocal p f) (σ : KVState)
+    (q : GoString) (hqp : ¬ q <+: p) (hpq : ¬ p <+: q) : pfxVH q (f σ) = pfxVH q σ := by
+  obtain ⟨hc, _, new, hnew, hloc⟩ := hf.2 σ
+  have hn : chsFrom q (σ.compacted + σ.changes.length) new = [] := by
+    apply chsFrom_nil
+    intro cs hcs c hc' hqc
+    rcases List.prefix_or_prefix_of_prefix hqc (hloc cs hcs c hc') with h | h
+    · exact hqp h
+    · exact hpq h
+  unfold pfxVH pfxChs
+  rw [hf.1 σ q hqp hpq, hc, hnew, chsFrom_append, hn, List.append_nil]
+
+/-- The start's value: no key-value, no change. -/
+theorem pfxVH_init {σ₀ : KVState} (h0 : σ₀.kvs = []) (hc0 : ∀ cs ∈ σ₀.changes, cs = [])
+    (p : GoString) : pfxVH p σ₀ = pfxV0 := by
+  have hn : chsFrom p σ₀.compacted σ₀.changes = [] := by
+    apply chsFrom_nil
+    intro cs hcs c hc
+    rw [hc0 cs hcs] at hc
+    simp at hc
+  unfold pfxVH pfxV0 pfxChs pfxView
+  rw [h0, hn]
+  rfl
 
 /-- A filter that selects no key of `nv`'s is unchanged by inserting `nv` (leasing's
 `filter_btInsert`). -/
@@ -329,6 +410,29 @@ theorem mem_of_mem_pfxView {p : GoString} {σ : KVState} {x : EtcdKv} (hx : x �
 
 end pure
 
+/-- The two halves of a list of apart prefixes. -/
+theorem PfxsApart.left {ps qs : List (GoString × GName)} (h : PfxsApart (ps ++ qs)) : PfxsApart ps := by
+  intro i j a b hij ha hb
+  have hi := (List.getElem?_eq_some_iff.1 ha).1
+  have hj := (List.getElem?_eq_some_iff.1 hb).1
+  exact h i j a b hij (by rw [List.getElem?_append_left hi]; exact ha) (by rw [List.getElem?_append_left hj]; exact hb)
+
+theorem PfxsApart.right {ps qs : List (GoString × GName)} (h : PfxsApart (ps ++ qs)) : PfxsApart qs := by
+  intro i j a b hij ha hb
+  exact h (ps.length + i) (ps.length + j) a b (by omega)
+    (by rw [List.getElem?_append_right (by omega), Nat.add_sub_cancel_left]; exact ha)
+    (by rw [List.getElem?_append_right (by omega), Nat.add_sub_cancel_left]; exact hb)
+
+theorem PfxsApart.across {ps qs : List (GoString × GName)} (h : PfxsApart (ps ++ qs)) {a b : GoString × GName}
+    (ha : a ∈ ps) (hb : b ∈ qs) : ¬ a.1 <+: b.1 ∧ ¬ b.1 <+: a.1 := by
+  obtain ⟨i, hi⟩ := List.getElem?_of_mem ha
+  obtain ⟨j, hj⟩ := List.getElem?_of_mem hb
+  have hil := (List.getElem?_eq_some_iff.1 hi).1
+  have h1 : (ps ++ qs)[i]? = some a := by rw [List.getElem?_append_left hil]; exact hi
+  have h2 : (ps ++ qs)[ps.length + j]? = some b := by
+    rw [List.getElem?_append_right (by omega), Nat.add_sub_cancel_left]; exact hj
+  exact ⟨h _ _ a b (by omega) h1 h2, h _ _ b a (by omega) h2 h1⟩
+
 /-! ## The shared invariant -/
 
 section ghost
@@ -346,34 +450,48 @@ abbrev kvShareN : Namespace := client.kvClientN .@ "share"
 prefix's view's half, the list of its changes (`γh`, append-only: every change of the KV is an owner's update
 firing in this invariant), the state extending the start's `σ₀` (`KVExt`: every update keeps the compaction
 revision and base and appends changes), and each
-prefix's discipline over its history (`ok`, F5). -/
-def kvPfxInv (γk : KVNames) (ps : List (GoString × GName)) (ok : GoString → mvcc.Change → Prop)
+prefix's discipline over its history (`ok`, F5). The prefixes `qs` (#102 item 7) have their history in their ghost
+value too (`pfxVH`, `KVPfxHV.lean`'s laws): what their owners need to know that nobody else changed their keys and
+changed them back. -/
+def kvPfxInv (γk : KVNames) (ps qs : List (GoString × GName)) (ok : GoString → mvcc.Change → Prop)
     (γh : GName) (σ₀ : KVState) : IProp GF :=
   inv kvShareN iprop(∃ σ : KVState, etcdKV γk σ ∗
     ([∗list] _k ↦ e ∈ ps, ghostVar e.2 (1 : Qp).half (pfxView e.1 σ)) ∗
+    ([∗list] _k ↦ e ∈ qs, ghostVar e.2 (1 : Qp).half (pfxVH e.1 σ)) ∗
     monoListAuthOwn γh 1 σ.changes ∗
-    ⌜KVExt σ₀ σ ∧ ∀ e ∈ ps, PfxChOk e.1 (ok e.1) σ.changes⌝)
+    ⌜KVExt σ₀ σ ∧ ∀ e ∈ ps ++ qs, PfxChOk e.1 (ok e.1) σ.changes⌝)
 
 /-- **The prefix `p` is owned at `γ` in the shared KV of `γk`, under the discipline `okp`, its history
 at `γh` from the start `σ₀`** (persistent; F5: what an owner that reads the history holds). -/
 def kvPfxH (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop) (γh : GName)
     (σ₀ : KVState) : IProp GF :=
-  iprop(∃ (ps : List (GoString × GName)) (i : Nat) (ok : GoString → mvcc.Change → Prop),
-    ⌜PfxsApart ps ∧ ps[i]? = some (p, γ) ∧ ∀ c, ok p c ↔ okp c⌝ ∗ kvPfxInv γk ps ok γh σ₀)
+  iprop(∃ (ps qs : List (GoString × GName)) (i : Nat) (ok : GoString → mvcc.Change → Prop),
+    ⌜PfxsApart (ps ++ qs) ∧ ps[i]? = some (p, γ) ∧ ∀ c, ok p c ↔ okp c⌝ ∗ kvPfxInv γk ps qs ok γh σ₀)
 
 /-- **The prefix `p` is owned at `γ` in the shared KV of `γk`** (persistent; the owner's half,
 `ghostVar γ ½ v`, is separate), with no discipline on its changes. -/
 def kvPfx (γk : KVNames) (p : GoString) (γ : GName) : IProp GF :=
   iprop(∃ (γh : GName) (σ₀ : KVState), kvPfxH γk p γ (fun _ => True) γh σ₀)
 
-instance kvPfxInv_persistent (γk : KVNames) (ps : List (GoString × GName))
+/-- **`kvPfxH` for a prefix whose ghost value has its history** (`pfxVH`, #102 item 7): its owner knows that no change of
+its keys is another's (`KVPfxHV.lean`). -/
+def kvPfxHV (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop) (γh : GName)
+    (σ₀ : KVState) : IProp GF :=
+  iprop(∃ (ps qs : List (GoString × GName)) (i : Nat) (ok : GoString → mvcc.Change → Prop),
+    ⌜PfxsApart (ps ++ qs) ∧ qs[i]? = some (p, γ) ∧ ∀ c, ok p c ↔ okp c⌝ ∗ kvPfxInv γk ps qs ok γh σ₀)
+
+instance kvPfxInv_persistent (γk : KVNames) (ps qs : List (GoString × GName))
     (ok : GoString → mvcc.Change → Prop) (γh : GName) (σ₀ : KVState) :
-    Persistent (kvPfxInv (GF := GF) γk ps ok γh σ₀) := by
+    Persistent (kvPfxInv (GF := GF) γk ps qs ok γh σ₀) := by
   unfold kvPfxInv; infer_instance
 
 instance kvPfxH_persistent (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop)
     (γh : GName) (σ₀ : KVState) : Persistent (kvPfxH (GF := GF) γk p γ okp γh σ₀) := by
   unfold kvPfxH; infer_instance
+
+instance kvPfxHV_persistent (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop)
+    (γh : GName) (σ₀ : KVState) : Persistent (kvPfxHV (GF := GF) γk p γ okp γh σ₀) := by
+  unfold kvPfxHV; infer_instance
 
 instance kvPfx_persistent (γk : KVNames) (p : GoString) (γ : GName) :
     Persistent (kvPfx (GF := GF) γk p γ) := by
@@ -385,11 +503,11 @@ theorem kvPfx_of_H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Chang
     kvPfxH (GF := GF) γk p γ okp γh σ₀ ⊢ kvPfx γk p γ := by
   iintro #H
   iunfold kvPfxH at H
-  icases H with ⟨%ps, %i, %ok, %Hps, #Hinv⟩
+  icases H with ⟨%ps, %qs, %i, %ok, %Hps, #Hinv⟩
   iunfold kvPfx
   iexists γh, σ₀
   iunfold kvPfxH
-  iexists ps, i, ok
+  iexists ps, qs, i, ok
   iframe Hinv
   ipureintro
   exact ⟨Hps.1, Hps.2.1, fun c => ⟨fun _ => trivial, fun _ => (Hps.2.2 c).2 (h c)⟩⟩
@@ -422,6 +540,14 @@ theorem views_frame (ps : List (GoString × GName)) (i : Nat) (σ σ' : KVState)
   · rw [if_pos hki, if_pos hki]
   · rw [if_neg hki, if_neg hki, h k e hki hk]
 
+/-- The prefixes' items with their history, at a state where they are the same. -/
+theorem viewsV_keep (qs : List (GoString × GName)) (σ σ' : KVState) (h : ∀ e ∈ qs, pfxVH e.1 σ' = pfxVH e.1 σ) :
+    ([∗list] _k ↦ e ∈ qs, ghostVar (GF := GF) e.2 (1 : Qp).half (pfxVH e.1 σ)) ⊢
+      [∗list] _k ↦ e ∈ qs, ghostVar e.2 (1 : Qp).half (pfxVH e.1 σ') := by
+  apply BigSepL.bigSepL_mono
+  intro k e hk
+  rw [h e (List.mem_of_getElem? hk)]
+
 /-- An update local to the owned prefix leaves the others' views. -/
 theorem views_local {ps : List (GoString × GName)} {i : Nat} {p : GoString} {γ : GName}
     (hap : PfxsApart ps) (hi : ps[i]? = some (p, γ)) {f : KVState → KVState} (hf : PfxLocal p f)
@@ -450,15 +576,17 @@ theorem kvPfx_au1H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Chang
   have Hm2 := kvShareN_mask s hs
   iintro ⟨#Hpfx, #Hinv, Hstep⟩
   iunfold kvPfxH at Hpfx
-  icases Hpfx with ⟨%ps, %i, %ok, %Hps, #Hsh⟩
+  icases Hpfx with ⟨%ps, %qs, %i, %ok, %Hps, #Hsh⟩
   obtain ⟨Hap, Hi, Hok⟩ := Hps
+  have Hi' : (ps ++ qs)[i]? = some (p, γ) := by
+    rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 Hi).1]; exact Hi
   iunfold kvPfxInv at Hsh
   iauintro
   unfold atomic_acc
   iinv Hinv with >Hw Hclosew
   icases Hw with ⟨%v, Hhalf, HW⟩
   iinv Hsh with >Hs Hcloses
-  icases Hs with ⟨%σ, Hσ, Hviews, Hh, %Hσok⟩
+  icases Hs with ⟨%σ, Hσ, Hviews, Hqs, Hh, %Hσok⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -467,8 +595,8 @@ theorem kvPfx_au1H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Chang
   isplit
   · iintro Hσ
     imod Hmask with -
-    imod Hcloses $$ [Hσ Hviews Hh] with -
-    · inext; iexists σ; iframe Hσ Hviews Hh; ipureintro; exact Hσok
+    imod Hcloses $$ [Hσ Hviews Hqs Hh] with -
+    · inext; iexists σ; iframe Hσ Hviews Hqs Hh; ipureintro; exact Hσok
     imod Hclosew $$ [Hhalf HW] with -
     · inext; iexists v; iframe Hhalf HW
     imodintro
@@ -485,17 +613,19 @@ theorem kvPfx_au1H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Chang
     imod (monoListAuthOwn_update (f σ).changes hpre) $$ Hh with ⟨Hh, #Hlb⟩
     have hpre' : KVExt σ₀ σ ∧ PfxChOk p okp σ.changes :=
       ⟨Hσok.1, fun cs hcs c hc hpc =>
-        (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi) cs hcs c hc hpc)⟩
+        (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi') cs hcs c hc hpc)⟩
     imod Hstep $$ %σ %hpre' Hlb HW with ⟨HW, HQ⟩
-    ihave Hrest := views_frame ps i σ (f σ) (views_local Hap Hi hf σ) $$ Hrest
-    have hnext : KVExt σ₀ (f σ) ∧ ∀ e ∈ ps, PfxChOk e.1 (ok e.1) (f σ).changes := by
+    ihave Hrest := views_frame ps i σ (f σ) (views_local Hap.left Hi hf σ) $$ Hrest
+    ihave Hqs := viewsV_keep qs σ (f σ) (fun e he => pfxVH_local hf σ e.1 (Hap.across (List.mem_of_getElem? Hi) he).2
+      (Hap.across (List.mem_of_getElem? Hi) he).1) $$ Hqs
+    have hnext : KVExt σ₀ (f σ) ∧ ∀ e ∈ ps ++ qs, PfxChOk e.1 (ok e.1) (f σ).changes := by
       refine ⟨⟨by rw [hc]; exact Hσok.1.1, by rw [hb]; exact Hσok.1.2.1,
         Hσok.1.2.2.trans hpre⟩, ?_⟩
       rw [hnew]
-      exact pfxChOk_step ps ok i p γ Hap Hi σ.changes new hloc
+      exact pfxChOk_step (ps ++ qs) ok i p γ Hap Hi' σ.changes new hloc
         (fun cs hcs c hc' => (Hok c).2 (hok σ new hnew cs hcs c hc')) Hσok.2
-    imod Hcloses $$ [Hσ Hown Hrest Hh] with -
-    · inext; iexists (f σ); iframe Hσ Hh
+    imod Hcloses $$ [Hσ Hown Hrest Hqs Hh] with -
+    · inext; iexists (f σ); iframe Hσ Hqs Hh
       isplitl [Hown Hrest]
       · iapply (views_acc ps i p γ Hi (f σ)).2
         iframe Hown Hrest
@@ -540,7 +670,7 @@ theorem kvPfx_readAu (γk : KVNames) (p : GoString) (γ : GName) (s : String) (h
   iunfold kvPfx at Hpfx
   icases Hpfx with ⟨%γh, %σ₀, #HpH⟩
   iunfold kvPfxH at HpH
-  icases HpH with ⟨%ps, %i, %ok, %Hps, #Hsh⟩
+  icases HpH with ⟨%ps, %qs, %i, %ok, %Hps, #Hsh⟩
   obtain ⟨Hap, Hi, -⟩ := Hps
   iunfold kvPfxInv at Hsh
   iunfold kvReadAu
@@ -551,7 +681,7 @@ theorem kvPfx_readAu (γk : KVNames) (p : GoString) (γ : GName) (s : String) (h
   iinv Hinv with >Hw Hclosew
   icases Hw with ⟨%v, Hhalf, HW⟩
   iinv Hsh with >Hs Hcloses
-  icases Hs with ⟨%σ, Hσ, Hviews, Hh, %Hσok⟩
+  icases Hs with ⟨%σ, Hσ, Hviews, Hqs, Hh, %Hσok⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -560,8 +690,8 @@ theorem kvPfx_readAu (γk : KVNames) (p : GoString) (γ : GName) (s : String) (h
   isplit
   · iintro Hσ
     imod Hmask with -
-    imod Hcloses $$ [Hσ Hviews Hh] with -
-    · inext; iexists σ; iframe Hσ Hviews Hh; ipureintro; exact Hσok
+    imod Hcloses $$ [Hσ Hviews Hqs Hh] with -
+    · inext; iexists σ; iframe Hσ Hviews Hqs Hh; ipureintro; exact Hσok
     imod Hclosew $$ [Hhalf HW] with -
     · inext; iexists v; iframe Hhalf HW
     imodintro
@@ -572,8 +702,8 @@ theorem kvPfx_readAu (γk : KVNames) (p : GoString) (γ : GName) (s : String) (h
     ihave %Hv := ghostVar_agree γ v _ (pfxView p σ) _ $$ Hhalf Hown
     subst Hv
     imod Hstep $$ HW with ⟨HW, #HQ⟩
-    imod Hcloses $$ [Hσ Hown Hrest Hh] with -
-    · inext; iexists σ; iframe Hσ Hh
+    imod Hcloses $$ [Hσ Hown Hrest Hqs Hh] with -
+    · inext; iexists σ; iframe Hσ Hqs Hh
       isplitl [Hown Hrest]
       · iapply (views_acc ps i p γ Hi σ).2
         iframe Hown Hrest
@@ -601,8 +731,10 @@ theorem kvPfx_readAuH (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Ch
   have Hm2 := kvShareN_mask s hs
   iintro ⟨#Hpfx, #Hinv, #Hl0, #Hstep⟩
   iunfold kvPfxH at Hpfx
-  icases Hpfx with ⟨%ps, %i, %ok, %Hps, #Hsh⟩
+  icases Hpfx with ⟨%ps, %qs, %i, %ok, %Hps, #Hsh⟩
   obtain ⟨Hap, Hi, Hok⟩ := Hps
+  have Hi' : (ps ++ qs)[i]? = some (p, γ) := by
+    rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 Hi).1]; exact Hi
   iunfold kvPfxInv at Hsh
   iunfold kvReadAu
   iunfold kvAu
@@ -612,7 +744,7 @@ theorem kvPfx_readAuH (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Ch
   iinv Hinv with >Hw Hclosew
   icases Hw with ⟨%v, Hhalf, HW⟩
   iinv Hsh with >Hs Hcloses
-  icases Hs with ⟨%σ, Hσ, Hviews, Hh, %Hσok⟩
+  icases Hs with ⟨%σ, Hσ, Hviews, Hqs, Hh, %Hσok⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -621,8 +753,8 @@ theorem kvPfx_readAuH (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Ch
   isplit
   · iintro Hσ
     imod Hmask with -
-    imod Hcloses $$ [Hσ Hviews Hh] with -
-    · inext; iexists σ; iframe Hσ Hviews Hh; ipureintro; exact Hσok
+    imod Hcloses $$ [Hσ Hviews Hqs Hh] with -
+    · inext; iexists σ; iframe Hσ Hviews Hqs Hh; ipureintro; exact Hσok
     imod Hclosew $$ [Hhalf HW] with -
     · inext; iexists v; iframe Hhalf HW
     imodintro
@@ -636,10 +768,10 @@ theorem kvPfx_readAuH (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Ch
     subst Hv
     have hpre' : l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes :=
       ⟨Hp.2, Hσok.1, fun cs hcs c hc hpc =>
-        (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi) cs hcs c hc hpc)⟩
+        (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi') cs hcs c hc hpc)⟩
     imod Hstep $$ %σ %hpre' Hlb HW with ⟨HW, #HQ⟩
-    imod Hcloses $$ [Hσ Hown Hrest Hh] with -
-    · inext; iexists σ; iframe Hσ Hh
+    imod Hcloses $$ [Hσ Hown Hrest Hqs Hh] with -
+    · inext; iexists σ; iframe Hσ Hqs Hh
       isplitl [Hown Hrest]
       · iapply (views_acc ps i p γ Hi σ).2
         iframe Hown Hrest
@@ -650,10 +782,9 @@ theorem kvPfx_readAuH (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Ch
     iintro !>
     iexact HQ
 
-/-- `n` ghost variables at `[]`, each whole. -/
-theorem ghostVars_alloc (n : Nat) :
-    ⊢ |==> ∃ γs : List GName, ⌜γs.length = n⌝ ∗
-      [∗list] γ ∈ γs, ghostVar (GF := GF) γ 1 ([] : List EtcdKv) := by
+/-- `n` ghost variables at `v`, each whole. -/
+theorem ghostVars_allocV {A : Type} [Pos.Countable A] (v : A) (n : Nat) :
+    ⊢ |==> ∃ γs : List GName, ⌜γs.length = n⌝ ∗ [∗list] γ ∈ γs, ghostVar (GF := GF) γ 1 v := by
   induction n with
   | zero =>
     imodintro
@@ -665,7 +796,7 @@ theorem ghostVars_alloc (n : Nat) :
   | succ n ih =>
     ihave H := ih
     imod H with ⟨%γs, %hl, Hs⟩
-    imod (ghostVar_alloc (GF := GF) ([] : List EtcdKv)) with Hγ
+    imod (ghostVar_alloc (GF := GF) v) with Hγ
     icases Hγ with ⟨%γ, Hγ⟩
     imodintro
     iexists γ :: γs
@@ -674,11 +805,98 @@ theorem ghostVars_alloc (n : Nat) :
     · iapply BigSepL.bigSepL_cons.2
       iframe Hγ Hs
 
+/-- Whole ghost variables at the start's views, as the invariant's halves and the owners'. -/
+theorem ghostVars_halves {A : Type} [Pos.Countable A] (v : A) (V : GoString → A) (hv : ∀ p, V p = v) (pfxs : List GoString)
+    (γs : List GName) (hl : γs.length = pfxs.length) :
+    ([∗list] γ ∈ γs, ghostVar (GF := GF) γ 1 v) ⊢
+      ([∗list] e ∈ pfxs.zip γs, ghostVar (GF := GF) e.2 (1 : Qp).half (V e.1)) ∗
+        [∗list] e ∈ pfxs.zip γs, ghostVar e.2 (1 : Qp).half v := by
+  have hz : (pfxs.zip γs).map Prod.snd = γs := by
+    rw [List.map_snd_zip]; omega
+  conv => lhs; rw [← hz]
+  rw [BigSepL.bigSepL_map]
+  refine Entails.trans ?_ (BigSepL.bigSepL_sep_eqv).1
+  apply BigSepL.bigSepL_mono
+  intro k e _
+  rw [hv]
+  exact (ghostVar_split_half (GF := GF) e.2 1 v).1
+
 /-- **The start's allocation of the shared KV** (see the file header): from the cluster's client half at
-a state with no key-value and no change, for prefixes `pfxs` none a prefix of another and each prefix's
-discipline `ok` (F5), the shared invariant, the history's name `γh` with a lower bound of the start's
-changes, and, for each prefix, its name `γ` (`kvPfxH`, at the start's compaction revision and base) and the
-owner's half at `[]`. -/
+a state with no key-value and no change, for prefixes `pfxs` and (their history in their ghost value) `hpfxs`, none a
+prefix of another, and each prefix's discipline `ok` (F5), the shared invariant, the history's name `γh` with a lower
+bound of the start's changes, and, for each prefix, its name `γ` (`kvPfxH`, `kvPfxHV`, at the start's compaction
+revision and base) and the owner's half at `[]` (`pfxV0`). -/
+theorem kvPfx_allocV (γk : KVNames) (σ₀ : KVState) (h0 : σ₀.kvs = [])
+    (hc0 : ∀ cs ∈ σ₀.changes, cs = []) (pfxs hpfxs : List GoString)
+    (hap : ∀ (i j : Nat) (a b : GoString), i ≠ j → (pfxs ++ hpfxs)[i]? = some a → (pfxs ++ hpfxs)[j]? = some b →
+      ¬ a <+: b)
+    (ok : GoString → mvcc.Change → Prop) (E : CoPset) :
+    etcdKV (GF := GF) γk σ₀ ={E}=∗ ∃ (γh : GName) (γs γs' : List GName),
+      ⌜γs.length = pfxs.length ∧ γs'.length = hpfxs.length⌝ ∗ monoListLbOwn γh σ₀.changes ∗
+      ([∗list] e ∈ pfxs.zip γs, kvPfxH γk e.1 e.2 (ok e.1) γh σ₀ ∗ ghostVar e.2 (1 : Qp).half ([] : List EtcdKv)) ∗
+      [∗list] e ∈ hpfxs.zip γs', kvPfxHV γk e.1 e.2 (ok e.1) γh σ₀ ∗ ghostVar e.2 (1 : Qp).half pfxV0 := by
+  iintro Hσ
+  imod (ghostVars_allocV (GF := GF) ([] : List EtcdKv) pfxs.length) with ⟨%γs, %hl, Hs⟩
+  imod (ghostVars_allocV (GF := GF) pfxV0 hpfxs.length) with ⟨%γs', %hl', Hs'⟩
+  imod (mono_list_own_alloc (GF := GF) σ₀.changes) with ⟨%γh, Hh, #Hlb⟩
+  have hv : ∀ p : GoString, pfxView p σ₀ = [] := by
+    intro p; unfold pfxView; rw [h0]; rfl
+  icases (ghostVars_halves (GF := GF) _ (fun p => pfxView p σ₀) hv pfxs γs hl) $$ Hs with ⟨Hinvs, Hown⟩
+  icases (ghostVars_halves (GF := GF) _ (fun p => pfxVH p σ₀) (pfxVH_init h0 hc0) hpfxs γs' hl') $$ Hs' with ⟨Hinvs', Hown'⟩
+  have hz : pfxs.zip γs ++ hpfxs.zip γs' = (pfxs ++ hpfxs).zip (γs ++ γs') := (List.zip_append (by omega)).symm
+  have hap' : PfxsApart (pfxs.zip γs ++ hpfxs.zip γs') := by
+    rw [hz]
+    intro i j a b hij ha hb
+    have ha' := List.getElem?_zip_eq_some.1 ha
+    have hb' := List.getElem?_zip_eq_some.1 hb
+    exact hap i j a.1 b.1 hij ha'.1 hb'.1
+  have hok0 : KVExt σ₀ σ₀ ∧ ∀ e ∈ pfxs.zip γs ++ hpfxs.zip γs', PfxChOk e.1 (ok e.1) σ₀.changes :=
+    ⟨⟨rfl, rfl, List.prefix_refl _⟩, fun _ _ cs hcs c hc _ => by rw [hc0 cs hcs] at hc; simp at hc⟩
+  imod (inv_alloc kvShareN E iprop(∃ σ : KVState, etcdKV (GF := GF) γk σ ∗
+      ([∗list] _k ↦ e ∈ pfxs.zip γs, ghostVar e.2 (1 : Qp).half (pfxView e.1 σ)) ∗
+      ([∗list] _k ↦ e ∈ hpfxs.zip γs', ghostVar e.2 (1 : Qp).half (pfxVH e.1 σ)) ∗
+      monoListAuthOwn γh 1 σ.changes ∗
+      ⌜KVExt σ₀ σ ∧ ∀ e ∈ pfxs.zip γs ++ hpfxs.zip γs', PfxChOk e.1 (ok e.1) σ.changes⌝)) $$ [Hσ Hinvs Hinvs' Hh] with #Hinv
+  · inext; iexists σ₀; iframe Hσ Hinvs Hinvs' Hh; ipureintro; exact hok0
+  have hall : □ kvPfxInv (GF := GF) γk (pfxs.zip γs) (hpfxs.zip γs') ok γh σ₀ ⊢
+      [∗list] e ∈ pfxs.zip γs, kvPfxH (GF := GF) γk e.1 e.2 (ok e.1) γh σ₀ := by
+    apply BigSepL.bigSepL_intro
+    intro k e he
+    iintro #Hinv'
+    iunfold kvPfxH
+    iexists (pfxs.zip γs), (hpfxs.zip γs'), k, ok
+    isplitr
+    · ipureintro
+      exact ⟨hap', by rw [he], fun _ => Iff.rfl⟩
+    iexact Hinv'
+  have hall' : □ kvPfxInv (GF := GF) γk (pfxs.zip γs) (hpfxs.zip γs') ok γh σ₀ ⊢
+      [∗list] e ∈ hpfxs.zip γs', kvPfxHV (GF := GF) γk e.1 e.2 (ok e.1) γh σ₀ := by
+    apply BigSepL.bigSepL_intro
+    intro k e he
+    iintro #Hinv'
+    iunfold kvPfxHV
+    iexists (pfxs.zip γs), (hpfxs.zip γs'), k, ok
+    isplitr
+    · ipureintro
+      exact ⟨hap', by rw [he], fun _ => Iff.rfl⟩
+    iexact Hinv'
+  ihave #HinvP : kvPfxInv (GF := GF) γk (pfxs.zip γs) (hpfxs.zip γs') ok γh σ₀ $$ []
+  · iunfold kvPfxInv
+    iexact Hinv
+  ihave Hall := hall $$ HinvP
+  ihave Hall' := hall' $$ HinvP
+  imodintro
+  iexists γh, γs, γs'
+  isplitr
+  · ipureintro; exact ⟨hl, hl'⟩
+  iframe Hlb
+  isplitl [Hall Hown]
+  · iapply (BigSepL.bigSepL_sep_eqv).2
+    iframe Hall Hown
+  · iapply (BigSepL.bigSepL_sep_eqv).2
+    iframe Hall' Hown'
+
+/-- `kvPfx_allocV` with no prefix's history. -/
 theorem kvPfx_alloc (γk : KVNames) (σ₀ : KVState) (h0 : σ₀.kvs = [])
     (hc0 : ∀ cs ∈ σ₀.changes, cs = []) (pfxs : List GoString)
     (hap : ∀ (i j : Nat) (a b : GoString), i ≠ j → pfxs[i]? = some a → pfxs[j]? = some b → ¬ a <+: b)
@@ -688,61 +906,12 @@ theorem kvPfx_alloc (γk : KVNames) (σ₀ : KVState) (h0 : σ₀.kvs = [])
       [∗list] e ∈ pfxs.zip γs, kvPfxH γk e.1 e.2 (ok e.1) γh σ₀ ∗
         ghostVar e.2 (1 : Qp).half ([] : List EtcdKv) := by
   iintro Hσ
-  ihave H := ghostVars_alloc (GF := GF) pfxs.length
-  imod H with ⟨%γs, %hl, Hs⟩
-  imod (mono_list_own_alloc (GF := GF) σ₀.changes) with ⟨%γh, Hh, #Hlb⟩
-  have hv : ∀ p : GoString, pfxView p σ₀ = [] := by
-    intro p; unfold pfxView; rw [h0]; rfl
-  -- each whole variable as two halves: the invariant's and the owner's
-  have hz : (pfxs.zip γs).map Prod.snd = γs := by
-    rw [List.map_snd_zip]; omega
-  have hconv : ([∗list] γ ∈ γs, ghostVar (GF := GF) γ 1 ([] : List EtcdKv)) ⊢
-      [∗list] e ∈ pfxs.zip γs, ghostVar (GF := GF) e.2 (1 : Qp).half (pfxView e.1 σ₀) ∗
-        ghostVar e.2 (1 : Qp).half ([] : List EtcdKv) := by
-    conv => lhs; rw [← hz]
-    rw [BigSepL.bigSepL_map]
-    apply BigSepL.bigSepL_mono
-    intro k e _
-    rw [hv]
-    exact (ghostVar_split_half (GF := GF) e.2 1 ([] : List EtcdKv)).1
-  ihave Hs2 := hconv $$ Hs
-  icases (BigSepL.bigSepL_sep_eqv).1 $$ Hs2 with ⟨Hinvs, Hown⟩
-  have hap' : PfxsApart (pfxs.zip γs) := by
-    intro i j a b hij ha hb
-    have ha' := List.getElem?_zip_eq_some.1 ha
-    have hb' := List.getElem?_zip_eq_some.1 hb
-    exact hap i j a.1 b.1 hij ha'.1 hb'.1
-  have hok0 : KVExt σ₀ σ₀ ∧ ∀ e ∈ pfxs.zip γs, PfxChOk e.1 (ok e.1) σ₀.changes :=
-    ⟨⟨rfl, rfl, List.prefix_refl _⟩, fun _ _ cs hcs c hc _ => by rw [hc0 cs hcs] at hc; simp at hc⟩
-  imod (inv_alloc kvShareN E iprop(∃ σ : KVState, etcdKV (GF := GF) γk σ ∗
-      ([∗list] _k ↦ e ∈ pfxs.zip γs, ghostVar e.2 (1 : Qp).half (pfxView e.1 σ)) ∗
-      monoListAuthOwn γh 1 σ.changes ∗
-      ⌜KVExt σ₀ σ ∧ ∀ e ∈ pfxs.zip γs, PfxChOk e.1 (ok e.1) σ.changes⌝)) $$ [Hσ Hinvs Hh] with #Hinv
-  · inext; iexists σ₀; iframe Hσ Hinvs Hh; ipureintro; exact hok0
-  have hall : □ kvPfxInv (GF := GF) γk (pfxs.zip γs) ok γh σ₀ ⊢
-      [∗list] e ∈ pfxs.zip γs, kvPfxH (GF := GF) γk e.1 e.2 (ok e.1) γh σ₀ := by
-    apply BigSepL.bigSepL_intro
-    intro k e he
-    iintro #Hinv'
-    iunfold kvPfxH
-    iexists (pfxs.zip γs), k, ok
-    isplitr
-    · ipureintro
-      exact ⟨hap', by rw [he], fun _ => Iff.rfl⟩
-    iexact Hinv'
-  ihave #HinvP : kvPfxInv (GF := GF) γk (pfxs.zip γs) ok γh σ₀ $$ []
-  · iunfold kvPfxInv
-    iexact Hinv
-  ihave Hall := hall $$ HinvP
+  imod (kvPfx_allocV γk σ₀ h0 hc0 pfxs [] (by simpa using hap) ok E) $$ Hσ with ⟨%γh, %γs, %γs', %hl, #Hlb, H, -⟩
   imodintro
   iexists γh, γs
-  isplitr
-  · ipureintro; exact hl
-  iframe Hlb
-  iapply (BigSepL.bigSepL_sep_eqv).2
-  isplitl [Hall]
-  · iexact Hall
-  · iexact Hown
+  iframe Hlb H
+  ipureintro; exact hl.1
+
 end ghost
 
 section seen
@@ -763,10 +932,10 @@ theorem kvPfx_seen [go_etcd_io.raft.v3.Assumptions] (γk : KVNames) (p : GoStrin
         ⌜n ≤ ((σ₀.compacted + l.length : Nat) : Int)⌝ := by
   iintro #Hpfx #Hkv #Hlb
   iunfold kvPfxH at Hpfx
-  icases Hpfx with ⟨%ps, %i, %ok, -, #Hsh⟩
+  icases Hpfx with ⟨%ps, %qs, %i, %ok, -, #Hsh⟩
   iunfold kvPfxInv at Hsh
   iinv Hsh with >Hs Hcloses
-  icases Hs with ⟨%σ, Hσ, Hviews, Hh, %Hσok⟩
+  icases Hs with ⟨%σ, Hσ, Hviews, Hqs, Hh, %Hσok⟩
   have hE : (↑kvN : CoPset) ⊆ ⊤ \ ↑kvShareN := by
     intro x hx
     rw [Std.LawfulSet.mem_diff]
@@ -776,8 +945,8 @@ theorem kvPfx_seen [go_etcd_io.raft.v3.Assumptions] (γk : KVNames) (p : GoStrin
     exact h2.2 hx
   imod (client.kv_revLbZ_leM γr γk (⊤ \ ↑kvShareN) hE n σ) $$ Hkv Hlb Hσ with ⟨Hσ, %Hn⟩
   ihave #Hl := monoListLbOwn_get γh 1 σ.changes $$ Hh
-  imod Hcloses $$ [Hσ Hviews Hh] with -
-  · inext; iexists σ; iframe Hσ Hviews Hh; ipureintro; exact Hσok
+  imod Hcloses $$ [Hσ Hviews Hqs Hh] with -
+  · inext; iexists σ; iframe Hσ Hviews Hqs Hh; ipureintro; exact Hσok
   imodintro
   iexists σ.changes
   iframe Hl

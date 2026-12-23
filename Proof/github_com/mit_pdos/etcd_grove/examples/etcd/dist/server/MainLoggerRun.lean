@@ -29,6 +29,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Mem
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberBuiltK
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.HashKVTrivialSrc
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.HealthProto
 
 @[expose] public section
 
@@ -111,6 +112,60 @@ abbrev MainLogger.serveStepC [π : NetProtoGS] (K : Bool) (γl : GName) (lg : Lo
         (Val #m.client))
     {{ (err : GoInterface), RET #err; True }}
 
+/-- **What a started member's health endpoints use of it**, before it is ready, in a deployment with auth off. -/
+theorem memberUpLK_health (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (lm : lease.Mode) (γl : GName) (wt : Bool) :
+    memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl wt ⊢ memberUpLK K s ρ E₀ lg γn id lm γl wt ∗
+      ∃ (E : apply.AEnv GF) (ρ' : ReqNames), ⌜ρ'.kv.au = false⌝ ∗
+        etcdhttp.healthReadSrv s E ρ' ρ.rd ∗ srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd := by
+  iintro H
+  iunfold memberUpLK at H
+  icases H with ⟨%E, %cfg, %γw, %HE, #Hrp, #Hvp, #Hrv, #Hcvo, #Hq, #Hr, #Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
+    Hright, #Hcca⟩
+  isplitl
+  · iunfold memberUpLK
+    iexists E, cfg, γw
+    isplitr
+    · ipureintro; exact HE
+    iframe Hrp Hvp Hrv Hcvo Hq Hr Hlb Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+  iexists E, { ρ with wait := γw }
+  isplitr
+  · ipureintro; exact HE.2.1
+  iframe Hrv Hrp
+  iapply etcdhttp.healthReadSrv_of_member s E { ρ with wait := γw } ρ.rd
+  iframe Hq Hr Hlb Hrv Hcca
+  iintro !> %h
+  exact absurd (HE.2.1.symm.trans h) (by decide)
+
+/-- The same with auth on. -/
+theorem memberUpOnL_health (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (γa : auth.AuthNames) (lm : lease.Mode) (γl : GName) (hau : ρ.kv.au = true) :
+    memberUpOnL (GF := GF) s ρ E₀ lg γn id γa lm γl ∗ srvRootAuth s γa ∗
+        srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ⊢
+      memberUpOnL s ρ E₀ lg γn id γa lm γl ∗
+      ∃ (E : apply.AEnv GF) (ρ' : ReqNames), ⌜ρ'.kv.au = true⌝ ∗
+        etcdhttp.healthReadSrv s E ρ' ρ.rd ∗ srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd := by
+  iintro ⟨H, #Hroot, #Hcca⟩
+  iunfold memberUpOnL at H
+  icases H with ⟨%E, %cfg, %γw, %HE, #Hrp, #Hvp, #Hrv, #Hcvo, #Hq, #Hr, #Hlb, H⟩
+  isplitl
+  · iunfold memberUpOnL
+    iexists E, cfg, γw
+    isplitr
+    · ipureintro; exact HE
+    iframe Hrp Hvp Hrv Hcvo Hq Hr Hlb H
+  iexists E, { ρ with wait := γw }
+  isplitr
+  · ipureintro; exact hau
+  iframe Hrv Hrp
+  iapply etcdhttp.healthReadSrv_of_member s E { ρ with wait := γw } ρ.rd
+  have e : ({ ρ with wait := γw } : ReqNames).kv.au = (AuthC.on γa).isOn := hau
+  rw [e]
+  iframe Hq Hr Hlb Hrv Hcca
+  iintro !> -
+  iapply srvRootAuthAt_intro s E.authMode γa HE.2.1
+  iexact Hroot
+
 set_option maxHeartbeats 6400000 in
 /-- **`MainLogger`'s run, generic in the keep mode `K` and the lessor name `γl` (chosen by the `NewServer` step)** (P4-11; `specC`'s shape,
 `notes/etcd-crash-t7.md` § "P4-10", placed as a proof-tier lemma by etcd-grove-03): auth off, the start's resources
@@ -132,6 +187,9 @@ theorem MainLogger.wp_proofRunC
     (wp_PeerServe_dist : PeerServe_dist.specG (GF := GF) (hG := hG))
     (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
     (wp_holdForever : holdForever.spec (GF := GF) (hG := hG))
+    -- (#102 item 9) the member's health endpoints
+    (wp_HandleHealth : etcdhttp.HandleHealth.spec (GF := GF) (hG := hG))
+    (wp_Alarms : EtcdServer.Alarms.spec (GF := GF) (hG := hG))
     [π : NetProtoGS] [ThreadBoundLe GF (2 ^ 28)] (Hrb48 : receiptBound GF ≤ 2 ^ 48) (HLv : srvLevels (GF := GF))
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
     (d : Deployment) (i : Nat) (m : Member) (γ : SrvRaft) (γn : NetNames GF) (idm : w64) (lm : lease.Mode)
@@ -153,6 +211,8 @@ theorem MainLogger.wp_proofRunC
         zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗
         http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) ∗
         etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm ∗
+        -- (#102 item 9) its health address's protocol, if it has one
+        healthAddrPlain false m.health ∗
         -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
         kvWlIs Γ.kv none ∗
         MainLogger.nsStepC K Pl cv lg (d.members.map peerOf) γn idm lm Γ ReqOK }}
@@ -160,7 +220,7 @@ theorem MainLogger.wp_proofRunC
         (Val #lg))
     {{ RET #(); True }} := by
   have HrbN : receiptBound GF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
-  wp_start as ⟨#Hzlg, Htok, #Hcfg, #Hown, #Hat, #Hpin, HNS⟩
+  wp_start as ⟨#Hzlg, Htok, #Hcfg, #Hown, #Hat, #Hha, #Hpin, HNS⟩
   iunfold configRepr at Hcfg
   icases Hcfg with ⟨%m', %Hm', #Hcl⟩
   obtain ⟨Hm'', Hcv⟩ := Hm'
@@ -336,6 +396,59 @@ theorem MainLogger.wp_proofRunC
       · iexact Hh
       iExactEq Hsr; rfl
     ipureintro; exact isPanic_intoVal perr
+  (try wp_auto)
+  -- the health endpoints, at an address of their own if the member has one
+  ipersist c
+  ihave #Hcfl := c
+  iStructNamed Hcfl
+  ipersist lg
+  ipersist s
+  icases memberUpLK_health K srv ρ E₀ lg γn idm lm γl true $$ Hup with ⟨Hup, %Eh, %ρh, %hρh, #Hhr, #Hhv, #Hhp⟩
+  wp_join (Q := fun v => iprop(⌜v = executeVal ∨ v = returnVal #()⌝)) at (if: _ then _ else _) as %hvh
+  · by_cases hh : m.health = []
+    · simp only [hh, _root_.decide_true, Bool.not_true]
+      wp_auto
+      ipureintro; exact Or.inl rfl
+    simp only [hh, _root_.decide_false, Bool.not_false]
+    wp_auto
+    iapply fupd_wp
+    imod healthServeAt_plain wp_Alarms srv Eh ρh ρ.rd m.health hh $$ [] with #Hsv
+    · rw [hρh]; iframe #
+    imodintro
+    ihave #Hsv' := Hsv
+    iunfold etcdhttp.healthServeAt at Hsv'
+    icases Hsv' with ⟨%Ph, %Eh', %ρh', %γrh, %ch, %Frh, -, #Hah, -⟩
+    wp_apply (wp_Listen_httpProtoAtG wp_ListenProto go!"tcp" m.health Ph) $$ [] as %hl %hlerr Hl
+    · (try iframe HnetPk)
+      isplitr
+      · ipureintro; rfl
+      iexact Hah
+    icases Hl with (⟨%Hle, Hlo⟩ | %Hle)
+    rotate_left
+    · cases hlerr with
+      | nil => exact absurd rfl Hle
+      | ok ei => ?_
+      wp_auto
+      ipureintro; exact Or.inr rfl
+    subst Hle
+    wp_auto
+    have hNSM := http.NewServeMux_ok (GF := GF)
+    unfold http.NewServeMux_spec at hNSM
+    wp_apply hNSM $$ [] as %mux Hmx
+    wp_apply (etcdhttp.wp_HandleHealth_at wp_HandleHealth HLv Hmux lg mux srv m.health) $$ [Hmx] as Hmx
+    · iframe Hmx; iframe #
+    (try wp_auto)
+    wp_apply wp_fork $$ [Hlo Hmx]
+    · (try wp_auto)
+      wp_apply (etcdhttp.wp_ServeHealth_at hl mux m.health) $$ [Hlo Hmx] as %herr -
+      · iframe Hlo Hmx
+      ipureintro; exact isPanic_intoVal herr
+    (try wp_auto)
+    ipureintro; exact Or.inl rfl
+  rcases hvh with rfl | rfl
+  rotate_left
+  · wp_auto
+    iapply HΦ; itrivial
   (try wp_auto)
   -- `<-s.ReadyNotify()`
   wp_apply (wp_ReadyNotify srv) $$ [] as %rdc ⟨%γrd, #Hbc⟩

@@ -160,9 +160,10 @@ def leaseGrantReqSendU (l : Loc) (m : w64 × w64) : IProp GF :=
 def leaseGrantReqRecvU (l : Loc) (_ : w64 × w64) : IProp GF := iprop(⌜l ≠ null⌝)
 
 /-- **What the receiver owns of a received `*LeaseGrantRequest` holding `m`** (restated): the whole
-message, owned (the server writes its `ID`). -/
+message, owned (the server writes its `ID`), no unknown fields, its encoding below grpc's. -/
 def leaseGrantReqRecvOwnU (l : Loc) (m : w64 × w64) : IProp GF :=
-  iprop(∃ c : LeaseGrantReqC, (pbLeaseGrantReqO (GF := GF)).ownC l c ∗ ⌜leaseGrantReqToM c = m⌝)
+  iprop(∃ c : LeaseGrantReqC, (pbLeaseGrantReqO (GF := GF)).ownC l c ∗
+    ⌜leaseGrantReqToM c = m ∧ c.uf = [] ∧ leaseGrantReqSize c < grpcMsgMax⌝)
 
 /-- **`pbLeaseGrantRequest` restated over the instance.** -/
 def pbLeaseGrantRequestU : ProtoMsg GF :=
@@ -202,7 +203,7 @@ theorem leaseGrantReq_recvU_recv (l : Loc) (m : w64 × w64) :
   unfold leaseGrantReqOwnC leaseGrantReqOwnAt leaseGrantReqOwnV
   iintro ⟨%Hnn, %c, ⟨%sc, %v, Hl, ⟨⟨%du, Hus⟩, %Hv⟩, -⟩, %Hm⟩
   obtain ⟨h1, h2, -⟩ := Hv
-  subst Hm
+  obtain ⟨rfl, -, -⟩ := Hm
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
   icases Hl with ⟨-, HT, HI, HU, -, -⟩
@@ -256,20 +257,23 @@ theorem pbLeaseGrantRequestU_codecAt :
     iintro H; iexists _; iexact H
   · intro l
     exact .rfl
-  · intro l c _ _ _
-    change leaseGrantReqOwnC l c ⊢
-      |={⊤}=> leaseGrantReqRecvU l (leaseGrantReqToM c) ∗ leaseGrantReqRecvOwnU l (leaseGrantReqToM c)
+  · intro l c _ huniq henc
+    obtain ⟨c', -, ⟨hu', huf⟩, heq⟩ := henc
+    obtain rfl : c' = c := huniq c' trivial ((pbLeaseGrantReqC_ufValid c').2 hu') heq.symm
+    have hsz : leaseGrantReqSize c' < grpcMsgMax := Nat.lt_of_le_of_lt (leaseGrantReqSize_le c' huf) (by decide)
+    change leaseGrantReqOwnC l c' ⊢
+      |={⊤}=> leaseGrantReqRecvU l (leaseGrantReqToM c') ∗ leaseGrantReqRecvOwnU l (leaseGrantReqToM c')
     iintro H
-    icases leaseGrantReqOwnC_nn l c $$ H with ⟨H, %Hnn⟩
+    icases leaseGrantReqOwnC_nn l c' $$ H with ⟨H, %Hnn⟩
     imodintro
     unfold leaseGrantReqRecvU leaseGrantReqRecvOwnU
     simp only [pbLeaseGrantReqO_ownC_eq]
     isplitr
     · ipureintro; exact Hnn
-    · iexists c
+    · iexists c'
       isplitl [H]
       · iexact H
-      · ipureintro; rfl
+      · ipureintro; exact ⟨rfl, huf, hsz⟩
 
 /-! ## `LeaseRevoke` (frozen `recv`) -/
 
@@ -277,9 +281,10 @@ theorem pbLeaseGrantRequestU_codecAt :
 def leaseRevokeReqSendU (l : Loc) (m : w64) : IProp GF :=
   iprop(∃ c : LeaseRevokeReqC, (pbLeaseRevokeReqO (GF := GF)).ownC l c ∗ ⌜leaseRevokeReqToM c = m ∧ c.uf = []⌝)
 
-/-- **A received `*LeaseRevokeRequest` holding `m`** (restated): frozen. -/
+/-- **A received `*LeaseRevokeRequest` holding `m`** (restated): frozen, no unknown fields, its encoding below grpc's. -/
 def leaseRevokeReqRecvU (l : Loc) (m : w64) : IProp GF :=
-  iprop(∃ c : LeaseRevokeReqC, (pbLeaseRevokeReqC (GF := GF)).data.roC l c ∗ ⌜leaseRevokeReqToM c = m⌝)
+  iprop(∃ c : LeaseRevokeReqC, (pbLeaseRevokeReqC (GF := GF)).data.roC l c ∗
+    ⌜leaseRevokeReqToM c = m ∧ c.uf = [] ∧ leaseRevokeReqSize c < grpcMsgMax⌝)
 
 instance leaseRevokeReqRecvU_persistent (l : Loc) (m : w64) :
     Persistent (leaseRevokeReqRecvU (GF := GF) l m) := by
@@ -325,7 +330,7 @@ theorem leaseRevokeReq_recvU_recv (l : Loc) (m : w64) :
   simp only [pbLeaseRevokeReqC_roC]
   unfold leaseRevokeReqRoC leaseRevokeReqCells leaseRevokeReqFields
   iintro ⟨%c, ⟨%Hnn, #Hc, #Hm', -⟩, %Hm⟩
-  subst Hm
+  obtain ⟨rfl, -, -⟩ := Hm
   simp only [leaseRevokeReqToM]
   iunfold pbMsg at Hm'
   icases Hm' with ⟨-, #Hu, -⟩
@@ -371,9 +376,12 @@ theorem pbLeaseRevokeRequestU_codecAt (hfz : leaseRevokeReqFreezeLaw (GF := GF))
     iintro H; iexists _; iexact H
   · intro l
     exact .rfl
-  · intro l c _ _ _
-    have hfz' : leaseRevokeReqOwnC l c ⊢ |={⊤}=> leaseRevokeReqRoC l c := hfz l c
-    change leaseRevokeReqOwnC l c ⊢ |={⊤}=> leaseRevokeReqRecvU l (leaseRevokeReqToM c) ∗ iprop(True)
+  · intro l c _ huniq henc
+    obtain ⟨c', -, ⟨hu', huf⟩, heq⟩ := henc
+    obtain rfl : c' = c := huniq c' trivial ((pbLeaseRevokeReqC_ufValid c').2 hu') heq.symm
+    have hsz : leaseRevokeReqSize c' < grpcMsgMax := Nat.lt_of_le_of_lt (leaseRevokeReqSize_le c' huf) (by decide)
+    have hfz' : leaseRevokeReqOwnC l c' ⊢ |={⊤}=> leaseRevokeReqRoC l c' := hfz l c'
+    change leaseRevokeReqOwnC l c' ⊢ |={⊤}=> leaseRevokeReqRecvU l (leaseRevokeReqToM c') ∗ iprop(True)
     iintro H
     ihave Hr := hfz' $$ H
     imod Hr with Hr
@@ -381,10 +389,10 @@ theorem pbLeaseRevokeRequestU_codecAt (hfz : leaseRevokeReqFreezeLaw (GF := GF))
     isplitl
     · unfold leaseRevokeReqRecvU
       simp only [pbLeaseRevokeReqC_roC]
-      iexists c
+      iexists c'
       isplitl [Hr]
       · iexact Hr
-      · ipureintro; rfl
+      · ipureintro; exact ⟨rfl, huf, hsz⟩
     · ipureintro; trivial
 
 /-! ## `LeaseTimeToLive` (owned `recv`) -/

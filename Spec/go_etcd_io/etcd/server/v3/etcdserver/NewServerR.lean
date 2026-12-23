@@ -96,7 +96,7 @@ abbrev NewServer.specR : Prop :=
   netDirOk dir →
   peerURLsDir dir id U.peer →
   -- (fmt stage 1, 2026-11-24) the URLs within etcd's URL bounds (`NewServer.spec`'s)
-  etcdURLsFit U.peer → etcdURLsFit U.client →
+  etcdURLsFit U.peer → etcdURLsFit U.client → cfg.Name'.length < 2 ^ 20 →
   raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
   -- (no-mode N3 m5a) the auth store's token configuration, as `NewServer.specGAt`'s with auth on (every server
   -- runs the auth applier); `time.Duration(cfg.TokenTTL) * time.Second`

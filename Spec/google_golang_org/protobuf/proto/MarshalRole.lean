@@ -38,8 +38,9 @@ a nested message: `permType` 1 as a varint when not 0, any `int32` (an open enum
 back, `TestRoleRoundTrip`), `key` 2, `range_end` 3, nil and empty alike), in the list's order, the
 same permission message twice written twice; no string field, so no error: the nested permissions
 are non-nil (`ownPermS`; a nil element is refused) and each is checked against the size Marshal has
-just recomputed for it (`codec_field.go:163-173`); a permission's size is bounded by its two byte
-slices, which memory holds. The writes: the top message's `state` and size cache (owned), each
+just recomputed for it (`codec_field.go:163-173`). **The gap (#91): false of Go at an encoding of `2^48` bytes or more**, as
+`proto.MarshalUser.spec` says: `make` panics, a permission listed many times is encoded each time, and there is no size
+premise; to be closed in the next landing. The writes: the top message's `state` and size cache (owned), each
 permission's size cache (its invariant: `TestMarshalWritesNestedSizeCache`,
 `TestStaleSizeCacheIgnored`; a permission shared by two roles marshaled at once,
 `TestConcurrentSharedNested`); no nested `state` (`TestStateWrites`). Go tests

@@ -152,7 +152,7 @@ def stopCand (N : Nat) (m s : Loc) (γn : NetNames GF) (γ : SrvRaft) (ρ₁ : R
       (E : apply.AEnv GF) (dd : GoString) (γS : SwNames),
     ⌜go!"http://" ++ peerAddr ∈ dir3 id₁ id₂ id₃ id ∧
       urlsOk peerAddr client ⟨[etcdstart.httpURL peerAddr], [etcdstart.httpURL client], M, initURLs3⟩ ∧
-      etcdstart.addrFits peerAddr ∧ etcdstart.addrFits client ∧
+      etcdstart.addrFits peerAddr ∧ etcdstart.addrFits client ∧ name.length ≤ 200 ∧
       initURLs3 name = [etcdstart.httpURL peerAddr] ∧
       ρ.rd.kv.st = ρ₁.rd.kv.st ∧ ρ.rd.kv.au = false⌝ ∗
     memberRec m γS γn name peerAddr client ∗ srvAppliedInvM s E ρ.rd ∗
@@ -458,7 +458,7 @@ theorem Run.wp_proof
       iframe Hnet₂
       iframe #
       ipureintro
-      exact ⟨hd₂, hUok _ _, by decide, by decide, (by unfold initURLs3; (repeat' split) <;> first | rfl | (exfalso; simp_all) | (exfalso; rename_i h; exact absurd h (by decide)) | (exfalso; rename_i h _; exact absurd h (by decide))), hst₂, HE₂.2⟩
+      exact ⟨hd₂, hUok _ _, by decide, by decide, by decide, (by unfold initURLs3; (repeat' split) <;> first | rfl | (exfalso; simp_all) | (exfalso; rename_i h; exact absurd h (by decide)) | (exfalso; rename_i h _; exact absurd h (by decide))), hst₂, HE₂.2⟩
     · -- member 3 is stopped
       isplitr; · itrivial
       iexists m₃, s₃
@@ -469,12 +469,12 @@ theorem Run.wp_proof
       iframe Hnet₃
       iframe #
       ipureintro
-      exact ⟨hd₃, hUok _ _, by decide, by decide, (by unfold initURLs3; (repeat' split) <;> first | rfl | (exfalso; simp_all) | (exfalso; rename_i h; exact absurd h (by decide)) | (exfalso; rename_i h _; exact absurd h (by decide))), hst₃, HE₃.2⟩
+      exact ⟨hd₃, hUok _ _, by decide, by decide, by decide, (by unfold initURLs3; (repeat' split) <;> first | rfl | (exfalso; simp_all) | (exfalso; rename_i h; exact absurd h (by decide)) | (exfalso; rename_i h _; exact absurd h (by decide))), hst₃, HE₃.2⟩
   iintro %v ⟨%Hv, %mm, %ss, Hm, Hs, Hc⟩
   subst Hv
   wp_auto
   iunfold stopCand at Hc
-  icases Hc with ⟨%name, %peerAddr, %client, %id, %reg, %ρ, %E, %dd, %γS, ⟨%hd, %hU, %hpf, %hcf, %hiu, %hst, %hsc⟩,
+  icases Hc with ⟨%name, %peerAddr, %client, %id, %reg, %ρ, %E, %dd, %γS, ⟨%hd, %hU, %hpf, %hcf, %hnL, %hiu, %hst, %hsc⟩,
     Hrec, #Hai, #Hdd, #Hret, Hsr, Hrds, #Hnet, #HbR, #Hrfs⟩
   -- `stop(s)`
   ihave %Hρr : ⌜ρ.rd.raft.raft = { γ with reg := reg }⌝ $$ []
@@ -528,7 +528,7 @@ theorem Run.wp_proof
   wp_apply (wp_restartMember N mm γS name peerAddr client pm lg M initURLs3 (urlsOk peerAddr client) ps
       (LogEntry.toEntries boot 0) ctxs (dir3 id₁ id₂ id₃) id { γ with reg := reg } ρ γn HwbN hvs hrule
       hboot hblen hγn1 hγn2 (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd
-      (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf) hU (fun _ => by rw [hiu]; exact etcdstart.advOk_httpURL _ (etcdstart.ipv4HostPort_of_addrFits _ hpf)) hpf hcf Hbuq Hdbo Hmux) $$ [Htok Hrec Hrr] as %sR %err Hr
+      (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf) hU (fun _ => by rw [hiu]; exact etcdstart.advOk_httpURL _ (etcdstart.ipv4HostPort_of_addrFits _ hpf)) hpf hcf hnL Hbuq Hdbo Hmux) $$ [Htok Hrec Hrr] as %sR %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %ρ', %E₀', %Hρ', HupR⟩)
   · cases err with

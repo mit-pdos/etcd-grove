@@ -100,7 +100,7 @@ theorem pbLeaseGrantRequestT_reqSat : (pbLeaseGrantRequestT (GF := GF)).ReqSat :
   isplitl
   · iexact Hc
   ipureintro
-  first | rfl | trivial | exact ⟨rfl, rfl⟩
+  exact ⟨rfl, rfl, Nat.lt_of_le_of_lt (leaseGrantReqSize_le _ rfl) (by decide)⟩
 
 /-- **`pbLeaseGrantResponse` with its store.** -/
 def pbLeaseGrantResponseT : ProtoMsgT GF :=
@@ -214,7 +214,7 @@ theorem pbLeaseRevokeRequestT_reqSat : (pbLeaseRevokeRequestT (GF := GF)).ReqSat
     iexists _
     iframe Hc
     ipureintro
-    first | rfl | trivial | exact ⟨rfl, rfl⟩
+    exact ⟨rfl, rfl, Nat.lt_of_le_of_lt (leaseRevokeReqSize_le _ rfl) (by decide)⟩
   · ipureintro; trivial
 
 /-- **`pbLeaseRevokeResponse` with its store.** -/
@@ -554,7 +554,10 @@ theorem pbLeaseLeasesResponseT_repSat : (pbLeaseLeasesResponseT (GF := GF)).RepS
 /-! ## Registrations -/
 
 /-- **`LeaseGrantRequest`'s registration** (stage A: the one model of the Go type
-`LeaseGrantRequest` as a method's request). -/
+`LeaseGrantRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbLeaseGrantRequestT_reg :
     grpcReqModelOf GF etcdserverpb.LeaseGrantRequest.ty = some (pbLeaseGrantRequestT (GF := GF))
 
@@ -564,7 +567,10 @@ axiom pbLeaseGrantResponseT_reg :
     grpcRepModelOf GF etcdserverpb.LeaseGrantResponse.ty = some (pbLeaseGrantResponseT (GF := GF))
 
 /-- **`LeaseRevokeRequest`'s registration** (stage A: the one model of the Go type
-`LeaseRevokeRequest` as a method's request). -/
+`LeaseRevokeRequest` as a method's request).
+**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
+every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
+under `2 ^ 33`. -/
 axiom pbLeaseRevokeRequestT_reg :
     grpcReqModelOf GF etcdserverpb.LeaseRevokeRequest.ty = some (pbLeaseRevokeRequestT (GF := GF))
 

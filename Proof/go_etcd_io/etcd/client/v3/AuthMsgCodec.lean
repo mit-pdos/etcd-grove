@@ -69,17 +69,20 @@ def authEnableReqEncU : Unit → List w8 → Prop :=
 /-- **The encodings of a role grant to a user** (heap-free). -/
 def authUserGrantRoleReqEncU : GoString × GoString → List w8 → Prop :=
   wireEncRel authUserGrantRoleReqToM
-    (fun c => authUserGrantRoleReqStrOk c ∧ ufWire authUserGrantRoleReqSchema c.uf ∧ c.uf = [])
+    (fun c => authUserGrantRoleReqStrOk c ∧ ufWire authUserGrantRoleReqSchema c.uf ∧ c.uf = [] ∧
+      c.user.length + c.role.length + wireSlack < grpcMsgMax)
     authUserGrantRoleReqEnc
 /-- **The encodings of a role addition** (heap-free). -/
 def authRoleAddReqEncU : GoString → List w8 → Prop :=
   wireEncRel authRoleAddReqToM
-    (fun c => models_lab.pbcodec.utf8Valid c.name = true ∧ ufWire authRoleAddReqSchema c.uf ∧ c.uf = [])
+    (fun c => models_lab.pbcodec.utf8Valid c.name = true ∧ ufWire authRoleAddReqSchema c.uf ∧ c.uf = [] ∧
+      c.name.length + wireSlack < grpcMsgMax)
     authRoleAddReqEnc
 /-- **The encodings of an authentication request** (heap-free). -/
 def authenticateReqEncU : GoString × GoString → List w8 → Prop :=
   wireEncRel authenticateReqToM
-    (fun c => authenticateReqStrOk c ∧ ufWire authenticateReqSchema c.uf ∧ c.uf = [])
+    (fun c => authenticateReqStrOk c ∧ ufWire authenticateReqSchema c.uf ∧ c.uf = [] ∧
+      c.name.length + c.password.length + wireSlack < grpcMsgMax)
     authenticateReqEnc
 /-- **The encodings of an authentication reply** (heap-free): any `Header`, valid. -/
 def authenticateRespEncU : GoString → List w8 → Prop :=
@@ -147,8 +150,10 @@ theorem pbHeld_authenticateResp_own (l : Loc) (c : AuthenticateRespC) :
 def authEnableReqSendU (l : Loc) (_ : Unit) : IProp GF :=
   iprop(∃ c : AuthEnableReqC, (pbAuthEnableReqO (GF := GF)).ownC l c ∗ ⌜c.uf = []⌝)
 
+/-- **A received `*AuthEnableRequest`** (restated): frozen, no unknown fields, its encoding below grpc's. -/
 def authEnableReqRecvU (l : Loc) (_ : Unit) : IProp GF :=
-  iprop(∃ c : AuthEnableReqC, (pbAuthEnableReqC (GF := GF)).data.roC l c)
+  iprop(∃ c : AuthEnableReqC, (pbAuthEnableReqC (GF := GF)).data.roC l c ∗
+    ⌜c.uf = [] ∧ authEnableReqSize c < grpcMsgMax⌝)
 
 instance authEnableReqRecvU_persistent (l : Loc) (m : Unit) :
     Persistent (authEnableReqRecvU (GF := GF) l m) := by
@@ -190,7 +195,7 @@ theorem authEnableReq_recvU_recv (l : Loc) (m : Unit) :
   unfold authEnableReqRecvU
   simp only [pbAuthEnableReqC_roC]
   unfold authEnableReqRoC pbMsg
-  iintro ⟨%c, %Hnn, -, ⟨-, Hu, -⟩, -⟩
+  iintro ⟨%c, ⟨%Hnn, -, ⟨-, Hu, -⟩, -⟩, -⟩
   isplitr
   · ipureintro; exact Hnn
   iexists c.uf
@@ -227,9 +232,12 @@ theorem pbAuthEnableRequestU_codecAt (hfz : authEnableReqFreezeLaw (GF := GF)) :
     iintro H; iexists _; iexact H
   · intro l
     exact .rfl
-  · intro l c _ _ _
-    have hfz' : authEnableReqOwnC l c ⊢ |={⊤}=> authEnableReqRoC l c := hfz l c
-    change authEnableReqOwnC l c ⊢ |={⊤}=> authEnableReqRecvU l (authEnableReqToM c) ∗ iprop(True)
+  · intro l c _ huniq henc
+    obtain ⟨c', -, ⟨hu', huf⟩, heq⟩ := henc
+    obtain rfl : c' = c := huniq c' trivial ((pbAuthEnableReqC_ufValid c').2 hu') heq.symm
+    have hsz : authEnableReqSize c' < grpcMsgMax := Nat.lt_of_le_of_lt (authEnableReqSize_le c' huf) (by decide)
+    have hfz' : authEnableReqOwnC l c' ⊢ |={⊤}=> authEnableReqRoC l c' := hfz l c'
+    change authEnableReqOwnC l c' ⊢ |={⊤}=> authEnableReqRecvU l (authEnableReqToM c') ∗ iprop(True)
     iintro H
     ihave Hr := hfz' $$ H
     imod Hr with Hr
@@ -237,19 +245,23 @@ theorem pbAuthEnableRequestU_codecAt (hfz : authEnableReqFreezeLaw (GF := GF)) :
     isplitl
     · unfold authEnableReqRecvU
       simp only [pbAuthEnableReqC_roC]
-      iexists c
-      iexact Hr
+      iexists c'
+      iframe Hr
+      ipureintro; exact ⟨huf, hsz⟩
     · ipureintro; trivial
 
 /-! ## `UserGrantRole` (frozen `recv`) -/
 
 def authUserGrantRoleReqSendU (l : Loc) (m : GoString × GoString) : IProp GF :=
   iprop(∃ c : AuthUserGrantRoleReqC, (pbAuthUserGrantRoleReqO (GF := GF)).ownC l c ∗
-    ⌜authUserGrantRoleReqToM c = m ∧ c.uf = []⌝)
+    ⌜authUserGrantRoleReqToM c = m ∧ c.uf = [] ∧
+      c.user.length + c.role.length + wireSlack < grpcMsgMax⌝)
 
+/-- **A received `*AuthUserGrantRoleRequest` holding `m`** (restated): frozen, no unknown fields, its encoding below
+grpc's (the sender's bound, carried by the wire's encodings). -/
 def authUserGrantRoleReqRecvU (l : Loc) (m : GoString × GoString) : IProp GF :=
   iprop(∃ c : AuthUserGrantRoleReqC, (pbAuthUserGrantRoleReqC (GF := GF)).data.roC l c ∗
-    ⌜authUserGrantRoleReqToM c = m⌝)
+    ⌜authUserGrantRoleReqToM c = m ∧ c.uf = [] ∧ authUserGrantRoleReqSize c < grpcMsgMax⌝)
 
 instance authUserGrantRoleReqRecvU_persistent (l : Loc) (m : GoString × GoString) :
     Persistent (authUserGrantRoleReqRecvU (GF := GF) l m) := by
@@ -270,11 +282,12 @@ abbrev authUserGrantRoleReqFreezeLaw : Prop :=
 
 open Iris.ProofMode in
 theorem authUserGrantRoleReq_send_sendU (l : Loc) (m : GoString × GoString) :
-    (pbAuthUserGrantRoleRequest (GF := GF)).send l m ⊢ authUserGrantRoleReqSendU l m := by
+    (pbAuthUserGrantRoleRequest (GF := GF)).send l m ∗ ⌜(pbAuthUserGrantRoleRequest (GF := GF)).wireLen m < grpcMsgMax⌝ ⊢
+      authUserGrantRoleReqSendU l m := by
   simp only [pbAuthUserGrantRoleRequest]
   unfold authUserGrantRoleReqSendU
   simp only [pbAuthUserGrantRoleReqO_ownC_eq]
-  iintro ⟨%v, Hl, %Hv⟩
+  iintro ⟨⟨%v, Hl, %Hv⟩, %Hw⟩
   obtain ⟨h1, h2, hnil⟩ := Hv
   ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
   rw [← hnil]
@@ -285,7 +298,7 @@ theorem authUserGrantRoleReq_send_sendU (l : Loc) (m : GoString × GoString) :
     · iexact Hl
     · iexact Hu
   · ipureintro
-    refine ⟨?_, rfl⟩
+    refine ⟨?_, rfl, by rw [← h1, ← h2] at Hw; exact Hw⟩
     simp only [authUserGrantRoleReqToM]
     rw [h1, h2]
 
@@ -297,7 +310,7 @@ theorem authUserGrantRoleReq_recvU_recv (l : Loc) (m : GoString × GoString) :
   simp only [pbAuthUserGrantRoleReqC_roC]
   unfold authUserGrantRoleReqRoC authUserGrantRoleReqCells authUserGrantRoleReqFields
   iintro ⟨%c, ⟨%Hnn, ⟨#HU, #HR⟩, #Hm', -⟩, %Hm⟩
-  subst Hm
+  obtain ⟨rfl, -, -⟩ := Hm
   simp only [authUserGrantRoleReqToM]
   iunfold pbMsg at Hm'
   icases Hm' with ⟨-, #Hu, -⟩
@@ -323,12 +336,12 @@ theorem pbAuthUserGrantRoleRequestU_codecAt (hfz : authUserGrantRoleReqFreezeLaw
     unfold authUserGrantRoleReqSendU
     simp only [pbAuthUserGrantRoleReqO_ownC_eq]
     iintro ⟨%c, Hc, %Hv⟩
-    obtain ⟨rfl, huf⟩ := Hv
+    obtain ⟨rfl, huf, hb⟩ := Hv
     iexists PbHold.own, c
     rw [pbHeld_authUserGrantRoleReq_own]
     isplitr
     · ipureintro
-      exact ⟨rfl, fun hm => ⟨c, rfl, ⟨hm, by rw [huf]; exact ufWire_nil _, huf⟩, rfl⟩,
+      exact ⟨rfl, fun hm => ⟨c, rfl, ⟨hm, by rw [huf]; exact ufWire_nil _, huf, hb⟩, rfl⟩,
         fun hw => authUserGrantRoleReqSize_le c huf hw⟩
     isplitl [Hc]
     · iexact Hc
@@ -336,17 +349,20 @@ theorem pbAuthUserGrantRoleRequestU_codecAt (hfz : authUserGrantRoleReqFreezeLaw
       iexists c
       isplitl [H]
       · iexact H
-      · ipureintro; exact ⟨rfl, huf⟩
+      · ipureintro; exact ⟨rfl, huf, hb⟩
   · intro l
     change iprop(l ↦ (zero_val etcdserverpb.AuthUserGrantRoleRequest)) ⊢ authUserGrantRoleReqAny l
     unfold authUserGrantRoleReqAny
     iintro H; iexists _; iexact H
   · intro l
     exact .rfl
-  · intro l c _ _ _
-    have hfz' : authUserGrantRoleReqOwnC l c ⊢ |={⊤}=> authUserGrantRoleReqRoC l c := hfz l c
-    change authUserGrantRoleReqOwnC l c ⊢
-      |={⊤}=> authUserGrantRoleReqRecvU l (authUserGrantRoleReqToM c) ∗ iprop(True)
+  · intro l c _ huniq henc
+    obtain ⟨c', -, ⟨hok', hu', huf, hb⟩, heq⟩ := henc
+    obtain rfl : c' = c := huniq c' hok' ((pbAuthUserGrantRoleReqC_ufValid c').2 hu') heq.symm
+    have hsz : authUserGrantRoleReqSize c' < grpcMsgMax := Nat.lt_of_le_of_lt (authUserGrantRoleReqSize_le c' huf hb) hb
+    have hfz' : authUserGrantRoleReqOwnC l c' ⊢ |={⊤}=> authUserGrantRoleReqRoC l c' := hfz l c'
+    change authUserGrantRoleReqOwnC l c' ⊢
+      |={⊤}=> authUserGrantRoleReqRecvU l (authUserGrantRoleReqToM c') ∗ iprop(True)
     iintro H
     ihave Hr := hfz' $$ H
     imod Hr with Hr
@@ -354,19 +370,22 @@ theorem pbAuthUserGrantRoleRequestU_codecAt (hfz : authUserGrantRoleReqFreezeLaw
     isplitl
     · unfold authUserGrantRoleReqRecvU
       simp only [pbAuthUserGrantRoleReqC_roC]
-      iexists c
+      iexists c'
       isplitl [Hr]
       · iexact Hr
-      · ipureintro; rfl
+      · ipureintro; exact ⟨rfl, huf, hsz⟩
     · ipureintro; trivial
 
 /-! ## `RoleAdd` (frozen `recv`) -/
 
 def authRoleAddReqSendU (l : Loc) (m : GoString) : IProp GF :=
-  iprop(∃ c : AuthRoleAddReqC, (pbAuthRoleAddReqO (GF := GF)).ownC l c ∗ ⌜authRoleAddReqToM c = m ∧ c.uf = []⌝)
+  iprop(∃ c : AuthRoleAddReqC, (pbAuthRoleAddReqO (GF := GF)).ownC l c ∗
+    ⌜authRoleAddReqToM c = m ∧ c.uf = [] ∧ c.name.length + wireSlack < grpcMsgMax⌝)
 
+/-- **A received `*AuthRoleAddRequest` holding `m`** (restated): as `authUserGrantRoleReqRecvU`. -/
 def authRoleAddReqRecvU (l : Loc) (m : GoString) : IProp GF :=
-  iprop(∃ c : AuthRoleAddReqC, (pbAuthRoleAddReqC (GF := GF)).data.roC l c ∗ ⌜authRoleAddReqToM c = m⌝)
+  iprop(∃ c : AuthRoleAddReqC, (pbAuthRoleAddReqC (GF := GF)).data.roC l c ∗
+    ⌜authRoleAddReqToM c = m ∧ c.uf = [] ∧ authRoleAddReqSize c < grpcMsgMax⌝)
 
 instance authRoleAddReqRecvU_persistent (l : Loc) (m : GoString) :
     Persistent (authRoleAddReqRecvU (GF := GF) l m) := by
@@ -386,11 +405,12 @@ abbrev authRoleAddReqFreezeLaw : Prop :=
 
 open Iris.ProofMode in
 theorem authRoleAddReq_send_sendU (l : Loc) (m : GoString) :
-    (pbAuthRoleAddRequest (GF := GF)).send l m ⊢ authRoleAddReqSendU l m := by
+    (pbAuthRoleAddRequest (GF := GF)).send l m ∗ ⌜(pbAuthRoleAddRequest (GF := GF)).wireLen m < grpcMsgMax⌝ ⊢
+      authRoleAddReqSendU l m := by
   simp only [pbAuthRoleAddRequest]
   unfold authRoleAddReqSendU
   simp only [pbAuthRoleAddReqO_ownC_eq]
-  iintro ⟨%v, Hl, %Hv⟩
+  iintro ⟨⟨%v, Hl, %Hv⟩, %Hw⟩
   obtain ⟨h1, hnil⟩ := Hv
   ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
   rw [← hnil]
@@ -400,7 +420,7 @@ theorem authRoleAddReq_send_sendU (l : Loc) (m : GoString) :
     isplitl [Hl]
     · iexact Hl
     · iexact Hu
-  · ipureintro; exact ⟨h1, rfl⟩
+  · ipureintro; exact ⟨h1, rfl, by rw [← h1] at Hw; exact Hw⟩
 
 open Iris.ProofMode in
 theorem authRoleAddReq_recvU_recv (l : Loc) (m : GoString) :
@@ -410,7 +430,7 @@ theorem authRoleAddReq_recvU_recv (l : Loc) (m : GoString) :
   simp only [pbAuthRoleAddReqC_roC]
   unfold authRoleAddReqRoC authRoleAddReqCells authRoleAddReqFields
   iintro ⟨%c, ⟨%Hnn, #HN, #Hm', -⟩, %Hm⟩
-  subst Hm
+  obtain ⟨rfl, -, -⟩ := Hm
   simp only [authRoleAddReqToM]
   iunfold pbMsg at Hm'
   icases Hm' with ⟨-, #Hu, -⟩
@@ -434,12 +454,12 @@ theorem pbAuthRoleAddRequestU_codecAt (hfz : authRoleAddReqFreezeLaw (GF := GF))
     unfold authRoleAddReqSendU
     simp only [pbAuthRoleAddReqO_ownC_eq]
     iintro ⟨%c, Hc, %Hv⟩
-    obtain ⟨rfl, huf⟩ := Hv
+    obtain ⟨rfl, huf, hb⟩ := Hv
     iexists PbHold.own, c
     rw [pbHeld_authRoleAddReq_own]
     isplitr
     · ipureintro
-      exact ⟨rfl, fun hm => ⟨c, rfl, ⟨hm, by rw [huf]; exact ufWire_nil _, huf⟩, rfl⟩,
+      exact ⟨rfl, fun hm => ⟨c, rfl, ⟨hm, by rw [huf]; exact ufWire_nil _, huf, hb⟩, rfl⟩,
         fun hw => authRoleAddReqSize_le c huf hw⟩
     isplitl [Hc]
     · iexact Hc
@@ -447,16 +467,19 @@ theorem pbAuthRoleAddRequestU_codecAt (hfz : authRoleAddReqFreezeLaw (GF := GF))
       iexists c
       isplitl [H]
       · iexact H
-      · ipureintro; exact ⟨rfl, huf⟩
+      · ipureintro; exact ⟨rfl, huf, hb⟩
   · intro l
     change iprop(l ↦ (zero_val etcdserverpb.AuthRoleAddRequest)) ⊢ authRoleAddReqAny l
     unfold authRoleAddReqAny
     iintro H; iexists _; iexact H
   · intro l
     exact .rfl
-  · intro l c _ _ _
-    have hfz' : authRoleAddReqOwnC l c ⊢ |={⊤}=> authRoleAddReqRoC l c := hfz l c
-    change authRoleAddReqOwnC l c ⊢ |={⊤}=> authRoleAddReqRecvU l (authRoleAddReqToM c) ∗ iprop(True)
+  · intro l c _ huniq henc
+    obtain ⟨c', -, ⟨hok', hu', huf, hb⟩, heq⟩ := henc
+    obtain rfl : c' = c := huniq c' hok' ((pbAuthRoleAddReqC_ufValid c').2 hu') heq.symm
+    have hsz : authRoleAddReqSize c' < grpcMsgMax := Nat.lt_of_le_of_lt (authRoleAddReqSize_le c' huf hb) hb
+    have hfz' : authRoleAddReqOwnC l c' ⊢ |={⊤}=> authRoleAddReqRoC l c' := hfz l c'
+    change authRoleAddReqOwnC l c' ⊢ |={⊤}=> authRoleAddReqRecvU l (authRoleAddReqToM c') ∗ iprop(True)
     iintro H
     ihave Hr := hfz' $$ H
     imod Hr with Hr
@@ -464,10 +487,10 @@ theorem pbAuthRoleAddRequestU_codecAt (hfz : authRoleAddReqFreezeLaw (GF := GF))
     isplitl
     · unfold authRoleAddReqRecvU
       simp only [pbAuthRoleAddReqC_roC]
-      iexists c
+      iexists c'
       isplitl [Hr]
       · iexact Hr
-      · ipureintro; rfl
+      · ipureintro; exact ⟨rfl, huf, hsz⟩
     · ipureintro; trivial
 
 /-! ## `Authenticate`'s request (owned `recv`) -/
@@ -489,15 +512,17 @@ theorem authenticateReqOwnC_nn (l : Loc) (c : AuthenticateReqC) :
 
 def authenticateReqSendU (l : Loc) (m : GoString × GoString) : IProp GF :=
   iprop(∃ c : AuthenticateReqC, (pbAuthenticateReqO (GF := GF)).ownC l c ∗
-    ⌜authenticateReqToM c = m ∧ c.uf = []⌝)
+    ⌜authenticateReqToM c = m ∧ c.uf = [] ∧
+      c.name.length + c.password.length + wireSlack < grpcMsgMax⌝)
 
 /-- **A received `*AuthenticateRequest`** (restated): not `null`; the message itself is `recvOwn`'s. -/
 def authenticateReqRecvU (l : Loc) (_ : GoString × GoString) : IProp GF := iprop(⌜l ≠ null⌝)
 
 /-- **What the receiver owns of a received `*AuthenticateRequest` holding `m`** (restated): the whole
-message, owned (the server clears its `Password`). -/
+message, owned (the server clears its `Password`), no unknown fields, its encoding below grpc's. -/
 def authenticateReqRecvOwnU (l : Loc) (m : GoString × GoString) : IProp GF :=
-  iprop(∃ c : AuthenticateReqC, (pbAuthenticateReqO (GF := GF)).ownC l c ∗ ⌜authenticateReqToM c = m⌝)
+  iprop(∃ c : AuthenticateReqC, (pbAuthenticateReqO (GF := GF)).ownC l c ∗
+    ⌜authenticateReqToM c = m ∧ c.uf = [] ∧ authenticateReqSize c < grpcMsgMax⌝)
 
 /-- **`pbAuthenticateRequest` restated over the instance.** -/
 def pbAuthenticateRequestU : ProtoMsg GF :=
@@ -510,11 +535,12 @@ theorem pbAuthenticateRequestU_send :
 
 open Iris.ProofMode in
 theorem authenticateReq_send_sendU (l : Loc) (m : GoString × GoString) :
-    (pbAuthenticateRequest (GF := GF)).send l m ⊢ authenticateReqSendU l m := by
+    (pbAuthenticateRequest (GF := GF)).send l m ∗ ⌜(pbAuthenticateRequest (GF := GF)).wireLen m < grpcMsgMax⌝ ⊢
+      authenticateReqSendU l m := by
   simp only [pbAuthenticateRequest]
   unfold authenticateReqSendU
   simp only [pbAuthenticateReqO_ownC_eq]
-  iintro ⟨%v, Hl, %Hv⟩
+  iintro ⟨⟨%v, Hl, %Hv⟩, %Hw⟩
   obtain ⟨h1, h2, hnil⟩ := Hv
   ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
   rw [← hnil]
@@ -525,7 +551,7 @@ theorem authenticateReq_send_sendU (l : Loc) (m : GoString × GoString) :
     · iexact Hl
     · iexact Hu
   · ipureintro
-    refine ⟨?_, rfl⟩
+    refine ⟨?_, rfl, by rw [← h1, ← h2] at Hw; exact Hw⟩
     simp only [authenticateReqToM]
     rw [h1, h2]
 
@@ -540,7 +566,10 @@ theorem authenticateReq_recvU_recv (l : Loc) (m : GoString × GoString) :
   unfold authenticateReqOwnC authenticateReqOwnAt authenticateReqOwnV
   iintro ⟨%Hnn, %c, ⟨%sc, %v, Hl, ⟨-, %Hv⟩, -⟩, %Hm⟩
   obtain ⟨h1, h2, -⟩ := Hv
-  subst Hm
+  obtain ⟨rfl, huf, hsz⟩ := Hm
+  rcases c with ⟨cn, cp, cu⟩
+  simp only at h1 h2 huf
+  subst huf
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
   icases Hl with ⟨-, HN, HP, -, -, -⟩
@@ -551,7 +580,9 @@ theorem authenticateReq_recvU_recv (l : Loc) (m : GoString × GoString) :
   isplitr
   · isplitr
     · ipureintro; exact Hnn
+    isplitr
     · iexact HN
+    · ipureintro; rw [h1, h2]; exact hsz
   · iexact HP
 
 open Iris.ProofMode in
@@ -566,12 +597,12 @@ theorem pbAuthenticateRequestU_codecAt :
     unfold authenticateReqSendU
     simp only [pbAuthenticateReqO_ownC_eq]
     iintro ⟨%c, Hc, %Hv⟩
-    obtain ⟨rfl, huf⟩ := Hv
+    obtain ⟨rfl, huf, hb⟩ := Hv
     iexists PbHold.own, c
     rw [pbHeld_authenticateReq_own]
     isplitr
     · ipureintro
-      exact ⟨rfl, fun hm => ⟨c, rfl, ⟨hm, by rw [huf]; exact ufWire_nil _, huf⟩, rfl⟩,
+      exact ⟨rfl, fun hm => ⟨c, rfl, ⟨hm, by rw [huf]; exact ufWire_nil _, huf, hb⟩, rfl⟩,
         fun hw => authenticateReqSize_le c huf hw⟩
     isplitl [Hc]
     · iexact Hc
@@ -579,27 +610,30 @@ theorem pbAuthenticateRequestU_codecAt :
       iexists c
       isplitl [H]
       · iexact H
-      · ipureintro; exact ⟨rfl, huf⟩
+      · ipureintro; exact ⟨rfl, huf, hb⟩
   · intro l
     change iprop(l ↦ (zero_val etcdserverpb.AuthenticateRequest)) ⊢ authenticateReqAny l
     unfold authenticateReqAny
     iintro H; iexists _; iexact H
   · intro l
     exact .rfl
-  · intro l c _ _ _
-    change authenticateReqOwnC l c ⊢
-      |={⊤}=> authenticateReqRecvU l (authenticateReqToM c) ∗ authenticateReqRecvOwnU l (authenticateReqToM c)
+  · intro l c _ huniq henc
+    obtain ⟨c', -, ⟨hok', hu', huf, hb⟩, heq⟩ := henc
+    obtain rfl : c' = c := huniq c' hok' ((pbAuthenticateReqC_ufValid c').2 hu') heq.symm
+    have hsz : authenticateReqSize c' < grpcMsgMax := Nat.lt_of_le_of_lt (authenticateReqSize_le c' huf hb) hb
+    change authenticateReqOwnC l c' ⊢
+      |={⊤}=> authenticateReqRecvU l (authenticateReqToM c') ∗ authenticateReqRecvOwnU l (authenticateReqToM c')
     iintro H
-    icases authenticateReqOwnC_nn l c $$ H with ⟨H, %Hnn⟩
+    icases authenticateReqOwnC_nn l c' $$ H with ⟨H, %Hnn⟩
     imodintro
     unfold authenticateReqRecvU authenticateReqRecvOwnU
     simp only [pbAuthenticateReqO_ownC_eq]
     isplitr
     · ipureintro; exact Hnn
-    · iexists c
+    · iexists c'
       isplitl [H]
       · iexact H
-      · ipureintro; rfl
+      · ipureintro; exact ⟨rfl, huf, hsz⟩
 
 /-! ## `Authenticate`'s reply (frozen `send`, frozen `recv`) -/
 

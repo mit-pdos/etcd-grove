@@ -61,7 +61,7 @@ only levels already refreshed, or no cache at all:
     reads was refreshed before the call started;
   - default marshals, whose marshal pass runs with `MarshalUseCachedSize` after an uncached size pass
     of the same root that completed first (`proto/encode.go:184-193`), so every level it reads was
-    refreshed by it: `proto.MarshalPb`, `proto.MarshalAppendPb` (zero options), `proto.Marshal`
+    refreshed by it: `proto.MarshalPb`, `proto.MarshalPbErr`, `proto.MarshalAppendPb` (zero options), `proto.Marshal`
     (`mvccpb.KeyValue`), `proto.MarshalIRR`, `proto.MarshalUser`, `proto.MarshalRole`,
     `proto.MarshalConfChange`, `proto.MarshalConfChangeV2`, `proto.MarshalBootConfChange`;
   - `proto.MarshalAppendCachedRecord` and the model's `proto.modelMarshalCachedRecord` (`walpb.Record`,

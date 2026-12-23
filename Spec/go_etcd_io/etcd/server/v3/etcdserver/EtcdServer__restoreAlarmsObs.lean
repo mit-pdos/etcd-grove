@@ -48,7 +48,7 @@ abbrev EtcdServer.restoreAlarms.specObs : Prop :=
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be :
           GoInterface) ∗
       ∃ a : Loc, ⌜a ≠ null⌝ ∗ srvAlarmStoreAddr s ↦ a ∗
-        isAlarmStore a ∗ alarmEmpty a d.be ∗ alarmApplyOk a }}
+        isAlarmStore a (· = []) ∗ alarmEmpty a d.be ∗ alarmApplyOk a (· = []) }}
 
 end spec
 

@@ -64,7 +64,7 @@ theorem v3rpc.maintenanceServer.Alarm.wp_proof
   wp_apply (hAlarm s ctx r v3rpc.alarmListModel iprop(P ∗ A.revR)
     (v3rpc.alarmGetResult iprop(P ∗ A.revR))) $$ [$HP $HR] as %resp %err ⟨#He, Hres⟩
   · iframe #
-    ipureintro; exact ⟨rfl, rfl, rfl⟩
+    ipureintro; exact ⟨rfl, rfl, rfl, by decide⟩
   iunfold authEntryOut at Hres
   icases Hres with (⟨%he, Hres⟩ | ⟨%he, Hres⟩)
   · subst err

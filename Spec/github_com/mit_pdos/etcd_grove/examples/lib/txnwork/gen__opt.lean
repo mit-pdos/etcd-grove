@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`g.opt()` (txnwork.go): a range's options `Gen` draws (`optOkG`: not `sortNoneLimit`).
+`g.opt()` (txnwork.go): a range's options `Gen` draws (`optOkG`).
 -/
 module
 

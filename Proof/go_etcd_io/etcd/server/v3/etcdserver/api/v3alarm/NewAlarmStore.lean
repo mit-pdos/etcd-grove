@@ -69,20 +69,21 @@ it back. -/
 theorem alarmApplyOk_of
     (hGet : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     (hAct : v3alarm.AlarmStore.Activate.spec (GF := GF) (hG := hG))
-    (hDea : v3alarm.AlarmStore.Deactivate.spec (GF := GF) (hG := hG)) (a : Loc) (hann : a ≠ null) :
+    (hDea : v3alarm.AlarmStore.Deactivate.spec (GF := GF) (hG := hG)) (a : Loc) (hann : a ≠ null)
+    (PA : AlarmSet → Prop) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
-      isAlarmStore a ⊢ alarmApplyOk a := by
+      isAlarmStore a PA ⊢ alarmApplyOk a PA := by
   iintro ⟨#Hpkg, #Hst⟩
   iunfold alarmApplyOk
   isplitr
   · ipureintro; exact hann
-  iintro !> %d %W %Pk %f %RW #HB #Hhook %Hf %Hhas #Hlens
+  iintro !> %hPA %d %W %Pk %f %RW #HB #Hhook %Hf %Hhas #Hlens
   iunfold apply.isAlarmStore
   isplitr
   · ipureintro; exact hann
   isplitr
   · iintro !> %at' %Φ !> - HΦ
-    iapply hGet a at' none $$ [] [HΦ]
+    iapply hGet a PA at' none $$ [] [HΦ]
     · iframe #
       (try itrivial)
     inext
@@ -99,7 +100,7 @@ theorem alarmApplyOk_of
     ihave ⟨%r, Hpart, %Hrs, Hrback⟩ := srvRestRW_alarmLens _ $$ Hrr
     iunfold alarmBeOn at Hon
     icases Hon with ⟨%gm, Hon⟩
-    iapply hAct a id at' _ W Pk f Pre Q Post gm r Hat Hrs Hhas $$ [Hon Hcs Hwt Hrt Hpart] [Hback Hrback HΦ]
+    iapply hAct a id at' _ W Pk f Pre Q Post gm r PA Hat Hrs Hhas (hPA gm (id, at')).1 $$ [Hon Hcs Hwt Hrt Hpart] [Hback Hrback HΦ]
     · iframe #; iframe Hon Hcs Hwt Hrt Hpart; ipureintro; exact Hf
     inext
     iintro %m ⟨HPP, Hrt, Hon, -, Hm, %bk', Hpart, %Hbk'⟩
@@ -125,7 +126,7 @@ theorem alarmApplyOk_of
     ihave ⟨%r, Hpart, %Hrs, Hrback⟩ := srvRestRW_alarmLens _ $$ Hrr
     iunfold alarmBeOn at Hon
     icases Hon with ⟨%gm, Hon⟩
-    iapply hDea a id at' _ W Pk f Pre Q Post gm r Hrs Hhas $$ [Hon Hcs Hwt Hrt Hpart] [Hback Hrback HΦ]
+    iapply hDea a id at' _ W Pk f Pre Q Post gm r PA Hrs Hhas (hPA gm (id, at')).2 $$ [Hon Hcs Hwt Hrt Hpart] [Hback Hrback HΦ]
     · iframe #; iframe Hon Hcs Hwt Hrt Hpart; ipureintro; exact Hf
     inext
     iintro %m ⟨HPP, Hrt, Hon, Hm, %bk', Hpart, %Hbk'⟩
@@ -154,7 +155,7 @@ theorem v3alarm.NewAlarmStore.wp_proof
     (hAct : v3alarm.AlarmStore.Activate.spec (GF := GF) (hG := hG))
     (hDea : v3alarm.AlarmStore.Deactivate.spec (GF := GF) (hG := hG)) :
     v3alarm.NewAlarmStore.spec (GF := GF) (hG := hG) := by
-  intro lg ab abl d W Pk qo S r Sb hS hhas
+  intro lg ab abl d W Pk qo S r Sb PA hS hhas hPA
   wp_start as ⟨%Hlgnn, %Hab, %Hablnn, #Habbe, #Hablg, #HB, Ho, Hwb1, Hwb2, Hpl, Htk, Hrb, %Hr,
     Hct⟩
   subst Hab
@@ -192,12 +193,13 @@ theorem v3alarm.NewAlarmStore.wp_proof
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Htypes
   icases alarmMapAt_split tm Sb $$ Hm with ⟨Hm, Hm'⟩
   -- the store's mutex, with its lock invariant at the empty map
-  imod sync.init_Mutex (alarmLockInv (GF := GF) «$r0_ptr») ⊤ (alarmMuAddr «$r0_ptr») $$ mu [Htypes Hm Hbe] with #Hmu
+  imod sync.init_Mutex (alarmLockInv (GF := GF) «$r0_ptr» PA) ⊤ (alarmMuAddr «$r0_ptr») $$ mu [Htypes Hm Hbe] with #Hmu
   · inext
     iunfold alarmLockInv
     iexists tm, Sb, alarmBkIface abl
     iframe Htypes Hm Hbe
-  ihave #Hst : isAlarmStore (GF := GF) «$r0_ptr» $$ []
+    ipureintro; exact hPA
+  ihave #Hst : isAlarmStore (GF := GF) «$r0_ptr» PA $$ []
   · iunfold isAlarmStore; iexact Hmu
   (try wp_auto)
   iapply HΦ
@@ -210,7 +212,7 @@ theorem v3alarm.NewAlarmStore.wp_proof
     iexists abl, lg, tm
     iframe Hbe' Habbe Hablg Htypes' Hm'
     ipureintro; exact Hlgnn
-  iapply alarmApplyOk_of hGet hAct hDea «$r0_ptr» Hann
+  iapply alarmApplyOk_of hGet hAct hDea «$r0_ptr» Hann PA
   iframe #
 
 theorem v3alarm.NewAlarmStore.wp_proofObs
@@ -219,7 +221,7 @@ theorem v3alarm.NewAlarmStore.wp_proofObs
     (hAct : v3alarm.AlarmStore.Activate.spec (GF := GF) (hG := hG))
     (hDea : v3alarm.AlarmStore.Deactivate.spec (GF := GF) (hG := hG)) :
     v3alarm.NewAlarmStore.specObs (GF := GF) (hG := hG) := by
-  intro lg ab abl d W Pk qo S r Sb Pr Q hS hhas
+  intro lg ab abl d W Pk qo S r Sb Pr Q PA hS hhas hPA
   wp_start as ⟨%Hlgnn, %Hab, %Hablnn, #Habbe, #Hablg, #HB, Ho, Hwb1, Hwb2, Hpl, Htk, Hrb, %Hr,
     Hct, Hupd, Hcb⟩
   subst Hab
@@ -257,12 +259,13 @@ theorem v3alarm.NewAlarmStore.wp_proofObs
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Htypes
   icases alarmMapAt_split tm Sb $$ Hm with ⟨Hm, Hm'⟩
   -- the store's mutex, with its lock invariant at the empty map
-  imod sync.init_Mutex (alarmLockInv (GF := GF) «$r0_ptr») ⊤ (alarmMuAddr «$r0_ptr») $$ mu [Htypes Hm Hbe] with #Hmu
+  imod sync.init_Mutex (alarmLockInv (GF := GF) «$r0_ptr» PA) ⊤ (alarmMuAddr «$r0_ptr») $$ mu [Htypes Hm Hbe] with #Hmu
   · inext
     iunfold alarmLockInv
     iexists tm, Sb, alarmBkIface abl
     iframe Htypes Hm Hbe
-  ihave #Hst : isAlarmStore (GF := GF) «$r0_ptr» $$ []
+    ipureintro; exact hPA
+  ihave #Hst : isAlarmStore (GF := GF) «$r0_ptr» PA $$ []
   · iunfold isAlarmStore; iexact Hmu
   (try wp_auto)
   iapply HΦ
@@ -275,7 +278,7 @@ theorem v3alarm.NewAlarmStore.wp_proofObs
     iexists abl, lg, tm
     iframe Hbe' Habbe Hablg Htypes' Hm'
     ipureintro; exact Hlgnn
-  iapply alarmApplyOk_of hGet hAct hDea «$r0_ptr» Hann
+  iapply alarmApplyOk_of hGet hAct hDea «$r0_ptr» Hann PA
   iframe #
 
 end proof

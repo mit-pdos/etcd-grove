@@ -106,7 +106,11 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
     ⟨fun on => ⟨by rw [Hk]; decide, by rw [Hk]; intro h; cases h⟩,
       fun log _ => by unfold apply.rqOk; rw [Hk]; exact hprim⟩
   ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with leasePrimary := some ⟨id, []⟩ } _ rq
-    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl $$ [«$a1»]
+    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl (by
+      have hv : varintSize (uint.nat id) ≤ 9 + 1 :=
+        varintSize_le_of_lt128 9 _ (Nat.lt_of_lt_of_le (BitVec.isLt id) (by decide))
+      irr_size (show EtcdPb.leasePrimaryReqSize ⟨id, []⟩ < 2 ^ 10 by
+        unfold EtcdPb.leasePrimaryReqSize EtcdPb.varSize; simp only [List.length_nil]; split <;> omega)) $$ [«$a1»]
   · iframe «$a1»
     isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
     simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
