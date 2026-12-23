@@ -66545,6 +66545,7 @@ No workload, trusted specification or registration changed.
   it (none of the axioms does), 29 of them the cache's, whose contract on the KV it would strengthen.
 - **Decision.** The `GetOk` row, (1): OK coordinator-E, #101 7985756988. The example workloads' own exclusions are not
   part of it.
+
 ### 2026-12-23, the client's `OpFull.getExact` without the unordered-sort conjunct
 
 - **Spec.** `OpFull.getExact` (`cache/v3/InvEtcd.lean`), the premise on the gets of `kv.Get`, of a transaction's
