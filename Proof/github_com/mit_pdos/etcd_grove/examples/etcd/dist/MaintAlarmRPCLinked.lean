@@ -97,6 +97,7 @@ theorem alarmHandler_of_registered [ErrorStringLeaf]
   icases Hspec with ⟨⟨%hq, Hpost⟩, #Hdeny⟩
   subst q
   isimp only [pbAlarmRequest] at Hq
+  icases Hq with ⟨#Hq, -⟩
   ihave #Hlib := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Htok := auth.ctxToken_of_ctxInMD ci md $$ Hmd
   imod (authPubLbM_zero (GF := GF) C.E.authMode) with #Hlb
