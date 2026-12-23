@@ -4,7 +4,7 @@
 
 **Two statements** (`notes/etcd-dist-plan.md` §11-§15): `etcd_robust.spec` (`etcd_safe`, with crashes)
 and `etcd_robust_nocrash.spec` (`etcd_safe_nocrash`, no machine crashing), both over the fixed bundle
-`etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt]`, each extension's own semantics, `etcdNetExtsReal`),
+`etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt, sha256Ext sha256NoFilter]`, each extension's own semantics, `etcdNetExtsReal`),
 for the executions that satisfy etcd's environment assumptions (`RobustWithAssumption etcdEnvAssumption`,
 below). **The covered executions exclude a WAL or bbolt file (or any file) reaching ext4's 16 TiB limit.**
 The crash proof is in `dist/crash/m1/Results.lean` and the no-crash proof in

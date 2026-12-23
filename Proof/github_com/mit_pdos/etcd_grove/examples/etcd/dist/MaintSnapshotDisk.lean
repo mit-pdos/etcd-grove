@@ -47,7 +47,7 @@ theorem snapshotDisk_init : FsInit snapshotDisk := by
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasFs etcdFsSemStall
 
 def snapshotClientState [GoLocalContext] : state :=
-  freshState ((∅ : IdIssueState), snapshotDisk, (default : Net.NetLocal), ((), default, ()))
+  freshState ((∅ : IdIssueState), snapshotDisk, (default : Net.NetLocal), ((), default, (), ()))
 
 /-- Save can create db.part and publish db beside the empty Restore directory. -/
 theorem snapshotClientState_start [GoLocalContext] :

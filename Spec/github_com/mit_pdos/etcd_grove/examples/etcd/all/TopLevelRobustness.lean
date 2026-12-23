@@ -21,7 +21,7 @@ members (the user's decision N2: with the tokens searched for `Hlow`).
 **The single-process theorem** (2026-11-23, etcd-grove#28, `notes/single-process-restore.md`): retired at
 the net swap (2026-11-22) as `etcd_robust`, whose name the distributed theorem took
 (`Spec/.../examples/etcd/dist/`), and restored under this name. Since the swap `net` is the net extension's
-(`GooseLang/Ext/Net`): the program runs over `etcdNetExts` (`[idIssueExt, fsExt, netExt]`,
+(`GooseLang/Ext/Net`): the program runs over `etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt, sha256Ext sha256NoFilter]`,
 `Proof/.../examples/lib/etcdstart/NetExts.lean`), the network starting with no connection and no listener
 (`Robust`'s assumptions on the extensions' initial states). (It took Net's hand-stated field facts of `net`'s
 structs, `net.FieldAssumptions`, until the Go-model overlays S6, 2026-11-24, translated `net`'s structs.)
