@@ -8,6 +8,17 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-23: the size of the user `proto.Marshal` takes; `authpb.User`'s codec proved (#91, landing B2)
+
+- **Specs.** `proto.MarshalUser.spec`; `proto.UnmarshalUser.spec` unchanged.
+- **Defect.** The axiom `proto.MarshalUser.wp_proof` was false for a user whose encoding takes 2^48 bytes or more: `Marshal` allocates that
+  size and Go's `make` panics. The encoding `auth.userEncode` was opaque, so nothing could be proved of its length.
+- **Evidence.** Go test `examples/axiomcx/marshaluserbig`; `notes/axiom-review/marshalirr-size/`.
+- **Change.** `proto.MarshalUser.spec` takes `(auth.userEncode x).length < 2 ^ 48`; the loss is real (see its docstring). `auth.userEncode` is
+  the generated encoder's bytes (`EtcdPb.authUserEnc`). Both axioms (`proto.MarshalUser.wp_proof`, `proto.UnmarshalUser.wp_proof`) are now
+  theorems over the translated codec (`authpb/PbUser.lean`, `PbUserCodecOk.lean`, `auth/UserCodec.lean`), on no axiom of this repository.
+- **Decision.** Landing B2 of #91 (the plan's); the auth store supplies the premise from the requests' bounds.
+
 ## 2026-12-23: the size of the request `proto.Marshal` takes, on the server's methods (#91, landing B1)
 
 - **Specs.** `proto.MarshalIRR.spec`; the request premise of every `EtcdServer.<M>.spec` that calls `raftRequest`;
