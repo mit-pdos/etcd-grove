@@ -22,21 +22,22 @@ through `raftProto_resp_leaseInternal` (and, for a prefix it read, D1's `ReadAll
 
 ## Verdict: survives
 
-The claim is true of etcd's peer handler at the pin (the fork's `d60ae05`, `server/lease/leasehttp/http.go`):
+Rechecked on 2026-12-23 at fork revision `3a704941088`. The handler now delegates
+TTL response construction to the server.
 
-- **The routing.** etcd's peer mux mounts `leasehttp.NewHandler(s.lessor, s.ApplyWaitCommit)` at `LeasePrefix`
-  (`/leases`) and `LeaseInternalPrefix` (`/leases/internal`, `http.go:36`), both exact patterns. A request whose
-  path is exactly `/leases/internal` reaches the lease handler and no other; the mux's own answers (`404`, a
-  redirect for an uncleaned path) are not `200`s (`srvStatuses`, `peerMuxProtoOk`).
-- **The handler's answers on that path** (`ServeHTTP`, `http.go:58-166`): a non-`POST` is `405` (`:60`); a body over
-  the limit `413` (`:68`), unreadable `400` (`:71`); then the `case LeaseInternalPrefix` arm (`:108`): undecodable
-  `400` (`:111`), the wait timed out `408` (`:117`), no such lease `404` (`:125`), a demoted lease `500` (`:150`), a
-  `proto.Marshal` error `500` (`:156`); otherwise `w.Write(v)` (`:166`) of `v = proto.Marshal(resp)` with
-  `resp = &leasepb.LeaseInternalResponse{LeaseTimeToLiveResponse: &pb.LeaseTimeToLiveResponse{Header:
-  &pb.ResponseHeader{}, ID, TTL, GrantedTTL}}` (`:129-131`, `Keys` added when asked). Every `http.Error` is a
-  status other than `200`. The one `200` is that `Write`, of a message whose two fields are set (non-nil pointers,
-  which protobuf-go encodes as present length-delimited fields even when empty: an empty `ResponseHeader` is the
-  bytes `0a 00` inside the `LeaseTimeToLiveResponse`).
+- **Routing.** The peer mux mounts `EtcdServer.LeaseHandler()` at `LeasePrefix`
+  (`/leases`) and `LeaseInternalPrefix` (`/leases/internal`), both exact patterns.
+  The server supplies `ApplyWaitCommit`, `leaseRenewAsPrimary` and
+  `leaseTimeToLiveAsPrimary` to `leasehttp.NewHandler` in `server/etcdserver/server.go`.
+- **Successful replies.** In `server/etcdserver/lease_primary.go`, the TTL callback
+  constructs a non-nil `LeaseTimeToLiveResponse` with `Header: &pb.ResponseHeader{}`
+  and the requested ID. Only the keys depend on the request's Keys flag.
+  The successful return uses that same response. In `server/lease/leasehttp/http.go`,
+  `ServeHTTP` wraps it in `LeaseInternalResponse` and writes the result of
+  `proto.Marshal`. Protobuf-go encodes the empty but present header as `0a 00`.
+  Routing errors, malformed requests, timeouts, callback errors and marshal
+  errors have no successful body. An arbitrary callback could return nil or a
+  missing header. The claim depends on the callback that the server supplies.
 - **One write.** The handler writes the body once, so `respWrite_spec`'s obligation is the clause at the whole of
   `v` (a short write commits a prefix, which the clause does not need to cover: `resp` is asked of what is offered).
 - **The encoding.** `leaseIntRespEnc` is the codec model's encoder; that it is protobuf-go's bytes is
@@ -62,13 +63,14 @@ The claim is true of etcd's peer handler at the pin (the fork's `d60ae05`, `serv
 
 ## Go evidence
 
-`examples/axiomcx/peerhandlerleaseint/` (go1.27.3, the fork at the pin, real `lease.NewLessor` over a real
-backend, the real `leasehttp.NewHandler` behind a `ServeMux` as etcd mounts it, an `httptest` server):
+The tests in `examples/axiomcx/peerhandlerleaseint/` run on Go 1.27.3. They start a
+one-member server in a temporary directory and mount its lease handler on an
+`httptest` server. Only the primary-change error case substitutes a callback.
 
 - `TestTTL200Body`: six `200`s at `/leases/internal` (three leases: no keys, two keys with NUL/`0xff`, 5000 keys;
   `Keys` false and true), each decoded with the real `proto.Unmarshal`: `LeaseTimeToLiveResponse` and its
   `Header` non-nil, the ID the one asked for. PASS.
-- `TestTTLNon200`: missing lease `404`, a non-request body `400`, `GET` `405`, a demoted lessor `500`. PASS.
+- `TestTTLNon200`: missing lease `404`, a non-request body `400`, `GET` `405`, the primary-change error `500`. PASS.
 - `TestKeepAlive200NotTTL`: the `/leases` `200` is not `leaseTTLBodyOk` (why the clause names the path). PASS.
 
 ## Caveats

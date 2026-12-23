@@ -21,6 +21,10 @@ import (
 	"time"
 
 	"go.etcd.io/etcd/client/pkg/v3/fileutil"
+	"go.etcd.io/etcd/client/pkg/v3/types"
+	"go.etcd.io/etcd/server/v3/config"
+	"go.etcd.io/etcd/server/v3/etcdserver"
+	"go.etcd.io/etcd/server/v3/features"
 	"go.etcd.io/etcd/server/v3/storage/wal"
 	"go.etcd.io/etcd/server/v3/storage/wal/walpb"
 	"go.etcd.io/raft/v3/raftpb"
@@ -341,13 +345,40 @@ func TestW3W4Examples(t *testing.T) {
 func TestW4StaleBackend(t *testing.T) {
 	lg := zap.NewNop()
 	const name, peer, caddr = "wr-db", "127.0.0.1:25620", "127.0.0.1:25621"
-	switch os.Getenv("WR_CHILD") {
+	// Match etcdstart.StartServer, but keep both absolute roots under the
+	// parent's temporary directory. StartServer uses shared global roots.
+	configFor := func(dir string) config.ServerConfig {
+		peers := types.URLs{{Scheme: "http", Host: peer}}
+		return config.ServerConfig{
+			Name: name, DataDir: filepath.Join(dir, name+".etcd"),
+			DedicatedWALDir:    filepath.Join(dir, "wal"),
+			InitialPeerURLsMap: types.URLsMap{name: peers}, PeerURLs: peers,
+			ClientURLs:          types.URLs{{Scheme: "http", Host: caddr}},
+			InitialClusterToken: name, NewCluster: true,
+			TickMs: 100, ElectionTicks: 10, SnapshotCount: etcdstart.NoSnapCount,
+			SnapshotCatchUpEntries: etcdstart.NoSnapCatchUp,
+			MaxTxnOps:              128, MaxRequestBytes: 1536 * 1024,
+			AutoCompactionMode: "revision", AuthToken: "simple", TokenTTL: 300,
+			Logger: lg, ServerFeatureGate: features.NewDefaultServerFeatureGate(name, lg),
+		}
+	}
+	phase := os.Getenv("WR_CHILD")
+	switch phase {
 	case "":
 		dir := t.TempDir()
+		cfg := configFor(dir)
 		inChild(t, "TestW4StaleBackend", dir, "1")
-		dd := filepath.Join(dir, name+".etcd")
-		walAbsent := !wal.Exist(filepath.Join(dd, "member", "wal"))
-		err := DataDirFresh(dd)
+		if !wal.Exist(cfg.WALDir()) {
+			t.Fatal("phase 1 did not create a WAL")
+		}
+		if err := os.RemoveAll(cfg.WALDir()); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(cfg.BackendPath()); err != nil {
+			t.Fatal(err)
+		}
+		walAbsent := !wal.Exist(cfg.WALDir())
+		err := DataDirFresh(cfg.DataDir)
 		t.Logf("environment: walDirsAbsent's meaning (no WAL) holds: %v; the widened premise: %v", walAbsent, err)
 		if !walAbsent || err == nil {
 			t.Fatal("expected no WAL and a non-fresh data directory")
@@ -359,53 +390,44 @@ func TestW4StaleBackend(t *testing.T) {
 			}
 		}
 		return
-	case "1":
-		s, err := etcdstart.StartServer(name, peer, caddr, lg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := etcdstart.Serve(s, caddr); err != nil {
-			t.Fatal(err)
-		}
-		cli, err := etcdstart.NewClient(caddr, lg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		_, err = cli.Put(ctx, "k0", "v1")
-		cancel()
-		if err != nil {
+	case "1", "2":
+	default:
+		t.Skip()
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := etcdserver.NewServer(configFor(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Start()
+	if err := etcdstart.Serve(s, caddr); err != nil {
+		t.Fatal(err)
+	}
+	cli, err := etcdstart.NewClient(caddr, lg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if phase == "1" {
+		if _, err := cli.Put(ctx, "k0", "v1"); err != nil {
 			t.Fatal(err)
 		}
 		cli.Close()
 		s.HardStop()
-		if err := os.RemoveAll(name + ".etcd/member/wal"); err != nil {
-			t.Fatal(err)
-		}
 		return
-	case "2":
-		s, err := etcdstart.StartServer(name, peer, caddr, lg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := etcdstart.Serve(s, caddr); err != nil {
-			t.Fatal(err)
-		}
-		cli, err := etcdstart.NewClient(caddr, lg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		resp, err := cli.Get(ctx, "k0")
-		cancel()
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Logf("phase 2: a fresh start over the stale data directory serves k0: %v", len(resp.Kvs) != 0)
-		return
-	default:
-		t.Skip()
 	}
+	resp, err := cli.Get(ctx, "k0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Kvs) != 1 || string(resp.Kvs[0].Key) != "k0" || string(resp.Kvs[0].Value) != "v1" {
+		t.Fatalf("phase 2: expected the stale k0=v1, got %v", resp.Kvs)
+	}
+	t.Log("phase 2: a fresh start over the stale data directory serves k0=v1")
 }
 
 // ---------------------------------------------------------------- W1, W2: the purge and Release
