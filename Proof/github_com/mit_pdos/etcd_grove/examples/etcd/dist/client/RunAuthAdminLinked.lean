@@ -5,7 +5,7 @@
 `RunAuthAdmin.spec` from `RunAuthAdmin.wp_proof`, over its helpers' proofs (`aaReq` over `aaErr`; `aaGrant`,
 `aaGrantUser`, `aaRevoked` over `aaReq`, `aaUse` over `aaErr` and `aaPermitted`, the admin calls' `.specO` and the auth-on KV interim contracts),
 `PrincipalsLinked`'s `wp_newClientA`/`wp_newUserClient`, `ended`, `strconv.Itoa`, and `AuthAdminDistLinked`'s
-`wp_Auth_<M>_distO`. `MainReady`'s authAdmin arm takes it (`DispatchLinked`).
+`wp_Auth_<M>_distO`, and `AuthAdminQueriesLinked`'s `wp_aaAnswers` and `wp_aaNotAdmin`. `MainReady`'s authAdmin arm takes it (`DispatchLinked`).
 -/
 module
 
@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.etcd.client.v3.LinkMembers
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.PrincipalsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthAdminDistLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthAdmin
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthAdminQueriesLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaErr
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaReq
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaGrant
@@ -84,7 +85,7 @@ theorem wp_RunAuthAdmin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
       (etcd_dist.authd.KV_GetOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_GetG))
     (aaPwRefused.wp_proof (newUserClient.wp_proofF zap.NewNop.wp_proof EtcdGrove.etcdstart.grpc.wp_WithNoProxy
       (etcd_dist.authd.New_user_dist.wp_proofF client.v3.clientv3.wp_NewF context.wp_ErrAny)))
-    bcrypt.noCollision_aaPw
+    wp_aaAnswers wp_aaNotAdmin bcrypt.noCollision_aaPw
     wp_newClientA wp_newUserClient ended.wp_proof EtcdGrove.strconv.Itoa.wp_proof
     wp_Auth_UserAdd_distO wp_Auth_UserGrantRole_distO wp_Auth_AuthEnable_distO wp_Auth_AuthDisable_distO
     wp_Auth_RoleRevokePermission_distO wp_Auth_UserRevokeRole_distO wp_Auth_RoleDelete_distO

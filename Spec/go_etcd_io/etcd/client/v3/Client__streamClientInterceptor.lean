@@ -30,9 +30,8 @@ once the client is ready (`etcdStreamIcOkG`: grpc's `streamIcOk` at `withVersion
 which `etcdNewStream` states a stream on the client's connection). Until phase7-s3-interceptor
 (2026-11-26) the post was the pure `etcdStreamInterceptor f`, an axiomatized property, and this a
 trust-boundary axiom. (#101 item 7, 2026-12-21) The options are annotated with what they do to the
-retry bound (`mxs`, one entry per option, `optApplyKeep`'s `mx` at `mxs[i]?`, as
-`unaryClientInterceptor`'s), which they leave at `0` from any start (`mxAfter`; the dial's
-`withMax(0)`, `withBackoff`): the contract then also takes a server-streaming descriptor
+retry bound (`mxs`, one entry per option, `optApplyKeep`'s `mx` at `mxs[i]?`), which
+they leave at `0` from any start (`mxAfter`; the dial's `withMax(0)`, `withBackoff`): the contract then also takes a server-streaming descriptor
 (`etcdStreamIcOk`), which at `max = 0` gets grpc's stream as it is (`notes/specs-only/ledger.md`,
 2026-12-21). -/
 abbrev Client.streamClientInterceptor.spec : Prop :=

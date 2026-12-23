@@ -3,7 +3,7 @@
 Reviewed: `grpc.Server.Serve.wp_proof` with the registrations `pbAuthEnableResponseT_reg`, `pbAuthUserAddResponseT_reg`,
 `pbAuthUserGrantRoleResponseT_reg`, `pbAuthRoleAddResponseT_reg` and `pbAuthRoleGrantPermissionResponseT_reg`, on lean
 `14234ac57ad`. Branch `d4-send-weak/2026-12-22` (off that commit, `d8f105d1876`) has the counterexample's Goose translation
-and Lean proof. **Repaired on `d4-send-fix/2026-12-22`** (section "The repair"); the sections before it describe the
+and Lean proof, and is kept for them. **Repaired on `d4-send-fix/2026-12-22`** (section "The repair"); the sections before it describe the
 statements as they were.
 
 ## Verdict: FALSE as it was; repaired

@@ -4,6 +4,8 @@ the stable client view before returning. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.AuthServeKVLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnAdminV
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnQueryV
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthQueryLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnAuthn
 public import Proof.go_etcd_io.etcd.client.v3.AuthnServedOn
 @[expose] public section
@@ -175,6 +177,22 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #HxUserChangePassword := v3rpc.etcd_userChangePasswordHandlerOk pa s E ρ ast $$ []
   · iframe #
   ihave #HxUserChangePassword := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ HxUserChangePassword
+  -- #102 item 5: the five auth queries
+  ihave #HxUserGet := v3rpc.etcd_userGetHandlerOk pa s E ρ $$ []
+  · iframe #
+  ihave #HxUserGet := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ HxUserGet
+  ihave #HxUserList := v3rpc.etcd_userListHandlerOk pa s E ρ $$ []
+  · iframe #
+  ihave #HxUserList := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ HxUserList
+  ihave #HxRoleGet := v3rpc.etcd_roleGetHandlerOk pa s E ρ $$ []
+  · iframe #
+  ihave #HxRoleGet := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ HxRoleGet
+  ihave #HxRoleList := v3rpc.etcd_roleListHandlerOk pa s E ρ $$ []
+  · iframe #
+  ihave #HxRoleList := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ HxRoleList
+  ihave #HxAuthStatus := v3rpc.etcd_authStatusHandlerOk pa s E ρ $$ []
+  · iframe #
+  ihave #HxAuthStatus := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ HxAuthStatus
   ihave #Hu := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ Hu
   ihave #Hg := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ Hg
   ihave #Hra := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ Hra
@@ -206,6 +224,16 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   · iframe #
   ihave #HmUserChangePassword := v3rpc.etcd_userChangePasswordMethodOk pa _ _ [il, im, iu] (etcdIcRs s) $$ [HxUserChangePassword Ppb Hics]
   · iframe #
+  ihave #HmUserGet := v3rpc.etcd_userGetMethodOk pa _ _ [il, im, iu] (etcdIcRs s) $$ [HxUserGet Ppb Hics]
+  · iframe #
+  ihave #HmUserList := v3rpc.etcd_userListMethodOk pa _ _ [il, im, iu] (etcdIcRs s) $$ [HxUserList Ppb Hics]
+  · iframe #
+  ihave #HmRoleGet := v3rpc.etcd_roleGetMethodOk pa _ _ [il, im, iu] (etcdIcRs s) $$ [HxRoleGet Ppb Hics]
+  · iframe #
+  ihave #HmRoleList := v3rpc.etcd_roleListMethodOk pa _ _ [il, im, iu] (etcdIcRs s) $$ [HxRoleList Ppb Hics]
+  · iframe #
+  ihave #HmAuthStatus := v3rpc.etcd_authStatusMethodOk pa _ _ [il, im, iu] (etcdIcRs s) $$ [HxAuthStatus Ppb Hics]
+  · iframe #
   ihave #Hmn := etcd_authenticateMethodOk pa _
     iprop(srvLeadTimeReader s ∗ srvReadReader s γr ∗ E.RD) [il, im, iu] (etcdIcRs s)
     $$ [Hn Ppb Hics]
@@ -223,6 +251,11 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #HmRoleRevokePermission' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ HmRoleRevokePermission
   ihave #HmRoleDelete' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ HmRoleDelete
   ihave #HmUserChangePassword' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ HmUserChangePassword
+  ihave #HmUserGet' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ HmUserGet
+  ihave #HmUserList' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ HmUserList
+  ihave #HmRoleGet' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ HmRoleGet
+  ihave #HmRoleList' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ HmRoleList
+  ihave #HmAuthStatus' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ HmAuthStatus
   have hn1 := (etcdGrpcSlot_authn (GF := GF) s E γr).1
   have hn2 := (etcdGrpcSlot_authn (GF := GF) s E γr).2
   ihave #Hmn' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hn1 hn2 $$ Hmn
@@ -334,13 +367,63 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         refine .trans (etcdRoleDeleteSpecV_M T E ρ (memberView Γ γa) mid hγa hk hh hr hc md o Φ Ψ) ?_
         iintro H; imodintro; iExactEq H; rfl))
     iframe Hadmin Hrun
+  isplitr
+  · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
+    · iframe HmUserChangePassword' Hb Hrpl
+    iapply (grpcRunOkMd_reply (Req := pbAuthUserChangePasswordRequest) (Rep := pbAuthUserChangePasswordResponse) _ _ _
+      (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdUserChangePasswordSpec T E ρ) (etcdUserChangePasswordSpecV Γ) false
+      (by
+        intro md o Φ Ψ
+        refine .trans (etcdUserChangePasswordSpecV_M T E ρ (memberView Γ γa) mid hγa hk hh hr hc md o Φ Ψ) ?_
+        iintro H; imodintro; iExactEq H; rfl))
+    iframe Hadmin Hrun
+  isplitr
+  · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
+    · iframe HmUserGet' Hb Hrpl
+    iapply (grpcRunOkMd_reply (Req := pbAuthUserGetRequest) (Rep := pbAuthUserGetResponse) _ _ _
+      (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdAuthQuerySpecW authQUserGet T E ρ) (etcdAuthQuerySpecV authQUserGet Γ) false
+      (by
+        intro md o Φ Ψ
+        refine .trans (etcdAuthQuerySpecV_M authQUserGet T E ρ (memberView Γ γa) mid hγa hk hr md o Φ Ψ) ?_
+        iintro H; imodintro; iExactEq H; rfl))
+    iframe Hadmin Hrun
+  isplitr
+  · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
+    · iframe HmUserList' Hb Hrpl
+    iapply (grpcRunOkMd_reply (Req := pbAuthUserListRequest) (Rep := pbAuthUserListResponse) _ _ _
+      (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdAuthQuerySpecW authQUserList T E ρ) (etcdAuthQuerySpecV authQUserList Γ) false
+      (by
+        intro md o Φ Ψ
+        refine .trans (etcdAuthQuerySpecV_M authQUserList T E ρ (memberView Γ γa) mid hγa hk hr md o Φ Ψ) ?_
+        iintro H; imodintro; iExactEq H; rfl))
+    iframe Hadmin Hrun
+  isplitr
+  · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
+    · iframe HmRoleGet' Hb Hrpl
+    iapply (grpcRunOkMd_reply (Req := pbAuthRoleGetRequest) (Rep := pbAuthRoleGetResponse) _ _ _
+      (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdAuthQuerySpecW authQRoleGet T E ρ) (etcdAuthQuerySpecV authQRoleGet Γ) false
+      (by
+        intro md o Φ Ψ
+        refine .trans (etcdAuthQuerySpecV_M authQRoleGet T E ρ (memberView Γ γa) mid hγa hk hr md o Φ Ψ) ?_
+        iintro H; imodintro; iExactEq H; rfl))
+    iframe Hadmin Hrun
+  isplitr
+  · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
+    · iframe HmRoleList' Hb Hrpl
+    iapply (grpcRunOkMd_reply (Req := pbAuthRoleListRequest) (Rep := pbAuthRoleListResponse) _ _ _
+      (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdAuthQuerySpecW authQRoleList T E ρ) (etcdAuthQuerySpecV authQRoleList Γ) false
+      (by
+        intro md o Φ Ψ
+        refine .trans (etcdAuthQuerySpecV_M authQRoleList T E ρ (memberView Γ γa) mid hγa hk hr md o Φ Ψ) ?_
+        iintro H; imodintro; iExactEq H; rfl))
+    iframe Hadmin Hrun
   ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
-  · iframe HmUserChangePassword' Hb Hrpl
-  iapply (grpcRunOkMd_reply (Req := pbAuthUserChangePasswordRequest) (Rep := pbAuthUserChangePasswordResponse) _ _ _
-    (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdUserChangePasswordSpec T E ρ) (etcdUserChangePasswordSpecV Γ) false
+  · iframe HmAuthStatus' Hb Hrpl
+  iapply (grpcRunOkMd_reply (Req := pbAuthStatusRequest) (Rep := pbAuthStatusResponse) _ _ _
+    (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdAuthQuerySpecW authQAuthStatus T E ρ) (etcdAuthQuerySpecV authQAuthStatus Γ) false
     (by
       intro md o Φ Ψ
-      refine .trans (etcdUserChangePasswordSpecV_M T E ρ (memberView Γ γa) mid hγa hk hh hr hc md o Φ Ψ) ?_
+      refine .trans (etcdAuthQuerySpecV_M authQAuthStatus T E ρ (memberView Γ γa) mid hγa hk hr md o Φ Ψ) ?_
       iintro H; imodintro; iExactEq H; rfl))
   iframe Hadmin Hrun
 

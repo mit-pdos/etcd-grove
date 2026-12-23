@@ -66156,6 +66156,41 @@ both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
 
+### 2026-12-22, #102 item 5: the auth queries' store reads and their entry contract (branch `d4-authq-p2/2026-12-22`)
+
+`UserGet`, `UserList`, `RoleGet`, `RoleList` and `AuthStatus` through the apply thread with auth on. No existing spec was
+false; each was too weak, or asked for more than its caller has. Go lines are `server/auth/store.go`'s unless named.
+
+- **`authStore.RoleGet.spec`, `roleGetOut`, `authQueryIs`.** The spec took the whole write contract (`authWR`), which the
+  apply thread has only under the admin gate, gave the write resource back at some other flag and cached state, and left open
+  what `root` answers and whether the permissions can be frozen. Go: `GetRole` is a read transaction
+  (`schema/auth_roles.go:29-34`); the reply for `root` is `&rootPerm`, else the stored permissions (661-674). Now over
+  `authWRxU` (the read transactions alone) at the caller's own values; each permission a frozen message (`EtcdPb.permRoC`);
+  for `root` exactly `rootPermC`. The role must exist for `root` too: `GetRole` comes first and an absent role is
+  `ErrRoleNotFound` (664-667). A cluster can have auth on with no role `root` (`AuthEnable`, 284-291, asks only that the user
+  `root` have it; `UserGrantRole`, 554-559, does not look `root` up), so `∃ r, st.roles !! role = some r` stays.
+- **`authInit`** gains `rootPermOk`: the package variable `rootPerm` (44) holds `rootPermC`, frozen. Without it nothing says
+  what `RoleGet` answers for `root`. Proved by the generated initializer.
+- **`authStore.RoleList.spec`, `authStore.HasRole.spec`.** The same loss of the caller's flag, cached state and backend, and
+  a write contract at the default `RbA`. Both take the batch lock (`GetAllRoles`, `schema/auth_roles.go:40-45`; `HasRole`'s
+  read of the user) and write nothing. Now over `authWRxB` at the caller's values and any `RbA`.
+- **`authBackend.GetRole.spec`** gives the decoded message whole (`roleOutDX`, for `roleOutD`), which `RoleGet` freezes into
+  its reply; `roleOutD` drops the messages' `state`.
+- **`authGetUserOk`** (`authWRxU`, `authGetUserAt`) held `GetUser` alone; now also `GetRole` and `GetAllUsers`, read
+  transactions too, so available at any installed backend predicate and with the admin gate closed. The name is unchanged.
+- **`authWAtHook`** gains a last clause: at any installed predicate, a batch transaction that only reads (`RbA` false). The
+  crash writer installs a predicate of its own, where the first clause (at `True`) does not apply, and `RoleList` and
+  `RoleGet`'s check (`apply/auth.go`, `HasRole`) run there. One projection law per clause (`authWAtHook_write`, ...).
+- **`queryEntryOn.spec`** (new): `adminEntryOn.spec`'s counterpart for the queries, giving `authQueryAr` at the auth state the
+  entry met. The gate and the read lent to the hook are asked only of the two queries that may take the batch lock.
+
+**Decision.** `rootPermOk` in `authInit`: approved by the coordinator. The definitions the 16 changed axioms reach: approved by coordinator E,
+#102 7969361095.
+
+**Open improvements**, not done: a contract for reads under the batch lock in place of `RbA := False`; one general clause of
+`authWAtHook` for its first and last; one name for the read transactions' triples (`authReadTxReads`), shared by
+`authBackendReads` and `authGetUserOk`; an error arm of `authQueryAr` and `queryOut` that says why (a refused principal or an
+absent object).
 ### 2026-12-22, #101, `grpcDecOk` is for one call, and a stream's receive token ends at a non-EOF error
 
 - **Spec and defect.** `grpcDecOk` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) was persistent: a unary handler could
@@ -66314,3 +66349,17 @@ without reaching the handler's success path.
   (`pbMsg`). `apply.adminRespRo` also says that the reply has no unknown fields (`apply.topUfNil`). New gate:
   `etc/send-check.py`.
 - **Decision.** The repair was assigned by #102's lead; whoever lands it gets the rows approved.
+
+### 2026-12-22, `grpc.ClientConn.NewStream` and `Invoke` cover connections on which grpc panics
+
+- **Spec and defect.** The connection predicate `grpcConnCore` (`Proof/google_golang_org/grpc/InvDial.lean`), a premise of both
+  axioms, says nothing of the client's two buffer sizes, and nothing of its per-RPC credentials when there are two or more. The
+  axioms promise no panic on such connections.
+- **Evidence.** grpc-go v1.84.0 panics with `WithWriteBufferSize(math.MaxInt)`, with `WithReadBufferSize(math.MaxInt)`, and with
+  credentials that panic (`examples/axiomcx/newstream`, `TestOutsideNewClient`). No proof reaches such a connection: only
+  `grpc.NewClient` makes the predicate, its options set neither size, and it asks for the contract of every credential.
+- **Change.** `connDialFactsOk` also says that both sizes are grpc's default, 32768 bytes. With two or more credentials
+  `grpcConnCore` keeps the contract of each (`perRPCCredsOk`). `dialOptsDefault`, the result of `defaultDialOptions`, also gives the
+  two sizes; that function is translated and its spec proved. Both axioms claim less. No client's spec changes, and no program of
+  this repository or etcd at `7231ab3594c` sets either size, outside the counterexamples.
+- **Decision.** Asked for by the lead of the d4 work, 2026-12-22. The two rows wait for coordinator E.

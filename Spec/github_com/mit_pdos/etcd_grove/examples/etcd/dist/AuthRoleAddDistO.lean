@@ -33,7 +33,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **`Auth_RoleAdd_dist.specO`**: what `Auth_RoleAdd_dist.spec` says, with the history update fired at most once (`histAu1`, an
 ordinary resource), on any client: a refused attempt did not fire it, so the client may send the call again
-(#101 item 6 S12, 2026-12-22; until then a persistent update, or this one with `onceClient cl`). -/
+(#101 item 6 S12, 2026-12-22). -/
 abbrev Auth_RoleAdd_dist.specO : Prop :=
   ∀ [NetProtoGS] (cl ap : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
     (cfg : go_etcd_io.etcd.client.v3.Config) (γR : ServerRaftNames)

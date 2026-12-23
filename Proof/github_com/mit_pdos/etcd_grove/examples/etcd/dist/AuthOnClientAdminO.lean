@@ -8,7 +8,7 @@ what the proofs of the eleven `etcd_dist.authd.Auth_<M>_dist.wp_proofO` over the
   (`histAuV_of_Datt1`); it is the entry's caller's resource, so a refused attempt gives it back (`refundBack`).
 * The success reply gives `adminRepliedDL` (the caller's `L₀` below the reply's prefix: `adminRepliedDL_of_V`).
 * `adminPre_of_au`: the call's precondition (`adminPre`) from the update, given back after each refusal (`refundPre`), on
-  any client (S12, 2026-12-22; until then only on a one-attempt one, `onceClient cl`).
+  any client.
 -/
 module
 
@@ -408,7 +408,7 @@ theorem attemptPre_anyR [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView
   iapply (BigAndL.bigAndL_intro (key md))
   iframe HR Hat Hpre Hpost Hms Hmd
 
-/-- **An admin call's precondition from its update `R`, on any connection** (`adminPre`'s refund case): each attempt spends
+/-- **An admin call's precondition from its update `R`, on any connection** (`adminPre`'s ordinary case): each attempt spends
 `R` at the attempt's own token fact, and a refusal gives it back for the next (`refundBack`), whose token may be another.
 Each attempt's reply `Ψ` told the member that served it gives the caller's `Φ`. -/
 theorem adminPre_of_au [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView) (conn : Loc) (P : Option GoString)
@@ -418,10 +418,10 @@ theorem adminPre_of_au [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView)
       (□ ∀ md, attTokV conn Γ.cl P om md -∗ R -∗ S md m Ψ (refundBack R)) ∗
       (□ ∀ mid r, servedBy (ms.map Prod.fst) Γ mid -∗ Ψ r -∗ Φ r) ∗
       ([∗list] x ∈ ms, etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2) ∗ R ⊢
-      adminPre conn (ms.map Prod.fst) (fun Ψe => attemptPre conn om (anySpecMd ms (fun _ => S)) m Φ Ψe) := by
+      adminPre (fun Ψe => attemptPre conn om (anySpecMd ms (fun _ => S)) m Φ Ψe) := by
   unfold adminPre refundPre
   iintro ⟨#Hat, #Hpre, #Hpost, #Hms, HR⟩
-  iright; iright
+  iright
   iexists (refundBack R)
   isplitl [HR]
   · inext

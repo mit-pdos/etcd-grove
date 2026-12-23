@@ -3251,7 +3251,12 @@ AuthStore = (*authStore)(nil)`), `rootPerm` (an `authpb.Permission` literal) and
             '· inext',
             '  unfold go_etcd_io.etcd.server.v3.auth.reportP',
             '  iexists _; iframe HreportCurrentAuthRev',
-            'ihave ⟨-, #GRP⟩ := sync.ownRWMutex_slots_guard _ _ $$ HRP'] + FIN_PRE[:6] + [
+            'ihave ⟨-, #GRP⟩ := sync.ownRWMutex_slots_guard _ _ $$ HRP',
+            # `rootPerm`, frozen (#102 item 5)
+            'have hrp0 : ∀ x : w8, List.replicate (go.arrayLiteralSize []).toNat x = [] := fun _ => rfl',
+            'simp only [hrp0]',
+            'imod rootPermOk_alloc ⊤ _ _ _ _ $$ [HrootPerm Srp0 Srp1] with #HrootOk',
+            '· iframe HrootPerm Srp0 Srp1'] + FIN_PRE[:6] + [
             'imodintro', 'unfold authInit authErrVar', 'iframe #', 'dsimp only', 'iframe #',
             'repeat (first | (isplitl []; · (ipureintro; first | exact EtcdGrove.errorString_errLeaf _ | exact EtcdGrove.errorString_leaf _)) | (ipureintro; first | exact EtcdGrove.errorString_errLeaf _ | exact EtcdGrove.errorString_leaf _))',
             # the keeper's tick (S5e): `1 * time.Second`, read-only; then E2g's error variable
@@ -3949,10 +3954,10 @@ errors by `EtcdGrove.ErrorStringLeaf`.""",
              ' go_etcd_io.etcd.server.v3.lease.ErrNotPrimary go!"etcdserver: no space" go!"not a primary lessor"'
              ' (by decide) $$ CNSP CLNP'] +
             # (the auth plan's E3i, 2026-10-27) `ErrNoSpace` apart from the auth package's error
-            # variables, from their message cells (`authInit`'s last conjunct)
+            # variables, from their message cells (`authInit`'s last conjunct but one)
             ['ihave Hau : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.auth}',
-             'icases Hau with ⟨' + '-, ' * 23 + '#AUC⟩',
+             'icases Hau with ⟨' + '-, ' * 23 + '#AUC, -⟩',
              'ihave #AAU := EtcdGrove.errVarApart_cells go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace'
              ' go!"etcdserver: no space" go_etcd_io.etcd.server.v3.auth.authErrMsgs'
              ' (go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _ (by decide)) $$ CNSP AUC'] +
@@ -4413,7 +4418,7 @@ _EMK_ONE = {f'{_MV}.ErrCompacted': (30, 'mvcc: required revision has been compac
             f'{_LE}.ErrLeaseExists': (8, 'lease already exists'),
             f'{_LE}.ErrLeaseTTLTooLarge': (9, 'too large lease TTL')}
 _EMK_FACT = {_MB: (f'{_MB}.membershipInit', 4, 1), _ER: (f'{_ER}.errorsInit', 3, 1),
-             _AU: (f'{_AU}.authInit', 24, 23), _MV: (f'{_MV}.mvccInit', 43, None),
+             _AU: (f'{_AU}.authInit', 25, 23), _MV: (f'{_MV}.mvccInit', 43, None),
              _LE: (f'{_LE}.leaseInit', 12, None)}
 def _mem_term(i):
     t = 'List.Mem.head _'

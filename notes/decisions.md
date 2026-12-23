@@ -45898,6 +45898,13 @@ once for the whole request (`authHistAuR`): the server needs one `G` while it st
 `etcdConnOnce`, and the middle case of `adminPre`/`adminReqPre`. `New_user_dist.specO` still has one
 (`New_user_dist.wp_proof` is derived from it), which then takes its proof directly.
 
+**Done (2026-12-22, branch `d4-oncecleanup/2026-12-22`).** All of these are gone, with `etcdInterceptorOk1`,
+`New_anon_dist.specO` and the one-attempt conjuncts of `isEtcdConnG`, `isNewClient` and `dialSetupOpts`' post.
+`adminPre P` and `adminReqPre vs P` have two cases (persistent, `refundPre`) and no connection parameter; their file is
+`InvRefund.lean` (was `InvOnce.lean`). `Client.unaryClientInterceptor.spec` no longer takes the options' retry bounds
+(`mxs`), which only the one-attempt clause used. The bound's tracking in `optApplyKeep` and `reuseOrNewWithCallOptions`
+stays: the stream interceptor needs it (`withMax(0)`, #101 item 7).
+
 ## `dec` is good for one call, and a stream error ends the receiver's token (2026-12-22 · coordinator-E, #101 7962768916 · branch `d4-deccx-fix/2026-12-22`)
 
 **Context.** `grpcDecOk` was persistent and the stream contracts gave the receive token back after any error, so a

@@ -32,7 +32,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 open Iris.ProofMode authon client in
-/-- **`New_user_dist.specF`**: `New_user_dist.wp_proofO`'s proof over `clientv3.New.specF`, `Authenticate`
+/-- **`New_user_dist.specF`**: `New_user_dist.wp_proof`'s proof over `clientv3.New.specF`, `Authenticate`
 registered with the login's freshness (`authTokRegF_of_members`). -/
 theorem New_user_dist.wp_proofF (wp_New : clientv3.New.specF (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG)) :

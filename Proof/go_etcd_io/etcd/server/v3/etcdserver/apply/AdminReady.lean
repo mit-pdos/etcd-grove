@@ -33,7 +33,7 @@ keeps S until its permission check passes. No lock is taken on rejection. -/
 theorem adminReady_backend (E : AEnv GF) (Ch : KChan GF) (p : Loc) (opts : ApplierOptions)
     (rq : IRRModel) (log : mvcc.Log) (Pre Post W : IProp GF) (γa : auth.AuthNames)
     (hs : List auth.AuthState) (Own : auth.AuthNames → List auth.AuthState → IProp GF)
-    (AG : Prop) (S : IProp GF)
+    (AG : Prop) (S : IProp GF) (hq : ∀ ar, adminReqOf rq = some ar → ar.isStep)
     (hB : adminPassL E.authMode hs rq → ∀ pb : Loc,
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       backendIs E Ch pb ∗ structFieldRef applierV3backend go!"options" pb ↦□ opts ∗
@@ -56,7 +56,7 @@ theorem adminReady_backend (E : AEnv GF) (Ch : KChan GF) (p : Loc) (opts : Appli
   iframe Hrt
   simp only [↓reduceIte]
   iapply adminCall_uberG E (Ch := Ch) W Own (fun _ => iprop(S ∗ Pre ∗ kvOwn E log)) p opts
-    (fun a => adminCall_baseG E W Own _ opts a (hB hp)) $$ [HS Hpre Hkv]
+    (fun a => adminCall_baseG hq E W Own _ opts a (hB hp)) $$ [HS Hpre Hkv]
   iframe Hpkg Hu HS Hpre Hkv
 
 end Perennial.EtcdGrove.apply

@@ -14,8 +14,8 @@ axiom addrClaim 2856782305012976628
 axiom context.WithCancelValCtx.wp_core 17732724871857256374
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 401283879025651907
-axiom grpc.ClientConn.NewStream.wp_proof 4370636414175579680
+axiom grpc.ClientConn.Invoke.wp_proof 17932450857757085249
+axiom grpc.ClientConn.NewStream.wp_proof 5109100130101005466
 axiom grpc.WithKeepaliveParams.wp_proof 3991991151607945493
 axiom pbAuthDisableRequestT_reg 17696303951207386573
 axiom pbAuthDisableResponseT_reg 12821773742141274376
@@ -80,7 +80,7 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 12351858625663115798
+axiom storage.NewBackendQuota.wp_proof 1979199369621775706
 axiom streamKeyFromCtx.implOk 3818592315122126122
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689

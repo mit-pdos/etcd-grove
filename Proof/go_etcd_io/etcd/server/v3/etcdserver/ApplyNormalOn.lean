@@ -41,10 +41,10 @@ variable [GooseExts]
 
 /-- **An entry's premise in the auth mode `on`** (`entryOk`'s): no data, or data decoding to a
 request with an id that `rqOk` admits at the apply thread's log or an admitted admin request
-(`adminKindOk`), dispatchable on the apply thread's chain; (auth-lease S3a) `rqOk` at the lease mode. -/
+(`adminKindOk`) or auth query (`authQueryOk`), dispatchable on the apply thread's chain; (auth-lease S3a) `rqOk` at the lease mode. -/
 def entryOkOn (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) : Prop :=
   m.data = [] ∨ ∃ rq, apply.irrDecode m.data = some rq ∧ (∃ id, apply.irrId rq = some id) ∧
-    (apply.rqOk lm x.log rq ∨ apply.adminKindOk rq) ∧ apply.dispatchOk x.chain.authOn rq
+    (apply.rqOk lm x.log rq ∨ apply.adminKindOk rq ∨ apply.authQueryOk rq) ∧ apply.dispatchOk x.chain.authOn rq
 
 /-- **An entry's premise in the mode `on`** (the auth-mode merge's step 1, 2026-10-29): `entryOk`
 off, `entryOkOn` on; off, in a cluster that grants leases or not (`lg`, the lease-grant stage's
@@ -168,7 +168,7 @@ theorem kvEntryOn_len (c₀ : w64) (ch : apply.Chain) (st : auth.AuthState) (x :
     · exact kvEntry_len c₀ ch lt x m (lm := lm) (Or.inl hd) hl
     · exact kvEntry_len c₀ ch lt x m (Or.inr ⟨rq, hdec, hid, hrq, hdk⟩) hl
     · rw [kvEntry_nonwrite c₀ ch lt x.log m (Or.inr (Or.inr (fun rq' h => by
-        rw [hdec] at h; cases h; exact adminKindOk_nonwrite rq hadm)))]
+        rw [hdec] at h; cases h; exact hadm.elim (adminKindOk_nonwrite rq) (fun hq => (authQueryOk_other rq hq).1))))]
       omega
   unfold kvEntryOn
   split
@@ -360,7 +360,10 @@ theorem entryOkOn_of_shape {lm : lease.Mode} (x : apply.ApplyKV) (m : EntryModel
     rcases hsh with hsh | hadm
     · exact ⟨Or.inl (hsh.2 x.log (rqSmall_of_small x.log rq hl hc (hk ht hdn rq hdec))), hsh.1 _⟩
     · refine ⟨Or.inr hadm, ?_, fun _ => ha⟩
-      intro h; unfold apply.adminKindOk at hadm; rw [h] at hadm; exact hadm
+      intro h
+      rcases hadm with hadm | hq
+      · unfold apply.adminKindOk at hadm; rw [h] at hadm; exact hadm
+      · have h' := hq.1; unfold apply.authQueryOf at h'; rw [h] at h'; simp at h'
 
 
 /-- A conf change leaves the mode-`on` model's state. -/
