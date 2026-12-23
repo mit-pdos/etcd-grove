@@ -66156,6 +66156,47 @@ both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
 
+### 2026-12-22, #101, `grpcDecOk` is for one call, and a stream's receive token ends at a non-EOF error
+
+- **Spec and defect.** `grpcDecOk` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) was persistent: a unary handler could
+  call `dec` again after an error, and a call that then succeeds yielded the call's request. The stream contracts
+  (`srvRawStreamIs`, `srvRawStreamIs_old`, `srvRawStreamIsW`, `srvStreamIs`, `cliStreamIs`, `cliBidiStreamIs`,
+  `InvGrpcStream.lean`) gave the receive token back after any error. The plan's `srvRecv_recv.spec`
+  (`SpecPlan/Spec/google_golang_org/grpc/Api.lean`) gives `srvRecv` back in the same way. All false: grpc-go refuses a
+  message over the size limit after reading only its 5-byte header (`rpc_util.go:797`), so the next receive parses the
+  message's body, bytes the peer chose, as a new message.
+- **Evidence.** `examples/axiomcx/deccx`, for `dec`, the server's stream and the client's; Lean proved the `dec` handler
+  panic-free on `ff1e003631e` (`notes/axiom-review/grpc-dec-reuse.md`).
+- **Change.** `grpcDecOk` is an ownership of one call, no longer persistent. The error arms give no receive token.
+  `io.EOF` keeps it: later receives return no message (`TestServerRecvAfterEOF`, `TestClientRecvAfterEOF`). In the plan,
+  `srvRecv_recv.spec`'s last arm is `ownErr err`; `cliRecv_recv.spec` already gave nothing back. No Go code a proof covers
+  receives again after a non-EOF error, and no premise is added.
+- **Applied to two more of the plan's specs** with the defect: `srvWatchRecv_recv.spec` (`v3rpc/ApiWatch.lean`; its
+  realization is `srvRecv_recv`'s, which no longer gives the half back) and `kaRecvAt_recv.spec`
+  (`client/v3/ApiLease.lean`: `kaRecvAt` came back with any error). The receiving half now comes back only with a
+  message or `io.EOF`. The keep-alive loop opens a new stream after an error (`client/v3/lease.go`,
+  `recvKeepAliveLoop`, `resetRecv`), `keepAliveOnce` returns, `recvLoop` ends, and every receive in
+  `examples/specreq/v3rpcwatch` and `examples/specreq/v3rpc` is followed by a return on an error.
+- **Decision.** Coordinator E, #101 7962768916; the two further plan specs, the d4 lead, 2026-12-22.
+
+### 2026-12-22, #101, a neutral server option does not set the keepalive parameters or the buffer sizes
+
+- **Spec and defect.** `srvOptsSameBut` (`Proof/google_golang_org/grpc/InvGrpcServer.lean`), what every kind of server
+  option may change, let an option set `keepaliveParams`, `writeBufferSize` and `readBufferSize` to anything, and
+  `grpc.Server.Serve.wp_proof` promises no panic of a server built with such options. grpc-go v1.84.0 panics on the
+  connection's goroutine: `getJitter` calls `rand.Int64N` with a bound of 0 or less for a `MaxConnectionAge` that is
+  negative or 1 to 9ns (`internal/transport/http2_server.go:234,1497-1505`), and a buffer size too large for a slice
+  panics in `make` (`internal/transport/http_util.go:337,427-438`). The plan's `KeepaliveParams.spec`
+  (`SpecPlan/Spec/google_golang_org/grpc/KeepaliveParams.lean`) takes any parameters and has the same gap.
+- **Evidence.** `examples/axiomcx/srvwbuf` panics; Lean proved its `Main` panic-free at `0a93fbe78e4`
+  (`notes/axiom-review/grpc-server-options.md`).
+- **Change.** The three fields leave the whitelist. The plan's `KeepaliveParams.spec` asks that `MaxConnectionAge` be 0
+  or at least 10ns, which etcd's call (`embed/etcd.go`, only `Time` and `Timeout` set) meets.
+- **Decision.** Coordinator E, #101 7963569117: no bounds now.
+- **Follow-up, the same day.** `srvOptsIs` also says that the three fields are those of `grpc.defaultServerOptions`
+  (`srvConnOptsAs`), so that `Serve`'s own statement excludes other values; `NewServer`'s proof gives it. The variable is
+  named, not its values: stating those in grpc's package fact would change 31 more axioms. Agreed by the lead of the d4 work;
+  rows approved by coordinator E, #102 7969357726.
 ### 2026-12-22, #102 item 10, the wire messages of Maintenance.Downgrade, and Status's downgrade record
 
 - **Specs.** New: `pbDowngradeRequest(T)`, `pbDowngradeResponse(T)` and their registrations `pbDowngradeRequestT_reg`,
@@ -66219,3 +66260,16 @@ EOF to hand the reader's share back would be too late. The pipe should
 transfer that share on the first read acknowledgement. An early EOF can
 [leave the loop running](../../nonissues/etcd-maintenance-snapshot-short-read.md)
 without reaching the handler's success path.
+### 2026-12-22, #102 item 5, a gRPC message model's `send` must hold the message
+
+- **Spec and defect.** `send` of `pbAuth{Enable,UserAdd,UserGrantRole,RoleAdd,RoleGrantPermission}Response`
+  (`client/v3/InvAuthConn.lean`) was `l ≠ null`: a handler could return a reply that a goroutine keeps writing, and
+  `grpc.Server.Serve.wp_proof` still promised no panic. False: grpc encodes the reply after the handler returns.
+  `send` of `WatchRequest` and `WatchResponse` (`v3rpc/InvWatchStream.lean`) left out the messages' `state` and `sizeCache`
+  (not refuted).
+- **Evidence.** `examples/axiomcx/sendweak` (the server panics) and a Lean proof that it does not, on
+  `d4-send-weak/2026-12-22` (`notes/axiom-review/send-weak.md`).
+- **Change.** The five hold the frozen reply without unknown fields, the watch messages also their hidden cells
+  (`pbMsg`). `apply.adminRespRo` also says that the reply has no unknown fields (`apply.topUfNil`). New gate:
+  `etc/send-check.py`.
+- **Decision.** The repair was assigned by #102's lead; whoever lands it gets the rows approved.

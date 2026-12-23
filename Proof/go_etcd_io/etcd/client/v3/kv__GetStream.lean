@@ -184,7 +184,7 @@ theorem kv.GetStream.wp_proof
       iframe
     iintro !> %resp %err2 ⟨Hl0, Hres2⟩
     icases Hres2 with (⟨%He2, %a, %md, %m, ⟨%Ha, #HMd⟩, -, Hm, HDn, HRt⟩ |
-      ⟨%Hnull, #Heof, %Hne, -, -⟩ | ⟨%Hnull, #Hse, -⟩)
+      ⟨%Hnull, #Heof, %Hne, -, -⟩ | ⟨%Hnull, #Hse⟩)
     · -- a chunk: sent with its index on the down queue and `G`'s fact
       subst He2
       ihave #Hsp := HSpec $$ %a %md %Ha HMd
