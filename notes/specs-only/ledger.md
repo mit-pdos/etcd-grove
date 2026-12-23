@@ -66890,6 +66890,19 @@ condition that the last frame reports zero remaining bytes. The copy proof
 does not establish that condition or treat an EOF as successful completion
 of the server handler. No workload, registration or trust change.
 
+### 2026-12-23, #102 item 2, preserve the dialed stream interceptor
+
+The Snapshot client passes retry options. With a positive limit the
+server-streaming path allocates a wrapper, even though the older contract
+only needed the direct call and the client-streaming rejection. Keep both
+contracts on the dialed interceptor. The new proof exposes the fresh
+wrapper's empty buffer, mutex and receive state and gives the caller the
+physical stream contract for reconnects. The older callers project their
+original contract.
+
+The package initializer now retains the stream retry limit it writes.
+NewMaintenance retains the logger field it sets. These are internal proof
+predicates. The public specs, workloads and registered methods are unchanged.
 ### 2026-12-23, #102 item 2, snapshot file operations
 
 SnapshotPartLinked and SnapshotPartCloseLinked cover creation of an absent

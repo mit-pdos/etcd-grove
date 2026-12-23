@@ -50,6 +50,7 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3
+open _root_.Perennial.go_etcd_io.etcd.client.v3 (serverStreamingRetryingStream)
 open client (watcherIfaceOf watcherConnAt)
 open go_etcd_io.etcd.cache.v3 (statusErrOk errCellOk)
 
@@ -408,16 +409,93 @@ theorem etcdInterceptorOkG_of (c : Loc) (f : GoFunc) :
   iintro !> %md
   iapply Hgen $$ Hready Hcg
 
+/- A single caller holds the retry wrapper's mutable fields across calls.
+It uses one reader slot of the mutex. The stream closure can be invoked
+again with the same context and options to obtain a new physical stream. -/
+abbrev retryMu (s : Loc) : IProp GF :=
+  sync.ownRWMutex (s.[serverStreamingRetryingStream, go!"mu"]) (fun _ => iprop(True))
+
+def retryBuffer (s : Loc) (xs : List GoInterface) : IProp GF :=
+  iprop(∃ sl : GoSlice, s.[serverStreamingRetryingStream, go!"bufferedSends"] ↦ sl ∗
+    sl ↦* xs ∗ ownSliceCap (V := GoInterface) sl (DFrac.own 1))
+
+def retryOnceAt (s : Loc) : IProp GF :=
+  iprop(∃ (c o conn : Loc) (eps : List GoString) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
+    s.[serverStreamingRetryingStream, go!"client"] ↦□ c ∗
+    s.[serverStreamingRetryingStream, go!"ctx"] ↦□ GoInterface.ok ci ∗
+    s.[serverStreamingRetryingStream, go!"callOpts"] ↦□ o ∗
+    retryClientOk c ∗ clientReady c conn eps ∗ ▷ isEtcdConn conn eps ∗ ctxOk ci cd ∗ retryOptsAt o)
+
+instance retryOnceAt_persistent (s : Loc) : Persistent (retryOnceAt (GF := GF) s) := by
+  unfold retryOnceAt; infer_instance
+
+def retryPhysical (conn : Loc) (addrs : List GoString) (om : GrpcMd)
+    (Req Rep : StreamMsgT GF) (Spec : GoString → GrpcMd → StreamSpec Rep.toStreamMsg)
+    (cs : GoInterface) : IProp GF :=
+  iprop(∃ (l : Loc) (γ : StreamNames)
+      (Dn : GoString → GrpcMd → Nat → Rep.M → IProp GF) (cd' : context.ContextDesc (IProp GF)),
+    ⌜cs = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.clientStreamWrapper.ty) #l⌝ ∗
+    cliStreamIs (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.clientStreamWrapper.ty) #l)
+      γ Req.toStreamMsg Rep.toStreamMsg (fun _ _ => iprop(True))
+      (fun a md => iprop(⌜a ∈ addrs⌝ ∗ grpcAttemptMd conn om md)) Dn cd' clientRes grpcErrShape
+      cliStreamCtxTy ∗
+    cliSendTok (Req := Req.toStreamMsg) γ [] ∗ cliRecvTok (Rep := Rep.toStreamMsg) γ [] ∗
+    □ (∀ a md, ⌜a ∈ addrs⌝ -∗ Spec a md γ (Dn a md)))
+
+def retryAllocated (s : Loc) (Raw : GoInterface → IProp GF) : IProp GF :=
+  iprop(∃ (cs : GoInterface) (f : GoFunc) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (c co : Loc),
+    retryOnceAt s ∗ retryMu s ∗ retryBuffer s [] ∗
+    s.[serverStreamingRetryingStream, go!"ClientStream"] ↦ cs ∗
+    s.[serverStreamingRetryingStream, go!"wasClosedSend"] ↦ false ∗
+    s.[serverStreamingRetryingStream, go!"receivedGood"] ↦ false ∗
+    s.[serverStreamingRetryingStream, go!"ctx"] ↦□ GoInterface.ok ci ∗ ctxOk ci cd ∗
+    s.[serverStreamingRetryingStream, go!"client"] ↦□ c ∗ isClientLogger c ∗
+    s.[serverStreamingRetryingStream, go!"callOpts"] ↦□ co ∗ retryOptsAt co ∗
+    s.[serverStreamingRetryingStream, go!"streamerCall"] ↦□ f ∗ Raw cs ∗
+    □ {{ levelTok 0 }} (App (Val #f) (Val #(GoInterface.ok ci)))
+      {{ (st e : GoInterface), RET (PairV #st #e); levelTok 0 ∗
+        ((⌜e = GoInterface.nil⌝ ∗ Raw st) ∨ cliOpenErr e) }})
+
+def retryInterceptor (si : GoFunc) : IProp GF :=
+  iprop(□ ∀ (conn : Loc) (addrs : List GoString) (method : GoString) (Req Rep : StreamMsgT GF)
+      (_ : streamReqModelOf GF Req.ty = some Req) (_ : streamRepModelOf GF Rep.ty = some Rep)
+      (Spec : GoString → GrpcMd → StreamSpec Rep.toStreamMsg)
+      (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (desc : Loc)
+      (opts : GoSlice) (vs : List GoInterface) (str : GoFunc) (Raw Start : GoInterface → IProp GF),
+    {{ grpcStreamerOk streamCallOptsOk conn addrs clientRes str ∗ levelTok 0 ∗
+        isGrpcStreamsMd addrs method (fun _ _ (_ : Req.M) => iprop(True)) Spec ∗
+        ctxOk ctx cd ∗ metadata.outMD ctx om ∗
+        (∃ sd : google_golang_org.grpc.StreamDesc, desc ↦□ sd ∗
+          ⌜sd.ClientStreams' = true ∨ sd.ServerStreams' = true⌝) ∗
+        opts ↦*□ vs ∗ streamCallOptsOk vs ∗
+        (□ ∀ om' cs, retryPhysical conn addrs om' Req Rep Spec cs -∗ Raw cs) ∗
+        (□ ∀ cs, Raw cs -∗ Start cs) ∗
+        (□ ∀ s, retryAllocated s Raw -∗
+          Start (interface.mkOk (go.GoType.PointerType serverStreamingRetryingStream.ty) #s)) }}
+      (streamIcCall si #(GoInterface.ok ctx) #desc #conn #method str #opts)
+    {{ (cs err : GoInterface), RET (PairV #cs #err); levelTok 0 ∗
+        ((⌜err = GoInterface.nil⌝ ∗ Start cs) ∨ (⌜cs = GoInterface.nil⌝ ∗ cliOpenErr err)) }})
+
+def retryInterceptorG (c : Loc) (si : GoFunc) : IProp GF :=
+  iprop(□ ∀ (conn : Loc) (eps : List GoString) (ic : GoFunc),
+    ▷ clientReady c conn eps -∗ ▷ grpcConn conn eps [ic] [] clientRes -∗ ▷ etcdInterceptorOkG c ic -∗
+      retryInterceptor si)
+
+instance retryInterceptorG_persistent (c : Loc) (si : GoFunc) :
+    Persistent (retryInterceptorG (GF := GF) c si) := by
+  unfold retryInterceptorG; infer_instance
+
 /-- **etcd's stream interceptor `si` of the client `c`, once `c` is ready** (persistent;
 phase7-s3-interceptor, 2026-11-26): its contract (`etcdStreamIcOk`), given, a step later, that the
 client is ready on a connection `conn` to `eps` (`clientReady`) whose one unary interceptor `ic` is
 the client's (`etcdInterceptorOkG`): the interceptor's `getToken` makes a unary call on it. The laters
 let the client's readiness, which holds the contract (`etcdConnStream`), be built by Löb induction
-(`clientReady_loeb`). What `Client.streamClientInterceptor` returns. -/
+(`clientReady_loeb`). In addition to the direct or client-streaming contract, the
+interceptor provides a retrying server stream to a caller with the replay protocol. -/
 def etcdStreamIcOkG (c : Loc) (si : GoFunc) : IProp GF :=
-  iprop(□ ∀ (conn : Loc) (eps : List GoString) (ic : GoFunc),
+  iprop((□ ∀ (conn : Loc) (eps : List GoString) (ic : GoFunc),
     ▷ clientReady c conn eps -∗ ▷ grpcConn conn eps [ic] [] clientRes -∗ ▷ etcdInterceptorOkG c ic -∗
-      etcdStreamIcOk si)
+      etcdStreamIcOk si) ∗ retryInterceptorG c si)
 
 instance etcdStreamIcOkG_persistent (c : Loc) (si : GoFunc) :
     Persistent (etcdStreamIcOkG (GF := GF) c si) := by
@@ -443,6 +521,26 @@ def isEtcdConnG (c conn : Loc) (eps : List GoString) : IProp GF :=
 instance isEtcdConnG_persistent (c conn : Loc) (eps : List GoString) :
     Persistent (isEtcdConnG (GF := GF) c conn eps) := by
   unfold isEtcdConnG; infer_instance
+
+/-- A ready client can use its original dial's interceptor for a server stream. -/
+theorem retryInterceptor_of_ready (c conn : Loc) (eps : List GoString) :
+    isEtcdConnG (GF := GF) c conn eps ∗ clientReady c conn eps ⊢
+      ∃ (ic : GoFunc) (d : GrpcConnOpts) (si : GoFunc), grpcConn conn eps [ic] [] clientRes ∗
+        grpcConnOpts conn d ∗ ⌜d.streamIc = some si⌝ ∗ retryInterceptor si := by
+  iintro ⟨#Hconn, #Hready⟩
+  iunfold isEtcdConnG at Hconn
+  icases Hconn with ⟨%ic, #Hgc, #Hic, #Hcs⟩
+  iunfold etcdConnStreamG at Hcs
+  icases Hcs with ⟨%d, %si, #Hco, %Hsi, #Hgate⟩
+  iunfold etcdStreamIcOkG at Hgate
+  icases Hgate with ⟨-, #Hgate⟩
+  iunfold retryInterceptorG at Hgate
+  iexists ic, d, si
+  iframe Hgc Hco %Hsi
+  iapply Hgate $$ %conn %eps %ic [] [] []
+  · inext; iexact Hready
+  · inext; iexact Hgc
+  · inext; iexact Hic
 
 /-- The connection, from its unary interceptor's gate and the client's readiness (which holds the
 stream interceptor's contract, `etcdConnStream`). -/
@@ -486,6 +584,7 @@ theorem isEtcdConnG_ready_other (c main conn : Loc) (eps addrs : List GoString) 
   iunfold etcdConnStreamG at Hcs
   icases Hcs with ⟨%d, %si, #Hco, %Hsi, #Hgate⟩
   iunfold etcdStreamIcOkG at Hgate
+  icases Hgate with ⟨#Hgate, -⟩
   ihave #Hr' : iprop(▷ clientReady c main eps) $$ []
   · inext; iexact Hr
   ihave #Hmg' : iprop(▷ grpcConn (GF := GF) main eps [mic] [] clientRes) $$ []
@@ -517,6 +616,7 @@ theorem clientReady_loeb (c conn : Loc) (eps : List GoString) (api : Loc) (P : G
   iunfold etcdConnStreamG at Hcs
   icases Hcs with ⟨%d, %si, #Hco, %Hsi, #Hgate⟩
   iunfold etcdStreamIcOkG at Hgate
+  icases Hgate with ⟨#Hgate, -⟩
   ihave #Hgc' : iprop(▷ grpcConn (GF := GF) conn eps [ic] [] clientRes) $$ []
   · inext; iexact Hgc
   ihave #Hok' : iprop(▷ etcdInterceptorOkG (GF := GF) c ic) $$ []
