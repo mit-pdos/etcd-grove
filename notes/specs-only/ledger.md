@@ -66932,3 +66932,17 @@ The copy and sync proofs retain the error method on failure for the
 caller's fmt.Errorf with %w. SnapshotCleanupLinked proves removal when
 the part file still exists. This change introduces no workload or stream
 registration. The enclosing method remains separate.
+
+### 2026-12-23, #102 item 2, SaveWithVersion
+
+The proof follows the generated Snapshot call through the single buffered
+request, including reconnects before the first response. Once the client
+has received a response it uses that physical stream. The success result
+identifies the new name, the synced bytes and the nonempty response list
+that supplied them. Rename does not sync the directory.
+
+This result uses one anonymous endpoint, a fresh logger, fresh destination
+and partial names, and error-free filesystem calls. The two stream model
+lookups are explicit parameters. No registry or workload has changed.
+The length test and a zero final remaining count together imply an accepted
+restore input. The length test alone cannot certify the last response.
