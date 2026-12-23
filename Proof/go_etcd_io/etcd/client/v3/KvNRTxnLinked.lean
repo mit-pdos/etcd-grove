@@ -738,7 +738,8 @@ theorem etcd_txnRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   ihave #Hqt := quotaKV_txnHandlerNRMd (etcdTxnSpecMWl ρ.kv.au (srvTLSId s) E ρ γr wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
-        change iprop(txn.txnRequestIs0U (GF := GF) r m ∗ txnWireOk r m) ⊢ _
+        change txnReqRecvU (GF := GF) r m ⊢ _
+        refine (txnReqRecvU_is0U r m).trans ?_
         iintro ⟨Hr, -⟩
         iunfold apply.quotaReqOk
         iright; ileft

@@ -2702,7 +2702,8 @@ theorem etcd_kvRunOksM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   ihave #Hqt := v3rpc.quotaKV_txnHandlerOkMd_of v3rpc.quotaKVServer.wp_Txn (etcdTxnSpecMWl ρ.kv.au (srvTLSId s) E ρ γr wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
-        change iprop(txn.txnRequestIs0U (GF := GF) r m ∗ txnWireOk r m) ⊢ _
+        change txnReqRecvU (GF := GF) r m ⊢ _
+        refine (txnReqRecvU_is0U r m).trans ?_
         iintro ⟨Hr, -⟩
         iunfold apply.quotaReqOk
         iright; ileft
@@ -2715,7 +2716,8 @@ theorem etcd_kvRunOksM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   ihave #Hqp := v3rpc.quotaKV_putHandlerOkMd_of v3rpc.quotaKVServer.wp_Put (etcdPutSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
-        change txn.putRequestIsU (GF := GF) r m ⊢ _
+        change putReqRecvU (GF := GF) r m ⊢ _
+        refine (putReqRecvU_isU r m).trans ?_
         iintro HrU
         ihave Hr := txn.putRequestIsU_base r m $$ HrU
         iunfold apply.quotaReqOk
@@ -2947,12 +2949,6 @@ theorem etcd_kv_servedM_with [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
   icases Hkv with ⟨#H1, #H2, #H3, #H4, #H5, -⟩
   imodintro
   iframe #
-  isplitr [Hle]
-  · irevert H4
-    change Iris.ProofMode.Entails' _ (iprop(□ isGrpcRpcMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) _ _ _ -∗
-      isGrpcRpcMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) _ _ _))
-    iintro #H4
-    iexact H4
   iexact Hle
 
 /-- **etcd's server serves its KV methods, with others** (as `etcd_kv_served`; the closed lease
@@ -4281,9 +4277,11 @@ theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w6
   iapply wp_fupd
   rw [show (pbLeaseGrantRequestU (GF := GF)).recv r m = leaseGrantReqRecvU r m from rfl]
   rw [show (pbLeaseGrantRequestU (GF := GF)).recvOwn r m = leaseGrantReqRecvOwnU r m from rfl]
-  imod (leaseGrantReq_recvU_recv r m) $$ [$Hr $Hid] with ⟨#Hrq, Hid⟩
+  imod (leaseGrantReq_recvU_recv r m) $$ [$Hr $Hid] with ⟨Hrq, Hid⟩
   rw [show (pbLeaseGrantRequest (GF := GF)).recv r m = v3rpc.leaseGrantReqIs r m from rfl,
     show (pbLeaseGrantRequest (GF := GF)).recvOwn r m = v3rpc.leaseGrantReqIdOwn r m.2 from rfl]
+  haveI hrqP := v3rpc.leaseGrantReqIs_persistent (GF := GF) r m
+  icases Hrq with #Hrq
   -- (auth-lease S3c) the handler's spec at auth off, the off permit
   ihave #HLM := v3rpc.raftLessorM_grantG false s E ρ S $$ HL
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn0

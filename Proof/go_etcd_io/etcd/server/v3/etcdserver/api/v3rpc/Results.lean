@@ -1317,8 +1317,13 @@ theorem etcd_userAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR, #Hast, #Hcost⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Ho, Hspec⟩ HΨ
-  simp only [pbAuthUserAddRequestU]
-  icases Hr with ⟨%Hrn, #HN, #Hru, %o, #Ho', #Hopts⟩
+  rw [show (pbAuthUserAddRequestU (GF := GF)).recv r m = authUserAddReqRecvU r m from rfl,
+    show (pbAuthUserAddRequestU (GF := GF)).recvOwn r m = authUserAddReqRecvOwnU r m from rfl]
+  iapply fupd_wp
+  imod (authUserAddReq_recvU_recv r m) $$ [$Hr $Ho] with ⟨Hro, Ho⟩
+  imodintro
+  simp only [pbAuthUserAddRequest]
+  icases Hro with ⟨%Hrn, #HN, #Hru, %o, #Ho', #Hopts⟩
   ihave #Hruf : apply.ufRoIs etcdserverpb.AuthUserAddRequest r $$ []
   · iunfold apply.ufRoIs; iexact Hru
   iunfold userOptsFalse at Hopts
@@ -1513,7 +1518,11 @@ theorem etcd_roleGrantPermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] [
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HNR⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
-  simp only [pbAuthRoleGrantPermissionRequestU] at *
+  ihave #Hrq := Hr
+  iclear Hr
+  rw [show (pbAuthRoleGrantPermissionRequestU (GF := GF)).recv r m = authRoleGrantPermissionReqRecvU r m from rfl]
+  ihave #Hr := authRoleGrantPermissionReq_recvU_recv r m $$ Hrq
+  simp only [pbAuthRoleGrantPermissionRequest]
   icases Hr with ⟨#Hr, #Hru⟩
   ihave #Hruf : apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r $$ []
   · iunfold apply.ufRoIs; iexact Hru
@@ -1539,7 +1548,7 @@ theorem etcd_roleGrantPermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] [
     (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa L₀ U)
     (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
-    simp only [apply.authRoleGrantPermissionIs, pbAuthRoleGrantPermissionRequestU]
+    simp only [apply.authRoleGrantPermissionIs]
     iframe; iframe #
     ipureintro; exact Hn
   inext

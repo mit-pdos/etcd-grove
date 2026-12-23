@@ -491,7 +491,8 @@ theorem etcd_putRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   ihave #Hqp := quotaKV_putHandlerNRMd (etcdPutSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
-        change txn.putRequestIsU (GF := GF) r m ⊢ _
+        change putReqRecvU (GF := GF) r m ⊢ _
+        refine (putReqRecvU_isU r m).trans ?_
         iintro HrU
         ihave Hr := txn.putRequestIsU_base r m $$ HrU
         iunfold apply.quotaReqOk

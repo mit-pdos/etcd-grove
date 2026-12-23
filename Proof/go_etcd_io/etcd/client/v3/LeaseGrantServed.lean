@@ -143,9 +143,11 @@ theorem etcd_leaseGrantHandlerOkGR (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   iapply wp_fupd
   rw [show (pbLeaseGrantRequestU (GF := GF)).recv r m = leaseGrantReqRecvU r m from rfl]
   rw [show (pbLeaseGrantRequestU (GF := GF)).recvOwn r m = leaseGrantReqRecvOwnU r m from rfl]
-  imod (leaseGrantReq_recvU_recv r m) $$ [$Hr $Hid] with ⟨#Hrq, Hid⟩
+  imod (leaseGrantReq_recvU_recv r m) $$ [$Hr $Hid] with ⟨Hrq, Hid⟩
   rw [show (pbLeaseGrantRequest (GF := GF)).recv r m = v3rpc.leaseGrantReqIs r m from rfl,
     show (pbLeaseGrantRequest (GF := GF)).recvOwn r m = v3rpc.leaseGrantReqIdOwn r m.2 from rfl]
+  haveI hrqP := v3rpc.leaseGrantReqIs_persistent (GF := GF) r m
+  icases Hrq with #Hrq
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn0
   -- (auth-lease S3c) the handler's spec at auth off, the off permit
   ihave #HtokF : iprop(□ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ci) none)) $$ []
@@ -223,9 +225,11 @@ theorem etcdLeaseGrantHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   iapply wp_fupd
   rw [show (pbLeaseGrantRequestU (GF := GF)).recv r m = leaseGrantReqRecvU r m from rfl]
   rw [show (pbLeaseGrantRequestU (GF := GF)).recvOwn r m = leaseGrantReqRecvOwnU r m from rfl]
-  imod (leaseGrantReq_recvU_recv r m) $$ [$Hr $Hid] with ⟨#Hrq, Hid⟩
+  imod (leaseGrantReq_recvU_recv r m) $$ [$Hr $Hid] with ⟨Hrq, Hid⟩
   rw [show (pbLeaseGrantRequest (GF := GF)).recv r m = v3rpc.leaseGrantReqIs r m from rfl,
     show (pbLeaseGrantRequest (GF := GF)).recvOwn r m = v3rpc.leaseGrantReqIdOwn r m.2 from rfl]
+  haveI hrqP := v3rpc.leaseGrantReqIs_persistent (GF := GF) r m
+  icases Hrq with #Hrq
   iapply (v3rpc.LeaseServer.wp_LeaseGrant lp s A cid mid E.authOn E ρ S (v3rpc.grantLiveG E)
       (fun m => m.2 = W64 0) ci (auth.mdTokenOf md) cd r m Q n) $$ [HS Hid Hperm]
   · iframe HS Hid; iframe #
