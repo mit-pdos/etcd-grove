@@ -140,8 +140,9 @@ zerolog is translated whole, so an axiom about one of its methods is about a bod
 it. `Bool` (p2-axthm), `Int` and `Uint32` (item 12) are now proved. Two are left:
 
 - **`Msg`**: not provable yet. The writer is `ioutil.Discard`, whose `io.discard.Write` Perennial does not translate.
-- **`Float64`**: reading `internal/strconv`'s `dboxFtoa64` path (all translated) found no operation that can get stuck
-  once the packages are initialized. Every table index is in range (`pow10` is called on -292 to 326; its table covers
-  -348 to 347) and `β`, which the shift amounts derive from, is 0 to 9: computed for all 2046 finite exponents with a
-  script, not in Lean. It cannot be proved over Perennial's current package fact for `internal/strconv`, which is
-  `True`: the code reads the variables `optimize`, `float64info` and `pow10Tab`.
+- **`Float64`**: the axiom is true of the translated body; it cannot get stuck. A proof (2026-12-23, checked in a scratch
+  tree, standard axioms only) covers every bit pattern, NaN, the infinities, zero and the denormals included:
+  `internal/strconv`'s `AppendFloat(dst, x, 'f', -1, 64)` over its translated body (the table indices of `pow10` stay in
+  range and the shift counts in 0..9 for all 2046 exponents, `decide +kernel`), and `Event.Float64` over it. It needs
+  `internal/strconv`'s package fact to hold `optimize`, `float64info` and the length of `pow10Tab` (it is `True` at the
+  pin `bb63cbb4a`), a proof-side change in Perennial. The axiom goes with the pin bump that brings it.
