@@ -5,6 +5,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodec
+public import Proof.go_etcd_io.etcd.client.v3.Forward.Outcome
 
 @[expose] public section
 
@@ -23,8 +24,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `rkv.DeleteRange(ctx, in, opts...)` on a `*retryKVClient` over a stub on a connection to `addr`:
-`rkv.kc.DeleteRange(ctx, in, opts...)`: the call's answer (`deleteCallOut`). -/
-abbrev retryKVClient.DeleteRange.spec : Prop :=
+`rkv.kc.DeleteRange(ctx, in, opts...)`: the call's answer (`deleteCallOutFor fwd`). -/
+abbrev retryKVClient.DeleteRange.specWith
+    (post : (DelRespM → IProp GF) → Loc → GoInterface → IProp GF) : Prop :=
   ∀ (rkv conn : Loc) (addr : List GoString) (Spec : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse)
     (Q : DelRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (inp : Loc) (req : etcdserverpb.DeleteRangeRequest) (k e : GoString) (opts : GoSlice)
@@ -36,7 +38,11 @@ abbrev retryKVClient.DeleteRange.spec : Prop :=
       ⌜req.unknownFields' = slice.nil ∧ (pbDeleteRangeRequestU (GF := GF)).wireLen (deleteReqOp req k e) < grpcMsgMax⌝) }}
     (App (App (App (Val (rkv @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryKVClient.ty @!!
         go!"DeleteRange")) (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.DeleteRangeRequest, inp ↦ req') ∗ deleteCallOut Q resp err) }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.DeleteRangeRequest, inp ↦ req') ∗ post Q resp err) }}
+
+abbrev retryKVClient.DeleteRange.specFor (fwd : Bool) : Prop := retryKVClient.DeleteRange.specWith (GF := GF) (deleteCallOutFor fwd)
+
+abbrev retryKVClient.DeleteRange.spec : Prop := retryKVClient.DeleteRange.specWith (GF := GF) deleteCallOut
 
 end spec
 

@@ -87,7 +87,7 @@ theorem Server.Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
 trust-boundary axioms (quepaxa-plain plan §8 step 5): `Dial` over `DialContext`, `WithInsecure`,
 `NewServer`, `RegisterService`, `exitIdleMode` (proved, `ExitIdleModeLinked`), `NewClient` (proved, `NewClientLinked`, since
 2026-12-03), and the axioms `ClientConn.Invoke`, `Server.Serve`. -/
-theorem grpcSpecs_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : hyp.GrpcSpecs GF :=
+theorem grpcSpecs_linked [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : hyp.GrpcSpecs GF :=
     ⟨EtcdGrove.grpc.ClientConn.Invoke.wp_proof,
       EtcdGrove.grpc.Dial.wp_proof context.wp_Background
         (EtcdGrove.grpc.DialContext.wp_proof EtcdGrove.grpc.withDefaultScheme.wp_proof

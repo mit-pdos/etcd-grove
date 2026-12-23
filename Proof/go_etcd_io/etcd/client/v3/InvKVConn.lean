@@ -26,8 +26,9 @@ field the wire carries (`PutRespM`, `RangeRespM`: its header (`hdrFull`, the fiv
 previous key-value (`txn.kvIs`, the six fields), a range's key-values (`txn.kvsIs`), `More`,
 `Count`; a slice's contents, not whether it is `nil`): the sender's frozen (the instance's `roC`, `xSend`:
 `putRespSend`, `rangeRespSend`, `delRespSend`, `compactRespSend`, `txnRespSend`; #81 S6R, 2026-12-05), the
-receiver's decoded copy field by field (`putRespMsg`, `delRespMsg`, `compactRespMsg`, `txnRespMsg`; Range's
-`rangeRespRecv` with its owned `Kvs`).
+receiver's choice of the ordinary decoded view or a fancy update to the same frozen
+send predicate (#102, 2026-12-23). Compact returns a frozen view directly. The choice
+is additive so that a mutable key field cannot coexist with a frozen alias.
 
 **Call options** (`callOptOk`, `callOptsOk`): what the client passes in a call's `opts`: grpc's own
 option values that hold only scalars (`StaticMethodCallOption`, `FailFastCallOption`,
@@ -2046,7 +2047,9 @@ instance delRespSend_persistent (l : Loc) (m : DelRespM) : Persistent (delRespSe
 decoded copy field by field, its previous key-value's `Key` field owned (`recvOwn`, `client.putRespMsgK`; #100,
 2026-12-19: protobuf-go decodes every `KeyValue` and its bytes fresh, `examples/axiomcx/respkvown`; until then the
 read-only `putRespMsg` as `recv`). Until 2026-12-05 the sender's was the field-wise `putRespMsg`, which
-pinned no level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
+pinned no level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05).
+For forwarding, the receiver may instead freeze this graph at the same model
+at the point of receipt (see `PerTypeKVReplies`). -/
 def pbPutResponse : ProtoMsg GF where
   ty := etcdserverpb.PutResponse.ty
   M := PutRespM
@@ -2054,7 +2057,7 @@ def pbPutResponse : ProtoMsg GF where
   send := putRespSend
   recv l _ := iprop(⌜l ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  recvOwn := client.putRespMsgK
+  recvOwn := fun l m => iprop(client.putRespMsgK l m ∧ (|={⊤}=> putRespSend l m))
   blank l := iprop(l ↦ (zero_val etcdserverpb.PutResponse))
   own l := iprop(∃ v : etcdserverpb.PutResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
@@ -2081,7 +2084,9 @@ receiver's decoded copy (`rangeRespRecv`, its owned `Kvs` `rangeRespKvsOwn`: the
 2026-12-19, each element's `Key` field; protobuf-go decodes every `KeyValue` and its bytes fresh,
 `examples/axiomcx/respkvown`). Until 2026-12-05 the sender's was the
 field-wise `rangeRespMsg`, which pinned no level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R,
-ledger 2026-12-05). -/
+ledger 2026-12-05).
+For forwarding, the receiver may instead freeze this graph at the same model
+at the point of receipt (see `PerTypeKVReplies`). -/
 def pbRangeResponse : ProtoMsg GF where
   ty := etcdserverpb.RangeResponse.ty
   M := RangeRespM
@@ -2089,7 +2094,7 @@ def pbRangeResponse : ProtoMsg GF where
   send := rangeRespSend
   recv := rangeRespRecv
   recv_persistent _ _ := inferInstance
-  recvOwn := rangeRespKvsOwn
+  recvOwn := fun l m => iprop(rangeRespKvsOwn l m ∧ (|={⊤}=> rangeRespSend l m))
   blank l := iprop(l ↦ (zero_val etcdserverpb.RangeResponse))
   own l := iprop(∃ v : etcdserverpb.RangeResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
@@ -2130,7 +2135,9 @@ def pbDeleteRangeRequest : ProtoMsg GF where
 /-- **A `*pb.DeleteRangeResponse`** on the wire: the sender's frozen (`delRespSend`), the receiver's decoded copy
 field by field, its previous key-values' `Key` fields owned (`recvOwn`, `client.delRespMsgK`; #100, 2026-12-19,
 `examples/axiomcx/respkvown`; until then the read-only `delRespMsg` as `recv`). Until 2026-12-05 the sender's was the field-wise `delRespMsg`, which pinned no
-level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
+level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05).
+For forwarding, the receiver may instead freeze this graph at the same model
+at the point of receipt (see `PerTypeKVReplies`). -/
 def pbDeleteRangeResponse : ProtoMsg GF where
   ty := etcdserverpb.DeleteRangeResponse.ty
   M := DelRespM
@@ -2138,7 +2145,7 @@ def pbDeleteRangeResponse : ProtoMsg GF where
   send := delRespSend
   recv l _ := iprop(⌜l ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  recvOwn := client.delRespMsgK
+  recvOwn := fun l m => iprop(client.delRespMsgK l m ∧ (|={⊤}=> delRespSend l m))
   blank l := iprop(l ↦ (zero_val etcdserverpb.DeleteRangeResponse))
   own l := iprop(∃ v : etcdserverpb.DeleteRangeResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
@@ -2205,7 +2212,9 @@ instance txnRespSend_persistent (l : Loc) (m : TxnRespM) : Persistent (txnRespSe
 (`recvOwn`, `client.txnRespMsgK`: the header, `Succeeded`, the responses, nested; #100, 2026-12-19, protobuf-go
 decodes every `KeyValue` and its bytes fresh, `examples/axiomcx/respkvown`; until then the read-only `txnRespMsg` as
 `recv`). Until 2026-12-05 the sender's was the field-wise `txnRespMsg`, which pinned no level's unknown fields
-(F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
+(F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05).
+For forwarding, the receiver may instead freeze this graph at the same model
+at the point of receipt (see `PerTypeKVReplies`). -/
 def pbTxnResponse : ProtoMsg GF where
   ty := etcdserverpb.TxnResponse.ty
   M := TxnRespM
@@ -2213,7 +2222,7 @@ def pbTxnResponse : ProtoMsg GF where
   send := txnRespSend
   recv l _ := iprop(⌜l ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  recvOwn := client.txnRespMsgK
+  recvOwn := fun l m => iprop(client.txnRespMsgK l m ∧ (|={⊤}=> txnRespSend l m))
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnResponse))
   own l := iprop(∃ v : etcdserverpb.TxnResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
@@ -2313,15 +2322,15 @@ instance compactRespSend_persistent (l : Loc) (m : CompactRespM) :
     Persistent (compactRespSend (GF := GF) l m) := by
   unfold compactRespSend; infer_instance
 
-/-- **A `*pb.CompactionResponse`** on the wire: the sender's frozen (`compactRespSend`), the receiver's decoded copy
-field by field (`compactRespMsg`). Until 2026-12-05 the sender's was the field-wise `compactRespMsg`, which pinned no
+/-- **A `*pb.CompactionResponse`** on the wire: the sender's frozen (`compactRespSend`), the receiver's copy
+frozen too, giving the ordinary view (`compactRespMsg`) by projection. Until 2026-12-05 the sender's was the field-wise `compactRespMsg`, which pinned no
 level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
 def pbCompactionResponse : ProtoMsg GF where
   ty := etcdserverpb.CompactionResponse.ty
   M := CompactRespM
   tree := compactRespTree
   send := compactRespSend
-  recv := compactRespMsg
+  recv := compactRespSend
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.CompactionResponse))
   own l := iprop(∃ v : etcdserverpb.CompactionResponse, l ↦ v)

@@ -1,0 +1,22 @@
+import Lean
+/-! Uses.lean ROOT NAMES MODULES: for each listed theorem, the theorems whose statements or proofs mention it (compiled files, private part). -/
+open Lean
+def load (f : System.FilePath) : IO (Array ConstantInfo) := do
+  let extra ← [".server", ".private"].filterMapM fun s => do
+    let p : System.FilePath := System.FilePath.mk (f.toString ++ s)
+    return if ← p.pathExists then some p else none
+  let parts ← readModuleDataParts (#[f] ++ extra.toArray)
+  let some (d, _) := parts.back? | return #[]
+  return d.constants
+def main (args : List String) : IO Unit := do
+  let names := (← IO.FS.lines args[1]!).toList.foldl (fun s l => s.insert l.toName) ({} : NameSet)
+  let root := System.FilePath.mk args[0]!
+  let ns := (← IO.FS.lines args[2]!).map fun m => (root / (m.replace "." "/" ++ ".olean"), m.toName)
+  for gi in [0:(ns.size + 199) / 200] do
+    let ts ← (ns.extract (gi*200) ((gi+1)*200)).mapM fun (f, m) => IO.asTask do
+      let mut out := ""
+      for c in ← load f do
+        let used := (c.type.getUsedConstants ++ (c.value? (allowOpaque := true)).elim #[] (·.getUsedConstants)).toList.filter names.contains |>.eraseDups
+        for u in used do out := out ++ s!"USE {u} {m} {c.name}\n"
+      return out
+    for t in ts do IO.print (← IO.ofExcept t.get)

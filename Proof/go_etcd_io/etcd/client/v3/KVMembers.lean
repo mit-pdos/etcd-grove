@@ -14,6 +14,7 @@ module
 public import Proof.go_etcd_io.etcd.client.v3.KVService
 public import Proof.go_etcd_io.etcd.client.v3.TxnModelDepth
 public import Proof.go_etcd_io.etcd.client.v3.DoTxn
+public import Proof.go_etcd_io.etcd.client.v3.Forward.Outcome
 
 @[expose] public section
 
@@ -210,6 +211,44 @@ def doRunTxnGen (api conn : Loc) (addr : List GoString) (om : GrpcMd) (W : TxnMo
     kvReqPre api addr (attemptPre conn om St (txnWireOf W) Qt Ψt) ∗
     ⌜txnSizeOk (txnWireOf W) ∧ txnModelDepth (txnWireOf W) ≤ EtcdPb.pbRecursionLimit⌝)
 
+/-- The `OpResponse` field selected by a non-transaction operation carries
+the requested reply view. The other result fields are nil. -/
+def doOutFor (fwd : Bool) (o : OpFull) (Qp : PutRespM → IProp GF) (Qr : RangeRespM → IProp GF)
+    (Qd : DelRespM → IProp GF) (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface) :
+    IProp GF :=
+  iprop(⌜doOthersNil o r⌝ ∗
+    (if o.t = W64 1 then rangeCallOutFor fwd Qr r.get' err
+    else if o.t = W64 2 then putCallOutFor fwd Qp r.put' err
+    else deleteCallOutFor fwd Qd r.del' err))
+
+/-- `kv.Do` preserves the requested response view on each successful
+retry call. Both views use the same metadata and error guarantees. -/
+abbrev kv.Do.specGFor (fwd : Bool) : Prop :=
+    ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
+      (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull)
+      (Sp : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse) (Qp : PutRespM → IProp GF)
+      (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) (Qr : RangeRespM → IProp GF)
+      (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse)
+      (Qd : DelRespM → IProp GF) (Ψr Ψp : GoString → IProp GF)
+      (St : GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse) (Qt : TxnRespM → IProp GF)
+      (Ψt : GoString → IProp GF) (W : TxnModel),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
+        metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ opFullAt opv o ∗
+        (if o.t = W64 4 then opTxnIs opv o W ∗ doRunTxnGen api conn addr om W St Qt Ψt
+         else doRunGen api conn addr om o Sp Qp Sr Qr Sd Qd Ψr Ψp ∗ ⌜opSizeOk o⌝)) }}
+      (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!! go!"Do"))
+        (Val #(GoInterface.ok ci))) (Val #opv))
+    {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err); levelTok 0 ∗ (if o.t = W64 4 then
+        ⌜r.get' = null ∧ r.put' = null ∧ r.del' = null⌝ ∗
+        (⌜err ≠ GoInterface.nil⌝ -∗
+          (ifcErrOut go!"/etcdserverpb.KV/Txn" addr Ψt err ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err)) ∗
+        txnCallOutFor fwd Qt r.txn' err
+      else ((go_etcd_io.etcd.cache.v3.ctxErrIs err ∨
+          ((⌜o.t = W64 1 ∧ err ≠ GoInterface.nil ∧ sortValid o = true⌝ -∗
+            ifcErrOutA go!"/etcdserverpb.KV/Range" addr Ψr err) ∗
+          (⌜o.t = W64 2 ∧ err ≠ GoInterface.nil⌝ -∗ ifcErrOutA go!"/etcdserverpb.KV/Put" addr Ψp err))) ∗
+        doOutFor fwd o Qp Qr Qd r err)) }}
+
 /-- **`kv.Do(ctx, op)` for any specs registered at the connection** (`doRunGen`, the transport's
 terms; the auth plan's E3zc: what the members' calls in either auth mode instantiate,
 `kv.Do.wp_members` at the plain specs): `doOut`, and a failed range with a valid sort option, or a
@@ -340,7 +379,22 @@ abbrev txn.Commit.specG : Prop :=
 connection** (`kv.Compact.spec`'s in the transport's terms; stage S1 of the defined `etcdSvc`,
 2026-11-27): the request `⟨rev, false⟩` (not physical) through the retry client's `Compact`, the
 caller's request precondition at every attempt's metadata, persistent (a compaction may be
-delivered more than once): `compactCallOut Qc` (the error through `ContextError`, a client error). -/
+delivered more than once). The caller chooses the reply view for `compactCallOutFor fwd Qc`.
+Errors pass through `ContextError`. -/
+abbrev kv.Compact.specGFor (fwd : Bool) : Prop :=
+  ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
+    (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (rev : w64)
+    (Sc : GrpcSpecMd (GF := GF) pbCompactionRequestU pbCompactionResponse)
+    (Qc : CompactRespM → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
+      metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
+      isGrpcRpcsMd addr go!"/etcdserverpb.KV/Compact" Sc ∗
+      □ ▷ attemptPre conn om Sc (⟨rev, false⟩ : CompactReqM) Qc) }}
+    (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
+        go!"Compact")) (Val #(GoInterface.ok ci))) (Val #rev)) (Val #slice.nil))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ compactCallOutFor fwd Qc resp err }}
+
+/-- The ordinary client keeps its original reply predicate. -/
 abbrev kv.Compact.specG : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
     (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (rev : w64)

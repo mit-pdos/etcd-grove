@@ -38,6 +38,11 @@ theorem wp_statDir_err' (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : 
   iapply HΦ
   iframe
 
+/-- The format of the wrong-permission error parses: three `%q`. -/
+private theorem permissionFormat_parses :
+    _root_.Perennial.fmt.fmtDirectives go!"directory %q exist, but the permission is %q. The recommended permission is %q to prevent possible unprivileged access to the data"
+      = some [⟨W8 113, false⟩, ⟨W8 113, false⟩, ⟨W8 113, false⟩] := by rfl
+
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.CheckDirPermission.wp_proof
     (wp_Exist : go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.spec (GF := GF) (hG := hG))
     (wp_Errorf : fmt.ErrorfStrs.spec (GF := GF) (hG := hG)) :
@@ -56,11 +61,10 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.CheckDirPermission.wp_proof
     isplitr
     · ipureintro; rfl
     iintro %sl ⟨Hsl, -⟩
-    wp_apply wp_Errorf _ _ [interface.ok (interface.mk go.string #p)] _ $$ [Hsl] as %e ⟨-, -, -⟩
+    wp_apply wp_Errorf _ _ [interface.ok (interface.mk go.string #p)] _ (DFrac.own 1) (fun _ => none) [⟨W8 113, false⟩]
+        (by rfl) ⟨Or.inl (argWf_string _), trivial⟩ $$ [Hsl] as %e ⟨-, -, -⟩
     · iframe
-      iapply (BigSepL.bigSepL_singleton (Φ := fun _ a => fmt.strArgOk (GF := GF) a)).2
-      unfold fmt.strArgOk
-      ileft; ipureintro; exact Or.inl (argWf_string _)
+      iapply fmt.bytesOwn_noLent
     try wp_auto
     iapply HΦ
     iframe
@@ -104,17 +108,13 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.CheckDirPermission.wp_proof
   · ipureintro; rfl
   iintro %sl ⟨Hsl, -⟩
   wp_apply wp_Errorf _ _ [interface.mkOk go.string #p,
-    interface.mkOk io.fs.FileMode.ty #mode, interface.mkOk os.FileMode.ty #(W32 448)] _ $$ [Hsl]
+    interface.mkOk io.fs.FileMode.ty #mode, interface.mkOk os.FileMode.ty #(W32 448)] _
+    (DFrac.own 1) (fun _ => none) [⟨W8 113, false⟩, ⟨W8 113, false⟩, ⟨W8 113, false⟩] permissionFormat_parses
+    ⟨Or.inl (argWf_string _), Or.inr (Or.inr ⟨by decide, rfl, rfl, _, rfl⟩),
+      Or.inr (Or.inr ⟨by decide, rfl, rfl, _, rfl⟩), trivial⟩ $$ [Hsl]
     as %e ⟨-, -, -⟩
   · iframe Hsl
-    iapply BigSepL.bigSepL_cons.2
-    isplitl []
-    · simp only [fmt.strArgOk]; ileft; ipureintro; exact Or.inl (argWf_string _)
-    iapply BigSepL.bigSepL_cons.2
-    isplitl []
-    · simp only [fmt.strArgOk]; ileft; ipureintro; right; simp; exact ⟨_, rfl⟩
-    iapply (BigSepL.bigSepL_singleton (Φ := fun _ a => fmt.strArgOk (GF := GF) a)).2
-    simp only [fmt.strArgOk]; ileft; ipureintro; right; simp; exact ⟨_, rfl⟩
+    iapply fmt.bytesOwn_noLent
   try wp_auto
   iapply HΦ
   iframe

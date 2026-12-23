@@ -392,7 +392,7 @@ theorem applierV3backend.wp_Alarm :
     EtcdGrove.apply.applierV3backend.Alarm.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.Alarm.wp_proof types.ID.wp_String etcdserverpb.AlarmType.wp_String prometheus.GaugeVec.wp_WithLabelValues
 
-theorem context.wp_WithValue :
+theorem context.wp_WithValue [HasExt reflectExt] :
     EtcdGrove.context.WithValue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithValue.wp_proof
 
@@ -476,7 +476,7 @@ theorem applierV3backend.wp_DowngradeInfoSet :
     EtcdGrove.apply.applierV3backend.DowngradeInfoSet.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.DowngradeInfoSet.wp_proof
 
-theorem traceutil.wp_EnsureTrace [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem traceutil.wp_EnsureTrace [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.traceutil.EnsureTrace.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue
 

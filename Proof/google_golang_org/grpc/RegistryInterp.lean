@@ -25,6 +25,8 @@ The Go message types (etcd: the fork's `api/etcdserverpb/rpc.pb.go` at the pin o
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVReplies
+
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuth
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuthAdmin
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuthQuery

@@ -3,7 +3,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy__Range
 public import Spec.go_etcd_io.etcd.client.v3.OpResponse__Get
-public import Spec.google_golang_org.protobuf.proto.ClonePb
+public import Spec.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache.cloneRange
 public import Proof.go_etcd_io.etcd.client.v3.TxnFrozenView
 
 @[expose] public section
@@ -19,8 +19,7 @@ variable [go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
 theorem kvProxy.Range.wp_proof
     (wp_convert : RangeRequestToOp.spec (GF := GF) (hG := hG))
     (wp_response : OpResponse.Get.spec (GF := GF) (hG := hG))
-    (wp_clone : proto.ClonePb.spec (GF := GF) (hG := hG))
-    (hcodec : PbCodecOk (pbRangeReqC (GF := GF))) :
+    (wp_clone : cache.cloneRange.spec (GF := GF) (hG := hG)) :
     kvProxy.Range.spec (GF := GF) (hG := hG) := by
   intro p ctx q r Q hlin
   wp_start as ⟨#Hro, Hcalls⟩
@@ -53,17 +52,15 @@ theorem kvProxy.Range.wp_proof
     ipureintro; exact .inr ⟨hne, rfl⟩
   subst err
   wp_auto
-  have hcl := wp_clone (pbRangeReqC (GF := GF)) hcodec q r
-  simp only [pbRangeReqC_ty, pbRangeReqC_roC] at hcl
-  wp_apply hcl $$ [$Hproto $Hro] as %copy ⟨%r', Hdec, %hc⟩
-  have heq : r' = r := hc.2.2 trivial
-  subst r'
+  wp_apply (wp_clone q r) $$ [$Hproto $Hro] as %copy ⟨Hdec, %hsize⟩
   iunfold rangeReqDecC at Hdec
   icases Hdec with ⟨%v, Hcopy, Hv, %hnil⟩
   wp_auto
   wp_apply wp_response resp $$ [$Hclient]
   wp_apply Hadd $$ %copy %resp [$HA Hcopy Hv] as HI
-  · iunfold rangeReqDecC
+  · isplitr
+    · ipureintro; exact hsize
+    iunfold rangeReqDecC
     iexists {v with Serializable' := true}
     iframe Hcopy
     iunfold rangeReqOwnV at Hv

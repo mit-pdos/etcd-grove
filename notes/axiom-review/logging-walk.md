@@ -196,4 +196,15 @@ Recommendation: keep only the new statements.
   where the derivation stopped.
 - **Upamanyu's question** stays at `v3rpc.client_port_mediated`, `CorruptionCheck.wp_Server_maintenance` and
   `CorruptionCheck.wp_ServeAt_maintenance`; not answered yet.
-- Still open besides that: E's OK on the final trust-base rows, recounted after the branches ahead of this one land.
+- Still open besides that: E's OK on the trust-base rows, recounted over lean 83ed618cb90 (`logging-walk/rows-83ed618.md`).
+
+## The gRPC proxy's handlers (merge of lean 83ed618cb90, 2026-12-23)
+
+lean's proxy proofs (codex-1's, `Proof/go_etcd_io/etcd/server/v3/proxy/grpcproxy/`) came after the walk above. They prove
+`grpcHandlerOkMd` for the proxy's KV methods, so they owe the response condition too (`srvOutOk`).
+- **Range, Txn, Compact**: statements unchanged. The methods return `null` with an error, so the condition follows
+  (`srvOut_kv4`; Compact's response is none of the four KV types, `srvOut_other4`).
+- **Put, DeleteRange**: these return what the client's `Do` returned, on an error too. `writeServiceCalls` (so
+  `putServiceCalls`, `deleteRangeServiceCalls`) and `writeReply` now ask the outgoing call for `srvOutOk` in place of
+  `srvErrOk`. Supplied by proof: `forwardPut` and `forwardDeleteRange` get it from the client's `Do`, whose response is
+  `null` on an error and frozen on success.

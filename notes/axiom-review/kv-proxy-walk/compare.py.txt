@@ -1,0 +1,111 @@
+"""Select both sides' affected statements. Inventories and batches stay in the scratch directory."""
+from collections import defaultdict, deque, namedtuple
+from pathlib import Path
+
+D = Path(__file__).resolve().parent
+NS = "Perennial.EtcdGrove."
+Decl = namedtuple("Decl", "module kind type_hash value_hash refs")
+duplicates = set()
+
+
+def save(name, rows):
+    (D / (name + ".txt")).write_text("".join(line + "\n" for line in sorted(rows)))
+
+
+def load(side):
+    modules, ds = set(), {}
+    for row in (D / (side + ".tsv")).read_text().splitlines():
+        fields = row.split("\t")
+        if fields[0] == "MODULE":
+            modules.add(fields[1])
+            continue
+        if len(fields) != 7:
+            raise ValueError(row[:200])
+        m, name, k, th, vh, t, v = fields
+        d = Decl(m, k, th, vh, set((t + " " + v).split()))
+        if name in ds:
+            a = ds[name]
+            if a[1:] == d[1:] or a.kind == k == "detail":
+                continue
+            if a.kind == k == "thm":
+                duplicates.add(name)
+                d = a._replace(type_hash=a.type_hash + "+" + th, refs=a.refs | d.refs)
+            else:
+                raise ValueError("Duplicate definition " + name)
+        ds[name] = d
+    assert modules == set((D / (side + ".txt")).read_text().splitlines())
+    print(side, len(modules), "compiled modules")
+    return ds
+
+
+def paths(ds, seeds):
+    users = defaultdict(set)
+    for n, d in ds.items():
+        for r in d.refs:
+            users[r].add(n)
+    q = deque(sorted(seeds))
+    result = {n: [n] for n in q}
+    while q:
+        n = q.popleft()
+        for u in sorted(users[n]):
+            if u not in result:
+                result[u] = [u] + result[n]
+                q.append(u)
+    return result
+
+
+def theorem(ds, n):
+    return n.startswith(NS) and ds[n].kind == "thm"
+
+
+def linked(module):
+    leaf = module.rsplit(".", 1)[-1]
+    return leaf.startswith(("Link", "Results")) or leaf.endswith(("Linked", "Results", "TopLevelRobustness"))
+
+
+old, new = load("old"), load("new")
+moved = {n: n.replace(NS + "grpcproxy.", NS + "Forward.", 1) for n, d in old.items()
+         if n.startswith(NS + "grpcproxy.") and d.module.startswith("Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.")
+         and d.module.endswith(("ReplyLinked", "ReplyDepthLinked"))}
+paired = {n: moved.get(n, n) for n in old if moved.get(n, n) in new}
+save("renamed", (n + " " + p for n, p in paired.items() if n != p))
+# Seed the known source changes even if Lean expression hashes coincide.
+seeds = {NS + "pb" + m + "Response" for m in ["Range", "Put", "DeleteRange", "Txn", "Compaction"]}
+seeds |= {NS + client + "." + m + ".spec" for client in ["kVClient", "retryKVClient"]
+          for m in ["Put", "Range", "DeleteRange", "Txn", "Compact"]}
+assert seeds <= paired.keys()
+defs = {"def", "opaque"}
+changed = seeds | {n for n, p in paired.items() if old[n].kind in defs and (old[n][1:4] != new[p][1:4] or n != p)}
+save("changed", changed)
+old_only = old.keys() - paired.keys()
+new_only = new.keys() - set(paired.values())
+old_path = paths(old, changed | {n for n in old_only if old[n].kind in defs})
+new_path = paths(new, {paired[n] for n in changed} | {n for n in new_only if new[n].kind in defs})
+for side, ds, only, path in [("old", old, old_only, old_path), ("new", new, new_only, new_path)]:
+    save(side + "-only", (ds[n].module + " " + n for n in only if theorem(ds, n)))
+    save(side + "-paths", (" > ".join(path[n]) for n in path if theorem(ds, n)))
+    save(side + "-axioms", (ds[n].module + " " + n for n in path if ds[n].kind == "axiom"))
+    print(side, sum(theorem(ds, n) for n in only), "unmatched theorem names")
+assert not any(theorem(old, n) for n in old_only)
+
+targets = {n for n, p in paired.items() if theorem(old, n) and theorem(new, p)
+           and (n in old_path or p in new_path or old[n].type_hash != new[p].type_hash or n != p)}
+assert not targets & duplicates
+copy = {n for n in old_path if old[n].kind in defs}
+copy |= {n for n, d in old.items() if d.kind == "detail" and "._proof_" in n
+         and (n not in paired or d.type_hash != new[paired[n]].type_hash or n in old_path)}
+save("copy", copy)
+links = {n for n in targets if linked(old[n].module) or linked(new[paired[n]].module)}
+# Control sets overlap the targets. Include the non-definition constructor and recursor.
+users = {r.split()[3] for r in (D / "old-uses.txt").read_text().splitlines()}
+robust = {n for n, d in old.items() if theorem(old, n) and d.module.endswith(".TopLevelRobustness")}
+other = {n for n in old_path if old[n].kind in {"opaque", "other"}}
+assert other == {NS + "grpcproxy.Contracts." + n for n in ["mk", "rec"]}
+print(len(users), "registry lookup users,", len(robust), "robustness module statements")
+save("old-locations", (old[n].module + " " + n for n in copy | targets | users | robust | other))
+for key, names in [("links", links), ("helpers", targets - links), ("control", users | robust | other)]:
+    mods = {new[paired[n]].module for n in names}
+    save(key, (new[paired[n]].module + " " + paired[n] + " " + n for n in names))
+    imports = "\n".join("import " + m for m in sorted(mods))
+    (D / (key + ".lean")).write_text((D / "OldNew.lean").read_text().replace("-- AUTO_IMPORTS", imports))
+    print(key, len(mods), "modules,", len(names), "targets")
