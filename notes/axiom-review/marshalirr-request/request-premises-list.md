@@ -1,5 +1,8 @@
 # The request premises that change with `proto.MarshalIRR` (#91): every changed statement
 
+> Since 2026-12-23 (`p2-marshalb`, [marshalirr-size](../marshalirr-size/README.md)) `pbUfValid` and `pbHiddenOk` are gone: `putReqMarshalOk` and `delRangeReqMarshalOk`
+> replace them, with the size bound. This file and `Directions.lean` record the landing before.
+
 > Copy for the repository of a file given to coordinator-E on 2026-12-23. **The fingerprints are from before the lean merge**
 > (commit 0098be12131); the final ones are in "Final fingerprints" below.
 

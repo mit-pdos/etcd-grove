@@ -79,24 +79,6 @@ instance txnReqFrozen_persistent (r : Loc) (t : TxnModel) : Persistent (txnReqFr
 
 /-! ## The specs' premises: the predicate of before, and what `proto.Marshal` adds -/
 
-/-- **The unknown fields of the message at `l` are what the decoder leaves** at the schema `S` (`ufWire`: no field
-the message declares, at a wire type its decoder takes, is among them; else `proto.Marshal`'s bytes would decode to
-another message). -/
-def pbUfValid (T : Type) (S : FieldSchema) (l : Loc) : IProp GF :=
-  iprop(∃ uf : List w8, pbUfRo T l uf ∗ ⌜ufWire S uf⌝)
-
-/-- **The hidden cells of the message at `l` are in protobuf's invariant** (`pbMsg`: `proto.Marshal` writes the size
-cache), its unknown fields valid at `S` (`pbUfValid`). -/
-def pbHiddenOk (T : Type) [PbGoType T] [PbLevelCells GF T] (S : FieldSchema) (l : Loc) : IProp GF :=
-  iprop(∃ uf : List w8, pbMsg T l uf ∗ ⌜ufWire S uf⌝)
-
-instance pbUfValid_persistent (T : Type) (S : FieldSchema) (l : Loc) : Persistent (pbUfValid (GF := GF) T S l) := by
-  unfold pbUfValid; infer_instance
-
-instance pbHiddenOk_persistent (T : Type) [PbGoType T] [PbLevelCells GF T] (S : FieldSchema) (l : Loc) :
-    Persistent (pbHiddenOk (GF := GF) T S l) := by
-  unfold pbHiddenOk; infer_instance
-
 /-- The content of the put `op`'s request with the unknown fields `uf` (`apply.putOfC`'s inverse). -/
 def putCOf (op : OpFull) (uf : List w8) : PutReqC :=
   ⟨op.key, op.val, op.leaseID, op.base.prevKV, op.ignoreValue, op.ignoreLease, uf⟩
@@ -109,14 +91,16 @@ def delCOf (op : OpFull) (uf : List w8) : DelRangeReqC := ⟨op.key, op.base.ran
 theorem delCOf_delOfC (c : DelRangeReqC) : delCOf (apply.delOfC c) c.uf = c := rfl
 
 /-- **What `proto.Marshal` needs of the `*pb.PutRequest` `l` holding `op`, beyond `txn.putRequestIsU`**: its unknown
-fields are what the decoder leaves (`pbUfValid`), and its encoded size is below `reqSizeMax` (2026-12-23, #91; a real
+fields are what the decoder leaves (`ufWire`: no field the message declares is among them, else `proto.Marshal`'s bytes
+would decode to another message), and its encoded size is below `reqSizeMax` (2026-12-23, #91; a real
 restriction, not a vacuous one: `reqSizeMax`'s docstring). -/
 def putReqMarshalOk (l : Loc) (op : OpFull) : IProp GF :=
   iprop(∃ uf : List w8, pbUfRo etcdserverpb.PutRequest l uf ∗
     ⌜ufWire putReqSchema uf ∧ putReqSize (putCOf op uf) < reqSizeMax⌝)
 
 /-- **What `proto.Marshal` needs of the `*pb.DeleteRangeRequest` `l` holding `op`, beyond `txn.deleteRangeRequestIsU`**: its
-hidden cells are in protobuf's invariant, its unknown fields what the decoder leaves (`pbHiddenOk`), and its encoded size
+hidden cells are in protobuf's invariant (`pbMsg`: `proto.Marshal` writes the size cache), its unknown fields what the
+decoder leaves (`ufWire`), and its encoded size
 is below `reqSizeMax` (2026-12-23, #91; a real restriction, not a vacuous one: `reqSizeMax`'s docstring). -/
 def delRangeReqMarshalOk (l : Loc) (op : OpFull) : IProp GF :=
   iprop(∃ uf : List w8, pbMsg etcdserverpb.DeleteRangeRequest l uf ∗
