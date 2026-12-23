@@ -65,6 +65,15 @@ lengths 0, 1, 55 and 72 at costs 5 to 11 and below the minimum (run at 10). E's 
 - The token provider contract (`tokenProviderOk`, `tokenProviderOkF`, `tokenProviderOkA`): `assign` requires a name of at most 2^19 bytes; a generated prefix is at
   most 16 bytes (from the existing prefix axiom). `token_simple_ok` and `auth_store_new_on` speak through it.
 
-## 7. Still to be filled in from the final build
+## 7. Trust rows and top-level statements
 
-Every changed statement is in [statements.md](statements.md). To come: the final trust rows, and the walk of every `TopLevelRobustness` statement on the final texts.
+Measured on B1 merged with lean `96d85514f8d` and p3-wl2 `4f2d610ea63`, rows against p3-wl2's baselines. Every changed statement is in
+[statements.md](statements.md); every row, with both fingerprints and the changed definitions it reaches, in [rows.txt](rows.txt).
+
+- **Gone:** `proto.MarshalIRR.coreOk`, now a theorem. **New:** none.
+- **Changed: 30.** The 24 request registrations (section 2); `bcrypt.GenerateFromPassword.implOk` (section 4);
+  `auth.authStore.AuthInfoFromTLS.implOk` (section 3); and four server axioms whose own text is the same, moved through the server's
+  predicate: `EtcdServer.leaseTimeToLive.implOk` and `.implOk_peerProto` (`authInfoRO`, `authInfoOpt`, the token provider contract),
+  `EtcdServer.monitorClusterVersions.implOk` and `EtcdServer.monitorStorageVersion.implOk` (`authInfoOpt`).
+- **Top-level statements:** the `.spec` of every `TopLevelRobustness` module (51 modules, 59 statements, the number in the sources) was searched for the
+  124 changed definitions of [walk-targets.txt](walk-targets.txt): none reaches one. As a control the same search on `EtcdServer.Put`'s spec does find some.
