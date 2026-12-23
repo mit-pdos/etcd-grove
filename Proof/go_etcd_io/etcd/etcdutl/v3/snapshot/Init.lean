@@ -15,10 +15,18 @@ public import Perennial.Proof.crypto.sha256.Link
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.io.Link
 public import Perennial.Proof.reflect.Link
+public import Proof.encoding.json.Init
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.Init
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.Init
 public import Proof.go_etcd_io.etcd.client.v3.Init
 public import Proof.go_etcd_io.etcd.client.v3.snapshot.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Init
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.cindex.Init
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Init
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.Init
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Init
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Init
+public import Proof.go_etcd_io.raft.v3.Init
 public import Proof.go_uber_org.zap.Init
 public import Proof.os.Init
 public import Proof.path.filepath.Init
@@ -49,7 +57,7 @@ register metrics, with their names and other IDs: their registration rights (key
 `EtcdGrove.prometheus.regRes`) are its initializer's resources (`ownInitResL`,
 `Proof/runtime/PkgInitRes.lean`; its `wp_initialize'`'s precondition: `regsFree regQs`). -/
 def regQs : List (GoString × List GoString × List w64) :=
-  [(pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership, _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.regNames, _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.regKeys)]
+  [(pkg_id.go_etcd_io.etcd.server.v3.auth, _root_.Perennial.go_etcd_io.etcd.server.v3.auth.regNames, _root_.Perennial.go_etcd_io.etcd.server.v3.auth.regKeys), (pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership, _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.regNames, _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.regKeys), (pkg_id.go_etcd_io.etcd.server.v3.storage.backend, _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.regNames, _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.regKeys), (pkg_id.go_etcd_io.etcd.server.v3.storage.wal, _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.regNames, _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.regKeys)]
 
 end go_etcd_io.etcd.etcdutl.v3.snapshot
 
