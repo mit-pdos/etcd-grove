@@ -96,7 +96,7 @@ theorem pendLib_kvS (γp : PendNames) :
       pendLib (Gg := hG.goose_globalGS) (kvS (GF := GF)) γp (kvS (GF := GF)).M.init := rfl
 
 /-- `attempt()`: some duration. -/
-theorem wp_attempt :
+theorem attempt.wp_proof :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.attempt)) (Val #()))
     {{ (d : w64), RET #d; True }} := by

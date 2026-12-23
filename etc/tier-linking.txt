@@ -59,7 +59,7 @@ Proof.go_etcd_io.bbolt.Commit.FreepagesLink  # DB.freepages.wp_proof over the ch
 Proof.go_etcd_io.bbolt.internal.freelist.Impl.Impls  # impl_contract: the freelist implementations' contracts, link_bbolt's premises (only Link imports it)
 Proof.go_etcd_io.bbolt.internal.freelist.Impl.HashContract  # the hashmap implementation's contract, over hashMap.*.wp_proof
 Proof.go_etcd_io.bbolt.internal.freelist.Impl.ArrayContract  # the array implementation's contract, over array.Basic's
-Proof.go_etcd_io.bbolt.internal.freelist.Impl.array.Basic  # arrayImpl_init: shared.reindex.wp_proof at the array implementation
+Proof.go_etcd_io.bbolt.internal.freelist.Impl.array.Basic  # array.Init.wp_proof: shared.reindex.wp_proof at the array implementation
 Proof.go_etcd_io.etcd.server.v3.storage.wal.ImportCheck  # a build check combining the part's WAL proofs; nothing imports it
 RaftTla.Proof.go_etcd_io.raft.v3.TracedConfChangeHook  # tracedSpec_of_spec applied to traceConfChangeEvent.wp_proof; nothing imports it
 Proof.os.WriteLong  # os.File.WriteAt.wp_proof_long: os.File.WriteAt.wp_proof applied whole (only the WAL's Link imports it)
@@ -87,7 +87,7 @@ Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartCC  # 
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberFirstShare  # memberFirst_of_share_law_holds: proves P3's law, stated in the linking module MemberCrashBoot
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberBootHolds  # memberGen_boot_law_holds: proves P3's law over mvcc's linked mvccApi_names_nonempty_law_holds
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.EtcdBootCOff  # etcdBootCOff_holds (A): applies the linking modules' clusterStartDCC, memberGen_boot_law_holds, memberFirst_of_share_law_holds
-Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.ThmA  # etcdBootCOff_R (A over the member-disk interface, #92 M0 prototype): applies the linking modules' clusterStartDC start and MainLogger.wp_runC with linked callees, as MemberCrashBoot and ClusterStartCC
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.ThmA  # etcdBootCOff_R (A over the member-disk interface, #92 M0 prototype): applies the linking modules' clusterStartDC start and MainLogger.wp_proofRunC with linked callees, as MemberCrashBoot and ClusterStartCC
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotRealize  # I_slot_laws/etcdBootCOff_viaSlot (#92 M0 item 6 prototype): applies ThmA's etcdBootCOff_R and the linked memberFirst_of_share_law_holds, memberGen_boot_law_holds, P6's laws
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.BootOnlyRobust  # etcd_bootonly_robust_of_laws (#92 M3): applies ThmA's and SlotRealize's linking theorems (I_slot_laws, memberFirst_of_share_law_holds, ...), member_crash_boot_R's linked callees and deployment's Link (wp_WellFormed)
 Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotNewServerF  # slotNS_fresh (#92 C3 prototype): I_slot's NewServer step, over MemberCrashBoot's lessorSlot_allocH (a linking module's lemmas)

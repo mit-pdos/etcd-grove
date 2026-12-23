@@ -19,10 +19,11 @@ part's `<root>/Proof/`), print
                   specs they assert: `X.wp_proof : X.spec`).
   * Verified Go lines: the code lines (`etc/verified-code.go`'s `sloc`: lines from `func` to the
     closing brace holding code) of the Go functions whose proofs the theorem's proof reaches --
-    a `T.M.wp_proof` that is a theorem, not an axiom -- split into code outside this repository
-    (etcd, Raft, bbolt, Kubernetes, ...: "system") and this repository's own (`examples/`,
-    `third_party/`: drivers, models, Porcupine, and the projects checked in here, such as the
-    dsverify kits' forks under `examples/dsverify/`), in lines and in functions
+    a `T.M.wp_proof` (or a variant, `T.M.wp_proofBatch`) that is a theorem, not an axiom -- split
+    into code outside this repository (etcd, Raft, bbolt, Kubernetes, ...: "system") and this
+    repository's own (`examples/`, `third_party/`: drivers, models, Porcupine, and the projects
+    checked in here, such as the dsverify kits' forks under `examples/dsverify/`), in lines and in
+    functions
     (`verified_funcs`, `verified_funcs_inrepo`).  Generated files, test-helper packages and the
     modules a project's `counted_modules` leaves out are excluded, as etc/verified-code.py does;
     Go's standard library (no source here) is not counted, but a standard-library package or a
@@ -534,6 +535,8 @@ def go_index(funcs):
 # Goose's packages (`Perennial.github_com.hashicorp.raft`): stripped from a proof's name to read
 # the package it names
 NS_COMPS = [c for c in proof_roots.namespace().split(".") if c]
+# a Go function's proof, by its name: `<F>.wp_proof` or a variant (`<F>.wp_proofBatch`)
+COUNTED = re.compile(r"\.wp_proof[\w']*$")
 
 
 def verified(env, root, goix):
@@ -542,7 +545,7 @@ def verified(env, root, goix):
     seen, proofs, assumed = {id(root)}, [], []
 
     def visit(t):
-        if t.name and t.name.endswith(".wp_proof") and t.project:
+        if t.name and COUNTED.search(t.name) and t.project:
             (proofs if t.kind in ("theorem", "lemma") else assumed).append(t)
         return t.kind in ("theorem", "lemma") and t.project
 

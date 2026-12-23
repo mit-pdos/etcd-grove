@@ -30,7 +30,7 @@ variable [π : NetProtoGS] [hπ : net.http.HttpProtoGS]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-theorem wp_main
+theorem main.wp_proof
     (wp_Client : github_com.mit_pdos.etcd_grove.examples.net.httpdriver.Client.spec (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.net.httpdriver.cmd.client ∗
         github_com.mit_pdos.etcd_grove.examples.net.httpdriver.bootRes ∗ ⌜threadBound GF ≤ 2 ^ 30⌝ ∗

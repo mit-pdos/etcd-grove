@@ -29,7 +29,7 @@ variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
-theorem wp_findSCC (γ : EpNames) (i : Nat) (r e rr : Loc) (L : List GoString) (p : FwPtrs)
+theorem Exec.findSCC.wp_proof (γ : EpNames) (i : Nat) (r e rr : Loc) (L : List GoString) (p : FwPtrs)
     (Rext : IProp GF) (hSC : StrongconnectSpec (GF := GF) γ i r e rr L p Rext)
     (F : Nat → List Loc) (σ : RState) (v : InstId) (wv : InstRec) (s : GoSlice) (xs : List Loc)
     (hwf : ExecWf σ) (hib : instBounds σ.inst) (hi : i < nR) (hv : σ.inst v = some wv)
@@ -167,7 +167,7 @@ theorem wp_findSCC (γ : EpNames) (i : Nat) (r e rr : Loc) (L : List GoString) (
       have e2 : lv < 1 := by simpa [St.init] using hlt
       omega
 
-theorem wp_executeCommand (γ : EpNames) (i : Nat) (r e rr : Loc) (L : List GoString)
+theorem Exec.executeCommand.wp_proof (γ : EpNames) (i : Nat) (r e rr : Loc) (L : List GoString)
     (p : FwPtrs) (Rext : IProp GF) (hSC : StrongconnectSpec (GF := GF) γ i r e rr L p Rext)
     (σ : RState) (q n : w32) (s : GoSlice) (xs : List Loc)
     (hwf : ExecWf σ) (hib : instBounds σ.inst) (hi : i < nR)
@@ -262,7 +262,7 @@ theorem wp_executeCommand (γ : EpNames) (i : Nat) (r e rr : Loc) (L : List GoSt
       have hcw : w.status = stCOMMITTED := by rw [← Hyf.2.2.1]; exact Hif
       ihave #Hctx : exCtx γ i r e rr L p Rext $$ []
       · unfold exCtx; iframe #
-      wp_apply (wp_findSCC γ i r e rr L p Rext hSC F σ ⟨toN q, toN n⟩ w s xs hwf hib hi hx hcw)
+      wp_apply (Exec.findSCC.wp_proof γ i r e rr L p Rext hSC F σ ⟨toN q, toN n⟩ w s xs hwf hib hi hx hcw)
         $$ [$Hctx $Hins $Heut $Hstore $Hst $Hs $Hcap $Hfrag $Hpend $Hcur] as %b Hpost
       · ipureintro; exact Hcap0
       icases Hpost with ⟨%σ', Hins, Heut, Hstore, Hstk, Hfrag, Hpend, Hcur, %Hpost⟩

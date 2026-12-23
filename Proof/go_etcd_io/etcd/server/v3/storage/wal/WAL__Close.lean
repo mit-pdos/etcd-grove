@@ -8,7 +8,7 @@ permission and its leftover name back, `pipeLeft`), `w.sync()` of the tail over 
 pipeline (`WAL.sync.specC`, or `specCNoErr` when `Sio` covers every inode: `walCov_syncC`), the loop closing
 every lock's file (the non-tail locks' `walLockH`, then the tail's file, `walTailW`'s; a failed close is
 logged), the invariant's put-back at the next step (`walCloseLaw`, `CloseLaw.lean`; the update committed, the
-halves parked, the lock token back), the directory's `Close` (`os.File.Close.wp_dirS`, or `wp_dirSNE` when
+halves parked, the lock token back), the directory's `Close` (`os.File.Close.wp_proofDirS`, or `wp_dirSNE` when
 covered); before the unlock the whole share is spent (`walOpenWS_finish`). Lean-first.
 -/
 module
@@ -65,7 +65,7 @@ theorem pipeTmp_mem (n : Nat) : pipeTmp n ∈ walTmps := by
   unfold pipeTmp walTmps; split <;> simp
 
 /-- **`Close` of the whole share** (see the file header). -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_shared
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofShared
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
     (P : WalPbIn GF) (Mr : WalMarshal)
     (wp_syncC : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specC (W := W) P Mr)
@@ -365,7 +365,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_shared
   iframe Hnc
   -- the directory's `Close` (no error when covered)
   by_cases hc : walCov Sio
-  · wp_apply os.File.Close.wp_dirSNE hc df2 dfd2 dnm2 j ph $$ [Hdff Hdfd]
+  · wp_apply os.File.Close.wp_proofDirSNE hc df2 dfd2 dnm2 j ph $$ [Hdff Hdfd]
     · iframe; iexact Hosinv
     iintro -
     (try wp_auto)
@@ -384,7 +384,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_shared
     iapply walPerm_ofW hWR dir
     iapply osCallPerm_join' _
     iframe
-  · wp_apply os.File.Close.wp_dirS df2 dfd2 dnm2 j ph $$ [Hdff Hdfd] as %err3 -
+  · wp_apply os.File.Close.wp_proofDirS df2 dfd2 dnm2 j ph $$ [Hdff Hdfd] as %err3 -
     · iframe; iexact Hosinv
     (try wp_auto)
     iapply fupd_wp
@@ -423,11 +423,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proof
   intro R jr r w dir m Q
   cases m with
   | shared γ =>
-    exact go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_shared P Mr wp_syncC wp_syncCNE wp_fpClose
+    exact go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofShared P Mr wp_syncC wp_syncCNE wp_fpClose
       wp_tail wp_Close wp_Error wp_LError R jr r w dir γ Q
   | failed =>
     iintro %Φ ⟨#Harea, Hpk, Hrf⟩ HΦ
-    iapply (go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_failed Mr wp_syncIdleF wp_syncLent
+    iapply (go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofFailed Mr wp_syncIdleF wp_syncLent
       wp_syncLentE wp_fpClose wp_tail wp_Close wp_Error wp_LError R jr r w dir) $$ [Hpk Hrf]
     · iframe Hpk Harea Hrf
     inext
@@ -436,7 +436,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proof
     iexact H
   | opening s =>
     iintro %Φ ⟨#Harea, Hpk, Hoh, Hperm, Hdf⟩ HΦ
-    iapply (go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_opening Mr wp_syncIdle wp_fpClose wp_tail
+    iapply (go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofOpening Mr wp_syncIdle wp_fpClose wp_tail
       wp_Close wp_CloseNil wp_Error wp_LError R jr r w dir s) $$ [Hpk Hoh Hperm Hdf]
     · iframe Hpk Harea Hoh Hperm Hdf
     inext
@@ -445,7 +445,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proof
     iexact H
   | unnamed Rp qp tf i =>
     iintro %Φ ⟨#Harea, Hw, Hpw⟩ HΦ
-    iapply (go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_unnamed P Mr wp_syncC wp_fpClose wp_tail
+    iapply (go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofUnnamed P Mr wp_syncC wp_fpClose wp_tail
       wp_Close wp_Error wp_LError R jr r w dir Rp qp tf i) $$ [Hw Hpw]
     · iframe Harea Hw Hpw
     inext

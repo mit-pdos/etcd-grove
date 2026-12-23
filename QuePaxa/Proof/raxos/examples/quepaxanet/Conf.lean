@@ -64,7 +64,7 @@ local notation "kpkg" => pkg_id.raxos.examples.quepaxanet
 set_option goose.wp.extras true
 
 /-- `attemptMs(nc)`: some number. -/
-theorem wp_attemptMs (nc : w64) :
+theorem attemptMs.wp_proof (nc : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! raxos.examples.quepaxanet.attemptMs)) (Val #nc))
     {{ (d : w64), RET #d; True }} := by
@@ -74,19 +74,19 @@ theorem wp_attemptMs (nc : w64) :
   itrivial
 
 /-- `attempt(nc)`: some duration. -/
-theorem wp_attempt (nc : w64) :
+theorem attempt.wp_proof (nc : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! raxos.examples.quepaxanet.attempt)) (Val #nc))
     {{ (d : w64), RET #d; True }} := by
   wp_start
   wp_auto
-  wp_apply wp_attemptMs as %m -
+  wp_apply attemptMs.wp_proof as %m -
   iapply HΦ
   itrivial
 
 /-- `choose(ns)`, `1 ≤ ns ≤ 255`: a configuration of `ns` replicas (`okFor ns`; `rand.Intn` is
 arbitrary). -/
-theorem wp_choose (ns : Nat) (h1 : 1 ≤ ns) (h2 : ns ≤ 255) :
+theorem choose.wp_proof (ns : Nat) (h1 : 1 ≤ ns) (h2 : ns ≤ 255) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! raxos.examples.quepaxanet.choose)) (Val #(W64 ns)))
     {{ (c : QConf), RET #(goConf c); ⌜c.okFor ns⌝ }} := by
@@ -111,7 +111,7 @@ theorem wp_choose (ns : Nat) (h1 : 1 ≤ ns) (h2 : ns ≤ 255) :
   iapply HΦ; ipureintro; exact hc
 
 /-- `c.encode()`: the configuration's five bytes. -/
-theorem wp_encode (cp : Loc) (c : QConf) (hc : c.valid) :
+theorem Conf.encode.wp_proof (cp : Loc) (c : QConf) (hc : c.valid) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ cp ↦ goConf c }}
       (App (Val (cp @!! go.GoType.PointerType raxos.examples.quepaxanet.Conf.ty @!! go!"encode"))
         (Val #()))
@@ -140,7 +140,7 @@ theorem wp_encode (cp : Loc) (c : QConf) (hc : c.valid) :
   iapply HΦ; iframe
 
 /-- `c.String()`: some string. -/
-theorem wp_String (cp : Loc) (c : QConf) :
+theorem Conf.String.wp_proof (cp : Loc) (c : QConf) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ cp ↦ goConf c }}
       (App (Val (cp @!! go.GoType.PointerType raxos.examples.quepaxanet.Conf.ty @!! go!"String"))
         (Val #()))
@@ -159,7 +159,7 @@ theorem wp_String (cp : Loc) (c : QConf) :
 
 /-- `decode(b, N)` on a valid configuration's five bytes, `N` its number of replicas: the
 configuration, accepted. -/
-theorem wp_decode (c : QConf) (hc : c.valid) (b : GoSlice) :
+theorem decode.wp_proof (c : QConf) (hc : c.valid) (b : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ b ↦* encConf c }}
       (App (App (Val (@! raxos.examples.quepaxanet.decode)) (Val #b)) (Val #(W64 c.n)))
     {{ RET (PairV #(goConf c) #true); b ↦* encConf c }} := by

@@ -44,7 +44,7 @@ abbrev kd.core.FCVolumeSource.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.FCVolumeSource.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.FCVolumeSource), RET #(); i ↦{dq} v ∗ kd.core.FCVolumeSource.own v dq d ∗ o ↦ v' ∗ kd.core.FCVolumeSource.own v' (DFrac.own 1) d }}
 
-theorem kd.core.FCVolumeSource.wp_DeepCopyInto : kd.core.FCVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.FCVolumeSource.DeepCopyInto.wp_proof : kd.core.FCVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -141,7 +141,7 @@ abbrev kd.core.AzureDiskVolumeSource.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.AzureDiskVolumeSource.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.AzureDiskVolumeSource), RET #(); i ↦{dq} v ∗ kd.core.AzureDiskVolumeSource.own v dq d ∗ o ↦ v' ∗ kd.core.AzureDiskVolumeSource.own v' (DFrac.own 1) d }}
 
-theorem kd.core.AzureDiskVolumeSource.wp_DeepCopyInto : kd.core.AzureDiskVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.AzureDiskVolumeSource.DeepCopyInto.wp_proof : kd.core.AzureDiskVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -242,7 +242,7 @@ abbrev kd.core.ServiceAccountTokenProjection.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.ServiceAccountTokenProjection.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.ServiceAccountTokenProjection), RET #(); i ↦{dq} v ∗ kd.core.ServiceAccountTokenProjection.own v dq d ∗ o ↦ v' ∗ kd.core.ServiceAccountTokenProjection.own v' (DFrac.own 1) d }}
 
-theorem kd.core.ServiceAccountTokenProjection.wp_DeepCopyInto : kd.core.ServiceAccountTokenProjection.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.ServiceAccountTokenProjection.DeepCopyInto.wp_proof : kd.core.ServiceAccountTokenProjection.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -307,7 +307,7 @@ abbrev kd.meta.LabelSelectorRequirement.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.LabelSelectorRequirement.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.LabelSelectorRequirement), RET #(); i ↦{dq} v ∗ kd.meta.LabelSelectorRequirement.own v dq d ∗ o ↦ v' ∗ kd.meta.LabelSelectorRequirement.own v' (DFrac.own 1) d }}
 
-theorem kd.meta.LabelSelectorRequirement.wp_DeepCopyInto : kd.meta.LabelSelectorRequirement.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.meta.LabelSelectorRequirement.DeepCopyInto.wp_proof : kd.meta.LabelSelectorRequirement.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -361,7 +361,7 @@ abbrev kd.core.PodCertificateProjection.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.PodCertificateProjection.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.PodCertificateProjection), RET #(); i ↦{dq} v ∗ kd.core.PodCertificateProjection.own v dq d ∗ o ↦ v' ∗ kd.core.PodCertificateProjection.own v' (DFrac.own 1) d }}
 
-theorem kd.core.PodCertificateProjection.wp_DeepCopyInto : kd.core.PodCertificateProjection.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.PodCertificateProjection.DeepCopyInto.wp_proof : kd.core.PodCertificateProjection.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -464,7 +464,7 @@ abbrev kd.core.ScaleIOVolumeSource.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.ScaleIOVolumeSource.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.ScaleIOVolumeSource), RET #(); i ↦{dq} v ∗ kd.core.ScaleIOVolumeSource.own v dq d ∗ o ↦ v' ∗ kd.core.ScaleIOVolumeSource.own v' (DFrac.own 1) d }}
 
-theorem kd.core.ScaleIOVolumeSource.wp_DeepCopyInto : kd.core.ScaleIOVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.ScaleIOVolumeSource.DeepCopyInto.wp_proof : kd.core.ScaleIOVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -518,7 +518,7 @@ abbrev kd.core.StorageOSVolumeSource.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.StorageOSVolumeSource.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.StorageOSVolumeSource), RET #(); i ↦{dq} v ∗ kd.core.StorageOSVolumeSource.own v dq d ∗ o ↦ v' ∗ kd.core.StorageOSVolumeSource.own v' (DFrac.own 1) d }}
 
-theorem kd.core.StorageOSVolumeSource.wp_DeepCopyInto : kd.core.StorageOSVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.StorageOSVolumeSource.DeepCopyInto.wp_proof : kd.core.StorageOSVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -567,7 +567,7 @@ abbrev kd.core.CSIVolumeSource.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.CSIVolumeSource.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.CSIVolumeSource), RET #(); i ↦{dq} v ∗ kd.core.CSIVolumeSource.own v dq d ∗ o ↦ v' ∗ kd.core.CSIVolumeSource.own v' (DFrac.own 1) d }}
 
-theorem kd.core.CSIVolumeSource.wp_DeepCopyInto : kd.core.CSIVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.CSIVolumeSource.DeepCopyInto.wp_proof : kd.core.CSIVolumeSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -684,7 +684,7 @@ abbrev kd.core.VolumeResourceRequirements.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.VolumeResourceRequirements.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.VolumeResourceRequirements), RET #(); i ↦{dq} v ∗ kd.core.VolumeResourceRequirements.own v dq d ∗ o ↦ v' ∗ kd.core.VolumeResourceRequirements.own v' (DFrac.own 1) d }}
 
-theorem kd.core.VolumeResourceRequirements.wp_DeepCopyInto : kd.core.VolumeResourceRequirements.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.VolumeResourceRequirements.DeepCopyInto.wp_proof : kd.core.VolumeResourceRequirements.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -719,7 +719,7 @@ abbrev kd.core.TypedLocalObjectReference.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.TypedLocalObjectReference.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.TypedLocalObjectReference), RET #(); i ↦{dq} v ∗ kd.core.TypedLocalObjectReference.own v dq d ∗ o ↦ v' ∗ kd.core.TypedLocalObjectReference.own v' (DFrac.own 1) d }}
 
-theorem kd.core.TypedLocalObjectReference.wp_DeepCopyInto : kd.core.TypedLocalObjectReference.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.TypedLocalObjectReference.DeepCopyInto.wp_proof : kd.core.TypedLocalObjectReference.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -766,7 +766,7 @@ abbrev kd.core.TypedObjectReference.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.TypedObjectReference.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.TypedObjectReference), RET #(); i ↦{dq} v ∗ kd.core.TypedObjectReference.own v dq d ∗ o ↦ v' ∗ kd.core.TypedObjectReference.own v' (DFrac.own 1) d }}
 
-theorem kd.core.TypedObjectReference.wp_DeepCopyInto : kd.core.TypedObjectReference.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.TypedObjectReference.DeepCopyInto.wp_proof : kd.core.TypedObjectReference.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -831,7 +831,7 @@ abbrev kd.core.ConfigMapEnvSource.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.ConfigMapEnvSource.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.ConfigMapEnvSource), RET #(); i ↦{dq} v ∗ kd.core.ConfigMapEnvSource.own v dq d ∗ o ↦ v' ∗ kd.core.ConfigMapEnvSource.own v' (DFrac.own 1) d }}
 
-theorem kd.core.ConfigMapEnvSource.wp_DeepCopyInto : kd.core.ConfigMapEnvSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.ConfigMapEnvSource.DeepCopyInto.wp_proof : kd.core.ConfigMapEnvSource.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩

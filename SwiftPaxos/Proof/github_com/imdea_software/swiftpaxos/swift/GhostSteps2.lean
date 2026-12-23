@@ -7,7 +7,7 @@ swift/ghost.go): `ghostReport` (a replica's report, `fillNewLeaderAckN`'s end) a
 `ghostComputeSync` (the new leader's `MSync`, `handleNewLeaderAckNs`), in the style of
 GhostSteps.lean (E's): each builds its event's words (`sp.encP e`) and resolves them on the
 node's ghost; the caller's update (`swift.ghostUpd`) runs at the last word. (`ghostCmd`'s
-spec is E's `swift.wp_ghostCmd`.)
+spec is E's `swift.ghostCmd.wp_proof`.)
 -/
 module
 
@@ -70,7 +70,7 @@ theorem swift.encP_computeSync (b : Nat) (ids : List Nat) :
   simp [sp.encP, sp.listW]
 
 /-- `ghostComputeSync(b, msgs)`: the reports' replicas in `msgs`' order. -/
-theorem swift.wp_ghostComputeSync (γ : sp.Names) (k : Nat) (b : w32) (msl : GoSlice) (dq : DFrac)
+theorem swift.ghostComputeSync.wp_proof (γ : sp.Names) (k : Nat) (b : w32) (msl : GoSlice) (dq : DFrac)
     (ms : List GoInterface) (reps : List (Nat × sp.Report)) (Q : IProp netDistGF) :
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
       isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
@@ -204,7 +204,7 @@ theorem swift.encP_report (b : Nat) (R : sp.Report) :
 
 /-- `ghostReport(m)`: the report's ballot, `cballot`, then each entry's id, phase, command and
 dependencies (`sp.repEntryW`). -/
-theorem swift.wp_ghostReport (γ : sp.Names) (k : Nat) (p : Loc) (bl : w32) (a : Nat × sp.Report)
+theorem swift.ghostReport.wp_proof (γ : sp.Names) (k : Nat) (p : Loc) (bl : w32) (a : Nat × sp.Report)
     (Q : IProp netDistGF) :
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
       isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
@@ -286,7 +286,7 @@ theorem swift.wp_ghostReport (γ : sp.Names) (k : Nat) (p : Loc) (bl : w32) (a :
     try rw [ite_eq_left hb1]
     wp_apply wp_load_slice_index ids (sint.Z n) _ DFrac.discard (ofCmdId e.id) Hn.1 $$ [] as -
     · iframe Hids; ipureintro; rw [List.getElem?_map, He]; rfl
-    wp_apply swift.wp_ghostId $$ [Hs Hc] as %s3 ⟨Hs, Hc⟩
+    wp_apply swift.ghostId.wp_proof $$ [Hs Hc] as %s3 ⟨Hs, Hc⟩
     · iframe
     try wp_auto
     try rw [ite_eq_left hb2]
@@ -307,7 +307,7 @@ theorem swift.wp_ghostReport (γ : sp.Names) (k : Nat) (p : Loc) (bl : w32) (a :
     wp_apply wp_load_slice_index cm (sint.Z n) _ DFrac.discard c Hn.1 $$ [] as -
     · iframe Hcm; ipureintro; exact hcsd.1
     rw [hc]
-    wp_apply swift.wp_ghostCmd $$ [Hs Hc] as %s5 ⟨Hs, Hc, -⟩
+    wp_apply swift.ghostCmd.wp_proof $$ [Hs Hc] as %s5 ⟨Hs, Hc, -⟩
     · iframe; iexact Hvs
     try wp_auto
     try rw [ite_eq_left hb4]
@@ -315,7 +315,7 @@ theorem swift.wp_ghostReport (γ : sp.Names) (k : Nat) (p : Loc) (bl : w32) (a :
       with ⟨Hsde, -⟩
     iStructNamed Hsde
     try wp_auto
-    wp_apply swift.wp_ghostIds $$ [Hs Hc] as %s6 ⟨Hs, Hc, -⟩
+    wp_apply swift.ghostIds.wp_proof $$ [Hs Hc] as %s6 ⟨Hs, Hc, -⟩
     · iframe; iexact Hsd
     wp_for_post
     iframe

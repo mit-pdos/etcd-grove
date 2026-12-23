@@ -42,7 +42,7 @@ variable [binA : wire.BinaryVarintHyps GF]
 variable [strconvA : strconv.Assumptions] -- N-5
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
-/-- The triple of `H1/CoordSC.lean`'s `GryffCoordinator.ShortCircuit.wp_int`. -/
+/-- The triple of `H1/CoordSC.lean`'s `GryffCoordinator.ShortCircuit.wp_proofInt`. -/
 def GryffCoordinator.ShortCircuit.specInt : Prop :=
   ∀ (ρ : Repl2Names) (co : Loc) (ic : GoInterface) (k : Fin model.nR)
      (C : model.ValTag → List Out → IProp GF) (s s' : RState) (outs o : List Out)

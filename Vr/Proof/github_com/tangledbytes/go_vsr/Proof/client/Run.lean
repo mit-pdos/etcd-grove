@@ -80,7 +80,7 @@ theorem client.replyArgs_ok (rep : events.Reply) :
   iapply BigSepL.bigSepL_nil.2; itrivial
 
 include wp_TCP_Send wp_ToWriter in
-theorem client.Client.wp_broadcastRequest (cl : Loc) (v : client.Client) (γ : VsrGhost.Names)
+theorem client.Client.broadcastRequest.wp_proof (cl : Loc) (v : client.Client) (γ : VsrGhost.Names)
     (F : List w8 → Bool → w64 × w64) (jc : models_lab.jsoncodec.JsonCodec GF)
     (op : GoString) (mems : List ipv4port.IPv4Port) (hop : PlainStr op) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.client ∗
@@ -120,7 +120,7 @@ theorem client.Client.wp_broadcastRequest (cl : Loc) (v : client.Client) (γ : V
       · iexact Hmems
       ipureintro; exact Ha
     ihave Hoka := BigSepL.bigSepL_lookup Ha $$ Hok
-    wp_apply (client.Client.wp_sendRequest wp_TCP_Send wp_ToWriter cl v γ F jc op a hop) $$ [Hv Hsnd] as %err ⟨Hv, Hsnd, #Herr⟩
+    wp_apply (client.Client.sendRequest.wp_proof wp_TCP_Send wp_ToWriter cl v γ F jc op a hop) $$ [Hv Hsnd] as %err ⟨Hv, Hsnd, #Herr⟩
     · iframe; iframe #; ipureintro; exact hline
     cases err
     case nil =>
@@ -148,7 +148,7 @@ abbrev client.replyFact (γ : VsrGhost.Names) (rep : events.Reply) : IProp GF :=
     (uint.nat rep.ViewNum') rep.Result'))
 
 include wp_Logger_Debug in
-theorem client.Client.wp_onReply (cl : Loc) (γ : VsrGhost.Names) (c : Nat) (st : client.St)
+theorem client.Client.onReply.wp_proof (cl : Loc) (γ : VsrGhost.Names) (c : Nat) (st : client.St)
     (rep : events.Reply) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.client ∗
         client.isClient cl γ c st ∗ client.replyFact γ rep }}
@@ -363,7 +363,7 @@ theorem client.Client.Run.wp_proof
           have hline : (VsrWire.line (.request (uint.nat v.state'.RequestNumber')
               (uint.nat v.state'.ID') op)).length < 2 ^ 60 := by
             rw [Hv.1, Hv.2.1]; exact Hpl.2
-          wp_apply (client.Client.wp_broadcastRequest wp_TCP_Send wp_ToWriter cl v γ F jc x.Op' mems (hxop ▸ Hpl.1))
+          wp_apply (client.Client.broadcastRequest.wp_proof wp_TCP_Send wp_ToWriter cl v γ F jc x.Op' mems (hxop ▸ Hpl.1))
             $$ [Hv Hsnd] as %err ⟨Hv, Hsnd, #Herr⟩
           · iframe; iframe #
             rw [hxop]
@@ -459,7 +459,7 @@ theorem client.Client.Run.wp_proof
     iapply HΦ $$ Hcl
   · simp only [↓reduceIte]
     wp_auto
-    wp_apply (client.Client.wp_onReply wp_Logger_Debug cl γ c st rep) $$ [Hcl Hrep] as Hcl
+    wp_apply (client.Client.onReply.wp_proof wp_Logger_Debug cl γ c st rep) $$ [Hcl Hrep] as Hcl
     · iframe
     iapply HΦ $$ Hcl
 

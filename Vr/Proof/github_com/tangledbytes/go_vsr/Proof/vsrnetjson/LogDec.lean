@@ -3,7 +3,7 @@ The registered codec's decoder of a `log.Log` (`examples/vsrnet/json_gen.go`'s `
 `jdecMember_log_Log`, jsongen's): on the encoding of an entry with a plain operation and ids below
 `2^64` it stores the entry. Over the specs of `jsoncodec`'s decoding helpers
 (`Net/Spec/models_lab/jsoncodec/`), section hypotheses here, linked in `examples/vsrnet/Link.lean`.
-Ported from dsverify-lab's `examples/vr/proof/VsrProof/Proof/vsrnetjson/DecFlat.lean` (`wp_jdec_Log`,
+Ported from dsverify-lab's `examples/vr/proof/VsrProof/Proof/vsrnetjson/DecFlat.lean` (`jdec_log_Log.wp_proofJdecLog`,
 `wp_jdecMember_Log_*`; lab master 915f964).
 -/
 module
@@ -55,7 +55,7 @@ set_option goose.wp.extras true
 
 include wp_String in
 /-- `jdecMember_log_Log(b, i, "data", p, e)` on a plain string at `i`. -/
-theorem vsrnet.wp_jdecMember_Log_0 (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.jdecMember_log_Log.wp_proofJdecMemberLog0 (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.log.Log) (str rest : List w8) (hs : ∀ c ∈ str, JsonScan.okB c)
     (hb : bs.drop (uint.nat i) = 34#8 :: (str ++ 34#8 :: rest)) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -70,7 +70,7 @@ theorem vsrnet.wp_jdecMember_Log_0 (b : GoSlice) (dq : DFrac) (bs : List w8) (i 
 
 include wp_QuotedUint in
 /-- `jdecMember_log_Log(b, i, "client_id", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_Log_1 (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.jdecMember_log_Log.wp_proofJdecMemberLog1 (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.log.Log) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -85,7 +85,7 @@ theorem vsrnet.wp_jdecMember_Log_1 (b : GoSlice) (dq : DFrac) (bs : List w8) (i 
 
 include wp_QuotedUint in
 /-- `jdecMember_log_Log(b, i, "request_id", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_Log_2 (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.jdecMember_log_Log.wp_proofJdecMemberLog2 (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.log.Log) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -100,7 +100,7 @@ theorem vsrnet.wp_jdecMember_Log_2 (b : GoSlice) (dq : DFrac) (bs : List w8) (i 
 
 include wp_At wp_Empty wp_Member wp_Next wp_String wp_QuotedUint in
 /-- `jdec_log_Log(b, i, p, e)` on the encoding at `i`. -/
-theorem vsrnet.wp_jdec_Log (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
+theorem vsrnet.jdec_log_Log.wp_proofJdecLog (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
     (r : pkg.log.Log) (op : List w8) (cid : Nat) (req : Nat) (rest : List w8)
     (h_op : PlainStr op) (h_cid : cid < 2 ^ 64) (h_req : req < 2 ^ 64)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.logJV ⟨op, cid, req⟩) ++ rest) :
@@ -170,7 +170,7 @@ theorem vsrnet.wp_jdec_Log (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"data").length + 3 : Nat) : Int))) =
         34#8 :: (op ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb2, ← hV0]; simp
-    wp_apply (vsrnet.wp_jdecMember_Log_0 wp_String b dq bs _ p e _ op _ hpl_op hv) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.jdecMember_log_Log.wp_proofJdecMemberLog0 wp_String b dq bs _ p e _ op _ hpl_op hv) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"data").length + 3 : Nat) : Int)) +
         1 + op.length + 1 : Nat) : Int)) = uint.nat i + 1 + 7 + V0.length := by
@@ -192,7 +192,7 @@ theorem vsrnet.wp_jdec_Log (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"client_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN cid ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb5, ← hV1]; simp
-    wp_apply (vsrnet.wp_jdecMember_Log_1 wp_QuotedUint b dq bs _ p e _ cid _ hv h_cid) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.jdecMember_log_Log.wp_proofJdecMemberLog1 wp_QuotedUint b dq bs _ p e _ cid _ hv h_cid) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"client_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN cid).length + 2 : Nat) : Int)) = uint.nat i + 1 + 7 + V0.length + 1 + 12 + V1.length := by
@@ -214,7 +214,7 @@ theorem vsrnet.wp_jdec_Log (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"request_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN req ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb8, ← hV2]; simp
-    wp_apply (vsrnet.wp_jdecMember_Log_2 wp_QuotedUint b dq bs _ p e _ req _ hv h_req) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.jdecMember_log_Log.wp_proofJdecMemberLog2 wp_QuotedUint b dq bs _ p e _ req _ hv h_req) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"request_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN req).length + 2 : Nat) : Int)) = uint.nat i + 1 + 7 + V0.length + 1 + 12 + V1.length + 1 + 13 + V2.length := by

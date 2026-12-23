@@ -52,7 +52,7 @@ instance repliesRep_persistent (xs : List RecorderResponse) (sts : List RecSt) :
 
 set_option maxHeartbeats 2000000 in
 /-- `isGreaterThan(ele1, ele2, set)` for `set` "F" or "M". -/
-theorem wp_isGreaterThan (p : Loc) (isF : Bool) (x : RecorderResponse) (l : Loc) (v1 v2 : pure.Val) :
+theorem Proposer.isGreaterThan.wp_proof (p : Loc) (isF : Bool) (x : RecorderResponse) (l : Loc) (v1 v2 : pure.Val) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         rpRep (if isF then x.F' else x.M') v1 ∗ rpRep l v2 }}
       (App (App (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"isGreaterThan"))
@@ -79,18 +79,18 @@ theorem wp_isGreaterThan_F (p : Loc) (x : RecorderResponse) (l : Loc) (v1 v2 : p
       (App (App (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"isGreaterThan"))
         (Val #x)) (Val #l)) (Val #(go!"F")))
     {{ (b : Bool), RET #b; ⌜b = decide (v2.tagLt v1)⌝ }} :=
-  wp_isGreaterThan p true x l v1 v2
+  Proposer.isGreaterThan.wp_proof p true x l v1 v2
 
 theorem wp_isGreaterThan_M (p : Loc) (x : RecorderResponse) (l : Loc) (v1 v2 : pure.Val) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ rpRep x.M' v1 ∗ rpRep l v2 }}
       (App (App (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"isGreaterThan"))
         (Val #x)) (Val #l)) (Val #(go!"M")))
     {{ (b : Bool), RET #b; ⌜b = decide (v2.tagLt v1)⌝ }} :=
-  wp_isGreaterThan p false x l v1 v2
+  Proposer.isGreaterThan.wp_proof p false x l v1 v2
 
 set_option maxHeartbeats 2000000 in
 /-- `getMaxFromResponses(array, set)` for `set` "F" or "M". -/
-theorem wp_getMaxFromResponses (γ : QNames) (isF : Bool) (p : Loc) (sl : GoSlice)
+theorem Proposer.getMaxFromResponses.wp_proof (γ : QNames) (isF : Bool) (p : Loc) (sl : GoSlice)
     (xs : List RecorderResponse) (sts : List RecSt) (hne : sts ≠ []) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sl ↦*□ xs ∗ repliesRep xs sts }}
       (App (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"getMaxFromResponses"))
@@ -315,7 +315,7 @@ theorem wp_getMaxFromResponses_F (γ : QNames) (p : Loc) (sl : GoSlice)
         (Val #sl)) (Val #(go!"F")))
     {{ (pr : ProposerMessage_Proposal), RET #pr;
         ⌜pr.ClientBatches' = slice.nil⌝ ∗ propRep γ pr (maxOf RecSt.F sts) }} := by
-  exact wp_getMaxFromResponses γ true p sl xs sts hne
+  exact Proposer.getMaxFromResponses.wp_proof γ true p sl xs sts hne
 
 /-- `getMaxFromResponses(array, "M")`. -/
 theorem wp_getMaxFromResponses_M (γ : QNames) (p : Loc) (sl : GoSlice)
@@ -325,10 +325,10 @@ theorem wp_getMaxFromResponses_M (γ : QNames) (p : Loc) (sl : GoSlice)
         (Val #sl)) (Val #(go!"M")))
     {{ (pr : ProposerMessage_Proposal), RET #pr;
         ⌜pr.ClientBatches' = slice.nil⌝ ∗ propRep γ pr (maxOf RecSt.M sts) }} := by
-  exact wp_getMaxFromResponses γ false p sl xs sts hne
+  exact Proposer.getMaxFromResponses.wp_proof γ false p sl xs sts hne
 
 /-- `isEqualProposal(p1, p2)`: equal tags if true. -/
-theorem wp_isEqualProposal (γ : QNames) (p : Loc) (x1 x2 : ProposerMessage_Proposal)
+theorem Proposer.isEqualProposal.wp_proof (γ : QNames) (p : Loc) (x1 x2 : ProposerMessage_Proposal)
     (v1 v2 : pure.Val) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ propRep γ x1 v1 ∗ propRep γ x2 v2 ∗
         ⌜x2.ClientBatches' = slice.nil⌝ }}

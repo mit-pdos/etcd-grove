@@ -230,7 +230,7 @@ macro "dec_done" : tactic => `(tactic| (
   wp_auto))
 
 /-- `rpcPutU64(b, x)`: `b` with `x`'s 8 bytes (little-endian) appended. -/
-theorem wp_rpcPutU64 (b : GoSlice) (bs : List w8) (x : w64) :
+theorem gryffnet.rpcPutU64.wp_proof (b : GoSlice) (bs : List w8) (x : w64) :
     {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
       (App (App (Val (@! examples.gryffnet.rpcPutU64)) (Val #b)) (Val #x))
     {{ (b' : GoSlice), RET #b'; b' ↦* (bs ++ u64Le x) ∗ ownSliceCap w8 b' (DFrac.own 1) }} := by
@@ -251,12 +251,12 @@ abbrev encFn (f : GoString) (v : val) (e : List w8) (R : IProp GF) : Prop :=
       (App (App (Val (@! f)) (Val #b)) (Val v))
     {{ (b' : GoSlice), RET #b'; b' ↦* (bs ++ e) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ R }}
 
-theorem wp_rpcEnc_t12 (s : GoString) : encFn (GF := GF) examples.gryffnet.rpcEnc_t12 #s (encStr s) iprop(True) := by
+theorem gryffnet.rpcEnc_t12.wp_proof (s : GoString) : encFn (GF := GF) examples.gryffnet.rpcEnc_t12 #s (encStr s) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
   wp_apply wp_string_len s as %Hlen
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply gryffnet.rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   wp_apply wp_string_to_bytes s as %sl ⟨Hsl, -⟩
   wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl] as %b2 ⟨Hb, Hcap, -⟩
   iapply HΦ
@@ -265,24 +265,24 @@ theorem wp_rpcEnc_t12 (s : GoString) : encFn (GF := GF) examples.gryffnet.rpcEnc
   iframe
 
 
-theorem wp_rpcEnc_t2 (x : w64) : encFn (GF := GF) examples.gryffnet.rpcEnc_t2 #x (encU64 x) iprop(True) := by
+theorem gryffnet.rpcEnc_t2.wp_proof (x : w64) : encFn (GF := GF) examples.gryffnet.rpcEnc_t2 #x (encU64 x) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply gryffnet.rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   iapply HΦ
   iframe
 
-theorem wp_rpcEnc_t64 (x : w8) :
+theorem gryffnet.rpcEnc_t64.wp_proof (x : w8) :
     encFn (GF := GF) examples.gryffnet.rpcEnc_t64 #x (u64Le (W64 (uint.Z x))) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply gryffnet.rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   iapply HΦ
   iframe
 
-theorem wp_rpcEnc_t13 (x : Bool) : encFn (GF := GF) examples.gryffnet.rpcEnc_t13 #x (encBool x) iprop(True) := by
+theorem gryffnet.rpcEnc_t13.wp_proof (x : Bool) : encFn (GF := GF) examples.gryffnet.rpcEnc_t13 #x (encBool x) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
@@ -306,7 +306,7 @@ theorem wp_rpcEnc_t13 (x : Bool) : encFn (GF := GF) examples.gryffnet.rpcEnc_t13
     iapply HΦ
     iframe
 
-theorem wp_rpcSent_t12 (s : GoString) :
+theorem gryffnet.rpcSent_t12.wp_proof (s : GoString) :
     {{ (True : IProp GF) }} (App (Val (@! examples.gryffnet.rpcSent_t12)) (Val #s))
     {{ RET #(decide (s ≠ [])); True }} := by
   wp_start
@@ -315,7 +315,7 @@ theorem wp_rpcSent_t12 (s : GoString) :
   iapply HΦ
   ipureintro; trivial
 
-theorem wp_rpcSent_t2 (x : w64) :
+theorem gryffnet.rpcSent_t2.wp_proof (x : w64) :
     {{ (True : IProp GF) }} (App (Val (@! examples.gryffnet.rpcSent_t2)) (Val #x))
     {{ RET #(decide (x ≠ W64 0)); True }} := by
   wp_start
@@ -324,7 +324,7 @@ theorem wp_rpcSent_t2 (x : w64) :
   iapply HΦ
   ipureintro; trivial
 
-theorem wp_rpcSent_t13 (x : Bool) :
+theorem gryffnet.rpcSent_t13.wp_proof (x : Bool) :
     {{ (True : IProp GF) }} (App (Val (@! examples.gryffnet.rpcSent_t13)) (Val #x))
     {{ RET #x; True }} := by
   wp_start
@@ -332,7 +332,7 @@ theorem wp_rpcSent_t13 (x : Bool) :
   iapply HΦ
   ipureintro; trivial
 
-theorem wp_rpcSent_t64 (x : w8) :
+theorem gryffnet.rpcSent_t64.wp_proof (x : w8) :
     {{ (True : IProp GF) }} (App (Val (@! examples.gryffnet.rpcSent_t64)) (Val #x))
     {{ RET #(decide (x ≠ W8 0)); True }} := by
   wp_start
@@ -341,7 +341,7 @@ theorem wp_rpcSent_t64 (x : w8) :
   iapply HΦ
   ipureintro; trivial
 
-theorem wp_rpcSent_t11 (sl : GoSlice) (dq : DFrac) (x : List GoString) :
+theorem gryffnet.rpcSent_t11.wp_proof (sl : GoSlice) (dq : DFrac) (x : List GoString) :
     {{ (sl ↦*{dq} x : IProp GF) }} (App (Val (@! examples.gryffnet.rpcSent_t11)) (Val #sl))
     {{ RET #(decide (x ≠ [])); sl ↦*{dq} x }} := by
   wp_start as Hsl
@@ -359,13 +359,13 @@ theorem wp_rpcSent_t11 (sl : GoSlice) (dq : DFrac) (x : List GoString) :
   rw [h]
   iapply HΦ $$ Hsl
 
-theorem wp_rpcEnc_t11 (sl : GoSlice) (dq : DFrac) (x : List GoString) :
+theorem gryffnet.rpcEnc_t11.wp_proof (sl : GoSlice) (dq : DFrac) (x : List GoString) :
     encFn (GF := GF) examples.gryffnet.rpcEnc_t11 #sl (encStrs x) iprop(sl ↦*{dq} x) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, Hsl⟩
   ihave %Hl := ownSlice_len _ _ _ $$ Hsl
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply gryffnet.rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   have hlen : sl.len = W64 x.length := by rw [Hl.1]; word
   ihave HI : (∃ (i : w64) (bb : GoSlice) (y : GoString),
       "i" ∷ i_ptr ↦ i ∗ "b" ∷ b_ptr ↦ bb ∗ "x" ∷ x_ptr ↦ y ∗
@@ -386,7 +386,7 @@ theorem wp_rpcEnc_t11 (sl : GoSlice) (dq : DFrac) (x : List GoString) :
     rw [ite_eq_left ⟨Hi.1, hi⟩]
     wp_apply wp_load_slice_index sl (sint.Z i) x dq e Hi.1 $$ [Hsl] with Hsl
     · iframe; ipureintro; exact He_lookup
-    wp_apply wp_rpcEnc_t12 e _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩
+    wp_apply gryffnet.rpcEnc_t12.wp_proof e _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩
     wp_for_post
     iframe
     iexists i + W64 1, b2, e
@@ -408,7 +408,7 @@ theorem wp_rpcEnc_t11 (sl : GoSlice) (dq : DFrac) (x : List GoString) :
     iexact Hb
 
 
-theorem wp_rpcEnc_t15 (addr : GoString) (port : w64) :
+theorem gryffnet.rpcEnc_t15.wp_proof (addr : GoString) (port : w64) :
     encFn (GF := GF) examples.gryffnet.rpcEnc_t15 #(src.masterproto.RegisterArgs.mk addr port)
       (strct [fStr addr, fU64 port]) iprop(True) := by
   intro b bs
@@ -421,7 +421,7 @@ theorem wp_rpcEnc_t15 (addr : GoString) (port : w64) :
   wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t12 addr
+    wp_apply gryffnet.rpcSent_t12.wp_proof addr
     by_cases haddr : addr = [] <;> simp only [haddr, ne_eq, not_true_eq_false, not_false_eq_true, _root_.decide_false, _root_.decide_true]
     )
   all_goals (
@@ -432,11 +432,11 @@ theorem wp_rpcEnc_t15 (addr : GoString) (port : w64) :
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t12 addr _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
+    (try (wp_apply gryffnet.rpcEnc_t12.wp_proof addr _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
     )
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t2 port
+    wp_apply gryffnet.rpcSent_t2.wp_proof port
     by_cases hport : port = W64 0 <;> simp only [hport, ne_eq, not_true_eq_false, not_false_eq_true, _root_.decide_false, _root_.decide_true]
     )
   all_goals (
@@ -447,13 +447,13 @@ theorem wp_rpcEnc_t15 (addr : GoString) (port : w64) :
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t2 port _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
+    (try (wp_apply gryffnet.rpcEnc_t2.wp_proof port _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
     )
   all_goals (
     (try wp_auto)
     enc_close)
 
-theorem wp_rpcEnc_t17 (id : w64) (nl : GoSlice) (dqs : DFrac) (nodes : List GoString) (ready : Bool) :
+theorem gryffnet.rpcEnc_t17.wp_proof (id : w64) (nl : GoSlice) (dqs : DFrac) (nodes : List GoString) (ready : Bool) :
     encFn (GF := GF) examples.gryffnet.rpcEnc_t17 #(src.masterproto.RegisterReply.mk id nl ready)
       (strct [fU64 id, fStrs nodes, fBool ready]) iprop(nl ↦*{dqs} nodes) := by
   intro b bs
@@ -466,7 +466,7 @@ theorem wp_rpcEnc_t17 (id : w64) (nl : GoSlice) (dqs : DFrac) (nodes : List GoSt
   wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t2 id
+    wp_apply gryffnet.rpcSent_t2.wp_proof id
     by_cases hid : id = W64 0 <;> simp only [hid, ne_eq, not_true_eq_false, not_false_eq_true, _root_.decide_false, _root_.decide_true]
     )
   all_goals (
@@ -477,11 +477,11 @@ theorem wp_rpcEnc_t17 (id : w64) (nl : GoSlice) (dqs : DFrac) (nodes : List GoSt
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t2 id _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
+    (try (wp_apply gryffnet.rpcEnc_t2.wp_proof id _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
     )
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t11 nl dqs nodes $$ [$Hsl] as Hsl
+    wp_apply gryffnet.rpcSent_t11.wp_proof nl dqs nodes $$ [$Hsl] as Hsl
     by_cases hnodes : nodes = [] <;> simp only [hnodes, ne_eq, not_true_eq_false, not_false_eq_true, _root_.decide_false, _root_.decide_true]
     )
   all_goals (
@@ -492,11 +492,11 @@ theorem wp_rpcEnc_t17 (id : w64) (nl : GoSlice) (dqs : DFrac) (nodes : List GoSt
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t11 nl dqs nodes _ _ $$ [$Hb $Hcap $Hsl] as %b2 ⟨Hb, Hcap, Hsl⟩))
+    (try (wp_apply gryffnet.rpcEnc_t11.wp_proof nl dqs nodes _ _ $$ [$Hb $Hcap $Hsl] as %b2 ⟨Hb, Hcap, Hsl⟩))
     )
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t13 ready
+    wp_apply gryffnet.rpcSent_t13.wp_proof ready
     cases hready : ready
     )
   all_goals (
@@ -507,13 +507,13 @@ theorem wp_rpcEnc_t17 (id : w64) (nl : GoSlice) (dqs : DFrac) (nodes : List GoSt
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t13 _ _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
+    (try (wp_apply gryffnet.rpcEnc_t13.wp_proof _ _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
     )
   all_goals (
     (try wp_auto)
     enc_close)
 
-theorem wp_rpcEnc_t63 (a : w8) :
+theorem gryffnet.rpcEnc_t63.wp_proof (a : w8) :
     encFn (GF := GF) examples.gryffnet.rpcEnc_t63 #(src.genericsmrproto.PingArgs.mk a)
       (strct [fU8 a]) iprop(True) := by
   intro b bs
@@ -526,7 +526,7 @@ theorem wp_rpcEnc_t63 (a : w8) :
   wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t64 a
+    wp_apply gryffnet.rpcSent_t64.wp_proof a
     by_cases ha : a = W8 0 <;> simp only [ha, ne_eq, not_true_eq_false, not_false_eq_true, _root_.decide_false, _root_.decide_true]
     )
   all_goals (
@@ -537,13 +537,13 @@ theorem wp_rpcEnc_t63 (a : w8) :
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t64 a _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
+    (try (wp_apply gryffnet.rpcEnc_t64.wp_proof a _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩))
     )
   all_goals (
     (try wp_auto)
     enc_close)
 
-theorem wp_rpcEnc_t59 :
+theorem gryffnet.rpcEnc_t59.wp_proof :
     encFn (GF := GF) examples.gryffnet.rpcEnc_t59 #(src.genericsmrproto.BeTheLeaderArgs.mk)
       (strct []) iprop(True) := by
   intro b bs
@@ -558,7 +558,7 @@ theorem wp_rpcEnc_t59 :
     (try wp_auto)
     enc_close)
 
-theorem wp_rpcEnc_t61 :
+theorem gryffnet.rpcEnc_t61.wp_proof :
     encFn (GF := GF) examples.gryffnet.rpcEnc_t61 #(src.genericsmrproto.BeTheLeaderReply.mk)
       (strct []) iprop(True) := by
   intro b bs
@@ -573,7 +573,7 @@ theorem wp_rpcEnc_t61 :
     (try wp_auto)
     enc_close)
 
-theorem wp_rpcEnc_t66 :
+theorem gryffnet.rpcEnc_t66.wp_proof :
     encFn (GF := GF) examples.gryffnet.rpcEnc_t66 #(src.genericsmrproto.PingReply.mk)
       (strct []) iprop(True) := by
   intro b bs
@@ -589,7 +589,7 @@ theorem wp_rpcEnc_t66 :
     enc_close)
 
 /-- `rpcPutTag(tag)`: a new slice, the string `tag`'s encoding. -/
-theorem wp_rpcPutTag (tag : GoString) :
+theorem gryffnet.rpcPutTag.wp_proof (tag : GoString) :
     {{ (True : IProp GF) }} (App (Val (@! examples.gryffnet.rpcPutTag)) (Val #tag))
     {{ (b : GoSlice), RET #b; b ↦* encStr tag ∗ ownSliceCap w8 b (DFrac.own 1) }} := by
   wp_start
@@ -597,14 +597,14 @@ theorem wp_rpcPutTag (tag : GoString) :
   wp_apply wp_string_len tag as %Hlen
   ihave Hn := ownSlice_nil (V := w8) (DFrac.own 1)
   ihave Hnc := ownSliceCap_nil (V := w8)
-  wp_apply wp_rpcPutU64 $$ [$Hn $Hnc] as %b1 ⟨Hb, Hcap⟩
+  wp_apply gryffnet.rpcPutU64.wp_proof $$ [$Hn $Hnc] as %b1 ⟨Hb, Hcap⟩
   wp_apply wp_string_to_bytes tag as %sl ⟨Hsl, -⟩
   wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl] as %b2 ⟨Hb, Hcap, -⟩
   iapply HΦ
   unfold encStr
   iframe
 
-theorem enc_RegisterArgs : enc_RegisterArgs.spec (GF := GF) := by
+theorem gryffnet.rpcEncode.wp_proofRegisterArgs : enc_RegisterArgs.spec (GF := GF) := by
   intro p dq addr port Ψ
   iintro ⟨Hp, HΨ⟩
   unfold gryffCodec
@@ -615,15 +615,15 @@ theorem enc_RegisterArgs : enc_RegisterArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply gryffnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t15 addr port _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply gryffnet.rpcEnc_t15.wp_proof addr port _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encRegArgs, tagged] at HΨ
   iapply HΨ $$ Hp
 
-theorem enc_PingArgs : enc_PingArgs.spec (GF := GF) := by
+theorem gryffnet.rpcEncode.wp_proofPingArgs : enc_PingArgs.spec (GF := GF) := by
   intro p dq a Ψ
   iintro ⟨Hp, HΨ⟩
   unfold gryffCodec
@@ -634,15 +634,15 @@ theorem enc_PingArgs : enc_PingArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply gryffnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t63 a _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply gryffnet.rpcEnc_t63.wp_proof a _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encPingArgs, tagged] at HΨ
   iapply HΨ $$ Hp
 
-theorem enc_BTLArgs : enc_BTLArgs.spec (GF := GF) := by
+theorem gryffnet.rpcEncode.wp_proofBTLArgs : enc_BTLArgs.spec (GF := GF) := by
   intro p dq Ψ
   iintro ⟨Hp, HΨ⟩
   unfold gryffCodec
@@ -653,15 +653,15 @@ theorem enc_BTLArgs : enc_BTLArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply gryffnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t59  _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply gryffnet.rpcEnc_t59.wp_proof  _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encBTLArgs, tagged] at HΨ
   iapply HΨ $$ Hp
 
-theorem enc_RegisterReply : enc_RegisterReply.spec (GF := GF) := by
+theorem gryffnet.rpcEncode.wp_proofRegisterReply : enc_RegisterReply.spec (GF := GF) := by
   intro p dq id nl dqs nodes ready Ψ
   iintro ⟨Hp, Hsl, HΨ⟩
   unfold gryffCodec
@@ -672,15 +672,15 @@ theorem enc_RegisterReply : enc_RegisterReply.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply gryffnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t17 id nl dqs nodes ready _ _ $$ [$Hb $Hcap $Hsl] as %b' ⟨Hb, Hcap, Hsl⟩
+  wp_apply gryffnet.rpcEnc_t17.wp_proof id nl dqs nodes ready _ _ $$ [$Hb $Hcap $Hsl] as %b' ⟨Hb, Hcap, Hsl⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encRegReply, tagged] at HΨ
   iapply HΨ $$ Hp Hsl
 
-theorem enc_PingReply : enc_PingReply.spec (GF := GF) := by
+theorem gryffnet.rpcEncode.wp_proofPingReply : enc_PingReply.spec (GF := GF) := by
   intro p dq Ψ
   iintro ⟨Hp, HΨ⟩
   unfold gryffCodec
@@ -691,15 +691,15 @@ theorem enc_PingReply : enc_PingReply.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply gryffnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t66  _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply gryffnet.rpcEnc_t66.wp_proof  _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encPingReply, tagged] at HΨ
   iapply HΨ $$ Hp
 
-theorem enc_BTLReply : enc_BTLReply.spec (GF := GF) := by
+theorem gryffnet.rpcEncode.wp_proofBTLReply : enc_BTLReply.spec (GF := GF) := by
   intro p dq Ψ
   iintro ⟨Hp, HΨ⟩
   unfold gryffCodec
@@ -710,9 +710,9 @@ theorem enc_BTLReply : enc_BTLReply.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply gryffnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t61  _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply gryffnet.rpcEnc_t61.wp_proof  _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encBTLReply, tagged] at HΨ
@@ -779,7 +779,7 @@ theorem ownSlice_suffix (k : w64) (s : GoSlice) (dq : DFrac) (vs : List w8)
   rw [h0]
   iframe
 
-theorem wp_rpcGetU64 (b : GoSlice) (bs : List w8) (dq : DFrac) (Φ : val → IProp GF) :
+theorem gryffnet.rpcGetU64.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗
     ▷ (∀ (x : w64) (r : GoSlice) (ok : Bool),
         (match getU64 bs with
@@ -828,7 +828,7 @@ theorem wp_rpcGetU64 (b : GoSlice) (bs : List w8) (dq : DFrac) (Φ : val → IPr
     iframe
     ipureintro; simp
 
-theorem wp_rpcGetTag (b : GoSlice) (bs : List w8) (dq : DFrac) (Φ : val → IProp GF) :
+theorem gryffnet.rpcGetTag.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗
     ▷ (∀ (t : GoString) (r : GoSlice) (ok : Bool),
         (match getTag bs with
@@ -840,7 +840,7 @@ theorem wp_rpcGetTag (b : GoSlice) (bs : List w8) (dq : DFrac) (Φ : val → IPr
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply gryffnet.rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   unfold getTag
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
@@ -890,7 +890,7 @@ theorem wp_rpcGetTag (b : GoSlice) (bs : List w8) (dq : DFrac) (Φ : val → IPr
       · ipureintro; rfl
       iapply Hback $$ Hr
 
-theorem wp_rpcDec_t12 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (s0 : GoString)
+theorem gryffnet.rpcDec_t12.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (s0 : GoString)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ s0 -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -903,7 +903,7 @@ theorem wp_rpcDec_t12 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (s0 : 
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply gryffnet.rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   unfold getTag
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
@@ -961,7 +961,7 @@ def decBool (bs : List w8) : Option (Bool × List w8) :=
   | [] => none
   | c :: r => if 1 < uint.Z c then none else some (decide (c = W8 1), r)
 
-theorem wp_rpcDec_t13 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (v0 : Bool)
+theorem gryffnet.rpcDec_t13.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (v0 : Bool)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ v0 -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -1029,7 +1029,7 @@ def decFld {α : Type} (d : List w8 → Option (α × List w8)) (v0 : α) (bs : 
   | [] => none
   | c :: r => if 1 < uint.Z c then none else if c = W8 1 then d r else some (v0, r)
 
-theorem wp_rpcDec_t59 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
+theorem gryffnet.rpcDec_t59.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -1079,7 +1079,7 @@ theorem wp_rpcDec_t59 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
       simp only [decHdr, if_neg hc]
       iframe
 
-theorem wp_rpcDec_t61 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
+theorem gryffnet.rpcDec_t61.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -1129,7 +1129,7 @@ theorem wp_rpcDec_t61 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
       simp only [decHdr, if_neg hc]
       iframe
 
-theorem wp_rpcDec_t66 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
+theorem gryffnet.rpcDec_t66.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -1238,7 +1238,7 @@ theorem getTag_tagged (t body : List w8) (ht : t.length < 2 ^ 64) :
     getTag (tagged t body) = some (t, body) := by
   unfold tagged; exact getTag_encStr t body ht
 
-theorem dec_PingReply : dec_PingReply.spec (GF := GF) := by
+theorem gryffnet.rpcDecode.wp_proofPingReply : dec_PingReply.spec (GF := GF) := by
   intro p Ψ
   iintro ⟨Hp, HΨ⟩
   unfold gryffCodec
@@ -1247,7 +1247,7 @@ theorem dec_PingReply : dec_PingReply.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply gryffnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   have hg := getTag_tagged go!"gryff/src/genericsmrproto.PingReply" (strct []) (by decide)
   simp only [encPingReply, hg]
@@ -1256,7 +1256,7 @@ theorem dec_PingReply : dec_PingReply.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t66 r _ dq p $$ Hr
+  wp_apply gryffnet.rpcDec_t66.wp_proof r _ dq p $$ Hr
   iintro %r2 %ok2 H2
   have hd : decHdr (strct []) = some [] := rfl
   simp only [hd]
@@ -1273,7 +1273,7 @@ theorem dec_PingReply : dec_PingReply.spec (GF := GF) := by
   simp only [ite_true]
   ipureintro; trivial
 
-theorem dec_BTLReply : dec_BTLReply.spec (GF := GF) := by
+theorem gryffnet.rpcDecode.wp_proofBTLReply : dec_BTLReply.spec (GF := GF) := by
   intro p Ψ
   iintro ⟨Hp, HΨ⟩
   unfold gryffCodec
@@ -1282,7 +1282,7 @@ theorem dec_BTLReply : dec_BTLReply.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply gryffnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   have hg := getTag_tagged go!"gryff/src/genericsmrproto.BeTheLeaderReply" (strct []) (by decide)
   simp only [encBTLReply, hg]
@@ -1291,7 +1291,7 @@ theorem dec_BTLReply : dec_BTLReply.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t61 r _ dq p $$ Hr
+  wp_apply gryffnet.rpcDec_t61.wp_proof r _ dq p $$ Hr
   iintro %r2 %ok2 H2
   have hd : decHdr (strct []) = some [] := rfl
   simp only [hd]
@@ -1308,7 +1308,7 @@ theorem dec_BTLReply : dec_BTLReply.spec (GF := GF) := by
   simp only [ite_true]
   ipureintro; trivial
 
-theorem decA_BTLArgs : decA_BTLArgs.spec (GF := GF) := by
+theorem gryffnet.rpcDecode.wp_proofABTLArgs : decA_BTLArgs.spec (GF := GF) := by
   intro p Ψ
   iintro ⟨Hp, HΨ⟩
   unfold gryffCodec
@@ -1317,7 +1317,7 @@ theorem decA_BTLArgs : decA_BTLArgs.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply gryffnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   have hg := getTag_tagged go!"gryff/src/genericsmrproto.BeTheLeaderArgs" (strct []) (by decide)
   simp only [encBTLArgs, hg]
@@ -1326,7 +1326,7 @@ theorem decA_BTLArgs : decA_BTLArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t59 r _ dq p $$ Hr
+  wp_apply gryffnet.rpcDec_t59.wp_proof r _ dq p $$ Hr
   iintro %r2 %ok2 H2
   have hd : decHdr (strct []) = some [] := rfl
   simp only [hd]
@@ -1344,7 +1344,7 @@ theorem decA_BTLArgs : decA_BTLArgs.spec (GF := GF) := by
   ipureintro; trivial
 
 
-theorem wp_rpcDec_t2 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (v0 : w64)
+theorem gryffnet.rpcDec_t2.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (v0 : w64)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ v0 -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -1357,7 +1357,7 @@ theorem wp_rpcDec_t2 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (v0 : w
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply gryffnet.rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
   · simp only [hg]
@@ -1390,7 +1390,7 @@ def decU8 (bs : List w8) : Option (w8 × List w8) :=
   | none => none
   | some (x, r) => if uint.Z x < 256 then some (W8 (uint.Z x), r) else none
 
-theorem wp_rpcDec_t64 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (v0 : w8)
+theorem gryffnet.rpcDec_t64.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (v0 : w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ v0 -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -1403,7 +1403,7 @@ theorem wp_rpcDec_t64 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (v0 : 
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply gryffnet.rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   unfold decU8
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
@@ -1451,7 +1451,7 @@ def decStrs (bs : List w8) : Option (List GoString × List w8) :=
   | none => none
   | some (n, r) => if uint.nat n ≤ r.length then decStrsGo (uint.nat n) [] r else none
 
-theorem wp_rpcDec_t11 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
+theorem gryffnet.rpcDec_t11.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ slice.nil -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -1465,7 +1465,7 @@ theorem wp_rpcDec_t11 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply gryffnet.rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   unfold decStrs
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
@@ -1551,7 +1551,7 @@ theorem wp_rpcDec_t11 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
           rw [show (sint.Z i).toNat = acc.length by word, hk]
           simp
         icases ownSlice_elem_acc (sint.Z i) (go!"" : GoString) sl _ _ (by word) hlk $$ Hs with ⟨He, Hs⟩
-        wp_apply wp_rpcDec_t12 R cur dq _ _ $$ Hr He
+        wp_apply gryffnet.rpcDec_t12.wp_proof R cur dq _ _ $$ Hr He
         iintro %R2 %ok2 Hd
         rcases hd : getTag cur with _ | ⟨v, cur2⟩
         · simp only [hd]
@@ -1630,7 +1630,7 @@ def decRA (a0 : GoString) (p0 : w64) (bs : List w8) : Option ((GoString × w64) 
       | none => none
       | some (v, r) => some ((a, v), r)
 
-theorem wp_rpcDec_t15 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (a0 : GoString) (p0 : w64)
+theorem gryffnet.rpcDec_t15.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (a0 : GoString) (p0 : w64)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ src.masterproto.RegisterArgs.mk a0 p0 -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -1645,8 +1645,8 @@ theorem wp_rpcDec_t15 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (a0 : 
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
   iStructNamed Hp
   hdr_step decRA
-  all_goals fld_step wp_rpcDec_t12 getTag Addr fail struct_close decRA
-  all_goals fld_step wp_rpcDec_t2 getU64 Port fail struct_close decRA
+  all_goals fld_step gryffnet.rpcDec_t12.wp_proof getTag Addr fail struct_close decRA
+  all_goals fld_step gryffnet.rpcDec_t2.wp_proof getU64 Port fail struct_close decRA
   all_goals ((try wp_auto); struct_close decRA)
 
 /-- The pure `rpcDec_t63` (`PingArgs`), into `{a0}`. -/
@@ -1658,7 +1658,7 @@ def decPA (a0 : w8) (bs : List w8) : Option (w8 × List w8) :=
     | none => none
     | some (a, r) => some (a, r)
 
-theorem wp_rpcDec_t63 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (a0 : w8)
+theorem gryffnet.rpcDec_t63.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (a0 : w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ src.genericsmrproto.PingArgs.mk a0 -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -1673,7 +1673,7 @@ theorem wp_rpcDec_t63 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (a0 : 
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
   iStructNamed Hp
   hdr_step decPA
-  all_goals fld_step wp_rpcDec_t64 decU8 ActAsLeader fail pa_close
+  all_goals fld_step gryffnet.rpcDec_t64.wp_proof decU8 ActAsLeader fail pa_close
   all_goals ((try wp_auto); pa_close)
 
 /-- The pure `rpcDec_t17` (`RegisterReply`), into `{id0, nil, rd0}` (`NodeList` kept apart: not
@@ -1693,7 +1693,7 @@ def decRR (id0 : w64) (rd0 : Bool) (bs : List w8) :
         | none => none
         | some (rd, r) => some ((i, nl, rd), r)
 
-theorem wp_rpcDec_t17 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (id0 : w64) (rd0 : Bool)
+theorem gryffnet.rpcDec_t17.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (id0 : w64) (rd0 : Bool)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ src.masterproto.RegisterReply.mk id0 slice.nil rd0 -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -1712,9 +1712,9 @@ theorem wp_rpcDec_t17 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (id0 :
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
   iStructNamed Hp
   hdr_step decRR
-  all_goals fld_step wp_rpcDec_t2 getU64 ReplicaId fail rr_close
-  all_goals fld_step wp_rpcDec_t11 decStrs NodeList fail rr_close
-  all_goals fld_step wp_rpcDec_t13 decBool Ready fail rr_close
+  all_goals fld_step gryffnet.rpcDec_t2.wp_proof getU64 ReplicaId fail rr_close
+  all_goals fld_step gryffnet.rpcDec_t11.wp_proof decStrs NodeList fail rr_close
+  all_goals fld_step gryffnet.rpcDec_t13.wp_proof decBool Ready fail rr_close
   all_goals ((try wp_auto); rr_close)
 
 
@@ -1850,7 +1850,7 @@ theorem len_fStrs (l : List GoString) :
       encStrs, List.length_append, u64Le_length]
     exact ⟨by omega, fun s hs => by have := this.2 s hs; omega⟩
 
-theorem decA_RegisterArgs : decA_RegisterArgs.spec (GF := GF) := by
+theorem gryffnet.rpcDecode.wp_proofARegisterArgs : decA_RegisterArgs.spec (GF := GF) := by
   intro p addr port Ψ
   iintro ⟨Hp, HΨ⟩
   unfold gryffCodec
@@ -1866,7 +1866,7 @@ theorem decA_RegisterArgs : decA_RegisterArgs.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply gryffnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   have hg := getTag_tagged go!"gryff/src/masterproto.RegisterArgs" (strct [fStr addr, fU64 port])
     (by decide)
@@ -1876,7 +1876,7 @@ theorem decA_RegisterArgs : decA_RegisterArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t15 r _ dq p _ _ $$ Hr Hp
+  wp_apply gryffnet.rpcDec_t15.wp_proof r _ dq p _ _ $$ Hr Hp
   iintro %r2 %ok2 H2
   simp only [decRA_enc addr port ha]
   icases H2 with ⟨%Hok, Hp, Hr2, Hback2⟩
@@ -1887,7 +1887,7 @@ theorem decA_RegisterArgs : decA_RegisterArgs.spec (GF := GF) := by
   simp only [ite_true]
   ipureintro; trivial
 
-theorem decA_PingArgs : decA_PingArgs.spec (GF := GF) := by
+theorem gryffnet.rpcDecode.wp_proofAPingArgs : decA_PingArgs.spec (GF := GF) := by
   intro p a Ψ
   iintro ⟨Hp, HΨ⟩
   unfold gryffCodec
@@ -1896,7 +1896,7 @@ theorem decA_PingArgs : decA_PingArgs.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply gryffnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   have hg := getTag_tagged go!"gryff/src/genericsmrproto.PingArgs" (strct [fU8 a]) (by decide)
   simp only [encPingArgs, hg]
@@ -1905,7 +1905,7 @@ theorem decA_PingArgs : decA_PingArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t63 r _ dq p _ $$ Hr Hp
+  wp_apply gryffnet.rpcDec_t63.wp_proof r _ dq p _ $$ Hr Hp
   iintro %r2 %ok2 H2
   simp only [decPA_enc a]
   icases H2 with ⟨%Hok, Hp, Hr2, Hback2⟩
@@ -1916,7 +1916,7 @@ theorem decA_PingArgs : decA_PingArgs.spec (GF := GF) := by
   simp only [ite_true]
   ipureintro; trivial
 
-theorem dec_RegisterReply : dec_RegisterReply.spec (GF := GF) := by
+theorem gryffnet.rpcDecode.wp_proofRegisterReply : dec_RegisterReply.spec (GF := GF) := by
   intro p id nodes ready Ψ
   iintro ⟨Hp, HΨ⟩
   unfold gryffCodec
@@ -1932,7 +1932,7 @@ theorem dec_RegisterReply : dec_RegisterReply.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply gryffnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   have hg := getTag_tagged go!"gryff/src/masterproto.RegisterReply"
     (strct [fU64 id, fStrs nodes, fBool ready]) (by decide)
@@ -1942,7 +1942,7 @@ theorem dec_RegisterReply : dec_RegisterReply.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t17 r _ dq p _ _ $$ Hr Hp
+  wp_apply gryffnet.rpcDec_t17.wp_proof r _ dq p _ _ $$ Hr Hp
   iintro %r2 %ok2 H2
   simp only [decRR_enc id nodes ready hb.1 hb.2]
   by_cases hn : nodes = []
@@ -1968,18 +1968,18 @@ theorem dec_RegisterReply : dec_RegisterReply.spec (GF := GF) := by
     ipureintro; trivial
 
 theorem gryffCodecLaws : CodecLaws (GF := GF) where
-  enc_RegisterArgs := enc_RegisterArgs
-  enc_PingArgs := enc_PingArgs
-  enc_BTLArgs := enc_BTLArgs
-  dec_RegisterReply := dec_RegisterReply
-  dec_PingReply := dec_PingReply
-  dec_BTLReply := dec_BTLReply
-  decA_RegisterArgs := decA_RegisterArgs
-  decA_PingArgs := decA_PingArgs
-  decA_BTLArgs := decA_BTLArgs
-  enc_RegisterReply := enc_RegisterReply
-  enc_PingReply := enc_PingReply
-  enc_BTLReply := enc_BTLReply
+  enc_RegisterArgs := gryffnet.rpcEncode.wp_proofRegisterArgs
+  enc_PingArgs := gryffnet.rpcEncode.wp_proofPingArgs
+  enc_BTLArgs := gryffnet.rpcEncode.wp_proofBTLArgs
+  dec_RegisterReply := gryffnet.rpcDecode.wp_proofRegisterReply
+  dec_PingReply := gryffnet.rpcDecode.wp_proofPingReply
+  dec_BTLReply := gryffnet.rpcDecode.wp_proofBTLReply
+  decA_RegisterArgs := gryffnet.rpcDecode.wp_proofARegisterArgs
+  decA_PingArgs := gryffnet.rpcDecode.wp_proofAPingArgs
+  decA_BTLArgs := gryffnet.rpcDecode.wp_proofABTLArgs
+  enc_RegisterReply := gryffnet.rpcEncode.wp_proofRegisterReply
+  enc_PingReply := gryffnet.rpcEncode.wp_proofPingReply
+  enc_BTLReply := gryffnet.rpcEncode.wp_proofBTLReply
 
 end proof
 
@@ -2050,7 +2050,7 @@ theorem newArg_GetReplicaList : newArg_GetReplicaList.spec (GF := GF) := by
   iexfalso
   iapply (hS args Φ) $$ HS
 
-theorem rcv_Master : rcv_Master.spec (GF := GF) := by
+theorem gryffnet.rpcReceiver.wp_proofRcvMaster : rcv_Master.spec (GF := GF) := by
   intro mp S Hnn
   iintro ⟨#N0, #N1, #N2⟩
   rw [gryffCodec_rcv_eq]
@@ -2105,7 +2105,7 @@ theorem rcv_Master : rcv_Master.spec (GF := GF) := by
   iapply BI.BigSepM.bigSepM_empty.2
   itrivial
 
-theorem rcv_Replica : rcv_Replica.spec (GF := GF) := by
+theorem gryffnet.rpcReceiver.wp_proofRcvReplica : rcv_Replica.spec (GF := GF) := by
   intro mp S Hnn
   iintro ⟨#N0, #N1⟩
   rw [gryffCodec_rcv_eq]
@@ -2151,8 +2151,8 @@ theorem rcv_Replica : rcv_Replica.spec (GF := GF) := by
   itrivial
 
 theorem gryffRcvLaws : RcvLaws (GF := GF) where
-  rcv_Master := rcv_Master
-  rcv_Replica := rcv_Replica
+  rcv_Master := gryffnet.rpcReceiver.wp_proofRcvMaster
+  rcv_Replica := gryffnet.rpcReceiver.wp_proofRcvReplica
   newArg_GetLeader := newArg_GetLeader
   newArg_GetReplicaList := newArg_GetReplicaList
 

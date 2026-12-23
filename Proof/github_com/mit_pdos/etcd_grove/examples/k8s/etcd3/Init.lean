@@ -7,7 +7,7 @@ functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 Its fact (`drvInit`, `Base.lean`): its error variables (`k8setcd3.go`: `errNotObj`,
 `errBadData`, `errBadRV`, `errDeleteRejected`, `errUpdateRejected`, translated
 `errors.New` calls) each hold a fixed `*errorString` whose `Error()` returns and which holds
-its message, read-only (`wp_New_errorString_struct`). Its initializer allocates them, initializes
+its message, read-only (`errors.New.wp_proofErrorStringStruct`). Its initializer allocates them, initializes
 its imports and runs their translated initializers.
 -/
 module

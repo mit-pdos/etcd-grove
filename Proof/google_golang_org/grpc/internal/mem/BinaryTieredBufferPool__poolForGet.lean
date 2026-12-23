@@ -48,7 +48,7 @@ theorem grpc.internal.mem.BinaryTieredBufferPool__poolForGet.wp_proof :
     have : sint.Z n ≠ 0 := fun h => Hif (by word)
     omega
   have Hnmt : sint.Z n ≤ sint.Z mt := by omega
-  wp_apply grpc.internal.mem.wp_Len_full as %L %HL
+  wp_apply grpc.internal.mem.bits.Len.wp_proofFull as %L %HL
   obtain ⟨He63, Hi0, Hi1, Hge⟩ :=
     grpc.internal.mem.tieredMapsOk_get u1 u2 ts mt n L Hok Hn1 Hnmt HL
   obtain ⟨Hu1, Hu2, -⟩ := Hok

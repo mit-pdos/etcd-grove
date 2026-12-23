@@ -103,7 +103,7 @@ def replica.Replica.ReplyBeacon.specI : Prop :=
 
 variable [EpBufioDeps GF]
 
-theorem replica.Replica.ReplyBeacon.specI_holds (hPrintf : dlog.Logger.Printf.spec (GF := GF))
+theorem replica.Replica.ReplyBeacon.wp_proofI (hPrintf : dlog.Logger.Printf.spec (GF := GF))
     (hM : replica.defs.BeaconReply.Marshal.spec (GF := GF)) :
     replica.Replica.ReplyBeacon.specI (GF := GF) := by
   intro γ r id L p Rext b dq t ts
@@ -260,11 +260,11 @@ theorem replica.Replica.ReplyBeacon.spec_holds (hPrintf : dlog.Logger.Printf.spe
   ihave #Hfw' := isReplicaFw_def $$ Hfw
   iunfold isReplicaFwDef at Hfw'
   icases Hfw' with ⟨#Hro, #Hfz, #Hmu, #Hph1, #Hph2⟩
-  wp_apply (replica.Replica.ReplyBeacon.specI_holds hPrintf hM γ r id L p Rext b dq t ts) $$ [Hb] as Hb
+  wp_apply (replica.Replica.ReplyBeacon.wp_proofI hPrintf hM γ r id L p Rext b dq t ts) $$ [Hb] as Hb
   · unfold fwRun0; iframe; iframe #; ipureintro; exact Ht
   iapply HΦ; iexact Hb
 
-theorem replica.Replica.SendBeacon.spec_holds (hPrintf : dlog.Logger.Printf.spec (GF := GF))
+theorem replica.Replica.SendBeacon.wp_proofHolds (hPrintf : dlog.Logger.Printf.spec (GF := GF))
     (hM : replica.defs.Beacon.Marshal.spec (GF := GF)) (hNow : time.Now.spec (GF := GF))
     (hNano : time.Time.UnixNano.spec (GF := GF)) :
     replica.Replica.SendBeacon.spec (GF := GF) := by

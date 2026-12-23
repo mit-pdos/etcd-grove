@@ -67,7 +67,7 @@ theorem Slot.RecvProposalsMajV.wp_proof
   iNamed Hf
   ihave Hown : ownTallies ps st.props $$ [Hpsl]
   · unfold ownTallies; iexists tl; iframe Hpsl Htl; ipureintro; exact st.wf_props_cnt Hwf
-  wp_apply Slot.wp_SortRecvProposals wp_Lt s ps st.props (st.wf_distinct Hwf)
+  wp_apply Slot.SortRecvProposals.wp_proof wp_Lt s ps st.props (st.wf_distinct Hwf)
     (st.wf_props_len Hwf) $$ [$Hps $Hown] as ⟨Hps, Hown⟩
   · iexact Hsort
   unfold ownTallies

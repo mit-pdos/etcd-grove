@@ -30,7 +30,7 @@ variable [EpBufioDeps GF]
 
 set_option goose.wp.extras true
 
-theorem replica.defs.Propose.Marshal.spec_holds : replica.defs.Propose.Marshal.spec (GF := GF) := by
+theorem replica.defs.Propose.Marshal.wp_proofHolds : replica.defs.Propose.Marshal.spec (GF := GF) := by
   intro l dq p bw wr sent pend err
   wp_start as ⟨Hown, HQ, Hl⟩
   ihave Hw := wprog_start bw wr sent pend err p.enc $$ [$Hown $HQ]
@@ -47,7 +47,7 @@ theorem replica.defs.Propose.Marshal.spec_holds : replica.defs.Propose.Marshal.s
     [$Hpkg2 $Hw $Hbs] as %nn %e ⟨Hbs, Hw⟩
   ihave #Hst : pkgInit_state $$ []
   · iPkgInit
-  wp_apply wp_wprog_marshal _ _ _ _ (state.Command.Marshal.spec_holds _ dq cv p.cmd) bw wr
+  wp_apply wp_wprog_marshal _ _ _ _ (state.Command.Marshal.wp_proofHolds _ dq cv p.cmd) bw wr
     sent pend err _ _ (u64Le p.ts) rfl $$ [$Hst $Hpkg2 $Hw $Command $Hc] as ⟨⟨Command, -⟩, Hw⟩
   wstore; wstore; wstore; wstore; wstore; wstore; wstore; wstore
   rw [set_all8 _ (by simp [u32Le_length])]
@@ -64,7 +64,7 @@ theorem replica.defs.Propose.Marshal.spec_holds : replica.defs.Propose.Marshal.s
     iframe CommandId ClientId Command Timestamp
   iapply wprog_finish _ _ _ _ _ _ _ (by simp [ProposeV.enc, encPropose]) $$ Hw
 
-theorem replica.defs.Propose.Unmarshal.spec_holds : replica.defs.Propose.Unmarshal.spec (GF := GF) := by
+theorem replica.defs.Propose.Unmarshal.wp_proofHolds : replica.defs.Propose.Unmarshal.spec (GF := GF) := by
   intro l v0 br rd R
   wp_start as ⟨Hown, #Hnext, Hl⟩
   ihave ⟨Hl, %Hnn⟩ := typedPointsto_not_null_dup $$ Hl
@@ -105,7 +105,7 @@ theorem replica.defs.Propose.Unmarshal.spec_holds : replica.defs.Propose.Unmarsh
         (by simp only [ProposeV.enc, encPropose, List.append_assoc] at hp ⊢; exact hp)⟩) $$ Hnext
   ihave #Hst : pkgInit_state $$ []
   · iPkgInit
-  wp_apply state.Command.Unmarshal.spec_holds _ v0.Command' br rd _
+  wp_apply state.Command.Unmarshal.wp_proofHolds _ v0.Command' br rd _
     $$ [$Hst $Hpkg2 $Hown $Hn2 $Command] as %e1 H1
   icases H1 with (⟨%he1, %wc, %hwc, Hown, %cv, Command, #Hc⟩ | ⟨%he1, %d1, Hown, %cv, Command⟩)
   rotate_left
@@ -175,7 +175,7 @@ theorem replica.defs.Propose.Unmarshal.spec_holds : replica.defs.Propose.Unmarsh
   simp only [TypedPointsto.typedPointstoDef]
   iframe CommandId ClientId Command Timestamp
 
-theorem replica.defs.ProposeReplyTS.Marshal.spec_holds : replica.defs.ProposeReplyTS.Marshal.spec (GF := GF) := by
+theorem replica.defs.ProposeReplyTS.Marshal.wp_proofHolds : replica.defs.ProposeReplyTS.Marshal.spec (GF := GF) := by
   intro l dq dq' p sl bw wr sent pend err
   wp_start as ⟨Hown, HQ, Hl, Hv⟩
   ihave Hw := wprog_start bw wr sent pend err p.enc $$ [$Hown $HQ]
@@ -192,7 +192,7 @@ theorem replica.defs.ProposeReplyTS.Marshal.spec_holds : replica.defs.ProposeRep
     [$Hpkg2 $Hw $Hbs] as %nn %e ⟨Hbs, Hw⟩
   ihave #Hst : pkgInit_state $$ []
   · iPkgInit
-  wp_apply wp_wprog_marshal _ _ _ _ (state.Value.Marshal.spec_holds _ dq dq' sl p.val) bw wr
+  wp_apply wp_wprog_marshal _ _ _ _ (state.Value.Marshal.wp_proofHolds _ dq dq' sl p.val) bw wr
     sent pend err _ _ (u64Le p.ts) rfl $$ [$Hst $Hpkg2 $Hw $Value $Hv] as ⟨⟨Value, Hv⟩, Hw⟩
   ihave Hb := Hback $$ %_ %(by simp [u32Le_length]) Hbs
   (try wp_auto)
@@ -212,7 +212,7 @@ theorem replica.defs.ProposeReplyTS.Marshal.spec_holds : replica.defs.ProposeRep
     iframe OK CommandId Value Timestamp
   iapply wprog_finish _ _ _ _ _ _ _ (by simp [ProposeReplyV.enc, encProposeReplyTS]) $$ Hw
 
-theorem replica.defs.Beacon.Marshal.spec_holds : replica.defs.Beacon.Marshal.spec (GF := GF) := by
+theorem replica.defs.Beacon.Marshal.wp_proofHolds : replica.defs.Beacon.Marshal.spec (GF := GF) := by
   intro l dq ts bw wr sent pend err
   wp_start as ⟨Hown, HQ, Hl⟩
   ihave Hw := wprog_start bw wr sent pend err (encBeacon ts) $$ [$Hown $HQ]
@@ -231,7 +231,7 @@ theorem replica.defs.Beacon.Marshal.spec_holds : replica.defs.Beacon.Marshal.spe
     iframe Timestamp
   iapply wprog_finish _ _ _ _ _ _ _ (by simp [encBeacon]) $$ Hw
 
-theorem replica.defs.BeaconReply.Marshal.spec_holds : replica.defs.BeaconReply.Marshal.spec (GF := GF) := by
+theorem replica.defs.BeaconReply.Marshal.wp_proofHolds : replica.defs.BeaconReply.Marshal.spec (GF := GF) := by
   intro l dq ts bw wr sent pend err
   wp_start as ⟨Hown, HQ, Hl⟩
   ihave Hw := wprog_start bw wr sent pend err (encBeacon ts) $$ [$Hown $HQ]
@@ -250,7 +250,7 @@ theorem replica.defs.BeaconReply.Marshal.spec_holds : replica.defs.BeaconReply.M
     iframe Timestamp
   iapply wprog_finish _ _ _ _ _ _ _ (by simp [encBeacon]) $$ Hw
 
-theorem replica.defs.Beacon.Unmarshal.spec_holds : replica.defs.Beacon.Unmarshal.spec (GF := GF) := by
+theorem replica.defs.Beacon.Unmarshal.wp_proofHolds : replica.defs.Beacon.Unmarshal.spec (GF := GF) := by
   intro l v0 br rd R
   wp_start as ⟨Hown, #Hnext, Hl⟩
   ihave ⟨Hl, %Hnn⟩ := typedPointsto_not_null_dup $$ Hl
@@ -296,7 +296,7 @@ theorem replica.defs.Beacon.Unmarshal.spec_holds : replica.defs.Beacon.Unmarshal
   simp only [TypedPointsto.typedPointstoDef]
   iframe Timestamp
 
-theorem replica.defs.BeaconReply.Unmarshal.spec_holds : replica.defs.BeaconReply.Unmarshal.spec (GF := GF) := by
+theorem replica.defs.BeaconReply.Unmarshal.wp_proofHolds : replica.defs.BeaconReply.Unmarshal.spec (GF := GF) := by
   intro l v0 br rd R
   wp_start as ⟨Hown, #Hnext, Hl⟩
   ihave ⟨Hl, %Hnn⟩ := typedPointsto_not_null_dup $$ Hl
@@ -346,7 +346,7 @@ theorem list5 {α} (d : List α) (h : d.length = 5) : ∃ a0 a1 a2 a3 a4, d = [a
   match d, h with
   | [a0, a1, a2, a3, a4], _ => exact ⟨a0, a1, a2, a3, a4, rfl⟩
 
-theorem replica.defs.ProposeReplyTS.Unmarshal.spec_holds :
+theorem replica.defs.ProposeReplyTS.Unmarshal.wp_proofHolds :
     replica.defs.ProposeReplyTS.Unmarshal.spec (GF := GF) := by
   intro l v0 br rd R
   wp_start as ⟨Hown, #Hnext, Hl⟩
@@ -391,7 +391,7 @@ theorem replica.defs.ProposeReplyTS.Unmarshal.spec_holds :
             exact hp)⟩) $$ Hnext
   ihave #Hst : pkgInit_state $$ []
   · iPkgInit
-  wp_apply state.Value.Unmarshal.spec_holds _ v0.Value' br rd _
+  wp_apply state.Value.Unmarshal.wp_proofHolds _ v0.Value' br rd _
     $$ [$Hst $Hpkg2 $Hown $Hn2 $Value] as %e1 H1
   icases H1 with (⟨%he1, %v, %hv, Hown, %sl, Value, Hsl⟩ | ⟨%he1, %d1, Hown, %sl, Value⟩)
   rotate_left

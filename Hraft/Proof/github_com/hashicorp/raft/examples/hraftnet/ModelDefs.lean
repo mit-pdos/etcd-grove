@@ -110,7 +110,7 @@ def goStepPost (L : List GoString) (P : List PendA) (i : HIn) (u f : Bool) (w : 
 
 /-- **`step`** computes `goStep` (the Go state within `int`s: at most `2 ^ 60` elements and
 pending appends, each `At` within the list). -/
-theorem wp_step (lsl psl : GoSlice) (L : List GoString) (P : List PendA)
+theorem step.wp_proof (lsl psl : GoSlice) (L : List GoString) (P : List PendA)
     (hb : L.length + P.length < 2 ^ 60) (hAt : ∀ x ∈ P, x.2 ≤ L.length) (i : HIn) (u f : Bool)
     (w : StrB) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ lsl ↦*□ L ∗ psl ↦*□ P.map pendG }}
@@ -126,7 +126,7 @@ theorem wp_step (lsl psl : GoSlice) (L : List GoString) (P : List PendA)
   · -- a read, its answer known
     wp_auto
     have hw63 : w.1.length < 2 ^ 63 := by have := w.2; simp only [outBound] at this; omega
-    wp_apply +noauto wp_split8 w.1 hw63 as %rsl %ok ⟨%Hok, Hsp⟩
+    wp_apply +noauto split8.wp_proof w.1 hw63 as %rsl %ok ⟨%Hok, Hsp⟩
     cases f
     · wp_auto
       iapply HΦ
@@ -158,7 +158,7 @@ theorem wp_step (lsl psl : GoSlice) (L : List GoString) (P : List PendA)
         imod ownSlice_persist _ _ _ $$ Hrs with #Hrs
         imodintro
         wp_auto
-        wp_apply +noauto wp_match lsl psl rsl L P rs (by omega) hA hrs $$ [$Hl $Hp $Hrs]
+        wp_apply +noauto match.wp_proof lsl psl rsl L P rs (by omega) hA hrs $$ [$Hl $Hp $Hrs]
           as %ok2 %s2 ⟨%Hok2, Hm⟩
         have hg : goStep L P ⟨(false, wy, v), hi⟩ (decAns false true w) = goMatch L P rs := by
           simp [goStep, decAns, Hrs]
@@ -194,7 +194,7 @@ theorem wp_step (lsl psl : GoSlice) (L : List GoString) (P : List PendA)
       by_cases hw : w.1 = []
       · simp only [hw, _root_.decide_true, Bool.not_true]
         wp_auto
-        wp_apply +noauto wp_pushLog lsl L v (by omega) $$ [$Hl] as %q Hq
+        wp_apply +noauto pushLog.wp_proof lsl L v (by omega) $$ [$Hl] as %q Hq
         iapply fupd_wp
         imod ownSlice_persist _ _ _ $$ Hq with #Hq
         imodintro
@@ -241,7 +241,7 @@ theorem wp_step (lsl psl : GoSlice) (L : List GoString) (P : List PendA)
   · -- an append, unknown: pending
     wp_auto
     have hlw : (W64 (L.length : Int) : w64) = lsl.len := by rw [HlL.1]; word
-    wp_apply +noauto wp_pushPend psl (P.map pendG) (pend.mk v lsl.len) (by simp; omega) $$ [$Hp]
+    wp_apply +noauto pushPend.wp_proof psl (P.map pendG) (pend.mk v lsl.len) (by simp; omega) $$ [$Hp]
       as %q Hq
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Hq with #Hq

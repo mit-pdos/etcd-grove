@@ -1,5 +1,5 @@
 /-
-The proof of `Spec/os/Remove.lean`: `Proof/os/RemoveParts.lean`'s `os.Remove.wp_fileSncNFmt` (Go's
+The proof of `Spec/os/Remove.lean`: `Proof/os/RemoveParts.lean`'s `os.Remove.wp_proofFileSncNFmtCore` (Go's
 `os.Remove`: the `unlink` loop, then for an error the `rmdir` loop) with the claim on `.only [b]`, its
 error `fmtErrorOkOrNil` from `syscall`'s package fact (`isPkgInit os` gives it).
 -/
@@ -32,7 +32,7 @@ theorem os.Remove.wp_proofFileSnc : os.Remove.specFileSnc (GF := GF) (hG := hG) 
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
-  wp_apply (os.Remove.wp_fileSncNFmt d b j i (.only [b]) R dq h q r qc Q hb
+  wp_apply (os.Remove.wp_proofFileSncNFmtCore d b j i (.only [b]) R dq h q r qc Q hb
     (by simp [NameSet.Mem]) hi hq) $$ [Hp Hperm Hn Hau] as %err ⟨#Hfe, -, Hp, Hperm, Hrest⟩
   · iframe; iframe #
   iapply HΦ

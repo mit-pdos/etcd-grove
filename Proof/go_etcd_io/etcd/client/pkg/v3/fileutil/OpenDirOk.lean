@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/OpenDirOk.lean`, over
-`os.Open.wp_dirSOk` (`Proof/os/NsSOk.lean`).
+`os.Open.wp_proofDirSOk` (`Proof/os/NsSOk.lean`).
 -/
 module
 
@@ -30,7 +30,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofOk :
   intro p R j dq qc
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm⟩
   wp_auto
-  wp_apply os.Open.wp_dirSOk p R j dq qc $$ [Hinv Hsi Hp Hperm] as %f %err Hr
+  wp_apply os.Open.wp_proofDirSOk p R j dq qc $$ [Hinv Hsi Hp Hperm] as %f %err Hr
   · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
   iapply HΦ
   iexact Hr

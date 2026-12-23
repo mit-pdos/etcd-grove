@@ -1,6 +1,6 @@
 /-
 **`io.CopyFiles.spec`'s fallback** (`genericReadFrom`'s `io.Copy(fileWithoutReadFrom{bf}, fileWithoutWriteTo{f})`):
-`copyBuffer`'s 32 KiB loop of `File.Read` (`os.File.Read.wp_eof`) and `File.Write` (`os.File.Write.wp_long`)
+`copyBuffer`'s 32 KiB loop of `File.Read` (`os.File.Read.wp_proofEof`) and `File.Write` (`os.File.Write.wp_long`)
 from the copy's state at `j` (`io.cpS`: the destination the source's bytes `[o, o + j)`, both offsets at
 their ends) to its end (`io.cpFin`: on `nil`, the destination the source's bytes from `o` on, both offsets
 at the ends; on an error, the destination whole with any bytes). Lean-first.
@@ -228,7 +228,7 @@ theorem io.wp_copyGeneric (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (hG 
   have hojI := os.cfr_natInt (o + j) (by omega)
   have hojN := (os.cfr_natZ (o + j) (by omega)).2
   push_cast at hojI hojN
-  wp_apply (os.File.Read.wp_eof f fds ns (DFrac.own 1) sl bv (W64 (o + j)) (DFrac.own 1) qm qb ds m bs _
+  wp_apply (os.File.Read.wp_proofEof f fds ns (DFrac.own 1) sl bv (W64 (o + j)) (DFrac.own 1) qm qb ds m bs _
     hfds hrd (by omega) hbs (by rw [hojI, Hbv]; omega))
     $$ [Hf Hos Hsl Hfds Hm Hbs] as %nr %er ⟨Hf, Hfds, Hm, Hbs, %k, %hk, Hsl, Hos, Her⟩
   · iframe; iframe #

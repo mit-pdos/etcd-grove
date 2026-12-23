@@ -1,10 +1,10 @@
 /-
 The proof of `Spec/os/CrashStILG.lean`, the growing `WriteAt` of a file in a `csInvIR` (B7, bbolt's
-crash-mode `DB.init`): `os.File.WriteAt.wp_crashG`'s loop (`Proof/os/CrashStSpec.lean`, repeated: that module is a proof) over the generic
+crash-mode `DB.init`): `os.File.WriteAt.wp_proofCrashG`'s loop (`Proof/os/CrashStSpec.lean`, repeated: that module is a proof) over the generic
 steps, its `pwrite` end read under `FsNoErr` (`wp_osPWriteFinish_gN`: errno 0, as
-`wp_osPWriteFinish_L`'s), so every error arm witnesses `¬ FsNoErr` (`os.File.WriteAt.wp_crashGN`); the
+`wp_osPWriteFinish_L`'s), so every error arm witnesses `¬ FsNoErr` (`os.File.WriteAt.wp_proofCrashGN`); the
 caller's part as `csOwnIL` and its half of every byte (`csOwnI_split`), `csInvIR`'s accessor
-`csI_accR`. (`wp_osPWriteFinish_gN` and `wp_crashGN` repeat `wp_osPWriteFinish_g` and `wp_crashG` with
+`csI_accR`. (`wp_osPWriteFinish_gN` and `wp_proofCrashGN` repeat `wp_osPWriteFinish_g` and `wp_crashG` with
 the errno fact: a cleanup could derive the latter from the former.) Lean-first (no Rocq counterpart).
 -/
 module
@@ -221,7 +221,7 @@ abbrev os.File.WriteAt.tripleCrashGN : Prop :=
            (n = W64 0 ∧ err ≠ interface.nil ∧ ¬ FsNoErr))⌝ ∗
         csOwnG (GF := GF) Tok d.ino ⟨m', bs', fa, fb, .idle⟩ }}
 
-theorem os.File.WriteAt.wp_crashGN : os.File.WriteAt.tripleCrashGN (GF := GF) (hG := hG) := by
+theorem os.File.WriteAt.wp_proofCrashGN : os.File.WriteAt.tripleCrashGN (GF := GF) (hG := hG) := by
   intro f fd name dqf sl data dqs off dq d N I _ Tok Ok hacc m bs fa fb hwr hoff hgap hmb hbig hn hn2 hN hfz hW
   unfold os.ownFile
   wp_start as ⟨#Hos, #Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hsl, Hosfd, Hown, Hc⟩
@@ -376,7 +376,7 @@ theorem os.File.WriteAt.wp_crashGN : os.File.WriteAt.tripleCrashGN (GF := GF) (h
         try wp_auto
         simp only [decide_eq_false he0, Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+        wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
         wp_for_post
         iapply HΦ
         iframe
@@ -402,7 +402,7 @@ theorem os.File.WriteAt.wp_crashGN : os.File.WriteAt.tripleCrashGN (GF := GF) (h
       · rw [decide_eq_false he0]
         simp only [Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+        wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
         wp_for_post
         iapply HΦ
         iframe
@@ -420,7 +420,7 @@ theorem os.File.WriteAt.wp_proof_crashILGR : os.File.WriteAt.specCrashILGR (GF :
   ihave Hown := (csOwnI_split d.ino γ γa ⟨m, bs, 0, 0, .idle⟩ a rfl rfl rfl).2 $$ [Hown Hb]
   · iframe
   iunfold csOwnI at Hown
-  iapply (os.File.WriteAt.wp_crashGN f fd name dqf sl data dqs off dq d N
+  iapply (os.File.WriteAt.wp_proofCrashGN f fd name dqf sl data dqs off dq d N
     (csInvIR (GF := GF) N d.ino γ γa γc Ok R) (csTokI γ γa a) (Ok a) (csI_accR R N d.ino γ γa γc Ok a)
     m bs 0 0 hwr hoff hgap hmb hbig hn hn2 hN (.inr (Nat.zero_le _)) hW) $$ [Hf Hsl Hfd Hown Hc]
   · iframe; iframe #

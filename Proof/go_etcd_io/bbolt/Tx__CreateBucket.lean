@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/go_etcd_io/bbolt/Tx__CreateBucket.lean` (U7l, `notes/bbolt-proof-plan.md`): over
-`wtxW` (`boltTxDef_wtxW`), `tx.root.CreateBucket(name)` by `Write.Bucket.CreateBucket.wp_root`
+`wtxW` (`boltTxDef_wtxW`), `tx.root.CreateBucket(name)` by `Write.Bucket.CreateBucket.wp_proofRoot`
 (`Write/CreateBktWp`); an error leaves the records as they are, a new bucket closes the new records
 back with the view `T.setBkt n ∅` (`boltTxDef_wclose`, from `createOK`).
 -/
@@ -52,7 +52,7 @@ theorem Tx.CreateBucket.wp_proof
   wp_auto
   rw [show tx.[Tx, go!"root"] = txRoot (GF := GF) tx from rfl, ← hrl]
   iapply wp_fupd
-  wp_apply Write.Bucket.CreateBucket.wp_root hBw hCur hSeek hNode hPut hWrite hClone hEq K tx r X T
+  wp_apply Write.Bucket.CreateBucket.wp_proofRoot hBw hCur hSeek hNode hPut hWrite hClone hEq K tx r X T
     name n dq hok hcur' hgens hwr hwc hkm $$ [Hw Hname] as %b %err ⟨Hname, Hres⟩
   · iframe
   by_cases hn0 : n.length = 0

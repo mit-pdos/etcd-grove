@@ -2,7 +2,7 @@
 **`Txn.Range.contract` at the three transaction types** (M4, track B, 2026-11-06). Lean-first (no
 Rocq counterpart). Over the sealed definitions of `Api.lean` (imported with `import all`).
 
-`metricsTxnWrite_RangeT`: `metricsTxnWrite.Range`'s proof with the trace lent at its emptiness `te`
+`metricsTxnWrite.Range.wp_proofT`: `metricsTxnWrite.Range`'s proof with the trace lent at its emptiness `te`
 (the API's transaction holds none, `Tr := True`, and `Txn.Range` gives the caller's `ownTrace trace te`
 back at the same `te`; the internal spec's `isTxn` holds `∃ te`). The contract's size facts: the read
 log's well-formedness and bounds (a read transaction's from its log's certificate, a write
@@ -88,7 +88,7 @@ theorem isTxnWriteT_small (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : L
   · simp at h; subst h; exact h3
 
 /-- **`metricsTxnWrite.Range` with the trace lent at its emptiness** (see the header). -/
-theorem metricsTxnWrite_RangeT
+theorem metricsTxnWrite.Range.wp_proofT
     (hRange : mvcc.storeTxnCommon.Range.spec (GF := GF) (hG := hG))
     (hRangeW : mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG)) :
     ∀ (trace : Loc) (mw s : Loc) (γ : StoreNames) (kind : TxnKind)
@@ -170,7 +170,7 @@ theorem metricsTxnWrite.Range.wp_api
     ihave Htx : isTxnT t0 s γ trace (.read σ.log (W64 ((σ.log.length : Int) - 1))) σ.crev
         iprop(True) iprop(True) $$ [Htx]
     · simp only [isTxnT]; iexact Htx
-    iapply (metricsTxnWrite_RangeT hRange hRangeW trace t0 s γ _ κ ctx cd todo key endk kk e ro σ.crev te)
+    iapply (metricsTxnWrite.Range.wp_proofT hRange hRangeW trace t0 s γ _ κ ctx cd todo key endk kk e ro σ.crev te)
       $$ [Htx Htrc Hκ] [HΦ Hback]
     · iframe Hpkg Htx Htrc Hctx Hκ Hkey Hend
     inext
@@ -203,7 +203,7 @@ theorem metricsTxnWrite.Range.wp_api
     ihave Htx : isTxnT t0 s (γ.withPhys p) trace (.write σ.log pend puts deletes putSize) σ.crev
         iprop(True) iprop(True) $$ [Htx]
     · simp only [isTxnT]; iexact Htx
-    iapply (metricsTxnWrite_RangeT hRange hRangeW trace t0 s (γ.withPhys p) _ κ ctx cd todo key endk kk
+    iapply (metricsTxnWrite.Range.wp_proofT hRange hRangeW trace t0 s (γ.withPhys p) _ κ ctx cd todo key endk kk
         e ro σ.crev te) $$ [Htx Htrc Hκ] [HΦ Hback]
     · iframe Hpkg Htx Htrc Hctx Hκ Hkey Hend
     inext
@@ -250,7 +250,7 @@ theorem ro_Range
     obtain ⟨rfl, rfl⟩ := h'
     ihave Htx : isTxnT mw s γ trace (.read log rev) crev iprop(True) iprop(True) $$ [Htx]
     · simp only [isTxnT]; iexact Htx
-    iapply (metricsTxnWrite_RangeT hRange hRangeW trace mw s γ (.read log rev) κ ctx cd todo key endk k
+    iapply (metricsTxnWrite.Range.wp_proofT hRange hRangeW trace mw s γ (.read log rev) κ ctx cd todo key endk k
         e ro crev te) $$ [Htx Hte Hκ] [HΦ]
     · iframe Hpkg Htx Hte Hctx Hκ Hkey Hend
     inext

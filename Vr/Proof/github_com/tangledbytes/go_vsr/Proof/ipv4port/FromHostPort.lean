@@ -345,7 +345,7 @@ theorem ipv4port.IPv4Port.FromHostPort.wp_proof_gen :
       · ipureintro; rfl
       iintro %sl_ptr ⟨Hsl, Hsl_cap⟩
       ipersist Hsl
-      repeat (first | (wp_apply ipv4port.wp_decimal) | wp_call | wp_auto)
+      repeat (first | (wp_apply ipv4port.decimal.wp_proof) | wp_call | wp_auto)
       iapply HΦ
       iexists _
       isplitl [Hp]

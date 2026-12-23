@@ -48,7 +48,7 @@ theorem qTmp_two : ¬ (qTmp + qTmp ≤ 1) := by
   grind
 
 /-- What a name of the pipeline holds, owned with its claim: nothing, or a file, whole (`trFile`:
-a leftover `N.tmp`, which `alloc`'s `O_TRUNC` open takes whole, `os.OpenFile.wp_truncS`); never a
+a leftover `N.tmp`, which `alloc`'s `O_TRUNC` open takes whole, `os.OpenFile.wp_proofTruncS`); never a
 directory. -/
 def tmpEnt : Option Node → IProp GF
   | none => iprop(emp)

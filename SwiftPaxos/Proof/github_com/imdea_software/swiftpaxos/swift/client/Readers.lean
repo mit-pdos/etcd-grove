@@ -145,7 +145,7 @@ theorem RegisterRPCTable.wp_proof
       have hcode := sp.cw.next_code Hdone Hst
       unfold tblOk
       icases Htbl with ⟨%M, %o1, %o2, %o3, %ch1, %ch2, %ch3, %g1, %g2, %g3, #HM, %HMk, #Hb1, #Hb2, #Hb3⟩
-      wp_apply rpc.wp_Get t M cb $$ [$HM]
+      wp_apply rpc.Table.Get.wp_proofCore t M cb $$ [$HM]
       obtain ⟨hM1, hM2, hM3⟩ := HMk
       rcases hcode with rfl | rfl | rfl
       · -- MFastAckClient
@@ -153,7 +153,7 @@ theorem RegisterRPCTable.wp_proof
         simp only [Option.getD_some, Option.isSome_some, _root_.decide_true]
         wp_auto
         ipersist p
-        wp_apply wp_New_MFastAckClient o1 as %ob Hob
+        wp_apply MFastAckClient.New.wp_proof o1 as %ob Hob
         wp_apply (lc := 1) (wp_FAC ob _ rd srv cc H.γ H.γc H.γm H.cid done ov) $$
           [$Hpkg4 $Hpkg3 $Hrd $Hk $Hown $Hov $Hob] as %err ⟨%data, Hown, Hres⟩
         · ipureintro; exact ⟨Hovn, Hdone⟩
@@ -216,7 +216,7 @@ theorem RegisterRPCTable.wp_proof
         simp only [Option.getD_some, Option.isSome_some, _root_.decide_true]
         wp_auto
         ipersist p
-        wp_apply wp_New_MLightSlowAck o2 as %ob Hob
+        wp_apply MLightSlowAck.New.wp_proof o2 as %ob Hob
         ihave #Hbr := bufio.bufioReadsOk rd srv (recvTokL cc false (sp.outQ H.γ H.γc H.γm)) $$ [$Hpkg3 $Hrd]
         wp_apply (lc := 1) (wp_LSA ob _ _ _ _) $$
           [$Hpkg4 $Hbr $Hown $Hob] as %err ⟨%data, Hown, Hres⟩
@@ -285,7 +285,7 @@ theorem RegisterRPCTable.wp_proof
         simp only [Option.getD_some, Option.isSome_some, _root_.decide_true]
         wp_auto
         ipersist p
-        wp_apply wp_New_MReply o3 as %ob Hob
+        wp_apply MReply.New.wp_proof o3 as %ob Hob
         wp_apply (lc := 1) (wp_Rep ob _ rd srv cc H.γ H.γc H.γm H.cid done ov) $$
           [$Hpkg4 $Hpkg3 $Hrd $Hk $Hown $Hov $Hob] as %err ⟨%data, Hown, Hres⟩
         · ipureintro; exact ⟨Hovn, Hdone⟩

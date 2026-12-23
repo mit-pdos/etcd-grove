@@ -42,7 +42,7 @@ def espReply (γ : QNames) (r : Int) (m : PM) (rr : RR) : IProp GF :=
   iprop(⌜rrOk rr⌝ ∗ (⌜rr = rrNotFound⌝ ∨
     ∃ p st, ⌜m.p = some p ∧ rr = rrOf st⌝ ∗ evIn γ (.record r m.index m.s p.val st)))
 
-theorem wp_HandleESP (γ : QNames) (k : Nat) (re req : Loc) (m : PM) :
+theorem Recorder.HandleESP.wp_proof (γ : QNames) (k : Nat) (re req : Loc) (m : PM) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ isRecorder γ k re ∗
         repPMF req .discard m ∗ ⌜pmOk m⌝ ∗ pmFacts γ m }}
       (App (Val (re @!! go.GoType.PointerType Recorder.ty @!! go!"HandleESP")) (Val #req))
@@ -176,7 +176,7 @@ theorem wp_HandleESP (γ : QNames) (k : Nat) (re req : Loc) (m : PM) :
       «$res0_ptr» ↦ response_ptr))) with [re req response «$res0»]
   · repeat' wp_if_destruct
     all_goals try (ileft; iframe; done)
-    wp_apply wp_findAllBatches γ k re _ p.ids $$ [$Hre $Hpids] as %b -
+    wp_apply Recorder.findAllBatches.wp_proof γ k re _ p.ids $$ [$Hre $Hpids] as %b -
     cases b <;> wp_auto
     · iright; iframe; try (ipureintro; rfl)
     · ileft; iframe; try (ipureintro; rfl)
@@ -233,7 +233,7 @@ theorem wp_HandleESP (γ : QNames) (k : Nat) (re req : Loc) (m : PM) :
       simp only [Hb, _root_.and_self, ↓reduceIte]
       wp_apply wp_load_slice_index _ (sint.Z i) bps _ q Hi $$ [] as -
       · iframe #; ipureintro; exact Hq_lookup
-      wp_apply wp_convertToClientBatchMessages re _ mps b.cmds $$ [$Hmps $Hmreps] as %ra ⟨%qs, Hra, #Hqs⟩
+      wp_apply Recorder.convertToClientBatchMessages.wp_proof re _ mps b.cmds $$ [$Hmps $Hmreps] as %ra ⟨%qs, Hra, #Hqs⟩
       ipersist Hra
       simp only [Hb, _root_.and_self, ↓reduceIte]
       wp_apply wp_load_slice_index _ (sint.Z i) bps _ q Hi $$ [] as -
@@ -256,7 +256,7 @@ theorem wp_HandleESP (γ : QNames) (k : Nat) (re req : Loc) (m : PM) :
   rw [← Hxf.2.1] at Hbd
   ihave #Hsend' : evIn γ (.send (sint.Z x.Index') me (sint.Z x.S') p.val) $$ []
   · rw [Hxf.2.1, Hxf.2.2]; iexact Hsend
-  wp_apply +noauto wp_espImpl γ k re x.Index' x.S' x.P' xp p.val me $$ [$Hre $Hsend']
+  wp_apply +noauto Recorder.espImpl.wp_proof γ k re x.Index' x.S' x.P' xp p.val me $$ [$Hre $Hsend']
     as %S %F %M ⟨%st, %HS, #HF, #HM, #Hrec⟩
   · isplitl []
     · iexact Hxp

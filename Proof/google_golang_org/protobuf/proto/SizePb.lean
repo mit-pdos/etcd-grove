@@ -37,7 +37,7 @@ theorem proto.SizePb.wp_proof : proto.SizePb.spec (GF := GF) (hG := hG) := by
   wp_method_call
   wp_call
   wp_auto
-  wp_apply (wp_modelOf_pb I hty l)
+  wp_apply (modelOf.wp_proofPb I hty l)
   wp_apply (wp_Size l c) $$ [$Hat $Hro] as %n ⟨%Hn, -⟩
   iapply HΦ
   ipureintro

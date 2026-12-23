@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `kv.Delete` for any spec registered for `DeleteRange` (`kv.Delete.specG`): `kv.Do` of
 `OpDelete` at the spec, the other two methods' specs unused (`doRunGen`'s delete case). -/
-theorem kv.Delete.wp_generic
+theorem kv.Delete.wp_proofGeneric
     (wp_OpDelete : OpDelete.spec (GF := GF) (hG := hG))
     (wp_Do : kv.Do.specG (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
@@ -85,7 +85,7 @@ theorem kv.Delete.wp_generic
     exact ⟨(Herr'.2 Hne).1, (Herr'.2 Hne).2, Hnull⟩
 
 
-/-- `kv.Delete` on a `*kv` of the members (`kv.Delete.specM`, D44): `kv.Delete.wp_generic` at the
+/-- `kv.Delete` on a `*kv` of the members (`kv.Delete.specM`, D44): `kv.Delete.wp_proofGeneric` at the
 members' plain spec at every metadata (`GrpcSpec.md (kvDeleteSpec ms)`; `kvRegs_rpcDelete`,
 `deleteSpec_of`). -/
 theorem kv.Delete.wp_members

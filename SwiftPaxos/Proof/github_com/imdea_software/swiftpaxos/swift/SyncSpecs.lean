@@ -393,7 +393,7 @@ the entry's `sync` claim (its token is in the store), not the token. Round 45 (p
 D55 (2)): with the run loop's reader bundle `runReader rp γdl` and its share of `ballot` at `bw`
 (`sp.bal bw = b'`), in and out, as `getCmdDescWith.coreSpecD` takes them. Round 47 (task 3, gap
 45-b's names): the names `γ γcl γdl` and the receiver `rp` are the spec's parameters (the
-instance's, `swift.Replica.getCmdDesc.syncSpecD`), the replica's id `r` is pinned by `ridIs`;
+instance's, `swift.Replica.getCmdDesc.wp_proofSyncD`), the replica's id `r` is pinned by `ridIs`;
 and (46-2, the sync entry's `repPre`/`pdOk`) `0 < b'` and a non-nil `dep` (`Dep{}` if nil,
 recovery.go:664). Round 48 (47-a, D64): the replica's `locLb` of the `MSync`'s sequence (`syncMP`'s;
 HandleSyncProof makes it from `takeSync_stepD`'s `locAt`s, `sp.locLb_syncSeq`). Round 54 (D74 (2),

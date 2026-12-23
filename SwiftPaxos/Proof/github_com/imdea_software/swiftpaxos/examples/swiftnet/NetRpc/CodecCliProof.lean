@@ -76,7 +76,7 @@ set_option goose.wp.extras true
 
 /-! ## Encoding the arguments -/
 
-theorem wp_rpcEnc_t6 :
+theorem rpcEnc_t6.wp_proof :
     encFn (GF := GF) examples.swiftnet.rpcEnc_t6 #replica.defs.GetLeaderArgs.mk
       (strct []) iprop(True) := by
   intro b bs
@@ -91,7 +91,7 @@ theorem wp_rpcEnc_t6 :
     (try wp_auto)
     enc_close)
 
-theorem wp_rpcEnc_t10 :
+theorem rpcEnc_t10.wp_proof :
     encFn (GF := GF) examples.swiftnet.rpcEnc_t10 #replica.defs.GetReplicaListArgs.mk
       (strct []) iprop(True) := by
   intro b bs
@@ -117,9 +117,9 @@ theorem enc_GetLeaderArgs : enc_GetLeaderArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t6 _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply rpcEnc_t6.wp_proof _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encGetLeaderArgs, tagged, tGetLeaderArgs] at HΨ
@@ -136,9 +136,9 @@ theorem enc_GetReplicaListArgs : enc_GetReplicaListArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t10 _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply rpcEnc_t10.wp_proof _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encGetReplicaListArgs, tagged, tGetReplicaListArgs] at HΨ
@@ -157,7 +157,7 @@ macro "glr_close" : tactic => `(tactic| (
   simp only [TypedPointsto.typedPointstoDef]
   iframe))
 
-theorem wp_rpcDec_t8 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
+theorem rpcDec_t8.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ replica.defs.GetLeaderReply.mk (W64 0) -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -172,7 +172,7 @@ theorem wp_rpcDec_t8 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
   iStructNamed Hp
   hdr_step_with decGLR (glr_close)
-  all_goals fld_step wp_rpcDec_t4 getU64 LeaderId fail glr_close
+  all_goals fld_step rpcDec_t4.wp_proof getU64 LeaderId fail glr_close
   all_goals ((try wp_auto); glr_close)
 
 end proof
@@ -201,7 +201,7 @@ theorem dec_GetLeaderReply : dec_GetLeaderReply.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data rep dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data rep dq $$ Hd
   iintro %t %r %ok H
   rcases hg : getTag rep with _ | ⟨t', rest⟩
   · simp only [hg]
@@ -219,7 +219,7 @@ theorem dec_GetLeaderReply : dec_GetLeaderReply.spec (GF := GF) := by
     wp_auto
     rw [decide_eq_false Hnn]
     wp_auto
-    wp_apply wp_rpcDec_t8 r rest dq p $$ Hr Hp
+    wp_apply rpcDec_t8.wp_proof r rest dq p $$ Hr Hp
     iintro %r2 %ok2 H2
     rcases hd : decGLR rest with _ | ⟨id, rest2⟩
     · simp only [hd]
@@ -265,7 +265,7 @@ theorem dec_GetLeaderReply : dec_GetLeaderReply.spec (GF := GF) := by
 
 /-! ## `[]bool` -/
 
-theorem wp_rpcDec_t15 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
+theorem rpcDec_t15.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ slice.nil -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -279,7 +279,7 @@ theorem wp_rpcDec_t15 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   unfold decBools
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
@@ -369,7 +369,7 @@ theorem wp_rpcDec_t15 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
           rw [show (sint.Z i).toNat = acc.length by word, hk]
           simp
         icases ownSlice_elem_acc (sint.Z i) false sl _ _ (by word) hlk $$ Hs with ⟨He, Hs⟩
-        wp_apply wp_rpcDec_t16 R cur dq _ _ $$ Hr He
+        wp_apply rpcDec_t16.wp_proof R cur dq _ _ $$ Hr He
         iintro %R2 %ok2 Hd
         rcases hd : decBool cur with _ | ⟨v, cur2⟩
         · simp only [hd]
@@ -458,7 +458,7 @@ macro "grl_close" : tactic => `(tactic| (
      done)))
 
 set_option maxHeartbeats 4000000 in
-theorem wp_rpcDec_t12 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
+theorem rpcDec_t12.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ replica.defs.GetReplicaListReply.mk slice.nil slice.nil false -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -475,9 +475,9 @@ theorem wp_rpcDec_t12 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
   iStructNamed Hp
   hdr_step_with decGRL (grl_close)
-  all_goals fld_step wp_rpcDec_t13 decStrs ReplicaList fail grl_close
-  all_goals fld_step wp_rpcDec_t15 decBools AliveList fail grl_close
-  all_goals fld_step wp_rpcDec_t16 decBool Ready fail grl_close
+  all_goals fld_step rpcDec_t13.wp_proof decStrs ReplicaList fail grl_close
+  all_goals fld_step rpcDec_t15.wp_proof decBools AliveList fail grl_close
+  all_goals fld_step rpcDec_t16.wp_proof decBool Ready fail grl_close
   all_goals ((try wp_auto); grl_close)
 
 end proof
@@ -565,7 +565,7 @@ theorem dec_GetReplicaListReply : dec_GetReplicaListReply.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data rep dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data rep dq $$ Hd
   iintro %t %r %ok H
   rcases hg : getTag rep with _ | ⟨t', rest⟩
   · simp only [hg]
@@ -583,7 +583,7 @@ theorem dec_GetReplicaListReply : dec_GetReplicaListReply.spec (GF := GF) := by
     wp_auto
     rw [decide_eq_false Hnn]
     wp_auto
-    wp_apply wp_rpcDec_t12 r rest dq p $$ Hr Hp
+    wp_apply rpcDec_t12.wp_proof r rest dq p $$ Hr Hp
     iintro %r2 %ok2 H2
     rcases hd : decGRL rest with _ | ⟨⟨rl, al, rd⟩, rest2⟩
     · simp only [hd]

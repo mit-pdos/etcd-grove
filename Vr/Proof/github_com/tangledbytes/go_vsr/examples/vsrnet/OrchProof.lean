@@ -85,7 +85,7 @@ theorem Orch.wp_proof
   icases Hd with ⟨#Hs, #Hc⟩
   ihave %Hls := ownSlice_len _ _ _ $$ Hs
   rw [List.length_map] at Hls
-  wp_apply wp_choose as %h %r %Hc
+  wp_apply choose.wp_proof as %h %r %Hc
   have hn : uint.nat v.Servers'.len = VsrWire.Cfg.cfgD.ns := by
     rw [show VsrWire.Cfg.cfgD.ns = VsrWire.Cfg.cfgD.servers.length from rfl]; word
   rw [hn]
@@ -99,7 +99,7 @@ theorem Orch.wp_proof
     iframe #
   -- the check
   wp_apply wp_Model as %m #Hm
-  wp_apply (wp_serveAddrs v VsrWire.Cfg.cfgD) $$ [] as %addrs Haddrs
+  wp_apply (serveAddrs.wp_proof v VsrWire.Cfg.cfgD) $$ [] as %addrs Haddrs
   · iframe #
     iunfold vr_dist.deployRepr
     iframe #
@@ -110,7 +110,7 @@ theorem Orch.wp_proof
   ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
   · iPkgInit
   wp_apply math.rand.wp_Intn_pos (W64 8) (by decide) as %x %Hx
-  wp_apply wp_attempt as %d -
+  wp_apply attempt.wp_proof as %d -
   ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
   have hlen' : sint.Z addrs.len = VsrWire.Cfg.cfgD.nc := by
     have := Hal.1

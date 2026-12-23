@@ -122,7 +122,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 open auth
 
-theorem auth.authStore.IsPutPermitted.wp_lb
+theorem auth.authStore.IsPutPermitted.wp_proofLb
     (h_isOpPermitted : auth.authStore.isOpPermitted.specLb (GF := GF)) :
     auth.authStore.IsPutPermitted.specLb (GF := GF) := by
   intro st R M n a info dq key k dk
@@ -144,7 +144,7 @@ theorem auth.authStore.IsPutPermitted.wp_lb
   iExactEq Hv
   all_goals simp [permOp]
 
-theorem auth.authStore.IsRangePermitted.wp_lb
+theorem auth.authStore.IsRangePermitted.wp_proofLb
     (h_isOpPermitted : auth.authStore.isOpPermitted.specLb (GF := GF)) :
     auth.authStore.IsRangePermitted.specLb (GF := GF) := by
   intro st R M n a info dq key re k e dk de
@@ -164,7 +164,7 @@ theorem auth.authStore.IsRangePermitted.wp_lb
   iExactEq Hv
   all_goals simp [permOp]
 
-theorem auth.authStore.IsRangePermitted.wp_lbR
+theorem auth.authStore.IsRangePermitted.wp_proofLbR
     (h_isOpPermitted : auth.authStore.isOpPermitted.specLbR (GF := GF)) :
     auth.authStore.IsRangePermitted.specLbR (GF := GF) := by
   intro st R M n a info dq key re k e dk de
@@ -187,7 +187,7 @@ theorem auth.authStore.IsRangePermitted.wp_lbR
   · iExactEq Hr
     all_goals simp [permOp]
 
-theorem auth.authStore.IsDeleteRangePermitted.wp_lb
+theorem auth.authStore.IsDeleteRangePermitted.wp_proofLb
     (h_isOpPermitted : auth.authStore.isOpPermitted.specLb (GF := GF)) :
     auth.authStore.IsDeleteRangePermitted.specLb (GF := GF) := by
   intro st R M n a info dq key re k e dk de

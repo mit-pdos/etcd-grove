@@ -142,7 +142,7 @@ theorem validHeaderFieldByte_eq (c : w8) :
 
 /-- `validHeaderFieldByte(c)` (`reader.go:693`): its two 64-bit masks are the token bytes,
 `http.hdrTokenByte`. -/
-theorem wp_validHeaderFieldByte (c : w8) :
+theorem validHeaderFieldByte.wp_proof (c : w8) :
     {{ (True : IProp GF) }}
       (App (Val (@! validHeaderFieldByte)) (Val #c))
     {{ RET #(http.hdrTokenByte c); True }} := by
@@ -153,7 +153,7 @@ theorem wp_validHeaderFieldByte (c : w8) :
 
 /-- `initCommonHeader()` (`reader.go:811`): a map of forty keys, each to itself, into
 `commonHeader`, which it leaves read-only. -/
-theorem wp_initCommonHeader :
+theorem initCommonHeader.wp_proof :
     {{ commonHeaderVar (GF := GF) }}
       (App (Val (@! initCommonHeader)) (Val #()))
     {{ RET #(); commonHeaderOk }} := by
@@ -204,7 +204,7 @@ theorem wp_initCommonHeader :
 
 /-- `canonicalMIMEHeaderKey(a)` (`reader.go:757`) of a slice of the bytes `s`: `canonKey s` (with
 the interned common key, which is the same string). -/
-theorem wp_canonicalMIMEHeaderKey (a : GoSlice) (s : List w8) :
+theorem canonicalMIMEHeaderKey.wp_proof (a : GoSlice) (s : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.net.textproto ∗ a ↦* s }}
       (App (Val (@! canonicalMIMEHeaderKey)) (Val #a))
     {{ (ok : Bool), RET (PairV #(http.canonKey s) #ok); True }} := by
@@ -237,7 +237,7 @@ theorem wp_canonicalMIMEHeaderKey (a : GoSlice) (s : List w8) :
     wp_apply wp_load_slice_index a (sint.Z j) s _ y Hj.1 $$ [Ha] with Ha
     · iframe Ha; ipureintro; exact Hy_lookup
     try wp_auto
-    wp_apply wp_validHeaderFieldByte
+    wp_apply validHeaderFieldByte.wp_proof
     have hn : sint.nat (j + W64 1) = sint.nat j + 1 := by word
     have hmem : y ∈ s := List.mem_of_getElem? Hy_lookup
     by_cases Htok : http.hdrTokenByte y = false
@@ -457,7 +457,7 @@ theorem wp_canonicalMIMEHeaderKey (a : GoSlice) (s : List w8) :
   · isplitr
     · unfold textprotoInitLC; iexact Hi
     iintro !> %Ψ HP HΨ
-    wp_apply wp_initCommonHeader $$ HP as HQ
+    wp_apply initCommonHeader.wp_proof $$ HP as HQ
     iapply HΨ $$ HQ
   unfold commonHeaderOk
   icases Hok with ⟨%m, %M, #Hv, #Hm, %HM⟩
@@ -482,7 +482,7 @@ theorem wp_canonicalMIMEHeaderKey (a : GoSlice) (s : List w8) :
     iapply HΦ; ipureintro; exact hk.symm
 
 /-- `CanonicalMIMEHeaderKey(s)` (`reader.go:662`): `canonKey s`. -/
-theorem wp_CanonicalMIMEHeaderKey (s : GoString) :
+theorem CanonicalMIMEHeaderKey.wp_proof (s : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.net.textproto }}
       (App (Val (@! CanonicalMIMEHeaderKey)) (Val #s))
     {{ RET #(http.canonKey s); True }} := by
@@ -508,7 +508,7 @@ theorem wp_CanonicalMIMEHeaderKey (s : GoString) :
     list_elem s (sint.nat j) as y
     rw [ite_eq_left Hj.1, Hy_lookup]
     try wp_auto
-    wp_apply wp_validHeaderFieldByte
+    wp_apply validHeaderFieldByte.wp_proof
     have hn : sint.nat (j + W64 1) = sint.nat j + 1 := by word
     have hmem : y ∈ s := List.mem_of_getElem? Hy_lookup
     by_cases Htok : http.hdrTokenByte y = false
@@ -528,7 +528,7 @@ theorem wp_CanonicalMIMEHeaderKey (s : GoString) :
         wp_if_destruct
         · try wp_auto
           wp_apply wp_string_to_bytes s as %sl ⟨Hsl', -⟩
-          wp_apply wp_canonicalMIMEHeaderKey sl s $$ [$Hsl'] as %ok -
+          wp_apply canonicalMIMEHeaderKey.wp_proof sl s $$ [$Hsl'] as %ok -
           try wp_auto
           wp_for_post
           iapply HΦ; ipureintro; rfl
@@ -566,7 +566,7 @@ theorem wp_CanonicalMIMEHeaderKey (s : GoString) :
         wp_if_destruct
         · try wp_auto
           wp_apply wp_string_to_bytes s as %sl ⟨Hsl', -⟩
-          wp_apply wp_canonicalMIMEHeaderKey sl s $$ [$Hsl'] as %ok -
+          wp_apply canonicalMIMEHeaderKey.wp_proof sl s $$ [$Hsl'] as %ok -
           try wp_auto
           wp_for_post
           iapply HΦ; ipureintro; rfl

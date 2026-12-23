@@ -36,7 +36,7 @@ variable [strconvA : strconv.Assumptions] -- N-5
 set_option hygiene false in
 /-- `HandleWrite2`'s common tail (the reply). -/
 local macro "w2_tail" : tactic => `(tactic| (
-  wp_apply GryffParticipant.wp_GetStoreMetadata_int $$ [Hsm Hst]
+  wp_apply GryffParticipant.GetStoreMetadata.wp_proofInt $$ [Hsm Hst]
     as %md2 ⟨%tp2, %gt2, %Htag2, #Htp2, Hmd2, Hsm, Hback2, -, -⟩
   · iframe Hfix Hsm Hst
   icases storeMeta_acc _ _ $$ Hmd2 with ⟨HmdT2, HmdB2⟩
@@ -54,7 +54,7 @@ local macro "w2_tail" : tactic => `(tactic| (
   ipureintro; exact Hdom))
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
-theorem GryffParticipant.wp_HandleWrite2_int (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
+theorem GryffParticipant.HandleWrite2.wp_proofInt (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (smR owR : Loc) (sm : GMap w64 Loc) (ow : GMap w32 Loc) (V : w64 → IProp GF)
     (vt : model.ValTag) (ong : AMap 32 w32) (gv : src.gryffproto.ValTag) (rid cid : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗
@@ -76,17 +76,17 @@ theorem GryffParticipant.wp_HandleWrite2_int (pa : Loc) (ip : GoInterface) (k : 
   iStructNamedPrefix vt "vt"
   ipersist vtT
   wp_printf HPr
-  wp_apply GryffParticipant.wp_GetStoreMetadata_int $$ [$Hfix $Hsm $Hst]
+  wp_apply GryffParticipant.GetStoreMetadata.wp_proofInt $$ [$Hfix $Hsm $Hst]
     as %md ⟨%tp0, %gt0, %Htag0, #Htp0, Hmd, Hsm, Hback, -, %Hmd0⟩
   icases storeMeta_acc _ _ $$ Hmd with ⟨HmdT, HmdB⟩
-  wp_apply Tag.wp_LessThan $$ [$Htp0] as -
+  wp_apply Tag.LessThan.wp_proof $$ [$Htp0] as -
   wp_join iprop(applied_ptr ↦ (if (tagOf gt0).lt (tagOf gv.T') then W64 1 else W64 0)) at next
     with [applied] as applied
   · cases (tagOf gt0).lt (tagOf gv.T') <;> wp_auto <;> wp_join_done
   icases Hback $$ [HmdB HmdT] with ⟨Hst, Halive⟩
   · iapply HmdB $$ HmdT
   rw [Htag0] at *
-  wp_apply GryffParticipant.wp_HandleOverwrite_int $$ [$Hfix $Hsm $Hst $Hip $HV $vtT]
+  wp_apply GryffParticipant.HandleOverwrite.wp_proofInt $$ [$Hfix $Hsm $Hst $Hip $HV $vtT]
     as ⟨%sm', Hsm, Hst, HV, %Hsm'⟩
   wp_apply wp_mapDelete $$ How as How
   ihave Howr := owRep_del _ _ cid $$ Howr

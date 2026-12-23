@@ -5,8 +5,8 @@
 shared mode, a spine to the directory `j` at `dir` (a fraction) and a call permission fraction. Where the file
 system cannot fail on `dir` (`FsNoErrOn (· = dir)`): `nil`, and every entry the log had when the caller knew its
 length is committed (`osLogLb n` to `osCommitLb n`), or an error, and then `dir` does not fit (`¬ PathFits dir`:
-the open's only failure left, `os.Open.wp_dirS`; where `dir` fits the open, the sync, `os.File.Sync.specDirS`,
-whose error needs `¬ FsNoErrIno`, and the close, `os.File.Close.wp_dirSNE`, all succeed). `server.defrag` (which
+the open's only failure left, `os.Open.wp_proofDirS`; where `dir` fits the open, the sync, `os.File.Sync.specDirS`,
+whose error needs `¬ FsNoErrIno`, and the close, `os.File.Close.wp_proofDirSNE`, all succeed). `server.defrag` (which
 syncs `db`'s rename, W5) panics on the error and refutes it by its path's fit; `Server` (which syncs `db`'s
 create, 2026-12-09) returns on it. Until 2026-12-09 `PathFits dir` was a premise and the error absent.
 -/

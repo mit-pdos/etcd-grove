@@ -63,7 +63,7 @@ def replica.Replica.waitForPeerConnections.specX : Prop :=
 
 variable [EpNetDeps GF] [EpReplicaDeps GF]
 
-theorem replica.Replica.waitForPeerConnections.spec_holds (hSC : replica.Replica.serveConnDial.specX (GF := GF))
+theorem replica.Replica.waitForPeerConnections.wp_proofHolds (hSC : replica.Replica.serveConnDial.specX (GF := GF))
     (hPrintln : dlog.Logger.Println.spec (GF := GF)) (hFatal : dlog.Logger.Fatal.spec (GF := GF)) :
     replica.Replica.waitForPeerConnections.specX (GF := GF) := by
   intro γ r id L p Rext done γc

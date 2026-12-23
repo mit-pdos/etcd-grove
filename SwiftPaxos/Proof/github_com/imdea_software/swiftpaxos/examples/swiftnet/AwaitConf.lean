@@ -141,7 +141,7 @@ theorem awaitConf.wp_proof (D : SwNetDeps (hG := hG)) : awaitConf.spec (hG := hG
         wp_auto
         rw [show sint.Z (W64 0) = 0 from rfl, go.arrayIndexRef_0,
           show (W64 9 - W64 0 : w64) = W64 9 from rfl]
-        wp_apply wp_decode _ (DFrac.own 1) cf cs nr hn Hv Hcs $$ [$Hsl] as %sl ⟨Hsl, Hcsl⟩
+        wp_apply decode.wp_proof _ (DFrac.own 1) cf cs nr hn Hv Hcs $$ [$Hsl] as %sl ⟨Hsl, Hcsl⟩
         by_cases hN : cf.n = nr
         rotate_left
         · rw [decide_eq_false hN]

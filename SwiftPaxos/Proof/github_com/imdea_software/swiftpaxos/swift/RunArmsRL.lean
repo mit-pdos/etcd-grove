@@ -5,7 +5,7 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swift/RunArmsRL.lean (l
 The run loop's own arms of `swift.RunArms` over `swift.runInv` (the run-loop side's; the
 descriptor and recovery arms are the other sides', notes/prove-swift.md §22):
 
-* `swift.runArm_leader`: `r.leader()` (`replica.Leader(r.ballot, r.N)`), the `leader` arm.
+* `swift.Replica.leader.wp_proofRunArm`: `r.leader()` (`replica.Leader(r.ballot, r.N)`), the `leader` arm.
 * `swift.runArm_propose` (round 18): `r.handleProposal(gp)`, the `propose` arm, over
   `handleProposal.specI DS` (HandleProposal.lean, round 20) at `DS := descDSN γ γc γm x` (round 24)
   (round 19/D20: `runInv` holds `descDS`, RunInvD.lean; the run loop's numbering `seqOwn`).
@@ -35,7 +35,7 @@ variable [swift.Assumptions] [replica.Assumptions] [replica.defs.Assumptions] [r
 
 /-- The `leader` arm: `r.leader()` reads the run loop's quarter of `ballot` and the replica's
 `N`. -/
-theorem swift.runArm_leader (wp_Leader : replica.Leader.spec) (rp : Loc) (γ : sp.Names)
+theorem swift.Replica.leader.wp_proofRunArm (wp_Leader : replica.Leader.spec) (rp : Loc) (γ : sp.Names)
     (γc γm : GName) (x : swift.RunX) :
     {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
         swift.runInv rp γ γc γm x }}

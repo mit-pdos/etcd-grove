@@ -31,7 +31,7 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apimachinery.pkg.util.sets.Assumptions]
 
 /-- `sets.NewString()` (no items): a new empty set. -/
-theorem wp_NewString_nil_of (wp_New : New.spec (GF := GF) (hG := hG)) :
+theorem NewString.wp_proofNilOf (wp_New : New.spec (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.sets }}
       (App (Val (@! NewString)) (Val #slice.nil))
     {{ (r : Loc), RET #r; r ↦$ (∅ : GMap GoString Elem) }} := by

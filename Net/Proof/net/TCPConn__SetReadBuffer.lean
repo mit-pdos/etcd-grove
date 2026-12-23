@@ -39,10 +39,10 @@ theorem TCPConn.SetReadBuffer.wp_proof : TCPConn.SetReadBuffer.spec (GF := GF) (
   iStructNamed Hv
   (try wp_method_call)
   wp_auto
-  wp_apply wp_conn_ok _ fd Hfdn $$ conn
+  wp_apply conn.ok.wp_proof _ fd Hfdn $$ conn
   iStructNamed conn
   wp_auto
-  wp_apply wp_setReadBuffer fd cn s a _ _ _ n Q $$ Hfd Hat HAU as %res %e HQ #He
+  wp_apply setReadBuffer.wp_proof fd cn s a _ _ _ n Q $$ Hfd Hat HAU as %res %e HQ #He
   rcases res with _ | k
   · unfold resKind; icases He with %he; subst he
     wp_auto

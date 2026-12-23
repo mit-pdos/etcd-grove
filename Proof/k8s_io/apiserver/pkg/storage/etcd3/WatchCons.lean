@@ -13,7 +13,7 @@ from `incomingEventChan` and `sendEvent` on each result. Here:
 - `kWcCons`: the watch channel's fields the consumers read, with `kWcProd` (persistent);
 - `kProcSt`: the processing side's resources (the incoming channel's consumer half, `procd`'s half,
   `procEx`, the alive fraction);
-- `wp_Empty_everything`: `storage.Everything`'s `Empty()` (`everythingOk`), and `selPredOkW` of it.
+- `SelectionPredicate.Empty.wp_proofEverything`: `storage.Everything`'s `Empty()` (`everythingOk`), and `selPredOkW` of it.
 -/
 module
 
@@ -531,7 +531,7 @@ theorem selEmptyOk_of_triple (i : GoInterfaceOk) :
 
 /-- **`Empty()` of `storage.Everything`** (`everythingOk`): `ShardingEnabled()` is `false` on the
 `nil` shard selector, and `labelFieldEmpty()` calls the two selectors' `Empty()`, both `true`. -/
-theorem wp_Empty_everything
+theorem SelectionPredicate.Empty.wp_proofEverything
     (wp_ShardingEnabled : storage.SelectionPredicate.ShardingEnabled.spec (GF := GF) (hG := hG))
     (wp_labelFieldEmpty : storage.SelectionPredicate.labelFieldEmpty.spec (GF := GF) (hG := hG))
     (pp : Loc) (dq : DFrac) (p : k8s_io.apiserver.pkg.storage.SelectionPredicate) :
@@ -574,7 +574,7 @@ theorem everything_selPredOkW
   · imodintro; iintro %h; cases h
   imodintro
   iintro %pp %dq %Φ Hp HΦ
-  iapply (wp_Empty_everything wp_ShardingEnabled wp_labelFieldEmpty pp dq p) $$ [$Hp]
+  iapply (SelectionPredicate.Empty.wp_proofEverything wp_ShardingEnabled wp_labelFieldEmpty pp dq p) $$ [$Hp]
   · iframe #
     unfold _root_.Perennial.k8s_io.apiserver.pkg.storage.etcd3.everythingOk
     iexact He

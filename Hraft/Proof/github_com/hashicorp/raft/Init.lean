@@ -110,51 +110,51 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       EtcdGrove.ExternalInit.errors _root_.Perennial.errors.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of ErrLeader))
   try wp_auto
-  wp_apply wp_New_excl as %xErrLeader ⟨#SErrLeader, #EErrLeader, XErrLeader⟩
+  wp_apply errors.New.wp_proofExcl as %xErrLeader ⟨#SErrLeader, #EErrLeader, XErrLeader⟩
   -- translated initializer of ErrNotLeader))
   try wp_auto
-  wp_apply wp_New_excl as %xErrNotLeader ⟨#SErrNotLeader, #EErrNotLeader, XErrNotLeader⟩
+  wp_apply errors.New.wp_proofExcl as %xErrNotLeader ⟨#SErrNotLeader, #EErrNotLeader, XErrNotLeader⟩
   -- translated initializer of ErrNotVoter))
   try wp_auto
-  wp_apply wp_New_excl as %xErrNotVoter ⟨#SErrNotVoter, #EErrNotVoter, XErrNotVoter⟩
+  wp_apply errors.New.wp_proofExcl as %xErrNotVoter ⟨#SErrNotVoter, #EErrNotVoter, XErrNotVoter⟩
   -- translated initializer of ErrLeadershipLost))
   try wp_auto
-  wp_apply wp_New_excl as %xErrLeadershipLost ⟨#SErrLeadershipLost, #EErrLeadershipLost, XErrLeadershipLost⟩
+  wp_apply errors.New.wp_proofExcl as %xErrLeadershipLost ⟨#SErrLeadershipLost, #EErrLeadershipLost, XErrLeadershipLost⟩
   -- translated initializer of ErrAbortedByRestore))
   try wp_auto
-  wp_apply wp_New_excl as %xErrAbortedByRestore ⟨#SErrAbortedByRestore, #EErrAbortedByRestore, XErrAbortedByRestore⟩
+  wp_apply errors.New.wp_proofExcl as %xErrAbortedByRestore ⟨#SErrAbortedByRestore, #EErrAbortedByRestore, XErrAbortedByRestore⟩
   -- translated initializer of ErrRaftShutdown))
   try wp_auto
-  wp_apply wp_New_excl as %xErrRaftShutdown ⟨#SErrRaftShutdown, #EErrRaftShutdown, XErrRaftShutdown⟩
+  wp_apply errors.New.wp_proofExcl as %xErrRaftShutdown ⟨#SErrRaftShutdown, #EErrRaftShutdown, XErrRaftShutdown⟩
   -- translated initializer of ErrEnqueueTimeout))
   try wp_auto
-  wp_apply wp_New_excl as %xErrEnqueueTimeout ⟨#SErrEnqueueTimeout, #EErrEnqueueTimeout, XErrEnqueueTimeout⟩
+  wp_apply errors.New.wp_proofExcl as %xErrEnqueueTimeout ⟨#SErrEnqueueTimeout, #EErrEnqueueTimeout, XErrEnqueueTimeout⟩
   -- translated initializer of ErrNothingNewToSnapshot))
   try wp_auto
-  wp_apply wp_New_excl as %xErrNothingNewToSnapshot ⟨#SErrNothingNewToSnapshot, #EErrNothingNewToSnapshot, XErrNothingNewToSnapshot⟩
+  wp_apply errors.New.wp_proofExcl as %xErrNothingNewToSnapshot ⟨#SErrNothingNewToSnapshot, #EErrNothingNewToSnapshot, XErrNothingNewToSnapshot⟩
   -- translated initializer of ErrUnsupportedProtocol))
   try wp_auto
-  wp_apply wp_New_excl as %xErrUnsupportedProtocol ⟨#SErrUnsupportedProtocol, #EErrUnsupportedProtocol, XErrUnsupportedProtocol⟩
+  wp_apply errors.New.wp_proofExcl as %xErrUnsupportedProtocol ⟨#SErrUnsupportedProtocol, #EErrUnsupportedProtocol, XErrUnsupportedProtocol⟩
   -- translated initializer of ErrCantBootstrap))
   try wp_auto
-  wp_apply wp_New_excl as %xErrCantBootstrap ⟨#SErrCantBootstrap, #EErrCantBootstrap, XErrCantBootstrap⟩
+  wp_apply errors.New.wp_proofExcl as %xErrCantBootstrap ⟨#SErrCantBootstrap, #EErrCantBootstrap, XErrCantBootstrap⟩
   -- translated initializer of ErrLeadershipTransferInProgress))
   try wp_auto
-  wp_apply wp_New_excl as %xErrLeadershipTransferInProgress ⟨#SErrLeadershipTransferInProgress, #EErrLeadershipTransferInProgress, XErrLeadershipTransferInProgress⟩
+  wp_apply errors.New.wp_proofExcl as %xErrLeadershipTransferInProgress ⟨#SErrLeadershipTransferInProgress, #EErrLeadershipTransferInProgress, XErrLeadershipTransferInProgress⟩
   -- translated initializer of ErrIncompatibleLogStore))
   try wp_auto
-  wp_apply wp_New_excl as %xErrIncompatibleLogStore ⟨#SErrIncompatibleLogStore, #EErrIncompatibleLogStore, XErrIncompatibleLogStore⟩
+  wp_apply errors.New.wp_proofExcl as %xErrIncompatibleLogStore ⟨#SErrIncompatibleLogStore, #EErrIncompatibleLogStore, XErrIncompatibleLogStore⟩
   -- translated initializer of errShortBuffer))
   try wp_auto
-  wp_apply wp_New_excl as %xerrShortBuffer ⟨#SerrShortBuffer, #EerrShortBuffer, XerrShortBuffer⟩
+  wp_apply errors.New.wp_proofExcl as %xerrShortBuffer ⟨#SerrShortBuffer, #EerrShortBuffer, XerrShortBuffer⟩
   -- translated initializer of ErrTransportShutdown))
   try wp_auto
   wp_alloc_anon
   try wp_auto
-  wp_apply wp_New_excl as %xErrTransportShutdown ⟨#SErrTransportShutdown, #EErrTransportShutdown, XErrTransportShutdown⟩
+  wp_apply errors.New.wp_proofExcl as %xErrTransportShutdown ⟨#SErrTransportShutdown, #EErrTransportShutdown, XErrTransportShutdown⟩
   -- translated initializer of ErrPipelineShutdown))
   try wp_auto
-  wp_apply wp_New_excl as %xErrPipelineShutdown ⟨#SErrPipelineShutdown, #EErrPipelineShutdown, XErrPipelineShutdown⟩
+  wp_apply errors.New.wp_proofExcl as %xErrPipelineShutdown ⟨#SErrPipelineShutdown, #EErrPipelineShutdown, XErrPipelineShutdown⟩
   -- translated initializer of keyCurrentTerm))
   try wp_auto
   wp_alloc_anon
@@ -169,10 +169,10 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- translated initializer of keyLastVoteCand))
   -- translated initializer of ErrLogNotFound))
   try wp_auto
-  wp_apply wp_New_excl as %xErrLogNotFound ⟨#SErrLogNotFound, #EErrLogNotFound, XErrLogNotFound⟩
+  wp_apply errors.New.wp_proofExcl as %xErrLogNotFound ⟨#SErrLogNotFound, #EErrLogNotFound, XErrLogNotFound⟩
   -- translated initializer of ErrPipelineReplicationNotSupported))
   try wp_auto
-  wp_apply wp_New_excl as %xErrPipelineReplicationNotSupported ⟨#SErrPipelineReplicationNotSupported, #EErrPipelineReplicationNotSupported, XErrPipelineReplicationNotSupported⟩
+  wp_apply errors.New.wp_proofExcl as %xErrPipelineReplicationNotSupported ⟨#SErrPipelineReplicationNotSupported, #EErrPipelineReplicationNotSupported, XErrPipelineReplicationNotSupported⟩
   try wp_auto
   ipersist HErrLeader
   ipersist HErrNotLeader

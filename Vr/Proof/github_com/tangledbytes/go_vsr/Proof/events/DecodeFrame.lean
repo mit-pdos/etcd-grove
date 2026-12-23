@@ -118,7 +118,7 @@ open examples in
 /-- `dec.readValue(c)` on a healthy decoder of `γ`'s stream (see the file header): the next
 line's value `encEvent m` in a slice of the buffer, with the way back to a healthy decoder past
 it; or an error, the decoder's sticky error still nil. -/
-theorem jsonstream.wp_readValue
+theorem jsonstream.json.Decoder.readValue.wp_proof
     (wp_skipSpace : encoding.json.skipSpace.spec (GF := GF) (hG := hG))
     (wp_endsInNumber : encoding.json.endsInNumber.spec (GF := GF) (hG := hG))
     (wp_fetch : encoding.json.Decoder.fetch_conn.spec (GF := GF) (hG := hG))
@@ -525,7 +525,7 @@ theorem events.Decoder.Decode_frame.wp_proof
   iintro %cd #Hfns
   wp_auto
   have hst : events.rstreamAt ms pend (bs.drop (sint.nat d.prevEnd')) R := HU ▸ Hst
-  wp_apply (jsonstream.wp_readValue wp_skipSpace wp_endsInNumber wp_fetch γ dec cd
+  wp_apply (jsonstream.json.Decoder.readValue.wp_proof wp_skipSpace wp_endsInNumber wp_fetch γ dec cd
     (encoding.json.kitFn go!"jsonMarshal") (encoding.json.kitFn go!"jsonUnmarshal") d bs pre R cn s a
     ms pend Hde Hbuf HR hst) $$ [Hd Hb Hcap Htok]
   · rw [Hdr]

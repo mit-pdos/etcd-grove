@@ -115,7 +115,7 @@ theorem txName_keyR [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (tx 
       iintro -
       iexact Hs0
 
-theorem Tx.Bucket.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hmint : RdHandleMint (GF := GF))
+theorem Tx.Bucket.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hmint : RdHandleMint (GF := GF))
     (hBr : Bucket.Bucket_r.spec (GF := GF) (hG := hG))
     (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (name : GoSlice) (n : GoString) (dq : DFrac)
     (byTx : Bool) (hro : T.rw = false) :
@@ -193,7 +193,7 @@ cached child's handle at `T.gen n` by `gensOK`); a miss is no bucket of the data
 (`wtxData_none_of`), a cached child leaves the records as they are, and an open closes the new
 records back (`boltTxDef_wclose`: `txShape_bktOpened`, `gensOK_bktOpened`, `wrFacts_bktOpened`,
 and `flViewU_bktOpened_root'`, `Read/PubWBktFl`). -/
-theorem Tx.Bucket.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+theorem Tx.Bucket.wp_proofWriter [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hBw : Bucket.Bucket_w.spec (GF := GF) (hG := hG))
     (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (name : GoSlice) (n : GoString) (dq : DFrac)
     (byTx : Bool) (hrw : T.rw = true) :
@@ -342,8 +342,8 @@ theorem Tx.Bucket.wp_proof (hBr : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsE
     Tx.Bucket.spec (GF := GF) (hG := hG) := by
   intro _ _ _ tx γ q T name n dq byTx
   by_cases hrw : T.rw = true
-  · exact Tx.Bucket.wp_writer hBw tx γ q T name n dq byTx hrw
-  · exact Tx.Bucket.wp_reader rdHandleMint_holds hBr tx γ q T name n dq byTx
+  · exact Tx.Bucket.wp_proofWriter hBw tx γ q T name n dq byTx hrw
+  · exact Tx.Bucket.wp_proofReader rdHandleMint_holds hBr tx γ q T name n dq byTx
       (Bool.eq_false_iff.2 hrw)
 
 end proof

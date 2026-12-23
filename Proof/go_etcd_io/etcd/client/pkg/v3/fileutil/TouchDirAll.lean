@@ -93,11 +93,11 @@ private theorem touchAbsent
   wp_auto
   ihave %hlgnn := zapLoggerOk_ne_null lg $$ Hlg
   simp only [hlgnn, decide_false, Bool.not_false]
-  wp_apply wp_verifyAssert_true as -
+  wp_apply Assert.wp_proofTrue as -
   subst hd
   icases osPathS_cleanAbs_keep R parent _ jp $$ Hp with ⟨Hp, %hclean⟩
   wp_apply wp_Exist (child parent name) _ _
-    (os.Stat.wp_absentS parent name R jp (.only [name]) (DFrac.own qp) (DFrac.own q) h 1 hname
+    (os.Stat.wp_proofAbsentS parent name R jp (.only [name]) (DFrac.own qp) (DFrac.own q) h 1 hname
       (by simp [NameSet.Mem]) hnone) $$ [Hp Hn Hperm] as %b ⟨%err, %hb, Hp, Hn, Hperm, %herr⟩
   · iframe; isplitl [] <;> iassumption
   simp only [herr, decide_false] at hb
@@ -449,7 +449,7 @@ private theorem touchDir
   wp_auto
   ihave %hlgnn := zapLoggerOk_ne_null lg $$ Hlg
   simp only [hlgnn, decide_false, Bool.not_false]
-  wp_apply wp_verifyAssert_true as -
+  wp_apply Assert.wp_proofTrue as -
   icases osPathS_cleanAbs_keep R d dq J $$ Hp with ⟨Hp, %hclean⟩
   -- (#92 item 7) the first `Stat`'s error witnessed: where the file system cannot fail on `d`, `Exist` answers `true`
   have hEx := wp_Exist d
@@ -458,7 +458,7 @@ private theorem touchDir
       ⌜err ≠ interface.nil → ¬ FsNoErrAt d⌝))
     (by
       iintro %Φ' Hpre HΦ'
-      wp_apply os.Stat.wp_dirSW d R J dq qc $$ Hpre as %fi %err ⟨Hp, Hperm, Hor⟩
+      wp_apply os.Stat.wp_proofDirSW d R J dq qc $$ Hpre as %fi %err ⟨Hp, Hperm, Hor⟩
       iapply HΦ'
       iframe Hp Hperm
       icases Hor with (⟨%fs, %sz, %h1, -⟩ | %h2)
@@ -571,9 +571,9 @@ private theorem touchDir
           ipureintro; omega
     rw [← hdfull]
     try wp_auto
-    -- `wp_spineS` is stated over `os.MkdirAll` (`@! os.MkdirAll`, go-models-rest), not `go!"os.MkdirAll"`
+    -- `wp_proofSpineS` is stated over `os.MkdirAll` (`@! os.MkdirAll`, go-models-rest), not `go!"os.MkdirAll"`
     try rw [show (go!"os.MkdirAll" : GoString) = os.MkdirAll from rfl]
-    wp_apply os.MkdirAll.wp_spineS (joinPath [] rcs) j0 (W32 448) R dq qc hR hm cs J hcs (by decide) $$ [Hs Hperm]
+    wp_apply os.MkdirAll.wp_proofSpineS (joinPath [] rcs) j0 (W32 448) R dq qc hR hm cs J hcs (by decide) $$ [Hs Hperm]
       as %err ⟨Hs, Hperm, #Hfe⟩
     · iframe; (repeat' isplitl []) <;> iassumption
     cases err with

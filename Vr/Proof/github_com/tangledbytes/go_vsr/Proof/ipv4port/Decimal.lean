@@ -68,7 +68,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : ipv4port.Assumptions]
 
-theorem ipv4port.wp_decimal (n : w64) (hn : 0 ≤ sint.Z n) :
+theorem ipv4port.decimal.wp_proof (n : w64) (hn : 0 ≤ sint.Z n) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.ipv4port }}
       (App (Val (@! ipv4port.decimal)) (Val #n))
     {{ RET #(ipv4port.decStr (sint.nat n)); True }} := by

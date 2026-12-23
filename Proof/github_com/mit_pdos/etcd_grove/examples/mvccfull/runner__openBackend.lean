@@ -37,7 +37,7 @@ omit mvcc_sem srv_sem in
 open go_etcd_io.etcd.server.v3.storage.backend in
 /-- `mvccrand.wp_DefaultBackendConfig`, restated here: mvccrand's carries mvccrand's package
 assumptions (a section variable of its file), which nothing here has. -/
-private theorem wp_DefaultBackendConfig' (lg : Loc) :
+private theorem backend.DefaultBackendConfig.wp_proof' (lg : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend }}
       (App (Val (@! go_etcd_io.etcd.server.v3.storage.backend.DefaultBackendConfig)) (Val #lg))
     {{ (c : BackendConfig), RET #c;
@@ -65,7 +65,7 @@ theorem runner.openBackend.wp_proof
   simp only [TypedPointsto.typedPointstoDef]
   iNamed Hcfg
   wp_auto
-  wp_apply wp_DefaultBackendConfig' as %bc %Hbc
+  wp_apply backend.DefaultBackendConfig.wp_proof' as %bc %Hbc
   obtain ⟨hdl, hhooks, hlgc, hmlk, htmo, hmms⟩ := Hbc
   (try wp_auto)
   -- the batch limit set: `limOf cfg` (the interval, any)
