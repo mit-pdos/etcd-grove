@@ -66186,3 +66186,11 @@ assumption that the proxy metrics register successfully.
   pages may be answered by different members, so the caller's read must give states of one history
   (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
   request it makes, so it serves the single-process and the distributed watch.
+
+### 2026-12-23, perennial#759, `EtcdManualResolver.Close` in the spec plan
+
+- **Spec and defect.** `SpecPlan/.../internal/resolver/EtcdManualResolver__Close.lean` was stated on the outer type. A promoted
+  method now resolves on the embedded object, so `newClient` calls `(*manual.Resolver).Close` and could not use it.
+- **Change.** Replaced by `SpecPlan/Spec/google_golang_org/grpc/resolver/manual/Resolver__Close.lean`, the main tree's proved
+  statement. `New.spec`'s post also gives `resolverCloser r` (the main tree's `etcdResolverCloser`), which holds what it takes.
+- **Decision.** Asked for by the lead of the Perennial move.

@@ -439,7 +439,7 @@ variable [sem : go.Semantics]
 variable [package_sem' : net.Assumptions]
 
 /-- `(*conn).ok()` on a `conn` holding a non-nil `fd`: `true`. -/
-theorem conn.ok.wp_proof (c fd : Loc) (hfd : fd ≠ null) (Φ : val → IProp GF) :
+theorem conn.wp_ok (c fd : Loc) (hfd : fd ≠ null) (Φ : val → IProp GF) :
     (c ↦□ (conn.mk fd) : IProp GF) -∗ Φ #true -∗
     WP (App (Val #(methods (go.GoType.PointerType conn.ty) go!"ok" #c)) (Val #())) {{ Φ }} := by
   iintro #Hc HΦ
