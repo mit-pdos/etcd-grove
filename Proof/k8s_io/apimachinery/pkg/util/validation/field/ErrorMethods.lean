@@ -131,7 +131,7 @@ theorem Error.ErrorBody.wp_proof
            iapply (fmt.isArg_stringer (GF := GF) ⟨ErrorType.ty, #v.Type'⟩ Hms.1 Hms.2.1 Hms.2.2.1 Hms.2.2.2)
            iexact HTs
          iapply BigSepL2.bigSepL2_cons.2
-         isplitr; · simp only [_root_.Perennial.fmt.isArg]; ipureintro; rfl
+         isplitr; · simp only [_root_.Perennial.fmt.isArg]; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
          iapply BigSepL2.bigSepL2_nil.2; itrivial)
     | ((try simp only [method_unfold])
        (try wp_auto)

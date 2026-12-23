@@ -128,7 +128,7 @@ def acceptedConn (γ : GryffNames GF) (k : Fin model.nR) (conn : GoInterface) : 
 
 set_option goose.wp.extras true
 
-theorem genericsmr.Replica.clientListener.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
+theorem genericsmr.Replica.clientListener.wp_proof [HasExt reflectExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
     (conn : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ acceptedConn γ k conn }}
@@ -306,7 +306,7 @@ theorem isListener_open (li : GoInterface) (l : w64) :
       Perennial.net.lisAt t l x := by
   unfold Perennial.net.isListener; exact .rfl
 
-theorem genericsmr.Replica.WaitForClientConnections.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
+theorem genericsmr.Replica.WaitForClientConnections.wp_proof [HasExt reflectExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     (r gR : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ listenerOwn γ ρ k gR }}

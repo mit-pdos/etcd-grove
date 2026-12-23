@@ -29,7 +29,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
-theorem txn.WarnOfExpensiveReadOnlyRangeRequest.wp_proof
+theorem txn.WarnOfExpensiveReadOnlyRangeRequest.wp_proof [HasExt reflectExt]
     (hNil : txn.isNil.spec (GF := GF) (hG := hG))
     (hGen : txn.warnOfExpensiveGenericRequest.spec (GF := GF) (hG := hG)) :
     txn.WarnOfExpensiveReadOnlyRangeRequest.spec (GF := GF) (hG := hG) := by

@@ -98,17 +98,17 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
   · iframe #
     iapply BigSepL2.bigSepL2_cons.2
     isplitr
-    · simp only [_root_.Perennial.fmt.isArg]; ipureintro; rfl
+    · simp only [_root_.Perennial.fmt.isArg]; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
     iapply BigSepL2.bigSepL2_cons.2
     isplitr
     · iapply (fmt.isArg_stringer ⟨go_etcd_io.etcd.client.pkg.v3.types.ID.ty, #id⟩ hF hE hS hC)
       iexact HidS
     iapply BigSepL2.bigSepL2_cons.2
     isplitr
-    · simp only [_root_.Perennial.fmt.isArg]; ipureintro; rfl
+    · simp only [_root_.Perennial.fmt.isArg]; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
     iapply BigSepL2.bigSepL2_cons.2
     isplitr
-    · simp only [_root_.Perennial.fmt.isArg]; ipureintro; rfl
+    · simp only [_root_.Perennial.fmt.isArg]; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
     iapply BigSepL2.bigSepL2_nil.2
     itrivial
   (try wp_auto)

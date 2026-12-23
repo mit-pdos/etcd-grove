@@ -111,7 +111,7 @@ theorem replicaAddrs_split {a : GoString} (ha : a ∈ replicaAddrs) :
   exact ⟨gryff_dist.hostOf a, fmt.decimalNat (gryff_dist.portNat a), by
     rw [gryff_dist.colon_eq]; simpa using hs⟩
 
-theorem genericsmr.Replica.ConnectToPeers.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
+theorem genericsmr.Replica.ConnectToPeers.wp_proof [HasExt reflectExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
     (wp_serve : serveClientSpec γ ρ k r gR)
     (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗

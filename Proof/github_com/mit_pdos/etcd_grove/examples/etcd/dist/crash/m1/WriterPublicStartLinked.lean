@@ -569,7 +569,7 @@ theorem EtcdServer.Start.wp_proofLinkF {pool : Bool} {lent : Option (SrvLent GF)
 
 open _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3 _root_.Perennial.go_etcd_io.etcd.pkg.v3 go_uber_org
 
-private theorem wp_publishRequest [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
+private theorem wp_publishRequest [HasExt reflectExt] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.raftRequest.specFloor (GF := GF) (hG := hG) true :=
   EtcdServer.raftRequest.wp_proofFloor true

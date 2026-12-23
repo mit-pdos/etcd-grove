@@ -124,7 +124,7 @@ theorem toNat_lt_of_lt' {a b : Int} {n : Nat} (h1 : n = b.toNat) (h2 : a < b) (h
 
 set_option goose.wp.extras true in
 set_option maxHeartbeats 6400000 in
-theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
+theorem Master.run.wp_proof [HasExt reflectExt] (hP : dlog.Logger.Printf.spec (GF := GF))
     (hF : dlog.Logger.Fatal.spec (GF := GF)) (hNew : NewBeTheLeaderReply.specM (GF := GF))
     (hUpd : UpdateBeTheLeaderReply.specM (GF := GF)) (hBtl : btlCall.spec (GF := GF))
     (hPing : pingCall.spec (GF := GF)) (γ : EpNames) (W : net.rpc.RpcWorld GF) :

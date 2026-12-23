@@ -512,7 +512,7 @@ macro "serve_exit" : tactic => `(tactic| (
 
 set_option goose.wp.extras true
 
-theorem genericsmr.Replica.serveClient.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
+theorem genericsmr.Replica.serveClient.wp_proof [HasExt reflectExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
     (conn : GoInterface) (rd : Loc) (hs : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ clientConnIn γ ρ k conn rd hs ∗

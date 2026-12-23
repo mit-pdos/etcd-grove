@@ -29,7 +29,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-theorem wp_NewMaintenanceServer_hash_handler
+theorem wp_NewMaintenanceServer_hash_handler [HasExt reflectExt]
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [ThreadBoundLe GF (2 ^ 30)]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] [ErrorStringLeaf]
     (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames)

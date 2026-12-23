@@ -62,7 +62,7 @@ theorem lisInv_alloc_m (l : w64) (a : GoString) :
 
 set_option goose.wp.extras true in
 set_option maxHeartbeats 1600000 in
-theorem Master.Run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
+theorem Master.Run.wp_proof [HasExt reflectExt] (hP : dlog.Logger.Printf.spec (GF := GF))
     (hF : dlog.Logger.Fatal.spec (GF := GF)) (hListen : net.Listen.spec (GF := GF) (hG := hG))
     (γ : EpNames) (W : net.rpc.RpcWorld GF)
     (hRcv : masterRcv.spec (GF := GF) γ (isMaster γ))

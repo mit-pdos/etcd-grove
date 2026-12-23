@@ -45827,3 +45827,13 @@ the `Link` generators do not link what they declare. A theorem's name opens name
 
 **Not done.** A caller's proof that steps into its callee's body in place is not a naming matter (#86); neither is a
 `wp_proof` of a spec specialized to one instance, whose function is the generic one.
+
+## Reflection in formatter clients (2026-12-21, #101 7936312176 and 7936868166)
+
+A generic proof that reaches the translated formatter supplies `HasExt reflectExt`.
+The closed harnesses already have the instance. In particular the generic
+`raft_tracecheck_accepts` gains this premise and `raft_tracecheck_safe` keeps its statement.
+The WAL link generator adds the premise per result so independent codecs remain usable
+without a reflection extension. The pin check follows the translated bodies even when a
+particular format cannot take a branch. Keep that check and fix the six missing callees
+in Perennial before advancing the shared dependency.

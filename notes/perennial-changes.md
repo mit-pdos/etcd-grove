@@ -17,6 +17,15 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### Pin the callees of fmt.pp.printValue and fmt.getField (#94, #101, 2026-12-21)
+
+Perennial `3da114f01` translates `printValue`. Its calls to `reflect.Value.{Bytes,Complex,Field,Float,NumField}`
+and `internal/fmtsort.Sort` reach table entries with no body fixed by the package assumptions.
+The closure check finds the same six entries for each of 14 axioms. Hold the pin update here
+until the Perennial models fix the entries. The candidate uses existing reflection primitives
+and stops at unsupported operations. Check the five pointer wrappers, five value methods and
+`Sort` from `fmt.Assumptions` and rerun the full pin check before landing (#101 7936868166).
+
 ### Translate strings.SplitN and genSplit (#98, 2026-12-19)
 
 The Maintenance client's per-member dial needs the endpoint unchanged when

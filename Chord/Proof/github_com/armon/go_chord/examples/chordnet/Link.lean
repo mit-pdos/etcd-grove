@@ -87,11 +87,11 @@ theorem wp_digits : digits.spec (GF := GF) (hG := hG) :=
 theorem wp_ms : ms.spec (GF := GF) (hG := hG) :=
   ms.wp_proof math.rand.wp_Intn
 
-theorem wp_join : join.spec (GF := GF) (hG := hG) :=
+theorem wp_join [HasExt reflectExt] : join.spec (GF := GF) (hG := hG) :=
   join.wp_proof wp_Config wp_ms EtcdGrove.chord.wp_Create EtcdGrove.chord.wp_Join math.rand.wp_Intn
     time.wp_Sleep
 
-theorem wp_Node : Node.spec (GF := GF) (hG := hG) :=
+theorem wp_Node [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
   Node.wp_proof EtcdGrove.chord.wp_InitTCPTransport EtcdGrove.chord.wp_Ring_Lookup
     EtcdGrove.chord.wp_Ring_Leave wp_WellFormed wp_join wp_ms wp_digits wp_LookupOk math.rand.wp_Intn
     time.wp_Sleep

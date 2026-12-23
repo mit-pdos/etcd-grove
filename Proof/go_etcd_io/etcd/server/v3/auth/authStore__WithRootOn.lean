@@ -22,7 +22,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-theorem auth.authStore.WithRoot.wp_proofOn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem auth.authStore.WithRoot.wp_proofOn [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hRev : auth.authStore.Revision.spec (GF := GF) (hG := hG))
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
     (hLog : zap.Logger.Error.spec (GF := GF) (hG := hG))

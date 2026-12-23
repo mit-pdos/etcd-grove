@@ -167,7 +167,7 @@ theorem grpc.clientTransportStream.handleRSTStream.wp_proof
     · iapply BigSepL2.bigSepL2_cons.2
       isplitl []
       · unfold _root_.Perennial.fmt.isArg
-        ipureintro; rfl
+        ipureintro; exact _root_.Perennial.fmt.StrArg.str nm
       · iapply BigSepL2.bigSepL2_nil.2; itrivial
     (try wp_auto)
     wp_apply status.Status.Err.wp_proofRo st c0 m hc0 $$ Hst as %e ⟨%ei, %he, #Hgs⟩

@@ -35,7 +35,7 @@ theorem argWf_string (x : GoString) :
   (_root_.Perennial.fmt.ArgsWf.cons_string x _ _root_.Perennial.fmt.ArgsWf.nil) _
     (List.mem_singleton_self _)
 
-theorem NewConflict.wp_proof
+theorem NewConflict.wp_proof [HasExt reflectExt]
     (wp_String : schema.GroupResource.String_ptr.spec (GF := GF) (hG := hG)) :
     NewConflict.spec (GF := GF) (hG := hG) := by
   intro gr name err
@@ -84,9 +84,9 @@ theorem NewConflict.wp_proof
       $$ [$Pf $Hasl] as %s -
     case fits => fmt_fits
     · iapply BigSepL2.bigSepL2_cons.2
-      isplitr; · simp only [_root_.Perennial.fmt.isArg]; ipureintro; rfl
+      isplitr; · simp only [_root_.Perennial.fmt.isArg]; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
       iapply BigSepL2.bigSepL2_cons.2
-      isplitr; · simp only [_root_.Perennial.fmt.isArg]; ipureintro; rfl
+      isplitr; · simp only [_root_.Perennial.fmt.isArg]; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
       iapply BigSepL2.bigSepL2_cons.2
       isplitl
       · iapply (fmt.isArg_error ii hms.1 hms.2); iexact Hs

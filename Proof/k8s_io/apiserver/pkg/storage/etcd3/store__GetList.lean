@@ -97,7 +97,7 @@ def pgFacts [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     0 ≤ sint.Z nev ∧ sint.nat nev ≤ m
 
 set_option maxHeartbeats 8000000 in
-theorem store.GetList.wp_proof
+theorem store.GetList.wp_proof [HasExt reflectExt]
     (wp_KindCompare : reflect.KindCompare.spec (GF := GF) (hG := hG))
     (wp_prepareKey : store.prepareKey.spec (GF := GF) (hG := hG))
     (wp_pagedChunks : store.pagedChunks.spec (GF := GF) (hG := hG))

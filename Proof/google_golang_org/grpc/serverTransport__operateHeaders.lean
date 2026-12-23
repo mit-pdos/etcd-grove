@@ -143,10 +143,10 @@ local macro "oh_decode" : tactic => `(tactic| (
     · iframe Hasl
       iapply BigSepL2.bigSepL2_cons.2
       isplitl []
-      · unfold _root_.Perennial.fmt.isArg; ipureintro; rfl
+      · unfold _root_.Perennial.fmt.isArg; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
       iapply BigSepL2.bigSepL2_cons.2
       isplitl []
-      · unfold _root_.Perennial.fmt.isArg; ipureintro; rfl
+      · unfold _root_.Perennial.fmt.isArg; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
       iapply BigSepL2.bigSepL2_cons.2
       isplitl []
       · iexact Harg
@@ -540,7 +540,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
           · iframe Hasl
             iapply BigSepL2.bigSepL2_cons.2
             isplitl []
-            · unfold _root_.Perennial.fmt.isArg; ipureintro; rfl
+            · unfold _root_.Perennial.fmt.isArg; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
             iapply BigSepL2.bigSepL2_nil.2; itrivial
           obtain ⟨rm, rfl⟩ : ∃ rm, m = go!"invalid gRPC request content-type " ++ rm := by
             cases hout; exact ⟨_, rfl⟩
@@ -1016,7 +1016,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
                   · iframe Hasl
                     iapply BigSepL2.bigSepL2_cons.2
                     isplitl []
-                    · unfold _root_.Perennial.fmt.isArg; ipureintro; rfl
+                    · unfold _root_.Perennial.fmt.isArg; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
                     iapply BigSepL2.bigSepL2_nil.2; itrivial
                   obtain ⟨rm, rfl⟩ : ∃ rm, msg = go!"Received a HEADERS frame with :method " ++ rm := by
                     cases hout; exact ⟨_, rfl⟩

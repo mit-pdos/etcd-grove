@@ -123,7 +123,7 @@ theorem defragServed_of_run
 
 /-- The server uses the same interceptor chain and live receiver as HashKV.
 The backend call uses a reader with the live flag from the version pool. -/
-theorem defrag_served_at [ErrorStringLeaf]
+theorem defrag_served_at [HasExt reflectExt] [ErrorStringLeaf]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     (ρ : ReqNames) (s pm : Loc) (C : v3rpc.GrpcCfg GF)
     (E : apply.AEnv GF) (wl : Option KVWl)

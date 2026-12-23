@@ -54,7 +54,7 @@ theorem leaseBootCfg_of_revoke {d : Deployment} {lm km : lease.Mode} {au : Bool}
   leaseBootCfg_of_revoke_lx hd (Or.inr hlm) hkm ha hl ho
 
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
-variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
 /-- `leaseBootCfg_at` over `leaseModeOk`. -/
 theorem leaseBootCfg_at_lx {d : Deployment} {lm km : lease.Mode} {au : Bool}

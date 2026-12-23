@@ -33,7 +33,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apiserver.pkg.storage.Assumptions]
 
-theorem storage.Preconditions.Check.wp_proof
+theorem storage.Preconditions.Check.wp_proof [HasExt reflectExt]
     (wp_Accessor : apimeta.Accessor.spec (GF := GF) (hG := hG))
     (wp_NewInvalidObjError : storage.NewInvalidObjError.spec (GF := GF) (hG := hG)) :
     storage.Preconditions.Check.spec (GF := GF) (hG := hG) := by

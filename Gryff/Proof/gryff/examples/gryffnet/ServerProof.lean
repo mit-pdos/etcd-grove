@@ -83,7 +83,7 @@ set_option goose.wp.extras true
 
 include wp_rfl L RL wp_Call wp_DialHTTP wp_SetCodec wp_run wp_Register wp_HandleHTTP wp_Serve
   wp_WellFormed wp_atoi in
-theorem Replica.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Replica.spec (GF := GF) (hG := hG) := by
+theorem Replica.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : Replica.spec (GF := GF) (hG := hG) := by
   intro γ k v hk
   wp_start as ⟨#Hrepr, Hboot, %Hb, Hsh, Hglob, Hbp, Htok⟩
   have _hn3 := model.nR_le_three; have _hn2 := model.nR_two_le
@@ -204,7 +204,7 @@ theorem Replica.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
 
 include L RL wp_Call wp_DialHTTP wp_SetCodec wp_NewServer wp_SRegister wp_SHandleHTTP wp_Serve
   wp_WellFormed wp_atoi in
-theorem Master.wp_proof : Master.spec (GF := GF) (hG := hG) := by
+theorem Master.wp_proof [HasExt reflectExt] : Master.spec (GF := GF) (hG := hG) := by
   intro γ v
   wp_start as ⟨#Hrepr, Hboot, %Hb, Hsh, Htok⟩
   have _hn3 := model.nR_le_three; have _hn2 := model.nR_two_le

@@ -27,7 +27,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.client_go.util.consistency.Assumptions]
 
-theorem ConsistencyError.Error.wp_proof
+theorem ConsistencyError.Error.wp_proof [HasExt reflectExt]
     (wp_String : schema.GroupResource.String_ptr.spec (GF := GF) (hG := hG)) :
     ConsistencyError.Error.spec (GF := GF) (hG := hG) := by
   intro l dq e

@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.fmt.Assumptions]
 
 /-- **`fmt.Sprintf("%d.tmp", n)`** of an `int` returns `n`'s decimal and `.tmp`. -/
-theorem fmt.wp_SprintfTmp (n : w64) (sl : GoSlice) (dq : DFrac) :
+theorem fmt.wp_SprintfTmp [HasExt reflectExt] (n : w64) (sl : GoSlice) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ sl ↦*{dq} [interface.mkOk go.int #n] }}
       (App (App (Val (@! _root_.Perennial.fmt.Sprintf)) (Val #(go!"%d.tmp"))) (Val #sl))
     {{ (r : GoString), RET #r; sl ↦*{dq} [interface.mkOk go.int #n] ∗

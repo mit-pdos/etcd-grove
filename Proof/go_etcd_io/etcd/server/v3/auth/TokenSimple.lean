@@ -396,7 +396,7 @@ def assignValues (ci : GoInterfaceOk) (idx : w64) (pre : GoString) : IProp GF :=
 
 /-- The simple provider uses the two supplied keys exactly. The authority for
 the resulting token must already have been issued to this caller. -/
-theorem tokenSimple.assign.wp_proofAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem tokenSimple.assign.wp_proofAt [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (p : Loc) (γa : AuthNames) (ci : GoInterfaceOk) (user : GoString) (rev idx : w64)
     (pre : GoString) (Hpre : tokPrefixOk pre) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
@@ -440,7 +440,7 @@ theorem tokenSimple.assign.wp_proofAt [ExtSemantics clockExt] [ClockSemOk] [HasE
   iapply HΦ; iexact Hiss
 
 /-- **`assign`**, on an `Authenticate` context: a token issued to the user, or an error. -/
-theorem tokenSimple_assign [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
+theorem tokenSimple_assign [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
     (hγf : γa.fresh = γf) (ctx : GoInterface) (user : GoString) (rev : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γt γf ∗
         authnCtx (.on γa) ctx user }}

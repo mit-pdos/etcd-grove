@@ -30,7 +30,7 @@ variable [auth_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 /-- **`authSrvTPAtH true`** (#92: the kit at a restart's history, `authStoreKitH_on`; `authSrvTPAtP_on` derived) (D67 lead 22: the kit at the lock's `Pr`, `authStoreKitP_on`; `authSrvTPAt_on` derived) (see the file header; #50 F7 S2, P-A1: until then `authSrvTP_on`, which allocated the
 names): the simple provider at the caller's token names, the boot authorities the caller's
 (`auth.authBoot_given`), the kit in the mode `on γa`. -/
-theorem authSrvTPAtH_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h25 : auth.NewTokenProvider.specAt (GF := GF) (hG := hG))
+theorem authSrvTPAtH_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h25 : auth.NewTokenProvider.specAt (GF := GF) (hG := hG))
     (h_Debug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_GTP : auth.tokenSimple.genTokenPrefix.spec (GF := GF) (hG := hG))
@@ -168,7 +168,7 @@ theorem authSrvTPAtH_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
     $$ [$HtpA $HA $Hboot $Hfr]
 
 /-- **`authSrvTPAtP true`** (`authSrvTPAtH_on` at the first start's history, `authSrvTPAtP_of_H`). -/
-theorem authSrvTPAtP_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h25 : auth.NewTokenProvider.specAt (GF := GF) (hG := hG))
+theorem authSrvTPAtP_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h25 : auth.NewTokenProvider.specAt (GF := GF) (hG := hG))
     (h_Debug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_GTP : auth.tokenSimple.genTokenPrefix.spec (GF := GF) (hG := hG))
@@ -261,7 +261,7 @@ theorem authSrvTPAtP_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
   authSrvTPAtP_of_H true (authSrvTPAtH_on h25 h_Debug h_String h_GTP h_Warn h_Int h_Revision h_commit h_metrics h_refresh hCtx hAdminLbO hTLS hPut hRange hDel hAdmin hEn hPutL hRangeL hDelL hAdminL hRangeLb hRangeLbR hEnLb hRevLb hAdminLb hPutLb hEnableB hUserAddB hRoleAddB hUserGrantRoleB hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hCP hGT rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb rGARs rBT rFC rRT rRL rRU rURr rFEr rLI rUL rCm rUP rDel rUR rFE rID rName rSafe rRTs rRLs rRUs rGUt rGRt rEnt rRevt rGAt rCABs rLO rCB)
 
 /-- **`authSrvTPAt true`** (`authSrvTPAtP_on` at `Pr := True`, `authSrvTPAt_of_P`). -/
-theorem authSrvTPAt_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h25 : auth.NewTokenProvider.specAt (GF := GF) (hG := hG))
+theorem authSrvTPAt_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h25 : auth.NewTokenProvider.specAt (GF := GF) (hG := hG))
     (h_Debug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_GTP : auth.tokenSimple.genTokenPrefix.spec (GF := GF) (hG := hG))

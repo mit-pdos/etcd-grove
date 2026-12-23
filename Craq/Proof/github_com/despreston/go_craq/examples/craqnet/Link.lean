@@ -71,7 +71,7 @@ variable [bvi : go.BasicIntoValInj] [NaInvG GF]
 /-- Net's net/rpc client specs, for the kit's rpc clients (`Craq/Hyps.lean`'s `RpcClientSpecs`):
 `Client.Call`, `Client.Close`, and models-rpc-http's `DialHTTP` (over `DialHTTPPath` and net/http's
 `ReadResponse`, with Perennial's `strings.Cut`/`TrimLeft`). -/
-instance rpcClientSpecs : RpcClientSpecs GF :=
+instance rpcClientSpecs [HasExt reflectExt] : RpcClientSpecs GF :=
   ⟨net.rpc.Client.Call.wp_plain, net.rpc.Client.Close.wp,
     net.rpc.DialHTTP.wp_plain⟩
 
@@ -128,7 +128,7 @@ theorem wp_Node [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [LogSpecs
     net.http.ListenAndServe.wp_rpc wp_awaitConf
     (fun cfg a => nodeSpec_errOk cfg.γ cfg.chain a)
 
-theorem wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [LogSpecs GF] [ρ : RemoteGS] [craq_dist.DeployCfg] :
+theorem wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [LogSpecs GF] [ρ : RemoteGS] [craq_dist.DeployCfg] [HasExt reflectExt] :
     Client.spec (GF := GF) (hG := hG) :=
   Client.wp_proof wp_WellFormed wp_awaitConf net.rpc.SetCodec.wp wp_NewNodeClient
     wp_NewCoordinatorClient Codec.wp_proof EtcdGrove.remote.wp_ServeClient
