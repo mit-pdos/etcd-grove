@@ -86,8 +86,7 @@ theorem RunMirror.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hcerr
-  ihave #Hcore := clientCoreAt_of_new cl addrs (tableWEnv Γ addrs tg (Classical.choice hV)) $$ [Hnc Hnp]
-  · iframe #
+  ihave #Hcore := isNewClient_close cl addrs (tableWEnv Γ addrs tg (Classical.choice hV)) $$ Hnc
   ihave ⟨%api, #Hkv⟩ := kvClient_of_new cl addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Γ $$ [Hnc Hnp Hms]
   · iframe #
   ihave #Hkc := kvCallsAt_of_kvClientAt cl api addrs _ Γ Hauth $$ Hkv
