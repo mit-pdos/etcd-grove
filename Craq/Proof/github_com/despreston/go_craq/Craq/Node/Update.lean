@@ -1,5 +1,6 @@
 module
 
+public import Proof.AbstractBullets
 public import Craq.Proof.github_com.despreston.go_craq.Craq.Specs
 public import Craq.Proof.github_com.despreston.go_craq.Craq.Node.Common
 public import Craq.Proof.github_com.despreston.go_craq.Craq.Node.Store
@@ -11,6 +12,10 @@ public import Craq.Proof.github_com.despreston.go_craq.Craq.Node.ConnPS
 public import Craq.Proof.github_com.despreston.go_craq.Craq.Node.UpdGhost
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -8% of this module's CPU (2026-12-23; notes/STATUS.md, "Build performance (2026-12-23)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 0.6s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

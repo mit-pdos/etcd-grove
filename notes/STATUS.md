@@ -6731,6 +6731,24 @@ Using the first run's module times for both import graphs gives a longest chain 
 their new cores, plus measured times for the new modules and final specializations.
 The proof fingerprint matched, including every root theorem, reachable definition and axiom.
 
+## Build performance (2026-12-23, branch `perf/2026-12-23`)
+
+The branch is off lean `71f42a675e0`. Base: a cold `etc/timed-build.py` on the VM (40 jobs, artifact cache off, a fresh sync dir), VM load 35-130: 40m57s wall, 19h04m CPU, 40063 modules. Critical path 21m38s of compiles and 19m19s idle, bound 23m55s; Perennial's `strconv.initialize` 8m45s, then the bbolt `Read`/`Api` chain and the crash `NewServer*` tail.
+
+### The change: `set_option abstractBullets 20` in 84 more proofs
+
+As 2026-12-21's and 12-22's. Measured: the 554 proof modules of 7-27s CPU in the base build not swept before, not generated, not linking, and idle (no change on an origin branch active since 12-21; on lean in two days only the landed `wpnames` rename), outside k8s storage, grpc, `encoding/json`, `reflect` and `proto`; each as built and with the option, side by side (`lean -j4`, the module's `.setup.json`, user+sys). The 111 at -5% or better ran twice more; kept the 84 faster in all three pairs by -3% or more on average: summed means 808.2 -> 749.5s (**-58.7s, -7.3%**). Largest: `EtcdServer.snapshot` -16%, `backend.catchUpDefrag` -14%, Hraft `check/State__Replied` -13%, `antithesis/check/State__Boot` -12%, `etcdapi/server__serve` -12%. The RaftTla, RaftNoAx and KvRaft copies regenerated.
+
+- **Cold branch build:** passed, but ran while the VM was overloaded (load 80-175, and for a while a runaway sweep process of this run, below): the untouched modules took 34.9h against 18.8h (ratio 1.86), so its wall and CPU totals do not compare with the base; the edited modules, corrected by that ratio, 1151 -> 971s.
+- **Fingerprint:** identical (153668 lines).
+- **Incident:** the sweep also ran `dist/crash/skel/NewServerFreshHandover` with the option, which grew to 568 GB and stalled the shared VM. Later sweeps must skip the crash `NewServer*` chain, run one Lean process at a time under `ulimit -v` (64 GB), and only modules that compiled under 20 GB in the base build.
+
+### Tried and dropped
+
+- `linter.unusedVariables` off: a profile of 40 sampled modules (all sizes) spends at most 2% in linting; not worth an option.
+- Craq's `fld_step` + `wp_join`: `rpcDec_t28` is 24s of `CodecProof`'s 85s and `t28V` about 18s of `CodecSrvProof`'s; joining needs a `(Q := ...)` join with the early `return`s and a per-decoder continuation of the pure decoder (`decMetaV` carries values), about 40s of CPU for a rewrite of two macros: left as a proposal.
+- `TracedHooksGlobal` fails with the option.
+
 ## Build performance (2026-12-22, branch `perf/2026-12-22`)
 
 The branch is off lean `b8f33fe41a0`. Both builds were cold `etc/timed-build.py` runs on the VM (192 cores, 40 jobs, artifact cache off: the base in a fresh sync dir, the branch after `lake clean` of the root and the four packages), 39778 modules each, the VM otherwise quiet (load 1-3 before each).
