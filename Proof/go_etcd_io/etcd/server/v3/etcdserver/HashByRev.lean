@@ -103,12 +103,12 @@ theorem HashByRev.wp_proof
   try wp_auto
   -- `req.Header.Set("Content-Type", "application/json")`, `req.Header.Set("X-Etcd-Cluster-ID", cid.String())`
   wp_apply (hSet hm [] _ _) $$ [Hhm] as Hhm
-  · iframe; iframe #
+  · iframe
   try wp_auto
   wp_apply hIDString as %cs %Hcs
   try wp_auto
   wp_apply (hSet hm _ _ _) $$ [Hhm] as Hhm
-  · iframe; iframe #
+  · iframe
   try wp_auto
   -- `req.Cancel = ctx.Done()`
   ihave #Hde0 := Hde

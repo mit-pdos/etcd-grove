@@ -180,7 +180,6 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       ipureintro; right; exact ⟨rfl, hp0⟩
     wp_for HI
     wp_auto_lc 4
-    wp_auto
     wp_apply HReady as %rc #Hrc
     wp_apply_core chan.wp_select_blocking_nil
     -- `<-r.ticker.C`: a tick

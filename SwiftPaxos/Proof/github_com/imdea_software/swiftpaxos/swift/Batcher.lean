@@ -815,9 +815,6 @@ theorem swift.NewBatcher.wp_proof (wp_cc : swift.clientChecksum.specR (hG := hG)
             ihave ⟨Hv, HM⟩ := swift.mapIter_step FM (swift.facEntry γ γc γm) keys i.toNat key v
               Hiv.1 Hiv.2 Hkeys.2.2 $$ HM
             wp_auto
-            wp_method_call
-            wp_call
-            wp_auto
             iunfold swift.facEntry at Hv
             icases Hv with ⟨%cs, Hcsl, #Hvok, %Hvwf⟩
             wp_apply wp_sendc rr γ γc γm γw N me γs s v.CmdId'.ClientId'
@@ -876,9 +873,6 @@ theorem swift.NewBatcher.wp_proof (wp_cc : swift.clientChecksum.specR (hG := hG)
             ihave ⟨Hv, HSM⟩ := swift.mapIter_step SM (swift.slowEntry γ γc γm) keys2 i.toNat key v
               Hiv.1 Hiv.2 Hkeys2.2.2 $$ HSM
             wp_auto
-            wp_method_call
-            wp_call
-            wp_auto
             iunfold swift.slowEntry at Hv
             icases Hv with ⟨%sv, %Hsv, #Hvok⟩
             wp_apply wp_sendc rr γ γc γm γw N me γs s v.CmdId'.ClientId'
@@ -915,9 +909,6 @@ theorem swift.NewBatcher.wp_proof (wp_cc : swift.clientChecksum.specR (hG := hG)
           wp_if_destruct
           · -- another ballot was seen: the `MAcks`
             try wp_auto
-            wp_method_call
-            wp_call
-            wp_auto
             have hsps : sps.length = sint.nat sl0 := by
               have e2 := swift.snat_eq iv Hi2.1
               have e3 := swift.snat_eq sl0 Hsl0.1
@@ -973,9 +964,6 @@ theorem swift.NewBatcher.wp_proof (wp_cc : swift.clientChecksum.specR (hG := hG)
               · exact h
               · exact absurd h Hif
             try wp_auto
-            wp_method_call
-            wp_call
-            wp_auto
             iunfold swift.optSt at Hopt
             icases Hopt with ⟨%asl1, %aps, %IM, Ho, Ha, Hac, #Hr, Hm', %Hp, #Hnl⟩
             icases BigSepL.bigSepL_sep_eqv.1 $$ Hr with ⟨#Hr1, #Hr2⟩
@@ -1678,9 +1666,6 @@ theorem swift.NewBatcher.wp_proof (wp_cc : swift.clientChecksum.specR (hG := hG)
             ihave ⟨Hv, HM⟩ := swift.mapIter_step FM (swift.facEntry γ γc γm) keys i.toNat key v
               Hiv.1 Hiv.2 Hkeys.2.2 $$ HM
             wp_auto
-            wp_method_call
-            wp_call
-            wp_auto
             iunfold swift.facEntry at Hv
             icases Hv with ⟨%cs, Hcsl, #Hvok, %Hvwf⟩
             wp_apply wp_sendc rr γ γc γm γw N me γs s v.CmdId'.ClientId'
@@ -1739,9 +1724,6 @@ theorem swift.NewBatcher.wp_proof (wp_cc : swift.clientChecksum.specR (hG := hG)
             ihave ⟨Hv, HSM⟩ := swift.mapIter_step SM (swift.slowEntry γ γc γm) keys2 i.toNat key v
               Hiv.1 Hiv.2 Hkeys2.2.2 $$ HSM
             wp_auto
-            wp_method_call
-            wp_call
-            wp_auto
             iunfold swift.slowEntry at Hv
             icases Hv with ⟨%sv, %Hsv, #Hvok⟩
             wp_apply wp_sendc rr γ γc γm γw N me γs s v.CmdId'.ClientId'
@@ -1778,9 +1760,6 @@ theorem swift.NewBatcher.wp_proof (wp_cc : swift.clientChecksum.specR (hG := hG)
           wp_if_destruct
           · -- another ballot was seen: the `MAcks`
             try wp_auto
-            wp_method_call
-            wp_call
-            wp_auto
             have hfpsl : fps.length = sint.nat fl0 := by
               have e2 := swift.snat_eq iv Hi2.1
               have e3 := swift.snat_eq fl0 Hfl0.1
@@ -1836,9 +1815,6 @@ theorem swift.NewBatcher.wp_proof (wp_cc : swift.clientChecksum.specR (hG := hG)
               · exact h
               · exact absurd h Hif
             try wp_auto
-            wp_method_call
-            wp_call
-            wp_auto
             iunfold swift.optSt at Hopt
             icases Hopt with ⟨%asl1, %aps, %IM, Ho, Ha, Hac, #Hr, Hm', %Hp, #Hnl⟩
             icases BigSepL.bigSepL_sep_eqv.1 $$ Hr with ⟨#Hr1, #Hr2⟩

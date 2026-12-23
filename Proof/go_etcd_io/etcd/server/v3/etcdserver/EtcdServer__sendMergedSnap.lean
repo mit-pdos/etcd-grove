@@ -88,8 +88,8 @@ theorem EtcdServer.sendMergedSnap.wp_proof
   icases Hmg' with ⟨#Hmi, %tsz, %cc, %γc, #Htsz, #Hcc, #Hccb⟩
   -- `merged.GetTo()`: the embedded raft message's
   ihave #Hmi' := Hmi
-  iunfold msgIs at Hmi'
-  iunfold msgRO at Hmi'
+  iunfold snap.msgIs at Hmi'
+  iunfold snap.msgRO at Hmi'
   icases Hmi' with ⟨#Hml, -, -, -, ⟨%stm, #Hmst⟩⟩
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit

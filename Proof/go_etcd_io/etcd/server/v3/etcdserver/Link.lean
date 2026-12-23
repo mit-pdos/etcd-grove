@@ -1680,7 +1680,7 @@ theorem filepath.wp_Join :
     filepath.Join.spec (GF := GF) (hG := hG) :=
   filepath.Join.wp_proof filepath.wp_join
 
-theorem snap.Snapshotter.wp_dbFilePath :
+theorem snap.Snapshotter.wp_dbFilePath [HasExt reflectExt] :
     snap.Snapshotter.dbFilePath.spec (GF := GF) (hG := hG) :=
   snap.Snapshotter.dbFilePath.wp_proof filepath.wp_Join
 
@@ -1692,7 +1692,7 @@ theorem filepath.wp_Ext :
     filepath.Ext.spec (GF := GF) (hG := hG) :=
   filepath.Ext.wp_proof filepathlite.wp_Ext
 
-theorem snap.Snapshotter.wp_DBFilePath :
+theorem snap.Snapshotter.wp_DBFilePath [HasExt reflectExt] :
     snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG) :=
   snap.Snapshotter.DBFilePath.wp_proof snap.Snapshotter.wp_dbFilePath ((go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof _root_.Perennial.sort.wp_Strings filepath.wp_Ext errors.IsPathErrnoTerm.wp_proof)) go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.wp_proof
 

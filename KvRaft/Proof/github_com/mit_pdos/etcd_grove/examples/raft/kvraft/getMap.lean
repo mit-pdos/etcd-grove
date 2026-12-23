@@ -28,6 +28,10 @@ theorem getMap.wp_proof (wp_getBytes : getBytes.spec (GF := GF) (hG := hG)) :
     getMap.spec (GF := GF) (hG := hG) := by
   intro b dq kvs r Hkvs
   wp_start as Hb
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨#Hle, -⟩
   try wp_auto
   wp_apply wp_map_make1 (K := GoString) (V := GoString) as %mK HK
   try wp_auto
@@ -42,7 +46,8 @@ theorem getMap.wp_proof (wp_getBytes : getBytes.spec (GF := GF) (hG := hG)) :
   ihave Hb := (show (b ↦*{dq} (encMap kvs ++ r) : IProp GF) ⊣⊢
       b ↦*{dq} (u64Le (W64 kvs.length) ++ (encKVs kvs ++ r)) by
     simp only [encMap, List.append_assoc]; exact .rfl).1 $$ Hb
-  wp_apply encoding.binary.wp_LittleEndian_Uint64 b (u64Le (W64 kvs.length)) dq _
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_Uint64 _ b (u64Le (W64 kvs.length)) _ dq
     (u64Le_length _) $$ [$Hb] as Hb
   rw [u64Le_to_word]
   try wp_auto

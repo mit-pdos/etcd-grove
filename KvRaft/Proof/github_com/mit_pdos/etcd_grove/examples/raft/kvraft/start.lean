@@ -460,8 +460,12 @@ theorem start.wp_proof
   obtain ⟨Hcfgm, Haplen, HKv, HAok, Hmsz, Hinit, Hap61, HKfit, HAfit⟩ := Hrs
   try wp_auto
   -- `FirstIndex`: the log's start plus one (detached: compacted at most there)
-  wp_apply Storage.wp_FirstIndex wp_FirstIndex s ms γs (uint.nat F.prev)
-    $$ [$Hrec $Hraft $Hl $Hcmp] as %fi ⟨%Hfi, #Hcmp'⟩
+  ihave #Hrec2 := Hrec
+  iunfold kdStorRec at Hrec2
+  icases Hrec2 with ⟨#Hmsf, -⟩
+  try wp_auto
+  wp_apply wp_FirstIndex ms γs (uint.nat F.prev)
+    $$ [$Hraft $Hl $Hcmp] as %fi ⟨%Hfi, #Hcmp'⟩
   ihave ⟨%Hfi', Hfresh⟩ := memStorFresh_compacted ms γs _ _ _ $$ [$Hfresh $Hcmp']
   have Hfi1 : fi = F.prev + W64 1 := by word
   subst Hfi1

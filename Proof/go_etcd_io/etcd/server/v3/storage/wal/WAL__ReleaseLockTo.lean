@@ -173,8 +173,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.wp_proof
       ihave #Hlf2 := Hlf1
       iunfold fileutil.lockedFile at Hlf2
       iStructNamed Hlf2
-      wp_method_call
-      wp_call
       (try wp_auto)
       wp_apply os.File.Name.wp_proofNamed f1 (child pd1 bn) $$ []
       · iexact Hfn1
@@ -378,8 +376,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.wp_proof
       · iframe; ipureintro; exact hlf'
       (try wp_auto)
       iStructNamed Hlf2
-      wp_method_call
-      wp_call
       (try wp_auto)
       wp_apply wp_Close f1 fd1 nm1 d1 $$ [Hf1 Hfd1 Hlt1] as %err1 -
       · iframe; iexact Hosinv

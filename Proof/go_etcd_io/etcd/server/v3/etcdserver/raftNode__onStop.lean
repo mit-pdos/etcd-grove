@@ -81,7 +81,6 @@ theorem raftNode.onStop.wp_proof :
   imodintro
   iframe Hnc
   wp_auto
-  wp_auto
   wp_apply HStop $$ [$Hrun] as ⟨-, Hvac⟩
   wp_apply HtkStop
   wp_apply HTrStop $$ [$HST]
