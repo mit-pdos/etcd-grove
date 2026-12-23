@@ -7,6 +7,7 @@ import (
 	clientv3 "go.etcd.io/etcd/client/v3"
 	"go.etcd.io/etcd/client/v3/concurrency"
 
+	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/releasecheck"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 )
 
@@ -87,6 +88,9 @@ func RunLocks(eps []string) Result {
 	ok := contend(ctx, b, locks, leaders, "b")
 	if !<-done || !ok {
 		return ended("locks: contest incomplete")
+	}
+	if !releasecheck.Check(ctx, cli, int64(a.Lease())) {
+		return ended("locks: API incomplete")
 	}
 	return checked()
 }
