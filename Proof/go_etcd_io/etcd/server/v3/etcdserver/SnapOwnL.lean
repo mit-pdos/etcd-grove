@@ -279,11 +279,13 @@ theorem srvStop.keepML_some (L : SrvLent GF) (s : Loc) (cfg : go_etcd_io.etcd.se
     srvStop.keepML (GF := GF) (some L) s cfg E γrn γk γr =
       iprop(srvStop.keepL s cfg E γrn γk L.RD ∗ ⌜L.Mem s γr γrn.id γrn.commit0⌝) := rfl
 
-/-- **The stop's slot at the start mode** (`srvStop.slot`'s shape over `srvStop.keepML`; `srvStop.slotL_none`). -/
+/-- **The stop's slot at the start mode** (`srvStop.slot`'s shape over `srvStop.keepML`; `srvStop.slotL_none`).
+(#102 item 6, 2026-12-22) With the raft environment's stop mode: raft's records are kept by the crash side
+(`RNEnv.keep`) exactly at a lent start. -/
 def srvStop.slotL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γrn : RNNames GF) (Er : RNEnv GF) :
     IProp GF :=
   iprop(∃ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γk : GName),
-    srvStop.keepML lent s cfg E γrn γk Er.γr ∗ ⌜Er.ST = srvTrStopK γk⌝)
+    srvStop.keepML lent s cfg E γrn γk Er.γr ∗ ⌜Er.ST = srvTrStopK γk ∧ Er.keep = lent.isSome⌝)
 
 theorem srvStop.slotL_none (s : Loc) (E : apply.AEnv GF) (γrn : RNNames GF) (Er : RNEnv GF) :
     srvStop.slotL (GF := GF) none s E γrn Er = srvStop.slot s E γrn Er := rfl
@@ -291,6 +293,7 @@ theorem srvStop.slotL_none (s : Loc) (E : apply.AEnv GF) (γrn : RNNames GF) (Er
 /-- **The slot from what a lent start kept** (`srvStop.slot_intro`'s, from `srvStop.keepL` at `L.RD`). -/
 theorem srvStop.slot_introL (L : SrvLent GF) (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) (Er : RNEnv GF) (h : Er.ST = srvTrStopK γk)
+    (hk : Er.keep = true)
     (hMem : L.Mem s Er.γr γrn.id γrn.commit0) :
     srvStop.keepL s cfg E γrn γk L.RD ⊢ srvStop.slotL (GF := GF) (some L) s E γrn Er := by
   unfold srvStop.slotL
@@ -298,7 +301,7 @@ theorem srvStop.slot_introL (L : SrvLent GF) (s : Loc) (cfg : go_etcd_io.etcd.se
   iexists cfg, γk
   rw [srvStop.keepML_some]
   iframe H
-  ipureintro; exact ⟨hMem, h⟩
+  ipureintro; exact ⟨hMem, h, hk⟩
 
 /-- **The member's guarantee, read off the slot** (`SrvLent.memAt`; trivial at `none`). -/
 theorem srvStop.slotL_mem (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γrn : RNNames GF)

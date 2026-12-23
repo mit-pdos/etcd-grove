@@ -221,7 +221,7 @@ theorem hypsSelW [HasExt reflectExt] (a : Inputs) (hKS : a.seams = seams G π bl
     (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hf : newServerFresh.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i)
-    (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i)
+    (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i (wt := false))
     (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
     ImgR.Hyps (member c d bl i (pinInputs a)) c d bl i := by
   have himg := restart_linkedSel c d bl i a Hd hs hb he.disk.2 hOpenCertSel

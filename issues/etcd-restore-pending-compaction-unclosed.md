@@ -1,6 +1,6 @@
 ---
 upstream: none
-checked: 2026-11-02
+checked: 2026-12-22
 links:
   - etcd-io/etcd#11817 pr merged: related, where it starts (compactBarrier returns without closing the channel once the store is stopped, to fix a deadlock between Restore and a compaction)
   - etcd-io/etcd#10079 pr closed: related (an earlier attempt at the same deadlock)
@@ -60,3 +60,20 @@ closed.
 Not written. In `compactBarrier`, close `ch` when `stopc` is closed instead of returning (nothing
 waits for a later barrier once the store is stopped or restored); or have `EtcdServer.Compact` also
 wait on `ctx.Done()` and `s.stopping`.
+
+## Notes
+
+- The leaked handler also keeps the server from closing: grpc-go's `GracefulStop` waits for it without a
+  limit, and [`embed.Etcd.Close`](https://github.com/etcd-io/etcd/blob/f85a0b355cd1fc7a80dd6bc58e0ecde7e41262c1/server/embed/etcd.go#L511-L520) waits for `GracefulStop` even after it has
+  given up on it and called `Stop`. `Close`, which etcd also runs on SIGTERM, then never returns.
+- A member's stop drops a queued compaction as the snapshot install does (`store.Close` closes `stopc`
+  too), so a member removed from the cluster, which stops itself with its gRPC server still up, shows both.
+  At etcd-io/etcd@f85a0b355cd1fc7a80dd6bc58e0ecde7e41262c1 (2026-12-22, `main`; the same at the goosed fork's `7231ab3594c`):
+  - `TestV3QueuedPhysicalCompactOnRemovedMember`
+    ([`removed_member_queued_compaction_test.go`](etcd-restore-pending-compaction-unclosed/removed_member_queued_compaction_test.go),
+    in `tests/integration`): "the queued physical compaction has not returned 10s after the member stopped";
+    3 of 3 runs.
+  - `TestCloseAfterQueuedPhysicalCompact`
+    ([`close_queued_compaction_test.go`](etcd-restore-pending-compaction-unclosed/close_queued_compaction_test.go),
+    in `server/embed`): "Close has not returned after 30s"; nor after 90s in a longer run.
+  That `Close` hangs after a snapshot install too is by reading: the handler waits on the same channel.

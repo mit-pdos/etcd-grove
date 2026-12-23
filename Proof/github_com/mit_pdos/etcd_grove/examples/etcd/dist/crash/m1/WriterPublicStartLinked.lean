@@ -94,7 +94,7 @@ abbrev EtcdServer.Start.specF (lent : Option (SrvLent GF) := none)
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (),
         ∃ n : Loc, srvLeaderChangedAddr s ↦□ n ∗ notifyReader n) ∗
       ∃ dd : GoString, srvStopRightG s E ρ dd (srvStopImgL IL lent ρ γn dd)
-          (srvStopReqK K s E ρ dd γn.wal.stop) }}
+          (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop) }}
 
 private instance srvFieldsBuilt_persistentPublicStart (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γk : KVNames) (γr0 : SrvRaft) (lw : GName) (v : SrvFields)
