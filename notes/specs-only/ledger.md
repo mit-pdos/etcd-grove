@@ -8,6 +8,36 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: the alarm store's lock keeps a predicate of its set (#102 item 9, `/health` and `/readyz`; zeldovich-proving-3, branch `p3-health-alarms/2026-12-22`)
+
+- **Spec.** `alarmLockInv`, `isAlarmStore`, `alarmApplyOk`, `srvStatusRO`; `v3alarm`'s `NewAlarmStore` (`spec`, `specObs`), `Get`,
+  `Activate`, `Deactivate`, `Recover` (`spec`, `specPr`); `EtcdServer.Alarms`, `EtcdServer.restoreAlarms` (`spec`, `specObs`).
+- **Defect.** Too weak: a goroutine other than the apply thread holds only the store's lock, whose invariant says "some set", so
+  `Get`/`Alarms` give it "alarms of some kind". The health checks answer 503 for a raised alarm, and in our deployments none is
+  ever raised; the fact exists where the store is made and recovered (`alarmEmpty`) and is dropped at the lock.
+- **Change.** `isAlarmStore a PA`: `PA : AlarmSet -> Prop` holds of the store's set whenever the lock is free, in every phase.
+  - Stronger premises: whoever makes or changes the set shows `PA` of the new one (`NewAlarmStore`, `Recover`:
+    `PA Sb`; `Activate`: `PA (alarmRaise S (id, at))`; `Deactivate`: `PA (alarmClear S (id, at))`), and `alarmApplyOk a PA`
+    promises the apply contract only for a `PA` that admits every such write. `PA` always true gives the old specs.
+  - Stronger posts: `Get`, `Alarms` with the lock only return exactly the alarms (of the type asked) of a set satisfying `PA`,
+    until now frozen alarms of some pairs. `restoreAlarms` (an empty bucket) gives the store at `(· = [])`.
+  - Every server predicate has its store at `(· = [])`: no server of ours admits a write (`srvEnvOk`'s write right is `False`).
+    So `alarmApplyOk` there says only that the store is not nil, which is all its users take from it.
+- **Trust.** `EtcdServer.leaseTimeToLive.implOk` and `implOk_peerProto` take `isServerReadM`, hence `srvStatusRO`, as a premise,
+  which gets stronger: they claim less. Needs coordinator-E's approval of the definitions' text before it lands.
+- **Decision.** The item's lead, 2026-12-22, to prove on the branch; landing waits for the approval above.
+
+## 2026-12-22: a well-formed k8s deployment's client machines are apart from the members' health addresses (#102 item 9; zeldovich-proving-3, branch `p3-health-deploy/2026-12-22`)
+
+- **Spec.** `k8s_dist.WellFormed.spec`, through its vocabulary: `Deployment.memberAddrs` (`k8s/dist/DeploymentDefs.lean`).
+- **Defect.** Too weak, as the Go code was: a member with a health address (`deployment.Member.Health`) listens there, but
+  neither Go's `dist.WellFormed` nor `memberAddrs` had it, so a store or compactor client machine could be given the same
+  address; the cluster's start needs that address unset.
+- **Evidence.** `examples/k8s/dist/deploy.go`'s `seen` had each member's `Peer` and `Client` only; `TestWellFormed` now has
+  the case. `k8s_startG` and `k8sBootC_holds` cannot be proved without it.
+- **Change.** Go: `seen[m.Health] = true`. Lean: `memberAddrs` is `flatMap Member.addrs` (peer, client and, if not empty,
+  health), so `WellFormed` implies the old one. No top-level statement mentions either.
+- **Decision.** The Go change is **not approved yet** (it is not in the text posted on #102).
 ## 2026-12-23: a proposed request is the codec's frozen message (`p2-marshalirr/2026-12-23`)
 
 - **Spec.** `proto.MarshalIRR.spec` and its axiom `proto.MarshalIRR.coreOk`; the request premises of the `EtcdServer` methods that propose
@@ -66186,6 +66216,127 @@ both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
 
+### 2026-12-22, #102 item 9, how a `Range` answered from mvcc's index can fail
+
+- **Spec.** `EtcdServer.Range.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Range.lean`), its failure case.
+- **Defect.** Too weak. It allows a failed serializable read the read index's errors, mvcc's `ErrFutureRev` and `ErrCompacted`
+  and a cancelled context's error, whatever the request. So the health checks' serializable read (`etcdhttp/health.go`,
+  `readCheck`, `checkAPI`: keys only, limit 1, revision 0) cannot be shown to succeed.
+- **Evidence.** The read index runs only `if !r.Serializable`. At revision 0 mvcc reads at the transaction's own revision, which is
+  not below the compaction revision: `store.Compact` takes `s.mu`, which the read transaction holds shared (`kvstore.go`).
+  `rangeKeys` selects on `ctx.Done()` only in its loop over the bucket; a `CountOnly` or `FastKeysOnly` read answers from the index
+  before it (`kvstore_txn.go`). `doSerialize` reads no cancellation. What is left is an auth refusal.
+- **Change.** The failure case gains `rangeIndexWhy`: if the request is at revision 0 (or below) and answered from the index
+  (`rangeFromIndex`), the error is an auth refusal with its reason (`rangeWhy`) or, of a linearizable request only, the read index's
+  (`readErrIs`). With auth off and no client-certificate auth the refusal is impossible (`v3rpc.readOff_rangeWhy`), so the
+  serializable read does not fail. A strengthening of a proved spec; no premise changes, nothing trusted.
+- **Decision.** Item lead's brief (zeldovich-proving-3, health).
+
+### 2026-12-22, #102 item 9 T5, what `r.Context()` answers to `Value` (trusted; approved, coordinator-E, #102 7961746006)
+
+- **Spec.** `http.srvReqCtxOk` and `srvReqCtxOkP` (`Proof/net/http/ReqContextInterimCore.lean`), the post of the axiom
+  `http.ReqContext_implOk`.
+- **Defect.** Too weak. It says that a server request's context is a `*cancelCtx` and a context, and nothing of its values. The health
+  checks pass `r.Context()` to `EtcdServer.Range`, which asks it for a trace, a span, a peer and grpc metadata.
+- **Evidence.** go1.27.3 `net/http/server.go`: `Serve` builds `&Server{Handler: handler}` (no `BaseContext`, no `ConnContext`), so the
+  context is `Background()` with `ServerContextKey` and `LocalAddrContextKey`, both `*contextKey`, under two `WithCancel`s.
+- **Change.** Both gain the conjunct `srvReqCtxVals ctx`: at any key that is neither a `*http.contextKey` nor a `*int`
+  (`notSrvCtxKey`), the context answers `nil` (`context.ctxValue`).
+- **Trust.** The axiom's post claims more. Expected row: only `ReqContext_implOk` CHANGED, in the baseline and its nine collections.
+- **Decision.** Approved, coordinator-E, #102 7961746006, with a Go test: `examples/axiomcx/reqctx` `TestValuesHTTP1`,
+  `TestValuesHTTP2`, control `TestValuesServerKeys`.
+### 2026-12-22, #102 item 9, a finished request's KV log published (branch `p3-health-lib/2026-12-22`, RECORD before the edit)
+
+The success post of `processInternalRaftRequestOnce` (`pubAfterM`, from `entryWitOn` at the apply thread) says what
+the auth store and the lessor of this generation have reached once the request's entry is applied, but nothing of
+the KV store. A restarted member's readiness (`readyPublished`: its `publishV3` finished) therefore bounds the auth
+and lease state a client can see there from below, and not the KV state. Item 9's check needs the KV one: a member
+that answered healthy never serves an older store afterwards, also after a crash. Both gain the conjunct
+`kvLogLb E.γs (kvModel ρ.kv (L ++ [e]))`: this generation's store has reached the model's log through the entry. The
+apply thread has it already (`applyKV_writer` at the log after, which the model's step says is `kvModel`). It
+strengthens posts only; `ReadyPublished.lean` gains `readyPublished_kv`, beside `readyPublished_auth`/`_lease`.
+
+### 2026-12-22, #102 item 9, a serializable `Range` at a member's floor (branch `p3-health-lib/2026-12-22`, RECORD before the edit)
+
+The view's `Range` entry (`etcdRangeSpecV`) says nothing of how old a serializable read's state is, so no client
+can conclude that a member that caught up stays caught up. `rangeReplyOk` already carries a caller's floor `F` of the
+member's store, which the view drops (`F = []`): the store's names are fresh at every restart. The table's `Range`
+entry becomes `etcdRangeSpecVF γk fl`: the caller may present `fl n` (`fl` the member's floor, at a name that
+survives its crashes), and the reply's revision is then at least `n - 1` (`n` a KV log's length). With no floor it is
+`etcdRangeSpecV` (`etcdRangeSpecV_VF`, the pattern of `etcdPutSpecVW_none`), which every existing client keeps. The
+member turns `fl n` into a floor of its store before it runs the handler, holding `notCrashed`
+(`leasesRun_mono`'s step for the lease table). Auth-off table only: the health workload runs with auth off.
+
+### 2026-12-22, #102 item 9, a member's KV floor in the crash line's address and boot (untrusted; health lead)
+
+- **Specs.** `Serve_dist.kvNR.law`, `Serve_dist.kvNRim.law` (`Range`), `etcdSvcMaintW`/`maintAddrAt` (the crash line's service table),
+  `server.memberUpAt`, `serveLink`, `startBoth`, `Robust.memberPcViewAt`.
+- **Defect.** Too weak. A client that saw a member finish a quorum read learns nothing about that member's later serializable reads: the
+  member's bound (`etcdRangeSpecVF`) is at a name of one generation, and with auth and leases off a ready member's publication was
+  dropped (`memberUpAt` tested the lease mode).
+- **Evidence.** The health workload (#102 7961490329) checks a serializable read after a healthy answer against a revision read before.
+- **Change.** `Range`'s law is at any floor `fl` the member keeps (`rangeFloorOk E fl`); the old text is its instance at
+  `fun _ => False`. The table and address name the member's floor (`kf : w64 → Option GName`, `none`: no floor).
+  `memberUpAt` gives the publication when its boot needs it (`pub`, `needPub lm g`; default the old test, `lm ≠ .none`): the
+  default-row `Start` (`startB_builtLK`, `etcdBootCOff_viaSlot`) has none to give. The boot link carries the floor (`kvfloor`) across crashes beside the
+  auth and lease ones.
+- **Trust.** None: no axiom, trusted model or top-level statement mentions these.
+- **Decision.** Taken (untrusted).
+
+### 2026-12-22, #102 item 9, the health workload's dispatch and the store's revision in `kvHalfInv` (untrusted; branch `p3-health-client/2026-12-22`, RECORD before the edit)
+
+- **Specs.** `MainReady.spec`, `MainReady.specKv`, `MainReadyAuth.spec`, `MainDeployment`'s callees (`examples/etcd/dist/client`);
+  `orchShareF` (`client/Shares.lean`); `kvHalfInv` and its laws (`etcdserver/LeaseReqOn.lean`).
+- **Defect.** `MainReady` takes the members' health addresses `heps` (the approved Go text of #102 item 9), which its specs do not
+  have, and workload kind 17 had no share. `RunHealth`'s first read must leave a witness that the store's later states have at least
+  its revision; `kvHalfInv` keeps the clients' half of the KV with nothing about its revision.
+- **Evidence.** `examples/etcd/dist/client/health.go`'s `freshCheck` panics if a member's revision is below one read before.
+- **Change.** The three specs take `heps ↦*□ hepsL`; kind 17's share is `healthShare` (the members' endpoints and health addresses
+  over one KV, and a read update whose result is that the revision only grows). `kvHalfInv` also keeps a monotone counter at the
+  state's revision; its laws' statements do not change, and a new one gives the read update.
+- **Trust.** None: no axiom, trusted model or top-level statement mentions these.
+- **Decision.** Taken (untrusted; the health lead).
+
+### 2026-12-22, #102 item 9, the clients' half of the KV shared from the start (untrusted; branch `p3-health-client/2026-12-22`, RECORD before the edit)
+
+- **Specs.** `kvHalfInv` (`etcdserver/LeaseReqOn.lean`, superseding the previous entry's form of it), `client.kmInv` and `kmInvG`
+  (`client/v3/EtcdModelKV.lean`, `dist/client/WriterWire.lean`), `watchShare` (`client/WatchWorkDefs.lean`), `etcd_start_stable`,
+  `Deployment.NoMaint` and its users (`dist/Start.lean`, `crash/m1/MaintBootLinked.lean`).
+- **Defect.** A health workload runs beside the watch workload, whose orchestrator is handed `etcdKV` itself and puts it into `kmInv`
+  only at run time (its property names the Puts the orchestrator draws): a health machine that reads before has no invariant to read
+  the revision from. `NoMaint` admits kind 17, whose members need a floor.
+- **Evidence.** `RunWatch.wp_proof` calls `kmInv_alloc` after `GenAll`; `class_authOff` allows kind 17 beside a sole writer.
+- **Change.** One definition, `kvHalfAt γk γs` (`etcdserver/KVHalf.lean`): an invariant, from the start on, that keeps the clients' half
+  at a state `σ`, a counter at its revision and half of a copy of `σ` at `γs`; whoever holds the copy's other half steps the store
+  (`kvHalfAt_acc`). `kvHalfInv` is it with that half in a second invariant; `kmInv` is it with that half where `etcdKV` was;
+  `watchShare` holds it and that half in place of `etcdKV`. The laws of `kvHalfInv` and `kmInv` keep their statements. `NoMaint`
+  excludes kind 17; `etcd_start_stable` takes the health share's persistent premise.
+- **Trust.** No axiom, trusted model or closed robustness theorem (`TopLevelRobustness`) mentions these. `kmInv` is in the
+  preconditions of the cache's and the recipes' linked results (`cache/v3/Results.lean`, `experimental/recipes/Results.lean`), whose
+  text does not change: `kmInv_alloc` still gives it from `etcdKV` alone.
+- **Decision.** Taken (untrusted; the health lead).
+### 2026-12-22, #102 item 9, the health endpoints with auth on, and `WithRoot` on any context
+
+- **Spec.** `etcdhttp.readCheck`, `checkAPI`, `installLivezEndpoints`, `installReadyzEndpoints`, `HandleHealth` (over
+  `healthReadSrv`, `healthAddrOk`), and `auth.authStore.WithRoot.specOn`.
+- **Defect.** Premises too strong. The five health specs ask for `ρ.kv.au = false`, so a member that may enable auth has no contract
+  for its health endpoints. `WithRoot.specOn` asks that the context's values are Background's (`ctxValueFrom`); a request's context has
+  net/http's own keys, so the checks' call `srv.AuthStore().WithRoot(ctx)` cannot use it.
+- **Evidence.** `etcdhttp/health.go`: `checkAPI` and `readCheck` call `WithRoot(ctx)` in both modes. `auth/store.go`, `WithRoot`: it
+  reads nothing of `ctx` but through `context.WithValue` for the token provider, and its result is `ctx` or
+  `metadata.NewIncomingContext(ctx, ...)`, one value over `ctx`. With auth on the read runs as root with an internal token, and can be
+  refused: the token is looked up again by `AuthInfoFromCtx` and may be gone (auth disabled and enabled, the store restored, a
+  rejected prefix), and the auth revision may have moved.
+- **Change.** `WithRoot.specOn` takes only `isContext ctx cd`; it returns `ctx` itself or a context with the internal token that
+  answers every other non-pointer key as `ctx` does (`rootChild`). The expiry worker's fact (`rootCtx`) follows from it for a child of
+  Background (`rootCtx_of_child`). `healthReadSrv` asks nothing of the mode, and with auth on has `srvRootAuthAt`. A failed read's
+  error is the read index's, of a linearizable read only, or, with auth on, an auth error. `healthSure au` promises nothing of a
+  `503` when `au`; `healthAddrOk` takes `au` and separates the endpoints that read (`healthSerPaths`, no `503` with auth off) from
+  those that do not (`healthSurePaths`, no `503` in either mode). What a linearizable endpoint's `200` says is promised in both modes.
+- **Also.** `memberUpAt` (a proof's definition, in no top-level statement) gains `srvRootAuthAt s E.authMode` with auth on; both
+  starts already have it (`srvRootAuth`). A strengthening: it is what `healthReadSrv` needs of a member before it is ready.
+- **Trust.** Nothing trusted changes.
+- **Decision.** Item lead's brief (zeldovich-proving-3, health).
 ### 2026-12-22, #102 item 5: the auth queries' store reads and their entry contract (branch `d4-authq-p2/2026-12-22`)
 
 `UserGet`, `UserList`, `RoleGet`, `RoleList` and `AuthStatus` through the apply thread with auth on. No existing spec was
@@ -66561,6 +66712,16 @@ No workload, trusted specification or registration changed.
   they claim more.
 - **Decision.** The Go diff (#101 7985615923): approved by Frans, #91 7992062779, item 3.
 
+### 2026-12-23, the client's `OpFull.getExact` without the unordered-sort conjunct
+
+- **Spec.** `OpFull.getExact` (`cache/v3/InvEtcd.lean`), the premise on the gets of `kv.Get`, of a transaction's
+  gets (`Commit`) and of the KV contracts the cache and the recipes take (`isEtcdKVE`, `isEtcdKVTodo`).
+- **Defect.** Its second conjunct excluded a get sorted by a target other than the key with no order and a positive
+  limit. The pinned fork no longer stops reading early for it (`issues/etcd-range-sort-none-limit.md`), and no proof
+  used the conjunct: the server's answer is the model's without it (`wire_answer`).
+- **Change.** The conjunct is dropped; the others stay. The client's results claim more; a contract that quantifies
+  over `getExact` gets asks more of the KV, which `kv.Get`'s proof supplies. No axiom reaches it.
+
 ### 2026-12-23, #102 item 2, restoring the copied bytes
 
 SnapshotCopyLinked proves the file operations in copyAndVerifyDB under
@@ -66787,6 +66948,21 @@ caller's fmt.Errorf with %w. SnapshotCleanupLinked proves removal when
 the part file still exists. This change introduces no workload or stream
 registration. The enclosing method remains separate.
 
+### 2026-12-23, #102 item 2, the file copy in etcdutl
+
+The restore proof uses a complete snapshot and the corresponding transaction
+witness. It opens the synced file, seeks to the trailer, reads it once and
+rewinds. A short read leaves part of the buffer zeroed. The code creates
+a fresh destination, copies the file, removes its trailer, rewinds the
+destination, hashes it and compares the results. Both descriptors close.
+
+On success the new db name denotes a bbolt file containing the input image.
+The input witness justifies this even if the comparison reports equality
+after a short read. The comparison premise only requires a boolean result.
+The proof takes explicit contracts for the hash implementation, comparison,
+Join and CreateDirAll. It assumes an existing parent, a fresh snapshot
+directory, error-free filesystem calls and checking enabled. The new package
+does not change a workload. Membership removal and WAL generation come later.
 ### 2026-12-23, #102 item 2, SaveWithVersion
 
 The proof follows the generated Snapshot call through the single buffered

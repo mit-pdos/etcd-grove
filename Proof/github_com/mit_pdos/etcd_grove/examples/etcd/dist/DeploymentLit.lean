@@ -39,7 +39,8 @@ abbrev memberLitE (m : Member) : Expr :=
     [KeyedElement (some (KeyField go!"Name")) (ElementExpression go.string (Val #m.name)),
      KeyedElement (some (KeyField go!"Peer")) (ElementExpression go.string (Val #m.peer)),
      KeyedElement (some (KeyField go!"Client")) (ElementExpression go.string (Val #m.client)),
-     KeyedElement (some (KeyField go!"BlockingDefrag")) (ElementExpression go.bool (Val #m.blockingDefrag))])
+     KeyedElement (some (KeyField go!"BlockingDefrag")) (ElementExpression go.bool (Val #m.blockingDefrag)),
+     KeyedElement (some (KeyField go!"Health")) (ElementExpression go.string (Val #m.health))])
 
 /-- A workload's struct literal (`deploymentLit`'s element of `Workloads`). -/
 abbrev workloadLitE (w : Workload) : Expr :=

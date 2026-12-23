@@ -431,7 +431,7 @@ theorem clusterStartBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     (I : ClusterNames → Nat → Robust.MemberDiskI etcdDistGF)
     (hLaws : ∀ (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
       Robust.MemberDiskI.LawsB0 (I c i) c d boot i) :
-    letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+    letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := etcdDistGF) c false ∗
         etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) ∗

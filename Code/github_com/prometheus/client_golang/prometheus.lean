@@ -2193,6 +2193,7 @@ class CounterVec.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MetricVec.ty) go!"Describe"))) (App (Val (GoInstruction (StructFieldGet CounterVec.ty go!"MetricVec"))) (Var "$r"))))
   ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType CounterVec.ty) go!"Describe" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MetricVec.ty) go!"Describe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MetricVec.ty)))) (App (Val (GoInstruction (StructFieldRef CounterVec.ty go!"MetricVec"))) (Var "$r")))))
+  ptr_With_unfold : MethodUnfold (go.GoType.PointerType CounterVec.ty) go!"With" CounterVec.With.impl
   ptr_WithLabelValues_unfold : MethodUnfold (go.GoType.PointerType CounterVec.ty) go!"WithLabelValues" CounterVec.WithLabelValues.impl
 
 attribute [instance] CounterVec.TypeAssumptions.type_repr
@@ -2203,6 +2204,7 @@ attribute [instance] CounterVec.TypeAssumptions.type_repr
   CounterVec.TypeAssumptions.ptr_method_set
   CounterVec.TypeAssumptions.Describe_unfold
   CounterVec.TypeAssumptions.ptr_Describe_unfold
+  CounterVec.TypeAssumptions.ptr_With_unfold
   CounterVec.TypeAssumptions.ptr_WithLabelValues_unfold
 
 abbrev CounterFunc [GooseExts] : Type := GoInterface

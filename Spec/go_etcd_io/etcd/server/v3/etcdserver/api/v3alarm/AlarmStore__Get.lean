@@ -21,20 +21,22 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- `a.Get(aty)` on an alarm store `a` returns some slice of the alarms of type `aty` (of every type for
-`AlarmType_NONE`); with the store's user's half at the set `S` (`alarmSt a be S`, for some `be`:
-`ob = some (be, S)`), exactly `S`'s alarms of that type (`alarmGetOf S aty`), in some order, each a frozen
-alarm of its pair (`alarmMemAt`), and the half given back; with the lock only (`ob = none`), each a frozen
-alarm of some pair (d4-status-srv, 2026-12-21: what the maintenance server's `Status` prints). (#89 step 4, 2026-12-10; 2026-11-01, J8a-5, until
+/-- `a.Get(aty)` on an alarm store `a` whose set satisfies `PA` at all times (`isAlarmStore a PA`) returns, in some order,
+exactly the alarms of type `aty` (of every type for `AlarmType_NONE`) of the store's set `S` at the call
+(`alarmGetOf S aty`), each a frozen alarm of its pair (`alarmMemAt`). With the store's user's half at a set
+(`alarmSt a be S`, for some `be`: `ob = some (be, S)`), given back, `S` is that set; with the lock only
+(`ob = none`: a goroutine other than the user), some set with `PA S`. (#102 item 9, 2026-12-22, until then with the
+lock only: each a frozen alarm of some pair, d4-status-srv, 2026-12-21. #89 step 4, 2026-12-10; 2026-11-01, J8a-5, until
 then: with the user's half at no alarm, `alarmEmpty a be`, an empty slice.) -/
 abbrev v3alarm.AlarmStore.Get.spec : Prop :=
-  ∀ (a : Loc) (aty : w32) (ob : Option (Loc × AlarmSet)),
+  ∀ (a : Loc) (PA : AlarmSet → Prop) (aty : w32) (ob : Option (Loc × AlarmSet)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
-      isAlarmStore a ∗ (match ob with | none => iprop(True) | some (be, S) => alarmSt a be S) }}
+      isAlarmStore a PA ∗ (match ob with | none => iprop(True) | some (be, S) => alarmSt a be S) }}
     (App (Val (a @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore.ty @!! go!"Get")) (Val #aty))
   {{ (sl : GoSlice), RET #sl;
       match ob with
-      | none => iprop(∃ ps : List Loc, sl ↦* ps ∗ [∗list] p ∈ ps, ∃ (j : w64) (k : w32), alarmMemAt p j k)
+      | none => iprop(∃ (ps : List Loc) (l S : AlarmSet), sl ↦* ps ∗
+          ([∗list] p; x ∈ ps; l, alarmMemAt p x.1 x.2) ∗ ⌜PA S ∧ l.Perm (alarmGetOf S aty)⌝)
       | some (be, S) => iprop(alarmSt a be S ∗ ∃ (ps : List Loc) (l : AlarmSet), sl ↦* ps ∗
           ([∗list] p; x ∈ ps; l, alarmMemAt p x.1 x.2) ∗ ⌜l.Perm (alarmGetOf S aty)⌝) }}
 

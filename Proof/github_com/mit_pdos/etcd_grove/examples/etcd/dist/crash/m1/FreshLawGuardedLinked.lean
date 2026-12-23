@@ -73,7 +73,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     -- (#99 boot6, 2026-12-19) the #99 premises, bundled (`CorruptLaws.lean`; the landing gate)
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
-    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
+    (Addr : IProp etcdDistGF := memberAddrD c d i)
     (withRaft : Bool := false) :
     newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth Addr withRaft := by
   let R := member c d bl i (pinInputs a)
@@ -597,14 +597,14 @@ theorem Stage1.liveLaws [π : NetProtoGS] (c : ClusterNames) (d : Deployment)
     (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off)
     -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) (pub : Bool := decide (lm ≠ .none)) :
     Robust.MemberDiskI.Laws (ImgR.IB (Stage1.realRGuarded (G := G) d π bl c i))
-      c d bl i d.cfg.auth lm Addr (some etcd_dist.server.liveDfAt) (wt := false) := by
+      c d bl i d.cfg.auth lm Addr (some etcd_dist.server.liveDfAt) pub (wt := false) := by
   let a := Stage1.inputs Stage1.seamsX π bl c d i
   apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
   exact X04.hypsGuarded_lx c d bl i a Hd hcret hb Henv hlx hprefix hs hCL Addr true
     (X04.newServerFresh_law_guarded_lx c d bl i a (fun _ _ _ _ => rfl)
-      (fun _ _ _ _ => rfl) Hd hcret hb Henv hlx hprefix hs Hfips hCL Addr true)
+      (fun _ _ _ _ => rfl) Hd hcret hb Henv hlx hprefix hs Hfips hCL Addr true) pub
 
 end member
 attribute [local instance] GooseGlobalGS.gooseInvGS

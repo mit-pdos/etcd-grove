@@ -12,6 +12,7 @@ public import GeneratedProof.net.url
 public import Perennial.Proof.ProofPrelude
 public import Perennial.Proof.strings.Base
 public import Perennial.Proof.fmt.Base
+public import Perennial.Proof.strconv.Base
 public import Proof.net.url.Escape
 public import Proof.internal.godebug.PkgInit
 public import Proof.net.netip.PkgInit
@@ -35,10 +36,18 @@ variable [sem : go.Semantics]
 
 namespace net.url
 
+/-- The package variable `v` holds, for good, a `$GODEBUG` setting named `name` (`godebug.New(name)`). -/
+def urlSetting (v name : GoString) : IProp GF :=
+  iprop(∃ s : Loc, globalAddr v ↦□ s ∗ structFieldRef internal.godebug.Setting go!"name" s ↦□ name)
+
+instance urlSetting_persistent (v name : GoString) : Persistent (urlSetting (GF := GF) v name) := by
+  unfold urlSetting; infer_instance
+
 /-- net/url's fact: `table` (`encoding_table.go`) holds the entries Go's generator computes
-(`encTableList`), and nothing writes it. -/
+(`encTableList`), and nothing writes it; its two settings' variables hold the settings of their names. -/
 def urlInit : IProp GF :=
-  iprop(∃ t : GoArray w8 256, globalAddr table ↦□ t ∗ ⌜t.arr = encTableList⌝)
+  iprop((∃ t : GoArray w8 256, globalAddr table ↦□ t ∗ ⌜t.arr = encTableList⌝) ∗
+    urlSetting urlmaxqueryparams go!"urlmaxqueryparams" ∗ urlSetting urlstrictcolons go!"urlstrictcolons")
 
 instance urlInit_persistent : Persistent (urlInit (GF := GF)) := by
   unfold urlInit; infer_instance
