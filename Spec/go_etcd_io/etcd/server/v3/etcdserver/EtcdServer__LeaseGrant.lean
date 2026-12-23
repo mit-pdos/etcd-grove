@@ -79,7 +79,10 @@ read view has, and `revokeExpiredLeases` takes it from there).
 (#90 S8c, ledger pg53, approved #84 7606540027) In the revocable mode a success also answers the lease's promise: the
 response's id and TTL, the lease's grant-once token (`grantedOnceK`) and, for a caller that sent the request at real
 time `τ0` or later (`oτ0 = some τ0`, `realTimeLbKO`), the lease valid until `promiseUntilK τ0 t` under the grant's
-claim `c`. -/
+claim `c`.
+The request's encoded size is below `EtcdPb.reqSizeMax` (`leaseGrantReqOwn`, 2026-12-23, #91): a real restriction, not a vacuous
+one. `proto.Marshal` allocates that size, and Go's `make` panics from `2 ^ 48` bytes on; this says nothing about a call with a
+larger request, which Go accepts. It excludes no request that arrives through gRPC (`grpcMsgMax`). -/
 abbrev EtcdServer.LeaseGrant.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))

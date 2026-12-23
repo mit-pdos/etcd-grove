@@ -786,6 +786,9 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  # (rafthttp stage 6f) the HTTP boundary's axioms and Perennial's linked results
                  # rafthttp's proofs take as terms (`=` callees)
                  "--server": ["Proof.net.http.Axioms", "Perennial.Proof.time.Link",
+                              # (#91 landing B1) `proto.Marshal` of the raft request from the translated codec
+                              # (`=proto.MarshalIRR.core_law_holds`)
+                              "Proof.google_golang_org.protobuf.proto.MarshalIRRCodecLinked",
                               # (#94 pinH H1v, 2026-12-16) the pin gate's witnesses of the axioms in
                               # `NewTimeoutTransport`/`ClientDo`/`probing.NewHandler` (proof modules this
                               # Link imports): every run walking those axioms sees them (G-6)

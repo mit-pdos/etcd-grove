@@ -84,7 +84,10 @@ goes from compaction revision `0` back to `-1`). A client's `Compact(0)` RPC is 
 M2's compactor never issues it (both of its permits carry `0 < r`: `compactableOk_server`). The
 premise is stricter than the decision by a margin (review round 5's S4): it also excludes the
 negative revisions, which Go handles harmlessly (`updateCompactRev` answers `ErrCompacted` for
-`rev ≤ compactMainRev`, which is at least `-1`, and writes no record); no caller issues one. -/
+`rev ≤ compactMainRev`, which is at least `-1`, and writes no record); no caller issues one.
+The request's encoded size is below `EtcdPb.reqSizeMax` (`compactReqIs`, 2026-12-23, #91): a real restriction, not a vacuous
+one. `proto.Marshal` allocates that size, and Go's `make` panics from `2 ^ 48` bytes on; this says nothing about a call with a
+larger request, which Go accepts. It excludes no request that arrives through gRPC (`grpcMsgMax`). -/
 abbrev EtcdServer.Compact.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (p : Loc) (r : Int) (rt : Bool),

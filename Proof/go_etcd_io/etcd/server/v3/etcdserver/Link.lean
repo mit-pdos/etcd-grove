@@ -1001,6 +1001,7 @@ public import Proof.go_uber_org.zap.Uint
 public import Proof.go_uber_org.zap.Uint64
 public import Proof.net.http.Axioms
 public import Perennial.Proof.time.Link
+public import Proof.google_golang_org.protobuf.proto.MarshalIRRCodecLinked
 public import Proof.net.http.WitTransport
 public import Proof.github_com.xiang90.probing.NewHandlerWit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.LessorDomainLinked
@@ -1232,10 +1233,6 @@ theorem idutil.Generator.wp_Next :
 theorem models_lab.pbcodec.Error.wp_Error :
     models_lab.pbcodec.Error.Error.spec (GF := GF) (hG := hG) :=
   models_lab.pbcodec.Error.Error.wp_proof
-
-theorem proto.wp_MarshalIRR :
-    proto.MarshalIRR.spec (GF := GF) (hG := hG) :=
-  proto.MarshalIRR.wp_proof models_lab.pbcodec.Error.wp_Error
 
 theorem config.ServerConfig.wp_ReqTimeout :
     config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG) :=
@@ -2976,6 +2973,10 @@ theorem wp_exceedsRequestLimit :
 theorem wp_getRequestType :
     getRequestType.spec (GF := GF) (hG := hG) :=
   getRequestType.wp_proof
+
+theorem proto.wp_MarshalIRR :
+    proto.MarshalIRR.spec (GF := GF) (hG := hG) :=
+  proto.MarshalIRR.wp_proof proto.MarshalIRR.core_law_holds models_lab.pbcodec.Error.wp_Error
 
 theorem errors.wp_IsCtxErr :
     errors.IsCtxErr.spec (GF := GF) (hG := hG) :=
