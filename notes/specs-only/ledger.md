@@ -8,6 +8,18 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-23: stored users and roles are bounded; `authpb.Role`'s codec proved (#91, landing B2)
+
+- **Specs.** `proto.MarshalRole.spec`; `schema.authBatchTx.{UnsafePutUser,UnsafePutRole}.spec`; `batchTxBuffered.UnsafePut.spec`;
+  `auth.authStore.selectPassword.spec`; `pbutil.MustUnmarshalMessage.specIRR`; `apply.Apply`'s and the entry specs that took `irrDecode m.data = some rq`.
+- **Defect.** `proto.MarshalRole.wp_proof` was false at an encoding of 2^48 bytes or more, as `User`'s. With the premise, the store had nothing
+  that bounds the record it marshals again.
+- **Evidence.** Go test `examples/axiomcx/marshaluserbig`; `notes/axiom-review/user-role-codec/`.
+- **Change.** `MarshalRole.spec` and the two puts take the encoding `< 2 ^ 48`; a put that returned was at most `bboltEntryMax`, which
+  `authBucketsAre` keeps for every stored record; `selectPassword`'s hash is at most `60 + hashed.length`; `entryPutsOk` says an entry's data is at
+  most `2 ^ 27`, `irrDecodeLe` carries it, and the three request predicates bound their fields by `auth.reqFieldMax` = `2 ^ 32`.
+- **Decision.** Approved in kind by coordinator-E (#91, 7992659175).
+
 ## 2026-12-23: the size of the user `proto.Marshal` takes; `authpb.User`'s codec proved (#91, landing B2)
 
 - **Specs.** `proto.MarshalUser.spec`; `proto.UnmarshalUser.spec` unchanged.
