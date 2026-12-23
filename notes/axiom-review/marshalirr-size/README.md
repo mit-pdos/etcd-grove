@@ -1,7 +1,7 @@
 # `proto.MarshalIRR` proved, with a size bound on requests (#91, landing B1)
 
 **Status 2026-12-23: in progress.** coordinator-E approved the plan (#91 7990292567) and the texts of sections 1 to 3 in substance
-(7990548900). Still to be approved: the compiled texts, the final trust rows, and section 4 (bcrypt, 7991212166). The gap it closes: go's
+(7990548900). Still to be approved: the compiled texts, and the final trust rows. The gap it closes: go's
 `make([]byte, n)` panics from `n = 2^48` on, and `MarshalIRR`'s axiom had no size premise (`../translated-bodies.md`).
 `proto.MarshalUser` and `proto.MarshalRole` keep the gap until landing B2.
 
@@ -42,10 +42,12 @@ PrintableString keep the length, T61String at most doubles it, BMPString adds at
 transport credentials other than insecure are outside the model. The conjunct repeats what `authInfoRO` now says, so the row moves through that
 definition too. A token's name needs no assumption: it is a stored user's.
 
-## 4. `bcrypt.GenerateFromPassword.implOk`: a hash is 60 bytes (approval pending)
+## 4. `bcrypt.GenerateFromPassword.implOk`: a hash is 60 bytes (approved, #91 7991223494)
 
 `UserAdd` and `UserChangePassword` propose the base64 of the hash, so their request's size needs its length. x/crypto v0.57.0's `Hash()`
-(`bcrypt.go:243-263`) returns 3 + 1 + 2 + 1 + 22 + 31 bytes; test: `examples/axiomcx/bcryptlen`.
+(`bcrypt.go:243-263`) returns 3 + 1 + 2 + 1 + 22 + 31 bytes, at every cost and length. The test, `examples/axiomcx/bcryptlen`, covers lengths 0 to 72 at cost 4, and
+lengths 0, 1, 55 and 72 at costs 5 to 11 and below the minimum (run at 10). E's condition: the three bcrypt witnesses proved again over a
+31-byte model hash before anything relies on the new text.
 
 ## 5. `etc/cachedsize-allow.txt`: four new uses
 
