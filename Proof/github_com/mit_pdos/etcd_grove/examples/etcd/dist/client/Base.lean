@@ -10,6 +10,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.releasecheck.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck.Base
 public import Proof.github_com.anishathalye.porcupine.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Base

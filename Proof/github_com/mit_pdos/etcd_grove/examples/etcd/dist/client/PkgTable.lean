@@ -68,6 +68,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote),
+   (pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.releasecheck, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.releasecheck),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork),
    (pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart),
@@ -97,6 +98,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.go_etcd_io.etcd.client.v3, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3),
    (pkg_id.go_etcd_io.etcd.client.v3.concurrency, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency),
    (pkg_id.go_etcd_io.etcd.client.v3.credentials, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.credentials),
+   (pkg_id.go_etcd_io.etcd.client.v3.experimental.recipes, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.experimental.recipes),
    (pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint),
    (pkg_id.go_etcd_io.etcd.client.v3.internal.resolver, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.resolver),
    (pkg_id.go_etcd_io.etcd.client.v3.mirror, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.mirror),
@@ -1331,15 +1333,23 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h12, h46, h10, h57, h78, h68, h126, h256, True.intro⟩
-  have h258 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.cache.v3 (getIsPkgInit (GF := GF)) := by
+  have h258 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.experimental.recipes (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h112, h126, h5, h248, h23, h46, h11, True.intro⟩
+  have h259 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h112, h126, h258, h248, True.intro⟩
+  have h260 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.cache.v3 (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h24, h12, h5, h23, h10, h11, h113, h114, h126, h112, h209, True.intro⟩
-  have h259 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client (getIsPkgInit (GF := GF)) := by
+  have h261 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h11, h51, h108, h126, h237, h236, h18, h114, h74, h213, h70, h10, h238, h235, h129, h50, h37, h150, h239, h247, h248, h253, h113, h112, h254, h256, h257, h78, h242, h245, h23, h258, h243, h244, h246, True.intro⟩
-  exact h259
+    exact ⟨h12, h11, h51, h108, h126, h237, h236, h18, h114, h74, h213, h70, h10, h238, h235, h129, h50, h37, h150, h239, h247, h248, h253, h113, h112, h254, h256, h257, h78, h242, h245, h259, h23, h260, h243, h244, h246, True.intro⟩
+  exact h261
 
 end table
 

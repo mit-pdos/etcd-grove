@@ -434,6 +434,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ConnectRetry_unfold : FuncUnfold ConnectRetry [] ConnectRetry.impl
   NodeMain_unfold : FuncUnfold NodeMain [] NodeMain.impl
   reportAll_unfold : FuncUnfold reportAll [] reportAll.impl
+  RunRecipes_unfold : FuncUnfold RunRecipes [] RunRecipes.impl
   RunWatch_unfold : FuncUnfold RunWatch [] RunWatch.impl
   collectPrev_unfold : FuncUnfold collectPrev [] collectPrev.impl
   checkPrev_unfold : FuncUnfold checkPrev [] checkPrev.impl
@@ -483,6 +484,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_grpc_resolver_Assumption : _root_.Perennial.google_golang_org.grpc.resolver.Assumptions
   import_enc_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Assumptions
   import_remote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions
+  import_recipecheck_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_cache_Assumption : _root_.Perennial.go_etcd_io.etcd.cache.v3.Assumptions
   import_lintest_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions
@@ -609,6 +611,7 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.ConnectRetry_unfold
   Assumptions.NodeMain_unfold
   Assumptions.reportAll_unfold
+  Assumptions.RunRecipes_unfold
   Assumptions.RunWatch_unfold
   Assumptions.collectPrev_unfold
   Assumptions.checkPrev_unfold
@@ -658,6 +661,7 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.import_grpc_resolver_Assumption
   Assumptions.import_enc_Assumption
   Assumptions.import_remote_Assumption
+  Assumptions.import_recipecheck_Assumption
   Assumptions.import_fmt_Assumption
   Assumptions.import_cache_Assumption
   Assumptions.import_lintest_Assumption

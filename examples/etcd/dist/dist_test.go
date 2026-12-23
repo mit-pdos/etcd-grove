@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 18 {
-		t.Errorf("random deployments covered %d kinds of workload, expected 18", len(kinds))
+	if len(kinds) != 19 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 19", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -248,7 +248,7 @@ func TestWellFormed(t *testing.T) {
 		t.Fatal(err)
 	}
 	bad.Cfg.Retention = 0
-	for _, g := range []deployment.Kind{deployment.LeaseCatchup, deployment.LeaseExpiry, deployment.Locks} {
+	for _, g := range []deployment.Kind{deployment.LeaseCatchup, deployment.LeaseExpiry, deployment.Locks, deployment.Recipes} {
 		for _, x := range []Workload{{Kind: deployment.PutGet}, {Kind: deployment.Compact}, {Kind: deployment.Durable, Clients: 1}} {
 			bad.Workloads = []Workload{x, {Kind: g}}
 			bad.Nodes = [][]string{{}, {}}
@@ -278,6 +278,7 @@ func TestWellFormed(t *testing.T) {
 	for _, ws := range [][]Workload{
 		{{Kind: deployment.LeaseExpiry}},
 		{{Kind: deployment.Locks}},
+		{{Kind: deployment.Recipes}},
 		{{Kind: deployment.AuthLease}, {Kind: deployment.LeaseExpiry}},
 		{{Kind: deployment.AuthAdmin}, {Kind: deployment.PutGet}},
 	} {
@@ -298,7 +299,7 @@ func TestWellFormed(t *testing.T) {
 		{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.Watch, Clients: 1, Ops: 3},
 		{Kind: deployment.Cache, Clients: 1, Ops: 3}, {Kind: deployment.Compact},
 		{Kind: deployment.PutGet}, {Kind: deployment.Durable, Clients: 1}, {Kind: deployment.LeaseRead},
-		{Kind: deployment.LeaseExpiry}, {Kind: deployment.LeaseCatchup}, {Kind: deployment.Locks},
+		{Kind: deployment.LeaseExpiry}, {Kind: deployment.LeaseCatchup}, {Kind: deployment.Locks}, {Kind: deployment.Recipes},
 	} {
 		ws := []Workload{x, maint}
 		if _, err := RandomDeployment("wfm", 3, addr, ws, testNodes(ws)); err != nil {
@@ -592,6 +593,7 @@ func TestMainBootOnly(t *testing.T) {
 		{"leaseCatchup", []Workload{{Kind: deployment.LeaseCatchup}}, in},
 		{"leaseExpiry", []Workload{{Kind: deployment.LeaseExpiry}}, in},
 		{"locks", []Workload{{Kind: deployment.Locks}}, in},
+		{"recipes", []Workload{{Kind: deployment.Recipes}}, in},
 	}
 	for k, c := range out {
 		t.Run("out/"+c.name, func(t *testing.T) {

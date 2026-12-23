@@ -35,7 +35,7 @@ local instance (f : GoFunc) (g : SessionOpts → SessionOpts) :
     Persistent (sessionOptSpec (GF := GF) f g) := by
   unfold sessionOptSpec; infer_instance
 
-private theorem pairOptions (sl : GoSlice) (f₁ f₂ : GoFunc) (g₁ g₂ : SessionOpts → SessionOpts) :
+theorem locksPairOptions (sl : GoSlice) (f₁ f₂ : GoFunc) (g₁ g₂ : SessionOpts → SessionOpts) :
     sl ↦*□ [f₁, f₂] ∗ sessionOptSpec f₁ g₁ ∗ sessionOptSpec f₂ g₂ ⊢
       sessOptsAt (GF := GF) sl [g₁, g₂] := by
   iintro ⟨#Hsl, #Hf1, #Hf2⟩
@@ -99,7 +99,7 @@ returns before allocating the two contests. In the distinct-ID branch both
 sessions race on each prefix. Each successful handoff checks both fences
 before releasing its own claim. If both sessions succeed, the first lease
 also drives the lock and election RPC checks before deferred cleanup. -/
-theorem wp_RunLocks_of_close [π : NetProtoGS] (Γ : DistView) (γ : KMNames)
+theorem RunLocks.wp_proofSessions [π : NetProtoGS] (Γ : DistView) (γ : KMNames)
     (eps : GoSlice) (addrs : List GoString) (V : WEnv GF)
     (Htb : threadBound GF ≤ 2 ^ 30) (hpl : plainEndpoints addrs) (hne : addrs ≠ [])
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
@@ -164,7 +164,7 @@ theorem wp_RunLocks_of_close [π : NetProtoGS] (Γ : DistView) (γ : KMNames)
   · ipureintro; rfl
   iintro %slp ⟨Hsl, -⟩
   ipersist Hsl
-  ihave #Hopts := pairOptions _ f1 f2 _ _ $$ [$Hsl $Hf1 $Hf2]
+  ihave #Hopts := locksPairOptions _ f1 f2 _ _ $$ [$Hsl $Hf1 $Hf2]
   (try wp_auto)
   wp_apply wp_newSession_kv γ cl cx _ [withContextM (GoInterface.ok ci), withTTLM (W64 2)] ci cd
     $$ [$Pn $Hlt $Hstart $Hctx $Hmd] as %a %aerr ⟨Hlt, Ha⟩
@@ -191,7 +191,7 @@ theorem wp_RunLocks_of_close [π : NetProtoGS] (Γ : DistView) (γ : KMNames)
   · ipureintro; rfl
   iintro %slq ⟨Hsq, -⟩
   ipersist Hsq
-  ihave #Hopts2 := pairOptions _ f3 f4 _ _ $$ [$Hsq $Hf3 $Hf4]
+  ihave #Hopts2 := locksPairOptions _ f3 f4 _ _ $$ [$Hsq $Hf3 $Hf4]
   (try wp_auto)
   wp_apply wp_newSession_kv γ cl cx _ [withContextM (GoInterface.ok ci), withTTLM (W64 2)] ci cd
     $$ [$Pn $Hlt $Hstart $Hctx $Hmd] as %b %berr ⟨Hlt, Hb⟩
@@ -301,13 +301,14 @@ def contestKey (k : GoString) : Prop := lockPrefix <+: k ∨ electionPrefix <+: 
 invariant, even if expiration has raced with Close. -/
 theorem wp_locksClose [π : NetProtoGS] (Γ : DistView) (γ : KMNames) (addrs : List GoString)
     (ha : Γ.auth = false) (hl : Γ.kv.lm = .revocable)
-    (hk : γ.kv = Γ.kv) (hW : γ.W = onePutLog contestKey)
+    (hk : γ.kv = Γ.kv)
+    (hrev : ∀ id (σ : KVState), γ.W σ.changes → γ.W (kvOpStep (.leaseRevoke id) σ).changes)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     locksClose (GF := GF) (hG := hG) Γ γ addrs := by
   intro cl s σ id V
   letI : EtcdModel GF := etcdModelOfKV γ
   iintro %Φ ⟨#Pn, Hlt, #Hs, #Pc, #Pctx, #Hcl, #Hnp, #Hm, #Hinv⟩ HΦ
-  ihave #Hrev := sessionRevokeClient_of_new cl addrs V Γ γ id contestKey hW hk
+  ihave #Hrev := sessionRevokeClient_of_new cl addrs V Γ γ id (hrev id) hk
     (revokeTable_of_revocable Γ ha hl) hAs $$ [$Pc $Pctx $Hcl $Hnp $Hm $Hinv]
   iapply Session.Close.wp_proofRevoke Session.Orphan.wp_proof s σ cl id $$ [Hlt]
   · iframe Pn Hlt Hs Hrev
@@ -335,9 +336,10 @@ theorem wp_RunLocks :
     iexists σ.changes
     iframe Hlb
     ipureintro; rw [hc]; decide
-  iapply wp_RunLocks_of_close Γ γ eps addrs (Classical.choice hV) htb hpl hpl.1 hAs
+  iapply RunLocks.wp_proofSessions Γ γ eps addrs (Classical.choice hV) htb hpl hpl.1 hAs
     ha hl hi Hγ.1 contestKey Hγ.2 (fun _ => Or.inl) (fun _ => Or.inr)
-    (wp_locksClose Γ γ addrs ha hl Hγ.1 Hγ.2 hAs) $$ [Hlt] HΦ
+    (wp_locksClose Γ γ addrs ha hl Hγ.1
+      (by rw [Hγ.2]; exact fun id => onePutLog_step contestKey (.leaseRevoke id) trivial) hAs) $$ [Hlt] HΦ
   iframe Hlt
   iframe #
 

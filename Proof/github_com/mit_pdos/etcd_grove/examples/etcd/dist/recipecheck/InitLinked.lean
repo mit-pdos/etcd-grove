@@ -10,6 +10,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipechec
 public import Perennial.Proof.context.Link
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Init
 public import Proof.go_etcd_io.etcd.client.v3.InitLinked
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.InitLinked
 public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.InitLinked
 public import Proof.runtime.PkgInitExt
 
@@ -53,6 +54,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iframe Hown
   iintro Hown
   wp_auto
+  wp_apply (_root_.Perennial.go_etcd_io.etcd.client.v3.concurrency.wp_initialize'_lb hbinlog _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
   wp_apply (_root_.Perennial.go_etcd_io.etcd.client.v3.experimental.recipes.wp_initialize'_lb hbinlog _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
   wp_apply (_root_.Perennial.go_etcd_io.etcd.client.v3.wp_initialize'_lb hbinlog _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
   wp_apply (_root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩

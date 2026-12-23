@@ -263,6 +263,7 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   -- table, which serves `Status` and `MoveLeader` too
   else if w.kind = W64 11 ∨ w.kind = W64 14 then maintShare (Gg := Gg) eps
   else if w.kind = W64 12 then authAdminShare (Gg := Gg) eps
+  else if w.kind = W64 19 then locksShare (Gg := Gg) eps
   else if w.kind = W64 13 then locksShare (Gg := Gg) eps
   else if w.kind = W64 16 then mirrorShare (Gg := Gg) eps
   else if w.kind = W64 15 then namingShare (Gg := Gg) eps
@@ -347,6 +348,10 @@ theorem wlShare_authAdmin (h : w.kind = W64 12) :
   simp [wlShare, h]
 
 theorem wlShare_locks (h : w.kind = W64 13) :
+    wlShare (Gg := Gg) w eps ns = locksShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
+theorem wlShare_recipes (h : w.kind = W64 19) :
     wlShare (Gg := Gg) w eps ns = locksShare (Gg := Gg) eps := by
   simp [wlShare, h]
 

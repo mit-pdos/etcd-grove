@@ -145,7 +145,7 @@ theorem strlen_le (n k : Nat) (hn : n < 2 ^ 63) (hk : k < 2 ^ 63)
 
 theorem kind_index_bounds (k : w64) (s : GoSlice) (h1 : ¬ sint.Z k < sint.Z (W64 0))
     (h2 : ¬ sint.Z s.len ≤ sint.Z k) (hl : kindNameList.length = sint.nat s.len) (h0 : 0 ≤ sint.Z s.len) :
-    0 ≤ sint.Z k ∧ sint.Z k < 18 := by
+    0 ≤ sint.Z k ∧ sint.Z k < 20 := by
   have hlen := kindNameList_length
   constructor <;> word
 
@@ -338,10 +338,10 @@ theorem WellFormed.wp_proof
         ihave %Hkl := ownSlice_len _ _ _ $$ Hknl
         wp_if_destruct
         · err_exit
-        · obtain ⟨hk, h18⟩ := kind_index_bounds _ _ hk0 Hif Hkl.1 Hkl.2
+        · obtain ⟨hk, h20⟩ := kind_index_bounds _ _ hk0 Hif Hkl.1 Hkl.2
           wp_apply hNames as %names Hnames
           ihave %Hlen := ownSlice_len _ _ _ $$ Hnames
-          have h18' := kindNameList_length
+          have h20' := kindNameList_length
           have hin : 0 ≤ sint.Z ww.kind ∧ sint.Z ww.kind < sint.Z names.len := ⟨hk, by word⟩
           have hlt : sint.nat ww.kind < kindNameList.length := by word
           obtain ⟨name, hname⟩ : ∃ name, kindNameList[sint.nat ww.kind]? = some name :=
@@ -353,7 +353,7 @@ theorem WellFormed.wp_proof
           wp_if_destruct
           · err_exit
           have hkk : kindKnown ww.kind := by
-            refine ⟨hk, h18, ?_⟩
+            refine ⟨hk, h20, ?_⟩
             rw [List.getD_eq_getElem?_getD, hname]
             exact Hif
           wp_apply hBounds

@@ -7,6 +7,7 @@ public import Perennial.Proof.context.Base
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.mvccpb
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.experimental.recipes
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.concurrency
 
 @[expose] public section
 noncomputable section

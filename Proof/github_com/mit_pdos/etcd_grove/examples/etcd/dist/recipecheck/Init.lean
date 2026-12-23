@@ -13,6 +13,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipechec
 public import Perennial.Proof.context.Link
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Init
 public import Proof.go_etcd_io.etcd.client.v3.Init
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.Init
 public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.Init
 
 @[expose] public section

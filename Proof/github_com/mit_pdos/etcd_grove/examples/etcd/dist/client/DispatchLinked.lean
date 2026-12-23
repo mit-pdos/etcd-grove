@@ -49,7 +49,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Pri
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthLeaseLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthAdminLinked
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLocksLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunRecipesLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvLinked
 
@@ -99,7 +99,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           unfold etcdLeaseGrantSpecLiveV
           iintro H
           iright
-          iexact H)) wp_RunLocks wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease
+          iexact H)) wp_RunLocks wp_RunRecipes wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease
         wp_RunAuthAdmin
         (by
           intro π Γ H ha eps addrs loops rounds hV htb hne hok

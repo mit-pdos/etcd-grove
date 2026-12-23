@@ -42,7 +42,7 @@ theorem Kind.String.wp_proof (hNames : etcd_dist.kindNames.spec (GF := GF) (hG :
   · have hk : ¬ kindKnown k := by intro h; have := h.2.1; word
     rw [show kindName k = go!"unknown" from ite_eq_right hk]
     wp_end
-  have hk1 : sint.Z k < 18 := by word
+  have hk1 : sint.Z k < 20 := by word
   have hlt : sint.nat k < kindNameList.length := by word
   obtain ⟨x, hx⟩ : ∃ x, kindNameList[sint.nat k]? = some x := ⟨_, List.getElem?_eq_getElem hlt⟩
   have hx' : kindNameList.getD (sint.nat k) [] = x := by rw [List.getD_eq_getElem?_getD, hx]; rfl

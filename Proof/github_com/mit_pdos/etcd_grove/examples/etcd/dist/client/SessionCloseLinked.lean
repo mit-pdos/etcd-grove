@@ -41,7 +41,8 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
 theorem sessionRevokeClient_of_new [π : NetProtoGS] (cl : Loc) (eps : List GoString)
     (V : WEnv GF) (Γ : DistView) (γ : KMNames) (id : w64)
-    (P : GoString → Prop) (hW : γ.W = onePutLog P) (hk : γ.kv = Γ.kv)
+    (hrev : ∀ σ : KVState, γ.W σ.changes → γ.W (kvOpStep (.leaseRevoke id) σ).changes)
+    (hk : γ.kv = Γ.kv)
     (htable : RevokeTable (GF := GF) (hG := hG) Γ)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
@@ -84,7 +85,7 @@ theorem sessionRevokeClient_of_new [π : NetProtoGS] (cl : Loc) (eps : List GoSt
     unfold etcdLeaseRevokeSpecV
     isplitr
     · rw [← hk]
-      iapply locksWriteAu γ P hW (.leaseRevoke id) trivial
+      iapply kmWriteAu_ignore γ (.leaseRevoke id) hrev
       iexact Hinv
     iintro %_
     itrivial

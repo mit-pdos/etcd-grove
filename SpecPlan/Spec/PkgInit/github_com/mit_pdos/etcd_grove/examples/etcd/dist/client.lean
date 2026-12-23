@@ -34,6 +34,7 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.naming.resolver
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.resolver
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.lib.remote
+public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck
 public import Perennial.Proof.fmt.Base
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.cache.v3
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.lib.lintest
