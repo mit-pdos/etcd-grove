@@ -51,7 +51,8 @@ import (
 )
 
 // configAt is config() at the addresses 127.0.0.1:base+11..13 (peer), +21..23 (client),
-// +31..33 (bridge), with its own token and names.
+// +31..33 (bridge), with its own token and names. The bases, 18100 to 18700, are apart from every
+// other package's addresses, fixed or random, so that the examples' tests can run at once.
 func configAt(base int, token string) cluster3.Config {
 	a := func(off int) string { return net.JoinHostPort("127.0.0.1", strconv.Itoa(base+off)) }
 	cfg := config()
@@ -422,7 +423,7 @@ func requireRestore3(t *testing.T, o *obs) {
 // TimeToLiveHTTP reads it as ErrLeaseNotFound, and the address does serve the member's raft
 // handler (/raft/probing answers 200): the premise holds, and it is about the members' listeners.
 func TestLeasePeersOk(t *testing.T) {
-	cfg := configAt(24100, "lcpeers")
+	cfg := configAt(18100, "lcpeers")
 	o := scenario(t, cfg, func(cfg cluster3.Config, lg *zap.Logger) []*etcdserver.EtcdServer {
 		srvs := realStart(t)(cfg, lg)
 		checkPeers(t, cfg, 1, "after the start")
@@ -435,7 +436,7 @@ func TestLeasePeersOk(t *testing.T) {
 // TestCatchUpExpiry checks that expiry actually ran. The first member applied the probe's
 // grant, the caught-up member installed a snapshot, and both eventually omit the probe.
 func TestCatchUpExpiry(t *testing.T) {
-	cfg := configAt(24400, "lcexpiry")
+	cfg := configAt(18400, "lcexpiry")
 	o := scenario(t, cfg, realStart(t))
 	requireRestore3(t, o)
 	if !o.listedG1 {
@@ -501,7 +502,7 @@ func TestCatchUpExpiry(t *testing.T) {
 // after granting g1 and lists g1 with the last filler. The driver also accepts
 // an omitted g1 if member 1 confirms its absence after a fresh grant.
 func TestCatchUpClaim(t *testing.T) {
-	cfg := configAt(24500, "lcclaim")
+	cfg := configAt(18500, "lcclaim")
 	o := scenario(t, cfg, realStart(t))
 	requireRestore3(t, o)
 	if !o.listedG1 {
@@ -521,7 +522,7 @@ func TestCatchUpClaim(t *testing.T) {
 // restore happens as in the real run, and run's check then fails (member 3 lists the last filler
 // but not g1), so the check sees a lease the snapshot does not carry.
 func TestCatchUpMutant(t *testing.T) {
-	cfg := configAt(24200, "lcmutant")
+	cfg := configAt(18200, "lcmutant")
 	o := scenario(t, cfg, func(cfg cluster3.Config, lg *zap.Logger) []*etcdserver.EtcdServer {
 		return startClusterMutant(t, cfg, lg)
 	})
@@ -545,7 +546,7 @@ func TestCatchUpMutant(t *testing.T) {
 // gRPC server's Serve), which are still there after the cluster has run (holdToken never returns).
 func TestHoldTokenPerMember(t *testing.T) {
 	t.Chdir(t.TempDir())
-	cfg := configAt(24300, "lchold")
+	cfg := configAt(18300, "lchold")
 	walarea.Reset(t, cfg.Name1, cfg.Name2, cfg.Name3) // the members' WAL areas (wal-link P2)
 	peers := []types.URLs{{{Scheme: "http", Host: cfg.Peer1}}, {{Scheme: "http", Host: cfg.Peer2}},
 		{{Scheme: "http", Host: cfg.Peer3}}}
