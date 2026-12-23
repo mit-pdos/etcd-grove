@@ -64,13 +64,16 @@ theorem longestConnected.wp_proof
     iapply HAS1 $$ HRd
     iintro !> %t HRd
     (try wp_auto)
-    wp_apply hZ as %b0 -
+    wp_apply hZ
+    generalize decide (t.wall' = W64 0 ∧ t.ext' = W64 0) = b0
     cases b0
     · (try wp_auto)
-      wp_apply hZ as %b1 -
+      wp_apply hZ
+      generalize decide (old.wall' = W64 0 ∧ old.ext' = W64 0) = b1
       cases b1
       · (try wp_auto)
-        wp_apply time.Time.wp_Before as %b2 -
+        wp_apply time.Time.wp_Before
+        generalize _root_.Perennial.time.Time.before _ _ = b2
         cases b2 <;> (try wp_auto) <;> wp_for_post <;>
         · iframe
           iexists n + W64 1, _, id0, _
@@ -78,7 +81,8 @@ theorem longestConnected.wp_proof
           iframe
           ipureintro; exact ⟨⟨by word, by word⟩, by first | exact Hlg | exact Or.inr Hmem⟩
       · (try wp_auto)
-        wp_apply time.Time.wp_Before as %b2 -
+        wp_apply time.Time.wp_Before
+        generalize _root_.Perennial.time.Time.before _ _ = b2
         cases b2 <;> (try wp_auto) <;> wp_for_post <;>
         · iframe
           iexists n + W64 1, _, id0, _
