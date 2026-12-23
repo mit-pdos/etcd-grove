@@ -41,25 +41,6 @@ open Iris Iris.BI
 noncomputable section
 namespace go_etcd_io.etcd.etcdutl.v3.snapshot
 
-namespace Manager
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_etcd_io.etcd.etcdutl.v3.snapshot.Assumptions]
-
-noncomputable instance Manager_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.etcdutl.v3.snapshot.Manager :=
-  sorry -- axiomatized type
-
-noncomputable instance Manager_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.etcdutl.v3.snapshot.Manager go_etcd_io.etcd.etcdutl.v3.snapshot.Manager.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Manager
-
 namespace v3Manager
 section def_
 

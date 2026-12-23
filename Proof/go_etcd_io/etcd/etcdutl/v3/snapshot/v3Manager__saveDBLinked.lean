@@ -1,10 +1,10 @@
-/- Restore a copied one-voter database. The successful return follows the
+/- Restore a copied database with zero or one member. The successful return follows the
 deferred backend Close, which joins the pathname to the edited image. -/
 module
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.OfflineOpenLinked
 
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.v3Manager__copyAndVerifyDBLinked
-public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.TrimStoreLinked
+public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.TrimSourceLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.TrimCloseLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.CopiedDB
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.NewDefaultBackendLinked
@@ -45,8 +45,8 @@ theorem v3Manager.saveDB.wp_withDirectory
           ⌜go.typeSetContains h.ty _root_.Perennial.syscall.Conn.ty = false ∧
             go.typeSetContains h.ty _root_.Perennial.io.ReaderFrom.ty = false⌝ ∗
           hashState h [] ∗ hashWrite h hashState ∗ hashSum h hashState digest }})
-    (size id : w64) (v : GoString) (hsize : sint.Z size ≤ 0xFFFFFFFFFFFF)
-    (hmem : bktEnts (bktOf D mvcc.membersBI.name) = [(types.idStr id, v)])
+    (size : w64) (old : Option w64) (hsize : sint.Z size ≤ 0xFFFFFFFFFFFF)
+    (hmem : sourceMembers D old)
     (hrem : bktEnts (bktOf D mvcc.membersRemovedBI.name) = [])
     (P : IProp GF) (Q : Ino → IProp GF)
     (hcreate : createSpec lg R d parent name qc P Q) :
@@ -67,7 +67,7 @@ theorem v3Manager.saveDB.wp_withDirectory
         s.[v3Manager, go!"initialMmapSize"] ↦ size ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗
         s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
         threadTok ∗ ∃ jp : Ino, Q jp ∗ ∃ a : Qp, osPathS R parent (.own a) jp ∗ osCallPerm (callKey R parent) 1 ∗
-          loanFile R parent (child (child parent name) go!"db") (D.insert mvcc.membersBI.name ∅)) }} := by
+          loanFile R parent (child (child parent name) go!"db") (trimmedData D old)) }} := by
   wp_start as ⟨Hlog, Hpath, Hsnap, Hskip, Hsize, %hoff, Htok, #Hlg, #Hi, #Hsi, #Ha, HT, Hd, Hc, Hn, Hm, Hb, HP⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -120,14 +120,15 @@ theorem v3Manager.saveDB.wp_withDirectory
   wp_auto
   wp_apply schema.NewMembershipBackend.wp_proof lg _ $$ Hschema as %mb ⟨#Hmlg, #Hmbe⟩
   try wp_auto
-  wp_apply (wp_trimStore γ be mb lg D id v hmem hrem)
+  wp_apply (wp_trimSource γ be mb lg D old hmem hrem)
     $$ [$Hschema $Hmbe $Hmlg $Hlg $HB $Ho $Hwb $Hrb] as ⟨Ho, Hrb⟩
-  wp_apply (wp_trimCloseWith γ be (D.insert go!"members" ∅) trimP (fun _ => rfl)
-    _ _ (loanBPath_join R parent γ.db (child (child parent name) go!"db") (D.insert go!"members" ∅) hne)) $$ [$Hbackend $HBS $Hstop $Ho $Hrb $Hbp] as Hclosed
+  wp_apply (wp_trimCloseWith γ be (trimmedData D old) trimP (fun _ => rfl)
+    _ _ (loanBPath_join R parent γ.db (child (child parent name) go!"db") (trimmedData D old) hne)) $$ [$Hbackend $HBS $Hstop $Ho $Hrb $Hbp] as Hclosed
   iapply HΦ
   iright
-  isimp only [mvcc.membersBI]
   iframe Htok Hlog Hsnap Hsize Hskip Hpath
+  isplitr
+  · ipureintro; rfl
   isplitr
   · ipureintro; exact hc
   iexists jp
@@ -176,7 +177,7 @@ theorem v3Manager.saveDB.wp_keepParent
           loanFile R parent (child (child parent name) go!"db") (D.insert mvcc.membersBI.name ∅)) }} := by
   iintro %Φ H HΦ
   wp_apply (v3Manager.saveDB.wp_withDirectory s lg d b parent name R j i qd qc ht m file
-    hb hi hlen hne hdb hsnap htouch D T digest him hashState hcmp hNew size id v hsize hmem hrem _ _
+    hb hi hlen hne hdb hsnap htouch D T digest him hashState hcmp hNew size (some id) hsize ⟨v, hmem⟩ hrem _ _
     (createPrepared walfs.fileutil.wp_CreateDirAllNE lg d parent name R jp qc qp hp hne hname
       hsnap hfresh hparent hd htouch)) $$ H as %err Hres
   iapply HΦ
@@ -184,7 +185,7 @@ theorem v3Manager.saveDB.wp_keepParent
   · ileft; iexact Hbad
   subst k
   iright
-  isimp only [mvcc.membersBI]
+  isimp only [trimmedData] at Hrest
   iframe %he %hc Hlog Hsnap Hsize Hskip Hsrc Htok Hrest
 
 theorem v3Manager.saveDB.wp_proof
