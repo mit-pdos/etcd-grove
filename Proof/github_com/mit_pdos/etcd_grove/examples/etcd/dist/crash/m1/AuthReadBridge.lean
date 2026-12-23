@@ -336,7 +336,7 @@ theorem txnRun_live (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Persisten
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
     readMember T s E r Γ mid γa ∗
       grpcRunOkMd mh srv ics (client.etcdTxnSpecOn T E ρ r cid mid') ⊢
-      grpcRunOkMd (Req := pbTxnRequest) (Rep := pbTxnResponse) mh srv ics (etcdTxnSpecVOn Γ mid) :=
+      grpcRunOkMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) mh srv ics (etcdTxnSpecVOn Γ mid) :=
   grpcRunOkMd_live mh srv ics _ _ _ false
     (etcdTxnSpecVOn_live hrb T s E ρ r cid mid mid' Γ γa hM hau hk hh hr hkr hhr hrr)
 

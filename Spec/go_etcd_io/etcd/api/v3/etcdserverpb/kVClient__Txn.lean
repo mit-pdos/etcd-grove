@@ -37,7 +37,7 @@ recursion limit (`txnModelDepth t ≤ pbRecursionLimit`; 2026-12-05, #81's optio
 model's send carries `marshals`, whose depth part Go's `Marshal` does not check, so the caller proves it; the
 client's plain transactions are nested three levels). -/
 abbrev kVClient.Txn.spec : Prop :=
-  ∀ (kc conn : Loc) (addr : List GoString) (Spec : GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse)
+  ∀ (kc conn : Loc) (addr : List GoString) (Spec : GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse)
     (Φ : TxnRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (inp : Loc) (req : etcdserverpb.TxnRequest) (t : TxnModel) (opts : GoSlice)
     (vs : List GoInterface) (Ψe : GoString → IProp GF),
@@ -45,7 +45,7 @@ abbrev kVClient.Txn.spec : Prop :=
       isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.KV/Txn" Spec ∗
       metadata.outMD ctx om ∗ reqPre conn go!"/etcdserverpb.KV/Txn" addr vs (attemptPre conn om Spec t Φ Ψe) ∗ ctxOk ctx cd ∗ inp ↦ req ∗ txnReqFrozenAt req t ∗
       opts ↦*□ vs ∗ callOptsOk vs ∗
-      ⌜req.unknownFields' = slice.nil ∧ (pbTxnRequest (GF := GF)).wireLen t < grpcMsgMax ∧
+      ⌜req.unknownFields' = slice.nil ∧ (pbTxnRequestU (GF := GF)).wireLen t < grpcMsgMax ∧
         txnModelDepth t ≤ EtcdPb.pbRecursionLimit⌝) }}
     (App (App (App (Val (kc @!! go.GoType.PointerType etcdserverpb.kVClient.ty @!! go!"Txn"))
       (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))

@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.go_etcd_io.etcd.client.v3.InvRefund
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
 
 @[expose] public section
 
@@ -29,7 +30,7 @@ a spec `Spec` the server registered for the method and the caller's
 `adminPre (fun Ψ => attemptPre conn om Spec m Q Ψ)` (persistent, or ordinary and given back after a refusal) (`metadata.outMD ci om`) at the request's model `m`. -/
 abbrev authClient.AuthEnable.spec : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
-    (Spec : GrpcSpecMd (GF := GF) pbAuthEnableRequest pbAuthEnableResponse) (Q : Unit → IProp GF),
+    (Spec : GrpcSpecMd (GF := GF) pbAuthEnableRequestU pbAuthEnableResponse) (Q : Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (authObjAtC api conn addr ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/AuthEnable" Spec ∗
       metadata.outMD ci om ∗ adminPre (fun Ψ => attemptPre conn om Spec () Q Ψ)) }}

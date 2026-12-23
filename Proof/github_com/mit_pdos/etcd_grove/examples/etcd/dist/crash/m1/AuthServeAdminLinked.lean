@@ -270,7 +270,7 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   isplitr
   · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
     · iframe Hmu' Hb Hrpl
-    iapply (grpcRunOkMd_reply (Req := pbAuthUserAddRequest) (Rep := pbAuthUserAddResponse) _ _ _
+    iapply (grpcRunOkMd_reply (Req := pbAuthUserAddRequestU) (Rep := pbAuthUserAddResponse) _ _ _
       (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdUserAddSpec T E ρ) (etcdUserAddSpecV Γ) false
       (by
         intro md o Φ Ψ
@@ -280,7 +280,7 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   isplitr
   · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
     · iframe Hmg' Hb Hrpl
-    iapply (grpcRunOkMd_reply (Req := pbAuthUserGrantRoleRequest) (Rep := pbAuthUserGrantRoleResponse) _ _ _
+    iapply (grpcRunOkMd_reply (Req := pbAuthUserGrantRoleRequestU) (Rep := pbAuthUserGrantRoleResponse) _ _ _
       (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdUserGrantRoleSpec T E ρ) (etcdUserGrantRoleSpecV Γ) false
       (by
         intro md o Φ Ψ
@@ -290,7 +290,7 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   isplitr
   · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
     · iframe Hmra' Hb Hrpl
-    iapply (grpcRunOkMd_reply (Req := pbAuthRoleAddRequest) (Rep := pbAuthRoleAddResponse) _ _ _
+    iapply (grpcRunOkMd_reply (Req := pbAuthRoleAddRequestU) (Rep := pbAuthRoleAddResponse) _ _ _
       (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdRoleAddSpec T E ρ) (etcdRoleAddSpecV Γ) false
       (by
         intro md o Φ Ψ
@@ -300,7 +300,7 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   isplitr
   · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
     · iframe Hmrp' Hb Hrpl
-    iapply (grpcRunOkMd_reply (Req := pbAuthRoleGrantPermissionRequest) (Rep := pbAuthRoleGrantPermissionResponse) _ _ _
+    iapply (grpcRunOkMd_reply (Req := pbAuthRoleGrantPermissionRequestU) (Rep := pbAuthRoleGrantPermissionResponse) _ _ _
       (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdRoleGrantPermissionSpec T E ρ) (etcdRoleGrantPermissionSpecV Γ) false
       (by
         intro md o Φ Ψ
@@ -310,7 +310,7 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   isplitr
   · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
     · iframe Hme' Hb Hrpl
-    iapply (grpcRunOkMd_reply (Req := pbAuthEnableRequest) (Rep := pbAuthEnableResponse) _ _ _
+    iapply (grpcRunOkMd_reply (Req := pbAuthEnableRequestU) (Rep := pbAuthEnableResponse) _ _ _
       (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdAuthEnableSpec T E ρ) (etcdAuthEnableSpecV Γ) false
       (by
         intro md o Φ Ψ

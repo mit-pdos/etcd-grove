@@ -187,7 +187,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 spec is `etcdLeaseGrantSpecOnW`, over the models alone, what a service table holds; this is its form
 at the message types). -/
 def etcdLeaseGrantSpecOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γl : GName) :
-    GrpcSpecMd (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse :=
+    GrpcSpecMd (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse :=
   etcdLeaseGrantSpecOnW T E ρ γl
 
 end specsOn
@@ -230,7 +230,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 spec is `etcdLeaseRevokeSpecOnW`, over the models alone, what a service table holds; this is its
 form at the message types). -/
 def etcdLeaseRevokeSpecOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
-    GrpcSpecMd (GF := GF) pbLeaseRevokeRequest pbLeaseRevokeResponse :=
+    GrpcSpecMd (GF := GF) pbLeaseRevokeRequestU pbLeaseRevokeResponse :=
   etcdLeaseRevokeSpecOnW T E ρ
 
 end specsOn

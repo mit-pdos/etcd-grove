@@ -110,12 +110,12 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 `etcdPutSpecOnW`, over the models alone, what a service table holds; this is its form at the message
 types). -/
 def etcdPutSpecOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse :=
+    GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse :=
   etcdPutSpecOnW T E ρ cid mid
 
 /-- `etcdPutSpecOnWhyW` at the messages' models. -/
 def etcdPutSpecOnWhy (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse :=
+    GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse :=
   etcdPutSpecOnWhyW T E ρ cid mid
 
 end defs
@@ -155,7 +155,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 is `etcdDeleteSpecOnW`, over the models alone, what a service table holds; this is its form at the
 message types). -/
 def etcdDeleteSpecOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse :=
+    GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse :=
   etcdDeleteSpecOnW T E ρ cid mid
 
 end defs
@@ -426,7 +426,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 `etcdTxnSpecOnW`, over the models alone, what a service table holds; this is its form at the message
 types). -/
 def etcdTxnSpecOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse :=
+    GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse :=
   etcdTxnSpecOnW T E ρ γr cid mid
 
 /-! ### The KV methods' specs in the auth mode `on` (the auth component's stage 5)
@@ -485,13 +485,13 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 `etcdPutSpecMW`, over the models alone, what a service table holds; this is its form at the message
 types). -/
 def etcdPutSpecM (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse :=
+    GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse :=
   etcdPutSpecMW on T E ρ cid mid
 
 /-- **`etcdPutSpecM` within the cluster's workload `wl`** (FIT (A) step 2, #81): the put within `wl`, what the
 handler at `wl` asks (`v3rpc.srvKVAnsM … wl …`). -/
 def etcdPutSpecMWl (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (wl : Option KVWl)
-    (cid mid : w64) : GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse :=
+    (cid mid : w64) : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse :=
   fun md o Φ Ψe => iprop(⌜KVOp.inWO wl (.put o)⌝ ∗ etcdPutSpecM on T E ρ cid mid md o Φ Ψe)
 
 end defs
@@ -531,13 +531,13 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 is `etcdDeleteSpecMW`, over the models alone, what a service table holds; this is its form at the
 message types). -/
 def etcdDeleteSpecM (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse :=
+    GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse :=
   etcdDeleteSpecMW on T E ρ cid mid
 
 /-- **`etcdDeleteSpecM` within the cluster's workload `wl`** (FIT (A), #81 7457510385): the delete within `wl`,
 what the handler at `wl` asks (`v3rpc.srvKVAnsM … wl …`). -/
 def etcdDeleteSpecMWl (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (wl : Option KVWl)
-    (cid mid : w64) : GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse :=
+    (cid mid : w64) : GrpcSpecMd (GF := GF) pbDeleteRangeRequestU pbDeleteRangeResponse :=
   fun md o Φ Ψe => iprop(⌜KVOp.inWO wl (.deleteRange o)⌝ ∗ etcdDeleteSpecM on T E ρ cid mid md o Φ Ψe)
 
 end defs
@@ -660,14 +660,14 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 types). -/
 def etcdTxnSpecM (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse :=
+    GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse :=
   etcdTxnSpecMW on T E ρ γr cid mid
 
 /-- **`etcdTxnSpecM` within the cluster's workload `wl`** (FIT (A) step 2, #81): a writing transaction's writes
 within `wl`, what the handler at `wl` asks (`v3rpc.srvKVAnsM … wl …`). -/
 def etcdTxnSpecMWl (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (wl : Option KVWl) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse :=
+    GrpcSpecMd (GF := GF) pbTxnRequestU pbTxnResponse :=
   fun md t Φ Ψe => iprop(⌜txn.txnReadonly t = false → KVOp.inWO wl (.txn t)⌝ ∗
     etcdTxnSpecM on T E ρ γr cid mid md t Φ Ψe)
 
@@ -704,7 +704,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 is `etcdCompactSpecMW`, over the models alone, what a service table holds; this is its form at the
 message types). -/
 def etcdCompactSpecM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
-    GrpcSpec (GF := GF) pbCompactionRequest pbCompactionResponse :=
+    GrpcSpec (GF := GF) pbCompactionRequestU pbCompactionResponse :=
   etcdCompactSpecMW on E ρ cid mid
 
 /-! ### The KV methods' specs: the off and on texts as views of the spec over the mode

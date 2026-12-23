@@ -142,7 +142,7 @@ theorem etcd_kv_served_withNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     unfold etcdKVMethodsNR
     iapply bigSepL_cons_intro'
     isplitl []
-    · change Iris.ProofMode.Entails' _ (grpcRunNRMd (Req := pbPutRequest) (Rep := pbPutResponse) _ _ _ _)
+    · change Iris.ProofMode.Entails' _ (grpcRunNRMd (Req := pbPutRequestU) (Rep := pbPutResponse) _ _ _ _)
       iexact Hmp
     iapply bigSepL_cons_intro'
     isplitl []
@@ -150,15 +150,15 @@ theorem etcd_kv_served_withNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       iexact Hmr
     iapply bigSepL_cons_intro'
     isplitl []
-    · change Iris.ProofMode.Entails' _ (grpcRunNRMd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) _ _ _ _)
+    · change Iris.ProofMode.Entails' _ (grpcRunNRMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse) _ _ _ _)
       iexact Hmd
     iapply bigSepL_cons_intro'
     isplitl []
-    · change Iris.ProofMode.Entails' _ (grpcRunNRMd (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _)
+    · change Iris.ProofMode.Entails' _ (grpcRunNRMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) _ _ _ _)
       iexact Hmt
     iapply bigSepL_cons_intro'
     isplitl []
-    · change Iris.ProofMode.Entails' _ (grpcRunNRMd (Req := pbCompactionRequest)
+    · change Iris.ProofMode.Entails' _ (grpcRunNRMd (Req := pbCompactionRequestU)
         (Rep := pbCompactionResponse) (@! etcdserverpb._KV_Compact_Handler)
         (interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
@@ -180,8 +180,8 @@ theorem etcd_kv_served_withNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #H4' : isGrpcRpcMd addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpecEWl E ρ.rd γr wl cid mid) $$ []
   · iapply (isGrpcRpcMd_mono_upd _ _ _ _ (etcdTxnSpecEWl_M (srvTLSId s) E ρ γr wl cid mid))
     irevert H4
-    change Iris.ProofMode.Entails' _ (iprop(□ isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ -∗
-      isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _))
+    change Iris.ProofMode.Entails' _ (iprop(□ isGrpcRpcMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) _ _ _ -∗
+      isGrpcRpcMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) _ _ _))
     iintro #H4
     iexact H4
   imodintro
