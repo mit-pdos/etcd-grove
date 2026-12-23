@@ -122,6 +122,23 @@ theorem snapshot_ls_alloc (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
   iframe HA Hlock
   ipureintro; exact hr
 
+/-- (#102 item 11, 2026-12-22) **The received image keeps the applied log's cluster version**: its `cluster` bucket is
+the model's at the longer committed log `A'`. -/
+theorem snapImage_clusterVerIn {γr : ReadNames} {d : mvcc.KBReal} {D : backend.Data} {cl : Loc} {i : w64}
+    {A A' : List EntryModel} {memI : GMap w64 apply.MemberM} {k0 : Nat} {r0 : apply.RestM}
+    (H : SnapImageFactsOn γr d D cl i A A' memI)
+    (hcatch : restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A') =
+      restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))
+    (hr : r0.bk = (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk)
+    (hv : apply.clusterVerIn r0.bk) : apply.clusterVerIn (backend.rbData d.P D) := by
+  rw [hr] at hv
+  have h := clusterVerIn_restModelAt γr.kv.c0 γr.raft.raft.boot k0 k0
+    ((List.prefix_append_right_inj γr.raft.pre).2 H.pre) hv
+  rw [hcatch] at h
+  refine apply.clusterVerIn_congr ?_ h
+  have e := H.hA'.1 go!"cluster" (by unfold auth.authBkts; decide)
+  rw [e, GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide)]
+
 /-- **`snapRecv_imageOn` inside the window** (R2d'a task 4): at an image `r0` with the model's ids. -/
 theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i ai : w64)
     (D : backend.Data) (d : mvcc.KBReal) (A : List EntryModel) (x : apply.ApplyKV) (cl : Loc)
@@ -216,7 +233,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   iunfold srvRestOwnAtH at Hrest
   icases Hrest with ⟨Hro, HH⟩
   iunfold srvRestOwnAt at Hro
-  icases Hro with ⟨Hrb, Hrn, Hmem, %Hmi⟩
+  icases Hro with ⟨Hrb, Hrn, ⟨Hmem, Hvt⟩, %Hmi⟩
   ihave #HA'' : srvRLogLb γr.raft (γr.raft.pre ++ A') $$ []
   · rw [hpre0, List.nil_append]; iexact HA'
   have hLL : γr.raft.pre ++ A <+: γr.raft.pre ++ A' := (List.prefix_append_right_inj _).2 hAA'
@@ -274,7 +291,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     iunfold kvAppliedLOn
     iframe HA Hhi Hc
     ipureintro; exact ⟨Hl, Hch'⟩
-  isplitl [Hrb Hrn Hmem HH HrL HrG HrQ HrE Hclh]
+  isplitl [Hrb Hrn Hmem Hvt HH HrL HrG HrQ HrE Hclh]
   · iunfold srvRestRpM
     iframe Hclh
     iapply srvRestRpMB_close
@@ -286,7 +303,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     iunfold srvRestOwnAtH
     iframe HH
     iunfold srvRestOwnAt
-    iframe Hrb Hrn Hmem
+    iframe Hrb Hrn Hmem Hvt
     ipureintro; exact Hmi
   iexists A', u
   iframe HA'

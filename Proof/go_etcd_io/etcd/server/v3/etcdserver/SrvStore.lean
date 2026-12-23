@@ -329,7 +329,8 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     backend.rbPart d'.γB (restSet E.authMode)
       (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]> (backend.rbData d.P D))) ∗
     -- (P6.2, 2026-11-03) the apply thread's share of the new backend's open token by the mode
-    membership.clusterMem cl memI ∗ backend.bOpen d'.γB (srvOpenQ E.authMode) ∗
+    (membership.clusterMem cl memI ∗ membership.clusterVerTie cl
+      (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]> (backend.rbData d.P D)))) ∗ backend.bOpen d'.γB (srvOpenQ E.authMode) ∗
     -- (2026-11-02, the backend-auth-split stage) the new backend's pool of readers
     backend.bkRPool d'.γB d'.P d'.be ∗
     -- (strict M1) the store, restored: its open token, its backend's whole share, the apply thread's

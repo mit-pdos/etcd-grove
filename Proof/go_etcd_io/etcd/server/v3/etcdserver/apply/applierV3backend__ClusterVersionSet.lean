@@ -73,7 +73,9 @@ theorem apply.applierV3backend.ClusterVersionSet.wp_proof
     · ipureintro; exact Hnv
     isplitr
     · ipureintro; exact Hsv
-    ipureintro; exact Hvalid.2
+    isplitr
+    · ipureintro; exact Hvalid.2.1
+    ipureintro; exact Hvalid.2.2
   wp_if_destruct
   · -- no previous version
     iapply HΦ

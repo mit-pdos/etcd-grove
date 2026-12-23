@@ -135,6 +135,130 @@ One entry per defect, newest first, in this format:
   is unchanged. Discharged by the only caller, `EtcdServer.createMergedSnapshotMessage`, whose proof already derives it.
 - **Decision.** Lead's; the axiom's text changes (it claims less), so coordinator-E's approval comes before landing.
 
+## 2026-12-22: `bootstrap`'s contract returns a cluster version of 3.0 or this build's and no enabled record -- `k8s_robust_single_process` assumes more (a top-level change, PENDING Upamanyu's answer, #102 7970390786, 7970745938; #102 items 10 and 11; zeldovich-proving-2, branch `p2-dgver/2026-12-22`)
+
+- **Spec.** `bootOkK` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`), through `membership.rcVerSlot` and `membership.rcDgSlot`, and so
+  `bootstrapContract`, `etcdstart.bootPremise` and the hypotheses `Hprem₁`/`Hprem₂` of `k8s_robust_single_process.spec` and of the closed
+  theorem behind it, `k8s_safe_single_process` (`⊢ k8s_etcd3N.premises …`, `⊢ k8s_compactorN.premises …`).
+- **Defect.** Too weak: the cluster that `bootstrap` returns could hold any version that parses and an enabled downgrade record, so no
+  invariant of a running member could exclude them (the two entries below), nor could a set version be kept set (item 11's entries).
+- **Evidence.** The hypotheses are about first starts: the new cluster's version is nil, and `membership.NewCluster` makes
+  `DowngradeInfo{Enabled: false}`. `wp_bootstrap` (#34) proves the first start with the stronger `bootOk` over its callees, five facts
+  still assumed there, none about the version or the record. The Go test `examples/axiomcx/clusterversion` checks real members.
+- **Change (before → after).** The text of the statement does not change; these definitions do.
+
+      rcVerSlot c γcv
+        before: ∃ vp b, rcVersionAddr c ↦ vp ∗ ghostVar γcv ½ b ∗
+                  (⌜vp = null ∧ b = false⌝ ∨ ⌜b = true⌝ ∗ ∃ x, vp ↦□ x ∗ ⌜semverValid (render x)⌝)
+        after:  the field at half permission, `rcVerSh γcv b` for the ghost variable (true: persistent), and ⌜clusterStrOk (render x)⌝
+      rcDgSlot c
+        before: ∃ dp, rcDowngradeInfoAddr c ↦ dp ∗ (⌜dp = null⌝ ∨ ∃ d, dp ↦□ d)
+        after:  the same, and ⌜version.dgRecOk d.Enabled' d.TargetVersion'⌝ (dgRecOk en _ := en = false)
+      bootOkK gains `clusterVerTie bc.cl' restBootBk`: the other half of the field, and vp ≠ null → apply.clusterVerIn bk
+
+- **Who loses what.** `k8s_robust_single_process` gets weaker: its two hypotheses are stronger, and they are not discharged from the
+  `bootstrap` axioms. No other top-level statement assumes more: a signed walk over the 24 main-tree statement files, and the
+  definitions the statements use compared with lean's. (Every etcd and k8s statement also takes the translation's `Assumptions`
+  classes, which gain entries for the newly translated functions, as with any translation change.)
+- **Trust.** The four `bootstrap.wp_proof*` axioms claim more (the last also asks for more); approved by coordinator-E, #102 7965454310,
+  7965789417 and 7970447859. `EtcdServer.monitorClusterVersions.implOk` leaves the trust base.
+- **Alternatives.** The old contract does not suffice: the facts sit in a lock invariant `bootstrap` returns closed. Restating the theorem
+  onto the axioms is #76's; `bootstrap.wp_proofUnserved` does not fit, since `etcdstart.StartMembers` starts each member before it builds the
+  next. Finishing `bootstrap`'s proof (#34, #85) would remove the hypotheses.
+- **Decision.** PENDING: Upamanyu's answer (#102 7970390786, 7970745938). Precedent: the same two hypotheses got stronger on 2026-12-06,
+  accepted by Upamanyu, relayed by coordinator-E (#50 7454979599). This branch does not land without the answer.
+
+## 2026-12-22: no downgrade record is enabled, and `Status` says so (#102 item 10, piece VER; zeldovich-proving-2, branch `p2-dgrec/2026-12-22`)
+
+- **Spec.** `RaftCluster.DowngradeInfo.spec`, `EtcdServer.DowngradeInfo.spec`, `serverVersionAdapter.GetDowngradeInfo.spec`,
+  `RaftCluster.SetDowngradeInfo.spec`, `applierV3backend.DowngradeInfoSet.spec`, `v3rpc.maintenanceServer.Status.spec`.
+  Vocabulary: `membership.rcDgSlot`, `version.monitorServerOk`, `statusCallee`, the applier's contracts.
+- **Defect.** Too weak: a record could be enabled, with a target the monitor may take (`version.targetOk`), and `Status` said nothing of
+  its `DowngradeInfo`. The downgrade workload needs `Cancel` to find none enabled, and checks `Status`.
+- **Evidence.** `NewCluster` makes `{Enabled: false}`; `Recover` loads nil, the image holding no record (`clusterImageOk`,
+  `membershipBackend.DowngradeInfoFromBackend.spec`); `SetDowngradeInfo` runs only for a committed `DowngradeInfoSet`, and none is
+  proposed: `rqOk` is `False` of one, and each proposer proves `rqOk` of its own request.
+- **Change.** `version.dgRecOk en tv := en = false` in place of `en = true → version.targetOk tv`, at each of these places.
+  `Status`'s response has `downgradeInfo` absent or with `enabled = false`.
+- **Asks for more.** `SetDowngradeInfo` and `applierV3backend.DowngradeInfoSet` now cover only a record that is not enabled, and say
+  nothing of one that is. No caller loses anything: `dispatch` never gets there, by `rqOk`.
+- **To admit downgrades.** Widen `dgRecOk` (to `en = true →` the target's rule) and `apply.clusterMMOk` (the version becomes the
+  target), and drop `rqOk`'s clause. `EtcdServer.downgradeEnable` proposes a request only for a target one minor below the cluster's
+  version; its spec has to take as a premise that the target is not that one, which its caller proves of the workload's requests.
+- **Trust.** No axiom's text changes. The four `bootstrap.wp_proof*` axioms return the cluster's lock, so they claim more; the axioms
+  that take the lock claim less. One top-level statement assumes more: the entry above.
+- **Decision.** The task's lead, 2026-12-22; coordinator-E approved it in principle (#102 7963972447) and its rows (#102 7965789417).
+## 2026-12-22: a set cluster version is 3.0 or this server's (#102 item 10, piece VER; zeldovich-proving-2, branch `p2-dgver/2026-12-22`)
+
+- **Spec.** `RaftCluster.Version.spec`, `EtcdServer.ClusterVersion.spec`, `serverVersionAdapter.GetClusterVersion.spec`,
+  `RaftCluster.Recover.specFolded` (its owned case). Vocabulary: `apply.semverAtMostServer`, `version.mmAtMost` (and through it
+  `serverStrOk`, `targetOk`), `membership.rcVerSlot`, `clusterVersionMono`, `clusterVersionOk`, `version.monitorServerOk`.
+- **Defect.** Too weak: the cluster version was only bounded from above, so 3.7 was possible, and then a downgrade request for
+  3.6 would be accepted. The downgrade workload (#102 item 10) needs that it is not.
+- **Evidence.** `version.Monitor.UpdateClusterVersionIfNeeded` proposes `MinClusterVersion` (3.0.0) or the minimum of the members'
+  versions; every member runs this binary (`version.serverStrOk_of_decoded`). `SetVersion` and `Recover` are the only other writers.
+- **Change.** `apply.clusterMMOk x`: `major.minor` is 3.0 or `serverVersionStr`'s. It is one more conjunct of
+  `semverAtMostServer` and `mmAtMost`, not a second predicate: `semverAtMostServer` already runs from the proposal (`monitorReq`)
+  through `rqOk`, `clusterVerEntryOk`, `memBucketsOk`, `clusterImageOk` and the applier's contract to `SetVersion` and `Recover`.
+  The slot holds `clusterStrOk (render x)` (the rendering parses to such a version), and the three posts give `clusterMMOk x`.
+- **Consequence.** `targetOk` excludes 3.7 too, the only target of a 3.8 cluster. A change that admits downgrades must widen
+  `clusterMMOk` as well as the downgrade slot's condition.
+- **Trust.** No axiom's text changes; eight rows move, by `rcVerSlot`, `mmAtMost` and (where reached) `semverAtMostServer`. By a
+  signed walk of the statements: the four `bootstrap.wp_proof*` axioms return the cluster's lock, so they claim more
+  (`wp_proofRestart` also asks for more); `monitorStorageVersion.implOk` and `RaftCluster.String.implOk` claim less. The two
+  `leaseTimeToLive` axioms claim less by the lock and the log's invariant, and more in one place: the server's applier contract in their
+  precondition (`apply.uberKVC`) now covers only requests with the bound. Go's `leaseTimeToLive` never calls the applier. One
+  top-level statement assumes more: the entry on `bootstrap`'s contract above.
+- **`bootstrap.wp_proofRestart`'s stronger premise is proved on every restart arm.** `clusterVerLogOk` comes from the stopped
+  incarnation's KV invariant (`restart_clusterVerLogOk`, over `kv_log_verOkOn`), and `clusterImageOk` from it and the raft log
+  invariant (`restart_clusterImageOk`, over `restModel_clusterImageOk`), for any committed log: one that never set a version
+  (`imgInv_boot`: the bucket is empty) and a prefix of the boot log too. `NewServerR.lean` uses both on its two arms (the backend's
+  image as it is, and a newer snapshot file); `dist/crash/m1/DataBornRestartBackend.lean` on the crash arms. A snapshot from
+  another member: `SnapRecvOn.lean` and `ApplyAllSnapLemmas.lean`, from the same `kv_log_verOkOn`.
+- **Go.** `examples/axiomcx/clusterversion`: fresh and restarted members, one and three, report no version, 3.0 or the binary's, and
+  no enabled downgrade.
+- **Version bump.** The bound names `serverVersionStr`: a bump of etcd's version needs it reviewed again, with the downgrade
+  workload's `dgSame`.
+- **Decision.** The task's lead, 2026-12-22; coordinator-E approved it in principle (#102 7963972447) and its rows (#102 7965454310, 7965789417).
+## 2026-12-22: the cluster version's monitor holds what its body reads (#102 item 11; zeldovich-proving-2, branch `p2-vermon/2026-12-22`)
+
+- **Spec.** `EtcdServer.monitorClusterVersions.spec`, until now that of an axiom (`monitorClusterVersions.implOk`); `srvMonitorRes`,
+  `srvStartReaders` (`Start.spec`'s pre and post), `srvRevokeInnerPool`.
+- **Defect.** The precondition lacked what the body uses, so the axiom could not have been proved: `raftRequest`'s reader slots,
+  auth resource and id credit, the server's read view (`stopping`, its context, the log floor), the reader slot of `wgMu` that
+  `s.GoAttach` takes for each proposal, the first-commit notifier's slot, and the peers' round tripper. It named a plain-URL
+  fact (`srvPlainPeerUrls`) that `isServerReqM` already gives.
+- **Evidence.** The body: `server.go` `monitorClusterVersions`, `updateClusterVersionV3`; `adapters.go`; `cluster_util.go`.
+- **Change.** The spec takes `isServerReadM`, `srvRevokeBuilt`, `□ |==> idCred`, `srvVersionMonitorRes` (the round tripper and
+  the notifier's slot, which `NewServer` puts in `srvMonitorRes`) and `srvWgReaderAt`, and drops `srvPlainPeerUrls`. `Start`
+  gives the monitor one `wgMu` slot, so its post hands back one fewer. At a thread bound of at most 2 the proposing goroutine has
+  only level 1 to borrow with, so `srvRevokeInnerPool` is also a level-1 pool then.
+- **Trust.** The axiom is gone. New: `semver.StrictNewVersion.implOk`, a names-only parser over the opaque
+  `StrictNewVersion.impl` (what a member's `/version` answer is parsed with).
+- **Decision.** The task's lead, 2026-12-22; coordinator-E's review of the new axiom is pending.
+## 2026-12-22: a set cluster version is never nil again, and an enabled downgrade's target is one the monitor may take (#102 item 11; zeldovich-proving-2, branch `p2-vermon-ver/2026-12-22`)
+
+- **Spec.** `RaftCluster.Version.spec`, `RaftCluster.SetVersion.spec`, `RaftCluster.Recover.spec`, `Recover.specFolded`;
+  `RaftCluster.DowngradeInfo.spec`, `serverVersionAdapter.GetDowngradeInfo.spec`, `EtcdServer.DowngradeInfo.spec`,
+  `RaftCluster.SetDowngradeInfo.spec`. Their vocabulary: `rcVerSlot`, `rcVerAppAt`, `rcDgSlot`, `clusterBeOnU`, `srvRestOwn`.
+  On the way to `Recover`: `EtcdServer.applySnapshot.spec`, `applyAll.spec`, `applyEntryNormal.spec`; for the boot,
+  `bootClusterDone`, `bootClusterDoneR`, `bootOkK`, `bootOkRK` (their `Hmem` row).
+- **Defect.** Too weak. `Version` said nothing of a second call, and since AR-8 `Recover` could load nil over a set version. But
+  `getMembersVersions` (`cluster_util.go`) and `updateClusterVersionV3` (`server.go`) read `cl.Version()` twice: `if
+  cl.Version() != nil { cv = cl.Version().String() }`. `DowngradeInfo` said nothing of an enabled record's target, which
+  the monitor parses with `semver.Must`.
+- **Evidence.** `c.version` is written by `NewCluster` (nil), `SetVersion` (not nil) and `UnsafeLoad` (the image's
+  `clusterVersion` key). A snapshot applied to a running server is of a committed log that extends the applied one, and no
+  request deletes that key: `clusterVerIn_restModelAt`.
+- **Change.** The version slot's ghost shares are `rcVerSh`: persistent once the version is set, so `Version` gives `verKept`.
+  The apply thread owns half of the field `c.version`, with the fact that a set version has its key in the tracked buckets
+  (`clusterVerTie c bk`), next to `clusterMem` in `srvRestOwn`. `SetVersion` borrows the half; `Recover` takes the tie at the
+  image's buckets and returns it. `applySnapshot` takes `clusterVerIn r0.bk → clusterVerIn (image)`, which `applyAll`'s caller
+  proves from the two logs. `applyEntryNormal` takes `clusterVerReplay`: an entry the backend already holds has its version
+  key there. `rcDgSlot`'s record satisfies `Enabled → version.targetOk TargetVersion`; `DowngradeInfo` returns that and
+  `SetDowngradeInfo` requires it (`DowngradeInfoSet`'s caller has it: no committed request sets a downgrade today).
+- **Trust.** No axiom, trusted code or top-level statement changes.
+- **Decision.** Design by the session's lead, 2026-12-22. AR-8's false claim is not back: `Recover` now has the premise it lacked.
 ## 2026-12-22: the endpoint watch's read update learns the past after the read (#102 item 7; zeldovich-proving-3, branch `p3-naming-ep/2026-12-22`)
 
 - **Spec.** `epWatchAU` (`client/v3/naming/EpDefs.lean`), the premise of `endpointManager.NewWatchChannel.spec`, `endpointManager.watch.spec`
@@ -66191,6 +66315,18 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `status` accepts (from `status.Error`'s post, in grpc's proved initializer).
 - **Discharged.** All callers of `Client.Close` (`newClient`; `examples/etcd/dist/client`'s and `examples/k8s/dist`'s
   programs) hold `isNewClient`; none holds less. No caller or theorem statement of a program changes.
+### 2026-12-22, `/version` answers in raft's peer protocol (#102 item 11)
+
+- **Spec.** `raftRespOk` (`api/rafthttp/Stream.lean`), `etcdhttp.verProtoOk` (`VersionDefs.lean`),
+  `etcdhttp.peerMembersProtoOk` (`PeerMuxDefs.lean`).
+- **Defect.** `raftProto` admitted any body as the answer to a `GET /version`, so `getVersion`'s proof learnt
+  nothing of what it decodes. The two handler premises asked the protocol to admit any body there.
+- **Evidence.** `getVersion` decodes a body whose status it does not read. The answers are `serveVersion`'s JSON,
+  `http.Error` texts, the mux's `404` and `307`, and the server's own.
+- **Change.** `raftRespOk` gains `GET ∧ /version → version.versionsBodyOk w` (client's law `raftProto_resp_version`).
+  `verProtoOk` asks for `405` and `200` only at `versionsBodyOk` bodies. `peerMembersProtoOk` asks for `400` only at
+  `versionsBodyOk` bodies, since its `400` covers every path but `/members`. Both ask less of the protocol, so the
+  handlers' specs are stronger; no axiom's text changes.
 ### 2026-12-22, #101 item 6 (error reasons), the `Range` entries' error outcome at the other handler descriptions
 
 - **Spec.** `client.etcdRangeSpecEW` and `etcdRangeSpecMW` (`KVService.lean`, `KVServiceOn.lean`).

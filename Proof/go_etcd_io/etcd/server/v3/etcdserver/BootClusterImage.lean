@@ -46,6 +46,17 @@ theorem image_memBkt {γk : KVNames} {boot : List EntryM} {i : w64} {L : List En
     rcases hn with rfl | rfl | rfl <;> decide
   rw [hf n hrest hau, restLeasesWith_lookup_other _ _ _ _ hl]
 
+/-- (2026-12-22) A cluster version in the image's `cluster` bucket is in the rest model's, at any boot prefix `k` (it is
+put by an applied entry, not by the boot: `clusterVerIn_restModel`). -/
+theorem image_clusterVerIn {γk : KVNames} {boot : List EntryM} {i : w64} {L : List EntryModel} {D : backend.Data}
+    (P : backend.BParams) (himg : imageRestAt γk boot i L D) (hRB : P.RB go!"cluster" = true) (k : Nat)
+    (hv : apply.clusterVerIn (schema.withMemBkts (backend.rbData P D))) :
+    apply.clusterVerIn (restModelAt γk.c0 boot k L).bk := by
+  have h : apply.clusterVerIn (restModel γk.c0 boot L).bk := by
+    unfold apply.clusterVerIn backend.bktOf at hv ⊢
+    rw [← image_memBkt P himg _ (by simp) hRB]; exact hv
+  exact (clusterVerIn_restModel _ _ L).2 ((clusterVerIn_restModel _ _ L).1 h)
+
 /-- **The image's tracked membership buckets hold an image of members `ms`** when the rest model's own buckets do:
 `imageRestAt` makes the three buckets the model's, and `withMemBkts` keeps them. (F12 (A2), 2026-12-10, coordinator-E
 #84 7584761922: any members, e.g. a restart's inside the bootstrap batch, `restModelAt`'s; `image_clusterImageOk` is

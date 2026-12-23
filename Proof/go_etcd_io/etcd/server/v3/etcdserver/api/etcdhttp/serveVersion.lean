@@ -61,7 +61,7 @@ theorem etcdhttp.serveVersion.wp_proof
       (H.proto a).rhdr R (http.hdrSet [] go!"Allow" go!"GET") ∧
       http.respHdrsOk (http.hdrSet [] go!"Allow" go!"GET") := by
     intro _
-    refine ⟨Hproto.1 R γk _ _ Hpath (by decide), Hproto.2 R _ Hpath ?_, ?_⟩
+    refine ⟨Hproto.1 R γk _ _ Hpath (by decide) (versionsBodyOk_of_cons _ _ (by decide) (by decide)), Hproto.2 R _ Hpath ?_, ?_⟩
     · intro kv hkv; simp [http.hdrSet] at hkv; subst hkv
       exact List.mem_map_of_mem (show go!"Allow" ∈ [go!"Allow", go!"Content-Type"] by decide)
     · exact http.respHdrsOk_hdrSet _ _ _ http.respHdrsOk_nil (by decide) (by decide)
@@ -82,7 +82,10 @@ theorem etcdhttp.serveVersion.wp_proof
     wp_apply hWrite H _ wi a R γk none [] _ _ (DFrac.own 1) rfl $$ [$Hw Hhd $Hsl]
       as %n %werr ⟨%k, -, Hw, -⟩
     · isplitr
-      · imodintro; iapply (Hproto.1 R γk _ _ Hpath (by decide))
+      · imodintro
+        simp only [Option.getD_none, List.nil_append]
+        iapply (Hproto.1 R γk (W64 200) (version.versionsJson ⟨go!"3.8.0-alpha.0", cv, sv⟩) Hpath (by decide)
+          (etcdhttp.versionsBodyOk_versionsOf cv sv))
       simp only [http.hdrsReady]
       iexists _; iframe
       ipureintro

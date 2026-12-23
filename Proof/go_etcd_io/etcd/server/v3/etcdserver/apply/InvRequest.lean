@@ -37,7 +37,7 @@ open Iris Iris.BI go_etcd_io.etcd.api.v3
 /-- `version.Version` at the fork pin (`api/version/version.go`): this server's version, the string
 `Recover` and `SetVersion` parse (`MustParse(version.Version)`; `api/v3/version`'s package fact). When
 etcd's version moves at a pin bump, this moves with it (B7, 2026-12-04,
-`notes/axiom-review/semver-parse.md`). -/
+`notes/axiom-review/semver-parse.md`), and `clusterMMOk` below, which bounds the cluster's version by it, is reviewed again. -/
 def serverVersionStr : GoString := go!"3.8.0-alpha.0"
 
 /-- **`s` parses**: `semver.NewVersion(s)` returns a version (`semver.parseFields`, its model;
@@ -64,6 +64,41 @@ theorem not_semverValid_of_parse [GooseExts] {s : GoString} (h : semver.parse s 
   rw [h] at this
   cases this
 
+/-- **`x`'s `major.minor` is one a cluster of this binary has** (#102 item 10, 2026-12-22): that of `MinClusterVersion`
+(`3.0`), or that of this server (`serverVersionStr`, `3.8` at the fork pin). In particular never the version below this
+server's, which is a downgrade's only allowed target there: a change that admits downgrades has to widen this definition
+as well as `version.dgRecOk` (`version/MonitorDefs.lean`).
+
+**A version bump needs this reviewed again.** The bound names `serverVersionStr`, which moves with etcd's `version.Version`, and
+is a fact only while every member runs this binary from a fresh start: a data directory written by another version may hold
+a version that is neither. The four `bootstrap` axioms return a cluster whose version has it (`membership.rcVerSlot`); Go test
+`examples/axiomcx/clusterversion`. The downgrade workload's `dgSame` names the same version, and is reviewed with it. -/
+def clusterMMOk [GooseExts] (x : github_com.Masterminds.semver.v3.Version) : Prop :=
+  (x.major' = W64 3 ∧ x.minor' = W64 0) ∨
+    ∃ xs, semver.parse serverVersionStr = some xs ∧ x.major' = xs.major' ∧ x.minor' = xs.minor'
+
+/-- `serverVersionStr`, parsed. -/
+theorem parse_serverVersionStr [GooseExts] :
+    semver.parse serverVersionStr = some ⟨W64 3, W64 8, W64 0, go!"alpha.0", go!"", serverVersionStr⟩ := by
+  unfold semver.parse
+  rw [show semver.parseFields serverVersionStr = some (W64 3, W64 8, W64 0, go!"alpha.0", go!"") by decide]
+  rfl
+
+/-- `clusterMMOk`, in numbers. -/
+theorem clusterMMOk_cases [GooseExts] {x : github_com.Masterminds.semver.v3.Version} (h : clusterMMOk x) :
+    x.major' = W64 3 ∧ (x.minor' = W64 0 ∨ x.minor' = W64 8) := by
+  rcases h with h | ⟨xs, hxs, h1, h2⟩
+  · exact ⟨h.1, Or.inl h.2⟩
+  · obtain rfl := Option.some.inj (parse_serverVersionStr.symm.trans hxs)
+    exact ⟨h1, Or.inr h2⟩
+
+/-- **`s` parses to a version whose `major.minor` is one a cluster of this binary has** (`clusterMMOk`). -/
+def clusterStrOk [GooseExts] (s : GoString) : Prop :=
+  ∃ x, semver.parse s = some x ∧ clusterMMOk x
+
+theorem clusterStrOk.valid [GooseExts] {s : GoString} (h : clusterStrOk s) : semverValid s :=
+  let ⟨_, hx, _⟩ := h; semverValid_of_parse hx
+
 /-- **The version `MustParse(s)` is not above this server's, and its `String()` parses back**:
 `MustDetectDowngrade(lg, MustParse(version.Version), MustParse(s))` does not panic (`svAccepts`:
 not greater, `semver.Version.LessThan`, SemVer's order, prerelease below release, than the major and
@@ -81,14 +116,14 @@ member's, the local member being in `c.members`), which bounds the proposal by t
 major.minor. The applying member's bound is the proposer's because every member runs this binary
 (the model's deployment: one program, the verified one); a member restarted on an older binary
 between the proposal and its apply panics, by design (`MustDetectDowngrade`). The monitor's
-downgrade branch (`monitor.go:80-99`, which could propose above the bound: `allowedDowngradeVersion`
-wraps `Minor()-1` at minor `0`) is not reached: no `DowngradeInfoSet` is admitted (`rqOk`), and the
-boot and snapshot images carry no enabled downgrade record. Its axiom is
-`EtcdServer.monitorClusterVersions`'s, through `monitorReq`. (B7, 2026-12-04: until then an opaque,
-without the length bound, `notes/axiom-review/semver-parse.md`.) -/
+downgrade branch proposes an enabled downgrade's target, which is within the bound (`version.targetOk`, a fact of every
+enabled downgrade record). Proved of `EtcdServer.monitorClusterVersions`'s body, through `monitorReq` (#102 item 11,
+2026-12-22; until then its axiom's). (B7, 2026-12-04: until then an opaque,
+without the length bound, `notes/axiom-review/semver-parse.md`.) (#102 item 10, 2026-12-22) And its `major.minor` is
+`3.0` or this server's (`clusterMMOk`): the monitor's two proposals above, every member running this binary. -/
 def semverAtMostServer [GooseExts] (s : GoString) : Prop :=
   ∃ x xs, semver.parse s = some x ∧ semver.parse serverVersionStr = some xs ∧
-    version.svAccepts xs x ∧ (semver.render x).length ≤ 256
+    version.svAccepts xs x ∧ (semver.render x).length ≤ 256 ∧ clusterMMOk x
 
 /-- The request's id as `apply.Apply` computes it: `ID`, or the header's if `ID` is 0; `none`
 if neither (`Apply` panics: a pre-3.0 entry without a header). -/
@@ -143,6 +178,21 @@ def dispatchKind (rq : IRRModel) : ReqKind :=
   else if rq.authUserList then .authUserList
   else if rq.authRoleList then .authRoleList
   else .none
+
+/-- A request dispatched to `ClusterVersionSet` carries one. -/
+theorem clusterVersionSet_of_kind {rq : IRRModel} (h : dispatchKind rq = .clusterVersionSet) :
+    ∃ v, rq.clusterVersionSet = some v := by
+  by_cases hs : rq.clusterVersionSet.isSome
+  · exact Option.isSome_iff_exists.1 hs
+  · refine absurd h ?_
+    unfold dispatchKind
+    rw [if_neg hs]
+    have hi : ∀ {c : Prop} [Decidable c] {a b k : ReqKind}, a ≠ k → b ≠ k → (if c then a else b) ≠ k := by
+      intro c _ a b k ha hb; by_cases hc : c
+      · rw [if_pos hc]; exact ha
+      · rw [if_neg hc]; exact hb
+    repeat (refine hi (by decide) ?_)
+    decide
 
 theorem ite_eq_iff' {α : Sort _} {c : Prop} [Decidable c] {a b k : α} :
     (if c then a else b) = k ↔ (c ∧ a = k) ∨ (¬c ∧ b = k) := by

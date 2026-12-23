@@ -1706,9 +1706,11 @@ theorem NewServer.wp_proofRCoreSel
   ihave %HmdB := Hmembers
   ihave #Hmbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
+  icases Hmem with ⟨Hmem, Hvt⟩
   wp_apply (members_wp_dir hMem bc.cl' _ _ dir HmdB) $$ [Hmem]
     as %msl ⟨%mps, %Hmps, Hmsl, Hmso, Hmem⟩
   · iframe #; iframe Hmem
+  icombine Hmem Hvt as Hmem
   ihave %Hmsll := ownSlice_len _ _ _ $$ Hmsl
   simp only [List.length_map] at Hmsll
   have Hpsl : mps.length ≤ 2 ^ 20 := by
@@ -2177,7 +2179,9 @@ theorem NewServer.wp_proofRCoreSel
   ihave #Hinfl : srvInflight s $$ []
   · iunfold srvInflight; iexact HinflI
   icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨Hlr5, Hlgrs⟩
-  icases replicate_take1 _ _ hM1 $$ Hfcnr with ⟨Hfcr, -⟩
+  icases replicate_take1 _ _ hM1 $$ Hfcnr with ⟨Hfcr, Hfcnr⟩
+  -- (#102 item 11) `monitorClusterVersions`'s slot of the notifier
+  icases replicate_take1 _ _ (by omega) $$ Hfcnr with ⟨HfcrM, -⟩
   -- (D19i part 2) the storage version monitor's `lgMu` reader slot
   icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgSV, Hlgrs⟩
   -- (audit B4a) `monitorDowngrade`'s `lgMu` reader slot, and the monitors' configuration fields
@@ -2198,7 +2202,13 @@ theorem NewServer.wp_proofRCoreSel
   ipersist DowngradeCheckTimeS
   ipersist MaxWALFilesS
   ipersist InitialElectionTickAdvanceS
-  ihave HMon : srvMonitorCfg s cfg $$ [HlgMon HtokA]
+  ipersist peerRt
+  ihave #HpeerRt : srvPeerRt s $$ []
+  · iunfold srvPeerRt
+    iexists _
+    iframe peerRt
+    iexact Hprt
+  ihave HMon : srvMonitorCfg s cfg $$ [HlgMon HtokA HfcrM]
   · iunfold srvMonitorCfg; rw [Hfgi]; iframe DowngradeCheckTimeS CorruptCheckTimeS ServerFeatureGateS MaxWALFilesS
     -- (rdslot) `monitorDowngrade`'s `lgMu` slot, `adjustTicks`'s transport slot and switch
     iunfold srvMonitorRes
@@ -2208,7 +2218,11 @@ theorem NewServer.wp_proofRCoreSel
         (transportTok γn t c) $$ [HtokA]
       isplitr; · iExactEq Htrf; rfl
       iframe Htrr HtokA
-    iexists _; iexact InitialElectionTickAdvanceS
+    isplitr
+    · iexists _; iexact InitialElectionTickAdvanceS
+    iunfold srvVersionMonitorRes
+    iframe HpeerRt
+    iexists _; iframe firstCommitInTerm HfcrM
   ipersist LoggerS
   ipersist MaxTxnOpsS
   ipersist WarningUnaryRequestDurationS
@@ -2498,12 +2512,6 @@ theorem NewServer.wp_proofRCoreSel
   -- (authkv's Main) with auth on, the store's cost field; (C1's A4) and its `Authenticate` side
   -- (R2b-3d stage 5b, 2026-11-05) with auth off, the store's `Close` (`srvCleanupOwn`, for the stop)
   -- (K7) the lease service's server facts: the peers' round tripper, the lessor's reader side
-  ipersist peerRt
-  ihave #HpeerRt : srvPeerRt s $$ []
-  · iunfold srvPeerRt
-    iexists _
-    iframe peerRt
-    iexact Hprt
   ihave #HlessRd : srvLessorRd s (mvcc.api.mvccLeases γm) $$ []
   · iunfold srvLessorRd
     iexists lp
@@ -2623,9 +2631,7 @@ theorem NewServer.wp_proofRCoreSel
   · isplitl [HIt]
     · iexact HIt
     · iexact HRDI
-  imod threadPool.initL srvRevokeInnerN 2
-      iprop((sync.ownRWMutex (srvLeadTimeMuAddr s) (leadTimeP s) ∗ srvTrReader s) ∗ RD) _ srvRevokePoolN
-      (by unfold srvRevokePoolN backend.rdPoolN; omega) $$ HIp with ⟨%γI, #HIp⟩
+  imod srvRevokeInnerPools_alloc s RD _ (by unfold srvRevokePoolN backend.rdPoolN; omega) $$ HIp with #HIp
   -- (revoke-open, 2026-11-06) the revocation's built part: the inner pool from `leadTimeMu`'s rest
   -- and the auth store's stock of tickets (`authRdN`'s `2 ^ 28`), `raftPool`, the store's pointer
   -- (prove-ps2-srvgoroutines, 2026-11-24) `publishV3`'s resources: the channel, the attributes, and one
@@ -2649,7 +2655,7 @@ theorem NewServer.wp_proofRCoreSel
   ihave #Hrvkb : srvRevokeBuilt s (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpAt ρ.rd, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => srvPr ρ.rd γ.boot.length γA.ph.ls } : apply.AEnv GF) : apply.AEnv GF) $$ []
   · iapply srvRevokeBuilt_intro s _ astl
     isplitr
-    · iapply srvRevokeInnerPool_intro s _ γI
+    · iapply srvRevokeInnerPool_intro s _
       iexact HIp
     iframe HrPool
     rw [← Hastl]

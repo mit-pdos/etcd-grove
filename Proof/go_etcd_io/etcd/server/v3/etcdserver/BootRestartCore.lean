@@ -408,7 +408,8 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
       snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
       bootRaftBuiltR cfg id σ cs bv ∗ memStorRegAuth M ∗
       -- (F12 (A7), 2026-12-10) at a restart URL map `U` of the directory's URLs (the boot members' in the window)
-      bootClusterDoneR bc.cl' d.be cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem U ∗
+      bootClusterDoneR bc.cl' d.be cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem U
+        (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).bk ∗
       bootBackendRowsRAt cfg bk γA cil d γ.cl σ.hs.Term' Lk rd ∗
       bootNewPool d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D ∗
@@ -424,8 +425,10 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
   imod Hwal
   iunfold bootClusterDoneR at Hcl
   iNamed Hcl
+  icases Hmem with ⟨Hmem, Hvt⟩
   ihave ⟨Hmem, #Hmembers⟩ := hRows bc.cl' cid _ _ dir hsort (restModelAt_memIdsOk _ _ _ _) hdir $$ [Hmem]
   · iframe Hmem; iframe #
+  icombine Hmem Hvt as Hmem
   -- (lease 7(b), 2026-12-09) the members' peer URLs the directory's
   ihave #Hrcd : srvClusterDir (GF := GF) bc.cl' dir $$ []
   · iunfold srvClusterDir

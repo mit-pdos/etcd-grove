@@ -66,6 +66,7 @@ local macro "sv_finish" : tactic => `(tactic| (
   (try wp_auto)
   wp_apply HonSet
   (try wp_auto)
+  icases membership.rcVersion_halve c ver $$ Hvp with ⟨Hvp, Hva⟩
   wp_apply sync.Mutex.wp_Unlock $$ [HrcM Hlocked Hmem Hrf Hrm Hdg Hvp Ha]
   · iframe HrcM Hlocked
     inext
@@ -89,7 +90,7 @@ local macro "sv_finish" : tactic => `(tactic| (
     iexists x; iframe Hver; ipureintro; exact hval
   (try wp_auto)
   iapply HΦ
-  iframe Hbe
+  iframe Hbe Hva
   try iframe Hd
   iunfold membership.rcVerAppAt
   iframe Hhalf
@@ -107,13 +108,13 @@ theorem membership.RaftCluster.SetVersion.wp_proof
     (hWith : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG))
     (hNotify : notify.Notifier.Notify.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.SetVersion.spec (GF := GF) (hG := hG) := by
-  intro c γcv b ver x s onSet v3 lg cid n dqb bi Ps Qs hps hat hvnn
-  wp_start as ⟨Happ, #Hver, #Hlg, #Hlgnn, #Hcid, #Hvc, #Hnot, #HonSet, Hbe, Hd⟩
+  intro c γcv b ver x s onSet v3 lg cid n dqb bi Ps Qs vpa hps hat hvnn
+  wp_start as ⟨Happ, Hva, #Hver, #Hlg, #Hlgnn, #Hcid, #Hvc, #Hnot, #HonSet, Hbe, Hd⟩
   -- the accepted version: the server accepts it, its rendering parses
-  obtain ⟨x0, xs0, hx0, hxs0, hacc, hlen⟩ := hat
+  obtain ⟨x0, xs0, hx0, hxs0, hacc, hlen, hmm⟩ := hat
   rw [hps] at hx0; cases hx0
-  have hval : apply.semverValid (semver.render x) :=
-    apply.semverValid_of_parse (semver.parse_render_of_parse hps hlen)
+  have hval : apply.clusterStrOk (semver.render x) :=
+    ⟨_, semver.parse_render_of_parse hps hlen, hmm⟩
   iunfold membership.rcVerAppAt at Happ
   icases Happ with ⟨⟨%U, #HrcV⟩, Hhalf⟩
   ihave #HrcM := HrcV
@@ -156,8 +157,13 @@ theorem membership.RaftCluster.SetVersion.wp_proof
   icases Hloc with ⟨%lid, #Hlid, %Hlidin⟩
   iunfold membership.rcVerSlot at Hslot
   icases Hslot with ⟨%vp, %b', Hvp, Ha, #Hvold⟩
-  -- the slot's ghost variable at `true` (both halves)
-  imod ghostVar_update_halves true γcv b' b $$ Ha Hhalf with ⟨Ha, Hhalf⟩
+  -- the field whole, from the slot's half and the caller's
+  icases membership.rcVersion_join c vp vpa $$ [Hvp Hva] with ⟨%Hvv, Hvp⟩
+  · iframe
+  subst Hvv
+  -- the slot's ghost variable at `true` (both shares)
+  imod membership.rcVerSh_update γcv b' b true (fun _ => rfl) $$ [Ha Hhalf] with ⟨Ha, Hhalf⟩
+  · iframe
   (try wp_auto)
   -- the log line (of the old version, if set, and the new one)
   icases Hvold with (⟨%Hvn, -⟩ | ⟨-, %xo, #Hxo, %Hxov⟩)

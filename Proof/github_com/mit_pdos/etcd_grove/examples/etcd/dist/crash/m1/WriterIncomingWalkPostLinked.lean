@@ -91,7 +91,7 @@ def incomingWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) 
     apply.envAus E (C (snapγ γ π0 d'.γB)) ∗ apply.bkRT d' ∗
     backend.rbOwnIn d'.γB membership.clusterBkts (r.insert go!"alarm" ∅) ∗
     srvRestPart true E.authMode d'.γB (r.insert go!"alarm" ∅) ∗
-    membership.clusterMem cl memI ∗ backend.bOpen d'.γB (srvOpenQ E.authMode) ∗
+    (membership.clusterMem cl memI ∗ membership.clusterVerTie cl (r.insert go!"alarm" ∅)) ∗ backend.bOpen d'.γB (srvOpenQ E.authMode) ∗
     backend.bkRPool d'.γB d'.P d'.be ∗
     mvcc.api.mvccOpen E.γ ∗
     mvcc.api.mvccBackend E.γ mvcc.api.TimerSlot.callerShare (mvcc.api.etcdStorage d')

@@ -125,7 +125,9 @@ def bootOkRKPreH (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : Srv
       (ps.take (min (uint.nat i) γ.boot.length)) dir⌝ ∗
     "%Hclnn" ∷ ⌜bc.cl' ≠ null⌝ ∗
     "HclBe" ∷ clusterBeOnU bc.cl' d.be (membership.memUrls (memBoot γ.boot)) ∗
-    "Hmem" ∷ membership.clusterMem bc.cl' (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A).mem ∗
+    -- (2026-12-22) with the apply thread's half of the version field
+    "Hmem" ∷ (membership.clusterMem bc.cl' (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A).mem ∗
+      membership.clusterVerTie bc.cl' (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A).bk) ∗
     "%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
     "#HisCI" ∷ isCI cil γA.ci (ciSaved gBoot γ.cl γA) ∗ "#HbtEnd" ∷ bootEnded γA ∗
     "#Hseal" ∷ bootSeal gBoot γA.m0.1 ∗ "#Hseal0" ∷ monoNatLbOwn gBoot 0 ∗
@@ -372,7 +374,8 @@ theorem bootRestartG.okRKPreH [HasExt reflectExt] [go_etcd_io.etcd.server.v3.sto
       wal.restartOkL cfg id cid bw.w' h σ Hs ∗ (∃ qp, walAreaHeld h.toWalA qp) ∗
       snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
       bootRaftBuiltR cfg id σ cs bv ∗ memStorRegAuth M ∗
-      bootClusterDoneR bc.cl' d.be cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A).mem U ∗
+      bootClusterDoneR bc.cl' d.be cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A).mem U
+        (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A).bk ∗
       bootBackendRowsRAtXQS cfg bk gBoot TM γA q cil d γ.cl σ.hs.Term' (bootPathRow cfg d.γB.db (some i0)) Lk true ∗
       monoNatLbOwn gBoot 0 ∗
       bootPoolPreH d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
@@ -395,8 +398,10 @@ theorem bootRestartG.okRKPreH [HasExt reflectExt] [go_etcd_io.etcd.server.v3.sto
     Hpool, HpreW, HgateL, %Hdirs⟩
   iunfold bootClusterDoneR at Hcl
   iNamed Hcl
+  icases Hmem with ⟨Hmem, Hvt⟩
   ihave ⟨Hmem, #Hmembers⟩ := hRows bc.cl' cid _ _ dir hsort (restModelAt_memIdsOk _ _ _ _) hdir $$ [Hmem]
   · iframe Hmem; iframe #
+  icombine Hmem Hvt as Hmem
   ihave #Hrcd : srvClusterDir (GF := GF) bc.cl' dir $$ []
   · iunfold srvClusterDir; iexists _; iframe Hrcu; ipureintro; exact hU
   iunfold bootRaftBuiltR at Hr

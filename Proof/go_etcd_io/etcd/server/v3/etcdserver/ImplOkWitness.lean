@@ -2,9 +2,9 @@
 **Witnesses of etcdserver's `implOk` axioms** (etcd-grove#94 N3, 2026-12-15): `X.implSpec` of a concrete
 model body, proved in every semantics instance with Lean's three axioms only, so that reading the opaque
 `X.impl` as the model turns the axiom into a theorem (coordinator-E 7742304004, 7742502006).
-- `monitorClusterVersions`, `monitorStorageVersion`: the model returns at once; the posts give back what
-  the preconditions lent (`levelTok 1`; the session receipt `ownToks r 1`), which the real monitors also
-  do when they return at `s.stopping` (`server.go:2280`, `2302`).
+- `monitorStorageVersion`: the model returns at once; the post gives back what
+  the precondition lent (`levelTok 1`; the session receipt `ownToks r 1`), which the real monitor also
+  does when it returns at `s.stopping` (`server.go:2302`).
 - `leaseTimeToLive` (etcd-grove#94 S, 2026-12-16): the model returns `nil, errors.ErrTimeout`, what the
   real follower path returns once its request timeout expires (`v3_server.go:663-664`); the post's error
   arm: `ErrTimeout` an `errors.New` error (`applyErrIs`), whose `errors.Is` against `lease.ErrLeaseNotFound`
@@ -35,14 +35,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- `monitorClusterVersions`'s model: it returns. -/
-theorem EtcdServer.monitorClusterVersions.implOk_witness :
-    EtcdServer.monitorClusterVersions.implSpec (GF := GF) (hG := hG) (λ: "s", λ: "_", #() : val) := by
-  intro on s E ρ
-  wp_start as ⟨_, _, _, Htk⟩
-  iapply HΦ
-  iexact Htk
 
 /-- `monitorStorageVersion`'s model: it returns. -/
 theorem EtcdServer.monitorStorageVersion.implOk_witness :

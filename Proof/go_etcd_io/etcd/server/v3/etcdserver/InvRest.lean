@@ -566,6 +566,100 @@ theorem restModelAt_keep [GooseExts] (c0 : w64) (bootLog : List EntryM) (k : Nat
     (restModelAt c0 bootLog k L).bk.lookup n = (restBoot bootLog).bk.lookup n :=
   restModel_keep c0 (bootLog.take k) L n h1 h2 h3
 
+/-- **The entry `m`, applied above `c0`, sets the cluster's version**: a normal entry whose request is a
+`ClusterVersionSet` (#102 item 11, 2026-12-22). -/
+def clusterVerSets [GooseExts] (c0 : w64) (m : EntryModel) : Prop :=
+  m.typ = W32 0 ∧ m.data ≠ [] ∧ uint.Z c0 < uint.Z m.index ∧
+    ∃ rq v, apply.irrDecode m.data = some rq ∧ rq.clusterVersionSet = some v
+
+/-- **A replayed entry that sets the cluster version finds one in the backend** `r` (which holds the entry's effect:
+the entry is at or below the consistent index), so the version set without a write (`ApplyV2storeOnly`) is in it. -/
+def clusterVerReplay [GooseExts] (m : EntryModel) (r : apply.RestM) : Prop :=
+  m.data ≠ [] → ∀ rq v, apply.irrDecode m.data = some rq → rq.clusterVersionSet = some v → apply.clusterVerIn r.bk
+
+/-- A committed entry keeps the `cluster` bucket's version, or puts one. -/
+theorem clusterVerIn_restEntry [GooseExts] (c0 : w64) (m : EntryModel) (r : apply.RestM) :
+    apply.clusterVerIn (restEntry c0 m r).bk ↔ apply.clusterVerIn r.bk ∨ clusterVerSets c0 m := by
+  have hcm : go!"members" ≠ go!"cluster" := by decide
+  have hcr : go!"members_removed" ≠ go!"cluster" := by decide
+  have keep : ∀ {r' : apply.RestM}, r'.bk.lookup go!"cluster" = r.bk.lookup go!"cluster" →
+      ¬ clusterVerSets c0 m → (apply.clusterVerIn r'.bk ↔ apply.clusterVerIn r.bk ∨ clusterVerSets c0 m) := by
+    intro r' h hn
+    exact ⟨fun hv => Or.inl (apply.clusterVerIn_congr h.symm hv),
+      fun hv => hv.elim (apply.clusterVerIn_congr h) (fun h' => absurd h' hn)⟩
+  unfold restEntry
+  split
+  next ht =>
+    split
+    next hd => exact keep rfl (fun h => h.2.1 hd)
+    next hd =>
+      split
+      next rq hrq =>
+        unfold apply.restAfter
+        split
+        next v hv =>
+          unfold apply.restSetVersion
+          split
+          next h3 =>
+            refine ⟨fun _ => Or.inr ⟨ht, hd, of_decide_eq_true h3, rq, v, hrq, hv⟩, fun _ => ?_⟩
+            unfold apply.clusterVerIn backend.bktOf
+            rw [apply.RestM.putIn_bk]
+            unfold apply.bkPut
+            rw [GMap.lookup_insert, Option.getD_some, GMap.lookup_insert]
+            rfl
+          next h3 => exact keep rfl (fun h => h3 (decide_eq_true h.2.2.1))
+        next hv =>
+          have hns : ¬ clusterVerSets c0 m := by
+            rintro ⟨-, -, -, rq', v, hrq', hv'⟩
+            rw [hrq] at hrq'; cases hrq'; rw [hv] at hv'; cases hv'
+          split
+          · unfold apply.restUpdateAttrs
+            split
+            · exact keep rfl hns
+            · split
+              · exact keep (putIn_other _ _ _ _ _ hcm) hns
+              · exact keep rfl hns
+          · exact keep rfl hns
+      next hrq =>
+        refine keep rfl ?_
+        rintro ⟨-, -, -, rq', v, hrq', -⟩
+        rw [hrq] at hrq'; cases hrq'
+  next ht =>
+    have hns : ¬ clusterVerSets c0 m := fun h => ht h.1
+    split
+    · unfold ccRest
+      split
+      · split
+        · exact keep (putIn_other _ _ _ _ _ hcm) hns
+        · split
+          · exact keep (by rw [putIn_other _ _ _ _ _ hcr, delIn_other _ _ _ _ hcm]) hns
+          · exact keep rfl hns
+      · exact keep rfl hns
+    · exact keep rfl hns
+
+/-- **The committed log's rest buckets hold a cluster version iff an entry of it sets one** (whatever the start's
+members): nothing deletes the key. -/
+theorem clusterVerIn_restModel [GooseExts] (c0 : w64) (bootLog : List EntryM) (L : List EntryModel) :
+    apply.clusterVerIn (restModel c0 bootLog L).bk ↔ ∃ m ∈ L, clusterVerSets c0 m := by
+  unfold restModel
+  have h : ∀ r : apply.RestM, apply.clusterVerIn (L.foldl (fun r m => restEntry c0 m r) r).bk ↔
+      apply.clusterVerIn r.bk ∨ ∃ m ∈ L, clusterVerSets c0 m := by
+    induction L with
+    | nil => intro r; simp
+    | cons m L ih => intro r; rw [List.foldl_cons, ih, clusterVerIn_restEntry]; simp [or_assoc]
+  rw [h]
+  have hb : ¬ apply.clusterVerIn (restBoot bootLog).bk := by
+    unfold apply.clusterVerIn backend.bktOf restBoot restBootBk
+    simp [GMap.lookup_insert]
+  exact ⟨fun h => h.resolve_left hb, Or.inr⟩
+
+/-- **A longer committed log's rest buckets keep the cluster's version**, whatever the two starts' members. -/
+theorem clusterVerIn_restModelAt [GooseExts] (c0 : w64) (bootLog : List EntryM) (k k' : Nat)
+    {L L' : List EntryModel} (h : L <+: L') (hv : apply.clusterVerIn (restModelAt c0 bootLog k L).bk) :
+    apply.clusterVerIn (restModelAt c0 bootLog k' L').bk := by
+  obtain ⟨m, hm, hs⟩ := (clusterVerIn_restModel c0 (bootLog.take k) L).1 hv
+  exact (clusterVerIn_restModel c0 (bootLog.take k') L').2 ⟨m, h.subset hm, hs⟩
+
 /-! ## The model's steps -/
 
 /-- **`apply.Apply`'s effect on a covered request** (`plainCover`): it is neither skipped nor
@@ -675,7 +769,8 @@ rest state's premise at the applied log `A`, whose members include the voters (`
 theorem restReqOk_of_attr (γs : ServerRaftNames) (c0 : w64) {k0 : Nat} (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (hmc : srvMemCover γs c0 k0 A) (hG : srvBootPast γs k0 A) (ha : attrEntryOk γs.raft.cfg m)
     (ht : m.typ = W32 0) (hne : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq) :
-    apply.restReqOk rq (restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)) := by
+    apply.restReqOk true rq (restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)) := by
+  refine ⟨?_, fun h => absurd h (by decide)⟩
   intro hk a ha'
   exact hmc hG _ ((ha ht hne rq hdec hk) a ha')
 
@@ -734,10 +829,11 @@ member's `ID`), and **the rest buckets present** (`restPresent r.bk`, 2026-11-02
 stage: the rows' `MustSave…`s are fatal on a missing bucket; every rest state of the model has
 them, `restModel_present`). Until 2026-11-01 the whole writer's half `rbOwn γB r.bk`. Indexed by
 the auth mode `M` since the auth-on snapshot plan's P5 (2026-11-03): the part is over `restSet M`,
-which in `on` leaves out the auth store's buckets. -/
+which in `on` leaves out the auth store's buckets. (#102 item 11, 2026-12-22) With the in-memory members, the apply
+thread's half of the cluster's `version` field, set only if the buckets hold a version (`membership.clusterVerTie`). -/
 def srvRestOwn (M : auth.AuthMode) (γB : backend.BNames) (c : Loc) (r : apply.RestM) : IProp GF :=
   iprop(backend.rbOwnIn γB membership.clusterBkts r.bk ∗
-    backend.rbPart γB (restSet M) r.bk ∗ membership.clusterMem c r.mem ∗
+    backend.rbPart γB (restSet M) r.bk ∗ (membership.clusterMem c r.mem ∗ membership.clusterVerTie c r.bk) ∗
     ⌜memIdOk r.mem ∧ restPresent r.bk⌝)
 
 
@@ -893,7 +989,7 @@ def srvRestPart (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (r :
 def srvRestOwnAt (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (c : Loc)
     (r : apply.RestM) : IProp GF :=
   iprop(backend.rbOwnIn γB membership.clusterBkts r.bk ∗
-    srvRestPart secured M γB r.bk ∗ membership.clusterMem c r.mem ∗
+    srvRestPart secured M γB r.bk ∗ (membership.clusterMem c r.mem ∗ membership.clusterVerTie c r.bk) ∗
     ⌜memIdOk r.mem ∧ restPresent r.bk⌝)
 
 def srvRestOwnAtH (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (c : Loc) (H : IProp GF)
@@ -965,18 +1061,18 @@ def clusterBeField (c be : Loc) : IProp GF :=
 
 /-- **The cluster `c` is on the real backend at `be`, with the apply thread's share of its version
 slot** (not persistent): its `be` field (`clusterBeField`) and (AR-8, 2026-12-02,
-`notes/axiom-review/recover-translated.md`) the apply thread's half of the lock's version ghost variable
+`notes/axiom-review/recover-translated.md`) the apply thread's share of the lock's version ghost variable
 (`membership.rcVerApp`), which the writers of `c.version` (`SetVersion`, `Recover`) take with the
 field. -/
 def clusterBeOn (c be : Loc) : IProp GF :=
   iprop(clusterBeField c be ∗ membership.rcVerApp c)
 
 /-- (k0, ledger 2026-12-12, (a′)) **`clusterBeOn` at the lock's URL map `U`**: the `be` field and the apply thread's
-half of the version slot of the lock at `U` (`isRaftClusterV c γcv U`): what `RaftCluster.Recover` re-closes the lock
+share of the version slot of the lock at `U` (`isRaftClusterV c γcv U`): what `RaftCluster.Recover` re-closes the lock
 at, so its premise on the loaded members' URLs is about this `U`. -/
 def clusterBeOnU (c be : Loc) (U : w64 → Option (List GoString)) : IProp GF :=
   iprop(clusterBeField c be ∗ ∃ (γcv : GName) (b : Bool),
-    membership.isRaftClusterV c γcv U ∗ ghostVar γcv (1 : Qp).half b)
+    membership.isRaftClusterV c γcv U ∗ membership.rcVerSh γcv b)
 
 /-- `clusterBeOn` is `clusterBeOnU` at some `U`. -/
 theorem clusterBeOn_U (c be : Loc) :

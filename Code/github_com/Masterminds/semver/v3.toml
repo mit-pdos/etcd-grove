@@ -27,7 +27,11 @@ trusted = ["init.0", "init.1",
   # the same in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about it
   # is its trust-boundary axiom `semver.NewVersion.implOk` (notes/axiom-review/pinS-misc.md). Until then names-only,
   # the axiom `semver.NewVersion.wp_proof` over the table entry. Not translated with its body: it matches a `regexp`.
-  "NewVersion"]
+  "NewVersion",
+ # (#102 item 11, 2026-12-22) `StrictNewVersion` (etcdserver/version's `parseServerVersion`), the same way: its one
+ # claim is the trust-boundary axiom `semver.StrictNewVersion.implOk`. Not translated with its body: it calls
+ # `strings.IndexFunc` (untranslated in Perennial) and needs `strings.SplitN`'s exact parts (an opaque body there).
+ "StrictNewVersion"]
 translate_types = true
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---

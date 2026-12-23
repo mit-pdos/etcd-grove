@@ -1356,8 +1356,12 @@ theorem EtcdServer.apply.wp_proofOnAtTicket (tk : Option (ApplyLeaseTicket GF))
             isplitr
             · ipureintro; exact hpA.subset (List.mem_append_right _ (List.mem_singleton_self m))
             ipureintro
-            refine ⟨hpend'', hOk1 h0, h0, by rw [hlc]; omega, hRB, Hxch.1, fun k hk => ?_⟩
-            rw [restReplay_memKeys]; exact Hmc HGA k hk
+            refine ⟨hpend'', hOk1 h0, h0, by rw [hlc]; omega, hRB, Hxch.1, fun k hk => ?_, fun hd rq v hrq hv => ?_⟩
+            · rw [restReplay_memKeys]; exact Hmc HGA k hk
+            · rw [restReplay_bk]
+              exact (clusterVerIn_restModel γr.kv.c0 (γr.raft.raft.boot.take k0) _).2 ⟨m,
+                List.mem_append_right _ (hpA.subset (List.mem_append_right _ (List.mem_singleton_self m))),
+                h0, hd, by have := HkB.2.2.2.1; omega, rq, v, hrq, hv⟩
           have hx1 : x1 = xj := entryStep_false_eq m xj x1 out1 Hstep1
           have hS : entryStep (W64 0) m false xj xj out1 := hx1 ▸ Hstep1
           ihave HKV : srvApplyKVOn s E ρ.wait γ ρ.lw xj saj (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) $$ [HKV]

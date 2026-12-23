@@ -436,8 +436,9 @@ theorem apply.uberApplier.dispatch.wp_proof
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nCV.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HCV
     have hk : dispatchKind rq = .clusterVersionSet := by simp [dispatchKind, hs]
-    have hsv : semverValid x ∧ semverAtMostServer x := by
-      have := Hok.1; simp only [rqOk, hk] at this; exact this x hs
+    have hsv : semverValid x ∧ semverAtMostServer x ∧ (v3 = false → apply.clusterVerIn rs.bk) := by
+      have := Hok.1; simp only [rqOk, hk] at this
+      exact ⟨(this x hs).1, (this x hs).2, fun hv => Hrr.2 hv hk⟩
     wp_apply HCluster $$ %go!"ClusterVersionSet" %lCV %v3 %log %Pre %Q %Post
         %(apply.ClusterReq.ver x) %rs %info [] [Hkv Hres HFS HRO] as ⟨Hpost, HFS, HRO⟩
     · ipureintro; simp [apply.clusterMethods]

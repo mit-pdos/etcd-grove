@@ -307,11 +307,12 @@ theorem apply.newApplierV3Backend.wp_proof
       iframe
     | dg d =>
       iunfold apply.clusterFacts at HR
-      icases HR with ⟨%Hmv, #HR, HRW⟩
+      icases HR with ⟨%Hmv, #HR, %Hdt, HRW⟩
       subst Hmv
       iapply (hDowngradeInfoSet E Ch p r v3 log Pre Q Post info) $$ [Hm HRW] [HΦ' HFS HRO]
       · iframe
         iframe #
+        ipureintro; exact Hdt
       inext
       iintro Hpost
       simp only [apply.ClusterReq.eff, eq_self_iff_true]

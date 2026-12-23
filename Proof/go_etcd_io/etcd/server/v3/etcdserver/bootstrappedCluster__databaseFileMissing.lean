@@ -81,7 +81,7 @@ theorem bootstrappedCluster.databaseFileMissing.wp_proof
     wp_apply Hv1 $$ [Htok] as %v' Hr'
     · iexact Htok
     icases Hr' with ⟨Hr', Htok, %Hret'⟩
-    icases Hr' with (%hf | ⟨%hv', ⟨%x', #Hx'⟩⟩)
+    icases Hr' with (%hf | ⟨%hv', ⟨%x', #Hx', -⟩⟩)
     · exact absurd ((Hret' _ _ rfl).1 hf) (by simp [hb])
     wp_apply (hLt v' o DFrac.discard DFrac.discard x' _) $$ [Hx' Ho] as ⟨-, -⟩
     · iframe #

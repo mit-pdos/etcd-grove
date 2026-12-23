@@ -141,7 +141,7 @@ theorem bootstrap.wp_proofFreshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe 
     · iPkgInit
     ihave Hsi : (srvInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hpkg
-    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩⟩
+    icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%rs, #Hrs⟩, -⟩
     wp_apply hC.hUint as %f0 -
     wp_apply hC.hBytes as %hs -
     wp_apply hC.hStr as %f1 -
@@ -508,9 +508,11 @@ theorem bootstrap.wp_proofFreshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe 
   · iexact Hzlg
   iunfold bootClusterDone at Hdone
   iNamed Hdone
+  icases Hmem with ⟨Hmem, Hvt⟩
   wp_apply (hRaft cfg U c sto.wal' bc bw (DFrac.own 1) (DFrac.own 1) Hfresh.1 Hcok Hbc.2.2 Hidr Hune hhw hst
       hents hsnap) $$ [Hc Hbw Hrauth Hmem] as %rl ⟨%bv, Hr, Hraft, Hc, Hbw, Hmem⟩
   · iframe Hc Hbw Hrauth Hmem; iframe #
+  icombine Hmem Hvt as Hmem
   -- the record
   iapply HΦ
   iframe Htt

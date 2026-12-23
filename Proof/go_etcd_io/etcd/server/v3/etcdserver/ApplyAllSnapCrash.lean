@@ -115,7 +115,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prsW qo CIPc HkS TMt tag0 RtC be Chan TMht := by
   subst be
   intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
-    sa ag r0 rtm hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
+    sa ag r0 rtm hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hr0bk hraft hc0 hch hlog0 hγn hnI hbase hns
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
   -- (M6b-6) the member's data store `S` (`SrvLentAt`) and its certificate law
   obtain ⟨S, ⟨hEq, htake, hinst⟩, hic, hdfSlot⟩ := hLA s γr nid γn.commit0 hMem
@@ -313,7 +313,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
       al ast lp cl x A r0 hRO A' u HxA Hif.hst
       (by first | exact Hif.nolease | (unfold snapImageLeasesOk; rw [hon]; exact Hif.nolease)) hbr hlp γp stp S
       i0 J hIM HddS' hCb hic hinst hnf Hif.halarm
-      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl sm0 cs
+      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot (snapImage_clusterVerIn Hif hcatch hr0bk) γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl sm0 cs
       cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
       Hif.pre (by
         have h0 : γr.raft.ai0 = W64 0 := by rw [hraft]

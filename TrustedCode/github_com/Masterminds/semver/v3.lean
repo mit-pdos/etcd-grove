@@ -54,6 +54,16 @@ language, the same in every `go.Semantics` instance (it takes no `GoLocalContext
 the trust-boundary axiom `semver.NewVersion.implOk` (`Proof/github_com/Masterminds/semver/v3/NewVersion.lean`). -/
 opaque NewVersion.impl [GooseExts] [GoGlobalContext] : val
 
+/-- semver v3.5.0 `version.go:98` `func StrictNewVersion(v string) (*Version, error)`: `ErrEmptyString`,
+`ErrVersionTooLong` past `MaxVersionLen`, `ErrInvalidSemVer` unless `strings.SplitN(v, ".", 3)` has three parts;
+the third part's metadata (after `+`, `validateMetadata`) and prerelease (after `-`, `validatePrerelease`); the three
+numbers' digits, no leading zero, `strconv.ParseUint`; a fresh `&Version{...}` or an error. (#102 item 11,
+2026-12-22: goose `trusted`; until then names-only.)
+
+**An `opaque` body, not a model** (as `NewVersion.impl`): the claim made about it is the trust-boundary axiom
+`semver.StrictNewVersion.implOk` (`Proof/github_com/Masterminds/semver/v3/StrictNewVersion.lean`). -/
+opaque StrictNewVersion.impl [GooseExts] [GoGlobalContext] : val
+
 end code
 end
 

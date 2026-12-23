@@ -120,8 +120,8 @@ theorem ownConfChange_nodeId_acc (p : Loc) (m : ConfChangeM) :
 /-- (2026-12-12, ledger 4d3ef33b1ec) **The lock's URL map from the cluster's backend field** (`clusterBeOnU`'s
 version clause): the cluster at `U` in the static instance, the clause kept. -/
 theorem clusterVa_staticGU (c : Loc) (U : w64 → Option (List GoString)) :
-    (∃ (γcv : GName) (b : Bool), membership.isRaftClusterV (GF := GF) c γcv U ∗ ghostVar γcv (1 : Qp).half b) ⊢
-      (∃ (γcv : GName) (b : Bool), membership.isRaftClusterV c γcv U ∗ ghostVar γcv (1 : Qp).half b) ∗
+    (∃ (γcv : GName) (b : Bool), membership.isRaftClusterV (GF := GF) c γcv U ∗ membership.rcVerSh γcv b) ⊢
+      (∃ (γcv : GName) (b : Bool), membership.isRaftClusterV c γcv U ∗ membership.rcVerSh γcv b) ∗
         membership.isRaftClusterGU c (membership.rcStatic U) U := by
   iintro ⟨%γcv, %b, #H, Hg⟩
   isplitl [Hg]
@@ -273,9 +273,9 @@ local macro "fail_tail" : tactic => `(tactic| (
     iright
     ipureintro; exact ⟨by simpa using hv, rfl⟩
   try simp only [↓reduceIte]
-  isplitl [Hmb Hcv Hnc Hcm Hal Hau Hle Hbef Hva]
+  isplitl [Hmb Hcv Hnc Hcm Hvt Hal Hau Hle Hbef Hva]
   · iunfold srvRestOwnAtH; iunfold srvObjsOn; iunfold clusterBeOnU
-    isplitl [Hmb Hcv Hnc Hcm]
+    isplitl [Hmb Hcv Hnc Hcm Hvt]
     · iunfold srvRestOwnAt
       isplitl [Hmb Hcv]
       · iapply (clusterBkts_split d.γB rs.bk).2
@@ -284,8 +284,8 @@ local macro "fail_tail" : tactic => `(tactic| (
         iexact Hcv
       isplitl [Hnc]
       · iexact Hnc
-      isplitl [Hcm]
-      · iexact Hcm
+      isplitl [Hcm Hvt]
+      · iframe Hcm Hvt
       ipureintro; exact Hmi
     iframe Hal Hau Hle
     iframe Hva
@@ -454,9 +454,9 @@ local macro "succ_tail" : tactic => `(tactic| (
       iexists csm
       iframe Hcsok
       ipureintro; exact Hcsm
-    isplitl [Hrb Hnc Hcm Hal Hau Hle Hbef Hva]
+    isplitl [Hrb Hnc Hcm Hvt Hal Hau Hle Hbef Hva]
     · iunfold srvRestOwnAtH; iunfold srvObjsOn; iunfold clusterBeOnU
-      isplitl [Hrb Hnc Hcm]
+      isplitl [Hrb Hnc Hcm Hvt]
       · iunfold srvRestOwnAt
         simp only [apply.RestM.putIn_bk]
         isplitl [Hrb]
@@ -464,8 +464,9 @@ local macro "succ_tail" : tactic => `(tactic| (
         isplitl [Hnc]
         · iapply (srvRestPart_congr (GF := GF) secured E.authMode d.γB rs.bk _
             (fun n hn => bkPut_members_off rs.bk _ _ n (restSet_ncl _ n hn))).1 $$ Hnc
-        isplitl [Hcm]
-        · iexact Hcm
+        isplitl [Hcm Hvt]
+        · iframe Hcm
+          iapply (membership.clusterVerTie_mono (GF := GF) cl (apply.clusterVerIn_putMembers rs.bk _ _)) $$ Hvt
         ipureintro
         exact ⟨memIdOk_insert _ _ _ Hmi.1 rfl,
           by simpa only [apply.RestM.putIn_bk] using restPresent_putIn rs _ _ _ Hmi.2⟩
@@ -536,9 +537,9 @@ local macro "succ_tail" : tactic => `(tactic| (
       iexists csm
       iframe Hcsok
       ipureintro; exact Hcsm
-    isplitl [Hrb Hnc Hcm Hal Hau Hle Hbef Hva]
+    isplitl [Hrb Hnc Hcm Hvt Hal Hau Hle Hbef Hva]
     · iunfold srvRestOwnAtH; iunfold srvObjsOn; iunfold clusterBeOnU
-      isplitl [Hrb Hnc Hcm]
+      isplitl [Hrb Hnc Hcm Hvt]
       · iunfold srvRestOwnAt
         simp only [apply.RestM.putIn_bk]
         isplitl [Hrb]
@@ -546,8 +547,9 @@ local macro "succ_tail" : tactic => `(tactic| (
         isplitl [Hnc]
         · iapply (srvRestPart_congr (GF := GF) secured E.authMode d.γB rs.bk _
             (fun n hn => bkPut_members_off rs.bk _ _ n (restSet_ncl _ n hn))).1 $$ Hnc
-        isplitl [Hcm]
-        · iexact Hcm
+        isplitl [Hcm Hvt]
+        · iframe Hcm
+          iapply (membership.clusterVerTie_mono (GF := GF) cl (apply.clusterVerIn_putMembers rs.bk _ _)) $$ Hvt
         ipureintro
         exact ⟨memIdOk_insert _ _ _ Hmi.1 rfl,
           by simpa only [apply.RestM.putIn_bk] using restPresent_putIn rs _ _ _ Hmi.2⟩
@@ -615,7 +617,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     iunfold srvObjsOn at HRS
     iunfold clusterBeOnU at HRS
     iunfold clusterBeField at HRS
-    icases HRS with ⟨⟨Hcb, Hnc, Hcm, %Hmi⟩, Hal, Hau, Hle, ⟨%mbl, %lgm, %Hlgmnn, Hbef, #Hmbe, #Hmlg⟩,
+    icases HRS with ⟨⟨Hcb, Hnc, ⟨Hcm, Hvt⟩, %Hmi⟩, Hal, Hau, Hle, ⟨%mbl, %lgm, %Hlgmnn, Hbef, #Hmbe, #Hmlg⟩,
       Hva⟩
     ihave #Pmem : isPkgInit (PROP := IProp GF)
         pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
@@ -704,7 +706,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       isplitl [Hlive]
       · iframe Hrc; iexists γn, c, ps; iframe Hlive; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
       iunfold srvRestOwnAtH; iunfold srvRestOwnAt; iunfold srvObjsOn; iunfold clusterBeOnU
-      iframe Hcb Hnc Hcm Hal Hau Hle
+      iframe Hcb Hnc Hcm Hvt Hal Hau Hle
       isplitr
       · ipureintro; exact Hmi
       iframe Hva
@@ -754,7 +756,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       isplitl [Hlive]
       · iframe Hrc; iexists γn, c, ps; iframe Hlive; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
       iunfold srvRestOwnAtH; iunfold srvRestOwnAt; iunfold srvObjsOn; iunfold clusterBeOnU
-      iframe Hcb Hnc Hcm Hal Hau Hle
+      iframe Hcb Hnc Hcm Hvt Hal Hau Hle
       isplitr
       · ipureintro; exact Hmi
       iframe Hva
@@ -785,7 +787,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       isplitl [Hlive]
       · iframe Hrc; iexists γn, c, ps; iframe Hlive; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
       iunfold srvRestOwnAtH; iunfold srvRestOwnAt; iunfold srvObjsOn; iunfold clusterBeOnU
-      iframe Hcb Hnc Hcm Hal Hau Hle
+      iframe Hcb Hnc Hcm Hvt Hal Hau Hle
       isplitr
       · ipureintro; exact Hmi
       iframe Hva
@@ -819,7 +821,7 @@ theorem EtcdServer.applyConfChange.wp_proof
   iunfold srvObjsOn at HRS
   iunfold clusterBeOnU at HRS
   iunfold clusterBeField at HRS
-  icases HRS with ⟨⟨Hcl, Hnc, Hcm, %Hmi⟩, Hal, Hau, Hle, ⟨%mbl, %lgm, %Hlgmnn, Hbef, #Hmbe, #Hmlg⟩,
+  icases HRS with ⟨⟨Hcl, Hnc, ⟨Hcm, Hvt⟩, %Hmi⟩, Hal, Hau, Hle, ⟨%mbl, %lgm, %Hlgmnn, Hbef, #Hmbe, #Hmlg⟩,
     Hva⟩
   -- (2026-11-02, the backend-auth-split stage) the members' buckets idle, for the read
   icases (clusterBkts_split d.γB rs.bk).1 $$ Hcl with ⟨Hmb, Hcv⟩

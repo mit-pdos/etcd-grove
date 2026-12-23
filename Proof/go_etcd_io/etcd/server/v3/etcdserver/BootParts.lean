@@ -494,7 +494,9 @@ def bootClusterDone (U : BootURLs) (cfg : go_etcd_io.etcd.server.v3.config.Serve
       (bootGo.dir U cfg.InitialClusterToken')⌝ ∗
     "%Hclnn" ∷ ⌜c ≠ null⌝ ∗
     "HclBe" ∷ clusterBeOnU c be (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')) ∗
-    "Hmem" ∷ membership.clusterMem c (bootGo.memMap U cfg.InitialClusterToken'))
+    -- (2026-12-22, the version never nil again) with the apply thread's half of the version field
+    "Hmem" ∷ (membership.clusterMem c (bootGo.memMap U cfg.InitialClusterToken') ∗
+      membership.clusterVerTie c restBootBk))
 
 /-! ### The backend -/
 

@@ -202,20 +202,22 @@ theorem http.exactPat_of_muxRoute (pats : List GoString) (R : http.HReq) (pat : 
 
 /-- **The raft member's protocol admits what the peer mux itself writes**: Go's `404` and redirect bodies are
 not JSON arrays (`membersBodyOk_notFound`, `membersElemsOk_redir`, ...), so even at `GET /members` they meet
-raft's `/members` clause; neither status is `200`, `403` or `410`; no header but `Location`. -/
+raft's `/members` clause (nor JSON objects, so they meet its `/version` clause); neither status is `200`, `403` or `410`; no header but `Location`. -/
 theorem etcdhttp.peerMuxAnsOk_raft (Rh : RaftHttp GF) : etcdhttp.peerMuxAnsOk (raftProto Rh) := by
   refine ⟨fun R γk => ?_, fun R γk w hw hn => ?_, fun _ => verHdrOk_nil,
     fun _ loc => verHdrOk_set _ _ _ (by decide) verHdrOk_nil⟩
   · iapply raftProto_resp_of' <;> first | decide |
-      exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩ | exact fun _ => http.notFoundBody_len
+      exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩ | exact fun _ => http.notFoundBody_len |
+      exact fun _ => versionsBodyOk_notFound
   · iapply raftProto_resp_of' <;> first | decide |
-      exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩ | exact fun hp => absurd hp hn
+      exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩ | exact fun hp => absurd hp hn |
+      exact fun _ => versionsBodyOk_redir w hw
 
 /-- **The raft member's protocol admits the `/version` handler's answers** (as `dgProtoOk_raft`): at `verPath`
 (neither `/raft`, the snapshot path, `/members`, `/leases/internal` nor under the stream prefix) every status but
-`403`, `410` is admitted, and the handler's headers carry no `X-Server-Version`. -/
+`403`, `410` is admitted at a `version.versionsBodyOk` body (raft's `/version` clause, `raftVersionPath`), and the handler's headers carry no `X-Server-Version`. -/
 theorem etcdhttp.verProtoOk_raft (Rh : RaftHttp GF) : etcdhttp.verProtoOk (raftProto Rh) := by
-  refine ⟨fun R γk st w hp hst => ?_, fun R hs hp hk => ?_⟩
+  refine ⟨fun R γk st w hp hst hw => ?_, fun R hs hp hk => ?_⟩
   · have h403 : st ≠ W64 403 := by
       intro h; subst h; simp at hst
     have h410 : st ≠ W64 410 := by
@@ -223,7 +225,7 @@ theorem etcdhttp.verProtoOk_raft (Rh : RaftHttp GF) : etcdhttp.verProtoOk (raftP
     refine raftProto_resp_intro' Rh R γk st w ?_ (fun h => absurd (hp.symm.trans h) (by unfold raftHkvPath etcdhttp.verPath; decide)) ?_
     · skip
       refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_,
-        fun h => absurd (hp.symm.trans h) (by unfold raftHkvPath etcdhttp.verPath; decide)⟩
+        fun h => absurd (hp.symm.trans h) (by unfold raftHkvPath etcdhttp.verPath; decide), fun _ => hw⟩
       · exfalso
         have h2 := hm.2
         rw [hp] at h2

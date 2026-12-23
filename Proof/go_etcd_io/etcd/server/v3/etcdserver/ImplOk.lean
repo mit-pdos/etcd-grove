@@ -7,13 +7,12 @@ does not translate, whose axiom named the table entry (`X.wp_proof`), is goose `
 the package's `Assumptions` pin the entry (`FuncUnfold`, `MethodUnfold (ptr EtcdServer)`). `X.implSpec impl`
 is `X.spec` with the body `impl` in place of the entry, the axiom `X.implOk` is `X.implSpec X.impl`, and
 `X.wp_proof : X.spec` (the files `<X>.lean`) is a theorem from it. Witnesses: `ImplOkWitness.lean`
-(`monitorClusterVersions`, `monitorStorageVersion`); the others need a shared model
+(`monitorStorageVersion`); the others need a shared model
 (`notes/axiom-review/pinN3-etcdserver.md`). `rangeStream` is proved over its body since #101 item 7
-stage 1 (2026-12-21).
+stage 1 (2026-12-21), `monitorClusterVersions` since #102 item 11 (2026-12-22).
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorClusterVersions
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorStorageVersion
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseTimeToLive
 
@@ -34,14 +33,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- `EtcdServer.monitorClusterVersions.spec` of the body `impl` in place of the table entry (etcd-grove#94 N3). -/
-abbrev EtcdServer.monitorClusterVersions.implSpec (impl : val) : Prop :=
-  ∀ (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvMonitorPermitM on s E ρ ∗ srvPlainPeerUrls s ∗ raftPool (srvLgReader s) ∗ levelTok 1 }}
-    (App (App (Val impl) (Val #s)) (Val #()))
-  {{ RET #(); levelTok 1 }}
 
 /-- `EtcdServer.monitorStorageVersion.spec` of the body `impl` in place of the table entry (etcd-grove#94 N3). -/
 abbrev EtcdServer.monitorStorageVersion.implSpec (impl : val) : Prop :=
@@ -129,11 +120,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-include sem in
-/-- The trust boundary of `EtcdServer.monitorClusterVersions` (until etcd-grove#94 N3 the axiom `EtcdServer.monitorClusterVersions.wp_proof`, over the table entry);
-see its spec's docstring (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__monitorClusterVersions.lean`). -/
-axiom EtcdServer.monitorClusterVersions.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [_root_.Perennial.context.Assumptions] : EtcdServer.monitorClusterVersions.implSpec (GF := GF) (hG := hG) EtcdServer.monitorClusterVersions.impl
 
 include sem in
 /-- The trust boundary of `EtcdServer.monitorStorageVersion` (until etcd-grove#94 N3 the axiom `EtcdServer.monitorStorageVersion.wp_proof`, over the table entry);

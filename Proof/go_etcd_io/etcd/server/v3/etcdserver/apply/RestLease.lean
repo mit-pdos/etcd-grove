@@ -135,6 +135,19 @@ theorem restLeasesWith_comm (g : RestM → RestM)
   | nil => rfl
   | cons id ids ih => rw [List.foldl_cons, List.foldl_cons, ih, hg]
 
+/-- The lease records leave the cluster version (#102 item 11, 2026-12-22). -/
+theorem clusterVerIn_restLeasesWith [GooseExts] (f : w64 → w64) (ids : List w64) (r : RestM) :
+    clusterVerIn (restLeasesWith f ids r).bk ↔ clusterVerIn r.bk := by
+  unfold restLeasesWith
+  induction ids generalizing r with
+  | nil => rfl
+  | cons id ids ih =>
+    rw [List.foldl_cons, ih]
+    have h : (restGrantT id (f id) r).bk.lookup go!"cluster" = r.bk.lookup go!"cluster" := by
+      unfold restGrantT RestM.putIn
+      exact GMap.lookup_insert_ne _ _ (by decide)
+    exact ⟨clusterVerIn_congr h.symm, clusterVerIn_congr h⟩
+
 /-! ## Commuting with the other writers -/
 
 /-- A put of a record into another bucket commutes with the lease record's put. -/

@@ -408,3 +408,12 @@ Both need facts about the values `semver.MustParse` returns that no spec gives: 
 value to the string only through the opaque `semverIs`. So retiring the axiom needs a new trust-boundary fact;
 `notes/recover-proof.md`, "Third session", has the routes. No review entry was written, because no statement
 changed.
+
+## Superseded: the version slot after a snapshot (2026-12-22, #102 item 11)
+
+AR-8 found that `Recover.spec` could not claim the version stays set: nothing in it related the image to the version slot,
+and `Recover` of a boot-log image after `SetVersion` loads nil. Since then the spec allowed that nil. It no longer does, and
+the claim is now provable because `Recover` takes the missing relation: `membership.clusterVerTie c r`, half of the field
+`c.version` with "if it is not nil, the image `r` holds the `clusterVersion` key". AR-8's counterexample has no such
+resource. A running server has it: the image is of a committed log extending the applied one, and the key is never deleted
+(`clusterVerIn_restModelAt`). `Recover.spec` is a theorem, not an axiom. See `notes/specs-only/ledger.md`, 2026-12-22.

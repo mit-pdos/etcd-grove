@@ -191,7 +191,7 @@ theorem downgradeEnabledHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Cloc
     | nil =>
       -- `enabled := h.server.DowngradeInfo().Enabled`
       (try wp_auto)
-      wp_apply hDI s cl as %d ⟨%tv, %en, Hd⟩
+      wp_apply hDI s cl as %d ⟨%tv, %en, Hd, -⟩
       · iframe #
       (try wp_auto)
       -- `w.Header().Set("Content-Type", "text/plain")`

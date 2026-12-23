@@ -64,8 +64,9 @@ theorem membership.RaftCluster.DowngradeInfo.wp_proof :
     iapply HΦ
     iexists _, _
     iframe
+    ipureintro; exact rfl
   · -- a read-only record: a fresh copy of its fields
-    icases Hcase with (%Hn | ⟨%d, #Hd⟩)
+    icases Hcase with (%Hn | ⟨%d, #Hd, %Hdt⟩)
     · exact absurd Hn Hif
     ihave #Hd' := Hd
     iStructNamedSuffix Hd' "D"
@@ -86,11 +87,13 @@ theorem membership.RaftCluster.DowngradeInfo.wp_proof :
       iframe Hdp
       iright
       iexists d
-      iexact Hd
+      iframe Hd
+      ipureintro; exact Hdt
     (try wp_auto)
     iapply HΦ
     iexists _, _
     iframe
+    ipureintro; exact Hdt
 
 end proof
 

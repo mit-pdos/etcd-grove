@@ -34,6 +34,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Net.Proof.models_lab.jsoncodec.Scan.Def
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseWire
 public import Proof.net.http.MuxNarrow
+public import Proof.go_etcd_io.etcd.api.v3.version.Json
 
 @[expose] public section
 
@@ -397,6 +398,10 @@ def leaseTTLBodyOk (w : List w8) : Prop :=
 helper "http", 2026-12-19), which the corruption checker asks of its peers (`HashByRev`). -/
 def raftHkvPath : GoString := go!"/members/hashkv"
 
+/-- The path of etcd's peer version handler (`etcdhttp`'s `versionPath`, `"/version"`, `etcdhttp.verPath`; #102 item 11,
+2026-12-22), which the version monitor asks of its peers (`getVersion`). -/
+def raftVersionPath : GoString := go!"/version"
+
 end leaseInternal
 
 section defs
@@ -629,12 +634,14 @@ one definition so that a new clause edits only this file): a `/raft` or snapshot
 a `410`, a `GET /members` answer of any status is `membersBodyOk` and (P1 of #85) `membersElemsOk`, and a `200`
 to a `POST /leases/internal` is `leaseTTLBodyOk`; (#99 mux, 2026-12-20) every answer at `/members/hashkv`
 (`raftHkvPath`) is shorter than `2^60` bytes (#99 gate, 2026-12-20: unconditional, the mux axiom `mux_handlerOk_okP`
-itself having the narrowed `307` clause since gate (B3); until then under the narrowed mux law, `raftMuxL`). -/
+itself having the narrowed `307` clause since gate (B3); until then under the narrowed mux law, `raftMuxL`); (#102
+item 11, 2026-12-22) a `GET /version` (`raftVersionPath`) answer of any status is `version.versionsBodyOk`. -/
 abbrev raftRespOk (R : http.HReq) (st : w64) (w : List w8) : Prop :=
   (R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
     (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w) ∧
     (R.meth = go!"POST" ∧ R.path = leaseInternalPath ∧ st = W64 200 → leaseTTLBodyOk w) ∧
-    (R.path = raftHkvPath → w.length < 2 ^ 60)
+    (R.path = raftHkvPath → w.length < 2 ^ 60) ∧
+    (R.meth = go!"GET" ∧ R.path = raftVersionPath → version.versionsBodyOk w)
 
 /-- **A raft member's address's protocol** (stage 4: the pipeline's part; stage 5a: the streams';
 stage 6c: the prober's): a `POST` to `/raft` is a pipeline request, a `GET` of another path than
@@ -668,7 +675,12 @@ handler's time-to-live path (`leaseInternalPath`) is `leaseTTLBodyOk`, what `lea
 2026-12-19) A `200` at `/members/hashkv` (`raftHkvPath`) has a body the network's `hkv` claims of
 (`Rh.γn.hkv`, persistent: the deployment's is the cluster's answer contract, etcdserver's `hkvBodyOk`), what the
 corruption checker's client learns (etcdserver's `hkvClientOk_raft`) and the hashKV handler gives
-(`hkvProtoOkC_raft`). (#99 mux, 2026-12-20) Every answer at `/members/hashkv` is shorter than `2^60` bytes (`raftRespOk`'s last clause; the checker's `io.ReadAll`, `hkvProtoLen`). -/
+(`hkvProtoOkC_raft`). (#99 mux, 2026-12-20) Every answer at `/members/hashkv` is shorter than `2^60` bytes (`raftRespOk`'s length clause; the checker's `io.ReadAll`, `hkvProtoLen`).
+(#102 item 11, 2026-12-22) An answer to a `GET /version` (`raftVersionPath`), of any status, the server's and the mux's
+own included (`versionsBodyOk_srvAnswers`, `versionsBodyOk_notFound`, `versionsBodyOk_redir`), is
+`version.versionsBodyOk`: a prefix of the JSON of a `Versions` of this build's server version, or a body whose first
+non-space byte is not `{`. Keyed on the path and the method, not the status, since `getVersion` never reads the status
+(`raftProto_resp_version`, the client's law). -/
 def raftProto (Rh : RaftHttp GF) : http.Proto GF where
   req R γk := iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
@@ -789,6 +801,50 @@ theorem membersElemsOk_redir [GooseExts] (w : List w8) (h : http.muxRedirBody w)
   · exact membersElemsOk_of_head _ (by simp)
   · exact membersElemsOk_of_cons _ _ (by decide) (by decide)
 
+/-- (#102 item 11) A body whose first non-whitespace byte is not `{` is a `/version` answer. -/
+theorem versionsBodyOk_of_head [GooseExts] (w : List w8)
+    (h : (w.dropWhile JsonScan.spB).head? ≠ some (W8 123)) : version.versionsBodyOk w := Or.inl h
+
+/-- (#102 item 11) A body starting with a byte that is neither JSON whitespace nor `{`. -/
+theorem versionsBodyOk_of_cons [GooseExts] (c : w8) (t : List w8) (hs : JsonScan.spB c = false)
+    (hc : c ≠ W8 123) : version.versionsBodyOk (c :: t) := by
+  apply versionsBodyOk_of_head
+  rw [List.dropWhile_cons_of_neg (by simp [hs])]
+  simpa using hc
+
+/-- (#102 item 11) The empty body. -/
+theorem versionsBodyOk_nil [GooseExts] : version.versionsBodyOk [] := versionsBodyOk_of_head _ (by simp)
+
+/-- (#102 item 11) Go's `404` body is no JSON object. -/
+theorem versionsBodyOk_notFound [GooseExts] : version.versionsBodyOk http.notFoundBody :=
+  versionsBodyOk_of_cons _ _ (by decide) (by decide)
+
+/-- (#102 item 11) Go's redirect bodies are no JSON objects. -/
+theorem versionsBodyOk_redir [GooseExts] (w : List w8) (h : http.muxRedirBody w) :
+    version.versionsBodyOk w := by
+  rcases h with rfl | ⟨t, rfl⟩
+  · exact versionsBodyOk_nil
+  · exact versionsBodyOk_of_cons _ _ (by decide) (by decide)
+
+/-- (#102 item 11) No answer Go's server makes itself is a JSON object. -/
+theorem versionsBodyOk_srvAnswers [GooseExts] : ∀ p ∈ http.srvAnswers, version.versionsBodyOk p.2 := by
+  intro p hp
+  apply versionsBodyOk_of_head
+  revert p; decide
+
+/-- The pipeline's path is not the version handler's (#102 item 11). -/
+theorem raft_ne_version : go!"/raft" ≠ raftVersionPath := by decide
+
+/-- The snapshot handler's path is not the version handler's (#102 item 11). -/
+theorem snapPath_ne_version : snapPath ≠ raftVersionPath := by decide
+
+/-- The prober's path is not the version handler's (#102 item 11). -/
+theorem probingPath_ne_version : probingPath ≠ raftVersionPath := by decide
+
+/-- A path under the stream prefix is not the version handler's (#102 item 11). -/
+theorem streamPfx_ne_version (p : GoString) (h : streamPfx <+: p) : p ≠ raftVersionPath := by
+  intro hp; subst hp; revert h; decide
+
 /-- The pipeline's path is not the hashKV handler's (#99). -/
 theorem raft_ne_hkv : go!"/raft" ≠ raftHkvPath := by decide
 
@@ -843,7 +899,7 @@ theorem srvAnswers_len : ∀ p ∈ http.srvAnswers, p.2.length < 2 ^ 60 := by
 
 /-- (http-boundary-fix, 2026-11-14; #85 T4, 2026-12-04: over `http.srvAnswers`) **The raft protocol admits the
 server's own answers** (`http.Proto.srvOk`, which `http.reserve` asks): none is `200`, `403` or `410`, and none
-has a body starting with `[` (`membersBodyOk_srvAnswers`). -/
+has a body starting with `[` (`membersBodyOk_srvAnswers`) or `{` (`versionsBodyOk_srvAnswers`). -/
 theorem raftProto_srvOk (Rh : RaftHttp GF) : (raftProto Rh).srvOk := by
   refine ⟨fun R γk st w hsw => ?_, fun _ => verHdrOk_nil⟩
   have hst := http.srvAnswers_statuses _ hsw
@@ -858,7 +914,8 @@ theorem raftProto_srvOk (Rh : RaftHttp GF) : (raftProto Rh).srvOk := by
   have he : membersElemsOk w := membersElemsOk_srvAnswers _ hsw
   have hl : w.length < 2 ^ 60 := srvAnswers_len _ hsw
   iapply (raftProto_resp_intro Rh R γk st w
-    ⟨fun _ => h403, h410, fun _ => ⟨hm, he⟩, fun h => absurd h.2.2 h200, fun _ => hl⟩ (fun _ => h200))
+    ⟨fun _ => h403, h410, fun _ => ⟨hm, he⟩, fun h => absurd h.2.2 h200, fun _ => hl,
+      fun _ => versionsBodyOk_srvAnswers _ hsw⟩ (fun _ => h200))
   iintro %_
   unfold streamResp
   iintro %h
@@ -872,24 +929,27 @@ theorem streamResp_not200 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st :
   exact absurd h' h
 
 /-- **A member's response of a status other than `403`, `200` and `410`** is in its protocol, of a body
-`bootstrap` cannot crash on if it answers its `GET /members` (#84 O-2), and (#99 mux) short at `/members/hashkv`. -/
+`bootstrap` cannot crash on if it answers its `GET /members` (#84 O-2), (#99 mux) short at `/members/hashkv`, and (#102
+item 11) `version.versionsBodyOk` if it answers a `GET /version`. -/
 theorem raftProto_resp_of' (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
     (w : List w8) (h403 : st ≠ W64 403) (h200 : st ≠ W64 200) (h410 : st ≠ W64 410)
     (hm : R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w)
-    (hl : R.path = raftHkvPath → w.length < 2 ^ 60) :
+    (hl : R.path = raftHkvPath → w.length < 2 ^ 60)
+    (hv : R.meth = go!"GET" ∧ R.path = raftVersionPath → version.versionsBodyOk w) :
     ⊢ (raftProto Rh).resp R γk st w := by
-  iapply (raftProto_resp_intro Rh R γk st w ⟨fun _ => h403, h410, hm, fun h => absurd h.2.2 h200, hl⟩
+  iapply (raftProto_resp_intro Rh R γk st w ⟨fun _ => h403, h410, hm, fun h => absurd h.2.2 h200, hl, hv⟩
     (fun _ => h200))
   iintro -; iapply streamResp_not200 Rh R γk st w h200
 
 /-- **A member's response of a status other than `403`, `200` and `410`, to a request of another path than the
 members handler's** (the raft handlers' answers: their paths are routed away from `/members`), (#99 mux) nor
-`/members/hashkv`, is in its protocol. -/
+`/members/hashkv`, (#102 item 11) nor `/version`, is in its protocol. -/
 theorem raftProto_resp_of (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
     (w : List w8) (h403 : st ≠ W64 403) (h200 : st ≠ W64 200) (h410 : st ≠ W64 410)
-    (hp : R.path ≠ membersPath ∧ R.path ≠ raftHkvPath) :
+    (hp : R.path ≠ membersPath ∧ R.path ≠ raftHkvPath ∧ R.path ≠ raftVersionPath) :
     ⊢ (raftProto Rh).resp R γk st w :=
-  raftProto_resp_of' Rh R γk st w h403 h200 h410 (fun h => absurd h.2 hp.1) (fun h => absurd h hp.2)
+  raftProto_resp_of' Rh R γk st w h403 h200 h410 (fun h => absurd h.2 hp.1) (fun h => absurd h hp.2.1)
+    (fun h => absurd h.2 hp.2.2)
 
 /-- **What a client learns of a `GET /members` answer** (#84 O-2; the law `bootstrap`'s client proof uses, #85): a
 response of any status (#85 T4, 2026-12-04: until then of a status the server stack does not make itself) has a body
@@ -914,6 +974,17 @@ theorem raftProto_resp_membersElems (Rh : RaftHttp GF) (R : http.HReq) (γk : GN
     (⌜R.path = raftHkvPath ∧ st = W64 200⌝ → □ Rh.γn.hkv R w)) ⊢ _
   iintro ⟨%h, -⟩
   ipureintro; exact (h.2.2.1 ⟨hm, hp⟩).2
+
+/-- **What a client learns of a `GET /version` answer** (#102 item 11, 2026-12-22; the law `getVersion`'s proof uses): a
+response of any status, which `getVersion` does not read, is `version.versionsBodyOk`. -/
+theorem raftProto_resp_version (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64) (w : List w8)
+    (hm : R.meth = go!"GET") (hp : R.path = raftVersionPath) :
+    (raftProto Rh).resp R γk st w ⊢ ⌜version.versionsBodyOk w⌝ := by
+  show iprop(⌜raftRespOk R st w⌝ ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.path = raftHkvPath ∧ st = W64 200⌝ → □ Rh.γn.hkv R w)) ⊢ _
+  iintro ⟨%h, -⟩
+  ipureintro; exact h.2.2.2.2.2 ⟨hm, hp⟩
 
 /-- **What a client learns of a `POST /leases/internal` answer's `200`** (#89 Q1; the law `leaseTimeToLive`'s client
 proof uses): its body is `leaseTTLBodyOk`. -/
@@ -945,7 +1016,7 @@ theorem raftProto_resp_stream_200 (Rh : RaftHttp GF) (R : http.HReq) (γk : GNam
   iintro #Hreg
   iapply (raftProto_resp_intro Rh R γk (W64 200) []
     ⟨fun h => h.elim (absurd · hp.1) (absurd · hp.2.1), by decide, fun _ => ⟨membersBodyOk_nil, membersElemsOk_of_head _ (by simp)⟩,
-      fun h => absurd h.2.1 hp.2.2.1, fun h => absurd h hp.2.2.2⟩ (fun h => absurd h hp.2.2.2))
+      fun h => absurd h.2.1 hp.2.2.1, fun h => absurd h hp.2.2.2, fun _ => versionsBodyOk_nil⟩ (fun h => absurd h hp.2.2.2))
   iintro -
   unfold streamResp
   iintro -
@@ -1141,7 +1212,8 @@ theorem raftProto_resp_probing (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) 
     (fun h => absurd (hp.symm.trans h) (by unfold probingPath raftHkvPath; decide)) ?_
   · refine ⟨fun h => ?_, h410, fun h => absurd (by rw [← hp]; exact h.2) probingPath_ne_members,
       fun h => absurd (by rw [← hp]; exact h.2.1) probingPath_ne_leaseInternal,
-      fun h => absurd (hp.symm.trans h) (by unfold probingPath raftHkvPath; decide)⟩
+      fun h => absurd (hp.symm.trans h) (by unfold probingPath raftHkvPath; decide),
+      fun h => absurd (hp.symm.trans h.2) probingPath_ne_version⟩
     rw [hp] at h
     exact absurd h (by simp [probingPath, snapPath])
   iintro %h
@@ -1326,7 +1398,7 @@ theorem raftProto_resp_hkv (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (w :
   ipureintro; exact ⟨hp, rfl⟩
 
 /-- **What a client learns of any answer at `/members/hashkv`** (#99 mux, 2026-12-20): its body is shorter than `2^60`
-bytes (`raftRespOk`'s last clause). -/
+bytes (`raftRespOk`'s length clause). -/
 theorem raftProto_resp_hkvLen (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
     (w : List w8) (hp : R.path = raftHkvPath) :
     (raftProto Rh).resp R γk st w ⊢ ⌜w.length < 2 ^ 60⌝ := by
@@ -1334,7 +1406,7 @@ theorem raftProto_resp_hkvLen (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
     (⌜R.path = raftHkvPath ∧ st = W64 200⌝ → □ Rh.γn.hkv R w)) ⊢ _
   iintro ⟨%h, -⟩
-  ipureintro; exact h.2.2.2.2 hp
+  ipureintro; exact h.2.2.2.2.1 hp
 
 end lemmas
 

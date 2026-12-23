@@ -73,7 +73,8 @@ def bootClusterRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : B
     "#Hmembers" ∷ ⌜membersDirOk (bootGo.memMap U cfg.InitialClusterToken') (bootGo.ps U cfg.InitialClusterToken')
       (bootGo.dir U cfg.InitialClusterToken')⌝ ∗
     "%Hclnn" ∷ ⌜bc.cl' ≠ null⌝ ∗
-    "Hmem" ∷ membership.clusterMem bc.cl' (bootGo.memMap U cfg.InitialClusterToken') ∗
+    "Hmem" ∷ (membership.clusterMem bc.cl' (bootGo.memMap U cfg.InitialClusterToken') ∗
+      membership.clusterVerTie bc.cl' restBootBk) ∗
     "%Hbc" ∷ ⌜bc.nodeID' = bootGo.id cfg U ∧ bc.remotes' = slice.nil⌝)
 
 end cluster
