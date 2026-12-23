@@ -1,0 +1,35 @@
+module
+
+public import Proof.k8s_io.utils.lru.Base
+public import Proof.k8s_io.utils.internal.third_party.forked.golang.golang_lru.Defs
+public import Perennial.Proof.sync.RWMutexGuard
+
+@[expose] public section
+noncomputable section
+namespace Perennial.EtcdGrove.lru
+open Iris Iris.BI Iris.ProofMode k8s_io.utils.lru
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [go.Semantics]
+variable [k8s_io.utils.lru.Assumptions]
+
+/-- The inner state can change while the writer holds the whole predicate. -/
+def lockInv (ptr : Loc) (max : w64) (q : Qp) : IProp GF :=
+  iprop(∃ s : innerLru.State, innerLru.ownCache ptr max s q)
+
+/-- The inner pointer never changes. Writers can acquire the guard repeatedly. -/
+def isCache (c : Loc) (max : w64) : IProp GF :=
+  iprop(∃ ptr : Loc, structFieldRef Cache go!"cache" c ↦□ ptr ∗
+    sync.isRWMutexGuard (structFieldRef Cache go!"lock" c) (lockInv ptr max))
+
+instance isCache_persistent (c : Loc) (max : w64) :
+    Persistent (isCache (GF := GF) c max) := by
+  unfold isCache
+  infer_instance
+
+/-- A caller needs one reader slot for the duration of a read-locked operation. -/
+def reader (c : Loc) (max : w64) : IProp GF :=
+  iprop(∃ ptr : Loc, structFieldRef Cache go!"cache" c ↦□ ptr ∗
+    sync.ownRWMutex (structFieldRef Cache go!"lock" c) (lockInv ptr max))
+
+end Perennial.EtcdGrove.lru
