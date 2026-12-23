@@ -64,7 +64,7 @@ theorem hypsSel (Hd : d.WellFormed)
     (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hf : newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i)
-    (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i)
+    (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i (wt := false))
     (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
     ImgR.Hyps (member c d bl i a) c d bl i where
   specs := specs c d bl i a h

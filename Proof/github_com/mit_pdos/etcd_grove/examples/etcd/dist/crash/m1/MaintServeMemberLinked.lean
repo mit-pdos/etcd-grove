@@ -68,7 +68,7 @@ theorem Serve_dist.specAtMember_maint [ExtSemantics netExt] [_root_.Perennial.ne
       alarmListProposable s E ρ ∧ alarmListApplied E ρ) :
     Serve_dist.specAtMember (GF := GF) (hG := hG) c false lm a mid
       (maintAddrAt (G := hG.goose_globalGS) c a mid) (some D) := by
-  intro hTB hRB s ρ E₀ lg γn γl _ hlp _
+  intro hTB hRB s ρ E₀ lg γn γl wt _ hlp _
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
   obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
   have hk : kvCongr ρ.rd.kv c.γk := Hcg.basic.basic
