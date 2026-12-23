@@ -166,9 +166,6 @@ theorem swift.Replica.handleNewLeaderAckNs.wp_proof (EpR : GMap swift.CommandId 
   ihave #Hcs2 := Hcs
   iStructNamedPrefix Hcs2 "CS"
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply wp_send rr2 γ γc γm γw2 N me γs s
     (interface.mkOk (go.GoType.PointerType swift.MSync.ty) #ls)
     (swift.syncCands me v.ballot (sp.recoverSync N reps)) csv.syncRPC' iprop(True)

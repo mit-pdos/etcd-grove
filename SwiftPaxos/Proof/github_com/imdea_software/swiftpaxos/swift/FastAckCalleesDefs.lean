@@ -134,14 +134,6 @@ variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgState netDistGF] [SwiftHyps netDistGF] [SwiftBufioDeps netDistGF] [SwiftNetDeps netDistGF] [SwiftKitDeps] [SwCfg]
 variable [swift.Assumptions]
 
-/-- `(&dep1).Equals(dep2)` on any lists: some Boolean. -/
-abbrev swift.Dep.Equals.specAny : Prop :=
-  ∀ (dp : Loc) (d1 d2 : GoSlice) (dq dq1 dq2 : DFrac) (l1 l2 : List swift.CommandId),
-  {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
-      typedPointsto dp d1 dq ∗ d1 ↦*{dq1} l1 ∗ d2 ↦*{dq2} l2 }}
-    (App (Val (dp @!! go.GoType.PointerType swift.Dep.ty @!! go!"Equals")) (Val #d2))
-  {{ (bb : Bool), RET #bb; typedPointsto dp d1 dq ∗ d1 ↦*{dq1} l1 ∗ d2 ↦*{dq2} l2 }}
-
 /-- `SHashesEq(hs1, hs2)` on any read-only lists: some Boolean. -/
 abbrev swift.SHashesEq.specAny : Prop :=
   ∀ (s1 s2 : GoSlice) (l1 l2 : List swift.SHash),

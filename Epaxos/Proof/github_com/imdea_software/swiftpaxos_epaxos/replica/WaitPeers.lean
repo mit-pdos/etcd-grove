@@ -38,13 +38,13 @@ theorem wp_rFatal (hP : dlog.Logger.Fatal.spec (GF := GF)) (γ : EpNames) (r : L
         fwRO γ r id L p }}
       (App (Val (p.logger @!! go.GoType.PointerType dlog.Logger.ty @!! go!"Fatal")) (Val #v))
     {{ RET #(); True }} := by
-  wp_start as #Hro
+  iintro %Φ ⟨#Hpkg, #Hro⟩ HΦ
   ihave #Hro' := fwRO_def $$ Hro
   iunfold fwRODef at Hro'
   icases Hro' with ⟨#HLog, #HLogv, -⟩
   rw [dlog_zero_logger] at *
-  wp_apply (hP p.logger null _) $$ [$HLogv]
-  wp_end
+  iapply (hP p.logger null _) $$ [$Hpkg $HLogv]
+  iintro !> -; iapply HΦ; itrivial
 
 /-- What `waitForPeerConnections` sends on `done`: its cells and the listener. -/
 def wfDone (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString) (p : FwPtrs) : IProp GF :=

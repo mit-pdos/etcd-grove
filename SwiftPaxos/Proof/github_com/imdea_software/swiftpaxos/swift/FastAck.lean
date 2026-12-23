@@ -10,6 +10,7 @@ row pre-accepted, `swift.preacc_row`, hence `propose ≠ nil`, `rowAcc`).
 -/
 module
 
+public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.DepEqualsVDefs
 public import Proof.AbstractBullets
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.FastAckDefs
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.Hyps
@@ -172,16 +173,14 @@ macro "packAccR" dv':term : tactic => `(tactic| (
 set_option hygiene false in
 /-- `r.delivered.Has(msgCmdId.String())` with any result (the names of the closure). -/
 macro "hasAny" : tactic => `(tactic| (
-  wp_apply (wp_String c) $$ [msgCmdId] as msgCmdId
-  · iexact msgCmdId
+  try wp_auto
+  wp_apply (wp_String c)
   ihave Hb : iprop(|={⊤}=> github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ∗
       (github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ={⊤}=∗ swift.ownRdr c.rp c.γdl)) $$ [HrdR]
   · iapply swift.ownRdr_take; iframe Hdm HrdR
   iapply fupd_wp
   imod Hb with ⟨Hrdr, HbackR⟩
   imodintro
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType github_com.orcaman.concurrent_map.ConcurrentMap.ty)
-    (m := go!"Has")]
   try wp_auto
   wp_apply (wp_HasV dm c.γdl _ ((⊤ \ ↑github_com.orcaman.concurrent_map.cmapN) \ (↑swift.delivN : CoPset))
       (fun _ => iprop(True))) $$ [Hrdr] as %dl ⟨Hrdr, -⟩
@@ -206,16 +205,14 @@ set_option hygiene false in
 /-- `hasAny` with the owner's pin `Hpin` at `q` (round 55, 53-3'): a hit is an execution of `x`
 in `b` (`Hdlx`: `swift.delivFz_exIn`, `str` injective). -/
 macro "hasDl" q:term : tactic => `(tactic| (
-  wp_apply (wp_String c) $$ [msgCmdId] as msgCmdId
-  · iexact msgCmdId
+  try wp_auto
+  wp_apply (wp_String c)
   ihave Hb : iprop(|={⊤}=> github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ∗
       (github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ={⊤}=∗ swift.ownRdr c.rp c.γdl)) $$ [HrdR]
   · iapply swift.ownRdr_take; iframe Hdm HrdR
   iapply fupd_wp
   imod Hb with ⟨Hrdr, HbackR⟩
   imodintro
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType github_com.orcaman.concurrent_map.ConcurrentMap.ty)
-    (m := go!"Has")]
   try wp_auto
   wp_apply (wp_HasV dm c.γdl _ ((⊤ \ ↑github_com.orcaman.concurrent_map.cmapN) \ (↑swift.delivN : CoPset))
       (fun ok => iprop(swift.epochPinQ c.γxp $q b ∗ (⌜ok = false⌝ ∨ swift.exIn c.γxm b x))))
@@ -253,16 +250,14 @@ set_option hygiene false in
 /-- `r.delivered.Has(msgCmdId.String())` is true when `x` was executed in the epoch (`Hex`,
 the caller's pin `Hpin`, at the fraction `q`: round 43, table §3R11b). -/
 macro "hasGone" q:term : tactic => `(tactic| (
-  wp_apply (wp_String c) $$ [msgCmdId] as msgCmdId
-  · iexact msgCmdId
+  try wp_auto
+  wp_apply (wp_String c)
   ihave Hb : iprop(|={⊤}=> github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ∗
       (github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ={⊤}=∗ swift.ownRdr c.rp c.γdl)) $$ [HrdR]
   · iapply swift.ownRdr_take; iframe Hdm HrdR
   iapply fupd_wp
   imod Hb with ⟨Hrdr, HbackR⟩
   imodintro
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType github_com.orcaman.concurrent_map.ConcurrentMap.ty)
-    (m := go!"Has")]
   try wp_auto
   wp_apply (wp_HasV dm c.γdl _ ((⊤ \ ↑github_com.orcaman.concurrent_map.cmapN) \ (↑swift.delivN : CoPset))
       (fun ok => iprop(⌜ok = true⌝ ∗ swift.epochPinQ c.γxp $q b))) $$ [Hrdr Hpin] as %dl ⟨Hrdr, %Hdl, Hpin⟩
@@ -450,8 +445,6 @@ macro "follDefersOwnF" : tactic => `(tactic| (
         ihave #Hcs2 := Hcs
         iStructNamedPrefix Hcs2 "CS"
         try wp_auto
-        rw [MethodUnfold.method_unfold (t := go.GoType.PointerType replica.Sender.ty)
-          (m := go!"SendToClient")]
         try wp_auto
         have hnl' : sp.rid me ≠ sp.leaderOf c.N (sp.bal bw') := by rw [Hids.1, Hbw'.1]; exact hnL
         wp_apply (wp_sendc c.rr c.γ c.γc c.γm c.γw c.N me γs sn fa.CmdId'.ClientId'
@@ -714,7 +707,7 @@ theorem swift.Replica.fastAckFromLeader.wp_proof (RC : Loc → w32 → IProp net
     (wp_String0 : swift.CommandId.String.specS str) (hinj : Function.Injective str)
     (wp_HasV : ∀ dm γdl, swift.cmapHasV.spec dm γdl)
     (wp_deps0 : ∀ c : swift.DC, c.str = str → swift.Replica.depsAccepted.specIc c)
-    (wp_EqA : swift.Dep.Equals.specAny)
+    (wp_EqA : swift.Dep.Equals.specAnyV)
     (wp_EqP : swift.Dep.Equals.specPerm)
     (wp_SHA : swift.SHashesEq.specAny)
     (wp_Add : replica.mset.MsgSet.Add.specQ)
@@ -906,15 +899,14 @@ theorem swift.Replica.fastAckFromLeader.wp_proof (RC : Loc → w32 → IProp net
           rw [← Hids.1, ← h]; exact swift.rid_leader bw c.N b hN Hbw.1 Hbw.2
         rw [decide_eq_false hne]
         wp_auto
-        wp_apply (wp_String c) $$ [$CmdId] as -
+        try wp_auto
+        wp_apply (wp_String c)
         ihave Hb : iprop(|={⊤}=> github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ∗
             (github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ={⊤}=∗ swift.ownRdr c.rp c.γdl)) $$ [HrdR]
         · iapply swift.ownRdr_take; iframe Hdm HrdR
         iapply fupd_wp
         imod Hb with ⟨Hrdr, HbackR⟩
         imodintro
-        wp_method_call
-        wp_auto
         wp_apply (wp_HasV dm c.γdl _ ((⊤ \ ↑github_com.orcaman.concurrent_map.cmapN) \ (↑swift.delivN : CoPset))
             (fun ok => iprop(⌜ok = true⌝ ∗ swift.epochPinQ c.γxp qe b))) $$ [$Hrdr Hpin] as %dl ⟨Hrdr, %Hdl, Hpin⟩
         · imod (inv_acc (E := ⊤ \ ↑github_com.orcaman.concurrent_map.cmapN) (N := swift.delivN)
@@ -1036,9 +1028,9 @@ theorem swift.Replica.fastAckFromLeader.wp_proof (RC : Loc → w32 → IProp net
         iunfold swift.ackCtx at Hack2
         icases Hack2 with ⟨%sq, %szS', %memS', %bt, %sn, %γs, %csv, #HSQ, #HqS, %HmS, #Hbt, #HbH, #Hsn,
           #Hsb, #Hcs, %Hcodes, -⟩
-        wp_apply (wp_EqA (swift.dfld d go!"dep") dv.dep fa.Dep' (DFrac.own 1) DFrac.discard
-          DFrac.discard dv.D (fw.dep.map ofCmdId)) $$ [Hdep] as %neq ⟨Hdep, -, -⟩
-        · iframe Hdep HD HDep
+        wp_apply (wp_EqA dv.dep fa.Dep' DFrac.discard
+          DFrac.discard dv.D (fw.dep.map ofCmdId)) $$ [] as %neq ⟨-, -⟩
+        · iframe HD HDep
         ihave %Hfq := replica.mset.quorumIs_ok $$ HqF
         obtain ⟨iF, rfl⟩ := Hfq
         ihave %Hsq := replica.mset.quorumIs_ok $$ HqS
@@ -1159,15 +1151,14 @@ theorem swift.Replica.fastAckFromLeader.wp_proof (RC : Loc → w32 → IProp net
         exact swift.rid_ne_leader me bw c.N b hN Hbw.1 Hbw.2 Hids.2.1 (fun h => hL h.symm)
       rw [decide_eq_false hL]
       wp_auto
-      wp_apply (wp_String c) $$ [$CmdId] as -
+      try wp_auto
+      wp_apply (wp_String c)
       ihave Hb : iprop(|={⊤}=> github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ∗
           (github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ={⊤}=∗ swift.ownRdr c.rp c.γdl)) $$ [HrdR]
       · iapply swift.ownRdr_take; iframe Hdm HrdR
       iapply fupd_wp
       imod Hb with ⟨Hrdr, HbackR⟩
       imodintro
-      wp_method_call
-      wp_auto
       wp_apply (wp_HasV dm c.γdl _ ((⊤ \ ↑github_com.orcaman.concurrent_map.cmapN) \ (↑swift.delivN : CoPset))
           (fun _ => iprop(True))) $$ [$Hrdr] as %dl ⟨Hrdr, -⟩
       · imod (inv_acc (E := ⊤ \ ↑github_com.orcaman.concurrent_map.cmapN) (N := swift.delivN)
@@ -1294,9 +1285,9 @@ theorem swift.Replica.fastAckFromLeader.wp_proof (RC : Loc → w32 → IProp net
       iunfold swift.ackCtx at Hack2
       icases Hack2 with ⟨%sq, %szS', %memS', %bt, %sn, %γs, %csv, #HSQ, #HqS, %HmS, #Hbt, #HbH, #Hsn,
         #Hsb, #Hcs, %Hcodes, -⟩
-      wp_apply (wp_EqP (swift.dfld d go!"dep") dv.dep fa.Dep' (DFrac.own 1) DFrac.discard
-        DFrac.discard dv.D (fw.dep.map ofCmdId)) $$ [Hdep] as %neq ⟨Hdep, -, -, %Hneq⟩
-      · iframe Hdep HD HDep; ipureintro; exact hDnd
+      wp_apply (wp_EqP dv.dep fa.Dep' DFrac.discard
+        DFrac.discard dv.D (fw.dep.map ofCmdId)) $$ [] as %neq ⟨-, -, %Hneq⟩
+      · iframe HD HDep; ipureintro; exact hDnd
       ihave %Hfq := replica.mset.quorumIs_ok $$ HqF
       obtain ⟨iF, rfl⟩ := Hfq
       ihave %Hsq := replica.mset.quorumIs_ok $$ HqS

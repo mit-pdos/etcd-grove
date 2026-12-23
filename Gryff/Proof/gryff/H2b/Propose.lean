@@ -543,8 +543,7 @@ theorem EPaxosRMWHandler.HandleRMW.wp_proof' (γ : GryffNames GF) (ρ : Repl2Nam
   iintro %_ ⟨-, -⟩
   wp_auto
   wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
-  wp_method_call
-  wp_auto
+  try wp_auto
   have hspec := Replica.GetClientWriter.wp γ ρ k r gR h g.ClientId' w
   simp only [genM] at hspec
   wp_apply hspec $$ [$Hgen $Hw]

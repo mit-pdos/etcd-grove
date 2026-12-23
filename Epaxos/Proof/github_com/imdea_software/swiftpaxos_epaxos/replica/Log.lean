@@ -39,7 +39,7 @@ theorem wp_rPrintln (hP : dlog.Logger.Println.spec (GF := GF)) (γ : EpNames) (r
   icases Hro' with ⟨#HLog, #HLogv, -⟩
   rw [dlog_zero_logger] at *
   iapply (hP p.logger null _) $$ [$Hpkg $HLogv]
-  inext; iintro -; iapply HΦ; itrivial
+  iintro !> -; iapply HΦ; itrivial
 
 /-- `r.Printf(f, v...)`: the method of the `*dlog.Logger` that the framework embeds. -/
 theorem wp_rPrintf (hP : dlog.Logger.Printf.spec (GF := GF)) (γ : EpNames) (r : Loc) (id : Nat)
@@ -55,7 +55,7 @@ theorem wp_rPrintf (hP : dlog.Logger.Printf.spec (GF := GF)) (γ : EpNames) (r :
   icases Hro' with ⟨#HLog, #HLogv, -⟩
   rw [dlog_zero_logger] at *
   iapply (hP p.logger null _ _) $$ [$Hpkg $HLogv]
-  inext; iintro -; iapply HΦ; itrivial
+  iintro !> -; iapply HΦ; itrivial
 
 end heap
 

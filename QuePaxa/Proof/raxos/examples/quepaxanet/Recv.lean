@@ -302,8 +302,6 @@ theorem Sys.receive.wp_proof (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG)
   ihave #Hle := encoding.binary.isInit_access $$ Hbin
   icases Hle with ⟨#Hle, -⟩
   rw [h0, go.arrayIndexRef_0, h4]
-  wp_method_call
-  wp_call
   wp_auto
   wp_method_call
   wp_call

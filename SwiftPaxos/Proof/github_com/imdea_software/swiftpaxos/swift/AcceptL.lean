@@ -258,14 +258,14 @@ theorem swift.Replica.depsAccepted.wp_proof (str : swift.CommandId → GoString)
     cases hA : (A !! dj).isSome
     · try rw [hA]
       try wp_auto
-      wp_apply (wp_String c) $$ [$d] as d
+      try wp_auto
+      wp_apply (wp_String c)
       ihave Hb : iprop(|={⊤}=> github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ∗
           (github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ={⊤}=∗ swift.ownRdr c.rp c.γdl)) $$ [HrdR]
       · iapply swift.ownRdr_take; iframe Hdm HrdR
       iapply fupd_wp
       imod Hb with ⟨Hrdr, Hback⟩
       imodintro
-      wp_method_call
       try wp_auto
       try wp_method_call
       try wp_auto

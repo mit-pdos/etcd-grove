@@ -4,8 +4,8 @@
 **Users.** 2d's `applyConfChange` (a `RemoveNode` the check accepted).
 **Proof sketch.** Under the lock, at `shouldApplyV3`: deleted from the backend (4b), from the map,
 recorded as removed. The log lines' `c.cid.String()`, `c.localID.String()` and `id.String()` are
-client-core's `Types.ID.String.spec` (pointer receivers: the fields read-only in `isCluster`'s
-realization, `id` a local). **Changes**: from `specs-ref`. Second pass: `ID.String` cited.
+client-core's `Types.ID.String.spec` (on the ids, read from the
+cluster's fields). **Changes**: from `specs-ref`. Second pass: `ID.String` cited.
 **Margin.** Exact.
 -/
 module
