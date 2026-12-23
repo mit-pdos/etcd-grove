@@ -66573,3 +66573,20 @@ bbolt file predicate. Write and Sum remain explicit hypotheses. Neither
 the hash implementation nor a claim about collisions enters the proof.
 This does not prove that the initial read of the trailer returned all
 32 bytes. That read can be short.
+
+### 2026-12-23, #102 item 2, backend lookup and restore trailer
+
+SnapshotAccessLinked instantiates the two lookups with EtcdServer.Backend.
+A named reader and a share of the current backend identify the same
+database across calls. The share also identifies the write budget that
+can pay for one forced commit. The metadata reader follows from the
+published backend facts. The admin check can borrow its reader from
+srvRdCall. Access can be borrowed while holding srvBeOwn. This leaves
+open how a concurrent handler obtains its own share during replacement.
+
+SnapshotTrailerLinked proves the buffer contents and new offset for
+the single read into a fresh checksum buffer. The file model permits a
+successful short read. The bytes after the prefix stay zero, so agreement
+with the expected digest then requires the omitted bytes to be zero.
+Neither the checksum implementation nor comparison is assumed correct
+by these lemmas. No registration, workload or trusted change.
