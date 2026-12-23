@@ -1,6 +1,14 @@
 /- Link the proxy converters and KV handlers to the client builders and response accessors. -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.NewKvProxy
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy__Compact
+public import Proof.go_etcd_io.etcd.client.v3.WithCompactPhysical
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy__Txn
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy__txnToCache
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp__GetRequestPut
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp__GetRequestDeleteRange
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp__GetRequestRange
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy__Range
 public import Proof.go_etcd_io.etcd.client.v3.OpResponse__Get
 public import Proof.google_golang_org.protobuf.proto.ClonePb
@@ -50,6 +58,12 @@ theorem wp_PutRequestToOp : PutRequestToOp.spec (GF := GF) (hG := hG) :=
   PutRequestToOp.wp_proof WithLease.wp_proof WithIgnoreValue.wp_proof WithIgnoreLease.wp_proof
     WithPrevKV.wp_proof client.v3.wp_OpPut
 
+theorem wp_NewKvProxy : NewKvProxy.spec (GF := GF) (hG := hG) :=
+  NewKvProxy.wp_proof
+
+theorem kvProxy.wp_Compact : kvProxy.Compact.spec (GF := GF) (hG := hG) :=
+  kvProxy.Compact.wp_proof WithCompactPhysical.wp_proof
+
 theorem kvProxy.wp_Put : kvProxy.Put.spec (GF := GF) (hG := hG) :=
   kvProxy.Put.wp_proof wp_PutRequestToOp client.v3.OpResponse.wp_Put
 
@@ -70,6 +84,13 @@ theorem wp_TxnRequestToOp (n : Nat) : TxnRequestToOp.spec (GF := GF) (hG := hG) 
   TxnRequestToOp.wp_proof (FromCompare.wp_proof client.v3.wp_cloneCompare)
     (OpTxn.wp_proof client.v3.Cmp.wp_Clone)
     wp_RangeRequestToOp wp_PutRequestToOp wp_DelRequestToOp n
+
+theorem kvProxy.wp_txnToCache : kvProxy.txnToCache.spec (GF := GF) (hG := hG) :=
+  kvProxy.txnToCache.wp_proof RequestOp.GetRequestPut.wp_proofField
+    RequestOp.GetRequestDeleteRange.wp_proofField RequestOp.GetRequestRange.wp_proofField
+
+theorem kvProxy.wp_Txn : kvProxy.Txn.spec (GF := GF) (hG := hG) :=
+  kvProxy.Txn.wp_proof wp_TxnRequestToOp client.v3.OpResponse.wp_Txn kvProxy.wp_txnToCache
 
 theorem wp_requestOpToOp (n : Nat) : requestOpToOp.spec (GF := GF) (hG := hG) n :=
   requestOpToOp.wp_proof (FromCompare.wp_proof client.v3.wp_cloneCompare)
