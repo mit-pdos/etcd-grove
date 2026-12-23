@@ -66505,5 +66505,9 @@ No workload, trusted specification or registration changed.
   three statements follow. No axiom's own text changes; (1) reaches four axioms through `apply.rqOk`:
   `EtcdServer.leaseTimeToLive.implOk`, `.implOk_peerProto`, `monitorClusterVersions.implOk`,
   `monitorStorageVersion.implOk`.
+  The requirement snippet `ReqReadonlyKinds` (`examples/specreq/txn/helpers.go:16` before this change) required
+  `IsTxnSerializable` of a transaction without operations: wrong since stage 1, where the pinned code returns false
+  (`server/etcdserver/txn/txn.go:341` at 3a704941088), so it panicked when run. It now requires that such a
+  transaction is read-only and not served locally. No Go package imports it and it is not translated.
 - **Decision.** The `GetOk` row, (1): OK coordinator-E, #101 7985756988. The example workloads' own exclusions are not
   part of it.
