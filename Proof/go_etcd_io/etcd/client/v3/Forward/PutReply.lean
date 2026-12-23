@@ -1,5 +1,5 @@
 /- A decoded Put reply either lends its previous key to the client or
-   freezes it with the reply for forwarding. The receiver is unregistered. -/
+   freezes it with the reply for forwarding. -/
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.Forward.CompactReply

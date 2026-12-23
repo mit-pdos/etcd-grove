@@ -1,5 +1,5 @@
 /- A decoded Range response can retain its mutable key and slice fields or
-   freeze them for forwarding. This candidate leaves registration unchanged. -/
+   freeze them for forwarding. -/
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.Forward.PutReply

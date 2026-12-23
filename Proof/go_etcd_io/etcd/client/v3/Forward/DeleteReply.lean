@@ -1,5 +1,5 @@
 /- A received DeleteRangeResponse can supply the client's previous key-values
-or be frozen for forwarding. The registered response model is unchanged. -/
+or be frozen for forwarding. -/
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.Forward.RangeReply

@@ -1,5 +1,5 @@
-/- Preserve a decoded Compact response for forwarding. This checks a
-   candidate receiver, without a second registration for the Go type. -/
+/- Preserve a decoded Compact response for forwarding using the same
+   frozen view as the ordinary client. -/
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
